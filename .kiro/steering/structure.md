@@ -18,9 +18,10 @@ simtjcity/
 │           ├── features/
 │           │   ├── editor/         2D network editing      → map-editor-agent
 │           │   ├── playback/       3D scene and replay     → 3d-agent
-│           │   └── realtime/       MQTT subscription UI    → realtime-agent
-│           ├── shared/             cross-feature UI, hooks, map setup
-│           └── app/                routing, providers, layout shell
+│           │   ├── realtime/       MQTT subscription UI    → realtime-agent
+│           │   └── comparison/     baseline vs candidate UI, lineage → comparison-agent
+│           ├── shared/             cross-feature UI, hooks, map setup → web-shell-agent
+│           └── app/                routing, providers, auth, layout shell → web-shell-agent
 ├── packages/
 │   ├── contracts/                  Zod + JSON Schema + Pydantic, cross-language fixtures
 │   │   ├── src/                    TypeScript source of truth
@@ -29,11 +30,13 @@ simtjcity/
 │   │   └── fixtures/               shared cross-language JSON fixtures
 │   ├── geospatial/                 GeoJSON validation, projection, topology checks
 │   ├── scenario-engine/            patch set model, apply/undo, validation
+│   ├── demand/                     synthetic demand revision builder (Python, sumolib)
 │   └── playback/                   trajectory decoding, simulation clock, interpolation
 ├── services/
 │   ├── api/                        Lambda handlers: projects, areas, scenarios, versions
 │   ├── simulation/                 Lambda handlers: run lifecycle, manifest validation
 │   ├── realtime/                   IoT Core topic authorization, event publishing
+│   ├── comparison/                 Lambda: comparability gate, deterministic metric deltas
 │   └── agents/
 │       ├── planning/               Python Strands planning agent (AgentCore)
 │       └── evaluation/             Python Strands evaluation agent (AgentCore)
@@ -49,6 +52,9 @@ simtjcity/
 │   └── e2e/                        integrated vertical-slice tests
 ├── fixtures/
 │   └── zona-rio/                   small, license-cleared OSM + SUMO reference area
+├── design/                         UX mockups and design brief (reference only)
+│   ├── DESIGN.md                   design system brief uploaded to Stitch
+│   └── screens/<slug>/             screenshot.png, screen.html, meta.json
 ├── docs/                           architecture and process documentation
 ├── scripts/                        repo-level dev and CI helper scripts
 └── .kiro/
@@ -72,17 +78,22 @@ authoritative when they disagree.
 | `3d-playback` | `3d-agent` | `apps/web/src/features/playback/**`, `packages/playback/**` |
 | `ai-planning-agent` | `planning-agent` | `services/agents/planning/**` |
 | `ai-evaluation-agent` | `evaluation-agent` | `services/agents/evaluation/**` |
-| integrated E2E | `integration-owner` | `tests/e2e/**` |
+| `repo-scaffold` | `infra-agent` | root workspace manifests (`package.json`, `pnpm-workspace.yaml`, `pyproject.toml`, `uv.lock`, `.nvmrc`, `tsconfig.base.json`, `eslint.config.js`, `.prettierrc`) |
+| `web-shell-auth` | `web-shell-agent` | `apps/web/src/app/**`, `apps/web/src/shared/**`, `apps/web/*` config files |
+| `synthetic-demand` | `geo-agent` | `packages/demand/**` |
+| `scenario-comparison` | `comparison-agent` | `services/comparison/**`, `apps/web/src/features/comparison/**` |
+| `integrated-e2e` | `integration-owner` | `tests/e2e/**` |
+| — (design artifacts) | human-owned | `design/**` |
 
 ### Conflicts resolved here
 
 The spec headers and `docs/REPOSITORY_AGENT_PLAYBOOK.md` contain overlaps. These
 are the resolutions; do not re-derive them from the specs:
 
-1. **`apps/web` is claimed by three specs.** No agent owns `apps/web` as a whole.
-   Each works only inside its own `src/features/<name>/` directory. Changes to
-   `apps/web/src/shared/`, `src/app/`, or root web config are shared-file changes
-   and follow the serialized-merge rule.
+1. **`apps/web` is claimed by several specs.** No agent owns `apps/web` as a whole.
+   Each feature agent works only inside its own `src/features/<name>/` directory.
+   `web-shell-agent` owns `src/shared/`, `src/app/` and root web config; those are
+   still shared-file changes and follow the serialized-merge rule.
 2. **`infrastructure/cdk` is claimed by both `infra-agent` and `simulation-agent`.**
    `infra-agent` owns it. The simulation agent owns the container image and
    handler code, and requests infrastructure changes through `infra-agent`.
@@ -91,6 +102,11 @@ are the resolutions; do not re-derive them from the specs:
 4. **`tests/e2e` and `fixtures/` had no v2 owner.** `tests/e2e` goes to the
    integration owner; the seeded Zona Río fixture goes to `geo-agent`, which
    produces it, while other agents consume it read-only.
+5. **Metric deltas have one producer.** `services/comparison` computes the
+   comparability gate and numeric deltas. The comparison UI and the evaluation
+   product agent both consume it; neither recomputes numbers.
+6. **The spec delivery order and lite AI-DLC mapping** are in
+   `docs/AIDLC_SPEC_MAP.md`.
 
 ### Shared files — serialized merge, never parallel
 

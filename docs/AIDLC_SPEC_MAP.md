@@ -28,7 +28,7 @@ and phase status.
 | Phase | Stage | Status |
 |---|---|---|
 | Inception | Intent | Done (`product.md`) |
-| Inception | Requirements | **Approved** by the user on 2026-10-31, all 14 specs, reviewed one at a time. Open items below |
+| Inception | Requirements | **Approved** 2026-10-31, then **reopened for D-14** (traffic demand model) in synthetic-demand, geospatial-persistence, 2d-editor, data-contracts, scenario-comparison, simulation-lifecycle and 3d-playback. Those need re-approval |
 | Inception | Units of work + order | Done (this file) |
 | Construction | Design | Not started. Pre-rewrite `design.md` files were removed |
 | Construction | Tasks | Not started. Pre-rewrite `tasks.md` files were removed |
@@ -82,7 +82,7 @@ needs an ADR row in `docs/ARCHITECTURE_V2.md`.
 
 | ID | Decision | Default used | Affects |
 |---|---|---|---|
-| D-01 | Study-area selection model | **Confirmed:** curated Zona Río fixture; the user selects bounded sub-portions inside it. Arbitrary polygons are post-MVP | geospatial-persistence, 2d-editor |
+| D-01 | Study-area selection model | **Confirmed, refined by D-14:** curated Zona Río fixture rectangle; the user drags a box (sub-portion) inside it, capped at `maxStudyAreaKm2` (4 km²). Arbitrary polygons are post-MVP | geospatial-persistence, 2d-editor |
 | D-02 | Comparison metric set | **Confirmed:** `meanTravelTimeSeconds`, `meanWaitingTimeSeconds`, `totalDelaySeconds`, `throughputVehicles`, `meanStopCount` | scenario-comparison, ai-evaluation-agent, simulation-lifecycle |
 | D-03 | Identity provider | **Confirmed by user (replaces Identity Center):** Amazon Cognito user pool, Essentials plan, passwordless email one-time code (`USER_AUTH` / `EMAIL_OTP`) sent through Amazon SES. Self sign-up disabled: the allowlist is the set of users an Admin creates; each is placed in one role group. No passwords, no Google/Apple/Identity Center. Identity key is the Cognito `sub`. SES is a new service and needs ADR-009 | web-shell-auth, infrastructure-security, geospatial-persistence, realtime-mqtt, integrated-e2e |
 | D-04 | Version field on runs/manifests | **Confirmed:** `scenarioVersionId`; `versionId` only as the key inside `ScenarioVersion` | data-contracts |
@@ -94,6 +94,7 @@ needs an ADR row in `docs/ARCHITECTURE_V2.md`.
 | D-11 | Sign-in email sender | **Confirmed:** `noreply@forkork.com`; SES domain identity with Easy DKIM in the `forkork.com` Route 53 zone (same account); SES sandbox for early testing. `forkork.com` is the user's company domain (ForKork), shared with Kork by choice | infrastructure-security |
 | D-12 | Web app hosting | **Confirmed:** `simtjcity.forkork.com` (demo), `dev.simtjcity.forkork.com` (dev); S3 + CloudFront (OAC) + ACM + Route 53 alias in the `forkork.com` zone. Optional P1: `api.simtjcity.forkork.com`, `auth.simtjcity.forkork.com` | infrastructure-security, web-shell-auth |
 | D-13 | Terrain | **Confirmed:** visual terrain in the 3D replay (P1), MapTiler terrain RGB tiles under the same key and no-cache rule, vehicles placed on the terrain surface, disclosure note that slopes are not simulated. Slope-aware simulation is deferred (open item below) | 3d-playback, web-shell-auth |
+| D-14 | Traffic demand model | **Confirmed:** SUMO zones (TAZ) + OD matrix per vehicle class and 15-minute time slice, built with `od2trips` + `duarouter` (replaces `randomTrips`). Admin draws internal and surrounding zones (`zones.manage`); surrounding zones (e.g. Zona Centro, Otay, San Ysidro/El Chaparral) are shown read-only and enter through gateway road segments. Admin and Scenario Admin mark traffic inputs and edit OD volumes (`demand.edit`); saving builds a new demand revision, never a patch set change. Vehicle classes: passenger, taxi, motorcycle, delivery, truck, trailer, coach, bicycle (P1); buses only from transit lines. Study area = a box dragged inside the fixed Zona Río rectangle, capped at `maxStudyAreaKm2`. Demand comparison (same streets, different demand) is P1 and labeled. Default time profile 07:00–08:00 in four 15-minute slices with shares 0.20 / 0.30 / 0.30 / 0.20 (confirmed, editable). `studyArea.prepare` granted to Admin and Scenario Admin. Trajectory `vehicleType` is an open bounded string; unknown types draw a generic mesh | synthetic-demand, geospatial-persistence, 2d-editor, data-contracts, scenario-comparison, simulation-lifecycle, 3d-playback |
 | D-05 | Scenario version ID format | **Confirmed:** `v` + 6-digit zero-padded, e.g. `v000001` | data-contracts |
 
 ## Open items from the requirements pass

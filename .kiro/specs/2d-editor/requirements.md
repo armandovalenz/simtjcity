@@ -4,11 +4,14 @@
 
 `2d-editor` lets a planner open a study area, see the road segments and intersections of its exact network revision on a MapLibre 2D map, and build a patch set of direction, signal-timing and transit operations. The pure TypeScript Scenario_Engine holds the patch set model, apply/undo/redo and mechanical validation, so the same validation gates both human edits and approved planning proposals. Saving creates a new immutable scenario version through the geospatial-persistence API and never overwrites an existing one.
 
+Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study area box selection over the Zona Río Fixture_Boundary, a read-only zone layer for every role, an Admin zone drawing tool, Traffic_Input marking, an OD_Matrix and Time_Profile editor, desire lines and an explicit demand switch (Requirements 18 to 24). All demand stays synthetic: the OD volumes are assumptions, not observations. Building demand never changes a patch set.
+
 - **Owner:** `map-editor-agent` (development agent).
 - **Owned paths (per `structure.md`):** `apps/web/src/features/editor/**`, `packages/scenario-engine/**`.
-- **Consumes read-only:** `packages/contracts` (`PatchSet`, `ScenarioVersion`, `NetworkIdIndex`, `ErrorEnvelope`, `PlanningProposal`, Contract_Constants, Reference_Checker, Role, Permission, Permission_Matrix, Authorizer); `packages/geospatial` (Spatial_Lookup); `apps/web/src/shared/` (Api_Client, Map_Provider, App_Event_Bus, `announce()`, Error_Presenter, Message_Catalog, Session_Role); the Planning_API and the Approval_Endpoint; `fixtures/zona-rio/`.
-- **Depends on:** `geospatial-persistence` (network revision artifacts, Feature_Index, scenario version API), `web-shell-auth` (shell, auth, Api_Client, Map_Provider, Session_Role), `ai-planning-agent` (Planning_API, `PlanningProposal`, Approval_Endpoint contract; Requirement 17 only), and transitively `data-contracts`.
-- **Access control (D-06, `docs/ACCESS_CONTROL.md`):** editing and saving require `scenarioVersion.save`; the Run_Gate requires `run.create`; the proposal review UI requires `proposal.request` and `proposal.approve`. The Editor_Module only hides controls. The Version_Service, the Planning_API and the Approval_Endpoint enforce every permission server-side, and their owning specs carry the server-side tests for every role.
+- **Consumes read-only:** `packages/contracts` (`PatchSet`, `ScenarioVersion`, `NetworkIdIndex`, `ErrorEnvelope`, `PlanningProposal`, Contract_Constants, Reference_Checker, Role, Permission, Permission_Matrix, Authorizer); `packages/geospatial` (Spatial_Lookup); `apps/web/src/shared/` (Api_Client, Map_Provider, App_Event_Bus, `announce()`, Error_Presenter, Message_Catalog, Session_Role); the Planning_API and the Approval_Endpoint; the Area_Service, Zone_Set_Service and Demand_Input_Service routes of `geospatial-persistence` Requirements 1, 26 and 27; `packages/contracts` D-14 additions (`ZoneSet`, `Zone`, `TrafficInput`, `OdMatrix`, the `VehicleClass` enum, `MAX_ZONES`, the demand inputs request Contract, the Synthetic_Label `SYNTHETIC_DEMAND`); `fixtures/zona-rio/`, including the Zona_Rio_Zone_Fixture and the Zona_Rio_Demand_Fixture.
+- **Depends on:** `geospatial-persistence` (network revision artifacts, Feature_Index, scenario version API, study area box API, Zone set API, demand inputs API), `synthetic-demand` (OD_Matrix and Time_Profile validation codes, Demand_Builder status; Requirements 21 and 24 only), `web-shell-auth` (shell, auth, Api_Client, Map_Provider, Session_Role), `ai-planning-agent` (Planning_API, `PlanningProposal`, Approval_Endpoint contract; Requirement 17 only), and transitively `data-contracts`.
+- **Access control (D-06, D-14, `docs/ACCESS_CONTROL.md`):** editing and saving require `scenarioVersion.save`; the Run_Gate requires `run.create`; the proposal review UI requires `proposal.request` and `proposal.approve`; study area box selection requires `studyArea.prepare` (Admin and Scenario Admin); the zone drawing tool requires `zones.manage` (Admin only); Traffic_Input marking, the OD table, "Build demand" and the demand switch require `demand.edit` (Admin and Scenario Admin). The zone layer and desire lines are read-only for every role. The Editor_Module only hides controls. The Version_Service, the Area_Service, the Zone_Set_Service, the Demand_Input_Service, the Planning_API and the Approval_Endpoint enforce every permission server-side, and their owning specs carry the server-side tests for every role.
+- **Language:** every quoted UI string is the `en-US` Message_Catalog value of the key named beside it in the `editor` namespace. Requirements 18 to 24 list the `es-MX` value of every key they add in a Message_Catalog entries table.
 - **AI-DLC wave:** Wave 3 (`docs/AIDLC_SPEC_MAP.md`). **Exit gate G3:** direction, signal and transit edits saved as an immutable scenario version.
 - **Provided interface:** `validatePatchSet` (Requirement 10) is the mechanical gate that the `ai-planning-agent` approval path reuses before an approved proposal becomes a scenario version.
 - **Merge rule:** the owned paths are not shared files. Any change this spec needs in `packages/contracts` or `apps/web/src/shared/` goes through a separate serialized PR by the owning development agent, merged before the dependent editor PR rebases.
@@ -22,6 +25,13 @@
 - Server-side authorization, project membership checks and the server-side per-role tests. These belong to the endpoint owners (`geospatial-persistence`, `ai-planning-agent`); the Authorizer and Permission_Matrix belong to `data-contracts`.
 - Sign-in, routing, Live_Region, Label_Bar and tile licensing. These belong to `web-shell-auth`.
 - 3D playback, live MQTT status and run comparison. These belong to `3d-playback`, `realtime-mqtt` and `scenario-comparison`.
+- Study area boundary validation on the server, network preparation, Zone_Validator, Zone_Edge_Deriver, Taz_Writer, Demand_Build persistence and the demand switch write path. These belong to `geospatial-persistence` (Requirements 1, 26 and 27).
+- Trip generation with `od2trips` and `duarouter`, the authoritative OD_Matrix and Time_Profile checks, vType defaults and routability counts. These belong to `synthetic-demand`; the Demand_Draft_Validator of Requirement 22 only mirrors its codes so errors show before a build.
+- Demand comparison (two runs that differ only in demand revision, P1). This belongs to `scenario-comparison`; Requirement 24 only warns that such runs are not comparable as street-change results.
+- Free polygon drawing for study areas, study areas outside the Fixture_Boundary, and editing of the Fixture_Boundary itself (D-14, Assumption A-01).
+- Editing streets outside the study area box. Edges outside it are context only (Requirement 19).
+- `bus` OD demand. Buses come only from scenario transit lines (Requirement 4).
+- Measured or observed traffic counts. Every OD volume is a synthetic assumption.
 
 ## Glossary
 
@@ -52,6 +62,31 @@
 - **Reference_Checker**, **Network_Id_Index**, **Contract_Constants**, **Role**, **Permission**, **Permission_Matrix**, **Authorizer**: As defined in the `data-contracts` spec.
 - **Pre_Token_Trigger**: The Cognito pre token generation Lambda trigger described in `docs/ACCESS_CONTROL.md`.
 - **Spatial_Lookup**, **Feature_Index**, **Version_Service**, **Artifact_Access_Service**: As defined in the `geospatial-persistence` spec.
+- **Area_Service**, **Zone_Set_Service**, **Demand_Input_Service**, **Fixture_Boundary**, **Axis_Aligned_Box**, **Sub_Portion**, **Gateway_Tolerance**, **Zone_Set_Pointer**, **Zone_Set_Manifest**, **Demand_Build**, **Demand_Switch**, **Zona_Rio_Zone_Fixture**, **Geodesic_Area_Function**, **Area_Method**: As defined in the `geospatial-persistence` spec.
+- **Zone**, **Internal_Zone**, **Surrounding_Zone**, **Gateway_Edge**, **Source_Edges**, **Sink_Edges**, **Traffic_Input**, **Zone_Set**, **OD_Matrix**, **OD_Cell**, **Through_Traffic**, **Cell_Trip_Total**, **Time_Profile**, **Time_Slice**, **Vehicle_Class**, **Demand_Builder**, **Demand_Pointer**, **Synthetic_Label**, **Zona_Rio_Demand_Fixture**: As defined in the `synthetic-demand` spec.
+- **Limits_Parameters**: As defined in the `infrastructure-security` spec; `maxStudyAreaKm2` (default 4 km²) is the study area size cap.
+- **Study_Area_Selector**: The Editor_Module view that shows the Fixture_Boundary rectangle and lets a user with `studyArea.prepare` draw, adjust and submit one Box_Draft as a new study area.
+- **Box_Draft**: The in-memory study area box `{ west, south, east, north }` in WGS84 degrees, with `west` < `east` and `south` < `north` once both corners are set.
+- **Box_Polygon**: The GeoJSON Polygon built from a Box_Draft as the counterclockwise ring `[[west, south], [east, south], [east, north], [west, north], [west, south]]`, the form the Area_Service stores (`geospatial-persistence` Requirement 1 criterion 9).
+- **Box_Validator**: The exported pure function `validateStudyAreaBox(boundary, fixtureBoundary, maxStudyAreaKm2)` that returns `{ valid, areaKm2, codes }`, where `codes` is the sorted set of `NOT_A_BOX`, `OUTSIDE_FIXTURE_BOUNDARY` and `AREA_TOO_LARGE` that apply, and `valid` is true exactly when `codes` is empty.
+- **Nudge_Step**: The keyboard move and resize increment of a Box_Draft: 0.0001 degrees, or 0.001 degrees while Ctrl (Cmd on macOS) is held.
+- **Active_Zone_Set**: The zone set revision the Editor_Session shows and uses for demand editing: by default the `zoneSetRevisionId` of the loaded scenario version's demand revision, otherwise the newest `READY` Zone_Set_Pointer of the study area, or another `READY` zone set revision the user selects (Assumption A-15).
+- **Zone_Layer**: The read-only MapLibre layers the Editor_Module mounts for the Zones of the Active_Zone_Set, their labels and their Gateway_Edges.
+- **Zone_List**: The text list alternative to the Zone_Layer that lists every Zone with its name, kind, edge count and Gateway_Edges.
+- **Zone_Drawing_Tool**: The Admin-only Editor_Module tool that draws and edits Zone polygons, sets each Zone's name and kind, links Gateway_Edges and saves a Zone_Draft as a new zone set revision.
+- **Zone_Draft**: The in-memory `zones.geojson` FeatureCollection being edited in the Zone_Drawing_Tool, with its `parentZoneSetRevisionId`.
+- **Vertex_List_Editor**: The keyboard alternative of the Zone_Drawing_Tool: a table of one Zone's vertices with numeric longitude and latitude inputs and add, remove, move up and move down controls.
+- **Traffic_Input_Editor**: The Editor_Module control set that marks a Gateway_Edge as SOURCE, SINK or both for one Surrounding_Zone.
+- **OD_Table_Editor**: The Editor_Module table that edits the OD_Cells, the Time_Profile and the `seed` of a Demand_Draft.
+- **Demand_Draft**: The in-memory demand inputs of an Editor_Session: the Active_Zone_Set `zoneSetRevisionId`, the Traffic_Inputs, the OD_Matrix, the Time_Profile and the `seed`, matching the body of `POST /projects/{projectId}/demand-builds`.
+- **Demand_Draft_Validator**: The exported pure function `validateDemandDraft(demandDraft, zoneSet)` that returns Validation_Issues whose codes and paths equal those of the Demand_Builder checks in `synthetic-demand` Requirement 11 and Requirement 12 criterion 3.
+- **Default_Time_Profile**: The Time_Profile of `synthetic-demand` A-07: `startSeconds` 25200, `endSeconds` 28800, `sliceSeconds` 900 and `sliceShares` `[0.20, 0.30, 0.30, 0.20]`, the default confirmed by the user on 2026-10-31, which the user can still change through the OD_Table_Editor Time_Profile inputs.
+- **Synthetic_Demand_Banner**: The always-visible text label "SYNTHETIC DEMAND" with the statement that OD volumes are assumptions, shown on every demand view of Requirements 21 to 24.
+- **Desire_Line**: An arrow from the centroid of an origin Zone to the centroid of a different destination Zone whose volume is the sum of `vehiclesPerHour` of the OD_Cells of that pair in the selected Vehicle_Classes.
+- **Desire_Line_Layer**: The MapLibre layers that draw the Desire_Lines of the Demand_Draft.
+- **Desire_Line_Table**: The sortable text table alternative to the Desire_Line_Layer.
+- **Desire_Line_Scaler**: The exported pure function `desireLineWidth(volume, maxVolume)` that returns `null` when `volume` is 0 and otherwise `max(MIN_DESIRE_LINE_WIDTH_PX, MAX_DESIRE_LINE_WIDTH_PX × volume / maxVolume)`, with `MIN_DESIRE_LINE_WIDTH_PX` 1 and `MAX_DESIRE_LINE_WIDTH_PX` 12.
+- **Demand_Switch_Control**: The "Change demand revision" control and its confirmation dialog, which call the demand switch route `POST /projects/{projectId}/scenarios/{scenarioId}/versions/{versionId}/demand-switch`.
 - **study area**, **network revision**, **demand revision**, **scenario**, **scenario version**, **patch set**, **operation**, **run**, **baseline**, **edge**, **junction**: As defined in `.kiro/steering/glossary.md`. User-facing copy says "road segment" and "intersection"; code, types and logs say `edge` and `junction`.
 
 ## Requirements
@@ -276,7 +311,7 @@
 15. IF the Version_Service returns HTTP 403 with code `FORBIDDEN` for a save request, THEN THE Editor_Module SHALL keep the Working_Patch_Set and Edit_History, show the Error_Presenter copy and the `correlationId`, and report no saved version.
 16. IF the Version_Service returns HTTP 404 with code `NOT_FOUND` for a load or save request, THEN THE Editor_Module SHALL show the Error_Presenter copy and the `correlationId`, and render no Network_Overlay for a load.
 17. THE Editor_Module test suite SHALL include one component test per Role (`simtj-admin`, `simtj-scenario-admin`, `simtj-scenario-runner`, `simtj-player`) on the Zona Río fixture that asserts the presence or absence of every control of criterion 3 and of the `editor.readOnly.banner` text.
-18. FOR ALL pairs of Role and Control_Permission_Map entry, enumerated exhaustively, THE Editor_Module SHALL render the control exactly when the Permission_Matrix grants `ALLOW` for that Role and Permission (model-based property against the Permission_Matrix).
+18. FOR ALL pairs of Role and Control_Permission_Map entry, including the entries added by Requirements 18 and 20 to 24, enumerated exhaustively, THE Editor_Module SHALL render the control exactly when the Permission_Matrix grants `ALLOW` for that Role and Permission (model-based property against the Permission_Matrix).
 
 ### Requirement 16: Role-gated Run_Gate (REQ-2D-EDITOR-16, P0)
 
@@ -321,9 +356,377 @@
 22. THE Editor_Module SHALL log no goal text, Planning_Note, `rationale`, `assumptions` or `risks` text through the Client_Logger, verified by the log-scan test of Requirement 13 criterion 4.
 23. THE Editor_Module test suite SHALL include one component test per Role that asserts the presence or absence of the Proposal_Review_Panel and of "Approve as new version", and one test that stubs an Approval_Endpoint 403 `FORBIDDEN` response and asserts the Error_Presenter copy and that no version is loaded.
 
+### Requirement 18: Study area box selection (REQ-2D-EDITOR-18, P0)
+
+**User Story:** As an Admin or Scenario Admin who holds `studyArea.prepare`, I want to drag or type a rectangle inside the Zona Río area and see at once whether it is valid, so that I prepare only study areas the server accepts and know that a different box means a different, non-comparable network (D-14).
+
+#### Acceptance Criteria
+
+1. THE Control_Permission_Map SHALL map the Study_Area_Selector box drawing, corner inputs, name input and "Prepare network" control to `studyArea.prepare`.
+2. WHERE the Authorizer denies `studyArea.prepare` for the Session_Role, THE Editor_Module SHALL render no Study_Area_Selector control in the DOM, neither as hidden nor as disabled elements.
+3. WHEN the Study_Area_Selector opens, THE Study_Area_Selector SHALL draw the Fixture_Boundary rectangle as a solid outline labeled "Zona Río curated area" (key `editor.studyArea.fixtureLabel`), dim the map outside it, fit the camera to it, and show "Drag a box inside the Zona Río rectangle, or enter its corners." (key `editor.studyArea.instructions`).
+4. WHEN the user presses the pointer at one point and releases it at another, THE Study_Area_Selector SHALL set the Box_Draft `west` and `east` to the smaller and larger longitude and `south` and `north` to the smaller and larger latitude of the two points.
+5. THE Study_Area_Selector SHALL provide four labeled numeric inputs "West longitude (degrees)", "South latitude (degrees)", "East longitude (degrees)" and "North latitude (degrees)" (keys `editor.studyArea.corner.west`, `.south`, `.east`, `.north`) that show the Box_Draft with 6 decimal places and update the Box_Draft when the user commits a value with Enter or by moving focus.
+6. WHILE the Box_Draft drawn on the map has keyboard focus, WHEN the user presses an arrow key, THE Study_Area_Selector SHALL move the whole Box_Draft by one Nudge_Step in the arrow direction.
+7. WHILE the Box_Draft drawn on the map has keyboard focus, WHEN the user presses Shift with an arrow key, THE Study_Area_Selector SHALL move the `east` edge (Left, Right) or the `north` edge (Up, Down) by one Nudge_Step, keeping `east` minus `west` and `north` minus `south` at least one Nudge_Step.
+8. WHEN the Box_Draft drawn on the map receives keyboard focus, THE Study_Area_Selector SHALL call `announce()` with "Arrow keys move the box. Shift plus arrow keys resize it. Hold Ctrl or Cmd for larger steps." (key `editor.studyArea.keyboardHelp`).
+9. WHEN the Box_Draft changes, THE Study_Area_Selector SHALL call the Box_Validator with the Box_Polygon, the Fixture_Boundary and the `maxStudyAreaKm2` value, and show "Size: {areaKm2} km² of {maxKm2} km² maximum" (key `editor.studyArea.size`) with `areaKm2` rounded to 2 decimal places, within 100 ms of the change (hypothesis until measured under Requirement 14).
+10. IF the Box_Validator returns `OUTSIDE_FIXTURE_BOUNDARY`, THEN THE Study_Area_Selector SHALL draw the Box_Draft with a dashed red outline and show "The box must be inside the Zona Río rectangle." (key `editor.studyArea.invalid.outside`).
+11. IF the Box_Validator returns `AREA_TOO_LARGE`, THEN THE Study_Area_Selector SHALL draw the Box_Draft with a dashed red outline and show "The box is larger than {maxKm2} km². Make it smaller." (key `editor.studyArea.invalid.tooLarge`).
+12. IF the Box_Validator returns `NOT_A_BOX`, THEN THE Study_Area_Selector SHALL show "The study area must be a rectangle aligned north–south and east–west." (key `editor.studyArea.invalid.notABox`).
+13. WHILE the Box_Validator result is valid, THE Study_Area_Selector SHALL draw the Box_Draft with a solid outline and show "Box is valid." (key `editor.studyArea.valid`).
+14. WHILE the Box_Validator result is not valid, the name is empty, or a creation request is in flight, THE Study_Area_Selector SHALL render "Prepare network" (key `editor.studyArea.prepare`) disabled with the reason as text beside it, using "Enter a name for the study area." (key `editor.studyArea.nameRequired`) for an empty name.
+15. THE Study_Area_Selector SHALL show "A different box creates a different network. Runs on different networks are not comparable." (key `editor.studyArea.comparability`) beside "Prepare network".
+16. WHEN the user selects "Prepare network", THE Study_Area_Selector SHALL send `POST /projects/{projectId}/areas` through the Api_Client with the `name` from the input labeled "Study area name" (key `editor.studyArea.name`), the Box_Polygon as `boundary`, and one `Idempotency-Key` per attempt, reused when the Api_Client retries that attempt.
+17. WHEN the Area_Service returns HTTP 202 with the `StudyArea`, THE Study_Area_Selector SHALL read the `StudyArea` at most once every 2 s until `status` is `READY` or `FAILED`, and show the status as text: "Waiting to start", "Preparing the road network", "Checking the road network", "Network ready" or "Network preparation failed" (keys `editor.studyArea.status.PENDING`, `.PREPARING`, `.VALIDATING`, `.READY`, `.FAILED`).
+18. WHEN the `StudyArea` `status` changes, THE Study_Area_Selector SHALL call `announce()` with the status text of criterion 17.
+19. IF the `StudyArea` reaches `status` `FAILED`, THEN THE Study_Area_Selector SHALL show the `failure.code`, the message for that code from the Message_Catalog entries of this requirement (`PREPARATION_TIMEOUT`, `NETWORK_TOO_LARGE`, `SOURCE_UNAVAILABLE`, `SOURCE_CHECKSUM_MISMATCH`, `TOPOLOGY_INVALID`), each `reasons` entry code and count, and the `correlationId`, and keep the Box_Draft for a new attempt.
+20. IF the Area_Service returns HTTP 400 `VALIDATION_ERROR` with a `fieldErrors` entry at `/boundary`, THEN THE Study_Area_Selector SHALL show the message of criteria 10 to 12 for code `OUTSIDE_FIXTURE_BOUNDARY`, `AREA_TOO_LARGE` or `NOT_A_BOX`, or "The study area outline crosses itself." (key `editor.studyArea.invalid.selfIntersecting`) for `SELF_INTERSECTING`, with the `correlationId`, even when the Box_Validator found the box valid.
+21. IF the Area_Service returns any other Error_Envelope, THEN THE Study_Area_Selector SHALL show the Error_Presenter copy and the `correlationId`, keep the Box_Draft, and offer "Retry" only when `retryable` is `true`.
+22. WHEN the `StudyArea` reaches `status` `READY`, THE Study_Area_Selector SHALL call `announce()` with "Network ready" and offer to open the new study area in the Editor_Module.
+23. THE Box_Validator SHALL import no DOM, browser or network module and SHALL compute `areaKm2` with the same geodesic area function the Area_Service uses (Assumption A-16).
+24. FOR ALL generated GeoJSON Polygons, including valid boxes in both ring orientations, rings with 4, 5 or 6 positions, unclosed rings, rings with holes, rotated rectangles, zero-width or zero-height boxes, repeated corners, boxes crossing each Fixture_Boundary side and boxes with area just below, equal to and just above the cap, and for all `maxStudyAreaKm2` values from 0.1 to 10, THE Box_Validator SHALL return exactly the codes of a reference model of `geospatial-persistence` Requirement 1 criteria 2, 3 and 8 (`NOT_A_BOX` when the Polygon is not an Axis_Aligned_Box, `OUTSIDE_FIXTURE_BOUNDARY` when any position lies outside the Fixture_Boundary, `AREA_TOO_LARGE` when the geodesic area exceeds the cap) (model-based property test, fast-check, default budget of 100 examples).
+25. FOR ALL Box_Drafts that the Box_Validator accepts, every Box_Draft contained in the accepted Box_Draft with width and height greater than 0 SHALL also be accepted (metamorphic property test, fast-check, default budget of 100 examples).
+26. FOR ALL Box_Drafts, converting the Box_Draft to a Box_Polygon and back to a Box_Draft SHALL return an equal Box_Draft, and the Box_Polygon SHALL be an Axis_Aligned_Box with a counterclockwise ring starting at the south-west corner (round-trip property test, fast-check, default budget of 100 examples).
+27. THE Editor_Module test suite SHALL run the Box_Validator and the `packages/geospatial` boundary check on the same committed set of at least 10 boundaries, including the Fixture_Boundary itself and one box per code, and fail when their codes differ.
+28. WHEN `pnpm test:e2e` runs, THE Study_Area_Selector keyboard-only test SHALL enter the four corners, nudge and resize the box with the arrow keys, observe "Prepare network" become disabled with the `editor.studyArea.invalid.tooLarge` text and enabled again, and submit the box without pointer events.
+
+#### Message_Catalog entries
+
+| Key | en-US | es-MX |
+|---|---|---|
+| `editor.studyArea.fixtureLabel` | Zona Río curated area | Área curada de Zona Río |
+| `editor.studyArea.instructions` | Drag a box inside the Zona Río rectangle, or enter its corners. | Arrastra un rectángulo dentro del rectángulo de Zona Río o escribe sus esquinas. |
+| `editor.studyArea.corner.west` | West longitude (degrees) | Longitud oeste (grados) |
+| `editor.studyArea.corner.south` | South latitude (degrees) | Latitud sur (grados) |
+| `editor.studyArea.corner.east` | East longitude (degrees) | Longitud este (grados) |
+| `editor.studyArea.corner.north` | North latitude (degrees) | Latitud norte (grados) |
+| `editor.studyArea.keyboardHelp` | Arrow keys move the box. Shift plus arrow keys resize it. Hold Ctrl or Cmd for larger steps. | Las flechas mueven el rectángulo. Mayús más las flechas cambian su tamaño. Mantén Ctrl o Cmd para pasos más grandes. |
+| `editor.studyArea.size` | Size: {areaKm2} km² of {maxKm2} km² maximum | Tamaño: {areaKm2} km² de {maxKm2} km² como máximo |
+| `editor.studyArea.invalid.outside` | The box must be inside the Zona Río rectangle. | El rectángulo debe estar dentro del rectángulo de Zona Río. |
+| `editor.studyArea.invalid.tooLarge` | The box is larger than {maxKm2} km². Make it smaller. | El rectángulo mide más de {maxKm2} km². Hazlo más pequeño. |
+| `editor.studyArea.invalid.notABox` | The study area must be a rectangle aligned north–south and east–west. | El área de estudio debe ser un rectángulo alineado de norte a sur y de este a oeste. |
+| `editor.studyArea.invalid.selfIntersecting` | The study area outline crosses itself. | El contorno del área de estudio se cruza consigo mismo. |
+| `editor.studyArea.valid` | Box is valid. | El rectángulo es válido. |
+| `editor.studyArea.name` | Study area name | Nombre del área de estudio |
+| `editor.studyArea.nameRequired` | Enter a name for the study area. | Escribe un nombre para el área de estudio. |
+| `editor.studyArea.comparability` | A different box creates a different network. Runs on different networks are not comparable. | Un rectángulo distinto crea una red distinta. Las corridas en redes distintas no son comparables. |
+| `editor.studyArea.prepare` | Prepare network | Preparar red |
+| `editor.studyArea.status.PENDING` | Waiting to start | En espera de iniciar |
+| `editor.studyArea.status.PREPARING` | Preparing the road network | Preparando la red vial |
+| `editor.studyArea.status.VALIDATING` | Checking the road network | Verificando la red vial |
+| `editor.studyArea.status.READY` | Network ready | Red lista |
+| `editor.studyArea.status.FAILED` | Network preparation failed | Falló la preparación de la red |
+| `editor.studyArea.failure.PREPARATION_TIMEOUT` | Preparation took too long. Try again or choose a smaller box. | La preparación tardó demasiado. Inténtalo de nuevo o elige un rectángulo más pequeño. |
+| `editor.studyArea.failure.NETWORK_TOO_LARGE` | The box holds too many road segments. Make it smaller. | El rectángulo contiene demasiados segmentos viales. Hazlo más pequeño. |
+| `editor.studyArea.failure.SOURCE_UNAVAILABLE` | The map source is unavailable. Try again later. | La fuente del mapa no está disponible. Inténtalo más tarde. |
+| `editor.studyArea.failure.SOURCE_CHECKSUM_MISMATCH` | The map source failed its integrity check. | La fuente del mapa no pasó la verificación de integridad. |
+| `editor.studyArea.failure.TOPOLOGY_INVALID` | The road network in this box has connection problems. | La red vial de este rectángulo tiene problemas de conexión. |
+
+### Requirement 19: Read-only zone layer for every role (REQ-2D-EDITOR-19, P0)
+
+**User Story:** As any project member, I want to see the internal and surrounding traffic zones and their gateway road segments on the map and in a text list, so that I understand where synthetic trips start and end, including outside the study area I can edit (D-14).
+
+#### Acceptance Criteria
+
+1. WHEN the network artifacts of a scenario version load, THE Editor_Module SHALL resolve the Active_Zone_Set, read its Zone_Set_Pointer and Zone_Set_Manifest through `GET /projects/{projectId}/areas/{areaId}/zone-sets/{zoneSetRevisionId}`, and fetch its `zonesGeojson` artifact through a presigned URL from the Artifact_Access_Service.
+2. IF the Zone_Set_Manifest `networkRevisionId` differs from the loaded version's `baseNetworkRevisionId`, THEN THE Editor_Module SHALL show "These zones belong to a different network." (key `editor.zones.networkMismatch`) with the `correlationId` and render no Zone_Layer.
+3. IF the study area has no `READY` Zone_Set_Pointer, THEN THE Editor_Module SHALL show "This study area has no zone set yet." (key `editor.zones.none`) in place of the Zone_List.
+4. THE Editor_Module SHALL render the Zone_Layer and the Zone_List for every Role (`simtj-admin`, `simtj-scenario-admin`, `simtj-scenario-runner`, `simtj-player`), including in Read_Only_Mode.
+5. THE Zone_Layer SHALL draw every Zone of the Active_Zone_Set as an outlined polygon labeled with the Zone name, including Surrounding_Zones outside the study area box and outside the loaded `roads.geojson` extent.
+6. THE Zone_Layer SHALL draw Internal_Zones with a solid outline and no fill pattern, and Surrounding_Zones with a dashed outline and a diagonal hatch fill, so that the kind is distinguishable without color.
+7. THE Zone_Layer SHALL show a legend with "Solid outline: internal zone. Dashed outline with hatching: surrounding zone." (key `editor.zones.legend`).
+8. THE Zone_Layer SHALL mark every Gateway_Edge with a diamond symbol at the end that touches the study area box and a text label "Gateway to {zoneName}" (key `editor.zones.gatewayLabel`).
+9. THE Zone_List SHALL list every Zone with its name, its kind as "Internal zone" or "Surrounding zone" (keys `editor.zones.kind.INTERNAL`, `editor.zones.kind.SURROUNDING`), its count of source and sink road segments, and for a Surrounding_Zone the street name or `edgeId` of each Gateway_Edge.
+10. WHEN the user selects a Zone in the Zone_List with Enter, THE Editor_Module SHALL highlight the Zone in the Zone_Layer, fit the camera to the Zone polygon, and call `announce()` with the Zone name and kind.
+11. THE Editor_Module SHALL show the Active_Zone_Set as "Zone set {zoneSetRevisionId}" (key `editor.zones.revision`) above the Zone_List.
+12. WHEN the user selects "Choose zone set" (key `editor.zones.choose`), THE Editor_Module SHALL list the `READY` Zone_Set_Pointers from `GET /projects/{projectId}/areas/{areaId}/zone-sets` with their `zoneSetRevisionId` and `createdAt`, and set the selected one as the Active_Zone_Set.
+13. THE Editor_Module SHALL render no editing control for an edge whose `inStudyArea` property is `false` or whose polyline lies outside the study area box, in any role.
+14. WHEN the user selects an edge or junction outside the study area box, THE Inspector_Panel SHALL show the feature details of Requirement 8 criterion 6 and "Outside the study area. View only." (key `editor.outsideStudyArea`).
+15. THE Zone_Layer SHALL be read-only and SHALL send no request other than the reads of criteria 1 and 12 and presigned artifact URLs.
+16. IF a zone set read or artifact request fails, THEN THE Editor_Module SHALL show the Error_Presenter copy and the `correlationId`, offer "Retry" only when `retryable` is `true`, keep the Network_Overlay and editing controls available, and render no partial Zone_Layer.
+17. THE Editor_Module test suite SHALL include one component test per Role on the Zona_Rio_Zone_Fixture that asserts the Zone_Layer, the Zone_List, every Zone name and every Gateway_Edge label are present, and that no editing control is rendered for an edge outside the study area box.
+
+#### Message_Catalog entries
+
+| Key | en-US | es-MX |
+|---|---|---|
+| `editor.zones.networkMismatch` | These zones belong to a different network. | Estas zonas pertenecen a una red distinta. |
+| `editor.zones.none` | This study area has no zone set yet. | Esta área de estudio aún no tiene un conjunto de zonas. |
+| `editor.zones.legend` | Solid outline: internal zone. Dashed outline with hatching: surrounding zone. | Contorno continuo: zona interna. Contorno discontinuo con rayado: zona circundante. |
+| `editor.zones.gatewayLabel` | Gateway to {zoneName} | Acceso a {zoneName} |
+| `editor.zones.kind.INTERNAL` | Internal zone | Zona interna |
+| `editor.zones.kind.SURROUNDING` | Surrounding zone | Zona circundante |
+| `editor.zones.revision` | Zone set {zoneSetRevisionId} | Conjunto de zonas {zoneSetRevisionId} |
+| `editor.zones.choose` | Choose zone set | Elegir conjunto de zonas |
+| `editor.outsideStudyArea` | Outside the study area. View only. | Fuera del área de estudio. Solo lectura. |
+
+### Requirement 20: Admin zone drawing tool (REQ-2D-EDITOR-20, P0)
+
+**User Story:** As an Admin, I want to draw, name and edit traffic zones and link surrounding zones to gateway road segments, with the server's validation shown by zone name, so that I can publish a new zone set revision that synthetic demand can use (D-14).
+
+#### Acceptance Criteria
+
+1. THE Control_Permission_Map SHALL map "Draw zone", "Edit vertices", "Delete zone", the Zone name and kind inputs, "Link gateway road segment", "Unlink" and "Save zone set" to `zones.manage`.
+2. WHERE the Authorizer denies `zones.manage` for the Session_Role (Scenario Admin, Scenario Runner, 3D Player), THE Editor_Module SHALL render no Zone_Drawing_Tool control in the DOM, neither as hidden nor as disabled elements.
+3. WHEN an Admin opens the Zone_Drawing_Tool, THE Zone_Drawing_Tool SHALL initialize the Zone_Draft from the Active_Zone_Set `zones.geojson` with `parentZoneSetRevisionId` set to the Active_Zone_Set, or as an empty FeatureCollection with `parentZoneSetRevisionId` `null` when the study area has no zone set.
+4. WHEN the Admin selects "Draw zone" (key `editor.zones.draw`) and clicks map points, THE Zone_Drawing_Tool SHALL add one vertex per click and close the polygon when the Admin clicks the first vertex or presses Enter with at least 3 distinct vertices.
+5. WHEN the Admin drags a vertex of a selected Zone, THE Zone_Drawing_Tool SHALL move that vertex in the Zone_Draft.
+6. THE Vertex_List_Editor SHALL list the vertices of the selected Zone in ring order, each with inputs "Vertex {n} longitude (degrees)" and "Vertex {n} latitude (degrees)" (keys `editor.zones.vertex.longitude`, `editor.zones.vertex.latitude`) and "Add vertex after", "Remove vertex", "Move up" and "Move down" controls (keys `editor.zones.vertex.add`, `.remove`, `.moveUp`, `.moveDown`).
+7. IF the Admin removes a vertex from a Zone with 3 distinct vertices, THEN THE Vertex_List_Editor SHALL keep the vertex and show "A zone needs at least 3 corners." (key `editor.zones.vertex.minimum`).
+8. THE Zone_Drawing_Tool SHALL require a "Zone name" (key `editor.zones.name`) and a "Zone kind" (key `editor.zones.kind`) of Internal zone or Surrounding zone for each Zone, and assign each new Zone a `zoneId` absent from the Zone_Draft.
+9. WHILE the selected Zone is a Surrounding_Zone, THE Zone_Drawing_Tool SHALL offer "Link gateway road segment" (key `editor.zones.linkGateway`), which links an edge chosen with the Spatial_Lookup or from a list of edges within the Gateway_Tolerance of the study area box ring, and "Unlink" (key `editor.zones.unlinkGateway`) for each linked Gateway_Edge.
+10. WHEN the Admin changes a Zone's kind from Surrounding_Zone to Internal_Zone, THE Zone_Drawing_Tool SHALL remove its Gateway_Edge links and call `announce()` with "Gateway links removed from {zoneName}." (key `editor.zones.gatewaysCleared`).
+11. WHEN the Admin selects "Save zone set" (key `editor.zones.save`), THE Zone_Drawing_Tool SHALL send `POST /projects/{projectId}/areas/{areaId}/zone-sets` through the Api_Client with the Zone_Draft as `zones`, its `parentZoneSetRevisionId`, and one `Idempotency-Key` per attempt, reused when the Api_Client retries that attempt.
+12. IF the Zone_Set_Service returns HTTP 400 `VALIDATION_ERROR`, THEN THE Zone_Drawing_Tool SHALL show one issue per `fieldErrors` entry with the Zone name resolved from the path `/zones/features/{index}` and the message for the code from the Message_Catalog entries of this requirement, keep the Zone_Draft, and offer "Show on map" for each issue that names a Zone or `edgeId`.
+13. IF the Zone_Set_Service returns HTTP 409 `NETWORK_NOT_READY`, HTTP 403 `FORBIDDEN` or any other Error_Envelope, THEN THE Zone_Drawing_Tool SHALL show the Error_Presenter copy or the `NETWORK_NOT_READY` message with the `correlationId`, keep the Zone_Draft, and report no saved zone set.
+14. WHEN the Zone_Set_Service returns HTTP 201 with the Zone_Set_Pointer, THE Editor_Module SHALL set the new `zoneSetRevisionId` as the Active_Zone_Set, reload the Zone_Layer, and call `announce("Saved as zone set {zoneSetRevisionId}.")` (key `editor.zones.saved`).
+15. THE Zone_Drawing_Tool SHALL send no request that updates or deletes an existing zone set revision, so that saving an edit always creates a new zone set revision.
+16. WHILE a zone set save request is in flight, THE Zone_Drawing_Tool SHALL disable "Save zone set" and every Zone_Drawing_Tool editing control.
+17. WHILE the Zone_Draft differs from the Active_Zone_Set, THE Zone_Drawing_Tool SHALL show "Unsaved zone changes" (key `editor.zones.unsaved`) as text, and the navigation guard of Requirement 11 criteria 6 and 7 SHALL also apply to the Zone_Draft.
+18. THE Zone_Drawing_Tool SHALL leave the Working_Patch_Set, the Edit_History and the Demand_Draft unchanged.
+19. THE Zone_Drawing_Tool SHALL reach every control, including the Vertex_List_Editor, with Tab and Shift+Tab, and SHALL call `announce()` when a vertex is added, moved or removed with the Zone name and vertex number.
+20. WHEN `pnpm test:e2e` runs, THE zone drawing keyboard-only test SHALL create a Surrounding_Zone with 4 vertices through the Vertex_List_Editor, name it, link one Gateway_Edge from the list, and save a new zone set revision without pointer events.
+21. THE Editor_Module test suite SHALL include one test per Zone_Validator code (`INVALID_POLYGON`, `SELF_INTERSECTING`, `OUTSIDE_SERVICE_REGION`, `INTERNAL_ZONE_OUTSIDE_STUDY_AREA`, `SURROUNDING_ZONE_INSIDE_STUDY_AREA`, `GATEWAY_EDGE_UNKNOWN`, `GATEWAY_EDGE_NOT_ON_BOUNDARY`, `DUPLICATE_ZONE_ID`, `DUPLICATE_ZONE_NAME`, `TOO_MANY_ZONES`, `ZONE_HAS_NO_EDGES`) that stubs a Zone_Set_Service 400 response and asserts the message names the Zone.
+
+#### Message_Catalog entries
+
+| Key | en-US | es-MX |
+|---|---|---|
+| `editor.zones.draw` | Draw zone | Dibujar zona |
+| `editor.zones.editVertices` | Edit vertices | Editar vértices |
+| `editor.zones.delete` | Delete zone | Eliminar zona |
+| `editor.zones.vertex.longitude` | Vertex {n} longitude (degrees) | Longitud del vértice {n} (grados) |
+| `editor.zones.vertex.latitude` | Vertex {n} latitude (degrees) | Latitud del vértice {n} (grados) |
+| `editor.zones.vertex.add` | Add vertex after | Agregar vértice después |
+| `editor.zones.vertex.remove` | Remove vertex | Quitar vértice |
+| `editor.zones.vertex.moveUp` | Move up | Subir |
+| `editor.zones.vertex.moveDown` | Move down | Bajar |
+| `editor.zones.vertex.minimum` | A zone needs at least 3 corners. | Una zona necesita al menos 3 esquinas. |
+| `editor.zones.name` | Zone name | Nombre de la zona |
+| `editor.zones.kind` | Zone kind | Tipo de zona |
+| `editor.zones.linkGateway` | Link gateway road segment | Vincular segmento de acceso |
+| `editor.zones.unlinkGateway` | Unlink | Desvincular |
+| `editor.zones.gatewaysCleared` | Gateway links removed from {zoneName}. | Se quitaron los accesos de {zoneName}. |
+| `editor.zones.save` | Save zone set | Guardar conjunto de zonas |
+| `editor.zones.saved` | Saved as zone set {zoneSetRevisionId}. | Guardado como conjunto de zonas {zoneSetRevisionId}. |
+| `editor.zones.unsaved` | Unsaved zone changes | Cambios de zonas sin guardar |
+| `editor.zones.error.INVALID_POLYGON` | {zoneName}: the outline is not a valid polygon. | {zoneName}: el contorno no es un polígono válido. |
+| `editor.zones.error.SELF_INTERSECTING` | {zoneName}: the outline crosses itself. | {zoneName}: el contorno se cruza consigo mismo. |
+| `editor.zones.error.OUTSIDE_SERVICE_REGION` | {zoneName}: the zone is outside the service region. | {zoneName}: la zona está fuera de la región de servicio. |
+| `editor.zones.error.INTERNAL_ZONE_OUTSIDE_STUDY_AREA` | {zoneName}: an internal zone must be inside the study area. | {zoneName}: una zona interna debe estar dentro del área de estudio. |
+| `editor.zones.error.SURROUNDING_ZONE_INSIDE_STUDY_AREA` | {zoneName}: a surrounding zone must be outside the study area. | {zoneName}: una zona circundante debe estar fuera del área de estudio. |
+| `editor.zones.error.GATEWAY_EDGE_UNKNOWN` | {zoneName}: gateway road segment {edgeId} is not in this network. | {zoneName}: el segmento de acceso {edgeId} no está en esta red. |
+| `editor.zones.error.GATEWAY_EDGE_NOT_ON_BOUNDARY` | {zoneName}: gateway road segment {edgeId} is not on the study area edge. | {zoneName}: el segmento de acceso {edgeId} no está en el borde del área de estudio. |
+| `editor.zones.error.DUPLICATE_ZONE_ID` | {zoneName}: another zone has the same ID. | {zoneName}: otra zona tiene el mismo identificador. |
+| `editor.zones.error.DUPLICATE_ZONE_NAME` | {zoneName}: another zone has the same name. | {zoneName}: otra zona tiene el mismo nombre. |
+| `editor.zones.error.TOO_MANY_ZONES` | A zone set can have at most {maxZones} zones. | Un conjunto de zonas puede tener como máximo {maxZones} zonas. |
+| `editor.zones.error.ZONE_HAS_NO_EDGES` | {zoneName}: the zone has no road segments where trips can start or end. | {zoneName}: la zona no tiene segmentos viales donde los viajes puedan iniciar o terminar. |
+| `editor.zones.error.NETWORK_NOT_READY` | The study area network is not ready yet. | La red del área de estudio aún no está lista. |
+
+### Requirement 21: Traffic inputs on gateway road segments (REQ-2D-EDITOR-21, P0)
+
+**User Story:** As an Admin or Scenario Admin, I want to mark where traffic enters and leaves the study area for each surrounding zone, with SUMO-style markers, so that surrounding-zone trips use only the gateways I chose (D-14).
+
+#### Acceptance Criteria
+
+1. THE Control_Permission_Map SHALL map the Traffic_Input_Editor controls "Traffic enters (source)", "Traffic leaves (sink)", "Linked zone" and "Remove traffic input" to `demand.edit`.
+2. WHEN the Active_Zone_Set loads, THE Editor_Module SHALL initialize the Demand_Draft from the `odInputs` artifact of the loaded scenario version's demand revision when its `zoneSetRevisionId` equals the Active_Zone_Set, and otherwise with no Traffic_Inputs, no OD_Cells, the Default_Time_Profile and the loaded demand revision `seed` (Assumption A-17).
+3. WHERE the Authorizer allows `demand.edit` for the Session_Role (Admin, Scenario Admin), WHEN the user selects a Gateway_Edge of a Surrounding_Zone, THE Traffic_Input_Editor SHALL show checkboxes "Traffic enters (source)" and "Traffic leaves (sink)" (keys `editor.trafficInput.source`, `editor.trafficInput.sink`) and a "Linked zone" select (key `editor.trafficInput.zone`) listing the Surrounding_Zones that have that edge as a Gateway_Edge.
+4. WHEN the user checks or clears a checkbox of criterion 3, THE Traffic_Input_Editor SHALL set the Traffic_Input of that `edgeId` in the Demand_Draft to SOURCE, SINK or both, and remove the Traffic_Input when both are cleared or when the user selects "Remove traffic input" (key `editor.trafficInput.remove`).
+5. THE Editor_Module SHALL draw a ▶ marker for SOURCE, a ◀ marker for SINK and both markers for a Traffic_Input marked both, at the end of the edge on the study area box, with the text "▶ enters" or "◀ leaves" (keys `editor.trafficInput.marker.source`, `editor.trafficInput.marker.sink`) beside each marker, so that the marking is readable without color.
+6. THE Zone_List SHALL show, for each Gateway_Edge, its Traffic_Input as "Enters", "Leaves", "Enters and leaves" or "No traffic input" (keys `editor.trafficInput.state.SOURCE`, `.SINK`, `.BOTH`, `.NONE`).
+7. WHERE the Authorizer denies `demand.edit` for the Session_Role (Scenario Runner, 3D Player), THE Editor_Module SHALL show the markers of criterion 5 and the states of criterion 6, render no Traffic_Input_Editor control in the DOM, and show "View only. Your role can't edit traffic demand." (key `editor.demand.readOnly`).
+8. IF a Traffic_Input edge is not a Gateway_Edge of its linked Surrounding_Zone, THEN THE Demand_Draft_Validator SHALL return an `ERROR` issue with code `TRAFFIC_INPUT_NOT_GATEWAY` and the `edgeId`, shown as "Road segment {edgeName} is not a gateway of {zoneName}." (key `editor.demand.error.TRAFFIC_INPUT_NOT_GATEWAY`).
+9. WHEN a Traffic_Input changes, THE Editor_Module SHALL call `announce()` with the road segment name, the Zone name and the new state of criterion 6.
+10. THE Traffic_Input_Editor SHALL leave the Working_Patch_Set and the Edit_History unchanged.
+11. THE Traffic_Input_Editor SHALL reach every Gateway_Edge through the Zone_List with Tab, Shift+Tab and Enter, and its checkboxes and select with Tab, so that Traffic_Inputs are editable without pointer events.
+
+#### Message_Catalog entries
+
+| Key | en-US | es-MX |
+|---|---|---|
+| `editor.trafficInput.source` | Traffic enters (source) | Entra tránsito (origen) |
+| `editor.trafficInput.sink` | Traffic leaves (sink) | Sale tránsito (destino) |
+| `editor.trafficInput.zone` | Linked zone | Zona vinculada |
+| `editor.trafficInput.remove` | Remove traffic input | Quitar entrada de tránsito |
+| `editor.trafficInput.marker.source` | ▶ enters | ▶ entra |
+| `editor.trafficInput.marker.sink` | ◀ leaves | ◀ sale |
+| `editor.trafficInput.state.SOURCE` | Enters | Entra |
+| `editor.trafficInput.state.SINK` | Leaves | Sale |
+| `editor.trafficInput.state.BOTH` | Enters and leaves | Entra y sale |
+| `editor.trafficInput.state.NONE` | No traffic input | Sin entrada de tránsito |
+| `editor.demand.readOnly` | View only. Your role can't edit traffic demand. | Solo lectura. Tu rol no puede editar la demanda de tránsito. |
+| `editor.demand.error.TRAFFIC_INPUT_NOT_GATEWAY` | Road segment {edgeName} is not a gateway of {zoneName}. | El segmento vial {edgeName} no es un acceso de {zoneName}. |
+
+### Requirement 22: OD table editor and demand build (REQ-2D-EDITOR-22, P0)
+
+**User Story:** As an Admin or Scenario Admin, I want to enter assumed vehicles per hour between zones by vehicle class and time slice, see errors before I build, and start a demand build that leaves my street changes alone, so that I can produce a new synthetic demand revision that is clearly labeled as an assumption (D-14).
+
+#### Acceptance Criteria
+
+1. THE Control_Permission_Map SHALL map the OD_Table_Editor inputs, "Add row", "Remove row", the Time_Profile inputs, the "Random seed" input and "Build demand" to `demand.edit`.
+2. THE OD_Table_Editor SHALL show one row per OD_Cell with the columns "Origin zone", "Destination zone", "Vehicle class" and "Vehicles per hour" (keys `editor.od.column.origin`, `.destination`, `.vehicleClass`, `.vehiclesPerHour`), with "Add row" and "Remove row" controls (keys `editor.od.addRow`, `editor.od.removeRow`).
+3. THE OD_Table_Editor SHALL offer as origin and destination only the Zones of the Active_Zone_Set, by Zone name.
+4. THE OD_Table_Editor SHALL offer the Vehicle_Classes `passenger`, `taxi`, `motorcycle`, `delivery`, `truck`, `trailer` and `coach` with the labels "Car", "Taxi", "Motorcycle", "Delivery van", "Truck", "Truck with trailer" and "Coach" (keys `editor.vehicleClass.<value>`), and SHALL offer no `bus` option.
+5. WHERE bicycle demand is enabled (P1), THE OD_Table_Editor SHALL also offer the Vehicle_Class `bicycle` labeled "Bicycle" (key `editor.vehicleClass.bicycle`).
+6. THE OD_Table_Editor SHALL show the Time_Profile inputs "Window start (HH:MM)", "Window end (HH:MM)", "Slice length (minutes)" and one "Share of trips in slice {n} ({start}–{end})" input per Time_Slice (keys `editor.od.timeProfile.start`, `.end`, `.sliceMinutes`, `.share`), and the sum of the shares as "Shares total: {sum}" (key `editor.od.timeProfile.sum`).
+7. WHILE the Demand_Draft Time_Profile equals the Default_Time_Profile, THE OD_Table_Editor SHALL show "Default time profile: 07:00–08:00 in four 15-minute slices (20%, 30%, 30%, 20%). You can change it." (key `editor.od.timeProfile.default`).
+8. THE OD_Table_Editor SHALL show a "Random seed" input (key `editor.od.seed`) that accepts integers from 0 to 2147483647.
+9. WHEN the Demand_Draft changes, THE Editor_Module SHALL run the Demand_Draft_Validator and show its issues in a list with the row number or Zone name and "Show on map" for issues that name a Zone or `edgeId`, within 300 ms of the change on the Zona_Rio_Demand_Fixture (hypothesis until measured under Requirement 14).
+10. IF an OD_Cell `originZoneId` or `destinationZoneId` names no Zone of the Active_Zone_Set, THEN THE Demand_Draft_Validator SHALL return an `ERROR` issue with code `OD_UNKNOWN_ZONE` and the path of the OD_Cell.
+11. IF an OD_Cell `vehiclesPerHour` is negative or not an integer, THEN THE Demand_Draft_Validator SHALL return an `ERROR` issue with code `VALIDATION_ERROR` and path `/odMatrix/{index}/vehiclesPerHour`.
+12. IF an OD_Cell `vehicleClass` is `bus`, THEN THE Demand_Draft_Validator SHALL return an `ERROR` issue with code `OD_BUS_NOT_ALLOWED` and the path of the OD_Cell, and IF an OD_Cell `vehicleClass` is any other value outside the `VehicleClass` enum, THEN THE Demand_Draft_Validator SHALL return an `ERROR` issue with code `VALIDATION_ERROR` and path `/odMatrix/{index}/vehicleClass`.
+13. IF two OD_Cells share (`originZoneId`, `destinationZoneId`, `vehicleClass`), THEN THE Demand_Draft_Validator SHALL return an `ERROR` issue with code `VALIDATION_ERROR` and path `/odMatrix`.
+14. IF an OD_Cell names the same Surrounding_Zone as origin and destination, THEN THE Demand_Draft_Validator SHALL return an `ERROR` issue with code `OD_SURROUNDING_SELF_PAIR` and the path of the OD_Cell.
+15. IF an OD_Cell with `vehiclesPerHour` greater than 0 has an origin Zone with no Source_Edges or a destination Zone with no Sink_Edges under the Demand_Draft Traffic_Inputs, THEN THE Demand_Draft_Validator SHALL return an `ERROR` issue with code `ZONE_HAS_NO_SOURCE` or `ZONE_HAS_NO_SINK` and the `zoneId`.
+16. IF the Time_Profile window length is not a positive multiple of 3600 seconds, `sliceSeconds` does not divide it, the `sliceShares` count differs from the Time_Slice count, a share is negative, or the shares do not sum to 1 within 0.0001, THEN THE Demand_Draft_Validator SHALL return an `ERROR` issue with code `VALIDATION_ERROR` and path `/timeProfile/timeWindow`, `/timeProfile` or `/timeProfile/sliceShares` as `synthetic-demand` Requirement 11 criteria 8 to 10 assign.
+17. THE Editor_Module SHALL show each Demand_Draft_Validator issue with the message of its code and path from the Message_Catalog entries of this requirement.
+18. THE OD_Table_Editor SHALL show, per Vehicle_Class present in the OD_Matrix, "Total for {className}: {vehiclesPerHour} vehicles per hour, {trips} trips in the window" (key `editor.od.classTotal`), where `vehiclesPerHour` is the sum of `vehiclesPerHour` and `trips` is the sum of Cell_Trip_Totals of the OD_Cells of that Vehicle_Class.
+19. THE Editor_Module SHALL show the Synthetic_Demand_Banner "SYNTHETIC DEMAND" (key `editor.demand.syntheticLabel`) with "These volumes are assumptions, not observed traffic counts." (key `editor.demand.assumptionNote`) as text above the OD_Table_Editor, the Traffic_Input_Editor, the Desire_Line_Layer legend and the Demand_Switch_Control, in every role and while scrolling.
+20. WHILE the Demand_Draft_Validator returns any `ERROR` issue, THE OD_Table_Editor SHALL render "Build demand" (key `editor.demand.build`) disabled with "Fix {count} errors before building demand." (key `editor.demand.fixErrors`).
+21. WHEN the user selects "Build demand", THE Editor_Module SHALL send `POST /projects/{projectId}/demand-builds` through the Api_Client with the Demand_Draft `zoneSetRevisionId`, `trafficInputs`, `odMatrix`, `timeProfile` and `seed`, no `projectId`, `networkRevisionId`, `demandRevisionId`, `status` or `synthetic` field, and one `Idempotency-Key` per attempt, reused when the Api_Client retries that attempt.
+22. WHEN the Demand_Input_Service returns HTTP 202 with a Demand_Build, THE Editor_Module SHALL read `GET /projects/{projectId}/demand-builds/{demandBuildId}` at most once every 2 s until `status` is `READY` or `FAILED`, and show the status as "Demand build queued", "Building demand", "Demand revision {demandRevisionId} ready" or "Demand build failed: {code}" (keys `editor.demand.buildStatus.PENDING`, `.BUILDING`, `.READY`, `.FAILED`).
+23. WHEN the Demand_Build `status` changes, THE Editor_Module SHALL call `announce()` with the status text of criterion 22.
+24. IF the Demand_Build reaches `status` `FAILED`, THEN THE Editor_Module SHALL show the `failure.code`, its message from the Message_Catalog entries of this requirement when one exists and the Error_Presenter copy otherwise, and the `correlationId`, keep the Demand_Draft, and report no demand revision.
+25. IF the Demand_Input_Service returns HTTP 409 `ZONE_SET_NOT_READY`, HTTP 403 `FORBIDDEN`, HTTP 400 `VALIDATION_ERROR` or HTTP 503 `SERVICE_UNAVAILABLE`, THEN THE Editor_Module SHALL show the Error_Presenter copy and the `correlationId`, map each `fieldErrors` entry to an issue of criterion 17, and keep the Demand_Draft.
+26. WHEN the Demand_Build reaches `status` `READY`, THE Editor_Module SHALL offer the new `demandRevisionId` in the Demand_Switch_Control of Requirement 24 and SHALL leave the loaded scenario version's `demandRevisionId` unchanged until the user confirms a demand switch.
+27. THE Editor_Module SHALL send no scenario version request when the user edits the Demand_Draft or builds demand, and SHALL leave the Working_Patch_Set, the Edit_History and the unsaved-changes state of Requirement 11 unchanged.
+28. WHERE the Authorizer denies `demand.edit` for the Session_Role, THE Editor_Module SHALL render the OD_Table_Editor as a read-only table with the same columns, totals and Synthetic_Demand_Banner, render none of the controls of criterion 1 in the DOM, and show the `editor.demand.readOnly` text.
+29. THE OD_Table_Editor SHALL be a native HTML table with column headers, reachable cell by cell with Tab and Shift+Tab, with an accessible name on every input that includes the row's origin, destination and Vehicle_Class and the unit "vehicles per hour".
+30. THE Client_Logger SHALL receive no OD_Cell value, Traffic_Input or Time_Profile from the Editor_Module, only the `demandBuildId`, `zoneSetRevisionId`, `demandRevisionId`, OD_Cell count, issue codes and durations, verified by the log-scan test of Requirement 13 criterion 4.
+31. FOR ALL Demand_Drafts generated over generated Zone_Sets that are valid except for exactly one injected defect (an unknown Zone, a negative or fractional `vehiclesPerHour`, a `bus` OD_Cell, a duplicate OD_Cell, a Surrounding_Zone self-pair, a Zone with no Source_Edges or Sink_Edges, a Traffic_Input on a non-gateway edge, a window that is not a multiple of 3600 seconds, or `sliceShares` that do not sum to 1), THE Demand_Draft_Validator SHALL return an `ERROR` issue with the code and path `synthetic-demand` Requirement 11 or Requirement 12 criterion 3 assigns to that defect (property test, fast-check, default budget of 100 examples).
+32. FOR ALL valid Demand_Drafts generated over generated Zone_Sets, THE Demand_Draft_Validator SHALL return no `ERROR` issue, and permuting the OD_Cells or Traffic_Inputs SHALL leave its result unchanged (property test, fast-check, default budget of 100 examples).
+33. FOR ALL valid Demand_Drafts, the sum of the per-class `trips` totals of criterion 18 SHALL equal the sum of the Cell_Trip_Totals of all OD_Cells (invariant property test, fast-check, default budget of 100 examples).
+34. FOR ALL Demand_Drafts and Working_Patch_Sets, editing the Demand_Draft and building demand against a stubbed Api_Client SHALL leave the Working_Patch_Set, the Edit_History and the loaded scenario version equal to their state before, and SHALL send no request to a scenario version route (invariant property test, fast-check, default budget of 100 examples).
+35. THE Editor_Module test suite SHALL run the Demand_Draft_Validator on the shared cross-language demand validation fixtures (Assumption A-18) and fail when any expected code or path differs.
+36. WHEN `pnpm test:e2e` runs, THE OD keyboard-only test SHALL add an OD_Cell, enter a volume, fix one validation issue and start a demand build without pointer events, and assert the Synthetic_Demand_Banner is visible throughout.
+
+#### Message_Catalog entries
+
+| Key | en-US | es-MX |
+|---|---|---|
+| `editor.od.title` | Trips between zones (OD table) | Viajes entre zonas (tabla OD) |
+| `editor.od.column.origin` | Origin zone | Zona de origen |
+| `editor.od.column.destination` | Destination zone | Zona de destino |
+| `editor.od.column.vehicleClass` | Vehicle class | Clase de vehículo |
+| `editor.od.column.vehiclesPerHour` | Vehicles per hour | Vehículos por hora |
+| `editor.od.addRow` | Add row | Agregar fila |
+| `editor.od.removeRow` | Remove row | Quitar fila |
+| `editor.vehicleClass.passenger` | Car | Automóvil |
+| `editor.vehicleClass.taxi` | Taxi | Taxi |
+| `editor.vehicleClass.motorcycle` | Motorcycle | Motocicleta |
+| `editor.vehicleClass.delivery` | Delivery van | Camioneta de reparto |
+| `editor.vehicleClass.truck` | Truck | Camión |
+| `editor.vehicleClass.trailer` | Truck with trailer | Camión con remolque |
+| `editor.vehicleClass.coach` | Coach | Autobús foráneo |
+| `editor.vehicleClass.bicycle` | Bicycle | Bicicleta |
+| `editor.od.timeProfile.start` | Window start (HH:MM) | Inicio de la ventana (HH:MM) |
+| `editor.od.timeProfile.end` | Window end (HH:MM) | Fin de la ventana (HH:MM) |
+| `editor.od.timeProfile.sliceMinutes` | Slice length (minutes) | Duración del intervalo (minutos) |
+| `editor.od.timeProfile.share` | Share of trips in slice {n} ({start}–{end}) | Proporción de viajes en el intervalo {n} ({start}–{end}) |
+| `editor.od.timeProfile.sum` | Shares total: {sum} | Total de proporciones: {sum} |
+| `editor.od.timeProfile.default` | Default time profile: 07:00–08:00 in four 15-minute slices (20%, 30%, 30%, 20%). You can change it. | Perfil horario predeterminado: 07:00–08:00 en cuatro intervalos de 15 minutos (20 %, 30 %, 30 %, 20 %). Puedes cambiarlo. |
+| `editor.od.seed` | Random seed | Semilla aleatoria |
+| `editor.od.classTotal` | Total for {className}: {vehiclesPerHour} vehicles per hour, {trips} trips in the window | Total de {className}: {vehiclesPerHour} vehículos por hora, {trips} viajes en la ventana |
+| `editor.demand.syntheticLabel` | SYNTHETIC DEMAND | DEMANDA SINTÉTICA |
+| `editor.demand.assumptionNote` | These volumes are assumptions, not observed traffic counts. | Estos volúmenes son supuestos, no conteos de tránsito observados. |
+| `editor.demand.build` | Build demand | Generar demanda |
+| `editor.demand.fixErrors` | Fix {count} errors before building demand. | Corrige {count} errores antes de generar la demanda. |
+| `editor.demand.buildStatus.PENDING` | Demand build queued | Generación de demanda en cola |
+| `editor.demand.buildStatus.BUILDING` | Building demand | Generando demanda |
+| `editor.demand.buildStatus.READY` | Demand revision {demandRevisionId} ready | Revisión de demanda {demandRevisionId} lista |
+| `editor.demand.buildStatus.FAILED` | Demand build failed: {code} | Falló la generación de demanda: {code} |
+| `editor.demand.error.OD_UNKNOWN_ZONE` | Row {row}: the zone does not exist in this zone set. | Fila {row}: la zona no existe en este conjunto de zonas. |
+| `editor.demand.error.vehiclesPerHour` | Row {row}: vehicles per hour must be a whole number of 0 or more. | Fila {row}: los vehículos por hora deben ser un número entero de 0 o más. |
+| `editor.demand.error.vehicleClass` | Row {row}: choose a vehicle class from the list. | Fila {row}: elige una clase de vehículo de la lista. |
+| `editor.demand.error.duplicateCell` | Row {row}: another row has the same origin, destination and vehicle class. | Fila {row}: otra fila tiene el mismo origen, destino y clase de vehículo. |
+| `editor.demand.error.OD_BUS_NOT_ALLOWED` | Row {row}: buses come from scenario transit lines, not from the OD table. | Fila {row}: los autobuses provienen de las líneas de transporte del escenario, no de la tabla OD. |
+| `editor.demand.error.OD_SURROUNDING_SELF_PAIR` | Row {row}: a surrounding zone cannot be both origin and destination. | Fila {row}: una zona circundante no puede ser origen y destino a la vez. |
+| `editor.demand.error.ZONE_HAS_NO_SOURCE` | {zoneName} has no road segment where traffic enters. | {zoneName} no tiene un segmento vial por donde entre el tránsito. |
+| `editor.demand.error.ZONE_HAS_NO_SINK` | {zoneName} has no road segment where traffic leaves. | {zoneName} no tiene un segmento vial por donde salga el tránsito. |
+| `editor.demand.error.timeWindow` | The window must last a whole number of hours. | La ventana debe durar un número entero de horas. |
+| `editor.demand.error.timeSlices` | The slice length must divide the window evenly, with one share per slice. | La duración del intervalo debe dividir la ventana en partes iguales, con una proporción por intervalo. |
+| `editor.demand.error.sliceShares` | Shares must be 0 or more and add up to 1. | Las proporciones deben ser 0 o más y sumar 1. |
+| `editor.demand.error.DEMAND_TRIP_CAP_EXCEEDED` | The OD table creates too many trips. Lower some volumes. | La tabla OD genera demasiados viajes. Reduce algunos volúmenes. |
+| `editor.demand.error.DEMAND_UNROUTABLE_THRESHOLD` | Too many trips have no possible route. Check gateways and truck volumes. | Demasiados viajes no tienen una ruta posible. Revisa los accesos y los volúmenes de camiones. |
+
+### Requirement 23: Desire lines (REQ-2D-EDITOR-23, P0)
+
+**User Story:** As any project member, I want to see the assumed trips between zones as arrows whose width shows the volume, with a table I can sort, so that I can check the OD table at a glance without relying on color (D-14).
+
+#### Acceptance Criteria
+
+1. WHEN the Demand_Draft or the Vehicle_Class filter changes, THE Desire_Line_Layer SHALL draw one Desire_Line per ordered pair of different Zones whose volume in the selected Vehicle_Classes is greater than 0, from the origin Zone centroid to the destination Zone centroid.
+2. THE Desire_Line_Layer SHALL set each Desire_Line width to `desireLineWidth(volume, maxVolume)` pixels, where `maxVolume` is the largest Desire_Line volume in the current filter.
+3. THE Desire_Line_Layer SHALL draw an arrowhead at the destination end of each Desire_Line and offset the two Desire_Lines of opposite directions between the same pair of Zones, so that direction is readable without color.
+4. THE Desire_Line_Layer SHALL draw Through_Traffic Desire_Lines dashed and every other Desire_Line solid.
+5. THE Desire_Line_Layer SHALL show a legend with "Line width shows vehicles per hour. Arrowheads point to the destination. Dashed lines are through traffic." (key `editor.desireLines.legend`) and "Assumed volumes from the OD table, not simulated or observed." (key `editor.desireLines.notSimulated`), next to the Synthetic_Demand_Banner.
+6. THE Editor_Module SHALL provide a "Vehicle classes shown" filter (key `editor.desireLines.filter`) as a group of labeled checkboxes, one per Vehicle_Class present in the OD_Matrix, all checked by default.
+7. THE Desire_Line_Table SHALL list one row per Desire_Line with the columns "Origin zone", "Destination zone", "Vehicles per hour" and "Through traffic" (key `editor.desireLines.throughTraffic`, values "Yes" and "No", keys `editor.common.yes`, `editor.common.no`), for the same filter as the Desire_Line_Layer.
+8. WHEN the user activates a Desire_Line_Table column header with Enter or Space, THE Desire_Line_Table SHALL sort the rows by that column, toggle between ascending and descending on each activation, and set `aria-sort` on the header.
+9. THE Desire_Line_Table SHALL list OD_Cells whose origin and destination are the same Zone in a separate row group labeled "Trips within one zone (not drawn on the map)" (key `editor.desireLines.sameZone`).
+10. WHEN the user selects a Desire_Line_Table row with Enter, THE Desire_Line_Layer SHALL highlight that Desire_Line and THE Editor_Module SHALL call `announce()` with the origin, destination and volume.
+11. THE Desire_Line_Layer and the Desire_Line_Table SHALL be read-only and shown for every Role.
+12. FOR ALL integers `maxVolume` from 1 to 1,000,000 and `volume1` and `volume2` with 0 < `volume1` ≤ `volume2` ≤ `maxVolume`, THE Desire_Line_Scaler SHALL return widths with `desireLineWidth(volume1, maxVolume)` ≤ `desireLineWidth(volume2, maxVolume)` (monotonicity property test, fast-check, default budget of 100 examples).
+13. FOR ALL integers `maxVolume` from 1 to 1,000,000, THE Desire_Line_Scaler SHALL return `null` for `volume` 0, so that zero volume draws no line, and SHALL return `MAX_DESIRE_LINE_WIDTH_PX` for `volume` equal to `maxVolume` (property test, fast-check, default budget of 100 examples).
+14. FOR ALL integers `maxVolume` from 1 to 1,000,000 and `volume` from 1 to `maxVolume`, THE Desire_Line_Scaler SHALL return a width from `MIN_DESIRE_LINE_WIDTH_PX` to `MAX_DESIRE_LINE_WIDTH_PX` inclusive (invariant property test, fast-check, default budget of 100 examples).
+15. FOR ALL Demand_Drafts and Vehicle_Class filters, the sum of Desire_Line volumes plus the same-zone row volumes SHALL equal the sum of `vehiclesPerHour` of the OD_Cells in the selected Vehicle_Classes, and the Desire_Line_Table SHALL hold exactly one row per drawn Desire_Line (invariant property test, fast-check, default budget of 100 examples).
+
+#### Message_Catalog entries
+
+| Key | en-US | es-MX |
+|---|---|---|
+| `editor.desireLines.title` | Desire lines | Líneas de deseo |
+| `editor.desireLines.legend` | Line width shows vehicles per hour. Arrowheads point to the destination. Dashed lines are through traffic. | El grosor de la línea indica vehículos por hora. Las puntas de flecha señalan el destino. Las líneas discontinuas son tránsito de paso. |
+| `editor.desireLines.notSimulated` | Assumed volumes from the OD table, not simulated or observed. | Volúmenes supuestos de la tabla OD, no simulados ni observados. |
+| `editor.desireLines.filter` | Vehicle classes shown | Clases de vehículo mostradas |
+| `editor.desireLines.throughTraffic` | Through traffic | Tránsito de paso |
+| `editor.desireLines.sameZone` | Trips within one zone (not drawn on the map) | Viajes dentro de una misma zona (no se dibujan en el mapa) |
+| `editor.common.yes` | Yes | Sí |
+| `editor.common.no` | No | No |
+
+### Requirement 24: Explicit demand switch (REQ-2D-EDITOR-24, P0)
+
+**User Story:** As an Admin or Scenario Admin, I want to choose a different demand revision for a scenario only through an explicit, confirmed action that warns me about comparability, so that a demand change never slips into a street-change comparison (D-14, `geospatial-persistence` A-27).
+
+#### Acceptance Criteria
+
+1. THE Control_Permission_Map SHALL map "Change demand revision" and the confirmation dialog "Switch demand" control to `demand.edit`.
+2. THE Editor_Module SHALL show the loaded scenario version's demand as "Current demand: {demandRevisionId} (synthetic)" (key `editor.demandSwitch.current`) for every Role.
+3. WHERE the Authorizer allows `demand.edit` for the Session_Role, THE Demand_Switch_Control SHALL render "Change demand revision" (key `editor.demandSwitch.open`), which lists the `READY` demand revisions of the Active_Zone_Set from `GET /projects/{projectId}/demand-revisions?zoneSetRevisionId={zoneSetRevisionId}`, excluding the current `demandRevisionId`.
+4. WHERE the Authorizer denies `demand.edit` for the Session_Role, THE Editor_Module SHALL render no Demand_Switch_Control in the DOM.
+5. THE Demand_Switch_Control SHALL show "Runs with different demand revisions are not comparable as street-change results." (key `editor.demandSwitch.warning`) as text with a warning icon beside the revision list and in the confirmation dialog.
+6. WHEN the user selects a demand revision and "Change demand revision", THE Demand_Switch_Control SHALL show a confirmation dialog with "Create a new version that uses demand revision {demandRevisionId}? Your planned street changes stay the same." (key `editor.demandSwitch.confirm`), the warning of criterion 5, "Cancel" (key `editor.common.cancel`) focused by default and "Switch demand" (key `editor.demandSwitch.submit`) as the only control that sends the request.
+7. WHILE the Working_Patch_Set has unsaved operations, THE Demand_Switch_Control SHALL render "Change demand revision" disabled with "Save your street changes before changing demand." (key `editor.demandSwitch.unsaved`).
+8. WHEN the user confirms with "Switch demand", THE Demand_Switch_Control SHALL send `POST /projects/{projectId}/scenarios/{scenarioId}/versions/{versionId}/demand-switch` through the Api_Client with `versionId` set to the loaded version, a body `{ "expectedHeadVersionId", "demandRevisionId" }` with `expectedHeadVersionId` set to the scenario head read at load time, and one `Idempotency-Key` per attempt, reused when the Api_Client retries that attempt.
+9. WHEN the Demand_Input_Service returns the created scenario version, THE Editor_Module SHALL load the new version and call `announce("Switched to demand revision {demandRevisionId} in version {versionId}.")` (key `editor.demandSwitch.done`).
+10. IF the demand switch returns HTTP 400 with `fieldErrors` code `DEMAND_REVISION_UNCHANGED`, THEN THE Demand_Switch_Control SHALL show "This version already uses that demand revision." (key `editor.demandSwitch.error.DEMAND_REVISION_UNCHANGED`) with the `correlationId`.
+11. IF the demand switch returns HTTP 409 `VERSION_CONFLICT`, THEN THE Demand_Switch_Control SHALL show the Error_Presenter copy and the `correlationId` and offer "Reload latest version" as in Requirement 11 criterion 3.
+12. IF the demand switch returns HTTP 403 `FORBIDDEN`, any other HTTP 400 `VALIDATION_ERROR`, or any other Error_Envelope, THEN THE Demand_Switch_Control SHALL show the Error_Presenter copy and the `correlationId` and report no new version.
+13. IF a "Save as new version" request returns HTTP 400 with `fieldErrors` code `DEMAND_SWITCH_REQUIRED`, THEN THE Editor_Module SHALL keep the Working_Patch_Set and show "Demand can change only through Change demand revision." (key `editor.demandSwitch.error.DEMAND_SWITCH_REQUIRED`) with the `correlationId`.
+14. THE Save_Controller SHALL send the loaded version's `demandRevisionId` in every "Save as new version" and "Save as branch" request, so that only the Demand_Switch_Control changes a scenario version's demand revision.
+15. THE Demand_Switch_Control SHALL trap focus inside the open confirmation dialog and return focus to "Change demand revision" when the dialog closes.
+16. THE Editor_Module test suite SHALL include one component test per Role that asserts the presence or absence of the Demand_Switch_Control and the presence of the `editor.demandSwitch.current` text, and one test that asserts the request body of criterion 8 and that the warning of criterion 5 is shown before the request is sent.
+
+#### Message_Catalog entries
+
+| Key | en-US | es-MX |
+|---|---|---|
+| `editor.demandSwitch.current` | Current demand: {demandRevisionId} (synthetic) | Demanda actual: {demandRevisionId} (sintética) |
+| `editor.demandSwitch.open` | Change demand revision | Cambiar revisión de demanda |
+| `editor.demandSwitch.warning` | Runs with different demand revisions are not comparable as street-change results. | Las corridas con revisiones de demanda distintas no son comparables como resultados de cambios viales. |
+| `editor.demandSwitch.confirm` | Create a new version that uses demand revision {demandRevisionId}? Your planned street changes stay the same. | ¿Crear una versión nueva que use la revisión de demanda {demandRevisionId}? Tus cambios viales planeados se mantienen iguales. |
+| `editor.common.cancel` | Cancel | Cancelar |
+| `editor.demandSwitch.submit` | Switch demand | Cambiar demanda |
+| `editor.demandSwitch.unsaved` | Save your street changes before changing demand. | Guarda tus cambios viales antes de cambiar la demanda. |
+| `editor.demandSwitch.done` | Switched to demand revision {demandRevisionId} in version {versionId}. | Se cambió a la revisión de demanda {demandRevisionId} en la versión {versionId}. |
+| `editor.demandSwitch.error.DEMAND_REVISION_UNCHANGED` | This version already uses that demand revision. | Esta versión ya usa esa revisión de demanda. |
+| `editor.demandSwitch.error.DEMAND_SWITCH_REQUIRED` | Demand can change only through Change demand revision. | La demanda solo puede cambiar con Cambiar revisión de demanda. |
+
 ## Assumptions and open decisions
 
-- **A-01 Study area model (D-01).** The editor opens study areas that are bounded sub-portions of the curated Zona Río fixture. It provides no polygon drawing.
+- **A-01 Study area model (D-01, refined by D-14).** The editor opens study areas that are bounded sub-portions of the curated Zona Río fixture. Under D-14 the editor provides box drawing for the study area: the user drags an Axis_Aligned_Box inside the Fixture_Boundary rectangle or enters its corners (Requirement 18). The editor still provides no free polygon drawing for study areas. Polygon drawing exists only for Zones in the Admin Zone_Drawing_Tool (Requirement 20).
 - **A-02 Transit priority (resolved, D-07).** Transit editing is P0, for routes over existing stops only. `REQ-DATA-CONTRACTS-08` is P0.
 - **A-03 Network_Context inputs.** Edge from/to junctions, digitized direction, bus permission, base signal phase durations and the stop-to-edge mapping are not explicitly listed as `geospatial-persistence` outputs. This spec assumes `roads.geojson` or a sibling network revision artifact provides them. `geo-agent` must confirm the artifact and field names.
 - **A-04 Cumulative patch sets.** Each scenario version stores the full patch set against `baseNetworkRevisionId`, not a delta from its parent, so a version is self-contained and the Patch_Set_Validator checks it in one call. Confirm with `geospatial-persistence` Requirement 4.
@@ -335,7 +738,14 @@
 - **A-10 Session_Role exposure.** The `web-shell-auth` spec does not yet expose the Session_Role from the validated ID token `cognito:groups` claim. Request to `web-shell-agent`: export it from `apps/web/src/shared/` and update it on every token refresh.
 - **A-11 Membership flag in the UI.** The Editor_Module passes `isProjectMember: true` to the Authorizer because a project it can load is visible to the user (Admin or member); a non-visible project already returns 404 `NOT_FOUND`. The server re-checks membership on every request.
 - **A-12 Proposal review priority.** Requirement 17 is P0 because decision D-08 (`docs/AIDLC_SPEC_MAP.md`) made the planning agent P0 for the MVP. Gate G5 needs it. The proposal contract fields `risks` and `expectedDirection` depend on `ai-planning-agent` A-06.
-- **A-13 Message_Catalog keys.** The new keys `editor.readOnly.banner`, `editor.readOnly.roleChanged`, `editor.proposal.aiLabel`, `editor.proposal.networkMismatch` and `editor.proposal.invalid` live in the `editor` namespace of the Message_Catalog; the `es-MX` values not given here need review by a fluent speaker (`web-shell-auth` A-09).
+- **A-13 Message_Catalog keys.** The new keys `editor.readOnly.banner`, `editor.readOnly.roleChanged`, `editor.proposal.aiLabel`, `editor.proposal.networkMismatch` and `editor.proposal.invalid` live in the `editor` namespace of the Message_Catalog; the `es-MX` values not given here need review by a fluent speaker (`web-shell-auth` A-09). The keys of Requirements 18 to 24 are listed with their `es-MX` values in each requirement's Message_Catalog entries table; those values also need that review, and `web-shell-agent` adds them to the catalog files through a serialized `apps/web/src/shared/` PR.
+- **A-14 D-14 traffic demand model.** Decision D-14 (2026-10-31) makes the study area an Axis_Aligned_Box inside the Fixture_Boundary, adds Admin-drawn Zone_Sets with Internal_Zones and Surrounding_Zones linked to Gateway_Edges, Traffic_Inputs, an OD_Matrix per Vehicle_Class and Time_Slice, and replaces `randomTrips.py` with `od2trips` and `duarouter`. D-14 is not yet in the D-01 to D-12 register in `docs/AIDLC_SPEC_MAP.md`; the owner of `docs/` must add it there and in `product.md` before implementation (`geospatial-persistence` A-23, `synthetic-demand` A-06). Under D-14 this spec owns the box selection UI, the zone drawing tool, the read-only zone layer, Traffic_Input marking, the OD_Table_Editor and the desire lines. All demand stays synthetic. The new Permissions `zones.manage` (Admin only) and `demand.edit` (Admin and Scenario Admin) come from `data-contracts` (`geospatial-persistence` A-24). `docs/ACCESS_CONTROL.md` still lists `demand.build` as Admin only; `data-contracts` must state how `demand.build` relates to `demand.edit`. This spec gates every demand control on `demand.edit`, as the Demand_Input_Service does.
+- **A-15 Active_Zone_Set source. Resolved** by `geospatial-persistence` Requirement 27 criteria 20, 21 and 23 (its A-31). The editor reads the loaded scenario version's `demandRevisionId`, then `GET /projects/{projectId}/demand-revisions/{demandRevisionId}`, whose Demand_Pointer always holds a `zoneSetRevisionId` of a `READY` zone set revision on the version's network revision. The `ScenarioVersion` response gains no field. When the Demand_Pointer read fails, the newest `READY` Zone_Set_Pointer is used.
+- **A-16 Client inputs for the Box_Validator. Resolved** by `geospatial-persistence` Requirement 1 criteria 13 to 16 (its A-31). `packages/geospatial` exports the Axis_Aligned_Box check and the Geodesic_Area_Function for browser use, and the Area_Service uses the same functions. `GET /fixture-boundary` returns the Fixture_Boundary, the current `maxStudyAreaKm2` Limits_Parameter value and the Area_Method name to any user with a Role; the Box_Validator takes its `fixtureBoundary` and `maxStudyAreaKm2` arguments from that response. The Area_Service stays authoritative (Requirement 18 criterion 20).
+- **A-17 Loading existing demand inputs and study area status. Resolved** by `geospatial-persistence` Requirement 1 criterion 12 (`GET /projects/{projectId}/areas/{areaId}` with `status` and `failure`, read under `project.view`), Requirement 15 criteria 8 to 10 (`odInputs`, `zonesGeojson` and `zonesTaz` in the Artifact_Access_Service role allowlist) and Requirement 27 criterion 22 (presigned URL for the `odInputs` artifact).
+- **A-18 Shared demand validation fixtures.** Requirement 22 criterion 35 needs committed cross-language fixtures (an invalid Demand_Request per code, with expected code and path) that both the Python Demand_Builder and the TypeScript Demand_Draft_Validator run. This spec assumes `contracts-agent` adds them under `packages/contracts/fixtures/`. Without them, client and server codes can drift and the server result wins.
+- **A-19 Pure module location.** The Box_Validator, the Demand_Draft_Validator and the Desire_Line_Scaler are pure functions with no DOM or network dependency. This spec places them in `apps/web/src/features/editor/` beside their components, because `packages/scenario-engine` holds the patch set model only. Moving them into a package needs an owner decision.
+- **A-20 Desire line scale and Nudge_Step.** The widths 1 px to 12 px and the Nudge_Step of 0.0001 degrees (about 11 m north–south at Tijuana) with 0.001 degrees for Ctrl or Cmd are proposals. Width is proportional to volume above the 1 px floor, so very small volumes share the minimum width; the Desire_Line_Table gives exact numbers.
 
 ## Risks
 
@@ -344,3 +754,5 @@
 - **R-03 Overlay rendering cost.** Rendering every Zona Río edge and junction as GeoJSON layers may exceed the frame budget on low-end laptops. Mitigation: measure under Requirement 14 before optimizing.
 - **R-04 Shared-file dependency.** New issue codes, cycle constants and Network_Context fields require serialized PRs in `packages/contracts` and `packages/geospatial`. Mitigation: open those PRs first and rebase the editor after they merge.
 - **R-05 UI gating drift.** Hidden controls could diverge from what the server allows, for example after a role change within one token lifetime. Mitigation: the Control_Permission_Map reads the shared Permission_Matrix (Requirement 15 criterion 18), and 403 responses are shown through the Error_Presenter (Requirement 15 criterion 15, Requirement 17 criterion 19).
+- **R-06 OD volumes read as measured counts.** Typed vehicles-per-hour values look like observations. Mitigation: the Synthetic_Demand_Banner on every demand view (Requirement 22 criterion 19) and the "not simulated or observed" legend on the desire lines (Requirement 23 criterion 5).
+- **R-07 Client and server validation drift.** The Box_Validator and the Demand_Draft_Validator mirror server rules and can fall out of step, including floating-point differences at the `maxStudyAreaKm2` cap. Mitigation: the parity tests in Requirement 18 criterion 27 and Requirement 22 criterion 35, and server errors always shown even when the client found no issue.

@@ -81,8 +81,13 @@ modify source data.
 Resolved on 2026-10-31. The full register, D-01 to D-12, is in
 `docs/AIDLC_SPEC_MAP.md`.
 
-- **Study-area selection (D-01):** a curated Zona Río fixture, with
-  user-selectable bounded sub-portions. Arbitrary polygons are post-MVP.
+- **Study-area selection (D-01, refined by D-14):** a fixed Zona Río
+  rectangle; the user drags a box inside it, capped at 4 km². Arbitrary
+  polygons are post-MVP.
+- **Traffic demand (D-14):** synthetic origin-destination demand between
+  Admin-drawn zones, including surrounding zones outside the study area, per
+  vehicle class and time slice. Buses come only from transit lines. Every
+  volume is an assumption and is labeled synthetic.
 - **Comparison metric set (D-02):** `meanTravelTimeSeconds`,
   `meanWaitingTimeSeconds`, `totalDelaySeconds`, `throughputVehicles`,
   `meanStopCount`.

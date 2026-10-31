@@ -6,7 +6,7 @@
 
 - **Owner:** `comparison-agent` (development agent).
 - **Owned paths (per `structure.md`):** `services/comparison/**`, `apps/web/src/features/comparison/**`.
-- **Consumes read-only:** `packages/contracts` (`ComparisonResult`, `Run`, `ResultManifest`, `RunMetrics`, `ScenarioVersion`, `ErrorEnvelope`, Authorizer, Permission_Matrix, Comparability_Fields, D-02 metric unit map, Key_Builder, Contract_Constants, error code table); run items and run outputs produced by `simulation-lifecycle`; scenario version and Project_Membership items produced by `geospatial-persistence`; Api_Client, Label_Bar, Live_Region, `announce(message)`, Error_Presenter and Feature_Boundary from `web-shell-auth`; tables, bucket, roles and Limits_Parameters from `infrastructure-security`.
+- **Consumes read-only:** `packages/contracts` (`ComparisonResult`, `Run`, `ResultManifest`, `RunMetrics`, `ScenarioVersion`, `DemandRevisionManifest`, `VehicleClass`, `ErrorEnvelope`, Authorizer, Permission_Matrix, Comparability_Fields, D-02 metric unit map, Key_Builder, Contract_Constants, error code table); run items and run outputs produced by `simulation-lifecycle`; scenario version and Project_Membership items produced by `geospatial-persistence`; Api_Client, Label_Bar, Live_Region, `announce(message)`, Error_Presenter and Feature_Boundary from `web-shell-auth`; tables, bucket, roles and Limits_Parameters from `infrastructure-security`.
 - **Depends on:** `simulation-lifecycle` (gate G3: verified `SUCCEEDED` runs with result manifests). Transitively on `data-contracts`, `infrastructure-security`, `geospatial-persistence`, `synthetic-demand` and `web-shell-auth`.
 - **AI-DLC wave:** Wave 4 (`docs/AIDLC_SPEC_MAP.md`). **Exit gate G4:** two comparable runs show deltas; incomparable runs are disclosed, not compared.
 - **Merge rule:** this spec edits no shared files. Contract additions (Assumptions A-01) merge through a `contracts-agent` PR first. Routes, Lambda functions, IAM grants and table items (Assumptions A-03) are requested as Request_Register rows and merge through `infra-agent` before the dependent `services/comparison` PR.
@@ -43,8 +43,15 @@
 - **Authorizer**, **Role**, **Permission**, **Permission_Matrix**: As defined in `data-contracts`. The Authorizer is `authorize({ role, permission, isProjectMember, isRunCreator })`.
 - **Pre_Token_Trigger**: As defined in `infrastructure-security`: the Cognito pre token generation trigger that sets `cognito:groups` to one resolved Role.
 - **Session_Role**: The Role value of the `cognito:groups` claim in the current web session ID token, read through `web-shell-auth` (Assumptions A-10). The Comparison_View uses it only to show or hide controls.
-- **Input_Set**: The tuple of `projectId`, `baselineRunId`, the ascending-sorted `comparisonRunIds` and the constant `COMPARISON_ALGORITHM_VERSION`.
-- **Comparison_Pointer**: The DynamoDB item for one comparison holding `comparisonId`, `projectId`, `createdBy`, `baselineRunId`, `comparisonRunIds`, `resultS3Key`, `resultChecksum`, `comparable` and `createdAt`. `createdBy` is the Caller_Subject of the creating request and grants no access by itself.
+- **Input_Set**: The tuple of `projectId`, `baselineRunId`, the ascending-sorted `comparisonRunIds`, the Requested_Kind and the constant `COMPARISON_ALGORITHM_VERSION`.
+- **Comparison_Kind**: The `comparisonKind` value of a `ComparisonResult`: `STREET_CHANGE` for a comparison whose dimension under test is the patch set, or `DEMAND` for a comparison whose dimension under test is the demand revision (D-14).
+- **Requested_Kind**: The optional `comparisonKind` field of a `CreateComparisonRequest`, `STREET_CHANGE` or `DEMAND`, treated as `STREET_CHANGE` when absent.
+- **Patch_Set_Checksum**: The `interventionsChecksum` of the `ScenarioVersion` in a Run_Snapshot. Two runs of the same scenario version, or of scenario versions with identical `interventionsChecksum`, have equal Patch_Set_Checksums.
+- **Demand_Comparability_Fields**: The Comparability_Fields members plus Patch_Set_Checksum, in the order `networkRevisionId`, `interventionsChecksum`, `demandRevisionId`, `seed`, `durationSeconds`, `sumoVersion`.
+- **Kind_Classifier**: The pure function `classifyComparisonKind(baseline, candidate)` in `services/comparison` that takes two Run_Snapshots and returns `STREET_CHANGE`, `DEMAND` or `INCOMPARABLE`, with no I/O and no clock reads.
+- **Demand_Totals_Table**: The Comparison_View table that lists, for a `DEMAND` comparison, the OD total per Vehicle_Class of each compared demand revision side by side.
+- **Vehicle_Class**, **DemandRevisionManifest**: As defined in `data-contracts` (D-14).
+- **Comparison_Pointer**: The DynamoDB item for one comparison holding `comparisonId`, `projectId`, `createdBy`, `baselineRunId`, `comparisonRunIds`, `comparisonKind`, `resultS3Key`, `resultChecksum`, `comparable` and `createdAt`. `createdBy` is the Caller_Subject of the creating request and grants no access by itself.
 - **Comparison_List**: The Comparison_View region that lists the existing comparisons of one Visible_Project, read from `GET /projects/{projectId}/comparisons`.
 - **Banned_Wording_List**: The constant list in `apps/web/src/features/comparison/` of causal and predictive phrases forbidden in user-visible copy, with an `en-US` part ("will reduce", "will improve", "will increase", "causes", "caused by", "predicts", "guarantees", "proves") and an `es-MX` part ("reducirá", "mejorará", "aumentará", "causa", "provocado por", "predice", "garantiza", "demuestra"), the same Spanish set as `web-shell-auth` Requirement 15, criterion 18.
 - **Message_Catalog**: As defined in `web-shell-auth`; Comparison_View strings live in its `comparison` namespace with `es-MX` and `en-US` values.
@@ -240,7 +247,7 @@
 
 #### Acceptance Criteria
 
-1. WHEN `GET /projects/{projectId}/comparisons` is called for a Visible_Project and the Authorizer allows permission `comparison.view` for the Caller_Role, THE Comparison_Service SHALL respond HTTP 200 with the Comparison_Pointer summaries of that project (`comparisonId`, `baselineRunId`, `comparisonRunIds`, `comparable`, `createdAt`), ordered by `createdAt` descending and then `comparisonId` ascending.
+1. WHEN `GET /projects/{projectId}/comparisons` is called for a Visible_Project and the Authorizer allows permission `comparison.view` for the Caller_Role, THE Comparison_Service SHALL respond HTTP 200 with the Comparison_Pointer summaries of that project (`comparisonId`, `baselineRunId`, `comparisonRunIds`, `comparisonKind`, `comparable`, `createdAt`), ordered by `createdAt` descending and then `comparisonId` ascending.
 2. THE Comparison_Service SHALL return at most `MAX_COMPARISON_LIST_PAGE` summaries per response and a `nextToken` when more summaries exist (Assumptions A-09).
 3. IF the `projectId` is not a Visible_Project, THEN THE Comparison_Service SHALL respond HTTP 404 with code `NOT_FOUND`, with the same status, code and message as for a project that does not exist.
 4. IF the `projectId` is a Visible_Project and the Authorizer returns `allowed: false` for permission `comparison.view`, THEN THE Comparison_Service SHALL respond HTTP 403 with code `FORBIDDEN` and return no summary.
@@ -275,6 +282,45 @@
 3. IF the validated token carries no `cognito:groups` value that the contracts Role enum recognizes, THEN THE Comparison_Service SHALL respond HTTP 403 with code `FORBIDDEN` for every endpoint before any project lookup, and write nothing.
 4. THE Comparison_Service SHALL take the endpoint-to-permission map (`POST /comparisons` → `comparison.create`, both `GET` routes → `comparison.view`) from one exported constant that the criterion 1 test reads.
 
+### Requirement 16: Demand comparison (REQ-SCENARIO-COMPARISON-16, P1)
+
+**User Story:** As a planner, I want to compare two runs of the same street plan that use different synthetic demand revisions, clearly labeled as a demand comparison, so that I can see how sensitive the simulated results are to the demand assumptions without mistaking the difference for the effect of street changes.
+
+#### Acceptance Criteria
+
+Gate and classification
+
+1. THE Kind_Classifier SHALL return `STREET_CHANGE` when the baseline and the candidate are equal on every Comparability_Fields member, regardless of Patch_Set_Checksum.
+2. THE Kind_Classifier SHALL return `DEMAND` when `demandRevisionId` is the only Demand_Comparability_Fields member on which the baseline and the candidate differ.
+3. THE Kind_Classifier SHALL return `INCOMPARABLE` for every baseline and candidate pair not covered by criteria 1 and 2.
+4. FOR ALL generated pairs of baseline and candidate Run_Snapshots, with each Demand_Comparability_Fields member independently equal or different, THE Kind_Classifier SHALL return `DEMAND` exactly when `demandRevisionId` is the only differing Demand_Comparability_Fields member, `STREET_CHANGE` exactly when no Comparability_Fields member differs, and `INCOMPARABLE` otherwise (property test with `fast-check`, at least 100 cases).
+5. WHERE the Requested_Kind is `STREET_CHANGE`, THE Comparison_Engine SHALL apply Requirement 3 unchanged, so that a candidate whose `demandRevisionId` differs from the baseline produces a `mismatches` entry for `demandRevisionId`, `comparable: false` and no deltas.
+6. WHERE the Requested_Kind is `DEMAND`, WHEN the Kind_Classifier returns `DEMAND` for every candidate, THE Comparison_Engine SHALL set `comparable` to `true`, record no `mismatches` entry for `demandRevisionId`, and compute deltas under Requirement 5.
+7. WHERE the Requested_Kind is `DEMAND`, IF the Kind_Classifier returns `INCOMPARABLE` for any candidate, THEN THE Comparison_Service SHALL respond with code `INCOMPARABLE_RUNS` and one `fieldErrors` entry per differing Demand_Comparability_Fields member other than `demandRevisionId`, naming the candidate path and the field, and write no `ComparisonResult`, whatever the value of `requireComparable`.
+8. WHERE the Requested_Kind is `DEMAND`, IF the Kind_Classifier returns `STREET_CHANGE` for any candidate, THEN THE Comparison_Service SHALL respond with code `VALIDATION_ERROR` and a `fieldErrors` entry with code `DEMAND_REVISION_NOT_DIFFERENT` and the path of that candidate runId, and write no `ComparisonResult`.
+9. THE Comparison_Service SHALL apply Requirements 1 and 2 to a `DEMAND` request before the Kind_Classifier runs, so that authorization, visibility and run eligibility checks are identical for both Comparison_Kinds.
+
+Result content
+
+10. THE Comparison_Service SHALL set `comparisonKind` in every `ComparisonResult` and Comparison_Pointer to the Requested_Kind, so that a street-change comparison carries `STREET_CHANGE` and a demand comparison carries `DEMAND`.
+11. WHEN the Comparison_Service builds a `DEMAND` comparison, THE Comparison_Service SHALL read the `DemandRevisionManifest` of each distinct compared `demandRevisionId` from the Key_Builder key `projects/{projectId}/demand/{demandRevisionId}/manifest.json`, validate the manifest against its Contract, and require its `demandRevisionId` and `networkRevisionId` to equal the corresponding `Run` item values.
+12. IF a `DemandRevisionManifest` read or check in criterion 11 fails, THEN THE Comparison_Service SHALL respond with code `INTERNAL_ERROR`, log failure category `DEMAND_ARTIFACT_INVALID` with the `demandRevisionId` and the name of the first failed check, and write no `ComparisonResult`.
+13. WHEN the criterion 11 checks pass, THE Comparison_Service SHALL include in the `DEMAND` `ComparisonResult` one `demandTotals` entry per compared run with `runId`, `demandRevisionId`, `zoneSetRevisionId`, the manifest S3 key, the manifest SHA-256 checksum and the manifest `assumptions.odTotalsByVehicleClass` map copied unchanged.
+14. THE Comparison_Service SHALL keep `labels` `SIMULATED` and `SYNTHETIC_DEMAND` and the Requirement 4 and Requirement 8 disclosures and limitations in every `DEMAND` `ComparisonResult`.
+15. FOR ALL generated `DEMAND` inputs, calling the Comparison_Engine twice, or with `comparisonRunIds` in any permutation, SHALL return byte-identical serialized `comparisonKind`, `comparable`, `mismatches`, `disclosures`, `limitations`, `deltas` and `demandTotals` (determinism property test with `fast-check`, at least 100 cases).
+
+Display
+
+16. WHILE a `ComparisonResult` with `comparisonKind` `DEMAND` is displayed, THE Comparison_View SHALL show above the Comparison_Table, with no control that dismisses or hides the text, the Message_Catalog text "Demand comparison: the two runs use different synthetic demand. Differences come from the demand assumptions, not from street changes." with the `es-MX` value "Comparación de demanda: las dos corridas usan demanda sintética distinta. Las diferencias vienen de los supuestos de demanda, no de cambios viales."
+17. WHEN a `ComparisonResult` with `comparisonKind` `DEMAND` is displayed, THE Comparison_Table SHALL show the D-02 deltas under Requirement 9 criteria 3 to 7 and SHALL include the text "Demand comparison" in its `caption`.
+18. WHEN a `ComparisonResult` with `comparisonKind` `DEMAND` is displayed, THE Demand_Totals_Table SHALL show one row per Vehicle_Class present in any `demandTotals` entry, in `VehicleClass` enum order, and one column per compared run in baseline-then-`comparisonRunIds` order, headed by the run's `demandRevisionId`, each cell holding the OD total as text with the unit "trips", or "Not in this demand revision" when the class is absent from that entry.
+19. THE Demand_Totals_Table SHALL be an HTML `table` with a `caption`, `th` elements with `scope="col"` and `scope="row"`, and a keyboard-reachable "Source" control on each column header that displays the `demandRevisionId`, `zoneSetRevisionId`, manifest S3 key and manifest checksum of that column.
+20. THE Comparison_View SHALL read every Demand_Totals_Table value from the `ComparisonResult` `demandTotals` entries and SHALL perform no arithmetic on them.
+21. WHEN the Comparison_List shows a summary with `comparisonKind` `DEMAND`, THE Comparison_List SHALL show the text "Demand comparison" next to "Compared".
+22. WHERE the Session_Role holds `comparison.create`, THE Comparison_View SHALL offer a "Compare demand revisions" control that sends `POST /comparisons` with `comparisonKind` `DEMAND`, and SHALL send `STREET_CHANGE` from the "Compare" control of Requirement 9.
+23. WHEN `pnpm test` renders a `DEMAND` `ComparisonResult` in each Supported_Locale of `web-shell-auth`, THE test SHALL fail if the criterion 16 text differs from the approved value for that locale, or if either value contains a phrase from the matching part of the Banned_Wording_List.
+24. WHEN the automated accessibility check (axe-core) runs on the Comparison_View showing a `DEMAND` `ComparisonResult`, in each Supported_Locale, THE Comparison_View SHALL report zero WCAG 2.2 AA violations.
+
 ## Assumptions and open decisions
 
 - **A-01 Contract additions.** `data-contracts` defines `ComparisonResult` fields but not the Delta_Entry shape, `disclosures`, `limitations`, `provenance`, `CreateComparisonRequest`, `MAX_COMPARISON_RUNS`, `MAX_LINEAGE_DEPTH`, the Better_Direction_Map or `COMPARISON_ALGORITHM_VERSION`. This spec assumes `contracts-agent` adds them in a contracts PR before implementation, with `MAX_COMPARISON_RUNS` = 4 and `MAX_LINEAGE_DEPTH` = 50 as defaults. The Better_Direction_Map lives in `packages/contracts` so the evaluation product agent reads the same constant.
@@ -289,6 +335,10 @@
 - **A-10 Session_Role in the web app.** `web-shell-auth` currently exposes no role value to Feature_Modules. This spec assumes it adds a read-only accessor for the `cognito:groups` value of the session ID token. **User must confirm** the owner and name.
 - **A-11 Comparisons visible to all members.** A comparison created by one member is listed and readable by every member of the project with `comparison.view`, including 3D Players. `createdBy` is recorded for audit only.
 - **A-12 Wording list parity.** "will increase" was added to the `en-US` part so each Spanish phrase has an English counterpart. "causa" matched case-insensitively also matches words such as "causas"; this is accepted to stay identical to `web-shell-auth`.
+- **A-13 Contract additions for D-14 demand comparison (requested from `data-contracts`).** `contracts-agent` adds to `ComparisonResult` a required `comparisonKind` enum (`STREET_CHANGE`, `DEMAND`) and an optional `demandTotals` array (present only when `comparisonKind` is `DEMAND`); to `CreateComparisonRequest` an optional `comparisonKind` defaulting to `STREET_CHANGE`; to `ComparisonListResponse` summaries the `comparisonKind` field; the `fieldErrors` code `DEMAND_REVISION_NOT_DIFFERENT`; and the Demand_Comparability_Fields constant. The contract records the Requirement 16 rule: `comparisonKind` is `DEMAND` exactly when `demandRevisionId` is the only differing Demand_Comparability_Fields member, `STREET_CHANGE` when no Comparability_Fields member differs, and every other combination is incomparable. Adding `comparisonKind` to the Input_Set changes `comparisonId` derivation; because no comparison exists yet, this spec does not bump `COMPARISON_ALGORITHM_VERSION` for it.
+- **A-14 Evaluation agent and `DEMAND` comparisons (for `ai-evaluation-agent`).** The evaluation product agent may read `DEMAND` `ComparisonResult`s read-only. This spec assumes `ai-evaluation-agent` adds a requirement that every report on a `DEMAND` comparison states the Comparison_Kind in its fixed sentences, attributes differences to the demand assumptions, and never presents them as the effect of street changes. **`ai-evaluation-agent` must confirm.**
+- **A-15 Demand manifest read access.** The Comparison_Service needs S3 read on `projects/*/demand/*/manifest.json`. This is added to the A-03 Request_Register rows for `infra-agent`. The manifest checksum in `demandTotals` is the SHA-256 the Comparison_Service computes over the bytes it read; if `geospatial-persistence` stores a manifest checksum on the Demand_Pointer, the service should verify against it instead. **Confirm with `geo-agent`.**
+- **A-16 Same-street-plan source.** A `DEMAND` comparison usually pairs a scenario version with the version created from it by the `geospatial-persistence` demand switch (its A-27), which keeps the parent's patch set and therefore its `interventionsChecksum`. Runs of one scenario version always share `demandRevisionId`, so a `DEMAND` comparison never compares two runs of the same scenario version.
 
 ## Risks
 
@@ -297,3 +347,4 @@
 - **R-03 Contract lag.** Implementation blocks until the A-01 contract PR merges; the serialized-merge rule on `packages/contracts` can delay Wave 4.
 - **R-04 Floating-point display.** Unrounded storage with display rounding can show "0.0%" next to "Worse". Mitigation: the Comparison_View shows the unrounded `delta` in the "Source" control.
 - **R-05 Recomputation drift.** A change to the Better_Direction_Map or delta rules without a `COMPARISON_ALGORITHM_VERSION` bump would make stored and new results disagree under one `comparisonId`. Mitigation: the version is part of the Input_Set, and a test fails when the map changes without a version bump.
+- **R-06 Demand comparison read as a street-change result.** A `DEMAND` comparison shows the same deltas layout as a street-change comparison. Mitigation: the persistent Requirement 16 label, the `comparisonKind` field on every result and list summary, the table caption, and A-14 for the evaluation product agent.

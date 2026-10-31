@@ -40,8 +40,9 @@ Y = allowed in projects where the user is a member (Admin: all projects).
 | `project.view` (project, study areas, scenarios, versions read-only) | Y | Y | Y | Y |
 | `project.create`, `project.delete` | Y | – | – | – |
 | `project.members.manage` | Y | – | – | – |
-| `studyArea.prepare` (network preparation) | Y | – | – | – |
-| `demand.build` | Y | – | – | – |
+| `studyArea.prepare` (drag the study-area box, network preparation; D-14) | Y | Y | – | – |
+| `zones.manage` (draw and edit traffic zones, D-14) | Y | – | – | – |
+| `demand.edit` (traffic inputs, OD table, build demand, switch demand, D-14) | Y | Y | – | – |
 | `scenario.create`, `scenarioVersion.save` (edit) | Y | Y | – | – |
 | `proposal.request`, `proposal.approve` (planning agent) | Y | Y | – | – |
 | `run.create` | Y | Y | Y | – |

@@ -6,7 +6,7 @@
 
 - **Owner:** `3d-agent` (development agent).
 - **Owned paths (per `structure.md`):** `apps/web/src/features/playback/**`, `packages/playback/**`.
-- **Consumes read-only:** `packages/contracts` (`ResultManifest`, `RunMetrics`, `TrajectoryChunk`, `TelemetrySample`, `Run`, `ErrorEnvelope`, `MAX_FRAMES_PER_TRAJECTORY_CHUNK`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `MAX_TELEMETRY_VEHICLES`, the Authorizer and Permission_Matrix); `apps/web/src/shared/` (Map_Provider, App_Event_Bus, Api_Client, Client_Logger, Live_Region, Label_Bar slot, Message_Catalog, the Session_Role, Runtime_Config `tileStyleUrl`, `fallbackMode` and the optional `terrainSourceUrl`); the Run_Api endpoints `GET /runs/{runId}` and `GET /runs/{runId}/results` from `simulation-lifecycle`; the App_Event_Bus events `realtime.replayReady` and `realtime.telemetrySample` from `realtime-mqtt`.
+- **Consumes read-only:** `packages/contracts` (`ResultManifest`, `RunMetrics`, `TrajectoryChunk`, `TelemetrySample`, `Run`, `ErrorEnvelope`, `VehicleClass`, `VTYPE_DEFAULTS`, the transit bus vType length constant, `MAX_FRAMES_PER_TRAJECTORY_CHUNK`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `MAX_TELEMETRY_VEHICLES`, the Authorizer and Permission_Matrix); `apps/web/src/shared/` (Map_Provider, App_Event_Bus, Api_Client, Client_Logger, Live_Region, Label_Bar slot, Message_Catalog, the Session_Role, Runtime_Config `tileStyleUrl`, `fallbackMode` and the optional `terrainSourceUrl`); the Run_Api endpoints `GET /runs/{runId}` and `GET /runs/{runId}/results` from `simulation-lifecycle`; the App_Event_Bus events `realtime.replayReady` and `realtime.telemetrySample` from `realtime-mqtt`.
 - **Depends on:** `simulation-lifecycle` (WGS84 trajectory chunks, verified result manifest, results endpoint) and `web-shell-auth` (Map_Provider, App_Event_Bus, Label_Bar, Live_Region), and transitively `data-contracts` and `infrastructure-security`.
 - **AI-DLC wave:** Wave 4 (`docs/AIDLC_SPEC_MAP.md`). **Exit gate G4:** real trajectories replayed with the LIVE/REPLAY label and measured fps.
 - **Merge rule:** this spec changes no shared file. A change to `TrajectoryChunk`, a Contract_Constant or a new per-edge metrics contract is requested from `contracts-agent` and merges in `packages/contracts` before dependent playback code.
@@ -34,6 +34,10 @@
 - **Chunk_Loader**: The Playback_Module component that fetches, decompresses and caches trajectory chunks through presigned URLs.
 - **Chunk_Cache**: The Chunk_Loader in-memory store of decoded chunks.
 - **Vehicle_Layer**: The Three.js MapLibre custom layer that draws vehicles as instanced meshes.
+- **Vehicle_Class**, **VType_Defaults_Table**: As defined in `.kiro/specs/synthetic-demand/requirements.md` (D-14).
+- **Rendered_Vehicle_Type**: One trajectory `vehicleType` value the Vehicle_Layer draws with its own mesh: a Vehicle_Class (`passenger`, `taxi`, `motorcycle`, `delivery`, `truck`, `trailer`, `coach`, and `bicycle` P1) or `bus` for transit vehicles.
+- **Generic_Mesh**: The Vehicle_Layer fallback mesh for a `vehicleType` that is not a Rendered_Vehicle_Type.
+- **Vehicle_Grouper**: The Playback_Core pure function that groups visible vehicles by Rendered_Vehicle_Type, with unknown `vehicleType` values grouped under the Generic_Mesh, and returns per-group instance lists and counts.
 - **Building_Layer**: The MapLibre `fill-extrusion` layer built from building footprints in the licensed vector tiles.
 - **Congestion_Layer**: The MapLibre line layer that colors edges from per-edge metrics in the run results.
 - **Telemetry_Layer**: The MapLibre circle layer that draws `LIVE` telemetry samples as dots.
@@ -89,6 +93,11 @@
 4. THE Vehicle_Layer SHALL draw all visible vehicles of one `vehicleType` with one Three.js `InstancedMesh`, so that draw calls grow with the number of vehicle types and not with the number of vehicles.
 5. THE Vehicle_Layer SHALL render in the same WebGL context as the Map_Provider map through the MapLibre `CustomLayerInterface`.
 6. THE Playback_Module SHALL keep the tile attribution from Runtime_Config `tileAttribution` and the OSM attribution visible in the 3D view.
+7. WHEN a Replayable_Run is loaded, THE Vehicle_Layer SHALL create one `InstancedMesh` for each Rendered_Vehicle_Type present in the run's decoded chunks, and none for a Rendered_Vehicle_Type absent from the run.
+8. THE Vehicle_Layer SHALL size each Vehicle_Class mesh with the VType_Defaults_Table `length` of that class, and the `bus` mesh with the contract transit bus length constant, in metres scaled by `meterInMercatorCoordinateUnits()` (Assumptions A-16).
+9. THE Vehicle_Layer SHALL give each Rendered_Vehicle_Type a mesh geometry that differs from every other Rendered_Vehicle_Type in silhouette or dimensions, so that classes are distinguishable without colour, verified by a unit test over every pair of meshes.
+10. IF a decoded vehicle `vehicleType` is not a Rendered_Vehicle_Type, THEN THE Vehicle_Layer SHALL draw that vehicle with the Generic_Mesh, and THE Playback_Module SHALL log category `PLAYBACK_UNKNOWN_VEHICLE_TYPE` with `runId` and the count of affected vehicles, once per run.
+11. FOR ALL lists of visible vehicles with generated `vehicleType` values, THE Vehicle_Grouper SHALL return one group per distinct Rendered_Vehicle_Type plus at most one Generic_Mesh group, with group counts that sum to the number of visible vehicles (property test).
 
 ### Requirement 3: Trajectory alignment (REQ-3D-PLAYBACK-03, P0)
 
@@ -210,6 +219,8 @@
 6. THE Scene_Summary SHALL state as text the visible vehicle count, the simulation time, the LIVE or REPLAY mode and, WHEN an edge is selected, that edge's name and per-edge metric values with units.
 7. THE Playback_Module SHALL pass automated axe-core checks with zero serious or critical violations in a Playwright test of the 3D view.
 8. THE Playback_Controls SHALL keep a visible focus indicator with a contrast ratio of at least 3:1 against adjacent colors.
+9. THE Scene_Summary SHALL list the visible vehicle count per Rendered_Vehicle_Type, plus an "Other vehicle" count for the Generic_Mesh group when non-zero, with the per-class counts summing to the visible vehicle count.
+10. THE Scene_Summary SHALL label each class from the Message_Catalog `playback` namespace with these `en-US` / `es-MX` values: `passenger` "Car" / "Automóvil", `taxi` "Taxi" / "Taxi", `motorcycle` "Motorcycle" / "Motocicleta", `delivery` "Delivery van" / "Camioneta de reparto", `truck` "Truck" / "Camión", `trailer` "Tractor-trailer" / "Tractocamión", `coach` "Coach" / "Autobús foráneo", `bus` "Transit bus" / "Autobús de transporte público", `bicycle` "Bicycle" / "Bicicleta", Generic_Mesh "Other vehicle" / "Otro vehículo".
 
 ### Requirement 11: WebGL unavailable (REQ-3D-PLAYBACK-11, P0)
 
@@ -300,6 +311,7 @@
 - A-13: `terrainSourceUrl` is a new optional Runtime_Config field (an `https` URL of the MapTiler terrain RGB TileJSON), requested from `web-shell-auth`, which owns the Runtime_Config schema. Absent means no terrain (Requirement 14 criterion 6). The terrain tiles use the same origin-restricted MapTiler browser key as the basemap (D-09) and the same no-cache rule (Requirement 2 criterion 2).
 - A-14: The MapLibre GL JS v6 `map.queryTerrainElevation(lngLat)` return value may already include the terrain exaggeration. The Elevation_Sampler is defined as returning elevation without exaggeration, so the design must confirm the v6 behavior and divide out or skip the multiplier, so that exaggeration is applied exactly once. With `TERRAIN_EXAGGERATION` at `1.0` the two readings give the same height, and the property test of Requirement 14 criterion 20 covers other values.
 - A-15: The terrain-off default (Requirement 14 criterion 1) is a performance choice. If measured fps with terrain on meets the Requirement 6 targets at 300 vehicles, the default may change to on in a later PR that cites the recorded numbers.
+- A-16: D-14 vehicle classes. `bus` is not a Vehicle_Class, so the VType_Defaults_Table has no bus `length`. This spec assumes `packages/contracts` provides a transit bus length constant (proposed `TRANSIT_BUS_LENGTH_METERS` 12.0), the same value `simulation-lifecycle` uses for its Transit_Bus_VType (its Assumptions A-13). Mesh widths and heights are fixed per Rendered_Vehicle_Type in the design. `simulation-lifecycle` writes `vehicleType` as the Vehicle_Class or `bus`. The `TrajectoryChunk` contract types `vehicleType` as an open, bounded string matching `^[a-z][a-z0-9_]{0,31}$` and exports the known values as `RENDERED_VEHICLE_TYPES` (user decision, 2026-10-31, D-14 follow-up; `data-contracts` Requirement 12 criteria 7 to 9 and its A-24). The Chunk_Decoder therefore accepts an unknown `vehicleType` that matches the pattern and does not reject the chunk under Requirement 8 criterion 7; Requirement 2 criterion 10 then draws that vehicle with the Generic_Mesh and logs `PLAYBACK_UNKNOWN_VEHICLE_TYPE` as a warning. Only a `vehicleType` that fails the pattern makes the chunk invalid under Requirement 8 criterion 7.
 
 ## Risks
 

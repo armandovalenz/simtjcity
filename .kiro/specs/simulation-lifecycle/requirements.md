@@ -7,7 +7,7 @@
 - **Owner:** `simulation-agent` (development agent).
 - **Owned paths (per `structure.md`):** `containers/sumo-runner/**`, `services/simulation/**`.
 - **Not owned:** `infrastructure/cdk/**` belongs to `infra-agent` (`structure.md` conflict 2). Every resource, permission, route, state machine definition change or Limits_Parameters value this spec needs is requested as a Request_Register row (Requirement 2, criterion 9).
-- **Consumes read-only:** `packages/contracts` (`Run`, `ResultManifest`, `RunMetrics`, `RunEvent`, `TrajectoryChunk`, `ErrorEnvelope`, run transition table, failure category enum, `computeRunFingerprint`, `checkVersionMatchesPatchSet`, Key_Builder, Contract_Constants, Permission_Matrix, Authorize_Function); `packages/scenario-engine` (`validatePatchSet`); `packages/demand` (Routability_Checker, demand revision read function); `packages/geospatial` (projection helpers); `services/realtime` (Run_Event_Publisher interface); `fixtures/zona-rio/`; `.kiro/steering/*.md`; `docs/DATA_MODEL.md`; `docs/AIDLC_SPEC_MAP.md` (decision D-02); `docs/ACCESS_CONTROL.md` (decision D-06).
+- **Consumes read-only:** `packages/contracts` (`Run`, `ResultManifest`, `RunMetrics`, `RunEvent`, `TrajectoryChunk`, `ErrorEnvelope`, run transition table, failure category enum, `computeRunFingerprint`, `checkVersionMatchesPatchSet`, Key_Builder, Contract_Constants, Permission_Matrix, Authorize_Function); `packages/scenario-engine` (`validatePatchSet`); `packages/demand` (Routability_Checker, demand revision read function); the `VehicleClass` enum, `VTYPE_DEFAULTS` and `DemandRevisionManifest` from `packages/contracts` (D-14); `packages/geospatial` (projection helpers); `services/realtime` (Run_Event_Publisher interface); `fixtures/zona-rio/`; `.kiro/steering/*.md`; `docs/DATA_MODEL.md`; `docs/AIDLC_SPEC_MAP.md` (decision D-02); `docs/ACCESS_CONTROL.md` (decision D-06).
 - **Depends on:** `geospatial-persistence` (network revisions, scenario versions, Project_Membership items), `synthetic-demand` (demand revisions, Routability_Checker). Both build on `data-contracts` and `infrastructure-security`.
 - **AI-DLC wave:** Wave 3 (`docs/AIDLC_SPEC_MAP.md`). **Exit gate G3:** a real SUMO run on the Zona Río fixture reaches `SUCCEEDED` with a validated result manifest, and a run over a bad patch set reaches `FAILED` with an explicit failure category.
 - **Merge rule:** this spec edits no shared files. Infrastructure requests merge through `infra-agent` PRs before the dependent `services/simulation` PR; contract additions (Assumptions A-03) merge through `contracts-agent` first.
@@ -57,7 +57,11 @@
 - **Owned_Run**: A run whose `projectId` is a Visible_Project for the caller. Ownership of the run by its creator grants nothing by itself.
 - **Non_Terminal_Status**: Any run status other than `SUCCEEDED`, `FAILED` and `CANCELLED`.
 - **Simulation_State_Machine**, **Sumo_Task_Definition**, **Limits_Parameters**, **Fallback_Flag**, **Request_Register**, **Simulations_Table**, **Projects_Table**, **Artifact_Bucket**: As defined in `infrastructure-security`.
-- **Routability_Checker**: As defined in `synthetic-demand`.
+- **Routability_Checker**: As defined in `synthetic-demand`: it counts routed trips in total and per Vehicle_Class.
+- **Vehicle_Class**, **VType_Defaults_Table**, **Demand_Manifest**: As defined in `synthetic-demand` (D-14). `bus` is not a Vehicle_Class; buses come only from scenario transit lines.
+- **Demand_Vtypes_Artifact**: The demand revision artifact `vtypes.add.xml`, listed in the Demand_Manifest `artifacts` with role `vtypes`.
+- **Demand_Routes_Artifact**: The demand revision artifact `routes.rou.xml`, listed in the Demand_Manifest `artifacts` with role `routes`.
+- **Transit_Bus_VType**: The SUMO vType with vClass `bus` that the Patch_Applier writes for transit flows, with `length` from the contract transit bus length constant (Assumptions A-13).
 - **Patch_Set_Validator**: `validatePatchSet(patchSet, networkContext)` exported by `packages/scenario-engine` (`2d-editor`).
 - **Fingerprint_Function**, **Key_Builder**, **Error_Envelope**, **D-02 metric**: As defined in `data-contracts`.
 - **correlationId**: The request-scoped ID that links the API request, Step Functions execution, ECS task, MQTT events, logs and result manifest.
@@ -121,6 +125,12 @@
 12. WHILE `unroutableTrips` is greater than 0 and the unroutable fraction is at most the Limits_Parameters value `maxUnroutableFraction`, THE Sumo_Runner SHALL simulate only the routed trips, write the Unroutable_Trip ID list to `unroutable-trips.json` under the Output_Prefix, and publish one `run.warning` event with code `UNROUTABLE_TRIPS` and the count.
 13. IF the unroutable fraction exceeds `maxUnroutableFraction`, THEN THE Sumo_Runner SHALL exit with Runner_Exit_Code `3`, and THE Run_Finalizer SHALL set the run to `FAILED` with failure category `VALIDATION_FAILED` and the three counts in the failure message.
 14. THE Sumo_Runner SHALL run baseline and candidate scenario versions through the same rerouting path, so that a baseline run and a candidate run over one demand revision differ only by the patch set.
+15. WHEN the Run_Api writes the Run_Input_Manifest, THE Run_Api SHALL list the Demand_Vtypes_Artifact and the Demand_Routes_Artifact with the S3 keys and SHA-256 checksums read from the Demand_Manifest, so that the Sumo_Runner verifies both checksums under Requirement 2 criteria 3 and 4 before any processing.
+16. WHEN the Sumo_Runner reroutes demand trips with `duarouter` and generates the `.sumocfg`, THE Sumo_Runner SHALL load the Demand_Vtypes_Artifact as an additional file listed before the Demand_Routes_Artifact, so that every demand vehicle uses the vType of its Vehicle_Class from the VType_Defaults_Table.
+17. THE Sumo_Runner SHALL create vehicles with SUMO vClass `bus` only from `UPSERT_TRANSIT_ROUTE` flows, each using the Transit_Bus_VType.
+18. IF the Demand_Vtypes_Artifact or the Demand_Routes_Artifact contains a vType with vClass `bus` or a vehicle whose type is not a Vehicle_Class, THEN THE Sumo_Runner SHALL exit with Runner_Exit_Code `3`, and THE Run_Finalizer SHALL set the run to `FAILED` with failure category `VALIDATION_FAILED` naming the vType or vehicle ID.
+19. WHEN rerouting finishes, THE Sumo_Runner SHALL record in the result manifest `routability.byVehicleClass` the `requestedTrips`, `routedTrips` and `unroutableTrips` reported by the Routability_Checker for each Vehicle_Class present in the demand revision, with transit buses excluded.
+20. FOR ALL generated route files and Candidate_Networks, the per-Vehicle_Class counts in `routability.byVehicleClass` SHALL each satisfy `requestedTrips` equal to `routedTrips` plus `unroutableTrips`, and SHALL sum per field to the top-level `routability` counts (property test).
 
 ### Requirement 4: Progress updates (REQ-SIMULATION-LIFECYCLE-04, P0)
 
@@ -261,6 +271,8 @@
 4. THE Sumo_Runner SHALL split chunks so that no chunk exceeds `MAX_FRAMES_PER_TRAJECTORY_CHUNK` frames and every chunk passes the `TrajectoryChunk` contract.
 5. FOR ALL points on the Candidate_Network, converting SUMO x/y to WGS84 and back with the recorded projection SHALL return a point within 0.05 m of the original (property test).
 6. WHEN the Zona Río fixture run completes, every trajectory frame position SHALL fall inside the network revision `bboxWgs84` (integration test).
+7. THE Sumo_Runner SHALL set each trajectory vehicle `vehicleType` to the Vehicle_Class of the vehicle's vType, or to `bus` for a vehicle using the Transit_Bus_VType.
+8. FOR ALL generated sets of demand vehicles and transit vehicles, the `vehicleType` values written to trajectory chunks SHALL be members of the Vehicle_Class values plus `bus`, and each vehicle's `vehicleType` SHALL equal its source Vehicle_Class or `bus` (property test).
 
 ### Requirement 13: Result manifest and truthfulness labels (REQ-SIMULATION-LIFECYCLE-13, P0)
 
@@ -271,7 +283,7 @@
 1. WHEN outputs are written, THE Sumo_Runner SHALL write `manifest.json` under the Output_Prefix that passes the `ResultManifest` contract with `status` `SUCCEEDED`.
 2. THE Sumo_Runner SHALL set `labels` in every result manifest to contain `SIMULATED` and `SYNTHETIC_DEMAND`.
 3. THE Sumo_Runner SHALL set `artifactChecksums` to the SHA-256 of every object listed in `metricsKey` and `trajectoryKeys`, plus `candidate-id-map.json` and `unroutable-trips.json` when present.
-4. THE Sumo_Runner SHALL include in the result manifest `scenarioVersionId`, `networkRevisionId`, `demandRevisionId`, `seed`, `durationSeconds`, `sumoVersion`, `runFingerprint`, `correlationId`, the `routability` counts and the teleport count.
+4. THE Sumo_Runner SHALL include in the result manifest `scenarioVersionId`, `networkRevisionId`, `demandRevisionId`, `seed`, `durationSeconds`, `sumoVersion`, `runFingerprint`, `correlationId`, the `routability` counts including `routability.byVehicleClass`, and the teleport count.
 5. THE Sumo_Runner SHALL set S3 object metadata `correlation-id` on every object it writes.
 6. FOR ALL result manifests the Sumo_Runner writes, serializing then parsing with the Pydantic `ResultManifest` model SHALL produce an equal value (round-trip property).
 
@@ -362,6 +374,7 @@
 - **A-10 Membership item location.** This spec assumes Project_Membership items live in the Projects_Table as written by `geospatial-persistence`. Confirm the table and key names before implementation.
 - **A-11 Contract support for D-06.** This spec assumes `packages/contracts` provides the Permission_Matrix, the Authorize_Function, a `FORBIDDEN` entry in the error table (HTTP 403, not retryable), and a `createdBy` field on the `Run` contract. `contracts-agent` must add any that are missing.
 - **A-12 Daily limit applies to every role.** `maxRunsPerUserPerDay` counts runs per Caller_Subject across all projects, including Admin runs. Confirm whether Admin is exempt.
+- **A-13 Contract fields for D-14 requested from `data-contracts`.** Requirement 3 criteria 15 to 20 and Requirement 12 criteria 7 and 8 need: `routability.byVehicleClass` on the `ResultManifest` (a map from Vehicle_Class to `requestedTrips`, `routedTrips` and `unroutableTrips`); `vehicleType` on `TrajectoryChunk` vehicles as an open bounded string (`^[a-z][a-z0-9_]{0,31}$`), with the known values in `RENDERED_VEHICLE_TYPES` (data-contracts Requirement 12 criteria 7 to 9, A-24); the Sumo_Runner still emits only known values; the `vtypes` and `routes` artifact roles on the `DemandRevisionManifest`; and a transit bus vType length constant (proposed `TRANSIT_BUS_LENGTH_METERS` 12.0) shared with `3d-playback`. If any is missing, `contracts-agent` adds it before the dependent `containers/sumo-runner` and `services/simulation` code merges.
 
 ## Risks
 

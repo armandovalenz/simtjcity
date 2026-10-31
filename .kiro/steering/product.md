@@ -6,8 +6,8 @@ inclusion: always
 
 **SimTJ City** (Simulator of Traffic Jam — City version) is a traffic
 intervention sandbox over real Tijuana street geometry. A user plans street
-changes on a 2D map, saves them as an immutable variant, runs a SUMO
-microsimulation, watches the result in 3D, and compares variants against a
+changes on a 2D map, saves them as an immutable scenario version, runs a SUMO
+microsimulation, watches the result in 3D, and compares candidates against a
 baseline.
 
 It explores *potential* effects of interventions. It does not predict or certify
@@ -18,7 +18,8 @@ outcomes.
 1. Select a bounded study area and load its OSM-derived network.
 2. Edit the network in MapLibre 2D: street direction, traffic-signal timing,
    public transit routes/stops/headway.
-3. Save the edits as an immutable scenario version tied to an exact network revision.
+3. Save the edits as a patch set in an immutable scenario version, tied to an
+   exact network revision.
 4. Run SUMO; watch authenticated progress.
 5. Replay trajectories in 3D (MapLibre extrusions + Three.js vehicles).
 6. Compare runs, optionally with AI proposal and AI evaluation assistance.
@@ -30,7 +31,7 @@ outcomes.
 - Street direction change and reversal.
 - Traffic-signal phase timing.
 - Public transit route, stop and headway editing — functional, not a UI placeholder.
-- Baseline-vs-variant comparison over completed, comparable runs.
+- Baseline-versus-candidate comparison over completed, comparable runs.
 - Proposal AI (suggests patches) and evaluation AI (interprets measured results).
 
 **Out of scope for MVP**
@@ -70,7 +71,8 @@ modify source data.
   tool, not a toy.
 - The user should always be able to answer "where did this number come from?"
   Provenance is reachable from any displayed result.
-- Destructive-feeling actions are cheap: variants branch, nothing overwrites.
+- Destructive-feeling actions are cheap: scenario versions branch, nothing
+  overwrites.
 - Keyboard and screen-reader access to essential select/edit/save paths is a P0
   requirement, not a polish item.
 
@@ -84,7 +86,10 @@ comparison work starts, because they change the scope of both.
   `docs/REPOSITORY_AGENT_PLAYBOOK.md` and the Week-1 roadmap say a seeded Zona Río
   fixture. Decide: arbitrary bounded polygon, or fixed curated area for MVP with
   user-selectable sub-portions?
-- **Comparison metric set.** Not specified anywhere. Candidates from SUMO output:
-  mean travel time, total delay, mean waiting time, queue length, throughput,
-  stop count. The evaluation agent cannot be specified until this list is fixed.
+- **Comparison metric set.** Partially implied, never fixed.
+  `docs/CONTRACT_EXAMPLES.md` uses `meanTravelTimeSeconds` as a finding and
+  `reduce_waiting_time` as a planning goal, so travel time and waiting time are
+  in. Remaining candidates from SUMO output: total delay, queue length,
+  throughput, stop count, transit ridership. The evaluation agent's contract
+  cannot be finalized until the list is closed.
 - **Identity provider.** Docs say "Cognito or equivalent." Pick one.

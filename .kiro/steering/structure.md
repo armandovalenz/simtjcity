@@ -28,7 +28,7 @@ simtjcity/
 │   │   ├── python/                 generated/mirrored Pydantic models
 │   │   └── fixtures/               shared cross-language JSON fixtures
 │   ├── geospatial/                 GeoJSON validation, projection, topology checks
-│   ├── scenario-engine/            intervention patch model, apply/undo, validation
+│   ├── scenario-engine/            patch set model, apply/undo, validation
 │   └── playback/                   trajectory decoding, simulation clock, interpolation
 ├── services/
 │   ├── api/                        Lambda handlers: projects, areas, scenarios, versions

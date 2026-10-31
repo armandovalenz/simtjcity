@@ -22,6 +22,8 @@ decision is in the register in `docs/ARCHITECTURE_V2.md`.
 - GeoJSON in WGS84 with `[longitude, latitude]` ordering, always.
 - SUMO networks require an explicit projection and graph topology validation.
   SUMO local x/y never travels across an API boundary without conversion.
+- Full rules — buffering, topology gates, ID provenance, licensing, tooling — are
+  in `geospatial.md`, which loads when you touch geospatial or SUMO paths.
 
 **Storage**
 
@@ -46,6 +48,8 @@ decision is in the register in `docs/ARCHITECTURE_V2.md`.
   planning and evaluation. They reach data through least-privilege, read-only
   tools and a separate explicit approval endpoint for applying changes.
 - These are product runtime agents, distinct from Kiro development agents.
+- Grounding, approval and comparability rules are in `ai-agents.md`, which loads
+  under `services/agents/`.
 
 **Infrastructure**
 
@@ -106,10 +110,10 @@ processes or dev servers from an agent session.
 ## Engineering invariants
 
 - **Validate at every boundary** against the versioned schemas in
-  `packages/contracts`. Reject unknown mutation types and unbounded payloads.
+  `packages/contracts`. Reject unknown operation types and unbounded payloads.
 - **Write S3 first, then the DynamoDB pointer** via conditional write. Reconcile
   or clean up stranded artifacts on failure.
-- **Idempotency keys on every mutation** that creates a run or a version.
+- **Idempotency keys on every write** that creates a run or a version.
   Monotonic version numbers, conditional writes, no overwriting immutable objects.
 - **Stable IDs are scoped to a network revision.** Preserve the OSM → SUMO
   lane/junction ID mapping, including provenance for generated IDs.
@@ -121,7 +125,8 @@ processes or dev servers from an agent session.
 - **Logs are sanitized.** No tokens, secrets, full user prompts or PII. Log
   `requestId`, `projectId`, `scenarioVersionId`, `runId`, durations, failure category.
 - **Measure, don't assume.** Performance targets are hypotheses until a measured
-  number is recorded. Report actual fps, latency, memory and cost.
+  number is recorded. Report actual fps, latency, memory and cost. The full
+  testing and evidence standard is in `testing.md`.
 
 ## Changing a locked decision
 

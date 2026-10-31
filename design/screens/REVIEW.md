@@ -5,6 +5,14 @@ Mockups show look, feel and layout only. Where a mockup conflicts with
 is discarded. Spanish copy in the mockups is placeholder, not the approved
 Message_Catalog (web-shell-auth A-11).
 
+## Visual direction
+
+The visual style takes inspiration from the Google Cloud console: dense panels,
+tabs, tool rail, monospace IDs and status chips. Google Fonts and Material
+Symbols icons are approved for the web app (user decision, 2026-10-31). This
+covers fonts and icons only. Maps, routing, traffic and other Google Platform
+services stay out; the map stack is MapLibre + licensed vector tiles + Three.js.
+
 ## Adopt (layout and interaction)
 
 | Pattern | Seen in | Requirement it serves |

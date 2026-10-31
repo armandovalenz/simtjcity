@@ -86,7 +86,6 @@ The normative docs disagree. `contracts-agent` decides, records the decision in
 2. **Scenario version id format.** `docs/DATA_MODEL.md` shows both
    `SCENARIO#id/VERSION#000001` and `"versionId":"v002"`. Pick one padding and
    prefix convention.
-3. **Comparison metric names.** Only `meanTravelTimeSeconds` and the goal
-   `reduce_waiting_time` appear anywhere in the docs. The full metric set is an
-   open product decision (`product.md`); the evaluation agent's contract cannot
-   be finalized before it is fixed.
+3. **Comparison metric names.** Resolved by D-02 (`product.md`):
+   `meanTravelTimeSeconds`, `meanWaitingTimeSeconds`, `totalDelaySeconds`,
+   `throughputVehicles`, `meanStopCount`.

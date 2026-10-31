@@ -6,7 +6,7 @@
 
 - **Owner:** `3d-agent` (development agent).
 - **Owned paths (per `structure.md`):** `apps/web/src/features/playback/**`, `packages/playback/**`.
-- **Consumes read-only:** `packages/contracts` (`ResultManifest`, `RunMetrics`, `TrajectoryChunk`, `TelemetrySample`, `Run`, `ErrorEnvelope`, `MAX_FRAMES_PER_TRAJECTORY_CHUNK`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `MAX_TELEMETRY_VEHICLES`); `apps/web/src/shared/` (Map_Provider, App_Event_Bus, Api_Client, Client_Logger, Live_Region, Label_Bar slot, Runtime_Config `tileStyleUrl` and `fallbackMode`); the Run_Api endpoints `GET /runs/{runId}` and `GET /runs/{runId}/results` from `simulation-lifecycle`; the App_Event_Bus events `realtime.replayReady` and `realtime.telemetrySample` from `realtime-mqtt`.
+- **Consumes read-only:** `packages/contracts` (`ResultManifest`, `RunMetrics`, `TrajectoryChunk`, `TelemetrySample`, `Run`, `ErrorEnvelope`, `MAX_FRAMES_PER_TRAJECTORY_CHUNK`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `MAX_TELEMETRY_VEHICLES`, the Authorizer and Permission_Matrix); `apps/web/src/shared/` (Map_Provider, App_Event_Bus, Api_Client, Client_Logger, Live_Region, Label_Bar slot, Message_Catalog, the Session_Role, Runtime_Config `tileStyleUrl` and `fallbackMode`); the Run_Api endpoints `GET /runs/{runId}` and `GET /runs/{runId}/results` from `simulation-lifecycle`; the App_Event_Bus events `realtime.replayReady` and `realtime.telemetrySample` from `realtime-mqtt`.
 - **Depends on:** `simulation-lifecycle` (WGS84 trajectory chunks, verified result manifest, results endpoint) and `web-shell-auth` (Map_Provider, App_Event_Bus, Label_Bar, Live_Region), and transitively `data-contracts` and `infrastructure-security`.
 - **AI-DLC wave:** Wave 4 (`docs/AIDLC_SPEC_MAP.md`). **Exit gate G4:** real trajectories replayed with the LIVE/REPLAY label and measured fps.
 - **Merge rule:** this spec changes no shared file. A change to `TrajectoryChunk`, a Contract_Constant or a new per-edge metrics contract is requested from `contracts-agent` and merges in `packages/contracts` before dependent playback code.
@@ -18,7 +18,10 @@
 - Comparing runs, comparability checks and metric deltas. These belong to `scenario-comparison`.
 - Map setup, tile style loading, Label_Bar and Live_Region components, sign-in. These belong to `web-shell-auth`.
 - 2D editing and the selection model in the editor. These belong to `2d-editor`.
-- Contract shapes. These belong to `data-contracts`.
+- Contract shapes, the Permission_Matrix and the Authorizer. These belong to `data-contracts`.
+- Server-side enforcement of `run.replay` on `GET /runs/{runId}` and `GET /runs/{runId}/results`, and its per-role server tests. These belong to `simulation-lifecycle`.
+- Server-side enforcement of `run.viewLive` on the MQTT connection, and its per-role tests. This belongs to `realtime-mqtt` (Iot_Authorizer).
+- Resolving the role into `cognito:groups`. This belongs to `geospatial-persistence` (Pre_Token_Trigger); exposing it in the web app belongs to `web-shell-auth`.
 
 ## Glossary
 
@@ -44,6 +47,10 @@
 - **Replayable_Run**: A run whose `Run.status` is `SUCCEEDED` with a `resultManifestS3Key` and whose Results_Response passes the `ResultManifest` contract.
 - **Benchmark_Machine**: The desktop reference defined in `apps/web/src/features/playback/PERFORMANCE.md`: CPU, GPU, RAM, OS, browser and version, viewport 1,920 × 1,080 CSS pixels at device pixel ratio 1.
 - **Shared_View_State**: The App_Event_Bus state `map.view` with `center` `[longitude, latitude]`, `zoom`, `bearing`, `pitch`, plus `scenarioVersionId`, `runId` and `selectedFeature` (`{ kind: "edge" | "junction", id }`).
+- **Role**, **Permission**, **Permission_Matrix**, **Authorizer**: As defined in `.kiro/specs/data-contracts/requirements.md`. The Authorizer is `authorize({ role, permission, isProjectMember, isRunCreator })`; the four Roles are Admin, Scenario Admin, Scenario Runner and 3D Player (D-06, `docs/ACCESS_CONTROL.md`).
+- **Session_Role**: The single Role the `web-shell-auth` Auth_Module reads from the validated token claim `cognito:groups`, as set by the Pre_Token_Trigger.
+- **Role_Gate**: The Playback_Module function that returns whether the Session_Role holds a Permission in the active project, by calling the Authorizer with `isProjectMember` set to `true` for a project the Web_Shell has loaded.
+- **Message_Catalog**: As defined in `.kiro/specs/web-shell-auth/requirements.md`; this spec's strings live in the `playback` namespace in `es-MX` and `en-US`, and every quoted UI string here is the `en-US` value.
 - **run**, **result manifest**, **scenario version**, **network revision**, **edge**, **junction**: As defined in `.kiro/steering/glossary.md`. UI copy says "road segment" and "intersection".
 
 ## Requirements
@@ -142,10 +149,10 @@
 #### Acceptance Criteria
 
 1. WHILE the Playback_Module renders vehicles from stored trajectory chunks, THE Playback_Module SHALL set the Label_Bar slot to `REPLAY` with the text "Replay of stored simulation results".
-2. WHILE the 3D view is open and a `realtime.telemetrySample` event for the active `runId` was received within the last 10 seconds, THE Playback_Module SHALL set the Label_Bar slot to `LIVE` with the text "Live sampled progress, not the final result".
-3. WHEN a `realtime.telemetrySample` event is received, THE Telemetry_Layer SHALL draw each sampled vehicle as a circle dot with a style distinct from Vehicle_Layer meshes in shape and color, and SHALL draw no Three.js vehicle mesh for telemetry.
+2. WHERE the Role_Gate grants `run.viewLive`, WHILE the 3D view is open and a `realtime.telemetrySample` event for the active `runId` was received within the last 10 seconds, THE Playback_Module SHALL set the Label_Bar slot to `LIVE` with the text "Live sampled progress, not the final result".
+3. WHERE the Role_Gate grants `run.viewLive`, WHEN a `realtime.telemetrySample` event is received, THE Telemetry_Layer SHALL draw each sampled vehicle as a circle dot with a style distinct from Vehicle_Layer meshes in shape and color, and SHALL draw no Three.js vehicle mesh for telemetry.
 4. THE Playback_Module SHALL show telemetry dots and replay vehicles in separate modes, with no frame that shows both for the same `runId`.
-5. WHEN a `realtime.replayReady` event for the active `runId` is received, THE Playback_Module SHALL remove the Telemetry_Layer dots and offer "Open replay" to load the Replayable_Run.
+5. WHERE the Role_Gate grants `run.viewLive`, WHEN a `realtime.replayReady` event for the active `runId` is received, THE Playback_Module SHALL remove the Telemetry_Layer dots and offer "Open replay" to load the Replayable_Run.
 6. THE Playback_Module SHALL keep the `SIMULATED`, `SYNTHETIC DEMAND` and, WHERE Runtime_Config `fallbackMode` equals `precomputed`, `PRECOMPUTED` labels in the Label_Bar unchanged while the 3D view is open.
 7. WHILE the 3D view is open, THE Label_Bar slot SHALL hold exactly one of `LIVE` or `REPLAY`, or the text "No run loaded" when neither applies.
 
@@ -177,8 +184,8 @@
 1. WHEN the user opens a run in 3D, THE Playback_Module SHALL call `GET /runs/{runId}` and load trajectories only when `Run.status` is `SUCCEEDED` with a `resultManifestS3Key`.
 2. IF `Run.status` is `FAILED`, THEN THE Playback_Module SHALL show "Run failed" with the user-facing copy for `failureCategory` and the `correlationId`, and SHALL render no vehicles.
 3. IF `Run.status` is `CANCELLED`, THEN THE Playback_Module SHALL show "Run cancelled" and SHALL render no vehicles.
-4. IF `Run.status` is any non-terminal status, THEN THE Playback_Module SHALL show "Run in progress. Replay is available after the run succeeds." and SHALL render no replay vehicles.
-5. IF `GET /runs/{runId}/results` responds HTTP 409 or HTTP 404, THEN THE Playback_Module SHALL show the Error_Presenter copy for the `ErrorEnvelope` with its `correlationId` and render no vehicles.
+4. WHERE the Role_Gate grants `run.viewLive`, IF `Run.status` is any non-terminal status, THEN THE Playback_Module SHALL show "Run in progress. Replay is available after the run succeeds." and SHALL render no replay vehicles.
+5. IF `GET /runs/{runId}` or `GET /runs/{runId}/results` responds HTTP 409, HTTP 404 `NOT_FOUND` or HTTP 403 `FORBIDDEN`, THEN THE Playback_Module SHALL show the Error_Presenter copy for the `ErrorEnvelope` with its `correlationId` and render no vehicles.
 6. IF the result manifest `labels` lack `SIMULATED` or `SYNTHETIC_DEMAND`, THEN THE Playback_Module SHALL treat the run as not replayable and show "Replay data is invalid."
 
 ### Requirement 10: Accessibility (REQ-3D-PLAYBACK-10, P0)
@@ -217,15 +224,41 @@
 2. THE Playback_Core SHALL import the `TrajectoryChunk` type and schema from `packages/contracts` and SHALL redeclare no shared shape.
 3. THE Playback_Core property tests SHALL run under `pnpm --filter @simtj/playback test` with fast-check at a minimum of 100 runs per property.
 
+### Requirement 13: Role-based playback view (REQ-3D-PLAYBACK-13, P0)
+
+**User Story:** As a member of a project with any of the four roles, I want the 3D view to show exactly what my role allows, so that a 3D Player can watch replays and nobody sees a control that the server would reject.
+
+#### Acceptance Criteria
+
+1. THE Playback_Module SHALL take the Role only from the Session_Role and SHALL read no Role from the URL, query string, storage API, App_Event_Bus event or API response body.
+2. THE Playback_Module SHALL decide every role-dependent control and layer through the Role_Gate and SHALL contain no Role name comparison outside the Role_Gate, enforced by a unit test that searches `apps/web/src/features/playback/` for the four Role token values.
+3. WHEN a member with any of the four Roles opens a Replayable_Run, THE Playback_Module SHALL load and render the replay as defined in Requirements 4 and 8, because every Role holds `run.replay`.
+4. WHERE the Role_Gate denies `run.viewLive`, THE Playback_Module SHALL mount no Telemetry_Layer, SHALL ignore `realtime.telemetrySample` and `realtime.replayReady` events, and SHALL set the Label_Bar slot only to `REPLAY` or "No run loaded".
+5. WHERE the Role_Gate denies `run.viewLive`, IF `Run.status` is any non-terminal status, THEN THE Playback_Module SHALL show "Replay is available after the run succeeds." and SHALL render no vehicles and no telemetry dots.
+6. THE Playback_Module SHALL render no control that creates, cancels or edits a run, scenario, scenario version, patch set, comparison or evaluation, for every Role.
+7. WHERE the Role_Gate grants `run.create`, THE Playback_Module SHALL show a navigation link "Run simulation" to the run page of the active scenario version.
+8. WHERE the Role_Gate denies `run.create`, THE Playback_Module SHALL render no "Run simulation" link.
+9. WHERE the Role_Gate grants `scenarioVersion.save`, THE Playback_Module SHALL show a navigation link "Edit in 2D" to the 2D editor for the active scenario version with Shared_View_State unchanged.
+10. WHERE the Role_Gate denies `scenarioVersion.save`, THE Playback_Module SHALL render no "Edit in 2D" link.
+11. IF the Session_Role is absent or is not one of the four Roles, THEN THE Playback_Module SHALL render no replay, no telemetry and no navigation link, and SHALL show the Error_Presenter copy for `FORBIDDEN`.
+12. IF `GET /runs/{runId}/results` responds HTTP 403 `FORBIDDEN` while the Role_Gate grants `run.replay`, THEN THE Playback_Module SHALL show the Error_Presenter copy with the `correlationId`, render no vehicles, and log category `PLAYBACK_FORBIDDEN`, because the server and not the UI is the enforcement point.
+13. THE Playback_Module SHALL render every string in this requirement from the Message_Catalog `playback` namespace, with an `es-MX` value for each `en-US` key, verified by a unit test that fails on a missing key in either locale.
+14. THE Playback_Module SHALL have one component test per Role (Admin, Scenario Admin, Scenario Runner, 3D Player) that opens a `SUCCEEDED` run and a `RUNNING` run with telemetry events and asserts the rendered layers, Label_Bar value, status text and navigation links for that Role.
+15. FOR ALL Roles, `Run.status` values and presence or absence of telemetry events, THE set of rendered layers, Label_Bar value and navigation links SHALL equal the set derived from the Permission_Matrix grants of `run.replay`, `run.viewLive`, `run.create` and `scenarioVersion.save` (model-based property test).
+
 ## Assumptions and open decisions
 
 - A-01: The `RunMetrics` contract holds only run-level D-02 metrics (D-02). No per-edge metrics contract exists, so Requirement 5 is P1 and blocked. Request to `contracts-agent`: an `EdgeMetrics` contract (`edgeId`, `meanSpeedMps`, `meanWaitingTimeSeconds`, `occupancyPercent`, keyed by network revision). Request to `simulation-agent`: write it from SUMO `edgeData` output, list it in the result manifest with a checksum, and presign it in the Results_Response.
 - A-02: The `TelemetrySample` vehicle fields are assumed to include `vehicleId`, `longitude`, `latitude` and `headingDeg`. `realtime-mqtt` emits `realtime.telemetrySample` with `runId`, `simTimeSeconds` and the vehicle list; confirm field names in `packages/contracts`.
 - A-03: Trajectory chunks are gzip JSON (`simulation-lifecycle` Requirement 12). The browser decompresses with `DecompressionStream("gzip")`; the S3 objects are assumed to be served without `Content-Encoding: gzip`, so the checksum in Requirement 8 criterion 4 is computed over the compressed bytes as stored.
 - A-04: A frame-to-edge mapping for the 2.0 m alignment test (Requirement 3 criterion 5) comes from the fixture's SUMO FCD output with lane IDs. `TrajectoryChunk` carries no lane or edge ID, so the check runs only in the fixture integration test.
-- A-05: The building source layer name and height attributes depend on the tile provider chosen in `web-shell-auth`. Requirement 2 criterion 1 reads them from the style; the provider is not fixed here.
+- A-05: The tile provider is MapTiler (user decision). Building footprints come from the MapTiler vector tiles' building layer as named in the configured style, commonly source layer `building` with `render_height` and `render_min_height`; Requirement 2 criterion 1 reads the layer name and height attributes from the style rather than hardcoding them. Building coverage for Tijuana Zona Río must be checked on the chosen MapTiler style before G4. If coverage is absent, Requirement 2 criterion 3 applies: the scene renders without buildings and states so.
 - A-06: The 2D→3D pitch of 60 degrees, the 4-chunk cache, the 60-second prefetch window and the 20 fps fallback threshold are starting values to be replaced by measured values in `PERFORMANCE.md`.
 - A-07: `MAX_FRAMES_PER_TRAJECTORY_CHUNK` is provisional (`data-contracts` A-09). If measured chunk decode time on the Benchmark_Machine exceeds 200 ms, `3d-agent` requests a lower value through a contract-change PR.
+- A-08: Server enforcement is outside this spec (D-06). `simulation-lifecycle` returns 404 `NOT_FOUND` for a non-visible project and 403 `FORBIDDEN` for a missing `run.replay` on the run and results endpoints; `realtime-mqtt` denies the MQTT connection for a Role without `run.viewLive`. Both own the per-role server tests. Requirement 13 only hides controls.
+- A-09: The Session_Role is assumed to be exposed by `web-shell-auth` from the validated ID token `cognito:groups` claim. Confirm the accessor name.
+- A-10: "Open 2D view" (Requirement 11) and the 3D to 2D switch (Requirement 1) are view switches, kept for every Role. For a 3D Player the 2D view is assumed read-only, as defined by `2d-editor`. Confirm with `map-editor-agent`.
+- A-11: The `PLAYBACK_FORBIDDEN` log category and the catalog keys for the new strings are added by this spec in the `playback` namespace; no contract change is needed.
 
 ## Risks
 
@@ -234,3 +267,4 @@
 - R-03: Linear interpolation between frames sampled at `DEFAULT_TRAJECTORY_SAMPLE_SECONDS` can cut corners at turns. A coarse sample interval makes vehicles appear off-street at junctions.
 - R-04: `performance.memory` exists only in Chromium browsers, so memory numbers on other browsers are missing, not estimated.
 - R-05: Without per-edge metrics (A-01), the congestion layer does not ship in MVP.
+- R-06: A Role change takes effect only at the next token refresh (up to 1 hour). Until then the UI may show a link the server rejects; Requirement 13 criterion 12 shows the server error instead of failing silently.

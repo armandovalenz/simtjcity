@@ -7,8 +7,8 @@
 - **Owner:** `simulation-agent` (development agent).
 - **Owned paths (per `structure.md`):** `containers/sumo-runner/**`, `services/simulation/**`.
 - **Not owned:** `infrastructure/cdk/**` belongs to `infra-agent` (`structure.md` conflict 2). Every resource, permission, route, state machine definition change or Limits_Parameters value this spec needs is requested as a Request_Register row (Requirement 2, criterion 9).
-- **Consumes read-only:** `packages/contracts` (`Run`, `ResultManifest`, `RunMetrics`, `RunEvent`, `TrajectoryChunk`, `ErrorEnvelope`, run transition table, failure category enum, `computeRunFingerprint`, `checkVersionMatchesPatchSet`, Key_Builder, Contract_Constants); `packages/scenario-engine` (`validatePatchSet`); `packages/demand` (Routability_Checker, demand revision read function); `packages/geospatial` (projection helpers); `services/realtime` (Run_Event_Publisher interface); `fixtures/zona-rio/`; `.kiro/steering/*.md`; `docs/DATA_MODEL.md`; `docs/AIDLC_SPEC_MAP.md` (decision D-02).
-- **Depends on:** `geospatial-persistence` (network revisions, scenario versions, ownership model), `synthetic-demand` (demand revisions, Routability_Checker). Both build on `data-contracts` and `infrastructure-security`.
+- **Consumes read-only:** `packages/contracts` (`Run`, `ResultManifest`, `RunMetrics`, `RunEvent`, `TrajectoryChunk`, `ErrorEnvelope`, run transition table, failure category enum, `computeRunFingerprint`, `checkVersionMatchesPatchSet`, Key_Builder, Contract_Constants, Permission_Matrix, Authorize_Function); `packages/scenario-engine` (`validatePatchSet`); `packages/demand` (Routability_Checker, demand revision read function); `packages/geospatial` (projection helpers); `services/realtime` (Run_Event_Publisher interface); `fixtures/zona-rio/`; `.kiro/steering/*.md`; `docs/DATA_MODEL.md`; `docs/AIDLC_SPEC_MAP.md` (decision D-02); `docs/ACCESS_CONTROL.md` (decision D-06).
+- **Depends on:** `geospatial-persistence` (network revisions, scenario versions, Project_Membership items), `synthetic-demand` (demand revisions, Routability_Checker). Both build on `data-contracts` and `infrastructure-security`.
 - **AI-DLC wave:** Wave 3 (`docs/AIDLC_SPEC_MAP.md`). **Exit gate G3:** a real SUMO run on the Zona Río fixture reaches `SUCCEEDED` with a validated result manifest, and a run over a bad patch set reaches `FAILED` with an explicit failure category.
 - **Merge rule:** this spec edits no shared files. Infrastructure requests merge through `infra-agent` PRs before the dependent `services/simulation` PR; contract additions (Assumptions A-03) merge through `contracts-agent` first.
 
@@ -21,6 +21,8 @@
 - Network preparation, scenario version creation and the patch set editor. These belong to `geospatial-persistence` and `2d-editor`.
 - Building demand revisions. This belongs to `synthetic-demand`.
 - AI proposal and evaluation. These belong to `ai-planning-agent` and `ai-evaluation-agent`.
+- The Pre_Token_Trigger, the Cognito pre token generation trigger that reads the user's Cognito role group and writes one role into `cognito:groups`. Its handler code is owned by `geospatial-persistence` (`services/api`) and its wiring by `infrastructure-security`. Membership management belongs to `geospatial-persistence`.
+- Hiding or disabling run, cancel and results controls by role in the web UI. These belong to the feature specs under `apps/web` (`realtime-mqtt`, `3d-playback`, `web-shell-auth`); the Run_Api is the enforcement point.
 
 ## Glossary
 
@@ -43,9 +45,16 @@
 - **Local_Runner_Mode**: A Sumo_Runner mode that runs real SUMO against local files under `fixtures/zona-rio/` with a filesystem storage adapter instead of S3, DynamoDB and IoT.
 - **Fake_Engine**: A test double that writes outputs without running SUMO. Used only in unit tests.
 - **Run_Event_Publisher**: The publisher interface exported by `services/realtime` that sends one `RunEvent` to the run's IoT topic.
-- **Idempotency_Record**: A Simulations_Table item keyed by Owner_Subject and `Idempotency-Key` header value, storing a SHA-256 hash of the request body, the created `runId` and an `expiresAt` 24 hours after creation.
-- **Owner_Subject**: The `sub` claim of the Cognito JWT validated by the API Gateway authorizer (D-03).
-- **Owned_Run**: A run whose `projectId` belongs to a project with `ownerId` equal to the requesting Owner_Subject.
+- **Idempotency_Record**: A Simulations_Table item keyed by Caller_Subject and `Idempotency-Key` header value, storing a SHA-256 hash of the request body, the created `runId` and an `expiresAt` 24 hours after creation.
+- **Caller_Subject**: The `sub` claim of the Cognito JWT validated by the API Gateway authorizer (D-03).
+- **Caller_Role**: The single role value in the validated token `cognito:groups` claim, set by the Pre_Token_Trigger: `simtj-admin` (Admin), `simtj-scenario-admin` (Scenario Admin), `simtj-scenario-runner` (Scenario Runner) or `simtj-player` (3D Player) (D-06, `docs/ACCESS_CONTROL.md`).
+- **Pre_Token_Trigger**: The Cognito pre token generation Lambda trigger that reads the user's Cognito role group and writes one role into `cognito:groups`. Its handler code is owned by `geospatial-persistence` (`services/api`) and its wiring by `infrastructure-security`.
+- **Project_Membership**: The DynamoDB item `PROJECT#<projectId>` / `MEMBER#<userSub>` with `addedBy` and `addedAt` that makes a user a member of a project.
+- **Visible_Project**: For an Admin caller, every project; for a caller with any other role, a project that has a Project_Membership item for the Caller_Subject.
+- **Permission_Matrix**: The D-06 role-to-permission table in `packages/contracts`, the authority over `docs/ACCESS_CONTROL.md`.
+- **Authorize_Function**: `authorize({ role, permission, isProjectMember, isRunCreator })` exported by `packages/contracts`, which evaluates the Permission_Matrix.
+- **Run_Creator_Flag**: The `isRunCreator` input to the Authorize_Function, true only when the run `createdBy` equals the Caller_Subject.
+- **Owned_Run**: A run whose `projectId` is a Visible_Project for the caller. Ownership of the run by its creator grants nothing by itself.
 - **Non_Terminal_Status**: Any run status other than `SUCCEEDED`, `FAILED` and `CANCELLED`.
 - **Simulation_State_Machine**, **Sumo_Task_Definition**, **Limits_Parameters**, **Fallback_Flag**, **Request_Register**, **Simulations_Table**, **Projects_Table**, **Artifact_Bucket**: As defined in `infrastructure-security`.
 - **Routability_Checker**: As defined in `synthetic-demand`.
@@ -64,16 +73,17 @@
 
 1. WHEN `POST /runs` receives a body that passes the `CreateRunRequest` contract (`projectId`, `scenarioId`, `scenarioVersionId`, optional `seed`, optional `durationSeconds`) and admission passes, THE Run_Api SHALL respond HTTP 202 with the created `Run` in `status` `CREATED`.
 2. IF `POST /runs` has no `Idempotency-Key` header, or the header is not 8 to 128 characters of `[A-Za-z0-9_-]`, THEN THE Run_Api SHALL reject the request with HTTP 400 and code `VALIDATION_ERROR` and create no run.
-3. IF the request body fails the `CreateRunRequest` contract, including any `status`, `ownerId`, `runId` or other undeclared field, THEN THE Run_Api SHALL reject the request with HTTP 400, code `VALIDATION_ERROR` and `fieldErrors` paths, and create no run.
+3. IF the request body fails the `CreateRunRequest` contract, including any `status`, `ownerId`, `createdBy`, `runId` or other undeclared field, THEN THE Run_Api SHALL reject the request with HTTP 400, code `VALIDATION_ERROR` and `fieldErrors` paths, and create no run.
 4. WHEN admission passes, THE Run_Api SHALL write the Run_Input_Manifest to S3 before writing the `Run` item.
 5. WHEN the Run_Input_Manifest write succeeds, THE Run_Api SHALL write the `Run` item and the Idempotency_Record in one DynamoDB transaction whose conditions require that neither item exists.
-6. WHEN a second `POST /runs` arrives from the same Owner_Subject with the same `Idempotency-Key` and a body with the same SHA-256 hash within 24 hours, THE Run_Api SHALL return the original `runId` with the run's current `status` and create no new run, S3 object or Step Functions execution.
-7. IF a `POST /runs` arrives with an `Idempotency-Key` already recorded for the Owner_Subject and a body with a different SHA-256 hash, THEN THE Run_Api SHALL reject the request with HTTP 409 and code `IDEMPOTENCY_CONFLICT` and create no run.
-8. FOR ALL sequences of 1 to 20 concurrent `POST /runs` requests that share one Owner_Subject, `Idempotency-Key` and body, THE Run_Api SHALL create exactly one `Run` item and start exactly one Step Functions execution (property test against DynamoDB Local and a Step Functions stub).
+6. WHEN a second `POST /runs` arrives from the same Caller_Subject with the same `Idempotency-Key` and a body with the same SHA-256 hash within 24 hours, THE Run_Api SHALL return the original `runId` with the run's current `status` and create no new run, S3 object or Step Functions execution.
+7. IF a `POST /runs` arrives with an `Idempotency-Key` already recorded for the Caller_Subject and a body with a different SHA-256 hash, THEN THE Run_Api SHALL reject the request with HTTP 409 and code `IDEMPOTENCY_CONFLICT` and create no run.
+8. FOR ALL sequences of 1 to 20 concurrent `POST /runs` requests that share one Caller_Subject, `Idempotency-Key` and body, THE Run_Api SHALL create exactly one `Run` item and start exactly one Step Functions execution (property test against DynamoDB Local and a Step Functions stub).
 9. WHEN the `Run` item is written, THE Run_Api SHALL start the Simulation_State_Machine execution with the execution name equal to `runId` and the input `{ runId, projectId, correlationId, runInputManifestKey }`.
 10. IF starting the execution fails after the `Run` item is written, THEN THE Run_Api SHALL set the run to `FAILED` with failure category `INFRASTRUCTURE_ERROR` and return HTTP 503 with code `SERVICE_UNAVAILABLE`.
 11. IF the `Run` item transaction fails after the Run_Input_Manifest was written, THEN THE Run_Api SHALL delete the Run_Input_Manifest object it wrote, so that no unreferenced run input remains.
 12. WHERE `seed` is omitted, THE Run_Api SHALL set `seed` to the contract constant `DEFAULT_RUN_SEED`, and WHERE `durationSeconds` is omitted, THE Run_Api SHALL set `durationSeconds` to `DEFAULT_RUN_DURATION_SECONDS` (Assumptions A-04).
+13. WHEN the Run_Api writes the `Run` item, THE Run_Api SHALL set `createdBy` to the Caller_Subject, taken only from the validated token.
 
 ### Requirement 2: RunTask sync on Fargate ARM64 (REQ-SIMULATION-LIFECYCLE-02, P0)
 
@@ -154,8 +164,8 @@
 1. THE Simulation_Service SHALL specify Step Functions retries only on the Lifecycle_Handlers, for `Lambda.ServiceException`, `Lambda.TooManyRequestsException` and `Lambda.SdkClientException`, with at most 3 attempts and backoff rate 2.
 2. THE Simulation_Service SHALL specify no automatic retry of a SUMO task that started, and at most 2 retries of the SUMO task step for ECS launch failures that occur before the task reaches `RUNNING`.
 3. WHEN a Lifecycle_Handler is invoked twice with the same input, THE Lifecycle_Handler SHALL produce the same run `status`, the same DynamoDB item and no additional S3 object on the second invocation.
-4. WHEN `POST /runs/{runId}/cancel` is called for an Owned_Run in a Non_Terminal_Status, THE Run_Api SHALL stop the Step Functions execution, stop the ECS task when `ecsTaskArn` is set, set `status` `CANCELLED` with a conditional write that requires a Non_Terminal_Status, and respond HTTP 202 with the run.
-5. WHEN `POST /runs/{runId}/cancel` is called for an Owned_Run already in `SUCCEEDED`, `FAILED` or `CANCELLED`, THE Run_Api SHALL respond HTTP 200 with the run unchanged.
+4. WHEN `POST /runs/{runId}/cancel` is called for an Owned_Run in a Non_Terminal_Status and the Authorize_Function grants `run.cancel` (Requirement 18), THE Run_Api SHALL stop the Step Functions execution, stop the ECS task when `ecsTaskArn` is set, set `status` `CANCELLED` with a conditional write that requires a Non_Terminal_Status, and respond HTTP 202 with the run.
+5. WHEN `POST /runs/{runId}/cancel` is called for an Owned_Run already in `SUCCEEDED`, `FAILED` or `CANCELLED` and the Authorize_Function grants `run.cancel`, THE Run_Api SHALL respond HTTP 200 with the run unchanged.
 6. THE Transition_Function SHALL make every write to `SUCCEEDED`, `FAILED` or `CANCELLED` conditional on a Non_Terminal_Status, so that each run records exactly one terminal status.
 7. FOR ALL interleavings of a cancel request, a Run_Finalizer success write and a Failure_Handler write for one run, THE Transition_Function SHALL leave exactly one terminal status, and the first conditional write to succeed SHALL win (property test against DynamoDB Local).
 8. WHEN the Sumo_Runner receives `SIGTERM`, THE Sumo_Runner SHALL stop SUMO and exit within 30 seconds without uploading `manifest.json`.
@@ -166,16 +176,16 @@
 
 ### Requirement 7: Resource budgets and admission (REQ-SIMULATION-LIFECYCLE-07, P0)
 
-**User Story:** As an operator, I want every run request checked against ownership, readiness and limits before it is created, so that cost and capacity stay bounded.
+**User Story:** As an operator, I want every run request checked against role, project membership, readiness and limits before it is created, so that cost and capacity stay bounded.
 
 #### Acceptance Criteria
 
-1. IF the requested project, scenario or scenario version is not owned by the Owner_Subject or does not exist, THEN THE Admission_Checker SHALL reject the request with HTTP 404 and code `NOT_FOUND`, with identical status, code and message for both cases.
+1. IF the requested project is not a Visible_Project for the caller, or the project, scenario or scenario version does not exist, THEN THE Admission_Checker SHALL reject the request with HTTP 404 and code `NOT_FOUND`, with identical status, code and message for both cases.
 2. IF the scenario version `status` is not `READY` (Assumptions A-02), THEN THE Admission_Checker SHALL reject the request with HTTP 409 and code `VALIDATION_ERROR` naming the current status.
 3. IF the scenario version's demand revision is not `READY`, or its `networkRevisionId` differs from the scenario version's `networkRevisionId`, THEN THE Admission_Checker SHALL reject the request with HTTP 409 and code `NETWORK_REVISION_MISMATCH`.
 4. IF `durationSeconds` is below `MIN_RUN_DURATION_SECONDS` or above the lower of `MAX_RUN_DURATION_SECONDS` and the Limits_Parameters value `maxRunDurationSeconds`, THEN THE Admission_Checker SHALL reject the request with HTTP 400 and code `VALIDATION_ERROR` naming `/durationSeconds`.
 5. IF the number of runs in a Non_Terminal_Status in the environment is equal to or greater than the Limits_Parameters value `maxConcurrentRuns`, THEN THE Admission_Checker SHALL reject the request with HTTP 429 and code `RATE_LIMITED`.
-6. IF the Owner_Subject has created a number of runs since 00:00 UTC equal to or greater than the Limits_Parameters value `maxRunsPerUserPerDay`, THEN THE Admission_Checker SHALL reject the request with HTTP 429 and code `RATE_LIMITED`.
+6. IF the Caller_Subject has created a number of runs since 00:00 UTC, counted across all projects and for every Caller_Role, equal to or greater than the Limits_Parameters value `maxRunsPerUserPerDay`, THEN THE Admission_Checker SHALL reject the request with HTTP 429 and code `RATE_LIMITED`.
 7. IF the study area of the scenario has an area greater than the Limits_Parameters value `maxStudyAreaKm2`, THEN THE Admission_Checker SHALL reject the request with HTTP 409 and code `VALIDATION_ERROR`.
 8. THE Admission_Checker SHALL count active runs so that, FOR ALL sets of concurrent admissions, the number of runs in a Non_Terminal_Status never exceeds `maxConcurrentRuns` (property test against DynamoDB Local).
 9. WHILE the Fallback_Flag is `precomputed`, THE Admission_Checker SHALL reject every `POST /runs` with HTTP 503 and code `SERVICE_UNAVAILABLE` and a message stating that the demo shows precomputed replay data (P1 criterion).
@@ -267,16 +277,16 @@
 
 ### Requirement 14: Run status and result access (REQ-SIMULATION-LIFECYCLE-14, P0)
 
-**User Story:** As a planner, I want to read my run's status and download its results, so that playback and comparison can use them, and nobody else can.
+**User Story:** As a project member, I want to read a run's status and download its results, so that playback and comparison can use them, and people outside the project cannot.
 
 #### Acceptance Criteria
 
-1. WHEN `GET /runs/{runId}` is called for an Owned_Run, THE Run_Api SHALL respond HTTP 200 with the `Run` validated against the `Run` contract.
+1. WHEN `GET /runs/{runId}` is called for an Owned_Run and the Authorize_Function grants `run.viewLive` or `run.replay`, THE Run_Api SHALL respond HTTP 200 with the `Run` validated against the `Run` contract, so that every role, including 3D Player, can see whether the run is `SUCCEEDED` or `FAILED`.
 2. IF `GET /runs/{runId}`, `GET /runs/{runId}/results` or `POST /runs/{runId}/cancel` targets a run that is not an Owned_Run or does not exist, THEN THE Run_Api SHALL respond HTTP 404 with code `NOT_FOUND`, with identical status, code and message for both cases.
-3. WHEN `GET /runs/{runId}/results` is called for an Owned_Run in `SUCCEEDED`, THE Run_Api SHALL respond with the result manifest and presigned S3 `GET` URLs for `metricsKey` and every `trajectoryKeys` entry, each expiring after 900 seconds.
+3. WHEN `GET /runs/{runId}/results` is called for an Owned_Run in `SUCCEEDED` and the Authorize_Function grants `run.replay`, THE Run_Api SHALL respond with the result manifest and presigned S3 `GET` URLs for `metricsKey` and every `trajectoryKeys` entry, each expiring after 900 seconds.
 4. IF `GET /runs/{runId}/results` is called for an Owned_Run not in `SUCCEEDED`, THEN THE Run_Api SHALL respond HTTP 409 with code `VALIDATION_ERROR` naming the run status, and SHALL return no presigned URL.
 5. THE Run_Api SHALL presign only keys listed in the verified result manifest and under the run's Output_Prefix.
-6. WHEN `GET /scenarios/{scenarioId}/runs` is called for an owned scenario, THE Run_Api SHALL return that scenario's runs newest first, at most 50 per page with a continuation token (P1 criterion).
+6. WHEN `GET /scenarios/{scenarioId}/runs` is called for a scenario in a Visible_Project and the Authorize_Function grants `project.view`, THE Run_Api SHALL return that scenario's runs from every creator, newest first, at most 50 per page with a continuation token (P1 criterion).
 
 ### Requirement 15: Correlation, errors and sanitized logging (REQ-SIMULATION-LIFECYCLE-15, P0)
 
@@ -315,6 +325,29 @@
 4. THE Simulation_Service SHALL emit `wallClockSeconds` and `estimatedCostUsd` as CloudWatch embedded metric format values with dimension `environment` and no user identifier.
 5. WHEN the Zona Río fixture run completes in the dev environment, THE measured `wallClockSeconds` and `estimatedCostUsd` SHALL be recorded in `services/simulation/MEASUREMENTS.md` with the date, Pinned_Sumo_Version and task size.
 
+### Requirement 18: Role-based run authorization (REQ-SIMULATION-LIFECYCLE-18, P0)
+
+**User Story:** As an Admin, I want every run endpoint to enforce the D-06 role and project membership rules on the server, so that each role can do exactly what the Permission_Matrix allows and nothing more.
+
+#### Acceptance Criteria
+
+1. THE Run_Api SHALL read Caller_Role only from the `cognito:groups` claim of the validated token and SHALL ignore any role, group, permission or `createdBy` value in request headers, path, query or body.
+2. IF the validated token carries no `cognito:groups` value, more than one value, or a value outside the four D-06 role values, THEN THE Run_Api SHALL respond HTTP 403 with code `FORBIDDEN` and write nothing.
+3. THE Run_Api SHALL decide every run endpoint access by calling the Authorize_Function with the Caller_Role, the required permission, `isProjectMember` from the Project_Membership item read at request time, and the Run_Creator_Flag.
+4. THE Run_Api SHALL check that the project is a Visible_Project before evaluating the permission, so that a caller outside the project receives the HTTP 404 `NOT_FOUND` of Requirement 7 criterion 1 or Requirement 14 criterion 2 and never HTTP 403.
+5. IF the project is a Visible_Project and the Authorize_Function denies the required permission, THEN THE Run_Api SHALL respond HTTP 403 with code `FORBIDDEN` and write no `Run` item, Idempotency_Record, S3 object, Step Functions execution, ECS stop request or status change.
+6. WHEN `POST /runs` is received, THE Run_Api SHALL require `run.create`, which the Permission_Matrix grants to Admin, Scenario Admin and Scenario Runner.
+7. THE Run_Api SHALL evaluate the authorization checks of criteria 1 to 6 before the Idempotency_Record lookup and before the admission limits of Requirement 7, so that an idempotent retry from a caller who lost `run.create` or project membership is rejected.
+8. WHEN `POST /runs/{runId}/cancel` is received, THE Run_Api SHALL require `run.cancel`, which the Permission_Matrix grants to Admin for every run and to Scenario Admin for every run in a Visible_Project.
+9. IF Caller_Role is Scenario Runner and the run `createdBy` differs from the Caller_Subject, THEN THE Run_Api SHALL respond to `POST /runs/{runId}/cancel` with HTTP 403 and code `FORBIDDEN` and leave the run, its Step Functions execution and its ECS task unchanged.
+10. WHEN `GET /runs/{runId}` is received, THE Run_Api SHALL grant access when the Authorize_Function grants either `run.viewLive` or `run.replay`.
+11. WHEN `GET /runs/{runId}/results` is received, THE Run_Api SHALL require `run.replay`, which the Permission_Matrix grants to all four roles.
+12. WHEN `GET /scenarios/{scenarioId}/runs` is received, THE Run_Api SHALL require `project.view`.
+13. THE Run_Api SHALL treat `createdBy` as an audit field only, so that a run creator whose Project_Membership was removed receives HTTP 404 `NOT_FOUND` on every endpoint of that run.
+14. WHEN the Run_Api denies a request with HTTP 403 or HTTP 404, THE Run_Api SHALL log `requestId`, `correlationId`, Caller_Role, the required permission, the endpoint and the HTTP status, and SHALL log no token or Caller_Subject.
+15. FOR ALL combinations of Caller_Role (four roles plus missing or invalid), Project_Membership (member or non-member), Run_Creator_Flag (true or false), endpoint (the five Run_Api endpoints) and run status, THE Run_Api SHALL respond HTTP 404, HTTP 403 or the allowed response exactly as a reference model built from the Permission_Matrix predicts (model-based property test against DynamoDB Local and a Step Functions stub, minimum 100 generated cases).
+16. THE Simulation_Service SHALL record in the Request_Register the Run_Api permission `dynamodb:GetItem` on the Project_Membership items and the API Gateway authorizer configuration that passes `cognito:groups` and `sub` to the Run_Api.
+
 ## Assumptions and open decisions
 
 - **A-01 Infrastructure through requests only.** This spec writes no file under `infrastructure/cdk/**`. The state machine definition, routes, roles and event rules listed in Requirement 2 criteria 1, 2 and 9 are implemented by `infra-agent` from Request_Register rows. Until they merge, Lifecycle_Handlers are tested with Step Functions Local or stubs.
@@ -326,6 +359,9 @@
 - **A-07 Metric definitions.** The formulas in Requirement 11 are this spec's reading of D-02 over SUMO `tripinfo`/`summary`. `scenario-comparison` and `ai-evaluation-agent` consume them unchanged; confirm before Wave 4.
 - **A-08 Two patch set implementations.** `packages/scenario-engine` validates the patch set in TypeScript and the Patch_Applier applies it in Python on SUMO files. A shared fixture set from `packages/contracts` must cover both.
 - **A-09 Concurrency limit is environment-wide.** `maxConcurrentRuns` counts runs across all users in the environment, matching the run-start Lambda reserved concurrency in `infrastructure-security`.
+- **A-10 Membership item location.** This spec assumes Project_Membership items live in the Projects_Table as written by `geospatial-persistence`. Confirm the table and key names before implementation.
+- **A-11 Contract support for D-06.** This spec assumes `packages/contracts` provides the Permission_Matrix, the Authorize_Function, a `FORBIDDEN` entry in the error table (HTTP 403, not retryable), and a `createdBy` field on the `Run` contract. `contracts-agent` must add any that are missing.
+- **A-12 Daily limit applies to every role.** `maxRunsPerUserPerDay` counts runs per Caller_Subject across all projects, including Admin runs. Confirm whether Admin is exempt.
 
 ## Risks
 
@@ -336,3 +372,4 @@
 - **R-05 Trajectory volume.** Zona Río at 1-second sampling may produce large chunk sets and slow finalization when every chunk is validated. Mitigation: measure on the fixture and adjust A-04 before Wave 4.
 - **R-06 Infrastructure queue.** Every permission waits for an `infra-agent` PR on the serialized `infrastructure/cdk/**` path. Mitigation: file all Request_Register rows in the first PR of this spec.
 - **R-07 Fargate ARM64 SUMO image.** Official SUMO packages for ARM64 may lag releases, forcing a source build and long image builds. Mitigation: pin a version available for ARM64 and cache the base image.
+- **R-08 Stale role in tokens.** A role change takes effect only at the next token refresh, up to 1 hour. Mitigation: membership is read per request (Requirement 18 criterion 3), so removal from a project takes effect at once; role downgrades wait for the token lifetime.

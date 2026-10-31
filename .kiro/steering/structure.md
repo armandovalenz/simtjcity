@@ -87,7 +87,7 @@ authoritative when they disagree.
 
 ### Conflicts resolved here
 
-The spec headers and `docs/REPOSITORY_AGENT_PLAYBOOK.md` contain overlaps. These
+The spec headers and the former agent playbook contained overlaps. These
 are the resolutions; do not re-derive them from the specs:
 
 1. **`apps/web` is claimed by several specs.** No agent owns `apps/web` as a whole.
@@ -138,6 +138,5 @@ contracts merge before dependents rebase.
   cross-service flows in `tests/e2e/`.
 - **Architecture decisions:** the register in `docs/ARCHITECTURE_V2.md`.
 
-`docs/ARCHITECTURE.md`, `docs/IMPLEMENTATION_PLAN.md` and
-`docs/KIRO_WEB_EXECUTION.md` are superseded v1.1 references. Their path names
-(`services/geodata`, `services/orchestration`) are obsolete — use the tree above.
+The v1.1 path names `services/geodata` and `services/orchestration` are
+obsolete. Use the tree above.

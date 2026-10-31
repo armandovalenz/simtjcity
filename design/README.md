@@ -5,9 +5,7 @@ through its MCP server and committed here as reviewable artifacts.
 
 ## Status
 
-Five screens retrieved on 2026-10-31 into `screens/` (01, 02, 03, 05, 06). Reviewed against the requirements in `screens/REVIEW.md`. Earlier note:
-but tool calls are rejected pending a valid credential — see
-[Connection](#connection) below.
+Five screens retrieved on 2026-10-31 into `screens/` (01, 02, 03, 05, 06). Reviewed against the requirements in `screens/REVIEW.md`.
 
 ## Layout
 

@@ -6,7 +6,7 @@
 
 - **Owner:** `comparison-agent` (development agent).
 - **Owned paths (per `structure.md`):** `services/comparison/**`, `apps/web/src/features/comparison/**`.
-- **Consumes read-only:** `packages/contracts` (`ComparisonResult`, `Run`, `ResultManifest`, `RunMetrics`, `ScenarioVersion`, `ErrorEnvelope`, Comparability_Fields, D-02 metric unit map, Key_Builder, Contract_Constants, error code table); run items and run outputs produced by `simulation-lifecycle`; scenario version items produced by `geospatial-persistence`; Api_Client, Label_Bar, Live_Region, `announce(message)`, Error_Presenter and Feature_Boundary from `web-shell-auth`; tables, bucket, roles and Limits_Parameters from `infrastructure-security`.
+- **Consumes read-only:** `packages/contracts` (`ComparisonResult`, `Run`, `ResultManifest`, `RunMetrics`, `ScenarioVersion`, `ErrorEnvelope`, Authorizer, Permission_Matrix, Comparability_Fields, D-02 metric unit map, Key_Builder, Contract_Constants, error code table); run items and run outputs produced by `simulation-lifecycle`; scenario version and Project_Membership items produced by `geospatial-persistence`; Api_Client, Label_Bar, Live_Region, `announce(message)`, Error_Presenter and Feature_Boundary from `web-shell-auth`; tables, bucket, roles and Limits_Parameters from `infrastructure-security`.
 - **Depends on:** `simulation-lifecycle` (gate G3: verified `SUCCEEDED` runs with result manifests). Transitively on `data-contracts`, `infrastructure-security`, `geospatial-persistence`, `synthetic-demand` and `web-shell-auth`.
 - **AI-DLC wave:** Wave 4 (`docs/AIDLC_SPEC_MAP.md`). **Exit gate G4:** two comparable runs show deltas; incomparable runs are disclosed, not compared.
 - **Merge rule:** this spec edits no shared files. Contract additions (Assumptions A-01) merge through a `contracts-agent` PR first. Routes, Lambda functions, IAM grants and table items (Assumptions A-03) are requested as Request_Register rows and merge through `infra-agent` before the dependent `services/comparison` PR.
@@ -24,10 +24,10 @@
 
 ## Glossary
 
-- **Comparison_Service**: The Lambda handler code in `services/comparison` (TypeScript, `nodejs24.x`, `arm64`) behind `POST /comparisons` and `GET /comparisons/{comparisonId}`.
+- **Comparison_Service**: The Lambda handler code in `services/comparison` (TypeScript, `nodejs24.x`, `arm64`) behind `POST /comparisons`, `GET /comparisons/{comparisonId}` and `GET /projects/{projectId}/comparisons`.
 - **Comparison_Engine**: The pure function `compareRuns(baseline, candidates)` in `services/comparison` that takes Run_Snapshots and returns the comparability decision, mismatches, disclosures, limitations and deltas, with no I/O and no clock reads.
 - **Run_Snapshot**: The in-memory record the Comparison_Service builds for one run: the `Run` item, its verified `ResultManifest`, its verified `RunMetrics` and its `ScenarioVersion`.
-- **Comparison_View**: The React Feature_Module in `apps/web/src/features/comparison/` that selects runs, requests a comparison and displays the stored `ComparisonResult`.
+- **Comparison_View**: The React Feature_Module in `apps/web/src/features/comparison/` that lists existing comparisons, selects runs, requests a comparison and displays the stored `ComparisonResult`.
 - **Comparison_Table**: The Comparison_View table that lists D-02 metrics for the baseline and each candidate side by side.
 - **Lineage_Panel**: The Comparison_View region that shows the parent chain of each compared scenario version.
 - **Comparability_Fields**: As defined in `data-contracts`: `networkRevisionId`, `demandRevisionId`, `seed`, `durationSeconds`, `sumoVersion`.
@@ -35,11 +35,19 @@
 - **Better_Direction_Map**: The exported constant mapping each D-02 metric to `LOWER` or `HIGHER`, meaning which direction of change is better (Assumptions A-01).
 - **Delta_Entry**: One element of `ComparisonResult.deltas`: `candidateRunId`, `metric`, `baselineValue`, `candidateValue`, `delta`, `deltaPercent`, `unit`, `betterDirection` and `outcome` (`IMPROVED`, `REGRESSED` or `UNCHANGED`).
 - **Verified_Run**: A run with `status` `SUCCEEDED`, a `resultManifestS3Key` whose manifest passes the `ResultManifest` Contract, and a `metrics.json` whose recomputed SHA-256 equals the manifest `artifactChecksums` entry for `metricsKey`.
-- **Owner_Subject**: The `sub` claim of the Cognito JWT validated by the API Gateway authorizer (D-03).
-- **Owned_Run**: As defined in `simulation-lifecycle`: a run whose `projectId` belongs to a project with `ownerId` equal to the requesting Owner_Subject.
+- **Caller_Subject**: The `sub` claim of the Cognito JWT validated by the API Gateway authorizer (D-03).
+- **Caller_Role**: The Role read from the `cognito:groups` claim of the same validated JWT, holding the single value set by the Pre_Token_Trigger (D-06). No request header, body, query or path value supplies or overrides it.
+- **Project_Membership**: As defined in `geospatial-persistence`: a Projects_Table item with `PK` `PROJECT#<projectId>` and `SK` `MEMBER#<userSub>`.
+- **Visible_Project**: For a Caller_Role of Admin, any existing project. For every other Caller_Role, an existing project that has a Project_Membership item for the Caller_Subject.
+- **Visible_Run**: A run whose `projectId` is a Visible_Project for the requesting Caller_Subject and Caller_Role.
+- **Authorizer**, **Role**, **Permission**, **Permission_Matrix**: As defined in `data-contracts`. The Authorizer is `authorize({ role, permission, isProjectMember, isRunCreator })`.
+- **Pre_Token_Trigger**: As defined in `infrastructure-security`: the Cognito pre token generation trigger that sets `cognito:groups` to one resolved Role.
+- **Session_Role**: The Role value of the `cognito:groups` claim in the current web session ID token, read through `web-shell-auth` (Assumptions A-10). The Comparison_View uses it only to show or hide controls.
 - **Input_Set**: The tuple of `projectId`, `baselineRunId`, the ascending-sorted `comparisonRunIds` and the constant `COMPARISON_ALGORITHM_VERSION`.
-- **Comparison_Pointer**: The DynamoDB item for one comparison holding `comparisonId`, `projectId`, `ownerId`, `resultS3Key`, `resultChecksum`, `comparable` and `createdAt`.
-- **Banned_Wording_List**: The constant list in `apps/web/src/features/comparison/` of causal and predictive phrases forbidden in Comparison_View copy, including "will reduce", "will improve", "causes", "caused by", "predicts", "guarantees" and "proves".
+- **Comparison_Pointer**: The DynamoDB item for one comparison holding `comparisonId`, `projectId`, `createdBy`, `baselineRunId`, `comparisonRunIds`, `resultS3Key`, `resultChecksum`, `comparable` and `createdAt`. `createdBy` is the Caller_Subject of the creating request and grants no access by itself.
+- **Comparison_List**: The Comparison_View region that lists the existing comparisons of one Visible_Project, read from `GET /projects/{projectId}/comparisons`.
+- **Banned_Wording_List**: The constant list in `apps/web/src/features/comparison/` of causal and predictive phrases forbidden in user-visible copy, with an `en-US` part ("will reduce", "will improve", "will increase", "causes", "caused by", "predicts", "guarantees", "proves") and an `es-MX` part ("reducirá", "mejorará", "aumentará", "causa", "provocado por", "predice", "garantiza", "demuestra"), the same Spanish set as `web-shell-auth` Requirement 15, criterion 18.
+- **Message_Catalog**: As defined in `web-shell-auth`; Comparison_View strings live in its `comparison` namespace with `es-MX` and `en-US` values.
 - **Error_Envelope**, **Key_Builder**, **Contract_Constants**: As defined in `data-contracts`.
 - **Api_Client**, **Label_Bar**, **Live_Region**, **Error_Presenter**, **Feature_Boundary**: As defined in `web-shell-auth`.
 - **Request_Register**, **Limits_Parameters**, **Artifact_Bucket**, **Simulations_Table**, **Projects_Table**, **Api_Stack**: As defined in `infrastructure-security`.
@@ -49,20 +57,22 @@
 
 ### Requirement 1: Comparison request and authorization (REQ-SCENARIO-COMPARISON-01, P0)
 
-**User Story:** As a planner, I want to request a comparison of one baseline run against my candidate runs, so that I can see how my scenario versions differ in simulation.
+**User Story:** As an Admin, Scenario Admin or Scenario Runner, I want to request a comparison of one baseline run against candidate runs in a project I can see, so that I can see how scenario versions differ in simulation.
 
 #### Acceptance Criteria
 
-1. WHEN `POST /comparisons` receives a body that passes the `CreateComparisonRequest` Contract (`projectId`, `baselineRunId`, `comparisonRunIds`, optional `requireComparable`), THE Comparison_Service SHALL evaluate the request against criteria 2 to 8 before reading any run output.
-2. IF the request body fails the `CreateComparisonRequest` Contract, including any undeclared field such as `deltas`, `comparable` or `ownerId`, THEN THE Comparison_Service SHALL respond with code `VALIDATION_ERROR` and `fieldErrors` paths, and write nothing.
+1. WHEN `POST /comparisons` receives a body that passes the `CreateComparisonRequest` Contract (`projectId`, `baselineRunId`, `comparisonRunIds`, optional `requireComparable`), THE Comparison_Service SHALL evaluate the request against criteria 2 to 8 and 11 before reading any run output.
+2. IF the request body fails the `CreateComparisonRequest` Contract, including any undeclared field such as `deltas`, `comparable`, `ownerId`, `createdBy` or `role`, THEN THE Comparison_Service SHALL respond with code `VALIDATION_ERROR` and `fieldErrors` paths, and write nothing.
 3. IF `comparisonRunIds` has fewer than 1 or more than `MAX_COMPARISON_RUNS` entries, THEN THE Comparison_Service SHALL respond with code `VALIDATION_ERROR` and a `fieldErrors` entry with path `/comparisonRunIds`.
 4. IF `comparisonRunIds` contains a duplicate runId or contains the `baselineRunId`, THEN THE Comparison_Service SHALL respond with code `VALIDATION_ERROR` and a `fieldErrors` entry naming the index of the repeated runId.
 5. IF the request body exceeds the `MAX_REQUEST_BODY_BYTES` Contract_Constants value, THEN THE Comparison_Service SHALL respond with code `PAYLOAD_TOO_LARGE` before parsing the body.
-6. IF the `projectId` is not owned by the Owner_Subject, THEN THE Comparison_Service SHALL respond with code `NOT_FOUND` and SHALL return no field that reveals whether the project exists.
-7. IF any requested run does not exist or is not an Owned_Run, THEN THE Comparison_Service SHALL respond with code `NOT_FOUND` for the whole request and SHALL return no field that reveals which run failed the check.
+6. IF the `projectId` is not a Visible_Project for the Caller_Subject and Caller_Role, THEN THE Comparison_Service SHALL respond HTTP 404 with code `NOT_FOUND`, with the same status, code and message as for a project that does not exist.
+7. IF any requested run does not exist or is not a Visible_Run, THEN THE Comparison_Service SHALL respond with code `NOT_FOUND` for the whole request and SHALL return no field that reveals which run failed the check.
 8. IF any requested run has a `projectId` different from the request `projectId`, THEN THE Comparison_Service SHALL respond with code `VALIDATION_ERROR` and a `fieldErrors` entry with code `RUN_PROJECT_MISMATCH` and the path of that runId.
-9. THE Comparison_Service SHALL derive ownership only from the Owner_Subject and the stored `Project.ownerId`, and SHALL ignore any user identifier in headers, query parameters or the body.
+9. THE Comparison_Service SHALL derive the Caller_Role only from the validated token `cognito:groups` claim and project visibility only from the Caller_Role and the stored Project_Membership items, and SHALL ignore any user identifier or role value in headers, query parameters or the body.
 10. THE Comparison_Service SHALL set every HTTP status and `retryable` value from the contracts error code table.
+11. IF the `projectId` is a Visible_Project and the Authorizer, called with the Caller_Role, permission `comparison.create` and `isProjectMember` set from Project_Membership, returns `allowed: false`, THEN THE Comparison_Service SHALL respond HTTP 403 with code `FORBIDDEN`, read no run output and write nothing (D-06: Admin, Scenario Admin and Scenario Runner are allowed; 3D Player is denied).
+12. THE Comparison_Service SHALL evaluate criterion 6 before criterion 11, so that a caller without a Project_Membership item receives `NOT_FOUND` and never `FORBIDDEN`.
 
 ### Requirement 2: Run eligibility (REQ-SCENARIO-COMPARISON-02, P0)
 
@@ -136,10 +146,13 @@
 6. IF the S3 conditional write fails because the key exists and no Comparison_Pointer exists, THEN THE Comparison_Service SHALL read the existing object, validate it, and write the Comparison_Pointer from that object's checksum.
 7. IF the Comparison_Pointer write fails for a reason other than its condition, THEN THE Comparison_Service SHALL respond with code `SERVICE_UNAVAILABLE`, and a retry with the same Input_Set SHALL complete the pointer without writing a second S3 object.
 8. THE Comparison_Service SHALL expose no route that updates or deletes a `ComparisonResult` or a Comparison_Pointer.
-9. WHEN `GET /comparisons/{comparisonId}` is called for a Comparison_Pointer whose `ownerId` equals the Owner_Subject, THE Comparison_Service SHALL read the S3 object, verify its SHA-256 against `resultChecksum`, validate it against the Contract and respond HTTP 200 with the `ComparisonResult`.
-10. IF the `comparisonId` does not exist or its Comparison_Pointer `ownerId` differs from the Owner_Subject, THEN THE Comparison_Service SHALL respond with code `NOT_FOUND`.
+9. WHEN `GET /comparisons/{comparisonId}` is called for a Comparison_Pointer whose `projectId` is a Visible_Project and the Authorizer allows permission `comparison.view` for the Caller_Role, THE Comparison_Service SHALL read the S3 object, verify its SHA-256 against `resultChecksum`, validate it against the Contract and respond HTTP 200 with the `ComparisonResult`.
+10. IF the `comparisonId` does not exist or its Comparison_Pointer `projectId` is not a Visible_Project, THEN THE Comparison_Service SHALL respond HTTP 404 with code `NOT_FOUND`, with the same status, code and message for both cases.
 11. IF the stored object checksum or Contract validation fails on read, THEN THE Comparison_Service SHALL respond with code `INTERNAL_ERROR`, return no partial result, and log failure category `COMPARISON_ARTIFACT_INVALID`.
 12. FOR ALL sequences of create requests over generated Input_Sets, including concurrent duplicates, run against in-memory S3 and DynamoDB models, THE Comparison_Service SHALL store at most one S3 object and one Comparison_Pointer per `comparisonId` (property test, at least 100 cases).
+13. IF the Comparison_Pointer `projectId` is a Visible_Project and the Authorizer returns `allowed: false` for permission `comparison.view` and the Caller_Role, THEN THE Comparison_Service SHALL respond HTTP 403 with code `FORBIDDEN` and read no S3 object (D-06 grants `comparison.view` to all four roles, so this path is reached only if the Permission_Matrix changes).
+14. WHEN the Comparison_Service writes a Comparison_Pointer, THE Comparison_Service SHALL set `projectId` from the request and `createdBy` to the Caller_Subject, and SHALL make no access decision from `createdBy`.
+15. WHEN a request whose Input_Set matches an existing Comparison_Pointer comes from a Caller_Subject other than the pointer `createdBy`, THE Comparison_Service SHALL return the stored `ComparisonResult` under criterion 5 and leave `createdBy` unchanged.
 
 ### Requirement 7: Provenance of every number (REQ-SCENARIO-COMPARISON-07, P0)
 
@@ -171,8 +184,8 @@
 
 #### Acceptance Criteria
 
-1. WHEN the user opens the Comparison_View for a scenario, THE Comparison_View SHALL list that scenario's runs through the Api_Client from `GET /scenarios/{scenarioId}/runs` and SHALL enable selection only for runs with `status` `SUCCEEDED`.
-2. WHEN the user selects one baseline and 1 to `MAX_COMPARISON_RUNS` candidates and activates "Compare", THE Comparison_View SHALL call `POST /comparisons` through the Api_Client and navigate to `/projects/{projectId}/comparisons/{comparisonId}`.
+1. WHERE the Session_Role holds `comparison.create` in the Permission_Matrix, WHEN the user opens the Comparison_View for a scenario, THE Comparison_View SHALL list that scenario's runs through the Api_Client from `GET /scenarios/{scenarioId}/runs` and SHALL enable selection only for runs with `status` `SUCCEEDED`.
+2. WHERE the Session_Role holds `comparison.create` in the Permission_Matrix, WHEN the user selects one baseline and 1 to `MAX_COMPARISON_RUNS` candidates and activates "Compare", THE Comparison_View SHALL call `POST /comparisons` through the Api_Client and navigate to `/projects/{projectId}/comparisons/{comparisonId}`.
 3. WHEN a comparable `ComparisonResult` is displayed, THE Comparison_Table SHALL show one row per D-02 metric in D-02 order, one baseline value column, and for each candidate in `comparisonRunIds` order the candidate value, `delta`, `deltaPercent` and `outcome`.
 4. THE Comparison_View SHALL read every displayed value from the `ComparisonResult` and SHALL perform no arithmetic on metric values other than display rounding.
 5. THE Comparison_View SHALL display seconds to 1 decimal place, vehicles as integers, stops to 2 decimal places and `deltaPercent` to 1 decimal place followed by "%", and SHALL display "n/a (baseline is 0)" when `deltaPercent` is `null`.
@@ -204,7 +217,8 @@
 5. WHEN a `ComparisonResult` finishes loading, THE Comparison_View SHALL call `announce(message)` with "Comparison loaded: {n} candidates compared" when `comparable` is `true`, or "Runs not compared: {k} input differences" when `comparable` is `false`.
 6. WHEN the automated accessibility check (axe-core) runs on the Comparison_View in its run selection, comparable, not-compared and error states, THE Comparison_View SHALL report zero WCAG 2.2 AA violations.
 7. THE Comparison_View SHALL describe differences in the form "In this simulation, {metric} was {value} {higher|lower} than the baseline".
-8. WHEN the copy check test scans every user-visible string in `apps/web/src/features/comparison/`, THE Comparison_View SHALL contain no phrase from the Banned_Wording_List.
+8. WHEN the copy check test scans every user-visible string in `apps/web/src/features/comparison/` and every value in the Message_Catalog `comparison` namespace, THE Comparison_View SHALL fail the test run if any `en-US` value contains a phrase from the `en-US` part of the Banned_Wording_List or any `es-MX` value contains a phrase from the `es-MX` part, matched case-insensitively.
+9. THE Comparison_View SHALL render every quoted string in this spec from the Message_Catalog `comparison` namespace, where the quoted text is the `en-US` value and an `es-MX` value exists for the same key, and SHALL use the `es-MX` form "En esta simulación, {metric} fue {value} {mayor|menor} que la línea base" for criterion 7.
 
 ### Requirement 12: Errors, logging, correlation and measured latency (REQ-SCENARIO-COMPARISON-12, P0)
 
@@ -216,20 +230,65 @@
 2. WHEN a request carries an `X-Correlation-Id` header that passes the contracts `correlationId` format, THE Comparison_Service SHALL use that value; otherwise THE Comparison_Service SHALL generate a new `correlationId`.
 3. THE Comparison_Service SHALL write the request `correlationId` into the `ComparisonResult`, every log line and every `ErrorEnvelope` for that request.
 4. THE Comparison_Service SHALL log one structured line per request with `requestId`, `correlationId`, `projectId`, `comparisonId`, `baselineRunId`, `comparisonRunIds`, `comparable`, `durationMs`, HTTP status and failure category when present.
-5. THE Comparison_Service SHALL log no access token, no JWT claim other than a hashed Owner_Subject, no request body and no metric value.
+5. THE Comparison_Service SHALL log no access token, no JWT claim other than a hashed Caller_Subject and the Caller_Role, no request body and no metric value.
 6. THE Comparison_Service SHALL read the Simulations_Table, the Projects_Table and the Artifact_Bucket only through the IAM grants listed in its Request_Register rows (Assumptions A-03).
 7. WHEN the integration test creates a comparison of 1 baseline and `MAX_COMPARISON_RUNS` candidates on the Zona Río fixture runs, THE test SHALL record the measured p95 latency of `POST /comparisons` over at least 20 requests in the spec evidence, against the hypothesis target of 2,000 ms.
+
+### Requirement 13: Comparison list for a project (REQ-SCENARIO-COMPARISON-13, P0)
+
+**User Story:** As any project member, including a 3D Player, I want to see the comparisons that already exist in my project, so that I can open and read them without creating new ones.
+
+#### Acceptance Criteria
+
+1. WHEN `GET /projects/{projectId}/comparisons` is called for a Visible_Project and the Authorizer allows permission `comparison.view` for the Caller_Role, THE Comparison_Service SHALL respond HTTP 200 with the Comparison_Pointer summaries of that project (`comparisonId`, `baselineRunId`, `comparisonRunIds`, `comparable`, `createdAt`), ordered by `createdAt` descending and then `comparisonId` ascending.
+2. THE Comparison_Service SHALL return at most `MAX_COMPARISON_LIST_PAGE` summaries per response and a `nextToken` when more summaries exist (Assumptions A-09).
+3. IF the `projectId` is not a Visible_Project, THEN THE Comparison_Service SHALL respond HTTP 404 with code `NOT_FOUND`, with the same status, code and message as for a project that does not exist.
+4. IF the `projectId` is a Visible_Project and the Authorizer returns `allowed: false` for permission `comparison.view`, THEN THE Comparison_Service SHALL respond HTTP 403 with code `FORBIDDEN` and return no summary.
+5. IF `nextToken` fails decoding or was issued for a different `projectId`, THEN THE Comparison_Service SHALL respond with code `VALIDATION_ERROR` and a `fieldErrors` entry with path `/nextToken`.
+6. THE Comparison_Service SHALL validate every response against the `ComparisonListResponse` Contract and return no field of a Comparison_Pointer outside criterion 1, including `createdBy` and `resultS3Key`.
+7. WHEN the user opens `/projects/{projectId}/comparisons`, THE Comparison_List SHALL show each summary with its `comparisonId`, `createdAt`, baseline runId, candidate count and the text "Compared" or "Not compared" from `comparable`, each linking to `/projects/{projectId}/comparisons/{comparisonId}`.
+8. WHEN the project has no comparison, THE Comparison_List SHALL show "No comparisons yet in this project."
+
+### Requirement 14: Role-aware comparison UI (REQ-SCENARIO-COMPARISON-14, P0)
+
+**User Story:** As a 3D Player, I want to read existing comparisons with every source and lineage detail, and to be told why I cannot start a comparison, so that I am not shown controls that would fail.
+
+#### Acceptance Criteria
+
+1. WHILE the Session_Role lacks `comparison.create` in the Permission_Matrix, THE Comparison_View SHALL render no run selection control and no "Compare" control.
+2. WHILE the Session_Role lacks `comparison.create` in the Permission_Matrix, THE Comparison_View SHALL show, in place of run selection, the text "Your role can't create comparisons. You can open existing comparisons below." from the Message_Catalog, with the `es-MX` value "Tu rol no puede crear comparaciones. Puedes abrir las comparaciones existentes abajo."
+3. WHILE the Session_Role holds `comparison.view` in the Permission_Matrix, THE Comparison_View SHALL render the Comparison_List, the Comparison_Table, every "Source" control, the Lineage_Panel and every Requirement 4 and Requirement 8 disclosure for a 3D Player the same as for a Scenario Runner.
+4. THE Comparison_View SHALL offer no control that edits, deletes or re-runs a displayed comparison for any Session_Role.
+5. IF `POST /comparisons` returns code `FORBIDDEN`, THEN THE Comparison_View SHALL show the Error_Presenter copy and the `correlationId`, and SHALL show no comparison result.
+6. THE Comparison_View SHALL use the Session_Role only to show or hide controls, and every access decision SHALL be made by the Comparison_Service under Requirements 1, 6 and 13.
+7. WHEN the automated accessibility check (axe-core) runs on the Comparison_View read-only state for a 3D Player and on the Comparison_List, in each Supported_Locale of `web-shell-auth`, THE Comparison_View SHALL report zero WCAG 2.2 AA violations.
+8. WHEN `pnpm test` renders the Comparison_View once per Role, THE test SHALL fail if run selection or "Compare" is present for a Role without `comparison.create` or absent for a Role with it.
+
+### Requirement 15: Server-side permission matrix conformance (REQ-SCENARIO-COMPARISON-15, P0)
+
+**User Story:** As an operator, I want every comparison endpoint tested against the permission matrix for every role, so that a UI bug can never grant access the matrix withholds.
+
+#### Acceptance Criteria
+
+1. FOR ALL generated combinations of Role (the four D-06 roles), Project_Membership present or absent, project existing or missing, and endpoint in `POST /comparisons`, `GET /comparisons/{comparisonId}` and `GET /projects/{projectId}/comparisons`, THE Comparison_Service SHALL respond `NOT_FOUND` when the project is not a Visible_Project, `FORBIDDEN` when the project is a Visible_Project and the Permission_Matrix denies the endpoint permission, and a success status otherwise (model-based property test against in-memory DynamoDB and S3 models, at least 100 cases).
+2. FOR ALL generated cases of criterion 1 that respond `NOT_FOUND` or `FORBIDDEN`, THE Comparison_Service SHALL leave the S3 and DynamoDB models unchanged.
+3. IF the validated token carries no `cognito:groups` value that the contracts Role enum recognizes, THEN THE Comparison_Service SHALL respond HTTP 403 with code `FORBIDDEN` for every endpoint before any project lookup, and write nothing.
+4. THE Comparison_Service SHALL take the endpoint-to-permission map (`POST /comparisons` → `comparison.create`, both `GET` routes → `comparison.view`) from one exported constant that the criterion 1 test reads.
 
 ## Assumptions and open decisions
 
 - **A-01 Contract additions.** `data-contracts` defines `ComparisonResult` fields but not the Delta_Entry shape, `disclosures`, `limitations`, `provenance`, `CreateComparisonRequest`, `MAX_COMPARISON_RUNS`, `MAX_LINEAGE_DEPTH`, the Better_Direction_Map or `COMPARISON_ALGORITHM_VERSION`. This spec assumes `contracts-agent` adds them in a contracts PR before implementation, with `MAX_COMPARISON_RUNS` = 4 and `MAX_LINEAGE_DEPTH` = 50 as defaults. The Better_Direction_Map lives in `packages/contracts` so the evaluation product agent reads the same constant.
 - **A-02 One `comparable` flag per comparison.** The `ComparisonResult` Contract forbids deltas when `comparable` is `false`, so one mismatched candidate blocks deltas for all candidates. The user removes the mismatched candidate and requests again. Per-candidate comparability would need a contract change. **User must confirm.**
-- **A-03 Infrastructure requests.** Request_Register rows for: the `POST /comparisons` and `GET /comparisons/{comparisonId}` routes on the Api_Stack with the Cognito authorizer; read access to run items in the Simulations_Table and project and scenario version items in the Projects_Table; S3 read on `projects/*/runs/*/outputs/manifest.json` and `metrics.json`; S3 read and write on `projects/*/comparisons/*`; and the Comparison_Pointer item placed in the Simulations_Table under partition `COMPARISON#{comparisonId}`.
+- **A-03 Infrastructure requests.** Request_Register rows for: the `POST /comparisons`, `GET /comparisons/{comparisonId}` and `GET /projects/{projectId}/comparisons` routes on the Api_Stack with the Cognito authorizer; read access to run items in the Simulations_Table and project, Project_Membership and scenario version items in the Projects_Table; S3 read on `projects/*/runs/*/outputs/manifest.json` and `metrics.json`; S3 read and write on `projects/*/comparisons/*`; and the Comparison_Pointer item placed in the Simulations_Table under partition `COMPARISON#{comparisonId}`.
 - **A-04 Identifier prefix.** `cmp-` is not yet in `docs/DATA_MODEL.md`. `contracts-agent` adds it with the ID regex in the A-01 PR.
-- **A-05 Baseline choice.** Any Owned_Run may be the baseline; the service does not require it to have an empty patch set. The UI defaults the baseline selection to the newest `SUCCEEDED` run of `v000001` when one exists.
+- **A-05 Baseline choice.** Any Visible_Run may be the baseline; the service does not require it to have an empty patch set. The UI defaults the baseline selection to the newest `SUCCEEDED` run of `v000001` when one exists.
 - **A-06 Multi-seed statistics (P1 note).** Post-MVP. Repeated seeds, confidence intervals and significance would replace the `SINGLE_SEED` limitation and change Comparability_Fields semantics for `seed`; they need a new decision register row.
-- **A-07 Lineage source.** The Lineage_Panel assumes the `geospatial-persistence` scenario version read route returns `parentVersionId` and `createdBy` for an Owned_Resource version.
+- **A-07 Lineage source.** The Lineage_Panel assumes the `geospatial-persistence` scenario version read route returns `parentVersionId` and `createdBy` for a version in a Visible_Project to any Role holding `project.view`.
 - **A-08 Exact equality.** `UNCHANGED` means `delta` equals 0 exactly. No tolerance band is applied, because a tolerance would imply a statistical judgement the single-seed MVP cannot support.
+- **A-09 Comparison list.** `GET /projects/{projectId}/comparisons`, `ComparisonListResponse` and `MAX_COMPARISON_LIST_PAGE` (default 50) are new. The route and a project-keyed index over Comparison_Pointer items (for example a GSI on `projectId` with sort key `createdAt`) are requested through Request_Register rows; the response Contract and constant go to the A-01 contracts PR.
+- **A-10 Session_Role in the web app.** `web-shell-auth` currently exposes no role value to Feature_Modules. This spec assumes it adds a read-only accessor for the `cognito:groups` value of the session ID token. **User must confirm** the owner and name.
+- **A-11 Comparisons visible to all members.** A comparison created by one member is listed and readable by every member of the project with `comparison.view`, including 3D Players. `createdBy` is recorded for audit only.
+- **A-12 Wording list parity.** "will increase" was added to the `en-US` part so each Spanish phrase has an English counterpart. "causa" matched case-insensitively also matches words such as "causas"; this is accepted to stay identical to `web-shell-auth`.
 
 ## Risks
 

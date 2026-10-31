@@ -20,7 +20,7 @@ and phase status.
 | Execution plan | Waves and gates below |
 | Construction plan | Per-spec `tasks.md` |
 | Human approval at each stage | Phase checkpoint per document; PR review per task |
-| Operations | `infrastructure-security` + `docs/DELIVERY_ROADMAP.md` Week 5 |
+| Operations | `infrastructure-security` + `docs/BeforeDeployment.md` |
 
 ## Phase status
 
@@ -29,8 +29,8 @@ and phase status.
 | Inception | Intent | Done (`product.md`) |
 | Inception | Requirements | **Drafted, awaiting approval**: all 14 specs in EARS format, format-validated. Open items below |
 | Inception | Units of work + order | Done (this file) |
-| Construction | Design | Not started. Existing `design.md` files predate the requirements rewrite and must be regenerated |
-| Construction | Tasks | Not started. Existing `tasks.md` files are stale for the same reason |
+| Construction | Design | Not started. Pre-rewrite `design.md` files were removed |
+| Construction | Tasks | Not started. Pre-rewrite `tasks.md` files were removed |
 | Operations | Deploy / monitor | Not started |
 
 ## Units of work and waves
@@ -53,37 +53,59 @@ dependencies pass their gate.
 | 4 | `scenario-comparison` | comparison-agent | simulation-lifecycle | G4: two comparable runs show deltas; incomparable runs disclosed, not compared |
 | 5 | `ai-planning-agent` | planning-agent | 2d-editor (validation), data-contracts | G5: proposal approved and mechanically validated into a scenario version |
 | 5 | `ai-evaluation-agent` | evaluation-agent | scenario-comparison | G5: report cites only computed deltas with evidence run IDs |
-| 6 | `integrated-e2e` | integration-owner | all | G6: MVP exit test in `docs/DELIVERY_ROADMAP.md` passes end to end |
+| 6 | `integrated-e2e` | integration-owner | all | G6: the MVP exit test below passes end to end |
 
-Kill criteria from `docs/DELIVERY_ROADMAP.md` apply at the end of waves 2, 3, 4 and 5.
+### MVP exit test
 
-## Decisions taken as flagged defaults
+Select a study area, save the baseline, edit a signal or a street direction,
+validate, launch Step Functions, run SUMO on ECS, show authenticated MQTT
+progress, verify the S3 results, replay the trajectories in 3D, and compare two
+completed runs through the evaluation agent on AgentCore. Both runs use the
+same seed, demand, window, engine build and network unless the network patch is
+the thing being compared; any difference is declared. Record measured latency,
+fps and cost.
 
-Recorded so requirements can be written. Each one needs human confirmation and,
-where it touches a locked decision, an ADR row in `docs/ARCHITECTURE_V2.md`.
+### Go/no-go checkpoints
+
+| After wave | If this fails | Fall back to |
+|---|---|---|
+| 2 | A real study area cannot be loaded and saved | The prepared Zona Río fixture only, keeping bounded sub-portions |
+| 3 | No real SUMO outcome | Simulation correctness and baseline-versus-candidate over 3D polish |
+| 4 | MQTT or 3D is unstable | Authenticated progress plus deterministic S3 replay. Never claim full real-time per-vehicle rendering |
+| 5 | AgentCore latency is too high | Keep both product agents; prefetch or stream with an accurate wait UI. No runtime change without an ADR |
+
+## Decisions
+
+All confirmed by the user on 2026-10-31. Where one touches a locked decision, it
+needs an ADR row in `docs/ARCHITECTURE_V2.md`.
 
 | ID | Decision | Default used | Affects |
 |---|---|---|---|
-| D-01 | Study-area selection model | Curated Zona Río fixture; the user selects bounded sub-portions inside it. Arbitrary polygons are post-MVP | geospatial-persistence, 2d-editor |
-| D-02 | Comparison metric set | `meanTravelTimeSeconds`, `meanWaitingTimeSeconds`, `totalDelaySeconds`, `throughputVehicles`, `meanStopCount` | scenario-comparison, ai-evaluation-agent, simulation-lifecycle |
-| D-03 | Identity provider | Amazon Cognito user pools | web-shell-auth, infrastructure-security, realtime-mqtt |
-| D-04 | Version field on runs/manifests | `scenarioVersionId`; `versionId` only as the key inside `ScenarioVersion` | data-contracts |
-| D-05 | Scenario version ID format | `v` + 6-digit zero-padded, e.g. `v000001` | data-contracts |
+| D-01 | Study-area selection model | **Confirmed:** curated Zona Río fixture; the user selects bounded sub-portions inside it. Arbitrary polygons are post-MVP | geospatial-persistence, 2d-editor |
+| D-02 | Comparison metric set | **Confirmed:** `meanTravelTimeSeconds`, `meanWaitingTimeSeconds`, `totalDelaySeconds`, `throughputVehicles`, `meanStopCount` | scenario-comparison, ai-evaluation-agent, simulation-lifecycle |
+| D-03 | Identity provider | **Confirmed by user (replaces Identity Center):** Amazon Cognito user pool, Essentials plan, passwordless email one-time code (`USER_AUTH` / `EMAIL_OTP`) sent through Amazon SES. Self sign-up disabled: the allowlist is the set of users an Admin creates; each is placed in one role group. No passwords, no Google/Apple/Identity Center. Identity key is the Cognito `sub`. SES is a new service and needs ADR-009 | web-shell-auth, infrastructure-security, geospatial-persistence, realtime-mqtt, integrated-e2e |
+| D-04 | Version field on runs/manifests | **Confirmed:** `scenarioVersionId`; `versionId` only as the key inside `ScenarioVersion` | data-contracts |
+| D-06 | Roles and project access | **Confirmed by user:** four roles (Admin, Scenario Admin, Scenario Runner, 3D Player) as Cognito groups assigned by an Admin through the allowlist; per-project membership managed by Admin. Matrix in `docs/ACCESS_CONTROL.md` | data-contracts, infrastructure-security, geospatial-persistence, web-shell-auth, 2d-editor, simulation-lifecycle, realtime-mqtt, 3d-playback, scenario-comparison, ai-planning-agent, ai-evaluation-agent, integrated-e2e |
+| D-07 | Transit editing | **Confirmed:** P0 for the MVP | data-contracts, 2d-editor, simulation-lifecycle |
+| D-08 | Planning agent | **Confirmed:** P0 for the MVP | ai-planning-agent, 2d-editor, geospatial-persistence |
+| D-09 | Base map tiles | **Confirmed:** MapTiler (OSM-based, MapLibre), origin-restricted key, attribution "© MapTiler © OpenStreetMap contributors" | web-shell-auth, 3d-playback |
+| D-10 | Bedrock model | **Confirmed:** Anthropic Claude Sonnet, latest on Bedrock in the region, pinned in `bedrockModelArns` | ai-planning-agent, ai-evaluation-agent, infrastructure-security |
+| D-11 | Sign-in email sender | **Confirmed:** `noreply@forkork.com`; SES domain identity with Easy DKIM in the `forkork.com` Route 53 zone (same account); SES sandbox for early testing. `forkork.com` is the user's company domain (ForKork), shared with Kork by choice | infrastructure-security |
+| D-12 | Web app hosting | **Confirmed:** `simtjcity.forkork.com` (demo), `dev.simtjcity.forkork.com` (dev); S3 + CloudFront (OAC) + ACM + Route 53 alias in the `forkork.com` zone. Optional P1: `api.simtjcity.forkork.com`, `auth.simtjcity.forkork.com` | infrastructure-security, web-shell-auth |
+| D-05 | Scenario version ID format | **Confirmed:** `v` + 6-digit zero-padded, e.g. `v000001` | data-contracts |
 
 ## Open items from the requirements pass
 
 Resolve these before Construction starts. Each one is listed with the spec
 assumption ID that raised it.
 
-### Priority conflicts (user decision)
+### Priority conflicts
 
-| Item | Conflict | Raised in |
-|---|---|---|
-| Transit editing priority | `data-contracts` marks transit operations P1. `2d-editor` keeps transit editing P0 because `product.md` puts it in MVP scope and G3 includes it | data-contracts A-02, 2d-editor A-02 |
-| Planning agent priority | `ai-planning-agent` marks every requirement P1 because the MVP exit test only uses AgentCore for evaluation, but G5 and roadmap Week 4 require a proposal to become a scenario version | ai-planning-agent A-01 |
-| Per-edge congestion layer | P1 and blocked: no `EdgeMetrics` contract or SUMO edgeData output exists | 3d-playback A-01 |
+Resolved: transit P0 (D-07), planning agent P0 (D-08). Still open: the per-edge congestion layer is P1 and blocked because no `EdgeMetrics` contract or SUMO edgeData output exists (3d-playback A-01).
 
-### Ownership gaps (need an owner)
+### Ownership gaps
+
+Resolved: proposal review UI → 2d-editor, approval endpoint → geospatial-persistence, evaluation report UI → scenario-comparison. Still open below.
 
 | Gap | Proposed owner | Raised in |
 |---|---|---|
@@ -92,6 +114,13 @@ assumption ID that raised it.
 | Evaluation report UI | `comparison-agent`, in `apps/web/src/features/comparison/` | ai-evaluation-agent A-01 |
 | Network preparation and demand build compute | Fargate task on the SUMO image, provisioned by `infra-agent` | geospatial-persistence A-02, synthetic-demand A-01 |
 | Read APIs for the planning tools (network summary, signal programs, transit routes) | `geo-agent` | ai-planning-agent A-08 |
+
+### Access control open points (D-06)
+
+- **Confirmed:** Scenario Runner has no `evaluation.request` (ai-evaluation-agent A-12).
+- **Early testing (confirmed):** SES sends from one verified sender email address (`sesSenderEmail`), no DNS. SES stays in the sandbox, so each tester's address is verified in SES too. Before real users (P1): a domain identity with DKIM and SES production access.
+- Email one-time code is the only factor; MFA can't be required with it. Passkeys are a later option (P1).
+- `docs/DATA_MODEL.md` still lists `ownerId` and `OWNER#<sub>`. The data-contracts PR must update it to `createdBy`, `PROJECTS` and `MEMBER#<sub>`.
 
 ### Contract additions backlog (`contracts-agent`, one serialized PR)
 
@@ -107,11 +136,15 @@ Requested by dependent specs and not yet in `data-contracts`:
 - `EvaluationReport` additions (`numericDeltasRef`, `comparabilityNotes`, `scenarioVersionIds`, finding `outcome`), the evaluation request contract, `checkReportAgainstComparison` (ai-evaluation-agent A-02).
 - `PRECOMPUTED` label (infrastructure-security A-09). `envName` in Runtime_Config (realtime-mqtt A-02, handled by `web-shell-agent`).
 
+### ADRs to write (own PR, before implementing code)
+
+- **ADR-009:** Amazon SES as the Cognito email sender for one-time sign-in codes (new service not in `tech.md`). Early testing uses one verified sender address in the SES sandbox; a domain with DKIM and production access is P1.
+
 ### Cross-spec consistency to check in design
 
-- The IoT authorizer checks run ownership through the project's `ownerId`, but the `Run` contract carries `projectId`, not an owner. Design must define the lookup (realtime-mqtt Requirement 1).
 - New `Limits_Parameters` were requested by several specs: `maxUnroutableFraction`, `maxDemandTrips`, `maxDemandWindowSeconds`, `maxDemandBuildSeconds`, `maxNetworkEdges`, `maxPreparationSeconds`. Each needs a `infra-agent` Request_Register row.
-- Stale artifacts: every pre-existing `design.md` and `tasks.md` predates this requirements pass and must be regenerated, not edited.
+
+The consolidated pre-construction checklist is `docs/BeforeDeployment.md`.
 
 ## Rules
 

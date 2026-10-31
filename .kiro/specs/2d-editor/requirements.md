@@ -6,8 +6,9 @@
 
 - **Owner:** `map-editor-agent` (development agent).
 - **Owned paths (per `structure.md`):** `apps/web/src/features/editor/**`, `packages/scenario-engine/**`.
-- **Consumes read-only:** `packages/contracts` (`PatchSet`, `ScenarioVersion`, `NetworkIdIndex`, `ErrorEnvelope`, Contract_Constants, Reference_Checker); `packages/geospatial` (Spatial_Lookup); `apps/web/src/shared/` (Api_Client, Map_Provider, App_Event_Bus, `announce()`); `fixtures/zona-rio/`.
-- **Depends on:** `geospatial-persistence` (network revision artifacts, Feature_Index, scenario version API), `web-shell-auth` (shell, auth, Api_Client, Map_Provider), and transitively `data-contracts`.
+- **Consumes read-only:** `packages/contracts` (`PatchSet`, `ScenarioVersion`, `NetworkIdIndex`, `ErrorEnvelope`, `PlanningProposal`, Contract_Constants, Reference_Checker, Role, Permission, Permission_Matrix, Authorizer); `packages/geospatial` (Spatial_Lookup); `apps/web/src/shared/` (Api_Client, Map_Provider, App_Event_Bus, `announce()`, Error_Presenter, Message_Catalog, Session_Role); the Planning_API and the Approval_Endpoint; `fixtures/zona-rio/`.
+- **Depends on:** `geospatial-persistence` (network revision artifacts, Feature_Index, scenario version API), `web-shell-auth` (shell, auth, Api_Client, Map_Provider, Session_Role), `ai-planning-agent` (Planning_API, `PlanningProposal`, Approval_Endpoint contract; Requirement 17 only), and transitively `data-contracts`.
+- **Access control (D-06, `docs/ACCESS_CONTROL.md`):** editing and saving require `scenarioVersion.save`; the Run_Gate requires `run.create`; the proposal review UI requires `proposal.request` and `proposal.approve`. The Editor_Module only hides controls. The Version_Service, the Planning_API and the Approval_Endpoint enforce every permission server-side, and their owning specs carry the server-side tests for every role.
 - **AI-DLC wave:** Wave 3 (`docs/AIDLC_SPEC_MAP.md`). **Exit gate G3:** direction, signal and transit edits saved as an immutable scenario version.
 - **Provided interface:** `validatePatchSet` (Requirement 10) is the mechanical gate that the `ai-planning-agent` approval path reuses before an approved proposal becomes a scenario version.
 - **Merge rule:** the owned paths are not shared files. Any change this spec needs in `packages/contracts` or `apps/web/src/shared/` goes through a separate serialized PR by the owning development agent, merged before the dependent editor PR rebases.
@@ -17,7 +18,8 @@
 - SUMO-side validation, netconvert application of the patch set, demand rerouting and run creation. These belong to `simulation-lifecycle`.
 - Persistence internals: DynamoDB items, S3 keys, conditional writes, idempotency records, authorization checks and network preparation. These belong to `geospatial-persistence`.
 - Patch set and operation schemas, the Reference_Checker and Contract_Constants values. These belong to `data-contracts`.
-- AI proposal generation and the proposal approval UI and endpoint. These belong to `ai-planning-agent`.
+- AI proposal generation, the Planning_API and the Output_Guard. These belong to `ai-planning-agent`. The Approval_Endpoint implementation belongs to `geospatial-persistence` (`ai-planning-agent` A-03). The proposal review UI is in scope here (Requirement 17, `ai-planning-agent` A-05).
+- Server-side authorization, project membership checks and the server-side per-role tests. These belong to the endpoint owners (`geospatial-persistence`, `ai-planning-agent`); the Authorizer and Permission_Matrix belong to `data-contracts`.
 - Sign-in, routing, Live_Region, Label_Bar and tile licensing. These belong to `web-shell-auth`.
 - 3D playback, live MQTT status and run comparison. These belong to `3d-playback`, `realtime-mqtt` and `scenario-comparison`.
 
@@ -38,8 +40,17 @@
 - **Save_Controller**: The Editor_Module component that sends the scenario version creation request.
 - **Run_Gate**: The "Run simulation" control state that the Editor_Module publishes on the App_Event_Bus.
 - **Camera_Store**: Browser `localStorage` entries keyed `simtj.editor.camera.<projectId>.<areaId>` holding `center`, `zoom`, `bearing` and `pitch`.
-- **Api_Client**, **Map_Provider**, **App_Event_Bus**, **Live_Region**, **Client_Logger**, **`announce()`**: As defined in the `web-shell-auth` spec.
-- **Reference_Checker**, **Network_Id_Index**, **Contract_Constants**: As defined in the `data-contracts` spec.
+- **Session_Role**: The single Role value of the signed-in user, read by the Auth_Module from the validated ID token `cognito:groups` claim that the Pre_Token_Trigger sets (Assumption A-10).
+- **Read_Only_Mode**: The Editor_Session state, entered when the Authorizer denies `scenarioVersion.save` for the Session_Role, in which the scenario version is viewable and no editing or save control is rendered.
+- **Control_Permission_Map**: The exported Editor_Module constant that maps each role-gated control to exactly one Permission.
+- **Proposal_Review_Panel**: The Editor_Module panel that requests planning proposals, lists candidates, previews a candidate and approves it through the Approval_Endpoint.
+- **Proposal_Preview**: A non-persisted Working_Patch_Set `{ schemaVersion, baseNetworkRevisionId, operations }` built from one `PlanningProposal` candidate, held apart from the user's own Working_Patch_Set and Edit_History.
+- **Planning_API**: `POST /projects/{projectId}/ai/planning-requests` and `GET /projects/{projectId}/ai/planning-requests/{requestId}`, as defined in the `ai-planning-agent` spec.
+- **Approval_Endpoint**: `POST /projects/{projectId}/ai/proposals/{proposalId}/candidates/{candidateId}/approve`, as defined in the `ai-planning-agent` spec.
+- **Planning_Request_Status**, **Expected_Direction**, **Planning_Note**: As defined in the `ai-planning-agent` spec.
+- **Api_Client**, **Map_Provider**, **App_Event_Bus**, **Live_Region**, **Client_Logger**, **`announce()`**, **Auth_Module**, **Error_Presenter**, **Message_Catalog**: As defined in the `web-shell-auth` spec.
+- **Reference_Checker**, **Network_Id_Index**, **Contract_Constants**, **Role**, **Permission**, **Permission_Matrix**, **Authorizer**: As defined in the `data-contracts` spec.
+- **Pre_Token_Trigger**: The Cognito pre token generation Lambda trigger described in `docs/ACCESS_CONTROL.md`.
 - **Spatial_Lookup**, **Feature_Index**, **Version_Service**, **Artifact_Access_Service**: As defined in the `geospatial-persistence` spec.
 - **study area**, **network revision**, **demand revision**, **scenario**, **scenario version**, **patch set**, **operation**, **run**, **baseline**, **edge**, **junction**: As defined in `.kiro/steering/glossary.md`. User-facing copy says "road segment" and "intersection"; code, types and logs say `edge` and `junction`.
 
@@ -242,6 +253,74 @@
 3. THE `PERFORMANCE.md` file SHALL label the targets of 1,500 ms first render, 100 ms selection and 300 ms validation as hypotheses until measured values are recorded.
 4. THE Scenario_Engine test suite SHALL include a benchmark that runs the Patch_Set_Validator on a 200-operation fixture and reports its duration without failing the build on the hypothesis target.
 
+### Requirement 15: Role-gated editing and Read_Only_Mode (REQ-2D-EDITOR-15, P0)
+
+**User Story:** As a Scenario Runner or 3D Player, I want to open a scenario version and inspect its planned changes without any editing control, so that I can understand the scenario my role lets me run or watch, and I am never offered an action the server will refuse.
+
+#### Acceptance Criteria
+
+1. THE Editor_Module SHALL take the Session_Role only from the Auth_Module, and SHALL read no role from a route parameter, query string, `localStorage` entry or API response body.
+2. THE Editor_Module SHALL decide the availability of each control in the Control_Permission_Map by calling the Authorizer with `{ role: Session_Role, permission, isProjectMember: true, isRunCreator: false }`, and SHALL declare no local copy of the Permission_Matrix (Assumption A-11).
+3. THE Control_Permission_Map SHALL map the direction controls of Requirement 2, the signal timing controls of Requirement 3, the transit route controls of Requirement 4, "Undo", "Redo", "Save as new version" and "Save as branch" to `scenarioVersion.save`.
+4. WHERE the Authorizer allows `scenarioVersion.save` for the Session_Role (Admin, Scenario Admin), THE Editor_Module SHALL render every control of criterion 3 as specified in Requirements 2 to 5 and 11.
+5. WHERE the Authorizer denies `scenarioVersion.save` for the Session_Role (Scenario Runner, 3D Player), THE Editor_Module SHALL open the scenario version in Read_Only_Mode.
+6. WHILE the Editor_Session is in Read_Only_Mode, THE Editor_Module SHALL render the map, the Network_Overlay with the loaded patch set operations, the selection, the feature list, the Inspector_Panel feature details of Requirement 8 criterion 6 and the Validation_Issue list with "Show on map" of Requirement 6 criteria 1 to 3.
+7. WHILE the Editor_Session is in Read_Only_Mode, THE Editor_Module SHALL render none of the controls of criterion 3 in the DOM, neither as hidden nor as disabled elements.
+8. WHILE the Editor_Session is in Read_Only_Mode, THE Scenario_Engine SHALL record no operation, and THE Editor_Module SHALL treat Ctrl+Z, Ctrl+Shift+Z, Cmd+Z and Cmd+Shift+Z as no-ops and register no `beforeunload` handler.
+9. WHILE the Editor_Session is in Read_Only_Mode, THE Editor_Module SHALL show a text banner above the Inspector_Panel with Message_Catalog key `editor.readOnly.banner`, `en-US` value "View only. Your role can't edit scenarios." and `es-MX` value "Solo lectura. Tu rol no puede editar escenarios."
+10. WHEN the Editor_Module opens a scenario version in Read_Only_Mode, THE Editor_Module SHALL call `announce()` once with the `editor.readOnly.banner` text.
+11. WHILE the Editor_Session is in Read_Only_Mode, THE Editor_Module SHALL keep the keyboard focus order of feature list, Inspector_Panel, then issue list, and the Escape, Enter and Tab behavior of Requirement 7 criterion 1 and Requirement 8 criteria 5 and 7.
+12. WHEN `pnpm --filter @simtj/web test` runs, THE Editor_Module test suite SHALL run the axe-core check of Requirement 7 criterion 6 on the Read_Only_Mode view as well, failing on any `serious` or `critical` violation.
+13. WHEN the Session_Role changes after a token refresh, THE Editor_Module SHALL re-evaluate criteria 4 and 5 in the next render.
+14. IF the Session_Role changes from a role that allows `scenarioVersion.save` to one that denies it while the Working_Patch_Set has unsaved operations, THEN THE Editor_Module SHALL enter Read_Only_Mode, discard no Working_Patch_Set state in memory, and show the Message_Catalog key `editor.readOnly.roleChanged` with `en-US` value "Your role changed. You can no longer save these changes."
+15. IF the Version_Service returns HTTP 403 with code `FORBIDDEN` for a save request, THEN THE Editor_Module SHALL keep the Working_Patch_Set and Edit_History, show the Error_Presenter copy and the `correlationId`, and report no saved version.
+16. IF the Version_Service returns HTTP 404 with code `NOT_FOUND` for a load or save request, THEN THE Editor_Module SHALL show the Error_Presenter copy and the `correlationId`, and render no Network_Overlay for a load.
+17. THE Editor_Module test suite SHALL include one component test per Role (`simtj-admin`, `simtj-scenario-admin`, `simtj-scenario-runner`, `simtj-player`) on the Zona Río fixture that asserts the presence or absence of every control of criterion 3 and of the `editor.readOnly.banner` text.
+18. FOR ALL pairs of Role and Control_Permission_Map entry, enumerated exhaustively, THE Editor_Module SHALL render the control exactly when the Permission_Matrix grants `ALLOW` for that Role and Permission (model-based property against the Permission_Matrix).
+
+### Requirement 16: Role-gated Run_Gate (REQ-2D-EDITOR-16, P0)
+
+**User Story:** As a Scenario Runner, I want "Run simulation" shown when my role can start a run, and as a 3D Player I want no run control at all, so that each role sees only the actions it holds.
+
+#### Acceptance Criteria
+
+1. THE Control_Permission_Map SHALL map the Run_Gate to `run.create`.
+2. WHERE the Authorizer allows `run.create` for the Session_Role (Admin, Scenario Admin, Scenario Runner), THE Editor_Module SHALL publish the Run_Gate on the App_Event_Bus with `visible` set to `true`.
+3. WHERE the Authorizer denies `run.create` for the Session_Role (3D Player), THE Editor_Module SHALL publish the Run_Gate with `visible` set to `false` and render no "Run simulation" control and no Run_Gate reason text.
+4. WHILE the Run_Gate is visible, THE Editor_Module SHALL apply the `VALIDATION_ERRORS` and `UNSAVED_CHANGES` gates of Requirement 6 criteria 5 to 7 and the warning rule of Requirement 12 criterion 5 unchanged.
+5. WHILE the Editor_Session is in Read_Only_Mode and the Run_Gate is visible, THE Editor_Module SHALL publish the Run_Gate as enabled with the `scenarioVersionId` when the loaded version's Validation_Result is valid, and as disabled with reason `VALIDATION_ERRORS` otherwise.
+6. THE Editor_Module test suite SHALL include one test per Role that asserts the published Run_Gate `visible` value and, for visible Run_Gates, the enabled state for a valid saved fixture version and the `VALIDATION_ERRORS` reason for an invalid one.
+
+### Requirement 17: Planning proposal review and approval UI (REQ-2D-EDITOR-17, P1)
+
+**User Story:** As a Scenario Admin, I want to preview an AI-suggested candidate on the map, read its rationale, assumptions and risks, see its validation result, and approve it only after explicit confirmation, so that no AI suggestion becomes a scenario version without my decision and the same mechanical checks as my own edits.
+
+#### Acceptance Criteria
+
+1. THE Control_Permission_Map SHALL map "Ask for AI suggestions" to `proposal.request` and "Approve as new version" to `proposal.approve`.
+2. WHERE the Authorizer allows `proposal.request` for the Session_Role (Admin, Scenario Admin), THE Editor_Module SHALL render the Proposal_Review_Panel with the "Ask for AI suggestions" control, and WHERE the Authorizer denies `proposal.request`, THE Editor_Module SHALL render no Proposal_Review_Panel.
+3. WHEN the user submits a goal, THE Proposal_Review_Panel SHALL send `POST /projects/{projectId}/ai/planning-requests` through the Api_Client with `sourceScenarioVersionId` set to the loaded version, and SHALL poll `GET /projects/{projectId}/ai/planning-requests/{requestId}` at most once every 2 s until the Planning_Request_Status is `SUCCEEDED` or `FAILED`.
+4. IF the Planning_Request_Status is `FAILED` or a Planning_API request returns an Error_Envelope, THEN THE Proposal_Review_Panel SHALL show the Error_Presenter copy and the `correlationId` and show no candidate.
+5. WHEN a proposal reaches `SUCCEEDED`, THE Proposal_Review_Panel SHALL list each candidate with its `rationale`, every `assumptions` entry, every `risks` entry and its Expected_Direction as text.
+6. THE Proposal_Review_Panel SHALL label every candidate, and THE Network_Overlay SHALL label every Proposal_Preview operation, with Message_Catalog key `editor.proposal.aiLabel`, `en-US` value "AI-suggested, not simulated" and `es-MX` value "Sugerido por IA, no simulado".
+7. WHEN the user selects "Preview" on a candidate, THE Editor_Module SHALL build a Proposal_Preview from that candidate, render its operations in the Network_Overlay, and leave the user's Working_Patch_Set and Edit_History unchanged.
+8. WHEN a Proposal_Preview is built, THE Editor_Module SHALL run the Patch_Set_Validator on the Proposal_Preview and the Network_Context and show the Validation_Issues as in Requirement 6 criteria 2 and 3.
+9. IF the candidate `baseNetworkRevisionId` differs from the loaded version's `baseNetworkRevisionId`, THEN THE Proposal_Review_Panel SHALL show "This suggestion was made for a different network." (key `editor.proposal.networkMismatch`) and render "Approve as new version" disabled.
+10. WHILE a Proposal_Preview is shown, THE Editor_Module SHALL render no editing control for the Proposal_Preview operations and no "Save as new version" control, so that the approved operations equal the reviewed candidate.
+11. WHEN the user selects "Close preview", THE Editor_Module SHALL remove the Proposal_Preview from the Network_Overlay and restore the display of the user's Working_Patch_Set.
+12. FOR ALL candidates and Working_Patch_Sets, opening then closing a Proposal_Preview SHALL leave the Working_Patch_Set, Edit_History and Validation_Result equal to their state before the preview, and SHALL send no request other than to presigned artifact URLs (round-trip property, at least 100 generated cases).
+13. WHERE the Authorizer allows `proposal.approve` for the Session_Role, WHILE the Proposal_Preview Validation_Result is valid, THE Proposal_Review_Panel SHALL render "Approve as new version" enabled.
+14. WHILE the Proposal_Preview Validation_Result is not valid, THE Proposal_Review_Panel SHALL render "Approve as new version" disabled with the text "This suggestion has N errors and cannot be approved." (key `editor.proposal.invalid`), with N the count of `ERROR` issues.
+15. WHERE the Authorizer denies `proposal.approve` for the Session_Role, THE Proposal_Review_Panel SHALL render no "Approve as new version" control.
+16. WHEN the user selects "Approve as new version", THE Proposal_Review_Panel SHALL show a confirmation dialog that names the candidate, its operation count and the parent `versionId`, with "Cancel" focused by default and "Approve" as the only control that sends the approval request.
+17. WHEN the user confirms with "Approve", THE Proposal_Review_Panel SHALL send the Approval_Endpoint request through the Api_Client with `expectedHeadVersionId` set to the scenario head read at load time and one `Idempotency-Key` per approval attempt, reused when the Api_Client retries that attempt.
+18. WHEN the Approval_Endpoint returns the created `ScenarioVersion`, THE Editor_Module SHALL close the Proposal_Preview, load the new version, and call `announce("Approved as version <versionId>.")`.
+19. IF the Approval_Endpoint returns HTTP 403 with code `FORBIDDEN`, THEN THE Proposal_Review_Panel SHALL show the Error_Presenter copy and the `correlationId`, keep the Proposal_Preview, and report no created version.
+20. IF the Approval_Endpoint returns HTTP 400 `VALIDATION_ERROR`, HTTP 404 `NOT_FOUND` or HTTP 409 `VERSION_CONFLICT`, THEN THE Proposal_Review_Panel SHALL show the Error_Presenter copy and the `correlationId`, keep the Proposal_Preview, report no created version, and for `VERSION_CONFLICT` offer "Reload latest version".
+21. THE Proposal_Review_Panel SHALL reach the goal input, candidate list, "Preview", "Close preview", "Approve as new version" and the confirmation dialog controls with Tab and Shift+Tab, trap focus inside the open confirmation dialog, and return focus to "Approve as new version" when the dialog closes.
+22. THE Editor_Module SHALL log no goal text, Planning_Note, `rationale`, `assumptions` or `risks` text through the Client_Logger, verified by the log-scan test of Requirement 13 criterion 4.
+23. THE Editor_Module test suite SHALL include one component test per Role that asserts the presence or absence of the Proposal_Review_Panel and of "Approve as new version", and one test that stubs an Approval_Endpoint 403 `FORBIDDEN` response and asserts the Error_Presenter copy and that no version is loaded.
+
 ## Assumptions and open decisions
 
 - **A-01 Study area model (D-01).** The editor opens study areas that are bounded sub-portions of the curated Zona Río fixture. It provides no polygon drawing.
@@ -253,6 +332,10 @@
 - **A-07 Planning approval runtime.** The approval path reuses `validatePatchSet` in TypeScript. If the approval endpoint is Python, a Python port with a parity test is needed and is not provided here.
 - **A-08 Camera persistence.** The camera is stored per browser in `localStorage`, not on the server. Confirm that cross-device camera restore is not required.
 - **A-09 Run_Gate location.** The "Run simulation" control may live outside the Editor_Module. The Editor_Module publishes the Run_Gate; the control's owner renders it.
+- **A-10 Session_Role exposure.** The `web-shell-auth` spec does not yet expose the Session_Role from the validated ID token `cognito:groups` claim. Request to `web-shell-agent`: export it from `apps/web/src/shared/` and update it on every token refresh.
+- **A-11 Membership flag in the UI.** The Editor_Module passes `isProjectMember: true` to the Authorizer because a project it can load is visible to the user (Admin or member); a non-visible project already returns 404 `NOT_FOUND`. The server re-checks membership on every request.
+- **A-12 Proposal review priority.** Requirement 17 is P1 because every `ai-planning-agent` requirement is P1 (its A-01). Gate G5 still needs it. The proposal contract fields `risks` and `expectedDirection` depend on `ai-planning-agent` A-06.
+- **A-13 Message_Catalog keys.** The new keys `editor.readOnly.banner`, `editor.readOnly.roleChanged`, `editor.proposal.aiLabel`, `editor.proposal.networkMismatch` and `editor.proposal.invalid` live in the `editor` namespace of the Message_Catalog; the `es-MX` values not given here need review by a fluent speaker (`web-shell-auth` A-09).
 
 ## Risks
 
@@ -260,3 +343,4 @@
 - **R-02 Local topology checks are partial.** `TOPOLOGY_DEAD_END` and routability checks run on the editor graph, not SUMO's lane-level connections, so SUMO may still find unroutable trips. Mitigation: `TRIPS_MAY_REROUTE` disclosure and SUMO-side validation in `simulation-lifecycle`.
 - **R-03 Overlay rendering cost.** Rendering every Zona Río edge and junction as GeoJSON layers may exceed the frame budget on low-end laptops. Mitigation: measure under Requirement 14 before optimizing.
 - **R-04 Shared-file dependency.** New issue codes, cycle constants and Network_Context fields require serialized PRs in `packages/contracts` and `packages/geospatial`. Mitigation: open those PRs first and rebase the editor after they merge.
+- **R-05 UI gating drift.** Hidden controls could diverge from what the server allows, for example after a role change within one token lifetime. Mitigation: the Control_Permission_Map reads the shared Permission_Matrix (Requirement 15 criterion 18), and 403 responses are shown through the Error_Presenter (Requirement 15 criterion 15, Requirement 17 criterion 19).

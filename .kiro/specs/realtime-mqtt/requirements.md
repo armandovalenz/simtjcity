@@ -2,11 +2,11 @@
 
 ## Introduction
 
-`realtime-mqtt` delivers authenticated run progress from the simulation workflow to the browser over AWS IoT Core MQTT. It defines the topic scheme, the custom authorizer that limits each browser to the runs its user owns, the server-side publishers used by Lambda functions and the SUMO runner, and the browser client that validates, orders and displays events. MQTT carries status and bounded telemetry samples only; DynamoDB stays the authoritative run state and S3 holds full trajectories.
+`realtime-mqtt` delivers authenticated run progress from the simulation workflow to the browser over AWS IoT Core MQTT. It defines the topic scheme, the custom authorizer that limits each browser to runs in projects visible to its user and only for roles that hold `run.viewLive` (D-06), the server-side publishers used by Lambda functions and the SUMO runner, and the browser client that validates, orders and displays events. MQTT carries status and bounded telemetry samples only; DynamoDB stays the authoritative run state and S3 holds full trajectories.
 
 - **Owner:** `realtime-agent` (development agent).
 - **Owned paths (per `structure.md`):** `services/realtime/**`, `apps/web/src/features/realtime/**`.
-- **Consumes read-only:** `packages/contracts` (`RunEvent`, `TelemetrySample`, `Run`, `ErrorEnvelope`, `isNewerEvent`, run transition table, run lifecycle values, `MAX_MQTT_PAYLOAD_BYTES`, `MAX_TELEMETRY_VEHICLES`, `MAX_MESSAGE_LENGTH`); `apps/web/src/shared/` (App_Event_Bus, Api_Client, Client_Logger, Live_Region, Label_Bar slot, Auth_Module token access, Runtime_Config `iotEndpoint`); the Run_Api routes `GET /runs/{runId}` and `GET /runs/{runId}/results` from `simulation-lifecycle`; the IoT resources, authorizer registration and publish permissions in the Realtime_Stack from `infrastructure-security`.
+- **Consumes read-only:** `docs/ACCESS_CONTROL.md` (D-06); `packages/contracts` (`RunEvent`, `TelemetrySample`, `Run`, `ErrorEnvelope`, Role, Permission, Permission_Matrix, Authorizer, `ProjectMembership`, `isNewerEvent`, run transition table, run lifecycle values, `MAX_MQTT_PAYLOAD_BYTES`, `MAX_TELEMETRY_VEHICLES`, `MAX_MESSAGE_LENGTH`); `apps/web/src/shared/` (App_Event_Bus, Api_Client, Client_Logger, Live_Region, Label_Bar slot, Auth_Module token access, Runtime_Config `iotEndpoint`); the Run_Api routes `GET /runs/{runId}` and `GET /runs/{runId}/results` from `simulation-lifecycle`; the IoT resources, authorizer registration and publish permissions in the Realtime_Stack from `infrastructure-security`.
 - **Depends on:** `simulation-lifecycle` (run states, event emission points, sequence scheme A-06 there), and transitively `data-contracts`, `infrastructure-security` and `web-shell-auth`.
 - **AI-DLC wave:** Wave 4 (`docs/AIDLC_SPEC_MAP.md`). **Exit gate G4:** authorized progress events are displayed for a real run, and stale sequences are ignored.
 - **Merge rule:** this spec owns no shared file. New App_Event_Bus event types, Runtime_Config fields, contract helpers and CDK resources are requested from `web-shell-agent`, `contracts-agent` and `infra-agent`, and merge through those owners' serialized PRs before the code that uses them.
@@ -18,7 +18,8 @@
 - 3D rendering, trajectory decoding and the `REPLAY` label. These belong to `3d-playback`.
 - Contract shapes of `RunEvent` and `TelemetrySample`. These belong to `data-contracts`.
 - Sign-in, token refresh and the Live_Region and Label_Bar components. These belong to `web-shell-auth`.
-- Server-side project ownership records. These belong to `geospatial-persistence`.
+- Project_Membership items, member management and the Pre_Token_Trigger that sets the token role. These belong to `geospatial-persistence` (handler code) and `infrastructure-security` (user pool wiring).
+- The Role, Permission and Permission_Matrix shapes and the Authorizer function. These belong to `data-contracts`.
 
 ## Glossary
 
@@ -39,9 +40,16 @@
 - **Connection_Indicator**: The text element in the Run_Status_Panel that shows `Connected`, `Reconnecting` or `Offline`.
 - **Reconnect_Policy**: The Realtime_Client retry rule: exponential backoff with base 1 second, factor 2, cap 30 seconds, full jitter, at most 10 attempts.
 - **Live_Stale_Window**: 30 seconds without a valid event on the Events_Topic.
-- **Owner_Subject**: The `sub` claim of a validated Cognito access token (D-03).
+- **Caller_Subject**: The `sub` claim of a validated Cognito access token (D-03). It identifies the caller and grants nothing by itself.
+- **Caller_Role**: The single Role read from the `cognito:groups` claim of the same validated token, as set by the Pre_Token_Trigger (D-06). No connection parameter, request header, body, query or path value supplies or overrides it.
+- **Player**: The Role `simtj-player` (3D Player in `docs/ACCESS_CONTROL.md`). It holds `run.replay` and not `run.viewLive`.
+- **Project_Membership**: A Projects_Table item with `PK` `PROJECT#<projectId>` and `SK` `MEMBER#<userSub>`, as defined in `geospatial-persistence`.
+- **Visible_Project**: For a Caller_Role of Admin, any existing project. For every other Caller_Role, an existing project that has a Project_Membership item for the Caller_Subject.
+- **Live_Permission_Check**: The call `authorize({ role: Caller_Role, permission: "run.viewLive", isProjectMember, isRunCreator: false })` to the Authorizer from `packages/contracts`, where `isProjectMember` is `true` only when a Project_Membership item exists for the Caller_Subject and the run's `projectId`.
+- **Role**, **Permission**, **Permission_Matrix**, **Authorizer**: As defined in `data-contracts`.
+- **Pre_Token_Trigger**, **Projects_Table**: As defined in `geospatial-persistence` and `infrastructure-security`.
 - **Run_Api**, **Lifecycle_Handlers**, **Sumo_Runner**: As defined in `simulation-lifecycle`.
-- **App_Event_Bus**, **Api_Client**, **Auth_Module**, **Client_Logger**, **Label_Bar**, **Live_Region**, **Runtime_Config**, **Feature_Module**: As defined in `web-shell-auth`.
+- **App_Event_Bus**, **Api_Client**, **Auth_Module**, **Client_Logger**, **Label_Bar**, **Live_Region**, **Message_Catalog**, **Runtime_Config**, **Feature_Module**: As defined in `web-shell-auth`.
 - **Realtime_Stack**, **Simulations_Table**: As defined in `infrastructure-security`.
 - **correlationId**: The request-scoped ID that links the API request, Step Functions execution, ECS task, MQTT events, logs and result manifest.
 - **run**, **result manifest**, **scenario version**, **baseline**, **candidate**: As defined in `.kiro/steering/glossary.md`.
@@ -50,25 +58,29 @@
 
 ### Requirement 1: Scoped MQTT connection (REQ-REALTIME-MQTT-01, P0)
 
-**User Story:** As a project owner, I want my browser's MQTT connection limited to runs I own, so that nobody else can watch my runs and no browser can inject events.
+**User Story:** As a project member whose role can watch live progress, I want my browser's MQTT connection limited to runs in projects I can see, so that non-members and roles without `run.viewLive` cannot watch runs and no browser can inject events.
 
 #### Acceptance Criteria
 
 1. WHEN a browser opens an IoT Core WSS connection with a Cognito access token and a `runId`, THE Iot_Authorizer SHALL verify the token signature against the user pool JWKS and check `token_use` equals `access`, `client_id` equals the configured app client, `iss` equals the user pool issuer and `exp` is in the future.
 2. IF any token check in criterion 1 fails, or the token is absent, THEN THE Iot_Authorizer SHALL return `isAuthenticated: false` and no policy document.
-3. WHEN the token is valid, THE Iot_Authorizer SHALL read the `Run` item for `runId` from the Simulations_Table and allow the connection only when the run's owner equals the Owner_Subject.
-4. IF the `runId` does not exist or the run belongs to another Owner_Subject, THEN THE Iot_Authorizer SHALL return `isAuthenticated: false`, so that a missing run and a foreign run are indistinguishable to the caller.
-5. WHEN the Iot_Authorizer allows a connection, THE Iot_Authorizer SHALL return a policy that allows `iot:Connect` only on client IDs starting with `{Owner_Subject}-`, `iot:Subscribe` only on the two topic filters from the Topic_Builder for that run, and `iot:Receive` only on those two topics.
+3. WHEN the token is valid, THE Iot_Authorizer SHALL read the `Run` item for `runId` from the Simulations_Table and take the run's `projectId` from that item; the Run item's `createdBy` grants nothing by itself.
+4. IF the `runId` does not exist, or the run's project is not a Visible_Project for the caller, or the Live_Permission_Check returns `allowed: false`, THEN THE Iot_Authorizer SHALL return `isAuthenticated: false` and no policy document, so that a missing run, a run in a non-visible project and a role without `run.viewLive` are indistinguishable to the caller.
+5. WHEN the Iot_Authorizer allows a connection, THE Iot_Authorizer SHALL return a policy that allows `iot:Connect` only on client IDs starting with `{Caller_Subject}-`, `iot:Subscribe` only on the two topic filters from the Topic_Builder for that run, and `iot:Receive` only on those two topics.
 6. THE Iot_Authorizer SHALL include an explicit `Deny` on `iot:Publish` and `iot:RetainPublish` for every resource in each policy it returns.
 7. WHEN the Iot_Authorizer allows a connection, THE Iot_Authorizer SHALL set `disconnectAfterInSeconds` to the smaller of the token's remaining lifetime in seconds and 86,400, and `refreshAfterInSeconds` to 300.
-8. THE Iot_Authorizer SHALL take the run ID from the connection parameters only as a lookup key, and SHALL derive ownership solely from the validated token and the Simulations_Table item.
-9. FOR ALL generated combinations of valid, expired, wrong-audience and malformed tokens with owned, foreign and missing runs, THE Iot_Authorizer SHALL allow exactly the combinations of a valid token with an owned run (property test with a local JWKS and a DynamoDB stub).
+8. THE Iot_Authorizer SHALL take the run ID from the connection parameters only as a lookup key, and SHALL derive the Caller_Role solely from the validated token and project visibility solely from the Run item and the Project_Membership item.
+9. FOR ALL generated combinations of token state (valid, expired, wrong audience, malformed), Caller_Role (each of the four Roles, an unknown group value, an absent claim), membership (member, non-member) and run (present, missing), THE Iot_Authorizer SHALL allow exactly the combinations where the token is valid, the run is present, the Permission_Matrix grants `run.viewLive` to the Caller_Role, and the Caller_Role is Admin or the caller is a member (model-based property test against the Permission_Matrix, with a local JWKS and a DynamoDB stub).
 10. WHEN a test client connected with an allowed policy publishes to its own Events_Topic, THE IoT Core broker SHALL reject the publish, and WHEN the test client subscribes to another run's topic, THE broker SHALL reject the subscription (integration test against the dev Environment).
 11. THE Iot_Authorizer SHALL return its response within 2,000 ms at p95, measured over at least 50 invocations in the dev Environment and recorded in `services/realtime/MEASUREMENTS.md`; AWS IoT Core times out authorizers at 5 seconds.
+12. WHEN the Caller_Role is not Admin and the run's `projectId` is known, THE Iot_Authorizer SHALL read the Project_Membership item `PROJECT#<projectId>` / `MEMBER#<Caller_Subject>` from the Projects_Table with a strongly consistent read.
+13. WHEN the Caller_Role is Admin, THE Iot_Authorizer SHALL treat every existing run's project as a Visible_Project without reading a Project_Membership item.
+14. IF the `cognito:groups` claim is absent, holds more than one value, or holds a value that is not one of the four Role values, THEN THE Iot_Authorizer SHALL return `isAuthenticated: false` and no policy document.
+15. WHEN a Player, Scenario Runner, Scenario Admin and Admin, each a member of the run's project, connect to the same running run in the dev Environment, THE Iot_Authorizer SHALL deny the Player and allow the other three (integration test).
 
 ### Requirement 2: Event validation at the browser boundary (REQ-REALTIME-MQTT-02, P0)
 
-**User Story:** As a project owner, I want every progress message checked before it reaches the screen, so that malformed or oversized messages cannot show me false status.
+**User Story:** As a project member, I want every progress message checked before it reaches the screen, so that malformed or oversized messages cannot show me false status.
 
 #### Acceptance Criteria
 
@@ -81,7 +93,7 @@
 
 ### Requirement 3: Out-of-order and duplicate events (REQ-REALTIME-MQTT-03, P0)
 
-**User Story:** As a project owner, I want the run status to stay correct when MQTT duplicates or reorders messages, so that I never see a run go backward or come back to life.
+**User Story:** As a project member, I want the run status to stay correct when MQTT duplicates or reorders messages, so that I never see a run go backward or come back to life.
 
 #### Acceptance Criteria
 
@@ -95,7 +107,7 @@
 
 ### Requirement 4: Reconnect recovery (REQ-REALTIME-MQTT-04, P0)
 
-**User Story:** As a project owner, I want the progress view to resynchronize after a dropped connection, so that the status I see after reconnecting matches the stored run.
+**User Story:** As a project member, I want the progress view to resynchronize after a dropped connection, so that the status I see after reconnecting matches the stored run.
 
 #### Acceptance Criteria
 
@@ -111,7 +123,7 @@
 
 ### Requirement 5: Bounded telemetry (REQ-REALTIME-MQTT-05, P0)
 
-**User Story:** As a project owner, I want live vehicle samples kept small, so that the connection stays responsive and nobody mistakes the samples for the full trajectory record.
+**User Story:** As a project member, I want live vehicle samples kept small, so that the connection stays responsive and nobody mistakes the samples for the full trajectory record.
 
 #### Acceptance Criteria
 
@@ -125,7 +137,7 @@
 
 ### Requirement 6: End-state consistency and handoff to REPLAY (REQ-REALTIME-MQTT-06, P0)
 
-**User Story:** As a project owner, I want the view to switch from live progress to replay of the verified stored results when a run ends, so that what I analyze is the validated output and not the live samples.
+**User Story:** As a project member, I want the view to switch from live progress to replay of the verified stored results when a run ends, so that what I analyze is the validated output and not the live samples.
 
 #### Acceptance Criteria
 
@@ -169,7 +181,7 @@
 
 ### Requirement 9: LIVE label and connection state (REQ-REALTIME-MQTT-09, P0)
 
-**User Story:** As a project owner, I want to see clearly when I am watching live progress and whether the connection is working, so that I never mistake stale or stored data for live data.
+**User Story:** As a project member, I want to see clearly when I am watching live progress and whether the connection is working, so that I never mistake stale or stored data for live data.
 
 #### Acceptance Criteria
 
@@ -196,7 +208,7 @@
 
 ### Requirement 11: Token expiry during a connection (REQ-REALTIME-MQTT-11, P0)
 
-**User Story:** As a project owner, I want long runs to keep streaming after my access token is refreshed, so that I do not lose progress mid-run.
+**User Story:** As a project member, I want long runs to keep streaming after my access token is refreshed, so that I do not lose progress mid-run.
 
 #### Acceptance Criteria
 
@@ -204,7 +216,7 @@
 2. WHEN the Auth_Module completes a token refresh while the connection is open, THE Realtime_Client SHALL reconnect with the new token before the old token's `exp`, and SHALL resynchronize through `GET /runs/{runId}` per Requirement 4 criterion 3.
 3. IF the Auth_Module reports that the session ended, THEN THE Realtime_Client SHALL close the connection, stop the Reconnect_Policy, clear the `LIVE` label and set the Connection_Indicator to `Offline`.
 4. THE Realtime_Client SHALL pass the access token only as a WSS connection parameter and SHALL keep the token out of URLs written to logs, the App_Event_Bus and browser storage.
-5. WHEN the client ID is generated, THE Realtime_Client SHALL use `{Owner_Subject}-{random 16 hex characters}`, so that it matches the Iot_Authorizer connect rule and two tabs do not disconnect each other.
+5. WHEN the client ID is generated, THE Realtime_Client SHALL use `{Caller_Subject}-{random 16 hex characters}`, so that it matches the Iot_Authorizer connect rule and two tabs do not disconnect each other.
 
 ### Requirement 12: Sanitized logging and correlation (REQ-REALTIME-MQTT-12, P0)
 
@@ -212,12 +224,32 @@
 
 #### Acceptance Criteria
 
-1. THE Iot_Authorizer SHALL log one structured line per invocation with `runId`, `projectId` when known, decision `ALLOW` or `DENY`, a reason code (`TOKEN_INVALID`, `TOKEN_EXPIRED`, `RUN_NOT_FOUND_OR_FOREIGN`, `ALLOWED`) and `durationMs`.
-2. THE Iot_Authorizer SHALL log no token, token fragment, email address or raw Owner_Subject, and SHALL log the first 12 hex characters of the SHA-256 of the Owner_Subject when a user reference is needed.
+1. THE Iot_Authorizer SHALL log one structured line per invocation with `runId`, `projectId` when known, the Caller_Role when the token is valid, decision `ALLOW` or `DENY`, a reason code (`TOKEN_INVALID`, `TOKEN_EXPIRED`, `ROLE_DENIED`, `NOT_A_MEMBER`, `RUN_NOT_FOUND`, `ALLOWED`) and `durationMs`.
+2. THE Iot_Authorizer SHALL log no token, token fragment, email address or raw Caller_Subject, and SHALL log the first 12 hex characters of the SHA-256 of the Caller_Subject when a user reference is needed.
 3. THE publishers SHALL log, for each failed publish, `runId`, `eventId`, `type`, `sequence`, `correlationId`, the error code and `durationMs`, and SHALL log no event payload body.
 4. THE Realtime_Client SHALL log through the Client_Logger only category, `runId`, `eventId`, `sequence` and `correlationId`, and no token or message body.
-5. FOR ALL generated log calls carrying a JWT-shaped string, an email address or a full Owner_Subject in their input, the emitted log lines SHALL contain none of those values (property test over the log sanitizer).
+5. FOR ALL generated log calls carrying a JWT-shaped string, an email address or a full Caller_Subject in their input, the emitted log lines SHALL contain none of those values (property test over the log sanitizer).
 6. THE Realtime_Service SHALL return the caller's `correlationId` in every Publish_Result error, so that publish failures can be traced from API to Step Functions to ECS to S3.
+7. THE Iot_Authorizer SHALL write the reason codes of criterion 1 only to its log line, and SHALL return the same deny response for every reason, so that `ROLE_DENIED`, `NOT_A_MEMBER` and `RUN_NOT_FOUND` are not exposed to the caller.
+8. IF the Caller_Role fails Requirement 1 criterion 14, or the Permission_Matrix does not grant `run.viewLive` to the Caller_Role, THEN THE Iot_Authorizer SHALL log reason code `ROLE_DENIED`.
+9. IF the Permission_Matrix grants `run.viewLive` to the Caller_Role, the Caller_Role is not Admin and no Project_Membership item exists for the Caller_Subject and the run's `projectId`, THEN THE Iot_Authorizer SHALL log reason code `NOT_A_MEMBER`.
+
+### Requirement 13: Run view for roles without live progress (REQ-REALTIME-MQTT-13, P0)
+
+**User Story:** As a Player, I want a running run to show its stored status and tell me why live progress is missing, so that I know replay opens when the run finishes and I am not shown a broken live view.
+
+#### Acceptance Criteria
+
+1. WHEN the Run_Status_Panel opens for a run, THE Realtime_Client SHALL evaluate the Live_Permission_Check with the Caller_Role that the Auth_Module reads from the current access token and `isProjectMember: true`, before any MQTT connection attempt.
+2. IF the Live_Permission_Check returns `allowed: false`, THEN THE Realtime_Client SHALL make no IoT Core WSS connection attempt and SHALL start no Reconnect_Policy for that run.
+3. WHILE the Live_Permission_Check returns `allowed: false` for the open run, THE Run_Status_Panel SHALL show the status from the `GET /runs/{runId}` call of Requirement 4 criterion 6 as the stored status.
+4. WHILE the Live_Permission_Check returns `allowed: false` for the open run, THE Realtime_Client SHALL leave the `LIVE` label unset.
+5. WHILE the Live_Permission_Check returns `allowed: false` and the stored status is not terminal, THE Run_Status_Panel SHALL show the Message_Catalog key `realtime.liveUnavailableForRole` with the `en-US` value "Live progress isn't available for your role. Replay opens when the run finishes." and an `es-MX` value in the same key.
+6. WHILE the Live_Permission_Check returns `allowed: false`, THE Run_Status_Panel SHALL render no Connection_Indicator, no "Reconnect" button and no telemetry sample text.
+7. WHEN the Live_Permission_Check returns `allowed: false` and the `GET /runs/{runId}` result has status `SUCCEEDED` and a `resultManifestS3Key`, THE Realtime_Client SHALL emit the App_Event_Bus event `realtime.replayReady` with `runId`, `projectId` and `correlationId`.
+8. WHEN the Live_Permission_Check returns `allowed: false` and the `GET /runs/{runId}` result has status `FAILED` or `CANCELLED`, THE Run_Status_Panel SHALL show the copy of Requirement 6 criterion 4 or 5 respectively.
+9. THE Realtime_Client SHALL treat the Live_Permission_Check as a display decision only; the Iot_Authorizer of Requirement 1 remains the enforcement point.
+10. FOR ALL four Roles, a component test with a stubbed Auth_Module, Api_Client and MQTT transport SHALL show that the Realtime_Client attempts a connection exactly when the Permission_Matrix grants `run.viewLive` to that Role, and that the Player view shows the criterion 5 message and no `LIVE` label.
 
 ## Assumptions and open decisions
 
@@ -230,11 +262,16 @@
 - **A-07 Event cadence.** The Live_Stale_Window of 30 seconds assumes `simulation-lifecycle` publishes `run.progress` at least every 10 seconds while `RUNNING`. If not, the `LIVE` label will flicker during quiet periods.
 - **A-08 Authorizer token transport.** The access token travels as a WSS query parameter because browsers cannot set WebSocket headers. `infra-agent` registers the authorizer with signing disabled; the token's own signature is the proof.
 - **A-09 Telemetry subset rule.** Selecting vehicles by hash of `vehicleId` is a proposal. It is deterministic but not spatially representative.
+- **A-10 Run carries `projectId`, not an owner (resolved).** The earlier open item about the run's owner field is closed by D-06: the Iot_Authorizer reads the `Run` item for `projectId`, then the Project_Membership item for the Caller_Subject (Requirement 1 criteria 3 and 12). It needs `dynamodb:GetItem` on the Simulations_Table and on the Projects_Table `MEMBER#` items, requested from `infra-agent`.
+- **A-11 Role in the browser.** Requirement 13 needs the Caller_Role from the access token. This spec requests `web-shell-agent` to expose it from the Auth_Module, plus the Message_Catalog key `realtime.liveUnavailableForRole` in `es-MX` and `en-US`.
+- **A-12 Player status refresh.** A Player sees the stored status from the panel-open read only. The panel does not poll; the Player sees the finished state, and replay opens, on the next panel open or page reload. Confirm, or ask for a polling interval.
+- **A-13 Uniform deny response.** IoT Core custom authorizers return only allow or deny, so the 404-versus-403 distinction of the API does not apply here. Every deny looks the same to the caller and the reason exists only in the log (Requirement 12 criterion 7).
 
 ## Risks
 
 - **R-01 Authorizer latency and cold starts.** The authorizer reads DynamoDB and the JWKS on each connect. Cache the JWKS in memory; if p95 exceeds 2,000 ms, connections fail. Measure before G4.
-- **R-02 IoT policy refresh.** Ownership is checked at connect and every `refreshAfterInSeconds`. A run deleted mid-connection stays readable for up to 300 seconds.
+- **R-02 IoT policy refresh.** Role and membership are checked at connect and every `refreshAfterInSeconds`. A member removed mid-connection, or a run deleted mid-connection, stays readable for up to 300 seconds; a role change takes effect at the next token refresh, within 1 hour.
 - **R-03 Clock skew.** `occurredAt` from Lambda and Fargate can disagree; ordering uses `sequence` only, never timestamps.
 - **R-04 MQTT instability during the demo.** The roadmap's Week 3 kill criterion keeps authenticated progress and S3 replay. Telemetry is the first feature to disable if instability appears.
 - **R-05 Cost of telemetry.** One message per second per run is cheap at MVP scale, but the cost per run must be measured and recorded, not assumed.
+- **R-06 Authorizer read count.** The membership lookup adds a second DynamoDB read for non-Admin callers, which counts against the 2,000 ms p95 budget in Requirement 1 criterion 11.

@@ -18,7 +18,7 @@
 - Proposing patch sets and the approval endpoint. These belong to `ai-planning-agent`.
 - Running SUMO, result manifest validation at finalization and routability counting. These belong to `simulation-lifecycle` and `synthetic-demand`.
 - CDK resources, IAM roles, API routes and AgentCore runtime provisioning. These belong to `infrastructure-security`.
-- The evaluation report UI. No spec owns it; Requirement 14 states the interface it must meet and Assumptions A-01 proposes `scenario-comparison` as owner.
+- The evaluation report UI. No spec owns it; Requirement 16 and Requirement 19 state the interface it must meet and Assumptions A-01 proposes `scenario-comparison` as owner.
 - Multi-seed runs, confidence intervals and statistical significance. These are post-MVP.
 
 ## Glossary
@@ -29,9 +29,9 @@
 - **Evaluation_Tools**: The fixed set of read-only tools registered on the Evaluation_Agent: `get_comparison_result`, `get_run_manifests` and `get_patch_set_diff`, defined under `services/agents/evaluation/tools/`.
 - **Output_Guard**: The deterministic Python module under `services/agents/evaluation/guard/` that checks model output against the `EvaluationReport` Contract, the bound `ComparisonResult`, the Numeric_Token rule and the wording rules before any report is stored.
 - **Insufficient_Data_Check**: The deterministic Python function under `services/agents/evaluation/worker/` that decides, before any model invocation, whether every referenced run is a Verified_Run with a readable result manifest.
-- **Evaluation_Request**: The DynamoDB item in the Projects_Table that records one evaluation request: `requestId`, `projectId`, `comparisonId`, `goal`, `status`, `evaluationKey`, `reportId`, `resultS3Key`, `resultChecksum`, `insufficientRuns`, `correlationId`, `attempt`, timestamps and failure category.
+- **Evaluation_Request**: The DynamoDB item in the Projects_Table that records one evaluation request: `requestId`, `projectId`, `comparisonId`, `goal`, `locale`, `createdBy`, `status`, `evaluationKey`, `reportId`, `resultS3Key`, `resultChecksum`, `insufficientRuns`, `correlationId`, `attempt`, timestamps and failure category.
 - **Evaluation_Request_Status**: One of `QUEUED`, `RUNNING`, `SUCCEEDED`, `INSUFFICIENT_DATA` or `FAILED`. This is not the run lifecycle.
-- **Evaluation_Key**: The SHA-256 hex digest of the canonical JSON of `projectId`, `comparisonId`, `goal` (or `null`), `promptVersion` and `toolSetVersion`. One Evaluation_Key maps to at most one report.
+- **Evaluation_Key**: The SHA-256 hex digest of the canonical JSON of `projectId`, `comparisonId`, `goal` (or `null`), `locale`, `promptVersion` and `toolSetVersion`. One Evaluation_Key maps to at most one report.
 - **Report_Artifact**: The S3 object at the Key_Builder `evaluationReportKey(projectId, reportId)` path holding one validated `EvaluationReport` (Assumptions A-02).
 - **Delta_Entry**: As defined in `scenario-comparison`: one element of `ComparisonResult.deltas` with `candidateRunId`, `metric`, `baselineValue`, `candidateValue`, `delta`, `deltaPercent`, `unit`, `betterDirection` and `outcome` (`IMPROVED`, `REGRESSED` or `UNCHANGED`).
 - **Finding**: One element of `EvaluationReport.findings`: `{ metric, candidateRunId, baseline, candidate, delta, unit, outcome, evidenceRunIds }`, where `outcome` is an addition requested in Assumptions A-02.
@@ -40,15 +40,26 @@
 - **Goal_Metric_Map**: The constant mapping `reduce_travel_time` to `meanTravelTimeSeconds`, `reduce_waiting_time` to `meanWaitingTimeSeconds`, `reduce_total_delay` to `totalDelaySeconds`, `increase_throughput` to `throughputVehicles` and `reduce_stops` to `meanStopCount`.
 - **Numeric_Token**: Any maximal run of digits, with optional decimal point and optional leading minus sign, in the report `narrative`, `caveats` or `recommendation` text.
 - **Tool_Value_Set**: The set of every number returned by Evaluation_Tools calls in the same attempt, plus every number in the invocation context.
-- **Prediction_Wording_List**: The constant list of causal and predictive phrases forbidden in report text: "will reduce", "will improve", "will increase", "causes", "caused by", "predicts", "guarantees" and "proves", matching the `scenario-comparison` Banned_Wording_List.
-- **Winner_Wording_List**: The constant list of ranking phrases forbidden when `comparable` is `false`: "winner", "wins", "best candidate", "outperforms", "is better than" and "is worse than".
+- **Prediction_Wording_List**: The constant list of causal and predictive phrases forbidden in report text in every locale: "will reduce", "will improve", "will increase", "causes", "caused by", "predicts", "guarantees" and "proves", matching the `scenario-comparison` Banned_Wording_List, plus the es-MX equivalents "reducirá", "mejorará", "aumentará", "causa", "provocado por", "predice", "garantiza" and "demuestra".
+- **Winner_Wording_List**: The constant list of ranking phrases forbidden when `comparable` is `false`, in every locale: "winner", "wins", "best candidate", "outperforms", "is better than" and "is worse than", plus the es-MX equivalents "ganador", "gana", "mejor candidato", "supera", "es mejor que" and "es peor que".
+- **Report_Locale**: The `locale` of an Evaluation_Request, one of `es-MX` or `en-US`. The report `narrative`, `caveats` and `recommendation` are written in this locale.
+- **Fixed_Sentence_Catalog**: The constant map from Report_Locale to the approved fixed report sentences: the Not_Comparable_Sentence, the Synthetic_Sentence and the Recommendation_Prefix, held under `services/agents/evaluation/guard/`.
+- **Not_Comparable_Sentence**: `en-US` "These runs are not comparable, so no candidate is ranked against the baseline."; `es-MX` "Estas corridas no son comparables, por lo que ningún candidato se clasifica frente a la línea base."
+- **Synthetic_Sentence**: `en-US` "These results are simulated with synthetic demand, not observed traffic."; `es-MX` "Estos resultados son simulados con demanda sintética, no tráfico observado."
+- **Recommendation_Prefix**: `en-US` "Next step to test: "; `es-MX` "Siguiente paso a probar: ".
+- **Caller_Role**: The single role value in the validated token `cognito:groups` claim, resolved by the Pre_Token_Trigger: `simtj-admin`, `simtj-scenario-admin`, `simtj-scenario-runner` or `simtj-player` (D-06, `docs/ACCESS_CONTROL.md`).
+- **Pre_Token_Trigger**: The Cognito pre token generation Lambda owned by `infrastructure-security` that sets `cognito:groups` to one resolved role.
+- **Project_Membership**: The Projects_Table item `PROJECT#<projectId>` / `MEMBER#<userSub>` that makes a user a member of a project.
+- **Visible_Project**: A project that exists and for which the Caller_Role is `simtj-admin` or a Project_Membership exists for the caller's `sub`.
+- **Authorize_Function**: The shared `authorize({ role, permission, isProjectMember, isRunCreator })` function and permission matrix in `packages/contracts` (D-06).
+- **Permission_Matrix**: The D-06 matrix in `packages/contracts`. For this spec: `evaluation.request` is granted to Admin and Scenario Admin; `evaluation.view` to all four roles; `comparison.create` to Admin, Scenario Admin and Scenario Runner.
 - **Verified_Run**: A run with `status` `SUCCEEDED` whose result manifest passes the `ResultManifest` Contract and whose `metrics.json` checksum matches the manifest, as defined in `simulation-lifecycle`.
 - **Recorded_Model**: A deterministic model stand-in that replays stored Bedrock responses keyed by request fixture, used in CI.
 - **Eval_Dataset**: The fixed set of Zona Río evaluation cases and assertions under `services/agents/evaluation/evals/`.
 - **Report_Panel**: The UI region that displays an `EvaluationReport` beside the Comparison_Table of the same `comparisonId` (Assumptions A-01).
 - **Comparison_Table**, **Comparison_View**, **Comparison_Pointer**, **Comparison_Service**: As defined in `.kiro/specs/scenario-comparison/requirements.md`.
-- **Owner_Subject**: The Cognito `sub` claim validated by the API Gateway authorizer (D-03).
-- **Owned_Resource**, **Idempotency_Record**: As defined in `.kiro/specs/geospatial-persistence/requirements.md`.
+- **Caller_Subject**: The Cognito `sub` claim validated by the API Gateway authorizer (D-03). It identifies the caller and grants no access by itself.
+- **Idempotency_Record**: As defined in `.kiro/specs/geospatial-persistence/requirements.md`.
 - **Projects_Table**, **Artifact_Bucket**, **Limits_Parameters**, **Agents_Stack**, **Api_Stack**, **Request_Register**, **Environment**: As defined in `.kiro/specs/infrastructure-security/requirements.md`.
 - **Contract**, **Contract_Constants**, **Key_Builder**, **Error_Envelope**, **Pydantic_Models**, **Strict_Object**: As defined in `.kiro/specs/data-contracts/requirements.md`.
 
@@ -60,19 +71,19 @@
 
 #### Acceptance Criteria
 
-1. WHEN an authenticated user sends `POST /projects/{projectId}/ai/evaluation-requests`, THE Evaluation_API SHALL validate the body against the evaluation request Contract from `packages/contracts`, which accepts exactly one of `comparisonId` or the pair `baselineRunId` and `comparisonRunIds`, plus an optional `goal` (Assumptions A-02).
+1. WHEN an authenticated user sends `POST /projects/{projectId}/ai/evaluation-requests`, THE Evaluation_API SHALL validate the body against the evaluation request Contract from `packages/contracts`, which accepts exactly one of `comparisonId` or the pair `baselineRunId` and `comparisonRunIds`, a required `locale` of `es-MX` or `en-US`, plus an optional `goal` (Assumptions A-02).
 2. IF the body contains both `comparisonId` and `baselineRunId`, or neither, THEN THE Evaluation_API SHALL return HTTP 400 with code `VALIDATION_ERROR` and a `fieldErrors` entry with path `/comparisonId`.
 3. IF `goal` is present and outside the enum `reduce_travel_time`, `reduce_waiting_time`, `reduce_total_delay`, `increase_throughput` and `reduce_stops`, THEN THE Evaluation_API SHALL return HTTP 400 with code `VALIDATION_ERROR` and a `fieldErrors` entry with path `/goal`.
 4. IF the request body exceeds the `MAX_REQUEST_BODY_BYTES` Contract_Constants value, THEN THE Evaluation_API SHALL return HTTP 413 with code `PAYLOAD_TOO_LARGE` before parsing the body.
-5. IF the project is not an Owned_Resource of the Owner_Subject, or the `comparisonId` has a Comparison_Pointer whose `projectId` differs from the path `projectId`, THEN THE Evaluation_API SHALL return HTTP 404 with code `NOT_FOUND`, reveal no field that shows which check failed, and invoke no AgentCore runtime.
-6. THE Evaluation_API SHALL derive ownership only from the Owner_Subject and the stored `Project.ownerId`, and SHALL ignore any user identifier in headers, query parameters or the body.
+5. IF the project is not a Visible_Project for the caller, or the `comparisonId` has a Comparison_Pointer whose `projectId` differs from the path `projectId`, THEN THE Evaluation_API SHALL return HTTP 404 with code `NOT_FOUND`, identical to the response for a missing project, reveal no field that shows which check failed, and invoke no AgentCore runtime.
+6. THE Evaluation_API SHALL derive the caller's role only from the Caller_Role and membership only from the Project_Membership item for the Caller_Subject, SHALL make every access decision through the Authorize_Function, and SHALL ignore any role or user identifier in headers, query parameters or the body; the stored `createdBy` grants no access (D-06).
 7. WHEN the body carries `baselineRunId` and `comparisonRunIds`, THE Evaluation_API SHALL create the comparison by calling `POST /comparisons` on the Comparison_Service with the caller's authorization and `requireComparable` absent, and SHALL use the returned `comparisonId` for the rest of the request.
 8. IF the Comparison_Service returns `VALIDATION_ERROR` or `NOT_FOUND`, THEN THE Evaluation_API SHALL return the same HTTP status, code and `fieldErrors` to the caller and write no Evaluation_Request.
 9. THE Evaluation_API SHALL require an `Idempotency-Key` header, and WHEN a request repeats the key with the same body hash, THE Evaluation_API SHALL return the original `requestId` and create no second Evaluation_Request.
 10. IF a request repeats an `Idempotency-Key` with a different body hash, THEN THE Evaluation_API SHALL return HTTP 409 with code `IDEMPOTENCY_CONFLICT`.
 11. WHEN the request is admitted, THE Evaluation_API SHALL write an Evaluation_Request with status `QUEUED` using a conditional write on `requestId`, invoke the Evaluation_Worker asynchronously, and return HTTP 202 with `requestId`, `status` and `correlationId` within 3 seconds measured at p95 in the integration test.
 12. THE Evaluation_API SHALL be reachable only through API Gateway with the Cognito authorizer, and THE Evaluation_Agent runtime SHALL accept invocations only from the Evaluation_Worker role, so that no browser calls `InvokeAgentRuntime` directly.
-13. THE Evaluation_Worker SHALL send the Evaluation_Agent only `requestId`, `correlationId`, `projectId`, `comparisonId` and `goal`, and THE Evaluation_Agent SHALL obtain manifests, metrics and patch set diffs only through the Evaluation_Tools in Requirement 8.
+13. THE Evaluation_Worker SHALL send the Evaluation_Agent only `requestId`, `correlationId`, `projectId`, `comparisonId`, `goal` and `locale`, and THE Evaluation_Agent SHALL obtain manifests, metrics and patch set diffs only through the Evaluation_Tools in Requirement 8.
 
 ### Requirement 2: Comparability gate first (REQ-AI-EVALUATION-AGENT-02, P0)
 
@@ -84,8 +95,8 @@
 2. THE Evaluation_Worker and THE Evaluation_Agent SHALL make no comparability decision of their own, and SHALL treat the `ComparisonResult.mismatches` list as the only source of mismatches.
 3. WHEN `ComparisonResult.comparable` is `false`, THE Evaluation_Worker SHALL add one `comparabilityNotes` entry per `mismatches` entry with the text "Not comparable: {field} differs for run {runId} (baseline {baselineValue}, candidate {candidateValue})." (Assumptions A-02).
 4. WHEN `ComparisonResult.comparable` is `false`, THE Output_Guard SHALL require `findings` to be an empty array.
-5. WHEN `ComparisonResult.comparable` is `false`, THE Output_Guard SHALL require the `narrative` to contain the sentence "These runs are not comparable, so no candidate is ranked against the baseline."
-6. IF `comparable` is `false` and the `narrative`, `caveats` or `recommendation` contains a phrase from the Winner_Wording_List (case-insensitive), THEN THE Output_Guard SHALL reject the attempt with reason `WINNER_CLAIM_ON_INCOMPARABLE`.
+5. WHEN `ComparisonResult.comparable` is `false`, THE Output_Guard SHALL require the `narrative` to contain the Not_Comparable_Sentence for the Report_Locale.
+6. IF `comparable` is `false` and the `narrative`, `caveats` or `recommendation` contains a phrase from the Winner_Wording_List in any locale (case-insensitive), THEN THE Output_Guard SHALL reject the attempt with reason `WINNER_CLAIM_ON_INCOMPARABLE`.
 7. FOR ALL generated `ComparisonResult` values with `comparable: false` and any model output, THE Output_Guard SHALL accept only reports with empty `findings`, the required sentence, one `comparabilityNotes` entry per mismatch and no Winner_Wording_List phrase (property test, at least 100 cases).
 
 ### Requirement 3: Numbers come from the stored comparison (REQ-AI-EVALUATION-AGENT-03, P0)
@@ -115,7 +126,7 @@
 3. IF a Delta_Entry with `outcome` `REGRESSED` has no matching Finding, THEN THE Output_Guard SHALL reject the attempt with reason `REGRESSION_OMITTED` and the `candidateRunId` and `metric` of the missing entry.
 4. WHEN at least one Finding has `outcome` `REGRESSED`, THE Output_Guard SHALL require the `narrative` to name the metric of every REGRESSED Finding.
 5. THE Output_Guard SHALL order `findings` by `candidateRunId` in `ComparisonResult.comparisonRunIds` order, then by metric in D-02 order, with no ordering by outcome.
-6. WHEN a `ComparisonResult` has both `IMPROVED` and `REGRESSED` Delta_Entry items, THE Output_Guard SHALL require the `narrative` to contain the phrase "trade-off".
+6. WHEN a `ComparisonResult` has both `IMPROVED` and `REGRESSED` Delta_Entry items, THE Output_Guard SHALL require the `narrative` to contain the phrase "trade-off" for Report_Locale `en-US` or "compensación" for Report_Locale `es-MX` (Assumptions A-13).
 7. FOR ALL generated comparable `ComparisonResult` values containing at least one REGRESSED Delta_Entry, THE Output_Guard SHALL accept a report only if every REGRESSED Delta_Entry appears as a Finding and its metric is named in the `narrative` (property test, at least 100 cases).
 
 ### Requirement 5: Explainability and provenance (REQ-AI-EVALUATION-AGENT-05, P0)
@@ -127,10 +138,10 @@
 1. THE Output_Guard SHALL set `reportId`, `projectId`, `comparisonId`, `baselineRunId`, `comparisonRunIds`, `goal`, `correlationId` and `createdAt` from the invocation context and SHALL overwrite any model-supplied value for those fields.
 2. THE Output_Guard SHALL set `scenarioVersionIds` to a map from each `runId` in the comparison to its `scenarioVersionId`, read from the result manifests returned by `get_run_manifests` (Assumptions A-02).
 3. THE Output_Guard SHALL set `modelId`, `promptVersion` and `toolSetVersion` on the report from the Evaluation_Worker configuration.
-4. THE Output_Guard SHALL require a non-empty `caveats` list and a `recommendation` whose text starts with "Next step to test: ".
+4. THE Output_Guard SHALL require a non-empty `caveats` list and a `recommendation` whose text starts with the Recommendation_Prefix for the Report_Locale.
 5. WHERE a `goal` is set, THE Output_Guard SHALL require the `recommendation` to name the Goal_Metric_Map metric of that goal.
-6. IF the `narrative`, `caveats` or `recommendation` contains a phrase from the Prediction_Wording_List (case-insensitive), THEN THE Output_Guard SHALL reject the attempt with reason `PREDICTIVE_CLAIM`.
-7. THE Output_Guard SHALL require the `narrative` to contain the sentence "These results are simulated with synthetic demand, not observed traffic."
+6. IF the `narrative`, `caveats` or `recommendation` contains a phrase from the Prediction_Wording_List in any locale (case-insensitive), THEN THE Output_Guard SHALL reject the attempt with reason `PREDICTIVE_CLAIM`.
+7. THE Output_Guard SHALL require the `narrative` to contain the Synthetic_Sentence for the Report_Locale.
 8. THE Output_Guard SHALL reject any report containing a field not declared by the `EvaluationReport` Contract, by relying on the Strict_Object rejection in the Pydantic_Models.
 
 ### Requirement 6: Insufficient data (REQ-AI-EVALUATION-AGENT-06, P0)
@@ -158,15 +169,15 @@
 2. WHEN the Output_Guard accepts a report, THE Evaluation_Worker SHALL write the Report_Artifact with the `If-None-Match: *` precondition before updating the Evaluation_Request.
 3. WHEN the Report_Artifact write succeeds, THE Evaluation_Worker SHALL set the Evaluation_Request `status` to `SUCCEEDED`, `reportId`, `resultS3Key` and `resultChecksum` (SHA-256 of the stored bytes) in one conditional update requiring status `RUNNING`, and SHALL claim the Evaluation_Key with a conditional put that fails if the key already exists.
 4. IF the conditional update or the Evaluation_Key claim fails after the Report_Artifact is written, THEN THE Evaluation_Worker SHALL leave the object in place, log failure category `STRANDED_ARTIFACT`, and THE Evaluation_API SHALL return no content from an object that no `SUCCEEDED` Evaluation_Request references.
-5. WHEN a user sends `GET /projects/{projectId}/ai/evaluation-requests/{requestId}` for an Owned_Resource with status `SUCCEEDED`, THE Evaluation_API SHALL verify `resultChecksum`, validate the bytes against the `EvaluationReport` Contract, and return the status and the report.
+5. WHEN a user sends `GET /projects/{projectId}/ai/evaluation-requests/{requestId}` for a Visible_Project with a role that holds `evaluation.view` and the Evaluation_Request has status `SUCCEEDED`, THE Evaluation_API SHALL verify `resultChecksum`, validate the bytes against the `EvaluationReport` Contract, and return the status and the report.
 6. IF the checksum or Contract validation fails on read, THEN THE Evaluation_API SHALL return HTTP 500 with code `INTERNAL_ERROR` and no report content.
-7. THE Evaluation_Worker SHALL never overwrite or delete a Report_Artifact, and a changed goal, `promptVersion` or `toolSetVersion` SHALL produce a new `reportId`.
+7. THE Evaluation_Worker SHALL never overwrite or delete a Report_Artifact, and a changed goal, `locale`, `promptVersion` or `toolSetVersion` SHALL produce a new `reportId`.
 8. THE Evaluation_Request item SHALL stay under 16 KB, with report content held only in the Report_Artifact.
 9. THE Report_Artifact SHALL contain no prompt text and no model reasoning trace.
 
 ### Requirement 8: Read-only evidence tools (REQ-AI-EVALUATION-AGENT-08, P0)
 
-**User Story:** As a planner, I want the evaluation agent to read only the comparison, manifests and patch set differences of my own runs, so that the interpretation rests on authorized evidence and nothing else.
+**User Story:** As a planner, I want the evaluation agent to read only the comparison, manifests and patch set differences of runs in projects I am allowed to see, so that the interpretation rests on authorized evidence and nothing else.
 
 #### Acceptance Criteria
 
@@ -282,10 +293,53 @@
 7. WHEN the Evaluation_Request status is `FAILED` or `INSUFFICIENT_DATA`, THE Report_Panel SHALL show the Evaluation_API message and keep the Comparison_Table visible.
 8. THE Report_Panel SHALL be operable by keyboard alone, with every Finding's evidence run ID reachable as a focusable link, verified by an automated axe check with zero critical violations.
 
+### Requirement 17: Role-based authorization of evaluation endpoints (REQ-AI-EVALUATION-AGENT-17, P0)
+
+**User Story:** As an Admin, I want evaluation requests limited to roles allowed to spend Bedrock cost and reports readable by every project member, so that access follows the D-06 permission matrix.
+
+#### Acceptance Criteria
+
+1. WHEN `POST /projects/{projectId}/ai/evaluation-requests` targets a Visible_Project, THE Evaluation_API SHALL call the Authorize_Function with permission `evaluation.request` before validating references, calling the Comparison_Service or writing any item.
+2. IF the Caller_Role lacks `evaluation.request` in a Visible_Project, THEN THE Evaluation_API SHALL return HTTP 403 with code `FORBIDDEN`, write no Evaluation_Request, create no comparison and invoke no Evaluation_Worker (D-06: Admin and Scenario Admin hold `evaluation.request`; Scenario Runner and 3D Player do not; Assumptions A-12).
+3. WHEN a permitted `POST` carries `baselineRunId` and `comparisonRunIds`, THE Evaluation_API SHALL also call the Authorize_Function with permission `comparison.create`, and IF the Caller_Role lacks `comparison.create`, THEN THE Evaluation_API SHALL return HTTP 403 with code `FORBIDDEN` and call no Comparison_Service endpoint.
+4. WHEN `GET /projects/{projectId}/ai/evaluation-requests/{requestId}` targets a Visible_Project, THE Evaluation_API SHALL call the Authorize_Function with permission `evaluation.view` and return the Evaluation_Request and report to any of the four roles that hold `evaluation.view`.
+5. IF the Caller_Role lacks `evaluation.view` in a Visible_Project, THEN THE Evaluation_API SHALL return HTTP 403 with code `FORBIDDEN` and no report content.
+6. IF the token carries no `cognito:groups` value or a value outside the four D-06 roles, THEN THE Evaluation_API SHALL return HTTP 403 with code `FORBIDDEN` and write nothing.
+7. THE Evaluation_API SHALL return the same HTTP 404 body for a project that does not exist and for a project that exists but is not a Visible_Project, so that a non-member cannot detect the project.
+8. THE Evaluation_API SHALL record the Caller_Subject as `createdBy` on each new Evaluation_Request, and `createdBy` SHALL grant no access to the request or report.
+9. FOR ALL combinations of Caller_Role (four roles plus missing or unknown), Project_Membership (member, non-member, project missing), endpoint (`POST` with `comparisonId`, `POST` with baseline and candidates, `GET`), THE Evaluation_API SHALL return 404, 403 or the allowed response exactly as the Permission_Matrix and Visible_Project rule specify, with no write on 404 or 403 (model-based property test against the matrix, at least 100 cases).
+
+### Requirement 18: Report locale (REQ-AI-EVALUATION-AGENT-18, P0)
+
+**User Story:** As a planner in Tijuana, I want the evaluation narrative in Spanish or English, so that I can read and share the report in the language of my team.
+
+#### Acceptance Criteria
+
+1. IF `locale` is missing or outside `es-MX` and `en-US`, THEN THE Evaluation_API SHALL return HTTP 400 with code `VALIDATION_ERROR` and a `fieldErrors` entry with path `/locale`.
+2. THE Evaluation_API SHALL store `locale` on the Evaluation_Request, and THE Output_Guard SHALL set the report `locale` equal to the Evaluation_Request `locale`, overwriting any model-supplied value (Assumptions A-02).
+3. THE Evaluation_Agent SHALL write the `narrative`, `caveats` and `recommendation` in the Report_Locale.
+4. THE Output_Guard SHALL take the Not_Comparable_Sentence, Synthetic_Sentence and Recommendation_Prefix only from the Fixed_Sentence_Catalog entry of the Report_Locale, and SHALL reject an attempt whose required sentence is from the other locale with reason `FIXED_SENTENCE_MISSING`.
+5. THE Output_Guard SHALL apply the Prediction_Wording_List and the Winner_Wording_List in both `en-US` and `es-MX` to every report, whatever its Report_Locale, matching case-insensitively and accent-insensitively after Unicode NFC normalization.
+6. THE Output_Guard SHALL keep metric names, run IDs, scenario version IDs and Finding values unchanged in every locale, and SHALL apply the Numeric_Token rule identically in both locales.
+7. FOR ALL generated `ComparisonResult` values and both Report_Locale values, THE Output_Guard SHALL accept a report only if it contains the Fixed_Sentence_Catalog sentences of its own Report_Locale and no phrase from either locale's Prediction_Wording_List or, when `comparable` is `false`, Winner_Wording_List (property test, at least 100 cases).
+8. THE Eval_Dataset SHALL run the comparable, incomparable and mixed cases in both `es-MX` and `en-US`.
+
+### Requirement 19: Report_Panel controls by role (REQ-AI-EVALUATION-AGENT-19, P0)
+
+**User Story:** As a 3D Player or Scenario Runner, I want to read existing evaluation reports without being offered an action my role cannot take, so that the UI matches what the server allows.
+
+#### Acceptance Criteria
+
+1. WHERE the Caller_Role holds `evaluation.request`, THE Report_Panel SHALL render the "Request evaluation" control with a locale selector defaulting to the UI locale (Assumptions A-01).
+2. WHERE the Caller_Role is `simtj-scenario-runner` or `simtj-player`, THE Report_Panel SHALL render no "Request evaluation" control and SHALL show existing reports for the `comparisonId` read-only.
+3. WHERE the Caller_Role lacks `evaluation.request` and no report exists for the `comparisonId`, THE Report_Panel SHALL show the catalog message `evaluation.requestNotAllowed` ("Your role can't request AI evaluations." / "Tu rol no puede solicitar evaluaciones de IA.") instead of an empty panel.
+4. THE Report_Panel SHALL decide control visibility from the same Authorize_Function and Permission_Matrix in `packages/contracts`, and THE Evaluation_API SHALL remain the enforcement point for every action.
+5. WHEN the Evaluation_API returns 403 `FORBIDDEN` to a request from the Report_Panel, THE Report_Panel SHALL show the `evaluation.requestNotAllowed` message and keep the Comparison_Table visible.
+
 ## Assumptions and open decisions
 
-- **A-01:** No spec owns the evaluation report UI. Proposed: the Report_Panel lives in `apps/web/src/features/comparison/` under `comparison-agent`, inside the Comparison_View. Requirement 16 is its interface contract; `scenario-comparison` must add matching requirements before implementation. Confirm the owner.
-- **A-02:** The `EvaluationReport` Contract in `data-contracts` lacks `numericDeltasSource`, `numericDeltasRef`, `goal`, `scenarioVersionIds`, `comparabilityNotes`, `caveats`, `recommendation`, `modelId`, `promptVersion`, `toolSetVersion` and a Finding `outcome`. No evaluation request body Contract, Evaluation_Request_Status enum or `evaluationReportKey` Key_Builder function exists. `contracts-agent` must add them before this spec's implementation.
+- **A-01:** The Report_Panel lives in `apps/web/src/features/comparison/` under `comparison-agent`, inside the Comparison_View owned by `scenario-comparison`. Requirements 16 and 19 are its interface contract; `scenario-comparison` must add matching requirements, including the role-based read-only view for Scenario Runner and 3D Player, before implementation.
+- **A-02:** The `EvaluationReport` Contract in `data-contracts` lacks `numericDeltasSource`, `numericDeltasRef`, `goal`, `locale`, `scenarioVersionIds`, `comparabilityNotes`, `caveats`, `recommendation`, `modelId`, `promptVersion`, `toolSetVersion` and a Finding `outcome`. No evaluation request body Contract, Evaluation_Request_Status enum or `evaluationReportKey` Key_Builder function exists. `contracts-agent` must add them before this spec's implementation.
 - **A-03:** The Evaluation_API and Evaluation_Worker are Python Lambdas under `services/agents/evaluation/`, mirroring `ai-planning-agent` A-02, because `services/api/**` is owned by `geo-agent`.
 - **A-04:** The Comparison_Service is assumed to reject a non-Verified_Run with a distinguishable error code (for example `RUN_NOT_VERIFIED`) that names the run. `scenario-comparison` does not state this today; confirm with `comparison-agent`.
 - **A-05:** The Evaluation_Worker passes the caller's Cognito access token to the runtime as an inbound bearer, and the Evaluation_Tools forward it to SimTJ read APIs. A scenario version patch set read endpoint is needed from `geo-agent` for `get_patch_set_diff`.
@@ -295,6 +349,10 @@
 - **A-09:** Limits `TOOL_MAX_RESPONSE_BYTES`, `MAX_TOOL_CALLS`, `MAX_TOTAL_TOKENS`, `AGENT_ATTEMPT_TIMEOUT_SECONDS`, `EVALUATION_REQUEST_TIMEOUT_SECONDS` and the 200-operation diff cap are starting hypotheses. Replace them with measured values from the live test.
 - **A-10:** Whether evaluation requests count against `maxAiRequestsPerUserPerDay` is open (`ai-planning-agent` A-11). This spec adds no rate limit beyond the Evaluation_Key reuse in Requirement 7.
 - **A-11:** Status is delivered by polling `GET`, not MQTT, because `realtime-mqtt` scopes topics to runs.
+- **A-12:** `evaluation.request` is withheld from Scenario Runner to bound Bedrock cost (`docs/ACCESS_CONTROL.md` open point). Scenario Runner holds `comparison.create` and `evaluation.view`, so it can compare runs and read reports but cannot request one. Confirmed by user.
+- **A-13:** No approved es-MX term exists for the required "trade-off" phrase in Requirement 4.6. "compensación" is proposed. Confirm or supply the approved term.
+- **A-14:** The `comparabilityNotes` template (Requirement 2.3), the limitation entries (Requirement 14), and the INSUFFICIENT_DATA and FAILED messages (Requirements 6.6 and 9.4) have no approved es-MX text and stay in `en-US` for every Report_Locale until a catalog entry is approved. `SYNTHETIC_DEMAND_LIMITATION` is owned by `data-contracts`.
+- **A-15:** The Evaluation_Agent uses Anthropic Claude Sonnet, the latest version available on Amazon Bedrock in the deployment region. The exact model ID is pinned in the CDK context key `bedrockModelArns` and recorded as `modelId` on every report; a model change is a context change, not a floating alias. Confirmed by user.
 
 ## Risks
 
@@ -302,3 +360,4 @@
 - **R-02:** Model latency (ADR-007) may exceed the 120 s attempt timeout, producing `FAILED` requests. The computed comparison stays visible, so the user still sees the numbers. Mitigation: measure in the live test before tuning.
 - **R-03:** Wording lists catch only listed phrases. A winner or causal claim phrased differently can pass the Output_Guard. Mitigation: add phrases found in Eval_Dataset reviews; the Report_Panel shows the computed numbers beside the narrative so the user can check it.
 - **R-04:** A `ComparisonResult` larger than `TOOL_MAX_RESPONSE_BYTES` fails the request. With `MAX_COMPARISON_RUNS` candidates and five D-02 metrics this is unlikely, but it is unmeasured.
+- **R-05:** Spanish wording lists are short and Spanish has many inflections ("reducirán", "provocada por"). Inflected forms can pass the Output_Guard. Mitigation: add forms found in es-MX Eval_Dataset reviews.

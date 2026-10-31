@@ -7,7 +7,7 @@
 - **Owner:** `contracts-agent` (development agent).
 - **Owned paths (per `structure.md`):** `packages/contracts/**` (`src/`, `schema/`, `python/`, `fixtures/`).
 - **Also edits in the same PR (Requirement 19):** `docs/DATA_MODEL.md`, `docs/CONTRACT_EXAMPLES.md` and the "Known contract ambiguities" section of `.kiro/steering/glossary.md`, to record the losing side of each resolved ambiguity. See Assumptions A-01.
-- **Consumes read-only:** `.kiro/steering/*.md`, `docs/DATA_MODEL.md`, `docs/CONTRACT_EXAMPLES.md`, `docs/AIDLC_SPEC_MAP.md` (decisions D-02, D-04, D-05), the root workspace manifests and toolchain from `repo-scaffold`.
+- **Consumes read-only:** `.kiro/steering/*.md`, `docs/DATA_MODEL.md`, `docs/CONTRACT_EXAMPLES.md`, `docs/AIDLC_SPEC_MAP.md` (decisions D-02, D-04, D-05), `docs/ACCESS_CONTROL.md` (decision D-06), the root workspace manifests and toolchain from `repo-scaffold`.
 - **Depends on:** `repo-scaffold` (gate G0).
 - **AI-DLC wave:** Wave 1. **Exit gate G1:** fixtures parse identically in TS and Python; open contract ambiguities resolved.
 - **Merge rule:** `packages/contracts/**` and `.kiro/steering/**` are shared files. This spec merges as one serialized PR; dependent specs rebase after it merges. Any later contract change is its own contract-change PR.
@@ -17,7 +17,8 @@
 - Applying a patch set to a SUMO network, connectivity checks and SUMO-side validation. These belong to `2d-editor` (`packages/scenario-engine`) and `simulation-lifecycle`.
 - Projection math, GeoJSON topology checks and OSM import. These belong to `geospatial-persistence` (`packages/geospatial`).
 - Computing comparability decisions and metric deltas from real runs. These belong to `scenario-comparison` (`services/comparison`), which is the single producer. This spec defines the shapes and invariants that producer must satisfy.
-- API Gateway routes, Lambda handlers and authorization logic. These belong to `geospatial-persistence` (`services/api`) and `simulation-lifecycle` (`services/simulation`).
+- API Gateway routes, Lambda handlers, token validation and the server-side call sites that enforce `authorize()`. These belong to `geospatial-persistence` (`services/api`) and `simulation-lifecycle` (`services/simulation`). This spec owns only the role, permission and membership shapes and the pure `authorize()` and `resolveRole()` functions (Requirement 23).
+- The Cognito pre token generation trigger that reads the user's Cognito role groups, the passwordless email OTP sign-in flow, the allowlist API handlers, and the membership table. These belong to `infrastructure-security`.
 - IoT topic names and topic authorization. These belong to `realtime-mqtt`.
 - CI workflow files under `.github/`. These belong to `infrastructure-security`; this spec provides the drift-check command they call.
 - DynamoDB table definitions and S3 bucket configuration. These belong to `infrastructure-security`.
@@ -44,6 +45,14 @@
 - **Error_Envelope**: The Contract for every machine-readable error returned by an API or written to a run record.
 - **Comparability_Fields**: The exported constant list of run provenance fields that must match for two runs to be comparable: `networkRevisionId`, `demandRevisionId`, `seed`, `durationSeconds`, `sumoVersion`.
 - **D-02 metric**: One of `meanTravelTimeSeconds`, `meanWaitingTimeSeconds`, `totalDelaySeconds`, `throughputVehicles`, `meanStopCount` (decision D-02 in `docs/AIDLC_SPEC_MAP.md`).
+- **Role**: The exported enum of the four SimTJ City roles, with wire values `simtj-admin` (Admin), `simtj-scenario-admin` (Scenario Admin), `simtj-scenario-runner` (Scenario Runner) and `simtj-player` (3D Player), ranked in that order from highest to lowest (D-06).
+- **Permission**: The exported enum of the action names in the permission matrix of `docs/ACCESS_CONTROL.md`, for example `run.create`.
+- **Permission_Matrix**: The exported constant `PERMISSION_MATRIX` that maps every Role and Permission pair to one grant value, identical in TS and Python.
+- **Project_Membership**: The `ProjectMembership` Contract recording that one user is a member of one project.
+- **Authorizer**: The pure function `authorize({ role, permission, isProjectMember, isRunCreator })` in TS and Python that returns `{ allowed, reason }`.
+- **Role_Resolver**: The pure function `resolveRole(groups)` in TS and Python that returns the highest-ranked Role present in a list of Cognito user pool group names, or `null`.
+- **Allowlist_User**: The `AllowlistUser` Contract describing one user that an Admin has admitted to the Cognito passwordless email OTP sign-in (D-03, `docs/ACCESS_CONTROL.md`).
+- **Write_Permission**: A Permission classified as `WRITE` in the exported constant `PERMISSION_KIND`; every Permission other than `project.view`, `run.viewLive`, `run.replay`, `comparison.view` and `evaluation.view` is a Write_Permission.
 - **study area**, **network revision**, **demand revision**, **scenario**, **scenario version**, **patch set**, **operation**, **run**, **baseline**, **candidate**, **result manifest**, **edge**, **junction**: As defined in `.kiro/steering/glossary.md`. The wire names `interventions.json` and `interventionsS3Key` are kept for the patch set file.
 - **development agent** / **product agent**: As defined in `.kiro/steering/glossary.md`. The planning agent and the evaluation agent are product agents.
 
@@ -55,14 +64,14 @@
 
 #### Acceptance Criteria
 
-1. THE Contracts_Package SHALL export a Contract for each of: `Project`, `StudyArea`, `NetworkRevisionManifest`, `DemandRevisionManifest`, `Scenario`, `ScenarioVersion`, `PatchSet`, `Run`, `ResultManifest`, `RunMetrics`, `RunEvent` (the MQTT event union), `TelemetrySample`, `TrajectoryChunk`, `ComparisonResult`, `PlanningProposal`, `EvaluationReport`, `NetworkIdIndex` and `ErrorEnvelope`.
+1. THE Contracts_Package SHALL export a Contract for each of: `Project`, `StudyArea`, `NetworkRevisionManifest`, `DemandRevisionManifest`, `Scenario`, `ScenarioVersion`, `PatchSet`, `Run`, `ResultManifest`, `RunMetrics`, `RunEvent` (the MQTT event union), `TelemetrySample`, `TrajectoryChunk`, `ComparisonResult`, `PlanningProposal`, `EvaluationReport`, `NetworkIdIndex`, `ProjectMembership`, `AllowlistUser`, `CreateAllowlistUserRequest`, `ChangeRoleRequest` and `ErrorEnvelope`.
 2. THE Zod_Schemas SHALL define every Contract object, and every nested object, as a Strict_Object.
 3. IF a document contains a property not declared by its Contract, THEN THE Zod_Schemas and THE Pydantic_Models SHALL each reject the document with an error whose path names the undeclared property.
 4. IF a document omits a required field, THEN THE Zod_Schemas and THE Pydantic_Models SHALL each reject the document with an error whose path names the missing field.
 5. THE Contracts_Package SHALL use camelCase Wire_Names for every field in both languages, with each Pydantic attribute aliasing its Wire_Name.
 6. WHEN a Pydantic model is serialized by the Contracts_Package helper `to_wire(model)`, THE Pydantic_Models SHALL emit Wire_Names only and SHALL omit optional fields that were absent on input.
 7. THE Contracts_Package SHALL represent every timestamp as an ISO 8601 UTC string with a `Z` suffix and second or millisecond precision, and SHALL reject timestamps with any other offset.
-8. THE Contracts_Package SHALL define request Contracts for creating a project, a scenario version and a run that contain no `ownerId`, `createdBy` or `status` field, so that ownership and lifecycle state are always set server-side; IF a client supplies one of these fields, THEN THE Zod_Schemas SHALL reject the request as an undeclared property.
+8. THE Contracts_Package SHALL define request Contracts for creating a project, a scenario version and a run that contain no `createdBy`, `role` or `status` field, so that the creator, the caller's role and lifecycle state are always set server-side from the validated token and the run lifecycle; IF a client supplies one of these fields, THEN THE Zod_Schemas SHALL reject the request as an undeclared property.
 9. WHEN a metadata Contract stored in DynamoDB (`Project`, `StudyArea`, `Scenario`, `ScenarioVersion`, `Run`) is built with every string and array at its Contract_Constants maximum, THE Contracts_Package SHALL serialize the object to at most 32,768 bytes of UTF-8 JSON, verified by a test.
 
 ### Requirement 2: Coordinate representation (REQ-DATA-CONTRACTS-02, P0)
@@ -131,8 +140,8 @@
 #### Acceptance Criteria
 
 1. THE `ErrorEnvelope` Contract SHALL contain `code`, `message`, `correlationId` and `retryable`, plus an optional `fieldErrors` array of `{ "path", "code", "message" }`.
-2. THE `ErrorEnvelope` Contract SHALL restrict `code` to the exported enum `VALIDATION_ERROR`, `UNSUPPORTED_SCHEMA_VERSION`, `PAYLOAD_TOO_LARGE`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `VERSION_CONFLICT`, `IDEMPOTENCY_CONFLICT`, `CONFLICTING_OPERATIONS`, `UNKNOWN_REFERENCE`, `NETWORK_REVISION_MISMATCH`, `PATCH_SET_MISMATCH`, `INCOMPARABLE_RUNS`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE` and `INTERNAL_ERROR`.
-3. THE Contracts_Package SHALL export a constant table mapping each error code to a fixed `retryable` value and HTTP status, and IF an `ErrorEnvelope` has a `retryable` value different from that table, THEN THE Zod_Schemas SHALL reject the envelope.
+2. THE `ErrorEnvelope` Contract SHALL restrict `code` to the exported enum `VALIDATION_ERROR`, `UNSUPPORTED_SCHEMA_VERSION`, `PAYLOAD_TOO_LARGE`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `VERSION_CONFLICT`, `IDEMPOTENCY_CONFLICT`, `CONFLICTING_OPERATIONS`, `UNKNOWN_REFERENCE`, `NETWORK_REVISION_MISMATCH`, `PATCH_SET_MISMATCH`, `INCOMPARABLE_RUNS`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`, `LAST_ADMIN` and `USER_NOT_ALLOWLISTED`.
+3. THE Contracts_Package SHALL export a constant table mapping each error code to a fixed `retryable` value and HTTP status, including `LAST_ADMIN` → HTTP 409, `retryable` `false` and `USER_NOT_ALLOWLISTED` → HTTP 404, `retryable` `false`, and IF an `ErrorEnvelope` has a `retryable` value different from that table, THEN THE Zod_Schemas SHALL reject the envelope.
 4. THE `ErrorEnvelope` Contract SHALL limit `message` and each `fieldErrors[].message` to `MAX_MESSAGE_LENGTH` characters and `fieldErrors` to `MAX_FIELD_ERRORS` entries.
 5. IF an `ErrorEnvelope` contains a `stack`, `cause`, `exception` or any other undeclared property, THEN THE Zod_Schemas SHALL reject the envelope.
 6. THE `ErrorEnvelope` `fieldErrors[].path` SHALL use JSON Pointer syntax (RFC 6901), and FOR ALL invalid fixtures in the Fixture_Suite, THE TS and Python validation adapters SHALL produce the same set of `fieldErrors[].path` values.
@@ -150,7 +159,7 @@
 4. WHERE `expectedEdgeRevision` is present, THE `PatchSet` Contract SHALL require the form `sha256:` followed by 64 lowercase hex characters.
 5. IF a `SET_SIGNAL_PHASE` operation has a non-integer `durationSeconds` or a value outside the bounds in criterion 3, THEN THE Zod_Schemas and THE Pydantic_Models SHALL reject the operation.
 
-### Requirement 8: Transit operations (REQ-DATA-CONTRACTS-08, P1)
+### Requirement 8: Transit operations (REQ-DATA-CONTRACTS-08, P0)
 
 **User Story:** As a development agent building transit editing, I want route and headway operations defined in the same patch set, so that transit changes are versioned and validated like street changes.
 
@@ -168,7 +177,8 @@
 
 #### Acceptance Criteria
 
-1. THE `Project` Contract SHALL contain `schemaVersion`, `projectId`, `ownerId`, `name` and `createdAt`, with `name` from 1 to `MAX_NAME_LENGTH` characters.
+1. THE `Project` Contract SHALL contain `schemaVersion`, `projectId`, `createdBy`, `name` and `createdAt`, with `name` from 1 to `MAX_NAME_LENGTH` characters and `createdBy` holding the creating Admin's user `sub` as a UUID string.
+2. THE `Project` Contract SHALL treat `createdBy` as an audit field only, so that project access is decided by Project_Membership and Role through the Authorizer (Requirement 23, D-06).
 2. THE `StudyArea` Contract SHALL contain `schemaVersion`, `areaId`, `projectId`, `name`, `boundary` (a GeoJSON Polygon), `bboxWgs84`, `networkRevisionId`, `boundaryS3Key` and `status`, with `status` restricted to the study area states in `docs/DATA_MODEL.md` ending in `READY`, plus `FAILED`.
 3. THE `NetworkRevisionManifest` Contract SHALL contain `networkRevisionId`, `projectId`, `areaId`, `source` (`provider`, `extractDate`, `license` fixed to `ODbL-1.0`, `attribution`), `extractionOptions`, `bufferMeters`, `projection` (the projection string used by netconvert), `netconvertVersion`, `edgeCount`, `junctionCount`, `bboxWgs84`, `artifacts` and `createdAt`.
 4. THE `NetworkRevisionManifest` and `DemandRevisionManifest` Contracts SHALL define each `artifacts` entry as `{ "role", "s3Key", "checksum", "bytes" }` with `checksum` in the `sha256:<64 hex>` form.
@@ -360,10 +370,46 @@
 6. THE Key_Builder SHALL provide a `parseKey(key)` function in TS that returns the key kind and its IDs, and FOR ALL keys produced by the Key_Builder, `parseKey` SHALL return the original arguments (round-trip property).
 7. THE Key_Builder SHALL produce keys that contain no `latest` or other mutable segment.
 
+### Requirement 23: Roles, permissions and project membership (REQ-DATA-CONTRACTS-23, P0)
+
+**User Story:** As a development agent writing an API handler, the IoT authorizer or a product agent endpoint, I want one shared role model and one pure authorization function in both languages, so that every enforcement point grants and denies exactly the same actions (D-06, `docs/ACCESS_CONTROL.md`).
+
+#### Acceptance Criteria
+
+1. THE Contracts_Package SHALL export the Role enum in TS and Python with exactly the values `simtj-admin`, `simtj-scenario-admin`, `simtj-scenario-runner` and `simtj-player`.
+2. THE Contracts_Package SHALL export the constant `ROLE_RANK` in TS and Python that ranks `simtj-admin` highest, then `simtj-scenario-admin`, then `simtj-scenario-runner`, then `simtj-player`.
+3. THE Contracts_Package SHALL export the Permission enum in TS and Python with exactly the values `project.view`, `project.create`, `project.delete`, `project.members.manage`, `studyArea.prepare`, `demand.build`, `scenario.create`, `scenarioVersion.save`, `proposal.request`, `proposal.approve`, `run.create`, `run.cancel`, `run.viewLive`, `run.replay`, `comparison.create`, `comparison.view`, `evaluation.request`, `evaluation.view`, `admin.limits`, `admin.fallbackFlag` and `admin.users.manage`, one per action named in the permission matrix of `docs/ACCESS_CONTROL.md`.
+4. THE Contracts_Package SHALL export the constant `PERMISSION_KIND` in TS and Python that classifies `project.view`, `run.viewLive`, `run.replay`, `comparison.view` and `evaluation.view` as `READ` and every other Permission as `WRITE`.
+5. THE Contracts_Package SHALL export the Permission_Matrix in TS and Python with one grant value for every Role and Permission pair, each grant restricted to `ALLOW`, `DENY` or `ALLOW_IF_RUN_CREATOR`.
+6. THE Permission_Matrix SHALL hold the grants of the permission matrix in `docs/ACCESS_CONTROL.md`: `ALLOW` for every "Y" cell, `DENY` for every "–" cell, and `ALLOW_IF_RUN_CREATOR` for `simtj-scenario-runner` on `run.cancel`, with `admin.users.manage` granted `ALLOW` to `simtj-admin` only and `DENY` to every other Role.
+7. WHEN a TS test compares the TS and Python Role, `ROLE_RANK`, Permission, `PERMISSION_KIND` and Permission_Matrix exports, THE Contracts_Package SHALL find identical members, order and values.
+8. THE `ProjectMembership` Contract SHALL be a Strict_Object containing `schemaVersion`, `projectId`, `userSub`, `addedBy` and `addedAt`, with `userSub` and `addedBy` as UUID strings holding Cognito `sub` values and `addedAt` as a timestamp per Requirement 1 criterion 7.
+9. IF a `ProjectMembership` document contains a `role` field or any other undeclared property, THEN THE Zod_Schemas and THE Pydantic_Models SHALL reject the document, so that a role is never stored per project.
+10. THE Authorizer SHALL return `{ "allowed": true, "reason": null }` when access is granted and `{ "allowed": false, "reason": <reason> }` when denied, with `reason` restricted to `ROLE_DENIED`, `NOT_A_MEMBER` or `NOT_RUN_CREATOR`.
+11. WHEN the Authorizer receives `role` `simtj-admin`, THE Authorizer SHALL decide from the Permission_Matrix alone and ignore `isProjectMember`, so that Admin acts on every project without membership.
+12. IF the Authorizer receives a Role other than `simtj-admin` with `isProjectMember` `false`, THEN THE Authorizer SHALL return reason `NOT_A_MEMBER` for every Permission.
+13. IF the Authorizer receives a project member whose Permission_Matrix grant is `DENY`, THEN THE Authorizer SHALL return reason `ROLE_DENIED`.
+14. IF the Authorizer receives `role` `simtj-scenario-runner`, Permission `run.cancel`, `isProjectMember` `true` and `isRunCreator` `false`, THEN THE Authorizer SHALL return reason `NOT_RUN_CREATOR`.
+15. IF the Authorizer receives `role` `null`, THEN THE Authorizer SHALL return reason `ROLE_DENIED` for every Permission, so that a user in none of the four groups is denied (see Assumptions A-12).
+16. THE Authorizer SHALL be a pure function in TS and Python that performs no I/O, reads no clock and reads no environment variable.
+17. WHEN the Role_Resolver receives a list of Cognito user pool group names, THE Role_Resolver SHALL return the highest-ranked Role by `ROLE_RANK` among the names that equal a Role value, ignoring every other name.
+18. IF the Role_Resolver receives a list that contains no Role value, including an empty list, THEN THE Role_Resolver SHALL return `null`.
+19. THE Contracts_Package SHALL export the constant `AUTHZ_REASON_ERROR_CODE` in TS and Python that maps `ROLE_DENIED` and `NOT_RUN_CREATOR` to `ErrorEnvelope` code `FORBIDDEN` and `NOT_A_MEMBER` to code `NOT_FOUND`, so that a role denial inside a project the user can see returns `FORBIDDEN` and a non-member receives no hint that the project exists.
+20. FOR ALL combinations of `role` (the four Role values and `null`), the 21 Permission values, `isProjectMember` and `isRunCreator` (420 cases, enumerated exhaustively), THE TS and Python Authorizer implementations SHALL return identical `{ allowed, reason }` results (parity property).
+21. FOR ALL subsets of the four Role values, each with and without one unrecognized group name (32 cases, enumerated exhaustively), THE TS and Python Role_Resolver implementations SHALL return identical results (parity property).
+22. FOR ALL pairs of Roles where the first ranks higher than the second in `ROLE_RANK`, and FOR ALL Permissions, `isProjectMember` and `isRunCreator` values, WHEN the Authorizer allows the lower Role, THE Authorizer SHALL allow the higher Role (monotonicity property).
+23. FOR ALL Write_Permissions and all `isProjectMember` and `isRunCreator` values, THE Authorizer SHALL return `allowed` `false` for `role` `simtj-player` (invariant property).
+24. THE `AllowlistUser` Contract SHALL be a Strict_Object containing `userSub` (UUID string holding the Cognito `sub`), `email`, `role` (a Role value), `enabled` (boolean), `createdAt` and an optional `lastSignInAt`, with both timestamps per Requirement 1 criterion 7.
+25. THE `CreateAllowlistUserRequest` Contract SHALL be a Strict_Object containing `email` and `role` (a Role value).
+26. THE `ChangeRoleRequest` Contract SHALL be a Strict_Object containing exactly `role` (a Role value).
+27. THE `AllowlistUser` and `CreateAllowlistUserRequest` `email` field SHALL be a lowercase email address of at most `MAX_EMAIL_LENGTH` (254) characters, with a local part of at most 64 characters, per the RFC 5321 length limits.
+28. IF an `email` value contains an uppercase character, exceeds `MAX_EMAIL_LENGTH` characters or has a local part longer than 64 characters, THEN THE Zod_Schemas and THE Pydantic_Models SHALL reject the document with an error at path `/email`.
+29. IF a `CreateAllowlistUserRequest` or `ChangeRoleRequest` contains a `role` that is not a Role value, THEN THE Zod_Schemas and THE Pydantic_Models SHALL reject the document with an error at path `/role`.
+
 ## Assumptions and open decisions
 
 - **A-01 Editing docs and steering outside owned paths.** Requirement 19 criteria 8 and 9 edit `docs/DATA_MODEL.md`, `docs/CONTRACT_EXAMPLES.md` and `.kiro/steering/glossary.md`. `glossary.md` itself directs `contracts-agent` to update the losing documents in the contracts PR. Steering is a shared file, so the PR must be the only open PR touching `.kiro/steering/**`. Confirm.
-- **A-02 Transit operations at P1.** Product scope includes functional transit editing, but the MVP exit test in `docs/DELIVERY_ROADMAP.md` only edits signals or direction. Requirement 8 is P1. Transit stops are referenced by ID only; there is no operation to create a stop, so `stopIds` must already exist in the network revision's `transitStopIds`. Confirm, or add an `UPSERT_TRANSIT_STOP` operation now.
+- **A-02 Transit operations at P0.** Confirmed by user: transit is P0. Requirement 8 is P0. Transit stops are referenced by ID only; there is no operation to create a stop, so `stopIds` must already exist in the network revision's `transitStopIds`.
 - **A-03 Python contracts as a fifth uv member.** Repo-scaffold A-04 left open whether `packages/contracts/python` joins the uv workspace. This spec assumes yes. Adding it changes the root `pyproject.toml`, owned by `repo-scaffold`/`infra-agent`, so that one-line change merges with or before this PR.
 - **A-04 New S3 keys.** `docs/DATA_MODEL.md` has no key for demand revision manifests or comparison results. Requirement 22 criterion 2 adds them and updates `docs/DATA_MODEL.md`. `synthetic-demand` and `scenario-comparison` should confirm the layout.
 - **A-05 `stage` field on MQTT events.** `docs/CONTRACT_EXAMPLES.md` shows `"stage":"SIMULATING"`, which is not a run lifecycle state. This spec drops the free `stage` field from `run.progress` and makes `run.stage` carry `fromStatus`/`toStatus` lifecycle values. If finer sub-steps inside `RUNNING` are wanted, add an optional `subStage` enum in a MINOR bump.
@@ -373,6 +419,10 @@
 - **A-09 Bound values are provisional.** Constants such as `MAX_TELEMETRY_VEHICLES` and `MAX_FRAMES_PER_TRAJECTORY_CHUNK` are starting values. `realtime-mqtt` and `3d-playback` replace them with measured values through a contract-change PR. Tightening a bound is a MAJOR bump under Requirement 18, so loosen-first values are preferred.
 - **A-10 Service region bbox.** Requirement 2 criterion 5 restricts study areas to a Tijuana bbox. This matches D-01 (curated Zona Río fixture) but blocks any other city without a contract change.
 - **A-11 Study area status values.** `docs/DATA_MODEL.md` names only `READY`. The precursor states are assumed to be `CREATED`, `IMPORTING`, `BUILDING_NETWORK`, `VALIDATING`, `READY` and `FAILED`; `geospatial-persistence` should confirm.
+- **A-12 Null role and evaluation scope.** Requirement 23 criterion 15 makes `authorize()` accept `role: null` and deny with `ROLE_DENIED`, which maps to `FORBIDDEN`. Scenario Runner has no `evaluation.request`, following the still-open Bedrock cost point in `docs/ACCESS_CONTROL.md`. Confirm both.
+- **A-13 `schemaVersion` on `ProjectMembership`.** The membership item gets `schemaVersion` to satisfy Requirement 18 criterion 1, in addition to `projectId`, `userSub`, `addedBy` and `addedAt`.
+- **A-14 Project creator rename.** Requirement 9 criterion 1 replaces the former owner field with `createdBy`. The `geospatial-persistence`, `scenario-comparison` and `infrastructure-security` specs still key access on the former owner field and need their own update to membership-based access.
+- **A-15 D-04 and D-05 confirmed.** Confirmed by user: D-04 (`scenarioVersionId` on runs and result manifests) and D-05 (`v` plus 6-digit scenario version IDs, for example `v000001`).
 
 ## Risks
 

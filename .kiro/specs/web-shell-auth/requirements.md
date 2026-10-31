@@ -6,17 +6,20 @@ The web shell is the React 18 + TypeScript (strict) single-page application fram
 
 - **Owner:** `web-shell-agent`
 - **Owned paths:** `apps/web/src/app/**`, `apps/web/src/shared/**`, `apps/web/*` config files
-- **Consumes read-only:** `packages/contracts` (Zod schemas, `ErrorEnvelope`, error code table, label constants), the Cognito user pool and app client outputs of the Auth_Stack, the CDK context key `webOrigins`, the Fallback_Flag, `design/DESIGN.md`
+- **Consumes read-only:** `packages/contracts` (Zod schemas, `ErrorEnvelope`, error code table, label constants, Role, Permission, Permission_Matrix, Authorizer, Role_Resolver), `docs/ACCESS_CONTROL.md` (decision D-06), the project and membership API of `geospatial-persistence` (Requirements 8 and 22), the Cognito user pool and app client outputs of the Auth_Stack, the CDK context key `webOrigins`, the Fallback_Flag, `design/DESIGN.md`
 - **Depends on:** `data-contracts`, `infrastructure-security`
-- **AI-DLC wave:** Wave 2. Exit gate G2: a signed-in user sees only their own projects.
+- **AI-DLC wave:** Wave 2. Exit gate G2: a signed-in user sees only their own projects. Under D-06 this reads: an Admin sees every project, and every other role sees only the projects it is a member of.
 - **Merge rule:** `apps/web/src/shared/**`, `apps/web/src/app/**` and `apps/web/*` config are shared files. One open PR at a time, serialized merge; `packages/contracts` changes merge first and this spec rebases on them.
 - **Language:** All user-facing text is internationalized in `es-MX` and `en-US` (Requirement 15). Every quoted UI string in this document is the `en-US` Message_Catalog value; the matching `es-MX` value exists in the same catalog key and is not repeated inline.
 
 **Out of scope:**
 
 - The 2D editor UI (`2d-editor`), the 3D playback UI (`3d-playback`), the realtime MQTT subscription UI and topic authorization (`realtime-mqtt`), and the comparison UI (`scenario-comparison`).
-- The Cognito user pool, app client, hosted UI domain, callback URL registration and IAM (`infrastructure-security`, Auth_Stack).
-- Server-side project ownership enforcement and the project API handlers (`geospatial-persistence`, `services/api`).
+- The Cognito user pool, app client, managed login domain, callback URL registration and IAM (`infrastructure-security`, Auth_Stack).
+- Server-side role and membership enforcement, the project and membership API handlers, and the Pre_Token_Trigger that writes `cognito:groups` (`geospatial-persistence`, `services/api`). The Web_Shell only hides or disables controls; the server is the enforcement point.
+- Role, Permission, Permission_Matrix and Authorizer definitions (`data-contracts`). The Cognito groups, the Managed_Login `EMAIL_OTP` configuration, SES email sending and the trigger wiring (`infrastructure-security`).
+- The Allowlist_API handlers that create, change, disable and enable users in Cognito and revoke their sessions (`geospatial-persistence`, `services/api`).
+- Rendering or disabling feature-level edit, run and comparison controls inside each Feature_Module (`2d-editor`, `3d-playback`, `realtime-mqtt`, `scenario-comparison`); those modules call the Permission_Check this spec provides.
 - Contract definitions and the error code enum (`data-contracts`).
 - Mobile and tablet layouts (out of MVP scope per `product.md`).
 
@@ -36,7 +39,7 @@ The web shell is the React 18 + TypeScript (strict) single-page application fram
 - **Map_Provider**: The shared MapLibre GL JS map setup in `apps/web/src/shared/map/` that Feature_Modules mount layers on.
 - **Label_Bar**: The persistent Layout_Shell region that displays truthfulness labels.
 - **Live_Region**: The single ARIA live region in the Layout_Shell for status announcements.
-- **Runtime_Config**: The JSON document `config.json` served next to the deployed bundle, holding `apiBaseUrl`, `cognitoRegion`, `cognitoUserPoolId`, `cognitoClientId`, `cognitoDomain`, `iotEndpoint`, `tileStyleUrl`, `tileApiKey`, `tileAttribution` and `fallbackMode`.
+- **Runtime_Config**: The JSON document `config.json` served next to the deployed bundle, holding `apiBaseUrl`, `cognitoRegion`, `cognitoUserPoolId`, `cognitoClientId`, `cognitoDomain`, `iotEndpoint`, `tileStyleUrl`, `tileApiKey`, `tileAttribution`, `fallbackMode` and `emailSandbox` (boolean, `true` while Amazon SES is in the sandbox).
 - **Client_Logger**: The Web_Shell logging utility in `apps/web/src/shared/logging/`.
 - **Fallback_Flag**: The SSM parameter `/simtj/<env>/demo/fallbackMode` with value `off` or `precomputed`, surfaced to the browser as `fallbackMode` in Runtime_Config.
 - **Correlation_Id**: A UUID v4 sent in the `X-Correlation-Id` header and echoed in `ErrorEnvelope.correlationId`.
@@ -48,23 +51,55 @@ The web shell is the React 18 + TypeScript (strict) single-page application fram
 - **Locale**: A BCP 47 language tag identifying the language and regional formatting of the UI.
 - **Supported_Locales**: The two Locales the Web_Shell ships: `es-MX` (default) and `en-US`.
 - **Banned_Wording_List**: As defined in `scenario-comparison`: the constant list of causal and predictive phrases forbidden in user-visible copy.
+- **Sign_In_Page**: The public Web_Shell view at `/sign-in` that offers the single "Sign in with email" button.
+- **Managed_Login**: The Cognito managed login pages at `cognitoDomain`, where the user enters their email and the one-time code that Cognito emails (`EMAIL_OTP` in the `USER_AUTH` flow); the only interactive sign-in path for users (decision D-03, updated; `docs/ACCESS_CONTROL.md`).
+- **Allowlist**: The set of users an Admin has created in the Cognito user pool, each with exactly one Role; only allowlisted emails receive a one-time code (`docs/ACCESS_CONTROL.md`).
+- **Allowlist_API**: The Admin-only user management API of `geospatial-persistence` that lists allowlisted users, adds a user with one Role, changes a Role, and disables (revoking sessions) or enables a user.
+- **Users_Page**: The Admin-only Web_Shell view at `/admin/users` that lists and manages the Allowlist through the Allowlist_API (Requirement 19).
+- **Public_Client**: As defined in `infrastructure-security`: the Cognito app client used by the web app in every Environment, Managed_Login email one-time code sign-in through the Authorization Code grant only, no client secret.
+- **E2E_Client**: As defined in `infrastructure-security`: the Cognito app client `simtj-dev-e2e`, created only in `dev`, through which the `integrated-e2e` test identities sign in as native Cognito users.
+- **Session_Hook**: A test-only Auth_Module entry point, requested by `integrated-e2e`, that accepts Cognito tokens obtained through the E2E_Client and establishes the in-memory session (Requirement 16).
+- **Test_Build_Flag**: The explicit build-time flag that includes the Session_Hook in a build; production builds are made without the Test_Build_Flag.
+- **User_Sub**: As defined in `infrastructure-security`: the Cognito `sub` claim, a provider-independent, immutable identifier per user pool user.
+- **Account_Menu**: The Layout_Shell header menu that holds the signed-in user's name, email, role name, sign-in method indicator, the Admin-only "Users" link and the "Sign out" action.
+- **Role**, **Permission**, **Permission_Matrix**, **Authorizer**, **Role_Resolver**, **Write_Permission**, **Project_Membership**: As defined in `.kiro/specs/data-contracts/requirements.md` (D-06). The Authorizer is `authorize({ role, permission, isProjectMember, isRunCreator })`; Role wire values are `simtj-admin`, `simtj-scenario-admin`, `simtj-scenario-runner` and `simtj-player`.
+- **Current_Role**: The single Role read by the Auth_Module from the `cognito:groups` claim of the current ID token, exposed read-only in shared app state, or `null` when the token carries no valid Role.
+- **Permission_Check**: The function `can(permission, context?)` exported from `apps/web/src/shared/` that returns the Authorizer result for the Current_Role; `context` optionally carries `isRunCreator`. It is a UI hint only.
+- **Primary_Navigation**: The Layout_Shell tab bar of an open project: "Overview", "Plan (2D)", "Simulate (3D)", "Compare", "Scenarios" and "Members".
+- **Route_Permission_Table**: The constant in `apps/web/src/app/` that maps each project route and Primary_Navigation tab to the one Permission it requires.
+- **No_Role_Page**: The Web_Shell view shown to an authenticated user whose Current_Role is `null`.
+- **Not_Found_Page**: The Web_Shell view shown for an unknown route or a route the Current_Role cannot use, with the heading "Page not found."
+- **Members_Page**: The Admin-only Web_Shell view at `/projects/:projectId/members` that lists, adds and removes project members through the membership API of `geospatial-persistence` Requirement 22, adding only Allowlist users.
+- **Visible_Project**: As defined in `geospatial-persistence`: for Admin, any existing project; for every other Role, a project with a Project_Membership item for the user.
 
 ## Requirements
 
-### Requirement 1: Cognito sign-in with Authorization Code and PKCE (REQ-WEB-SHELL-AUTH-01, P0)
+### Requirement 1: Cognito sign-in with an emailed one-time code, Authorization Code and PKCE (REQ-WEB-SHELL-AUTH-01, P0)
 
-**User Story:** As a planner, I want to sign in with my SimTJ City account, so that only I can reach my projects.
+**User Story:** As a planner, I want to sign in with my email and a one-time code sent to it, so that only people an Admin has added to the Allowlist can reach my projects and SimTJ City holds no password for me (decision D-03, updated).
 
 #### Acceptance Criteria
 
-1. WHEN an unauthenticated user selects "Sign in", THE Auth_Module SHALL redirect to the Cognito hosted UI at `cognitoDomain` using the OAuth 2.0 Authorization Code grant with PKCE, `code_challenge_method=S256`, a code verifier of 43 to 128 characters, and a `state` value of at least 128 random bits (decision D-03).
-2. WHEN Cognito redirects back with `code` and `state`, THE Auth_Module SHALL exchange the code at the Cognito token endpoint with the stored code verifier and place the returned tokens in the Token_Store.
-3. IF the returned `state` differs from the stored value, or the redirect carries an `error` parameter, THEN THE Auth_Module SHALL discard the response, keep the user signed out, and show "Sign-in failed. Try again." with the Correlation_Id of the attempt.
-4. THE Auth_Module SHALL hold the Token_Store contents in JavaScript memory only, and SHALL write no token to `localStorage`, `sessionStorage`, IndexedDB, cookies or the URL.
-5. THE Auth_Module SHALL keep the PKCE code verifier and `state` in `sessionStorage` only between the redirect and the code exchange, and SHALL delete both immediately after the exchange succeeds or fails.
-6. WHEN the code exchange completes, THE Auth_Module SHALL remove `code` and `state` from the browser URL with `history.replaceState`.
-7. THE Auth_Module SHALL use only the public app client ID from Runtime_Config and SHALL send no client secret.
-8. THE Auth_Module SHALL render every quoted string in this requirement from the Message_Catalog, where the quoted text is the `en-US` value and an `es-MX` value exists for the same key (Requirement 15).
+1. THE Sign_In_Page SHALL show exactly one sign-in button, "Sign in with email", and no other sign-in control.
+2. WHEN an unauthenticated user selects "Sign in with email", THE Auth_Module SHALL redirect to the Managed_Login authorize endpoint at `cognitoDomain` using the OAuth 2.0 Authorization Code grant with PKCE, `code_challenge_method=S256`, a code verifier of 43 to 128 characters, and a `state` value of at least 128 random bits.
+3. THE Sign_In_Page SHALL render the sign-in button as a native `button` element that is reachable with the Tab key, activates on Enter and Space, and has an accessible name equal to its visible label.
+4. THE Sign_In_Page and THE Auth_Module SHALL contain no sign-in email input, no one-time code input, no password input and no sign-up, password sign-in or password reset flow, so that the user enters the email and the one-time code only on the Managed_Login.
+5. WHEN Cognito redirects back to `/auth/callback` with `code` and `state`, THE Auth_Module SHALL exchange the code at the Cognito token endpoint with the stored code verifier and place the returned tokens in the Token_Store.
+6. IF the redirect to `/auth/callback` carries an `error` parameter other than the access error of criterion 7, including a user cancellation, THEN THE Auth_Module SHALL discard the response, keep the user signed out, and show "Sign-in was cancelled or failed. Try again." with the Correlation_Id of the attempt on the Sign_In_Page.
+7. IF the redirect to `/auth/callback` carries the access error `error=access_denied`, including a sign-in refused because the email is not on the Allowlist or the user is disabled, THEN THE Auth_Module SHALL discard the response, keep the user signed out, and show "We couldn't sign you in. If you should have access, ask your administrator to add your email." with the Correlation_Id of the attempt on the Sign_In_Page.
+8. IF the returned `state` differs from the stored value, THEN THE Auth_Module SHALL discard the response, keep the user signed out, and show the message of criterion 6 with the Correlation_Id of the attempt.
+9. THE Auth_Module SHALL hold the Token_Store contents in JavaScript memory only, and SHALL write no token to `localStorage`, `sessionStorage`, IndexedDB, cookies or the URL.
+10. THE Auth_Module SHALL keep the PKCE code verifier and `state` in `sessionStorage` only between the redirect and the code exchange, and SHALL delete both immediately after the exchange succeeds or fails.
+11. WHEN the code exchange completes, THE Auth_Module SHALL remove `code` and `state` from the browser URL with `history.replaceState`.
+12. THE Auth_Module SHALL use only the Public_Client ID from Runtime_Config and SHALL send no client secret.
+13. THE Web_Shell SHALL use User_Sub as the only user identity key in client state, including App_Event_Bus state, Api_Client cache keys and any `localStorage` or `sessionStorage` key, and SHALL use no email, name or Cognito username as an identity key.
+14. THE Account_Menu SHALL be the only Web_Shell location that displays the signed-in user's own name and email, both read from the ID token.
+15. THE Api_Client SHALL send no name, email or Cognito username as an identifier of the signed-in user in any request path, query string, header or body; the only emails the Api_Client sends are the target email in the `POST /projects/{projectId}/members` body of Requirement 18 and the target email in the Allowlist_API add-user body of Requirement 19.
+16. THE Client_Logger SHALL write no user name, email or Cognito username value in any log entry.
+17. WHILE the session was established through the Managed_Login, THE Account_Menu SHALL show "Signed in with email code" (P1).
+18. WHILE the session was established through the Session_Hook of Requirement 16, THE Account_Menu SHALL show no sign-in method indicator (P1).
+19. THE Auth_Module SHALL leave the entry, expiry and retry of the emailed one-time code to the Managed_Login, so that an expired or wrong code is reported on the Managed_Login and produces no Web_Shell error message.
+20. THE Auth_Module SHALL render every quoted string in this requirement from the Message_Catalog, where the quoted text is the `en-US` value and an `es-MX` value exists for the same key, with the `es-MX` button value "Iniciar sesión con correo electrónico" (Requirement 15).
 
 ### Requirement 2: Session refresh and sign-out (REQ-WEB-SHELL-AUTH-02, P0)
 
@@ -136,16 +171,22 @@ The web shell is the React 18 + TypeScript (strict) single-page application fram
 
 ### Requirement 7: Project list and picker (REQ-WEB-SHELL-AUTH-07, P0)
 
-**User Story:** As a planner, I want to see and open only my own projects, so that my work stays private.
+**User Story:** As a planner, I want to see and open only the projects my role and memberships allow, so that project work stays private (D-06).
 
 #### Acceptance Criteria
 
 1. WHEN an authenticated user opens `/projects`, THE Project_Picker SHALL request the project list through the Api_Client and display only the projects returned for the signed-in user.
-2. THE Project_Picker SHALL send no user identifier other than the access token, relying on server-side authorization in `services/api` for ownership filtering.
+2. THE Project_Picker SHALL send no user identifier or Role other than the access token, relying on server-side authorization in `services/api` for role and membership filtering.
 3. WHEN the user selects a project, THE Project_Picker SHALL set the active `projectId` in shared app state and navigate to `/projects/:projectId`.
 4. IF a request for `/projects/:projectId` returns `FORBIDDEN` or `NOT_FOUND`, THEN THE Project_Picker SHALL show "Project not found or not available to you." and display no project data.
-5. WHEN the project list is empty, THE Project_Picker SHALL show an empty state that states the user has no projects yet.
+5. WHILE the Current_Role is `simtj-admin` and the project list is empty, THE Project_Picker SHALL show the empty state "No projects yet. Create the first one."
 6. WHEN a user signs out and a different user signs in within the same tab, THE Project_Picker SHALL display no project from the previous user's list.
+7. WHILE the Current_Role is `simtj-admin`, THE Project_Picker SHALL display every project returned by `GET /projects` and a "Create project" control.
+8. WHILE the Current_Role is `simtj-scenario-admin`, `simtj-scenario-runner` or `simtj-player`, THE Project_Picker SHALL render no "Create project" control.
+9. WHILE the Current_Role is not `simtj-admin` and the project list is empty, THE Project_Picker SHALL show the empty state "You aren't a member of any project yet. Ask your administrator to add you."
+10. WHEN an Admin submits the "Create project" control with a `name` valid against the project creation request Contract, THE Project_Picker SHALL send `POST /projects` through the Api_Client and, on success, navigate to `/projects/:projectId` of the created project.
+11. IF `POST /projects` returns an `ErrorEnvelope`, THEN THE Project_Picker SHALL show the Error_Presenter message, add no project to the list, and keep the entered `name` in the form.
+12. THE Project_Picker SHALL render every quoted string in this requirement from the Message_Catalog, where the quoted text is the `en-US` value and an `es-MX` value exists for the same key (Requirement 15).
 
 ### Requirement 8: Shared map setup with licensed tiles and attribution (REQ-WEB-SHELL-AUTH-08, P0)
 
@@ -216,7 +257,7 @@ The web shell is the React 18 + TypeScript (strict) single-page application fram
 #### Acceptance Criteria
 
 1. WHEN the Web_Shell starts, THE Web_Shell SHALL fetch `/config.json` from its own origin before rendering any route.
-2. THE Web_Shell SHALL validate Runtime_Config against a strict schema that requires every Runtime_Config field, requires `apiBaseUrl`, `cognitoDomain` and `tileStyleUrl` to be `https` URLs, and restricts `fallbackMode` to `off` or `precomputed`.
+2. THE Web_Shell SHALL validate Runtime_Config against a strict schema that requires every Runtime_Config field, requires `apiBaseUrl`, `cognitoDomain` and `tileStyleUrl` to be `https` URLs, restricts `fallbackMode` to `off` or `precomputed`, and requires `emailSandbox` to be a boolean.
 3. IF `/config.json` is missing, unreachable or fails validation, THEN THE Web_Shell SHALL render "SimTJ City is not configured for this environment." with error category `CONFIG_INVALID` and render no route.
 4. THE production bundle SHALL contain no Cognito IDs, API URLs, IoT endpoints, tile keys, AWS account IDs or region literals, verified by a build-time check that fails `pnpm build` on a match.
 5. THE Web_Shell SHALL contain no client secret, AWS access key or other credential in the bundle or in Runtime_Config.
@@ -261,26 +302,141 @@ The web shell is the React 18 + TypeScript (strict) single-page application fram
 19. WHEN the layout test renders `/sign-in`, `/projects` and the Layout_Shell at a viewport width of 1,280 CSS pixels using, for each key, the longer of the two Supported_Locale values, THE Layout_Shell SHALL show sign-in, sign-out, the language switcher, primary navigation, Project_Picker entries, Error_Presenter actions and Label_Bar labels without truncation, clipping or overlap.
 20. WHEN the automated accessibility check (axe-core) of Requirement 10, criterion 6 runs, THE Web_Shell SHALL run the check once per Supported_Locale and report zero WCAG 2.2 AA violations in each.
 
+### Requirement 16: Test-only session hook (REQ-WEB-SHELL-AUTH-16, P0)
+
+**User Story:** As the `integrated-e2e` integration owner, I want a test-only way to give the web app a session from E2E_Client tokens, so that end-to-end tests can run signed in without an interactive Managed_Login email code sign-in, while production builds carry no such entry point.
+
+#### Acceptance Criteria
+
+1. WHERE the build is made with the Test_Build_Flag, THE Auth_Module SHALL expose the Session_Hook, which accepts an ID token, an access token and a refresh token obtained through the E2E_Client and places them in the Token_Store.
+2. WHERE the build is made without the Test_Build_Flag, THE Web_Shell SHALL exclude the Session_Hook code from the build output.
+3. WHEN `pnpm build` produces the production build, THE Web_Shell build check SHALL fail `pnpm build` if the Session_Hook symbol name or the Test_Build_Flag name appears in any production output file.
+4. WHEN the Session_Hook receives tokens, THE Auth_Module SHALL validate the issuer against the user pool of `cognitoRegion` and `cognitoUserPoolId`, the ID token audience or access token `client_id` against the E2E_Client ID, and the `exp` claim of each token, applying the same checks as the `/auth/callback` flow of Requirement 1.
+5. IF any token passed to the Session_Hook fails the validation of criterion 4, THEN THE Auth_Module SHALL reject the tokens, leave the Token_Store empty, and keep the user signed out.
+6. THE Session_Hook SHALL hold accepted tokens in the Token_Store in JavaScript memory only, and SHALL write no token to `localStorage`, `sessionStorage`, IndexedDB, cookies or the URL.
+7. THE Web_Shell SHALL enable the Session_Hook only through the Test_Build_Flag at build time, so that no Runtime_Config field, URL parameter, URL fragment or `localStorage` value enables the Session_Hook.
+
+### Requirement 17: Role-aware shell (REQ-WEB-SHELL-AUTH-17, P0)
+
+**User Story:** As a signed-in user, I want the shell to show my role and offer only the views and actions my role allows, so that I am not led into actions the server will refuse (D-06).
+
+#### Acceptance Criteria
+
+1. WHEN the Token_Store receives an ID token, THE Auth_Module SHALL set the Current_Role to the single value of the `cognito:groups` claim when that claim holds exactly one value and that value is a Role wire value.
+2. IF the ID token `cognito:groups` claim is absent, empty, holds more than one value, or holds a value that is not a Role wire value, THEN THE Auth_Module SHALL set the Current_Role to `null`.
+3. THE Auth_Module SHALL read the Current_Role only from the validated ID token, and SHALL read no Role from Runtime_Config, the URL, `localStorage`, `sessionStorage` or any API response.
+4. THE Web_Shell SHALL expose the Current_Role in shared app state as a read-only value with no setter available to Feature_Modules.
+5. THE Permission_Check SHALL return the `allowed` value of the Authorizer called with `role` set to the Current_Role, the given `permission`, `isProjectMember` set to `true` only while the active `projectId` was returned by `GET /projects` for the signed-in user, and `isRunCreator` from `context` (default `false`).
+6. WHILE the Current_Role is `null`, THE Permission_Check SHALL return `false` for every Permission.
+7. FOR ALL Role, Permission, `isProjectMember` and `isRunCreator` combinations, THE Permission_Check SHALL return the same grant as the Permission_Matrix of `packages/contracts` (model-based property test that enumerates every combination).
+8. THE Web_Shell SHALL import the Permission_Matrix and the Authorizer from `packages/contracts` and SHALL declare no local copy of any role, permission or grant table.
+9. THE Account_Menu SHALL show the role name of the Current_Role from the Message_Catalog `roles` namespace, with these values (`en-US` / `es-MX`): `simtj-admin` Admin / Administrador, `simtj-scenario-admin` Scenario Admin / Administrador de escenarios, `simtj-scenario-runner` Scenario Runner / Ejecutor de escenarios, `simtj-player` 3D Player / Reproductor 3D.
+10. THE Route_Permission_Table SHALL map Primary_Navigation tabs and routes as follows: "Overview" to `project.view`, "Plan (2D)" and `/projects/:projectId/editor` to `project.view`, "Simulate (3D)" and `/projects/:projectId/playback` to `run.replay`, `/projects/:projectId/runs/:runId/live` to `run.viewLive`, "Compare" and `/projects/:projectId/comparison` to `comparison.view`, "Scenarios" to `project.view`, and "Members" and `/projects/:projectId/members` to `project.members.manage`.
+11. THE Primary_Navigation SHALL render only the tabs whose Route_Permission_Table Permission the Permission_Check allows for the Current_Role.
+12. FOR ALL Roles, THE Primary_Navigation SHALL render exactly the tab set that the Permission_Matrix allows, so that the `simtj-player` Role sees "Overview", "Plan (2D)", "Simulate (3D)", "Compare" and "Scenarios" and no "Members" tab (model-based property test over every Role).
+13. IF the user navigates directly to a project route whose Route_Permission_Table Permission the Permission_Check denies, THEN THE Web_Shell SHALL render the Not_Found_Page, mount no Feature_Module for that route, and send no API request for that route's data.
+14. THE Message_Catalog SHALL hold a `permissions` namespace with one explanation per Write_Permission for Feature_Modules to show next to a disabled control, including "Your role can't edit scenarios.", "Your role can't run simulations.", "Your role can't create comparisons." and "Your role can't request evaluations."
+15. WHILE the Current_Role is `null`, THE Web_Shell SHALL render the No_Role_Page with "Your account has no SimTJ City role. Ask your administrator." on every protected route, with the Account_Menu "Sign out" action and the language switcher available.
+16. WHILE the Current_Role is `null`, THE Web_Shell SHALL send no project, study area, scenario, run or membership API request and SHALL display no project data.
+17. WHEN a token refresh returns an ID token whose Current_Role differs from the previous Current_Role, THE Auth_Module SHALL update the Current_Role in shared app state without a page reload, and THE Primary_Navigation, Account_Menu and every Permission_Check caller SHALL re-render with the new Current_Role.
+18. WHEN the Current_Role changes at token refresh, THE Web_Shell SHALL announce "Your role changed to <role name>." in the Live_Region.
+19. WHEN the Current_Role changes at token refresh and the current route's Route_Permission_Table Permission is denied for the new Current_Role, THE Web_Shell SHALL replace the route content with the Not_Found_Page.
+20. WHEN the Current_Role changes at token refresh, THE Api_Client SHALL clear its response cache and THE Project_Picker SHALL request the project list again.
+21. WHEN the Current_Role changes from a Role to `null` at token refresh, THE Web_Shell SHALL clear project data from the App_Event_Bus state and render the No_Role_Page.
+22. WHEN the user signs out, THE Auth_Module SHALL reset the Current_Role to `null` as part of clearing local state under Requirement 2, criterion 5.
+23. IF the API returns `FORBIDDEN` for an action that the Permission_Check allowed, THEN THE Error_Presenter SHALL show the `FORBIDDEN` message and THE Web_Shell SHALL show no success indicator for that action.
+24. THE Web_Shell SHALL render every quoted string in this requirement from the Message_Catalog, where the quoted text is the `en-US` value and an `es-MX` value exists for the same key (Requirement 15).
+
+### Requirement 18: Project members screen (REQ-WEB-SHELL-AUTH-18, P0)
+
+**User Story:** As an Admin, I want to see, add and remove the members of a project, so that each Scenario Admin, Scenario Runner and 3D Player reaches only the projects I assign (D-06).
+
+#### Acceptance Criteria
+
+1. WHILE the Current_Role is `simtj-admin`, THE Web_Shell SHALL serve the Members_Page at `/projects/:projectId/members` and show the "Members" tab in the Primary_Navigation.
+2. IF a user whose Current_Role is not `simtj-admin` requests `/projects/:projectId/members`, THEN THE Web_Shell SHALL render the Not_Found_Page and send no request to any `/projects/{projectId}/members` endpoint.
+3. WHEN an Admin opens the Members_Page, THE Members_Page SHALL request `GET /projects/{projectId}/members` through the Api_Client and list each returned member with display name, email and role name as returned by that API, and `addedAt` formatted under Requirement 15, criterion 12.
+4. IF a member entry returned by the API carries no display name or email, THEN THE Members_Page SHALL show the member's `userSub` in place of the missing value.
+5. IF a member entry returned by the API carries no role, THEN THE Members_Page SHALL show "Role not available" for that member.
+6. WHEN the `GET /projects/{projectId}/members` response carries a `nextCursor`, THE Members_Page SHALL show a "Load more" action that requests the next page with that cursor.
+7. WHEN the project has no members, THE Members_Page SHALL show "This project has no members yet."
+8. THE Members_Page SHALL provide an "Add member" form with a list of enabled Allowlist users who are not yet members, loaded from the Allowlist_API, and one email input with the visible label "Email", and a submit button "Add member".
+9. WHEN the Admin submits the "Add member" form with a user picked from the list, or with a typed email valid against the membership creation request Contract, THE Members_Page SHALL send `POST /projects/{projectId}/members` with body `{ "email" }` set to that user's email through the Api_Client.
+10. IF the entered email fails the membership creation request Contract, THEN THE Members_Page SHALL show the field error next to the email input and send no request.
+11. WHEN `POST /projects/{projectId}/members` returns HTTP 201, THE Members_Page SHALL clear the email input, reload the member list, and announce "Member added." in the Live_Region.
+12. WHEN `POST /projects/{projectId}/members` returns HTTP 200, THE Members_Page SHALL show "This person is already a member." and leave the member list unchanged.
+13. IF `POST /projects/{projectId}/members` returns `NOT_FOUND`, THEN THE Members_Page SHALL show "This email is not on the allowlist. Add the person on the Users page first." with a link to the Users_Page.
+14. IF `POST /projects/{projectId}/members` returns `VALIDATION_ERROR` with a `fieldErrors` entry of code `AMBIGUOUS_EMAIL`, THEN THE Members_Page SHALL show "More than one user has this email. Contact support." next to the email input.
+15. THE Members_Page SHALL keep the entered email only in the form state until the request completes, and SHALL write the email to no App_Event_Bus state, Api_Client cache key, browser storage or Client_Logger entry.
+16. THE Members_Page SHALL show a "Remove" action on each member row with an accessible name that includes the member's display name or `userSub`.
+17. WHEN the Admin selects "Remove", THE Members_Page SHALL open a confirmation dialog "Remove <name> from this project? They will lose access to it." with the actions "Remove" and "Cancel", and send no request before confirmation.
+18. WHEN the Admin confirms removal, THE Members_Page SHALL send `DELETE /projects/{projectId}/members/{userSub}` through the Api_Client and, on HTTP 204, remove the row and announce "Member removed." in the Live_Region.
+19. WHEN the Admin selects "Cancel" or presses Escape in the confirmation dialog, THE Members_Page SHALL close the dialog, send no request, and return focus to the "Remove" action that opened the dialog.
+20. WHILE the confirmation dialog is open, THE Members_Page SHALL keep keyboard focus inside the dialog and expose the dialog with `role="alertdialog"` and an accessible name.
+21. IF any membership request returns an `ErrorEnvelope`, THEN THE Members_Page SHALL show the Error_Presenter message, leave the displayed member list unchanged, and show no success announcement.
+22. WHEN the automated accessibility check (axe-core) runs on the Members_Page with its list, form and open confirmation dialog, THE Web_Shell SHALL report zero WCAG 2.2 AA violations in each Supported_Locale.
+23. THE Members_Page SHALL render every quoted string in this requirement from the Message_Catalog, where the quoted text is the `en-US` value and an `es-MX` value exists for the same key (Requirement 15).
+
+### Requirement 19: Users and allowlist screen (REQ-WEB-SHELL-AUTH-19, P0)
+
+**User Story:** As an Admin, I want to add people to the Allowlist with one role, change their role, and disable or enable them, so that only the people I choose can sign in and each person has the access I intend (D-03, D-06).
+
+#### Acceptance Criteria
+
+1. WHILE the Current_Role is `simtj-admin`, THE Web_Shell SHALL serve the Users_Page at `/admin/users` and show a "Users" link in the Account_Menu.
+2. IF a user whose Current_Role is not `simtj-admin` requests `/admin/users`, THEN THE Web_Shell SHALL render the Not_Found_Page, show no "Users" link, and send no request to the Allowlist_API.
+3. WHEN an Admin opens the Users_Page, THE Users_Page SHALL request the user list from the Allowlist_API through the Api_Client and list each user with email, role name from the `roles` namespace of Requirement 17, criterion 9, status "Enabled" or "Disabled", and last sign-in formatted under Requirement 15, criterion 12.
+4. IF a user entry returned by the Allowlist_API carries no last sign-in value, THEN THE Users_Page SHALL show "Not available" in the last sign-in column for that user.
+5. WHEN the Allowlist_API user list response carries a next-page cursor, THE Users_Page SHALL show a "Load more" action that requests the next page with that cursor.
+6. THE Users_Page SHALL provide an "Add user" form with one email input with the visible label "Email", one required role selector labelled "Role" offering exactly the four Roles by their `roles` namespace names (Admin, Scenario Admin, Scenario Runner, 3D Player), and a submit button "Add user".
+7. IF the entered email is not a syntactically valid email address under the add-user request Contract, or no Role is selected, THEN THE Users_Page SHALL show the field error next to the failing input and send no request.
+8. WHEN the Admin submits a valid "Add user" form, THE Users_Page SHALL send the add-user request with the email and exactly one Role wire value to the Allowlist_API through the Api_Client.
+9. WHEN the add-user request succeeds, THE Users_Page SHALL clear the form, reload the user list, and announce "User added." in the Live_Region.
+10. IF the add-user request returns an error stating that the email is already on the Allowlist, THEN THE Users_Page SHALL show "This email is already on the allowlist." and leave the user list unchanged.
+11. THE Users_Page SHALL show a "Change role" control on each user row that offers exactly the four Roles, with an accessible name that includes the user's email.
+12. WHEN the Admin selects a different Role in "Change role", THE Users_Page SHALL send the change-role request for that user's User_Sub to the Allowlist_API and, on success, update the row and announce "Role changed. It takes effect at the user's next sign-in or within 1 hour." in the Live_Region.
+13. THE Users_Page SHALL show a "Disable" action on each enabled user row and an "Enable" action on each disabled user row, each with an accessible name that includes the user's email.
+14. WHEN the Admin selects "Disable", THE Users_Page SHALL open a confirmation dialog "Disable <email>? They will be signed out everywhere and can't sign in until enabled again." with the actions "Disable" and "Cancel", and send no request before confirmation.
+15. WHEN the Admin selects "Enable", THE Users_Page SHALL open a confirmation dialog "Enable <email>? They will be able to sign in again." with the actions "Enable" and "Cancel", and send no request before confirmation.
+16. WHEN the Admin confirms "Disable", THE Users_Page SHALL send the disable request for that user's User_Sub to the Allowlist_API, which disables the user and revokes the user's sessions, and on success show the row status "Disabled" and announce "User disabled and signed out." in the Live_Region.
+17. WHEN the Admin confirms "Enable", THE Users_Page SHALL send the enable request for that user's User_Sub to the Allowlist_API and, on success, show the row status "Enabled" and announce "User enabled." in the Live_Region.
+18. IF the Allowlist_API refuses a disable or change-role request because the target is the last enabled Admin, THEN THE Users_Page SHALL leave the row unchanged and show "You can't remove the last enabled Admin. Add or enable another Admin first."
+19. WHEN the Admin selects "Cancel" or presses Escape in a confirmation dialog, THE Users_Page SHALL close the dialog, send no request, and return focus to the action that opened the dialog.
+20. WHILE a confirmation dialog is open, THE Users_Page SHALL keep keyboard focus inside the dialog and expose the dialog with `role="alertdialog"` and an accessible name.
+21. IF any Allowlist_API request returns an `ErrorEnvelope` not covered by criteria 10 and 18, THEN THE Users_Page SHALL show the Error_Presenter message, leave the displayed user list unchanged, and show no success announcement.
+22. THE Users_Page SHALL keep entered and listed emails only in component state for the open page, and SHALL write no email to App_Event_Bus state, an Api_Client cache key, browser storage or a Client_Logger entry.
+23. WHEN the automated accessibility check (axe-core) runs on the Users_Page with its list, "Add user" form and open confirmation dialog, THE Web_Shell SHALL report zero WCAG 2.2 AA violations in each Supported_Locale.
+24. THE Users_Page SHALL render every quoted string in this requirement from the Message_Catalog, where the quoted text is the `en-US` value and an `es-MX` value exists for the same key, with the role names of criterion 6 in `es-MX` as Administrador, Administrador de escenarios, Ejecutor de escenarios and Reproductor 3D (Requirement 15).
+25. WHILE `emailSandbox` in Runtime_Config is `true`, THE Users_Page SHALL show next to the "Add user" form the note "Test mode: a new user also needs their email verified in Amazon SES before they receive sign-in codes. Ask the operator." (P0).
+
 ## Assumptions and open decisions
 
-- A-01: Identity provider is Amazon Cognito user pools per default decision D-03; the Auth_Stack exposes the user pool ID, app client ID and hosted UI domain as outputs written into `config.json` at deploy time.
-- A-02: Tokens in memory mean every page reload requires a Cognito redirect. If the Cognito hosted UI session cookie is still valid, the redirect returns without a password prompt. Confirm this reload behavior is acceptable.
+- A-01: Identity provider is one Amazon Cognito user pool per Environment with passwordless sign-in on the Managed_Login: the user enters an email and Cognito emails a one-time code through Amazon SES (`EMAIL_OTP`, `USER_AUTH` flow, Essentials feature plan), with self sign-up disabled, no social or federated providers and no password sign-in for users (decision D-03, updated; `docs/ACCESS_CONTROL.md`; `infrastructure-security` Requirement 14). Access is limited to users on the Allowlist that an Admin manages on the Users_Page; the first Admin of each Environment is created by a documented script. The Auth_Stack exposes the user pool ID, Public_Client ID and managed login domain as outputs written into `config.json` at deploy time. The native `integrated-e2e` test identities sign in only through the `dev` E2E_Client and reach the web app only through the Session_Hook of Requirement 16; the E2E_Client ID that the Session_Hook validates against is supplied to the test build, not to Runtime_Config.
+- A-02: Tokens in memory mean every page reload re-runs the Cognito redirect. While the Managed_Login session cookie is still valid, the redirect returns without a new email code. Confirm this reload behavior is acceptable. For an email not on the Allowlist, Cognito sends no code and the user may stay on the Managed_Login without being redirected back; Requirement 1, criterion 7 covers only the case where the redirect returns with `error=access_denied`. Email one-time code is a single factor and MFA cannot be required with it.
 - A-03: The Cognito app client is a public client with refresh token revocation enabled and a callback URL of `<webOrigin>/auth/callback`; this must be configured by `infrastructure-security` (request via `infrastructure/cdk/REQUESTS.md`).
 - A-04: `fallbackMode` reaches the browser through `config.json` written at deploy time from the Fallback_Flag; changing the flag requires redeploying `config.json`, not the bundle.
 - A-05: The minimum supported desktop width is 1,280 CSS pixels; confirm against `design/DESIGN.md`.
 - A-06: The project list endpoint path and response contract are defined by `geospatial-persistence` and `data-contracts`; this spec consumes them unchanged.
 - A-07: Client logs go to the browser console in MVP; shipping them to a backend collector needs a new ADR.
-- A-08: The tile provider is not yet chosen. `tileApiKey` is a public, domain-restricted browser key; a key that must stay secret would need a proxy, which is out of scope.
+- A-08: The licensed tile provider is MapTiler (OSM-based vector tiles for MapLibre). `tileStyleUrl` points to a MapTiler style. `tileApiKey` is a public MapTiler browser key, restricted in the MapTiler account to the Web_Shell origins (allowed HTTP origins); a key that must stay secret would need a proxy, which is out of scope. `tileAttribution` includes "© MapTiler © OpenStreetMap contributors", as MapTiler's terms require. Tiles are never cached or committed (Requirement 8, criterion 3). `emailSandbox` stays `true` while Amazon SES is in the sandbox (A-18).
 - A-09: A fluent `es-MX` speaker reviews every `es-MX` Message_Catalog value, including the truthfulness labels and the terminology table, before release.
 - A-10: Product agent narrative text (planning agent rationale, evaluation agent report) follows the request Locale. This needs a `locale` field restricted to Supported_Locales in the planning and evaluation request contracts; request to `contracts-agent` (`data-contracts`) and to the `ai-planning-agent` and `ai-evaluation-agent` specs.
 - A-11: Requirements are authoritative over the mockups. The mockups in `design/screens/` show look, feel and layout only; their Spanish UI copy is placeholder and is not the approved Message_Catalog. Where a mockup and a requirement disagree on text, terminology, labels or behavior, the requirement wins.
 - A-12: The Spanish equivalents in Requirement 15, criterion 18 must also be added to the Banned_Wording_List (`scenario-comparison`) and the Prediction_Wording_List (`ai-evaluation-agent`) so that every banned-wording check covers both Locales; request to `comparison-agent` and `evaluation-agent`.
+- A-13: Requirement 18, criterion 3 needs display name, email and role per member in the `GET /projects/{projectId}/members` response. `geospatial-persistence` Requirement 22 currently returns only `userSub`, `addedBy` and `addedAt` and its criterion 11 returns no email. Request to `geo-agent` and `contracts-agent`: resolve name, email and role at read time (Cognito) without storing them. Until then, criteria 4 and 5 show `userSub` and "Role not available".
+- A-14: Under the D-06 matrix every Role holds `project.view`, `run.replay` and `comparison.view`, so the only tab hidden for non-Admins is "Members", plus the live run route for `simtj-player`. Read-only behavior inside "Plan (2D)" and "Compare" is enforced by each Feature_Module through the Permission_Check. Tab labels follow `design/screens/REVIEW.md`; final copy is in the Message_Catalog.
+- A-15: The Current_Role is read from the ID token for display. The server reads `cognito:groups` from the access token. Both are set by the same Pre_Token_Trigger call, so they hold the same value.
+- A-16: Requirement 19 needs an Allowlist_API in `geospatial-persistence` (list users with email, Role, enabled status and last sign-in when available; add user with email and one Role; change Role; disable with session revocation; enable) and a server-side refusal with a stable error for removing or demoting the last enabled Admin, plus the matching request and response Contracts and a Permission for user management in `data-contracts`. `geospatial-persistence` defines no such API yet. Request to `geo-agent` and `contracts-agent`; endpoint paths and error codes are taken from their specs when published.
+- A-17: The membership API of `geospatial-persistence` Requirement 22 must return `NOT_FOUND` for an email not on the Allowlist, so that Requirement 18, criterion 13 holds. Request to `geo-agent`.
+- A-18: `emailSandbox` is written into `config.json` at deploy time from `infrastructure-security`, set to `true` while Amazon SES is in the sandbox and `false` after production access is granted.
 
 ## Risks
 
-- R-01: In-memory tokens are lost on reload and across tabs, which can feel like frequent sign-outs. Mitigation: rely on the Cognito hosted UI session (A-02) and preserve the return path.
+- R-01: In-memory tokens are lost on reload and across tabs, which can feel like frequent sign-outs. Mitigation: rely on the Managed_Login session (A-02) and preserve the return path.
 - R-02: A domain-restricted tile key is still visible in the browser and can be scraped. Mitigation: provider-side referrer restriction and usage alerts.
 - R-03: Shared files under `apps/web/src/shared/` and `apps/web/src/app/` are a merge bottleneck for four feature agents. Mitigation: land the App_Event_Bus, Api_Client and Label_Bar slot early and change them through serialized PRs.
 - R-04: Contract changes in `packages/contracts` can break response validation at runtime. Mitigation: the Api_Client fails closed with `VALIDATION_ERROR` and the shell rebases after each contracts merge.
 - R-05: Silent refresh racing parallel requests can send expired tokens. Mitigation: single-flight refresh in Requirement 2, criterion 2.
 - R-06: Translation drift can weaken a truthfulness label, for example an `es-MX` edit that drops "no observada" or turns SIMULADO into wording that implies observed data. Mitigation: fixed approved values in Requirement 15, criterion 15, the exact-match label test of criterion 16, and es-MX review under A-09 for any change to the `labels` namespace.
+- R-07: A role changed on the Users_Page stays in the token for up to one access token lifetime (1 hour), so the shell can show stale permissions. Mitigation: the server re-checks every request, and Requirement 17, criteria 17 to 21 update the shell at the next refresh.
+- R-08: Feature_Modules may forget to call the Permission_Check and show controls the server refuses. Mitigation: server enforcement, and Requirement 17, criterion 23 shows the `FORBIDDEN` error with no success indicator.

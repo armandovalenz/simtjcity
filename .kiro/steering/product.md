@@ -76,20 +76,16 @@ modify source data.
 - Keyboard and screen-reader access to essential select/edit/save paths is a P0
   requirement, not a polish item.
 
-## Open product decisions
+## Product decisions
 
-Flagged rather than silently resolved. Pin these down before the geospatial and
-comparison work starts, because they change the scope of both.
+Resolved on 2026-10-31. The full register, D-01 to D-12, is in
+`docs/AIDLC_SPEC_MAP.md`.
 
-- **Study-area selection model.** `docs/ARCHITECTURE_V2.md` and
-  `docs/ARCHITECTURE.md` describe a user-drawn polygon with size caps;
-  `docs/REPOSITORY_AGENT_PLAYBOOK.md` and the Week-1 roadmap say a seeded Zona Río
-  fixture. Decide: arbitrary bounded polygon, or fixed curated area for MVP with
-  user-selectable sub-portions?
-- **Comparison metric set.** Partially implied, never fixed.
-  `docs/CONTRACT_EXAMPLES.md` uses `meanTravelTimeSeconds` as a finding and
-  `reduce_waiting_time` as a planning goal, so travel time and waiting time are
-  in. Remaining candidates from SUMO output: total delay, queue length,
-  throughput, stop count, transit ridership. The evaluation agent's contract
-  cannot be finalized until the list is closed.
-- **Identity provider.** Docs say "Cognito or equivalent." Pick one.
+- **Study-area selection (D-01):** a curated Zona Río fixture, with
+  user-selectable bounded sub-portions. Arbitrary polygons are post-MVP.
+- **Comparison metric set (D-02):** `meanTravelTimeSeconds`,
+  `meanWaitingTimeSeconds`, `totalDelaySeconds`, `throughputVehicles`,
+  `meanStopCount`.
+- **Identity provider (D-03):** Amazon Cognito, passwordless email one-time
+  code sent through Amazon SES. Admin-created users only; there is no self
+  sign-up. Roles and project membership are in `docs/ACCESS_CONTROL.md`.

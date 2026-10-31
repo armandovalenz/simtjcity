@@ -1,0 +1,9 @@
+{
+  "projectId": "10065376984971878444",
+  "screenId": "b9295f734e83444fbc8f3f34bf498fd8",
+  "title": "Screen 05 — Simulación en Curso: Flujo de Tráfico Animado (SimTJ City)",
+  "prompt": null,
+  "designSystem": null,
+  "retrievedAt": "2026-10-31",
+  "source": "stitch get_screen + download_file"
+}

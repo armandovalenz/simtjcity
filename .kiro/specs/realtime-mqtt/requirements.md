@@ -1,48 +1,240 @@
-# MQTT Streaming, Authorization and Replay Fallback — Requirements
+# Requirements Document
 
-**Spec:** `realtime-mqtt` · **Owner:** `realtime-agent` · **Primary code ownership:** `services/realtime and apps/web`
+## Introduction
 
-## Requirements conventions
-- Priority P0 = required for vertical demo; P1 = desired if time allows. Each requirement has explicit Given/When/Then criteria.
-- Do not substitute a static screenshot, fabricated SUMO outcome or mock AI response for a functional acceptance test.
-- Geographic data must use compliant OSM sourcing and attribution; preserve immutable upstream originals.
-- AI agents are runtime product features on Strands + AgentCore, distinct from Kiro development agents.
+`realtime-mqtt` delivers authenticated run progress from the simulation workflow to the browser over AWS IoT Core MQTT. It defines the topic scheme, the custom authorizer that limits each browser to the runs its user owns, the server-side publishers used by Lambda functions and the SUMO runner, and the browser client that validates, orders and displays events. MQTT carries status and bounded telemetry samples only; DynamoDB stays the authoritative run state and S3 holds full trajectories.
 
-## Functional requirements
+- **Owner:** `realtime-agent` (development agent).
+- **Owned paths (per `structure.md`):** `services/realtime/**`, `apps/web/src/features/realtime/**`.
+- **Consumes read-only:** `packages/contracts` (`RunEvent`, `TelemetrySample`, `Run`, `ErrorEnvelope`, `isNewerEvent`, run transition table, run lifecycle values, `MAX_MQTT_PAYLOAD_BYTES`, `MAX_TELEMETRY_VEHICLES`, `MAX_MESSAGE_LENGTH`); `apps/web/src/shared/` (App_Event_Bus, Api_Client, Client_Logger, Live_Region, Label_Bar slot, Auth_Module token access, Runtime_Config `iotEndpoint`); the Run_Api routes `GET /runs/{runId}` and `GET /runs/{runId}/results` from `simulation-lifecycle`; the IoT resources, authorizer registration and publish permissions in the Realtime_Stack from `infrastructure-security`.
+- **Depends on:** `simulation-lifecycle` (run states, event emission points, sequence scheme A-06 there), and transitively `data-contracts`, `infrastructure-security` and `web-shell-auth`.
+- **AI-DLC wave:** Wave 4 (`docs/AIDLC_SPEC_MAP.md`). **Exit gate G4:** authorized progress events are displayed for a real run, and stale sequences are ignored.
+- **Merge rule:** this spec owns no shared file. New App_Event_Bus event types, Runtime_Config fields, contract helpers and CDK resources are requested from `web-shell-agent`, `contracts-agent` and `infra-agent`, and merge through those owners' serialized PRs before the code that uses them.
 
-### REQ-REALTIME-MQTT-01 — Scoped MQTT connection (P0)
-Given authenticated user and a run, when subscribing via WSS, then IoT Core policy restricts project and run topic access.
+**Out of scope:**
 
-**Acceptance evidence:** automated test fixture or captured functional execution with explicit input and output.
+- The run state machine, run state transitions, the result manifest checks and the decision of when an event is emitted. These belong to `simulation-lifecycle`.
+- IoT Core resources, the authorizer resource registration, IAM roles and publish permissions in CDK. These belong to `infrastructure-security` (Realtime_Stack); this spec states what it needs.
+- 3D rendering, trajectory decoding and the `REPLAY` label. These belong to `3d-playback`.
+- Contract shapes of `RunEvent` and `TelemetrySample`. These belong to `data-contracts`.
+- Sign-in, token refresh and the Live_Region and Label_Bar components. These belong to `web-shell-auth`.
+- Server-side project ownership records. These belong to `geospatial-persistence`.
 
-### REQ-REALTIME-MQTT-02 — Progress schema (P0)
-Given a published event, when consumed, then schemaVersion, runId, eventId, sequence, occurredAt, stage, status and optional progressPercent are parsed.
+## Glossary
 
-**Acceptance evidence:** automated test fixture or captured functional execution with explicit input and output.
+- **Realtime_Service**: The code under `services/realtime`.
+- **Topic_Builder**: The Realtime_Service function `buildRunTopics(env, projectId, runId)` that returns the Events_Topic and Telemetry_Topic for one run (see A-01 for its final home).
+- **Events_Topic**: The MQTT topic `simtj/{env}/projects/{projectId}/runs/{runId}/events`, carrying `run.progress`, `run.stage`, `run.warning` and `run.completed` events.
+- **Telemetry_Topic**: The MQTT topic `simtj/{env}/projects/{projectId}/runs/{runId}/telemetry`, carrying `run.telemetry` events.
+- **Iot_Authorizer**: The Realtime_Service Lambda function registered as the AWS IoT Core custom authorizer for browser connections.
+- **Run_Event_Publisher**: The TypeScript publisher exported by the Realtime_Service for Lambda functions. It sends one `RunEvent` to the run's topic.
+- **Py_Run_Event_Publisher**: The Python publisher under `services/realtime/python/` used by the SUMO runner, with the same interface and behavior as the Run_Event_Publisher.
+- **Telemetry_Coalescer**: The Py_Run_Event_Publisher component that reduces raw per-step vehicle states to bounded `run.telemetry` events.
+- **Publish_Result**: The value a publisher returns: `{ ok: true, topic, eventId }` or `{ ok: false, error }` where `error` is an `ErrorEnvelope`.
+- **Realtime_Client**: The browser MQTT-over-WSS client in `apps/web/src/features/realtime/`.
+- **Run_Status_Reducer**: The pure function in `apps/web/src/features/realtime/` that folds a received event or an authoritative `Run` into the Displayed_State.
+- **Displayed_State**: The Realtime_Client view state for one run: `status`, `progressPercent`, `lastEventsSequence`, `lastTelemetrySequence`, `latestTelemetry`, `lastEventAt`.
+- **Lifecycle_Rank**: The order `CREATED` 0, `VALIDATING` 1, `QUEUED` 2, `PREPARING` 3, `RUNNING` 4, `FINALIZING` 5, and `SUCCEEDED`, `FAILED`, `CANCELLED` 6. Statuses of rank 6 are terminal.
+- **Run_Status_Panel**: The `realtime` Feature_Module view that shows the run's status, progress, warnings and connection state.
+- **Connection_Indicator**: The text element in the Run_Status_Panel that shows `Connected`, `Reconnecting` or `Offline`.
+- **Reconnect_Policy**: The Realtime_Client retry rule: exponential backoff with base 1 second, factor 2, cap 30 seconds, full jitter, at most 10 attempts.
+- **Live_Stale_Window**: 30 seconds without a valid event on the Events_Topic.
+- **Owner_Subject**: The `sub` claim of a validated Cognito access token (D-03).
+- **Run_Api**, **Lifecycle_Handlers**, **Sumo_Runner**: As defined in `simulation-lifecycle`.
+- **App_Event_Bus**, **Api_Client**, **Auth_Module**, **Client_Logger**, **Label_Bar**, **Live_Region**, **Runtime_Config**, **Feature_Module**: As defined in `web-shell-auth`.
+- **Realtime_Stack**, **Simulations_Table**: As defined in `infrastructure-security`.
+- **correlationId**: The request-scoped ID that links the API request, Step Functions execution, ECS task, MQTT events, logs and result manifest.
+- **run**, **result manifest**, **scenario version**, **baseline**, **candidate**: As defined in `.kiro/steering/glossary.md`.
 
-### REQ-REALTIME-MQTT-03 — Out of order events (P0)
-Given duplicate or reordered messages, when UI receives them, then ignore stale sequence numbers and never regress a terminal state.
+## Requirements
 
-**Acceptance evidence:** automated test fixture or captured functional execution with explicit input and output.
+### Requirement 1: Scoped MQTT connection (REQ-REALTIME-MQTT-01, P0)
 
-### REQ-REALTIME-MQTT-04 — Reconnect recovery (P0)
-Given websocket disconnection, when reconnecting, then fetch authoritative run status and persisted chunk manifest before showing resumed progress.
+**User Story:** As a project owner, I want my browser's MQTT connection limited to runs I own, so that nobody else can watch my runs and no browser can inject events.
 
-**Acceptance evidence:** automated test fixture or captured functional execution with explicit input and output.
+#### Acceptance Criteria
 
-### REQ-REALTIME-MQTT-05 — Bounded telemetry (P0)
-Given a running simulation, when reporting vehicles, then publish sampled/coalesced small summaries, not full per-frame city-wide trajectories.
+1. WHEN a browser opens an IoT Core WSS connection with a Cognito access token and a `runId`, THE Iot_Authorizer SHALL verify the token signature against the user pool JWKS and check `token_use` equals `access`, `client_id` equals the configured app client, `iss` equals the user pool issuer and `exp` is in the future.
+2. IF any token check in criterion 1 fails, or the token is absent, THEN THE Iot_Authorizer SHALL return `isAuthenticated: false` and no policy document.
+3. WHEN the token is valid, THE Iot_Authorizer SHALL read the `Run` item for `runId` from the Simulations_Table and allow the connection only when the run's owner equals the Owner_Subject.
+4. IF the `runId` does not exist or the run belongs to another Owner_Subject, THEN THE Iot_Authorizer SHALL return `isAuthenticated: false`, so that a missing run and a foreign run are indistinguishable to the caller.
+5. WHEN the Iot_Authorizer allows a connection, THE Iot_Authorizer SHALL return a policy that allows `iot:Connect` only on client IDs starting with `{Owner_Subject}-`, `iot:Subscribe` only on the two topic filters from the Topic_Builder for that run, and `iot:Receive` only on those two topics.
+6. THE Iot_Authorizer SHALL include an explicit `Deny` on `iot:Publish` and `iot:RetainPublish` for every resource in each policy it returns.
+7. WHEN the Iot_Authorizer allows a connection, THE Iot_Authorizer SHALL set `disconnectAfterInSeconds` to the smaller of the token's remaining lifetime in seconds and 86,400, and `refreshAfterInSeconds` to 300.
+8. THE Iot_Authorizer SHALL take the run ID from the connection parameters only as a lookup key, and SHALL derive ownership solely from the validated token and the Simulations_Table item.
+9. FOR ALL generated combinations of valid, expired, wrong-audience and malformed tokens with owned, foreign and missing runs, THE Iot_Authorizer SHALL allow exactly the combinations of a valid token with an owned run (property test with a local JWKS and a DynamoDB stub).
+10. WHEN a test client connected with an allowed policy publishes to its own Events_Topic, THE IoT Core broker SHALL reject the publish, and WHEN the test client subscribes to another run's topic, THE broker SHALL reject the subscription (integration test against the dev Environment).
+11. THE Iot_Authorizer SHALL return its response within 2,000 ms at p95, measured over at least 50 invocations in the dev Environment and recorded in `services/realtime/MEASUREMENTS.md`; AWS IoT Core times out authorizers at 5 seconds.
 
-**Acceptance evidence:** automated test fixture or captured functional execution with explicit input and output.
+### Requirement 2: Event validation at the browser boundary (REQ-REALTIME-MQTT-02, P0)
 
-### REQ-REALTIME-MQTT-06 — End-state consistency (P0)
-Given completion, when final results arrive, then UI transitions from live stream to verified S3 playback without claiming identical streams.
+**User Story:** As a project owner, I want every progress message checked before it reaches the screen, so that malformed or oversized messages cannot show me false status.
 
-**Acceptance evidence:** automated test fixture or captured functional execution with explicit input and output.
+#### Acceptance Criteria
 
-## Cross-cutting acceptance gates
-1. Authorization enforced server-side; no untrusted ownership IDs are sufficient proof of permission.
-2. Schema validation at every boundary; error payloads are stable and documented.
-3. Failed operations never falsely report success or silently overwrite existing scenario versions.
-4. Correlation ID and immutable provenance survive API → orchestration → S3 result lifecycle.
-5. Every demonstrated result is traceable to source artifacts and simulation inputs.
+1. IF a received message payload exceeds `MAX_MQTT_PAYLOAD_BYTES` (65,536) bytes, THEN THE Realtime_Client SHALL drop the message without parsing and log category `EVENT_TOO_LARGE`.
+2. WHEN the Realtime_Client receives a message within the size limit, THE Realtime_Client SHALL validate the parsed JSON against the `RunEvent` schema from `packages/contracts`, including `schemaVersion`, `eventId`, `runId`, `sequence`, `type`, `occurredAt`, `correlationId` and the member fields of its `type`.
+3. IF a message fails JSON parsing or `RunEvent` validation, THEN THE Realtime_Client SHALL drop the message, leave the Displayed_State unchanged and log category `EVENT_INVALID` with the topic and `runId` through the Client_Logger.
+4. IF a valid event's `runId` differs from the subscribed run, or a `run.telemetry` event arrives on the Events_Topic, or a non-telemetry event arrives on the Telemetry_Topic, THEN THE Realtime_Client SHALL drop the event and log category `EVENT_MISROUTED`.
+5. IF a valid event has a `schemaVersion` major version the Contracts_Package does not support, THEN THE Realtime_Client SHALL drop the event and log category `EVENT_SCHEMA_UNSUPPORTED`.
+6. FOR ALL generated byte strings and generated invalid `RunEvent` documents, THE Run_Status_Reducer combined with validation SHALL leave the Displayed_State unchanged (property test).
+
+### Requirement 3: Out-of-order and duplicate events (REQ-REALTIME-MQTT-03, P0)
+
+**User Story:** As a project owner, I want the run status to stay correct when MQTT duplicates or reorders messages, so that I never see a run go backward or come back to life.
+
+#### Acceptance Criteria
+
+1. WHEN a valid event arrives on the Events_Topic, THE Run_Status_Reducer SHALL apply the event only when `isNewerEvent(lastEventsSequence, event)` returns `true`, and SHALL set `lastEventsSequence` to the applied event's `sequence`.
+2. WHEN a valid event arrives on the Telemetry_Topic, THE Run_Status_Reducer SHALL apply the event only when `isNewerEvent(lastTelemetrySequence, event)` returns `true`, tracking the telemetry sequence separately from the events sequence.
+3. WHEN an event would set `status` to a value whose Lifecycle_Rank is lower than the displayed status's Lifecycle_Rank, THE Run_Status_Reducer SHALL keep the displayed status.
+4. WHILE the displayed status is terminal, THE Run_Status_Reducer SHALL ignore every `run.progress`, `run.stage` and `run.telemetry` event.
+5. FOR ALL generated event sets of one run and FOR ALL permutations and duplications of each set, THE Run_Status_Reducer SHALL produce the same final Displayed_State `status` and `progressPercent` as in-order delivery of the deduplicated set (property test, at least 200 generated cases).
+6. FOR ALL generated event sequences with arbitrary order and duplication, the Lifecycle_Rank of the displayed status after each applied event SHALL be greater than or equal to the rank before that event (property test).
+7. THE Run_Status_Reducer SHALL be a pure function with no I/O, so that criteria 5 and 6 run without a broker.
+
+### Requirement 4: Reconnect recovery (REQ-REALTIME-MQTT-04, P0)
+
+**User Story:** As a project owner, I want the progress view to resynchronize after a dropped connection, so that the status I see after reconnecting matches the stored run.
+
+#### Acceptance Criteria
+
+1. WHEN the WSS connection drops while the displayed status is not terminal, THE Realtime_Client SHALL retry the connection according to the Reconnect_Policy.
+2. FOR ALL generated attempt numbers from 1 to 10, the delay before attempt `n` SHALL be a value from 0 to `min(30, 2^(n-1))` seconds (property test over the Reconnect_Policy delay function with a seeded random source).
+3. WHEN a reconnection succeeds, THE Realtime_Client SHALL call `GET /runs/{runId}` through the Api_Client and fold the returned `Run` into the Displayed_State before showing any progress received on the new connection.
+4. WHEN the authoritative `Run` status is terminal, THE Run_Status_Reducer SHALL set the displayed status to the authoritative status, even when the displayed status was a different terminal status, and log category `REALTIME_STATE_CONFLICT` if they differed.
+5. WHEN the authoritative `Run` status is not terminal, THE Run_Status_Reducer SHALL set the displayed status to whichever of the displayed and authoritative statuses has the higher Lifecycle_Rank.
+6. WHEN the Run_Status_Panel first opens for a run, THE Realtime_Client SHALL call `GET /runs/{runId}` and fold the result into the Displayed_State before subscribing, so that a run that finished before the page opened is shown as finished.
+7. IF the `GET /runs/{runId}` call fails, THEN THE Run_Status_Panel SHALL show the Error_Presenter copy for the returned `ErrorEnvelope` with its `correlationId`, and SHALL withhold resumed progress until a later call succeeds.
+8. IF all 10 attempts of the Reconnect_Policy fail, THEN THE Realtime_Client SHALL stop retrying, set the Connection_Indicator to `Offline`, and show a "Reconnect" button that starts a new Reconnect_Policy cycle.
+9. WHILE the Connection_Indicator shows `Reconnecting` or `Offline`, THE Run_Status_Panel SHALL show the last displayed status with the text "Last known status, not live".
+
+### Requirement 5: Bounded telemetry (REQ-REALTIME-MQTT-05, P0)
+
+**User Story:** As a project owner, I want live vehicle samples kept small, so that the connection stays responsive and nobody mistakes the samples for the full trajectory record.
+
+#### Acceptance Criteria
+
+1. WHILE a run is `RUNNING`, THE Telemetry_Coalescer SHALL emit at most one `run.telemetry` event per run per 1 second of wall-clock time, keeping only the most recent vehicle states received within each interval.
+2. THE Telemetry_Coalescer SHALL include at most `MAX_TELEMETRY_VEHICLES` vehicles per event, selected by ascending SHA-256 of `vehicleId`, so that consecutive samples tend to show the same vehicles.
+3. FOR ALL generated raw vehicle state streams, every event the Telemetry_Coalescer emits SHALL contain at most `MAX_TELEMETRY_VEHICLES` vehicles, serialize to at most `MAX_MQTT_PAYLOAD_BYTES` bytes, and pass `RunEvent` validation (Hypothesis property test).
+4. THE Realtime_Service SHALL publish no trajectory chunk, result manifest or metrics file over MQTT; full trajectories reach the browser only from S3 through `3d-playback`.
+5. WHEN the Realtime_Client applies a `run.telemetry` event, THE Realtime_Client SHALL keep only that sample as `latestTelemetry`, discarding the previous sample, so that browser memory for telemetry stays at one sample per run.
+6. WHEN the Realtime_Client applies a `run.telemetry` event, THE Realtime_Client SHALL emit the sample on the App_Event_Bus event `realtime.telemetrySample` with `runId`, `simTimeSeconds` and the vehicle list.
+7. WHILE telemetry samples are displayed, THE Run_Status_Panel SHALL show the text "Showing {n} sampled vehicles. Full results are available after the run finishes."
+
+### Requirement 6: End-state consistency and handoff to REPLAY (REQ-REALTIME-MQTT-06, P0)
+
+**User Story:** As a project owner, I want the view to switch from live progress to replay of the verified stored results when a run ends, so that what I analyze is the validated output and not the live samples.
+
+#### Acceptance Criteria
+
+1. WHEN the Realtime_Client applies a `run.completed` event, THE Realtime_Client SHALL call `GET /runs/{runId}` and treat the run as finished only according to the returned `Run`.
+2. WHEN the returned `Run` has status `SUCCEEDED` and a `resultManifestS3Key`, THE Realtime_Client SHALL emit the App_Event_Bus event `realtime.replayReady` with `runId`, `projectId` and `correlationId`, unsubscribe from both topics and close the connection.
+3. WHEN the Realtime_Client emits `realtime.replayReady`, THE Run_Status_Panel SHALL show the text "Live progress ended. Replay uses the verified stored results, which can differ from the live samples."
+4. IF the returned `Run` has status `FAILED`, THEN THE Run_Status_Panel SHALL show "Run failed" with the user-facing copy for the `failureCategory` and the `correlationId`, and SHALL emit no `realtime.replayReady` event.
+5. IF the returned `Run` has status `CANCELLED`, THEN THE Run_Status_Panel SHALL show "Run cancelled" and SHALL emit no `realtime.replayReady` event.
+6. IF a `run.completed` event reports `SUCCEEDED` but the returned `Run` is not `SUCCEEDED`, THEN THE Realtime_Client SHALL display the returned status and log category `REALTIME_STATE_CONFLICT`.
+7. THE Run_Status_Panel SHALL describe progress, warnings and telemetry samples as simulation output in its copy, alongside the "SIMULATED" label that the Label_Bar shows for run views.
+
+### Requirement 7: Topic scheme (REQ-REALTIME-MQTT-07, P0)
+
+**User Story:** As a developer, I want one topic scheme built by one function, so that publishers, the authorizer and the browser always agree on where a run's events go.
+
+#### Acceptance Criteria
+
+1. THE Topic_Builder SHALL return `{ events: "simtj/{env}/projects/{projectId}/runs/{runId}/events", telemetry: "simtj/{env}/projects/{projectId}/runs/{runId}/telemetry" }`.
+2. IF `env` is not one of the Environment names defined by `infrastructure-security`, or `projectId` does not match `^prj-[a-z0-9-]{1,64}$`, or `runId` does not match `^run-[a-z0-9-]{1,64}$`, THEN THE Topic_Builder SHALL throw an error with code `TOPIC_ID_INVALID`, so that no topic can contain `/`, `+`, `#` or other characters outside the pattern.
+3. THE Topic_Builder SHALL produce topics of at most 256 UTF-8 bytes and at most 7 slash-separated levels, within the AWS IoT Core topic limits.
+4. THE Realtime_Service SHALL commit a fixture file `services/realtime/fixtures/topics.json` with input triples and expected topics, and the TypeScript and Python topic builders SHALL each pass every fixture.
+5. FOR ALL generated `(projectId, runId)` pairs that pass criterion 2, the topics for two different pairs SHALL differ (property test).
+6. THE Realtime_Service SHALL document the topic scheme and the allowed authorizer policy shape in `services/realtime/README.md` so that `infra-agent` can scope publish permissions to `simtj/{env}/projects/*/runs/*/events` and `.../telemetry`.
+
+### Requirement 8: Server-side publishers (REQ-REALTIME-MQTT-08, P0)
+
+**User Story:** As the simulation development agent, I want a TypeScript and a Python publisher with the same behavior, so that Lambda functions and the SUMO runner emit identical, validated events.
+
+#### Acceptance Criteria
+
+1. THE Run_Event_Publisher and THE Py_Run_Event_Publisher SHALL each expose `publish(event, { env, projectId })` returning a Publish_Result, and SHALL choose the Telemetry_Topic for `run.telemetry` events and the Events_Topic for every other type.
+2. WHEN `publish` is called, THE publisher SHALL validate the event against the `RunEvent` schema (Zod in TypeScript, the generated Pydantic model in Python) before any network call.
+3. IF validation fails, THEN THE publisher SHALL send nothing and return `ok: false` with code `EVENT_INVALID`, `retryable: false` and the event's `correlationId` when present.
+4. IF the serialized UTF-8 JSON exceeds `MAX_MQTT_PAYLOAD_BYTES`, THEN THE publisher SHALL send nothing and return `ok: false` with code `PAYLOAD_TOO_LARGE` and `retryable: false`.
+5. THE publishers SHALL publish with MQTT QoS 1 and the retain flag off.
+6. IF the IoT data-plane publish call fails with a throttling or 5xx error, THEN THE publisher SHALL retry at most 2 times with full-jitter backoff starting at 200 ms, and after the last failure return `ok: false` with code `PUBLISH_FAILED` and `retryable: true`.
+7. THE publishers SHALL return a Publish_Result for every failure without throwing, so that a publish failure never changes the run status; the authoritative status stays in the Simulations_Table.
+8. IF a publisher instance is asked to publish an event whose `sequence` is less than or equal to the last `sequence` it published for the same `runId` and topic, THEN THE publisher SHALL send nothing and return `ok: false` with code `EVENT_SEQUENCE_STALE` and `retryable: false`.
+9. FOR ALL fixtures in `packages/contracts/fixtures` for `RunEvent`, the TypeScript and Python publishers SHALL make the same accept or reject decision, choose the same topic and produce byte-identical payloads (cross-language test with a stubbed transport).
+10. THE publishers SHALL leave `sequence` assignment to the caller and SHALL publish the caller's `correlationId` unchanged.
+
+### Requirement 9: LIVE label and connection state (REQ-REALTIME-MQTT-09, P0)
+
+**User Story:** As a project owner, I want to see clearly when I am watching live progress and whether the connection is working, so that I never mistake stale or stored data for live data.
+
+#### Acceptance Criteria
+
+1. WHILE the connection is open, the displayed status is not terminal, and a valid Events_Topic event was applied within the Live_Stale_Window, THE Realtime_Client SHALL set the `LIVE` label in the Label_Bar slot through the App_Event_Bus.
+2. WHEN any condition in criterion 1 stops holding, THE Realtime_Client SHALL clear the `LIVE` label within 1 second.
+3. WHILE the connection is open and no valid Events_Topic event was applied within the Live_Stale_Window for a non-terminal run, THE Run_Status_Panel SHALL show "No live updates for 30 seconds".
+4. THE Connection_Indicator SHALL show the text `Connected`, `Reconnecting (attempt {n} of 10)` or `Offline`, and SHALL convey state by text, with any color or icon only as a supplement.
+5. THE Realtime_Client SHALL never set the `REPLAY` label; `3d-playback` sets the `REPLAY` label after `realtime.replayReady`.
+6. FOR ALL generated timelines of connection changes, event arrivals and terminal transitions, the `LIVE` label SHALL be set only at instants where criterion 1 holds (property test over a fake clock).
+
+### Requirement 10: Accessible status announcements (REQ-REALTIME-MQTT-10, P1)
+
+**User Story:** As a screen-reader user, I want run stage changes announced without a flood of messages, so that I can follow a run without watching the screen.
+
+#### Acceptance Criteria
+
+1. WHEN the displayed status changes, THE Run_Status_Panel SHALL announce "Run status: {status in plain words}" through the Live_Region with polite priority.
+2. THE Run_Status_Panel SHALL announce at most one non-terminal message per 5 seconds, and WHEN several changes occur inside one 5-second window, SHALL announce only the latest one at the end of the window.
+3. WHEN the displayed status becomes terminal, THE Run_Status_Panel SHALL announce the terminal status immediately, bypassing the rate limit in criterion 2.
+4. THE Run_Status_Panel SHALL announce progress percentage only when `progressPercent` first reaches 25, 50 and 75.
+5. WHEN the Connection_Indicator changes to `Reconnecting` or `Offline`, THE Run_Status_Panel SHALL announce the new connection state, subject to the rate limit in criterion 2.
+6. THE Run_Status_Panel SHALL expose status, progress and connection state as text reachable by keyboard focus order, and SHALL pass `axe-core` with zero violations of impact `serious` or `critical` in a component test.
+7. FOR ALL generated bursts of status changes over a fake clock, the number of non-terminal announcements in any 5-second window SHALL be at most 1 (property test).
+
+### Requirement 11: Token expiry during a connection (REQ-REALTIME-MQTT-11, P0)
+
+**User Story:** As a project owner, I want long runs to keep streaming after my access token is refreshed, so that I do not lose progress mid-run.
+
+#### Acceptance Criteria
+
+1. WHEN IoT Core disconnects the client at `disconnectAfterInSeconds`, THE Realtime_Client SHALL reconnect using the current access token from the Auth_Module, following Requirement 4.
+2. WHEN the Auth_Module completes a token refresh while the connection is open, THE Realtime_Client SHALL reconnect with the new token before the old token's `exp`, and SHALL resynchronize through `GET /runs/{runId}` per Requirement 4 criterion 3.
+3. IF the Auth_Module reports that the session ended, THEN THE Realtime_Client SHALL close the connection, stop the Reconnect_Policy, clear the `LIVE` label and set the Connection_Indicator to `Offline`.
+4. THE Realtime_Client SHALL pass the access token only as a WSS connection parameter and SHALL keep the token out of URLs written to logs, the App_Event_Bus and browser storage.
+5. WHEN the client ID is generated, THE Realtime_Client SHALL use `{Owner_Subject}-{random 16 hex characters}`, so that it matches the Iot_Authorizer connect rule and two tabs do not disconnect each other.
+
+### Requirement 12: Sanitized logging and correlation (REQ-REALTIME-MQTT-12, P0)
+
+**User Story:** As an operator, I want realtime logs that let me trace a run without exposing tokens or personal data, so that I can debug delivery safely.
+
+#### Acceptance Criteria
+
+1. THE Iot_Authorizer SHALL log one structured line per invocation with `runId`, `projectId` when known, decision `ALLOW` or `DENY`, a reason code (`TOKEN_INVALID`, `TOKEN_EXPIRED`, `RUN_NOT_FOUND_OR_FOREIGN`, `ALLOWED`) and `durationMs`.
+2. THE Iot_Authorizer SHALL log no token, token fragment, email address or raw Owner_Subject, and SHALL log the first 12 hex characters of the SHA-256 of the Owner_Subject when a user reference is needed.
+3. THE publishers SHALL log, for each failed publish, `runId`, `eventId`, `type`, `sequence`, `correlationId`, the error code and `durationMs`, and SHALL log no event payload body.
+4. THE Realtime_Client SHALL log through the Client_Logger only category, `runId`, `eventId`, `sequence` and `correlationId`, and no token or message body.
+5. FOR ALL generated log calls carrying a JWT-shaped string, an email address or a full Owner_Subject in their input, the emitted log lines SHALL contain none of those values (property test over the log sanitizer).
+6. THE Realtime_Service SHALL return the caller's `correlationId` in every Publish_Result error, so that publish failures can be traced from API to Step Functions to ECS to S3.
+
+## Assumptions and open decisions
+
+- **A-01 Topic_Builder home.** The browser cannot import from `services/realtime`. This spec defines the scheme and fixtures; it requests `contracts-agent` to host `buildRunTopics` in `packages/contracts` (TypeScript and Python) so all three callers share one implementation. Until merged, the Realtime_Service and the Realtime_Client each implement it against `services/realtime/fixtures/topics.json`.
+- **A-02 Environment name in the browser.** Runtime_Config lists `iotEndpoint` but no Environment name, which the topic needs. This spec requests `web-shell-agent` to add `envName` to Runtime_Config.
+- **A-03 New codes.** `EVENT_INVALID`, `PAYLOAD_TOO_LARGE`, `PUBLISH_FAILED`, `EVENT_SEQUENCE_STALE` and `TOPIC_ID_INVALID` must be added to the contracts error code enum, and the App_Event_Bus event types `realtime.telemetrySample` and `realtime.replayReady` and the Label_Bar slot value `LIVE` must exist in the shared event map.
+- **A-04 One connection per watched run.** The Iot_Authorizer scopes a connection to one `runId`, keeping each policy small and exact. Watching a second run opens a second connection. Confirm this suits the comparison flow, which shows completed runs only.
+- **A-05 Python publisher packaging.** Answers `simulation-lifecycle` A-05: the Py_Run_Event_Publisher ships from `services/realtime/python/` as a uv workspace package that the Sumo_Runner image installs, and publishes through the IoT data-plane HTTPS API with the SUMO task role. No relay Lambda is used.
+- **A-06 Sequence scheme.** This spec relies on the `simulation-lifecycle` A-06 scheme (stage ordinal × 1,000,000 plus a per-stage counter), so terminal events always carry the highest `sequence`. Requirement 3 criterion 5 depends on that property.
+- **A-07 Event cadence.** The Live_Stale_Window of 30 seconds assumes `simulation-lifecycle` publishes `run.progress` at least every 10 seconds while `RUNNING`. If not, the `LIVE` label will flicker during quiet periods.
+- **A-08 Authorizer token transport.** The access token travels as a WSS query parameter because browsers cannot set WebSocket headers. `infra-agent` registers the authorizer with signing disabled; the token's own signature is the proof.
+- **A-09 Telemetry subset rule.** Selecting vehicles by hash of `vehicleId` is a proposal. It is deterministic but not spatially representative.
+
+## Risks
+
+- **R-01 Authorizer latency and cold starts.** The authorizer reads DynamoDB and the JWKS on each connect. Cache the JWKS in memory; if p95 exceeds 2,000 ms, connections fail. Measure before G4.
+- **R-02 IoT policy refresh.** Ownership is checked at connect and every `refreshAfterInSeconds`. A run deleted mid-connection stays readable for up to 300 seconds.
+- **R-03 Clock skew.** `occurredAt` from Lambda and Fargate can disagree; ordering uses `sequence` only, never timestamps.
+- **R-04 MQTT instability during the demo.** The roadmap's Week 3 kill criterion keeps authenticated progress and S3 replay. Telemetry is the first feature to disable if instability appears.
+- **R-05 Cost of telemetry.** One message per second per run is cheap at MVP scale, but the cost per run must be measured and recorded, not assumed.

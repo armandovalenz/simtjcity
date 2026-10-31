@@ -1,0 +1,794 @@
+<!DOCTYPE html><html lang="es"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<meta content="web_dashboard" name="shell-type">
+<title>SimTJ City · Ejecución de Simulación</title>
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&amp;family=Google+Sans:wght@400;500;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "google-blue": "#1a73e8",
+            "google-blue-hover": "#1557b0",
+            "google-green": "#137333",
+            "google-green-bg": "#e6f4ea",
+            "google-red": "#d93025",
+            "google-red-bg": "#fce8e6",
+            "google-border": "#dadce0",
+            "google-text-main": "#202124",
+            "google-text-sub": "#5f6368",
+            "google-bg-gray": "#f8f9fa",
+            "google-active-chip": "#e8f0fe"
+          },
+          fontFamily: {
+            sans: ['"Google Sans"', 'Roboto', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Arial', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+            roboto: ['Roboto', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+<style>
+    @layer base {
+      html, body {
+        margin: 0;
+        padding: 0;
+        background-color: #f8f9fa;
+        color: #202124;
+        font-family: "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      }
+    }
+    .osm-halo {
+      paint-order: stroke fill;
+      stroke: #ffffff;
+      stroke-width: 3px;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .osm-halo-water {
+      paint-order: stroke fill;
+      stroke: #aad3df;
+      stroke-width: 2.5px;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #dadce0;
+      border-radius: 3px;
+    }
+
+    /* ================= Traffic Dynamic Flow Animations ================= */
+    @keyframes trafficFlowFast {
+      from {
+        stroke-dashoffset: 0;
+      }
+      to {
+        stroke-dashoffset: -48px;
+      }
+    }
+
+    @keyframes trafficFlowMed {
+      from {
+        stroke-dashoffset: 0;
+      }
+      to {
+        stroke-dashoffset: -40px;
+      }
+    }
+
+    @keyframes trafficFlowSlow {
+      from {
+        stroke-dashoffset: 0;
+      }
+      to {
+        stroke-dashoffset: -32px;
+      }
+    }
+
+    @keyframes trafficFlowBottleneck {
+      0% {
+        stroke-dashoffset: 0;
+        opacity: 0.9;
+      }
+      50% {
+        opacity: 1;
+      }
+      100% {
+        stroke-dashoffset: -24px;
+        opacity: 0.9;
+      }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% {
+        opacity: 0.35;
+        stroke-width: 7px;
+      }
+      50% {
+        opacity: 0.75;
+        stroke-width: 9.5px;
+      }
+    }
+
+    /* Active Animation Classes */
+    .traffic-flow-fast {
+      stroke-dasharray: 10 8;
+      animation: trafficFlowFast 1.2s linear infinite;
+    }
+
+    .traffic-flow-med {
+      stroke-dasharray: 8 7;
+      animation: trafficFlowMed 2.5s linear infinite;
+    }
+
+    .traffic-flow-slow {
+      stroke-dasharray: 6 5;
+      animation: trafficFlowSlow 4.5s linear infinite;
+    }
+
+    .traffic-bottleneck-pulse {
+      stroke-dasharray: 5 4;
+      animation: trafficFlowBottleneck 5.5s linear infinite;
+    }
+
+    .traffic-bottleneck-glow {
+      animation: pulseGlow 1.8s ease-in-out infinite;
+    }
+
+    .traffic-chevron-fast {
+      stroke-dasharray: 4 14;
+      animation: trafficFlowFast 1.2s linear infinite;
+    }
+
+    .traffic-chevron-med {
+      stroke-dasharray: 4 16;
+      animation: trafficFlowMed 2.5s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-[#f8f9fa] text-[#202124] antialiased flex flex-col min-h-screen">
+<!-- TOP HEADER (Google Cloud Console Product Bar) -->
+<header class="fixed top-0 left-0 right-0 h-12 bg-white border-b border-[#dadce0] z-50 flex items-center justify-between px-3 md:px-4">
+<!-- Left: Hamburger, SimTJ Brand, Project Selector -->
+<div class="flex items-center gap-3">
+<button class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#f1f3f4] text-[#5f6368] transition-colors" title="Menú principal" type="button">
+<span class="material-symbols-outlined text-[20px]">menu</span>
+</button>
+<a class="flex items-center gap-1.5 focus:outline-none" href="#">
+<div class="w-6 h-6 rounded flex items-center justify-center bg-[#1a73e8] text-white">
+<span class="material-symbols-outlined text-[16px]">location_city</span>
+</div>
+<div class="flex items-baseline gap-1">
+<span class="font-bold text-[17px] tracking-tight text-[#202124]">SimTJ</span>
+<span class="text-[17px] font-normal text-[#5f6368]">City</span>
+</div>
+</a>
+<!-- Project Selector Dropdown -->
+<div class="hidden sm:flex items-center ml-2">
+<button class="h-8 px-2.5 rounded-md hover:bg-[#f1f3f4] border border-transparent hover:border-[#dadce0] flex items-center gap-2 text-left transition-colors" type="button">
+<span class="material-symbols-outlined text-[17px] text-[#5f6368]">folder_open</span>
+<div class="flex flex-col leading-none">
+<span class="text-[13px] font-medium text-[#202124]">Corredor Zona Río–Vía Rápida</span>
+</div>
+<span class="material-symbols-outlined text-[16px] text-[#5f6368]">arrow_drop_down</span>
+</button>
+</div>
+</div>
+<!-- Center: Search Bar -->
+<div class="hidden md:flex flex-1 max-w-xl mx-4">
+<div class="relative w-full">
+<div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#5f6368]">
+<span class="material-symbols-outlined text-[18px]">search</span>
+</div>
+<input class="w-full h-8 pl-9 pr-8 bg-[#f1f3f4] hover:bg-[#e8eaed] focus:bg-white text-[13px] text-[#202124] rounded-md border border-transparent focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8] outline-none transition-colors" placeholder="Buscar recursos, escenarios, tramos viales, nodos..." type="text">
+<div class="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none">
+<kbd class="text-[10px] text-[#5f6368] font-mono bg-white px-1.5 py-0.5 rounded border border-[#dadce0]">/</kbd>
+</div>
+</div>
+</div>
+<!-- Right Utility Icons & Profile -->
+<div class="flex items-center gap-1">
+<button class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#f1f3f4] text-[#5f6368]" title="Activar consola">
+<span class="material-symbols-outlined text-[19px]">terminal</span>
+</button>
+<button class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#f1f3f4] text-[#5f6368]" title="Ayuda y documentación">
+<span class="material-symbols-outlined text-[19px]">help_outline</span>
+</button>
+<button class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#f1f3f4] text-[#5f6368] relative" title="Notificaciones">
+<span class="material-symbols-outlined text-[19px]">notifications</span>
+<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#1a73e8]"></span>
+</button>
+<button class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#f1f3f4] text-[#5f6368]" title="Ajustes">
+<span class="material-symbols-outlined text-[19px]">settings</span>
+</button>
+<div class="ml-1 pl-1 border-l border-[#dadce0] flex items-center">
+<div class="w-7 h-7 rounded-full bg-[#1a73e8] text-white flex items-center justify-center font-medium text-[11px] shadow-sm cursor-pointer" title="Usuario Catastro Tijuana">
+          TJ
+        </div>
+</div>
+</div>
+</header>
+<!-- SUB-HEADER: Context Bar & Material Tabs -->
+<div class="fixed top-12 left-0 right-0 bg-white border-b border-[#dadce0] z-40">
+<div class="px-4 md:px-6 pt-2 pb-0 flex flex-col md:flex-row md:items-center justify-between gap-2">
+<!-- Breadcrumb + Title -->
+<div>
+<div class="flex items-center gap-1.5 text-[12px] text-[#5f6368] mb-0.5">
+<span class="">Catastro y Movilidad Tijuana</span>
+<span class="text-[10px] text-[#80868b]">&gt;</span>
+<span class="">Red Vial Municipal</span>
+<span class="text-[10px] text-[#80868b]">&gt;</span>
+<span class="text-[#202124] font-medium">Zona Río (Polígono 01)</span>
+</div>
+<div class="flex items-center gap-3">
+<h1 class="text-[18px] md:text-[20px] font-medium text-[#202124] flex items-center gap-2">
+<span class="">Gemelo Digital y Modelación Micro-Vial</span>
+<span class="text-[11px] font-mono font-medium px-2 py-0.5 rounded bg-[#e8f0fe] text-[#1a73e8] border border-[#aecbfa]">
+              SUMO 1.21.0
+            </span>
+</h1>
+</div>
+</div>
+<!-- Quick Action Buttons -->
+<div class="flex items-center gap-2 pb-2 md:pb-0">
+<button class="h-8 px-3 rounded text-[13px] font-medium border border-[#dadce0] bg-white hover:bg-[#f8f9fa] text-[#3c4043] flex items-center gap-1.5 shadow-none transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px] text-[#5f6368]">refresh</span>
+<span class="">Sincronizar red</span>
+</button>
+<button class="h-8 px-3.5 rounded text-[13px] font-medium bg-[#1a73e8] hover:bg-[#1557b0] text-white flex items-center gap-1.5 shadow-none transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">play_arrow</span>
+<span class="">Simular propuesta</span>
+</button>
+</div>
+</div>
+<!-- Google Cloud Horizontal Material Tabs -->
+<div class="px-4 md:px-6 flex items-center gap-1 overflow-x-auto text-[13px] font-medium">
+<a class="py-2.5 px-3 border-b-2 border-transparent hover:border-[#dadce0] text-[#5f6368] hover:text-[#202124] transition-colors flex items-center gap-1.5 whitespace-nowrap" href="#">
+<span class="material-symbols-outlined text-[18px]">dashboard</span>
+<span class="">Resumen</span>
+</a>
+<a class="py-2.5 px-3 border-b-2 border-transparent hover:border-[#dadce0] text-[#5f6368] hover:text-[#202124] transition-colors flex items-center gap-1.5 whitespace-nowrap" href="#">
+<span class="material-symbols-outlined text-[18px]">map</span>
+<span class="">Plan (2D)</span>
+</a>
+<a class="py-2.5 px-3 border-b-2 border-[#1a73e8] text-[#1a73e8] font-medium flex items-center gap-1.5 whitespace-nowrap" href="#">
+<span class="material-symbols-outlined text-[18px]">play_circle</span>
+<span class="">Simulación Activa</span>
+</a>
+<a class="py-2.5 px-3 border-b-2 border-transparent hover:border-[#dadce0] text-[#5f6368] hover:text-[#202124] transition-colors flex items-center gap-1.5 whitespace-nowrap" href="#">
+<span class="material-symbols-outlined text-[18px]">view_in_ar</span>
+<span class="">Simular (3D)</span>
+</a>
+<a class="py-2.5 px-3 border-b-2 border-transparent hover:border-[#dadce0] text-[#5f6368] hover:text-[#202124] transition-colors flex items-center gap-1.5 whitespace-nowrap" href="#">
+<span class="material-symbols-outlined text-[18px]">compare_arrows</span>
+<span class="">Comparar</span>
+</a>
+<a class="py-2.5 px-3 border-b-2 border-transparent hover:border-[#dadce0] text-[#5f6368] hover:text-[#202124] transition-colors flex items-center gap-1.5 whitespace-nowrap" href="#">
+<span class="material-symbols-outlined text-[18px]">schema</span>
+<span class="">Escenarios</span>
+</a>
+</div>
+</div>
+<!-- MAIN VIEWPORT CONTAINER -->
+<main class="mt-[105px] flex-1 w-full max-w-[1720px] mx-auto p-4 md:p-6 flex flex-col gap-5">
+<div class="flex flex-col w-full">
+<!-- Interactive Viewport Backdrop & Simulation Layout -->
+<div class="relative w-full rounded-xl bg-white border border-[#dadce0] shadow-sm overflow-hidden flex flex-col xl:flex-row gap-0">
+<!-- LEFT PANE: High-clarity 2D Schematic Map of Zona Río Corridor (Based directly on Screen 03) -->
+<div class="relative flex-1 min-h-[580px] xl:min-h-[760px] bg-[#f8f9fa] overflow-hidden flex flex-col justify-between p-4 select-none">
+<!-- SVG Vector Cartography: Zona Río Corridor, Canalization, Bridges, Roundabouts & Transit Flows -->
+<div class="absolute inset-0 pointer-events-none">
+<svg class="w-full h-full" preserveAspectRatio="xMidYMid slice" viewBox="0 0 960 760" xmlns="http://www.w3.org/2000/svg"><defs>
+<!-- Urban block hatch -->
+<pattern height="40" id="urban-grid" patternUnits="userSpaceOnUse" width="40">
+<rect fill="#f8fafc" height="40" width="40"></rect>
+<path d="M 40 0 L 0 0 0 40" fill="none" stroke="#e9eef5" stroke-width="0.8"></path>
+</pattern>
+<filter height="140%" id="glow" width="140%" x="-20%" y="-20%">
+<feGaussianBlur result="blur" stdDeviation="3"></feGaussianBlur>
+<feComposite in="SourceGraphic" in2="blur" operator="over"></feComposite>
+</filter>
+</defs>
+<!-- Background Base -->
+<rect fill="url(#urban-grid)" height="100%" width="100%"></rect>
+<!-- URBAN BLOCKS & CULTURAL ZONES -->
+<!-- Zona Centro / Norte -->
+<rect fill="#ebeef2" height="200" rx="4" stroke="#dfe3e8" stroke-width="1" width="140" x="20" y="40"></rect>
+<text fill="#70757a" font-family="'Google Sans', Roboto, sans-serif" font-size="11" font-weight="600" x="35" y="65">ZONA CENTRO</text>
+<!-- SECUNDARY & TERTIARY STREET NETWORK (Retícula Urbana Zona Río) -->
+<g opacity="0.95" stroke="#e2e8f0" stroke-linecap="round" stroke-width="4">
+<line x1="80" x2="80" y1="310" y2="500"></line>
+<line x1="140" x2="140" y1="320" y2="490"></line>
+<line x1="240" x2="240" y1="340" y2="520"></line>
+<line x1="290" x2="290" y1="350" y2="530"></line>
+<line x1="340" x2="340" y1="360" y2="550"></line>
+<line x1="450" x2="450" y1="385" y2="580"></line>
+<line x1="500" x2="500" y1="395" y2="595"></line>
+<line x1="560" x2="560" y1="410" y2="610"></line>
+<line x1="670" x2="670" y1="435" y2="650"></line>
+<line x1="730" x2="730" y1="448" y2="680"></line>
+<line x1="800" x2="800" y1="465" y2="710"></line>
+<line x1="870" x2="870" y1="485" y2="730"></line>
+<line x1="120" x2="120" y1="160" y2="250"></line>
+<line x1="200" x2="200" y1="180" y2="265"></line>
+<line x1="320" x2="320" y1="200" y2="285"></line>
+<line x1="460" x2="460" y1="250" y2="360"></line>
+<line x1="620" x2="620" y1="310" y2="410"></line>
+<line x1="720" x2="720" y1="350" y2="450"></line>
+<line x1="830" x2="830" y1="380" y2="500"></line>
+<path d="M 0,340 L 220,345 L 500,430 L 760,520 L 960,620" fill="none" stroke="#e2e8f0" stroke-width="4"></path>
+<path d="M 0,420 L 210,420 L 420,470 L 700,560 L 960,670" fill="none" stroke="#e2e8f0" stroke-width="4"></path>
+<path d="M 0,510 L 240,520 L 520,610 L 780,710 L 960,780" fill="none" stroke="#e2e8f0" stroke-width="3.5"></path>
+</g>
+<!-- Urban Street Names -->
+<g fill="#94a3b8" font-family="'Google Sans', Roboto, sans-serif" font-size="7.5" font-weight="500">
+<text transform="rotate(16, 243, 375)" x="243" y="375">C. Erasmo Castellanos</text>
+<text transform="rotate(18, 453, 415)" x="453" y="415">C. Diego Rivera</text>
+<text transform="rotate(18, 563, 440)" x="563" y="440">C. José María Velasco</text>
+<text transform="rotate(18, 673, 468)" x="673" y="468">C. Antonio Caso</text>
+<text transform="rotate(16, 343, 410)" x="343" y="410">C. Javier Mina</text>
+</g>
+<!-- CECUT Sphere & Esplanade -->
+<g transform="translate(340, 440)">
+<rect fill="#fef7e0" height="60" rx="6" stroke="#f9ab00" stroke-dasharray="2,2" stroke-width="1.5" width="70" x="-35" y="-30"></rect>
+<circle cx="0" cy="0" fill="#fbbc04" opacity="0.3" r="18" stroke="#e37400" stroke-width="1.5"></circle>
+<circle cx="0" cy="0" fill="#e37400" r="6"></circle>
+<text fill="#92400e" font-family="'Google Sans', Roboto, sans-serif" font-size="10" font-weight="600" x="-26" y="24">CECUT Bola</text>
+</g>
+<!-- Plaza Río Tijuana Commercial Zone -->
+<rect fill="#e8f0fe" height="90" rx="6" stroke="#aecbfa" stroke-width="1.5" width="160" x="420" y="470"></rect>
+<text fill="#1a73e8" font-family="'Google Sans', Roboto, sans-serif" font-size="11" font-weight="600" x="435" y="495">Plaza Río Tijuana</text>
+<text fill="#5f6368" font-family="'Google Sans', Roboto, sans-serif" font-size="9" x="435" y="512">Centro Comercial &amp; Estacionamientos</text>
+<!-- Palacio Municipal Tijuana -->
+<rect fill="#e6f4ea" height="80" rx="6" stroke="#a8dab5" stroke-width="1.5" width="140" x="620" y="530"></rect>
+<text fill="#137333" font-family="'Google Sans', Roboto, sans-serif" font-size="11" font-weight="600" x="635" y="555">Palacio Municipal</text>
+<text fill="#5f6368" font-family="'Google Sans', Roboto, sans-serif" font-size="9" x="635" y="572">Gobierno de Tijuana</text>
+<!-- CANALIZACIÓN DEL RÍO TIJUANA -->
+<path d="M 0,260 L 280,310 L 640,430 L 960,560" fill="none" stroke="#aad3df" stroke-linecap="round" stroke-width="38"></path>
+<path d="M 0,241 L 280,291 L 640,411 L 960,541" fill="none" stroke="#8ec1d1" stroke-width="2"></path>
+<path d="M 0,279 L 280,329 L 640,449 L 960,579" fill="none" stroke="#8ec1d1" stroke-width="2"></path>
+<text fill="#467888" font-family="'Google Sans', Roboto, sans-serif" font-size="11" font-weight="600" transform="rotate(18, 520, 400)" x="520" y="400">CANAL DEL RÍO TIJUANA</text>
+<!-- BASE ARTERIAL ROADS (Corredores viales base) -->
+<!-- Vía Rápida Poniente -->
+<path d="M 0,298 L 280,348 L 640,468 L 960,598" fill="none" stroke="#cbd5e1" stroke-linecap="round" stroke-width="15"></path>
+<path d="M 0,298 L 280,348 L 640,468 L 960,598" fill="none" stroke="#ffffff" stroke-linecap="round" stroke-width="11"></path>
+<text fill="#5f6368" font-family="'Google Sans', Roboto, sans-serif" font-size="9" font-weight="500" transform="rotate(10, 210, 360)" x="210" y="360">Vía Rápida Poniente</text>
+<!-- Vía Rápida Oriente -->
+<path d="M 0,222 L 280,272 L 640,392 L 960,522" fill="none" stroke="#cbd5e1" stroke-linecap="round" stroke-width="15"></path>
+<path d="M 0,222 L 280,272 L 640,392 L 960,522" fill="none" stroke="#ffffff" stroke-linecap="round" stroke-width="11"></path>
+<text fill="#5f6368" font-family="'Google Sans', Roboto, sans-serif" font-size="9" font-weight="500" transform="rotate(10, 230, 260)" x="230" y="260">Vía Rápida Oriente</text>
+<!-- Paseo de los Héroes -->
+<path d="M 0,380 L 200,380 L 400,430 L 680,510 L 960,610" fill="none" stroke="#cbd5e1" stroke-linecap="round" stroke-width="22"></path>
+<path d="M 0,380 L 200,380 L 400,430 L 680,510 L 960,610" fill="none" stroke="#ffffff" stroke-linecap="round" stroke-width="18"></path>
+<text fill="#5f6368" font-family="'Google Sans', Roboto, sans-serif" font-size="10" font-weight="600" x="110" y="375">Paseo de los Héroes</text>
+<!-- Blvd. Sánchez Taboada -->
+<path d="M 0,460 L 220,470 L 500,560 L 760,660 L 960,730" fill="none" stroke="#e0e3e8" stroke-linecap="round" stroke-width="16"></path>
+<path d="M 0,460 L 220,470 L 500,560 L 760,660 L 960,730" fill="none" stroke="#ffffff" stroke-linecap="round" stroke-width="12"></path>
+<text fill="#80868b" font-family="'Google Sans', Roboto, sans-serif" font-size="9" font-weight="500" x="240" y="500">Blvd. Sánchez Taboada</text>
+<!-- PUENTES VEHICULARES -->
+<line stroke="#5f6368" stroke-linecap="square" stroke-width="8" x1="390" x2="390" y1="260" y2="390"></line>
+<line stroke="#f1f3f4" stroke-linecap="square" stroke-width="5" x1="390" x2="390" y1="260" y2="390"></line>
+<rect fill="#ffffff" height="17" rx="3" stroke="#dadce0" stroke-width="1" width="90" x="345" y="240"></rect>
+<text fill="#202124" font-family="'Google Sans', Roboto, sans-serif" font-size="9" font-weight="500" x="350" y="252">Puente Cuauhtémoc</text>
+<line stroke="#5f6368" stroke-linecap="square" stroke-width="8" x1="560" x2="560" y1="340" y2="470"></line>
+<line stroke="#f1f3f4" stroke-linecap="square" stroke-width="5" x1="560" x2="560" y1="340" y2="470"></line>
+<rect fill="#ffffff" height="17" rx="3" stroke="#dadce0" stroke-width="1" width="102" x="510" y="320"></rect>
+<text fill="#202124" font-family="'Google Sans', Roboto, sans-serif" font-size="9" font-weight="500" x="515" y="332">Puente Independencia</text>
+<!-- ================= GOOGLE MAPS TRAFFIC FLOW LAYERS WITH DYNAMIC ANIMATIONS ================= -->
+<!-- Traffic Stroke Group: clean, continuous, solid strokes with animated flow micro-segments and direction chevrons -->
+<g stroke-linecap="round" stroke-linejoin="round">
+<!-- 1. VÍA RÁPIDA PONIENTE (Fluido a moderado y cuello de botella en desvío) -->
+<!-- Base solid underlayers -->
+<path d="M 0,298 L 220,337" fill="none" opacity="0.45" stroke="#0F9D58" stroke-width="6"></path>
+<path class="traffic-flow-fast" d="M 0,298 L 220,337" fill="none" stroke="#137333" stroke-width="4.5"></path>
+<path class="traffic-chevron-fast" d="M 0,298 L 220,337" fill="none" stroke="#80e8ab" stroke-width="2.5"></path>
+<path d="M 220,337 L 380,366" fill="none" opacity="0.45" stroke="#F9AB00" stroke-width="6"></path>
+<path class="traffic-flow-med" d="M 220,337 L 380,366" fill="none" stroke="#e37400" stroke-width="4.5"></path>
+<path class="traffic-chevron-med" d="M 220,337 L 380,366" fill="none" stroke="#ffe082" stroke-width="2.5"></path>
+<path d="M 380,366 L 500,410" fill="none" opacity="0.45" stroke="#D93025" stroke-width="6"></path>
+<path class="traffic-flow-slow" d="M 380,366 L 500,410" fill="none" stroke="#b31412" stroke-width="5"></path>
+<path class="traffic-chevron-med" d="M 380,366 L 500,410" fill="none" stroke="#ff8a80" stroke-width="3"></path>
+<path d="M 500,410 L 720,498" fill="none" opacity="0.45" stroke="#0F9D58" stroke-width="6"></path>
+<path class="traffic-flow-fast" d="M 500,410 L 720,498" fill="none" stroke="#137333" stroke-width="4.5"></path>
+<path class="traffic-chevron-fast" d="M 500,410 L 720,498" fill="none" stroke="#80e8ab" stroke-width="2.5"></path>
+<path d="M 720,498 L 960,598" fill="none" opacity="0.45" stroke="#0F9D58" stroke-width="6"></path>
+<path class="traffic-flow-fast" d="M 720,498 L 960,598" fill="none" stroke="#137333" stroke-width="4.5"></path>
+<path class="traffic-chevron-fast" d="M 720,498 L 960,598" fill="none" stroke="#80e8ab" stroke-width="2.5"></path>
+<!-- 2. VÍA RÁPIDA ORIENTE (Flujo constante SITT & rápido) -->
+<path d="M 0,222 L 320,279" fill="none" opacity="0.45" stroke="#0F9D58" stroke-width="6"></path>
+<path class="traffic-flow-fast" d="M 0,222 L 320,279" fill="none" stroke="#137333" stroke-width="4.5"></path>
+<path class="traffic-chevron-fast" d="M 0,222 L 320,279" fill="none" stroke="#80e8ab" stroke-width="2.5"></path>
+<path d="M 320,279 L 520,349" fill="none" opacity="0.45" stroke="#0F9D58" stroke-width="6"></path>
+<path class="traffic-flow-fast" d="M 320,279 L 520,349" fill="none" stroke="#137333" stroke-width="4.5"></path>
+<path class="traffic-chevron-fast" d="M 320,279 L 520,349" fill="none" stroke="#80e8ab" stroke-width="2.5"></path>
+<path d="M 520,349 L 680,407" fill="none" opacity="0.45" stroke="#F9AB00" stroke-width="6"></path>
+<path class="traffic-flow-med" d="M 520,349 L 680,407" fill="none" stroke="#e37400" stroke-width="4.5"></path>
+<path class="traffic-chevron-med" d="M 520,349 L 680,407" fill="none" stroke="#ffe082" stroke-width="2.5"></path>
+<path d="M 680,407 L 960,522" fill="none" opacity="0.45" stroke="#0F9D58" stroke-width="6"></path>
+<path class="traffic-flow-fast" d="M 680,407 L 960,522" fill="none" stroke="#137333" stroke-width="4.5"></path>
+<path class="traffic-chevron-fast" d="M 680,407 L 960,522" fill="none" stroke="#80e8ab" stroke-width="2.5"></path>
+<!-- 3. PUENTES VEHICULARES (Tráfico en cruces sobre canal) -->
+<!-- Puente Cuauhtémoc: congestión intensa por bajada a glorieta (con halo de advertencia pulsante) -->
+<line class="traffic-bottleneck-glow" stroke="#B31412" stroke-linecap="round" stroke-width="8" x1="390" x2="390" y1="265" y2="330"></line>
+<line opacity="0.9" stroke="#7f0000" stroke-width="6" x1="390" x2="390" y1="265" y2="330"></line>
+<line class="traffic-bottleneck-pulse" stroke="#ff5252" stroke-width="4.5" x1="390" x2="390" y1="265" y2="330"></line>
+<line opacity="0.5" stroke="#D93025" stroke-width="6" x1="390" x2="390" y1="330" y2="385"></line>
+<line class="traffic-flow-slow" stroke="#b31412" stroke-width="5" x1="390" x2="390" y1="330" y2="385"></line>
+<line class="traffic-chevron-med" stroke="#ff8a80" stroke-width="3" x1="390" x2="390" y1="330" y2="385"></line>
+<!-- Puente Independencia: moderado a fluido -->
+<line opacity="0.5" stroke="#F9AB00" stroke-width="5" x1="560" x2="560" y1="345" y2="410"></line>
+<line class="traffic-flow-med" stroke="#e37400" stroke-width="4.5" x1="560" x2="560" y1="345" y2="410"></line>
+<line class="traffic-chevron-med" stroke="#ffe082" stroke-width="2.5" x1="560" x2="560" y1="345" y2="410"></line>
+<line opacity="0.5" stroke="#0F9D58" stroke-width="5" x1="560" x2="560" y1="410" y2="465"></line>
+<line class="traffic-flow-fast" stroke="#137333" stroke-width="4.5" x1="560" x2="560" y1="410" y2="465"></line>
+<line class="traffic-chevron-fast" stroke="#80e8ab" stroke-width="2.5" x1="560" x2="560" y1="410" y2="465"></line>
+<!-- 4. PASEO DE LOS HÉROES (Eje central: Onda Verde activa + nudos en glorietas) -->
+<!-- Tramo Tijeras hacia Cuauhtémoc -->
+<path d="M 10,380 L 165,380" fill="none" opacity="0.45" stroke="#0F9D58" stroke-width="7"></path>
+<path class="traffic-flow-fast" d="M 10,380 L 165,380" fill="none" stroke="#137333" stroke-width="5"></path>
+<path class="traffic-chevron-fast" d="M 10,380 L 165,380" fill="none" stroke="#80e8ab" stroke-width="3"></path>
+<!-- Acceso Glorieta Las Tijeras -->
+<path d="M 165,380 L 215,380" fill="none" opacity="0.45" stroke="#F9AB00" stroke-width="7"></path>
+<path class="traffic-flow-med" d="M 165,380 L 215,380" fill="none" stroke="#e37400" stroke-width="5"></path>
+<path class="traffic-chevron-med" d="M 165,380 L 215,380" fill="none" stroke="#ffe082" stroke-width="3"></path>
+<!-- Tramo central con Onda Verde optimizada -->
+<path d="M 215,380 L 320,405" fill="none" opacity="0.45" stroke="#0F9D58" stroke-width="7"></path>
+<path class="traffic-flow-fast" d="M 215,380 L 320,405" fill="none" stroke="#137333" stroke-width="5.5"></path>
+<path class="traffic-chevron-fast" d="M 215,380 L 320,405" fill="none" stroke="#80e8ab" stroke-width="3.5"></path>
+<!-- Cuello de botella crítico en aproximación Glorieta Cuauhtémoc (Rojo Oscuro / Guinda con compresión y pulso) -->
+<path d="M 320,405 L 365,417" fill="none" opacity="0.5" stroke="#D93025" stroke-width="7"></path>
+<path class="traffic-flow-slow" d="M 320,405 L 365,417" fill="none" stroke="#b31412" stroke-width="5"></path>
+<path class="traffic-chevron-med" d="M 320,405 L 365,417" fill="none" stroke="#ff8a80" stroke-width="3"></path>
+<path class="traffic-bottleneck-glow" d="M 365,417 L 415,434" fill="none" stroke="#B31412" stroke-width="9"></path>
+<path d="M 365,417 L 415,434" fill="none" opacity="0.9" stroke="#7f0000" stroke-width="7"></path>
+<path class="traffic-bottleneck-pulse" d="M 365,417 L 415,434" fill="none" stroke="#ff5252" stroke-width="5.5"></path>
+<!-- Salida Cuauhtémoc a Zaragoza (despejada por sincronización semafórica) -->
+<path d="M 415,434 L 560,474" fill="none" opacity="0.45" stroke="#0F9D58" stroke-width="7"></path>
+<path class="traffic-flow-fast" d="M 415,434 L 560,474" fill="none" stroke="#137333" stroke-width="5.5"></path>
+<path class="traffic-chevron-fast" d="M 415,434 L 560,474" fill="none" stroke="#80e8ab" stroke-width="3.5"></path>
+<path d="M 560,474 L 640,498" fill="none" opacity="0.45" stroke="#F9AB00" stroke-width="7"></path>
+<path class="traffic-flow-med" d="M 560,474 L 640,498" fill="none" stroke="#e37400" stroke-width="5"></path>
+<path class="traffic-chevron-med" d="M 560,474 L 640,498" fill="none" stroke="#ffe082" stroke-width="3"></path>
+<path d="M 640,498 L 760,538" fill="none" opacity="0.45" stroke="#0F9D58" stroke-width="7"></path>
+<path class="traffic-flow-fast" d="M 640,498 L 760,538" fill="none" stroke="#137333" stroke-width="5"></path>
+<path class="traffic-chevron-fast" d="M 640,498 L 760,538" fill="none" stroke="#80e8ab" stroke-width="3"></path>
+<path d="M 760,538 L 960,610" fill="none" opacity="0.45" stroke="#0F9D58" stroke-width="7"></path>
+<path class="traffic-flow-fast" d="M 760,538 L 960,610" fill="none" stroke="#137333" stroke-width="5"></path>
+<path class="traffic-chevron-fast" d="M 760,538 L 960,610" fill="none" stroke="#80e8ab" stroke-width="3"></path>
+<!-- 5. BLVD. SÁNCHEZ TABOADA -->
+<path d="M 10,460 L 210,470" fill="none" opacity="0.45" stroke="#0F9D58" stroke-width="6"></path>
+<path class="traffic-flow-fast" d="M 10,460 L 210,470" fill="none" stroke="#137333" stroke-width="4.5"></path>
+<path class="traffic-chevron-fast" d="M 10,460 L 210,470" fill="none" stroke="#80e8ab" stroke-width="2.5"></path>
+<path d="M 210,470 L 380,515" fill="none" opacity="0.45" stroke="#0F9D58" stroke-width="6"></path>
+<path class="traffic-flow-fast" d="M 210,470 L 380,515" fill="none" stroke="#137333" stroke-width="4.5"></path>
+<path class="traffic-chevron-fast" d="M 210,470 L 380,515" fill="none" stroke="#80e8ab" stroke-width="2.5"></path>
+<path d="M 380,515 L 530,572" fill="none" opacity="0.45" stroke="#F9AB00" stroke-width="6"></path>
+<path class="traffic-flow-med" d="M 380,515 L 530,572" fill="none" stroke="#e37400" stroke-width="4.5"></path>
+<path class="traffic-chevron-med" d="M 380,515 L 530,572" fill="none" stroke="#ffe082" stroke-width="2.5"></path>
+<path d="M 530,572 L 670,625" fill="none" opacity="0.45" stroke="#D93025" stroke-width="6"></path>
+<path class="traffic-flow-slow" d="M 530,572 L 670,625" fill="none" stroke="#b31412" stroke-width="4.5"></path>
+<path class="traffic-chevron-med" d="M 530,572 L 670,625" fill="none" stroke="#ff8a80" stroke-width="2.5"></path>
+<path d="M 670,625 L 960,730" fill="none" opacity="0.45" stroke="#0F9D58" stroke-width="6"></path>
+<path class="traffic-flow-fast" d="M 670,625 L 960,730" fill="none" stroke="#137333" stroke-width="4.5"></path>
+<path class="traffic-chevron-fast" d="M 670,625 L 960,730" fill="none" stroke="#80e8ab" stroke-width="2.5"></path>
+<!-- Conexiones transversales clave con tráfico animado -->
+<line class="traffic-flow-fast" stroke="#137333" stroke-width="3.5" x1="240" x2="240" y1="345" y2="515"></line>
+<line class="traffic-chevron-fast" stroke="#80e8ab" stroke-width="2" x1="240" x2="240" y1="345" y2="515"></line>
+<line class="traffic-flow-med" stroke="#e37400" stroke-width="3.5" x1="340" x2="340" y1="365" y2="430"></line>
+<line class="traffic-chevron-med" stroke="#ffe082" stroke-width="2" x1="340" x2="340" y1="365" y2="430"></line>
+<line class="traffic-flow-fast" stroke="#137333" stroke-width="3.5" x1="500" x2="500" y1="400" y2="590"></line>
+<line class="traffic-chevron-fast" stroke="#80e8ab" stroke-width="2" x1="500" x2="500" y1="400" y2="590"></line>
+</g>
+<!-- GLORIETAS EMBLEMÁTICAS (Roundabouts) -->
+<!-- Glorieta Las Tijeras -->
+<g transform="translate(190, 380)">
+<circle cx="0" cy="0" fill="#ffffff" r="24" stroke="#F9AB00" stroke-width="3.5"></circle>
+<circle cx="0" cy="0" fill="#fef7e0" r="10" stroke="#F9AB00" stroke-width="1.5"></circle>
+<text fill="#b45309" font-family="'Google Sans', Roboto, sans-serif" font-size="8" font-weight="700" text-anchor="middle" x="0" y="3.5">TIJ</text>
+<rect fill="#ffffff" height="16" rx="3" stroke="#dadce0" stroke-width="1" width="96" x="-48" y="28"></rect>
+<text fill="#202124" font-family="'Google Sans', Roboto, sans-serif" font-size="8.5" font-weight="500" text-anchor="middle" x="0" y="39">Gta. Las Tijeras</text>
+</g>
+<!-- Glorieta Cuauhtémoc (Embotellamiento severo / Vino y Rojo) -->
+<g transform="translate(390, 428)">
+<circle cx="0" cy="0" fill="#ffffff" r="26" stroke="#B31412" stroke-width="4"></circle>
+<circle cx="0" cy="0" fill="#fce8e6" r="11" stroke="#B31412" stroke-width="1.5"></circle>
+<text fill="#B31412" font-family="'Google Sans', Roboto, sans-serif" font-size="8" font-weight="700" text-anchor="middle" x="0" y="3.5">CUAU</text>
+<rect fill="#ffffff" height="16" rx="3" stroke="#dadce0" stroke-width="1" width="96" x="-48" y="30"></rect>
+<text fill="#B31412" font-family="'Google Sans', Roboto, sans-serif" font-size="8.5" font-weight="600" text-anchor="middle" x="0" y="41">Gta. Cuauhtémoc</text>
+<circle class="animate-ping" cx="0" cy="0" fill="none" opacity="0.5" r="34" stroke="#B31412" stroke-width="1.5"></circle>
+<!-- Animated roundabout ring flow -->
+<circle class="traffic-bottleneck-pulse" cx="0" cy="0" fill="none" r="21" stroke="#ff5252" stroke-width="2.5"></circle>
+</g>
+<!-- Glorieta Zaragoza -->
+<g transform="translate(620, 492)">
+<circle cx="0" cy="0" fill="#ffffff" r="24" stroke="#0F9D58" stroke-width="3.5"></circle>
+<circle cx="0" cy="0" fill="#e6f4ea" r="10" stroke="#0F9D58" stroke-width="1.5"></circle>
+<text fill="#0F9D58" font-family="'Google Sans', Roboto, sans-serif" font-size="8" font-weight="700" text-anchor="middle" x="0" y="3.5">ZAR</text>
+<rect fill="#ffffff" height="16" rx="3" stroke="#dadce0" stroke-width="1" width="92" x="-46" y="28"></rect>
+<text fill="#202124" font-family="'Google Sans', Roboto, sans-serif" font-size="8.5" font-weight="500" text-anchor="middle" x="0" y="39">Gta. Zaragoza</text>
+<!-- Green smooth flow loop -->
+<circle class="traffic-flow-fast" cx="0" cy="0" fill="none" r="19" stroke="#80e8ab" stroke-width="2"></circle>
+</g>
+<!-- Legend overlay tags for Corridor -->
+<g transform="translate(190, 310)">
+<rect fill="#ffffff" filter="url(#glow)" height="28" rx="14" stroke="#137333" stroke-width="1.5" width="170" x="0" y="0"></rect>
+<circle cx="16" cy="14" fill="#137333" r="5"></circle>
+<text fill="#137333" font-family="'Google Sans', Roboto, sans-serif" font-size="11" font-weight="600" x="30" y="18">R-04 Zona Río Exprés</text>
+</g>
+<!-- SITT Troncal Route Pill -->
+<g transform="translate(680, 370)">
+<rect fill="#ffffff" height="26" rx="13" stroke="#1a73e8" stroke-width="1.5" width="135" x="0" y="0"></rect>
+<circle cx="14" cy="13" fill="#1a73e8" r="4.5"></circle>
+<text fill="#1a73e8" font-family="'Google Sans', Roboto, sans-serif" font-size="11" font-weight="600" x="26" y="17">SITT Troncal Río</text>
+</g></svg>
+</div>
+<!-- TOP FLOATING MAP HUD: Layer status, Active Corridor & Coordinates -->
+<div class="relative z-10 flex flex-wrap items-center justify-between gap-2">
+<div class="flex items-center gap-2 bg-white/95 backdrop-blur px-3 py-1.5 rounded-lg shadow-sm border border-[#dadce0]">
+<span class="w-2.5 h-2.5 rounded-full bg-[#137333] animate-pulse"></span>
+<span class="font-mono text-[12px] font-semibold text-[#202124]">CORREDOR: ZONA RÍO (P1)</span>
+<span class="text-[#dadce0]">|</span>
+<span class="font-mono text-[11px] text-[#5f6368]">32°31'44.2"N 117°01'18.8"W</span>
+<span class="bg-[#e8f0fe] text-[#1a73e8] font-medium text-[11px] px-2 py-0.5 rounded">CRS: EPSG 32611</span>
+</div>
+<!-- Floating Map Control Buttons -->
+<div class="flex items-center gap-1 bg-white/95 backdrop-blur p-1 rounded-lg shadow-sm border border-[#dadce0]">
+<button class="w-7 h-7 flex items-center justify-center rounded text-[#5f6368] hover:bg-[#f1f3f4] transition-colors" title="Centrar cámara">
+<span class="material-symbols-outlined text-[18px]">filter_center_focus</span>
+</button>
+<button class="w-7 h-7 flex items-center justify-center rounded text-[#5f6368] hover:bg-[#f1f3f4] transition-colors" title="Capas Cartográficas">
+<span class="material-symbols-outlined text-[18px]">layers</span>
+</button>
+<button class="w-7 h-7 flex items-center justify-center rounded text-[#5f6368] hover:bg-[#f1f3f4] transition-colors" title="Aumentar zoom">
+<span class="material-symbols-outlined text-[18px]">add</span>
+</button>
+<button class="w-7 h-7 flex items-center justify-center rounded text-[#5f6368] hover:bg-[#f1f3f4] transition-colors" title="Disminuir zoom">
+<span class="material-symbols-outlined text-[18px]">remove</span>
+</button>
+</div>
+<div class="flex items-center gap-2 bg-white/95 backdrop-blur px-3 py-1.5 rounded-lg shadow-sm border border-[#dadce0]"><span class="text-[11px] font-medium text-[#5f6368]">Tráfico:</span><span class="text-[10.5px] font-medium text-[#0F9D58]">Rápido</span><div class="flex items-center gap-1"><span class="w-3 h-2 rounded-xs bg-[#0F9D58] inline-block" title="Tráfico fluido"></span><span class="w-3 h-2 rounded-xs bg-[#F9AB00] inline-block" title="Moderado"></span><span class="w-3 h-2 rounded-xs bg-[#D93025] inline-block" title="Lento"></span><span class="w-3 h-2 rounded-xs bg-[#B31412] inline-block" title="Demora severa"></span></div><span class="text-[10.5px] font-medium text-[#B31412]">Lento</span></div></div>
+<!-- BOTTOM MAP HUD: Tijuana Metropolitan Context Minimap & Graphic Scale -->
+<div class="relative z-10 flex flex-col sm:flex-row items-end justify-between gap-3 mt-auto">
+<!-- Exact Tijuana Metropolitan Context Minimap 1:85,000 (Bottom-Left) -->
+<div class="w-56 bg-white/95 backdrop-blur p-2.5 rounded-lg border border-[#dadce0] shadow-sm flex flex-col gap-1.5">
+<div class="flex items-center justify-between">
+<span class="text-[11px] font-semibold text-[#202124]">Contexto Metropolitano</span>
+<span class="font-mono text-[10px] text-[#5f6368]">1:85,000</span>
+</div>
+<div class="relative w-full h-24 rounded overflow-hidden bg-[#eef1f6] border border-[#dadce0]">
+<!-- Tijuana Regional Vector Outline -->
+<svg class="w-full h-full" fill="none" viewBox="0 0 200 90">
+<!-- US/Mexico International Border -->
+<line stroke="#d93025" stroke-dasharray="3,3" stroke-width="1.5" x1="0" x2="200" y1="20" y2="20"></line>
+<text fill="#d93025" font-mono="" font-size="8" font-weight="600" x="6" y="14">SAN DIEGO (USA)</text>
+<text fill="#5f6368" font-mono="" font-size="8" font-weight="600" x="6" y="32">TIJUANA (MÉX)</text>
+<!-- Coastline (Playas de Tijuana) -->
+<path d="M 20,20 Q 25,60 15,90" fill="none" stroke="#1a73e8" stroke-width="2.5"></path>
+<!-- Zona Río Bounding Box Highlight -->
+<rect fill="#1a73e8" fill-opacity="0.3" height="26" rx="2" stroke="#1a73e8" stroke-width="1.5" width="36" x="74" y="34"></rect>
+<text fill="#1a73e8" font-sans="" font-size="8.5" font-weight="700" x="114" y="47">Zona Río</text>
+<!-- Key Nodes -->
+<circle cx="145" cy="32" fill="#5f6368" r="2.5"></circle>
+<text fill="#5f6368" font-mono="" font-size="8" x="150" y="35">Otay</text>
+<circle cx="50" cy="50" fill="#5f6368" r="2.5"></circle>
+<text fill="#5f6368" font-mono="" font-size="8" x="36" y="62">Centro</text>
+</svg>
+</div>
+<div class="flex items-center justify-between text-[#5f6368] text-[10px]">
+<span class="font-mono">Garita San Ysidro: 2.1 km</span>
+<span class="text-[#1a73e8] font-semibold">BBox Activo</span>
+</div>
+</div>
+<!-- Scale Indicator & Official Attribution -->
+<div class="flex items-center gap-2 bg-white/95 backdrop-blur px-3 py-1.5 rounded-lg border border-[#dadce0] shadow-sm text-[#5f6368] text-[11px]">
+<div class="flex items-center gap-1.5">
+<div class="flex items-center">
+<div class="w-8 h-1 bg-[#202124]"></div>
+<div class="w-8 h-1 bg-[#dadce0]"></div>
+</div>
+<span class="font-mono text-[10px] font-medium text-[#202124]">0 — 250 — 500 m</span>
+</div>
+<span class="text-[#dadce0]">·</span>
+<span class="">Cartografía IMPLAN Tijuana · Red Vial Calibrada</span>
+</div>
+</div>
+</div>
+<!-- RIGHT PANE: User-Focused Civic & Urban Simulation Progress Panel -->
+<div class="w-full xl:w-[560px] bg-white border-t xl:border-t-0 xl:border-l border-[#dadce0] flex flex-col p-5 sm:p-6 gap-5">
+<!-- Header: Scenario in Progress (Non-technical / Urban Focus) -->
+<div class="flex flex-col gap-2.5">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-9 h-9 rounded-lg bg-[#e8f0fe] text-[#1a73e8] flex items-center justify-center">
+<span class="material-symbols-outlined text-[22px]">play_circle</span>
+</div>
+<div>
+<h2 class="text-[17px] font-medium text-[#202124] leading-tight">Simulación de Tráfico en Curso</h2>
+<p class="text-[12px] text-[#5f6368]">Modelo micro-vial dinámico para evaluación de transporte</p>
+</div>
+</div>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#e6f4ea] text-[#137333] text-[12px] font-medium border border-[#ceead6]">
+<span class="w-2 h-2 rounded-full bg-[#137333] animate-ping"></span>
+          Simulando (Paso 3/5)
+        </span>
+</div>
+<!-- Scenario Meta Details Ribbon -->
+<div class="p-3 bg-[#f8f9fa] rounded-lg border border-[#dadce0] flex flex-col gap-1.5">
+<div class="flex items-center justify-between text-[12px]">
+<span class="text-[#5f6368]">Escenario activo:</span>
+<span class="font-medium text-[#202124]">Propuesta A: Onda Verde &amp; Nueva Ruta R-04</span>
+</div>
+<div class="flex items-center justify-between text-[12px]">
+<span class="text-[#5f6368]">Ventana temporal:</span>
+<span class="font-medium text-[#137333]">Hora pico matutina (07:00 – 09:00 hrs)</span>
+</div>
+<div class="flex items-center justify-between text-[12px]">
+<span class="text-[#5f6368]">Demanda proyectada:</span>
+<span class="font-mono font-medium text-[#202124]">18,400 viajes modelados</span>
+</div>
+</div>
+<!-- Global Progress Indicator -->
+<div class="flex flex-col gap-1.5 pt-1">
+<div class="flex items-center justify-between">
+<span class="text-[12px] font-medium text-[#5f6368]">Progreso global de la simulación</span>
+<span class="font-mono text-[14px] font-bold text-[#1a73e8]">68%</span>
+</div>
+<div class="w-full h-2.5 rounded-full bg-[#e8eaed] overflow-hidden">
+<div class="h-full bg-[#1a73e8] rounded-full transition-all duration-500 ease-out" style="width: 68%;"></div>
+</div>
+</div>
+</div>
+<!-- Step-by-Step Urban Planning Simulation Pipeline -->
+<div class="flex flex-col gap-2.5 bg-[#f8f9fa] p-3.5 rounded-xl border border-[#dadce0]">
+<!-- Step 1: Validated -->
+<div class="flex items-start gap-3">
+<div class="flex flex-col items-center mt-0.5">
+<div class="w-6 h-6 rounded-full bg-[#137333] text-white flex items-center justify-center">
+<span class="material-symbols-outlined text-[15px]">check</span>
+</div>
+<div class="w-0.5 h-6 bg-[#137333]/40 my-0.5"></div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between">
+<span class="text-[13px] font-medium text-[#202124]">Paso 1: Validación de Red Vial y Giros</span>
+<span class="text-[11px] font-medium text-[#137333] bg-[#e6f4ea] px-1.5 py-0.5 rounded">Completado</span>
+</div>
+<p class="text-[12px] text-[#5f6368]">14 intersecciones verificadas, sin cuellos de botella geométricos.</p>
+</div>
+</div>
+<!-- Step 2: Validated -->
+<div class="flex items-start gap-3">
+<div class="flex flex-col items-center mt-0.5">
+<div class="w-6 h-6 rounded-full bg-[#137333] text-white flex items-center justify-center">
+<span class="material-symbols-outlined text-[15px]">check</span>
+</div>
+<div class="w-0.5 h-6 bg-[#1a73e8]/40 my-0.5"></div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between">
+<span class="text-[13px] font-medium text-[#202124]">Paso 2: Asignación de Rutas y Demanda</span>
+<span class="text-[11px] font-medium text-[#137333] bg-[#e6f4ea] px-1.5 py-0.5 rounded">Completado</span>
+</div>
+<p class="text-[12px] text-[#5f6368]">Matriz Origen-Destino cargada para Zona Río y accesos a puentes.</p>
+</div>
+</div>
+<!-- Step 3: ACTIVE (Simulating Traffic) -->
+<div class="flex items-start gap-3 bg-white p-2.5 rounded-lg border border-[#aecbfa] shadow-xs">
+<div class="flex flex-col items-center mt-0.5">
+<div class="w-6 h-6 rounded-full bg-[#1a73e8] text-white flex items-center justify-center animate-spin">
+<span class="material-symbols-outlined text-[15px]">sync</span>
+</div>
+<div class="w-0.5 h-7 bg-[#dadce0] my-0.5"></div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between">
+<span class="text-[13px] font-semibold text-[#1a73e8]">Paso 3: Simulación de Flujo Vehicular y Pasajeros</span>
+<span class="font-mono text-[11px] font-semibold text-[#1a73e8]">En progreso</span>
+</div>
+<p class="text-[12px] text-[#3c4043] font-medium">Minuto 68 de 120 simulados · Tasa de flujo: 3,420 veh/h</p>
+<div class="mt-1.5 flex items-center gap-2">
+<div class="flex-1 h-1.5 rounded-full bg-[#e8eaed] overflow-hidden">
+<div class="h-full bg-[#1a73e8] rounded-full transition-all duration-300" style="width: 78%;"></div>
+</div>
+<span class="font-mono text-[11px] text-[#5f6368]">78% del ciclo</span>
+</div>
+</div>
+</div>
+<!-- Step 4: Pending -->
+<div class="flex items-start gap-3 opacity-60">
+<div class="flex flex-col items-center mt-0.5">
+<div class="w-6 h-6 rounded-full bg-[#e8eaed] text-[#5f6368] flex items-center justify-center font-mono text-[11px] font-bold">
+            4
+          </div>
+<div class="w-0.5 h-6 bg-[#dadce0] my-0.5"></div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between">
+<span class="text-[13px] font-medium text-[#5f6368]">Paso 4: Detección de Conflictos y Tiempos de Espera</span>
+<span class="text-[11px] text-[#5f6368]">En cola</span>
+</div>
+<p class="text-[12px] text-[#80868b]">Cálculo de demoras en glorietas y paradas clave del transporte.</p>
+</div>
+</div>
+<!-- Step 5: Pending -->
+<div class="flex items-start gap-3 opacity-60">
+<div class="flex flex-col items-center mt-0.5">
+<div class="w-6 h-6 rounded-full bg-[#e8eaed] text-[#5f6368] flex items-center justify-center font-mono text-[11px] font-bold">
+            5
+          </div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between">
+<span class="text-[13px] font-medium text-[#5f6368]">Paso 5: Generación de Gemelo 3D y Reporte Comparativo</span>
+<span class="text-[11px] text-[#5f6368]">En cola</span>
+</div>
+<p class="text-[12px] text-[#80868b]">Listo para visualización isométrica y exportación oficial.</p>
+</div>
+</div>
+</div>
+<!-- User-Oriented Live Metrics Card -->
+<div class="flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="text-[12px] font-semibold text-[#5f6368] tracking-wide uppercase">Métricas Preliminares en Tiempo de Simulación</span>
+<span class="text-[11px] text-[#137333] font-medium flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">trending_up</span> Favorable
+        </span>
+</div>
+<div class="grid grid-cols-3 gap-2.5">
+<div class="bg-[#f8f9fa] border border-[#dadce0] p-2.5 rounded-lg flex flex-col">
+<span class="text-[11px] text-[#5f6368] leading-tight">Tiempo de viaje</span>
+<span class="text-[18px] font-bold text-[#202124] mt-0.5">24.5 min</span>
+<span class="text-[10.5px] font-semibold text-[#137333]">-18% vs actual</span>
+</div>
+<div class="bg-[#f8f9fa] border border-[#dadce0] p-2.5 rounded-lg flex flex-col">
+<span class="text-[11px] text-[#5f6368] leading-tight">Demora promedio</span>
+<span class="text-[18px] font-bold text-[#202124] mt-0.5">-42 s</span>
+<span class="text-[10.5px] text-[#5f6368]">Por vehículo/tramo</span>
+</div>
+<div class="bg-[#f8f9fa] border border-[#dadce0] p-2.5 rounded-lg flex flex-col">
+<span class="text-[11px] text-[#5f6368] leading-tight">Ocupación corredor</span>
+<span class="text-[18px] font-bold text-[#1a73e8] mt-0.5">74%</span>
+<span class="text-[10.5px] font-medium text-[#137333]">Estable (Nivel C)</span>
+</div>
+</div>
+</div>
+<!-- Simulation Controls & Transition Action -->
+<div class="flex flex-col gap-2.5 pt-1 mt-auto">
+<div class="flex items-center gap-2">
+<button class="h-9 px-3.5 rounded border border-[#dadce0] bg-white text-[#3c4043] hover:bg-[#f8f9fa] transition-colors text-[13px] font-medium flex items-center gap-1.5" onclick="alert('Pausando la simulación urbana...')" type="button">
+<span class="material-symbols-outlined text-[17px]">pause</span>
+<span class="">Pausar</span>
+</button>
+<button class="h-9 px-3 rounded border border-[#dadce0] bg-white text-[#d93025] hover:bg-[#fce8e6] transition-colors text-[13px] font-medium flex items-center gap-1.5" onclick="alert('Simulación cancelada.')" type="button">
+<span class="material-symbols-outlined text-[17px]">close</span>
+<span class="">Cancelar</span>
+</button>
+<button class="flex-1 h-9 px-4 rounded bg-[#1a73e8] hover:bg-[#1557b0] text-white transition-colors text-[13px] font-medium flex items-center justify-center gap-2 shadow-sm cursor-pointer" type="button">
+<span class="material-symbols-outlined text-[18px]">view_in_ar</span>
+<span class="">Ver Escena 3D al finalizar (68%)</span>
+</button>
+</div>
+<!-- Municipal / Civic Simulation Disclaimer -->
+<div class="flex items-start gap-1.5 text-[#5f6368]">
+<span class="material-symbols-outlined text-[15px] text-[#80868b] mt-0.5 shrink-0">info</span>
+<p class="text-[11px] leading-relaxed text-[#70757a]">
+          Datos sintéticos de simulación urbana calibrados con matriz de demanda Tijuana 2024. Diseñado para análisis y toma de decisiones por IMOS, IMPLAN y Catastro Tijuana.
+        </p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+
+
+</body></html>

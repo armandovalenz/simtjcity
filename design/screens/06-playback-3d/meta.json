@@ -1,0 +1,9 @@
+{
+  "projectId": "10065376984971878444",
+  "screenId": "d9ba18d5781a4f529a8cb9725c5ce53a",
+  "title": "Screen 06 — Simular 3D: Google Maps Platform WebGL & Vector Maps (SimTJ City)",
+  "prompt": null,
+  "designSystem": null,
+  "retrievedAt": "2026-10-31",
+  "source": "stitch get_screen + download_file"
+}

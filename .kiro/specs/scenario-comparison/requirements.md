@@ -1,0 +1,240 @@
+# Requirements Document
+
+## Introduction
+
+`scenario-comparison` decides whether a baseline run and up to `MAX_COMPARISON_RUNS` candidate runs are comparable, and computes deterministic metric deltas only when they are. It is the single producer of comparability decisions and numeric deltas in SimTJ City. The comparison UI and the evaluation product agent read its stored `ComparisonResult` and never recompute numbers. Every displayed number links back to the runs, scenario versions and result manifests it came from.
+
+- **Owner:** `comparison-agent` (development agent).
+- **Owned paths (per `structure.md`):** `services/comparison/**`, `apps/web/src/features/comparison/**`.
+- **Consumes read-only:** `packages/contracts` (`ComparisonResult`, `Run`, `ResultManifest`, `RunMetrics`, `ScenarioVersion`, `ErrorEnvelope`, Comparability_Fields, D-02 metric unit map, Key_Builder, Contract_Constants, error code table); run items and run outputs produced by `simulation-lifecycle`; scenario version items produced by `geospatial-persistence`; Api_Client, Label_Bar, Live_Region, `announce(message)`, Error_Presenter and Feature_Boundary from `web-shell-auth`; tables, bucket, roles and Limits_Parameters from `infrastructure-security`.
+- **Depends on:** `simulation-lifecycle` (gate G3: verified `SUCCEEDED` runs with result manifests). Transitively on `data-contracts`, `infrastructure-security`, `geospatial-persistence`, `synthetic-demand` and `web-shell-auth`.
+- **AI-DLC wave:** Wave 4 (`docs/AIDLC_SPEC_MAP.md`). **Exit gate G4:** two comparable runs show deltas; incomparable runs are disclosed, not compared.
+- **Merge rule:** this spec edits no shared files. Contract additions (Assumptions A-01) merge through a `contracts-agent` PR first. Routes, Lambda functions, IAM grants and table items (Assumptions A-03) are requested as Request_Register rows and merge through `infra-agent` before the dependent `services/comparison` PR.
+
+**Out of scope:**
+
+- AI narrative interpretation of comparison results. This belongs to `ai-evaluation-agent`, which consumes `ComparisonResult` read-only.
+- Multi-seed runs, confidence intervals and statistical significance. These are post-MVP (P1 note in Assumptions A-06).
+- Running SUMO, producing `metrics.json`, result manifest validation at finalization and routability counting. These belong to `simulation-lifecycle` and `synthetic-demand`.
+- The `ComparisonResult`, `RunMetrics` and `ErrorEnvelope` shapes and their schema-level invariants. These belong to `data-contracts`.
+- API Gateway, Lambda, IAM, S3 and DynamoDB resources. These belong to `infrastructure-security`.
+- The Label_Bar, Api_Client, Live_Region and the authentication flow. These belong to `web-shell-auth`.
+- Creating scenario versions and the scenario version read API. These belong to `geospatial-persistence`.
+- 3D replay and the LIVE/REPLAY label. These belong to `3d-playback`.
+
+## Glossary
+
+- **Comparison_Service**: The Lambda handler code in `services/comparison` (TypeScript, `nodejs24.x`, `arm64`) behind `POST /comparisons` and `GET /comparisons/{comparisonId}`.
+- **Comparison_Engine**: The pure function `compareRuns(baseline, candidates)` in `services/comparison` that takes Run_Snapshots and returns the comparability decision, mismatches, disclosures, limitations and deltas, with no I/O and no clock reads.
+- **Run_Snapshot**: The in-memory record the Comparison_Service builds for one run: the `Run` item, its verified `ResultManifest`, its verified `RunMetrics` and its `ScenarioVersion`.
+- **Comparison_View**: The React Feature_Module in `apps/web/src/features/comparison/` that selects runs, requests a comparison and displays the stored `ComparisonResult`.
+- **Comparison_Table**: The Comparison_View table that lists D-02 metrics for the baseline and each candidate side by side.
+- **Lineage_Panel**: The Comparison_View region that shows the parent chain of each compared scenario version.
+- **Comparability_Fields**: As defined in `data-contracts`: `networkRevisionId`, `demandRevisionId`, `seed`, `durationSeconds`, `sumoVersion`.
+- **D-02 metric**: As defined in `data-contracts`: `meanTravelTimeSeconds`, `meanWaitingTimeSeconds`, `totalDelaySeconds`, `throughputVehicles`, `meanStopCount` (decision D-02).
+- **Better_Direction_Map**: The exported constant mapping each D-02 metric to `LOWER` or `HIGHER`, meaning which direction of change is better (Assumptions A-01).
+- **Delta_Entry**: One element of `ComparisonResult.deltas`: `candidateRunId`, `metric`, `baselineValue`, `candidateValue`, `delta`, `deltaPercent`, `unit`, `betterDirection` and `outcome` (`IMPROVED`, `REGRESSED` or `UNCHANGED`).
+- **Verified_Run**: A run with `status` `SUCCEEDED`, a `resultManifestS3Key` whose manifest passes the `ResultManifest` Contract, and a `metrics.json` whose recomputed SHA-256 equals the manifest `artifactChecksums` entry for `metricsKey`.
+- **Owner_Subject**: The `sub` claim of the Cognito JWT validated by the API Gateway authorizer (D-03).
+- **Owned_Run**: As defined in `simulation-lifecycle`: a run whose `projectId` belongs to a project with `ownerId` equal to the requesting Owner_Subject.
+- **Input_Set**: The tuple of `projectId`, `baselineRunId`, the ascending-sorted `comparisonRunIds` and the constant `COMPARISON_ALGORITHM_VERSION`.
+- **Comparison_Pointer**: The DynamoDB item for one comparison holding `comparisonId`, `projectId`, `ownerId`, `resultS3Key`, `resultChecksum`, `comparable` and `createdAt`.
+- **Banned_Wording_List**: The constant list in `apps/web/src/features/comparison/` of causal and predictive phrases forbidden in Comparison_View copy, including "will reduce", "will improve", "causes", "caused by", "predicts", "guarantees" and "proves".
+- **Error_Envelope**, **Key_Builder**, **Contract_Constants**: As defined in `data-contracts`.
+- **Api_Client**, **Label_Bar**, **Live_Region**, **Error_Presenter**, **Feature_Boundary**: As defined in `web-shell-auth`.
+- **Request_Register**, **Limits_Parameters**, **Artifact_Bucket**, **Simulations_Table**, **Projects_Table**, **Api_Stack**: As defined in `infrastructure-security`.
+- **run**, **baseline**, **candidate**, **scenario version**, **patch set**, **network revision**, **demand revision**, **result manifest**: As defined in `.kiro/steering/glossary.md`.
+
+## Requirements
+
+### Requirement 1: Comparison request and authorization (REQ-SCENARIO-COMPARISON-01, P0)
+
+**User Story:** As a planner, I want to request a comparison of one baseline run against my candidate runs, so that I can see how my scenario versions differ in simulation.
+
+#### Acceptance Criteria
+
+1. WHEN `POST /comparisons` receives a body that passes the `CreateComparisonRequest` Contract (`projectId`, `baselineRunId`, `comparisonRunIds`, optional `requireComparable`), THE Comparison_Service SHALL evaluate the request against criteria 2 to 8 before reading any run output.
+2. IF the request body fails the `CreateComparisonRequest` Contract, including any undeclared field such as `deltas`, `comparable` or `ownerId`, THEN THE Comparison_Service SHALL respond with code `VALIDATION_ERROR` and `fieldErrors` paths, and write nothing.
+3. IF `comparisonRunIds` has fewer than 1 or more than `MAX_COMPARISON_RUNS` entries, THEN THE Comparison_Service SHALL respond with code `VALIDATION_ERROR` and a `fieldErrors` entry with path `/comparisonRunIds`.
+4. IF `comparisonRunIds` contains a duplicate runId or contains the `baselineRunId`, THEN THE Comparison_Service SHALL respond with code `VALIDATION_ERROR` and a `fieldErrors` entry naming the index of the repeated runId.
+5. IF the request body exceeds the `MAX_REQUEST_BODY_BYTES` Contract_Constants value, THEN THE Comparison_Service SHALL respond with code `PAYLOAD_TOO_LARGE` before parsing the body.
+6. IF the `projectId` is not owned by the Owner_Subject, THEN THE Comparison_Service SHALL respond with code `NOT_FOUND` and SHALL return no field that reveals whether the project exists.
+7. IF any requested run does not exist or is not an Owned_Run, THEN THE Comparison_Service SHALL respond with code `NOT_FOUND` for the whole request and SHALL return no field that reveals which run failed the check.
+8. IF any requested run has a `projectId` different from the request `projectId`, THEN THE Comparison_Service SHALL respond with code `VALIDATION_ERROR` and a `fieldErrors` entry with code `RUN_PROJECT_MISMATCH` and the path of that runId.
+9. THE Comparison_Service SHALL derive ownership only from the Owner_Subject and the stored `Project.ownerId`, and SHALL ignore any user identifier in headers, query parameters or the body.
+10. THE Comparison_Service SHALL set every HTTP status and `retryable` value from the contracts error code table.
+
+### Requirement 2: Run eligibility (REQ-SCENARIO-COMPARISON-02, P0)
+
+**User Story:** As a planner, I want only finished, verified runs to be compared, so that a failed or incomplete run never appears as a result.
+
+#### Acceptance Criteria
+
+1. IF any requested run has a `status` other than `SUCCEEDED`, THEN THE Comparison_Service SHALL respond with code `VALIDATION_ERROR` and a `fieldErrors` entry with code `RUN_NOT_SUCCEEDED`, the path of that runId and the current `status`, and write nothing.
+2. WHEN every requested run is `SUCCEEDED`, THE Comparison_Service SHALL read each run's result manifest from its `resultManifestS3Key` and validate the manifest against the `ResultManifest` Contract.
+3. WHEN a result manifest passes the Contract, THE Comparison_Service SHALL require the manifest `runId`, `scenarioVersionId`, `networkRevisionId`, `demandRevisionId`, `seed` and `durationSeconds` to equal the `Run` item values.
+4. WHEN the manifest checks pass, THE Comparison_Service SHALL read `metrics.json` from the manifest `metricsKey`, recompute its SHA-256 checksum and compare the checksum with the manifest `artifactChecksums` entry for `metricsKey`.
+5. WHEN the checksum matches, THE Comparison_Service SHALL validate `metrics.json` against the `RunMetrics` Contract and require its `runId` to equal the run's `runId`.
+6. IF any check in criteria 2 to 5 fails for any run, THEN THE Comparison_Service SHALL respond with code `INTERNAL_ERROR`, log failure category `RUN_ARTIFACT_INVALID` with the runId and the name of the first failed check, and write no `ComparisonResult`.
+7. THE Comparison_Service SHALL read metric values only from Verified_Run `metrics.json` objects, and SHALL read no metric value from the request body, the `Run` item or any MQTT telemetry sample.
+
+### Requirement 3: Comparability gate (REQ-SCENARIO-COMPARISON-03, P0)
+
+**User Story:** As a planner, I want runs with different inputs to be flagged as not compared, so that I never read a difference that comes from mismatched inputs instead of my scenario version.
+
+#### Acceptance Criteria
+
+1. THE Comparison_Engine SHALL compare the baseline and each candidate on every member of Comparability_Fields, reading `sumoVersion` from the result manifest and the other fields from the `Run` item.
+2. THE Comparison_Engine SHALL treat `scenarioId`, `scenarioVersionId` and the patch set as the dimension under test, and SHALL record no mismatch for a difference in any of them.
+3. THE Comparison_Engine SHALL compare `networkRevisionId` and SHALL record no mismatch for differences between candidate networks produced by applying different patch sets to that same network revision.
+4. WHEN a candidate differs from the baseline on a Comparability_Fields member, THE Comparison_Engine SHALL add one `mismatches` entry `{ runId, field, baselineValue, candidateValue }` for that candidate and field.
+5. WHEN at least one `mismatches` entry exists, THE Comparison_Engine SHALL set `comparable` to `false` and `deltas` to an empty array for the whole comparison.
+6. WHEN no `mismatches` entry exists, THE Comparison_Engine SHALL set `comparable` to `true`.
+7. FOR ALL generated baseline and candidate Run_Snapshots, THE Comparison_Engine SHALL return `comparable: true` exactly when every Comparability_Fields member is equal for every candidate, and the `mismatches` list SHALL contain exactly the differing `(runId, field)` pairs in Comparability_Fields order (property test, at least 100 cases).
+8. FOR ALL generated inputs with at least one differing Comparability_Fields member, THE Comparison_Engine SHALL return an empty `deltas` array (property test, at least 100 cases).
+9. WHERE `requireComparable` is `true` in the request, IF the Comparison_Engine returns `comparable: false`, THEN THE Comparison_Service SHALL respond with code `INCOMPARABLE_RUNS`, one `fieldErrors` entry per mismatch naming the candidate path and the field, and write no `ComparisonResult`.
+10. WHERE `requireComparable` is absent or `false`, WHEN the Comparison_Engine returns `comparable: false`, THE Comparison_Service SHALL store and return the `ComparisonResult` with its `mismatches` and no deltas.
+
+### Requirement 4: Routability and same-version disclosures (REQ-SCENARIO-COMPARISON-04, P0)
+
+**User Story:** As a planner, I want to know when runs simulated different numbers of trips, so that I can judge deltas that may partly reflect dropped trips.
+
+#### Acceptance Criteria
+
+1. WHEN a candidate's result manifest `routability.unroutableTrips` differs from the baseline's, THE Comparison_Engine SHALL add one `disclosures` entry with code `UNROUTABLE_TRIPS_DIFFER`, the candidate `runId`, and the baseline and candidate `requestedTrips`, `routedTrips` and `unroutableTrips`.
+2. THE Comparison_Engine SHALL leave `comparable` and `deltas` unchanged by an `UNROUTABLE_TRIPS_DIFFER` disclosure.
+3. WHEN a candidate has the same `scenarioVersionId` as the baseline, THE Comparison_Engine SHALL add one `disclosures` entry with code `SAME_SCENARIO_VERSION` and the candidate `runId`.
+4. WHEN a `ComparisonResult` contains an `UNROUTABLE_TRIPS_DIFFER` disclosure, THE Comparison_View SHALL display, next to that candidate's column, the text "Trips that could not be routed: baseline {n}, candidate {m}. Metrics cover routed trips only."
+
+### Requirement 5: Deterministic delta computation (REQ-SCENARIO-COMPARISON-05, P0)
+
+**User Story:** As a planner and as the evaluation product agent, I want each metric difference computed one way, with units and a stated better direction, so that every consumer reads the same numbers.
+
+#### Acceptance Criteria
+
+1. WHEN `comparable` is `true`, THE Comparison_Engine SHALL produce exactly one Delta_Entry for each pair of candidate and D-02 metric, ordered by `comparisonRunIds` order and then D-02 metric order.
+2. THE Comparison_Engine SHALL compute `delta` as the candidate value minus the baseline value.
+3. WHEN the baseline value is not 0, THE Comparison_Engine SHALL compute `deltaPercent` as `delta` divided by the baseline value, multiplied by 100.
+4. WHEN the baseline value is 0, THE Comparison_Engine SHALL set `deltaPercent` to `null`.
+5. THE Comparison_Engine SHALL set each Delta_Entry `unit` from the contracts D-02 metric unit map and `betterDirection` from the Better_Direction_Map: `meanTravelTimeSeconds` `LOWER`, `meanWaitingTimeSeconds` `LOWER`, `totalDelaySeconds` `LOWER`, `throughputVehicles` `HIGHER`, `meanStopCount` `LOWER`.
+6. THE Comparison_Engine SHALL set `outcome` to `UNCHANGED` when `delta` equals 0, to `IMPROVED` when the sign of `delta` matches `betterDirection`, and to `REGRESSED` otherwise.
+7. THE Comparison_Engine SHALL store `baselineValue`, `candidateValue`, `delta` and `deltaPercent` unrounded, and SHALL leave rounding to display code.
+8. FOR ALL generated comparable pairs of one baseline and one candidate, swapping baseline and candidate SHALL produce `delta` values that are the exact negation of the original, `outcome` `IMPROVED` and `REGRESSED` exchanged, `UNCHANGED` preserved, and `deltaPercent` `null` exactly when the new baseline value is 0 (antisymmetry property test, at least 100 cases).
+9. FOR ALL generated inputs, calling the Comparison_Engine twice, or with `comparisonRunIds` in any permutation, SHALL return byte-identical serialized `comparable`, `mismatches`, `disclosures`, `limitations` and `deltas` (determinism property test, at least 100 cases).
+
+### Requirement 6: Immutable persistence, idempotency and retrieval (REQ-SCENARIO-COMPARISON-06, P0)
+
+**User Story:** As a planner, I want a comparison saved once and returned the same way every time, so that the numbers I cite later are the numbers I saw.
+
+#### Acceptance Criteria
+
+1. THE Comparison_Service SHALL derive `comparisonId` as `cmp-` followed by the first 26 lowercase hex characters of the SHA-256 of the canonical JSON of the Input_Set.
+2. WHEN the Comparison_Engine returns a result, THE Comparison_Service SHALL validate the full `ComparisonResult` against its Contract before writing, and IF validation fails, THEN THE Comparison_Service SHALL respond with code `INTERNAL_ERROR` and write nothing.
+3. WHEN the `ComparisonResult` passes validation, THE Comparison_Service SHALL write it to the Key_Builder key `projects/{projectId}/comparisons/{comparisonId}/result.json` with an S3 conditional write that succeeds only if the key does not exist.
+4. WHEN the S3 write succeeds, THE Comparison_Service SHALL write the Comparison_Pointer with a DynamoDB condition that the item does not exist, and respond HTTP 201 with the `ComparisonResult`.
+5. WHEN a request arrives whose Input_Set matches an existing Comparison_Pointer, THE Comparison_Service SHALL return the stored `ComparisonResult` with HTTP 200 and the same `comparisonId`, and write nothing.
+6. IF the S3 conditional write fails because the key exists and no Comparison_Pointer exists, THEN THE Comparison_Service SHALL read the existing object, validate it, and write the Comparison_Pointer from that object's checksum.
+7. IF the Comparison_Pointer write fails for a reason other than its condition, THEN THE Comparison_Service SHALL respond with code `SERVICE_UNAVAILABLE`, and a retry with the same Input_Set SHALL complete the pointer without writing a second S3 object.
+8. THE Comparison_Service SHALL expose no route that updates or deletes a `ComparisonResult` or a Comparison_Pointer.
+9. WHEN `GET /comparisons/{comparisonId}` is called for a Comparison_Pointer whose `ownerId` equals the Owner_Subject, THE Comparison_Service SHALL read the S3 object, verify its SHA-256 against `resultChecksum`, validate it against the Contract and respond HTTP 200 with the `ComparisonResult`.
+10. IF the `comparisonId` does not exist or its Comparison_Pointer `ownerId` differs from the Owner_Subject, THEN THE Comparison_Service SHALL respond with code `NOT_FOUND`.
+11. IF the stored object checksum or Contract validation fails on read, THEN THE Comparison_Service SHALL respond with code `INTERNAL_ERROR`, return no partial result, and log failure category `COMPARISON_ARTIFACT_INVALID`.
+12. FOR ALL sequences of create requests over generated Input_Sets, including concurrent duplicates, run against in-memory S3 and DynamoDB models, THE Comparison_Service SHALL store at most one S3 object and one Comparison_Pointer per `comparisonId` (property test, at least 100 cases).
+
+### Requirement 7: Provenance of every number (REQ-SCENARIO-COMPARISON-07, P0)
+
+**User Story:** As a planner, I want every number in a comparison to name its source, so that I can always answer "where did this number come from?".
+
+#### Acceptance Criteria
+
+1. THE Comparison_Service SHALL include in each `ComparisonResult` one `provenance` entry per compared run with `runId`, `role` (`BASELINE` or `CANDIDATE`), `scenarioId`, `scenarioVersionId`, `resultManifestS3Key`, `metricsKey`, `metricsChecksum`, `runFingerprint`, and the run's Comparability_Fields values.
+2. THE Comparison_Service SHALL include a `provenance` entry for every runId in `baselineRunId` and `comparisonRunIds`, including when `comparable` is `false`.
+3. WHEN the Comparison_Table shows a number, THE Comparison_View SHALL provide a keyboard-reachable "Source" control on that cell that displays the `runId`, `scenarioVersionId`, `resultManifestS3Key` and `metricsChecksum` of every run the number was computed from.
+4. THE Comparison_View SHALL show the `comparisonId` and `createdAt` of the displayed `ComparisonResult`.
+
+### Requirement 8: Truthfulness labels and limitations (REQ-SCENARIO-COMPARISON-08, P0)
+
+**User Story:** As a planner, I want comparisons labeled as simulated, synthetic-demand and single-seed, so that I do not mistake them for observed or statistically tested results.
+
+#### Acceptance Criteria
+
+1. THE Comparison_Service SHALL set `labels` in every `ComparisonResult` to contain `SIMULATED` and `SYNTHETIC_DEMAND`.
+2. WHEN every compared run has the same `seed`, THE Comparison_Engine SHALL add one `limitations` entry with code `SINGLE_SEED` and the `seed` value.
+3. WHILE the Comparison_View is mounted, THE Comparison_View SHALL show "Simulated" and "Synthetic demand" in the Label_Bar.
+4. WHEN a `ComparisonResult` contains a `SINGLE_SEED` limitation, THE Comparison_View SHALL display above the Comparison_Table the text "Each run used one random seed ({seed}). Differences may include random variation and are not statistically tested."
+5. WHEN a `ComparisonResult` has `comparable: false`, THE Comparison_View SHALL display the heading "Not compared" and one line per mismatch in the form "{field label} differs: baseline {baselineValue}, candidate {candidateValue}", using "road network revision", "demand revision", "random seed", "simulated duration" and "SUMO version" as field labels.
+6. WHEN a `ComparisonResult` has `comparable: false`, THE Comparison_View SHALL render no Comparison_Table, no delta and no per-run metric value.
+
+### Requirement 9: Run selection and side-by-side comparison table (REQ-SCENARIO-COMPARISON-09, P0)
+
+**User Story:** As a planner, I want to pick a baseline and candidates and see them side by side, with regressions as visible as improvements, so that I get an honest picture of each scenario version.
+
+#### Acceptance Criteria
+
+1. WHEN the user opens the Comparison_View for a scenario, THE Comparison_View SHALL list that scenario's runs through the Api_Client from `GET /scenarios/{scenarioId}/runs` and SHALL enable selection only for runs with `status` `SUCCEEDED`.
+2. WHEN the user selects one baseline and 1 to `MAX_COMPARISON_RUNS` candidates and activates "Compare", THE Comparison_View SHALL call `POST /comparisons` through the Api_Client and navigate to `/projects/{projectId}/comparisons/{comparisonId}`.
+3. WHEN a comparable `ComparisonResult` is displayed, THE Comparison_Table SHALL show one row per D-02 metric in D-02 order, one baseline value column, and for each candidate in `comparisonRunIds` order the candidate value, `delta`, `deltaPercent` and `outcome`.
+4. THE Comparison_View SHALL read every displayed value from the `ComparisonResult` and SHALL perform no arithmetic on metric values other than display rounding.
+5. THE Comparison_View SHALL display seconds to 1 decimal place, vehicles as integers, stops to 2 decimal places and `deltaPercent` to 1 decimal place followed by "%", and SHALL display "n/a (baseline is 0)" when `deltaPercent` is `null`.
+6. THE Comparison_View SHALL display `outcome` as the text "Better", "Worse" or "No change", with the same font size and weight for "Better" and "Worse".
+7. THE Comparison_View SHALL provide no control that filters, hides, collapses or reorders rows or cells by `outcome`.
+8. IF the Api_Client returns an `ErrorEnvelope`, THEN THE Comparison_View SHALL display the Error_Presenter copy and the `correlationId`, and SHALL display no metric values.
+
+### Requirement 10: Scenario version lineage (REQ-SCENARIO-COMPARISON-10, P1)
+
+**User Story:** As a planner, I want to see which scenario versions each compared version descends from, so that I understand how the candidates relate to the baseline.
+
+#### Acceptance Criteria
+
+1. WHEN a `ComparisonResult` is displayed, THE Lineage_Panel SHALL show, for each `provenance` entry, the chain of `scenarioVersionId` values from that version through each `parentVersionId` to `v000001`, read through the Api_Client.
+2. WHEN a version in the chain has `createdBy.kind` `AI_APPROVED`, THE Lineage_Panel SHALL mark that version with the text "AI-suggested, approved by user".
+3. WHEN two compared versions share an ancestor, THE Lineage_Panel SHALL name the nearest shared `scenarioVersionId`.
+4. IF a chain exceeds `MAX_LINEAGE_DEPTH` versions or a version read fails, THEN THE Lineage_Panel SHALL show the versions read so far and the text "Lineage incomplete", and THE Comparison_Table SHALL remain displayed.
+
+### Requirement 11: Accessibility and non-causal wording (REQ-SCENARIO-COMPARISON-11, P0)
+
+**User Story:** As a planner using a keyboard or a screen reader, I want the comparison to be fully readable without color or pointer, and worded without causal claims, so that every user gets the same accurate information.
+
+#### Acceptance Criteria
+
+1. THE Comparison_Table SHALL be an HTML `table` with a `caption` naming the baseline runId, `th` elements with `scope="col"` for column headers and `scope="row"` for metric names.
+2. THE Comparison_Table SHALL render every number as text that includes its unit, such as "312.4 seconds" or "1,204 vehicles".
+3. THE Comparison_View SHALL convey `outcome`, mismatches and disclosures through text, with any color or icon as an addition to that text.
+4. THE Comparison_View SHALL make run selection, "Compare", every "Source" control and the Lineage_Panel operable by keyboard alone, with a visible focus indicator.
+5. WHEN a `ComparisonResult` finishes loading, THE Comparison_View SHALL call `announce(message)` with "Comparison loaded: {n} candidates compared" when `comparable` is `true`, or "Runs not compared: {k} input differences" when `comparable` is `false`.
+6. WHEN the automated accessibility check (axe-core) runs on the Comparison_View in its run selection, comparable, not-compared and error states, THE Comparison_View SHALL report zero WCAG 2.2 AA violations.
+7. THE Comparison_View SHALL describe differences in the form "In this simulation, {metric} was {value} {higher|lower} than the baseline".
+8. WHEN the copy check test scans every user-visible string in `apps/web/src/features/comparison/`, THE Comparison_View SHALL contain no phrase from the Banned_Wording_List.
+
+### Requirement 12: Errors, logging, correlation and measured latency (REQ-SCENARIO-COMPARISON-12, P0)
+
+**User Story:** As an operator, I want comparison failures to be machine-readable and traceable without leaking data, so that I can diagnose issues across the request chain.
+
+#### Acceptance Criteria
+
+1. THE Comparison_Service SHALL return every error as an `ErrorEnvelope` with `code`, `message`, `correlationId` and `retryable`, and SHALL include no stack trace, S3 key of another project, table name or AWS request ID in it.
+2. WHEN a request carries an `X-Correlation-Id` header that passes the contracts `correlationId` format, THE Comparison_Service SHALL use that value; otherwise THE Comparison_Service SHALL generate a new `correlationId`.
+3. THE Comparison_Service SHALL write the request `correlationId` into the `ComparisonResult`, every log line and every `ErrorEnvelope` for that request.
+4. THE Comparison_Service SHALL log one structured line per request with `requestId`, `correlationId`, `projectId`, `comparisonId`, `baselineRunId`, `comparisonRunIds`, `comparable`, `durationMs`, HTTP status and failure category when present.
+5. THE Comparison_Service SHALL log no access token, no JWT claim other than a hashed Owner_Subject, no request body and no metric value.
+6. THE Comparison_Service SHALL read the Simulations_Table, the Projects_Table and the Artifact_Bucket only through the IAM grants listed in its Request_Register rows (Assumptions A-03).
+7. WHEN the integration test creates a comparison of 1 baseline and `MAX_COMPARISON_RUNS` candidates on the Zona Río fixture runs, THE test SHALL record the measured p95 latency of `POST /comparisons` over at least 20 requests in the spec evidence, against the hypothesis target of 2,000 ms.
+
+## Assumptions and open decisions
+
+- **A-01 Contract additions.** `data-contracts` defines `ComparisonResult` fields but not the Delta_Entry shape, `disclosures`, `limitations`, `provenance`, `CreateComparisonRequest`, `MAX_COMPARISON_RUNS`, `MAX_LINEAGE_DEPTH`, the Better_Direction_Map or `COMPARISON_ALGORITHM_VERSION`. This spec assumes `contracts-agent` adds them in a contracts PR before implementation, with `MAX_COMPARISON_RUNS` = 4 and `MAX_LINEAGE_DEPTH` = 50 as defaults. The Better_Direction_Map lives in `packages/contracts` so the evaluation product agent reads the same constant.
+- **A-02 One `comparable` flag per comparison.** The `ComparisonResult` Contract forbids deltas when `comparable` is `false`, so one mismatched candidate blocks deltas for all candidates. The user removes the mismatched candidate and requests again. Per-candidate comparability would need a contract change. **User must confirm.**
+- **A-03 Infrastructure requests.** Request_Register rows for: the `POST /comparisons` and `GET /comparisons/{comparisonId}` routes on the Api_Stack with the Cognito authorizer; read access to run items in the Simulations_Table and project and scenario version items in the Projects_Table; S3 read on `projects/*/runs/*/outputs/manifest.json` and `metrics.json`; S3 read and write on `projects/*/comparisons/*`; and the Comparison_Pointer item placed in the Simulations_Table under partition `COMPARISON#{comparisonId}`.
+- **A-04 Identifier prefix.** `cmp-` is not yet in `docs/DATA_MODEL.md`. `contracts-agent` adds it with the ID regex in the A-01 PR.
+- **A-05 Baseline choice.** Any Owned_Run may be the baseline; the service does not require it to have an empty patch set. The UI defaults the baseline selection to the newest `SUCCEEDED` run of `v000001` when one exists.
+- **A-06 Multi-seed statistics (P1 note).** Post-MVP. Repeated seeds, confidence intervals and significance would replace the `SINGLE_SEED` limitation and change Comparability_Fields semantics for `seed`; they need a new decision register row.
+- **A-07 Lineage source.** The Lineage_Panel assumes the `geospatial-persistence` scenario version read route returns `parentVersionId` and `createdBy` for an Owned_Resource version.
+- **A-08 Exact equality.** `UNCHANGED` means `delta` equals 0 exactly. No tolerance band is applied, because a tolerance would imply a statistical judgement the single-seed MVP cannot support.
+
+## Risks
+
+- **R-01 Single-seed noise read as effect.** Small deltas may be random variation. Mitigation: the `SINGLE_SEED` limitation text (Requirement 8) and the non-causal wording rule (Requirement 11).
+- **R-02 Dropped trips distort deltas.** A candidate that drops more trips can show lower travel time. Mitigation: `UNROUTABLE_TRIPS_DIFFER` disclosure (Requirement 4); a blocking threshold may be needed after measured fixture runs.
+- **R-03 Contract lag.** Implementation blocks until the A-01 contract PR merges; the serialized-merge rule on `packages/contracts` can delay Wave 4.
+- **R-04 Floating-point display.** Unrounded storage with display rounding can show "0.0%" next to "Worse". Mitigation: the Comparison_View shows the unrounded `delta` in the "Source" control.
+- **R-05 Recomputation drift.** A change to the Better_Direction_Map or delta rules without a `COMPARISON_ALGORITHM_VERSION` bump would make stored and new results disagree under one `comparisonId`. Mitigation: the version is part of the Input_Set, and a test fails when the map changes without a version bump.

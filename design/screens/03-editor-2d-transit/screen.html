@@ -1,0 +1,511 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta content="width=device-width, initial-scale=1.0" name="viewport"><meta content="web_dashboard" name="shell-type"><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"><link href="https://fonts.googleapis.com" rel="preconnect"><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"><style>@layer base { html, body { margin: 0; padding: 0; } body { overscroll-behavior: none; } main > :first-child { margin-top: 0 !important; } main > :last-child { margin-bottom: 0 !important; } } ::-webkit-scrollbar { display: none; }</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "primary-fixed": "#d8e2ff", "on-secondary-container": "#3e5980", "background": "#f7f9ff", "surface-dim": "#d7dae0", "on-tertiary": "#ffffff", "on-tertiary-container": "#0d0300", "surface-tint": "#005bc0", "tertiary-container": "#bb5d00", "inverse-primary": "#adc7ff", "on-background": "#181c20", "primary": "#005bbf", "on-error": "#ffffff", "outline-variant": "#c1c6d6", "surface-container-low": "#f1f4fa", "secondary-container": "#b5d0fd", "surface-container-high": "#e5e8ee", "tertiary": "#964900", "inverse-surface": "#2d3135", "on-secondary-fixed": "#001c3b", "secondary-fixed-dim": "#adc8f5", "surface-bright": "#f7f9ff", "inverse-on-surface": "#eef1f7", "surface-container-lowest": "#ffffff", "on-primary": "#ffffff", "surface": "#f7f9ff", "surface-container": "#ebeef4", "on-surface": "#181c20", "error": "#ba1a1a", "primary-container": "#1a73e8", "surface-container-highest": "#dfe3e8", "on-tertiary-fixed": "#311300", "on-primary-container": "#ffffff", "outline": "#727785", "on-tertiary-fixed-variant": "#723600", "on-primary-fixed": "#001a41", "on-primary-fixed-variant": "#004493", "secondary-fixed": "#d5e3ff", "on-secondary-fixed-variant": "#2d486d", "tertiary-fixed": "#ffdcc7", "on-surface-variant": "#414754", "secondary": "#455f87", "on-error-container": "#93000a", "on-secondary": "#ffffff", "error-container": "#ffdad6", "surface-variant": "#dfe3e8", "tertiary-fixed-dim": "#ffb787", "primary-fixed-dim": "#adc7ff" }, borderRadius: { "DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem" }, spacing: { "margin-panel": "0.75rem", "space-xs": "0.25rem", "gutter-compact": "0.5rem", "space-xl": "1.5rem", "gutter": "1rem", "space-lg": "1rem", "space-md": "0.75rem", "space-sm": "0.5rem", "margin": "1rem" }, fontFamily: { "label-lg": ["Inter"], "headline-md": ["Inter"], "label-md": ["Inter"], "headline-lg": ["Inter"], "display": ["Inter"], "body-lg": ["Inter"], "body-md": ["Inter"], "code-md": ["JetBrains Mono"], "body-sm": ["Inter"], "headline-sm": ["Inter"], "code-sm": ["JetBrains Mono"] }, fontSize: { "label-lg": ["12px", { lineHeight: "16px", letterSpacing: "0.01em", fontWeight: "500" }], "headline-md": ["16px", { lineHeight: "24px", letterSpacing: "-0.005em", fontWeight: "600" }], "label-md": ["11px", { lineHeight: "14px", letterSpacing: "0.02em", fontWeight: "500" }], "headline-lg": ["20px", { lineHeight: "28px", letterSpacing: "-0.01em", fontWeight: "600" }], "display": ["24px", { lineHeight: "32px", letterSpacing: "-0.015em", fontWeight: "600" }], "body-lg": ["14px", { lineHeight: "20px", fontWeight: "400" }], "body-md": ["13px", { lineHeight: "18px", fontWeight: "400" }], "code-md": ["12px", { lineHeight: "16px", fontWeight: "400" }], "body-sm": ["12px", { lineHeight: "16px", fontWeight: "400" }], "headline-sm": ["14px", { lineHeight: "20px", fontWeight: "600" }], "code-sm": ["11px", { lineHeight: "14px", fontWeight: "400" }] } } } };</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><header class="fixed top-0 left-0 right-0 z-50 bg-surface-container-lowest border-b border-surface-dim h-24"><div class="h-12 px-gutter flex items-center justify-between border-b border-surface-dim gap-gutter"><div class="flex items-center gap-space-lg"><div class="flex items-center gap-space-sm"><div class="w-7 h-7 rounded-lg bg-primary flex items-center justify-center text-on-primary font-headline-sm text-headline-sm">ST</div><div class="flex flex-col"><span class="font-headline-sm text-headline-sm text-on-surface leading-none">SimTJ City</span><span class="font-code-sm text-code-sm text-on-surface-variant leading-none mt-0.5">v2.4-metropolitano</span></div></div><div class="h-5 w-px bg-surface-dim"></div><div class="flex items-center gap-space-xs px-space-sm py-space-xs bg-surface-container-low border border-surface-dim rounded-lg hover:bg-surface-container cursor-pointer"><span class="material-symbols-outlined text-[16px] text-primary">location_city</span><div class="flex flex-col"><span class="font-label-md text-label-md text-on-surface-variant uppercase">Proyecto</span><span class="font-body-sm text-body-sm text-on-surface font-medium truncate max-w-[220px]">Corredor Zona Río–Vía Rápida</span></div><span class="material-symbols-outlined text-[16px] text-on-surface-variant">arrow_drop_down</span></div></div><div class="flex-1 max-w-xl mx-space-lg"><div class="relative flex items-center w-full h-8 bg-surface-container-low border border-surface-dim rounded-xl px-space-md focus-within:bg-surface-container-lowest focus-within:border-primary"><span class="material-symbols-outlined text-[18px] text-on-surface-variant mr-space-sm">search</span><input class="w-full bg-transparent border-none outline-none font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant" placeholder="Buscar vialidades, aforos, capas, nodos de tránsito..." type="text"><kbd class="font-code-sm text-code-sm bg-surface-container-lowest border border-surface-dim text-on-surface-variant px-1.5 py-0.5 rounded-lg ml-space-sm">/</kbd></div></div><div class="flex items-center gap-space-md"><button class="flex items-center gap-space-xs h-8 px-space-md bg-primary-container text-on-primary-container font-label-lg text-label-lg rounded-lg hover:bg-primary transition-colors" type="button"><span class="material-symbols-outlined text-[16px]">play_arrow</span><span class="">Ejecutar Simulación</span></button><button aria-label="Notificaciones" class="w-8 h-8 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors relative" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-tertiary-container"></span></button><button aria-label="Ayuda de consola" class="w-8 h-8 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" type="button"><span class="material-symbols-outlined text-[20px]">help_outline</span></button><div class="h-5 w-px bg-surface-dim"></div><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div><div class="h-12 px-gutter flex items-center justify-between bg-surface-container-lowest"><nav class="flex items-center gap-gutter h-full" data-active-classes="border-b-2 border-primary text-primary font-semibold"><a class="h-full flex items-center px-space-xs text-on-surface-variant font-label-lg text-label-lg hover:text-on-surface transition-colors" data-path="resumen" href="#">Resumen</a><a class="h-full flex items-center px-space-xs font-label-lg text-label-lg hover:text-on-surface transition-colors border-b-2 border-primary text-primary font-semibold" data-path="plan-2d" href="#">Plan (2D)</a><a class="h-full flex items-center px-space-xs text-on-surface-variant font-label-lg text-label-lg hover:text-on-surface transition-colors" data-path="simular-3d" href="#">Simular (3D)</a><a class="h-full flex items-center px-space-xs text-on-surface-variant font-label-lg text-label-lg hover:text-on-surface transition-colors" data-path="comparar" href="#">Comparar</a><a class="h-full flex items-center px-space-xs text-on-surface-variant font-label-lg text-label-lg hover:text-on-surface transition-colors" data-path="escenarios" href="#">Escenarios</a></nav><div class="flex items-center gap-space-sm font-code-sm text-code-sm"><span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-container border border-surface-dim text-on-surface-variant"><span class="w-2 h-2 rounded-full bg-primary"></span>Motor: SUMO-TJ v4.1</span><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container border border-surface-dim text-on-surface-variant"><span class="material-symbols-outlined text-[14px]">schedule</span>Hora Punta: 07:30 - 09:30</span></div></div></header><aside class="fixed left-0 top-24 bottom-0 w-16 bg-surface-container-lowest border-r border-surface-dim z-40 flex flex-col justify-between py-space-sm"><nav class="flex flex-col items-center gap-1 px-1" data-active-classes="bg-secondary-container text-on-secondary-container font-semibold rounded-lg"><a class="w-12 h-12 flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface rounded-lg transition-colors" data-path="gis-seleccionar" href="#" title="Seleccionar elementos"><span class="material-symbols-outlined text-[20px]">near_me</span><span class="font-label-md text-label-md mt-0.5 scale-90">Puntero</span></a><a class="w-12 h-12 flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface rounded-lg transition-colors" data-path="gis-vialidades" href="#" title="Red de vialidades"><span class="material-symbols-outlined text-[20px]">edit_road</span><span class="font-label-md text-label-md mt-0.5 scale-90">Vías</span></a><a class="w-12 h-12 flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface rounded-lg transition-colors" data-path="gis-sentidos" href="#" title="Sentidos y giros"><span class="material-symbols-outlined text-[20px]">alt_route</span><span class="font-label-md text-label-md mt-0.5 scale-90">Sentidos</span></a><a class="w-12 h-12 flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface rounded-lg transition-colors" data-path="gis-semaforos" href="#" title="Semáforos y fases"><span class="material-symbols-outlined text-[20px]">traffic</span><span class="font-label-md text-label-md mt-0.5 scale-90">Semáforos</span></a><a class="w-12 h-12 flex flex-col items-center justify-center hover:bg-surface-container hover:text-on-surface rounded-lg transition-colors bg-secondary-container text-on-secondary-container font-semibold" data-path="gis-rutas" href="#" title="Líneas de transporte"><span class="material-symbols-outlined text-[20px]">directions_bus</span><span class="font-label-md text-label-md mt-0.5 scale-90">Rutas</span></a><a class="w-12 h-12 flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface rounded-lg transition-colors" data-path="gis-paradas" href="#" title="Paradas y transbordos"><span class="material-symbols-outlined text-[20px]">pin_drop</span><span class="font-label-md text-label-md mt-0.5 scale-90">Paradas</span></a><a class="w-12 h-12 flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface rounded-lg transition-colors" data-path="gis-densidad" href="#" title="Aforos y densidades"><span class="material-symbols-outlined text-[20px]">grain</span><span class="font-label-md text-label-md mt-0.5 scale-90">Densidad</span></a><a class="w-12 h-12 flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface rounded-lg transition-colors" data-path="gis-capas" href="#" title="Gestor de capas GIS"><span class="material-symbols-outlined text-[20px]">layers</span><span class="font-label-md text-label-md mt-0.5 scale-90">Capas</span></a></nav><div class="flex flex-col items-center gap-1 px-1 border-t border-surface-dim pt-space-xs"><a class="w-12 h-12 flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface rounded-lg transition-colors" data-path="configuracion" href="#" title="Configuración de entorno"><span class="material-symbols-outlined text-[20px]">settings</span><span class="font-label-md text-label-md mt-0.5 scale-90">Ajustes</span></a></div></aside><div class="pl-16"><main class="w-full pt-24 min-h-screen bg-background"><div class="flex flex-col w-full h-[calc(100vh-6rem)] overflow-hidden">
+<div class="flex flex-1 w-full min-h-0 relative">
+<!-- Area Central GIS (70%) -->
+<div class="relative flex-1 h-full min-w-0 bg-[#f8f7f5] overflow-hidden select-none" id="gis-viewport">
+<!-- SVG Vector Map Canvas -->
+<svg class="w-full h-full object-cover" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1100 800" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<pattern height="40" id="urban-grid" patternUnits="userSpaceOnUse" width="40">
+<path d="M 40 0 L 0 0 0 40" fill="none" stroke="#ebe7e0" stroke-width="0.75"></path>
+</pattern>
+<filter height="140%" id="shadow-node" width="140%" x="-20%" y="-20%">
+<feDropShadow dx="0" dy="2" flood-color="#181c20" flood-opacity="0.18" stdDeviation="2.5"></feDropShadow>
+</filter>
+</defs>
+<!-- Base Tile Background & Micro-grid -->
+<rect fill="#f8f7f5" height="800" width="1100"></rect>
+<rect fill="url(#urban-grid)" height="800" opacity="0.6" width="1100"></rect>
+<!-- Manzanas / OSM Building Footprints Zona Río -->
+<g fill="#e8e4df" stroke="#ded8d0" stroke-width="0.5">
+<!-- Cuadrícula Urbana Poniente -->
+<rect height="55" rx="3" width="85" x="80" y="70"></rect>
+<rect height="55" rx="3" width="90" x="180" y="70"></rect>
+<rect height="60" rx="3" width="85" x="80" y="140"></rect>
+<rect height="60" rx="3" width="90" x="180" y="140"></rect>
+<rect height="70" rx="3" width="85" x="80" y="215"></rect>
+<rect height="70" rx="3" width="90" x="180" y="215"></rect>
+<!-- Polígono CECUT Complejo Cultural -->
+<path d="M 330 330 L 410 320 L 425 390 L 345 400 Z" fill="#dfd8ce" stroke="#cfc7bc"></path>
+<circle cx="375" cy="360" fill="#d2c8bc" r="19" stroke="#baaf9f" stroke-width="0.8"></circle>
+<text fill="#727785" font-family="Inter" font-size="8" font-weight="600" text-anchor="middle" x="375" y="363">CECUT</text>
+<!-- Manzanas Plaza Río Comercial -->
+<rect fill="#e3ded6" height="90" rx="4" width="130" x="440" y="240"></rect>
+<rect fill="#dad3c8" height="35" rx="2" width="45" x="450" y="250"></rect>
+<rect fill="#dad3c8" height="35" rx="2" width="55" x="505" y="250"></rect>
+<rect fill="#dad3c8" height="30" rx="2" width="110" x="450" y="292"></rect>
+<!-- Manzanas Eje Financiero Paseo de los Héroes -->
+<rect height="50" rx="2" width="70" x="290" y="160"></rect>
+<rect height="50" rx="2" width="80" x="375" y="150"></rect>
+<rect height="65" rx="3" width="95" x="270" y="440"></rect>
+<rect height="65" rx="3" width="90" x="380" y="430"></rect>
+<rect height="70" rx="3" width="105" x="260" y="525"></rect>
+<rect height="70" rx="3" width="100" x="380" y="515"></rect>
+<rect height="80" rx="3" width="115" x="250" y="615"></rect>
+<rect height="80" rx="3" width="110" x="380" y="605"></rect>
+<!-- Hospital General / Distrito Médico -->
+<rect fill="#e2ded7" height="80" rx="4" width="120" x="650" y="430"></rect>
+<rect fill="#d6d0c6" height="40" rx="2" width="80" x="670" y="450"></rect>
+<text fill="#727785" font-family="Inter" font-size="8.5" font-weight="500" text-anchor="middle" x="710" y="473">HOSPITAL GENERAL</text>
+<!-- Zona Oriente Cuadrícula -->
+<rect height="60" rx="3" width="110" x="800" y="280"></rect>
+<rect height="60" rx="3" width="100" x="930" y="280"></rect>
+<rect height="70" rx="3" width="110" x="800" y="360"></rect>
+<rect height="70" rx="3" width="100" x="930" y="360"></rect>
+<rect height="80" rx="3" width="110" x="800" y="450"></rect>
+<rect height="80" rx="3" width="100" x="930" y="450"></rect>
+<rect height="80" rx="3" width="120" x="790" y="550"></rect>
+<rect height="80" rx="3" width="100" x="930" y="550"></rect>
+</g>
+<!-- Canal del Río Tijuana (Cuerpo Hidrológico) -->
+<g id="canal-rio-tijuana">
+<path d="M 680 -20 L 590 820" fill="none" stroke="#aad3df" stroke-linecap="square" stroke-width="48"></path>
+<path d="M 680 -20 L 590 820" fill="none" stroke="#90c0cf" stroke-linecap="square" stroke-width="38"></path>
+<path d="M 680 -20 L 590 820" fill="none" stroke="#7bb0bf" stroke-dasharray="14 10" stroke-width="10"></path>
+<!-- Taludes de concreto canalizado -->
+<path d="M 705 -20 L 615 820" fill="none" stroke="#cdd6dc" stroke-width="2.5"></path>
+<path d="M 655 -20 L 565 820" fill="none" stroke="#cdd6dc" stroke-width="2.5"></path>
+<text fill="#508595" font-family="Inter" font-size="9" font-weight="600" letter-spacing="0.25em" transform="rotate(84 635 220)" x="635" y="220">CANAL DEL RÍO TIJUANA</text>
+</g>
+<!-- Red Vial Base: Vía Rápida & Puentes Metropolitianos -->
+<g id="vialidades-base">
+<!-- Vía Rápida Poniente -->
+<path d="M 645 -20 L 555 820" fill="none" stroke="#ffffff" stroke-width="16"></path>
+<path d="M 645 -20 L 555 820" fill="none" opacity="0.6" stroke="#d5d0c7" stroke-width="18" style="mix-blend-mode: multiply;"></path>
+<path d="M 645 -20 L 555 820" fill="none" stroke="#fefefe" stroke-width="14"></path>
+<text fill="#8f8a81" font-family="Inter" font-size="7.5" font-weight="600" transform="rotate(84 590 105)" x="590" y="105">VÍA RÁPIDA PONIENTE</text>
+<!-- Vía Rápida Oriente -->
+<path d="M 715 -20 L 625 820" fill="none" stroke="#ffffff" stroke-width="16"></path>
+<path d="M 715 -20 L 625 820" fill="none" opacity="0.6" stroke="#d5d0c7" stroke-width="18" style="mix-blend-mode: multiply;"></path>
+<path d="M 715 -20 L 625 820" fill="none" stroke="#fefefe" stroke-width="14"></path>
+<text fill="#8f8a81" font-family="Inter" font-size="7.5" font-weight="600" transform="rotate(84 680 115)" x="680" y="115">VÍA RÁPIDA ORIENTE</text>
+<!-- Puentes Vehiculares Cruzando el Río -->
+<!-- Puente Cuauhtémoc -->
+<rect fill="#dedbd4" height="18" rx="2" stroke="#b5b0a6" stroke-width="1" width="190" x="540" y="110"></rect>
+<line stroke="#ffffff" stroke-width="10" x1="535" x2="735" y1="119" y2="119"></line>
+<text fill="#5d5850" font-family="Inter" font-size="7.5" font-weight="600" text-anchor="middle" x="635" y="106">PUENTE CUAUHTÉMOC</text>
+<!-- Puente Independencia / Tijeras -->
+<rect fill="#dedbd4" height="20" rx="2" stroke="#b5b0a6" stroke-width="1" width="190" x="525" y="270"></rect>
+<line stroke="#ffffff" stroke-width="12" x1="520" x2="720" y1="280" y2="280"></line>
+<text fill="#5d5850" font-family="Inter" font-size="7.5" font-weight="600" text-anchor="middle" x="620" y="266">PUENTE INDEPENDENCIA</text>
+<!-- Puente Las Américas -->
+<rect fill="#dedbd4" height="18" rx="2" stroke="#b5b0a6" stroke-width="1" width="190" x="495" y="490"></rect>
+<line stroke="#ffffff" stroke-width="10" x1="490" x2="690" y1="499" y2="499"></line>
+<!-- Arterias Urbanas Zona Río (Paseo de los Héroes, Paseo Centenario, Sánchez Taboada) -->
+<path d="M 60 410 L 880 320" fill="none" stroke="#e0dbd1" stroke-width="16"></path>
+<path d="M 60 410 L 880 320" fill="none" stroke="#ffffff" stroke-width="12"></path>
+<text fill="#7d786f" font-family="Inter" font-size="8" font-weight="600" transform="rotate(-6.5 200 388)" x="200" y="388">BVLD. SÁNCHEZ TABOADA</text>
+<!-- Paseo de los Héroes (Troncal Principal) -->
+<path d="M 60 290 L 1020 190" fill="none" stroke="#ded8cd" stroke-width="22"></path>
+<path d="M 60 290 L 1020 190" fill="none" stroke="#fbfaf7" stroke-width="18"></path>
+<!-- Camellón arbolado central -->
+<path d="M 60 290 L 1020 190" fill="none" stroke="#ccd7be" stroke-dasharray="8 6" stroke-width="2.5"></path>
+<text fill="#5f5a52" font-family="Inter" font-size="9" font-weight="700" transform="rotate(-6 210 268)" x="210" y="268">AV. PASEO DE LOS HÉROES</text>
+<!-- Glorietas Icónicas -->
+<!-- Glorieta Cuauhtémoc -->
+<circle cx="280" cy="268" fill="#d2dcbe" r="22" stroke="#ffffff" stroke-width="5"></circle>
+<circle cx="280" cy="268" fill="#a1ab8a" r="8"></circle>
+<text fill="#4a5040" font-family="Inter" font-size="7.5" font-weight="600" text-anchor="middle" x="280" y="240">Gta. Cuauhtémoc</text>
+<!-- Glorieta Las Tijeras (Monumento a la Raza) -->
+<circle cx="490" cy="246" fill="#d2dcbe" r="26" stroke="#ffffff" stroke-width="5"></circle>
+<circle cx="490" cy="246" fill="#a1ab8a" r="10"></circle>
+<text fill="#4a5040" font-family="Inter" font-size="8" font-weight="700" text-anchor="middle" x="490" y="214">Gta. Las Tijeras</text>
+<!-- Glorieta Ignacio Zaragoza -->
+<circle cx="740" cy="221" fill="#d2dcbe" r="22" stroke="#ffffff" stroke-width="5"></circle>
+<circle cx="740" cy="221" fill="#a1ab8a" r="8"></circle>
+<text fill="#4a5040" font-family="Inter" font-size="7.5" font-weight="600" text-anchor="middle" x="740" y="193">Gta. Zaragoza</text>
+</g>
+<!-- CAPAS DE TRANSPORTE PÚBLICO -->
+<!-- Radio de Cobertura 400m (Catchment Buffer - 5 min walk) -->
+<g id="capa-cobertura" opacity="0.85">
+<!-- Catchment CECUT / Intermodal -->
+<circle cx="395" cy="295" fill="#34a853" fill-opacity="0.12" r="92" stroke="#34a853" stroke-dasharray="4 3" stroke-width="1.2"></circle>
+<!-- Catchment Glorieta Zaragoza -->
+<circle cx="740" cy="221" fill="#34a853" fill-opacity="0.12" r="92" stroke="#34a853" stroke-dasharray="4 3" stroke-width="1.2"></circle>
+<!-- Catchment Vía Rápida & Hospital General -->
+<circle cx="600" cy="460" fill="#34a853" fill-opacity="0.09" r="92" stroke="#34a853" stroke-dasharray="4 3" stroke-width="1.2"></circle>
+<!-- Catchment Plaza Río -->
+<circle cx="510" cy="300" fill="#34a853" fill-opacity="0.1" r="80" stroke="#34a853" stroke-dasharray="3 3" stroke-width="1"></circle>
+</g>
+<!-- LÍNEA TRONCAL SITT EXISTENTE (Sólida Azul #1a73e8) -->
+<g id="linea-sitt-troncal">
+<!-- Trazado troncal por Paseo de los Héroes cruzando a Oriente -->
+<path d="M 70 290 L 280 268 L 490 246 L 740 221 L 980 195" fill="none" opacity="0.95" stroke="#1a73e8" stroke-linecap="round" stroke-linejoin="round" stroke-width="5.5"></path>
+<!-- Halo de selección/acento -->
+<path d="M 70 290 L 280 268 L 490 246 L 740 221 L 980 195" fill="none" opacity="0.35" stroke="#d8e2ff" stroke-linecap="round" stroke-linejoin="round" stroke-width="10" style="mix-blend-mode: multiply;"></path>
+<!-- Estaciones Troncales SITT Existentes -->
+<!-- Estación Cuauhtémoc -->
+<circle cx="280" cy="268" fill="#ffffff" filter="url(#shadow-node)" r="6" stroke="#1a73e8" stroke-width="3"></circle>
+<!-- Estación Las Tijeras -->
+<circle cx="490" cy="246" fill="#ffffff" filter="url(#shadow-node)" r="6" stroke="#1a73e8" stroke-width="3"></circle>
+<!-- Estación Hospital General / Oriente enlace -->
+<circle cx="740" cy="221" fill="#ffffff" filter="url(#shadow-node)" r="6" stroke="#1a73e8" stroke-width="3"></circle>
+</g>
+<!-- RUTA COLECTIVA PROPUESTA: R-04 ZONA RÍO EXPRÉS (Línea discontinua verde esmeralda con chevrons) -->
+<g id="ruta-propuesta-r04">
+<!-- Trazado de Circuito R-04 -->
+<path d="M 160 380 L 395 295 L 515 285 L 610 278 L 595 440 L 570 630 L 460 620 L 350 480 L 160 380" fill="none" id="path-r04" stroke="#0f9d58" stroke-dasharray="10 6" stroke-linecap="round" stroke-linejoin="round" stroke-width="4.5"></path>
+<!-- Halo interactivo pulsante / diseño activo -->
+<path d="M 160 380 L 395 295 L 515 285 L 610 278 L 595 440 L 570 630 L 460 620 L 350 480 L 160 380" fill="none" opacity="0.22" stroke="#34a853" stroke-linecap="round" stroke-linejoin="round" stroke-width="12"></path>
+<!-- Flechas Direccionales de Flujo (Chevrons) -->
+<!-- Tramo 1: Hacia CECUT -->
+<polygon fill="#0b8043" points="275,335 285,340 275,345" transform="rotate(-20 280 340)"></polygon>
+<!-- Tramo 2: Hacia Vía Rápida -->
+<polygon fill="#0b8043" points="560,280 570,283 560,287" transform="rotate(2 565 283)"></polygon>
+<!-- Tramo 3: Sur por Vía Rápida Poniente -->
+<polygon fill="#0b8043" points="585,520 590,530 595,520" transform="rotate(7 590 525)"></polygon>
+<!-- Tramo 4: Retorno Poniente -->
+<polygon fill="#0b8043" points="410,545 400,552 410,560" transform="rotate(35 405 552)"></polygon>
+<!-- Paradas Nuevas Propuestas (R-04) -->
+<!-- Parada 1: CECUT Sur / Diana Cazadora -->
+<g transform="translate(395, 295)">
+<circle cx="0" cy="0" fill="#0f9d58" filter="url(#shadow-node)" r="8" stroke="#ffffff" stroke-width="2.5"></circle>
+<circle cx="0" cy="0" fill="#ffffff" r="3"></circle>
+</g>
+<!-- Parada 2: Conexión Plaza Río Norte -->
+<g transform="translate(515, 285)">
+<circle cx="0" cy="0" fill="#0f9d58" filter="url(#shadow-node)" r="7" stroke="#ffffff" stroke-width="2.5"></circle>
+<circle cx="0" cy="0" fill="#ffffff" r="2.5"></circle>
+</g>
+<!-- Parada 3: Enlace Vía Rápida - Hospital General -->
+<g transform="translate(595, 440)">
+<circle cx="0" cy="0" fill="#0f9d58" filter="url(#shadow-node)" r="7" stroke="#ffffff" stroke-width="2.5"></circle>
+<circle cx="0" cy="0" fill="#ffffff" r="2.5"></circle>
+</g>
+<!-- Parada 4: Centro de Gobierno / Palacio Municipal Interconexión -->
+<g transform="translate(460, 620)">
+<circle cx="0" cy="0" fill="#0f9d58" filter="url(#shadow-node)" r="7" stroke="#ffffff" stroke-width="2.5"></circle>
+<circle cx="0" cy="0" fill="#ffffff" r="2.5"></circle>
+</g>
+<!-- Parada 5: Sánchez Taboada Oeste -->
+<g transform="translate(160, 380)">
+<circle cx="0" cy="0" fill="#0f9d58" filter="url(#shadow-node)" r="7" stroke="#ffffff" stroke-width="2.5"></circle>
+<circle cx="0" cy="0" fill="#ffffff" r="2.5"></circle>
+</g>
+</g>
+<!-- NODO INTERMODAL DESTACADO / CONFLICT & TRANSFER POINT -->
+<!-- Nodo Intermodal CECUT - Paseo de los Héroes -->
+<g id="nodo-intermodal-cecut" transform="translate(395, 260)">
+<!-- Pulso animado de radar -->
+<circle cx="0" cy="0" fill="#1a73e8" fill-opacity="0.15" r="20"></circle>
+<circle cx="0" cy="0" fill="#ffffff" filter="url(#shadow-node)" r="14" stroke="#1a73e8" stroke-width="3"></circle>
+<circle cx="0" cy="0" fill="#0f9d58" r="6"></circle>
+<!-- Transfer Badge Callout Card -->
+<g filter="url(#shadow-node)" transform="translate(18, -44)">
+<rect fill="#ffffff" height="42" rx="4" width="168" x="0" y="0"></rect>
+<rect fill="#1a73e8" height="42" rx="1.5" width="3" x="0" y="0"></rect>
+<text fill="#181c20" font-family="Inter" font-size="8.5" font-weight="700" x="10" y="14">NODO INTERMODAL CECUT</text>
+<text fill="#414754" font-family="Inter" font-size="7.5" x="10" y="26">Transbordo Troncal SITT ⇄ R-04</text>
+<!-- Badge tiempo de espera medio -->
+<rect fill="#ceead6" height="9" rx="2" width="58" x="10" y="30"></rect>
+<text fill="#0d652d" font-family="JetBrains Mono" font-size="6.5" font-weight="600" x="13" y="37">∆ Traspaso 3 min</text>
+<rect fill="#e8f0fe" height="9" rx="2" width="70" x="72" y="30"></rect>
+<text fill="#174ea6" font-family="JetBrains Mono" font-size="6.5" font-weight="600" x="75" y="37">Sincronizado Pico</text>
+</g>
+<!-- Línea conector callout -->
+<line stroke="#1a73e8" stroke-dasharray="2 2" stroke-width="1.5" x1="0" x2="18" y1="0" y2="-12"></line>
+</g>
+<!-- Etiqueta de la Ruta Flotante sobre el trazado -->
+<g filter="url(#shadow-node)" transform="translate(230, 440)">
+<rect fill="#ffffff" height="26" rx="4" width="170" x="0" y="0"></rect>
+<rect fill="#0f9d58" height="26" rx="1" width="4" x="0" y="0"></rect>
+<circle cx="15" cy="13" fill="#0f9d58" r="4.5"></circle>
+<text fill="#181c20" font-family="Inter" font-size="9" font-weight="700" x="26" y="16">R-04 Zona Río Exprés</text>
+<rect fill="#e8f0fe" height="15" rx="3" width="40" x="124" y="5"></rect>
+<text fill="#174ea6" font-family="JetBrains Mono" font-size="7.5" font-weight="600" x="128" y="15.5">PROPUESTA</text>
+</g>
+</svg>
+<!-- Floating Map Utility Header Overlay -->
+<div class="absolute top-space-md left-space-md z-20 flex items-center gap-space-xs bg-surface-container-lowest/95 backdrop-blur px-space-md py-1.5 rounded-lg shadow-sm">
+<span class="inline-flex items-center gap-1.5 font-label-md text-label-md text-on-surface font-semibold">
+<span class="w-2.5 h-2.5 rounded-full bg-[#0f9d58]"></span>
+          Modo Edición: Red de Transporte Colectivo
+        </span>
+<span class="text-on-surface-variant font-code-sm text-code-sm px-1.5 py-0.5 rounded bg-surface-container">CRS: EPSG:6369 (ITRF08 / UTM 11N)</span>
+</div>
+<!-- Floating Map Controls: Right Top Toolbar -->
+<div class="absolute top-space-md right-space-md z-20 flex flex-col items-center bg-surface-container-lowest rounded-lg shadow-md overflow-hidden">
+<button class="w-9 h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors" title="Acercar zoom" type="button">
+<span class="material-symbols-outlined text-[19px]">add</span>
+</button>
+<div class="w-7 h-px bg-surface-dim"></div>
+<button class="w-9 h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors" title="Alejar zoom" type="button">
+<span class="material-symbols-outlined text-[19px]">remove</span>
+</button>
+<div class="w-7 h-px bg-surface-dim"></div>
+<button class="w-9 h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors" title="Restablecer encuadre Zona Río" type="button">
+<span class="material-symbols-outlined text-[18px]">center_focus_strong</span>
+</button>
+<div class="w-7 h-px bg-surface-dim"></div>
+<button class="w-9 h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors" title="Cambiar a vista satelital" type="button">
+<span class="material-symbols-outlined text-[18px]">satellite_alt</span>
+</button>
+</div>
+<!-- Floating Map Layer Switcher Dock (Bottom-Right) -->
+<div class="absolute bottom-12 right-space-md z-20 w-64 bg-surface-container-lowest/95 backdrop-blur rounded-lg p-space-md shadow-md">
+<div class="flex items-center justify-between mb-space-xs pb-1 border-b border-surface-dim">
+<span class="font-label-md text-label-md text-on-surface-variant uppercase font-semibold tracking-wider">Capas Activas GIS</span>
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant cursor-pointer">tune</span>
+</div>
+<div class="flex flex-col gap-1.5 pt-1">
+<!-- Layer 1 -->
+<label class="flex items-center justify-between text-body-sm font-body-sm text-on-surface cursor-pointer py-0.5">
+<span class="flex items-center gap-2">
+<span class="w-3.5 h-1 rounded bg-[#1a73e8]"></span>
+              Rutas SITT Existentes
+            </span>
+<input checked="" class="w-3.5 h-3.5 accent-primary rounded cursor-pointer" type="checkbox">
+</label>
+<!-- Layer 2 -->
+<label class="flex items-center justify-between text-body-sm font-body-sm text-on-surface cursor-pointer py-0.5">
+<span class="flex items-center gap-2">
+<span class="w-3.5 h-1 rounded bg-[#0f9d58] border border-dashed border-[#0f9d58]"></span>
+              Rutas Propuestas (R-04)
+            </span>
+<input checked="" class="w-3.5 h-3.5 accent-[#0f9d58] rounded cursor-pointer" type="checkbox">
+</label>
+<!-- Layer 3 -->
+<label class="flex items-center justify-between text-body-sm font-body-sm text-on-surface cursor-pointer py-0.5">
+<span class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full border border-[#34a853] bg-[#34a853]/20"></span>
+              Radios Cobertura 400 m
+            </span>
+<input checked="" class="w-3.5 h-3.5 accent-[#0f9d58] rounded cursor-pointer" type="checkbox">
+</label>
+<!-- Layer 4 -->
+<label class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant cursor-pointer py-0.5">
+<span class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded bg-tertiary-fixed-dim"></span>
+              Densidad Demanda Origen
+            </span>
+<input class="w-3.5 h-3.5 accent-primary rounded cursor-pointer" type="checkbox">
+</label>
+</div>
+</div>
+<!-- OSM Cartographic Scale Bar (Bottom-Left) -->
+<div class="absolute bottom-12 left-space-md z-20 flex flex-col gap-0.5 pointer-events-none">
+<div class="flex items-center">
+<div class="h-1.5 w-16 bg-on-surface"></div>
+<div class="h-1.5 w-16 bg-surface-container-lowest border-y border-r border-on-surface"></div>
+</div>
+<div class="flex justify-between w-32 font-code-sm text-code-sm text-on-surface font-medium drop-shadow-sm">
+<span class="">0</span>
+<span class="">250 m</span>
+<span class="">500 m</span>
+</div>
+</div>
+</div>
+<!-- Inspector Panel Derecho (~30%) -->
+<aside class="w-[420px] max-w-[34vw] h-full bg-surface-container-lowest flex flex-col z-30 shadow-sm overflow-hidden">
+<!-- Panel Header (GCloud Resource Styling) -->
+<div class="p-space-lg bg-surface-container-lowest border-b border-surface-dim flex flex-col gap-space-xs">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[18px] text-primary">directions_bus</span>
+<span class="font-label-md text-label-md uppercase tracking-wider text-on-surface-variant font-semibold">Configuración de Transporte</span>
+</div>
+<span class="inline-flex items-center gap-1 font-label-md text-label-md px-2 py-0.5 rounded-full bg-[#fef7e0] text-[#b06000] font-medium">
+<span class="w-1.5 h-1.5 rounded-full bg-[#f9ab00]"></span>
+            En diseño (Propuesta B)
+          </span>
+</div>
+<div class="flex items-baseline justify-between mt-1">
+<h2 class="font-headline-md text-headline-md text-on-surface leading-snug">R-04 · Zona Río Exprés</h2>
+</div>
+<div class="flex items-center gap-2 mt-0.5">
+<span class="font-code-sm text-code-sm px-2 py-0.5 rounded bg-surface-container-low text-on-surface font-medium select-all">ID: rta-tju-exp-04</span>
+<span class="text-on-surface-variant text-[11px]">Tipo: Troncal-Alimentador</span>
+</div>
+</div>
+<!-- Panel Scrollable Body -->
+<div class="flex-1 overflow-y-auto p-space-lg flex flex-col gap-space-lg divide-y divide-surface-dim">
+<!-- SECCIÓN 1: ESPECIFICACIONES DE LA RUTA -->
+<div class="flex flex-col gap-space-md pt-0 first:pt-0">
+<div class="flex items-center justify-between">
+<span class="font-label-lg text-label-lg text-on-surface uppercase tracking-wide font-semibold">1. Especificaciones de Ruta</span>
+<button class="text-primary hover:text-on-primary-fixed-variant font-label-md text-label-md flex items-center gap-0.5" type="button">
+<span class="material-symbols-outlined text-[14px]">edit</span>Editar geometría
+            </button>
+</div>
+<div class="grid grid-cols-2 gap-space-sm">
+<div class="p-space-sm rounded-lg bg-surface-container-low flex flex-col">
+<span class="font-label-md text-label-md text-on-surface-variant">Longitud de trazado</span>
+<span class="font-code-md text-code-md text-on-surface font-semibold mt-0.5">5.4 km</span>
+<span class="font-body-sm text-[11px] text-on-surface-variant mt-0.5">Circuito cerrado continuo</span>
+</div>
+<div class="p-space-sm rounded-lg bg-surface-container-low flex flex-col">
+<span class="font-label-md text-label-md text-on-surface-variant">Paradas Totales</span>
+<span class="font-code-md text-code-md text-on-surface font-semibold mt-0.5">8 paradas</span>
+<span class="font-body-sm text-[11px] text-on-surface-variant mt-0.5">4 SITT exist. + 4 nuevas</span>
+</div>
+</div>
+<!-- Paradas List Overview -->
+<div class="flex flex-col gap-1.5 mt-1">
+<span class="font-label-md text-label-md text-on-surface-variant font-medium">Secuencia de Paraderos Principales:</span>
+<div class="flex flex-col rounded-lg bg-surface-container-low divide-y divide-surface-dim">
+<div class="flex items-center justify-between px-2.5 py-1.5 text-body-sm font-body-sm">
+<span class="flex items-center gap-1.5 text-on-surface">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+                  Gta. Cuauhtémoc (SITT Troncal)
+                </span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">PK 0+000</span>
+</div>
+<div class="flex items-center justify-between px-2.5 py-1.5 text-body-sm font-body-sm bg-[#e8f0fe]/40">
+<span class="flex items-center gap-1.5 text-on-surface font-medium">
+<span class="w-2 h-2 rounded-full bg-[#0f9d58]"></span>
+                  Nodo Intermodal CECUT
+                </span>
+<span class="font-code-sm text-code-sm text-primary font-semibold">PK 1+240 (Transbordo)</span>
+</div>
+<div class="flex items-center justify-between px-2.5 py-1.5 text-body-sm font-body-sm">
+<span class="flex items-center gap-1.5 text-on-surface">
+<span class="w-2 h-2 rounded-full bg-[#0f9d58]"></span>
+                  Plaza Río Norte (Nueva propuesta)
+                </span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">PK 2+100</span>
+</div>
+<div class="flex items-center justify-between px-2.5 py-1.5 text-body-sm font-body-sm">
+<span class="flex items-center gap-1.5 text-on-surface">
+<span class="w-2 h-2 rounded-full bg-[#0f9d58]"></span>
+                  Vía Rápida Poniente / Hosp. Gral.
+                </span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">PK 3+850</span>
+</div>
+</div>
+</div>
+</div>
+<!-- SECCIÓN 2: PARÁMETROS OPERATIVOS -->
+<div class="flex flex-col gap-space-md pt-space-lg">
+<span class="font-label-lg text-label-lg text-on-surface uppercase tracking-wide font-semibold">2. Parámetros Operativos</span>
+<!-- Selector de Intervalo de Paso -->
+<div class="flex flex-col gap-1">
+<label class="font-label-md text-label-md text-on-surface-variant font-medium">Frecuencia / Intervalo de Paso (Headway)</label>
+<div class="relative flex items-center">
+<select class="w-full h-8 px-2.5 bg-surface-container-low rounded-lg font-body-sm text-body-sm text-on-surface appearance-none outline-none focus:bg-surface-container-lowest focus:ring-1 focus:ring-primary cursor-pointer">
+<option selected="">6 minutos (Pico AM: 07:00–09:00)</option>
+<option>8 minutos (Valle: 09:30–12:30)</option>
+<option>5 minutos (Pico PM: 17:30–19:30)</option>
+<option>12 minutos (Horario Nocturno)</option>
+</select>
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute right-2 pointer-events-none">expand_more</span>
+</div>
+</div>
+<!-- Capacidad y Flota -->
+<div class="grid grid-cols-2 gap-space-sm">
+<div class="flex flex-col gap-1">
+<label class="font-label-md text-label-md text-on-surface-variant">Flota Requerida</label>
+<div class="p-2 rounded-lg bg-surface-container-low flex flex-col">
+<span class="font-code-md text-code-md text-on-surface font-semibold">12 unidades</span>
+<span class="font-body-sm text-[11px] text-on-surface-variant">Midibús Eléctrico / GNC</span>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<label class="font-label-md text-label-md text-on-surface-variant">Capacidad Nominal</label>
+<div class="p-2 rounded-lg bg-surface-container-low flex flex-col">
+<span class="font-code-md text-code-md text-on-surface font-semibold">48 pax / unidad</span>
+<span class="font-code-sm text-[11px] text-primary font-medium">576 pax / h / sentido</span>
+</div>
+</div>
+</div>
+<!-- Velocidad Comercial Estimada -->
+<div class="flex items-center justify-between px-space-sm py-1.5 rounded-lg bg-surface-container-low">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Velocidad Comercial Estimada:</span>
+<span class="font-code-sm text-code-sm text-on-surface font-semibold">22.4 km/h <span class="text-[#0d652d] font-normal">(+4.1 vs actual)</span></span>
+</div>
+</div>
+<!-- SECCIÓN 3: INDICADORES SUMO DE DEMANDA Y COBERTURA -->
+<div class="flex flex-col gap-space-md pt-space-lg">
+<div class="flex items-center justify-between">
+<span class="font-label-lg text-label-lg text-on-surface uppercase tracking-wide font-semibold">3. Estimación SUMO-TJ v4.1</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant bg-surface-container px-1.5 py-0.5 rounded">R² = 0.94</span>
+</div>
+<!-- KPI Cards Grid -->
+<div class="grid grid-cols-2 gap-space-sm">
+<!-- Habitantes Cobertura -->
+<div class="p-2.5 rounded-lg bg-surface-container-low flex flex-col">
+<span class="font-label-md text-[10px] text-on-surface-variant uppercase">Población Atendida</span>
+<span class="font-headline-md text-headline-md text-on-surface font-bold mt-0.5">18,400</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">Radio 400 m caminable</span>
+</div>
+<!-- Empleos Conectados -->
+<div class="p-2.5 rounded-lg bg-surface-container-low flex flex-col">
+<span class="font-label-md text-[10px] text-on-surface-variant uppercase">Empleos Conectados</span>
+<span class="font-headline-md text-headline-md text-on-surface font-bold mt-0.5">34,200</span>
+<span class="font-code-sm text-code-sm text-on-surface-variant">Puestos en Zona Río</span>
+</div>
+<!-- Reducción de viajes auto -->
+<div class="p-2.5 rounded-lg bg-surface-container-low flex flex-col">
+<span class="font-label-md text-[10px] text-on-surface-variant uppercase">Captación Modal</span>
+<div class="flex items-baseline gap-1 mt-0.5">
+<span class="font-headline-md text-headline-md text-[#0d652d] font-bold">+14.2%</span>
+</div>
+<span class="font-body-sm text-[10px] text-on-surface-variant">Menos viajes en auto partic.</span>
+</div>
+<!-- Presupuesto Infraestructura -->
+<div class="p-2.5 rounded-lg bg-surface-container-low flex flex-col">
+<span class="font-label-md text-[10px] text-on-surface-variant uppercase">Inversión Estimada</span>
+<span class="font-headline-md text-headline-md text-on-surface font-bold mt-0.5">$4.8M MXN</span>
+<span class="font-body-sm text-[10px] text-on-surface-variant">Paraderos + Señalización</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Action Panel Footer -->
+<div class="p-space-lg bg-surface-container-lowest border-t border-surface-dim flex flex-col gap-2">
+<div class="flex items-center gap-2">
+<button class="flex-1 h-9 px-space-md bg-primary-container text-on-primary-container font-label-lg text-label-lg rounded-lg hover:bg-primary transition-colors flex items-center justify-center gap-1.5 shadow-sm" type="button">
+<span class="material-symbols-outlined text-[17px]">save</span>
+<span class="">Guardar cambios de ruta</span>
+</button>
+<button class="h-9 px-2.5 bg-surface-container-low text-on-surface hover:bg-surface-container font-label-lg text-label-lg rounded-lg transition-colors flex items-center justify-center gap-1" title="Exportar GTFS" type="button">
+<span class="material-symbols-outlined text-[17px]">ios_share</span>
+<span class="material-symbols-outlined text-[14px]">arrow_drop_down</span>
+</button>
+</div>
+<button class="w-full h-8 px-space-md bg-transparent text-primary hover:bg-surface-container-low font-label-md text-label-md rounded-lg transition-colors flex items-center justify-center gap-1.5" type="button">
+<span class="material-symbols-outlined text-[16px]">dataset</span>
+<span class="">Simular con matriz origen-destino (SUMO)</span>
+</button>
+</div>
+</aside>
+</div>
+<!-- Bottom Info Strip / Cartographic Status Bar -->
+<footer class="h-8 bg-surface-container-lowest border-t border-surface-dim px-space-lg flex items-center justify-between z-30 select-none">
+<div class="flex items-center gap-space-lg">
+<div class="flex items-center gap-1 font-code-sm text-code-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-[14px] text-primary">my_location</span>
+<span class="">32°31'48"N, 117°01'22"W</span>
+</div>
+<div class="h-3.5 w-px bg-surface-dim"></div>
+<div class="flex items-center gap-1.5 font-body-sm text-body-sm text-on-surface">
+<span class="w-2 h-2 rounded-full bg-[#0f9d58]"></span>
+<span class="font-medium">2 Líneas activas</span>
+<span class="text-on-surface-variant">· 14 Paradas integradas · Cobertura 82% Zona Río</span>
+</div>
+</div>
+<div class="flex items-center gap-space-sm font-code-sm text-code-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-[14px]">info</span>
+<span class="">Datos sintéticos de calibración vial · Buffer caminable INEGI/Catastro Tijuana 2024</span>
+</div>
+</footer>
+</div>
+<script>
+  // Sincronización de estado para la barra lateral y navegación activa
+  (function initTransitView() {
+    // Marcar navegación 'Plan (2D)' como activa
+    const navPlan2D = document.querySelector('header nav a[data-path="plan-2d"]');
+    if (navPlan2D) {
+      navPlan2D.classList.add('border-b-2', 'border-primary', 'text-primary', 'font-semibold');
+      navPlan2D.classList.remove('text-on-surface-variant');
+    }
+
+    // Marcar herramienta 'Rutas de Transporte Público' en rail izquierdo
+    const railRutas = document.querySelector('aside nav a[data-path="gis-rutas"]');
+    if (railRutas) {
+      railRutas.classList.add('bg-secondary-container', 'text-on-secondary-container', 'font-semibold');
+      railRutas.classList.remove('text-on-surface-variant');
+    }
+  })();
+</script></main></div>
+
+</body></html>

@@ -1,0 +1,9 @@
+{
+  "projectId": "10065376984971878444",
+  "screenId": "b07b99c3f64f4fa996a93b589f454c48",
+  "title": "Screen 02 — Plan 2D: Edición Vial (SimTJ City)",
+  "prompt": null,
+  "designSystem": null,
+  "retrievedAt": "2026-10-31",
+  "source": "stitch get_screen + download_file"
+}

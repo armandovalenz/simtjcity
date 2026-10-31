@@ -1,48 +1,384 @@
-# Shared Domain Contracts — Requirements
+# Requirements Document
 
-**Spec:** `data-contracts` · **Owner:** `contracts-agent` · **Primary code ownership:** `packages/contracts`
+## Introduction
 
-## Requirements conventions
-- Priority P0 = required for vertical demo; P1 = desired if time allows. Each requirement has explicit Given/When/Then criteria.
-- Do not substitute a static screenshot, fabricated SUMO outcome or mock AI response for a functional acceptance test.
-- Geographic data must use compliant OSM sourcing and attribution; preserve immutable upstream originals.
-- AI agents are runtime product features on Strands + AgentCore, distinct from Kiro development agents.
+`data-contracts` defines every shape that crosses a boundary in SimTJ City: stored entities, S3 documents, API errors, MQTT events, trajectory chunks, comparison results and product agent payloads. Zod schemas in TypeScript are the single source of truth. A build step generates committed JSON Schema and Pydantic models, and shared fixtures prove that TypeScript and Python accept and reject exactly the same documents. Every later spec imports its shared types from this package instead of redeclaring them.
 
-## Functional requirements
+- **Owner:** `contracts-agent` (development agent).
+- **Owned paths (per `structure.md`):** `packages/contracts/**` (`src/`, `schema/`, `python/`, `fixtures/`).
+- **Also edits in the same PR (Requirement 19):** `docs/DATA_MODEL.md`, `docs/CONTRACT_EXAMPLES.md` and the "Known contract ambiguities" section of `.kiro/steering/glossary.md`, to record the losing side of each resolved ambiguity. See Assumptions A-01.
+- **Consumes read-only:** `.kiro/steering/*.md`, `docs/DATA_MODEL.md`, `docs/CONTRACT_EXAMPLES.md`, `docs/AIDLC_SPEC_MAP.md` (decisions D-02, D-04, D-05), the root workspace manifests and toolchain from `repo-scaffold`.
+- **Depends on:** `repo-scaffold` (gate G0).
+- **AI-DLC wave:** Wave 1. **Exit gate G1:** fixtures parse identically in TS and Python; open contract ambiguities resolved.
+- **Merge rule:** `packages/contracts/**` and `.kiro/steering/**` are shared files. This spec merges as one serialized PR; dependent specs rebase after it merges. Any later contract change is its own contract-change PR.
 
-### REQ-DATA-CONTRACTS-01 — Canonical IDs and schema (P0)
-Given project, area, network, scenario and run objects, when serialized across TypeScript and Python, then field names, required fields and schemaVersion agree and invalid objects fail validation.
+**Out of scope:**
 
-**Acceptance evidence:** automated test fixture or captured functional execution with explicit input and output.
+- Applying a patch set to a SUMO network, connectivity checks and SUMO-side validation. These belong to `2d-editor` (`packages/scenario-engine`) and `simulation-lifecycle`.
+- Projection math, GeoJSON topology checks and OSM import. These belong to `geospatial-persistence` (`packages/geospatial`).
+- Computing comparability decisions and metric deltas from real runs. These belong to `scenario-comparison` (`services/comparison`), which is the single producer. This spec defines the shapes and invariants that producer must satisfy.
+- API Gateway routes, Lambda handlers and authorization logic. These belong to `geospatial-persistence` (`services/api`) and `simulation-lifecycle` (`services/simulation`).
+- IoT topic names and topic authorization. These belong to `realtime-mqtt`.
+- CI workflow files under `.github/`. These belong to `infrastructure-security`; this spec provides the drift-check command they call.
+- DynamoDB table definitions and S3 bucket configuration. These belong to `infrastructure-security`.
 
-### REQ-DATA-CONTRACTS-02 — Coordinate representation (P0)
-Given any GeoJSON coordinates, when validated, then they use WGS84 longitude-latitude order and finite bounded coordinates, with Polygon rings closed.
+## Glossary
 
-**Acceptance evidence:** automated test fixture or captured functional execution with explicit input and output.
+- **Contracts_Package**: The pnpm workspace package `@simtj/contracts` at `packages/contracts`, including its generated outputs.
+- **Zod_Schemas**: The Zod schema definitions under `packages/contracts/src`, the source of truth for every contract.
+- **JSON_Schema_Output**: The JSON Schema files generated from the Zod_Schemas into `packages/contracts/schema/`, committed to git.
+- **Pydantic_Models**: The Python models under `packages/contracts/python`, generated from the JSON_Schema_Output, importable as the Python package `simtj_contracts`.
+- **Schema_Generator**: The `build` script of the Contracts_Package that produces the JSON_Schema_Output and the Pydantic_Models.
+- **Drift_Check**: The Contracts_Package script `check:generated` that regenerates outputs into a temporary directory and compares them with the committed files.
+- **Fixture_Suite**: The JSON files under `packages/contracts/fixtures/`, split into `valid/<contract>/` and `invalid/<contract>/`, plus the TS and Python tests that load them.
+- **Parity_Test**: A test that runs one fixture through both the Zod_Schemas and the Pydantic_Models and compares the outcomes.
+- **Contract**: One named, versioned document shape exported by the Contracts_Package, for example `PatchSet` or `ResultManifest`.
+- **Strict_Object**: An object schema that rejects any property it does not declare (`.strict()` in Zod, `additionalProperties: false` in JSON Schema, `extra="forbid"` in Pydantic).
+- **Wire_Name**: The camelCase field name used in JSON. Python attributes are snake_case and alias the Wire_Name.
+- **schemaVersion**: The required string field on every top-level Contract document, in `MAJOR.MINOR.PATCH` form.
+- **Contract_Constants**: The exported named constants holding every size, length and numeric bound used by the Zod_Schemas, mirrored as Python constants.
+- **Reference_Checker**: The pure function `checkPatchSetReferences(patchSet, networkIdIndex)` in TS and Python that resolves operation targets against a network revision.
+- **Network_Id_Index**: A Contract listing the edge, junction, traffic-signal and transit stop IDs that exist in one network revision.
+- **Fingerprint_Function**: The pure function `computeRunFingerprint(inputs)` in TS and Python that produces a `runFingerprint`.
+- **Key_Builder**: The set of pure functions in TS and Python that return S3 object keys for the layout in `docs/DATA_MODEL.md`.
+- **Error_Envelope**: The Contract for every machine-readable error returned by an API or written to a run record.
+- **Comparability_Fields**: The exported constant list of run provenance fields that must match for two runs to be comparable: `networkRevisionId`, `demandRevisionId`, `seed`, `durationSeconds`, `sumoVersion`.
+- **D-02 metric**: One of `meanTravelTimeSeconds`, `meanWaitingTimeSeconds`, `totalDelaySeconds`, `throughputVehicles`, `meanStopCount` (decision D-02 in `docs/AIDLC_SPEC_MAP.md`).
+- **study area**, **network revision**, **demand revision**, **scenario**, **scenario version**, **patch set**, **operation**, **run**, **baseline**, **candidate**, **result manifest**, **edge**, **junction**: As defined in `.kiro/steering/glossary.md`. The wire names `interventions.json` and `interventionsS3Key` are kept for the patch set file.
+- **development agent** / **product agent**: As defined in `.kiro/steering/glossary.md`. The planning agent and the evaluation agent are product agents.
 
-### REQ-DATA-CONTRACTS-03 — Network identity (P0)
-Given a road segment, when referenced by an intervention, then its networkRevisionId and stable segment ID resolve uniquely or the proposal is rejected.
+## Requirements
 
-**Acceptance evidence:** automated test fixture or captured functional execution with explicit input and output.
+### Requirement 1: Canonical entities and cross-language agreement (REQ-DATA-CONTRACTS-01, P0)
 
-### REQ-DATA-CONTRACTS-04 — Scenario patch representation (P0)
-Given a version, when loaded, then it points to an immutable effective patch set, base network revision, demand revision and optional parent version.
+**User Story:** As a development agent writing TypeScript or Python, I want one definition of every shared entity, so that a document written in one language is read identically in the other.
 
-**Acceptance evidence:** automated test fixture or captured functional execution with explicit input and output.
+#### Acceptance Criteria
 
-### REQ-DATA-CONTRACTS-05 — Run comparability (P0)
-Given two result manifests, when compared, then mismatched network/demand/seed/duration/engine version are identified, and any claimed improvement is flagged as non-causal if not controlled.
+1. THE Contracts_Package SHALL export a Contract for each of: `Project`, `StudyArea`, `NetworkRevisionManifest`, `DemandRevisionManifest`, `Scenario`, `ScenarioVersion`, `PatchSet`, `Run`, `ResultManifest`, `RunMetrics`, `RunEvent` (the MQTT event union), `TelemetrySample`, `TrajectoryChunk`, `ComparisonResult`, `PlanningProposal`, `EvaluationReport`, `NetworkIdIndex` and `ErrorEnvelope`.
+2. THE Zod_Schemas SHALL define every Contract object, and every nested object, as a Strict_Object.
+3. IF a document contains a property not declared by its Contract, THEN THE Zod_Schemas and THE Pydantic_Models SHALL each reject the document with an error whose path names the undeclared property.
+4. IF a document omits a required field, THEN THE Zod_Schemas and THE Pydantic_Models SHALL each reject the document with an error whose path names the missing field.
+5. THE Contracts_Package SHALL use camelCase Wire_Names for every field in both languages, with each Pydantic attribute aliasing its Wire_Name.
+6. WHEN a Pydantic model is serialized by the Contracts_Package helper `to_wire(model)`, THE Pydantic_Models SHALL emit Wire_Names only and SHALL omit optional fields that were absent on input.
+7. THE Contracts_Package SHALL represent every timestamp as an ISO 8601 UTC string with a `Z` suffix and second or millisecond precision, and SHALL reject timestamps with any other offset.
+8. THE Contracts_Package SHALL define request Contracts for creating a project, a scenario version and a run that contain no `ownerId`, `createdBy` or `status` field, so that ownership and lifecycle state are always set server-side; IF a client supplies one of these fields, THEN THE Zod_Schemas SHALL reject the request as an undeclared property.
+9. WHEN a metadata Contract stored in DynamoDB (`Project`, `StudyArea`, `Scenario`, `ScenarioVersion`, `Run`) is built with every string and array at its Contract_Constants maximum, THE Contracts_Package SHALL serialize the object to at most 32,768 bytes of UTF-8 JSON, verified by a test.
 
-**Acceptance evidence:** automated test fixture or captured functional execution with explicit input and output.
+### Requirement 2: Coordinate representation (REQ-DATA-CONTRACTS-02, P0)
 
-### REQ-DATA-CONTRACTS-06 — API errors (P0)
-Given invalid input, when API responds, then machine-readable code, message, correlationId and retryability are included without exposing internals.
+**User Story:** As a development agent handling geometry, I want coordinate rules enforced by the schema, so that swapped axes, open rings and invalid numbers never reach storage or the map.
 
-**Acceptance evidence:** automated test fixture or captured functional execution with explicit input and output.
+#### Acceptance Criteria
 
-## Cross-cutting acceptance gates
-1. Authorization enforced server-side; no untrusted ownership IDs are sufficient proof of permission.
-2. Schema validation at every boundary; error payloads are stable and documented.
-3. Failed operations never falsely report success or silently overwrite existing scenario versions.
-4. Correlation ID and immutable provenance survive API → orchestration → S3 result lifecycle.
-5. Every demonstrated result is traceable to source artifacts and simulation inputs.
+1. THE Contracts_Package SHALL represent every GeoJSON position as exactly two finite numbers in `[longitude, latitude]` order in WGS84.
+2. IF a position has a longitude outside [-180, 180], a latitude outside [-90, 90], a non-finite value, or a length other than 2, THEN THE Zod_Schemas and THE Pydantic_Models SHALL reject the position with an error naming the coordinate path.
+3. IF a Polygon ring has fewer than 4 positions or its first and last positions differ, THEN THE Zod_Schemas SHALL reject the Polygon.
+4. THE Contracts_Package SHALL represent every `bboxWgs84` as `[minLon, minLat, maxLon, maxLat]`, and IF `minLon >= maxLon` or `minLat >= maxLat`, THEN THE Zod_Schemas SHALL reject the bbox.
+5. THE Contracts_Package SHALL export the constant `SERVICE_REGION_BBOX_WGS84` covering the Tijuana municipality, and IF a `StudyArea` boundary or `bboxWgs84` lies partly outside that bbox, THEN THE Zod_Schemas SHALL reject the study area with code `VALIDATION_ERROR`, so that a `[latitude, longitude]` swap is caught for Tijuana coordinates.
+6. IF a Polygon has more than `MAX_POLYGON_VERTICES` positions in total, THEN THE Zod_Schemas SHALL reject the Polygon.
+7. THE Contracts_Package SHALL declare no Contract field that carries SUMO local x/y coordinates; WGS84 positions are the only coordinate form on the wire.
+
+### Requirement 3: Network identity (REQ-DATA-CONTRACTS-03, P0)
+
+**User Story:** As a development agent building the editor or the planning agent, I want every edge and junction reference bound to one network revision, so that an operation can only target an element that exists in that exact revision.
+
+#### Acceptance Criteria
+
+1. THE Contracts_Package SHALL require every `PatchSet` to carry exactly one `baseNetworkRevisionId`, and SHALL treat every `edgeId`, `junctionId`, `routeId` and stop ID in its operations as scoped to that revision.
+2. THE `NetworkIdIndex` Contract SHALL contain `networkRevisionId`, `edgeIds`, `junctionIds`, `signalizedJunctionIds` with their `phaseIds`, `transitStopIds` and `transitRouteIds`.
+3. WHEN the Reference_Checker receives a patch set whose `baseNetworkRevisionId` differs from the index's `networkRevisionId`, THE Reference_Checker SHALL return the error code `NETWORK_REVISION_MISMATCH` and no per-operation results.
+4. WHEN the Reference_Checker finds an operation target absent from the Network_Id_Index, THE Reference_Checker SHALL return the error code `UNKNOWN_REFERENCE` with the `opId` and the unresolved ID.
+5. WHEN every operation target resolves, THE Reference_Checker SHALL return an empty error list.
+6. FOR ALL patch sets and Network_Id_Index values in the Fixture_Suite and in a generated corpus of at least 200 cases, THE TS and Python Reference_Checker implementations SHALL return identical error lists (model-based parity property).
+7. THE `NetworkRevisionManifest` Contract SHALL include an `idMappingS3Key` and its SHA-256 checksum, pointing to the OSM-to-SUMO edge and junction ID mapping with provenance for generated IDs.
+
+### Requirement 4: Scenario version and patch set representation (REQ-DATA-CONTRACTS-04, P0)
+
+**User Story:** As a development agent saving or loading a scenario version, I want the version to point at one immutable patch set and its exact inputs, so that a run can always be reproduced from the version.
+
+#### Acceptance Criteria
+
+1. THE `ScenarioVersion` Contract SHALL contain `schemaVersion`, `versionId`, `scenarioId`, `projectId`, `parentVersionId`, `networkRevisionId`, `demandRevisionId`, `interventionsS3Key`, `interventionsChecksum`, `operationCount`, `createdBy`, `createdAt` and `status`.
+2. THE `ScenarioVersion` Contract SHALL allow `parentVersionId` to be `null` only when `versionId` is `v000001`, and IF `parentVersionId` is not lower than `versionId` in numeric order, THEN THE Zod_Schemas SHALL reject the version.
+3. THE `ScenarioVersion` Contract SHALL define `createdBy` as either `{ "kind": "USER", "userId": ... }` or `{ "kind": "AI_APPROVED", "userId": ..., "proposalId": ..., "candidateId": ... }`, so that an AI-originated version always names the approving user.
+4. THE `ScenarioVersion` Contract SHALL require `interventionsChecksum` in the form `sha256:` followed by 64 lowercase hex characters.
+5. THE `PatchSet` Contract SHALL contain `schemaVersion`, `baseNetworkRevisionId` and `operations`, with `operations` holding between 0 and `MAX_OPERATIONS_PER_PATCH_SET` operations.
+6. IF two operations in one patch set share an `opId`, THEN THE Zod_Schemas SHALL reject the patch set with an error naming the duplicated `opId`.
+7. IF an operation `type` is not one of `REVERSE_DIRECTION`, `SET_EDGE_DIRECTION`, `SET_SIGNAL_PHASE`, `UPSERT_TRANSIT_ROUTE` or `REMOVE_TRANSIT_ROUTE`, THEN THE Zod_Schemas and THE Pydantic_Models SHALL reject the patch set with an error naming the operation index.
+8. IF a patch set contains more than one direction operation (`REVERSE_DIRECTION` or `SET_EDGE_DIRECTION`) for the same `edgeId`, more than one `SET_SIGNAL_PHASE` for the same `junctionId` and `phaseId`, or more than one transit operation for the same `routeId`, THEN THE Zod_Schemas SHALL reject the patch set with code `CONFLICTING_OPERATIONS`, so that the result of applying a valid patch set does not depend on operation order.
+9. WHEN the `ScenarioVersion` `operationCount` differs from the length of the referenced patch set's `operations`, THE Contracts_Package helper `checkVersionMatchesPatchSet(version, patchSet)` SHALL return the error code `PATCH_SET_MISMATCH`.
+10. WHEN `checkVersionMatchesPatchSet` receives a version whose `networkRevisionId` differs from the patch set's `baseNetworkRevisionId`, THE Contracts_Package SHALL return the error code `NETWORK_REVISION_MISMATCH`.
+
+### Requirement 5: Run comparability (REQ-DATA-CONTRACTS-05, P0)
+
+**User Story:** As a development agent building the comparison service or the evaluation agent, I want the comparison result shape to make incomparable runs impossible to present as compared, so that no causal claim is made over mismatched inputs.
+
+#### Acceptance Criteria
+
+1. THE Contracts_Package SHALL export Comparability_Fields as a constant in TS and Python with identical contents and order.
+2. THE `ComparisonResult` Contract SHALL contain `schemaVersion`, `comparisonId`, `projectId`, `baselineRunId`, `comparisonRunIds`, `comparable`, `mismatches`, `deltas`, `labels`, `correlationId` and `createdAt`.
+3. THE `ComparisonResult` Contract SHALL define each `mismatches` entry as `{ "runId", "field", "baselineValue", "candidateValue" }` with `field` restricted to a member of Comparability_Fields.
+4. IF a `ComparisonResult` has `comparable: false` and a non-empty `deltas` array, THEN THE Zod_Schemas SHALL reject the document.
+5. IF a `ComparisonResult` has `comparable: false` and an empty `mismatches` array, THEN THE Zod_Schemas SHALL reject the document.
+6. IF a `ComparisonResult` has `comparable: true` and a non-empty `mismatches` array, THEN THE Zod_Schemas SHALL reject the document.
+7. IF a `ComparisonResult` lists the same run in both `baselineRunId` and `comparisonRunIds`, THEN THE Zod_Schemas SHALL reject the document.
+
+### Requirement 6: Error envelope (REQ-DATA-CONTRACTS-06, P0)
+
+**User Story:** As a web or product agent developer handling a failure, I want every error in one stable shape, so that clients branch on a code and retry only when the server says retrying is safe.
+
+#### Acceptance Criteria
+
+1. THE `ErrorEnvelope` Contract SHALL contain `code`, `message`, `correlationId` and `retryable`, plus an optional `fieldErrors` array of `{ "path", "code", "message" }`.
+2. THE `ErrorEnvelope` Contract SHALL restrict `code` to the exported enum `VALIDATION_ERROR`, `UNSUPPORTED_SCHEMA_VERSION`, `PAYLOAD_TOO_LARGE`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `VERSION_CONFLICT`, `IDEMPOTENCY_CONFLICT`, `CONFLICTING_OPERATIONS`, `UNKNOWN_REFERENCE`, `NETWORK_REVISION_MISMATCH`, `PATCH_SET_MISMATCH`, `INCOMPARABLE_RUNS`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE` and `INTERNAL_ERROR`.
+3. THE Contracts_Package SHALL export a constant table mapping each error code to a fixed `retryable` value and HTTP status, and IF an `ErrorEnvelope` has a `retryable` value different from that table, THEN THE Zod_Schemas SHALL reject the envelope.
+4. THE `ErrorEnvelope` Contract SHALL limit `message` and each `fieldErrors[].message` to `MAX_MESSAGE_LENGTH` characters and `fieldErrors` to `MAX_FIELD_ERRORS` entries.
+5. IF an `ErrorEnvelope` contains a `stack`, `cause`, `exception` or any other undeclared property, THEN THE Zod_Schemas SHALL reject the envelope.
+6. THE `ErrorEnvelope` `fieldErrors[].path` SHALL use JSON Pointer syntax (RFC 6901), and FOR ALL invalid fixtures in the Fixture_Suite, THE TS and Python validation adapters SHALL produce the same set of `fieldErrors[].path` values.
+7. THE Contracts_Package SHALL require a `correlationId` field on `Run`, `ResultManifest`, every `RunEvent`, `ComparisonResult`, `PlanningProposal`, `EvaluationReport` and `ErrorEnvelope`, so that one ID can be followed from API to Step Functions to ECS to S3.
+
+### Requirement 7: Direction and signal operations (REQ-DATA-CONTRACTS-07, P0)
+
+**User Story:** As a development agent building the 2D editor, I want exact shapes for street direction and signal timing operations, so that the editor, the planning agent and the SUMO runner agree on what each operation means.
+
+#### Acceptance Criteria
+
+1. THE `PatchSet` Contract SHALL define `REVERSE_DIRECTION` as `{ "opId", "type", "edgeId", "expectedEdgeRevision"? }`, meaning the traffic direction of the edge is inverted.
+2. THE `PatchSet` Contract SHALL define `SET_EDGE_DIRECTION` as `{ "opId", "type", "edgeId", "direction", "expectedEdgeRevision"? }` with `direction` restricted to `ONE_WAY_FORWARD`, `ONE_WAY_REVERSE` or `TWO_WAY`, relative to the digitized direction of `edgeId` in the base network revision.
+3. THE `PatchSet` Contract SHALL define `SET_SIGNAL_PHASE` as `{ "opId", "type", "junctionId", "phaseId", "durationSeconds" }` with `durationSeconds` an integer from `MIN_SIGNAL_PHASE_SECONDS` (1) to `MAX_SIGNAL_PHASE_SECONDS` (300).
+4. WHERE `expectedEdgeRevision` is present, THE `PatchSet` Contract SHALL require the form `sha256:` followed by 64 lowercase hex characters.
+5. IF a `SET_SIGNAL_PHASE` operation has a non-integer `durationSeconds` or a value outside the bounds in criterion 3, THEN THE Zod_Schemas and THE Pydantic_Models SHALL reject the operation.
+
+### Requirement 8: Transit operations (REQ-DATA-CONTRACTS-08, P1)
+
+**User Story:** As a development agent building transit editing, I want route and headway operations defined in the same patch set, so that transit changes are versioned and validated like street changes.
+
+#### Acceptance Criteria
+
+1. THE `PatchSet` Contract SHALL define `UPSERT_TRANSIT_ROUTE` as `{ "opId", "type", "routeId", "name"?, "mode", "stopIds", "headwayMinutes" }` with `mode` restricted to `BUS`.
+2. THE `PatchSet` Contract SHALL require `stopIds` to hold between 2 and `MAX_STOPS_PER_ROUTE` unique stop IDs in travel order.
+3. IF `stopIds` contains a repeated stop ID, THEN THE Zod_Schemas SHALL reject the operation with an error naming the repeated ID.
+4. THE `PatchSet` Contract SHALL require `headwayMinutes` to be an integer from 1 to `MAX_HEADWAY_MINUTES` (120).
+5. THE `PatchSet` Contract SHALL define `REMOVE_TRANSIT_ROUTE` as `{ "opId", "type", "routeId" }`.
+
+### Requirement 9: Project, study area and revision manifests (REQ-DATA-CONTRACTS-09, P0)
+
+**User Story:** As a development agent importing geography or building demand, I want manifests that record source, license and checksums, so that every network and demand revision can be traced and labeled truthfully.
+
+#### Acceptance Criteria
+
+1. THE `Project` Contract SHALL contain `schemaVersion`, `projectId`, `ownerId`, `name` and `createdAt`, with `name` from 1 to `MAX_NAME_LENGTH` characters.
+2. THE `StudyArea` Contract SHALL contain `schemaVersion`, `areaId`, `projectId`, `name`, `boundary` (a GeoJSON Polygon), `bboxWgs84`, `networkRevisionId`, `boundaryS3Key` and `status`, with `status` restricted to the study area states in `docs/DATA_MODEL.md` ending in `READY`, plus `FAILED`.
+3. THE `NetworkRevisionManifest` Contract SHALL contain `networkRevisionId`, `projectId`, `areaId`, `source` (`provider`, `extractDate`, `license` fixed to `ODbL-1.0`, `attribution`), `extractionOptions`, `bufferMeters`, `projection` (the projection string used by netconvert), `netconvertVersion`, `edgeCount`, `junctionCount`, `bboxWgs84`, `artifacts` and `createdAt`.
+4. THE `NetworkRevisionManifest` and `DemandRevisionManifest` Contracts SHALL define each `artifacts` entry as `{ "role", "s3Key", "checksum", "bytes" }` with `checksum` in the `sha256:<64 hex>` form.
+5. THE `DemandRevisionManifest` Contract SHALL contain `demandRevisionId`, `networkRevisionId`, `generator` (`name`, `version`), `seed`, `timeWindow` (`startSeconds`, `endSeconds`), `tripCount`, `artifacts`, `synthetic` and `createdAt`.
+6. THE `DemandRevisionManifest` Contract SHALL fix `synthetic` to the literal `true` for schema major version 1, so that no document in this version can describe demand as observed.
+7. THE `Scenario` Contract SHALL contain `schemaVersion`, `scenarioId`, `projectId`, `areaId`, `name`, `headVersionId` and `createdAt`.
+
+### Requirement 10: Run record and result manifest (REQ-DATA-CONTRACTS-10, P0)
+
+**User Story:** As a development agent building the simulation lifecycle, I want run and result shapes that make a false success unrepresentable, so that only a verified run is ever shown as SUCCEEDED.
+
+#### Acceptance Criteria
+
+1. THE `Run` Contract SHALL contain `schemaVersion`, `runId`, `projectId`, `scenarioId`, `scenarioVersionId`, `networkRevisionId`, `demandRevisionId`, `seed`, `durationSeconds`, `status`, `idempotencyKey`, `correlationId`, `createdAt` and `updatedAt`, plus optional `executionArn`, `ecsTaskArn`, `resultManifestS3Key`, `runFingerprint` and `failure`.
+2. THE Contracts_Package SHALL restrict run `status` to `CREATED`, `VALIDATING`, `QUEUED`, `PREPARING`, `RUNNING`, `FINALIZING`, `SUCCEEDED`, `FAILED` and `CANCELLED`, and SHALL export the allowed transition table for that lifecycle.
+3. IF a `Run` has `status: SUCCEEDED` and no `resultManifestS3Key` or no `runFingerprint`, THEN THE Zod_Schemas SHALL reject the run.
+4. IF a `Run` has `status: FAILED` and no `failure` object, THEN THE Zod_Schemas SHALL reject the run.
+5. THE `Run` `failure` object SHALL contain `category`, restricted to the exported enum `VALIDATION_FAILED`, `INPUT_MISSING`, `SUMO_ERROR`, `TIMEOUT`, `MANIFEST_INVALID`, `INFRASTRUCTURE_ERROR` and `CANCELLED`, plus an `ErrorEnvelope`-compatible `code` and `message`.
+6. THE `Run` Contract SHALL require `seed` to be an integer from 0 to 2,147,483,647 and `durationSeconds` an integer from `MIN_RUN_DURATION_SECONDS` (60) to `MAX_RUN_DURATION_SECONDS` (7,200).
+7. THE `ResultManifest` Contract SHALL contain `schemaVersion`, `runId`, `status`, `sumoVersion`, `scenarioVersionId`, `networkRevisionId`, `demandRevisionId`, `seed`, `durationSeconds`, `runFingerprint`, `correlationId`, `labels`, `metricsKey`, `trajectoryKeys` and `artifactChecksums`, with `status` restricted to `SUCCEEDED`, `FAILED` or `CANCELLED`.
+8. IF a `ResultManifest` has `status: SUCCEEDED` and lacks `metricsKey`, has an empty `trajectoryKeys`, or lacks an `artifactChecksums` entry for any listed key, THEN THE Zod_Schemas SHALL reject the manifest.
+9. IF `sumoVersion` equals a placeholder value such as `RECORD_ACTUAL_VERSION` or does not match the pattern `^\d+\.\d+\.\d+`, THEN THE Zod_Schemas SHALL reject the manifest.
+10. THE `ResultManifest` and `ComparisonResult` Contracts SHALL require `labels` to contain both `SIMULATED` and `SYNTHETIC_DEMAND` for schema major version 1.
+11. THE `RunMetrics` Contract SHALL contain `runId` and one finite, non-negative number for each D-02 metric, with units fixed by an exported constant map (`seconds`, `seconds`, `seconds`, `vehicles`, `stops`).
+
+### Requirement 11: MQTT run events and telemetry samples (REQ-DATA-CONTRACTS-11, P0)
+
+**User Story:** As a development agent building realtime status, I want ordered, bounded event shapes, so that the browser can drop stale messages and MQTT never carries bulk data.
+
+#### Acceptance Criteria
+
+1. THE `RunEvent` Contract SHALL be a union discriminated by `type` over `run.progress`, `run.stage`, `run.warning`, `run.completed` and `run.telemetry`, and every member SHALL contain `schemaVersion`, `eventId`, `runId`, `sequence`, `type`, `occurredAt` and `correlationId`.
+2. THE `RunEvent` Contract SHALL require `sequence` to be a non-negative integer, monotonic per `runId`.
+3. THE `run.progress` member SHALL contain `status` (a run lifecycle value), `progressPercent` as an integer from 0 to 100, and an optional `simTimeSeconds`.
+4. THE `run.stage` member SHALL contain `fromStatus` and `toStatus`, and IF the pair is not in the exported run transition table, THEN THE Zod_Schemas SHALL reject the event.
+5. THE `run.warning` member SHALL contain `code` and `message`, with `message` limited to `MAX_MESSAGE_LENGTH` characters.
+6. THE `run.completed` member SHALL contain `status` restricted to `SUCCEEDED`, `FAILED` or `CANCELLED`, SHALL contain `resultManifestS3Key` only when `status` is `SUCCEEDED`, and SHALL contain `failureCategory` only when `status` is `FAILED`.
+7. THE `run.telemetry` member SHALL carry a `TelemetrySample` with `simTimeSeconds` and at most `MAX_TELEMETRY_VEHICLES` vehicles, each with `vehicleId`, `position` (`[longitude, latitude]`), `speedMps` and `headingDeg` from 0 to less than 360.
+8. FOR ALL `RunEvent` documents built at their Contract_Constants maximum, THE Contracts_Package SHALL serialize each document to at most `MAX_MQTT_PAYLOAD_BYTES` (65,536) bytes of UTF-8 JSON, verified by a test.
+9. THE Contracts_Package helper `isNewerEvent(lastSequence, event)` SHALL return `true` only when `event.sequence` is greater than `lastSequence`.
+
+### Requirement 12: Trajectory chunk (REQ-DATA-CONTRACTS-12, P0)
+
+**User Story:** As a development agent building 3D playback, I want a fixed trajectory chunk shape, so that replay decodes any chunk the SUMO runner writes.
+
+#### Acceptance Criteria
+
+1. THE `TrajectoryChunk` Contract SHALL contain `schemaVersion`, `runId`, `chunkIndex`, `startSimTimeSeconds`, `endSimTimeSeconds`, `sampleIntervalSeconds` and `vehicles`.
+2. THE `TrajectoryChunk` Contract SHALL define each `vehicles` entry as `{ "vehicleId", "vehicleType", "frames" }` with each frame as `[simTimeSeconds, longitude, latitude, speedMps, headingDeg]`.
+3. IF `startSimTimeSeconds` is not lower than `endSimTimeSeconds`, or any frame time falls outside that range, THEN THE Zod_Schemas SHALL reject the chunk.
+4. IF frame times within one vehicle are not strictly increasing, THEN THE Zod_Schemas SHALL reject the chunk.
+5. THE `TrajectoryChunk` Contract SHALL require `chunkIndex` to be an integer from 1 to 9,999 and SHALL limit total frames per chunk to `MAX_FRAMES_PER_TRAJECTORY_CHUNK`.
+6. FOR ALL valid `TrajectoryChunk` values, serializing then parsing SHALL produce an equal value in TS and in Python (round-trip property).
+
+### Requirement 13: Comparison deltas (REQ-DATA-CONTRACTS-13, P0)
+
+**User Story:** As a development agent building the comparison UI, I want delta records whose arithmetic is checked by the schema, so that a displayed number always equals candidate minus baseline.
+
+#### Acceptance Criteria
+
+1. THE `ComparisonResult` Contract SHALL define each `deltas` entry as `{ "candidateRunId", "metric", "unit", "baseline", "candidate", "delta", "deltaPercent" }` with `metric` restricted to a D-02 metric.
+2. IF a delta entry's `delta` differs from `candidate - baseline` by more than 1e-9 times `max(1, |baseline|)`, THEN THE Zod_Schemas SHALL reject the entry.
+3. THE `ComparisonResult` Contract SHALL require `deltaPercent` to be `null` when `baseline` is 0, and otherwise equal to `delta / baseline * 100` within the tolerance in criterion 2.
+4. IF a delta entry's `unit` differs from the unit mapped to its metric in Requirement 10 criterion 11, THEN THE Zod_Schemas SHALL reject the entry.
+5. IF a delta entry's `candidateRunId` is not in `comparisonRunIds`, THEN THE Zod_Schemas SHALL reject the document.
+6. THE `ComparisonResult` Contract SHALL limit `comparisonRunIds` to between 1 and `MAX_COMPARISON_RUNS` entries.
+
+### Requirement 14: AI planning proposal (REQ-DATA-CONTRACTS-14, P0)
+
+**User Story:** As a development agent building the planning agent, I want a proposal shape that cannot skip human approval, so that AI suggestions only become scenario versions through the approval endpoint.
+
+#### Acceptance Criteria
+
+1. THE `PlanningProposal` Contract SHALL contain `schemaVersion`, `proposalId`, `projectId`, `sourceScenarioVersionId`, `baseNetworkRevisionId`, `goal`, `candidates`, `requiresUserApproval`, `correlationId` and `createdAt`.
+2. THE `PlanningProposal` Contract SHALL restrict `goal` to `reduce_travel_time`, `reduce_waiting_time`, `reduce_total_delay`, `increase_throughput` and `reduce_stops`, one per D-02 metric.
+3. THE `PlanningProposal` Contract SHALL fix `requiresUserApproval` to the literal `true`.
+4. THE `PlanningProposal` Contract SHALL define each candidate as `{ "candidateId", "operations", "rationale", "assumptions", "validated" }`, where `operations` use the `PatchSet` operation schemas and `rationale` is limited to `MAX_RATIONALE_LENGTH` characters.
+5. THE `PlanningProposal` Contract SHALL limit `candidates` to between 1 and `MAX_CANDIDATES_PER_PROPOSAL` entries with unique `candidateId` values.
+6. IF a candidate's operations would fail the patch set rules in Requirement 4 criteria 5 to 8, THEN THE Zod_Schemas SHALL reject the proposal.
+
+### Requirement 15: AI evaluation report (REQ-DATA-CONTRACTS-15, P0)
+
+**User Story:** As a development agent building the evaluation agent, I want a report shape tied to a computed comparison result, so that the narrative never substitutes for the numbers.
+
+#### Acceptance Criteria
+
+1. THE `EvaluationReport` Contract SHALL contain `schemaVersion`, `reportId`, `projectId`, `comparisonId`, `baselineRunId`, `comparisonRunIds`, `comparable`, `findings`, `narrative`, `limitations`, `correlationId` and `createdAt`.
+2. THE `EvaluationReport` Contract SHALL define each finding as `{ "metric", "candidateRunId", "baseline", "candidate", "delta", "unit", "evidenceRunIds" }` with `evidenceRunIds` containing `baselineRunId` and `candidateRunId`.
+3. IF an `EvaluationReport` has `comparable: false` and a non-empty `findings` array, THEN THE Zod_Schemas SHALL reject the report.
+4. THE `EvaluationReport` Contract SHALL require `limitations` to contain at least one entry, and the exported constant `SYNTHETIC_DEMAND_LIMITATION` text SHALL be one of the entries for schema major version 1.
+5. WHEN the helper `checkReportAgainstComparison(report, comparison)` receives a report whose `comparisonId`, `comparable` flag or any finding value differs from the matching entry in the `ComparisonResult`, THE Contracts_Package SHALL return an error naming the first differing finding.
+6. THE `EvaluationReport` Contract SHALL limit `narrative` to `MAX_NARRATIVE_LENGTH` characters and `findings` to `MAX_FINDINGS` entries.
+
+### Requirement 16: Zod source of truth and generated outputs (REQ-DATA-CONTRACTS-16, P0)
+
+**User Story:** As a development agent in either language, I want JSON Schema and Pydantic models generated from one source, so that the two languages cannot drift apart by hand.
+
+#### Acceptance Criteria
+
+1. WHEN `pnpm --filter @simtj/contracts build` is run, THE Schema_Generator SHALL write one JSON Schema file per top-level Contract into `packages/contracts/schema/` and the Pydantic_Models into `packages/contracts/python/`.
+2. THE Schema_Generator SHALL produce byte-identical output across two consecutive runs on the same input, with sorted keys, LF line endings and no timestamps.
+3. THE JSON_Schema_Output SHALL declare JSON Schema draft 2020-12 and set `additionalProperties: false` on every object schema.
+4. THE Pydantic_Models SHALL set `extra="forbid"` and `populate_by_name=True` on every model and alias every snake_case attribute to its Wire_Name.
+5. WHERE a Zod refinement cannot be expressed in JSON Schema (for example the delta arithmetic in Requirement 13 or duplicate-`opId` detection), THE Contracts_Package SHALL provide a hand-written Python validator for that refinement and a Parity_Test that exercises it.
+6. WHEN the Drift_Check is run and the committed JSON_Schema_Output or Pydantic_Models differ from freshly generated output, THE Drift_Check SHALL exit non-zero and list each differing file.
+7. WHEN the Drift_Check is run on an unmodified clean clone, THE Drift_Check SHALL exit 0.
+8. THE Contracts_Package SHALL expose the Pydantic_Models as the uv workspace member `packages/contracts/python` with import package `simtj_contracts` (see Assumptions A-03).
+
+### Requirement 17: Cross-language fixture parity (REQ-DATA-CONTRACTS-17, P0)
+
+**User Story:** As the integration owner, I want proof that TypeScript and Python agree on every fixture, so that gate G1 is a test result and not a claim.
+
+#### Acceptance Criteria
+
+1. THE Fixture_Suite SHALL contain at least one valid fixture for every Contract in Requirement 1 criterion 1 and every `RunEvent` member and operation type.
+2. THE Fixture_Suite SHALL contain at least one invalid fixture for every rejection criterion in Requirements 2 to 15, each paired with an expected file listing the error code and JSON Pointer paths.
+3. WHEN `pnpm --filter @simtj/contracts test` is run, THE Zod_Schemas SHALL accept every valid fixture and reject every invalid fixture with exactly the expected paths.
+4. WHEN `uv run pytest packages/contracts/python` is run, THE Pydantic_Models SHALL accept every valid fixture and reject every invalid fixture with exactly the expected paths.
+5. FOR ALL valid fixtures, parsing then serializing SHALL produce JSON equal to the fixture after canonical key ordering, in TS and in Python (round-trip property).
+6. FOR ALL documents in a generated corpus of at least 200 valid instances per Contract, written by the TS test and read by the Python test, THE Pydantic_Models SHALL accept each document and re-serialize it to equal canonical JSON (P1 criterion).
+7. THE Fixture_Suite SHALL include the examples in `docs/CONTRACT_EXAMPLES.md`, as rewritten under Requirement 19, as valid fixtures.
+
+### Requirement 18: schemaVersion and compatibility policy (REQ-DATA-CONTRACTS-18, P0)
+
+**User Story:** As a development agent reading immutable S3 documents written months earlier, I want a fixed versioning rule, so that old scenario versions and result manifests keep parsing.
+
+#### Acceptance Criteria
+
+1. THE Contracts_Package SHALL require `schemaVersion` on every top-level Contract document in the form `MAJOR.MINOR.PATCH`, and SHALL start all Contracts at `1.0.0`.
+2. THE Contracts_Package SHALL export `CURRENT_SCHEMA_VERSION` per Contract in TS and Python with identical values.
+3. WHEN a reader receives a document with the same MAJOR and a MINOR lower than or equal to the reader's, THE Zod_Schemas and THE Pydantic_Models SHALL accept the document if it is otherwise valid.
+4. IF a reader receives a document with a different MAJOR, or the same MAJOR and a higher MINOR, THEN THE Contracts_Package SHALL reject the document with code `UNSUPPORTED_SCHEMA_VERSION`.
+5. THE Contracts_Package SHALL allow a MINOR bump only for adding optional fields or enum members, and SHALL require a MAJOR bump for removing, renaming or retyping a field or tightening a bound.
+6. WHEN a Contract's MINOR or MAJOR version increases, THE Fixture_Suite SHALL keep the earlier version's valid fixtures under `fixtures/valid/<contract>/<version>/`, and THE current readers SHALL accept every retained fixture within the same MAJOR.
+7. THE Contracts_Package SHALL record every version change with the reason in `packages/contracts/CHANGELOG.md`.
+
+### Requirement 19: ID formats and resolution of contract ambiguities (REQ-DATA-CONTRACTS-19, P0)
+
+**User Story:** As a development agent, I want one ID format per entity and one answer to each known doc conflict, so that I do not guess between `versionId` and `scenarioVersionId`.
+
+#### Acceptance Criteria
+
+1. THE Contracts_Package SHALL export one regex per generated ID: `prj-`, `area-`, `net-`, `demand-`, `scn-`, `run-`, `op-`, `prop-`, `rep-`, `cmp-`, `ev-` and `req-`, each followed by 1 to 48 characters from `[a-z0-9-]`, starting with a letter or digit.
+2. THE Contracts_Package SHALL define scenario version IDs as `v` followed by exactly 6 digits, from `v000001` to `v999999` (D-05).
+3. THE Contracts_Package SHALL name the version reference `scenarioVersionId` on `Run`, `ResultManifest`, `PlanningProposal` (`sourceScenarioVersionId`) and every other Contract that references a version, and SHALL use `versionId` only as the key field inside `ScenarioVersion` (D-04).
+4. THE Contracts_Package SHALL accept `edgeId`, `junctionId`, `phaseId`, `routeId`, stop IDs and `vehicleId` as SUMO-native strings of 1 to `MAX_SUMO_ID_LENGTH` (128) printable non-whitespace ASCII characters, excluding `/`, so that IDs such as `-12345#2` and `:cluster_1_0` are valid.
+5. THE Contracts_Package SHALL define `idempotencyKey` as 16 to 128 characters from `[A-Za-z0-9_-]` and `correlationId` as a UUID string.
+6. THE Contracts_Package SHALL name the patch set's network field `baseNetworkRevisionId`, resolving the conflict between `docs/DATA_MODEL.md` and `docs/CONTRACT_EXAMPLES.md`.
+7. THE Contracts_Package SHALL define the DynamoDB sort key for a scenario version as `VERSION#v000001` form, carrying the full `versionId`.
+8. WHEN this spec's PR merges, THE PR SHALL update `docs/DATA_MODEL.md` and `docs/CONTRACT_EXAMPLES.md` so that every field name, ID example, `schemaVersion` value and key shown matches the Contracts_Package.
+9. WHEN this spec's PR merges, THE PR SHALL mark each item in the "Known contract ambiguities" section of `.kiro/steering/glossary.md` as resolved, naming the chosen form and the Contract that records the decision.
+10. THE Contracts_Package SHALL record each ambiguity decision (D-04, D-05, criterion 6, criterion 7, and the `run.stage` status-pair decision in Assumptions A-05) in `packages/contracts/DECISIONS.md`.
+
+### Requirement 20: Bounded sizes as named constants (REQ-DATA-CONTRACTS-20, P0)
+
+**User Story:** As a development agent validating input at a trust boundary, I want every bound in a named constant, so that unbounded payloads are rejected the same way everywhere.
+
+#### Acceptance Criteria
+
+1. THE Contracts_Package SHALL export Contract_Constants in TS and Python with identical names (UPPER_SNAKE_CASE) and values, including at least `MAX_OPERATIONS_PER_PATCH_SET` (200), `MAX_NAME_LENGTH` (120), `MAX_MESSAGE_LENGTH` (500), `MAX_RATIONALE_LENGTH` (2,000), `MAX_NARRATIVE_LENGTH` (8,000), `MAX_ASSUMPTIONS` (10), `MAX_FIELD_ERRORS` (50), `MAX_STOPS_PER_ROUTE` (100), `MAX_CANDIDATES_PER_PROPOSAL` (5), `MAX_COMPARISON_RUNS` (4), `MAX_FINDINGS` (50), `MAX_POLYGON_VERTICES` (1,000), `MAX_SUMO_ID_LENGTH` (128), `MAX_TELEMETRY_VEHICLES` (300), `MAX_MQTT_PAYLOAD_BYTES` (65,536), `MAX_FRAMES_PER_TRAJECTORY_CHUNK` (200,000) and `MAX_TRAJECTORY_KEYS` (9,999).
+2. THE Zod_Schemas SHALL reference Contract_Constants for every `max` length, `max` items and numeric bound, with no inline numeric literal for a bound.
+3. THE Zod_Schemas SHALL set a maximum length on every string field and a maximum item count on every array field.
+4. WHEN a TS test compares the TS and Python Contract_Constants, THE Contracts_Package SHALL find identical name and value sets.
+5. IF a document exceeds any Contract_Constants bound by one element or one character, THEN THE Zod_Schemas and THE Pydantic_Models SHALL reject the document, verified by one invalid fixture per bound.
+
+### Requirement 21: runFingerprint (REQ-DATA-CONTRACTS-21, P0)
+
+**User Story:** As a development agent building comparison and caching, I want one deterministic fingerprint of run inputs, so that two runs with identical inputs are recognized as identical in both languages.
+
+#### Acceptance Criteria
+
+1. THE Fingerprint_Function SHALL take `networkRevisionId`, `scenarioVersionId`, `interventionsChecksum`, `demandRevisionId`, `sumoVersion`, `seed`, `durationSeconds` and `sumoConfigChecksum` as input.
+2. THE Fingerprint_Function SHALL compute SHA-256 over the RFC 8785 (JSON Canonicalization Scheme) serialization of an object holding exactly the inputs in criterion 1, and SHALL return `sha256:` followed by 64 lowercase hex characters.
+3. FOR ALL valid fingerprint inputs in a generated corpus of at least 200 cases, THE TS and Python Fingerprint_Function implementations SHALL return the same value (parity property).
+4. FOR ALL pairs of inputs that differ in exactly one field, THE Fingerprint_Function SHALL return different values (metamorphic property).
+5. THE Fixture_Suite SHALL include at least 3 fixed input objects with their expected fingerprint values, so that a change to the algorithm fails a test.
+
+### Requirement 22: S3 key builders (REQ-DATA-CONTRACTS-22, P0)
+
+**User Story:** As a development agent writing or reading S3, I want key builder functions for the canonical layout, so that no service hand-assembles a key string.
+
+#### Acceptance Criteria
+
+1. THE Key_Builder SHALL provide one function in TS and Python for each key in `docs/DATA_MODEL.md`: network revision `boundary.geojson`, `source.osm.xml`, `roads.geojson`, `network.net.xml` and `manifest.json`; scenario version `interventions.json` and `scenario-manifest.json`; run `inputs/{name}`, `outputs/metrics.json`, `outputs/trajectories-{NNNN}.json.gz` and `outputs/manifest.json`; and `ai/{requestId}/result.json`.
+2. THE Key_Builder SHALL provide functions for the demand revision manifest key `projects/{projectId}/demand/{demandRevisionId}/manifest.json` and the comparison result key `projects/{projectId}/comparisons/{comparisonId}/result.json` (see Assumptions A-04).
+3. THE Key_Builder SHALL format the trajectory chunk number as 4 zero-padded digits from `0001` to `9999`.
+4. IF a Key_Builder argument fails its ID regex from Requirement 19, or contains `/`, `..`, whitespace or a control character, THEN THE Key_Builder SHALL throw (TS) or raise (Python) a validation error naming the argument.
+5. FOR ALL valid argument sets in a generated corpus of at least 200 cases, THE TS and Python Key_Builder functions SHALL return identical keys (parity property).
+6. THE Key_Builder SHALL provide a `parseKey(key)` function in TS that returns the key kind and its IDs, and FOR ALL keys produced by the Key_Builder, `parseKey` SHALL return the original arguments (round-trip property).
+7. THE Key_Builder SHALL produce keys that contain no `latest` or other mutable segment.
+
+## Assumptions and open decisions
+
+- **A-01 Editing docs and steering outside owned paths.** Requirement 19 criteria 8 and 9 edit `docs/DATA_MODEL.md`, `docs/CONTRACT_EXAMPLES.md` and `.kiro/steering/glossary.md`. `glossary.md` itself directs `contracts-agent` to update the losing documents in the contracts PR. Steering is a shared file, so the PR must be the only open PR touching `.kiro/steering/**`. Confirm.
+- **A-02 Transit operations at P1.** Product scope includes functional transit editing, but the MVP exit test in `docs/DELIVERY_ROADMAP.md` only edits signals or direction. Requirement 8 is P1. Transit stops are referenced by ID only; there is no operation to create a stop, so `stopIds` must already exist in the network revision's `transitStopIds`. Confirm, or add an `UPSERT_TRANSIT_STOP` operation now.
+- **A-03 Python contracts as a fifth uv member.** Repo-scaffold A-04 left open whether `packages/contracts/python` joins the uv workspace. This spec assumes yes. Adding it changes the root `pyproject.toml`, owned by `repo-scaffold`/`infra-agent`, so that one-line change merges with or before this PR.
+- **A-04 New S3 keys.** `docs/DATA_MODEL.md` has no key for demand revision manifests or comparison results. Requirement 22 criterion 2 adds them and updates `docs/DATA_MODEL.md`. `synthetic-demand` and `scenario-comparison` should confirm the layout.
+- **A-05 `stage` field on MQTT events.** `docs/CONTRACT_EXAMPLES.md` shows `"stage":"SIMULATING"`, which is not a run lifecycle state. This spec drops the free `stage` field from `run.progress` and makes `run.stage` carry `fromStatus`/`toStatus` lifecycle values. If finer sub-steps inside `RUNNING` are wanted, add an optional `subStage` enum in a MINOR bump.
+- **A-06 `schemaVersion` format.** Existing examples use `"1.0"`. This spec uses full semver `1.0.0` and rewrites the examples.
+- **A-07 `numericDeltasSource`.** The example evaluation report carries `"numericDeltasSource":"computed-tool"`. This spec replaces it with a required `comparisonId` reference checked by `checkReportAgainstComparison`, which is a stronger guarantee.
+- **A-08 Reference_Checker location.** Requirement 3 places the pure reference checker in the Contracts_Package so the planning agent (Python) and scenario engine (TS) share one rule. If `2d-editor` prefers to own it in `packages/scenario-engine`, the Python parity requirement moves with it.
+- **A-09 Bound values are provisional.** Constants such as `MAX_TELEMETRY_VEHICLES` and `MAX_FRAMES_PER_TRAJECTORY_CHUNK` are starting values. `realtime-mqtt` and `3d-playback` replace them with measured values through a contract-change PR. Tightening a bound is a MAJOR bump under Requirement 18, so loosen-first values are preferred.
+- **A-10 Service region bbox.** Requirement 2 criterion 5 restricts study areas to a Tijuana bbox. This matches D-01 (curated Zona Río fixture) but blocks any other city without a contract change.
+- **A-11 Study area status values.** `docs/DATA_MODEL.md` names only `READY`. The precursor states are assumed to be `CREATED`, `IMPORTING`, `BUILDING_NETWORK`, `VALIDATING`, `READY` and `FAILED`; `geospatial-persistence` should confirm.
+
+## Risks
+
+- **R-01 Refinements outside JSON Schema.** Cross-field rules (delta arithmetic, duplicate `opId`, conflicting operations, transition pairs) do not survive Zod-to-JSON-Schema conversion. Hand-written Python validators can diverge. Mitigation: one invalid fixture per refinement and the Parity_Test in Requirement 16 criterion 5.
+- **R-02 Generator tool behaviour.** Zod-to-JSON-Schema and JSON-Schema-to-Pydantic generators differ in how they emit unions, literals and aliases, and upgrades can change output. Mitigation: pin generator versions in lockfiles and rely on the Drift_Check plus fixture parity, not on reading generated code.
+- **R-03 Float tolerance.** Delta and percent checks in TS (IEEE double) and Python (float) can disagree near the tolerance boundary. Mitigation: a relative tolerance and fixtures that sit on both sides of it.
+- **R-04 Serialized merge bottleneck.** Eight wave 1 to wave 5 specs import from this package, and each later change is a serialized PR. Mitigation: cover every shape now and loosen bounds first (A-09).
+- **R-05 Strict unknown-field rejection versus rolling deploys.** A newer writer emitting a MINOR field breaks older readers. Mitigation: the policy in Requirement 18 criterion 4 makes this an explicit `UNSUPPORTED_SCHEMA_VERSION` error, and deploy order is readers first.
+- **R-06 SUMO ID charset.** SUMO and netconvert can emit edge and junction IDs with characters outside the Requirement 19 criterion 4 set. Mitigation: validate the rule against the Zona Río fixture network before the PR merges, and widen it if needed.

@@ -1,0 +1,9 @@
+{
+  "projectId": "10065376984971878444",
+  "screenId": "bb84f44dd27f4999bb6de13007b83109",
+  "title": "Screen 01 — Resumen del Proyecto (SimTJ City · Google Cloud & OSM)",
+  "prompt": null,
+  "designSystem": null,
+  "retrievedAt": "2026-10-31",
+  "source": "stitch get_screen + download_file"
+}

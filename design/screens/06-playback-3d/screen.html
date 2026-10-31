@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+
+<html lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta content="web_dashboard" name="shell-type"/>
+<title>SimTJ City · Google Maps Platform WebGL 3D Vector Maps</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&amp;family=Google+Sans:wght@400;500;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "google-blue": "#1a73e8",
+            "google-blue-hover": "#1557b0",
+            "google-green": "#1e8e3e",
+            "google-green-bg": "#e6f4ea",
+            "google-red": "#d93025",
+            "google-red-bg": "#fce8e6",
+            "google-amber": "#f9ab00",
+            "google-border": "#dadce0",
+            "google-text-main": "#202124",
+            "google-text-sub": "#5f6368",
+            "google-bg-gray": "#f8f9fa",
+            "google-active-chip": "#e8f0fe"
+          },
+          fontFamily: {
+            sans: ['"Google Sans"', 'Roboto', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Arial', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+            inter: ['Inter', 'sans-serif'],
+            roboto: ['Roboto', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+<style>
+    @layer base {
+      html, body {
+        margin: 0;
+        padding: 0;
+        background-color: #f8f9fa;
+        color: #202124;
+        font-family: "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      }
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #dadce0;
+      border-radius: 3px;
+    }
+    /* WebGL Overlay View Dynamic Flow Pulse */
+    @keyframes webglFlowPulse {
+      from { stroke-dashoffset: 40; }
+      to { stroke-dashoffset: 0; }
+    }
+    .webgl-flow-active {
+      stroke-dasharray: 12 12;
+      animation: webglFlowPulse 1.4s linear infinite;
+    }
+    .gmap-shadow-lg {
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3), 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+    .gmap-shadow-sm {
+      box-shadow: 0 1px 4px rgba(0,0,0,0.22);
+    }
+  </style>
+</head>
+<body class="bg-[#f8f9fa] text-[#202124] antialiased flex flex-col min-h-screen selection:bg-blue-100 selection:text-blue-800">
+<!-- TOP HEADER (Google Cloud Console Product Bar) -->
+<header class="fixed top-0 left-0 right-0 h-12 bg-white border-b border-[#dadce0] z-50 flex items-center justify-between px-3 md:px-4">
+<!-- Left: Menu, SimTJ Brand, Project Selector -->
+<div class="flex items-center gap-3">
+<button class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#f1f3f4] text-[#5f6368] transition-colors" title="Menú principal" type="button">
+<span class="material-symbols-outlined text-[20px]">menu</span>
+</button>
+<a class="flex items-center gap-1.5 focus:outline-none" href="#">
+<div class="w-6 h-6 rounded flex items-center justify-center bg-[#1a73e8] text-white">
+<span class="material-symbols-outlined text-[16px]">location_city</span>
+</div>
+<div class="flex items-baseline gap-1">
+<span class="font-bold text-[17px] tracking-tight text-[#202124]">SimTJ</span>
+<span class="text-[17px] font-normal text-[#5f6368]">City</span>
+</div>
+</a>
+<!-- Project Selector Dropdown -->
+<div class="hidden sm:flex items-center ml-2">
+<button class="h-8 px-2.5 rounded-md hover:bg-[#f1f3f4] border border-transparent hover:border-[#dadce0] flex items-center gap-2 text-left transition-colors" type="button">
+<span class="material-symbols-outlined text-[17px] text-[#5f6368]">folder_open</span>
+<div class="flex flex-col leading-none">
+<span class="text-[13px] font-medium text-[#202124]">Corredor Zona Río–Vía Rápida</span>
+</div>
+<span class="material-symbols-outlined text-[16px] text-[#5f6368]">arrow_drop_down</span>
+</button>
+</div>
+</div>
+<!-- Center: Search Bar -->
+<div class="hidden md:flex flex-1 max-w-xl mx-4">
+<div class="relative w-full">
+<div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#5f6368]">
+<span class="material-symbols-outlined text-[18px]">search</span>
+</div>
+<input class="w-full h-8 pl-9 pr-8 bg-[#f1f3f4] hover:bg-[#e8eaed] focus:bg-white text-[13px] text-[#202124] rounded-md border border-transparent focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8] outline-none transition-colors" placeholder="Buscar recursos, escenarios, tramos viales, nodos..." type="text"/>
+<div class="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none">
+<kbd class="text-[10px] text-[#5f6368] font-mono bg-white px-1.5 py-0.5 rounded border border-[#dadce0]">/</kbd>
+</div>
+</div>
+</div>
+<!-- Right Utility Icons & Profile -->
+<div class="flex items-center gap-1">
+<!-- WebGL Engine Status Badge in Top Bar -->
+<div class="hidden lg:flex items-center gap-1.5 px-2.5 py-1 bg-[#f1f3f4] rounded-full text-[11px] font-medium text-[#3c4043] border border-[#dadce0] mr-2">
+<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+<span class="font-mono text-google-blue font-semibold">WebGL Overlay View</span>
+<span class="text-[#80868b]">•</span>
+<span class="font-mono text-[10px] text-[#5f6368]">Vector 60fps</span>
+</div>
+<button class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#f1f3f4] text-[#5f6368]" title="Activar consola">
+<span class="material-symbols-outlined text-[19px]">terminal</span>
+</button>
+<button class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#f1f3f4] text-[#5f6368]" title="Ayuda y documentación">
+<span class="material-symbols-outlined text-[19px]">help_outline</span>
+</button>
+<button class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#f1f3f4] text-[#5f6368] relative" title="Notificaciones">
+<span class="material-symbols-outlined text-[19px]">notifications</span>
+<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#1a73e8]"></span>
+</button>
+<button class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#f1f3f4] text-[#5f6368]" title="Ajustes">
+<span class="material-symbols-outlined text-[19px]">settings</span>
+</button>
+<div class="ml-1 pl-1 border-l border-[#dadce0] flex items-center">
+<div class="w-7 h-7 rounded-full bg-[#1a73e8] text-white flex items-center justify-center font-medium text-[11px] shadow-sm cursor-pointer" title="Usuario Catastro Tijuana">
+        TJ
+      </div>
+</div>
+</div>
+</header>
+<!-- SUB-HEADER: Context Bar & Material Tabs -->
+<div class="fixed top-12 left-0 right-0 bg-white border-b border-[#dadce0] z-40">
+<div class="px-4 md:px-6 pt-2 pb-0 flex flex-col md:flex-row md:items-center justify-between gap-2">
+<!-- Breadcrumb + Title -->
+<div>
+<div class="flex items-center gap-1.5 text-[12px] text-[#5f6368] mb-0.5">
+<span>Catastro y Movilidad Tijuana</span>
+<span class="text-[10px] text-[#80868b]">&gt;</span>
+<span>Red Vial Municipal</span>
+<span class="text-[10px] text-[#80868b]">&gt;</span>
+<span class="text-[#202124] font-medium">Zona Río (Polígono 01)</span>
+</div>
+<div class="flex items-center gap-3">
+<h1 class="text-[18px] md:text-[20px] font-medium text-[#202124] flex items-center gap-2">
+<span>Gemelo Digital · Google Maps Platform WebGL 3D</span>
+<span class="text-[11px] font-mono font-medium px-2 py-0.5 rounded bg-[#e8f0fe] text-[#1a73e8] border border-[#aecbfa]">
+            Vector Map v3.58
+          </span>
+<span class="hidden sm:inline-flex text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+            Tilt 45° · WebGL Overlay View
+          </span>
+</h1>
+</div>
+</div>
+<!-- Quick Action Buttons -->
+<div class="flex items-center gap-2 pb-2 md:pb-0">
+<button class="h-8 px-3 rounded text-[13px] font-medium border border-[#dadce0] bg-white hover:bg-[#f8f9fa] text-[#3c4043] flex items-center gap-1.5 shadow-none transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px] text-[#5f6368]">refresh</span>
+<span>Sincronizar red</span>
+</button>
+<button class="h-8 px-3.5 rounded text-[13px] font-medium bg-[#1a73e8] hover:bg-[#1557b0] text-white flex items-center gap-1.5 shadow-none transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">play_arrow</span>
+<span>Simular propuesta</span>
+</button>
+</div>
+</div>
+<!-- Google Cloud Horizontal Material Tabs -->
+<div class="px-4 md:px-6 flex items-center gap-1 overflow-x-auto text-[13px] font-medium">
+<a class="py-2.5 px-3 border-b-2 border-transparent hover:border-[#dadce0] text-[#5f6368] hover:text-[#202124] transition-colors flex items-center gap-1.5 whitespace-nowrap" href="#">
+<span class="material-symbols-outlined text-[18px]">dashboard</span>
+<span>Resumen</span>
+</a>
+<a class="py-2.5 px-3 border-b-2 border-transparent hover:border-[#dadce0] text-[#5f6368] hover:text-[#202124] transition-colors flex items-center gap-1.5 whitespace-nowrap" href="#">
+<span class="material-symbols-outlined text-[18px]">map</span>
+<span>Plan (2D)</span>
+</a>
+<a class="py-2.5 px-3 border-b-2 border-[#1a73e8] text-[#1a73e8] font-medium flex items-center gap-1.5 whitespace-nowrap" href="#">
+<span class="material-symbols-outlined text-[18px]">view_in_ar</span>
+<span>Simular 3D (WebGL Vector)</span>
+</a>
+<a class="py-2.5 px-3 border-b-2 border-transparent hover:border-[#dadce0] text-[#5f6368] hover:text-[#202124] transition-colors flex items-center gap-1.5 whitespace-nowrap" href="#">
+<span class="material-symbols-outlined text-[18px]">compare_arrows</span>
+<span>Comparar</span>
+</a>
+<a class="py-2.5 px-3 border-b-2 border-transparent hover:border-[#dadce0] text-[#5f6368] hover:text-[#202124] transition-colors flex items-center gap-1.5 whitespace-nowrap" href="#">
+<span class="material-symbols-outlined text-[18px]">schema</span>
+<span>Escenarios</span>
+</a>
+</div>
+</div>
+<!-- MAIN VIEWPORT CONTAINER -->
+<main class="mt-[105px] flex-1 w-full max-w-[1720px] mx-auto p-4 md:p-6 flex flex-col gap-4">
+<div class="flex flex-col xl:flex-row gap-4 w-full min-w-0">
+<!-- LEFT & CENTER: Full Authentic Google Maps Platform 3D Vector Map Viewport -->
+<section aria-label="Google Maps Platform WebGL 3D Vector Map" class="flex flex-col flex-1 min-w-0 bg-white rounded-xl shadow-sm border border-[#dadce0] overflow-hidden relative">
+<!-- Viewport Top Status Bar -->
+<div class="flex items-center justify-between px-4 py-2 bg-[#f8f9fa] border-b border-[#dadce0] text-[#202124]">
+<div class="flex items-center gap-2 min-w-0">
+<img alt="Google Maps" class="w-5 h-5" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBW3TvzmbV0L2K7uuUVWc90I7OrNueHUHi2R2wlVTTdVisy_PI6nxDcmOReBlrxQ2ePNvg3StiT0fQCw4Muy2EfjlcZmJTCx3-zsqQd9OvfAy2x7vW2YQT4g5bc3SUPvXxF6I2OpR-BuwfBWc4JfqFl9465m8pnM4ID4XMpdwwUyJS9WZGoljkM1C2Up04GuYalQT-f-Ar_b2lyf8hZdg9Igif5adt4TtssYnyW8sQW"/>
+<span class="font-medium text-[13px] text-[#202124] truncate flex items-center gap-1.5">
+            Google Maps Platform · WebGL Overlay View &amp; Vector Maps 3D
+          </span>
+<span class="hidden md:inline-flex items-center font-mono text-[11px] text-[#5f6368] bg-[#e8eaed] px-2 py-0.5 rounded">
+            map_id: simtj_3d_vector_v2 · Heading: 312° · Tilt: 45°
+          </span>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<div class="flex items-center gap-1 px-2 py-0.5 bg-white border border-[#dadce0] rounded text-[11px] text-[#5f6368]">
+<span class="w-2 h-2 rounded-full bg-google-green"></span>
+<span class="font-mono">WebGL2 Context OK</span>
+</div>
+<button class="p-1 rounded hover:bg-[#e8eaed] text-[#5f6368] transition-colors" onclick="document.fullscreenElement ? document.exitFullscreen() : this.closest('section').requestFullscreen()" title="Pantalla completa" type="button">
+<span class="material-symbols-outlined text-[18px]">fullscreen</span>
+</button>
+</div>
+</div>
+<!-- MAIN GOOGLE MAPS 3D VECTOR CONTAINER -->
+<div class="relative w-full h-[620px] sm:h-[680px] lg:h-[720px] bg-[#e5e3df] overflow-hidden select-none" id="gmaps-container">
+<!-- ================= 1. AUTHENTIC GOOGLE MAPS FLOATING SEARCH BAR (TOP LEFT) ================= -->
+<div class="absolute top-3 left-3 z-30 flex flex-col gap-2 max-w-sm sm:max-w-md w-full pointer-events-auto">
+<div class="bg-white rounded-lg gmap-shadow-lg flex items-center px-3 py-2 border border-transparent hover:border-[#dadce0] transition-all">
+<button class="p-1 text-[#5f6368] hover:text-[#202124] transition-colors" title="Menú de Google Maps">
+<span class="material-symbols-outlined text-[20px]">menu</span>
+</button>
+<input class="flex-1 px-2.5 text-[14px] text-[#202124] bg-transparent outline-none placeholder-[#70757a]" placeholder="Buscar en Google Maps / SimTJ Corridor" type="text" value="Paseo de los Héroes, Zona Río, Tijuana"/>
+<button class="p-1 text-[#1a73e8] hover:text-[#1557b0] transition-colors" title="Buscar">
+<span class="material-symbols-outlined text-[20px]">search</span>
+</button>
+<div class="w-px h-5 bg-[#dadce0] mx-1"></div>
+<!-- Google Maps Directions Diamond Blue Button -->
+<button class="w-8 h-8 rounded-full bg-[#1a73e8] hover:bg-[#1557b0] text-white flex items-center justify-center transition-colors ml-1 shadow-sm" title="Indicaciones / Rutas">
+<span class="material-symbols-outlined text-[18px]">directions</span>
+</button>
+</div>
+<!-- Feature Tag Pill Bar (Google Maps Places chips) -->
+<div class="flex items-center gap-1.5 overflow-x-auto py-0.5 no-scrollbar">
+<div class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white gmap-shadow-sm text-[11px] font-medium text-[#3c4043] border border-[#dadce0] whitespace-nowrap">
+<span class="material-symbols-outlined text-[14px] text-google-blue">layers</span>
+<span>Edificios 3D Activos</span>
+</div>
+<div class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white gmap-shadow-sm text-[11px] font-medium text-[#3c4043] border border-[#dadce0] whitespace-nowrap">
+<span class="w-2 h-2 rounded-full bg-google-green"></span>
+<span>Tráfico en Tiempo Real</span>
+</div>
+<div class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white gmap-shadow-sm text-[11px] font-medium text-[#3c4043] border border-[#dadce0] whitespace-nowrap">
+<span class="material-symbols-outlined text-[14px] text-[#e37400]">directions_bus</span>
+<span>Corredor BRT R-04</span>
+</div>
+</div>
+</div>
+<!-- ================= 2. OFFICIAL GOOGLE MAPS MAPTYPE CONTROL (TOP RIGHT) ================= -->
+<div class="absolute top-3 right-3 z-30 flex items-center gmap-shadow-lg rounded-md overflow-hidden bg-white border border-[#dadce0] pointer-events-auto">
+<button class="px-3 py-1.5 text-[12px] font-medium bg-[#1a73e8] text-white transition-colors flex items-center gap-1" id="maptype-map">
+<span class="material-symbols-outlined text-[15px]">map</span>
+<span>Mapa</span>
+</button>
+<div class="w-px h-5 bg-[#dadce0]"></div>
+<button class="px-3 py-1.5 text-[12px] font-medium text-[#5f6368] hover:bg-[#f1f3f4] hover:text-[#202124] transition-colors flex items-center gap-1" id="maptype-satellite">
+<span class="material-symbols-outlined text-[15px]">satellite_alt</span>
+<span>Satélite / 3D</span>
+</button>
+<!-- Relief/Terrain drop option -->
+<div class="border-l border-[#dadce0] px-2 py-1.5 flex items-center gap-1.5 bg-[#f8f9fa] text-[11px] text-[#5f6368]">
+<input checked="" class="rounded text-[#1a73e8] focus:ring-0 w-3.5 h-3.5 border-[#dadce0]" id="relief-toggle" type="checkbox"/>
+<label class="cursor-pointer" for="relief-toggle">Relieve</label>
+</div>
+</div>
+<!-- ================= 3. FLOATING SPEED LIMIT & LIVE TRAFFIC CARD ================= -->
+<div class="absolute top-20 right-3 z-30 flex flex-col items-end gap-2 pointer-events-auto">
+<!-- Official Speed Limit Circular Badge -->
+<div class="flex items-center gap-2 bg-white/95 backdrop-blur-md rounded-xl gmap-shadow-lg p-2 border border-[#dadce0]">
+<div class="flex flex-col items-center justify-center w-10 h-10 rounded-full bg-white border-[3px] border-[#d93025] shadow-xs shrink-0">
+<span class="text-[7px] font-bold text-[#5f6368] -mb-0.5">LÍMITE</span>
+<span class="text-[13px] font-black text-[#202124] leading-tight font-sans">80</span>
+</div>
+<div class="flex flex-col pr-1">
+<span class="text-[10px] uppercase font-bold text-[#5f6368] tracking-wider">Vía Rápida Pte</span>
+<span class="text-[12px] font-semibold text-google-green flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-google-green"></span> Onda Verde Activa
+              </span>
+</div>
+</div>
+<!-- Live Google Traffic Legend Pill -->
+<div class="bg-white/95 backdrop-blur-md rounded-lg gmap-shadow-lg p-2 flex flex-col gap-1 w-44 border border-[#dadce0]">
+<div class="flex items-center justify-between text-[11px] font-medium text-[#202124]">
+<span class="flex items-center gap-1 text-[11px]">
+<span class="material-symbols-outlined text-[13px] text-google-blue">traffic</span> Tráfico en Vivo
+              </span>
+<span class="text-[10px] text-google-green font-bold">Fluido</span>
+</div>
+<div class="h-1.5 w-full rounded-full bg-gradient-to-r from-google-green via-[#f9ab00] to-google-red"></div>
+<div class="flex justify-between text-[9px] font-mono text-[#5f6368]">
+<span>Rápido</span>
+<span>Lento</span>
+<span>Detenido</span>
+</div>
+</div>
+</div>
+<!-- ================= 4. HIGH-FIDELITY GOOGLE MAPS 3D VECTOR MAP RENDERING (VECTOR MAPS + WEBGL OVERLAY VIEW + TILT & ROTATION) ================= -->
+<div class="w-full h-full cursor-grab active:cursor-grabbing transition-transform duration-500 ease-out origin-center flex items-center justify-center" id="vector-map-canvas">
+<svg class="w-full h-full max-w-none select-none" preserveaspectratio="xMidYMid slice" viewbox="0 0 1600 1000" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<!-- Google Maps Basemap Vector Palette -->
+<!-- Terrain background: Soft Google Maps Gray/Sand #e5e3df -->
+<lineargradient id="gmapGround" x1="0%" x2="0%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#f0ede5"></stop>
+<stop offset="50%" stop-color="#e8e5dc"></stop>
+<stop offset="100%" stop-color="#dfdbd0"></stop>
+</lineargradient>
+<!-- Park Greenery #cbe6a3 / #d4eed1 -->
+<lineargradient id="gmapPark" x1="0%" x2="100%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#d4eed1"></stop>
+<stop offset="100%" stop-color="#c5e8c1"></stop>
+</lineargradient>
+<!-- Water / Canal del Río Tijuana: Crisp Google Blue #aadaff -->
+<lineargradient id="gmapWater" x1="0%" x2="0%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#99d1fc"></stop>
+<stop offset="50%" stop-color="#aadaff"></stop>
+<stop offset="100%" stop-color="#7ec2f7"></stop>
+</lineargradient>
+<!-- Google 3D Extruded Building Gradients (Clean light gray with sunny & shadow faces) -->
+<lineargradient id="bldgRoof" x1="0%" x2="100%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#ffffff"></stop>
+<stop offset="100%" stop-color="#f1efe9"></stop>
+</lineargradient>
+<lineargradient id="bldgWallLight" x1="0%" x2="0%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#e8e5dc"></stop>
+<stop offset="100%" stop-color="#dcd7cd"></stop>
+</lineargradient>
+<lineargradient id="bldgWallDark" x1="0%" x2="100%" y1="0%" y2="0%">
+<stop offset="0%" stop-color="#cec8be"></stop>
+<stop offset="100%" stop-color="#bcb5a8"></stop>
+</lineargradient>
+<!-- CECUT Spherical Dome 3D Shading -->
+<radialgradient cx="35%" cy="30%" id="cecutSphere3D" r="70%">
+<stop offset="0%" stop-color="#fcd3a7"></stop>
+<stop offset="35%" stop-color="#f59e0b"></stop>
+<stop offset="70%" stop-color="#d97706"></stop>
+<stop offset="100%" stop-color="#92400e"></stop>
+</radialgradient>
+<!-- WebGL Extruded Route Ribbon Shading (Google Maps Navigation 3D Polyline) -->
+<lineargradient id="webglRouteBlue" x1="0%" x2="0%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#4285f4"></stop>
+<stop offset="50%" stop-color="#1a73e8"></stop>
+<stop offset="100%" stop-color="#174ea6"></stop>
+</lineargradient>
+<filter height="140%" id="vectorDropShadow" width="140%" x="-20%" y="-20%">
+<fedropshadow dx="0" dy="8" flood-color="#000000" flood-opacity="0.18" stddeviation="6"></fedropshadow>
+</filter>
+<filter height="160%" id="softBuildingShadow" width="160%" x="-30%" y="-30%">
+<fedropshadow dx="4" dy="10" flood-color="#736d64" flood-opacity="0.25" stddeviation="5"></fedropshadow>
+</filter>
+</defs>
+<!-- 1. BASEMAP TERRAIN GRID & TILT PERSPECTIVE BACKGROUND -->
+<rect fill="url(#gmapGround)" height="1000" width="1600" x="0" y="0"></rect>
+<!-- Subtle Vector Land Zoning Polygons -->
+<!-- Commercial Plaza Río Sector (West) -->
+<polygon fill="#ede9e1" points="40,320 540,240 480,950 0,980" stroke="#dfdbd0" stroke-width="1.5"></polygon>
+<!-- Civic Sector Palacio Municipal (East) -->
+<polygon fill="#ede9e1" points="1060,240 1580,300 1600,1000 1140,1000" stroke="#dfdbd0" stroke-width="1.5"></polygon>
+<!-- Urban Parks & Green Corridors -->
+<!-- Linear Park along Canal del Río -->
+<polygon fill="url(#gmapPark)" opacity="0.85" points="560,260 630,255 580,980 500,980"></polygon>
+<polygon fill="url(#gmapPark)" opacity="0.85" points="980,255 1050,260 1120,980 1050,980"></polygon>
+<!-- Parque Benito Juárez / Civic Green -->
+<polygon fill="url(#gmapPark)" opacity="0.9" points="1280,380 1480,350 1520,520 1320,560"></polygon>
+<!-- 2. CANAL DEL RÍO TIJUANA (WATER HYDROLOGY IN 3D PERSPECTIVE) -->
+<!-- Concrete Canal Base -->
+<polygon fill="#d2ccc2" points="750,240 850,240 910,1000 700,1000"></polygon>
+<!-- Canal Slopes -->
+<polygon fill="#bcb6ab" points="750,240 768,240 735,1000 700,1000"></polygon>
+<polygon fill="#c5bfb4" points="832,240 850,240 910,1000 875,1000"></polygon>
+<!-- Flowing Water Channel (Google Maps Clean Blue) -->
+<polygon fill="url(#gmapWater)" points="775,240 825,240 860,1000 750,1000"></polygon>
+<!-- Water Center Reflection Stream -->
+<path d="M 800 240 L 805 1000" opacity="0.6" stroke="#ffffff" stroke-dasharray="16 12" stroke-width="2.5"></path>
+<!-- 3. ROAD FABRIC IN GOOGLE MAPS COLORING & HIERARCHY -->
+<!-- Diagonal Arterial: PASEO DE LOS HÉROES -->
+<polygon fill="#ffffff" points="0,720 160,630 1200,430 1380,480 200,800 0,850" stroke="#dadce0" stroke-width="3"></polygon>
+<!-- Center Median Line on Paseo de los Héroes -->
+<path d="M 80 690 L 1280 445" stroke="#fbbc04" stroke-dasharray="14 10" stroke-width="2.5"></path>
+<!-- VÍA RÁPIDA PONIENTE (West Freeway - 4 Lanes) -->
+<!-- Google Highway Casing: Light orange/yellow freeway styling #fce8b2 with #f8c886 border -->
+<polygon fill="#ffffff" points="620,240 740,240 680,1000 460,1000" stroke="#dadce0" stroke-width="3"></polygon>
+<polygon fill="#f8f9fa" points="626,240 734,240 674,1000 466,1000"></polygon>
+<!-- Lane dividers -->
+<path d="M 654 240 L 518 1000" stroke="#dadce0" stroke-dasharray="12 14" stroke-width="2"></path>
+<path d="M 680 240 L 572 1000" stroke="#dadce0" stroke-dasharray="14 16" stroke-width="2.5"></path>
+<path d="M 708 240 L 626 1000" stroke="#dadce0" stroke-dasharray="12 14" stroke-width="2"></path>
+<!-- VÍA RÁPIDA ORIENTE (East Freeway - 4 Lanes) -->
+<polygon fill="#ffffff" points="860,240 980,240 1130,1000 910,1000" stroke="#dadce0" stroke-width="3"></polygon>
+<polygon fill="#f8f9fa" points="866,240 974,240 1124,1000 916,1000"></polygon>
+<path d="M 894 240 L 970 1000" stroke="#dadce0" stroke-dasharray="12 14" stroke-width="2"></path>
+<path d="M 920 240 L 1024 1000" stroke="#dadce0" stroke-dasharray="14 16" stroke-width="2.5"></path>
+<path d="M 948 240 L 1078 1000" stroke="#dadce0" stroke-dasharray="12 14" stroke-width="2"></path>
+<!-- 4. 3D ELEVATED OVERPASS BRIDGES (PUENTE CUAUHTÉMOC & PUENTE INDEPENDENCIA) -->
+<!-- PUENTE CUAUHTÉMOC Cast Shadow -->
+<polygon fill="#504c45" opacity="0.22" points="460,590 1120,460 1135,490 475,620"></polygon>
+<!-- Bridge Concrete Piers -->
+<rect fill="#aba599" height="60" rx="3" width="18" x="715" y="520"></rect>
+<rect fill="#aba599" height="60" rx="3" width="18" x="850" y="495"></rect>
+<!-- Deck Structure -->
+<polygon fill="#d2ccc2" points="450,560 1110,430 1110,460 450,590"></polygon>
+<polygon fill="#ffffff" points="450,560 1110,430 1100,410 440,540" stroke="#dadce0" stroke-width="2"></polygon>
+<!-- Bridge Railings -->
+<path d="M 440 540 L 1100 410" stroke="#1a73e8" stroke-width="2"></path>
+<path d="M 450 590 L 1110 460" stroke="#bdc1c6" stroke-width="2"></path>
+<!-- PUENTE INDEPENDENCIA (Mid-distance overpass) -->
+<polygon fill="#aba599" opacity="0.6" points="560,350 1040,290 1040,305 560,365"></polygon>
+<polygon fill="#ffffff" points="560,350 1040,290 1030,280 550,340" stroke="#dadce0" stroke-width="1.5"></polygon>
+<!-- 5. GLORIETA CUAUHTÉMOC (ICONIC ROUNDABOUT INTERSECTION) -->
+<ellipse cx="340" cy="680" fill="#ffffff" rx="135" ry="68" stroke="#dadce0" stroke-width="3"></ellipse>
+<!-- Island Ring Road Asphalt -->
+<ellipse cx="340" cy="680" fill="#f8f9fa" rx="100" ry="50"></ellipse>
+<!-- Green Central Roundabout Garden -->
+<ellipse cx="340" cy="680" fill="url(#gmapPark)" rx="70" ry="35" stroke="#81c995" stroke-width="2"></ellipse>
+<!-- Cuauhtémoc Monument Base & Statue in 3D -->
+<polygon fill="#ffffff" points="332,680 348,680 348,620 332,620" stroke="#dadce0" stroke-width="1"></polygon>
+<polygon fill="#d2ccc2" points="348,680 355,675 355,615 348,620"></polygon>
+<!-- Bronze Figure -->
+<ellipse cx="340" cy="610" fill="#92400e" rx="7" ry="10"></ellipse>
+<!-- 6. HIGH-FIDELITY 3D VECTOR BUILDINGS EXTRUSION (ACCURATE TIJUANA LANDMARKS) -->
+<!-- Landmark 1: CECUT (Centro Cultural Tijuana - "La Bola" Dome & IMAX) -->
+<g filter="url(#softBuildingShadow)" id="gmap-3d-cecut">
+<!-- Base Platform -->
+<polygon fill="url(#bldgRoof)" points="170,550 310,480 400,530 260,600" stroke="#dadce0" stroke-width="1"></polygon>
+<polygon fill="url(#bldgWallLight)" points="170,550 170,575 260,625 260,600"></polygon>
+<polygon fill="url(#bldgWallDark)" points="260,600 260,625 400,555 400,530"></polygon>
+<!-- "La Bola" 3D Spherical Cultural Theater -->
+<ellipse cx="275" cy="530" fill="url(#cecutSphere3D)" rx="52" ry="50"></ellipse>
+<!-- IMAX Wing Canopy -->
+<polygon fill="#fed7aa" opacity="0.85" points="200,520 310,460 340,480 230,540" stroke="#f97316" stroke-width="1"></polygon>
+</g>
+<!-- Landmark 2: PLAZA RÍO TIJUANA (Shopping Pavilion & Retail galleries) -->
+<g filter="url(#softBuildingShadow)" id="gmap-3d-plazario">
+<!-- Main Store Blocks -->
+<polygon fill="url(#bldgRoof)" points="30,480 180,400 280,450 130,530" stroke="#dadce0" stroke-width="1"></polygon>
+<polygon fill="url(#bldgWallLight)" points="30,480 30,510 130,560 130,530"></polygon>
+<polygon fill="url(#bldgWallDark)" points="130,530 130,560 280,480 280,450"></polygon>
+<!-- Glass Atrium Skylight -->
+<polygon fill="#aadaff" opacity="0.85" points="70,470 140,430 180,450 110,490" stroke="#4285f4" stroke-width="1"></polygon>
+</g>
+<!-- Landmark 3: PALACIO MUNICIPAL DE TIJUANA (Civic Center) -->
+<g filter="url(#softBuildingShadow)" id="gmap-3d-palacio">
+<polygon fill="url(#bldgRoof)" points="1130,520 1310,430 1430,485 1250,575" stroke="#dadce0" stroke-width="1"></polygon>
+<polygon fill="url(#bldgWallLight)" points="1130,520 1130,555 1250,610 1250,575"></polygon>
+<polygon fill="url(#bldgWallDark)" points="1250,575 1250,610 1430,520 1430,485"></polygon>
+<!-- Center Civic Clock Tower -->
+<rect fill="url(#bldgRoof)" height="70" stroke="#dadce0" stroke-width="1" width="30" x="1270" y="420"></rect>
+<line stroke="#202124" stroke-width="2" x1="1285" x2="1285" y1="420" y2="385"></line>
+<polygon fill="#1e8e3e" points="1285,385 1308,392 1285,400"></polygon>
+</g>
+<!-- Landmark 4: TORRE RÍO & FINANCIAL HIGH-RISES (Paseo de los Héroes) -->
+<!-- Torre Río Skyscraper (Extruded 3D Glass Tower) -->
+<g filter="url(#softBuildingShadow)" id="gmap-3d-torrerio">
+<!-- Shadow Footprint -->
+<polygon fill="#504c45" opacity="0.25" points="340,430 460,470 410,500 340,430"></polygon>
+<!-- Tower Body Extruded Upwards -->
+<polygon fill="#d2e3fc" points="340,420 400,380 400,180 340,220" stroke="#8ab4f8" stroke-width="1"></polygon>
+<polygon fill="#aecbfa" points="400,380 450,405 450,205 400,180" stroke="#8ab4f8" stroke-width="1"></polygon>
+<!-- Roof Flat Top -->
+<polygon fill="#e8f0fe" points="340,220 400,180 450,205 390,245" stroke="#1a73e8" stroke-width="1.5"></polygon>
+<!-- Glass Façade Grid Lines -->
+<line opacity="0.6" stroke="#1a73e8" stroke-width="0.8" x1="370" x2="370" y1="200" y2="400"></line>
+<line opacity="0.6" stroke="#1a73e8" stroke-width="0.8" x1="425" x2="425" y1="192" y2="392"></line>
+</g>
+<!-- Additional Mid-Rise Office Blocks in Zona Río -->
+<g filter="url(#softBuildingShadow)">
+<polygon fill="url(#bldgWallLight)" points="470,380 520,350 520,240 470,270"></polygon>
+<polygon fill="url(#bldgWallDark)" points="520,350 560,370 560,260 520,240"></polygon>
+<polygon fill="url(#bldgRoof)" points="470,270 520,240 560,260 510,290"></polygon>
+<polygon fill="url(#bldgWallLight)" points="1060,430 1120,395 1120,330 1060,365"></polygon>
+<polygon fill="url(#bldgWallDark)" points="1120,395 1160,415 1160,350 1120,330"></polygon>
+<polygon fill="url(#bldgRoof)" points="1060,365 1120,330 1160,350 1100,385"></polygon>
+</g>
+<!-- Trees & Foliage Sprites (Google Maps Clean Green Discs) -->
+<g fill="#81c995" opacity="0.95">
+<circle cx="510" cy="560" r="8"></circle>
+<circle cx="530" cy="545" r="9"></circle>
+<circle cx="550" cy="525" r="9"></circle>
+<circle cx="575" cy="490" r="7"></circle>
+<circle cx="980" cy="550" r="9"></circle>
+<circle cx="1005" cy="525" r="10"></circle>
+<circle cx="1030" cy="500" r="8"></circle>
+</g>
+<!-- ================= 7. GOOGLE MAPS LIVE TRAFFIC OVERLAY (ACCURATE VECTOR TRAFFIC COLORING) ================= -->
+<!-- Green: Fluent High-Speed Traffic Segments (Vía Rápida & Paseo Héroes) -->
+<path d="M 674 240 L 574 1000" opacity="0.92" stroke="#1e8e3e" stroke-linecap="round" stroke-width="7"></path>
+<path d="M 894 240 L 970 1000" opacity="0.92" stroke="#1e8e3e" stroke-linecap="round" stroke-width="7"></path>
+<path d="M 1200 435 L 750 540" opacity="0.92" stroke="#1e8e3e" stroke-linecap="round" stroke-width="6.5"></path>
+<!-- Yellow/Amber: Moderate Congestion Approaching Cuauhtémoc -->
+<path d="M 640 680 L 525 870" opacity="0.95" stroke="#f9ab00" stroke-linecap="round" stroke-width="8"></path>
+<!-- Red: Heavy Traffic Queue (Approaching Roundabout Inflow) -->
+<path d="M 220 770 L 310 705" opacity="0.95" stroke="#d93025" stroke-linecap="round" stroke-width="8.5"></path>
+<!-- Dark Red: Extreme Bottleneck Section -->
+<path d="M 285 725 L 320 698" opacity="0.95" stroke="#a50e0e" stroke-linecap="round" stroke-width="8.5"></path>
+<!-- ================= 8. WEBGL OVERLAY VIEW FOR JAVASCRIPT: 3D EXTRUDED SIMULATION ROUTE RIBBON ================= -->
+<!-- As showcased in Google Maps Platform Reference (IMAGE_5): 3D extruded polyline ribbons rendered on basemap -->
+<!-- Route Outer Glow & Drop Shadow -->
+<path d="M 580 990 L 610 820 L 520 750 L 380 710 Q 300 700 280 660 Q 270 620 380 600 L 760 520 L 890 495 L 940 240" fill="none" filter="url(#vectorDropShadow)" opacity="0.3" stroke="#4285f4" stroke-linecap="round" stroke-linejoin="round" stroke-width="18"></path>
+<!-- 3D Polyline Base (Deep Blue Depth) -->
+<path d="M 580 990 L 610 820 L 520 750 L 380 710 Q 300 700 280 660 Q 270 620 380 600 L 760 520 L 890 495 L 940 240" fill="none" stroke="#174ea6" stroke-linecap="round" stroke-linejoin="round" stroke-width="12"></path>
+<!-- 3D Polyline Surface (Google Navigation Blue) -->
+<path d="M 580 990 L 610 820 L 520 750 L 380 710 Q 300 700 280 660 Q 270 620 380 600 L 760 520 L 890 495 L 940 240" fill="none" stroke="url(#webglRouteBlue)" stroke-linecap="round" stroke-linejoin="round" stroke-width="8"></path>
+<!-- Dynamic Animated Chevron Pulse along WebGL Polyline -->
+<path class="webgl-flow-active" d="M 580 990 L 610 820 L 520 750 L 380 710 Q 300 700 280 660 Q 270 620 380 600 L 760 520 L 890 495 L 940 240" fill="none" opacity="0.85" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"></path>
+<!-- Moving Simulation Vehicles (WebGL 3D Meshes) -->
+<!-- 1. Articulated BRT Bus on Overpass Cuauhtémoc -->
+<g transform="translate(680, 520) rotate(-18)">
+<rect fill="#202124" height="15" opacity="0.3" rx="3" width="54" x="0" y="3"></rect>
+<rect fill="#1a73e8" height="14" rx="3" width="52" x="0" y="0"></rect>
+<rect fill="#e8f0fe" height="6" rx="1" width="44" x="4" y="2"></rect>
+<line stroke="#ffffff" stroke-width="1.5" x1="26" x2="26" y1="0" y2="14"></line>
+</g>
+<!-- 2. Sedan heading along Vía Rápida -->
+<g transform="translate(565, 810) rotate(52)">
+<rect fill="#202124" height="11" opacity="0.3" rx="2" width="22" x="0" y="2"></rect>
+<rect fill="#ffffff" height="10" rx="2" stroke="#dadce0" stroke-width="0.5" width="20" x="0" y="0"></rect>
+<rect fill="#5f6368" height="6" rx="1" width="10" x="4" y="2"></rect>
+</g>
+<!-- ================= 9. AUTHENTIC GOOGLE MAPS 3D POI PINS & HIGHWAY SHIELDS ================= -->
+<!-- Highway Shield Badge: "1D" Vía Rápida Pte -->
+<g transform="translate(640, 880)">
+<rect fill="#1a73e8" filter="url(#vectorDropShadow)" height="24" rx="5" stroke="#ffffff" stroke-width="2" width="36" x="-18" y="-12"></rect>
+<text fill="#ffffff" font-family="'Google Sans', Roboto, sans-serif" font-size="11" font-weight="700" text-anchor="middle" x="0" y="4">1D</text>
+</g>
+<!-- Highway Shield Badge: "1D" Vía Rápida Ote -->
+<g transform="translate(980, 780)">
+<rect fill="#1a73e8" filter="url(#vectorDropShadow)" height="24" rx="5" stroke="#ffffff" stroke-width="2" width="36" x="-18" y="-12"></rect>
+<text fill="#ffffff" font-family="'Google Sans', Roboto, sans-serif" font-size="11" font-weight="700" text-anchor="middle" x="0" y="4">1D</text>
+</g>
+<!-- Google POI Marker 1: CECUT · La Bola (Authentic Google Cultural Attraction Pin) -->
+<g class="cursor-pointer group" transform="translate(275, 470)">
+<!-- Drop Pin Base Stem -->
+<ellipse cx="0" cy="18" fill="#202124" opacity="0.25" rx="8" ry="4"></ellipse>
+<!-- Authentic Google Teardrop Pin -->
+<path d="M 0 16 C -12 6 -14 -4 -14 -14 C -14 -24 -6 -32 0 -32 C 6 -32 14 -24 14 -14 C 14 -4 12 6 0 16 Z" fill="#ea4335" filter="url(#vectorDropShadow)" stroke="#ffffff" stroke-width="1.8"></path>
+<!-- Icon Inside Pin (Museum/Monument) -->
+<circle cx="0" cy="-14" fill="#ffffff" r="6"></circle>
+<circle cx="0" cy="-14" fill="#ea4335" r="3.5"></circle>
+<!-- Google Maps POI Text Label -->
+<g transform="translate(20, -18)">
+<rect fill="#ffffff" filter="url(#vectorDropShadow)" height="22" rx="4" stroke="#dadce0" stroke-width="1" width="138" x="-4" y="-12"></rect>
+<text fill="#202124" font-family="'Google Sans', Roboto, sans-serif" font-size="11" font-weight="600" x="6" y="3">CECUT · La Bola</text>
+</g>
+</g>
+<!-- Google POI Marker 2: Glorieta Cuauhtémoc (Active Turn / Intervention Epicenter) -->
+<g class="cursor-pointer group" transform="translate(340, 580)">
+<ellipse cx="0" cy="20" fill="#202124" opacity="0.3" rx="9" ry="4.5"></ellipse>
+<!-- Red Teardrop Pin with Destination Star/Dot -->
+<path d="M 0 18 C -14 7 -16 -4 -16 -16 C -16 -27 -7 -36 0 -36 C 7 -36 16 -27 16 -16 C 16 -4 14 7 0 18 Z" fill="#1a73e8" filter="url(#vectorDropShadow)" stroke="#ffffff" stroke-width="2"></path>
+<circle cx="0" cy="-16" fill="#ffffff" r="6.5"></circle>
+<path d="M -3 -16 L 3 -16 M 0 -19 L 0 -13" stroke="#1a73e8" stroke-width="2"></path>
+<!-- Floating Active Card with Route Metric -->
+<g transform="translate(24, -28)">
+<rect fill="#ffffff" filter="url(#vectorDropShadow)" height="38" rx="6" stroke="#dadce0" stroke-width="1" width="200" x="-4" y="-14"></rect>
+<text fill="#202124" font-family="'Google Sans', Roboto, sans-serif" font-size="12" font-weight="700" x="8" y="2">Glorieta Cuauhtémoc</text>
+<text fill="#1e8e3e" font-family="'Google Sans', Roboto, sans-serif" font-size="10" font-weight="600" x="8" y="16">Onda Verde Activa · Demora -45%</text>
+</g>
+</g>
+<!-- Google POI Marker 3: Palacio Municipal (Government / Civic Pin) -->
+<g class="cursor-pointer" transform="translate(1270, 420)">
+<ellipse cx="0" cy="14" fill="#202124" opacity="0.25" rx="7" ry="3.5"></ellipse>
+<path d="M 0 14 C -10 5 -12 -3 -12 -11 C -12 -19 -5 -26 0 -26 C 5 -26 12 -19 12 -11 C 12 -3 10 5 0 14 Z" fill="#188038" filter="url(#vectorDropShadow)" stroke="#ffffff" stroke-width="1.8"></path>
+<circle cx="0" cy="-11" fill="#ffffff" r="5"></circle>
+<!-- POI Label -->
+<g transform="translate(18, -14)">
+<rect fill="#ffffff" filter="url(#vectorDropShadow)" height="20" rx="4" stroke="#dadce0" stroke-width="1" width="124" x="-4" y="-10"></rect>
+<text fill="#202124" font-family="'Google Sans', Roboto, sans-serif" font-size="10.5" font-weight="600" x="4" y="4">Palacio Municipal</text>
+</g>
+</g>
+<!-- Google Transit POI Marker: Estación BRT Cuauhtémoc -->
+<g class="cursor-pointer" transform="translate(730, 450)">
+<circle cx="0" cy="0" fill="#1a73e8" filter="url(#vectorDropShadow)" r="12" stroke="#ffffff" stroke-width="2"></circle>
+<!-- Bus Icon Inside -->
+<rect fill="#ffffff" height="9" rx="2" width="10" x="-5" y="-5"></rect>
+<circle cx="-3" cy="2" fill="#1a73e8" r="1"></circle>
+<circle cx="3" cy="2" fill="#1a73e8" r="1"></circle>
+<g transform="translate(16, -4)">
+<rect fill="#ffffff" height="18" opacity="0.95" rx="3" stroke="#dadce0" stroke-width="0.8" width="150" x="-3" y="-9"></rect>
+<text fill="#1a73e8" font-family="'Google Sans', Roboto, sans-serif" font-size="9.5" font-weight="600" x="4" y="3">Est. BRT Puente Cuauhtémoc</text>
+</g>
+</g>
+</svg>
+</div>
+<!-- ================= 5. OFFICIAL GOOGLE MAPS WATERMARK & ATTRIBUTION (BOTTOM LEFT) ================= -->
+<div class="absolute bottom-24 left-3 z-30 flex items-end gap-3 pointer-events-auto select-none">
+<!-- Official Google Logo Watermark -->
+<div class="flex items-center gap-1.5 bg-white/80 backdrop-blur-xs px-2 py-0.5 rounded shadow-xs">
+<svg class="h-4 w-auto" viewbox="0 0 74 24" xmlns="http://www.w3.org/2000/svg">
+<path d="M9.24 8.19v2.46h5.88c-.18 1.34-.64 2.33-1.37 3.06-.88.88-2.25 1.84-4.51 1.84-3.62 0-6.45-2.92-6.45-6.54s2.83-6.54 6.45-6.54c1.95 0 3.38.77 4.43 1.76L15.4 2.5C13.94 1.08 11.98 0 9.24 0 4.28 0 .22 4.04.22 9s4.06 9 9.02 9c2.68 0 4.71-.88 6.28-2.52 1.62-1.62 2.13-3.91 2.13-5.75 0-.57-.05-1.1-.14-1.54H9.24z" fill="#4285F4"></path>
+<path d="M25.75 9c0-3.1-2.35-5.5-5.25-5.5s-5.25 2.4-5.25 5.5c0 3.07 2.35 5.5 5.25 5.5s5.25-2.43 5.25-5.5zm-2.3 0c0 1.9-1.37 3.23-2.95 3.23s-2.95-1.33-2.95-3.23c0-1.93 1.37-3.23 2.95-3.23s2.95 1.3 2.95 3.23z" fill="#EA4335"></path>
+<path d="M37.5 9c0-3.1-2.35-5.5-5.25-5.5s-5.25 2.4-5.25 5.5c0 3.07 2.35 5.5 5.25 5.5s5.25-2.43 5.25-5.5zm-2.3 0c0 1.9-1.37 3.23-2.95 3.23s-2.95-1.33-2.95-3.23c0-1.93 1.37-3.23 2.95-3.23s2.95 1.3 2.95 3.23z" fill="#FBBC05"></path>
+<path d="M48.5 3.8h-2.2v1.27h-.08c-.45-.55-1.42-1.07-2.65-1.07-2.5 0-4.65 2.2-4.65 5c0 2.77 2.15 5 4.65 5 1.23 0 2.2-.52 2.65-1.1h.08v.68c0 1.92-1.03 2.95-2.68 2.95-1.35 0-2.2-.97-2.53-1.78l-2.02.85c.6 1.42 2.15 2.93 4.55 2.93 2.63 0 4.88-1.55 4.88-5.23V3.8zm-4.7 8.43c-1.57 0-2.83-1.33-2.83-3.23 0-1.93 1.25-3.27 2.83-3.27 1.55 0 2.78 1.33 2.78 3.27 0 1.9-1.23 3.23-2.78 3.23z" fill="#4285F4"></path>
+<path d="M51.5 1v13.5h2.3V1h-2.3z" fill="#34A853"></path>
+<path d="M60.85 12.23c-1.3 0-2.23-.6-2.83-1.77l7.75-3.2-.27-.67c-.5-1.33-2-3.59-4.95-3.59-2.93 0-5.38 2.3-5.38 5.5 0 3.07 2.42 5.5 5.68 5.5 2.63 0 4.15-1.62 4.78-2.55l-1.95-1.3c-.63.95-1.5 1.58-2.83 1.58zm-.2-6.5c1.05 0 1.95.53 2.25 1.3l-5.38 2.23c0-2.45 1.73-3.53 3.13-3.53z" fill="#EA4335"></path>
+</svg>
+</div>
+<!-- Legal & Map Data Attribution Bar -->
+<div class="bg-white/85 backdrop-blur-xs px-2 py-0.5 rounded text-[10px] text-[#5f6368] font-sans">
+            Datos del mapa ©2025 INEGI / Google • <a class="hover:underline text-[#1a73e8]" href="#">Términos</a>
+</div>
+</div>
+<!-- ================= 6. OFFICIAL GOOGLE MAPS CONTROL STACK (BOTTOM RIGHT) ================= -->
+<!-- Compass Rose with 3D Tilt Ring, Street View Pegman, Zoom Controls, Center Location -->
+<div class="absolute bottom-24 right-3 z-30 flex flex-col items-center gap-2 pointer-events-auto">
+<!-- Compass Rose & 3D Tilt Ring Control -->
+<div class="w-10 h-10 rounded-full bg-white gmap-shadow-lg flex items-center justify-center cursor-pointer hover:bg-[#f8f9fa] border border-[#dadce0] transition-transform group" id="compass-btn" title="Restablecer orientación al Norte (312°)">
+<div class="relative w-7 h-7 flex items-center justify-center transform -rotate-[48deg] transition-transform duration-300" id="compass-needle">
+<!-- Red North Pointer -->
+<polygon fill="#ea4335" points="14,2 11,14 17,14">
+<!-- Gray South Pointer -->
+<polygon fill="#70757a" points="14,26 11,14 17,14">
+<circle cx="14" cy="14" fill="#ffffff" r="2.5" stroke="#70757a" stroke-width="1">
+</circle></polygon></polygon></div>
+<!-- Outer 3D Tilt Indicator Arc -->
+<span class="absolute -top-1 -right-1 text-[9px] font-mono font-bold bg-[#1a73e8] text-white rounded-full px-1">45°</span>
+</div>
+<!-- 3D Tilt & Angle Toggle Button -->
+<button class="w-10 h-10 rounded-full bg-white gmap-shadow-lg flex items-center justify-center text-[#5f6368] hover:text-[#202124] hover:bg-[#f8f9fa] border border-[#dadce0] transition-colors" id="tilt-toggle-btn" title="Alternar perspectiva 3D / 2D (Tilt)">
+<span class="text-[12px] font-bold font-sans">3D</span>
+</button>
+<!-- Pegman (Google Street View Yellow Icon) -->
+<button class="w-10 h-10 rounded-lg bg-white gmap-shadow-lg flex items-center justify-center hover:bg-[#f8f9fa] border border-[#dadce0] transition-colors" title="Street View (Arrastra a la Vía Rápida)">
+<svg class="w-6 h-6" viewbox="0 0 24 24">
+<!-- Authentic Google Pegman Yellow Figure -->
+<circle cx="12" cy="5" fill="#fbbc04" r="3.2"></circle>
+<path d="M 9 9 L 15 9 L 14 18 L 13 23 L 11 23 L 10 18 Z" fill="#fbbc04"></path>
+<circle cx="12" cy="12" fill="#ea8600" r="1.5"></circle>
+</svg>
+</button>
+<!-- Google Maps Zoom In / Zoom Out Stack -->
+<div class="bg-white rounded-lg gmap-shadow-lg border border-[#dadce0] flex flex-col overflow-hidden">
+<button class="w-10 h-10 flex items-center justify-center text-[#5f6368] hover:text-[#202124] hover:bg-[#f8f9fa] transition-colors" id="zoom-in" title="Acercar">
+<span class="material-symbols-outlined text-[20px]">add</span>
+</button>
+<div class="h-px bg-[#dadce0] mx-1"></div>
+<button class="w-10 h-10 flex items-center justify-center text-[#5f6368] hover:text-[#202124] hover:bg-[#f8f9fa] transition-colors" id="zoom-out" title="Alejar">
+<span class="material-symbols-outlined text-[20px]">remove</span>
+</button>
+</div>
+<!-- Center on Current Location Icon -->
+<button class="w-10 h-10 rounded-lg bg-white gmap-shadow-lg flex items-center justify-center text-[#5f6368] hover:text-[#202124] hover:bg-[#f8f9fa] border border-[#dadce0] transition-colors" id="center-loc-btn" title="Centrar mapa en Zona Río">
+<span class="material-symbols-outlined text-[20px]">my_location</span>
+</button>
+</div>
+<!-- ================= 7. FULL-WIDTH BOTTOM REPLAY CONTROLS & TIMELINE BAR ================= -->
+<div class="absolute bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-lg px-4 py-2 flex flex-col gap-1.5 shadow-2xl border-t border-[#dadce0]">
+<!-- Top Status Strip of Replay Bar -->
+<div class="flex flex-wrap items-center justify-between gap-2">
+<!-- Mode badge & Simulation state -->
+<div class="flex items-center gap-2 min-w-0">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-google-green-bg text-google-green text-[11px] font-bold">
+<span class="w-2 h-2 rounded-full bg-google-green"></span>
+                MODO REPLAY DE SIMULACIÓN
+              </span>
+<span class="text-[#5f6368] text-[12px] hidden sm:inline truncate">
+                Corrida completa: <strong class="text-[#202124] font-medium">07:00 AM — 09:00 AM (Pico Matutino)</strong>
+</span>
+</div>
+<!-- Current Playhead Timestamp Digital Readout -->
+<div class="flex items-center gap-2">
+<div class="flex items-baseline gap-1 font-mono text-[#202124] bg-[#f1f3f4] border border-[#dadce0] px-2.5 py-0.5 rounded-lg">
+<span class="text-[14px] font-bold text-google-blue" id="playhead-display">07:42:15</span>
+<span class="text-[10px] text-[#5f6368]">AM</span>
+</div>
+<span class="hidden md:inline font-mono text-[11px] text-[#5f6368]">
+                (Min 42.2 de 120 · Paso <span class="font-medium text-[#202124]">2,535</span>/7,200 s)
+              </span>
+</div>
+</div>
+<!-- Interactive Timeline Slider with Event Markers -->
+<div class="relative w-full pt-1 pb-0.5">
+<!-- Key Simulated Event Annotations on Timeline -->
+<div class="relative w-full h-3 mb-0.5">
+<div class="absolute left-[29%] -translate-x-1/2 flex flex-col items-center cursor-pointer group" title="07:35 AM · Inicio Pico">
+<span class="w-2 h-2 rounded-full bg-[#f9ab00] group-hover:scale-150 transition-transform"></span>
+</div>
+<div class="absolute left-[33%] -translate-x-1/2 flex flex-col items-center cursor-pointer group" title="07:40 AM · Onda Verde Cuauhtémoc">
+<span class="w-2.5 h-2.5 rounded-full bg-google-green ring-2 ring-emerald-200 group-hover:scale-150 transition-transform"></span>
+</div>
+<div class="absolute left-[62%] -translate-x-1/2 flex flex-col items-center cursor-pointer group" title="08:15 AM · Dispersión completa">
+<span class="w-2 h-2 rounded-full bg-google-blue group-hover:scale-150 transition-transform"></span>
+</div>
+</div>
+<!-- Slider Range Track -->
+<div class="relative w-full flex items-center">
+<input class="w-full h-1.5 bg-[#dadce0] rounded-lg appearance-none cursor-pointer accent-google-blue focus:outline-none" id="sim-timeline-slider" max="7200" min="0" type="range" value="2535"/>
+</div>
+<!-- Boundary Labels -->
+<div class="flex justify-between font-mono text-[10px] text-[#5f6368] mt-0.5">
+<span>07:00 AM (Inicio)</span>
+<span class="font-bold text-google-blue">07:42:15 AM (Actual)</span>
+<span>09:00 AM (Término)</span>
+</div>
+</div>
+<!-- Bottom Operational Transport Bar -->
+<div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+<!-- Transport Controls -->
+<div class="flex items-center gap-1 sm:gap-2">
+<button class="w-7 h-7 rounded-full hover:bg-[#f1f3f4] flex items-center justify-center text-[#5f6368] transition-colors" id="btn-skip-start" title="Ir al inicio" type="button">
+<span class="material-symbols-outlined text-[17px]">skip_previous</span>
+</button>
+<button class="w-7 h-7 rounded-full hover:bg-[#f1f3f4] flex items-center justify-center text-[#5f6368] transition-colors" id="btn-rw-10" title="Retroceder 10s" type="button">
+<span class="material-symbols-outlined text-[17px]">replay_10</span>
+</button>
+<!-- Primary Play/Pause Button -->
+<button class="w-8 h-8 rounded-full bg-google-blue text-white hover:bg-google-blue-hover flex items-center justify-center shadow-md transition-all" id="btn-play-pause" title="Reproducir / Pausar" type="button">
+<span class="material-symbols-outlined text-[19px]" id="play-pause-icon">pause</span>
+</button>
+<button class="w-7 h-7 rounded-full hover:bg-[#f1f3f4] flex items-center justify-center text-[#5f6368] transition-colors" id="btn-ff-10" title="Adelantar 10s" type="button">
+<span class="material-symbols-outlined text-[17px]">forward_10</span>
+</button>
+<!-- Speed Multiplier Buttons -->
+<div class="flex items-center bg-[#f1f3f4] rounded-lg p-0.5 ml-2 text-[11px]">
+<button class="px-2 py-0.5 rounded text-[#5f6368] hover:text-[#202124] speed-btn" data-speed="0.5" type="button">0.5×</button>
+<button class="px-2 py-0.5 rounded bg-white text-google-blue font-bold shadow-xs speed-btn" data-speed="1.0" type="button">1.0×</button>
+<button class="px-2 py-0.5 rounded text-[#5f6368] hover:text-[#202124] speed-btn" data-speed="2.0" type="button">2.0×</button>
+<button class="px-2 py-0.5 rounded text-[#5f6368] hover:text-[#202124] speed-btn" data-speed="4.0" type="button">4.0×</button>
+</div>
+</div>
+<!-- Loop, Frame by Frame & Export Utilities -->
+<div class="flex items-center gap-1 sm:gap-2">
+<button class="flex items-center gap-1 px-2.5 py-1 rounded hover:bg-[#f1f3f4] text-[#5f6368] text-[11px] font-medium transition-colors" id="btn-loop" title="Repetir bucle" type="button">
+<span class="material-symbols-outlined text-[15px] text-google-blue">repeat</span>
+<span class="hidden sm:inline">Bucle</span>
+</button>
+<button class="flex items-center gap-1.5 px-3 py-1 rounded bg-[#f1f3f4] hover:bg-[#e8eaed] text-[#202124] text-[11px] font-medium transition-colors" title="Exportar simulación" type="button">
+<span class="material-symbols-outlined text-[15px] text-google-blue">download</span>
+<span>Descargar Traza WebGL</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- RIGHT: CONTEXTUAL INSPECTOR PANEL (Google Maps Platform & Simulation Inspector) -->
+<aside aria-label="Inspector Google Maps 3D &amp; Simulación" class="w-full xl:w-96 flex flex-col gap-3 shrink-0">
+<!-- Header Card: Google Maps Platform 3D Status -->
+<div class="bg-white p-4 rounded-xl border border-[#dadce0] shadow-sm flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<img alt="Google Maps" class="w-4 h-4" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCRUJAlY2KHcIMoPPDvlpLaVf24F07by-QWco2YZ_Z_0pDKsvQa1541DgujPJG9D9oOLXVlI2zoDXAe6Rj-LpQc-DGoJSbM2xIgB6iF0QKV4dg4AduBxRIaziVSh16AupbPS7zE-IjmOTEIBzp_vlVNiodXffpTh40GOgX_HihAK_cRa8nRxKGFT-adi0mrVfDSGisAmr1O-7rvHnz0Wlt2dg2NB178wyAtcCBiaGyj"/>
+<span class="text-[11px] text-google-blue uppercase tracking-wider font-bold">Google Maps Platform</span>
+</div>
+<span class="flex items-center gap-1 font-mono text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            WebGL Overlay Activo
+          </span>
+</div>
+<h2 class="text-[16px] font-bold text-[#202124]">Inspector Google Maps 3D &amp; Simulación</h2>
+<p class="text-[12px] text-[#5f6368] leading-relaxed">
+          Visualización WebGL de alto desempeño para corredores urbanos con capas vectoriales y cálculo de rutas en tiempo real.
+        </p>
+<!-- WebGL Layer Toggles -->
+<div class="pt-2 border-t border-[#dadce0] flex flex-col gap-1.5 text-[12px]">
+<span class="font-semibold text-[#202124] text-[11px] uppercase tracking-wide">Capas Vectoriales del Mapa</span>
+<label class="flex items-center justify-between p-1.5 rounded hover:bg-[#f8f9fa] cursor-pointer">
+<span class="text-[#3c4043] flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-google-blue">apartment</span>
+              Edificios 3D Extruidos
+            </span>
+<input checked="" class="rounded text-[#1a73e8] focus:ring-0 w-4 h-4 border-[#dadce0]" type="checkbox"/>
+</label>
+<label class="flex items-center justify-between p-1.5 rounded hover:bg-[#f8f9fa] cursor-pointer">
+<span class="text-[#3c4043] flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-[#1e8e3e]">traffic</span>
+              Capa de Tráfico en Vivo
+            </span>
+<input checked="" class="rounded text-[#1a73e8] focus:ring-0 w-4 h-4 border-[#dadce0]" type="checkbox"/>
+</label>
+<label class="flex items-center justify-between p-1.5 rounded hover:bg-[#f8f9fa] cursor-pointer">
+<span class="text-[#3c4043] flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-[#e37400]">directions_bus</span>
+              Rutas y Paradas BRT (R-04)
+            </span>
+<input checked="" class="rounded text-[#1a73e8] focus:ring-0 w-4 h-4 border-[#dadce0]" type="checkbox"/>
+</label>
+</div>
+</div>
+<!-- Real-Time Replay KPIs (Digital Twin Deltas vs Baseline) -->
+<div class="bg-white p-4 rounded-xl border border-[#dadce0] shadow-sm flex flex-col gap-2.5">
+<div class="flex items-center justify-between pb-1 border-b border-[#dadce0]">
+<span class="text-[12px] text-[#202124] font-bold">Métricas Google Routes API</span>
+<span class="font-mono text-[11px] text-[#5f6368]">vs. Base</span>
+</div>
+<!-- Metric 1: Avg Speed -->
+<div class="flex items-center justify-between p-2 rounded-lg bg-[#f8f9fa] border border-[#f1f3f4]">
+<div class="flex flex-col">
+<span class="text-[11px] text-[#5f6368] uppercase font-medium">Velocidad Promedio</span>
+<span class="text-[17px] text-[#202124] font-bold">38.4 <span class="text-[11px] font-normal text-[#5f6368]">km/h</span></span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-google-green-bg text-google-green font-mono text-[11px] font-bold">
+            +24.0% Flujo
+          </span>
+</div>
+<!-- Metric 2: Corridor Travel Time -->
+<div class="flex items-center justify-between p-2 rounded-lg bg-[#f8f9fa] border border-[#f1f3f4]">
+<div class="flex flex-col">
+<span class="text-[11px] text-[#5f6368] uppercase font-medium">Tiempo de Recorrido</span>
+<span class="text-[17px] text-[#202124] font-bold">19.2 <span class="text-[11px] font-normal text-[#5f6368]">min</span></span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-google-green-bg text-google-green font-mono text-[11px] font-bold">
+            -21.5% Ahorro
+          </span>
+</div>
+<!-- Metric 3: Max Queue Length at Cuauhtémoc -->
+<div class="flex items-center justify-between p-2 rounded-lg bg-[#f8f9fa] border border-[#f1f3f4]">
+<div class="flex flex-col">
+<span class="text-[11px] text-[#5f6368] uppercase font-medium">Cola Glorieta Cuauhtémoc</span>
+<span class="text-[17px] text-[#202124] font-bold">140 <span class="text-[11px] font-normal text-[#5f6368]">metros</span></span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-google-green-bg text-google-green font-mono text-[11px] font-bold">
+            -45.2% Fila
+          </span>
+</div>
+</div>
+<!-- Selected Entity Inspector -->
+<div class="bg-white p-4 rounded-xl border border-[#dadce0] shadow-sm flex flex-col gap-2.5">
+<div class="flex items-center justify-between pb-1 border-b border-[#dadce0]">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[17px] text-google-blue">alt_route</span>
+<span class="text-[13px] font-bold text-[#202124]">Tramo Vial Seleccionado</span>
+</div>
+<span class="text-[11px] px-2 py-0.5 rounded bg-[#f1f3f4] text-[#5f6368] font-mono">VR_PON_04</span>
+</div>
+<div class="p-2.5 rounded-lg bg-[#f8f9fa] border border-[#f1f3f4] flex flex-col gap-2">
+<div class="flex justify-between items-baseline">
+<span class="text-[13px] font-bold text-[#202124]">Vía Rápida Pte @ Puente Cuauhtémoc</span>
+<span class="text-[11px] text-google-green font-bold">Nivel B</span>
+</div>
+<!-- Micro Details Grid -->
+<div class="grid grid-cols-2 gap-2 pt-1 text-[11px]">
+<div class="flex flex-col">
+<span class="text-[#5f6368]">Capacidad Nominal</span>
+<span class="font-medium text-[#202124]">2,800 veh/h</span>
+</div>
+<div class="flex flex-col">
+<span class="text-[#5f6368]">Volumen en Replay</span>
+<span class="font-medium text-[#202124]">2,150 veh/h (76%)</span>
+</div>
+<div class="flex flex-col">
+<span class="text-[#5f6368]">Fase Semafórica</span>
+<span class="font-medium text-google-green">Verde (+38s)</span>
+</div>
+<div class="flex flex-col">
+<span class="text-[#5f6368]">Carril Troncal BRT</span>
+<span class="font-medium text-[#202124]">Habilitado</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Action Workflow CTA Buttons -->
+<div class="bg-white p-3.5 rounded-xl border border-[#dadce0] shadow-sm flex flex-col gap-2">
+<a class="w-full h-8.5 py-1.5 rounded-lg bg-google-blue text-white hover:bg-google-blue-hover flex items-center justify-center gap-2 text-[12px] font-medium shadow-sm transition-all text-center" href="#">
+<span class="material-symbols-outlined text-[17px]">compare_arrows</span>
+<span>Ir a Comparar (Base vs Propuesta)</span>
+</a>
+<a class="w-full h-8.5 py-1.5 rounded-lg bg-[#f1f3f4] hover:bg-[#e8eaed] text-[#202124] flex items-center justify-center gap-2 text-[12px] font-medium transition-all text-center" href="#">
+<span class="material-symbols-outlined text-[17px]">map</span>
+<span>Volver a Edición (Plan 2D)</span>
+</a>
+<button class="w-full h-7 rounded-lg hover:bg-[#f1f3f4] text-[#5f6368] flex items-center justify-center gap-1.5 text-[11px] font-medium transition-colors" type="button">
+<span class="material-symbols-outlined text-[15px]">picture_as_pdf</span>
+<span>Descargar Reporte Ejecutivo (PDF / CSV)</span>
+</button>
+</div>
+</aside>
+</div>
+</main>
+<script>
+  (function initGoogleMapsReplay() {
+    const playPauseBtn = document.getElementById('btn-play-pause');
+    const playPauseIcon = document.getElementById('play-pause-icon');
+    const slider = document.getElementById('sim-timeline-slider');
+    const display = document.getElementById('playhead-display');
+    const canvas = document.getElementById('vector-map-canvas');
+    let isPlaying = true;
+    let playbackSpeed = 1.0;
+    let currentSeconds = 2535;
+
+    function formatTime(totalSec) {
+      const baseH = 7;
+      const hours = baseH + Math.floor(totalSec / 3600);
+      const minutes = Math.floor((totalSec % 3600) / 60);
+      const seconds = Math.floor(totalSec % 60);
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+    }
+
+    function tick() {
+      if (isPlaying && currentSeconds < 7200) {
+        currentSeconds += playbackSpeed * 0.25;
+        if (slider) slider.value = Math.floor(currentSeconds);
+        if (display) display.textContent = formatTime(currentSeconds);
+      }
+    }
+    setInterval(tick, 250);
+
+    if (playPauseBtn && playPauseIcon) {
+      playPauseBtn.addEventListener('click', () => {
+        isPlaying = !isPlaying;
+        playPauseIcon.textContent = isPlaying ? 'pause' : 'play_arrow';
+      });
+    }
+
+    if (slider) {
+      slider.addEventListener('input', (e) => {
+        currentSeconds = parseInt(e.target.value, 10);
+        if (display) display.textContent = formatTime(currentSeconds);
+      });
+    }
+
+    const rw10 = document.getElementById('btn-rw-10');
+    if (rw10) rw10.addEventListener('click', () => { currentSeconds = Math.max(0, currentSeconds - 10); if (slider) slider.value = currentSeconds; if (display) display.textContent = formatTime(currentSeconds); });
+
+    const ff10 = document.getElementById('btn-ff-10');
+    if (ff10) ff10.addEventListener('click', () => { currentSeconds = Math.min(7200, currentSeconds + 10); if (slider) slider.value = currentSeconds; if (display) display.textContent = formatTime(currentSeconds); });
+
+    const skipStart = document.getElementById('btn-skip-start');
+    if (skipStart) skipStart.addEventListener('click', () => { currentSeconds = 0; if (slider) slider.value = 0; if (display) display.textContent = formatTime(0); });
+
+    document.querySelectorAll('.speed-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.speed-btn').forEach((b) => {
+          b.classList.remove('bg-white', 'text-google-blue', 'font-bold', 'shadow-xs');
+          b.classList.add('text-[#5f6368]');
+        });
+        btn.classList.add('bg-white', 'text-google-blue', 'font-bold', 'shadow-xs');
+        btn.classList.remove('text-[#5f6368]');
+        playbackSpeed = parseFloat(btn.getAttribute('data-speed'));
+      });
+    });
+
+    // Google Maps Camera Manipulations (Zoom, Tilt 3D, Center)
+    let currentScale = 1.0;
+    let currentTilt = 0;
+    const updateMapTransform = () => {
+      if (canvas) {
+        canvas.style.transform = `scale(${currentScale}) translateY(${currentTilt}px)`;
+      }
+    };
+
+    const zoomIn = document.getElementById('zoom-in');
+    if (zoomIn) zoomIn.addEventListener('click', () => { currentScale = Math.min(1.7, currentScale + 0.15); updateMapTransform(); });
+
+    const zoomOut = document.getElementById('zoom-out');
+    if (zoomOut) zoomOut.addEventListener('click', () => { currentScale = Math.max(0.75, currentScale - 0.15); updateMapTransform(); });
+
+    const tiltToggle = document.getElementById('tilt-toggle-btn');
+    if (tiltToggle) {
+      tiltToggle.addEventListener('click', () => {
+        currentTilt = (currentTilt === 0) ? -35 : 0;
+        tiltToggle.classList.toggle('bg-blue-50');
+        tiltToggle.classList.toggle('text-google-blue');
+        updateMapTransform();
+      });
+    }
+
+    const centerLoc = document.getElementById('center-loc-btn');
+    if (centerLoc) {
+      centerLoc.addEventListener('click', () => {
+        currentScale = 1.0;
+        currentTilt = 0;
+        updateMapTransform();
+      });
+    }
+
+    const compass = document.getElementById('compass-btn');
+    if (compass) {
+      compass.addEventListener('click', () => {
+        currentScale = 1.0;
+        currentTilt = 0;
+        updateMapTransform();
+      });
+    }
+
+    // MapType Button Switchers
+    const btnMap = document.getElementById('maptype-map');
+    const btnSat = document.getElementById('maptype-satellite');
+    if (btnMap && btnSat) {
+      btnMap.addEventListener('click', () => {
+        btnMap.classList.add('bg-[#1a73e8]', 'text-white');
+        btnMap.classList.remove('text-[#5f6368]');
+        btnSat.classList.remove('bg-[#1a73e8]', 'text-white');
+        btnSat.classList.add('text-[#5f6368]');
+      });
+      btnSat.addEventListener('click', () => {
+        btnSat.classList.add('bg-[#1a73e8]', 'text-white');
+        btnSat.classList.remove('text-[#5f6368]');
+        btnMap.classList.remove('bg-[#1a73e8]', 'text-white');
+        btnMap.classList.add('text-[#5f6368]');
+      });
+    }
+  })();
+</script>
+</body></html>

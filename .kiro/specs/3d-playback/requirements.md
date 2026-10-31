@@ -1,53 +1,236 @@
-# 3D City Experience and Playback — Requirements
+# Requirements Document
 
-**Spec:** `3d-playback` · **Owner:** `3d-agent` · **Primary code ownership:** `apps/web and packages/playback`
+## Introduction
 
-## Requirements conventions
-- Priority P0 = required for vertical demo; P1 = desired if time allows. Each requirement has explicit Given/When/Then criteria.
-- Do not substitute a static screenshot, fabricated SUMO outcome or mock AI response for a functional acceptance test.
-- Geographic data must use compliant OSM sourcing and attribution; preserve immutable upstream originals.
-- AI agents are runtime product features on Strands + AgentCore, distinct from Kiro development agents.
+`3d-playback` replays the stored result of a finished run in 3D over real Tijuana street geometry. It renders building extrusions from the licensed vector tiles, draws vehicles with a Three.js custom layer aligned to the MapLibre scene, and drives every vehicle from one deterministic simulation clock. It loads trajectory chunks from S3 through presigned URLs, keeps the `LIVE` and `REPLAY` labels truthful, and records measured performance instead of assumed targets.
 
-## Functional requirements
+- **Owner:** `3d-agent` (development agent).
+- **Owned paths (per `structure.md`):** `apps/web/src/features/playback/**`, `packages/playback/**`.
+- **Consumes read-only:** `packages/contracts` (`ResultManifest`, `RunMetrics`, `TrajectoryChunk`, `TelemetrySample`, `Run`, `ErrorEnvelope`, `MAX_FRAMES_PER_TRAJECTORY_CHUNK`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `MAX_TELEMETRY_VEHICLES`); `apps/web/src/shared/` (Map_Provider, App_Event_Bus, Api_Client, Client_Logger, Live_Region, Label_Bar slot, Runtime_Config `tileStyleUrl` and `fallbackMode`); the Run_Api endpoints `GET /runs/{runId}` and `GET /runs/{runId}/results` from `simulation-lifecycle`; the App_Event_Bus events `realtime.replayReady` and `realtime.telemetrySample` from `realtime-mqtt`.
+- **Depends on:** `simulation-lifecycle` (WGS84 trajectory chunks, verified result manifest, results endpoint) and `web-shell-auth` (Map_Provider, App_Event_Bus, Label_Bar, Live_Region), and transitively `data-contracts` and `infrastructure-security`.
+- **AI-DLC wave:** Wave 4 (`docs/AIDLC_SPEC_MAP.md`). **Exit gate G4:** real trajectories replayed with the LIVE/REPLAY label and measured fps.
+- **Merge rule:** this spec changes no shared file. A change to `TrajectoryChunk`, a Contract_Constant or a new per-edge metrics contract is requested from `contracts-agent` and merges in `packages/contracts` before dependent playback code.
 
-### REQ-3D-PLAYBACK-01 — Shared viewport (P0)
-Given selected intersection in 2D, when switching to 3D, then preserve map center, orientation where possible, scenario version and selected feature.
+**Out of scope:**
 
-**Acceptance evidence:** automated test fixture or captured functional execution with explicit input and output.
+- Producing trajectories, running SUMO, projecting SUMO x/y to WGS84 and presigning URLs. These belong to `simulation-lifecycle`.
+- The MQTT client, topic subscription and run progress display. These belong to `realtime-mqtt`.
+- Comparing runs, comparability checks and metric deltas. These belong to `scenario-comparison`.
+- Map setup, tile style loading, Label_Bar and Live_Region components, sign-in. These belong to `web-shell-auth`.
+- 2D editing and the selection model in the editor. These belong to `2d-editor`.
+- Contract shapes. These belong to `data-contracts`.
 
-### REQ-3D-PLAYBACK-02 — Buildings and vehicles (P0)
-Given geo-linked data, when rendering, then MapLibre building extrusions represent available building footprints and Three.js displays efficient vehicle models.
+## Glossary
 
-**Acceptance evidence:** automated test fixture or captured functional execution with explicit input and output.
+- **Playback_Module**: The `playback` Feature_Module in `apps/web/src/features/playback/`.
+- **Playback_Core**: The pure TypeScript package `packages/playback`, with no DOM, WebGL, network or timer dependency, holding the Chunk_Decoder, Simulation_Clock and Interpolator.
+- **Chunk_Decoder**: The Playback_Core function that validates one decompressed trajectory chunk against the `TrajectoryChunk` contract and returns typed vehicle tracks.
+- **Simulation_Clock**: The Playback_Core state machine that holds simulation time, play state and speed, and advances only through explicit calls with a wall-time delta.
+- **Interpolator**: The Playback_Core pure function that returns vehicle positions and headings at a given simulation time from decoded frames.
+- **Chunk_Loader**: The Playback_Module component that fetches, decompresses and caches trajectory chunks through presigned URLs.
+- **Chunk_Cache**: The Chunk_Loader in-memory store of decoded chunks.
+- **Vehicle_Layer**: The Three.js MapLibre custom layer that draws vehicles as instanced meshes.
+- **Building_Layer**: The MapLibre `fill-extrusion` layer built from building footprints in the licensed vector tiles.
+- **Congestion_Layer**: The MapLibre line layer that colors edges from per-edge metrics in the run results.
+- **Telemetry_Layer**: The MapLibre circle layer that draws `LIVE` telemetry samples as dots.
+- **Playback_Controls**: The Playback_Module control bar for play, pause, seek, speed and step.
+- **Scene_Summary**: The Playback_Module text panel that describes the current scene for non-visual users.
+- **Map_Provider**: The shared MapLibre GL JS map setup in `apps/web/src/shared/map/` owned by `web-shell-auth`.
+- **App_Event_Bus**: The typed state and event channel in `apps/web/src/shared/` owned by `web-shell-auth`.
+- **Label_Bar**: The persistent truthfulness label region; the Playback_Module sets the `LIVE` or `REPLAY` value through its App_Event_Bus slot.
+- **Live_Region**: The single ARIA live region in the Layout_Shell owned by `web-shell-auth`.
+- **Run_Api**: The `simulation-lifecycle` handlers behind `GET /runs/{runId}` and `GET /runs/{runId}/results`.
+- **Results_Response**: The `GET /runs/{runId}/results` response: the verified result manifest plus presigned S3 `GET` URLs for `metricsKey` and every `trajectoryKeys` entry, each expiring after 900 seconds.
+- **Replayable_Run**: A run whose `Run.status` is `SUCCEEDED` with a `resultManifestS3Key` and whose Results_Response passes the `ResultManifest` contract.
+- **Benchmark_Machine**: The desktop reference defined in `apps/web/src/features/playback/PERFORMANCE.md`: CPU, GPU, RAM, OS, browser and version, viewport 1,920 × 1,080 CSS pixels at device pixel ratio 1.
+- **Shared_View_State**: The App_Event_Bus state `map.view` with `center` `[longitude, latitude]`, `zoom`, `bearing`, `pitch`, plus `scenarioVersionId`, `runId` and `selectedFeature` (`{ kind: "edge" | "junction", id }`).
+- **run**, **result manifest**, **scenario version**, **network revision**, **edge**, **junction**: As defined in `.kiro/steering/glossary.md`. UI copy says "road segment" and "intersection".
 
-### REQ-3D-PLAYBACK-03 — Trajectory alignment (P0)
-Given SUMO trajectories and network projection, when exporting coordinates, then use WGS84 transforms, normalize heading and test vehicles on selected lanes.
+## Requirements
 
-**Acceptance evidence:** automated test fixture or captured functional execution with explicit input and output.
+### Requirement 1: Shared viewport between 2D and 3D (REQ-3D-PLAYBACK-01, P0)
 
-### REQ-3D-PLAYBACK-04 — Playback controls (P0)
-Given stored trajectories, when user plays, pauses, seeks or changes speed, then all vehicles share a deterministic simulation clock.
+**User Story:** As a planner, I want switching from 2D to 3D to keep my place and selection, so that I see the same intersection in both views.
 
-**Acceptance evidence:** automated test fixture or captured functional execution with explicit input and output.
+#### Acceptance Criteria
 
-### REQ-3D-PLAYBACK-05 — Traffic visualization (P0)
-Given edge statistics, when congestion layer enabled, then color ramps derive from explicit metrics, with legend and simulation disclaimer.
+1. WHEN the user switches from 2D to 3D, THE Playback_Module SHALL read Shared_View_State from the App_Event_Bus and set the map center, zoom and bearing to those values within 1e-7 degrees for center and 0.1 degrees for bearing.
+2. WHEN the user switches from 2D to 3D and Shared_View_State `pitch` is below 45 degrees, THE Playback_Module SHALL set pitch to 60 degrees and keep the center unchanged.
+3. IF the Map_Provider clamps the bearing or zoom to a different value, THEN THE Playback_Module SHALL use the clamped value and write it back to Shared_View_State.
+4. WHEN the user switches from 2D to 3D, THE Playback_Module SHALL keep `scenarioVersionId`, `runId` and `selectedFeature` from Shared_View_State and highlight the selected edge or junction in the 3D scene.
+5. WHEN the user switches from 3D to 2D, THE Playback_Module SHALL write the current center, zoom, bearing, pitch and `selectedFeature` to Shared_View_State before unmounting its layers.
+6. THE Playback_Module SHALL exchange view and selection state only through the App_Event_Bus, with no import from `apps/web/src/features/editor/`, enforced by an ESLint `no-restricted-imports` rule that fails `pnpm lint`.
+7. IF Shared_View_State names a `selectedFeature` whose `id` is absent from the run's network revision, THEN THE Playback_Module SHALL clear the highlight and announce "The selected road segment is not in this run's network." in the Live_Region.
 
-**Acceptance evidence:** automated test fixture or captured functional execution with explicit input and output.
+### Requirement 2: Buildings and vehicles (REQ-3D-PLAYBACK-02, P0)
 
-### REQ-3D-PLAYBACK-06 — Performance limits (P0)
-Given 100–300 visible vehicles, when on defined desktop benchmark, then report measured fps, memory, artifact load and fallback behavior rather than assume targets are met.
+**User Story:** As a planner, I want buildings and moving vehicles in 3D, so that I can read the street context of the result.
 
-**Acceptance evidence:** automated test fixture or captured functional execution with explicit input and output.
+#### Acceptance Criteria
 
-### REQ-3D-PLAYBACK-07 — Live and replay (P0)
-Given an active run, when low-rate MQTT telemetry is present, then mark it LIVE; stored deterministic replay uses S3 and is marked REPLAY.
+1. WHEN the active tile style contains a source layer with building footprints, THE Building_Layer SHALL render those footprints as `fill-extrusion` with height from the tile `render_height` (or equivalent named in the style) and base from `render_min_height`.
+2. THE Building_Layer SHALL read building geometry only from the licensed tile source configured by Runtime_Config `tileStyleUrl`, with no building data committed to git, written to S3 or stored in IndexedDB, Cache Storage or localStorage.
+3. IF the active tile style has no building footprint source layer, THEN THE Playback_Module SHALL render the scene without buildings and show the text "Building footprints are not available for this map style."
+4. THE Vehicle_Layer SHALL draw all visible vehicles of one `vehicleType` with one Three.js `InstancedMesh`, so that draw calls grow with the number of vehicle types and not with the number of vehicles.
+5. THE Vehicle_Layer SHALL render in the same WebGL context as the Map_Provider map through the MapLibre `CustomLayerInterface`.
+6. THE Playback_Module SHALL keep the tile attribution from Runtime_Config `tileAttribution` and the OSM attribution visible in the 3D view.
 
-**Acceptance evidence:** automated test fixture or captured functional execution with explicit input and output.
+### Requirement 3: Trajectory alignment (REQ-3D-PLAYBACK-03, P0)
 
-## Cross-cutting acceptance gates
-1. Authorization enforced server-side; no untrusted ownership IDs are sufficient proof of permission.
-2. Schema validation at every boundary; error payloads are stable and documented.
-3. Failed operations never falsely report success or silently overwrite existing scenario versions.
-4. Correlation ID and immutable provenance survive API → orchestration → S3 result lifecycle.
-5. Every demonstrated result is traceable to source artifacts and simulation inputs.
+**User Story:** As a planner, I want vehicles to sit on the streets they drove, so that I can trust what the replay shows.
+
+#### Acceptance Criteria
+
+1. THE Playback_Module SHALL use trajectory frame positions as WGS84 `[longitude, latitude]` from the `TrajectoryChunk` and SHALL contain no SUMO x/y conversion or projection code.
+2. THE Vehicle_Layer SHALL convert each vehicle position to MapLibre `MercatorCoordinate.fromLngLat` and scale meshes with `meterInMercatorCoordinateUnits()` at that position.
+3. THE Vehicle_Layer SHALL set each vehicle's rotation from the frame `headingDeg`, measured clockwise from north, and SHALL not derive heading from consecutive positions.
+4. FOR ALL longitude and latitude pairs inside the network revision `bboxWgs84`, converting to mercator coordinates in the Vehicle_Layer and back with `MercatorCoordinate.toLngLat` SHALL return a point within 1e-9 degrees of the input (property test).
+5. WHEN the Zona Río fixture run is replayed at the first frame of each vehicle, every rendered vehicle position SHALL fall within 2.0 m of the centerline of the edge the vehicle occupies in the SUMO output, checked against fixture lane geometry (integration test).
+6. IF a frame `headingDeg` is outside [0, 360), THEN THE Chunk_Decoder SHALL normalize it to [0, 360) by modulo 360.
+
+### Requirement 4: Deterministic simulation clock and playback controls (REQ-3D-PLAYBACK-04, P0)
+
+**User Story:** As a planner, I want play, pause, seek, speed and step to move every vehicle on one clock, so that what I see at a time is the same every time.
+
+#### Acceptance Criteria
+
+1. THE Simulation_Clock SHALL expose `play()`, `pause()`, `seek(simTimeSeconds)`, `setSpeed(multiplier)`, `step(direction)` and `advance(wallDeltaSeconds)`, and SHALL read no system time itself.
+2. THE Simulation_Clock SHALL accept speed multipliers 0.25, 0.5, 1, 2, 4, 8 and 16, and IF another value is given, THEN THE Simulation_Clock SHALL reject the call with error code `PLAYBACK_INVALID_SPEED` and keep the current speed.
+3. WHILE playing, WHEN `advance(d)` is called, THE Simulation_Clock SHALL increase simulation time by `d` × speed, clamped to [`0`, run `durationSeconds`].
+4. WHEN simulation time reaches run `durationSeconds` while playing, THE Simulation_Clock SHALL pause at `durationSeconds`.
+5. WHEN `step(+1)` or `step(-1)` is called, THE Simulation_Clock SHALL pause and move simulation time to the next or previous multiple of `sampleIntervalSeconds`, clamped to [`0`, `durationSeconds`].
+6. WHEN `seek(t)` is called with `t` outside [`0`, `durationSeconds`], THE Simulation_Clock SHALL clamp `t` to that range.
+7. THE Interpolator SHALL compute a vehicle position at time `t` by linear interpolation between the two frames that bracket `t`, and SHALL compute heading by shortest-arc interpolation between the two frame `headingDeg` values.
+8. WHILE `t` is before a vehicle's first frame or after its last frame, THE Interpolator SHALL omit that vehicle from the result.
+9. FOR ALL decoded trajectories and all sequences of `seek`, `setSpeed`, `play`, `pause` and `advance` calls that end at simulation time `t`, THE Interpolator SHALL return positions equal to those returned by a single `seek(t)` from a fresh clock (property test).
+10. FOR ALL decoded trajectories and all `t` between two bracketing frames, THE Interpolator SHALL return a longitude and latitude each within the closed range of the two frame values (property test).
+11. FOR ALL decoded trajectories, seek times `s` and wall-delta sequences, seeking to `s` then playing until simulation time `t` SHALL yield the same positions as playing from 0 until `t` (property test).
+12. FOR ALL frame times of a vehicle, THE Interpolator SHALL return exactly that frame's position and heading at that time (property test).
+13. THE Playback_Module SHALL drive the Simulation_Clock from `requestAnimationFrame` wall-time deltas capped at 0.25 seconds per frame, so that the rendered simulation time does not depend on the frame rate.
+
+### Requirement 5: Edge congestion layer (REQ-3D-PLAYBACK-05, P1)
+
+**User Story:** As a planner, I want road segments colored by measured simulated conditions, so that I can see where the run was congested.
+
+#### Acceptance Criteria
+
+1. WHERE the Results_Response provides per-edge metrics validated against a `packages/contracts` contract, THE Congestion_Layer SHALL color each edge from the named metric value through a fixed, documented color ramp with stated breakpoints (Assumptions A-01).
+2. WHILE the Congestion_Layer is visible, THE Playback_Module SHALL show a legend naming the metric, its unit from the contract constant unit map, and each ramp breakpoint.
+3. WHILE the Congestion_Layer is visible, THE Playback_Module SHALL show the text "Simulated conditions over synthetic demand, not observed traffic." next to the legend.
+4. IF an edge has no per-edge metric value, THEN THE Congestion_Layer SHALL draw that edge in a neutral gray labeled "No data" in the legend and SHALL not interpolate a value.
+5. IF the Results_Response contains no per-edge metrics, THEN THE Playback_Module SHALL disable the Congestion_Layer toggle with the text "Per-road-segment metrics are not available for this run."
+6. THE Congestion_Layer SHALL derive colors from no value other than the per-edge metrics in the Results_Response.
+7. FOR ALL metric values and ramp definitions, THE color mapping function in Playback_Core SHALL be monotonic in the ramp order and SHALL map each breakpoint value to its stated color (property test).
+
+### Requirement 6: Measured performance (REQ-3D-PLAYBACK-06, P0)
+
+**User Story:** As a project owner, I want measured frame rate, memory and load time at 100 and 300 vehicles, so that performance claims come from numbers.
+
+#### Acceptance Criteria
+
+1. THE Playback_Module SHALL include a benchmark script under `apps/web/src/features/playback/` that replays a fixed trajectory fixture for 60 seconds of wall time at 100 and at 300 visible vehicles at speed 1.
+2. THE benchmark script SHALL record fps p50 and p5 from per-frame times, JS heap used (`performance.memory.usedJSHeapSize` where the browser exposes it, else marked "not available"), and the time from presigned URL request to first decoded chunk.
+3. THE Playback_Module SHALL record the Benchmark_Machine definition, the commit SHA, the date and each measured number in `apps/web/src/features/playback/PERFORMANCE.md`.
+4. THE `PERFORMANCE.md` file SHALL state targets as hypotheses (starting values: fps p50 ≥ 30 and p5 ≥ 20 at 300 vehicles, first chunk ≤ 3 s) and SHALL mark each as met or not met from the recorded number.
+5. IF the measured fps over the last 5 seconds of wall time is below 20, THEN THE Vehicle_Layer SHALL lower the visible vehicle count to the measured sustainable count or switch to a lower-detail mesh, and THE Playback_Module SHALL show "Showing {n} of {m} vehicles to keep playback smooth."
+6. WHILE the reduced vehicle count is active, THE Scene_Summary SHALL report both the shown and total vehicle counts.
+
+### Requirement 7: LIVE and REPLAY labels (REQ-3D-PLAYBACK-07, P0)
+
+**User Story:** As a planner, I want to know at a glance whether I see live samples or stored replay, so that I never confuse partial progress with the verified result.
+
+#### Acceptance Criteria
+
+1. WHILE the Playback_Module renders vehicles from stored trajectory chunks, THE Playback_Module SHALL set the Label_Bar slot to `REPLAY` with the text "Replay of stored simulation results".
+2. WHILE the 3D view is open and a `realtime.telemetrySample` event for the active `runId` was received within the last 10 seconds, THE Playback_Module SHALL set the Label_Bar slot to `LIVE` with the text "Live sampled progress, not the final result".
+3. WHEN a `realtime.telemetrySample` event is received, THE Telemetry_Layer SHALL draw each sampled vehicle as a circle dot with a style distinct from Vehicle_Layer meshes in shape and color, and SHALL draw no Three.js vehicle mesh for telemetry.
+4. THE Playback_Module SHALL show telemetry dots and replay vehicles in separate modes, with no frame that shows both for the same `runId`.
+5. WHEN a `realtime.replayReady` event for the active `runId` is received, THE Playback_Module SHALL remove the Telemetry_Layer dots and offer "Open replay" to load the Replayable_Run.
+6. THE Playback_Module SHALL keep the `SIMULATED`, `SYNTHETIC DEMAND` and, WHERE Runtime_Config `fallbackMode` equals `precomputed`, `PRECOMPUTED` labels in the Label_Bar unchanged while the 3D view is open.
+7. WHILE the 3D view is open, THE Label_Bar slot SHALL hold exactly one of `LIVE` or `REPLAY`, or the text "No run loaded" when neither applies.
+
+### Requirement 8: Trajectory loading with bounded memory (REQ-3D-PLAYBACK-08, P0)
+
+**User Story:** As a planner, I want long runs to load in pieces, so that replay starts fast and the browser does not run out of memory.
+
+#### Acceptance Criteria
+
+1. WHEN a Replayable_Run is opened, THE Chunk_Loader SHALL call `GET /runs/{runId}/results` through the Api_Client with an `X-Correlation-Id` header and validate the response result manifest against the `ResultManifest` contract.
+2. THE Chunk_Loader SHALL fetch only chunks whose time range covers the current simulation time or the next 60 seconds of simulation time, plus the chunk under a seek target.
+3. THE Chunk_Cache SHALL hold at most 4 decoded chunks and SHALL evict the chunk farthest in simulation time from the current time first.
+4. WHEN a chunk is fetched, THE Chunk_Loader SHALL compute its SHA-256 over the compressed bytes and compare it with the manifest `artifactChecksums` entry before decoding.
+5. IF a chunk checksum does not match, THEN THE Chunk_Loader SHALL discard the chunk, stop playback and show "Replay data failed verification." with the `correlationId`, and log category `PLAYBACK_CHECKSUM_MISMATCH`.
+6. WHEN a chunk passes the checksum, THE Chunk_Decoder SHALL validate it against the `TrajectoryChunk` contract and require its `runId` to equal the active run.
+7. IF a chunk fails the `TrajectoryChunk` contract or has a different `runId`, THEN THE Playback_Module SHALL stop playback and show "Replay data is invalid." with the `correlationId`, and log category `PLAYBACK_CHUNK_INVALID`.
+8. IF a presigned URL request returns HTTP 403 because the URL expired, THEN THE Chunk_Loader SHALL call `GET /runs/{runId}/results` again at most once per chunk and retry the fetch with the new URL.
+9. WHILE the chunk for the current simulation time is not decoded, THE Simulation_Clock SHALL stay paused and THE Playback_Module SHALL show "Loading replay data" with the chunk index.
+10. FOR ALL valid `TrajectoryChunk` values, decoding with the Chunk_Decoder SHALL preserve every `vehicleId`, `vehicleType` and frame value (property test).
+11. THE Playback_Module SHALL log `runId`, `correlationId`, chunk index, chunk load duration and failure category through the Client_Logger, and SHALL log no presigned URL, query string or token.
+12. THE Playback_Module SHALL hold presigned URLs only in memory and SHALL write them to no URL bar, log, storage API or App_Event_Bus event.
+
+### Requirement 9: Failed and incomplete runs (REQ-3D-PLAYBACK-09, P0)
+
+**User Story:** As a planner, I want a failed run shown as failed, so that I never watch a replay that did not happen.
+
+#### Acceptance Criteria
+
+1. WHEN the user opens a run in 3D, THE Playback_Module SHALL call `GET /runs/{runId}` and load trajectories only when `Run.status` is `SUCCEEDED` with a `resultManifestS3Key`.
+2. IF `Run.status` is `FAILED`, THEN THE Playback_Module SHALL show "Run failed" with the user-facing copy for `failureCategory` and the `correlationId`, and SHALL render no vehicles.
+3. IF `Run.status` is `CANCELLED`, THEN THE Playback_Module SHALL show "Run cancelled" and SHALL render no vehicles.
+4. IF `Run.status` is any non-terminal status, THEN THE Playback_Module SHALL show "Run in progress. Replay is available after the run succeeds." and SHALL render no replay vehicles.
+5. IF `GET /runs/{runId}/results` responds HTTP 409 or HTTP 404, THEN THE Playback_Module SHALL show the Error_Presenter copy for the `ErrorEnvelope` with its `correlationId` and render no vehicles.
+6. IF the result manifest `labels` lack `SIMULATED` or `SYNTHETIC_DEMAND`, THEN THE Playback_Module SHALL treat the run as not replayable and show "Replay data is invalid."
+
+### Requirement 10: Accessibility (REQ-3D-PLAYBACK-10, P0)
+
+**User Story:** As a keyboard or screen-reader user, I want to control playback and understand the scene without seeing the canvas, so that 3D replay is usable without a mouse or sight.
+
+#### Acceptance Criteria
+
+1. THE Playback_Controls SHALL be native buttons and a range input with accessible names "Play", "Pause", "Step back", "Step forward", "Simulation time" and "Playback speed".
+2. WHILE focus is inside the Playback_Controls or on the 3D canvas, THE Playback_Module SHALL map Space to play/pause, Left/Right Arrow to step, Shift+Left/Right Arrow to seek 30 seconds and `[`/`]` to the previous or next speed.
+3. THE Playback_Controls SHALL show simulation time as text in `HH:MM:SS` of `HH:MM:SS` and the speed as text such as "2x", updated at least once per simulated second while playing.
+4. WHEN play state or speed changes, THE Playback_Module SHALL announce the new state in the Live_Region, at most once per user action and never on each clock tick.
+5. WHERE the browser reports `prefers-reduced-motion: reduce`, THE Playback_Module SHALL open the replay paused and SHALL use instant camera transitions in place of animated ones.
+6. THE Scene_Summary SHALL state as text the visible vehicle count, the simulation time, the LIVE or REPLAY mode and, WHEN an edge is selected, that edge's name and per-edge metric values with units.
+7. THE Playback_Module SHALL pass automated axe-core checks with zero serious or critical violations in a Playwright test of the 3D view.
+8. THE Playback_Controls SHALL keep a visible focus indicator with a contrast ratio of at least 3:1 against adjacent colors.
+
+### Requirement 11: WebGL unavailable (REQ-3D-PLAYBACK-11, P0)
+
+**User Story:** As a planner on a machine without WebGL, I want an explanation and a 2D alternative, so that I am not left with a blank screen.
+
+#### Acceptance Criteria
+
+1. WHEN the Playback_Module mounts, THE Playback_Module SHALL test for a WebGL2 or WebGL context before creating the Vehicle_Layer.
+2. IF no WebGL context is available, THEN THE Playback_Module SHALL show "3D view needs WebGL, which is not available in this browser." and an action "Open 2D view" that switches to 2D with Shared_View_State unchanged.
+3. IF the WebGL context is lost during playback, THEN THE Playback_Module SHALL pause the Simulation_Clock, show "3D view stopped because the graphics context was lost.", and offer "Reload 3D view" and "Open 2D view".
+4. IF the Playback_Module throws during render, THEN the Feature_Boundary SHALL contain the error, and THE Playback_Module SHALL log category `PLAYBACK_RENDER_ERROR` with `runId` and `correlationId`.
+
+### Requirement 12: Pure core package (REQ-3D-PLAYBACK-12, P0)
+
+**User Story:** As a developer, I want decoding, clock and interpolation in a pure package, so that they can be property-tested without a browser.
+
+#### Acceptance Criteria
+
+1. THE Playback_Core SHALL import only from `packages/contracts` and its own modules, enforced by an ESLint rule that fails `pnpm lint` on any import of `maplibre-gl`, `three`, `react` or a DOM global.
+2. THE Playback_Core SHALL import the `TrajectoryChunk` type and schema from `packages/contracts` and SHALL redeclare no shared shape.
+3. THE Playback_Core property tests SHALL run under `pnpm --filter @simtj/playback test` with fast-check at a minimum of 100 runs per property.
+
+## Assumptions and open decisions
+
+- A-01: The `RunMetrics` contract holds only run-level D-02 metrics (D-02). No per-edge metrics contract exists, so Requirement 5 is P1 and blocked. Request to `contracts-agent`: an `EdgeMetrics` contract (`edgeId`, `meanSpeedMps`, `meanWaitingTimeSeconds`, `occupancyPercent`, keyed by network revision). Request to `simulation-agent`: write it from SUMO `edgeData` output, list it in the result manifest with a checksum, and presign it in the Results_Response.
+- A-02: The `TelemetrySample` vehicle fields are assumed to include `vehicleId`, `longitude`, `latitude` and `headingDeg`. `realtime-mqtt` emits `realtime.telemetrySample` with `runId`, `simTimeSeconds` and the vehicle list; confirm field names in `packages/contracts`.
+- A-03: Trajectory chunks are gzip JSON (`simulation-lifecycle` Requirement 12). The browser decompresses with `DecompressionStream("gzip")`; the S3 objects are assumed to be served without `Content-Encoding: gzip`, so the checksum in Requirement 8 criterion 4 is computed over the compressed bytes as stored.
+- A-04: A frame-to-edge mapping for the 2.0 m alignment test (Requirement 3 criterion 5) comes from the fixture's SUMO FCD output with lane IDs. `TrajectoryChunk` carries no lane or edge ID, so the check runs only in the fixture integration test.
+- A-05: The building source layer name and height attributes depend on the tile provider chosen in `web-shell-auth`. Requirement 2 criterion 1 reads them from the style; the provider is not fixed here.
+- A-06: The 2D→3D pitch of 60 degrees, the 4-chunk cache, the 60-second prefetch window and the 20 fps fallback threshold are starting values to be replaced by measured values in `PERFORMANCE.md`.
+- A-07: `MAX_FRAMES_PER_TRAJECTORY_CHUNK` is provisional (`data-contracts` A-09). If measured chunk decode time on the Benchmark_Machine exceeds 200 ms, `3d-agent` requests a lower value through a contract-change PR.
+
+## Risks
+
+- R-01: Three.js and MapLibre share one WebGL context; MapLibre version upgrades can change custom layer matrix handling and misalign vehicles. Mitigation: the fixture alignment integration test in Requirement 3.
+- R-02: Some tile providers do not include building footprints in Tijuana. The scene then shows no buildings, which weakens the demo but stays truthful (Requirement 2 criterion 3).
+- R-03: Linear interpolation between frames sampled at `DEFAULT_TRAJECTORY_SAMPLE_SECONDS` can cut corners at turns. A coarse sample interval makes vehicles appear off-street at junctions.
+- R-04: `performance.memory` exists only in Chromium browsers, so memory numbers on other browsers are missing, not estimated.
+- R-05: Without per-edge metrics (A-01), the congestion layer does not ship in MVP.

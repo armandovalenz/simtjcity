@@ -1,0 +1,9 @@
+{
+  "projectId": "10065376984971878444",
+  "screenId": "69ef9490c8e144399f9eadeb618097b7",
+  "title": "Screen 03 — Plan 2D: Rutas de Transporte (SimTJ City)",
+  "prompt": null,
+  "designSystem": null,
+  "retrievedAt": "2026-10-31",
+  "source": "stitch get_screen + download_file"
+}

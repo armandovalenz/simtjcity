@@ -59,6 +59,7 @@ simtjcity/
 ├── scripts/                        repo-level dev and CI helper scripts
 └── .kiro/
     ├── steering/                   product.md, tech.md, structure.md, agent-coordination.md
+    ├── skills/                     vendored and project SKILL.md files (see skills/README.md)
     └── specs/<feature>/            requirements.md, design.md, tasks.md
 ```
 

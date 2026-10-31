@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "skills": {
+    "maplibre-cartography": {
+      "source": "maplibre/maplibre-agent-skills",
+      "sourceType": "github",
+      "commit": "532edebbdb9857dad38d5f5b41f8160aab1fe9e7",
+      "skillPath": "skills/maplibre-cartography/SKILL.md",
+      "license": "MIT",
+      "sha256": "e4a0282cfc761c0fa799d8fdf7ef1c5a32822cd9fc4b2fd58d54d25d69b974c6"
+    },
+    "maplibre-fonts-glyphs": {
+      "source": "maplibre/maplibre-agent-skills",
+      "sourceType": "github",
+      "commit": "532edebbdb9857dad38d5f5b41f8160aab1fe9e7",
+      "skillPath": "skills/maplibre-fonts-glyphs/SKILL.md",
+      "license": "MIT",
+      "sha256": "0d42a27a5e34f506bc6bcb0f19f37e3130de4f8ab3800789551a015f42eceead"
+    },
+    "maplibre-source-wiring": {
+      "source": "maplibre/maplibre-agent-skills",
+      "sourceType": "github",
+      "commit": "532edebbdb9857dad38d5f5b41f8160aab1fe9e7",
+      "skillPath": "skills/maplibre-source-wiring/SKILL.md",
+      "license": "MIT",
+      "sha256": "f513860ef8b1842e9fc65147f95f1b9485ffb78d451770a700c6c6ba41fbf9e4"
+    },
+    "maplibre-sprites-icons": {
+      "source": "maplibre/maplibre-agent-skills",
+      "sourceType": "github",
+      "commit": "532edebbdb9857dad38d5f5b41f8160aab1fe9e7",
+      "skillPath": "skills/maplibre-sprites-icons/SKILL.md",
+      "license": "MIT",
+      "sha256": "ae3e7125d763fad50814023897d631d28138fc7541c5518d148e52746b615afe"
+    },
+    "maplibre-terrain-rendering": {
+      "source": "maplibre/maplibre-agent-skills",
+      "sourceType": "github",
+      "commit": "532edebbdb9857dad38d5f5b41f8160aab1fe9e7",
+      "skillPath": "skills/maplibre-terrain-rendering/SKILL.md",
+      "license": "MIT",
+      "sha256": "8baad1b8bfff2146d99fc780f1eb42495805b1138c0aad902e73ace30c3ff4d9"
+    },
+    "maplibre-threejs-overlay": {
+      "source": "local",
+      "skillPath": ".kiro/skills/maplibre-threejs-overlay/SKILL.md"
+    },
+    "maplibre-tile-sources": {
+      "source": "maplibre/maplibre-agent-skills",
+      "sourceType": "github",
+      "commit": "532edebbdb9857dad38d5f5b41f8160aab1fe9e7",
+      "skillPath": "skills/maplibre-tile-sources/SKILL.md",
+      "license": "MIT",
+      "sha256": "0466395af404c9e313676fa0309dfc1c12a1581f344343f6af2b702f61bfe19e"
+    },
+    "maplibre-v6-migration": {
+      "source": "maplibre/maplibre-agent-skills",
+      "sourceType": "github",
+      "commit": "532edebbdb9857dad38d5f5b41f8160aab1fe9e7",
+      "skillPath": "skills/maplibre-v6-migration/SKILL.md",
+      "license": "MIT",
+      "sha256": "23372369001207a4d0caf737f38b962791eb473f214a0b2c9383353683565de0"
+    }
+  }
+}

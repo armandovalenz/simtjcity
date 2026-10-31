@@ -66,6 +66,7 @@ decision is in the register in `docs/ARCHITECTURE_V2.md`.
 | Python | 3.12, managed with `uv` | Lambda ships `python3.12`; Strands requires 3.10+; widest geospatial wheel coverage |
 | TS tests | Vitest | Fast, Vite-native for the web app |
 | Python tests | pytest | — |
+| Property-based tests | `fast-check` (TS), `hypothesis` (Python) | Mandatory; rules in `testing.md` |
 | E2E | Playwright | — |
 | TS lint/format | ESLint 9 flat config + Prettier | — |
 | Python lint/format | ruff | — |

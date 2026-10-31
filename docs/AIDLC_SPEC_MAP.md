@@ -28,7 +28,7 @@ and phase status.
 | Phase | Stage | Status |
 |---|---|---|
 | Inception | Intent | Done (`product.md`) |
-| Inception | Requirements | **Drafted, awaiting approval**: all 14 specs in EARS format, format-validated. Open items below |
+| Inception | Requirements | **Approved** by the user on 2026-10-31, all 14 specs, reviewed one at a time. Open items below |
 | Inception | Units of work + order | Done (this file) |
 | Construction | Design | Not started. Pre-rewrite `design.md` files were removed |
 | Construction | Tasks | Not started. Pre-rewrite `tasks.md` files were removed |

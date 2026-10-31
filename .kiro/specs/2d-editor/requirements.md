@@ -291,7 +291,7 @@
 5. WHILE the Editor_Session is in Read_Only_Mode and the Run_Gate is visible, THE Editor_Module SHALL publish the Run_Gate as enabled with the `scenarioVersionId` when the loaded version's Validation_Result is valid, and as disabled with reason `VALIDATION_ERRORS` otherwise.
 6. THE Editor_Module test suite SHALL include one test per Role that asserts the published Run_Gate `visible` value and, for visible Run_Gates, the enabled state for a valid saved fixture version and the `VALIDATION_ERRORS` reason for an invalid one.
 
-### Requirement 17: Planning proposal review and approval UI (REQ-2D-EDITOR-17, P1)
+### Requirement 17: Planning proposal review and approval UI (REQ-2D-EDITOR-17, P0)
 
 **User Story:** As a Scenario Admin, I want to preview an AI-suggested candidate on the map, read its rationale, assumptions and risks, see its validation result, and approve it only after explicit confirmation, so that no AI suggestion becomes a scenario version without my decision and the same mechanical checks as my own edits.
 
@@ -324,7 +324,7 @@
 ## Assumptions and open decisions
 
 - **A-01 Study area model (D-01).** The editor opens study areas that are bounded sub-portions of the curated Zona Río fixture. It provides no polygon drawing.
-- **A-02 Transit priority conflict.** `data-contracts` marks transit operations P1 (its A-02), while `product.md` lists functional transit editing in MVP scope and exit gate G3 includes transit. This spec keeps transit editing P0 for routes over existing stops only. `REQ-DATA-CONTRACTS-08` must be raised to P0, or this requirement drops to P1. Confirm.
+- **A-02 Transit priority (resolved, D-07).** Transit editing is P0, for routes over existing stops only. `REQ-DATA-CONTRACTS-08` is P0.
 - **A-03 Network_Context inputs.** Edge from/to junctions, digitized direction, bus permission, base signal phase durations and the stop-to-edge mapping are not explicitly listed as `geospatial-persistence` outputs. This spec assumes `roads.geojson` or a sibling network revision artifact provides them. `geo-agent` must confirm the artifact and field names.
 - **A-04 Cumulative patch sets.** Each scenario version stores the full patch set against `baseNetworkRevisionId`, not a delta from its parent, so a version is self-contained and the Patch_Set_Validator checks it in one call. Confirm with `geospatial-persistence` Requirement 4.
 - **A-05 Cycle bounds and new issue codes.** `MIN_SIGNAL_CYCLE_SECONDS` and `MAX_SIGNAL_CYCLE_SECONDS` do not exist in Contract_Constants. Proposed values 30 and 300. The codes `SIGNAL_CYCLE_OUT_OF_RANGE`, `TRANSIT_ROUTE_UNROUTABLE`, `TOPOLOGY_DEAD_END`, `INVALID_OPERATION_TARGET` and `TRIPS_MAY_REROUTE` need registering in `packages/contracts` through a `contracts-agent` PR.
@@ -334,7 +334,7 @@
 - **A-09 Run_Gate location.** The "Run simulation" control may live outside the Editor_Module. The Editor_Module publishes the Run_Gate; the control's owner renders it.
 - **A-10 Session_Role exposure.** The `web-shell-auth` spec does not yet expose the Session_Role from the validated ID token `cognito:groups` claim. Request to `web-shell-agent`: export it from `apps/web/src/shared/` and update it on every token refresh.
 - **A-11 Membership flag in the UI.** The Editor_Module passes `isProjectMember: true` to the Authorizer because a project it can load is visible to the user (Admin or member); a non-visible project already returns 404 `NOT_FOUND`. The server re-checks membership on every request.
-- **A-12 Proposal review priority.** Requirement 17 is P1 because every `ai-planning-agent` requirement is P1 (its A-01). Gate G5 still needs it. The proposal contract fields `risks` and `expectedDirection` depend on `ai-planning-agent` A-06.
+- **A-12 Proposal review priority.** Requirement 17 is P0 because decision D-08 (`docs/AIDLC_SPEC_MAP.md`) made the planning agent P0 for the MVP. Gate G5 needs it. The proposal contract fields `risks` and `expectedDirection` depend on `ai-planning-agent` A-06.
 - **A-13 Message_Catalog keys.** The new keys `editor.readOnly.banner`, `editor.readOnly.roleChanged`, `editor.proposal.aiLabel`, `editor.proposal.networkMismatch` and `editor.proposal.invalid` live in the `editor` namespace of the Message_Catalog; the `es-MX` values not given here need review by a fluent speaker (`web-shell-auth` A-09).
 
 ## Risks

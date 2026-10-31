@@ -228,7 +228,7 @@
 2. THE Evaluation_API, Evaluation_Worker, Evaluation_Agent and Evaluation_Tools SHALL log no prompt text, no model output text, no access token and no email address, verified by a test that scans captured logs of the Eval_Dataset run for the narrative strings and token values.
 3. THE Evaluation_Worker SHALL carry the `correlationId` from the Evaluation_API request into the Comparison_Service call, the AgentCore invocation, every Evaluation_Tools call, the Report_Artifact and the Evaluation_Request.
 
-### Requirement 12: Prompt-injection resistance (REQ-AI-EVALUATION-AGENT-12, P1)
+### Requirement 12: Prompt-injection resistance (REQ-AI-EVALUATION-AGENT-12, P0)
 
 **User Story:** As a planner, I want the evaluation agent to treat all tool data as data, so that text inside a scenario name or patch set cannot change what the agent does or reports.
 
@@ -344,7 +344,7 @@
 - **A-04:** The Comparison_Service is assumed to reject a non-Verified_Run with a distinguishable error code (for example `RUN_NOT_VERIFIED`) that names the run. `scenario-comparison` does not state this today; confirm with `comparison-agent`.
 - **A-05:** The Evaluation_Worker passes the caller's Cognito access token to the runtime as an inbound bearer, and the Evaluation_Tools forward it to SimTJ read APIs. A scenario version patch set read endpoint is needed from `geo-agent` for `get_patch_set_diff`.
 - **A-06:** The error enum is assumed to include `INTERNAL_ERROR` and `SERVICE_UNAVAILABLE`. An AI-specific code such as `AI_OUTPUT_INVALID` may be clearer; decide in the contracts PR.
-- **A-07:** All requirements except prompt-injection resistance are P0 because the MVP exit test ends with "compare two completed runs through Strands AgentCore" and asks for measured latency and cost.
+- **A-07:** All requirements are P0 because the MVP exit test ends with "compare two completed runs through Strands AgentCore" and asks for measured latency and cost. Prompt-injection resistance (Requirement 12) was P1 and is now P0, matching the planning agent's prompt-injection requirement, because user-provided text such as scenario names and notes reaches the Evaluation_Agent's context.
 - **A-08:** The Evaluation_Key excludes `modelId`. Changing the Bedrock model without bumping `promptVersion` returns the earlier report. Confirm whether `modelId` belongs in the key.
 - **A-09:** Limits `TOOL_MAX_RESPONSE_BYTES`, `MAX_TOOL_CALLS`, `MAX_TOTAL_TOKENS`, `AGENT_ATTEMPT_TIMEOUT_SECONDS`, `EVALUATION_REQUEST_TIMEOUT_SECONDS` and the 200-operation diff cap are starting hypotheses. Replace them with measured values from the live test.
 - **A-10:** Whether evaluation requests count against `maxAiRequestsPerUserPerDay` is open (`ai-planning-agent` A-11). This spec adds no rate limit beyond the Evaluation_Key reuse in Requirement 7.

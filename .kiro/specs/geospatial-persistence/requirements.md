@@ -382,7 +382,7 @@
 11. THE Membership_Service SHALL store and return no email address, and SHALL omit the email from every log line.
 12. WHEN an integration test adds a Scenario Runner to project A, THE Api_Service SHALL return project A to that user's next `GET /projects`, and WHEN the test then removes the membership, THE Api_Service SHALL return HTTP 404 `NOT_FOUND` for project A within 60 seconds.
 
-### Requirement 23: Approval endpoint for planning proposals (REQ-GEOSPATIAL-PERSISTENCE-23, P1)
+### Requirement 23: Approval endpoint for planning proposals (REQ-GEOSPATIAL-PERSISTENCE-23, P0)
 
 **User Story:** As a Scenario Admin, I want to approve one AI planning proposal candidate into a scenario version, so that an AI suggestion becomes a saved state only through my explicit, validated decision.
 

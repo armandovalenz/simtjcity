@@ -18,7 +18,8 @@ and phase status.
 | Units of work | One Kiro spec = one unit, one owner, one set of paths |
 | Risk / complexity assessment | ADR register risk column + "Risks" in each `requirements.md` |
 | Execution plan | Waves and gates below |
-| Construction plan | Per-spec `tasks.md` |
+| Correctness properties | Every `FOR ALL` criterion becomes a `Property N` in `design.md` with one `fast-check` or `hypothesis` test (`.kiro/steering/testing.md`) |
+| Construction plan | Per-spec `tasks.md`; property-test tasks are never optional |
 | Human approval at each stage | Phase checkpoint per document; PR review per task |
 | Operations | `infrastructure-security` + `docs/BeforeDeployment.md` |
 
@@ -40,7 +41,7 @@ dependencies pass their gate.
 
 | Wave | Spec | Owner | Depends on | Exit gate |
 |---|---|---|---|---|
-| 0 | `repo-scaffold` | infra-agent | — | G0: `pnpm install/build/test/lint/typecheck` and `uv sync`, `uv run pytest`, `uv run ruff check .` all pass on an empty workspace |
+| 0 | `repo-scaffold` | infra-agent | — | G0: `pnpm install/build/test/lint/typecheck` and `uv sync`, `uv run pytest`, `uv run ruff check .` all pass on an empty workspace, including one fast-check and one Hypothesis property smoke test |
 | 1 | `data-contracts` | contracts-agent | repo-scaffold | G1: fixtures parse identically in TS and Python; open contract ambiguities resolved |
 | 1 | `infrastructure-security` | infra-agent | repo-scaffold, data-contracts | G1: `pnpm --filter infrastructure synth` passes without credentials |
 | 2 | `geospatial-persistence` | geo-agent | data-contracts, infrastructure-security | G2: Zona Río study area saved and reloaded with the same network revision |
@@ -92,6 +93,7 @@ needs an ADR row in `docs/ARCHITECTURE_V2.md`.
 | D-10 | Bedrock model | **Confirmed:** Anthropic Claude Sonnet, latest on Bedrock in the region, pinned in `bedrockModelArns` | ai-planning-agent, ai-evaluation-agent, infrastructure-security |
 | D-11 | Sign-in email sender | **Confirmed:** `noreply@forkork.com`; SES domain identity with Easy DKIM in the `forkork.com` Route 53 zone (same account); SES sandbox for early testing. `forkork.com` is the user's company domain (ForKork), shared with Kork by choice | infrastructure-security |
 | D-12 | Web app hosting | **Confirmed:** `simtjcity.forkork.com` (demo), `dev.simtjcity.forkork.com` (dev); S3 + CloudFront (OAC) + ACM + Route 53 alias in the `forkork.com` zone. Optional P1: `api.simtjcity.forkork.com`, `auth.simtjcity.forkork.com` | infrastructure-security, web-shell-auth |
+| D-13 | Terrain | **Confirmed:** visual terrain in the 3D replay (P1), MapTiler terrain RGB tiles under the same key and no-cache rule, vehicles placed on the terrain surface, disclosure note that slopes are not simulated. Slope-aware simulation is deferred (open item below) | 3d-playback, web-shell-auth |
 | D-05 | Scenario version ID format | **Confirmed:** `v` + 6-digit zero-padded, e.g. `v000001` | data-contracts |
 
 ## Open items from the requirements pass
@@ -114,6 +116,16 @@ Resolved: proposal review UI → 2d-editor, approval endpoint → geospatial-per
 | Evaluation report UI | `comparison-agent`, in `apps/web/src/features/comparison/` | ai-evaluation-agent A-01 |
 | Network preparation and demand build compute | Fargate task on the SUMO image, provisioned by `infra-agent` | geospatial-persistence A-02, synthetic-demand A-01 |
 | Read APIs for the planning tools (network summary, signal programs, transit routes) | `geo-agent` | ai-planning-agent A-08 |
+
+### Deferred: slope-aware simulation (D-13)
+
+Not in the MVP. Tijuana is hilly, so it is the next step after visual terrain.
+It would need: an openly licensed DEM (for example Copernicus GLO-30) stored in
+S3 per network revision; netconvert `--heightmap.geotiff` in network preparation
+(`geospatial-persistence`); a slope-aware model such as `carFollowModel="KraussPS"`
+(`simulation-lifecycle`); `z` in `TrajectoryChunk` (`data-contracts`); and a
+comparability rule that flat and elevation-aware networks are not comparable
+(`scenario-comparison`). Raised in 3d-playback A-12.
 
 ### Access control open points (D-06)
 

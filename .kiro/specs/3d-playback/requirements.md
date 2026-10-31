@@ -6,7 +6,7 @@
 
 - **Owner:** `3d-agent` (development agent).
 - **Owned paths (per `structure.md`):** `apps/web/src/features/playback/**`, `packages/playback/**`.
-- **Consumes read-only:** `packages/contracts` (`ResultManifest`, `RunMetrics`, `TrajectoryChunk`, `TelemetrySample`, `Run`, `ErrorEnvelope`, `MAX_FRAMES_PER_TRAJECTORY_CHUNK`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `MAX_TELEMETRY_VEHICLES`, the Authorizer and Permission_Matrix); `apps/web/src/shared/` (Map_Provider, App_Event_Bus, Api_Client, Client_Logger, Live_Region, Label_Bar slot, Message_Catalog, the Session_Role, Runtime_Config `tileStyleUrl` and `fallbackMode`); the Run_Api endpoints `GET /runs/{runId}` and `GET /runs/{runId}/results` from `simulation-lifecycle`; the App_Event_Bus events `realtime.replayReady` and `realtime.telemetrySample` from `realtime-mqtt`.
+- **Consumes read-only:** `packages/contracts` (`ResultManifest`, `RunMetrics`, `TrajectoryChunk`, `TelemetrySample`, `Run`, `ErrorEnvelope`, `MAX_FRAMES_PER_TRAJECTORY_CHUNK`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `MAX_TELEMETRY_VEHICLES`, the Authorizer and Permission_Matrix); `apps/web/src/shared/` (Map_Provider, App_Event_Bus, Api_Client, Client_Logger, Live_Region, Label_Bar slot, Message_Catalog, the Session_Role, Runtime_Config `tileStyleUrl`, `fallbackMode` and the optional `terrainSourceUrl`); the Run_Api endpoints `GET /runs/{runId}` and `GET /runs/{runId}/results` from `simulation-lifecycle`; the App_Event_Bus events `realtime.replayReady` and `realtime.telemetrySample` from `realtime-mqtt`.
 - **Depends on:** `simulation-lifecycle` (WGS84 trajectory chunks, verified result manifest, results endpoint) and `web-shell-auth` (Map_Provider, App_Event_Bus, Label_Bar, Live_Region), and transitively `data-contracts` and `infrastructure-security`.
 - **AI-DLC wave:** Wave 4 (`docs/AIDLC_SPEC_MAP.md`). **Exit gate G4:** real trajectories replayed with the LIVE/REPLAY label and measured fps.
 - **Merge rule:** this spec changes no shared file. A change to `TrajectoryChunk`, a Contract_Constant or a new per-edge metrics contract is requested from `contracts-agent` and merges in `packages/contracts` before dependent playback code.
@@ -21,6 +21,7 @@
 - Contract shapes, the Permission_Matrix and the Authorizer. These belong to `data-contracts`.
 - Server-side enforcement of `run.replay` on `GET /runs/{runId}` and `GET /runs/{runId}/results`, and its per-role server tests. These belong to `simulation-lifecycle`.
 - Server-side enforcement of `run.viewLive` on the MQTT connection, and its per-role tests. This belongs to `realtime-mqtt` (Iot_Authorizer).
+- Slope-aware simulation: elevation in the SUMO network, a slope-aware car-following model and `z` in `TrajectoryChunk`. Terrain in this spec is visual only (D-13, Assumptions A-12).
 - Resolving the role into `cognito:groups`. This belongs to `geospatial-persistence` (Pre_Token_Trigger); exposing it in the web app belongs to `web-shell-auth`.
 
 ## Glossary
@@ -36,6 +37,12 @@
 - **Building_Layer**: The MapLibre `fill-extrusion` layer built from building footprints in the licensed vector tiles.
 - **Congestion_Layer**: The MapLibre line layer that colors edges from per-edge metrics in the run results.
 - **Telemetry_Layer**: The MapLibre circle layer that draws `LIVE` telemetry samples as dots.
+- **Terrain_Layer**: The MapLibre terrain built from a `raster-dem` source loaded from Runtime_Config `terrainSourceUrl` (MapTiler terrain RGB tiles), set through the style `terrain` property or `map.setTerrain({ source, exaggeration })`. It is a visual layer only (D-13).
+- **Terrain_Toggle**: The Playback_Module control that turns the Terrain_Layer on and off.
+- **Terrain_Note**: The Playback_Module text that discloses that the terrain is visual context and that the simulation does not model slopes.
+- **TERRAIN_EXAGGERATION**: The Playback_Core module constant `1.0` owned by this spec, used as the Terrain_Layer exaggeration and as the multiplier in Height_Placement.
+- **Elevation_Sampler**: A function passed into Height_Placement that returns the terrain elevation in meters above sea level, without exaggeration, at a `[longitude, latitude]` position, or no value when no terrain data is loaded at that position.
+- **Height_Placement**: The Playback_Core pure function that takes an Elevation_Sampler, an exaggeration, a terrain on/off flag and a list of vehicle positions, and returns one base height in meters per position.
 - **Playback_Controls**: The Playback_Module control bar for play, pause, seek, speed and step.
 - **Scene_Summary**: The Playback_Module text panel that describes the current scene for non-visual users.
 - **Map_Provider**: The shared MapLibre GL JS map setup in `apps/web/src/shared/map/` owned by `web-shell-auth`.
@@ -51,6 +58,7 @@
 - **Session_Role**: The single Role the `web-shell-auth` Auth_Module reads from the validated token claim `cognito:groups`, as set by the Pre_Token_Trigger.
 - **Role_Gate**: The Playback_Module function that returns whether the Session_Role holds a Permission in the active project, by calling the Authorizer with `isProjectMember` set to `true` for a project the Web_Shell has loaded.
 - **Message_Catalog**: As defined in `.kiro/specs/web-shell-auth/requirements.md`; this spec's strings live in the `playback` namespace in `es-MX` and `en-US`, and every quoted UI string here is the `en-US` value.
+- **Banned_Wording_List**: As defined in `scenario-comparison`: the constant list of causal and predictive phrases forbidden in user-visible copy.
 - **run**, **result manifest**, **scenario version**, **network revision**, **edge**, **junction**: As defined in `.kiro/steering/glossary.md`. UI copy says "road segment" and "intersection".
 
 ## Requirements
@@ -246,6 +254,35 @@
 14. THE Playback_Module SHALL have one component test per Role (Admin, Scenario Admin, Scenario Runner, 3D Player) that opens a `SUCCEEDED` run and a `RUNNING` run with telemetry events and asserts the rendered layers, Label_Bar value, status text and navigation links for that Role.
 15. FOR ALL Roles, `Run.status` values and presence or absence of telemetry events, THE set of rendered layers, Label_Bar value and navigation links SHALL equal the set derived from the Permission_Matrix grants of `run.replay`, `run.viewLive`, `run.create` and `scenarioVersion.save` (model-based property test).
 
+### Requirement 14: Visual terrain (REQ-3D-PLAYBACK-14, P1)
+
+**User Story:** As a user replaying a run, I want the Tijuana terrain shown in 3D, so that I can read the street layout against the real relief.
+
+#### Acceptance Criteria
+
+1. WHEN the 3D view opens, THE Playback_Module SHALL show the Terrain_Toggle in the off state and SHALL render the scene with no Terrain_Layer, so that terrain costs no frame time unless the user turns it on (D-13).
+2. THE Terrain_Toggle SHALL be a native checkbox or a `button` with `aria-pressed`, reachable with the Tab key, operable with Space, with the accessible name "Terrain" equal to its visible label and an `es-MX` value "Relieve" in the Message_Catalog `playback` namespace.
+3. WHEN the user changes the Terrain_Toggle state, THE Playback_Module SHALL announce "Terrain on" or "Terrain off" in the Live_Region, once per user action.
+4. WHEN the user turns the Terrain_Toggle on, THE Playback_Module SHALL add a `raster-dem` source from Runtime_Config `terrainSourceUrl` and enable the Terrain_Layer with exaggeration `TERRAIN_EXAGGERATION`.
+5. WHEN the user turns the Terrain_Toggle off, THE Playback_Module SHALL remove the Terrain_Layer and render the scene flat.
+6. IF Runtime_Config has no `terrainSourceUrl`, THEN THE Playback_Module SHALL disable the Terrain_Toggle, show the text "Terrain is not available in this environment." next to the Terrain_Toggle, and continue playback with a flat scene.
+7. IF the terrain TileJSON or terrain tile requests fail after the user turns the Terrain_Toggle on, THEN THE Playback_Module SHALL remove the Terrain_Layer, set the Terrain_Toggle to off, show the text "Terrain could not be loaded. Showing a flat map.", log category `PLAYBACK_TERRAIN_UNAVAILABLE` through the Client_Logger, and continue playback with a flat scene.
+8. WHEN the Terrain_Toggle state changes or a terrain request fails, THE Simulation_Clock SHALL keep its simulation time, play state and speed unchanged.
+9. THE Playback_Core SHALL define `TERRAIN_EXAGGERATION` as the module constant `1.0`, and THE Playback_Module SHALL use that constant as the only exaggeration value for the Terrain_Layer and for Height_Placement.
+10. WHILE the Terrain_Layer is on, THE Vehicle_Layer SHALL set each rendered vehicle's base height to the Height_Placement value for that vehicle's position, within 0.01 m.
+11. WHILE the Terrain_Layer is off, THE Vehicle_Layer SHALL set each rendered vehicle's base height to 0 m.
+12. IF the Elevation_Sampler returns no value at a vehicle position while the Terrain_Layer is on, THEN THE Vehicle_Layer SHALL keep that vehicle's last placed base height, or 0 m when the vehicle has no placed height, and SHALL sample that position again on the next rendered frame.
+13. WHEN the Zona Río fixture run is replayed with the Terrain_Layer on, every rendered vehicle base height SHALL differ from the map terrain surface height at that vehicle's position by at most 0.5 m (integration test).
+14. WHILE the Terrain_Layer is on, THE Building_Layer SHALL render building extrusions on the terrain surface through MapLibre `fill-extrusion` terrain support, with no per-building height offset computed by the Playback_Module.
+15. WHILE the Terrain_Layer is on, THE Playback_Module SHALL show the Terrain_Note "Terrain is shown for context only. The simulation does not model slopes." with the `es-MX` value "El relieve se muestra solo como contexto. La simulación no modela pendientes." in the Message_Catalog `playback` namespace.
+16. WHILE the Terrain_Layer is on, THE Scene_Summary SHALL include the Terrain_Note text.
+17. THE Playback_Module SHALL load terrain data only from MapTiler through `terrainSourceUrl` with the origin-restricted browser key (D-09), and SHALL write no terrain tile, TileJSON or elevation sample to git, S3, IndexedDB, Cache Storage, localStorage or a service worker cache.
+18. WHILE the Terrain_Layer is on, THE Playback_Module SHALL keep the Runtime_Config `tileAttribution` text, the OSM attribution and the terrain source attribution from its TileJSON visible in the 3D view.
+19. THE `PERFORMANCE.md` file of Requirement 6 SHALL record fps p50 and p5 at 100 and at 300 visible vehicles with the Terrain_Layer on and with the Terrain_Layer off, measured on the Benchmark_Machine with the benchmark script of Requirement 6.
+20. FOR ALL vehicle position lists, Elevation_Sampler values and exaggeration values, THE Height_Placement function SHALL return, for each position with a sampled elevation, the sampled elevation × exaggeration when terrain is on and 0 when terrain is off, and SHALL return one height per input position in input order (property test).
+21. THE Height_Placement function SHALL live in Playback_Core, with the Elevation_Sampler passed in as an argument and no import of `maplibre-gl`, `three`, `react` or a DOM global, as required by Requirement 12.
+22. THE Playback_Module SHALL render every quoted string in this requirement from the Message_Catalog `playback` namespace, with an `es-MX` value for each `en-US` key, and the `es-MX` Terrain_Note SHALL contain no phrase from the Banned_Wording_List.
+
 ## Assumptions and open decisions
 
 - A-01: The `RunMetrics` contract holds only run-level D-02 metrics (D-02). No per-edge metrics contract exists, so Requirement 5 is P1 and blocked. Request to `contracts-agent`: an `EdgeMetrics` contract (`edgeId`, `meanSpeedMps`, `meanWaitingTimeSeconds`, `occupancyPercent`, keyed by network revision). Request to `simulation-agent`: write it from SUMO `edgeData` output, list it in the result manifest with a checksum, and presign it in the Results_Response.
@@ -259,6 +296,10 @@
 - A-09: The Session_Role is assumed to be exposed by `web-shell-auth` from the validated ID token `cognito:groups` claim. Confirm the accessor name.
 - A-10: "Open 2D view" (Requirement 11) and the 3D to 2D switch (Requirement 1) are view switches, kept for every Role. For a 3D Player the 2D view is assumed read-only, as defined by `2d-editor`. Confirm with `map-editor-agent`.
 - A-11: The `PLAYBACK_FORBIDDEN` log category and the catalog keys for the new strings are added by this spec in the `playback` namespace; no contract change is needed.
+- A-12: D-13 (2026-10-31): terrain is used in the 3D replay as a visual layer only (Requirement 14, P1). Slope-aware simulation is deferred and is an open item, not a requirement. It would need: a DEM such as Copernicus GLO-30 processed into the network with netconvert `--heightmap.geotiff`; a slope-aware model such as `carFollowModel="KraussPS"`; a `z` field in `TrajectoryChunk` (contract change through `contracts-agent`); and a comparability rule in `scenario-comparison` stating that runs on flat and elevation-aware network revisions are not comparable. Until then, SUMO trajectories carry no `z`, so Requirement 14 places vehicles on the terrain surface by sampling elevation at each vehicle's `[longitude, latitude]`.
+- A-13: `terrainSourceUrl` is a new optional Runtime_Config field (an `https` URL of the MapTiler terrain RGB TileJSON), requested from `web-shell-auth`, which owns the Runtime_Config schema. Absent means no terrain (Requirement 14 criterion 6). The terrain tiles use the same origin-restricted MapTiler browser key as the basemap (D-09) and the same no-cache rule (Requirement 2 criterion 2).
+- A-14: The MapLibre GL JS v6 `map.queryTerrainElevation(lngLat)` return value may already include the terrain exaggeration. The Elevation_Sampler is defined as returning elevation without exaggeration, so the design must confirm the v6 behavior and divide out or skip the multiplier, so that exaggeration is applied exactly once. With `TERRAIN_EXAGGERATION` at `1.0` the two readings give the same height, and the property test of Requirement 14 criterion 20 covers other values.
+- A-15: The terrain-off default (Requirement 14 criterion 1) is a performance choice. If measured fps with terrain on meets the Requirement 6 targets at 300 vehicles, the default may change to on in a later PR that cites the recorded numbers.
 
 ## Risks
 
@@ -268,3 +309,4 @@
 - R-04: `performance.memory` exists only in Chromium browsers, so memory numbers on other browsers are missing, not estimated.
 - R-05: Without per-edge metrics (A-01), the congestion layer does not ship in MVP.
 - R-06: A Role change takes effect only at the next token refresh (up to 1 hour). Until then the UI may show a link the server rejects; Requirement 13 criterion 12 shows the server error instead of failing silently.
+- R-07: Vehicles drawn on visual terrain over a flat simulation can look as if slope affected their speed. The Terrain_Note (Requirement 14 criterion 15) discloses that it did not. Terrain sampling also depends on loaded tile resolution, so vehicle heights can shift slightly as zoom changes.

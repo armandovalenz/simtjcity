@@ -28,7 +28,7 @@ and phase status.
 | Phase | Stage | Status |
 |---|---|---|
 | Inception | Intent | Done (`product.md`) |
-| Inception | Requirements | **Approved** 2026-10-31, then **reopened for D-14** (traffic demand model) in synthetic-demand, geospatial-persistence, 2d-editor, data-contracts, scenario-comparison, simulation-lifecycle and 3d-playback. Those need re-approval |
+| Inception | Requirements | **Approved** by the user on 2026-10-31: all 14 specs, including the D-14 traffic demand re-review of 8 specs. Open items below |
 | Inception | Units of work + order | Done (this file) |
 | Construction | Design | Not started. Pre-rewrite `design.md` files were removed |
 | Construction | Tasks | Not started. Pre-rewrite `tasks.md` files were removed |

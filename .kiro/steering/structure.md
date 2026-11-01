@@ -79,7 +79,7 @@ authoritative when they disagree.
 | `3d-playback` | `3d-agent` | `apps/web/src/features/playback/**`, `packages/playback/**` |
 | `ai-planning-agent` | `planning-agent` | `services/agents/planning/**` |
 | `ai-evaluation-agent` | `evaluation-agent` | `services/agents/evaluation/**` |
-| `repo-scaffold` | `infra-agent` | root workspace manifests (`package.json`, `pnpm-workspace.yaml`, `pyproject.toml`, `uv.lock`, `.nvmrc`, `tsconfig.base.json`, `eslint.config.js`, `.prettierrc`) |
+| `repo-scaffold` | `infra-agent` | root workspace manifests (`package.json`, `pnpm-workspace.yaml`, `pyproject.toml`, `uv.lock`, `.nvmrc`, `tsconfig.base.json`, `eslint.config.js`, `.prettierrc`), plus root `pnpm-lock.yaml`, `.prettierignore`, `.gitignore`, `vitest.setup.ts`, `conftest.py` and `tsconfig.json`; `.npmrc` is reserved for future auth/registry settings and not created |
 | `web-shell-auth` | `web-shell-agent` | `apps/web/src/app/**`, `apps/web/src/shared/**`, `apps/web/*` config files |
 | `synthetic-demand` | `geo-agent` | `packages/demand/**` |
 | `scenario-comparison` | `comparison-agent` | `services/comparison/**`, `apps/web/src/features/comparison/**` |

@@ -1,0 +1,48 @@
+[project]
+name = "simtj-workspace"
+version = "0.0.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "simtj-planning-agent",
+  "simtj-evaluation-agent",
+  "simtj-demand",
+  "simtj-sumo-runner",
+]
+
+[tool.uv]
+package = false # the root is never built or installed itself
+
+[tool.uv.workspace]
+members = [
+  "services/agents/planning",
+  "services/agents/evaluation",
+  "packages/demand",
+  "containers/sumo-runner",
+]
+
+[tool.uv.sources]
+simtj-planning-agent = { workspace = true }
+simtj-evaluation-agent = { workspace = true }
+simtj-demand = { workspace = true }
+simtj-sumo-runner = { workspace = true }
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "hypothesis==6.170.14", "ruff==0.17.3"]
+
+[tool.pytest.ini_options]
+testpaths = [
+  "services/agents/planning/src",
+  "services/agents/evaluation/src",
+  "packages/demand/src",
+  "containers/sumo-runner/src",
+]
+addopts = ["--import-mode=importlib", "--strict-markers"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+# "*.md": ruff 0.17 formats Python code blocks inside Markdown; specs and docs are prose (D-6).
+extend-exclude = [".venv", "node_modules", "**/dist", "*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]

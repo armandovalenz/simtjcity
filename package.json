@@ -10,7 +10,9 @@
     "dev": "pnpm --filter @simtj/web dev",
     "build": "pnpm -r build",
     "test": "node scripts/check-ignore-rules.mjs && pnpm -r test",
-    "typecheck": "tsc -p tsconfig.json --noEmit && pnpm -r typecheck",
+    "typecheck": "node scripts/check-imports.mjs && tsc -p tsconfig.json --noEmit && pnpm -r typecheck",
+    "lint": "node scripts/check-workspace.mjs && eslint --max-warnings 0 eslint.config.js vitest.setup.ts scripts tests/e2e && pnpm -r lint",
+    "test:e2e": "playwright test --config tests/e2e/playwright.config.ts --pass-with-no-tests",
     "format": "prettier --write ."
   },
   "devDependencies": {

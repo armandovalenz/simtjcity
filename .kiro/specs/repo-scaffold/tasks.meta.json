@@ -186,6 +186,11 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793528721113
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793528842745
       }
     ],
     "4.1 Create `tests/e2e/playwright.config.ts` and the root `test:e2e` script": [
@@ -193,6 +198,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793526948070
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793528852839
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793528906403
       }
     ],
     "5.1 Create `eslint.config.js` and the root `lint` script": [
@@ -200,6 +215,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793526948071
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793528911561
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793529002147
       }
     ],
     "5.2 Implement `scripts/check-workspace.mjs` and run it from `pnpm lint`": [
@@ -207,6 +232,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793526948072
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793529007719
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793529279931
       }
     ],
     "5.3 Implement `scripts/check-imports.mjs` and run it from `pnpm typecheck`": [
@@ -214,6 +249,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793526948073
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793529285237
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793529498950
       }
     ],
     "6. Checkpoint: TypeScript side complete": [
@@ -228,6 +273,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793526948075
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793529286533
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793529499892
       }
     ],
     "7.2 Write the Python Property_Smoke_Test (required, not optional)": [
@@ -235,6 +290,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793526948076
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793529506028
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793529568017
       }
     ],
     "8.1 Edit `.kiro/steering/structure.md`": [
@@ -242,6 +307,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793526948077
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793528912600
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793529002526
       }
     ],
     "9.1 Run the eight G0 commands twice on a Clean_Clone": [
@@ -284,6 +359,41 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793527202830
+      }
+    ],
+    "3. TypeScript workspace packages": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793528842747
+      }
+    ],
+    "4. End-to-end harness placeholder": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793528906405
+      }
+    ],
+    "8. Update `structure.md` for the extra root files (shared-file change)": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793529002528
+      }
+    ],
+    "5. Lint configuration and structural check scripts": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793529498952
+      }
+    ],
+    "7. Python workspace": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793529568019
       }
     ]
   }

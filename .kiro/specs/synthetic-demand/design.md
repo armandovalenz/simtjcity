@@ -21,6 +21,18 @@ The package also exports two read-side functions that other specs call: `read_de
 
 Every demand revision is synthetic. The label is a constant written by the builder and cannot be set by any input.
 
+### Requirements amendments and cross-spec rulings adopted (2026-10-31)
+
+This design was refreshed after the requirements amendment (commit d40750b) and the cross-spec rulings of 2026-10-31:
+
+- **A-10 → SD-2 resolved.** Requirement 11.13 now states the whole-minute rule (semantic check 4).
+- **A-11 → SD-4 resolved.** Requirement 1.9 assigns the `demandRevisionId` at the start of persistence, and 10.6 forbids a Demand_Pointer for earlier failures. Every failure after the ID exists writes a `FAILED` Demand_Pointer, including a stop during persistence (10.5, Property 17).
+- **A-12 → SD-7 resolved.** Requirements 11.3, 11.15 and 11.16 fix the top-level code for `bus` OD_Cells. `top_level_code` in `errors.py` implements the rule (Property 16).
+- **A-13 → SD-8 resolved.** Requirement 11.14 reports a `sliceShares` length mismatch at `/timeProfile/sliceShares` (semantic check 5).
+- **ProjectItemsPK (infra A-47, geospatial-persistence X-16).** Every project-owned item this spec writes carries `ProjectItemsPK = project_items_partition_value(projectId)` (`PROJECTITEMS#<projectId>`): both Demand_Pointer forms and the fingerprint claim item. Demand_Build status writes only `SET` attributes, so the attribute that geospatial-persistence wrote stays on the item (Data Models).
+- **Keys (geospatial-persistence GP-4, X-10).** The Demand_Pointer is `PK PROJECT#<projectId>`, `SK DEMAND#<demandRevisionId>`, with `GSI1PK ZONESET#<zoneSetRevisionId>#DEMANDS`. Zone set objects are read under the `zone-sets/` prefix.
+- **Error codes.** Every code and its HTTP status and retryability come from the data-contracts `ERROR_CODE_TABLE` (Error Handling).
+
 ### Research findings that shape the design
 
 | Finding | Source | Consequence |
@@ -40,13 +52,13 @@ The `duarouter` flags in "SUMO invocation" are checked against `duarouter --help
 | ID | Decision | Default in this design | Alternative and trade-off |
 |---|---|---|---|
 | SD-1 | Matrix format given to `od2trips` | **O-format**, one file per (Vehicle_Class, Time_Slice) with at least one non-zero count, and one `od2trips` call per Vehicle_Class with `--vtype <vehicleClass>`. | tazRelation XML has second-resolution intervals, but `--vtype` is ignored for it, so the type would have to be rewritten after generation. Amitran XML carries both the type and millisecond time slices in one file and needs one call. It needs `--xml-validation never` because its schema allows only integer type IDs. Amitran is the fallback if SD-2 is rejected. |
-| SD-2 | Slice boundaries in O-format | **`startSeconds` and `sliceSeconds` must be multiples of 60.** Otherwise the request fails with `VALIDATION_ERROR` at `/timeProfile`. The default Time_Profile (A-07) satisfies this. | This adds a rejection rule that Requirement 11 does not list. It needs a one-line requirement amendment, a demand draft fixture case in `data-contracts`, and the same rule in `2d-editor`'s `validateDemandDraft`. Switching to Amitran (SD-1) removes the rule. |
+| SD-2 | Slice boundaries in O-format | **`startSeconds` and `sliceSeconds` must be multiples of 60.** Otherwise the request fails with `VALIDATION_ERROR` at `/timeProfile`. The default Time_Profile (A-07) satisfies this. **Resolved (2026-10-31, A-10):** Requirement 11.13 states the rule, and `2d-editor` applies it in `validateDemandDraft` (ED-13). The demand draft fixture case is still open (X-01). | Switching to Amitran (SD-1) removes the rule. |
 | SD-3 | Zone IDs inside `od2trips` input | **Generated TAZ aliases** `t0000`, `t0001`, … assigned in code-unit order of `zoneId`. The canonical trips file maps `fromTaz` and `toTaz` back to the real `zoneId`. | Real `zoneId`s are readable in raw tool files, but a `SumoId` may start with `*` or `$`, which the O-format parser treats specially. |
-| SD-4 | When the `demandRevisionId` is assigned | **At the start of persistence**, after the routability gate has passed. Timeout, tool failure, unroutable threshold and empty demand happen before any ID exists, so they write no Demand_Pointer (5.4). Only persistence failures write a `FAILED` Demand_Pointer (10.5). The Demand_Build always records the failure. | Assigning the ID at the start of generation turns every late failure into a `FAILED` Demand_Pointer, which contradicts 5.4 for timeouts. |
+| SD-4 | When the `demandRevisionId` is assigned | **At the start of persistence**, after the routability gate has passed. Timeout, tool failure, unroutable threshold and empty demand happen before any ID exists, so they write no Demand_Pointer (5.4). Only failures after the ID exists write a `FAILED` Demand_Pointer (10.5). The Demand_Build always records the failure. **Resolved (2026-10-31, A-11):** Requirement 1.9 now assigns the ID at persistence start, before the first upload, and 10.6 requires no `demandRevisionId` and no Demand_Pointer for earlier failures. | Assigning the ID at the start of generation turns every late failure into a `FAILED` Demand_Pointer, which contradicts 5.4 for timeouts. |
 | SD-5 | Input_Fingerprint reuse lookup (6.4) | **A fingerprint claim item** `PK = PROJECT#<projectId>`, `SK = DEMANDFP#<inputFingerprint>` holding the `demandRevisionId`. It is written in the same `TransactWriteItems` as the Demand_Pointer, with `attribute_not_exists`. A lookup is one `GetItem`, and two concurrent builds of the same inputs cannot both publish. | `Query` on `GSI1` `ZONESET#<id>#DEMANDS` with a filter on `inputFingerprint` needs no new item, but reads every revision of the zone set and lets two concurrent builds both publish. |
 | SD-6 | `FAILED` Demand_Pointers in lists | **No `GSI1` keys on a `FAILED` Demand_Pointer**, so `listDemandRevisions` (geospatial-persistence) shows only `READY` revisions. `DemandPointerView` has no `status` field to tell them apart. | Indexing failed pointers would require a `status` in the view and a filter in every consumer. |
-| SD-7 | Top-level code for a `bus` OD_Cell | The schema layer returns `VALIDATION_ERROR` with field code `OD_BUS_NOT_ALLOWED` (data-contracts A-20). **When every field error has code `OD_BUS_NOT_ALLOWED`, the builder promotes the top-level code to `OD_BUS_NOT_ALLOWED`** (11.3, 11.12). With mixed errors it stays `VALIDATION_ERROR`. | Always returning `VALIDATION_ERROR` contradicts 11.3. |
-| SD-8 | Path for a `sliceShares` length mismatch | **`/timeProfile/sliceShares`**, as fixed by the shared demand draft fixture `slice-count-mismatch`. A `sliceSeconds` that does not divide the window reports `/timeProfile`, as 11.9 says. | Following 11.9 literally breaks the shared fixture, which `2d-editor` also asserts. Requirement 11.9 needs a one-line amendment. |
+| SD-7 | Top-level code for a `bus` OD_Cell | The schema layer returns `VALIDATION_ERROR` with field code `OD_BUS_NOT_ALLOWED` (data-contracts A-20). **When every field error has code `OD_BUS_NOT_ALLOWED`, the builder promotes the top-level code to `OD_BUS_NOT_ALLOWED`** (11.15). With mixed errors it stays `VALIDATION_ERROR`, and every field error, each `bus` cell included, stays in `fieldErrors` (11.16). **Resolved (2026-10-31, A-12).** "Found" means the field errors of the layer that stopped the build. A `bus` cell is a schema-layer error, and the schema layer runs before any zone set is read (1.1), so a `bus` cell plus a semantic-only defect (for example an unknown Zone) reports `OD_BUS_NOT_ALLOWED`, and the semantic defect appears after the `bus` cell is removed. `2d-editor`'s `validateDemandDraft` stops at the schema layer the same way. | Running the semantic checks on a copy without the `bus` cells reports more at once, but reads the zone set for a request that failed its contract, which 1.1 forbids. |
+| SD-8 | Path for a `sliceShares` length mismatch | **`/timeProfile/sliceShares`**, as fixed by the shared demand draft fixture `slice-count-mismatch`. A `sliceSeconds` that does not divide the window reports `/timeProfile` (11.9). **Resolved (2026-10-31, A-13):** Requirement 11.14 states the `/timeProfile/sliceShares` path. | — |
 | SD-9 | Outcome order after routing | **`DEMAND_EMPTY` first** (`routedTrips` = 0, 4.6), then `DEMAND_UNROUTABLE_THRESHOLD` (4.3). A build whose `unroutableTrips` exceeds `MAX_UNROUTABLE_TRIP_IDS` (1,000) also fails with `DEMAND_UNROUTABLE_THRESHOLD`, because the manifest cannot list the IDs. That is unreachable with the default limits: 0.02 × 20,000 = 400. | Truncating the ID list breaks 4.2 and 9.5. |
 | SD-10 | Seed use | **The request `seed` is passed verbatim** as `--seed` to every `od2trips` call and to `duarouter`. No derived seeds are used. | Per-class derived seeds give independent edge choices per class, but add a derivation rule that must itself be versioned. |
 | SD-11 | Fixed tool options that affect the simulation | `--spread.uniform true`, `--departlane best` and `--departspeed max` are fixed in `TOOL_OPTIONS`. Changing any option bumps `generator.version`, so the Input_Fingerprint changes (R-02 logic). | Recording the options in `assumptions` is more transparent, but `assumptions` is a closed contract object. That is optional gap X-05. |
@@ -192,9 +204,18 @@ class BuilderError(Exception):
 
 def to_error_envelope(err: BuilderError, correlation_id: str) -> ErrorEnvelope: ...
 def to_build_failure(err: BuilderError) -> DemandBuildFailure: ...
+
+def top_level_code(issues: Sequence[BuilderIssue], *, layer_code: ErrorCode) -> ErrorCode:
+    """11.15, 11.16 (SD-7). issues non-empty.
+    every issue has code OD_BUS_NOT_ALLOWED            → OD_BUS_NOT_ALLOWED
+    an OD_BUS_NOT_ALLOWED issue plus any other issue   → VALIDATION_ERROR
+    no OD_BUS_NOT_ALLOWED issue                        → layer_code (schema: VALIDATION_ERROR or
+                                                          UNSUPPORTED_SCHEMA_VERSION; semantics: first issue's code)"""
 ```
 
-`retryable` is never set by the builder. It is always `ERROR_CODE_TABLE[code].retryable` (data-contracts RF-15). At most `MAX_FIELD_ERRORS` issues are returned, sorted by path and then code.
+`retryable` is never set by the builder. It is always `ERROR_CODE_TABLE[code].retryable` (data-contracts RF-15). At most `MAX_FIELD_ERRORS` issues are returned, sorted by path and then code. Under 11.16 no issue is dropped to make the top-level code `OD_BUS_NOT_ALLOWED`: the `fieldErrors` keep every `bus` cell and every other defect, up to `MAX_FIELD_ERRORS`, and the code is computed before truncation.
+
+`to_error_envelope` never sets a `demandRevisionId`. The builder reports one only in the Demand_Build `READY` update and, after persistence has started, in the `FAILED` Demand_Pointer (10.6).
 
 ### Validation layer 1: schema (`request.py`)
 
@@ -219,7 +240,7 @@ The contract does most of Requirements 1.2, 1.10, 5.3 (duplicates), 7.3, 11.2, 1
 | `endSeconds` ≤ `startSeconds` | RF-21 | `VALIDATION_ERROR` at `/timeProfile/timeWindow/endSeconds` |
 | Negative or fractional `vehiclesPerHour` | `int 0..10,000`, strict | `VALIDATION_ERROR` at `/odMatrix/{i}/vehiclesPerHour` (11.2) |
 | `vehicleClass` not in `VehicleClass` | enum | `VALIDATION_ERROR`, `INVALID_ENUM` (12.3) |
-| `vehicleClass` `bus` | `FIELD_CODE_RULES` | field code `OD_BUS_NOT_ALLOWED` with the contract message, promoted to top-level `OD_BUS_NOT_ALLOWED` under SD-7 (11.3) |
+| `vehicleClass` `bus` | `FIELD_CODE_RULES` | field code `OD_BUS_NOT_ALLOWED` at `/odMatrix/{i}/vehicleClass` with the contract message; top-level `OD_BUS_NOT_ALLOWED` when every schema issue is a `bus` cell (11.15), `VALIDATION_ERROR` when other schema issues exist (11.16), through `top_level_code` (11.3, SD-7) |
 | Duplicate OD_Key | RF-19 | `VALIDATION_ERROR`, `DUPLICATE` at `/odMatrix/{k}` of the second entry (5.3, data-contracts A-23) |
 | Duplicate Traffic_Input `edgeId` | RF-20 | `VALIDATION_ERROR`, `DUPLICATE` at `/trafficInputs/{k}` |
 
@@ -273,8 +294,8 @@ Checks run in this order. Each one names its requirement and its path:
 | 1 | window length is a positive multiple of 3,600 | `VALIDATION_ERROR` | `/timeProfile/timeWindow` (11.8) |
 | 2 | window length ≤ `maxDemandWindowSeconds` | `VALIDATION_ERROR` | `/timeProfile/timeWindow` (5.2) |
 | 3 | `sliceSeconds` divides the window length | `VALIDATION_ERROR` | `/timeProfile` (11.9) |
-| 4 | `startSeconds` and `sliceSeconds` are multiples of 60 | `VALIDATION_ERROR` | `/timeProfile` (SD-2) |
-| 5 | `len(sliceShares)` equals the slice count | `VALIDATION_ERROR` | `/timeProfile/sliceShares` (11.9, SD-8) |
+| 4 | `startSeconds` and `sliceSeconds` are multiples of 60 | `VALIDATION_ERROR` | `/timeProfile` (11.13, SD-2) |
+| 5 | `len(sliceShares)` equals the slice count | `VALIDATION_ERROR` | `/timeProfile/sliceShares` (11.14, SD-8) |
 | 6 | no share is negative, and \|Σ shares − 1\| ≤ `SLICE_SHARE_SUM_TOLERANCE` | `VALIDATION_ERROR` | `/timeProfile/sliceShares` (11.10) |
 | 7 | cell count ≤ zone count² × vehicle class count | `VALIDATION_ERROR` | `/odMatrix` (5.3) |
 | 8 | per cell i: origin zone exists, then destination zone exists | `OD_UNKNOWN_ZONE` | `/odMatrix/{i}/originZoneId` or `/destinationZoneId` (11.1) |
@@ -285,7 +306,7 @@ Checks run in this order. Each one names its requirement and its path:
 | 13 | same, the destination has sinks | `ZONE_HAS_NO_SINK` | `/odMatrix/{i}/destinationZoneId` (11.6) |
 | 14 | Σ Cell_Trip_Total ≤ `maxDemandTrips`, checked only if 1 to 13 found nothing | `DEMAND_TRIP_CAP_EXCEEDED`, `details.totalTrips` | none (5.1) |
 
-Checks 7 to 14 need valid time data. If checks 1 to 6 report an issue, check 14 is skipped, because Cell_Trip_Total is undefined. Checks 12 and 13 are skipped for a cell whose zone is unknown, so one defect never produces a second code. The paths of 8, 11, 12 and 13 are the ones fixed by the shared demand draft fixtures (data-contracts, "Fixture_Suite layout").
+Checks 7 to 14 need valid time data. If checks 1 to 6 report an issue, check 14 is skipped, because Cell_Trip_Total is undefined. Checks 12 and 13 are skipped for a cell whose zone is unknown, so one defect never produces a second code. The paths of 8, 11, 12 and 13 are the ones fixed by the shared demand draft fixtures (data-contracts, "Fixture_Suite layout"). Semantic issues never contain `OD_BUS_NOT_ALLOWED`, because a request with a `bus` cell never reaches this layer, so `top_level_code` returns the first issue's code here.
 
 ### Slice_Allocation (`allocation.py`)
 
@@ -561,21 +582,25 @@ def persist(ctx: PersistContext, outputs: BuildOutputs, deps: Deps) -> str: ... 
 11. `persist` (below).
 12. Log `demand.build.completed` with `durationMs` from the injected monotonic clock and `tripCount` (5.6).
 
-Any `BuilderError` in steps 2 to 10 leads to `update_status(DBUILD → FAILED, sources [PENDING, BUILDING], SET failure = to_build_failure(err))` (GP-7). No Demand_Pointer is written for these failures (SD-4, 5.4). Unexpected exceptions become `INTERNAL_ERROR` the same way.
+Any `BuilderError` in steps 2 to 10 leads to `update_status(DBUILD → FAILED, sources [PENDING, BUILDING], SET failure = to_build_failure(err))` (GP-7). No `demandRevisionId` exists yet, so the Error_Envelope and the Demand_Build `failure` carry none, and no Demand_Pointer is written (SD-4, 5.4, 10.6). Unexpected exceptions become `INTERNAL_ERROR` the same way.
+
+Every Demand_Build write of the builder (`BUILDING`, `READY`, `FAILED`) is an `UpdateItem` with `SET` expressions only. None uses `REMOVE` or a full `PutItem`, so the `ProjectItemsPK` that geospatial-persistence wrote on the Demand_Build (GP-21) is kept on every status change. The `update_status` adapter rejects a `REMOVE` clause, and a unit test asserts that the attribute is still present after each transition.
 
 `persist`:
 
-1. `demandRevisionId = "demand-" + ULID.lower()` from the `IdSource` (1.9).
-2. `build_manifest` and validate it.
+1. `demandRevisionId = "demand-" + ULID.lower()` from the `IdSource`, before the first upload (1.9). From here on, every failure writes a `FAILED` Demand_Pointer unless another build of the same inputs published (10.5).
+2. `build_manifest` and validate it. A validation failure is `INTERNAL_ERROR` and takes the "anything else" path of step 5 with that code.
 3. Upload `od-inputs.json`, `vtypes.add.xml`, `trips.trips.xml`, `routes.rou.xml`, then `manifest.json`, each with `If-None-Match: *` at the Key_Builder keys `demandOdInputsKey`, `demandVtypesKey`, `demandTripsKey`, `demandRoutesKey` and `demandManifestKey` (6.1, 6.3). Each key is recorded after its upload succeeds.
 4. `transact_publish`, one `TransactWriteItems` with three items:
-   - `Put DEMAND#<id>`, `status READY`, with `attribute_not_exists(PK)` (6.2)
-   - `Put DEMANDFP#<fp>` with `attribute_not_exists(PK)` (SD-5)
+   - `Put DEMAND#<id>`, `status READY`, `GSI1PK`, `GSI1SK` and `ProjectItemsPK`, with `attribute_not_exists(PK)` (6.2, GP-4)
+   - `Put DEMANDFP#<fp>` with `ProjectItemsPK`, with `attribute_not_exists(PK)` (SD-5)
    - `Update DBUILD#<demandBuildId>` `SET status = READY, demandRevisionId`, conditioned on `status IN (PENDING, BUILDING)`
-5. On a failure in step 3 or 4, delete every recorded key in reverse order, then act on the cause:
-   - **The claim item already exists.** Another build of the same inputs won the race. Point the Demand_Build at the winner with `READY`, `SET demandRevisionId = <winner>`. The result is the same as step 7 of `run_build`.
-   - **The Demand_Build condition failed.** `demand-build-failure` already marked the build `FAILED`. Stop. Nothing is published.
-   - **Anything else.** `put_if_absent(DEMAND#<id>` as `FAILED` with `failure.code = DEMAND_PERSIST_FAILED`, no `GSI1` keys, SD-6). Then `DBUILD → FAILED` with `DEMAND_PERSIST_FAILED`, which is retryable (6.5, 10.5).
+5. On a failure in steps 2 to 4, delete every recorded key in reverse order, then act on the cause:
+   - **The claim item already exists.** Another build of the same inputs won the race. Point the Demand_Build at the winner with `READY`, `SET demandRevisionId = <winner>`. The result is the same as step 7 of `run_build`. The build did not fail, so no `FAILED` Demand_Pointer is written.
+   - **The Demand_Build condition failed.** `demand-build-failure` already marked the build `FAILED`, for example after a state machine timeout during persistence. Nothing is published. The builder reads the Demand_Build and writes `put_if_absent(DEMAND#<id>` as `FAILED` with the Demand_Build's `failure.code`), so the assigned ID is visible as failed (10.5).
+   - **Anything else.** `put_if_absent(DEMAND#<id>` as `FAILED` with `failure.code` = `DEMAND_PERSIST_FAILED`, or `INTERNAL_ERROR` from step 2, with `ProjectItemsPK` and no `GSI1` keys, SD-6). Then `DBUILD → FAILED` with the same code. `DEMAND_PERSIST_FAILED` is retryable (6.5, 10.5).
+
+`SIGTERM` after step 1 follows the "anything else" path with `DEMAND_BUILD_TIMEOUT`: cleanup deletes, the `FAILED` Demand_Pointer, then the guarded `DBUILD → FAILED`. The `FAILED` pointer write comes before the Demand_Build write, so a task killed between the two still leaves the assigned ID marked failed. The 5.4 rule (no Demand_Pointer on a timeout) applies to tool runtime, which always ends before step 1.
 
 A delete that fails is logged with its key (the key contains no secret) and left for the Orphan_Sweeper (X-03). S3 versioning keeps a noncurrent version until the bucket lifecycle expires it.
 
@@ -591,7 +616,8 @@ class DemandRevisionView:
 
 def read_demand_revision(project_id: str, demand_revision_id: str, *, store: Store, blobs: Blobs) -> DemandRevisionView:
     """GetItem DEMAND#id (must be READY, else NOT_FOUND); GetObject manifestS3Key; sha256 must equal
-    pointer.manifestChecksum (else INTERNAL_ERROR); parse_contract("DemandRevisionManifest")."""
+    pointer.manifestChecksum (else INTERNAL_ERROR); parse_contract("DemandRevisionManifest").
+    PK, SK, GSI1PK, GSI1SK and ProjectItemsPK are removed before parse_contract("DemandPointer")."""
 ```
 
 The view always carries `synthetic` and `dataLabel` (7.5). The manifest is immutable and its checksum is verified on every read, so every read returns the same artifact checksums (9.3).
@@ -612,7 +638,7 @@ Exit codes:
 - **0**: the builder wrote a terminal Demand_Build status (`READY` or `FAILED`), or found the build already terminal.
 - **1**: the builder could not write a terminal status, for example because DynamoDB was unreachable. The task fails, and if the state machine treats that as a failure, `demand-build-failure` writes `FAILED`.
 
-`SIGTERM` (task stop or timeout) kills the tool process group and attempts the `FAILED` write with `DEMAND_BUILD_TIMEOUT` within the ECS stop timeout.
+`SIGTERM` (task stop or timeout) kills the tool process group and attempts the `FAILED` write with `DEMAND_BUILD_TIMEOUT` within the ECS stop timeout. During persistence it also writes the `FAILED` Demand_Pointer first ("Orchestrator and persistence").
 
 The working directory is a fresh `tempfile.mkdtemp()` under the task's ephemeral storage. It is removed in a `finally` block.
 
@@ -636,10 +662,12 @@ Shared shapes come from `simtj_contracts`. Nothing below redeclares one: `Demand
 
 | Item | PK | SK | Index keys | Shape | Condition |
 |---|---|---|---|---|---|
-| Demand_Pointer (READY) | `PROJECT#<projectId>` | `DEMAND#<demandRevisionId>` | `GSI1PK = ZONESET#<zoneSetRevisionId>#DEMANDS`, `GSI1SK = <createdAt>#<demandRevisionId>` (GP-4) | `DemandPointer` (X-01) | `attribute_not_exists(PK)` |
-| Demand_Pointer (FAILED) | same | same | none (SD-6) | `DemandPointer` with `failure` | `attribute_not_exists(PK)` |
-| Fingerprint claim | `PROJECT#<projectId>` | `DEMANDFP#<inputFingerprint>` | none | internal `{ demandRevisionId, createdAt }` (SD-5) | `attribute_not_exists(PK)` |
-| Demand_Build | `PROJECT#<projectId>` | `DBUILD#<demandBuildId>` | — | `DemandBuild` | status guards of GP-7 |
+| Demand_Pointer (READY) | `PROJECT#<projectId>` | `DEMAND#<demandRevisionId>` | `GSI1PK = ZONESET#<zoneSetRevisionId>#DEMANDS`, `GSI1SK = <createdAt>#<demandRevisionId>` (GP-4); `ProjectItemsPK = PROJECTITEMS#<projectId>` | `DemandPointer` (X-01) | `attribute_not_exists(PK)` |
+| Demand_Pointer (FAILED) | same | same | `ProjectItemsPK` only, no `GSI1` keys (SD-6) | `DemandPointer` with `failure` | `attribute_not_exists(PK)` |
+| Fingerprint claim | `PROJECT#<projectId>` | `DEMANDFP#<inputFingerprint>` | `ProjectItemsPK` | internal `{ demandRevisionId, createdAt }` (SD-5) | `attribute_not_exists(PK)` |
+| Demand_Build | `PROJECT#<projectId>` | `DBUILD#<demandBuildId>` | `ProjectItemsPK`, written by geospatial-persistence (GP-21) and kept | `DemandBuild` | status guards of GP-7, `SET` only |
+
+**`ProjectItemsPK` (infra A-47, geospatial-persistence X-16).** The attribute name `ProjectItemsPK` and the index `ProjectItemsIndex` belong to infrastructure-security. The value comes from `simtj_contracts.project_items_partition_value(projectId)`, the Python mirror of `projectItemsPartitionValue`, and is never formatted by hand. `aws_store.py` has one item builder per row above (`demand_pointer_item`, `fingerprint_claim_item`), and both add the attribute. The builder only writes it, never queries the index, so the task needs no `PROJECT_ITEMS_INDEX_NAME`. A unit test calls each builder for `READY` and `FAILED` pointers and the claim item and asserts `ProjectItemsPK == "PROJECTITEMS#" + projectId`. The attribute is an index key, so it is stripped before `parse_contract` like `PK` and `SK`.
 
 `DemandPointer`, proposed to `data-contracts` (geospatial-persistence X-03 assigns its ownership to this spec):
 
@@ -701,7 +729,7 @@ fixtures/zona-rio/demand/
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-Properties 1 to 7 are the seven `FOR ALL` criteria of the requirements (2.7, 2.8, 11.12, 14.5, 15.2, 15.3, 15.4). Properties 8 to 15 cover pure logic that example tests would cover poorly. Properties 1, 2, 4, 5 and 7 run real `od2trips` and `duarouter` from the pinned `eclipse-sumo` wheel against the committed Zona Río network. They are called **SUMO properties** below. All others are pure or use in-memory fakes.
+Properties 1 to 7 are the seven `FOR ALL` criteria of the requirements (2.7, 2.8, 11.12, 14.5, 15.2, 15.3, 15.4). Properties 8 to 15 cover pure logic that example tests would cover poorly. Properties 16 and 17 were added with the 2026-10-31 amendment: the amendment adds no `FOR ALL` criterion, but the new rules for `bus` top-level codes (11.15, 11.16) and for the `demandRevisionId` lifecycle (1.9, 10.5, 10.6) quantify over every request and every failure point. Properties 1, 2, 4, 5 and 7 run real `od2trips` and `duarouter` from the pinned `eclipse-sumo` wheel against the committed Zona Río network. They are called **SUMO properties** below. All others are pure or use in-memory fakes.
 
 **Shared generator for the SUMO properties** (`testing/strategies.py`, `sumo_demand_cases()`):
 
@@ -757,7 +785,7 @@ Targets `run_build` and `build_manifest`.
 
 Targets `load_request` and `validate_semantics` through `run_build`.
 
-**Validates: Requirements 11.1, 11.2, 11.3, 11.4, 11.10, 11.12**
+**Validates: Requirements 11.1, 11.2, 11.3, 11.4, 11.10, 11.12, 11.15**
 
 ### Property 4: Routed trucks and trailers use only edges that allow their class
 
@@ -851,8 +879,9 @@ Targets `decide_outcome`.
 - no object exists under a `demandRevisionId` without a `READY` pointer, unless its cleanup delete was the injected failure and it was logged
 - builds with equal fingerprints share one `demandRevisionId`, and later builds wrote no object
 - no stored object is ever overwritten
-- every failed persistence left a `FAILED` Demand_Pointer without `GSI1` keys and a Demand_Build `FAILED` with `DEMAND_PERSIST_FAILED`, unless the claim race was lost, in which case the Demand_Build is `READY` with the winner's ID
+- every failed persistence left a `FAILED` Demand_Pointer without `GSI1` keys, and a Demand_Build `FAILED` with the same code (`DEMAND_PERSIST_FAILED`, or the code `demand-build-failure` wrote when the Demand_Build condition failed), unless the claim race was lost, in which case the Demand_Build is `READY` with the winner's ID
 - no Demand_Build moved from `FAILED` or `READY` to another status
+- every Demand_Pointer and claim item the builder wrote, and every Demand_Build after each transition, carries `ProjectItemsPK = PROJECTITEMS#<projectId>`
 
 Targets `persist` and `run_build`.
 
@@ -905,30 +934,63 @@ Targets `write_vtypes`.
 
 **Validates: Requirements 12.4**
 
+### Property 16: The top-level code for `bus` OD_Cells follows the field errors
+
+*For any* valid request from `valid_demand_cases()`, any non-empty set of cells turned into `bus` cells, and any set of zero or more additional schema-layer defects (negative or fractional `vehiclesPerHour`, an out-of-range `seed`, an undeclared property, a duplicate OD_Key) injected at other cells, `run_build` with in-memory fakes ends with a Demand_Build `FAILED` whose failure satisfies all of the following:
+
+- with no additional defect, the top-level code is `OD_BUS_NOT_ALLOWED`, and `fieldErrors` holds exactly one entry at `/odMatrix/{i}/vehicleClass` with field code `OD_BUS_NOT_ALLOWED` for each `bus` cell i
+- with at least one additional defect, the top-level code is `VALIDATION_ERROR`, and `fieldErrors` holds an entry for each `bus` cell and an entry for each additional defect at its path
+- `retryable` equals `ERROR_CODE_TABLE[code].retryable`
+- the bus count stays at or below `MAX_FIELD_ERRORS` minus the additional defects, so no truncation hides an entry
+
+The test also calls `top_level_code` directly on generated issue lists, including semantic issue lists, and checks the three rules of its docstring.
+
+Targets `top_level_code`, `load_request` and `to_build_failure` through `run_build`.
+
+**Validates: Requirements 11.3, 11.15, 11.16**
+
+### Property 17: A `demandRevisionId` exists exactly when persistence started, and then it is never left unmarked
+
+*For any* request from `valid_demand_cases()` and any one injected failure point, drawn from the schema layer, the preconditions, semantics, the trip cap, a fake tool timeout or exit, the outcome gate, manifest validation, each of the five uploads, the transaction, a `SIGTERM` after the ID is assigned, and a Demand_Build already marked `FAILED` by `demand-build-failure`, running `run_build` with in-memory fakes and a recording `IdSource` gives the following:
+
+- for a failure point before persistence, the `IdSource` was never called, the Error_Envelope and the Demand_Build `failure` hold no `demandRevisionId`, no `DEMAND#` item exists, and no object exists under `projects/*/demand/`
+- for a failure point in persistence, the `IdSource` was called exactly once and before the first `put_if_absent` on `Blobs`, the ID starts with `demand-`, and a `DEMAND#<id>` item exists with `status` `FAILED`, no `GSI1` keys, and the failure code of the Demand_Build
+- without a failure, the `READY` Demand_Pointer's manifest records the request's `networkRevisionId` and `zoneSetRevisionId`
+
+Targets `run_build` and `persist`.
+
+**Validates: Requirements 1.9, 10.5, 10.6**
+
 ## Error Handling
 
 ### Codes raised by the builder
 
 All codes are members of `ERROR_CODES`. HTTP status and `retryable` come from `ERROR_CODE_TABLE`. The builder never overrides them (data-contracts RF-15).
 
-| Stage | Condition | Code | Retryable | Demand_Pointer |
-|---|---|---|---|---|
-| schema | contract failure | `VALIDATION_ERROR`, `UNSUPPORTED_SCHEMA_VERSION` | no | none |
-| schema | only `bus` cells are wrong | `OD_BUS_NOT_ALLOWED` (SD-7) | no | none |
-| preconditions | zone set missing or not READY | `ZONE_SET_NOT_READY` | no | none |
-| preconditions | zone set on another network | `ZONE_SET_NETWORK_MISMATCH` | no | none |
-| preconditions | area not READY or on another network | `NETWORK_NOT_READY` | yes | none |
-| preconditions | zone set artifact checksum or TAZ/GeoJSON mismatch | `ZONE_SET_CHECKSUM_MISMATCH` | no | none |
-| preconditions | network artifact checksum | `NETWORK_CHECKSUM_MISMATCH` | no | none |
-| semantics | checks 1 to 13 | the check's code | no | none |
-| semantics | check 14 | `DEMAND_TRIP_CAP_EXCEEDED`, `details.totalTrips` | no | none |
-| generation | Σ trips = 0 or `routedTrips` = 0 | `DEMAND_EMPTY` | no | none |
-| generation | deadline reached, or `SIGTERM` | `DEMAND_BUILD_TIMEOUT` | yes | none (5.4) |
-| generation | tool exit ≠ 0, or unparsable SUMO version | `DEMAND_TOOL_FAILED`, `details.tool` | no | none |
-| generation | network unreadable by `sumolib` | `NETWORK_PARSE_FAILED` | no | none |
-| outcome | threshold | `DEMAND_UNROUTABLE_THRESHOLD`, `details.totalTrips`, `details.byVehicleClass` | no | none |
-| persistence | upload or transaction failure | `DEMAND_PERSIST_FAILED` | yes | `FAILED` (10.5) |
-| any | unexpected exception, invalid manifest, bad `INPUT_KEY` | `INTERNAL_ERROR` | no | `FAILED` only if an ID was assigned |
+| Stage | Condition | Code | HTTP | Retryable | Demand_Pointer |
+|---|---|---|---|---|---|
+| schema | contract failure | `VALIDATION_ERROR`, `UNSUPPORTED_SCHEMA_VERSION` | 400 | no | none |
+| schema | every field error is a `bus` cell | `OD_BUS_NOT_ALLOWED` (11.15, SD-7) | 400 | no | none |
+| schema | `bus` cells plus another defect | `VALIDATION_ERROR`, every entry kept (11.16) | 400 | no | none |
+| preconditions | zone set missing or not READY | `ZONE_SET_NOT_READY` | 409 | no | none |
+| preconditions | zone set on another network | `ZONE_SET_NETWORK_MISMATCH` | 409 | no | none |
+| preconditions | area not READY or on another network | `NETWORK_NOT_READY` | 409 | yes | none |
+| preconditions | zone set artifact checksum or TAZ/GeoJSON mismatch | `ZONE_SET_CHECKSUM_MISMATCH` | 500 | no | none |
+| preconditions | network artifact checksum | `NETWORK_CHECKSUM_MISMATCH` | 500 | no | none |
+| semantics | checks 1 to 13 | the check's code (`VALIDATION_ERROR` or a Requirement 11 code) | 400 | no | none |
+| semantics | check 14 | `DEMAND_TRIP_CAP_EXCEEDED`, `details.totalTrips` | 400 | no | none |
+| generation | Σ trips = 0 or `routedTrips` = 0 | `DEMAND_EMPTY` | 422 | no | none |
+| generation | deadline reached, or `SIGTERM` before persistence | `DEMAND_BUILD_TIMEOUT` | 504 | yes | none (5.4) |
+| generation | tool exit ≠ 0, or unparsable SUMO version | `DEMAND_TOOL_FAILED`, `details.tool` | 500 | no | none |
+| generation | network unreadable by `sumolib` | `NETWORK_PARSE_FAILED` | 500 | no | none |
+| outcome | threshold | `DEMAND_UNROUTABLE_THRESHOLD`, `details.totalTrips`, `details.byVehicleClass` | 422 | no | none |
+| persistence | upload or transaction failure | `DEMAND_PERSIST_FAILED` | 503 | yes | `FAILED` (10.5) |
+| persistence | `SIGTERM` after the ID is assigned | `DEMAND_BUILD_TIMEOUT` | 504 | yes | `FAILED` (10.5) |
+| persistence | Demand_Build already `FAILED` by `demand-build-failure` | the Demand_Build's code | — | — | `FAILED` (10.5) |
+| any | unexpected exception, bad `INPUT_KEY` | `INTERNAL_ERROR` | 500 | no | `FAILED` only if an ID was assigned (10.5, 10.6) |
+| persistence | invalid manifest | `INTERNAL_ERROR` | 500 | no | `FAILED` (10.5) |
+
+The HTTP and retryable columns restate the data-contracts `ERROR_CODE_TABLE`. The builder reads them from `simtj_contracts.ERROR_CODE_TABLE` at runtime, and a unit test fails if this table and the contract disagree. Every row marked "none" happens before the `demandRevisionId` exists, so its Error_Envelope carries no `demandRevisionId` (10.6).
 
 Messages come from a fixed catalogue in `errors.py`, so the message for `DEMAND_TOOL_FAILED` names the tool and nothing else (5.5). Tool stdout, stderr and log files stay in the working directory, which is deleted. The Demand_Build `failure` holds `{ code, message, retryable, details? }`. A synchronous caller, such as the CLI, gets the same data as an `ErrorEnvelope` with `correlationId` (10.1).
 
@@ -975,7 +1037,11 @@ The first implementation PR records the measured per-build time, the total wall 
 
 Each requirement gets the `testing.md` minimum: one happy path, one invalid input asserting the documented code, and one fixture-based boundary test. These include:
 
-- **Demand draft fixtures** (`packages/contracts/fixtures/demand-drafts/*`). The schema layer gives the `schema` expectation, and the full builder path gives the `builder` expectation, including the SD-7 promotion for `od-bus` and the SD-8 path for `slice-count-mismatch`.
+- **Demand draft fixtures** (`packages/contracts/fixtures/demand-drafts/*`). The schema layer gives the `schema` expectation, and the full builder path gives the `builder` expectation, including `OD_BUS_NOT_ALLOWED` at the top level for `od-bus` (11.15) and the `/timeProfile/sliceShares` path for `slice-count-mismatch` (11.14). Until the fixture's `builder` field carries the bus code (X-01), the test asserts the builder result for `od-bus` directly.
+- **Time_Profile amendments.** `startSeconds` 25,230 and `sliceSeconds` 450 (eight slices of a 3,600 s window) each give `VALIDATION_ERROR` at `/timeProfile` (11.13). Four shares for three slices give `/timeProfile/sliceShares` (11.14), and a `sliceSeconds` that does not divide the window gives `/timeProfile` (11.9).
+- **`bus` mixes.** Two `bus` cells give `OD_BUS_NOT_ALLOWED` with two entries (11.15). One `bus` cell and a negative `vehiclesPerHour` give `VALIDATION_ERROR` with both entries (11.16). One `bus` cell and an unknown Zone give `OD_BUS_NOT_ALLOWED`, with a read log holding only `INPUT_KEY` (SD-7, 1.1).
+- **No ID before persistence** (10.6). A `ZONE_SET_NOT_READY` failure returns an Error_Envelope without `demandRevisionId`, and the store holds no `DEMAND#` item.
+- **`ProjectItemsPK`.** Each item builder in `aws_store.py` sets it, and each Demand_Build transition keeps it (Data Models).
 - **Bounds.** `seed` −1, 0, 2,147,483,647 and 2,147,483,648. Window 3,599, 3,600, 7,200 and 10,800. Σ trips at `maxDemandTrips` and one more (5.1, with `RecordingToolRunner` asserting zero calls). Cell count at zones² × classes and one more (5.3).
 - **Preconditions** on the in-memory store: `NETWORK_NOT_READY`, `ZONE_SET_NOT_READY` (absent and foreign), `ZONE_SET_NETWORK_MISMATCH`, `ZONE_SET_CHECKSUM_MISMATCH` and `NETWORK_CHECKSUM_MISMATCH`. Each asserts that no `demand/` object exists and, for 1.1, that the read log holds only `INPUT_KEY`.
 - **Tools.**
@@ -1028,15 +1094,17 @@ Anything not run, such as the cloud integration tests, is listed with its blocke
 
 | ID | Owner | Gap | Proposed resolution |
 |---|---|---|---|
-| X-01 | `data-contracts` | No `DemandPointer` contract (geospatial-persistence X-03 assigns it to this spec). No contract for `od-inputs.json`, which TypeScript reads through the `odInputs` artifact route. `DemandBuild.failure.details.byVehicleClass` has no fixed shape (DC-10). There is no demand draft case for SD-2. | Add `DemandPointer` as in Data Models, and `DemandOdInputs { schemaVersion, trafficInputs, odMatrix, timeProfile }`. Fix `details` as `{ totalTrips?: int, byVehicleClass?: PerClassCounts<{ requestedTrips, routedTrips, unroutableTrips }>, tool? }`. Add a `slice-not-minute-aligned` draft case. |
+| X-01 | `data-contracts` | No `DemandPointer` contract (geospatial-persistence X-03 assigns it to this spec). No contract for `od-inputs.json`, which TypeScript reads through the `odInputs` artifact route. `DemandBuild.failure.details.byVehicleClass` has no fixed shape (DC-10). There is no demand draft case for 11.13 (SD-2). **New (2026-10-31):** the `od-bus` case says the builder layer is "not reached", but 11.15 makes the builder return top-level `OD_BUS_NOT_ALLOWED`. There is no case for 11.16. | Add `DemandPointer` as in Data Models, and `DemandOdInputs { schemaVersion, trafficInputs, odMatrix, timeProfile }`. Fix `details` as `{ totalTrips?: int, byVehicleClass?: PerClassCounts<{ requestedTrips, routedTrips, unroutableTrips }>, tool? }`. Add a `slice-not-minute-aligned` draft case. Set `od-bus` `builder` to `OD_BUS_NOT_ALLOWED` at `/odMatrix/0/vehicleClass`, and add an `od-bus-mixed` case (a `bus` cell plus a negative `vehiclesPerHour`) with builder `VALIDATION_ERROR` and both paths. `2d-editor` asserts the same fixture. |
 | X-02 | `infrastructure-security` (IR-010 amendment) | The `demand-build` task role lacks `s3:DeleteObject` on `demand` for cleanup (6.5). The task definition environment names are not fixed. The DemandBuild machine does not check the container exit code. | Add `DeleteObject` → `projects/*/demand/*` for the `demand-build` task. Set `ARTIFACT_BUCKET`, `PROJECTS_TABLE`, `LIMITS_PARAMETER_PREFIX`. Add a Choice on `$.Containers[0].ExitCode` ≠ 0 → `demand-build-failure`. `Query` on projects is no longer needed (SD-5). |
 | X-03 | `geospatial-persistence` / `infrastructure-security` (IR-011) | The Orphan_Sweeper does not cover `projects/*/demand/*`, so objects left by a failed cleanup are never removed. | Sweep `demand/` objects that no Demand_Pointer references and that are older than the task timeout plus 300 s. Add `DeleteObject` on `demand` to `orphan-sweeper`. |
 | X-04 | `simulation-lifecycle` (infra G-02) | The image needs the `build-demand` entrypoint → `python -m simtj_demand.task`, plus `simtj_demand` and `simtj_contracts`, and a SUMO version equal to the CI `eclipse-sumo` pin. Runs must load `vtypes.add.xml` before `routes.rou.xml` (SD-12). Candidate checks call `check_route_file`. | `simulation-agent` adds the entrypoint and the run-time load order. |
 | X-05 | `data-contracts` (optional) | The fixed tool options (SD-11) are visible only through `generator.version`. | Optionally add `assumptions.toolOptions` (a bounded string list). |
-| X-06 | `geospatial-persistence` | The `fixtures/zona-rio/SHA256SUMS` rule covers every file except `zones/`. `demand/` has its own `CHECKSUMS`. The Projects_Table layout lacks the `DEMANDFP#` claim item, and does not state that `FAILED` Demand_Pointers carry no `GSI1` keys. | Exclude `demand/` from `SHA256SUMS`. Add both rows to the item table (same owner, `geo-agent`). |
+| X-06 | `geospatial-persistence` | The `fixtures/zona-rio/SHA256SUMS` rule covers every file except `zones/`. `demand/` has its own `CHECKSUMS`. The Projects_Table layout lacks the `DEMANDFP#` claim item, and does not state that `FAILED` Demand_Pointers carry no `GSI1` keys. | Exclude `demand/` from `SHA256SUMS`. Add both rows to the item table (same owner, `geo-agent`), with `ProjectItemsPK` on the claim item so the GP-20 cascade lists it through `ProjectItemsIndex` as well as the base partition. |
 | X-07 | `repo-scaffold` / `infra-agent` (root manifests) | Hypothesis profiles have no `deadline=None`. There is no registered `sumo` pytest marker. `packages/demand` needs the runtime dependencies `sumolib`, `boto3` and `python-ulid` and a relock. | One serialized root-manifest PR: `deadline=None` in both profiles, a `markers = ["sumo: runs od2trips/duarouter"]` entry, and an optional parallel CI job for `-m sumo`. |
-| X-08 | `2d-editor` | `validateDemandDraft` must reject slice boundaries that are not whole minutes (SD-2), or the editor will accept drafts that the builder rejects. | Adopt the X-01 draft case. |
-| X-09 | Requirements text | 5.4 ("write no Demand_Pointer") and 10.5 ("record a FAILED pointer") are reconciled by SD-4. 11.9 names `/timeProfile` for a share-count mismatch (SD-8). 11.3 needs the SD-7 promotion rule. SD-2 adds a rejection rule. 7.3's "mark volumes as observed" has no field in the contract, so any such field is rejected at its own path, and `/synthetic` applies only to `synthetic`. | One-line amendments made by the orchestrator. |
+| X-08 | `2d-editor` | `validateDemandDraft` must reject slice boundaries that are not whole minutes (SD-2), or the editor will accept drafts that the builder rejects. | **Resolved (2026-10-31):** `2d-editor` ED-13 adopts the rule. The fixture case is tracked in X-01. |
+| X-09 | Requirements text | 5.4 ("write no Demand_Pointer") and 10.5 ("record a FAILED pointer") are reconciled by SD-4. 11.9 names `/timeProfile` for a share-count mismatch (SD-8). 11.3 needs the SD-7 promotion rule. SD-2 adds a rejection rule. 7.3's "mark volumes as observed" has no field in the contract, so any such field is rejected at its own path, and `/synthetic` applies only to `synthetic`. | **Resolved (2026-10-31)** for SD-2, SD-4, SD-7 and SD-8 by A-10 to A-13 (1.9, 10.6, 11.3, 11.13 to 11.16). The 7.3 note stays a design reading and needs no amendment. |
+| X-10 | `geospatial-persistence` (its X-10, X-16) | Demand_Pointer keys (GP-4), Demand_Build status guards (GP-7), the `zone-sets/` prefix and `ProjectItemsPK` on every project-owned item. | **Adopted (2026-10-31)** in Data Models and "Orchestrator and persistence". |
+| X-11 | `geospatial-persistence` / `infrastructure-security` (project deletion, Requirement 29) | A demand build that is running while its project is deleted can publish a Demand_Pointer, claim item and five objects after the Project_Deletion_Worker has listed the project, so they outlive the deletion. The builder does not read `Project.deleting`. | Add a `ConditionCheck` on `PROJECT#<projectId>` / `META` with `attribute_not_exists(deleting) OR deleting <> true` to `transact_publish` (like simulation-lifecycle X-18/X-19), which needs `dynamodb:ConditionCheckItem` for the `demand-build` task role. A failed check is treated like "anything else" after cleanup, except that no `FAILED` pointer is written. Alternatively, the deletion worker cancels running Demand_Builds first. Needs a ruling. |
 
 ## Risks and Mitigations
 
@@ -1047,7 +1115,7 @@ Anything not run, such as the cloud integration tests, is listed with its blocke
 | R-B | The `eclipse-sumo` wheel used in CI and the SUMO build in the ARM64 image differ in version or behavior, so CI checksums do not predict production checksums. | `sumoVersion` is part of the Input_Fingerprint and the manifest. X-04 pins both to one version. The fixture rebuild test runs in the image build job too, once `simulation-agent` adds that job. |
 | R-C | SUMO's routing differs between x86_64 (CI) and ARM64 (Fargate), because of floating-point edge costs, even at one version. | Checksums are compared only between builds on the same architecture. The fixture rebuild in the ARM64 image job (R-B) measures whether `CHECKSUMS` hold across architectures. If not, the fixture records the architecture it was built on, and gate G2 is claimed only for that architecture. |
 | R-D | `--precision 2` rounds a departure up to the slice end, which breaks Property 5. | `--spread.uniform` keeps spacing ≥ 0.003 s under the default limits. Property 5 detects it. The fix is a higher precision and a generator version bump, never a repair inside the canonicalizer. |
-| R-E | SD-2 rejects Time_Profiles that the requirements allow. | Only sub-minute boundaries are affected, and A-07's 15-minute slices are not. The Amitran fallback (SD-1) removes the rule if the user prefers it. |
+| R-E | SD-2 rejects Time_Profiles with sub-minute boundaries. | Now required by 11.13 (A-10). Only sub-minute boundaries are affected, and A-07's 15-minute slices are not. |
 | R-F | A builder crash with exit code ≠ 0 is not seen by `runTask.sync`, so a Demand_Build stays `BUILDING`. | The builder writes terminal statuses itself. X-02 adds an exit-code Choice. An alarm watches `BUILDING` age. |
 | R-G | Through_Traffic between two Surrounding_Zones with gateways on the same side of a small study area is often unroutable, and that pushes builds over `maxUnroutableFraction`. | Per-class counts and IDs in `failure.details` let the Scenario Admin fix the gateway links. The threshold default (0.02) is a hypothesis that is measured on the fixture. |
 | R-H | Two builds with the same fingerprint race, and the loser's uploads are stranded if its cleanup also fails. | The claim item makes publishing exclusive (SD-5, Property 11). Stranded objects are logged and swept (X-03). |

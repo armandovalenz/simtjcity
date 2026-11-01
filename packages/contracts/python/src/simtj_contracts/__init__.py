@@ -5,4 +5,6 @@ here, so callers cannot reach a model without its refinements. Contract families
 added to ``__all__`` as they land.
 """
 
-__all__: list[str] = []
+from simtj_contracts.models import ErrorEnvelope, FieldError
+
+__all__: list[str] = ["ErrorEnvelope", "FieldError"]

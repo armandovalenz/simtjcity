@@ -6,9 +6,7 @@ the pure checks in ``refinements.py`` and hands every issue to ``raise_refinemen
 Classes without refinements are re-exported unchanged. ``CONTRACT_MODELS`` maps each
 registered Contract name to its public class for ``parse_contract``.
 
-The pattern, as the first generated Contract (``ErrorEnvelope``, task 4.3) will use it::
-
-    from simtj_contracts._generated import models as _gen
+The pattern, as ``ErrorEnvelope`` below uses it::
 
     class ErrorEnvelope(_gen.ErrorEnvelope):
         @model_validator(mode="after")
@@ -24,11 +22,14 @@ The pattern, as the first generated Contract (``ErrorEnvelope``, task 4.3) will 
 
 from collections.abc import Mapping, Sequence
 from types import MappingProxyType
+from typing import Self
 
-from pydantic import ValidationError
+from pydantic import ValidationError, model_validator
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
+from simtj_contracts import refinements
 from simtj_contracts._base import ContractModel
+from simtj_contracts._generated import models as _gen
 from simtj_contracts.refinements import RefinementIssue
 from simtj_contracts.validation import REFINEMENT_ERROR_TYPE, field_error_message
 
@@ -59,5 +60,35 @@ def raise_refinement_issues(title: str, issues: Sequence[RefinementIssue]) -> No
     raise ValidationError.from_exception_data(title, line_errors)
 
 
-# Registered Contract name -> public model. Filled as contract families land (task 4.3 on).
-CONTRACT_MODELS: Mapping[str, type[ContractModel]] = MappingProxyType({})
+# ---------------------------------------------------------------------------
+# Errors (Requirement 6)
+# ---------------------------------------------------------------------------
+
+# No refinements: re-exported unchanged.
+FieldError = _gen.FieldError
+
+
+class ErrorEnvelope(_gen.ErrorEnvelope):
+    """``ErrorEnvelope`` with RF-15: ``retryable`` equals the error code table (6.3)."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__, refinements.check_retryable(self.code, self.retryable)
+        )
+        return self
+
+
+# Registered Contract name -> public model, same names as TS ``CONTRACTS``.
+CONTRACT_MODELS: Mapping[str, type[ContractModel]] = MappingProxyType(
+    {
+        "ErrorEnvelope": ErrorEnvelope,
+    }
+)
+
+__all__: Sequence[str] = (
+    "CONTRACT_MODELS",
+    "ErrorEnvelope",
+    "FieldError",
+    "raise_refinement_issues",
+)

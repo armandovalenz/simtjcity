@@ -103,19 +103,19 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - `ErrorEnvelope` fixtures: valid envelopes including `project-has-active-runs.json` and `project-deletion-failed.json`; invalid envelopes with `stack`, `cause`, `exception`, a `retryable` mismatch for each of the two deletion codes, an over-long `message` and too many `fieldErrors`.
     - _Requirements: 6.5, 6.10, 17.2, 17.3, 17.4, 18.6_
 
-- [ ] 4. Generation pipeline
-  - [~] 4.1 Implement `tools/json-schema.ts`
+- [x] 4. Generation pipeline
+  - [x] 4.1 Implement `tools/json-schema.ts`
     - `z.toJSONSchema` with target `draft-2020-12`: one `schema/<Name>.schema.json` per registered Contract and `schema/_bundle.schema.json` with every Contract under `$defs`. Emit `discriminator: { propertyName }` on the operation, `RunEvent` and disclosure unions; strip `format: date-time` from timestamps.
     - Sorted keys, LF endings, trailing newline, no timestamps.
     - Fail with `GEN-SCHEMA <Contract>`, `GEN-BOUND <schema path>: <reason> (Requirement 20.2)` when a `maxLength`, `maxItems`, `maximum` or `exclusiveMaximum` lacks a matching `x-simtj-bound`, and `GEN-REGEX <schema path>: <construct>` for a non-portable pattern.
     - _Requirements: 16.1, 16.2, 16.3, 20.2, 20.3_
 
-  - [~] 4.2 Implement `tools/python-constants.ts` and `tools/bound-fixtures.ts`
+  - [x] 4.2 Implement `tools/python-constants.ts` and `tools/bound-fixtures.ts`
     - `_generated/constants.py`: every constant listed in design "Python constants generation", as literal `tuple` and `MappingProxyType` values in TS declaration order. Python modules import these and never redefine them.
     - `invalid/<contract>/bound-<CONSTANT>.json` plus `.expected.json`: one per bound, each exceeding the bound by exactly one element or character with no other defect. Skip the constants that bound no field (`MIN_SIGNAL_CYCLE_SECONDS`, `MAX_SIGNAL_CYCLE_SECONDS`, `PROJECT_DELETION_RECORD_RETENTION_SECONDS`).
     - _Requirements: 20.1, 20.4, 20.5, 20.6, 20.8_
 
-  - [~] 4.3 Implement `tools/generate.ts` and run the first full build
+  - [x] 4.3 Implement `tools/generate.ts` and run the first full build
     - Fixed order: JSON Schema, Python constants, bound fixtures, Pydantic models (spawn `uv run --frozen datamodel-codegen` on `_bundle.schema.json` into `_generated/models.py`), then `uv run --frozen ruff format` on both generated Python files. Parity steps are added in task 16.
     - `--out <dir>` writes under `<dir>`. Every run writes to a temporary directory and moves files in only when every step succeeded. A missing `uv` or stale `uv.lock` exits 2 with `GEN-ENV: uv unavailable or lockfile out of date`, printing the command but no environment values.
     - If the pinned generator ignores the discriminator keyword, override the union aliases in `models.py` with `Annotated[Union[...], Field(discriminator="type")]` (R-02).
@@ -123,18 +123,18 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - Verify: running `build` twice leaves `git status --porcelain` empty, and `uv run ruff format --check .` and `uv run ruff check .` exit 0.
     - _Requirements: 16.1, 16.2, 16.4, 16.5_
 
-  - [~] 4.4 Write the adapter mapping and error table unit tests
+  - [x] 4.4 Write the adapter mapping and error table unit tests
     - TS and Python: a list of every native Zod issue code and Pydantic error type the pinned versions can emit, asserting none falls to `INVARIANT_VIOLATED` by accident.
     - The error code table rows for 6.3, 6.8 and 6.10 equal the criterion values, and `ERROR_CODES` contains both codes of 6.9. Field error messages never contain the rejected input.
     - _Requirements: 6.3, 6.6, 6.8, 6.9, 6.10_
 
-  - [~] 4.5 Write the schema-walk tests
+  - [x] 4.5 Write the schema-walk tests
     - Over `schema/*.schema.json`: draft 2020-12 declared; `additionalProperties: false` on every object node; `maxLength` on every string and `maxItems` on every array; every bound carries a matching `x-simtj-bound`; every pattern is portable; every property name is camelCase; no field named `x`, `y`, `sumoX`, `sumoY` or `*LocalXY`; `versionId` only inside `ScenarioVersion`; `correlationId` required on every Contract listed in 6.7.
     - Python: every generated model sets `extra="forbid"` and `populate_by_name=True` and aliases every snake_case attribute to its Wire_Name.
     - These tests walk whatever is registered, so they cover each family as it is added.
     - _Requirements: 1.2, 1.5, 2.7, 6.7, 16.3, 16.4, 19.3, 20.2, 20.3_
 
-- [~] 5. Checkpoint: pipeline end to end
+- [x] 5. Checkpoint: pipeline end to end
   - Run `pnpm --filter @simtj/contracts build` twice (then `git status --porcelain` is empty), `pnpm --filter @simtj/contracts test`, `uv run pytest packages/contracts/python`, `pnpm lint`, `pnpm typecheck` and `uv run ruff check .`. Ensure all pass, and ask the user if questions arise.
 
 - [ ] 6. Access control (Requirement 23)

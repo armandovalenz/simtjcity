@@ -12,7 +12,7 @@ import pytest
 from pydantic import Field, ValidationError, model_validator
 
 from simtj_contracts._base import ContractModel
-from simtj_contracts._constants_mirror import (
+from simtj_contracts._generated.constants import (
     ERROR_CODE_TABLE,
     FIELD_ERROR_MESSAGES,
     MAX_FIELD_ERRORS,
@@ -375,7 +375,7 @@ def test_field_error_messages_are_templates_and_never_echo_input() -> None:
         assert "SECRET" not in fe.message
         assert fe.message in FIELD_ERROR_MESSAGES.values()
     envelope = to_error_envelope(issues, CORRELATION_ID)
-    assert "SECRET" not in envelope["message"]
+    assert "SECRET" not in envelope.message
 
 
 # ---------------------------------------------------------------------------
@@ -388,7 +388,7 @@ def test_envelope_sets_retryable_from_the_table() -> None:
         code="VALIDATION_ERROR",
         field_errors=(FieldIssue("/name", "REQUIRED", "This field is required."),),
     )
-    assert to_error_envelope(issues, CORRELATION_ID) == {
+    assert to_wire(to_error_envelope(issues, CORRELATION_ID)) == {
         "code": "VALIDATION_ERROR",
         "message": "The request failed validation.",
         "correlationId": CORRELATION_ID,
@@ -397,7 +397,9 @@ def test_envelope_sets_retryable_from_the_table() -> None:
             {"path": "/name", "code": "REQUIRED", "message": "This field is required."}
         ],
     }
-    retryable = to_error_envelope(ContractIssues("PROJECT_DELETION_FAILED", ()), CORRELATION_ID)
+    retryable = to_wire(
+        to_error_envelope(ContractIssues("PROJECT_DELETION_FAILED", ()), CORRELATION_ID)
+    )
     assert retryable["retryable"] is True
     assert "fieldErrors" not in retryable
     assert retryable["message"] == "The request could not be completed."
@@ -406,7 +408,7 @@ def test_envelope_sets_retryable_from_the_table() -> None:
 @pytest.mark.parametrize("code", list(ERROR_CODE_TABLE))
 def test_envelope_retryable_equals_the_table_for_every_code(code: str) -> None:
     envelope = to_error_envelope(ContractIssues(code, ()), CORRELATION_ID)
-    assert envelope["retryable"] is ERROR_CODE_TABLE[code]["retryable"]
+    assert envelope.retryable is ERROR_CODE_TABLE[code]["retryable"]
 
 
 def test_envelope_keeps_field_errors_pointers_and_message_within_bounds() -> None:
@@ -418,15 +420,15 @@ def test_envelope_keeps_field_errors_pointers_and_message_within_bounds() -> Non
     envelope = to_error_envelope(
         ContractIssues("VALIDATION_ERROR", field_errors), CORRELATION_ID, "x" * 1_000
     )
-    assert len(envelope["fieldErrors"]) == MAX_FIELD_ERRORS
-    assert envelope["fieldErrors"][0]["path"] == f"/{'a' * 300}"
-    assert len(envelope["fieldErrors"][0]["path"]) <= MAX_JSON_POINTER_LENGTH
-    assert envelope["message"] == "x" * 500
+    assert len(envelope.field_errors) == MAX_FIELD_ERRORS
+    assert envelope.field_errors[0].path == f"/{'a' * 300}"
+    assert len(envelope.field_errors[0].path) <= MAX_JSON_POINTER_LENGTH
+    assert envelope.message == "x" * 500
 
 
 def test_envelope_message_counts_utf16_units_like_typescript() -> None:
     envelope = to_error_envelope(ContractIssues("VALIDATION_ERROR", ()), CORRELATION_ID, "😀" * 300)
-    assert envelope["message"] == "😀" * 250
+    assert envelope.message == "😀" * 250
 
 
 # ---------------------------------------------------------------------------

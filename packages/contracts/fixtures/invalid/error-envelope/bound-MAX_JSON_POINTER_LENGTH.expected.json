@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/fieldErrors/0/path"
+  ],
+  "fieldCodes": {
+    "/fieldErrors/0/path": "TOO_LONG"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

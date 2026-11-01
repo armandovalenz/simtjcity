@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 
-from simtj_contracts._constants_mirror import ERROR_CODES, FIELD_ERROR_ENTRY_CODES
+from simtj_contracts._generated.constants import ERROR_CODES, FIELD_ERROR_ENTRY_CODES
 from simtj_contracts.fixtures import FIXTURES_DIR
 from simtj_contracts.models import CONTRACT_MODELS
 from simtj_contracts.validation import load_json, parse_contract

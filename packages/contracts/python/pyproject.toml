@@ -26,3 +26,18 @@ enum-field-as-literal = "all"
 disable-timestamp = true
 target-python-version = "3.12"
 extra-fields = "forbid"
+# Set explicitly: 0.87.0 warns that its default formatters (black, isort) will change.
+# generate.js runs `ruff format` with the root configuration afterwards, so the built-in
+# formatter is enough and keeps black and isort out of the pipeline.
+formatters = ["builtin"]
+# The bundle has only `$defs`; without this a `Model(RootModel[Any])` is emitted for it.
+skip-root-model = true
+# Type aliases (`type X = Annotated[...]`) instead of RootModel classes. A RootModel does
+# not inherit ContractModel's config, so a nullable or reused constrained scalar would be
+# validated in lax mode ("35" accepted for an int), unlike Zod.
+collapse-root-models = true
+use-type-alias = true
+# An optional field without a default is `X | MISSING = MISSING`, not `X | None = None`,
+# so an explicit `null` is rejected as Zod rejects it for `.optional()`.
+use-missing-sentinel = true
+target-pydantic-version = "2.14"

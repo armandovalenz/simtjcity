@@ -8,8 +8,8 @@ Field error messages come from fixed templates per field code and never contain 
 rejected input.
 
 This is the one module of ``simtj_contracts`` allowed to call ``json.loads`` (R-11). Every
-other module parses JSON through ``load_json``. It imports no other ``simtj_contracts``
-module at load time, so any module can import it without a cycle.
+other module parses JSON through ``load_json``. At load time it imports only
+``_generated.constants``, which imports nothing, so any module can import it without a cycle.
 """
 
 import json
@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from pydantic import BaseModel, ValidationError
 
-from simtj_contracts._constants_mirror import (
+from simtj_contracts._generated.constants import (
     ERROR_CODE_TABLE,
     ERROR_CODES,
     FIELD_CODE_RULES,
@@ -36,6 +36,7 @@ from simtj_contracts._constants_mirror import (
 
 if TYPE_CHECKING:
     from simtj_contracts._base import ContractModel
+    from simtj_contracts.models import ErrorEnvelope
 
 # Pydantic error type of a refinement (RF-nn) issue raised by a public model in
 # ``models.py``. Its ``ctx`` carries ``field_code`` and optional ``top_code``; ``loc`` is the
@@ -58,8 +59,8 @@ _ERROR_CODE_SET: Final = frozenset(ERROR_CODES)
 class FieldIssue:
     """One ``fieldErrors[]`` entry: an RFC 6901 JSON Pointer, a field code and a message.
 
-    This is the adapter's own value type. The ``FieldError`` Contract model is generated
-    from the schema (task 4.3); ``to_error_envelope`` emits the wire form of this entry.
+    This is the adapter's own value type. ``to_error_envelope`` turns each entry into the
+    ``FieldError`` Contract model.
     """
 
     path: str
@@ -194,7 +195,11 @@ def to_json_pointer(path: Sequence[str | int]) -> str:
 # ---------------------------------------------------------------------------
 
 # Pydantic error type -> schema issue code. Types not listed fall back to
-# INVARIANT_VIOLATED; task 4.4 asserts the list covers every type the pinned version emits.
+# INVARIANT_VIOLATED. ``test_adapter_mapping.py`` checks every type of the pinned
+# ``pydantic_core.core_schema.ErrorType`` is either listed here or on its allowlist of
+# intentional INVARIANT_VIOLATED types. Types of field kinds no Contract declares (dates,
+# UUID objects, URLs, decimals, bytes) are mapped the way Zod reports the same failure, so
+# a future field kind cannot fall to INVARIANT_VIOLATED by accident.
 _ERROR_TYPE_CODES: Final[Mapping[str, str]] = {
     "missing": "REQUIRED",
     "extra_forbidden": "UNDECLARED_PROPERTY",
@@ -206,6 +211,10 @@ _ERROR_TYPE_CODES: Final[Mapping[str, str]] = {
     "json_invalid": "INVALID_FORMAT",
     "string_too_long": "TOO_LONG",
     "string_too_short": "TOO_SHORT",
+    # Zod reports binary size limits (`z.file`, origin "file") as too_big/too_small.
+    "bytes_too_long": "TOO_LONG",
+    "bytes_too_short": "TOO_SHORT",
+    "url_too_long": "TOO_LONG",
     "too_long": "TOO_MANY_ITEMS",
     "too_short": "TOO_FEW_ITEMS",
     "greater_than": "OUT_OF_RANGE",
@@ -213,6 +222,48 @@ _ERROR_TYPE_CODES: Final[Mapping[str, str]] = {
     "less_than": "OUT_OF_RANGE",
     "less_than_equal": "OUT_OF_RANGE",
     "multiple_of": "OUT_OF_RANGE",
+    # Zod `z.int()` reports an integer beyond the safe range as too_big/too_small.
+    "int_parsing_size": "OUT_OF_RANGE",
+    # Zod `z.date().min()/.max()` reports too_small/too_big with origin "date".
+    **{
+        error_type: "OUT_OF_RANGE"
+        for error_type in (
+            "date_past",
+            "date_future",
+            "datetime_past",
+            "datetime_future",
+            "decimal_max_digits",
+            "decimal_max_places",
+            "decimal_whole_digits",
+        )
+    },
+    # Zod string formats (`z.iso.*`, `z.uuid`, `z.url`) report invalid_format.
+    **{
+        error_type: "INVALID_FORMAT"
+        for error_type in (
+            "string_not_ascii",
+            "bytes_invalid_encoding",
+            "date_parsing",
+            "date_from_datetime_parsing",
+            "date_from_datetime_inexact",
+            "time_parsing",
+            "datetime_parsing",
+            "datetime_object_invalid",
+            "datetime_from_date_parsing",
+            "timezone_naive",
+            "timezone_aware",
+            "timezone_offset",
+            "time_delta_parsing",
+            "url_parsing",
+            "url_syntax_violation",
+            "url_scheme",
+            "uuid_parsing",
+            "uuid_version",
+            "decimal_parsing",
+            "fraction_parsing",
+            "complex_str_parsing",
+        )
+    },
     # Zod reports a non-finite number as invalid_type.
     "finite_number": "INVALID_TYPE",
     **{
@@ -240,6 +291,26 @@ _ERROR_TYPE_CODES: Final[Mapping[str, str]] = {
             "none_required",
             "is_instance_of",
             "json_type",
+            # A mapping key that is not a string; JSON object keys always are.
+            "invalid_key",
+            "bytes_type",
+            "callable_type",
+            "complex_type",
+            "counter_type",
+            "dataclass_exact_type",
+            "date_type",
+            "datetime_type",
+            "decimal_type",
+            "deque_type",
+            "fraction_type",
+            "frozen_dict_type",
+            "is_subclass_of",
+            "named_tuple_type",
+            "ordered_dict_type",
+            "time_delta_type",
+            "time_type",
+            "url_type",
+            "uuid_type",
         )
     },
 }
@@ -461,16 +532,18 @@ def _clamp_pointer(pointer: str) -> str:
 
 def to_error_envelope(
     issues: ContractIssues, correlation_id: str, message: str | None = None
-) -> dict[str, Any]:
-    """Wire form of an ``ErrorEnvelope`` for ``issues``; mirrors TS ``toErrorEnvelope``.
+) -> "ErrorEnvelope":
+    """The ``ErrorEnvelope`` model for ``issues``; mirrors TS ``toErrorEnvelope``.
 
     ``retryable`` comes from the error code table, so a handler cannot set it wrongly (6.3).
     Field errors are capped at ``MAX_FIELD_ERRORS`` and the message and pointers are kept
-    within their bounds, so the result satisfies the ``ErrorEnvelope`` Contract.
-
-    Returns the wire ``dict`` until the generated ``ErrorEnvelope`` model exists (task 4.3),
-    which then validates this dict and becomes the return type.
+    within their bounds, so the envelope always satisfies the Contract. The result is
+    validated by the public model, so a malformed ``correlation_id`` raises
+    ``ValidationError``. ``to_wire`` gives the wire form.
     """
+    # Imported here: models.py imports this module.
+    from simtj_contracts.models import ErrorEnvelope
+
     field_errors = [
         {"path": _clamp_pointer(fe.path), "code": fe.code, "message": fe.message}
         for fe in issues.field_errors[:MAX_FIELD_ERRORS]
@@ -485,7 +558,7 @@ def to_error_envelope(
     }
     if field_errors:
         envelope["fieldErrors"] = field_errors
-    return envelope
+    return ErrorEnvelope.model_validate(envelope)
 
 
 __all__: Sequence[str] = (

@@ -143,20 +143,22 @@ export const FIELD_ERROR_MESSAGES: Readonly<
   UNSUPPORTED_SCHEMA_VERSION: 'This schemaVersion is not supported by this reader.',
 });
 
-const GENERIC_FIELD_MESSAGE = 'This value is not valid.';
+/** `fieldErrors[].message` for a code with no template. */
+export const GENERIC_FIELD_MESSAGE = 'This value is not valid.';
 
 function fieldErrorMessage(code: FieldErrorEntryCode): string {
   return (FIELD_ERROR_MESSAGES as Readonly<Record<string, string>>)[code] ?? GENERIC_FIELD_MESSAGE;
 }
 
 /** Default `ErrorEnvelope.message` per top-level code, when the caller gives none. */
-const TOP_LEVEL_MESSAGES: Partial<Record<ErrorCode, string>> = {
+export const TOP_LEVEL_MESSAGES: Readonly<Partial<Record<ErrorCode, string>>> = Object.freeze({
   VALIDATION_ERROR: 'The request failed validation.',
   UNSUPPORTED_SCHEMA_VERSION: 'The document schemaVersion is not supported.',
   CONFLICTING_OPERATIONS: 'The patch set contains conflicting operations.',
-};
+});
 
-const GENERIC_TOP_LEVEL_MESSAGE = 'The request could not be completed.';
+/** `ErrorEnvelope.message` for a top-level code with no default message. */
+export const GENERIC_TOP_LEVEL_MESSAGE = 'The request could not be completed.';
 
 // ---------------------------------------------------------------------------
 // Native issue mapping
@@ -185,6 +187,8 @@ function isErrorCode(value: unknown): value is ErrorCode {
 function sizeCode(origin: string, direction: 'big' | 'small'): SchemaIssueCode {
   switch (origin) {
     case 'string':
+    case 'file':
+      // A file size limit maps like Pydantic's bytes_too_long / bytes_too_short.
       return direction === 'big' ? 'TOO_LONG' : 'TOO_SHORT';
     case 'array':
     case 'set':

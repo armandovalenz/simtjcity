@@ -12,7 +12,7 @@ they land.
 
 from dataclasses import dataclass
 
-from simtj_contracts._constants_mirror import ERROR_CODE_TABLE
+from simtj_contracts._generated.constants import ERROR_CODE_TABLE
 
 type IssuePath = tuple[str | int, ...]
 

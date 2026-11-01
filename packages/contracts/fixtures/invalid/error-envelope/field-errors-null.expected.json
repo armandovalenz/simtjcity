@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/fieldErrors"
+  ],
+  "fieldCodes": {
+    "/fieldErrors": "INVALID_TYPE"
+  },
+  "criteria": [
+    "6.1"
+  ],
+  "refinements": []
+}

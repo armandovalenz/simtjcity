@@ -25,6 +25,7 @@ export * from './access/member-view.js';
 export * from './project/project.js';
 export * from './project/study-area.js';
 export * from './network/network-revision.js';
+export * from './network/reference-checker.js';
 export * from './demand/zones.js';
 export * from './demand/demand-inputs.js';
 export * from './demand/demand-builds.js';

@@ -56,6 +56,10 @@ from simtj_contracts.operation_target import (
     merge_candidate_operations,
     operation_target_key,
 )
+from simtj_contracts.reference_checker import (
+    ReferenceError,
+    check_patch_set_references,
+)
 
 __all__: list[str] = [
     "AUTHZ_REASON_ERROR_CODE",
@@ -85,6 +89,7 @@ __all__: list[str] = [
     "ProjectMemberListResponse",
     "ProjectMemberView",
     "ProjectMembership",
+    "ReferenceError",
     "StudyArea",
     "Scenario",
     "ScenarioVersion",
@@ -96,6 +101,7 @@ __all__: list[str] = [
     "ZoneSetManifest",
     "VersionPatchSetError",
     "authorize",
+    "check_patch_set_references",
     "check_version_matches_patch_set",
     "is_project_deleting",
     "merge_candidate_operations",

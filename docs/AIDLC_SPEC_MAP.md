@@ -31,7 +31,7 @@ and phase status.
 | Inception | Requirements | **Approved** by the user on 2026-10-31: all 14 specs, including the D-14 traffic demand re-review of 8 specs. Open items below |
 | Inception | Units of work + order | Done (this file) |
 | Construction | Design | **Done** for all 14 specs (2026-10-31, commit `041aad4`). The post-design amendment pass (G1–G8 below) changed requirements after the designs, so each `design.md` gets a refresh before its tasks phase |
-| Construction | Tasks | `repo-scaffold` done. The other 13 specs follow in wave order |
+| Construction | Tasks | **Done** for all 14 specs (2026-10-31). Every design was refreshed against the G1–G8 amendments before its tasks were written. Cross-spec follow-ups below are still to apply |
 | Operations | Deploy / monitor | Not started |
 
 ## Units of work and waves
@@ -118,6 +118,29 @@ Amendment-pass rulings, same date:
 - AgentCore runtime names are `simtj_<env>_planning` and `simtj_<env>_evaluation`, because the CreateAgentRuntime API forbids hyphens. Every other resource keeps the `simtj-<env>-` prefix.
 - The Report_Panel sits beside the Displayed_Comparison, which can be a Comparison_Table or the "Not compared" state.
 - New names kept: `REALTIME_HOST_START_FAILED`, `realtime.runState`. Demand error HTTP statuses follow the `data-contracts` `ERROR_CODE_TABLE`. `2d-editor` imports `operationTargetKey` from `packages/contracts` and keeps no local copy.
+
+## Cross-spec follow-ups from the tasks pass (2026-10-31)
+
+Rulings made while refreshing designs and writing tasks. The owning specs'
+requirements, designs and tasks already assume them; the specs listed under
+"Still to amend" do not yet say them and need one targeted update each.
+
+Rulings (already applied where the spec was refreshed after the ruling):
+
+- **ProjectItemsIndex.** Sparse GSI on both tables, attribute `ProjectItemsPK = PROJECTITEMS#<projectId>`, no sort key. Every project-owned item carries it; the Project_Deletion_Record and Idempotency_Records do not. The Simulations_Table index projects `status` so the active-run check reads it from the index.
+- **Deleting projects.** Every access check treats `deleting = true` as not found (404). Every writer that publishes into a project adds a TransactWrite ConditionCheck that the Project item has no `deleting = true`. A writer whose ConditionCheck fails after it wrote an S3 object deletes only that object (self-cleanup).
+- **Package direction.** `@simtj/scenario-engine` → `@simtj/geospatial` → `@simtj/contracts`; `@simtj/geospatial` never imports `@simtj/scenario-engine`.
+- **Names.** IoT authorizer `simtj-<env>-authorizer`; AgentCore runtimes `simtj_<env>_planning` / `simtj_<env>_evaluation`; request IDs `req-`.
+- **Realtime host.** `features/realtime` exports `createRealtimeController` returning `{ start(target?), stop() }` and the `RunStateSnapshot` schema for `realtime.runState`.
+
+Still to amend:
+
+| Spec | Change |
+|---|---|
+| infrastructure-security | 9.12: Simulations_Table `ProjectItemsIndex` projects `status` (INCLUDE). `approval` role reads Source_Version item, `interventions.json` and `PROPOSAL#*`. `dynamodb:ConditionCheckItem` on Projects_Table for demand-build, comparison, planning-worker and evaluation-worker. `s3:DeleteObject` on each writer's own key pattern only (comparison result, `ai/*/result.json`, `ai/evaluations/*/report.json`). IR-014: `Query` on `projects/index/GSI1` for the comparison list, env `PROJECT_ITEMS_PK_ATTRIBUTE` |
+| data-contracts | Demand draft fixture `od-bus` expects top-level `OD_BUS_NOT_ALLOWED` (synthetic-demand 11.15); add `od-bus-mixed` (11.16) |
+| 2d-editor | `validatePatchSet`: `INVALID_OPERATION_TARGET` for lone-edge `TWO_WAY` when `-E` exists and is not E's twin; `CONFLICTING_OPERATIONS` for `SET_SIGNAL_PHASE` on a junction at either end of a direction-changed edge |
+| web-shell-auth | `start(target?)` handle type; `RunStateSnapshotSchema` as the `realtime.runState` guard; catalog keys `realtime.openReplay`, `realtime.liveNotConnected`; `evaluation` namespace with the Report_Panel keys |
 
 ## Open items from the requirements pass
 

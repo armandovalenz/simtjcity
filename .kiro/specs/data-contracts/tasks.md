@@ -211,9 +211,10 @@ No task starts a watch process or a dev server. Every test command is single-sho
 
   - [ ] 8.4 Add the shared demand draft fixtures
     - `fixtures/demand-drafts/<case>/request.json`, `zone-set.json`, `expected.json` for every case in the design table, with the fixed builder-layer paths.
+    - `od-bus` builder layer is top-level `OD_BUS_NOT_ALLOWED` with field code `OD_BUS_NOT_ALLOWED` at `/odMatrix/0/vehicleClass` (schema layer unchanged); add `od-bus-mixed` (bus cell plus a negative `vehiclesPerHour`, `VALIDATION_ERROR` with both field errors at both layers) and `slice-not-minute-aligned` (schema accepted, builder `VALIDATION_ERROR` at `/timeProfile`).
     - `DEMAND_DRAFT_FIXTURES_DIR` in `demand/fixtures-path.ts` and in Python `fixtures.py`.
-    - TS and Python tests: every `ZoneSet` is accepted, and each request is accepted or rejected at the schema layer exactly as its `expected.json` states.
-    - _Requirements: 24.49, 24.50, 24.51, 24.52_
+    - TS and Python tests: every `ZoneSet` is accepted, and each request is accepted or rejected at the schema layer exactly as its `expected.json` states; every `expected.json` `builder` value matches one of the three design forms.
+    - _Requirements: 24.49, 24.50, 24.51, 24.52, 24.58, 24.59, 24.60_
 
   - [ ] 8.5 Write property test for zone kind rules
     - **Property 34: Zone kind rules**
@@ -465,9 +466,9 @@ No task starts a watch process or a dev server. Every test command is single-sho
 
   - [ ] 14.2 Write the fixture coverage tests
     - Every name in `CONTRACTS`, every `RunEvent` member and every operation type has at least one valid fixture.
-    - Every RF ID appears in at least one `.expected.json` `refinements` tag; every rejection criterion of Requirements 2 to 15 appears in at least one `criteria` tag; every bound constant has a generated bound fixture; the 24.50 demand draft cases exist.
+    - Every RF ID appears in at least one `.expected.json` `refinements` tag; every rejection criterion of Requirements 2 to 15 appears in at least one `criteria` tag; every bound constant has a generated bound fixture; the 24.50 and 24.58 to 24.60 demand draft cases exist.
     - The 17.8 and 17.9 coverage rules hold, including one valid `ProjectDeletionRecord` fixture per `status`.
-    - _Requirements: 16.5, 17.1, 17.2, 17.8, 17.9, 20.5, 24.50_
+    - _Requirements: 16.5, 17.1, 17.2, 17.8, 17.9, 20.5, 24.50, 24.58, 24.59, 24.60_
 
 - [ ] 15. Checkpoint: every contract family in place
   - Run `pnpm --filter @simtj/contracts build` (then `git status --porcelain` is empty), `pnpm --filter @simtj/contracts test`, `uv run pytest packages/contracts/python`, `pnpm lint`, `pnpm typecheck`, `uv run ruff check .` and `uv run ruff format --check .`. Ensure all pass, and ask the user if questions arise.

@@ -861,13 +861,14 @@ packages/contracts/fixtures/
 
 `<case>.expected.json` has the form `{ "code": "<ErrorCode>", "paths": ["/…"], "fieldCodes": { "/…": "<code>" } }`. `fieldCodes` is optional and may cover only some paths. Paths are compared as sets.
 
-`demand-drafts/<case>/expected.json` has the form `{ "schema": { "accepted": true } | { "accepted": false, "code", "paths", "fieldCodes" }, "builder": null | { "code", "path" } }`. The schema layer runs in this package (24.51). The builder layer is asserted by `2d-editor` (`validateDemandDraft`) and `synthetic-demand` (Demand_Builder). Cases and expected outcomes:
+`demand-drafts/<case>/expected.json` has the form `{ "schema": { "accepted": true } | { "accepted": false, "code", "paths", "fieldCodes" }, "builder": null | { "code", "path" } | { "code", "paths", "fieldCodes" } }`. The third builder form is used where the builder returns field errors (24.58, 24.59). The schema layer runs in this package (24.51). The builder layer is asserted by `2d-editor` (`validateDemandDraft`) and `synthetic-demand` (Demand_Builder). Cases and expected outcomes:
 
 | Case | Schema layer | Builder layer |
 |---|---|---|
 | `valid-default` (07:00–08:00, four slices 0.2/0.3/0.3/0.2, D-14) | accepted | `null` |
 | `od-unknown-zone` | accepted | `OD_UNKNOWN_ZONE` at `/odMatrix/0/originZoneId` |
-| `od-bus` | `VALIDATION_ERROR`, `/odMatrix/0/vehicleClass` → `OD_BUS_NOT_ALLOWED` | not reached |
+| `od-bus` | `VALIDATION_ERROR`, `/odMatrix/0/vehicleClass` → `OD_BUS_NOT_ALLOWED` | `OD_BUS_NOT_ALLOWED`, `/odMatrix/0/vehicleClass` → `OD_BUS_NOT_ALLOWED` (every field error is a bus cell, 24.58) |
+| `od-bus-mixed` (cell 0 `bus`, cell 1 `vehiclesPerHour` −1) | `VALIDATION_ERROR`, `/odMatrix/0/vehicleClass` → `OD_BUS_NOT_ALLOWED`, `/odMatrix/1/vehiclesPerHour` → `OUT_OF_RANGE` | `VALIDATION_ERROR`, same two field errors (24.59) |
 | `od-surrounding-self-pair` | accepted | `OD_SURROUNDING_SELF_PAIR` at `/odMatrix/0` |
 | `zone-no-source` | accepted | `ZONE_HAS_NO_SOURCE` at `/odMatrix/0/originZoneId` |
 | `zone-no-sink` | accepted | `ZONE_HAS_NO_SINK` at `/odMatrix/0/destinationZoneId` |
@@ -875,10 +876,11 @@ packages/contracts/fixtures/
 | `od-duplicate-key` | `VALIDATION_ERROR`, `/odMatrix/1` → `DUPLICATE` | not reached |
 | `vph-negative`, `vph-fractional` | `VALIDATION_ERROR`, `/odMatrix/0/vehiclesPerHour` | not reached |
 | `window-not-hour-multiple` | accepted | `VALIDATION_ERROR` at `/timeProfile/timeWindow` |
+| `slice-not-minute-aligned` (`startSeconds` 25230, `endSeconds` 28830, `sliceSeconds` 900) | accepted | `VALIDATION_ERROR` at `/timeProfile` (24.60) |
 | `slice-count-mismatch` | accepted | `VALIDATION_ERROR` at `/timeProfile/sliceShares` |
 | `slice-sum-not-one` | accepted | `VALIDATION_ERROR` at `/timeProfile/sliceShares` |
 
-The builder-layer paths for `OD_UNKNOWN_ZONE`, `ZONE_HAS_NO_SOURCE`, `ZONE_HAS_NO_SINK` and `TRAFFIC_INPUT_NOT_GATEWAY` are fixed here, because `synthetic-demand` names a code and a `zoneId` or `edgeId` but no pointer. Both consumers adopt these fixtures.
+The builder-layer paths for `OD_UNKNOWN_ZONE`, `ZONE_HAS_NO_SOURCE`, `ZONE_HAS_NO_SINK` and `TRAFFIC_INPUT_NOT_GATEWAY` are fixed here, because `synthetic-demand` names a code and a `zoneId` or `edgeId` but no pointer. Both consumers adopt these fixtures. The `od-bus` and `od-bus-mixed` builder layers follow `synthetic-demand` Requirement 11 criteria 15 and 16 (X-01): the top-level code is `OD_BUS_NOT_ALLOWED` only when every field error is a bus cell, and every field error is kept.
 
 **Project deletion and report list fixtures (17.9).** Each invalid case has one defect and an `.expected.json` tagged with its criterion and RF ID.
 

@@ -28,7 +28,7 @@
 - `contracts-agent` (`packages/contracts/**`): `MIN_SIGNAL_CYCLE_SECONDS` 30 and `MAX_SIGNAL_CYCLE_SECONDS` 300; the five editor issue codes in `FIELD_ERROR_CODES` with `retryable: false`; `FeatureIndex`, the geo X-03 views including `CreateScenarioRequest`, `ScenarioPage`, `PresignedArtifact`, `FixtureBoundaryResponse`, `CreateStudyAreaRequest`, `ZoneSetPointer`, `DemandPointerView`, `DemandOdInputs`, the planning request, status and GET contracts with `risks` and `expectedDirection`, and `ApproveCandidateRequest` (G-03); `operationTargetKey` and `mergeCandidateOperations` (data-contracts 25); the `@simtj/contracts/testing` arbitraries; and the shared `demand-drafts` fixtures under `DEMAND_DRAFT_FIXTURES_DIR`, including `od-duplicate-key`, `slice-not-minute-aligned`, `slice-count-mismatch` and `od-bus` (G-06, synthetic-demand X-01).
 - `geo-agent`: `gatewayCandidateEdges(featureIndex, box, toleranceMeters)` exported from `@simtj/geospatial`, and the box parity fixture run through `checkCreateAreaBoundary` in `services/api` (G-04); `RoadsFeatureCollectionSchema` and `BaseTransitRouteSchema` with `transitRoutes` (G8, GP-25); the Zona Río reference, zone and demand fixtures under `fixtures/zona-rio/` (consumed read-only); `@simtj/geospatial` depending on no `@simtj/scenario-engine` (G-14).
 - `integration-owner`: the keyboard-only E2E tests of 7.7, 18.28, 20.20, 22.36 and 25.21 under `tests/e2e/**` (G-09).
-- `simulation-agent`: how netconvert applies `SET_EDGE_DIRECTION` to a twin pair and `TWO_WAY` to a lone edge (G-11). `planning-agent`: canonical edge IDs only in planning tools (G-12). The owner of the "Run simulation" control that reads `editor.runGate` (G-08, A-09).
+- `simulation-agent`: how netconvert applies `SET_EDGE_DIRECTION` to a twin pair and `TWO_WAY` to a lone edge (G-11). **Resolved** by simulation-lifecycle X-14 and X-08 (A-26); the resulting rules are 10.10 and 10.11 in task 5.2. `planning-agent`: canonical edge IDs only in planning tools (G-12). The owner of the "Run simulation" control that reads `editor.runGate` (G-08, A-09).
 
 No task deploys anything, starts a watch process or a dev server. Every command is single-shot, as listed in `.kiro/steering/tech.md`.
 
@@ -54,8 +54,8 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - _Requirements: 1.3, 1.9, 4.6, 4.10, 13.3_
 
   - [ ] 2.2 Implement the Network_Context generators in `src/testing/network.ts`
-    - `arbNetworkContext()` and `arbConsistentArtifacts()` (a consistent `NetworkIdIndex` and `RoadsFeatureCollection` pair) as small random directed graphs with twin pairs, lone edges, bus permissions, signal phases, stops and base routes, plus a sampled sub-graph mode over `fixtures/zona-rio/reference/`. Build on `@simtj/contracts/testing` arbitraries for `NetworkIdIndex` and `SumoId`; stay inside Contract_Constants bounds. Export through `src/testing/index.ts`.
-    - _Requirements: 1.3, 4.6_
+    - `arbNetworkContext()` and `arbConsistentArtifacts()` (a consistent `NetworkIdIndex` and `RoadsFeatureCollection` pair) as small random directed graphs with twin pairs, lone edges (some with a non-twin `-E` edge, for 10.10), bus permissions, signal phases at junctions incident to direction-editable edges, stops and base routes, plus a sampled sub-graph mode over `fixtures/zona-rio/reference/`. Build on `@simtj/contracts/testing` arbitraries for `NetworkIdIndex` and `SumoId`; stay inside Contract_Constants bounds. Export through `src/testing/index.ts`.
+    - _Requirements: 1.3, 4.6, 10.10, 10.11_
 
   - [ ] 2.3 Write property test for the Network_Context builder
     - **Property 17: The Network_Context builder accepts consistent artifacts and rejects each inconsistency**
@@ -132,15 +132,16 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 
 - [ ] 5. `validatePatchSet`
   - [ ] 5.1 Implement `src/issue-codes.ts`, `src/validate/schema.ts` and `src/validate/order.ts`
-    - `ISSUE_CODES` and `ISSUE_SEVERITY` for the eight codes of the Issue codes table.
+    - `ISSUE_CODES` and `ISSUE_SEVERITY` for the nine codes of the Issue codes table, including `CONFLICTING_OPERATIONS` (ED-18).
     - Schema step: `parseContract('PatchSet')`; each field error becomes one `VALIDATION_ERROR` carrying the raw operation's `opId` and target IDs when the path starts with `/operations/{j}`; RF-01 and RF-02 field errors are replaced by `groupConflicts(rawOperations)`, reported once per member operation (ED-5). Stop counts outside 2 to 100 carry the `routeId`.
     - `order.ts`: sort by `code`, `opId` (absent first), `affectedIds` joined with U+0000, then `message`; keep `MAX_FIELD_ERRORS`; set `truncated`; `valid` from `ERROR` severity over the uncapped list. Messages are stable `en-US` developer text up to `MAX_MESSAGE_LENGTH` (ED-14).
     - _Requirements: 4.4, 10.1, 10.5, 10.6, 10.7, 12.5_
 
   - [ ] 5.2 Implement `src/validate/references.ts` and `src/validate/targets.ts`
     - References: `checkPatchSetReferences(patchSet, ctx.index)`; `NETWORK_REVISION_MISMATCH` returned alone with both IDs in `message`; each `UNKNOWN_REFERENCE` with `opId` and `[unresolvedId]`.
-    - Targets: reclassify a `SET_SIGNAL_PHASE` reference on a known unsignalized junction as `INVALID_OPERATION_TARGET` (ED-6); `INVALID_OPERATION_TARGET` for `REVERSE_DIRECTION` on a base `TWO_WAY` edge and for any direction operation on a non-canonical twin (ED-1).
-    - _Requirements: 10.2, 10.3_
+    - Targets: reclassify a `SET_SIGNAL_PHASE` reference on a known unsignalized junction as `INVALID_OPERATION_TARGET` (ED-6); `INVALID_OPERATION_TARGET` for `REVERSE_DIRECTION` on a base `TWO_WAY` edge and for any direction operation on a non-canonical twin (ED-1); `INVALID_OPERATION_TARGET` for `SET_EDGE_DIRECTION` `TWO_WAY` on a lone canonical edge E when `ctx.edges` holds a non-twin `-E`, with `opId` and `[E, -E]` (10.10, X-14).
+    - Conflicts (ED-18, SL-8): a direction operation changes E when it is `REVERSE_DIRECTION` or a `SET_EDGE_DIRECTION` whose `direction` differs from E's base direction. For each pair of a `SET_SIGNAL_PHASE` on junction J and a changing direction operation on E with J at either end of E, one `CONFLICTING_OPERATIONS` `ERROR` with the signal operation's `opId`, `relatedOpIds: [directionOpId]`, `affectedIds: [J, E]` and both `opId`s in `message`. Only operations with resolved, otherwise valid targets form pairs. These are target-stage issues (10.12).
+    - _Requirements: 10.2, 10.3, 10.10, 10.11, 10.12_
 
   - [ ] 5.3 Implement the semantic steps: `src/graph.ts` and `src/validate/{signals,topology,transit,warnings}.ts`
     - Signals: `SIGNAL_CYCLE_OUT_OF_RANGE` with `[junctionId]` only for junctions with a `SET_SIGNAL_PHASE` operation (ED-3).
@@ -150,12 +151,12 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - _Requirements: 3.4, 4.8, 4.9, 10.4, 12.1_
 
   - [ ] 5.4 Assemble `src/validate/index.ts` and the package barrel `src/index.ts`
-    - `validatePatchSet(patchSet: unknown, ctx)` runs steps 1 to 3, returns early on any issue, then `applyPatchSet` and steps 5 to 8, then `order.ts`. Export `validatePatchSet`, `ValidationResult`, `ValidationIssue`, `IssueCode`, `buildNetworkContext`, `applyPatchSet`, `arcsOf`, `effectiveNetworkKey`, `applyEdit`, the history functions, `normalizePatchSet`, `serializePatchSet`, `newRouteId` and their types.
-    - _Requirements: 10.8, 12.5_
+    - `ValidationIssue` with the optional `relatedOpIds` (ED-18). `validatePatchSet(patchSet: unknown, ctx)` runs steps 1 to 3 (schema, references, targets including the 10.10 and 10.11 rules), returns early on any issue (10.12), then `applyPatchSet` and steps 5 to 8, then `order.ts`. Export `validatePatchSet`, `ValidationResult`, `ValidationIssue`, `IssueCode`, `buildNetworkContext`, `applyPatchSet`, `arcsOf`, `effectiveNetworkKey`, `applyEdit`, the history functions, `normalizePatchSet`, `serializePatchSet`, `newRouteId` and their types.
+    - _Requirements: 10.8, 10.12, 12.5_
 
   - [ ] 5.5 Implement `arbDefectivePatchSetFor(ctx, code)` in `src/testing/defects.ts`
-    - One injected defect per kind of Property 14 (schema violation including 1 or 101 stops, foreign `baseNetworkRevisionId`, unknown edge, junction, phase, stop or route, signal on an unsignalized junction, reverse on a base two-way edge, direction on a non-canonical twin, cycle out of bounds), returning the patch set and the expected code, `opId` and `affectedIds`. Export through `src/testing/index.ts`.
-    - _Requirements: 3.4, 4.4, 10.1, 10.2, 10.3_
+    - One injected defect per kind of Property 14 (schema violation including 1 or 101 stops, foreign `baseNetworkRevisionId`, unknown edge, junction, phase, stop or route, signal on an unsignalized junction, reverse on a base two-way edge, direction on a non-canonical twin, `TWO_WAY` on a lone edge E while a non-twin `-E` exists, a `SET_SIGNAL_PHASE` on an end junction of an edge a direction operation changes, cycle out of bounds), returning the patch set and the expected code, `opId`, `relatedOpIds` (conflict defect only) and `affectedIds`. Export through `src/testing/index.ts`.
+    - _Requirements: 3.4, 4.4, 10.1, 10.2, 10.3, 10.10, 10.11_
 
   - [ ] 5.6 Write property test for edit sequences
     - **Property 1: Edit sequences produce normalized, schema-valid patch sets**
@@ -175,7 +176,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 
   - [ ] 5.10 Write property test for injected defects
     - **Property 14: One injected defect is reported with its code and IDs**
-    - **Validates: Requirements 3.4, 4.4, 10.1, 10.2, 10.3**
+    - **Validates: Requirements 3.4, 4.4, 10.1, 10.2, 10.3, 10.10, 10.11, 10.12**
 
   - [ ] 5.11 Write property test for dead-end detection
     - **Property 15: Dead-end detection equals a brute-force degree count**
@@ -187,11 +188,13 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 
   - [ ] 5.13 Write the Zona Río fixture tests
     - One invalid patch set per issue code on `fixtures/zona-rio/reference/`, each asserting the code and `affectedIds`, plus its valid counterpart as a happy path. A patch set with an unknown edge yields one issue, not a cascade.
-    - _Requirements: 10.9_
+    - 10.10: a context built from the reference artifacts plus one injected non-twin `-E` edge; `TWO_WAY` on the lone edge E yields `INVALID_OPERATION_TARGET` with `[E, -E]`.
+    - 10.11: a `SET_SIGNAL_PHASE` on a signalized Zona Río junction with a changing direction operation on an incident edge yields exactly one `CONFLICTING_OPERATIONS` with both `opId`s and `[junctionId, edgeId]`, and no step 5 to 8 issue; the counterpart with the direction operation on a non-incident edge yields no conflict.
+    - _Requirements: 10.9, 10.10, 10.11, 10.12_
 
 - [ ] 6. README, static checks and benchmark
   - [ ] 6.1 Write `packages/scenario-engine/README.md` and its checks
-    - README: the `validatePatchSet` signature, Network_Context and `buildNetworkContext`, the twin pair rule, every `IssueCode` with severity, `opId` and `affectedIds`, and the `./testing` generators.
+    - README: the `validatePatchSet` signature, Network_Context and `buildNetworkContext`, the twin pair rule, every `IssueCode` with severity, `opId`, `relatedOpIds` and `affectedIds`, and the `./testing` generators.
     - `src/readme.test.ts` fails when an `IssueCode` is missing from the README. `src/static.test.ts` fails on any `function operationTargetKey`, `mergeCandidateOperations` declaration, or local `BaseTransitRouteSchema` or `RoadsFeatureCollectionSchema` declaration under `src/**`.
     - _Requirements: 10.8, 17.25_
 

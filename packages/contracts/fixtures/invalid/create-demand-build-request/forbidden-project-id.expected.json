@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/projectId"],
+  "fieldCodes": {
+    "/projectId": "UNDECLARED_PROPERTY"
+  },
+  "criteria": ["24.20"],
+  "refinements": []
+}

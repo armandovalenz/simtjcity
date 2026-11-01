@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "sliceSeconds": {
+      "maximum": 86400,
+      "minimum": 1,
+      "type": "integer",
+      "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+    },
+    "sliceShares": {
+      "items": {
+        "maximum": 1,
+        "minimum": 0,
+        "type": "number",
+        "x-simtj-bound": "MAX_SLICE_SHARE"
+      },
+      "maxItems": 96,
+      "minItems": 1,
+      "type": "array",
+      "x-simtj-bound": "MAX_TIME_SLICES"
+    },
+    "timeWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "endSeconds": {
+          "maximum": 86400,
+          "minimum": 1,
+          "type": "integer",
+          "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+        },
+        "startSeconds": {
+          "maximum": 86400,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+        }
+      },
+      "required": [
+        "startSeconds",
+        "endSeconds"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "timeWindow",
+    "sliceSeconds",
+    "sliceShares"
+  ],
+  "type": "object"
+}

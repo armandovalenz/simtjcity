@@ -1,0 +1,6 @@
+{
+  "originZoneId": "zone-centro",
+  "destinationZoneId": "zone-otay",
+  "vehicleClass": "passenger",
+  "vehiclesPerHour": 450
+}

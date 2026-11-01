@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/direction"],
+  "fieldCodes": {
+    "/direction": "INVALID_ENUM"
+  },
+  "criteria": ["24.14"],
+  "refinements": []
+}

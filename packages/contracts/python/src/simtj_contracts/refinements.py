@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from simtj_contracts._generated.constants import (
     ERROR_CODE_TABLE,
     MAX_EMAIL_LOCAL_PART_LENGTH,
+    MAX_SIM_TIME_SECONDS,
     SERVICE_REGION_BBOX_WGS84,
 )
 
@@ -287,3 +288,101 @@ def check_zone_set_manifest(
             issues.append(RefinementIssue(path=("artifacts",), field_code="INVARIANT_VIOLATED"))
     issues.extend(check_unique_artifact_s3_keys(s3_keys))
     return issues
+
+
+def check_unique_od_keys(
+    cells: Sequence[tuple[str, str, str]], prefix: IssuePath = ()
+) -> list[RefinementIssue]:
+    """RF-19: the OD_Keys of an OdMatrix are pairwise distinct (24.17).
+
+    The Python twin of the TS ``refineUniqueOdKeys``. ``cells`` is the list of
+    ``(originZoneId, destinationZoneId, vehicleClass)`` triples in order. ``prefix`` is the
+    path of the matrix array: ``()`` for a standalone ``OdMatrix`` (pointer ``/{k}``),
+    ``("odMatrix",)`` when the matrix is nested in a request (pointer ``/odMatrix/{k}``).
+    Each repeat is reported as ``DUPLICATE`` at the second occurrence.
+    """
+    issues: list[RefinementIssue] = []
+    seen: set[tuple[str, str, str]] = set()
+    for index, key in enumerate(cells):
+        if key in seen:
+            issues.append(RefinementIssue(path=(*prefix, index), field_code="DUPLICATE"))
+        else:
+            seen.add(key)
+    return issues
+
+
+def check_unique_traffic_input_edges(edge_ids: Sequence[str]) -> list[RefinementIssue]:
+    """RF-20: ``trafficInputs[].edgeId`` is unique across a request (24.21).
+
+    The Python twin of the TS ``trafficInputs`` loop in ``refineDemandDraft``. A repeat is
+    reported as ``DUPLICATE`` at ``/trafficInputs/{k}`` of the second occurrence.
+    """
+    issues: list[RefinementIssue] = []
+    seen: set[str] = set()
+    for index, edge_id in enumerate(edge_ids):
+        if edge_id in seen:
+            issues.append(RefinementIssue(path=("trafficInputs", index), field_code="DUPLICATE"))
+        else:
+            seen.add(edge_id)
+    return issues
+
+
+def check_time_profile(
+    start_seconds: int, end_seconds: int, prefix: IssuePath = ("timeWindow",)
+) -> list[RefinementIssue]:
+    """RF-21: ``endSeconds`` is greater than ``startSeconds`` (24.19).
+
+    The Python twin of the TS ``TimeProfileSchema`` check. Reports ``OUT_OF_RANGE`` at
+    ``/timeWindow/endSeconds``. ``prefix`` is ``("timeWindow",)`` for a standalone
+    ``TimeProfile`` and ``("timeProfile", "timeWindow")`` when the profile is nested in a
+    demand draft, matching the TS pointers. The check runs only when both seconds are
+    within the window's own numeric bounds; when a value is itself out of range the base
+    ``int`` bound already reports it, so the refinement stays silent and the only defect is
+    the base one (R-01), as the TS ``windowOrderViolated`` guard does.
+    """
+
+    def in_range(n: int) -> bool:
+        return isinstance(n, int) and 0 <= n <= MAX_SIM_TIME_SECONDS
+
+    if not in_range(start_seconds) or not in_range(end_seconds):
+        return []
+    if end_seconds <= start_seconds:
+        return [RefinementIssue(path=(*prefix, "endSeconds"), field_code="OUT_OF_RANGE")]
+    return []
+
+
+def check_demand_draft(
+    traffic_input_edge_ids: Sequence[str],
+    od_cells: Sequence[tuple[str, str, str]],
+    time_window: tuple[int, int] | None,
+) -> list[RefinementIssue]:
+    """RF-20, RF-19 (nested) and RF-21 over a demand draft (24.20).
+
+    The Python twin of the TS ``refineDemandDraft``, in TS order: RF-20 on
+    ``trafficInputs``, then RF-19 on ``odMatrix`` at ``/odMatrix/{k}``, then RF-21 on the
+    optional ``timeProfile`` at ``/timeProfile/timeWindow/endSeconds``. ``time_window`` is
+    ``None`` when the draft omits ``timeProfile``.
+    """
+    issues: list[RefinementIssue] = []
+    issues.extend(check_unique_traffic_input_edges(traffic_input_edge_ids))
+    issues.extend(check_unique_od_keys(od_cells, prefix=("odMatrix",)))
+    if time_window is not None:
+        issues.extend(
+            check_time_profile(time_window[0], time_window[1], prefix=("timeProfile", "timeWindow"))
+        )
+    return issues
+
+
+def check_demand_switch(
+    from_demand_revision_id: str, to_demand_revision_id: str
+) -> list[RefinementIssue]:
+    """RF-23: ``fromDemandRevisionId`` differs from ``toDemandRevisionId`` (24.30).
+
+    The Python twin of the TS ``DemandSwitchSchema`` check. When the two are equal, reports
+    the field code ``DEMAND_REVISION_UNCHANGED`` at ``/toDemandRevisionId``.
+    """
+    if from_demand_revision_id == to_demand_revision_id:
+        return [
+            RefinementIssue(path=("toDemandRevisionId",), field_code="DEMAND_REVISION_UNCHANGED")
+        ]
+    return []

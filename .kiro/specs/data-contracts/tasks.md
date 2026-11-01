@@ -246,7 +246,7 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - Apply the contract-family checklist to `Zone`, `ZoneInput` (via `.omit` of the source and sink lists, kept strict), `CreateZoneSetRequest`, `ZoneSet` and `ZoneSetManifest`, with RF-16, RF-17, RF-18, RF-28 and the `TOO_MANY_ZONES` field code rule on the `features` array.
     - _Requirements: 24.1, 24.5, 24.6, 24.7, 24.8, 24.9, 24.10, 24.11, 24.12, 24.13_
 
-  - [~] 8.2 Add the demand input Contracts
+  - [x] 8.2 Add the demand input Contracts
     - Apply the contract-family checklist to `TrafficInput`, `OdCell`, `OdMatrix`, `TimeProfile`, `CreateDemandBuildRequest`, `DemandRequest` (document, DC-9), `DemandSwitch` and `DemandSwitchRequest`, with RF-19, RF-20, RF-21, RF-23 and the `OD_BUS_NOT_ALLOWED` field code rule and message.
     - Invalid fixtures include each forbidden `CreateDemandBuildRequest` field (`projectId`, `networkRevisionId`, `demandRevisionId`, `status`, `synthetic`, `vTypes`).
     - _Requirements: 24.1, 24.14, 24.15, 24.16, 24.17, 24.18, 24.19, 24.20, 24.21, 24.22, 24.29, 24.30, 24.31_

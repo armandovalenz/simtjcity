@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/1"],
+  "fieldCodes": {
+    "/1": "DUPLICATE"
+  },
+  "criteria": ["24.17"],
+  "refinements": ["RF-19"]
+}

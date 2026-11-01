@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/odMatrix/0/vehiclesPerHour"
+  ],
+  "fieldCodes": {
+    "/odMatrix/0/vehiclesPerHour": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

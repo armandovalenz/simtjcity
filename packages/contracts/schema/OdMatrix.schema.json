@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "additionalProperties": false,
+    "properties": {
+      "destinationZoneId": {
+        "maxLength": 128,
+        "minLength": 1,
+        "pattern": "^[!-.0-~]{1,128}$",
+        "type": "string",
+        "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+      },
+      "originZoneId": {
+        "maxLength": 128,
+        "minLength": 1,
+        "pattern": "^[!-.0-~]{1,128}$",
+        "type": "string",
+        "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+      },
+      "vehicleClass": {
+        "enum": [
+          "passenger",
+          "taxi",
+          "motorcycle",
+          "delivery",
+          "truck",
+          "trailer",
+          "coach",
+          "bicycle"
+        ],
+        "type": "string"
+      },
+      "vehiclesPerHour": {
+        "maximum": 10000,
+        "minimum": 0,
+        "type": "integer",
+        "x-simtj-bound": "MAX_VEHICLES_PER_HOUR_PER_CELL"
+      }
+    },
+    "required": [
+      "originZoneId",
+      "destinationZoneId",
+      "vehicleClass",
+      "vehiclesPerHour"
+    ],
+    "type": "object"
+  },
+  "maxItems": 12800,
+  "type": "array",
+  "x-simtj-bound": "MAX_OD_CELLS"
+}

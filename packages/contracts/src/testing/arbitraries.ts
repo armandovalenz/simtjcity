@@ -9,6 +9,7 @@
 
 import fc from 'fast-check';
 import { ROLES, type Role } from '../access/roles.js';
+import { VEHICLE_CLASSES } from '../demand/vehicle-class.js';
 import { CURRENT_SCHEMA_VERSION } from '../primitives/schema-version.js';
 
 /** Corpus cap on free-string length (testing.md). */
@@ -508,4 +509,119 @@ export const zoneSetManifestArbitrary = fc.record({
   ]),
   createdBy: uuidArbitrary,
   createdAt: utcTimestampArbitrary,
+});
+
+// --- Demand inputs (Requirement 24) ----------------------------------------
+
+/** A `demand-` demand revision ID, matching `ID_SCHEMAS.demand` (19.1). */
+export const demandRevisionIdArbitrary: fc.Arbitrary<string> = fc
+  .stringMatching(/^[a-z0-9]{1,12}$/)
+  .map((suffix) => `demand-${suffix}`);
+
+/** A `v` plus 6-digit scenario version ID in v000001..v999999, matching `VersionIdSchema`. */
+export const versionIdArbitrary: fc.Arbitrary<string> = fc
+  .integer({ min: 1, max: 999_999 })
+  .map((n) => `v${String(n).padStart(6, '0')}`);
+
+/** A Vehicle_Class value (24.2); never `bus`. */
+export const vehicleClassArbitrary = fc.constantFrom(...VEHICLE_CLASSES);
+
+/** A `TrafficInput` (24.14). */
+export const trafficInputArbitrary = fc.record({
+  edgeId: sumoIdArbitrary,
+  zoneId: sumoIdArbitrary,
+  direction: fc.constantFrom('SOURCE', 'SINK', 'BOTH'),
+});
+
+/** An `OdCell` (24.15); `vehicleClass` is never `bus`. */
+export const odCellArbitrary = fc.record({
+  originZoneId: sumoIdArbitrary,
+  destinationZoneId: sumoIdArbitrary,
+  vehicleClass: vehicleClassArbitrary,
+  vehiclesPerHour: fc.integer({ min: 0, max: 10_000 }),
+});
+
+/**
+ * An `OdMatrix` (24.16) with pairwise-distinct OD_Keys (RF-19). Each cell gets a
+ * distinct origin ID by index, so no two cells can share an OD_Key.
+ */
+export const odMatrixArbitrary: fc.Arbitrary<unknown[]> = fc
+  .array(odCellArbitrary, { maxLength: MAX_CORPUS_ARRAY })
+  .map((cells) =>
+    cells.map((cell, index) => ({ ...cell, originZoneId: `o${String(index)}-${cell.originZoneId}` })),
+  );
+
+/** A `TimeProfile` (24.19) obeying RF-21: `endSeconds > startSeconds`. */
+export const timeProfileArbitrary = fc
+  .tuple(
+    fc.integer({ min: 0, max: 40_000 }),
+    fc.integer({ min: 1, max: 40_000 }),
+    fc.integer({ min: 1, max: 3_600 }),
+    fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { minLength: 1, maxLength: MAX_CORPUS_ARRAY }),
+  )
+  .map(([start, span, sliceSeconds, shares]) => ({
+    timeWindow: { startSeconds: start, endSeconds: start + span },
+    sliceSeconds,
+    sliceShares: shares,
+  }));
+
+/**
+ * The demand-draft fields shared by `CreateDemandBuildRequest` and
+ * `DemandRequest` (24.20), obeying RF-19 and RF-20. Traffic inputs get a distinct
+ * `edgeId` by index so the uniqueness rule holds; `timeProfile` is sometimes
+ * omitted.
+ */
+const demandDraftArbitrary = fc.record(
+  {
+    zoneSetRevisionId: zoneSetRevisionIdArbitrary,
+    trafficInputs: fc
+      .array(trafficInputArbitrary, { maxLength: MAX_CORPUS_ARRAY })
+      .map((inputs) =>
+        inputs.map((input, index) => ({ ...input, edgeId: `e${String(index)}-${input.edgeId}` })),
+      ),
+    odMatrix: odMatrixArbitrary,
+    timeProfile: timeProfileArbitrary,
+    seed: fc.integer({ min: 0, max: 2_147_483_647 }),
+  },
+  { requiredKeys: ['zoneSetRevisionId', 'trafficInputs', 'odMatrix', 'seed'] },
+);
+
+/** `CreateDemandBuildRequest` bodies (24.20), the Demand_Draft. */
+export const createDemandBuildRequestArbitrary = demandDraftArbitrary;
+
+/** `DemandRequest` documents (24.22, DC-9): the draft plus server-set fields. */
+export const demandRequestArbitrary = fc
+  .tuple(
+    demandDraftArbitrary,
+    projectIdArbitrary,
+    networkRevisionIdArbitrary,
+    fc.option(uuidArbitrary, { nil: undefined }),
+  )
+  .map(([draft, projectId, networkRevisionId, correlationId]) => ({
+    schemaVersion: CURRENT_SCHEMA_VERSION.DemandRequest,
+    ...draft,
+    projectId,
+    networkRevisionId,
+    ...(correlationId === undefined ? {} : { correlationId }),
+  }));
+
+/** `DemandSwitch` records (24.29) obeying RF-23: the two revisions differ. */
+export const demandSwitchArbitrary = fc
+  .tuple(
+    fc.stringMatching(/^[a-z0-9]{1,10}$/),
+    fc.stringMatching(/^[a-z0-9]{1,10}$/),
+    uuidArbitrary,
+    utcTimestampArbitrary,
+  )
+  .map(([from, to, selectedBy, selectedAt]) => ({
+    fromDemandRevisionId: `demand-from-${from}`,
+    toDemandRevisionId: `demand-to-${to}`,
+    selectedBy,
+    selectedAt,
+  }));
+
+/** `DemandSwitchRequest` bodies (24.31). */
+export const demandSwitchRequestArbitrary = fc.record({
+  expectedHeadVersionId: versionIdArbitrary,
+  demandRevisionId: demandRevisionIdArbitrary,
 });

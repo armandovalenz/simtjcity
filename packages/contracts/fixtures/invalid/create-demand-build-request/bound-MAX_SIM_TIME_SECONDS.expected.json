@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/timeProfile/timeWindow/startSeconds"
+  ],
+  "fieldCodes": {
+    "/timeProfile/timeWindow/startSeconds": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

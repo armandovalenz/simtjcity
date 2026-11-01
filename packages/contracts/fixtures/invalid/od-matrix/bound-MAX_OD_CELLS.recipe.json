@@ -1,0 +1,27 @@
+{
+  "recipeVersion": 1,
+  "contract": "OdMatrix",
+  "seed": [
+    {
+      "originZoneId": "zone-centro",
+      "destinationZoneId": "zone-otay",
+      "vehicleClass": "passenger",
+      "vehiclesPerHour": 100
+    }
+  ],
+  "pointer": "",
+  "bound": {
+    "constant": "MAX_OD_CELLS",
+    "keyword": "maxItems",
+    "value": 12800
+  },
+  "growth": {
+    "rule": "distinct-ids",
+    "params": {
+      "idPointer": "/originZoneId",
+      "prefix": "zone-"
+    }
+  },
+  "targetSize": 12801,
+  "sha256": "cf83aed1cfc310fffba48d4236d4589fd9cf9afad948ea3c5fe1f6a256bbb0de"
+}

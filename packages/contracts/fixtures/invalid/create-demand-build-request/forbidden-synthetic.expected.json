@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/synthetic"],
+  "fieldCodes": {
+    "/synthetic": "UNDECLARED_PROPERTY"
+  },
+  "criteria": ["24.20"],
+  "refinements": []
+}

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "1.0.0",
+  "zoneSetRevisionId": "zones-0001",
+  "trafficInputs": [],
+  "odMatrix": [
+    {
+      "originZoneId": "zone-centro",
+      "destinationZoneId": "zone-otay",
+      "vehicleClass": "bus",
+      "vehiclesPerHour": 450
+    }
+  ],
+  "seed": 1337,
+  "projectId": "prj-0001",
+  "networkRevisionId": "net-0001"
+}

@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/networkRevisionId"],
+  "fieldCodes": {
+    "/networkRevisionId": "UNDECLARED_PROPERTY"
+  },
+  "criteria": ["24.20"],
+  "refinements": []
+}

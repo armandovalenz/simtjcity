@@ -127,6 +127,27 @@ function zoneSetArrayItem(pointer: string, index: number, template: JsonValue): 
   return JSON.parse(JSON.stringify(template)) as JsonValue;
 }
 
+/**
+ * `arrayItem` for the demand-draft seeds (`CreateDemandBuildRequest`,
+ * `DemandRequest`): a grown `trafficInputs` entry gets a distinct `edgeId` so
+ * RF-20 is not a second defect, and a grown `odMatrix` cell gets a distinct
+ * `originZoneId` so its OD_Key stays unique (RF-19). `sliceShares` grows with a
+ * copy of the last share (any value in [0, 1] is fine).
+ */
+function demandDraftArrayItem(pointer: string, index: number, template: JsonValue): JsonValue {
+  if (pointer === '/trafficInputs') {
+    const base = template as Record<string, JsonValue>;
+    const edgeId = typeof base['edgeId'] === 'string' ? base['edgeId'] : 'gw';
+    return { ...base, edgeId: `${edgeId}${String(index)}` };
+  }
+  if (pointer === '/odMatrix') {
+    const cell = JSON.parse(JSON.stringify(template)) as Record<string, JsonValue>;
+    cell['originZoneId'] = `zone-${String(index)}`;
+    return cell;
+  }
+  return JSON.parse(JSON.stringify(template)) as JsonValue;
+}
+
 export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureSeed[]>> =
   Object.freeze({
     ErrorEnvelope: [
@@ -370,6 +391,153 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           }
           return JSON.parse(JSON.stringify(template)) as JsonValue;
         },
+      },
+    ],
+    // Demand inputs (Requirement 24). `TrafficInput` and `OdCell` carry only
+    // SumoId and integer bounds.
+    TrafficInput: [
+      {
+        document: { edgeId: 'gw1', zoneId: 'zone-otay', direction: 'SOURCE' },
+      },
+    ],
+    OdCell: [
+      {
+        document: {
+          originZoneId: 'zone-centro',
+          destinationZoneId: 'zone-otay',
+          vehicleClass: 'passenger',
+          vehiclesPerHour: 100,
+        },
+      },
+    ],
+    // A standalone OdMatrix (a root array) of one cell, so the generator reaches
+    // the SumoId/integer bounds of the item and the MAX_OD_CELLS array bound.
+    // Growing the array gives each appended cell a distinct originZoneId so the
+    // OD_Key stays unique (RF-19 is not a second defect).
+    OdMatrix: [
+      {
+        document: [
+          {
+            originZoneId: 'zone-centro',
+            destinationZoneId: 'zone-otay',
+            vehicleClass: 'passenger',
+            vehiclesPerHour: 100,
+          },
+        ],
+        arrayItem: (_pointer, index, template) => {
+          const cell = JSON.parse(JSON.stringify(template)) as Record<string, JsonValue>;
+          cell['originZoneId'] = `zone-${String(index)}`;
+          return cell;
+        },
+        // The MAX_OD_CELLS fixture is large and committed as a recipe; a recipe
+        // uses a growth rule, not `arrayItem`. `distinct-ids` keeps each cell's
+        // originZoneId unique so RF-19 is not a second defect.
+        growth: {
+          '': { rule: 'distinct-ids', params: { idPointer: '/originZoneId', prefix: 'zone-' } },
+        },
+      },
+    ],
+    // A TimeProfile. The window end is below MAX_SIM_TIME_SECONDS with room so
+    // growing any of startSeconds/endSeconds/sliceSeconds past the bound leaves
+    // RF-21 (end > start) satisfied, and the base max failure on that one field
+    // suppresses the object refinement anyway. `sliceShares` holds one share so
+    // the MAX_TIME_SLICES array bound and the MAX_SLICE_SHARE item bound are
+    // both reached.
+    TimeProfile: [
+      {
+        document: {
+          timeWindow: { startSeconds: 0, endSeconds: 3600 },
+          sliceSeconds: 900,
+          sliceShares: [1],
+        },
+      },
+    ],
+    // The Demand_Draft. `trafficInputs` and `odMatrix` hold one item so every
+    // nested bound is reached; `timeProfile` is present so its bounds are
+    // reached too. Grown traffic inputs get a distinct edgeId (RF-20) and grown
+    // OD cells a distinct originZoneId (RF-19), so neither uniqueness rule is a
+    // second defect.
+    CreateDemandBuildRequest: [
+      {
+        document: {
+          zoneSetRevisionId: 'zones-001',
+          trafficInputs: [{ edgeId: 'gw1', zoneId: 'zone-otay', direction: 'SOURCE' }],
+          odMatrix: [
+            {
+              originZoneId: 'zone-centro',
+              destinationZoneId: 'zone-otay',
+              vehicleClass: 'passenger',
+              vehiclesPerHour: 100,
+            },
+          ],
+          timeProfile: {
+            timeWindow: { startSeconds: 0, endSeconds: 3600 },
+            sliceSeconds: 900,
+            sliceShares: [1],
+          },
+          seed: 42,
+        },
+        arrayItem: demandDraftArrayItem,
+        // Large MAX_OD_CELLS fixture committed as a recipe uses distinct-ids on
+        // odMatrix so RF-19 is not a second defect; the traffic-input list is
+        // small enough to stay a document (arrayItem suffices).
+        growth: {
+          '/odMatrix': {
+            rule: 'distinct-ids',
+            params: { idPointer: '/originZoneId', prefix: 'zone-' },
+          },
+        },
+      },
+    ],
+    // The stored Demand_Request (inputs.json, DC-9). Same draft fields plus the
+    // server-set projectId/networkRevisionId and schemaVersion ending in a
+    // non-zero digit so padding keeps the reader pattern matching.
+    DemandRequest: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          zoneSetRevisionId: 'zones-001',
+          trafficInputs: [{ edgeId: 'gw1', zoneId: 'zone-otay', direction: 'SOURCE' }],
+          odMatrix: [
+            {
+              originZoneId: 'zone-centro',
+              destinationZoneId: 'zone-otay',
+              vehicleClass: 'passenger',
+              vehiclesPerHour: 100,
+            },
+          ],
+          timeProfile: {
+            timeWindow: { startSeconds: 0, endSeconds: 3600 },
+            sliceSeconds: 900,
+            sliceShares: [1],
+          },
+          seed: 42,
+          projectId: 'prj-001',
+          networkRevisionId: 'net-001',
+          correlationId: CORRELATION_ID,
+        },
+        arrayItem: demandDraftArrayItem,
+        growth: {
+          '/odMatrix': {
+            rule: 'distinct-ids',
+            params: { idPointer: '/originZoneId', prefix: 'zone-' },
+          },
+        },
+      },
+    ],
+    DemandSwitch: [
+      {
+        document: {
+          fromDemandRevisionId: 'demand-001',
+          toDemandRevisionId: 'demand-002',
+          selectedBy: USER_SUB,
+          selectedAt: ADDED_AT,
+        },
+      },
+    ],
+    DemandSwitchRequest: [
+      {
+        document: { expectedHeadVersionId: 'v000001', demandRevisionId: 'demand-002' },
       },
     ],
   });

@@ -1,0 +1,27 @@
+{
+  "zoneSetRevisionId": "zones-0001",
+  "trafficInputs": [
+    { "edgeId": "gw-north-1", "zoneId": "zone-otay", "direction": "SOURCE" },
+    { "edgeId": "gw-south-1", "zoneId": "zone-otay", "direction": "SINK" }
+  ],
+  "odMatrix": [
+    {
+      "originZoneId": "zone-centro",
+      "destinationZoneId": "zone-otay",
+      "vehicleClass": "passenger",
+      "vehiclesPerHour": 450
+    },
+    {
+      "originZoneId": "zone-otay",
+      "destinationZoneId": "zone-centro",
+      "vehicleClass": "passenger",
+      "vehiclesPerHour": 380
+    }
+  ],
+  "timeProfile": {
+    "timeWindow": { "startSeconds": 0, "endSeconds": 3600 },
+    "sliceSeconds": 1800,
+    "sliceShares": [0.6, 0.4]
+  },
+  "seed": 1337
+}

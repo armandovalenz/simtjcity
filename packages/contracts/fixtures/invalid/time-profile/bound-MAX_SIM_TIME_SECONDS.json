@@ -1,0 +1,10 @@
+{
+  "timeWindow": {
+    "startSeconds": 86401,
+    "endSeconds": 3600
+  },
+  "sliceSeconds": 900,
+  "sliceShares": [
+    1
+  ]
+}

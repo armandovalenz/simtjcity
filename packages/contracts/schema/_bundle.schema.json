@@ -86,6 +86,167 @@
       ],
       "type": "object"
     },
+    "CreateDemandBuildRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "odMatrix": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "destinationZoneId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "originZoneId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "vehicleClass": {
+                "enum": [
+                  "passenger",
+                  "taxi",
+                  "motorcycle",
+                  "delivery",
+                  "truck",
+                  "trailer",
+                  "coach",
+                  "bicycle"
+                ],
+                "type": "string"
+              },
+              "vehiclesPerHour": {
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer",
+                "x-simtj-bound": "MAX_VEHICLES_PER_HOUR_PER_CELL"
+              }
+            },
+            "required": [
+              "originZoneId",
+              "destinationZoneId",
+              "vehicleClass",
+              "vehiclesPerHour"
+            ],
+            "type": "object"
+          },
+          "maxItems": 12800,
+          "type": "array",
+          "x-simtj-bound": "MAX_OD_CELLS"
+        },
+        "seed": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_SEED"
+        },
+        "timeProfile": {
+          "additionalProperties": false,
+          "properties": {
+            "sliceSeconds": {
+              "maximum": 86400,
+              "minimum": 1,
+              "type": "integer",
+              "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+            },
+            "sliceShares": {
+              "items": {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number",
+                "x-simtj-bound": "MAX_SLICE_SHARE"
+              },
+              "maxItems": 96,
+              "minItems": 1,
+              "type": "array",
+              "x-simtj-bound": "MAX_TIME_SLICES"
+            },
+            "timeWindow": {
+              "additionalProperties": false,
+              "properties": {
+                "endSeconds": {
+                  "maximum": 86400,
+                  "minimum": 1,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+                },
+                "startSeconds": {
+                  "maximum": 86400,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+                }
+              },
+              "required": [
+                "startSeconds",
+                "endSeconds"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "timeWindow",
+            "sliceSeconds",
+            "sliceShares"
+          ],
+          "type": "object"
+        },
+        "trafficInputs": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "direction": {
+                "enum": [
+                  "SOURCE",
+                  "SINK",
+                  "BOTH"
+                ],
+                "type": "string"
+              },
+              "edgeId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "zoneId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              }
+            },
+            "required": [
+              "edgeId",
+              "zoneId",
+              "direction"
+            ],
+            "type": "object"
+          },
+          "maxItems": 200,
+          "type": "array",
+          "x-simtj-bound": "MAX_TRAFFIC_INPUTS"
+        },
+        "zoneSetRevisionId": {
+          "pattern": "^zones-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "zoneSetRevisionId",
+        "trafficInputs",
+        "odMatrix",
+        "seed"
+      ],
+      "type": "object"
+    },
     "CreateProjectRequest": {
       "additionalProperties": false,
       "properties": {
@@ -242,6 +403,234 @@
       "required": [
         "zones",
         "parentZoneSetRevisionId"
+      ],
+      "type": "object"
+    },
+    "DemandRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "correlationId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "networkRevisionId": {
+          "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "odMatrix": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "destinationZoneId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "originZoneId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "vehicleClass": {
+                "enum": [
+                  "passenger",
+                  "taxi",
+                  "motorcycle",
+                  "delivery",
+                  "truck",
+                  "trailer",
+                  "coach",
+                  "bicycle"
+                ],
+                "type": "string"
+              },
+              "vehiclesPerHour": {
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer",
+                "x-simtj-bound": "MAX_VEHICLES_PER_HOUR_PER_CELL"
+              }
+            },
+            "required": [
+              "originZoneId",
+              "destinationZoneId",
+              "vehicleClass",
+              "vehiclesPerHour"
+            ],
+            "type": "object"
+          },
+          "maxItems": 12800,
+          "type": "array",
+          "x-simtj-bound": "MAX_OD_CELLS"
+        },
+        "projectId": {
+          "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "schemaVersion": {
+          "maxLength": 32,
+          "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        },
+        "seed": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_SEED"
+        },
+        "timeProfile": {
+          "additionalProperties": false,
+          "properties": {
+            "sliceSeconds": {
+              "maximum": 86400,
+              "minimum": 1,
+              "type": "integer",
+              "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+            },
+            "sliceShares": {
+              "items": {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number",
+                "x-simtj-bound": "MAX_SLICE_SHARE"
+              },
+              "maxItems": 96,
+              "minItems": 1,
+              "type": "array",
+              "x-simtj-bound": "MAX_TIME_SLICES"
+            },
+            "timeWindow": {
+              "additionalProperties": false,
+              "properties": {
+                "endSeconds": {
+                  "maximum": 86400,
+                  "minimum": 1,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+                },
+                "startSeconds": {
+                  "maximum": 86400,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+                }
+              },
+              "required": [
+                "startSeconds",
+                "endSeconds"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "timeWindow",
+            "sliceSeconds",
+            "sliceShares"
+          ],
+          "type": "object"
+        },
+        "trafficInputs": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "direction": {
+                "enum": [
+                  "SOURCE",
+                  "SINK",
+                  "BOTH"
+                ],
+                "type": "string"
+              },
+              "edgeId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "zoneId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              }
+            },
+            "required": [
+              "edgeId",
+              "zoneId",
+              "direction"
+            ],
+            "type": "object"
+          },
+          "maxItems": 200,
+          "type": "array",
+          "x-simtj-bound": "MAX_TRAFFIC_INPUTS"
+        },
+        "zoneSetRevisionId": {
+          "pattern": "^zones-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "zoneSetRevisionId",
+        "trafficInputs",
+        "odMatrix",
+        "seed",
+        "projectId",
+        "networkRevisionId"
+      ],
+      "type": "object"
+    },
+    "DemandSwitch": {
+      "additionalProperties": false,
+      "properties": {
+        "fromDemandRevisionId": {
+          "pattern": "^demand-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "selectedAt": {
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+          "type": "string"
+        },
+        "selectedBy": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "toDemandRevisionId": {
+          "pattern": "^demand-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fromDemandRevisionId",
+        "toDemandRevisionId",
+        "selectedBy",
+        "selectedAt"
+      ],
+      "type": "object"
+    },
+    "DemandSwitchRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "demandRevisionId": {
+          "pattern": "^demand-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "expectedHeadVersionId": {
+          "pattern": "^v[0-9]{6}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "expectedHeadVersionId",
+        "demandRevisionId"
       ],
       "type": "object"
     },
@@ -736,6 +1125,101 @@
       ],
       "type": "object"
     },
+    "OdCell": {
+      "additionalProperties": false,
+      "properties": {
+        "destinationZoneId": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[!-.0-~]{1,128}$",
+          "type": "string",
+          "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+        },
+        "originZoneId": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[!-.0-~]{1,128}$",
+          "type": "string",
+          "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+        },
+        "vehicleClass": {
+          "enum": [
+            "passenger",
+            "taxi",
+            "motorcycle",
+            "delivery",
+            "truck",
+            "trailer",
+            "coach",
+            "bicycle"
+          ],
+          "type": "string"
+        },
+        "vehiclesPerHour": {
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_VEHICLES_PER_HOUR_PER_CELL"
+        }
+      },
+      "required": [
+        "originZoneId",
+        "destinationZoneId",
+        "vehicleClass",
+        "vehiclesPerHour"
+      ],
+      "type": "object"
+    },
+    "OdMatrix": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "destinationZoneId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "originZoneId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "vehicleClass": {
+            "enum": [
+              "passenger",
+              "taxi",
+              "motorcycle",
+              "delivery",
+              "truck",
+              "trailer",
+              "coach",
+              "bicycle"
+            ],
+            "type": "string"
+          },
+          "vehiclesPerHour": {
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer",
+            "x-simtj-bound": "MAX_VEHICLES_PER_HOUR_PER_CELL"
+          }
+        },
+        "required": [
+          "originZoneId",
+          "destinationZoneId",
+          "vehicleClass",
+          "vehiclesPerHour"
+        ],
+        "type": "object"
+      },
+      "maxItems": 12800,
+      "type": "array",
+      "x-simtj-bound": "MAX_OD_CELLS"
+    },
     "Project": {
       "additionalProperties": false,
       "properties": {
@@ -1149,6 +1633,90 @@
         "bboxWgs84",
         "boundaryS3Key",
         "status"
+      ],
+      "type": "object"
+    },
+    "TimeProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "sliceSeconds": {
+          "maximum": 86400,
+          "minimum": 1,
+          "type": "integer",
+          "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+        },
+        "sliceShares": {
+          "items": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number",
+            "x-simtj-bound": "MAX_SLICE_SHARE"
+          },
+          "maxItems": 96,
+          "minItems": 1,
+          "type": "array",
+          "x-simtj-bound": "MAX_TIME_SLICES"
+        },
+        "timeWindow": {
+          "additionalProperties": false,
+          "properties": {
+            "endSeconds": {
+              "maximum": 86400,
+              "minimum": 1,
+              "type": "integer",
+              "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+            },
+            "startSeconds": {
+              "maximum": 86400,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+            }
+          },
+          "required": [
+            "startSeconds",
+            "endSeconds"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "timeWindow",
+        "sliceSeconds",
+        "sliceShares"
+      ],
+      "type": "object"
+    },
+    "TrafficInput": {
+      "additionalProperties": false,
+      "properties": {
+        "direction": {
+          "enum": [
+            "SOURCE",
+            "SINK",
+            "BOTH"
+          ],
+          "type": "string"
+        },
+        "edgeId": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[!-.0-~]{1,128}$",
+          "type": "string",
+          "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+        },
+        "zoneId": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[!-.0-~]{1,128}$",
+          "type": "string",
+          "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+        }
+      },
+      "required": [
+        "edgeId",
+        "zoneId",
+        "direction"
       ],
       "type": "object"
     },

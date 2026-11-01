@@ -36,6 +36,11 @@ export const MAX_OD_CELLS = MAX_ZONES * MAX_ZONES * VEHICLE_CLASSES.length; // 1
 export const MAX_VEHICLES_PER_HOUR_PER_CELL = 10_000; // †
 export const MAX_TIME_SLICES = 96; // †
 export const MAX_UNROUTABLE_TRIP_IDS = 1_000; // †
+// A `sliceShares` entry is a share in the unit interval [0, 1] (24.19). Named so
+// the `maximum: 1` on the share field carries an `x-simtj-bound`, as 20.2
+// requires of every maximum; it is a value ceiling, like MAX_LONGITUDE, not a
+// size limit. Design-added (20.3), tracked under A-19.
+export const MAX_SLICE_SHARE = 1;
 
 export const MAX_EMAIL_LENGTH = 254;
 export const MAX_EMAIL_LOCAL_PART_LENGTH = 64;
@@ -149,6 +154,7 @@ export const BOUNDS = Object.freeze({
   MAX_VEHICLES_PER_HOUR_PER_CELL,
   MAX_TIME_SLICES,
   MAX_UNROUTABLE_TRIP_IDS,
+  MAX_SLICE_SHARE,
   MAX_EMAIL_LENGTH,
   MAX_EMAIL_LOCAL_PART_LENGTH,
   MAX_SEED,

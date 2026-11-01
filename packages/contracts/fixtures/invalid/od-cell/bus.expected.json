@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/vehicleClass"],
+  "fieldCodes": {
+    "/vehicleClass": "OD_BUS_NOT_ALLOWED"
+  },
+  "criteria": ["24.18"],
+  "refinements": []
+}

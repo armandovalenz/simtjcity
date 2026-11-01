@@ -1,0 +1,1033 @@
+{
+  "schemaVersion": "1.0.1",
+  "zoneSetRevisionId": "zones-001",
+  "trafficInputs": [
+    {
+      "edgeId": "gw1",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw11",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw12",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw13",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw14",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw15",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw16",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw17",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw18",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw19",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw110",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw111",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw112",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw113",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw114",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw115",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw116",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw117",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw118",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw119",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw120",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw121",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw122",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw123",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw124",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw125",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw126",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw127",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw128",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw129",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw130",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw131",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw132",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw133",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw134",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw135",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw136",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw137",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw138",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw139",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw140",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw141",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw142",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw143",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw144",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw145",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw146",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw147",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw148",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw149",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw150",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw151",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw152",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw153",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw154",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw155",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw156",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw157",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw158",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw159",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw160",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw161",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw162",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw163",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw164",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw165",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw166",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw167",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw168",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw169",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw170",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw171",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw172",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw173",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw174",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw175",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw176",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw177",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw178",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw179",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw180",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw181",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw182",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw183",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw184",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw185",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw186",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw187",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw188",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw189",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw190",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw191",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw192",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw193",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw194",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw195",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw196",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw197",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw198",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw199",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1100",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1101",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1102",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1103",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1104",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1105",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1106",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1107",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1108",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1109",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1110",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1111",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1112",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1113",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1114",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1115",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1116",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1117",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1118",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1119",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1120",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1121",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1122",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1123",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1124",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1125",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1126",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1127",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1128",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1129",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1130",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1131",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1132",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1133",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1134",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1135",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1136",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1137",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1138",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1139",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1140",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1141",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1142",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1143",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1144",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1145",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1146",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1147",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1148",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1149",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1150",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1151",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1152",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1153",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1154",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1155",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1156",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1157",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1158",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1159",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1160",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1161",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1162",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1163",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1164",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1165",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1166",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1167",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1168",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1169",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1170",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1171",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1172",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1173",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1174",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1175",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1176",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1177",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1178",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1179",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1180",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1181",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1182",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1183",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1184",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1185",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1186",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1187",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1188",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1189",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1190",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1191",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1192",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1193",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1194",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1195",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1196",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1197",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1198",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1199",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    },
+    {
+      "edgeId": "gw1200",
+      "zoneId": "zone-otay",
+      "direction": "SOURCE"
+    }
+  ],
+  "odMatrix": [
+    {
+      "originZoneId": "zone-centro",
+      "destinationZoneId": "zone-otay",
+      "vehicleClass": "passenger",
+      "vehiclesPerHour": 100
+    }
+  ],
+  "timeProfile": {
+    "timeWindow": {
+      "startSeconds": 0,
+      "endSeconds": 3600
+    },
+    "sliceSeconds": 900,
+    "sliceShares": [
+      1
+    ]
+  },
+  "seed": 42,
+  "projectId": "prj-001",
+  "networkRevisionId": "net-001",
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b"
+}

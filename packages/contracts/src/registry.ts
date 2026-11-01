@@ -28,6 +28,16 @@ import {
   ZoneSetManifestSchema,
   ZoneSetSchema,
 } from './demand/zones.js';
+import {
+  CreateDemandBuildRequestSchema,
+  DemandRequestSchema,
+  DemandSwitchRequestSchema,
+  DemandSwitchSchema,
+  OdCellSchema,
+  OdMatrixSchema,
+  TimeProfileSchema,
+  TrafficInputSchema,
+} from './demand/demand-inputs.js';
 import { CURRENT_SCHEMA_VERSION, type SemVer } from './primitives/schema-version.js';
 
 /**
@@ -128,6 +138,46 @@ export const CONTRACTS = Object.freeze({
     schema: ZoneSetManifestSchema,
     kind: 'document',
     currentVersion: CURRENT_SCHEMA_VERSION.ZoneSetManifest,
+  }),
+  TrafficInput: Object.freeze({
+    schema: TrafficInputSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  OdCell: Object.freeze({
+    schema: OdCellSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  OdMatrix: Object.freeze({
+    schema: OdMatrixSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  TimeProfile: Object.freeze({
+    schema: TimeProfileSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  CreateDemandBuildRequest: Object.freeze({
+    schema: CreateDemandBuildRequestSchema,
+    kind: 'request',
+    currentVersion: null,
+  }),
+  DemandRequest: Object.freeze({
+    schema: DemandRequestSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.DemandRequest,
+  }),
+  DemandSwitch: Object.freeze({
+    schema: DemandSwitchSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  DemandSwitchRequest: Object.freeze({
+    schema: DemandSwitchRequestSchema,
+    kind: 'request',
+    currentVersion: null,
   }),
 } as const satisfies Record<string, ContractEntry>);
 

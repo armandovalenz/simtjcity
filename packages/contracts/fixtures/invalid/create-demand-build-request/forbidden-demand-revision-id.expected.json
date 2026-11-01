@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/demandRevisionId"],
+  "fieldCodes": {
+    "/demandRevisionId": "UNDECLARED_PROPERTY"
+  },
+  "criteria": ["24.20"],
+  "refinements": []
+}

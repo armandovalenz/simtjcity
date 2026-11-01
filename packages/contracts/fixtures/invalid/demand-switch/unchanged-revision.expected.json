@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/toDemandRevisionId"],
+  "fieldCodes": {
+    "/toDemandRevisionId": "DEMAND_REVISION_UNCHANGED"
+  },
+  "criteria": ["24.30"],
+  "refinements": ["RF-23"]
+}

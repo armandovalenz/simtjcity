@@ -1,0 +1,11 @@
+{
+  "zoneSetRevisionId": "zones-0001",
+  "trafficInputs": [],
+  "odMatrix": [],
+  "timeProfile": {
+    "timeWindow": { "startSeconds": 1800, "endSeconds": 1800 },
+    "sliceSeconds": 900,
+    "sliceShares": [0.5, 0.5]
+  },
+  "seed": 1337
+}

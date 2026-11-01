@@ -12,7 +12,7 @@ from types import ModuleType
 from typing import Any
 
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, RootModel
 
 from simtj_contracts import models as public_models
 from simtj_contracts._generated import models as generated_models
@@ -26,10 +26,15 @@ SUBSCHEMA_KEYWORDS = ("items", "additionalProperties", "propertyNames", "contain
 
 
 def _model_classes(module: ModuleType) -> list[type[BaseModel]]:
+    # Object models only. A ``RootModel`` (for example the ``OdMatrix`` root list) has a
+    # single ``root`` field and no object property set, so the object-shape invariants below
+    # (``extra="forbid"``, camelCase Wire_Names) do not apply to it.
     return [
         cls
         for _, cls in inspect.getmembers(module, inspect.isclass)
-        if issubclass(cls, BaseModel) and cls.__module__ == module.__name__
+        if issubclass(cls, BaseModel)
+        and not issubclass(cls, RootModel)
+        and cls.__module__ == module.__name__
     ]
 
 

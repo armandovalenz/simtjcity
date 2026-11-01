@@ -67,6 +67,87 @@ class CreateAllowlistUserRequest(ContractModel):
     role: Literal["simtj-admin", "simtj-scenario-admin", "simtj-scenario-runner", "simtj-player"]
 
 
+class OdMatrixItem(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    destination_zone_id: Annotated[
+        str,
+        Field(
+            alias="destinationZoneId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    origin_zone_id: Annotated[
+        str,
+        Field(
+            alias="originZoneId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    vehicle_class: Annotated[
+        Literal[
+            "passenger", "taxi", "motorcycle", "delivery", "truck", "trailer", "coach", "bicycle"
+        ],
+        Field(alias="vehicleClass"),
+    ]
+    vehicles_per_hour: Annotated[int, Field(alias="vehiclesPerHour", ge=0, le=10000)]
+
+
+type SliceShare = Annotated[float, Field(ge=0.0, le=1.0)]
+
+
+class TimeWindow(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    end_seconds: Annotated[int, Field(alias="endSeconds", ge=1, le=86400)]
+    start_seconds: Annotated[int, Field(alias="startSeconds", ge=0, le=86400)]
+
+
+class TimeProfile(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    slice_seconds: Annotated[int, Field(alias="sliceSeconds", ge=1, le=86400)]
+    slice_shares: Annotated[
+        list[SliceShare], Field(alias="sliceShares", max_length=96, min_length=1)
+    ]
+    time_window: Annotated[TimeWindow, Field(alias="timeWindow")]
+
+
+class TrafficInput(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    direction: Literal["SOURCE", "SINK", "BOTH"]
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    zone_id: Annotated[
+        str,
+        Field(alias="zoneId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+
+
+class CreateDemandBuildRequest(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    od_matrix: Annotated[list[OdMatrixItem], Field(alias="odMatrix", max_length=12800)]
+    seed: Annotated[int, Field(ge=0, le=2147483647)]
+    time_profile: Annotated[TimeProfile | MISSING, Field(alias="timeProfile")] = MISSING
+    traffic_inputs: Annotated[list[TrafficInput], Field(alias="trafficInputs", max_length=200)]
+    zone_set_revision_id: Annotated[
+        str, Field(alias="zoneSetRevisionId", pattern="^zones-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
 class CreateProjectRequest(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -142,6 +223,85 @@ class CreateZoneSetRequest(ContractModel):
         ParentZoneSetRevisionId | None, Field(alias="parentZoneSetRevisionId")
     ]
     zones: Zones
+
+
+class TimeProfile1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    slice_seconds: Annotated[int, Field(alias="sliceSeconds", ge=1, le=86400)]
+    slice_shares: Annotated[
+        list[SliceShare], Field(alias="sliceShares", max_length=96, min_length=1)
+    ]
+    time_window: Annotated[TimeWindow, Field(alias="timeWindow")]
+
+
+class DemandRequest(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    correlation_id: Annotated[
+        str | MISSING,
+        Field(
+            alias="correlationId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ] = MISSING
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    od_matrix: Annotated[list[OdMatrixItem], Field(alias="odMatrix", max_length=12800)]
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    seed: Annotated[int, Field(ge=0, le=2147483647)]
+    time_profile: Annotated[TimeProfile1 | MISSING, Field(alias="timeProfile")] = MISSING
+    traffic_inputs: Annotated[list[TrafficInput], Field(alias="trafficInputs", max_length=200)]
+    zone_set_revision_id: Annotated[
+        str, Field(alias="zoneSetRevisionId", pattern="^zones-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
+class DemandSwitch(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    from_demand_revision_id: Annotated[
+        str,
+        Field(alias="fromDemandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$"),
+    ]
+    selected_at: Annotated[
+        str,
+        Field(
+            alias="selectedAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    selected_by: Annotated[
+        str,
+        Field(
+            alias="selectedBy",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    to_demand_revision_id: Annotated[
+        str,
+        Field(alias="toDemandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$"),
+    ]
+
+
+class DemandSwitchRequest(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    demand_revision_id: Annotated[
+        str, Field(alias="demandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    expected_head_version_id: Annotated[
+        str, Field(alias="expectedHeadVersionId", pattern="^v[0-9]{6}$")
+    ]
 
 
 class FieldError(ContractModel):
@@ -429,6 +589,40 @@ class NetworkRevisionManifest(ContractModel):
     source: Source
 
 
+class OdCell(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    destination_zone_id: Annotated[
+        str,
+        Field(
+            alias="destinationZoneId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    origin_zone_id: Annotated[
+        str,
+        Field(
+            alias="originZoneId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    vehicle_class: Annotated[
+        Literal[
+            "passenger", "taxi", "motorcycle", "delivery", "truck", "trailer", "coach", "bicycle"
+        ],
+        Field(alias="vehicleClass"),
+    ]
+    vehicles_per_hour: Annotated[int, Field(alias="vehiclesPerHour", ge=0, le=10000)]
+
+
+type OdMatrix = Annotated[list[OdMatrixItem], Field(max_length=12800)]
+
+
 class Project(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -639,6 +833,17 @@ class StudyArea(ContractModel):
         Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
     ]
     status: Literal["PENDING", "PREPARING", "VALIDATING", "READY", "FAILED"]
+
+
+class TimeProfile2(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    slice_seconds: Annotated[int, Field(alias="sliceSeconds", ge=1, le=86400)]
+    slice_shares: Annotated[
+        list[SliceShare], Field(alias="sliceShares", max_length=96, min_length=1)
+    ]
+    time_window: Annotated[TimeWindow, Field(alias="timeWindow")]
 
 
 type Coordinate2ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]

@@ -24,7 +24,7 @@ from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 from typing import Self
 
-from pydantic import ValidationError, model_validator
+from pydantic import BaseModel, RootModel, ValidationError, model_validator
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
 try:  # pydantic >= 2.11 exposes the MISSING sentinel used by the generated models.
@@ -33,7 +33,6 @@ except ImportError:  # pragma: no cover - pinned pydantic exports MISSING
     from pydantic_core import PydanticUndefined as MISSING  # type: ignore[attr-defined,assignment]
 
 from simtj_contracts import refinements
-from simtj_contracts._base import ContractModel
 from simtj_contracts._generated import models as _gen
 from simtj_contracts.refinements import RefinementIssue
 from simtj_contracts.validation import REFINEMENT_ERROR_TYPE, field_error_message
@@ -293,8 +292,123 @@ class ZoneSetManifest(_gen.ZoneSetManifest):
         return self
 
 
+# ---------------------------------------------------------------------------
+# Demand inputs (Requirement 24)
+# ---------------------------------------------------------------------------
+
+# No refinements: re-exported unchanged. ``TrafficInput`` and ``OdCell`` carry
+# only field-level rules (enum, bound, SUMO-ID shape); the base model covers them.
+# A ``bus`` ``vehicleClass`` fails the generated ``VehicleClass`` enum and
+# ``to_contract_issues`` maps it to ``OD_BUS_NOT_ALLOWED`` (24.18).
+TrafficInput = _gen.TrafficInput
+OdCell = _gen.OdCell
+
+
+def _od_triples(cells: Sequence[object]) -> list[tuple[str, str, str]]:
+    """``(originZoneId, destinationZoneId, vehicleClass)`` of each OdCell, in order."""
+    return [(c.origin_zone_id, c.destination_zone_id, c.vehicle_class) for c in cells]  # type: ignore[attr-defined]
+
+
+class OdMatrix(RootModel[_gen.OdMatrix]):
+    """``OdMatrix`` with RF-19: the OD_Keys are pairwise distinct (24.17).
+
+    The generated ``OdMatrix`` is a type alias for a bounded ``list[OdMatrixItem]`` (a root
+    list, not an object), so the public model is a ``RootModel`` wrapping it and the cells
+    are ``self.root``. As a standalone contract the refinement reports at ``/{k}`` (empty
+    prefix), matching the TS ``OdMatrixSchema``. The cells are themselves object models that
+    run their own well-formedness checks, so this ``RootModel`` needs no ``ContractModel``
+    base.
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__, refinements.check_unique_od_keys(_od_triples(self.root))
+        )
+        return self
+
+
+class TimeProfile(_gen.TimeProfile):
+    """``TimeProfile`` with RF-21: ``endSeconds`` is greater than ``startSeconds`` (24.19)."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_time_profile(
+                self.time_window.start_seconds, self.time_window.end_seconds
+            ),
+        )
+        return self
+
+
+def _draft_time_window(time_profile: object | None) -> tuple[int, int] | None:
+    """The ``(startSeconds, endSeconds)`` of an optional nested ``timeProfile``."""
+    if time_profile is None or time_profile is MISSING:
+        return None
+    tw = time_profile.time_window  # type: ignore[attr-defined]
+    return (tw.start_seconds, tw.end_seconds)
+
+
+class CreateDemandBuildRequest(_gen.CreateDemandBuildRequest):
+    """``CreateDemandBuildRequest`` (the Demand_Draft) with RF-20, RF-19 (nested) and RF-21.
+
+    Strict, so the server-set ``projectId``, ``networkRevisionId``, ``demandRevisionId``,
+    ``status``, ``synthetic`` and ``vTypes`` are rejected as undeclared properties (24.20).
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_demand_draft(
+                traffic_input_edge_ids=[t.edge_id for t in self.traffic_inputs],
+                od_cells=_od_triples(self.od_matrix),
+                time_window=_draft_time_window(self.time_profile),
+            ),
+        )
+        return self
+
+
+class DemandRequest(_gen.DemandRequest):
+    """``DemandRequest`` (stored ``inputs.json``, DC-9) with RF-20, RF-19 (nested) and RF-21."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_demand_draft(
+                traffic_input_edge_ids=[t.edge_id for t in self.traffic_inputs],
+                od_cells=_od_triples(self.od_matrix),
+                time_window=_draft_time_window(self.time_profile),
+            ),
+        )
+        return self
+
+
+class DemandSwitch(_gen.DemandSwitch):
+    """``DemandSwitch`` with RF-23: the from and to demand revisions differ (24.30)."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_demand_switch(
+                self.from_demand_revision_id, self.to_demand_revision_id
+            ),
+        )
+        return self
+
+
+# No refinements: re-exported unchanged. Holds exactly ``expectedHeadVersionId`` and
+# ``demandRevisionId`` and rejects any other property (24.31).
+DemandSwitchRequest = _gen.DemandSwitchRequest
+
+
 # Registered Contract name -> public model, same names as TS ``CONTRACTS``.
-CONTRACT_MODELS: Mapping[str, type[ContractModel]] = MappingProxyType(
+# Most models subclass ``ContractModel``; ``OdMatrix`` is a ``RootModel`` over a bounded
+# list, so the mapping is typed to the common ``BaseModel`` base.
+CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
     {
         "ErrorEnvelope": ErrorEnvelope,
         "ProjectMembership": ProjectMembership,
@@ -313,6 +427,14 @@ CONTRACT_MODELS: Mapping[str, type[ContractModel]] = MappingProxyType(
         "CreateZoneSetRequest": CreateZoneSetRequest,
         "ZoneSet": ZoneSet,
         "ZoneSetManifest": ZoneSetManifest,
+        "TrafficInput": TrafficInput,
+        "OdCell": OdCell,
+        "OdMatrix": OdMatrix,
+        "TimeProfile": TimeProfile,
+        "CreateDemandBuildRequest": CreateDemandBuildRequest,
+        "DemandRequest": DemandRequest,
+        "DemandSwitch": DemandSwitch,
+        "DemandSwitchRequest": DemandSwitchRequest,
     }
 )
 
@@ -322,17 +444,25 @@ __all__: Sequence[str] = (
     "ArtifactEntry",
     "ChangeRoleRequest",
     "CreateAllowlistUserRequest",
+    "CreateDemandBuildRequest",
     "CreateProjectRequest",
     "CreateZoneSetRequest",
+    "DemandRequest",
+    "DemandSwitch",
+    "DemandSwitchRequest",
     "ErrorEnvelope",
     "FieldError",
     "NetworkIdIndex",
     "NetworkRevisionManifest",
+    "OdCell",
+    "OdMatrix",
     "Project",
     "ProjectMemberListResponse",
     "ProjectMemberView",
     "ProjectMembership",
     "StudyArea",
+    "TimeProfile",
+    "TrafficInput",
     "Zone",
     "ZoneInput",
     "ZoneSet",

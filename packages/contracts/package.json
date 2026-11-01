@@ -7,14 +7,31 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
     }
   },
   "types": "./dist/index.d.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node dist/tools/generate.js",
+    "check:generated": "tsc -p tsconfig.build.json && node dist/tools/generate.js --check",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "canonicalize": "catalog:",
+    "zod": "catalog:"
+  },
+  "peerDependencies": {
+    "fast-check": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "fast-check": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "catalog:",

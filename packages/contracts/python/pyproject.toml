@@ -1,0 +1,28 @@
+[project]
+name = "simtj-contracts"
+version = "0.0.0"
+description = "Python twin of @simtj/contracts: Pydantic v2 models generated from the committed JSON Schema."
+requires-python = ">=3.12,<3.13"
+dependencies = ["pydantic==2.14.2", "rfc8785==0.1.4"]
+
+[build-system]
+requires = ["uv_build>=0.10.11,<0.11.0"]
+build-backend = "uv_build"
+
+# Read by `uv run --frozen datamodel-codegen` (spawned by dist/tools/generate.js from this
+# directory). Flag names checked against datamodel-code-generator 0.87.0, which is pinned
+# in the root `dev` dependency group (DC-1). Input and output paths are passed on the
+# command line by generate.js, so they are not set here.
+[tool.datamodel-codegen]
+input-file-type = "jsonschema"
+output-model-type = "pydantic_v2.BaseModel"
+base-class = "simtj_contracts._base.ContractModel"
+snake-case-field = true
+use-annotated = true
+field-constraints = true
+use-standard-collections = true
+use-union-operator = true
+enum-field-as-literal = "all"
+disable-timestamp = true
+target-python-version = "3.12"
+extra-fields = "forbid"

@@ -2,7 +2,9 @@
 
 ## Overview
 
-The web shell is the React 18 + TypeScript (strict) frame under `apps/web/src/app/` and `apps/web/src/shared/`. It loads `/config.json`, signs the user in through the Cognito Managed_Login with Authorization Code + PKCE, keeps tokens in memory, resolves the Current_Role from the ID token, and renders a role-aware Layout_Shell that hosts the four lazily loaded Feature_Modules. It also provides the shared services those modules consume: the Api_Client, the Error_Presenter, the App_Event_Bus, the Map_Provider, the Label_Bar, `announce()`, the I18n_Module and the Client_Logger. It implements no feature UI. Its own screens are the Sign_In_Page, the Project_Picker, the Members_Page, the Users_Page and the error pages.
+The web shell is the React 18 + TypeScript (strict) frame under `apps/web/src/app/` and `apps/web/src/shared/`. It loads `/config.json`, signs the user in through the Cognito Managed_Login with Authorization Code + PKCE, keeps tokens in memory, resolves the Current_Role from the ID token, and renders a role-aware Layout_Shell that hosts the four lazily loaded Feature_Modules. It also provides the shared services those modules consume: the Api_Client, the Error_Presenter, the App_Event_Bus, the Map_Provider, the Label_Bar, `announce()`, the I18n_Module and the Client_Logger. It implements no feature UI. Its own screens are the Sign_In_Page, the Project_Picker, the project Overview with its Delete_Project_Dialog, the Members_Page, the Users_Page and the error pages. It also hosts the `realtime` Feature_Module's headless Realtime_Controller through the Realtime_Host.
+
+**Post-design amendment (2026-10-31, commit d40750b).** The requirements gained `envName` in Runtime_Config (13.2, A-19), the `GET /projects/{projectId}` membership signal (17.5, A-20), the real server codes in 18.13 and 19.10 (A-21), the shell-owned Banned_Wording_List (A-22), the removal of the "Scenarios" tab (17.10, 17.12, A-23), the live route guarded by `run.replay` and the Realtime_Host (17.10, Requirement 20, A-24, G3), the `displayName`, `email` and `role` member fields (18.3, A-25, G5) and the Admin "Delete project" action (Requirement 21, A-26, G6). This design covers them in place. Decisions WS-1, WS-3, WS-4, WS-6, WS-7 and WS-13 are now settled by those amendments and marked "Resolved" below. New decisions are WS-16 to WS-19.
 
 Design principles:
 
@@ -22,32 +24,38 @@ Design principles:
 | MapLibre GL JS v6 is ESM-only with no default export. In a Vite bundle the worker URL must be set once with `setWorkerUrl()` from `maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url`. With plain `?url`, versions 6.0.0 to 6.12.x leave out the shared chunk the worker imports, so no vector tiles load in production. | `.kiro/skills/maplibre-v6-migration` (items 2 and 7); [MapLibre v5→v6 guide](https://maplibre.org/maplibre-gl-js/docs/guides/v5-to-v6-migration-guide/) | `shared/map/maplibre.ts` uses named imports, calls `setWorkerUrl` once at module load with the `?worker&url` import, and pins `maplibre-gl` at ≥ 6.13.0 (exact version pinned at implementation). |
 | MapLibre GL JS keeps tiles in memory and relies on the browser HTTP cache. It has no persistent tile cache and no plans for one. | [maplibre-gl-js discussion #6910](https://github.com/maplibre/maplibre-gl-js/discussions/6910) | 8.3 holds if the shell registers no service worker and opens no Cache Storage. A browser test asserts `caches.keys()` is empty and no service worker is registered after the map loads. |
 | A `raster-dem` source should use a TileJSON `url`, and `encoding` must match the DEM. MapTiler terrain RGB uses Mapbox encoding. | `.kiro/skills/maplibre-source-wiring`, `.kiro/skills/maplibre-terrain-rendering` | `registerTerrainSource` adds one `raster-dem` source `simtj-terrain` from `terrainSourceUrl` with `encoding: 'mapbox'`. `3d-playback` calls `setTerrain`. The encoding is checked against the live TileJSON at implementation. |
-| The CSP of `infrastructure-security` 21.14 is `script-src 'self'`, `worker-src 'self' blob:`, `style-src 'self' https://fonts.googleapis.com`, `font-src 'self' https://fonts.gstatic.com`, `img-src 'self' data: blob: https://api.maptiler.com`, `connect-src 'self'` + API, Cognito domain, IoT WSS and `https://api.maptiler.com`, `form-action 'self'` + Cognito, with no `'unsafe-inline'` or `'unsafe-eval'` in `script-src`. | `infrastructure-security` requirements 21.14, design `buildCsp` | `index.html` has no inline script. CSS is extracted to files. MapLibre and React set styles through the CSSOM, which `style-src` does not block. Fonts and Material Symbols load from Google Fonts. Tiles, style, glyphs, sprites and terrain must come from `api.maptiler.com`. A `securitypolicyviolation` listener logs `CSP_VIOLATION`. |
+| The CSP of `infrastructure-security` 21.14 is `script-src 'self'`, `worker-src 'self' blob:`, `style-src 'self' https://fonts.googleapis.com`, `font-src 'self' https://fonts.gstatic.com`, `img-src 'self' data: blob: https://api.maptiler.com`, `connect-src 'self'` + API, Cognito domain, IoT WSS and `https://api.maptiler.com`, `form-action 'self'` + Cognito, with no `'unsafe-inline'` or `'unsafe-eval'` in `script-src`. When `terrainSourceUrl` is set, its origin is also in `connect-src` and `img-src` (cross-spec ruling). | `infrastructure-security` requirements 21.14, design `buildCsp`; cross-spec notes 2026-10-31 | `index.html` has no inline script. CSS is extracted to files. MapLibre and React set styles through the CSSOM, which `style-src` does not block. Fonts and Material Symbols load from Google Fonts. Tiles, style, glyphs and sprites must come from `api.maptiler.com`, and terrain from the `terrainSourceUrl` origin (normally also `api.maptiler.com`). The Runtime_Config schema does not restrict that origin, because the CSP built from the same config allows it. A `securitypolicyviolation` listener logs `CSP_VIOLATION`. |
 | API Gateway's JWT authorizer returns `401 {"message":"Unauthorized"}` and throttling returns `429 {"message":"Too Many Requests"}`. HTTP APIs cannot customize these bodies. | `infrastructure-security` design, Error Handling and gap G-05 | `classifyErrorBody` maps a non-envelope 401 to `UNAUTHENTICATED` and a non-envelope 429 to `RATE_LIMITED` (retryable), plus other statuses by WS-9. |
 | Runtime_Config is written by the Web_Stack with the IS-8 names: `envName`, `apiBaseUrl`, `cognitoRegion`, `cognitoUserPoolId`, `cognitoClientId`, `cognitoDomain` (full `https://` URL), `iotEndpoint` (host name), `tileStyleUrl`, `tileApiKey`, `tileAttribution`, `fallbackMode`, `emailSandbox`, optional `terrainSourceUrl`. The schema is assigned to this spec until a contract exists (G-06). `/config.json` and `/index.html` are served `no-cache`. A missing `/config.json` returns 403 or 404, never `index.html`. | `infrastructure-security` design IS-8, "Runtime_Config document", Web_Stack table | `RuntimeConfigSchema` is strict over exactly those fields (decision WS-1). |
 | Access and ID tokens last 60 minutes. The Public_Client allows only `ALLOW_USER_AUTH` and `ALLOW_REFRESH_TOKEN_AUTH`, the Authorization Code grant, scopes `openid email profile`, and token revocation. Callback and logout URLs are `<origin>/auth/callback` and `<origin>/signed-out`. | `infrastructure-security` design, Auth_Stack table | Authorize requests ask for exactly those scopes. Refresh fires 300 s before `exp`. |
-| The project and admin routes return `Page<T> = { items, nextCursor: string \| null }`. Members are `ProjectMembership` (`userSub`, `addedBy`, `addedAt`, no name, email or role). `POST /projects/{projectId}/members` returns 201 for a new member and 200 for an existing one. An email that is not allowlisted gets `404 USER_NOT_ALLOWLISTED`, and more than one match gives a `VALIDATION_ERROR` with field code `AMBIGUOUS_EMAIL`. `POST /admin/users` returns 201, 200 (same role, no write) or `409 ROLE_CONFLICT` (other role). Demoting or disabling the last Enabled_Admin returns `409 LAST_ADMIN`. | `geospatial-persistence` design, route table and Error Handling | The endpoint table below follows these routes exactly. The differences from requirement text are in WS-4 and WS-13. |
+| The project and admin routes return `Page<T> = { items, nextCursor: string \| null }`. Members are listed as `ProjectMemberListResponse` items of `ProjectMemberView` (`userSub`, `email`, `displayName`, `role`, `addedBy`, `addedAt`), where `email`, `displayName` and `role` are read from Cognito and may each be `null` (data-contracts 23.30 to 23.32, G5; this replaced the earlier `ProjectMembership`-only rows). `POST /projects/{projectId}/members` returns 201 for a new member and 200 for an existing one. An email that is not allowlisted gets `404 USER_NOT_ALLOWLISTED`, and more than one match gives a `VALIDATION_ERROR` with field code `AMBIGUOUS_EMAIL`. `POST /admin/users` returns 201, 200 (same role, no write) or `409 ROLE_CONFLICT` (other role). Demoting or disabling the last Enabled_Admin returns `409 LAST_ADMIN`. | `geospatial-persistence` design, route table and Error Handling | The endpoint table below follows these routes exactly. The differences from requirement text are in WS-4 and WS-13. |
+| `DELETE /projects/{projectId}` returns 202 with a `ProjectDeletionRecord` (`status` `DELETING`) for a new, in-progress, stale or `FAILED` deletion, and 200 with the stored record once it is `DELETED`. `GET /projects/{projectId}/deletion` returns the record. A project with an active run gets `409 PROJECT_HAS_ACTIVE_RUNS` (not retryable). A worker failure leaves the record `FAILED` with `failure { code, retryable }`, and a new `DELETE` restarts it. While `deleting` is `true`, every other route of the project returns 404 and `GET /projects` omits it. The worker deletes only current S3 object versions; noncurrent versions expire after 30 days in `dev` and 90 days in `demo`, which is the operator recovery window. The `Idempotency_Record` rule covers `POST` only, so a repeated `DELETE` is idempotent through the record state, not through a stored response. | `geospatial-persistence` Requirement 29 and Requirement 12; `data-contracts` Requirement 26, 6.9, 6.10 | The endpoint table adds `projects.delete` and `projects.deletion`. The dialog polls the record every 5 s and treats only `DELETED` as success (WS-17). "Try again" after `FAILED` re-sends `DELETE` with the same key, which restarts the worker (29.7). |
+| `realtime-mqtt` Requirement 14 defines the Realtime_Controller as `start({ projectId, runId })` and `stop()`, rendering no DOM. It publishes Displayed_State and the Connection_Indicator on the App_Event_Bus state `realtime.runState` (Run_State_Channel), emits `realtime.telemetrySample` and `realtime.replayReady`, holds at most one connection, and keeps its connection when `start` repeats the same `runId`. Its IoT custom authorizer is named `simtj-<env>-authorizer` and is built by `realtime-mqtt`, not by the shell. | `realtime-mqtt` requirements 14.1 to 14.11, 8.5; cross-spec notes 2026-10-31 | The Realtime_Host (WS-16) only decides when to start and stop, passes `projectId`, `runId` and shared services, and adds the `realtime.runState` slot to the event map. The shell never builds topics, WSS URLs or authorizer names. |
 | `authorize({ role, permission, isProjectMember, isRunCreator })` checks a null role, then membership (Admin skips it), then the grant. `resolveRole` picks the highest recognized group. | `data-contracts` design, "Access control" | The Permission_Check delegates to `authorize`. The Current_Role is **not** derived with `resolveRole`, because 17.2 requires `null` when the claim holds more than one value. `deriveCurrentRole` checks "exactly one value, and it is in `ROLES`". |
 
 ### Design decisions that need confirmation
 
 | ID | Decision | Default in this design | Alternative and trade-off |
 |---|---|---|---|
-| WS-1 | Runtime_Config fields | **IS-8 set, including required `envName` (`dev` \| `demo`)**, which `realtime-mqtt` A-02 needs for topic names. The requirements glossary and 13.2 do not list `envName`, so "requires every Runtime_Config field" needs a one-word glossary amendment. The Zod schema lives in `apps/web/src/shared/config/` until `data-contracts` adopts it as a contract (G-06). | Make `envName` optional. A strict schema would then accept a config that cannot build MQTT topics. |
+| WS-1 | Runtime_Config fields | **Resolved by A-19.** IS-8 set, including required `envName` (`dev` \| `demo`), which `realtime-mqtt` A-02 needs for topic names. The glossary and 13.2 now list `envName`. The Zod schema lives in `apps/web/src/shared/config/` until `data-contracts` adopts it as a contract (G-06). | — |
 | WS-2 | Managed_Login language | Every authorize request carries `lang=es` (es-MX) or `lang=en` (en-US) from the active Locale. | Rely on Cognito's language cookie. The login page would then show the language of the last request, not the current Locale. |
-| WS-3 | Membership signal for the Permission_Check (17.5) | `isProjectMember` is true while the active `projectId` is in the Visible_Project set, filled from `GET /projects` pages **and** from a 200 on `GET /projects/{projectId}` (the server returns 404 to non-members). Route checks run before the project loads, with membership presumed (`decideRoute`), so a deep link works. 17.5 names only `GET /projects`, so it needs a one-line amendment. | Page through `GET /projects` until the project appears. That is slow for deep links and unbounded in page count. |
-| WS-4 | Members_Page row content | Follow 18.3 to 18.5 literally: show the API's display name, email and role, and fall back to `userSub` and "Role not available". Today `ProjectMembership` carries none of the three, so every row shows `userSub` (A-13). | Join rows with the Allowlist_API list the page already loads for "Add member". This gives readable rows now, but it changes "as returned by that API" and needs an amendment to 18.3. |
+| WS-3 | Membership signal for the Permission_Check (17.5) | **Resolved by A-20.** `isProjectMember` is true while the active `projectId` is in the Visible_Project set, filled from `GET /projects` pages **and** from a 200 on `GET /projects/{projectId}` (the server returns 404 to non-members). Route checks run before the project loads, with membership presumed (`decideRoute`), so a deep link works. 17.5 now names both sources. | — |
+| WS-4 | Members_Page row content | **Resolved by A-25 (G5).** Rows show the `displayName`, `email` and `role` fields of `ProjectMemberView`. A `null` `displayName` or `email` shows `userSub`, and a `null` `role` shows "Role not available" (18.4, 18.5). | — |
 | WS-5 | Message_Catalog files | Exactly one file per Supported_Locale, `shared/i18n/en-US.json` and `shared/i18n/es-MX.json` (15.1), with feature namespaces inside. A feature agent's catalog change is a shared-file PR, serialized by `web-shell-agent`. | One file per namespace and locale, with feature-owned files under each feature. This removes a merge bottleneck (R-03) but needs an amendment to 15.1 and `structure.md`. |
-| WS-6 | Banned_Wording_List location | `apps/web/src/shared/i18n/banned-wording.ts`, exported to `comparison`. The shell's copy check (15.18) cannot import from `features/comparison/`. `scenario-comparison` places the list there, so its glossary needs an amendment. | `@simtj/contracts` exports it, which also lets `ai-evaluation-agent` share one list. That needs a contracts PR. |
-| WS-7 | Overview and Scenarios tabs | Overview is `/projects/:projectId`, rendered by the shell (project name and creation date, no metrics). Scenarios is `/projects/:projectId/scenarios`, which mounts the `comparison` Feature_Module's `scenarios` entry (lineage table). Needs agreement from `comparison-agent`. | A shell-owned scenarios page. It would duplicate lineage UI that `scenario-comparison` owns. |
+| WS-6 | Banned_Wording_List location | **Resolved by A-22.** `apps/web/src/shared/i18n/banned-wording.ts`, owned by this spec, exported through `shared/index.ts` to every Feature_Module. `scenario-comparison` specifies the phrase set (both Locales, A-12) and changes it through a serialized shared-file PR. | — |
+| WS-7 | Overview tab | **Scenarios part resolved by A-23:** there is no "Scenarios" tab or `/projects/:projectId/scenarios` route. Overview is `/projects/:projectId`, rendered by the shell: project name, creation date, no metrics, and the Admin "Delete project" action (21.1). "Create scenario" belongs to `2d-editor` (G2); the shell only routes to `/projects/:projectId/editor` and renders no scenario-creation control. | A shell-owned "Create scenario" button on Overview. It would duplicate the editor's form and validation. |
 | WS-8 | Where browser-only tests run | axe-core (10.6, 15.20, 18.22, 19.23), the layout test (15.19), dialog focus, contrast and the no-Cache-Storage check run in **Vitest browser mode** (Chromium through Playwright) as `pnpm --filter @simtj/web test:browser`. `pnpm test` runs the jsdom suite, including all property tests and the Label_Bar locale test (15.16). CI runs both. `infra-agent` adds the CI job and the browser install. | Put them in `pnpm test`. A clean clone without browser binaries would then fail G0. |
 | WS-9 | Non-envelope error bodies other than 401 and 429 | Map by status: 400 → `VALIDATION_ERROR`, 403 → `FORBIDDEN`, 404 → `NOT_FOUND`, 413 → `PAYLOAD_TOO_LARGE`, 500 → `INTERNAL_ERROR`, 502/503/504 → `SERVICE_UNAVAILABLE` (retryable), any other → `INTERNAL_ERROR`. A network failure or timeout → `SERVICE_UNAVAILABLE` (retryable). `retryable` always comes from `ERROR_CODE_TABLE`. | Treat every non-envelope error as `INTERNAL_ERROR`. Gateway 503s would then never retry. |
 | WS-10 | Router and state | `react-router` (declarative mode) for routing. App state is a small typed store on `useSyncExternalStore`, with no state library. Versions pinned at implementation. | Zustand or Redux Toolkit. Both add a dependency for about 150 lines of code. |
 | WS-11 | Time zone for displayed dates | `America/Tijuana` for every displayed date and time (member `addedAt`, last sign-in, simulated clocks), with a short time-zone name. 15.12 requires it only for simulated clocks. | The browser's time zone for non-simulated dates. One page would then mix two time zones. |
 | WS-12 | Production source maps | Off (`build.sourcemap: false`). `sourcesContent` would otherwise carry the Test_Build_Flag name into `dist/` and fail 16.3. | `hidden` maps without `sourcesContent`. That works, but nothing reads them in MVP. |
-| WS-13 | Server codes that differ from requirement text | 18.13 is shown for `USER_NOT_ALLOWLISTED` (the code `geospatial-persistence` returns) and also for `NOT_FOUND`. 19.10 is shown for a 200 reply to `POST /admin/users` and for `ROLE_CONFLICT`. Both need one-line amendments to name the real codes. | Match `NOT_FOUND` only. An allowlist miss would then show the generic Error_Presenter text. |
+| WS-13 | Server codes that differ from requirement text | **Resolved by A-21.** 18.13 is shown for `USER_NOT_ALLOWLISTED` and `NOT_FOUND`. 19.10 is shown for a 200 reply to `POST /admin/users` and for `ROLE_CONFLICT`. | — |
 | WS-14 | `UNAUTHENTICATED` from the API (3.5) | End the session at once (literal 3.5). Refresh fires 300 s before `exp`, so an expired token reaching the API is rare. | Try one refresh and replay the request first. That is friendlier after laptop sleep but adds a path the requirements do not state. |
 | WS-15 | Session_Hook inputs | The test build is `SIMTJ_TEST_BUILD=1 SIMTJ_E2E_CLIENT_ID=<id> pnpm --filter @simtj/web build:test`, written to `dist-test/`, which the Web_Stack never uploads. The hook is `window.__simtjSessionHook.establish({ idToken, accessToken, refreshToken })`. Refresh and logout use the client ID the session was established with. | A Playwright `addInitScript` that writes tokens into memory. It would need a production entry point. |
+| WS-16 | Realtime_Host wiring (Requirement 20) | The host logic lives in `shared/realtime-host/` (20.1), but `src/shared/` may not import `src/features/`. So the host receives its loader by injection: `app/features/registry.ts` defines `loadRealtimeController = () => import('../../features/realtime').then(m => m.createRealtimeController)` and passes it to `createRealtimeHost` at bootstrap. The `realtime` entry `index.tsx` adds the named export `createRealtimeController: RealtimeControllerFactory` next to its default component. One dynamic `import()` loads the same `realtime` chunk the route uses. | A separate `features/realtime/controller.ts` entry. That makes a smaller chunk for `/playback`, but 20.8 names one public entry point. |
+| WS-17 | Delete_Project_Dialog flow (Requirement 21) | One Idempotency_Key per dialog opening, passed through the new `SendArgs.idempotencyKey`. Accepted `DELETE` (202 `DELETING` or 200 `DELETED`) starts polling `GET /projects/{projectId}/deletion` every 5 s (`DELETION_POLL_MS = 5000`, A-26 starting value). `DELETED` is the only success. `FAILED`, any `ErrorEnvelope`, or retry exhaustion stops polling and shows the Error_Presenter with "Try again". The poll has no client time limit: a stale `DELETING` record (geo 29.25) keeps showing "Deleting project…" until the Admin closes the page; a repeated `DELETE` restarts it server-side. | Stop polling after `3 × maxProjectDeletionSeconds`. The shell would then need the Limits_Parameter, which is not in Runtime_Config. |
+| WS-18 | Recovery-window note in the Delete_Project_Dialog | The dialog shows a second paragraph from `projects.deleteRecoveryNote` with `{days}` = 30 when `envName` is `dev` and 90 when `demo` (`RECOVERY_WINDOW_DAYS`, `projects/delete-project.ts`): "The project disappears from the app at once. Its stored files stay recoverable by an operator for {days} days." This is the copy the G6 ruling asks for. 21.3's "It can't be undone." stays: an Admin cannot undo it from the app. | Leave the note out. The 21.3 text alone would then overstate the loss to an Admin who later asks an operator to restore files. |
+| WS-19 | `PROJECT_HAS_ACTIVE_RUNS` text | `errors.PROJECT_HAS_ACTIVE_RUNS` = "This project has simulations that are still running. Wait for them to finish or cancel them, then try again." / "Este proyecto tiene simulaciones en curso. Espera a que terminen o cancélalas y vuelve a intentarlo." `retryable` is `false`, but 21.8 still offers the dialog's own "Try again", which re-sends the same request. `PROJECT_DELETION_FAILED` = "The project could not be fully deleted. Try again." / "No se pudo eliminar el proyecto por completo. Vuelve a intentarlo." | Hide "Try again" for the 409. That contradicts 21.8. |
 
 ## Architecture
 
@@ -74,6 +82,7 @@ graph TD
     i18n["i18n/ (Message_Catalog, t, Intl formatters, checks)"]
     map["map/ (Map_Provider, attribution, terrain)"]
     log["logging/ (Client_Logger, sanitize)"]
+    rth["realtime-host/ (Realtime_Host, decideRealtimeTarget)"]
   end
   subgraph features["src/features/* (feature agents)"]
     ed["editor"]; pb["playback"]; rt["realtime"]; cmp["comparison"]
@@ -81,6 +90,8 @@ graph TD
   contracts["@simtj/contracts"]
   boot --> cfg --> auth --> guard --> layout --> reg
   reg -. "React.lazy(import())" .-> ed & pb & rt & cmp
+  reg -. "injected loader (WS-16)" .-> rth
+  rth -. "start / stop" .-> rt
   features --> shared
   app --> shared
   shared --> contracts
@@ -93,7 +104,7 @@ Import rules, enforced by `apps/web/eslint.config.js`:
 
 - A file under `src/features/<a>/` imports nothing from `src/features/<b>/` (4.3) and nothing from `src/app/`.
 - `src/shared/` imports nothing from `src/app/` or `src/features/`.
-- Only `src/app/features/registry.ts` imports feature entry modules, and only through `import()`.
+- Only `src/app/features/registry.ts` imports feature entry modules, and only through `import()`. The Realtime_Host in `src/shared/realtime-host/` gets the `realtime` loader from the registry by injection (WS-16), so the `src/shared/` rule holds.
 
 ### Start-up sequence
 
@@ -203,7 +214,7 @@ apps/web/
     │   │                         LanguageSwitcher.tsx, NarrowNotice.tsx, SkipLink.tsx, RouteFocus.tsx
     │   ├── features/             registry.ts, FeatureBoundary.tsx, retryable-lazy.ts
     │   ├── projects/             ProjectPicker.tsx, CreateProjectForm.tsx, ProjectOverview.tsx,
-    │   │                         project-context.tsx
+    │   │                         project-context.tsx, DeleteProjectDialog.tsx, delete-project.ts
     │   ├── members/              MembersPage.tsx, eligible-members.ts
     │   ├── admin/                UsersPage.tsx, users-reducer.ts
     │   └── pages/                NotFoundPage.tsx, NoRolePage.tsx, ConfigErrorPage.tsx
@@ -223,6 +234,8 @@ apps/web/
         ├── map/                  maplibre.ts, MapProvider.tsx, tile-url.ts, attribution.ts,
         │                         MapAttribution.tsx, terrain.ts
         ├── layout-check/         find-layout-defects.ts (used by the browser layout test)
+        ├── realtime-host/        realtime-host.ts (createRealtimeHost, decideRealtimeTarget),
+        │                         RealtimeHostMount.tsx, active-run-id.ts
         └── logging/              client-logger.ts, sanitize.ts
 ```
 
@@ -329,9 +342,9 @@ export const DEFAULT_RETURN_TARGET = '/projects';
 export function sanitizeReturnTarget(raw: string | null, origin: string): string;   // pure
 
 // route-permissions.ts
-export type ShellRouteId = 'overview' | 'editor' | 'playback' | 'live' | 'comparison' | 'scenarios' | 'members';
+export type ShellRouteId = 'overview' | 'editor' | 'playback' | 'live' | 'comparison' | 'members';
 export const ROUTE_PERMISSION_TABLE: Readonly<Record<ShellRouteId, { path: string; permission: Permission; tab?: TabId }>>;
-export const PRIMARY_TABS: readonly TabId[];   // overview, plan, simulate, compare, scenarios, members
+export const PRIMARY_TABS: readonly TabId[];   // overview, plan, simulate, compare, members (A-23)
 export const ADMIN_ROUTE = { path: '/admin/users', permission: 'admin.users.manage' } as const;
 
 // route-decision.ts
@@ -342,12 +355,11 @@ export function visibleTabs(role: Role | null): TabId[];                        
 
 | Route | Permission (17.10) | Tab | Content |
 |---|---|---|---|
-| `/projects/:projectId` | `project.view` | Overview | `ProjectOverview` (shell, WS-7) |
-| `/projects/:projectId/editor` | `project.view` | Plan (2D) | `editor` Feature_Module |
-| `/projects/:projectId/playback` | `run.replay` | Simulate (3D) | `playback` Feature_Module |
-| `/projects/:projectId/runs/:runId/live` | `run.viewLive` | none | `realtime` Feature_Module |
+| `/projects/:projectId` | `project.view` | Overview | `ProjectOverview` (shell, WS-7); "Delete project" only with `project.delete` (21.1) |
+| `/projects/:projectId/editor` | `project.view` | Plan (2D) | `editor` Feature_Module (owns "Create scenario", G2) |
+| `/projects/:projectId/playback` | `run.replay` | Simulate (3D) | `playback` Feature_Module; `?runId` is an Active_Run_Id (20.2) |
+| `/projects/:projectId/runs/:runId/live` | `run.replay` (A-24) | none | `realtime` Feature_Module run status view (20.10); `:runId` is an Active_Run_Id |
 | `/projects/:projectId/comparison` | `comparison.view` | Compare | `comparison` Feature_Module |
-| `/projects/:projectId/scenarios` | `project.view` | Scenarios | `comparison` Feature_Module, `scenarios` entry (WS-7) |
 | `/projects/:projectId/members` | `project.members.manage` | Members | `MembersPage` (shell) |
 | `/admin/users` | `admin.users.manage` | Account_Menu "Users" link | `UsersPage` (shell) |
 | `/projects` | (authenticated, role ≠ null) | none | `ProjectPicker` |
@@ -357,7 +369,8 @@ export function visibleTabs(role: Role | null): TabId[];                        
 - `sanitizeReturnTarget` accepts only a string that starts with exactly one `/`, contains no `\`, no ASCII control character and no `://` before the first `?`, and that resolves with `new URL(raw, origin)` to the same origin. The result is `pathname + search + hash`. A public route (`/sign-in`, `/auth/callback`, `/signed-out`) and anything else fall back to `/projects` (3.2, 3.3).
 - `RouteGuard` renders a loading state, with no protected content, while the Auth_Module is resolving the callback or a refresh (3.4). With no session it stores the sanitized return target in `simtj.auth.returnTo` and redirects to `/sign-in` (3.2).
 - With a session, `decideRoute(role, permission)` runs **before** any child mounts. It returns `noRole` when the role is `null` (17.15). It returns `notFound` when `authorize({ role, permission, isProjectMember: true, isRunCreator: false }).allowed` is false. Membership is presumed here (WS-3). It returns `render` otherwise. `notFound` renders the Not_Found_Page, mounts no Feature_Module and sends no request (17.13, 18.2, 19.2). Because the decision reads the role reactively, a role change at refresh replaces the content with the Not_Found_Page or No_Role_Page with no extra code (17.19, 17.21).
-- After `render`, `ProjectContext` loads `GET /projects/{projectId}`. A `NOT_FOUND` or `FORBIDDEN` reply shows "Project not found or not available to you." and renders no child (7.4). A 200 adds the ID to the Visible_Project set (WS-3).
+- After `render`, `ProjectContext` loads `GET /projects/{projectId}`. A `NOT_FOUND` or `FORBIDDEN` reply shows "Project not found or not available to you." and renders no child (7.4). A 200 adds the ID to the Visible_Project set (17.5, WS-3). A project whose deletion is in progress returns 404 from the server (geo 29.10), so it gets the same text.
+- The live route renders for every Role that holds `run.replay`, including `simtj-player`. Which view the `realtime` module shows there (live or stored) is its own decision under `realtime-mqtt` Requirement 13; the shell only decides whether the Realtime_Controller runs (20.10).
 - `visibleTabs(role)` returns the tabs whose permission `authorize({ role, permission, isProjectMember: true, isRunCreator: false })` allows, in `PRIMARY_TABS` order (17.11, 17.12).
 
 ### Layout_Shell (`app/layout/`, Requirements 9 to 11, 15.8, 17.9, 17.15)
@@ -391,7 +404,7 @@ export function findLayoutDefects(boxes: readonly MeasuredBox[]): LayoutDefect[]
 
 ```ts
 export type FeatureName = 'editor' | 'playback' | 'realtime' | 'comparison';
-export interface FeatureEntryProps { projectId: string; runId?: string; entry?: 'scenarios' }
+export interface FeatureEntryProps { projectId: string; runId?: string }
 export function retryableLazy(loader: () => Promise<{ default: ComponentType<FeatureEntryProps> }>):
   { Component: LazyExoticComponent<ComponentType<FeatureEntryProps>>; reset(): void };
 export const FEATURES: Readonly<Record<FeatureName, ReturnType<typeof retryableLazy>>>;
@@ -406,6 +419,34 @@ export const FEATURES: Readonly<Record<FeatureName, ReturnType<typeof retryableL
   Only the boundary's subtree is replaced. The Layout_Shell, Label_Bar and navigation stay mounted (4.6). The fallback renders only the message, the reference and the action: no success indicator, no cached result, no placeholder metric (12.3).
 - The boundary logs `buildFeatureErrorLog(feature, error, correlationId)` = `{ event: 'feature.error', feature, correlationId, failureCategory, errorName }`. It logs no message, no stack and no component stack, so no local file path and no token can reach the log (12.4).
 
+### Realtime_Host (`shared/realtime-host/`, Requirement 20, G3)
+
+```ts
+// shared/realtime-host/active-run-id.ts
+export type ActiveRun = { projectId: ProjectId; runId: RunId } | null;
+export function activeRunFromLocation(pathname: string, search: string): ActiveRun;   // pure (glossary Active_Run_Id)
+// shared/realtime-host/realtime-host.ts — the host-facing controller interface realtime-mqtt implements
+export interface RealtimeControllerDeps { projectId: ProjectId; runId: RunId; bus: AppEventBus; api: ApiClient;
+  getAccessToken: () => Promise<string>; logger: ClientLogger; config: RuntimeConfig }   // 20.8, nothing else
+export interface RealtimeControllerHandle { start(): void | Promise<void>; stop(): void }
+export type RealtimeControllerFactory = (deps: RealtimeControllerDeps) => RealtimeControllerHandle;
+export type RealtimeTarget = { projectId: ProjectId; runId: RunId } | null;
+export function decideRealtimeTarget(i: { activeRun: ActiveRun; liveAllowed: boolean;
+  sessionActive: boolean }): RealtimeTarget;                                        // pure
+export interface RealtimeHost { sync(target: RealtimeTarget): Promise<void>; dispose(): void;
+  current(): RealtimeTarget }                                                        // for tests
+export function createRealtimeHost(d: { load: () => Promise<RealtimeControllerFactory>;
+  services: Omit<RealtimeControllerDeps, 'projectId' | 'runId'>; logger: ClientLogger;
+  newCorrelationId: () => string }): RealtimeHost;
+```
+
+- **Mount (20.1).** `RealtimeHostMount` renders nothing and sits once inside the Layout_Shell, so it lives for the whole authenticated session and survives route changes. On every location, session or role change it calls `host.sync(decideRealtimeTarget({ activeRun, liveAllowed: can('run.viewLive'), sessionActive }))`. `can` uses the active project's membership (17.5).
+- **Decision (20.2, 20.3, 20.7).** `decideRealtimeTarget` returns the active run when the session is active, an Active_Run_Id exists and `run.viewLive` is allowed, and `null` otherwise. `activeRunFromLocation` reads `:runId` of `/projects/:projectId/runs/:runId/live` and the `runId` query parameter of `/projects/:projectId/playback`. A `runId` that fails `ID_PATTERNS.runId` counts as none, so no controller starts for a malformed URL.
+- **Sync (20.4 to 20.6).** `sync` is serialized: a call waits for the previous one. Same `runId` as `current()` → nothing changes, so moving between `/runs/:runId/live` and `/playback?runId=` keeps the connection (20.5). Different target → `stop()` on the old handle first, then start the new one (20.4). `null` → `stop()` and no load. At most one handle exists (20.6). `load()` is called only when a non-null target needs a new handle, so no `realtime` chunk is fetched for a route without an Active_Run_Id or for a Role without `run.viewLive` (20.3). The resolved factory is memoized after the first successful load.
+- **Sign-out and role change (20.7).** `signOut`, `endSession` and `onRoleChanged` run `host.sync(null)` before the bus reset, so the controller stops before its state is cleared. `dispose()` runs when the Layout_Shell unmounts.
+- **Failures (20.9).** A rejected `load()` or a throwing `factory(...)` or `start()` logs `{ event: 'realtime.host', failureCategory: 'REALTIME_HOST_START_FAILED', runId, correlationId }`. The host keeps no handle, sets no `LIVE` claim (only the controller sets `labels.dataMode.realtime`), and leaves the route content mounted. The next target change tries again.
+- **Boundaries (20.8).** The factory receives only `projectId`, `runId` and the listed shared services. The Realtime_Controller builds topics, the WSS URL and the authorizer name `simtj-<env>-authorizer` from `config.envName` and `config.iotEndpoint` itself (`realtime-mqtt` 8.5). No other Feature_Module imports `realtime`; `playback` reads `realtime.telemetrySample` and `realtime.runState` from the bus.
+
 ### App_Event_Bus (`shared/events/`, Requirement 4.4, 4.5, 9.4)
 
 ```ts
@@ -419,6 +460,7 @@ export interface BusState {                                   // last value, rep
   'editor.runGate': RunGate | null;                           // editor (2d-editor R6, R16)
   'labels.dataMode': DataModeClaims;                          // playback, realtime (9.4)
   'labels.simulated': readonly string[];                      // claim owners (9.2)
+  'realtime.runState': RunStateSnapshot | null;               // realtime → realtime panel, playback (G3, A-24)
 }
 export interface AppEventBus {
   emit<K extends keyof BusEvents>(name: K, payload: BusEvents[K]): boolean;   // false = dropped
@@ -444,7 +486,7 @@ export function setDataModeLabel(source: 'playback' | 'realtime', value: DataMod
 - Guards are Zod parsers built from contract schemas: `TelemetrySampleSchema` extended with `runId`, the `ID_PATTERNS` schemas and `UuidSchema`. Shell-owned shapes (`SharedViewState`, `RunGate`, `DataModeClaims`) have their schemas in `event-map.ts`.
 - Payloads carry no token, presigned URL or email. The guards reject unknown keys, so a stray field fails the guard.
 - `reset()` sets every state slot to its initial value and keeps subscriptions.
-- New event types or slots are added in `event-map.ts` by `web-shell-agent` through a serialized PR (R-03).
+- New event types or slots are added in `event-map.ts` by `web-shell-agent` through a serialized PR (R-03). The `realtime.runState` slot (Run_State_Channel) is one such slot: `RunStateSnapshot = { runId, displayedState, connection }`, whose Zod schema `realtime-agent` supplies in that PR from the `realtime-mqtt` Displayed_State and Connection_Indicator definitions. `bus.reset()` sets it to `null`.
 
 ### Session readers and Permission_Check (`shared/session/`, Requirement 17)
 
@@ -465,7 +507,7 @@ export interface SessionWriter { setClaims(c: SessionClaims | null): void; setAc
   addVisibleProjects(ids: readonly ProjectId[]): void; clearVisibleProjects(): void }
 ```
 
-`checkPermission` returns `authorize({ role, permission, isProjectMember, isRunCreator: ctx?.isRunCreator ?? false }).allowed`, where `isProjectMember = activeProjectId !== null && visibleProjectIds.has(activeProjectId)` (17.5). A `null` role always returns `false`, because `authorize` returns `ROLE_DENIED` (17.6). The Permission_Check is a UI hint. The server enforces.
+`checkPermission` returns `authorize({ role, permission, isProjectMember, isRunCreator: ctx?.isRunCreator ?? false }).allowed`, where `isProjectMember = activeProjectId !== null && visibleProjectIds.has(activeProjectId)` (17.5). The Visible_Project set gains an ID from each `GET /projects` page and from each HTTP 200 of `GET /projects/{projectId}` (A-20). A `null` role always returns `false`, because `authorize` returns `ROLE_DENIED` (17.6). The Permission_Check is a UI hint. The server enforces.
 
 **Role change (17.17 to 17.21).** `onRoleChanged(prev, next)` in `app/auth/auth-module.ts`:
 
@@ -496,7 +538,7 @@ export interface ClientError { envelope: ErrorEnvelope | UnknownEnvelope; status
   source: 'server' | 'gateway' | 'network' | 'client' }
 export interface UnknownEnvelope { code: 'UNKNOWN'; correlationId: string; retryable: false }
 export interface SendArgs<Req> { params?: Record<string, string>; query?: Record<string, string | number>;
-  body?: Req; correlationId?: string; signal?: AbortSignal }
+  body?: Req; correlationId?: string; idempotencyKey?: string; signal?: AbortSignal }   // idempotencyKey: 21.5
 export interface ApiClient { send<Req, Res>(e: EndpointDef<Req, Res>, a?: SendArgs<Req>): Promise<ApiResult<Res>>;
   clearCache(): void; invalidate(pathPrefix: string): void }
 export function createApiClient(deps: { config: RuntimeConfig; auth: Pick<AuthModule, 'getAccessToken' | 'endSession'>;
@@ -515,7 +557,7 @@ export function cacheKey(userSub: string, method: string, url: string): string; 
 ```
 
 - **Validation (5.1, 5.2, 5.8, 5.9).** Request bodies go through `parseContract(def.request, body)` before anything is sent. A failure returns `source: 'client'` with `toErrorEnvelope(issues, correlationId)`. Path parameters go through their ID schema and `encodeURIComponent`. Success bodies go through `parseContract(def.response, json)`. A failure returns `VALIDATION_ERROR`, `retryable: false`, the request's Correlation_Id and no data. Every type is `ContractOf<…>` from `@simtj/contracts`. No shape is declared locally.
-- **Headers (5.3 to 5.5).** `Authorization: Bearer <access token>`. `X-Correlation-Id` is the caller's value or a new UUID v4 (lowercase, `crypto.randomUUID()`). `Idempotency-Key` (a new UUID v4) is sent on every `POST`, `PUT`, `PATCH` and `DELETE`. `Content-Type: application/json` is sent only when there is a body. All three custom headers are in the API's CORS `allowHeaders`. One request keeps the same Correlation_Id and Idempotency_Key across all its retries.
+- **Headers (5.3 to 5.5).** `Authorization: Bearer <access token>`. `X-Correlation-Id` is the caller's value or a new UUID v4 (lowercase, `crypto.randomUUID()`). `Idempotency-Key` (a new UUID v4, or the caller's `idempotencyKey` when given) is sent on every `POST`, `PUT`, `PATCH` and `DELETE`. `Content-Type: application/json` is sent only when there is a body. All three custom headers are in the API's CORS `allowHeaders`. One request keeps the same Correlation_Id and Idempotency_Key across all its retries.
 - **Errors and retries (5.6, 5.7, G-05).** A non-success status goes through `classifyErrorBody`:
   - a body that parses as `ErrorEnvelope` is used as is (`source: 'server'`);
   - a body shaped like an envelope whose `code` is not in the bundle's `ERROR_CODES` becomes `UnknownEnvelope` with the body's `correlationId` when that is a UUID, and the request's otherwise (6.5);
@@ -533,7 +575,9 @@ Shell endpoints (`shell-endpoints.ts`). Contract names follow `data-contracts` a
 | `projects.list` | `GET /projects?limit&cursor` | – | `ProjectPage` | 200 | yes |
 | `projects.get` | `GET /projects/{projectId}` | – | `Project` | 200 | yes |
 | `projects.create` | `POST /projects` | `CreateProjectRequest` | `Project` | 201 | – |
-| `members.list` | `GET /projects/{projectId}/members?limit&cursor` | – | `ProjectMembershipPage` | 200 | no |
+| `projects.delete` | `DELETE /projects/{projectId}` | – | `ProjectDeletionRecord` | 202, 200 | – |
+| `projects.deletion` | `GET /projects/{projectId}/deletion` | – | `ProjectDeletionRecord` | 200 | no |
+| `members.list` | `GET /projects/{projectId}/members?limit&cursor` | – | `ProjectMemberListResponse` | 200 | no |
 | `members.add` | `POST /projects/{projectId}/members` | `CreateMembershipRequest` (`{ email }` variant) | `ProjectMembership` | 201, 200 | – |
 | `members.remove` | `DELETE /projects/{projectId}/members/{userSub}` | – | `null` | 204 | – |
 | `users.list` | `GET /admin/users?limit&cursor` | – | `AllowlistUserPage` | 200 | no |
@@ -574,10 +618,65 @@ export function ErrorMessage(props: { error: ClientError; knownFieldPaths?: Read
 - "Create project" renders only when `useCan('project.create')` is true. That is Admin only, and `authorize` skips membership for Admin (7.7, 7.8). The form validates `name` with `CreateProjectRequest` before sending (5.8). On 201 it navigates to the new project (7.10). On error it shows `ErrorMessage`, keeps `name` and adds nothing to the list (7.11).
 - The list lives in component state built from `ApiResult` data. A new user's session starts from an empty cache and an empty bus, and cache keys are scoped by `userSub`, so no project from the previous user can appear (7.6).
 
+### Project Overview and Delete_Project_Dialog (`app/projects/`, Requirement 21, G6)
+
+```ts
+// projects/delete-project.ts — pure
+export const DELETION_POLL_MS = 5000;                                   // A-26 starting value
+export const RECOVERY_WINDOW_DAYS: Readonly<Record<EnvName, number>> = { dev: 30, demo: 90 };   // WS-18
+export function confirmEnabled(typed: string, projectName: string): boolean;   // typed === projectName
+export type DeletionPhase =
+  | { kind: 'confirming' }
+  | { kind: 'deleting'; idempotencyKey: string; nextPollInMs: number }
+  | { kind: 'deleted' }
+  | { kind: 'failed'; idempotencyKey: string; error: ClientError };
+export type DeletionInput =
+  | { kind: 'confirm'; idempotencyKey: string }
+  | { kind: 'deleteResult'; result: ApiResult<ProjectDeletionRecord> }
+  | { kind: 'pollResult'; result: ApiResult<ProjectDeletionRecord> }
+  | { kind: 'retry' };
+export type DeletionEffect = { kind: 'sendDelete'; idempotencyKey: string } | { kind: 'schedulePoll'; ms: number }
+  | { kind: 'finish' } | { kind: 'none' };
+export function stepDeletion(p: DeletionPhase, i: DeletionInput): { phase: DeletionPhase; effect: DeletionEffect };
+export function failureAsClientError(r: ProjectDeletionRecord, correlationId: string): ClientError;
+```
+
+- **Action (21.1, 21.2).** `ProjectOverview` renders "Delete project" only while `useCan('project.delete')` is true (Admin only under D-06). Otherwise no button exists, and `projects.delete` is never called.
+- **Dialog (21.3, 21.10).** `DeleteProjectDialog` reuses `ConfirmDialog` (`<dialog>` + `showModal()`, `role="alertdialog"`, `aria-labelledby`, `aria-describedby`). The body is `projects.deleteBody` with `{name}`, then `projects.deleteRecoveryNote` with `{days}` from `RECOVERY_WINDOW_DAYS[config.envName]` (WS-18). It has a text input labelled `projects.deleteConfirmLabel`, and the actions "Delete project" and "Cancel". Initial focus goes to the input.
+- **Typed name (21.4, 21.11).** "Delete project" is `disabled` while `confirmEnabled(typed, project.name)` is false: exact, case-sensitive, with no trimming or Unicode normalization. The typed text exists only in the dialog's `useState` and is cleared on close. It is never put in the bus, a cache key, storage or a log entry.
+- **Flow (21.5 to 21.8, WS-17).** `confirm` creates one Idempotency_Key per dialog opening with `newIdempotencyKey()`. `stepDeletion` drives the effects:
+  - `confirm` → `deleting`, `sendDelete` with that key through `projects.delete` (`SendArgs.idempotencyKey`).
+  - `deleteResult` or `pollResult` with `ok` and record `status` `DELETING` → `schedulePoll(5000)`, then `projects.deletion`.
+  - `ok` with `DELETED` → `deleted`, `finish`.
+  - `ok` with `FAILED` → `failed` with `failureAsClientError(record)` (the `failure.code` and `retryable`, and the record `correlationId`).
+  - `ok: false` → `failed` with the error.
+  - `retry` from `failed` → `deleting`, `sendDelete` with the **same** key.
+
+  While `deleting`, the dialog shows "Deleting project…", disables both actions and ignores Escape. In `failed`, it shows `ErrorMessage` with the Correlation_Id plus the dialog's own "Try again" (21.8, WS-19), and "Cancel" is enabled again. No announcement is made outside `deleted`.
+- **Finish (21.7).** `finish` runs `bus.setProjectActive(null)`, `SessionWriter.setActiveProject(null)`, removes the ID from the Visible_Project set, calls `api.invalidate('/projects')` (which also drops `/projects/{projectId}` entries), navigates to `/projects` and announces "Project deleted.". The Project_Picker refetches. The server already leaves the project out of `GET /projects` while `deleting` is `true` (geo 29.10).
+- **Cancel (21.9).** "Cancel" or Escape in `confirming` closes the dialog, sends nothing and returns focus to the "Delete project" button.
+- **Unmount.** Leaving the page clears the poll timer. The deletion continues on the server, and the project is already absent from the app.
+
+Delete_Project_Dialog copy (21.3, 21.13, WS-18, WS-19), keys in the `projects` and `errors` namespaces:
+
+| Key | `en-US` | `es-MX` |
+|---|---|---|
+| `projects.deleteAction` | Delete project | Eliminar proyecto |
+| `projects.deleteBody` | Delete {name}? This deletes all of its study areas, scenarios, scenario versions, runs and results. It can't be undone. | ¿Eliminar {name}? Se eliminarán todas sus áreas de estudio, escenarios, versiones de escenario, ejecuciones y resultados. No se puede deshacer. |
+| `projects.deleteRecoveryNote` | The project disappears from the app at once. Its stored files stay recoverable by an operator for {days} days. | El proyecto desaparece de la aplicación de inmediato. Un operador puede recuperar sus archivos guardados durante {days} días. |
+| `projects.deleteConfirmLabel` | Type the project name to confirm | Escribe el nombre del proyecto para confirmar |
+| `common.cancel` | Cancel | Cancelar |
+| `projects.deleting` | Deleting project… | Eliminando proyecto… |
+| `projects.deleted` | Project deleted. | Proyecto eliminado. |
+| `errors.PROJECT_HAS_ACTIVE_RUNS` | This project has simulations that are still running. Wait for them to finish or cancel them, then try again. | Este proyecto tiene simulaciones en curso. Espera a que terminen o cancélalas y vuelve a intentarlo. |
+| `errors.PROJECT_DELETION_FAILED` | The project could not be fully deleted. Try again. | No se pudo eliminar el proyecto por completo. Vuelve a intentarlo. |
+
+The `es-MX` texts are drafts for review, like every catalog value. The `en-US` values of 21.3, 21.6, 21.7 and 21.9 are the requirement literals.
+
 ### Members_Page (`app/members/`, Requirement 18)
 
 - The route is guarded by `project.members.manage`, so non-Admins get the Not_Found_Page and no `/members` request (18.1, 18.2).
-- List: `members.list` with "Load more" on `nextCursor` (18.3, 18.6). Each row shows display name, email and role when the response carries them, and otherwise `userSub` and "Role not available" (18.4, 18.5, WS-4). `addedAt` is formatted with `formatDateTime` (18.3). An empty first page shows "This project has no members yet." (18.7).
+- List: `members.list` with "Load more" on `nextCursor` (18.3, 18.6). Each row shows the `displayName`, `email` and `role` fields of `ProjectMemberView`, the role as `roles.<role>` (17.9). A `null` `displayName` or `email` shows `userSub` in its place, and a `null` `role` shows "Role not available" (18.4, 18.5). `addedAt` is formatted with `formatDateTime` (18.3). An empty first page shows "This project has no members yet." (18.7).
 - "Add member" (18.8): a picker of `eligibleMembers(allowlistUsers, memberSubs)`, which keeps enabled users whose `userSub` is not a member, ordered by email. The page loads every page of `users.list` and `members.list` when the form opens, capped at 20 pages each, a hypothesis to measure. It also has an "Email" input. Submitting with a picked user or a typed email validates `{ email }` with `CreateMembershipRequest` and shows field errors next to the input without sending (18.9, 18.10).
 - Outcomes:
   - 201 → clear the input, reload the list, announce "Member added." (18.11);
@@ -595,7 +694,7 @@ Pure helpers shared by the Members_Page and the Users_Page:
 export function eligibleMembers(users: readonly AllowlistUser[], memberSubs: ReadonlySet<string>): AllowlistUser[];
 // members/row-views.ts, admin/row-views.ts
 export interface MemberRowView { primary: string; secondary: string | null; roleKey: MessageKey; addedAt: string }
-export function memberRowView(m: ProjectMembership & { displayName?: string; email?: string; role?: Role }): MemberRowView;
+export function memberRowView(m: ProjectMemberView): MemberRowView;   // email, displayName, role: value | null
 export interface UserRowView { email: string; roleKey: MessageKey; statusKey: 'users.enabled' | 'users.disabled';
   lastSignIn: string | null; action: 'disable' | 'enable' }
 export function userRowView(u: AllowlistUser): UserRowView;
@@ -619,7 +718,7 @@ export function applyRowResult<T extends { userSub: string }>(rows: readonly T[]
 
 ### ConfirmDialog (`shared/a11y/ConfirmDialog.tsx`)
 
-A native `<dialog>` opened with `showModal()`, which makes the rest of the page inert and keeps focus inside. It has `role="alertdialog"`, `aria-labelledby` (title) and `aria-describedby` (body). Initial focus goes to "Cancel". Escape fires `cancel`, and every close path restores focus to the element that opened the dialog (18.19, 18.20, 19.19, 19.20). Feature_Modules may reuse it.
+A native `<dialog>` opened with `showModal()`, which makes the rest of the page inert and keeps focus inside. It has `role="alertdialog"`, `aria-labelledby` (title) and `aria-describedby` (body). Initial focus goes to "Cancel". Escape fires `cancel`, and every close path restores focus to the element that opened the dialog (18.19, 18.20, 19.19, 19.20, 21.9). A caller may move initial focus to a field, as the Delete_Project_Dialog does (21.10). Feature_Modules may reuse it.
 
 ### Label_Bar (`shared/labels/`, Requirement 9, 15.15, 15.16)
 
@@ -802,7 +901,7 @@ The shell defines no API, document or event payload contract that `@simtj/contra
 
 | Field | Rule | Req |
 |---|---|---|
-| `envName` | `'dev' \| 'demo'` | WS-1, realtime-mqtt A-02 |
+| `envName` | `'dev' \| 'demo'` (the `infrastructure-security` Environment names) | 13.2, A-19, realtime-mqtt A-02 |
 | `apiBaseUrl` | `https:` URL, no query or fragment, no trailing `/` | 13.2 |
 | `cognitoRegion` | `^[a-z]{2}(-[a-z]+)+-\d$` | 13.2, 13.6 |
 | `cognitoUserPoolId` | `^<cognitoRegion>_[A-Za-z0-9]+$` (refinement: prefix equals `cognitoRegion`) | 13.2 |
@@ -843,12 +942,13 @@ No storage key contains an email, name or username (1.13). `name` and `email` ex
 | `editor.runGate` | state | `RunGate { visible, enabled, reason?: 'VALIDATION_ERRORS' \| 'UNSAVED_CHANGES', scenarioVersionId? }` | editor → run control owner |
 | `labels.dataMode` | state | `DataModeClaims { playback, realtime }` | playback, realtime → Label_Bar |
 | `labels.simulated` | state | owner list (feature names, unique) | features → Label_Bar |
+| `realtime.runState` | state | `RunStateSnapshot { runId, displayedState, connection } \| null` (schema from `realtime-mqtt`) | Realtime_Controller → `realtime` run status view, `playback` |
 
 Coordinates are WGS84 `[longitude, latitude]`, with the bounds of the contracts `Position` schema.
 
 ### Route_Permission_Table and tabs
 
-See the table in "Route_Guard and routes". `TabId` is `'overview' | 'plan' | 'simulate' | 'compare' | 'scenarios' | 'members'`, with catalog keys `nav.<tabId>` ("Overview", "Plan (2D)", "Simulate (3D)", "Compare", "Scenarios", "Members").
+See the table in "Route_Guard and routes". `TabId` is `'overview' | 'plan' | 'simulate' | 'compare' | 'members'`, with catalog keys `nav.<tabId>` ("Overview", "Plan (2D)", "Simulate (3D)", "Compare", "Members"). A "Scenarios" tab returns only when a requirement defines its view (A-23).
 
 ### Message_Catalog shape
 
@@ -866,13 +966,13 @@ The `es-MX` file has the same keys, with the 15.15 label values (`DEMANDA SINTÉ
 
 ### Consumed contracts
 
-`Project`, `CreateProjectRequest`, `ProjectMembership`, `CreateMembershipRequest`, `AllowlistUser`, `CreateAllowlistUserRequest`, `ChangeRoleRequest`, `ErrorEnvelope`, `FieldError`, `TelemetrySample`, `ERROR_CODES`, `ERROR_CODE_TABLE`, `ROLES`, `PERMISSIONS`, `PERMISSION_KIND`, `PERMISSION_MATRIX`, `authorize`, `SIMULATED`, `SYNTHETIC_DEMAND`, `ID_PATTERNS`, `UuidSchema`, `parseContract`, `toErrorEnvelope`, plus the page contracts `ProjectPage`, `ProjectMembershipPage` and `AllowlistUserPage` requested in X-03 (gap G-1).
+`Project`, `CreateProjectRequest`, `ProjectMembership`, `ProjectMemberView`, `ProjectMemberListResponse`, `ProjectDeletionRecord`, `CreateMembershipRequest`, `AllowlistUser`, `CreateAllowlistUserRequest`, `ChangeRoleRequest`, `ErrorEnvelope`, `FieldError`, `TelemetrySample`, `ERROR_CODES`, `ERROR_CODE_TABLE`, `ROLES`, `PERMISSIONS`, `PERMISSION_KIND`, `PERMISSION_MATRIX`, `authorize`, `SIMULATED`, `SYNTHETIC_DEMAND`, `ID_PATTERNS`, `UuidSchema`, `parseContract`, `toErrorEnvelope`, plus the page contracts `ProjectPage` and `AllowlistUserPage` requested in X-03 (gap G-1). `ProjectMemberListResponse` replaces `ProjectMembershipPage` for `members.list` (G5).
 
 ## Correctness Properties
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-Each property has exactly one fast-check test, named `Property N: <title>` with `Validates: Requirements X.Y`. The run budget is the central 100 from `vitest.setup.ts`. The two `FOR ALL` criteria of the requirements (17.7, 17.12) are Properties 9 and 10. Both enumerate their whole input space exhaustively, as `data-contracts` Property 29 does. The other properties cover pure logic that `testing.md` puts under mandatory PBT. UI behavior is tested through the pure derivation functions, not through the DOM.
+Each property has exactly one fast-check test, named `Property N: <title>` with `Validates: Requirements X.Y`. The run budget is the central 100 from `vitest.setup.ts`. The `FOR ALL` criteria of the requirements are 17.7 and 17.12 (Properties 9 and 10), which enumerate their whole input space exhaustively, as `data-contracts` Property 29 does, and 20.11 (Property 37, added by the 2026-10-31 amendment), a model-based test over generated route sequences. Properties 38 to 40 cover the pure logic of Requirement 21. The other properties cover pure logic that `testing.md` puts under mandatory PBT. UI behavior is tested through the pure derivation functions, not through the DOM.
 
 ### Property 1: The authorize request is a well-formed PKCE request
 
@@ -928,9 +1028,11 @@ Target: `deriveCurrentRole`, Auth_Module sign-in path. **Validates: Requirements
 
 Target: `checkPermission`. **Validates: Requirements 17.5, 17.6, 17.7**
 
+Amendment (17.5, A-20): the same test adds a generated part. *For any* sequence of `GET /projects` pages and `GET /projects/{projectId}` results (200, 404, 403) over generated project IDs, the Visible_Project set equals the union of the page IDs and the IDs whose single-project read returned 200, and `checkPermission` for an active project computes `isProjectMember` from that set. A 404 or 403 adds nothing.
+
 ### Property 10: Primary_Navigation shows exactly the tabs the matrix allows (exhaustive)
 
-*For all* Roles and `null`, `visibleTabs(role)` equals the `PRIMARY_TABS` entries, in order, whose `ROUTE_PERMISSION_TABLE` Permission `PERMISSION_MATRIX[role]` grants (`ALLOW`). For `null` it is empty. For `simtj-player` it is exactly Overview, Plan (2D), Simulate (3D), Compare and Scenarios. The "Members" tab appears only for `simtj-admin`.
+*For all* Roles and `null`, `visibleTabs(role)` equals the `PRIMARY_TABS` entries, in order, whose `ROUTE_PERMISSION_TABLE` Permission `PERMISSION_MATRIX[role]` grants (`ALLOW`). For `null` it is empty. For `simtj-player` it is exactly Overview, Plan (2D), Simulate (3D) and Compare (17.12 as amended by A-23; no Scenarios tab exists). The "Members" tab appears only for `simtj-admin`.
 
 Target: `visibleTabs`. **Validates: Requirements 17.11, 17.12, 18.1**
 
@@ -938,7 +1040,7 @@ Target: `visibleTabs`. **Validates: Requirements 17.11, 17.12, 18.1**
 
 *For all* Roles and `null` and every entry of `ROUTE_PERMISSION_TABLE` plus `/admin/users`, `decideRoute` returns `noRole` exactly when the role is `null`, `notFound` exactly when the role is non-null and the matrix grant for the route Permission is `DENY`, and `render` otherwise. Fed the same inputs, the `RouteGuard` model mounts no Feature_Module and calls no `fetch` for `notFound` and `noRole`.
 
-Target: `decideRoute`, `RouteGuard` with a fetch spy. **Validates: Requirements 17.13, 17.15, 17.19, 18.2, 19.2**
+Target: `decideRoute`, `RouteGuard` with a fetch spy. **Validates: Requirements 17.13, 17.15, 17.19, 18.2, 19.2, 20.10**
 
 ### Property 12: No API request leaves the browser without a Current_Role
 
@@ -1080,15 +1182,54 @@ Target: `eligibleMembers`. **Validates: Requirements 18.8**
 
 ### Property 35: Row views fall back where data is missing and offer the right action
 
-*For any* generated membership (with and without `displayName`, `email` and `role`), `memberRowView` uses `displayName` or else `userSub` as the primary text, `email` or else `userSub` where the email is shown, `roles.<role>` or else `members.roleNotAvailable`. *For any* generated `AllowlistUser`, `userRowView` gives `users.enabled` and action `disable` exactly when `enabled`, otherwise `users.disabled` and `enable`, and a last sign-in of `null` (shown as "Not available") exactly when `lastSignInAt` is absent.
+*For any* generated `ProjectMemberView` (each of `displayName`, `email` and `role` independently a value or `null`), `memberRowView` uses `displayName` or else `userSub` as the primary text, `email` or else `userSub` where the email is shown, `roles.<role>` or else `members.roleNotAvailable`. *For any* generated `AllowlistUser`, `userRowView` gives `users.enabled` and action `disable` exactly when `enabled`, otherwise `users.disabled` and `enable`, and a last sign-in of `null` (shown as "Not available") exactly when `lastSignInAt` is absent.
 
-Target: `memberRowView`, `userRowView`. **Validates: Requirements 18.4, 18.5, 19.4, 19.13**
+Target: `memberRowView`, `userRowView`. **Validates: Requirements 18.3, 18.4, 18.5, 19.4, 19.13**
 
 ### Property 36: Failed requests never change the displayed list
 
 *For any* row list, target `userSub` and `ApiResult` (successes with a generated row, failures with any error code), `applyRowResult` returns the input list unchanged for every failure. For a success it changes only the target row (replaced by the response, or removed for `remove`) and keeps all other rows and their order.
 
 Target: `applyRowResult`. **Validates: Requirements 18.21, 19.21**
+
+### Property 37: The Realtime_Host runs a controller exactly while the route has a run and the Role may watch live (model-based)
+
+*For all* Roles and `null`, and *for any* generated sequence of steps over the routes `/projects`, `/projects/:projectId/runs/:runId/live`, `/projects/:projectId/playback` with and without a `runId` query parameter (valid and malformed IDs), `/projects/:projectId/editor`, a token refresh that changes the Role, sign-out and session end, with a stubbed `load` that may reject and a stubbed controller whose `start` may throw, the host after each step satisfies:
+
+- a controller is started exactly when the session is active, `activeRunFromLocation` yields an Active_Run_Id, `PERMISSION_MATRIX` grants `run.viewLive` to the Role, and no injected fault hit that start;
+- at most one controller is started at any time;
+- a change to a different `runId` logs `stop` of the old handle before `start` of the new one, and a step that keeps the same `runId` (including live ↔ playback) logs neither;
+- `load` is called only for a step whose target is non-null and has no started handle;
+- every factory call receives exactly the keys `projectId`, `runId`, `bus`, `api`, `getAccessToken`, `logger` and `config`;
+- every injected load or start fault produces exactly one `REALTIME_HOST_START_FAILED` entry with that `runId` and a UUID Correlation_Id, keeps no handle and sets no `LIVE` claim.
+
+`activeRunFromLocation` is checked directly in the same test: it returns a run only for the two route shapes with a `runId` that matches `ID_PATTERNS.runId`.
+
+Target: `activeRunFromLocation`, `decideRealtimeTarget`, `createRealtimeHost` with a stubbed factory. **Validates: Requirements 20.2, 20.3, 20.4, 20.5, 20.6, 20.7, 20.8, 20.9, 20.11**
+
+### Property 38: Delete confirmation requires the exact project name
+
+*For any* generated project name (ASCII, accented Spanish letters, emoji, internal spaces) and typed text (the name itself, case changes, added leading or trailing whitespace, one character removed or added, the NFD form of an NFC name, a prefix), `confirmEnabled(typed, name)` is `true` exactly when `typed === name`. When it is `false`, the dialog model sends no request.
+
+Target: `confirmEnabled`. **Validates: Requirements 21.4**
+
+### Property 39: Project deletion succeeds only on `DELETED` and every attempt reuses one key
+
+*For any* generated sequence of `stepDeletion` inputs that starts with `confirm` and continues with `deleteResult` and `pollResult` values (`ProjectDeletionRecord` with `status` `DELETING`, `DELETED` or `FAILED`, and `ok: false` results with any error code including `PROJECT_HAS_ACTIVE_RUNS` and `PROJECT_DELETION_FAILED`) and `retry` inputs:
+
+- every `sendDelete` effect carries the `confirm` Idempotency_Key;
+- a `schedulePoll` effect with `ms = 5000` follows exactly the successful results whose record is `DELETING`;
+- `finish` happens exactly once, and only right after a successful result whose record is `DELETED`;
+- a `FAILED` record or an `ok: false` result moves to `failed` with a Correlation_Id and no `finish`;
+- `retry` moves from `failed` to `deleting` with a `sendDelete`, and is ignored in every other phase.
+
+Target: `stepDeletion`, `failureAsClientError`. **Validates: Requirements 21.5, 21.6, 21.7, 21.8**
+
+### Property 40: The typed project name never leaves the dialog
+
+*For any* generated project name and typed text, driving the Delete_Project_Dialog model through typing, confirm, generated deletion results, retry, cancel and close, with spies on `localStorage`, `sessionStorage`, the App_Event_Bus, the Api_Client cache keys and requests, and the Client_Logger sink, no recorded write, key, URL, header, body or log line contains the typed text when it is not also a substring of fixed catalog text or of the generated IDs. The project name reaches the server only as the `projectId` path parameter.
+
+Target: `DeleteProjectDialog` model with injected spies. **Validates: Requirements 21.11**
 
 ## Error Handling
 
@@ -1118,6 +1259,10 @@ Target: `applyRowResult`. **Validates: Requirements 18.21, 19.21**
 | CSP violation | `securitypolicyviolation` listener | nothing | `CSP_VIOLATION` + directive and blocked origin only |
 | Members: 200, `USER_NOT_ALLOWLISTED`/`NOT_FOUND`, `AMBIGUOUS_EMAIL` | Members_Page | 18.12, 18.13, 18.14 texts | none |
 | Users: 200 / `ROLE_CONFLICT`, `LAST_ADMIN` | Users_Page | 19.10, 19.18 texts, row unchanged | none |
+| Realtime_Controller chunk fails to load or `start` throws | Realtime_Host | nothing new; the route content stays usable and no `LIVE` label appears (20.9) | `REALTIME_HOST_START_FAILED` + `runId` + Correlation_Id |
+| `DELETE /projects/{projectId}` returns `409 PROJECT_HAS_ACTIVE_RUNS` | Delete_Project_Dialog | WS-19 text + reference + "Try again" (21.8) | none (server logs it) |
+| Deletion record `FAILED`, `PROJECT_DELETION_FAILED`, or any other error while deleting | Delete_Project_Dialog | Error_Presenter text for the code + reference + "Try again" with the same Idempotency_Key, no announcement (21.8) | `PROJECT_DELETE_FAILED` + code + `projectId` |
+| Deletion status stays `DELETING` (stale worker, geo 29.25) | Delete_Project_Dialog | "Deleting project…" until the page closes (WS-17) | none |
 
 ### Rules
 
@@ -1133,10 +1278,10 @@ Target: `applyRowResult`. **Validates: Requirements 18.21, 19.21**
 
 | Layer | Runner | Scope |
 |---|---|---|
-| Property tests (Properties 1 to 36) | Vitest + fast-check, jsdom, `pnpm test` | the pure functions named per property; fakes for fetch, clock, random, storage and history |
+| Property tests (Properties 1 to 40) | Vitest + fast-check, jsdom, `pnpm test` | the pure functions named per property; fakes for fetch, clock, random, storage and history |
 | Unit and component tests | Vitest + Testing Library, jsdom, `pnpm test` | per requirement: one happy path, one invalid input asserting the documented code or message, edge cases (missing field, duplicate idempotency key, unauthorized, malformed payload, timeout) |
 | Fixture boundary tests | Vitest + MSW (Node interceptors), `pnpm test` | the Api_Client against `packages/contracts/fixtures` valid and invalid documents, the routes of the endpoint table, and recorded gateway bodies (`401 {"message":"Unauthorized"}`, `429 {"message":"Too Many Requests"}`, `503`). The Auth_Module against recorded Cognito token, refresh and revoke responses, including `invalid_grant` |
-| Browser tests (WS-8) | Vitest browser mode, Chromium, `pnpm --filter @simtj/web test:browser` | axe-core on `/sign-in`, `/projects`, the Layout_Shell, the Members_Page and the Users_Page (list, form, open dialog) in each Supported_Locale (10.6, 15.20, 18.22, 19.23). The 15.19 layout test at 1,280 px using `buildLongestCatalog` and `findLayoutDefects`. Focus order, skip link and route focus (10.1 to 10.3). Dialog focus containment and return (18.19, 18.20, 19.19, 19.20). `MapProvider` with a local style fixture: attribution visible, no service worker, `caches.keys()` empty (8.3, 8.4) |
+| Browser tests (WS-8) | Vitest browser mode, Chromium, `pnpm --filter @simtj/web test:browser` | axe-core on `/sign-in`, `/projects`, the Layout_Shell, the Members_Page, the Users_Page (list, form, open dialog) and the open Delete_Project_Dialog in each Supported_Locale (10.6, 15.20, 18.22, 19.23, 21.12). The 15.19 layout test at 1,280 px using `buildLongestCatalog` and `findLayoutDefects`. Focus order, skip link and route focus (10.1 to 10.3). Dialog focus containment and return (18.19, 18.20, 19.19, 19.20, 21.9, 21.10). `MapProvider` with a local style fixture: attribution visible, no service worker, `caches.keys()` empty (8.3, 8.4) |
 | Build and lint checks | `pnpm build`, `pnpm lint`, `pnpm typecheck` | `check-bundle.mjs` on the real `dist/` (13.4, 16.2, 16.3). A manifest test that each Feature_Module is its own chunk (4.1). ESLint fixture files under `apps/web/eslint-fixtures/` that must fail: a cross-feature import, a JSX literal, `aria-label="x"`, `document.title = 'x'`, `t('a') + n` (4.3, 15.5, 15.11). A grep test that `src/**` declares no `ROLES`, permission list or grant table (17.8) |
 
 Selected example tests per requirement:
@@ -1148,6 +1293,10 @@ Selected example tests per requirement:
 - **9, 15.16:** the Label_Bar renders each 15.15 label in each Locale and the test compares it to the approved literal.
 - **13:** missing, 404, non-JSON and invalid configs each render only the config error page (13.3).
 - **16:** a `build:test` bundle exposes `window.__simtjSessionHook`, accepts E2E_Client tokens signed by a test issuer fixture and rejects a Public_Client token (16.1, 16.4, 16.5). The production bundle has no hook (16.2).
+- **17.10:** `ROUTE_PERMISSION_TABLE` equals the 17.10 mapping literally, with the live route on `run.replay` and no `scenarios` entry.
+- **18.13, 19.10:** MSW fixtures for `404 USER_NOT_ALLOWLISTED`, `404 NOT_FOUND`, a 200 reply to `POST /admin/users` and `409 ROLE_CONFLICT` each show the required text.
+- **20:** `RealtimeHostMount` is mounted once and survives five route changes (20.1). A `simtj-player` fixture on `/runs/:runId/live` renders the `realtime` route and no controller starts (20.10). A rejecting loader leaves the route content mounted (20.9). An ESLint fixture importing `features/realtime/model/*` from `src/app` fails (20.8).
+- **21:** "Delete project" exists for Admin and is absent for the other three Roles, with no `DELETE` request sent (21.1, 21.2). The dialog shows the 21.3 text, the recovery note with 30 days for `envName: dev` and 90 for `demo`, the input and both actions (21.3, WS-18). An MSW flow 202 → `DELETING` → `DELETED` with a fake clock polls at 5 s, navigates to `/projects`, clears the cache and announces "Project deleted." (21.6, 21.7). `409 PROJECT_HAS_ACTIVE_RUNS` shows the WS-19 text and "Try again" re-sends the same `Idempotency-Key` (21.8). Every 21.x key exists in both catalog files (21.13).
 
 ### Property test configuration
 
@@ -1175,16 +1324,19 @@ Performance numbers here are hypotheses until recorded. None is asserted as met.
 
 | ID | Owner | Gap | Proposed resolution |
 |---|---|---|---|
-| G-1 | `data-contracts` | Named page contracts for `GET /projects`, `/members` and `/admin/users` (`ProjectPage`, `ProjectMembershipPage`, `AllowlistUserPage`) and `CreateMembershipRequest` are not yet in the registry (geo X-03). `ROLE_CONFLICT` is missing from `ERROR_CODES` (geo X-05). | Add them in one contracts PR. Until then, `shell-endpoints.ts` cannot compile its page responses. |
+| G-1 | `data-contracts` | Named page contracts for `GET /projects`, `/members` and `/admin/users` (`ProjectPage`, `AllowlistUserPage`; `/members` now uses `ProjectMemberListResponse`, G5) and `CreateMembershipRequest` are not yet in the registry (geo X-03). `ROLE_CONFLICT` is missing from `ERROR_CODES` (geo X-05). | Add them in one contracts PR. Until then, `shell-endpoints.ts` cannot compile its page responses. |
 | G-2 | `data-contracts` | `PRECOMPUTED` is only in the backlog. `LIVE`/`REPLAY` are UI labels with no constant. | Add `PRECOMPUTED` to `constants/labels.ts`. The shell switches to it and deletes the local ID. |
-| G-3 | `data-contracts`, `infrastructure-security` | Runtime_Config has no contract (G-06). Infra requirement 21.16 still names `apiUrl` and lists neither `cognitoRegion` nor `terrainSourceUrl`, while the infra design writes both. | Amend 21.16 to the WS-1 field list. Optionally move `RuntimeConfigSchema` to `@simtj/contracts` so the Web_Stack validates what it writes. |
-| G-4 | `geospatial-persistence` | Members carry no display name, email or role (A-13). An email that is not allowlisted returns `USER_NOT_ALLOWLISTED`, not `NOT_FOUND` (18.13, WS-13). | Resolve name, email and role at read time, or accept WS-4. Amend 18.13 and 19.10 to the real codes. |
-| G-5 | `scenario-comparison` | The Banned_Wording_List lives in `features/comparison/`, which the shell cannot import (WS-6). The Scenarios tab needs a `scenarios` entry in the comparison module (WS-7). | Move the list to `shared/i18n/banned-wording.ts` (or contracts). The comparison module exports a `scenarios` entry. |
-| G-6 | `realtime-mqtt` | A-11 asks for the Caller_Role "from the access token". The shell exposes the Current_Role from the ID token, which carries the same value (A-15), plus `getAccessToken()`. The 13.4 bundle check forbids region literals, so an AWS SDK in the browser would fail `pnpm build`. | Use `useCurrentRole()` and `getAccessToken()`. Build the WSS URL from `iotEndpoint` and `envName` with an MQTT client that bundles no AWS region table. Add `realtime.liveUnavailableForRole` to the `realtime` namespace. |
+| G-3 | `data-contracts`, `infrastructure-security` | Runtime_Config has no contract (G-06). Infra requirement 21.16 still names `apiUrl` and lists neither `cognitoRegion` nor `terrainSourceUrl`, while the infra design writes both. **`envName` part resolved by A-19.** | Amend 21.16 to the WS-1 field list. Optionally move `RuntimeConfigSchema` to `@simtj/contracts` so the Web_Stack validates what it writes. |
+| G-4 | `geospatial-persistence` | **Resolved (G5, A-13, A-21, A-25).** Members carry `email`, `displayName` and `role` as `ProjectMemberView`, and 18.13 and 19.10 name the real codes. | — |
+| G-5 | `scenario-comparison` | **Resolved (A-22, A-23).** The Banned_Wording_List lives in `shared/i18n/banned-wording.ts`, and there is no Scenarios tab, so no `scenarios` entry is needed. | `scenario-comparison` imports the list from `shared/` and supplies its phrases through a serialized PR. |
+| G-6 | `realtime-mqtt` | A-11 asks for the Caller_Role "from the access token". The shell exposes the Current_Role from the ID token, which carries the same value (A-15), plus `getAccessToken()`. The 13.4 bundle check forbids region literals, so an AWS SDK in the browser would fail `pnpm build`. **Live route guard resolved by A-24:** it is `run.replay`, and the old `realtime.liveUnavailableForRole` text is replaced by the stored run status view. | Use `useCurrentRole()` and `getAccessToken()`. Build the WSS URL from `iotEndpoint` and `envName`, with authorizer name `simtj-<env>-authorizer`, using an MQTT client that bundles no AWS region table. |
 | G-7 | `3d-playback`, `2d-editor` | Both use "Session_Role" for the Current_Role. They need the label slot API, the `simtj-terrain` source ID, `map.view` bounds and the `editor.runGate` shape exactly as in the event map. | Adopt the names in "App_Event_Bus shapes". Terminology alignment only. |
 | G-8 | `integrated-e2e` | The Session_Hook is `window.__simtjSessionHook.establish(...)` in a `build:test` bundle in `dist-test/`. Refresh and logout use the E2E_Client ID. The suite must serve `dist-test/` with its own `config.json`. | Record in `integrated-e2e` design. |
 | G-9 | `infrastructure-security` | CI must run `pnpm --filter @simtj/web test:browser` with Chromium installed (WS-8). The repository secret scan should call `apps/web/scripts/scan-secrets.mjs` or an equivalent rule (8.2). New catalog entries `react-router`, `maplibre-gl`, `msw`, `axe-core`, `@vitest/browser-playwright`, `jsdom`, `@testing-library/*` and `eslint-plugin-react` belong in the root pnpm catalog. | One root-manifest PR and one CI PR by `infra-agent`. |
 | G-10 | `ai-planning-agent`, `ai-evaluation-agent` | A-10 (`locale` on product agent requests) is still open. | Add `locale: Locale` to both request contracts. The shell supplies `useLocale()`. |
+| G-11 | `realtime-mqtt` | Its current design exports `createRealtimeController(d: RealtimeDeps)` with `start()`, `reconnect()`, `retryLoad()`, `dispose()` and `view()`, while the requirements and this design need a host-facing `RealtimeControllerFactory` that takes `RealtimeControllerDeps` and returns `{ start, stop }` (WS-16). It also owns the `RunStateSnapshot` schema for the `realtime.runState` slot. | Export `createRealtimeController: RealtimeControllerFactory` from `features/realtime/index.tsx` and wrap the internal controller. Supply the `RunStateSnapshot` Zod schema in the serialized event-map PR. |
+| G-12 | `infrastructure-security`, `data-contracts` | The recovery-window days (30 `dev`, 90 `demo`) in WS-18 copy the Artifact_Bucket lifecycle setting. No contract constant or Runtime_Config field carries them, so the shell keeps `RECOVERY_WINDOW_DAYS` keyed by `envName`. | Keep the constant and add a CDK assertion that the lifecycle values equal it, or add a constant to `@simtj/contracts` that both read. |
+| G-13 | `web-shell-auth` requirements | 21.3 says "It can't be undone." while the G6 ruling makes stored files recoverable by an operator. WS-18 adds the recovery note as a second paragraph. | Confirm the WS-18 text, or amend 21.3 to name the note. |
 
 ## Risks and Mitigations
 

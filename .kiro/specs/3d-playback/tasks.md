@@ -1,0 +1,493 @@
+# Implementation Plan: 3d-playback
+
+## Overview
+
+`3d-playback` builds the pure `@simtj/playback` package and the playback Feature_Module under `apps/web/src/features/playback/`, following the module layout in `design.md`. Tasks run in dependency order, and each task leaves its workspace in a state where its "Verify" commands exit 0:
+
+1. Build `@simtj/playback`: package setup with the purity lint, the constants, the Chunk_Decoder with its heading pre-pass, the Simulation_Clock on integer microsecond ticks, the track window and Interpolator, Height_Placement, the Vehicle_Grouper and the mesh specs including the Generic_Mesh, the chunk planner and evictions, the congestion ramp (P1), the role view model, the live-feed reducer, the camera, detail and Scene_Summary models, and the `./testing` arbitraries. Close with the core checkpoint.
+2. Build the feature: the `endpoints.ts` table, the closed log builder, the Role_Gate, the session reducer and `route-run.ts` with the `?runId=` write-back, the Chunk_Loader and its worker (SHA-256 verify, `DecompressionStream`, transferables, presigned URL refresh), the Vehicle_Layer (Three.js custom layer in the map's WebGL2 context, one `InstancedMesh` per group, Mercator placement, disposal, context loss), the Building_Layer, the Telemetry_Layer with the live-feed binding (bus only, no MQTT), the highlight and Congestion_Layer (P1), the terrain controller with the Elevation_Sampler, toggle, note and attribution, the Playback_Controls with keymap and loop, the Scene_Summary, the WebGL fallback, the mid-session 404 for a deleting project, the LIVE/REPLAY label and the `en-US`/`es-MX` catalog key check. Close with the feature checkpoint.
+3. Finish with the axe browser test, the benchmark (Playwright script, seeded synthetic fixture, report) and `PERFORMANCE.md`, the replay integration tests over the committed Local_Runner_Mode run fixture, and the gate G4 checkpoint.
+
+**Copy checklist.** Every task that renders user-visible text applies these steps, and the task text does not repeat them:
+
+- Take every string from the Message_Catalog through `useT()` or `t()`, in the `playback` namespace. The feature never writes catalog values; every key goes into the X-05 request to `web-shell-agent` (see "Requests to other owners") and task 20.6 checks the key list.
+- Use "road segment" and "intersection" in copy, never "edge" or "junction" (glossary exception 1). Keep `edge` and `junction` in code, types and logs.
+- Announce only through `announce()` with a `Translated` value, once per user action and never per clock tick. Show errors only through the shell's `ErrorMessage` (Error_Presenter), with `t('errors.reference', { correlationId })` where a correlation ID exists. Render vehicles only from a verified, decoded chunk; every error path renders no vehicles and no dots and sets the data-mode slot to `NO_RUN`.
+- Render a control the Role_Gate denies not at all: no hidden or disabled element in the DOM (13.4, 13.8, 13.10, 13.11).
+- Write example tests per criterion (`testing.md`): one happy path with explicit input and output, one invalid input asserting the documented code or message, and, where they apply, missing field, unauthorized caller, malformed payload and timeout. Render each view in both Supported_Locales at least once.
+- Verify: `pnpm --filter @simtj/web test`, `pnpm --filter @simtj/web typecheck` and `pnpm --filter @simtj/web lint` exit 0 for feature tasks; `pnpm --filter @simtj/playback test`, `pnpm --filter @simtj/playback typecheck` and `pnpm --filter @simtj/playback lint` for core tasks.
+
+**Property tests.** All 20 Correctness Properties are required, never optional (`testing.md`). Each has exactly one test, in TypeScript with fast-check under Vitest, in its own file named `<module>.property-<N>.test.ts` beside the unit under test. Properties 1, 3 to 8 and 10 to 18 run in `pnpm --filter @simtj/playback test` (12.3); Properties 2, 9, 19 and 20 run in the jsdom suite of `pnpm --filter @simtj/web test`. Property 9 sits in the feature because it drives `derivePlaybackView` (core) with grants from `createRoleGate` and `grantsFor` (feature), and only the feature can import both; the design's location list puts it with the core properties. Property 2 moves to `pnpm --filter @simtj/web test:browser` only if the v6 ESM build of `maplibre-gl` cannot load under jsdom (design, Testing Strategy). Tests sit in `describe('Feature: 3d-playback')` with the title `Property N: <title> (Validates: Requirements X.Y)` and the tag comment `// Feature: 3d-playback, Property N: <property text>`. The budget of 100 runs and the deterministic CI seed come only from repo-scaffold's root `vitest.setup.ts` (`PBT_NUM_RUNS`, `PBT_CI_SEED`, `fc.configureGlobal`). No test passes `numRuns` or `seed`, which the WS-PBT check enforces. Generators for shared shapes (`TrajectoryChunk`, `TelemetrySample`, `BboxWgs84`, IDs) come from `@simtj/contracts/testing`; track windows, clock operations, chunk layouts, ramps, camera views, frame-time windows and live-event sequences come from `@simtj/playback/testing` (task 11.1). Clocks, `requestAnimationFrame`, `fetch`, the worker, the App_Event_Bus and the Api_Client are injected; no test reads wall-clock time or the network. A shrunk counterexample becomes a committed example test once fixed. Browser-only checks (real `DecompressionStream` and `crypto.subtle`, real MapLibre and WebGL2, axe) run in `pnpm --filter @simtj/web test:browser`, never in the jsdom suite.
+
+**Path ownership.** `3d-agent` edits only `packages/playback/**` and `apps/web/src/features/playback/**`. It edits nothing under `apps/web/src/shared/**`, `apps/web/src/app/**`, the `apps/web/*` config files (including `package.json`, `vitest.browser.config.ts` and any Playwright config), `packages/contracts/**`, `fixtures/**`, `tests/e2e/**`, the root workspace manifests or `eslint.config.js`; those needs are requests below. `packages/playback/**` is not a serialized shared file. Follow the `agent-coordination` steering for branch naming (`feat/3d-playback-<task>`).
+
+**Requests to other owners.** These are consumed only after they merge; the contract prerequisite tests (tasks 1.1 and 13.1) fail naming each missing item with its gap ID.
+
+- `web-shell-agent` (shared paths, serialized merge): the `playback` namespace Message_Catalog values in `en-US.json` and `es-MX.json` for every key listed in design "Message_Catalog keys", including the 10.10 vehicle labels, the 14.2 and 14.15 terrain values, `noRun` and `waitingForLiveSamples` (X-05, with `es-MX` fluent-speaker review); the `playback` claim in the Label_Bar `labels.dataMode` slot (`setDataModeLabel('playback', 'LIVE' | 'REPLAY' | 'NO_RUN' | null)`) and `claimSimulatedLabel('playback')`; `@simtj/playback` (`workspace:*`), `three` and `@types/three` in `apps/web/package.json`; a `bench:playback` script and a playback benchmark Playwright config with a single-shot `vite preview` web server (X-05); the `src/features/**/*.browser.test.ts(x)` glob in `vitest.browser.config.ts` including the playback worker, alignment, terrain and axe tests; the optional Runtime_Config `terrainSourceUrl` and the `registerTerrainSource` / `useMap().terrainSourceId` surface (A-13); confirmation of `useCurrentRole()` and the `--focus-ring` token (X-10, A-09); the playback entry in `src/app/features/registry.ts` if the scaffold placeholder does not already register it.
+- `contracts-agent` (`packages/contracts/**`): `RENDERED_VEHICLE_TYPES` and the open `vehicleType` pattern (A-16), `TRANSIT_BUS_LENGTH_METERS` 12.0, `RunResultsView` in the contract registry (X-07), the `TrajectoryChunk`, `TelemetrySample` and `BboxWgs84` arbitraries in `@simtj/contracts/testing`; `ResultManifest.trajectoryChunks` time ranges (X-01, optional: the planner works without it through probes); the `EdgeMetrics` contract (X-02, A-01, blocks Requirement 5); the A-02 wording record (X-03).
+- `infra-agent`: the root `eslint.config.js` block for `packages/playback/**` (X-04) if `pnpm lint` does not load the package-local config of task 1.1.
+- `simulation-agent` and `geo-agent`: the committed Zona Río Local_Runner_Mode run fixture `fixtures/zona-rio/run-baseline/` with `chunk-*.json.gz` produced by `chunk_frames`, its result manifest with `artifactChecksums`, the FCD lane mapping per first frame and the lane geometry (X-08, A-04); confirmation that chunks are stored with `ContentType: application/gzip` and no `ContentEncoding` (X-07, A-03). Consumed read-only.
+- `realtime-agent`: the `realtime.telemetrySample`, `realtime.replayReady` and `realtime.runState` payload types in `apps/web/src/shared/events` (A-17). `integration-owner`: the G4 path in `tests/e2e/**` using the page objects this spec exports (design, E2E boundary).
+
+No task deploys anything, starts a watch process or a dev server. Every command is single-shot, as listed in `.kiro/steering/tech.md`. The repo-scaffold Playwright config (`tests/e2e/playwright.config.ts`, `projects: []`) defines no web server, so the benchmark run (task 22.4) and the G4 fps record are human-run measurements on the Benchmark_Machine; agents write and unit-test the benchmark code but do not run it.
+
+## Tasks
+
+- [ ] 1. `@simtj/playback` package setup and purity lint
+  - [ ] 1.1 Configure `packages/playback`
+    - Extend the repo-scaffold member: `package.json` named `@simtj/playback` with `exports` for `.` and `./testing`, dependency `@simtj/contracts` (`workspace:*`), dev dependency `fast-check` (`catalog:`); `vitest.config.ts` with the root `vitest.setup.ts` in `setupFiles`, `environment: node`, `watch: false`.
+    - `eslint.config.js`: root config plus, for `src/**` except `*.test.ts` and `testing/**`, `no-restricted-imports` for `maplibre-gl`, `three`, `react`, `react-dom`, `@simtj/web/**` and `node:*`, and `no-restricted-globals` for `window`, `document`, `navigator`, `performance`, `requestAnimationFrame`, `fetch`, `setTimeout`, `setInterval` and `Date` (X-04). Ignore `eslint-fixtures/` in the normal lint run.
+    - `src/contract-prerequisites.test.ts` imports `TrajectoryChunk`, `ResultManifest`, `Run`, `RunStatus`, `TelemetrySample`, `Role`, `Permission`, `parseContract`, `authorize`, `ROLES`, `PERMISSION_MATRIX`, `RENDERED_VEHICLE_TYPES`, `VEHICLE_CLASSES`, `VTYPE_DEFAULTS`, `TRANSIT_BUS_LENGTH_METERS`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `MAX_FRAMES_PER_TRAJECTORY_CHUNK`, `MAX_VEHICLES_PER_TRAJECTORY_CHUNK`, `MAX_TELEMETRY_VEHICLES`, `ID_PATTERNS`, `SIMULATED` and `SYNTHETIC_DEMAND` from `@simtj/contracts`, failing with the gap ID (A-16, X-07) of each missing name.
+    - Verify: `pnpm install --frozen-lockfile` and `pnpm --filter @simtj/playback test` exit 0.
+    - _Requirements: 12.1, 12.2, 12.3_
+
+  - [ ] 1.2 Write the purity lint fixture test
+    - `eslint-fixtures/imports-three.ts` (imports `three`), `eslint-fixtures/imports-maplibre.ts`, `eslint-fixtures/uses-window.ts` and `eslint-fixtures/uses-date.ts`. `src/purity-lint.test.ts` runs the ESLint Node API with the package config on each fixture and asserts the rule IDs; one clean fixture asserts zero messages.
+    - _Requirements: 12.1, 14.21_
+
+  - [ ] 1.3 Implement `src/constants.ts`
+    - `TERRAIN_EXAGGERATION = 1.0`, `PLAYBACK_SPEEDS`, `PlaybackSpeed`, `TICKS_PER_SECOND`, `MAX_FRAME_DELTA_SECONDS`, `SEEK_JUMP_SECONDS`, `PREFETCH_WINDOW_SECONDS`, `CHUNK_CACHE_CAPACITY`, `LIVE_FRESHNESS_MS`, `ENTRY_PITCH_MIN_DEGREES`, `ENTRY_PITCH_DEGREES`, `FPS_FALLBACK_THRESHOLD`, `FPS_WINDOW_SECONDS`, `CAMERA_CENTER_TOLERANCE_DEG`, `CAMERA_BEARING_TOLERANCE_DEG`, with the values in design. A-06 hypotheses carry a comment naming `PERFORMANCE.md`.
+    - `src/constants.test.ts` asserts `TERRAIN_EXAGGERATION === 1.0` and the exact speed list.
+    - _Requirements: 4.2, 4.13, 7.2, 8.2, 8.3, 14.9_
+
+- [ ] 2. Chunk_Decoder
+  - [ ] 2.1 Implement `src/decoder.ts`
+    - `DecodedTrack`, `DecodedChunk`, `DecodeResult`, `normalizeHeading` (`((deg % 360) + 360) % 360`, `-0` → `0`), `decodeChunk(input, expectedRunId)` and `encodeDecodedChunk` as in design.
+    - Order: heading pre-pass on a shallow copy (each finite frame `headingDeg` normalized, non-finite left for the contract to reject), then `parseContract('TrajectoryChunk', …)`, then the `runId` check (`RUN_MISMATCH`), then the copy into `Float64Array` columns. Any contract failure returns `{ ok: false, category: 'PLAYBACK_CHUNK_INVALID', reason: 'CONTRACT' }`; a `vehicleType` matching the pattern but not in `RENDERED_VEHICLE_TYPES` is accepted and counted in `unknownVehicleTypes`.
+    - Import the `TrajectoryChunk` type and schema from `@simtj/contracts`; redeclare no shared shape.
+    - _Requirements: 3.6, 8.6, 8.7, 8.10, 2.10, 12.2_
+
+  - [ ] 2.2 Write decoder example tests
+    - A contract-valid chunk decodes with the expected columns. `vehicleType: "Car"` fails with reason `CONTRACT`. A wrong `runId` fails with `RUN_MISMATCH`. A heading of `-90` decodes to `270` and `720` to `0`. A `NaN` heading fails with `CONTRACT`. An unknown `vehicleType` `"rickshaw"` decodes with `unknownVehicleTypes` `{ rickshaw → 1 }`.
+    - _Requirements: 3.6, 8.6, 8.7, 2.10_
+
+  - [ ] 2.3 Write property test for decoding preservation
+    - **Property 8: Decoding preserves every vehicle and frame value**
+    - File `src/decoder.property-8.test.ts`; arbitrary `TrajectoryChunk` from `@simtj/contracts/testing`, kept to at most 50 vehicles and 400 frames.
+    - **Validates: Requirements 8.10** (and 8.6)
+
+- [ ] 3. Simulation_Clock
+  - [ ] 3.1 Implement `src/clock.ts`
+    - `ClockResult`, `ClockSnapshot`, `SimulationClock`, `createSimulationClock` and `frameDeltaTicks` as in design, with the `Paused`, `PlayPending` and `Playing` states.
+    - Integer time (PB-6): `timeTicks` in microseconds; `advance(d)` uses `wallTicks = Math.round(d × 1e6)`, speed in quarters (`q = speed × 4`) and a remainder accumulator reset on `seek`, `step` and `setSpeed`. `advance` is a no-op unless `isPlaying`, and ignores `d ≤ 0` or non-finite `d`. Reaching `durationTicks` clears `playIntent` (4.4). `seek` rounds and clamps, ignoring `NaN` (4.6). `step(±1)` pauses and lands on the next or previous multiple of the sample interval, clamped (4.5). `setSpeed` outside `PLAYBACK_SPEEDS` returns `PLAYBACK_INVALID_SPEED` and keeps the speed (4.2). `play()` at `durationSeconds` seeks to 0 first; the clock never autoplays (PB-8). `setBlocked` drives `PlayPending` (8.9).
+    - `frameDeltaTicks(prev, now)` rounds each timestamp to integer microseconds before subtracting, returns 0 for the first frame and caps at `MAX_FRAME_DELTA_SECONDS` (4.13).
+    - `subscribe` fires on play state, speed, seek, step and block changes, not on each `advance`. The clock reads no system time (4.1).
+    - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.13, 8.9_
+
+  - [ ] 3.2 Write clock example tests
+    - `setSpeed(3)` returns `PLAYBACK_INVALID_SPEED` with the speed unchanged. `play()` at the end restarts at 0. `step(-1)` at 0 stays at 0. `advance` while blocked leaves time unchanged and `isPlaying` is false. `subscribe` does not fire on `advance` within the same play state.
+    - _Requirements: 4.2, 4.4, 4.5, 8.9_
+
+  - [ ] 3.3 Write property test for the clock reference model
+    - **Property 12: The clock matches its reference model**
+    - File `src/clock.property-12.test.ts`; reference model in the test with plain integer arithmetic; sequences of up to 200 calls including non-finite arguments.
+    - **Validates: Requirements 4.2, 4.3, 4.4, 4.5, 4.6, 8.9**
+
+  - [ ] 3.4 Write property test for frame-rate independence
+    - **Property 13: Simulation time does not depend on the frame rate**
+    - File `src/clock.property-13.test.ts`; two timestamp sequences with equal endpoints and gaps ≤ 250 ms, plus a gap > 250 ms case asserting exactly 250 ms is used.
+    - **Validates: Requirements 4.13, 4.3**
+
+- [ ] 4. Track window and Interpolator
+  - [ ] 4.1 Implement `src/track-window.ts`
+    - `TrackWindow` and `buildTrackWindow(chunks)` as in design: merges one contiguous chunk-index run, concatenating each `vehicleId`'s frames in time order, so a vehicle crossing a boundary keeps its bracketing frames. Rejects a non-contiguous input by building from the contiguous run only.
+    - _Requirements: 4.7, 4.8_
+
+  - [ ] 4.2 Implement `src/interpolator.ts`
+    - `VehicleState`, `interpolateHeading` (`Δ = ((h1 − h0 + 540) % 360) − 180`, `Δ = −180` taken clockwise, result through `normalizeHeading`), `interpolateAt(w, t)` (binary search bracket, exact frame values when `t` equals a frame time, linear `lon` and `lat`, omit a track outside its first and last frame) and `createInterpolator(w)` with a per-track cursor cache and a caller-provided `out` buffer.
+    - _Requirements: 4.7, 4.8, 4.12_
+
+  - [ ] 4.3 Write property test for time-only dependence
+    - **Property 3: Playback position depends only on simulation time**
+    - File `src/interpolator.property-3.test.ts`; check both `interpolateAt` and a `createInterpolator` instance sampled after every call.
+    - **Validates: Requirements 4.9**
+
+  - [ ] 4.4 Write property test for bracketing bounds
+    - **Property 4: Interpolated positions stay between the bracketing frames**
+    - File `src/interpolator.property-4.test.ts`.
+    - **Validates: Requirements 4.10** (and 4.8)
+
+  - [ ] 4.5 Write property test for seek-then-play equivalence
+    - **Property 5: Seeking then playing equals playing from the start**
+    - File `src/interpolator.property-5.test.ts`; final delta computed in ticks so both clocks land on `t`.
+    - **Validates: Requirements 4.11**
+
+  - [ ] 4.6 Write property test for exact frame reproduction
+    - **Property 6: Frame times are reproduced exactly**
+    - File `src/interpolator.property-6.test.ts`; strict equality, for `interpolateAt` and `createInterpolator`.
+    - **Validates: Requirements 4.12**
+
+  - [ ] 4.7 Write property test for heading normalization and shortest arc
+    - **Property 11: Headings normalize and interpolate along the shorter arc**
+    - File `src/interpolator.property-11.test.ts`; covers `normalizeHeading`, `interpolateHeading` and `decodeChunk` with headings shifted by random multiples of 360.
+    - **Validates: Requirements 3.6, 4.7**
+
+- [ ] 5. Height_Placement
+  - [ ] 5.1 Implement `src/height.ts`
+    - `LngLat`, `ElevationSampler`, `placeHeights(sampler, exaggeration, terrainOn, positions)` (terrain off: all `0`, sampler not called; on: `sample × exaggeration` or `undefined`, in input order) and `resolveBaseHeights(placed, vehicleIds, last)` (fills `undefined` from `last` or 0, records defined values, leaves `last` unchanged for undefined entries). No import of `maplibre-gl`, `three`, `react` or a DOM global.
+    - _Requirements: 14.10, 14.11, 14.12, 14.20, 14.21_
+
+  - [ ] 5.2 Write property test for Height_Placement
+    - **Property 10: Height_Placement scales samples once, in order**
+    - File `src/height.property-10.test.ts`; include an assertion that the sampler is never called with terrain off.
+    - **Validates: Requirements 14.20** (and 14.11)
+
+  - [ ] 5.3 Write property test for last-height memory
+    - **Property 16: Missing elevations keep the last height**
+    - File `src/height.property-16.test.ts`; frames over a pool of 20 vehicle IDs with one shared `last` map.
+    - **Validates: Requirements 14.12**
+
+- [ ] 6. Vehicle_Grouper and mesh specs
+  - [ ] 6.1 Implement `src/grouper.ts`
+    - `GENERIC_GROUP = '__generic'`, `RenderedVehicleType`, `GroupKey`, `VehicleGroups`, `groupKeyFor` and `groupVehicles` as in design: groups only for keys with members, `order` in `RENDERED_VEHICLE_TYPES` order with `__generic` last, `members` as input indexes, `counts`, `unknownTypes`.
+    - _Requirements: 2.4, 2.7, 2.10, 2.11, 10.9_
+
+  - [ ] 6.2 Implement `src/vehicle-meshes.ts`
+    - `MeshPart`, `VehicleMeshSpec`, `VEHICLE_MESH_SPECS` for the ten keys of the design table (eight Vehicle_Classes with `bicycle` P1, `bus`, and the `__generic` Generic_Mesh), and `meshSignature` (canonical string of sorted part dimensions). `lengthMeters` reads `VTYPE_DEFAULTS[key].length` for Vehicle_Classes and `TRANSIT_BUS_LENGTH_METERS` for `bus`; parts scale along the length; widths, heights, part layouts, Okabe-Ito colors and `playback.vehicleType.<key>` label keys as in design. Nose along +y, base at z = 0.
+    - _Requirements: 2.8, 2.9, 2.10, 10.10_
+
+  - [ ] 6.3 Write mesh spec example tests
+    - Every pair of the ten specs has a distinct `meshSignature` (2.9). Each Vehicle_Class `lengthMeters` equals `VTYPE_DEFAULTS[key].length`, and `bus` equals `TRANSIT_BUS_LENGTH_METERS` (2.8). `VEHICLE_MESH_SPECS` has a key for every `RENDERED_VEHICLE_TYPES` entry plus `__generic`.
+    - _Requirements: 2.8, 2.9_
+
+  - [ ] 6.4 Write property test for vehicle grouping
+    - **Property 1: Vehicle grouping is a partition by rendered type**
+    - File `src/grouper.property-1.test.ts`; `vehicleType` values from `RENDERED_VEHICLE_TYPES` and random strings matching `^[a-z][a-z0-9_]{0,31}$`.
+    - **Validates: Requirements 2.11** (and 2.7, 2.10)
+
+- [ ] 7. Chunk planner and evictions
+  - [ ] 7.1 Implement `src/chunk-plan.ts`
+    - `ChunkRange`, `ChunkKnowledge`, `ChunkPlan`, `planChunks(k, t, seekTarget?)`, `chunkDistance` and `chooseEvictions(cached, t, capacity, pinned)` as in design.
+    - `required` holds the chunk containing `t` plus the next chunk when `t` is past that chunk's last frame; `seek` the chunk under `seekTarget`; `prefetch` the chunks overlapping `(t, t + PREFETCH_WINDOW_SECONDS]`; `probes` a time-interpolated index bounded between the nearest known ranges while a range is unknown (PB-4, X-01). The union is truncated to `CHUNK_CACHE_CAPACITY` in that priority order. Evictions sort unpinned chunks by `chunkDistance` descending, then `chunkIndex` descending.
+    - _Requirements: 8.2, 8.3, 8.9_
+
+  - [ ] 7.2 Write property test for chunk planning
+    - **Property 14: Chunk plans cover the playhead and the cache stays bounded**
+    - File `src/chunk-plan.property-14.test.ts`; 1 to 40 contiguous chunks, any subset of known ranges, up to 50 `ensure` steps against an in-memory cache.
+    - **Validates: Requirements 8.2, 8.3**
+
+- [ ] 8. Congestion ramp (P1, blocked on A-01 for production data)
+  - [ ] 8.1 Implement `src/congestion-ramp.ts`
+    - `ColorStop`, `ColorRamp`, `DEFAULT_CONGESTION_RAMP` (viridis stops on `occupancyPercent` as in design, `noDataColor '#9E9E9E'`), `rampPosition` (clamped, linear inside each segment) and `colorForValue` (`noDataColor` for `undefined` or non-finite; per-channel sRGB interpolation; exact stop color at a breakpoint).
+    - _Requirements: 5.1, 5.4, 5.6, 5.7_
+
+  - [ ] 8.2 Write property test for the congestion ramp
+    - **Property 7: The congestion ramp is monotonic and exact at breakpoints**
+    - File `src/congestion-ramp.property-7.test.ts`; 2 to 8 stops, strictly increasing finite values, random hex colors.
+    - **Validates: Requirements 5.7** (and 5.1, 5.4)
+
+- [ ] 9. Role view model and live feed
+  - [ ] 9.1 Implement `src/view-model.ts`
+    - `RoleGrants`, `RunView`, `ReplayState`, `PlaybackViewInputs`, `PlaybackLayer`, `StatusKey`, `NavLink`, `PlaybackViewModel`, `derivePlaybackView` applying the eleven ordered rules of design (forbidden, links, buildings and highlight, `acceptTelemetry`, `REPLAY` from open while loading (PB-12), invalid, failed and cancelled, non-terminal with and without `run.viewLive`, `offerOpenReplay`, error and no run) with `liveNotice` only in rule 8, and `isTelemetryFresh(lastSampleAtMs, nowMs)` (`< LIVE_FRESHNESS_MS`). `vehicles` and `telemetry` never coexist; `dataMode` is always exactly one value.
+    - _Requirements: 2.3, 7.1, 7.2, 7.4, 7.5, 7.7, 9.1, 9.2, 9.3, 9.4, 9.6, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10, 13.11, 15.2, 15.5, 15.8_
+
+  - [ ] 9.2 Write view-model example tests
+    - One example per rule: missing role gives `forbidden` with no links; a `SUCCEEDED` run in `loading` gives `REPLAY` with status `loading` and no `vehicles`; `FAILED` gives `failed` and `NO_RUN`; a `RUNNING` run with `viewLive` and fresh telemetry gives `LIVE` with `telemetry`; the same run with stale telemetry gives `liveNotice: 'waitingForLiveSamples'` and not `LIVE`; a Player on a `RUNNING` run gives `inProgressNoLive`; `offerOpenReplay` after `replayReady`. `isTelemetryFresh` at 9,999 ms and 10,000 ms.
+    - _Requirements: 7.1, 7.2, 7.5, 7.7, 9.2, 9.4, 13.5, 13.11, 15.8_
+
+  - [ ] 9.3 Implement `src/live-feed.ts`
+    - `LiveRunState`, `LiveEvent`, `LiveFeedContext`, `LiveFeedState`, `TelemetryDot`, `emptyLiveFeed`, `reduceLiveFeed` (returns the same object for another `runId`, a `null` active run or `!viewLive`; a `null` snapshot clears `liveStatus` only; samples after `replayReadyReceived` dropped), `effectiveRunStatus` (terminal is absorbing) and `liveDots` (vehicles of `lastSample` mapped to `{ vehicleId, position }` only when `viewLive`, active run set, effective status non-terminal, fresh and no `replayReady`).
+    - _Requirements: 7.2, 7.3, 7.4, 7.5, 13.4, 15.5, 15.6, 15.8, 15.10_
+
+  - [ ] 9.4 Write live-feed example tests
+    - A sample for another run returns the identical state object. A terminal `runState` followed by a non-terminal one keeps the terminal status. `liveDots` is empty 10,000 ms after the last sample and after `replayReady`. A `null` snapshot keeps `lastSample`.
+    - _Requirements: 7.5, 15.6, 15.8, 15.10_
+
+- [ ] 10. Camera, detail and Scene_Summary models
+  - [ ] 10.1 Implement `src/camera.ts`
+    - `CameraView`, `deriveEntryCamera` (pitch below `ENTRY_PITCH_MIN_DEGREES` → `ENTRY_PITCH_DEGREES`, center, zoom and bearing unchanged) and `reconcileCamera(requested, actual)` (`null` within `CAMERA_CENTER_TOLERANCE_DEG` and `CAMERA_BEARING_TOLERANCE_DEG` with equal zoom and pitch, else `actual`).
+    - _Requirements: 1.1, 1.2, 1.3_
+
+  - [ ] 10.2 Write property test for entry camera
+    - **Property 15: Entering 3D keeps the place and raises a flat pitch**
+    - File `src/camera.property-15.test.ts`.
+    - **Validates: Requirements 1.1, 1.2, 1.3**
+
+  - [ ] 10.3 Implement `src/detail.ts`
+    - `decideVisibleCount({ frameTimesMs, shown, total })` (fps over the last `FPS_WINDOW_SECONDS`; below `FPS_FALLBACK_THRESHOLD` → `max(min(total, 25), ⌊shown × fps / 24⌋)`; ≥ 40 for a full window → `min(total, ⌈shown × 1.25⌉)`; else `shown`; always in `[0, total]`) and `selectShownVehicles(ids, n)` (the `n` IDs with the smallest FNV-1a hash). No lower-detail mesh (PB-7).
+    - _Requirements: 6.5, 6.6_
+
+  - [ ] 10.4 Write property test for the reduced vehicle count
+    - **Property 17: The reduced vehicle count is bounded and stable**
+    - File `src/detail.property-17.test.ts`.
+    - **Validates: Requirements 6.5**
+
+  - [ ] 10.5 Implement `src/scene-summary.ts`
+    - `SceneSummaryModel`, `buildSceneSummary` (per-group entries in `VehicleGroups.order`, `__generic` last and only when non-zero, `shownCount` as the sum, `totalCount` unchanged, `selected` with name and metrics or `'unavailable'`, `terrainNote` from `terrainOn`) and `formatSimTime` (`HH:MM:SS`, floor, up to `24:00:00`).
+    - _Requirements: 6.6, 10.3, 10.6, 10.9, 14.16_
+
+  - [ ] 10.6 Write property test for Scene_Summary counts
+    - **Property 18: Scene_Summary counts add up**
+    - File `src/scene-summary.property-18.test.ts`.
+    - **Validates: Requirements 10.9, 6.6**
+
+  - [ ] 10.7 Write Scene_Summary and time-format example tests
+    - `formatSimTime(3725) === "01:02:05"`, `formatSimTime(0) === "00:00:00"`, `formatSimTime(86400) === "24:00:00"`. A summary with terrain on sets `terrainNote`. A selection with `'unavailable'` metrics is kept.
+    - _Requirements: 10.3, 10.6, 14.16_
+
+- [ ] 11. Arbitraries and public API
+  - [ ] 11.1 Implement `src/testing/arbitraries.ts` and `src/testing/index.ts`
+    - Built on `@simtj/contracts/testing`: `arbDecodedChunk`, `arbTrackWindow` (contiguous chunks, at most 50 vehicles and 400 frames, fractional sample intervals, vehicles entering and leaving), `arbClockOps` (including non-finite arguments and invalid speeds), `arbFrameTimestamps`, `arbChunkLayout` with known-range subsets, `arbColorRamp`, `arbCameraView` (service region center), `arbVehicleTypes` (rendered plus pattern-matching unknown), `arbFrameTimeWindow`, `arbLiveEventSequence` (samples, `replayReady`, `runState` snapshots with active, other and fresh `runId` values, `null` snapshots and clock advances of 0 to 15,000 ms) and headings outside `[0, 360)` for the pre-pass. Stay inside Contract_Constants bounds. Exported through `./testing`.
+    - _Requirements: 12.3_
+
+  - [ ] 11.2 Export the public API from `src/index.ts` and write `packages/playback/README.md`
+    - Re-export every symbol named in design "Components and Interfaces" for the core modules. `src/index.test.ts` asserts the export name list, so an accidental removal fails. The README lists modules, the purity rule and the test commands.
+    - _Requirements: 12.1, 12.3_
+
+- [ ] 12. Checkpoint: Playback_Core
+  - Run `pnpm --filter @simtj/playback test`, `pnpm --filter @simtj/playback typecheck` and `pnpm --filter @simtj/playback lint`. Confirm Properties 1, 3 to 8 and 10 to 18 ran at 100 runs each. Ensure all pass, and ask the user if questions arise.
+
+- [ ] 13. Feature skeleton, endpoints, logging and Role_Gate
+  - [ ] 13.1 Create the feature skeleton and isolation tests
+    - `apps/web/src/features/playback/index.tsx` with a placeholder default export `PlaybackFeature(FeatureEntryProps)`.
+    - `contract-prerequisites.test.ts` imports from `apps/web/src/shared` `useMap`, `MapProvider`, the App_Event_Bus types including `RunStateSnapshot`, `defineEndpoint`, `ApiClient`, `ClientLogger`, `announce`, `useT`, `ErrorMessage`, `setDataModeLabel`, `claimSimulatedLabel`, `useCurrentRole`, `checkCatalogs` and `registerTerrainSource`, and `RunResultsView` from `@simtj/contracts`, failing with the gap ID (X-05, X-07, X-10, A-13, A-17) of each missing name.
+    - `isolation.test.ts`: ESLint Node API on fixture files under `features/playback/eslint-fixtures/` asserts that an import from `features/editor` (1.6) and from `features/realtime` (15.4) fail the shell `featureBoundary('playback')` and `no-restricted-imports` rules. A source scan of every non-test file finds no `sumolib`, `convertXY`, `netOffset` or `proj4` (3.1), and no `mqtt`, `aws-iot-device-sdk`, `new WebSocket`, `EventSource` or `createRealtimeController` (15.4).
+    - _Requirements: 1.6, 3.1, 15.3, 15.4_
+
+  - [ ] 13.2 Implement `endpoints.ts`
+    - `runsGet`, `runsResults`, `scenariosGet` and `networkArtifact` with `defineEndpoint` as in design; none sets `cache: true` (8.12). Example test: each endpoint's path, method and response contract; no endpoint has `cache`.
+    - _Requirements: 8.1, 8.12, 9.1_
+
+  - [ ] 13.3 Implement `logging.ts`
+    - `PLAYBACK_LOG_CATEGORIES`, `PlaybackLogCategory`, `PlaybackLogFields` and `buildPlaybackLog` with the closed key set; numbers only for numeric fields; IDs only when they match `ID_PATTERNS` or `UuidSchema`; everything else dropped.
+    - _Requirements: 2.10, 8.5, 8.7, 8.11, 11.4, 13.12, 14.7_
+
+  - [ ] 13.4 Write property test for log field safety
+    - **Property 19: Playback logs carry only allowed fields**
+    - File `logging.property-19.test.ts`; values include presigned-URL-shaped strings with `X-Amz-Signature`, JWT-shaped strings and arbitrary extra keys.
+    - **Validates: Requirements 8.11**
+
+  - [ ] 13.5 Implement `role-gate.ts` and the role-literal scan
+    - `RoleGate`, `createRoleGate(role)` (`role !== null && authorize({ role, permission, isProjectMember: true, isRunCreator: false }).allowed`) and `grantsFor(gate)` for `run.replay`, `run.viewLive`, `run.create` and `scenarioVersion.save`. The role comes only from `useCurrentRole()`.
+    - `role-literals.test.ts` reads every non-test file under `features/playback/` and fails if `simtj-admin`, `simtj-scenario-admin`, `simtj-scenario-runner` or `simtj-player` appears anywhere, `role-gate.ts` included. Example test: an unknown role string and `null` deny every permission.
+    - _Requirements: 13.1, 13.2, 13.11_
+
+  - [ ] 13.6 Write property test for the role view model
+    - **Property 9: The rendered view equals the Permission_Matrix model**
+    - File `role-view.property-9.test.ts`; the oracle reads `PERMISSION_MATRIX` rows directly; grants come from `createRoleGate` and `grantsFor`.
+    - **Validates: Requirements 13.15** (and 7.1, 7.2, 7.4, 7.5, 7.7, 9.1, 9.4, 13.3 to 13.11)
+
+- [ ] 14. Session, route run and shared view
+  - [ ] 14.1 Implement `session/playback-session.ts`
+    - `PlaybackSession`, `SessionAction` and the pure `playbackSessionReducer` as in design: `runLoaded`, `runFailed` (including a 404 `NOT_FOUND` at any point, which clears the replay state, PB-15), `resultsLoaded`, `replayInvalid` with category and `correlationId`, `telemetry`, `replayReady`, `openReplay` and `contextLost`. The reducer output feeds `derivePlaybackView`.
+    - _Requirements: 7.5, 8.5, 8.7, 9.1, 9.2, 9.3, 9.5, 11.3, 13.12, 15.7_
+
+  - [ ] 14.2 Implement `session/route-run.ts`
+    - `resolveRunId(search, mapView)`: the `runId` search parameter validated with `ID_PATTERNS.run`, then `map.view.runId`, then none; an invalid string is none (PB-1). A valid search parameter is written into `map.view.runId` before any request (15.1). A `runId` from `map.view` is written into the search parameter with a `replace` navigation (PB-14). No run gives the `noRun` view (15.2).
+    - _Requirements: 15.1, 15.2_
+
+  - [ ] 14.3 Implement `session/shared-view.ts`
+    - Entry: read `bus.get('map.view')`, `map.jumpTo(deriveEntryCamera(view))`, then after `idle` compare with `getCenter`, `getZoom`, `getBearing` and `getPitch` through `reconcileCamera`, writing a clamped value back with `bus.set('map.view', …)` while keeping `scenarioVersionId`, `runId` and `selectedFeature` (1.1 to 1.4). Highlight the selected edge or junction through the highlight layer of task 17.5; an ID absent from the roads collection clears the highlight and announces `playback.selectionNotInNetwork` (1.7). Exit: write center, zoom, bearing, pitch and `selectedFeature` before the layers are removed (1.5).
+    - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.7_
+
+  - [ ] 14.4 Implement `session/use-run-session.ts`
+    - Hook that runs `GET /runs/{runId}` with the session `correlationId`, opens the Chunk_Loader only for `SUCCEEDED` with `resultManifestS3Key` (9.1), maps 404 `NOT_FOUND`, 403 `FORBIDDEN` and 409 to `runFailed` (9.5), logs `PLAYBACK_FORBIDDEN` for a 403 from `/results` while the gate grants `run.replay` (13.12), and on any later 404 (results refresh or roads artifact) disposes the loader, clears the Chunk_Cache and URL map, pauses the clock and resets the live feed (PB-15). A live terminal `FAILED` or `CANCELLED` repeats `GET /runs/{runId}` once. "Open replay" re-runs `GET /runs/{runId}` and the 9.1 gate before `/results` (15.7).
+    - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 13.3, 13.12, 15.7_
+
+  - [ ] 14.5 Write session, route and shared-view example tests
+    - Reducer: each action from each relevant state. Route: `?runId=run-…` sets `map.view.runId` before `GET /runs/{runId}`; no parameter and no `map.view.runId` gives `noRun`; a `map.view.runId` fallback is written with `replace`; `?runId=bogus` is none. Shared view: entry from `map.view`, a clamped zoom written back, exit writes before unmount, an absent `selectedFeature` announces 1.7. Session: a 404 from `/results` after chunks were decoded clears the cache and draws no vehicles; "Open replay" calls `GET /runs/{runId}` before any `/results` request.
+    - _Requirements: 1.1, 1.3, 1.5, 1.7, 9.5, 15.1, 15.2, 15.7_
+
+- [ ] 15. Chunk_Loader and worker
+  - [ ] 15.1 Implement `chunks/checksum.ts`, `chunks/worker-protocol.ts` and `chunks/chunk-worker.ts`
+    - `sha256Checksum(bytes)` with `crypto.subtle.digest` returning `'sha256:' + lowercase hex`. `WorkerRequest` and `WorkerResponse` as in design.
+    - Worker steps: hash the compressed bytes and compare with the expected `artifactChecksums` entry; a mismatch, missing entry or bytes not starting with `1f 8b` give `PLAYBACK_CHECKSUM_MISMATCH` (8.4, 8.5, A-03). Decompress with `new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()`, `JSON.parse`, `decodeChunk(json, runId)`; any failure gives `PLAYBACK_CHUNK_INVALID` (8.6, 8.7). Post the typed-array buffers as transferables with `decodeMs`. Return categories only, never a message or stack.
+    - `ChunkWorkerPort` wraps `new Worker(new URL('./chunk-worker.ts', import.meta.url), { type: 'module' })` and is injectable for tests.
+    - _Requirements: 8.4, 8.5, 8.6, 8.7_
+
+  - [ ] 15.2 Implement `chunks/chunk-loader.ts`
+    - `ChunkLoaderDeps`, `ChunkLoader` and `createChunkLoader` as in design. `open()` calls `runsResults` with `X-Correlation-Id`, checks `manifest.runId` and `labels ⊇ {SIMULATED, SYNTHETIC_DEMAND}` (9.6), and holds URLs in a module-local `Map<s3Key, { url, expiresAt }>` only (8.12). `ensure(t, seekTarget?)` runs `planChunks` and `chooseEvictions`, fetches with `credentials: 'omit'`, `cache: 'no-store'`, `referrerPolicy: 'no-referrer'` and an `AbortSignal`, and posts bytes to the worker.
+    - On a 403 the first time for a chunk: single-flighted `runsResults` refresh, same `runFingerprint` and `trajectoryKeys` required, one retry, `PLAYBACK_RESULTS_REFRESHED` logged; a second 403 or other non-2xx fails `PLAYBACK_CHUNK_FETCH_FAILED` with `httpStatus` (8.8). A checksum or contract failure discards the chunk and reports the category for `replayInvalid` (8.5, 8.7). After each change, rebuild the `TrackWindow` and call `clock.setBlocked(!status().requiredReady)` (8.9). Log `PLAYBACK_CHUNK_LOADED` with `runId`, `correlationId`, `chunkIndex`, `durationMs`, and `PLAYBACK_UNKNOWN_VEHICLE_TYPE` once per run with `count` (2.10, 8.11). `dispose()` aborts fetches and clears the cache and URL map.
+    - _Requirements: 2.10, 8.1, 8.2, 8.3, 8.5, 8.7, 8.8, 8.9, 8.11, 8.12, 9.6_
+
+  - [ ] 15.3 Write Chunk_Loader example tests
+    - With a fake fetch and a fake worker port: checksum mismatch stops playback with `verificationFailed` and `PLAYBACK_CHECKSUM_MISMATCH`; 403 then 200 refreshes once; 403 twice fails `PLAYBACK_CHUNK_FETCH_FAILED`; a refreshed manifest with different `trajectoryKeys` becomes invalid; manifest labels missing `SYNTHETIC_DEMAND` become invalid; the cache never exceeds 4 chunks; `requiredReady` false blocks the clock and exposes `waitingChunkIndex`. Spies on `localStorage`, `sessionStorage`, `indexedDB`, `caches`, `history.pushState`, `history.replaceState`, `bus.emit` and the logger find no presigned URL or query string (8.11, 8.12, 2.2, 14.17).
+    - _Requirements: 2.2, 8.3, 8.5, 8.8, 8.9, 8.11, 8.12, 9.6, 14.17_
+
+  - [ ] 15.4 Write the worker browser test
+    - `chunks/chunk-worker.browser.test.ts` in `test:browser` with a real `DecompressionStream` and `crypto.subtle` against a gzip chunk from the X-08 fixture produced by the Python `chunk_frames`: the checksum matches the manifest entry and the decode succeeds; a flipped byte gives `PLAYBACK_CHECKSUM_MISMATCH`; an already-decompressed body gives `PLAYBACK_CHECKSUM_MISMATCH` through the gzip magic check. The decoded buffers arrive detached on the worker side (transferables).
+    - _Requirements: 8.4, 8.5, 8.6_
+
+- [ ] 16. Vehicle_Layer
+  - [ ] 16.1 Implement `layers/placement.ts`
+    - Named import of `MercatorCoordinate` from `maplibre-gl` (v6 ESM). `Placement`, `createPlacement(origin)`, `lngLatToLocal` (east, north, up metres relative to the study area origin through `MercatorCoordinate.fromLngLat`), `localToLngLat` (through `toLngLat`), `scaleAt` (local `meterInMercatorCoordinateUnits()` over the origin's) and `headingToRotationZ` (`−heading × π / 180`). No SUMO x/y code.
+    - _Requirements: 3.1, 3.2, 3.3_
+
+  - [ ] 16.2 Write property test for Mercator placement
+    - **Property 2: Mercator placement round trip**
+    - File `layers/placement.property-2.test.ts`; points and origins inside generated `bboxWgs84` values within `SERVICE_REGION_BBOX_WGS84`; tolerance 1e-9 degrees.
+    - **Validates: Requirements 3.4**
+
+  - [ ] 16.3 Implement `layers/mesh-factory.ts`
+    - One merged `BufferGeometry` per `VehicleMeshSpec` (parts merged with `mergeGeometries`), one `MeshLambertMaterial` per group, and `createGroupMesh(key, capacity)` returning an `InstancedMesh` with `DynamicDrawUsage`, `frustumCulled = false` and capacity rounded up to a multiple of 64. Meshes are sized in metres; the layer scales them per instance.
+    - _Requirements: 2.4, 2.8, 2.9, 2.10_
+
+  - [ ] 16.4 Implement `layers/vehicle-layer.ts`
+    - Follow `.kiro/skills/maplibre-threejs-overlay/SKILL.md`. `VehicleLayerOptions`, `VehicleLayer` and `createVehicleLayer` as in design: `type: 'custom'`, `renderingMode: '3d'`; `onAdd(map, gl)` creates `THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true })` with `autoClear = false`, one scene with a hemisphere and a directional light, and a `THREE.Camera` with `matrixAutoUpdate = false` (2.5).
+    - `render(gl, { modelViewProjectionMatrix })` sets `camera.projectionMatrix = mvp × originMatrix`, `renderer.resetState()`, `renderer.render(scene, camera)`, inside `try/catch` forwarding to `onError` (11.4).
+    - `prerender`: read `t` from the injected clock snapshot (never frame time), skip when `t`, window, terrain state and shown limit are unchanged; `interpolator.sample`, `selectShownVehicles` when limited, `groupVehicles`, `placeHeights` with the Elevation_Sampler or flat, `resolveBaseHeights`; per group set `mesh.count`, compose `lngLatToLocal`, `headingToRotationZ` and `scaleAt` into one scratch `Matrix4`, `setMatrixAt`, `instanceMatrix.needsUpdate = true`; `onFrameStats` at most 4 times per second (2.4, 3.2, 3.3, 14.10 to 14.12).
+    - `setTrackWindow` creates one `InstancedMesh` per group key present in the window and none for an absent key (2.7), rebuilds a mesh whose capacity is exceeded and disposes the old one, and reports unknown types through `onUnknownTypes` (2.10). `setTerrainOn(false)` clears the `last` height map. `onRemove` disposes every geometry and material, calls `renderer.dispose()` and drops references.
+    - _Requirements: 2.4, 2.5, 2.7, 2.8, 2.10, 3.2, 3.3, 6.5, 11.4, 14.10, 14.11, 14.12_
+
+  - [ ] 16.5 Write Vehicle_Layer example tests
+    - Fake map and stubbed `gl`: one `InstancedMesh` per present key and none for an absent key; `renderer.info.render.calls` after one render equals the group-key count at 10 and at 300 vehicles; `mesh.count` equals the visible counts; instance heights equal `placeHeights` within 0.01 m with terrain on and 0 with terrain off; `renderer.info.memory` returns to its pre-mount values after two consecutive replays are removed; `headingToRotationZ(90) === −π/2`; a throw in `render` reaches `onError`; positions are read from the clock snapshot, so two renders at the same `t` produce identical matrices.
+    - _Requirements: 2.4, 2.7, 3.3, 11.4, 14.10, 14.11_
+
+- [ ] 17. Building, telemetry, live-feed binding, highlight and congestion layers
+  - [ ] 17.1 Implement `layers/layer-ids.ts` and `layers/building-layer.ts`
+    - Layer IDs `simtj-pb-congestion`, `simtj-pb-highlight`, `simtj-pb-buildings`, `simtj-pb-vehicles`, `simtj-pb-telemetry` and the bottom-to-top order before the first `symbol` layer.
+    - `findBuildingSpec(style)` (pure): style layer with `source-layer` `building`; copy an existing `fill-extrusion` layer's height and base expressions, else `['coalesce', ['get', 'render_height'], 0]` and `['coalesce', ['get', 'render_min_height'], 0]`; `beforeId` the first `symbol` layer; `null` when absent (2.1, 2.3, A-05). `mountBuildingLayer(map, spec)` adds `simtj-pb-buildings` (`fill-extrusion`, opacity 0.85) from the style's own vector source, hides an existing style extrusion layer and restores it on unmount. No building data is copied or stored (2.2). No per-building terrain offset (14.14).
+    - _Requirements: 2.1, 2.2, 2.3, 14.14_
+
+  - [ ] 17.2 Implement `layers/telemetry-layer.ts`
+    - GeoJSON source `simtj-pb-telemetry` updated with `setData` from `liveDots(...)`, drawn by a `circle` layer of radius 5 px, fill `#FFFFFF`, stroke 2 px `#C2185B`. Mounted only while the view model includes `telemetry`; removed and cleared on `replayReady`, mode change and unmount. No Three.js object.
+    - _Requirements: 7.3, 7.4, 7.5, 13.4_
+
+  - [ ] 17.3 Implement `session/live-feed-binding.ts`
+    - `bindLiveFeed(bus, getContext, onChange)` subscribes with `bus.on` to `realtime.telemetrySample` and `realtime.replayReady` and with `bus.subscribe` to `realtime.runState`, projects `RunStateSnapshot` to `LiveRunState`, stamps `atMs` from an injected `nowMs`, folds with `reduceLiveFeed` and calls `onChange` only when the state object changed. Returns one unsubscribe for all three. Subscribes only while `vm.acceptTelemetry`. Replaces state with `emptyLiveFeed(newRunId)` when the active run changes. Imports types only from `apps/web/src/shared/events`; no `connect`, `start` or `stop` member and no MQTT client, `WebSocket` or `EventSource`. A 1 s injected interval re-evaluates freshness and dots.
+    - _Requirements: 7.2, 7.5, 13.4, 15.3, 15.4, 15.5, 15.6, 15.8, 15.10_
+
+  - [ ] 17.4 Write property test for telemetry dots
+    - **Property 20: Telemetry dots follow only the active run, its status and the Role**
+    - File `session/live-feed-binding.property-20.test.ts`; stubbed App_Event_Bus with `on`, `subscribe` and `get`; grants from `createRoleGate`; oracle from `PERMISSION_MATRIX`; up to 200 steps from `arbLiveEventSequence`.
+    - **Validates: Requirements 15.10** (and 7.2, 7.3, 7.5, 13.4, 15.5, 15.6, 15.8)
+
+  - [ ] 17.5 Implement `layers/highlight-layer.ts`
+    - `simtj-pb-highlight`: a 6 px line for an edge or a ringed circle for a junction, from the roads artifact (`networkArtifact` with `role: 'roads'`, fetched once per network revision when a selection exists). `setSelected(feature | null)` returns `false` when the ID is absent from the roads collection, so the caller announces 1.7.
+    - _Requirements: 1.4, 1.7_
+
+  - [ ] 17.6 Implement `layers/congestion-layer.ts` and the legend (P1)
+    - Mounted only when the Results_Response provides contract-validated per-edge metrics (X-02); otherwise the toggle is disabled with `playback.congestion.unavailable` (5.5). Writes `colorForValue(ramp, value)` into a `color` property of the roads GeoJSON; paint `['get', 'color']`, so no other input reaches the color (5.1, 5.6, PB-10). An edge with no value uses `noDataColor` and "No data" in the legend (5.4). `CongestionLegend.tsx` names the metric, its unit from the contract unit map and each breakpoint, with `playback.congestion.disclaimer` next to it (5.2, 5.3).
+    - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6_
+
+  - [ ] 17.7 Write layer example tests
+    - `findBuildingSpec` over a MapTiler-like style fixture, a style with an existing extrusion layer and a style without buildings (2.1, 2.3). Telemetry: a sample for the active run draws dots; a sample for another run is ignored; `replayReady` clears dots and offers "Open replay"; with a 3D Player role no telemetry layer is mounted and no bus handler is subscribed (7.3, 7.5, 13.4). Highlight: an absent ID returns `false`. Congestion: a missing value draws `#9E9E9E`; no metrics disables the toggle with the 5.5 text; the legend shows the 5.3 text.
+    - _Requirements: 2.1, 2.3, 5.3, 5.4, 5.5, 7.3, 7.5, 13.4_
+
+- [ ] 18. Terrain
+  - [ ] 18.1 Implement `terrain/elevation-sampler.ts` and `terrain/terrain-controller.ts`
+    - `createElevationSampler(map)`: `undefined` without `getTerrain()` or for a `null` query; `undefined` for a `0` reading while the DEM state is not `loaded` (`getElevationAndDEMStateForLngLat` when exposed, else `isSourceLoaded`); otherwise `raw / (spec.exaggeration ?? 1)`, because v6 already multiplies (PB-2, A-14). Re-verify the multiplier against the pinned `maplibre-gl` version in a code comment with the version.
+    - `createTerrainController(map, terrainSourceId, logger)`: starts `off`, or `unavailable` when `terrainSourceId` is `null` (14.1, 14.6). `setOn(true)` calls `map.setTerrain({ source: 'simtj-terrain', exaggeration: TERRAIN_EXAGGERATION })`; `setOn(false)` calls `map.setTerrain(null)` (14.4, 14.5, 14.9). A map `error` whose `sourceId` is `simtj-terrain` while on, or an earlier TileJSON error when turning on, calls `setTerrain(null)`, sets `failed` and logs `PLAYBACK_TERRAIN_UNAVAILABLE` (14.7). The controller never calls the clock (14.8). Nothing is persisted (14.17).
+    - _Requirements: 14.1, 14.4, 14.5, 14.6, 14.7, 14.8, 14.9, 14.12, 14.17_
+
+  - [ ] 18.2 Implement `terrain/attribution-html.ts`, `TerrainToggle.tsx`, `TerrainNote.tsx` and `TerrainAttribution.tsx`
+    - `parseAttributionHtml(html)` (pure): text segments and `https` links only, never raw HTML. `TerrainToggle`: `<button aria-pressed>` with visible label `t('playback.terrain')`, disabled with `playback.terrainUnavailable` next to it when `unavailable`, `playback.terrainFailed` after a failure, and `announce(t(on ? 'playback.terrainOn' : 'playback.terrainOff'))` once per user change. `TerrainNote` renders `playback.terrainNote` while on. `TerrainAttribution` renders the terrain source attribution next to the shell `MapAttribution` while on, keeping `tileAttribution` and OSM attribution visible.
+    - _Requirements: 2.6, 14.2, 14.3, 14.6, 14.7, 14.15, 14.18, 14.22_
+
+  - [ ] 18.3 Write terrain example tests
+    - Default off with no `setTerrain` call. `null` `terrainSourceId` disables the toggle with the 14.6 text. Toggle on calls `setTerrain({ source: 'simtj-terrain', exaggeration: 1 })`. A source `error` turns it off with the 14.7 text and log. The clock snapshot is identical before and after toggles and failures (14.8). A fake map returning 200 at exaggeration 2 gives a sampler value of 100; a `0` with DEM not loaded gives `undefined`. `parseAttributionHtml` drops `javascript:` links and tags. Spies find no terrain data in `localStorage`, `sessionStorage`, `indexedDB` or `caches` (14.17).
+    - _Requirements: 14.1, 14.4, 14.6, 14.7, 14.8, 14.17, 14.18_
+
+- [ ] 19. Playback_Controls, keymap and loop
+  - [ ] 19.1 Implement `controls/keymap.ts`
+    - `KeyAction` and `keyToAction(e)`: Space → `togglePlay`, Left/Right → `step`, Shift+Left/Right → `seekBy ±SEEK_JUMP_SECONDS`, `[`/`]` → `speed ∓1`; `null` with Ctrl, Alt or Meta.
+    - _Requirements: 10.2_
+
+  - [ ] 19.2 Implement `controls/playback-loop.ts`
+    - `startPlaybackLoop({ clock, map, raf, caf })`: one `requestAnimationFrame` chain calling `clock.advance(frameDeltaTicks(prev, now) / 1e6)` and `map.triggerRepaint()`; runs while `isPlaying` or a one-shot repaint is pending (seek, step, terrain change) and stops otherwise. Records frame timestamps in a ring buffer of `FPS_WINDOW_SECONDS` and once per second calls `decideVisibleCount`, passing the result to `setShownLimit` and to the view for `playback.showingReduced`.
+    - _Requirements: 4.13, 6.5, 6.6_
+
+  - [ ] 19.3 Implement `controls/PlaybackControls.tsx`
+    - Native `<button>` toggle "Play"/"Pause" whose name follows the state, "Step back", "Step forward", `<input type="range">` "Simulation time" with `step` equal to the sample interval, `<select>` "Playback speed" (10.1). `keydown` on the controls container and the canvas container calls `preventDefault` for mapped keys only; mapped arrows replace the native range step (10.2). Time text `formatSimTime(t)` of `formatSimTime(duration)` and speed `t('playback.speedValue', { speed })`, refreshed at 4 Hz (10.3). Announcements in action handlers only (10.4). `prefers-reduced-motion: reduce` read through `matchMedia` opens paused and uses `jumpTo` (10.5). Focus ring uses `--focus-ring` (10.8). `playback.loadingChunk` with the chunk index while blocked (8.9).
+    - _Requirements: 8.9, 10.1, 10.2, 10.3, 10.4, 10.5, 10.8_
+
+  - [ ] 19.4 Write controls example tests
+    - `keyToAction` table including modifiers. Announcements once per action and never on ticks (spy on `announce`). Reduced motion opens paused and uses `jumpTo`. Accessible names of the six controls in both locales. The controls' focus style uses `--focus-ring`. The loop with a fake `raf` stops when paused, caps a 1 s gap at 0.25 s and calls `setShownLimit` when fps drops below 20.
+    - _Requirements: 4.13, 6.5, 10.1, 10.2, 10.4, 10.5, 10.8_
+
+- [ ] 20. Scene_Summary, fallbacks, composition and catalog
+  - [ ] 20.1 Implement `summary/SceneSummary.tsx`
+    - `<section aria-labelledby>` with heading "Scene summary", not a live region, updated at 1 Hz from `buildSceneSummary`: mode, time, vehicles shown and "of {total}" when reduced, per-class counts with `playback.vehicleType.<key>` labels and "Other vehicle" when non-zero, the selected road segment or intersection with metric values and units or the "not available" text, and the Terrain_Note when terrain is on.
+    - _Requirements: 6.6, 10.6, 10.9, 10.10, 14.16_
+
+  - [ ] 20.2 Implement `fallback/detect-webgl.ts`, `WebGLFallback.tsx` and `ContextLostPanel.tsx`
+    - `detectWebGL2(create)` returns true only for a WebGL2 context (PB-3). `WebGLFallback` shows `playback.webglUnavailable` and "Open 2D view", navigating to `/projects/:projectId/editor` with `map.view` unchanged. `ContextLostPanel`: a `webglcontextlost` listener on `map.getCanvas()` calls `preventDefault()`, `clock.pause()`, logs `PLAYBACK_CONTEXT_LOST` and shows `playback.contextLost` with "Reload 3D view" (remounts the `MapProvider` subtree under a new `key`, keeping chunks, clock and session, PB-9) and "Open 2D view".
+    - _Requirements: 11.1, 11.2, 11.3_
+
+  - [ ] 20.3 Implement `PlaybackView.tsx`
+    - Composition: `detectWebGL2()` first, then `<MapProvider initialView={deriveEntryCamera(map.view)}>`; `route-run`, `use-run-session`, `shared-view`, the Chunk_Loader, the clock, the loop, the layers in the design order, the terrain controller, controls, Scene_Summary and status area, all driven by `derivePlaybackView`. `setDataModeLabel('playback', vm.dataMode)` on every change and `null` on unmount, so the slot holds exactly `LIVE`, `REPLAY` or "No run loaded" (7.1, 7.2, 7.7); `claimSimulatedLabel('playback')` while a run view is shown, never touching `SYNTHETIC_DEMAND` or `PRECOMPUTED` (7.6). Status copy for `forbidden`, `error`, `invalid`, `failed` (with `playback.failure.<category>`), `cancelled`, `inProgressLive`, `inProgressNoLive`, `loading`, `noRun`, `waitingForLiveSamples`, `noBuildings` and `showingReduced`. Links "Open 2D view" always, "Run simulation" iff `run.create`, "Edit in 2D" iff `scenarioVersion.save`; no control that creates, cancels or edits anything (13.6 to 13.10). "Open replay" when `offerOpenReplay`. Layer errors from `onLayerError` are stored, logged as `PLAYBACK_RENDER_ERROR` with `runId` and `correlationId`, and rethrown in the next render so the Feature_Boundary contains them (11.4). Tile and OSM attribution stay visible (2.6).
+    - _Requirements: 2.3, 2.6, 6.5, 7.1, 7.2, 7.4, 7.5, 7.6, 7.7, 9.2, 9.3, 9.4, 9.5, 11.4, 13.3, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10, 13.11, 15.2, 15.8_
+
+  - [ ] 20.4 Wire `index.tsx`
+    - Replace the placeholder: `PlaybackFeature(FeatureEntryProps)` reads `useCurrentRole()`, builds the Role_Gate and renders `PlaybackView` with injected production dependencies (Api_Client, `fetch`, worker port, logger, `requestAnimationFrame`, `nowMs`). Export the page objects for `integration-owner` from `features/playback/testing/page-objects.ts`.
+    - _Requirements: 13.1, 13.3_
+
+  - [ ] 20.5 Write composition and role component tests
+    - One component test per Role (Admin, Scenario Admin, Scenario Runner, 3D Player) opening a `SUCCEEDED` run and a `RUNNING` run with telemetry events on a stubbed bus, asserting rendered layers, Label_Bar value, status text and links (13.14). No WebGL2 shows 11.2 and "Open 2D view" keeps `map.view`. A simulated `webglcontextlost` pauses and shows 11.3; "Reload 3D view" resumes at the same simulation time without a refetch. A layer throw reaches the Feature_Boundary and logs `PLAYBACK_RENDER_ERROR`. A 404 from the roads artifact mid-session ends the session as not found. The `SYNTHETIC_DEMAND` and `PRECOMPUTED` labels are untouched. Every view renders in `en-US` and `es-MX`.
+    - _Requirements: 7.6, 7.7, 9.5, 11.2, 11.3, 11.4, 13.14_
+
+  - [ ] 20.6 Write the catalog key check
+    - `catalog.test.ts` runs the shell `checkCatalogs` on the `playback` namespace and lists every key the feature uses (collected from `t('playback.…')` calls by a source scan); it fails on a `MISSING_KEY` in either locale or a `BANNED_WORDING` hit, and asserts the exact 10.10 vehicle labels, "Terrain" / "Relieve", the 14.15 Terrain_Note values, `noRun` and `waitingForLiveSamples` in both locales.
+    - _Requirements: 10.10, 13.13, 14.2, 14.15, 14.22, 15.9_
+
+- [ ] 21. Checkpoint: playback feature
+  - Run `pnpm --filter @simtj/web test`, `pnpm --filter @simtj/web typecheck`, `pnpm --filter @simtj/web lint`, `pnpm --filter @simtj/playback test` and `pnpm lint`. Confirm Properties 2, 9, 19 and 20 ran at 100 runs each. Ensure all pass, and ask the user if questions arise.
+
+- [ ] 22. Accessibility, benchmark and `PERFORMANCE.md`
+  - [ ] 22.1 Write the axe browser test
+    - `PlaybackView.axe.browser.test.tsx` in `test:browser` (Vitest browser mode, Chromium through Playwright, WS-8): axe-core with `color-contrast` reports zero serious or critical violations for a `SUCCEEDED` replay with stubbed endpoints and for the WebGL fallback.
+    - _Requirements: 10.7, 10.8_
+
+  - [ ] 22.2 Implement `bench/synthetic-fixture.ts` and `bench/report.ts`
+    - `generateBenchFixture({ vehicles: 100 | 300, seed: BENCH_SEED })` with `BENCH_SEED = 20261031`: deterministic contract-valid chunks of 100 or 300 concurrent vehicles along the Zona Río roads fixture polylines, D-14 class mix, 120 s at 1 s samples, gzipped with checksums, written to a temporary directory and never committed; labeled synthetic. `report.ts`: from frame timestamps, heap readings and load timings, compute fps p50 (`1000 / median frame ms`), fps p5 (`1000 / p95 frame ms`), heap or "not available", first-chunk latency and per-chunk decode time, and print a Markdown table with each hypothesis marked "met", "not met" or "not measured".
+    - _Requirements: 6.1, 6.2, 6.4, 14.19_
+
+  - [ ] 22.3 Write benchmark helper example tests
+    - The same seed gives byte-identical fixture chunks and checksums; chunks pass `decodeChunk`. `report.ts` on fixed frame-time arrays gives the expected p50 and p5; a missing heap gives "not available"; a hypothesis without a number is "not measured", never "met".
+    - _Requirements: 6.2, 6.4_
+
+  - [ ] 22.4 Implement `bench/playback.bench.ts`
+    - Playwright script for `pnpm --filter @simtj/web bench:playback` (X-05) with two sources: the synthetic fixture, or the committed Local_Runner_Mode run fixture (X-08) for the G4 record. It intercepts `GET /runs/{runId}`, `GET /runs/{runId}/results` and the presigned URLs with `page.route`, plays 60 s of wall time at speed 1 for 100 and 300 visible vehicles with terrain off and on (terrain from a local `raster-dem` fixture), collects `requestAnimationFrame` timestamps and `PLAYBACK_CHUNK_LOADED` timings through `page.evaluate`, and pipes the result to `report.ts`. The script asserts nothing about fps. The run is a human-run measurement on the Benchmark_Machine: the repo-scaffold e2e config has no web server, and agents do not start one.
+    - _Requirements: 6.1, 6.2, 14.19_
+
+  - [ ] 22.5 Create `apps/web/src/features/playback/PERFORMANCE.md`
+    - Sections: Benchmark_Machine definition (CPU, GPU, RAM, OS, browser and version, viewport 1,920 × 1,080 at DPR 1), commit SHA, date, the command, the fixture source (synthetic or Local_Runner_Mode, labeled), a results table for 100 and 300 vehicles × terrain off and on with fps p50, fps p5, heap, first-chunk latency and decode time, and the hypotheses (fps p50 ≥ 30 and p5 ≥ 20 at 300 vehicles, first chunk ≤ 3 s, decode ≤ 200 ms per A-07, plus the A-06 starting values) each marked "not measured" until a recorded number exists. A `performance-doc.test.ts` asserts the sections exist and that no row is marked "met" without a number.
+    - _Requirements: 6.3, 6.4, 14.19_
+
+- [ ] 23. Replay integration over the committed Local_Runner_Mode run fixture
+  - [ ] 23.1 Write the fixture replay and alignment browser test
+    - `integration/fixture-replay.browser.test.tsx` in `test:browser` with real MapLibre and WebGL2: serve `fixtures/zona-rio/run-baseline/` (X-08, read-only) through stubbed `GET /runs/{runId}` and `/results`; the chunks pass checksum and decode; the Label_Bar slot is `REPLAY` while vehicles render; at each vehicle's first frame the rendered position is within 2.0 m of the centerline of its FCD-mapped lane, computed in metres from the fixture lane geometry (3.5). Then feed telemetry samples from the same fixture through a stubbed bus on a `RUNNING` run with an Admin role: the slot is `LIVE`, dots render and no vehicle mesh renders in the same frame (7.2, 7.4).
+    - _Requirements: 3.5, 7.1, 7.2, 7.4, 7.7, 8.4, 8.6_
+
+  - [ ] 23.2 Write the terrain surface browser test
+    - `integration/terrain-surface.browser.test.tsx`: the fixture run with a local `raster-dem` fixture served through route interception, terrain on; every rendered vehicle base height is within 0.5 m of `queryTerrainElevation` at its position divided by the active exaggeration and multiplied by `TERRAIN_EXAGGERATION`. Toggle off returns all heights to 0.
+    - _Requirements: 14.10, 14.11, 14.13_
+
+- [ ] 24. Checkpoint: gate G4
+  - Run `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm --filter @simtj/playback test` and `pnpm --filter @simtj/web test:browser`. Confirm that tasks 23.1 and 23.2 passed against the committed Local_Runner_Mode run fixture: real SUMO trajectories replayed with the `REPLAY` label, `LIVE` shown for fixture telemetry, alignment within 2.0 m. A human runs `pnpm --filter @simtj/web bench:playback` against the same fixture on the Benchmark_Machine and pastes the measured fps p50 and p5 (100 and 300 vehicles, terrain off and on), heap, first-chunk latency and decode time into `PERFORMANCE.md`, marking each hypothesis met or not met. Nothing is deployed. Ensure all pass, and ask the user if questions arise.
+
+## Notes
+
+- Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.
+- Each task references specific criteria for traceability; the copy checklist adds the per-criterion example and boundary tests of `testing.md`.
+- Core property and example tests (wave 6) run after `src/testing/arbitraries.ts` (task 11.1) even though they sit under the module they test; the dependency graph encodes that order.
+- Property 9 runs in the web suite (task 13.6) because it needs `createRoleGate` from the feature; the design's location list puts it with the core properties.
+- The G4 fps record comes from the committed Local_Runner_Mode run fixture (X-08), not a deployed `dev` run as the design's benchmark section describes, because this plan deploys nothing. The benchmark run and the `es-MX` fluent-speaker review are human steps recorded in the PR, not automated.
+- Requirement 5 (P1) is implemented and tested against a test ramp and stub metrics; it renders in production only after the `EdgeMetrics` contract (X-02) merges. `bicycle` is P1 and needs no separate task: its mesh spec is in task 6.2.
+- Feature tasks that import pending contracts or shell surfaces start only after the owning PR merges and this branch rebases; the core can proceed against the published shapes in parallel.
+
+## Task Dependency Graph
+
+```json
+{
+  "waves": [
+    { "id": 0, "tasks": ["1.1"] },
+    { "id": 1, "tasks": ["1.2", "1.3"] },
+    { "id": 2, "tasks": ["2.1", "3.1", "5.1", "6.1", "7.1", "8.1", "9.1", "10.1", "10.3"] },
+    { "id": 3, "tasks": ["4.1", "6.2", "9.3", "10.5"] },
+    { "id": 4, "tasks": ["4.2"] },
+    { "id": 5, "tasks": ["11.1"] },
+    { "id": 6, "tasks": ["2.2", "2.3", "3.2", "3.3", "3.4", "4.3", "4.4", "4.5", "4.6", "4.7", "5.2", "5.3", "6.3", "6.4", "7.2", "8.2", "9.2", "9.4", "10.2", "10.4", "10.6", "10.7", "11.2"] },
+    { "id": 7, "tasks": ["13.1"] },
+    { "id": 8, "tasks": ["13.2", "13.3", "13.5", "14.2", "15.1", "16.1", "17.1", "19.1", "20.2"] },
+    { "id": 9, "tasks": ["13.4", "13.6", "14.1", "15.2", "16.2", "16.3", "17.2", "17.3", "17.5", "18.1", "19.2"] },
+    { "id": 10, "tasks": ["14.3", "14.4", "15.3", "15.4", "16.4", "17.4", "17.6", "18.2", "19.3"] },
+    { "id": 11, "tasks": ["14.5", "16.5", "17.7", "18.3", "19.4", "20.1"] },
+    { "id": 12, "tasks": ["20.3"] },
+    { "id": 13, "tasks": ["20.4"] },
+    { "id": 14, "tasks": ["20.5", "20.6", "22.1", "22.2"] },
+    { "id": 15, "tasks": ["22.3", "22.4", "22.5"] },
+    { "id": 16, "tasks": ["23.1", "23.2"] }
+  ]
+}
+```

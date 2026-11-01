@@ -7,6 +7,8 @@
 1. **Playback_Core** (`packages/playback`, `@simtj/playback`). Pure TypeScript with no DOM, WebGL, network or timer. It holds the Chunk_Decoder, the Simulation_Clock, the Interpolator with shortest-arc heading, Height_Placement, the Vehicle_Grouper, the vehicle mesh specs, the chunk planner, the congestion color ramp (P1), the role view model and the Scene_Summary model. Every `FOR ALL` criterion of the requirements targets a function in this package, except the Mercator round trip, which targets the placement module of the feature because Requirement 3.2 names `MercatorCoordinate`.
 2. **Playback_Module** (`apps/web/src/features/playback`). The React feature. It owns the Vehicle_Layer (a Three.js MapLibre custom layer in the map's WebGL2 context), the Building_Layer, the Telemetry_Layer, the highlight and Congestion_Layer, the Chunk_Loader with its Web Worker, the Terrain_Toggle, the Playback_Controls, the Scene_Summary panel, the WebGL fallback, the role-based view and the benchmark with `PERFORMANCE.md`.
 
+**Post-design amendment (2026-10-31, commit d40750b).** The requirements changed after this design was first written: the Realtime_Host, Realtime_Controller and Playback_Route enter the glossary, the out-of-scope list gives the controller to `realtime-mqtt` and its start and stop to the `web-shell-auth` Realtime_Host, new Requirement 15 adds LIVE telemetry on `/projects/:projectId/playback?runId=` (G3), and new A-17 records that the live route is guarded by `run.replay`. Cross-spec rulings applied in place: playback opens no MQTT connection and reads `realtime.runState` (`RunStateSnapshot = { runId, displayedState, connection } | null`), `realtime.telemetrySample` and `realtime.replayReady` from the App_Event_Bus (G3, `web-shell-auth` G-11); a project with `deleting = true` answers 404 on every project route, which playback treats as not found (geo X-18/X-19). Already in the design and unchanged: the LIVE/REPLAY label on every path (7.7), the open `vehicleType` with `RENDERED_VEHICLE_TYPES` and the Generic_Mesh (A-16), visual-only terrain (D-13) with the v6 exaggeration divided out (PB-2), and `es-MX` values for every key. Gaps X-06 and X-09 and risk R-04 are resolved by these amendments; PB-14 and PB-15 and Property 20 are new.
+
 The design changes no shared file. Every shared shape is imported from `@simtj/contracts`. The shell pieces (Map_Provider, App_Event_Bus, Api_Client, Client_Logger, `announce`, Label_Bar slot, Message_Catalog, Error_Presenter, `useCurrentRole`) are imported from `apps/web/src/shared`. Requests to other owners are listed in "Cross-spec gaps".
 
 ### Research findings that shape the design
@@ -20,18 +22,19 @@ The design changes no shared file. Every shared shape is imported from `@simtj/c
 | MapLibre keeps tiles in memory and uses the browser HTTP cache only. The shell bans service workers, Cache Storage and IndexedDB. | `web-shell-auth` design, research row and 8.3 | 2.2 and 14.17 hold if this feature writes nothing to storage, which a unit test and the shell's bundle scan check. |
 | `chunk_frames` gzips `canonical_json(chunk) + "\n"` with `mtime=0`, `compresslevel=6`. `endSimTimeSeconds` of chunk k equals `startSimTimeSeconds` of chunk k+1. Checksums are `sha256:<hex>` over the stored bytes. | `simulation-lifecycle` design, Trajectories section; `data-contracts` `Sha256ChecksumSchema` | The Chunk_Loader hashes the fetched compressed bytes and decompresses them with `DecompressionStream('gzip')`. Contiguity lets one decoded chunk reveal its neighbor's start time (PB-4). |
 | `GET /runs/{runId}/results` returns `RunResultsView { run, manifest, urls: [{ s3Key, url, expiresAt }] }`, with `expiresIn` 900, and returns 409 `VALIDATION_ERROR` for a run that is not `SUCCEEDED`. | `simulation-lifecycle` design | The Chunk_Loader maps `trajectoryKeys` to URLs by `s3Key` and uses `expiresAt` for refresh. |
-| The shell route `/projects/:projectId/playback` is guarded by `run.replay`, which all four Roles hold. The live route `/projects/:projectId/runs/:runId/live` is guarded by `run.viewLive`, which the 3D Player lacks (`realtime-mqtt` gap X-06). | `web-shell-auth` route table, `realtime-mqtt` X-06 | Playback never depends on the live route. See "Routes and the 3D Player". |
+| The shell route `/projects/:projectId/playback` is guarded by `run.replay`, which all four Roles hold. The live route `/projects/:projectId/runs/:runId/live` is also guarded by `run.replay` (A-17). The shell Realtime_Host starts the headless Realtime_Controller whenever the route has an Active_Run_Id (the live route or `/playback?runId=`) and `can('run.viewLive')`, keeps it for the same `runId`, and stops it before another run. The controller publishes `realtime.runState` and emits `realtime.telemetrySample` (`{ runId } & TelemetrySample`) and `realtime.replayReady` (`{ runId, projectId, correlationId }`). | `web-shell-auth` design (Realtime_Host WS-16, event map), `realtime-mqtt` design (Requirement 14, RT-17, Run_State_Channel payload) | Playback never depends on the live route and never starts a controller. It only reads the bus. See "Routes and the 3D Player" and "Live feed". |
+| While `deleting` is `true`, every project route returns 404 `NOT_FOUND`. A project with an active run cannot be deleted (`409 PROJECT_HAS_ACTIVE_RUNS`), so deletion can only meet a replay session, not a live one. | `web-shell-auth` design research row (geo Requirement 29), cross-spec notes geo X-18/X-19 | A 404 at any point of a session ends it as not found (PB-15). |
 
 ### Routes and the 3D Player (realtime-mqtt X-06)
 
 `realtime-mqtt` X-06 reports that its Player view can never render, because the shell guards its route with `run.viewLive`. Playback avoids the same problem in four ways:
 
 1. **One route for every Role.** Playback mounts only under `/projects/:projectId/playback`, which the shell guards with `run.replay`. All four Roles hold `run.replay`, so the Route_Guard renders the module for a 3D Player.
-2. **The run comes from a search parameter, not a route segment.** The active run is `?runId=run-…`, validated with `ID_PATTERNS.run`. When the parameter is absent, it comes from `map.view.runId`. No new route is needed, and no route carries a live-only permission (PB-1).
+2. **The run comes from a search parameter, not a route segment.** The active run is `?runId=run-…`, validated with `ID_PATTERNS.run`, and is written into `map.view.runId` (15.1). When the parameter is absent, it comes from `map.view.runId`, and the module writes it back into the URL with a `replace` navigation, so the Realtime_Host sees the same Active_Run_Id (PB-14). No new route is needed, and no route carries a live-only permission (PB-1).
 3. **Live versus stored is decided inside the module.** The Role_Gate checks `run.viewLive` and the view model (`derivePlaybackView`) picks the layers. A Player who opens a non-terminal run gets "Replay is available after the run succeeds." on the same route (13.5). Nothing redirects the Player to the live route.
 4. **"Open replay" stays on the playback route.** After `realtime.replayReady`, the action changes the module's mode in place (7.5). Playback renders no link to `/runs/:runId/live`.
 
-Playback still depends on the `realtime` module for telemetry events. That module only emits them while it is mounted (gap X-06 of this spec).
+Playback depends on the `realtime` module for telemetry events, but only through the bus. Resolved by A-17 (formerly gap X-06): the shell Realtime_Host starts the Realtime_Controller on `/playback?runId=` when the Session_Role holds `run.viewLive`, so the events arrive while the playback route is open (15.3). Playback opens no MQTT or WebSocket connection, starts or stops no controller and imports nothing from `features/realtime` (15.4).
 
 ## Architecture
 
@@ -39,7 +42,8 @@ Playback still depends on the `realtime` module for telemetry events. That modul
 flowchart LR
   subgraph shell["apps/web/src/shared (web-shell-auth)"]
     mp["Map_Provider useMap() + simtj-terrain"]
-    bus["App_Event_Bus map.view, labels.dataMode, realtime.*"]
+    bus["App_Event_Bus map.view, labels.dataMode, realtime.runState, realtime.* events"]
+    host["Realtime_Host (starts Realtime_Controller, not playback)"]
     api["Api_Client"]
     log["Client_Logger"]
     ann["announce / Live_Region"]
@@ -67,6 +71,7 @@ flowchart LR
     grp["groupVehicles"]
     plan["planChunks / chooseEvictions"]
     vm["derivePlaybackView"]
+    lf["reduceLiveFeed / liveDots"]
     ss["buildSceneSummary"]
     ramp["colorForValue"]
     specs["VEHICLE_MESH_SPECS"]
@@ -88,6 +93,9 @@ flowchart LR
   hl --> ramp
   ui --> ss
   view --> bus & log & ann & i18n & role
+  host -->|"controller emits"| bus
+  view -->|"bus events → live-feed binding"| lf
+  tl --> lf
   vl & bl & tl & hl & terr --> mp
 ```
 
@@ -124,6 +132,37 @@ sequenceDiagram
   end
 ```
 
+### Live-telemetry sequence (Requirement 15)
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant H as Realtime_Host (shell)
+  participant RC as Realtime_Controller (realtime-mqtt)
+  participant B as App_Event_Bus
+  participant V as PlaybackView
+  participant LF as live-feed binding + reduceLiveFeed
+  participant TL as Telemetry_Layer
+  U->>V: open /projects/p/playback?runId=r
+  V->>B: set map.view.runId = r (15.1)
+  H->>H: route has runId and can(run.viewLive)
+  H->>RC: start({ projectId: p, runId: r })
+  V->>V: GET /runs/r → non-terminal, grants viewLive (15.5)
+  RC-->>B: emit realtime.telemetrySample { runId, ...sample }
+  B-->>LF: event (runId ≠ r → ignored, 15.6)
+  LF-->>V: lastSampleAtMs, dots
+  V->>TL: setData(liveDots) and Label_Bar LIVE (7.2, 7.3)
+  Note over V: no sample for 10 s → "Waiting for live samples.", NO_RUN (15.8)
+  RC-->>B: set realtime.runState { runId: r, displayedState.status }
+  B-->>LF: terminal status → dots cleared (15.10)
+  RC-->>B: emit realtime.replayReady { runId: r }
+  LF-->>V: replayReadyReceived → dots removed, "Open replay" (7.5)
+  U->>V: Open replay
+  V->>V: GET /runs/r → Requirement 9.1 → replay load (15.7)
+```
+
+The module never calls the Realtime_Host or the controller. When the Session_Role lacks `run.viewLive`, the Host starts nothing and the module subscribes to nothing (13.4).
+
 ### Simulation_Clock states
 
 ```mermaid
@@ -159,6 +198,7 @@ packages/playback/
     ├── chunk-plan.ts            planChunks, chooseEvictions, chunkDistance
     ├── congestion-ramp.ts       DEFAULT_CONGESTION_RAMP, rampPosition, colorForValue (P1)
     ├── view-model.ts            derivePlaybackView, isTelemetryFresh
+    ├── live-feed.ts             reduceLiveFeed, liveDots, effectiveRunStatus (Requirement 15)
     ├── camera.ts                deriveEntryCamera, reconcileCamera
     ├── detail.ts                decideVisibleCount, selectShownVehicles
     ├── scene-summary.ts         buildSceneSummary, formatSimTime
@@ -170,7 +210,8 @@ apps/web/src/features/playback/
 ├── PlaybackView.tsx             composition, session reducer, Feature_Boundary-safe error relay
 ├── endpoints.ts                 defineEndpoint: runs.get, runs.results, scenarios.get, network artifact
 ├── role-gate.ts                 createRoleGate
-├── session/                     playback-session.ts (reducer), use-run-session.ts, shared-view.ts
+├── session/                     playback-session.ts (reducer), use-run-session.ts, shared-view.ts,
+│                                route-run.ts, live-feed-binding.ts
 ├── chunks/                      chunk-loader.ts, chunk-worker.ts, worker-protocol.ts, checksum.ts
 ├── layers/                      vehicle-layer.ts, placement.ts, mesh-factory.ts, building-layer.ts,
 │                                telemetry-layer.ts, highlight-layer.ts, congestion-layer.ts, layer-ids.ts
@@ -374,7 +415,8 @@ export type StatusKey = 'forbidden' | 'error' | 'invalid' | 'failed' | 'cancelle
   | 'inProgressNoLive' | 'loading' | 'noRun' | null;
 export type NavLink = 'open2d' | 'runSimulation' | 'editIn2d';
 export interface PlaybackViewModel { layers: ReadonlySet<PlaybackLayer>; dataMode: 'LIVE' | 'REPLAY' | 'NO_RUN';
-  status: StatusKey; links: ReadonlySet<NavLink>; offerOpenReplay: boolean; acceptTelemetry: boolean }
+  status: StatusKey; links: ReadonlySet<NavLink>; offerOpenReplay: boolean; acceptTelemetry: boolean;
+  liveNotice: 'waitingForLiveSamples' | null }                                       // 15.8
 export function derivePlaybackView(i: PlaybackViewInputs): PlaybackViewModel;
 export function isTelemetryFresh(lastSampleAtMs: number | null, nowMs: number): boolean;  // < LIVE_FRESHNESS_MS
 ```
@@ -388,12 +430,40 @@ export function isTelemetryFresh(lastSampleAtMs: number | null, nowMs: number): 
 5. Run `SUCCEEDED` with a manifest key and `replay` in `loading` or `ready`: `REPLAY` (7.1, PB-12). `vehicles` only in `ready`. Status `loading` while loading. No telemetry layer (7.4).
 6. `replay = invalid`: `NO_RUN`, status `invalid`, no vehicles (8.7, 9.6).
 7. `FAILED`: status `failed`. `CANCELLED`: status `cancelled`. Both `NO_RUN`, no vehicles (9.2, 9.3).
-8. Non-terminal status with `viewLive`: status `inProgressLive` (9.4). When `telemetryFresh && !replayReadyReceived`, `telemetry` is added and the mode is `LIVE` (7.2, 7.3). Otherwise the mode is `NO_RUN`.
+8. Non-terminal status with `viewLive`: status `inProgressLive` (9.4). When `telemetryFresh && !replayReadyReceived`, `telemetry` is added and the mode is `LIVE` (7.2, 7.3, 15.5). Otherwise the mode is `NO_RUN`, and `liveNotice` is `waitingForLiveSamples` while `!replayReadyReceived` (15.8). The `RunStatus` used here is `effectiveRunStatus` from the live feed, so a terminal status published on `realtime.runState` ends the LIVE mode before `GET /runs/{runId}` is repeated.
 9. Non-terminal status without `viewLive`: status `inProgressNoLive`, `NO_RUN`, no vehicles or dots (13.5).
 10. `SUCCEEDED` with `replayReadyReceived` and `replay = idle` (a LIVE session that just finished): `offerOpenReplay` true, no telemetry (7.5).
-11. Run `error`: status `error`, `NO_RUN`. No run: status `noRun`, `NO_RUN` (7.7).
+11. Run `error`: status `error`, `NO_RUN`. No run: status `noRun`, `NO_RUN` (7.7, 15.2).
+
+`liveNotice` is `null` in every rule other than 8.
 
 `vehicles` and `telemetry` never appear together (7.4), and `dataMode` always holds exactly one value (7.7).
+
+### Live feed (`live-feed.ts`, Requirements 7.2 to 7.5, 13.4, 15.3 to 15.8, 15.10)
+
+The live feed is the pure fold of the three bus inputs that Requirement 15 allows. Playback_Core cannot import `apps/web/src/shared`, so the binding maps `RunStateSnapshot` to the minimal `LiveRunState` before it reaches the core.
+
+```ts
+export type LiveRunState = { runId: RunId; status: RunStatus | null } | null;   // projection of RunStateSnapshot
+export type LiveEvent =
+  | { kind: 'telemetrySample'; runId: RunId; atMs: number; sample: TelemetrySample }
+  | { kind: 'replayReady'; runId: RunId; atMs: number }
+  | { kind: 'runState'; state: LiveRunState; atMs: number };
+export interface LiveFeedContext { activeRunId: RunId | null; viewLive: boolean; fetchedStatus: RunStatus | null }
+export interface LiveFeedState { runId: RunId | null; lastSampleAtMs: number | null;
+  lastSample: TelemetrySample | null; replayReadyReceived: boolean; liveStatus: RunStatus | null }
+export interface TelemetryDot { vehicleId: string; position: readonly [number, number] }
+export function emptyLiveFeed(runId: RunId | null): LiveFeedState;
+export function reduceLiveFeed(s: LiveFeedState, e: LiveEvent, ctx: LiveFeedContext): LiveFeedState;
+export function effectiveRunStatus(fetched: RunStatus | null, live: RunStatus | null): RunStatus | null;
+export function liveDots(s: LiveFeedState, ctx: LiveFeedContext, nowMs: number): readonly TelemetryDot[];
+```
+
+- **Run filter (15.6).** `reduceLiveFeed` returns `s` unchanged (the same object) for any event whose `runId` (for `runState`, `state.runId`) differs from `ctx.activeRunId`, when `ctx.activeRunId` is `null`, or when `!ctx.viewLive` (13.4). A `runState` of `null` (controller stopped or never started) sets `liveStatus` to `null` and keeps the rest. When `activeRunId` changes, the binding replaces the state with `emptyLiveFeed(newRunId)`.
+- **Samples (15.5).** An accepted sample sets `lastSample` and `lastSampleAtMs = atMs`. Samples after `replayReadyReceived` are dropped (7.4, 7.5).
+- **Status.** `effectiveRunStatus` returns the terminal one of the two inputs when either is terminal, the fetched one otherwise. Terminal is absorbing, so a stale non-terminal snapshot never revives LIVE. A live terminal status of `FAILED` or `CANCELLED` makes the view repeat `GET /runs/{runId}` once, so Requirement 9.2 and 9.3 copy comes from the authoritative `Run` with its `correlationId`. `SUCCEEDED` waits for `replayReady`, and the replay itself loads only after "Open replay" and `GET /runs/{runId}` (15.7).
+- **Dots (15.10).** `liveDots` returns `lastSample.vehicles` mapped to `{ vehicleId, position }` when, and only when, `ctx.viewLive`, `ctx.activeRunId !== null`, `effectiveRunStatus(ctx.fetchedStatus, s.liveStatus)` is non-terminal, `isTelemetryFresh(s.lastSampleAtMs, nowMs)` and `!s.replayReadyReceived`. Otherwise it returns `[]`. The view model input `telemetryFresh` is the same freshness test, so the Label_Bar `LIVE` and the dots switch together.
+- **Binding (`session/live-feed-binding.ts`).** `bindLiveFeed(bus, getContext, onChange): () => void` subscribes to `realtime.telemetrySample` and `realtime.replayReady` with `bus.on` and to the `realtime.runState` slot with `bus.subscribe`, maps each payload to a `LiveEvent` with `atMs` from an injected `nowMs`, folds it with `reduceLiveFeed` and calls `onChange` only when the state object changed. It subscribes only while `vm.acceptTelemetry`, and returns one unsubscribe for all three. It imports the bus types and `RunStateSnapshot` from `apps/web/src/shared/events`, never from `features/realtime` (15.4). It has no `connect`, `start` or `stop` member and constructs no MQTT client, `WebSocket` or `EventSource`.
 
 ### Camera, detail and summary (`camera.ts`, `detail.ts`, `scene-summary.ts`)
 
@@ -469,10 +539,11 @@ export function playbackSessionReducer(s: PlaybackSession, a: SessionAction): Pl
 ```
 
 - On mount: `detectWebGL2()` runs first. Without WebGL2, the module renders `WebGLFallback` and mounts no Map_Provider (11.1, 11.2). Otherwise it renders `<MapProvider initialView={deriveEntryCamera(map.view)}>`.
-- Run resolution: `runId` from the `runId` search parameter, then from `map.view.runId`, then none. An invalid ID string is treated as none (PB-1).
+- Run resolution (`session/route-run.ts`, 15.1, 15.2): `runId` from the `runId` search parameter, then from `map.view.runId`, then none. An invalid ID string is treated as none (PB-1). A valid search parameter is written into `map.view.runId` before `GET /runs/{runId}`. A `runId` taken from `map.view` is written into the search parameter with a `replace` navigation (PB-14). With none, the view model gives `noRun`: the Label_Bar slot shows "No run loaded" and no layer with vehicles or dots is mounted.
 - `GET /runs/{runId}` runs first. Trajectories load only for `SUCCEEDED` with `resultManifestS3Key` (9.1).
+- **Not found, including a deleting project (9.5, PB-15).** A 404 `NOT_FOUND` from `GET /runs/{runId}`, from `GET /runs/{runId}/results` (first call or the 8.8 refresh) or from the roads artifact endpoint ends the session: the view dispatches `runFailed`, the Chunk_Loader is disposed, the Chunk_Cache and URL map are cleared, the clock is paused, the live feed is reset and the Error_Presenter shows the `NOT_FOUND` copy with its `correlationId`. Already decoded chunks are not drawn after that, because the server no longer shows the project. The shell `ProjectContext` handles a 404 from `GET /projects/{projectId}` before the module mounts.
 - The view model drives everything visible. `setDataModeLabel('playback', vm.dataMode)` runs on every change and `null` on unmount. `claimSimulatedLabel('playback')` is claimed while a run view is shown, and the module never touches the `SYNTHETIC_DEMAND` or `PRECOMPUTED` labels (7.6).
-- Telemetry: `useBusEvent('realtime.telemetrySample', …)` and `useBusEvent('realtime.replayReady', …)` are subscribed only when `vm.acceptTelemetry`. Events for another `runId` are ignored. A 1 s interval, injected for tests, re-evaluates `isTelemetryFresh`.
+- Telemetry (15.3 to 15.8): `bindLiveFeed` (see "Live feed") is active only when `vm.acceptTelemetry`, and folds `realtime.telemetrySample`, `realtime.replayReady` and the `realtime.runState` slot. Events for another `runId` are ignored (15.6). A 1 s interval, injected for tests, re-evaluates `isTelemetryFresh` and `liveDots`. While `vm.liveNotice` is set, the status area shows `t('playback.waitingForLiveSamples')`. "Open replay" dispatches `openReplay`, which re-runs `GET /runs/{runId}` and the 9.1 gate (15.7).
 - Render errors: layers report errors through `onLayerError(e)`. The view stores the error, logs `PLAYBACK_RENDER_ERROR` with `runId` and `correlationId`, then throws it during its next React render, so the shell Feature_Boundary contains it (11.4). Errors raised outside React (in `requestAnimationFrame` or the custom layer) would otherwise escape the boundary.
 
 #### Shared view (`session/shared-view.ts`, Requirement 1)
@@ -574,7 +645,7 @@ export function findBuildingSpec(style: StyleSpecification): BuildingSpec | null
 
 #### Telemetry_Layer (`layers/telemetry-layer.ts`, Requirement 7.3 to 7.5)
 
-A GeoJSON source `simtj-pb-telemetry` is updated with `setData` from each accepted `realtime.telemetrySample` (`vehicles[].position`, A-02 corrected). It is drawn by a `circle` layer of radius 5 px, fill `#FFFFFF`, stroke 2 px `#C2185B`. That is a flat ringed dot, unlike any vehicle mesh in shape and color (7.3). The layer exists only when the view model includes `telemetry`. It is removed, and its data cleared, on `replayReady`, on mode change and on unmount (7.4, 7.5). No Three.js object is created for telemetry.
+A GeoJSON source `simtj-pb-telemetry` is updated with `setData` from `liveDots(...)` (`vehicles[].position`, A-02 corrected) after each accepted `realtime.telemetrySample` and each 1 s freshness tick. It is drawn by a `circle` layer of radius 5 px, fill `#FFFFFF`, stroke 2 px `#C2185B`. That is a flat ringed dot, unlike any vehicle mesh in shape and color (7.3). The layer exists only when the view model includes `telemetry`. It is removed, and its data cleared, on `replayReady`, on mode change and on unmount (7.4, 7.5). No Three.js object is created for telemetry.
 
 #### Terrain (`terrain/`, Requirement 14)
 
@@ -665,15 +736,15 @@ export function buildPlaybackLog(category: PlaybackLogCategory, f: PlaybackLogFi
 
 The `en-US` values are the quoted strings of the requirements, and each key has an `es-MX` value. The catalog files are shared (`web-shell-auth` WS-5), so the keys are added through the serialized shell PR (gap X-05). Key groups:
 
-- Labels: `replayLabel`, `liveLabel`, `noRun`.
-- Status: `runFailed`, `runCancelled`, `inProgressLive`, `inProgressNoLive`, `loadingChunk`, `verificationFailed`, `invalid`, `fetchFailed`.
+- Labels: `replayLabel`, `liveLabel`, `noRun` ("No run loaded" / "No hay una corrida cargada", 7.7, 15.2).
+- Status: `runFailed`, `runCancelled`, `inProgressLive`, `inProgressNoLive`, `loadingChunk`, `verificationFailed`, `invalid`, `fetchFailed`, `waitingForLiveSamples` ("Waiting for live samples." / "Esperando muestras en vivo.", 15.8).
 - Scene: `noBuildings`, `selectionNotInNetwork`, `showingReduced`, `sceneSummary.*`, `vehicleType.{passenger,taxi,motorcycle,delivery,truck,trailer,coach,bus,bicycle,generic}` (10.10 values).
 - Controls: `play`, `pause`, `stepBack`, `stepForward`, `simTime`, `speed`, `speedValue`, `announce.playing`, `announce.paused`, `announce.speed`.
 - Terrain: `terrain` ("Terrain" / "Relieve"), `terrainOn`, `terrainOff`, `terrainUnavailable`, `terrainFailed`, `terrainNote` (14.15 values).
 - Congestion: `congestion.disclaimer`, `congestion.noData`, `congestion.unavailable`.
 - Fallback and navigation: `webglUnavailable`, `contextLost`, `reload3d`, `open2d`, `openReplay`, `runSimulation`, `editIn2d`.
 
-The shell's `checkCatalogs` (kinds `MISSING_KEY`, `BANNED_WORDING`) fails a missing locale value and a Banned_Wording_List phrase. A playback unit test runs it on the `playback` namespace (13.13, 14.22).
+The shell's `checkCatalogs` (kinds `MISSING_KEY`, `BANNED_WORDING`) fails a missing locale value and a Banned_Wording_List phrase. A playback unit test runs it on the `playback` namespace (13.13, 14.22, 15.9).
 
 ## Data Models
 
@@ -685,8 +756,9 @@ This spec declares no wire shape. It reads these contracts.
 | `ResultManifest` (data-contracts) | `runId`, `status`, `durationSeconds`, `labels`, `trajectoryKeys`, `artifactChecksums[{ s3Key, checksum }]`, `runFingerprint`, `correlationId`, `networkRevisionId`, `scenarioVersionId` | Chunk list, checksums, clock duration, labels check (9.6). |
 | `RunResultsView` (simulation-lifecycle view, X-01 there) | `run`, `manifest`, `urls[{ s3Key, url, expiresAt }]` | Presigned URL map, held in memory only. |
 | `Run` (data-contracts) | `status`, `resultManifestS3Key`, `failure.category`, `correlationId`, `projectId`, `scenarioId`, `networkRevisionId`, `durationSeconds` | Gate before loading (9.1 to 9.4). |
-| `TelemetrySample` + `runId` (bus event) | `simTimeSeconds`, `vehicles[{ vehicleId, position, speedMps, headingDeg }]` ≤ `MAX_TELEMETRY_VEHICLES` (200) | Telemetry dots. A-02 assumed `longitude`/`latitude`; the contract uses `position: [lon, lat]`. |
-| `realtime.replayReady` (bus event) | `runId`, `projectId`, `correlationId` | 7.5. |
+| `TelemetrySample` + `runId` (bus event `realtime.telemetrySample`, emitted by the Realtime_Controller that the Realtime_Host starts) | `simTimeSeconds`, `vehicles[{ vehicleId, position, speedMps, headingDeg }]` ≤ `MAX_TELEMETRY_VEHICLES` (200) | Telemetry dots through `liveDots`. A-02 assumed `longitude`/`latitude`; the contract uses `position: [lon, lat]`. |
+| `realtime.replayReady` (bus event) | `runId`, `projectId`, `correlationId` | 7.5, 15.7. |
+| `RunStateSnapshot` (`realtime.runState` slot; schema from `realtime-mqtt`, file in `apps/web/src/shared/events`) | `runId`, `displayedState.status` only. `connection`, warnings, progress and `latestTelemetry` are not read. | Projected to `LiveRunState` for `effectiveRunStatus`. Dots come only from `realtime.telemetrySample` (15.3). |
 | `SharedViewState` (`map.view`, shell) | `center`, `zoom`, `bearing`, `pitch`, `scenarioVersionId?`, `runId?`, `selectedFeature?` | Requirement 1. |
 | `DataModeClaims` (`labels.dataMode`, shell) | `playback: 'LIVE' \| 'REPLAY' \| 'NO_RUN' \| null` | Written through `setDataModeLabel('playback', …)`. |
 | `RoadsFeatureCollection` (geospatial-persistence) | edge `id`, geometry, `name?`; junction `id`, geometry | Highlight, edge names, 1.7 membership, congestion geometry. |
@@ -702,6 +774,7 @@ This spec declares no wire shape. It reads these contracts.
 | Chunk_Cache | `chunkIndex → DecodedChunk` | the replay session, survives "Reload 3D view" | `CHUNK_CACHE_CAPACITY` chunks, about 8 MB each at the frame maximum (200,000 frames × 5 Float64) |
 | `ChunkKnowledge` | learned ranges and last frame times | the replay session | one entry per chunk seen |
 | Height memory `last` | `vehicleId → metres` | while terrain is on | vehicles in the current window |
+| Live feed state | `runId`, last accepted sample and its time, `replayReadyReceived`, `liveStatus` | the active `runId`; reset on change, not found and unmount | one sample (≤ `MAX_TELEMETRY_VEHICLES` vehicles), never persisted |
 | Roads cache | `RoadsFeatureCollection` | per network revision | one revision |
 
 The decoded memory bound is about 32 MB for four chunks at the frame maximum, plus one chunk in transit from the worker. The benchmark records the measured heap.
@@ -839,6 +912,12 @@ Target: `buildSceneSummary`. **Validates: Requirements 10.9, 6.6**
 
 Target: `buildPlaybackLog`. **Validates: Requirements 8.11**
 
+### Property 20: Telemetry dots follow only the active run, its status and the Role
+
+*For any* Role in `ROLES` or a missing role, any active `runId` or none, any fetched `Run.status` or none, and any sequence of up to 200 steps drawn from `realtime.telemetrySample` and `realtime.replayReady` events and `realtime.runState` snapshots (each with a `runId` equal to the active one, another valid run ID or a fresh one, any `RunStatus` or `null` status, or a `null` snapshot) and clock advances of 0 to 15,000 ms, driving `bindLiveFeed` through a stubbed App_Event_Bus with grants from `createRoleGate` gives, after every step, Telemetry_Layer dots equal to an oracle written in the test: the vehicles of the most recent sample for the active `runId` when `PERMISSION_MATRIX` grants `run.viewLive` to the Role, the active `runId` is set, neither the fetched status nor any snapshot seen for that `runId` is terminal, that sample arrived less than 10,000 ms before, and no `replayReady` for that `runId` was received; otherwise no dots. An event whose `runId` differs from the active one leaves the live feed state unchanged. `liveNotice` is `waitingForLiveSamples` exactly when the Role holds `run.viewLive`, the effective status is non-terminal, no `replayReady` was received and the latest sample is absent or stale, and in that case `dataMode` is not `LIVE`.
+
+Target: `bindLiveFeed`, `reduceLiveFeed`, `liveDots`, `effectiveRunStatus`, `derivePlaybackView`. **Validates: Requirements 15.10** (and 7.2, 7.3, 7.5, 13.4, 15.5, 15.6, 15.8)
+
 ## Error Handling
 
 Every user-visible error renders through the shell `ErrorMessage` (Error_Presenter) or a `playback` catalog string, with `t('errors.reference', { correlationId })` where a correlation ID exists. Every error path renders no vehicles and no telemetry dots, and sets the data-mode slot to `NO_RUN`.
@@ -848,6 +927,11 @@ Every user-visible error renders through the shell `ErrorMessage` (Error_Present
 | No WebGL2 | `detectWebGL2()` false at mount | "3D view needs WebGL, which is not available in this browser." + "Open 2D view" | none | not created |
 | Role absent or unknown | `useCurrentRole()` null or not in `ROLES` | Error_Presenter `FORBIDDEN` copy | none | not created |
 | `GET /runs/{runId}` 404 / 403 / 409 | `ApiResult.ok` false | Error_Presenter copy + reference (9.5) | `PLAYBACK_FORBIDDEN` for 403 | not created |
+| 404 during a session (project now `deleting`, run gone) from `/results`, its 8.8 refresh or the roads artifact | `ApiResult` code `NOT_FOUND` | Error_Presenter `NOT_FOUND` copy + reference; cache, URL map and live feed cleared (9.5, PB-15) | none | paused, then dropped |
+| No `runId` in the route or `map.view` | `route-run` | "No run loaded" in the Label_Bar slot (7.7, 15.2) | none | not created |
+| Non-terminal run, `run.viewLive`, no sample in the last 10 s | `liveNotice` | "Waiting for live samples." + 9.4 text, no `LIVE` (15.8) | none | not created |
+| `realtime.runState` reports `FAILED` or `CANCELLED` for the active run | `effectiveRunStatus` | dots removed, then 9.2 or 9.3 copy after one `GET /runs/{runId}` | none | not created |
+| Telemetry or `replayReady` for another `runId` | `reduceLiveFeed` | nothing (15.6) | none | not created |
 | Run `FAILED` | `run.status` | "Run failed" + `playback.failure.<category>` + reference (9.2) | none | not created |
 | Run `CANCELLED` | `run.status` | "Run cancelled" (9.3) | none | not created |
 | Run non-terminal | `run.status` | 9.4 text (viewLive) or 13.5 text | none | not created |
@@ -881,9 +965,9 @@ PBT applies to Playback_Core and to the placement and logging modules, because t
 
 ### Property-based tests
 
-- **Library and budget.** `fast-check` with the repo's central configuration (`fc.configureGlobal` in `vitest.setup.ts`, 100 runs, seed reported on failure). No property overrides the budget. Each of Properties 1 to 19 is one test.
+- **Library and budget.** `fast-check` with the repo's central configuration (`fc.configureGlobal` in `vitest.setup.ts`, 100 runs, seed reported on failure). No property overrides the budget. Each of Properties 1 to 20 is one test.
 - **Naming.** Each test is named `Property N: <title>` and carries a comment `Feature: 3d-playback, Property N: <property text>` and `Validates: Requirements X.Y`.
-- **Location.** Properties 1, 3 to 18 run in `packages/playback/src/*.test.ts` under `pnpm --filter @simtj/playback test` (12.3). Property 2 runs in `apps/web/src/features/playback/layers/placement.test.ts` and Property 19 in `logging.test.ts`, under `pnpm --filter @simtj/web test`. The placement test imports `MercatorCoordinate` from `maplibre-gl`. If the v6 ESM build cannot load in the Vitest `jsdom` environment, the test moves to `test:browser`, which is Vitest browser mode in the shell (WS-8).
+- **Location.** Properties 1, 3 to 18 run in `packages/playback/src/*.test.ts` under `pnpm --filter @simtj/playback test` (12.3). Property 2 runs in `apps/web/src/features/playback/layers/placement.test.ts`, Property 19 in `logging.test.ts` and Property 20 in `session/live-feed-binding.test.ts` (stubbed App_Event_Bus with `on`, `subscribe` and `get`), under `pnpm --filter @simtj/web test`. The placement test imports `MercatorCoordinate` from `maplibre-gl`. If the v6 ESM build cannot load in the Vitest `jsdom` environment, the test moves to `test:browser`, which is Vitest browser mode in the shell (WS-8).
 - **Generators.** `packages/playback/src/testing/arbitraries.ts` builds the track-window, clock-op, chunk-layout and ramp arbitraries. They use the `TrajectoryChunk`, `TelemetrySample` and `BboxWgs84` arbitraries from `@simtj/contracts/testing`, so generated documents are contract-valid. Generators include unknown `vehicleType` strings, headings outside `[0, 360)` before the pre-pass, and fractional sample intervals.
 - **Counterexamples.** A shrunk failure is fixed and committed as an example test, never deleted or weakened.
 
@@ -899,13 +983,15 @@ PBT applies to Playback_Core and to the placement and logging modules, because t
 | Mesh specs | Every pair of the 10 specs has distinct `meshSignature` (2.9). Lengths equal `VTYPE_DEFAULTS` and `TRANSIT_BUS_LENGTH_METERS` (2.8). |
 | Building_Layer | `findBuildingSpec` over a MapTiler-like style fixture, a style with an existing extrusion layer, and a style without buildings (2.1, 2.3). |
 | Telemetry | Sample for the active run draws dots. Sample for another run is ignored. `replayReady` clears dots and shows "Open replay". With a Player role, no layer is mounted and no handler is subscribed. |
+| Playback_Route (15.1, 15.2, 15.7) | `?runId=run-…` sets `map.view.runId` and calls `GET /runs/{runId}`. No parameter and no `map.view.runId` shows "No run loaded" with no vehicle or dot layer. A `map.view.runId` fallback is written to the search parameter with `replace`. "Open replay" after `replayReady` calls `GET /runs/{runId}` before any `/results` request. A 404 from `/results` after chunks were decoded clears the cache and draws no vehicles. |
 | Role view | One component test per Role (Admin, Scenario Admin, Scenario Runner, 3D Player) for a `SUCCEEDED` run and a `RUNNING` run with telemetry, asserting layers, Label_Bar value, status text and links (13.14). The grep test for role literals (13.2). |
 | Shared view | Entry from `map.view`. A clamped zoom is written back. Exit writes the view before unmount. Absent `selectedFeature` announces 1.7. |
 | Terrain | Default off. A missing `terrainSourceId` disables the toggle. Toggle on calls `setTerrain({ source: 'simtj-terrain', exaggeration: 1 })`. A source `error` turns it off with text and log. The clock snapshot is unchanged across toggles (14.8). `createElevationSampler` divides by exaggeration: with a fake map returning 200 at exaggeration 2, the sampler returns 100. A 0 with DEM not loaded returns `undefined`. `parseAttributionHtml` drops `javascript:` links. |
 | Controls | `keyToAction` table. Announcements once per action and not on ticks (spy on `announce`). Reduced motion opens paused and uses `jumpTo`. `formatSimTime(3,725) = "01:02:05"`. |
 | Catalog | `checkCatalogs` on the `playback` namespace reports no `MISSING_KEY` or `BANNED_WORDING` (13.13, 14.22). |
 | Fallbacks | No WebGL2 shows 11.2 and "Open 2D view" keeps `map.view`. A simulated `webglcontextlost` pauses and shows 11.3. A layer throw reaches the Feature_Boundary and logs `PLAYBACK_RENDER_ERROR`. |
-| Purity and isolation | Lint fixtures: an import of `three` in `packages/playback` fails `pnpm lint` (12.1, after X-04). An import from `features/editor` fails (1.6). A grep test finds no SUMO projection code (3.1). |
+| Purity and isolation | Lint fixtures: an import of `three` in `packages/playback` fails `pnpm lint` (12.1, after X-04). An import from `features/editor` fails (1.6). An import from `features/realtime` fails the `web-shell-auth` `no-restricted-imports` rule (15.4). A grep test finds no `mqtt`, `aws-iot-device-sdk`, `new WebSocket`, `EventSource` or `createRealtimeController` in `features/playback` (15.4). A grep test finds no SUMO projection code (3.1). |
+| Catalog (15.9) | `waitingForLiveSamples` and `noRun` have `en-US` and `es-MX` values. |
 
 ### Browser and integration tests
 
@@ -922,7 +1008,7 @@ The benchmark measures and does not assert. CI runs it in local-fixture mode onl
 
 ```bash
 pnpm --filter @simtj/playback test     # Playback_Core units + Properties 1, 3–18
-pnpm --filter @simtj/web test          # feature units + Properties 2, 19
+pnpm --filter @simtj/web test          # feature units + Properties 2, 19, 20
 pnpm --filter @simtj/web test:browser  # worker, alignment, terrain surface, axe
 pnpm lint && pnpm typecheck
 pnpm --filter @simtj/web bench:playback   # benchmark (X-05), never in watch mode
@@ -942,9 +1028,11 @@ pnpm --filter @simtj/web bench:playback   # benchmark (X-05), never in watch mod
 | PB-8 | Autoplay and end | Replays open paused for everyone. `play()` at the end restarts from 0. | Autoplay when reduced motion is off. |
 | PB-9 | Context restore | "Reload 3D view" remounts the map subtree and keeps chunks and clock. | Rebuild the renderer in place on `webglcontextrestored`. |
 | PB-10 | Congestion colors | Precomputed per edge with `colorForValue` into a GeoJSON property. | A MapLibre `interpolate` expression, which would leave the drawn color untested. |
-| PB-11 | Telemetry source | Listen to bus events only, and show LIVE only when they arrive (see X-06). | Playback opens its own MQTT client. Rejected: it duplicates `realtime-mqtt`. |
+| PB-11 | Telemetry source | Listen to bus events and the `realtime.runState` slot only, emitted by the Realtime_Controller that the shell Realtime_Host starts (A-17, 15.3, 15.4). Show LIVE only when samples arrive. | Playback opens its own MQTT client or starts the controller. Rejected: it duplicates `realtime-mqtt` and breaks 15.4. |
 | PB-12 | Label while loading | `REPLAY` from the moment a Replayable_Run is opened, with "Loading replay data" status. | `NO_RUN` until the first chunk decodes. |
 | PB-13 | Benchmark fixture | A seeded synthetic fixture generated at run time (not committed) for local runs, and a real `dev` run for G4 evidence. | A committed fixture of about 10 to 30 MB, which `.gitignore` rules discourage. |
+| PB-14 | Run from `map.view` without a query parameter | Write it into `?runId=` with a `replace` navigation, so the Realtime_Host, which reads only the route, starts the controller for the run the module shows. A terminal status on `realtime.runState` ends LIVE at once; failure copy still comes from a repeated `GET /runs/{runId}`. | Leave the URL bare. A non-terminal run opened that way would never get LIVE dots. |
+| PB-15 | 404 mid-session (project `deleting`) | End the session as not found and drop decoded chunks, so nothing from a project the server hides stays on screen. | Keep showing decoded chunks until the user leaves. Rejected: it shows data of a project that no longer resolves. |
 
 ## Cross-spec gaps
 
@@ -952,13 +1040,13 @@ pnpm --filter @simtj/web bench:playback   # benchmark (X-05), never in watch mod
 |---|---|---|---|
 | X-01 | `contracts-agent`, then `simulation-agent` | Add `ResultManifest.trajectoryChunks: [{ chunkIndex, startSimTimeSeconds, endSimTimeSeconds }]`, written by `build_result_manifest` from `chunk_frames`. | 8.2 needs time ranges to fetch only the window. Without them seeks need probe fetches (PB-4). |
 | X-02 | `contracts-agent`, `simulation-agent` | `EdgeMetrics` contract and SUMO `edgeData` output, presigned in `RunResultsView` (A-01, unchanged). | Requirement 5 stays blocked until then. |
-| X-03 | `contracts-agent` (record only) | Requirements A-02 assumed `longitude`/`latitude` on telemetry vehicles. The contract has `position: [lon, lat]`. Playback uses the contract. | Wording fix in requirements A-02 at the next requirements edit. |
+| X-03 | `contracts-agent` (record only) | Requirements A-02 assumed `longitude`/`latitude` on telemetry vehicles. The contract has `position: [lon, lat]`. Playback uses the contract. | Wording fix in requirements A-02. Still open: commit d40750b did not change A-02. |
 | X-04 | `infra-agent` | Add an `eslint.config.js` block for `packages/playback/**`: `no-restricted-imports` for `maplibre-gl`, `three`, `react`, `react-dom`, and `no-restricted-globals` for `window`, `document`, `navigator`, `performance`, `requestAnimationFrame`, `fetch`, `setTimeout`, `setInterval`, `Date`. | 12.1 requires a lint failure. Root ESLint config is a root manifest. |
 | X-05 | `web-shell-agent` | The `playback` catalog keys in `en-US.json` / `es-MX.json`; a `bench:playback` script in `apps/web/package.json`; the playback Playwright config entry. | Shared files, serialized PRs (WS-5). |
-| X-06 | `web-shell-agent`, `realtime-agent` | `realtime.telemetrySample` and `realtime.replayReady` are emitted only by the `realtime` Feature_Module, which is mounted only on `/runs/:runId/live`. While `/playback` is open, nobody emits them, so 7.2, 7.3 and 7.5 can never trigger. Mount the realtime controller (headless) on the playback route when `run.viewLive` is granted and the run is non-terminal, or lift it into a shell service. | Same root cause as `realtime-mqtt` X-06 (live versus stored decided by the route). Playback degrades truthfully until then: no LIVE label, 9.4 text. |
+| X-06 | `web-shell-agent`, `realtime-agent` | **Resolved (A-17, G3, Requirement 15).** The shell Realtime_Host starts the headless Realtime_Controller on `/playback?runId=` when `run.viewLive` is granted; `realtime-mqtt` Requirement 14 defines the controller and the `realtime.runState` schema. Playback consumes the bus only. | Original issue: the events were emitted only while `/runs/:runId/live` was mounted. |
 | X-07 | `simulation-agent` | Confirm chunks are uploaded with `ContentType: application/gzip` and no `ContentEncoding`, and that `RunResultsView` is in the contract registry. | A-03 checksum over stored bytes. Api_Client response parsing. |
 | X-08 | `simulation-agent`, `geo-agent` | A committed Zona Río run trajectory fixture (`fixtures/zona-rio/run-baseline/chunk-*.json.gz`, manifest, FCD lane mapping per frame). | 3.5 alignment and 14.13 terrain tests (A-04). |
-| X-09 | `realtime-agent` | The stored view's replay link should target `/projects/:projectId/playback?runId=…`, never the live route. | Keeps the 3D Player path on a `run.replay` route. |
+| X-09 | `realtime-agent` | **Resolved (`realtime-mqtt` 6.3, 13.7).** The "Open replay" link targets `/projects/{projectId}/playback?runId={runId}`. | Keeps the 3D Player path on a `run.replay` route. |
 | X-10 | `web-shell-agent` | Confirm `useCurrentRole()` is the Session_Role accessor (A-09) and that `--focus-ring` is the focus token. | 13.1, 10.8. |
 
 ## Risks
@@ -968,7 +1056,7 @@ pnpm --filter @simtj/web bench:playback   # benchmark (X-05), never in watch mod
 | R-01 | A MapLibre upgrade changes custom layer matrices or `queryTerrainElevation` semantics and misaligns vehicles. | The 3.5 alignment test and the sampler unit test run on every upgrade. PB-2 is re-verified at pinning. |
 | R-02 | Zod validation of a 200,000-frame chunk is too slow even in a worker, so first-chunk latency exceeds 3 s. | Measure decode time (A-07). If it exceeds 200 ms, request a lower `MAX_FRAMES_PER_TRAJECTORY_CHUNK`. Do not skip validation. |
 | R-03 | Without X-01, a cold seek to the end of a long run probes up to 14 chunks. | Probes enter the cache and are bounded. X-01 removes them. |
-| R-04 | Without X-06, LIVE never appears in 3D, so the G4 exit gate "LIVE/REPLAY label" is half-demonstrated. | Raised as a gap with a concrete fix. The behavior meanwhile is truthful. |
+| R-04 | **Resolved by A-17.** Without X-06, LIVE never appeared in 3D, so the G4 exit gate "LIVE/REPLAY label" was half-demonstrated. | The Realtime_Host now feeds the playback route. Remaining risk: the Host fails to start (`REALTIME_HOST_START_FAILED`); playback then shows "Waiting for live samples." and never LIVE, which is truthful. |
 | R-05 | The `0` "no DEM" heuristic misreads a real 0 m elevation if the service region ever includes sea-level terrain. | Prefer the DEM state API. Zona Río is above sea level. Revisit if the region grows. |
 | R-06 | Linear interpolation at 1 s samples cuts corners at junctions (requirements R-03). | Visible only at high zoom. The alignment test uses frame positions, not interpolated ones. |
 | R-07 | Building coverage for Zona Río in the MapTiler style is incomplete (A-05). | Check before G4. 2.3 shows the truthful message. |

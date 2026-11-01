@@ -1,0 +1,42 @@
+{
+  "recipeVersion": 1,
+  "contract": "TrajectoryChunk",
+  "seed": {
+    "schemaVersion": "1.0.1",
+    "runId": "run-001",
+    "chunkIndex": 1,
+    "startSimTimeSeconds": 0,
+    "endSimTimeSeconds": 3600,
+    "sampleIntervalSeconds": 1,
+    "vehicles": [
+      {
+        "vehicleId": "veh1",
+        "vehicleType": "passenger",
+        "frames": [
+          [
+            0,
+            -117,
+            32.5,
+            12.5,
+            90
+          ]
+        ]
+      }
+    ]
+  },
+  "pointer": "/vehicles",
+  "bound": {
+    "constant": "MAX_VEHICLES_PER_TRAJECTORY_CHUNK",
+    "keyword": "maxItems",
+    "value": 20000
+  },
+  "growth": {
+    "rule": "distinct-ids",
+    "params": {
+      "idPointer": "/vehicleId",
+      "prefix": "veh"
+    }
+  },
+  "targetSize": 20001,
+  "sha256": "62abf0c43a3fef99a1b8e267dea7b2f482a6d67a682ee992f4c92cb10aea429e"
+}

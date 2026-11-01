@@ -22,9 +22,9 @@ The pattern, as ``ErrorEnvelope`` below uses it::
 
 from collections.abc import Mapping, Sequence
 from types import MappingProxyType
-from typing import Self
+from typing import Annotated, Self
 
-from pydantic import BaseModel, RootModel, ValidationError, model_validator
+from pydantic import BaseModel, Field, RootModel, ValidationError, model_validator
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
 try:  # pydantic >= 2.11 exposes the MISSING sentinel used by the generated models.
@@ -34,6 +34,9 @@ except ImportError:  # pragma: no cover - pinned pydantic exports MISSING
 
 from simtj_contracts import refinements
 from simtj_contracts._generated import models as _gen
+from simtj_contracts._generated.constants import (
+    MAX_FRAMES_PER_TRAJECTORY_CHUNK as _MAX_FRAMES_PER_TRAJECTORY_CHUNK,
+)
 from simtj_contracts.refinements import RefinementIssue
 from simtj_contracts.validation import REFINEMENT_ERROR_TYPE, field_error_message
 
@@ -575,6 +578,143 @@ class ScenarioVersion(_gen.ScenarioVersion):
 CreateScenarioVersionRequest = _gen.CreateScenarioVersionRequest
 
 
+# ---------------------------------------------------------------------------
+# Run, results, events, trajectories (Requirements 10, 11, 12)
+# ---------------------------------------------------------------------------
+
+# No refinements: re-exported unchanged. ``CreateRunRequest`` is strict, so the
+# server-set fields are rejected as undeclared properties (1.8). ``RunMetrics``
+# carries only field-level bounds. The generated ``ArtifactChecksum`` inlined
+# object is re-exported under its own name.
+CreateRunRequest = _gen.CreateRunRequest
+RunMetrics = _gen.RunMetrics
+ArtifactChecksum = _gen.ArtifactChecksum
+
+
+class Run(_gen.Run):
+    """``Run`` with RF-07 (10.3, 10.4): SUCCEEDED couples the manifest key and
+    fingerprint; ``failure`` is present exactly when FAILED. ``status`` is the
+    generated enum, so an unknown status fails the base model first."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_run(
+                status=self.status,
+                has_result_manifest_s3_key=self.result_manifest_s3_key is not MISSING,
+                has_run_fingerprint=self.run_fingerprint is not MISSING,
+                has_failure=self.failure is not MISSING,
+            ),
+        )
+        return self
+
+
+class ResultManifest(_gen.ResultManifest):
+    """``ResultManifest`` with RF-08 (10.8, 10.10): the data labels, trajectory-key
+    uniqueness and the SUCCEEDED metrics/trajectory/checksum coupling."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_result_manifest(
+                status=self.status,
+                labels=self.labels,
+                trajectory_keys=self.trajectory_keys,
+                metrics_key=None if self.metrics_key is MISSING else self.metrics_key,
+                checksummed_keys=[a.s3_key for a in self.artifact_checksums],
+            ),
+        )
+        return self
+
+
+# RunEvent members. The run.progress, run.warning and run.telemetry members have
+# no refinement and are re-used as generated. The run.stage and run.completed
+# members carry RF-09 (11.4, 11.6), so each is subclassed with a validator and
+# the public ``RunEvent`` union is built from the refined members.
+RunProgressEvent = _gen.RunEvent1
+RunWarningEvent = _gen.RunEvent3
+RunTelemetryEvent = _gen.RunEvent5
+TelemetrySample = _gen.TelemetrySample
+
+
+class RunStageEvent(_gen.RunEvent2):
+    """``run.stage`` with RF-09: the ``(fromStatus, toStatus)`` pair is an allowed transition."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_run_stage_event(self.from_status, self.to_status),
+        )
+        return self
+
+
+class RunCompletedEvent(_gen.RunEvent4):
+    """``run.completed`` with RF-09: manifest key iff SUCCEEDED, failure category iff FAILED."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_run_completed_event(
+                status=self.status,
+                has_result_manifest_s3_key=self.result_manifest_s3_key is not MISSING,
+                has_failure_category=self.failure_category is not MISSING,
+            ),
+        )
+        return self
+
+
+# The public ``RunEvent`` discriminated union over the five members, with the two
+# refined members substituted. Wrapped in a ``RootModel`` so ``CONTRACT_MODELS``
+# can map the Contract name to a model class, as ``OdMatrix`` does.
+_RunEventUnion = Annotated[
+    RunProgressEvent | RunStageEvent | RunWarningEvent | RunCompletedEvent | RunTelemetryEvent,
+    Field(discriminator="type"),
+]
+
+
+class RunEvent(RootModel[_RunEventUnion]):
+    """``RunEvent`` (11.1): the discriminated union of the five members. The refined
+    ``run.stage`` and ``run.completed`` members carry RF-09; the other three run no
+    extra validation. A ``RootModel`` so the registry maps the name to a class."""
+
+
+class TrajectoryChunk(_gen.TrajectoryChunk):
+    """``TrajectoryChunk`` with RF-10 (12.3, 12.4, 12.5): window order, per-vehicle
+    frame-time range and monotonicity, total frame count and unique ``vehicleId``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        vehicles = [(v.vehicle_id, [frame[0] for frame in v.frames]) for v in self.vehicles]
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_trajectory_chunk(
+                start_sim_time_seconds=self.start_sim_time_seconds,
+                end_sim_time_seconds=self.end_sim_time_seconds,
+                vehicles=vehicles,
+                max_frames=_MAX_FRAMES_PER_TRAJECTORY_CHUNK,
+            ),
+        )
+        return self
+
+
+def is_newer_event(last_sequence: int | None, event: object) -> bool:
+    """Whether ``event`` is newer than the last sequence seen (11.9).
+
+    The Python twin of TS ``isNewerEvent``. Returns ``True`` only when
+    ``event.sequence`` is greater than ``last_sequence``; a ``None`` ``last_sequence``
+    (no event seen yet) returns ``True``. ``event`` may be a parsed ``RunEvent`` member
+    model or a mapping with a ``sequence`` key, so a reader need not parse first.
+    """
+    if last_sequence is None:
+        return True
+    sequence = event["sequence"] if isinstance(event, dict) else event.sequence  # type: ignore[union-attr]
+    return sequence > last_sequence
+
+
 # Registered Contract name -> public model, same names as TS ``CONTRACTS``.
 # Most models subclass ``ContractModel``; ``OdMatrix`` is a ``RootModel`` over a bounded
 # list, so the mapping is typed to the common ``BaseModel`` base.
@@ -611,6 +751,13 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "Scenario": Scenario,
         "ScenarioVersion": ScenarioVersion,
         "CreateScenarioVersionRequest": CreateScenarioVersionRequest,
+        "Run": Run,
+        "CreateRunRequest": CreateRunRequest,
+        "ResultManifest": ResultManifest,
+        "RunMetrics": RunMetrics,
+        "RunEvent": RunEvent,
+        "TelemetrySample": TelemetrySample,
+        "TrajectoryChunk": TrajectoryChunk,
     }
 )
 __all__: Sequence[str] = (
@@ -648,5 +795,19 @@ __all__: Sequence[str] = (
     "ZoneInput",
     "ZoneSet",
     "ZoneSetManifest",
+    "ArtifactChecksum",
+    "CreateRunRequest",
+    "ResultManifest",
+    "Run",
+    "RunCompletedEvent",
+    "RunEvent",
+    "RunMetrics",
+    "RunProgressEvent",
+    "RunStageEvent",
+    "RunTelemetryEvent",
+    "RunWarningEvent",
+    "TelemetrySample",
+    "TrajectoryChunk",
+    "is_newer_event",
     "raise_refinement_issues",
 )

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.0.1",
+  "runId": "run-001",
+  "chunkIndex": 1,
+  "startSimTimeSeconds": 0,
+  "endSimTimeSeconds": 3600,
+  "sampleIntervalSeconds": 1,
+  "vehicles": [
+    {
+      "vehicleId": "veh1",
+      "vehicleType": "passenger",
+      "frames": [
+        [
+          0,
+          -117,
+          32.5,
+          101,
+          90
+        ]
+      ]
+    }
+  ]
+}

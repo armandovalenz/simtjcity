@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "1.0.11111111111111111111111111111",
+  "runId": "run-001",
+  "meanTravelTimeSeconds": 120.5,
+  "meanWaitingTimeSeconds": 30.25,
+  "totalDelaySeconds": 500,
+  "throughputVehicles": 1000,
+  "meanStopCount": 2.5
+}

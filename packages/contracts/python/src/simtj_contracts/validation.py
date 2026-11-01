@@ -448,6 +448,33 @@ def _map_errors(error: Mapping[str, Any], data: Any) -> list[_MappedIssue]:
     return [_map_error(error, data)]
 
 
+def _strip_leading_union_tag(loc: tuple[str | int, ...], data: Any) -> tuple[str | int, ...]:
+    """Drops leading ``loc`` segments absent from the input, keeping the final segment.
+
+    For a ``RootModel`` over a discriminated union, Pydantic prefixes a member's refinement
+    ``loc`` with the discriminator tag value, which is not a key of the input document. This
+    removes such leading tags (and only leading tags) so the refinement path matches the TS
+    discriminated union, which reports the member path without a prefix. A trailing segment
+    that is absent from the input — a coupling reporting at a missing field — is preserved,
+    and a single-segment ``loc`` is never stripped.
+    """
+    if len(loc) <= 1:
+        return loc
+    index = 0
+    while index < len(loc) - 1:
+        segment = loc[index]
+        # A phantom discriminator tag is a leading segment that is not a key or index of
+        # the root input; descend no further, since the tag does not correspond to a step
+        # into the document.
+        present = (
+            isinstance(segment, int) and isinstance(data, list | tuple) and 0 <= segment < len(data)
+        ) or (isinstance(data, Mapping) and segment in data)
+        if present:
+            break
+        index += 1
+    return loc[index:]
+
+
 def _map_error(error: Mapping[str, Any], data: Any) -> _MappedIssue:
     error_type: str = error["type"]
     ctx: Mapping[str, Any] | None = error.get("ctx")
@@ -456,15 +483,19 @@ def _map_error(error: Mapping[str, Any], data: Any) -> _MappedIssue:
 
     if error_type == REFINEMENT_ERROR_TYPE:
         # A refinement issue carries the exact contract path chosen by the RF-nn function
-        # (``models.py``), not a native Pydantic ``loc``. It never holds a union member tag,
-        # and it may name a field absent from the input (a coupling such as RF-22 reports at
-        # ``/demandRevisionId`` or ``/failure`` precisely when that field is missing). So the
-        # raw ``loc`` is kept verbatim; ``_normalize_loc`` would wrongly drop an absent
-        # segment and collapse the pointer to the document root.
+        # (``models.py``), not a native Pydantic ``loc``. It may name a field absent from the
+        # input (a coupling such as RF-22 reports at ``/demandRevisionId`` or ``/failure``
+        # precisely when that field is missing), so a trailing absent segment is kept. The one
+        # exception is a Contract that is a ``RootModel`` over a discriminated union
+        # (``RunEvent``): Pydantic prefixes the member's refinement ``loc`` with the
+        # discriminator tag value (``('run.stage', 'toStatus')``). That leading tag is not a
+        # key of the input, so ``_strip_leading_union_tag`` drops only leading segments absent
+        # from the input while preserving the final segment, matching the TS discriminated
+        # union, which reports the member path without a prefix.
         field_code = (ctx or {}).get("field_code")
         top_code = (ctx or {}).get("top_code")
         return _MappedIssue(
-            path=tuple(error["loc"]),
+            path=_strip_leading_union_tag(tuple(error["loc"]), data),
             code=field_code if field_code in _FIELD_ERROR_ENTRY_CODE_SET else "INVARIANT_VIOLATED",
             input=None,
             top_code=top_code if top_code in _ERROR_CODE_SET else None,

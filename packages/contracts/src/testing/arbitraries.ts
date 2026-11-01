@@ -12,7 +12,9 @@ import { ROLES, type Role } from '../access/roles.js';
 import { VEHICLE_CLASSES } from '../demand/vehicle-class.js';
 import { CURRENT_SCHEMA_VERSION } from '../primitives/schema-version.js';
 import { ERROR_CODES, ERROR_CODE_TABLE } from '../errors/codes.js';
-import { SYNTHETIC_DEMAND } from '../constants/labels.js';
+import { DATA_LABELS, SYNTHETIC_DEMAND } from '../constants/labels.js';
+import { D02_METRICS } from '../constants/metrics.js';
+import { FAILURE_CATEGORIES, RUN_TRANSITIONS } from '../run/lifecycle.js';
 
 /** Corpus cap on free-string length (testing.md). */
 const MAX_CORPUS_STRING = 32;
@@ -1009,3 +1011,374 @@ export const createScenarioVersionRequestArbitrary = fc.record({
   demandRevisionId: demandRevisionIdArbitrary,
   patchSet: patchSetArbitrary,
 });
+
+// --- Run, results, events, trajectories (Requirements 10, 11, 12) ----------
+
+/** A `run-` run ID, matching `ID_SCHEMAS.run` (19.1). */
+export const runIdArbitrary: fc.Arbitrary<string> = fc
+  .stringMatching(/^[a-z0-9]{1,12}$/)
+  .map((suffix) => `run-${suffix}`);
+
+/** An `ev-` event ID, matching `ID_SCHEMAS.ev` (19.1). */
+export const eventIdArbitrary: fc.Arbitrary<string> = fc
+  .stringMatching(/^[a-z0-9]{1,12}$/)
+  .map((suffix) => `ev-${suffix}`);
+
+/** An idempotency key of 16 to 32 `[A-Za-z0-9_-]` characters (19.5). */
+const idempotencyKeyArbitrary: fc.Arbitrary<string> = fc
+  .array(fc.constantFrom('a', 'B', '0', '9', '_', '-'), { minLength: 16, maxLength: 32 })
+  .map((chars) => chars.join(''));
+
+/** An ARN-shaped string within MAX_CORPUS_STRING. */
+const arnArbitrary: fc.Arbitrary<string> = fc
+  .array(fc.constantFrom('a', 'b', 'c', '0', '1', ':', '/', '-'), {
+    minLength: 1,
+    maxLength: MAX_CORPUS_STRING,
+  })
+  .map((chars) => `arn:${chars.join('')}`);
+
+/** A `sumoVersion` matching `^[0-9]+\.[0-9]+\.[0-9]+` within the length bound. */
+export const sumoVersionArbitrary: fc.Arbitrary<string> = fc
+  .tuple(
+    fc.integer({ min: 1, max: 9 }),
+    fc.integer({ min: 0, max: 30 }),
+    fc.integer({ min: 0, max: 9 }),
+  )
+  .map(([a, b, c]) => `${String(a)}.${String(b)}.${String(c)}`);
+
+/** A seed in [0, MAX_SEED]. */
+const seedArbitrary: fc.Arbitrary<number> = fc.integer({ min: 0, max: 2_147_483_647 });
+
+/** A run duration in [60, 7200]. */
+const durationSecondsArbitrary: fc.Arbitrary<number> = fc.integer({ min: 60, max: 7_200 });
+
+/** A `Run.failure` (10.5): a category, an ErrorEnvelope code and a bounded message. */
+const runFailureArbitrary = fc.record({
+  category: fc.constantFrom(...FAILURE_CATEGORIES),
+  code: fc.constantFrom(...ERROR_CODES),
+  message: fc
+    .array(fc.constantFrom('a', 'b', 'c', ' ', '1'), { minLength: 0, maxLength: MAX_CORPUS_STRING })
+    .map((chars) => chars.join('')),
+});
+
+/**
+ * `Run` documents (10.1) obeying RF-07. A SUCCEEDED run carries a
+ * `resultManifestS3Key` and a `runFingerprint` and no `failure`; a FAILED run
+ * carries a `failure` and no manifest key; any other status carries none of them.
+ */
+export const runArbitrary = fc
+  .tuple(
+    fc.record({
+      schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.Run),
+      runId: runIdArbitrary,
+      projectId: projectIdArbitrary,
+      scenarioId: scenarioIdArbitrary,
+      scenarioVersionId: versionIdArbitrary,
+      networkRevisionId: networkRevisionIdArbitrary,
+      demandRevisionId: demandRevisionIdArbitrary,
+      seed: seedArbitrary,
+      durationSeconds: durationSecondsArbitrary,
+      idempotencyKey: idempotencyKeyArbitrary,
+      correlationId: uuidArbitrary,
+      createdBy: uuidArbitrary,
+      createdAt: utcTimestampArbitrary,
+      updatedAt: utcTimestampArbitrary,
+    }),
+    fc.constantFrom(
+      'CREATED',
+      'VALIDATING',
+      'QUEUED',
+      'PREPARING',
+      'RUNNING',
+      'FINALIZING',
+      'SUCCEEDED',
+      'FAILED',
+      'CANCELLED',
+    ),
+    sha256ChecksumArbitrary,
+    runFailureArbitrary,
+    fc.option(arnArbitrary, { nil: undefined }),
+    fc.option(arnArbitrary, { nil: undefined }),
+  )
+  .map(([base, status, fingerprint, failure, executionArn, ecsTaskArn]) => {
+    const optional: Record<string, unknown> = {};
+    if (executionArn !== undefined) optional['executionArn'] = executionArn;
+    if (ecsTaskArn !== undefined) optional['ecsTaskArn'] = ecsTaskArn;
+    const common = { ...base, status, ...optional };
+    if (status === 'SUCCEEDED') {
+      return {
+        ...common,
+        resultManifestS3Key: `projects/${base.projectId}/runs/${base.runId}/result-manifest.json`,
+        runFingerprint: fingerprint,
+      };
+    }
+    if (status === 'FAILED') return { ...common, failure };
+    return common;
+  });
+
+/** `CreateRunRequest` bodies (1.8): the version to run plus optional seed/duration. */
+export const createRunRequestArbitrary = fc.record(
+  {
+    projectId: projectIdArbitrary,
+    scenarioId: scenarioIdArbitrary,
+    scenarioVersionId: versionIdArbitrary,
+    seed: seedArbitrary,
+    durationSeconds: durationSecondsArbitrary,
+  },
+  { requiredKeys: ['projectId', 'scenarioId', 'scenarioVersionId'] },
+);
+
+/**
+ * `ResultManifest` documents (10.7) obeying RF-08. A SUCCEEDED manifest carries a
+ * `metricsKey`, at least one unique trajectory key, and an `artifactChecksums`
+ * entry for the metrics key and each trajectory key; a FAILED or CANCELLED
+ * manifest carries no required keys beyond the base shape. `labels` always holds
+ * both data labels.
+ */
+export const resultManifestArbitrary = fc
+  .tuple(
+    fc.record({
+      schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.ResultManifest),
+      runId: runIdArbitrary,
+      sumoVersion: sumoVersionArbitrary,
+      scenarioVersionId: versionIdArbitrary,
+      networkRevisionId: networkRevisionIdArbitrary,
+      demandRevisionId: demandRevisionIdArbitrary,
+      seed: seedArbitrary,
+      durationSeconds: durationSecondsArbitrary,
+      runFingerprint: sha256ChecksumArbitrary,
+      correlationId: uuidArbitrary,
+    }),
+    fc.constantFrom('SUCCEEDED', 'FAILED', 'CANCELLED'),
+    fc.integer({ min: 1, max: MAX_CORPUS_ARRAY }),
+  )
+  .map(([base, status, keyCount]) => {
+    const labels = [...DATA_LABELS];
+    if (status !== 'SUCCEEDED') {
+      return {
+        ...base,
+        status,
+        labels,
+        trajectoryKeys: [],
+        artifactChecksums: [],
+      };
+    }
+    const metricsKey = `projects/${base.runId}/metrics.json`;
+    const trajectoryKeys = Array.from(
+      { length: keyCount },
+      (_v, i) => `projects/${base.runId}/trajectory-${String(i)}.json`,
+    );
+    const checks = [metricsKey, ...trajectoryKeys].map((s3Key, i) => ({
+      s3Key,
+      checksum: `sha256:${'0'.repeat(63)}${String(i % 10)}`,
+    }));
+    return {
+      ...base,
+      status,
+      labels,
+      metricsKey,
+      trajectoryKeys,
+      artifactChecksums: checks,
+    };
+  });
+
+/** `RunMetrics` documents (10.11): one non-negative finite number per D-02 metric. */
+export const runMetricsArbitrary = fc
+  .tuple(
+    runIdArbitrary,
+    fc.array(fc.double({ min: 0, max: 1e6, noNaN: true, noDefaultInfinity: true }), {
+      minLength: D02_METRICS.length,
+      maxLength: D02_METRICS.length,
+    }),
+  )
+  .map(([runId, values]) => ({
+    schemaVersion: CURRENT_SCHEMA_VERSION.RunMetrics,
+    runId,
+    ...Object.fromEntries(D02_METRICS.map((metric, i) => [metric, values[i]])),
+  }));
+
+// --- RunEvent union and TelemetrySample (Requirement 11) -------------------
+
+/** A heading in [0, 360). */
+const headingArbitrary: fc.Arbitrary<number> = fc.double({
+  min: 0,
+  max: 359.999,
+  noNaN: true,
+  noDefaultInfinity: true,
+});
+
+/** A speed in [0, MAX_SPEED_MPS]. */
+const speedArbitrary: fc.Arbitrary<number> = fc.double({
+  min: 0,
+  max: 100,
+  noNaN: true,
+  noDefaultInfinity: true,
+});
+
+/** A `[lon, lat]` position inside the service region. */
+const positionArbitrary: fc.Arbitrary<[number, number]> = fc
+  .tuple(
+    fc.double({ min: -117.1, max: -116.6, noNaN: true }),
+    fc.double({ min: 32.3, max: 32.55, noNaN: true }),
+  )
+  .map(([lon, lat]) => [Math.round(lon * 1e5) / 1e5, Math.round(lat * 1e5) / 1e5]);
+
+/** A `TelemetrySample` (11.7): a sim time and up to MAX_CORPUS_ARRAY vehicles. */
+export const telemetrySampleArbitrary = fc.record({
+  simTimeSeconds: fc.double({ min: 0, max: 86_400, noNaN: true, noDefaultInfinity: true }),
+  vehicles: fc.array(
+    fc.record({
+      vehicleId: sumoIdArbitrary,
+      position: positionArbitrary,
+      speedMps: speedArbitrary,
+      headingDeg: headingArbitrary,
+    }),
+    { maxLength: MAX_CORPUS_ARRAY },
+  ),
+});
+
+/** The envelope fields of every `RunEvent` member (11.1, 11.2). */
+const runEventCommonArbitrary = fc.record({
+  schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.RunEvent),
+  eventId: eventIdArbitrary,
+  runId: runIdArbitrary,
+  sequence: fc.integer({ min: 0, max: 1_000_000 }),
+  occurredAt: utcTimestampArbitrary,
+  correlationId: uuidArbitrary,
+});
+
+/** A `run.progress` event (11.3). */
+export const runProgressEventArbitrary = fc
+  .tuple(
+    runEventCommonArbitrary,
+    fc.constantFrom(
+      'CREATED',
+      'VALIDATING',
+      'QUEUED',
+      'PREPARING',
+      'RUNNING',
+      'FINALIZING',
+      'SUCCEEDED',
+      'FAILED',
+      'CANCELLED',
+    ),
+    fc.integer({ min: 0, max: 100 }),
+    fc.option(fc.double({ min: 0, max: 86_400, noNaN: true, noDefaultInfinity: true }), {
+      nil: undefined,
+    }),
+  )
+  .map(([common, status, progressPercent, simTimeSeconds]) => {
+    const event = { ...common, type: 'run.progress' as const, status, progressPercent };
+    return simTimeSeconds === undefined ? event : { ...event, simTimeSeconds };
+  });
+
+/** A `run.stage` event (11.4) obeying RF-09: the pair is an allowed transition. */
+export const runStageEventArbitrary = fc
+  .tuple(runEventCommonArbitrary, fc.constantFrom(...RUN_TRANSITIONS))
+  .map(([common, [fromStatus, toStatus]]) => ({
+    ...common,
+    type: 'run.stage' as const,
+    fromStatus,
+    toStatus,
+  }));
+
+/** A `run.warning` event (11.5). */
+export const runWarningEventArbitrary = fc
+  .tuple(
+    runEventCommonArbitrary,
+    fc.array(fc.constantFrom('A', 'B', 'C', '_', '1'), { minLength: 1, maxLength: MAX_CORPUS_STRING }),
+    fc.array(fc.constantFrom('a', 'b', ' ', '1'), { minLength: 0, maxLength: MAX_CORPUS_STRING }),
+  )
+  .map(([common, code, message]) => ({
+    ...common,
+    type: 'run.warning' as const,
+    code: code.join(''),
+    message: message.join(''),
+  }));
+
+/** A `run.completed` event (11.6) obeying RF-09: manifest key iff SUCCEEDED, category iff FAILED. */
+export const runCompletedEventArbitrary = fc
+  .tuple(runEventCommonArbitrary, fc.constantFrom('SUCCEEDED', 'FAILED', 'CANCELLED'))
+  .map(([common, status]) => {
+    const event = { ...common, type: 'run.completed' as const, status };
+    if (status === 'SUCCEEDED') {
+      return { ...event, resultManifestS3Key: `projects/${common.runId}/result-manifest.json` };
+    }
+    if (status === 'FAILED') return { ...event, failureCategory: 'SUMO_ERROR' as const };
+    return event;
+  });
+
+/** A `run.telemetry` event (11.7). */
+export const runTelemetryEventArbitrary = fc
+  .tuple(runEventCommonArbitrary, telemetrySampleArbitrary)
+  .map(([common, sample]) => ({ ...common, type: 'run.telemetry' as const, sample }));
+
+/** Any of the five `RunEvent` members (11.1). */
+export const runEventArbitrary = fc.oneof(
+  runProgressEventArbitrary,
+  runStageEventArbitrary,
+  runWarningEventArbitrary,
+  runCompletedEventArbitrary,
+  runTelemetryEventArbitrary,
+);
+
+// --- TrajectoryChunk (Requirement 12) --------------------------------------
+
+/** An open `vehicleType` matching `^[a-z][a-z0-9_]{0,31}$`, often absent from RENDERED_VEHICLE_TYPES. */
+export const vehicleTypeArbitrary: fc.Arbitrary<string> = fc
+  .stringMatching(/^[a-z][a-z0-9_]{0,15}$/);
+
+/**
+ * A `TrajectoryChunk` (12.1) obeying RF-10: `start < end`, every frame time
+ * within `[start, end]`, frame times strictly increasing per vehicle, unique
+ * `vehicleId`, and a total frame count within the corpus caps.
+ */
+export const trajectoryChunkArbitrary = fc
+  .tuple(
+    fc.record({
+      schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.TrajectoryChunk),
+      runId: runIdArbitrary,
+      chunkIndex: fc.integer({ min: 1, max: 9_999 }),
+      start: fc.integer({ min: 0, max: 40_000 }),
+      span: fc.integer({ min: 1, max: 3_600 }),
+      sampleIntervalSeconds: fc.double({ min: 0.1, max: 60, noNaN: true, noDefaultInfinity: true }),
+    }),
+    fc.array(
+      fc.record({
+        vehicleType: vehicleTypeArbitrary,
+        frameCount: fc.integer({ min: 0, max: MAX_CORPUS_ARRAY }),
+        position: positionArbitrary,
+        speedMps: speedArbitrary,
+        headingDeg: headingArbitrary,
+      }),
+      { maxLength: MAX_CORPUS_ARRAY },
+    ),
+  )
+  .map(([base, rawVehicles]) => {
+    const start = base.start;
+    const end = base.start + base.span;
+    const vehicles = rawVehicles.map((v, index) => {
+      // Strictly increasing times within [start, end]: spread the frames across
+      // the window by index, capped so the last frame stays within the window.
+      const frames = Array.from({ length: v.frameCount }, (_f, f) => {
+        const time = Math.min(start + f + 1, end);
+        return [time, v.position[0], v.position[1], v.speedMps, v.headingDeg] as [
+          number,
+          number,
+          number,
+          number,
+          number,
+        ];
+      }).filter((frame, f, all) => f === 0 || frame[0] > (all[f - 1]?.[0] ?? -1));
+      return { vehicleId: `v${String(index)}-x`, vehicleType: v.vehicleType, frames };
+    });
+    return {
+      schemaVersion: base.schemaVersion,
+      runId: base.runId,
+      chunkIndex: base.chunkIndex,
+      startSimTimeSeconds: start,
+      endSimTimeSeconds: end,
+      sampleIntervalSeconds: Math.round(base.sampleIntervalSeconds * 100) / 100,
+      vehicles,
+    };
+  });

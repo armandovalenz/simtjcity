@@ -1,0 +1,1 @@
+{ "code": "VALIDATION_ERROR", "paths": ["/resultManifestS3Key"], "fieldCodes": { "/resultManifestS3Key": "INVARIANT_VIOLATED" }, "criteria": ["11.6"], "refinements": ["RF-09"] }

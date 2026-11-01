@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1.0.0",
+  "eventId": "ev-004",
+  "runId": "run-zonario01",
+  "sequence": 8,
+  "type": "run.completed",
+  "occurredAt": "2026-11-01T09:10:00Z",
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "status": "SUCCEEDED",
+  "resultManifestS3Key": "projects/prj-tijuana/runs/run-zonario01/result-manifest.json"
+}

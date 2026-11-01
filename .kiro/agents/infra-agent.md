@@ -12,15 +12,12 @@ permissions:
     - capability: fs_write
       effect: deny
     - capability: shell
-      match: ["pnpm *", "npx cdk *", "cdk *", "uv *", "git *", "node *"]
-      effect: allow
+      match: ["rm *-rf*", "rm *-fr*", "git commit*", "git push*", "*cdk deploy*"]
+      effect: deny
     - capability: shell
-      effect: ask
-    - capability: mcp
-      match: ["awslabs.aws-iac-mcp-server", "awslabs.aws-documentation-mcp-server", "awslabs.cloudwatch-mcp-server", "awslabs.cloudtrail-mcp-server", "awslabs.aws-pricing-mcp-server", "awslabs.billing-cost-management-mcp-server"]
       effect: allow
     - capability: mcp
-      effect: ask
+      effect: allow
 resources:
   - "file://.kiro/steering/**/*.md"
   - "file://docs/ARCHITECTURE_V2.md"

@@ -1,6 +1,6 @@
 # SimTJ City — spec task execution progress
 
-_Last updated 2026-11-01 after `data-contracts` groups 6–9. Source of truth: the
+_Last updated 2026-11-01 after `data-contracts` group 10. Source of truth: the
 checkbox markers in `.kiro/specs/<spec>/tasks.md` and the DAG task tool. Leaf
 counts for `data-contracts` come from the task tool (authoritative); other specs
 are counted from their `tasks.md` sub-task checkboxes._
@@ -8,10 +8,10 @@ are counted from their `tasks.md` sub-task checkboxes._
 ## Summary
 
 - **Specs:** 14 total — 1 complete, 1 in progress, 12 not started
-- **Leaf tasks:** 83 of 1394 complete (6%), rest not started
-- **Overall:** `█░░░░░░░░░░░░░░░░░░░` 6%
+- **Leaf tasks:** 93 of 1394 complete (7%), rest not started
+- **Overall:** `█░░░░░░░░░░░░░░░░░░░` 7%
 - **Wave 0:** `repo-scaffold` complete, gate G0 passed.
-- **Wave 1:** `data-contracts` 45% through (62/139), 9 of 19 sections done;
+- **Wave 1:** `data-contracts` 52% through (72/139), 10 of 19 sections done;
   `infrastructure-security` not yet started (depends on contracts merging first).
 
 ## Progress by spec
@@ -21,7 +21,7 @@ Ordered most to least complete. "Tasks" counts leaf (sub) tasks; section headers
 | Spec | Status | Done | Remaining | Total | % | |
 |---|---|--:|--:|--:|--:|---|
 | `repo-scaffold` | Complete | 21 | 0 | 21 | 100% | `████████████` |
-| `data-contracts` | In progress | 62 | 77 | 139 | 45% | `█████░░░░░░░` |
+| `data-contracts` | In progress | 72 | 67 | 139 | 52% | `██████░░░░░░` |
 | `2d-editor` | Not started | 0 | 145 | 145 | 0% | `░░░░░░░░░░░░` |
 | `integrated-e2e` | Not started | 0 | 127 | 127 | 0% | `░░░░░░░░░░░░` |
 | `web-shell-auth` | Not started | 0 | 113 | 113 | 0% | `░░░░░░░░░░░░` |
@@ -34,7 +34,7 @@ Ordered most to least complete. "Tasks" counts leaf (sub) tasks; section headers
 | `3d-playback` | Not started | 0 | 88 | 88 | 0% | `░░░░░░░░░░░░` |
 | `realtime-mqtt` | Not started | 0 | 73 | 73 | 0% | `░░░░░░░░░░░░` |
 | `synthetic-demand` | Not started | 0 | 66 | 66 | 0% | `░░░░░░░░░░░░` |
-| **Total** | | **83** | **1311** | **1394** | **6%** | `█░░░░░░░░░░░` |
+| **Total** | | **93** | **1301** | **1394** | **7%** | `█░░░░░░░░░░░` |
 
 ## Detail — specs with activity
 
@@ -42,10 +42,11 @@ Ordered most to least complete. "Tasks" counts leaf (sub) tasks; section headers
 
 All 10 sections complete; gate G0 passed (clean-clone run, breakage checks, evidence).
 
-### `data-contracts` — 45% (62/139 leaf tasks)
+### `data-contracts` — 52% (72/139 leaf tasks)
 
-Sections 1–9 complete; 10–19 remaining. Latest contracts suite: 766 TS + 967
-Python tests passing; `build`, `check:generated`, `typecheck`, `lint`, `ruff` all clean.
+Sections 1–10 complete; 11–19 remaining. Latest contracts suite: 884 TS + 1109
+Python tests passing; `build` (idempotent), `check:generated`, `typecheck`,
+`lint`, `ruff` all clean on the owned paths.
 
 | # | Section | Status |
 |---|---|---|
@@ -59,7 +60,7 @@ Python tests passing; `build`, `check:generated`, `typecheck`, `lint`, `ruff` al
 | 7 | Project, study area and network manifests | ✅ done |
 | 8 | Zones and demand (Requirement 24) | ✅ done |
 | 9 | Scenario, patch set, version and reference checker | ✅ done |
-| 10 | Run, results, events and trajectories (Req 10, 11, 12) | ⬜ not started |
+| 10 | Run, results, events and trajectories (Req 10, 11, 12) | ✅ done |
 | 11 | Comparison and AI (Req 5, 13, 14, 15) | ⬜ not started |
 | 12 | Project deletion record and evaluation report list (Req 26, 27) | ⬜ not started |
 | 13 | Key builders and run fingerprint (Req 21, 22, 24.42–24.44, 26.14–26.17) | ⬜ not started |
@@ -70,13 +71,19 @@ Python tests passing; `build`, `check:generated`, `typecheck`, `lint`, `ruff` al
 | 18 | Gate G1 evidence | ⬜ not started |
 | 19 | Gate G1 checkpoint | ⬜ not started |
 
-**Correctness Properties proven so far:** 8, 9, 14, 23, 29, 30, 32, 33, 34, 35,
-37, 42, 43, 44, 45, 57, 58 (TS + Python, 100-run budget, deterministic CI seed).
+**Correctness Properties proven so far:** 6, 7, 8, 9, 14, 18, 19, 20, 21, 23,
+29, 30, 32, 33, 34, 35, 37, 42, 43, 44, 45, 57, 58 (TS + Python, 100-run budget,
+deterministic CI seed).
 
 **Decisions recorded this run:** DC-21 (String_Length = Unicode code points,
 decision 1A as corrected), DC-22 (datamodel-code-generator config + tuple
 before-validator + short-tuple path mapping), DC-23 (recipe fixtures over 256 KiB),
 DC-24 (Well_Formed_String; lone surrogates rejected in both languages).
+
+**DC-3 MQTT payload evidence (section 10.4):** measured bytes for max-size
+`RunEvent` members against the 65,536-byte limit — `run.progress` 268,
+`run.stage` 248, `run.warning` 790, `run.completed` 1275, `run.telemetry` 45,257.
+The 200-vehicle telemetry cap keeps the largest member near 45 KB, under the limit.
 
 **Bugs found by property tests and fixed:** tuple-element path parity (TS vs
 Python), refinement-loc parity for absent-field couplings (RF-22), spurious

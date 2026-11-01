@@ -1,0 +1,1 @@
+{ "code": "VALIDATION_ERROR", "paths": ["/vehicles/0/vehicleType"], "fieldCodes": { "/vehicles/0/vehicleType": "INVALID_FORMAT" }, "criteria": ["12.8"], "refinements": [] }

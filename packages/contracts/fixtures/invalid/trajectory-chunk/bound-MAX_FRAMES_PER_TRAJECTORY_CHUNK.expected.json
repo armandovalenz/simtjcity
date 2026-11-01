@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/vehicles/0/frames"
+  ],
+  "fieldCodes": {
+    "/vehicles/0/frames": "TOO_MANY_ITEMS"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

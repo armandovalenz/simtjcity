@@ -48,7 +48,7 @@ export interface BoundFixtureRecipe extends RecipeInput {
   readonly contract: string;
   readonly bound: {
     readonly constant: string;
-    readonly keyword: 'maxLength' | 'maxItems' | 'maximum';
+    readonly keyword: 'maxLength' | 'maxItems' | 'maximum' | 'exclusiveMaximum';
     readonly value: number;
   };
   readonly sha256: string;

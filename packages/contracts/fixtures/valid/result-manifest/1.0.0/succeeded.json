@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "runId": "run-zonario01",
+  "status": "SUCCEEDED",
+  "sumoVersion": "1.20.0",
+  "scenarioVersionId": "v000002",
+  "networkRevisionId": "net-zonario01",
+  "demandRevisionId": "demand-rush01",
+  "seed": 42,
+  "durationSeconds": 600,
+  "runFingerprint": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "labels": ["SIMULATED", "SYNTHETIC_DEMAND"],
+  "metricsKey": "projects/prj-tijuana/runs/run-zonario01/metrics.json",
+  "trajectoryKeys": [
+    "projects/prj-tijuana/runs/run-zonario01/trajectory-0.json",
+    "projects/prj-tijuana/runs/run-zonario01/trajectory-1.json"
+  ],
+  "artifactChecksums": [
+    { "s3Key": "projects/prj-tijuana/runs/run-zonario01/summary.json", "checksum": "sha256:4444444444444444444444444444444444444444444444444444444444444444" },
+    { "s3Key": "projects/prj-tijuana/runs/run-zonario01/metrics.json", "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111" },
+    { "s3Key": "projects/prj-tijuana/runs/run-zonario01/trajectory-0.json", "checksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222" },
+    { "s3Key": "projects/prj-tijuana/runs/run-zonario01/trajectory-1.json", "checksum": "sha256:3333333333333333333333333333333333333333333333333333333333333333" }
+  ]
+}

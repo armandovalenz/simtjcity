@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1.0.0",
+  "eventId": "ev-003",
+  "runId": "run-zonario01",
+  "sequence": 7,
+  "type": "run.warning",
+  "occurredAt": "2026-11-01T09:02:10Z",
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "code": "SLOW_STEP",
+  "message": "A simulation step took longer than expected."
+}

@@ -78,7 +78,40 @@ export function boundedInt(min: TypeFloor | BoundName, max: BoundName): z.ZodInt
   return z.int().min(resolveMin(min)).max(BOUNDS[max]).meta(boundMeta(max));
 }
 
+/**
+ * A safe integer at least `min` and at most `Number.MAX_SAFE_INTEGER`, the
+ * implicit ceiling Zod `z.int()` already emits. No `x-simtj-bound` is attached:
+ * the generated `maximum` is the implicit safe-integer range that the bound
+ * check accepts without a named constant (20.2). Used for `sequence`, whose
+ * Contract_Constant `MAX_EVENT_SEQUENCE` is `MAX_SAFE_INTEGER`, and any other
+ * non-negative counter bounded only by the safe-integer range.
+ */
+export function boundedSafeInt(min: TypeFloor | BoundName): z.ZodInt {
+  return z.int().min(resolveMin(min));
+}
+
 /** A finite number in `[min, BOUNDS[max]]`. Zod 4 numbers reject NaN and ±Infinity. */
 export function boundedNumber(min: TypeFloor | BoundName, max: BoundName): z.ZodNumber {
   return z.number().min(resolveMin(min)).max(BOUNDS[max]).meta(boundMeta(max));
+}
+
+/**
+ * A finite number in `[min, BOUNDS[max])`: the maximum is exclusive. The
+ * generated JSON Schema emits `exclusiveMaximum: BOUNDS[max]`, which the bound
+ * check accepts because the `x-simtj-bound` metadata names the constant (20.2).
+ * Used for `headingDeg`, a compass bearing in [0, 360).
+ */
+export function boundedNumberExclusiveMax(min: TypeFloor | BoundName, max: BoundName): z.ZodNumber {
+  return z.number().min(resolveMin(min)).lt(BOUNDS[max]).meta(boundMeta(max));
+}
+
+/**
+ * A finite number in `(0, BOUNDS[max]]`: the minimum 0 is exclusive. The
+ * generated JSON Schema emits `exclusiveMinimum: 0` and `maximum: BOUNDS[max]`;
+ * only the maximum carries an `x-simtj-bound`, which is all 20.2 requires (it
+ * applies to maxima, not to a literal exclusive floor of 0). Used for
+ * `sampleIntervalSeconds`, which is positive and at most MAX_SAMPLE_INTERVAL_SECONDS.
+ */
+export function boundedPositiveNumber(max: BoundName): z.ZodNumber {
+  return z.number().gt(0).max(BOUNDS[max]).meta(boundMeta(max));
 }

@@ -821,4 +821,279 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         },
       },
     ],
+    // --- Run, results, events, trajectories (Requirements 10, 11, 12) ------
+    // A FAILED Run, so `failure` is present (RF-07) and its `message` bound is
+    // reached. The optional `executionArn`, `ecsTaskArn`, `resultManifestS3Key`
+    // and `runFingerprint` are present too — RF-07 forbids none of them on a
+    // FAILED run — so the generator reaches MAX_ARN_LENGTH and MAX_S3_KEY_LENGTH.
+    // Growing any one bounded field fires the base max/length failure, which
+    // suppresses the object refinement, so the bound is the only defect.
+    // schemaVersion ends in a non-zero digit so padding keeps the reader pattern
+    // matching.
+    Run: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          runId: 'run-001',
+          projectId: 'prj-001',
+          scenarioId: 'scn-001',
+          scenarioVersionId: 'v000002',
+          networkRevisionId: 'net-001',
+          demandRevisionId: 'demand-001',
+          seed: 42,
+          durationSeconds: 600,
+          status: 'FAILED',
+          idempotencyKey: 'idem-0123456789abcdef',
+          correlationId: CORRELATION_ID,
+          createdBy: USER_SUB,
+          createdAt: ADDED_AT,
+          updatedAt: ADDED_AT,
+          executionArn: 'arn:aws:states:us-west-2:111122223333:execution:sim:run-001',
+          ecsTaskArn: 'arn:aws:ecs:us-west-2:111122223333:task/cluster/abc123',
+          resultManifestS3Key: 'projects/prj-001/runs/run-001/result-manifest.json',
+          runFingerprint: `sha256:${'0'.repeat(64)}`,
+          failure: {
+            category: 'SUMO_ERROR',
+            code: 'DEMAND_TOOL_FAILED',
+            message: 'The simulation failed.',
+          },
+        },
+      },
+    ],
+    // A CreateRunRequest with both optional fields present so seed/duration
+    // bounds are reachable; its only string bounds are the IDs.
+    CreateRunRequest: [
+      {
+        document: {
+          projectId: 'prj-001',
+          scenarioId: 'scn-001',
+          scenarioVersionId: 'v000002',
+          seed: 42,
+          durationSeconds: 600,
+        },
+      },
+    ],
+    // A SUCCEEDED ResultManifest (RF-08): `metricsKey` present, one trajectory
+    // key, and an `artifactChecksums` entry for the metrics key and the
+    // trajectory key; `labels` holds both data labels. Growing any one bounded
+    // field fires the base max/length failure, which suppresses the object
+    // refinement, so the bound stays the only defect. `trajectoryKeys` holds one
+    // key so the MAX_TRAJECTORY_KEYS array bound and the S3-key item bound are
+    // reached. The large MAX_TRAJECTORY_KEYS fixture is a recipe: the base
+    // `maxItems` on the grown `trajectoryKeys` array is the single defect, so the
+    // RF-08 refinement (which would otherwise flag the unchecksummed keys) is
+    // skipped. `distinct-ids` keeps the keys unique.
+    // A CANCELLED ResultManifest. For a non-SUCCEEDED status RF-08 checks only
+    // the data labels and trajectory-key uniqueness, not the metrics/trajectory/
+    // checksum coupling, so growing `metricsKey` or `trajectoryKeys` past a bound
+    // leaves the base max/length failure as the only defect. The seed still
+    // carries `metricsKey`, one `trajectoryKeys` entry and matching
+    // `artifactChecksums`, so the generator reaches MAX_S3_KEY_LENGTH,
+    // MAX_TRAJECTORY_KEYS and MAX_DATA_LABELS. `labels` holds both data labels so
+    // the label check passes. schemaVersion ends in a non-zero digit.
+    ResultManifest: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          runId: 'run-001',
+          status: 'CANCELLED',
+          sumoVersion: '1.20.0',
+          scenarioVersionId: 'v000002',
+          networkRevisionId: 'net-001',
+          demandRevisionId: 'demand-001',
+          seed: 42,
+          durationSeconds: 600,
+          runFingerprint: `sha256:${'0'.repeat(64)}`,
+          correlationId: CORRELATION_ID,
+          labels: ['SIMULATED', 'SYNTHETIC_DEMAND'],
+          metricsKey: 'projects/prj-001/runs/run-001/metrics.json',
+          trajectoryKeys: ['projects/prj-001/runs/run-001/trajectory-0.json'],
+          artifactChecksums: [
+            {
+              s3Key: 'projects/prj-001/runs/run-001/metrics.json',
+              checksum: `sha256:${'1'.repeat(64)}`,
+            },
+            {
+              s3Key: 'projects/prj-001/runs/run-001/trajectory-0.json',
+              checksum: `sha256:${'2'.repeat(64)}`,
+            },
+          ],
+        },
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/trajectoryKeys') {
+            return `projects/prj-001/runs/run-001/trajectory-${String(index)}.json`;
+          }
+          if (pointer === '/artifactChecksums') {
+            const base = template as Record<string, JsonValue>;
+            const s3Key = typeof base['s3Key'] === 'string' ? base['s3Key'] : '';
+            return { ...base, s3Key: `${s3Key}#${String(index)}` };
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+        // The large MAX_TRAJECTORY_KEYS fixture is committed as a recipe grown
+        // with distinct-ids so the keys stay unique (no DUPLICATE second defect);
+        // the base maxItems is the single defect.
+        growth: {
+          '/trajectoryKeys': {
+            rule: 'distinct-ids',
+            params: { idPointer: '', prefix: 'projects/prj-001/runs/run-001/trajectory-' },
+          },
+        },
+      },
+    ],
+    RunMetrics: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          runId: 'run-001',
+          meanTravelTimeSeconds: 120.5,
+          meanWaitingTimeSeconds: 30.25,
+          totalDelaySeconds: 500,
+          throughputVehicles: 1000,
+          meanStopCount: 2.5,
+        },
+      },
+    ],
+    // A `run.warning` RunEvent, so the generator reaches the `code` and `message`
+    // bounds of that member and the common envelope bounds. The bound schema walk
+    // collects each `x-simtj-bound` once across the union, so one member seed
+    // suffices. schemaVersion ends in a non-zero digit.
+    RunEvent: [
+      // run.warning: covers the `code` and `message` bounds of that member.
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          eventId: 'ev-001',
+          runId: 'run-001',
+          sequence: 1,
+          type: 'run.warning',
+          occurredAt: ADDED_AT,
+          correlationId: CORRELATION_ID,
+          code: 'SLOW_STEP',
+          message: 'The step was slow.',
+        },
+      },
+      // run.progress: covers MAX_PROGRESS_PERCENT and the optional simTimeSeconds
+      // (MAX_SIM_TIME_SECONDS).
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          eventId: 'ev-002',
+          runId: 'run-001',
+          sequence: 2,
+          type: 'run.progress',
+          occurredAt: ADDED_AT,
+          correlationId: CORRELATION_ID,
+          status: 'RUNNING',
+          progressPercent: 50,
+          simTimeSeconds: 120,
+        },
+      },
+      // run.completed (SUCCEEDED): covers MAX_S3_KEY_LENGTH on resultManifestS3Key.
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          eventId: 'ev-003',
+          runId: 'run-001',
+          sequence: 3,
+          type: 'run.completed',
+          occurredAt: ADDED_AT,
+          correlationId: CORRELATION_ID,
+          status: 'SUCCEEDED',
+          resultManifestS3Key: 'projects/prj-001/runs/run-001/result-manifest.json',
+        },
+      },
+      // run.telemetry: one vehicle so the telemetry SumoId, speed, heading and
+      // position bounds and MAX_TELEMETRY_VEHICLES are reached. Grown vehicles get
+      // a distinct vehicleId so no duplicate is a second defect.
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          eventId: 'ev-004',
+          runId: 'run-001',
+          sequence: 4,
+          type: 'run.telemetry',
+          occurredAt: ADDED_AT,
+          correlationId: CORRELATION_ID,
+          sample: {
+            simTimeSeconds: 120,
+            vehicles: [
+              { vehicleId: 'veh1', position: [-117.0, 32.5], speedMps: 12.5, headingDeg: 90 },
+            ],
+          },
+        },
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/sample/vehicles') {
+            const base = template as Record<string, JsonValue>;
+            return { ...base, vehicleId: `veh${String(index)}` };
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+      },
+    ],
+    // A TelemetrySample: `vehicles` holds one vehicle so the SumoId and numeric
+    // item bounds and the MAX_TELEMETRY_VEHICLES array bound are reached; grown
+    // vehicles get a distinct vehicleId.
+    TelemetrySample: [
+      {
+        document: {
+          simTimeSeconds: 120,
+          vehicles: [
+            { vehicleId: 'veh1', position: [-117.0, 32.5], speedMps: 12.5, headingDeg: 90 },
+          ],
+        },
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/vehicles') {
+            const base = template as Record<string, JsonValue>;
+            return { ...base, vehicleId: `veh${String(index)}` };
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+      },
+    ],
+    // A TrajectoryChunk. The window is [0, 3600]. One vehicle holds one frame so
+    // the per-frame numeric bounds and the MAX_FRAMES_PER_TRAJECTORY_CHUNK frames
+    // bound are reached, and the vehicle list reaches
+    // MAX_VEHICLES_PER_TRAJECTORY_CHUNK. The large frames fixture is committed as
+    // a recipe grown with `append-frames` at a 0.001s step, so 200,001
+    // strictly-increasing frames stay within the window (RF-10 holds; the base
+    // maxItems on the frames array is the single defect). The large vehicles
+    // fixture grows with `distinct-ids` on `/vehicleId` so RF-10 uniqueness is
+    // not a second defect.
+    TrajectoryChunk: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          runId: 'run-001',
+          chunkIndex: 1,
+          startSimTimeSeconds: 0,
+          endSimTimeSeconds: 3600,
+          sampleIntervalSeconds: 1,
+          vehicles: [
+            {
+              vehicleId: 'veh1',
+              vehicleType: 'passenger',
+              frames: [[0, -117.0, 32.5, 12.5, 90]],
+            },
+          ],
+        },
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/vehicles') {
+            const base = template as Record<string, JsonValue>;
+            return { ...base, vehicleId: `veh${String(index)}` };
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+        growth: {
+          '/vehicles': {
+            rule: 'distinct-ids',
+            params: { idPointer: '/vehicleId', prefix: 'veh' },
+          },
+          '/vehicles/0/frames': {
+            rule: 'append-frames',
+            params: { stepSeconds: 0.001 },
+          },
+        },
+      },
+    ],
   });

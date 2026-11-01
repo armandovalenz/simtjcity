@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "1.0.1",
+  "runId": "run-001",
+  "status": "CANCELLED",
+  "sumoVersion": "1.20.0",
+  "scenarioVersionId": "v000002",
+  "networkRevisionId": "net-001",
+  "demandRevisionId": "demand-001",
+  "seed": 42,
+  "durationSeconds": 7201,
+  "runFingerprint": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "labels": [
+    "SIMULATED",
+    "SYNTHETIC_DEMAND"
+  ],
+  "metricsKey": "projects/prj-001/runs/run-001/metrics.json",
+  "trajectoryKeys": [
+    "projects/prj-001/runs/run-001/trajectory-0.json"
+  ],
+  "artifactChecksums": [
+    {
+      "s3Key": "projects/prj-001/runs/run-001/metrics.json",
+      "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+      "s3Key": "projects/prj-001/runs/run-001/trajectory-0.json",
+      "checksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+    }
+  ]
+}

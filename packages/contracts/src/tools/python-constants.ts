@@ -36,6 +36,8 @@ import {
   FIELD_ERROR_ENTRY_CODES,
   SCHEMA_ISSUE_CODES,
 } from '../errors/codes.js';
+import { D02_METRICS, METRIC_UNITS } from '../constants/metrics.js';
+import { FAILURE_CATEGORIES, RUN_STATUSES, RUN_TRANSITIONS } from '../run/lifecycle.js';
 import { ID_PATTERNS } from '../primitives/ids.js';
 import { CURRENT_SCHEMA_VERSION } from '../primitives/schema-version.js';
 import { AUTHZ_REASON_ERROR_CODE } from '../access/authorize.js';
@@ -90,6 +92,11 @@ export const PYTHON_CONSTANTS: readonly PythonConstant[] = Object.freeze([
   { name: 'PERMISSION_KIND', value: PERMISSION_KIND },
   { name: 'PERMISSION_MATRIX', value: PERMISSION_MATRIX },
   { name: 'AUTHZ_REASON_ERROR_CODE', value: AUTHZ_REASON_ERROR_CODE },
+  { name: 'D02_METRICS', value: D02_METRICS },
+  { name: 'METRIC_UNITS', value: METRIC_UNITS },
+  { name: 'RUN_STATUSES', value: RUN_STATUSES },
+  { name: 'RUN_TRANSITIONS', value: RUN_TRANSITIONS },
+  { name: 'FAILURE_CATEGORIES', value: FAILURE_CATEGORIES },
   { name: 'VEHICLE_CLASSES', value: VEHICLE_CLASSES },
   { name: 'VTYPE_DEFAULTS', value: VTYPE_DEFAULTS },
   { name: 'RENDERED_VEHICLE_TYPES', value: RENDERED_VEHICLE_TYPES },

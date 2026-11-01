@@ -12,15 +12,12 @@ permissions:
     - capability: fs_write
       effect: deny
     - capability: shell
-      match: ["pnpm *", "uv *", "git *", "node *"]
-      effect: allow
+      match: ["rm *-rf*", "rm *-fr*", "git commit*", "git push*", "*cdk deploy*"]
+      effect: deny
     - capability: shell
-      effect: ask
-    - capability: mcp
-      match: ["postman"]
       effect: allow
     - capability: mcp
-      effect: ask
+      effect: allow
 resources:
   - "file://.kiro/steering/**/*.md"
   - "file://docs/DATA_MODEL.md"

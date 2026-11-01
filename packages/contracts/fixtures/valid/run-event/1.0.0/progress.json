@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "1.0.0",
+  "eventId": "ev-001",
+  "runId": "run-zonario01",
+  "sequence": 5,
+  "type": "run.progress",
+  "occurredAt": "2026-11-01T09:02:00Z",
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "status": "RUNNING",
+  "progressPercent": 40,
+  "simTimeSeconds": 1800.5
+}

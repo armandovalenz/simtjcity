@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/vehicles/0/frames/0/1"
+  ],
+  "fieldCodes": {
+    "/vehicles/0/frames/0/1": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

@@ -8,6 +8,7 @@ export { canonicalJson, sha256Hex } from './canonical-json.js';
 
 export * from './constants/bounds.js';
 export * from './constants/labels.js';
+export * from './constants/metrics.js';
 export * from './constants/service-region.js';
 export * from './demand/vehicle-class.js';
 
@@ -34,6 +35,11 @@ export * from './scenario/operations.js';
 export * from './scenario/operation-target.js';
 export * from './scenario/patch-set.js';
 export * from './scenario/scenario-version.js';
+
+export * from './run/lifecycle.js';
+export * from './run/run.js';
+export * from './run/run-event.js';
+export * from './run/trajectory.js';
 
 export * from './registry.js';
 export { parseContract, type ContractOf, type ParseResult } from './validate.js';

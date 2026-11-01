@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "chunkIndex": {
+      "maximum": 9999,
+      "minimum": 1,
+      "type": "integer",
+      "x-simtj-bound": "MAX_TRAJECTORY_CHUNK_INDEX"
+    },
+    "endSimTimeSeconds": {
+      "maximum": 86400,
+      "minimum": 0,
+      "type": "number",
+      "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+    },
+    "runId": {
+      "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "sampleIntervalSeconds": {
+      "exclusiveMinimum": 0,
+      "maximum": 60,
+      "type": "number",
+      "x-simtj-bound": "MAX_SAMPLE_INTERVAL_SECONDS"
+    },
+    "schemaVersion": {
+      "maxLength": 32,
+      "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+      "type": "string",
+      "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+    },
+    "startSimTimeSeconds": {
+      "maximum": 86400,
+      "minimum": 0,
+      "type": "number",
+      "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+    },
+    "vehicles": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "frames": {
+            "items": {
+              "items": false,
+              "maxItems": 5,
+              "minItems": 5,
+              "prefixItems": [
+                {
+                  "maximum": 86400,
+                  "minimum": 0,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+                },
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_LONGITUDE"
+                },
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_LATITUDE"
+                },
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_SPEED_MPS"
+                },
+                {
+                  "exclusiveMaximum": 360,
+                  "minimum": 0,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_HEADING_DEGREES"
+                }
+              ],
+              "type": "array"
+            },
+            "maxItems": 200000,
+            "type": "array",
+            "x-simtj-bound": "MAX_FRAMES_PER_TRAJECTORY_CHUNK"
+          },
+          "vehicleId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "vehicleType": {
+            "maxLength": 32,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_]{0,31}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+          }
+        },
+        "required": [
+          "vehicleId",
+          "vehicleType",
+          "frames"
+        ],
+        "type": "object"
+      },
+      "maxItems": 20000,
+      "type": "array",
+      "x-simtj-bound": "MAX_VEHICLES_PER_TRAJECTORY_CHUNK"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "runId",
+    "chunkIndex",
+    "startSimTimeSeconds",
+    "endSimTimeSeconds",
+    "sampleIntervalSeconds",
+    "vehicles"
+  ],
+  "type": "object"
+}

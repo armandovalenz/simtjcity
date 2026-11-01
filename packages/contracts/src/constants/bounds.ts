@@ -28,6 +28,10 @@ export const MAX_FRAMES_PER_TRAJECTORY_CHUNK = 200_000; // †
 export const MAX_TRAJECTORY_KEYS = 9_999;
 export const MAX_TRAJECTORY_CHUNK_INDEX = 9_999;
 export const MAX_METADATA_ITEM_BYTES = 32_768;
+// The data-label list of a ResultManifest / ComparisonResult holds the two
+// DataLabel values and no duplicate (10.10, RF-08), so it caps at 2. Named so the
+// `maxItems: 2` on `labels` carries an `x-simtj-bound` (20.2).
+export const MAX_DATA_LABELS = 2;
 
 export const MAX_ZONES = 40;
 export const MAX_EDGES_PER_ZONE = 2_000; // †
@@ -88,8 +92,17 @@ export const MAX_INDEX_TRANSIT_ROUTES = 1_000;
 export const MAX_VEHICLES_PER_TRAJECTORY_CHUNK = 20_000;
 export const MAX_SIM_TIME_SECONDS = 86_400;
 export const MAX_SPEED_MPS = 100;
+// Heading in degrees is in [0, 360): the exclusive ceiling of a compass bearing
+// (11.7, 12.2). Named so the `exclusiveMaximum: 360` on `headingDeg` carries an
+// `x-simtj-bound`, as 20.2 requires of every maximum; it is a value ceiling like
+// MAX_LONGITUDE, not a size limit.
+export const MAX_HEADING_DEGREES = 360;
 export const MAX_SAMPLE_INTERVAL_SECONDS = 60;
 export const MAX_EVENT_SEQUENCE = Number.MAX_SAFE_INTEGER; // 9,007,199,254,740,991
+// A run progress percentage is in [0, 100] (11.3). Named so the `maximum: 100`
+// on `progressPercent` carries an `x-simtj-bound` (20.2); a value ceiling, not a
+// size limit.
+export const MAX_PROGRESS_PERCENT = 100;
 export const MAX_TRIP_COUNT = 10_000_000;
 export const MAX_ARTIFACT_BYTES = 5_497_558_138_880; // 5 TiB, S3 object limit
 export const MAX_METRIC_VALUE = 1e12;
@@ -147,6 +160,7 @@ export const BOUNDS = Object.freeze({
   MAX_TRAJECTORY_KEYS,
   MAX_TRAJECTORY_CHUNK_INDEX,
   MAX_METADATA_ITEM_BYTES,
+  MAX_DATA_LABELS,
   MAX_ZONES,
   MAX_EDGES_PER_ZONE,
   MAX_TRAFFIC_INPUTS,
@@ -192,8 +206,10 @@ export const BOUNDS = Object.freeze({
   MAX_VEHICLES_PER_TRAJECTORY_CHUNK,
   MAX_SIM_TIME_SECONDS,
   MAX_SPEED_MPS,
+  MAX_HEADING_DEGREES,
   MAX_SAMPLE_INTERVAL_SECONDS,
   MAX_EVENT_SEQUENCE,
+  MAX_PROGRESS_PERCENT,
   MAX_TRIP_COUNT,
   MAX_ARTIFACT_BYTES,
   MAX_METRIC_VALUE,

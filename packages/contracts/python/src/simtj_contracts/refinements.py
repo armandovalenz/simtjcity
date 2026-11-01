@@ -16,7 +16,9 @@ from dataclasses import dataclass
 from simtj_contracts._generated.constants import (
     ERROR_CODE_TABLE,
     MAX_EMAIL_LOCAL_PART_LENGTH,
+    MAX_S3_KEY_LENGTH,
     MAX_SIM_TIME_SECONDS,
+    RUN_TRANSITIONS,
     SERVICE_REGION_BBOX_WGS84,
 )
 from simtj_contracts.operation_target import Operation, operation_target_key
@@ -616,4 +618,216 @@ def check_patch_set(operations: Sequence[Operation]) -> list[RefinementIssue]:
             )
         else:
             seen_targets.add(key)
+    return issues
+
+
+# --- Run, results, events, trajectories (Requirements 10, 11, 12) ----------
+
+_DATA_LABELS = ("SIMULATED", "SYNTHETIC_DEMAND")
+_RUN_TRANSITION_SET = frozenset(f"{a}\x00{b}" for a, b in RUN_TRANSITIONS)
+
+
+def is_allowed_transition(from_status: str, to_status: str) -> bool:
+    """True when ``from_status -> to_status`` is an allowed run transition (10.2).
+
+    The Python twin of TS ``isAllowedTransition``. A pair outside ``RUN_TRANSITIONS``,
+    including a self-transition and any edge out of a terminal state, is false.
+    """
+    return f"{from_status}\x00{to_status}" in _RUN_TRANSITION_SET
+
+
+def check_run(
+    status: str,
+    has_result_manifest_s3_key: bool,
+    has_run_fingerprint: bool,
+    has_failure: bool,
+) -> list[RefinementIssue]:
+    """RF-07 for ``Run`` (10.3, 10.4).
+
+    The Python twin of the TS ``RunSchema`` ``.superRefine``, in field order:
+
+    - when ``status`` is ``SUCCEEDED``: ``resultManifestS3Key`` present
+      (``/resultManifestS3Key``) and ``runFingerprint`` present (``/runFingerprint``);
+    - ``failure`` present exactly when ``status`` is ``FAILED`` (``/failure``).
+
+    Each mismatch is one ``INVARIANT_VIOLATED``.
+    """
+    issues: list[RefinementIssue] = []
+    if status == "SUCCEEDED":
+        if not has_result_manifest_s3_key:
+            issues.append(
+                RefinementIssue(path=("resultManifestS3Key",), field_code="INVARIANT_VIOLATED")
+            )
+        if not has_run_fingerprint:
+            issues.append(
+                RefinementIssue(path=("runFingerprint",), field_code="INVARIANT_VIOLATED")
+            )
+    if (status == "FAILED") != has_failure:
+        issues.append(RefinementIssue(path=("failure",), field_code="INVARIANT_VIOLATED"))
+    return issues
+
+
+def _valid_s3_key(key: str) -> bool:
+    return 1 <= len(key) <= MAX_S3_KEY_LENGTH
+
+
+def check_result_manifest(
+    status: str,
+    labels: Sequence[str],
+    trajectory_keys: Sequence[str],
+    metrics_key: str | None,
+    checksummed_keys: Sequence[str],
+) -> list[RefinementIssue]:
+    """RF-08 for ``ResultManifest`` (10.8, 10.10).
+
+    The Python twin of the TS ``ResultManifestSchema`` ``.superRefine``, in field order:
+
+    - ``labels`` contains both ``SIMULATED`` and ``SYNTHETIC_DEMAND`` (``/labels``);
+    - ``trajectoryKeys`` has no duplicate (``/trajectoryKeys/{k}`` of the second);
+    - when ``status`` is ``SUCCEEDED``: ``metricsKey`` present (``/metricsKey``),
+      ``trajectoryKeys`` non-empty (``TOO_FEW_ITEMS`` at ``/trajectoryKeys``), and one
+      ``artifactChecksums`` entry for the metrics key and each trajectory key
+      (``/artifactChecksums``).
+
+    The SUCCEEDED artifact-checksum check is guarded: it runs only when every required
+    key and every checksummed key is a valid-length S3 key, so a key that is itself over
+    its base bound is one base defect, not two (R-01), matching the TS guard.
+    """
+    issues: list[RefinementIssue] = []
+    label_set = set(labels)
+    if not all(label in label_set for label in _DATA_LABELS):
+        issues.append(RefinementIssue(path=("labels",), field_code="INVARIANT_VIOLATED"))
+
+    seen: set[str] = set()
+    for index, key in enumerate(trajectory_keys):
+        if key in seen:
+            issues.append(RefinementIssue(path=("trajectoryKeys", index), field_code="DUPLICATE"))
+        else:
+            seen.add(key)
+
+    if status != "SUCCEEDED":
+        return issues
+
+    if metrics_key is None:
+        issues.append(RefinementIssue(path=("metricsKey",), field_code="INVARIANT_VIOLATED"))
+    if len(trajectory_keys) == 0:
+        issues.append(RefinementIssue(path=("trajectoryKeys",), field_code="TOO_FEW_ITEMS"))
+
+    required = list(trajectory_keys)
+    if metrics_key is not None:
+        required.append(metrics_key)
+    keys_in_range = all(_valid_s3_key(k) for k in required) and all(
+        _valid_s3_key(k) for k in checksummed_keys
+    )
+    if keys_in_range:
+        checksummed = set(checksummed_keys)
+        if any(key not in checksummed for key in required):
+            issues.append(
+                RefinementIssue(path=("artifactChecksums",), field_code="INVARIANT_VIOLATED")
+            )
+    return issues
+
+
+def check_run_stage_event(from_status: str, to_status: str) -> list[RefinementIssue]:
+    """RF-09 for the ``run.stage`` event (11.4).
+
+    The Python twin of the TS ``RunStageEventSchema`` check: ``(fromStatus, toStatus)``
+    must be in ``RUN_TRANSITIONS``, else one ``INVARIANT_VIOLATED`` at ``/toStatus``.
+    """
+    if not is_allowed_transition(from_status, to_status):
+        return [RefinementIssue(path=("toStatus",), field_code="INVARIANT_VIOLATED")]
+    return []
+
+
+def check_run_completed_event(
+    status: str, has_result_manifest_s3_key: bool, has_failure_category: bool
+) -> list[RefinementIssue]:
+    """RF-09 for the ``run.completed`` event (11.6).
+
+    The Python twin of the TS ``RunCompletedEventSchema`` check, in field order:
+    ``resultManifestS3Key`` present exactly when ``status`` is ``SUCCEEDED``
+    (``/resultManifestS3Key``), and ``failureCategory`` present exactly when ``status``
+    is ``FAILED`` (``/failureCategory``).
+    """
+    issues: list[RefinementIssue] = []
+    if (status == "SUCCEEDED") != has_result_manifest_s3_key:
+        issues.append(
+            RefinementIssue(path=("resultManifestS3Key",), field_code="INVARIANT_VIOLATED")
+        )
+    if (status == "FAILED") != has_failure_category:
+        issues.append(RefinementIssue(path=("failureCategory",), field_code="INVARIANT_VIOLATED"))
+    return issues
+
+
+_MAX_SIM_TIME_SECONDS_TRAJ = MAX_SIM_TIME_SECONDS
+
+
+def _sim_time_in_range(n: float) -> bool:
+    return isinstance(n, int | float) and 0 <= n <= _MAX_SIM_TIME_SECONDS_TRAJ
+
+
+def check_trajectory_chunk(
+    start_sim_time_seconds: float,
+    end_sim_time_seconds: float,
+    vehicles: Sequence[tuple[str, Sequence[float]]],
+    max_frames: int,
+) -> list[RefinementIssue]:
+    """RF-10 for ``TrajectoryChunk`` (12.3, 12.4, 12.5).
+
+    The Python twin of the TS ``TrajectoryChunkSchema`` ``.superRefine``. ``vehicles`` is
+    the list of ``(vehicleId, frameTimes)`` in order, where ``frameTimes`` is each frame's
+    time (item 0). ``max_frames`` is ``MAX_FRAMES_PER_TRAJECTORY_CHUNK``. Checks in field
+    order:
+
+    - ``start < end`` (``/endSimTimeSeconds``), guarded so an out-of-range endpoint is one
+      base defect, not two (R-01);
+    - each frame time within ``[start, end]`` (``/vehicles/{v}/frames/{f}/0``), skipping a
+      frame whose time is out of its own numeric bound;
+    - frame times strictly increasing per vehicle (same path, the first offending frame);
+    - total frame count at most ``max_frames`` (``/vehicles``);
+    - ``vehicleId`` unique across the chunk (``/vehicles``).
+
+    Each per-vehicle track reports at most one in-range/monotonicity issue, so a single
+    defect maps to a single issue.
+    """
+    issues: list[RefinementIssue] = []
+    window_bounds_ok = _sim_time_in_range(start_sim_time_seconds) and _sim_time_in_range(
+        end_sim_time_seconds
+    )
+    window_ordered = window_bounds_ok and start_sim_time_seconds < end_sim_time_seconds
+    if window_bounds_ok and not window_ordered:
+        issues.append(RefinementIssue(path=("endSimTimeSeconds",), field_code="INVARIANT_VIOLATED"))
+
+    total_frames = 0
+    for v, (_vehicle_id, frame_times) in enumerate(vehicles):
+        total_frames += len(frame_times)
+        if not window_ordered:
+            continue
+        previous_time: float | None = None
+        for f, time in enumerate(frame_times):
+            if not _sim_time_in_range(time):
+                continue
+            if time < start_sim_time_seconds or time > end_sim_time_seconds:
+                issues.append(
+                    RefinementIssue(path=("vehicles", v, "frames", f, 0), field_code="OUT_OF_RANGE")
+                )
+                break
+            if previous_time is not None and time <= previous_time:
+                issues.append(
+                    RefinementIssue(
+                        path=("vehicles", v, "frames", f, 0), field_code="INVARIANT_VIOLATED"
+                    )
+                )
+                break
+            previous_time = time
+
+    if total_frames > max_frames:
+        issues.append(RefinementIssue(path=("vehicles",), field_code="TOO_MANY_ITEMS"))
+
+    seen: set[str] = set()
+    for vehicle_id, _frame_times in vehicles:
+        if vehicle_id in seen:
+            issues.append(RefinementIssue(path=("vehicles",), field_code="DUPLICATE"))
+            break
+        seen.add(vehicle_id)
     return issues

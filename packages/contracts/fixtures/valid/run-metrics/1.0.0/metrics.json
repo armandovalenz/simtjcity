@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "1.0.0",
+  "runId": "run-zonario01",
+  "meanTravelTimeSeconds": 185.4,
+  "meanWaitingTimeSeconds": 42.1,
+  "totalDelaySeconds": 12840,
+  "throughputVehicles": 3200,
+  "meanStopCount": 1.7
+}

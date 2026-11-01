@@ -31,6 +31,42 @@
     "7.4 Write property test for swapped coordinates": {
       "status": "passed",
       "lastRunTimestamp": 1793564229237
+    },
+    "8.5 Write property test for zone kind rules": {
+      "status": "passed",
+      "lastRunTimestamp": 1793568008902
+    },
+    "8.6 Write property test for `bus` rejection (TypeScript)": {
+      "status": "passed",
+      "lastRunTimestamp": 1793568037107
+    },
+    "8.7 Write property test for routability counts (TypeScript)": {
+      "status": "passed",
+      "lastRunTimestamp": 1793568197639
+    },
+    "9.6 Write property test for version and patch set consistency": {
+      "status": "passed",
+      "lastRunTimestamp": 1793570011441
+    },
+    "9.7 Write property test for operation target keys": {
+      "status": "passed",
+      "lastRunTimestamp": 1793570052625
+    },
+    "9.8 Write property test for candidate merge (TypeScript)": {
+      "status": "passed",
+      "lastRunTimestamp": 1793570110930
+    },
+    "9.5 Write property test for the Reference_Checker": {
+      "status": "passed",
+      "lastRunTimestamp": 1793570165112
+    },
+    "9.10 Write property test for merge idempotence": {
+      "status": "passed",
+      "lastRunTimestamp": 1793570346193
+    },
+    "9.9 Write property test for candidate merge (Python)": {
+      "status": "passed",
+      "lastRunTimestamp": 1793570349402
     }
   },
   "executionHistory": {
@@ -642,6 +678,11 @@
         "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793567432913
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793568232463
       }
     ],
     "8.6 Write property test for `bus` rejection (TypeScript)": [
@@ -654,6 +695,11 @@
         "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793567433855
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793568233410
       }
     ],
     "8.7 Write property test for routability counts (TypeScript)": [
@@ -666,6 +712,11 @@
         "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793567434714
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793568234811
       }
     ],
     "9.1 Add the operation and `PatchSet` Contracts with `operationTargetKey` and `mergeCandidateOperations`": [
@@ -673,6 +724,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793530422554
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793568247514
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793568878585
       }
     ],
     "9.2 Add the `Scenario`, `ScenarioVersion` and `CreateScenarioVersionRequest` Contracts": [
@@ -680,6 +741,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793530422555
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793568881409
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793569617575
       }
     ],
     "9.3 Implement the Reference_Checker in both languages": [
@@ -687,6 +758,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793530422556
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793569616130
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793569903960
       }
     ],
     "9.4 Write unit tests for the scenario helpers in both languages": [
@@ -694,6 +775,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793530422558
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793569904911
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793570202713
       }
     ],
     "9.5 Write property test for the Reference_Checker": [
@@ -701,6 +792,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793530422560
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793569907265
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793570203601
       }
     ],
     "9.6 Write property test for version and patch set consistency": [
@@ -708,6 +809,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793530422561
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793569906311
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793570205054
       }
     ],
     "9.7 Write property test for operation target keys": [
@@ -715,6 +826,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793530422562
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793569908657
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793570205996
       }
     ],
     "9.8 Write property test for candidate merge (TypeScript)": [
@@ -722,6 +843,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793530422564
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793569909317
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793570206903
       }
     ],
     "9.9 Write property test for candidate merge (Python)": [
@@ -729,6 +860,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793530422565
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793570213077
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793570382486
       }
     ],
     "9.10 Write property test for merge idempotence": [
@@ -736,6 +877,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793530422567
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793570214040
+      },
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793570383852
       }
     ],
     "10.1 Add the run lifecycle, `Run`, `CreateRunRequest`, `ResultManifest` and `RunMetrics` Contracts": [
@@ -1347,6 +1498,20 @@
         "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793564275500
+      }
+    ],
+    "8. Zones and demand (Requirement 24)": [
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793568234815
+      }
+    ],
+    "9. Scenario, patch set, version and reference checker (Requirements 3, 4, 7, 8, 25)": [
+      {
+        "executionId": "ae1b1fd6-a8b1-41e3-8262-e09f698d02ef",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793570383857
       }
     ]
   }

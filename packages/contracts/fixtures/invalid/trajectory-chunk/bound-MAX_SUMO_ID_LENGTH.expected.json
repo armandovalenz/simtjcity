@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/vehicles/0/vehicleId"
+  ],
+  "fieldCodes": {
+    "/vehicles/0/vehicleId": "TOO_LONG"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

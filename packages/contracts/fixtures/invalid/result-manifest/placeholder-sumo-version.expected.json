@@ -1,0 +1,1 @@
+{ "code": "VALIDATION_ERROR", "paths": ["/sumoVersion"], "fieldCodes": { "/sumoVersion": "INVALID_FORMAT" }, "criteria": ["10.9"], "refinements": [] }

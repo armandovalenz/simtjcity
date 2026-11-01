@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "1.0.0",
+  "runId": "run-zonario01",
+  "chunkIndex": 2,
+  "startSimTimeSeconds": 60,
+  "endSimTimeSeconds": 120,
+  "sampleIntervalSeconds": 0.5,
+  "vehicles": []
+}

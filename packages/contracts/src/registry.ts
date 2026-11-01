@@ -48,6 +48,14 @@ import {
   ScenarioSchema,
   ScenarioVersionSchema,
 } from './scenario/scenario-version.js';
+import {
+  CreateRunRequestSchema,
+  ResultManifestSchema,
+  RunMetricsSchema,
+  RunSchema,
+} from './run/run.js';
+import { RunEventSchema, TelemetrySampleSchema } from './run/run-event.js';
+import { TrajectoryChunkSchema } from './run/trajectory.js';
 import { CURRENT_SCHEMA_VERSION, type SemVer } from './primitives/schema-version.js';
 
 /**
@@ -218,6 +226,41 @@ export const CONTRACTS = Object.freeze({
     schema: CreateScenarioVersionRequestSchema,
     kind: 'request',
     currentVersion: null,
+  }),
+  Run: Object.freeze({
+    schema: RunSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.Run,
+  }),
+  CreateRunRequest: Object.freeze({
+    schema: CreateRunRequestSchema,
+    kind: 'request',
+    currentVersion: null,
+  }),
+  ResultManifest: Object.freeze({
+    schema: ResultManifestSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.ResultManifest,
+  }),
+  RunMetrics: Object.freeze({
+    schema: RunMetricsSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.RunMetrics,
+  }),
+  RunEvent: Object.freeze({
+    schema: RunEventSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.RunEvent,
+  }),
+  TelemetrySample: Object.freeze({
+    schema: TelemetrySampleSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  TrajectoryChunk: Object.freeze({
+    schema: TrajectoryChunkSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.TrajectoryChunk,
   }),
 } as const satisfies Record<string, ContractEntry>);
 

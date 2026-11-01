@@ -326,48 +326,48 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - **Property 45: Merging is idempotent and an empty candidate changes nothing**
     - **Validates: Requirements 25.7**
 
-- [ ] 10. Run, results, events and trajectories (Requirements 10, 11, 12)
-  - [~] 10.1 Add the run lifecycle, `Run`, `CreateRunRequest`, `ResultManifest` and `RunMetrics` Contracts
+- [x] 10. Run, results, events and trajectories (Requirements 10, 11, 12)
+  - [x] 10.1 Add the run lifecycle, `Run`, `CreateRunRequest`, `ResultManifest` and `RunMetrics` Contracts
     - `run/lifecycle.ts`: `RUN_STATUSES`, `RUN_TRANSITIONS`, `isAllowedTransition`, `FAILURE_CATEGORIES`.
     - Apply the contract-family checklist. `Run` with `createdBy` (DC-7) and RF-07; `ResultManifest` with the `sumoVersion` pattern and RF-08; `RunMetrics` with `D02_METRICS` and `METRIC_UNITS`.
     - _Requirements: 1.1, 1.8, 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10, 10.11_
 
-  - [~] 10.2 Add the `RunEvent` union and `TelemetrySample`
+  - [x] 10.2 Add the `RunEvent` union and `TelemetrySample`
     - Apply the contract-family checklist to the five `RunEvent` members (discriminated on `type`) and `TelemetrySample`, with RF-09. `isNewerEvent` in TS and `is_newer_event` in Python.
     - _Requirements: 1.1, 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.9_
 
-  - [~] 10.3 Add the `TrajectoryChunk` Contract
+  - [x] 10.3 Add the `TrajectoryChunk` Contract
     - Apply the contract-family checklist with the open `vehicleType` pattern and RF-10. Name fixture files `chunk-*.json`, because `.gitignore` blocks `**/trajectories-*.json`.
     - _Requirements: 1.1, 12.1, 12.2, 12.3, 12.4, 12.5, 12.7, 12.8_
 
-  - [~] 10.4 Write size and lifecycle example tests
+  - [x] 10.4 Write size and lifecycle example tests
     - Maximum-size `Project`, `StudyArea`, `Scenario`, `ScenarioVersion` and `Run` each serialize to at most `MAX_METADATA_ITEM_BYTES`.
     - Maximum-size documents of each `RunEvent` member serialize to at most `MAX_MQTT_PAYLOAD_BYTES`; the test prints the measured byte counts as DC-3 evidence.
     - `RUN_TRANSITIONS` equals the expected list.
     - _Requirements: 1.9, 10.2, 11.8_
 
-  - [~] 10.5 Write property test for status-coupled fields
+  - [x] 10.5 Write property test for status-coupled fields
     - **Property 18: Status-coupled fields**
     - **Validates: Requirements 10.3, 10.4, 10.8, 11.6, 24.26, 24.27**
 
-  - [~] 10.6 Write property test for `run.stage` transitions
+  - [x] 10.6 Write property test for `run.stage` transitions
     - **Property 19: `run.stage` carries only allowed transitions**
     - **Validates: Requirements 11.4**
 
-  - [~] 10.7 Write property test for `isNewerEvent`
+  - [x] 10.7 Write property test for `isNewerEvent`
     - **Property 20: `isNewerEvent` orders by sequence only**
     - **Validates: Requirements 11.9**
 
-  - [~] 10.8 Write property test for trajectory time defects
+  - [x] 10.8 Write property test for trajectory time defects
     - **Property 21: Trajectory time defects are rejected**
     - **Validates: Requirements 12.3, 12.4**
 
-  - [~] 10.9 Write property test for string format primitives
+  - [x] 10.9 Write property test for string format primitives
     - **Property 6: String format primitives match their reference predicates**
     - **Validates: Requirements 1.7, 12.7, 12.8, 19.1, 19.2, 19.4**
     - Covers `UtcTimestampSchema`, every `ID_PATTERNS` schema, `VersionIdSchema`, `SumoIdSchema` and the `vehicleType` schema against reference predicates written in the test.
 
-  - [~] 10.10 Write property test for positions and bounding boxes
+  - [x] 10.10 Write property test for positions and bounding boxes
     - **Property 7: Positions and bounding boxes follow the coordinate rules**
     - **Validates: Requirements 2.2, 2.4**
 

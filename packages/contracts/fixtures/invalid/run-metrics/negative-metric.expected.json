@@ -1,0 +1,1 @@
+{ "code": "VALIDATION_ERROR", "paths": ["/meanTravelTimeSeconds"], "fieldCodes": { "/meanTravelTimeSeconds": "OUT_OF_RANGE" }, "criteria": ["10.11"], "refinements": [] }

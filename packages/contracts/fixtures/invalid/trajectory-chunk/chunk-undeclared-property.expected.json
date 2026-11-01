@@ -1,0 +1,1 @@
+{ "code": "VALIDATION_ERROR", "paths": ["/fps"], "fieldCodes": { "/fps": "UNDECLARED_PROPERTY" }, "criteria": ["12.1"], "refinements": [] }

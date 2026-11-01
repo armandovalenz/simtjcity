@@ -1,0 +1,1 @@
+{ "code": "VALIDATION_ERROR", "paths": ["/trajectoryKeys"], "fieldCodes": { "/trajectoryKeys": "TOO_FEW_ITEMS" }, "criteria": ["10.8"], "refinements": ["RF-08"] }

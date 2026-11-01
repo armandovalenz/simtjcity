@@ -6,6 +6,8 @@ The web shell is the React 18 + TypeScript (strict) frame under `apps/web/src/ap
 
 **Post-design amendment (2026-10-31, commit d40750b).** The requirements gained `envName` in Runtime_Config (13.2, A-19), the `GET /projects/{projectId}` membership signal (17.5, A-20), the real server codes in 18.13 and 19.10 (A-21), the shell-owned Banned_Wording_List (A-22), the removal of the "Scenarios" tab (17.10, 17.12, A-23), the live route guarded by `run.replay` and the Realtime_Host (17.10, Requirement 20, A-24, G3), the `displayName`, `email` and `role` member fields (18.3, A-25, G5) and the Admin "Delete project" action (Requirement 21, A-26, G6). This design covers them in place. Decisions WS-1, WS-3, WS-4, WS-6, WS-7 and WS-13 are now settled by those amendments and marked "Resolved" below. New decisions are WS-16 to WS-19.
 
+**Cross-spec follow-ups (2026-10-31, A-27).** `RealtimeControllerHandle.start` takes an optional target `{ projectId, runId }`, and the Realtime_Host passes the same ids it put in the deps (X-12, 20.12). The `realtime.runState` guard is the `RunStateSnapshotSchema` that `realtime-agent` supplies in `shared/events/run-state-snapshot.ts`; the null-only guard stays until that file merges (X-13, 4.7). The `realtime` namespace gains `openReplay` and `liveNotConnected` (X-14, 20.13). The shell adds and owns the `evaluation` namespace for the Report_Panel, with values supplied by `comparison-agent` (`scenario-comparison` G-12, SC-13, 15.21). Gap G-11 is resolved.
+
 Design principles:
 
 1. **Pure cores, thin React.** Every rule a requirement states as a decision (PKCE parameters, callback classification, return-target sanitizing, token checks, role derivation, permission and route decisions, retry timing, error-body mapping, error presentation, label derivation, locale selection, log sanitizing, catalog and bundle checks) is a pure function in its own module. Components call them. Property tests target the functions directly (`testing.md`).
@@ -30,7 +32,7 @@ Design principles:
 | Access and ID tokens last 60 minutes. The Public_Client allows only `ALLOW_USER_AUTH` and `ALLOW_REFRESH_TOKEN_AUTH`, the Authorization Code grant, scopes `openid email profile`, and token revocation. Callback and logout URLs are `<origin>/auth/callback` and `<origin>/signed-out`. | `infrastructure-security` design, Auth_Stack table | Authorize requests ask for exactly those scopes. Refresh fires 300 s before `exp`. |
 | The project and admin routes return `Page<T> = { items, nextCursor: string \| null }`. Members are listed as `ProjectMemberListResponse` items of `ProjectMemberView` (`userSub`, `email`, `displayName`, `role`, `addedBy`, `addedAt`), where `email`, `displayName` and `role` are read from Cognito and may each be `null` (data-contracts 23.30 to 23.32, G5; this replaced the earlier `ProjectMembership`-only rows). `POST /projects/{projectId}/members` returns 201 for a new member and 200 for an existing one. An email that is not allowlisted gets `404 USER_NOT_ALLOWLISTED`, and more than one match gives a `VALIDATION_ERROR` with field code `AMBIGUOUS_EMAIL`. `POST /admin/users` returns 201, 200 (same role, no write) or `409 ROLE_CONFLICT` (other role). Demoting or disabling the last Enabled_Admin returns `409 LAST_ADMIN`. | `geospatial-persistence` design, route table and Error Handling | The endpoint table below follows these routes exactly. The differences from requirement text are in WS-4 and WS-13. |
 | `DELETE /projects/{projectId}` returns 202 with a `ProjectDeletionRecord` (`status` `DELETING`) for a new, in-progress, stale or `FAILED` deletion, and 200 with the stored record once it is `DELETED`. `GET /projects/{projectId}/deletion` returns the record. A project with an active run gets `409 PROJECT_HAS_ACTIVE_RUNS` (not retryable). A worker failure leaves the record `FAILED` with `failure { code, retryable }`, and a new `DELETE` restarts it. While `deleting` is `true`, every other route of the project returns 404 and `GET /projects` omits it. The worker deletes only current S3 object versions; noncurrent versions expire after 30 days in `dev` and 90 days in `demo`, which is the operator recovery window. The `Idempotency_Record` rule covers `POST` only, so a repeated `DELETE` is idempotent through the record state, not through a stored response. | `geospatial-persistence` Requirement 29 and Requirement 12; `data-contracts` Requirement 26, 6.9, 6.10 | The endpoint table adds `projects.delete` and `projects.deletion`. The dialog polls the record every 5 s and treats only `DELETED` as success (WS-17). "Try again" after `FAILED` re-sends `DELETE` with the same key, which restarts the worker (29.7). |
-| `realtime-mqtt` Requirement 14 defines the Realtime_Controller as `start({ projectId, runId })` and `stop()`, rendering no DOM. It publishes Displayed_State and the Connection_Indicator on the App_Event_Bus state `realtime.runState` (Run_State_Channel), emits `realtime.telemetrySample` and `realtime.replayReady`, holds at most one connection, and keeps its connection when `start` repeats the same `runId`. Its IoT custom authorizer is named `simtj-<env>-authorizer` and is built by `realtime-mqtt`, not by the shell. | `realtime-mqtt` requirements 14.1 to 14.11, 8.5; cross-spec notes 2026-10-31 | The Realtime_Host (WS-16) only decides when to start and stop, passes `projectId`, `runId` and shared services, and adds the `realtime.runState` slot to the event map. The shell never builds topics, WSS URLs or authorizer names. |
+| `realtime-mqtt` Requirement 14 defines the Realtime_Controller as `start({ projectId, runId })` and `stop()`, rendering no DOM. It publishes Displayed_State and the Connection_Indicator on the App_Event_Bus state `realtime.runState` (Run_State_Channel), emits `realtime.telemetrySample` and `realtime.replayReady`, holds at most one connection, and keeps its connection when `start` repeats the same `runId`. Its IoT custom authorizer is named `simtj-<env>-authorizer` and is built by `realtime-mqtt`, not by the shell. | `realtime-mqtt` requirements 14.1 to 14.11, 8.5; cross-spec notes 2026-10-31 | The Realtime_Host (WS-16) only decides when to start and stop, passes `projectId`, `runId` and shared services, calls `start({ projectId, runId })` with the same ids (X-12), and adds the `realtime.runState` slot to the event map with the `RunStateSnapshotSchema` guard (X-13). The shell never builds topics, WSS URLs or authorizer names. |
 | `authorize({ role, permission, isProjectMember, isRunCreator })` checks a null role, then membership (Admin skips it), then the grant. `resolveRole` picks the highest recognized group. | `data-contracts` design, "Access control" | The Permission_Check delegates to `authorize`. The Current_Role is **not** derived with `resolveRole`, because 17.2 requires `null` when the claim holds more than one value. `deriveCurrentRole` checks "exactly one value, and it is in `ROLES`". |
 
 ### Design decisions that need confirmation
@@ -428,7 +430,7 @@ export function activeRunFromLocation(pathname: string, search: string): ActiveR
 // shared/realtime-host/realtime-host.ts — the host-facing controller interface realtime-mqtt implements
 export interface RealtimeControllerDeps { projectId: ProjectId; runId: RunId; bus: AppEventBus; api: ApiClient;
   getAccessToken: () => Promise<string>; logger: ClientLogger; config: RuntimeConfig }   // 20.8, nothing else
-export interface RealtimeControllerHandle { start(): void | Promise<void>; stop(): void }
+export interface RealtimeControllerHandle { start(target?: { projectId: string; runId: string }): void; stop(): void }   // X-12
 export type RealtimeControllerFactory = (deps: RealtimeControllerDeps) => RealtimeControllerHandle;
 export type RealtimeTarget = { projectId: ProjectId; runId: RunId } | null;
 export function decideRealtimeTarget(i: { activeRun: ActiveRun; liveAllowed: boolean;
@@ -443,6 +445,7 @@ export function createRealtimeHost(d: { load: () => Promise<RealtimeControllerFa
 - **Mount (20.1).** `RealtimeHostMount` renders nothing and sits once inside the Layout_Shell, so it lives for the whole authenticated session and survives route changes. On every location, session or role change it calls `host.sync(decideRealtimeTarget({ activeRun, liveAllowed: can('run.viewLive'), sessionActive }))`. `can` uses the active project's membership (17.5).
 - **Decision (20.2, 20.3, 20.7).** `decideRealtimeTarget` returns the active run when the session is active, an Active_Run_Id exists and `run.viewLive` is allowed, and `null` otherwise. `activeRunFromLocation` reads `:runId` of `/projects/:projectId/runs/:runId/live` and the `runId` query parameter of `/projects/:projectId/playback`. A `runId` that fails `ID_PATTERNS.runId` counts as none, so no controller starts for a malformed URL.
 - **Sync (20.4 to 20.6).** `sync` is serialized: a call waits for the previous one. Same `runId` as `current()` → nothing changes, so moving between `/runs/:runId/live` and `/playback?runId=` keeps the connection (20.5). Different target → `stop()` on the old handle first, then start the new one (20.4). `null` → `stop()` and no load. At most one handle exists (20.6). `load()` is called only when a non-null target needs a new handle, so no `realtime` chunk is fetched for a route without an Active_Run_Id or for a Role without `run.viewLive` (20.3). The resolved factory is memoized after the first successful load.
+- **Start target (20.12, X-12).** The host starts a new handle with `factory(deps).start({ projectId: deps.projectId, runId: deps.runId })`, so the target always equals the ids in the deps. `start` returns `void`; the host still catches a synchronous throw (20.9).
 - **Sign-out and role change (20.7).** `signOut`, `endSession` and `onRoleChanged` run `host.sync(null)` before the bus reset, so the controller stops before its state is cleared. `dispose()` runs when the Layout_Shell unmounts.
 - **Failures (20.9).** A rejected `load()` or a throwing `factory(...)` or `start()` logs `{ event: 'realtime.host', failureCategory: 'REALTIME_HOST_START_FAILED', runId, correlationId }`. The host keeps no handle, sets no `LIVE` claim (only the controller sets `labels.dataMode.realtime`), and leaves the route content mounted. The next target change tries again.
 - **Boundaries (20.8).** The factory receives only `projectId`, `runId` and the listed shared services. The Realtime_Controller builds topics, the WSS URL and the authorizer name `simtj-<env>-authorizer` from `config.envName` and `config.iotEndpoint` itself (`realtime-mqtt` 8.5). No other Feature_Module imports `realtime`; `playback` reads `realtime.telemetrySample` and `realtime.runState` from the bus.
@@ -486,7 +489,7 @@ export function setDataModeLabel(source: 'playback' | 'realtime', value: DataMod
 - Guards are Zod parsers built from contract schemas: `TelemetrySampleSchema` extended with `runId`, the `ID_PATTERNS` schemas and `UuidSchema`. Shell-owned shapes (`SharedViewState`, `RunGate`, `DataModeClaims`) have their schemas in `event-map.ts`.
 - Payloads carry no token, presigned URL or email. The guards reject unknown keys, so a stray field fails the guard.
 - `reset()` sets every state slot to its initial value and keeps subscriptions.
-- New event types or slots are added in `event-map.ts` by `web-shell-agent` through a serialized PR (R-03). The `realtime.runState` slot (Run_State_Channel) is one such slot: `RunStateSnapshot = { runId, displayedState, connection }`, whose Zod schema `realtime-agent` supplies in that PR from the `realtime-mqtt` Displayed_State and Connection_Indicator definitions. `bus.reset()` sets it to `null`.
+- New event types or slots are added in `event-map.ts` by `web-shell-agent` through a serialized PR (R-03). The `realtime.runState` slot (Run_State_Channel) is one such slot: `RunStateSnapshot = { runId, displayedState, connection }`. Its guard is `RunStateSnapshotSchema.nullable()` from `shared/events/run-state-snapshot.ts`, a file whose content `realtime-agent` supplies from the `realtime-mqtt` Data Models and `web-shell-agent` merges in that PR (X-13, 4.7). The schema is strict, so a token, URL, client ID, S3 key or email key fails it. Until the file merges, the guard is `z.null()`, and the prerequisite test `run-state-guard.prerequisite.test.ts` fails naming gap X-13. `bus.reset()` sets the slot to `null`.
 
 ### Session readers and Permission_Check (`shared/session/`, Requirement 17)
 
@@ -758,7 +761,7 @@ export const DEFAULT_LOCALE: Locale = 'es-MX';
 export const LOCALE_STORAGE_KEY = 'simtj.locale';
 export const SHELL_NAMESPACES = ['common', 'auth', 'nav', 'titles', 'labels', 'errors', 'fieldErrors',
   'roles', 'permissions', 'projects', 'members', 'users', 'map', 'a11y', 'config', 'locale'] as const;
-export const FEATURE_NAMESPACES = ['editor', 'playback', 'realtime', 'comparison'] as const;
+export const FEATURE_NAMESPACES = ['editor', 'playback', 'realtime', 'comparison', 'evaluation'] as const;   // 'evaluation' is shell-owned (15.21)
 export type MessageKey = /* `${namespace}.${key}` derived from en-US.json */;
 export function selectInitialLocale(saved: string | null, languages: readonly string[]): Locale;   // pure
 export function translate(catalog: Catalog, key: MessageKey, params?: Record<string, string>): Translated; // pure
@@ -786,9 +789,13 @@ export function buildLongestCatalog(c: Record<Locale, Catalog>): Catalog;       
   - no `en-US` value contains an `en-US` Banned_Wording_List phrase, and no `es-MX` value contains an `es-MX` phrase, case-insensitively;
   - no value in either locale matches `/\b(edges?|junctions?)\b/i`;
   - the `labels.*` values equal the 15.15 approved values;
-  - the `permissions` namespace has one key per `PERMISSION_KIND === 'WRITE'` permission.
+  - the `permissions` namespace has one key per `PERMISSION_KIND === 'WRITE'` permission;
+  - the `realtime` namespace holds `openReplay` and `liveNotConnected` with the 20.13 values (X-14);
+  - the `evaluation` namespace holds every key of `EVALUATION_KEYS` (`shared/i18n/evaluation-keys.ts`, the Report_Panel key list from `scenario-comparison` design "Message_Catalog `evaluation` namespace"), and `evaluation.requestNotAllowed` has the 15.21 values.
 
   The test fails on any defect.
+- **`evaluation` namespace (15.21, SC-13).** The shell owns the namespace, its key list and its check. `comparison-agent` supplies the values by request and `web-shell-agent` merges them in the serialized catalog PR. Keys: `label`, `inProgress`, `requestNotAllowed`, `requestButton`, `listHeading`, `noGoal`, `localeLabel`, `goalLabel`, `goals.<goal>` for the five goals, `locales.es-MX`, `locales.en-US`, `comparabilityNotesHeading`, `limitationsHeading`, `caveatsHeading`, `recommendationHeading`, `demandKind`. The `es-MX` values of `label` and `inProgress` are pending user review (open assumption, A-27); they ship as proposed and are listed in the PR as unconfirmed.
+- **`realtime` keys (20.13, X-14).** `realtime.openReplay` = "Open replay" / "Abrir repetición"; `realtime.liveNotConnected` = "Live updates aren't connected." / "Las actualizaciones en vivo no están conectadas." Other `realtime` values come from the `realtime-agent` request (X-04).
 - **Lint (15.5, 15.11).** `apps/web/eslint.config.js` adds, for `src/{app,shared,features}/**/*.tsx?`:
   - `react/jsx-no-literals` with `noStrings: true` and `ignoreProps: false`, restricted to text and the attributes `aria-label`, `aria-description`, `title`, `alt` and `placeholder`;
   - `no-restricted-syntax` selectors for `document.title = <Literal|TemplateLiteral>`;
@@ -942,7 +949,7 @@ No storage key contains an email, name or username (1.13). `name` and `email` ex
 | `editor.runGate` | state | `RunGate { visible, enabled, reason?: 'VALIDATION_ERRORS' \| 'UNSAVED_CHANGES', scenarioVersionId? }` | editor → run control owner |
 | `labels.dataMode` | state | `DataModeClaims { playback, realtime }` | playback, realtime → Label_Bar |
 | `labels.simulated` | state | owner list (feature names, unique) | features → Label_Bar |
-| `realtime.runState` | state | `RunStateSnapshot { runId, displayedState, connection } \| null` (schema from `realtime-mqtt`) | Realtime_Controller → `realtime` run status view, `playback` |
+| `realtime.runState` | state | `RunStateSnapshot { runId, displayedState, connection } \| null`, guarded by `RunStateSnapshotSchema` (X-13; `z.null()` until it merges) | Realtime_Controller → `realtime` run status view, `playback` |
 
 Coordinates are WGS84 `[longitude, latitude]`, with the bounds of the contracts `Position` schema.
 
@@ -958,11 +965,12 @@ See the table in "Route_Guard and routes". `TabId` is `'overview' | 'plan' | 'si
   "labels": { "syntheticDemand": "SYNTHETIC DEMAND", "syntheticDemandText": "Traffic demand is synthetic, not observed", "simulated": "SIMULATED", "simulatedText": "Simulation output, not observed congestion", "precomputed": "PRECOMPUTED", "precomputedText": "Showing a precomputed demo run, not a live simulation", "live": "LIVE", "replay": "REPLAY" },
   "roles":  { "simtj-admin": "Admin", "simtj-scenario-admin": "Scenario Admin", "simtj-scenario-runner": "Scenario Runner", "simtj-player": "3D Player" },
   "errors": { "VALIDATION_ERROR": "…", "unknown": "Something went wrong.", "reference": "Reference: {correlationId}" },
-  "editor": {}, "playback": {}, "realtime": {}, "comparison": {}
+  "editor": {}, "playback": {}, "realtime": { "openReplay": "Open replay", "liveNotConnected": "Live updates aren't connected." }, "comparison": {},
+  "evaluation": { "requestNotAllowed": "Your role can't request AI evaluations.", "…": "Report_Panel keys of 15.21" }
 }
 ```
 
-The `es-MX` file has the same keys, with the 15.15 label values (`DEMANDA SINTÉTICA`, `SIMULADO`, `EN VIVO`, `REPETICIÓN`, `PRECALCULADO`), the 17.9 role names and "Iniciar sesión con correo electrónico" (1.20). `LIVE` and `REPLAY` explanatory texts belong to the `playback` and `realtime` namespaces their owners fill. `locale.esMX` = "Español" and `locale.enUS` = "English" in both files.
+The `es-MX` file has the same keys, with the 15.15 label values (`DEMANDA SINTÉTICA`, `SIMULADO`, `EN VIVO`, `REPETICIÓN`, `PRECALCULADO`), the 17.9 role names, "Iniciar sesión con correo electrónico" (1.20), "Abrir repetición", "Las actualizaciones en vivo no están conectadas." (20.13) and "Tu rol no puede solicitar evaluaciones de IA." (15.21). `LIVE` and `REPLAY` explanatory texts belong to the `playback` and `realtime` namespaces their owners fill. `locale.esMX` = "Español" and `locale.enUS` = "English" in both files.
 
 ### Consumed contracts
 
@@ -1098,9 +1106,9 @@ Target: `response-cache.ts`, `cacheKey`. **Validates: Requirements 1.13, 2.5, 7.
 
 ### Property 21: The App_Event_Bus delivers only payloads that pass their guards
 
-*For any* event or state name and any generated payload (valid instances from the guard's schema, instances with a field removed, added or retyped, `[latitude, longitude]`-swapped Tijuana positions in `map.view`, and arbitrary values), `emit` or `set` delivers the payload unchanged to every subscriber exactly when the guard accepts it. When the guard rejects it, no subscriber is called, the stored state is unchanged, and the logger receives one entry with the name and `failureCategory: 'EVENT_PAYLOAD_INVALID'`, without payload content.
+*For any* event or state name and any generated payload (valid instances from the guard's schema, instances with a field removed, added or retyped, `[latitude, longitude]`-swapped Tijuana positions in `map.view`, `realtime.runState` snapshots with an added `token`, `url`, `clientId`, `s3Key` or `email` key, and arbitrary values), `emit` or `set` delivers the payload unchanged to every subscriber exactly when the guard accepts it. When the guard rejects it, no subscriber is called, the stored state is unchanged, and the logger receives one entry with the name and `failureCategory: 'EVENT_PAYLOAD_INVALID'`, without payload content.
 
-Target: `createEventBus`, `BUS_GUARDS`. **Validates: Requirements 4.5, 8.5**
+Target: `createEventBus`, `BUS_GUARDS`. **Validates: Requirements 4.5, 4.7, 8.5**
 
 ### Property 22: The Label_Bar always shows the required labels and at most one data mode
 
@@ -1148,7 +1156,7 @@ Target: `shouldEmit`, `createClientLogger`. **Validates: Requirements 14.5**
 
 *For any* pair of generated valid catalogs (equal key sets across all shell and feature namespaces, non-empty values, matching placeholders, approved label values), `checkCatalogs` returns no defect. When one defect is injected (a key removed from one locale, a key added to one locale, an empty or whitespace value, a placeholder renamed, a namespace removed, an `en-US` Banned_Wording_List phrase in an `en-US` value or an `es-MX` phrase in an `es-MX` value in random case, `edge` or `junction` as a whole word in any value, a changed approved label), it returns exactly that defect with its kind, locale and key. An example test runs the checker on the shipped catalogs and expects no defects.
 
-Target: `checkCatalogs`. **Validates: Requirements 6.3, 15.1, 15.2, 15.3, 15.6, 15.18**
+Target: `checkCatalogs`. **Validates: Requirements 6.3, 15.1, 15.2, 15.3, 15.6, 15.18, 15.21**
 
 ### Property 30: The initial Locale follows the stated precedence
 
@@ -1200,12 +1208,12 @@ Target: `applyRowResult`. **Validates: Requirements 18.21, 19.21**
 - at most one controller is started at any time;
 - a change to a different `runId` logs `stop` of the old handle before `start` of the new one, and a step that keeps the same `runId` (including live ↔ playback) logs neither;
 - `load` is called only for a step whose target is non-null and has no started handle;
-- every factory call receives exactly the keys `projectId`, `runId`, `bus`, `api`, `getAccessToken`, `logger` and `config`;
+- every factory call receives exactly the keys `projectId`, `runId`, `bus`, `api`, `getAccessToken`, `logger` and `config`, and the following `start` call receives the target `{ projectId, runId }` equal to those deps values;
 - every injected load or start fault produces exactly one `REALTIME_HOST_START_FAILED` entry with that `runId` and a UUID Correlation_Id, keeps no handle and sets no `LIVE` claim.
 
 `activeRunFromLocation` is checked directly in the same test: it returns a run only for the two route shapes with a `runId` that matches `ID_PATTERNS.runId`.
 
-Target: `activeRunFromLocation`, `decideRealtimeTarget`, `createRealtimeHost` with a stubbed factory. **Validates: Requirements 20.2, 20.3, 20.4, 20.5, 20.6, 20.7, 20.8, 20.9, 20.11**
+Target: `activeRunFromLocation`, `decideRealtimeTarget`, `createRealtimeHost` with a stubbed factory. **Validates: Requirements 20.2, 20.3, 20.4, 20.5, 20.6, 20.7, 20.8, 20.9, 20.11, 20.12**
 
 ### Property 38: Delete confirmation requires the exact project name
 
@@ -1295,7 +1303,8 @@ Selected example tests per requirement:
 - **16:** a `build:test` bundle exposes `window.__simtjSessionHook`, accepts E2E_Client tokens signed by a test issuer fixture and rejects a Public_Client token (16.1, 16.4, 16.5). The production bundle has no hook (16.2).
 - **17.10:** `ROUTE_PERMISSION_TABLE` equals the 17.10 mapping literally, with the live route on `run.replay` and no `scenarios` entry.
 - **18.13, 19.10:** MSW fixtures for `404 USER_NOT_ALLOWLISTED`, `404 NOT_FOUND`, a 200 reply to `POST /admin/users` and `409 ROLE_CONFLICT` each show the required text.
-- **20:** `RealtimeHostMount` is mounted once and survives five route changes (20.1). A `simtj-player` fixture on `/runs/:runId/live` renders the `realtime` route and no controller starts (20.10). A rejecting loader leaves the route content mounted (20.9). An ESLint fixture importing `features/realtime/model/*` from `src/app` fails (20.8).
+- **20:** `RealtimeHostMount` is mounted once and survives five route changes (20.1). A `simtj-player` fixture on `/runs/:runId/live` renders the `realtime` route and no controller starts (20.10). A rejecting loader leaves the route content mounted (20.9). An ESLint fixture importing `features/realtime/model/*` from `src/app` fails (20.8). Both catalog files hold `realtime.openReplay` and `realtime.liveNotConnected` with the 20.13 values. `run-state-guard.prerequisite.test.ts` imports `RunStateSnapshotSchema` from `shared/events/run-state-snapshot.ts` and fails naming X-13 while it is missing; once present, the `realtime.runState` guard accepts a valid snapshot and `null` and rejects a snapshot with an extra `token` key (4.7).
+- **15.21:** both catalog files hold every `EVALUATION_KEYS` entry, `evaluation.requestNotAllowed` equals "Your role can't request AI evaluations." / "Tu rol no puede solicitar evaluaciones de IA.", and `FEATURE_NAMESPACES` includes `evaluation`.
 - **21:** "Delete project" exists for Admin and is absent for the other three Roles, with no `DELETE` request sent (21.1, 21.2). The dialog shows the 21.3 text, the recovery note with 30 days for `envName: dev` and 90 for `demo`, the input and both actions (21.3, WS-18). An MSW flow 202 → `DELETING` → `DELETED` with a fake clock polls at 5 s, navigates to `/projects`, clears the cache and announces "Project deleted." (21.6, 21.7). `409 PROJECT_HAS_ACTIVE_RUNS` shows the WS-19 text and "Try again" re-sends the same `Idempotency-Key` (21.8). Every 21.x key exists in both catalog files (21.13).
 
 ### Property test configuration
@@ -1334,9 +1343,10 @@ Performance numbers here are hypotheses until recorded. None is asserted as met.
 | G-8 | `integrated-e2e` | The Session_Hook is `window.__simtjSessionHook.establish(...)` in a `build:test` bundle in `dist-test/`. Refresh and logout use the E2E_Client ID. The suite must serve `dist-test/` with its own `config.json`. | Record in `integrated-e2e` design. |
 | G-9 | `infrastructure-security` | CI must run `pnpm --filter @simtj/web test:browser` with Chromium installed (WS-8). The repository secret scan should call `apps/web/scripts/scan-secrets.mjs` or an equivalent rule (8.2). New catalog entries `react-router`, `maplibre-gl`, `msw`, `axe-core`, `@vitest/browser-playwright`, `jsdom`, `@testing-library/*` and `eslint-plugin-react` belong in the root pnpm catalog. | One root-manifest PR and one CI PR by `infra-agent`. |
 | G-10 | `ai-planning-agent`, `ai-evaluation-agent` | A-10 (`locale` on product agent requests) is still open. | Add `locale: Locale` to both request contracts. The shell supplies `useLocale()`. |
-| G-11 | `realtime-mqtt` | Its current design exports `createRealtimeController(d: RealtimeDeps)` with `start()`, `reconnect()`, `retryLoad()`, `dispose()` and `view()`, while the requirements and this design need a host-facing `RealtimeControllerFactory` that takes `RealtimeControllerDeps` and returns `{ start, stop }` (WS-16). It also owns the `RunStateSnapshot` schema for the `realtime.runState` slot. | Export `createRealtimeController: RealtimeControllerFactory` from `features/realtime/index.tsx` and wrap the internal controller. Supply the `RunStateSnapshot` Zod schema in the serialized event-map PR. |
+| G-11 | `realtime-mqtt` | **Resolved (2026-10-31, A-27).** `realtime-mqtt` adopted the host-facing `createRealtimeController: RealtimeControllerFactory` returning `{ start, stop }` (WS-16), the handle type is `start(target?: { projectId; runId })` (X-12), and `realtime-agent` supplies `RunStateSnapshotSchema` in `shared/events/run-state-snapshot.ts` (X-13). | The shell consumes the export and the schema after they merge; the runtime check in `registry.ts` and the null-only guard cover the interval. |
 | G-12 | `infrastructure-security`, `data-contracts` | The recovery-window days (30 `dev`, 90 `demo`) in WS-18 copy the Artifact_Bucket lifecycle setting. No contract constant or Runtime_Config field carries them, so the shell keeps `RECOVERY_WINDOW_DAYS` keyed by `envName`. | Keep the constant and add a CDK assertion that the lifecycle values equal it, or add a constant to `@simtj/contracts` that both read. |
 | G-13 | `web-shell-auth` requirements | 21.3 says "It can't be undone." while the G6 ruling makes stored files recoverable by an operator. WS-18 adds the recovery note as a second paragraph. | Confirm the WS-18 text, or amend 21.3 to name the note. |
+| G-14 | `scenario-comparison` | **Resolved (2026-10-31, A-27; `scenario-comparison` G-12, SC-13).** The Report_Panel needs a shell `evaluation` namespace. It is in `FEATURE_NAMESPACES` with every key of `EVALUATION_KEYS` (15.21). Open: the `es-MX` values of `evaluation.label` and `evaluation.inProgress` await user review. | `comparison-agent` sends the values by request; `web-shell-agent` merges them in the serialized catalog PR. |
 
 ## Risks and Mitigations
 

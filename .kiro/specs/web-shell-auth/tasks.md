@@ -23,7 +23,7 @@
 
 **Path ownership.** `web-shell-agent` edits only `apps/web/src/app/**`, `apps/web/src/shared/**` and the `apps/web/*` config files and scripts (`package.json`, `vite.config.ts`, `vitest.config.ts`, `vitest.browser.config.ts`, `eslint.config.js`, `index.html`, `config.local.example.json`, `scripts/`, `eslint-fixtures/`, `test/`). These are shared files under `structure.md`: one open PR at a time, serialized merge, and `packages/contracts` changes merge first and this spec rebases on them. No task edits anything under `apps/web/src/features/**`; the four feature placeholders from repo-scaffold stay as they are, and every feature-side need (the `createRealtimeController` export, feature catalog values, the `RunStateSnapshot` schema) is requested from the owning development agent. Follow the `agent-coordination` steering for branch naming (`feat/web-shell-auth-<task>`).
 
-**Requests to other owners.** The root pnpm `catalog` entries (`react-router`, `maplibre-gl` ≥ 6.13.0, `msw`, `axe-core`, `@vitest/browser-playwright`, `playwright`, `jsdom`, `@testing-library/react`, `@testing-library/user-event`, `eslint-plugin-react`) are an `infra-agent` root-manifest change (G-9). The CI job that runs `pnpm --filter @simtj/web test:browser` with Chromium installed, and optional wiring of `scripts/scan-secrets.mjs` into the repository secret scan, are `infra-agent` requests (`.github/**`, G-9). Contract additions (G-1: `ProjectPage`, `AllowlistUserPage`, `CreateMembershipRequest`, `ROLE_CONFLICT`; plus `ProjectMemberView`, `ProjectMemberListResponse`, `ProjectDeletionRecord`, `CreateAllowlistUserRequest`, `ChangeRoleRequest`, `LAST_ADMIN`, `USER_NOT_ALLOWLISTED`, `PROJECT_HAS_ACTIVE_RUNS`, `PROJECT_DELETION_FAILED`, `admin.users.manage`, `project.delete`) belong to `contracts-agent`. The `createRealtimeController: RealtimeControllerFactory` export and the `RunStateSnapshot` Zod schema belong to `realtime-agent` (G-11). This spec only consumes them after they merge.
+**Requests to other owners.** The root pnpm `catalog` entries (`react-router`, `maplibre-gl` ≥ 6.13.0, `msw`, `axe-core`, `@vitest/browser-playwright`, `playwright`, `jsdom`, `@testing-library/react`, `@testing-library/user-event`, `eslint-plugin-react`) are an `infra-agent` root-manifest change (G-9). The CI job that runs `pnpm --filter @simtj/web test:browser` with Chromium installed, and optional wiring of `scripts/scan-secrets.mjs` into the repository secret scan, are `infra-agent` requests (`.github/**`, G-9). Contract additions (G-1: `ProjectPage`, `AllowlistUserPage`, `CreateMembershipRequest`, `ROLE_CONFLICT`; plus `ProjectMemberView`, `ProjectMemberListResponse`, `ProjectDeletionRecord`, `CreateAllowlistUserRequest`, `ChangeRoleRequest`, `LAST_ADMIN`, `USER_NOT_ALLOWLISTED`, `PROJECT_HAS_ACTIVE_RUNS`, `PROJECT_DELETION_FAILED`, `admin.users.manage`, `project.delete`) belong to `contracts-agent`. The `createRealtimeController: RealtimeControllerFactory` export and the content of `src/shared/events/run-state-snapshot.ts` (`RunStateSnapshotSchema`, X-13) belong to `realtime-agent`; G-11 is resolved by those rulings (A-27), and this spec only consumes them after they merge. The `evaluation` namespace values come from `comparison-agent` by request (`scenario-comparison` G-12, SC-13, design G-14); the shell owns the namespace, its key list and its check. The `es-MX` values of `evaluation.label` and `evaluation.inProgress` are pending user review (open assumption, A-27).
 
 No task deploys anything, starts a watch process or a dev server. Every command is single-shot, as listed in `.kiro/steering/tech.md`.
 
@@ -75,35 +75,37 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 
 - [ ] 3. I18n_Module, Message_Catalog and Banned_Wording_List
   - [ ] 3.1 Implement `locale.ts` and `i18n.tsx`
-    - `SUPPORTED_LOCALES`, `DEFAULT_LOCALE = 'es-MX'`, `LOCALE_STORAGE_KEY = 'simtj.locale'`, `SHELL_NAMESPACES`, `FEATURE_NAMESPACES`, `selectInitialLocale(saved, languages)` (pure, 15.7). `MessageKey` derived from `en-US.json` through `resolveJsonModule`, so an unknown key fails `pnpm typecheck`. Create both catalog files with the namespace skeleton so the type resolves.
+    - `SUPPORTED_LOCALES`, `DEFAULT_LOCALE = 'es-MX'`, `LOCALE_STORAGE_KEY = 'simtj.locale'`, `SHELL_NAMESPACES`, `FEATURE_NAMESPACES` (`editor`, `playback`, `realtime`, `comparison` and the shell-owned `evaluation`, 15.21), `selectInitialLocale(saved, languages)` (pure, 15.7). `MessageKey` derived from `en-US.json` through `resolveJsonModule`, so an unknown key fails `pnpm typecheck`. Create both catalog files with the namespace skeleton so the type resolves.
     - `translate(catalog, key, params)` (pure, `{name}` placeholders) returning the branded `Translated`; `I18nProvider`, `useT()`, `useLocale()` whose setter updates React context without remounting routes, writes only the Locale string to `simtj.locale` through an injected storage, and sets `document.documentElement.lang` (15.9, 15.10).
-    - _Requirements: 15.1, 15.4, 15.6, 15.7, 15.9, 15.10_
+    - _Requirements: 15.1, 15.4, 15.6, 15.7, 15.9, 15.10, 15.21_
 
   - [ ] 3.2 Implement `format.ts`
     - `formatNumber`, `formatPercent`, `formatUnit` over `Intl.NumberFormat`, and `formatDateTime` and `formatSimClock` over `Intl.DateTimeFormat` with `timeZone: 'America/Tijuana'` and a short time-zone name (WS-11). Memoize formatters per locale and options. No API, log or storage code imports these.
     - _Requirements: 15.11, 15.12, 15.13_
 
   - [ ] 3.3 Write the `en-US.json` and `es-MX.json` Message_Catalog files
-    - One file per Supported_Locale with an identical key set across every `SHELL_NAMESPACES` entry and an empty object for each of `editor`, `playback`, `realtime` and `comparison` (filled later by their owners through serialized PRs, WS-5).
+    - One file per Supported_Locale with an identical key set across every `SHELL_NAMESPACES` entry and an empty object for each of `editor`, `playback` and `comparison` (filled later by their owners through serialized PRs, WS-5).
+    - `realtime` holds `openReplay` "Open replay" / "Abrir repetición" and `liveNotConnected` "Live updates aren't connected." / "Las actualizaciones en vivo no están conectadas." (20.13, X-14); further `realtime` values come from the X-04 request.
+    - `src/shared/i18n/evaluation-keys.ts` exports `EVALUATION_KEYS`, the Report_Panel key list of design "`evaluation` namespace". `evaluation` holds every one of those keys, with `requestNotAllowed` "Your role can't request AI evaluations." / "Tu rol no puede solicitar evaluaciones de IA." and the other values as supplied by `comparison-agent` (15.21, SC-13). Record in the PR that the `es-MX` values of `label` and `inProgress` await user review (A-27).
     - Every quoted string of Requirements 1, 2, 4, 6, 7, 8, 9, 10, 11, 12, 13, 17, 18, 19 and 21, and the copy of design "Delete_Project_Dialog copy", WS-18 and WS-19, with `en-US` values equal to the requirement literals and `es-MX` drafts for A-09 review. Include: `auth.signInButton` "Iniciar sesión con correo electrónico" (1.20); the `labels` values of 15.15 with explanatory texts in both locales; `roles` names of 17.9 and 19.24; one `permissions` key per Write_Permission including the four texts of 17.14; one `errors.<CODE>` key per `ERROR_CODES` entry plus `errors.unknown` and `errors.reference`; `fieldErrors.*` including `AMBIGUOUS_EMAIL` and `generic`; `titles.<routeId>` for every route; `locale.esMX` "Español" and `locale.enUS` "English"; the 15.17 terminology in copy.
-    - _Requirements: 1.20, 6.3, 6.7, 7.12, 9.7, 11.4, 15.1, 15.2, 15.6, 15.14, 15.15, 15.17, 17.9, 17.14, 17.24, 18.23, 19.24, 21.13_
+    - _Requirements: 1.20, 6.3, 6.7, 7.12, 9.7, 11.4, 15.1, 15.2, 15.6, 15.14, 15.15, 15.17, 15.21, 17.9, 17.14, 17.24, 18.23, 19.24, 20.13, 21.13_
 
   - [ ] 3.4 Implement `banned-wording.ts`
     - The Banned_Wording_List constant in `src/shared/i18n/` with an `en-US` phrase list and an `es-MX` list holding at least "reducirá", "mejorará", "aumentará", "causa", "provocado por", "predice", "garantiza" and "demuestra" (15.18). `scenario-comparison` supplies further phrases later through a serialized shared-file PR (WS-6, A-12, A-22). Export a case-insensitive `findBannedWording(locale, text)`.
     - _Requirements: 15.18; design WS-6_
 
   - [ ] 3.5 Implement `catalog-check.ts` and `longest-catalog.ts`
-    - `checkCatalogs(catalogs, rules)` (pure) returning `CatalogDefect[]` for identical key sets, non-empty non-whitespace values, equal placeholder sets per key, every shell and feature namespace present, Banned_Wording_List phrases per locale, `/\b(edges?|junctions?)\b/i` in any value, `labels.*` equal to the 15.15 approved values, and one `permissions` key per `PERMISSION_KIND === 'WRITE'` permission.
+    - `checkCatalogs(catalogs, rules)` (pure) returning `CatalogDefect[]` for identical key sets, non-empty non-whitespace values, equal placeholder sets per key, every shell and feature namespace present, Banned_Wording_List phrases per locale, `/\b(edges?|junctions?)\b/i` in any value, `labels.*` equal to the 15.15 approved values, one `permissions` key per `PERMISSION_KIND === 'WRITE'` permission, the two `realtime` keys with their 20.13 values, and every `EVALUATION_KEYS` entry in `evaluation` with the 15.21 `requestNotAllowed` values.
     - `buildLongestCatalog(catalogs)` (pure): the longer value per key by grapheme count (`Intl.Segmenter`), `en-US` on a tie.
-    - _Requirements: 6.3, 15.2, 15.3, 15.6, 15.15, 15.18, 15.19, 17.14_
+    - _Requirements: 6.3, 15.2, 15.3, 15.6, 15.15, 15.18, 15.19, 15.21, 17.14, 20.13_
 
   - [ ] 3.6 Write the shipped-catalog check test
-    - `catalog.test.ts` runs `checkCatalogs` on the real `en-US.json` and `es-MX.json` and fails on any defect, listing each defect's kind, locale and key.
-    - _Requirements: 15.1, 15.2, 15.3, 15.6, 15.15, 15.18_
+    - `catalog.test.ts` runs `checkCatalogs` on the real `en-US.json` and `es-MX.json` and fails on any defect, listing each defect's kind, locale and key. It also asserts that `FEATURE_NAMESPACES` includes `evaluation`.
+    - _Requirements: 15.1, 15.2, 15.3, 15.6, 15.15, 15.18, 15.21, 20.13_
 
   - [ ] 3.7 Write property test for the catalog checker
     - **Property 29: The catalog checker reports every injected defect**
-    - **Validates: Requirements 6.3, 15.1, 15.2, 15.3, 15.6, 15.18**
+    - **Validates: Requirements 6.3, 15.1, 15.2, 15.3, 15.6, 15.18, 15.21**
 
   - [ ] 3.8 Write property test for initial Locale selection
     - **Property 30: The initial Locale follows the stated precedence**
@@ -199,8 +201,8 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 - [ ] 6. App_Event_Bus
   - [ ] 6.1 Implement `src/shared/events/event-map.ts`
     - `BusEvents` (`realtime.telemetrySample`, `realtime.replayReady`) and `BusState` (`project.active`, `map.view`, `editor.runGate`, `labels.dataMode`, `labels.simulated`, `realtime.runState`) with the shapes of design "App_Event_Bus shapes". `BUS_GUARDS` as strict Zod parsers from `TelemetrySampleSchema`, `ID_PATTERNS`, `UuidSchema` and the shell-owned `SharedViewState`, `RunGate` and `DataModeClaims` schemas (WGS84 `[longitude, latitude]` bounds from the contracts `Position` schema).
-    - The `realtime.runState` slot (`RunStateSnapshot = { runId, displayedState, connection } | null`) is added now; its Zod schema comes from `realtime-agent` (G-11). Until that schema merges, the guard accepts only `null`, so no unvalidated payload is delivered.
-    - _Requirements: 4.4, 8.5, 9.4; design G3, A-24, G-11_
+    - The `realtime.runState` slot (`RunStateSnapshot = { runId, displayedState, connection } | null`) is added now. Its guard is `RunStateSnapshotSchema.nullable()` imported from `src/shared/events/run-state-snapshot.ts`, whose content `realtime-agent` supplies (X-13); the strict schema rejects any token, URL, client ID, S3 key or email key (4.7). Until that file merges, the guard is `z.null()`, so no unvalidated payload is delivered.
+    - _Requirements: 4.4, 4.7, 8.5, 9.4; design G3, A-24, X-13_
 
   - [ ] 6.2 Implement `event-bus.ts` and `use-bus.ts`
     - `createEventBus(logger)` returning `BusAdmin`: `emit`, `on`, `get`, `set` (no `project.active`), `subscribe`, `setProjectActive` and `reset()` (every slot to its initial value, subscriptions kept). `emit` and `set` run the guard first; a rejected payload is dropped, returns `false` and logs `{ event: name, failureCategory: 'EVENT_PAYLOAD_INVALID' }` with no payload content. `useBusState` over `useSyncExternalStore`, `useBusEvent`, `claimSimulatedLabel(owner)` and `setDataModeLabel(source, value)`.
@@ -208,11 +210,12 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 
   - [ ] 6.3 Write property test for bus guards
     - **Property 21: The App_Event_Bus delivers only payloads that pass their guards**
-    - **Validates: Requirements 4.5, 8.5**
+    - **Validates: Requirements 4.5, 4.7, 8.5**
 
   - [ ] 6.4 Write unit tests for the bus
     - State replays to a new subscriber; `reset()` sets `realtime.runState` and `project.active` to `null` and keeps subscriptions; `claimSimulatedLabel` release removes only its owner; a payload with a token-like extra key is rejected.
-    - _Requirements: 2.5, 4.4, 4.5, 9.2, 17.21_
+    - `run-state-guard.prerequisite.test.ts` imports `RunStateSnapshotSchema` from `src/shared/events/run-state-snapshot.ts` and fails naming gap X-13 while it is missing. Once present, the `realtime.runState` guard accepts `null` and a valid snapshot and rejects a snapshot with an added `token`, `url`, `clientId`, `s3Key` or `email` key.
+    - _Requirements: 2.5, 4.4, 4.5, 4.7, 9.2, 17.21_
 
 - [ ] 7. Session readers and Permission_Check
   - [ ] 7.1 Implement `src/shared/session/`
@@ -484,7 +487,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 - [ ] 16. Feature registry, Feature_Boundary and Realtime_Host
   - [ ] 16.1 Implement `src/app/features/` and the feature routes
     - `retryable-lazy.ts` (`retryableLazy(loader)` with `reset()` that builds a new lazy component, R-04). `feature-error-log.ts`: `buildFeatureErrorLog(feature, error, correlationId)` = `{ event: 'feature.error', feature, correlationId, failureCategory, errorName }`. `FeatureBoundary.tsx`: class error boundary around `<Suspense>`; `CHUNK_LOAD_FAILED` shows "This view failed to load." with "Retry" (calls `reset()`), `RENDER_ERROR` shows "This view failed." with "Reload view"; only the subtree is replaced, with no success indicator, cached result or placeholder metric.
-    - `registry.ts`: `FEATURES` with `retryableLazy(() => import('../../features/<name>'))` for `editor`, `playback`, `realtime` and `comparison`, and `loadRealtimeController = () => import('../../features/realtime').then(…)`, which checks at runtime that the module has a `createRealtimeController` function and rejects otherwise, so the shell lands before `realtime-agent`'s G-11 export (WS-16). No file under `src/features/**` is edited.
+    - `registry.ts`: `FEATURES` with `retryableLazy(() => import('../../features/<name>'))` for `editor`, `playback`, `realtime` and `comparison`, and `loadRealtimeController = () => import('../../features/realtime').then(…)`, which checks at runtime that the module has a `createRealtimeController` function and rejects otherwise, so the shell lands before `realtime-agent`'s `createRealtimeController` export merges (WS-16). No file under `src/features/**` is edited.
     - Add the four feature routes to `routes.tsx` through `RouteGuard` and `FeatureBoundary`: `/projects/:projectId/editor`, `/projects/:projectId/playback`, `/projects/:projectId/runs/:runId/live` and `/projects/:projectId/comparison`, passing `FeatureEntryProps`.
     - _Requirements: 4.1, 4.2, 4.6, 12.1, 12.2, 12.3, 12.4, 20.8, 20.10_
 
@@ -493,17 +496,17 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - **Validates: Requirements 1.16, 12.4, 14.2, 14.3, 14.4, 18.15, 19.22**
 
   - [ ] 16.3 Implement the Realtime_Host in `src/shared/realtime-host/`
-    - `active-run-id.ts`: `activeRunFromLocation(pathname, search)` for the two route shapes, rejecting a `runId` that fails `ID_PATTERNS.runId`. `realtime-host.ts`: `RealtimeControllerDeps`, `RealtimeControllerHandle`, `RealtimeControllerFactory`, `decideRealtimeTarget` (pure) and `createRealtimeHost` with serialized `sync`, same-`runId` no-op, stop-before-start, at most one handle, `load()` only for a non-null target without a handle, memoized factory, and `REALTIME_HOST_START_FAILED` logging with `runId` and Correlation_Id on load, factory or `start` failure, keeping no handle and setting no `LIVE` claim. `RealtimeHostMount.tsx`: renders nothing, calls `host.sync(decideRealtimeTarget({ activeRun, liveAllowed: can('run.viewLive'), sessionActive }))` on location, session and role changes.
+    - `active-run-id.ts`: `activeRunFromLocation(pathname, search)` for the two route shapes, rejecting a `runId` that fails `ID_PATTERNS.runId`. `realtime-host.ts`: `RealtimeControllerDeps`, `RealtimeControllerHandle` with `start(target?: { projectId: string; runId: string }): void` and `stop(): void` (X-12), `RealtimeControllerFactory`, `decideRealtimeTarget` (pure) and `createRealtimeHost` with serialized `sync`, same-`runId` no-op, stop-before-start, at most one handle, `load()` only for a non-null target without a handle, memoized factory, `start({ projectId, runId })` called with the same ids passed in the deps (20.12), and `REALTIME_HOST_START_FAILED` logging with `runId` and Correlation_Id on load, factory or `start` failure, keeping no handle and setting no `LIVE` claim. `RealtimeHostMount.tsx`: renders nothing, calls `host.sync(decideRealtimeTarget({ activeRun, liveAllowed: can('run.viewLive'), sessionActive }))` on location, session and role changes.
     - Mount `RealtimeHostMount` once in `LayoutShell.tsx`. In `bootstrap.ts`, create the host with `loadRealtimeController` and the shared services (bus, Api_Client, `getAccessToken`, logger, Runtime_Config), and run `host.sync(null)` before the bus reset in sign-out, `endSession` and the role-change path; `dispose()` on Layout_Shell unmount. Export the host types from `src/shared/index.ts`.
-    - _Requirements: 20.1, 20.2, 20.3, 20.4, 20.5, 20.6, 20.7, 20.8, 20.9_
+    - _Requirements: 20.1, 20.2, 20.3, 20.4, 20.5, 20.6, 20.7, 20.8, 20.9, 20.12_
 
   - [ ] 16.4 Write property test for the Realtime_Host (model-based)
     - **Property 37: The Realtime_Host runs a controller exactly while the route has a run and the Role may watch live (model-based)**
-    - **Validates: Requirements 20.2, 20.3, 20.4, 20.5, 20.6, 20.7, 20.8, 20.9, 20.11**
+    - **Validates: Requirements 20.2, 20.3, 20.4, 20.5, 20.6, 20.7, 20.8, 20.9, 20.11, 20.12**
 
   - [ ] 16.5 Write unit tests for feature hosting and the Realtime_Host
-    - A rejecting feature import shows "This view failed to load." and "Retry" loads it after `reset()`, with the header and Label_Bar still mounted (4.6); a throwing feature shows "This view failed." with no success indicator (12.2, 12.3); `RealtimeHostMount` is mounted once and survives five route changes (20.1); a `simtj-player` fixture on `/runs/:runId/live` renders the `realtime` route and no controller starts (20.10); a module without `createRealtimeController` logs `REALTIME_HOST_START_FAILED` and leaves the route content mounted (20.9); an ESLint fixture importing `features/realtime/model/*` from `src/app` fails (20.8).
-    - _Requirements: 4.6, 12.1, 12.2, 12.3, 20.1, 20.8, 20.9, 20.10_
+    - A rejecting feature import shows "This view failed to load." and "Retry" loads it after `reset()`, with the header and Label_Bar still mounted (4.6); a throwing feature shows "This view failed." with no success indicator (12.2, 12.3); `RealtimeHostMount` is mounted once and survives five route changes (20.1); a `simtj-player` fixture on `/runs/:runId/live` renders the `realtime` route and no controller starts (20.10); a module without `createRealtimeController` logs `REALTIME_HOST_START_FAILED` and leaves the route content mounted (20.9); an ESLint fixture importing `features/realtime/model/*` from `src/app` fails (20.8); a stubbed controller records `start` called once with `{ projectId, runId }` equal to its deps (20.12).
+    - _Requirements: 4.6, 12.1, 12.2, 12.3, 20.1, 20.8, 20.9, 20.10, 20.12_
 
 - [ ] 17. Bundle and secret checks
   - [ ] 17.1 Implement the build scanners and wire the scripts
@@ -543,7 +546,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - _Requirements: 4.6, 8.3, 8.4_
 
 - [ ] 19. Gate G2 checkpoint
-  - On a clean clone, run `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm --filter @simtj/web build:test` (with `SIMTJ_TEST_BUILD=1` and a fake `SIMTJ_E2E_CLIENT_ID`) and `pnpm --filter @simtj/web test:browser`. Confirm in the PR that the G2 fixture test of task 15.3 passed: a signed-in Scenario Runner sees only its own projects and an Admin sees every project, verified against fakes and MSW with no deployment. List every open request (G-1, G-2, G-9, G-11) and report what actually ran. Ensure all pass, and ask the user if questions arise.
+  - On a clean clone, run `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm --filter @simtj/web build:test` (with `SIMTJ_TEST_BUILD=1` and a fake `SIMTJ_E2E_CLIENT_ID`) and `pnpm --filter @simtj/web test:browser`. Confirm in the PR that the G2 fixture test of task 15.3 passed: a signed-in Scenario Runner sees only its own projects and an Admin sees every project, verified against fakes and MSW with no deployment. List every open request (G-1, G-2, G-9), state whether `RunStateSnapshotSchema` (X-13) has merged or the null-only guard is still in place, list the `es-MX` values of `evaluation.label` and `evaluation.inProgress` as pending user review (A-27), and report what actually ran. Ensure all pass, and ask the user if questions arise.
 
 ## Notes
 

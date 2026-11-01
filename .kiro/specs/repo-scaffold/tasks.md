@@ -146,7 +146,7 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - Verify: `pnpm typecheck` and `pnpm lint` exit 0.
     - _Requirements: 3.6, 4.5, 5.3_
 
-- [~] 6. Checkpoint: TypeScript side complete
+- [x] 6. Checkpoint: TypeScript side complete
   - Run `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm test` (11 passing), `pnpm lint`, `pnpm typecheck`, `pnpm test:e2e` and `pnpm format` followed by `git status --porcelain`. Ensure all pass, and ask the user if questions arise.
 
 - [x] 7. Python workspace
@@ -173,8 +173,8 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - `.kiro/steering/**` is a shared path under the serialized-merge rule. Before opening the PR, confirm that no other open PR touches `.kiro/steering/**` or the root manifests. Follow the `agent-coordination` steering for branch and PR naming.
     - _Requirements: A-01, A-09 (Assumptions); supports 13.4_
 
-- [ ] 9. Gate G0: clean-clone run, breakage checks and evidence
-  - [~] 9.1 Run the eight G0 commands twice on a Clean_Clone
+- [x] 9. Gate G0: clean-clone run, breakage checks and evidence
+  - [x] 9.1 Run the eight G0 commands twice on a Clean_Clone
     - Make a fresh `git clone` of the branch into a scratch directory, with no `node_modules/`, `.venv/`, `dist/` or caches. Use Node 24 and Python 3.12.
     - Run in order: `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `uv sync --locked`, `uv run pytest`, `uv run ruff check .`. Capture each exit code and final summary line. `pnpm test` must report 11 passes and `uv run pytest` 5 passes, with both Property 0 tests listed as passed.
     - Then run the extra checks: `pnpm format` followed by `git status --porcelain` (empty), `uv run ruff format --check .`, `pnpm test:e2e` (0 tests, exit 0), `pnpm --filter @simtj/web test`, `pnpm --filter infrastructure synth` with no AWS credentials or `AWS_PROFILE`, `pnpm -r ls --depth -1 --json` (ten packages plus root), and `git ls-files apps/web/src` (six placeholders).
@@ -182,7 +182,7 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - If any Command_Contract in `tech.md` cannot be met as written, update `tech.md` in this PR with the replacement command and the reason. It is a shared steering file, so the 8.1 serialized-merge check applies.
     - _Requirements: 2.4, 2.7, 3.2, 3.3, 5.2, 5.3, 5.4, 5.5, 5.7, 6.3, 6.5, 7.2, 7.4, 9.4, 9.5, 10.2, 11.3, 13.1, 13.3, 13.4, 13.5_
 
-  - [~] 9.2 Run the temporary-breakage checks in a scratch worktree
+  - [x] 9.2 Run the temporary-breakage checks in a scratch worktree
     - Use `git worktree add` on a scratch branch. Apply one breakage at a time, run the command, record the exit code and the relevant output, then revert. Commit none of it.
     - Run every row of design "Negative checks (layer 4)":
       - 1.4: Node 22 with `pnpm install --frozen-lockfile` → engine error.
@@ -208,12 +208,12 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - Remove the worktree afterwards with `git worktree remove`. Do not run `git reset --hard` on the main checkout.
     - _Requirements: 1.4, 1.6, 3.4, 3.5, 3.6, 4.4, 4.5, 5.8, 6.6, 7.11, 7.12, 7.13, 7.14, 7.15, 7.16, 7.17, 8.5, 10.3, 11.4, 12.6_
 
-  - [~] 9.3 Record the G0 evidence in the scaffold PR description
+  - [x] 9.3 Record the G0 evidence in the scaffold PR description
     - Fill the table from design "G0 evidence record": host OS version and CPU architecture; `node`, `pnpm`, `python` and `uv` versions plus the pinned catalog and dev-group versions from 1.1 and 7.1; each G0 command with exit code and final summary line; the second-run `git status --porcelain` output; each breakage check from 9.2 with the command and observed exit code; and the deviations (R-01 placeholder stack, R-02 browser need, R-09 CI-profile output, ESLint `regex` fallback, pnpm allowlist, any `tech.md` change under 13.4).
     - Enter only values observed in 9.1 and 9.2. If a check failed or could not run, say so, with the reason and what unblocks it.
     - _Requirements: 13.2, 13.4, 13.5_
 
-- [~] 10. Final checkpoint
+- [x] 10. Final checkpoint
   - Ensure all G0 commands pass and the evidence table is complete, and ask the user if questions arise.
 
 ## Notes

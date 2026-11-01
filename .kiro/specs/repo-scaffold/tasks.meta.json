@@ -266,6 +266,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793526948074
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793530265313
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793530321236
       }
     ],
     "7.1 Create the root `pyproject.toml`, the root `conftest.py` and the four Python_Projects, then generate `uv.lock`": [
@@ -324,6 +334,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793526948078
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793529598650
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793529721407
       }
     ],
     "9.2 Run the temporary-breakage checks in a scratch worktree": [
@@ -331,6 +351,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793526948079
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793529727095
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793530064528
       }
     ],
     "9.3 Record the G0 evidence in the scaffold PR description": [
@@ -338,6 +368,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793526948081
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793530064524
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793530257510
       }
     ],
     "10. Final checkpoint": [
@@ -345,6 +385,16 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793526948081
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793530322074
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793530411109
       }
     ],
     "1. Pin runtimes and create the workspace root": [
@@ -394,6 +444,13 @@
         "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
         "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
         "timestamp": 1793529568019
+      }
+    ],
+    "9. Gate G0: clean-clone run, breakage checks and evidence": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793530257513
       }
     ]
   }

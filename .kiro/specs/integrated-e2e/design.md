@@ -1,5 +1,9 @@
 # Design Document: integrated-e2e
 
+**Post-design amendment (2026-10-31, commit d40750b).** The requirements changed after this design was first written: 1.3 and A-01 now list the ten Local_Substitutes this design uses, with the `aedes` broker in place of Mosquitto (A-21, X-10); 2.2 compares the displayed `networkRevisionId` with the API `StudyArea` value (A-22, X-06); 3.1 and new Requirement 14 build one Project_Demand_Revision per project from the Zona_Rio_Zone_Fixture (A-23, X-05, D-08); 1.11, 1.12 and new Requirement 15 clean up through the Admin Project_Deletion (A-24, G6, X-01); 12.3 allows the demand build and Project_Deletion bounds. Cross-spec rulings applied in place: Project_Deletion follows `geospatial-persistence` Requirement 29 (202 `ProjectDeletionRecord`, `GET /projects/{projectId}/deletion` until `DELETED`, 409 `PROJECT_HAS_ACTIVE_RUNS` while runs are active, stale `DELETING` restart, current S3 versions deleted and noncurrent versions left to lifecycle), so teardown drains active runs first (E2E-15); live progress reaches the run status view through the shell's Realtime_Host (G3); the Report_Panel and the report list route find reports (G4, X-11); member lists are `ProjectMemberView` pages (G5); the Recorded_Model normalizes Volatile_Ids (G7, X-04); every project-owned item carries `ProjectItemsPK` on the sparse `ProjectItemsIndex`; AgentCore runtimes are `simtj_<env>_evaluation` / `simtj_<env>_planning` and the IoT authorizer is `simtj-<env>-authorizer`; the five keyboard-only E2E flows of `2d-editor` (7.7, 18.28, 20.20, 22.36, 25.21) live under `tests/e2e/editor/` (E2E-18). New items are Properties 31 to 33, decisions E2E-15 to E2E-19 and gaps X-12 to X-14.
+
+**Second amendment (2026-11-01).** Gaps X-12 to X-14 are resolved in the requirements: 15.10 to 15.13 re-sweep the `cleanup.stranded` lists of the last 7 days of Evidence_Reports (X-12); 15.3 raises the deletion bound to 1,200 s per project (X-13); 3.1, 14.4 and 14.6 check demand on scenario creation, version save and the created run item instead of the launch request (X-14). New items are Properties 34 and 35; Properties 31 and 33 are adjusted.
+
 ## Overview
 
 `integrated-e2e` is the Wave 6 suite that proves the other 13 specs work together. It scripts the MVP exit test of `docs/AIDLC_SPEC_MAP.md` as one ordered Playwright file (the Vertical_Slice), adds the negative paths that the truthfulness rules depend on, checks every API route against the contracts Permission_Matrix, and writes a Trace_Matrix and a per-run Evidence_Report that carries the G6 verdict.
@@ -23,8 +27,14 @@ Everything lives under `tests/e2e/**` (owner `integration-owner`). The suite rea
 | The Session_Hook is `window.__simtjSessionHook.establish({ idToken, accessToken, refreshToken })` in a `build:test` bundle written to `apps/web/dist-test/` (`SIMTJ_TEST_BUILD=1 SIMTJ_E2E_CLIENT_ID=<id>`), never uploaded by the Web_Stack. `establish` runs `validateTokens` against the E2E_Client ID compiled in. The suite must serve `dist-test/` with its own `config.json`. | `web-shell-auth` WS-15, G-8, Session_Hook section | The Web_Server substitute serves `dist-test/` in both modes; Cloud_Mode builds it with the dev E2E_Client ID. Sentinel strings for the 2.9 bundle scan are the ones `web-shell-auth` already lists (`__simtjSessionHook`, `installSessionHook`, `SIMTJ_TEST_BUILD`, `__SIMTJ_TEST_BUILD__`, `SIMTJ_E2E_CLIENT_ID`). |
 | Local_Runner_Mode: `python -m simtj_runner.cli local --inputs <dir> --out <dir>` with `FsBlobStore` (keys → relative paths, `put_new` fails if present), `FileRunStatusStore` and `JsonlEventSink` (`events.jsonl`). Exit code is the Runner_Exit_Code. `--engine fake` needs `SIMTJ_ALLOW_FAKE_ENGINE=1`. | `simulation-lifecycle`, Local_Runner_Mode section | The Runner_Bridge maps run input keys to files, runs the image with `--network none`, then uploads outputs, applies status updates and republishes events. The bridge refuses to set `SIMTJ_ALLOW_FAKE_ENGINE`. |
 | `authorize` checks role null, then membership (non-admin), then grant, then run creator. `AUTHZ_REASON_ERROR_CODE` maps `NOT_A_MEMBER` → `NOT_FOUND`, the others → `FORBIDDEN`. `studyArea.prepare` is A/A/–/–; `run.cancel` is A/A/C/–; `run.viewLive` is A/A/A/–. | `data-contracts` design, Permission_Matrix | The Expected_Outcome function wraps `authorize` and adds only the Visible_Project rule. User_A prepares the study area (D-14, A-15). |
-| The route list lives as data in `infrastructure/cdk/lib/routes.ts` "so `integrated-e2e` can compare it with the exported API". The route table has `DELETE /projects/{projectId}/members/{userSub}` and no other `DELETE`. | `infrastructure-security` route table; `geospatial-persistence` route table | The drift check reads the exported route list. The Cleanup_Script can only remove memberships today; every other Owned_Test_Resource is reported as stranded (gap X-01). |
-| `Recorded_Model` hashes the canonical request with the nonce replaced, and a changed request raises `RecordingStale`. Tools run for real against fixtures. | `ai-evaluation-agent`, Recorded_Model section | Slice run IDs are new on every E2E_Run, so the recorded request hash cannot match. The suite needs ID normalization in the Recorded_Model (gap X-04). |
+| The route list lives as data in `infrastructure/cdk/lib/routes.ts` "so `integrated-e2e` can compare it with the exported API". The route table now has `DELETE /projects/{projectId}` and `GET /projects/{projectId}/deletion` (`project.delete`) beside `DELETE /projects/{projectId}/members/{userSub}`. | `infrastructure-security` route table; `geospatial-persistence` Requirement 29 | The drift check reads the exported route list. Cleanup deletes whole projects (Requirement 15); X-01 is closed. |
+| Project_Deletion: `DELETE` returns 202 with the `ProjectDeletionRecord` (`DELETING`), 200 with the stored record when already `DELETED`, 202 again for `FAILED` (restart) and for a stale `DELETING` older than 3 × `maxProjectDeletionSeconds` (900 s default); 409 `PROJECT_HAS_ACTIVE_RUNS` (not retryable) while any run is `CREATED` to `FINALIZING`; 503 `PROJECT_DELETION_FAILED` (retryable). `GET …/deletion` returns `status` `DELETING`, `DELETED` (with counts and `expiresAt`) or `FAILED` (with `failure`). While `deleting = true` every other project route returns 404 and `GET /projects` omits the project. Current S3 versions are deleted with no `VersionId`; noncurrent versions expire by lifecycle (30 d dev, 90 d demo). The record itself stays until `expiresAt` and carries no `ProjectItemsPK`. | `geospatial-persistence` Requirement 29; `data-contracts` Requirement 26; cross-spec notes | "Completed" in Requirement 15 means `DELETED`, "failed" means `FAILED`. The Cleanup_Script cancels and waits out active runs before the first `DELETE` (E2E-15). The local cascade oracle ignores the deletion record and noncurrent versions (E2E-16). |
+| Every project-owned item carries `ProjectItemsPK = PROJECTITEMS#<projectId>` on the sparse KEYS_ONLY GSI `ProjectItemsIndex` of the Projects_Table and Simulations_Table (Simulations projects `status`); handlers get the name from `PROJECT_ITEMS_INDEX_NAME`. Writers that publish into a project add a ConditionCheck that the Project item has no `deleting = true`. | `infrastructure-security` A-47; geo X-16 to X-19 | DynamoDB Local tables come from the synthesized template, GSIs included; the storage self-test checks that `ProjectItemsIndex` exists on both tables. The cascade oracle does not use the index; it scans (E2E-16). |
+| Demand is bound to a scenario: `POST /projects/{projectId}/scenarios` and every version save carry `demandRevisionId`; `CreateRunRequest` has no demand field and the run item copies the version's `demandRevisionId`. Zone sets: `POST …/areas/{areaId}/zone-sets` (`zones.manage`, 201). Demand builds: `POST /projects/{projectId}/demand-builds` (`demand.edit`), status from `GET …/demand-builds/{demandBuildId}`. | `geospatial-persistence` Requirements 4, 13, 26, 27; `simulation-lifecycle` 1.1 | Requirement 14 builds demand before the scenario exists. The 14.6 guard checks the demand that a launch resolves to: the scenario and version requests and the created run item (X-14, resolved by the 3.1, 14.4 and 14.6 amendment). |
+| `Recorded_Model` replaces every Volatile_Id (run, comparison, report, request, proposal, correlation ID) with a Stable_Placeholder such as `<runId:2>` before hashing (G7). Tools run for real against fixtures. The agents' own Recorded_Model suites are their CI path; a live-model test is environment-dependent. | `ai-evaluation-agent` glossary and Recorded_Model section | Recordings made once match every E2E_Run (X-04 closed). Local mode replays the `e2e-slice` and `e2e-incomparable` recordings; Cloud_Mode calls the deployed `simtj_dev_evaluation` runtime, and G6 needs that live pass. |
+| The shell's Realtime_Host loads `createRealtimeController` from `features/realtime` and starts it for the route's `runId` on `/projects/:projectId/runs/:runId/live` and `/projects/:projectId/playback?runId=` when the role holds `run.viewLive`; the run status view reads only the `realtime.runState` bus slot. The browser derives the authorizer name `simtj-<env>-authorizer` from Runtime_Config `envName` with `authorizerNameFor`. | `realtime-mqtt` design (RT-15 to RT-17), `web-shell-auth` Requirement 20 | 3.3 opens the live route and reads frames of the connection the Realtime_Host opened; `iot-fake` accepts only the name `authorizerNameFor(envName)` returns. |
+| The Report_Panel sits beside the Displayed_Comparison and lists reports through `GET /projects/{projectId}/ai/evaluation-requests?comparisonId=` (`evaluation.view`, `EvaluationReportList`, at most 50 items, no cursor). Request IDs have the `req-` prefix. | `ai-evaluation-agent` Requirement 20, `scenario-comparison` Requirement 17 | 4.8 has User_C find the report through the list route and the Report_Panel instead of a URL `requestId` (X-11 closed). |
+| `GET /projects/{projectId}/members` (Admin) returns a `ProjectMemberListResponse` of `ProjectMemberView` items: `userSub`, `addedBy`, `addedAt` from the membership item and `email`, `displayName`, `role` read from Cognito, each possibly `null`, paged by `limit` and `nextCursor`. | `geospatial-persistence` 22.10, `data-contracts` Requirement 23 (G5) | 2.11 pages the whole list, compares `userSub` and `addedBy`, and checks a non-null `role` against the expected Role. `email` and `displayName` never enter the Evidence_Report. `identity-fake` serves `ListUsers`, `AdminGetUser` and `AdminListGroupsForUser`. |
 | IR-018: User_E is accepted as data in E2E_Users_Secret. The dev token path without email for the Managed_User is **rejected** (conflicts with infra 14.13). | `infrastructure-security` Request_Register, G-11 | Requirement 7 criteria 15 to 17 token-claim checks run only in Local_Fixture_Mode. In Cloud_Mode they record `skipped` with reason `MANAGED_USER_TOKEN_PATH_REJECTED` (decision E2E-9, gap X-02). |
 | The Pre_Token_Trigger resolves native Role_Groups like any other user's, so E2E users need no trigger change. | `geospatial-persistence` X-15, infra G-12 | A-14 is closed. The suite asserts the single-group claim (2.1) and does not special-case it. |
 | The comparison service rejects a non-`SUCCEEDED` run with `VALIDATION_ERROR` and field error `RUN_NOT_SUCCEEDED` (400). | `scenario-comparison` design, error table | Requirement 5.3 asserts the Error_Envelope shape and, as documented evidence, records the code; it does not hard-fail on a different code (A-09). |
@@ -39,18 +49,23 @@ Everything lives under `tests/e2e/**` (owner `integration-owner`). The suite rea
 |---|---|---|---|
 | E2E-1 | S3 and DynamoDB locally | **Emulators**: MinIO for S3, DynamoDB Local for DynamoDB. The handlers depend on conditional writes (`If-None-Match: *`, `ConditionExpression`), consistent reads, GSIs and pagination; an emulator runs the same SDK calls. `simulation-lifecycle` and `scenario-comparison` already require DynamoDB Local and an S3 endpoint that honours `If-None-Match`, so one tool set serves all suites. A startup self-test proves the conditional-put semantics before the first test. | Contract_Fakes for storage. They would re-implement condition semantics in test code and drift silently (R-02). |
 | E2E-2 | Step Functions and ECS locally | **Contract_Fake `sfn-fake`** that interprets the state machine ASL taken from the credential-free `cdk synth` output. It supports `Task` (`lambda:invoke`, `ecs:runTask.sync`), `Choice`, `Pass`, `Succeed`, `Fail`, `Retry` and `Catch`; anything else fails with `SFN_FAKE_UNSUPPORTED`. `ecs:runTask.sync` goes to the Runner_Bridge. | AWS Step Functions Local. It is no longer maintained for feature parity, and a hand-written orchestrator would not read the real ASL. |
-| E2E-3 | MQTT and the Iot_Authorizer locally | **Contract_Fake `iot-fake`**: an `aedes` broker over WSS whose connect hook calls the real `createAuthorizerHandler` from `services/realtime` (with DynamoDB Local lookups and a `CognitoJwtVerifier` preloaded through `cacheJwks`), then enforces the returned policy documents for subscribe and receive. An HTTP endpoint accepts IoT Data plane `Publish` from Lambda hosts. | Eclipse Mosquitto (A-01). It cannot run the real authorizer, so the browser connection would be unauthenticated and 3.3 could not hold locally. **Needs confirmation** because it changes A-01. |
+| E2E-3 | MQTT and the Iot_Authorizer locally | **Contract_Fake `iot-fake`**: an `aedes` broker over WSS whose connect hook calls the real `createAuthorizerHandler` from `services/realtime` (with DynamoDB Local lookups and a `CognitoJwtVerifier` preloaded through `cacheJwks`), then enforces the returned policy documents for subscribe and receive. An HTTP endpoint accepts IoT Data plane `Publish` from Lambda hosts. The connect request must name the authorizer `authorizerNameFor(envName)` (`simtj-<env>-authorizer`), imported from `services/realtime`, and topics use the prefix `simtj/<env>/`. | Eclipse Mosquitto. It cannot run the real authorizer, so the browser connection would be unauthenticated and 3.3 could not hold locally. Confirmed by the 1.3 and A-01 amendment (A-21). |
 | E2E-4 | Cognito locally | **Contract_Fake `identity-fake`**: per-run RSA key, JWKS, `InitiateAuth` (`USER_PASSWORD_AUTH`, `REFRESH_TOKEN_AUTH`), the admin actions that `allowlist-admin` calls, and token claims matching the dev pool shape (issuer string, `client_id`, `token_use`, `cognito:groups` with one Role). Unlisted actions fail with `COGNITO_FAKE_UNSUPPORTED_ACTION`. | Running the Pre_Token_Trigger handler for every token. It adds a path whose only output for E2E users is their native group (X-15). The Managed_User tokens do run it (7.15 to 7.17). |
-| E2E-5 | AgentCore and Bedrock locally | **Contract_Fake `agentcore-fake`**: serves `InvokeAgentRuntime` for the evaluation worker and runs the evaluation runtime app in a local `uv run` process with the Recorded_Model. | Mocking the worker's response. It would skip the guard and the tools, and `testing.md` forbids a mocked AI response as evidence. |
-| E2E-6 | Lambda functions locally | **Contract_Fake `lambda-host`**: one Node process per TypeScript bundle (`dist/<componentId>/index.mjs`) and one Python shim process per Python handler, fed API Gateway HTTP API v2.0 events by `apigw-fake`, plus `Invoke` with `InvocationType=Event` for the worker functions. `apigw-fake` verifies JWTs with `CognitoJwtVerifier` + `cacheJwks` and copies claims into `requestContext.authorizer.jwt.claims`. | SAM local. It needs Docker per invoke and a template per function, and has no JWT authorizer emulation. |
+| E2E-5 | AgentCore and Bedrock locally | **Contract_Fake `agentcore-fake`**: serves `InvokeAgentRuntime` for the evaluation worker and runs the evaluation runtime app in a local `uv run` process with the Recorded_Model (Volatile_Id normalization, G7). It registers only the runtime name `simtj_<env>_evaluation` (underscores, as AgentCore requires) and fails any other name with `AGENTCORE_FAKE_UNKNOWN_RUNTIME`; the runtime reads its API base URL from `ssm-fake` at `/simtj/<env>/evaluation/apiBaseUrl`. | Mocking the worker's response. It would skip the guard and the tools, and `testing.md` forbids a mocked AI response as evidence. |
+| E2E-6 | Lambda functions locally | **Contract_Fake `lambda-host`**: one Node process per TypeScript bundle (`dist/<componentId>/index.mjs`) and one Python shim process per Python handler, each with the `Environment.Variables` of its function in the synthesized template (tokens resolved to local names, so `PROJECT_ITEMS_INDEX_NAME` is `ProjectItemsIndex`), fed API Gateway HTTP API v2.0 events by `apigw-fake`, plus `Invoke` with `InvocationType=Event` for the worker functions. `apigw-fake` verifies JWTs with `CognitoJwtVerifier` + `cacheJwks` and copies claims into `requestContext.authorizer.jwt.claims`. | SAM local. It needs Docker per invoke and a template per function, and has no JWT authorizer emulation. |
 | E2E-7 | Egress | Defense in depth: Playwright `context.route('**/*')` on every browser context, a `--import` preload in Node hosts that wraps `dns.lookup` and `net.connect`, a `socket.getaddrinfo` patch in Python shims, and `--network none` for the runner container. Each guard reports to one Egress_Log that the active test reads. | Browser-only guard. Handler processes would then reach AWS through the default SDK chain unnoticed. |
 | E2E-8 | Child-process credentials | The suite process must hold no AWS credential variables (1.4). Substitute child processes get placeholder signing credentials (`AWS_ACCESS_KEY_ID=e2e-local-fake`, `AWS_SECRET_ACCESS_KEY=e2e-local-fake`), which the emulators accept and AWS would reject, and `AWS_REGION` read from `config/local.json`, never hardcoded in code. They also get `AWS_SHARED_CREDENTIALS_FILE=/dev/null`, `AWS_CONFIG_FILE=/dev/null`, `AWS_EC2_METADATA_DISABLED=true` and one `AWS_ENDPOINT_URL_<SERVICE>` per substitute. | Leaving the SDK default chain on. It would read `~/.aws` on a developer laptop. |
 | E2E-9 | Managed_User tokens in Cloud_Mode | Run 7.15 to 7.17 API checks (Allowlist listing, Role change, disable) in both modes. Run the token-claim and refresh-rejection checks only locally; in Cloud_Mode they are a separate test that records `skipped`, reason `MANAGED_USER_TOKEN_PATH_REJECTED`. | A new dev token path, rejected by infra IR-018. |
 | E2E-10 | Non-project-scoped routes in the Matrix_Test | For `projectScoped: false`, both membership states are still called (13.4 says every combination), and Expected_Outcome uses `isProjectMember: true` and visibility true. `GET /fixture-boundary` and `GET /projects` use `project.view` in the Route_Catalog, since "role resolves" is not a Permission value. | Calling such routes once per Role. That breaks the "exactly once per combination" count of 13.4. |
 | E2E-11 | Route drift source | Local: the route list exported from `infrastructure/cdk/lib/routes.ts` as `routes.generated.json` (request R-INF-3). Cloud: `apigatewayv2:GetRoutes` through the `e2e-cloud` CI role. Path parameter names are normalized to `{}` before comparing. | Parsing the synthesized template. Route keys there are tokens until deploy. |
-| E2E-12 | Run work in Local_Fixture_Mode for network preparation and demand build | The Runner_Bridge runs the image's `prepare-network` and `build-demand` task entrypoints on an internal Docker network that reaches only MinIO and DynamoDB Local, through `AWS_ENDPOINT_URL_S3` and `AWS_ENDPOINT_URL_DYNAMODB`. Only `run` uses Local_Runner_Mode (1.2 names it for runs). **Needs confirmation** from `geo-agent` and `simulation-agent` that the task entrypoints honour those variables. | Seeding the reference build as the study area. 2.2 needs a real `READY` transition for a sub-portion. |
+| E2E-12 | Run work in Local_Fixture_Mode for network preparation and demand build | The Runner_Bridge runs the image's `prepare-network` and `build-demand` task entrypoints on an internal Docker network that reaches only MinIO and DynamoDB Local, through `AWS_ENDPOINT_URL_S3` and `AWS_ENDPOINT_URL_DYNAMODB`. Only `run` uses Local_Runner_Mode (1.2 names it for runs). `build-demand` is launched by the Demand_Build API of Requirement 14 in both modes, never by the suite directly. **Needs confirmation** from `geo-agent` and `simulation-agent` that the task entrypoints honour those variables (R-GEO-3). | Seeding the reference build as the study area. 2.2 needs a real `READY` transition for a sub-portion. |
 | E2E-13 | Session lifetime | The Session_Manager re-establishes each browser session through the Session_Hook with refreshed tokens when the access token is older than 45 minutes of harness time. Refresh happens Node-side through the E2E_Client (`REFRESH_TOKEN_AUTH`). | Relying on the web app's refresh timer. Under the Injected_Clock it computes the due time from a fake "now" that is months earlier, so it never fires. |
 | E2E-14 | Workers | `workers: 1`, `fullyParallel: false`. The slice and the RBAC checks share projects and must not race. | Parallel workers. R-03 time pressure is handled by the per-PR and nightly split, not by concurrency. |
+| E2E-15 | Active runs at teardown (15.2, 409 `PROJECT_HAS_ACTIVE_RUNS`) | **Drain, then delete.** Before the first `DELETE /projects/{projectId}`, the Cleanup_Script lists the project's runs as User_D through `GET /scenarios/{scenarioId}/runs` for each scenario, sends `POST /runs/{runId}/cancel` for every run not in `SUCCEEDED`, `FAILED` or `CANCELLED`, and waits with `waitForTerminal` under the run bound of 3.8 (the only wall-clock bound 12.3 allows for runs). A 409 after the drain is not retried, because the envelope says `retryable: false` (15.4); the project goes to `cleanup.stranded` with `PROJECT_HAS_ACTIVE_RUNS`. | Retrying `DELETE` on 409 until runs end. It hides a run that does not respond to cancel, and 15.4 allows one retry only for retryable errors. |
+| E2E-16 | Cascade proof in Local_Fixture_Mode (15.7) | **Independent scan oracle.** After `DELETED`, the suite runs `ListObjectsV2` on `projects/{projectId}/` in MinIO (current versions only) and a full `Scan` of every DynamoDB Local table, and passes the result to `findProjectResidue`. It does not use `ProjectItemsIndex`, because an item that a writer forgot to tag is exactly what the scan must find. The Project_Deletion_Record (`PROJECTDELETION#<projectId>` / `META`) is excluded, since it outlives the project until `expiresAt`; noncurrent object versions are recorded as a count and not asserted, since lifecycle removes them. | Querying `ProjectItemsIndex`. That would repeat the service's own selection and miss untagged items. |
+| E2E-17 | Demand per project (Requirement 14) | **`ProjectDemandRegistry`** in the suite process: one entry per project with `zoneSetRevisionId`, `demandBuildId`, `demandRevisionId`, written once by `buildProjectDemand` and read by every scenario, version and run helper. The Api_Client consults it on each scenario creation request, each version save request and each created run item (14.4, 14.6). | One shared demand revision for all projects. 14.4 and D-14 require one per project. |
+| E2E-18 | Editor keyboard flows requested by `2d-editor` | **`tests/e2e/editor/` owned by `integration-owner`** (R-ED-1): five keyboard-only files, one per criterion `2d-editor` 7.7, 18.28, 20.20, 22.36 and 25.21, each tagged with that spec's Req_Tag (`REQ-2D-EDITOR-07`, `-18`, `-20`, `-22`, `-25`), in the Playwright project `editor-kbd` and the project `{e2eRunId}-editor`. The 9.1 pointer lint applies to them. | Writing them under `apps/web/src/features/editor`. Those are Vitest unit paths and cannot drive the integrated stack. |
+| E2E-19 | Bilingual UI | Page helpers resolve accessible names from the Message_Catalog of the context's locale. The checks that name both locales (2.8, 7.8) run once per Supported_Locale with a context per locale; `labels.spec.ts` also runs in both. The slice, the editor keyboard flows and 15.8 run in `en-US` and compare announcements with the catalog value of their key (`editor.studyArea.keyboardHelp`, "Project deleted."), so a translation change does not break them. | Hardcoded English strings. They break the `es-MX` runs and copy text the catalog owns (A-19). |
 
 ## Architecture
 
@@ -135,20 +150,21 @@ sequenceDiagram
   D->>S: create Slice_Project {e2eRunId}-slice
   D->>S: add members A, B, C (2.11)
   A->>S: drag Slice_Config box inside Zona Río (studyArea.prepare, D-14)
-  S-->>A: StudyArea READY, networkRevisionId (2.2)
-  D->>S: upload zone set from fixtures/zona-rio/zones (zones.manage) [gap X-05]
-  A->>S: build demand from Slice_Config traffic inputs (demand.edit) [gap X-05]
-  A->>S: save v000001 (0 operations) (2.3)
+  S-->>A: StudyArea READY, networkRevisionId net-… equal to API value (2.2)
+  D->>S: POST zone-sets with fixtures/zona-rio/zones (zones.manage) → 201 READY (14.1)
+  A->>S: POST demand-builds with Demand_Inputs (demand.edit) → READY, demand-… (14.2, 14.3)
+  A->>S: create scenario with that demandRevisionId; save v000001 (0 operations) (2.3)
   A->>S: apply operation, validate, save v000002 (2.4, 2.5)
-  B->>S: launch baseline + candidate (seed, duration, demand, X-Correlation-Id)
-  S-->>B: RunEvents on Events_Topic over WSS (3.3)
+  B->>S: launch baseline + candidate (seed, duration, X-Correlation-Id); runs carry the Project_Demand_Revision (3.1, 14.6)
+  S-->>B: RunEvents on Events_Topic over WSS via the Realtime_Host (3.3)
   O->>S: Manifest_Verifier on both runs (3.5–3.7)
   C->>S: open candidate in 3D, REPLAY, vehicles at checkSimTimeSeconds (4.1, 4.2)
   B->>S: create comparison (4.3)
   O->>O: Delta_Oracle vs ComparisonResult and C's table (4.4)
-  A->>S: request evaluation (4.5–4.7)
-  C->>S: open the same report (4.8)
+  A->>S: request evaluation from the Report_Panel (4.5–4.7)
+  C->>S: report list route → Report_Panel shows the same report (4.8)
   E->>S: project list without the slice project (7.1)
+  Note over D,S: teardown project "cleanup": drain runs, DELETE /projects/{id}, poll /deletion until DELETED (15)
 ```
 
 Each numbered group is one `test.step` named after the requirement it covers, so a failure in the Evidence_Report names the spec boundary (R-01).
@@ -161,9 +177,12 @@ Each numbered group is one `test.step` named after the requirement it covers, so
 | `slice` | `slice/mvp-exit.spec.ts` | `checks` | `test.describe.configure({ mode: 'serial' })`; writes `slice-state.json` |
 | `paths` | `negative/*.spec.ts`, `rbac/*.spec.ts`, `truthfulness/*.spec.ts` | `slice` | reads slice IDs; Rbac_Project and Matrix projects are created here |
 | `a11y` | `a11y/*.spec.ts` | `checks` | keyboard path in its own project `{e2eRunId}-a11y` |
+| `editor-kbd` | `editor/*.spec.ts` | `checks` | `2d-editor` keyboard-only flows (E2E-18) in project `{e2eRunId}-editor` |
 | `fallback` | `fallback/precomputed-replay.spec.ts` | `slice` | local always (8.8); cloud only `WHERE fallbackMode = precomputed` |
+| `admin-delete` | `cleanup/ui-delete.spec.ts` | `paths` | 15.8 typed-name deletion of the Rbac_Project through the web app, after 7.10 to 7.12 |
+| `cleanup` | `cleanup/cleanup.spec.ts` | — (teardown of `checks`) | Playwright `teardown` project of `checks`, so it runs after every dependent project with any outcome; 1.11, 15.1 to 15.7 |
 
-Playwright skips dependents when a dependency fails. The Evidence_Report records those as `skipped` with reason `DEPENDENCY_FAILED:<project>`.
+Playwright skips dependents when a dependency fails. The Evidence_Report records those as `skipped` with reason `DEPENDENCY_FAILED:<project>`. The `cleanup` project is declared as `teardown: 'cleanup'` on `checks`, which Playwright runs after all projects that depend on `checks` finish, whatever their result; the first implementation PR verifies that transitive dependents are included with the pinned Playwright version, with the global teardown calling the same library as fallback (R-11).
 
 ## Components and Interfaces
 
@@ -176,7 +195,7 @@ tests/e2e/
 ├── vitest.config.ts                unit + property tests of src/**, setupFiles ../../vitest.setup.ts
 ├── tsconfig.json                   extends ../../tsconfig.base.json
 ├── global-setup.ts                 Mode_Resolver, guards, Local_Stack start or Cloud_Endpoints load, e2eRunId
-├── global-teardown.ts              Evidence_Report write, Cleanup_Script (cloud), Local_Stack stop
+├── global-teardown.ts              Evidence_Report write, Cleanup_Script fallback (R-11), Local_Stack stop
 ├── quarantine.json                 Quarantine_List
 ├── config/
 │   ├── slice.json                  Slice_Config
@@ -201,12 +220,18 @@ tests/e2e/
 │   │                               reporter.ts (Playwright reporter), render-md.ts
 │   ├── trace/                      requirements.ts, tags.ts, matrix.ts, render.ts
 │   ├── lint/                       source-lint.ts, quarantine-lint.ts
-│   ├── cleanup/                    select.ts, run.ts
-│   └── fixtures.ts                 test = base.extend({ clock, egress, sessions, api, evidence, quarantine })
+│   ├── cleanup/                    select.ts, drain.ts, deletion.ts (stepDeletion), residue.ts (findProjectResidue), run.ts
+│   ├── demand/                     project-demand.ts (buildProjectDemand, ProjectDemandRegistry), demand-guard.ts
+│   └── fixtures.ts                 test = base.extend({ clock, egress, sessions, api, evidence, quarantine, demand })
 ├── slice/mvp-exit.spec.ts
 ├── negative/                       failed-run.spec.ts, schema-reject.spec.ts, incomparable.spec.ts
 ├── rbac/                           permission-matrix.spec.ts, isolation.spec.ts, ui-gating.spec.ts,
-│                                   revocation.spec.ts, run-cancel.spec.ts, allowlist.spec.ts, role-override.spec.ts
+│                                   revocation.spec.ts, run-cancel.spec.ts, allowlist.spec.ts, role-override.spec.ts,
+│                                   project-delete-forbidden.spec.ts
+├── editor/                         keyboard-edit.spec.ts (2d-editor 7.7), keyboard-study-area.spec.ts (18.28),
+│                                   keyboard-zone.spec.ts (20.20), keyboard-od-demand.spec.ts (22.36),
+│                                   keyboard-scenario.spec.ts (25.21)
+├── cleanup/                        cleanup.spec.ts (teardown project), ui-delete.spec.ts (15.8)
 ├── truthfulness/labels.spec.ts
 ├── fallback/precomputed-replay.spec.ts
 ├── a11y/                           keyboard-path.spec.ts, axe-views.spec.ts
@@ -261,7 +286,7 @@ export default defineConfig({
 });
 ```
 
-Timeouts per project come from `config/local.json` and are not assertions: `slice` 3,600 s local and 7,200 s cloud; `paths` 5,400 s cloud because 7.17 may wait one Access_Token_Lifetime. `expect.timeout` stays at the Playwright default; long waits use `expect.poll` with explicit intervals.
+Timeouts per project come from `config/local.json` and are not assertions: `slice` 5,400 s local and 9,000 s cloud (raised from 3,600 s and 7,200 s to hold the demand build bounds of 14.5); `paths` 5,400 s cloud because 7.17 may wait one Access_Token_Lifetime; `cleanup` 1,200 s (`cleanupDeletionBoundSeconds`, 15.3) per project of the run and per re-sweep project (15.11), plus the drain bound. `expect.timeout` stays at the Playwright default; long waits use `expect.poll` with explicit intervals.
 
 ### Local_Stack and substitutes (`src/local/`, `src/substitutes/`, Requirement 1.2, 1.3)
 
@@ -269,13 +294,13 @@ Timeouts per project come from `config/local.json` and are not assertions: `slic
 
 | Substitute | Kind | Replaces | Interface it honours | Notes |
 |---|---|---|---|---|
-| `minio` | emulator | S3 | S3 API incl. `If-None-Match: *` | self-test: second conditional put returns 412 |
-| `dynamodb-local` | emulator | DynamoDB | DynamoDB API | tables from `cdk synth` output |
+| `minio` | emulator | S3 | S3 API incl. `If-None-Match: *` | self-test: second conditional put returns 412; Artifact_Bucket created with versioning enabled, as in the synthesized template |
+| `dynamodb-local` | emulator | DynamoDB | DynamoDB API | tables and GSIs from `cdk synth` output; self-test: `ProjectItemsIndex` exists on Projects_Table and Simulations_Table |
 | `sfn-fake` | Contract_Fake | Step Functions (+ ECS `runTask.sync`) | `StartExecution`, `DescribeExecution`, `StopExecution` (JSON 1.0) | ASL from synth; inputs and outputs validated against contracts where one exists |
 | `runner-bridge` | Contract_Fake | ECS Fargate task host | container commands `run`, `prepare-network`, `build-demand` | `run` → Local_Runner_Mode, `--network none`; image by digest from `config/local.json` |
-| `iot-fake` | Contract_Fake | IoT Core broker, custom authorizer host, IoT Data `Publish` | MQTT 3.1.1/5 over WSS; `POST /topics/{topic}` | calls real `createAuthorizerHandler`; every published payload passes `parseContract('RunEvent')` |
-| `identity-fake` | Contract_Fake | Cognito user pool | `InitiateAuth`, `GetUser`, listed admin actions, JWKS | rejects disabled users; revokes refresh tokens on `AdminUserGlobalSignOut` |
-| `agentcore-fake` | Contract_Fake | Bedrock AgentCore Runtime + Bedrock | `InvokeAgentRuntime` | Recorded_Model only; output marked `MODEL MODE: RECORDED` |
+| `iot-fake` | Contract_Fake | IoT Core broker, custom authorizer host, IoT Data `Publish` | MQTT 3.1.1/5 over WSS; `POST /topics/{topic}` | calls real `createAuthorizerHandler`; accepts only authorizer name `authorizerNameFor(envName)` (`simtj-<env>-authorizer`); every published payload passes `parseContract('RunEvent')` |
+| `identity-fake` | Contract_Fake | Cognito user pool | `InitiateAuth`, `GetUser`, listed admin actions incl. `ListUsers`, `AdminGetUser`, `AdminListGroupsForUser` (member list, G5), JWKS | rejects disabled users; revokes refresh tokens on `AdminUserGlobalSignOut` |
+| `agentcore-fake` | Contract_Fake | Bedrock AgentCore Runtime + Bedrock | `InvokeAgentRuntime` for `simtj_<env>_evaluation` only | Recorded_Model with Volatile_Id normalization only; output marked `MODEL MODE: RECORDED` |
 | `lambda-host` | Contract_Fake | Lambda | API events and async `Invoke` | Node 24 for `.mjs` bundles, Python 3.12 shim for Python handlers |
 | `apigw-fake` | Contract_Fake | API Gateway HTTP API + JWT authorizer | routes from `routes.generated.json` | rejects unknown routes with 404 `{"message":"Not Found"}` like HTTP API |
 | `ssm-fake` | Contract_Fake | SSM Parameter Store | `GetParameter`, `GetParameters` | values from `config/local.json` (Limits_Parameters, Fallback_Flag) |
@@ -329,7 +354,7 @@ export function createApiClient(o: { baseUrl: string; sessions: SessionManager; 
 };
 ```
 
-Every call sends a new UUID v4 `X-Correlation-Id` and, for `POST`, an `Idempotency-Key`. `latencyMs` uses `performance.now()` in the Node process, which the Injected_Clock does not touch. `route` is the matched Route_Catalog template, so latency is grouped per route (11.5).
+Every call sends a new UUID v4 `X-Correlation-Id` and, for `POST` and `DELETE`, an `Idempotency-Key` (a caller-supplied key overrides the generated one, so the Cleanup_Script can resend with the same key, 15.4). `latencyMs` uses `performance.now()` in the Node process, which the Injected_Clock does not touch. `route` is the matched Route_Catalog template, so latency is grouped per route (11.5).
 
 ### Page helpers and selectors (`src/pages/`, Requirement 2.7)
 
@@ -344,25 +369,47 @@ The file is one `test.describe.serial` with one test per requirement block. Each
 | Step | Actor | Action | Assertions |
 |---|---|---|---|
 | sign-in | all | tokens, `checkSingleRoleClaim`, Session_Hook | 2.1 |
-| project | User_D | `POST /projects` `{e2eRunId}-slice`; add A, B, C | 2.11 exact member set and `addedBy`; 2.12 each list shows it; 7.1 User_E list has no `{e2eRunId}-` project |
-| area | User_A | editor: drag the Slice_Config box (keyboard-equivalent covered in a11y) | 2.2 `READY`, displayed `networkRevisionId` equals API value (gap X-06) |
-| demand | User_D, User_A | zone set from fixture; demand build with Slice_Config inputs | demand build `READY`; `demandRevisionId` recorded (gap X-05) |
-| baseline | User_A | save unedited scenario | 2.3 `v000001`, `operationCount` 0 |
+| project | User_D | `POST /projects` `{e2eRunId}-slice`; add A, B, C | 2.11 exact `userSub` set and `addedBy` over every page of `GET /projects/{projectId}/members` (`ProjectMemberView`; a non-null `role` must equal the E2E_USER_ROLES value); 2.12 each list shows it; 7.1 User_E list has no `{e2eRunId}-` project |
+| area | User_A | editor: drag the Slice_Config box (keyboard-equivalent covered in a11y and `editor-kbd`) | 2.2 `READY`; displayed `networkRevisionId` starts with `net-` and equals `GET …/areas/{areaId}` `networkRevisionId`; no comparison with the fixture reference ID |
+| demand | User_D, User_A | `buildProjectDemand` (zone set from the Zona_Rio_Zone_Fixture as D, demand build with the Demand_Inputs as A) | 14.1 201, `READY`, zone set `networkRevisionId` equals the area's; 14.2 build `READY`, `demand-` prefix; 14.3 build `networkRevisionId` and `zoneSetRevisionId`; 14.5 bound; 14.7 evidence |
+| baseline | User_A | create the scenario with the Project_Demand_Revision; save unedited scenario | 2.3 `v000001`, `operationCount` 0; 14.6 guard on the scenario request |
 | edit | User_A | apply operation, validate, save | 2.4 `valid: true`, no `ERROR`; 2.5 `v000002`, one operation, `type` and target equal Slice_Config |
 | reload | User_A | reload page | 2.6 |
-| runs | User_B | launch both runs | 3.1, 3.2, 3.9 |
-| progress | User_B | watch run status view | 3.3, 3.4, 3.8 |
+| runs | User_B | launch both runs | 3.1 (run items' `demandRevisionId` equals the Project_Demand_Revision), 3.2, 3.9, 14.6 |
+| progress | User_B | open `/projects/:projectId/runs/:runId/live`, where the Realtime_Host starts the controller | 3.3, 3.4, 3.8 |
 | verify | suite | Manifest_Verifier on both | 3.5 to 3.7 |
 | replay | User_C | open candidate in 3D | 4.1, 4.2, 8.2, 8.3 |
 | compare | User_B, User_C | create comparison; C opens it | 4.3, 4.4, 8.4 |
-| evaluate | User_A, User_C | request evaluation; C opens it | 4.5 to 4.8, 8.4 |
+| evaluate | User_A, User_C | A requests evaluation from the Report_Panel; C opens the comparison, finds the report through the report list route and selects it in the Report_Panel | 4.5 to 4.8, 8.4 |
 | labels | all visited routes | Label_Checker after each navigation | 8.1, 8.2, 8.5 |
 
 Rule 2.13 is enforced by a `SliceActor` type: each step function receives only the session of the user named in its row; there is no "admin fallback" helper in the slice. A lint check fails if `mvp-exit.spec.ts` calls `sessions.context('User_D')` outside the `project` and `demand` steps.
 
-**Progress source (3.3).** The run status helper subscribes from the browser's own connection: the page exposes received events only through the UI, so the suite listens with `page.on('websocket')` frame events on the WSS connection to the IoT endpoint, decodes MQTT PUBLISH frames with `mqtt-packet`, and keeps those on the run's Events_Topic. The assertion is that each progress value shown in the UI equals the `progressPercent` of a received `RunEvent`, and that `sequence` values are strictly increasing. Authenticated means the connection URL carries the token parameter and the broker accepted the connection (CONNACK code 0).
+**Progress source (3.3).** The run status view gets live progress only from the shell: the Realtime_Host starts `createRealtimeController` for the route's `runId` and the view renders the `realtime.runState` bus slot. The suite does not reach into the bus. It listens with `page.on('websocket')` frame events on the WSS connection to the IoT endpoint that the Realtime_Host opened, decodes MQTT PUBLISH frames with `mqtt-packet`, and keeps those on the run's Events_Topic. The assertion is that each progress value shown in the UI equals the `progressPercent` of a received `RunEvent`, and that `sequence` values are strictly increasing. Authenticated means the connection URL carries the token parameter and the authorizer name `simtj-<env>-authorizer`, and the broker accepted the connection (CONNACK code 0).
 
 **Timeout (3.8).** `waitForTerminal(runId, boundSeconds)` polls `GET /runs/{runId}` every 10 s with `expect.poll` on harness time and fails with `E2E_RUN_TIMEOUT: <runId> last=<status>`.
+
+### Per-project demand (`src/demand/`, Requirement 14)
+
+```ts
+export interface ProjectDemand { projectId: string; areaId: string; zoneSetRevisionId: string; demandBuildId: string;
+  demandRevisionId: string; buildSeconds: Measurement }
+export interface ProjectDemandRegistry { set(d: ProjectDemand): void; get(projectId: string): ProjectDemand | null;
+  all(): readonly ProjectDemand[] }
+export function buildProjectDemand(o: { api: ApiClient; projectId: string; areaId: string; areaNetworkRevisionId: string;
+  zoneSetAs: E2eUserKey; demandAs: E2eUserKey; inputs: DemandInputs; boundSeconds: number }): Promise<ProjectDemand>;
+export type DemandCarrier = { kind: 'scenario-create' | 'version-save'; requestPath: string } | { kind: 'run-item'; runId: string };
+export type DemandGuardViolation = { code: 'E2E_FOREIGN_DEMAND_REVISION'; projectId: string; demandRevisionId: string | null;
+  carrier: DemandCarrier };
+export function checkDemandBinding(projectId: string, demandRevisionId: string | null | undefined, carrier: DemandCarrier,
+  registry: Pick<ProjectDemandRegistry, 'get'>): DemandGuardViolation | null;                                      // pure, 14.4, 14.6
+```
+
+- **Zone set (14.1).** The `zoneSetAs` user sends `POST /projects/{projectId}/areas/{areaId}/zone-sets` with an `Idempotency-Key`, `zones` read from `fixtures/zona-rio/zones/zones.geojson` and `parentZoneSetRevisionId: null`. The helper requires HTTP 201, `status: "READY"` and a `networkRevisionId` equal to `areaNetworkRevisionId`.
+- **Demand build (14.2, 14.3, 14.5).** The `demandAs` user sends `POST /projects/{projectId}/demand-builds` with the `zoneSetRevisionId` and the Demand_Inputs (`trafficInputs`, `odMatrix`, optional `timeProfile`, `seed`) from Slice_Config. The helper polls `GET /projects/{projectId}/demand-builds/{demandBuildId}` every 10 s with `expect.poll` on harness time. `READY` requires a `demandRevisionId` with prefix `demand-`, `networkRevisionId` equal to the area's and `zoneSetRevisionId` equal to the zone set's. `FAILED` or the bound (900 s local, 1,800 s cloud, from `config/local.json`) fails with `E2E_DEMAND_BUILD_FAILED: <demandBuildId> <failure.code | last status>`. `buildSeconds` is measured from the `POST` response to the poll that saw `READY` (14.7).
+- **Actors (14.4).** Slice_Project, Rbac_Project and Matrix_Member_Project: zone set as User_D, demand as User_A. Matrix_Other_Project: both as User_D, because no other E2E_Test_User is a member. The `{e2eRunId}-a11y` project launches no run and builds no demand. The `{e2eRunId}-editor` project builds its demand through the UI in the 22.36 flow and registers the result.
+- **Guard (3.1, 14.4, 14.6).** `CreateRunRequest` has no demand field, so the guard runs where the demand is bound and where it is observed (X-14, resolved): the Api_Client calls `checkDemandBinding` on the `demandRevisionId` of every `POST /projects/{projectId}/scenarios` and version save request it sends, and on the `demandRevisionId` of the `Run` item returned by every `POST /runs`, using the `projectId` of the request path or the run item. A violation fails the current test with `E2E_FOREIGN_DEMAND_REVISION: <projectId> <demandRevisionId> <request path | runId>` before the next request. The launch request itself is not checked, since it carries no demand. The Matrix_Test body builders read the target project's entry, so non-member calls to the Matrix_Other_Project carry that project's demand.
+- The Evidence_Report field `demand` is `registry.all()` (14.7).
 
 ### Verifiers (`src/verify/`)
 
@@ -418,7 +465,8 @@ export function findSessionHookMarkers(files: readonly { path: string; text: str
 
 ```ts
 export interface RouteEntry { method: HttpMethod; pathTemplate: string; permission: Permission; projectScoped: boolean;
-  usesRunCreator: boolean; destructive: boolean; body?: BodyTemplateName; expectedSuccess?: number[] }
+  usesRunCreator: boolean; destructive: boolean; body?: BodyTemplateName; expectedSuccess?: number[];
+  target?: 'throwawayMember' | 'throwawayProject' | 'deletingProject' }
 export function loadRouteCatalog(json: unknown): { routes: RouteEntry[]; unknownPermissions: string[] };   // pure, 13.3
 
 export function normalizeRouteKey(method: string, path: string): string;     // "GET /projects/{}/areas/{}"
@@ -444,7 +492,7 @@ export function expectedIotAllow(role: Role, isProjectMember: boolean): boolean;
 - **Callers.** `simtj-admin` → User_D, `simtj-scenario-admin` → User_A, `simtj-scenario-runner` → User_B, `simtj-player` → User_C (13.4). User_E is not a Matrix_Test caller.
 - **Plan.** For each route and Role: one call per membership state; for `usesRunCreator` routes the member state is split into `isRunCreator: true` (target run created by the caller) and `false` (created by another E2E_Test_User). For `projectScoped: false`, both membership states are called with the same target (E2E-10). For `simtj-player`, which cannot create runs, "a run created by the caller" does not exist; the plan uses `isRunCreator: false` for both member calls and records the substitution in the plan output. **Needs confirmation** (D-07 below).
 - **Expected_Outcome.** `expectedOutcome` returns 404 when `projectScoped` and not visible (`role !== 'simtj-admin' && !isProjectMember`); otherwise it calls `authorize({ role, permission, isProjectMember: projectScoped ? isProjectMember : true, isRunCreator })` and returns 403 when `allowed` is false, else `allowed`.
-- **Targets.** `beforeAll` builds both Matrix projects as User_D and User_A, each with one study area (reusing the slice network revision through the same Slice_Config box), scenario, two versions, a run per runner-capable role (for creator checks), a comparison and an evaluation report. Destructive routes get a fresh target from a `TargetFactory` per call (13.11); the only destructive route today is `DELETE …/members/{userSub}`, whose target is a Throwaway_Member: User_D `PUT`s a membership for a fresh UUID `sub` just before the call and removes it afterwards when the call did not.
+- **Targets.** `beforeAll` builds both Matrix projects as User_D and User_A, each with one study area (reusing the slice network revision through the same Slice_Config box), its Project_Demand_Revision (14.4), scenario, two versions, a run per runner-capable role (for creator checks), a comparison and an evaluation report. Destructive routes get a fresh target from a `TargetFactory` per call (13.11). `DELETE …/members/{userSub}` targets a Throwaway_Member: User_D `PUT`s a membership for a fresh UUID `sub` just before the call and removes it afterwards when the call did not. `DELETE /projects/{projectId}` (`destructive: true`, A-24) targets a Throwaway_Project `{e2eRunId}-matrix-del-<n>` that User_D creates for the call, with User_A, User_B and User_C as members for the member state and no runs, so an allowed call cannot hit 409. `GET /projects/{projectId}/deletion` targets a Throwaway_Project on which User_D has already started a Project_Deletion, because the route has a record to return only then. Every Throwaway_Project is owned by the run and removed by the Cleanup_Script.
 - **State checks.** Before each non-GET call whose Expected_Outcome is 404 or 403, the runner reads the target project's child lists and members as User_D, and compares after the call with `diffSnapshots` (13.10).
 - **Cost.** Allowed `POST /runs` calls are cancelled at once and counted in `cleanup` (R-07). Allowed evaluation and planning requests use the Recorded_Model locally; in Cloud_Mode they cost real Bedrock tokens, which are reported.
 - **Completion.** The runner awaits every call, then fails once with `RBAC_MATRIX_MISMATCH` and the `collectMismatches` table (13.12). The `rbacMatrix` Evidence field holds route count, call count, mismatch count and `CURRENT_SCHEMA_VERSION` (13.15).
@@ -460,12 +508,23 @@ export function expectedIotAllow(role: Role, isProjectMember: boolean): boolean;
 
 - `keyboard-path.spec.ts` uses only `page.keyboard` after the Session_Hook injection; a lint rule fails the file on `.click(`, `.hover(`, `.dblclick(`, `.tap(`, `mouse.` or `dragTo(`. The study-area box is drawn with the editor's keyboard box-drawing controls from `2d-editor`. It asserts the same `v000002`-shaped outcome as 2.5 in its own project (`{e2eRunId}-a11y`, version `v000002`).
 - `axe-views.spec.ts` runs `new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa'])` on the seven views. `classifyAxe(results)` fails on `serious` or `critical` and records every violation (rule ID, impact, target selectors) in `a11y.violations`.
+- **Editor keyboard flows (`editor/`, E2E-18).** Each file signs in through the Session_Hook, then uses only `page.keyboard`, under the same pointer lint. They run in the `{e2eRunId}-editor` project, which User_D creates with User_A as a member:
+
+  | File | `2d-editor` criterion | Actor | Asserted outcome |
+  |---|---|---|---|
+  | `keyboard-study-area.spec.ts` | 18.28 | User_A | four corners entered; arrow nudge and Shift+arrow resize; "Prepare network" disabled with the `editor.studyArea.invalid.tooLarge` text, then enabled; box submitted; the focus announcement equals the catalog value of `editor.studyArea.keyboardHelp` |
+  | `keyboard-zone.spec.ts` | 20.20 | User_D (`zones.manage`) | Surrounding_Zone with 4 vertices through the Vertex_List_Editor, named, one Gateway_Edge linked from the list; a new zone set revision exists through the API |
+  | `keyboard-od-demand.spec.ts` | 22.36 | User_A (`demand.edit`) | OD_Cell added, volume entered, one validation issue fixed, demand build started; Synthetic_Demand_Banner visible at every step; the build is awaited under the 14.5 bound and registered as the project's Project_Demand_Revision |
+  | `keyboard-scenario.spec.ts` | 25.21 | User_A | `READY` area in Area_Mode, Create_Scenario_Dialog, name, the registered demand revision chosen, scenario created; `v000001` opens with focus inside the Editor_Module |
+  | `keyboard-edit.spec.ts` | 7.7 | User_A | edge selected, direction changed, a validation issue fixed, new scenario version saved |
+
+  Each file creates its own prerequisites through the API, not through another keyboard flow (for example `keyboard-scenario.spec.ts` prepares the area with `POST …/areas` and builds demand with `buildProjectDemand`), so one failing flow does not skip the others. Each test carries the Req_Tag of its `2d-editor` requirement, so the Trace_Matrix maps those P0 criteria to `tests/e2e/editor/`.
 
 ### Injected_Clock and determinism (Requirement 12)
 
 - The `clock` fixture is `auto: true` and runs `page.clock.install({ time: new Date('2026-01-05T15:00:00Z') })` on every page the Session_Manager creates, before the first `goto` (12.2).
-- Harness time for bounds (3.8, 7.12, 7.17) is `performance.now()` in the Playwright worker, wrapped as `HarnessClock`, which the page clock does not affect.
-- `lint-e2e.ts` (run by `pnpm --filter @simtj/e2e lint:e2e`, wired into `pnpm lint` by the package `lint` script) reports `file:line` for `waitForTimeout(` and for `setTimeout(` used to wait (a `setTimeout` whose callback is a Promise `resolve`, or inside `new Promise`) (12.4); `test.skip(`/`test.fixme(` without a string reason argument (12.10); `Math.random`, `crypto.randomInt` or `Date.now()` inside any `seed` expression (12.1); and `expect(<duration>).toBeLessThan` patterns over harness durations except the three allowed bound helpers (12.3).
+- Harness time for bounds (3.8, 7.12, 7.17, 14.5, 15.3) is `performance.now()` in the Playwright worker, wrapped as `HarnessClock`, which the page clock does not affect.
+- `lint-e2e.ts` (run by `pnpm --filter @simtj/e2e lint:e2e`, wired into `pnpm lint` by the package `lint` script) reports `file:line` for `waitForTimeout(` and for `setTimeout(` used to wait (a `setTimeout` whose callback is a Promise `resolve`, or inside `new Promise`) (12.4); `test.skip(`/`test.fixme(` without a string reason argument (12.10); `Math.random`, `crypto.randomInt` or `Date.now()` inside any `seed` expression (12.1); and `expect(<duration>).toBeLessThan` patterns over harness durations except the five allowed bound helpers (`waitForTerminal`, the revocation and disable polls, the demand build wait and the deletion poll) (12.3).
 
 ### Trace_Generator (`scripts/trace-matrix.ts`, `src/trace/`, Requirement 10)
 
@@ -514,22 +573,72 @@ export function measured<T extends number>(value: T | null | undefined, reason: 
 - `quarantine-lint.ts` fails on a missing `owner` or `issueUrl`, or `addedOn` older than 14 days before the commit date (`git show -s --format=%cI HEAD`) (12.8).
 - A slice test in the Quarantine_List forces `SLICE_QUARANTINED` (12.9).
 
-### Cleanup_Script (`scripts/cleanup.ts`, `src/cleanup/`, Requirements 1.11, 1.12)
+### Cleanup_Script (`scripts/cleanup.ts`, `src/cleanup/`, `cleanup/`, Requirements 1.11, 1.12, 15)
 
 ```ts
 export interface ProjectListing { projectId: string; name: string; createdBy: string; createdAt: string }
-export function isOwnedProject(p: ProjectListing, e2eRunId: string, e2eSubs: ReadonlySet<string>): boolean;      // pure
+export function isOwnedProject(p: ProjectListing, e2eRunId: string, e2eSubs: ReadonlySet<string>): boolean;      // pure, 15.1
 export function selectSweep(ps: readonly ProjectListing[], nowMs: number, e2eSubs: ReadonlySet<string>): ProjectListing[]; // pure, > 24 h, 'e2e-' prefix
-export interface CleanupPlanStep { kind: 'membership' | 'project' | 'child'; target: string; route: string | null }
-export function planCleanup(owned: readonly OwnedResource[], deleteRoutes: readonly RouteEntry[]): { steps: CleanupPlanStep[];
-  strandedNoRoute: OwnedResource[] };                                                                              // pure
+
+export type DeletionStatus = 'DELETING' | 'DELETED' | 'FAILED';            // ProjectDeletionRecord.status, data-contracts 26
+export type DeletionObservation =
+  | { kind: 'delete-response'; httpStatus: number; record: ProjectDeletionRecord | null; envelope: ErrorEnvelope | null }
+  | { kind: 'status'; record: ProjectDeletionRecord }
+  | { kind: 'tick'; elapsedSeconds: number };                              // harness seconds since the DELETE response
+export type CleanupAction =
+  | { kind: 'poll'; afterSeconds: 5 }
+  | { kind: 'resend'; idempotencyKey: string }                             // same key as the first DELETE
+  | { kind: 'verify' }                                                     // 15.5 / 15.7 checks
+  | { kind: 'stranded'; reason: string; lastStatus: DeletionStatus | null };
+export interface DeletionState { projectId: string; idempotencyKey: string; resent: boolean; last: DeletionStatus | null; done: boolean }
+export function stepDeletion(s: DeletionState, o: DeletionObservation): { state: DeletionState; action: CleanupAction }; // pure, 15.2–15.4, 15.12
+export const CLEANUP_DELETION_BOUND_SECONDS = 1200;                        // 15.3, from config/local.json cleanupDeletionBoundSeconds
+
+export interface PriorEvidence { e2eRunId: string; endedAt: string;       // parsed from a prior evidence.json
+  stranded: { projectId: string; code: string; lastStatus: DeletionStatus | null }[] }
+export interface ResweepCandidate { projectId: string; sourceE2eRunIds: string[] }
+export function selectStrandedForSweep(reports: readonly PriorEvidence[], nowMs: number): ResweepCandidate[];
+  // pure, 15.11: reports with nowMs − 604,800,000 ≤ endedAt ≤ nowMs; union of stranded projectIds, deduplicated, sorted
+export type ResweepOwnership = { owned: true } | { owned: false; reason: 'E2E_SWEEP_NOT_OWNED' };
+export function isResweepOwned(record: ProjectDeletionRecord | null, project: ProjectListing | null,
+  e2eSubs: ReadonlySet<string>): ResweepOwnership;                         // pure, 15.1: requestedBy or createdBy in e2eSubs
+
+export type CleanupState = 'deleted' | 'swept' | 'resweep-deleted' | 'already-deleted' | 'stranded' | 'not-owned';
+export interface CleanupOutcome { projectId: string; state: CleanupState; code: string | null; lastStatus: DeletionStatus | null }
+export function summarizeCleanup(ledger: readonly string[], resweep: readonly string[],
+  outcomes: readonly CleanupOutcome[]): EvidenceCleanup;                   // pure, 15.10, 15.13
+
+export interface TableItem { table: string; item: Record<string, unknown> }  // unmarshalled Scan output
+export function findProjectResidue(projectId: string, items: readonly TableItem[], objectKeys: readonly string[]):
+  { items: TableItem[]; objects: string[] };                               // pure, 15.7
 ```
 
-The script signs in as User_D, lists projects, selects the run's owned projects and the sweep set, deletes through the public API only (child resources first, then memberships, then the project), and writes `cleanup.deleted`, `cleanup.swept` and `cleanup.stranded` (each with the API error code, or `E2E_NO_DELETE_ROUTE` when the catalog has no delete route for the type). With the current route table only memberships can be deleted (gap X-01). Local mode needs no cleanup: the Local_Stack is discarded.
+**Flow per project** (`src/cleanup/run.ts`, used by `cleanup/cleanup.spec.ts`, the `scripts/cleanup.ts` CLI and the global-teardown fallback):
+
+1. **Select (15.1).** As User_D, page through `GET /projects` and keep the projects `isOwnedProject` accepts (name starts with `{e2eRunId}-`, `createdBy` in the E2E subs), plus `selectSweep` (name starts with `e2e-`, older than 24 h, `createdBy` in the E2E subs) for 1.12. No other project is ever sent a `DELETE`. Projects already deleted by 15.8 or the Matrix_Test are kept in the run's own ledger (IDs created by this E2E_Run) and are processed too, since `GET /projects` no longer lists them. Projects of earlier runs left stranded are reached by the re-sweep below (15.11).
+2. **Drain (E2E-15).** For each scenario of the project, list `GET /scenarios/{scenarioId}/runs`; cancel each non-terminal run as User_D and `waitForTerminal` under the 3.8 bound.
+3. **Delete (15.2).** `DELETE /projects/{projectId}` as User_D with a per-project `Idempotency-Key` generated once and kept in `DeletionState`. Then `stepDeletion` drives the loop: 202 or 200 with a record → `poll` every 5 s on `GET /projects/{projectId}/deletion`; `DELETED` → `verify`; `FAILED`, or an envelope with `retryable: true` (for example 503 `PROJECT_DELETION_FAILED`) → one `resend` with the same key (15.4), then `stranded` with the envelope `code` or `FAILED:<failure.code>` on a second failure; an envelope with `retryable: false` (409 `PROJECT_HAS_ACTIVE_RUNS`, 403, 404) → `stranded` with its code; a tick past 1,200 s (`CLEANUP_DELETION_BOUND_SECONDS`, the 900 s `maxProjectDeletionSeconds` worker limit plus margin) with no `DELETED` or `FAILED` → `stranded` with `E2E_CLEANUP_TIMEOUT` and the last status (15.3, X-13 resolved). The bound is per project and starts at that project's `DELETE` response. In Cloud_Mode the global setup reads `maxProjectDeletionSeconds` through the `e2e-cloud` role (R-INF-4) and records it beside the bound under `cleanup.deletionBound`; the bound itself stays 1,200 s as 15.3 fixes it. A stale `DELETING` record from an earlier run needs no special case: resending `DELETE` lets `geospatial-persistence` 29.23 restart it.
+4. **Verify (15.5, 15.6).** As User_D: `GET /projects/{projectId}` returns 404 `NOT_FOUND`; no `GET /projects` page lists the `projectId`; a second `DELETE` returns a status below 500 (200 with the stored record) and the list still omits the project. The project goes to `cleanup.deleted` (or `cleanup.swept` for a sweep selection).
+5. **Local cascade (15.7).** In Local_Fixture_Mode only, `ListObjectsV2` on `projects/{projectId}/` in MinIO and a `Scan` of every DynamoDB Local table feed `findProjectResidue`; any residue fails the test with `E2E_CASCADE_RESIDUE` listing table and key, or object key. The noncurrent version count under the prefix is recorded as `cleanup.noncurrentVersions` and not asserted (lifecycle, E2E-16).
+6. **Record (15.10).** `summarizeCleanup` takes the run ledger (every `projectId` this E2E_Run created, including Throwaway_Projects and projects deleted by 15.8 or the Matrix_Test), the re-sweep candidates and the outcomes, and writes `cleanup.projects` with one entry per `projectId` and its final state. `cleanup.stranded` holds every ledger or re-sweep project whose last observed status is not `DELETED`; a ledger project with no outcome (for example a teardown that threw) is stranded with code `E2E_CLEANUP_NOT_ATTEMPTED` and `lastStatus: null`, so the next re-sweep finds it.
+
+**Re-sweep of stranded projects (15.11 to 15.13, X-12 resolved).** `geospatial-persistence` 29.10 hides a `deleting = true` project from `GET /projects`, so the 1.12 listing sweep cannot reach a project an earlier E2E_Run left `FAILED` or stale `DELETING`. The re-sweep reaches it through the earlier runs' own Evidence_Reports instead:
+
+1. **Source.** The `e2e-cloud` job downloads the `evidence.json` artifacts of its own workflow runs of the last 7 days into `tests/e2e/.output/prior-evidence/` before Playwright starts (request R-INF-1; artifact retention at least 7 days). The cleanup flow reads that directory from `SIMTJ_E2E_PRIOR_EVIDENCE_DIR`. Each file is parsed with the `EvidenceReport` Zod schema; a file that fails the schema is skipped and counted in `cleanup.resweepSource.invalid`. A missing or empty directory in Cloud_Mode records `cleanup.resweepSource.reason: 'PRIOR_EVIDENCE_UNAVAILABLE'` instead of reporting nothing to sweep. In Local_Fixture_Mode the re-sweep does not run, since each Local_Stack starts empty.
+2. **Select.** `selectStrandedForSweep` keeps the reports whose `endedAt` lies in the 7 days before the sweep's harness time and returns the union of their `cleanup.stranded` `projectId` values, each once, sorted. Projects of the current run's ledger are excluded, since step 3 of the per-project flow already handles them.
+3. **Check ownership (15.1).** For each candidate, as User_D: `GET /projects/{projectId}/deletion`. `DELETED` → state `already-deleted`, no `DELETE`. A record in `DELETING` or `FAILED` → `isResweepOwned` requires its `requestedBy` in the E2E subs. No record (404) → `GET /projects/{projectId}` must return the project with `createdBy` in the E2E subs. Otherwise the candidate gets state `not-owned` with `E2E_SWEEP_NOT_OWNED`, is sent no `DELETE`, and is still listed under `cleanup.stranded` by 15.13 so an Admin sees it. The Evidence_Reports are inputs to select candidates, never proof of ownership.
+4. **Delete and poll (15.11, 15.12).** An owned candidate goes through the drain, then `DELETE /projects/{projectId}` as User_D with a new `Idempotency-Key`, then the same `stepDeletion` loop: poll every 5 s until `DELETED` or the 1,200 s bound, one resend under 15.4. A `FAILED` record restarts under `geospatial-persistence` 29.7 and a stale `DELETING` record under 29.23. `DELETED` → `verify` as in step 4 above, state `resweep-deleted`.
+5. **Report (15.13).** A candidate not `DELETED` when the sweep ends goes into this run's `cleanup.stranded` with its code and last status. It therefore stays in the 7-day window of the next runs and is retried by each of them until it is deleted or its last listing is older than 7 days, after which only an Admin can find it.
+
+`findProjectResidue` treats an item as the project's when any string attribute value equals the `projectId`, equals `PROJECTITEMS#<projectId>`, or contains the `projectId` as a whole `#`- or `/`-delimited segment, so `prj-ab` never matches `prj-abc`. It excludes the item with key `PROJECTDELETION#<projectId>` / `META`. An object is the project's when its key starts with `projects/{projectId}/`.
+
+**Cleanup outcomes** never change other tests' statuses. In Local_Fixture_Mode the Local_Stack is discarded after the `cleanup` project, but only after 15.7 has run. The global teardown's fallback call (R-11) runs the same flow only for projects the `cleanup` project did not record.
+
+**Forbidden and UI deletion.** `rbac/project-delete-forbidden.spec.ts` (15.9) sends `DELETE /projects/{projectId}` for the Slice_Project as User_A, User_B and User_C, requires 403 `FORBIDDEN` each time, and compares the project item, member list and child lists read as User_D before and after with `diffSnapshots`. `cleanup/ui-delete.spec.ts` (15.8) first drains the Rbac_Project runs (E2E-15), then as User_D opens the Overview, selects "Delete project", types prefixes, a different case and a trailing space and requires the dialog's "Delete project" action to be disabled for each, types the exact name, confirms, waits for the Live_Region announcement equal to the catalog value "Project deleted." and requires that the project list has no Rbac_Project item. Both strings come from the `en-US` Message_Catalog (E2E-19).
 
 ## Data Models
 
-The suite declares no wire shape that exists in `packages/contracts`. It imports `Role`, `ROLES`, `Permission`, `PERMISSIONS`, `authorize`, `AUTHZ_REASON_ERROR_CODE`, `RunStatus`, `RUN_TRANSITIONS`, `D02_METRICS`, `METRIC_UNITS`, `COMPARABILITY_FIELDS`, `CURRENT_SCHEMA_VERSION`, `parseContract` and the contracts `ResultManifest`, `RunMetrics`, `Run`, `RunEvent`, `ComparisonResult`, `EvaluationReport`, `ErrorEnvelope`, `ProjectMembership`, `AllowlistUser`, `PatchSet` and `ScenarioVersion`. It also imports `buildRunTopics` from `@simtj/realtime` and the authorizer handler factory for local mode.
+The suite declares no wire shape that exists in `packages/contracts`. It imports `Role`, `ROLES`, `Permission`, `PERMISSIONS`, `authorize`, `AUTHZ_REASON_ERROR_CODE`, `RunStatus`, `RUN_TRANSITIONS`, `D02_METRICS`, `METRIC_UNITS`, `COMPARABILITY_FIELDS`, `CURRENT_SCHEMA_VERSION`, `parseContract` and the contracts `ResultManifest`, `RunMetrics`, `Run`, `RunEvent`, `ComparisonResult`, `EvaluationReport`, `ErrorEnvelope`, `ProjectMembership`, `AllowlistUser`, `PatchSet`, `ScenarioVersion`, `ProjectDeletionRecord`, `ProjectMemberView`, `ProjectMemberListResponse`, `EvaluationReportList` and the error codes `PROJECT_HAS_ACTIVE_RUNS` and `PROJECT_DELETION_FAILED`. It also imports `buildRunTopics` and `authorizerNameFor` from `@simtj/realtime` and the authorizer handler factory for local mode.
 
 The shapes below are local to `tests/e2e` (test configuration and test output). Each has a Zod schema in `src/**/model.ts` and is parsed at load.
 
@@ -540,13 +649,14 @@ The shapes below are local to `tests/e2e` (test configuration and test output). 
   "studyArea": { "name": "e2e Zona Río slice", "box": [[-117.0300, 32.5200], [-117.0200, 32.5200], [-117.0200, 32.5280], [-117.0300, 32.5280], [-117.0300, 32.5200]] },
   "operation": { "type": "REVERSE_DIRECTION", "edgeId": "<from fixture>" },
   "seed": 42, "alternateSeed": 43, "durationSeconds": 1800, "checkSimTimeSeconds": 600,
-  "demand": { "zoneSetDir": "fixtures/zona-rio/zones", "trafficInputs": "<file in tests/e2e/config/>" },
+  "demand": { "zoneSetFile": "fixtures/zona-rio/zones/zones.geojson",
+              "inputs": { "trafficInputs": "<from geo-agent>", "odMatrix": "<from geo-agent>", "timeProfile": null, "seed": 7 } },
   "failedRun": { "routeId": "e2e-broken-route", "disconnectedStopIds": ["<stop A>", "<stop B>"] },
   "expected": { "networkRevisionIdSource": "api" }
 }
 ```
 
-Coordinates are WGS84 `[longitude, latitude]` and must form an `AxisAlignedBox` inside the Fixture_Boundary under 4 km²; the schema reuses `AxisAlignedBoxSchema` from contracts. The values shown are placeholders: `geo-agent` chooses the real box, edge, stops and inputs with the integration owner (A-08), so the baseline is routable within the timeouts. `operation` alternatively holds `{ "type": "SET_SIGNAL_PHASE", "junctionId", "phaseId", "durationSeconds" }`. No field is generated at run time (12.1).
+Coordinates are WGS84 `[longitude, latitude]` and must form an `AxisAlignedBox` inside the Fixture_Boundary under 4 km²; the schema reuses `AxisAlignedBoxSchema` from contracts. The values shown are placeholders: `geo-agent` chooses the real box, edge, stops and inputs with the integration owner (A-08), so the baseline is routable within the timeouts. `operation` alternatively holds `{ "type": "SET_SIGNAL_PHASE", "junctionId", "phaseId", "durationSeconds" }`. No field is generated at run time (12.1). `demand.inputs` is the Demand_Inputs; its schema is the demand inputs request Contract of `geospatial-persistence` without `zoneSetRevisionId`, which the suite fills in per project. The box must contain the gateway edges of the Zona_Rio_Zone_Fixture so that the fixture zones validate against the new network revision (A-08).
 
 ### Route_Catalog (`config/routes.json`)
 
@@ -558,7 +668,11 @@ Coordinates are WGS84 `[longitude, latitude]` and must form an `AxisAlignedBox` 
     { "method": "POST", "pathTemplate": "/runs/{runId}/cancel", "permission": "run.cancel",
       "projectScoped": true, "usesRunCreator": true, "destructive": false },
     { "method": "DELETE", "pathTemplate": "/projects/{projectId}/members/{userSub}", "permission": "project.members.manage",
-      "projectScoped": true, "usesRunCreator": false, "destructive": true }
+      "projectScoped": true, "usesRunCreator": false, "destructive": true, "target": "throwawayMember" },
+    { "method": "DELETE", "pathTemplate": "/projects/{projectId}", "permission": "project.delete",
+      "projectScoped": true, "usesRunCreator": false, "destructive": true, "target": "throwawayProject" },
+    { "method": "GET", "pathTemplate": "/projects/{projectId}/deletion", "permission": "project.delete",
+      "projectScoped": true, "usesRunCreator": false, "destructive": false, "target": "deletingProject" }
   ] }
 ```
 
@@ -582,7 +696,7 @@ The full catalog holds one entry per route in the `infrastructure-security` rout
   ] }
 ```
 
-A schema check requires that `replaces` covers at least S3, DynamoDB, Step Functions, IoT Core, Cognito and Bedrock AgentCore (1.3). The Evidence_Report copies `name`, `replaces` and `version` of each substitute that started (1.6).
+A schema check requires that `replaces` covers exactly the services of 1.3: S3, DynamoDB, Step Functions, ECS Fargate, IoT Core, Cognito, Lambda, API Gateway, SSM Parameter Store and Bedrock AgentCore, and that the `name` list is exactly `minio`, `dynamodb-local`, `sfn-fake`, `runner-bridge`, `iot-fake`, `identity-fake`, `lambda-host`, `apigw-fake`, `ssm-fake` and `agentcore-fake` (A-21). The Evidence_Report copies `name`, `replaces` and `version` of each substitute that started (1.6).
 
 ### Evidence_Report (`evidence.json`)
 
@@ -605,13 +719,23 @@ interface Evidence {
   measurements: { apiLatencyMs: Record<string, { p50: Measurement; p95: Measurement; n: number }>;
                   runLaunchToTerminalSeconds: Record<string, Measurement>; launchToFirstRunEventMs: Record<string, Measurement>;
                   replayFps: { median: Measurement; p5: Measurement; environment: string };
-                  evaluationRequestToSucceededSeconds: Measurement };
+                  evaluationRequestToSucceededSeconds: Measurement;
+                  projectDeletionSeconds: Record<string, Measurement> };      // DELETE response to DELETED, per projectId
+  demand: { projectId: string; zoneSetRevisionId: string; demandBuildId: string; demandRevisionId: string;
+            buildSeconds: Measurement }[];                                   // 14.7, one per project of the run
   cost: { fargateVcpuSeconds: Measurement; fargateGbSeconds: Measurement; bedrockInputTokens: Measurement;
           bedrockOutputTokens: Measurement; computedUsd: Measurement; pricingSource: { url: string; date: string } | null } | null;  // cloud only
   rbacMatrix: { routes: number; calls: number; mismatches: number; contractsSchemaVersion: string } | null;
   isolationChecks: { check: string; level: 'network' | 'handler-level' }[];
   a11y: { violations: { view: string; ruleId: string; impact: string; targets: string[] }[] };
-  cleanup: { deleted: string[]; swept: string[]; stranded: { resource: string; code: string }[] } | null;
+  cleanup: { deleted: string[]; swept: string[];
+             stranded: { projectId: string; code: string; lastStatus: 'DELETING' | 'DELETED' | 'FAILED' | null }[];
+             projects: { projectId: string; state: CleanupState; code: string | null;
+                         lastStatus: 'DELETING' | 'DELETED' | 'FAILED' | null }[];   // 15.10: every ledger and re-sweep project once
+             resweep: { projectId: string; sourceE2eRunIds: string[] }[];             // 15.11 candidates
+             resweepSource: { reports: number; invalid: number; reason: 'PRIOR_EVIDENCE_UNAVAILABLE' | null } | null;
+             deletionBound: { boundSeconds: number; maxProjectDeletionSeconds: Measurement };
+             noncurrentVersions: Record<string, number> | null } | null;     // EvidenceCleanup; noncurrent counts local only
   manualChecks: { check: string; status: 'manual'; verifier: string; date: string }[];
   attachments: { kind: 'screenshot' | 'video' | 'trace'; path: string }[];
   redactions: number;
@@ -639,7 +763,7 @@ Sorted by `id`; `tests` sorted by `file`, then `name` (null last).
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-The suite's job is integration, so most criteria are fixture-based Playwright checks. The properties below target the pure helpers that decide pass or fail for those checks: if an oracle or a gate is wrong, every integration result built on it is wrong. The three `FOR ALL` criteria of the requirements map to Properties 10 and 11 (4.4), Property 27 (13.4) and Property 30 (13.13). Each property names the function it tests; all live under `tests/e2e/src/` and run with Vitest and `fast-check`.
+The suite's job is integration, so most criteria are fixture-based Playwright checks. The properties below target the pure helpers that decide pass or fail for those checks: if an oracle or a gate is wrong, every integration result built on it is wrong. The three `FOR ALL` criteria of the requirements map to Properties 10 and 11 (4.4), Property 27 (13.4) and Property 30 (13.13); the post-design amendment adds no `FOR ALL` criterion, and Properties 5 (revised) and 31 to 33 cover the pure helpers that decide the new criteria of Requirements 1, 14 and 15. Each property names the function it tests; all live under `tests/e2e/src/` and run with Vitest and `fast-check`.
 
 ### Property 1: Mode resolution and cloud gating
 
@@ -665,11 +789,11 @@ The suite's job is integration, so most criteria are fixture-based Playwright ch
 
 **Validates: Requirements 1.10, 11.8, 12.9**
 
-### Property 5: Cleanup touches only owned resources
+### Property 5: Cleanup selects only owned projects
 
-*For any* generated project listing (names with and without the `{e2eRunId}-` and `e2e-` prefixes, `createdBy` inside and outside the E2E subs, `createdAt` before and after the 24-hour mark) and any set of delete routes, the projects selected by `isOwnedProject` and `selectSweep` are exactly those whose name has the required prefix, whose `createdBy` is an E2E sub and, for the sweep, whose age exceeds 24 hours. `planCleanup` places every owned resource in exactly one of `steps` or `strandedNoRoute`, never plans a step for a non-owned resource, and orders child steps before membership steps before the project step.
+*For any* generated project listing (names with and without the `{e2eRunId}-` and `e2e-` prefixes, including names where the prefix appears later in the string, `createdBy` inside and outside the E2E subs, `createdAt` before and after the 24-hour mark), the projects selected by `isOwnedProject` and `selectSweep` are exactly those whose name starts with the required prefix, whose `createdBy` is an E2E sub and, for the sweep, whose age exceeds 24 hours. The set of `projectId` values the cleanup flow sends `DELETE` to, run against a fake client, equals the union of the two selections and the run ledger, and contains no other ID. (Revised after the amendment: the former `planCleanup` per-resource ordering is gone, since one Project_Deletion removes every child.)
 
-**Validates: Requirements 1.11, 1.12**
+**Validates: Requirements 1.11, 1.12, 15.1**
 
 ### Property 6: Session_Hook markers are found in the right file
 
@@ -821,6 +945,36 @@ The suite's job is integration, so most criteria are fixture-based Playwright ch
 
 **Validates: Requirements 13.13**
 
+### Property 31: Deletion polling state machine
+
+*For any* generated sequence of Deletion_Observations (DELETE responses with status 200, 202, 403, 404, 409 or 503 and envelopes with `retryable` true or false; status records `DELETING`, `DELETED` or `FAILED`; ticks with non-decreasing elapsed seconds), `stepDeletion` folded from the initial state: emits `verify` only after a `DELETED` record and then ends; emits at most one `resend`, only after a `FAILED` record or a `retryable: true` envelope, and with the `idempotencyKey` of the first `DELETE`; ends `stranded` with the envelope `code` for a `retryable: false` envelope, with the code or `FAILED:<failure.code>` when the resend also fails, and with `E2E_CLEANUP_TIMEOUT` and the last observed status when a tick passes 1,200 s before `DELETED` or `FAILED`; and otherwise emits `poll` with `afterSeconds: 5`. Exactly one of `verify` or `stranded` ends every sequence that reaches 1,200 s. The same holds for the loop of a re-sweep project. (Revised by the second amendment: the bound was 600 s.)
+
+**Validates: Requirements 1.11, 15.2, 15.3, 15.4, 15.12**
+
+### Property 32: Cascade residue oracle
+
+*For any* generated multi-project storage state (DynamoDB items in several tables whose key and `ProjectItemsPK` attributes reference several project IDs, including IDs that are string prefixes of one another, with or without `ProjectItemsPK`, plus one Project_Deletion_Record per project; S3 keys under `projects/{id}/` and `projects/{id}` with no slash), `findProjectResidue(target, items, keys)` returns exactly the items and keys that a reference model assigns to `target`, never the target's Project_Deletion_Record, and never an item or key of another project. Removing the returned items and keys from the state and calling it again returns empty lists.
+
+**Validates: Requirements 15.7**
+
+### Property 33: Demand binding guard
+
+*For any* generated registry of projects with distinct Project_Demand_Revisions and any carrier (a scenario creation request, a version save request or a created run item) naming a `projectId` (registered or not) and a `demandRevisionId` (that project's, another project's, a random `demand-` ID, `null` or absent), `checkDemandBinding` returns `null` exactly when the project is registered and the `demandRevisionId` equals its entry, and otherwise returns `E2E_FOREIGN_DEMAND_REVISION` with that `projectId`, that `demandRevisionId` and the same carrier (request path or `runId`). (Revised by the second amendment: the carrier was added and the launch request is no longer a carrier.)
+
+**Validates: Requirements 3.1, 14.4, 14.6**
+
+### Property 34: Stranded re-sweep selection and ownership
+
+*For any* generated set of prior Evidence_Reports (`endedAt` before, at and after the 7-day mark and after the sweep time; overlapping and empty `cleanup.stranded` lists) and any sweep time, `selectStrandedForSweep` returns each `projectId` listed as stranded in a report with `endedAt` in the closed 7-day window before the sweep time exactly once, sorted, with every source `e2eRunId`, and no other `projectId`. *For any* generated deletion record (absent, or `DELETING`, `DELETED` or `FAILED` with any `requestedBy`) and project listing (absent, or with any `createdBy`), `isResweepOwned` returns `owned: true` exactly when the record's `requestedBy` is an E2E sub, or there is no record and the listing's `createdBy` is an E2E sub. Run against a fake client, the cleanup flow sends `DELETE` only to selected candidates that are owned and not `DELETED`.
+
+**Validates: Requirements 15.1, 15.11**
+
+### Property 35: Cleanup summary covers every project
+
+*For any* generated run ledger, re-sweep candidate list and outcome list (outcomes missing for some projects, repeated for others, with any `CleanupState` and last status), `summarizeCleanup` returns `cleanup.projects` with each ledger and candidate `projectId` exactly once, carrying the last outcome for it; and `cleanup.stranded` holds exactly the ledger and candidate projects whose last observed status is not `DELETED`, each with its code (`E2E_SWEEP_NOT_OWNED` for a `not-owned` candidate) and last status, with `E2E_CLEANUP_NOT_ATTEMPTED` and `lastStatus: null` for a project with no outcome.
+
+**Validates: Requirements 1.11, 15.10, 15.13**
+
 ## Error Handling
 
 Suite codes are strings in failure messages and in the Evidence_Report `reason`. They never reach a product API.
@@ -847,7 +1001,15 @@ Suite codes are strings in failure messages and in the Evidence_Report `reason`.
 | `RBAC_ROUTE_CATALOG_DRIFT`, `RBAC_UNKNOWN_PERMISSION`, `RBAC_MATRIX_MISMATCH` | Matrix_Test | as in Requirement 13 | test fails after all calls |
 | `TRACE_P0_UNMAPPED`, `TRACE_UNKNOWN_REQ`, `TRACE_MATRIX_STALE` | Trace_Generator | as in Requirement 10 | script exits 1 |
 | `E2E_LINT_<RULE>` | `lint-e2e.ts` | lint rules of 2.7, 2.13, 9.1, 12.1, 12.3, 12.4, 12.8, 12.10 | `pnpm lint` fails with file and line |
-| `E2E_NO_DELETE_ROUTE` | Cleanup_Script | no delete route for a resource type | resource listed under `cleanup.stranded` |
+| `E2E_DEMAND_BUILD_FAILED` | `buildProjectDemand` | Demand_Build `FAILED` or not `READY` within 900 s local / 1,800 s cloud | current test fails with `demandBuildId` and failure code or last status (14.5) |
+| `E2E_FOREIGN_DEMAND_REVISION` | Api_Client demand guard | a scenario creation request, version save request or created run item names another project's or an unknown demand revision | current test fails with `projectId`, `demandRevisionId` and the request path or `runId` (14.6) |
+| `E2E_CLEANUP_TIMEOUT` | `stepDeletion` | no `DELETED` or `FAILED` 1,200 s after the project's `DELETE` response | project under `cleanup.stranded` with the last status (15.3, 15.12) |
+| `E2E_SWEEP_NOT_OWNED` | re-sweep ownership check | a prior-report candidate whose deletion record `requestedBy` or project `createdBy` is not an E2E sub | no `DELETE`; project under `cleanup.stranded` (15.1, 15.13) |
+| `E2E_CLEANUP_NOT_ATTEMPTED` | `summarizeCleanup` | a ledger project with no cleanup outcome | project under `cleanup.stranded` with `lastStatus: null` (15.10) |
+| `PRIOR_EVIDENCE_UNAVAILABLE` | re-sweep source | Cloud_Mode with no prior Evidence_Report directory or no report in it | recorded in `cleanup.resweepSource.reason`; no test fails (15.11) |
+| `PROJECT_HAS_ACTIVE_RUNS`, `PROJECT_DELETION_FAILED`, `FAILED:<failure.code>` | Cleanup_Script | 409 after the drain; 503 or `FAILED` twice | project under `cleanup.stranded` with the code (15.4, E2E-15) |
+| `E2E_CASCADE_RESIDUE` | `findProjectResidue` | an item or current object of a `DELETED` project remains in DynamoDB Local or MinIO | cleanup test fails, listing table and key or object key (15.7) |
+| `AGENTCORE_FAKE_UNKNOWN_RUNTIME` | `agentcore-fake` | runtime name other than `simtj_<env>_evaluation` | current test fails |
 | `MANAGED_USER_TOKEN_PATH_REJECTED`, `LAST_ADMIN_PRECONDITION_UNMET`, `DEPENDENCY_FAILED:<project>` | specific tests | precondition outside the suite | test recorded `skipped` with the reason |
 
 Further rules:
@@ -855,7 +1017,7 @@ Further rules:
 - **Teardown always writes evidence.** `global-teardown.ts` wraps every step in `try/finally`: it writes the Evidence_Report even when the stack fails to stop or cleanup throws, and it records the thrown error class and message (sanitized) under the failing section.
 - **No retries inside assertions.** Polling is explicit (`expect.poll` with a stated interval and bound). Playwright `retries: 1` is the only retry, and it is visible as `flaky`.
 - **Error bodies.** Error responses are parsed as `ErrorEnvelope`; the suite logs `code`, `correlationId` and `retryable` and never the full body of a success response.
-- **Cleanup errors** never change test statuses; they appear in `cleanup.stranded` with the API error code.
+- **Cleanup errors** never change other tests' statuses; they appear in `cleanup.stranded` with the API error code or deletion status. The cleanup test itself fails on a 15.5 to 15.7 assertion, and that failure does not enter the Gate_Verdict.
 
 ## Testing Strategy
 
@@ -863,7 +1025,7 @@ Further rules:
 
 | Layer | Runner | What it covers |
 |---|---|---|
-| Helper unit and property tests | Vitest + `fast-check`, `pnpm --filter @simtj/e2e test:unit` (single run) | Properties 1 to 30 and example tests for each pure helper |
+| Helper unit and property tests | Vitest + `fast-check`, `pnpm --filter @simtj/e2e test:unit` (single run) | Properties 1 to 35 and example tests for each pure helper |
 | Substitute self-tests | Vitest with the Local_Stack started | each Contract_Fake accepts every valid fixture in `packages/contracts/fixtures/` for its contracts and rejects every invalid one with `CONTRACT_FAKE_REJECTED`; MinIO conditional put returns 412; `sfn-fake` runs the synthesized run state machine with stub Lambdas through success, failure and catch paths |
 | E2E suite, local | Playwright, `pnpm test:e2e` | every Playwright file in Local_Fixture_Mode, per PR on an ARM64 runner |
 | E2E suite, cloud | Playwright, `SIMTJ_E2E_MODE=cloud SIMTJ_E2E_ENV=dev` in the `e2e-cloud` job | slice and Matrix_Test against `dev`; the G6 evidence |
@@ -886,7 +1048,9 @@ Per `testing.md`, each helper has a happy-path example, an invalid-input example
 - `formatAtUnitPrecision`: `-0.04` seconds formats with no sign; `0.5` vehicles rounds half-even or half-expand exactly as `Intl` does in the pinned Node.
 - `trace-matrix.test.ts`: the repository's own `tests/e2e` files cite every REQ-INTEGRATED-E2E P0 requirement (10.8).
 - Lint rules: one passing and one failing fixture file per rule (2.7 test-id allowlist, 2.13 actor rule, 9.1 pointer calls, 12.1 seed source, 12.3 duration assertions).
-- `substitutes.json` and `routes.json` schema tests (1.3, 13.1).
+- `substitutes.json` and `routes.json` schema tests (1.3, 13.1); the substitutes test fails for a manifest that still names Mosquitto or omits any of the ten names.
+- Deletion and demand helpers with a fake client and fake HarnessClock: `DELETED` on the poll before 1,200 s and `E2E_CLEANUP_TIMEOUT` one tick after; 409 `PROJECT_HAS_ACTIVE_RUNS` stranded without resend; 503 then 202 resent once with the same `Idempotency-Key`; a drain that cancels two non-terminal runs before the first `DELETE`; a re-sweep over two prior reports (one ended 7 days minus one second before, one 7 days plus one second before) where a `FAILED` candidate gets one `DELETE`, a `DELETED` candidate gets none and a candidate with a foreign `requestedBy` is `not-owned`; a demand build `READY` one tick before 900 s and `E2E_DEMAND_BUILD_FAILED` one tick after (14.5, 15.2 to 15.4, 15.11 to 15.13).
+- `findProjectResidue` against a DynamoDB Local scan fixture that holds an untagged membership item of the deleted project (must be found) and its Project_Deletion_Record (must be ignored).
 
 ### Integration tests
 
@@ -894,7 +1058,7 @@ The Playwright files in "Components and Interfaces" are the integration tests. E
 
 ### Definition of done and evidence
 
-Each implementation PR records the commands that ran and their summary lines: `pnpm --filter @simtj/e2e test:unit`, `pnpm --filter @simtj/e2e lint:e2e`, `pnpm --filter @simtj/e2e trace:check`, `pnpm test:e2e` (local), and, for the G6 PR, the `e2e-cloud` job URL and the `evidence.json` artifact. The PR states which substitutes were fakes. A local-only pass is reported as `NOT_MET: CLOUD_SLICE_NOT_RUN` and never as G6.
+Each implementation PR records the commands that ran and their summary lines: `pnpm --filter @simtj/e2e test:unit`, `pnpm --filter @simtj/e2e lint:e2e`, `pnpm --filter @simtj/e2e trace:check`, `pnpm test:e2e` (local), and, for the G6 PR, the `e2e-cloud` job URL and the `evidence.json` artifact. The PR states which substitutes were fakes. A local-only pass is reported as `NOT_MET: CLOUD_SLICE_NOT_RUN` and never as G6. The G6 PR also quotes the measured numbers from `evidence.json` (API latency p50/p95 per route, run launch-to-terminal seconds, demand build seconds, Project_Deletion seconds, replay fps median and p5 with its environment, Fargate vCPU- and GB-seconds, Bedrock tokens and computed USD with the pricing source); a `null` measurement is quoted with its reason, never replaced by an estimate. The bounds in 3.8, 14.5 and 15.3 stay starting values until those numbers exist (A-11, A-23).
 
 ## Requests to other owners
 
@@ -903,24 +1067,24 @@ Each request merges before the dependent `tests/e2e` PR (requirements merge rule
 | ID | Owner | Request | Needed for |
 |---|---|---|---|
 | R-RS-1 | `repo-scaffold` (`infra-agent`) | Add `tests/e2e` to `pnpm-workspace.yaml` as `@simtj/e2e`; keep `test:e2e` pointing at `tests/e2e/playwright.config.ts`; add `tests/e2e/.output/` to `.gitignore`; include `@simtj/e2e` `test:unit` in `pnpm test` and `lint:e2e` in `pnpm lint` | A-03, 12.4 |
-| R-INF-1 | `infra-agent` (`.github/`) | Workflows: `e2e-local` per PR on a `linux/arm64` runner (uploads `tests/e2e/.output/**`); `e2e-trace` running `trace:check`; `e2e-cloud` under the protected environment `e2e-cloud` with required reviewers, `workflow_dispatch` input `approvedBy` → `SIMTJ_E2E_APPROVED_BY`, `SIMTJ_E2E_CI_ENVIRONMENT=e2e-cloud`, `SIMTJ_E2E_MODE=cloud`, `SIMTJ_E2E_ENV=dev`, OIDC role trusted only for `environment:e2e-cloud` | A-02, A-04, 1.7, 1.8 |
+| R-INF-1 | `infra-agent` (`.github/`) | Workflows: `e2e-local` per PR on a `linux/arm64` runner (uploads `tests/e2e/.output/**`); `e2e-trace` running `trace:check`; `e2e-cloud` under the protected environment `e2e-cloud` with required reviewers, `workflow_dispatch` input `approvedBy` → `SIMTJ_E2E_APPROVED_BY`, `SIMTJ_E2E_CI_ENVIRONMENT=e2e-cloud`, `SIMTJ_E2E_MODE=cloud`, `SIMTJ_E2E_ENV=dev`, OIDC role trusted only for `environment:e2e-cloud`; before Playwright starts, `e2e-cloud` downloads the `evidence.json` artifacts of its own runs of the last 7 days into `tests/e2e/.output/prior-evidence/` and sets `SIMTJ_E2E_PRIOR_EVIDENCE_DIR`, with artifact retention of at least 7 days | A-02, A-04, 1.7, 1.8, 15.11 |
 | R-INF-2 | `infra-agent` | E2E_Users_Secret entries carry `key` (`User_A`..`User_E`), because User_B and User_E share a group (IR-018 accepted User_E) | 2.1 |
 | R-INF-3 | `infra-agent` | Export `lib/routes.ts` as `infrastructure/cdk/routes.generated.json` through `pnpm --filter infrastructure routes:export` (credential-free) | E2E-6, E2E-11, 13.2 |
-| R-INF-4 | `infra-agent` | `e2e-cloud` role: `cloudformation:DescribeStacks` on the dev stacks, `secretsmanager:GetSecretValue` on `/simtj/dev/auth/e2e-users` (an explicit exception to the `NO_E2E_SECRET_READ` check), `apigateway:GET` on the dev HTTP API routes, `iot:TestInvokeAuthorizer` on the dev authorizer, `ecs:DescribeTaskDefinition` on the sumo task, `ssm:GetParameter` on the price Limits_Parameters | 1.7, 11.6, 13.2, 13.13 |
+| R-INF-4 | `infra-agent` | `e2e-cloud` role: `cloudformation:DescribeStacks` on the dev stacks, `secretsmanager:GetSecretValue` on `/simtj/dev/auth/e2e-users` (an explicit exception to the `NO_E2E_SECRET_READ` check), `apigateway:GET` on the dev HTTP API routes, `iot:TestInvokeAuthorizer` on the dev authorizer `simtj-dev-authorizer`, `ecs:DescribeTaskDefinition` on the sumo task, `ssm:GetParameter` on the price Limits_Parameters and `maxProjectDeletionSeconds`; the Agents_Stack output naming the `simtj_dev_evaluation` runtime | 1.7, 11.6, 13.2, 13.13, 15.3 |
 | R-INF-5 | `infra-agent` | Dev-only: the E2E_Client ID as an Auth_Stack output; dev API CORS allows the local web origin `https://127.0.0.1:4173` | Cloud_Mode browser sessions |
 | R-INF-6 | `infra-agent` | Export the Fallback_Seeder's pure check and prefix rule from a module importable without CDK constructs | 8.8 |
-| R-GEO-1 | `geo-agent` | Slice_Config values (box, `edgeId` or `junctionId` and phase, stops with no connected path, traffic inputs) chosen from the fixture (A-08) | 2.2, 3.1, 5.1 |
-| R-GEO-2 | `geo-agent` | `DELETE /projects/{projectId}` with `project.delete`, cascading or tombstoning children (A-06) | 1.11, X-01 |
+| R-GEO-1 | `geo-agent` | Slice_Config values (box containing the zone fixture's gateway edges, `edgeId` or `junctionId` and phase, stops with no connected path, Demand_Inputs written against the Zona_Rio_Zone_Fixture zones) chosen from the fixture (A-08) | 2.2, 3.1, 5.1, 14.2 |
+| R-GEO-2 | `geo-agent` | **Resolved** by `geospatial-persistence` Requirement 29 (Project_Deletion with cascade, A-06 superseded). | 1.11, 15, X-01 |
 | R-GEO-3 | `geo-agent`, `simulation-agent` | Confirm the `prepare-network` and `build-demand` task entrypoints honour `AWS_ENDPOINT_URL_S3` / `AWS_ENDPOINT_URL_DYNAMODB` | E2E-12 |
 | R-SIM-1 | `simulation-agent` | Document the FsBlobStore key-to-path rule and `run-input.json` lookup as a stable interface, and confirm `cli local` accepts inputs for any project and run ID | Runner_Bridge |
 | R-SIM-2 | `simulation-agent` | `GET /runs/{runId}/results` returns every manifest-listed key with a presigned URL | 3.5, 3.6 |
-| R-RT-1 | `realtime-agent` | Export `createAuthorizerHandler`, `decideConnection` and `buildRunTopics` from a test-usable entry point; accept an injected `TokenVerifier` preloaded with `cacheJwks` | E2E-3, 7.5, 13.13 |
+| R-RT-1 | `realtime-agent` | Export `createAuthorizerHandler`, `decideConnection`, `buildRunTopics` and `authorizerNameFor` from a test-usable entry point; accept an injected `TokenVerifier` preloaded with `cacheJwks` | E2E-3, 3.3, 7.5, 13.13 |
 | R-WS-1 | `web-shell-agent` | Test build accepts `apiBaseUrl` and `iotEndpoint` on `127.0.0.1` with an explicit port; `establish` may be called again on a live session to replace tokens; the Message_Catalog JSON files are readable from a stable path | E2E-13, local mode |
 | R-WS-2 | `web-shell-agent` and feature owners | Accessible names for each Label_Bar entry, the LIVE / REPLAY mode label and the run status | 4.1, 8.1 to 8.3 |
 | R-3D-1 | `3d-agent` | Test-build-only readouts gated by `__SIMTJ_TEST_BUILD__`: playback clock seconds, rendered vehicle count, frame timestamp sampler; plus the page objects the 3D design offers | 4.2, 11.5 |
-| R-ED-1 | `map-editor-agent` | Keyboard box drawing for the study area; agreement that the four editor E2E criteria (2d-editor G-09) are written under `tests/e2e/editor/` by `integration-owner` | 9.1 |
+| R-ED-1 | `map-editor-agent` | Keyboard box drawing for the study area; agreement that the five `2d-editor` keyboard-only E2E criteria (7.7, 18.28, 20.20, 22.36, 25.21) are written under `tests/e2e/editor/` by `integration-owner` with that spec's Req_Tags (E2E-18) | 9.1, `2d-editor` 7.7, 18.28, 20.20, 22.36, 25.21 |
 | R-SC-1 | `comparison-agent` | Comparison table with row headers (metric name) and column headers (candidate) and an accessible "Not comparable" disclosure | 4.4, 6.2 |
-| R-EV-1 | `evaluation-agent` | Recorded_Model ID normalization (replace values matching `ID_PATTERNS` with positional placeholders before hashing and restore them on replay); recordings `e2e-slice` and `e2e-incomparable`; runtime selects the Recorded_Model only through a non-deployed configuration | E2E-5, X-04 |
+| R-EV-1 | `evaluation-agent` | **Resolved** by G7: the Recorded_Model replaces Volatile_Ids with Stable_Placeholders before hashing. Still requested: recordings `e2e-slice` and `e2e-incomparable`; runtime selects the Recorded_Model only through a non-deployed configuration | E2E-5, X-04 |
 | R-EV-2 | `evaluation-agent`, `contracts-agent` | Move the Winner_Wording_List into `packages/contracts/fixtures/wording/` beside the banned and prediction lists | 6.3 |
 | R-EV-3 | `evaluation-agent` | `EvaluationRequestView` exposes `promptVersion` and `usage` (input and output tokens) | 11.2, 11.6 |
 
@@ -930,14 +1094,14 @@ Each request merges before the dependent `tests/e2e` PR (requirements merge rule
 
 | ID | Question | Default in this design |
 |---|---|---|
-| D-01 | Replace Mosquitto (A-01) with an `aedes`-based Contract_Fake that runs the real Iot_Authorizer? | Yes (E2E-3) |
+| D-01 | Replace Mosquitto (A-01) with an `aedes`-based Contract_Fake that runs the real Iot_Authorizer? | **Resolved**: yes, by the 1.3 and A-01 amendment (A-21) |
 | D-02 | Emulators for S3 and DynamoDB, Contract_Fakes for the rest, with no ADR because they are test-only? | Yes (E2E-1, E2E-2, A-01) |
 | D-03 | Run Managed_User token checks (7.15 to 7.17) only locally, and skip them in Cloud_Mode with `MANAGED_USER_TOKEN_PATH_REJECTED`? | Yes (E2E-9); needs a requirements amendment |
 | D-04 | Use the image's task entrypoints with endpoint overrides for network preparation and demand build locally? | Yes (E2E-12) |
 | D-05 | Call non-project-scoped routes in both membership states with the same expectation? | Yes (E2E-10) |
 | D-06 | Does a `flaky` slice test block G6? | Yes, `SLICE_FLAKY` |
 | D-07 | Player has no own run for creator checks: use `isRunCreator: false` for both member calls? | Yes |
-| D-08 | Slice demand: User_D uploads the fixture zone set, User_A builds demand? | Yes (X-05) |
+| D-08 | Slice demand: User_D uploads the fixture zone set, User_A builds demand? | **Resolved**: yes, by Requirement 14 (A-23); User_D does both in the Matrix_Other_Project |
 | D-09 | Per-PR scope if Local_Fixture_Mode exceeds 20 minutes (R-03) | Per PR: `checks`, `slice`, `paths` without the Matrix_Test; nightly: everything |
 | D-10 | ARM64 CI runner availability (A-04) | Required; no x86 emulation |
 
@@ -945,17 +1109,20 @@ Each request merges before the dependent `tests/e2e` PR (requirements merge rule
 
 | ID | With | Gap | Proposal |
 |---|---|---|---|
-| X-01 | `geospatial-persistence`, `infrastructure-security` | No delete route except memberships, so cleanup strands every project, area, scenario, version, run, comparison and report (A-06). | R-GEO-2; until then the stranded list is the honest result. |
+| X-01 | `geospatial-persistence`, `infrastructure-security` | No delete route except memberships, so cleanup strands every project, area, scenario, version, run, comparison and report (A-06). | **Resolved** by `geospatial-persistence` Requirement 29 and this spec's Requirement 15 (A-24). |
 | X-02 | `infrastructure-security`, this spec | IR-018 rejects the dev token path for the Managed_User, so 7.15 to 7.17 token checks cannot run in Cloud_Mode. | Amend those criteria to Local_Fixture_Mode for token claims (D-03). |
 | X-03 | `infrastructure-security` | The `NO_E2E_SECRET_READ` policy check forbids reading the E2E secret, but the `e2e-cloud` role must. | Name the `e2e-cloud` role as the only allowed reader (R-INF-4). |
-| X-04 | `ai-evaluation-agent` | The Recorded_Model's strict request hash includes run, comparison and report IDs, which are new on every E2E_Run, so a recording made once can never match. | R-EV-1 ID normalization. |
-| X-05 | `geospatial-persistence`, `synthetic-demand`, this spec | 3.1 names "the fixture's `demandRevisionId`", but the fixture holds a zone set and no demand revision, and demand is built per project (D-14). | Add the demand step (D-08) and amend 3.1 to "the demand revision built in the slice". |
-| X-06 | `geospatial-persistence`, this spec | 2.2 compares with a `networkRevisionId` "recorded in `fixtures/zona-rio/`", which holds only the reference build ID `net-fixture-zona-rio-v1`. A new sub-portion preparation gets a new ID unless preparation is content-addressed. | Amend 2.2 to compare the displayed ID with the API's `StudyArea.networkRevisionId` and the manifest `source` with the fixture attribution, or have `geo-agent` record the expected ID. |
+| X-04 | `ai-evaluation-agent` | The Recorded_Model's strict request hash includes run, comparison and report IDs, which are new on every E2E_Run, so a recording made once can never match. | **Resolved** by G7 (Volatile_Id → Stable_Placeholder before hashing). |
+| X-05 | `geospatial-persistence`, `synthetic-demand`, this spec | 3.1 names "the fixture's `demandRevisionId`", but the fixture holds a zone set and no demand revision, and demand is built per project (D-14). | **Resolved** by the 3.1 amendment and Requirement 14 (A-23). |
+| X-06 | `geospatial-persistence`, this spec | 2.2 compares with a `networkRevisionId` "recorded in `fixtures/zona-rio/`", which holds only the reference build ID `net-fixture-zona-rio-v1`. | **Resolved** by the 2.2 amendment (A-22): `net-` prefix and equality with the API `StudyArea` value. |
 | X-07 | `data-contracts` | 4.4 uses an absolute tolerance of 1e-9; RF-06 uses 1e-9 × max(1, \|baseline\|). | Keep 4.4; both sides compute the same subtraction, so the difference is 0. |
-| X-08 | `2d-editor` | Editor G-09: four E2E criteria with no owner under `tests/e2e/**`. | R-ED-1. |
+| X-08 | `2d-editor` | Editor keyboard-only E2E criteria (7.7, 18.28, 20.20, 22.36, 25.21) need an owner under `tests/e2e/**`. | Planned under `tests/e2e/editor/` (E2E-18); R-ED-1 records the agreement. |
 | X-09 | `web-shell-auth` | A Session_Hook session refreshes through `/oauth2/token` with the E2E_Client, which has no OAuth flows, so in-browser refresh may fail. | E2E-13 avoids it; `web-shell-auth` should state the expected behavior. |
-| X-10 | this spec | 1.3 lists six services and A-01 names Mosquitto; the design adds Lambda, API Gateway and SSM substitutes and uses `aedes`. | Amend 1.3 and A-01 after D-01. |
-| X-11 | `ai-evaluation-agent` | The report list route (EA-13) is pending; 4.8 opens User_A's report as User_C and needs either that route or the `requestId` passed in the URL. | The slice passes the `requestId` until EA-13 lands. |
+| X-10 | this spec | 1.3 lists six services and A-01 names Mosquitto; the design adds Lambda, API Gateway and SSM substitutes and uses `aedes`. | **Resolved** by the 1.3 and A-01 amendment (A-21). |
+| X-11 | `ai-evaluation-agent` | The report list route (EA-13) is pending; 4.8 opens User_A's report as User_C and needs either that route or the `requestId` passed in the URL. | **Resolved** by `ai-evaluation-agent` Requirement 20 (G4); the slice uses the list route and the Report_Panel. |
+| X-12 | `geospatial-persistence` | 29.10 omits a project with `deleting = true` from `GET /projects`, so the 24-hour sweep (1.12) cannot find a test project left `FAILED` or stale `DELETING` by an earlier E2E_Run; only the current run's ledger reaches such projects. | Add an Admin listing of Project_Deletion_Records not `DELETED` (for example `GET /project-deletions?status=`), or accept that such projects are reported once in `cleanup.stranded` and left to an Admin. **Resolved** by 15.10 to 15.13: every run lists its non-`DELETED` projects in `cleanup.stranded`, and the sweep re-sends `DELETE` to the stranded projects of the last 7 days of Evidence_Reports (Cleanup_Script re-sweep, Properties 34 and 35). |
+| X-13 | `geospatial-persistence`, `infrastructure-security`, this spec | 15.3 strands a deletion after 600 s, but the worker may legitimately run up to `maxProjectDeletionSeconds` (900 s default) and only then write `FAILED`. A slow but healthy deletion is reported as `E2E_CLEANUP_TIMEOUT`. | Raise 15.3 to at least `maxProjectDeletionSeconds` + 60 s (read from SSM, R-INF-4) in a requirements amendment, or lower `maxProjectDeletionSeconds` in `dev`. Until then the design uses 600 s as written. **Resolved** by the 15.3 amendment: the bound is 1,200 s per project (`CLEANUP_DELETION_BOUND_SECONDS`), 300 s above the 900 s default; the measured `maxProjectDeletionSeconds` is recorded beside it. |
+| X-14 | `simulation-lifecycle`, this spec | 3.1 and 14.6 speak of a run launch "with" or "carrying" a `demandRevisionId`, but `CreateRunRequest` has no demand field; the run copies the scenario version's `demandRevisionId`. | The design binds demand at scenario creation and version save and checks the created run item (Requirement 14 section). A wording amendment to 3.1 and 14.6 would make the requirement match the contract. **Resolved** by the 3.1, 14.4 and 14.6 amendment: demand is checked on scenario creation, version save and the created run item, not the launch request (Property 33). |
 
 ## Risks
 
@@ -965,9 +1132,10 @@ Each request merges before the dependent `tests/e2e` PR (requirements merge rule
 | R-02 | Contract_Fakes drift from AWS (requirements R-02). | Emulators for storage, real ASL, real authorizer code, contract validation in every fake, and G6 only from Cloud_Mode. |
 | R-03 | Local run time over 20 minutes per PR. | D-09 split; the Evidence_Report records the measured duration so the split is decided on numbers. |
 | R-04 | Trace gate fails because other specs lack Req_Tags (A-07). | One request per spec; advisory mode only with human sign-off. |
-| R-05 | Cost and stranded data in `dev` (requirements R-05, R-07). | Prefixed names, 24-hour sweep, immediate cancel of matrix runs, X-01 until delete routes exist. |
+| R-05 | Cost and stranded data in `dev` (requirements R-05, R-07). | Prefixed names, cascade cleanup through the Project_Deletion, 24-hour sweep, immediate cancel of matrix runs, drain before delete (E2E-15); the 7-day stranded re-sweep (X-12 resolved) and the 1,200 s deletion bound (X-13 resolved). A project whose last stranded listing is older than 7 days is left to an Admin. |
 | R-06 | Recorded_Model makes local evaluation pass only for recorded inputs. | R-EV-1; a Slice_Config change re-records through `evaluation-agent`. |
 | R-07 | Local substitutes are a large amount of test code. | Each fake supports only the actions listed in `substitutes.json` and fails closed on anything else; self-tests run on every PR. |
 | R-08 | Replay fps under the Injected_Clock: `install()` fakes `requestAnimationFrame` and `performance`, so measured frame times come from the faked clock even though it flows at real rate. | The fps record states "measured under Playwright clock install"; the authoritative fps evidence stays the `3d-playback` benchmark in `PERFORMANCE.md`. |
 | R-09 | 7.17 in Cloud_Mode waits up to one Access_Token_Lifetime (3,600 s). | It runs in the `paths` project with its own timeout and after the slice, so it does not delay the slice result. |
 | R-10 | The Playwright `onEnd` status override for quarantined tests may differ across versions. | Verified in the first PR with the pinned version; fallback is a wrapper script that reads `evidence.json`. |
+| R-11 | The `cleanup` teardown project may not run after transitive dependents, or not at all when global setup aborts after creating a project. | Verified in the first PR with the pinned Playwright version; the global teardown calls the same cleanup flow for any ledger project the `cleanup` project did not record. |

@@ -183,7 +183,7 @@ No task starts a watch process or a dev server. Every test command is single-sho
 - [x] 5. Checkpoint: pipeline end to end
   - Run `pnpm --filter @simtj/contracts build` twice (then `git status --porcelain` is empty), `pnpm --filter @simtj/contracts test`, `uv run pytest packages/contracts/python`, `pnpm lint`, `pnpm typecheck` and `uv run ruff check .`. Ensure all pass, and ask the user if questions arise.
 
-- [ ] 6. Access control (Requirement 23)
+- [x] 6. Access control (Requirement 23)
   - [x] 6.1 Implement roles, permissions, `authorize` and `resolveRole` in both languages
     - `access/roles.ts`, `permissions.ts`, `authorize.ts`: `ROLES`, `ROLE_RANK`, `PERMISSIONS` (22 values in 23.3 order), `PERMISSION_KIND`, `PERMISSION_MATRIX` per the design table (DC-8 for the two `admin.*` permissions), `AUTHZ_REASON_ERROR_CODE`, `authorize` with the five-step decision order, and `resolveRole`.
     - `python/src/simtj_contracts/authz.py`: `authorize` and `resolve_role` reading the generated constants.
@@ -217,7 +217,7 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - **Property 33: The 3D Player never gets a write (exhaustive)**
     - **Validates: Requirements 23.23**
 
-  - [~] 6.8 Write property test for schema version compatibility
+  - [x] 6.8 Write property test for schema version compatibility
     - **Property 23: Schema version compatibility**
     - **Validates: Requirements 18.3, 18.4**
     - TS, over `isReadable` and over `parseContract('ProjectMembership', …)` with a well-formed unreadable version: only `UNSUPPORTED_SCHEMA_VERSION` at `/schemaVersion`.

@@ -67,6 +67,13 @@ class CreateAllowlistUserRequest(ContractModel):
     role: Literal["simtj-admin", "simtj-scenario-admin", "simtj-scenario-runner", "simtj-player"]
 
 
+class CreateProjectRequest(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    name: Annotated[str, Field(max_length=120, min_length=1)]
+
+
 class FieldError(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -209,6 +216,33 @@ class ErrorEnvelope(ContractModel):
     retryable: bool
 
 
+class Project(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    created_by: Annotated[
+        str,
+        Field(
+            alias="createdBy",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    deleting: bool | MISSING = MISSING
+    name: Annotated[str, Field(max_length=120, min_length=1)]
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+
+
 type DisplayName = Annotated[str, Field(max_length=120, min_length=1)]
 
 
@@ -328,3 +362,67 @@ class ProjectMembership(ContractModel):
             pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
         ),
     ]
+
+
+type CoordinateItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type CoordinateItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+type CoordinateItem = Annotated[
+    tuple[CoordinateItemItem, CoordinateItemItem1], Field(max_length=2, min_length=2)
+]
+
+
+type Coordinate = Annotated[list[CoordinateItem], Field(max_length=1000)]
+
+
+class Boundary(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    coordinates: Annotated[list[Coordinate], Field(max_length=16, min_length=1)]
+    type: Literal["Polygon"]
+
+
+type Id = Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+
+
+class Reason(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    count: Annotated[int, Field(ge=0, le=10000000)]
+    ids: Annotated[list[Id], Field(max_length=100)]
+    reason: Annotated[str, Field(max_length=500, min_length=1)]
+
+
+class Failure(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    code: Annotated[str, Field(max_length=64, min_length=1, pattern="^[A-Z][A-Z0-9_]*$")]
+    reasons: Annotated[list[Reason], Field(max_length=50)]
+
+
+class StudyArea(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    area_id: Annotated[str, Field(alias="areaId", pattern="^area-[a-z0-9][a-z0-9-]{0,47}$")]
+    bbox_wgs84: Annotated[tuple[float, float, float, float], Field(alias="bboxWgs84")]
+    boundary: Boundary
+    boundary_s3_key: Annotated[str, Field(alias="boundaryS3Key", max_length=1024, min_length=1)]
+    failure: Failure | MISSING = MISSING
+    name: Annotated[str, Field(max_length=120, min_length=1)]
+    network_revision_id: Annotated[
+        str | MISSING,
+        Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    status: Literal["PENDING", "PREPARING", "VALIDATING", "READY", "FAILED"]

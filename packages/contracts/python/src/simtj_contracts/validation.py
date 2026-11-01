@@ -326,6 +326,7 @@ class _MappedIssue:
     input: Any
     top_code: str | None = None
     unsupported_version: bool = False
+    suppressed: bool = False
 
 
 def _normalize_loc(loc: Sequence[str | int], data: Any, error_type: str) -> tuple[str | int, ...]:
@@ -379,6 +380,24 @@ def _is_short_tuple_item(path: tuple[str | int, ...], data: Any) -> bool:
     if not path or not isinstance(path[-1], int):
         return False
     return isinstance(_node_at(data, path[:-1]), list | tuple)
+
+
+def _is_spurious_tuple_too_short(ctx: Mapping[str, Any] | None, value: Any) -> bool:
+    """True for a ``too_short`` raised only because a present tuple element is invalid.
+
+    pydantic-core's ``too_short`` carries ``ctx['min_length']`` and validates ``input`` (the
+    sequence it checked) as ``value``. When the sequence already holds at least
+    ``min_length`` items, it is long enough: the shortfall is pydantic-core not counting an
+    element that failed its own constraint, so the ``too_short`` duplicates that element's
+    issue and is dropped (6.6). A genuinely short sequence has fewer than ``min_length``
+    items and is not matched here, so its ``TOO_FEW_ITEMS`` survives.
+    """
+    if not isinstance(ctx, Mapping):
+        return False
+    min_length = ctx.get("min_length")
+    return (
+        isinstance(min_length, int) and isinstance(value, list | tuple) and len(value) >= min_length
+    )
 
 
 def is_well_formed(text: str) -> bool:
@@ -458,6 +477,16 @@ def _map_error(error: Mapping[str, Any], data: Any) -> _MappedIssue:
         # the tuple's path, as Zod reports one `too_small` there. Duplicates are dropped
         # by the (path, code) deduplication in `to_contract_issues`.
         return _MappedIssue(path=path[:-1], code="TOO_FEW_ITEMS", input=None)
+    if error_type == "too_short" and _is_spurious_tuple_too_short(ctx, value):
+        # A constrained ``tuple`` (``prefixItems`` with ``min_length``) whose element fails
+        # its own numeric bound makes pydantic-core raise `too_short` at the tuple path
+        # *in addition* to the element's error (e.g. `less_than_equal` at the element
+        # index), because the failing element is not counted. Zod reports only the
+        # element-index issue (6.6 parity). The array is already long enough, so this
+        # `too_short` is spurious and is dropped; the element's own issue is kept. A
+        # genuinely short tuple keeps its `TOO_FEW_ITEMS` through the `missing` collapse
+        # above, and a genuinely short list reports `too_short` normally (DC-22).
+        return _MappedIssue(path=path, code="TOO_FEW_ITEMS", input=None, suppressed=True)
     code = _ERROR_TYPE_CODES.get(error_type, "INVARIANT_VIOLATED")
     unsupported = (
         error_type == "string_pattern_mismatch"
@@ -522,6 +551,8 @@ def to_contract_issues(
             code="UNSUPPORTED_SCHEMA_VERSION",
             field_errors=(field_issue("/schemaVersion", "UNSUPPORTED_SCHEMA_VERSION"),),
         )
+
+    mapped = [m for m in mapped if not m.suppressed]
 
     entries: list[tuple[str, str, str | None]] = []
     for issue in mapped:

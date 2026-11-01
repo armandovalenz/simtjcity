@@ -10,11 +10,13 @@ No I/O, clock or environment access. Contract families add their RF-nn functions
 they land.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from simtj_contracts._generated.constants import (
     ERROR_CODE_TABLE,
     MAX_EMAIL_LOCAL_PART_LENGTH,
+    SERVICE_REGION_BBOX_WGS84,
 )
 
 type IssuePath = tuple[str | int, ...]
@@ -58,3 +60,75 @@ def check_email_local_part(email: str, path: IssuePath = ("email",)) -> list[Ref
     if len(local) > MAX_EMAIL_LOCAL_PART_LENGTH:
         return [RefinementIssue(path=path, field_code="TOO_LONG")]
     return []
+
+
+_SR_MIN_LON, _SR_MIN_LAT, _SR_MAX_LON, _SR_MAX_LAT = SERVICE_REGION_BBOX_WGS84
+
+
+def _position_in_service_region(position: tuple[float, float]) -> bool:
+    lon, lat = position
+    return _SR_MIN_LON <= lon <= _SR_MAX_LON and _SR_MIN_LAT <= lat <= _SR_MAX_LAT
+
+
+def check_study_area(
+    status: str,
+    boundary_ring: Sequence[tuple[float, float]],
+    bbox: tuple[float, float, float, float],
+    has_network_revision_id: bool,
+    has_failure: bool,
+) -> list[RefinementIssue]:
+    """RF-12: the StudyArea geometry and status couplings (2.5, DC-5).
+
+    The Python twin of the TS ``StudyAreaSchema`` ``.superRefine``. The model's
+    ``@model_validator(mode="after")`` runs only after every field parsed, so every position
+    is already a well-formed WGS84 position and the ring is a closed Axis_Aligned_Box; a
+    coordinate past its bound fails the base model before this runs, matching the TS guard
+    that skips the geometry checks then.
+
+    Checks run in field order:
+
+    - the bounding box has ``minLon < maxLon`` and ``minLat < maxLat`` (RF-11c twin for the
+      StudyArea bbox, which the generated plain-tuple field does not enforce); when it fails,
+      the region and extent checks are skipped, as the TS guard skips them for an ill-formed
+      bbox;
+    - every boundary position lies inside ``SERVICE_REGION_BBOX_WGS84`` (``/boundary``,
+      ``OUTSIDE_SERVICE_REGION``);
+    - the bounding box lies inside the service region (``/bboxWgs84``,
+      ``OUTSIDE_SERVICE_REGION``);
+    - the bounding box equals the boundary extent (``/bboxWgs84``, ``INVARIANT_VIOLATED``);
+    - ``networkRevisionId`` is present exactly when ``status`` is ``READY``;
+    - ``failure`` is present exactly when ``status`` is ``FAILED``.
+    """
+    issues: list[RefinementIssue] = []
+    min_lon, min_lat, max_lon, max_lat = bbox
+    bbox_well_formed = min_lon < max_lon and min_lat < max_lat
+    if not bbox_well_formed:
+        issues.append(RefinementIssue(path=("bboxWgs84",), field_code="INVARIANT_VIOLATED"))
+    else:
+        if not all(_position_in_service_region(p) for p in boundary_ring):
+            issues.append(RefinementIssue(path=("boundary",), field_code="OUTSIDE_SERVICE_REGION"))
+        bbox_inside = (
+            min_lon >= _SR_MIN_LON
+            and min_lat >= _SR_MIN_LAT
+            and max_lon <= _SR_MAX_LON
+            and max_lat <= _SR_MAX_LAT
+        )
+        if not bbox_inside:
+            issues.append(RefinementIssue(path=("bboxWgs84",), field_code="OUTSIDE_SERVICE_REGION"))
+        lons = [p[0] for p in boundary_ring]
+        lats = [p[1] for p in boundary_ring]
+        extent_matches = (
+            boundary_ring
+            and min_lon == min(lons)
+            and min_lat == min(lats)
+            and max_lon == max(lons)
+            and max_lat == max(lats)
+        )
+        if not extent_matches:
+            issues.append(RefinementIssue(path=("bboxWgs84",), field_code="INVARIANT_VIOLATED"))
+
+    if (status == "READY") != has_network_revision_id:
+        issues.append(RefinementIssue(path=("networkRevisionId",), field_code="INVARIANT_VIOLATED"))
+    if (status == "FAILED") != has_failure:
+        issues.append(RefinementIssue(path=("failure",), field_code="INVARIANT_VIOLATED"))
+    return issues

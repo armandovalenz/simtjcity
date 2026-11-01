@@ -15,6 +15,8 @@ import {
 } from './access/member-view.js';
 import { ProjectMembershipSchema } from './access/membership.js';
 import { ErrorEnvelopeSchema } from './errors/envelope.js';
+import { CreateProjectRequestSchema, ProjectSchema } from './project/project.js';
+import { StudyAreaSchema } from './project/study-area.js';
 import { CURRENT_SCHEMA_VERSION, type SemVer } from './primitives/schema-version.js';
 
 /**
@@ -65,6 +67,21 @@ export const CONTRACTS = Object.freeze({
     schema: ProjectMemberListResponseSchema,
     kind: 'view',
     currentVersion: null,
+  }),
+  Project: Object.freeze({
+    schema: ProjectSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.Project,
+  }),
+  CreateProjectRequest: Object.freeze({
+    schema: CreateProjectRequestSchema,
+    kind: 'request',
+    currentVersion: null,
+  }),
+  StudyArea: Object.freeze({
+    schema: StudyAreaSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.StudyArea,
   }),
 } as const satisfies Record<string, ContractEntry>);
 

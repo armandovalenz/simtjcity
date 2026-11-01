@@ -20,11 +20,18 @@ FIXTURES = Path(__file__).resolve().parents[3] / "fixtures"
 type _Longitude = Annotated[float, Field(ge=-180, le=180)]
 type _Latitude = Annotated[float, Field(ge=-90, le=90)]
 type _Position = tuple[_Longitude, _Latitude]
+# The generator annotates a closed positional array with ``min_length``/``max_length`` equal
+# to its arity, exactly like ``CoordinateItem`` in ``_generated.models`` (DC-22).
+type _BoundedPosition = Annotated[_Position, Field(min_length=2, max_length=2)]
 
 
 class _Stop(ContractModel):
     position: _Position
     route_ids: Annotated[list[int], Field(alias="routeIds", max_length=5)]
+
+
+class _BoundedStop(ContractModel):
+    position: _BoundedPosition
 
 
 def test_position_like_tuple_accepted_from_a_json_list() -> None:
@@ -84,3 +91,34 @@ def test_explicit_null_for_an_optional_field_is_rejected_at_that_field() -> None
     assert [(i.path, i.code) for i in result.issues.field_errors] == [
         ("/fieldErrors", "INVALID_TYPE")
     ]
+
+
+@pytest.mark.parametrize(
+    ("position", "index"),
+    [
+        ([-117.0, 91.0], 1),  # latitude out of range
+        ([181.0, 32.0], 0),  # longitude out of range
+    ],
+)
+def test_out_of_range_tuple_element_keeps_its_element_index(
+    position: list[float], index: int
+) -> None:
+    # 6.6 parity with Zod: a present-but-out-of-range element of a constrained tuple
+    # (``min_length``) reports OUT_OF_RANGE at the element index, never a TOO_FEW_ITEMS at
+    # the tuple path. pydantic-core also raises a spurious `too_short` at the tuple path
+    # because it does not count the failing element; the adapter drops it (DC-22). The
+    # element-index path matches the TS runner and the committed `.expected.json`.
+    data = {"position": position}
+    raw = [(e["type"], e["loc"]) for e in _error(data)]
+    assert ("too_short", ("position",)) in raw  # pydantic's spurious length error
+    result = parse_model(_BoundedStop, data)
+    assert not result.ok and result.issues is not None
+    assert [(i.path, i.code) for i in result.issues.field_errors] == [
+        (f"/position/{index}", "OUT_OF_RANGE")
+    ]
+
+
+def _error(data: dict[str, object]) -> list[dict[str, object]]:
+    with pytest.raises(ValidationError) as info:
+        _BoundedStop.model_validate(data)
+    return info.value.errors()

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "1.0.0",
+  "areaId": "area-zona-rio",
+  "projectId": "prj-zona-rio",
+  "name": "Zona Rio",
+  "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [0.0, 0.0],
+        [0.02, 0.0],
+        [0.02, 0.01],
+        [0.0, 0.01],
+        [0.0, 0.0]
+      ]
+    ]
+  },
+  "bboxWgs84": [0.0, 0.0, 0.02, 0.01],
+  "networkRevisionId": "net-0001",
+  "boundaryS3Key": "projects/prj-zona-rio/areas/area-zona-rio/boundary.geojson",
+  "status": "READY"
+}

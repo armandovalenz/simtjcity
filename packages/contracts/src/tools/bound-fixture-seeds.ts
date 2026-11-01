@@ -46,6 +46,22 @@ const MEMBER_VIEW = {
   addedAt: ADDED_AT,
 };
 
+/**
+ * A small Axis_Aligned_Box well inside SERVICE_REGION_BBOX_WGS84, with room to
+ * spare on every side. The ring is closed and its extent equals the bbox below.
+ * The box sits far enough from the service-region edges that growing a longitude
+ * or latitude one unit past its bound (181 / 91) leaves it outside the region,
+ * so the position bound is the only defect the generator can reach there.
+ */
+const STUDY_AREA_RING = [
+  [-117.0, 32.4],
+  [-116.9, 32.4],
+  [-116.9, 32.5],
+  [-117.0, 32.5],
+  [-117.0, 32.4],
+];
+const STUDY_AREA_BBOX = [-117.0, 32.4, -116.9, 32.5];
+
 export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureSeed[]>> =
   Object.freeze({
     ErrorEnvelope: [
@@ -99,6 +115,49 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         document: {
           items: [{ ...MEMBER_VIEW }],
           nextCursor: 'cursor-0',
+        },
+      },
+    ],
+    // schemaVersion ends in a non-zero digit so padding the fixture keeps the
+    // reader pattern matching; TOO_LONG is then the only defect.
+    Project: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          projectId: 'prj-001',
+          createdBy: USER_SUB,
+          name: 'Zona Rio study',
+          createdAt: ADDED_AT,
+          deleting: false,
+        },
+      },
+    ],
+    CreateProjectRequest: [
+      {
+        document: {
+          name: 'Zona Rio study',
+        },
+      },
+    ],
+    // A FAILED study area, so `failure` is present and the generator reaches the
+    // bounds inside it. The box is well inside the service region (see
+    // STUDY_AREA_RING), so growing a coordinate past its bound is the only
+    // defect at that position.
+    StudyArea: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          areaId: 'area-001',
+          projectId: 'prj-001',
+          name: 'Zona Rio study',
+          boundary: { type: 'Polygon', coordinates: [STUDY_AREA_RING] },
+          bboxWgs84: STUDY_AREA_BBOX,
+          boundaryS3Key: 'projects/prj-001/areas/area-001/boundary.geojson',
+          status: 'FAILED',
+          failure: {
+            code: 'NETWORK_PARSE_FAILED',
+            reasons: [{ reason: 'netconvert could not parse the extract', ids: ['e1'], count: 1 }],
+          },
         },
       },
     ],

@@ -184,4 +184,14 @@ describe('tuple length (DC-22 addendum)', () => {
   it('a three-element position gives one TOO_MANY_ITEMS', () => {
     expect(issuesOf(Stop, { position: [1, 2, 3] })).toEqual([['/position', 'TOO_MANY_ITEMS']]);
   });
+
+  // 6.6 parity with the Python adapter: a present-but-out-of-range element keeps its
+  // element index and never collapses to a TOO_FEW_ITEMS at the tuple path. This matches
+  // the committed study-area bound-MAX_LATITUDE / bound-MAX_LONGITUDE `.expected.json`.
+  it.each([
+    [[-117, 91], '/position/1'],
+    [[181, 32], '/position/0'],
+  ])('an out-of-range element %j reports OUT_OF_RANGE at its index', (position, pointer) => {
+    expect(issuesOf(Stop, { position })).toEqual([[pointer, 'OUT_OF_RANGE']]);
+  });
 });

@@ -1,0 +1,17 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/bboxWgs84",
+    "/boundary"
+  ],
+  "fieldCodes": {
+    "/bboxWgs84": "OUTSIDE_SERVICE_REGION",
+    "/boundary": "OUTSIDE_SERVICE_REGION"
+  },
+  "criteria": [
+    "2.5"
+  ],
+  "refinements": [
+    "RF-12"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/role"
+  ],
+  "fieldCodes": {
+    "/role": "UNDECLARED_PROPERTY"
+  },
+  "criteria": [
+    "1.8"
+  ],
+  "refinements": []
+}

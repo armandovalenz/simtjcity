@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/deleting"
+  ],
+  "fieldCodes": {
+    "/deleting": "INVALID_TYPE"
+  },
+  "criteria": [
+    "26.12"
+  ],
+  "refinements": []
+}

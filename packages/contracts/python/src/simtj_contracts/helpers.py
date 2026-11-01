@@ -64,3 +64,16 @@ def utc_timestamp_to_epoch_millis(ts: str) -> int:
         ContractIssues(code="VALIDATION_ERROR", field_errors=(issue,)),
         "invalid UtcTimestamp",
     )
+
+
+def is_project_deleting(project: object) -> bool:
+    """Whether a project is being deleted (26.12, DC-18); the twin of TS ``isProjectDeleting``.
+
+    Returns ``True`` only when ``deleting`` is the boolean ``True``. An absent ``deleting``
+    (the parsed model's ``MISSING`` sentinel, or a plain mapping without the key) is ``False``,
+    so an absent field is never confused with a stored ``False``. Accepts either a parsed
+    ``Project`` model or a mapping, so a reader does not have to parse first to read the flag.
+    """
+    if isinstance(project, dict):
+        return project.get("deleting") is True
+    return getattr(project, "deleting", None) is True

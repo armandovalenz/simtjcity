@@ -38,8 +38,22 @@ function samePosition(a: Position, b: Position): boolean {
   return a[0] === b[0] && a[1] === b[1];
 }
 
+/**
+ * True when every position of the polygon is a well-formed WGS84 position (two
+ * finite numbers in range). When a position failed its base check — for example
+ * a longitude past MAX_LONGITUDE — Zod has already reported it, and the ring and
+ * box refinements below would only add a second, misleading issue. They assume
+ * well-formed positions, so the caller skips them in that case.
+ */
+function allPositionsWellFormed(value: PolygonValue): boolean {
+  return value.coordinates.every((ring) =>
+    ring.every((position) => PositionSchema.safeParse(position).success),
+  );
+}
+
 /** RF-11. Returns true when it reported an issue. */
 function refinePolygon(value: PolygonValue, ctx: z.RefinementCtx): boolean {
+  if (!allPositionsWellFormed(value)) return true;
   let failed = false;
   let total = 0;
   value.coordinates.forEach((ring, r) => {

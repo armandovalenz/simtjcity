@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/deleting"
+  ],
+  "fieldCodes": {
+    "/deleting": "UNDECLARED_PROPERTY"
+  },
+  "criteria": [
+    "26.13"
+  ],
+  "refinements": []
+}

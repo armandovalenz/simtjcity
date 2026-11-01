@@ -27,6 +27,11 @@ from typing import Self
 from pydantic import ValidationError, model_validator
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
+try:  # pydantic >= 2.11 exposes the MISSING sentinel used by the generated models.
+    from pydantic import MISSING
+except ImportError:  # pragma: no cover - pinned pydantic exports MISSING
+    from pydantic_core import PydanticUndefined as MISSING  # type: ignore[attr-defined,assignment]
+
 from simtj_contracts import refinements
 from simtj_contracts._base import ContractModel
 from simtj_contracts._generated import models as _gen
@@ -109,6 +114,37 @@ class CreateAllowlistUserRequest(_gen.CreateAllowlistUserRequest):
         return self
 
 
+# ---------------------------------------------------------------------------
+# Project, study area, network (Requirement 9)
+# ---------------------------------------------------------------------------
+
+# No refinements: re-exported unchanged. `Project.deleting` is optional with no
+# default; an absent value means "not deleting", read through
+# ``is_project_deleting`` (26.12, DC-18). ``CreateProjectRequest`` holds only
+# ``name`` and rejects any other property (1.8, 26.13).
+Project = _gen.Project
+CreateProjectRequest = _gen.CreateProjectRequest
+
+
+class StudyArea(_gen.StudyArea):
+    """``StudyArea`` with RF-12: service region, bbox-equals-extent and status couplings."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        ring = [tuple(position) for position in self.boundary.coordinates[0]]
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_study_area(
+                status=self.status,
+                boundary_ring=ring,
+                bbox=self.bbox_wgs84,
+                has_network_revision_id=self.network_revision_id is not MISSING,
+                has_failure=self.failure is not MISSING,
+            ),
+        )
+        return self
+
+
 # Registered Contract name -> public model, same names as TS ``CONTRACTS``.
 CONTRACT_MODELS: Mapping[str, type[ContractModel]] = MappingProxyType(
     {
@@ -119,6 +155,9 @@ CONTRACT_MODELS: Mapping[str, type[ContractModel]] = MappingProxyType(
         "ChangeRoleRequest": ChangeRoleRequest,
         "ProjectMemberView": ProjectMemberView,
         "ProjectMemberListResponse": ProjectMemberListResponse,
+        "Project": Project,
+        "CreateProjectRequest": CreateProjectRequest,
+        "StudyArea": StudyArea,
     }
 )
 
@@ -127,10 +166,13 @@ __all__: Sequence[str] = (
     "AllowlistUser",
     "ChangeRoleRequest",
     "CreateAllowlistUserRequest",
+    "CreateProjectRequest",
     "ErrorEnvelope",
     "FieldError",
+    "Project",
     "ProjectMemberListResponse",
     "ProjectMemberView",
     "ProjectMembership",
+    "StudyArea",
     "raise_refinement_issues",
 )

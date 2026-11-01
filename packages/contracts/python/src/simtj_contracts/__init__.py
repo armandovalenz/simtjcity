@@ -11,15 +11,19 @@ from simtj_contracts.authz import (
     authorize,
     resolve_role,
 )
+from simtj_contracts.helpers import is_project_deleting
 from simtj_contracts.models import (
     AllowlistUser,
     ChangeRoleRequest,
     CreateAllowlistUserRequest,
+    CreateProjectRequest,
     ErrorEnvelope,
     FieldError,
+    Project,
     ProjectMemberListResponse,
     ProjectMembership,
     ProjectMemberView,
+    StudyArea,
 )
 
 __all__: list[str] = [
@@ -28,11 +32,15 @@ __all__: list[str] = [
     "AuthzResult",
     "ChangeRoleRequest",
     "CreateAllowlistUserRequest",
+    "CreateProjectRequest",
     "ErrorEnvelope",
     "FieldError",
+    "Project",
     "ProjectMemberListResponse",
     "ProjectMemberView",
     "ProjectMembership",
+    "StudyArea",
     "authorize",
+    "is_project_deleting",
     "resolve_role",
 ]

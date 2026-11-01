@@ -6,6 +6,8 @@
 
 Gate G1 for this spec: `pnpm --filter infrastructure synth -c env=dev` and `-c env=demo` exit 0 with no AWS credentials, and `pnpm test` runs one assertion test file per stack.
 
+**Post-design amendment (2026-10-31, requirements A-42 to A-46 and the runtime-name fix).** The requirements now carry the IS-8, IS-9 and IS-11 decisions (21.16, 21.23, 21.26, 12.3, 10.4), the AI worker settings (5.10, 5.15), worker-only `InvokeAgentRuntime` (3.9), product agent runtimes with no data permission and an allowlisted access-token header (13.1, 13.5, 13.10), the AgentCore underscore name exception (8.5, 13.1), and project deletion (Requirement 22). This design covers them in place: IS-8, IS-9 and IS-11 are resolved; decisions IS-12 to IS-16 are new; the project-scoped index `ProjectItemsIndex` is added to both tables; the Limits_Parameter `maxProjectDeletionSeconds` is added; the function inventory, route table, permission table, lint rules and Request_Register gain the deletion and AI rows; Properties 6 and 11 are widened and Properties 20 to 22 are new.
+
 The design rests on six mechanisms:
 
 1. **One validated configuration object.** `lib/config.ts` exports the pure function `loadConfig(context, processEnv)`. It reads every CDK context key once, applies defaults, validates every rule from the requirements and throws `ConfigError` with the exact message `SIMTJ_CONFIG_INVALID: <key>` or `SIMTJ_CONFIG_MISSING: <key>`. Stacks receive the frozen `InfraConfig` and never call `tryGetContext` themselves.
@@ -25,7 +27,10 @@ Content from the sources below was rephrased for compliance with licensing restr
 | With `EmailSendingAccount` `DEVELOPER`, Cognito sends through SES on your behalf and creates a service-linked role for it. `SourceArn` must name a verified address or an address in a verified domain, and a domain-based `SourceArn` can only be set through the API. | [Cognito API: EmailConfigurationType](https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_EmailConfigurationType.html) | Same-account sending works through the service-linked role, so the identity policy of 14.23 is a narrowing control, not a prerequisite (A-31). The "verified" wording drives R-11 handling (decision IS-3). |
 | Cognito and SES do not support cross-account integration. | [AWS re:Post: integrate SES with Cognito](https://repost.aws/knowledge-center/cognito-user-pool-ses-integration) | The Ses_Identity must live in the Environment account. With A-01 (one account) this holds for both Environments. |
 | Managed login text cannot be localized through branding. Language is chosen by a `lang` query parameter on the managed login URL. | [Cognito: branding editor](https://docs.aws.amazon.com/cognito/latest/developerguide/managed-login-brandingeditor.html), [Cognito: managed login branding](https://docs.aws.amazon.com/cognito/latest/developerguide/managed-login-branding.html) | The WHERE condition of 14.6 is false: the Auth_Stack creates one branding resource with Cognito-provided values and no per-language configuration. `web-shell-auth` passes `lang` on the authorization request (A-27). |
-| An AgentCore runtime with a custom JWT authorizer rejects SigV4-signed calls, and IAM SigV4 is the alternative inbound mode. Calls carrying the runtime user-ID header also need `bedrock-agentcore:InvokeAgentRuntimeForUser`. | [AgentCore: inbound and outbound auth](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-oauth.html), [aws-samples issue #159](https://github.com/aws-samples/agents4energy/issues/159) | The runtimes use IAM inbound auth only (13.7). `ai-planning-agent` A-08 asks for the Cognito token as an inbound bearer, which cannot coexist with IAM inbound auth; listed in "Cross-spec gaps". |
+| An AgentCore runtime with a custom JWT authorizer rejects SigV4-signed calls, and IAM SigV4 is the alternative inbound mode. Calls carrying the runtime user-ID header also need `bedrock-agentcore:InvokeAgentRuntimeForUser`. | [AgentCore: inbound and outbound auth](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-oauth.html), [aws-samples issue #159](https://github.com/aws-samples/agents4energy/issues/159) | The runtimes use IAM inbound auth only (13.7). The caller's Cognito token reaches the runtime in an allowlisted custom header instead of as an inbound bearer (13.10, G-08 resolved). |
+| Custom request headers whose names start with `X-Amzn-Bedrock-AgentCore-Runtime-Custom-` are passed to the runtime only when listed in the runtime's request header allowlist. | [AgentCore: header allowlist](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-header-allowlist.html) | `CfnRuntime` `RequestHeaderConfiguration.RequestHeaderAllowlist` is exactly `[Access_Token_Header]` on both runtimes (13.10). The property name is checked at the first synth against the pinned `aws-cdk-lib` and recorded in the PR. |
+| The `CreateAgentRuntime` API restricts runtime names to `[a-zA-Z][a-zA-Z0-9_]{0,47}`. | [AgentCore API: CreateAgentRuntime](https://docs.aws.amazon.com/bedrock-agentcore-control/latest/APIReference/API_CreateAgentRuntime.html) | Runtime names are `simtj_<env>_planning` and `simtj_<env>_evaluation`, the only exception to 8.5; their ECR repositories keep `simtj-<env>-` (13.1). |
+| Lambda asynchronous invocation retries an event up to 2 times by default; `MaximumRetryAttempts` can be 0, and an on-failure destination receives the event record after the last attempt. | [Lambda: asynchronous invocation](https://docs.aws.amazon.com/lambda/latest/dg/invocation-async.html) | AI workers and the Project_Delete_Worker use `EventInvokeConfig` with an SQS on-failure destination; AI workers set `MaximumRetryAttempts: 0` (5.15). |
 | `AWS::BedrockAgentCore::Runtime` exists in CloudFormation, with an authorizer configuration, container artifact and role. | [CloudFormation: AWS::BedrockAgentCore::Runtime](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-bedrockagentcore-runtime.html) | The Agents_Stack uses the L1 `CfnRuntime` (R-01 in requirements). |
 
 Facts used without a new search, each checked at the first synth or first dev deploy and recorded in the PR: CDK `UserPool` supports `featurePlan`, `signInPolicy.allowedFirstAuthFactors` and `ManagedLoginVersion.NEWER_MANAGED_LOGIN`; `Runtime.NODEJS_24_X` exists in the pinned `aws-cdk-lib` (requirements R-02); Step Functions ECS `.sync` integrations need `events:PutTargets`, `events:PutRule` and `events:DescribeRule` on the managed rule `StepFunctionsGetEventsForECSTaskRule`; Lambda `LoggingConfig` accepts a custom log group; CloudFront Functions run the `cloudfront-js-2.0` runtime at viewer request.
@@ -41,10 +46,15 @@ Facts used without a new search, each checked at the first synth or first dev de
 | IS-5 | IoT Core logging is an account singleton (12.6) | The context key `iotLoggingOwner` (`dev` or `demo`, committed in `cdk.json`, default `demo`) chooses the one Environment whose Realtime_Stack creates `AWS::IoT::Logging` at `ERROR`, its role and the `AWSIotLogsV2` log group with that Environment's retention. The other Environment creates none. If the Kork_App already configures IoT logging in the account, set `iotLoggingOwner` to `none` and record the existing level in the README. | Two `AWS::IoT::Logging` resources in one account and region fail the second deploy. |
 | IS-6 | AgentCore runtime before its image exists | ECR repositories stay in the Agents_Stack (13.1). At the first `dev` deploy we record whether `CreateAgentRuntime` accepts a digest that is not yet pushed. If it does not, a requirements amendment moves the three ECR repositories into a new `SimTJ-<Env>-Images` stack deployed first (changes 1.1 and 13.1). | A "repositories only" deploy mode contradicts 15.6. |
 | IS-7 | Pre token generation trigger event version | `V2_0`, which the Essentials plan supports and which applies `groupsToOverride` to both ID and access tokens. `geo-agent` writes the handler against the V2 event shape. | `V1_0` is enough for ID tokens; the HTTP API authorizer and IoT authorizer read the access token. |
-| IS-8 | Runtime_Config field names | Follow `web-shell-auth`'s Runtime_Config (its glossary): `apiBaseUrl`, `cognitoRegion`, `cognitoUserPoolId`, `cognitoClientId`, `cognitoDomain`, `iotEndpoint`, `tileStyleUrl`, `tileApiKey`, `tileAttribution`, `fallbackMode`, `emailSandbox`, optional `terrainSourceUrl`, plus `envName` (realtime-mqtt A-02). **Requirement 21.16 names `apiUrl`; this needs a one-word amendment to `apiBaseUrl`, which the orchestrator makes.** | Writing both `apiUrl` and `apiBaseUrl` fails a strict schema. |
-| IS-9 | IoT publish ARN for the SUMO task (12.3) | Follow `realtime-mqtt`, which owns topic names: `arn:aws:iot:<region>:<account>:topic/simtj/<env>/projects/*/runs/*`. **Requirement 12.3 names `topic/simtj/<env>/runs/*`, which matches no topic `realtime-mqtt` defines; this needs an amendment.** | Keeping 12.3 literally makes every runner publish fail with an authorization error. |
+| IS-8 | Runtime_Config field names | Follow `web-shell-auth`'s Runtime_Config (its glossary): `apiBaseUrl`, `cognitoRegion`, `cognitoUserPoolId`, `cognitoClientId`, `cognitoDomain`, `iotEndpoint`, `tileStyleUrl`, `tileApiKey`, `tileAttribution`, `fallbackMode`, `emailSandbox`, optional `terrainSourceUrl`, plus `envName` (realtime-mqtt A-02). **Resolved:** Requirement 21.16 and 21.23 now use these names (A-42). | Writing both `apiUrl` and `apiBaseUrl` fails a strict schema. |
+| IS-9 | IoT publish ARN for the SUMO task (12.3) | Follow `realtime-mqtt`, which owns topic names: `arn:aws:iot:<region>:<account>:topic/simtj/<env>/projects/*/runs/*`. **Resolved:** Requirement 12.3 now names this pattern (A-43). Property 21 checks it against generated topics. | Keeping the old pattern makes every runner publish fail with an authorization error. |
 | IS-10 | ADR number for web hosting | ADR-011. `docs/BeforeDeployment.md` already reserves ADR-010 for MapTiler, while requirements A-11 names the hosting decision ADR-010. | Renumber MapTiler instead. Either way, one document changes. |
-| IS-11 | Python Lambdas for the AI APIs | `planning-api`, `planning-worker`, `evaluation-api` and `evaluation-worker` run `python3.12` on `arm64` from `services/agents/*` build outputs (`ai-planning-agent` A-02, `ai-evaluation-agent` A-03). **Requirement 10.4 lists only `nodejs24.x` and three TypeScript packages; it needs an amendment adding these four functions.** | Moving them to `services/api` changes ownership to `geo-agent`. |
+| IS-11 | Python Lambdas for the AI APIs | `planning-api`, `planning-worker`, `evaluation-api` and `evaluation-worker` run `python3.12` on `arm64` from `services/agents/*` build outputs (`ai-planning-agent` A-02, `ai-evaluation-agent` A-03). **Resolved:** Requirement 10.4 now lists them, and 5.15 sets the workers to 290 s with 0 async retries (A-44). | Moving them to `services/api` changes ownership to `geo-agent`. |
+| IS-12 | Project-scoped index (geo A-35, data-contracts 26.15) | **`ProjectItemsIndex`** on both the Projects_Table and the Simulations_Table, partition key attribute **`ProjectItemsPK`** (string, value `PROJECTITEMS#<projectId>` from `projectItemsPartitionValue`), no sort key, projection `KEYS_ONLY`. The index is sparse: only items that carry `ProjectItemsPK` appear. Every project-owned item carries it (owning specs); the Project_Deletion_Record (`PROJECTDELETION#<projectId>` / `META`) must not, so the cascade never deletes its own audit record. `KEYS_ONLY` returns `PK` and `SK`, which is all `BatchWriteItem` delete requests need. Names are exported as constants from `lib/table-schema.ts` so handler specs can copy them into their config through an environment variable (`PROJECT_ITEMS_INDEX_NAME`). Requirement 9.12 names the index (A-47). | A sort key (for example the item type) adds nothing to a delete-all query and forces every owning spec to agree on its values. `ALL` projection doubles storage cost for no reader. |
+| IS-13 | Active-run check before deletion (geo 29.4) | The Project_Delete_Api_Function also gets `dynamodb:Query` on `simulations/index/ProjectItemsIndex` (read-only), so it can refuse with `PROJECT_HAS_ACTIVE_RUNS`. **Resolved:** Requirement 22.3 now allows this read (A-47); the entry is active in IR-019 and synthesized. | Mirroring run status into the Projects_Table makes `services/simulation` write a second table on every transition. |
+| IS-14 | Membership_Service Cognito reads (geo A-34, GP-11) | The `membership` role gets `cognito-idp:ListUsers`, `cognito-idp:AdminGetUser` and `cognito-idp:AdminListGroupsForUser` on the user pool ARN, all read-only. **Resolved:** Requirements 3.13 and 14.33 now allow these three read-only actions on `membership` (A-47); they are active in IR-003, and the lint rule `COGNITO_ADMIN_SCOPE` admits them on `membership` only. | Dropping `email`, `displayName` and `role` from the member list reverts geo A-34. |
+| IS-15 | `maxProjectDeletionSeconds` vs the worker timeout | Limits_Parameter `maxProjectDeletionSeconds`, default 900, range 60..900, and `loadConfig` also requires it to be ≤ `projectDeleteTimeoutSeconds` (22.7), else `SIMTJ_CONFIG_INVALID: limits.maxProjectDeletionSeconds`. The worker (geo) must stop issuing deletes early enough to write `FAILED` before the Lambda timeout; with both at 900 that margin is the worker's own (Cross-spec gap G-17). | Defaulting the limit to 870 contradicts the 900 that geo and data-contracts record. |
+| IS-16 | AgentCore runtime API base URL (PA-13, EA-17) | The Api_Stack writes `/simtj/<env>/planning/apiBaseUrl` and `/simtj/<env>/evaluation/apiBaseUrl` (String, value `apiBaseUrl` of 21.16). Each runtime role gets `ssm:GetParameter` on its own parameter only, by a name-built ARN, so the Agents_Stack takes no Api_Stack reference and no stack cycle appears. | A runtime environment variable needs the Api_Stack output at Agents_Stack synth time, which makes Agents ↔ Api a cycle. |
 
 ## Architecture
 
@@ -61,13 +71,13 @@ flowchart TB
   subgraph region["resolved region"]
     net["Network<br/>VPC, SG, gateway endpoints"]
     sto["Storage<br/>Artifact_Bucket"]
-    meta["Metadata<br/>Projects, Simulations tables"]
+    meta["Metadata<br/>Projects, Simulations tables,<br/>ProjectItemsIndex"]
     cost["Cost<br/>Budget, Limits_Parameters, Fallback_Flag"]
     auth["Auth<br/>user pool, groups, clients, SES, Pre_Token_Trigger"]
     agents["Agents<br/>2 AgentCore runtimes, 2 ECR repos"]
     sim["Simulation<br/>cluster, 3 task defs, 3 state machines,<br/>run + lifecycle Lambdas, SUMO ECR"]
     rt["Realtime<br/>IoT authorizer, IoT logging (owner env)"]
-    api["Api<br/>HTTP API, JWT authorizer, API Lambdas"]
+    api["Api<br/>HTTP API, JWT authorizer, API Lambdas,<br/>AI workers, project delete worker"]
     web["Web<br/>Web_Bucket, CloudFront, records, config.json"]
     obs["Observability<br/>alarm topic, alarms"]
   end
@@ -75,8 +85,6 @@ flowchart TB
   sto --> sim
   meta --> sim
   cost --> sim
-  sto --> agents
-  meta --> agents
   meta --> rt
   auth --> rt
   cost --> api
@@ -97,7 +105,7 @@ flowchart TB
   rt --> obs
 ```
 
-Deploy order follows the arrows. Teardown is the reverse order (Requirement 17.2, Property 17). Every per-Environment stack is a subclass of `SimtjStack` (below), which sets `env`, tags, the AZ override and the cdk-nag aspect.
+Deploy order follows the arrows. Teardown is the reverse order (Requirement 17.2, Property 17). Every per-Environment stack is a subclass of `SimtjStack` (below), which sets `env`, tags, the AZ override and the cdk-nag aspect. The Agents_Stack has no data-store dependency, because the runtimes hold no S3 or DynamoDB permission (13.1, 13.5); it reads the API base URL from an SSM parameter the Api_Stack writes (IS-16), referenced by name, not by stack output.
 
 ### Request path at runtime
 
@@ -115,7 +123,10 @@ flowchart LR
   lam --> s3[("Artifact_Bucket")]
   lam -->|StartExecution| sfnRun["Simulation SM"]
   lam -->|StartExecution| sfnPrep["NetworkPrep SM / DemandBuild SM"]
-  lam -->|InvokeAgentRuntime| ac["AgentCore runtimes"]
+  lam -->|async invoke| wk["planning-worker / evaluation-worker<br/>project-delete-worker"]
+  wk -->|InvokeAgentRuntime + access-token header| ac["AgentCore runtimes"]
+  ac -->|caller token| apigw
+  wk -->|ListBucket, DeleteObject, Query, BatchWriteItem| s3
   ac --> br["Bedrock inference profile"]
   sfnRun -->|ecs:runTask.sync| sumo["SUMO task"]
   sfnPrep -->|ecs:runTask.sync| prep["network-prep / demand-build task"]
@@ -160,7 +171,10 @@ infrastructure/cdk/                       @simtj/infrastructure (repo-scaffold t
 ├── lib/
 │   ├── index.ts                          PACKAGE_NAME, resolveTargetRegion (from repo-scaffold), public re-exports
 │   ├── config.ts                         loadConfig, ConfigError, InfraConfig, CONTEXT_KEYS
-│   ├── naming.ts                         envPrefix(), lowerPrefix(), stackName()
+│   ├── naming.ts                         envPrefix(), lowerPrefix(), stackName(), checkPhysicalName() (8.5)
+│   ├── table-schema.ts                   table, GSI1, MemberIndex and ProjectItemsIndex names and attributes (9.x, 9.12, IS-12)
+│   ├── runtime-config.ts                 buildRuntimeConfig (21.16, 21.23)
+│   ├── iam-match.ts                      iamGlobMatch for S3 and IoT resource patterns (Properties 12, 21)
 │   ├── s3-prefixes.ts                    S3_PATTERNS derived from @simtj/contracts Key_Builder templates
 │   ├── permissions.ts                    PERMISSIONS table + lintPermissions + toPolicyStatements
 │   ├── iam-exceptions.ts                 unscoped actions with reasons (3.3)
@@ -204,19 +218,22 @@ export interface ComponentFunctionProps {
   readonly componentId: ComponentId;           // key into PERMISSIONS
   readonly codeDir: string;                    // build output dir of the owning package (19.4)
   readonly handler: string;
-  readonly runtime: 'nodejs24.x' | 'python3.12';
-  readonly timeoutSeconds: number;             // ≤ 29 behind API Gateway (5.10)
+  readonly runtime: 'nodejs24.x' | 'python3.12';  // python3.12 only for the four AI functions (10.4)
+  readonly timeoutSeconds: number;             // ≤ 29 behind API Gateway (5.10); 290 for AI workers (5.15); projectDeleteTimeoutSeconds for the delete worker (22.7)
   readonly memoryMiB?: number;
   readonly environment: Record<string, string>; // names and ARNs only (10.5); checked by assertNoSecretEnv
   readonly reservedConcurrency?: number;
-  readonly asyncFailureQueue?: boolean;        // DLQ for async invocation (10.6)
+  readonly asyncInvoke?: { readonly maxRetryAttempts: 0 | 1 | 2 };  // creates EventInvokeConfig + SQS on-failure destination (10.6)
 }
 export class ComponentFunction extends Construct {
   readonly fn: lambda.Function;                // arm64, loggingFormat JSON, app log level INFO (demo) / config (dev)
   readonly role: iam.Role;                     // one role per function (3.1), policy from PERMISSIONS only
   readonly logGroup: logs.LogGroup;            // retention 30 d dev / 90 d demo (5.12)
+  readonly onFailureQueue?: sqs.Queue;         // set when asyncInvoke is set; SSE, TLS-only, retention 14 days
 }
 ```
+
+`ComponentFunction` throws at synth when `timeoutSeconds` > 29 for a function that has a route integration, unless its component ID is `planning-worker` or `evaluation-worker` (5.10 exception) — neither worker has a route, so the guard exists to stop a future route on them.
 
 Aspects applied in `bin/app.ts` to every stack:
 
@@ -241,8 +258,7 @@ const storage = new StorageStack(app, p('Storage'), { config: cfg });
 const metadata = new MetadataStack(app, p('Metadata'), { config: cfg });
 const cost = new CostStack(app, p('Cost'), { config: cfg });
 const auth = new AuthStack(app, p('Auth'), { config: cfg, authCertificate: webCert.authCertificate /* P1, optional */ });
-const agents = new AgentsStack(app, p('Agents'), { config: cfg, artifactBucket: storage.artifactBucket,
-  projectsTable: metadata.projectsTable, simulationsTable: metadata.simulationsTable });
+const agents = new AgentsStack(app, p('Agents'), { config: cfg });   // no data-store props (13.1, 13.5); API URL via SSM name (IS-16)
 const simulation = new SimulationStack(app, p('Simulation'), { config: cfg, vpc: network.vpc,
   taskSecurityGroup: network.taskSecurityGroup, artifactBucket: storage.artifactBucket,
   projectsTable: metadata.projectsTable, simulationsTable: metadata.simulationsTable, limits: cost.limits });
@@ -254,13 +270,14 @@ const api = new ApiStack(app, p('Api'), { config: cfg, userPool: auth.userPool, 
   simulationStateMachine: simulation.runStateMachine, networkPrepStateMachine: simulation.networkPrepStateMachine,
   demandBuildStateMachine: simulation.demandBuildStateMachine, agentRuntimes: agents.runtimes });
 const web = new WebStack(app, p('Web'), { config: cfg, certificate: webCert.webCertificate, crossRegionReferences: true,
-  apiUrl: api.apiUrl, userPool: auth.userPool, publicClient: auth.publicClient, cognitoDomain: auth.cognitoDomainUrl,
+  apiBaseUrl: api.apiBaseUrl, userPool: auth.userPool, publicClient: auth.publicClient, cognitoDomain: auth.cognitoDomainUrl,
   iotEndpoint: realtime.iotEndpointAddress, fallbackFlag: cost.fallbackFlag });
 new ObservabilityStack(app, p('Observability'), { config: cfg, functions: [...auth.functions, ...api.functions,
   ...simulation.functions, ...realtime.functions], runStateMachine: simulation.runStateMachine,
   jobStateMachines: [simulation.networkPrepStateMachine, simulation.demandBuildStateMachine],
   httpApi: api.httpApi, tables: [metadata.projectsTable, metadata.simulationsTable],
-  preTokenTrigger: auth.preTokenTrigger, sesConfigurationSetName: auth.configurationSetName, emailEventsTopic: auth.emailEventsTopic });
+  preTokenTrigger: auth.preTokenTrigger, sesConfigurationSetName: auth.configurationSetName, emailEventsTopic: auth.emailEventsTopic,
+  projectDeleteFailureQueue: api.projectDeleteWorker.onFailureQueue! });
 app.synth();
 ```
 
@@ -299,11 +316,13 @@ Every cross-stack value is a construct reference passed as a typed prop; CDK gen
 | `runTaskTimeoutSeconds` | integer, default 3,600 | outside 300..`MAX_RUN_DURATION_SECONDS`+3,600 → `INVALID` | 5.7 |
 | `sumoCpu`, `sumoMemoryMiB` | 2,048 / 4,096 | > 4,096 CPU or > 16,384 MiB or invalid Fargate pair → `INVALID: <key>` | 5.8 |
 | `prepCpu`, `prepMemoryMiB` | 1,024 / 4,096 (IR-009/IR-010) | same rule as `sumoCpu` | IR-009 |
-| `limits` | object of Limits_Parameter overrides | unknown name or out of range → `INVALID: limits.<name>` | 5.5 |
+| `limits` | object of Limits_Parameter overrides | unknown name or out of range → `INVALID: limits.<name>`; `maxProjectDeletionSeconds` > `projectDeleteTimeoutSeconds` → `INVALID: limits.maxProjectDeletionSeconds` (IS-15) | 5.5 |
+| `projectDeleteTimeoutSeconds` | integer, default 900 | not an integer or outside 60..900 → `INVALID: projectDeleteTimeoutSeconds` | 22.7, 22.8 |
 | `tracing` | boolean, default `false` (P1) | — | 4.8 |
 | `devLogLevel` | `INFO` \| `DEBUG`, default `DEBUG`; ignored in `demo` | other → `INVALID: devLogLevel` | 18.6 |
 | `tileApiKey` | default `UNSET`; never in `cdk.json` | — (deploy gate; scan test) | 21.18 |
-| `tileStyleUrl`, `tileAttribution`, `terrainSourceUrl` | committed per env; `terrainSourceUrl` optional | not `https://` → `INVALID: <key>` | 21.16 |
+| `tileStyleUrl`, `tileAttribution` | committed per env | `tileStyleUrl` not `https://` → `INVALID: tileStyleUrl` | 21.16 |
+| `terrainSourceUrl` | optional; written to the Runtime_Config only when set | set and not an absolute URL with scheme exactly `https` (parsed with `new URL`, non-empty host, no whitespace, no credentials) → `INVALID: terrainSourceUrl` | 21.16, 21.26 |
 | `githubRepo` | `<owner>/<repo>`, required for CiAccess | malformed → `INVALID: githubRepo` | 16.2 |
 | `iotLoggingOwner` | `dev` \| `demo` \| `none`, default `demo` | other → `INVALID: iotLoggingOwner` | 12.6, IS-5 |
 
@@ -311,7 +330,7 @@ Keys never allowed in `cdk.json`: `tileApiKey`, any key whose name contains `adm
 
 ### Stacks
 
-Physical names use `SimTJ-<Env>-` or, where the service needs lowercase, `simtj-<env>-` (8.5). Stateful resources get `RETAIN` and deletion protection in `demo`, `DESTROY` in `dev` (8.7).
+Physical names use `SimTJ-<Env>-` or, where the service needs lowercase, `simtj-<env>-` (8.5). The single exception is the two AgentCore runtimes, named `simtj_<env>_planning` and `simtj_<env>_evaluation` because `CreateAgentRuntime` forbids hyphens (8.5, 13.1). `checkPhysicalName` in `lib/naming.ts` encodes the rule and the whole-app scan calls it (Property 22). Stateful resources get `RETAIN` and deletion protection in `demo`, `DESTROY` in `dev` (8.7).
 
 **Network_Stack** (`SimTJ-<Env>-Network`)
 
@@ -329,10 +348,10 @@ Physical names use `SimTJ-<Env>-` or, where the service needs lowercase, `simtj-
 
 | Table | Keys | GSIs | Other |
 |---|---|---|---|
-| `SimTJ-<Env>-Projects` | `PK`, `SK` (S) | `GSI1` (`GSI1PK`, `GSI1SK`, ALL); `MemberIndex` (`MemberPK`, `MemberSK`, projection `INCLUDE` with `addedAt`) | on-demand, PITR, SSE (AWS-owned key), TTL `expiresAt` |
-| `SimTJ-<Env>-Simulations` | `PK`, `SK` (S) | `GSI1` (`GSI1PK`, `GSI1SK`, ALL) | same |
+| `SimTJ-<Env>-Projects` | `PK`, `SK` (S) | `GSI1` (`GSI1PK`, `GSI1SK`, ALL); `MemberIndex` (`MemberPK`, `MemberSK`, projection `INCLUDE` with `addedAt`); `ProjectItemsIndex` (`ProjectItemsPK`, no sort key, `KEYS_ONLY`) | on-demand, PITR, SSE (AWS-owned key), TTL `expiresAt` |
+| `SimTJ-<Env>-Simulations` | `PK`, `SK` (S) | `GSI1` (`GSI1PK`, `GSI1SK`, ALL); `ProjectItemsIndex` (`ProjectItemsPK`, no sort key, `KEYS_ONLY`) | same |
 
-No third table and no third index (9.10). The comparison list index requested by `scenario-comparison` A-09 is not added (IR-014, BLOCKED).
+No third table (9.10). `ProjectItemsIndex` (IS-12, IR-019) is the project-scoped index of geo A-35 and data-contracts 26.15: every project-owned item in either table carries `ProjectItemsPK` = `PROJECTITEMS#<projectId>`, and the Project_Delete_Worker reaches the whole project with `Query` on it and never `Scan` (22.5, 9.9). Requirement 9.12 names this index (A-47, Cross-spec gap G-15 resolved); the Metadata_Stack test asserts its name, key and projection in both Environments so the owning specs can rely on it. Index and attribute names live in `lib/table-schema.ts` and reach handlers as the environment variables `PROJECT_ITEMS_INDEX_NAME` and `PROJECT_ITEMS_PK_ATTRIBUTE`. The comparison list index requested by `scenario-comparison` A-09 is not added (IR-014, BLOCKED).
 
 **Cost_Stack** (`SimTJ-<Env>-Cost`)
 
@@ -367,9 +386,10 @@ No third table and no third index (9.10). The comparison list index requested by
 
 **Agents_Stack** (`SimTJ-<Env>-Agents`)
 
-- ECR `simtj-<env>-planning`, `simtj-<env>-evaluation`: immutable tags, scan on push, keep 10 images (5.13).
-- `CfnRuntime` `simtj_<env>_planning` and `simtj_<env>_evaluation` (AgentCore runtime names allow `[a-zA-Z][a-zA-Z0-9_]`; the physical name rule 8.5 is met through the `simtj_<env>_` prefix, recorded as the only underscore exception). Container URI `<repo>@<digest>`, `NetworkMode: PUBLIC`, no `AuthorizerConfiguration` (IAM SigV4 only, 13.7), environment `BEDROCK_MODEL_ID` (inference profile ID parsed from `bedrockModelArns`), table and bucket names.
-- One execution role per runtime: Bedrock invoke on `bedrockModelArns` (same list for both, 13.8), ECR pull on its own repository, logs on its own log group, read-only tool access from `PERMISSIONS` (13.4, 13.5). No write actions (3.8). No permission on the approval route or function (13.6).
+- ECR `simtj-<env>-planning`, `simtj-<env>-evaluation`: immutable tags, scan on push, keep 10 images (5.13, 13.1).
+- `CfnRuntime` `simtj_<env>_planning` and `simtj_<env>_evaluation` (the 8.5 underscore exception, because `CreateAgentRuntime` names match `[a-zA-Z][a-zA-Z0-9_]{0,47}`). Container URI `<repo>@<digest>`, `NetworkMode: PUBLIC`, no `AuthorizerConfiguration` (IAM SigV4 only, 13.7), `RequestHeaderConfiguration.RequestHeaderAllowlist` exactly `['X-Amzn-Bedrock-AgentCore-Runtime-Custom-Simtj-Access-Token']` (13.10), environment `BEDROCK_MODEL_ID` (inference profile ID parsed from `bedrockModelArns`) and `API_BASE_URL_PARAMETER` (`/simtj/<env>/planning/apiBaseUrl` or `/simtj/<env>/evaluation/apiBaseUrl`, IS-16). No table or bucket name is passed.
+- One execution role per runtime: Bedrock invoke on `bedrockModelArns` (same list for both, 13.8), ECR pull on its own repository, logs on its own log group (13.4), `ssm:GetParameter` on its own API base URL parameter (IS-16). **No S3 and no DynamoDB action of any kind** (13.1); product agent tools read data only through the SimTJ HTTP API with the caller's access token from the Access_Token_Header (13.5), so `PERMISSIONS` holds no S3 or DynamoDB entry for either runtime and the lint rule `AGENT_NO_DATA` enforces it. No permission on the approval route or function (13.6).
+- The assertion test checks in both Environments: both runtime names, both repository names, the header allowlist equal to the one-element list, and that neither role's policies contain an action starting `s3:` or `dynamodb:` (13.1, 13.10).
 - Runtime log group: AgentCore names it `/aws/bedrock-agentcore/runtimes/<runtimeId>-DEFAULT`. A `PutRetentionPolicy` custom resource sets the Environment retention after creation, and the role's logs statement is a separate `iam.Policy` scoped to that name, which avoids a role ↔ runtime dependency cycle.
 
 **Simulation_Stack** (`SimTJ-<Env>-Simulation`)
@@ -414,7 +434,7 @@ The two job machines have the same shape: `Task` (runTask.sync, env `PROJECT_ID`
 **Realtime_Stack** (`SimTJ-<Env>-Realtime`)
 
 - `iot-authorizer` `ComponentFunction` from `services/realtime`, environment: user pool ID, accepted client IDs (14.42), table names, topic prefix `simtj/<env>/`.
-- `AWS::IoT::Authorizer` `simtj_<env>_authorizer`, `SigningDisabled: true` (realtime-mqtt A-08), `EnableCachingForHttp: false`, status `ACTIVE`; `lambda:InvokeFunction` permission for `iot.amazonaws.com` with `SourceArn` = authorizer ARN (12.1).
+- `AWS::IoT::Authorizer` `simtj-<env>-authorizer` (hyphenated: IoT authorizer names allow `-`, and 8.5 now permits underscores only for AgentCore runtimes; Cross-spec gap G-16), `SigningDisabled: true` (realtime-mqtt A-08), `EnableCachingForHttp: false`, status `ACTIVE`; `lambda:InvokeFunction` permission for `iot.amazonaws.com` with `SourceArn` = authorizer ARN (12.1).
 - No IoT policy resource for browsers: the authorizer returns the per-connection policy. A synth test asserts no `AWS::IoT::Policy` in the template grants `iot:Publish`, `iot:Subscribe` or `iot:Receive` on `*` (12.2, 12.4).
 - `IotEndpoint` custom resource (`iot:DescribeEndpoint`, `endpointType: iot:Data-ATS`), output `iotEndpointAddress` for the Web_Stack (A-39).
 - IoT logging, owner Environment only (IS-5): `AWS::IoT::Logging` `DefaultLogLevel: ERROR`, its role (`logs:CreateLogStream`, `logs:PutLogEvents` on `AWSIotLogsV2`), and the `AWSIotLogsV2` log group with retention (12.6).
@@ -425,7 +445,10 @@ The two job machines have the same shape: `Task` (runTask.sync, env `PROJECT_ID`
 - CORS: `allowOrigins` = `webOrigins`, `allowMethods` = union of route methods, `allowHeaders` = `Authorization`, `Content-Type`, `Idempotency-Key`, `X-Correlation-Id`, `maxAge` 600 s (10.3).
 - `$default` stage, auto-deploy, throttling 20 rps / burst 40; route throttling 1 rps / burst 3 on the two routes that invoke a product agent (5.11).
 - Access log group `/aws/apigateway/SimTJ-<Env>-Api`, format `{"requestId":"$context.requestId","routeKey":"$context.routeKey","status":"$context.status","responseLatency":"$context.responseLatency","integrationLatency":"$context.integrationLatency","requestTime":"$context.requestTime"}` (4.1). No body, no `Authorization`.
-- Functions: see "Function inventory". All timeouts ≤ 29 s (5.10). `planning-worker` and `evaluation-worker` are invoked asynchronously and have an SQS DLQ each (10.6).
+- Functions: see "Function inventory". The TypeScript functions run `nodejs24.x`, the four AI functions `python3.12`, all on `arm64` (10.4). Every function with a route integration has a timeout ≤ 29 s (5.10).
+- Asynchronous functions (10.6): `planning-worker` and `evaluation-worker` have timeout 290 s, `EventInvokeConfig` `MaximumRetryAttempts: 0` and an SQS on-failure destination (5.15, the only exception to 5.10); `project-delete-worker` has timeout `projectDeleteTimeoutSeconds` (default 900), the default async retry count of 2 and an SQS on-failure destination (22.7). Its handler is idempotent, because a retried event re-runs the cascade over what is left.
+- SSM parameters `/simtj/<env>/planning/apiBaseUrl` and `/simtj/<env>/evaluation/apiBaseUrl`, value `apiBaseUrl` (IS-16). They are not Limits_Parameters, and no route writes them.
+- Project deletion (Requirement 22): route `DELETE /projects/{projectId}` and the status route `GET /projects/{projectId}/deletion` (geo 29.8), both with the JWT authorizer, integrated with `project-delete-api`; `project-delete-worker` invoked only by `project-delete-api` (`lambda:InvokeFunction`, 22.3). Both functions receive `PROJECTS_TABLE`, `SIMULATIONS_TABLE`, `ARTIFACT_BUCKET`, `PROJECT_ITEMS_INDEX_NAME`, `PROJECT_ITEMS_PK_ATTRIBUTE` and, for the worker, the Limits_Parameter path of `maxProjectDeletionSeconds`.
 - P1 `apiDomainName`: regional `DomainName` with a regional ACM certificate validated in the Web_Hosted_Zone, `ApiMapping`, alias `A` and `AAAA` (21.23); `disableExecuteApiEndpoint` only then (10.7).
 
 **Web_Cert_Stack** (`SimTJ-<Env>-WebCert`, `us-east-1`)
@@ -445,7 +468,7 @@ The two job machines have the same shape: `Task` (runTask.sync, env `PROJECT_ID`
 | `BucketDeployment` `Assets` | `apps/web/dist/assets/**` → `assets/`, `Cache-Control: public, max-age=31536000, immutable`, `prune: false` | 21.15, 21.16 |
 | `BucketDeployment` `Shell` | `index.html`, other root files and `Source.jsonData('config.json', runtimeConfig)`, `Cache-Control: no-cache`, `distributionPaths: ['/index.html', '/config.json']` | 21.15–21.17 |
 
-The Runtime_Config object uses deploy-time tokens: `apiBaseUrl` from `api.apiUrl`, user pool and client IDs from the Auth_Stack, `cognitoDomain` as `https://<prefix>.auth.<region>.amazoncognito.com` (or `https://<authDomainName>`), `iotEndpoint` from the `IotEndpoint` custom resource, `fallbackMode` from `ssm.StringParameter.valueForStringParameter` of the Fallback_Flag in `demo` and the literal `off` in `dev`, and the tile fields and `emailSandbox` from context.
+The Runtime_Config object is built by the pure function `buildRuntimeConfig` (`lib/runtime-config.ts`, Property 20) from deploy-time tokens: `envName` from `cfg.env`, `apiBaseUrl` from `api.apiBaseUrl` (or `https://<apiDomainName>` when set, 21.23), `cognitoRegion` equal to the resolved region of 8.2, user pool and client IDs from the Auth_Stack, `cognitoDomain` as `https://<prefix>.auth.<region>.amazoncognito.com` (or `https://<authDomainName>`), `iotEndpoint` from the `IotEndpoint` custom resource, `fallbackMode` from `ssm.StringParameter.valueForStringParameter` of the Fallback_Flag in `demo` and the literal `off` in `dev`, the tile fields and `emailSandbox` from context, and `terrainSourceUrl` only when the context key is set (21.16).
 
 **Observability_Stack** (`SimTJ-<Env>-Observability`)
 
@@ -461,6 +484,7 @@ The Runtime_Config object uses deploy-time tokens: `apiBaseUrl` from `api.apiUrl
 | DynamoDB throttles | `ThrottledRequests` (summed over operations) ≥ 1 per table, 5 min | 18.5 |
 | Pre_Token_Trigger | `Duration` p95 > 1,000 ms over 15 min; `Errors` ≥ 1 in 5 min | 20.11 |
 | SES | `AWS/SES Reputation.BounceRate` ≥ 0.05; `Reputation.ComplaintRate` ≥ 0.001; `Send` for dimension `ses:configuration-set` = this set, sum over 24 h > `sesDailySendAlarmThreshold` | 14.30 |
+| Project deletion failures | `AWS/SQS` `NumberOfMessagesSent` on the `project-delete-worker` on-failure queue, sum ≥ 1 over 5 min | 22.9 |
 
 The SES reputation metrics are account-level, so both Environments, and the Kork_App, feed the same metric (requirements R-13); the alarm names say so.
 
@@ -478,6 +502,8 @@ Each row is one `ComponentFunction` with its own role. `Spec` is the owner of th
 |---|---|---|---|---|---|
 | `pre-token` | `services/api/dist/pre-token` | node24 | Auth | geospatial-persistence | Cognito |
 | `project` | `services/api/dist/project` | node24 | Api | geospatial-persistence | routes |
+| `project-delete-api` | `services/api/dist/project-delete-api` | node24, ≤ 29 s | Api | geospatial-persistence | routes (22.1, 22.2) |
+| `project-delete-worker` | `services/api/dist/project-delete-worker` | node24, `projectDeleteTimeoutSeconds` | Api | geospatial-persistence | async from `project-delete-api` (22.2, 22.7) |
 | `membership` | `services/api/dist/membership` | node24 | Api | geospatial-persistence | routes |
 | `area` | `services/api/dist/area` | node24 | Api | geospatial-persistence | routes |
 | `version` | `services/api/dist/version` | node24 | Api | geospatial-persistence | routes |
@@ -493,8 +519,8 @@ Each row is one `ComponentFunction` with its own role. `Spec` is the owner of th
 | `run-reconciler` | `services/simulation/dist/run-reconciler` | node24 | Simulation | simulation-lifecycle | EventBridge |
 | `comparison` | `services/comparison/dist/comparison` | node24 | Api | scenario-comparison | routes |
 | `iot-authorizer` | `services/realtime/dist/iot-authorizer` | node24, 5 s | Realtime | realtime-mqtt | IoT |
-| `planning-api`, `planning-worker` | `services/agents/planning/dist/<id>` | py312 | Api | ai-planning-agent | route / async |
-| `evaluation-api`, `evaluation-worker` | `services/agents/evaluation/dist/<id>` | py312 | Api | ai-evaluation-agent | route / async |
+| `planning-api`, `planning-worker` | `services/agents/planning/dist/<id>` | py312 (worker 290 s, retries 0) | Api | ai-planning-agent | route / async |
+| `evaluation-api`, `evaluation-worker` | `services/agents/evaluation/dist/<id>` | py312 (worker 290 s, retries 0) | Api | ai-evaluation-agent | route / async |
 
 If a `dist` directory is missing, synth uses the placeholder build from `repo-scaffold` (requirements A-12). `test/no-handler-copies.test.ts` fails if any `.ts`, `.js` or `.py` handler file exists under `infrastructure/cdk/` outside `lib/web/spa-rewrite.js` (19.4).
 
@@ -505,6 +531,7 @@ All routes use the JWT authorizer. Throttle column `agent` means 1 rps / burst 3
 | Route | Function | Source |
 |---|---|---|
 | `GET /projects`, `POST /projects`, `GET /projects/{projectId}` | `project` | IR-005 |
+| `DELETE /projects/{projectId}`, `GET /projects/{projectId}/deletion` | `project-delete-api` | IR-019 (22.1, geo 29.8) |
 | `GET/POST /projects/{projectId}/members`, `GET/PUT/DELETE /projects/{projectId}/members/{userSub}` | `membership` | IR-003, IR-005 |
 | `GET /fixture-boundary` | `area` | IR-008 (D-14) |
 | `POST /projects/{projectId}/areas`, `GET /projects/{projectId}/areas/{areaId}` | `area` | IR-008, IR-009 |
@@ -521,7 +548,7 @@ All routes use the JWT authorizer. Throttle column `agent` means 1 rps / burst 3
 | `POST /runs/{runId}/cancel` | `run-cancel` | IR-012 |
 | `POST /comparisons`, `GET /comparisons/{comparisonId}`, `GET /projects/{projectId}/comparisons` | `comparison` | IR-014 |
 | `POST /projects/{projectId}/ai/planning-requests` (agent), `GET …/planning-requests/{requestId}` | `planning-api` | IR-015 |
-| `POST /projects/{projectId}/ai/evaluation-requests` (agent), `GET …/evaluation-requests/{requestId}` | `evaluation-api` | IR-016 |
+| `POST /projects/{projectId}/ai/evaluation-requests` (agent), `GET /projects/{projectId}/ai/evaluation-requests`, `GET …/evaluation-requests/{requestId}` | `evaluation-api` | IR-016 (list route: data-contracts 27, EA-13) |
 
 No route writes a Limits_Parameter or the Fallback_Flag (5.14). The route list lives in `lib/routes.ts` as data, so `integrated-e2e` can compare it with the exported API (its A-16).
 
@@ -542,7 +569,9 @@ export const S3_PATTERNS = {
   runOutputs:      'projects/*/runs/*/outputs/*',
   ai:              'projects/*/ai/*',
   comparison:      'projects/*/comparisons/*',
-} as const;  // each value is asserted equal to the common prefix of its templates, never hand-maintained
+  project:         'projects/*',             // whole-project pattern; only the Project_Delete_Worker may delete on it (22.4, 22.6)
+} as const;  // each value except `project` is asserted equal to the common prefix of its templates, never hand-maintained;
+             // `project` is asserted to be the common prefix of every template
 ```
 
 If `@simtj/contracts` does not export the template table under a public name, this spec requests that export (Cross-spec gap G-01) and, until it lands, `s3-prefixes.test.ts` builds keys with the public Key_Builder functions and checks the same coverage (Property 12).
@@ -551,13 +580,15 @@ If `@simtj/contracts` does not export the template table under a public name, th
 
 ```ts
 export type DataAction = `s3:${'GetObject' | 'PutObject' | 'DeleteObject' | 'ListBucket'}`
-  | `dynamodb:${'GetItem' | 'Query' | 'PutItem' | 'UpdateItem' | 'DeleteItem' | 'ConditionCheckItem' | 'BatchGetItem'}`
+  | `dynamodb:${'GetItem' | 'Query' | 'PutItem' | 'UpdateItem' | 'DeleteItem' | 'ConditionCheckItem' | 'BatchGetItem' | 'BatchWriteItem'}`
   | `iot:${'Publish' | 'Connect'}` | `bedrock:${'InvokeModel' | 'InvokeModelWithResponseStream'}`
   | 'bedrock-agentcore:InvokeAgentRuntime';
 export type ResourceRef =
   | { kind: 's3'; bucket: 'artifact'; pattern: S3PatternName | `${S3PatternName}/${string}` }
-  | { kind: 'table'; table: 'projects' | 'simulations'; index?: 'GSI1' | 'MemberIndex' }
+  | { kind: 's3Bucket'; bucket: 'artifact' }                 // ListBucket; always carries an s3:prefix condition
+  | { kind: 'table'; table: 'projects' | 'simulations'; index?: 'GSI1' | 'MemberIndex' | 'ProjectItemsIndex' }
   | { kind: 'limits'; names: LimitName[] | 'ALL' } | { kind: 'fallbackFlag' }
+  | { kind: 'apiBaseUrlParameter'; agent: 'planning' | 'evaluation' }   // IS-16
   | { kind: 'userPool' } | { kind: 'stateMachine'; name: 'run' | 'networkPrep' | 'demandBuild' }
   | { kind: 'function'; id: ComponentId } | { kind: 'agentRuntime'; id: 'planning' | 'evaluation' }
   | { kind: 'iotTopic'; pattern: string } | { kind: 'iotClient'; prefix: string }
@@ -572,6 +603,7 @@ export interface PermissionEntry {
   readonly requestingSpec: OwnerSpec;   // 19.5
   readonly requestId: `IR-${number}` | 'PLATFORM';
   readonly reason: string;
+  readonly blocked?: true;              // awaiting a requirements amendment; linted, not synthesized
 }
 export const PERMISSIONS: readonly PermissionEntry[];
 export function toPolicyStatements(entries: readonly PermissionEntry[], ctx: ArnContext): iam.PolicyStatement[];
@@ -585,7 +617,9 @@ Every role also gets a logs statement for its own log group (`logs:CreateLogStre
 |---|---|---|
 | `pre-token` | none beyond own logs | IR-001 |
 | `project` | DDB `GetItem`, `Query`, `PutItem`, `ConditionCheckItem` → projects, projects/GSI1, projects/MemberIndex | IR-005 |
-| `membership` | DDB `GetItem`, `Query`, `PutItem`, `DeleteItem` → projects, projects/MemberIndex; `cognito-idp:ListUsers` → user pool | IR-003 |
+| `membership` | DDB `GetItem`, `Query`, `PutItem`, `DeleteItem` → projects, projects/MemberIndex; `cognito-idp:ListUsers` → user pool; `cognito-idp:AdminGetUser`, `cognito-idp:AdminListGroupsForUser` → user pool (read-only, geo A-34, GP-11; 3.13, 14.33, IS-14) | IR-003 |
+| `project-delete-api` | DDB `GetItem`, `Query`, `PutItem`, `UpdateItem`, `ConditionCheckItem` → projects (transaction of geo 29.1, 29.7) as declared for it with `requestingSpec` `geospatial-persistence`; `lambda:InvokeFunction` → `project-delete-worker` only (22.3); DDB `Query` → simulations/ProjectItemsIndex for the active-run check (read-only, 22.3, IS-13) | IR-019 |
+| `project-delete-worker` | S3 `ListBucket` → bucket with `s3:prefix` `StringLike` `projects/*` (22.4); S3 `DeleteObject` → `project` (`projects/*`) (22.4); DDB `Query`, `GetItem`, `UpdateItem`, `DeleteItem`, `BatchWriteItem` → projects, simulations, projects/GSI1, projects/MemberIndex, projects/ProjectItemsIndex, simulations/GSI1, simulations/ProjectItemsIndex (22.5); `ssm:GetParameter` → limits `maxProjectDeletionSeconds`. No `s3:DeleteObjectVersion` (deleted objects stay recoverable as noncurrent versions until the 30/90-day lifecycle rule expires them, A-46); the S3 `DeleteObjects` batch API needs no extra action, because S3 authorizes each key in it with `s3:DeleteObject`, and the handler must send no `VersionId`. No `dynamodb:Scan` | IR-019 |
 | `area` | DDB `GetItem`, `Query`, `PutItem`, `UpdateItem` → projects; S3 `PutObject` → `networkRevision/*/boundary.geojson`; `ssm:GetParameter` → limits `maxStudyAreaKm2`; `states:StartExecution` → networkPrep | IR-008, IR-009 |
 | `version` | DDB `GetItem`, `Query`, `PutItem`, `UpdateItem`, `ConditionCheckItem` → projects; S3 `PutObject`, `GetObject` → `scenarioVersion`; S3 `GetObject` → `networkRevision/*/network-id-index.json`, `demand/*/manifest.json` | IR-005 |
 | `artifact-access` | DDB `GetItem`, `Query` → projects; S3 `GetObject` → `networkRevision`, `zoneSet`, `demand/*/od-inputs.json` (presign) | IR-005, IR-006 |
@@ -606,9 +640,9 @@ Every role also gets a logs statement for its own log group (`logs:CreateLogStre
 | `comparison` | DDB `GetItem`, `Query` → projects, simulations; DDB `PutItem` → projects; S3 `GetObject` → `runOutputs/manifest.json`, `runOutputs/metrics.json`, `demand/*/manifest.json`, `comparison`; S3 `PutObject` → `comparison` | IR-014 |
 | `iot-authorizer` | DDB `GetItem` → simulations, projects | IR-013 |
 | `planning-api` | DDB `GetItem`, `Query`, `PutItem` → projects; `ssm:GetParameter` → limits `maxAiRequestsPerUserPerDay`; `lambda:InvokeFunction` → `planning-worker` | IR-015 |
-| `planning-worker` | DDB `GetItem`, `UpdateItem` → projects; S3 `PutObject` → `ai`; `bedrock-agentcore:InvokeAgentRuntime` → planning runtime (+ endpoints) | IR-015 |
+| `planning-worker` | DDB `GetItem`, `UpdateItem` → projects; S3 `PutObject` → `ai`; `bedrock-agentcore:InvokeAgentRuntime` → planning runtime (+ endpoints) only (3.9); `ssm:GetParameter` → planning API base URL parameter | IR-015 |
 | `evaluation-api` | same as `planning-api` with `evaluation-worker` | IR-016 |
-| `evaluation-worker` | DDB `GetItem`, `UpdateItem` → projects; S3 `GetObject` → `comparison`; S3 `PutObject` → `ai`; `bedrock-agentcore:InvokeAgentRuntime` → evaluation runtime | IR-016 |
+| `evaluation-worker` | DDB `GetItem`, `UpdateItem` → projects; S3 `GetObject` → `comparison`; S3 `PutObject` → `ai`; `bedrock-agentcore:InvokeAgentRuntime` → evaluation runtime (+ endpoints) only (3.9); `ssm:GetParameter` → evaluation API base URL parameter | IR-016 |
 | `sumo` task | S3 `GetObject` → `networkRevision`, `scenarioVersion`, `demand`, `runInputs`; S3 `PutObject` → `runOutputs`; DDB `UpdateItem` → simulations; `iot:Publish` → `topic/simtj/<env>/projects/*/runs/*`; `iot:Connect` → `client/simtj-<env>-runner-*` | 3.4, 12.3, IR-012 |
 | `sumo` execution | `ecr:BatchGetImage`, `ecr:GetDownloadUrlForLayer` → SUMO repo; `ecr:GetAuthorizationToken` → `*` (exception); logs → SUMO log group | 3.5 |
 | `network-prep` task | S3 `GetObject`, `PutObject` → `networkRevision`; DDB `GetItem`, `UpdateItem` → projects; `ssm:GetParameter` → limits `maxNetworkEdges`, `maxPreparationSeconds` | IR-009 |
@@ -616,8 +650,8 @@ Every role also gets a logs statement for its own log group (`logs:CreateLogStre
 | `network-prep`, `demand-build` execution | ECR pull on SUMO repo; logs on own group | IR-009, IR-010 |
 | `run` state machine | `ecs:RunTask` → `sumo` task def family (with `ecs:cluster` condition); `iam:PassRole` → `sumo` task + execution roles (`iam:PassedToService` `ecs-tasks.amazonaws.com`); `ecs:StopTask`, `ecs:DescribeTasks` → tasks in sim cluster; `events:PutTargets`, `PutRule`, `DescribeRule` → `rule/StepFunctionsGetEventsForECSTaskRule`; `lambda:InvokeFunction` → `run-validator`, `run-finalizer`, `run-failure-handler`; `dynamodb:UpdateItem` → simulations | 3.6 |
 | `networkPrep`, `demandBuild` state machines | same pattern for their job and failure function; no DynamoDB | IR-009, IR-010 |
-| `planning` runtime | Bedrock invoke → `bedrockModelArns`; ECR pull own repo; S3 `GetObject` → `networkRevision/*/network-id-index.json`, `scenarioVersion` | 13.5, IR-015 |
-| `evaluation` runtime | Bedrock invoke → `bedrockModelArns`; ECR pull own repo; S3 `GetObject` → `comparison`, `runOutputs/metrics.json`, `runOutputs/manifest.json`; DDB `GetItem` → simulations | 13.5, IR-016 |
+| `planning` runtime | Bedrock invoke → `bedrockModelArns`; ECR pull own repo; `ssm:GetParameter` → `/simtj/<env>/planning/apiBaseUrl`. No S3, no DynamoDB (13.1, 13.5) | 13.1, 13.5, IR-015 |
+| `evaluation` runtime | Bedrock invoke → `bedrockModelArns`; ECR pull own repo; `ssm:GetParameter` → `/simtj/<env>/evaluation/apiBaseUrl`. No S3, no DynamoDB (13.1, 13.5) | 13.1, 13.5, IR-016 |
 | custom-resource providers | SES policy CR: `ses:CreateEmailIdentityPolicy`, `UpdateEmailIdentityPolicy`, `DeleteEmailIdentityPolicy` → identity ARN; waiter: `ses:GetEmailIdentity` → identity ARN; IoT endpoint CR: `iot:DescribeEndpoint` → `*` (exception); runtime log retention CR: `logs:PutRetentionPolicy` → runtime log group | PLATFORM |
 
 `lib/iam-exceptions.ts` lists the only `Resource: "*"` statements, each with a reason: `iot:DescribeEndpoint` (AWS defines no resource), `ecr:GetAuthorizationToken` (same), `logs:CreateLogDelivery`/`GetLogDelivery`/`UpdateLogDelivery`/`DeleteLogDelivery`/`ListLogDeliveries`/`PutResourcePolicy`/`DescribeResourcePolicies`/`DescribeLogGroups` for Step Functions vended logs (same), and `xray:PutTraceSegments`/`PutTelemetryRecords` when `tracing` is on.
@@ -631,13 +665,17 @@ Every role also gets a logs statement for its own log group (`logs:CreateLogStre
 | `NO_SCAN` | `dynamodb:Scan` anywhere | 9.9 |
 | `NO_SES_SEND` | any `ses:Send*` | 14.24 |
 | `NO_SSM_WRITE` | `ssm:PutParameter`, `DeleteParameter(s)`, `LabelParameterVersion`, `AddTagsToResource` on limits or the flag | 5.14 |
-| `AGENT_READ_ONLY` | a runtime role holds `s3:PutObject`, `s3:DeleteObject`, `dynamodb:PutItem`, `UpdateItem`, `DeleteItem`, `BatchWriteItem` | 3.8 |
-| `AGENTCORE_INVOKERS` | `bedrock-agentcore:InvokeAgentRuntime` on a role other than `planning-worker`, `evaluation-worker` | 3.9 |
-| `COGNITO_ADMIN_SCOPE` | an allowlist action on a role other than `allowlist-admin`; `ListUsers` other than `allowlist-admin`, `membership` | 3.13, 14.33 |
+| `AGENT_NO_DATA` | a runtime role holds any action starting `s3:` or `dynamodb:` (supersedes the former write-only rule; 3.8 is a subset) | 3.8, 13.1, 13.5 |
+| `AGENTCORE_INVOKERS` | `bedrock-agentcore:InvokeAgentRuntime` on a role other than `planning-worker`, `evaluation-worker`, or on a runtime other than the worker's own (`planning-worker` → planning, `evaluation-worker` → evaluation) | 3.9 |
+| `COGNITO_ADMIN_SCOPE` | an allowlist action on a role other than `allowlist-admin`, except the read-only `ListUsers`, `AdminGetUser` and `AdminListGroupsForUser` on `membership`; any other Cognito action on `membership` | 3.13, 14.33 |
+| `PROJECT_DELETE_EXCLUSIVE` | `s3:DeleteObject` on the `project` pattern (`projects/*`), `s3:DeleteObjectVersion` anywhere, or `dynamodb:BatchWriteItem` on either table, on any role other than `project-delete-worker`; or `project-delete-worker` holds `s3:DeleteObjectVersion`, `s3:ListBucket` without the `s3:prefix` `projects/*` condition, or any S3 or DynamoDB resource outside 22.4 and 22.5 | 22.4, 22.5, 22.6 |
+| `PROJECT_DELETE_INVOKER` | `lambda:InvokeFunction` on `project-delete-worker` from a role other than `project-delete-api`, or `project-delete-api` invoking any other function | 22.3 |
 | `PRETOKEN_LOGS_ONLY` | `pre-token` has any non-logs action | 20.8 |
 | `NO_E2E_SECRET_READ` | any role can read `/simtj/dev/auth/e2e-users` | 14.42 |
 | `SINGLE_OWNER` | one `ComponentId` appears in two stacks or two roles share an ID | 3.1 |
 | `REGISTERED` | `requestId` is not `PLATFORM` and has no Request_Register row | 19.5 |
+
+`PROJECT_DELETE_EXCLUSIVE` reads 22.6 as the whole-project pattern `projects/*`. The `orphan-sweeper` (IR-011) keeps `s3:DeleteObject` on the narrower `networkRevision`, `zoneSet` and `scenarioVersion` patterns, which predate Requirement 22; 22.6 now states that these narrower grants stay (A-47, Cross-spec gap G-18 resolved). Entries marked **BLOCKED** in the table above are kept in `PERMISSIONS` with `blocked: true` and are skipped by `toPolicyStatements`, so they are visible in review but not synthesized.
 
 ### Limits_Parameters (`lib/limits.ts`)
 
@@ -655,6 +693,7 @@ Every role also gets a logs statement for its own log group (`logs:CreateLogStre
 | `maxDemandWindowSeconds` | 7,200 | 3,600..`MAX_SIM_TIME_SECONDS`, multiple of 3,600 | s | `demand-input`, `demand-build` | IR-010 |
 | `maxDemandBuildSeconds` | 600 | 60..3,600 | s | `demand-build` (task timeout too) | IR-010 |
 | `maxUnroutableFraction` | 0.02 | 0..1 | fraction | `demand-build` | IR-010 |
+| `maxProjectDeletionSeconds` | 900 | 60..900, and ≤ `projectDeleteTimeoutSeconds` (IS-15) | s | `project-delete-worker` | IR-019, geo 29.17 |
 
 Every default is a hypothesis until measured on Zona Río (requirements A-10, synthetic-demand A-03, geospatial A-04). Values are written as decimal strings. `maxPreparationSeconds` and `maxDemandBuildSeconds` also set the `TimeoutSeconds` of the job task steps at synth, which is safe because these parameters change only through a deploy (5.14).
 
@@ -745,8 +784,8 @@ Initial rows, written by the first infrastructure PR:
 |---|---|---|---|---|
 | IR-001 | geospatial-persistence | Pre_Token_Trigger function `pre-token` (V2_0) wired to the user pool (20.2) | own logs only | ACCEPTED |
 | IR-002 | geospatial-persistence | Projects_Table `GSI1` with `PROJECTS` partition, `MemberIndex` (9.2, 9.11; geo A-13) | — | ACCEPTED |
-| IR-003 | geospatial-persistence | `membership` function, member routes | `cognito-idp:ListUsers` on user pool (3.13) | ACCEPTED |
-| IR-004 | geospatial-persistence | `allowlist-admin` function, `/admin/users` routes | 14.33 action list. `ListUsersInGroup` (geo A-13, A-22) is not in 14.33 → **BLOCKED** part, needs a requirements amendment | ACCEPTED (BLOCKED: `ListUsersInGroup`) |
+| IR-003 | geospatial-persistence (A-34, GP-11) | `membership` function, member routes | `cognito-idp:ListUsers`, `AdminGetUser` and `AdminListGroupsForUser` on user pool, read-only (3.13, 14.33, IS-14) | ACCEPTED |
+| IR-004 | geospatial-persistence | `allowlist-admin` function, `/admin/users` routes | 14.33 action list. The former `ListUsersInGroup` request is withdrawn: geo GP-10 pages with `ListUsers` + `AdminListGroupsForUser` (G-04 resolved) | ACCEPTED |
 | IR-005 | geospatial-persistence | `project`, `version`, `artifact-access`, `approval` functions and routes | per permission table | ACCEPTED |
 | IR-006 | geospatial-persistence (D-14) | `zone-set` function; zone set routes; S3 `projects/*/areas/*/zone-sets/*` per the data-contracts Key_Builder (not `zones/`, geo A-30 superseded) | per permission table | ACCEPTED |
 | IR-007 | geospatial-persistence (D-14) | `demand-input` function; `demand-builds`, `demand-revisions`, `demand-switch` routes; start of DemandBuild machine (geo A-29) | per permission table | ACCEPTED |
@@ -757,10 +796,11 @@ Initial rows, written by the first infrastructure PR:
 | IR-012 | simulation-lifecycle (A-01, 2.1, 2.9) | Run machine, run routes, run and lifecycle functions, reconciler rule, SUMO task `dynamodb:UpdateItem`, IoT publish, `runTaskTimeoutSeconds` Limits_Parameter mirror | per permission table | ACCEPTED |
 | IR-013 | realtime-mqtt (A-06, A-08, A-10) | IoT authorizer, signing disabled | `GetItem` on both tables | ACCEPTED |
 | IR-014 | scenario-comparison (A-03, A-15) | `comparison` function and routes; comparison list index (A-09) | per permission table; index **BLOCKED**: 9.10 allows no new index without an amendment | ACCEPTED (BLOCKED: index) |
-| IR-015 | ai-planning-agent (A-02) | `planning-api`, `planning-worker` (python3.12), planning runtime | per permission table; bearer-token inbound auth (A-08) **BLOCKED**, conflicts with 13.7 | ACCEPTED (BLOCKED: JWT inbound) |
-| IR-016 | ai-evaluation-agent (A-03) | `evaluation-api`, `evaluation-worker`, evaluation runtime | per permission table | ACCEPTED |
-| IR-017 | web-shell-auth, realtime-mqtt (A-02) | Runtime_Config fields per IS-8 incl. `envName`, `emailSandbox`, `terrainSourceUrl` | — | ACCEPTED (needs 21.16 amendment) |
+| IR-015 | ai-planning-agent (A-02, PA-1, PA-13, PA-15) | `planning-api`, `planning-worker` (python3.12, worker 290 s, retries 0), planning runtime with the Access_Token_Header allowlist, SSM `/simtj/<env>/planning/apiBaseUrl` | per permission table; the bearer-token inbound request is replaced by the allowlisted header (13.10, G-08 resolved) | ACCEPTED |
+| IR-016 | ai-evaluation-agent (A-03, EA-1, EA-13, EA-16, EA-17) | `evaluation-api`, `evaluation-worker` (same settings), evaluation runtime with the header allowlist, SSM `/simtj/<env>/evaluation/apiBaseUrl`, route `GET /projects/{projectId}/ai/evaluation-requests` | per permission table | ACCEPTED |
+| IR-017 | web-shell-auth, realtime-mqtt (A-02) | Runtime_Config fields per IS-8 incl. `envName`, `cognitoRegion`, `emailSandbox`, optional `terrainSourceUrl` | — | ACCEPTED (21.16 amended, A-42) |
 | IR-018 | integrated-e2e (A-02, A-13, A-20) | Local_Fixture_Mode CI job, `e2e-cloud` environment; User_E in E2E_Users_Secret; dev-only token path without email | User_E: ACCEPTED (data only). Token path: **REJECTED**, conflicts with 14.13 (E2E_Client is the only password client and no other path issues tokens) | REQUESTED |
+| IR-019 | geospatial-persistence (A-35, Requirement 29; infra Requirement 22) | `project-delete-api` and `project-delete-worker` functions; routes `DELETE /projects/{projectId}` and `GET /projects/{projectId}/deletion`; `ProjectItemsIndex` (`ProjectItemsPK`) on both tables (9.12); Limits_Parameter `maxProjectDeletionSeconds`; on-failure queue and alarm (22.9) | per permission table; `Query` on simulations/ProjectItemsIndex for `project-delete-api`, read-only (22.3, IS-13); `states:StopExecution` not granted (A-46) | ACCEPTED |
 
 ## Data Models
 
@@ -794,7 +834,7 @@ export interface InfraConfig {
   readonly bedrock: { modelArns: readonly string[]; inferenceProfileId: string };
   readonly images: { sumo: Digest; planning: Digest; evaluation: Digest };   // Digest = `sha256:${string}` | 'UNSET'
   readonly compute: { runTaskTimeoutSeconds: number; sumoCpu: number; sumoMemoryMiB: number;
-                      prepCpu: number; prepMemoryMiB: number };
+                      prepCpu: number; prepMemoryMiB: number; projectDeleteTimeoutSeconds: number };
   readonly tiles: { styleUrl: string; apiKey: string | 'UNSET'; attribution: string; terrainSourceUrl?: string };
   readonly observability: { tracing: boolean; logLevel: 'INFO' | 'DEBUG'; retentionDays: 30 | 90 };
   readonly removal: { stateful: 'RETAIN' | 'DESTROY'; deletionProtection: boolean };
@@ -810,6 +850,22 @@ export interface ContextReader { tryGetContext(key: string): unknown }
 ### Planner outputs
 
 ```ts
+// lib/runtime-config.ts (21.16, 21.23)
+export interface RuntimeConfigInput { cfg: Pick<InfraConfig, 'env' | 'region' | 'web' | 'tiles' | 'ses'>;
+  httpApiUrl: string; userPoolId: string; publicClientId: string; cognitoDomain: string; iotEndpoint: string; fallbackMode: string }
+export function buildRuntimeConfig(i: RuntimeConfigInput): RuntimeConfigDocument;   // apiBaseUrl = https://<apiDomainName> when set
+
+// lib/naming.ts (8.5)
+export type NameKind = 'stack' | 'mixedCase' | 'lowercase' | 'agentCoreRuntime';
+export function checkPhysicalName(kind: NameKind, name: string, env: EnvName): boolean;
+
+// lib/iam-match.ts
+export function iamGlobMatch(pattern: string, value: string): boolean;   // IAM '*' and '?' semantics, no other metacharacters
+
+// lib/table-schema.ts (IS-12)
+export const PROJECT_ITEMS_INDEX_NAME = 'ProjectItemsIndex';
+export const PROJECT_ITEMS_PK_ATTRIBUTE = 'ProjectItemsPK';   // value from @simtj/contracts projectItemsPartitionValue()
+
 // lib/dns-plan.ts
 export type PlannedRecord =
   | { type: 'CNAME'; purpose: 'DKIM'; zone: 'ses'; name: string; value: string }
@@ -822,7 +878,8 @@ export function deriveAuthUrls(origins: readonly string[], callbackPath: string,
   { callbackUrls: string[]; logoutUrls: string[] };
 
 // lib/csp.ts
-export interface CspInput { apiOrigin: string; cognitoOrigin: string; iotWssOrigin: string; extraStyleSrc?: readonly string[] }
+export interface CspInput { apiOrigin: string; cognitoOrigin: string; iotWssOrigin: string; extraStyleSrc?: readonly string[];
+  terrainOrigin?: string }   // origin of terrainSourceUrl when set; added to connect-src and img-src only (A-39 widening)
 export function buildCsp(i: CspInput): string;        // directives in a fixed order, separated by '; '
 
 // lib/web/spa-rewrite.js (CloudFront Function, also loaded by tests through node:vm)
@@ -851,7 +908,7 @@ export function checkSeedSource(manifestJson: unknown, objects: ReadonlyMap<stri
 
 ### Runtime_Config document (`/config.json`)
 
-Owned by `web-shell-auth` (its glossary) until a contract exists (requirements A-40, Cross-spec gap G-06). Written per IS-8:
+Owned by `web-shell-auth` (its glossary and Requirement 21.16, A-40, A-42). Written per IS-8 by `buildRuntimeConfig`; the key set is exactly the rows below, with `terrainSourceUrl` present only when the context key is set:
 
 | Field | Source |
 |---|---|
@@ -860,7 +917,8 @@ Owned by `web-shell-auth` (its glossary) until a contract exists (requirements A
 | `cognitoRegion`, `cognitoUserPoolId`, `cognitoClientId` | `cfg.region`, Auth_Stack outputs (Public_Client only) |
 | `cognitoDomain` | `https://<authDomainPrefix>.auth.<region>.amazoncognito.com` or `https://<authDomainName>` |
 | `iotEndpoint` | `IotEndpoint` custom resource (`<prefix>-ats.iot.<region>.amazonaws.com`) |
-| `tileStyleUrl`, `tileApiKey`, `tileAttribution`, `terrainSourceUrl?` | context (key at deploy only) |
+| `tileStyleUrl`, `tileApiKey`, `tileAttribution` | context (key at deploy only) |
+| `terrainSourceUrl` | context, only WHERE set (validated by 21.26) |
 | `fallbackMode` | Fallback_Flag value at deploy (`demo`), `off` (`dev`) (A-40) |
 | `emailSandbox` | context `emailSandbox` |
 
@@ -888,7 +946,7 @@ Cells may not contain `|` or newlines; `renderRegister` rejects them instead of 
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-The requirements of this spec contain no `FOR ALL` criterion, because most of the spec is declarative CDK, which is tested with assertion tests, cfn-guard and cdk-nag. The pure decision logic behind those templates is property-tested, as `testing.md` requires. Each property names the pure function it targets. Generators are bounded by `Contract_Constants`, and every test runs under the central fast-check budget from `vitest.setup.ts` (100 runs, fixed CI seed).
+The requirements of this spec contain no `FOR ALL` criterion, because most of the spec is declarative CDK, which is tested with assertion tests, cfn-guard and cdk-nag. That still holds after the A-42 to A-46 amendments: the new and changed criteria are declarative, so they are covered by widening Properties 6 and 11 and by the new Properties 20 to 22 on the pure logic behind them. The pure decision logic behind those templates is property-tested, as `testing.md` requires. Each property names the pure function it targets. Generators are bounded by `Contract_Constants`, and every test runs under the central fast-check budget from `vitest.setup.ts` (100 runs, fixed CI seed).
 
 ### Property 1: Environment, region and account resolution
 
@@ -922,9 +980,9 @@ Target: `loadConfig` (`resolveSes`). **Validates: Requirements 14.18, 14.20, 14.
 
 ### Property 6: Numeric bounds and Limits_Parameters
 
-*For any* generated override map for the Limits_Parameters and any values of `refreshTokenValidityHours`, `sumoCpu`, `sumoMemoryMiB`, `prepCpu` and `prepMemoryMiB`, `resolveLimits` and `loadConfig` return every name in `LIMIT_DEFINITIONS` exactly once, with the override when it is inside the declared range (and integer and multiple-of rules) and the default when absent, and throw `SIMTJ_CONFIG_INVALID: <key>` for an unknown limit name, an out-of-range value, `refreshTokenValidityHours` outside 1..720, CPU above 4,096, memory above 16,384 MiB or a CPU/memory pair Fargate does not offer.
+*For any* generated override map for the Limits_Parameters and any values of `refreshTokenValidityHours`, `sumoCpu`, `sumoMemoryMiB`, `prepCpu`, `prepMemoryMiB` and `projectDeleteTimeoutSeconds`, `resolveLimits` and `loadConfig` return every name in `LIMIT_DEFINITIONS` exactly once, with the override when it is inside the declared range (and integer and multiple-of rules) and the default when absent, and throw `SIMTJ_CONFIG_INVALID: <key>` for an unknown limit name, an out-of-range value, `refreshTokenValidityHours` outside 1..720, CPU above 4,096, memory above 16,384 MiB, a CPU/memory pair Fargate does not offer, `projectDeleteTimeoutSeconds` that is not an integer in 60..900, or `maxProjectDeletionSeconds` greater than the resolved `projectDeleteTimeoutSeconds`. With no overrides, `projectDeleteTimeoutSeconds` is 900 and `maxProjectDeletionSeconds` is 900.
 
-Target: `resolveLimits`, `loadConfig`. **Validates: Requirements 5.5, 5.8, 14.12**
+Target: `resolveLimits`, `loadConfig`. **Validates: Requirements 5.5, 5.8, 14.12, 22.7, 22.8**
 
 ### Property 7: Bedrock model list
 
@@ -940,9 +998,9 @@ Target: `deriveAuthUrls`. **Validates: Requirements 14.9**
 
 ### Property 9: Content-Security-Policy shape
 
-*For any* generated HTTPS origins for the API, the Cognito domain and the IoT WSS endpoint (including duplicates of each other), `buildCsp` returns a policy with exactly the directives of 21.14 in a fixed order; `script-src` is exactly `'self'`; `connect-src` contains `'self'`, each distinct input origin once and `https://api.maptiler.com`; `form-action` contains `'self'` and the Cognito origin; and no directive contains `'unsafe-eval'`, and no directive other than `style-src` (when `extraStyleSrc` contains it) contains `'unsafe-inline'`.
+*For any* generated HTTPS origins for the API, the Cognito domain and the IoT WSS endpoint (including duplicates of each other), `buildCsp` returns a policy with exactly the directives of 21.14 in a fixed order; `script-src` is exactly `'self'`; `connect-src` contains `'self'`, each distinct input origin once (including `terrainOrigin` when given, which also appears in `img-src`) and `https://api.maptiler.com`; `form-action` contains `'self'` and the Cognito origin; and no directive contains `'unsafe-eval'`, and no directive other than `style-src` (when `extraStyleSrc` contains it) contains `'unsafe-inline'`.
 
-Target: `buildCsp`. **Validates: Requirements 21.14**
+Target: `buildCsp`. **Validates: Requirements 21.14, 21.16**
 
 ### Property 10: Only Navigation_Paths are rewritten to `/index.html`
 
@@ -952,15 +1010,15 @@ Target: `lib/web/spa-rewrite.js` `handler`, executed through `node:vm`. **Valida
 
 ### Property 11: The permission linter matches the IAM rules
 
-*For any* generated permission table (components, actions drawn from real and wildcard service actions, resource refs including `*`, conditions, request IDs), `lintPermissions` reports a violation with rule R for component C exactly when the independent reference predicate for R holds for C's entries, for every rule in the lint rule table.
+*For any* generated permission table (components, actions drawn from real and wildcard service actions including `s3:DeleteObjectVersion` and `dynamodb:BatchWriteItem`, resource refs including `*`, `projects/*` and every index, conditions, request IDs, and `blocked` flags), `lintPermissions` reports a violation with rule R for component C exactly when the independent reference predicate for R holds for C's entries, for every rule in the lint rule table, including `AGENT_NO_DATA`, the per-runtime pairing of `AGENTCORE_INVOKERS`, `PROJECT_DELETE_EXCLUSIVE` and `PROJECT_DELETE_INVOKER`.
 
-Target: `lintPermissions`. **Validates: Requirements 3.1, 3.2, 3.3, 3.8, 3.9, 3.13, 5.14, 9.9, 14.24, 14.33, 14.42, 20.8**
+Target: `lintPermissions`. **Validates: Requirements 3.1, 3.2, 3.3, 3.8, 3.9, 3.13, 5.14, 9.9, 13.1, 13.5, 14.24, 14.33, 14.42, 20.8, 22.3, 22.4, 22.5, 22.6**
 
 ### Property 12: Key_Builder keys are covered by exactly the owning roles
 
 *For any* Key_Builder function and valid arguments generated from `@simtj/contracts/testing`, the key it returns matches the S3 `GetObject` patterns of every role declared to read that key kind and the `PutObject` patterns of exactly the roles declared to write it in the ownership model of `lib/permissions.ts`; no other role's `PutObject` or `DeleteObject` pattern matches it. For zone set builders this means `projects/*/areas/*/zone-sets/*`.
 
-Target: `toIamPattern`, `S3_PATTERNS`, `PERMISSIONS`. **Validates: Requirements 2.11, 3.4**
+Target: `toIamPattern`, `S3_PATTERNS`, `PERMISSIONS`. **Validates: Requirements 2.11, 3.4, 22.6**
 
 ### Property 13: No statement crosses Environments
 
@@ -1004,6 +1062,24 @@ Target: `checkSeedSource`. **Validates: Requirements 7.3, 7.4, 7.6**
 
 Target: `checkRegisterLinks`. **Validates: Requirements 19.5**
 
+### Property 20: Runtime_Config has exactly the declared fields
+
+*For any* valid `InfraConfig` (either Environment, with and without `apiDomainName`, `authDomainName` and `terrainSourceUrl`) and any deploy-time output values, `buildRuntimeConfig` returns an object whose key set is exactly `envName`, `apiBaseUrl`, `cognitoRegion`, `cognitoUserPoolId`, `cognitoClientId`, `cognitoDomain`, `iotEndpoint`, `tileStyleUrl`, `tileApiKey`, `tileAttribution`, `fallbackMode` and `emailSandbox`, plus `terrainSourceUrl` exactly when it is set; `cognitoRegion` equals the resolved region; `apiBaseUrl` equals `https://<apiDomainName>` when that key is set and the HTTP API URL otherwise; and no key named `apiUrl` appears. *For any* generated `terrainSourceUrl` string (relative paths, `http:`, `HTTPS:` (accepted, because URL schemes are case-insensitive and `new URL` lowercases them), `javascript:`, embedded whitespace, credentials, empty host), `loadConfig` throws `SIMTJ_CONFIG_INVALID: terrainSourceUrl` exactly when the reference predicate says it is not an absolute `https` URL.
+
+Target: `buildRuntimeConfig`, `loadConfig`. **Validates: Requirements 21.16, 21.23, 21.26**
+
+### Property 21: The SUMO publish grant covers exactly the run topics of its Environment
+
+*For any* Environment, any valid `projectId` and `runId` (generated from the `@simtj/contracts` ID patterns) and any topic suffix used by `realtime-mqtt`, `iamGlobMatch` of the SUMO task's `iot:Publish` resource pattern from `PERMISSIONS` accepts the topic ARN `topic/simtj/<env>/projects/<projectId>/runs/<runId>/<suffix>` of the same Environment, and rejects the same topic for the other Environment and any topic under `simtj/<env>/` that does not have the `projects/<projectId>/runs/<runId>` shape.
+
+Target: `iamGlobMatch`, `PERMISSIONS`. **Validates: Requirements 12.3, 8.6**
+
+### Property 22: Physical names follow the prefix rule and its single exception
+
+*For any* generated name, resource kind and Environment, `checkPhysicalName` accepts the name exactly when the reference predicate does: kind `stack` or `mixedCase` and the name starts with `SimTJ-<Env>-`; kind `lowercase` and the name starts with `simtj-<env>-`; kind `agentCoreRuntime` and the name starts with `simtj_<env>_`, matches `[a-zA-Z][a-zA-Z0-9_]{0,47}` and contains no hyphen. No other kind accepts an underscore prefix, and no name with the other Environment's prefix is accepted.
+
+Target: `checkPhysicalName`. **Validates: Requirements 8.5, 13.1**
+
 ## Error Handling
 
 ### Synth-time errors
@@ -1033,7 +1109,8 @@ Exit codes: `2` bad Environment, `3` not interactive or `CI` set (operator scrip
 
 - **API Gateway-generated responses are not `ErrorEnvelope`s.** The HTTP API JWT authorizer returns `401 {"message":"Unauthorized"}` and throttling returns `429 {"message":"Too Many Requests"}`. HTTP APIs cannot customize these bodies. Clients map a 401 without an envelope to `UNAUTHENTICATED` and a 429 to `RATE_LIMITED` (retryable), both from the `data-contracts` error code table. Cross-spec gap G-05.
 - **Reserved concurrency on `run-create`** turns a burst above `maxConcurrentRuns` concurrent create requests into Lambda throttles, which API Gateway returns as `503`/`429`-class errors. `run-create`'s own admission check still returns `RATE_LIMITED` envelopes for the daily and concurrent run limits.
-- **Async failures** of `planning-worker` and `evaluation-worker` land in their DLQs and raise the per-function `Errors` alarm.
+- **Async failures** of `planning-worker` and `evaluation-worker` are not retried (5.15); the event lands in the on-failure queue and raises the per-function `Errors` alarm. The worker's request item is moved to `FAILED` by the stuck-request rule of the owning spec (PA-11, EA-15).
+- **Project deletion failures**: a `project-delete-worker` event that still fails after the two async retries lands in its on-failure queue, which raises the 22.9 alarm. The Project_Deletion_Record stays `FAILED` or `DELETING` (geo 29.17), and a repeated `DELETE` restarts the cascade (geo 29.7). Because the worker holds no `s3:DeleteObjectVersion`, an operator can restore objects from noncurrent versions during the 30/90-day window.
 - **Job crashes** route through `Catch States.ALL` to the `*-failure` functions, which set the study area or demand build to `FAILED`; the job machine alarms fire on `ExecutionsFailed`.
 - **Pre_Token_Trigger errors** fail the sign-in (20.5) and fire its `Errors` alarm.
 
@@ -1041,13 +1118,13 @@ Exit codes: `2` bad Environment, `3` not interactive or `CI` set (operator scrip
 
 ### Layers
 
-1. **Property tests** (fast-check, Properties 1–19) on the pure functions in `lib/` and `scripts/lib/`. Each test is named `Property N: <title>` and carries the tag comment `// Feature: infrastructure-security, Property N: <title>` and `Validates: Requirements X.Y`. One test per property. No test passes `numRuns` or `seed` (repo-scaffold WS-PBT); the budget is 100 runs from `vitest.setup.ts`.
-2. **Stack assertion tests**, one file per stack (`lib/stacks/<name>-stack.test.ts`, 1.7), each synthesizing the stack for `dev` and `demo` with a fixture config and using `Template.fromStack` to assert resource counts and key properties. These cover the EXAMPLE criteria: bucket settings (2.x), tables (9.x), user pool and clients (14.x), groups and no users (14.16, 14.17), state machine definition (4.2–4.5, 11.x), IoT (12.x), runtimes (13.x), web (21.22), alarms (18.x, 14.30, 20.11).
+1. **Property tests** (fast-check, Properties 1–22) on the pure functions in `lib/` and `scripts/lib/`. Each test is named `Property N: <title>` and carries the tag comment `// Feature: infrastructure-security, Property N: <title>` and `Validates: Requirements X.Y`. One test per property. No test passes `numRuns` or `seed` (repo-scaffold WS-PBT); the budget is 100 runs from `vitest.setup.ts`.
+2. **Stack assertion tests**, one file per stack (`lib/stacks/<name>-stack.test.ts`, 1.7), each synthesizing the stack for `dev` and `demo` with a fixture config and using `Template.fromStack` to assert resource counts and key properties. These cover the EXAMPLE criteria: bucket settings (2.x), tables (9.x) and `ProjectItemsIndex` on both tables (IS-12), user pool and clients (14.x), groups and no users (14.16, 14.17), state machine definition (4.2–4.5, 11.x), IoT (12.x), runtimes, repositories, header allowlist and no data actions (13.1, 13.10), Python runtimes (10.4), AI worker timeout, zero retries and on-failure destination (5.10, 5.15), the project deletion route, functions, roles, worker timeout and on-failure destination (22.1–22.5, 22.7, 22.11), web (21.22), alarms (18.x, 14.30, 20.11, 22.9).
 3. **Per-role policy snapshots** (3.12): `test/role-policies.test.ts` collects every `AWS::IAM::Policy` and inline policy per Component_Role and compares action and resource lists with the expectation rendered from `PERMISSIONS`. An added action or resource fails the test.
-4. **Whole-app scans** after synth of both Environments into a temp `cdk.out`: tags on every taggable resource (5.4), physical name prefixes (8.5), log retention on every log group and `LoggingConfig` on every function (4.6, 5.12), no `AWS::IAM::User`/`AccessKey` (3.10), no `SecretValue.unsafePlainText` in sources (14.37), the sentinel scan with `E2E_USER_PASSWORD` set (14.38), no literal region or account in `bin/` and `lib/` with the single `us-east-1` allowlist entry (8.4), no `fromLookup` (1.4), no `exportName` (1.5), only allowlisted external references (1.6), no email or username in policy conditions (14.41).
+4. **Whole-app scans** after synth of both Environments into a temp `cdk.out`: tags on every taggable resource (5.4), physical name prefixes through `checkPhysicalName` (8.5), log retention on every log group and `LoggingConfig` on every function (4.6, 5.12), no `AWS::IAM::User`/`AccessKey` (3.10), no `SecretValue.unsafePlainText` in sources (14.37), the sentinel scan with `E2E_USER_PASSWORD` set (14.38), no literal region or account in `bin/` and `lib/` with the single `us-east-1` allowlist entry (8.4), no `fromLookup` (1.4), no `exportName` (1.5), only allowlisted external references (1.6), no email or username in policy conditions (14.41).
 5. **cfn-guard** rules with `guard/tests/*.yaml` positive and negative cases: buckets (2.12, 21.1), log groups and Step Functions logging (18.8), IAM wildcards and users (3.2, 3.10), Lambda log config (4.6).
 6. **Workflow and script tests**: YAML checks for 6.x and 15.2/16.5; scripts run against a fake `aws` binary for every refusal and success case of 14.31–14.40, 15.4–15.6, 17.1–17.5, 21.18, 21.19, 14.29, 14.55.
-7. **Document tests**: SES_Runbook heading order (14.28), README prerequisites (13.9), committed `cdk.json` contains no `tileApiKey` and no `admin` key (14.56, 21.18), Request_Register format and links.
+7. **Document tests**: SES_Runbook heading order (14.28), README prerequisites (13.9), committed `cdk.json` contains no `tileApiKey` and no `admin` key (14.56, 21.18), Request_Register format and links, including the IR-019 row for both project deletion functions and the route (22.10). `test/no-handler-copies.test.ts` covers the "no copy of either handler source" half of 22.10.
 
 ### Per-requirement minimum (testing.md)
 
@@ -1059,6 +1136,8 @@ Each requirement gets one happy path (valid config, both Environments synthesize
 |---|---|
 | IS-3: Cognito with an unverified domain `SourceArn` | accepted or rejected, error text |
 | IS-6: AgentCore runtime with an unpushed digest | accepted or rejected |
+| 13.10: a worker call with the Access_Token_Header reaches the runtime, and a call with another custom header does not pass it | runtime log line (header name only, never the value), date |
+| Project deletion on a seeded `dev` project: object and item counts before and after, `ListObjectVersions` shows noncurrent versions remain | counts, duration in s, date |
 | Managed login sign-in with `EMAIL_OTP` for a password-less user | sign-in succeeded, date |
 | Pre_Token_Trigger p95 over ≥ 20 sign-ins and refreshes (20.12) | number in ms, Environment, date |
 | IoT authorizer connection allow/deny | realtime-mqtt integration test in `dev` |
@@ -1069,7 +1148,7 @@ Each has a local alternative that runs in CI without credentials: synth, asserti
 
 ### Negative checks (run once in a scratch worktree, recorded in the PR)
 
-Add `s3:*` to one entry (lint fails); add `dynamodb:Scan` (lint fails); remove the authorizer from one route (Api test fails); add a route that bypasses `RunFinalizer` (Property 15 example on the real definition fails); commit `tileApiKey` in `cdk.json` (scan fails); set `webOrigins` to `*` (synth fails); rename `zone-sets` to `zones` in a local Key_Builder stub (Property 12 fails).
+Add `s3:*` to one entry (lint fails); add `dynamodb:Scan` (lint fails); remove the authorizer from one route (Api test fails); add a route that bypasses `RunFinalizer` (Property 15 example on the real definition fails); commit `tileApiKey` in `cdk.json` (scan fails); set `webOrigins` to `*` (synth fails); rename `zone-sets` to `zones` in a local Key_Builder stub (Property 12 fails); grant `s3:DeleteObjectVersion` to `project-delete-worker` or `s3:DeleteObject` on `projects/*` to `orphan-sweeper` (`PROJECT_DELETE_EXCLUSIVE` fails); add `s3:GetObject` to a runtime role (`AGENT_NO_DATA` fails).
 
 ## Cross-spec gaps found
 
@@ -1078,17 +1157,22 @@ Add `s3:*` to one entry (lint fails); add `dynamodb:Scan` (lint fails); remove t
 | G-01 | `data-contracts` | The Key_Builder template table is emitted to Python but its TS export name is not stated. | Export it (for example `KEY_TEMPLATES`) from `@simtj/contracts`. Until then Property 12 uses the public builder functions. |
 | G-02 | `simulation-lifecycle`, `geospatial-persistence`, `synthetic-demand` | The `network-prep` and `demand-build` jobs reuse the SUMO image, which must also contain `packages/geospatial/prep`, `packages/demand` and the Zona Río source extract, with entrypoints `prepare-network` and `build-demand`. | `simulation-agent` adds both entrypoints to `containers/sumo-runner`; `geo-agent` supplies the Python packages. |
 | G-03 | `geospatial-persistence`, `synthetic-demand` | No spec owns the handlers that set a study area or demand build to `FAILED` when a job task crashes or times out. | `geo-agent` adds `network-prep-failure` and `demand-build-failure` to `services/api`. |
-| G-04 | `geospatial-persistence` | A-13/A-22 ask for `cognito-idp:ListUsersInGroup` on the allowlist role; Requirement 14.33 does not list it. | Requirements amendment to 14.33, or `geo-agent` pages with `ListUsers` + `AdminListGroupsForUser`. |
+| G-04 | `geospatial-persistence` | A-13/A-22 asked for `cognito-idp:ListUsersInGroup` on the allowlist role; Requirement 14.33 does not list it. | **Resolved:** geo GP-10 pages with `ListUsers` + `AdminListGroupsForUser`; the request is withdrawn (IR-004). |
 | G-05 | `web-shell-auth`, all API consumers | Gateway-generated 401 and 429 bodies are not `ErrorEnvelope`s. | Clients map by status code (Error Handling). |
-| G-06 | `web-shell-auth`, `data-contracts` | Runtime_Config field names differ from Requirement 21.16 (IS-8), and no contract exists. | Amend 21.16 (`apiUrl` → `apiBaseUrl`) and assign the schema to `web-shell-auth`. |
-| G-07 | `realtime-mqtt` | Topics are `simtj/{env}/projects/{projectId}/runs/{runId}/…`, but 12.3 grants `topic/simtj/<env>/runs/*` (IS-9). | Amend 12.3. |
-| G-08 | `ai-planning-agent` | A-08 wants the Cognito token as an inbound bearer, which AgentCore rejects together with IAM inbound auth (13.7). | `ai-planning-agent` forwards the token in the invocation payload or a request header allowlisted on the runtime; the payload is not logged. Needs agreement. |
-| G-09 | `ai-planning-agent`, `ai-evaluation-agent` | Their API and worker Lambdas are Python, while 10.4 lists only `nodejs24.x` (IS-11). | Amend 10.4. |
+| G-06 | `web-shell-auth`, `data-contracts` | Runtime_Config field names differed from Requirement 21.16 (IS-8). | **Resolved:** 21.16 now follows `web-shell-auth` (A-42); `web-shell-auth` adds `envName` (its WS-1). |
+| G-07 | `realtime-mqtt` | Topics are `simtj/{env}/projects/{projectId}/runs/{runId}/…`, but 12.3 granted `topic/simtj/<env>/runs/*` (IS-9). | **Resolved:** 12.3 amended (A-43); Property 21. |
+| G-08 | `ai-planning-agent` | A-08 wanted the Cognito token as an inbound bearer, which AgentCore rejects together with IAM inbound auth (13.7). | **Resolved:** the token travels in the allowlisted Access_Token_Header (13.10, PA-1, EA-1). |
+| G-09 | `ai-planning-agent`, `ai-evaluation-agent` | Their API and worker Lambdas are Python, while 10.4 listed only `nodejs24.x` (IS-11). | **Resolved:** 10.4 and 5.15 amended (A-44). |
 | G-10 | `scenario-comparison` | A-09 asks for a project-keyed index over Comparison_Pointer items; 9.10 allows no new table and the requirements define only two indexes. | Reuse `GSI1` with a `COMPARISONS#<projectId>` partition, or amend 9. |
 | G-11 | `integrated-e2e` | A-13 adds User_E, but the Glossary of this spec fixes User_A to User_D; A-20 asks for a dev token path without email, which 14.13 forbids. | User_E is data in the secret (amend the Glossary list). A-20 is rejected. |
 | G-12 | `integrated-e2e` | A-14 asks the Pre_Token_Trigger to keep the native group of E2E users. With native Role_Groups (14.16) the normal resolution already does that, so no infra change. | `geo-agent` confirms. |
 | G-13 | docs | ADR numbering conflict (IS-10); `docs/DATA_MODEL.md` lacks the `SimTJ-<Env>-` table prefix (requirements A-02); `docs/runbooks/` has no owner. | Doc PRs listed in `docs/BeforeDeployment.md`. |
 | G-14 | `simulation-lifecycle` | 2.6 reads `runTaskTimeoutSeconds` as a Limits_Parameter, while this spec defines it as context. | The Cost_Stack mirrors the context value into `/simtj/<env>/limits/runTaskTimeoutSeconds` (IR-012). |
+| G-15 | this spec's requirements | Requirement 9 names `GSI1` and `MemberIndex` but no criterion names the project-scoped index that geo A-35 and Requirement 22.5 depend on. | **Resolved:** criterion 9.12 names `ProjectItemsIndex` (`ProjectItemsPK`, `KEYS_ONLY`, both tables) (A-47). The design provisions it (IS-12) and the Metadata_Stack test pins it. |
+| G-16 | `realtime-mqtt` | It derives the IoT authorizer name `simtj_<env>_authorizer` in the browser (its design, Property 23, R-09); amended 8.5 allows underscores only for AgentCore runtimes, so this design names it `simtj-<env>-authorizer`. | `realtime-mqtt` updates the derived name, or adds `iotAuthorizerName` to the Runtime_Config (its R-09 fallback). |
+| G-17 | `geospatial-persistence` | With `maxProjectDeletionSeconds` and the worker timeout both 900 s (IS-15), the worker can be killed before it writes `FAILED` (geo 29.17). | The worker stops issuing deletes at `min(maxProjectDeletionSeconds, remaining time − 30 s)`, using the Lambda context's remaining time. |
+| G-18 | this spec's requirements, `geospatial-persistence` | 22.6 and A-46 reserve `s3:DeleteObject` on `projects/*` to the Project_Delete_Worker, while the `orphan-sweeper` (IR-011) deletes stranded artifacts under narrower `projects/*/…` prefixes. | **Resolved:** 22.6 now reserves only the whole-project pattern to the Project_Delete_Worker; the narrower existing delete grants stay (A-47). |
+| G-19 | this spec's requirements | 22.3 limits the Project_Delete_Api_Function to Projects_Table actions, but geo 29.4 needs it to see active runs in the Simulations_Table (IS-13). 3.13 and 14.33 reserve `AdminGetUser` and `AdminListGroupsForUser` to the Allowlist_Admin_Role, but geo A-34 needs them on `membership` (IS-14). | **Resolved:** 22.3 allows the read-only `Query` on `simulations/index/ProjectItemsIndex`, and 3.13/14.33 allow the read-only Cognito actions on `membership` (A-47). Both entries are active in IR-019 and IR-003. |
 
 ## Risks and Mitigations
 
@@ -1102,8 +1186,10 @@ Add `s3:*` to one entry (lint fails); add `dynamodb:Scan` (lint fails); remove t
 | R-06 | S3 prefix scoping is per prefix, not per run (requirements R-04). | Manifest checksums and `RunFinalizer` validation; session tags later. |
 | R-07 | Shared `forkork.com` SES reputation and account-level SES metrics with the Kork_App (requirements R-13). | Alarm names state the shared scope; separate configuration set; P1 subdomain. |
 | R-08 | Budgets lag by hours (requirements R-05). | Concurrency, timeouts and throttles are the real caps. |
-| R-09 | Serialized merges on `infrastructure/cdk/**` (requirements R-06). | Request_Register batches requests per wave; the first PR lands all IR-001 to IR-018 rows. |
+| R-09 | Serialized merges on `infrastructure/cdk/**` (requirements R-06). | Request_Register batches requests per wave; the first PR lands all IR-001 to IR-019 rows. |
 | R-10 | The `LogGroupAspect` misses a function created by a future CDK construct. | The whole-app scan fails on any function without `LoggingConfig.LogGroup`. |
 | R-11 | Manual change of the Fallback_Flag is overwritten if a deploy changes the parameter definition. | The Cost_Stack never changes the flag's value after creation (`off` is fixed); the runbook says to check the flag after each `demo` deploy. |
 | R-12 | Limit defaults are guesses (A-10, synthetic-demand A-03, geospatial A-04). | Each is a context override; measured values replace them after the first Zona Río runs. |
 | R-13 | AgentCore runtime log group name pattern changes. | The retention custom resource reads the name from the runtime output where available; the whole-account log group check in the README after deploy. |
+| R-14 | A project-owned item written without `ProjectItemsPK` survives the cascade. | Owning specs set it through `projectItemsPartitionValue`; the deletion check in the environment-dependent checks counts remaining items per table for the seeded project. |
+| R-15 | A misdirected project deletion removes current objects of the wrong project. | Only `projects/*` is deletable, never `DeleteObjectVersion`; noncurrent versions stay for 30/90 days, and the 22.9 alarm fires on failures. Selection of the target project is geo's Deletion_Target_Selector. |

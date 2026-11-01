@@ -5,7 +5,7 @@
 `scenario-comparison` is the only producer of comparability decisions and metric deltas in SimTJ City. It has two parts.
 
 1. **`services/comparison`** (TypeScript, `nodejs24.x`, `arm64`, one Lambda function named `comparison` per `infrastructure-security` IR-014). It serves `POST /comparisons`, `GET /comparisons/{comparisonId}` and `GET /projects/{projectId}/comparisons`. A pure Comparison_Engine (`compareRuns`) and a pure Kind_Classifier (`classifyComparisonKind`) make every decision. Thin I/O code around them reads verified run outputs, writes the `ComparisonResult` to S3 first and then writes an idempotent Comparison_Pointer.
-2. **`apps/web/src/features/comparison`** (React 18, TypeScript strict). It is the `comparison` Feature_Module hosted by `web-shell-auth`. It covers run selection, the Comparison_List, the Comparison_Table with "Source" controls, labels, disclosures and limitations, the Lineage_Panel (P1), the Demand_Totals_Table (P1) and the mount point for the evaluation Report_Panel (`ai-evaluation-agent` A-01).
+2. **`apps/web/src/features/comparison`** (React 18, TypeScript strict). It is the `comparison` Feature_Module hosted by `web-shell-auth`. It covers run selection, the Comparison_List, the Comparison_Table with "Source" controls, labels, disclosures and limitations, the Lineage_Panel (P1), the Demand_Totals_Table (P1) and the Report_Panel that lists and displays the AI evaluation reports of the displayed comparison (Requirement 17, adopting `ai-evaluation-agent` Requirements 16 and 19).
 
 The UI and the evaluation product agent read the stored `ComparisonResult` and never recompute a number. The design applies four rules throughout:
 
@@ -32,8 +32,9 @@ The UI and the evaluation product agent read the stored `ComparisonResult` and n
 | Demand_Pointer: `PROJECT#<projectId>` / `DEMAND#<demandRevisionId>` in the Projects_Table, with `manifestS3Key` and `manifestChecksum` when `READY`. | `geospatial-persistence` GP-4, `synthetic-demand` design | Resolves requirements A-15: the service verifies the demand manifest bytes against `DemandPointer.manifestChecksum`. |
 | ScenarioVersion item: `SCENARIO#<scenarioId>` / `VERSION#<versionId>`. Read route `GET /projects/{projectId}/scenarios/{scenarioId}/versions/{versionId}` needs `project.view`. Scenario list `GET /projects/{projectId}/scenarios`. Lists return `Page<T> = { items, nextCursor }`. | `geospatial-persistence` design, Data Models and route table | The service reads versions with `GetItem`. The Lineage_Panel uses the read route (A-07 holds). |
 | IR-014 grants `comparison`: DynamoDB `GetItem`, `Query` on projects and simulations; `PutItem` on **projects**; S3 `GetObject` on run `manifest.json`, `metrics.json`, `demand/*/manifest.json` and `comparison`; S3 `PutObject` on `comparison`. The comparison list index is **BLOCKED**: no new table or index (infra 9.10). Infra G-10 suggests reusing `GSI1` with a per-project comparisons partition. | `infrastructure-security` design, IR-014, G-10 | The Comparison_Pointer lives in the Projects_Table, not the Simulations_Table of requirements A-03, and the list reuses `GSI1` (SC-3). |
-| WS-6: the Banned_Wording_List moves to `apps/web/src/shared/i18n/banned-wording.ts`. WS-7: `/projects/:projectId/scenarios` mounts a `scenarios` entry of the comparison module. The shell route for this module is `/projects/:projectId/comparison` (`comparison.view`). `FeatureEntryProps = { projectId, runId?, entry?: 'scenarios' }`. `useCurrentRole()`, `useCan()`, `claimSimulatedLabel()`, `announce()`, `useT()`, `defineEndpoint` and `ErrorMessage` are the read APIs. Message_Catalog files are `shared/i18n/en-US.json` and `es-MX.json` with a `comparison` namespace. | `web-shell-auth` design, WS-5 to WS-8, feature hosting, session, I18n | The feature imports `BANNED_WORDING` from `shared/i18n`. Session_Role is `useCurrentRole()`, so requirements A-10 is resolved. The `scenarios` entry is declined (SC-7). The route path needs a shell change (G-03). |
-| `ai-evaluation-agent` A-01 places the Report_Panel in `apps/web/src/features/comparison/`. Its requirements 16 and 19 are the panel's interface. A Finding copies `baseline`, `candidate`, `delta`, `unit` and `outcome` from the matching delta entry. | `ai-evaluation-agent` requirements | This design defines the mount point and props (Report_Panel interface). Building the panel needs requirements in this spec first (G-06). |
+| WS-6: the Banned_Wording_List moves to `apps/web/src/shared/i18n/banned-wording.ts`. WS-7: `/projects/:projectId/scenarios` mounts a `scenarios` entry of the comparison module. The shell route for this module is `/projects/:projectId/comparison` (`comparison.view`). `FeatureEntryProps = { projectId, runId?, entry?: 'scenarios' }`. `useCurrentRole()`, `useCan()`, `claimSimulatedLabel()`, `announce()`, `useT()`, `defineEndpoint` and `ErrorMessage` are the read APIs. Message_Catalog files are `shared/i18n/en-US.json` and `es-MX.json` with a `comparison` namespace. | `web-shell-auth` design, WS-5 to WS-8, feature hosting, session, I18n | The feature imports `BANNED_WORDING` from `shared/i18n`; this spec supplies its phrases (requirements glossary) to `web-shell-agent` through a request, and does not keep a local copy. Session_Role is `useCurrentRole()`, so requirements A-10 is resolved. The `scenarios` entry is declined (SC-7). The route path needs a shell change (G-03). |
+| `ai-evaluation-agent` A-01 places the Report_Panel in `apps/web/src/features/comparison/`. Its requirements 16 and 19 are the panel's interface, and 16.1 now reads "beside the Displayed_Comparison (a Comparison_Table or the 'Not compared' state)". A Finding copies `baseline`, `candidate`, `delta`, `unit` and `outcome` from the matching delta entry. Requirement 20 adds `GET /projects/{projectId}/ai/evaluation-requests?comparisonId=` (`evaluation.view`), returning `EvaluationReportList` `{ items: EvaluationReportSummary[≤ MAX_EVALUATION_REPORTS_PAGE = 50] }` with `{ requestId (req- prefix), reportId, goal \| null, locale, createdAt }`, `SUCCEEDED` requests only, newest first, no cursor (data-contracts Requirement 27). `GET …/{requestId}` returns `EvaluationRequestView`. Catalog keys live in a shell namespace `evaluation` (EA-20). | `ai-evaluation-agent` requirements 16, 19, 20 and design EA-13, EA-20; data-contracts Requirement 27 | Requirement 17 makes this spec build the panel (Report_Panel). G-06 is resolved. |
+| Project deletion: data-contracts Requirement 26 adds `Project.deleting` and `projectItemsPartitionValue(projectId)` = `PROJECTITEMS#<projectId>`. Infra A-47 adds the sparse `ProjectItemsIndex` (attribute `ProjectItemsPK`, KEYS_ONLY) on both tables. Every project-owned item carries `ProjectItemsPK`. Every writer that publishes items into a project adds a `ConditionCheck` that the `Project` item exists with no `deleting = true`. Every access check treats `deleting = true` as not found. | Cross-spec rulings 2026-10-31 (geo X-16, X-18, X-19; synthetic-demand X-11) | The Comparison_Pointer carries `ProjectItemsPK`. The pointer write becomes a transaction with that `ConditionCheck` (SC-12). Visibility returns 404 for a deleting project. |
 
 Content about S3 conditional writes was rephrased for compliance with licensing restrictions. Sources: [Amazon S3 conditional writes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html) and [PutObject API](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html). A `PutObject` with `If-None-Match: *` fails with `412 Precondition Failed` when the key already exists. Concurrent conditional writes to one key can also return `409 ConditionalRequestConflict`. The writer then treats the key as existing and reads it.
 
@@ -41,7 +42,7 @@ Content about S3 conditional writes was rephrased for compliance with licensing 
 
 | ID | Decision | Default in this design | Alternative and trade-off |
 |---|---|---|---|
-| SC-1 | Delta entry value field names | **Contract names `baseline` and `candidate`.** The requirements glossary (Delta_Entry) and `ai-evaluation-agent` 6.3 say `baselineValue` and `candidateValue`. The approved contract and `checkReportAgainstComparison` already use `baseline` and `candidate`. Requirement text maps one to one. | Rename in the contract. That breaks the EvaluationReport finding parity that data-contracts has already designed. **Glossary amendment in this spec and in `ai-evaluation-agent`.** |
+| SC-1 | Delta entry value field names | **Contract names `baseline` and `candidate`.** The requirements glossary (Delta_Entry) and `ai-evaluation-agent` 6.3 say `baselineValue` and `candidateValue`. The approved contract and `checkReportAgainstComparison` already use `baseline` and `candidate`. Requirement text maps one to one. **Resolved:** requirements A-17 amends the glossary Delta_Entry and 5.7 to `baseline` and `candidate`. | Rename in the contract. That breaks the EvaluationReport finding parity that data-contracts has already designed. |
 | SC-2 | Where the delta `outcome` and `betterDirection` live | **On each delta entry** (CR-02), so the UI and the evaluation product agent copy them and never derive them. | Derive in each consumer from `BETTER_DIRECTION`. Two consumers would then compute the same thing, which the "one producer" rule forbids. |
 | SC-3 | Comparison_Pointer table and list index | **Projects_Table**, `PK = COMPARISON#<comparisonId>`, `SK = META`, with `GSI1PK = PROJECT#<projectId>#COMPARISONS` and `GSI1SK = <createdAt>#<tieKey>`. IR-014 grants `PutItem` on projects only, and no new index may be added. Needs IR-014 to add `Query` on `projects/index/GSI1`. Requirements A-03 and A-09 need a one-line amendment. | Simulations_Table as in A-03. That needs `PutItem` on simulations and a GSI1 `Query` there, so IR-014 changes either way. The Projects_Table keeps project-scoped metadata together. |
 | SC-4 | `requireComparable: true` when the Input_Set already has a stored incomparable result | **Respond `INCOMPARABLE_RUNS`** with field errors built from the stored `mismatches`, and write nothing. This keeps 3.9 true on a replay. 6.5 then holds for every request that 3.9 does not reject. | Return the stored result with 200 (literal 6.5). A client that set `requireComparable` would then receive a non-comparable result, which is what it asked to avoid. |
@@ -49,9 +50,12 @@ Content about S3 conditional writes was rephrased for compliance with licensing 
 | SC-6 | Precedence between 16.7 and 16.8 for a `DEMAND` request with mixed candidates | **`INCOMPARABLE_RUNS` first.** If any candidate classifies `INCOMPARABLE`, respond 409 with every such field error. Only if none does and any candidate classifies `STREET_CHANGE`, respond `VALIDATION_ERROR` with `DEMAND_REVISION_NOT_DIFFERENT`. | The reverse order. A request with an incomparable candidate is the more serious problem, so it should be reported first. |
 | SC-7 | WS-7 `scenarios` entry | **Declined in this spec.** No approved requirement covers a scenarios page, and Requirement 10 scopes lineage to a displayed comparison. The comparison module renders the Not_Found_Page for `entry: 'scenarios'` until a requirement exists. `web-shell-agent` either removes the Scenarios tab or owns the page. If the user wants the page here, a new requirement (scenario list with lineage per scenario) is added first and the `LineageChain` component is reused. | Build it now. That is UI with no acceptance criteria, which the YAGNI rule forbids. |
 | SC-8 | Page tokens for `GET /projects/{projectId}/comparisons` | **Unsigned** `base64url(JCS({ v: 1, projectId, lastKey }))`. The decoder requires `projectId` equal to the path value and `lastKey.GSI1PK` equal to that project's partition. A forged token can only move inside a partition the caller is already allowed to read. | HMAC-signed as in `simulation-lifecycle`. That needs a signing key that IR-014 does not provide, and it protects nothing extra here. |
-| SC-9 | Classes "absent" from `demandTotals` (16.18) | `PerClassCounts` requires all eight keys, so a class is never missing. **A class with total 0 in every compared entry gets no row.** A cell is "Not in this demand revision" when its value is 0 and another entry has a non-zero value for that class. | Show all eight rows always. That is simpler but shows rows of zeros for classes no one modelled. **Needs a one-line amendment to 16.18.** |
-| SC-10 | Routability scope note | The `UNROUTABLE_TRIPS_DIFFER` line keeps the exact 4.4 text. Per SL-7, metrics include transit buses and routability counts exclude them, so "Metrics cover routed trips only" is slightly loose. **Propose amending 4.4** to "…Metrics cover routed trips and transit buses only." | Keep the literal text. It is shorter but not exact. |
+| SC-9 | Classes "absent" from `demandTotals` (16.18) | `PerClassCounts` requires all eight keys, so a class is never missing. **A class with total 0 in every compared entry gets no row.** A cell is "Not in this demand revision" when its value is 0 and another entry has a non-zero value for that class. **Resolved:** requirements A-18 amends 16.18 to this rule. | Show all eight rows always. That is simpler but shows rows of zeros for classes no one modelled. |
+| SC-10 | Routability scope note | Per SL-7, metrics include transit buses and routability counts exclude them. The `UNROUTABLE_TRIPS_DIFFER` line ends "…Metrics cover routed trips and transit buses only." **Resolved:** requirements A-19 amends 4.4 to this text. | Keep "Metrics cover routed trips only". It is shorter but not exact. |
 | SC-11 | Pointer `createdBy` after recovery | When 6.6 recovers a pointer from an existing object, `createdBy` is the Caller_Subject of the recovering request, because `ComparisonResult` carries no creator. | Add `createdBy` to `ComparisonResult`. It would put a user ID into a document that every project member can read. |
+| SC-12 | Comparison writes while the project is being deleted | **The pointer write is a `TransactWriteItems`** of the pointer `Put` (`attribute_not_exists(PK)`) and a `ConditionCheck` on `PROJECT#<projectId>/META` with `attribute_exists(PK) AND (attribute_not_exists(deleting) OR deleting <> :true)`. A failed project check gives 404. When this request itself wrote the result object (`putIfAbsent` returned `'written'`) and the pointer `Put` did not fail, the service deletes that object, so a comparison started before deletion leaves nothing behind. Needs `dynamodb:ConditionCheckItem` on projects and `s3:DeleteObject` on the `comparison` key pattern only (G-11). | Leave the object for the Project_Deletion_Worker's later passes. An object written after its last S3 pass would outlive the project. |
+| SC-13 | Report_Panel catalog namespace | **Shell namespace `evaluation`** for every Report_Panel string, so the key `evaluation.requestNotAllowed` of 17.15 stays literal (EA-20). This spec writes the values; `web-shell-agent` adds the namespace and merges the catalog PR (G-12). | `comparison.evaluation.*`. That breaks the key named in 17.15 and `ai-evaluation-agent` 19.3. |
+| SC-14 | Target of a Finding's evidence run ID link (17.18) | **An in-page link** `#run-<runId>` to the Comparison_Table column header (candidate) or baseline header of that run, which carries `id` and `tabIndex={-1}`. Activating it moves focus there. Findings exist only when `comparable` is true (17.9), so the table and its headers are always rendered when a link exists. | Link to a run page. No approved route shows one run's results in this feature, and leaving the comparison would hide the numbers the narrative refers to. |
 
 ## Architecture
 
@@ -59,7 +63,7 @@ Content about S3 conditional writes was rephrased for compliance with licensing 
 flowchart LR
   subgraph web["apps/web (browser)"]
     shell["web-shell-auth<br/>Api_Client, Label_Bar,<br/>announce, I18n, useCan"]
-    cmpui["features/comparison<br/>Run_Picker, Comparison_List,<br/>Comparison_Detail, Lineage_Panel,<br/>Report_Panel slot"]
+    cmpui["features/comparison<br/>Run_Picker, Comparison_List,<br/>Comparison_Detail, Lineage_Panel,<br/>Report_Panel"]
     cmpui --> shell
   end
   shell -->|"JWT, X-Correlation-Id"| apigw["API Gateway HTTP API<br/>Cognito authorizer (Api_Stack)"]
@@ -71,10 +75,11 @@ flowchart LR
   end
   fn --- fnin
   svc -->|"GetItem RUN#…"| sim[("Simulations_Table")]
-  svc -->|"GetItem project, member,<br/>version, demand pointer;<br/>Put/Get/Query pointer"| proj[("Projects_Table")]
+  svc -->|"GetItem project, member,<br/>version, demand pointer;<br/>TransactWrite pointer + project check;<br/>Get/Query pointer"| proj[("Projects_Table")]
   svc -->|"Get manifest.json, metrics.json,<br/>demand manifest; Put/Get result.json"| s3[("Artifact_Bucket")]
   shell -->|"GET /scenarios/{id}/runs"| simapi["simulation-lifecycle Run_Api"]
   shell -->|"GET scenarios, versions"| geoapi["geospatial-persistence API"]
+  shell -->|"GET list, GET by id, POST<br/>…/ai/evaluation-requests"| evalapi["ai-evaluation-agent Evaluation_API"]
   eval["ai-evaluation-agent"] -->|"GET /comparisons/{id}"| apigw
 ```
 
@@ -111,7 +116,11 @@ sequenceDiagram
     E-->>P: core result or demand rejection
     P->>P: 12 gates 3.9, 16.7, 16.8; assemble; parseContract('ComparisonResult')
     P->>S: 13 PutObject If-None-Match * (412/409 → read existing)
-    P->>D: 14 PutItem pointer attribute_not_exists(PK)
+    P->>D: 14 TransactWrite: Put pointer attribute_not_exists(PK) + ConditionCheck PROJECT#p/META not deleting
+    alt project check failed
+      P->>S: DeleteObject result.json (only if written by this request, SC-12)
+      P-->>C: 404 NOT_FOUND
+    end
     P-->>C: 201 ComparisonResult
   end
 ```
@@ -180,13 +189,13 @@ services/comparison/
     │   ├── create-comparison.ts createComparison
     │   ├── get-comparison.ts    getComparison, readStoredResult
     │   ├── list-comparisons.ts  listComparisons
-    │   ├── pointer.ts           ComparisonPointerItem schema, pointerKey, toSummary
+    │   ├── pointer.ts           ComparisonPointerItem schema, buildPointerItem, pointerKey, toSummary
     │   └── log.ts               buildRequestLog, hashSubject (pure)
     ├── adapters/
     │   ├── dynamodb.ts          MetaStore over @aws-sdk/lib-dynamodb
     │   └── s3.ts                BlobStore over @aws-sdk/client-s3
     └── testing/
-        ├── in-memory-meta.ts    MetaStore model: conditional put, GSI1 query, fault injection
+        ├── in-memory-meta.ts    MetaStore model: conditional transaction with project check, GSI1 query, `deleting` and fault injection
         ├── in-memory-blob.ts    BlobStore model: If-None-Match, 412/409, fault injection
         └── arbitraries.ts       Run_Snapshot generators built on @simtj/contracts/testing
 ```
@@ -198,7 +207,10 @@ Tests sit beside their units as `*.test.ts`. The two in-memory models are labele
 ```ts
 export interface MetaStore {
   get(table: 'projects' | 'simulations', key: { PK: string; SK: string }, opts?: { consistent?: boolean }): Promise<Item | null>;
-  putIfAbsent(table: 'projects', item: Item): Promise<'written' | 'exists'>;   // attribute_not_exists(PK)
+  // TransactWriteItems: Put pointer attribute_not_exists(PK) + ConditionCheck PROJECT#<projectId>/META not deleting (SC-12).
+  // Cancellation reasons are read in item order: [pointer, project].
+  putPointerIfProjectActive(item: Item, projectId: ProjectId):
+    Promise<'written' | 'exists' | 'projectGone' | 'existsAndProjectGone'>;
   queryGsi1(table: 'projects', q: { pk: string; forward: false; limit: number; startKey?: Key }):
     Promise<{ items: Item[]; lastKey?: Key }>;
 }
@@ -206,6 +218,7 @@ export interface BlobStore {
   get(key: string): Promise<Uint8Array | null>;                  // null on NoSuchKey
   putIfAbsent(key: string, body: Uint8Array, meta: { correlationId: string }):
     Promise<'written' | 'exists'>;                               // If-None-Match: *; 412 or 409 → 'exists'
+  deleteWritten(key: string): Promise<void>;                     // SC-12 cleanup only; comparison key pattern only
 }
 export interface Clock { nowIso(): string }                      // fixed-width YYYY-MM-DDTHH:mm:ss.sssZ
 export interface Logger { info(line: RequestLog): void; error(line: RequestLog): void }
@@ -229,7 +242,7 @@ Every route runs these steps in order. The first failing step returns its `Error
 
 `parseGroups` accepts the claim as an array of strings or as the API Gateway string form `"[a b]"`. Nothing in the headers, query or body is read for identity or role (1.9). The pipeline never reads `createdBy` for an access decision (6.14).
 
-**Visibility (step 5).** `loadVisibility(projectId, caller)` does two `GetItem` reads on the Projects_Table, `PROJECT#<p>/META` and, for non-Admin callers, `PROJECT#<p>/MEMBER#<sub>`. It returns `{ projectExists, isProjectMember }`. For `GET /comparisons/{comparisonId}` the project comes from the Comparison_Pointer. A missing pointer gives the same 404 as a non-visible project (6.10).
+**Visibility (step 5).** `loadVisibility(projectId, caller)` does two `GetItem` reads on the Projects_Table, `PROJECT#<p>/META` and, for non-Admin callers, `PROJECT#<p>/MEMBER#<sub>`. It returns `{ projectExists, isProjectMember }`. A `Project` item with `deleting = true` counts as absent, so every comparison route on a project being deleted returns the same 404 (geo X-19). For `GET /comparisons/{comparisonId}` the project comes from the Comparison_Pointer. A missing pointer gives the same 404 as a non-visible project (6.10).
 
 ```ts
 // http/endpoints.ts (15.4)
@@ -413,12 +426,14 @@ After pipeline steps 1 to 6:
 7. `result = { schemaVersion: CURRENT_SCHEMA_VERSION.ComparisonResult, comparisonId: id, projectId, ...core, labels: [SIMULATED, SYNTHETIC_DEMAND], correlationId, createdAt: clock.nowIso() }` (8.1, 12.3, 16.14). `parseContract('ComparisonResult', result)` must pass, otherwise 500 `INTERNAL_ERROR` and nothing is written (6.2).
 8. `bytes = utf8(canonicalJson(result))`, `checksum = sha256(bytes)`. `blobs.putIfAbsent(comparisonResultKey({ projectId, comparisonId }), bytes)` (6.3).
    - `'exists'`: read the existing object, verify it parses as `ComparisonResult` with the same `comparisonId` and `projectId`, and continue with **its** bytes and checksum. This is the recovery path of 6.6 and the concurrent-duplicate path of 6.12.
-9. `meta.putIfAbsent('projects', pointerItem)` (6.4, 6.14).
+9. `meta.putPointerIfProjectActive(pointerItem, projectId)` (6.4, 6.14, SC-12). `pointerItem` is built by `buildPointerItem` in `app/pointer.ts`, the only code that creates the item, and it sets `ProjectItemsPK = projectItemsPartitionValue(projectId)`.
    - `'written'` → 201 with the result.
    - `'exists'` → another request won the race. Read that pointer and its object and respond 200 with the stored result.
+   - `'projectGone'` → the project was deleted or started deleting after step 5. If step 8 returned `'written'`, `blobs.deleteWritten(resultKey)`. Respond 404 `NOT_FOUND` with the step 5 message. A failed delete is logged with category `STORE_UNAVAILABLE` and still gives 404; the Project_Deletion_Worker removes the object.
+   - `'existsAndProjectGone'` → respond 404 and delete nothing, because the existing pointer references the object.
    - `StoreUnavailableError` → 503 `SERVICE_UNAVAILABLE`, retryable. A retry with the same Input_Set finds no pointer, gets `'exists'` from S3 in step 8 and completes the pointer without a second object (6.7).
 
-No route updates or deletes a result or pointer (6.8). The function has no `DeleteObject`, `UpdateItem` or `DeleteItem` grant. A test enumerates the handler's route table and fails on any `PUT`, `PATCH` or `DELETE`.
+No route updates or deletes a result or pointer (6.8). The function has no `UpdateItem` or `DeleteItem` grant. Its only `DeleteObject` use is the SC-12 cleanup of an object it wrote in the same request. A test enumerates the handler's route table and fails on any `PUT`, `PATCH` or `DELETE`.
 
 ### Get service (`app/get-comparison.ts`)
 
@@ -487,7 +502,16 @@ features/comparison/
 │   ├── SourceDisclosure.tsx    "Source" button + details region
 │   ├── DemandTotalsTable.tsx
 │   ├── LineagePanel.tsx        LineageChain per provenance entry
-│   └── ReportPanelSlot.tsx     mount point for the evaluation Report_Panel
+│   └── ReportPanelSlot.tsx     places the Report_Panel beside the displayed comparison
+├── report-panel/               Report_Panel (Requirement 17)
+│   ├── endpoints.ts            defineEndpoint: evaluation.list, evaluation.get, evaluation.create
+│   ├── panel-state.ts          deriveReportPanelState, panelReducer (pure)
+│   ├── report-view.ts          buildReportView, buildSummaryRows (pure)
+│   ├── request-body.ts         buildEvaluationRequest (pure)
+│   ├── ReportPanel.tsx
+│   ├── SummaryList.tsx
+│   ├── ReportView.tsx
+│   └── RequestControls.tsx     "Request evaluation", locale and goal selectors
 ├── copy-check.test.ts          11.8 scan
 └── *.test.ts(x)                colocated unit, property and render tests
 ```
@@ -585,29 +609,113 @@ For each provenance entry, `walkLineage` reads versions through `GET /projects/{
 
 **Announcement (`model/announce-message.ts`).** When a result finishes loading, the detail view calls `announce(t(...))` with "Comparison loaded: {n} candidates compared" or "Runs not compared: {k} input differences" (11.5). `n = comparisonRunIds.length` and `k = mismatches.length`.
 
-**Copy check (`copy-check.test.ts`, 11.8).** It imports `BANNED_WORDING` from `apps/web/src/shared/i18n/banned-wording.ts` (WS-6) and fails the run when any `en-US` value in the `comparison` namespace contains an `en-US` phrase or any `es-MX` value contains an `es-MX` phrase, case-insensitively. It also scans string literals in non-test files under `features/comparison/` with the TypeScript compiler API. The shell's `react/jsx-no-literals` rule already keeps copy out of JSX. The scan uses the shell's pure `findBannedPhrases(text, phrases)` if exported, or a local pure matcher `containsBannedPhrase(text, phrases)` otherwise (Property 30).
+**Copy check (`copy-check.test.ts`, 11.8).** It imports `BANNED_WORDING` from `apps/web/src/shared/i18n/banned-wording.ts` (WS-6) and fails the run when any `en-US` value in the `comparison` or `evaluation` namespace contains an `en-US` phrase or any `es-MX` value contains an `es-MX` phrase, case-insensitively. It also scans string literals in non-test files under `features/comparison/` with the TypeScript compiler API. The shell's `react/jsx-no-literals` rule already keeps copy out of JSX. The scan uses the shell's pure `findBannedPhrases(text, phrases)` if exported, or a local pure matcher `containsBannedPhrase(text, phrases)` otherwise (Property 30).
 
-### Report_Panel interface (`views/ReportPanelSlot.tsx`, `ai-evaluation-agent` A-01)
+### Report_Panel (`report-panel/`, Requirement 17)
 
-The comparison detail view owns where the panel sits and what it receives. The panel's behaviour is `ai-evaluation-agent` Requirements 16 and 19.
+The panel adopts `ai-evaluation-agent` Requirements 16 and 19 with the two adaptations of requirements A-20: it renders beside the Displayed_Comparison (a Comparison_Table or the "Not compared" state), and its accessibility bar is zero WCAG 2.2 AA violations. It reads reports from the Evaluation_API and computes no number.
+
+**Placement (17.1).** `ComparisonDetail` renders `<ReportPanelSlot>` beside the table region once the `ComparisonResult` has loaded, in both the comparable and the "Not compared" state. The props stay as `ai-evaluation-agent` already references them:
 
 ```ts
 export interface ReportPanelProps {
   projectId: ProjectId;
-  comparison: ComparisonResult;           // the stored result already shown; the panel reads numbers only from it
-  tableVisible: boolean;                  // true exactly when a Comparison_Table is rendered
-  locale: Locale;
+  comparison: ComparisonResult;           // the stored result already shown; never mutated
+  tableVisible: boolean;                  // true: Comparison_Table shown; false: "Not compared" state shown
+  locale: Locale;                         // active UI locale
 }
-export const ReportPanel: LazyExoticComponent<ComponentType<ReportPanelProps>>;   // features/comparison/report-panel/
+export const ReportPanel: LazyExoticComponent<ComponentType<ReportPanelProps>>;
 ```
 
-- `ComparisonDetail` renders `<ReportPanelSlot>` beside the table region and passes `tableVisible`. The slot renders the panel only when the result has loaded, so the panel never appears without the computed comparison (evaluation 16.1).
-- The panel decides its controls with `useCan('evaluation.request')` and `useCan('evaluation.view')`. These are the same shell helpers this feature uses (evaluation 19.4).
-- Endpoints are declared in `report-panel/endpoints.ts`: `POST /projects/{projectId}/ai/evaluation-requests` and `GET /projects/{projectId}/ai/evaluation-requests/{requestId}`.
-- The panel imports nothing from `views/ComparisonTable.tsx` and computes no number. It renders Findings, which `checkReportAgainstComparison` guarantees equal the delta entries.
-- Status polling, the "Evaluation in progress" live text and error handling belong to the panel.
+The slot always passes the `comparisonId` of the result being displayed, so the panel never shows reports of another comparison. Errors inside the panel are caught by a local error boundary, so the comparison stays visible whatever the panel does (17.11, 17.16).
 
-Before the panel can be built here, three things must be resolved (G-06): this spec needs requirements for it; there must be a way to find existing reports for a `comparisonId`; and `ai-evaluation-agent` 16.1 must be reconciled with 16.5. Until then the slot renders nothing, and this spec's tasks include only the slot and its props test.
+**Endpoints (`report-panel/endpoints.ts`).** Declared with `defineEndpoint` and called through the Api_Client. Responses are parsed with the contracts schemas.
+
+| Endpoint | Contract | Used for |
+|---|---|---|
+| `GET /projects/{projectId}/ai/evaluation-requests?comparisonId={comparisonId}` | `EvaluationReportList` | summaries on render (17.2) |
+| `GET /projects/{projectId}/ai/evaluation-requests/{requestId}` | `EvaluationRequestView` | the displayed report and status polling (17.3, 17.4, 17.10) |
+| `POST /projects/{projectId}/ai/evaluation-requests` with `Idempotency-Key` | `CreateEvaluationRequest` → `EvaluationRequestAccepted` | "Request evaluation" (17.13) |
+
+`requestId` values are parsed with the contracts ID pattern (`req-` prefix, data-contracts 27.2).
+
+**State (`report-panel/panel-state.ts`).**
+
+```ts
+export type PanelInput = {
+  canRequest: boolean;                                  // useCan('evaluation.request')
+  comparison: ComparisonResult;
+  summaries: EvaluationReportSummary[] | 'loading' | { error: ErrorEnvelope };
+  selectedRequestId: RequestId | null;                  // null → first summary
+  current: EvaluationRequestView | 'loading' | { error: ErrorEnvelope } | null;
+  lastRequestError: ErrorEnvelope | null;               // from POST
+};
+export type ReportPanelState = {
+  controls: { request: boolean; localeDefault: Locale | null; goalOptions: (Goal | null)[] };
+  list: SummaryRow[];                                    // returned order (17.3)
+  displayedRequestId: RequestId | null;
+  body:
+    | { kind: 'loading' }
+    | { kind: 'empty' }                                  // can request, no summaries
+    | { kind: 'requestNotAllowed' }                      // 17.15, 17.16
+    | { kind: 'inProgress' }                             // QUEUED, RUNNING (17.10)
+    | { kind: 'failed'; message: string; correlationId: string }        // FAILED (17.11)
+    | { kind: 'insufficientData'; message: string; correlationId: string } // INSUFFICIENT_DATA (17.11)
+    | { kind: 'report'; view: ReportView }               // SUCCEEDED
+    | { kind: 'error'; envelope: ErrorEnvelope };        // other API errors, Error_Presenter
+};
+export function deriveReportPanelState(i: PanelInput, uiLocale: Locale): ReportPanelState;   // pure
+```
+
+Rules, in this order:
+
+1. `controls.request = canRequest`. When true, `localeDefault = uiLocale` and `goalOptions = [null, ...GOALS]`; when false, both are empty (17.12, 17.14). `canRequest` comes only from `useCan('evaluation.request')`, which reads the Session_Role and `PERMISSION_MATRIX` from `packages/contracts` (17.17). The Evaluation_API still decides every access.
+2. `lastRequestError.code === 'FORBIDDEN'` → `requestNotAllowed` (17.16). Any other `lastRequestError` → `error`.
+3. Summaries loading → `loading`. An empty list → `requestNotAllowed` when `!canRequest` (17.15), otherwise `empty` (no message other than the request controls).
+4. `displayedRequestId = selectedRequestId ?? summaries[0].requestId`, or the `requestId` returned by a `POST` (17.3, 17.4).
+5. From `current.status`: `QUEUED` or `RUNNING` → `inProgress` with no narrative (17.10). `FAILED` → `failed` with `failure.message` and `failure.correlationId`. `INSUFFICIENT_DATA` → `insufficientData` with `message` and the view `correlationId` (17.11). `SUCCEEDED` → `report` with `buildReportView(current.report, uiLocale)`.
+
+The state never reads or changes `comparison` beyond the `comparisonId`. `ComparisonDetail` keeps rendering the table or "Not compared" region in every panel state (17.11, 17.16).
+
+**Polling.** After a `POST`, or when a `GET …/{requestId}` returns `QUEUED` or `RUNNING`, the panel polls that route every 2 s (`REPORT_POLL_INTERVAL_MS = 2000`, matching `ai-evaluation-agent` `POLL_INTERVAL_SECONDS`). It stops on a terminal status, on unmount and on selection change. The Evaluation_API turns a request older than `EVALUATION_REQUEST_TIMEOUT_SECONDS` into `FAILED` (EA-15), so polling ends. On `SUCCEEDED` the panel refetches the summary list once, so the new report appears in it.
+
+**Live text (17.10).** On each transition into `inProgress` the panel calls `announce(t('evaluation.inProgress'))` once, through the shell Live_Region. The same text is also shown in the panel body as plain text (not a second live region), so it is announced once.
+
+**Report view (`report-panel/report-view.ts`).**
+
+```ts
+export type ReportView = {
+  label: MessageKey;                                     // evaluation.label (17.6), shown above the narrative
+  comparisonId: ComparisonId; baselineRunId: RunId;
+  candidates: { runId: RunId; scenarioVersionId: ScenarioVersionId }[];   // from report.scenarioVersionIds (17.8)
+  demandKind: boolean;                                   // "Demand comparison" when comparisonKind is DEMAND
+  findings: { metric: D02Metric; candidateRunId: RunId; baseline: Translated; candidate: Translated;
+    delta: Translated; outcome: Translated; evidence: { runId: RunId; href: `#run-${string}` }[] }[];
+  comparabilityNotes: string[];
+  narrative: string; limitations: string[]; caveats: string[]; recommendation: string;
+};
+export function buildReportView(r: EvaluationReport, locale: Locale): ReportView;   // pure
+export function buildSummaryRows(list: EvaluationReportSummary[], t: Translator, locale: Locale): SummaryRow[];   // pure
+```
+
+- `findings` are the report's Findings in report order, REGRESSED and IMPROVED in one list (17.7). Values go through the same `formatMetric`, `formatDelta` and `outcomeLabelKey` of `model/format.ts` that the Comparison_Table uses, so the only arithmetic is the 9.5 display rounding and the outcome text is "Better", "Worse" or "No change" (17.5, 17.7). Every Finding item has one CSS class, and no rule selects on outcome.
+- When `r.comparable` is false, `findings` is `[]` and `comparabilityNotes` holds every entry (17.9).
+- `evidence` links point to `#run-<runId>` (SC-14). `ComparisonTable` gives the baseline header and each candidate column header that `id` and `tabIndex={-1}`.
+- `buildSummaryRows` keeps the returned order and shows `goal` (catalog goal label, or "No goal" for `null`), `locale` (catalog locale name) and `createdAt` through `formatDateTime` in `America/Tijuana` (17.3).
+- The panel never writes to the `comparison` prop (`Readonly` type, deep-frozen in tests), so every Comparison_Table value stays as read from the `ComparisonResult` (17.5). `demandKind` comes from the report's `comparisonKind`, which the Output_Guard copies from the comparison.
+
+**Request (`report-panel/request-body.ts`, 17.13).**
+
+```ts
+export function buildEvaluationRequest(i: { comparisonId: ComparisonId; locale: Locale; goal: Goal | null }):
+  CreateEvaluationRequest;   // { comparisonId, locale } plus goal only when non-null; parsed with the contract
+```
+
+Activating "Request evaluation" creates one `Idempotency-Key` with `crypto.randomUUID()` (36 characters, within the 16 to 128 the Evaluation_API accepts). An Api_Client retry of the same activation reuses it. A new activation creates a new key. The button is disabled while its `POST` is in flight.
+
+**Keyboard and accessibility (17.18, 17.19).** The summary list is a list of buttons with `aria-pressed` on the displayed one. Locale and goal selectors are native `select` elements with labels. The request control is a native `button`. Evidence run IDs are `a` elements. All use the shell focus style. axe-core runs in the report, in-progress, failed, insufficient-data, not-comparable and request-not-allowed states in both locales, with `EvaluationRequestView` fixtures from `packages/contracts/fixtures/evaluation/`.
+
+**Catalog (SC-13).** Strings live in the shell namespace `evaluation`: `label`, `inProgress`, `requestNotAllowed`, `requestButton`, `listHeading`, `noGoal`, `localeLabel`, `goalLabel`, `goals.<goal>` for the five goals, `locales.es-MX`, `locales.en-US`, `comparabilityNotesHeading`, `limitationsHeading`, `caveatsHeading`, `recommendationHeading`, `demandKind`. Outcome texts reuse `comparison.outcome.*`.
 
 ## Data Models
 
@@ -627,6 +735,7 @@ Before the panel can be built here, three things must be resolved (G-06): this s
 | CR-10 | New refinement (RF) | `provenance` lists `baselineRunId` first with role `BASELINE`, then each `comparisonRunIds` entry in order with `CANDIDATE`; `demandTotals` follows the same run order; `comparisonKind: DEMAND` ⇒ `comparable` true | 7.2, 16.6 |
 | CR-11 | `ResultManifest.routability` | Required by Requirement 4. Already requested by `simulation-lifecycle` A-03. This spec depends on it landing. | 4.1 |
 | CR-12 | `DemandPointer` | Already requested by `synthetic-demand` X-01. The service parses it. | 16.11 |
+| CR-13 | Project deletion and report list (requested by other specs) | Consumed, not requested here: `projectItemsPartitionValue` and `Project.deleting` (data-contracts 26); `EvaluationReportSummary`, `EvaluationReportList`, `MAX_EVALUATION_REPORTS_PAGE` (data-contracts 27); `CreateEvaluationRequest`, `EvaluationRequestView`, `EvaluationRequestAccepted`, `EvaluationReport` with Finding `outcome` and the `EvaluationRequestView` fixtures (`ai-evaluation-agent` X-02, still pending). | 6.4, 17 |
 
 Until CR-01 to CR-12 merge, no `services/comparison` or `features/comparison` code compiles against these names. That is requirements R-03.
 
@@ -674,6 +783,7 @@ Until CR-01 to CR-12 merge, no `services/comparison` or `features/comparison` co
 |---|---|
 | `PK` / `SK` | `COMPARISON#<comparisonId>` / `META` |
 | `GSI1PK` / `GSI1SK` | `PROJECT#<projectId>#COMPARISONS` / `<createdAt>#<tieKey(comparisonId)>` |
+| `ProjectItemsPK` | `projectItemsPartitionValue(projectId)` = `PROJECTITEMS#<projectId>`, set by `buildPointerItem`, so the Project_Deletion_Worker finds the pointer through `ProjectItemsIndex` (geo X-16, infra A-47). The attribute name comes from `PROJECT_ITEMS_PK_ATTRIBUTE`. |
 | `comparisonId`, `projectId`, `baselineRunId`, `comparisonRunIds`, `comparisonKind`, `comparable`, `createdAt` | copied from the stored result |
 | `resultS3Key`, `resultChecksum` | `comparisonResultKey(...)`, `sha256:` + hex of the stored bytes |
 | `createdBy` | Caller_Subject (UUID), audit only (6.14, SC-11) |
@@ -685,13 +795,13 @@ Until CR-01 to CR-12 merge, no `services/comparison` or `features/comparison` co
 | Resource | Key | Access | Grant |
 |---|---|---|---|
 | Run item | Simulations_Table `RUN#<runId>` / `META` | GetItem | IR-014 |
-| Project, membership | Projects_Table `PROJECT#<p>` / `META`, `MEMBER#<sub>` | GetItem | IR-014 |
+| Project, membership | Projects_Table `PROJECT#<p>` / `META`, `MEMBER#<sub>` | GetItem; `ConditionCheck` on `META` in the pointer transaction (SC-12) | IR-014 + **amendment: `ConditionCheckItem` on projects** |
 | Scenario version | Projects_Table `SCENARIO#<s>` / `VERSION#<v>` | GetItem | IR-014 |
 | Demand_Pointer | Projects_Table `PROJECT#<p>` / `DEMAND#<d>` | GetItem | IR-014 |
-| Comparison_Pointer | Projects_Table `COMPARISON#<id>` / `META`; `GSI1` | GetItem, PutItem, Query GSI1 | IR-014 + **amendment: Query on `projects/index/GSI1`** |
+| Comparison_Pointer | Projects_Table `COMPARISON#<id>` / `META`; `GSI1` | GetItem, PutItem (inside `TransactWriteItems`), Query GSI1 | IR-014 + **amendment: Query on `projects/index/GSI1`** |
 | Result manifest, metrics | `runResultManifestKey`, `runMetricsKey` | GetObject | IR-014 |
 | Demand manifest | `demandManifestKey` | GetObject | IR-014 (A-15) |
-| Comparison result | `comparisonResultKey` | GetObject, PutObject (If-None-Match) | IR-014 |
+| Comparison result | `comparisonResultKey` | GetObject, PutObject (If-None-Match), DeleteObject (SC-12 cleanup only) | IR-014 + **amendment: `DeleteObject` on the `comparison` pattern** |
 
 ### Message_Catalog `comparison` namespace (excerpt)
 
@@ -702,7 +812,7 @@ Every quoted string in the requirements is a key with both locales (11.9). Keys 
 | `roleNotice` | Your role can't create comparisons. You can open existing comparisons below. | Tu rol no puede crear comparaciones. Puedes abrir las comparaciones existentes abajo. |
 | `demandBanner` | Demand comparison: the two runs use different synthetic demand. Differences come from the demand assumptions, not from street changes. | Comparación de demanda: las dos corridas usan demanda sintética distinta. Las diferencias vienen de los supuestos de demanda, no de cambios viales. |
 | `singleSeed` | Each run used one random seed ({seed}). Differences may include random variation and are not statistically tested. | Cada corrida usó una sola semilla aleatoria ({seed}). Las diferencias pueden incluir variación aleatoria y no se probaron estadísticamente. |
-| `unroutable` | Trips that could not be routed: baseline {n}, candidate {m}. Metrics cover routed trips only. | Viajes que no se pudieron enrutar: línea base {n}, candidata {m}. Las métricas cubren solo los viajes enrutados. |
+| `unroutable` | Trips that could not be routed: baseline {n}, candidate {m}. Metrics cover routed trips and transit buses only. | Viajes que no se pudieron enrutar: línea base {n}, candidata {m}. Las métricas cubren solo los viajes enrutados y los autobuses de transporte público. |
 | `notCompared` / `mismatchLine` | Not compared / {field} differs: baseline {baselineValue}, candidate {candidateValue} | No comparadas / {field} es distinto: línea base {baselineValue}, candidata {candidateValue} |
 | `fields.networkRevisionId` … `fields.sumoVersion` | road network revision, demand revision, random seed, simulated duration, SUMO version | revisión de la red vial, revisión de demanda, semilla aleatoria, duración simulada, versión de SUMO |
 | `outcome.IMPROVED/REGRESSED/UNCHANGED` | Better / Worse / No change | Mejor / Peor / Sin cambio |
@@ -714,11 +824,25 @@ Every quoted string in the requirements is a key with both locales (11.9). Keys 
 
 The es-MX values not fixed by the requirements (all except `roleNotice`, `demandBanner` and the sentence form) are proposals for review in the catalog PR. Catalog values never use "edge" or "junction" (shell rule).
 
+### Message_Catalog `evaluation` namespace (Report_Panel, SC-13, excerpt)
+
+| Key | en-US | es-MX |
+|---|---|---|
+| `label` | AI interpretation of simulated results. Numbers come from the computed comparison. | Interpretación de IA de resultados simulados. Los números vienen de la comparación calculada. **(proposed, A-20: user must confirm)** |
+| `inProgress` | Evaluation in progress | Evaluación en curso **(proposed, A-20: user must confirm)** |
+| `requestNotAllowed` | Your role can't request AI evaluations. | Tu rol no puede solicitar evaluaciones de IA. |
+| `requestButton` | Request evaluation | Solicitar evaluación (proposed) |
+| `noGoal` / `goalLabel` / `localeLabel` | No goal / Goal / Report language | Sin objetivo / Objetivo / Idioma del informe (proposed) |
+| `goals.reduce_travel_time` … `goals.reduce_stops` | Reduce travel time, Reduce waiting time, Reduce total delay, Increase throughput, Reduce stops | Reducir tiempo de viaje, Reducir tiempo de espera, Reducir demora total, Aumentar vehículos atendidos, Reducir paradas (proposed) |
+| `demandKind` | Demand comparison | Comparación de demanda |
+
+Goal labels name a target, not an outcome, so they pass the Banned_Wording_List ("reduce" is not "will reduce"); the copy check scans this namespace too.
+
 ## Correctness Properties
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-Properties 1 to 9 are the nine `FOR ALL` criteria of the requirements, one property each (`testing.md`). Properties 10 to 36 come from the prework and cover the other testable criteria through the pure function each names. Generators come from `@simtj/contracts/testing` and `services/comparison/src/testing/arbitraries.ts`. They are bounded by Contract_Constants, so no generated document fails the contract for size alone. Run_Snapshot generators draw each Comparability_Fields member, `interventionsChecksum`, `scenarioId`, `scenarioVersionId` and `routability` independently "equal to the baseline" or "different", with metric values from 0 to `MAX_METRIC_VALUE` and forced zeros at a 10% rate.
+Properties 1 to 9 are the nine `FOR ALL` criteria of the requirements, one property each (`testing.md`). Properties 10 to 36 come from the prework and cover the other testable criteria through the pure function each names. Properties 37 to 42 were added after the 2026-10-31 requirements amendment (Requirement 17 and the project deletion rulings). Requirement 17 has no `FOR ALL` criterion, so these properties cover its testable criteria through the pure Report_Panel functions. The amended criteria 4.4, 5.7 and 16.18 stay covered by Properties 32, 10 and 33. Generators come from `@simtj/contracts/testing` and `services/comparison/src/testing/arbitraries.ts`. They are bounded by Contract_Constants, so no generated document fails the contract for size alone. Run_Snapshot generators draw each Comparability_Fields member, `interventionsChecksum`, `scenarioId`, `scenarioVersionId` and `routability` independently "equal to the baseline" or "different", with metric values from 0 to `MAX_METRIC_VALUE` and forced zeros at a 10% rate.
 
 ### Property 1: The comparability gate is exact
 
@@ -752,7 +876,7 @@ Properties 1 to 9 are the nine `FOR ALL` criteria of the requirements, one prope
 
 ### Property 6: Endpoint access follows visibility first, then the Permission_Matrix
 
-*For all* generated combinations of Role (the four D-06 roles plus an unrecognized or empty `cognito:groups`), Project_Membership present or absent, project existing or missing, comparison pointer existing or missing (for the `GET` by ID route), and endpoint in `COMPARISON_ENDPOINT_PERMISSIONS`, with spoofed role and user values in headers, query and body, the handler responds `FORBIDDEN` for an unrecognized role before any project read, `NOT_FOUND` when the target is not visible (with identical status, code and message for missing and non-visible), `FORBIDDEN` when the target is visible and `PERMISSION_MATRIX` denies the endpoint permission, and a success status otherwise. The expected response comes from a reference oracle written in the test from `docs/ACCESS_CONTROL.md`, not from `decideAccess`.
+*For all* generated combinations of Role (the four D-06 roles plus an unrecognized or empty `cognito:groups`), Project_Membership present or absent, project existing, missing or with `deleting = true`, comparison pointer existing or missing (for the `GET` by ID route), and endpoint in `COMPARISON_ENDPOINT_PERMISSIONS`, with spoofed role and user values in headers, query and body, the handler responds `FORBIDDEN` for an unrecognized role before any project read, `NOT_FOUND` when the target is not visible (with identical status, code and message for missing and non-visible), `FORBIDDEN` when the target is visible and `PERMISSION_MATRIX` denies the endpoint permission, and a success status otherwise. The expected response comes from a reference oracle written in the test from `docs/ACCESS_CONTROL.md`, not from `decideAccess`.
 
 **Validates: Requirements 15.1, 1.6, 1.9, 1.11, 1.12, 6.10, 13.3, 13.4, 15.3, 16.9**
 
@@ -936,6 +1060,42 @@ Properties 1 to 9 are the nine `FOR ALL` criteria of the requirements, one prope
 
 **Validates: Requirements 11.5, 11.7**
 
+### Property 37: Report_Panel controls follow evaluation.request
+
+*For all* five Session_Role values (four Roles and `null`), with summary lists empty or non-empty and a last `POST` error absent, `FORBIDDEN` or another code, `deriveReportPanelState` sets `controls.request` exactly when a reference oracle written from `docs/ACCESS_CONTROL.md` grants `evaluation.request`. With the control, `localeDefault` equals the UI locale and `goalOptions` is `null` followed by the five goals. Without it, a non-empty list renders read-only and an empty list gives `requestNotAllowed`. A `FORBIDDEN` `POST` error gives `requestNotAllowed` for every role.
+
+**Validates: Requirements 17.12, 17.14, 17.15, 17.16, 17.17, 17.20**
+
+### Property 38: Panel state follows the displayed request status
+
+*For any* generated `ComparisonResult` (comparable or not), summary list and `EvaluationRequestView` fixture of any status, `deriveReportPanelState` returns `inProgress` with no narrative for `QUEUED` and `RUNNING`, `failed` with the `failure` message and `correlationId` for `FAILED`, `insufficientData` with the view `message` and `correlationId` for `INSUFFICIENT_DATA`, and `report` for `SUCCEEDED`. The input `ComparisonResult` is deep-equal before and after, and the derivation gives the same states whether `tableVisible` is true or false.
+
+**Validates: Requirements 17.1, 17.10, 17.11**
+
+### Property 39: Summaries keep their order and select the first
+
+*For any* generated `EvaluationReportList` with 0 to `MAX_EVALUATION_REPORTS_PAGE` items and any sequence of selection actions over its `requestId` values, `buildSummaryRows` returns one row per item in returned order with its `goal` label ("No goal" for `null`), `locale` and formatted `createdAt`. The displayed `requestId` is the first item's until a selection, and then the last selected one.
+
+**Validates: Requirements 17.3, 17.4**
+
+### Property 40: The report view copies Finding values and report fields
+
+*For any* generated valid `EvaluationReport` and Supported_Locale, `buildReportView` returns the Findings in report order in one list, each value equal to the reference formatting of the stored Finding value (the 9.5 rules), each outcome text equal to `comparison.outcome.<outcome>`, and each evidence link `#run-<runId>` for exactly the Finding's `evidenceRunIds`. It returns `comparisonId`, `baselineRunId`, every candidate with its `scenarioVersionIds` entry, and every `limitations`, `caveats` and `recommendation` value unchanged. When `comparable` is false, `findings` is empty and `comparabilityNotes` holds every entry.
+
+**Validates: Requirements 17.5, 17.7, 17.8, 17.9, 17.18**
+
+### Property 41: Evaluation request bodies hold only the chosen fields
+
+*For any* generated `comparisonId`, Supported_Locale and goal (or none), `buildEvaluationRequest` returns a body that passes `CreateEvaluationRequest`, with exactly `comparisonId` and `locale`, plus `goal` exactly when one is chosen. *For any* sequence of activations and Api_Client retries, each activation sends one `Idempotency-Key` of 16 to 128 characters, retries of an activation reuse it, and different activations use different keys.
+
+**Validates: Requirements 17.13**
+
+### Property 42: A deleting project gets no comparison
+
+*For any* generated Input_Set run through `createComparison` against the in-memory models, with `deleting = true` set on the `Project` item before the request, after step 5, after the S3 write or never, and with a concurrent duplicate request in some cases, the response is 404 `NOT_FOUND` with the step 5 message whenever `deleting` was set before the pointer transaction. No Comparison_Pointer is written in that case. The BlobStore holds no object that this request wrote, unless an existing pointer references it. When `deleting` is never set, the result equals the Property 5 outcome and the pointer carries `ProjectItemsPK = projectItemsPartitionValue(projectId)`.
+
+**Validates: Requirements 1.6, 6.3, 6.4**
+
 ## Error Handling
 
 ### Service error table
@@ -948,7 +1108,7 @@ Every response error is an `ErrorEnvelope` from `toErrorEnvelope(code, message, 
 | No recognized role in `cognito:groups` | `FORBIDDEN` | 403 | no | none, no reads | `ACCESS_DENIED` |
 | Body > `MAX_REQUEST_BODY_BYTES` | `PAYLOAD_TOO_LARGE` | 413 | no | none | `REQUEST_INVALID` |
 | Contract failure, undeclared field, count bounds, duplicates | `VALIDATION_ERROR` + `fieldErrors` | 400 | no | none | `REQUEST_INVALID` |
-| Project missing or not visible; pointer missing; any run missing or not visible | `NOT_FOUND`, message `"Not found."` | 404 | no | none | `ACCESS_DENIED` |
+| Project missing or not visible; project `deleting = true` at step 5 or at the pointer transaction (SC-12); pointer missing; any run missing or not visible | `NOT_FOUND`, message `"Not found."` | 404 | no | none (an object this request wrote is deleted, SC-12) | `ACCESS_DENIED` |
 | Visible, permission denied | `FORBIDDEN` | 403 | no | none | `ACCESS_DENIED` |
 | Run from another visible project | `VALIDATION_ERROR`, `RUN_PROJECT_MISMATCH` | 400 | no | none | `REQUEST_INVALID` |
 | Run not `SUCCEEDED` | `VALIDATION_ERROR`, `RUN_NOT_SUCCEEDED` | 400 | no | none | `REQUEST_INVALID` |
@@ -976,6 +1136,10 @@ Every response error is an `ErrorEnvelope` from `toErrorEnvelope(code, message, 
 | Detail load `NOT_FOUND` | Error_Presenter copy for `NOT_FOUND`. The same view handles a missing ID and a non-visible project. | 6.10 |
 | Lineage read failure | The chain shows the versions read so far and "Lineage incomplete". The table stays. | 10.4 |
 | Feature chunk load failure | Shell `FeatureBoundary` ("This view failed to load." and "Retry"). | shell 4.6 |
+| Report_Panel: `POST` returns `FORBIDDEN` | `evaluation.requestNotAllowed` in the panel. The comparison stays visible. | 17.16 |
+| Report_Panel: any other Evaluation_API error (list, get or `POST`) | `ErrorMessage` with "Reference: {correlationId}" inside the panel. The comparison stays visible. | 17.11 |
+| Report_Panel: request `FAILED` or `INSUFFICIENT_DATA` | The Evaluation_API `message` and `correlationId`, no narrative. | 17.11 |
+| Report_Panel: render exception | Panel-local error boundary shows the Error_Presenter copy. The comparison stays visible. | 17.11, 17.16 |
 
 ## Testing Strategy
 
@@ -986,12 +1150,12 @@ Both property tests and example tests are used. The property tests check the uni
 | Layer | Tool | What runs |
 |---|---|---|
 | Service pure units and properties | Vitest + fast-check, `pnpm --filter @simtj/comparison-service test` | `compareRuns`, `classifyComparisonKind`, `computeDeltaEntry`, `outcomeOf`, disclosures, provenance, `deriveComparisonId`, `validateCreateRequest`, `checkRunItems`, `verifyRunArtifacts`, `verifyDemandManifest`, `checkStoredResult`, `decideAccess`, `pointerSortKey`, page tokens, `toErrorEnvelope`, `resolveCorrelationId`, `buildRequestLog` (Properties 1–4, 8–18, 21, 23–26) |
-| Service orchestration against models | Vitest + fast-check with `testing/in-memory-meta.ts` and `in-memory-blob.ts` (labeled fakes with conditional writes, GSI1 ordering, 412/409 and fault injection) | Properties 5, 6, 7, 19, 20, 22 through the real `handler` with API Gateway v2 event fixtures |
+| Service orchestration against models | Vitest + fast-check with `testing/in-memory-meta.ts` and `in-memory-blob.ts` (labeled fakes with conditional writes, the pointer transaction with its project check, GSI1 ordering, 412/409 and fault injection) | Properties 5, 6, 7, 19, 20, 22, 42 through the real `handler` with API Gateway v2 event fixtures; one unit test that `buildPointerItem` sets `ProjectItemsPK` (geo X-16) |
 | Service integration (credential-free) | Vitest with DynamoDB Local and an S3-compatible local endpoint that honours `If-None-Match` (verified by a startup self-test, which marks the suite as skipped with a stated reason if the endpoint does not honour it) | 6.3, 6.4 and 6.6 against real SDK calls; Zona Río fixture runs from `fixtures/zona-rio/` (read-only, `geo-agent`) and `simulation-lifecycle` fixture outputs |
 | Environment-dependent | `dev` stage after a human-approved deploy | 12.7 latency: 20+ `POST /comparisons` with 1 baseline and `MAX_COMPARISON_RUNS` candidates; p50, p95, cold-start count recorded in `services/comparison/EVIDENCE.md` against the 2,000 ms hypothesis. If no deploy happens, the PR states it as a blocker and records the local-model timing labeled as local. |
-| Web pure models and properties | Vitest + fast-check (jsdom), `pnpm --filter @simtj/web test` | Properties 27–36 against `model/*` |
-| Web render and interaction | Vitest + Testing Library + `msw` (jsdom) | 9.2 navigation, 9.7 no filter controls, 9.8 / 14.5 error states, 7.3 Source keyboard toggle, 7.4 header, 8.3 Label_Bar claim, 10.2 AI mark, 13.8 empty list, 14.3 player vs runner read-only equality, 14.4, 14.8 one render per Role, 16.19, 16.22 request body, 16.23 banner per locale, Report_Panel slot props |
-| Accessibility | Vitest browser mode with axe-core, `pnpm --filter @simtj/web test:browser` (WS-8) | 11.6 (selection, comparable, not-compared, error), 14.7 (player read-only and list, both locales), 16.24 (`DEMAND`, both locales); keyboard paths of 11.4 with visible focus checks |
+| Web pure models and properties | Vitest + fast-check (jsdom), `pnpm --filter @simtj/web test` | Properties 27–36 against `model/*`; Properties 37–41 against `report-panel/*` with `EvaluationRequestView` fixtures from `packages/contracts/fixtures/evaluation/` |
+| Web render and interaction | Vitest + Testing Library + `msw` (jsdom) | 9.2 navigation, 9.7 no filter controls, 9.8 / 14.5 error states, 7.3 Source keyboard toggle, 7.4 header, 8.3 Label_Bar claim, 10.2 AI mark, 13.8 empty list, 14.3 player vs runner read-only equality, 14.4, 14.8 one render per Role, 16.19, 16.22 request body, 16.23 banner per locale, 4.4 amended text per locale; Report_Panel: 17.1 beside the table and beside "Not compared", 17.2 list URL, 17.6 label per locale, 17.10 one `announce` call, 17.13 `POST` body and header, 17.16 comparison still rendered after 403, 17.18 keyboard path and evidence link focus, 17.20 one render per Role |
+| Accessibility | Vitest browser mode with axe-core, `pnpm --filter @simtj/web test:browser` (WS-8) | 11.6 (selection, comparable, not-compared, error), 14.7 (player read-only and list, both locales), 16.24 (`DEMAND`, both locales), 17.19 (six Report_Panel states, both locales); keyboard paths of 11.4 with visible focus checks |
 | Copy | `copy-check.test.ts` in `pnpm test` | 11.8 real scan of the `comparison` namespace and feature string literals; 11.9 presence of every requirement key in both locales |
 | Structure | Vitest | 6.8 route table has no `PUT`/`PATCH`/`DELETE`; 15.4 the access test imports `COMPARISON_ENDPOINT_PERMISSIONS`; ESLint purity rules on `engine/`, `identity/`, `access/`, `eligibility/`, `listing/` via fixture files that must fail lint |
 | Algorithm drift (R-05) | Vitest snapshot `src/engine/algorithm.snapshot.json` | Holds `COMPARISON_ALGORITHM_VERSION`, `BETTER_DIRECTION`, `DISCLOSURE_CODES`, `LIMITATION_CODES` and the output of `compareRuns` on 3 fixed inputs. The test fails when any of those changes while the version is unchanged. |
@@ -1000,7 +1164,7 @@ Both property tests and example tests are used. The property tests check the uni
 
 - Library: `fast-check` (TypeScript only; this spec has no Python code). Runs: 100 per property from the central repo-scaffold `vitest.setup.ts`. Property 5 and Property 22 keep 100 runs with bounded sequence lengths. No property raises the budget.
 - One test per property, named `Property N: <title>` with `Validates: Requirements X.Y` in its description, and a comment tag `Feature: scenario-comparison, Property N: <property text>`.
-- Property 6 and Property 27 enumerate their finite domains exhaustively in addition to the random spoofing inputs.
+- Property 6, Property 27 and Property 37 enumerate their finite domains exhaustively in addition to the random spoofing inputs.
 - Generators come from `@simtj/contracts/testing` for every shared shape and are bounded by Contract_Constants.
 - A failing property reports its seed and shrunk counterexample. The fixed counterexample is committed as an example test.
 - Clocks and ID sources are injected. No test reads wall-clock time or calls the network.
@@ -1011,7 +1175,7 @@ Both property tests and example tests are used. The property tests check the uni
 - 2: each named failed check appears once in a log assertion; the log line has the runId and no metric value.
 - 3, 16: `demandRevisionId` differs under `STREET_CHANGE` → mismatch; same under `DEMAND` → deltas; `interventionsChecksum` differs under `DEMAND` → 409.
 - 5: baseline 0 for each metric; equal values → `UNCHANGED` with `delta` `0` (not `-0`) in the stored JSON; huge `deltaPercent` → 500 until CR-04 (R-07).
-- 6: duplicate request from another user returns 200 with the original `createdBy`; S3 412 path; S3 409 path; pointer `ConditionalCheckFailed` path.
+- 6: duplicate request from another user returns 200 with the original `createdBy`; S3 412 path; S3 409 path; pointer `ConditionalCheckFailed` path; project `ConditionCheck` cancellation deletes only an object this request wrote.
 - 13: 51 pointers give two pages; tie on `createdAt`; token from another project.
 
 ### G4 evidence
@@ -1026,12 +1190,14 @@ Both property tests and example tests are used. The property tests check the uni
 | G-02 | `infrastructure-security` (IR-014) | Pointer table is projects, not simulations (SC-3). The comparison list needs `Query` on `projects/index/GSI1`. The index is reused, so infra 9.10 is not violated and IR-014's BLOCKED part can close. | Amend IR-014 with the GSI1 `Query` and `GSI1PK = PROJECT#<projectId>#COMPARISONS`. Amend requirements A-03 and A-09. |
 | G-03 | `web-shell-auth` | The shell mounts `/projects/:projectId/comparison`. Requirements 9.2 and 13.7 use `/projects/{projectId}/comparisons` and `/…/comparisons/{comparisonId}`. | Change the route to `/projects/:projectId/comparisons/*` (tab "Compare"), with nested routes inside the feature. |
 | G-04 | `web-shell-auth` | WS-7 `scenarios` entry declined (SC-7). | Remove the Scenarios tab or make it shell-owned. If the user wants it here, add a requirement to this spec first. |
-| G-05 | `web-shell-auth` | WS-6 is adopted. The glossary entry for Banned_Wording_List in this spec still says `features/comparison/`. The shell should export its pure phrase matcher so both checks share one implementation. | Amend this spec's glossary. Export `findBannedPhrases` from `shared/i18n`. |
-| G-06 | `ai-evaluation-agent`, this spec | The Report_Panel (A-01) has no requirement in this spec. No route lists evaluation requests for a `comparisonId`. Evaluation 16.1 (only beside a visible Comparison_Table) contradicts 16.5 (show `comparabilityNotes` when `comparable` is false), because 8.6 renders no table then. The `evaluation.*` catalog namespace is not in `FEATURE_NAMESPACES`. | Add a Report_Panel requirement here that adopts evaluation 16 and 19. Add `GET /projects/{projectId}/ai/evaluation-requests?comparisonId=` to evaluation. Amend 16.1 to "beside the displayed comparison". Put the keys under `comparison.evaluation.*`, or add an `evaluation` namespace in the shell. |
-| G-07 | `ai-evaluation-agent` | Glossary uses `baselineValue` / `candidateValue` (SC-1). A-14 (DEMAND wording) needs confirmation. | Rename to the contract names. Confirm A-14. |
-| G-08 | `simulation-lifecycle` | `ResultManifest.routability` (CR-11) is required here. The run list page contract name is not fixed. Routability excludes buses, while SL-7 metrics include them (SC-10). | Land A-03 with the contracts PR. Name the run page contract (for example `RunPage = { items: Run[], nextToken }`). Amend 4.4 here. |
+| G-05 | `web-shell-auth` | WS-6 is adopted. The glossary entry for Banned_Wording_List in this spec still says `features/comparison/`. The shell should export its pure phrase matcher so both checks share one implementation. | **Resolved by ruling (2026-10-31):** the list lives in `shared/i18n/banned-wording.ts`, and this spec supplies its phrases through a request to `web-shell-agent`. Still open: export `findBannedPhrases` from `shared/i18n`; the glossary path text is in G-10. |
+| G-06 | `ai-evaluation-agent`, this spec | The Report_Panel (A-01) had no requirement in this spec, no route listed evaluation requests for a `comparisonId`, and evaluation 16.1 contradicted 16.5. | **Resolved (2026-10-31):** Requirement 17 here (A-20), evaluation Requirement 20 with `EvaluationReportList` (data-contracts 27), and evaluation 16.1 amended to "beside the Displayed_Comparison". The namespace part moved to G-12. |
+| G-07 | `ai-evaluation-agent` | Glossary uses `baselineValue` / `candidateValue` (SC-1). A-14 (DEMAND wording) needs confirmation. | **Resolved:** the evaluation Finding uses `baseline` / `candidate`, and evaluation 18.9 and 18.10 (EA-12) answer A-14. |
+| G-08 | `simulation-lifecycle` | `ResultManifest.routability` (CR-11) is required here. The run list page contract name is not fixed. Routability excludes buses, while SL-7 metrics include them (SC-10). | Land A-03 with the contracts PR. Name the run page contract (for example `RunPage = { items: Run[], nextToken }`). The bus wording is **resolved** by the 4.4 amendment (A-19). |
 | G-09 | `geospatial-persistence` | Page fields are `{ items, nextCursor }` and query `cursor`. Requirement 13.2 uses `nextToken`. | Keep `nextToken` here as approved, or rename both to one term in the contracts PR (`Page<T>`). The user picks one. |
-| G-10 | this spec | Requirements text to amend: glossary Delta_Entry (SC-1), A-03/A-09 table (SC-3), A-10 resolved by `useCurrentRole()`, A-15 resolved by `DemandPointer.manifestChecksum`, 16.18 zero-total classes (SC-9), 4.4 bus wording (SC-10), Banned_Wording_List path (WS-6). | One requirements amendment PR before tasks. |
+| G-10 | this spec | Requirements text to amend: glossary Delta_Entry (SC-1), A-03/A-09 table (SC-3), A-10 resolved by `useCurrentRole()`, A-15 resolved by `DemandPointer.manifestChecksum`, 16.18 zero-total classes (SC-9), 4.4 bus wording (SC-10), Banned_Wording_List path (WS-6). | **Partly resolved (commit d40750b):** SC-1 (A-17), SC-9 (A-18) and SC-10 (A-19) are amended. Still open: A-03/A-09 (SC-3), A-10, A-15, and the glossary Banned_Wording_List path, which still names `features/comparison/`. |
+| G-11 | `infrastructure-security` (IR-014) | SC-12 needs `dynamodb:ConditionCheckItem` on the Projects_Table and `s3:DeleteObject` on the `comparison` key pattern for the `comparison` function. The function also needs `PROJECT_ITEMS_PK_ATTRIBUTE`. | Amend IR-014 with both grants and the environment variable. The `DeleteObject` pattern is narrower than `projects/*`, so `PROJECT_DELETE_EXCLUSIVE` still holds. |
+| G-12 | `web-shell-auth` | `ai-evaluation-agent` EA-20 asks for an `evaluation` namespace with four keys. The Report_Panel needs the further keys listed in "Message_Catalog `evaluation` namespace". The `es-MX` values of `label` and `inProgress` await user confirmation (requirements A-20). | Add the `evaluation` namespace to `FEATURE_NAMESPACES` with every key of that table, in the serialized catalog PR. |
 
 ## Risks and Mitigations
 

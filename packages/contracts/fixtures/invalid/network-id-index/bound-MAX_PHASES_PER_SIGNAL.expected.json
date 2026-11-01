@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/signalizedJunctionIds/0/phaseIds"
+  ],
+  "fieldCodes": {
+    "/signalizedJunctionIds/0/phaseIds": "TOO_MANY_ITEMS"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

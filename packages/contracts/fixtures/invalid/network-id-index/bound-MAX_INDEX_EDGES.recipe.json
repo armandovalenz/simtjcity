@@ -1,0 +1,40 @@
+{
+  "recipeVersion": 1,
+  "contract": "NetworkIdIndex",
+  "seed": {
+    "schemaVersion": "1.0.1",
+    "networkRevisionId": "net-001",
+    "edgeIds": [
+      "e1"
+    ],
+    "junctionIds": [
+      "j1"
+    ],
+    "signalizedJunctionIds": [
+      {
+        "junctionId": "j1",
+        "phaseIds": [
+          "p1"
+        ]
+      }
+    ],
+    "transitStopIds": [
+      "s1"
+    ],
+    "transitRouteIds": [
+      "r1"
+    ]
+  },
+  "pointer": "/edgeIds",
+  "bound": {
+    "constant": "MAX_INDEX_EDGES",
+    "keyword": "maxItems",
+    "value": 50000
+  },
+  "growth": {
+    "rule": "repeat-last-item",
+    "params": {}
+  },
+  "targetSize": 50001,
+  "sha256": "24c17022b2e5d2a557623ca1ec66c6cc5e222af9919c5f1cf04751492918d638"
+}

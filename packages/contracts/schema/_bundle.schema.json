@@ -274,6 +274,324 @@
       ],
       "type": "object"
     },
+    "NetworkIdIndex": {
+      "additionalProperties": false,
+      "properties": {
+        "edgeIds": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "maxItems": 50000,
+          "type": "array",
+          "x-simtj-bound": "MAX_INDEX_EDGES"
+        },
+        "junctionIds": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "maxItems": 50000,
+          "type": "array",
+          "x-simtj-bound": "MAX_INDEX_JUNCTIONS"
+        },
+        "networkRevisionId": {
+          "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "schemaVersion": {
+          "maxLength": 32,
+          "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        },
+        "signalizedJunctionIds": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "junctionId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "phaseIds": {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[!-.0-~]{1,128}$",
+                  "type": "string",
+                  "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                },
+                "maxItems": 32,
+                "type": "array",
+                "x-simtj-bound": "MAX_PHASES_PER_SIGNAL"
+              }
+            },
+            "required": [
+              "junctionId",
+              "phaseIds"
+            ],
+            "type": "object"
+          },
+          "maxItems": 5000,
+          "type": "array",
+          "x-simtj-bound": "MAX_INDEX_SIGNALS"
+        },
+        "transitRouteIds": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "maxItems": 1000,
+          "type": "array",
+          "x-simtj-bound": "MAX_INDEX_TRANSIT_ROUTES"
+        },
+        "transitStopIds": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "maxItems": 5000,
+          "type": "array",
+          "x-simtj-bound": "MAX_INDEX_TRANSIT_STOPS"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "networkRevisionId",
+        "edgeIds",
+        "junctionIds",
+        "signalizedJunctionIds",
+        "transitStopIds",
+        "transitRouteIds"
+      ],
+      "type": "object"
+    },
+    "NetworkRevisionManifest": {
+      "additionalProperties": false,
+      "properties": {
+        "areaId": {
+          "pattern": "^area-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "artifacts": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "bytes": {
+                "maximum": 5497558138880,
+                "minimum": 0,
+                "type": "integer",
+                "x-simtj-bound": "MAX_ARTIFACT_BYTES"
+              },
+              "checksum": {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "role": {
+                "enum": [
+                  "boundary",
+                  "sourceOsm",
+                  "roads",
+                  "network",
+                  "conversionSettings",
+                  "idMapping",
+                  "networkIdIndex",
+                  "featureIndex"
+                ],
+                "type": "string"
+              },
+              "s3Key": {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string",
+                "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+              }
+            },
+            "required": [
+              "role",
+              "s3Key",
+              "checksum",
+              "bytes"
+            ],
+            "type": "object"
+          },
+          "maxItems": 32,
+          "type": "array",
+          "x-simtj-bound": "MAX_ARTIFACTS"
+        },
+        "bboxWgs84": {
+          "items": false,
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "type": "array"
+        },
+        "bufferMeters": {
+          "maximum": 5000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_BUFFER_METERS"
+        },
+        "createdAt": {
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+          "type": "string"
+        },
+        "edgeCount": {
+          "maximum": 50000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_INDEX_EDGES"
+        },
+        "extractionOptions": {
+          "additionalProperties": false,
+          "properties": {
+            "highwayTypes": {
+              "items": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "maxItems": 32,
+              "type": "array",
+              "x-simtj-bound": "MAX_ARTIFACTS"
+            },
+            "includeTransit": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "highwayTypes",
+            "includeTransit"
+          ],
+          "type": "object"
+        },
+        "idMappingChecksum": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "idMappingS3Key": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "type": "string",
+          "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+        },
+        "junctionCount": {
+          "maximum": 50000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_INDEX_JUNCTIONS"
+        },
+        "netconvertVersion": {
+          "maxLength": 32,
+          "minLength": 1,
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        },
+        "networkRevisionId": {
+          "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "projectId": {
+          "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "projection": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string",
+          "x-simtj-bound": "MAX_PROJECTION_LENGTH"
+        },
+        "schemaVersion": {
+          "maxLength": 32,
+          "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        },
+        "source": {
+          "additionalProperties": false,
+          "properties": {
+            "attribution": {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string",
+              "x-simtj-bound": "MAX_TEXT_ITEM_LENGTH"
+            },
+            "extractDate": {
+              "maxLength": 32,
+              "minLength": 1,
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "type": "string",
+              "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+            },
+            "license": {
+              "const": "ODbL-1.0",
+              "type": "string"
+            },
+            "provider": {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string",
+              "x-simtj-bound": "MAX_NAME_LENGTH"
+            }
+          },
+          "required": [
+            "provider",
+            "extractDate",
+            "license",
+            "attribution"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "networkRevisionId",
+        "projectId",
+        "areaId",
+        "source",
+        "extractionOptions",
+        "bufferMeters",
+        "projection",
+        "netconvertVersion",
+        "edgeCount",
+        "junctionCount",
+        "bboxWgs84",
+        "idMappingS3Key",
+        "idMappingChecksum",
+        "artifacts",
+        "createdAt"
+      ],
+      "type": "object"
+    },
     "Project": {
       "additionalProperties": false,
       "properties": {

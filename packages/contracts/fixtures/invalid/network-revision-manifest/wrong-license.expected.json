@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/source/license"
+  ],
+  "fieldCodes": {
+    "/source/license": "INVALID_ENUM"
+  },
+  "criteria": [
+    "9.3"
+  ],
+  "refinements": []
+}

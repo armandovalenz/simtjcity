@@ -15,6 +15,10 @@ import {
 } from './access/member-view.js';
 import { ProjectMembershipSchema } from './access/membership.js';
 import { ErrorEnvelopeSchema } from './errors/envelope.js';
+import {
+  NetworkIdIndexSchema,
+  NetworkRevisionManifestSchema,
+} from './network/network-revision.js';
 import { CreateProjectRequestSchema, ProjectSchema } from './project/project.js';
 import { StudyAreaSchema } from './project/study-area.js';
 import { CURRENT_SCHEMA_VERSION, type SemVer } from './primitives/schema-version.js';
@@ -82,6 +86,16 @@ export const CONTRACTS = Object.freeze({
     schema: StudyAreaSchema,
     kind: 'document',
     currentVersion: CURRENT_SCHEMA_VERSION.StudyArea,
+  }),
+  NetworkRevisionManifest: Object.freeze({
+    schema: NetworkRevisionManifestSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.NetworkRevisionManifest,
+  }),
+  NetworkIdIndex: Object.freeze({
+    schema: NetworkIdIndexSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.NetworkIdIndex,
   }),
 } as const satisfies Record<string, ContractEntry>);
 

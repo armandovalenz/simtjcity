@@ -161,4 +161,70 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         },
       },
     ],
+    // schemaVersion ends in a non-zero digit so padding the fixture keeps the
+    // reader pattern matching. `artifacts` holds one entry so the generator
+    // reaches `s3Key` and the array bound; `arrayItem` gives each grown entry a
+    // distinct `s3Key`, so RF-28 (unique keys) is not a second defect when the
+    // array is pushed past MAX_ARTIFACTS.
+    NetworkRevisionManifest: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          networkRevisionId: 'net-001',
+          projectId: 'prj-001',
+          areaId: 'area-001',
+          source: {
+            provider: 'Geofabrik',
+            extractDate: '2026-01-02',
+            license: 'ODbL-1.0',
+            attribution: 'OpenStreetMap contributors',
+          },
+          extractionOptions: {
+            highwayTypes: ['primary'],
+            includeTransit: true,
+          },
+          bufferMeters: 300,
+          projection: '+proj=utm +zone=11 +datum=WGS84',
+          netconvertVersion: '1.20.0',
+          edgeCount: 10,
+          junctionCount: 8,
+          bboxWgs84: STUDY_AREA_BBOX,
+          idMappingS3Key: 'projects/prj-001/areas/area-001/revisions/net-001/id-mapping.json',
+          idMappingChecksum: `sha256:${'0'.repeat(64)}`,
+          artifacts: [
+            {
+              role: 'boundary',
+              s3Key: 'projects/prj-001/areas/area-001/revisions/net-001/boundary.geojson',
+              checksum: `sha256:${'1'.repeat(64)}`,
+              bytes: 1024,
+            },
+          ],
+          createdAt: ADDED_AT,
+        },
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/artifacts') {
+            const base = template as Record<string, JsonValue>;
+            const s3Key = typeof base['s3Key'] === 'string' ? base['s3Key'] : '';
+            return { ...base, s3Key: `${s3Key}#${String(index)}` };
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+      },
+    ],
+    // schemaVersion ends in a non-zero digit; each ID list and the signalized
+    // junction list hold one item so the generator reaches every list bound and
+    // the SumoId item bounds.
+    NetworkIdIndex: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          networkRevisionId: 'net-001',
+          edgeIds: ['e1'],
+          junctionIds: ['j1'],
+          signalizedJunctionIds: [{ junctionId: 'j1', phaseIds: ['p1'] }],
+          transitStopIds: ['s1'],
+          transitRouteIds: ['r1'],
+        },
+      },
+    ],
   });

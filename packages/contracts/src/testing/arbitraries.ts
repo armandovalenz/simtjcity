@@ -230,3 +230,126 @@ export const studyAreaArbitrary = fc
     }
     return common;
   });
+
+// --- Network revision (Requirements 3, 9) ----------------------------------
+
+/** A SUMO-native ID of 1 to MAX_CORPUS_STRING printable characters, matching `SumoIdSchema`. */
+const sumoIdArbitrary: fc.Arbitrary<string> = fc
+  .array(fc.constantFrom('a', 'b', 'c', '1', '2', '-', '#', '_', ':'), {
+    minLength: 1,
+    maxLength: MAX_CORPUS_STRING,
+  })
+  .map((chars) => `e${chars.join('')}`);
+
+/** A `sha256:<64 hex>` checksum, matching `Sha256ChecksumSchema` (4.4). */
+export const sha256ChecksumArbitrary: fc.Arbitrary<string> = fc
+  .array(fc.constantFrom('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'), {
+    minLength: 64,
+    maxLength: 64,
+  })
+  .map((chars) => `sha256:${chars.join('')}`);
+
+/** A bbox inside SERVICE_REGION_BBOX_WGS84 with min < max on both axes, matching `BboxWgs84Schema`. */
+const serviceRegionBboxArbitrary: fc.Arbitrary<[number, number, number, number]> =
+  boundaryAndBboxArbitrary.map(({ bbox }) => bbox);
+
+/** A `YYYY-MM-DD` extract date, matching `EXTRACT_DATE_PATTERN`. */
+const extractDateArbitrary: fc.Arbitrary<string> = fc
+  .tuple(
+    fc.integer({ min: 2000, max: 2099 }),
+    fc.integer({ min: 1, max: 12 }),
+    fc.integer({ min: 1, max: 28 }),
+  )
+  .map(([y, m, d]) => `${String(y)}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+
+/** The eight network artifact roles, in design order (RF-28). */
+const NETWORK_ARTIFACT_ROLE_VALUES = [
+  'boundary',
+  'sourceOsm',
+  'roads',
+  'network',
+  'conversionSettings',
+  'idMapping',
+  'networkIdIndex',
+  'featureIndex',
+] as const;
+
+/**
+ * `NetworkRevisionManifest` documents (9.3) obeying RF-28: the artifacts carry
+ * distinct roles and distinct S3 keys, so `s3Key` uniqueness holds. The corpus
+ * caps the artifact list at MAX_CORPUS_ARRAY distinct roles.
+ */
+export const networkRevisionManifestArbitrary = fc
+  .tuple(
+    fc.record({
+      schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.NetworkRevisionManifest),
+      networkRevisionId: networkRevisionIdArbitrary,
+      projectId: projectIdArbitrary,
+      areaId: areaIdArbitrary,
+      provider: nameArbitrary,
+      extractDate: extractDateArbitrary,
+      attribution: nameArbitrary,
+      includeTransit: fc.boolean(),
+      bufferMeters: fc.integer({ min: 0, max: 5_000 }),
+      netconvertVersion: fc.constantFrom('1.19.0', '1.20.0', '1.21.0'),
+      edgeCount: fc.integer({ min: 0, max: 1_000 }),
+      junctionCount: fc.integer({ min: 0, max: 1_000 }),
+      idMappingChecksum: sha256ChecksumArbitrary,
+      createdAt: utcTimestampArbitrary,
+    }),
+    serviceRegionBboxArbitrary,
+    // A unique, non-empty subset of the eight roles, in design order.
+    fc
+      .subarray([...NETWORK_ARTIFACT_ROLE_VALUES], { minLength: 1, maxLength: MAX_CORPUS_ARRAY })
+      .map((roles) =>
+        roles.map((role, index) => ({
+          role,
+          s3Key: `projects/${role}-${String(index)}.bin`,
+          checksum: `sha256:${'0'.repeat(63)}${String(index % 10)}`,
+          bytes: index,
+        })),
+      ),
+  )
+  .map(([base, bbox, artifacts]) => ({
+    schemaVersion: base.schemaVersion,
+    networkRevisionId: base.networkRevisionId,
+    projectId: base.projectId,
+    areaId: base.areaId,
+    source: {
+      provider: base.provider,
+      extractDate: base.extractDate,
+      license: 'ODbL-1.0' as const,
+      attribution: base.attribution,
+    },
+    extractionOptions: {
+      highwayTypes: ['primary', 'secondary'],
+      includeTransit: base.includeTransit,
+    },
+    bufferMeters: base.bufferMeters,
+    projection: '+proj=utm +zone=11 +datum=WGS84',
+    netconvertVersion: base.netconvertVersion,
+    edgeCount: base.edgeCount,
+    junctionCount: base.junctionCount,
+    bboxWgs84: bbox,
+    idMappingS3Key: `projects/${base.networkRevisionId}/id-mapping.json`,
+    idMappingChecksum: base.idMappingChecksum,
+    artifacts,
+    createdAt: base.createdAt,
+  }));
+
+/** `NetworkIdIndex` documents (3.2); every ID list is capped at MAX_CORPUS_ARRAY. */
+export const networkIdIndexArbitrary = fc.record({
+  schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.NetworkIdIndex),
+  networkRevisionId: networkRevisionIdArbitrary,
+  edgeIds: fc.array(sumoIdArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
+  junctionIds: fc.array(sumoIdArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
+  signalizedJunctionIds: fc.array(
+    fc.record({
+      junctionId: sumoIdArbitrary,
+      phaseIds: fc.array(sumoIdArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
+    }),
+    { maxLength: MAX_CORPUS_ARRAY },
+  ),
+  transitStopIds: fc.array(sumoIdArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
+  transitRouteIds: fc.array(sumoIdArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
+});

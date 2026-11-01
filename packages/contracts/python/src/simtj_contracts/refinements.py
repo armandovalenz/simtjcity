@@ -132,3 +132,23 @@ def check_study_area(
     if (status == "FAILED") != has_failure:
         issues.append(RefinementIssue(path=("failure",), field_code="INVARIANT_VIOLATED"))
     return issues
+
+
+def check_unique_artifact_s3_keys(s3_keys: Sequence[str]) -> list[RefinementIssue]:
+    """RF-28: ``artifacts[].s3Key`` is unique (3.2, 9.4).
+
+    The Python twin of the TS ``refineUniqueArtifactS3Keys``. Walks the keys in order and
+    reports a ``DUPLICATE`` issue at ``/artifacts/{k}/s3Key`` for each key that repeats one
+    seen earlier, matching the TS side position for position. Shared by
+    ``NetworkRevisionManifest`` and, later, ``DemandRevisionManifest`` and ``ZoneSetManifest``.
+    """
+    issues: list[RefinementIssue] = []
+    seen: set[str] = set()
+    for index, key in enumerate(s3_keys):
+        if key in seen:
+            issues.append(
+                RefinementIssue(path=("artifacts", index, "s3Key"), field_code="DUPLICATE")
+            )
+        else:
+            seen.add(key)
+    return issues

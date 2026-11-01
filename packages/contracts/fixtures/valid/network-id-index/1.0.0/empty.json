@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "1.0.0",
+  "networkRevisionId": "net-0002",
+  "edgeIds": [],
+  "junctionIds": [],
+  "signalizedJunctionIds": [],
+  "transitStopIds": [],
+  "transitRouteIds": []
+}

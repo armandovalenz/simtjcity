@@ -1,0 +1,14 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/networkRevisionId"
+  ],
+  "fieldCodes": {
+    "/networkRevisionId": "REQUIRED"
+  },
+  "criteria": [
+    "1.4",
+    "3.2"
+  ],
+  "refinements": []
+}

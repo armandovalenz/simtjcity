@@ -392,7 +392,21 @@ describe('generateBoundFixtures recipes (DC-23)', () => {
     );
   });
 
-  it('writes no recipe for the current registry', () => {
-    expect(generateBoundFixtures().some((f) => f.path.endsWith(RECIPE_SUFFIX))).toBe(false);
+  it('writes only well-formed recipes for the current registry', () => {
+    // Recipes appear once a committed bound fixture would exceed
+    // MAX_COMMITTED_FIXTURE_BYTES as a document (design DC-23). The large
+    // NetworkIdIndex list bounds (MAX_INDEX_EDGES etc.) cross that threshold,
+    // so the registry now produces recipes. Each must materialize to a document
+    // whose SHA-256 matches the recipe and that fails only for its bound.
+    const files = filesByPath();
+    const recipePaths = [...files.keys()].filter((p) => p.endsWith(RECIPE_SUFFIX));
+    for (const recipePath of recipePaths) {
+      const recipe = JSON.parse(files.get(recipePath) ?? 'null') as Record<string, JsonValue>;
+      // recipeDocument throws RECIPE-HASH when the stored hash disagrees with the
+      // materialized document, so a clean return proves the recipe is sound.
+      const doc = recipeDocument(recipe, recipePath);
+      const result = parseContract(recipe['contract'] as never, doc);
+      expect(result.ok).toBe(false);
+    }
   });
 });

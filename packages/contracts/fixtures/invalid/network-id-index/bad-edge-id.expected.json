@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/edgeIds/1"
+  ],
+  "fieldCodes": {
+    "/edgeIds/1": "INVALID_FORMAT"
+  },
+  "criteria": [
+    "3.2"
+  ],
+  "refinements": []
+}

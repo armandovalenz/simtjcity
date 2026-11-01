@@ -92,6 +92,7 @@ export const MAX_GATEWAY_TOLERANCE_METERS = 100;
 export const MAX_FAILURE_REASONS = 50;
 export const MAX_REASON_IDS = 100;
 export const MAX_CODE_LENGTH = 64;
+export const MAX_BUFFER_METERS = 5_000;
 
 // WGS84 axis ranges of a GeoJSON position (2.1, 2.2). Named so that the
 // position schema carries no inline numeric bound (20.2).
@@ -194,6 +195,7 @@ export const BOUNDS = Object.freeze({
   MAX_FAILURE_REASONS,
   MAX_REASON_IDS,
   MAX_CODE_LENGTH,
+  MAX_BUFFER_METERS,
   MIN_LONGITUDE,
   MAX_LONGITUDE,
   MIN_LATITUDE,

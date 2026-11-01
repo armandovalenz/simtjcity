@@ -145,6 +145,31 @@ class StudyArea(_gen.StudyArea):
         return self
 
 
+# No refinements: re-exported unchanged. ``ArtifactEntry`` and ``NetworkIdIndex``
+# carry only field-level rules; the enum, bound and shape checks of the base
+# model cover them. The generated class for the inlined artifact object is named
+# ``Artifact`` after the ``artifacts`` property; it is re-exported as
+# ``ArtifactEntry`` to match the TS Contract name.
+ArtifactEntry = _gen.Artifact
+NetworkIdIndex = _gen.NetworkIdIndex
+
+
+class NetworkRevisionManifest(_gen.NetworkRevisionManifest):
+    """``NetworkRevisionManifest`` with RF-28: ``artifacts[].s3Key`` is unique (3.2, 9.4).
+
+    ``source.license`` is fixed to ``ODbL-1.0`` by the generated ``Literal`` (9.3), so a
+    wrong license fails the base model before this runs.
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_unique_artifact_s3_keys([a.s3_key for a in self.artifacts]),
+        )
+        return self
+
+
 # Registered Contract name -> public model, same names as TS ``CONTRACTS``.
 CONTRACT_MODELS: Mapping[str, type[ContractModel]] = MappingProxyType(
     {
@@ -158,17 +183,22 @@ CONTRACT_MODELS: Mapping[str, type[ContractModel]] = MappingProxyType(
         "Project": Project,
         "CreateProjectRequest": CreateProjectRequest,
         "StudyArea": StudyArea,
+        "NetworkRevisionManifest": NetworkRevisionManifest,
+        "NetworkIdIndex": NetworkIdIndex,
     }
 )
 
 __all__: Sequence[str] = (
     "CONTRACT_MODELS",
     "AllowlistUser",
+    "ArtifactEntry",
     "ChangeRoleRequest",
     "CreateAllowlistUserRequest",
     "CreateProjectRequest",
     "ErrorEnvelope",
     "FieldError",
+    "NetworkIdIndex",
+    "NetworkRevisionManifest",
     "Project",
     "ProjectMemberListResponse",
     "ProjectMemberView",

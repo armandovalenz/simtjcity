@@ -216,6 +216,149 @@ class ErrorEnvelope(ContractModel):
     retryable: bool
 
 
+type EdgeId = Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+
+
+type JunctionId = Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+
+
+type PhaseId = Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+
+
+class SignalizedJunctionId(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    phase_ids: Annotated[list[PhaseId], Field(alias="phaseIds", max_length=32)]
+
+
+type TransitRouteId = Annotated[
+    str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
+]
+
+
+type TransitStopId = Annotated[
+    str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
+]
+
+
+class NetworkIdIndex(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    edge_ids: Annotated[list[EdgeId], Field(alias="edgeIds", max_length=50000)]
+    junction_ids: Annotated[list[JunctionId], Field(alias="junctionIds", max_length=50000)]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    signalized_junction_ids: Annotated[
+        list[SignalizedJunctionId],
+        Field(alias="signalizedJunctionIds", max_length=5000),
+    ]
+    transit_route_ids: Annotated[
+        list[TransitRouteId], Field(alias="transitRouteIds", max_length=1000)
+    ]
+    transit_stop_ids: Annotated[list[TransitStopId], Field(alias="transitStopIds", max_length=5000)]
+
+
+class Artifact(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    bytes: Annotated[int, Field(ge=0, le=5497558138880)]
+    checksum: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")]
+    role: Literal[
+        "boundary",
+        "sourceOsm",
+        "roads",
+        "network",
+        "conversionSettings",
+        "idMapping",
+        "networkIdIndex",
+        "featureIndex",
+    ]
+    s3_key: Annotated[str, Field(alias="s3Key", max_length=1024, min_length=1)]
+
+
+type HighwayType = Annotated[str, Field(max_length=128, min_length=1)]
+
+
+class ExtractionOptions(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    highway_types: Annotated[list[HighwayType], Field(alias="highwayTypes", max_length=32)]
+    include_transit: Annotated[bool, Field(alias="includeTransit")]
+
+
+class Source(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    attribution: Annotated[str, Field(max_length=500, min_length=1)]
+    extract_date: Annotated[
+        str,
+        Field(
+            alias="extractDate",
+            max_length=32,
+            min_length=1,
+            pattern="^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+        ),
+    ]
+    license: Literal["ODbL-1.0"]
+    provider: Annotated[str, Field(max_length=120, min_length=1)]
+
+
+class NetworkRevisionManifest(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    area_id: Annotated[str, Field(alias="areaId", pattern="^area-[a-z0-9][a-z0-9-]{0,47}$")]
+    artifacts: Annotated[list[Artifact], Field(max_length=32)]
+    bbox_wgs84: Annotated[tuple[float, float, float, float], Field(alias="bboxWgs84")]
+    buffer_meters: Annotated[int, Field(alias="bufferMeters", ge=0, le=5000)]
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    edge_count: Annotated[int, Field(alias="edgeCount", ge=0, le=50000)]
+    extraction_options: Annotated[ExtractionOptions, Field(alias="extractionOptions")]
+    id_mapping_checksum: Annotated[
+        str, Field(alias="idMappingChecksum", pattern="^sha256:[0-9a-f]{64}$")
+    ]
+    id_mapping_s3_key: Annotated[str, Field(alias="idMappingS3Key", max_length=1024, min_length=1)]
+    junction_count: Annotated[int, Field(alias="junctionCount", ge=0, le=50000)]
+    netconvert_version: Annotated[
+        str, Field(alias="netconvertVersion", max_length=32, min_length=1)
+    ]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    projection: Annotated[str, Field(max_length=256, min_length=1)]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    source: Source
+
+
 class Project(ContractModel):
     model_config = ConfigDict(
         extra="forbid",

@@ -1,0 +1,34 @@
+{
+  "schemaVersion": "1.0.0",
+  "networkRevisionId": "net-0001",
+  "projectId": "prj-zona-rio",
+  "areaId": "area-zona-rio",
+  "source": {
+    "provider": "Geofabrik",
+    "extractDate": "2026-01-02",
+    "license": "ODbL-1.0",
+    "attribution": "OpenStreetMap contributors"
+  },
+  "extractionOptions": {
+    "highwayTypes": ["primary"],
+    "includeTransit": true
+  },
+  "bufferMeters": 300,
+  "projection": "+proj=utm +zone=11 +datum=WGS84",
+  "netconvertVersion": "1.20.0",
+  "edgeCount": 10,
+  "junctionCount": 8,
+  "bboxWgs84": [-117.03, 32.52, -117.01, 32.53],
+  "idMappingS3Key": "projects/prj-zona-rio/areas/area-zona-rio/revisions/net-0001/id-mapping.json",
+  "idMappingChecksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "artifacts": [
+    {
+      "role": "boundary",
+      "s3Key": "projects/prj-zona-rio/areas/area-zona-rio/revisions/net-0001/boundary.geojson",
+      "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "bytes": 2048
+    }
+  ],
+  "createdAt": "2026-01-02T03:04:05.000Z",
+  "sumoVersion": "1.20.0"
+}

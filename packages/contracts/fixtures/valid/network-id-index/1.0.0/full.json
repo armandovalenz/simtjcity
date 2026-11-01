@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "1.0.0",
+  "networkRevisionId": "net-0001",
+  "edgeIds": ["-12345#2", "e_gw_north", ":cluster_1_0"],
+  "junctionIds": ["j_centro", ":cluster_1_0"],
+  "signalizedJunctionIds": [
+    { "junctionId": "j_centro", "phaseIds": ["p0", "p1", "p2", "p3"] },
+    { "junctionId": "j_rio", "phaseIds": ["p0", "p1"] }
+  ],
+  "transitStopIds": ["stop_rio_1", "stop_rio_2"],
+  "transitRouteIds": ["route_blue", "route_green"]
+}

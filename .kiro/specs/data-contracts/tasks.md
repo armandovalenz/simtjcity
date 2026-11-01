@@ -229,7 +229,7 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - Fixtures include `deleting-true`, `deleting-false`, a project without `deleting`, `deleting-string`, `CreateProjectRequest` with `createdBy`, `role`, `status` or `deleting`, and a study area outside the service region.
     - _Requirements: 1.1, 1.8, 2.5, 9.1, 9.2, 26.12, 26.13_
 
-  - [~] 7.2 Add the `NetworkRevisionManifest`, `ArtifactEntry` and `NetworkIdIndex` Contracts
+  - [-] 7.2 Add the `NetworkRevisionManifest`, `ArtifactEntry` and `NetworkIdIndex` Contracts
     - Apply the contract-family checklist, with RF-28 (unique `artifacts[].s3Key`), `license` fixed to `ODbL-1.0`, `idMappingS3Key` and `idMappingChecksum`, and the eight artifact roles of the design.
     - _Requirements: 1.1, 3.2, 3.7, 9.3, 9.4_
 

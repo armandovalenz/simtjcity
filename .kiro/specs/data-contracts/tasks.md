@@ -134,7 +134,7 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - These tests walk whatever is registered, so they cover each family as it is added.
     - _Requirements: 1.2, 1.5, 2.7, 6.7, 16.3, 16.4, 19.3, 20.2, 20.3_
 
-  - [-] 4.6 Add the String_Length fixtures and pin Zod's counting unit (DC-21)
+  - [x] 4.6 Add the String_Length fixtures and pin Zod's counting unit (DC-21)
     - No new validator in either language. Zod 4.6.7 `$ZodCheckMinLength` / `$ZodCheckMaxLength` count code points through `util.codePointLength`, and Pydantic `min_length` / `max_length` count Python `str` code points, so both already agree with the generated JSON Schema. `_base.py` gains no length check and `generate.ts` gains no `minLength` `GEN-BOUND` guard.
     - Hand-written fixtures on `ErrorEnvelope.message`, tagged `criteria: ["20.9", "20.11"]` and `refinements: []`, with U+1F6A6 written as the `\ud83d\udea6` escape pair so the file stays ASCII: `valid/error-envelope/unversioned/message-non-bmp-at-limit.json` (499 ASCII characters plus 🚦, String_Length 500) and `invalid/error-envelope/message-non-bmp-over-limit.json` (500 ASCII characters plus 🚦, String_Length 501) with `.expected.json` `VALIDATION_ERROR`, `/message` → `TOO_LONG`.
     - TS example test pinning Zod's counting unit: a string of 300 🚦 (String_Length 300, UTF-16 length 600) is accepted by `z.string().max(500)`, and 500 ASCII characters plus 🚦 is rejected. If a Zod upgrade changes the unit, this test fails.
@@ -142,23 +142,23 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - Verify: `pnpm --filter @simtj/contracts build` leaves the bound fixtures unchanged, and the contract tests in both languages exit 0.
     - _Requirements: 20.9, 20.11; design DC-21_
 
-  - [ ] 4.7 Write property test for String_Length bounds (TypeScript)
+  - [x] 4.7 Write property test for String_Length bounds (TypeScript)
     - **Property 57: String length bounds count Unicode code points (TypeScript)**
     - **Validates: Requirements 20.9, 20.10**
     - TS, over the unpatterned string nodes with `minLength` or `maxLength` found by the schema walk over the generated JSON Schema, with each field's bound fixture seed and `s` built from ASCII, other BMP, non-BMP characters and lone surrogates, String_Length concentrated on `bound - 2` to `bound + 2`, including strings whose UTF-16 length is over the bound while their code point count is within it. Reference predicate `[...s].length`. On reject, the only field error is at the field's pointer with `TOO_SHORT` or `TOO_LONG`.
 
-  - [ ] 4.8 Write property test for String_Length bounds (Python)
+  - [-] 4.8 Write property test for String_Length bounds (Python)
     - **Property 58: String length bounds count Unicode code points (Python)**
     - **Validates: Requirements 20.9, 20.10**
-    - Python, over the same field set read from the committed `schema/`, with Hypothesis drawing the field and the string under the rules of Property 57. Reference predicate `len(s)`, which counts a lone surrogate as 1. The test reads only committed files, never TS source.
+    - Python, over the same field set read from the committed `schema/`, with Hypothesis drawing the field and the string under the rules of Property 57. Reference predicate: accept exactly when `s` contains no surrogate code point (U+D800 to U+DFFF, which in a Python `str` is always unpaired, because `load_json` joins an escaped pair into one code point) and `min ≤ len(s) ≤ max`. A string with an unpaired surrogate is rejected with only `INVALID_TYPE` at the field's pointer, at any length (20.12, DC-24); any other reject has only `TOO_SHORT` or `TOO_LONG` there. The test reads only committed files, never TS source.
 
-  - [ ] 4.9 Record DC-22 in code and add the missing tuple regression tests
+  - [x] 4.9 Record DC-22 in code and add the missing tuple regression tests
     - Check that the `ContractModel` docstring states why the list-to-tuple `mode="before"` validator exists (strict Pydantic rejects a JSON list for `tuple[...]`; only the container changes; a wrong length or shape passes through unchanged), and that the `[tool.datamodel-codegen]` comments in `python/pyproject.toml` give the reason for `collapse-root-models`, `use-type-alias`, `use-missing-sentinel` with `target-pydantic-version = "2.14"`, `formatters = ["builtin"]` and `skip-root-model` against the pinned 0.87.0. Add whatever is missing.
     - Check that `generate.ts` fails when a discriminated union in the bundle comes out without `Field(discriminator=…)` (R-02), with a unit test.
     - Add any regression test not yet present: a `Position`-like `tuple` field accepted from a JSON list through `parse_contract`, a list of the wrong length rejected with Pydantic's usual error at the field's path, a `list` field left as a list, and an explicit `null` for an optional field rejected at that field.
     - _Requirements: 16.4, 16.5; design DC-22, R-02_
 
-  - [ ] 4.10 Implement bound fixture recipes (DC-23)
+  - [x] 4.10 Implement bound fixture recipes (DC-23)
     - `tools/bound-fixtures.ts`: the tooling constant `MAX_COMMITTED_FIXTURE_BYTES = 262144`, not a Contract_Constant, so it is not in `BOUNDS`, `constants.py` or `py/constants.json`. When a serialized bound fixture exceeds it, write `bound-<CONSTANT>.recipe.json` (`recipeVersion`, `contract`, inline `seed`, `pointer`, `bound`, `growth`, `targetSize`, `sha256` over `canonicalJson` of the materialized document) and the usual `.expected.json` in place of `bound-<CONSTANT>.json`. Run the single-defect check on the materialized document.
     - Growth rule registry in `src/tools/growth-rules.ts` and `simtj_contracts/fixtures.py`: `pad-ascii`, `repeat-last-item`, `distinct-ids` (`params.idPointer`, ID `<prefix><n>` with `n` the zero-padded item index) and `append-frames` (`params.stepSeconds`, last frame copied with its time increased). Materialization is pure: no random source, clock or file other than the recipe.
     - Both fixture runners treat a recipe as one invalid fixture: materialize it, check its SHA-256, then run the normal invalid assertions, without writing the document to disk. The 20.5 coverage test counts a recipe as the bound fixture of its constant. `check:generated` group 2 compares `bound-*.recipe.json` like `bound-*.json`.
@@ -166,6 +166,16 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - Unit tests in both languages, on a test-local large Contract because `TrajectoryChunk` is not registered until task 10.3: a fixture over the limit becomes a recipe and one under it stays a document; each growth rule gives the same canonical bytes in both languages on a small `targetSize`; a recipe with one changed seed value fails with `RECIPE-HASH`; an unknown rule fails with `GEN-RECIPE` in TS and `RECIPE-RULE` in Python; a rule that adds a second defect fails with `GEN-RECIPE … extra defect`.
     - Verify: `pnpm --filter @simtj/contracts build` produces no recipe for the current registry, and `check:generated` exits 0.
     - _Requirements: 17.2, 17.3, 20.5; design DC-23_
+
+  - [ ] 4.12 Reject non-well-formed strings in both languages and collapse short-tuple errors (DC-24, DC-22)
+    - TS: add a shared `wellFormed()` wrapper in `src/primitives/` that applies `String.prototype.isWellFormed()` to a string schema as its first check, aborting on failure so it is the only issue for that value, with a fixed message template that never echoes the input. Apply it to every string primitive: `boundedString`, every `ID_PATTERNS` schema, `VersionIdSchema`, `SumoIdSchema`, `CandidateIdSchema`, `UuidSchema`, `IdempotencyKeySchema`, `UtcTimestampSchema`, `Sha256ChecksumSchema`, `Email`, the JSON pointer and S3 key strings, the `schemaVersionField` string and any other `z.string()` the registry reaches. Extend the schema-walk test (4.5) or add a unit test that fails when a registered string node is built without the wrapper. In `errors/adapter.ts` map the failure to `INVALID_TYPE` at the field's pointer, and nothing else at that path.
+    - Python: add a `@model_validator(mode="before")` to `ContractModel` that walks the raw input of each string-typed field (including list items, tuple items and dict values, but not into nested models, which run their own validator), collects every value containing a surrogate code point, and raises them together as `PydanticCustomError("string_not_well_formed", …)` at each value's `loc`. Map both `string_not_well_formed` and pydantic's own `string_unicode` to `INVALID_TYPE` in `to_contract_issues`. Before relying on `string_unicode` for any field, check every string kind the generated models contain (length-bounded, pattern-constrained, `Literal`/enum, discriminator tag, dict key, nullable and optional) against the pinned Pydantic and record which ones need the before-validator; where both could fire, the result is still one `INVALID_TYPE` at the path, never a second `TOO_LONG`, `TOO_SHORT`, `INVALID_FORMAT` or `INVALID_ENUM` issue. Document the reason in the `ContractModel` docstring.
+    - Fixture: `invalid/error-envelope/message-lone-surrogate.json`, a `message` within `MAX_MESSAGE_LENGTH` holding a lone `\ud83d` escape so the file stays ASCII, with `.expected.json` `VALIDATION_ERROR`, `/message` → `INVALID_TYPE`, tagged `criteria: ["20.12"]` and `refinements: []`. Exclude non-well-formed strings from the parity corpora and Hypothesis strategies outside Property 58, because `rfc8785` and `canonicalize` cannot serialize them.
+    - Python adapter (DC-22): when Pydantic reports `missing` at integer indices under a field whose annotation is a `tuple[...]`, collapse those issues into one `TOO_FEW_ITEMS` at the tuple's path, matching Zod's single `too_small` issue. A tuple that is too long keeps `TOO_MANY_ITEMS` at the tuple's path.
+    - Regression tests in both languages: a one-element `Position` gives exactly one `TOO_FEW_ITEMS` at the position's pointer, an empty `Position` the same, a three-element `Position` gives `TOO_MANY_ITEMS`, and a lone surrogate in an ID, a timestamp, a checksum, an enum field and a bounded free-text field each give only `INVALID_TYPE` at that field, including when the string is also over its length bound. Update the 4.9 wrong-length tuple test to expect `TOO_FEW_ITEMS`.
+    - Update the Property 57 test (4.7) and the Property 58 test (4.8) to the predicate of DC-24: accept exactly when the string is a Well_Formed_String and `min ≤ String_Length ≤ max`; reject a non-well-formed string with only `INVALID_TYPE` at the field's pointer, at any length. In TS the well-formedness test is `s.isWellFormed()` and String_Length is `[...s].length`; in Python it is "no code point in U+D800 to U+DFFF" and `len(s)`. Both generators keep drawing lone surrogates. Make both properties pass.
+    - Verify: `pnpm --filter @simtj/contracts build` leaves the bound fixtures unchanged, and `pnpm --filter @simtj/contracts test`, `uv run pytest packages/contracts/python`, `pnpm --filter @simtj/contracts typecheck` and `pnpm --filter @simtj/contracts lint` exit 0.
+    - _Requirements: 20.10, 20.12; design DC-22, DC-24_
 
   - [ ] 4.11 Checkpoint: String_Length, DC-22 and recipes
     - Run `pnpm --filter @simtj/contracts build` twice (then `git status --porcelain` is empty), `pnpm --filter @simtj/contracts check:generated`, `pnpm --filter @simtj/contracts test`, `uv run pytest packages/contracts/python`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `uv run ruff check .` and `uv run ruff format --check .`. Ensure all pass, and ask the user if questions arise.
@@ -629,7 +639,7 @@ No task starts a watch process or a dev server. Every test command is single-sho
 - No task is marked optional. `testing.md` forbids optional property tests, and the unit, size and coverage tests are the acceptance evidence for the non-`FOR ALL` criteria and the `testing.md` "three tests per requirement" rule.
 - Property language follows each property's title and the design's language list. The design's list of Python properties omits Property 2, whose title says "(Python)", so task 16.5 implements it in Python. Properties 4 and 52 read Python-written artifacts and run in TypeScript.
 - Python property tests that draw from TS-written corpora (Properties 2, 12, 36, 38) sit in task 16 because they need the committed parity artifacts. Python properties with their own Hypothesis strategies (44, 48, 50, 54, 56, 58) sit next to their family.
-- Tasks 4.6 to 4.11 were added during implementation, after tasks 1 to 5, for A-27 and user decisions 1A, 2Y and 3A (DC-21 to DC-23, Properties 57 and 58). They extend group 4 rather than add a new group, so the numbering of tasks 5 onward is unchanged. Properties 57 and 58 walk whatever is registered, so they cover each family as it is added.
+- Tasks 4.6 to 4.11 were added during implementation, after tasks 1 to 5, for A-27 and user decisions 1A, 2Y and 3A (DC-21 to DC-23, Properties 57 and 58). They extend group 4 rather than add a new group, so the numbering of tasks 5 onward is unchanged. Task 4.12 was added later for DC-24 (Well_Formed_String, 20.12) and the DC-22 short-tuple rule. It sits before checkpoint 4.11 in file order and in the dependency graph, so its number does not reflect its order. Properties 57 and 58 walk whatever is registered, so they cover each family as it is added.
 - Tasks 1.1, 1.3 and 17.3 change shared files (root workspace manifests, `.kiro/steering/**`). They need `infra-agent` agreement for the root manifests and the serialized-merge check for steering. The whole spec is one contracts PR with no feature code; dependent specs rebase after it merges.
 - Cross-spec gaps listed in the design stay out of this PR. Each needs its own contract-change PR.
 
@@ -654,45 +664,46 @@ No task starts a watch process or a dev server. Every test command is single-sho
     { "id": 13, "tasks": ["4.4", "4.5"] },
     { "id": 14, "tasks": ["4.6"] },
     { "id": 15, "tasks": ["4.7", "4.8", "4.9", "4.10"] },
-    { "id": 16, "tasks": ["4.11"] },
-    { "id": 17, "tasks": ["6.1"] },
-    { "id": 18, "tasks": ["6.2"] },
-    { "id": 19, "tasks": ["6.3", "6.4", "6.5", "6.6", "6.7", "6.8"] },
-    { "id": 20, "tasks": ["7.1"] },
-    { "id": 21, "tasks": ["7.2"] },
-    { "id": 22, "tasks": ["7.3", "7.4"] },
-    { "id": 23, "tasks": ["8.1"] },
-    { "id": 24, "tasks": ["8.2"] },
-    { "id": 25, "tasks": ["8.3"] },
-    { "id": 26, "tasks": ["8.4"] },
-    { "id": 27, "tasks": ["8.5", "8.6", "8.7"] },
-    { "id": 28, "tasks": ["9.1"] },
-    { "id": 29, "tasks": ["9.2"] },
-    { "id": 30, "tasks": ["9.3"] },
-    { "id": 31, "tasks": ["9.4", "9.5", "9.6", "9.7", "9.8", "9.9", "9.10"] },
-    { "id": 32, "tasks": ["10.1"] },
-    { "id": 33, "tasks": ["10.2"] },
-    { "id": 34, "tasks": ["10.3"] },
-    { "id": 35, "tasks": ["10.4", "10.5", "10.6", "10.7", "10.8", "10.9", "10.10"] },
-    { "id": 36, "tasks": ["11.1"] },
-    { "id": 37, "tasks": ["11.2"] },
-    { "id": 38, "tasks": ["11.3"] },
-    { "id": 39, "tasks": ["11.4", "11.5", "11.6", "11.7", "11.8", "11.9", "11.10", "11.11", "11.12"] },
-    { "id": 40, "tasks": ["12.1"] },
-    { "id": 41, "tasks": ["12.2"] },
-    { "id": 42, "tasks": ["12.3", "12.4", "12.5", "12.6", "12.7", "12.8", "12.9", "12.10"] },
-    { "id": 43, "tasks": ["13.1"] },
-    { "id": 44, "tasks": ["13.2"] },
-    { "id": 45, "tasks": ["13.3", "13.4", "13.5", "13.6", "13.7", "13.8"] },
-    { "id": 46, "tasks": ["14.1", "14.2"] },
-    { "id": 47, "tasks": ["16.1"] },
-    { "id": 48, "tasks": ["16.2"] },
-    { "id": 49, "tasks": ["16.3"] },
-    { "id": 50, "tasks": ["16.4", "16.5", "16.6", "16.7", "16.8", "16.9", "16.10", "16.11", "16.12", "16.13", "16.14", "16.15", "16.16", "16.17", "16.18"] },
-    { "id": 51, "tasks": ["17.1", "17.2", "17.3", "17.4"] },
-    { "id": 52, "tasks": ["18.1"] },
-    { "id": 53, "tasks": ["18.2"] },
-    { "id": 54, "tasks": ["18.3"] }
+    { "id": 16, "tasks": ["4.12"] },
+    { "id": 17, "tasks": ["4.11"] },
+    { "id": 18, "tasks": ["6.1"] },
+    { "id": 19, "tasks": ["6.2"] },
+    { "id": 20, "tasks": ["6.3", "6.4", "6.5", "6.6", "6.7", "6.8"] },
+    { "id": 21, "tasks": ["7.1"] },
+    { "id": 22, "tasks": ["7.2"] },
+    { "id": 23, "tasks": ["7.3", "7.4"] },
+    { "id": 24, "tasks": ["8.1"] },
+    { "id": 25, "tasks": ["8.2"] },
+    { "id": 26, "tasks": ["8.3"] },
+    { "id": 27, "tasks": ["8.4"] },
+    { "id": 28, "tasks": ["8.5", "8.6", "8.7"] },
+    { "id": 29, "tasks": ["9.1"] },
+    { "id": 30, "tasks": ["9.2"] },
+    { "id": 31, "tasks": ["9.3"] },
+    { "id": 32, "tasks": ["9.4", "9.5", "9.6", "9.7", "9.8", "9.9", "9.10"] },
+    { "id": 33, "tasks": ["10.1"] },
+    { "id": 34, "tasks": ["10.2"] },
+    { "id": 35, "tasks": ["10.3"] },
+    { "id": 36, "tasks": ["10.4", "10.5", "10.6", "10.7", "10.8", "10.9", "10.10"] },
+    { "id": 37, "tasks": ["11.1"] },
+    { "id": 38, "tasks": ["11.2"] },
+    { "id": 39, "tasks": ["11.3"] },
+    { "id": 40, "tasks": ["11.4", "11.5", "11.6", "11.7", "11.8", "11.9", "11.10", "11.11", "11.12"] },
+    { "id": 41, "tasks": ["12.1"] },
+    { "id": 42, "tasks": ["12.2"] },
+    { "id": 43, "tasks": ["12.3", "12.4", "12.5", "12.6", "12.7", "12.8", "12.9", "12.10"] },
+    { "id": 44, "tasks": ["13.1"] },
+    { "id": 45, "tasks": ["13.2"] },
+    { "id": 46, "tasks": ["13.3", "13.4", "13.5", "13.6", "13.7", "13.8"] },
+    { "id": 47, "tasks": ["14.1", "14.2"] },
+    { "id": 48, "tasks": ["16.1"] },
+    { "id": 49, "tasks": ["16.2"] },
+    { "id": 50, "tasks": ["16.3"] },
+    { "id": 51, "tasks": ["16.4", "16.5", "16.6", "16.7", "16.8", "16.9", "16.10", "16.11", "16.12", "16.13", "16.14", "16.15", "16.16", "16.17", "16.18"] },
+    { "id": 52, "tasks": ["17.1", "17.2", "17.3", "17.4"] },
+    { "id": 53, "tasks": ["18.1"] },
+    { "id": 54, "tasks": ["18.2"] },
+    { "id": 55, "tasks": ["18.3"] }
   ]
 }
 ```

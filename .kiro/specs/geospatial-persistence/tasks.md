@@ -1,5 +1,11 @@
 # Implementation Plan: geospatial-persistence
 
+> **Owner:** `geo-agent` — this spec's owned paths are in `.kiro/steering/structure.md`.
+> Run these tasks as `geo-agent` (agent picker), or let `simtj-orchestrator` dispatch them.
+> An agent whose owned paths differ must delegate to the owner, not edit across the
+> boundary. Cross-owner needs go through the "Requests to other owners" flow, and any
+> `packages/contracts` change merges first as its own PR. (See `agent-coordination.md`.)
+
 ## Overview
 
 `geospatial-persistence` is built in three parts fixed by `design.md`: the browser-safe TypeScript package `@simtj/geospatial`, the Python uv member `simtj_geoprep` (`packages/geospatial/prep/`, GP-1) that runs the real netconvert, and the TypeScript Lambdas of `@simtj/api` (`services/api/`). Tasks run in dependency order, and each task leaves its workspace in a state where its "Verify" commands exit 0:

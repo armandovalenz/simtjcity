@@ -1,5 +1,11 @@
 # Implementation Plan: repo-scaffold
 
+> **Owner:** `infra-agent` — this spec's owned paths are in `.kiro/steering/structure.md`.
+> Run these tasks as `infra-agent` (agent picker), or let `simtj-orchestrator` dispatch them.
+> An agent whose owned paths differ must delegate to the owner, not edit across the
+> boundary. Cross-owner needs go through the "Requests to other owners" flow, and any
+> `packages/contracts` change merges first as its own PR. (See `agent-coordination.md`.)
+
 ## Overview
 
 The scaffold is built in TypeScript (Node 24 ESM, `.mjs` check scripts) and Python 3.12, as fixed by `design.md`. Tasks run in dependency order. Each task leaves the repository in a state where the commands named in its "Verify" line run and exit 0:

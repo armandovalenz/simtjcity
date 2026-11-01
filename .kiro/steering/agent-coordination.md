@@ -75,3 +75,30 @@ execution when marking full acceptance.
 > remaining blockers and a PR. Do not claim cloud tests ran if they did not.
 
 Wave order and exit gates are in `docs/AIDLC_SPEC_MAP.md`.
+
+## Running tasks with the right agent
+
+Kiro does not auto-route a task to its owning agent. Routing is either manual
+(you pick the agent in the picker) or via sub-agent delegation (an agent with the
+`subagent` tool delegates, and Kiro picks the specialist by its `description`).
+This repo operationalizes the ownership table three ways:
+
+1. **Owner banner in every `tasks.md`.** Each spec's `tasks.md` opens with an
+   `> **Owner:**` banner naming the owning agent. It is generated from this
+   table and `structure.md` by `scripts/add-task-owner-banner.py` (idempotent;
+   re-run it if ownership changes). The banner is per spec, not per task — the
+   per-task constraints are the checklist and the task-prompt template above.
+2. **`simtj-orchestrator` agent.** A dispatch-only agent (`.kiro/agents/
+   simtj-orchestrator.md`) that reads a task, finds the owner in `structure.md`,
+   and delegates to that specialist by name. Use it for multi-area requests or
+   when you want the table enforced automatically. It cannot write files itself.
+3. **The `enforce-agent-ownership` hook.** A `UserPromptSubmit` reminder that
+   nudges whichever agent is active to check ownership and delegate before
+   editing across a boundary. A reminder, not a hard gate.
+
+**Recommended flow.** For a single spec task, switch the picker to the banner's
+owner and use the task-prompt template. For work that spans owners, drive it
+through `simtj-orchestrator`, which splits per owner, sequences contracts first,
+and serializes shared-file paths. Spec execution via `/spec run` still runs under
+the built-in Spec agent — the banner makes the intended owner visible there, but
+Kiro will not switch agents on its own, so honor it manually or delegate.

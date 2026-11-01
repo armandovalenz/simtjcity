@@ -1,5 +1,11 @@
 # Implementation Plan: ai-evaluation-agent
 
+> **Owner:** `evaluation-agent` — this spec's owned paths are in `.kiro/steering/structure.md`.
+> Run these tasks as `evaluation-agent` (agent picker), or let `simtj-orchestrator` dispatch them.
+> An agent whose owned paths differ must delegate to the owner, not edit across the
+> boundary. Cross-owner needs go through the "Requests to other owners" flow, and any
+> `packages/contracts` change merges first as its own PR. (See `agent-coordination.md`.)
+
 ## Overview
 
 `ai-evaluation-agent` delivers `simtj_evaluation_agent`, the Python 3.12 uv member `services/agents/evaluation` (distribution `simtj-evaluation-agent`), as fixed by `design.md`. It contains the Evaluation_API and Evaluation_Worker Lambdas, the Strands Evaluation_Agent on AgentCore Runtime, the Output_Guard and the Recorded_Model Eval_Dataset suite. Tasks run in dependency order. Each task leaves the package in a state where its "Verify" commands exit 0:

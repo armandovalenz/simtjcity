@@ -261,7 +261,7 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - Apply the contract-family checklist. `DemandBuild` with RF-22, RF-15 on `failure` and the optional `failure.details` (DC-10). `DemandRevisionManifest` with `synthetic: true`, `dataLabel: "SYNTHETIC_DEMAND"`, `assumptions`, `routability`, `provenance`, the `PerClassCounts` strict object, RF-25 and RF-28.
     - _Requirements: 1.1, 9.5, 9.6, 24.25, 24.26, 24.27, 24.28, 24.33, 24.34, 24.35, 24.36, 24.37, 24.38, 24.39, 24.40_
 
-  - [-] 8.4 Add the shared demand draft fixtures
+  - [x] 8.4 Add the shared demand draft fixtures
     - `fixtures/demand-drafts/<case>/request.json`, `zone-set.json`, `expected.json` for every case in the design table, with the fixed builder-layer paths.
     - `od-bus` builder layer is top-level `OD_BUS_NOT_ALLOWED` with field code `OD_BUS_NOT_ALLOWED` at `/odMatrix/0/vehicleClass` (schema layer unchanged); add `od-bus-mixed` (bus cell plus a negative `vehiclesPerHour`, `VALIDATION_ERROR` with both field errors at both layers) and `slice-not-minute-aligned` (schema accepted, builder `VALIDATION_ERROR` at `/timeProfile`).
     - `DEMAND_DRAFT_FIXTURES_DIR` in `demand/fixtures-path.ts` and in Python `fixtures.py`.

@@ -1,5 +1,11 @@
 # Implementation Plan: synthetic-demand
 
+> **Owner:** `geo-agent` — this spec's owned paths are in `.kiro/steering/structure.md`.
+> Run these tasks as `geo-agent` (agent picker), or let `simtj-orchestrator` dispatch them.
+> An agent whose owned paths differ must delegate to the owner, not edit across the
+> boundary. Cross-owner needs go through the "Requests to other owners" flow, and any
+> `packages/contracts` change merges first as its own PR. (See `agent-coordination.md`.)
+
 ## Overview
 
 `synthetic-demand` delivers `simtj_demand`, the Python 3.12 uv member `packages/demand` (distribution `simtj-demand`), as fixed by `design.md`. Tasks run in dependency order, and each task leaves the package in a state where its "Verify" commands exit 0:

@@ -1,5 +1,11 @@
 # Implementation Plan: infrastructure-security
 
+> **Owner:** `infra-agent` — this spec's owned paths are in `.kiro/steering/structure.md`.
+> Run these tasks as `infra-agent` (agent picker), or let `simtj-orchestrator` dispatch them.
+> An agent whose owned paths differ must delegate to the owner, not edit across the
+> boundary. Cross-owner needs go through the "Requests to other owners" flow, and any
+> `packages/contracts` change merges first as its own PR. (See `agent-coordination.md`.)
+
 ## Overview
 
 `infrastructure-security` is built in TypeScript (AWS CDK v2, Node 24 ESM, Vitest, fast-check) in `infrastructure/cdk`, with Bash and Node `.mjs` operator scripts in `scripts/` and GitHub Actions workflows in `.github/`, as fixed by `design.md`. Tasks run in dependency order, and each task leaves the package in a state where its "Verify" commands exit 0:

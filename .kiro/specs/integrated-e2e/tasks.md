@@ -1,5 +1,11 @@
 # Implementation Plan: integrated-e2e
 
+> **Owner:** `integration-owner` — this spec's owned paths are in `.kiro/steering/structure.md`.
+> Run these tasks as `integration-owner` (agent picker), or let `simtj-orchestrator` dispatch them.
+> An agent whose owned paths differ must delegate to the owner, not edit across the
+> boundary. Cross-owner needs go through the "Requests to other owners" flow, and any
+> `packages/contracts` change merges first as its own PR. (See `agent-coordination.md`.)
+
 ## Overview
 
 `integrated-e2e` is built as one private workspace package, `@simtj/e2e`, under `tests/e2e/`, with the layout of design "Package layout". It holds the E2E_Harness (Playwright), the pure helpers that decide pass or fail (Vitest and fast-check), the Local_Substitutes, the Cleanup_Script and the Trace_Generator. Tasks run in dependency order, and each task leaves the package in a state where its "Verify" commands exit 0:

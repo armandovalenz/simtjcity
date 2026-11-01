@@ -1,5 +1,11 @@
 # Implementation Plan: simulation-lifecycle
 
+> **Owner:** `simulation-agent` — this spec's owned paths are in `.kiro/steering/structure.md`.
+> Run these tasks as `simulation-agent` (agent picker), or let `simtj-orchestrator` dispatch them.
+> An agent whose owned paths differ must delegate to the owner, not edit across the
+> boundary. Cross-owner needs go through the "Requests to other owners" flow, and any
+> `packages/contracts` change merges first as its own PR. (See `agent-coordination.md`.)
+
 ## Overview
 
 `simulation-lifecycle` is built in two parts fixed by `design.md`: the TypeScript Lambdas of `@simtj/simulation` (`services/simulation/`) and the Python uv member `simtj_runner` (`containers/sumo-runner/`) that runs the real netconvert, duarouter and SUMO from the pinned `eclipse-sumo` wheel. Tasks run in dependency order, and each task leaves its workspace in a state where its "Verify" commands exit 0:

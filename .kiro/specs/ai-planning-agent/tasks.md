@@ -1,5 +1,11 @@
 # Implementation Plan: ai-planning-agent
 
+> **Owner:** `planning-agent` — this spec's owned paths are in `.kiro/steering/structure.md`.
+> Run these tasks as `planning-agent` (agent picker), or let `simtj-orchestrator` dispatch them.
+> An agent whose owned paths differ must delegate to the owner, not edit across the
+> boundary. Cross-owner needs go through the "Requests to other owners" flow, and any
+> `packages/contracts` change merges first as its own PR. (See `agent-coordination.md`.)
+
 ## Overview
 
 `ai-planning-agent` delivers `simtj_planning_agent`, the Python 3.12 uv member `services/agents/planning` (distribution `simtj-planning-agent`), as fixed by `design.md`: the Planning_API and Planning_Worker Lambdas, the Strands Planning_Agent on AgentCore Runtime, the Output_Guard and the Recorded_Model Eval_Dataset suite. Tasks run in dependency order, and each task leaves the package in a state where its "Verify" commands exit 0:

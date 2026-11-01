@@ -1,5 +1,11 @@
 # Implementation Plan: 2d-editor
 
+> **Owner:** `map-editor-agent` — this spec's owned paths are in `.kiro/steering/structure.md`.
+> Run these tasks as `map-editor-agent` (agent picker), or let `simtj-orchestrator` dispatch them.
+> An agent whose owned paths differ must delegate to the owner, not edit across the
+> boundary. Cross-owner needs go through the "Requests to other owners" flow, and any
+> `packages/contracts` change merges first as its own PR. (See `agent-coordination.md`.)
+
 ## Overview
 
 `2d-editor` builds the pure `@simtj/scenario-engine` package and the editor Feature_Module under `apps/web/src/features/editor/`, following the package layout in `design.md`. Tasks run in dependency order, and each task leaves its workspace in a state where its "Verify" commands exit 0:

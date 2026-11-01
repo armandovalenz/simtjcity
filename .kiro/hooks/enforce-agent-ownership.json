@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Enforce agent ownership on tasks",
+      "trigger": "UserPromptSubmit",
+      "action": {
+        "type": "agent",
+        "prompt": "Before implementing anything that writes code: identify which paths this task touches and look up the single owning agent in .kiro/steering/structure.md. If the owning agent is not the one currently active, delegate to it as a sub-agent (or tell the user to switch to it) rather than editing another agent's owned paths yourself. If the task crosses more than one owner, split it per owner. If it needs a packages/contracts change, that goes first as its own unit. This is a reminder to honor the ownership table, not a blocker."
+      }
+    }
+  ]
+}

@@ -1,5 +1,11 @@
 # Implementation Plan: realtime-mqtt
 
+> **Owner:** `realtime-agent` — this spec's owned paths are in `.kiro/steering/structure.md`.
+> Run these tasks as `realtime-agent` (agent picker), or let `simtj-orchestrator` dispatch them.
+> An agent whose owned paths differ must delegate to the owner, not edit across the
+> boundary. Cross-owner needs go through the "Requests to other owners" flow, and any
+> `packages/contracts` change merges first as its own PR. (See `agent-coordination.md`.)
+
 ## Overview
 
 `realtime-mqtt` is built in three parts fixed by `design.md`: the TypeScript package `@simtj/realtime` (`services/realtime/`) with the Topic_Builder, the Iot_Authorizer and the Run_Event_Publisher; the Python uv member `simtj-realtime` (`services/realtime/python/`) with the Py_Run_Event_Publisher and the Telemetry_Coalescer; and the `realtime` Feature_Module (`apps/web/src/features/realtime/`) with the headless Realtime_Controller and the Run_Status_Panel. Tasks run in dependency order, and each task leaves its workspace in a state where its "Verify" commands exit 0:

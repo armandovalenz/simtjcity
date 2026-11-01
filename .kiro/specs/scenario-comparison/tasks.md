@@ -1,5 +1,11 @@
 # Implementation Plan: scenario-comparison
 
+> **Owner:** `comparison-agent` — this spec's owned paths are in `.kiro/steering/structure.md`.
+> Run these tasks as `comparison-agent` (agent picker), or let `simtj-orchestrator` dispatch them.
+> An agent whose owned paths differ must delegate to the owner, not edit across the
+> boundary. Cross-owner needs go through the "Requests to other owners" flow, and any
+> `packages/contracts` change merges first as its own PR. (See `agent-coordination.md`.)
+
 ## Overview
 
 `scenario-comparison` is built in two parts fixed by `design.md`: the TypeScript Lambda `@simtj/comparison-service` (`services/comparison/`, one function named `comparison`) and the `comparison` Feature_Module under `apps/web/src/features/comparison/`, including the Report_Panel of Requirement 17. Tasks run in dependency order, and each task leaves its workspace in a state where its "Verify" commands exit 0:

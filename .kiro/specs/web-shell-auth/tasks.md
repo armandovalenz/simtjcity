@@ -1,5 +1,11 @@
 # Implementation Plan: web-shell-auth
 
+> **Owner:** `web-shell-agent` — this spec's owned paths are in `.kiro/steering/structure.md`.
+> Run these tasks as `web-shell-agent` (agent picker), or let `simtj-orchestrator` dispatch them.
+> An agent whose owned paths differ must delegate to the owner, not edit across the
+> boundary. Cross-owner needs go through the "Requests to other owners" flow, and any
+> `packages/contracts` change merges first as its own PR. (See `agent-coordination.md`.)
+
 ## Overview
 
 `web-shell-auth` builds the React 18 + TypeScript (strict) frame of `@simtj/web` under `apps/web/src/app/` and `apps/web/src/shared/`, following the package layout in `design.md`. Tasks run in dependency order, and each task leaves `apps/web` in a state where its "Verify" commands exit 0:

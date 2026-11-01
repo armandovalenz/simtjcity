@@ -4,12 +4,14 @@
 
 This design covers everything under `services/agents/evaluation/**`, owned by `evaluation-agent`:
 
-1. **Evaluation_API** (`evaluation-api`, Python 3.12 Lambda, `arm64`). It serves `POST /projects/{projectId}/ai/evaluation-requests` and `GET /projects/{projectId}/ai/evaluation-requests/{requestId}`. It also serves the list route `GET …/evaluation-requests?comparisonId=`, which is proposed and waits for the G-06 amendment (EA-13). It admits requests, reuses stored reports by Evaluation_Key and returns verified reports.
+1. **Evaluation_API** (`evaluation-api`, Python 3.12 Lambda, `arm64`). It serves `POST /projects/{projectId}/ai/evaluation-requests` and `GET /projects/{projectId}/ai/evaluation-requests/{requestId}`. It also serves the list route `GET …/evaluation-requests?comparisonId=` of Requirement 20 (EA-13). It admits requests, reuses stored reports by Evaluation_Key and returns verified reports.
 2. **Evaluation_Worker** (`evaluation-worker`, Python 3.12 Lambda, async). It loads the evidence as the caller, runs the Insufficient_Data_Check, invokes the runtime at most twice, runs the Output_Guard and persists the Report_Artifact.
 3. **Evaluation_Agent** (AgentCore runtime `simtj_<env>_evaluation`, ARM64 container). It is a Strands agent with exactly three read-only Evaluation_Tools and a hard tool, token and time budget.
 4. **Output_Guard** (pure Python, runs in the worker). It decides whether model output becomes an `EvaluationReport`. It overwrites server-owned fields, copies nothing numeric from the model that the comparison does not hold, and rejects instead of repairing.
 
-The product agent computes no numbers. `scenario-comparison` is the single producer of deltas, `outcome` and `betterDirection` (structure.md resolution 5, SC-2). This spec adds narrative, caveats and a recommendation around those numbers. The Report_Panel that displays the report is built by `comparison-agent` (A-01, G-06). This design states the interface the panel needs from this spec.
+The product agent computes no numbers. `scenario-comparison` is the single producer of deltas, `outcome` and `betterDirection` (structure.md resolution 5, SC-2). This spec adds narrative, caveats and a recommendation around those numbers. The Report_Panel that displays the report is built by `comparison-agent` under `scenario-comparison` Requirement 17 (A-01). This design states the interface the panel needs from this spec.
+
+**Post-design amendment (2026-10-31, commit d40750b and the Displayed_Comparison fix).** The requirements gained the report list route in Requirement 20 (A-16, resolves EA-13), `comparisonKind` and the Demand_Kind_Sentence in 18.9 and 18.10 (A-17, resolves EA-12), the contract Delta_Entry names `baseline` and `candidate` in the glossary and 3.3 (A-18), `numericDeltasSource` kept in 3.2 (A-19, resolves EA-8), the exact synthetic limitation form in 14.2 (A-20, resolves EA-7), and the Recorded_Model Volatile_Id normalization in 15.8 and 15.9 (A-21, gap G7). 16.1, 16.7, 19.5 and the glossary now place the Report_Panel beside the Displayed_Comparison, a Comparison_Table or the "Not compared" state, and A-01 is resolved by `scenario-comparison` Requirement 17. The cross-spec rulings of the same date also apply: request IDs use the contract `req-` prefix (data-contracts 27.2), every evaluation item carries `ProjectItemsPK`, every write that publishes into a project carries a `ConditionCheck` on the Project item's `deleting` flag, a deleting project is not found, and a worker whose publish is cancelled by that check deletes the one object it wrote. This design covers them in place: EA-13 and EA-22 to EA-24, the "Report list" and "Project deletion guard" subsections, and Properties 36 and 37.
 
 ### Research findings that shape the design
 
@@ -17,12 +19,13 @@ The product agent computes no numbers. `scenario-comparison` is the single produ
 |---|---|---|
 | The planning agent already settled identity delegation (PA-1), partition-key prefixes for `LeadingKeys` (PA-3), the guard's location in the worker (PA-6), the API base URL through SSM (PA-13), tracing off (PA-14), worker timeout 290 s with async retries 0 (PA-15), and raw JSON output with no structured-output repair (PA-17). | `ai-planning-agent` design, Decisions | Reused as-is, so both product agents follow one pattern. Their code is still separate (13.3, 13.4). |
 | AgentCore runtimes keep IAM SigV4 inbound auth, and custom headers named `X-Amzn-Bedrock-AgentCore-Runtime-Custom-*` can be allowlisted per runtime. | [AgentCore custom headers](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-header-allowlist.html), [AgentCore inbound/outbound auth](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-oauth.html) | The caller's access token travels in `X-Amzn-Bedrock-AgentCore-Runtime-Custom-Simtj-Access-Token`. It never goes in the payload, so 1.13 holds exactly (EA-1). |
-| `ComparisonResult` delta entries use `baseline` and `candidate` (SC-1). Each entry carries `betterDirection` and `outcome` (SC-2, CR-02). `provenance` lists every run with `scenarioId`, `scenarioVersionId`, `metricsChecksum` and all Comparability_Fields (CR-01). `limitations` holds structured `SINGLE_SEED { code, seed }` entries. `disclosures` holds `UNROUTABLE_TRIPS_DIFFER { runId, baseline: Trips, candidate: Trips }`. `comparisonKind` is `STREET_CHANGE` or `DEMAND`. | `scenario-comparison` design, SC-1, SC-2, CR-01 to CR-09 | A Finding copies `baseline`, `candidate`, `delta`, `unit` and `outcome` from its delta entry. The requirements' `baselineValue` and `candidateValue` map one to one (G-07 glossary amendment). Comparability checks against manifests use `provenance` (8.10). Structured limitations are rendered to fixed strings (EA-7). |
+| `ComparisonResult` delta entries use `baseline` and `candidate` (SC-1). Each entry carries `betterDirection` and `outcome` (SC-2, CR-02). `provenance` lists every run with `scenarioId`, `scenarioVersionId`, `metricsChecksum` and all Comparability_Fields (CR-01). `limitations` holds structured `SINGLE_SEED { code, seed }` entries. `disclosures` holds `UNROUTABLE_TRIPS_DIFFER { runId, baseline: Trips, candidate: Trips }`. `comparisonKind` is `STREET_CHANGE` or `DEMAND`. | `scenario-comparison` design, SC-1, SC-2, CR-01 to CR-09 | A Finding copies `baseline`, `candidate`, `delta`, `unit` and `outcome` from its delta entry. The requirements now use the same names (A-18). Comparability checks against manifests use `provenance` (8.10). Structured limitations are rendered to fixed strings (EA-7). |
 | `checkReportAgainstComparison(r, c)` returns `{ path, reason: 'COMPARISON_ID' \| 'COMPARABLE' \| 'FINDING_NOT_IN_COMPARISON' \| 'VALUE_MISMATCH' } \| null`. It matches by `(candidateRunId, metric)`, uses exact equality, and the first difference wins. It exists in TypeScript only. | `data-contracts` design, `ai/evaluation-report.ts` | A Python port with a parity fixture is requested (X-03). The guard compares `outcome` itself until the helper covers it. |
-| The data-contracts design removed `numericDeltasSource` ("gone, as A-07 says"). RF-13 requires `SYNTHETIC_DEMAND_LIMITATION` to be one of the `limitations` entries. | `data-contracts` design, Comparison and AI, RF-13 | Conflicts with Requirements 3.2 and 14.2. Resolved by EA-8 and EA-7, both needing confirmation. |
+| The data-contracts design removed `numericDeltasSource` ("gone, as A-07 says"). RF-13 requires `SYNTHETIC_DEMAND_LIMITATION` to be one of the `limitations` entries. | `data-contracts` design, Comparison and AI, RF-13 | Conflicted with Requirements 3.2 and 14.2. **Resolved (2026-10-31):** requirements A-19 keeps `numericDeltasSource` and `contracts-agent` restores it (EA-8); A-20 fixes the 14.2 form and RF-13 accepts an entry that starts with the constant (EA-7). |
 | The Comparison_Service rejects a non-`SUCCEEDED` run with 400 `VALIDATION_ERROR` and one field error `RUN_NOT_SUCCEEDED` per run, at the run's request path. | `scenario-comparison` design, eligibility step 3 | A-04 resolved: there is no `RUN_NOT_VERIFIED` code. A response whose field errors are all `RUN_NOT_SUCCEEDED` maps to 6.4 (EA-5). |
 | `GET /runs/{runId}/results` returns 409 for a run that is not `SUCCEEDED`. It verifies the manifest SHA-256 against `resultManifestChecksum` and returns `RunResultsView { run, manifest, urls }` with presigned `metrics.json`. The scenario version patch set is readable through `GET …/scenarios/{s}/versions/{v}/artifacts/interventions` (★ route). | `simulation-lifecycle` design, run-read; `geospatial-persistence` route table | A-05 resolved: no new endpoint is needed for `get_patch_set_diff`. |
 | IR-016 gives the evaluation runtime role S3 `GetObject` and DynamoDB `GetItem`, and gives the worker `GetObject` on `comparison`. | `infrastructure-security` permission table | Conflicts with 13.1. Evidence is read through the SimTJ APIs as the caller (EA-4), so those grants are removed (X-01). |
+| `EvaluationReportSummary` is a strict `{ requestId (req-), reportId (rep-), goal \| null, locale, createdAt }`; `EvaluationReportList` is `{ items }` with at most `MAX_EVALUATION_REPORTS_PAGE` (50) items and no cursor. Data-contracts Requirement 26 adds `Project.deleting` and `projectItemsPartitionValue(projectId)` = `PROJECTITEMS#<projectId>`. Infra A-47 adds the sparse `KEYS_ONLY` `ProjectItemsIndex` on attribute `ProjectItemsPK`; the Idempotency_Record does not carry it (geo GP-21). | `data-contracts` Requirements 26 and 27; cross-spec rulings 2026-10-31 | The list route returns that shape with no paging (EA-13). Every evaluation item builder sets `ProjectItemsPK`, and the publishing writes carry the not-deleting check (EA-22). |
 | Strands tracing can export prompt and completion text. | Strands observability docs (checked at implementation) | No OpenTelemetry export in MVP. Strands, botocore and httpx loggers run at `WARNING` (PA-14, 11.2). |
 
 ### Decisions
@@ -30,40 +33,43 @@ The product agent computes no numbers. `scenario-comparison` is the single produ
 | ID | Topic | Decision | Rejected alternative |
 |---|---|---|---|
 | EA-1 | Caller identity in tools (PA-1) | The runtime keeps IAM inbound auth. The API sends the caller's access token to the Comparison_Service. The worker receives the token in its async event and sends it in the allowlisted runtime header. The tools forward it as `Authorization: Bearer`. Every evidence read therefore passes the same authorizer and `authorize()` call as a direct user read (8.9). The token never enters the payload, the model context or a log line. | A service credential for the runtime. That lets a compromised model read any project. |
-| EA-2 | DynamoDB keys (PA-3) | Evaluation_Request `PK = EVALREQ#<requestId>`, `SK = META`. Evaluation_Key `PK = EVALKEY#<comparisonId>`, `SK = KEY#<evaluationKey>`. Idempotency_Record `IDEMP#<sub>` / `KEY#<key>` (geo shape). The distinct prefixes let IAM restrict each role with `dynamodb:LeadingKeys` (13.2). Partitioning the key item by `comparisonId` also gives the report list for one comparison (EA-13) with no new item or index. | `PROJECT#<p>` / `EVALREQ#<id>`. `LeadingKeys` covers only the partition key, so it cannot separate these items from other project items. |
+| EA-2 | DynamoDB keys (PA-3) | Evaluation_Request `PK = EVALREQ#<requestId>`, `SK = META`. Evaluation_Key `PK = EVALKEY#<comparisonId>`, `SK = KEY#<evaluationKey>`. Idempotency_Record `IDEMP#<sub>` / `KEY#<key>` (geo shape). The distinct prefixes let IAM restrict each role with `dynamodb:LeadingKeys` (13.2). The `EVALKEY#<comparisonId>` partition also holds one Report_List_Entry per `SUCCEEDED` request (`SK = LIST#…`, EA-13), so the report list for one comparison is a single-partition `Query` with no new index. | `PROJECT#<p>` / `EVALREQ#<id>`. `LeadingKeys` covers only the partition key, so it cannot separate these items from other project items. |
 | EA-3 | Where the guard runs (PA-6) | In the Evaluation_Worker. The runtime returns the raw final text, a Tool_Ledger built by tool code, usage and versions. | Guarding in the runtime would let the component that holds model output approve it. |
 | EA-4 | Evidence read path | The worker and the tools read the same four SimTJ routes with the caller's token: `GET /comparisons/{comparisonId}`, `GET /runs/{runId}`, `GET /runs/{runId}/results` plus the presigned `metrics.json`, and `GET /projects/{p}/scenarios/{s}/versions/{v}/artifacts/interventions` plus the presigned patch set. Neither the worker nor the runtime holds S3 `GetObject` or DynamoDB read grants on run or comparison data. | Direct S3 reads. They would break 13.1 for the runtime and bypass `authorize()` for the worker. |
 | EA-5 | Comparison_Service errors (1.8 vs 6.4) | A 400 `VALIDATION_ERROR` whose field errors are all `RUN_NOT_SUCCEEDED` creates an `INSUFFICIENT_DATA` request listing those runs (6.4). Any other 400 or 404 is passed through (1.8). A 5xx or a timeout returns 503 `SERVICE_UNAVAILABLE`, retryable, and writes nothing. | Passing every 400 through. Then 6.4 never happens. |
-| EA-6 | Evaluation_Key race | The worker reads `EVALKEY#…` before its first attempt. If the key is claimed, it marks its request `SUCCEEDED` with the holder's `reportId`, `resultS3Key` and `resultChecksum` and invokes nothing. If the claim fails inside the persist transaction, the worker does the same and logs `STRANDED_ARTIFACT` for its own object (7.4). One Evaluation_Key always maps to one report. | Marking the loser `FAILED`. The user would then see a failure while a valid report exists. |
-| EA-7 | Required limitation strings | (a) `f"{SYNTHETIC_DEMAND_LIMITATION} ({ids})"`, following PA-9. (b) The 14.3 seed sentence. (c) The 14.4 network sentence. (d) One 14.5 sentence per `UNROUTABLE_TRIPS_DIFFER` disclosure. When a value differs between runs, `{ids}`, `{seed}` and `{networkRevisionId}` list the distinct values in `provenance` order, joined by `", "`. A `SINGLE_SEED` comparison limitation renders to the 14.3 sentence, so 14.6 adds no second copy. **Needs confirmation, and needs RF-13 to accept an entry that starts with the constant** (X-02). | Two entries: the bare constant plus "Demand revision: …". That invents a sentence nobody approved. |
-| EA-8 | `numericDeltasSource` | Requested back in the contract as the literal `'computed-tool'`, next to `numericDeltasRef` (= `comparisonId`). `ai-agents.md` names the field, and Requirement 3.2 sets it. **Needs `contracts-agent` to reverse its A-07 removal, or a requirements amendment dropping 3.2's first half.** | Silently dropping 3.2. |
+| EA-6 | Evaluation_Key race | The worker reads `EVALKEY#…` before its first attempt. If the key is claimed, it marks its request `SUCCEEDED` with the holder's `reportId`, `resultS3Key` and `resultChecksum`, in one transaction with its own Report_List_Entry and the project not-deleting check (EA-13, EA-22), and invokes nothing. If the claim fails inside the persist transaction, the worker does the same and logs `STRANDED_ARTIFACT` for its own object (7.4). One Evaluation_Key always maps to one report; several `SUCCEEDED` requests may reference it, and each one is listed (20.1). | Marking the loser `FAILED`. The user would then see a failure while a valid report exists. |
+| EA-7 | Required limitation strings | (a) `f"{SYNTHETIC_DEMAND_LIMITATION} ({ids})"`, following PA-9. (b) The 14.3 seed sentence. (c) The 14.4 network sentence. (d) One 14.5 sentence per `UNROUTABLE_TRIPS_DIFFER` disclosure. When a value differs between runs, `{ids}`, `{seed}` and `{networkRevisionId}` list the distinct values in `provenance` order, joined by `", "`. A `SINGLE_SEED` comparison limitation renders to the 14.3 sentence, so 14.6 adds no second copy. **Resolved (2026-10-31, A-20):** 14.2 now states this form exactly, and RF-13 accepts an entry that starts with the constant. | Two entries: the bare constant plus "Demand revision: …". That invents a sentence nobody approved. |
+| EA-8 | `numericDeltasSource` | Requested back in the contract as the literal `'computed-tool'`, next to `numericDeltasRef` (= `comparisonId`). `ai-agents.md` names the field, and Requirement 3.2 sets it. **Resolved (2026-10-31, A-19):** 3.2 is unchanged and `contracts-agent` keeps the field. | Silently dropping 3.2. |
 | EA-9 | How a metric is "named" (4.4, 5.5) | The text contains the D-02 identifier exactly, for example `meanTravelTimeSeconds`, in both locales (18.6). | Localized labels. They would need a catalog in Python that matches the web catalog. |
 | EA-10 | Numbers the narrative may use | The Tool_Value_Set holds every number from tool results and the invocation context, plus the absolute value of each negative number, because the sign is expressed in words ("fell by 12.4"). Digits inside a known ID are masked before tokenizing (3.7). **Needs confirmation.** | The literal set only. Then "travel time fell by 12.4 seconds" is rejected whenever the delta is −12.4. |
 | EA-11 | Wording scope | The wording lists and the Numeric_Token rule also apply to limitation entries the model adds (14.7). Server-built entries are exempt. **Needs confirmation**, because the requirements name only `narrative`, `caveats` and `recommendation`. | Leaving model-added limitations unchecked. That opens a channel around 3.7, 5.6 and 2.6. |
-| EA-12 | `DEMAND` comparisons (scenario-comparison A-14) | The report gains `comparisonKind`, overlaid from the `ComparisonResult`. When it is `DEMAND`, the narrative must contain the Demand_Kind_Sentence. That is the Report_Locale text of the `scenario-comparison` `demandBanner` catalog entry, which says differences come from demand assumptions and not from street changes. A missing sentence is `FIXED_SENTENCE_MISSING`. **Needs a new criterion (proposed 18.9) and the contract field.** | No kind in the report. A demand-sensitivity result could then read as a street-change effect (scenario-comparison R-06). |
-| EA-13 | Finding reports for a comparison (G-06) | `GET /projects/{projectId}/ai/evaluation-requests?comparisonId=` runs `evaluation.view`, then `Query PK = EVALKEY#<comparisonId>`, and returns `EvaluationReportSummary[]` (`requestId`, `reportId`, `goal`, `locale`, `createdAt`). **Needs a requirement in this spec before implementation.** | Storing request IDs in the browser. Other members would never see existing reports, so 19.2 fails. |
+| EA-12 | `DEMAND` comparisons (scenario-comparison A-14) | The report gains `comparisonKind`, overlaid from the `ComparisonResult`. When it is `DEMAND`, the narrative must contain the Demand_Kind_Sentence, the Report_Locale text of `scenario-comparison` Requirement 16 criterion 16, which says differences come from demand assumptions and not from street changes. A missing sentence is `FIXED_SENTENCE_MISSING`. **Resolved (2026-10-31, A-17):** now 18.9 (overlay) and 18.10 (sentence); `contracts-agent` adds the field. | No kind in the report. A demand-sensitivity result could then read as a street-change effect (scenario-comparison R-06). |
+| EA-13 | Finding reports for a comparison (Requirement 20, G4) | `GET /projects/{projectId}/ai/evaluation-requests?comparisonId=` checks visibility and `evaluation.view`, validates `comparisonId`, checks the Comparison_Pointer belongs to the project, then runs one `Query PK = EVALKEY#<comparisonId>`, `begins_with(SK, 'LIST#')`, ascending, `Limit` 50, and returns `EvaluationReportList`. The worker writes one Report_List_Entry per `SUCCEEDED` request in the same transaction that sets `SUCCEEDED`, with `SK = LIST#<inverted createdAt>#<requestId>`, so key order is `createdAt` descending then `requestId` ascending (20.1). There is no cursor: `MAX_EVALUATION_REPORTS_PAGE` (50) caps the list (20.2). **Resolved (2026-10-31, A-16).** | Querying the `KEY#` items: a request that reused a holder's report (EA-6) is `SUCCEEDED` but has no key item, so 20.1 would miss it. Storing request IDs in the browser: other members would never see existing reports, so 19.2 fails. |
 | EA-14 | Retry budget | At most `MAX_ATTEMPTS = 2` attempts in total, whatever the cause (9.2, 9.3). `EVIDENCE_MISMATCH`, `COMPARISON_TOO_LARGE` and `VERSION_SKEW` are found before or outside an attempt and are not retried, because the inputs would not change. | Separate budgets per cause. That allows three attempts, which exceeds the 290 s worker timeout. |
 | EA-15 | Stuck requests (PA-11) | `effective_view` reports `FAILED` / `SERVICE_UNAVAILABLE` for `RUNNING` or `QUEUED` older than `EVALUATION_REQUEST_TIMEOUT_SECONDS`. It persists that state with a conditional update, so a late worker cannot succeed afterwards. | Reporting the state without writing it. |
 | EA-16 | Worker settings (PA-15) | Timeout 290 s, async `MaximumRetryAttempts: 0`, SQS DLQ. Idempotent through the conditional `QUEUED → RUNNING` write. | The 29 s Api_Stack cap (infra 5.10). It cannot hold one 120 s attempt. |
 | EA-17 | API base URL (PA-13) | SSM parameter `/simtj/<env>/evaluation/apiBaseUrl`, written by the Api_Stack and read once per container by the API, the worker and the runtime. | A runtime environment variable, which creates an Api ↔ Agents stack cycle. |
 | EA-18 | Output format (PA-17) | The model returns one JSON object as its final message. `extract_final_json` takes it without repair. Strands `structured_output` is not used. | A validation retry that repairs output, which `ai-agents.md` forbids. |
 | EA-19 | Version skew | `promptVersion` and `toolSetVersion` come from `versions.py`, computed from packaged files, in the API, the worker and the runtime. The worker rejects a runtime response whose versions differ from its own: `FAILED`, `INTERNAL_ERROR`, category `VERSION_SKEW`, no retry. | Trusting the runtime's values. The Evaluation_Key computed by the API would then describe a different build than the report. |
-| EA-20 | Report_Panel owner and catalog namespace | `comparison-agent` builds the panel in `apps/web/src/features/comparison/report-panel/` after `scenario-comparison` adds a requirement that adopts Requirements 16 and 19. Catalog keys use a new shell namespace `evaluation`, so `evaluation.requestNotAllowed` stays literal (19.3). **Needs `web-shell-agent` to add the namespace** (X-05). | `comparison.evaluation.*`. That breaks the key named in 19.3. |
+| EA-20 | Report_Panel owner and catalog namespace | `comparison-agent` builds the panel in `apps/web/src/features/comparison/report-panel/` under `scenario-comparison` Requirement 17, which adopts Requirements 16 and 19. Catalog keys use the shell namespace `evaluation`, so `evaluation.requestNotAllowed` stays literal (19.3). **Resolved (2026-10-31):** A-01 is answered by `scenario-comparison` Requirement 17, and the `evaluation` namespace is the ruled catalog home. | `comparison.evaluation.*`. That breaks the key named in 19.3. |
 | EA-21 | Fixed messages outside the report | The INSUFFICIENT_DATA message (6.6), the FAILED message (9.4), the `comparabilityNotes` template (2.3) and the limitation sentences stay `en-US` in every Report_Locale until es-MX text is approved (A-14). | Machine translation. Nobody would have approved the text. |
+| EA-22 | Project-owned items and project deletion (geo X-16 to X-19, synthetic-demand X-11) | The Evaluation_Request, Evaluation_Key and Report_List_Entry builders set `ProjectItemsPK = projectItemsPartitionValue(projectId)`; the Idempotency_Record does not (geo GP-21). The admission transaction (both the `QUEUED` and the 6.4 `INSUFFICIENT_DATA` form) and the worker's two publishing transactions (persist, EA-6 reuse) each add a `ConditionCheck` on `PROJECT#<projectId>` / `META` with `attribute_exists(PK) AND (attribute_not_exists(deleting) OR deleting <> :true)`. A Project item with `deleting = true` counts as missing in `decide_access`, so all three routes return the shared 404. Status-only writes (`RUNNING`, `FAILED`, worker `INSUFFICIENT_DATA`) carry no check, because they publish nothing new and the Project_Deletion_Worker reaches the item through `ProjectItemsIndex`. When the persist transaction is cancelled by the project check, the worker deletes the `report.json` it wrote (that key only), logs outcome `PROJECT_DELETING`, and leaves the request status alone. This needs `s3:DeleteObject` on `projects/*/ai/evaluations/*/report.json` only. | Checking at admission only. A worker that finishes during deletion would publish a key and a list entry into a project being removed, and leave an object behind the deletion listing. |
+| EA-23 | Recorded_Model hash (G7, 15.8, 15.9) | Same rule as `ai-planning-agent` PA-21, reimplemented in this package (13.4): `normalize_volatile_ids` escapes literal `\` and `<`, then replaces each Volatile_Id with `<kind:n>`, numbered by first occurrence per kind. Kinds are run, comparison, report, request (`req-`) and proposal IDs by their contract patterns, `correlationId` as a UUID, and the untrusted-block nonce. The recording key is `sha256(normalize_volatile_ids(canonical_json({system, tools, messages})))`. | Hashing raw text, which breaks every recording when a test generates new IDs. |
+| EA-24 | Request ID format | `requestId = 'req-' + lowercase ULID`, the contract pattern of data-contracts 19.1 and 27.2. No `evreq-` pattern is requested. Planning and evaluation requests share the prefix but live under different partition prefixes (`EVALREQ#`), so they never collide in storage or IAM. | A separate `evreq-` prefix, which `EvaluationReportSummary.requestId` would reject. |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  panel["features/comparison/report-panel<br/>(comparison-agent, A-01)"] -->|"POST / GET evaluation-requests<br/>Bearer access token"| apigw["HTTP API<br/>Cognito JWT authorizer"]
+  panel["features/comparison/report-panel<br/>(comparison-agent, A-01)"] -->|"POST / GET / list evaluation-requests<br/>Bearer access token"| apigw["HTTP API<br/>Cognito JWT authorizer"]
   apigw --> api["evaluation-api<br/>(Evaluation_API)"]
-  api -->|"GetItem / TransactWriteItems / Query"| ddb[("Projects_Table<br/>EVALREQ#, EVALKEY#, IDEMP#,<br/>PROJECT# (read), COMPARISON# (read)")]
+  api -->|"GetItem / TransactWriteItems / Query"| ddb[("Projects_Table<br/>EVALREQ#, EVALKEY# (KEY#, LIST#), IDEMP#,<br/>PROJECT# (read, ConditionCheck), COMPARISON# (read)")]
   api -->|"GetObject …/evaluations/*/report.json"| s3[("Artifact_Bucket")]
   api -->|"POST /comparisons (caller token)"| apigw
   api -.->|"lambda Invoke (Event)<br/>{requestId, projectId, accessToken}"| worker["evaluation-worker<br/>(Insufficient_Data_Check + Output_Guard)"]
   worker -->|"GET comparison, runs, results,<br/>patch sets (caller token)"| apigw
-  worker -->|"UpdateItem EVALREQ#<br/>GetItem / PutItem EVALKEY#"| ddb
-  worker -->|"PutObject report.json (If-None-Match: *)"| s3
+  worker -->|"UpdateItem EVALREQ#<br/>GetItem / PutItem EVALKEY#<br/>ConditionCheck PROJECT#"| ddb
+  worker -->|"PutObject report.json (If-None-Match: *)<br/>DeleteObject own key (EA-22 only)"| s3
   worker -->|"InvokeAgentRuntime (SigV4)<br/>6-field payload + token header"| rt["AgentCore runtime<br/>simtj_env_evaluation"]
   rt -->|"Converse"| bedrock["Bedrock<br/>Claude Sonnet (bedrockModelArns)"]
   rt -->|"3 read tools, Bearer = caller token"| apigw
@@ -73,7 +79,7 @@ flowchart LR
   rt -->|"HTTPS GET presigned URL"| s3
 ```
 
-The runtime holds no S3 or DynamoDB permission (13.1). Only `evaluation-worker` can invoke it (infra `AGENTCORE_INVOKERS` lint, 1.12). The planning runtime and its code are unreachable from here (13.3).
+The runtime `simtj_<env>_evaluation` holds no S3 or DynamoDB permission (13.1). Only `evaluation-worker` can invoke it (infra `AGENTCORE_INVOKERS` lint, 1.12). The planning runtime and its code are unreachable from here (13.3).
 
 ### Request lifecycle
 
@@ -101,7 +107,7 @@ sequenceDiagram
     A->>D: Put IDEMP (200 body)
     A-->>U: 200 {requestId, status: SUCCEEDED}
   else
-    A->>D: TransactWrite [EVALREQ QUEUED, IDEMP COMPLETED]
+    A->>D: TransactWrite [EVALREQ QUEUED, IDEMP COMPLETED, ConditionCheck PROJECT not deleting]
     A-)W: Invoke(Event)
     A-->>U: 202 {requestId, status: QUEUED, correlationId}
   end
@@ -117,10 +123,16 @@ sequenceDiagram
   end
   alt accepted
     W->>S: PutObject report.json (If-None-Match: *)
-    W->>D: TransactWrite [EVALREQ RUNNING→SUCCEEDED, Put EVALKEY attribute_not_exists]
+    W->>D: TransactWrite [EVALREQ RUNNING→SUCCEEDED, Put EVALKEY KEY# attribute_not_exists, Put LIST#, ConditionCheck PROJECT not deleting]
+    opt cancelled by the project check (EA-22)
+      W->>S: DeleteObject own report.json
+    end
   else
     W->>D: Update EVALREQ → FAILED or INSUFFICIENT_DATA
   end
+  U->>A: GET …/evaluation-requests?comparisonId= (on render)
+  A->>D: Query EVALKEY#cmp, begins_with(SK, LIST#), Limit 50
+  A-->>U: 200 EvaluationReportList
   U->>A: GET …/evaluation-requests/{requestId} (poll every 2 s)
   A->>S: Get report.json, verify SHA-256 + Contract (SUCCEEDED only)
   A-->>U: 200 EvaluationRequestView
@@ -165,9 +177,10 @@ services/agents/evaluation/
     ├── access.py                  caller_role, decide_access
     ├── logging.py                 closed-field JSON logger
     ├── evidence.py                EvidenceReader (SimTJ API reads as the caller; used by worker and tools)
-    ├── api/                       handler.py, admission.py, comparison_client.py, evaluation_key.py, view.py, idempotency.py, store.py
+    ├── items.py                   item builders (EVALREQ, EVALKEY KEY#, LIST#) with ProjectItemsPK; project_not_deleting_check (EA-22)
+    ├── api/                       handler.py, admission.py, comparison_client.py, evaluation_key.py, view.py, report_list.py, idempotency.py, store.py
     ├── worker/                    handler.py, insufficient.py (Insufficient_Data_Check), consistency.py, context.py, invoke.py, policy.py, persist.py
-    ├── agent/                     app.py, prompts/system.v1.md, budget.py, untrusted.py, recorded_model.py
+    ├── agent/                     app.py, prompts/system.v1.md, budget.py, untrusted.py, recorded_model.py, volatile_ids.py
     ├── tools/                     toolset.py, specs.py, shaping.py, caps.py, ledger.py
     ├── guard/                     guard.py, overlay.py, findings.py, numeric.py, wording.py, sentences.py (Fixed_Sentence_Catalog), limitations.py
     └── evals/                     test_recorded_eval.py, test_live_eval.py
@@ -221,7 +234,7 @@ def decide_access(role: Role | None, permission: Permission, is_project_member: 
 def not_found_envelope(correlation_id: str) -> ErrorEnvelope: ...   # one body for every 404 (1.5, 17.7)
 ```
 
-`decide_access` calls `simtj_contracts.authz.authorize(role=…, permission=…, is_project_member=…, is_run_creator=False)` and maps the reason with `AUTHZ_REASON_ERROR_CODE`. A null role gives 403 (17.6). A non-visible or missing project gives 404 (17.7). An Admin on a project whose `PROJECT#<p>/META` item is missing also gets 404. `is_project_member` is read from `PROJECT#<p>/MEMBER#<sub>` for every non-Admin request. `createdBy` is never an input (17.8). Permissions used: `evaluation.request` for `POST`, `comparison.create` in addition for the pair form (17.3), and `evaluation.view` for both `GET` routes (17.4). Under the D-06 matrix, Scenario Runner and 3D Player hold `evaluation.view` but not `evaluation.request` (A-12).
+`decide_access` calls `simtj_contracts.authz.authorize(role=…, permission=…, is_project_member=…, is_run_creator=False)` and maps the reason with `AUTHZ_REASON_ERROR_CODE`. A null role gives 403 (17.6). A non-visible or missing project gives 404 (17.7). An Admin on a project whose `PROJECT#<p>/META` item is missing, or has `deleting = true`, also gets 404 (EA-22): `project_exists` is false for a deleting project. `is_project_member` is read from `PROJECT#<p>/MEMBER#<sub>` for every non-Admin request. `createdBy` is never an input (17.8). Permissions used: `evaluation.request` for `POST`, `comparison.create` in addition for the pair form (17.3), and `evaluation.view` for all three `GET` routes, including the list route (17.4, 20.1, 20.6, 20.10). Under the D-06 matrix, Scenario Runner and 3D Player hold `evaluation.view` but not `evaluation.request` (A-12).
 
 ### Evaluation_API (`api/`, Requirements 1, 6.4, 6.6, 7, 9, 17, 18)
 
@@ -235,7 +248,7 @@ class ApiDeps:
     comparisons: ComparisonClient   # HTTP port to POST /comparisons
     worker: WorkerInvoker           # lambda Invoke(Event)
     clock: Clock
-    ids: IdSource                   # requestId 'evreq-' + lowercase ULID, correlationId UUID
+    ids: IdSource                   # requestId 'req-' + lowercase ULID (EA-24), correlationId UUID
 
 def validate_create_request(raw: bytes) -> CreateEvaluationRequest | ContractIssues: ...
 def evaluation_key(project_id: str, comparison_id: str, goal: Goal | None, locale: Locale,
@@ -260,17 +273,38 @@ def effective_view(item: EvaluationRequestItem, now: datetime) -> ViewDecision: 
    - `comparisonId` form: `GetItem COMPARISON#<id>/META`. A missing pointer, or a pointer whose `projectId` differs from the path, gives `not_found_envelope` (1.5).
 9. `key = evaluation_key(projectId, comparisonId, goal, locale, PROMPT_VERSION, TOOL_SET_VERSION)`, then `GetItem EVALKEY#<comparisonId>/KEY#<key>`. If the key is claimed, return 200 `{ requestId: holder.requestId, status: 'SUCCEEDED', correlationId }`, store that body in the Idempotency_Record, and invoke nothing (7.1).
 10. `TransactWriteItems`:
-    - `Put EVALREQ#<requestId>/META` with status `QUEUED`, `evaluationKey`, `comparisonId`, `goal`, `locale`, `createdBy = sub`, `correlationId`, `attempt = 0`, condition `attribute_not_exists(PK)` (1.11, 17.8, 18.2).
+    - `Put EVALREQ#<requestId>/META` with status `QUEUED`, `evaluationKey`, `comparisonId`, `goal`, `locale`, `createdBy = sub`, `correlationId`, `attempt = 0`, `ProjectItemsPK`, condition `attribute_not_exists(PK)` (1.11, 17.8, 18.2, EA-22).
     - `Put IDEMP#<sub>/KEY#<key>` `COMPLETED` with the 202 body.
-    A cancellation on the idempotency item triggers a re-read, which returns `REPLAY` or `CONFLICT`.
+    - `ConditionCheck PROJECT#<projectId>/META`, `attribute_exists(PK) AND (attribute_not_exists(deleting) OR deleting <> :true)` (EA-22).
+    A cancellation on the idempotency item triggers a re-read, which returns `REPLAY` or `CONFLICT`. A cancellation on the project check returns the shared 404 and invokes nothing (1.5).
 11. `worker.invoke_async({ requestId, projectId, accessToken })`. On failure, run `QUEUED → FAILED` with `SERVICE_UNAVAILABLE`. The client sees that on its first poll.
 12. Return 202 `{ requestId, status: 'QUEUED', correlationId }`. The p95 is measured in the integration test (1.11).
 
-**6.4 path.** The same transaction writes the request with status `INSUFFICIENT_DATA`, `comparisonId: null`, and `insufficientRuns = [{ runId, reason: 'RUN_NOT_SUCCEEDED', status }]`. `status` is parsed from the field error message `"Run status is <status>."`. The response is 202 `{ requestId, status: 'INSUFFICIENT_DATA', correlationId }`. No worker is invoked.
+**6.4 path.** The same transaction, including the project check, writes the request with status `INSUFFICIENT_DATA`, `comparisonId: null`, and `insufficientRuns = [{ runId, reason: 'RUN_NOT_SUCCEEDED', status }]`. `status` is parsed from the field error message `"Run status is <status>."`. The response is 202 `{ requestId, status: 'INSUFFICIENT_DATA', correlationId }`. No worker is invoked.
 
 **`GET …/{requestId}`.** Steps 1 and 3 run with `evaluation.view` (17.4, 17.5). Then `GetItem EVALREQ#<requestId>`. A missing item, or one whose `projectId` differs from the path, gives the shared 404. `effective_view(item, now)` follows EA-15. For `SUCCEEDED`, the handler reads `resultS3Key`, compares the SHA-256 with `resultChecksum`, runs `parse_contract('EvaluationReport')` and returns `EvaluationRequestView` with `report` (7.5). A checksum or Contract failure returns 500 `INTERNAL_ERROR` with no content (7.6). `INSUFFICIENT_DATA` returns `insufficientRuns`, `suggestedAction: 'RERUN'` and the fixed 6.6 message (6.6). `QUEUED`, `RUNNING` and `FAILED` return status, timestamps and `failure` only (9.5). `read_artifact` is true only for `SUCCEEDED`, so an object that no succeeded request references is never read (7.4).
 
-**`GET …?comparisonId=` (EA-13, pending G-06).** This route checks `evaluation.view` and that the comparison pointer belongs to the project. It then runs `Query PK = EVALKEY#<comparisonId>` with a limit of 50, newest first by `createdAt`, and returns `EvaluationReportList`.
+**`GET …?comparisonId=` (Report list, Requirement 20, EA-13).**
+
+```python
+def parse_list_query(query: Mapping[str, str] | None) -> ComparisonId | ContractIssues: ...
+    # missing or not matching ID_PATTERNS['comparison'] → VALIDATION_ERROR, fieldErrors [{path: '/comparisonId'}] (20.4)
+def list_entry_sort_key(created_at: str, request_id: str) -> str: ...
+    # 'LIST#' + f'{9_999_999_999_999 - epoch_millis(created_at):013d}' + '#' + request_id
+def to_summary(entry: ReportListEntryItem) -> EvaluationReportSummary: ...
+    # exactly requestId, reportId, goal, locale, createdAt (20.3)
+def list_reports(store: EvaluationStore, project_id: str, comparison_id: str) -> EvaluationReportList: ...
+```
+
+Order of checks, each stopping on failure:
+
+1. Steps 1 and 3 of `POST` with `evaluation.view`. A hidden, missing or deleting project gives the shared 404; a visible project with a role lacking `evaluation.view` gives 403 `FORBIDDEN` and no summary (20.5, 20.6). Under D-06 every role holds `evaluation.view`, so 403 is reached only through a null role or a matrix change.
+2. `parse_list_query`. A missing or malformed `comparisonId` gives 400 `VALIDATION_ERROR` at `/comparisonId` (20.4).
+3. `GetItem COMPARISON#<id>/META`. A missing pointer, or a pointer whose `projectId` differs from the path, gives the shared 404 (20.5).
+4. One `Query` on `PK = EVALKEY#<comparisonId>` with `begins_with(SK, 'LIST#')`, ascending, `Limit = MAX_EVALUATION_REPORTS_PAGE`. Entries whose `projectId` differs from the path are dropped as a defensive check; comparison IDs are unique, so none is expected. A pointer with no entries gives 200 with `items: []` (20.7).
+5. `parse_contract('EvaluationReportList', body)` before returning. A failure is 500 `INTERNAL_ERROR` with no items (20.8).
+
+A Report_List_Entry is written only in the transaction that sets its request to `SUCCEEDED` (persist or EA-6 reuse), and `SUCCEEDED` is terminal, so the list holds exactly the `SUCCEEDED` requests and never one with status `QUEUED`, `RUNNING`, `INSUFFICIENT_DATA` or `FAILED` (20.3). `createdAt` is the request's admission time, written by `Clock.now_iso()` at millisecond precision, so the sort key order equals `createdAt` descending, then `requestId` ascending (20.1). The list reads no Report_Artifact and returns no `createdBy`, `resultS3Key` or report content (20.3).
 
 Every error is an Error_Envelope `{ code, message, correlationId, retryable }`, built by `error_envelope(code, correlation_id)` from `ERROR_CODE_TABLE`. No exception text reaches a response (9.7).
 
@@ -293,7 +327,7 @@ def failure_envelope(category: FailureCategory, correlation_id: str) -> ErrorEnv
 Flow:
 
 1. `UpdateItem EVALREQ#id` `QUEUED → RUNNING`, `SET startedAt`. If the condition fails, the event is a duplicate or late: log `DUPLICATE_EVENT` and exit.
-2. Key reuse (EA-6): if `EVALKEY#<cmp>/KEY#<key>` exists, set `SUCCEEDED` with the holder's report fields and stop.
+2. Key reuse (EA-6): if `EVALKEY#<cmp>/KEY#<key>` exists, run one `TransactWriteItems` of `Update EVALREQ#id RUNNING → SUCCEEDED` with the holder's report fields, `Put` of this request's Report_List_Entry, and the project `ConditionCheck` (EA-22), then stop. A cancellation on the project check logs `PROJECT_DELETING` and writes nothing else; this path wrote no object, so it deletes nothing.
 3. `bundle = load_evidence(reader, comparisonId)` loads the `ComparisonResult` from `GET /comparisons/{id}`. For every run in `provenance` it loads `GET /runs/{runId}` (status), `GET /runs/{runId}/results` (manifest; 409 means not succeeded), and the presigned `metrics.json` bytes. A 403 or 404 on the comparison, or a 5xx or timeout anywhere, is `EVIDENCE_UNAVAILABLE` (`SERVICE_UNAVAILABLE`).
 4. `comparison_core_size(c)` measures `canonical_json` of `{deltas, mismatches}` together. If it exceeds `TOOL_MAX_RESPONSE_BYTES`, the request fails with `COMPARISON_TOO_LARGE` (`INTERNAL_ERROR`) and nothing is invoked (8.8).
 5. `insufficient_data_check(bundle)`. A non-empty result sets `INSUFFICIENT_DATA` with `insufficientRuns` and `suggestedAction: 'RERUN'`, invokes nothing and writes no object (6.1, 6.5).
@@ -346,8 +380,15 @@ The values come from `provenance` and `disclosures` as stored. Integers are writ
 2. `PutObject evaluationReportKey(projectId, reportId)` = `projects/{projectId}/ai/evaluations/{reportId}/report.json`, with `IfNoneMatch='*'` (7.2). A 412 or any other failure is `PERSIST_FAILED`.
 3. `TransactWriteItems` (7.3):
    - `Update EVALREQ#id SET status = SUCCEEDED, reportId, resultS3Key, resultChecksum, finishedAt, modelId, promptVersion, toolSetVersion, usage`, condition `status = RUNNING`.
-   - `Put EVALKEY#<cmp>/KEY#<evaluationKey>` `{ projectId, requestId, reportId, resultS3Key, resultChecksum, goal, locale, createdAt }`, condition `attribute_not_exists(PK)`.
-4. If the request is no longer `RUNNING`, the object stays, the log carries `STRANDED_ARTIFACT`, and nothing else is written. If the key already exists, the worker logs `STRANDED_ARTIFACT` and points its request at the holder (EA-6). The object is never overwritten or deleted (7.7).
+   - `Put EVALKEY#<cmp>/KEY#<evaluationKey>` `{ projectId, requestId, reportId, resultS3Key, resultChecksum, goal, locale, createdAt, ProjectItemsPK }`, condition `attribute_not_exists(PK)`.
+   - `Put EVALKEY#<cmp>/LIST#<inverted createdAt>#<requestId>` (Report_List_Entry) `{ projectId, requestId, reportId, goal, locale, createdAt, ProjectItemsPK }`, condition `attribute_not_exists(SK)` (EA-13).
+   - `ConditionCheck PROJECT#<projectId>/META`, not deleting (EA-22).
+4. The worker reads `CancellationReasons` in item order and takes the first that applies:
+   - **Project check failed** (project missing or `deleting = true`): `DeleteObject` on the `resultS3Key` it just wrote, without `VersionId`, and on no other key; log outcome `PROJECT_DELETING`; leave the request status unchanged. The Project_Deletion_Worker removes the request item and any noncurrent object version expires by lifecycle. A failed delete is logged as `STRANDED_ARTIFACT` and left to the deletion listing.
+   - **Request no longer `RUNNING`:** the object stays, the log carries `STRANDED_ARTIFACT`, and nothing else is written.
+   - **Key already claimed:** the worker logs `STRANDED_ARTIFACT` and takes the EA-6 reuse transaction for its request.
+
+   Outside the project-check case the object is never overwritten or deleted (7.7; see X-09 for the one exception).
 
 The worker has no grant that can write `SCENARIO#`, `COMPARISON#`, `RUN#` or any non-evaluation S3 key.
 
@@ -570,19 +611,33 @@ class RecordedModel(Model):            # strands.models.Model
     async def stream(self, messages, tool_specs=None, system_prompt=None, **kw): ...
 ```
 
-This follows the planning design. A Recording stores `modelId`, `recordedAt`, `promptVersion`, `toolSetVersion` and ordered turns. Each turn holds the SHA-256 of the canonical request, with the nonce replaced by a fixed marker, plus the recorded stream events and usage. With `strict_inputs`, a changed request raises `RecordingStale`, so a prompt, tool spec or shaping change fails CI until `evals/record.py` re-records. Tools run for real against the Fixture_Api. Test IDs start with `recorded-model::`, and the session summary prints `MODEL MODE: RECORDED (not a live model)` (15.5).
+This follows the planning design. A Recording stores `modelId`, `recordedAt`, `promptVersion`, `toolSetVersion` and ordered turns. Each turn holds the SHA-256 of the canonical request after Volatile_Id normalization (EA-23), plus the recorded stream events and usage. With `strict_inputs`, a changed request raises `RecordingStale`, so a prompt, tool spec or shaping change fails CI until `evals/record.py` re-records.
 
-### Report_Panel interface (required from `comparison-agent`, Requirements 16 and 19, G-06)
+```python
+VOLATILE_ID_KINDS = ('runId', 'comparisonId', 'reportId', 'requestId', 'proposalId', 'correlationId', 'nonce')
 
-**Owner and location.** `comparison-agent` builds the panel in `apps/web/src/features/comparison/report-panel/`, behind the `ReportPanelSlot` that `scenario-comparison` already defines. This spec builds the API, the view contracts and the fixtures. It writes no web code.
+def normalize_volatile_ids(text: str) -> str: ...      # agent/volatile_ids.py
+    # 1. escape '\' -> '\\' and '<' -> '\<' over the whole text, so a literal "<runId:1>" cannot collide
+    # 2. scan left to right for the contract ID pattern of each kind (run-, cmp-, rep-, req-, proposal IDs;
+    #    correlationId: UUID; nonce: the 32-hex untrusted-block nonce); assign <kind:n> by first occurrence per kind
+    # 3. equal values share one placeholder, distinct values get distinct n
+def request_hash(system_prompt: str, tool_specs: Sequence[Mapping], messages: Sequence[Mapping]) -> str: ...
+    # sha256(normalize_volatile_ids(canonical_json({system, tools, messages})))   (15.8)
+```
 
-**Props.** The props are already fixed by `scenario-comparison`: `ReportPanelProps = { projectId, comparison: ComparisonResult, tableVisible, locale }`.
+The escape step makes normalization injective on everything except Volatile_Id values. Two requests that differ only by a renaming that keeps the pattern of equal and distinct IDs hash equal; any other character difference hashes differently (15.9, Property 37). The ID patterns come from `simtj_contracts`. The code mirrors `ai-planning-agent` PA-21 but is not imported from it (13.3, 13.4). Tools run for real against the Fixture_Api. Test IDs start with `recorded-model::`, and the session summary prints `MODEL MODE: RECORDED (not a live model)` (15.5).
+
+### Report_Panel interface (built by `comparison-agent` under `scenario-comparison` Requirement 17)
+
+**Owner and location.** `comparison-agent` builds the panel in `apps/web/src/features/comparison/report-panel/`, behind the `ReportPanelSlot` that `scenario-comparison` already defines. The slot places it beside the Displayed_Comparison: the Comparison_Table when `comparable` is true, or the "Not compared" state when it is false (16.1, scenario-comparison 17.1). This spec builds the API, the view contracts and the fixtures. It writes no web code.
+
+**Props.** The props are already fixed by `scenario-comparison`: `ReportPanelProps = { projectId, comparison: ComparisonResult, tableVisible, locale }`. `tableVisible` tells the panel which Displayed_Comparison is beside it; the panel shows its content in both cases.
 
 **Endpoints** (in `report-panel/endpoints.ts`):
 
 | Call | Contract | Used for |
 |---|---|---|
-| `GET /projects/{projectId}/ai/evaluation-requests?comparisonId=` (EA-13, pending) | `EvaluationReportList` | existing reports on load (19.2) |
+| `GET /projects/{projectId}/ai/evaluation-requests?comparisonId=` (Requirement 20) | `EvaluationReportList` | existing reports on render, newest first (19.2, scenario-comparison 17.2, 17.3) |
 | `POST /projects/{projectId}/ai/evaluation-requests` with `{ comparisonId, locale, goal? }` | `CreateEvaluationRequest` → `EvaluationRequestAccepted` | "Request evaluation" (19.1) |
 | `GET /projects/{projectId}/ai/evaluation-requests/{requestId}` | `EvaluationRequestView` | polling and display |
 
@@ -600,15 +655,15 @@ deriveReportPanelState(input: {
 The derivation must satisfy these rules:
 - The "Request evaluation" control appears only when `authorize(role, 'evaluation.request')` allows it. It comes with a locale selector that defaults to the UI locale (19.1, 19.4).
 - Without that permission, existing reports render read-only (19.2). With no reports, the panel shows `evaluation.requestNotAllowed` (19.3).
-- A 403 shows the same message, and the table stays visible (19.5).
+- A 403 shows the same message, and the Displayed_Comparison stays visible (19.5).
 - `QUEUED` and `RUNNING` show `evaluation.inProgress` ("Evaluation in progress") in an ARIA live region (16.6).
-- `FAILED` and `INSUFFICIENT_DATA` show the API `message`, and the table stays visible (16.7).
+- `FAILED` and `INSUFFICIENT_DATA` show the API `message`, and the Displayed_Comparison stays visible (16.7).
 - `SUCCEEDED` shows the 16.2 label, one Findings list with a text outcome label (16.3), and the 16.4 provenance fields. When `comparable` is false, it shows `comparabilityNotes` and no Finding (16.5). When `comparisonKind` is `DEMAND`, it shows "Demand comparison".
 
-**Needed amendments before build (G-06):**
-- `scenario-comparison` adds a requirement that adopts Requirements 16 and 19 (A-01).
-- 16.1 changes to "beside the displayed comparison", because no Comparison_Table renders when `comparable` is false, which contradicts 16.5.
-- The shell adds the `evaluation` catalog namespace with `label`, `inProgress`, `requestNotAllowed` and `requestButton` in both locales (EA-20).
+**Amendments that waited on G-06, now resolved (2026-10-31):**
+- ~~`scenario-comparison` adds a requirement that adopts Requirements 16 and 19 (A-01).~~ Done: `scenario-comparison` Requirement 17.
+- ~~16.1 changes to "beside the displayed comparison", because no Comparison_Table renders when `comparable` is false, which contradicts 16.5.~~ Done: 16.1, 16.7, 19.5 and the glossary now name the Displayed_Comparison, so 16.1 and 16.5 agree.
+- ~~The shell adds the `evaluation` catalog namespace.~~ Ruled: the Report_Panel copy lives in the shell `evaluation` namespace, with `label`, `inProgress`, `requestNotAllowed` and `requestButton` in both locales (EA-20).
 
 `contracts-agent` commits sample `EvaluationRequestView` fixtures for each status under `packages/contracts/fixtures/evaluation/`, so the panel tests use the same shapes this API returns.
 
@@ -620,19 +675,19 @@ Shared shapes come from `packages/contracts`. Shapes marked † are requested fr
 
 | Contract | Addition | Criteria |
 |---|---|---|
-| `EvaluationReport` (existing) | `numericDeltasSource: 'computed-tool'` (EA-8); `numericDeltasRef` (= `comparisonId`); `comparisonKind: COMPARISON_KINDS` (EA-12); `goal: Goal \| null`; `locale: SUPPORTED_LOCALES`; `scenarioVersionIds: { [runId]: ScenarioVersionId }` with keys equal to `{baselineRunId} ∪ comparisonRunIds`; `comparabilityNotes: string[] ≤ MAX_MISMATCHES`; `caveats: string[1..10]`, each ≤ 1,000; `recommendation: string ≤ 1,000`; `modelId`, `promptVersion`, `toolSetVersion` (≤ 128 each); finding `outcome: 'IMPROVED' \| 'REGRESSED' \| 'UNCHANGED'` | 2–5, 14, 18 |
-| RF-13 (amend) | "`limitations` contains an entry that equals or starts with `SYNTHETIC_DEMAND_LIMITATION`", or keep exact equality and drop EA-7a | 14.2, EA-7 |
+| `EvaluationReport` (existing) | `numericDeltasSource: 'computed-tool'` (EA-8, kept per A-19); `numericDeltasRef` (= `comparisonId`); `comparisonKind: COMPARISON_KINDS` (EA-12, A-17, 18.9); `goal: Goal \| null`; `locale: SUPPORTED_LOCALES`; `scenarioVersionIds: { [runId]: ScenarioVersionId }` with keys equal to `{baselineRunId} ∪ comparisonRunIds`; `comparabilityNotes: string[] ≤ MAX_MISMATCHES`; `caveats: string[1..10]`, each ≤ 1,000; `recommendation: string ≤ 1,000`; `modelId`, `promptVersion`, `toolSetVersion` (≤ 128 each); finding `outcome: 'IMPROVED' \| 'REGRESSED' \| 'UNCHANGED'` | 2–5, 14, 18 |
+| RF-13 (amend) | "`limitations` contains an entry that equals or starts with `SYNTHETIC_DEMAND_LIMITATION`". **Resolved (A-20):** accepted by `data-contracts`. | 14.2, EA-7 |
 | `checkReportAgainstComparison` | also compare finding `outcome`; Python port `check_report_against_comparison` with a cross-language parity fixture | 3.3, 3.6 |
 | `CreateEvaluationRequest` † | Strict: exactly one of `comparisonId` or the pair `{ baselineRunId, comparisonRunIds: RunId[1..MAX_COMPARISON_RUNS] }`. The one-of issue is reported at `/comparisonId`. Required `locale`. Optional `goal` (the five goals). | 1.1–1.3, 18.1 |
 | `EvaluationRequestStatus` † | `QUEUED`, `RUNNING`, `SUCCEEDED`, `INSUFFICIENT_DATA`, `FAILED` | glossary |
 | `EvaluationRequestAccepted` † | `{ requestId, status, correlationId }` (202 or 200) | 1.11, 7.1 |
 | `EvaluationRequestView` † | `requestId`, `projectId`, `comparisonId \| null`, `goal \| null`, `locale`, `status`, `correlationId`, `createdAt`, `startedAt?`, `finishedAt?`, `report?` (only `SUCCEEDED`), `failure?: ErrorEnvelope` (only `FAILED`), `insufficientRuns?`, `message?` and `suggestedAction?: 'RERUN'` (only `INSUFFICIENT_DATA`), `usage?: { attempts, inputTokens, outputTokens, agentLatencyMs }` | 6.6, 7.5, 9.5, 15.6 |
 | `InsufficientRun` † | `{ runId, reason: 'RUN_NOT_SUCCEEDED' \| 'MANIFEST_MISSING' \| 'MANIFEST_INVALID' \| 'METRIC_MISSING', status?, metric? }`, at most 1 + `MAX_COMPARISON_RUNS` × 6 | 6.2–6.7 |
-| `EvaluationReportSummary`, `EvaluationReportList` † | `{ requestId, reportId, goal, locale, createdAt }`; `{ items ≤ 50 }` | EA-13 (pending) |
+| `EvaluationReportSummary`, `EvaluationReportList` | Strict `{ requestId (req-), reportId (rep-), goal \| null, locale, createdAt }`; `{ items ≤ MAX_EVALUATION_REPORTS_PAGE (50) }`, no cursor. **Resolved:** `data-contracts` Requirement 27. | 20.1–20.3, 20.8 |
 | `evaluationReportKey` † | `projects/{projectId}/ai/evaluations/{reportId}/report.json` | 7.2 |
-| `ID_PATTERNS.evreq` † | prefix `evreq-` | — |
+| ~~`ID_PATTERNS.evreq`~~ | Withdrawn: `requestId` uses the existing `req-` pattern (data-contracts 19.1, 27.2; EA-24). | 20.1 |
 | `GOAL_METRIC` † | shared with `ai-planning-agent` (same request) | 5.5 |
-| `EVALUATION_FAILURE_CATEGORIES` † | `ATTEMPT_TIMEOUT`, `THROTTLED`, `MODEL_ERROR`, `TOOL_LIMIT`, `TOKEN_LIMIT`, `OUTPUT_REJECTED`, `EVIDENCE_UNAVAILABLE`, `EVIDENCE_MISMATCH`, `COMPARISON_TOO_LARGE`, `VERSION_SKEW`, `PERSIST_FAILED`, `REQUEST_TIMEOUT`, `STRANDED_ARTIFACT` (logs only), `DUPLICATE_EVENT` (logs only) | 9.4, 10.3, 11.1 |
+| `EVALUATION_FAILURE_CATEGORIES` † | `ATTEMPT_TIMEOUT`, `THROTTLED`, `MODEL_ERROR`, `TOOL_LIMIT`, `TOKEN_LIMIT`, `OUTPUT_REJECTED`, `EVIDENCE_UNAVAILABLE`, `EVIDENCE_MISMATCH`, `COMPARISON_TOO_LARGE`, `VERSION_SKEW`, `PERSIST_FAILED`, `REQUEST_TIMEOUT`, `STRANDED_ARTIFACT` (logs only), `DUPLICATE_EVENT` (logs only), `PROJECT_DELETING` (logs only, EA-22) | 9.4, 10.3, 11.1 |
 | `AI_OUTPUT_INVALID` (optional) | shared with planning A-09; would replace `INTERNAL_ERROR` for rejected output | A-06 |
 
 ### Evaluation_Request item (`EVALREQ#<requestId>` / `META`)
@@ -642,6 +697,7 @@ The item holds metadata only and stays under 16 KB (7.8). No prompt, model text 
 | Attribute | Set by | Criteria |
 |---|---|---|
 | `requestId`, `projectId`, `comparisonId \| null`, `goal \| null`, `locale` | API | 1.11, 18.2 |
+| `ProjectItemsPK` = `PROJECTITEMS#<projectId>` | API | EA-22 |
 | `evaluationKey` | API | 7.1 |
 | `status`, `createdAt`, `startedAt`, `finishedAt`, `attempt` | API, worker, GET (EA-15) | 9.1 |
 | `createdBy` (Caller_Subject) | API | audit only (17.8) |
@@ -657,7 +713,8 @@ In the worst case, 21 insufficient-run entries, 20 reasons and a failure message
 
 | Item or object | Key | Writer | Contents |
 |---|---|---|---|
-| Evaluation_Key | `EVALKEY#<comparisonId>` / `KEY#<evaluationKey>` | worker (conditional put) | `projectId`, `requestId`, `reportId`, `resultS3Key`, `resultChecksum`, `goal`, `locale`, `createdAt` |
+| Evaluation_Key | `EVALKEY#<comparisonId>` / `KEY#<evaluationKey>` | worker (conditional put) | `projectId`, `requestId`, `reportId`, `resultS3Key`, `resultChecksum`, `goal`, `locale`, `createdAt`, `ProjectItemsPK` |
+| Report_List_Entry | `EVALKEY#<comparisonId>` / `LIST#<9999999999999 − createdAt epoch ms, 13 digits>#<requestId>` | worker, in the transaction that sets `SUCCEEDED` (EA-6, EA-13) | `projectId`, `requestId`, `reportId`, `goal`, `locale`, `createdAt`, `ProjectItemsPK`. One per `SUCCEEDED` request; never updated or removed except by project deletion. |
 | Idempotency_Record | `IDEMP#<sub>` / `KEY#<key>`, 24 h TTL | API | `COMPLETED` with the response body, `requestHash` over route key, path parameters and raw body |
 | Report_Artifact | `evaluationReportKey(projectId, reportId)` | worker | `canonical_json` of one `EvaluationReport`. No prompt, no reasoning trace, no tool ledger (7.9). |
 
@@ -669,32 +726,32 @@ In the worst case, 21 insufficient-run entries, 20 reasons and a failure message
 
 | Principal | Grants | Change against IR-016 |
 |---|---|---|
-| `evaluation-api` | DDB `GetItem` with `LeadingKeys` `PROJECT#*` (META, MEMBER), `COMPARISON#*`, `EVALREQ#*`, `EVALKEY#*`, `IDEMP#*`; `PutItem` with `LeadingKeys` `EVALREQ#*`, `IDEMP#*`; `UpdateItem` with `LeadingKeys` `EVALREQ#*` (EA-15, invoke failure); `Query` with `LeadingKeys` `EVALKEY#*` (EA-13); S3 `GetObject` on `projects/*/ai/evaluations/*/report.json`; `lambda:InvokeFunction` on `evaluation-worker`; `ssm:GetParameter` on `/simtj/<env>/evaluation/apiBaseUrl` | replaces "same as planning-api"; no counter (A-10) |
-| `evaluation-worker` | DDB `GetItem` and `UpdateItem` with `LeadingKeys` `EVALREQ#*`; `GetItem` and `PutItem` with `LeadingKeys` `EVALKEY#*`; S3 `PutObject` on `projects/*/ai/evaluations/*/report.json` only; `bedrock-agentcore:InvokeAgentRuntime` on the evaluation runtime ARN and its endpoints; `ssm:GetParameter` on the base URL. Timeout 290 s, async retries 0, DLQ (EA-16). | removes S3 `GetObject` on `comparison`; narrows `PutObject` from `ai` to `report.json` (13.2) |
-| evaluation runtime role | Bedrock invoke on `bedrockModelArns`; ECR pull on its repository; logs on its log group; `ssm:GetParameter` on the base URL. **No S3, no DynamoDB** (13.1). | removes S3 `GetObject` on `comparison`, `runOutputs/*` and DDB `GetItem` on simulations |
+| `evaluation-api` | DDB `GetItem` with `LeadingKeys` `PROJECT#*` (META, MEMBER), `COMPARISON#*`, `EVALREQ#*`, `EVALKEY#*`, `IDEMP#*`; `PutItem` with `LeadingKeys` `EVALREQ#*`, `IDEMP#*`; `UpdateItem` with `LeadingKeys` `EVALREQ#*` (EA-15, invoke failure); `Query` with `LeadingKeys` `EVALKEY#*` (EA-13, list route); `ConditionCheckItem` with `LeadingKeys` `PROJECT#*` (EA-22); S3 `GetObject` on `projects/*/ai/evaluations/*/report.json`; `lambda:InvokeFunction` on `evaluation-worker`; `ssm:GetParameter` on `/simtj/<env>/evaluation/apiBaseUrl` | replaces "same as planning-api"; no counter (A-10) |
+| `evaluation-worker` | DDB `GetItem` and `UpdateItem` with `LeadingKeys` `EVALREQ#*`; `GetItem` and `PutItem` with `LeadingKeys` `EVALKEY#*` (key and list entries); `ConditionCheckItem` with `LeadingKeys` `PROJECT#*` (EA-22); S3 `PutObject` and `DeleteObject` (no `DeleteObjectVersion`) on `projects/*/ai/evaluations/*/report.json` only, the delete used only for EA-22 self-cleanup; `bedrock-agentcore:InvokeAgentRuntime` on the evaluation runtime ARN and its endpoints; `ssm:GetParameter` on the base URL. Timeout 290 s, async retries 0, DLQ (EA-16). | removes S3 `GetObject` on `comparison`; narrows `PutObject` from `ai` to `report.json` (13.2); adds the self-cleanup `DeleteObject` and the project `ConditionCheckItem` |
+| evaluation runtime role (runtime `simtj_<env>_evaluation`) | Bedrock invoke on `bedrockModelArns`; ECR pull on its repository; logs on its log group; `ssm:GetParameter` on the base URL. **No S3, no DynamoDB** (13.1). | removes S3 `GetObject` on `comparison`, `runOutputs/*` and DDB `GetItem` on simulations |
 | evaluation runtime | `RequestHeaderConfiguration` allowlist: `X-Amzn-Bedrock-AgentCore-Runtime-Custom-Simtj-Access-Token` (EA-1) | new |
-| Api_Stack | SSM parameter `/simtj/<env>/evaluation/apiBaseUrl` = `api.apiUrl` (EA-17); route `GET /projects/{projectId}/ai/evaluation-requests` (EA-13, after the amendment) | new |
-| CDK assertion test | the evaluation runtime role has no `s3:*` or `dynamodb:*` action; the worker's `PutObject` resource is exactly `…/projects/*/ai/evaluations/*/report.json`; worker DDB writes carry `LeadingKeys` `EVALREQ#*` or `EVALKEY#*` only (13.1, 13.2) | new, in `infrastructure/cdk` |
+| Api_Stack | SSM parameter `/simtj/<env>/evaluation/apiBaseUrl` = `api.apiUrl` (EA-17); route `GET /projects/{projectId}/ai/evaluation-requests` with query `comparisonId` (Requirement 20, A-16) | new |
+| CDK assertion test | the evaluation runtime role has no `s3:*` or `dynamodb:*` action; the worker's `PutObject` resource is exactly `…/projects/*/ai/evaluations/*/report.json`; worker DDB writes carry `LeadingKeys` `EVALREQ#*` or `EVALKEY#*` only; the worker's `DeleteObject` resource is exactly the `report.json` pattern and no principal here has `s3:DeleteObjectVersion` (13.1, 13.2, EA-22) | new, in `infrastructure/cdk` |
 
 ## Correctness Properties
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-Each property is one Hypothesis test with 100 examples, under the root `conftest.py` profiles from `repo-scaffold` (`ci` is derandomized with `database=None`). Generators are bounded by Contract_Constants and build on the `simtj_contracts` test strategies for `ComparisonResult`, `ResultManifest`, `Run`, `PatchSet` and IDs. A generated comparable `ComparisonResult` carries delta entries whose `outcome` and `betterDirection` satisfy CR-02. Handler-level properties run the real handler against in-memory fakes of `EvaluationStore`, `ArtifactStore`, `ComparisonClient`, `WorkerInvoker`, `RuntimeInvoker` and an `httpx.MockTransport` Fixture_Api; no AWS call is made. The seven `FOR ALL` criteria are Property 1 (17.9), Property 10 (2.7), Property 11 (3.8), Property 12 (3.9), Property 13 (4.7), Property 16 (18.7) and Property 20 (6.8). The other properties cover the pure logic behind the remaining testable criteria, as `testing.md` requires.
+Each property is one Hypothesis test with 100 examples, under the root `conftest.py` profiles from `repo-scaffold` (`ci` is derandomized with `database=None`). Generators are bounded by Contract_Constants and build on the `simtj_contracts` test strategies for `ComparisonResult`, `ResultManifest`, `Run`, `PatchSet` and IDs. A generated comparable `ComparisonResult` carries delta entries whose `outcome` and `betterDirection` satisfy CR-02. Handler-level properties run the real handler against in-memory fakes of `EvaluationStore`, `ArtifactStore`, `ComparisonClient`, `WorkerInvoker`, `RuntimeInvoker` and an `httpx.MockTransport` Fixture_Api; no AWS call is made. The `FOR ALL` criteria are Property 1 (17.9, extended by 20.10), Property 10 (2.7), Property 11 (3.8), Property 12 (3.9), Property 13 (4.7), Property 16 (18.7), Property 20 (6.8), Property 36 (20.9) and Property 37 (15.9). The other properties cover the pure logic behind the remaining testable criteria, as `testing.md` requires. The amended criteria of commit d40750b and the project-deletion rulings extend Properties 1, 3, 4, 9, 16, 21 and 30 in place; Properties 36 and 37 are new.
 
 The reflection step removed these duplicates. The separate overlay checks for 2.1, 3.2, 5.1–5.3 and 18.2 are one property (9). The "findings empty", "sentence present", "notes per mismatch" and "no winner wording" checks are inside Property 10. The value, unit, outcome, evidence and numeric-token rejections are inside Property 11. Recommendation prefix and Synthetic_Sentence presence are inside Property 16.
 
 ### Property 1: Evaluation endpoint access follows the Permission_Matrix
 
-*For all* Caller_Role claims (the four D-06 roles, a missing `cognito:groups` claim, and values outside the role set), Project_Membership states (member, non-member, project missing), endpoints (`POST` with `comparisonId`, `POST` with `baselineRunId` and `comparisonRunIds`, `GET …/{requestId}`), `createdBy` values (the caller or another subject), and role or user identifiers planted in headers, query strings and body fields, the response of `handle` equals the model built from `PERMISSION_MATRIX`:
+*For all* Caller_Role claims (the four D-06 roles, a missing `cognito:groups` claim, and values outside the role set), Project_Membership states (member, non-member, project missing), endpoints (`POST` with `comparisonId`, `POST` with `baselineRunId` and `comparisonRunIds`, `GET …/{requestId}`, and the list route `GET …?comparisonId=`), `createdBy` values (the caller or another subject), and role or user identifiers planted in headers, query strings and body fields, the response of `handle` equals the model built from `PERMISSION_MATRIX`:
 - 403 `FORBIDDEN` when the token role is missing or unknown;
 - 404 `NOT_FOUND` when the project is not a Visible_Project;
-- 403 `FORBIDDEN` when the project is visible and the matrix denies `evaluation.request`, or for the pair form `comparison.create`, or for `GET` `evaluation.view`;
+- 403 `FORBIDDEN` when the project is visible and the matrix denies `evaluation.request`, or for the pair form `comparison.create`, or for either `GET` route `evaluation.view`;
 - the allowed response otherwise.
 
-Scenario Runner and 3D Player get 403 on both `POST` forms and the allowed response on `GET`. Planted values and `createdBy` never change the outcome. Targets `caller_role`, `decide_access` and `handle`.
+Scenario Runner and 3D Player get 403 on both `POST` forms and the allowed response on both `GET` routes. A denied list response holds no Report_Summary. Planted values and `createdBy` never change the outcome. Targets `caller_role`, `decide_access` and `handle`.
 
-**Validates: Requirements 17.9, 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.8, 1.6**
+**Validates: Requirements 17.9, 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.8, 1.6, 20.6, 20.10**
 
 ### Property 2: Denied evaluation requests change nothing
 
@@ -704,9 +761,9 @@ Scenario Runner and 3D Player get 403 on both `POST` forms and the allowed respo
 
 ### Property 3: A hidden project is indistinguishable from a missing one
 
-*For all* 404 causes (a hidden project, a nonexistent project, a `comparisonId` with no pointer, a pointer whose `projectId` differs from the path, a missing request, a request of another project), the response status, `code`, `message`, `retryable` and set of body fields equal those returned for a `projectId` that does not exist. Only `correlationId` differs. No 404 response invokes the worker or the runtime. Targets `not_found_envelope` and `handle`.
+*For all* 404 causes on any of the three routes (a hidden project, a nonexistent project, a project whose `Project` item has `deleting = true`, a `comparisonId` with no pointer, a pointer whose `projectId` differs from the path, a missing request, a request of another project), and for an admission whose project becomes `deleting` between the visibility read and the transaction, the response status, `code`, `message`, `retryable` and set of body fields equal those returned for a `projectId` that does not exist. Only `correlationId` differs. No 404 response invokes the worker or the runtime, and a 404 from a cancelled admission transaction leaves no Evaluation_Request or Idempotency_Record. Targets `not_found_envelope`, `decide_access` and `handle`.
 
-**Validates: Requirements 1.5, 17.7**
+**Validates: Requirements 1.5, 17.7, 20.5**
 
 ### Property 4: Request validation reports the offending path
 
@@ -717,7 +774,9 @@ Scenario Runner and 3D Player get 403 on both `POST` forms and the allowed respo
 
 *For all* valid bodies of either form, with or without `goal`, it returns the parsed request.
 
-**Validates: Requirements 1.1, 1.2, 1.3, 18.1**
+*For all* list query strings in which `comparisonId` is missing, empty, repeated with a malformed value, or a string that fails the contract `comparisonId` pattern, `parse_list_query` returns `VALIDATION_ERROR` with exactly one `fieldErrors` entry at `/comparisonId`, and the handler reads no Comparison_Pointer and runs no `Query`. *For all* well-formed `comparisonId` values it returns the ID.
+
+**Validates: Requirements 1.1, 1.2, 1.3, 18.1, 20.4**
 
 ### Property 5: Admission is idempotent per key
 
@@ -765,7 +824,7 @@ Every Comparison_Service call carries the caller's bearer token and the request 
 
 Targets `overlay` and `guard_report`.
 
-**Validates: Requirements 2.1, 2.2, 3.2, 5.1, 5.2, 5.3, 18.2**
+**Validates: Requirements 2.1, 2.2, 3.2, 5.1, 5.2, 5.3, 18.2, 18.9**
 
 ### Property 10: Incomparable comparisons are disclosed, never ranked
 
@@ -831,9 +890,9 @@ An accepted report's `comparabilityNotes` equals `comparability_notes(c)`, with 
 - no text contains a Prediction_Wording_List phrase of either locale;
 - no text contains a Winner_Wording_List phrase of either locale when `comparable` is false.
 
-Replacing a required sentence with the other locale's version gives `FIXED_SENTENCE_MISSING`. An inserted prediction phrase gives `PREDICTIVE_CLAIM`.
+Replacing a required sentence with the other locale's version, or removing the Demand_Kind_Sentence from a `DEMAND` report, gives `FIXED_SENTENCE_MISSING`. A `STREET_CHANGE` report does not need the Demand_Kind_Sentence. An inserted prediction phrase gives `PREDICTIVE_CLAIM`.
 
-**Validates: Requirements 18.7, 18.4, 5.4, 5.6, 5.7**
+**Validates: Requirements 18.7, 18.4, 18.10, 5.4, 5.6, 5.7**
 
 ### Property 17: Phrase matching ignores case, accents and Unicode form, and respects word boundaries
 
@@ -868,7 +927,7 @@ It returns an empty tuple exactly when every run is a Verified_Run and every can
 
 *For all* generated `ComparisonResult` values with generated `provenance`, `disclosures` and `limitations`, and model limitation lists of up to 5 entries (including entries equal to required ones), the final report `limitations`:
 - starts with `required_limitations(c)`;
-- contains the synthetic entry with every distinct `demandRevisionId`;
+- contains exactly one entry equal to `SYNTHETIC_DEMAND_LIMITATION + " (" + ", ".join(distinct demandRevisionId values in provenance order) + ")"`, compared with a reference string built independently from `provenance`, including provenance lists that repeat one demand revision;
 - contains the 14.3 sentence with the seeds and the 14.4 sentence with the network revisions;
 - contains one 14.5 sentence per `UNROUTABLE_TRIPS_DIFFER` disclosure, with the stored counts;
 - contains every rendered `ComparisonResult.limitations` entry exactly once;
@@ -950,12 +1009,14 @@ No view carries a stack trace, exception name or resource name.
 
 *For all* generated interleavings of two workers holding the same Evaluation_Key, with injected failures of `PutObject`, the request update and the key claim:
 - every `PutObject` uses `If-None-Match: *` and happens before the transaction;
-- no object is overwritten or deleted;
+- no object is overwritten;
+- an object is deleted only by the worker that wrote it, only after its own transaction was cancelled by the project not-deleting check, and only at its own `resultS3Key`; no other key is ever deleted;
 - at most one `EVALKEY#` item exists, and every `SUCCEEDED` request references the object named by that item;
 - a worker whose transaction is cancelled logs `STRANDED_ARTIFACT`;
-- no `GET` returns bytes from an object that no `SUCCEEDED` request references.
+- no `GET` returns bytes from an object that no `SUCCEEDED` request references;
+- while the Project item has `deleting = true`, no transaction creates an `EVALREQ#`, `KEY#` or `LIST#` item, and the worker logs `PROJECT_DELETING`.
 
-Targets `persist` and the fakes.
+The generator also flips the Project item's `deleting` flag at a random point in the interleaving. Targets `persist` and the fakes.
 
 **Validates: Requirements 7.2, 7.3, 7.4, 7.7**
 
@@ -999,6 +1060,25 @@ Targets `persist` and the fakes.
 
 **Validates: Requirements 11.3, 8.9**
 
+### Property 36: The report list returns exactly the SUCCEEDED requests of one comparison
+
+*For all* generated sets of 0 to 80 Evaluation_Requests spread over 1 to 4 projects and 1 to 5 comparisons, with mixed statuses (`QUEUED`, `RUNNING`, `SUCCEEDED`, `INSUFFICIENT_DATA`, `FAILED`), `createdAt` values that include ties at the same millisecond, `SUCCEEDED` requests produced both by persist and by EA-6 reuse of one report, and a chosen `(projectId, comparisonId)` whose pointer belongs to that project, the list route over the in-memory DynamoDB model returns HTTP 200 with a body that:
+- passes `parse_contract('EvaluationReportList')`;
+- equals the reference list: the `SUCCEEDED` requests of that comparison in that project, sorted by `createdAt` descending then `requestId` ascending, and truncated to the first 50;
+- holds no request of another status, comparison or project;
+- has items with exactly the keys `requestId`, `reportId`, `goal`, `locale` and `createdAt`, each equal to the request's values;
+- is `{ items: [] }` when the comparison has no `SUCCEEDED` request.
+
+`list_entry_sort_key` order equals the reference order for every generated pair of entries. Targets `list_entry_sort_key`, `to_summary`, `list_reports` and `handle`.
+
+**Validates: Requirements 20.9, 20.1, 20.2, 20.3, 20.7, 20.8**
+
+### Property 37: Recorded_Model hashes ignore only Volatile_Id values
+
+*For all* generated model requests (system prompt, tool specs and messages of arbitrary Unicode text, including literal `<`, `\` and placeholder-shaped strings such as `<runId:1>`) containing Volatile_Ids of every kind (run, comparison, report, `req-` request, proposal and correlation IDs, and the untrusted-block nonce), and *for all* renamings that map each distinct Volatile_Id value to another valid value of the same kind while keeping distinct values distinct, `request_hash` of the renamed request equals `request_hash` of the original. *For all* edits that change any other character, or that make two distinct Volatile_Ids equal or two equal ones distinct, `request_hash` differs from the original.
+
+**Validates: Requirements 15.8, 15.9**
+
 ## Error Handling
 
 ### Evaluation_API
@@ -1007,8 +1087,12 @@ Targets `persist` and the fakes.
 |---|---|---|---|---|
 | Body > `MAX_REQUEST_BODY_BYTES` | 413 | `PAYLOAD_TOO_LARGE` | none | 1.4 |
 | No or unknown `cognito:groups` | 403 | `FORBIDDEN` | none | 17.6 |
-| Project hidden or missing; pointer missing or of another project; request missing | 404 | `NOT_FOUND` (one body) | none | 1.5, 17.7 |
-| Role lacks `evaluation.request`, `comparison.create` or `evaluation.view` | 403 | `FORBIDDEN` | none | 17.2, 17.3, 17.5 |
+| Project hidden, missing or `deleting = true`; pointer missing or of another project; request missing (all three routes) | 404 | `NOT_FOUND` (one body) | none | 1.5, 17.7, 20.5, EA-22 |
+| Admission transaction cancelled by the project not-deleting check | 404 | `NOT_FOUND` (one body) | none (transaction cancelled) | 1.5, EA-22 |
+| List route: `comparisonId` missing or malformed | 400 | `VALIDATION_ERROR` at `/comparisonId` | none | 20.4 |
+| List route: comparison with no `SUCCEEDED` request | 200 | — (`items: []`) | none | 20.7 |
+| List route: response fails `EvaluationReportList` | 500 | `INTERNAL_ERROR`, no items | none | 20.8 |
+| Role lacks `evaluation.request`, `comparison.create` or `evaluation.view` | 403 | `FORBIDDEN` | none | 17.2, 17.3, 17.5, 20.6 |
 | Missing or invalid `Idempotency-Key` | 400 | `VALIDATION_ERROR` | none | 1.9 |
 | Body Contract failure | 400 | `VALIDATION_ERROR` at `/comparisonId`, `/goal`, `/locale` or another path | none | 1.2, 1.3, 18.1 |
 | Same key, different body | 409 | `IDEMPOTENCY_CONFLICT` | none | 1.10 |
@@ -1037,7 +1121,8 @@ Every response body is built by `error_envelope`. The handler catches exceptions
 | `OUTPUT_REJECTED` (with `guardRejectReasons`) | Output_Guard | once | `FAILED` / `INTERNAL_ERROR` |
 | `VERSION_SKEW` | worker version comparison | no | `FAILED` / `INTERNAL_ERROR` |
 | `PERSIST_FAILED` | `PutObject` | no | `FAILED` / `SERVICE_UNAVAILABLE` |
-| `STRANDED_ARTIFACT` | cancelled transaction | no | unchanged, or `SUCCEEDED` on the holder's report (EA-6) |
+| `STRANDED_ARTIFACT` | cancelled transaction (request no longer `RUNNING`, key claimed, or a failed self-cleanup delete) | no | unchanged, or `SUCCEEDED` on the holder's report (EA-6) |
+| `PROJECT_DELETING` | persist or reuse transaction cancelled by the project not-deleting check | no | unchanged; the worker deletes its own `report.json` (persist path only) and the Project_Deletion_Worker removes the request (EA-22) |
 
 The FAILED message is always "The evaluation assistant did not return a valid report. The computed comparison is still available." (9.4, EA-21). The comparison stays readable, so the user still sees the computed numbers (R-02). An unhandled worker exception lands in the DLQ. The stuck-request rule (EA-15) then surfaces it as `FAILED`.
 
@@ -1058,8 +1143,8 @@ PBT applies because the guard, the Insufficient_Data_Check, key derivation, limi
 
 | Area | Examples |
 |---|---|
-| API | 202 body and `QUEUED` item for each body form; 413 at `MAX_REQUEST_BODY_BYTES + 1` with no parse call (1.4); Scenario Runner with an Admin header gets 403 on `POST` and 200 on `GET` (17.2, 17.4); a 400 that mixes `RUN_NOT_SUCCEEDED` with another code is passed through (EA-5) |
-| Worker | `RUNNING` with `startedAt` and `attempt` (9.1); `modelId`, `promptVersion` and `toolSetVersion` recorded (5.3); the token is in the signed header and absent from payload bytes; `VERSION_SKEW` on mismatched versions |
+| API | 202 body and `QUEUED` item for each body form; 413 at `MAX_REQUEST_BODY_BYTES + 1` with no parse call (1.4); Scenario Runner with an Admin header gets 403 on `POST` and 200 on `GET` (17.2, 17.4); a 400 that mixes `RUN_NOT_SUCCEEDED` with another code is passed through (EA-5); list route 200 with summaries for a Scenario Runner and for a 3D Player (20.1); list 500 when a stored list entry breaks `EvaluationReportList` (20.8); 404 for a project with `deleting = true` on each route; generated `requestId` matches the contract `req-` pattern (EA-24); the Evaluation_Request, Evaluation_Key and Report_List_Entry builders set `ProjectItemsPK` and the Idempotency_Record builder does not (EA-22) |
+| Worker | `RUNNING` with `startedAt` and `attempt` (9.1); `modelId`, `promptVersion` and `toolSetVersion` recorded (5.3); the token is in the signed header and absent from payload bytes; `VERSION_SKEW` on mismatched versions; persist cancelled by the project check deletes exactly its own `resultS3Key` and logs `PROJECT_DELETING`; the EA-6 reuse transaction writes one Report_List_Entry for the reusing request |
 | Agent | exactly three tool names (8.1); the model ID comes from the environment, and a source scan finds no `anthropic.` or `claude` literal (10.4); no region literal under `src/` (10.5); a tool result that asks to add a tool changes nothing (12.2); the prompt contains both locales' fixed sentences |
 | Guard | the incomparable seed case; "la causa del retraso" and "reducirán" (documents R-05); the catalog sentences pass both wording lists; the prediction list contains every glossary phrase |
 | Artifact | stored bytes contain no system-prompt line and no ledger field (7.9) |
@@ -1108,20 +1193,20 @@ Test IDs are `recorded-model::<caseId>`, and the summary prints `MODEL MODE: REC
 
 ### Not property-tested, and why
 
-- Requirements 16 and 19 are UI in `comparison-agent`'s path. Their model-based property belongs to `deriveReportPanelState` in `scenario-comparison` once G-06 lands, with an axe check for 16.8.
+- Requirements 16 and 19, including the Displayed_Comparison placement of 16.1, 16.7 and 19.5, are UI in `comparison-agent`'s path. Their model-based property belongs to `deriveReportPanelState` under `scenario-comparison` Requirement 17, with an axe check for 16.8.
 - 18.3 (the text is written in the Report_Locale) cannot be checked mechanically beyond the fixed sentences. The Eval_Dataset review covers it.
 - 1.12, 10.4, 10.5 and 13.1–13.4 are configuration or source rules, covered by CDK assertions, lint and scans.
 
 ## Decisions Needing Confirmation
 
-1. **EA-7:** the synthetic limitation format `"<SYNTHETIC_DEMAND_LIMITATION> (<demandRevisionId>[, …])"`, with RF-13 relaxed to "equals or starts with". Also, differing seeds or network revisions are listed comma-separated in the 14.3 and 14.4 sentences.
-2. **EA-8:** restore `numericDeltasSource: 'computed-tool'` in the contract, or drop that half of 3.2.
+1. **EA-7:** ~~the synthetic limitation format~~ resolved by 14.2 (A-20). Still open: differing seeds or network revisions are listed comma-separated in the 14.3 and 14.4 sentences.
+2. **EA-8:** resolved (A-19); 3.2 is unchanged and the contract keeps the field.
 3. **EA-9:** metrics are named by D-02 identifier in the narrative and the recommendation.
 4. **EA-10:** the Tool_Value_Set also allows the absolute value of negative numbers.
 5. **EA-11:** model-added limitation entries go through the wording and numeric rules.
-6. **EA-12:** add `comparisonKind` to the report and require the Demand_Kind_Sentence for `DEMAND` comparisons. This answers `scenario-comparison` A-14 and needs a new criterion (proposed 18.9).
-7. **EA-13:** add the list route `GET …/evaluation-requests?comparisonId=` as a new requirement (G-06).
-8. **EA-20:** add an `evaluation` catalog namespace in the shell.
+6. **EA-12:** resolved (A-17, 18.9, 18.10).
+7. **EA-13:** resolved (A-16, Requirement 20). The Report_List_Entry key layout is this design's choice.
+8. **EA-20:** resolved by the 2026-10-31 ruling (`evaluation` namespace, `scenario-comparison` Requirement 17).
 9. **A-08:** the Evaluation_Key excludes `modelId`, as the requirements state. This design recommends adding it, so a model change produces a new report instead of returning one written by the old model.
 10. **A-13:** "compensación" as the es-MX trade-off term.
 
@@ -1129,13 +1214,14 @@ Test IDs are `recorded-model::<caseId>`, and the summary prints `MODEL MODE: REC
 
 | ID | Spec | Gap | Proposed resolution |
 |---|---|---|---|
-| X-01 | `infrastructure-security` (IR-016) | The runtime role holds S3 and DynamoDB reads, which 13.1 forbids. The worker holds `GetObject` on `comparison`, and its `PutObject` covers all of `ai`. There is no header allowlist, SSM base URL or `LeadingKeys` condition. The worker needs 290 s against the 29 s cap (5.10). | Amend IR-016 to the IAM table above. Apply the PA-15 exception to `evaluation-worker`. |
-| X-02 | `data-contracts` | Requires the † additions, the RF-13 change (EA-7), restoring `numericDeltasSource` (EA-8), `comparisonKind` on the report (EA-12), `checkReportAgainstComparison` comparing `outcome`, a Python port with a parity fixture, and `EvaluationRequestView` fixtures. | One serialized contracts PR before this spec's code. |
+| X-01 | `infrastructure-security` (IR-016) | The runtime role holds S3 and DynamoDB reads, which 13.1 forbids. The worker holds `GetObject` on `comparison`, and its `PutObject` covers all of `ai`. There is no header allowlist, SSM base URL or `LeadingKeys` condition. The worker needs 290 s against the 29 s cap (5.10). | Amend IR-016 to the IAM table above. Apply the PA-15 exception to `evaluation-worker`. The 290 s worker, 0 async retries, the SSM parameter and runtime name `simtj_<env>_evaluation` are accepted (2026-10-31). Still to add: the list route with `Query` on `EVALKEY#*`, `ConditionCheckItem` on `PROJECT#*` for API and worker, and the worker's `DeleteObject` on its own `report.json` pattern (EA-13, EA-22). |
+| X-02 | `data-contracts` | Requires the † additions, the RF-13 change (EA-7), restoring `numericDeltasSource` (EA-8), `comparisonKind` on the report (EA-12), `checkReportAgainstComparison` comparing `outcome`, a Python port with a parity fixture, and `EvaluationRequestView` fixtures. | One serialized contracts PR before this spec's code. **Partly resolved (2026-10-31):** `EvaluationReportSummary` and `EvaluationReportList` are data-contracts Requirement 27, `numericDeltasSource` is kept (A-19), RF-13 accepts the 14.2 form (A-20), and `requestId` uses `req-` (no `evreq-` pattern). Still open: the other † rows and `comparisonKind` on the report (A-17). |
 | X-03 | `data-contracts` | `checkReportAgainstComparison` exists only in TypeScript. | Add `check_report_against_comparison` to `simtj_contracts`, with a TS-generated case file as for `check_patch_set_references`. |
-| X-04 | `scenario-comparison` | G-06: there is no Report_Panel requirement, 16.1 conflicts with 16.5, and there is no list route. G-07: the glossary uses `baselineValue`/`candidateValue`. A-14 needs an answer. | Add a requirement that adopts 16 and 19. Amend 16.1 to "beside the displayed comparison". This spec adds EA-13. Rename the glossary fields to `baseline`/`candidate` here (SC-1). EA-12 answers A-14. |
-| X-05 | `web-shell-auth` | The `evaluation` namespace is not in `FEATURE_NAMESPACES`. | Add it with the four keys (EA-20). |
-| X-06 | this spec (requirements) | These criteria need amending: the glossary Delta_Entry and 3.3 field names (SC-1); A-04 resolved as `RUN_NOT_SUCCEEDED` (EA-5); A-05 resolved with no new endpoint (EA-4); the new 18.9 (EA-12) and list route (EA-13); 14.2 wording (EA-7). | One requirements amendment PR before tasks. |
-| X-07 | `geospatial-persistence` | The orphan sweeper does not cover `projects/*/ai/evaluations/` stranded objects. | Extend the sweeper to unreferenced `report.json` objects, or accept the stranded objects and their cost (logged as `STRANDED_ARTIFACT`). |
+| X-04 | `scenario-comparison` | G-06: there is no Report_Panel requirement, 16.1 conflicts with 16.5, and there is no list route. G-07: the glossary uses `baselineValue`/`candidateValue`. A-14 needs an answer. | **Resolved (2026-10-31):** `scenario-comparison` Requirement 17 adopts 16 and 19; 16.1, 16.7 and 19.5 name the Displayed_Comparison; Requirement 20 adds the list route; the glossary uses `baseline`/`candidate` (A-18); 18.9 and 18.10 answer A-14 (A-17). |
+| X-05 | `web-shell-auth` | The `evaluation` namespace is not in `FEATURE_NAMESPACES`. | **Resolved (2026-10-31 ruling):** the Report_Panel copy lives in the shell `evaluation` namespace (EA-20). |
+| X-06 | this spec (requirements) | These criteria need amending: the glossary Delta_Entry and 3.3 field names (SC-1); A-04 resolved as `RUN_NOT_SUCCEEDED` (EA-5); A-05 resolved with no new endpoint (EA-4); the new 18.9 (EA-12) and list route (EA-13); 14.2 wording (EA-7). | **Resolved by commit d40750b** for SC-1, 18.9/18.10, Requirement 20 and 14.2. A-04 and A-05 still read as open in the requirements although this design resolves them (EA-5, EA-4). |
+| X-07 | `geospatial-persistence` | The orphan sweeper does not cover `projects/*/ai/evaluations/` stranded objects. | Extend the sweeper to unreferenced `report.json` objects, or accept the stranded objects and their cost (logged as `STRANDED_ARTIFACT`). Project deletion removes them with the rest of `projects/{projectId}/`. |
+| X-09 | this spec (requirements 7.7) | 7.7 says the worker never deletes a Report_Artifact, but the stranded-artifact ruling has the worker delete the `report.json` it wrote when its persist transaction is cancelled by the project not-deleting check (EA-22). That object is unreferenced and its project is being deleted, but it still meets the glossary Report_Artifact definition. | Amend 7.7 to except this self-cleanup, or define Report_Artifact as an object referenced by a `SUCCEEDED` request. Until then the design follows the ruling. |
 | X-08 | `ai-planning-agent` | The shared Banned_Wording_List fixture and `GOAL_METRIC` are requested by both agents. | One contracts request that both specs reference. |
 
 ## Risks
@@ -1146,3 +1232,4 @@ Test IDs are `recorded-model::<caseId>`, and the summary prints `MODEL MODE: REC
 - **R-06 (new):** The model must reproduce exact fixed sentences, metric identifiers and full-precision numbers. That may raise the rejection rate and the share of `FAILED` requests. Mitigations are rendering the exact strings in the prompt and measuring the acceptance rate per case in the live test. Relaxing a guard rule needs a requirements change, not a code change.
 - **R-07 (new):** The worker trusts the runtime-built Tool_Ledger for the Tool_Value_Set. A runtime bug that over-records values would weaken 3.7. The ledger code has its own tests, and the worker's own evidence bundle is the cross-check for manifests (8.10).
 - **R-08 (new):** The token passes through the async event and the DLQ, which is the risk PA-1 accepted. Its short lifetime limits exposure.
+- **R-09 (new, EA-22):** IAM cannot limit the worker's `DeleteObject` to the one key it wrote, so a worker bug could delete a referenced `report.json`. Bucket versioning keeps the noncurrent version for the lifecycle window, the delete call site is one function guarded by the project-check cancellation reason, and Property 30 checks that no other key is deleted.

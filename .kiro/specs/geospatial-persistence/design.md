@@ -13,6 +13,14 @@ The design has four deliverables:
 3. **`@simtj/api` (TypeScript Lambdas, `services/api/`).** Every HTTP route of this spec, the Pre_Token_Trigger, the Orphan_Sweeper and the two job failure handlers `network-prep-failure` and `demand-build-failure`, which close infrastructure gap G-03.
 4. **`fixtures/zona-rio/`.** The licensed OSM extract, the Fixture_Boundary, one reference network build and the Zona Río zone set.
 
+**Post-design amendment (2026-10-31, commit d40750b and the later Requirement 29 pass).** The requirements changed after this design was first written. The design now covers:
+
+- **G1 approval merge** (23.1 to 23.15, A-15, A-33): the Approval_Endpoint reads the Proposal_Pointer `PROPOSAL#<proposalId>` / `META`, merges the candidate onto the Source_Version with `mergeCandidateOperations` from `@simtj/contracts`, and validates the Merged_Patch_Set (GP-16 amended, GP-17).
+- **G5 member list** (22.10, 22.11, 22.13 to 22.16, A-34): `GET …/members` returns `ProjectMemberListResponse` with `email`, `displayName` and `role` read from Cognito per request (GP-18).
+- **G6 project deletion** (Requirement 29, 4.10, 6.11, 26.24, A-18, A-35): the `project-delete-api` and `project-delete-worker` functions, the Deletion_Target_Selector, the `ProjectItemsPK` attribute on every project-owned item this spec writes, and current-version-only S3 deletes (GP-19 to GP-23).
+- **G8 base transit routes** (10.9 to 10.13, A-36, A-37): the `transitRoutes` foreign member of `roads.geojson`, built by the Transit_Route_Deriver. This spec owns its shape, because `data-contracts` has no `roads.geojson` contract (GP-24, GP-25).
+- **A-32 error statuses**: 2.11 returns `409 NETWORK_NOT_READY` and 4.3 returns `409 NETWORK_REVISION_MISMATCH`, which this design already did (GP-3 resolved).
+
 ### Research findings that shape the design
 
 Content from the sources below was rephrased for compliance with licensing restrictions. Library versions are "pinned at implementation" and recorded in the PR.
@@ -33,7 +41,7 @@ Content from the sources below was rephrased for compliance with licensing restr
 |---|---|---|---|
 | GP-1 | Network_Preparer language (A-02, A-03) | **Python** in `packages/geospatial/prep/` (distribution `simtj-geoprep`, package `simtj_geoprep`) as a sixth uv workspace member. netconvert, `sumolib`, `pyosmium` and `pyproj` are native or Python tools, the SUMO image already runs Python, and `geospatial.md` says to prefer SUMO's own tools for anything SUMO reads. The root `pyproject.toml` change (member, source, `testpaths`, `eclipse-sumo` in the dev group) is a shared-file PR by `infra-agent`. | TypeScript would still have to shell out to netconvert inside the same image, would need a Node runtime there, and would reimplement `net.xml` parsing. |
 | GP-2 | When the `networkRevisionId` is chosen | **At study area creation.** The Area_Service reserves `networkRevisionId` and writes `boundary.geojson` to `networkBoundaryKey`, which becomes `StudyArea.boundaryS3Key`. The Network_Preparer reads the ID back from that key with `parseKey`, verifies the boundary bytes and does not rewrite them. `StudyArea.networkRevisionId` stays unset until `READY` (DC-5). | A separate area-level boundary key does not exist in the Key_Builder and would need a new contract key. |
-| GP-3 | HTTP status of a code | **Always `ERROR_CODE_TABLE[code].http`.** Two criteria disagree with the table: 2.11 asks for 409 with `VALIDATION_ERROR` (the table says 400) and 4.3 asks for 400 with `NETWORK_REVISION_MISMATCH` (the table says 409). This design returns `409 NETWORK_NOT_READY` for 2.11 and `409 NETWORK_REVISION_MISMATCH` for 4.3. **Both need one-line amendments.** | Per-route overrides would break `retryable`/status coupling, which data-contracts RF-15 enforces. |
+| GP-3 | HTTP status of a code | **Always `ERROR_CODE_TABLE[code].http`.** This design returns `409 NETWORK_NOT_READY` for 2.11 and `409 NETWORK_REVISION_MISMATCH` for 4.3. **Resolved (A-32):** both criteria were amended to these statuses, and every demand and zone set code takes its table status. | Per-route overrides would break `retryable`/status coupling, which data-contracts RF-15 enforces. |
 | GP-4 | Zone_Set_Pointer and Demand_Pointer keys (A-30) | `SK = ZONESET#<zoneSetRevisionId>` and `SK = DEMAND#<demandRevisionId>` under `PK = PROJECT#<projectId>`, so a request that carries only the revision ID resolves it with `GetItem`. Lists use `GSI1`: `AREA#<areaId>#ZONESETS` and `ZONESET#<zoneSetRevisionId>#DEMANDS`. Needs `Query` on `projects/index/GSI1` for the `zone-set` and `demand-input` roles (IR-006, IR-007 amendment), and `synthetic-demand` must write Demand_Pointers with these keys. | The A-30 sort key `ZONESET#<areaId>#<id>` cannot be read by ID alone, and `POST /demand-builds` carries no `areaId`. |
 | GP-5 | Server-generated IDs | `<prefix>-<ULID in lowercase>` (26 characters of `[0-9a-z]`). ULIDs sort by creation time, so sort-key order is `createdAt` order (26.27). | Random suffixes need a separate time-ordered sort key on every list. |
 | GP-6 | Function serving `POST …/versions/{versionId}/demand-switch` | **`version`**, not `demand-input`. The switch is a Version_Service write (27.15), and only the `version` role can read and write `scenarioVersion` objects. Logically the route is still part of the Demand_Input_Service. Needs an IR-007 route-table amendment. | Granting `demand-input` the `scenarioVersion` prefix gives two roles write access to immutable version objects. |
@@ -41,12 +49,21 @@ Content from the sources below was rephrased for compliance with licensing restr
 | GP-8 | A stranded `interventions.json` at the next version number | When the transaction fails after the S3 write (13.3), the client retries with the same `Idempotency-Key`. The retry reuses the reserved `versionId` and bytes, and an existing object with an equal checksum counts as "already written". **A different, unreferenced object older than 120 s is taken over with `If-Match: <ETag>`.** Its writer is certainly gone (Lambda timeout ≤ 29 s), and no `ScenarioVersion` item references it. | Reading 5.5 strictly (`VERSION_CONFLICT` whenever the key exists) blocks that scenario until the Orphan_Sweeper runs, up to 48 hours. |
 | GP-9 | A duplicate request while the first is still running | `503 SERVICE_UNAVAILABLE` (retryable). `IDEMPOTENCY_CONFLICT` is kept for a different body hash (12.4). | `409 IDEMPOTENCY_CONFLICT` is not retryable, so clients would give up on a request that is about to succeed. |
 | GP-10 | Counting Enabled_Admins and listing roles (A-22, infra G-04) | `ListUsers` pages plus `AdminListGroupsForUser` per user. `ListUsersInGroup` is not granted (IR-004 BLOCKED part). The pool holds only Admin-created users, so a full pass is small (hypothesis, measured). The race in R-09 is accepted, because the allowlist role has no DynamoDB lock item. | Amend 14.33 to add `ListUsersInGroup`, which turns the admin count into one call. |
-| GP-11 | Role_Group check in the Membership_Service (22.7) | Needs `cognito-idp:AdminListGroupsForUser` on the `membership` role. The infra lint rule `COGNITO_ADMIN_SCOPE` currently reserves that action for `allowlist-admin`. **Request: IR-003 amendment plus a lint exception for this read-only action.** | Drop "not in any Role_Group" from 22.7. Every pool user is in a group anyway, unless an allowlist call half-failed (25.9). |
+| GP-11 | Role_Group check in the Membership_Service (22.7) | Needs `cognito-idp:AdminListGroupsForUser` on the `membership` role. **Resolved:** `infrastructure-security` grants the `membership` role read-only `ListUsers`, `AdminGetUser` and `AdminListGroupsForUser`, which also covers the member list of GP-18 (A-34). | Drop "not in any Role_Group" from 22.7. Every pool user is in a group anyway, unless an allowlist call half-failed (25.9). |
 | GP-12 | Read routes that the criteria need but the route table lacks | Requested: `GET /projects/{projectId}/areas` (17.3), `GET /projects/{projectId}/scenarios` and `GET …/scenarios/{scenarioId}` (6.10, 17.3), `GET …/versions/{versionId}` (6.10), and the four artifact routes in "Route table" (15.1). | Without them, criteria 6.10, 15.1 and 17.3 have no route to test. |
 | GP-13 | Geometry predicates and distances | Containment and intersection tests run in degree space, the planar convention of GeoJSON (RFC 7946). Distances shorter than 10 km run in a local tangent plane built from WGS84 radii of curvature at the query latitude. A test checks that this distance agrees with geographiclib `Inverse` within 1 cm, a hypothesis that the test measures. | Geodesic distance to a segment has no closed form and needs iteration in a hot loop. |
 | GP-14 | Vehicle-permitted edge (9.2, A-26) | An edge whose lanes allow `passenger` on at least one lane. | "Any motorized Vehicle_Class" would keep truck-only service roads in the strongly connected component check. |
 | GP-15 | Failure codes for crashed jobs | Study area: `PREPARATION_TIMEOUT` (2.8), `PREPARATION_TASK_FAILED` and `PREPARATION_START_FAILED`. Demand_Build: `DEMAND_BUILD_TIMEOUT`, `SERVICE_UNAVAILABLE` (task could not start) and `INTERNAL_ERROR`. All of these are in `ERROR_CODES` or match the open `StudyArea.failure.code` pattern. | — |
-| GP-16 | Proposal lookup (A-15) | `ai-planning-agent` writes a pointer item `PROJECT#<projectId>` / `PROPOSAL#<proposalId>` with `requestId`, `scenarioId` and `resultS3Key`. `PlanningProposal` carries `sourceScenarioVersionId`, but a version ID is unique only inside its scenario, so `scenarioId` is needed. | Scanning planning requests is forbidden by 17.2. |
+| GP-16 | Proposal lookup (A-15) | **Amended (A-15, planning PA-4):** `ai-planning-agent` writes the Proposal_Pointer `PK = PROPOSAL#<proposalId>`, `SK = META` with `projectId`, `scenarioId`, `requestId`, `resultS3Key` and `resultChecksum`, in the same transaction that marks the request `SUCCEEDED`. The Approval_Endpoint reads it with one `GetItem` and treats a pointer whose `projectId` differs from the path like a missing one (23.2). `scenarioId` is needed because a version ID is unique only inside its scenario. The pointer also carries `ProjectItemsPK` (GP-21), written by the planning worker. | The original `PROJECT#<projectId>` / `PROPOSAL#<proposalId>` key would need a planning-worker `PutItem` grant on `PROJECT#*` leading keys. |
+| GP-17 | Approval merge inputs (23.5, 23.6, 23.11) | The Source_Version is `SCENARIO#<pointer.scenarioId>` / `VERSION#<sourceScenarioVersionId>`, read with `ConsistentRead`. Its `interventions.json` is read and hashed before the merge, and a mismatch with `interventionsChecksum` is `500 INTERNAL_ERROR` (log `errorCode: SOURCE_CHECKSUM_MISMATCH`). The Merged_Patch_Set is `{ schemaVersion, baseNetworkRevisionId: scenario.networkRevisionId, operations: mergeCandidateOperations(source.operations, candidate.operations) }` and goes through `parseContract('PatchSet')` before `validatePatchSet`, so more than `MAX_OPERATIONS_PER_PATCH_SET` merged operations or a repeated `opId` is `400 VALIDATION_ERROR` (data-contracts 25.5). The `parentVersionId` is the Source_Version even when the head has moved; `expectedHeadVersionId` still guards the head (23.8). | Merging onto the current head instead of the Source_Version would apply a proposal to a state the planning agent never saw. |
+| GP-18 | Member list Cognito reads (22.13 to 22.15, R-11) | For each membership item of the page: `AdminGetUser(Username = userSub)` for `email`, `name` and `Enabled`, then `AdminListGroupsForUser(Username = userSub)` and `resolveRole`. The pool uses `signInAliases: { email: true }`, so the Cognito username is the `sub`. Calls run with a concurrency of 5 and are memoized for the request only. `UserNotFoundException` gives three `null` fields for that member (22.14). `TooManyRequestsException` on any call aborts the page with `429 RATE_LIMITED` (22.15). Nothing is cached across requests, so a role change shows on the next list. | Storing email or role on the membership item is forbidden by 22.11 and data-contracts 23.33. |
+| GP-19 | Project deletion host (29.2, infra 22.2, 22.7) | Two Lambda functions in `services/api`: `project-delete-api` serves both routes and invokes `project-delete-worker` asynchronously (`InvocationType: Event`) with `{ projectId, correlationId, attemptId }`. The worker timeout is `projectDeleteTimeoutSeconds` (900), with the default 2 async retries and an SQS on-failure queue (infra). Every start or restart writes a new `attemptId` (a ULID) to the Project_Deletion_Record as an internal attribute `workerAttemptId`, stripped before `parseContract` like the key attributes. A worker proceeds only while the record is `DELETING` with its own `attemptId`, and every record write it makes carries that condition. A retried event for a superseded attempt therefore exits with `outcome: STALE_ATTEMPT`, and two workers never write the same record. A `DELETING` record whose `startedAt` is older than 3 × `maxProjectDeletionSeconds` is stale (29.23): `DELETE` restarts it with a new `attemptId` under a condition on the stored `startedAt` and `workerAttemptId`, so a worker of the stale attempt that wakes up later exits as `STALE_ATTEMPT`, and of concurrent restarts only one wins and invokes (29.24). | A Step Functions workflow would add a state machine, a role and a new IR for a job that fits in one Lambda run. |
+| GP-20 | Project_Item_Set listing (29.14, A-35) | `Query` `ProjectItemsIndex` (name from the `PROJECT_ITEMS_INDEX_NAME` environment variable, attribute from `PROJECT_ITEMS_PK_ATTRIBUTE`) with `ProjectItemsPK = projectItemsPartitionValue(projectId)` on the Projects_Table and on the Simulations_Table, paged. A second `Query` with `ConsistentRead` on the base partition `PK = PROJECT#<projectId>` catches any item that lacks `ProjectItemsPK`; such items are deleted too and counted in the log as `itemsWithoutProjectItemsPk`, which should be 0. The index is `KEYS_ONLY` and eventually consistent, so the verification listing of 29.15 confirms every index hit with a consistent `GetItem` on the base table. A hit whose base item is gone is a stale index entry, not a remaining item. Objects are listed with `ListObjectsV2` on `projects/{projectId}/` (with the trailing slash), which is strongly consistent. | `Scan` is forbidden (17.2) and is not granted. |
+| GP-21 | `ProjectItemsPK` on items this spec writes (infra A-47, IS-12) | Every project-owned item written by this spec carries `ProjectItemsPK = projectItemsPartitionValue(projectId)`: Project, Project_Membership, StudyArea, Scenario, ScenarioVersion, Zone_Set_Pointer and Demand_Build. `store/items.ts` adds it in the one item builder per entity, and a property-style unit test over every builder asserts it. The Project_Deletion_Record and Idempotency_Records never carry it. Items written by other specs (Demand_Pointer, Proposal_Pointer, planning and evaluation requests, runs, comparisons) must carry it too; that is their owners' work (X-16). | — |
+| GP-22 | Hiding a deleting project (29.10) | The 29.1 transaction sets `deleting = true` and also `REMOVE GSI1PK, GSI1SK` on the `Project` item, so the Admin list on `GSI1 PROJECTS` drops it with no filter. `loadProjectAccess` treats a `Project` item with `deleting = true` as absent, so every route except the two deletion routes returns the 404 of 6.7. The member list path (`MemberIndex`, then `BatchGetItem`) drops a deleting project, which can return a page shorter than `limit` with a `nextCursor`. | A `FilterExpression` on `GSI1` makes Admin pages short and still reads the item. |
+| GP-23 | Worker deadline and failure codes (29.17, infra G-17) | `deadline = start + min(maxProjectDeletionSeconds, context.getRemainingTimeInMillis() / 1000) − 60 s`. The worker checks it before every batch call. Past the deadline it stops issuing deletes and writes `FAILED` with `PROJECT_DELETION_FAILED` (503, retryable). The same code is used when a delete call still fails after the SDK retries and when the third pass still finds something. `PROJECT_HAS_ACTIVE_RUNS` (409, not retryable) is used when the worker's own active-run re-check at the start of an attempt finds a run. In both cases `failure.retryable` comes from `ERROR_CODE_TABLE`. A repeated `DELETE` restarts a `FAILED` deletion either way (29.7). | — |
+| GP-24 | Base transit routes (10.9 to 10.12, A-37) | The Transit_Route_Deriver reads the `type=route`, `route=bus` relations of the clipped `source.osm.xml` with pyosmium, not netconvert's `--ptline-output`, because the criteria are stated over relation tags and member order. `routeId = transitRouteIdFor(relationId)` = `osm-route-<relationId>`. A stop member (role `stop`, `stop_entry_only`, `stop_exit_only` or `platform*`) maps to a `stopId` through the Id_Mapping `transitStops` entries built from netconvert's `--ptstop-output`. `stopIds` keep relation member order and drop later repeats of a stop, so the list is also a valid `UPSERT_TRANSIT_ROUTE` `stopIds` (data-contracts 8.2, 8.3). `interval` is parsed as `m`, `hh:mm` or `hh:mm:ss` and rounded to whole minutes; a value outside 1 to 120 (`MAX_HEADWAY_MINUTES`) counts as unparseable and takes `defaultHeadwayMinutes` (15). A relation with more than `MAX_STOPS_PER_ROUTE` mapped stops is excluded with reason `TOO_MANY_MAPPED_STOPS`. The Network_Id_Index `transitRouteIds` are exactly the `routeId` values of the derived routes. | Using netconvert's `ptLine` output depends on how the pinned SUMO version names lines and periods, which this design cannot check before implementation. |
+| GP-25 | Owner of the `roads.geojson` shape (G8, data-contracts gap list) | `data-contracts` defines no `roads.geojson` contract and left `transitRoutes` to this spec. `@simtj/geospatial` exports `RoadsFeatureCollectionSchema` (Zod) and `BaseTransitRouteSchema`, and commits their JSON Schema at `packages/geospatial/schema/roads-feature-collection.schema.json`. `simtj_geoprep.roads_model` mirrors it in Pydantic. A shared fixture test parses `fixtures/zona-rio/reference/roads.geojson` with both and fails on any disagreement (10.13). Consumers import the schema from `@simtj/geospatial`; none redeclares it. | Moving the shape into `packages/contracts` later is a pure relocation and is preferred if `2d-editor` and `simulation-lifecycle` want one shared validator (X-06, X-17). |
 
 ## Architecture
 
@@ -68,7 +85,10 @@ flowchart LR
     appr["approval"]
     art["artifact-access"]
     allow["allowlist-admin"]
+    pdel["project-delete-api"]
   end
+  pdw["project-delete-worker (async)"]
+  simt[("Simulations_Table")]
   pt["pre-token"]
   sweep["orphan-sweeper (daily)"]
   npf["network-prep-failure"]
@@ -85,7 +105,11 @@ flowchart LR
 
   ed --> geoB
   ed -->|JWT| pipe
-  pipe --> proj & area & ver & zs & di & appr & art & allow
+  pipe --> proj & area & ver & zs & di & appr & art & allow & pdel
+  pdel -->|record + deleting flag, then Invoke Event| pdw
+  pdel -->|active-run check| simt
+  pdw -->|Query ProjectItemsIndex, delete| ddb & simt
+  pdw -->|ListObjectsV2, DeleteObjects no VersionId| s3
   area -->|S3 boundary, then item, then StartExecution| npsm
   npsm -->|ecs:runTask.sync| prep
   npsm -->|Catch| npf
@@ -189,6 +213,49 @@ stateDiagram-v2
 
 `READY` and `FAILED` are terminal in both machines. Every transition is a DynamoDB conditional update whose condition names the allowed source states ("Job status guards"), so a late writer can never move a terminal item.
 
+### Project deletion (Requirement 29)
+
+```mermaid
+sequenceDiagram
+  participant C as Admin client
+  participant A as project-delete-api
+  participant P as Projects_Table
+  participant S as Simulations_Table
+  participant W as project-delete-worker
+  participant B as Artifact_Bucket
+  C->>A: DELETE /projects/{projectId}
+  A->>P: BatchGetItem(ConsistentRead) PROJECT#p/META, PROJECTDELETION#p/META
+  A->>S: Query ProjectItemsIndex PROJECTITEMS#p, status from index (active-run check, X-18)
+  A->>P: TransactWrite: Put record DELETING (attribute_not_exists) + Update Project SET deleting REMOVE GSI1PK, GSI1SK (attribute_exists)
+  A->>W: Invoke Event {projectId, correlationId, attemptId}
+  A-->>C: 202 ProjectDeletionRecord
+  loop pass 1..3 (until both listings are empty)
+    W->>P: Query ProjectItemsIndex + Query PROJECT#p (consistent)
+    W->>S: Query ProjectItemsIndex
+    W->>B: ListObjectsV2 projects/p/
+    W->>W: Deletion_Target_Selector
+    W->>P: BatchWriteItem deletes (all but Project item)
+    W->>S: BatchWriteItem deletes
+    W->>B: DeleteObjects (no VersionId)
+    W->>P: DeleteItem PROJECT#p/META
+    W->>P: verification listing (index hits confirmed by GetItem)
+  end
+  W->>P: Update record → DELETED (status = DELETING AND workerAttemptId = :a)
+  Note over W,P: delete failure, pass 3 not empty, deadline or active run → FAILED {code, retryable}
+```
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> DELETING: DELETE (29.1)
+  DELETING --> DELETED: worker, listings empty (29.15)
+  DELETING --> FAILED: worker (29.17) or invoke failure
+  FAILED --> DELETING: repeated DELETE (29.7)
+  DELETING --> DELETING: DELETE on stale record, new attemptId (29.23)
+```
+
+`DELETED` is terminal. The record expires through the TTL attribute `expiresAt` 30 days after `finishedAt` (`PROJECT_DELETION_RECORD_RETENTION_SECONDS`); after that, `DELETE` and `GET …/deletion` return 404 under 29.9.
+
 ### Ownership of the job failure handlers (infra gap G-03)
 
 `geo-agent` owns both handlers, in `services/api/src/handlers/network-prep-failure.ts` and `demand-build-failure.ts`, built to `services/api/dist/<id>`. This matches the function inventory of `infrastructure-security` (Simulation_Stack, IR-009, IR-010). The `simtj:owner-spec` tag of both should read `geospatial-persistence`, because the Demand_Build item is defined here (A-25). The inventory currently lists "geospatial-persistence / synthetic-demand" for the second one.
@@ -205,6 +272,7 @@ packages/geospatial/                       @simtj/geospatial (TS member template
 ├── PERFORMANCE.md                         measured numbers (21.3, 24.9)
 ├── README.md                              public API, browser-safety rule, fixture usage
 ├── fixtures/projection-points.json        Python-written parity points (20.3)
+├── schema/roads-feature-collection.schema.json   generated from roads.ts, committed (GP-25)
 ├── src/
 │   ├── index.ts                           public barrel
 │   ├── errors.ts                          GeoValidationError (code VALIDATION_ERROR)
@@ -215,6 +283,7 @@ packages/geospatial/                       @simtj/geospatial (TS member template
 │   │                                      isInsideBox, validateStudyAreaBox, ringSelfIntersects
 │   ├── feature-index.ts                   FeatureIndex type guard helpers, cellRange
 │   ├── spatial-lookup.ts                  lookupFeature, bruteForceLookup (test oracle, exported from ./testing)
+│   ├── roads.ts                           RoadsFeatureCollectionSchema, BaseTransitRouteSchema (GP-25)
 │   ├── zones/
 │   │   ├── zone-validator.ts              validateZones
 │   │   ├── zone-edge-deriver.ts           deriveZoneMemberEdges
@@ -238,6 +307,8 @@ packages/geospatial/                       @simtj/geospatial (TS member template
         ├── topology.py                    run_gates (Topology_Validator)
         ├── artifacts.py                   build_roads, build_id_mapping, build_network_id_index,
         │                                  build_feature_index, build_manifest
+        ├── transit.py                     derive_transit_routes (Transit_Route_Deriver), parse_interval (G8)
+        ├── roads_model.py                 Pydantic mirror of RoadsFeatureCollectionSchema (GP-25)
         ├── status.py                      guarded StudyArea updates
         ├── store.py                       S3/DynamoDB/SSM ports and boto3 adapters
         ├── logging.py                     sanitized JSON logger
@@ -252,9 +323,10 @@ services/api/                              @simtj/api
     │                                      identity-fields.ts, errors.ts, response.ts, correlation.ts
     ├── access/                            decide-access.ts, project-access.ts
     ├── idempotency/                       gate.ts (pure), store.ts
-    ├── domain/                            projects.ts, membership.ts, areas.ts, versions.ts, zone-sets.ts,
+    ├── domain/                            projects.ts, membership.ts, member-view.ts, areas.ts, versions.ts, zone-sets.ts,
     │                                      demand.ts, approval.ts, allowlist.ts, artifacts.ts, sweeper.ts,
-    │                                      job-failure.ts, pre-token.ts
+    │                                      job-failure.ts, pre-token.ts, project-deletion.ts,
+    │                                      deletion-target-selector.ts
     ├── store/                             items.ts (key builders and item ↔ document), queries.ts
     ├── ports/                             interfaces: Db, Blob, Cognito, Jobs, Params, Clock, Ids, Logger
     ├── adapters/aws/                      AWS SDK v3 implementations
@@ -262,7 +334,7 @@ services/api/                              @simtj/api
     └── log/logger.ts                      allowlisted-field JSON logger
 ```
 
-`packages/geospatial/src/**` (tests excluded) may import only `@simtj/contracts` and the three libraries above. A test walks the import graph and fails on `node:*`, `fs`, `process`, `window`, `document`, `@aws-sdk/*` or `fetch` (1.13). Every library is added to the pnpm catalog through the shared-file PR of `infra-agent`, together with `esbuild`, `ulid`, `@aws-sdk/client-{dynamodb,s3,sfn,ssm,cognito-identity-provider}`, `@aws-sdk/lib-dynamodb` and `@aws-sdk/s3-request-presigner`.
+`packages/geospatial/src/**` (tests excluded) may import only `@simtj/contracts`, the three libraries above and `zod` (catalog version shared with `@simtj/contracts`, for `roads.ts` only). A test walks the import graph and fails on `node:*`, `fs`, `process`, `window`, `document`, `@aws-sdk/*` or `fetch` (1.13). Every library is added to the pnpm catalog through the shared-file PR of `infra-agent`, together with `esbuild`, `ulid`, `@aws-sdk/client-{dynamodb,s3,sfn,ssm,cognito-identity-provider}`, `@aws-sdk/lib-dynamodb` and `@aws-sdk/s3-request-presigner`.
 
 ### `@simtj/geospatial` public API
 
@@ -399,6 +471,8 @@ class ConversionSettings:
         "unclassified", "residential", "motorway_link", "trunk_link", "primary_link",
         "secondary_link", "tertiary_link", "living_street", "service")
     include_transit: bool = True
+    transit_route_types: tuple[str, ...] = ("bus",)                           # OSM route=* values read (GP-24)
+    default_headway_minutes: int = 15                                         # assumption, not observed (10.10, A-36)
     max_unreachable_edge_share: float = 0.0                                   # (9.3)
     netconvert_options: tuple[tuple[str, str], ...] = (...)                   # full list, see below
 
@@ -412,6 +486,21 @@ class Projection:
     def __init__(self, projection: str) -> None: ...      # required, no default
     def to_local(self, lon: float, lat: float) -> tuple[float, float]: ...
     def to_wgs84(self, x: float, y: float) -> tuple[float, float]: ...   # GeoValidationError on non-finite
+
+# transit.py (Requirement 10.9 to 10.12, G8): pure, no I/O
+@dataclass(frozen=True)
+class OsmRouteRelation: relation_id: int; tags: Mapping[str, str]; members: tuple[tuple[Literal["n", "w"], int, str], ...]  # (type, ref, role)
+@dataclass(frozen=True)
+class BaseTransitRoute: route_id: str; name: str | None; stop_ids: tuple[str, ...]; headway_minutes: int
+@dataclass(frozen=True)
+class TransitDerivation:
+    routes: tuple[BaseTransitRoute, ...]                                    # sorted by route_id
+    headway_sources: tuple[tuple[str, Literal["OSM_INTERVAL", "DEFAULT"]], ...]
+    excluded: tuple[tuple[int, Literal["TOO_FEW_MAPPED_STOPS", "TOO_MANY_MAPPED_STOPS"]], ...]
+def transit_route_id_for(relation_id: int) -> str: ...                     # "osm-route-<relation_id>"
+def parse_interval_minutes(value: str | None) -> int | None: ...           # m | hh:mm | hh:mm:ss → round to minutes; None outside 1..120
+def derive_transit_routes(relations: Sequence[OsmRouteRelation], index: NetworkIdIndex, id_mapping: IdMapping,
+                          default_headway_minutes: int) -> TransitDerivation: ...
 ```
 
 `netconvert` options (fixed list, recorded in Conversion_Settings and `Network_Manifest.extractionOptions`):
@@ -425,7 +514,7 @@ class Projection:
 - `--junctions.join true`
 - `--tls.guess-signals true`
 - `--tls.join true`
-- `--ptstop-output <stops.xml>` and `--ptline-output <lines.xml>` when `include_transit`
+- `--ptstop-output <stops.xml>` and `--ptline-output <lines.xml>` when `include_transit` (the stop output feeds the Id_Mapping `transitStops`; the line output is kept only for diagnostics, GP-24)
 - `--output-file network.net.xml`
 
 The list is checked against the pinned SUMO version at implementation. `netconvert_version` comes from `netconvert --version` and is never assumed.
@@ -440,7 +529,14 @@ The list is checked against the pinned SUMO version at implementation. `netconve
 6. `run_netconvert`. A non-zero exit gives `NETCONVERT_FAILED` with the last 20 lines of stderr in the log, never in the item. Non-internal edges are counted, and more than `maxNetworkEdges` gives `NETWORK_TOO_LARGE` with `reasons[0].count` = the measured count (2.9).
 7. Guarded update `PREPARING → VALIDATING`. Parse `NetModel` with `sumolib`, then call `run_gates` (9.1 to 9.8). Any failure gives `TOPOLOGY_INVALID` with one reason per failed gate (9.7).
 8. Build the artifacts:
-   - `roads.geojson`: edge LineStrings with `id = edgeId` and `inStudyArea` = the polyline intersects the Sub_Portion box (2.5, 10.6), plus junction Points and transit stop Points; see Data Models
+   - `roads.geojson`: edge LineStrings with `id = edgeId` and `inStudyArea` = the polyline intersects the Sub_Portion box (2.5, 10.6), plus junction Points and transit stop Points, plus the top-level `transitRoutes` foreign member; see Data Models
+   - `transitRoutes`: `derive_transit_routes` over the `route=bus` relations of the clipped `source.osm.xml` (read with pyosmium), the Network_Id_Index stop IDs and the Id_Mapping `transitStops`. Rules, all in GP-24:
+     - a relation qualifies when at least 2 distinct stop members map to transit stop IDs of the revision (10.9); otherwise it is recorded in `excludedTransitRoutes` with `TOO_FEW_MAPPED_STOPS` (10.11)
+     - `name` is the relation's `name` tag, omitted when absent; `stopIds` follow member order with later repeats dropped
+     - `headwayMinutes` is `parse_interval_minutes(tags["interval"])` or `default_headway_minutes`, and every route is listed in `transitRouteHeadwaySources` as `OSM_INTERVAL` or `DEFAULT` (10.10)
+     - no qualifying relation gives `transitRoutes: []`
+     - the Network_Id_Index `transitRouteIds` are the derived `routeId` values, so an editor operation can target only a route that exists (A-37)
+   - `roads.geojson` is validated with `roads_model` before it is written; a failure gives `MANIFEST_INVALID` (10.8, 10.13)
    - `id-mapping.json`, `network-id-index.json`, `feature-index.json`, `conversion-settings.json`
    - the manifest
    The Network_Id_Index and the manifest are validated with `parse_contract`, and a failure gives `MANIFEST_INVALID` (10.8).
@@ -457,25 +553,29 @@ Any `PrepFailure(code, reasons)` raised in steps 2 to 10 results in the guarded 
 
 ```ts
 export interface Db {
-  get(key: Key, opts?: { consistent?: boolean }): Promise<Item | null>;
+  get(key: Key, opts?: { consistent?: boolean; table?: TableName }): Promise<Item | null>;
   batchGet(keys: Key[], opts: { consistent: true }): Promise<(Item | null)[]>;
-  query(q: { index?: 'GSI1' | 'MemberIndex'; pk: string; skBeginsWith?: string; forward: boolean; limit: number; startKey?: Key }): Promise<{ items: Item[]; lastKey?: Key }>;
+  query(q: { table?: TableName; index?: 'GSI1' | 'MemberIndex' | 'ProjectItemsIndex'; pk: string; skBeginsWith?: string; forward: boolean; limit: number; startKey?: Key; consistent?: boolean }): Promise<{ items: Item[]; lastKey?: Key }>;
   put(item: Item, cond?: Condition): Promise<void>;            // throws ConditionFailed
   update(key: Key, update: UpdateSpec, cond?: Condition): Promise<Item>;
-  delete(key: Key): Promise<void>;
+  delete(key: Key, opts?: { table?: TableName }): Promise<void>;
+  batchDelete(table: TableName, keys: Key[]): Promise<{ unprocessed: Key[] }>;   // ≤ 25 keys, project-delete-worker only
   transact(ops: TransactOp[]): Promise<void>;                  // throws TransactionCanceled{ reasons[] }
 }
+type TableName = 'projects' | 'simulations';                   // default 'projects'; names from PROJECTS_TABLE / SIMULATIONS_TABLE
 export interface Blob {
   putImmutable(key: string, bytes: Uint8Array, contentType: string, opts?: { ifMatch?: string }): Promise<{ etag: string }>;  // throws KeyExists
   get(key: string): Promise<{ bytes: Uint8Array; etag: string; lastModified: Date } | null>;
   head(key: string): Promise<{ etag: string; bytes: number; lastModified: Date } | null>;
   list(prefix: string, startAfter?: string): Promise<{ objects: { key: string; lastModified: Date }[]; next?: string }>;
   delete(key: string): Promise<void>;
+  deleteCurrent(keys: string[]): Promise<{ deleted: string[]; failed: string[] }>;  // DeleteObjects ≤ 1,000 keys, never a VersionId (29.13)
   presignGet(key: string, expiresInSeconds: 900): Promise<string>;
 }
 export interface Jobs { start(machine: 'networkPrep' | 'demandBuild', name: string, input: JobInput): Promise<void> }  // throws JobStartFailed
+export interface Invoker { invokeDeletionWorker(e: { projectId: string; correlationId: string; attemptId: string }): Promise<void> }  // InvocationType Event
 export interface Params { getNumber(name: LimitName): Promise<number> }   // no cache: read per request (1.3, 1.14)
-export interface CognitoPort { listUsers(filter?: CognitoFilter, token?: string): Promise<CognitoPage>; adminListGroupsForUser(username: string): Promise<string[]>; /* + admin writes */ }
+export interface CognitoPort { listUsers(filter?: CognitoFilter, token?: string): Promise<CognitoPage>; adminGetUser(username: string): Promise<CognitoUser | null>; adminListGroupsForUser(username: string): Promise<string[]>; /* + admin writes */ }
 export interface Clock { now(): Date } export interface Ids { next(prefix: IdPrefix): string }   // ULID-based (GP-5)
 ```
 
@@ -497,6 +597,8 @@ export interface Clock { now(): Date } export interface Ids { next(prefix: IdPre
 | `pre-token` | `preTokenGeneration` | Cognito V2_0 |
 | `orphan-sweeper` | `sweep` | EventBridge `rate(1 day)` |
 | `network-prep-failure`, `demand-build-failure` | `onJobFailure` | NetworkPrep and DemandBuild Catch |
+| `project-delete-api` | `deleteProject`, `getProjectDeletion` | `DELETE /projects/{projectId}`, `GET /projects/{projectId}/deletion` (GP-19) |
+| `project-delete-worker` | `runProjectDeletion` | asynchronous invoke from `project-delete-api` only |
 
 ### Route table
 
@@ -507,7 +609,9 @@ export interface Clock { now(): Date } export interface Ids { next(prefix: IdPre
 | `POST /projects` | `project.create` | ✓ | `CreateProjectRequest` | 201 `Project` |
 | `GET /projects?limit&cursor` | `project.view` (role only) | | query | 200 `{ items: Project[], nextCursor }` |
 | `GET /projects/{projectId}` | `project.view` | | path | 200 `Project` |
-| `GET /projects/{projectId}/members?limit&cursor` | `project.members.manage` | | query | 200 `{ items: ProjectMembership[], nextCursor }` |
+| `DELETE /projects/{projectId}` | `project.delete` (6.11) | | path | 202 / 200 `ProjectDeletionRecord` (29.2, 29.5 to 29.7) |
+| `GET /projects/{projectId}/deletion` | `project.delete` (6.11) | | path | 200 `ProjectDeletionRecord` (29.8) |
+| `GET /projects/{projectId}/members?limit&cursor` | `project.members.manage` | | query | 200 `ProjectMemberListResponse` (G5) |
 | `GET /projects/{projectId}/members/{userSub}` | `project.members.manage` | | path | 200 `ProjectMembership` |
 | `PUT /projects/{projectId}/members/{userSub}` | `project.members.manage` | | none | 201 / 200 `ProjectMembership` |
 | `POST /projects/{projectId}/members` | `project.members.manage` | ✓ | `CreateMembershipRequest` (X-03) | 201 / 200 `ProjectMembership` |
@@ -540,7 +644,9 @@ export interface Clock { now(): Date } export interface Ids { next(prefix: IdPre
 | `PUT /admin/users/{userSub}/role` | `admin.users.manage` | | `ChangeRoleRequest` | 200 `AllowlistUser` |
 | `POST /admin/users/{userSub}/disable`, `…/enable` | `admin.users.manage` | ✓ | none | 200 `AllowlistUser` |
 
-No route updates or deletes a `ScenarioVersion`, `interventions.json`, Zone_Set_Pointer or zone set object (4.10, 26.24). A test enumerates the route table and fails on any `PUT`, `PATCH` or `DELETE` under `/scenarios/` or `/zone-sets/`.
+No route updates or deletes a `ScenarioVersion`, `interventions.json`, Zone_Set_Pointer or zone set object (4.10, 26.24). The only deletion path is `DELETE /projects/{projectId}`, which removes the whole project (Requirement 29). A test enumerates the route table and fails on any `PUT`, `PATCH` or `DELETE` under `/scenarios/` or `/zone-sets/`, and on any `DELETE` route other than `DELETE /projects/{projectId}` and `DELETE /projects/{projectId}/members/{userSub}`.
+
+`DELETE /projects/{projectId}` takes no `Idempotency-Key`: it is idempotent by its own state machine (29.5 to 29.7). Both deletion routes run a variant of the access stage: one `BatchGetItem` with `ConsistentRead` for `PROJECT#p/META`, `PROJECTDELETION#p/META` and, for a non-Admin, `PROJECT#p/MEMBER#sub`. `projectExists` is "the `Project` item or the Project_Deletion_Record exists", the `deleting` flag is ignored, and then `decideAccess` runs with `project.delete` (29.3, 29.9). A non-member therefore gets 404 and a member without `project.delete` gets 403.
 
 ### Http_Pipeline (`http/pipeline.ts`)
 
@@ -564,7 +670,7 @@ Stage details:
 - **Size (16.3).** The raw body length, after base64 decoding when `isBase64Encoded` is set, is compared with `MAX_REQUEST_BODY_BYTES` (X-04, proposed 2 MiB, enough for `MAX_ZONES` polygons of `MAX_POLYGON_VERTICES` positions) before `JSON.parse`.
 - **Parse (16.1, 16.4).** Path parameters go through their ID schemas, the query through the route's query schema and the body through `parseContract`. `ContractIssues` become `toErrorEnvelope(issues, correlationId)`. A nested document such as `patchSet` carries `schemaVersion`, so an unsupported version arrives as `UNSUPPORTED_SCHEMA_VERSION` from the adapter. A top-level `schemaVersion` on a request body is an undeclared property under DC-9.
 - **Identity fields (6.17).** `findIdentityFields(body, query, headers)` walks every object key at any depth, every query key and every header name except `authorization`. It flags `ownerId`, `createdBy`, `userId`, `role`, `groups` and `cognito:groups`. `role` is allowed only at `/role` of an allowlist body. A hit gives `400 VALIDATION_ERROR` with `fieldErrors[].code` `UNDECLARED_PROPERTY` at the key's path.
-- **Access (6.4 to 6.9).** `loadProjectAccess` makes one `BatchGetItem` with `ConsistentRead: true` for `PROJECT#p/META` and, for a non-Admin, `PROJECT#p/MEMBER#sub`. There is no membership cache, which satisfies "no cached result older than 60 s" (6.6, 6.18, 22.12). `decideAccess` then decides. Child resources live under `PK = PROJECT#<path projectId>`, or are checked through their scenario under it, so a foreign child is simply absent and returns the same 404 (6.9).
+- **Access (6.4 to 6.9).** `loadProjectAccess` makes one `BatchGetItem` with `ConsistentRead: true` for `PROJECT#p/META` and, for a non-Admin, `PROJECT#p/MEMBER#sub`. A `Project` item with `deleting = true` counts as absent, so every route of a deleting project returns the 404 of 6.7 (29.10, GP-22); the two deletion routes use the variant described under "Route table". There is no membership cache, which satisfies "no cached result older than 60 s" (6.6, 6.18, 22.12). `decideAccess` then decides. Child resources live under `PK = PROJECT#<path projectId>`, or are checked through their scenario under it, so a foreign child is simply absent and returns the same 404 (6.9).
 - **Idempotency.** See the next section.
 - **Response (16.2, 16.5).** The body is parsed against the response contract. A failure logs `errorCode: RESPONSE_CONTRACT` and returns `500 INTERNAL_ERROR`. Every error body is `toErrorEnvelope(...)` with the `retryable` value from the table and a message from the fixed catalogue in `http/errors.ts`. The message never contains a stack trace, exception name, table name, S3 key or input value. `NOT_FOUND` always uses the single message "The requested resource was not found." (6.7, 6.15, 15.9, 27.21).
 
@@ -605,7 +711,7 @@ export function requestHash(routeKey: string, pathParams: Record<string, string>
 - `createProject` writes `PROJECT#p/META` with `GSI1PK = PROJECTS`, `GSI1SK = PROJECT#<createdAt>#<projectId>`, `createdBy = sub`, under `attribute_not_exists(PK)`. It creates no membership item (8.2).
 - `listProjects`:
   - Admin: `Query GSI1 PROJECTS`, newest first (8.3).
-  - Others: `Query MemberIndex MEMBER#<sub>`, newest first by `MemberSK = PROJECT#<projectCreatedAt>#<projectId>`, then `BatchGetItem` of the listed projects. A project that has vanished is dropped (8.4).
+  - Others: `Query MemberIndex MEMBER#<sub>`, newest first by `MemberSK = PROJECT#<projectCreatedAt>#<projectId>`, then `BatchGetItem` of the listed projects. A project that has vanished or has `deleting = true` is dropped (8.4, 29.10). The Admin path needs no filter, because the deletion transaction removes the `GSI1` keys (GP-22).
   - Cursor: `encodeCursor({ v: 1, sub, partition, lastKey })` is base64url JSON. `decodeCursor` checks the version, that `sub` equals the caller and that every `lastKey` attribute matches the expected partition and pattern. Any mismatch gives `400 VALIDATION_ERROR` (8.5). The same codec pages every list route.
 
 **Membership (Requirement 22).**
@@ -613,8 +719,21 @@ export function requestHash(routeKey: string, pathParams: Record<string, string>
 - `addMember` resolves the target with one `ListUsers` call filtered on `sub = "<uuid>"` or `email = "<lowercased>"`. The email is first validated by the contract and checked for `"` and `\`, and nothing is called if it fails (22.3). The handler then requires exactly one user (more than one gives `AMBIGUOUS_EMAIL`, 22.8), `Enabled` true, and at least one Role_Group from `AdminListGroupsForUser` (GP-11). Otherwise it returns `404 USER_NOT_ALLOWLISTED` with one message for all three cases (22.7).
 - `putMember` uses the same check with the path `userSub`.
 - The membership write is `PutItem` with `attribute_not_exists(SK)` and `MemberPK = MEMBER#<userSub>`, `MemberSK = PROJECT#<project.createdAt>#<projectId>`, returning 201. On `ConditionFailed` the handler does a `GetItem` and returns 200 with the stored item unchanged (22.4, 22.5).
-- `deleteMember` is a `DeleteItem` and returns 204 whether or not the item existed (22.9). `listMembers` queries `begins_with(SK, MEMBER#)` (17.5).
-- No email is stored or logged (22.11).
+- `deleteMember` is a `DeleteItem` and returns 204 whether or not the item existed (22.9). `listMembers` queries `begins_with(SK, MEMBER#)` (17.5) and builds one `ProjectMemberView` per membership item with `buildMemberViews` (below).
+- No email, display name or Role is stored on a membership item, and neither email nor display name is logged (22.11). Both appear only in the `GET …/members` response.
+
+```ts
+// domain/member-view.ts (22.10, 22.13, 22.14, 22.16)
+export interface CognitoMemberFacts { found: boolean; email?: string; name?: string; groups: readonly string[] }
+export function toMemberView(m: ProjectMembership, f: CognitoMemberFacts): ProjectMemberView;
+//   email = f.found && f.email ? f.email : null; displayName = f.found && f.name ? f.name : null;
+//   role = f.found ? resolveRole(f.groups) : null; userSub, addedBy, addedAt from the membership item
+export async function buildMemberViews(items: ProjectMembership[], cognito: CognitoPort): Promise<ProjectMemberView[] | 'RATE_LIMITED'>;
+//   same order as items; AdminGetUser + AdminListGroupsForUser per userSub (GP-18), concurrency 5;
+//   UserNotFoundException → found: false; TooManyRequestsException → 'RATE_LIMITED' (no partial page, 22.15)
+```
+
+The response is parsed against `ProjectMemberListResponse` before it is returned (16.2). A Cognito `email` or `name` value that fails its contract rule (for example a name longer than `MAX_NAME_LENGTH`) cannot pass that parse, so `toMemberView` maps it to `null` and logs `errorCode: MEMBER_ATTRIBUTE_INVALID` without the value. This keeps 22.14's "still return every other member" true for malformed pool data.
 
 **Study areas (Requirements 1, 2.11, 3).**
 
@@ -683,15 +802,27 @@ It then writes the empty patch set `{ schemaVersion, baseNetworkRevisionId, oper
 
 The handler writes no Scenario, version or interventions object except through `writeVersion` (27.14).
 
-**Approval (Requirement 23).**
+**Approval (Requirement 23, G1).**
 
 1. `ApproveCandidateRequest` is exactly `{ expectedHeadVersionId }`. `patchSet`, `operations` and `parentVersionId` are undeclared, so the contract rejects them (23.4).
-2. `GetItem PROJECT#p/PROPOSAL#<proposalId>` (GP-16). The item is absent when it does not exist or belongs to another project.
-3. `get(aiResultKey)`, then `parseContract('PlanningProposal')`. A failure gives `400 VALIDATION_ERROR` (23.3).
-4. Find the candidate. A missing candidate gives the same 404 (23.2).
-5. The parent is `sourceScenarioVersionId` in the pointer's scenario.
-6. Run the same mechanical validation as `createVersion` on the candidate operations (23.5).
-7. Call `writeVersion` with `createdBy = { kind: 'AI_APPROVED', userId: sub, proposalId, candidateId }` and `patchSetBytes = canonicalJson({ schemaVersion, baseNetworkRevisionId, operations: candidate.operations })`. The operations are stored unchanged (23.6, 23.7).
+2. `GetItem PROPOSAL#<proposalId>/META`, the Proposal_Pointer (GP-16). A missing pointer or one whose `projectId` differs from the path gives `404 NOT_FOUND` (23.1, 23.2).
+3. `parseKey(pointer.resultS3Key)` must be the AI result key of the path project, otherwise the same 404. Then `get(resultS3Key)`. A SHA-256 different from `resultChecksum`, or a failed `parseContract('PlanningProposal')`, gives `400 VALIDATION_ERROR` (23.3).
+4. Find the candidate. A missing candidate gives the same 404 with the same message (23.2).
+5. Read the Scenario `PROJECT#p/SCENARIO#<pointer.scenarioId>` and the Source_Version `SCENARIO#<scenarioId>/VERSION#<sourceScenarioVersionId>` with `ConsistentRead`; either missing gives 404. Read the Source_Version `interventions.json`. A SHA-256 different from `interventionsChecksum` gives `500 INTERNAL_ERROR` (23.11, GP-17).
+6. Build the Merged_Patch_Set (23.5):
+
+   ```ts
+   const merged: PatchSet = {
+     schemaVersion: PATCH_SET_SCHEMA_VERSION,
+     baseNetworkRevisionId: scenario.networkRevisionId,
+     operations: mergeCandidateOperations(source.operations, candidate.operations),  // @simtj/contracts, Requirement 25
+   };
+   ```
+
+   Then run, in order, `parseContract('PatchSet', merged)` (bounds, unique `opId`, `CONFLICTING_OPERATIONS`), `checkPatchSetReferences(merged, networkIdIndex)` and `validatePatchSet(merged, networkContext)`. Any error is returned in the Error_Envelope with the code the check produced, and nothing is written (23.5, 23.15).
+7. Call `writeVersion` with `parent = Source_Version`, `demandRevisionId = source.demandRevisionId`, `patchSetBytes = canonicalJson(merged)`, `operationCount = merged.operations.length` and `createdBy = { kind: 'AI_APPROVED', userId: sub, proposalId, candidateId }` (23.6, 23.7). `writeVersion` checks `expectedHeadVersionId` first (23.8) and writes only new keys, so the Source_Version item and its `interventions.json` stay byte-identical (23.12).
+
+The handler never calls `mergeCandidateOperations` with operations from the request, and it is the only caller of `writeVersion` that sets `AI_APPROVED` (23.10).
 
 **Zone sets (Requirement 26).** `createZoneSet` runs these steps:
 
@@ -804,6 +935,64 @@ export function planJobFailure(kind: JobKind, error: { Error: string; Cause?: st
 export const JOB_STATUS_GUARDS: { networkPrep: ['PENDING', 'PREPARING', 'VALIDATING']; demandBuild: ['PENDING', 'BUILDING'] };
 ```
 
+**Project deletion (Requirement 29, G6).** `domain/project-deletion.ts` holds the request logic and the worker loop; `domain/deletion-target-selector.ts` holds the pure selector.
+
+```ts
+// deletion-target-selector.ts (29.11, 29.19, 29.20): pure, no I/O
+export interface ListedItem { table: 'projects' | 'simulations'; key: { PK: string; SK: string }; ownerProjectId: string | null }
+//   ownerProjectId: ProjectItemsPK with the PROJECTITEMS# prefix stripped, else the PK suffix of a PROJECT#<id> partition, else null
+export function selectDeletionTargets(projectId: string, s3Keys: readonly string[], items: readonly ListedItem[]):
+  { s3Keys: string[]; items: ListedItem[] };
+// S3 key kept ⇔ key starts with `projects/${projectId}/` and is longer than that prefix
+//   (so `projects/prj-ab/…` never matches `prj-a`, and `projects/prj-a` with no slash is never kept)
+// item kept ⇔ ownerProjectId === projectId
+//   AND PK does not start with PROJECTDELETION# or IDEMP#
+//   AND (PK starts with PROJECT# ⇒ PK === `PROJECT#${projectId}`)    (a mismatch is logged as ANOMALY and skipped)
+// output keeps input order and drops duplicates, so selecting its own output returns it unchanged
+
+export type DeletionRequestOutcome =
+  | { kind: 'START'; record: ProjectDeletionRecord }      // 202, transaction + invoke
+  | { kind: 'RESTART'; record: ProjectDeletionRecord }    // 202, FAILED → DELETING + invoke
+  | { kind: 'STALE_RESTART'; record: ProjectDeletionRecord } // 202, stale DELETING → DELETING + invoke (29.23)
+  | { kind: 'IN_PROGRESS'; record: ProjectDeletionRecord } // 202, no invoke
+  | { kind: 'DONE'; record: ProjectDeletionRecord }        // 200, no write
+  | { kind: 'ACTIVE_RUNS' } | { kind: 'NOT_FOUND' };
+// stale ⇔ status = DELETING AND nowMs − Date.parse(startedAt) > 3 × maxProjectDeletionSeconds × 1000
+export function planDeletionRequest(i: { project: Project | null; record: ProjectDeletionRecord | null; hasActiveRuns: boolean; nowMs: number; maxProjectDeletionSeconds: number }): DeletionRequestOutcome;
+```
+
+`deleteProject` (29.1 to 29.7, 29.9, 29.23, 29.24):
+
+1. Access as described under "Route table".
+2. `planDeletionRequest`:
+   - no `Project` item and no record → `NOT_FOUND` (29.9)
+   - record `DELETING` and non-stale → 202 with the stored record and no invoke (29.5)
+   - record `DELETING` and stale → `STALE_RESTART` (29.23, step 4a)
+   - record `DELETED` → 200 with the stored record and no write (29.6)
+   - otherwise (no record, or `FAILED`) the active-run check runs first: `Query` Simulations_Table `ProjectItemsIndex` for the project and test the projected `status` of each `RUN#` hit against the non-terminal set `CREATED` … `FINALIZING`, with no `GetItem`; any match → `409 PROJECT_HAS_ACTIVE_RUNS` and no write (29.4, X-18)
+3. Start (no record): `TransactWriteItems` with `Put PROJECTDELETION#p/META { status: DELETING, requestedBy: sub, startedAt: now, correlationId, workerAttemptId }` under `attribute_not_exists(PK)` and `Update PROJECT#p/META SET deleting = :true REMOVE GSI1PK, GSI1SK` under `attribute_exists(PK)` (29.1, GP-22). A cancellation because the record now exists re-reads it and applies step 2. A cancellation because the `Project` item is gone gives 404.
+4. Restart (`FAILED`): `UpdateItem` the record `SET status = DELETING, correlationId = :c, workerAttemptId = :a REMOVE failure, finishedAt` under `status = FAILED` (29.7). A failed condition re-reads and applies step 2.
+4a. Stale restart (`DELETING`, stale): `UpdateItem` the record `SET startedAt = :now, correlationId = :c, workerAttemptId = :a` under `status = DELETING AND startedAt = :staleStartedAt AND workerAttemptId = :staleAttemptId`, the values read in step 1 (29.23). If the condition fails, another request already restarted the deletion: re-read the record and return 202 with it, with no invoke (29.24). The worker's start-of-attempt active-run re-check (GP-23) covers runs for this path.
+5. `Invoker.invokeDeletionWorker({ projectId, correlationId, attemptId })`, then return 202 with the record validated against `ProjectDeletionRecord` (29.2). If the invoke fails, the record is set to `FAILED` with `PROJECT_DELETION_FAILED` under `status = DELETING AND workerAttemptId = :a`, and the response is `503 SERVICE_UNAVAILABLE`; a repeated `DELETE` restarts it.
+
+`getProjectDeletion` (29.8, 29.25) returns the stored record through `parseContract('ProjectDeletionRecord')`, unchanged; a stale record is reported as `DELETING`. The status coupling of data-contracts 26.7 to 26.11 guarantees that counts appear only on `DELETED` and `failure` only on `FAILED`.
+
+`runProjectDeletion` (the worker, 29.11 to 29.18):
+
+1. `GetItem` the record. Unless `status = DELETING` and `workerAttemptId` equals the event's `attemptId`, exit with `outcome: STALE_ATTEMPT` and no write (GP-19). Compute the deadline (GP-23).
+2. Repeat the active-run check; a match ends the attempt as `FAILED` / `PROJECT_HAS_ACTIVE_RUNS`.
+3. For pass 1 to 3:
+   1. List (GP-20): `ProjectItemsIndex` on both tables, the consistent base `Query` on `PROJECT#p`, and `ListObjectsV2` on `projects/p/`, all paged.
+   2. `selectDeletionTargets` (29.11). Split the items into the `Project` item and the rest.
+   3. Delete the rest with `BatchWriteItem` in groups of 25, resubmitting `UnprocessedItems` with jittered backoff until the deadline (29.12).
+   4. Delete the current object versions with `DeleteObjects` in groups of 1,000, naming no `VersionId` (29.13). Each deletion leaves a delete marker; the earlier versions become noncurrent and expire under the bucket lifecycle rule (30 days dev, 90 days demo).
+   5. Delete the `Project` item last.
+   6. Verification listing: the same listings again, with every index hit confirmed by a consistent `GetItem`. If nothing remains, write `DELETED` (below). Otherwise start the next pass (29.15, 29.16).
+4. On `DELETED`: `UpdateItem` the record `SET status = DELETED, finishedAt, deletedObjectCount, deletedItemCount, expiresAt = floor(finishedAt epoch s) + PROJECT_DELETION_RECORD_RETENTION_SECONDS` under `status = DELETING AND workerAttemptId = :a`. The counts are the distinct keys this attempt deleted that its listings had returned.
+5. On a delete call that still fails after the SDK retries, a third pass that still finds something, or the deadline: `SET status = FAILED, finishedAt, failure = { code: PROJECT_DELETION_FAILED, retryable: true }` under the same condition (29.17). The `Project` item, if it still exists, keeps `deleting = true`.
+
+The worker is idempotent: a re-run deletes what is left, and it deletes only keys that its own listings returned. It writes one log line per pass with `projectId`, `correlationId`, `pass`, `deletedObjectCount`, `deletedItemCount`, `itemsWithoutProjectItemsPk`, `durationMs`, `outcome` and `errorCode`, and never an S3 key, a member email or a request body (29.18).
+
 ### Logging (Requirement 18)
 
 `log/logger.ts` exposes `log(fields: LogFields)`. `LogFields` is a closed TypeScript type:
@@ -812,9 +1001,10 @@ export const JOB_STATUS_GUARDS: { networkPrep: ['PENDING', 'PREPARING', 'VALIDAT
 - `requestId`, `correlationId`, `routeKey`
 - `projectId`, `areaId`, `networkRevisionId`, `zoneSetRevisionId`, `demandBuildId`, `scenarioId`, `versionId`
 - `durationMs`, `outcome`, `errorCode`, `step`, `count`, `ageHours`, `key` (sweeper only)
+- `pass`, `deletedObjectCount`, `deletedItemCount`, `itemsWithoutProjectItemsPk` (project deletion only; no `key` field is accepted there)
 - the audit fields
 
-No field accepts an object or a free string from the request. The Python logger in `simtj_geoprep.logging` has the same closed field set. A test captures all output of the handler and preparer suites and fails on any JWT-shaped string (`eyJ…\.…\.…`), `Authorization`, `X-Amz-Signature`, a test email, or any request body string fixture (18.5, 22.11, 25.20).
+No field accepts an object or a free string from the request. The Python logger in `simtj_geoprep.logging` has the same closed field set. A test captures all output of the handler and preparer suites and fails on any JWT-shaped string (`eyJ…\.…\.…`), `Authorization`, `X-Amz-Signature`, a test email, a test display name, a `projects/` key from the deletion suite, or any request body string fixture (18.5, 22.11, 25.20, 29.18).
 
 ## Data Models
 
@@ -826,7 +1016,7 @@ Each item stores the document's contract fields as attributes plus the key attri
 
 | Entity | PK | SK | Index keys | Contract | Writer |
 |---|---|---|---|---|---|
-| Project | `PROJECT#<projectId>` | `META` | `GSI1PK=PROJECTS`, `GSI1SK=PROJECT#<createdAt>#<projectId>` | `Project` | project |
+| Project | `PROJECT#<projectId>` | `META` | `GSI1PK=PROJECTS`, `GSI1SK=PROJECT#<createdAt>#<projectId>` (removed while `deleting`, GP-22) | `Project` (with optional `deleting`, data-contracts 26.12) | project, project-delete-api |
 | Project_Membership | `PROJECT#<projectId>` | `MEMBER#<userSub>` | `MemberPK=MEMBER#<userSub>`, `MemberSK=PROJECT#<projectCreatedAt>#<projectId>` | `ProjectMembership` | membership |
 | StudyArea | `PROJECT#<projectId>` | `AREA#<areaId>` | — | `StudyArea` | area, network-prep task, network-prep-failure |
 | Scenario | `PROJECT#<projectId>` | `SCENARIO#<scenarioId>` | — | `Scenario` (+ `networkRevisionId`, `createdBy`, X-02) | version |
@@ -834,8 +1024,11 @@ Each item stores the document's contract fields as attributes plus the key attri
 | Zone_Set_Pointer | `PROJECT#<projectId>` | `ZONESET#<zoneSetRevisionId>` | `GSI1PK=AREA#<areaId>#ZONESETS`, `GSI1SK=<createdAt>#<zoneSetRevisionId>` | `ZoneSetPointer` (X-03) | zone-set |
 | Demand_Build | `PROJECT#<projectId>` | `DBUILD#<demandBuildId>` | — | `DemandBuild` | demand-input, demand-build task, demand-build-failure |
 | Demand_Pointer | `PROJECT#<projectId>` | `DEMAND#<demandRevisionId>` | `GSI1PK=ZONESET#<zoneSetRevisionId>#DEMANDS`, `GSI1SK=<createdAt>#<demandRevisionId>` | `DemandPointer` (X-03, owned by `synthetic-demand`) | demand-build task |
-| Proposal pointer | `PROJECT#<projectId>` | `PROPOSAL#<proposalId>` | — | (X-09, owned by `ai-planning-agent`) | planning-worker |
+| Proposal_Pointer | `PROPOSAL#<proposalId>` | `META` | — | (planning PA-4, owned by `ai-planning-agent`) | planning-worker |
+| Project_Deletion_Record | `PROJECTDELETION#<projectId>` (`projectDeletionRecordKey`) | `META` | TTL `expiresAt` (epoch seconds, `DELETED` only) | `ProjectDeletionRecord` (+ internal `workerAttemptId`, GP-19) | project-delete-api, project-delete-worker |
 | Idempotency_Record | `IDEMP#<sub>` | `KEY#<idempotencyKey>` | TTL `expiresAt` | internal | every POST function |
+
+**`ProjectItemsPK` (GP-21).** Every row above except Project_Deletion_Record and Idempotency_Record also carries `ProjectItemsPK = PROJECTITEMS#<projectId>`, the partition key of the sparse `KEYS_ONLY` index `ProjectItemsIndex` (index name from `PROJECT_ITEMS_INDEX_NAME`). This spec writes it on Project, Project_Membership, StudyArea, Scenario, ScenarioVersion, Zone_Set_Pointer and Demand_Build. `synthetic-demand` writes it on Demand_Pointer and `ai-planning-agent` on Proposal_Pointer (X-16). Like the other key attributes, `ProjectItemsPK` and `workerAttemptId` are removed before `parseContract`.
 
 Every item is metadata only. The largest is a StudyArea with a 5-position boundary and up to 50 failure reasons of 100 IDs each, bounded by `MAX_METADATA_ITEM_BYTES` (32 KB), far below 400 KB (26.26). Zone polygons and edge lists live only in S3.
 
@@ -852,6 +1045,11 @@ All status writes are `UpdateItem` with `ConditionExpression: #status IN (<sourc
 | Demand_Build | → `BUILDING` | `PENDING` | demand-build task (GP-7) |
 | Demand_Build | → `READY`, `SET demandRevisionId` | `PENDING`, `BUILDING` | demand-build task (27.9, 27.10) |
 | Demand_Build | → `FAILED`, `SET failure` | `PENDING`, `BUILDING` | demand-build task (27.11), demand-build-failure, demand-input (27.8) |
+| Project_Deletion_Record | → `DELETING` (new) | none (`attribute_not_exists`) | project-delete-api (29.1) |
+| Project_Deletion_Record | → `DELETING` | `FAILED` | project-delete-api (29.7) |
+| Project_Deletion_Record | `DELETING` → `DELETING`, `SET startedAt, correlationId, workerAttemptId` | `DELETING` with the stored stale `startedAt` and `workerAttemptId` | project-delete-api (29.23) |
+| Project_Deletion_Record | → `DELETED`, `SET finishedAt, counts, expiresAt` | `DELETING` with own `workerAttemptId` | project-delete-worker (29.15) |
+| Project_Deletion_Record | → `FAILED`, `SET finishedAt, failure` | `DELETING` with own `workerAttemptId` | project-delete-worker (29.17), project-delete-api (invoke failure) |
 
 ### Artifact_Bucket objects written by this spec
 
@@ -874,22 +1072,31 @@ All keys come from the Key_Builder. All writes use `If-None-Match: *`. Bytes are
 
 ### Network revision artifact shapes requested from `data-contracts` (X-06)
 
-These cross a language boundary (Python writes them, TypeScript reads them), so they belong in `packages/contracts`. This design proposes their shapes. Every object is strict and every bound is named.
+These cross a language boundary (Python writes them, TypeScript reads them), so they belong in `packages/contracts`. This design proposes their shapes. Every object is strict and every bound is named. **Amended (G8):** `data-contracts` declined a `roads.geojson` contract, so `RoadsFeatureCollection` with its `transitRoutes` member is owned by this spec in `@simtj/geospatial` (GP-25). `FeatureIndex`, `IdMapping` and `ConversionSettings` remain requested.
 
 ```text
 ConversionSettings (doc): schemaVersion, settingsVersion, projection, bufferMeters, highwayTypes[], includeTransit,
   maxUnreachableEdgeShare (0..1), vehiclePermittedClass: "passenger", netconvertVersion,
-  netconvertOptions: [{ name, value }]≤MAX_ARTIFACTS*2
+  netconvertOptions: [{ name, value }]≤MAX_ARTIFACTS*2,
+  transitRouteTypes: ["bus"], defaultHeadwayMinutes: 1..120 (15),
+  transitRouteHeadwaySources: [{ routeId, source: "OSM_INTERVAL" | "DEFAULT" }]       (10.10, sorted by routeId)
+  excludedTransitRoutes: [{ osmRelationId: int, reason: "TOO_FEW_MAPPED_STOPS" | "TOO_MANY_MAPPED_STOPS" }]   (10.11)
 IdMapping (doc): schemaVersion, networkRevisionId,
   edges:     [{ edgeId, provenance: "INHERITED", osmWayIds: int[]≥1 } | { edgeId, provenance: "GENERATED", reason: GENERATED_REASON, osmWayIds: int[] }],
-  junctions: [{ junctionId, provenance: "INHERITED", osmNodeIds: int[]≥1 } | { junctionId, provenance: "GENERATED", reason, osmNodeIds: int[] }]
+  junctions: [{ junctionId, provenance: "INHERITED", osmNodeIds: int[]≥1 } | { junctionId, provenance: "GENERATED", reason, osmNodeIds: int[] }],
+  transitStops: [{ stopId, osmRefs: [{ type: "node" | "way", id: int }] }]          (from --ptstop-output, GP-24)
   GENERATED_REASON = JOINED_CLUSTER | EDGE_SPLIT | RAMP_GUESS | TLS_JOIN | OTHER_NETCONVERT
-RoadsFeatureCollection (doc): type FeatureCollection, schemaVersion, networkRevisionId, features:
+RoadsFeatureCollection (doc, owned here: @simtj/geospatial roads.ts, GP-25): type FeatureCollection, schemaVersion, networkRevisionId,
+  transitRoutes: BaseTransitRoute[]                                                   (foreign member, required, may be empty; 10.9)
+  features:
   edge Feature LineString, id = edgeId, properties { kind: "edge", fromJunctionId, toJunctionId, laneCount,
     allowsVehicles, allowsBus, inStudyArea, speedMps, name? }
   junction Feature Point, id = junctionId, properties { kind: "junction", signalized,
     signalPhases?: [{ phaseId, durationSeconds }] }
   stop Feature Point, id = stopId, properties { kind: "stop", edgeId }
+BaseTransitRoute (strict): { routeId: "osm-route-<relationId>" (in Network_Id_Index transitRouteIds),
+  name?: 1..MAX_NAME_LENGTH, stopIds: 2..MAX_STOPS_PER_ROUTE unique stopIds of this revision in travel order,
+  headwayMinutes: integer 1..MAX_HEADWAY_MINUTES }                                    (sorted by routeId; 10.9, 10.10)
 FeatureIndex (doc): schemaVersion, networkRevisionId, bboxWgs84,
   grid { originLon, originLat, cellLonDeg, cellLatDeg, cols, rows, cellSizeMeters: 50 },
   edges: [{ edgeId, allowsVehicles, bbox: BboxWgs84, coordinates: Position[2..] }],
@@ -917,6 +1124,8 @@ PresignedArtifact: { role, url (≤ 4,096), expiresAt }
 Page<T>: { items: T[]≤limit, nextCursor: string | null }
 ```
 
+Now defined by `data-contracts` and used unchanged: `ProjectMemberView` and `ProjectMemberListResponse` (data-contracts 23.30 to 23.33), `ProjectDeletionRecord` with `projectDeletionRecordKey` and `projectItemsPartitionValue` (data-contracts 26), and `operationTargetKey` and `mergeCandidateOperations` (data-contracts 25).
+
 ### Zona Río fixture layout (Requirements 19, 28)
 
 ```
@@ -942,7 +1151,7 @@ fixtures/zona-rio/
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-Every `FOR ALL` criterion of the requirements maps to one property below. Criteria that state the same rule for a narrower input are folded into the property that covers them, as listed under "Validates". Properties 25 to 27 have no `FOR ALL` criterion. They are added because the logic they target is pure, has a large input space, and is where a silent bug would corrupt stored state. Each property names the pure function it tests. Properties 10, 15 and 25 run in Python (Hypothesis). All others run in TypeScript (fast-check).
+Every `FOR ALL` criterion of the requirements maps to one property below. Criteria that state the same rule for a narrower input are folded into the property that covers them, as listed under "Validates". Properties 25 to 27 have no `FOR ALL` criterion. They are added because the logic they target is pure, has a large input space, and is where a silent bug would corrupt stored state. Each property names the pure function it tests. Properties 10, 15, 25 and 31 run in Python (Hypothesis). All others run in TypeScript (fast-check). Properties 28 to 35 were added with the post-design amendment (G1, G5, G6, G8), and Properties 5, 6 and 7 were extended for it. Property 36 was added with Requirement 29 criteria 23 and 24.
 
 ### Property 1: The Axis_Aligned_Box check matches its definition
 
@@ -991,17 +1200,18 @@ The Area_Service reports `NOT_A_BOX` at `/boundary` exactly when the function re
 
 - every version created by `createVersion` has `createdBy = { kind: 'USER', userId: <caller sub> }`
 - every version created by `approveCandidate` has `kind: 'AI_APPROVED'` with the request's `proposalId` and `candidateId`
-- every stored `interventions.json` parses to operations deep-equal to the request patch set or the candidate operations
+- every stored `interventions.json` parses to operations deep-equal to the request patch set (`createVersion`) or to `mergeCandidateOperations(source.operations, candidate.operations)` (`approveCandidate`, G1)
+- every approved version has `parentVersionId` equal to the proposal `sourceScenarioVersionId` and `demandRevisionId` equal to the Source_Version's
 - `interventionsChecksum` equals the SHA-256 of the stored bytes
 - `operationCount` equals the number of operations
 
-**Validates: Requirements 23.10, 4.8, 23.7**
+**Validates: Requirements 23.10, 4.8, 23.6, 23.7**
 
 ### Property 6: A non-visible resource and a nonexistent resource are indistinguishable
 
-*For any* generated Caller_Role, resource type and pair of IDs (one naming an existing resource in a project the caller cannot see, or a resource of another project placed under the path project, and one naming no resource), the two responses of the Http_Pipeline over the in-memory store have identical status, `code`, `message`, `retryable` and headers apart from `X-Correlation-Id`. The resource types are project, study area, network revision artifact, zone set, Demand_Build, demand revision, scenario, scenario version and proposal. The bodies differ only in `correlationId`.
+*For any* generated Caller_Role, resource type and pair of IDs (one naming an existing resource in a project the caller cannot see, or a resource of another project placed under the path project, or any resource of a project whose `Project` item has `deleting = true`, and one naming no resource), the two responses of the Http_Pipeline over the in-memory store have identical status, `code`, `message`, `retryable` and headers apart from `X-Correlation-Id`. The resource types are project, study area, network revision artifact, zone set, Demand_Build, demand revision, scenario, scenario version and proposal (a missing Proposal_Pointer, a pointer of another project, and a missing candidate). The bodies differ only in `correlationId`. In addition, no `GET /projects` page for any caller contains a deleting project.
 
-**Validates: Requirements 6.15, 6.7, 6.9, 15.2, 15.9, 26.3, 27.21**
+**Validates: Requirements 6.15, 6.7, 6.9, 15.2, 15.9, 23.2, 26.3, 27.21, 29.10**
 
 ### Property 7: Access decisions follow the Permission_Matrix with 404 before 403
 
@@ -1011,9 +1221,9 @@ The Area_Service reports `NOT_A_BOX` at `/boundary` exactly when the function re
 - otherwise `FORBIDDEN` when `PERMISSION_MATRIX[role][route.permission]` is `DENY`
 - otherwise `ALLOW`
 
-When the pipeline runs the same case against the in-memory store, a `FORBIDDEN` or `NOT_FOUND` outcome writes no item and no object, and an Admin request reads no `MEMBER#` key.
+When the pipeline runs the same case against the in-memory store, a `FORBIDDEN` or `NOT_FOUND` outcome writes no item and no object, and an Admin request reads no `MEMBER#` key. The route set includes `DELETE /projects/{projectId}` and `GET /projects/{projectId}/deletion` with `project.delete`, where `projectExists` also holds when only the Project_Deletion_Record exists.
 
-**Validates: Requirements 6.16, 6.4, 6.5, 6.8, 8.8, 15.3, 26.2, 27.2**
+**Validates: Requirements 6.16, 6.4, 6.5, 6.8, 6.11, 8.8, 15.3, 26.2, 27.2, 29.3**
 
 ### Property 8: Spatial_Lookup equals brute-force nearest search
 
@@ -1218,6 +1428,83 @@ It never returns `DELETE` for a `boundaryS3Key`, for any object of a `READY` rev
 
 **Validates: Requirements 2.1, 2.6, 2.7, 27.8, 27.9, 27.11**
 
+### Property 28: An approved version stores exactly the merge of the candidate onto the Source_Version
+
+*For any* generated Network_Id_Index, Source_Version operation list and candidate operation list over it, including candidates that target none, some and all of the source targets, run through `approveCandidate` against in-memory DynamoDB and S3 models, whenever validation passes:
+
+- the stored `interventions.json` operations deep-equal `mergeCandidateOperations(sourceOperations, candidateOperations)`, each with its `opId` and fields unchanged
+- they contain every candidate operation, and contain a source operation exactly when its `operationTargetKey` is absent from the candidate operations
+- their `operationTargetKey` values are pairwise distinct, and `operationCount` equals their number
+- the Source_Version item and its `interventions.json` are byte-identical before and after
+
+**Validates: Requirements 23.13, 23.5, 23.7, 23.12**
+
+### Property 29: Re-merging the candidate into an approved version changes nothing
+
+*For any* generated pair of source and candidate operation lists, with `s` the operations that `approveCandidate` stored, `mergeCandidateOperations(s, candidateOperations)` deep-equals `s`.
+
+**Validates: Requirements 23.14**
+
+### Property 30: A rejected Merged_Patch_Set writes nothing
+
+*For any* generated source and candidate operation lists whose Merged_Patch_Set fails `parseContract('PatchSet')` (too many operations, a repeated `opId`), `checkPatchSetReferences` or `validatePatchSet`, `approveCandidate` returns the error envelope of that check, and the in-memory models hold no new `ScenarioVersion` item, no new `interventions.json` object and an unchanged `headVersionId`. The only permitted write is the completion of the Idempotency_Record.
+
+**Validates: Requirements 23.15, 23.5**
+
+### Property 31: Derived base transit routes match a reference model (Python)
+
+*For any* generated list of OSM `route=bus` relations, each with generated stop members (mapped, unmapped, repeated, `node` and `way` refs, `stop` and `platform` roles), optional `name` tags and `interval` tags (whole minutes, `hh:mm`, `hh:mm:ss`, out of range, malformed, absent), and *for any* generated Network_Id_Index and Id_Mapping `transitStops`, `derive_transit_routes` returns routes that satisfy all of these:
+
+- every `routeId` is in the Network_Id_Index transit route IDs and the `routeId` values are pairwise distinct (the generator always lists `transit_route_id_for(r)` for every relation `r`)
+- every `stopIds` entry is a Network_Id_Index transit stop ID, each route has at least 2 `stopIds`, and they are in member order without repeats
+- there is one route for exactly the relations the reference model counts as having at least 2 distinct mapped stops (and at most `MAX_STOPS_PER_ROUTE`), and every other relation appears in `excluded` with the reference model's reason
+- `headwayMinutes` and the recorded headway source equal the reference model's parse of `interval`, or `default_headway_minutes` with source `DEFAULT`
+- `name` equals the `name` tag or is absent
+- every route passes `roads_model.BaseTransitRoute`
+
+**Validates: Requirements 10.12, 10.9, 10.10, 10.11**
+
+### Property 32: The member list equals a reference model of the Cognito pool
+
+*For any* generated page of Project_Membership items and *for any* generated mocked Cognito pool in which each member is present with all attributes, missing from the pool, present without `email` or `name`, or present with no Role_Group (or only non-role groups), `buildMemberViews` returns one `ProjectMemberView` per membership item, in the order of the items. Each view passes the `ProjectMemberView` Contract, carries `userSub`, `addedBy` and `addedAt` from its item, and has `email`, `displayName` and `role` equal to the reference model: the Cognito `email`, `name` and `resolveRole(groups)` when present, else `null`.
+
+**Validates: Requirements 22.16, 22.10, 22.13, 22.14**
+
+### Property 33: The Deletion_Target_Selector returns exactly the target project's keys
+
+*For any* generated set of S3 keys and DynamoDB item keys spread over 2 to 5 projects, including project IDs that are string prefixes of one another, keys of the form `projects/{projectId}` with no trailing slash, items in `PROJECT#`, `SCENARIO#`, `PROPOSAL#`, `RUN#` and other child partitions, Project_Deletion_Records and Idempotency_Records, and *for any* target `projectId` among them, `selectDeletionTargets` returns exactly the S3 keys and item keys that the reference model assigns to the target. The reference model assigns an owner to every key when the generator creates it. No returned key belongs to another project, and no Project_Deletion_Record or Idempotency_Record is returned.
+
+**Validates: Requirements 29.19, 29.11**
+
+### Property 34: The Deletion_Target_Selector is idempotent
+
+*For any* target `projectId` and key sets from the Property 33 generators, `selectDeletionTargets(p, out.s3Keys, out.items)` deep-equals `out`, where `out = selectDeletionTargets(p, s3Keys, items)`.
+
+**Validates: Requirements 29.20**
+
+### Property 35: A cascade with faults and restarts removes exactly one project
+
+*For any* generated multi-project state of in-memory Projects_Table, Simulations_Table and versioned S3 models, *for any* target project with no active run, and *for any* fault schedule, run `DELETE /projects/{projectId}` and then repeat it under 29.7 after each `FAILED` until the record reaches `DELETED`. Faults include a failure after any delete call, a stale `ProjectItemsIndex` entry, a deadline expiry and a duplicated worker event. At that point:
+
+- the models hold no item of the target's Project_Item_Set and no current object version under `projects/{projectId}/`
+- the noncurrent versions of the deleted objects still exist (no `VersionId` delete was issued)
+- every item and every object version of every other project is byte-identical to its state before the deletion
+- within each pass, the `Project` item was deleted after every other item and after the S3 deletes
+- the record passes `ProjectDeletionRecord`, its counts equal the distinct deleted keys, and `expiresAt` equals `floor(finishedAt) + PROJECT_DELETION_RECORD_RETENTION_SECONDS`
+- every intermediate `FAILED` record carried `PROJECT_DELETION_FAILED` with `retryable: true`, the `Project` item (while it existed) kept `deleting = true`, and no superseded attempt wrote the record
+
+**Validates: Requirements 29.21, 29.7, 29.11, 29.12, 29.13, 29.15, 29.16, 29.17**
+
+### Property 36: A DELETING record restarts only when stale, and concurrent restarts start one worker
+
+*For any* `DELETING` Project_Deletion_Record in the in-memory Projects_Table, *for any* `maxProjectDeletionSeconds` and server clock `now` (drawn on both sides of and exactly at `startedAt + 3 × maxProjectDeletionSeconds`), and *for any* 1 to 5 concurrent `DELETE /projects/{projectId}` requests in any interleaving:
+
+- if the record is not stale, every response is 202 with the stored record unchanged, and no worker is invoked
+- if the record is stale, exactly one request's conditional write succeeds and exactly one worker is invoked with a new `attemptId`; the record then holds `status` `DELETING`, `startedAt = now`, that request's `correlationId` and the new `workerAttemptId`; every response is 202 and carries the record as stored after the winning write
+- a worker event carrying the superseded `attemptId` exits as `STALE_ATTEMPT` with no write
+
+**Validates: Requirements 29.5, 29.23, 29.24**
+
 ## Error Handling
 
 ### HTTP errors
@@ -1232,7 +1519,7 @@ Status and `retryable` always come from `ERROR_CODE_TABLE` (GP-3). Messages come
 | Missing or malformed `Idempotency-Key` | `VALIDATION_ERROR` | 400 | `fieldErrors[0].path = /headers/idempotency-key` (12.1) |
 | Contract failure or identity field | `VALIDATION_ERROR` / `UNSUPPORTED_SCHEMA_VERSION` / `CONFLICTING_OPERATIONS` | 400 | `toErrorEnvelope(issues)` (16.1, 16.4, 6.17) |
 | Boundary, zone, demand field rules | `VALIDATION_ERROR` | 400 | field codes `NOT_A_BOX`, `OUTSIDE_FIXTURE_BOUNDARY`, `AREA_TOO_LARGE`, `SELF_INTERSECTING`, zone codes, `DEMAND_SWITCH_REQUIRED`, `DEMAND_REVISION_UNCHANGED`, `AMBIGUOUS_EMAIL` |
-| Project absent or not visible; child absent or foreign | `NOT_FOUND` | 404 | one message (6.7, 6.9) |
+| Project absent or not visible; child absent or foreign; project `deleting` | `NOT_FOUND` | 404 | one message (6.7, 6.9, 29.10) |
 | Permission denied in a Visible_Project | `FORBIDDEN` | 403 | no write (6.8) |
 | Study area not `READY` | `NETWORK_NOT_READY` | 409 | retryable (2.11, 26.4, GP-3) |
 | Patch set on another network revision | `NETWORK_REVISION_MISMATCH` | 409 | (4.3, GP-3) |
@@ -1245,7 +1532,12 @@ Status and `retryable` always come from `ERROR_CODE_TABLE` (GP-3). Messages come
 | User not allowlisted | `USER_NOT_ALLOWLISTED` | 404 | (22.7) |
 | Email exists with another role | `ROLE_CONFLICT` | 409 | not yet in `ERROR_CODES` (X-05) |
 | Last Enabled_Admin | `LAST_ADMIN` | 409 | (25.16) |
-| Cognito throttling | `RATE_LIMITED` | 429 | (25.22) |
+| Cognito throttling | `RATE_LIMITED` | 429 | (25.22); member list aborts with no partial page (22.15) |
+| Proposal artifact checksum differs from the Proposal_Pointer, or fails `PlanningProposal` | `VALIDATION_ERROR` | 400 | (23.3) |
+| Merged_Patch_Set fails `parseContract('PatchSet')`, references or `validatePatchSet` | the check's code | 400 / 409 | nothing written (23.5, 23.15) |
+| Source_Version `interventions.json` checksum differs | `INTERNAL_ERROR` | 500 | log `errorCode: SOURCE_CHECKSUM_MISMATCH` (23.11) |
+| Project deletion requested while a run is non-terminal | `PROJECT_HAS_ACTIVE_RUNS` | 409 | not retryable, no write (29.4) |
+| Project_Deletion_Worker could not be invoked | `SERVICE_UNAVAILABLE` | 503 | record set `FAILED` / `PROJECT_DELETION_FAILED`; repeat `DELETE` restarts (GP-19) |
 | S3 write failure, DynamoDB throttling, SFN start failure, Cognito 5xx | `SERVICE_UNAVAILABLE` | 503 | (13.2, 27.8) |
 | Response fails its contract, or an unexpected exception | `INTERNAL_ERROR` | 500 | logged with `errorCode` only (16.2) |
 
@@ -1273,6 +1565,15 @@ API Gateway itself answers some 401 and 429 requests without calling a Lambda, a
 | `INTERNAL_ERROR` | `demand-build-failure` on any other error | false |
 | builder codes (`OD_UNKNOWN_ZONE`, `DEMAND_UNROUTABLE_THRESHOLD`, …) | Demand_Builder (27.11, GP-7) | from the table |
 
+### Project_Deletion_Record failure codes (`failure.code`, 29.17)
+
+| Code | Raised by | `retryable` (from `ERROR_CODE_TABLE`) |
+|---|---|---|
+| `PROJECT_DELETION_FAILED` | worker: a delete call still failing after SDK retries, a third pass still finding items or objects, or the deadline of GP-23; `project-delete-api` when the worker invoke fails | true (503) |
+| `PROJECT_HAS_ACTIVE_RUNS` | worker: its start-of-attempt re-check finds a non-terminal run (a run created after the API check, X-18) | false (409) |
+
+A `FAILED` record restarts on the next `DELETE` in both cases (29.7). An event that the worker never processes (crash after all async retries) leaves the record `DELETING`; once `startedAt` is older than 3 × `maxProjectDeletionSeconds`, the next `DELETE` restarts it (29.23, R-15). The infra on-failure queue alarm still fires for the operator.
+
 ### Partial failures and recovery
 
 - **S3 written, DynamoDB failed.** The object stays (13.3). An idempotent retry reuses the reserved IDs and finds the object with an equal checksum. Abandoned objects are deleted by the Orphan_Sweeper after 24 hours (14.2). GP-8 covers a stranded version object that blocks a version number.
@@ -1280,16 +1581,24 @@ API Gateway itself answers some 401 and 429 requests without calling a Lambda, a
 - **Job crashed or timed out.** `network-prep-failure` or `demand-build-failure` moves the item to `FAILED` (G-03). The job alarm fires through `ExecutionsFailed`.
 - **Allowlist half-done.** The retry converges (25.9, 25.11) through the planners, which read the pool state first.
 - **Corrupted stored item or object.** It fails `parseContract` on read, and the request returns `500 INTERNAL_ERROR` with `errorCode: STORED_CONTRACT`. Nothing is rewritten.
+- **Project deletion interrupted.** Items and current objects already deleted stay deleted; the next attempt lists and deletes what is left. The `Project` item is deleted last and keeps `deleting = true` until then, so the project stays hidden. S3 objects deleted by mistake can be restored by an operator from noncurrent versions until the lifecycle rule expires them (30 days dev, 90 days demo). DynamoDB items cannot be restored this way (requirements R-12).
 
 ## Testing Strategy
 
-PBT applies to the pure core of this spec: geometry, lookup, zones, TAZ, projection, topology gates, access decisions, idempotency, version lineage, allowlist planning, the sweeper and the job guards. It does not apply to AWS wiring, netconvert itself or Fargate, which stay example-based, fixture-based or environment-dependent (`testing.md`).
+PBT applies to the pure core of this spec: geometry, lookup, zones, TAZ, projection, topology gates, access decisions, idempotency, version lineage, allowlist planning, the sweeper, the job guards, the approval merge, the member view builder, the transit route deriver and the deletion target selector and cascade. It does not apply to AWS wiring, netconvert itself, Fargate or Lambda async delivery, which stay example-based, fixture-based or environment-dependent (`testing.md`).
 
 ### Layers
 
-1. **Unit and example tests** (Vitest in `packages/geospatial` and `services/api`, pytest in `packages/geospatial/prep`). These give, per requirement, one happy path with explicit input and output and one invalid input that asserts the documented code. The edge cases in `testing.md` are covered for each route: missing field, wrong network revision, duplicate idempotency key, unauthorized caller, malformed payload and timeout.
-2. **Property tests.** Properties 1 to 27, one test each.
-3. **Handler integration tests (CI, no credentials).** Each Lambda handler runs with `APIGatewayProxyEventV2` fixtures against the in-memory ports, which implement DynamoDB condition expressions, transactions, TTL semantics and S3 `If-None-Match` / `If-Match`. These are the fixture-based boundary tests for each requirement. Among them:
+1. **Unit and example tests** (Vitest in `packages/geospatial` and `services/api`, pytest in `packages/geospatial/prep`). These give, per requirement, one happy path with explicit input and output and one invalid input that asserts the documented code. The edge cases in `testing.md` are covered for each route: missing field, wrong network revision, duplicate idempotency key, unauthorized caller, malformed payload and timeout. Amendment examples:
+   - 2.11 for each non-`READY` status and 4.3: `409 NETWORK_NOT_READY` and `409 NETWORK_REVISION_MISMATCH`
+   - 23.3 artifact checksum mismatch, 23.11 tampered Source_Version object, 23.4 forbidden body fields
+   - 22.15 throttling on the k-th Cognito call gives 429 with no items
+   - 29.4 one example per non-terminal run status, 29.5, 29.6, 29.8 per status, 29.9, the invoke failure path, and a `STALE_ATTEMPT` event
+   - 29.25 `GET …/deletion` on a stale `DELETING` record returns it unchanged with `status` `DELETING`
+   - `planDeletionRequest` as a table over every combination of project present, record status, staleness and active runs
+   - a builder test asserting `ProjectItemsPK` on every entity this spec writes and its absence on the Project_Deletion_Record and Idempotency_Record (GP-21)
+2. **Property tests.** Properties 1 to 36, one test each.
+3. **Handler integration tests (CI, no credentials).** Each Lambda handler runs with `APIGatewayProxyEventV2` fixtures against the in-memory ports, which implement DynamoDB condition expressions, transactions, TTL semantics, an eventually consistent `ProjectItemsIndex` with injectable lag, and S3 `If-None-Match` / `If-Match` and versioning (delete markers and noncurrent versions). These are the fixture-based boundary tests for each requirement. Among them:
    - two scenarios share one `source.osm.xml` (3.4)
    - existing objects and items are unchanged before and after a conflict (5.3)
    - fault injection after the S3 write (13.4)
@@ -1301,7 +1610,11 @@ PBT applies to the pure core of this spec: geometry, lookup, zones, TAZ, project
    - the `KeyConditionExpression` of each list (17.3 to 17.5)
    - `ConsistentRead` on access reads
    - `ExpiresIn: 900` on presigning
-   - no Scan anywhere (17.2)
+   - no Scan anywhere (17.2, 29.14)
+   - `DeleteObjects` entries with no `VersionId`, and no `DeleteObjectVersion`-style call anywhere (29.13)
+   - the 29.1 `TransactWriteItems` with `attribute_not_exists` on the record and `attribute_exists` on the `Project` item
+   - `Query` on `ProjectItemsIndex` with the index name from `PROJECT_ITEMS_INDEX_NAME` (29.14)
+   - `AdminGetUser` and `AdminListGroupsForUser` with `Username = userSub` for the member list (22.13)
 5. **Python preparer tests with real netconvert** (`eclipse-sumo` in the root dev group, same SUMO version as the image):
    - the full fixture build passes every gate
    - the checksums of every artifact recompute (10.7, local variant)
@@ -1310,6 +1623,7 @@ PBT applies to the pure core of this spec: geometry, lookup, zones, TAZ, project
    - the source checksum failure paths (2.10)
    - lowered `maxNetworkEdges` (2.9)
    - an injected clock for the deadline (2.8)
+   - `transitRoutes` of the full fixture build validates with `roads_model` and with `RoadsFeatureCollectionSchema` (10.13), and every Zona Río route that took the default headway is listed as `DEFAULT`
 6. **Fixture tests** (`pnpm --filter @simtj/geospatial test`):
    - `SHA256SUMS` matches (19.3, 28.6)
    - sizes stay under 10 MB and 1 MB (19.2, 28.7)
@@ -1320,10 +1634,11 @@ PBT applies to the pure core of this spec: geometry, lookup, zones, TAZ, project
    - regenerating `zones.taz.xml` with `deriveZoneMemberEdges` and `writeTaz` is byte-identical, and on failure both checksums are printed (28.5)
 7. **Static tests:**
    - browser-safety import graph of `packages/geospatial` (1.13)
-   - no update or delete route under scenarios and zone sets (4.10, 26.24)
+   - no update or delete route under scenarios and zone sets, and no `DELETE` route other than the project and member deletes (4.10, 26.24)
    - the route table matches the Permission column (6.10 to 6.14, 22.1, 25.1)
    - the pre-token bundle has no SDK import and no `process.env` read (24.5, 24.6)
-   - the log-scan test over the captured output of the whole suite (18.5, 22.11, 25.20)
+   - the log-scan test over the captured output of the whole suite, including the fixture display name and deletion-suite S3 keys (18.5, 22.11, 25.20, 29.18)
+   - `@simtj/geospatial` JSON Schema for `roads.geojson` is regenerated and compared with the committed file (GP-25)
 
 ### Property test configuration
 
@@ -1345,6 +1660,8 @@ PBT applies to the pure core of this spec: geometry, lookup, zones, TAZ, project
 | Pre_Token_Trigger p95 < 100 ms over ≥ 100 sign-in and refresh invocations (24.9) | Property 17 and the no-network test |
 | G2: create a Zona Río study area, wait for `READY`, reload, compare `networkRevisionId` | handler integration test with a fake job port that runs the local preparer |
 | Membership removal visible within 60 s with real tokens (6.18, 22.12) | layer 3 |
+| Project deletion in dev: `integrated-e2e` cleanup deletes a test project, polls `GET …/deletion` until `DELETED`, then checks `ListObjectsV2` on `projects/{projectId}/` and `Query` on `ProjectItemsIndex` in both tables return nothing (29.22); record the duration and counts | Property 35 |
+| Member list Cognito cost: calls and p95 for pages of 50 and 100 members (requirements R-11) | Property 32 with a fake |
 
 Every target in `PERFORMANCE.md` without a measurement is labelled "hypothesis" (21.3). Measured numbers are recorded with date, Environment and commit SHA.
 
@@ -1359,6 +1676,11 @@ Every target in `PERFORMANCE.md` without a measurement is labelled "hypothesis" 
 | Skip the escape in `writeTaz` | Property 22 |
 | Allow `READY → FAILED` in the guard table | Property 27 |
 | Add `ScanCommand` to an adapter | static test 17.2 |
+| Store `candidate.operations` instead of the merge in `approveCandidate` | Property 28 |
+| Use `startsWith('projects/' + projectId)` without the trailing slash in the selector | Property 33 |
+| Delete the `Project` item first in each pass | Property 35 |
+| Pass a `VersionId` in `deleteCurrent` | Property 35 and the SDK shape test |
+| Keep repeated stops in `derive_transit_routes` | Property 31 |
 
 ## Cross-spec gaps found
 
@@ -1369,16 +1691,21 @@ Every target in `PERFORMANCE.md` without a measurement is labelled "hypothesis" 
 | X-03 | `data-contracts` | Missing API contracts: `CreateStudyAreaRequest` (with a general `Polygon` boundary, so 1.8 reports at `/boundary`), `CreateScenarioRequest`, `CreateMembershipRequest`, `ApproveCandidateRequest`, `FixtureBoundaryResponse`, `ZoneSetPointer`, `DemandPointer` and its view, `PresignedArtifact`, `Page<T>` responses, and query contracts (`limit`, `cursor`, `zoneSetRevisionId`). | One contract PR before this spec's implementation. |
 | X-04 | `data-contracts` | 16.3 refers to a request size bound that does not exist. | `MAX_REQUEST_BODY_BYTES` = 2,097,152, sized for 40 zones × 1,000 positions and 12,800 OD cells (hypothesis, checked with max-size builders). |
 | X-05 | `data-contracts` | Top-level code `ROLE_CONFLICT` (409, not retryable) is missing. `AllowlistUser` has no `userStatus` (25.3). | Add both. |
-| X-06 | `data-contracts` | `FeatureIndex`, `IdMapping`, `ConversionSettings` and `RoadsFeatureCollection` cross the Python → TypeScript boundary with no contract. | Adopt the shapes in Data Models. |
+| X-06 | `data-contracts` | `FeatureIndex`, `IdMapping` and `ConversionSettings` cross the Python → TypeScript boundary with no contract. | Adopt the shapes in Data Models. **Amended:** `RoadsFeatureCollection` (with `transitRoutes`) is owned by this spec (GP-25, X-17). |
 | X-07 | `2d-editor` | `validatePatchSet` takes a Network_Context built from `roads.geojson` (from/to junctions, bus permission, signal durations, stop edges), so `roads.geojson` needs those properties. Its issue codes are not in `ERROR_CODES` or `FIELD_ERROR_CODES` (2d-editor A-05). The `version` and `approval` roles cannot read `roads.geojson` (IR-005). | `roads.geojson` carries the properties in Data Models. The editor's codes get registered. IR-005 adds `GetObject` on `networkRevision/*/roads.geojson`. |
 | X-08 | `2d-editor` | The Box_Validator is "exported", but no package is named. | The editor imports `validateStudyAreaBox` from `@simtj/geospatial`. |
-| X-09 | `ai-planning-agent` | The Approval_Endpoint cannot find a proposal by `proposalId`, and `PlanningProposal` carries no `scenarioId` (A-15). | The planning worker writes `PROJECT#<projectId>` / `PROPOSAL#<proposalId>` with `requestId`, `scenarioId` and `resultS3Key` (GP-16). |
+| X-09 | `ai-planning-agent` | The Approval_Endpoint cannot find a proposal by `proposalId`, and `PlanningProposal` carries no `scenarioId` (A-15). | **Resolved (A-15, planning PA-4):** the planning worker writes the Proposal_Pointer `PROPOSAL#<proposalId>` / `META` with `projectId`, `scenarioId`, `requestId`, `resultS3Key` and `resultChecksum` (GP-16). |
 | X-10 | `synthetic-demand` | The Demand_Pointer keys and `GSI1` listing (GP-4), the Demand_Build status writes (GP-7) and the zone set prefix `zone-sets/` (not `zones/`, A-30 superseded). Orphaned `demand-builds/` inputs are not swept. | `synthetic-demand` adopts GP-4 and GP-7. Sweeping `demand-builds/` is a later IR-011 change if the measured volume warrants it. |
 | X-11 | `simulation-lifecycle` (infra G-02) | The `prepare-network` entrypoint must call `python -m simtj_geoprep.task`. The image must contain `simtj_geoprep` and the fixture at `/opt/simtj/fixtures/zona-rio/`. The image SUMO version must equal the `eclipse-sumo` version pinned for CI. | `simulation-agent` adds the entrypoint and fixture copy. `geo-agent` supplies the package. |
-| X-12 | `infrastructure-security` | Role changes this design needs: `Query` on `projects/index/GSI1` for `zone-set` and `demand-input` (GP-4); `UpdateItem` on projects for `project`, `zone-set` and `membership` (idempotency completion); DynamoDB `GetItem`/`PutItem`/`UpdateItem` limited by `dynamodb:LeadingKeys` `IDEMP#*` for `allowlist-admin` (12.1 covers its `POST` routes); `AdminListGroupsForUser` for `membership` with a lint exception (GP-11); `artifact-access` `GetObject` on `scenarioVersion/*/interventions.json`; `version` `GetObject` on `roads.geojson` (X-07); demand-switch routed to `version` (GP-6); the ★ routes (GP-12); `demand-build-failure` owner tag `geospatial-persistence`. | One IR batch from `geo-agent` before Wave 2 implementation. |
+| X-12 | `infrastructure-security` | Role changes this design needs: `Query` on `projects/index/GSI1` for `zone-set` and `demand-input` (GP-4); `UpdateItem` on projects for `project`, `zone-set` and `membership` (idempotency completion); DynamoDB `GetItem`/`PutItem`/`UpdateItem` limited by `dynamodb:LeadingKeys` `IDEMP#*` for `allowlist-admin` (12.1 covers its `POST` routes); `AdminListGroupsForUser` for `membership` with a lint exception (GP-11, **resolved**: infra grants it read-only with `AdminGetUser`); `artifact-access` `GetObject` on `scenarioVersion/*/interventions.json`; `version` `GetObject` on `roads.geojson` (X-07); demand-switch routed to `version` (GP-6); the ★ routes (GP-12); `demand-build-failure` owner tag `geospatial-persistence`. | One IR batch from `geo-agent` before Wave 2 implementation. |
 | X-13 | `repo-scaffold` / `infra-agent` (root manifests) | A new uv member `packages/geospatial/prep` (`simtj-geoprep`) and its `testpaths` entry; `eclipse-sumo` in the root dev group; pnpm catalog entries `proj4`, `geographiclib-geodesic`, `fast-xml-parser`, `ulid`, `esbuild`, the AWS SDK v3 clients and the presigner; `services/api` `build` bundles with esbuild into `dist/<componentId>/index.mjs`. | One serialized root-manifest PR. |
-| X-14 | Requirements text | 2.11 and 4.3 conflict with `ERROR_CODE_TABLE` (GP-3). A-23 says D-14 is missing from `docs/AIDLC_SPEC_MAP.md`, but it is already there. | One-line amendments. |
+| X-14 | Requirements text | 2.11 and 4.3 conflict with `ERROR_CODE_TABLE` (GP-3). A-23 says D-14 is missing from `docs/AIDLC_SPEC_MAP.md`, but it is already there. | **Resolved (A-32):** 2.11 and 4.3 were amended to the table statuses. The A-23 wording is still open. |
 | X-15 | `integrated-e2e` (infra G-12) | Asks the Pre_Token_Trigger to keep native groups for E2E users. | No change needed. The trigger already resolves native Role_Groups like any other user's (24.6). Confirmed here. |
+| X-16 | `synthetic-demand`, `ai-planning-agent`, `ai-evaluation-agent`, `simulation-lifecycle`, `scenario-comparison` | The cascade reaches items outside `PROJECT#<projectId>` only through `ProjectItemsIndex`, so every project-owned item those specs write (Demand_Pointer, Proposal_Pointer, planning and evaluation request items, run items, comparison items) must carry `ProjectItemsPK = projectItemsPartitionValue(projectId)` (infra A-47). None of their designs mentions it yet. | Each owner adds the attribute in its item builder. Until then the cascade leaves those items behind and Property 35's dev counterpart (29.22) fails. **Accepted, owner action** (cross-spec ruling 2026-10-31): recorded as a request to the named specs. |
+| X-17 | `2d-editor`, `simulation-lifecycle` | `transitRoutes` (ED-4, SL-5) is now defined by this spec in `@simtj/geospatial` (`BaseTransitRouteSchema`, GP-25), not by `data-contracts`. The Python runner in `simulation-lifecycle` would need `simtj_geoprep.roads_model` or its own mirror. | Consumers import from `@simtj/geospatial` and `simtj_geoprep`; if a shared contract is preferred, `data-contracts` adopts the committed JSON Schema as is. **Accepted, owner action** (cross-spec ruling 2026-10-31): recorded as a request to the named specs. |
+| X-18 | `infrastructure-security`, `simulation-lifecycle` | Active-run check (29.4): `ProjectItemsIndex` on the Simulations_Table was specified `KEYS_ONLY`, so it returned no `status`, and `project-delete-api` holds only `Query` on that index, not `GetItem` on the table (infra IS-13). The check cannot see run statuses. Separately, a run created between the check and the 29.1 transaction would run while the project is deleted. | **Resolved** (cross-spec ruling 2026-10-31): the Simulations_Table `ProjectItemsIndex` projects `status` (`INCLUDE`), so the 29.4 check reads `status` from the index with no `GetItem` and needs no new grant. The `infrastructure-security` amendment of A-47 (projection type) is pending; until it lands the check cannot see run statuses. `simulation-lifecycle` run creation adds a `ConditionCheck` on `PROJECT#<projectId>/META` requiring `attribute_not_exists(deleting)`; this spec's worker re-check (GP-23) is the backstop. |
+| X-19 | `simulation-lifecycle`, `realtime-mqtt`, `scenario-comparison`, product agents | 29.10 hides a deleting project on Api_Service routes only. Run, comparison, AI and realtime routes in other services read the `Project` item through their own access checks. | Each access check treats `deleting = true` as absent (404), matching 6.7. **Accepted, owner action** (cross-spec ruling 2026-10-31): recorded as a request to the named specs. |
+| X-20 | `infrastructure-security` (IR-005) | The `approval` role now reads the Source_Version item and its `interventions.json` (23.5, 23.11) and the Proposal_Pointer at `PROPOSAL#*`. | IR-005 amendment: `GetItem` with `LeadingKeys` `SCENARIO#*` and `PROPOSAL#*`, and `GetObject` on `scenarioVersion/*/interventions.json`, for the `approval` role. **Accepted, owner action** (cross-spec ruling 2026-10-31): recorded as a request to the named specs. |
 
 ## Risks and Mitigations
 
@@ -1397,3 +1724,6 @@ Every target in `PERFORMANCE.md` without a measurement is labelled "hypothesis" 
 | R-11 | The fixture exceeds 10 MB once `network.net.xml` and the OSM extract are included. | Both are stored gzipped. The size is measured at the first build. If it is still over, `feature-index.json` and `roads.geojson` move out of `reference/` and are regenerated by consumers' test setup with `cli build-fixture`. |
 | R-12 | Degree-space containment and tangent-plane distances differ from geodesic truth near the zone and tolerance boundaries. | At ≤ 10 km the error is far below the 15 m tolerance and below 1 cm for distances. A test against geographiclib measures this. All predicates are deterministic, so the browser and the server agree exactly. |
 | R-13 | GP-8 takeover overwrites an object that a slow writer is about to reference. | The takeover requires that no `ScenarioVersion` item exists, that the object is older than 120 s (4× the Lambda timeout) and an `If-Match` on its ETag. The transaction's `attribute_not_exists` still guards the item. |
+| R-14 | A cascade bug deletes another project's data. | The worker deletes only keys from the Deletion_Target_Selector (Properties 33 to 35), its IAM cannot delete object versions, and S3 objects stay recoverable as noncurrent versions for 30 or 90 days. DynamoDB items have PITR on both tables (infra) as the last resort. |
+| R-15 | A worker event fails all async retries, so the record stays `DELETING` and 29.5 blocks a new start. | **Resolved** by Requirement 29 criteria 23 to 25: a `DELETE` on a `DELETING` record whose `startedAt` is older than 3 × `maxProjectDeletionSeconds` restarts it under a condition on the stale `startedAt` and `workerAttemptId`, with a new `attemptId` (GP-19, Property 36). The worker still writes `FAILED` before its deadline (GP-23), and the on-failure queue alarm still fires. |
+| R-16 | Most Zona Río bus relations lack an `interval` tag, so base routes run at the 15-minute default. | Recorded per route as `DEFAULT` in the Conversion_Settings (A-36), and labelled an assumption wherever headway is shown. |

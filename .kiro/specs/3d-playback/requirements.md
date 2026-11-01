@@ -6,7 +6,7 @@
 
 - **Owner:** `3d-agent` (development agent).
 - **Owned paths (per `structure.md`):** `apps/web/src/features/playback/**`, `packages/playback/**`.
-- **Consumes read-only:** `packages/contracts` (`ResultManifest`, `RunMetrics`, `TrajectoryChunk`, `TelemetrySample`, `Run`, `ErrorEnvelope`, `VehicleClass`, `VTYPE_DEFAULTS`, the transit bus vType length constant, `MAX_FRAMES_PER_TRAJECTORY_CHUNK`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `MAX_TELEMETRY_VEHICLES`, the Authorizer and Permission_Matrix); `apps/web/src/shared/` (Map_Provider, App_Event_Bus, Api_Client, Client_Logger, Live_Region, Label_Bar slot, Message_Catalog, the Session_Role, Runtime_Config `tileStyleUrl`, `fallbackMode` and the optional `terrainSourceUrl`); the Run_Api endpoints `GET /runs/{runId}` and `GET /runs/{runId}/results` from `simulation-lifecycle`; the App_Event_Bus events `realtime.replayReady` and `realtime.telemetrySample` from `realtime-mqtt`.
+- **Consumes read-only:** `packages/contracts` (`ResultManifest`, `RunMetrics`, `TrajectoryChunk`, `TelemetrySample`, `Run`, `ErrorEnvelope`, `VehicleClass`, `VTYPE_DEFAULTS`, the transit bus vType length constant, `MAX_FRAMES_PER_TRAJECTORY_CHUNK`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `MAX_TELEMETRY_VEHICLES`, the Authorizer and Permission_Matrix); `apps/web/src/shared/` (Map_Provider, App_Event_Bus, Api_Client, Client_Logger, Live_Region, Label_Bar slot, Message_Catalog, the Session_Role, the Realtime_Host, Runtime_Config `tileStyleUrl`, `fallbackMode` and the optional `terrainSourceUrl`); the Run_Api endpoints `GET /runs/{runId}` and `GET /runs/{runId}/results` from `simulation-lifecycle`; the App_Event_Bus events `realtime.replayReady` and `realtime.telemetrySample` from `realtime-mqtt`, emitted by the Realtime_Controller that the Realtime_Host starts.
 - **Depends on:** `simulation-lifecycle` (WGS84 trajectory chunks, verified result manifest, results endpoint) and `web-shell-auth` (Map_Provider, App_Event_Bus, Label_Bar, Live_Region), and transitively `data-contracts` and `infrastructure-security`.
 - **AI-DLC wave:** Wave 4 (`docs/AIDLC_SPEC_MAP.md`). **Exit gate G4:** real trajectories replayed with the LIVE/REPLAY label and measured fps.
 - **Merge rule:** this spec changes no shared file. A change to `TrajectoryChunk`, a Contract_Constant or a new per-edge metrics contract is requested from `contracts-agent` and merges in `packages/contracts` before dependent playback code.
@@ -14,7 +14,7 @@
 **Out of scope:**
 
 - Producing trajectories, running SUMO, projecting SUMO x/y to WGS84 and presigning URLs. These belong to `simulation-lifecycle`.
-- The MQTT client, topic subscription and run progress display. These belong to `realtime-mqtt`.
+- The MQTT client, topic subscription, the Realtime_Controller and run progress display. These belong to `realtime-mqtt`. Starting and stopping the Realtime_Controller belongs to the `web-shell-auth` Realtime_Host.
 - Comparing runs, comparability checks and metric deltas. These belong to `scenario-comparison`.
 - Map setup, tile style loading, Label_Bar and Live_Region components, sign-in. These belong to `web-shell-auth`.
 - 2D editing and the selection model in the editor. These belong to `2d-editor`.
@@ -51,6 +51,9 @@
 - **Scene_Summary**: The Playback_Module text panel that describes the current scene for non-visual users.
 - **Map_Provider**: The shared MapLibre GL JS map setup in `apps/web/src/shared/map/` owned by `web-shell-auth`.
 - **App_Event_Bus**: The typed state and event channel in `apps/web/src/shared/` owned by `web-shell-auth`.
+- **Realtime_Host**: As defined in `web-shell-auth`: the shared app service that loads and starts the `realtime-mqtt` Realtime_Controller whenever the active route has a `runId` and the Session_Role holds `run.viewLive`.
+- **Realtime_Controller**: As defined in `realtime-mqtt`: the headless live-connection service that emits `realtime.telemetrySample` and `realtime.replayReady` on the App_Event_Bus.
+- **Playback_Route**: The route `/projects/:projectId/playback`, whose optional query parameter `runId` names the run to open.
 - **Label_Bar**: The persistent truthfulness label region; the Playback_Module sets the `LIVE` or `REPLAY` value through its App_Event_Bus slot.
 - **Live_Region**: The single ARIA live region in the Layout_Shell owned by `web-shell-auth`.
 - **Run_Api**: The `simulation-lifecycle` handlers behind `GET /runs/{runId}` and `GET /runs/{runId}/results`.
@@ -294,6 +297,23 @@
 21. THE Height_Placement function SHALL live in Playback_Core, with the Elevation_Sampler passed in as an argument and no import of `maplibre-gl`, `three`, `react` or a DOM global, as required by Requirement 12.
 22. THE Playback_Module SHALL render every quoted string in this requirement from the Message_Catalog `playback` namespace, with an `es-MX` value for each `en-US` key, and the `es-MX` Terrain_Note SHALL contain no phrase from the Banned_Wording_List.
 
+### Requirement 15: LIVE telemetry on the playback route (REQ-3D-PLAYBACK-15, P0)
+
+**User Story:** As a project member whose role can watch live progress, I want the 3D view to show live sampled vehicles while a run is in progress, so that I can follow the run in 3D and switch to replay when it finishes (G3).
+
+#### Acceptance Criteria
+
+1. WHEN the Playback_Route opens with a `runId` query parameter, THE Playback_Module SHALL set the Shared_View_State `runId` to that value and open that run as defined in Requirement 9, criterion 1.
+2. WHEN the Playback_Route opens with no `runId` query parameter and no Shared_View_State `runId`, THE Playback_Module SHALL set the Label_Bar slot to "No run loaded" and render no vehicles and no telemetry dots.
+3. THE Playback_Module SHALL receive live telemetry only through the App_Event_Bus events `realtime.telemetrySample` and `realtime.replayReady` emitted by the Realtime_Controller that the Realtime_Host starts.
+4. THE Playback_Module SHALL open no MQTT or WebSocket connection, SHALL start or stop no Realtime_Controller, and SHALL import nothing from `apps/web/src/features/realtime/`, enforced by the ESLint `no-restricted-imports` rule of `web-shell-auth`.
+5. WHERE the Role_Gate grants `run.viewLive`, WHILE the Playback_Route shows a run whose `Run.status` is non-terminal, THE Playback_Module SHALL apply Requirement 7, criteria 2 and 3 to every `realtime.telemetrySample` event whose `runId` equals the Shared_View_State `runId`.
+6. IF a `realtime.telemetrySample` or `realtime.replayReady` event carries a `runId` different from the Shared_View_State `runId`, THEN THE Playback_Module SHALL ignore the event.
+7. WHERE the Role_Gate grants `run.viewLive`, WHEN a `realtime.replayReady` event for the Shared_View_State `runId` is received on the Playback_Route, THE Playback_Module SHALL apply Requirement 7, criterion 5, and WHEN the user selects "Open replay", THE Playback_Module SHALL call `GET /runs/{runId}` and load the replay only under Requirement 9, criterion 1.
+8. WHERE the Role_Gate grants `run.viewLive`, WHILE the Playback_Route shows a non-terminal run and no `realtime.telemetrySample` event for that run was received within the last 10 seconds, THE Playback_Module SHALL show "Waiting for live samples." and leave the Label_Bar slot without `LIVE`.
+9. THE Playback_Module SHALL render every quoted string in this requirement from the Message_Catalog `playback` namespace, with an `es-MX` value for each `en-US` key.
+10. FOR ALL generated sequences of `realtime.telemetrySample` and `realtime.replayReady` events with generated `runId` values, `Run.status` values and Roles, THE Playback_Module SHALL draw Telemetry_Layer dots only for events whose `runId` equals the Shared_View_State `runId`, while the run is non-terminal and the Permission_Matrix grants `run.viewLive` to the Role (model-based property test with a stubbed App_Event_Bus).
+
 ## Assumptions and open decisions
 
 - A-01: The `RunMetrics` contract holds only run-level D-02 metrics (D-02). No per-edge metrics contract exists, so Requirement 5 is P1 and blocked. Request to `contracts-agent`: an `EdgeMetrics` contract (`edgeId`, `meanSpeedMps`, `meanWaitingTimeSeconds`, `occupancyPercent`, keyed by network revision). Request to `simulation-agent`: write it from SUMO `edgeData` output, list it in the result manifest with a checksum, and presign it in the Results_Response.
@@ -312,6 +332,7 @@
 - A-14: The MapLibre GL JS v6 `map.queryTerrainElevation(lngLat)` return value may already include the terrain exaggeration. The Elevation_Sampler is defined as returning elevation without exaggeration, so the design must confirm the v6 behavior and divide out or skip the multiplier, so that exaggeration is applied exactly once. With `TERRAIN_EXAGGERATION` at `1.0` the two readings give the same height, and the property test of Requirement 14 criterion 20 covers other values.
 - A-15: The terrain-off default (Requirement 14 criterion 1) is a performance choice. If measured fps with terrain on meets the Requirement 6 targets at 300 vehicles, the default may change to on in a later PR that cites the recorded numbers.
 - A-16: D-14 vehicle classes. `bus` is not a Vehicle_Class, so the VType_Defaults_Table has no bus `length`. This spec assumes `packages/contracts` provides a transit bus length constant (proposed `TRANSIT_BUS_LENGTH_METERS` 12.0), the same value `simulation-lifecycle` uses for its Transit_Bus_VType (its Assumptions A-13). Mesh widths and heights are fixed per Rendered_Vehicle_Type in the design. `simulation-lifecycle` writes `vehicleType` as the Vehicle_Class or `bus`. The `TrajectoryChunk` contract types `vehicleType` as an open, bounded string matching `^[a-z][a-z0-9_]{0,31}$` and exports the known values as `RENDERED_VEHICLE_TYPES` (user decision, 2026-10-31, D-14 follow-up; `data-contracts` Requirement 12 criteria 7 to 9 and its A-24). The Chunk_Decoder therefore accepts an unknown `vehicleType` that matches the pattern and does not reject the chunk under Requirement 8 criterion 7; Requirement 2 criterion 10 then draws that vehicle with the Generic_Mesh and logs `PLAYBACK_UNKNOWN_VEHICLE_TYPE` as a warning. Only a `vehicleType` that fails the pattern makes the chunk invalid under Requirement 8 criterion 7.
+- A-17: Amended after design (2026-10-31): G3. Telemetry reaches the Playback_Module through the `web-shell-auth` Realtime_Host, which loads the `realtime-mqtt` headless Realtime_Controller whenever the active route has a `runId` and the Session_Role holds `run.viewLive`, so `LIVE` dots work on `/projects/:projectId/playback?runId=<runId>` (new Requirement 15). The `realtime-mqtt` replay link points to that route. The live route `/projects/:projectId/runs/:runId/live` is guarded by `run.replay` in the shell. The Playback_Module opens no connection of its own; Requirements 7 and 13 are unchanged.
 
 ## Risks
 

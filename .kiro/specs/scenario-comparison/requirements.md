@@ -6,14 +6,14 @@
 
 - **Owner:** `comparison-agent` (development agent).
 - **Owned paths (per `structure.md`):** `services/comparison/**`, `apps/web/src/features/comparison/**`.
-- **Consumes read-only:** `packages/contracts` (`ComparisonResult`, `Run`, `ResultManifest`, `RunMetrics`, `ScenarioVersion`, `DemandRevisionManifest`, `VehicleClass`, `ErrorEnvelope`, Authorizer, Permission_Matrix, Comparability_Fields, D-02 metric unit map, Key_Builder, Contract_Constants, error code table); run items and run outputs produced by `simulation-lifecycle`; scenario version and Project_Membership items produced by `geospatial-persistence`; Api_Client, Label_Bar, Live_Region, `announce(message)`, Error_Presenter and Feature_Boundary from `web-shell-auth`; tables, bucket, roles and Limits_Parameters from `infrastructure-security`.
+- **Consumes read-only:** `packages/contracts` (`ComparisonResult`, `Run`, `ResultManifest`, `RunMetrics`, `ScenarioVersion`, `DemandRevisionManifest`, `VehicleClass`, `ErrorEnvelope`, Authorizer, Permission_Matrix, Comparability_Fields, D-02 metric unit map, Key_Builder, Contract_Constants, error code table); run items and run outputs produced by `simulation-lifecycle`; scenario version and Project_Membership items produced by `geospatial-persistence`; Api_Client, Label_Bar, Live_Region, `announce(message)`, Error_Presenter and Feature_Boundary from `web-shell-auth`; tables, bucket, roles and Limits_Parameters from `infrastructure-security`; the Evaluation_API routes and the `EvaluationReport`, `EvaluationRequestView` and `EvaluationReportList` Contracts from `ai-evaluation-agent` and `data-contracts` (Requirement 17).
 - **Depends on:** `simulation-lifecycle` (gate G3: verified `SUCCEEDED` runs with result manifests). Transitively on `data-contracts`, `infrastructure-security`, `geospatial-persistence`, `synthetic-demand` and `web-shell-auth`.
 - **AI-DLC wave:** Wave 4 (`docs/AIDLC_SPEC_MAP.md`). **Exit gate G4:** two comparable runs show deltas; incomparable runs are disclosed, not compared.
 - **Merge rule:** this spec edits no shared files. Contract additions (Assumptions A-01) merge through a `contracts-agent` PR first. Routes, Lambda functions, IAM grants and table items (Assumptions A-03) are requested as Request_Register rows and merge through `infra-agent` before the dependent `services/comparison` PR.
 
 **Out of scope:**
 
-- AI narrative interpretation of comparison results. This belongs to `ai-evaluation-agent`, which consumes `ComparisonResult` read-only.
+- AI narrative interpretation of comparison results, the Evaluation_API and the `EvaluationReport` content rules. These belong to `ai-evaluation-agent`, which consumes `ComparisonResult` read-only. The Report_Panel that displays an `EvaluationReport` inside the Comparison_View is in scope (Requirement 17).
 - Multi-seed runs, confidence intervals and statistical significance. These are post-MVP (P1 note in Assumptions A-06).
 - Running SUMO, producing `metrics.json`, result manifest validation at finalization and routability counting. These belong to `simulation-lifecycle` and `synthetic-demand`.
 - The `ComparisonResult`, `RunMetrics` and `ErrorEnvelope` shapes and their schema-level invariants. These belong to `data-contracts`.
@@ -30,10 +30,12 @@
 - **Comparison_View**: The React Feature_Module in `apps/web/src/features/comparison/` that lists existing comparisons, selects runs, requests a comparison and displays the stored `ComparisonResult`.
 - **Comparison_Table**: The Comparison_View table that lists D-02 metrics for the baseline and each candidate side by side.
 - **Lineage_Panel**: The Comparison_View region that shows the parent chain of each compared scenario version.
+- **Report_Panel**: The Comparison_View region in `apps/web/src/features/comparison/` that lists the evaluation reports of the displayed `comparisonId`, displays one `EvaluationReport` beside the displayed comparison and offers the "Request evaluation" control (Requirement 17, adopting `ai-evaluation-agent` Requirements 16 and 19).
+- **Evaluation_API**, **Evaluation_Request**, **Evaluation_Request_Status**, **Finding**: As defined in `.kiro/specs/ai-evaluation-agent/requirements.md`. The Evaluation_API routes used here are `GET /projects/{projectId}/ai/evaluation-requests?comparisonId=`, `POST /projects/{projectId}/ai/evaluation-requests` and `GET /projects/{projectId}/ai/evaluation-requests/{requestId}`.
 - **Comparability_Fields**: As defined in `data-contracts`: `networkRevisionId`, `demandRevisionId`, `seed`, `durationSeconds`, `sumoVersion`.
 - **D-02 metric**: As defined in `data-contracts`: `meanTravelTimeSeconds`, `meanWaitingTimeSeconds`, `totalDelaySeconds`, `throughputVehicles`, `meanStopCount` (decision D-02).
 - **Better_Direction_Map**: The exported constant mapping each D-02 metric to `LOWER` or `HIGHER`, meaning which direction of change is better (Assumptions A-01).
-- **Delta_Entry**: One element of `ComparisonResult.deltas`: `candidateRunId`, `metric`, `baselineValue`, `candidateValue`, `delta`, `deltaPercent`, `unit`, `betterDirection` and `outcome` (`IMPROVED`, `REGRESSED` or `UNCHANGED`).
+- **Delta_Entry**: One element of `ComparisonResult.deltas`: `candidateRunId`, `metric`, `baseline`, `candidate`, `delta`, `deltaPercent`, `unit`, `betterDirection` and `outcome` (`IMPROVED`, `REGRESSED` or `UNCHANGED`).
 - **Verified_Run**: A run with `status` `SUCCEEDED`, a `resultManifestS3Key` whose manifest passes the `ResultManifest` Contract, and a `metrics.json` whose recomputed SHA-256 equals the manifest `artifactChecksums` entry for `metricsKey`.
 - **Caller_Subject**: The `sub` claim of the Cognito JWT validated by the API Gateway authorizer (D-03).
 - **Caller_Role**: The Role read from the `cognito:groups` claim of the same validated JWT, holding the single value set by the Pre_Token_Trigger (D-06). No request header, body, query or path value supplies or overrides it.
@@ -121,7 +123,7 @@
 1. WHEN a candidate's result manifest `routability.unroutableTrips` differs from the baseline's, THE Comparison_Engine SHALL add one `disclosures` entry with code `UNROUTABLE_TRIPS_DIFFER`, the candidate `runId`, and the baseline and candidate `requestedTrips`, `routedTrips` and `unroutableTrips`.
 2. THE Comparison_Engine SHALL leave `comparable` and `deltas` unchanged by an `UNROUTABLE_TRIPS_DIFFER` disclosure.
 3. WHEN a candidate has the same `scenarioVersionId` as the baseline, THE Comparison_Engine SHALL add one `disclosures` entry with code `SAME_SCENARIO_VERSION` and the candidate `runId`.
-4. WHEN a `ComparisonResult` contains an `UNROUTABLE_TRIPS_DIFFER` disclosure, THE Comparison_View SHALL display, next to that candidate's column, the text "Trips that could not be routed: baseline {n}, candidate {m}. Metrics cover routed trips only."
+4. WHEN a `ComparisonResult` contains an `UNROUTABLE_TRIPS_DIFFER` disclosure, THE Comparison_View SHALL display, next to that candidate's column, the text "Trips that could not be routed: baseline {n}, candidate {m}. Metrics cover routed trips and transit buses only."
 
 ### Requirement 5: Deterministic delta computation (REQ-SCENARIO-COMPARISON-05, P0)
 
@@ -135,7 +137,7 @@
 4. WHEN the baseline value is 0, THE Comparison_Engine SHALL set `deltaPercent` to `null`.
 5. THE Comparison_Engine SHALL set each Delta_Entry `unit` from the contracts D-02 metric unit map and `betterDirection` from the Better_Direction_Map: `meanTravelTimeSeconds` `LOWER`, `meanWaitingTimeSeconds` `LOWER`, `totalDelaySeconds` `LOWER`, `throughputVehicles` `HIGHER`, `meanStopCount` `LOWER`.
 6. THE Comparison_Engine SHALL set `outcome` to `UNCHANGED` when `delta` equals 0, to `IMPROVED` when the sign of `delta` matches `betterDirection`, and to `REGRESSED` otherwise.
-7. THE Comparison_Engine SHALL store `baselineValue`, `candidateValue`, `delta` and `deltaPercent` unrounded, and SHALL leave rounding to display code.
+7. THE Comparison_Engine SHALL store the Delta_Entry `baseline`, `candidate`, `delta` and `deltaPercent` values unrounded, and SHALL leave rounding to display code.
 8. FOR ALL generated comparable pairs of one baseline and one candidate, swapping baseline and candidate SHALL produce `delta` values that are the exact negation of the original, `outcome` `IMPROVED` and `REGRESSED` exchanged, `UNCHANGED` preserved, and `deltaPercent` `null` exactly when the new baseline value is 0 (antisymmetry property test, at least 100 cases).
 9. FOR ALL generated inputs, calling the Comparison_Engine twice, or with `comparisonRunIds` in any permutation, SHALL return byte-identical serialized `comparable`, `mismatches`, `disclosures`, `limitations` and `deltas` (determinism property test, at least 100 cases).
 
@@ -313,13 +315,51 @@ Display
 
 16. WHILE a `ComparisonResult` with `comparisonKind` `DEMAND` is displayed, THE Comparison_View SHALL show above the Comparison_Table, with no control that dismisses or hides the text, the Message_Catalog text "Demand comparison: the two runs use different synthetic demand. Differences come from the demand assumptions, not from street changes." with the `es-MX` value "Comparación de demanda: las dos corridas usan demanda sintética distinta. Las diferencias vienen de los supuestos de demanda, no de cambios viales."
 17. WHEN a `ComparisonResult` with `comparisonKind` `DEMAND` is displayed, THE Comparison_Table SHALL show the D-02 deltas under Requirement 9 criteria 3 to 7 and SHALL include the text "Demand comparison" in its `caption`.
-18. WHEN a `ComparisonResult` with `comparisonKind` `DEMAND` is displayed, THE Demand_Totals_Table SHALL show one row per Vehicle_Class present in any `demandTotals` entry, in `VehicleClass` enum order, and one column per compared run in baseline-then-`comparisonRunIds` order, headed by the run's `demandRevisionId`, each cell holding the OD total as text with the unit "trips", or "Not in this demand revision" when the class is absent from that entry.
+18. WHEN a `ComparisonResult` with `comparisonKind` `DEMAND` is displayed, THE Demand_Totals_Table SHALL show one row per Vehicle_Class whose OD total is non-zero in at least one `demandTotals` entry, in `VehicleClass` enum order, with no row for a Vehicle_Class whose OD total is 0 in every entry, and one column per compared run in baseline-then-`comparisonRunIds` order, headed by the run's `demandRevisionId`, each cell holding the OD total as text with the unit "trips", or "Not in this demand revision" when the class total is 0 in that entry.
 19. THE Demand_Totals_Table SHALL be an HTML `table` with a `caption`, `th` elements with `scope="col"` and `scope="row"`, and a keyboard-reachable "Source" control on each column header that displays the `demandRevisionId`, `zoneSetRevisionId`, manifest S3 key and manifest checksum of that column.
 20. THE Comparison_View SHALL read every Demand_Totals_Table value from the `ComparisonResult` `demandTotals` entries and SHALL perform no arithmetic on them.
 21. WHEN the Comparison_List shows a summary with `comparisonKind` `DEMAND`, THE Comparison_List SHALL show the text "Demand comparison" next to "Compared".
 22. WHERE the Session_Role holds `comparison.create`, THE Comparison_View SHALL offer a "Compare demand revisions" control that sends `POST /comparisons` with `comparisonKind` `DEMAND`, and SHALL send `STREET_CHANGE` from the "Compare" control of Requirement 9.
 23. WHEN `pnpm test` renders a `DEMAND` `ComparisonResult` in each Supported_Locale of `web-shell-auth`, THE test SHALL fail if the criterion 16 text differs from the approved value for that locale, or if either value contains a phrase from the matching part of the Banned_Wording_List.
 24. WHEN the automated accessibility check (axe-core) runs on the Comparison_View showing a `DEMAND` `ComparisonResult`, in each Supported_Locale, THE Comparison_View SHALL report zero WCAG 2.2 AA violations.
+
+### Requirement 17: Report_Panel for AI evaluation reports (REQ-SCENARIO-COMPARISON-17, P0)
+
+**User Story:** As a project member, I want the AI evaluation of a comparison shown next to the computed comparison, with request controls only where my role allows them, so that I can check the narrative against the measured numbers and never see an action that would fail.
+
+#### Acceptance Criteria
+
+Placement and loading
+
+1. WHEN the Comparison_View displays a `ComparisonResult`, THE Report_Panel SHALL render beside the displayed comparison for the same `comparisonId`, both when `comparable` is `true` and when the "Not compared" state of Requirement 8 criterion 5 is shown.
+2. WHEN the Report_Panel renders, THE Report_Panel SHALL read the report summaries of the displayed `comparisonId` through the Api_Client from `GET /projects/{projectId}/ai/evaluation-requests?comparisonId={comparisonId}`.
+3. WHEN the summary list holds at least one entry, THE Report_Panel SHALL list every summary with its `goal`, `locale` and `createdAt` in the order returned, and SHALL display the report of the first summary read from `GET /projects/{projectId}/ai/evaluation-requests/{requestId}`.
+4. WHEN the user selects another summary, THE Report_Panel SHALL display the report of that summary read from `GET /projects/{projectId}/ai/evaluation-requests/{requestId}`.
+
+Report content (adopts `ai-evaluation-agent` Requirement 16)
+
+5. THE Report_Panel SHALL display as metric values only the Finding values of the displayed `EvaluationReport`, SHALL perform no arithmetic on them other than the display rounding of Requirement 9 criterion 5, and SHALL leave every Comparison_Table value as read from the `ComparisonResult`.
+6. THE Report_Panel SHALL show the Message_Catalog text "AI interpretation of simulated results. Numbers come from the computed comparison." above the narrative.
+7. THE Report_Panel SHALL list REGRESSED and IMPROVED Findings in one list, with the same font size and weight, each with the outcome text "Better", "Worse" or "No change" of Requirement 9 criterion 6.
+8. THE Report_Panel SHALL show, for every displayed report, the `comparisonId`, the `baselineRunId`, every candidate run ID with its scenario version ID from `scenarioVersionIds`, every `limitations` entry, every `caveats` entry and the `recommendation`.
+9. WHEN the displayed report has `comparable` `false`, THE Report_Panel SHALL show every `comparabilityNotes` entry and no Finding.
+10. WHILE the displayed Evaluation_Request has status `QUEUED` or `RUNNING`, THE Report_Panel SHALL show the Message_Catalog text "Evaluation in progress" through the Live_Region and no narrative text.
+11. WHEN the displayed Evaluation_Request status is `FAILED` or `INSUFFICIENT_DATA`, THE Report_Panel SHALL show the Evaluation_API `message` and the `correlationId`, and THE Comparison_View SHALL keep the displayed comparison visible.
+
+Controls by role (adopts `ai-evaluation-agent` Requirement 19)
+
+12. WHERE the Session_Role holds `evaluation.request` in the Permission_Matrix, THE Report_Panel SHALL render a "Request evaluation" control with a locale selector that defaults to the active UI locale and an optional goal selector.
+13. WHERE the Session_Role holds `evaluation.request` in the Permission_Matrix, WHEN the user activates "Request evaluation", THE Report_Panel SHALL send `POST /projects/{projectId}/ai/evaluation-requests` through the Api_Client with the displayed `comparisonId`, the selected `locale`, the selected `goal` when one is chosen, and an `Idempotency-Key` header.
+14. WHERE the Session_Role lacks `evaluation.request` in the Permission_Matrix, THE Report_Panel SHALL render no "Request evaluation" control and SHALL show the existing reports of the `comparisonId` read-only.
+15. WHERE the Session_Role lacks `evaluation.request` in the Permission_Matrix, WHEN the summary list is empty, THE Report_Panel SHALL show the Message_Catalog text `evaluation.requestNotAllowed`, "Your role can't request AI evaluations." with the `es-MX` value "Tu rol no puede solicitar evaluaciones de IA.", in place of an empty panel.
+16. IF the Evaluation_API returns code `FORBIDDEN` to a request from the Report_Panel, THEN THE Report_Panel SHALL show the `evaluation.requestNotAllowed` text, and THE Comparison_View SHALL keep the displayed comparison visible.
+17. THE Report_Panel SHALL decide control visibility only from the Session_Role and the Permission_Matrix in `packages/contracts`, and every access decision SHALL be made by the Evaluation_API.
+
+Accessibility and tests
+
+18. THE Report_Panel SHALL make the summary list, the "Request evaluation" control, the locale and goal selectors and every Finding's evidence run ID, rendered as a focusable link, operable by keyboard alone with a visible focus indicator.
+19. WHEN the automated accessibility check (axe-core) runs on the Report_Panel in its report, in-progress, failed, insufficient-data, not-comparable and request-not-allowed states, in each Supported_Locale of `web-shell-auth`, THE Report_Panel SHALL report zero WCAG 2.2 AA violations.
+20. WHEN `pnpm test` renders the Report_Panel once per Role, THE test SHALL fail if the "Request evaluation" control is present for a Role without `evaluation.request` or absent for a Role with it.
 
 ## Assumptions and open decisions
 
@@ -339,6 +379,10 @@ Display
 - **A-14 Evaluation agent and `DEMAND` comparisons (for `ai-evaluation-agent`).** The evaluation product agent may read `DEMAND` `ComparisonResult`s read-only. This spec assumes `ai-evaluation-agent` adds a requirement that every report on a `DEMAND` comparison states the Comparison_Kind in its fixed sentences, attributes differences to the demand assumptions, and never presents them as the effect of street changes. **`ai-evaluation-agent` must confirm.**
 - **A-15 Demand manifest read access.** The Comparison_Service needs S3 read on `projects/*/demand/*/manifest.json`. This is added to the A-03 Request_Register rows for `infra-agent`. The manifest checksum in `demandTotals` is the SHA-256 the Comparison_Service computes over the bytes it read; if `geospatial-persistence` stores a manifest checksum on the Demand_Pointer, the service should verify against it instead. **Confirm with `geo-agent`.**
 - **A-16 Same-street-plan source.** A `DEMAND` comparison usually pairs a scenario version with the version created from it by the `geospatial-persistence` demand switch (its A-27), which keeps the parent's patch set and therefore its `interventionsChecksum`. Runs of one scenario version always share `demandRevisionId`, so a `DEMAND` comparison never compares two runs of the same scenario version.
+- **A-17 Amended after design (2026-10-31): Delta_Entry field names (SC-1).** The glossary Delta_Entry and Requirement 5 criterion 7 use the contract field names `baseline` and `candidate` in place of `baselineValue` and `candidateValue`. The `mismatches` entries keep `baselineValue` and `candidateValue`.
+- **A-18 Amended after design (2026-10-31): Demand_Totals_Table rows (SC-9).** `PerClassCounts` always carries all eight Vehicle_Class keys, so Requirement 16 criterion 18 now drops a row whose total is 0 in every entry and shows "Not in this demand revision" for a 0 cell when another entry has a non-zero value for that class.
+- **A-19 Amended after design (2026-10-31): Routability text (SC-10).** Requirement 4 criterion 4 now ends "Metrics cover routed trips and transit buses only.", because the D-02 metrics include transit buses and routability counts exclude them (`simulation-lifecycle` SL-7).
+- **A-20 Amended after design (2026-10-31): Report_Panel (G4).** New Requirement 17 makes `comparison-agent` build the Report_Panel in `apps/web/src/features/comparison/`, adopting `ai-evaluation-agent` Requirements 16 and 19 and answering its A-01. Two adaptations: the panel renders beside the displayed comparison rather than beside a Comparison_Table, because Requirement 8 criterion 6 shows no table when `comparable` is `false`; and the accessibility bar is zero WCAG 2.2 AA violations, the bar of Requirement 11 criterion 6, rather than zero critical violations. Existing reports come from the list route `GET /projects/{projectId}/ai/evaluation-requests?comparisonId=` (`evaluation.view`) added to `ai-evaluation-agent`. The `es-MX` values for "AI interpretation of simulated results. Numbers come from the computed comparison." and "Evaluation in progress" are not yet approved; proposed values are "Interpretación de IA de resultados simulados. Los números vienen de la comparación calculada." and "Evaluación en curso". **User must confirm the `es-MX` text.**
 
 ## Risks
 

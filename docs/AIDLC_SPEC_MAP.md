@@ -30,8 +30,8 @@ and phase status.
 | Inception | Intent | Done (`product.md`) |
 | Inception | Requirements | **Approved** by the user on 2026-10-31: all 14 specs, including the D-14 traffic demand re-review of 8 specs. Open items below |
 | Inception | Units of work + order | Done (this file) |
-| Construction | Design | Not started. Pre-rewrite `design.md` files were removed |
-| Construction | Tasks | Not started. Pre-rewrite `tasks.md` files were removed |
+| Construction | Design | **Done** for all 14 specs (2026-10-31, commit `041aad4`). The post-design amendment pass (G1–G8 below) changed requirements after the designs, so each `design.md` gets a refresh before its tasks phase |
+| Construction | Tasks | `repo-scaffold` done. The other 13 specs follow in wave order |
 | Operations | Deploy / monitor | Not started |
 
 ## Units of work and waves
@@ -96,6 +96,28 @@ needs an ADR row in `docs/ARCHITECTURE_V2.md`.
 | D-13 | Terrain | **Confirmed:** visual terrain in the 3D replay (P1), MapTiler terrain RGB tiles under the same key and no-cache rule, vehicles placed on the terrain surface, disclosure note that slopes are not simulated. Slope-aware simulation is deferred (open item below) | 3d-playback, web-shell-auth |
 | D-14 | Traffic demand model | **Confirmed:** SUMO zones (TAZ) + OD matrix per vehicle class and 15-minute time slice, built with `od2trips` + `duarouter` (replaces `randomTrips`). Admin draws internal and surrounding zones (`zones.manage`); surrounding zones (e.g. Zona Centro, Otay, San Ysidro/El Chaparral) are shown read-only and enter through gateway road segments. Admin and Scenario Admin mark traffic inputs and edit OD volumes (`demand.edit`); saving builds a new demand revision, never a patch set change. Vehicle classes: passenger, taxi, motorcycle, delivery, truck, trailer, coach, bicycle (P1); buses only from transit lines. Study area = a box dragged inside the fixed Zona Río rectangle, capped at `maxStudyAreaKm2`. Demand comparison (same streets, different demand) is P1 and labeled. Default time profile 07:00–08:00 in four 15-minute slices with shares 0.20 / 0.30 / 0.30 / 0.20 (confirmed, editable). `studyArea.prepare` granted to Admin and Scenario Admin. Trajectory `vehicleType` is an open bounded string; unknown types draw a generic mesh | synthetic-demand, geospatial-persistence, 2d-editor, data-contracts, scenario-comparison, simulation-lifecycle, 3d-playback |
 | D-05 | Scenario version ID format | **Confirmed:** `v` + 6-digit zero-padded, e.g. `v000001` | data-contracts |
+
+## Post-design gaps (G1–G8)
+
+Found while reviewing the 14 designs; answered by the user on 2026-10-31 and
+applied to the requirements in the same pass.
+
+| ID | Gap | Decision | Specs changed |
+|---|---|---|---|
+| G1 | What an approved AI proposal is saved onto | Merge onto the source version with `mergeCandidateOperations`: a candidate operation replaces the source operation with the same `operationTargetKey` (data-contracts Req 25) | data-contracts, geospatial-persistence, ai-planning-agent, 2d-editor |
+| G2 | No owner for "Create scenario" | `2d-editor` owns it, with an area mode | 2d-editor, web-shell-auth |
+| G3 | Who keeps the MQTT connection while the user moves between pages | A shell Realtime_Host runs one headless Realtime_Controller; the live route is guarded by `run.replay` | realtime-mqtt, web-shell-auth, 3d-playback |
+| G4 | No UI slot or read route for evaluation reports | `scenario-comparison` Req 17 Report_Panel; `ai-evaluation-agent` Req 20 list route `?comparisonId=` | scenario-comparison, ai-evaluation-agent |
+| G5 | Member list showed only IDs | Members API returns `email`, `displayName` and `role`, read from Cognito, never stored | geospatial-persistence, web-shell-auth |
+| G6 | No way to delete a project | Admin `DELETE /projects/{projectId}` with cascade and a typed-name UI confirm. Refused with 409 `PROJECT_HAS_ACTIVE_RUNS` while a run is active; project-scoped GSI `PROJECTITEMS#<projectId>` (no `Scan`); 30-day deletion record. Current S3 versions are deleted; noncurrent versions expire under the lifecycle rule (30 days dev, 90 days demo), which is the recovery window. No `s3:DeleteObjectVersion` | geospatial-persistence, infrastructure-security, web-shell-auth, integrated-e2e |
+| G7 | Recorded-model eval cache missed on volatile IDs | Recorded_Model normalizes volatile IDs to stable placeholders before hashing | ai-planning-agent, ai-evaluation-agent |
+| G8 | Base transit routes not in the editor data | `roads.geojson` gets a `transitRoutes` member | geospatial-persistence, 2d-editor |
+
+Amendment-pass rulings, same date:
+
+- AgentCore runtime names are `simtj_<env>_planning` and `simtj_<env>_evaluation`, because the CreateAgentRuntime API forbids hyphens. Every other resource keeps the `simtj-<env>-` prefix.
+- The Report_Panel sits beside the Displayed_Comparison, which can be a Comparison_Table or the "Not compared" state.
+- New names kept: `REALTIME_HOST_START_FAILED`, `realtime.runState`. Demand error HTTP statuses follow the `data-contracts` `ERROR_CODE_TABLE`. `2d-editor` imports `operationTargetKey` from `packages/contracts` and keeps no local copy.
 
 ## Open items from the requirements pass
 

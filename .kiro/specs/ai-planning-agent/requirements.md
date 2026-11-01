@@ -6,7 +6,7 @@
 
 - **Owner:** `planning-agent` (development agent).
 - **Owned paths (per `structure.md`):** `services/agents/planning/**`.
-- **Consumes read-only:** `docs/ACCESS_CONTROL.md` (decision D-06); `packages/contracts` (`PlanningProposal`, `PatchSet` operation schemas, `NetworkIdIndex`, `ErrorEnvelope`, Contract_Constants, Key_Builder, Role, Permission, Permission_Matrix, Authorizer); the SimTJ read APIs in `services/api` (network revision data, scenario versions, Project_Membership) and `services/simulation` (run status and result manifests); the `validatePatchSet` interface exported by `packages/scenario-engine`; the Limits_Parameters and Agents_Stack defined by `infrastructure-security`; the Zona Río fixture in `fixtures/zona-rio/`.
+- **Consumes read-only:** `docs/ACCESS_CONTROL.md` (decision D-06); `packages/contracts` (`PlanningProposal`, `PatchSet` operation schemas, `NetworkIdIndex`, `ErrorEnvelope`, `operationTargetKey`, `mergeCandidateOperations`, Contract_Constants, Key_Builder, Role, Permission, Permission_Matrix, Authorizer); the SimTJ read APIs in `services/api` (network revision data, scenario versions, Project_Membership) and `services/simulation` (run status and result manifests); the `validatePatchSet` interface exported by `packages/scenario-engine`; the Limits_Parameters and Agents_Stack defined by `infrastructure-security`; the Zona Río fixture in `fixtures/zona-rio/`.
 - **Depends on:** `data-contracts`, `2d-editor` (Patch_Set_Validator, proposal review UI), `geospatial-persistence` (version API, Network_Id_Index, Project_Membership, Pre_Token_Trigger, Approval_Endpoint in REQ-GEOSPATIAL-PERSISTENCE-23), `infrastructure-security` (Agents_Stack, Api_Stack permissions, Limits_Parameters), `simulation-lifecycle` (verified result manifests).
 - **Access control (D-06):** `POST` and `GET` on planning requests require `proposal.request` (Admin, Scenario Admin) in a Visible_Project. Approval requires `proposal.approve` (Admin, Scenario Admin), enforced by the Approval_Endpoint in `geospatial-persistence`. Scenario Runner and 3D Player hold neither permission. Authorization is server-side; the review UI only hides or disables controls.
 - **AI-DLC wave:** Wave 5 (`docs/AIDLC_SPEC_MAP.md`). **Exit gate G5:** proposal approved and mechanically validated into a scenario version.
@@ -29,7 +29,7 @@
 - **Planning_Worker**: The asynchronously invoked Lambda under `services/agents/planning/worker/` that calls `InvokeAgentRuntime`, runs the Output_Guard and persists the Proposal_Artifact.
 - **Planning_Tools**: The fixed set of read-only tools registered on the Planning_Agent: `get_network_summary`, `get_signal_programs`, `get_transit_routes` and `get_baseline_run_metrics`.
 - **Output_Guard**: The deterministic Python module under `services/agents/planning/guard/` that checks model output against the `PlanningProposal` Contract, the Network_Id_Index and the numeric-token rule before any proposal is stored.
-- **Planning_Request**: The DynamoDB item in the Projects_Table that records one planning request: `requestId`, `projectId`, `areaId`, `sourceScenarioVersionId`, `goal`, `locale`, `status`, `createdBy`, `correlationId`, `resultS3Key`, timestamps and failure category. `createdBy` is the Caller_Subject of the admitting request and grants no access by itself.
+- **Planning_Request**: The DynamoDB item in the Projects_Table that records one planning request: `requestId`, `projectId`, `areaId`, `scenarioId`, `sourceScenarioVersionId`, `goal`, `locale`, `status`, `createdBy`, `correlationId`, `resultS3Key`, timestamps and failure category. `createdBy` is the Caller_Subject of the admitting request and grants no access by itself.
 - **Planning_Locale**: The `locale` field of a planning request, one of the Supported_Locales `es-MX` or `en-US`, that sets the language of candidate `rationale`, `assumptions` and `risks` text.
 - **Supported_Locales**: As defined in `.kiro/specs/web-shell-auth/requirements.md`: `es-MX` and `en-US`.
 - **Causal_Wording_List**: The constant list of causal and predictive phrases forbidden in candidate text, with an `en-US` part ("will reduce", "will improve", "will increase", "causes", "caused by", "predicts", "guarantees", "proves") and an `es-MX` part ("reducirá", "mejorará", "aumentará", "causa", "provocado por", "predice", "garantiza", "demuestra"), equal to the Banned_Wording_List of `scenario-comparison`.
@@ -43,7 +43,11 @@
 - **Verified_Run**: A run with status `SUCCEEDED` whose result manifest passed checksum and required-file validation in `simulation-lifecycle`.
 - **Expected_Direction**: The qualitative per-candidate statement `{ "metric", "direction" }`, where `metric` is the D-02 metric matching the goal and `direction` is `DECREASE`, `INCREASE` or `UNCERTAIN` (Assumptions A-06).
 - **Numeric_Token**: Any maximal run of digits, with optional `,` grouping separators and an optional `.` decimal point, in a candidate's `rationale`, `assumptions` or `risks` text, parsed the same way for both Supported_Locales because `es-MX` and `en-US` share these separators.
-- **Recorded_Model**: A deterministic model stand-in that replays stored Bedrock responses keyed by request fixture, used in CI.
+- **Recorded_Model**: A deterministic model stand-in that replays stored Bedrock responses keyed by the hash of the canonical model request, used in CI. Before hashing, the Recorded_Model replaces every Volatile_Id in the request with a Stable_Placeholder (G7).
+- **Volatile_Id**: A run ID, comparison ID, report ID, request ID, proposal ID or correlation ID that occurs in a model request and changes between otherwise identical test executions.
+- **Stable_Placeholder**: The text that replaces a Volatile_Id before hashing, naming the ID kind and the order in which that distinct value first occurs in the request, for example `<requestId:1>`, so that equal values share one placeholder and distinct values keep distinct placeholders.
+- **Operation_Target_Key**, **mergeCandidateOperations**: As defined in `.kiro/specs/data-contracts/requirements.md` Requirement 25.
+- **Merged_Operations**: The result of `mergeCandidateOperations(sourceOperations, candidateOperations)`, where `sourceOperations` are the patch set operations of the proposal's `sourceScenarioVersionId` and `candidateOperations` are the operations of the approved candidate: every candidate operation, plus every source operation whose Operation_Target_Key no candidate operation shares (G1).
 - **Eval_Dataset**: The fixed set of Zona Río planning goals and assertions under `services/agents/planning/evals/`.
 - **Caller_Subject**, **Caller_Role**, **Visible_Project**, **Project_Membership**, **Pre_Token_Trigger**, **Idempotency_Record**: As defined in `.kiro/specs/geospatial-persistence/requirements.md`. Caller_Role is read only from the `cognito:groups` claim of the validated token, which holds the single Role resolved by the Pre_Token_Trigger (D-06).
 - **Authorizer**, **Role**, **Permission**, **Permission_Matrix**: As defined in `.kiro/specs/data-contracts/requirements.md`. The Authorizer is `authorize({ role, permission, isProjectMember, isRunCreator })`.
@@ -60,16 +64,16 @@
 
 #### Acceptance Criteria
 
-1. WHEN an authenticated user whose Caller_Role holds `proposal.request` sends `POST /projects/{projectId}/ai/planning-requests` for a Visible_Project with `areaId`, `sourceScenarioVersionId`, `goal`, `locale` and an optional `note`, THE Planning_API SHALL validate the body against the planning request Contract from `packages/contracts` (Assumptions A-06).
+1. WHEN an authenticated user whose Caller_Role holds `proposal.request` sends `POST /projects/{projectId}/ai/planning-requests` for a Visible_Project with `areaId`, `scenarioId`, `sourceScenarioVersionId`, `goal`, `locale` and an optional `note`, THE Planning_API SHALL validate the body against the planning request Contract from `packages/contracts` (Assumptions A-06).
 2. THE Planning_API SHALL accept `goal` only from the `PlanningProposal` goal enum `reduce_travel_time`, `reduce_waiting_time`, `reduce_total_delay`, `increase_throughput` and `reduce_stops`, and IF `goal` is outside the enum, THEN THE Planning_API SHALL return HTTP 400 with code `VALIDATION_ERROR` and a `fieldErrors` entry with path `/goal`.
 3. IF `note` exceeds `MAX_PLANNING_NOTE_LENGTH` characters, THEN THE Planning_API SHALL return HTTP 400 with code `VALIDATION_ERROR` and a `fieldErrors` entry with path `/note`.
-4. IF the project is not a Visible_Project of the Caller_Subject, or the study area or scenario version does not exist in that project, THEN THE Planning_API SHALL return HTTP 404 with code `NOT_FOUND`, a response body identical to the one for a missing project, and invoke no AgentCore runtime.
-5. IF the `sourceScenarioVersionId` does not belong to a scenario in the given `areaId`, THEN THE Planning_API SHALL return HTTP 400 with code `VALIDATION_ERROR` and a `fieldErrors` entry with path `/sourceScenarioVersionId`.
+4. IF the project is not a Visible_Project of the Caller_Subject, or the study area, the scenario `scenarioId` or the scenario version `sourceScenarioVersionId` of that scenario does not exist in that project, THEN THE Planning_API SHALL return HTTP 404 with code `NOT_FOUND`, a response body identical to the one for a missing project, and invoke no AgentCore runtime.
+5. IF the scenario `scenarioId` does not belong to the given `areaId`, THEN THE Planning_API SHALL return HTTP 400 with code `VALIDATION_ERROR` and a `fieldErrors` entry with path `/scenarioId`.
 6. WHEN the request is admitted, THE Planning_API SHALL write a Planning_Request with status `QUEUED` using a conditional write on `requestId`, invoke the Planning_Worker asynchronously, and return HTTP 202 with `requestId`, `status` and `correlationId` within 3 seconds measured at p95 in the integration test.
 7. THE Planning_API SHALL require an `Idempotency-Key` header, and WHEN a request repeats the key with the same body hash, THE Planning_API SHALL return the original `requestId` and create no second Planning_Request.
 8. IF a request repeats an `Idempotency-Key` with a different body hash, THEN THE Planning_API SHALL return HTTP 409 with code `IDEMPOTENCY_CONFLICT`.
 9. THE Planning_API SHALL be reachable only through API Gateway with the Cognito authorizer, and THE Planning_Agent runtime SHALL accept invocations only from the Planning_Worker role, so that no browser calls `InvokeAgentRuntime` directly.
-10. THE Planning_Worker SHALL send the Planning_Agent only `requestId`, `correlationId`, `projectId`, `areaId`, `sourceScenarioVersionId`, `baseNetworkRevisionId`, `demandRevisionId`, `goal`, `locale` and `note`, where `baseNetworkRevisionId` and `demandRevisionId` are read server-side from the stored `ScenarioVersion`.
+10. THE Planning_Worker SHALL send the Planning_Agent only `requestId`, `correlationId`, `projectId`, `areaId`, `scenarioId`, `sourceScenarioVersionId`, `baseNetworkRevisionId`, `demandRevisionId`, `goal`, `locale` and `note`, where `baseNetworkRevisionId` and `demandRevisionId` are read server-side from the stored `ScenarioVersion`.
 11. IF the project is a Visible_Project but the Caller_Role lacks `proposal.request`, THEN THE Planning_API SHALL return HTTP 403 with code `FORBIDDEN`, write no Planning_Request and no Idempotency_Record, increment no rate-limit counter and invoke no Planning_Worker.
 12. THE Planning_API SHALL take the Caller_Role only from the `cognito:groups` claim of the validated token and SHALL decide access only through the Authorizer with `role` equal to the Caller_Role, `permission` equal to `proposal.request` and `isProjectMember` read from the Project_Membership item of the Caller_Subject.
 13. THE Planning_API SHALL grant no access on the basis of a Planning_Request `createdBy` value or a project `createdBy` value.
@@ -101,9 +105,9 @@
 2. THE Output_Guard SHALL accept only proposals with `requiresUserApproval` equal to `true` and every candidate `validated` equal to `false`.
 3. THE Output_Guard SHALL set `proposalId`, `projectId`, `sourceScenarioVersionId`, `baseNetworkRevisionId`, `goal`, `locale`, `correlationId` and `createdAt` from the invocation context and SHALL overwrite any model-supplied value for those fields.
 4. THE Output_Guard SHALL require every candidate to carry a non-empty `rationale`, at least one `assumptions` entry, a `risks` list and an Expected_Direction (Assumptions A-06).
-5. THE Output_Guard SHALL require every candidate's `assumptions` to include the Synthetic_Demand_Assumption for the Planning_Locale with the `demandRevisionId`.
+5. THE Output_Guard SHALL require every candidate's `assumptions` to include one entry formed exactly as the Synthetic_Demand_Assumption for the Planning_Locale, one space and the `demandRevisionId` in parentheses, for example "Demand is synthetic, not observed. (demand-…)".
 6. IF a candidate's Expected_Direction `metric` is not the D-02 metric matching the goal, THEN THE Output_Guard SHALL reject the candidate.
-7. IF a Numeric_Token in a candidate's `rationale`, `assumptions` or `risks` is neither part of an ID referenced by that candidate's operations nor equal to a parameter value in those operations nor equal to a value returned by a Planning_Tools call in the same request, THEN THE Output_Guard SHALL reject the candidate.
+7. IF a Numeric_Token in a candidate's `rationale`, `assumptions` or `risks` is neither part of an ID referenced by that candidate's operations nor equal to a parameter value in those operations nor equal to a value returned by a Planning_Tools call in the same request nor part of the `demandRevisionId` inside the exact criterion 5 entry, THEN THE Output_Guard SHALL reject the candidate.
 8. THE Output_Guard SHALL reject any proposal that contains a field named for a simulated or predicted metric value, by relying on the Strict_Object rejection of undeclared properties.
 
 ### Requirement 4: Deterministic validation (REQ-AI-PLANNING-AGENT-04, P0)
@@ -116,7 +120,7 @@
 2. IF any reference in a candidate does not resolve, THEN THE Output_Guard SHALL remove that candidate from the proposal and record reason `UNKNOWN_REFERENCE` with the unresolved IDs on the Planning_Request.
 3. THE Output_Guard SHALL leave every operation of a kept candidate byte-identical to the model output after key normalization, with no substitution of a nearest or similar ID.
 4. IF no candidate remains after schema, numeric-token and reference checks, THEN THE Planning_Worker SHALL treat the attempt as malformed output under Requirement 6.
-5. WHEN a user requests approval of a candidate, THE Approval_Endpoint SHALL run the Patch_Set_Validator on `{ schemaVersion, baseNetworkRevisionId, operations }` built from that candidate before creating any scenario version (consumed interface REQ-GEOSPATIAL-PERSISTENCE-23 criterion 5, Assumptions A-03).
+5. WHEN a user requests approval of a candidate, THE Approval_Endpoint SHALL run the Patch_Set_Validator on `{ schemaVersion, baseNetworkRevisionId, operations }`, where `operations` is the Merged_Operations of that candidate (Requirement 16), before creating any scenario version (consumed interface REQ-GEOSPATIAL-PERSISTENCE-23 criterion 5 as amended for G1, Assumptions A-03).
 6. IF the Validation_Result has `valid` false, THEN THE Approval_Endpoint SHALL return HTTP 400 with code `VALIDATION_ERROR`, the Validation_Issue codes in `fieldErrors`, and create no scenario version.
 7. THE Proposal_Artifact SHALL keep `validated` false for every candidate, and the validation outcome SHALL be reported by the Approval_Endpoint response, so that the immutable artifact is never rewritten.
 
@@ -197,6 +201,7 @@
 4. THE Planning_API SHALL verify `resultChecksum` when reading the Proposal_Artifact, and IF the checksum differs, THEN THE Planning_API SHALL return HTTP 500 with code `INTERNAL_ERROR` and no proposal content.
 5. THE Proposal_Artifact SHALL contain no Planning_Note text and no model reasoning trace.
 6. THE Planning_Request item SHALL stay under 16 KB, with proposal content held only in the Proposal_Artifact.
+7. WHERE the Planning_Note has at least 24 characters, IF a candidate's `rationale`, `assumptions` or `risks` entry contains any 24-character substring of the Planning_Note, compared after Unicode NFC normalization and case folding, THEN THE Output_Guard SHALL remove that candidate from the proposal and record reason `NOTE_ECHO` on the Planning_Request.
 
 ### Requirement 11: Prompt-injection resistance (REQ-AI-PLANNING-AGENT-11, P0)
 
@@ -233,6 +238,8 @@
 5. THE Eval_Dataset suite SHALL name its test IDs with the prefix `recorded-model::` and print `MODEL MODE: RECORDED (not a live model)` in its summary.
 6. WHERE `SIMTJ_LIVE_AGENT_TESTS=1` and a deployed Environment is configured, THE live test SHALL run the same cases against the deployed Planning_API and record measured end-to-end latency, attempts and token usage per case in its output. (Environment-dependent: requires a deployed Environment and live Bedrock access.)
 7. WHERE `SIMTJ_LIVE_AGENT_TESTS` is unset, THE live test SHALL be reported as skipped with reason `live environment not configured`, not as passed. (Environment-dependent: governs reporting of the live test only.)
+8. WHEN the Recorded_Model computes the hash of a model request, THE Recorded_Model SHALL first replace every Volatile_Id in the system prompt, tool specs and messages with its Stable_Placeholder.
+9. FOR ALL generated pairs of model requests that differ only in the values of their Volatile_Ids, with the same pattern of equal and distinct values, THE Recorded_Model SHALL compute equal request hashes, and FOR ALL generated pairs that differ in any other character, THE Recorded_Model SHALL compute different request hashes (property test with `hypothesis`, at least 100 cases).
 
 ### Requirement 14: Response locale (REQ-AI-PLANNING-AGENT-14, P0)
 
@@ -264,6 +271,19 @@
 6. WHEN the integration test removes a Scenario Admin's Project_Membership while that user's Planning_Request is `QUEUED`, THE Planning_Tools calls for that request SHALL receive HTTP 404 from the SimTJ read APIs and return a tool error with no data.
 7. THE Approval_Endpoint contract test SHALL cover every Caller_Role and membership combination against a stub that implements REQ-GEOSPATIAL-PERSISTENCE-23, asserting 404 for a non-Visible_Project, 403 for a Caller_Role without `proposal.approve` and an approval call otherwise.
 
+### Requirement 16: Approval merges the candidate onto the source version (REQ-AI-PLANNING-AGENT-16, P0)
+
+**User Story:** As a planner, I want an approved candidate added on top of the edits already saved in the source scenario version, so that approving an AI suggestion keeps my earlier changes and replaces only the ones the candidate changes again (G1).
+
+#### Acceptance Criteria
+
+1. WHEN the Approval_Endpoint approves a candidate, THE Approval_Endpoint SHALL build the new scenario version patch set from the Merged_Operations of that candidate and the proposal's `sourceScenarioVersionId` (consumed interface REQ-GEOSPATIAL-PERSISTENCE-23 as amended for G1).
+2. WHEN a candidate operation and a source operation share an Operation_Target_Key, THE Approval_Endpoint SHALL keep the candidate operation and drop the source operation from the Merged_Operations.
+3. THE Approval_Endpoint SHALL run the Patch_Set_Validator on the Merged_Operations, and IF the Validation_Result has `valid` false, THEN THE Approval_Endpoint SHALL return HTTP 400 with code `VALIDATION_ERROR` under Requirement 4 criterion 6 and create no scenario version.
+4. THE Approval_Endpoint SHALL compute the Merged_Operations only with the `mergeCandidateOperations` function from `packages/contracts`, so that the review UI preview and the stored scenario version use one merge rule.
+5. THE Proposal_Artifact SHALL keep the candidate operations as the model produced them under Requirement 4 criterion 3, and THE Planning_Worker SHALL perform no merge.
+6. WHEN the Approval_Endpoint contract test of Requirement 15 criterion 7 approves a candidate against a source scenario version with at least one operation on a target the candidate also changes and at least one operation on a target the candidate does not change, THE test SHALL assert that the stub received the Merged_Operations, with the candidate operation in place of the shared-target source operation and the other source operation unchanged.
+
 ## Assumptions and open decisions
 
 - **A-01 (resolved):** Confirmed by user: P0; G5 and roadmap Week 4 require it. Every requirement in this spec is P0. Requirement 13 criteria 6 and 7 (live-model test) are environment-dependent and run only where a deployed Environment is configured.
@@ -283,6 +303,11 @@
 - **A-15:** Any member whose Caller_Role holds `proposal.request` can read every Planning_Request of the project, not only the ones they admitted (Requirement 5 criterion 9), because `createdBy` grants nothing under D-06. Confirm.
 - **A-16:** The rate limit stays per Caller_Subject per UTC day and does not vary by Caller_Role. Admin and Scenario Admin share the same `maxAiRequestsPerUserPerDay`.
 - **A-17 (resolved):** Confirmed by user: the Planning_Agent model is Anthropic Claude Sonnet, the latest version available on Amazon Bedrock in the deployment region, pinned by exact model ID in the CDK context key `bedrockModelArns` at build time. Changing the model is a CDK context change, not a code change (Requirement 8 criterion 4).
+- **A-18 Amended after design (2026-10-31): scenario identity (PA-2).** Requirement 1 criteria 1 and 10 add a required `scenarioId`, because version IDs such as `v000001` repeat per scenario (D-05) and `sourceScenarioVersionId` alone names no version. Criterion 4 now also returns `NOT_FOUND` for a missing scenario or a version absent from that scenario, and criterion 5 checks that the scenario belongs to `areaId` with path `/scenarioId`. The Planning_Request item stores `scenarioId`. `contracts-agent` adds the required `scenarioId` to `CreatePlanningRequest`.
+- **A-19 Amended after design (2026-10-31): synthetic assumption form (PA-9).** Requirement 3 criterion 5 fixes the entry as `"<locale text> (<demandRevisionId>)"`, and criterion 7 exempts the digits of `demandRevisionId` inside that exact entry from the Numeric_Token rule, because the server defines the text and the ID is not a quantity. Without the exemption, criteria 5 and 7 contradict each other for any `demandRevisionId` that contains a digit.
+- **A-20 Amended after design (2026-10-31): note echo guard (PA-18).** Requirement 10 criterion 7 removes a candidate whose text copies a 24-character window of the Planning_Note, with reason `NOTE_ECHO`, so that criterion 5 holds when the model repeats the note. Notes shorter than 24 characters are not checked, because ordinary words would match.
+- **A-21 Amended after design (2026-10-31): approval merge (G1).** New Requirement 16 makes an approved candidate a new scenario version whose patch set is the source version operations merged with the candidate operations through `mergeCandidateOperations` (`data-contracts` Requirement 25), with a candidate operation replacing the source operation on the same Operation_Target_Key, and `validatePatchSet` run on the merged set. Requirement 4 criterion 5 now validates the Merged_Operations. The merge is implemented by the Approval_Endpoint in `geospatial-persistence` (REQ-GEOSPATIAL-PERSISTENCE-23); this spec states it as a consumed interface and tests it against the stub.
+- **A-22 Amended after design (2026-10-31): stable recorded-model hashes (G7).** Requirement 13 criteria 8 and 9 make the Recorded_Model replace run, comparison, report, request, proposal and correlation IDs with Stable_Placeholders before hashing a request, so recordings stay valid when a test execution generates new IDs. A prompt, tool spec or other content change still changes the hash and forces re-recording.
 
 ## Risks
 

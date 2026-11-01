@@ -74,7 +74,7 @@
 6. IF the Zone_Set named by `zoneSetRevisionId` does not exist with `status` `READY` in the same project, THEN THE Demand_Builder SHALL reject the Demand_Request with code `ZONE_SET_NOT_READY` and write no artifact.
 7. IF the Zone_Set named by `zoneSetRevisionId` is scoped to a network revision other than `networkRevisionId`, THEN THE Demand_Builder SHALL reject the Demand_Request with code `ZONE_SET_NETWORK_MISMATCH` and write no artifact.
 8. WHEN the Demand_Builder reads the `zones.taz.xml` artifact, THE Demand_Builder SHALL verify the artifact's SHA-256 against the checksum in the Zone_Set manifest and stop the build with code `ZONE_SET_CHECKSUM_MISMATCH` and `retryable` `false` on a mismatch.
-9. WHEN a build succeeds, THE Demand_Builder SHALL assign a server-generated `demandRevisionId` with prefix `demand-` and record the input `networkRevisionId` and `zoneSetRevisionId` in the Demand_Manifest.
+9. WHEN a build that passed validation starts persistence, THE Demand_Builder SHALL assign a server-generated `demandRevisionId` with prefix `demand-` before the first upload and record the input `networkRevisionId` and `zoneSetRevisionId` in the Demand_Manifest.
 10. THE Demand_Builder SHALL accept `seed` as an integer from 0 to 2147483647 inclusive and `timeWindow` with `startSeconds` at least 0 and `endSeconds` greater than `startSeconds`.
 
 ### Requirement 2: Deterministic generation (REQ-SYNTHETIC-DEMAND-02, P0)
@@ -193,6 +193,7 @@
 3. IF a Demand_Request carries no `correlationId`, THEN THE Demand_Builder SHALL generate one and use the generated value for the rest of the build.
 4. THE Demand_Builder SHALL log only `correlationId`, `projectId`, `networkRevisionId`, `zoneSetRevisionId`, `demandRevisionId`, `seed`, durations, trip counts and failure code, and exclude credentials, presigned URLs, OD_Matrix contents and raw tool output.
 5. WHEN a build fails after the Demand_Builder assigned a `demandRevisionId`, THE Demand_Builder SHALL record a Demand_Pointer with `status` `FAILED` and the failure `code`, so that a failed build is visible and never reported as a success.
+6. IF a build fails before persistence starts, THEN THE Demand_Builder SHALL return the Error_Envelope without a `demandRevisionId` and write no Demand_Pointer.
 
 ### Requirement 11: OD matrix and time profile validation (REQ-SYNTHETIC-DEMAND-11, P0)
 
@@ -202,16 +203,20 @@
 
 1. IF an OD_Cell `originZoneId` or `destinationZoneId` names no Zone in the Zone_Set, THEN THE Demand_Builder SHALL reject the Demand_Request with code `OD_UNKNOWN_ZONE` and the path of the OD_Cell.
 2. IF an OD_Cell `vehiclesPerHour` is negative or not an integer, THEN THE Demand_Builder SHALL reject the Demand_Request with code `VALIDATION_ERROR` and path `/odMatrix/{index}/vehiclesPerHour`.
-3. IF an OD_Cell `vehicleClass` is `bus`, THEN THE Demand_Builder SHALL reject the Demand_Request with code `OD_BUS_NOT_ALLOWED`, the path of the OD_Cell, and a message stating that buses come from scenario transit lines.
+3. IF an OD_Cell `vehicleClass` is `bus`, THEN THE Demand_Builder SHALL reject the Demand_Request with a `fieldErrors` entry at the path of the OD_Cell, a message stating that buses come from scenario transit lines, and the top-level code that criteria 15 and 16 assign.
 4. IF an OD_Cell names the same Surrounding_Zone as `originZoneId` and `destinationZoneId`, THEN THE Demand_Builder SHALL reject the Demand_Request with code `OD_SURROUNDING_SELF_PAIR` and the path of the OD_Cell.
 5. IF an OD_Cell with `vehiclesPerHour` greater than 0 has an origin Zone with no Source_Edges, THEN THE Demand_Builder SHALL reject the Demand_Request with code `ZONE_HAS_NO_SOURCE` and the `zoneId`.
 6. IF an OD_Cell with `vehiclesPerHour` greater than 0 has a destination Zone with no Sink_Edges, THEN THE Demand_Builder SHALL reject the Demand_Request with code `ZONE_HAS_NO_SINK` and the `zoneId`.
 7. IF a Traffic_Input edge is not a Gateway_Edge of the Surrounding_Zone the Traffic_Input is linked to, THEN THE Demand_Builder SHALL reject the Demand_Request with code `TRAFFIC_INPUT_NOT_GATEWAY` and the `edgeId`.
 8. IF `endSeconds` minus `startSeconds` is not a positive multiple of 3600, THEN THE Demand_Builder SHALL reject the Demand_Request with code `VALIDATION_ERROR` and path `/timeProfile/timeWindow`, so that every Cell_Trip_Total is an integer.
-9. IF `sliceSeconds` does not divide `endSeconds` minus `startSeconds`, or the length of `sliceShares` differs from the number of Time_Slices, THEN THE Demand_Builder SHALL reject the Demand_Request with code `VALIDATION_ERROR` and path `/timeProfile`.
+9. IF `sliceSeconds` does not divide `endSeconds` minus `startSeconds`, THEN THE Demand_Builder SHALL reject the Demand_Request with code `VALIDATION_ERROR` and path `/timeProfile`.
 10. IF any `sliceShares` value is negative, or the `sliceShares` do not sum to 1 within 0.0001, THEN THE Demand_Builder SHALL reject the Demand_Request with code `VALIDATION_ERROR` and path `/timeProfile/sliceShares`.
 11. WHEN the Demand_Request omits the Time_Profile, THE Demand_Builder SHALL apply the default Time_Profile of A-07 and record the applied Time_Profile in the Demand_Manifest `assumptions`.
 12. FOR ALL OD_Matrices generated by Hypothesis that are valid except for exactly one injected defect (an unknown Zone, a negative or fractional `vehiclesPerHour`, a `bus` OD_Cell, a Surrounding_Zone self-pair, or `sliceShares` that do not sum to 1), THE Demand_Builder SHALL reject the Demand_Request with the code this requirement assigns to that defect and call neither `od2trips` nor `duarouter` (property test, Hypothesis under pytest in `packages/demand`, default budget of 100 examples, pure validation with no SUMO subprocess).
+13. IF `startSeconds` or `sliceSeconds` is not a multiple of 60, THEN THE Demand_Builder SHALL reject the Demand_Request with code `VALIDATION_ERROR` and path `/timeProfile`.
+14. IF the length of `sliceShares` differs from the number of Time_Slices, THEN THE Demand_Builder SHALL reject the Demand_Request with code `VALIDATION_ERROR` and path `/timeProfile/sliceShares`.
+15. IF every field error found in a Demand_Request is a `bus` OD_Cell, THEN THE Demand_Builder SHALL reject the Demand_Request with top-level code `OD_BUS_NOT_ALLOWED` and one `fieldErrors` entry at `/odMatrix/{index}/vehicleClass` for each `bus` OD_Cell.
+16. IF the field errors found in a Demand_Request include a `bus` OD_Cell and at least one other defect, THEN THE Demand_Builder SHALL reject the Demand_Request with top-level code `VALIDATION_ERROR` and a `fieldErrors` entry for every defect, including each `bus` OD_Cell.
 
 ### Requirement 12: Vehicle classes and vType defaults (REQ-SYNTHETIC-DEMAND-12, P0)
 
@@ -269,9 +274,14 @@
 - **A-04 Seed bounds.** `data-contracts` defines no seed range for demand. This spec proposes 0 to 2147483647, the range SUMO accepts; the user must confirm.
 - **A-05 Key layout.** S3 keys `projects/{projectId}/demand/{demandRevisionId}/` assume a Key_Builder function for demand. This matches A-08 in `geospatial-persistence`.
 - **A-06 D-14 traffic demand model.** Decision D-14 (2026-10-31) replaces `randomTrips.py`, `fringeFactor` and the vehicle-mix share with Zone_Set, OD_Matrix, `od2trips` and `duarouter`. D-14 is not yet in the D-01 to D-12 register in `docs/AIDLC_SPEC_MAP.md`; the owner of `docs/` must add it there and in `product.md` before implementation. All demand stays synthetic.
-- **A-07 Default Time_Profile. Confirmed** by the user (2026-10-31, D-14 follow-up). One simulation window, 1 hour of AM peak, 07:00 to 08:00 (`startSeconds` 25200, `endSeconds` 28800), split into four 15-minute Time_Slices (`sliceSeconds` 900) with `sliceShares` `[0.20, 0.30, 0.30, 0.20]`. The default applies only when a Demand_Request omits the Time_Profile (Requirement 11 criterion 11); a Demand_Request may still carry any other Time_Profile that passes Requirement 11 criteria 8 to 10. The shares remain a synthetic assumption, not an observation.
+- **A-07 Default Time_Profile. Confirmed** by the user (2026-10-31, D-14 follow-up). One simulation window, 1 hour of AM peak, 07:00 to 08:00 (`startSeconds` 25200, `endSeconds` 28800), split into four 15-minute Time_Slices (`sliceSeconds` 900) with `sliceShares` `[0.20, 0.30, 0.30, 0.20]`. The default applies only when a Demand_Request omits the Time_Profile (Requirement 11 criterion 11); a Demand_Request may still carry any other Time_Profile that passes Requirement 11 criteria 8 to 10, 13 and 14. The shares remain a synthetic assumption, not an observation.
 - **A-08 Window length.** Requirement 11 criterion 8 requires a `timeWindow` length that is a multiple of 3600 seconds, so that a vehicles-per-hour volume always yields an integer Cell_Trip_Total. With `maxDemandWindowSeconds` of 7200 this allows 1-hour and 2-hour windows. The user must confirm.
 - **A-09 Surrounding self-pairs.** D-14 does not say whether an OD_Cell may go from a Surrounding_Zone to itself. This spec rejects it (Requirement 11 criterion 4), because such a trip would enter and leave at the same boundary without a real purpose in the study area. The user must confirm.
+
+- **A-10 Amended after design (2026-10-31): whole-minute Time_Profile (SD-2).** Added Requirement 11 criterion 13: `startSeconds` and `sliceSeconds` must be multiples of 60, else `VALIDATION_ERROR` at `/timeProfile`. The A-07 default (25200, 900) satisfies the rule. `2d-editor` applies the same rule in `validateDemandDraft` (ED-13).
+- **A-11 Amended after design (2026-10-31): `demandRevisionId` assigned at persistence start (SD-4).** Requirement 1 criterion 9 now assigns the ID when a validated build starts persistence, before the first upload, instead of on success. Added Requirement 10 criterion 6: a build that fails before persistence returns no `demandRevisionId` and writes no Demand_Pointer. Requirement 10 criterion 5 (a `FAILED` Demand_Pointer) therefore covers only failures after persistence starts.
+- **A-12 Amended after design (2026-10-31): top-level code for bus OD_Cells (SD-7).** Added Requirement 11 criteria 15 and 16 and reworded criterion 3 to defer to them: the top-level code is `OD_BUS_NOT_ALLOWED` when every field error is a `bus` OD_Cell, and `VALIDATION_ERROR` when bus errors mix with other defects. Criterion 16 is the inferred complement of SD-7; confirm with `contracts-agent`.
+- **A-13 Amended after design (2026-10-31): share-count mismatch path (SD-8).** Requirement 11 criterion 9 now covers only `sliceSeconds` not dividing the window (path `/timeProfile`). Added Requirement 11 criterion 14: a `sliceShares` length that differs from the Time_Slice count is reported at `/timeProfile/sliceShares`.
 
 ## Risks
 

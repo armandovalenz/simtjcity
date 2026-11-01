@@ -194,26 +194,26 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - Invalid fixtures: `ProjectMembership` with `role`, `email`, `displayName`; uppercase email, over-long email and over-long local part at `/email`; unknown `role` at `/role`; `ProjectMemberView` with an omitted nullable key.
     - _Requirements: 1.1, 23.8, 23.9, 23.24, 23.25, 23.26, 23.27, 23.28, 23.29, 23.30, 23.31, 23.32, 23.33_
 
-  - [~] 6.3 Write unit tests for access control in both languages
+  - [x] 6.3 Write unit tests for access control in both languages
     - The matrix equals the design table and the matrix in `docs/ACCESS_CONTROL.md` (parsed from the doc). `AUTHZ_REASON_ERROR_CODE` values. One happy path and one denial with its documented reason for `authorize` and `resolveRole`, in TS and Python.
     - `access/` and `authz.py` import no I/O, clock or environment module (no `node:fs`, `process.env`, `Date`; no `os`, `time`, `datetime.now`).
     - _Requirements: 23.6, 23.16, 23.19_
 
-  - [~] 6.4 Write property test for `authorize`
+  - [x] 6.4 Write property test for `authorize`
     - **Property 29: `authorize` follows the decision rules (exhaustive)**
     - **Validates: Requirements 23.11, 23.12, 23.13, 23.14, 23.15**
     - TS, all 440 inputs against reference rules written independently in the test.
 
-  - [~] 6.5 Write property test for `resolveRole`
+  - [x] 6.5 Write property test for `resolveRole`
     - **Property 30: `resolveRole` returns the highest recognized role (exhaustive)**
     - **Validates: Requirements 23.17, 23.18**
     - TS, all 32 subsets with and without one unrecognized group name, in generated orders.
 
-  - [~] 6.6 Write property test for role monotonicity
+  - [x] 6.6 Write property test for role monotonicity
     - **Property 32: Higher roles are never denied what lower roles are allowed (exhaustive)**
     - **Validates: Requirements 23.22**
 
-  - [~] 6.7 Write property test for the 3D Player write invariant
+  - [x] 6.7 Write property test for the 3D Player write invariant
     - **Property 33: The 3D Player never gets a write (exhaustive)**
     - **Validates: Requirements 23.23**
 

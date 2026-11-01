@@ -61,7 +61,7 @@ No task deploys. No task calls AWS with credentials. The only infrastructure com
 - [ ] 3. Naming, limits and configuration (pure)
   - [ ] 3.1 Implement `lib/naming.ts` and `lib/table-schema.ts`
     - `envPrefix(env)`, `lowerPrefix(env)`, `stackName(env, name)` and `checkPhysicalName(kind, name, env)` with the kinds `stack`, `mixedCase`, `lowercase` and `agentCoreRuntime` (underscore prefix `simtj_<env>_`, `[a-zA-Z][a-zA-Z0-9_]{0,47}`, no hyphen).
-    - `table-schema.ts`: table logical names, `GSI1`/`GSI1PK`/`GSI1SK`, `MemberIndex`/`MemberPK`/`MemberSK`, `PROJECT_ITEMS_INDEX_NAME = 'ProjectItemsIndex'`, `PROJECT_ITEMS_PK_ATTRIBUTE = 'ProjectItemsPK'`, and the TTL attribute `expiresAt`.
+    - `table-schema.ts`: table logical names, `GSI1`/`GSI1PK`/`GSI1SK`, `MemberIndex`/`MemberPK`/`MemberSK`, `PROJECT_ITEMS_INDEX_NAME = 'ProjectItemsIndex'`, `PROJECT_ITEMS_PK_ATTRIBUTE = 'ProjectItemsPK'`, `PROJECT_ITEMS_PROJECTION` (`KEYS_ONLY` on projects, `INCLUDE` [`status`] on simulations, 9.12), `PROJECT_LEADING_KEYS_CONDITION` (`ForAllValues:StringLike` `dynamodb:LeadingKeys` `PROJECT#*`, 3.15), and the TTL attribute `expiresAt`.
     - _Requirements: 8.5, 9.1–9.4, 9.8, 9.11, 9.12, 13.1_
 
   - [ ] 3.2 Write property test for physical names
@@ -122,30 +122,31 @@ No task deploys. No task calls AWS with credentials. The only infrastructure com
     - _Requirements: 3.4, 12.3_
 
   - [ ] 4.2 Implement `lib/s3-prefixes.ts`
-    - `toIamPattern(template)` replaces each `{placeholder}` with `*`. `S3_PATTERNS` as in the design, each value except `project` asserted (in `s3-prefixes.test.ts`) equal to the common prefix of its Key_Builder templates, and `project` equal to the common prefix of all templates. Zone sets are `projects/*/areas/*/zone-sets/*`; no `zones/` pattern exists.
+    - `toIamPattern(template)` replaces each `{placeholder}` with `*`. `S3_PATTERNS` as in the design, each value except `project` asserted (in `s3-prefixes.test.ts`) equal to the common prefix of its Key_Builder templates, and `project` equal to the common prefix of all templates. Zone sets are `projects/*/areas/*/zone-sets/*`; no `zones/` pattern exists. The Self_Cleanup patterns `comparisonResult`, `planningResult` and `evaluationReport` are each asserted equal to `toIamPattern` of their single template (3.16).
     - Import the template table from `@simtj/contracts` if it is exported; otherwise (Cross-spec gap G-01) build sample keys with the public Key_Builder functions and check the same coverage, and add a Request_Register note for the export in task 26.1.
-    - _Requirements: 2.11, 3.4, 22.4; design "Zone set key prefix"_
+    - _Requirements: 2.11, 3.4, 3.16, 22.4; design "Zone set key prefix"_
 
   - [ ] 4.3 Implement `lib/permissions.ts` (`PERMISSIONS`, `toPolicyStatements`) and `lib/iam-exceptions.ts`
-    - Encode every row of design "Permission table" as `PermissionEntry` data with `requestingSpec`, `requestId` (`IR-NNN` or `PLATFORM`) and `reason`, including `membership` read-only Cognito actions, `project-delete-api` (Projects_Table actions, `lambda:InvokeFunction` on the worker, read-only `Query` on `simulations/index/ProjectItemsIndex`), `project-delete-worker` (`ListBucket` with `s3:prefix` `projects/*`, `DeleteObject` on `projects/*`, the DynamoDB cascade actions on both tables and their indexes, no `DeleteObjectVersion`, no `Scan`), the AI workers' per-runtime `InvokeAgentRuntime`, the runtimes' Bedrock/ECR/SSM-only grants, the SUMO task IoT publish on `topic/simtj/<env>/projects/*/runs/*`, and the state machine roles. The IR-014 comparison index stays `blocked: true`.
+    - Encode every row of design "Permission table" as `PermissionEntry` data with `requestingSpec`, `requestId` (`IR-NNN` or `PLATFORM`) and `reason`, including `membership` read-only Cognito actions, `project-delete-api` (Projects_Table actions, `lambda:InvokeFunction` on the worker, read-only `Query` on `simulations/index/ProjectItemsIndex`), `project-delete-worker` (`ListBucket` with `s3:prefix` `projects/*`, `DeleteObject` on `projects/*`, the DynamoDB cascade actions on both tables and their indexes, no `DeleteObjectVersion`, no `Scan`), the AI workers' per-runtime `InvokeAgentRuntime`, the runtimes' Bedrock/ECR/SSM-only grants, the SUMO task IoT publish on `topic/simtj/<env>/projects/*/runs/*`, and the state machine roles. Include the A-48 amendments: `approval` `GetItem` on projects (Source_Version `SCENARIO#*`/`VERSION#*`, `PROPOSAL#*`/`META`) and `GetObject` on `scenarioVersion` (3.14); `ConditionCheckItem` on projects with `PROJECT_LEADING_KEYS_CONDITION` for `demand-build`, `comparison`, `planning-api`, `planning-worker`, `evaluation-api`, `evaluation-worker` and `run-create` (3.15); Self_Cleanup `DeleteObject` for `comparison` on `comparisonResult`, `planning-worker` on `planningResult` and `evaluation-worker` on `evaluationReport` (3.16); `comparison` `Query` on projects/GSI1 (3.17). No entry stays `blocked: true` for IR-014.
     - `toPolicyStatements(entries, ctx)` renders env-scoped ARNs (`ArnContext`: partition, region, account token, env, resource names), skips `blocked` entries, and adds the `s3:prefix` condition for `s3Bucket` refs.
     - `iam-exceptions.ts` lists the only unscoped actions with reasons: `iot:DescribeEndpoint`, `ecr:GetAuthorizationToken`, the Step Functions vended-log delivery actions, and `xray:PutTraceSegments`/`PutTelemetryRecords` when `tracing` is on.
-    - _Requirements: 2.11, 3.1, 3.3–3.9, 3.13, 5.6, 7.2, 12.3, 13.4–13.6, 14.33, 19.5, 22.3–22.5_
+    - _Requirements: 2.11, 3.1, 3.3–3.9, 3.13–3.17, 5.6, 7.2, 12.3, 13.4–13.6, 14.33, 19.5, 22.3–22.5_
 
   - [ ] 4.4 Implement `lintPermissions` and run it from `loadConfig`
-    - One check per rule of design "Lint rules": `NO_SERVICE_WILDCARD`, `NO_STAR_RESOURCE`, `NO_SCAN`, `NO_SES_SEND`, `NO_SSM_WRITE`, `AGENT_NO_DATA`, `AGENTCORE_INVOKERS` (worker-to-own-runtime pairing), `COGNITO_ADMIN_SCOPE`, `PROJECT_DELETE_EXCLUSIVE`, `PROJECT_DELETE_INVOKER`, `PRETOKEN_LOGS_ONLY`, `NO_E2E_SECRET_READ`, `SINGLE_OWNER`, `REGISTERED`.
+    - One check per rule of design "Lint rules": `NO_SERVICE_WILDCARD`, `NO_STAR_RESOURCE`, `NO_SCAN`, `NO_SES_SEND`, `NO_SSM_WRITE`, `AGENT_NO_DATA`, `AGENTCORE_INVOKERS` (worker-to-own-runtime pairing), `COGNITO_ADMIN_SCOPE`, `PROJECT_DELETE_EXCLUSIVE` (with the per-role allowed narrow delete set: `orphan-sweeper` three kinds, `comparison` `comparisonResult`, `planning-worker` `planningResult`, `evaluation-worker` `evaluationReport`), `PROJECT_DELETE_INVOKER`, `PRETOKEN_LOGS_ONLY`, `NO_E2E_SECRET_READ`, `SINGLE_OWNER`, `PROJECT_CONDITION_CHECK`, `REGISTERED`.
     - `REGISTERED` takes an optional set of known register IDs and checks only the `IR-NNN` format when the set is absent; task 26.1 passes the parsed Request_Register IDs.
     - `loadConfig` calls `lintPermissions(PERMISSIONS, cfg)` and throws `SIMTJ_CONFIG_INVALID: permissions` on any violation.
-    - _Requirements: 3.1–3.3, 3.8, 3.9, 3.13, 5.14, 9.9, 13.1, 13.5, 14.24, 14.33, 14.42, 19.5, 20.8, 22.3–22.6_
+    - _Requirements: 3.1–3.3, 3.8, 3.9, 3.13, 3.15, 3.16, 5.14, 9.9, 13.1, 13.5, 14.24, 14.33, 14.42, 19.5, 20.8, 22.3–22.6_
 
   - [ ] 4.5 Write property test for the permission linter
     - **Property 11: The permission linter matches the IAM rules**
-    - **Validates: Requirements 3.1, 3.2, 3.3, 3.8, 3.9, 3.13, 5.14, 9.9, 13.1, 13.5, 14.24, 14.33, 14.42, 20.8, 22.3, 22.4, 22.5, 22.6**
-    - Generators include `s3:DeleteObjectVersion`, `dynamodb:BatchWriteItem`, `*` resources, `projects/*`, every index, conditions and `blocked` flags.
+    - **Validates: Requirements 3.1, 3.2, 3.3, 3.8, 3.9, 3.13, 3.15, 3.16, 5.14, 9.9, 13.1, 13.5, 14.24, 14.33, 14.42, 20.8, 22.3, 22.4, 22.5, 22.6**
+    - Generators include `s3:DeleteObjectVersion`, `dynamodb:BatchWriteItem`, `dynamodb:ConditionCheckItem` with and without the `LeadingKeys` condition, `*` resources, `projects/*`, the Self_Cleanup patterns and their widened prefixes, every index, conditions and `blocked` flags.
 
   - [ ] 4.6 Write property test for Key_Builder coverage
     - **Property 12: Key_Builder keys are covered by exactly the owning roles**
-    - **Validates: Requirements 2.11, 3.4, 22.6**
+    - **Validates: Requirements 2.11, 3.4, 3.14, 3.16, 22.6**
+    - Include `DeleteObject` owners: the Project_Delete_Worker on every key, `orphan-sweeper` on its three kinds, and each Self_Cleanup writer on its one key kind only.
     - Use the arbitraries from `@simtj/contracts/testing` for builder arguments.
 
   - [ ] 4.7 Write property test for Environment isolation of ARNs
@@ -158,9 +159,9 @@ No task deploys. No task calls AWS with credentials. The only infrastructure com
     - Generate `projectId` and `runId` from the `@simtj/contracts` ID patterns.
 
   - [ ] 4.9 Write the permission table example tests
-    - The real `PERMISSIONS` lints clean for `dev` and `demo`. Each design negative example fails with its rule: `s3:*`, `dynamodb:Scan`, `s3:DeleteObjectVersion` on `project-delete-worker`, `s3:DeleteObject` on `projects/*` for `orphan-sweeper`, `s3:GetObject` on a runtime role, `InvokeAgentRuntime` from `planning-worker` on the evaluation runtime, a Cognito write action on `membership`.
+    - The real `PERMISSIONS` lints clean for `dev` and `demo`. Each design negative example fails with its rule: `s3:*`, `dynamodb:Scan`, `s3:DeleteObjectVersion` on `project-delete-worker`, `s3:DeleteObject` on `projects/*` for `orphan-sweeper`, `s3:GetObject` on a runtime role, `InvokeAgentRuntime` from `planning-worker` on the evaluation runtime, a Cognito write action on `membership`, `s3:DeleteObject` on `ai` (not `planningResult`) for `planning-worker`, `s3:DeleteObject` on `comparison` for `evaluation-worker`, `ConditionCheckItem` without `LeadingKeys` on `run-create`. The real table holds the 3.14 `approval` reads, the 3.15 `ConditionCheckItem` statements on exactly the seven roles and the 3.17 `comparison` `Query` on projects/GSI1.
     - `loadConfig` with a mutated table throws `SIMTJ_CONFIG_INVALID: permissions`.
-    - _Requirements: 3.2, 3.9, 3.13, 9.9, 13.1, 22.6_
+    - _Requirements: 3.2, 3.9, 3.13–3.17, 9.9, 13.1, 22.6_
 
 - [ ] 5. Pure planners
   - [ ] 5.1 Implement `lib/auth-urls.ts` (`deriveAuthUrls`)
@@ -288,11 +289,11 @@ No task deploys. No task calls AWS with credentials. The only infrastructure com
 
 - [ ] 10. Metadata_Stack with `ProjectItemsIndex`
   - [ ] 10.1 Implement `lib/stacks/metadata-stack.ts`
-    - `SimTJ-<Env>-Projects` with `PK`/`SK`, `GSI1` (`ALL`), `MemberIndex` (`INCLUDE` `addedAt`) and `ProjectItemsIndex` (`ProjectItemsPK`, no sort key, `KEYS_ONLY`); `SimTJ-<Env>-Simulations` with `PK`/`SK`, `GSI1` (`ALL`) and `ProjectItemsIndex`. Both on-demand, PITR, SSE, TTL `expiresAt`, `RETAIN` and deletion protection in `demo`. Names from `table-schema.ts`. No third table.
+    - `SimTJ-<Env>-Projects` with `PK`/`SK`, `GSI1` (`ALL`), `MemberIndex` (`INCLUDE` `addedAt`) and `ProjectItemsIndex` (`ProjectItemsPK`, no sort key, `KEYS_ONLY`); `SimTJ-<Env>-Simulations` with `PK`/`SK`, `GSI1` (`ALL`) and `ProjectItemsIndex` (`ProjectItemsPK`, no sort key, `INCLUDE` [`status`], SR-14). Both on-demand, PITR, SSE, TTL `expiresAt`, `RETAIN` and deletion protection in `demo`. Names from `table-schema.ts`. No third table.
     - _Requirements: 8.7, 9.1–9.8, 9.10–9.12; design IS-12_
 
   - [ ] 10.2 Write `lib/stacks/metadata-stack.test.ts`
-    - Exactly two tables; key schemas, index names, key attributes and projections (including `ProjectItemsIndex` `KEYS_ONLY` with no sort key on both tables); billing, PITR, SSE, TTL; removal policy per Environment.
+    - Exactly two tables; key schemas, index names, key attributes and projections (including `ProjectItemsIndex` with no sort key on both tables, `KEYS_ONLY` on the Projects_Table and `INCLUDE` with exactly `status` as non-key attribute on the Simulations_Table); billing, PITR, SSE, TTL; removal policy per Environment.
     - _Requirements: 1.7, 9.1–9.8, 9.10–9.12_
 
 - [ ] 11. Cost_Stack with Limits_Parameters and the Fallback_Flag
@@ -355,9 +356,9 @@ No task deploys. No task calls AWS with credentials. The only infrastructure com
     - _Requirements: 4.2–4.5, 5.7, 11.1–11.5, 11.10_
 
   - [ ] 14.3 Write `lib/stacks/simulation-stack.test.ts`
-    - Read the synthesized run machine definition and assert 4.3, 4.4 and 4.5 (4.7); `findValidationBypass` returns `null` on the real definition and returns a path when a test-only edge from `SumoTask` to a `SUCCEEDED` writer is added; `Catch States.ALL` on every task and Lambda step; type `STANDARD`; `runTask.sync`; logging `ERROR` without execution data; timeouts (5.7); task definition ARM64 and CPU/memory caps; `UNSET` digest placeholder; ECR settings; `run-create` reserved concurrency; only `run-create` may `StartExecution` on the run machine; SUMO task IoT publish and connect resources.
+    - Read the synthesized run machine definition and assert 4.3, 4.4 and 4.5 (4.7); `findValidationBypass` returns `null` on the real definition and returns a path when a test-only edge from `SumoTask` to a `SUCCEEDED` writer is added; `Catch States.ALL` on every task and Lambda step; type `STANDARD`; `runTask.sync`; logging `ERROR` without execution data; timeouts (5.7); task definition ARM64 and CPU/memory caps; `UNSET` digest placeholder; ECR settings; `run-create` reserved concurrency; only `run-create` may `StartExecution` on the run machine; SUMO task IoT publish and connect resources; `run-create` and the `demand-build` task role each hold `dynamodb:ConditionCheckItem` on the Projects_Table only with `ForAllValues:StringLike` `dynamodb:LeadingKeys` `PROJECT#*` (3.15, SR-13).
     - Synth with `sumoCpu` 8192 fails with `SIMTJ_CONFIG_INVALID: sumoCpu`.
-    - _Requirements: 1.7, 4.7, 5.7–5.9, 11.1–11.8, 11.10, 12.3_
+    - _Requirements: 1.7, 3.15, 4.7, 5.7–5.9, 11.1–11.8, 11.10, 12.3_
 
 - [ ] 15. Realtime_Stack
   - [ ] 15.1 Implement `lib/stacks/realtime-stack.ts`
@@ -379,9 +380,9 @@ No task deploys. No task calls AWS with credentials. The only infrastructure com
     - _Requirements: 4.1, 5.11, 5.14, 10.1–10.3, 14.42_
 
   - [ ] 17.2 Implement the request/response API functions and their routes
-    - `ComponentFunction`s `project`, `membership`, `area`, `version`, `artifact-access`, `zone-set`, `demand-input`, `approval`, `allowlist-admin` from `services/api/dist/<id>`, `comparison` from `services/comparison/dist/comparison`, and the run routes on the Simulation_Stack's `run-create`, `run-read`, `run-cancel`; each ≤ 29 s; environment with table, bucket, index, state machine and parameter names only.
+    - `ComponentFunction`s `project`, `membership`, `area`, `version`, `artifact-access`, `zone-set`, `demand-input`, `approval`, `allowlist-admin` from `services/api/dist/<id>`, `comparison` from `services/comparison/dist/comparison` (environment also carries `PROJECT_ITEMS_PK_ATTRIBUTE`, 3.18), and the run routes on the Simulation_Stack's `run-create`, `run-read`, `run-cancel`; each ≤ 29 s; environment with table, bucket, index, state machine and parameter names only.
     - `orphan-sweeper` (300 s) on an EventBridge `rate(1 day)` schedule. SSM String parameters `/simtj/<env>/planning/apiBaseUrl` and `/simtj/<env>/evaluation/apiBaseUrl` with the API base URL (IS-16).
-    - _Requirements: 3.7, 3.13, 5.6, 5.10, 7.2, 10.4, 10.5, 14.33, 19.4; design IS-14, IS-16_
+    - _Requirements: 3.7, 3.13, 3.14, 3.17, 3.18, 5.6, 5.10, 7.2, 10.4, 10.5, 14.33, 19.4; design IS-14, IS-16_
 
   - [ ] 17.3 Implement project deletion (Requirement 22)
     - `project-delete-api` (≤ 29 s) on `DELETE /projects/{projectId}` and `GET /projects/{projectId}/deletion`, both with the JWT authorizer; `project-delete-worker` with timeout `projectDeleteTimeoutSeconds`, `asyncInvoke` (default 2 retries) and its on-failure queue; `lambda:InvokeFunction` on the worker only from `project-delete-api`.
@@ -398,8 +399,8 @@ No task deploys. No task calls AWS with credentials. The only infrastructure com
 
   - [ ] 17.6 Write `lib/stacks/api-stack.test.ts`
     - Every route has the authorizer (a test-only route without one fails the check, 10.2); CORS origins and headers; stage and agent route throttling; access log format; runtimes `nodejs24.x`/`python3.12` and `arm64`; timeouts ≤ 29 s for routed functions; AI workers 290 s, `MaximumRetryAttempts: 0` and on-failure destination (5.15); no secret in any function environment; SSM `ssm:GetParameter` grants on limits and Fallback_Flag only for the admitting functions; no `ssm:Put*`/`Delete*` grant (5.14).
-    - Project deletion for both Environments: route and status route with authorizer, both functions with own roles, `project-delete-api` grants (Projects_Table actions, invoke on the worker only, `Query` on `simulations/index/ProjectItemsIndex`), worker grants (`ListBucket` with `s3:prefix` `projects/*`, `DeleteObject` on `projects/*`, DynamoDB cascade actions, no `Scan`, no `DeleteObjectVersion`), worker timeout and on-failure destination (22.11). With `apiDomainName` set, the custom domain, mapping and two alias records appear.
-    - _Requirements: 1.7, 3.9, 4.1, 5.10, 5.11, 5.14, 5.15, 10.1–10.5, 10.7, 22.1–22.5, 22.7, 22.11_
+    - Project deletion for both Environments: route and status route with authorizer, both functions with own roles, `project-delete-api` grants (Projects_Table actions, invoke on the worker only, `Query` on `simulations/index/ProjectItemsIndex`), worker grants (`ListBucket` with `s3:prefix` `projects/*`, `DeleteObject` on `projects/*`, DynamoDB cascade actions, no `Scan`, no `DeleteObjectVersion`), worker timeout and on-failure destination (22.11). A-48 grants for both Environments: `approval` `GetObject` on `projects/*/scenarios/*/versions/*`; `ConditionCheckItem` on the Projects_Table with `LeadingKeys` `PROJECT#*` for `comparison`, `planning-api`, `planning-worker`, `evaluation-api`, `evaluation-worker`; `DeleteObject` only on `projects/*/comparisons/*/result.json` (`comparison`), `projects/*/ai/*/result.json` (`planning-worker`) and `projects/*/ai/evaluations/*/report.json` (`evaluation-worker`); `comparison` `Query` on `projects/index/GSI1` and `PROJECT_ITEMS_PK_ATTRIBUTE` in its environment. With `apiDomainName` set, the custom domain, mapping and two alias records appear.
+    - _Requirements: 1.7, 3.9, 3.14–3.18, 4.1, 5.10, 5.11, 5.14, 5.15, 10.1–10.5, 10.7, 22.1–22.5, 22.7, 22.11_
 
 - [ ] 18. Web_Cert_Stack and Web_Stack (requires ADR-010 and ADR-011 merged, task 1.1)
   - [ ] 18.1 Implement `lib/stacks/web-cert-stack.ts`
@@ -442,8 +443,8 @@ No task deploys. No task calls AWS with credentials. The only infrastructure com
 
 - [ ] 21. Cross-stack tests
   - [ ] 21.1 Write `test/role-policies.test.ts` (per-role policy snapshots)
-    - Synthesize both Environments, collect every `AWS::IAM::Policy` and inline policy per Component_Role, and compare action and resource lists with the expectation rendered from `PERMISSIONS` plus the own-log statement. An extra action or resource fails. Assert no statement in one Environment names a resource of the other.
-    - _Requirements: 3.1, 3.12, 8.6, 22.6_
+    - Synthesize both Environments, collect every `AWS::IAM::Policy` and inline policy per Component_Role, and compare action and resource lists with the expectation rendered from `PERMISSIONS` plus the own-log statement. An extra action or resource fails. Assert no statement in one Environment names a resource of the other. Assert that `project-delete-worker` is the only role with `s3:DeleteObject` on `projects/*`, and that every other `s3:DeleteObject` resource is one of the `orphan-sweeper` or Self_Cleanup patterns of its own role (3.16, 22.6).
+    - _Requirements: 3.1, 3.12, 3.16, 8.6, 22.6_
 
   - [ ] 21.2 Write `test/synth-scan.test.ts` (whole-app scans over a temp `cdk.out`)
     - Synthesize both Environments with `E2E_USER_PASSWORD` set to a sentinel. Assert: every taggable resource carries the three tags; every physical name passes `checkPhysicalName`; every log group has a retention (30/90) and every function has `LoggingConfig.LogGroup` with JSON format; no `AWS::IAM::User` or `AWS::IAM::AccessKey`; no `AWS::Cognito::UserPoolUser`; no log configuration records bodies or execution data; no policy condition uses an email or username; no function environment holds a secret; and no file in `cdk.out/` contains the sentinel or `BEGIN PRIVATE KEY`.
@@ -535,12 +536,12 @@ No task deploys. No task calls AWS with credentials. The only infrastructure com
 
 - [ ] 26. Request_Register
   - [ ] 26.1 Write `infrastructure/cdk/REQUESTS.md` and wire `REGISTERED` into synth
-    - The six-column table with rows IR-001 to IR-019 exactly as in design "Request_Register", including IR-001 (Pre_Token_Trigger, 20.2), IR-014 (`BLOCKED` index), IR-018 (User_E accepted as data, token path rejected) and IR-019 (both project deletion functions, both routes, `ProjectItemsIndex`, `maxProjectDeletionSeconds`, on-failure queue and alarm). Add a row for the G-01 Key_Builder template export if task 4.2 used the fallback.
+    - The six-column table with rows IR-001 to IR-019 exactly as in design "Request_Register", including IR-001 (Pre_Token_Trigger, 20.2), the A-48 amendments recorded as `ACCEPTED (amended)` on IR-005, IR-010, IR-012 (SR-13, SR-14), IR-014 (comparison list on `GSI1`, no index, no `BLOCKED` part), IR-015 and IR-016, IR-018 (User_E accepted as data, token path rejected) and IR-019 (both project deletion functions, both routes, `ProjectItemsIndex`, `maxProjectDeletionSeconds`, on-failure queue and alarm). Add a row for the G-01 Key_Builder template export if task 4.2 used the fallback.
     - `loadConfig` reads `REQUESTS.md` with `parseRegister` and passes the IDs to `lintPermissions`, so an entry whose `requestId` has no row fails synth with `SIMTJ_CONFIG_INVALID: permissions`.
     - _Requirements: 19.1, 19.2, 19.5, 20.2, 22.10_
 
   - [ ] 26.2 Write `test/register.test.ts`
-    - `REQUESTS.md` parses; every `PERMISSIONS` entry and every `ComponentFunction` component ID references an existing row; IR-001 names `geospatial-persistence` and the Pre_Token_Trigger; IR-019 names `geospatial-persistence`, both deletion functions and the route.
+    - `REQUESTS.md` parses; every `PERMISSIONS` entry and every `ComponentFunction` component ID references an existing row; IR-001 names `geospatial-persistence` and the Pre_Token_Trigger; IR-019 names `geospatial-persistence`, both deletion functions and the route; IR-012 names SR-13 and SR-14; IR-014 has no `BLOCKED` status and names `GSI1`.
     - _Requirements: 19.1, 19.5, 20.2, 22.10_
 
 - [ ] 27. README and runbooks
@@ -563,11 +564,11 @@ No task deploys. No task calls AWS with credentials. The only infrastructure com
     - _Requirements: 1.3, 6.5_
 
   - [ ] 28.2 Run the negative checks in a scratch worktree
-    - Use `git worktree add` on a scratch branch. Apply each mutation of design "Negative checks" one at a time (`s3:*`, `dynamodb:Scan`, route without authorizer, `RunFinalizer` bypass, `tileApiKey` in `cdk.json`, `webOrigins` `*`, `zone-sets` → `zones` in a local Key_Builder stub, `s3:DeleteObjectVersion` on the worker, `s3:DeleteObject` on `projects/*` for `orphan-sweeper`, `s3:GetObject` on a runtime role), run its command, record the exit code and the failing rule or message, then revert. Commit none of it, remove the worktree with `git worktree remove`, and never run `git reset --hard` on the main checkout.
-    - _Requirements: 2.9, 3.2, 9.9, 10.2, 11.4, 13.1, 21.18, 22.6_
+    - Use `git worktree add` on a scratch branch. Apply each mutation of design "Negative checks" one at a time (`s3:*`, `dynamodb:Scan`, route without authorizer, `RunFinalizer` bypass, `tileApiKey` in `cdk.json`, `webOrigins` `*`, `zone-sets` → `zones` in a local Key_Builder stub, `s3:DeleteObjectVersion` on the worker, `s3:DeleteObject` on `projects/*` for `orphan-sweeper`, `planning-worker` Self_Cleanup delete widened to `ai`, `comparison` `ConditionCheckItem` without `LeadingKeys`, `s3:GetObject` on a runtime role), run its command, record the exit code and the failing rule or message, then revert. Commit none of it, remove the worktree with `git worktree remove`, and never run `git reset --hard` on the main checkout.
+    - _Requirements: 2.9, 3.2, 3.15, 3.16, 9.9, 10.2, 11.4, 13.1, 21.18, 22.6_
 
   - [ ] 28.3 Record the G1 evidence in the PR description
-    - Exit codes and summary lines from 28.1; the pinned versions of `aws-cdk-lib`, `aws-cdk`, `cdk-nag`, cfn-guard and gitleaks; the R-01/R-02 API checks from 2.1; the R-04 cross-region result from 18.1; each negative check from 28.2; the open cross-spec gaps (G-01, G-02, G-03, G-10, G-11, G-16, G-17, A-09) and the environment-dependent checks of the design that stay unverified until a human-approved deploy.
+    - Exit codes and summary lines from 28.1; the pinned versions of `aws-cdk-lib`, `aws-cdk`, `cdk-nag`, cfn-guard and gitleaks; the R-01/R-02 API checks from 2.1; the R-04 cross-region result from 18.1; each negative check from 28.2; the open cross-spec gaps (G-01, G-02, G-03, G-11, G-16, G-17, A-09) and the environment-dependent checks of the design that stay unverified until a human-approved deploy.
     - Enter only observed values. If a check failed or could not run, say so, with the reason and what unblocks it.
     - _Requirements: 1.3, 6.5, 20.12_
 
@@ -579,7 +580,7 @@ No task deploys. No task calls AWS with credentials. The only infrastructure com
 - No task is marked optional. `testing.md` forbids optional property tests, and the stack assertion tests, per-role snapshots, scans and script tests are the acceptance evidence for the declarative criteria (1.7, 3.12, 4.7, 13.10, 20.13, 21.22, 22.11).
 - Tasks 1.1 and 1.2 are separate PRs with no code. ADR-009 gates task 12, ADR-010 and ADR-011 gate task 18, and the `docs/runbooks/` owner row gates task 27.2. Task 2.1 may touch the pnpm catalog, a root manifest that `infra-agent` owns through `repo-scaffold`; it follows the serialized-merge rule.
 - No task deploys or runs `cdk diff` against an account. The environment-dependent checks in the design (IS-3, IS-6, 13.10 header pass-through, project deletion counts, `EMAIL_OTP` sign-in, Pre_Token_Trigger p95, CloudFront 403/404) run only after a human-approved deploy and are recorded then.
-- Cross-spec gaps stay out of this spec's PRs: G-01 (Key_Builder template export), G-02/G-03 (job entrypoints and failure handlers), G-10 (comparison index, IR-014 `BLOCKED`), G-11 (User_E), G-16 (`realtime-mqtt` authorizer name), G-17 (`geospatial-persistence` worker safety margin before the 900 s timeout), and A-09 (`PRECOMPUTED` label in `data-contracts`). Each needs its own PR in the owning spec.
+- Cross-spec gaps stay out of this spec's PRs: G-01 (Key_Builder template export), G-02/G-03 (job entrypoints and failure handlers), G-11 (User_E), G-16 (`realtime-mqtt` authorizer name), G-17 (`geospatial-persistence` worker safety margin before the 900 s timeout), and A-09 (`PRECOMPUTED` label in `data-contracts`). Each needs its own PR in the owning spec.
 - Property test files live under `infrastructure/cdk/test/properties/`, one per property, so property tasks never share a file and can run in parallel waves.
 
 ## Task Dependency Graph

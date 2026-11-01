@@ -222,22 +222,22 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - **Validates: Requirements 18.3, 18.4**
     - TS, over `isReadable` and over `parseContract('ProjectMembership', …)` with a well-formed unreadable version: only `UNSUPPORTED_SCHEMA_VERSION` at `/schemaVersion`.
 
-- [ ] 7. Project, study area and network manifests (Requirements 2, 3, 9, 26.12, 26.13)
+- [x] 7. Project, study area and network manifests (Requirements 2, 3, 9, 26.12, 26.13)
   - [x] 7.1 Add the `Project`, `CreateProjectRequest` and `StudyArea` Contracts
     - Apply the contract-family checklist. `Project` has optional `deleting` with no default (DC-18); export `isProjectDeleting` (TS) and `is_project_deleting` (Python `helpers.py`). `CreateProjectRequest` holds only `name`.
     - `StudyArea` with an `AxisAlignedBox` boundary (DC-4), status values `PENDING`, `PREPARING`, `VALIDATING`, `READY`, `FAILED` (DC-5), and RF-12 (service region, bbox equals extent, `networkRevisionId` iff `READY`, `failure` iff `FAILED`).
     - Fixtures include `deleting-true`, `deleting-false`, a project without `deleting`, `deleting-string`, `CreateProjectRequest` with `createdBy`, `role`, `status` or `deleting`, and a study area outside the service region.
     - _Requirements: 1.1, 1.8, 2.5, 9.1, 9.2, 26.12, 26.13_
 
-  - [-] 7.2 Add the `NetworkRevisionManifest`, `ArtifactEntry` and `NetworkIdIndex` Contracts
+  - [x] 7.2 Add the `NetworkRevisionManifest`, `ArtifactEntry` and `NetworkIdIndex` Contracts
     - Apply the contract-family checklist, with RF-28 (unique `artifacts[].s3Key`), `license` fixed to `ODbL-1.0`, `idMappingS3Key` and `idMappingChecksum`, and the eight artifact roles of the design.
     - _Requirements: 1.1, 3.2, 3.7, 9.3, 9.4_
 
-  - [~] 7.3 Write unit tests for project helpers
+  - [x] 7.3 Write unit tests for project helpers
     - `isProjectDeleting` / `is_project_deleting` return false for an absent `deleting`, and a parsed `Project` without `deleting` serializes without it in both languages.
     - _Requirements: 26.12_
 
-  - [~] 7.4 Write property test for swapped coordinates
+  - [x] 7.4 Write property test for swapped coordinates
     - **Property 8: Swapped Tijuana coordinates are rejected**
     - **Validates: Requirements 2.5**
 

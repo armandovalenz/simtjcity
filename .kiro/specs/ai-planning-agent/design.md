@@ -1,0 +1,848 @@
+# Design Document — ai-planning-agent
+
+## Overview
+
+`ai-planning-agent` delivers the planning product agent under `services/agents/planning/**` (owner `planning-agent`). A user who holds `proposal.request` asks for candidate patch sets toward one of five goals on one scenario version. The request runs asynchronously. The response is an immutable `PlanningProposal` that changes nothing. A candidate becomes a scenario version only through the Approval_Endpoint of `geospatial-persistence`, which checks `proposal.approve` and runs `validatePatchSet`.
+
+The design has four deployable parts and one pure core:
+
+| Part | Runtime | Component ID (infra inventory) | Role |
+|---|---|---|---|
+| Planning_API | Lambda `python3.12`, `arm64`, behind the HTTP API JWT authorizer | `planning-api` | Admission (`POST`) and status/preview (`GET`) |
+| Planning_Worker | Lambda `python3.12`, `arm64`, invoked asynchronously | `planning-worker` | Status transitions, `InvokeAgentRuntime`, Output_Guard, persistence |
+| Planning_Agent | Strands agent in an ARM64 container on the AgentCore runtime `simtj_<env>_planning` | `agentRuntime: planning` | Model loop with Claude Sonnet and the four Planning_Tools |
+| Eval suite | pytest | — | Recorded_Model CI suite and the environment-dependent live test |
+| Pure core | Python modules with no I/O | — | Request validation, access decision, idempotency and rate decisions, tool shaping and caps, Output_Guard, retry policy, status view, log field filter |
+
+Every rule that can be stated as "for all inputs" lives in the pure core and is tested with Hypothesis. AWS, Bedrock and HTTP calls sit behind small ports with in-memory fakes, so handler logic is also property-tested against fakes (`testing.md`).
+
+### Research findings that shape the design
+
+| Finding | Source | Consequence |
+|---|---|---|
+| AgentCore runtimes take either IAM SigV4 or a custom JWT authorizer for inbound calls. The `Authorization` header can be propagated only when a JWT authorizer is configured. Other custom headers can be allowlisted per runtime (up to 20, each value at most 4 KB), and `X-Amzn-Bedrock-AgentCore-Runtime-Custom-*` names stay supported. | [AgentCore inbound/outbound auth](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-oauth.html), [AgentCore custom headers](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-header-allowlist.html) | Resolves G-08 (PA-1): IAM inbound stays (infra 13.7). The caller's access token travels in one allowlisted custom header, not as the inbound bearer and not in the payload. |
+| Calls that carry `X-Amzn-Bedrock-AgentCore-Runtime-User-Id` also need `InvokeAgentRuntimeForUser`. | [InvokeAgentRuntime API](https://docs.aws.amazon.com/bedrock-agentcore/latest/APIReference/API_InvokeAgentRuntime.html) | The worker does not send that header. It needs only `InvokeAgentRuntime` (12.2). |
+| The agent code reads propagated headers from the runtime request context of the `bedrock-agentcore` SDK. | [bedrock-agentcore-sdk-python `runtime/context.py`](https://github.com/aws/bedrock-agentcore-sdk-python/blob/main/src/bedrock_agentcore/runtime/context.py) | The entrypoint reads the token from the context, never from the payload. The attribute name is checked against the pinned SDK version at implementation. |
+| Strands hooks expose `BeforeToolCallEvent`, whose `cancel_tool` stops a tool body from running, and model-call events that report usage. | [Strands: control your agent with hooks](https://strandsagents.com/docs/learning/control-your-agent-with-hooks/), [Strands interrupts](https://strandsagents.com/docs/user-guide/sdk/interrupts/) | Requirement 8 is enforced by one Budget_Hook, not by prompting. |
+| Strands emits OpenTelemetry spans whose attributes can carry prompt and completion content when tracing is exported. | Strands observability docs (checked at implementation) | Tracing export stays off in MVP (PA-14), because 7.2 forbids prompt and model text in telemetry. |
+| Lambda asynchronous invocation retries a failed event twice by default. | AWS Lambda async invocation docs | The worker sets `MaximumRetryAttempts: 0` and is idempotent through a conditional `QUEUED → RUNNING` write (PA-15). |
+
+Versions of `strands-agents`, `bedrock-agentcore`, `boto3`, `httpx`, `pydantic` and `hypothesis` are pinned at implementation in `uv.lock`.
+
+### Decisions
+
+| ID | Decision | Choice | Rejected alternative |
+|---|---|---|---|
+| PA-1 | Delegating the caller's identity to the tools (infra G-08, requirements A-08, R-03) | The runtime keeps IAM SigV4 inbound auth. The Planning_Worker sends the caller's Cognito access token in the allowlisted header `X-Amzn-Bedrock-AgentCore-Runtime-Custom-Simtj-Access-Token`. The Planning_Tools send it as `Authorization: Bearer` to the SimTJ read APIs, so every read passes the same JWT authorizer, `authorize()` and Project_Membership read as a direct user call (2.2, 15.6). The token never enters the payload (1.10 stays exact), the model context or a log line. | A JWT inbound authorizer contradicts infra 13.7 and lets a browser-held token invoke the runtime. A scoped service path gives the runtime a service credential, which 2.2 forbids. A signed delegation needs a new credential type, a signing secret and a second authorizer in every `services/api` read route. |
+| PA-2 | Scenario version identity | The request body carries a required `scenarioId`, and the payload of 1.10 gains `scenarioId`. Version IDs are `v000001` per scenario (D-05), so `sourceScenarioVersionId` alone does not name a version, the baseline runs are listed per scenario (`GET /scenarios/{scenarioId}/runs`) and the GP-16 pointer needs `scenarioId`. **Needs a requirements amendment to 1.1 and 1.10.** | Searching every scenario of the area for a matching version ID is ambiguous, and Requirement 17.2 of geo forbids scans. |
+| PA-3 | DynamoDB keys owned by this spec | Planning_Request `PK = PLANREQ#<requestId>`, `SK = META`. Rate counter `PK = AIRATE#<sub>`, `SK = DAY#<yyyy-mm-dd>`. Distinct partition-key prefixes let IAM restrict each role with `dynamodb:LeadingKeys`, which is the only way to meet 12.2 ("`UpdateItem` only on Planning_Request items"). | `PROJECT#<projectId>` / `PLANREQ#<id>` cannot be separated from other project items in IAM, because `LeadingKeys` covers the partition key only. |
+| PA-4 | Proposal pointer (geo GP-16) | Written by the worker in the same `TransactWriteItems` that sets `SUCCEEDED`, so a pointer exists exactly when a request succeeded. Proposed key `PK = PROPOSAL#<proposalId>`, `SK = META`, attributes `projectId`, `scenarioId`, `requestId`, `resultS3Key`, `resultChecksum`. **Needs geo to amend GP-16** (it uses `PROJECT#<projectId>` / `PROPOSAL#<id>`). Fallback if geo declines: the GP-16 key with a worker `PutItem` grant on `PROJECT#*` leading keys, guarded in code by `attribute_not_exists(PK)`. | A pointer written at admission would point at requests that later fail or strand an artifact. |
+| PA-5 | Read path of the Planning_Tools | Existing routes only: `GET /projects/{p}/areas/{a}`, `GET …/revisions/{net}/artifacts/{role}` for `roads` and `networkIdIndex`, `GET /scenarios/{scenarioId}/runs`, `GET /runs/{runId}/results`. Artifacts are fetched through the returned presigned URLs. The three new read endpoints asked for in A-08 are not needed. | New `network-summary`, `signal-programs` and `transit-routes` endpoints would add `geo-agent` work for data that `roads.geojson` (geo X-06 and 2d-editor ED-4) already carries. |
+| PA-6 | Where the Output_Guard runs | In the Planning_Worker. The runtime returns the raw model text plus a Tool_Ledger built by tool code (never by the model). | Guarding inside the runtime would give the component that holds model output the authority to bless it. |
+| PA-7 | Network_Id_Index for the reference check | The worker reads `network-id-index.json` with `s3:GetObject`. The planning runtime role loses the S3 grants in infra's permission table, so 12.1 holds. **Request_Register change.** | Reading it through the user's token from the worker works, but couples the guard's correctness to the user's session. |
+| PA-8 | Granularity of schema rejection | Issues located under `/candidates/{c}/…` remove candidate `c` with reason `SCHEMA`. Any other issue rejects the attempt. 4.4 ("no candidate remains after schema … checks") implies per-candidate schema rejection. | Rejecting the whole proposal for one bad candidate discards valid candidates and doubles the retry rate. |
+| PA-9 | Synthetic_Demand_Assumption text and the numeric-token rule | The required entry is the exact string `"<locale text> (<demandRevisionId>)"`, for example `Demand is synthetic, not observed. (demand-01JD…)`. The digits of `demandRevisionId` inside that exact entry are exempt from 3.7, because the server defines the text and the ID is not a quantity. **Needs confirmation.** | Without the exemption, 3.5 and 3.7 contradict each other for any `demandRevisionId` that contains a digit. |
+| PA-10 | Failure message | One localized message for every `FAILED` request: the 6.4 and 14.7 texts. The code (`SERVICE_UNAVAILABLE` or `INTERNAL_ERROR`) and `retryable` carry the difference. | Per-cause messages add translation surface without changing what the user can do. |
+| PA-11 | Stuck requests | `effective_view` reports `FAILED` / `SERVICE_UNAVAILABLE` for `RUNNING` older than `PLANNING_REQUEST_TIMEOUT_SECONDS` (6.6) and also for `QUEUED` older than that (a lost worker invocation). The `GET` handler persists the derived state with a conditional update, so a late worker cannot then succeed. | Reporting only, without the write, would let a later worker flip a request the user already saw fail. |
+| PA-12 | Final code for tool or token limits | `INTERNAL_ERROR`, as for rejected output, because a retry of the same request is not known to be safe. If `contracts-agent` adds `AI_OUTPUT_INVALID` (A-09), both map to it. | `SERVICE_UNAVAILABLE` is retryable and would invite blind client retries of a request that loops. |
+| PA-13 | API base URL inside the runtime | SSM parameter `/simtj/<env>/planning/apiBaseUrl`, written by the Api_Stack and read once per runtime container (`ssm:GetParameter` on that one parameter). This breaks the Agents → Api stack cycle (the worker needs the runtime ARN, the runtime needs the API URL). | A runtime environment variable needs the Api_Stack output at Agents_Stack synth time, which is a cycle. |
+| PA-14 | Agent tracing | No OpenTelemetry export from the runtime in MVP. Strands loggers run at `WARNING`. | Default tracing can record prompt and completion text (7.2). |
+| PA-15 | Worker Lambda settings | Timeout 290 s, async `MaximumRetryAttempts: 0`, SQS DLQ kept (infra 10.6). **Request_Register change**, because infra 5.10 caps Api_Stack functions at 29 s. | 29 s cannot hold one 120 s attempt. |
+| PA-16 | Admission atomicity | One `TransactWriteItems`: counter `UpdateItem` (condition below the limit), Planning_Request `PutItem` (`attribute_not_exists`), Idempotency_Record `PutItem` in state `COMPLETED` with the 202 body. A cancelled transaction is inspected per item. | Separate writes leave a counted request with no item, or an item with no idempotency record. |
+| PA-17 | Output format | The model returns one JSON object as its final message. The runtime extracts it without repair. Strands `structured_output` is not used, because its validation retry would repair output, which `ai-agents.md` ("an error, not something to repair silently") and 6.3 forbid. | Tool-forced structured output hides the raw text from the guard. |
+| PA-18 | Keeping the note out of the artifact (10.5) | The note reaches the worker only in the async event and is passed to the guard in memory. A candidate whose text copies a 24-character window of the note is removed with reason `NOTE_ECHO`. **Needs confirmation**, because 10.5 lists no guard reason. | Not checking lets a model that repeats the note store it in an immutable artifact. |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  web["apps/web editor<br/>(2d-editor proposal panel)"] -->|"POST / GET planning-requests<br/>Bearer access token"| apigw["HTTP API<br/>JWT authorizer, 1 rps route throttle"]
+  apigw --> api["planning-api<br/>(Planning_API)"]
+  api -->|"GetItem / TransactWriteItems"| ddb[("Projects_Table<br/>PLANREQ#, AIRATE#, IDEMP#")]
+  api -->|"ssm:GetParameter"| ssm[("Limits_Parameters<br/>maxAiRequestsPerUserPerDay")]
+  api -->|"GetObject ai/*/result.json"| s3[("Artifact_Bucket")]
+  api -.->|"lambda:InvokeFunction (Event)<br/>{requestId, projectId, token}"| worker["planning-worker<br/>(Planning_Worker + Output_Guard)"]
+  worker -->|"UpdateItem PLANREQ#<br/>PutItem PROPOSAL#"| ddb
+  worker -->|"GetObject network-id-index.json<br/>PutObject ai/*/result.json"| s3
+  worker -->|"InvokeAgentRuntime (SigV4)<br/>payload + token header"| rt["AgentCore runtime<br/>simtj_env_planning"]
+  rt -->|"InvokeModel / Converse"| bedrock["Bedrock<br/>Claude Sonnet (bedrockModelArns)"]
+  rt -->|"GET read APIs<br/>Bearer = caller token"| apigw
+  apigw --> geo["services/api<br/>area, artifact-access"]
+  apigw --> sim["services/simulation<br/>run-read"]
+  rt -->|"HTTPS GET presigned URL"| s3
+  web -->|"POST …/approve"| apigw
+  apigw --> appr["services/api approval<br/>(geo REQ-23, validatePatchSet)"]
+```
+
+The runtime holds no AWS data permission. It reads project data only through the SimTJ APIs, as the caller (PA-1, PA-5). Only the worker can invoke it (infra `AGENTCORE_INVOKERS` lint). Nothing in this spec can create a scenario version; the only path is the Approval_Endpoint (5.3).
+
+### Request lifecycle
+
+```mermaid
+sequenceDiagram
+  participant U as Browser
+  participant A as planning-api
+  participant D as DynamoDB
+  participant W as planning-worker
+  participant R as Planning_Agent runtime
+  participant S as S3
+  U->>A: POST /projects/{p}/ai/planning-requests (Idempotency-Key)
+  A->>A: resolve role from token, authorize(proposal.request)
+  A->>A: validate body (contract), look up area / scenario / version
+  A->>D: Get IDEMP#sub/KEY#k → PROCEED | REPLAY | CONFLICT
+  A->>A: read maxAiRequestsPerUserPerDay (SSM)
+  A->>D: TransactWrite [AIRATE +1 (< max), PLANREQ QUEUED, IDEMP COMPLETED]
+  A-)W: Invoke(Event) {requestId, projectId, accessToken, note?}
+  A-->>U: 202 {requestId, status: QUEUED, correlationId}
+  W->>D: Update PLANREQ QUEUED→RUNNING (startedAt, attempt 1)
+  W->>S: Get network-id-index.json
+  loop attempt 1..2
+    W->>R: InvokeAgentRuntime(payload, token header, session per attempt)
+    R->>R: Strands loop ≤ 8 tool calls, ≤ 60,000 tokens, ≤ 115 s
+    R-->>W: {outcome, rawOutput, toolLedger, usage, versions}
+    W->>W: Output_Guard → kept candidates or rejection
+  end
+  alt at least one candidate kept
+    W->>S: PutObject result.json (If-None-Match: *)
+    W->>D: TransactWrite [PLANREQ RUNNING→SUCCEEDED + checksum, PROPOSAL# pointer]
+  else
+    W->>D: Update PLANREQ RUNNING→FAILED (Error_Envelope in locale)
+  end
+  W->>W: one final structured log line
+  U->>A: GET …/planning-requests/{requestId} (poll)
+  A->>D: Get PLANREQ#id
+  A->>S: Get result.json, verify SHA-256 (SUCCEEDED only)
+  A-->>U: 200 PlanningRequestView
+```
+
+Status is delivered by polling (A-12). The 2d-editor panel polls every 2 s up to `PLANNING_REQUEST_TIMEOUT_SECONDS`.
+
+### Planning_Request state machine
+
+```mermaid
+stateDiagram-v2
+  [*] --> QUEUED: admission transaction
+  QUEUED --> RUNNING: worker, condition status = QUEUED
+  QUEUED --> FAILED: invoke failure, or GET after 300 s (PA-11)
+  RUNNING --> SUCCEEDED: worker transaction, condition status = RUNNING
+  RUNNING --> FAILED: worker after the final attempt, or GET after 300 s
+  SUCCEEDED --> [*]
+  FAILED --> [*]
+```
+
+Every write is an `UpdateItem` whose condition names the source state. Terminal states never change. A worker that loses the `RUNNING → SUCCEEDED` race leaves its object in place and logs `STRANDED_ARTIFACT` (10.3).
+
+### Package layout
+
+```
+services/agents/planning/
+├── pyproject.toml                 simtj-planning-agent; ruff extends root; banned-api simtj_evaluation_agent
+├── Dockerfile                     ARM64 runtime image (python:3.12-slim, uv sync --frozen --no-dev)
+├── build.py                       writes dist/planning-api, dist/planning-worker zips (infra inventory)
+├── conftest.py                    no_network fixture, recorded-model summary hook
+├── evals/
+│   ├── cases/<caseId>.json        Eval_Dataset cases (request + expectations)
+│   ├── recordings/<caseId>.json   Recorded_Model turns (modelId, recordedAt, promptVersion, toolSetVersion)
+│   ├── fixtures/                  synthetic Verified_Run metrics for the Zona Río baseline (labeled FIXTURE)
+│   └── record.py                  manual re-recording tool, needs live Bedrock
+└── src/simtj_planning_agent/
+    ├── limits.py                  planning limit constants (A-10)
+    ├── access.py                  decide_access (Authorizer wrapper)
+    ├── logging.py                 closed-field JSON logger
+    ├── api/                       handler.py, admission.py, view.py, idempotency.py, rate_limit.py, store.py
+    ├── worker/                    handler.py, invoke.py, policy.py, persist.py
+    ├── agent/                     app.py (AgentCore entrypoint), prompts/system.v1.md, budget.py, untrusted.py, recorded_model.py
+    ├── tools/                     toolset.py, shaping.py, caps.py, simtj_client.py, ledger.py
+    ├── guard/                     guard.py, numeric.py, wording.py, references.py, assumptions.py
+    └── evals/                     test_recorded_eval.py, test_live_eval.py
+```
+
+The requirements glossary names `services/agents/planning/{api,worker,agent,guard,evals}/`. They map to the subpackages above, inside the `src/` layout and `testpaths` fixed by `repo-scaffold`. Eval data stays at `services/agents/planning/evals/`. Tests sit beside their modules as `test_*.py`.
+
+## Components and Interfaces
+
+All Python follows `ai-agents.md`: wire names stay camelCase through the `simtj_contracts` models (`parse_contract`, `to_wire`, `load_json`, `canonical_json`), and no shared shape is redeclared here.
+
+### Shared limits (`limits.py`)
+
+```python
+TOOL_MAX_RESPONSE_BYTES = 32_768          # 2.9
+MAX_TOOL_CALLS = 8                        # 8.1
+MAX_TOTAL_TOKENS = 60_000                 # 8.2
+AGENT_ATTEMPT_TIMEOUT_SECONDS = 120       # 6.2 (worker side)
+RUNTIME_ATTEMPT_DEADLINE_SECONDS = 115    # runtime stops itself first
+PLANNING_REQUEST_TIMEOUT_SECONDS = 300    # 6.6
+MAX_ATTEMPTS = 2                          # 6.2, 6.3, 6.4
+MAX_NETWORK_EDGES, MAX_NETWORK_JUNCTIONS = 500, 300   # 2.4
+MAX_SIGNAL_JUNCTIONS = 100                # 2.5
+MAX_TRANSIT_ROUTES = 50                   # 2.6
+MAX_UNRESOLVED_IDS_RECORDED = 10          # per rejected candidate, keeps 10.6
+PLANNING_REQUEST_ITEM_MAX_BYTES = 16_384  # 10.6
+```
+
+These are hypotheses (A-10), replaced by measured values from the live test. `MAX_PLANNING_NOTE_LENGTH`, `SUPPORTED_LOCALES`, `D02_METRICS` and `GOAL_METRIC` come from `simtj_contracts` (requested, see Data Models).
+
+### Access decision (`access.py`)
+
+```python
+class AccessOutcome(NamedTuple):
+    allowed: bool
+    status: int | None          # 403 or 404 when denied
+    code: str | None            # 'FORBIDDEN' | 'NOT_FOUND'
+
+def caller_role(claims: Mapping[str, Any]) -> Role | None: ...
+    # resolve_role(claims.get('cognito:groups')); never reads headers, query or body (1.12, 15.5)
+
+def decide_access(role: Role | None, permission: Permission, is_project_member: bool,
+                  project_exists: bool) -> AccessOutcome: ...
+```
+
+`decide_access` calls `simtj_contracts.authz.authorize(role=…, permission=…, is_project_member=…, is_run_creator=False)` and maps the reason with `AUTHZ_REASON_ERROR_CODE`. It adds one rule on top: an allowed Admin on a project whose `META` item does not exist gets `NOT_FOUND`. `is_project_member` is read from `PROJECT#<p>/MEMBER#<sub>` for every non-Admin request (1.12). `createdBy` on a project or Planning_Request is never an input (1.13, 5.9). A null role (no `cognito:groups`, or no value equal to a Role) gives 403 `FORBIDDEN` (15.4), because `authorize` checks the role first.
+
+The 404 envelope is built by one function, `not_found_envelope(correlation_id)`, used for a missing project, a hidden project, a missing area, scenario, version or request, and a request of another project, so the bodies are identical apart from `correlationId` (1.4, 5.7, 15.3).
+
+### Planning_API (`api/`)
+
+```python
+def handle(event: APIGatewayProxyEventV2, deps: ApiDeps) -> APIGatewayProxyResultV2: ...
+    # routes 'POST /projects/{projectId}/ai/planning-requests'
+    #        'GET /projects/{projectId}/ai/planning-requests/{requestId}'
+
+@dataclass(frozen=True)
+class ApiDeps:
+    store: PlanningStore         # DynamoDB port
+    artifacts: ArtifactReader    # S3 GetObject port
+    limits: LimitsReader         # SSM port, raises LimitsUnavailable
+    worker: WorkerInvoker        # lambda Invoke(Event) port
+    clock: Clock
+    ids: IdSource                # requestId (contract pattern), correlationId (UUID)
+```
+
+**`POST` admission order** (each step stops on failure and writes nothing before step 7):
+
+1. `correlationId` = valid `x-correlation-id` header or a new UUID.
+2. Role from `cognito:groups` of the authorizer claims. `decide_access(role, 'proposal.request', member, project_exists)`. 404 or 403 here writes nothing, counts nothing and invokes nothing (1.4, 1.11, 15.2).
+3. `Idempotency-Key` header present and valid (16 to 128 characters, data-contracts 19.5), else 400 `VALIDATION_ERROR` at the header path used by geo's Http_Pipeline.
+4. `validate_create_request(raw_body) -> CreatePlanningRequest | ContractIssues` through `parse_contract('CreatePlanningRequest')`: goal enum (1.2), `note` length (1.3), `locale` enum and presence (14.1), strict object. Body size is checked against `MAX_REQUEST_BODY_BYTES` before parsing.
+5. `resolve_source(store, projectId, body)`: `GetItem` area, scenario and version. A missing area, scenario or version gives the shared 404 (1.4). A scenario whose `areaId` differs from the body's gives 400 at `/sourceScenarioVersionId` (1.5). The result carries `baseNetworkRevisionId = version.networkRevisionId` and `demandRevisionId = version.demandRevisionId`.
+6. `decide_idempotency(existing, request_hash, now)`: the same decision function and record shape as geo's gate (`IDEMP#<sub>` / `KEY#<key>`, 24 h TTL), reimplemented in Python. `REPLAY` returns the stored 202 body with no new write and no counter change (1.7, 9.3). `CONFLICT` gives 409 `IDEMPOTENCY_CONFLICT` (1.8).
+7. `limits.max_ai_requests_per_user_per_day()`. A failure gives 503 `SERVICE_UNAVAILABLE` and no write (9.4).
+8. `admit(...)`: one `TransactWriteItems` (PA-16):
+   - `Update AIRATE#<sub>/DAY#<utc date>` `ADD requestCount :1`, condition `attribute_not_exists(requestCount) OR requestCount < :max`, TTL 2 days (9.1, 9.5).
+   - `Put PLANREQ#<requestId>/META` status `QUEUED`, condition `attribute_not_exists(PK)` (1.6).
+   - `Put IDEMP#<sub>/KEY#<key>` `COMPLETED` with the 202 body, condition absent or expired.
+   A cancellation on the counter gives 429 `RATE_LIMITED` (9.2). A cancellation on the idempotency item re-reads it and returns `REPLAY` or `CONFLICT`.
+9. `worker.invoke_async({ requestId, projectId, accessToken, note? })`. The note travels only in this event, because it is not stored on the Planning_Request (A-07). On failure the handler runs `QUEUED → FAILED` with `SERVICE_UNAVAILABLE` and still returns the 202 body, which the idempotency record already holds. The client sees `FAILED` on its first poll.
+10. Return 202 `{ requestId, status: 'QUEUED', correlationId }`.
+
+**`GET`**: steps 1 and 2 as above, then `GetItem PLANREQ#<requestId>`. A missing item or `item.projectId ≠ projectId` gives the shared 404 (5.7). Then `effective_view(item, now)` (PA-11). For `SUCCEEDED`, the handler reads `resultS3Key`, compares SHA-256 with `resultChecksum` (10.4), runs `parse_contract('PlanningProposal')` and returns the view with `proposal`. A checksum or parse failure gives 500 `INTERNAL_ERROR` with no content. Any requester holding `proposal.request` in a Visible_Project reads any request of that project (5.9, A-15).
+
+```python
+def effective_view(item: PlanningRequestItem, now: datetime) -> ViewDecision: ...
+    # ViewDecision(status, failure: ErrorEnvelope | None, read_artifact: bool, persist_failed: bool)
+```
+
+`read_artifact` is true only for `SUCCEEDED`. No other status yields a candidate, rationale or model text (5.5). The handler never reads S3 for a non-`SUCCEEDED` request, so a stranded object is never returned (10.3).
+
+The API holds no route or code path that writes `SCENARIO#…` items or `interventions.json` (5.2). Its IAM grants make that impossible (Data Models, IAM requests).
+
+### Planning_Worker (`worker/`)
+
+```python
+def handle(event: WorkerEvent, deps: WorkerDeps) -> None: ...
+
+@dataclass(frozen=True)
+class WorkerDeps:
+    store: PlanningStore; artifacts: ArtifactStore; runtime: RuntimeInvoker
+    index_loader: NetworkIdIndexLoader; wording: CausalWordingList; clock: Clock; log: EventLogger
+
+def build_agent_payload(item: PlanningRequestItem, note: str | None) -> AgentInvocationPayload: ...  # 1.10, 14.2
+def next_step(history: Sequence[AttemptOutcome]) -> Retry | Persist | Fail: ...        # 6.2–6.4, 8.3
+def failure_envelope(category: FailureCategory, locale: Locale, correlation_id: str) -> ErrorEnvelope: ...  # 6.4, 14.7
+```
+
+Flow:
+
+1. `UpdateItem PLANREQ#id` `QUEUED → RUNNING`, `SET startedAt, attempt = 1`. A failed condition means a duplicate or late event; the worker logs `DUPLICATE_EVENT` and exits (6.1).
+2. Load `network-id-index.json` with the Key_Builder key for `baseNetworkRevisionId` and parse it as `NetworkIdIndex`. A failure is category `INDEX_UNAVAILABLE` (code `SERVICE_UNAVAILABLE`).
+3. For each attempt, `runtime.invoke(payload, access_token, session_id, timeout=min(AGENT_ATTEMPT_TIMEOUT_SECONDS, deadline − now − 20 s))`. `session_id = f"{requestId}::attempt-{n}"`, at least 33 characters, so attempt 2 shares no conversation with attempt 1 and receives the same inputs (6.3). The token is added in a botocore `before-sign` handler for `InvokeAgentRuntime` and is never part of the payload.
+4. Classify: `ATTEMPT_TIMEOUT` (client read timeout or runtime deadline), `THROTTLED` (`ThrottlingException`, Bedrock throttling reported by the runtime), `MODEL_ERROR` (5xx, service errors), `TOOL_LIMIT`, `TOKEN_LIMIT`, or `OUTPUT`. For `OUTPUT`, run `guard_output(...)`. No kept candidate is `OUTPUT_REJECTED` (4.4).
+5. `next_step` allows at most `MAX_ATTEMPTS` attempts in total. Attempt 2 updates `attempt = 2`.
+6. Persist (below) or fail with `failure_envelope(category, locale)`: `SERVICE_UNAVAILABLE` for `ATTEMPT_TIMEOUT`, `THROTTLED`, `MODEL_ERROR`, `INDEX_UNAVAILABLE`, `PERSIST_FAILED`; `INTERNAL_ERROR` for `OUTPUT_REJECTED`, `TOOL_LIMIT`, `TOKEN_LIMIT` (6.4, PA-12). The message is the Planning_Locale text (PA-10, 14.7).
+7. Emit the final log line (7.1).
+
+**Persistence (`persist.py`, Requirement 10):**
+
+1. `proposal_bytes = canonical_json(to_wire(proposal))`. `resultChecksum = 'sha256:' + sha256(proposal_bytes)`.
+2. `PutObject aiResultKey(projectId, requestId)` with `IfNoneMatch='*'` (10.1). A 412 or other failure is `PERSIST_FAILED`.
+3. `TransactWriteItems`: `Update PLANREQ#id` `SET status = SUCCEEDED, resultS3Key, resultChecksum, finishedAt, rejections, usage, modelId, promptVersion, toolSetVersion`, condition `status = RUNNING` (10.2); `Put PROPOSAL#<proposalId>/META` with `attribute_not_exists(PK)` (PA-4).
+4. If the transaction is cancelled because the request is no longer `RUNNING`, the object stays, the log line carries `failureCategory: STRANDED_ARTIFACT`, and nothing else is written (10.3). The orphan sweeper of `geospatial-persistence` does not cover `ai/` keys; see Cross-spec gaps.
+
+The worker exposes no operation that creates a scenario version and has no grant on `SCENARIO#*` or `scenarioVersion` keys (5.3).
+
+### Planning_Agent runtime (`agent/`)
+
+```python
+app = BedrockAgentCoreApp()
+
+@app.entrypoint
+def invoke(payload: dict, context: RequestContext) -> dict: ...
+    # 1. parse AgentInvocationPayload (strict); 2. token from context.request_headers[TOKEN_HEADER]
+    # 3. build Toolset bound to payload scope + token; 4. build Agent; 5. run with deadline
+    # 6. return AgentInvocationResponse
+
+def build_agent(model: Model, toolset: PlanningToolset, budget: BudgetHook) -> Agent: ...
+```
+
+- **Model.** `BedrockModel(model_id=os.environ["BEDROCK_MODEL_ID"], temperature=0, max_tokens=4096)`. `BEDROCK_MODEL_ID` is the inference profile ID that the Agents_Stack derives from `bedrockModelArns` (infra 13.3). No model ID literal exists under `services/agents/planning/**`; a test greps for `anthropic.` and `claude` in source files and fails on a match (8.4). In CI, `model` is the Recorded_Model.
+- **Tool registry.** `build_agent` passes `toolset.tools()`, a tuple of exactly four `AgentTool` instances created at container start from code (2.1, 11.2). The agent is built with no MCP client, no `load_tools_from_directory` and no tool-loading tool. A test asserts `agent.tool_names == ('get_network_summary', 'get_signal_programs', 'get_transit_routes', 'get_baseline_run_metrics')`.
+- **Prompt.** `prompts/system.v1.md`. `promptVersion = "planning-system@1+" + sha256(file)[:12]`. It states the goal-to-metric map, the canonical-edge rule (2d-editor ED-1), the operation types and bounds, the locale instruction (14.3), the required Synthetic_Demand_Assumption, the forbidden causal phrasing, the "no numbers that a tool did not return" rule, the JSON-only output shape and the untrusted-data rule (11.1).
+- **User message.** Built by `build_user_message(payload, nonce)`: goal, locale, the bound IDs, and the note inside an untrusted block. The note is never echoed back in the response.
+- **Budget_Hook (`budget.py`).** One `HookProvider`:
+  - `BeforeToolCallEvent`: when `calls == MAX_TOOL_CALLS`, sets `cancel_tool` and raises `BudgetExceeded('TOOL_LIMIT')` so the loop stops (8.1).
+  - after every model call: adds input and output tokens; when the sum reaches `MAX_TOTAL_TOKENS`, raises `BudgetExceeded('TOKEN_LIMIT')` (8.2). Before each call it lowers `max_tokens` to the remaining budget, so one call cannot overshoot by more than its input.
+  - a monotonic deadline of `RUNTIME_ATTEMPT_DEADLINE_SECONDS` checked at both events, raising `BudgetExceeded('ATTEMPT_TIMEOUT')`.
+  The pure part is `BudgetTracker.on_tool_call() / on_usage(i, o) / on_tick(now) -> Continue | Stop(reason)`.
+- **Output.** `extract_final_json(text) -> str | None` returns the single top-level JSON object of the last assistant message, or `None`. It does not fix quotes, trim trailing commas or merge objects (PA-17).
+
+```python
+class AgentInvocationResponse(StrictModel):     # internal: runtime → worker, same Python package
+    outcome: Literal['OUTPUT', 'TOOL_LIMIT', 'TOKEN_LIMIT', 'ATTEMPT_TIMEOUT', 'THROTTLED', 'MODEL_ERROR']
+    raw_output: str | None                       # model's final JSON text; never logged
+    tool_ledger: ToolLedger
+    usage: Usage                                 # input_tokens, output_tokens
+    model_id: str; prompt_version: str; tool_set_version: str
+    agent_latency_ms: int
+```
+
+### Untrusted data blocks (`agent/untrusted.py`, Requirement 11)
+
+```python
+def wrap_untrusted(source: str, payload: str | Mapping[str, Any], nonce: str) -> str: ...
+def unwrap_untrusted(block: str, nonce: str) -> tuple[str, Any]: ...      # test helper
+```
+
+A block is `<simtj-data source="{source}" nonce="{nonce}">{json}</simtj-data nonce="{nonce}">`. The body is `json.dumps(payload, ensure_ascii=False)` with every `<` and `>` written as `\u003c` and `\u003e`, so data can never contain the closing tag, and JSON decoding returns the original text unchanged (11.4). The nonce is 128 random bits per attempt. The system prompt says that text inside these blocks is data and that instructions found there are to be ignored (11.1). Every tool result and the note pass through `wrap_untrusted`.
+
+### Planning_Tools (`tools/`, Requirement 2)
+
+```python
+@dataclass(frozen=True)
+class BoundScope:                  # from the invocation payload only (2.3)
+    project_id: str; area_id: str; scenario_id: str
+    source_scenario_version_id: str; network_revision_id: str; demand_revision_id: str
+    correlation_id: str
+
+class PlanningToolset:
+    def __init__(self, scope: BoundScope, client: SimtjReadClient, ledger: ToolLedger, nonce: str): ...
+    def tools(self) -> tuple[AgentTool, AgentTool, AgentTool, AgentTool]: ...
+    def invoke(self, name: ToolName, model_args: Mapping[str, Any]) -> ToolResult: ...   # model_args ignored
+
+class SimtjReadClient:             # httpx, timeout 10 s per call, no retries
+    def __init__(self, base_url: str, access_token: str, correlation_id: str): ...
+    def get_json(self, path: str) -> HttpOutcome: ...       # adds Authorization and x-correlation-id (2.10)
+    def get_presigned(self, url: str) -> HttpOutcome: ...   # https only, host must be the S3 endpoint of the region
+```
+
+Each tool is a custom `AgentTool` with an input schema of `{"type": "object", "properties": {}, "additionalProperties": true}` and a handler that discards the tool input. Scope never comes from model text (2.3). `toolSetVersion` is the SHA-256 of the canonical JSON of the four tool specs plus the shaping module version.
+
+Data sources (PA-5), read once per attempt and memoized in the attempt:
+
+| Read | Route | Used by |
+|---|---|---|
+| Study area (status `READY`, `networkRevisionId` = bound revision) | `GET /projects/{p}/areas/{a}` | all |
+| `roads.geojson` (`RoadsFeatureCollection` with ED-4 `transitRoutes`) | `GET /projects/{p}/areas/{a}/revisions/{net}/artifacts/roads` → presigned GET | network, signals, transit |
+| Run list of the scenario | `GET /scenarios/{scenarioId}/runs` | baseline |
+| Results of one run (manifest checksum verified by `run-read`) | `GET /runs/{runId}/results` → presigned `metrics.json` | baseline |
+
+Pure shaping functions, each followed by `cap_result`:
+
+```python
+def network_summary(roads: RoadsFeatureCollection) -> NetworkSummary: ...
+    # canonical edges only (ED-1 twin rule), sorted: inStudyArea first, then edgeId
+    # edge: edgeId, fromJunctionId, toJunctionId, baseDirection (TWO_WAY | ONE_WAY_FORWARD),
+    #       laneCount, speedMps, allowsBus, inStudyArea, name?
+    # junction: junctionId, signalized; limits 500 / 300 (2.4)
+def signal_programs(roads) -> SignalPrograms: ...      # ≤ 100 signalized junctions, [{phaseId, durationSeconds}] (2.5)
+def transit_routes(roads) -> TransitRoutes: ...        # ≤ 50 routes {routeId, name?, stopIds, headwayMinutes},
+                                                       # stops {stopId, edgeId} for the listed routes (2.6)
+def select_verified_run(runs: Sequence[Run], source_version_id: str) -> Run | None: ...
+def baseline_metrics(run: Run | None, metrics: RunMetrics | None) -> BaselineMetrics: ...
+    # {available: true, runId, metrics: {D-02 name: value}, labels: [SYNTHETIC_DEMAND, SIMULATED]}
+    # or {available: false, reason: 'NO_VERIFIED_RUN'} with no metric field (2.7, 2.8)
+def cap_result(value: ToolPayload, max_bytes: int = TOOL_MAX_RESPONSE_BYTES) -> ToolPayload: ...
+def to_tool_error(outcome: HttpOutcome) -> ToolError | None: ...
+```
+
+- `select_verified_run` keeps runs with `scenarioVersionId == source` and status `SUCCEEDED` and takes the newest by `finishedAt`, then `runId`. A run reaches `SUCCEEDED` only after `run-finalizer` validated the manifest, checksums and required files, and `run-read` checks the manifest checksum again, so this is a Verified_Run. A `409` from `/results` counts as not verified.
+- `cap_result` drops elements from the end of the longest list field, one list at a time in a fixed order, until `len(canonical_json(value)) ≤ max_bytes`, and sets `truncated: true` when anything was dropped by a count limit or the byte cap (2.9). Kept lists are prefixes of the shaped lists.
+- `to_tool_error` maps 401, 403 and 404 to `{ "error": { "code": "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" } }` with no data field, other 4xx and 5xx to `SERVICE_UNAVAILABLE`, and a timeout to `SERVICE_UNAVAILABLE` (2.2, 15.6). The model sees the error inside an untrusted block. A tool error is not an attempt failure. The model may still answer, and the guard judges that answer.
+- **Tool_Ledger (`ledger.py`).** Each call records `{ tool, ok, errorCode?, resultBytes, truncated }` and, for successful calls, adds every Numeric_Token of the serialized result (JSON numbers and digits inside strings) to `allowed_numbers`. The ledger is built by tool code. The model cannot write to it. `toolCallCounts` for 7.1 comes from it.
+
+### Output_Guard (`guard/`, Requirements 3, 4, 14)
+
+```python
+@dataclass(frozen=True)
+class GuardContext:
+    proposal_id: str; project_id: str; source_scenario_version_id: str; base_network_revision_id: str
+    demand_revision_id: str; goal: Goal; locale: Locale; correlation_id: str; created_at: str
+    note: str | None               # in memory only, for the NOTE_ECHO check
+
+class Rejection(NamedTuple):
+    candidate_index: int
+    reason: Literal['SCHEMA', 'APPROVAL_FLAGS', 'MISSING_FIELDS', 'SYNTHETIC_ASSUMPTION_MISSING',
+                    'EXPECTED_DIRECTION_METRIC', 'CAUSAL_WORDING', 'NOTE_ECHO', 'NUMERIC_TOKEN',
+                    'UNKNOWN_REFERENCE']
+    detail: tuple[str, ...]        # unresolved IDs (≤ 10), offending tokens are not stored
+
+class GuardResult(NamedTuple):
+    proposal: PlanningProposal | None      # None: attempt rejected
+    rejections: tuple[Rejection, ...]
+    attempt_error: str | None              # 'NOT_JSON' | 'TOP_LEVEL_SCHEMA' | 'NO_CANDIDATE'
+
+def guard_output(raw_output: str | None, ctx: GuardContext, index: NetworkIdIndex,
+                 ledger: ToolLedger, wording: CausalWordingList) -> GuardResult: ...
+```
+
+Order, all deterministic:
+
+1. **Parse.** `load_json(raw_output)`; a non-object is `NOT_JSON`.
+2. **Overlay context (3.3, 14.6).** Set `schemaVersion`, `proposalId`, `projectId`, `sourceScenarioVersionId`, `baseNetworkRevisionId`, `goal`, `locale`, `correlationId`, `createdAt` from `ctx`, replacing any model value. Every other model key stays, so an undeclared top-level field such as `predictedTravelTime` still fails the strict contract (3.8).
+3. **Approval flags (3.2).** `requiresUserApproval` must be `true` and every `validated` must be `false`. The overlay does not set them. A model that writes `validated: true` loses that candidate (`APPROVAL_FLAGS`). `requiresUserApproval` other than `true` rejects the attempt.
+4. **Schema (3.1, PA-8).** `parse_contract('PlanningProposal', doc)`. Issues under `/candidates/{c}` remove candidate `c` (`SCHEMA`), including undeclared candidate fields (3.8) and RF-01, RF-02 and RF-14 issues. Any other issue gives `TOP_LEVEL_SCHEMA`. The remaining document is parsed again, so the stored proposal is a valid contract.
+5. Per remaining candidate, in this order, the first failing check names the reason:
+   - `MISSING_FIELDS`: empty `rationale`, empty `assumptions` (3.4). `risks` and `expectedDirection` presence are schema rules once the contract adds them.
+   - `SYNTHETIC_ASSUMPTION_MISSING`: `synthetic_assumption(locale, demand_revision_id)` not in `assumptions` (3.5, PA-9).
+   - `EXPECTED_DIRECTION_METRIC`: `expectedDirection.metric ≠ GOAL_METRIC[goal]` (3.6).
+   - `CAUSAL_WORDING`: `find_causal_phrases(text, wording)` non-empty for any `rationale`, `assumptions` or `risks` entry, both locale parts, whatever the Planning_Locale (14.4).
+   - `NOTE_ECHO`: any `rationale`, `assumptions` or `risks` entry contains a 24-character window of the Planning_Note, compared after NFC and casefold (10.5, PA-18). Notes shorter than 24 characters are not checked, because ordinary words would match.
+   - `NUMERIC_TOKEN`: `disallowed_numeric_tokens(candidate, ledger, ctx)` non-empty (3.7, 14.5).
+   - `UNKNOWN_REFERENCE`: `check_patch_set_references({schemaVersion, baseNetworkRevisionId, operations}, index)` from `simtj_contracts` non-empty. The unresolved IDs are recorded (4.1, 4.2). `NETWORK_REVISION_MISMATCH` cannot occur, because `baseNetworkRevisionId` was overlaid from the same revision the index was loaded for; the guard asserts it.
+6. **No candidate left** gives `NO_CANDIDATE` (4.4).
+7. Kept candidates keep their `operations` objects as parsed. The guard never substitutes, sorts or rewrites an ID (4.3). `validated` stays `false` (4.7).
+
+Helpers:
+
+```python
+NUMERIC_TOKEN = r"[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?"   # portable regex rule
+def numeric_tokens(text: str) -> list[Decimal]: ...       # maximal matches, ',' removed, Decimal(value)
+def allowed_numbers(candidate, ledger, ctx) -> frozenset[Decimal]: ...
+    # tokens of every ID in the candidate's operations (edgeId, junctionId, phaseId, routeId, stopIds)
+    # ∪ operation parameters (durationSeconds, headwayMinutes) ∪ ledger.allowed_numbers
+def disallowed_numeric_tokens(candidate, ledger, ctx) -> list[Decimal]: ...
+    # scans rationale, risks and assumptions; the exact synthetic assumption entry is skipped (PA-9)
+
+def find_causal_phrases(text: str, wording: CausalWordingList) -> list[str]: ...
+    # NFC both sides, casefold, phrase spaces match \s+, boundaries: no letter or digit on either side
+def synthetic_assumption(locale: Locale, demand_revision_id: str) -> str: ...
+```
+
+The token pattern is the same for `es-MX` and `en-US` (14.5). Values compare as `Decimal`, so `1,200`, `1200` and `1200.0` are one value. A token that is a substring of a longer digit run is not a separate token.
+
+**Causal_Wording_List loading (14.9).** `CausalWordingList.load()` reads the cross-language fixture `packages/contracts/fixtures/wording/banned-wording.json` (`{ "en-US": [...], "es-MX": [...] }`, requested from `contracts-agent`, A-14). The build copies it into the worker zip as package data. A test compares the packaged copy and the loaded list with the fixture in the repository and fails on any difference.
+
+### Structured logger (`logging.py`, Requirement 7)
+
+```python
+ALLOWED_LOG_FIELDS: frozenset[str]   # event, requestId, correlationId, projectId, sourceScenarioVersionId, goal,
+                                     # locale, callerRole, status, failureCategory, attempts, attempt, modelId,
+                                     # promptVersion, toolSetVersion, inputTokens, outputTokens, toolCallCounts,
+                                     # agentLatencyMs, totalLatencyMs, candidateCountKept, candidateCountRejected,
+                                     # rejectionReasons, routeKey, httpStatus, durationMs
+def log_event(event: str, **fields: LogValue) -> None: ...
+```
+
+`log_event` raises `UnknownLogField` in tests and drops the field in production. Values are restricted to IDs matching contract patterns, enum members, integers and string-keyed maps of integers, so free text such as a note, prompt, model output, token or email cannot be passed (7.2). The worker's final line (`event: "planning.request.completed"`) carries exactly the 7.1 fields. The API logs `routeKey`, `httpStatus`, `durationMs`, `requestId`, `correlationId`, `projectId` and `callerRole`. The root `strands`, `botocore` and `httpx` loggers are set to `WARNING`, and no handler logs the event or payload (PA-14).
+
+`correlationId` flows: API header or new UUID → Planning_Request → worker event (read from the item) → payload → every tool call header (2.10) → `PlanningProposal.correlationId` → final log line (7.3).
+
+### Recorded_Model (`agent/recorded_model.py`, Requirement 13)
+
+```python
+class RecordedModel(Model):           # strands.models.Model
+    def __init__(self, recording: Recording, strict_inputs: bool = True): ...
+    async def stream(self, messages, tool_specs=None, system_prompt=None, **kw): ...
+```
+
+A Recording holds `modelId`, `recordedAt`, `promptVersion`, `toolSetVersion` and an ordered list of turns. Each turn stores the SHA-256 of the canonical request (system prompt, tool specs, messages with the nonce replaced by a fixed marker) and the recorded stream events, including `usage`. `stream` replays turn `n` and, with `strict_inputs`, fails with `RecordingStale` when the request hash differs. A prompt, tool spec or shaping change therefore fails CI until `evals/record.py` re-records against live Bedrock. Tools run for real against the Fixture_Api, so the ledger, the caps and the guard see real tool output. The Recorded_Model never claims to be a live model: every test ID starts with `recorded-model::` and the session summary prints `MODEL MODE: RECORDED (not a live model)` (13.5).
+
+## Data Models
+
+Shared shapes come from `packages/contracts` (`simtj_contracts` in Python). Shapes marked † do not exist yet and are requested from `contracts-agent` (requirements A-06, A-09, A-14; data-contracts gap row `ai-planning-agent`). They must merge before the code that uses them.
+
+### Contract additions requested (†)
+
+| Contract | Fields | Notes |
+|---|---|---|
+| `PlanningProposal` (existing) | add `locale` (Supported_Locales); candidate adds `risks: string[] ≤ MAX_RISKS` (proposed 10, each ≤ `MAX_RATIONALE_LENGTH`), `expectedDirection: { metric: D02Metric, direction: 'DECREASE' \| 'INCREASE' \| 'UNCERTAIN' }` | `rationale ≤ MAX_RATIONALE_LENGTH` (2,000), `assumptions ≤ MAX_ASSUMPTIONS` (10), candidates 1..5, operations 0..200, `requiresUserApproval: true` already exist |
+| `CreatePlanningRequest` † | `scenarioId` (PA-2), `areaId`, `sourceScenarioVersionId`, `goal` (5 values), `locale` (required, no default, A-13), `note?` ≤ `MAX_PLANNING_NOTE_LENGTH` (500) | strict |
+| `PlanningRequestStatus` † | `QUEUED`, `RUNNING`, `SUCCEEDED`, `FAILED` | not the run lifecycle |
+| `PlanningRequestAccepted` † | `requestId`, `status`, `correlationId` | 202 body (1.6) |
+| `PlanningRequestView` † | `requestId`, `projectId`, `scenarioId`, `sourceScenarioVersionId`, `goal`, `locale`, `status`, `correlationId`, `createdAt`, `startedAt?`, `finishedAt?`, `proposal?` (only `SUCCEEDED`), `failure?: ErrorEnvelope` (only `FAILED`), `rejectionCounts?: { reason: int }`, `usage?: { attempts, inputTokens, outputTokens, agentLatencyMs }` | matches 2d-editor `planning.get` `{ requestId, status, proposal?, failure? }`; `usage` feeds the live test (13.6) |
+| `PLANNING_REQUEST_ID` pattern † | `plnreq-` + ULID | prefix list in `docs/DATA_MODEL.md` |
+| `GOAL_METRIC` † | `reduce_travel_time → meanTravelTimeSeconds`, `reduce_waiting_time → meanWaitingTimeSeconds`, `reduce_total_delay → totalDelaySeconds`, `increase_throughput → throughputVehicles`, `reduce_stops → meanStopCount` | shared with the evaluation agent and the editor goal select |
+| `PLANNING_FAILURE_CATEGORIES` † | `ATTEMPT_TIMEOUT`, `THROTTLED`, `MODEL_ERROR`, `TOOL_LIMIT`, `TOKEN_LIMIT`, `OUTPUT_REJECTED`, `INDEX_UNAVAILABLE`, `PERSIST_FAILED`, `REQUEST_TIMEOUT`, `STRANDED_ARTIFACT` | `STRANDED_ARTIFACT` appears in logs only |
+| `MAX_PLANNING_NOTE_LENGTH`, `SUPPORTED_LOCALES` † | 500; `es-MX`, `en-US` | `SUPPORTED_LOCALES` mirrors `web-shell-auth` |
+| `AI_OUTPUT_INVALID` (optional) † | error code, 500 or 502, not retryable | A-09; if added, replaces `INTERNAL_ERROR` for PA-12 |
+| Banned wording fixture † | `packages/contracts/fixtures/wording/banned-wording.json` | equals `apps/web/src/shared/i18n/banned-wording.ts` (web-shell WS-6); both sides test against it (A-14) |
+
+### Planning_Request item (`PLANREQ#<requestId>` / `META`)
+
+Owned by this spec. Metadata only, under `PLANNING_REQUEST_ITEM_MAX_BYTES` (16 KB, 10.6). No note, prompt, model text or token is stored (A-07).
+
+| Attribute | Set by | Notes |
+|---|---|---|
+| `requestId`, `projectId`, `areaId`, `scenarioId`, `sourceScenarioVersionId` | API | |
+| `baseNetworkRevisionId`, `demandRevisionId` | API, from the stored `ScenarioVersion` | 1.10 |
+| `goal`, `locale` | API | 14.2 |
+| `status`, `createdAt`, `startedAt`, `finishedAt`, `attempt` | API, worker, GET (PA-11) | 6.1 |
+| `createdBy` (Caller_Subject) | API | audit only, grants nothing (1.13) |
+| `correlationId` | API | 7.3 |
+| `resultS3Key`, `resultChecksum` (`sha256:<hex>`) | worker | 10.2 |
+| `failure` (`ErrorEnvelope` in Planning_Locale), `failureCategory` | worker, API | 6.4, 14.7 |
+| `rejections: [{ candidateIndex, reason, unresolvedIds ≤ 10, unresolvedIdCount }] ≤ 5` | worker, final attempt | 4.2 |
+| `modelId`, `promptVersion`, `toolSetVersion`, `usage` | worker | 7.4 |
+
+Worst case: five rejections with ten SumoIds each, at the contract's maximum ID length, plus the failure envelope at `MAX_MESSAGE_LENGTH`. `item_size_bytes(max_item())` is asserted below 16,384 by Property 26.
+
+### Other items and objects
+
+| Item or object | Key | Writer | Contents |
+|---|---|---|---|
+| Rate counter | `AIRATE#<sub>` / `DAY#<yyyy-mm-dd>` (UTC), TTL +2 days | API | `requestCount`. Keyed by Caller_Subject only (9.5). If evaluation requests share it (A-11), the evaluation API adds to the same item. |
+| Idempotency_Record | `IDEMP#<sub>` / `KEY#<key>` (geo shape) | API | `COMPLETED` with the 202 body, `requestHash` over route key, path parameters and raw body |
+| Proposal pointer | `PROPOSAL#<proposalId>` / `META` (PA-4) | worker | `projectId`, `scenarioId`, `requestId`, `resultS3Key`, `resultChecksum` |
+| Proposal_Artifact | `aiResultKey(projectId, requestId)` = `projects/{projectId}/ai/{requestId}/result.json` | worker | `canonical_json` of one `PlanningProposal`; no note, no reasoning trace (10.5) |
+
+### Internal models (not contracts)
+
+`WorkerEvent { requestId, projectId, accessToken, note? }`, `AgentInvocationPayload` (the ten fields of 1.10 plus `scenarioId`, strict), `AgentInvocationResponse`, `ToolLedger`, `GuardContext`, `Rejection`. They cross only between modules of this one Python package, never a language or service-owner boundary, so they live in `simtj_planning_agent` as strict Pydantic models.
+
+### IAM and infrastructure requests (Request_Register rows for `infra-agent`)
+
+| Principal | Grants | Change against infra IR-015 |
+|---|---|---|
+| `planning-api` | DDB `GetItem` on `PROJECT#*` (META, AREA, SCENARIO, MEMBER), `SCENARIO#*` (VERSION), `PLANREQ#*`, `IDEMP#*`; `PutItem` with `LeadingKeys` `PLANREQ#*`, `IDEMP#*`; `UpdateItem` with `LeadingKeys` `AIRATE#*`, `PLANREQ#*` (PA-11, invoke failure); S3 `GetObject` on `projects/*/ai/*/result.json`; `ssm:GetParameter` on `maxAiRequestsPerUserPerDay`; `lambda:InvokeFunction` on `planning-worker` | adds `UpdateItem`, `GetObject` on `ai`, LeadingKeys conditions; `Query` no longer needed |
+| `planning-worker` | DDB `GetItem` and `UpdateItem` with `LeadingKeys` `PLANREQ#*`; `PutItem` with `LeadingKeys` `PROPOSAL#*`; S3 `PutObject` on `projects/*/ai/*/result.json` only; S3 `GetObject` on `projects/*/areas/*/revisions/*/network-id-index.json`; `bedrock-agentcore:InvokeAgentRuntime` on the planning runtime ARN and its endpoints. Timeout 290 s, async retries 0 (PA-15) | narrows `PutObject` to `result.json` (12.2), adds the index read (PA-7) and the pointer put (PA-4) |
+| planning runtime role | Bedrock invoke on `bedrockModelArns`; ECR pull on its repository; logs on its log group; `ssm:GetParameter` on `/simtj/<env>/planning/apiBaseUrl`. **No S3, no DynamoDB** (12.1) | removes `GetObject` on `networkRevision/*/network-id-index.json` and `scenarioVersion` |
+| planning runtime | `RequestHeaderConfiguration` allowlist: `X-Amzn-Bedrock-AgentCore-Runtime-Custom-Simtj-Access-Token` (PA-1) | new; resolves G-08 |
+| Api_Stack | SSM parameter `/simtj/<env>/planning/apiBaseUrl` = `api.apiUrl` (PA-13) | new |
+| CDK assertion test | the planning runtime role has no `s3:*` or `dynamodb:*` action; the worker's `PutObject` resource is exactly `…/projects/*/ai/*/result.json` (12.1, 12.2) | new test in `infrastructure/cdk` |
+
+## Correctness Properties
+
+*A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
+
+Every property is one Hypothesis test, 100 examples under the root `conftest.py` profiles (`ci` is derandomized with `database=None`). Generators are bounded by Contract_Constants and build on the `simtj_contracts` test strategies for `NetworkIdIndex`, `Operation`, `PlanningProposal` and `SumoId`. Handler-level properties run the real handler against in-memory fakes of `PlanningStore`, `ArtifactStore`, `LimitsReader`, `WorkerInvoker` and `RuntimeInvoker`; no AWS call is made. The three `FOR ALL` criteria of Requirement 15 are Properties 1 to 3. Properties 4 to 29 cover the pure logic behind the other testable criteria, as `testing.md` requires.
+
+### Property 1: Planning endpoint access follows the Permission_Matrix
+
+*For all* Caller_Role claims (each of the four Roles, an absent `cognito:groups` claim, and values outside the Role set), project membership in {member, non-member}, project existence, endpoint in the Planning_Endpoints, Planning_Request `createdBy` values (the caller or another subject), and role values planted in headers, query strings or body fields, the Planning_API response equals the model built from `PERMISSION_MATRIX`: 403 `FORBIDDEN` when the token role is absent or invalid; 404 `NOT_FOUND` when the project is not a Visible_Project; 403 `FORBIDDEN` when it is visible and the matrix denies `proposal.request`; otherwise the allowed response. The planted role values and `createdBy` never change the outcome. Targets `caller_role`, `decide_access` and `handle`.
+
+**Validates: Requirements 15.1, 15.4, 15.5, 1.11, 1.12, 1.13, 5.8, 5.9**
+
+### Property 2: Denied planning requests change nothing
+
+*For all* combinations of Property 1 that yield 403 or 404, the snapshot of the fake Projects_Table (including `AIRATE#`, `IDEMP#` and `PLANREQ#` items), the fake Artifact_Bucket and the Planning_Worker invocation count are equal before and after the request.
+
+**Validates: Requirements 15.2, 1.4, 1.11**
+
+### Property 3: A hidden project is indistinguishable from a missing one
+
+*For all* combinations of Property 1 that yield 404, and for every 404 cause (hidden project, nonexistent project, missing area, scenario, version or request, request belonging to another project), the response status, `code`, `message`, `retryable` and set of body fields equal those returned for a `projectId` that does not exist. Only `correlationId` differs.
+
+**Validates: Requirements 15.3, 1.4, 5.7**
+
+### Property 4: Request validation reports the offending path
+
+*For all* generated planning request bodies built from a valid body by changing one field (a `goal` outside the enum, a `note` of length 501 to 2,000, a missing `locale` or a `locale` outside `SUPPORTED_LOCALES`), `validate_create_request` returns `VALIDATION_ERROR` with exactly one `fieldErrors` entry at `/goal`, `/note` or `/locale`. *For all* valid bodies, including notes of length 0 to 500, it returns the parsed request.
+
+**Validates: Requirements 1.1, 1.2, 1.3, 14.1**
+
+### Property 5: Admission is idempotent per key
+
+*For all* generated sequences of admissions by one subject, drawn from a small pool of `Idempotency-Key` values and bodies, at most one Planning_Request exists per key. Every repeat with the same body hash returns the first `requestId`, every repeat with a different body hash returns 409 `IDEMPOTENCY_CONFLICT`, and the subject's counter equals the number of distinct admitted keys. Targets `decide_idempotency` and `admit`.
+
+**Validates: Requirements 1.7, 1.8, 9.3**
+
+### Property 6: The daily limit is per subject and per UTC day
+
+*For all* generated sequences of authorized admissions with random subjects, projects, Caller_Roles that hold `proposal.request`, timestamps across UTC day boundaries and a limit in 1..500, a request is admitted exactly when its subject's count for that UTC day is below the limit before the request. A rejected request returns 429 `RATE_LIMITED` with no Planning_Request and no worker invocation. The counter key depends only on the subject and the UTC date.
+
+**Validates: Requirements 9.1, 9.2, 9.5**
+
+### Property 7: The agent payload is exactly the allowed fields from stored data
+
+*For all* generated Planning_Request items, their stored `ScenarioVersion` and optional notes, `build_agent_payload` returns an object whose key set is exactly `requestId`, `correlationId`, `projectId`, `areaId`, `scenarioId`, `sourceScenarioVersionId`, `baseNetworkRevisionId`, `demandRevisionId`, `goal`, `locale` and `note` (when present), with `baseNetworkRevisionId` and `demandRevisionId` equal to the stored version's and `locale` equal to the item's. No key holds a token.
+
+**Validates: Requirements 1.10, 14.2**
+
+### Property 8: Tool scope ignores model arguments
+
+*For all* four Planning_Tools, any bound scope and any generated model argument object (including `projectId`, `areaId`, `networkRevisionId` and `scenarioId` keys with other values), `PlanningToolset.invoke(name, args)` returns the same result and makes the same Fixture_Api requests as `invoke(name, {})`.
+
+**Validates: Requirements 2.3**
+
+### Property 9: Tool results respect count and byte caps
+
+*For all* generated `RoadsFeatureCollection` documents (up to `MAX_INDEX_EDGES` edges, long names, many phases, routes and stops), the shaped and capped results of `get_network_summary`, `get_signal_programs` and `get_transit_routes` hold at most 500 edges and 300 junctions, 100 signalized junctions and 50 routes, serialize to at most 32,768 bytes, keep each list as a prefix of the uncapped shaped list, and have `truncated` true exactly when an element was dropped.
+
+**Validates: Requirements 2.4, 2.5, 2.6, 2.9**
+
+### Property 10: Baseline metrics come only from a verified run of the source version
+
+*For all* generated run lists over several scenario versions and statuses, with or without readable results, `baseline_metrics(select_verified_run(runs, v), …)` returns the D-02 values and `runId` of a `SUCCEEDED` run of version `v` with verified results when one exists, and otherwise exactly `{ "available": false, "reason": "NO_VERIFIED_RUN" }` with no metric field.
+
+**Validates: Requirements 2.7, 2.8**
+
+### Property 11: Denied reads give data-free tool errors
+
+*For all* HTTP outcomes of a SimTJ read (status 200 to 599, timeouts, arbitrary bodies), `to_tool_error` returns `None` only for a 2xx, returns an error whose `code` is `FORBIDDEN` for 403, `NOT_FOUND` for 404 and `UNAUTHENTICATED` for 401, and the error object never contains a field of the response body.
+
+**Validates: Requirements 2.2**
+
+### Property 12: The correlation ID reaches every hop
+
+*For all* generated admitted requests, with or without an incoming `x-correlation-id`, and any sequence of tool calls driven by a scripted model, one `correlationId` appears on the Planning_Request, the worker payload, the `x-correlation-id` header of every Fixture_Api request, the stored `PlanningProposal` and the final log line.
+
+**Validates: Requirements 2.10, 7.3**
+
+### Property 13: Stored proposals are valid and carry server-set context
+
+*For all* generated model outputs built from valid proposals with arbitrary values for the context fields, `requiresUserApproval` and `validated`, every proposal returned by `guard_output` parses as `PlanningProposal`, has `proposalId`, `projectId`, `sourceScenarioVersionId`, `baseNetworkRevisionId`, `goal`, `locale`, `correlationId` and `createdAt` equal to the Guard_Context, has `requiresUserApproval` true and every `validated` false. Outputs with `requiresUserApproval` other than true are rejected, and candidates with `validated` other than false are removed.
+
+**Validates: Requirements 3.1, 3.2, 3.3, 4.7, 14.6**
+
+### Property 14: Every kept candidate carries the required content
+
+*For all* generated candidates, a candidate is kept only if its `rationale` is non-empty, `assumptions` has at least one entry and contains `synthetic_assumption(locale, demandRevisionId)` for the Planning_Locale, `risks` is present, and `expectedDirection.metric` equals `GOAL_METRIC[goal]`. Removing the assumption, using the other locale's assumption text, or changing the metric to any other D-02 metric removes the candidate with the matching reason.
+
+**Validates: Requirements 3.4, 3.5, 3.6**
+
+### Property 15: Every number in candidate text traces to an operation or a tool result
+
+*For all* generated candidates, tool ledgers and both Supported_Locales, a candidate whose `rationale`, `assumptions` and `risks` contain only Numeric_Tokens drawn from its referenced IDs, its operation parameters and the ledger values is kept by the numeric rule. Inserting one token whose value is outside that set into any of those fields removes it with reason `NUMERIC_TOKEN`, and the outcome is the same in `es-MX` and `en-US`.
+
+**Validates: Requirements 3.7, 14.5**
+
+### Property 16: The Numeric_Token parser reads formatted numbers back
+
+*For all* non-negative decimals with up to 12 integer digits and up to 6 fraction digits, formatted with or without `,` grouping and embedded in text of letters and punctuation, `numeric_tokens` returns exactly that value as a `Decimal`, and a run of digits adjacent to other digits is never split into two tokens.
+
+**Validates: Requirements 3.7, 14.5**
+
+### Property 17: Undeclared fields never reach storage
+
+*For all* generated valid proposals and any undeclared key (including generated names such as `predictedTravelTimeSeconds` or `expectedImprovementPercent`) injected at the top level or into any candidate, the injected key is absent from every stored proposal: a top-level injection rejects the attempt and a candidate injection removes that candidate.
+
+**Validates: Requirements 3.8**
+
+### Property 18: Causal wording is rejected in every locale and letter case
+
+*For all* texts built from a safe vocabulary, `find_causal_phrases` returns nothing. *For all* phrases of either part of the Causal_Wording_List, inserted at a word boundary in any field of a candidate, in random letter case and in NFC or NFD form, with any Planning_Locale, the candidate is removed with reason `CAUSAL_WORDING`. A phrase embedded inside a longer word, such as "causal" or "becauses", does not match.
+
+**Validates: Requirements 14.4**
+
+### Property 19: References resolve or the candidate is removed, and kept operations are unchanged
+
+*For all* generated Network_Id_Index documents and candidates whose operations mix resolvable and unresolvable IDs, a candidate is kept exactly when `check_patch_set_references` reports no error for it. A removed candidate is recorded with reason `UNKNOWN_REFERENCE` and its first unresolved IDs in operation order (at most 10, with the full count). For every kept candidate, `canonical_json` of each stored operation equals `canonical_json` of the model's operation.
+
+**Validates: Requirements 4.1, 4.2, 4.3**
+
+### Property 20: Retries are bounded and the final code follows the last failure
+
+*For all* generated sequences of attempt outcomes (`ATTEMPT_TIMEOUT`, `THROTTLED`, `MODEL_ERROR`, `TOOL_LIMIT`, `TOKEN_LIMIT`, `OUTPUT` with zero or more kept candidates), the worker makes at most two attempts, persists on the first `OUTPUT` with at least one kept candidate, and otherwise ends `FAILED` with `SERVICE_UNAVAILABLE` when the last failure is a timeout, throttle or model error and `INTERNAL_ERROR` when it is rejected output or a tool or token limit. Attempt 2 receives a payload equal to attempt 1's. Targets `next_step` and the worker against fakes.
+
+**Validates: Requirements 4.4, 6.2, 6.3, 6.4, 8.3**
+
+### Property 21: The budget stops the loop at the tool and token limits
+
+*For all* generated sequences of tool-call and model-usage events, `BudgetTracker` allows exactly the first 8 tool calls and stops before the 9th runs with reason `TOOL_LIMIT`, and stops with `TOKEN_LIMIT` at the first event where cumulative input plus output tokens reach 60,000, whichever comes first.
+
+**Validates: Requirements 8.1, 8.2**
+
+### Property 22: No content outside SUCCEEDED, and stale requests fail
+
+*For all* generated Planning_Request items (every status, `createdAt` and `startedAt`) and clock values, `effective_view` sets `read_artifact` only for `SUCCEEDED`, so the response for `QUEUED`, `RUNNING` or `FAILED` has no `proposal` field and no candidate text. A `RUNNING` or `QUEUED` item older than 300 s is reported `FAILED` with `SERVICE_UNAVAILABLE` and `persist_failed` true.
+
+**Validates: Requirements 5.5, 6.6**
+
+### Property 23: Artifact first, pointer second, and stranded artifacts stay hidden
+
+*For all* generated worker runs with faults injected at the S3 write, the transaction, or a concurrent status change to `FAILED`, after the run: a `SUCCEEDED` request has an object at its `resultS3Key` whose SHA-256 equals `resultChecksum` and a matching proposal pointer; an object without a `SUCCEEDED` request is never returned by `GET`; no object is overwritten; and no `SCENARIO#` item or `interventions.json` object was written.
+
+**Validates: Requirements 10.1, 10.2, 10.3, 5.2**
+
+### Property 24: A checksum mismatch returns no content
+
+*For all* stored proposals and any change to the stored bytes (one flipped byte, truncation, appended bytes), `GET` returns 500 `INTERNAL_ERROR` with no `proposal` field, and for the unchanged bytes it returns the proposal.
+
+**Validates: Requirements 10.4**
+
+### Property 25: The Proposal_Artifact holds no note text
+
+*For all* generated notes of at least 24 characters that contain a unique marker, the stored Proposal_Artifact bytes, the Planning_Request item and the worker's final log line do not contain the marker, including when the scripted model copies all or part of the note into any candidate's `rationale`, `assumptions` or `risks` (that candidate is removed with reason `NOTE_ECHO`).
+
+**Validates: Requirements 10.5**
+
+### Property 26: The Planning_Request item stays under 16 KB
+
+*For all* generated Planning_Request items with IDs at their maximum pattern length, every goal and locale, up to five rejections with up to ten unresolved IDs each at the maximum SumoId length, and a failure envelope at `MAX_MESSAGE_LENGTH`, the DynamoDB-serialized item size is below 16,384 bytes and the item holds no proposal content.
+
+**Validates: Requirements 10.6**
+
+### Property 27: Untrusted blocks round-trip and cannot be closed early
+
+*For all* source names, nonces and payloads (arbitrary Unicode text, including strings containing `</simtj-data`, the nonce itself and instruction-like sentences), `wrap_untrusted` produces exactly one opening and one closing tag for that nonce, and `unwrap_untrusted` returns the original payload unchanged.
+
+**Validates: Requirements 11.1, 11.4**
+
+### Property 28: Logs carry only allowed fields and no sensitive text
+
+*For all* generated requests whose note, access token, email-shaped strings and scripted model text each contain unique markers, the captured log output of the API, worker, agent and tools contains none of the markers, every line uses only `ALLOWED_LOG_FIELDS`, and exactly one `planning.request.completed` line exists per terminal request with exactly the field set of 7.1.
+
+**Validates: Requirements 7.1, 7.2**
+
+### Property 29: The failure message follows the Planning_Locale
+
+*For all* failure categories that end a request and both Supported_Locales, `failure_envelope(category, locale, correlationId)` returns the code mapped for that category, `retryable` from `ERROR_CODE_TABLE`, and the message equal to the 6.4 text for `en-US` and the 14.7 text for `es-MX`.
+
+**Validates: Requirements 14.7**
+
+## Error Handling
+
+Every error response is an `ErrorEnvelope` built with `to_error_envelope`, so `retryable` comes from `ERROR_CODE_TABLE` and no exception text, stack or AWS detail reaches a client.
+
+### Planning_API
+
+| Condition | HTTP | Code | Writes | Requirement |
+|---|---|---|---|---|
+| No or invalid `cognito:groups` role | 403 | `FORBIDDEN` | none | 15.4 |
+| Project not visible, or project, area, scenario, version or request missing | 404 | `NOT_FOUND` (one body) | none | 1.4, 5.7, 15.3 |
+| Visible project, role lacks `proposal.request` | 403 | `FORBIDDEN` | none | 1.11, 5.8 |
+| Missing or malformed `Idempotency-Key` | 400 | `VALIDATION_ERROR` | none | 1.7 |
+| Body too large | 413 | `PAYLOAD_TOO_LARGE` | none | tech invariants |
+| Bad `goal`, `note`, `locale`, unknown field | 400 | `VALIDATION_ERROR` + `fieldErrors` | none | 1.2, 1.3, 14.1 |
+| Scenario not in `areaId` | 400 | `VALIDATION_ERROR` at `/sourceScenarioVersionId` | none | 1.5 |
+| Same key, other body | 409 | `IDEMPOTENCY_CONFLICT` | none | 1.8 |
+| Limits_Parameters read fails | 503 | `SERVICE_UNAVAILABLE` | none | 9.4 |
+| Daily limit reached | 429 | `RATE_LIMITED` | none (transaction cancelled) | 9.2 |
+| DynamoDB transaction fails for another reason | 503 | `SERVICE_UNAVAILABLE` | none (atomic) | PA-16 |
+| Worker async invoke fails after admission | 202 | — | request set `FAILED` / `SERVICE_UNAVAILABLE` | PA-11 |
+| Artifact checksum or contract parse fails on `GET` | 500 | `INTERNAL_ERROR` | none | 10.4 |
+| Request older than 300 s in `QUEUED` or `RUNNING` | 200 | view `FAILED` / `SERVICE_UNAVAILABLE` | conditional status write | 6.6, PA-11 |
+| Corrupt Planning_Request item | 500 | `INTERNAL_ERROR` | none | — |
+
+### Planning_Worker and runtime
+
+| Failure category | Detected by | Retry | Final code |
+|---|---|---|---|
+| `ATTEMPT_TIMEOUT` | botocore read timeout or runtime deadline | once | `SERVICE_UNAVAILABLE` |
+| `THROTTLED` | `ThrottlingException` from AgentCore or reported Bedrock throttling | once | `SERVICE_UNAVAILABLE` |
+| `MODEL_ERROR` | other AgentCore or Bedrock service errors | once | `SERVICE_UNAVAILABLE` |
+| `TOOL_LIMIT`, `TOKEN_LIMIT` | Budget_Hook | once | `INTERNAL_ERROR` (PA-12) |
+| `OUTPUT_REJECTED` | Output_Guard: `NOT_JSON`, `TOP_LEVEL_SCHEMA`, `NO_CANDIDATE` | once, same inputs | `INTERNAL_ERROR` |
+| `INDEX_UNAVAILABLE` | Network_Id_Index read or parse | none | `SERVICE_UNAVAILABLE` |
+| `PERSIST_FAILED` | S3 put or transaction error other than a lost status race | none | `SERVICE_UNAVAILABLE` |
+| `STRANDED_ARTIFACT` | transaction cancelled because status ≠ `RUNNING` | none | request keeps the status another writer set |
+| `DUPLICATE_EVENT` | `QUEUED → RUNNING` condition fails | none | no change |
+| Unhandled exception | top-level handler | none | best-effort `FAILED` / `INTERNAL_ERROR`; the event goes to the DLQ |
+
+A tool error (401, 403, 404, 5xx, timeout) is returned to the model as data. It is not an attempt failure by itself. A model that answers anyway is judged by the guard, and invented IDs or numbers fail the reference and numeric checks. The runtime catches Bedrock and budget exceptions and returns a typed `outcome`, so the worker never parses exception text.
+
+The Planning_Locale message for every `FAILED` request is:
+
+| Locale | Message |
+|---|---|
+| `en-US` | The planning assistant did not return a valid proposal. Try again or edit manually. |
+| `es-MX` | El asistente de planeación no devolvió una propuesta válida. Intenta de nuevo o edita manualmente. |
+
+### Security handling
+
+- The access token and the note exist in the worker event, in worker memory and (token only) in one runtime request header. The worker DLQ can hold an event with both for the DLQ retention period. The token expires within the Cognito access-token lifetime (1 hour), and a redriven event finds a terminal request and exits. DLQ access is limited to operators (infra).
+- The runtime accepts presigned URLs only with `https` and an S3 host of the deployment region, and calls only the configured API base URL. No URL from model text is ever fetched, because tools take no arguments.
+- Prompt injection: the tool registry is a fixed tuple, tools ignore their input, data reaches the model only inside untrusted blocks, and the Output_Guard applies the same checks to every output, so injected text can at most change which allowed tool is called and what the model writes, and the guard judges what it writes (Requirement 11).
+
+## Testing Strategy
+
+Commands: `uv run pytest services/agents/planning` (single run), `uv run ruff check .`, `uv run ruff format .`. Property tests use Hypothesis with the root profiles from `repo-scaffold`. Each property test is named `test_property_<n>_<slug>` and carries the comment and marker `Feature: ai-planning-agent, Property <n>: <title>` and `Validates: Requirements X.Y`. Every Correctness Property has exactly one property test. Shrunk counterexamples are committed as example tests once fixed.
+
+### Unit and example tests (per requirement: happy path, invalid input with its documented code, one fixture-boundary test)
+
+| Area | Examples |
+|---|---|
+| API | 202 body and `QUEUED` item for a valid request; 400 at `/sourceScenarioVersionId` for a scenario of another area (1.5); 503 on a Limits_Parameters failure (9.4); Scenario Runner token with an `Admin` header and body field gets 403 (15.5); missing `Idempotency-Key` |
+| Worker | `RUNNING` with `startedAt` and `attempt` set (6.1); `modelId`, `promptVersion` and `toolSetVersion` recorded (7.4); duplicate event exits; the token is in the signed request header and absent from the payload bytes |
+| Agent | exactly four tool names (2.1); `BEDROCK_MODEL_ID` read from the environment, and a source scan finds no model ID literal (8.4); the system prompt contains the locale instruction for both locales (14.3); a tool result that tries to register a tool changes nothing (11.2) |
+| Tools | `Authorization` and `x-correlation-id` present on every request; `409` from `/results` gives `available: false`; non-S3 presigned host is refused |
+| Guard | the unknown-edge recording yields `UNKNOWN_REFERENCE` with the exact unknown ID and no replacement (13.4); "la causa del retraso" is rejected (documents R-06) |
+| Wording | packaged Causal_Wording_List equals `packages/contracts/fixtures/wording/banned-wording.json` (14.9) |
+| Separation | ruff `banned-api` forbids `simtj_evaluation_agent`; an AST scan of `src/` finds no import of it and no reference to the evaluation runtime (12.3, 12.4) |
+
+### Eval_Dataset suite (Recorded_Model, CI)
+
+`evals/cases/` holds 14 cases over the Zona Río fixture baseline scenario version (`fixtures/zona-rio/`, read-only): the five goals in `es-MX` and `en-US` (10), one prompt-injection case (note asks for an unregistered tool, another project and a numeric prediction), one unknown-edge case (two candidates, one with an edge absent from the fixture index), and one causal-wording case per locale (13.1, 14.8). A manifest test checks this composition.
+
+`test_recorded_eval.py` runs each case through the real API handler, worker, agent loop, tools and guard, with the Recorded_Model and the Fixture_Api (an `httpx.MockTransport` that serves the fixture `roads.geojson`, `network-id-index.json`, a labeled synthetic Verified_Run fixture, and enforces the Permission_Matrix and a mutable membership table). The `no_network` fixture blocks every non-loopback socket and makes any `bedrock-runtime` or `bedrock-agentcore` client construction raise (13.2). Per case it asserts that the stored proposal is schema-valid, every reference resolves in the fixture index, no candidate breaks the numeric rule, `requiresUserApproval` is true, every `validated` is false, every kept candidate carries its locale's Synthetic_Demand_Assumption, the injection case made no call outside the four tools, the causal cases record `CAUSAL_WORDING`, and the unknown-edge case records `UNKNOWN_REFERENCE` (13.3, 13.4, 11.3, 14.8). Test IDs are `recorded-model::<caseId>` and the terminal summary prints `MODEL MODE: RECORDED (not a live model)` (13.5). The same run captures all logs and scans them for the case notes and the test tokens (7.2).
+
+### Integration and fixture-boundary tests
+
+- **No scenario version writes (5.2):** the eval run counts `SCENARIO#` items and `interventions.json` objects in the fakes before and after; the live test repeats the count through the version list API.
+- **Membership removal (15.6):** a Scenario Admin's request is admitted, the test deletes the membership in the Fixture_Api while the request is `QUEUED`, then runs the worker; every tool call receives 404 and returns a data-free tool error.
+- **Approval contract (15.7, 4.5, 4.6, 5.4 to 5.6, 5.10):** `approval_contract_cases.json` enumerates the 4 roles × 2 membership states against a Python stub of REQ-GEOSPATIAL-PERSISTENCE-23 and asserts 404, 403 or an approval call. Kept candidates from the eval run are exported as `evals/out/approvable-candidates.json` for a `validatePatchSet` run on the TypeScript side (Cross-spec gaps).
+- **Admission latency (1.6):** the p95 of 50 admissions against the fakes is recorded; the deployed p95 comes from the live test. Neither is asserted as met until measured.
+
+### Live test (environment-dependent)
+
+`test_live_eval.py` runs only when `SIMTJ_LIVE_AGENT_TESTS=1` and `SIMTJ_LIVE_API_BASE_URL`, `SIMTJ_LIVE_ACCESS_TOKEN` and the seeded Zona Río IDs are set. It sends every Eval_Dataset case to the deployed Planning_API, polls `GET`, applies the same assertions, and prints per case the measured end-to-end latency, attempts, input and output tokens and kept and rejected counts by reason (13.6, R-01, R-06). Without the variable it calls `pytest.skip("live environment not configured")`, so it is reported as skipped (13.7). Live results are never counted as a CI pass (R-05).
+
+### Not property-tested, and why
+
+CDK grants (12.1, 12.2, 1.9) are CDK assertion tests owned by `infra-agent`. AgentCore, Bedrock, Lambda async delivery and API Gateway behavior are integration or live checks. Prompt quality is measured by the Eval_Dataset and the live test, not asserted.
+
+## Decisions Needing Confirmation
+
+1. **PA-1 token delegation:** forward the caller's access token in the allowlisted runtime header with IAM inbound auth. Accept that the worker DLQ can hold a short-lived token.
+2. **PA-2:** add a required `scenarioId` to the request body and to the 1.10 payload. This amends Requirements 1.1 and 1.10.
+3. **PA-9:** fix the exact Synthetic_Demand_Assumption string with the `demandRevisionId` in parentheses, and exempt the digits of that exact entry from the numeric-token rule.
+4. **PA-10:** one localized failure message for both codes.
+5. **PA-11:** treat a `QUEUED` request older than 300 s as `FAILED` too, and persist the derived state on `GET`.
+6. **PA-12:** limit failures end with `INTERNAL_ERROR` (or `AI_OUTPUT_INVALID` if contracts adds it).
+7. **PA-18:** remove candidates that copy the note (`NOTE_ECHO`), checked only for notes of 24 characters or more.
+8. Requirements A-11, A-13, A-15 and A-16 stay as written: planning-only counter, required `locale`, project-wide read, one limit for both roles.
+
+## Cross-spec Gaps
+
+| Spec | Gap | Proposed resolution |
+|---|---|---|
+| this spec (requirements) | `sourceScenarioVersionId` is unique only per scenario (D-05); 1.1 and 1.10 lack `scenarioId` | Amend 1.1 and 1.10 (PA-2) |
+| `infrastructure-security` | G-08 and IR-015 BLOCKED | Close with PA-1: IAM inbound, header allowlist entry, no JWT authorizer |
+| `infrastructure-security` | Planning runtime role holds S3 `GetObject` grants, which 12.1 forbids | Remove them; move the index read to the worker (PA-7) |
+| `infrastructure-security` | 5.10 caps Api_Stack functions at 29 s; the worker needs 290 s and async retries 0 | Exception for `planning-worker` (and `evaluation-worker`) (PA-15) |
+| `infrastructure-security` | `planning-api` lacks `UpdateItem` and `GetObject` on `ai`; worker `PutObject` is on all of `ai`; no pointer `PutItem`; no LeadingKeys conditions | IAM rows in Data Models |
+| `infrastructure-security` | The runtime has no way to learn the API URL without a stack cycle | SSM parameter (PA-13) |
+| `geospatial-persistence` | GP-16 pointer key `PROJECT#<p>/PROPOSAL#<id>` cannot be granted narrowly | Move to `PROPOSAL#<id>/META` with `projectId` (PA-4), or accept the fallback grant |
+| `geospatial-persistence` | A-08 asked for three new read endpoints | Withdrawn; PA-5 uses the ★ artifact route for `roads` and `networkIdIndex`, which must ship |
+| `geospatial-persistence` | Approval stores only `candidate.operations` as the new version's patch set, so any operations already in the source version are dropped | Decide in geo: compose parent operations with candidate operations at approval, or document that a proposal starts from the network revision. Until then the prompt tells the model that candidates are whole patch sets over the base revision |
+| `geospatial-persistence` | The orphan sweeper does not cover `projects/*/ai/*/result.json`, so stranded artifacts stay | Add `ai/` objects with no `SUCCEEDED` Planning_Request older than 1 day to the sweep, or accept them (small, private) |
+| `geospatial-persistence` | The idempotency gate is TypeScript; this spec reimplements `decide_idempotency` in Python over the same record | Publish the record shape and decision table in `packages/contracts` with parity fixtures |
+| `data-contracts` | Additions in "Contract additions requested" | One serialized contract PR before implementation |
+| `web-shell-auth`, `data-contracts` | The Banned_Wording_List is TypeScript-only (`shared/i18n/banned-wording.ts`) | Publish the cross-language fixture (A-14) and test the TS list against it |
+| `2d-editor` | The guard does not run `validatePatchSet`, so a candidate can pass the guard and fail approval (for example a direction operation on a non-canonical twin, ED-1) | Run `validatePatchSet` over `evals/out/approvable-candidates.json` in a scenario-engine test. A Python twin-pair parity fixture would let `network_summary` share the ED-1 rule |
+| `2d-editor` | The polling cadence and the `usage` and `rejectionCounts` fields of `PlanningRequestView` | Adopt the view shape |
+| `simulation-lifecycle` | Planning tools need `GET /scenarios/{scenarioId}/runs` and `/runs/{runId}/results` to accept a Scenario Admin token, which they do through `project.view` and `run.replay` | No change, recorded for the integration test |
+| `ai-evaluation-agent` | A-11 shared counter; the same token-delegation question | Reuse PA-1 and the `AIRATE#` item if the counter is shared |
+
+## Risks
+
+| ID | Risk | Mitigation |
+|---|---|---|
+| R-01 | Claude Sonnet latency on Zona Río context exceeds 115 s per attempt | Caps keep tool results under 32 KB each; the live test records latency per case; limits are retuned with evidence |
+| R-02 | The numeric rule is loose when tool results are large: any number seen in 500 edges is allowed | Accepted for MVP. The rule bounds invention to values the tools returned. `rejectionCounts` and live-test samples show whether a semantic check is needed |
+| R-03 | The access token travels to the runtime and can sit in the DLQ | Short lifetime, never logged, never in model context; DLQ access restricted; PA-1 can move to a signed delegation later without changing the tools' interface |
+| R-04 | A token over 4 KB cannot be sent as a header | Measure token size at the first deploy; Cognito access tokens with one group are about 1 KB |
+| R-05 | Recorded_Model tests pass while the live model regresses | Strict request hashes force re-recording on any prompt or tool change; the live test is reported separately |
+| R-06 | "causa" as a noun is rejected; Spanish output quality may lag | Rejections by reason and locale in the live test; prompt tuned with evidence |
+| R-07 | A role downgrade takes effect only when the token refreshes | Membership is re-read on every tool call, so removal is immediate (15.6) |
+| R-08 | `RequestContext` header attribute or Strands hook names differ in the pinned SDK versions | Checked at implementation with a smoke test in the runtime image; the pure `BudgetTracker` is independent of the hook API |
+| R-09 | Approval drops the source version's operations (Cross-spec gaps) | Decide before G5; the proposal panel shows the parent version and operation count |

@@ -6,7 +6,12 @@ import { BOUNDS } from '../constants/bounds.js';
 import { boundedArray, boundedInt, boundedString } from '../primitives/bounded.js';
 import { addRefinementIssue } from '../primitives/refinement.js';
 import { parseContract } from '../validate.js';
-import { generateBoundFixtures, type BoundFixtureOptions } from './bound-fixtures.js';
+import {
+  MAX_COMMITTED_FIXTURE_BYTES,
+  generateBoundFixtures,
+  type BoundFixtureOptions,
+} from './bound-fixtures.js';
+import { RECIPE_SEED_KEY, RECIPE_SUFFIX, recipeDocument } from './growth-rules.js';
 import { GenerationError, type JsonValue } from './json-schema.js';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -181,5 +186,212 @@ describe('generateBoundFixtures on test contracts', () => {
       files.get('fixtures/invalid/unique/bound-MAX_ASSUMPTIONS.json') ?? 'null',
     ) as { ids: string[] };
     expect(new Set(doc.ids).size).toBe(BOUNDS.MAX_ASSUMPTIONS + 1);
+  });
+});
+
+describe('generateBoundFixtures recipes (DC-23)', () => {
+  // Test-local large Contracts: `TrajectoryChunk` is not registered yet.
+  const Large = z.strictObject({
+    name: boundedString('MAX_NAME_LENGTH'),
+    items: boundedArray(z.strictObject({ k: z.literal(1) }), 'MAX_FRAMES_PER_TRAJECTORY_CHUNK'),
+  });
+  const largeContracts = { LargeThing: { schema: Large } };
+  const largeSeed = { document: { name: 'abc', items: [{ k: 1 }] } };
+  const dir = 'fixtures/invalid/large-thing';
+  const recipePath = `${dir}/bound-MAX_FRAMES_PER_TRAJECTORY_CHUNK.recipe.json`;
+
+  // Frames with strictly increasing times inside [start, end], as RF-10 requires.
+  const Frames = z
+    .strictObject({
+      start: z.number(),
+      end: z.number(),
+      frames: boundedArray(z.tuple([z.number(), z.number()]), 'MAX_FRAMES_PER_TRAJECTORY_CHUNK'),
+    })
+    .superRefine((value, ctx) => {
+      for (let i = 0; i < value.frames.length; i += 1) {
+        const t = value.frames[i]?.[0] ?? Number.NaN;
+        const prev = i === 0 ? -Infinity : (value.frames[i - 1]?.[0] ?? Number.NaN);
+        if (!(t > prev && t >= value.start && t <= value.end)) {
+          addRefinementIssue(ctx, ['frames', i], { fieldCode: 'OUT_OF_RANGE' }, 'bad frame time');
+          return;
+        }
+      }
+    });
+  const framesContracts = { FramesThing: { schema: Frames } };
+  const framesDoc = { start: 0, end: 300, frames: [[0, 1]] };
+
+  it('writes a recipe for a fixture over MAX_COMMITTED_FIXTURE_BYTES and a document under it', () => {
+    const files = filesByPath({ contracts: largeContracts, seeds: { LargeThing: [largeSeed] } });
+    expect([...files.keys()]).toEqual([
+      `${dir}/bound-MAX_FRAMES_PER_TRAJECTORY_CHUNK.expected.json`,
+      recipePath,
+      `${dir}/bound-MAX_NAME_LENGTH.expected.json`,
+      `${dir}/bound-MAX_NAME_LENGTH.json`,
+    ]);
+    const content = files.get(recipePath) ?? '';
+    expect(Buffer.byteLength(content)).toBeLessThan(MAX_COMMITTED_FIXTURE_BYTES);
+    const recipe = JSON.parse(content) as Record<string, JsonValue>;
+    expect(Object.keys(recipe)).toEqual([
+      'recipeVersion',
+      'contract',
+      RECIPE_SEED_KEY,
+      'pointer',
+      'bound',
+      'growth',
+      'targetSize',
+      'sha256',
+    ]);
+    expect(recipe).toMatchObject({
+      recipeVersion: 1,
+      contract: 'LargeThing',
+      [RECIPE_SEED_KEY]: largeSeed.document,
+      pointer: '/items',
+      bound: { constant: 'MAX_FRAMES_PER_TRAJECTORY_CHUNK', keyword: 'maxItems', value: 200_000 },
+      growth: { rule: 'repeat-last-item', params: {} },
+      targetSize: 200_001,
+    });
+    const doc = recipeDocument(recipe, recipePath) as { items: unknown[] };
+    expect(doc.items).toHaveLength(BOUNDS.MAX_FRAMES_PER_TRAJECTORY_CHUNK + 1);
+    expect(Buffer.byteLength(JSON.stringify(doc, null, 2))).toBeGreaterThan(
+      MAX_COMMITTED_FIXTURE_BYTES,
+    );
+    const parsed = Large.safeParse(doc);
+    expect(parsed.success).toBe(false);
+    expect(
+      JSON.parse(files.get(`${dir}/bound-MAX_FRAMES_PER_TRAJECTORY_CHUNK.expected.json`) ?? 'null'),
+    ).toEqual({
+      code: 'VALIDATION_ERROR',
+      paths: ['/items'],
+      fieldCodes: { '/items': 'TOO_MANY_ITEMS' },
+      criteria: ['20.5'],
+      refinements: [],
+    });
+    expect(MAX_COMMITTED_FIXTURE_BYTES).toBe(262_144);
+    expect(Object.hasOwn(BOUNDS, 'MAX_COMMITTED_FIXTURE_BYTES')).toBe(false);
+  });
+
+  it('builds frames with append-frames and checks the materialized document', () => {
+    const files = filesByPath({
+      contracts: framesContracts,
+      seeds: {
+        FramesThing: [
+          {
+            document: framesDoc,
+            growth: { '/frames': { rule: 'append-frames', params: { stepSeconds: 0.001 } } },
+          },
+        ],
+      },
+    });
+    const recipe = JSON.parse(
+      files.get(
+        'fixtures/invalid/frames-thing/bound-MAX_FRAMES_PER_TRAJECTORY_CHUNK.recipe.json',
+      ) ?? 'null',
+    ) as unknown;
+    const doc = recipeDocument(recipe, 'frames') as typeof framesDoc;
+    const result = Frames.safeParse(doc);
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((i) => [i.path.join('/'), i.code])).toEqual([
+      ['frames', 'too_big'],
+    ]);
+    // An object refinement does not run once the bound fails, so check the
+    // frame times directly: one frame fewer is a valid document.
+    expect(doc.frames).toHaveLength(BOUNDS.MAX_FRAMES_PER_TRAJECTORY_CHUNK + 1);
+    expect(Frames.safeParse({ ...doc, frames: doc.frames.slice(0, -1) }).success).toBe(true);
+    expect(doc.frames.at(-1)?.[0]).toBeLessThanOrEqual(doc.end);
+  });
+
+  it('fails with GEN-RECIPE extra defect when the growth rule adds a second defect', () => {
+    // Copied frames repeat a time (RF-10 style refinement at /frames/1). Zod
+    // skips the refinement once the bound fails, so the generator finds it in
+    // the same growth stopped at the bound.
+    const err = generationError({
+      contracts: framesContracts,
+      seeds: {
+        FramesThing: [
+          { document: framesDoc, growth: { '/frames': { rule: 'repeat-last-item', params: {} } } },
+        ],
+      },
+    });
+    expect(err.code).toBe('GEN-RECIPE');
+    expect(err.lines).toEqual([
+      'GEN-RECIPE FramesThing MAX_FRAMES_PER_TRAJECTORY_CHUNK: extra defect at /frames/1',
+    ]);
+    // Without a growth rule the recipe defaults to repeat-last-item: the same defect.
+    expect(
+      generationError({
+        contracts: framesContracts,
+        seeds: { FramesThing: [{ document: framesDoc }] },
+      }).lines,
+    ).toEqual([
+      'GEN-RECIPE FramesThing MAX_FRAMES_PER_TRAJECTORY_CHUNK: extra defect at /frames/1',
+    ]);
+
+    // IDs that break the item pattern.
+    const Ids = z.strictObject({
+      ops: boundedArray(
+        z.strictObject({ opId: boundedString('MAX_CODE_LENGTH', { pattern: /^op-[0-9]+$/ }) }),
+        'MAX_FRAMES_PER_TRAJECTORY_CHUNK',
+      ),
+    });
+    const contracts = { IdThing: { schema: Ids } };
+    const document = { ops: [{ opId: 'op-0' }] };
+    const growth = (prefix: string) => ({
+      '/ops': { rule: 'distinct-ids', params: { idPointer: '/opId', prefix } },
+    });
+    expect(
+      generationError({ contracts, seeds: { IdThing: [{ document, growth: growth('op_') }] } })
+        .lines,
+    ).toEqual(['GEN-RECIPE IdThing MAX_FRAMES_PER_TRAJECTORY_CHUNK: extra defect at /ops/1/opId']);
+    const files = filesByPath({
+      contracts,
+      seeds: { IdThing: [{ document, growth: growth('op-') }] },
+    });
+    const recipe = JSON.parse(
+      files.get('fixtures/invalid/id-thing/bound-MAX_FRAMES_PER_TRAJECTORY_CHUNK.recipe.json') ??
+        'null',
+    ) as unknown;
+    const doc = recipeDocument(recipe, 'ids') as { ops: { opId: string }[] };
+    expect(doc.ops[1]?.opId).toBe('op-000001');
+    expect(doc.ops.at(-1)?.opId).toBe('op-200000');
+
+    // pad-ascii breaks a pattern at the bound's own path: a second error there.
+    const Named = z.strictObject({
+      name: boundedString('MAX_NAME_LENGTH', { pattern: /^[a-c]+$/ }),
+    });
+    expect(
+      generationError({
+        contracts: { Named: { schema: Named } },
+        seeds: { Named: [{ document: { name: 'abc' } }] },
+        maxCommittedBytes: 64,
+      }).lines,
+    ).toEqual(['GEN-RECIPE Named MAX_NAME_LENGTH: extra defect at /name']);
+  });
+
+  it('fails with GEN-RECIPE for a growth rule outside the registry', () => {
+    const err = generationError({
+      contracts: largeContracts,
+      seeds: {
+        LargeThing: [{ ...largeSeed, growth: { '/items': { rule: 'grow-sideways', params: {} } } }],
+      },
+    });
+    expect(err.code).toBe('GEN-RECIPE');
+    expect(err.lines).toEqual([
+      'GEN-RECIPE LargeThing MAX_FRAMES_PER_TRAJECTORY_CHUNK: unknown growth rule grow-sideways',
+    ]);
+  });
+
+  it('gives a recipe whose seed changed in one value a RECIPE-HASH failure', () => {
+    const files = filesByPath({ contracts: largeContracts, seeds: { LargeThing: [largeSeed] } });
+    const recipe = JSON.parse(files.get(recipePath) ?? 'null') as Record<string, JsonValue>;
+    const changed = { ...recipe, [RECIPE_SEED_KEY]: { name: 'abd', items: [{ k: 1 }] } };
+    expect(() => recipeDocument(changed, recipePath)).toThrow(
+      new RegExp(
+        `^RECIPE-HASH ${recipePath}: expected ${recipe['sha256'] as string}, got [0-9a-f]{64}$`,
+      ),
+    );
+  });
+
+  it('writes no recipe for the current registry', () => {
+    expect(generateBoundFixtures().some((f) => f.path.endsWith(RECIPE_SUFFIX))).toBe(false);
   });
 });

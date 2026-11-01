@@ -291,6 +291,13 @@ FIELD_ERROR_ENTRY_CODES = (
 FIELD_CODE_RULES = (
     MappingProxyType(
         {
+            "fieldCode": "INVALID_TYPE",
+            "schemaIssueCode": "INVALID_ENUM",
+            "inputWellFormed": False,
+        }
+    ),
+    MappingProxyType(
+        {
             "fieldCode": "OD_BUS_NOT_ALLOWED",
             "schemaIssueCode": "INVALID_ENUM",
             "pointerSuffix": "/vehicleClass",

@@ -27,6 +27,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { generateBoundFixtures } from './bound-fixtures.js';
 import { DRIFT_HINT, GENERATED_GROUPS, diffTrees, listGroupFiles } from './check-generated.js';
+import { assertDiscriminatorsKept } from './discriminator-guard.js';
+import { assertNoUnconstrainedStr } from './str-guard.js';
 import {
   BUNDLE_FILE,
   GenerationError,
@@ -130,16 +132,11 @@ function generatePydanticModels(staging: string): void {
       `GEN-PYMODELS datamodel-codegen failed: ${lastLine(result.stderr)}`,
     ]);
   }
-  // R-02: the bundle marks discriminated unions with `discriminator`; the pinned
-  // generator turns them into `Field(discriminator=...)`. Fail rather than ship
-  // plain unions if a generator change stops doing so.
-  const bundle = readFileSync(join(staging, BUNDLE_FILE), 'utf8');
   const models = readFileSync(join(staging, PYTHON_MODELS_FILE), 'utf8');
-  if (bundle.includes('"discriminator"') && !models.includes('Field(discriminator=')) {
-    throw new GenerationError('GEN-PYMODELS', [
-      'GEN-PYMODELS datamodel-codegen ignored the discriminator keyword (R-02)',
-    ]);
-  }
+  // R-02: fail rather than ship plain unions if the generator drops the discriminator.
+  assertDiscriminatorsKept(readFileSync(join(staging, BUNDLE_FILE), 'utf8'), models);
+  // DC-24: pydantic-core accepts an unpaired surrogate only in an unconstrained `str`.
+  assertNoUnconstrainedStr(models);
 }
 
 /**

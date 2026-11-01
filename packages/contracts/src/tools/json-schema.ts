@@ -23,7 +23,14 @@ export const SCHEMA_DIR = 'schema';
 export const BUNDLE_FILE = `${SCHEMA_DIR}/_bundle.schema.json`;
 
 export type GenerationErrorCode =
-  'GEN-SCHEMA' | 'GEN-BOUND' | 'GEN-REGEX' | 'GEN-PYCONST' | 'GEN-BOUNDFIX' | 'GEN-PYMODELS';
+  | 'GEN-SCHEMA'
+  | 'GEN-BOUND'
+  | 'GEN-REGEX'
+  | 'GEN-PYCONST'
+  | 'GEN-BOUNDFIX'
+  | 'GEN-RECIPE'
+  | 'GEN-STR'
+  | 'GEN-PYMODELS';
 
 /** One or more generation failures. `lines` holds one formatted line per failure. */
 export class GenerationError extends Error {

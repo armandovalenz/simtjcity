@@ -4,7 +4,8 @@
 // environment, so TS and Python return the same number for every string the
 // pattern accepts, including calendar-invalid dates such as 30 February (R-07).
 
-import { z } from 'zod';
+import type { z } from 'zod';
+import { contractString } from './bounded.js';
 import { ContractValidationError, toContractIssues } from '../errors/adapter.js';
 
 /** ISO 8601 UTC with a `Z` suffix and second or millisecond precision. */
@@ -12,7 +13,7 @@ export const UTC_TIMESTAMP_PATTERN =
   /^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]{3})?Z$/;
 
 /** Stays a string in both languages so round trips are byte-exact. */
-export const UtcTimestampSchema = z.string().regex(UTC_TIMESTAMP_PATTERN);
+export const UtcTimestampSchema = contractString().regex(UTC_TIMESTAMP_PATTERN);
 
 export type UtcTimestamp = z.infer<typeof UtcTimestampSchema>;
 

@@ -2,7 +2,7 @@
 // Patterns use only portable constructs (literals, classes, {m,n}, anchors), so
 // JavaScript and the Rust regex engine of pydantic-core accept the same strings.
 
-import { z } from 'zod';
+import type { z } from 'zod';
 import {
   MAX_ID_SUFFIX_LENGTH,
   MAX_IDEMPOTENCY_KEY_LENGTH,
@@ -10,7 +10,7 @@ import {
   MIN_IDEMPOTENCY_KEY_LENGTH,
 } from '../constants/bounds.js';
 import { ContractValidationError, toContractIssues } from '../errors/adapter.js';
-import { boundedString } from './bounded.js';
+import { boundedString, contractString } from './bounded.js';
 import { addRefinementIssue } from './refinement.js';
 
 /** Prefixes of generated IDs (19.1, 24.41). */
@@ -46,7 +46,7 @@ export const ID_PATTERNS: Readonly<Record<IdPrefix, RegExp>> = Object.freeze(
 
 /** One string schema per prefix, for use as a field type. */
 export const ID_SCHEMAS: Readonly<Record<IdPrefix, z.ZodString>> = Object.freeze(
-  Object.fromEntries(ID_PREFIXES.map((p) => [p, z.string().regex(ID_PATTERNS[p])])) as Record<
+  Object.fromEntries(ID_PREFIXES.map((p) => [p, contractString().regex(ID_PATTERNS[p])])) as Record<
     IdPrefix,
     z.ZodString
   >,
@@ -54,14 +54,13 @@ export const ID_SCHEMAS: Readonly<Record<IdPrefix, z.ZodString>> = Object.freeze
 
 /** `candidateId`: no prefix, scoped to its proposal (DC-12). */
 export const CANDIDATE_ID_PATTERN = new RegExp(`^${ID_SUFFIX}$`);
-export const CandidateIdSchema = z.string().regex(CANDIDATE_ID_PATTERN);
+export const CandidateIdSchema = contractString().regex(CANDIDATE_ID_PATTERN);
 
 /** `v` followed by exactly 6 digits (19.2, D-05). `v000000` is excluded by RF-27. */
 export const VERSION_ID_PATTERN = /^v[0-9]{6}$/;
 const FIRST_VERSION_ID_FLOOR = 'v000000';
 
-export const VersionIdSchema = z
-  .string()
+export const VersionIdSchema = contractString()
   .regex(VERSION_ID_PATTERN)
   .superRefine((value, ctx) => {
     // RF-27: a lookahead would break the portable regex rule.
@@ -89,7 +88,7 @@ export const SumoIdSchema = boundedString('MAX_SUMO_ID_LENGTH', {
 
 /** Lowercase UUID of any version: Cognito `sub` and `correlationId` (19.5). */
 export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-export const UuidSchema = z.string().regex(UUID_PATTERN);
+export const UuidSchema = contractString().regex(UUID_PATTERN);
 
 /** `idempotencyKey`: 16 to 128 characters of `[A-Za-z0-9_-]` (19.5). */
 export const IDEMPOTENCY_KEY_PATTERN = new RegExp(

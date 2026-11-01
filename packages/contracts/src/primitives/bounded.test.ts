@@ -69,3 +69,18 @@ describe('bounded helpers', () => {
     expect(() => boundedInt(5 as TypeFloor, 'MAX_SEED')).toThrow(RangeError);
   });
 });
+
+// DC-21: String_Length is Unicode code points (20.9, 20.11). The pinned Zod
+// counts code points in `min`/`max`; if an upgrade changes the unit, this fails.
+describe("Zod's string length unit (DC-21)", () => {
+  const TRAFFIC_LIGHT = '\u{1F6A6}';
+
+  it('counts a surrogate pair as one code point', () => {
+    const s = z.string().max(500);
+    const pairs = TRAFFIC_LIGHT.repeat(300);
+    expect(pairs.length).toBe(600);
+    expect(Array.from(pairs).length).toBe(300);
+    expect(s.safeParse(pairs).success).toBe(true);
+    expect(s.safeParse('x'.repeat(500) + TRAFFIC_LIGHT).success).toBe(false);
+  });
+});

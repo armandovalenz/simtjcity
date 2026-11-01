@@ -47,8 +47,9 @@ describe('time.ts purity', () => {
   it('uses no Date, clock or environment module', () => {
     const imports = [...TIME_SOURCE.matchAll(/from\s+['"]([^'"]+)['"]/g)].map((m) => m[1]);
     // The adapter is pure (no I/O, clock or environment); it builds the
-    // ContractValidationError issues.
-    expect(imports).toEqual(['zod', '../errors/adapter.js']);
+    // ContractValidationError issues. `bounded.js` supplies `contractString()`
+    // (DC-24), which is pure as well.
+    expect(imports).toEqual(['zod', './bounded.js', '../errors/adapter.js']);
     for (const banned of [/\bDate\b/, /\bperformance\b/, /\bprocess\b/, /\bIntl\b/]) {
       // Comments may mention Date; check code lines only.
       const code = TIME_SOURCE.split('\n')

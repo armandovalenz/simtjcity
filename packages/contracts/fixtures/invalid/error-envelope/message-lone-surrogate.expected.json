@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/message"
+  ],
+  "fieldCodes": {
+    "/message": "INVALID_TYPE"
+  },
+  "criteria": [
+    "20.12"
+  ],
+  "refinements": []
+}

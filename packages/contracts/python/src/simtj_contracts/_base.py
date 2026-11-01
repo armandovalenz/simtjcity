@@ -74,11 +74,15 @@ class ContractModel(BaseModel):
     - ``regex_engine="rust-regex"``: patterns follow the portable regex rule.
     - ``frozen=True``: validated contract values are immutable.
 
-    The generator types a closed positional array (JSON Schema ``prefixItems``, Zod
-    ``z.tuple``, for example a ``Position``) as ``tuple[...]``, and strict mode accepts only
-    a Python ``tuple`` for it, never the ``list`` that JSON parsing produces. The
-    ``_json_arrays_as_tuples`` before-validator converts those lists, and only those, so the
-    items stay strictly validated and a document is accepted exactly when Zod accepts it.
+    JSON arrays as tuples (DC-22): the generator types a closed positional array (JSON
+    Schema ``prefixItems``, Zod ``z.tuple``, for example a ``Position``) as ``tuple[...]``,
+    and strict mode accepts only a Python ``tuple`` for it, rejecting the ``list`` that JSON
+    parsing produces (``tuple_type``). The ``_json_arrays_as_tuples`` ``mode="before"``
+    validator converts those lists, and only those: fields typed ``list`` stay lists, and
+    nested models run their own validator. Only the container changes; the items are still
+    validated strictly. A list of the wrong length or shape is passed through unchanged
+    (as a tuple of the same items, or as is), so Pydantic reports its usual error at the
+    field's path and a document is accepted exactly when Zod accepts it.
     """
 
     model_config = ConfigDict(

@@ -147,7 +147,7 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - **Validates: Requirements 20.9, 20.10**
     - TS, over the unpatterned string nodes with `minLength` or `maxLength` found by the schema walk over the generated JSON Schema, with each field's bound fixture seed and `s` built from ASCII, other BMP, non-BMP characters and lone surrogates, String_Length concentrated on `bound - 2` to `bound + 2`, including strings whose UTF-16 length is over the bound while their code point count is within it. Reference predicate `[...s].length`. On reject, the only field error is at the field's pointer with `TOO_SHORT` or `TOO_LONG`.
 
-  - [-] 4.8 Write property test for String_Length bounds (Python)
+  - [x] 4.8 Write property test for String_Length bounds (Python)
     - **Property 58: String length bounds count Unicode code points (Python)**
     - **Validates: Requirements 20.9, 20.10**
     - Python, over the same field set read from the committed `schema/`, with Hypothesis drawing the field and the string under the rules of Property 57. Reference predicate: accept exactly when `s` contains no surrogate code point (U+D800 to U+DFFF, which in a Python `str` is always unpaired, because `load_json` joins an escaped pair into one code point) and `min ≤ len(s) ≤ max`. A string with an unpaired surrogate is rejected with only `INVALID_TYPE` at the field's pointer, at any length (20.12, DC-24); any other reject has only `TOO_SHORT` or `TOO_LONG` there. The test reads only committed files, never TS source.
@@ -167,7 +167,7 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - Verify: `pnpm --filter @simtj/contracts build` produces no recipe for the current registry, and `check:generated` exits 0.
     - _Requirements: 17.2, 17.3, 20.5; design DC-23_
 
-  - [ ] 4.12 Reject non-well-formed strings in both languages and collapse short-tuple errors (DC-24, DC-22)
+  - [x] 4.12 Reject non-well-formed strings in both languages and collapse short-tuple errors (DC-24, DC-22)
     - TS: add a shared `wellFormed()` wrapper in `src/primitives/` that applies `String.prototype.isWellFormed()` to a string schema as its first check, aborting on failure so it is the only issue for that value, with a fixed message template that never echoes the input. Apply it to every string primitive: `boundedString`, every `ID_PATTERNS` schema, `VersionIdSchema`, `SumoIdSchema`, `CandidateIdSchema`, `UuidSchema`, `IdempotencyKeySchema`, `UtcTimestampSchema`, `Sha256ChecksumSchema`, `Email`, the JSON pointer and S3 key strings, the `schemaVersionField` string and any other `z.string()` the registry reaches. Extend the schema-walk test (4.5) or add a unit test that fails when a registered string node is built without the wrapper. In `errors/adapter.ts` map the failure to `INVALID_TYPE` at the field's pointer, and nothing else at that path.
     - Python: add a `@model_validator(mode="before")` to `ContractModel` that walks the raw input of each string-typed field (including list items, tuple items and dict values, but not into nested models, which run their own validator), collects every value containing a surrogate code point, and raises them together as `PydanticCustomError("string_not_well_formed", …)` at each value's `loc`. Map both `string_not_well_formed` and pydantic's own `string_unicode` to `INVALID_TYPE` in `to_contract_issues`. Before relying on `string_unicode` for any field, check every string kind the generated models contain (length-bounded, pattern-constrained, `Literal`/enum, discriminator tag, dict key, nullable and optional) against the pinned Pydantic and record which ones need the before-validator; where both could fire, the result is still one `INVALID_TYPE` at the path, never a second `TOO_LONG`, `TOO_SHORT`, `INVALID_FORMAT` or `INVALID_ENUM` issue. Document the reason in the `ContractModel` docstring.
     - Fixture: `invalid/error-envelope/message-lone-surrogate.json`, a `message` within `MAX_MESSAGE_LENGTH` holding a lone `\ud83d` escape so the file stays ASCII, with `.expected.json` `VALIDATION_ERROR`, `/message` → `INVALID_TYPE`, tagged `criteria: ["20.12"]` and `refinements: []`. Exclude non-well-formed strings from the parity corpora and Hypothesis strategies outside Property 58, because `rfc8785` and `canonicalize` cannot serialize them.
@@ -177,7 +177,7 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - Verify: `pnpm --filter @simtj/contracts build` leaves the bound fixtures unchanged, and `pnpm --filter @simtj/contracts test`, `uv run pytest packages/contracts/python`, `pnpm --filter @simtj/contracts typecheck` and `pnpm --filter @simtj/contracts lint` exit 0.
     - _Requirements: 20.10, 20.12; design DC-22, DC-24_
 
-  - [ ] 4.11 Checkpoint: String_Length, DC-22 and recipes
+  - [x] 4.11 Checkpoint: String_Length, DC-22 and recipes
     - Run `pnpm --filter @simtj/contracts build` twice (then `git status --porcelain` is empty), `pnpm --filter @simtj/contracts check:generated`, `pnpm --filter @simtj/contracts test`, `uv run pytest packages/contracts/python`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `uv run ruff check .` and `uv run ruff format --check .`. Ensure all pass, and ask the user if questions arise.
 
 - [x] 5. Checkpoint: pipeline end to end

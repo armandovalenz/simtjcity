@@ -355,12 +355,78 @@ def _normalize_loc(loc: Sequence[str | int], data: Any, error_type: str) -> tupl
     return tuple(out)
 
 
+def _node_at(data: Any, path: Sequence[str | int]) -> Any:
+    """The input value at a normalized path, or ``_ABSENT``."""
+    node = data
+    for segment in path:
+        if isinstance(segment, int) and isinstance(node, list | tuple):
+            if not 0 <= segment < len(node):
+                return _ABSENT
+            node = node[segment]
+        elif isinstance(segment, str) and isinstance(node, Mapping) and segment in node:
+            node = node[segment]
+        else:
+            return _ABSENT
+    return node
+
+
+def _is_short_tuple_item(path: tuple[str | int, ...], data: Any) -> bool:
+    """True for a ``missing`` error at an integer index whose parent is a JSON array.
+
+    Only a ``tuple`` field reports ``missing`` at an index: a ``list`` reports ``too_short``
+    at its own path, and an object's missing key is a string.
+    """
+    if not path or not isinstance(path[-1], int):
+        return False
+    return isinstance(_node_at(data, path[:-1]), list | tuple)
+
+
+def is_well_formed(text: str) -> bool:
+    """True when ``text`` is a Well_Formed_String (20.12).
+
+    A Python ``str`` from ``load_json`` holds a surrogate code point (U+D800 to U+DFFF) only
+    for an unpaired ``\\uXXXX`` escape, because ``json.loads`` joins an escaped pair into one
+    code point.
+    """
+    return not any(0xD800 <= ord(ch) <= 0xDFFF for ch in text)
+
+
+def to_well_formed(text: str) -> str:
+    """``text`` with each surrogate code point replaced by U+FFFD (``String.toWellFormed``)."""
+    if is_well_formed(text):
+        return text
+    return "".join("\ufffd" if 0xD800 <= ord(ch) <= 0xDFFF else ch for ch in text)
+
+
 def _discriminator_of(ctx: Mapping[str, Any] | None) -> str:
     # Pydantic renders the discriminator as a quoted repr, for example "'type'".
     raw = (ctx or {}).get("discriminator")
     if isinstance(raw, str) and len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in "'\"":
         return raw[1:-1]
     return "type"
+
+
+def _map_errors(error: Mapping[str, Any], data: Any) -> list[_MappedIssue]:
+    """Maps one Pydantic error to its issues; usually one, see ``_map_error``.
+
+    pydantic-core reports an object key holding an unpaired surrogate as one
+    ``string_unicode`` at the object's own ``loc``, and no other error for that object.
+    Zod reports ``UNDECLARED_PROPERTY`` at ``<object>/<key>``. Every Contract property
+    name is ASCII camelCase, so a key that is not a Well_Formed_String (20.12) is never
+    declared; one ``UNDECLARED_PROPERTY`` is emitted per such key instead.
+    """
+    if error["type"] == "string_unicode":
+        path = _normalize_loc(error["loc"], data, "string_unicode")
+        node = _node_at(data, path)
+        if isinstance(node, Mapping):
+            issues = [
+                _MappedIssue(path=(*path, key), code="UNDECLARED_PROPERTY", input=None)
+                for key in node
+                if isinstance(key, str) and not is_well_formed(key)
+            ]
+            if issues:
+                return issues
+    return [_map_error(error, data)]
 
 
 def _map_error(error: Mapping[str, Any], data: Any) -> _MappedIssue:
@@ -383,7 +449,15 @@ def _map_error(error: Mapping[str, Any], data: Any) -> _MappedIssue:
         discriminator = _discriminator_of(ctx)
         if not path or path[-1] != discriminator:
             path = (*path, discriminator)
-        return _MappedIssue(path=path, code="INVALID_ENUM", input=value)
+        # The rule input is the tag value read from the element; Pydantic's ``ctx["tag"]``
+        # has already replaced an unpaired surrogate, so it cannot be used.
+        tag = value.get(discriminator) if isinstance(value, Mapping) else value
+        return _MappedIssue(path=path, code="INVALID_ENUM", input=tag)
+    if error_type == "missing" and _is_short_tuple_item(path, data):
+        # DC-22 addendum: one `missing` per absent tuple index becomes `TOO_FEW_ITEMS` at
+        # the tuple's path, as Zod reports one `too_small` there. Duplicates are dropped
+        # by the (path, code) deduplication in `to_contract_issues`.
+        return _MappedIssue(path=path[:-1], code="TOO_FEW_ITEMS", input=None)
     code = _ERROR_TYPE_CODES.get(error_type, "INVARIANT_VIOLATED")
     unsupported = (
         error_type == "string_pattern_mismatch"
@@ -395,7 +469,7 @@ def _map_error(error: Mapping[str, Any], data: Any) -> _MappedIssue:
 
 
 def _rule_matches(
-    rule: Mapping[str, str], issue: _MappedIssue, pointer: str, contract: str | None
+    rule: Mapping[str, Any], issue: _MappedIssue, pointer: str, contract: str | None
 ) -> bool:
     if rule["schemaIssueCode"] != issue.code:
         return False
@@ -406,6 +480,10 @@ def _rule_matches(
     if "pointerSuffix" in rule and not pointer.endswith(rule["pointerSuffix"]):
         return False
     if "input" in rule and not (isinstance(issue.input, str) and issue.input == rule["input"]):
+        return False
+    if "inputWellFormed" in rule and not (
+        isinstance(issue.input, str) and is_well_formed(issue.input) == rule["inputWellFormed"]
+    ):
         return False
     return True
 
@@ -435,7 +513,7 @@ def to_contract_issues(
     well-formed ``schemaVersion`` fails the reader pattern; otherwise the first refinement
     ``top_code`` in sorted order; otherwise ``VALIDATION_ERROR``.
     """
-    mapped = [_map_error(e, data) for e in error.errors(include_url=False)]
+    mapped = [m for e in error.errors(include_url=False) for m in _map_errors(e, data)]
 
     if any(m.unsupported_version for m in mapped):
         # Unknown fields are expected from an unknown version, so every other field error
@@ -536,23 +614,26 @@ def to_error_envelope(
     """The ``ErrorEnvelope`` model for ``issues``; mirrors TS ``toErrorEnvelope``.
 
     ``retryable`` comes from the error code table, so a handler cannot set it wrongly (6.3).
-    Field errors are capped at ``MAX_FIELD_ERRORS`` and the message and pointers are kept
-    within their bounds, so the envelope always satisfies the Contract. The result is
+    Field errors are capped at ``MAX_FIELD_ERRORS``, the message and pointers are kept
+    within their bounds, and each unpaired surrogate in them is replaced with U+FFFD
+    (DC-24), so the envelope always satisfies the Contract. The result is
     validated by the public model, so a malformed ``correlation_id`` raises
     ``ValidationError``. ``to_wire`` gives the wire form.
     """
     # Imported here: models.py imports this module.
     from simtj_contracts.models import ErrorEnvelope
 
+    # An unpaired surrogate (from an undeclared key or a caller's message) becomes U+FFFD
+    # before truncation, so the envelope passes its own Contract (DC-24).
     field_errors = [
-        {"path": _clamp_pointer(fe.path), "code": fe.code, "message": fe.message}
+        {"path": _clamp_pointer(to_well_formed(fe.path)), "code": fe.code, "message": fe.message}
         for fe in issues.field_errors[:MAX_FIELD_ERRORS]
     ]
     if message is None:
         message = TOP_LEVEL_MESSAGES.get(issues.code, GENERIC_TOP_LEVEL_MESSAGE)
     envelope: dict[str, Any] = {
         "code": issues.code,
-        "message": _truncate(message, MAX_MESSAGE_LENGTH),
+        "message": _truncate(to_well_formed(message), MAX_MESSAGE_LENGTH),
         "correlationId": correlation_id,
         "retryable": ERROR_CODE_TABLE[issues.code]["retryable"],
     }
@@ -570,11 +651,13 @@ __all__: Sequence[str] = (
     "escape_reference_token",
     "field_error_message",
     "field_issue",
+    "is_well_formed",
     "load_json",
     "parse_contract",
     "parse_model",
     "to_contract_issues",
     "to_error_envelope",
     "to_json_pointer",
+    "to_well_formed",
     "to_wire",
 )

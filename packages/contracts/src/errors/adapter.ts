@@ -69,7 +69,7 @@ export function toJsonPointer(path: readonly PropertyKey[]): string {
  * table into Python, so it holds data only.
  */
 export interface FieldCodeRule {
-  readonly fieldCode: FieldErrorCode;
+  readonly fieldCode: FieldErrorCode | SchemaIssueCode;
   /** The generic code the native issue maps to. */
   readonly schemaIssueCode: SchemaIssueCode;
   /** Only for this contract. */
@@ -80,9 +80,21 @@ export interface FieldCodeRule {
   readonly pointerSuffix?: string;
   /** The rejected value equals this string. */
   readonly input?: string;
+  /**
+   * The rejected value (for a discriminator, the tag read from the element) is
+   * a string whose well-formedness equals this flag (Well_Formed_String, 20.12).
+   */
+  readonly inputWellFormed?: boolean;
 }
 
 export const FIELD_CODE_RULES: readonly FieldCodeRule[] = Object.freeze([
+  // 20.12 (DC-24): an enum, literal or discriminator failure on a string that is
+  // not a Well_Formed_String is a type failure, as Pydantic's `string_unicode`.
+  Object.freeze({
+    fieldCode: 'INVALID_TYPE',
+    schemaIssueCode: 'INVALID_ENUM',
+    inputWellFormed: false,
+  }),
   // 24.18: buses come only from transit lines.
   Object.freeze({
     fieldCode: 'OD_BUS_NOT_ALLOWED',
@@ -203,6 +215,10 @@ function sizeCode(origin: string, direction: 'big' | 'small'): SchemaIssueCode {
   }
 }
 
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 function isSchemaVersionPath(path: readonly PropertyKey[]): boolean {
   return path.length === 1 && path[0] === 'schemaVersion';
 }
@@ -228,7 +244,9 @@ function mapIssue(issue: z.core.$ZodIssue, base: readonly PropertyKey[], out: Ma
       if (issue.discriminator !== undefined) {
         // Unknown or missing discriminator: report at `<element>/type` (4.7).
         const tagged = path.at(-1) === issue.discriminator ? path : [...path, issue.discriminator];
-        out.push({ path: tagged, code: 'INVALID_ENUM', input });
+        // The rule input is the tag value read from the element.
+        const tag: unknown = isRecord(input) ? input[issue.discriminator] : input;
+        out.push({ path: tagged, code: 'INVALID_ENUM', input: tag });
         return;
       }
       out.push({ path, code: 'INVALID_TYPE', input });
@@ -291,6 +309,12 @@ function ruleMatches(
   if (rule.pointer !== undefined && rule.pointer !== pointer) return false;
   if (rule.pointerSuffix !== undefined && !pointer.endsWith(rule.pointerSuffix)) return false;
   if (rule.input !== undefined && rule.input !== issue.input) return false;
+  if (
+    rule.inputWellFormed !== undefined &&
+    !(typeof issue.input === 'string' && issue.input.isWellFormed() === rule.inputWellFormed)
+  ) {
+    return false;
+  }
   return true;
 }
 
@@ -402,21 +426,28 @@ function clampPointer(pointer: string): string {
 /**
  * Wraps issues in an `ErrorEnvelope`. `retryable` comes from the error code
  * table, so a handler cannot set it wrongly (6.3). Field errors are capped at
- * `MAX_FIELD_ERRORS`, and the message and pointers are kept within their bounds,
- * so the result always satisfies `ErrorEnvelopeSchema`.
+ * `MAX_FIELD_ERRORS`, the message and pointers are kept within their bounds, and
+ * each unpaired surrogate in them is replaced with U+FFFD (DC-24), so the result
+ * always satisfies `ErrorEnvelopeSchema`.
  */
 export function toErrorEnvelope(
   issues: ContractIssues,
   correlationId: string,
   message?: string,
 ): ErrorEnvelope {
+  // An unpaired surrogate (from an undeclared key or a caller's message) becomes
+  // U+FFFD before truncation, so the envelope passes its own schema (DC-24).
   const fieldErrors = issues.fieldErrors
     .slice(0, BOUNDS.MAX_FIELD_ERRORS)
-    .map((fe) => ({ path: clampPointer(fe.path), code: fe.code, message: fe.message }));
+    .map((fe) => ({
+      path: clampPointer(fe.path.toWellFormed()),
+      code: fe.code,
+      message: fe.message,
+    }));
   const text = message ?? TOP_LEVEL_MESSAGES[issues.code] ?? GENERIC_TOP_LEVEL_MESSAGE;
   return {
     code: issues.code,
-    message: truncate(text, BOUNDS.MAX_MESSAGE_LENGTH),
+    message: truncate(text.toWellFormed(), BOUNDS.MAX_MESSAGE_LENGTH),
     correlationId,
     retryable: ERROR_CODE_TABLE[issues.code].retryable,
     ...(fieldErrors.length > 0 ? { fieldErrors } : {}),

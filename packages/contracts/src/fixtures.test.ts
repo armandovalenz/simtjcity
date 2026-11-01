@@ -8,21 +8,31 @@
 // top-level `code`, exactly the expected set of field error paths, and every
 // listed `fieldCodes` entry. `python/src/simtj_contracts/test_fixtures.py` runs
 // the same files against the Pydantic models.
+//
+// A `bound-<CONSTANT>.recipe.json` (design DC-23) is one invalid fixture: the
+// runner materializes it in memory, checks its SHA-256 (`RECIPE-HASH`) and its
+// growth rule (`RECIPE-RULE`), then asserts it like a document. Nothing is
+// written to disk.
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { ERROR_CODES, FIELD_ERROR_ENTRY_CODES } from './errors/codes.js';
 import { CONTRACT_FIXTURES_DIR } from './fixtures-path.js';
+import { BOUND_META_KEY } from './primitives/bounded.js';
 import { SEMVER_PATTERN, isReadable } from './primitives/schema-version.js';
 import { CONTRACTS, CONTRACT_NAMES, type ContractEntry, type ContractName } from './registry.js';
+import { RECIPE_SUFFIX, recipeDocument } from './tools/growth-rules.js';
+import { contractSchemaPath } from './tools/json-schema.js';
 import { parseContract } from './validate.js';
 
 const VALID_DIR = join(CONTRACT_FIXTURES_DIR, 'valid');
 const INVALID_DIR = join(CONTRACT_FIXTURES_DIR, 'invalid');
 const EXPECTED_SUFFIX = '.expected.json';
 const UNVERSIONED = 'unversioned';
+const BOUND_PREFIX = 'bound-';
+const PACKAGE_ROOT = resolve(CONTRACT_FIXTURES_DIR, '..');
 
 /** `ErrorEnvelope` -> `error-envelope`, `OdCell` -> `od-cell`. */
 function toKebab(name: string): string {
@@ -71,6 +81,15 @@ interface InvalidCase {
   readonly label: string;
   readonly contractDir: string;
   readonly caseName: string;
+  /** `<case>.json`, or `<case>.recipe.json` for a bound fixture recipe. */
+  readonly file: string;
+}
+
+/** `<case>` of a fixture document or recipe file name. */
+function caseNameOf(file: string): string {
+  return file.endsWith(RECIPE_SUFFIX)
+    ? file.slice(0, -RECIPE_SUFFIX.length)
+    : file.slice(0, -'.json'.length);
 }
 
 const validCases: ValidCase[] = subdirectories(VALID_DIR).flatMap((contractDir) =>
@@ -88,8 +107,9 @@ const invalidCases: InvalidCase[] = subdirectories(INVALID_DIR).flatMap((contrac
   jsonFiles(join(INVALID_DIR, contractDir))
     .filter((file) => !file.endsWith(EXPECTED_SUFFIX))
     .map((file) => {
-      const caseName = file.slice(0, -'.json'.length);
-      return { label: `${contractDir}/${caseName}`, contractDir, caseName };
+      const caseName = caseNameOf(file);
+      const recipe = file.endsWith(RECIPE_SUFFIX) ? ' (recipe)' : '';
+      return { label: `${contractDir}/${caseName}${recipe}`, contractDir, caseName, file };
     }),
 );
 
@@ -128,17 +148,55 @@ describe('Fixture_Suite layout', () => {
     }
   });
 
-  it('pairs every invalid <case>.expected.json with a <case>.json', () => {
+  it('pairs every invalid <case>.expected.json with exactly one <case>.json or <case>.recipe.json', () => {
     for (const contractDir of subdirectories(INVALID_DIR)) {
       const files = new Set(jsonFiles(join(INVALID_DIR, contractDir)));
       for (const file of files) {
         if (!file.endsWith(EXPECTED_SUFFIX)) continue;
-        const docFile = `${file.slice(0, -EXPECTED_SUFFIX.length)}.json`;
-        expect(files.has(docFile), `${contractDir}/${file}`).toBe(true);
+        const caseName = file.slice(0, -EXPECTED_SUFFIX.length);
+        const docs = [`${caseName}.json`, `${caseName}${RECIPE_SUFFIX}`].filter((f) =>
+          files.has(f),
+        );
+        expect(docs.length, `${contractDir}/${file}`).toBe(1);
       }
     }
   });
+
+  it('has a bound fixture, document or recipe, for every bound of every Contract (20.5, DC-23)', () => {
+    for (const name of CONTRACT_NAMES) {
+      const schemaFile = join(PACKAGE_ROOT, contractSchemaPath(name));
+      const expected = new Set<string>();
+      collectBounds(readJson(schemaFile), expected);
+      const dir = join(INVALID_DIR, toKebab(name));
+      const covered = new Set(
+        (existsSync(dir) ? jsonFiles(dir) : [])
+          .filter((f) => f.startsWith(BOUND_PREFIX) && !f.endsWith(EXPECTED_SUFFIX))
+          .map((f) => caseNameOf(f).slice(BOUND_PREFIX.length)),
+      );
+      expect([...covered].sort(), name).toEqual([...expected].sort());
+    }
+  });
 });
+
+/** Every `x-simtj-bound` constant name in a JSON Schema. */
+function collectBounds(node: unknown, out: Set<string>): void {
+  if (Array.isArray(node)) {
+    for (const item of node) collectBounds(item, out);
+  } else if (typeof node === 'object' && node !== null) {
+    for (const [key, value] of Object.entries(node)) {
+      if (key === BOUND_META_KEY && typeof value === 'string') out.add(value);
+      else collectBounds(value, out);
+    }
+  }
+}
+
+/** The document of an invalid fixture; a recipe is materialized and verified in memory. */
+function invalidDocument(name: ContractName, contractDir: string, file: string): unknown {
+  const raw = readJson(join(INVALID_DIR, contractDir, file));
+  if (!file.endsWith(RECIPE_SUFFIX)) return raw;
+  expect((raw as { contract?: unknown }).contract, `${contractDir}/${file} contract`).toBe(name);
+  return recipeDocument(raw, `invalid/${contractDir}/${file}`);
+}
 
 describe('Fixture_Suite: valid fixtures parse (17.3, 18.6)', () => {
   it.each(validCases)('$label', ({ contractDir, versionDir, file }) => {
@@ -165,9 +223,9 @@ describe('Fixture_Suite: valid fixtures parse (17.3, 18.6)', () => {
 });
 
 describe('Fixture_Suite: invalid fixtures fail as expected (17.2, 17.3)', () => {
-  it.each(invalidCases)('$label', ({ contractDir, caseName }) => {
+  it.each(invalidCases)('$label', ({ contractDir, caseName, file }) => {
     const name = resolveContract(contractDir);
-    const doc = readJson(join(INVALID_DIR, contractDir, `${caseName}.json`));
+    const doc = invalidDocument(name, contractDir, file);
     const expectedPath = join(INVALID_DIR, contractDir, `${caseName}${EXPECTED_SUFFIX}`);
     expect(existsSync(expectedPath), `missing ${caseName}${EXPECTED_SUFFIX}`).toBe(true);
     const expected = ExpectedSchema.parse(readJson(expectedPath));

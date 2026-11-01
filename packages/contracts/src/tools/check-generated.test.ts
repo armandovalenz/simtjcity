@@ -74,4 +74,15 @@ describe('check-generated', () => {
       'DRIFT changed fixtures/invalid/a/bound-MAX_X.json',
     ]);
   });
+
+  it('compares bound fixture recipes like bound fixture documents (DC-23)', () => {
+    const recipe = 'fixtures/invalid/a/bound-MAX_Z.recipe.json';
+    const committed = tree({ ...BASE, [recipe]: '{"sha256":"a"}\n' });
+    const [, fixtures] = GENERATED_GROUPS;
+    expect(fixtures && listGroupFiles(committed, fixtures)).toContain(recipe);
+    expect(diffTrees(tree({ ...BASE, [recipe]: '{"sha256":"b"}\n' }), committed)).toEqual([
+      `DRIFT changed ${recipe}`,
+    ]);
+    expect(diffTrees(tree(BASE), committed)).toEqual([`DRIFT extra ${recipe}`]);
+  });
 });

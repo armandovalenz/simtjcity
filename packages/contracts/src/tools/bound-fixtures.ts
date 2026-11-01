@@ -13,6 +13,13 @@
 // `maxLength`, one item over `maxItems`, one unit over `maximum`. It then parses
 // the result and fails unless the only field error is the bound itself, so a
 // fixture never carries a second defect.
+//
+// A fixture whose file would be larger than `MAX_COMMITTED_FIXTURE_BYTES` is
+// returned as `bound-<CONSTANT>.recipe.json` instead (design DC-23): the seed,
+// the pointer of the grown field, a growth rule from `growth-rules.ts`, the
+// target size and the SHA-256 of the materialized document. The single-defect
+// check then runs on the document the recipe materializes, and a failure there
+// is `GEN-RECIPE`.
 
 import type { z } from 'zod';
 import { BOUNDS } from '../constants/bounds.js';
@@ -21,6 +28,17 @@ import type { SchemaIssueCode } from '../errors/codes.js';
 import { BOUND_META_KEY } from '../primitives/bounded.js';
 import { CONTRACTS } from '../registry.js';
 import { BOUND_FIXTURE_SEEDS, type BoundFixtureSeed } from './bound-fixture-seeds.js';
+import {
+  GrowthError,
+  RECIPE_SEED_KEY,
+  RECIPE_SUFFIX,
+  RECIPE_VERSION,
+  UnknownGrowthRuleError,
+  documentSha256,
+  materializeRecipe,
+  type BoundFixtureRecipe,
+  type Growth,
+} from './growth-rules.js';
 import {
   GenerationError,
   contractSchemaPath,
@@ -33,6 +51,12 @@ export const INVALID_FIXTURES_DIR = 'fixtures/invalid';
 export const BOUND_FIXTURE_PREFIX = 'bound-';
 /** Criterion every bound fixture covers. */
 export const BOUND_FIXTURE_CRITERION = '20.5';
+/**
+ * Largest bound fixture committed as a document, in bytes (256 KiB). A tooling
+ * limit, not a Contract_Constant: it is not in `BOUNDS`, `constants.py` or
+ * `py/constants.json` (design DC-23).
+ */
+export const MAX_COMMITTED_FIXTURE_BYTES = 262_144;
 
 type BoundKeyword = 'maxLength' | 'maxItems' | 'maximum';
 
@@ -42,6 +66,13 @@ const FIELD_CODE: Readonly<Record<BoundKeyword, SchemaIssueCode>> = Object.freez
   maximum: 'OUT_OF_RANGE',
 });
 
+/** Growth rule of a recipe whose seed names none for the grown field. */
+const DEFAULT_GROWTH: Readonly<Record<BoundKeyword, Growth | null>> = Object.freeze({
+  maxLength: { rule: 'pad-ascii', params: {} },
+  maxItems: { rule: 'repeat-last-item', params: {} },
+  maximum: null,
+});
+
 export interface BoundFixtureContract {
   readonly schema: z.ZodType;
 }
@@ -49,6 +80,8 @@ export interface BoundFixtureContract {
 export interface BoundFixtureOptions {
   readonly contracts?: Readonly<Record<string, BoundFixtureContract>>;
   readonly seeds?: Readonly<Record<string, readonly BoundFixtureSeed[]>>;
+  /** Defaults to `MAX_COMMITTED_FIXTURE_BYTES`; tests lower it. */
+  readonly maxCommittedBytes?: number;
 }
 
 /** Shape of the generated `.expected.json`, same keys as the hand-written ones. */
@@ -238,13 +271,15 @@ function describeIssues(fieldErrors: readonly { path: string; code: string }[]):
 /**
  * Generates the bound fixtures of every Contract in `contracts` (default: the
  * registry) from `seeds` (default: `BOUND_FIXTURE_SEEDS`). Files are returned
- * in path order. Throws `GenerationError` (`GEN-BOUNDFIX`) listing every
- * Contract whose seeds are missing or invalid, every bound no seed reaches, and
- * every fixture that would carry a second defect.
+ * in path order. Throws `GenerationError` (`GEN-BOUNDFIX`, or `GEN-RECIPE` when
+ * every failure is a recipe failure) listing every Contract whose seeds are
+ * missing or invalid, every bound no seed reaches, every fixture that would
+ * carry a second defect, and every unknown or failing growth rule.
  */
 export function generateBoundFixtures(options: BoundFixtureOptions = {}): GeneratedFile[] {
   const contracts: Readonly<Record<string, BoundFixtureContract>> = options.contracts ?? CONTRACTS;
   const seeds = options.seeds ?? BOUND_FIXTURE_SEEDS;
+  const maxCommittedBytes = options.maxCommittedBytes ?? MAX_COMMITTED_FIXTURE_BYTES;
   const schemaFiles = new Map(generateJsonSchemas(contracts).map((f) => [f.path, f.content]));
   const lines: string[] = [];
   const files: GeneratedFile[] = [];
@@ -288,22 +323,98 @@ export function generateBoundFixtures(options: BoundFixtureOptions = {}): Genera
       for (const { seed, locations } of usable) {
         for (const location of locations) {
           if (location.bound !== bound) continue;
-          const replacement = exceed(location, valueAt(seed.document, location.tokens), seed);
-          if (replacement === null) continue;
-          const doc = withValueAt(seed.document, location.tokens, replacement);
           const pointer = toJsonPointer(location.tokens);
           const fieldCode = FIELD_CODE[location.keyword];
+          const targetSize = location.limit + 1;
+          const explicit = seed.growth?.[pointer];
+          const tag = `${name} ${bound}`;
+          const grow = (growth: Growth, size = targetSize): JsonValue | null => {
+            try {
+              return materializeRecipe({
+                [RECIPE_SEED_KEY]: seed.document,
+                pointer,
+                growth,
+                targetSize: size,
+              });
+            } catch (err) {
+              if (!(err instanceof GrowthError)) throw err;
+              lines.push(
+                err instanceof UnknownGrowthRuleError
+                  ? `GEN-RECIPE ${tag}: unknown growth rule ${err.rule}`
+                  : `GEN-RECIPE ${tag}: growth rule ${growth.rule} failed at ${pointer}: ${err.message}`,
+              );
+              return null;
+            }
+          };
+
+          let doc: JsonValue | null;
+          if (explicit !== undefined) {
+            doc = grow(explicit);
+          } else {
+            const replacement = exceed(location, valueAt(seed.document, location.tokens), seed);
+            if (replacement === null) continue;
+            doc = withValueAt(seed.document, location.tokens, replacement);
+          }
+          produced = true;
+          if (doc === null) break;
+
+          let content = serialize(doc);
+          let recipe: BoundFixtureRecipe | null = null;
+          let atBound: JsonValue | null = null;
+          if (Buffer.byteLength(content, 'utf8') > maxCommittedBytes) {
+            const growth = explicit ?? DEFAULT_GROWTH[location.keyword];
+            if (growth === null) {
+              lines.push(`GEN-RECIPE ${tag}: no growth rule for ${location.keyword} at ${pointer}`);
+              break;
+            }
+            if (explicit === undefined) doc = grow(growth);
+            if (doc === null) break;
+            // The same growth stopped at the bound itself must be a valid
+            // document. Zod and Pydantic stop checking the items of an array
+            // over its maximum, so this is where a rule's second defect shows.
+            atBound = grow(growth, location.limit);
+            if (atBound === null) break;
+            recipe = {
+              recipeVersion: RECIPE_VERSION,
+              contract: name,
+              [RECIPE_SEED_KEY]: seed.document,
+              pointer,
+              bound: { constant: bound, keyword: location.keyword, value: location.limit },
+              growth,
+              targetSize,
+              sha256: documentSha256(doc),
+            };
+            content = serialize(recipe);
+          }
+
           const issues = parse(doc);
           const onlyThisBound =
             issues !== null &&
             issues.code === 'VALIDATION_ERROR' &&
             issues.fieldErrors.every((fe) => fe.path === pointer) &&
             issues.fieldErrors.some((fe) => fe.code === fieldCode);
-          if (!onlyThisBound) {
+          // A recipe's document must fail with exactly the bound's field error.
+          const recipeDefect = (): string | null => {
+            if (issues === null) return 'materialized document is accepted';
+            const extra = issues.fieldErrors.find(
+              (fe) => fe.path !== pointer || fe.code !== fieldCode,
+            );
+            if (extra !== undefined || issues.code !== 'VALIDATION_ERROR') {
+              return `extra defect at ${extra === undefined || extra.path === '' ? '(root)' : extra.path}`;
+            }
+            const atIssues = atBound === null ? null : parse(atBound);
+            if (atIssues === null) return null;
+            const first = atIssues.fieldErrors[0];
+            return `extra defect at ${first === undefined || first.path === '' ? '(root)' : first.path}`;
+          };
+          const defect = recipe === null ? null : recipeDefect();
+          if (recipe === null && !onlyThisBound) {
             const actual = issues === null ? 'accepted' : describeIssues(issues.fieldErrors);
             lines.push(
-              `GEN-BOUNDFIX ${name} ${bound} at ${pointer}: expected only ${fieldCode} there, got ${actual}`,
+              `GEN-BOUNDFIX ${tag} at ${pointer}: expected only ${fieldCode} there, got ${actual}`,
             );
+          } else if (defect !== null) {
+            lines.push(`GEN-RECIPE ${tag}: ${defect}`);
           } else {
             const expected: BoundFixtureExpected = {
               code: 'VALIDATION_ERROR',
@@ -314,11 +425,10 @@ export function generateBoundFixtures(options: BoundFixtureOptions = {}): Genera
             };
             const base = `${INVALID_FIXTURES_DIR}/${contractDirName(name)}/${BOUND_FIXTURE_PREFIX}${bound}`;
             files.push(
-              { path: `${base}.json`, content: serialize(doc) },
+              { path: recipe === null ? `${base}.json` : `${base}${RECIPE_SUFFIX}`, content },
               { path: `${base}.expected.json`, content: serialize(expected) },
             );
           }
-          produced = true;
           break;
         }
         if (produced) break;
@@ -329,6 +439,9 @@ export function generateBoundFixtures(options: BoundFixtureOptions = {}): Genera
     }
   }
 
-  if (lines.length > 0) throw new GenerationError('GEN-BOUNDFIX', lines);
+  if (lines.length > 0) {
+    const recipeOnly = lines.every((line) => line.startsWith('GEN-RECIPE '));
+    throw new GenerationError(recipeOnly ? 'GEN-RECIPE' : 'GEN-BOUNDFIX', lines);
+  }
   return files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }

@@ -1,0 +1,165 @@
+{
+  "vectors": [
+    {
+      "name": "pad-ascii",
+      "seed": {
+        "name": "ab",
+        "n": 1
+      },
+      "pointer": "/name",
+      "growth": {
+        "rule": "pad-ascii",
+        "params": {}
+      },
+      "targetSize": 6,
+      "canonical": "{\"n\":1,\"name\":\"abxxxx\"}",
+      "sha256": "02e4d32353ff85419d86225869e80f15aa5140687b34631b05b08633d7b9f5c8"
+    },
+    {
+      "name": "pad-ascii-code-points",
+      "seed": {
+        "a/b": {
+          "t": "é🚦"
+        }
+      },
+      "pointer": "/a~1b/t",
+      "growth": {
+        "rule": "pad-ascii",
+        "params": {}
+      },
+      "targetSize": 5,
+      "canonical": "{\"a/b\":{\"t\":\"é🚦xxx\"}}",
+      "sha256": "d03cc21c5d710d74bf0ccc46cf05239d7cf9a84e4b9c9c77710341211bb0a617"
+    },
+    {
+      "name": "repeat-last-item",
+      "seed": {
+        "items": [
+          {
+            "k": 0
+          },
+          {
+            "k": 1,
+            "v": [
+              true,
+              null,
+              "z"
+            ]
+          }
+        ]
+      },
+      "pointer": "/items",
+      "growth": {
+        "rule": "repeat-last-item",
+        "params": {}
+      },
+      "targetSize": 4,
+      "canonical": "{\"items\":[{\"k\":0},{\"k\":1,\"v\":[true,null,\"z\"]},{\"k\":1,\"v\":[true,null,\"z\"]},{\"k\":1,\"v\":[true,null,\"z\"]}]}",
+      "sha256": "4b576a12a5476891ad81f6085ef02eb9f4357c813d7e78f0a681a3beba71774a"
+    },
+    {
+      "name": "distinct-ids",
+      "seed": {
+        "ops": [
+          {
+            "opId": "op-a",
+            "x": 1
+          }
+        ]
+      },
+      "pointer": "/ops",
+      "growth": {
+        "rule": "distinct-ids",
+        "params": {
+          "idPointer": "/opId",
+          "prefix": "op-"
+        }
+      },
+      "targetSize": 12,
+      "canonical": "{\"ops\":[{\"opId\":\"op-a\",\"x\":1},{\"opId\":\"op-01\",\"x\":1},{\"opId\":\"op-02\",\"x\":1},{\"opId\":\"op-03\",\"x\":1},{\"opId\":\"op-04\",\"x\":1},{\"opId\":\"op-05\",\"x\":1},{\"opId\":\"op-06\",\"x\":1},{\"opId\":\"op-07\",\"x\":1},{\"opId\":\"op-08\",\"x\":1},{\"opId\":\"op-09\",\"x\":1},{\"opId\":\"op-10\",\"x\":1},{\"opId\":\"op-11\",\"x\":1}]}",
+      "sha256": "3b31ff2463845075242e00d45ae4fc9015a01254af21bdf7bd098bdb15064b10"
+    },
+    {
+      "name": "distinct-ids-whole-item",
+      "seed": {
+        "ids": [
+          "a"
+        ]
+      },
+      "pointer": "/ids",
+      "growth": {
+        "rule": "distinct-ids",
+        "params": {
+          "idPointer": "",
+          "prefix": "id-"
+        }
+      },
+      "targetSize": 3,
+      "canonical": "{\"ids\":[\"a\",\"id-1\",\"id-2\"]}",
+      "sha256": "34b94963c7224499c6dd9369dc165c4fae83b3a33331df0897918530865c4b83"
+    },
+    {
+      "name": "append-frames",
+      "seed": {
+        "vehicles": [
+          {
+            "vehicleId": "veh-1",
+            "frames": [
+              [
+                0,
+                -117.01,
+                32.52
+              ],
+              [
+                0.5,
+                -117,
+                32.53
+              ]
+            ]
+          }
+        ]
+      },
+      "pointer": "/vehicles/0/frames",
+      "growth": {
+        "rule": "append-frames",
+        "params": {
+          "stepSeconds": 0.1
+        }
+      },
+      "targetSize": 9,
+      "canonical": "{\"vehicles\":[{\"frames\":[[0,-117.01,32.52],[0.5,-117,32.53],[0.6,-117,32.53],[0.7,-117,32.53],[0.7999999999999999,-117,32.53],[0.8999999999999999,-117,32.53],[0.9999999999999999,-117,32.53],[1.0999999999999999,-117,32.53],[1.2,-117,32.53]],\"vehicleId\":\"veh-1\"}]}",
+      "sha256": "57f9bf98bf6a8be14b4bda52b3e1957931730724e13e30e753c734659ff66111"
+    },
+    {
+      "name": "append-frames-large",
+      "seed": {
+        "vehicles": [
+          {
+            "vehicleId": "veh-1",
+            "frames": [
+              [
+                0,
+                -117.01,
+                32.52
+              ],
+              [
+                0.5,
+                -117,
+                32.53
+              ]
+            ]
+          }
+        ]
+      },
+      "pointer": "/vehicles/0/frames",
+      "growth": {
+        "rule": "append-frames",
+        "params": {
+          "stepSeconds": 0.001
+        }
+      },
+      "targetSize": 200001,
+      "sha256": "7e2cd65a62ad8f6b7a32233123f12dae6b99b6848ece11800c492014073cda02"
+    }
+  ]
+}

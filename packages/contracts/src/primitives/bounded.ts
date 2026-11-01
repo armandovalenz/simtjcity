@@ -28,12 +28,35 @@ function boundMeta(max: BoundName): Record<string, string> {
   return { [BOUND_META_KEY]: max };
 }
 
+/** Fixed message of the well-formedness check; it never contains the input. */
+export const NOT_WELL_FORMED_MESSAGE = 'Text contains an unpaired surrogate.';
+
+/**
+ * The base of every Contract string (DC-24, 20.12): a Zod string whose first
+ * check rejects a string that is not a Well_Formed_String (an unpaired UTF-16
+ * surrogate). The refinement aborts, so the pinned Zod skips every later check
+ * on the value, including the length checks that run under a `when` guard, and
+ * the only issue is `INVALID_TYPE` at the field's path, as Pydantic reports
+ * only `string_unicode`. The issue uses the refinement params shape, so the
+ * adapter maps it without a special case.
+ *
+ * This is the one place in `src` that calls Zod's `string()` constructor; a
+ * source check enforces it. Add `.max()`, `.min()` and `.regex()` after it.
+ */
+export function contractString(): z.ZodString {
+  return z.string().refine((s) => s.isWellFormed(), {
+    abort: true,
+    params: { fieldCode: 'INVALID_TYPE' },
+    message: NOT_WELL_FORMED_MESSAGE,
+  });
+}
+
 /** A string of at most `BOUNDS[max]` characters, optionally with a minimum and a pattern. */
 export function boundedString(
   max: BoundName,
   opts: { min?: TypeFloor | BoundName; pattern?: RegExp } = {},
 ): z.ZodString {
-  let schema = z.string().max(BOUNDS[max]);
+  let schema = contractString().max(BOUNDS[max]);
   if (opts.min !== undefined) schema = schema.min(resolveMin(opts.min));
   if (opts.pattern !== undefined) schema = schema.regex(opts.pattern);
   return schema.meta(boundMeta(max));

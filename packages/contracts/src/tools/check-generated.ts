@@ -4,7 +4,8 @@
 //
 // Generated files fall in groups that are compared in order:
 //   1. `schema/` and `python/src/simtj_contracts/_generated/`
-//   2. generated fixtures (`fixtures/invalid/<contract>/bound-*.json`)
+//   2. generated fixtures (`fixtures/invalid/<contract>/bound-*.json`, which
+//      covers `bound-*.recipe.json` and `bound-*.expected.json`, DC-23)
 //   3. `fixtures/parity/` (added with the parity steps, task 16)
 // A difference in group 1 stops the comparison, because later groups are
 // derived from it.

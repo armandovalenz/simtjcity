@@ -1,0 +1,14 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/message"
+  ],
+  "fieldCodes": {
+    "/message": "TOO_LONG"
+  },
+  "criteria": [
+    "20.9",
+    "20.11"
+  ],
+  "refinements": []
+}

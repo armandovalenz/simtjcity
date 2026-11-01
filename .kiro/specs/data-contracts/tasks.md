@@ -280,7 +280,7 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - **Property 37: Routability counts cannot drop a trip (TypeScript)**
     - **Validates: Requirements 24.57**
 
-- [ ] 9. Scenario, patch set, version and reference checker (Requirements 3, 4, 7, 8, 25)
+- [x] 9. Scenario, patch set, version and reference checker (Requirements 3, 4, 7, 8, 25)
   - [x] 9.1 Add the operation and `PatchSet` Contracts with `operationTargetKey` and `mergeCandidateOperations`
     - `scenario/operations.ts`: the five operation schemas as a union on `type`, with `expectedEdgeRevision` in the Sha256 form and the signal and headway bounds.
     - `scenario/operation-target.ts`: `OPERATION_TARGET_KEY_SEPARATOR`, `operationTargetKey` (exhaustive `switch`, `TypeError` for an unknown type without the operation in the message) and `mergeCandidateOperations`, which returns the same objects in a new array. Python `operation_target.py` mirrors both and raises `ValueError` for an unknown type.
@@ -317,12 +317,12 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - **Property 43: Merging a candidate keeps every candidate operation and replaces only shared targets (TypeScript)**
     - **Validates: Requirements 25.3, 25.4, 25.6**
 
-  - [~] 9.9 Write property test for candidate merge (Python)
+  - [x] 9.9 Write property test for candidate merge (Python)
     - **Property 44: Merging a candidate keeps every candidate operation and replaces only shared targets (Python)**
     - **Validates: Requirements 25.4, 25.6**
     - Hypothesis, with the operation strategies from `tools/gen_parity.py`; assert identity of the returned model instances.
 
-  - [~] 9.10 Write property test for merge idempotence
+  - [x] 9.10 Write property test for merge idempotence
     - **Property 45: Merging is idempotent and an empty candidate changes nothing**
     - **Validates: Requirements 25.7**
 

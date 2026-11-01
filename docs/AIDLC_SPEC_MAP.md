@@ -133,7 +133,7 @@ Rulings (already applied where the spec was refreshed after the ruling):
 - **Names.** IoT authorizer `simtj-<env>-authorizer`; AgentCore runtimes `simtj_<env>_planning` / `simtj_<env>_evaluation`; request IDs `req-`.
 - **Realtime host.** `features/realtime` exports `createRealtimeController` returning `{ start(target?), stop() }` and the `RunStateSnapshot` schema for `realtime.runState`.
 
-Still to amend:
+Applied on 2026-10-31 to infrastructure-security (A-48), data-contracts, 2d-editor (10.10–10.12) and web-shell-auth (A-27). Kept for reference:
 
 | Spec | Change |
 |---|---|

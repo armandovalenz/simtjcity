@@ -291,29 +291,29 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - Apply the contract-family checklist. `ScenarioVersion` with the `CreatedBy` union, `status: "READY"` (DC-6), optional `demandSwitch`, RF-04 and RF-24. `checkVersionMatchesPatchSet` in TS and Python (`helpers.py`), network mismatch first, then count mismatch.
     - _Requirements: 1.1, 1.8, 4.1, 4.2, 4.3, 4.4, 4.9, 4.10, 9.7, 19.2, 24.32_
 
-  - [-] 9.3 Implement the Reference_Checker in both languages
+  - [x] 9.3 Implement the Reference_Checker in both languages
     - `network/reference-checker.ts` `checkPatchSetReferences` and Python `reference_checker.py` `check_patch_set_references`, with the field order of the design and JSON Pointer `path` on each `UNKNOWN_REFERENCE`.
     - _Requirements: 3.1, 3.3, 3.4, 3.5_
 
-  - [~] 9.4 Write unit tests for the scenario helpers in both languages
+  - [x] 9.4 Write unit tests for the scenario helpers in both languages
     - Happy path and documented error code for `checkPatchSetReferences` and `checkVersionMatchesPatchSet`.
     - Merge examples: a merged result of 201 operations fails `PatchSet` parsing with `TOO_MANY_ITEMS` at `/operations`, and a source and candidate operation sharing an `opId` on different targets fails with `DUPLICATE` at `/operations/{j}/opId`.
     - `operation-target.ts` and `operation_target.py` import no I/O, clock or environment module.
     - _Requirements: 3.3, 3.4, 4.9, 4.10, 25.4, 25.5_
 
-  - [~] 9.5 Write property test for the Reference_Checker
+  - [x] 9.5 Write property test for the Reference_Checker
     - **Property 9: The Reference_Checker reports exactly the unresolved targets**
     - **Validates: Requirements 3.3, 3.4, 3.5**
 
-  - [~] 9.6 Write property test for version and patch set consistency
+  - [x] 9.6 Write property test for version and patch set consistency
     - **Property 14: Version and patch set consistency**
     - **Validates: Requirements 4.9, 4.10**
 
-  - [~] 9.7 Write property test for operation target keys
+  - [x] 9.7 Write property test for operation target keys
     - **Property 42: Operation target keys identify the target and nothing else**
     - **Validates: Requirements 25.1**
 
-  - [~] 9.8 Write property test for candidate merge (TypeScript)
+  - [x] 9.8 Write property test for candidate merge (TypeScript)
     - **Property 43: Merging a candidate keeps every candidate operation and replaces only shared targets (TypeScript)**
     - **Validates: Requirements 25.3, 25.4, 25.6**
 

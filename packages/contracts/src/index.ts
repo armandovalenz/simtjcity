@@ -13,6 +13,10 @@ export * from './demand/vehicle-class.js';
 
 export * from './errors/codes.js';
 export * from './errors/envelope.js';
+export * from './errors/adapter.js';
+
+export * from './registry.js';
+export { parseContract, type ContractOf, type ParseResult } from './validate.js';
 
 export * from './primitives/bounded.js';
 export * from './primitives/checksum.js';

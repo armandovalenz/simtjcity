@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { ContractValidationError } from '../errors/adapter.js';
 import { Sha256ChecksumSchema } from './checksum.js';
 import { UtcTimestampSchema, utcTimestampToEpochMillis } from './time.js';
 
@@ -45,7 +46,9 @@ describe('utcTimestampToEpochMillis shared table', () => {
 describe('time.ts purity', () => {
   it('uses no Date, clock or environment module', () => {
     const imports = [...TIME_SOURCE.matchAll(/from\s+['"]([^'"]+)['"]/g)].map((m) => m[1]);
-    expect(imports).toEqual(['zod']);
+    // The adapter is pure (no I/O, clock or environment); it builds the
+    // ContractValidationError issues.
+    expect(imports).toEqual(['zod', '../errors/adapter.js']);
     for (const banned of [/\bDate\b/, /\bperformance\b/, /\bprocess\b/, /\bIntl\b/]) {
       // Comments may mention Date; check code lines only.
       const code = TIME_SOURCE.split('\n')
@@ -88,8 +91,17 @@ describe('UtcTimestamp', () => {
     );
   });
 
-  it('throws on a malformed string without echoing it', () => {
+  it('throws ContractValidationError on a malformed string without echoing it', () => {
     expect(() => utcTimestampToEpochMillis('secret-2026')).toThrow(/^invalid UtcTimestamp$/);
+    try {
+      utcTimestampToEpochMillis('secret-2026');
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(ContractValidationError);
+      const { issues } = error as ContractValidationError;
+      expect(issues.fieldErrors.map((fe) => [fe.path, fe.code])).toEqual([['', 'INVALID_FORMAT']]);
+      expect(JSON.stringify(issues)).not.toContain('secret');
+    }
   });
 });
 

@@ -1,19 +1,16 @@
 import ast
-import json
 from pathlib import Path
 
 import pytest
 
 from simtj_contracts import helpers
 from simtj_contracts.helpers import utc_timestamp_to_epoch_millis
-from simtj_contracts.validation import ContractValidationError
+from simtj_contracts.validation import ContractValidationError, load_json
 
 # Shared with src/primitives/time.test.ts so both languages assert the same numbers
 # (Requirements 1.7, 26.10; design DC-17, R-07).
 _FIXTURE = Path(__file__).parents[3] / "fixtures" / "utc-timestamp-epoch-millis.json"
-# Test-only read of an integer-and-string table, not a contract parse; load_json
-# (task 3.x) does not exist yet and R-11 number semantics do not apply here.
-_EPOCH_CASES = json.loads(_FIXTURE.read_text(encoding="utf-8"))["cases"]  # noqa: TID251
+_EPOCH_CASES = load_json(_FIXTURE.read_bytes())["cases"]
 
 
 def test_shared_table_covers_required_values() -> None:

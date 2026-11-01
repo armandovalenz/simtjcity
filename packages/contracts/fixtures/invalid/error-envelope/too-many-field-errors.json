@@ -1,0 +1,263 @@
+{
+  "code": "VALIDATION_ERROR",
+  "message": "The request failed validation.",
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "retryable": false,
+  "fieldErrors": [
+    {
+      "path": "/items/0",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/1",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/2",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/3",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/4",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/5",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/6",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/7",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/8",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/9",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/10",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/11",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/12",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/13",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/14",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/15",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/16",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/17",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/18",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/19",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/20",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/21",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/22",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/23",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/24",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/25",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/26",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/27",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/28",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/29",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/30",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/31",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/32",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/33",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/34",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/35",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/36",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/37",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/38",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/39",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/40",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/41",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/42",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/43",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/44",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/45",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/46",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/47",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/48",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/49",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/items/50",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ContractValidationError } from '../errors/adapter.js';
 import {
   CandidateIdSchema,
   compareVersionIds,
@@ -65,8 +66,8 @@ describe('ID formats', () => {
     expect(compareVersionIds('v000002', 'v000010')).toBeLessThan(0);
     expect(compareVersionIds('v000010', 'v000010')).toBe(0);
     expect(compareVersionIds('v100000', 'v099999')).toBeGreaterThan(0);
-    expect(() => scenarioVersionSortKey('v000000')).toThrow(RangeError);
-    expect(() => compareVersionIds('v000000', 'v000001')).toThrow(RangeError);
+    expect(() => scenarioVersionSortKey('v000000')).toThrow(ContractValidationError);
+    expect(() => compareVersionIds('v000000', 'v000001')).toThrow(ContractValidationError);
     expect(['v000010', 'v000001', 'v000002'].sort(compareVersionIds)).toEqual([
       'v000001',
       'v000002',

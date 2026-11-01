@@ -5,6 +5,7 @@
 // pattern accepts, including calendar-invalid dates such as 30 February (R-07).
 
 import { z } from 'zod';
+import { ContractValidationError, toContractIssues } from '../errors/adapter.js';
 
 /** ISO 8601 UTC with a `Z` suffix and second or millisecond precision. */
 export const UTC_TIMESTAMP_PATTERN =
@@ -61,12 +62,13 @@ export function epochMillisOfValidTimestamp(ts: string): number {
 }
 
 /**
- * Epoch milliseconds of a UtcTimestamp. Throws for a malformed string; the
- * value is never included in the message.
+ * Epoch milliseconds of a UtcTimestamp. Throws `ContractValidationError` for a
+ * malformed string; the value is never included in the message or the issues.
  */
 export function utcTimestampToEpochMillis(ts: UtcTimestamp): number {
-  if (!UtcTimestampSchema.safeParse(ts).success) {
-    throw new RangeError('invalid UtcTimestamp');
+  const parsed = UtcTimestampSchema.safeParse(ts, { reportInput: true });
+  if (!parsed.success) {
+    throw new ContractValidationError('invalid UtcTimestamp', toContractIssues(parsed.error));
   }
   return epochMillisOfValidTimestamp(ts);
 }

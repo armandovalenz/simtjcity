@@ -1,4 +1,5 @@
-// "@simtj/contracts/testing": fast-check arbitraries per Contract. fast-check is a
-// peer dependency of this subpath only. Arbitraries are added with each contract family.
+// "@simtj/contracts/testing": fast-check arbitraries per Contract and the path of
+// the committed Fixture_Suite. fast-check is a peer dependency of this subpath
+// only. Arbitraries are added with each contract family.
 
-export {};
+export { CONTRACT_FIXTURES_DIR } from '../fixtures-path.js';

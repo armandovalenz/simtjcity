@@ -9,7 +9,7 @@ pattern allows but the calendar does not (R-07).
 
 import re
 
-from simtj_contracts.validation import ContractIssues, ContractValidationError, FieldIssue
+from simtj_contracts.validation import ContractIssues, ContractValidationError, field_issue
 
 # Same pattern as TS UTC_TIMESTAMP_PATTERN; applied with fullmatch, because Python ``$``
 # also matches before a trailing newline.
@@ -55,13 +55,9 @@ def utc_timestamp_to_epoch_millis(ts: str) -> int:
     never included in the message.
     """
     if not isinstance(ts, str):
-        issue = FieldIssue(path="", code="INVALID_TYPE", message="Expected a string.")
+        issue = field_issue("", "INVALID_TYPE")
     elif _UTC_TIMESTAMP_PATTERN.fullmatch(ts) is None:
-        issue = FieldIssue(
-            path="",
-            code="INVALID_FORMAT",
-            message="Expected an ISO 8601 UTC timestamp with a Z suffix.",
-        )
+        issue = field_issue("", "INVALID_FORMAT")
     else:
         return _epoch_millis_of_valid_timestamp(ts)
     raise ContractValidationError(

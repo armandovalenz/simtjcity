@@ -1,0 +1,18 @@
+{
+  "code": "VALIDATION_ERROR",
+  "message": "The request failed validation.",
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "retryable": false,
+  "fieldErrors": [
+    {
+      "path": "/name",
+      "code": "REQUIRED",
+      "message": "This field is required."
+    },
+    {
+      "path": "/operations/0/type",
+      "code": "INVALID_ENUM",
+      "message": "This value is not one of the allowed values."
+    }
+  ]
+}

@@ -80,24 +80,24 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - `time.ts` and `helpers.py` import no clock or environment module.
     - _Requirements: 1.7, 18.3, 19.2, 19.7, 26.10_
 
-- [ ] 3. Validation adapter, error envelope and fixture runners
+- [x] 3. Validation adapter, error envelope and fixture runners
   - [x] 3.1 Implement `errors/codes.ts` and `errors/envelope.ts`
     - `ERROR_CODES` with all 43 codes, `ERROR_CODE_TABLE` with the HTTP status and `retryable` of each row of the design table, `FIELD_ERROR_CODES` (15 codes, all `retryable: false`), `SCHEMA_ISSUE_CODES`.
     - `FieldErrorSchema` and `ErrorEnvelopeSchema` (strict; `message` and `fieldErrors` bounded; `fieldErrors[].code` accepts `ERROR_CODES ∪ FIELD_ERROR_CODES ∪ SCHEMA_ISSUE_CODES`) with RF-15.
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.7, 6.8, 6.9, 6.10, 24.45, 24.46, 24.47_
 
-  - [~] 3.2 Implement the TypeScript adapter, registry and `parseContract`
+  - [x] 3.2 Implement the TypeScript adapter, registry and `parseContract`
     - `errors/adapter.ts`: `toContractIssues` implementing the path-normalization table (unrecognized keys, missing keys, discriminator failures, `~0`/`~1` escaping), the `FIELD_CODE_RULES` table (`OD_BUS_NOT_ALLOWED`, `TOO_MANY_ZONES`, schema issue codes), `reportInput: true`, and the `INVARIANT_VIOLATED` fallback. `toErrorEnvelope` sets `retryable` from the table. Field error messages come from fixed templates and never contain the rejected input.
     - `registry.ts` (`CONTRACTS`: name → schema, kind, current version) and `validate.ts` (`parseContract`). A well-formed but unreadable `schemaVersion` returns only `UNSUPPORTED_SCHEMA_VERSION` at `/schemaVersion`; a malformed one returns `VALIDATION_ERROR`. Refinement `topCode` (for example `CONFLICTING_OPERATIONS`) becomes the top-level code.
     - Register `ErrorEnvelope` as the first Contract and export everything from `src/index.ts`.
     - _Requirements: 1.3, 1.4, 6.6, 18.4_
 
-  - [~] 3.3 Implement the Python adapter in `validation.py`
+  - [x] 3.3 Implement the Python adapter in `validation.py`
     - `load_json` with JS number semantics (integral literal below 2^53 becomes `int`), `parse_contract`, `to_wire` (`by_alias`, `exclude_unset`, `mode="json"`), `to_contract_issues` with the same normalization table (including removal of the discriminator tag segment from Pydantic `loc`), `to_error_envelope`, `ContractValidationError`, and `ParseResult`.
     - `refinements.py` skeleton holding RF-15, and the `models.py` public-subclass pattern that raises one `ValidationError.from_exception_data` with every issue. Override `model_validate_json` on public models to route through `load_json` (R-11).
     - _Requirements: 1.5, 1.6, 6.6, 16.4, 16.5_
 
-  - [~] 3.4 Implement the fixture runners and exported fixture paths
+  - [x] 3.4 Implement the fixture runners and exported fixture paths
     - `CONTRACT_FIXTURES_DIR` (TS, from `import.meta.url`) and `FIXTURES_DIR` (Python).
     - `src/fixtures.test.ts` and `python/src/simtj_contracts/test_fixtures.py`, both parameterized over a directory listing of `valid/<contract>/<version|unversioned>/` and `invalid/<contract>/`. Valid fixtures must parse; invalid fixtures must fail with the expected `code`, the expected path set (compared as sets) and any `fieldCodes`. Retained versions under `valid/<contract>/<version>/` are read by the current reader.
     - `ErrorEnvelope` fixtures: valid envelopes including `project-has-active-runs.json` and `project-deletion-failed.json`; invalid envelopes with `stack`, `cause`, `exception`, a `retryable` mismatch for each of the two deletion codes, an over-long `message` and too many `fieldErrors`.

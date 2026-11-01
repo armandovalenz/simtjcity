@@ -1,16 +1,66 @@
-"""Validation adapter (design "Validation adapter").
+"""Validation adapter, Python side (design "Validation adapter").
 
-Task 2.4 adds only ``ContractValidationError`` and the issue shape it carries; ``load_json``,
-``parse_contract``, ``to_wire`` and the issue normalization land with task 3.3. This is the
-one module of ``simtj_contracts`` allowed to call ``json.loads`` (data-contracts R-11).
+Mirrors ``src/errors/adapter.ts`` and ``src/validate.ts``: native Pydantic errors become
+``ContractIssues`` with one top-level code and RFC 6901 ``fieldErrors`` sorted by path, then
+code, so both languages report the same top-level code and the same set of paths (6.6).
+
+Field error messages come from fixed templates per field code and never contain the
+rejected input.
+
+This is the one module of ``simtj_contracts`` allowed to call ``json.loads`` (R-11). Every
+other module parses JSON through ``load_json``. It imports no other ``simtj_contracts``
+module at load time, so any module can import it without a cycle.
 """
 
+import json
+import re
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Final
+
+from pydantic import BaseModel, ValidationError
+
+from simtj_contracts._constants_mirror import (
+    ERROR_CODE_TABLE,
+    ERROR_CODES,
+    FIELD_CODE_RULES,
+    FIELD_ERROR_ENTRY_CODES,
+    FIELD_ERROR_MESSAGES,
+    GENERIC_FIELD_MESSAGE,
+    GENERIC_TOP_LEVEL_MESSAGE,
+    MAX_FIELD_ERRORS,
+    MAX_JSON_POINTER_LENGTH,
+    MAX_MESSAGE_LENGTH,
+    TOP_LEVEL_MESSAGES,
+)
+
+if TYPE_CHECKING:
+    from simtj_contracts._base import ContractModel
+
+# Pydantic error type of a refinement (RF-nn) issue raised by a public model in
+# ``models.py``. Its ``ctx`` carries ``field_code`` and optional ``top_code``; ``loc`` is the
+# issue path, which Pydantic prefixes with the enclosing location for nested models.
+REFINEMENT_ERROR_TYPE: Final = "contract_refinement"
+
+# Same as TS SEMVER_PATTERN (src/primitives/schema-version.ts); used with fullmatch.
+_SEMVER_PATTERN = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
+
+_FIELD_ERROR_ENTRY_CODE_SET: Final = frozenset(FIELD_ERROR_ENTRY_CODES)
+_ERROR_CODE_SET: Final = frozenset(ERROR_CODES)
+
+
+# ---------------------------------------------------------------------------
+# Issue shapes
+# ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True, slots=True)
 class FieldIssue:
-    """One ``fieldErrors[]`` entry: an RFC 6901 JSON Pointer, a field code and a message."""
+    """One ``fieldErrors[]`` entry: an RFC 6901 JSON Pointer, a field code and a message.
+
+    This is the adapter's own value type. The ``FieldError`` Contract model is generated
+    from the schema (task 4.3); ``to_error_envelope`` emits the wire form of this entry.
+    """
 
     path: str
     code: str
@@ -25,6 +75,15 @@ class ContractIssues:
     field_errors: tuple[FieldIssue, ...]
 
 
+@dataclass(frozen=True, slots=True)
+class ParseResult[T]:
+    """Result of ``parse_contract``: ``ok`` with ``value``, or not ``ok`` with ``issues``."""
+
+    ok: bool
+    value: T | None = None
+    issues: ContractIssues | None = None
+
+
 class ContractValidationError(ValueError):
     """Raised by helpers that validate their argument; carries ``issues`` (design table).
 
@@ -36,3 +95,413 @@ class ContractValidationError(ValueError):
     def __init__(self, issues: ContractIssues, message: str = "contract validation failed"):
         super().__init__(message)
         self.issues = issues
+
+
+def field_error_message(code: str) -> str:
+    """The fixed ``fieldErrors[].message`` template of a field code."""
+    return FIELD_ERROR_MESSAGES.get(code, GENERIC_FIELD_MESSAGE)
+
+
+def field_issue(path: str, code: str) -> FieldIssue:
+    """A ``FieldIssue`` whose message is the fixed template of ``code``."""
+    return FieldIssue(path=path, code=code, message=field_error_message(code))
+
+
+# ---------------------------------------------------------------------------
+# load_json: JS number semantics (R-11)
+# ---------------------------------------------------------------------------
+
+_MAX_EXACT_INT: Final = 2**53
+# Longer integer literals are at least 10^20 > 2^53 and become floats without calling int(),
+# which also keeps Python's int-from-string digit limit out of reach.
+_MAX_INT_LITERAL_DIGITS: Final = 20
+
+
+def _parse_int(literal: str) -> int | float:
+    if len(literal.lstrip("-")) > _MAX_INT_LITERAL_DIGITS:
+        return float(literal)
+    value = int(literal)
+    return value if -_MAX_EXACT_INT < value < _MAX_EXACT_INT else float(literal)
+
+
+def _parse_float(literal: str) -> int | float:
+    value = float(literal)
+    if value.is_integer() and -_MAX_EXACT_INT < value < _MAX_EXACT_INT:
+        return int(value)
+    return value
+
+
+def _reject_constant(_literal: str) -> Any:
+    # NaN, Infinity and -Infinity are not JSON; JSON.parse rejects them.
+    raise ValueError("non-standard JSON constant")
+
+
+def load_json(raw: bytes | bytearray | str) -> Any:
+    """Parses JSON as ``JSON.parse`` would see the numbers (design "JS number semantics").
+
+    An integral number literal below 2^53 in magnitude, written with or without a fraction
+    or exponent (``35``, ``35.0``, ``3.5e1``), becomes an ``int``. Every other number becomes
+    a ``float``. ``NaN`` and ``Infinity`` are rejected. Bytes must be UTF-8.
+
+    Raises ``ContractValidationError`` (``VALIDATION_ERROR``, ``INVALID_FORMAT`` at ``""``)
+    for anything that is not JSON. The input is never included in the error.
+    """
+    try:
+        text = raw.decode("utf-8") if isinstance(raw, bytes | bytearray) else raw
+        if not isinstance(text, str):
+            raise TypeError("expected str or bytes")
+        return json.loads(
+            text,
+            parse_int=_parse_int,
+            parse_float=_parse_float,
+            parse_constant=_reject_constant,
+        )
+    except (ValueError, TypeError, RecursionError):
+        pass
+    raise ContractValidationError(
+        ContractIssues(code="VALIDATION_ERROR", field_errors=(field_issue("", "INVALID_FORMAT"),)),
+        "invalid JSON",
+    )
+
+
+# ---------------------------------------------------------------------------
+# to_wire
+# ---------------------------------------------------------------------------
+
+
+def to_wire(model: BaseModel) -> dict[str, Any]:
+    """Wire form of a model: Wire_Names only, optional fields absent on input omitted (1.6)."""
+    return model.model_dump(by_alias=True, exclude_unset=True, mode="json")
+
+
+# ---------------------------------------------------------------------------
+# JSON Pointer (RFC 6901)
+# ---------------------------------------------------------------------------
+
+
+def escape_reference_token(segment: str | int) -> str:
+    """Escapes one reference token: ``~`` becomes ``~0``, then ``/`` becomes ``~1``."""
+    return str(segment).replace("~", "~0").replace("/", "~1")
+
+
+def to_json_pointer(path: Sequence[str | int]) -> str:
+    """The JSON Pointer of a path; the empty path is the empty pointer."""
+    return "".join(f"/{escape_reference_token(segment)}" for segment in path)
+
+
+# ---------------------------------------------------------------------------
+# Native error mapping
+# ---------------------------------------------------------------------------
+
+# Pydantic error type -> schema issue code. Types not listed fall back to
+# INVARIANT_VIOLATED; task 4.4 asserts the list covers every type the pinned version emits.
+_ERROR_TYPE_CODES: Final[Mapping[str, str]] = {
+    "missing": "REQUIRED",
+    "extra_forbidden": "UNDECLARED_PROPERTY",
+    "literal_error": "INVALID_ENUM",
+    "enum": "INVALID_ENUM",
+    "union_tag_invalid": "INVALID_ENUM",
+    "union_tag_not_found": "INVALID_ENUM",
+    "string_pattern_mismatch": "INVALID_FORMAT",
+    "json_invalid": "INVALID_FORMAT",
+    "string_too_long": "TOO_LONG",
+    "string_too_short": "TOO_SHORT",
+    "too_long": "TOO_MANY_ITEMS",
+    "too_short": "TOO_FEW_ITEMS",
+    "greater_than": "OUT_OF_RANGE",
+    "greater_than_equal": "OUT_OF_RANGE",
+    "less_than": "OUT_OF_RANGE",
+    "less_than_equal": "OUT_OF_RANGE",
+    "multiple_of": "OUT_OF_RANGE",
+    # Zod reports a non-finite number as invalid_type.
+    "finite_number": "INVALID_TYPE",
+    **{
+        error_type: "INVALID_TYPE"
+        for error_type in (
+            "string_type",
+            "string_unicode",
+            "int_type",
+            "int_from_float",
+            "int_parsing",
+            "float_type",
+            "float_parsing",
+            "bool_type",
+            "bool_parsing",
+            "list_type",
+            "tuple_type",
+            "set_type",
+            "frozen_set_type",
+            "dict_type",
+            "mapping_type",
+            "iterable_type",
+            "model_type",
+            "model_attributes_type",
+            "dataclass_type",
+            "none_required",
+            "is_instance_of",
+            "json_type",
+        )
+    },
+}
+
+_UNION_TAG_TYPES: Final = frozenset({"union_tag_invalid", "union_tag_not_found"})
+_ABSENT: Final = object()
+
+
+@dataclass(frozen=True, slots=True)
+class _MappedIssue:
+    path: tuple[str | int, ...]
+    code: str
+    input: Any
+    top_code: str | None = None
+    unsupported_version: bool = False
+
+
+def _normalize_loc(loc: Sequence[str | int], data: Any, error_type: str) -> tuple[str | int, ...]:
+    """Removes union member tags from a Pydantic ``loc`` by walking the validated input.
+
+    Pydantic inserts a segment for the union member it tried: the discriminator value
+    (``('operations', 0, 'SET_SIGNAL_PHASE', 'durationSeconds')``), a type label (``'str'``)
+    or a model name. Such a segment is not a key of the input at that point, so it is
+    dropped. The last segment of a ``missing`` error is the missing key and is kept.
+    """
+    out: list[str | int] = []
+    node: Any = data
+    last = len(loc) - 1
+    for index, segment in enumerate(loc):
+        if node is _ABSENT:
+            out.append(segment)
+        elif isinstance(segment, int):
+            out.append(segment)
+            in_range = isinstance(node, list | tuple) and 0 <= segment < len(node)
+            node = node[segment] if in_range else _ABSENT
+        elif isinstance(node, Mapping) and segment in node:
+            out.append(segment)
+            node = node[segment]
+        elif index == last and error_type == "missing" and isinstance(node, Mapping):
+            out.append(segment)
+        # Otherwise: a union member tag, which is not part of the document path.
+    return tuple(out)
+
+
+def _discriminator_of(ctx: Mapping[str, Any] | None) -> str:
+    # Pydantic renders the discriminator as a quoted repr, for example "'type'".
+    raw = (ctx or {}).get("discriminator")
+    if isinstance(raw, str) and len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in "'\"":
+        return raw[1:-1]
+    return "type"
+
+
+def _map_error(error: Mapping[str, Any], data: Any) -> _MappedIssue:
+    error_type: str = error["type"]
+    ctx: Mapping[str, Any] | None = error.get("ctx")
+    value = error.get("input")
+    path = _normalize_loc(error["loc"], data, error_type)
+
+    if error_type == REFINEMENT_ERROR_TYPE:
+        field_code = (ctx or {}).get("field_code")
+        top_code = (ctx or {}).get("top_code")
+        return _MappedIssue(
+            path=path,
+            code=field_code if field_code in _FIELD_ERROR_ENTRY_CODE_SET else "INVARIANT_VIOLATED",
+            input=None,
+            top_code=top_code if top_code in _ERROR_CODE_SET else None,
+        )
+    if error_type in _UNION_TAG_TYPES:
+        # Unknown or missing discriminator: report at `<element>/type` (4.7).
+        discriminator = _discriminator_of(ctx)
+        if not path or path[-1] != discriminator:
+            path = (*path, discriminator)
+        return _MappedIssue(path=path, code="INVALID_ENUM", input=value)
+    code = _ERROR_TYPE_CODES.get(error_type, "INVARIANT_VIOLATED")
+    unsupported = (
+        error_type == "string_pattern_mismatch"
+        and path == ("schemaVersion",)
+        and isinstance(value, str)
+        and _SEMVER_PATTERN.fullmatch(value) is not None
+    )
+    return _MappedIssue(path=path, code=code, input=value, unsupported_version=unsupported)
+
+
+def _rule_matches(
+    rule: Mapping[str, str], issue: _MappedIssue, pointer: str, contract: str | None
+) -> bool:
+    if rule["schemaIssueCode"] != issue.code:
+        return False
+    if "contract" in rule and rule["contract"] != contract:
+        return False
+    if "pointer" in rule and rule["pointer"] != pointer:
+        return False
+    if "pointerSuffix" in rule and not pointer.endswith(rule["pointerSuffix"]):
+        return False
+    if "input" in rule and not (isinstance(issue.input, str) and issue.input == rule["input"]):
+        return False
+    return True
+
+
+def _apply_field_code_rules(issue: _MappedIssue, pointer: str, contract: str | None) -> str:
+    for rule in FIELD_CODE_RULES:
+        if _rule_matches(rule, issue, pointer, contract):
+            return rule["fieldCode"]
+    return issue.code
+
+
+def _utf16_key(text: str) -> bytes:
+    """Sort key that orders strings by UTF-16 code units, as JavaScript `<` does."""
+    return text.encode("utf-16-be", "surrogatepass")
+
+
+def to_contract_issues(
+    error: ValidationError, data: Any, *, contract: str | None = None
+) -> ContractIssues:
+    """Normalizes a Pydantic ``ValidationError`` to ``ContractIssues`` (design table).
+
+    ``data`` is the input that was validated; the adapter walks it to remove union member
+    tags from ``loc``. ``contract`` is the registered name, for rules scoped to one contract
+    (``TOO_MANY_ZONES``).
+
+    Top-level code: ``UNSUPPORTED_SCHEMA_VERSION`` (alone, at ``/schemaVersion``) when a
+    well-formed ``schemaVersion`` fails the reader pattern; otherwise the first refinement
+    ``top_code`` in sorted order; otherwise ``VALIDATION_ERROR``.
+    """
+    mapped = [_map_error(e, data) for e in error.errors(include_url=False)]
+
+    if any(m.unsupported_version for m in mapped):
+        # Unknown fields are expected from an unknown version, so every other field error
+        # is suppressed (18.4).
+        return ContractIssues(
+            code="UNSUPPORTED_SCHEMA_VERSION",
+            field_errors=(field_issue("/schemaVersion", "UNSUPPORTED_SCHEMA_VERSION"),),
+        )
+
+    entries: list[tuple[str, str, str | None]] = []
+    for issue in mapped:
+        pointer = to_json_pointer(issue.path)
+        entries.append((pointer, _apply_field_code_rules(issue, pointer, contract), issue.top_code))
+    entries.sort(key=lambda e: (_utf16_key(e[0]), _utf16_key(e[1])))
+
+    seen: set[tuple[str, str]] = set()
+    field_errors: list[FieldIssue] = []
+    top_code: str | None = None
+    for pointer, code, entry_top_code in entries:
+        if top_code is None:
+            top_code = entry_top_code
+        if (pointer, code) in seen:
+            continue
+        seen.add((pointer, code))
+        field_errors.append(field_issue(pointer, code))
+    return ContractIssues(code=top_code or "VALIDATION_ERROR", field_errors=tuple(field_errors))
+
+
+# ---------------------------------------------------------------------------
+# parse_contract
+# ---------------------------------------------------------------------------
+
+
+def parse_model[M: BaseModel](
+    model: type[M], data: Any, *, contract: str | None = None
+) -> ParseResult[M]:
+    """Validates ``data`` against ``model``; never raises for bad input.
+
+    ``parse_contract`` calls this with the registered public model. It is public so a
+    caller holding a model class gets the same normalized result.
+    """
+    try:
+        return ParseResult(ok=True, value=model.model_validate(data))
+    except ValidationError as error:
+        return ParseResult(ok=False, issues=to_contract_issues(error, data, contract=contract))
+
+
+def parse_contract(name: str, data: Any) -> "ParseResult[ContractModel]":
+    """Validates ``data`` (already parsed with ``load_json``) against the Contract ``name``.
+
+    Raises ``TypeError("unknown contract")`` for a name that is not registered, as TS
+    ``parseContract`` does.
+    """
+    # Imported here: models.py imports this module.
+    from simtj_contracts.models import CONTRACT_MODELS
+
+    model = CONTRACT_MODELS.get(name)
+    if model is None:
+        raise TypeError("unknown contract")
+    return parse_model(model, data, contract=name)
+
+
+# ---------------------------------------------------------------------------
+# ErrorEnvelope
+# ---------------------------------------------------------------------------
+
+
+def _utf16_length(text: str) -> int:
+    return sum(2 if ord(ch) > 0xFFFF else 1 for ch in text)
+
+
+def _truncate(text: str, max_units: int) -> str:
+    """Cuts to at most ``max_units`` UTF-16 units without splitting a character (TS parity)."""
+    units = 0
+    for index, ch in enumerate(text):
+        units += 2 if ord(ch) > 0xFFFF else 1
+        if units > max_units:
+            return text[:index]
+    return text
+
+
+def _clamp_pointer(pointer: str) -> str:
+    """Longest prefix of whole reference tokens that fits ``MAX_JSON_POINTER_LENGTH``."""
+    if _utf16_length(pointer) <= MAX_JSON_POINTER_LENGTH:
+        return pointer
+    result = ""
+    for token in pointer.split("/")[1:]:
+        candidate = f"{result}/{token}"
+        if _utf16_length(candidate) > MAX_JSON_POINTER_LENGTH:
+            break
+        result = candidate
+    return result
+
+
+def to_error_envelope(
+    issues: ContractIssues, correlation_id: str, message: str | None = None
+) -> dict[str, Any]:
+    """Wire form of an ``ErrorEnvelope`` for ``issues``; mirrors TS ``toErrorEnvelope``.
+
+    ``retryable`` comes from the error code table, so a handler cannot set it wrongly (6.3).
+    Field errors are capped at ``MAX_FIELD_ERRORS`` and the message and pointers are kept
+    within their bounds, so the result satisfies the ``ErrorEnvelope`` Contract.
+
+    Returns the wire ``dict`` until the generated ``ErrorEnvelope`` model exists (task 4.3),
+    which then validates this dict and becomes the return type.
+    """
+    field_errors = [
+        {"path": _clamp_pointer(fe.path), "code": fe.code, "message": fe.message}
+        for fe in issues.field_errors[:MAX_FIELD_ERRORS]
+    ]
+    if message is None:
+        message = TOP_LEVEL_MESSAGES.get(issues.code, GENERIC_TOP_LEVEL_MESSAGE)
+    envelope: dict[str, Any] = {
+        "code": issues.code,
+        "message": _truncate(message, MAX_MESSAGE_LENGTH),
+        "correlationId": correlation_id,
+        "retryable": ERROR_CODE_TABLE[issues.code]["retryable"],
+    }
+    if field_errors:
+        envelope["fieldErrors"] = field_errors
+    return envelope
+
+
+__all__: Sequence[str] = (
+    "REFINEMENT_ERROR_TYPE",
+    "ContractIssues",
+    "ContractValidationError",
+    "FieldIssue",
+    "ParseResult",
+    "escape_reference_token",
+    "field_error_message",
+    "field_issue",
+    "load_json",
+    "parse_contract",
+    "parse_model",
+    "to_contract_issues",
+    "to_error_envelope",
+    "to_json_pointer",
+    "to_wire",
+)

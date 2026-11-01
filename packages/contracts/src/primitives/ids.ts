@@ -9,6 +9,7 @@ import {
   MAX_SUMO_ID_LENGTH,
   MIN_IDEMPOTENCY_KEY_LENGTH,
 } from '../constants/bounds.js';
+import { ContractValidationError, toContractIssues } from '../errors/adapter.js';
 import { boundedString } from './bounded.js';
 import { addRefinementIssue } from './refinement.js';
 
@@ -100,8 +101,9 @@ export const IdempotencyKeySchema = boundedString('MAX_IDEMPOTENCY_KEY_LENGTH', 
 });
 
 function assertVersionId(versionId: string): void {
-  if (!VersionIdSchema.safeParse(versionId).success) {
-    throw new RangeError('invalid versionId');
+  const parsed = VersionIdSchema.safeParse(versionId, { reportInput: true });
+  if (!parsed.success) {
+    throw new ContractValidationError('invalid versionId', toContractIssues(parsed.error));
   }
 }
 

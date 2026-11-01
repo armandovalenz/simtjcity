@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/stack"
+  ],
+  "fieldCodes": {
+    "/stack": "UNDECLARED_PROPERTY"
+  },
+  "criteria": [
+    "6.5"
+  ],
+  "refinements": []
+}

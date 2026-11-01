@@ -588,14 +588,16 @@ Every Demand_Build write of the builder (`BUILDING`, `READY`, `FAILED`) is an `U
 
 `persist`:
 
-1. `demandRevisionId = "demand-" + ULID.lower()` from the `IdSource`, before the first upload (1.9). From here on, every failure writes a `FAILED` Demand_Pointer unless another build of the same inputs published (10.5).
+1. `demandRevisionId = "demand-" + ULID.lower()` from the `IdSource`, before the first upload (1.9). From here on, every failure writes a `FAILED` Demand_Pointer unless another build of the same inputs published or the project is being deleted (10.5, X-11).
 2. `build_manifest` and validate it. A validation failure is `INTERNAL_ERROR` and takes the "anything else" path of step 5 with that code.
 3. Upload `od-inputs.json`, `vtypes.add.xml`, `trips.trips.xml`, `routes.rou.xml`, then `manifest.json`, each with `If-None-Match: *` at the Key_Builder keys `demandOdInputsKey`, `demandVtypesKey`, `demandTripsKey`, `demandRoutesKey` and `demandManifestKey` (6.1, 6.3). Each key is recorded after its upload succeeds.
-4. `transact_publish`, one `TransactWriteItems` with three items:
+4. `transact_publish`, one `TransactWriteItems` with four items:
    - `Put DEMAND#<id>`, `status READY`, `GSI1PK`, `GSI1SK` and `ProjectItemsPK`, with `attribute_not_exists(PK)` (6.2, GP-4)
    - `Put DEMANDFP#<fp>` with `ProjectItemsPK`, with `attribute_not_exists(PK)` (SD-5)
    - `Update DBUILD#<demandBuildId>` `SET status = READY, demandRevisionId`, conditioned on `status IN (PENDING, BUILDING)`
+   - `ConditionCheck PROJECT#<projectId>` / `META` with `attribute_not_exists(deleting) OR deleting <> :true` (X-11). A cancellation on this item returns `PublishResult.PROJECT_DELETING`.
 5. On a failure in steps 2 to 4, delete every recorded key in reverse order, then act on the cause:
+   - **The project is being deleted** (`PROJECT_DELETING`, X-11). Nothing is published. No `FAILED` Demand_Pointer is written, because it would outlive the Project_Deletion_Worker's listing. The builder applies the guarded `DBUILD → FAILED` with `failure.code` = `DEMAND_PERSIST_FAILED` only.
    - **The claim item already exists.** Another build of the same inputs won the race. Point the Demand_Build at the winner with `READY`, `SET demandRevisionId = <winner>`. The result is the same as step 7 of `run_build`. The build did not fail, so no `FAILED` Demand_Pointer is written.
    - **The Demand_Build condition failed.** `demand-build-failure` already marked the build `FAILED`, for example after a state machine timeout during persistence. Nothing is published. The builder reads the Demand_Build and writes `put_if_absent(DEMAND#<id>` as `FAILED` with the Demand_Build's `failure.code`), so the assigned ID is visible as failed (10.5).
    - **Anything else.** `put_if_absent(DEMAND#<id>` as `FAILED` with `failure.code` = `DEMAND_PERSIST_FAILED`, or `INTERNAL_ERROR` from step 2, with `ProjectItemsPK` and no `GSI1` keys, SD-6). Then `DBUILD → FAILED` with the same code. `DEMAND_PERSIST_FAILED` is retryable (6.5, 10.5).
@@ -666,6 +668,7 @@ Shared shapes come from `simtj_contracts`. Nothing below redeclares one: `Demand
 | Demand_Pointer (FAILED) | same | same | `ProjectItemsPK` only, no `GSI1` keys (SD-6) | `DemandPointer` with `failure` | `attribute_not_exists(PK)` |
 | Fingerprint claim | `PROJECT#<projectId>` | `DEMANDFP#<inputFingerprint>` | `ProjectItemsPK` | internal `{ demandRevisionId, createdAt }` (SD-5) | `attribute_not_exists(PK)` |
 | Demand_Build | `PROJECT#<projectId>` | `DBUILD#<demandBuildId>` | `ProjectItemsPK`, written by geospatial-persistence (GP-21) and kept | `DemandBuild` | status guards of GP-7, `SET` only |
+| Project (checked, not written) | `PROJECT#<projectId>` | `META` | — | `Project` | `ConditionCheck` in `transact_publish`: `attribute_not_exists(deleting) OR deleting <> :true` (X-11) |
 
 **`ProjectItemsPK` (infra A-47, geospatial-persistence X-16).** The attribute name `ProjectItemsPK` and the index `ProjectItemsIndex` belong to infrastructure-security. The value comes from `simtj_contracts.project_items_partition_value(projectId)`, the Python mirror of `projectItemsPartitionValue`, and is never formatted by hand. `aws_store.py` has one item builder per row above (`demand_pointer_item`, `fingerprint_claim_item`), and both add the attribute. The builder only writes it, never queries the index, so the task needs no `PROJECT_ITEMS_INDEX_NAME`. A unit test calls each builder for `READY` and `FAILED` pointers and the claim item and asserts `ProjectItemsPK == "PROJECTITEMS#" + projectId`. The attribute is an index key, so it is stripped before `parse_contract` like `PK` and `SK`.
 
@@ -883,6 +886,8 @@ Targets `decide_outcome`.
 - no Demand_Build moved from `FAILED` or `READY` to another status
 - every Demand_Pointer and claim item the builder wrote, and every Demand_Build after each transition, carries `ProjectItemsPK = PROJECTITEMS#<projectId>`
 
+The project-deleting rejection of `transact_publish` (X-11) is excluded from this generator, because it writes no `FAILED` Demand_Pointer by design. Example tests cover it: uploads deleted, no `DEMAND#` or `DEMANDFP#` item, Demand_Build `FAILED` with `DEMAND_PERSIST_FAILED`.
+
 Targets `persist` and `run_build`.
 
 **Validates: Requirements 6.1, 6.2, 6.3, 6.4, 6.5, 9.2, 10.5**
@@ -956,6 +961,8 @@ Targets `top_level_code`, `load_request` and `to_build_failure` through `run_bui
 - for a failure point before persistence, the `IdSource` was never called, the Error_Envelope and the Demand_Build `failure` hold no `demandRevisionId`, no `DEMAND#` item exists, and no object exists under `projects/*/demand/`
 - for a failure point in persistence, the `IdSource` was called exactly once and before the first `put_if_absent` on `Blobs`, the ID starts with `demand-`, and a `DEMAND#<id>` item exists with `status` `FAILED`, no `GSI1` keys, and the failure code of the Demand_Build
 - without a failure, the `READY` Demand_Pointer's manifest records the request's `networkRevisionId` and `zoneSetRevisionId`
+
+The project-deleting rejection of `transact_publish` (X-11) is excluded from the failure points, because it deliberately leaves the assigned ID without a `FAILED` Demand_Pointer. The example tests of Property 11 cover it.
 
 Targets `run_build` and `persist`.
 
@@ -1104,7 +1111,7 @@ Anything not run, such as the cloud integration tests, is listed with its blocke
 | X-08 | `2d-editor` | `validateDemandDraft` must reject slice boundaries that are not whole minutes (SD-2), or the editor will accept drafts that the builder rejects. | **Resolved (2026-10-31):** `2d-editor` ED-13 adopts the rule. The fixture case is tracked in X-01. |
 | X-09 | Requirements text | 5.4 ("write no Demand_Pointer") and 10.5 ("record a FAILED pointer") are reconciled by SD-4. 11.9 names `/timeProfile` for a share-count mismatch (SD-8). 11.3 needs the SD-7 promotion rule. SD-2 adds a rejection rule. 7.3's "mark volumes as observed" has no field in the contract, so any such field is rejected at its own path, and `/synthetic` applies only to `synthetic`. | **Resolved (2026-10-31)** for SD-2, SD-4, SD-7 and SD-8 by A-10 to A-13 (1.9, 10.6, 11.3, 11.13 to 11.16). The 7.3 note stays a design reading and needs no amendment. |
 | X-10 | `geospatial-persistence` (its X-10, X-16) | Demand_Pointer keys (GP-4), Demand_Build status guards (GP-7), the `zone-sets/` prefix and `ProjectItemsPK` on every project-owned item. | **Adopted (2026-10-31)** in Data Models and "Orchestrator and persistence". |
-| X-11 | `geospatial-persistence` / `infrastructure-security` (project deletion, Requirement 29) | A demand build that is running while its project is deleted can publish a Demand_Pointer, claim item and five objects after the Project_Deletion_Worker has listed the project, so they outlive the deletion. The builder does not read `Project.deleting`. | Add a `ConditionCheck` on `PROJECT#<projectId>` / `META` with `attribute_not_exists(deleting) OR deleting <> true` to `transact_publish` (like simulation-lifecycle X-18/X-19), which needs `dynamodb:ConditionCheckItem` for the `demand-build` task role. A failed check is treated like "anything else" after cleanup, except that no `FAILED` pointer is written. Alternatively, the deletion worker cancels running Demand_Builds first. Needs a ruling. |
+| X-11 | `geospatial-persistence` / `infrastructure-security` (project deletion, Requirement 29) | A demand build that is running while its project is deleted can publish a Demand_Pointer, claim item and five objects after the Project_Deletion_Worker has listed the project, so they outlive the deletion. The builder does not read `Project.deleting`. | Add a `ConditionCheck` on `PROJECT#<projectId>` / `META` with `attribute_not_exists(deleting) OR deleting <> true` to `transact_publish` (like simulation-lifecycle X-18/X-19), which needs `dynamodb:ConditionCheckItem` for the `demand-build` task role. A failed check is treated like "anything else" after cleanup, except that no `FAILED` pointer is written. Alternatively, the deletion worker cancels running Demand_Builds first. **Resolved (2026-10-31, ruling accepted):** `transact_publish` carries the `ConditionCheck`. When it fails, the builder deletes the uploads, writes no `FAILED` Demand_Pointer (it would outlive the deletion) and marks the Demand_Build `FAILED` with `DEMAND_PERSIST_FAILED` ("Orchestrator and persistence" step 5). Properties 11 and 17 exclude this case from their generators; example tests cover it. The `dynamodb:ConditionCheckItem` grant goes to `infrastructure-security`. |
 
 ## Risks and Mitigations
 

@@ -247,7 +247,7 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - **Property 8: Swapped Tijuana coordinates are rejected**
     - **Validates: Requirements 2.5**
 
-- [ ] 8. Zones and demand (Requirement 24)
+- [x] 8. Zones and demand (Requirement 24)
   - [x] 8.1 Add the zone Contracts
     - Apply the contract-family checklist to `Zone`, `ZoneInput` (via `.omit` of the source and sink lists, kept strict), `CreateZoneSetRequest`, `ZoneSet` and `ZoneSetManifest`, with RF-16, RF-17, RF-18, RF-28 and the `TOO_MANY_ZONES` field code rule on the `features` array.
     - _Requirements: 24.1, 24.5, 24.6, 24.7, 24.8, 24.9, 24.10, 24.11, 24.12, 24.13_
@@ -268,15 +268,15 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - TS and Python tests: every `ZoneSet` is accepted, and each request is accepted or rejected at the schema layer exactly as its `expected.json` states; every `expected.json` `builder` value matches one of the three design forms.
     - _Requirements: 24.49, 24.50, 24.51, 24.52, 24.58, 24.59, 24.60_
 
-  - [-] 8.5 Write property test for zone kind rules
+  - [x] 8.5 Write property test for zone kind rules
     - **Property 34: Zone kind rules**
     - **Validates: Requirements 24.7, 24.8**
 
-  - [-] 8.6 Write property test for `bus` rejection (TypeScript)
+  - [x] 8.6 Write property test for `bus` rejection (TypeScript)
     - **Property 35: `bus` is never an accepted vehicle class (TypeScript)**
     - **Validates: Requirements 24.54, 24.55**
 
-  - [-] 8.7 Write property test for routability counts (TypeScript)
+  - [x] 8.7 Write property test for routability counts (TypeScript)
     - **Property 37: Routability counts cannot drop a trip (TypeScript)**
     - **Validates: Requirements 24.57**
 

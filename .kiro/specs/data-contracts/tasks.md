@@ -50,18 +50,18 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - Verify: `pnpm install --frozen-lockfile`, `uv sync --locked`, `uv run python -c "import simtj_contracts"`, `pnpm --filter @simtj/contracts typecheck`, `uv run ruff check .` exit 0.
     - _Requirements: 16.8; design DC-1, R-11_
 
-- [ ] 2. Constants and primitives
-  - [~] 2.1 Implement `constants/bounds.ts`, `constants/labels.ts` and `constants/service-region.ts`
+- [x] 2. Constants and primitives
+  - [x] 2.1 Implement `constants/bounds.ts`, `constants/labels.ts` and `constants/service-region.ts`
     - Every Contract_Constant of the design tables with its exact value, including the derived constants (`MAX_OD_CELLS`, `MAX_DISCLOSURES`, `MAX_COMPARISON_PARTICIPANTS`, `MAX_DELTAS`, `MAX_MISMATCHES`, `MAX_EPOCH_SECONDS`) computed from their source constants, `MIN_SIGNAL_CYCLE_SECONDS`/`MAX_SIGNAL_CYCLE_SECONDS`, `PROJECT_DELETION_RECORD_RETENTION_SECONDS` and `MAX_EVALUATION_REPORTS_PAGE`. Export `BOUNDS` and the `BoundName` type.
     - `SIMULATED`, `SYNTHETIC_DEMAND`, `DATA_LABELS`, `SYNTHETIC_DEMAND_LIMITATION` (exact `en-US` text from the design), and `SERVICE_REGION_BBOX_WGS84 = [-117.13, 32.27, -116.55, 32.58]`.
     - _Requirements: 2.5, 10.10, 15.4, 20.1, 20.6, 20.7, 20.8, 24.3, 24.4_
 
-  - [~] 2.2 Implement `demand/vehicle-class.ts` and the `VTYPE_DEFAULTS` snapshot
+  - [x] 2.2 Implement `demand/vehicle-class.ts` and the `VTYPE_DEFAULTS` snapshot
     - `VEHICLE_CLASSES` in 24.2 order, `RENDERED_VEHICLE_TYPES = [...VEHICLE_CLASSES, 'bus']`, `VTYPE_DEFAULTS` version `1.0.0` with the design table values. Check the values against the SUMO vClass defaults of the pinned SUMO version and note any difference in the PR.
     - Commit `fixtures/vtype-defaults.snapshot.json` and a test that fails when any value differs from the snapshot while `version` is unchanged, and that asserts no `bus` key exists.
     - _Requirements: 12.9, 24.2, 24.23, 24.24, 24.55_
 
-  - [~] 2.3 Implement the primitives under `src/primitives/`
+  - [x] 2.3 Implement the primitives under `src/primitives/`
     - `bounded.ts`: `boundedString`, `boundedArray`, `boundedInt`, `boundedNumber` (finite only), each attaching `.meta({ 'x-simtj-bound': name })`. Only the type floors 0, 1 and 2 may be literal.
     - `ids.ts`: `ID_PATTERNS` for all 14 prefixes, `VersionIdSchema` with RF-27, `SumoIdSchema`, `CandidateIdSchema`, `UuidSchema`, `IdempotencyKeySchema`, `scenarioVersionSortKey`, `compareVersionIds`. Portable regex constructs only.
     - `time.ts`: `UtcTimestampSchema` and `utcTimestampToEpochMillis` using days-from-civil integer arithmetic, with no `Date` (DC-17). `checksum.ts`: `Sha256ChecksumSchema`.
@@ -69,19 +69,19 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - `schema-version.ts`: `CURRENT_SCHEMA_VERSION`, `schemaVersionField(contract)` building the reader pattern, `isReadable`.
     - _Requirements: 1.7, 2.1, 2.2, 2.3, 2.4, 2.6, 2.7, 18.1, 18.2, 19.1, 19.2, 19.4, 19.5, 19.7, 20.2, 20.3, 24.41, 26.10_
 
-  - [~] 2.4 Implement canonical JSON and the Python time helpers
+  - [x] 2.4 Implement canonical JSON and the Python time helpers
     - `src/canonical-json.ts`: `canonicalJson` (JCS through `canonicalize`) and `sha256Hex` (`node:crypto`).
     - `python/src/simtj_contracts/canonical_json.py` (JCS through `rfc8785`) and `helpers.py` with `utc_timestamp_to_epoch_millis` using the same integer arithmetic as TS, raising `ContractValidationError` on a malformed string.
     - _Requirements: 17.5, 21.2, 26.10, 26.11; design DC-17_
 
-  - [~] 2.5 Write unit tests for the primitives and helpers in both languages
+  - [x] 2.5 Write unit tests for the primitives and helpers in both languages
     - `utcTimestampToEpochMillis` / `utc_timestamp_to_epoch_millis` on fixed values: `1970-01-01T00:00:00Z`, `1970-01-01T00:00:00.999Z`, a pre-1970 date, `9999-12-31T23:59:59.999Z`, and a date the pattern accepts but the calendar does not (R-07), with identical results in both languages.
     - `scenarioVersionSortKey('v000001') === 'VERSION#v000001'`, `compareVersionIds` ordering, `isReadable` examples, `v000000` rejected.
     - `time.ts` and `helpers.py` import no clock or environment module.
     - _Requirements: 1.7, 18.3, 19.2, 19.7, 26.10_
 
 - [ ] 3. Validation adapter, error envelope and fixture runners
-  - [~] 3.1 Implement `errors/codes.ts` and `errors/envelope.ts`
+  - [x] 3.1 Implement `errors/codes.ts` and `errors/envelope.ts`
     - `ERROR_CODES` with all 43 codes, `ERROR_CODE_TABLE` with the HTTP status and `retryable` of each row of the design table, `FIELD_ERROR_CODES` (15 codes, all `retryable: false`), `SCHEMA_ISSUE_CODES`.
     - `FieldErrorSchema` and `ErrorEnvelopeSchema` (strict; `message` and `fieldErrors` bounded; `fieldErrors[].code` accepts `ERROR_CODES ∪ FIELD_ERROR_CODES ∪ SCHEMA_ISSUE_CODES`) with RF-15.
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.7, 6.8, 6.9, 6.10, 24.45, 24.46, 24.47_

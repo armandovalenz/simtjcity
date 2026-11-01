@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ERROR_CODES,
+  ERROR_CODE_TABLE,
+  FIELD_ERROR_CODES,
+  FIELD_ERROR_ENTRY_CODES,
+  SCHEMA_ISSUE_CODES,
+} from './codes.js';
+
+describe('ERROR_CODES and ERROR_CODE_TABLE', () => {
+  it('holds 43 unique codes, each with exactly one table row', () => {
+    expect(ERROR_CODES).toHaveLength(43);
+    expect(new Set(ERROR_CODES).size).toBe(43);
+    expect(Object.keys(ERROR_CODE_TABLE).sort()).toEqual([...ERROR_CODES].sort());
+  });
+
+  it('maps the criterion-fixed rows (6.3, 6.8, 6.10, 24.46)', () => {
+    expect(ERROR_CODE_TABLE.LAST_ADMIN).toEqual({ http: 409, retryable: false });
+    expect(ERROR_CODE_TABLE.USER_NOT_ALLOWLISTED).toEqual({ http: 404, retryable: false });
+    expect(ERROR_CODE_TABLE.ROLE_CONFLICT).toEqual({ http: 409, retryable: false });
+    expect(ERROR_CODE_TABLE.DEMAND_BUILD_TIMEOUT).toEqual({ http: 504, retryable: true });
+    expect(ERROR_CODE_TABLE.DEMAND_PERSIST_FAILED).toEqual({ http: 503, retryable: true });
+    expect(ERROR_CODE_TABLE.DEMAND_TRIP_CAP_EXCEEDED).toEqual({ http: 400, retryable: false });
+    expect(ERROR_CODE_TABLE.PUBLISH_FAILED).toEqual({ http: 503, retryable: true });
+    expect(ERROR_CODE_TABLE.EVENT_SEQUENCE_STALE).toEqual({ http: 409, retryable: false });
+    expect(ERROR_CODE_TABLE.NETWORK_NOT_READY).toEqual({ http: 409, retryable: true });
+    expect(ERROR_CODE_TABLE.ZONE_SET_CHECKSUM_MISMATCH).toEqual({ http: 500, retryable: false });
+    expect(ERROR_CODE_TABLE.PROJECT_HAS_ACTIVE_RUNS).toEqual({ http: 409, retryable: false });
+    expect(ERROR_CODE_TABLE.PROJECT_DELETION_FAILED).toEqual({ http: 503, retryable: true });
+  });
+
+  it('marks exactly the 7 retryable rows of the design table', () => {
+    const retryable = ERROR_CODES.filter((c) => ERROR_CODE_TABLE[c].retryable).sort();
+    expect(retryable).toEqual(
+      [
+        'RATE_LIMITED',
+        'SERVICE_UNAVAILABLE',
+        'NETWORK_NOT_READY',
+        'DEMAND_BUILD_TIMEOUT',
+        'DEMAND_PERSIST_FAILED',
+        'PUBLISH_FAILED',
+        'PROJECT_DELETION_FAILED',
+      ].sort(),
+    );
+  });
+});
+
+describe('FIELD_ERROR_CODES and SCHEMA_ISSUE_CODES', () => {
+  it('holds 15 field codes, all non-retryable (24.47)', () => {
+    const entries = Object.entries(FIELD_ERROR_CODES);
+    expect(entries).toHaveLength(15);
+    for (const [, value] of entries) expect(value).toEqual({ retryable: false });
+  });
+
+  it('builds the fieldErrors code domain as the deduplicated union', () => {
+    const union = new Set<string>([
+      ...ERROR_CODES,
+      ...Object.keys(FIELD_ERROR_CODES),
+      ...SCHEMA_ISSUE_CODES,
+    ]);
+    expect(new Set(FIELD_ERROR_ENTRY_CODES)).toEqual(union);
+    expect(FIELD_ERROR_ENTRY_CODES).toHaveLength(union.size);
+  });
+});

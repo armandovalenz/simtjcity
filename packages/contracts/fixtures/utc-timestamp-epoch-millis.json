@@ -1,0 +1,15 @@
+{
+  "description": "Expected utcTimestampToEpochMillis / utc_timestamp_to_epoch_millis results, asserted by both languages (Requirements 1.7, 26.10; design DC-17, R-07). Calendar-invalid rows equal the next valid date the day arithmetic rolls over to.",
+  "cases": [
+    { "ts": "1970-01-01T00:00:00Z", "epochMillis": 0, "note": "epoch" },
+    { "ts": "1970-01-01T00:00:00.999Z", "epochMillis": 999, "note": "millisecond precision" },
+    { "ts": "1969-12-31T23:59:59Z", "epochMillis": -1000, "note": "one second before epoch" },
+    { "ts": "1900-02-28T12:00:00.001Z", "epochMillis": -2203934399999, "note": "pre-1970, non-leap century" },
+    { "ts": "0000-01-01T00:00:00Z", "epochMillis": -62167219200000, "note": "earliest accepted year" },
+    { "ts": "2024-02-29T23:59:59Z", "epochMillis": 1709251199000, "note": "leap day" },
+    { "ts": "2026-10-31T12:34:56.789Z", "epochMillis": 1793450096789, "note": "ordinary date" },
+    { "ts": "9999-12-31T23:59:59.999Z", "epochMillis": 253402300799999, "note": "latest accepted instant" },
+    { "ts": "2026-02-30T00:00:00Z", "epochMillis": 1772409600000, "note": "R-07: pattern accepts, calendar does not; equals 2026-03-02" },
+    { "ts": "2023-02-29T00:00:00Z", "epochMillis": 1677628800000, "note": "R-07: leap day in a non-leap year; equals 2023-03-01" }
+  ]
+}

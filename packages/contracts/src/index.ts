@@ -3,3 +3,26 @@
 // from this entry point; arbitraries live under the "./testing" subpath.
 
 export const PACKAGE_NAME = '@simtj/contracts' as const;
+
+export { canonicalJson, sha256Hex } from './canonical-json.js';
+
+export * from './constants/bounds.js';
+export * from './constants/labels.js';
+export * from './constants/service-region.js';
+export * from './demand/vehicle-class.js';
+
+export * from './errors/codes.js';
+export * from './errors/envelope.js';
+
+export * from './primitives/bounded.js';
+export * from './primitives/checksum.js';
+export * from './primitives/geo.js';
+export * from './primitives/ids.js';
+export * from './primitives/refinement.js';
+export * from './primitives/schema-version.js';
+export {
+  UTC_TIMESTAMP_PATTERN,
+  UtcTimestampSchema,
+  utcTimestampToEpochMillis,
+  type UtcTimestamp,
+} from './primitives/time.js';

@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "1.0.0",
+  "zoneSetRevisionId": "zones-0001",
+  "networkRevisionId": "net-0001",
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-117.03, 32.53],
+            [-117.01, 32.53],
+            [-117.01, 32.54],
+            [-117.03, 32.54],
+            [-117.03, 32.53]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-centro",
+        "name": "Shared name",
+        "kind": "INTERNAL",
+        "gatewayEdgeIds": [],
+        "sourceEdgeIds": [],
+        "sinkEdgeIds": []
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-117.04, 32.5],
+            [-117.02, 32.5],
+            [-117.02, 32.52],
+            [-117.04, 32.52],
+            [-117.04, 32.5]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-otay",
+        "name": "Shared name",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": ["gw-1"],
+        "sourceEdgeIds": ["gw-1"],
+        "sinkEdgeIds": ["gw-1"]
+      }
+    }
+  ]
+}

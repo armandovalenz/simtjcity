@@ -1,0 +1,1812 @@
+{
+  "schemaVersion": "1.0.0",
+  "zoneSetRevisionId": "zones-0001",
+  "networkRevisionId": "net-0001",
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117,
+              32.4
+            ],
+            [
+              -116.999,
+              32.4
+            ],
+            [
+              -116.999,
+              32.401
+            ],
+            [
+              -117,
+              32.401
+            ],
+            [
+              -117,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-000",
+        "name": "Zone 0",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-0"
+        ],
+        "sourceEdgeIds": [
+          "gw-0"
+        ],
+        "sinkEdgeIds": [
+          "gw-0"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.001,
+              32.4
+            ],
+            [
+              -117,
+              32.4
+            ],
+            [
+              -117,
+              32.401
+            ],
+            [
+              -117.001,
+              32.401
+            ],
+            [
+              -117.001,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-001",
+        "name": "Zone 1",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-1"
+        ],
+        "sourceEdgeIds": [
+          "gw-1"
+        ],
+        "sinkEdgeIds": [
+          "gw-1"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.002,
+              32.4
+            ],
+            [
+              -117.00099999999999,
+              32.4
+            ],
+            [
+              -117.00099999999999,
+              32.401
+            ],
+            [
+              -117.002,
+              32.401
+            ],
+            [
+              -117.002,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-002",
+        "name": "Zone 2",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-2"
+        ],
+        "sourceEdgeIds": [
+          "gw-2"
+        ],
+        "sinkEdgeIds": [
+          "gw-2"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.003,
+              32.4
+            ],
+            [
+              -117.002,
+              32.4
+            ],
+            [
+              -117.002,
+              32.401
+            ],
+            [
+              -117.003,
+              32.401
+            ],
+            [
+              -117.003,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-003",
+        "name": "Zone 3",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-3"
+        ],
+        "sourceEdgeIds": [
+          "gw-3"
+        ],
+        "sinkEdgeIds": [
+          "gw-3"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.004,
+              32.4
+            ],
+            [
+              -117.003,
+              32.4
+            ],
+            [
+              -117.003,
+              32.401
+            ],
+            [
+              -117.004,
+              32.401
+            ],
+            [
+              -117.004,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-004",
+        "name": "Zone 4",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-4"
+        ],
+        "sourceEdgeIds": [
+          "gw-4"
+        ],
+        "sinkEdgeIds": [
+          "gw-4"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.005,
+              32.4
+            ],
+            [
+              -117.00399999999999,
+              32.4
+            ],
+            [
+              -117.00399999999999,
+              32.401
+            ],
+            [
+              -117.005,
+              32.401
+            ],
+            [
+              -117.005,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-005",
+        "name": "Zone 5",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-5"
+        ],
+        "sourceEdgeIds": [
+          "gw-5"
+        ],
+        "sinkEdgeIds": [
+          "gw-5"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.006,
+              32.4
+            ],
+            [
+              -117.005,
+              32.4
+            ],
+            [
+              -117.005,
+              32.401
+            ],
+            [
+              -117.006,
+              32.401
+            ],
+            [
+              -117.006,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-006",
+        "name": "Zone 6",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-6"
+        ],
+        "sourceEdgeIds": [
+          "gw-6"
+        ],
+        "sinkEdgeIds": [
+          "gw-6"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.007,
+              32.4
+            ],
+            [
+              -117.006,
+              32.4
+            ],
+            [
+              -117.006,
+              32.401
+            ],
+            [
+              -117.007,
+              32.401
+            ],
+            [
+              -117.007,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-007",
+        "name": "Zone 7",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-7"
+        ],
+        "sourceEdgeIds": [
+          "gw-7"
+        ],
+        "sinkEdgeIds": [
+          "gw-7"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.008,
+              32.4
+            ],
+            [
+              -117.00699999999999,
+              32.4
+            ],
+            [
+              -117.00699999999999,
+              32.401
+            ],
+            [
+              -117.008,
+              32.401
+            ],
+            [
+              -117.008,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-008",
+        "name": "Zone 8",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-8"
+        ],
+        "sourceEdgeIds": [
+          "gw-8"
+        ],
+        "sinkEdgeIds": [
+          "gw-8"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.009,
+              32.4
+            ],
+            [
+              -117.008,
+              32.4
+            ],
+            [
+              -117.008,
+              32.401
+            ],
+            [
+              -117.009,
+              32.401
+            ],
+            [
+              -117.009,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-009",
+        "name": "Zone 9",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-9"
+        ],
+        "sourceEdgeIds": [
+          "gw-9"
+        ],
+        "sinkEdgeIds": [
+          "gw-9"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.01,
+              32.4
+            ],
+            [
+              -117.009,
+              32.4
+            ],
+            [
+              -117.009,
+              32.401
+            ],
+            [
+              -117.01,
+              32.401
+            ],
+            [
+              -117.01,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-010",
+        "name": "Zone 10",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-10"
+        ],
+        "sourceEdgeIds": [
+          "gw-10"
+        ],
+        "sinkEdgeIds": [
+          "gw-10"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.011,
+              32.4
+            ],
+            [
+              -117.00999999999999,
+              32.4
+            ],
+            [
+              -117.00999999999999,
+              32.401
+            ],
+            [
+              -117.011,
+              32.401
+            ],
+            [
+              -117.011,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-011",
+        "name": "Zone 11",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-11"
+        ],
+        "sourceEdgeIds": [
+          "gw-11"
+        ],
+        "sinkEdgeIds": [
+          "gw-11"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.012,
+              32.4
+            ],
+            [
+              -117.011,
+              32.4
+            ],
+            [
+              -117.011,
+              32.401
+            ],
+            [
+              -117.012,
+              32.401
+            ],
+            [
+              -117.012,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-012",
+        "name": "Zone 12",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-12"
+        ],
+        "sourceEdgeIds": [
+          "gw-12"
+        ],
+        "sinkEdgeIds": [
+          "gw-12"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.013,
+              32.4
+            ],
+            [
+              -117.012,
+              32.4
+            ],
+            [
+              -117.012,
+              32.401
+            ],
+            [
+              -117.013,
+              32.401
+            ],
+            [
+              -117.013,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-013",
+        "name": "Zone 13",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-13"
+        ],
+        "sourceEdgeIds": [
+          "gw-13"
+        ],
+        "sinkEdgeIds": [
+          "gw-13"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.014,
+              32.4
+            ],
+            [
+              -117.01299999999999,
+              32.4
+            ],
+            [
+              -117.01299999999999,
+              32.401
+            ],
+            [
+              -117.014,
+              32.401
+            ],
+            [
+              -117.014,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-014",
+        "name": "Zone 14",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-14"
+        ],
+        "sourceEdgeIds": [
+          "gw-14"
+        ],
+        "sinkEdgeIds": [
+          "gw-14"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.015,
+              32.4
+            ],
+            [
+              -117.014,
+              32.4
+            ],
+            [
+              -117.014,
+              32.401
+            ],
+            [
+              -117.015,
+              32.401
+            ],
+            [
+              -117.015,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-015",
+        "name": "Zone 15",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-15"
+        ],
+        "sourceEdgeIds": [
+          "gw-15"
+        ],
+        "sinkEdgeIds": [
+          "gw-15"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.016,
+              32.4
+            ],
+            [
+              -117.015,
+              32.4
+            ],
+            [
+              -117.015,
+              32.401
+            ],
+            [
+              -117.016,
+              32.401
+            ],
+            [
+              -117.016,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-016",
+        "name": "Zone 16",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-16"
+        ],
+        "sourceEdgeIds": [
+          "gw-16"
+        ],
+        "sinkEdgeIds": [
+          "gw-16"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.017,
+              32.4
+            ],
+            [
+              -117.01599999999999,
+              32.4
+            ],
+            [
+              -117.01599999999999,
+              32.401
+            ],
+            [
+              -117.017,
+              32.401
+            ],
+            [
+              -117.017,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-017",
+        "name": "Zone 17",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-17"
+        ],
+        "sourceEdgeIds": [
+          "gw-17"
+        ],
+        "sinkEdgeIds": [
+          "gw-17"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.018,
+              32.4
+            ],
+            [
+              -117.017,
+              32.4
+            ],
+            [
+              -117.017,
+              32.401
+            ],
+            [
+              -117.018,
+              32.401
+            ],
+            [
+              -117.018,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-018",
+        "name": "Zone 18",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-18"
+        ],
+        "sourceEdgeIds": [
+          "gw-18"
+        ],
+        "sinkEdgeIds": [
+          "gw-18"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.019,
+              32.4
+            ],
+            [
+              -117.018,
+              32.4
+            ],
+            [
+              -117.018,
+              32.401
+            ],
+            [
+              -117.019,
+              32.401
+            ],
+            [
+              -117.019,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-019",
+        "name": "Zone 19",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-19"
+        ],
+        "sourceEdgeIds": [
+          "gw-19"
+        ],
+        "sinkEdgeIds": [
+          "gw-19"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.02,
+              32.4
+            ],
+            [
+              -117.01899999999999,
+              32.4
+            ],
+            [
+              -117.01899999999999,
+              32.401
+            ],
+            [
+              -117.02,
+              32.401
+            ],
+            [
+              -117.02,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-020",
+        "name": "Zone 20",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-20"
+        ],
+        "sourceEdgeIds": [
+          "gw-20"
+        ],
+        "sinkEdgeIds": [
+          "gw-20"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.021,
+              32.4
+            ],
+            [
+              -117.02,
+              32.4
+            ],
+            [
+              -117.02,
+              32.401
+            ],
+            [
+              -117.021,
+              32.401
+            ],
+            [
+              -117.021,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-021",
+        "name": "Zone 21",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-21"
+        ],
+        "sourceEdgeIds": [
+          "gw-21"
+        ],
+        "sinkEdgeIds": [
+          "gw-21"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.022,
+              32.4
+            ],
+            [
+              -117.021,
+              32.4
+            ],
+            [
+              -117.021,
+              32.401
+            ],
+            [
+              -117.022,
+              32.401
+            ],
+            [
+              -117.022,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-022",
+        "name": "Zone 22",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-22"
+        ],
+        "sourceEdgeIds": [
+          "gw-22"
+        ],
+        "sinkEdgeIds": [
+          "gw-22"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.023,
+              32.4
+            ],
+            [
+              -117.02199999999999,
+              32.4
+            ],
+            [
+              -117.02199999999999,
+              32.401
+            ],
+            [
+              -117.023,
+              32.401
+            ],
+            [
+              -117.023,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-023",
+        "name": "Zone 23",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-23"
+        ],
+        "sourceEdgeIds": [
+          "gw-23"
+        ],
+        "sinkEdgeIds": [
+          "gw-23"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.024,
+              32.4
+            ],
+            [
+              -117.023,
+              32.4
+            ],
+            [
+              -117.023,
+              32.401
+            ],
+            [
+              -117.024,
+              32.401
+            ],
+            [
+              -117.024,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-024",
+        "name": "Zone 24",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-24"
+        ],
+        "sourceEdgeIds": [
+          "gw-24"
+        ],
+        "sinkEdgeIds": [
+          "gw-24"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.025,
+              32.4
+            ],
+            [
+              -117.024,
+              32.4
+            ],
+            [
+              -117.024,
+              32.401
+            ],
+            [
+              -117.025,
+              32.401
+            ],
+            [
+              -117.025,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-025",
+        "name": "Zone 25",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-25"
+        ],
+        "sourceEdgeIds": [
+          "gw-25"
+        ],
+        "sinkEdgeIds": [
+          "gw-25"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.026,
+              32.4
+            ],
+            [
+              -117.02499999999999,
+              32.4
+            ],
+            [
+              -117.02499999999999,
+              32.401
+            ],
+            [
+              -117.026,
+              32.401
+            ],
+            [
+              -117.026,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-026",
+        "name": "Zone 26",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-26"
+        ],
+        "sourceEdgeIds": [
+          "gw-26"
+        ],
+        "sinkEdgeIds": [
+          "gw-26"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.027,
+              32.4
+            ],
+            [
+              -117.026,
+              32.4
+            ],
+            [
+              -117.026,
+              32.401
+            ],
+            [
+              -117.027,
+              32.401
+            ],
+            [
+              -117.027,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-027",
+        "name": "Zone 27",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-27"
+        ],
+        "sourceEdgeIds": [
+          "gw-27"
+        ],
+        "sinkEdgeIds": [
+          "gw-27"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.028,
+              32.4
+            ],
+            [
+              -117.027,
+              32.4
+            ],
+            [
+              -117.027,
+              32.401
+            ],
+            [
+              -117.028,
+              32.401
+            ],
+            [
+              -117.028,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-028",
+        "name": "Zone 28",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-28"
+        ],
+        "sourceEdgeIds": [
+          "gw-28"
+        ],
+        "sinkEdgeIds": [
+          "gw-28"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.029,
+              32.4
+            ],
+            [
+              -117.02799999999999,
+              32.4
+            ],
+            [
+              -117.02799999999999,
+              32.401
+            ],
+            [
+              -117.029,
+              32.401
+            ],
+            [
+              -117.029,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-029",
+        "name": "Zone 29",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-29"
+        ],
+        "sourceEdgeIds": [
+          "gw-29"
+        ],
+        "sinkEdgeIds": [
+          "gw-29"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.03,
+              32.4
+            ],
+            [
+              -117.029,
+              32.4
+            ],
+            [
+              -117.029,
+              32.401
+            ],
+            [
+              -117.03,
+              32.401
+            ],
+            [
+              -117.03,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-030",
+        "name": "Zone 30",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-30"
+        ],
+        "sourceEdgeIds": [
+          "gw-30"
+        ],
+        "sinkEdgeIds": [
+          "gw-30"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.031,
+              32.4
+            ],
+            [
+              -117.03,
+              32.4
+            ],
+            [
+              -117.03,
+              32.401
+            ],
+            [
+              -117.031,
+              32.401
+            ],
+            [
+              -117.031,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-031",
+        "name": "Zone 31",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-31"
+        ],
+        "sourceEdgeIds": [
+          "gw-31"
+        ],
+        "sinkEdgeIds": [
+          "gw-31"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.032,
+              32.4
+            ],
+            [
+              -117.03099999999999,
+              32.4
+            ],
+            [
+              -117.03099999999999,
+              32.401
+            ],
+            [
+              -117.032,
+              32.401
+            ],
+            [
+              -117.032,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-032",
+        "name": "Zone 32",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-32"
+        ],
+        "sourceEdgeIds": [
+          "gw-32"
+        ],
+        "sinkEdgeIds": [
+          "gw-32"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.033,
+              32.4
+            ],
+            [
+              -117.032,
+              32.4
+            ],
+            [
+              -117.032,
+              32.401
+            ],
+            [
+              -117.033,
+              32.401
+            ],
+            [
+              -117.033,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-033",
+        "name": "Zone 33",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-33"
+        ],
+        "sourceEdgeIds": [
+          "gw-33"
+        ],
+        "sinkEdgeIds": [
+          "gw-33"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.034,
+              32.4
+            ],
+            [
+              -117.033,
+              32.4
+            ],
+            [
+              -117.033,
+              32.401
+            ],
+            [
+              -117.034,
+              32.401
+            ],
+            [
+              -117.034,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-034",
+        "name": "Zone 34",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-34"
+        ],
+        "sourceEdgeIds": [
+          "gw-34"
+        ],
+        "sinkEdgeIds": [
+          "gw-34"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.035,
+              32.4
+            ],
+            [
+              -117.03399999999999,
+              32.4
+            ],
+            [
+              -117.03399999999999,
+              32.401
+            ],
+            [
+              -117.035,
+              32.401
+            ],
+            [
+              -117.035,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-035",
+        "name": "Zone 35",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-35"
+        ],
+        "sourceEdgeIds": [
+          "gw-35"
+        ],
+        "sinkEdgeIds": [
+          "gw-35"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.036,
+              32.4
+            ],
+            [
+              -117.035,
+              32.4
+            ],
+            [
+              -117.035,
+              32.401
+            ],
+            [
+              -117.036,
+              32.401
+            ],
+            [
+              -117.036,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-036",
+        "name": "Zone 36",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-36"
+        ],
+        "sourceEdgeIds": [
+          "gw-36"
+        ],
+        "sinkEdgeIds": [
+          "gw-36"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.037,
+              32.4
+            ],
+            [
+              -117.036,
+              32.4
+            ],
+            [
+              -117.036,
+              32.401
+            ],
+            [
+              -117.037,
+              32.401
+            ],
+            [
+              -117.037,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-037",
+        "name": "Zone 37",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-37"
+        ],
+        "sourceEdgeIds": [
+          "gw-37"
+        ],
+        "sinkEdgeIds": [
+          "gw-37"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.038,
+              32.4
+            ],
+            [
+              -117.03699999999999,
+              32.4
+            ],
+            [
+              -117.03699999999999,
+              32.401
+            ],
+            [
+              -117.038,
+              32.401
+            ],
+            [
+              -117.038,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-038",
+        "name": "Zone 38",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-38"
+        ],
+        "sourceEdgeIds": [
+          "gw-38"
+        ],
+        "sinkEdgeIds": [
+          "gw-38"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.039,
+              32.4
+            ],
+            [
+              -117.038,
+              32.4
+            ],
+            [
+              -117.038,
+              32.401
+            ],
+            [
+              -117.039,
+              32.401
+            ],
+            [
+              -117.039,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-039",
+        "name": "Zone 39",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-39"
+        ],
+        "sourceEdgeIds": [
+          "gw-39"
+        ],
+        "sinkEdgeIds": [
+          "gw-39"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.04,
+              32.4
+            ],
+            [
+              -117.039,
+              32.4
+            ],
+            [
+              -117.039,
+              32.401
+            ],
+            [
+              -117.04,
+              32.401
+            ],
+            [
+              -117.04,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-040",
+        "name": "Zone 40",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-40"
+        ],
+        "sourceEdgeIds": [
+          "gw-40"
+        ],
+        "sinkEdgeIds": [
+          "gw-40"
+        ]
+      }
+    }
+  ]
+}

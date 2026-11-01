@@ -18,6 +18,7 @@ from simtj_contracts.models import (
     ChangeRoleRequest,
     CreateAllowlistUserRequest,
     CreateProjectRequest,
+    CreateZoneSetRequest,
     ErrorEnvelope,
     FieldError,
     NetworkIdIndex,
@@ -27,6 +28,10 @@ from simtj_contracts.models import (
     ProjectMembership,
     ProjectMemberView,
     StudyArea,
+    Zone,
+    ZoneInput,
+    ZoneSet,
+    ZoneSetManifest,
 )
 
 __all__: list[str] = [
@@ -37,6 +42,7 @@ __all__: list[str] = [
     "ChangeRoleRequest",
     "CreateAllowlistUserRequest",
     "CreateProjectRequest",
+    "CreateZoneSetRequest",
     "ErrorEnvelope",
     "FieldError",
     "NetworkIdIndex",
@@ -46,6 +52,10 @@ __all__: list[str] = [
     "ProjectMemberView",
     "ProjectMembership",
     "StudyArea",
+    "Zone",
+    "ZoneInput",
+    "ZoneSet",
+    "ZoneSetManifest",
     "authorize",
     "is_project_deleting",
     "resolve_role",

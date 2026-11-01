@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "areaId": {
+      "pattern": "^area-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "artifacts": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "maximum": 5497558138880,
+            "minimum": 0,
+            "type": "integer",
+            "x-simtj-bound": "MAX_ARTIFACT_BYTES"
+          },
+          "checksum": {
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "zonesGeojson",
+              "zonesTaz"
+            ],
+            "type": "string"
+          },
+          "s3Key": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string",
+            "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+          }
+        },
+        "required": [
+          "role",
+          "s3Key",
+          "checksum",
+          "bytes"
+        ],
+        "type": "object"
+      },
+      "maxItems": 32,
+      "type": "array",
+      "x-simtj-bound": "MAX_ARTIFACTS"
+    },
+    "createdAt": {
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+      "type": "string"
+    },
+    "createdBy": {
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "type": "string"
+    },
+    "gatewayToleranceMeters": {
+      "maximum": 100,
+      "minimum": 0,
+      "type": "integer",
+      "x-simtj-bound": "MAX_GATEWAY_TOLERANCE_METERS"
+    },
+    "networkRevisionId": {
+      "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "parentZoneSetRevisionId": {
+      "anyOf": [
+        {
+          "pattern": "^zones-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "schemaVersion": {
+      "maxLength": 32,
+      "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+      "type": "string",
+      "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+    },
+    "zoneCount": {
+      "maximum": 40,
+      "minimum": 0,
+      "type": "integer",
+      "x-simtj-bound": "MAX_ZONES"
+    },
+    "zoneSetRevisionId": {
+      "pattern": "^zones-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "zoneSetRevisionId",
+    "parentZoneSetRevisionId",
+    "networkRevisionId",
+    "areaId",
+    "zoneCount",
+    "gatewayToleranceMeters",
+    "artifacts",
+    "createdBy",
+    "createdAt"
+  ],
+  "type": "object"
+}

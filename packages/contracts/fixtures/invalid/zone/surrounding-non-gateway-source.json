@@ -1,0 +1,23 @@
+{
+  "type": "Feature",
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [-117.04, 32.5],
+        [-117.02, 32.5],
+        [-117.02, 32.52],
+        [-117.04, 32.52],
+        [-117.04, 32.5]
+      ]
+    ]
+  },
+  "properties": {
+    "zoneId": "zone-otay",
+    "name": "Otay",
+    "kind": "SURROUNDING",
+    "gatewayEdgeIds": ["gw-1", "gw-2"],
+    "sourceEdgeIds": ["e-999"],
+    "sinkEdgeIds": ["gw-2"]
+  }
+}

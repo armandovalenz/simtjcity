@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/features"],
+  "fieldCodes": {
+    "/features": "TOO_MANY_ZONES"
+  },
+  "criteria": ["24.11"],
+  "refinements": []
+}

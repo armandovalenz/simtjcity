@@ -170,6 +170,129 @@ class NetworkRevisionManifest(_gen.NetworkRevisionManifest):
         return self
 
 
+# ---------------------------------------------------------------------------
+# Zones (Requirement 24)
+# ---------------------------------------------------------------------------
+
+
+class Zone(_gen.Zone):
+    """``Zone`` with RF-16: INTERNAL ⇒ no gateways; SURROUNDING ⇒ source/sink ⊆ gateways."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        p = self.properties
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_zone_properties(
+                kind=p.kind,
+                gateway_edge_ids=p.gateway_edge_ids,
+                source_edge_ids=p.source_edge_ids,
+                sink_edge_ids=p.sink_edge_ids,
+            ),
+        )
+        return self
+
+
+class ZoneInput(_gen.ZoneInput):
+    """``ZoneInput`` with RF-16; its properties omit the two derived edge lists (24.6)."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        p = self.properties
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_zone_properties(
+                kind=p.kind,
+                gateway_edge_ids=p.gateway_edge_ids,
+                source_edge_ids=None,
+                sink_edge_ids=None,
+            ),
+        )
+        return self
+
+
+class ZoneSet(_gen.ZoneSet):
+    """``ZoneSet`` with RF-16 per feature and RF-17 across features.
+
+    The generated ``features`` items are the plain structural class, so this validator runs
+    the per-feature RF-16 check itself (prefixing ``/features/{k}``), matching the way the
+    TS ``ZoneSchema`` refinement runs on every feature. RF-17 makes ``zoneId`` and ``name``
+    unique. The ``MAX_ZONES`` cap is the base ``features`` bound, mapped by
+    ``FIELD_CODE_RULES`` to ``TOO_MANY_ZONES`` (24.11).
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        issues: list[RefinementIssue] = []
+        for index, feature in enumerate(self.features):
+            p = feature.properties
+            issues.extend(
+                refinements.check_zone_properties(
+                    kind=p.kind,
+                    gateway_edge_ids=p.gateway_edge_ids,
+                    source_edge_ids=p.source_edge_ids,
+                    sink_edge_ids=p.sink_edge_ids,
+                    prefix=("features", index),
+                )
+            )
+        issues.extend(
+            refinements.check_unique_zone_identity(
+                [(f.properties.zone_id, f.properties.name) for f in self.features],
+                prefix=("features",),
+            )
+        )
+        raise_refinement_issues(type(self).__name__, issues)
+        return self
+
+
+class CreateZoneSetRequest(_gen.CreateZoneSetRequest):
+    """``CreateZoneSetRequest`` with RF-16 per ZoneInput feature and RF-17 across features.
+
+    The nested features are ZoneInputs, so RF-16 runs without the derived source/sink
+    lists. Paths are prefixed ``/zones/features/{k}`` (24.9).
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        features = self.zones.features
+        issues: list[RefinementIssue] = []
+        for index, feature in enumerate(features):
+            p = feature.properties
+            issues.extend(
+                refinements.check_zone_properties(
+                    kind=p.kind,
+                    gateway_edge_ids=p.gateway_edge_ids,
+                    source_edge_ids=None,
+                    sink_edge_ids=None,
+                    prefix=("zones", "features", index),
+                )
+            )
+        issues.extend(
+            refinements.check_unique_zone_identity(
+                [(f.properties.zone_id, f.properties.name) for f in features],
+                prefix=("zones", "features"),
+            )
+        )
+        raise_refinement_issues(type(self).__name__, issues)
+        return self
+
+
+class ZoneSetManifest(_gen.ZoneSetManifest):
+    """``ZoneSetManifest`` with RF-18 (one artifact per role, ``zoneCount`` floor) and RF-28."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_zone_set_manifest(
+                zone_count=self.zone_count,
+                artifact_roles=[a.role for a in self.artifacts],
+                s3_keys=[a.s3_key for a in self.artifacts],
+            ),
+        )
+        return self
+
+
 # Registered Contract name -> public model, same names as TS ``CONTRACTS``.
 CONTRACT_MODELS: Mapping[str, type[ContractModel]] = MappingProxyType(
     {
@@ -185,6 +308,11 @@ CONTRACT_MODELS: Mapping[str, type[ContractModel]] = MappingProxyType(
         "StudyArea": StudyArea,
         "NetworkRevisionManifest": NetworkRevisionManifest,
         "NetworkIdIndex": NetworkIdIndex,
+        "Zone": Zone,
+        "ZoneInput": ZoneInput,
+        "CreateZoneSetRequest": CreateZoneSetRequest,
+        "ZoneSet": ZoneSet,
+        "ZoneSetManifest": ZoneSetManifest,
     }
 )
 
@@ -195,6 +323,7 @@ __all__: Sequence[str] = (
     "ChangeRoleRequest",
     "CreateAllowlistUserRequest",
     "CreateProjectRequest",
+    "CreateZoneSetRequest",
     "ErrorEnvelope",
     "FieldError",
     "NetworkIdIndex",
@@ -204,5 +333,9 @@ __all__: Sequence[str] = (
     "ProjectMemberView",
     "ProjectMembership",
     "StudyArea",
+    "Zone",
+    "ZoneInput",
+    "ZoneSet",
+    "ZoneSetManifest",
     "raise_refinement_issues",
 )

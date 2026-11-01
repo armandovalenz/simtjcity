@@ -353,3 +353,159 @@ export const networkIdIndexArbitrary = fc.record({
   transitStopIds: fc.array(sumoIdArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
   transitRouteIds: fc.array(sumoIdArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
 });
+
+// --- Zones (Requirement 24) ------------------------------------------------
+
+/** A `zones-` zone set revision ID, matching `ID_SCHEMAS.zones` (19.1). */
+export const zoneSetRevisionIdArbitrary: fc.Arbitrary<string> = fc
+  .stringMatching(/^[a-z0-9]{1,12}$/)
+  .map((suffix) => `zones-${suffix}`);
+
+/** A small closed Polygon ring (RF-11): a rectangle in WGS84, first position repeated. */
+const polygonRingArbitrary: fc.Arbitrary<number[][]> = fc
+  .tuple(
+    fc.double({ min: -117.1, max: -117.0, noNaN: true }),
+    fc.double({ min: 32.3, max: 32.4, noNaN: true }),
+    fc.double({ min: 0.01, max: 0.05, noNaN: true }),
+    fc.double({ min: 0.01, max: 0.05, noNaN: true }),
+  )
+  .map(([minLon, minLat, width, height]) => {
+    const round = (n: number): number => Math.round(n * 1e6) / 1e6;
+    const a = round(minLon);
+    const b = round(minLat);
+    const c = round(minLon + width);
+    const d = round(minLat + height);
+    return [
+      [a, b],
+      [c, b],
+      [c, d],
+      [a, d],
+      [a, b],
+    ];
+  });
+
+const zonePolygonArbitrary = polygonRingArbitrary.map((ring) => ({
+  type: 'Polygon' as const,
+  coordinates: [ring],
+}));
+
+/** A unique list of 0 to MAX_CORPUS_ARRAY SUMO-native edge IDs. */
+const edgeIdListArbitrary: fc.Arbitrary<string[]> = fc.uniqueArray(sumoIdArbitrary, {
+  maxLength: MAX_CORPUS_ARRAY,
+});
+
+/**
+ * A Zone feature (24.5) obeying RF-16. An INTERNAL zone has empty
+ * `gatewayEdgeIds`; a SURROUNDING zone draws gateways and takes its source and
+ * sink edges from them, so the subset rule holds.
+ */
+export const zoneArbitrary = fc
+  .tuple(
+    zonePolygonArbitrary,
+    sumoIdArbitrary,
+    nameArbitrary,
+    fc.constantFrom('INTERNAL', 'SURROUNDING'),
+    fc.uniqueArray(sumoIdArbitrary, { minLength: 1, maxLength: MAX_CORPUS_ARRAY }),
+    edgeIdListArbitrary,
+  )
+  .map(([geometry, zoneId, name, kind, gateways, internalEdges]) => {
+    if (kind === 'INTERNAL') {
+      return {
+        type: 'Feature' as const,
+        geometry,
+        properties: {
+          zoneId,
+          name,
+          kind,
+          gatewayEdgeIds: [] as string[],
+          sourceEdgeIds: internalEdges,
+          sinkEdgeIds: internalEdges,
+        },
+      };
+    }
+    return {
+      type: 'Feature' as const,
+      geometry,
+      properties: {
+        zoneId,
+        name,
+        kind,
+        gatewayEdgeIds: gateways,
+        sourceEdgeIds: gateways.slice(0, 1),
+        sinkEdgeIds: gateways.slice(-1),
+      },
+    };
+  });
+
+/** A ZoneInput feature (24.6): a Zone feature without the two derived edge lists. */
+export const zoneInputArbitrary = zoneArbitrary.map((zone) => ({
+  type: zone.type,
+  geometry: zone.geometry,
+  properties: {
+    zoneId: zone.properties.zoneId,
+    name: zone.properties.name,
+    kind: zone.properties.kind,
+    gatewayEdgeIds: zone.properties.gatewayEdgeIds,
+  },
+}));
+
+/** A list of features with distinct `zoneId` and `name`, built from a base arbitrary (RF-17). */
+function distinctFeatures<T extends { properties: { zoneId: string; name: string } }>(
+  base: fc.Arbitrary<T>,
+): fc.Arbitrary<T[]> {
+  return fc.array(base, { maxLength: MAX_CORPUS_ARRAY }).map((features) =>
+    features.map((feature, index) => ({
+      ...feature,
+      properties: {
+        ...feature.properties,
+        zoneId: `z${String(index)}-${feature.properties.zoneId}`.slice(0, 32),
+        name: `${String(index)} ${feature.properties.name}`.slice(0, 32),
+      },
+    })),
+  );
+}
+
+/** `ZoneSet` documents (24.10) obeying RF-17. */
+export const zoneSetArbitrary = fc.record({
+  schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.ZoneSet),
+  zoneSetRevisionId: zoneSetRevisionIdArbitrary,
+  networkRevisionId: networkRevisionIdArbitrary,
+  type: fc.constant('FeatureCollection' as const),
+  features: distinctFeatures(zoneArbitrary),
+});
+
+/** `CreateZoneSetRequest` bodies (24.9) obeying RF-17. */
+export const createZoneSetRequestArbitrary = fc.record({
+  zones: fc.record({
+    type: fc.constant('FeatureCollection' as const),
+    features: distinctFeatures(zoneInputArbitrary),
+  }),
+  parentZoneSetRevisionId: fc.option(zoneSetRevisionIdArbitrary, { nil: null }),
+});
+
+/** `ZoneSetManifest` documents (24.12) obeying RF-18 and RF-28. */
+export const zoneSetManifestArbitrary = fc.record({
+  schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.ZoneSetManifest),
+  zoneSetRevisionId: zoneSetRevisionIdArbitrary,
+  parentZoneSetRevisionId: fc.option(zoneSetRevisionIdArbitrary, { nil: null }),
+  networkRevisionId: networkRevisionIdArbitrary,
+  areaId: areaIdArbitrary,
+  zoneCount: fc.integer({ min: 1, max: 40 }),
+  gatewayToleranceMeters: fc.integer({ min: 0, max: 100 }),
+  artifacts: fc.constant([
+    {
+      role: 'zonesGeojson',
+      s3Key: 'projects/p/zones/zones-1/zones.geojson',
+      checksum: `sha256:${'0'.repeat(64)}`,
+      bytes: 2048,
+    },
+    {
+      role: 'zonesTaz',
+      s3Key: 'projects/p/zones/zones-1/zones.taz.xml',
+      checksum: `sha256:${'1'.repeat(64)}`,
+      bytes: 1024,
+    },
+  ]),
+  createdBy: uuidArbitrary,
+  createdAt: utcTimestampArbitrary,
+});

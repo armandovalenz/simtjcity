@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/properties/sourceEdgeIds"],
+  "fieldCodes": {
+    "/properties/sourceEdgeIds": "UNDECLARED_PROPERTY"
+  },
+  "criteria": ["24.6"],
+  "refinements": []
+}

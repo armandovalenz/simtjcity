@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/zones/features/0/properties/zoneId"
+  ],
+  "fieldCodes": {
+    "/zones/features/0/properties/zoneId": "TOO_LONG"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

@@ -21,6 +21,13 @@ import {
 } from './network/network-revision.js';
 import { CreateProjectRequestSchema, ProjectSchema } from './project/project.js';
 import { StudyAreaSchema } from './project/study-area.js';
+import {
+  CreateZoneSetRequestSchema,
+  ZoneInputSchema,
+  ZoneSchema,
+  ZoneSetManifestSchema,
+  ZoneSetSchema,
+} from './demand/zones.js';
 import { CURRENT_SCHEMA_VERSION, type SemVer } from './primitives/schema-version.js';
 
 /**
@@ -96,6 +103,31 @@ export const CONTRACTS = Object.freeze({
     schema: NetworkIdIndexSchema,
     kind: 'document',
     currentVersion: CURRENT_SCHEMA_VERSION.NetworkIdIndex,
+  }),
+  Zone: Object.freeze({
+    schema: ZoneSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  ZoneInput: Object.freeze({
+    schema: ZoneInputSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  CreateZoneSetRequest: Object.freeze({
+    schema: CreateZoneSetRequestSchema,
+    kind: 'request',
+    currentVersion: null,
+  }),
+  ZoneSet: Object.freeze({
+    schema: ZoneSetSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.ZoneSet,
+  }),
+  ZoneSetManifest: Object.freeze({
+    schema: ZoneSetManifestSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.ZoneSetManifest,
   }),
 } as const satisfies Record<string, ContractEntry>);
 

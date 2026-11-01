@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/properties/sourceEdgeIds/0"],
+  "fieldCodes": {
+    "/properties/sourceEdgeIds/0": "INVARIANT_VIOLATED"
+  },
+  "criteria": ["24.8"],
+  "refinements": ["RF-16"]
+}

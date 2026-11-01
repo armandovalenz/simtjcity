@@ -88,7 +88,7 @@ export interface BoundFixtureOptions {
 export interface BoundFixtureExpected {
   readonly code: 'VALIDATION_ERROR';
   readonly paths: readonly string[];
-  readonly fieldCodes: Readonly<Record<string, SchemaIssueCode>>;
+  readonly fieldCodes: Readonly<Record<string, string>>;
   readonly criteria: readonly string[];
   readonly refinements: readonly string[];
 }
@@ -388,16 +388,29 @@ export function generateBoundFixtures(options: BoundFixtureOptions = {}): Genera
           }
 
           const issues = parse(doc);
+          const errorsAtPointer =
+            issues === null ? [] : issues.fieldErrors.filter((fe) => fe.path === pointer);
+          const codesAtPointer = [...new Set(errorsAtPointer.map((fe) => fe.code))];
+          // The field code the adapter records for this bound: normally the
+          // generic `fieldCode` (sometimes alongside a secondary code such as
+          // INVALID_FORMAT when a padded string also breaks a pattern). A
+          // FIELD_CODE_RULES entry may instead rewrite the generic code into a
+          // single domain code — `maxItems` on `ZoneSet.features` becomes the
+          // sole `TOO_MANY_ZONES` (24.11). In that case `fieldCode` is absent
+          // and the one code present is the rewrite.
+          const hasGeneric = codesAtPointer.includes(fieldCode);
+          const actualFieldCode =
+            hasGeneric || codesAtPointer.length !== 1 ? fieldCode : (codesAtPointer[0] ?? fieldCode);
           const onlyThisBound =
             issues !== null &&
             issues.code === 'VALIDATION_ERROR' &&
             issues.fieldErrors.every((fe) => fe.path === pointer) &&
-            issues.fieldErrors.some((fe) => fe.code === fieldCode);
+            (hasGeneric || codesAtPointer.length === 1);
           // A recipe's document must fail with exactly the bound's field error.
           const recipeDefect = (): string | null => {
             if (issues === null) return 'materialized document is accepted';
             const extra = issues.fieldErrors.find(
-              (fe) => fe.path !== pointer || fe.code !== fieldCode,
+              (fe) => fe.path !== pointer || fe.code !== actualFieldCode,
             );
             if (extra !== undefined || issues.code !== 'VALIDATION_ERROR') {
               return `extra defect at ${extra === undefined || extra.path === '' ? '(root)' : extra.path}`;
@@ -419,7 +432,7 @@ export function generateBoundFixtures(options: BoundFixtureOptions = {}): Genera
             const expected: BoundFixtureExpected = {
               code: 'VALIDATION_ERROR',
               paths: [pointer],
-              fieldCodes: { [pointer]: fieldCode },
+              fieldCodes: { [pointer]: actualFieldCode },
               criteria: [BOUND_FIXTURE_CRITERION],
               refinements: [],
             };

@@ -140,7 +140,7 @@ def check_unique_artifact_s3_keys(s3_keys: Sequence[str]) -> list[RefinementIssu
     The Python twin of the TS ``refineUniqueArtifactS3Keys``. Walks the keys in order and
     reports a ``DUPLICATE`` issue at ``/artifacts/{k}/s3Key`` for each key that repeats one
     seen earlier, matching the TS side position for position. Shared by
-    ``NetworkRevisionManifest`` and, later, ``DemandRevisionManifest`` and ``ZoneSetManifest``.
+    ``NetworkRevisionManifest``, ``DemandRevisionManifest`` and ``ZoneSetManifest``.
     """
     issues: list[RefinementIssue] = []
     seen: set[str] = set()
@@ -151,4 +151,139 @@ def check_unique_artifact_s3_keys(s3_keys: Sequence[str]) -> list[RefinementIssu
             )
         else:
             seen.add(key)
+    return issues
+
+
+def _check_unique_edge_list(
+    edges: Sequence[str], list_name: str, prefix: IssuePath
+) -> list[RefinementIssue]:
+    issues: list[RefinementIssue] = []
+    seen: set[str] = set()
+    for index, edge in enumerate(edges):
+        if edge in seen:
+            issues.append(
+                RefinementIssue(
+                    path=(*prefix, "properties", list_name, index), field_code="DUPLICATE"
+                )
+            )
+        else:
+            seen.add(edge)
+    return issues
+
+
+def check_zone_properties(
+    kind: str,
+    gateway_edge_ids: Sequence[str],
+    source_edge_ids: Sequence[str] | None,
+    sink_edge_ids: Sequence[str] | None,
+    prefix: IssuePath = (),
+) -> list[RefinementIssue]:
+    """RF-16: the Zone / ZoneInput kind and edge-list rules (24.7, 24.8).
+
+    The Python twin of the TS ``refineZoneProperties``. ``source_edge_ids`` and
+    ``sink_edge_ids`` are ``None`` for a ZoneInput, whose properties omit the two derived
+    lists (24.6); they are then treated as absent, as the TS side does. ``prefix`` is the
+    path of the enclosing Zone feature: empty for a standalone ``Zone`` / ``ZoneInput``,
+    ``("features", k)`` or ``("zones", "features", k)`` when the feature sits inside a
+    ``ZoneSet`` or ``CreateZoneSetRequest`` and that container's validator calls this
+    function per feature, matching the way Zod runs the per-feature refinement.
+
+    Checks, in TS order:
+
+    - every present edge list is unique (``DUPLICATE`` at ``…/properties/<list>/{k}``);
+    - an INTERNAL zone has an empty ``gatewayEdgeIds`` (24.7), else one
+      ``INVARIANT_VIOLATED`` at ``…/properties/gatewayEdgeIds``;
+    - a SURROUNDING zone's ``sourceEdgeIds``/``sinkEdgeIds`` entries are all gateway edges
+      (24.8), else one ``INVARIANT_VIOLATED`` per offending entry naming it.
+    """
+    issues: list[RefinementIssue] = []
+    issues.extend(_check_unique_edge_list(gateway_edge_ids, "gatewayEdgeIds", prefix))
+    if source_edge_ids is not None:
+        issues.extend(_check_unique_edge_list(source_edge_ids, "sourceEdgeIds", prefix))
+    if sink_edge_ids is not None:
+        issues.extend(_check_unique_edge_list(sink_edge_ids, "sinkEdgeIds", prefix))
+
+    if kind == "INTERNAL":
+        if len(gateway_edge_ids) > 0:
+            issues.append(
+                RefinementIssue(
+                    path=(*prefix, "properties", "gatewayEdgeIds"),
+                    field_code="INVARIANT_VIOLATED",
+                )
+            )
+        return issues
+
+    gateways = set(gateway_edge_ids)
+    for list_name, edges in (
+        ("sourceEdgeIds", source_edge_ids),
+        ("sinkEdgeIds", sink_edge_ids),
+    ):
+        for index, edge in enumerate(edges or ()):
+            if edge not in gateways:
+                issues.append(
+                    RefinementIssue(
+                        path=(*prefix, "properties", list_name, index),
+                        field_code="INVARIANT_VIOLATED",
+                    )
+                )
+    return issues
+
+
+def check_unique_zone_identity(
+    features: Sequence[tuple[str, str]], prefix: IssuePath
+) -> list[RefinementIssue]:
+    """RF-17: ``zoneId`` and ``name`` are unique across a feature collection.
+
+    The Python twin of the TS ``refineUniqueZoneIdentity``. ``features`` is the list of
+    ``(zoneId, name)`` pairs in order; ``prefix`` is the path of the feature array
+    (``("features",)`` for ``ZoneSet``, ``("zones", "features")`` for
+    ``CreateZoneSetRequest``). A repeat is reported at ``…/{k}/properties/zoneId`` with
+    field code ``DUPLICATE_ZONE_ID`` and at ``…/{k}/properties/name`` with
+    ``DUPLICATE_ZONE_NAME``.
+    """
+    issues: list[RefinementIssue] = []
+    seen_ids: set[str] = set()
+    seen_names: set[str] = set()
+    for index, (zone_id, name) in enumerate(features):
+        if zone_id in seen_ids:
+            issues.append(
+                RefinementIssue(
+                    path=(*prefix, index, "properties", "zoneId"),
+                    field_code="DUPLICATE_ZONE_ID",
+                )
+            )
+        else:
+            seen_ids.add(zone_id)
+        if name in seen_names:
+            issues.append(
+                RefinementIssue(
+                    path=(*prefix, index, "properties", "name"),
+                    field_code="DUPLICATE_ZONE_NAME",
+                )
+            )
+        else:
+            seen_names.add(name)
+    return issues
+
+
+def check_zone_set_manifest(
+    zone_count: int, artifact_roles: Sequence[str], s3_keys: Sequence[str]
+) -> list[RefinementIssue]:
+    """RF-18 and RF-28 for ``ZoneSetManifest`` (24.13).
+
+    The Python twin of the TS ``ZoneSetManifestSchema`` ``.superRefine``, in field order:
+
+    - ``zoneCount`` floor of 1 (the base bound caps it at MAX_ZONES): an ``OUT_OF_RANGE``
+      at ``/zoneCount`` when it is below 1;
+    - exactly one artifact per role ``zonesGeojson`` and ``zonesTaz`` (RF-18): one
+      ``INVARIANT_VIOLATED`` at ``/artifacts`` per role not present exactly once;
+    - ``artifacts[].s3Key`` unique (RF-28).
+    """
+    issues: list[RefinementIssue] = []
+    if zone_count < 1:
+        issues.append(RefinementIssue(path=("zoneCount",), field_code="OUT_OF_RANGE"))
+    for role in ("zonesGeojson", "zonesTaz"):
+        if sum(1 for r in artifact_roles if r == role) != 1:
+            issues.append(RefinementIssue(path=("artifacts",), field_code="INVARIANT_VIOLATED"))
+    issues.extend(check_unique_artifact_s3_keys(s3_keys))
     return issues

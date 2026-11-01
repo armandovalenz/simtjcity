@@ -1,0 +1,23 @@
+{
+  "type": "Feature",
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [-117.04, 32.5],
+        [-117.02, 32.5],
+        [-117.02, 32.52],
+        [-117.04, 32.52],
+        [-117.04, 32.5]
+      ]
+    ]
+  },
+  "properties": {
+    "zoneId": "zone-san-ysidro",
+    "name": "San Ysidro crossing",
+    "kind": "SURROUNDING",
+    "gatewayEdgeIds": ["gw-1", "gw-2", "gw-3"],
+    "sourceEdgeIds": ["gw-1", "gw-2"],
+    "sinkEdgeIds": ["gw-3"]
+  }
+}

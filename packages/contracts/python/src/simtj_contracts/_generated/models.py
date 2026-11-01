@@ -74,6 +74,76 @@ class CreateProjectRequest(ContractModel):
     name: Annotated[str, Field(max_length=120, min_length=1)]
 
 
+type ParentZoneSetRevisionId = Annotated[str, Field(pattern="^zones-[a-z0-9][a-z0-9-]{0,47}$")]
+
+
+type CoordinateItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type CoordinateItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+type CoordinateItem = Annotated[
+    tuple[CoordinateItemItem, CoordinateItemItem1], Field(max_length=2, min_length=2)
+]
+
+
+type Coordinate = Annotated[list[CoordinateItem], Field(max_length=1000)]
+
+
+class Geometry(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    coordinates: Annotated[list[Coordinate], Field(max_length=16, min_length=1)]
+    type: Literal["Polygon"]
+
+
+type GatewayEdgeId = Annotated[
+    str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
+]
+
+
+class Properties(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    gateway_edge_ids: Annotated[list[GatewayEdgeId], Field(alias="gatewayEdgeIds", max_length=2000)]
+    kind: Literal["INTERNAL", "SURROUNDING"]
+    name: Annotated[str, Field(max_length=120, min_length=1)]
+    zone_id: Annotated[
+        str,
+        Field(alias="zoneId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+
+
+class Feature(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    geometry: Geometry
+    properties: Properties
+    type: Literal["Feature"]
+
+
+class Zones(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    features: Annotated[list[Feature], Field(max_length=40)]
+    type: Literal["FeatureCollection"]
+
+
+class CreateZoneSetRequest(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    parent_zone_set_revision_id: Annotated[
+        ParentZoneSetRevisionId | None, Field(alias="parentZoneSetRevisionId")
+    ]
+    zones: Zones
+
+
 class FieldError(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -507,25 +577,25 @@ class ProjectMembership(ContractModel):
     ]
 
 
-type CoordinateItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+type Coordinate1ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
 
 
-type CoordinateItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+type Coordinate1ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
 
 
-type CoordinateItem = Annotated[
-    tuple[CoordinateItemItem, CoordinateItemItem1], Field(max_length=2, min_length=2)
+type Coordinate1Item = Annotated[
+    tuple[Coordinate1ItemItem, Coordinate1ItemItem1], Field(max_length=2, min_length=2)
 ]
 
 
-type Coordinate = Annotated[list[CoordinateItem], Field(max_length=1000)]
+type Coordinate1 = Annotated[list[Coordinate1Item], Field(max_length=1000)]
 
 
 class Boundary(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    coordinates: Annotated[list[Coordinate], Field(max_length=16, min_length=1)]
+    coordinates: Annotated[list[Coordinate1], Field(max_length=16, min_length=1)]
     type: Literal["Polygon"]
 
 
@@ -569,3 +639,210 @@ class StudyArea(ContractModel):
         Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
     ]
     status: Literal["PENDING", "PREPARING", "VALIDATING", "READY", "FAILED"]
+
+
+type Coordinate2ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type Coordinate2ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+type Coordinate2Item = Annotated[
+    tuple[Coordinate2ItemItem, Coordinate2ItemItem1], Field(max_length=2, min_length=2)
+]
+
+
+type Coordinate2 = Annotated[list[Coordinate2Item], Field(max_length=1000)]
+
+
+class Geometry1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    coordinates: Annotated[list[Coordinate2], Field(max_length=16, min_length=1)]
+    type: Literal["Polygon"]
+
+
+type SinkEdgeId = Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+
+
+type SourceEdgeId = Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+
+
+class Properties1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    gateway_edge_ids: Annotated[list[GatewayEdgeId], Field(alias="gatewayEdgeIds", max_length=2000)]
+    kind: Literal["INTERNAL", "SURROUNDING"]
+    name: Annotated[str, Field(max_length=120, min_length=1)]
+    sink_edge_ids: Annotated[list[SinkEdgeId], Field(alias="sinkEdgeIds", max_length=2000)]
+    source_edge_ids: Annotated[list[SourceEdgeId], Field(alias="sourceEdgeIds", max_length=2000)]
+    zone_id: Annotated[
+        str,
+        Field(alias="zoneId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+
+
+class Zone(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    geometry: Geometry1
+    properties: Properties1
+    type: Literal["Feature"]
+
+
+type Coordinate3ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type Coordinate3ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+type Coordinate3Item = Annotated[
+    tuple[Coordinate3ItemItem, Coordinate3ItemItem1], Field(max_length=2, min_length=2)
+]
+
+
+type Coordinate3 = Annotated[list[Coordinate3Item], Field(max_length=1000)]
+
+
+class Geometry2(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    coordinates: Annotated[list[Coordinate3], Field(max_length=16, min_length=1)]
+    type: Literal["Polygon"]
+
+
+class Properties2(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    gateway_edge_ids: Annotated[list[GatewayEdgeId], Field(alias="gatewayEdgeIds", max_length=2000)]
+    kind: Literal["INTERNAL", "SURROUNDING"]
+    name: Annotated[str, Field(max_length=120, min_length=1)]
+    zone_id: Annotated[
+        str,
+        Field(alias="zoneId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+
+
+class ZoneInput(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    geometry: Geometry2
+    properties: Properties2
+    type: Literal["Feature"]
+
+
+type Coordinate4ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type Coordinate4ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+type Coordinate4Item = Annotated[
+    tuple[Coordinate4ItemItem, Coordinate4ItemItem1], Field(max_length=2, min_length=2)
+]
+
+
+type Coordinate4 = Annotated[list[Coordinate4Item], Field(max_length=1000)]
+
+
+class Geometry3(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    coordinates: Annotated[list[Coordinate4], Field(max_length=16, min_length=1)]
+    type: Literal["Polygon"]
+
+
+class Properties3(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    gateway_edge_ids: Annotated[list[GatewayEdgeId], Field(alias="gatewayEdgeIds", max_length=2000)]
+    kind: Literal["INTERNAL", "SURROUNDING"]
+    name: Annotated[str, Field(max_length=120, min_length=1)]
+    sink_edge_ids: Annotated[list[SinkEdgeId], Field(alias="sinkEdgeIds", max_length=2000)]
+    source_edge_ids: Annotated[list[SourceEdgeId], Field(alias="sourceEdgeIds", max_length=2000)]
+    zone_id: Annotated[
+        str,
+        Field(alias="zoneId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+
+
+class Feature1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    geometry: Geometry3
+    properties: Properties3
+    type: Literal["Feature"]
+
+
+class ZoneSet(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    features: Annotated[list[Feature1], Field(max_length=40)]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    type: Literal["FeatureCollection"]
+    zone_set_revision_id: Annotated[
+        str, Field(alias="zoneSetRevisionId", pattern="^zones-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
+class Artifact1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    bytes: Annotated[int, Field(ge=0, le=5497558138880)]
+    checksum: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")]
+    role: Literal["zonesGeojson", "zonesTaz"]
+    s3_key: Annotated[str, Field(alias="s3Key", max_length=1024, min_length=1)]
+
+
+class ZoneSetManifest(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    area_id: Annotated[str, Field(alias="areaId", pattern="^area-[a-z0-9][a-z0-9-]{0,47}$")]
+    artifacts: Annotated[list[Artifact1], Field(max_length=32)]
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    created_by: Annotated[
+        str,
+        Field(
+            alias="createdBy",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    gateway_tolerance_meters: Annotated[int, Field(alias="gatewayToleranceMeters", ge=0, le=100)]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    parent_zone_set_revision_id: Annotated[
+        ParentZoneSetRevisionId | None, Field(alias="parentZoneSetRevisionId")
+    ]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    zone_count: Annotated[int, Field(alias="zoneCount", ge=0, le=40)]
+    zone_set_revision_id: Annotated[
+        str, Field(alias="zoneSetRevisionId", pattern="^zones-[a-z0-9][a-z0-9-]{0,47}$")
+    ]

@@ -291,7 +291,12 @@ export function checkPatterns(schema: JsonValue, file: string): string[] {
 function checkClosedObjects(schema: JsonValue, name: string, file: string): string[] {
   const lines: string[] = [];
   walk(schema, (node, path) => {
-    if ('properties' in node && node['additionalProperties'] !== false) {
+    // Only an actual object *schema* must be closed. A node that merely contains
+    // a key named `properties` because a Contract has a field called
+    // `properties` (a GeoJSON Feature) is a property map, not a schema: it has
+    // no string `type`, so it is skipped. Zod emits `type: "object"` on every
+    // strict object, so a real object schema always carries it.
+    if ('properties' in node && hasType(node, 'object') && node['additionalProperties'] !== false) {
       lines.push(
         `GEN-SCHEMA ${name}: object at ${file}#${pointer(path)} does not set additionalProperties: false`,
       );

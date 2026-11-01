@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/zones/features"
+  ],
+  "fieldCodes": {
+    "/zones/features": "TOO_MANY_ZONES"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

@@ -1,0 +1,22 @@
+{
+  "type": "Feature",
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [-117.03, 32.53],
+        [-117.01, 32.53],
+        [-117.01, 32.54],
+        [-117.03, 32.54],
+        [-117.03, 32.53]
+      ]
+    ]
+  },
+  "properties": {
+    "zoneId": "zone-centro",
+    "name": "Zona Centro",
+    "kind": "INTERNAL",
+    "gatewayEdgeIds": [],
+    "sourceEdgeIds": ["e-100"]
+  }
+}

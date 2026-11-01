@@ -1,0 +1,50 @@
+{
+  "zones": {
+    "type": "FeatureCollection",
+    "features": [
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [-117.03, 32.53],
+              [-117.01, 32.53],
+              [-117.01, 32.54],
+              [-117.03, 32.54],
+              [-117.03, 32.53]
+            ]
+          ]
+        },
+        "properties": {
+          "zoneId": "zone-centro",
+          "name": "Zona Centro",
+          "kind": "INTERNAL",
+          "gatewayEdgeIds": []
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [-117.04, 32.5],
+              [-117.02, 32.5],
+              [-117.02, 32.52],
+              [-117.04, 32.52],
+              [-117.04, 32.5]
+            ]
+          ]
+        },
+        "properties": {
+          "zoneId": "zone-otay",
+          "name": "Otay",
+          "kind": "SURROUNDING",
+          "gatewayEdgeIds": ["gw-1", "gw-2"]
+        }
+      }
+    ]
+  },
+  "parentZoneSetRevisionId": null
+}

@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/features/1/properties/name"],
+  "fieldCodes": {
+    "/features/1/properties/name": "DUPLICATE_ZONE_NAME"
+  },
+  "criteria": ["24.10"],
+  "refinements": ["RF-17"]
+}

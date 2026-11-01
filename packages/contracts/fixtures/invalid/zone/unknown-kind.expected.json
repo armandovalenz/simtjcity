@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/properties/kind"],
+  "fieldCodes": {
+    "/properties/kind": "INVALID_ENUM"
+  },
+  "criteria": ["24.5"],
+  "refinements": []
+}

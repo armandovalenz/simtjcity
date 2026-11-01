@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/properties/gatewayEdgeIds/1"],
+  "fieldCodes": {
+    "/properties/gatewayEdgeIds/1": "DUPLICATE"
+  },
+  "criteria": ["24.5"],
+  "refinements": ["RF-16"]
+}

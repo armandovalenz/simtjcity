@@ -62,6 +62,71 @@ const STUDY_AREA_RING = [
 ];
 const STUDY_AREA_BBOX = [-117.0, 32.4, -116.9, 32.5];
 
+/** A small closed Polygon ring for a Zone feature (RF-11); independent of the service region. */
+const ZONE_RING = [
+  [-117.02, 32.42],
+  [-117.0, 32.42],
+  [-117.0, 32.44],
+  [-117.02, 32.44],
+  [-117.02, 32.42],
+];
+
+/** A valid Zone feature (SURROUNDING, so `gatewayEdgeIds` is non-empty) for the Zone seed. */
+const ZONE_SEED_DOCUMENT: JsonValue = {
+  type: 'Feature',
+  geometry: { type: 'Polygon', coordinates: [ZONE_RING] },
+  properties: {
+    zoneId: 'zone-otay',
+    name: 'Otay',
+    kind: 'SURROUNDING',
+    gatewayEdgeIds: ['gw1', 'gw2'],
+    sourceEdgeIds: ['gw1'],
+    sinkEdgeIds: ['gw2'],
+  },
+};
+
+/** The ZoneInput feature: a Zone feature without the two derived edge lists (24.6). */
+const ZONE_INPUT_SEED_DOCUMENT: JsonValue = {
+  type: 'Feature',
+  geometry: { type: 'Polygon', coordinates: [ZONE_RING] },
+  properties: {
+    zoneId: 'zone-otay',
+    name: 'Otay',
+    kind: 'SURROUNDING',
+    gatewayEdgeIds: ['gw1', 'gw2'],
+  },
+};
+
+/**
+ * `arrayItem` for a Zone/ZoneInput seed: when `gatewayEdgeIds` is grown past
+ * MAX_EDGES_PER_ZONE, each appended edge gets a distinct ID so RF-16 uniqueness
+ * is not a second defect, and because the extra values are gateways the
+ * source/sink subset relation (RF-16) still holds.
+ */
+function zoneEdgeArrayItem(pointer: string, index: number, template: JsonValue): JsonValue {
+  if (pointer.endsWith('/gatewayEdgeIds')) return `gw${String(index)}`;
+  return JSON.parse(JSON.stringify(template)) as JsonValue;
+}
+
+/**
+ * `arrayItem` for the ZoneSet / CreateZoneSetRequest seeds: when the feature
+ * list is grown past MAX_ZONES, each appended feature gets a distinct `zoneId`
+ * and `name` so RF-17 uniqueness is not a second defect; when a feature's
+ * `gatewayEdgeIds` is grown, delegate to the edge rule.
+ */
+function zoneSetArrayItem(pointer: string, index: number, template: JsonValue): JsonValue {
+  if (pointer.endsWith('/gatewayEdgeIds')) return `gw${String(index)}`;
+  if (pointer === '/features' || pointer === '/zones/features') {
+    const feature = JSON.parse(JSON.stringify(template)) as Record<string, JsonValue>;
+    const properties = { ...(feature['properties'] as Record<string, JsonValue>) };
+    properties['zoneId'] = `zone-${String(index)}`;
+    properties['name'] = `Zone ${String(index)}`;
+    feature['properties'] = properties;
+    return feature;
+  }
+  return JSON.parse(JSON.stringify(template)) as JsonValue;
+}
+
 export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureSeed[]>> =
   Object.freeze({
     ErrorEnvelope: [
@@ -224,6 +289,86 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           signalizedJunctionIds: [{ junctionId: 'j1', phaseIds: ['p1'] }],
           transitStopIds: ['s1'],
           transitRouteIds: ['r1'],
+        },
+      },
+    ],
+    // A SURROUNDING zone, so `gatewayEdgeIds` is non-empty and the generator can
+    // reach MAX_EDGES_PER_ZONE there; the source/sink lists are a subset of the
+    // gateways (RF-16). The generator grows the first MAX_EDGES_PER_ZONE field
+    // in document order, `gatewayEdgeIds`; `zoneEdgeArrayItem` gives each grown
+    // edge a distinct ID, so RF-16 uniqueness is not a second defect and the
+    // subset relation still holds. The polygon has one closed ring, so growing
+    // its ring or ring count stays a valid Polygon and only the bound fails.
+    // `zoneId` is the first SumoId in document order.
+    Zone: [{ document: ZONE_SEED_DOCUMENT, arrayItem: zoneEdgeArrayItem }],
+    ZoneInput: [{ document: ZONE_INPUT_SEED_DOCUMENT, arrayItem: zoneEdgeArrayItem }],
+    // A FeatureCollection of one ZoneInput feature. MAX_ZONES grows
+    // `/zones/features`; `zoneSetArrayItem` gives each grown feature a distinct
+    // `zoneId` and `name` so RF-17 is not a second defect. MAX_EDGES_PER_ZONE
+    // grows the first feature's `gatewayEdgeIds`.
+    CreateZoneSetRequest: [
+      {
+        document: {
+          zones: { type: 'FeatureCollection', features: [ZONE_INPUT_SEED_DOCUMENT] },
+          parentZoneSetRevisionId: null,
+        },
+        arrayItem: zoneSetArrayItem,
+      },
+    ],
+    // The `zones.geojson` document. MAX_ZONES grows `/features`, which
+    // FIELD_CODE_RULES maps to TOO_MANY_ZONES at `/features` (24.11);
+    // `zoneSetArrayItem` keeps `zoneId` and `name` distinct so the bound is the
+    // only defect.
+    ZoneSet: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          zoneSetRevisionId: 'zones-001',
+          networkRevisionId: 'net-001',
+          type: 'FeatureCollection',
+          features: [ZONE_SEED_DOCUMENT],
+        },
+        arrayItem: zoneSetArrayItem,
+      },
+    ],
+    // schemaVersion ends in a non-zero digit. `artifacts` holds the two required
+    // roles so RF-18 passes and the generator reaches `s3Key` and the array
+    // bound; `arrayItem` gives each grown artifact a distinct `s3Key` so RF-28
+    // is not a second defect past MAX_ARTIFACTS. `zoneCount` is in 1..MAX_ZONES.
+    ZoneSetManifest: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          zoneSetRevisionId: 'zones-001',
+          parentZoneSetRevisionId: null,
+          networkRevisionId: 'net-001',
+          areaId: 'area-001',
+          zoneCount: 2,
+          gatewayToleranceMeters: 20,
+          artifacts: [
+            {
+              role: 'zonesGeojson',
+              s3Key: 'projects/prj-001/zones/zones-001/zones.geojson',
+              checksum: `sha256:${'0'.repeat(64)}`,
+              bytes: 2048,
+            },
+            {
+              role: 'zonesTaz',
+              s3Key: 'projects/prj-001/zones/zones-001/zones.taz.xml',
+              checksum: `sha256:${'1'.repeat(64)}`,
+              bytes: 1024,
+            },
+          ],
+          createdBy: USER_SUB,
+          createdAt: ADDED_AT,
+        },
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/artifacts') {
+            const base = template as Record<string, JsonValue>;
+            const s3Key = typeof base['s3Key'] === 'string' ? base['s3Key'] : '';
+            return { ...base, s3Key: `${s3Key}#${String(index)}` };
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
         },
       },
     ],

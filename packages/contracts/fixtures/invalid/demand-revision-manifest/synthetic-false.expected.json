@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/synthetic"],
+  "fieldCodes": {
+    "/synthetic": "INVALID_ENUM"
+  },
+  "criteria": ["9.6"],
+  "refinements": []
+}

@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/artifacts/0/s3Key"
+  ],
+  "fieldCodes": {
+    "/artifacts/0/s3Key": "TOO_LONG"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

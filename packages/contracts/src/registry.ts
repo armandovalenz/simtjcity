@@ -38,6 +38,10 @@ import {
   TimeProfileSchema,
   TrafficInputSchema,
 } from './demand/demand-inputs.js';
+import {
+  DemandBuildSchema,
+  DemandRevisionManifestSchema,
+} from './demand/demand-builds.js';
 import { CURRENT_SCHEMA_VERSION, type SemVer } from './primitives/schema-version.js';
 
 /**
@@ -178,6 +182,16 @@ export const CONTRACTS = Object.freeze({
     schema: DemandSwitchRequestSchema,
     kind: 'request',
     currentVersion: null,
+  }),
+  DemandBuild: Object.freeze({
+    schema: DemandBuildSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.DemandBuild,
+  }),
+  DemandRevisionManifest: Object.freeze({
+    schema: DemandRevisionManifestSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.DemandRevisionManifest,
   }),
 } as const satisfies Record<string, ContractEntry>);
 

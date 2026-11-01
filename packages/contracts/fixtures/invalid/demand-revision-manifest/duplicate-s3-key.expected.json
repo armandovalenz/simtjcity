@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/artifacts/3/s3Key"],
+  "fieldCodes": {
+    "/artifacts/3/s3Key": "DUPLICATE"
+  },
+  "criteria": ["24.33"],
+  "refinements": ["RF-28"]
+}

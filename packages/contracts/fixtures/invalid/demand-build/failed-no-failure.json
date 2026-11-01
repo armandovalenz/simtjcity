@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "1.0.0",
+  "demandBuildId": "dbuild-0002",
+  "projectId": "prj-zona-rio",
+  "zoneSetRevisionId": "zones-0001",
+  "networkRevisionId": "net-0001",
+  "inputsS3Key": "projects/prj-zona-rio/demand-builds/dbuild-0002/inputs.json",
+  "status": "FAILED",
+  "synthetic": true,
+  "dataLabel": "SYNTHETIC_DEMAND",
+  "createdBy": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "correlationId": "1c7f2d4f-7b5f-4e3c-8a2b-3d4e5f6a7b8c",
+  "createdAt": "2026-01-02T03:04:05.000Z"
+}

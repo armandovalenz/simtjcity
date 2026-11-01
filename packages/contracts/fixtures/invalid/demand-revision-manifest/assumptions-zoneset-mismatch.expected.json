@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/assumptions/zoneSetRevisionId"],
+  "fieldCodes": {
+    "/assumptions/zoneSetRevisionId": "INVARIANT_VIOLATED"
+  },
+  "criteria": ["24.37"],
+  "refinements": ["RF-25"]
+}

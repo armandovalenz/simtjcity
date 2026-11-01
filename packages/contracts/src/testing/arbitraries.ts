@@ -11,6 +11,8 @@ import fc from 'fast-check';
 import { ROLES, type Role } from '../access/roles.js';
 import { VEHICLE_CLASSES } from '../demand/vehicle-class.js';
 import { CURRENT_SCHEMA_VERSION } from '../primitives/schema-version.js';
+import { ERROR_CODES, ERROR_CODE_TABLE } from '../errors/codes.js';
+import { SYNTHETIC_DEMAND } from '../constants/labels.js';
 
 /** Corpus cap on free-string length (testing.md). */
 const MAX_CORPUS_STRING = 32;
@@ -625,3 +627,146 @@ export const demandSwitchRequestArbitrary = fc.record({
   expectedHeadVersionId: versionIdArbitrary,
   demandRevisionId: demandRevisionIdArbitrary,
 });
+
+// --- Demand builds and manifest (Requirement 24) ---------------------------
+
+/** A `dbuild-` demand build ID, matching `ID_SCHEMAS.dbuild` (24.41). */
+export const demandBuildIdArbitrary: fc.Arbitrary<string> = fc
+  .stringMatching(/^[a-z0-9]{1,12}$/)
+  .map((suffix) => `dbuild-${suffix}`);
+
+/** A `DemandBuild.failure`, with `retryable` always matching the code table (RF-15). */
+const demandBuildFailureArbitrary = fc.record(
+  {
+    code: fc.constantFrom(...ERROR_CODES),
+    message: fc
+      .array(fc.constantFrom('a', 'b', 'c', ' ', '1'), { minLength: 0, maxLength: MAX_CORPUS_STRING })
+      .map((chars) => chars.join('')),
+    details: fc.option(
+      fc.record(
+        {
+          totalTrips: fc.integer({ min: 0, max: 1_000 }),
+          byVehicleClass: fc.constant(
+            Object.fromEntries(VEHICLE_CLASSES.map((c) => [c, 0])) as Record<string, number>,
+          ),
+          tool: nameArbitrary,
+        },
+        { requiredKeys: [] },
+      ),
+      { nil: undefined },
+    ),
+  },
+  { requiredKeys: ['code', 'message'] },
+).map((failure) => {
+  const retryable = ERROR_CODE_TABLE[failure.code].retryable;
+  const { details, ...rest } = failure;
+  return details === undefined ? { ...rest, retryable } : { ...rest, retryable, details };
+});
+
+/**
+ * `DemandBuild` documents (24.25) obeying RF-22 and RF-15. A READY build carries
+ * a `demandRevisionId` and no `failure`; a FAILED build carries a `failure` with
+ * a table-correct `retryable` and no `demandRevisionId`; a PENDING or BUILDING
+ * build carries neither.
+ */
+export const demandBuildArbitrary = fc
+  .tuple(
+    fc.record({
+      schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.DemandBuild),
+      demandBuildId: demandBuildIdArbitrary,
+      projectId: projectIdArbitrary,
+      zoneSetRevisionId: zoneSetRevisionIdArbitrary,
+      networkRevisionId: networkRevisionIdArbitrary,
+      inputsS3Key: s3KeyArbitrary,
+      createdBy: uuidArbitrary,
+      correlationId: uuidArbitrary,
+      createdAt: utcTimestampArbitrary,
+    }),
+    fc.constantFrom('PENDING', 'BUILDING', 'READY', 'FAILED'),
+    demandRevisionIdArbitrary,
+    demandBuildFailureArbitrary,
+  )
+  .map(([base, status, demandRevisionId, failure]) => {
+    const common = { ...base, status, synthetic: true as const, dataLabel: SYNTHETIC_DEMAND };
+    if (status === 'READY') return { ...common, demandRevisionId };
+    if (status === 'FAILED') return { ...common, failure };
+    return common;
+  });
+
+/** Per-class counts: one non-negative integer per VehicleClass, no other key (PerClassCounts). */
+function perClassCounts(value: number): Record<string, number> {
+  return Object.fromEntries(VEHICLE_CLASSES.map((c) => [c, value]));
+}
+
+/**
+ * `DemandRevisionManifest` documents (24.33) obeying RF-25 and RF-28. The
+ * per-class routability blocks balance (`requested = routed + unroutable`), the
+ * totals equal the sum over classes, `tripCount` equals the total routed trips,
+ * `assumptions.zoneSetRevisionId` equals the manifest `zoneSetRevisionId`, and
+ * the four artifact roles are each present once with distinct S3 keys.
+ */
+export const demandRevisionManifestArbitrary = fc
+  .tuple(
+    fc.record({
+      schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.DemandRevisionManifest),
+      demandRevisionId: demandRevisionIdArbitrary,
+      networkRevisionId: networkRevisionIdArbitrary,
+      zoneSetRevisionId: zoneSetRevisionIdArbitrary,
+      generatorName: nameArbitrary,
+      seed: fc.integer({ min: 0, max: 2_147_483_647 }),
+      correlationId: uuidArbitrary,
+      inputFingerprint: sha256ChecksumArbitrary,
+      createdAt: utcTimestampArbitrary,
+    }),
+    // Per-class (routed, unroutable); requested derived so each block balances.
+    fc.integer({ min: 0, max: 100 }),
+    fc.integer({ min: 0, max: 100 }),
+    timeProfileArbitrary,
+  )
+  .map(([base, routedPer, unroutablePer, timeProfile]) => {
+    const classCount = VEHICLE_CLASSES.length;
+    const requestedPer = routedPer + unroutablePer;
+    const byVehicleClass = Object.fromEntries(
+      VEHICLE_CLASSES.map((c) => [
+        c,
+        { requestedTrips: requestedPer, routedTrips: routedPer, unroutableTrips: unroutablePer },
+      ]),
+    );
+    const routedTotal = routedPer * classCount;
+    const unroutableTotal = unroutablePer * classCount;
+    return {
+      schemaVersion: base.schemaVersion,
+      demandRevisionId: base.demandRevisionId,
+      networkRevisionId: base.networkRevisionId,
+      zoneSetRevisionId: base.zoneSetRevisionId,
+      generator: { name: base.generatorName, version: '1.0.0' },
+      seed: base.seed,
+      timeWindow: timeProfile.timeWindow,
+      tripCount: routedTotal,
+      assumptions: {
+        method: 'ZONES_OD2TRIPS_DUAROUTER' as const,
+        zoneSetRevisionId: base.zoneSetRevisionId,
+        odTotalsByVehicleClass: perClassCounts(requestedPer),
+        vTypeDefaultsVersion: '1.0.0',
+        timeProfile,
+        sumoVersion: '1.20.0',
+      },
+      routability: {
+        requestedTrips: requestedPer * classCount,
+        routedTrips: routedTotal,
+        unroutableTrips: unroutableTotal,
+        byVehicleClass,
+        unroutableTripIds: [],
+      },
+      dataLabel: SYNTHETIC_DEMAND,
+      provenance: { correlationId: base.correlationId, inputFingerprint: base.inputFingerprint },
+      synthetic: true as const,
+      artifacts: [
+        { role: 'odInputs', s3Key: `projects/${base.demandRevisionId}/od-inputs.json`, checksum: `sha256:${'0'.repeat(64)}`, bytes: 1 },
+        { role: 'vtypes', s3Key: `projects/${base.demandRevisionId}/vtypes.add.xml`, checksum: `sha256:${'1'.repeat(64)}`, bytes: 2 },
+        { role: 'trips', s3Key: `projects/${base.demandRevisionId}/trips.trips.xml`, checksum: `sha256:${'2'.repeat(64)}`, bytes: 3 },
+        { role: 'routes', s3Key: `projects/${base.demandRevisionId}/routes.rou.xml`, checksum: `sha256:${'3'.repeat(64)}`, bytes: 4 },
+      ],
+      createdAt: base.createdAt,
+    };
+  });

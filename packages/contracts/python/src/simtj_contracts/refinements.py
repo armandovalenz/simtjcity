@@ -373,6 +373,124 @@ def check_demand_draft(
     return issues
 
 
+def check_demand_build(
+    status: str,
+    has_demand_revision_id: bool,
+    failure_code: str | None,
+    failure_retryable: bool | None,
+) -> list[RefinementIssue]:
+    """RF-22 and RF-15 for ``DemandBuild`` (24.26, 24.27, 24.28).
+
+    The Python twin of the TS ``DemandBuildSchema`` ``.superRefine``, in field order:
+
+    - RF-22: ``demandRevisionId`` is present exactly when ``status`` is ``READY`` (24.26),
+      else one ``INVARIANT_VIOLATED`` at ``/demandRevisionId``;
+    - RF-22: ``failure`` is present exactly when ``status`` is ``FAILED`` (24.27), else one
+      ``INVARIANT_VIOLATED`` at ``/failure``;
+    - RF-15: when a ``failure`` is present, ``failure.retryable`` equals
+      ``ERROR_CODE_TABLE[code].retryable`` (24.28), reported at ``/failure/retryable``.
+
+    ``failure_code`` and ``failure_retryable`` are ``None`` when the build has no
+    ``failure``.
+    """
+    issues: list[RefinementIssue] = []
+    if (status == "READY") != has_demand_revision_id:
+        issues.append(RefinementIssue(path=("demandRevisionId",), field_code="INVARIANT_VIOLATED"))
+    has_failure = failure_code is not None
+    if (status == "FAILED") != has_failure:
+        issues.append(RefinementIssue(path=("failure",), field_code="INVARIANT_VIOLATED"))
+    if failure_code is not None and failure_retryable is not None:
+        issues.extend(
+            check_retryable(failure_code, failure_retryable, path=("failure", "retryable"))
+        )
+    return issues
+
+
+_DEMAND_ARTIFACT_ROLES = ("odInputs", "vtypes", "trips", "routes")
+_VEHICLE_CLASSES = (
+    "passenger",
+    "taxi",
+    "motorcycle",
+    "delivery",
+    "truck",
+    "trailer",
+    "coach",
+    "bicycle",
+)
+
+
+def check_demand_revision_manifest(
+    trip_count: int,
+    zone_set_revision_id: str,
+    assumptions_zone_set_revision_id: str,
+    totals: tuple[int, int, int],
+    by_vehicle_class: Sequence[tuple[str, tuple[int, int, int]]],
+    artifact_roles: Sequence[str],
+    s3_keys: Sequence[str],
+) -> list[RefinementIssue]:
+    """RF-25 and RF-28 for ``DemandRevisionManifest`` (24.36, 24.37, 24.40).
+
+    The Python twin of the TS ``DemandRevisionManifestSchema`` ``.superRefine``, in field
+    order. ``totals`` and each ``by_vehicle_class`` entry hold
+    ``(requestedTrips, routedTrips, unroutableTrips)``; ``by_vehicle_class`` is the list of
+    ``(vehicleClass, counts)`` pairs in ``VehicleClass`` order.
+
+    - each total balances ``requested = routed + unroutable`` (``/routability/requestedTrips``);
+    - each per-class block balances (``/routability/byVehicleClass/<class>/requestedTrips``);
+    - the totals equal the sum of the per-class blocks for each of the three counts
+      (``/routability/<count>``);
+    - ``tripCount`` equals the total routed trips (``/tripCount``);
+    - ``assumptions.zoneSetRevisionId`` equals the manifest ``zoneSetRevisionId``
+      (``/assumptions/zoneSetRevisionId``, 24.37);
+    - exactly one artifact per demand role (``/artifacts``, 24.40);
+    - ``artifacts[].s3Key`` unique (RF-28).
+
+    Each mismatch is an ``INVARIANT_VIOLATED``.
+    """
+    issues: list[RefinementIssue] = []
+    requested, routed, unroutable = totals
+
+    if requested != routed + unroutable:
+        issues.append(
+            RefinementIssue(path=("routability", "requestedTrips"), field_code="INVARIANT_VIOLATED")
+        )
+
+    for vehicle_class, (req, rou, unr) in by_vehicle_class:
+        if req != rou + unr:
+            issues.append(
+                RefinementIssue(
+                    path=("routability", "byVehicleClass", vehicle_class, "requestedTrips"),
+                    field_code="INVARIANT_VIOLATED",
+                )
+            )
+
+    sums = [sum(counts[i] for _, counts in by_vehicle_class) for i in range(3)]
+    for field, total, class_sum in zip(
+        ("requestedTrips", "routedTrips", "unroutableTrips"), totals, sums, strict=True
+    ):
+        if total != class_sum:
+            issues.append(
+                RefinementIssue(path=("routability", field), field_code="INVARIANT_VIOLATED")
+            )
+
+    if trip_count != routed:
+        issues.append(RefinementIssue(path=("tripCount",), field_code="INVARIANT_VIOLATED"))
+
+    if assumptions_zone_set_revision_id != zone_set_revision_id:
+        issues.append(
+            RefinementIssue(
+                path=("assumptions", "zoneSetRevisionId"), field_code="INVARIANT_VIOLATED"
+            )
+        )
+
+    for role in _DEMAND_ARTIFACT_ROLES:
+        if sum(1 for r in artifact_roles if r == role) != 1:
+            issues.append(RefinementIssue(path=("artifacts",), field_code="INVARIANT_VIOLATED"))
+
+    issues.extend(check_unique_artifact_s3_keys(s3_keys))
+    return issues
+
+
 def check_demand_switch(
     from_demand_revision_id: str, to_demand_revision_id: str
 ) -> list[RefinementIssue]:

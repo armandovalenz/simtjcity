@@ -540,4 +540,146 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         document: { expectedHeadVersionId: 'v000001', demandRevisionId: 'demand-002' },
       },
     ],
+    // A FAILED DemandBuild, so `failure` is present and the generator reaches the
+    // bounds inside it (message, details.totalTrips/byVehicleClass, details.tool);
+    // no `demandRevisionId`, so RF-22 passes. The code is non-retryable and
+    // `retryable` matches the table (RF-15). Growing any one bounded field fires
+    // the base max/length failure, which suppresses the object refinement, so the
+    // bound stays the only defect. schemaVersion ends in a non-zero digit so
+    // padding keeps the reader pattern matching.
+    DemandBuild: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          demandBuildId: 'dbuild-001',
+          projectId: 'prj-001',
+          zoneSetRevisionId: 'zones-001',
+          networkRevisionId: 'net-001',
+          inputsS3Key: 'projects/prj-001/demand-builds/dbuild-001/inputs.json',
+          status: 'FAILED',
+          synthetic: true,
+          dataLabel: 'SYNTHETIC_DEMAND',
+          createdBy: USER_SUB,
+          correlationId: CORRELATION_ID,
+          createdAt: ADDED_AT,
+          failure: {
+            code: 'DEMAND_TOOL_FAILED',
+            message: 'The demand build tool failed.',
+            retryable: false,
+            details: {
+              totalTrips: 100,
+              byVehicleClass: {
+                passenger: 10,
+                taxi: 10,
+                motorcycle: 10,
+                delivery: 10,
+                truck: 10,
+                trailer: 10,
+                coach: 10,
+                bicycle: 10,
+              },
+              tool: 'duarouter',
+            },
+          },
+        },
+      },
+    ],
+    // A balanced DemandRevisionManifest (RF-25): each per-class block is
+    // requested=1, routed=1, unroutable=0; the totals are the sum over the eight
+    // classes (8, 8, 0); tripCount equals routedTrips (8);
+    // assumptions.zoneSetRevisionId equals the manifest zoneSetRevisionId; and
+    // the four artifact roles are each present once with distinct S3 keys.
+    // Growing any one bounded field fires the base failure, which suppresses the
+    // object refinement, so the bound is the only defect. schemaVersion ends in a
+    // non-zero digit. unroutableTripIds holds one ID so the MAX_UNROUTABLE_TRIP_IDS
+    // array bound and the SumoId item bound are reached.
+    DemandRevisionManifest: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          demandRevisionId: 'demand-001',
+          networkRevisionId: 'net-001',
+          zoneSetRevisionId: 'zones-001',
+          generator: { name: 'od2trips+duarouter', version: '1.20.0' },
+          seed: 42,
+          timeWindow: { startSeconds: 0, endSeconds: 3600 },
+          tripCount: 8,
+          assumptions: {
+            method: 'ZONES_OD2TRIPS_DUAROUTER',
+            zoneSetRevisionId: 'zones-001',
+            odTotalsByVehicleClass: {
+              passenger: 1,
+              taxi: 1,
+              motorcycle: 1,
+              delivery: 1,
+              truck: 1,
+              trailer: 1,
+              coach: 1,
+              bicycle: 1,
+            },
+            vTypeDefaultsVersion: '1.0.0',
+            timeProfile: {
+              timeWindow: { startSeconds: 0, endSeconds: 3600 },
+              sliceSeconds: 900,
+              sliceShares: [1],
+            },
+            sumoVersion: '1.20.0',
+          },
+          routability: {
+            requestedTrips: 8,
+            routedTrips: 8,
+            unroutableTrips: 0,
+            byVehicleClass: {
+              passenger: { requestedTrips: 1, routedTrips: 1, unroutableTrips: 0 },
+              taxi: { requestedTrips: 1, routedTrips: 1, unroutableTrips: 0 },
+              motorcycle: { requestedTrips: 1, routedTrips: 1, unroutableTrips: 0 },
+              delivery: { requestedTrips: 1, routedTrips: 1, unroutableTrips: 0 },
+              truck: { requestedTrips: 1, routedTrips: 1, unroutableTrips: 0 },
+              trailer: { requestedTrips: 1, routedTrips: 1, unroutableTrips: 0 },
+              coach: { requestedTrips: 1, routedTrips: 1, unroutableTrips: 0 },
+              bicycle: { requestedTrips: 1, routedTrips: 1, unroutableTrips: 0 },
+            },
+            unroutableTripIds: ['trip-0'],
+          },
+          dataLabel: 'SYNTHETIC_DEMAND',
+          provenance: { correlationId: CORRELATION_ID, inputFingerprint: `sha256:${'0'.repeat(64)}` },
+          synthetic: true,
+          artifacts: [
+            {
+              role: 'odInputs',
+              s3Key: 'projects/prj-001/demand/demand-001/od-inputs.json',
+              checksum: `sha256:${'0'.repeat(64)}`,
+              bytes: 1024,
+            },
+            {
+              role: 'vtypes',
+              s3Key: 'projects/prj-001/demand/demand-001/vtypes.add.xml',
+              checksum: `sha256:${'1'.repeat(64)}`,
+              bytes: 512,
+            },
+            {
+              role: 'trips',
+              s3Key: 'projects/prj-001/demand/demand-001/trips.trips.xml',
+              checksum: `sha256:${'2'.repeat(64)}`,
+              bytes: 2048,
+            },
+            {
+              role: 'routes',
+              s3Key: 'projects/prj-001/demand/demand-001/routes.rou.xml',
+              checksum: `sha256:${'3'.repeat(64)}`,
+              bytes: 4096,
+            },
+          ],
+          createdAt: ADDED_AT,
+        },
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/artifacts') {
+            const base = template as Record<string, JsonValue>;
+            const s3Key = typeof base['s3Key'] === 'string' ? base['s3Key'] : '';
+            return { ...base, s3Key: `${s3Key}#${String(index)}` };
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+      },
+    ],
   });

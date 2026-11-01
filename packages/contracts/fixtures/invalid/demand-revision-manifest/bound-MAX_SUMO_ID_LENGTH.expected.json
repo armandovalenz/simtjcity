@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/routability/unroutableTripIds/0"
+  ],
+  "fieldCodes": {
+    "/routability/unroutableTripIds/0": "TOO_LONG"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

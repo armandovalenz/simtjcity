@@ -405,6 +405,83 @@ class DemandSwitch(_gen.DemandSwitch):
 DemandSwitchRequest = _gen.DemandSwitchRequest
 
 
+# ---------------------------------------------------------------------------
+# Demand builds and manifest (Requirement 24)
+# ---------------------------------------------------------------------------
+
+_VEHICLE_CLASSES = (
+    "passenger",
+    "taxi",
+    "motorcycle",
+    "delivery",
+    "truck",
+    "trailer",
+    "coach",
+    "bicycle",
+)
+
+
+class DemandBuild(_gen.DemandBuild):
+    """``DemandBuild`` with RF-22 (status couplings) and RF-15 (failure.retryable).
+
+    ``synthetic`` and ``dataLabel`` are fixed literals by the generated model (24.25), so a
+    wrong label fails the base model before this runs. An absent ``demandRevisionId`` or
+    ``failure`` is the ``MISSING`` sentinel.
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        failure = self.failure
+        has_failure = failure is not MISSING and failure is not None
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_demand_build(
+                status=self.status,
+                has_demand_revision_id=self.demand_revision_id is not MISSING
+                and self.demand_revision_id is not None,
+                failure_code=failure.code if has_failure else None,
+                failure_retryable=failure.retryable if has_failure else None,
+            ),
+        )
+        return self
+
+
+class DemandRevisionManifest(_gen.DemandRevisionManifest):
+    """``DemandRevisionManifest`` with RF-25 (routability balance, zoneSet, roles) and RF-28.
+
+    ``synthetic`` is the literal ``true`` (9.6) and ``dataLabel`` the literal
+    ``SYNTHETIC_DEMAND`` (24.38), enforced by the generated model. The per-class routability
+    blocks are read in ``VehicleClass`` order through the snake_case attributes of the
+    generated ``byVehicleClass`` model.
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        r = self.routability
+        by_class: list[tuple[str, tuple[int, int, int]]] = []
+        for vehicle_class in _VEHICLE_CLASSES:
+            counts = getattr(r.by_vehicle_class, vehicle_class)
+            by_class.append(
+                (
+                    vehicle_class,
+                    (counts.requested_trips, counts.routed_trips, counts.unroutable_trips),
+                )
+            )
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_demand_revision_manifest(
+                trip_count=self.trip_count,
+                zone_set_revision_id=self.zone_set_revision_id,
+                assumptions_zone_set_revision_id=self.assumptions.zone_set_revision_id,
+                totals=(r.requested_trips, r.routed_trips, r.unroutable_trips),
+                by_vehicle_class=by_class,
+                artifact_roles=[a.role for a in self.artifacts],
+                s3_keys=[a.s3_key for a in self.artifacts],
+            ),
+        )
+        return self
+
+
 # Registered Contract name -> public model, same names as TS ``CONTRACTS``.
 # Most models subclass ``ContractModel``; ``OdMatrix`` is a ``RootModel`` over a bounded
 # list, so the mapping is typed to the common ``BaseModel`` base.
@@ -435,6 +512,8 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "DemandRequest": DemandRequest,
         "DemandSwitch": DemandSwitch,
         "DemandSwitchRequest": DemandSwitchRequest,
+        "DemandBuild": DemandBuild,
+        "DemandRevisionManifest": DemandRevisionManifest,
     }
 )
 
@@ -450,6 +529,8 @@ __all__: Sequence[str] = (
     "DemandRequest",
     "DemandSwitch",
     "DemandSwitchRequest",
+    "DemandBuild",
+    "DemandRevisionManifest",
     "ErrorEnvelope",
     "FieldError",
     "NetworkIdIndex",

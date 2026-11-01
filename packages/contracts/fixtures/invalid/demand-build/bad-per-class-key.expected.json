@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/failure/details/byVehicleClass/bus"],
+  "fieldCodes": {
+    "/failure/details/byVehicleClass/bus": "UNDECLARED_PROPERTY"
+  },
+  "criteria": ["24.34"],
+  "refinements": []
+}

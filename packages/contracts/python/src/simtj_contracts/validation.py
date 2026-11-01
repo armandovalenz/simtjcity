@@ -455,10 +455,16 @@ def _map_error(error: Mapping[str, Any], data: Any) -> _MappedIssue:
     path = _normalize_loc(error["loc"], data, error_type)
 
     if error_type == REFINEMENT_ERROR_TYPE:
+        # A refinement issue carries the exact contract path chosen by the RF-nn function
+        # (``models.py``), not a native Pydantic ``loc``. It never holds a union member tag,
+        # and it may name a field absent from the input (a coupling such as RF-22 reports at
+        # ``/demandRevisionId`` or ``/failure`` precisely when that field is missing). So the
+        # raw ``loc`` is kept verbatim; ``_normalize_loc`` would wrongly drop an absent
+        # segment and collapse the pointer to the document root.
         field_code = (ctx or {}).get("field_code")
         top_code = (ctx or {}).get("top_code")
         return _MappedIssue(
-            path=path,
+            path=tuple(error["loc"]),
             code=field_code if field_code in _FIELD_ERROR_ENTRY_CODE_SET else "INVARIANT_VIOLATED",
             input=None,
             top_code=top_code if top_code in _ERROR_CODE_SET else None,

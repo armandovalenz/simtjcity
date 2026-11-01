@@ -27,6 +27,7 @@ export * from './project/study-area.js';
 export * from './network/network-revision.js';
 export * from './demand/zones.js';
 export * from './demand/demand-inputs.js';
+export * from './demand/demand-builds.js';
 
 export * from './registry.js';
 export { parseContract, type ContractOf, type ParseResult } from './validate.js';

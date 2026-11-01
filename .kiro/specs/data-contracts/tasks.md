@@ -134,23 +134,23 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - These tests walk whatever is registered, so they cover each family as it is added.
     - _Requirements: 1.2, 1.5, 2.7, 6.7, 16.3, 16.4, 19.3, 20.2, 20.3_
 
-  - [ ] 4.6 Implement the Python UTF-16 String_Length check and the `minLength` guard (DC-21)
-    - `_base.py`: at class creation, `ContractModel` walks each field annotation (through `Annotated`, `list`, `tuple` and unions, not into nested models) and records every `str` position carrying `MinLen` or `MaxLen` metadata, either the field itself or an item of a `list` or `tuple` field. After field validation it measures each recorded string as `len(s.encode("utf-16-le", "surrogatepass")) // 2` and raises `string_too_short` / `string_too_long` at the field or item path through `ValidationError.from_exception_data`, so `to_contract_issues` maps it to `TOO_SHORT` / `TOO_LONG` at the JSON Pointer Zod reports. The generated `max_length` stays as a pre-check. The TS side does not change.
-    - `generate.ts`: fail with `GEN-BOUND <schema path>: minLength > 1 on a free-text string (DC-21)` when an unpatterned string schema has a `minLength` greater than 1. No current contract has one.
-    - Hand-written fixtures on `ErrorEnvelope.message`, tagged `criteria: ["20.9", "20.11"]`, with U+1F6A6 written as the `\ud83d\udea6` escape pair so the file stays ASCII: `valid/error-envelope/unversioned/message-non-bmp-at-limit.json` (498 ASCII characters plus 🚦, String_Length 500) and `invalid/error-envelope/message-non-bmp-over-limit.json` (499 ASCII characters plus 🚦, String_Length 501) with `.expected.json` `VALIDATION_ERROR`, `/message` → `TOO_LONG`.
-    - Unit tests in both languages: the two fixtures; a lone surrogate counts as one unit; a bounded string item of a `list` field reports the item path; `string_too_long` and `string_too_short` map to `TOO_LONG` and `TOO_SHORT`; the `GEN-BOUND` guard fires on a test-local schema with `minLength: 2` and no `pattern`, and not on a patterned one.
+  - [-] 4.6 Add the String_Length fixtures and pin Zod's counting unit (DC-21)
+    - No new validator in either language. Zod 4.6.7 `$ZodCheckMinLength` / `$ZodCheckMaxLength` count code points through `util.codePointLength`, and Pydantic `min_length` / `max_length` count Python `str` code points, so both already agree with the generated JSON Schema. `_base.py` gains no length check and `generate.ts` gains no `minLength` `GEN-BOUND` guard.
+    - Hand-written fixtures on `ErrorEnvelope.message`, tagged `criteria: ["20.9", "20.11"]` and `refinements: []`, with U+1F6A6 written as the `\ud83d\udea6` escape pair so the file stays ASCII: `valid/error-envelope/unversioned/message-non-bmp-at-limit.json` (499 ASCII characters plus 🚦, String_Length 500) and `invalid/error-envelope/message-non-bmp-over-limit.json` (500 ASCII characters plus 🚦, String_Length 501) with `.expected.json` `VALIDATION_ERROR`, `/message` → `TOO_LONG`.
+    - TS example test pinning Zod's counting unit: a string of 300 🚦 (String_Length 300, UTF-16 length 600) is accepted by `z.string().max(500)`, and 500 ASCII characters plus 🚦 is rejected. If a Zod upgrade changes the unit, this test fails.
+    - Python example test that `len` semantics agree: `len` of the 300 🚦 string is 300, of 500 ASCII plus 🚦 is 501, and a lone surrogate (`"\ud83d"`) counts as 1, matching `[...s].length` in JavaScript.
     - Verify: `pnpm --filter @simtj/contracts build` leaves the bound fixtures unchanged, and the contract tests in both languages exit 0.
-    - _Requirements: 16.5, 20.9, 20.11; design DC-21_
+    - _Requirements: 20.9, 20.11; design DC-21_
 
   - [ ] 4.7 Write property test for String_Length bounds (TypeScript)
-    - **Property 57: String length bounds count UTF-16 code units (TypeScript)**
+    - **Property 57: String length bounds count Unicode code points (TypeScript)**
     - **Validates: Requirements 20.9, 20.10**
-    - TS, over the unpatterned bounded string nodes found by the schema walk of whatever is registered, with each field's bound fixture seed and `s` drawn from ASCII, other BMP, non-BMP and lone surrogate code units, String_Length concentrated on `bound - 2` to `bound + 2`. Reference predicate `s.length`.
+    - TS, over the unpatterned string nodes with `minLength` or `maxLength` found by the schema walk over the generated JSON Schema, with each field's bound fixture seed and `s` built from ASCII, other BMP, non-BMP characters and lone surrogates, String_Length concentrated on `bound - 2` to `bound + 2`, including strings whose UTF-16 length is over the bound while their code point count is within it. Reference predicate `[...s].length`. On reject, the only field error is at the field's pointer with `TOO_SHORT` or `TOO_LONG`.
 
   - [ ] 4.8 Write property test for String_Length bounds (Python)
-    - **Property 58: String length bounds count UTF-16 code units (Python)**
+    - **Property 58: String length bounds count Unicode code points (Python)**
     - **Validates: Requirements 20.9, 20.10**
-    - Python, over the same field set read from the committed `schema/`, with Hypothesis drawing the field and the string under the rules of Property 57. Reference predicate `len(s.encode("utf-16-le", "surrogatepass")) // 2`. The test reads only committed files, never TS source.
+    - Python, over the same field set read from the committed `schema/`, with Hypothesis drawing the field and the string under the rules of Property 57. Reference predicate `len(s)`, which counts a lone surrogate as 1. The test reads only committed files, never TS source.
 
   - [ ] 4.9 Record DC-22 in code and add the missing tuple regression tests
     - Check that the `ContractModel` docstring states why the list-to-tuple `mode="before"` validator exists (strict Pydantic rejects a JSON list for `tuple[...]`; only the container changes; a wrong length or shape passes through unchanged), and that the `[tool.datamodel-codegen]` comments in `python/pyproject.toml` give the reason for `collapse-root-models`, `use-type-alias`, `use-missing-sentinel` with `target-pydantic-version = "2.14"`, `formatters = ["builtin"]` and `skip-root-model` against the pinned 0.87.0. Add whatever is missing.

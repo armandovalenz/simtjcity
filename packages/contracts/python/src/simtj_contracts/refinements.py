@@ -526,6 +526,55 @@ def check_unique_stop_ids(stop_ids: Sequence[str], prefix: IssuePath = ()) -> li
     return issues
 
 
+_FIRST_VERSION_ID = "v000001"
+
+
+def _version_number(version_id: str) -> int:
+    """The numeric part of a ``v`` plus 6-digit VersionId; the twin of ``compareVersionIds``."""
+    return int(version_id[1:])
+
+
+def check_scenario_version(
+    version_id: str,
+    parent_version_id: str | None,
+    demand_revision_id: str,
+    demand_switch_to: str | None,
+) -> list[RefinementIssue]:
+    """RF-04 and RF-24 for ``ScenarioVersion`` (4.2, 24.32).
+
+    The Python twin of the TS ``ScenarioVersionSchema`` ``.superRefine``, in field order:
+
+    - RF-04 (4.2): ``parentVersionId`` is ``None`` exactly for ``v000001``; otherwise it is
+      present and numerically lower than ``versionId``. A null parent on a later version, a
+      non-null parent on ``v000001``, or a parent not lower than the version, is one
+      ``INVARIANT_VIOLATED`` at ``/parentVersionId``.
+    - RF-24 (24.32): when a ``demandSwitch`` is present, its ``toDemandRevisionId`` equals
+      the version's ``demandRevisionId``, else ``INVARIANT_VIOLATED`` at
+      ``/demandSwitch/toDemandRevisionId``. ``demand_switch_to`` is ``None`` when the version
+      has no ``demandSwitch``.
+
+    The ``versionId``/``parentVersionId`` shapes are the base ``VersionId`` field, so a
+    malformed value fails the base model before this runs (R-01).
+    """
+    issues: list[RefinementIssue] = []
+    is_first_version = version_id == _FIRST_VERSION_ID
+    if parent_version_id is None:
+        if not is_first_version:
+            issues.append(
+                RefinementIssue(path=("parentVersionId",), field_code="INVARIANT_VIOLATED")
+            )
+    elif is_first_version or _version_number(parent_version_id) >= _version_number(version_id):
+        issues.append(RefinementIssue(path=("parentVersionId",), field_code="INVARIANT_VIOLATED"))
+
+    if demand_switch_to is not None and demand_switch_to != demand_revision_id:
+        issues.append(
+            RefinementIssue(
+                path=("demandSwitch", "toDemandRevisionId"), field_code="INVARIANT_VIOLATED"
+            )
+        )
+    return issues
+
+
 def check_patch_set(operations: Sequence[Operation]) -> list[RefinementIssue]:
     """RF-01 and RF-02 for ``PatchSet`` (4.6, 4.8, 25.2).
 

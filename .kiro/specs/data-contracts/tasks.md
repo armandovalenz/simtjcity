@@ -287,11 +287,11 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - Apply the contract-family checklist to `PatchSet` with RF-01, RF-02 (calling `operationTargetKey`, top code `CONFLICTING_OPERATIONS`) and RF-03. Invalid fixtures include an unknown operation `type` per union.
     - _Requirements: 1.1, 3.1, 4.5, 4.6, 4.7, 4.8, 7.1, 7.2, 7.3, 7.4, 7.5, 8.1, 8.2, 8.3, 8.4, 8.5, 25.1, 25.2, 25.3, 25.4_
 
-  - [~] 9.2 Add the `Scenario`, `ScenarioVersion` and `CreateScenarioVersionRequest` Contracts
+  - [x] 9.2 Add the `Scenario`, `ScenarioVersion` and `CreateScenarioVersionRequest` Contracts
     - Apply the contract-family checklist. `ScenarioVersion` with the `CreatedBy` union, `status: "READY"` (DC-6), optional `demandSwitch`, RF-04 and RF-24. `checkVersionMatchesPatchSet` in TS and Python (`helpers.py`), network mismatch first, then count mismatch.
     - _Requirements: 1.1, 1.8, 4.1, 4.2, 4.3, 4.4, 4.9, 4.10, 9.7, 19.2, 24.32_
 
-  - [~] 9.3 Implement the Reference_Checker in both languages
+  - [-] 9.3 Implement the Reference_Checker in both languages
     - `network/reference-checker.ts` `checkPatchSetReferences` and Python `reference_checker.py` `check_patch_set_references`, with the field order of the design and JSON Pointer `path` on each `UNKNOWN_REFERENCE`.
     - _Requirements: 3.1, 3.3, 3.4, 3.5_
 

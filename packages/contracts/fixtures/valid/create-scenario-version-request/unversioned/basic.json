@@ -1,0 +1,20 @@
+{
+  "parentVersionId": "v000001",
+  "expectedHeadVersionId": "v000001",
+  "demandRevisionId": "demand-base01",
+  "patchSet": {
+    "schemaVersion": "1.0.0",
+    "baseNetworkRevisionId": "net-zonario01",
+    "operations": [
+      {
+        "opId": "op-route1",
+        "type": "UPSERT_TRANSIT_ROUTE",
+        "routeId": "r-ruta-azul",
+        "name": "Ruta Azul",
+        "mode": "BUS",
+        "stopIds": ["s-stop-a", "s-stop-b", "s-stop-c"],
+        "headwayMinutes": 12
+      }
+    ]
+  }
+}

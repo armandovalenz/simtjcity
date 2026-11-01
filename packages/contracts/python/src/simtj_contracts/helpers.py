@@ -77,3 +77,74 @@ def is_project_deleting(project: object) -> bool:
     if isinstance(project, dict):
         return project.get("deleting") is True
     return getattr(project, "deleting", None) is True
+
+
+# --- Version / patch set consistency (4.9, 4.10) ---------------------------
+
+
+class VersionPatchSetError:
+    """A version/patch-set mismatch: a stable ``code`` and the JSON Pointer ``path``.
+
+    The twin of the TS ``VersionPatchSetError`` interface. ``code`` is one of
+    ``NETWORK_REVISION_MISMATCH`` or ``PATCH_SET_MISMATCH``. A plain value object (no
+    external imports) so ``helpers.py`` stays free of any clock or environment module.
+    """
+
+    __slots__ = ("code", "path")
+
+    def __init__(self, code: str, path: str) -> None:
+        self.code = code
+        self.path = path
+
+    def __eq__(self, other: object) -> bool:
+        return (
+            isinstance(other, VersionPatchSetError)
+            and other.code == self.code
+            and other.path == self.path
+        )
+
+    def __hash__(self) -> int:
+        return hash((self.code, self.path))
+
+    def __repr__(self) -> str:
+        return f"VersionPatchSetError(code={self.code!r}, path={self.path!r})"
+
+
+def _field(obj: object, wire: str, snake: str) -> object:
+    """Reads a field by its Wire_Name from a dict, or by its snake_case attribute.
+
+    So the helper works on both a parsed model (snake_case attributes) and a plain wire-name
+    mapping, without importing the models module or any collections type.
+    """
+    if isinstance(obj, dict):
+        return obj[wire]
+    return getattr(obj, snake)
+
+
+def check_version_matches_patch_set(
+    version: object, patch_set: object
+) -> list[VersionPatchSetError]:
+    """Checks that a ``ScenarioVersion`` and its ``PatchSet`` agree (4.9, 4.10).
+
+    The Python twin of the TS ``checkVersionMatchesPatchSet``. The network revision is
+    checked first: when the version's ``networkRevisionId`` differs from the patch set's
+    ``baseNetworkRevisionId``, the result is ``NETWORK_REVISION_MISMATCH`` at
+    ``/networkRevisionId`` and nothing else. Otherwise, when ``operationCount`` differs from
+    the number of operations in the patch set, the result is ``PATCH_SET_MISMATCH`` at
+    ``/operationCount``. An empty list means they agree.
+
+    ``version`` and ``patch_set`` may be parsed models or wire-name mappings. Pure: no I/O,
+    no clock, no environment.
+    """
+    network_revision_id = _field(version, "networkRevisionId", "network_revision_id")
+    base_network_revision_id = _field(
+        patch_set, "baseNetworkRevisionId", "base_network_revision_id"
+    )
+    if network_revision_id != base_network_revision_id:
+        return [VersionPatchSetError("NETWORK_REVISION_MISMATCH", "/networkRevisionId")]
+
+    operation_count = _field(version, "operationCount", "operation_count")
+    operations = _field(patch_set, "operations", "operations")
+    if operation_count != len(operations):  # type: ignore[arg-type]
+        return [VersionPatchSetError("PATCH_SET_MISMATCH", "/operationCount")]
+    return []

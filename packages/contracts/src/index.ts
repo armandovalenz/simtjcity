@@ -32,6 +32,7 @@ export * from './demand/demand-builds.js';
 export * from './scenario/operations.js';
 export * from './scenario/operation-target.js';
 export * from './scenario/patch-set.js';
+export * from './scenario/scenario-version.js';
 
 export * from './registry.js';
 export { parseContract, type ContractOf, type ParseResult } from './validate.js';

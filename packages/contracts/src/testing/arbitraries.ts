@@ -886,3 +886,126 @@ export const patchSetArbitrary = fc.record({
   baseNetworkRevisionId: networkRevisionIdArbitrary,
   operations: distinctOperationsArbitrary,
 });
+
+// --- Scenario, scenario version, version request (Requirements 4, 24.32) ----
+
+/** A `scn-` scenario ID, matching `ID_SCHEMAS.scn` (19.1). */
+export const scenarioIdArbitrary: fc.Arbitrary<string> = fc
+  .stringMatching(/^[a-z0-9]{1,12}$/)
+  .map((suffix) => `scn-${suffix}`);
+
+/** A `prop-` proposal ID, matching `ID_SCHEMAS.prop` (19.1). */
+export const proposalIdArbitrary: fc.Arbitrary<string> = fc
+  .stringMatching(/^[a-z0-9]{1,12}$/)
+  .map((suffix) => `prop-${suffix}`);
+
+/** A `candidateId`, matching `CandidateIdSchema` (DC-12): no prefix, scoped to its proposal. */
+export const candidateIdArbitrary: fc.Arbitrary<string> = fc
+  .stringMatching(/^[a-z0-9]{1,12}$/);
+
+/** A `createdBy` union value (4.3): a `USER` or an `AI_APPROVED` origin. */
+export const createdByArbitrary = fc.oneof(
+  fc.record({ kind: fc.constant('USER' as const), userId: uuidArbitrary }),
+  fc.record({
+    kind: fc.constant('AI_APPROVED' as const),
+    userId: uuidArbitrary,
+    proposalId: proposalIdArbitrary,
+    candidateId: candidateIdArbitrary,
+  }),
+);
+
+/** A `Scenario` document (design): a named line of versions over one study area. */
+export const scenarioArbitrary = fc.record({
+  schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.Scenario),
+  scenarioId: scenarioIdArbitrary,
+  projectId: projectIdArbitrary,
+  areaId: areaIdArbitrary,
+  name: nameArbitrary,
+  headVersionId: versionIdArbitrary,
+  createdAt: utcTimestampArbitrary,
+});
+
+/**
+ * A `(versionId, parentVersionId)` pair obeying RF-04: `v000001` with a null
+ * parent, or a later version whose parent is numerically lower.
+ */
+const versionAndParentArbitrary: fc.Arbitrary<{
+  versionId: string;
+  parentVersionId: string | null;
+}> = fc.oneof(
+  fc.constant({ versionId: 'v000001', parentVersionId: null }),
+  fc
+    .tuple(fc.integer({ min: 2, max: 999_999 }), fc.integer({ min: 1, max: 999_998 }))
+    .map(([versionNumber, offset]) => {
+      const parentNumber = ((offset - 1) % (versionNumber - 1)) + 1; // in [1, versionNumber - 1]
+      const pad = (n: number): string => `v${String(n).padStart(6, '0')}`;
+      return { versionId: pad(versionNumber), parentVersionId: pad(parentNumber) };
+    }),
+);
+
+/**
+ * `ScenarioVersion` documents (4.1) obeying RF-04 and RF-24. `demandSwitch` is
+ * sometimes present; when it is, its `toDemandRevisionId` equals the version's
+ * `demandRevisionId`, and its `fromDemandRevisionId` differs (RF-23, RF-24).
+ */
+export const scenarioVersionArbitrary = fc
+  .tuple(
+    fc.record({
+      schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.ScenarioVersion),
+      scenarioId: scenarioIdArbitrary,
+      projectId: projectIdArbitrary,
+      networkRevisionId: networkRevisionIdArbitrary,
+      demandRevisionId: demandRevisionIdArbitrary,
+      interventionsS3Key: s3KeyArbitrary,
+      interventionsChecksum: sha256ChecksumArbitrary,
+      operationCount: fc.integer({ min: 0, max: 200 }),
+      createdBy: createdByArbitrary,
+      createdAt: utcTimestampArbitrary,
+    }),
+    versionAndParentArbitrary,
+    fc.option(
+      fc.tuple(demandRevisionIdArbitrary, uuidArbitrary, utcTimestampArbitrary),
+      { nil: undefined },
+    ),
+  )
+  .map(([base, version, demandSwitch]) => {
+    const common = {
+      schemaVersion: base.schemaVersion,
+      versionId: version.versionId,
+      scenarioId: base.scenarioId,
+      projectId: base.projectId,
+      parentVersionId: version.parentVersionId,
+      networkRevisionId: base.networkRevisionId,
+      demandRevisionId: base.demandRevisionId,
+      interventionsS3Key: base.interventionsS3Key,
+      interventionsChecksum: base.interventionsChecksum,
+      operationCount: base.operationCount,
+      createdBy: base.createdBy,
+      createdAt: base.createdAt,
+      status: 'READY' as const,
+    };
+    if (demandSwitch === undefined) return common;
+    const [fromDemandRevisionId, selectedBy, selectedAt] = demandSwitch;
+    return {
+      ...common,
+      // RF-24: the switch target equals this version's demand revision; RF-23: from differs.
+      demandSwitch: {
+        fromDemandRevisionId: `${fromDemandRevisionId}-prev`,
+        toDemandRevisionId: base.demandRevisionId,
+        selectedBy,
+        selectedAt,
+      },
+    };
+  });
+
+/**
+ * `CreateScenarioVersionRequest` bodies (geospatial-persistence Req 4 crit 1):
+ * `parentVersionId`, `expectedHeadVersionId`, `demandRevisionId` and a patch set,
+ * and no server-set field (1.8).
+ */
+export const createScenarioVersionRequestArbitrary = fc.record({
+  parentVersionId: versionIdArbitrary,
+  expectedHeadVersionId: versionIdArbitrary,
+  demandRevisionId: demandRevisionIdArbitrary,
+  patchSet: patchSetArbitrary,
+});

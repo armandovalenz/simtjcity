@@ -538,6 +538,43 @@ class PatchSet(_gen.PatchSet):
         return self
 
 
+# No refinements: re-exported unchanged. ``Scenario`` carries only field-level rules
+# (ID shapes, name bound, head VersionId); the base model covers them.
+Scenario = _gen.Scenario
+
+
+class ScenarioVersion(_gen.ScenarioVersion):
+    """``ScenarioVersion`` with RF-04 (parent coupling) and RF-24 (demand switch target).
+
+    ``status`` is the literal ``READY`` (DC-6) and ``createdBy`` a discriminated union on
+    ``kind`` (4.3), both enforced by the generated model, so a wrong status or an unknown
+    ``createdBy`` kind fails the base model before this runs. An absent ``parentVersionId``
+    is ``None`` (nullable, not optional); an absent ``demandSwitch`` is the ``MISSING``
+    sentinel.
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        switch = self.demand_switch
+        has_switch = switch is not MISSING and switch is not None
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_scenario_version(
+                version_id=self.version_id,
+                parent_version_id=self.parent_version_id,
+                demand_revision_id=self.demand_revision_id,
+                demand_switch_to=switch.to_demand_revision_id if has_switch else None,
+            ),
+        )
+        return self
+
+
+# No refinements: re-exported unchanged. Strict, so the server-set ``createdBy``, ``role``
+# and ``status`` are rejected as undeclared properties (1.8); it holds only
+# ``parentVersionId``, ``expectedHeadVersionId``, ``demandRevisionId`` and ``patchSet``.
+CreateScenarioVersionRequest = _gen.CreateScenarioVersionRequest
+
+
 # Registered Contract name -> public model, same names as TS ``CONTRACTS``.
 # Most models subclass ``ContractModel``; ``OdMatrix`` is a ``RootModel`` over a bounded
 # list, so the mapping is typed to the common ``BaseModel`` base.
@@ -571,9 +608,11 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "DemandBuild": DemandBuild,
         "DemandRevisionManifest": DemandRevisionManifest,
         "PatchSet": PatchSet,
+        "Scenario": Scenario,
+        "ScenarioVersion": ScenarioVersion,
+        "CreateScenarioVersionRequest": CreateScenarioVersionRequest,
     }
 )
-
 __all__: Sequence[str] = (
     "CONTRACT_MODELS",
     "AllowlistUser",
@@ -582,6 +621,7 @@ __all__: Sequence[str] = (
     "CreateAllowlistUserRequest",
     "CreateDemandBuildRequest",
     "CreateProjectRequest",
+    "CreateScenarioVersionRequest",
     "CreateZoneSetRequest",
     "DemandRequest",
     "DemandSwitch",
@@ -599,6 +639,8 @@ __all__: Sequence[str] = (
     "ProjectMemberListResponse",
     "ProjectMemberView",
     "ProjectMembership",
+    "Scenario",
+    "ScenarioVersion",
     "StudyArea",
     "TimeProfile",
     "TrafficInput",

@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/parentVersionId"],
+  "fieldCodes": {
+    "/parentVersionId": "INVARIANT_VIOLATED"
+  },
+  "criteria": ["4.2"],
+  "refinements": ["RF-04"]
+}

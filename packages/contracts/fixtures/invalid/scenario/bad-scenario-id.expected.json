@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/scenarioId"],
+  "fieldCodes": {
+    "/scenarioId": "INVALID_FORMAT"
+  },
+  "criteria": ["19.2"],
+  "refinements": []
+}

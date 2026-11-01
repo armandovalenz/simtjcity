@@ -733,4 +733,92 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         },
       },
     ],
+    // A Scenario: schemaVersion ends in a non-zero digit so padding keeps the
+    // reader pattern matching, and `name` reaches MAX_NAME_LENGTH.
+    Scenario: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          scenarioId: 'scn-001',
+          projectId: 'prj-001',
+          areaId: 'area-001',
+          name: 'Zona Rio scenario',
+          headVersionId: 'v000003',
+          createdAt: ADDED_AT,
+        },
+      },
+    ],
+    // A later ScenarioVersion (versionId v000002, parent v000001, so RF-04 holds)
+    // created by a USER, with no demandSwitch (RF-24 vacuous). schemaVersion ends
+    // in a non-zero digit. `interventionsS3Key` reaches MAX_S3_KEY_LENGTH and
+    // `operationCount` MAX_OPERATIONS_PER_PATCH_SET. Growing any one bounded field
+    // fires the base failure, which suppresses the object refinement, so the
+    // bound stays the only defect.
+    ScenarioVersion: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          versionId: 'v000002',
+          scenarioId: 'scn-001',
+          projectId: 'prj-001',
+          parentVersionId: 'v000001',
+          networkRevisionId: 'net-001',
+          demandRevisionId: 'demand-001',
+          interventionsS3Key:
+            'projects/prj-001/scenarios/scn-001/versions/v000002/interventions.json',
+          interventionsChecksum: `sha256:${'0'.repeat(64)}`,
+          operationCount: 1,
+          createdBy: { kind: 'USER', userId: USER_SUB },
+          createdAt: ADDED_AT,
+          status: 'READY',
+        },
+      },
+    ],
+    // A CreateScenarioVersionRequest. Its only bounds are inside the nested
+    // patchSet; the one REVERSE_DIRECTION operation reaches the nested SumoId
+    // bound, and `/patchSet/operations` reaches MAX_OPERATIONS_PER_PATCH_SET.
+    // Grown operations get a distinct opId and edgeId (RF-01, RF-02 not second
+    // defects).
+    CreateScenarioVersionRequest: [
+      {
+        document: {
+          parentVersionId: 'v000001',
+          expectedHeadVersionId: 'v000001',
+          demandRevisionId: 'demand-001',
+          patchSet: {
+            schemaVersion: '1.0.1',
+            baseNetworkRevisionId: 'net-001',
+            operations: [
+              { opId: 'op-001', type: 'REVERSE_DIRECTION', edgeId: 'e1' },
+              {
+                opId: 'op-002',
+                type: 'SET_SIGNAL_PHASE',
+                junctionId: 'j1',
+                phaseId: 'p1',
+                durationSeconds: 30,
+              },
+              {
+                opId: 'op-003',
+                type: 'UPSERT_TRANSIT_ROUTE',
+                routeId: 'r1',
+                name: 'Route 1',
+                mode: 'BUS',
+                stopIds: ['s1', 's2'],
+                headwayMinutes: 10,
+              },
+            ],
+          },
+        },
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/patchSet/operations') {
+            return {
+              opId: `op-g${String(index)}`,
+              type: 'REVERSE_DIRECTION',
+              edgeId: `eg${String(index)}`,
+            };
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+      },
+    ],
   });

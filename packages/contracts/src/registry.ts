@@ -43,6 +43,11 @@ import {
   DemandRevisionManifestSchema,
 } from './demand/demand-builds.js';
 import { PatchSetSchema } from './scenario/patch-set.js';
+import {
+  CreateScenarioVersionRequestSchema,
+  ScenarioSchema,
+  ScenarioVersionSchema,
+} from './scenario/scenario-version.js';
 import { CURRENT_SCHEMA_VERSION, type SemVer } from './primitives/schema-version.js';
 
 /**
@@ -198,6 +203,21 @@ export const CONTRACTS = Object.freeze({
     schema: PatchSetSchema,
     kind: 'document',
     currentVersion: CURRENT_SCHEMA_VERSION.PatchSet,
+  }),
+  Scenario: Object.freeze({
+    schema: ScenarioSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.Scenario,
+  }),
+  ScenarioVersion: Object.freeze({
+    schema: ScenarioVersionSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.ScenarioVersion,
+  }),
+  CreateScenarioVersionRequest: Object.freeze({
+    schema: CreateScenarioVersionRequestSchema,
+    kind: 'request',
+    currentVersion: null,
   }),
 } as const satisfies Record<string, ContractEntry>);
 

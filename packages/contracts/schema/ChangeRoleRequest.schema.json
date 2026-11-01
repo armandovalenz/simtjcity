@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "role": {
+      "enum": [
+        "simtj-admin",
+        "simtj-scenario-admin",
+        "simtj-scenario-runner",
+        "simtj-player"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "role"
+  ],
+  "type": "object"
+}

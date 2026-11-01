@@ -10,6 +10,63 @@ from pydantic import MISSING, ConfigDict, Field
 from simtj_contracts._base import ContractModel
 
 
+class AllowlistUser(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    email: Annotated[
+        str,
+        Field(
+            max_length=254,
+            pattern="^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(\\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$",
+        ),
+    ]
+    enabled: bool
+    last_sign_in_at: Annotated[
+        str | MISSING,
+        Field(
+            alias="lastSignInAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ] = MISSING
+    role: Literal["simtj-admin", "simtj-scenario-admin", "simtj-scenario-runner", "simtj-player"]
+    user_sub: Annotated[
+        str,
+        Field(
+            alias="userSub",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+
+
+class ChangeRoleRequest(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    role: Literal["simtj-admin", "simtj-scenario-admin", "simtj-scenario-runner", "simtj-player"]
+
+
+class CreateAllowlistUserRequest(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    email: Annotated[
+        str,
+        Field(
+            max_length=254,
+            pattern="^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(\\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$",
+        ),
+    ]
+    role: Literal["simtj-admin", "simtj-scenario-admin", "simtj-scenario-runner", "simtj-player"]
+
+
 class FieldError(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -150,3 +207,124 @@ class ErrorEnvelope(ContractModel):
     ] = MISSING
     message: Annotated[str, Field(max_length=500)]
     retryable: bool
+
+
+type DisplayName = Annotated[str, Field(max_length=120, min_length=1)]
+
+
+type Email = Annotated[
+    str,
+    Field(
+        max_length=254,
+        pattern="^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(\\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$",
+    ),
+]
+
+
+class Item(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    added_at: Annotated[
+        str,
+        Field(
+            alias="addedAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    added_by: Annotated[
+        str,
+        Field(
+            alias="addedBy",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    display_name: Annotated[DisplayName | None, Field(alias="displayName")]
+    email: Email | None
+    role: (
+        Literal["simtj-admin", "simtj-scenario-admin", "simtj-scenario-runner", "simtj-player"]
+        | None
+    )
+    user_sub: Annotated[
+        str,
+        Field(
+            alias="userSub",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+
+
+type NextCursor = Annotated[str, Field(max_length=2048)]
+
+
+class ProjectMemberListResponse(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    items: Annotated[list[Item], Field(max_length=100)]
+    next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
+
+
+class ProjectMemberView(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    added_at: Annotated[
+        str,
+        Field(
+            alias="addedAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    added_by: Annotated[
+        str,
+        Field(
+            alias="addedBy",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    display_name: Annotated[DisplayName | None, Field(alias="displayName")]
+    email: Email | None
+    role: (
+        Literal["simtj-admin", "simtj-scenario-admin", "simtj-scenario-runner", "simtj-player"]
+        | None
+    )
+    user_sub: Annotated[
+        str,
+        Field(
+            alias="userSub",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+
+
+class ProjectMembership(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    added_at: Annotated[
+        str,
+        Field(
+            alias="addedAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    added_by: Annotated[
+        str,
+        Field(
+            alias="addedBy",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    user_sub: Annotated[
+        str,
+        Field(
+            alias="userSub",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]

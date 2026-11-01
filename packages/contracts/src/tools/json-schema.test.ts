@@ -5,10 +5,12 @@ import { PositionSchema } from '../primitives/geo.js';
 import { UUID_PATTERN } from '../primitives/ids.js';
 import { UTC_TIMESTAMP_PATTERN, UtcTimestampSchema } from '../primitives/time.js';
 import { JSON_POINTER_PATTERN } from '../errors/envelope.js';
+import { CONTRACT_NAMES } from '../registry.js';
 import {
   BUNDLE_FILE,
   GenerationError,
   JSON_SCHEMA_DIALECT,
+  contractSchemaPath,
   generateJsonSchemas,
   scanPattern,
   sortKeysDeep,
@@ -35,24 +37,30 @@ function generatedSchema(schema: z.ZodType): Record<string, unknown> {
 const name = boundedString('MAX_NAME_LENGTH');
 
 describe('generateJsonSchemas over the registry', () => {
+  const sortedNames = [...CONTRACT_NAMES].sort();
+
   it('writes one schema per Contract plus the bundle, in name order', () => {
     const files = generateJsonSchemas();
-    expect(files.map((f) => f.path)).toEqual(['schema/ErrorEnvelope.schema.json', BUNDLE_FILE]);
+    expect(files.map((f) => f.path)).toEqual([
+      ...sortedNames.map((n) => contractSchemaPath(n)),
+      BUNDLE_FILE,
+    ]);
   });
 
   it('declares draft 2020-12 and bundles every Contract under $defs', () => {
     const files = generateJsonSchemas();
     const one = JSON.parse(files[0]?.content ?? '') as Record<string, unknown>;
-    const bundle = JSON.parse(files[1]?.content ?? '') as {
+    const bundle = JSON.parse(files.at(-1)?.content ?? '') as {
       $schema: string;
       $defs: Record<string, Record<string, unknown>>;
     };
     expect(one['$schema']).toBe(JSON_SCHEMA_DIALECT);
     expect(bundle.$schema).toBe(JSON_SCHEMA_DIALECT);
-    expect(Object.keys(bundle.$defs)).toEqual(['ErrorEnvelope']);
+    expect(Object.keys(bundle.$defs).sort()).toEqual(sortedNames);
+    const firstName = sortedNames[0];
     const def = { ...one };
     delete def['$schema'];
-    expect(bundle.$defs['ErrorEnvelope']).toEqual(def);
+    expect(bundle.$defs[firstName as string]).toEqual(def);
   });
 
   it('is byte-identical across runs, with sorted keys, LF and a trailing newline', () => {

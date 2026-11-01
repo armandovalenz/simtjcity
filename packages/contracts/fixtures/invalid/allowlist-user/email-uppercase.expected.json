@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/email"
+  ],
+  "fieldCodes": {
+    "/email": "INVALID_FORMAT"
+  },
+  "criteria": [
+    "23.28"
+  ],
+  "refinements": []
+}

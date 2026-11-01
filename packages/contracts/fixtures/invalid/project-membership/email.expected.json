@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/email"
+  ],
+  "fieldCodes": {
+    "/email": "UNDECLARED_PROPERTY"
+  },
+  "criteria": [
+    "23.33"
+  ],
+  "refinements": []
+}

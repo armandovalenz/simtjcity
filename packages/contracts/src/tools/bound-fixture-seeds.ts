@@ -32,6 +32,20 @@ export interface BoundFixtureSeed {
 
 const CORRELATION_ID = '0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b';
 
+/** A valid Cognito `sub` (lowercase UUID). */
+const USER_SUB = '0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b';
+const ADDED_BY = '1c7f2d4f-7b5f-4e3c-8a2b-3d4e5f6a7b8c';
+const ADDED_AT = '2026-01-02T03:04:05.000Z';
+/** A member view whose nullable fields are present, so a seed reaches their bounds. */
+const MEMBER_VIEW = {
+  userSub: USER_SUB,
+  email: 'member@example.com',
+  displayName: 'Member One',
+  role: 'simtj-player',
+  addedBy: ADDED_BY,
+  addedAt: ADDED_AT,
+};
+
 export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureSeed[]>> =
   Object.freeze({
     ErrorEnvelope: [
@@ -42,6 +56,49 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           correlationId: CORRELATION_ID,
           retryable: false,
           fieldErrors: [{ path: '/name', code: 'REQUIRED', message: 'This field is required.' }],
+        },
+      },
+    ],
+    // schemaVersion ends in a non-zero digit so that padding the bound fixture by
+    // repeating the last character keeps the reader pattern matching (the only
+    // defect is TOO_LONG, not a format failure).
+    ProjectMembership: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          projectId: 'prj-001',
+          userSub: USER_SUB,
+          addedBy: ADDED_BY,
+          addedAt: ADDED_AT,
+        },
+      },
+    ],
+    AllowlistUser: [
+      {
+        document: {
+          userSub: USER_SUB,
+          email: 'user@example.com',
+          role: 'simtj-scenario-admin',
+          enabled: true,
+          createdAt: ADDED_AT,
+          lastSignInAt: ADDED_AT,
+        },
+      },
+    ],
+    CreateAllowlistUserRequest: [
+      {
+        document: {
+          email: 'user@example.com',
+          role: 'simtj-scenario-runner',
+        },
+      },
+    ],
+    ProjectMemberView: [{ document: { ...MEMBER_VIEW } }],
+    ProjectMemberListResponse: [
+      {
+        document: {
+          items: [{ ...MEMBER_VIEW }],
+          nextCursor: 'cursor-0',
         },
       },
     ],

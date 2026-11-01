@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/displayName"
+  ],
+  "fieldCodes": {
+    "/displayName": "UNDECLARED_PROPERTY"
+  },
+  "criteria": [
+    "23.33"
+  ],
+  "refinements": []
+}

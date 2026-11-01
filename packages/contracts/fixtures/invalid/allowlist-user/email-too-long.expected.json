@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/email"
+  ],
+  "fieldCodes": {
+    "/email": "TOO_LONG"
+  },
+  "criteria": [
+    "23.28"
+  ],
+  "refinements": []
+}

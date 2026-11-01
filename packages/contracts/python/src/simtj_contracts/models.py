@@ -79,16 +79,58 @@ class ErrorEnvelope(_gen.ErrorEnvelope):
         return self
 
 
+# ---------------------------------------------------------------------------
+# Access control (Requirement 23)
+# ---------------------------------------------------------------------------
+
+# No refinements: re-exported unchanged. ``ProjectMembership`` carries no role,
+# email or display name, and rejects any undeclared property (23.9, 23.33).
+ProjectMembership = _gen.ProjectMembership
+ChangeRoleRequest = _gen.ChangeRoleRequest
+ProjectMemberView = _gen.ProjectMemberView
+ProjectMemberListResponse = _gen.ProjectMemberListResponse
+
+
+class AllowlistUser(_gen.AllowlistUser):
+    """``AllowlistUser`` with RF-26: the email local part is at most 64 characters (23.27)."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(type(self).__name__, refinements.check_email_local_part(self.email))
+        return self
+
+
+class CreateAllowlistUserRequest(_gen.CreateAllowlistUserRequest):
+    """``CreateAllowlistUserRequest`` with RF-26: the email local part is at most 64 (23.27)."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(type(self).__name__, refinements.check_email_local_part(self.email))
+        return self
+
+
 # Registered Contract name -> public model, same names as TS ``CONTRACTS``.
 CONTRACT_MODELS: Mapping[str, type[ContractModel]] = MappingProxyType(
     {
         "ErrorEnvelope": ErrorEnvelope,
+        "ProjectMembership": ProjectMembership,
+        "AllowlistUser": AllowlistUser,
+        "CreateAllowlistUserRequest": CreateAllowlistUserRequest,
+        "ChangeRoleRequest": ChangeRoleRequest,
+        "ProjectMemberView": ProjectMemberView,
+        "ProjectMemberListResponse": ProjectMemberListResponse,
     }
 )
 
 __all__: Sequence[str] = (
     "CONTRACT_MODELS",
+    "AllowlistUser",
+    "ChangeRoleRequest",
+    "CreateAllowlistUserRequest",
     "ErrorEnvelope",
     "FieldError",
+    "ProjectMemberListResponse",
+    "ProjectMemberView",
+    "ProjectMembership",
     "raise_refinement_issues",
 )

@@ -4,8 +4,18 @@
 // generated schema and no fixture coverage.
 
 import type { z } from 'zod';
+import {
+  AllowlistUserSchema,
+  ChangeRoleRequestSchema,
+  CreateAllowlistUserRequestSchema,
+} from './access/allowlist.js';
+import {
+  ProjectMemberListResponseSchema,
+  ProjectMemberViewSchema,
+} from './access/member-view.js';
+import { ProjectMembershipSchema } from './access/membership.js';
 import { ErrorEnvelopeSchema } from './errors/envelope.js';
-import type { SemVer } from './primitives/schema-version.js';
+import { CURRENT_SCHEMA_VERSION, type SemVer } from './primitives/schema-version.js';
 
 /**
  * `document`: stored or published, carries `schemaVersion`. `request`: API body.
@@ -23,6 +33,36 @@ export interface ContractEntry {
 export const CONTRACTS = Object.freeze({
   ErrorEnvelope: Object.freeze({
     schema: ErrorEnvelopeSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  ProjectMembership: Object.freeze({
+    schema: ProjectMembershipSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.ProjectMembership,
+  }),
+  AllowlistUser: Object.freeze({
+    schema: AllowlistUserSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  CreateAllowlistUserRequest: Object.freeze({
+    schema: CreateAllowlistUserRequestSchema,
+    kind: 'request',
+    currentVersion: null,
+  }),
+  ChangeRoleRequest: Object.freeze({
+    schema: ChangeRoleRequestSchema,
+    kind: 'request',
+    currentVersion: null,
+  }),
+  ProjectMemberView: Object.freeze({
+    schema: ProjectMemberViewSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  ProjectMemberListResponse: Object.freeze({
+    schema: ProjectMemberListResponseSchema,
     kind: 'view',
     currentVersion: null,
   }),

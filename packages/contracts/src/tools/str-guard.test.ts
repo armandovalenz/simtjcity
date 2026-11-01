@@ -37,6 +37,14 @@ describe('assertNoUnconstrainedStr (GEN-STR, DC-24)', () => {
     expect(lines(CONSTRAINED)).toEqual([]);
   });
 
+  it('passes for an optional constrained str with a MISSING or None sentinel', () => {
+    const missing =
+      'class Doc(ContractModel):\n    a: Annotated[str | MISSING, Field(pattern="^x$")] = MISSING\n';
+    const none = 'class Doc(ContractModel):\n    b: Annotated[str | None, Field(max_length=5)] = None\n';
+    expect(lines(missing)).toEqual([]);
+    expect(lines(none)).toEqual([]);
+  });
+
   it.each([
     ['name: str', 'Doc.name'],
     ['name: str | MISSING = MISSING', 'Doc.name'],

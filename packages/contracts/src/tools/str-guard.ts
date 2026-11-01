@@ -61,13 +61,26 @@ function group(text: string, open: number): string {
   return text.slice(open);
 }
 
+/** Tokens that may sit between `str` and its `Field(...)` inside `Annotated[...]`. */
+const OPTIONAL_SENTINELS = ['|MISSING', '|None'] as const;
+
 /** True when every `str` in a whitespace-free annotation is `Annotated[str, Field(<constraint>)]`. */
 function allStrConstrained(annotation: string): boolean {
   for (const match of annotation.matchAll(STR_TOKEN)) {
     const at = match.index;
     const before = annotation.slice(0, at);
-    const after = annotation.slice(at + match[0].length);
-    if (!before.endsWith('Annotated[') || !after.startsWith(',Field(')) return false;
+    let after = annotation.slice(at + match[0].length);
+    if (!before.endsWith('Annotated[')) return false;
+    // An optional constrained string renders as `Annotated[str | MISSING,
+    // Field(...)]` (use-missing-sentinel) or `Annotated[str | None, Field(...)]`,
+    // so the sentinel may sit between `str` and its `Field(...)`.
+    for (const sentinel of OPTIONAL_SENTINELS) {
+      if (after.startsWith(sentinel)) {
+        after = after.slice(sentinel.length);
+        break;
+      }
+    }
+    if (!after.startsWith(',Field(')) return false;
     const field = group(after, ',Field'.length);
     if (!CONSTRAINT.test(field)) return false;
   }

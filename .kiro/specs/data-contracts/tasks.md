@@ -189,7 +189,7 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - `python/src/simtj_contracts/authz.py`: `authorize` and `resolve_role` reading the generated constants.
     - _Requirements: 23.1, 23.2, 23.3, 23.4, 23.5, 23.6, 23.10, 23.11, 23.12, 23.13, 23.14, 23.15, 23.16, 23.17, 23.18, 23.19_
 
-  - [~] 6.2 Add the membership, allowlist and member-view Contracts
+  - [x] 6.2 Add the membership, allowlist and member-view Contracts
     - Apply the contract-family checklist to `ProjectMembership` (document), `AllowlistUser`, `CreateAllowlistUserRequest`, `ChangeRoleRequest`, `ProjectMemberView` (nullable `email`, `displayName`, `role` as required keys) and `ProjectMemberListResponse` (`nextCursor` bounded by `MAX_CURSOR_LENGTH`), with the `Email` primitive and RF-26.
     - Invalid fixtures: `ProjectMembership` with `role`, `email`, `displayName`; uppercase email, over-long email and over-long local part at `/email`; unknown `role` at `/role`; `ProjectMemberView` with an omitted nullable key.
     - _Requirements: 1.1, 23.8, 23.9, 23.24, 23.25, 23.26, 23.27, 23.28, 23.29, 23.30, 23.31, 23.32, 23.33_

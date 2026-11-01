@@ -3,3 +3,4 @@
 // only. Arbitraries are added with each contract family.
 
 export { CONTRACT_FIXTURES_DIR } from '../fixtures-path.js';
+export * from './arbitraries.js';

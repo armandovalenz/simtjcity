@@ -44,7 +44,8 @@ describe('generateBoundFixtures over the registry', () => {
   it('writes one fixture pair per bound ErrorEnvelope uses, in path order', () => {
     const files = generateBoundFixtures();
     const dir = 'fixtures/invalid/error-envelope';
-    expect(files.map((f) => f.path)).toEqual(
+    const errorEnvelopeFiles = files.filter((f) => f.path.startsWith(`${dir}/`));
+    expect(errorEnvelopeFiles.map((f) => f.path)).toEqual(
       ['MAX_FIELD_ERRORS', 'MAX_JSON_POINTER_LENGTH', 'MAX_MESSAGE_LENGTH'].flatMap((b) => [
         `${dir}/bound-${b}.expected.json`,
         `${dir}/bound-${b}.json`,

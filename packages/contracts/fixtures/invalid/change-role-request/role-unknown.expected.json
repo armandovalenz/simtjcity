@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/role"
+  ],
+  "fieldCodes": {
+    "/role": "INVALID_ENUM"
+  },
+  "criteria": [
+    "23.29"
+  ],
+  "refinements": []
+}

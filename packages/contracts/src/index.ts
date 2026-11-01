@@ -18,12 +18,16 @@ export * from './errors/adapter.js';
 export * from './access/roles.js';
 export * from './access/permissions.js';
 export * from './access/authorize.js';
+export * from './access/membership.js';
+export * from './access/allowlist.js';
+export * from './access/member-view.js';
 
 export * from './registry.js';
 export { parseContract, type ContractOf, type ParseResult } from './validate.js';
 
 export * from './primitives/bounded.js';
 export * from './primitives/checksum.js';
+export * from './primitives/email.js';
 export * from './primitives/geo.js';
 export * from './primitives/ids.js';
 export * from './primitives/refinement.js';

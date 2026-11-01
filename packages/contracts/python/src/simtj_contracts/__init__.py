@@ -11,13 +11,28 @@ from simtj_contracts.authz import (
     authorize,
     resolve_role,
 )
-from simtj_contracts.models import ErrorEnvelope, FieldError
+from simtj_contracts.models import (
+    AllowlistUser,
+    ChangeRoleRequest,
+    CreateAllowlistUserRequest,
+    ErrorEnvelope,
+    FieldError,
+    ProjectMemberListResponse,
+    ProjectMembership,
+    ProjectMemberView,
+)
 
 __all__: list[str] = [
     "AUTHZ_REASON_ERROR_CODE",
+    "AllowlistUser",
     "AuthzResult",
+    "ChangeRoleRequest",
+    "CreateAllowlistUserRequest",
     "ErrorEnvelope",
     "FieldError",
+    "ProjectMemberListResponse",
+    "ProjectMemberView",
+    "ProjectMembership",
     "authorize",
     "resolve_role",
 ]

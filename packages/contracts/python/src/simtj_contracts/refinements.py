@@ -12,7 +12,10 @@ they land.
 
 from dataclasses import dataclass
 
-from simtj_contracts._generated.constants import ERROR_CODE_TABLE
+from simtj_contracts._generated.constants import (
+    ERROR_CODE_TABLE,
+    MAX_EMAIL_LOCAL_PART_LENGTH,
+)
 
 type IssuePath = tuple[str | int, ...]
 
@@ -40,3 +43,18 @@ def check_retryable(
     if row is None or row["retryable"] == retryable:
         return []
     return [RefinementIssue(path=path, field_code="INVARIANT_VIOLATED")]
+
+
+def check_email_local_part(email: str, path: IssuePath = ("email",)) -> list[RefinementIssue]:
+    """RF-26: the email local part is at most ``MAX_EMAIL_LOCAL_PART_LENGTH`` (23.27, 23.28).
+
+    The twin of the TS ``EmailSchema`` ``.superRefine``. The overall length and the lowercase
+    shape are the base field's ``max_length`` and ``pattern``; only the local-part length is
+    checked here, reported as ``TOO_LONG`` at ``/email`` (23.28). The local part is everything
+    before the last ``@``; a string with no ``@`` fails the base pattern first.
+    """
+    at = email.rfind("@")
+    local = email if at == -1 else email[:at]
+    if len(local) > MAX_EMAIL_LOCAL_PART_LENGTH:
+        return [RefinementIssue(path=path, field_code="TOO_LONG")]
+    return []

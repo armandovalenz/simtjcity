@@ -1,0 +1,21 @@
+SimTJ City vendors two agent skills from:
+
+  gamedev-skills/awesome-gamedev-agent-skills
+  https://github.com/gamedev-skills/awesome-gamedev-agent-skills
+  Commit: 19d93f97c9c1ea0f8b306e77aa81e0d3e352d3e9
+  License: Apache-2.0 (see LICENSE in this directory)
+
+Vendored disciplines:
+  - skills/disciplines/camera-systems/SKILL.md
+      -> .kiro/skills/game-camera-systems/SKILL.md
+  - skills/disciplines/game-feel/SKILL.md
+      -> .kiro/skills/game-vehicle-feel/SKILL.md
+
+Modifications:
+  The upstream SKILL.md body is reproduced verbatim. SimTJ City prepends a
+  project adapter header and renames the YAML frontmatter (name/description)
+  to scope each skill to the 3d-playback MapLibre + Three.js context. The
+  upstream references/*.md companion files are not included.
+
+Checksums for both the upstream body and the adapted active file are recorded
+in .kiro/skills/skills-lock.json.

@@ -45,6 +45,28 @@
       "source": "local",
       "skillPath": ".kiro/skills/maplibre-threejs-overlay/SKILL.md"
     },
+    "game-camera-systems": {
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github",
+      "commit": "19d93f97c9c1ea0f8b306e77aa81e0d3e352d3e9",
+      "upstreamPath": "skills/disciplines/camera-systems/SKILL.md",
+      "upstreamSha256": "419dc9912b1ab007b17df615fc2347158255b63f93000b43b4c4ed1b5605d01e",
+      "skillPath": ".kiro/skills/game-camera-systems/SKILL.md",
+      "sha256": "f9cb5ce2f665a0f84400678fce245a85d1fd3e49927147fa2a4ced8093ecddd3",
+      "license": "Apache-2.0",
+      "adapted": "Upstream body is verbatim; a SimTJ City project adapter header and renamed frontmatter are prepended. Overlay skill and 3d-playback spec take precedence."
+    },
+    "game-vehicle-feel": {
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github",
+      "commit": "19d93f97c9c1ea0f8b306e77aa81e0d3e352d3e9",
+      "upstreamPath": "skills/disciplines/game-feel/SKILL.md",
+      "upstreamSha256": "48971c7ad1fbb39069cb165f0e45f88c13776585870d69d5de8a04bbe0988e28",
+      "skillPath": ".kiro/skills/game-vehicle-feel/SKILL.md",
+      "sha256": "80bf330023fe46a859fd85b675299ce05593f67d9139d10d421080323af69d29",
+      "license": "Apache-2.0",
+      "adapted": "Upstream body is verbatim; a SimTJ City project adapter header and renamed frontmatter are prepended. Visual-only; simulation/clock and truthfulness rules take precedence."
+    },
     "maplibre-tile-sources": {
       "source": "maplibre/maplibre-agent-skills",
       "sourceType": "github",

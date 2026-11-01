@@ -15,6 +15,10 @@ export * from './errors/codes.js';
 export * from './errors/envelope.js';
 export * from './errors/adapter.js';
 
+export * from './access/roles.js';
+export * from './access/permissions.js';
+export * from './access/authorize.js';
+
 export * from './registry.js';
 export { parseContract, type ContractOf, type ParseResult } from './validate.js';
 

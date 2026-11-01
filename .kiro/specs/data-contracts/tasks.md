@@ -184,7 +184,7 @@ No task starts a watch process or a dev server. Every test command is single-sho
   - Run `pnpm --filter @simtj/contracts build` twice (then `git status --porcelain` is empty), `pnpm --filter @simtj/contracts test`, `uv run pytest packages/contracts/python`, `pnpm lint`, `pnpm typecheck` and `uv run ruff check .`. Ensure all pass, and ask the user if questions arise.
 
 - [ ] 6. Access control (Requirement 23)
-  - [~] 6.1 Implement roles, permissions, `authorize` and `resolveRole` in both languages
+  - [x] 6.1 Implement roles, permissions, `authorize` and `resolveRole` in both languages
     - `access/roles.ts`, `permissions.ts`, `authorize.ts`: `ROLES`, `ROLE_RANK`, `PERMISSIONS` (22 values in 23.3 order), `PERMISSION_KIND`, `PERMISSION_MATRIX` per the design table (DC-8 for the two `admin.*` permissions), `AUTHZ_REASON_ERROR_CODE`, `authorize` with the five-step decision order, and `resolveRole`.
     - `python/src/simtj_contracts/authz.py`: `authorize` and `resolve_role` reading the generated constants.
     - _Requirements: 23.1, 23.2, 23.3, 23.4, 23.5, 23.6, 23.10, 23.11, 23.12, 23.13, 23.14, 23.15, 23.16, 23.17, 23.18, 23.19_

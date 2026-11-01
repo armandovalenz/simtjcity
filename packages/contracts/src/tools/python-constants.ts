@@ -38,6 +38,9 @@ import {
 } from '../errors/codes.js';
 import { ID_PATTERNS } from '../primitives/ids.js';
 import { CURRENT_SCHEMA_VERSION } from '../primitives/schema-version.js';
+import { AUTHZ_REASON_ERROR_CODE } from '../access/authorize.js';
+import { PERMISSION_KIND, PERMISSION_MATRIX, PERMISSIONS } from '../access/permissions.js';
+import { ROLE_RANK, ROLES } from '../access/roles.js';
 import { GenerationError, type GeneratedFile } from './json-schema.js';
 
 export const PYTHON_GENERATED_DIR = 'python/src/simtj_contracts/_generated';
@@ -81,6 +84,12 @@ export const PYTHON_CONSTANTS: readonly PythonConstant[] = Object.freeze([
   { name: 'GENERIC_FIELD_MESSAGE', value: GENERIC_FIELD_MESSAGE },
   { name: 'TOP_LEVEL_MESSAGES', value: TOP_LEVEL_MESSAGES },
   { name: 'GENERIC_TOP_LEVEL_MESSAGE', value: GENERIC_TOP_LEVEL_MESSAGE },
+  { name: 'ROLES', value: ROLES },
+  { name: 'ROLE_RANK', value: ROLE_RANK },
+  { name: 'PERMISSIONS', value: PERMISSIONS },
+  { name: 'PERMISSION_KIND', value: PERMISSION_KIND },
+  { name: 'PERMISSION_MATRIX', value: PERMISSION_MATRIX },
+  { name: 'AUTHZ_REASON_ERROR_CODE', value: AUTHZ_REASON_ERROR_CODE },
   { name: 'VEHICLE_CLASSES', value: VEHICLE_CLASSES },
   { name: 'VTYPE_DEFAULTS', value: VTYPE_DEFAULTS },
   { name: 'RENDERED_VEHICLE_TYPES', value: RENDERED_VEHICLE_TYPES },

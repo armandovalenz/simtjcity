@@ -362,6 +362,180 @@ TOP_LEVEL_MESSAGES = MappingProxyType(
     }
 )
 GENERIC_TOP_LEVEL_MESSAGE = "The request could not be completed."
+ROLES = ("simtj-admin", "simtj-scenario-admin", "simtj-scenario-runner", "simtj-player")
+ROLE_RANK = MappingProxyType(
+    {
+        "simtj-admin": 4,
+        "simtj-scenario-admin": 3,
+        "simtj-scenario-runner": 2,
+        "simtj-player": 1,
+    }
+)
+PERMISSIONS = (
+    "project.view",
+    "project.create",
+    "project.delete",
+    "project.members.manage",
+    "studyArea.prepare",
+    "zones.manage",
+    "demand.edit",
+    "scenario.create",
+    "scenarioVersion.save",
+    "proposal.request",
+    "proposal.approve",
+    "run.create",
+    "run.cancel",
+    "run.viewLive",
+    "run.replay",
+    "comparison.create",
+    "comparison.view",
+    "evaluation.request",
+    "evaluation.view",
+    "admin.limits",
+    "admin.fallbackFlag",
+    "admin.users.manage",
+)
+PERMISSION_KIND = MappingProxyType(
+    {
+        "project.view": "READ",
+        "project.create": "WRITE",
+        "project.delete": "WRITE",
+        "project.members.manage": "WRITE",
+        "studyArea.prepare": "WRITE",
+        "zones.manage": "WRITE",
+        "demand.edit": "WRITE",
+        "scenario.create": "WRITE",
+        "scenarioVersion.save": "WRITE",
+        "proposal.request": "WRITE",
+        "proposal.approve": "WRITE",
+        "run.create": "WRITE",
+        "run.cancel": "WRITE",
+        "run.viewLive": "READ",
+        "run.replay": "READ",
+        "comparison.create": "WRITE",
+        "comparison.view": "READ",
+        "evaluation.request": "WRITE",
+        "evaluation.view": "READ",
+        "admin.limits": "WRITE",
+        "admin.fallbackFlag": "WRITE",
+        "admin.users.manage": "WRITE",
+    }
+)
+PERMISSION_MATRIX = MappingProxyType(
+    {
+        "simtj-admin": MappingProxyType(
+            {
+                "project.view": "ALLOW",
+                "project.create": "ALLOW",
+                "project.delete": "ALLOW",
+                "project.members.manage": "ALLOW",
+                "studyArea.prepare": "ALLOW",
+                "zones.manage": "ALLOW",
+                "demand.edit": "ALLOW",
+                "scenario.create": "ALLOW",
+                "scenarioVersion.save": "ALLOW",
+                "proposal.request": "ALLOW",
+                "proposal.approve": "ALLOW",
+                "run.create": "ALLOW",
+                "run.cancel": "ALLOW",
+                "run.viewLive": "ALLOW",
+                "run.replay": "ALLOW",
+                "comparison.create": "ALLOW",
+                "comparison.view": "ALLOW",
+                "evaluation.request": "ALLOW",
+                "evaluation.view": "ALLOW",
+                "admin.limits": "ALLOW",
+                "admin.fallbackFlag": "ALLOW",
+                "admin.users.manage": "ALLOW",
+            }
+        ),
+        "simtj-scenario-admin": MappingProxyType(
+            {
+                "project.view": "ALLOW",
+                "project.create": "DENY",
+                "project.delete": "DENY",
+                "project.members.manage": "DENY",
+                "studyArea.prepare": "ALLOW",
+                "zones.manage": "DENY",
+                "demand.edit": "ALLOW",
+                "scenario.create": "ALLOW",
+                "scenarioVersion.save": "ALLOW",
+                "proposal.request": "ALLOW",
+                "proposal.approve": "ALLOW",
+                "run.create": "ALLOW",
+                "run.cancel": "ALLOW",
+                "run.viewLive": "ALLOW",
+                "run.replay": "ALLOW",
+                "comparison.create": "ALLOW",
+                "comparison.view": "ALLOW",
+                "evaluation.request": "ALLOW",
+                "evaluation.view": "ALLOW",
+                "admin.limits": "DENY",
+                "admin.fallbackFlag": "DENY",
+                "admin.users.manage": "DENY",
+            }
+        ),
+        "simtj-scenario-runner": MappingProxyType(
+            {
+                "project.view": "ALLOW",
+                "project.create": "DENY",
+                "project.delete": "DENY",
+                "project.members.manage": "DENY",
+                "studyArea.prepare": "DENY",
+                "zones.manage": "DENY",
+                "demand.edit": "DENY",
+                "scenario.create": "DENY",
+                "scenarioVersion.save": "DENY",
+                "proposal.request": "DENY",
+                "proposal.approve": "DENY",
+                "run.create": "ALLOW",
+                "run.cancel": "ALLOW_IF_RUN_CREATOR",
+                "run.viewLive": "ALLOW",
+                "run.replay": "ALLOW",
+                "comparison.create": "ALLOW",
+                "comparison.view": "ALLOW",
+                "evaluation.request": "DENY",
+                "evaluation.view": "ALLOW",
+                "admin.limits": "DENY",
+                "admin.fallbackFlag": "DENY",
+                "admin.users.manage": "DENY",
+            }
+        ),
+        "simtj-player": MappingProxyType(
+            {
+                "project.view": "ALLOW",
+                "project.create": "DENY",
+                "project.delete": "DENY",
+                "project.members.manage": "DENY",
+                "studyArea.prepare": "DENY",
+                "zones.manage": "DENY",
+                "demand.edit": "DENY",
+                "scenario.create": "DENY",
+                "scenarioVersion.save": "DENY",
+                "proposal.request": "DENY",
+                "proposal.approve": "DENY",
+                "run.create": "DENY",
+                "run.cancel": "DENY",
+                "run.viewLive": "DENY",
+                "run.replay": "ALLOW",
+                "comparison.create": "DENY",
+                "comparison.view": "ALLOW",
+                "evaluation.request": "DENY",
+                "evaluation.view": "ALLOW",
+                "admin.limits": "DENY",
+                "admin.fallbackFlag": "DENY",
+                "admin.users.manage": "DENY",
+            }
+        ),
+    }
+)
+AUTHZ_REASON_ERROR_CODE = MappingProxyType(
+    {
+        "ROLE_DENIED": "FORBIDDEN",
+        "NOT_RUN_CREATOR": "FORBIDDEN",
+        "NOT_A_MEMBER": "NOT_FOUND",
+    }
+)
 VEHICLE_CLASSES = (
     "passenger",
     "taxi",

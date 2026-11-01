@@ -5,6 +5,19 @@ here, so callers cannot reach a model without its refinements. Contract families
 added to ``__all__`` as they land.
 """
 
+from simtj_contracts.authz import (
+    AUTHZ_REASON_ERROR_CODE,
+    AuthzResult,
+    authorize,
+    resolve_role,
+)
 from simtj_contracts.models import ErrorEnvelope, FieldError
 
-__all__: list[str] = ["ErrorEnvelope", "FieldError"]
+__all__: list[str] = [
+    "AUTHZ_REASON_ERROR_CODE",
+    "AuthzResult",
+    "ErrorEnvelope",
+    "FieldError",
+    "authorize",
+    "resolve_role",
+]

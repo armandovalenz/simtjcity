@@ -24,6 +24,11 @@ coverage/
 .nyc_output/
 .vite/
 vite.config.*.timestamp-*
+# Playwright output
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
 
 # ---------- Python ----------
 __pycache__/
@@ -66,7 +71,7 @@ certs/
 
 # ---------- Geodata and simulation artifacts ----------
 # Bulk spatial and SUMO data belongs in S3, not git. Only small, sanitized,
-# license-cleared fixtures are committed (see packages/contracts fixtures).
+# license-cleared fixtures are committed (see `fixtures/` paths).
 *.osm
 *.osm.xml
 *.osm.pbf

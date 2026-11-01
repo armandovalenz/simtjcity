@@ -1,0 +1,11 @@
+pnpm-lock.yaml
+uv.lock
+packages/contracts/schema/
+**/fixtures/**
+**/dist/
+**/coverage/
+**/cdk.out/
+*.md
+design/
+docs/
+.kiro/

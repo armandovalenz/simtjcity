@@ -1,0 +1,290 @@
+{
+  "pbtResults": {
+    "3.2 Write the TypeScript Property_Smoke_Test (required, not optional)": {
+      "status": "passed",
+      "lastRunTimestamp": 1793528567272
+    }
+  },
+  "executionHistory": {
+    "1.1 Create `.nvmrc`, root `package.json` and `pnpm-workspace.yaml`, then generate `pnpm-lock.yaml`": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948041
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526957173
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793527108033
+      }
+    ],
+    "1.2 Create `tsconfig.base.json`": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948045
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526958396
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793527108476
+      }
+    ],
+    "1.3 Create the shared Vitest setup file `vitest.setup.ts` and the root `tsconfig.json`": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948048
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793527116372
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793527200830
+      }
+    ],
+    "1.4 Create `.prettierrc`, `.prettierignore` and the root `format` script": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948050
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793527117573
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793527201618
+      }
+    ],
+    "2.1 Update the existing `.gitignore` without removing any rule": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948052
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526959272
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793527109745
+      }
+    ],
+    "2.2 Implement `scripts/check-ignore-rules.mjs`": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948054
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793527118681
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793527202827
+      }
+    ],
+    "3.1 Create `packages/contracts` from the TS member template and add the root `build`, `test` and `typecheck` scripts": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948056
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793527208463
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793527291972
+      }
+    ],
+    "3.2 Write the TypeScript Property_Smoke_Test (required, not optional)": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948059
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793527297770
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793528594416
+      }
+    ],
+    "3.3 Create the seven remaining library and service packages from the TS member template": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948062
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793527298547
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793528595405
+      }
+    ],
+    "3.4 Create `apps/web` with a minimal Vite + React config, the feature placeholders and the root `dev` script": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948064
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793528600732
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793528716066
+      }
+    ],
+    "3.5 Create `infrastructure/cdk` as an empty CDK v2 app": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948069
+      },
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793528721113
+      }
+    ],
+    "4.1 Create `tests/e2e/playwright.config.ts` and the root `test:e2e` script": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948070
+      }
+    ],
+    "5.1 Create `eslint.config.js` and the root `lint` script": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948071
+      }
+    ],
+    "5.2 Implement `scripts/check-workspace.mjs` and run it from `pnpm lint`": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948072
+      }
+    ],
+    "5.3 Implement `scripts/check-imports.mjs` and run it from `pnpm typecheck`": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948073
+      }
+    ],
+    "6. Checkpoint: TypeScript side complete": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948074
+      }
+    ],
+    "7.1 Create the root `pyproject.toml`, the root `conftest.py` and the four Python_Projects, then generate `uv.lock`": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948075
+      }
+    ],
+    "7.2 Write the Python Property_Smoke_Test (required, not optional)": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948076
+      }
+    ],
+    "8.1 Edit `.kiro/steering/structure.md`": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948077
+      }
+    ],
+    "9.1 Run the eight G0 commands twice on a Clean_Clone": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948078
+      }
+    ],
+    "9.2 Run the temporary-breakage checks in a scratch worktree": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948079
+      }
+    ],
+    "9.3 Record the G0 evidence in the scaffold PR description": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948081
+      }
+    ],
+    "10. Final checkpoint": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793526948081
+      }
+    ],
+    "1. Pin runtimes and create the workspace root": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793527201621
+      }
+    ],
+    "2. Ignore rules and the ignore-rule check": [
+      {
+        "executionId": "9516c9a2-1e93-4946-b156-71e02becb74d",
+        "chatSessionId": "sess_bfe8adb4-2a2e-424c-b719-62364ce25166",
+        "timestamp": 1793527202830
+      }
+    ]
+  }
+}

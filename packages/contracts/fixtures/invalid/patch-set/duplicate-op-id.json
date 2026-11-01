@@ -1,0 +1,8 @@
+{
+  "schemaVersion": "1.0.0",
+  "baseNetworkRevisionId": "net-zonario01",
+  "operations": [
+    { "opId": "op-dup", "type": "REVERSE_DIRECTION", "edgeId": "e-paseo-1" },
+    { "opId": "op-dup", "type": "REVERSE_DIRECTION", "edgeId": "e-sanchez-2" }
+  ]
+}

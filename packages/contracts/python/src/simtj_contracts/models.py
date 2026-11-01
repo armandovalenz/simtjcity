@@ -482,6 +482,62 @@ class DemandRevisionManifest(_gen.DemandRevisionManifest):
         return self
 
 
+# ---------------------------------------------------------------------------
+# Scenario operations and patch set (Requirements 4, 7, 8, 25)
+# ---------------------------------------------------------------------------
+
+
+def _operation_to_mapping(op: object) -> dict[str, object]:
+    """A wire-name mapping of one parsed operation model, for ``operation_target_key``.
+
+    Only the discriminator and the target fields are needed by RF-01/RF-02; absent target
+    fields are omitted so ``operation_target_key`` reads exactly what its ``type`` branch
+    needs. The generated operation classes expose snake_case attributes.
+    """
+    mapping: dict[str, object] = {"type": op.type, "opId": op.op_id}  # type: ignore[attr-defined]
+    for wire, attr in (
+        ("edgeId", "edge_id"),
+        ("junctionId", "junction_id"),
+        ("phaseId", "phase_id"),
+        ("routeId", "route_id"),
+    ):
+        value = getattr(op, attr, None)
+        if value is not None:
+            mapping[wire] = value
+    return mapping
+
+
+class PatchSet(_gen.PatchSet):
+    """``PatchSet`` with RF-01 (unique ``opId``) and RF-02 (no shared Operation_Target_Key).
+
+    The per-operation shapes, including RF-03 (unique ``stopIds`` on an
+    ``UPSERT_TRANSIT_ROUTE``), are enforced by the generated discriminated-union members
+    before this validator runs. RF-02 calls ``operation_target_key`` through
+    ``check_patch_set``, so the conflict rule and the merge rule share one definition. A
+    conflict carries the top code ``CONFLICTING_OPERATIONS`` (4.8, 25.2).
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        issues: list[RefinementIssue] = []
+        # RF-03 per UPSERT_TRANSIT_ROUTE operation: the generated union member is a plain
+        # structural class with no validator, so the patch set runs the per-operation
+        # stopIds uniqueness check, prefixing /operations/{j}, as Zod runs it on the union
+        # element during the array parse.
+        for index, op in enumerate(self.operations):
+            if op.type == "UPSERT_TRANSIT_ROUTE":  # type: ignore[attr-defined]
+                issues.extend(
+                    refinements.check_unique_stop_ids(
+                        op.stop_ids,  # type: ignore[attr-defined]
+                        prefix=("operations", index),
+                    )
+                )
+        operations = [_operation_to_mapping(op) for op in self.operations]
+        issues.extend(refinements.check_patch_set(operations))
+        raise_refinement_issues(type(self).__name__, issues)
+        return self
+
+
 # Registered Contract name -> public model, same names as TS ``CONTRACTS``.
 # Most models subclass ``ContractModel``; ``OdMatrix`` is a ``RootModel`` over a bounded
 # list, so the mapping is typed to the common ``BaseModel`` base.
@@ -514,6 +570,7 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "DemandSwitchRequest": DemandSwitchRequest,
         "DemandBuild": DemandBuild,
         "DemandRevisionManifest": DemandRevisionManifest,
+        "PatchSet": PatchSet,
     }
 )
 
@@ -537,6 +594,7 @@ __all__: Sequence[str] = (
     "NetworkRevisionManifest",
     "OdCell",
     "OdMatrix",
+    "PatchSet",
     "Project",
     "ProjectMemberListResponse",
     "ProjectMemberView",

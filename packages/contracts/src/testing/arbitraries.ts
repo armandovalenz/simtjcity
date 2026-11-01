@@ -770,3 +770,119 @@ export const demandRevisionManifestArbitrary = fc
       createdAt: base.createdAt,
     };
   });
+
+// --- Scenario operations and patch set (Requirements 4, 7, 8, 25) ----------
+
+/** An `op-` operation ID, matching `ID_SCHEMAS.op` (19.1). */
+export const opIdArbitrary: fc.Arbitrary<string> = fc
+  .stringMatching(/^[a-z0-9]{1,12}$/)
+  .map((suffix) => `op-${suffix}`);
+
+/** A `sha256:<64 hex>` edge revision, matching `Sha256ChecksumSchema` (7.4). */
+const edgeRevisionArbitrary: fc.Arbitrary<string> = sha256ChecksumArbitrary;
+
+/** A short free name of 1 to MAX_CORPUS_STRING characters, for transit route names. */
+const routeNameArbitrary: fc.Arbitrary<string> = fc
+  .array(fc.constantFrom('a', 'b', 'c', 'd', 'e', ' ', '1', '2'), {
+    minLength: 1,
+    maxLength: MAX_CORPUS_STRING,
+  })
+  .map((chars) => chars.join(''));
+
+/** A `REVERSE_DIRECTION` operation (7.1); `expectedEdgeRevision` is sometimes present. */
+export const reverseDirectionOperationArbitrary = fc.record(
+  {
+    opId: opIdArbitrary,
+    type: fc.constant('REVERSE_DIRECTION' as const),
+    edgeId: sumoIdArbitrary,
+    expectedEdgeRevision: fc.option(edgeRevisionArbitrary, { nil: undefined }),
+  },
+  { requiredKeys: ['opId', 'type', 'edgeId'] },
+);
+
+/** A `SET_EDGE_DIRECTION` operation (7.2). */
+export const setEdgeDirectionOperationArbitrary = fc.record(
+  {
+    opId: opIdArbitrary,
+    type: fc.constant('SET_EDGE_DIRECTION' as const),
+    edgeId: sumoIdArbitrary,
+    direction: fc.constantFrom('ONE_WAY_FORWARD', 'ONE_WAY_REVERSE', 'TWO_WAY'),
+    expectedEdgeRevision: fc.option(edgeRevisionArbitrary, { nil: undefined }),
+  },
+  { requiredKeys: ['opId', 'type', 'edgeId', 'direction'] },
+);
+
+/** A `SET_SIGNAL_PHASE` operation (7.3): `durationSeconds` in [1, 300]. */
+export const setSignalPhaseOperationArbitrary = fc.record({
+  opId: opIdArbitrary,
+  type: fc.constant('SET_SIGNAL_PHASE' as const),
+  junctionId: sumoIdArbitrary,
+  phaseId: sumoIdArbitrary,
+  durationSeconds: fc.integer({ min: 1, max: 300 }),
+});
+
+/**
+ * An `UPSERT_TRANSIT_ROUTE` operation (8.1): `mode` fixed to BUS, 2 to
+ * MAX_CORPUS_ARRAY+2 unique stop IDs (RF-03), `headwayMinutes` in [1, 120],
+ * `name` sometimes present.
+ */
+export const upsertTransitRouteOperationArbitrary = fc.record(
+  {
+    opId: opIdArbitrary,
+    type: fc.constant('UPSERT_TRANSIT_ROUTE' as const),
+    routeId: sumoIdArbitrary,
+    name: fc.option(routeNameArbitrary, { nil: undefined }),
+    mode: fc.constant('BUS' as const),
+    stopIds: fc
+      .uniqueArray(sumoIdArbitrary, { minLength: 2, maxLength: MAX_CORPUS_ARRAY + 2 })
+      .map((ids) => ids.map((id, index) => `s${String(index)}-${id}`.slice(0, 32))),
+    headwayMinutes: fc.integer({ min: 1, max: 120 }),
+  },
+  { requiredKeys: ['opId', 'type', 'routeId', 'mode', 'stopIds', 'headwayMinutes'] },
+);
+
+/** A `REMOVE_TRANSIT_ROUTE` operation (8.5). */
+export const removeTransitRouteOperationArbitrary = fc.record({
+  opId: opIdArbitrary,
+  type: fc.constant('REMOVE_TRANSIT_ROUTE' as const),
+  routeId: sumoIdArbitrary,
+});
+
+/** Any operation of the five-member union (4.7). */
+export const operationArbitrary = fc.oneof(
+  reverseDirectionOperationArbitrary,
+  setEdgeDirectionOperationArbitrary,
+  setSignalPhaseOperationArbitrary,
+  upsertTransitRouteOperationArbitrary,
+  removeTransitRouteOperationArbitrary,
+);
+
+/**
+ * A list of operations with distinct `opId` (RF-01) and distinct
+ * Operation_Target_Keys (RF-02). Each operation's `opId` and its target ID
+ * (`edgeId`, `junctionId`+`phaseId`, or `routeId`) are made distinct by index,
+ * so neither the duplicate-opId nor the conflicting-target rule fires.
+ */
+const distinctOperationsArbitrary: fc.Arbitrary<unknown[]> = fc
+  .array(operationArbitrary, { maxLength: MAX_CORPUS_ARRAY })
+  .map((ops) =>
+    ops.map((op, index) => {
+      const source = op as Record<string, unknown>;
+      const base = { ...source, opId: `op-${String(index)}x` };
+      const type = source['type'];
+      if (type === 'REVERSE_DIRECTION' || type === 'SET_EDGE_DIRECTION') {
+        return { ...base, edgeId: `e${String(index)}` };
+      }
+      if (type === 'SET_SIGNAL_PHASE') {
+        return { ...base, junctionId: `j${String(index)}`, phaseId: `p${String(index)}` };
+      }
+      return { ...base, routeId: `r${String(index)}` };
+    }),
+  );
+
+/** `PatchSet` documents (4.5) obeying RF-01 and RF-02. */
+export const patchSetArbitrary = fc.record({
+  schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.PatchSet),
+  baseNetworkRevisionId: networkRevisionIdArbitrary,
+  operations: distinctOperationsArbitrary,
+});

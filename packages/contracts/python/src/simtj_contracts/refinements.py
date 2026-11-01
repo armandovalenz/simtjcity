@@ -19,6 +19,7 @@ from simtj_contracts._generated.constants import (
     MAX_SIM_TIME_SECONDS,
     SERVICE_REGION_BBOX_WGS84,
 )
+from simtj_contracts.operation_target import Operation, operation_target_key
 
 type IssuePath = tuple[str | int, ...]
 
@@ -504,3 +505,66 @@ def check_demand_switch(
             RefinementIssue(path=("toDemandRevisionId",), field_code="DEMAND_REVISION_UNCHANGED")
         ]
     return []
+
+
+def check_unique_stop_ids(stop_ids: Sequence[str], prefix: IssuePath = ()) -> list[RefinementIssue]:
+    """RF-03: ``stopIds`` of an ``UPSERT_TRANSIT_ROUTE`` operation are unique (8.3).
+
+    The Python twin of the TS ``UpsertTransitRouteSchema`` ``.superRefine``. Reports a
+    ``DUPLICATE`` issue at ``…/stopIds/{k}`` of each stop that repeats an earlier one.
+    ``prefix`` is the path of the operation: ``()`` for a standalone operation,
+    ``("operations", j)`` when the operation sits inside a ``PatchSet`` and that model runs
+    the per-operation check, matching the way Zod runs the refinement on the union element.
+    """
+    issues: list[RefinementIssue] = []
+    seen: set[str] = set()
+    for index, stop_id in enumerate(stop_ids):
+        if stop_id in seen:
+            issues.append(RefinementIssue(path=(*prefix, "stopIds", index), field_code="DUPLICATE"))
+        else:
+            seen.add(stop_id)
+    return issues
+
+
+def check_patch_set(operations: Sequence[Operation]) -> list[RefinementIssue]:
+    """RF-01 and RF-02 for ``PatchSet`` (4.6, 4.8, 25.2).
+
+    The Python twin of the TS ``PatchSetSchema`` ``.superRefine``, in TS order:
+
+    - RF-01 (4.6): no two operations share an ``opId``; a repeat is a ``DUPLICATE`` at
+      ``/operations/{j}/opId`` of the second occurrence;
+    - RF-02 (4.8, 25.2): no two operations share an Operation_Target_Key; a repeat is an
+      ``INVARIANT_VIOLATED`` at ``/operations/{j}`` with top code ``CONFLICTING_OPERATIONS``.
+      The check calls ``operation_target_key``, so the conflict rule and the merge rule use
+      one definition and cannot diverge.
+
+    Each operation is the parsed operation model exposing wire-name keys through mapping
+    access; the per-operation shape (including RF-03 on ``stopIds``) is checked by the
+    operation models before this runs on the whole patch set.
+    """
+    issues: list[RefinementIssue] = []
+
+    seen_op_ids: set[str] = set()
+    for index, op in enumerate(operations):
+        op_id = op["opId"]
+        if op_id in seen_op_ids:
+            issues.append(
+                RefinementIssue(path=("operations", index, "opId"), field_code="DUPLICATE")
+            )
+        else:
+            seen_op_ids.add(op_id)
+
+    seen_targets: set[str] = set()
+    for index, op in enumerate(operations):
+        key = operation_target_key(op)
+        if key in seen_targets:
+            issues.append(
+                RefinementIssue(
+                    path=("operations", index),
+                    field_code="INVARIANT_VIOLATED",
+                    top_code="CONFLICTING_OPERATIONS",
+                )
+            )
+        else:
+            seen_targets.add(key)
+    return issues

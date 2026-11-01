@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.0.1",
+  "baseNetworkRevisionId": "net-001",
+  "operations": [
+    {
+      "opId": "op-001",
+      "type": "REVERSE_DIRECTION",
+      "edgeId": "e11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+      "opId": "op-002",
+      "type": "SET_SIGNAL_PHASE",
+      "junctionId": "j1",
+      "phaseId": "p1",
+      "durationSeconds": 30
+    },
+    {
+      "opId": "op-003",
+      "type": "UPSERT_TRANSIT_ROUTE",
+      "routeId": "r1",
+      "name": "Route 1",
+      "mode": "BUS",
+      "stopIds": [
+        "s1",
+        "s2"
+      ],
+      "headwayMinutes": 10
+    }
+  ]
+}

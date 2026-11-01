@@ -973,6 +973,115 @@ class OdCell(ContractModel):
 type OdMatrix = Annotated[list[OdMatrixItem], Field(max_length=12800)]
 
 
+class Operations1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    expected_edge_revision: Annotated[
+        str | MISSING,
+        Field(alias="expectedEdgeRevision", pattern="^sha256:[0-9a-f]{64}$"),
+    ] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["REVERSE_DIRECTION"]
+
+
+class Operations2(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    direction: Literal["ONE_WAY_FORWARD", "ONE_WAY_REVERSE", "TWO_WAY"]
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    expected_edge_revision: Annotated[
+        str | MISSING,
+        Field(alias="expectedEdgeRevision", pattern="^sha256:[0-9a-f]{64}$"),
+    ] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["SET_EDGE_DIRECTION"]
+
+
+class Operations3(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    duration_seconds: Annotated[int, Field(alias="durationSeconds", ge=1, le=300)]
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    phase_id: Annotated[
+        str,
+        Field(alias="phaseId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    type: Literal["SET_SIGNAL_PHASE"]
+
+
+type StopId = Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+
+
+class Operations4(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    headway_minutes: Annotated[int, Field(alias="headwayMinutes", ge=1, le=120)]
+    mode: Literal["BUS"]
+    name: Annotated[str | MISSING, Field(max_length=120, min_length=1)] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    route_id: Annotated[
+        str,
+        Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    stop_ids: Annotated[list[StopId], Field(alias="stopIds", max_length=100, min_length=2)]
+    type: Literal["UPSERT_TRANSIT_ROUTE"]
+
+
+class Operations5(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    route_id: Annotated[
+        str,
+        Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    type: Literal["REMOVE_TRANSIT_ROUTE"]
+
+
+class PatchSet(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    base_network_revision_id: Annotated[
+        str,
+        Field(alias="baseNetworkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$"),
+    ]
+    operations: Annotated[
+        list[
+            Annotated[
+                Operations1 | Operations2 | Operations3 | Operations4 | Operations5,
+                Field(discriminator="type"),
+            ]
+        ],
+        Field(max_length=200),
+    ]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+
+
 class Project(ContractModel):
     model_config = ConfigDict(
         extra="forbid",

@@ -281,7 +281,7 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - **Validates: Requirements 24.57**
 
 - [ ] 9. Scenario, patch set, version and reference checker (Requirements 3, 4, 7, 8, 25)
-  - [~] 9.1 Add the operation and `PatchSet` Contracts with `operationTargetKey` and `mergeCandidateOperations`
+  - [x] 9.1 Add the operation and `PatchSet` Contracts with `operationTargetKey` and `mergeCandidateOperations`
     - `scenario/operations.ts`: the five operation schemas as a union on `type`, with `expectedEdgeRevision` in the Sha256 form and the signal and headway bounds.
     - `scenario/operation-target.ts`: `OPERATION_TARGET_KEY_SEPARATOR`, `operationTargetKey` (exhaustive `switch`, `TypeError` for an unknown type without the operation in the message) and `mergeCandidateOperations`, which returns the same objects in a new array. Python `operation_target.py` mirrors both and raises `ValueError` for an unknown type.
     - Apply the contract-family checklist to `PatchSet` with RF-01, RF-02 (calling `operationTargetKey`, top code `CONFLICTING_OPERATIONS`) and RF-03. Invalid fixtures include an unknown operation `type` per union.

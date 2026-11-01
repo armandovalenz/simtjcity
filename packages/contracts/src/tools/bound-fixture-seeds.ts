@@ -682,4 +682,55 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         },
       },
     ],
+    // A PatchSet with one operation of each kind that carries a bound, so the
+    // generator reaches every nested bound: a REVERSE_DIRECTION (its `edgeId` is
+    // the first SumoId in document order, reached for MAX_SUMO_ID_LENGTH), a
+    // SET_SIGNAL_PHASE (`durationSeconds` for MAX_SIGNAL_PHASE_SECONDS), and an
+    // UPSERT_TRANSIT_ROUTE (`name` for MAX_NAME_LENGTH, `stopIds` for
+    // MAX_STOPS_PER_ROUTE, `headwayMinutes` for MAX_HEADWAY_MINUTES). The three
+    // operations have distinct `opId` (RF-01) and distinct Operation_Target_Keys
+    // (RF-02), so neither patch-set refinement is a second defect. Growing any
+    // one bounded field fires the base max/length failure; the object
+    // refinements see an out-of-range field and stay silent, so the bound is the
+    // only defect. schemaVersion ends in a non-zero digit so padding keeps the
+    // reader pattern matching. MAX_OPERATIONS_PER_PATCH_SET grows `/operations`;
+    // `arrayItem` gives each appended operation a distinct `opId` and `edgeId`
+    // (hence a distinct target key), so RF-01 and RF-02 are not second defects.
+    PatchSet: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          baseNetworkRevisionId: 'net-001',
+          operations: [
+            { opId: 'op-001', type: 'REVERSE_DIRECTION', edgeId: 'e1' },
+            {
+              opId: 'op-002',
+              type: 'SET_SIGNAL_PHASE',
+              junctionId: 'j1',
+              phaseId: 'p1',
+              durationSeconds: 30,
+            },
+            {
+              opId: 'op-003',
+              type: 'UPSERT_TRANSIT_ROUTE',
+              routeId: 'r1',
+              name: 'Route 1',
+              mode: 'BUS',
+              stopIds: ['s1', 's2'],
+              headwayMinutes: 10,
+            },
+          ],
+        },
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/operations') {
+            return {
+              opId: `op-g${String(index)}`,
+              type: 'REVERSE_DIRECTION',
+              edgeId: `eg${String(index)}`,
+            };
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+      },
+    ],
   });

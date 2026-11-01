@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0.0",
+  "baseNetworkRevisionId": "net-zonario01",
+  "operations": [
+    {
+      "opId": "op-sig-a",
+      "type": "SET_SIGNAL_PHASE",
+      "junctionId": "j-cruce-9",
+      "phaseId": "p-0",
+      "durationSeconds": 30
+    },
+    {
+      "opId": "op-sig-b",
+      "type": "SET_SIGNAL_PHASE",
+      "junctionId": "j-cruce-9",
+      "phaseId": "p-0",
+      "durationSeconds": 60
+    }
+  ]
+}

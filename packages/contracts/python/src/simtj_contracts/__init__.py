@@ -31,6 +31,7 @@ from simtj_contracts.models import (
     NetworkRevisionManifest,
     OdCell,
     OdMatrix,
+    PatchSet,
     Project,
     ProjectMemberListResponse,
     ProjectMembership,
@@ -42,6 +43,11 @@ from simtj_contracts.models import (
     ZoneInput,
     ZoneSet,
     ZoneSetManifest,
+)
+from simtj_contracts.operation_target import (
+    OPERATION_TARGET_KEY_SEPARATOR,
+    merge_candidate_operations,
+    operation_target_key,
 )
 
 __all__: list[str] = [
@@ -65,6 +71,8 @@ __all__: list[str] = [
     "NetworkRevisionManifest",
     "OdCell",
     "OdMatrix",
+    "OPERATION_TARGET_KEY_SEPARATOR",
+    "PatchSet",
     "Project",
     "ProjectMemberListResponse",
     "ProjectMemberView",
@@ -78,5 +86,7 @@ __all__: list[str] = [
     "ZoneSetManifest",
     "authorize",
     "is_project_deleting",
+    "merge_candidate_operations",
+    "operation_target_key",
     "resolve_role",
 ]

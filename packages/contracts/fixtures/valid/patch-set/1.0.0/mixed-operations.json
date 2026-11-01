@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "1.0.0",
+  "baseNetworkRevisionId": "net-zonario01",
+  "operations": [
+    {
+      "opId": "op-reverse1",
+      "type": "REVERSE_DIRECTION",
+      "edgeId": "e-paseo-1",
+      "expectedEdgeRevision": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "opId": "op-setdir1",
+      "type": "SET_EDGE_DIRECTION",
+      "edgeId": "e-sanchez-2",
+      "direction": "ONE_WAY_FORWARD"
+    },
+    {
+      "opId": "op-signal1",
+      "type": "SET_SIGNAL_PHASE",
+      "junctionId": "j-cruce-9",
+      "phaseId": "p-0",
+      "durationSeconds": 45
+    },
+    {
+      "opId": "op-route1",
+      "type": "UPSERT_TRANSIT_ROUTE",
+      "routeId": "r-ruta-azul",
+      "name": "Ruta Azul",
+      "mode": "BUS",
+      "stopIds": ["s-stop-a", "s-stop-b", "s-stop-c"],
+      "headwayMinutes": 12
+    },
+    {
+      "opId": "op-remove1",
+      "type": "REMOVE_TRANSIT_ROUTE",
+      "routeId": "r-ruta-vieja"
+    }
+  ]
+}

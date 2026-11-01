@@ -1,0 +1,15 @@
+{
+  "criteria": [
+    "24.50",
+    "24.60"
+  ],
+  "schema": {
+    "ok": true
+  },
+  "builder": {
+    "code": "VALIDATION_ERROR",
+    "paths": [
+      "/timeProfile"
+    ]
+  }
+}

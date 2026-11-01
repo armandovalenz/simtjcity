@@ -1,0 +1,13 @@
+{
+  "zoneSetRevisionId": "zones-0001",
+  "trafficInputs": [],
+  "odMatrix": [
+    {
+      "originZoneId": "zone-centro",
+      "destinationZoneId": "zone-ghost",
+      "vehicleClass": "passenger",
+      "vehiclesPerHour": 450
+    }
+  ],
+  "seed": 1337
+}

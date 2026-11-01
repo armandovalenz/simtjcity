@@ -1,0 +1,24 @@
+{
+  "criteria": [
+    "24.50",
+    "24.51"
+  ],
+  "schema": {
+    "code": "VALIDATION_ERROR",
+    "paths": [
+      "/odMatrix/1"
+    ],
+    "fieldCodes": {
+      "/odMatrix/1": "DUPLICATE"
+    }
+  },
+  "builder": {
+    "code": "VALIDATION_ERROR",
+    "fieldErrors": [
+      {
+        "path": "/odMatrix/1",
+        "code": "DUPLICATE"
+      }
+    ]
+  }
+}

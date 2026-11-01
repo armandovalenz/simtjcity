@@ -1,0 +1,14 @@
+{
+  "criteria": [
+    "24.50"
+  ],
+  "schema": {
+    "ok": true
+  },
+  "builder": {
+    "code": "OD_SURROUNDING_SELF_PAIR",
+    "paths": [
+      "/odMatrix/0"
+    ]
+  }
+}

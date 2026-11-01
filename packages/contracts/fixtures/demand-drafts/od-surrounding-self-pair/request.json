@@ -1,0 +1,13 @@
+{
+  "zoneSetRevisionId": "zones-0001",
+  "trafficInputs": [],
+  "odMatrix": [
+    {
+      "originZoneId": "zone-otay",
+      "destinationZoneId": "zone-otay",
+      "vehicleClass": "passenger",
+      "vehiclesPerHour": 120
+    }
+  ],
+  "seed": 1337
+}

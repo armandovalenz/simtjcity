@@ -1,0 +1,24 @@
+{
+  "criteria": [
+    "24.50",
+    "24.58"
+  ],
+  "schema": {
+    "code": "VALIDATION_ERROR",
+    "paths": [
+      "/odMatrix/0/vehicleClass"
+    ],
+    "fieldCodes": {
+      "/odMatrix/0/vehicleClass": "OD_BUS_NOT_ALLOWED"
+    }
+  },
+  "builder": {
+    "code": "OD_BUS_NOT_ALLOWED",
+    "fieldErrors": [
+      {
+        "path": "/odMatrix/0/vehicleClass",
+        "code": "OD_BUS_NOT_ALLOWED"
+      }
+    ]
+  }
+}

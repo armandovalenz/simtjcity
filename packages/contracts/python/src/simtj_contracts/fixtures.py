@@ -23,6 +23,11 @@ from simtj_contracts.canonical_json import canonical_json
 
 FIXTURES_DIR: Final[Path] = Path(__file__).resolve().parents[3] / "fixtures"
 
+# Shared demand draft fixtures (24.52): the Demand_Draft_Validator of `2d-editor`
+# and the Demand_Builder of `synthetic-demand` load these same files and assert
+# the expected code and path. Twin of DEMAND_DRAFT_FIXTURES_DIR in TS.
+DEMAND_DRAFT_FIXTURES_DIR: Final[Path] = FIXTURES_DIR / "demand-drafts"
+
 RECIPE_VERSION: Final = 1
 RECIPE_SUFFIX: Final = ".recipe.json"
 RECIPE_SEED_KEY: Final = "seed"
@@ -234,6 +239,7 @@ def recipe_document(recipe: Any, label: str) -> Any:
 
 
 __all__ = (
+    "DEMAND_DRAFT_FIXTURES_DIR",
     "FIXTURES_DIR",
     "GROWTH_RULES",
     "RECIPE_SEED_KEY",

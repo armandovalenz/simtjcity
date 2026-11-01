@@ -1,0 +1,30 @@
+{
+  "criteria": [
+    "24.50",
+    "24.59"
+  ],
+  "schema": {
+    "code": "VALIDATION_ERROR",
+    "paths": [
+      "/odMatrix/0/vehicleClass",
+      "/odMatrix/1/vehiclesPerHour"
+    ],
+    "fieldCodes": {
+      "/odMatrix/0/vehicleClass": "OD_BUS_NOT_ALLOWED",
+      "/odMatrix/1/vehiclesPerHour": "OUT_OF_RANGE"
+    }
+  },
+  "builder": {
+    "code": "VALIDATION_ERROR",
+    "fieldErrors": [
+      {
+        "path": "/odMatrix/0/vehicleClass",
+        "code": "OD_BUS_NOT_ALLOWED"
+      },
+      {
+        "path": "/odMatrix/1/vehiclesPerHour",
+        "code": "OUT_OF_RANGE"
+      }
+    ]
+  }
+}

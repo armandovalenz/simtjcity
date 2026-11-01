@@ -1,0 +1,32 @@
+{
+  "zoneSetRevisionId": "zones-0001",
+  "trafficInputs": [],
+  "odMatrix": [
+    {
+      "originZoneId": "zone-centro",
+      "destinationZoneId": "zone-otay",
+      "vehicleClass": "passenger",
+      "vehiclesPerHour": 450
+    },
+    {
+      "originZoneId": "zone-otay",
+      "destinationZoneId": "zone-centro",
+      "vehicleClass": "passenger",
+      "vehiclesPerHour": 380
+    }
+  ],
+  "seed": 1337,
+  "timeProfile": {
+    "timeWindow": {
+      "startSeconds": 25200,
+      "endSeconds": 28800
+    },
+    "sliceSeconds": 900,
+    "sliceShares": [
+      0.2,
+      0.3,
+      0.3,
+      0.2
+    ]
+  }
+}

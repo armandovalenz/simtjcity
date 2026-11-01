@@ -1,0 +1,93 @@
+{
+  "schemaVersion": "1.0.0",
+  "zoneSetRevisionId": "zones-0001",
+  "networkRevisionId": "net-0001",
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.03,
+              32.53
+            ],
+            [
+              -117.01,
+              32.53
+            ],
+            [
+              -117.01,
+              32.54
+            ],
+            [
+              -117.03,
+              32.54
+            ],
+            [
+              -117.03,
+              32.53
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-src",
+        "name": "Sin Origen",
+        "kind": "INTERNAL",
+        "gatewayEdgeIds": [],
+        "sourceEdgeIds": [],
+        "sinkEdgeIds": [
+          "e-201"
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117.04,
+              32.5
+            ],
+            [
+              -117.02,
+              32.5
+            ],
+            [
+              -117.02,
+              32.52
+            ],
+            [
+              -117.04,
+              32.52
+            ],
+            [
+              -117.04,
+              32.5
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "zoneId": "zone-otay",
+        "name": "Otay",
+        "kind": "SURROUNDING",
+        "gatewayEdgeIds": [
+          "gw-1",
+          "gw-2"
+        ],
+        "sourceEdgeIds": [
+          "gw-1"
+        ],
+        "sinkEdgeIds": [
+          "gw-2"
+        ]
+      }
+    }
+  ]
+}

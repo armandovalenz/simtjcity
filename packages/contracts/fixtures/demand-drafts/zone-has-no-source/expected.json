@@ -1,0 +1,14 @@
+{
+  "criteria": [
+    "24.50"
+  ],
+  "schema": {
+    "ok": true
+  },
+  "builder": {
+    "code": "ZONE_HAS_NO_SOURCE",
+    "paths": [
+      "/odMatrix/0"
+    ]
+  }
+}

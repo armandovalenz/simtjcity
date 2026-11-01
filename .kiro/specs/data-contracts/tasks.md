@@ -1,5 +1,11 @@
 # Implementation Plan: data-contracts
 
+> **Owner:** `contracts-agent` — this spec's owned paths are in `.kiro/steering/structure.md`.
+> Run these tasks as `contracts-agent` (agent picker), or let `simtj-orchestrator` dispatch them.
+> An agent whose owned paths differ must delegate to the owner, not edit across the
+> boundary. Cross-owner needs go through the "Requests to other owners" flow, and any
+> `packages/contracts` change merges first as its own PR. (See `agent-coordination.md`.)
+
 ## Overview
 
 `@simtj/contracts` is built in TypeScript (Zod 4, Node 24 ESM) with a generated Python twin `simtj_contracts` (Pydantic v2, Python 3.12), as fixed by `design.md`. Tasks run in dependency order, and each task leaves the package in a state where its "Verify" commands exit 0:
@@ -262,15 +268,15 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - TS and Python tests: every `ZoneSet` is accepted, and each request is accepted or rejected at the schema layer exactly as its `expected.json` states; every `expected.json` `builder` value matches one of the three design forms.
     - _Requirements: 24.49, 24.50, 24.51, 24.52, 24.58, 24.59, 24.60_
 
-  - [~] 8.5 Write property test for zone kind rules
+  - [-] 8.5 Write property test for zone kind rules
     - **Property 34: Zone kind rules**
     - **Validates: Requirements 24.7, 24.8**
 
-  - [~] 8.6 Write property test for `bus` rejection (TypeScript)
+  - [-] 8.6 Write property test for `bus` rejection (TypeScript)
     - **Property 35: `bus` is never an accepted vehicle class (TypeScript)**
     - **Validates: Requirements 24.54, 24.55**
 
-  - [~] 8.7 Write property test for routability counts (TypeScript)
+  - [-] 8.7 Write property test for routability counts (TypeScript)
     - **Property 37: Routability counts cannot drop a trip (TypeScript)**
     - **Validates: Requirements 24.57**
 

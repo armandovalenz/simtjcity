@@ -21,7 +21,7 @@
 - Add fixtures: at least one `valid/<contract-kebab>/1.0.0/<case>.json` (or `unversioned/` for non-document contracts), and one `invalid/<contract-kebab>/<case>.json` with exactly one defect per rejection criterion and per RF-nn. Each `<case>.expected.json` holds `code`, `paths`, optional `fieldCodes`, and the tags `criteria` and `refinements`.
 - Verify: `pnpm --filter @simtj/contracts test`, `uv run pytest packages/contracts/python`, `pnpm --filter @simtj/contracts typecheck` and `pnpm --filter @simtj/contracts lint` exit 0.
 
-**Property tests.** All 56 Correctness Properties are required, never optional (`testing.md`). Each has exactly one test in the language its title or the design's language list names. TypeScript tests sit in `describe('Feature: data-contracts')` with the title `Property N: <title> (Validates: Requirements X.Y)`. Python test docstrings start `Feature: data-contracts, Property N: <title>` and contain `Validates: Requirements X.Y`. The budget of 100 runs and the deterministic CI seed come only from repo-scaffold's `vitest.setup.ts` (`PBT_NUM_RUNS`, `PBT_CI_SEED`) and the root `conftest.py` `ci` profile (`derandomize=True`, `database=None`). No test passes `numRuns`, `seed` or `@settings`, which the WS-PBT check enforces. Exhaustive properties iterate their whole finite domain, and parity properties iterate the whole committed corpus.
+**Property tests.** All 58 Correctness Properties are required, never optional (`testing.md`). Each has exactly one test in the language its title or the design's language list names. TypeScript tests sit in `describe('Feature: data-contracts')` with the title `Property N: <title> (Validates: Requirements X.Y)`. Python test docstrings start `Feature: data-contracts, Property N: <title>` and contain `Validates: Requirements X.Y`. The budget of 100 runs and the deterministic CI seed come only from repo-scaffold's `vitest.setup.ts` (`PBT_NUM_RUNS`, `PBT_CI_SEED`) and the root `conftest.py` `ci` profile (`derandomize=True`, `database=None`). No test passes `numRuns`, `seed` or `@settings`, which the WS-PBT check enforces. Exhaustive properties iterate their whole finite domain, and parity properties iterate the whole committed corpus.
 
 **Path ownership.** `contracts-agent` edits `packages/contracts/**` plus `docs/DATA_MODEL.md`, `docs/CONTRACT_EXAMPLES.md` and the "Known contract ambiguities" section of `.kiro/steering/glossary.md` (Requirement 19, A-01). Tasks 1.1 and 1.3 change root workspace manifests owned by `infra-agent` (`repo-scaffold`). They are shared-file tasks under the serialized-merge rule and need `infra-agent` coordination before the commit lands.
 
@@ -133,6 +133,42 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - Python: every generated model sets `extra="forbid"` and `populate_by_name=True` and aliases every snake_case attribute to its Wire_Name.
     - These tests walk whatever is registered, so they cover each family as it is added.
     - _Requirements: 1.2, 1.5, 2.7, 6.7, 16.3, 16.4, 19.3, 20.2, 20.3_
+
+  - [ ] 4.6 Implement the Python UTF-16 String_Length check and the `minLength` guard (DC-21)
+    - `_base.py`: at class creation, `ContractModel` walks each field annotation (through `Annotated`, `list`, `tuple` and unions, not into nested models) and records every `str` position carrying `MinLen` or `MaxLen` metadata, either the field itself or an item of a `list` or `tuple` field. After field validation it measures each recorded string as `len(s.encode("utf-16-le", "surrogatepass")) // 2` and raises `string_too_short` / `string_too_long` at the field or item path through `ValidationError.from_exception_data`, so `to_contract_issues` maps it to `TOO_SHORT` / `TOO_LONG` at the JSON Pointer Zod reports. The generated `max_length` stays as a pre-check. The TS side does not change.
+    - `generate.ts`: fail with `GEN-BOUND <schema path>: minLength > 1 on a free-text string (DC-21)` when an unpatterned string schema has a `minLength` greater than 1. No current contract has one.
+    - Hand-written fixtures on `ErrorEnvelope.message`, tagged `criteria: ["20.9", "20.11"]`, with U+1F6A6 written as the `\ud83d\udea6` escape pair so the file stays ASCII: `valid/error-envelope/unversioned/message-non-bmp-at-limit.json` (498 ASCII characters plus 🚦, String_Length 500) and `invalid/error-envelope/message-non-bmp-over-limit.json` (499 ASCII characters plus 🚦, String_Length 501) with `.expected.json` `VALIDATION_ERROR`, `/message` → `TOO_LONG`.
+    - Unit tests in both languages: the two fixtures; a lone surrogate counts as one unit; a bounded string item of a `list` field reports the item path; `string_too_long` and `string_too_short` map to `TOO_LONG` and `TOO_SHORT`; the `GEN-BOUND` guard fires on a test-local schema with `minLength: 2` and no `pattern`, and not on a patterned one.
+    - Verify: `pnpm --filter @simtj/contracts build` leaves the bound fixtures unchanged, and the contract tests in both languages exit 0.
+    - _Requirements: 16.5, 20.9, 20.11; design DC-21_
+
+  - [ ] 4.7 Write property test for String_Length bounds (TypeScript)
+    - **Property 57: String length bounds count UTF-16 code units (TypeScript)**
+    - **Validates: Requirements 20.9, 20.10**
+    - TS, over the unpatterned bounded string nodes found by the schema walk of whatever is registered, with each field's bound fixture seed and `s` drawn from ASCII, other BMP, non-BMP and lone surrogate code units, String_Length concentrated on `bound - 2` to `bound + 2`. Reference predicate `s.length`.
+
+  - [ ] 4.8 Write property test for String_Length bounds (Python)
+    - **Property 58: String length bounds count UTF-16 code units (Python)**
+    - **Validates: Requirements 20.9, 20.10**
+    - Python, over the same field set read from the committed `schema/`, with Hypothesis drawing the field and the string under the rules of Property 57. Reference predicate `len(s.encode("utf-16-le", "surrogatepass")) // 2`. The test reads only committed files, never TS source.
+
+  - [ ] 4.9 Record DC-22 in code and add the missing tuple regression tests
+    - Check that the `ContractModel` docstring states why the list-to-tuple `mode="before"` validator exists (strict Pydantic rejects a JSON list for `tuple[...]`; only the container changes; a wrong length or shape passes through unchanged), and that the `[tool.datamodel-codegen]` comments in `python/pyproject.toml` give the reason for `collapse-root-models`, `use-type-alias`, `use-missing-sentinel` with `target-pydantic-version = "2.14"`, `formatters = ["builtin"]` and `skip-root-model` against the pinned 0.87.0. Add whatever is missing.
+    - Check that `generate.ts` fails when a discriminated union in the bundle comes out without `Field(discriminator=…)` (R-02), with a unit test.
+    - Add any regression test not yet present: a `Position`-like `tuple` field accepted from a JSON list through `parse_contract`, a list of the wrong length rejected with Pydantic's usual error at the field's path, a `list` field left as a list, and an explicit `null` for an optional field rejected at that field.
+    - _Requirements: 16.4, 16.5; design DC-22, R-02_
+
+  - [ ] 4.10 Implement bound fixture recipes (DC-23)
+    - `tools/bound-fixtures.ts`: the tooling constant `MAX_COMMITTED_FIXTURE_BYTES = 262144`, not a Contract_Constant, so it is not in `BOUNDS`, `constants.py` or `py/constants.json`. When a serialized bound fixture exceeds it, write `bound-<CONSTANT>.recipe.json` (`recipeVersion`, `contract`, inline `seed`, `pointer`, `bound`, `growth`, `targetSize`, `sha256` over `canonicalJson` of the materialized document) and the usual `.expected.json` in place of `bound-<CONSTANT>.json`. Run the single-defect check on the materialized document.
+    - Growth rule registry in `src/tools/growth-rules.ts` and `simtj_contracts/fixtures.py`: `pad-ascii`, `repeat-last-item`, `distinct-ids` (`params.idPointer`, ID `<prefix><n>` with `n` the zero-padded item index) and `append-frames` (`params.stepSeconds`, last frame copied with its time increased). Materialization is pure: no random source, clock or file other than the recipe.
+    - Both fixture runners treat a recipe as one invalid fixture: materialize it, check its SHA-256, then run the normal invalid assertions, without writing the document to disk. The 20.5 coverage test counts a recipe as the bound fixture of its constant. `check:generated` group 2 compares `bound-*.recipe.json` like `bound-*.json`.
+    - Failures: `GEN-RECIPE <contract> <CONSTANT>: unknown growth rule <name>` and `GEN-RECIPE <contract> <CONSTANT>: extra defect at <path>` exit 1 and write nothing; the runners fail with `RECIPE-HASH <path>: expected <sha256>, got <sha256>` and `RECIPE-RULE <path>: unknown growth rule <name>`.
+    - Unit tests in both languages, on a test-local large Contract because `TrajectoryChunk` is not registered until task 10.3: a fixture over the limit becomes a recipe and one under it stays a document; each growth rule gives the same canonical bytes in both languages on a small `targetSize`; a recipe with one changed seed value fails with `RECIPE-HASH`; an unknown rule fails with `GEN-RECIPE` in TS and `RECIPE-RULE` in Python; a rule that adds a second defect fails with `GEN-RECIPE … extra defect`.
+    - Verify: `pnpm --filter @simtj/contracts build` produces no recipe for the current registry, and `check:generated` exits 0.
+    - _Requirements: 17.2, 17.3, 20.5; design DC-23_
+
+  - [ ] 4.11 Checkpoint: String_Length, DC-22 and recipes
+    - Run `pnpm --filter @simtj/contracts build` twice (then `git status --porcelain` is empty), `pnpm --filter @simtj/contracts check:generated`, `pnpm --filter @simtj/contracts test`, `uv run pytest packages/contracts/python`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `uv run ruff check .` and `uv run ruff format --check .`. Ensure all pass, and ask the user if questions arise.
 
 - [x] 5. Checkpoint: pipeline end to end
   - Run `pnpm --filter @simtj/contracts build` twice (then `git status --porcelain` is empty), `pnpm --filter @simtj/contracts test`, `uv run pytest packages/contracts/python`, `pnpm lint`, `pnpm typecheck` and `uv run ruff check .`. Ensure all pass, and ask the user if questions arise.
@@ -592,7 +628,8 @@ No task starts a watch process or a dev server. Every test command is single-sho
 
 - No task is marked optional. `testing.md` forbids optional property tests, and the unit, size and coverage tests are the acceptance evidence for the non-`FOR ALL` criteria and the `testing.md` "three tests per requirement" rule.
 - Property language follows each property's title and the design's language list. The design's list of Python properties omits Property 2, whose title says "(Python)", so task 16.5 implements it in Python. Properties 4 and 52 read Python-written artifacts and run in TypeScript.
-- Python property tests that draw from TS-written corpora (Properties 2, 12, 36, 38) sit in task 16 because they need the committed parity artifacts. Python properties with their own Hypothesis strategies (44, 48, 50, 54, 56) sit next to their family.
+- Python property tests that draw from TS-written corpora (Properties 2, 12, 36, 38) sit in task 16 because they need the committed parity artifacts. Python properties with their own Hypothesis strategies (44, 48, 50, 54, 56, 58) sit next to their family.
+- Tasks 4.6 to 4.11 were added during implementation, after tasks 1 to 5, for A-27 and user decisions 1A, 2Y and 3A (DC-21 to DC-23, Properties 57 and 58). They extend group 4 rather than add a new group, so the numbering of tasks 5 onward is unchanged. Properties 57 and 58 walk whatever is registered, so they cover each family as it is added.
 - Tasks 1.1, 1.3 and 17.3 change shared files (root workspace manifests, `.kiro/steering/**`). They need `infra-agent` agreement for the root manifests and the serialized-merge check for steering. The whole spec is one contracts PR with no feature code; dependent specs rebase after it merges.
 - Cross-spec gaps listed in the design stay out of this PR. Each needs its own contract-change PR.
 
@@ -615,44 +652,47 @@ No task starts a watch process or a dev server. Every test command is single-sho
     { "id": 11, "tasks": ["4.2"] },
     { "id": 12, "tasks": ["4.3"] },
     { "id": 13, "tasks": ["4.4", "4.5"] },
-    { "id": 14, "tasks": ["6.1"] },
-    { "id": 15, "tasks": ["6.2"] },
-    { "id": 16, "tasks": ["6.3", "6.4", "6.5", "6.6", "6.7", "6.8"] },
-    { "id": 17, "tasks": ["7.1"] },
-    { "id": 18, "tasks": ["7.2"] },
-    { "id": 19, "tasks": ["7.3", "7.4"] },
-    { "id": 20, "tasks": ["8.1"] },
-    { "id": 21, "tasks": ["8.2"] },
-    { "id": 22, "tasks": ["8.3"] },
-    { "id": 23, "tasks": ["8.4"] },
-    { "id": 24, "tasks": ["8.5", "8.6", "8.7"] },
-    { "id": 25, "tasks": ["9.1"] },
-    { "id": 26, "tasks": ["9.2"] },
-    { "id": 27, "tasks": ["9.3"] },
-    { "id": 28, "tasks": ["9.4", "9.5", "9.6", "9.7", "9.8", "9.9", "9.10"] },
-    { "id": 29, "tasks": ["10.1"] },
-    { "id": 30, "tasks": ["10.2"] },
-    { "id": 31, "tasks": ["10.3"] },
-    { "id": 32, "tasks": ["10.4", "10.5", "10.6", "10.7", "10.8", "10.9", "10.10"] },
-    { "id": 33, "tasks": ["11.1"] },
-    { "id": 34, "tasks": ["11.2"] },
-    { "id": 35, "tasks": ["11.3"] },
-    { "id": 36, "tasks": ["11.4", "11.5", "11.6", "11.7", "11.8", "11.9", "11.10", "11.11", "11.12"] },
-    { "id": 37, "tasks": ["12.1"] },
-    { "id": 38, "tasks": ["12.2"] },
-    { "id": 39, "tasks": ["12.3", "12.4", "12.5", "12.6", "12.7", "12.8", "12.9", "12.10"] },
-    { "id": 40, "tasks": ["13.1"] },
-    { "id": 41, "tasks": ["13.2"] },
-    { "id": 42, "tasks": ["13.3", "13.4", "13.5", "13.6", "13.7", "13.8"] },
-    { "id": 43, "tasks": ["14.1", "14.2"] },
-    { "id": 44, "tasks": ["16.1"] },
-    { "id": 45, "tasks": ["16.2"] },
-    { "id": 46, "tasks": ["16.3"] },
-    { "id": 47, "tasks": ["16.4", "16.5", "16.6", "16.7", "16.8", "16.9", "16.10", "16.11", "16.12", "16.13", "16.14", "16.15", "16.16", "16.17", "16.18"] },
-    { "id": 48, "tasks": ["17.1", "17.2", "17.3", "17.4"] },
-    { "id": 49, "tasks": ["18.1"] },
-    { "id": 50, "tasks": ["18.2"] },
-    { "id": 51, "tasks": ["18.3"] }
+    { "id": 14, "tasks": ["4.6"] },
+    { "id": 15, "tasks": ["4.7", "4.8", "4.9", "4.10"] },
+    { "id": 16, "tasks": ["4.11"] },
+    { "id": 17, "tasks": ["6.1"] },
+    { "id": 18, "tasks": ["6.2"] },
+    { "id": 19, "tasks": ["6.3", "6.4", "6.5", "6.6", "6.7", "6.8"] },
+    { "id": 20, "tasks": ["7.1"] },
+    { "id": 21, "tasks": ["7.2"] },
+    { "id": 22, "tasks": ["7.3", "7.4"] },
+    { "id": 23, "tasks": ["8.1"] },
+    { "id": 24, "tasks": ["8.2"] },
+    { "id": 25, "tasks": ["8.3"] },
+    { "id": 26, "tasks": ["8.4"] },
+    { "id": 27, "tasks": ["8.5", "8.6", "8.7"] },
+    { "id": 28, "tasks": ["9.1"] },
+    { "id": 29, "tasks": ["9.2"] },
+    { "id": 30, "tasks": ["9.3"] },
+    { "id": 31, "tasks": ["9.4", "9.5", "9.6", "9.7", "9.8", "9.9", "9.10"] },
+    { "id": 32, "tasks": ["10.1"] },
+    { "id": 33, "tasks": ["10.2"] },
+    { "id": 34, "tasks": ["10.3"] },
+    { "id": 35, "tasks": ["10.4", "10.5", "10.6", "10.7", "10.8", "10.9", "10.10"] },
+    { "id": 36, "tasks": ["11.1"] },
+    { "id": 37, "tasks": ["11.2"] },
+    { "id": 38, "tasks": ["11.3"] },
+    { "id": 39, "tasks": ["11.4", "11.5", "11.6", "11.7", "11.8", "11.9", "11.10", "11.11", "11.12"] },
+    { "id": 40, "tasks": ["12.1"] },
+    { "id": 41, "tasks": ["12.2"] },
+    { "id": 42, "tasks": ["12.3", "12.4", "12.5", "12.6", "12.7", "12.8", "12.9", "12.10"] },
+    { "id": 43, "tasks": ["13.1"] },
+    { "id": 44, "tasks": ["13.2"] },
+    { "id": 45, "tasks": ["13.3", "13.4", "13.5", "13.6", "13.7", "13.8"] },
+    { "id": 46, "tasks": ["14.1", "14.2"] },
+    { "id": 47, "tasks": ["16.1"] },
+    { "id": 48, "tasks": ["16.2"] },
+    { "id": 49, "tasks": ["16.3"] },
+    { "id": 50, "tasks": ["16.4", "16.5", "16.6", "16.7", "16.8", "16.9", "16.10", "16.11", "16.12", "16.13", "16.14", "16.15", "16.16", "16.17", "16.18"] },
+    { "id": 51, "tasks": ["17.1", "17.2", "17.3", "17.4"] },
+    { "id": 52, "tasks": ["18.1"] },
+    { "id": 53, "tasks": ["18.2"] },
+    { "id": 54, "tasks": ["18.3"] }
   ]
 }
 ```

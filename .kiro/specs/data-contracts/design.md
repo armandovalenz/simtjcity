@@ -16,6 +16,8 @@ The design rests on five mechanisms:
 
 **Second post-design amendment (2026-10-31, A-26).** The requirements gained the project deletion codes `PROJECT_HAS_ACTIVE_RUNS` and `PROJECT_DELETION_FAILED` (6.9, 6.10), the constants `PROJECT_DELETION_RECORD_RETENTION_SECONDS` and `MAX_EVALUATION_REPORTS_PAGE` (20.8), Requirement 26 (`ProjectDeletionRecord`, `Project.deleting`, `projectDeletionRecordKey`, `projectItemsPartitionValue`, gap G6), Requirement 27 (`EvaluationReportSummary`, `EvaluationReportList`, gap G4) and fixture coverage for them (17.9). This design covers them in place: DC-17 to DC-20, RF-33 to RF-35, error code rows 42 and 43, and Properties 47 to 56.
 
+**Third amendment (during implementation, after tasks 1 to 5; A-27 and user decisions 1A, 2Y, 3A).** The requirements gained the glossary term String_Length and Requirement 20 criteria 9 to 11: every string length bound counts UTF-16 code units in both languages (1A). Two implementation decisions are recorded without a requirements change: the list-to-tuple before-validator on `ContractModel` and the `datamodel-code-generator` 0.87.0 configuration from task 4.3 (2Y), and recipe files instead of committed documents for very large bound fixtures (3A). This design covers them in place: DC-21 to DC-23, Properties 57 and 58, the Fixture_Suite layout, the drift check groups and the build failure table.
+
 ### Research findings that shape the design
 
 Content from the sources below was rephrased for compliance with licensing restrictions. Versions marked "pinned at implementation" are resolved to one exact version in `pnpm-lock.yaml` or `uv.lock` and recorded in the PR.
@@ -52,6 +54,9 @@ Content from the sources below was rephrased for compliance with licensing restr
 | DC-18 | Absent `Project.deleting` (26.12) | **No schema default.** The field is optional in Zod and Pydantic, with no `.default(false)`, so a stored project without it round-trips without it (1.6, 17.5). Readers call the exported `isProjectDeleting(project)` / `is_project_deleting(project)`, which returns true only for `deleting === true`. | A schema default would insert `deleting: false` on parse and break the byte-exact round trip of every stored `Project`. |
 | DC-19 | DynamoDB key functions in the Key_Builder (26.14 to 26.16) | **Same module and argument validation as the S3 builders, different return type.** `projectDeletionRecordKey` returns `{ PK, SK }` and `projectItemsPartitionValue` returns a string. Both are in the `keys.jsonl.gz` parity corpus and Property 26. They are not in `parseKey` or Property 28, because 22.6 inverts S3 keys only. The package exports no GSI or attribute name, which stay with `infrastructure-security` (A-26). | A separate `dynamo-keys.ts` module would split the 22.4 argument checks across two places. |
 | DC-20 | Paths when several deletion record rules fail together (26.7 to 26.11) | **Each criterion reports on its own**, with at most one issue each: RF-33 emits up to three issues (26.7, 26.8, 26.9) and RF-34 up to two (26.10, 26.11). Paths compare as sets, so two issues at `/finishedAt` count as one path. 26.18 compares accept or reject and 26.19 compares path sets, so both hold for any combination the generator draws. | Stopping at the first failing rule would make the reported path depend on check order, which both languages would then have to copy exactly. |
+| DC-21 | String_Length is UTF-16 code units (20.9 to 20.11, A-27, decision 1A) | **Approved.** Zod `.min()` and `.max()` on strings already count UTF-16 code units (`String.prototype.length`), so the TS side does not change. Pydantic `min_length` and `max_length` count code points, so the Python side adds an exact UTF-16 check in `ContractModel` (see "`ContractModel` base"). It measures `len(s.encode("utf-16-le", "surrogatepass")) // 2`, driven by the `MinLen`/`MaxLen` metadata the generator already emits, and reports `string_too_short` / `string_too_long` at the field's path, which the adapter maps to `TOO_SHORT` / `TOO_LONG` as before. The generated `max_length` stays as a cheap pre-check: a string's code point count is never larger than its UTF-16 count, so anything it rejects is also too long in UTF-16. ID and pattern-constrained fields are ASCII-only by pattern and behave the same under either count. The bound fixture generator pads with ASCII, so its output does not change. `toErrorEnvelope` and `to_error_envelope` already truncate `message` by UTF-16 code units. | Counting code points in both languages would need a refinement on every bounded Zod string and would disagree with every browser-side `maxLength` attribute and `String.length` check in the consumers. |
+| DC-22 | `datamodel-code-generator` 0.87.0 configuration and the tuple before-validator (task 4.3, decision 2Y) | **Approved as built.** The flags and their reasons are listed under "`ContractModel` base". `ContractModel` keeps a `mode="before"` model validator that turns a JSON array into a `tuple` only where the field annotation contains `tuple[...]`. The generator emits `tuple[...]` for `prefixItems`, and strict Pydantic rejects a list for a tuple (`tuple_type`). The validator changes only the container. Items are still validated strictly, and a value of the wrong length or shape is passed through unchanged so Pydantic reports its usual error. R-02 is confirmed for 0.87.0: it honours `discriminator`, and `generate.ts` fails generation if a discriminated union in the bundle comes out without `Field(discriminator=…)`. | Validating only through `model_validate_json` accepts arrays for tuples but bypasses `load_json` and its JS number semantics (R-11). Emitting `list[...]` types loses the fixed length that `prefixItems` states, for example a `Position`. |
+| DC-23 | Bound fixtures too large to commit (20.5, decision 3A) | **Approved.** When the serialized bound fixture is larger than `MAX_COMMITTED_FIXTURE_BYTES` (262,144 bytes, 256 KiB), the generator commits `fixtures/invalid/<contract>/bound-<CONSTANT>.recipe.json` and the normal `.expected.json` instead of the document. `MAX_COMMITTED_FIXTURE_BYTES` is a tooling constant in `src/tools/bound-fixtures.ts`. It is not a Contract_Constant, so it is not in `BOUNDS`, `constants.py` or `py/constants.json`. A recipe is materialized deterministically by both fixture runners with a growth rule from a fixed registry implemented in both languages, checked against its SHA-256, and then asserted like any other invalid fixture (see "Fixture_Suite layout"). Large documents are never committed, so the parity corpus budget of R-08 does not change. | Committing the full documents (a `MAX_FRAMES_PER_TRAJECTORY_CHUNK` + 1 chunk is several MB) breaks the R-08 budget and makes every diff of the fixture tree unreadable. Generating them at test time with no committed recipe would leave `check:generated` nothing to compare and let the two languages build different documents unnoticed. |
 
 ## Architecture
 
@@ -69,7 +74,7 @@ flowchart LR
     pyconst["python/src/simtj_contracts/_generated/constants.py"]
     pymodels["python/src/simtj_contracts/_generated/models.py"]
     tsPar["fixtures/parity/ts/*.jsonl.gz"]
-    bounds["fixtures/invalid/<contract>/bound-*.json"]
+    bounds["fixtures/invalid/<contract>/bound-*.json<br/>bound-*.recipe.json (DC-23)"]
     pyPar["fixtures/parity/py/*.jsonl.gz<br/>fixtures/parity/py/constants.json"]
   end
   subgraph Py["packages/contracts/python"]
@@ -93,7 +98,7 @@ After writing the two generated Python files, `generate.js` runs `uv run --froze
 `check:generated` runs `generate.js --out "$TMP"`, then compares the temporary tree with the committed tree in three groups:
 
 1. `schema/` and `_generated/`. If anything differs, the command prints each differing, missing or extra file and exits 1. It skips group 3, because Python parity output from stale models would mean nothing.
-2. Generated fixtures (`bound-*.json`).
+2. Generated fixtures (`bound-*.json`, `bound-*.recipe.json` and their `.expected.json`). A recipe carries the SHA-256 of the document it materializes, so a change to a seed, a growth rule or the bound shows up here as a changed recipe (DC-23).
 3. `fixtures/parity/`. Differences are printed and the command exits 1.
 
 The comparison is byte-for-byte. Every writer sorts keys, uses LF and a trailing newline, writes no timestamps, and gzips with `mtime` 0 and a fixed compression level. A clean clone exits 0 after `pnpm install` and `uv sync` (16.7). Because `pnpm build` regenerates the committed files, it leaves `git status` empty on a clean tree.
@@ -327,6 +332,23 @@ class ContractModel(BaseModel):
 ```
 
 `datamodel-codegen` runs with `--base-class simtj_contracts._base.ContractModel`, `--output-model-type pydantic_v2.BaseModel`, `--snake-case-field`, `--use-annotated`, `--field-constraints`, `--use-standard-collections`, `--use-union-operator`, `--enum-field-as-literal all`, `--disable-timestamp` and `--target-python-version 3.12`. `--extra-fields forbid` is set as well, so the generated code shows the rule even though the base class already enforces it (16.4). Flag names are checked against the pinned version. Discriminated unions are marked in the bundled schema with a `discriminator: { propertyName: "type" }` keyword, which the generator reads. If the pinned version ignores that keyword, `models.py` overrides the three union aliases with `Annotated[Union[...], Field(discriminator="type")]` (R-02).
+
+**Generator configuration as built (DC-22).** The flags live in `[tool.datamodel-codegen]` of `packages/contracts/python/pyproject.toml`, checked against the pinned 0.87.0. Beyond the flags above:
+
+| Setting | Reason |
+|---|---|
+| `collapse-root-models` and `use-type-alias` | Reused and nullable constrained scalars become `type X = Annotated[...]` aliases instead of `RootModel` classes. A `RootModel` does not inherit `ContractModel`'s config, so it would validate in lax mode and accept `"35"` for an integer, unlike Zod. |
+| `use-missing-sentinel` with `target-pydantic-version = "2.14"` | An optional field without a default becomes `X \| MISSING = MISSING`, not `X \| None = None`, so an explicit `null` is rejected, as Zod rejects it for `.optional()`. |
+| `formatters = ["builtin"]` | 0.87.0 warns that its default formatters (black, isort) will change. `generate.js` runs `ruff format` afterwards, so the built-in formatter is enough and keeps black and isort out of the pipeline. |
+| `skip-root-model` | The bundle has only `$defs`. Without this setting the generator emits an unused `Model(RootModel[Any])` for the bundle root. |
+
+R-02 is confirmed for 0.87.0: it honours the `discriminator` keyword and emits `Field(discriminator=…)`. `generate.ts` keeps a guard that fails generation if any discriminated union in the bundle comes out without it, so the `models.py` override above is not needed unless a later upgrade trips the guard.
+
+**JSON arrays as tuples (DC-22).** The generator emits `tuple[...]` for `prefixItems` (for example `Position`), and strict Pydantic rejects a JSON list for a tuple field (`tuple_type`). `ContractModel` therefore has a `@model_validator(mode="before")` that, for each field whose annotation contains `tuple` (through `Annotated`, `list` and unions, but not into nested models, which run their own validator), converts each list that the annotation types as a tuple into a `tuple`. Only the container changes. Items are converted recursively and then validated strictly as usual, and a value whose length or shape does not match is passed through unchanged, so Pydantic reports its normal error at the normal path.
+
+**UTF-16 string length check (DC-21).** `ContractModel` also checks every bounded string as String_Length (20.9). At class creation it walks each field annotation, as the tuple validator does, and records every `str` position that carries `MinLen` or `MaxLen` metadata: the field itself, or an item of a `list` or `tuple` field. After field validation, it measures each such string as `utf16_length(s) = len(s.encode("utf-16-le", "surrogatepass")) // 2`. `surrogatepass` is needed because `load_json` can return lone surrogates from `"\ud800"`-style escapes, which JavaScript strings also hold, and each counts as one code unit in both languages. A string outside its bounds produces `string_too_short` or `string_too_long` at the field or item path, raised through the same `ValidationError.from_exception_data` mechanism as the refinement validators, so `to_contract_issues` maps it to `TOO_SHORT` or `TOO_LONG` at the same JSON Pointer that Zod reports.
+
+The generated Pydantic constraints stay in place as pre-checks only where they are sound. A string's code point count is never larger than its UTF-16 count, so `max_length` never rejects a string that is within bounds in UTF-16. `min_length` is sound only for a minimum of 0 or 1. `generate.ts` therefore fails with `GEN-BOUND` if an unpatterned string schema has a `minLength` greater than 1, because the generated `min_length` would reject a string of non-BMP characters that Zod accepts. No current contract has one. Pattern-constrained strings (IDs, timestamps, SUMO IDs, `vehicleType`) allow only ASCII, so both counts agree for them. The bound fixture generator pads strings with ASCII, so its output is unchanged.
 
 **Public Python models (`models.py`).** Each generated class whose contract has refinements is subclassed under the same name with a `@model_validator(mode="after")`. The validator calls the pure checks in `refinements.py` and raises one `ValidationError` built with `ValidationError.from_exception_data` that holds every issue found, each carrying `path`, `field_code` and optional `top_code` in its context. `simtj_contracts.__init__` re-exports only the public classes, so callers cannot reach a model without its refinements.
 
@@ -850,6 +872,7 @@ packages/contracts/fixtures/
 ├── valid/<contract-kebab>/<schemaVersion>/example-*.json                   rewritten CONTRACT_EXAMPLES (17.7)
 ├── invalid/<contract-kebab>/<case>.json + <case>.expected.json             one defect each (17.2)
 ├── invalid/<contract-kebab>/bound-<CONSTANT>.json + .expected.json         generated, one per bound (20.5)
+├── invalid/<contract-kebab>/bound-<CONSTANT>.recipe.json + .expected.json  generated instead of the .json above when it exceeds MAX_COMMITTED_FIXTURE_BYTES (DC-23)
 ├── fingerprint/known-values.json                                           (21.5)
 ├── keys/project-deletion-keys.json                                         (26.14, 26.15, 17.9)
 ├── vtype-defaults.snapshot.json                                            (24.24)
@@ -895,6 +918,46 @@ The builder-layer paths for `OD_UNKNOWN_ZONE`, `ZONE_HAS_NO_SOURCE`, `ZONE_HAS_N
 | `projectDeletionRecordKey`, `projectItemsPartitionValue` | `fixtures/keys/project-deletion-keys.json`: at least 3 `projectId` values, including one that is a prefix of another, with their expected outputs (26.14, 26.15) | the 22.4 bad-argument cases, run by Property 26 |
 
 The two constants of 20.8 are covered by `deleted.json` and the `expires-at-*` cases (retention) and by `max-items.json` and the bound fixture (page size).
+
+**String_Length fixtures (20.11, DC-21).** Both are hand-written on `ErrorEnvelope.message`, bounded by `MAX_MESSAGE_LENGTH` (500), and tagged `criteria: ["20.9", "20.11"]`.
+
+| Fixture | Content of `message` | String_Length | Code points | Expected |
+|---|---|---|---|---|
+| `valid/error-envelope/unversioned/message-non-bmp-at-limit.json` | 498 ASCII characters followed by U+1F6A6 (🚦, a surrogate pair) | 500 | 499 | accepted in both languages |
+| `invalid/error-envelope/message-non-bmp-over-limit.json` | 499 ASCII characters followed by U+1F6A6 | 501 | 500 | `VALIDATION_ERROR`, `/message` → `TOO_LONG` |
+
+The invalid case is the one that exposed A-27: its code point count equals the bound, so Pydantic `max_length` alone accepts it while Zod rejects it. The non-BMP character is written as the `\ud83d\udea6` escape pair in the JSON file, so the file is ASCII and editors cannot normalize it.
+
+**Bound fixture recipes (DC-23).** `generateBoundFixtures` builds every bound fixture in memory as before. If the file it would write is larger than `MAX_COMMITTED_FIXTURE_BYTES` (262,144 bytes), it writes `bound-<CONSTANT>.recipe.json` in place of `bound-<CONSTANT>.json`, and the same `.expected.json` as for a committed document. A recipe has this form:
+
+```json
+{
+  "recipeVersion": 1,
+  "contract": "TrajectoryChunk",
+  "seed": { "…": "the seed document, inline" },
+  "pointer": "/vehicles/0/frames",
+  "bound": { "constant": "MAX_FRAMES_PER_TRAJECTORY_CHUNK", "keyword": "maxItems", "value": 200000 },
+  "growth": { "rule": "append-frames", "params": { "stepSeconds": 0.001 } },
+  "targetSize": 200001,
+  "sha256": "<hex SHA-256 of canonicalJson(materialized document)>"
+}
+```
+
+- **`seed`** is the seed document from `bound-fixture-seeds.ts`, inlined so the Python runner needs no TS source. Seeds are minimal, so a recipe stays a few KB.
+- **`pointer`** is the JSON Pointer of the field that grows. **`targetSize`** is the item count or String_Length to grow it to, which is the bound plus one (`maxItems`, `maxLength`). Numeric bounds (`maximum`) never need a recipe, because their documents are small.
+- **`growth.rule`** names one entry of a fixed registry, implemented once in `src/tools/growth-rules.ts` and once in `simtj_contracts/fixtures.py`. Each rule must produce a document that is valid except for the bound, because the generator still runs its single-defect check (the only field error is the bound) on the materialized document. The registry starts with:
+
+  | Rule | Grows | Keeps valid |
+  |---|---|---|
+  | `pad-ascii` | a string, with `x` | nothing else to keep |
+  | `repeat-last-item` | an array, by copying its last item | for arrays without uniqueness or ordering rules |
+  | `distinct-ids` | an array, by copying its last item and giving the copy at `params.idPointer` the ID `<prefix><n>`, with `n` the zero-padded item index | RF duplicate-ID rules, for example `opId` and `requestId` |
+  | `append-frames` | a vehicle's `frames`, by copying the last frame with its time (item 0) increased by `params.stepSeconds` | strictly increasing times within `[startSimTimeSeconds, endSimTimeSeconds]` (RF-10, Property 21). The generator picks `stepSeconds` so the last frame stays inside the seed's window. |
+
+  A new rule is added to both registries in the same PR. An unknown rule name is a generation error in TS and a test failure in Python.
+- **`sha256`** is computed over `canonicalJson` (JCS) of the materialized document, the same canonicalization both languages already share.
+
+Both fixture runners treat a recipe as one invalid fixture. They materialize the document from `seed`, `pointer`, `growth` and `targetSize`, check that the SHA-256 of its canonical JSON equals `sha256`, and then run the normal invalid fixture assertions against `.expected.json`. Materialization is pure and deterministic: no random source, clock or file other than the recipe. The runners never write the materialized document to disk. `ts/invalid-paths.jsonl.gz` (Property 5) records the recipe's fixture name with its code and paths, as for any other invalid fixture, and the 20.5 coverage test counts a recipe as the bound fixture of its constant.
 
 ### Parity artifacts
 
@@ -945,14 +1008,14 @@ Corpus generators bound arrays to at most 3 items and strings to at most 32 char
 
 **`.kiro/steering/glossary.md`.** Each item under "Known contract ambiguities" becomes "Resolved: <form>, recorded in `packages/contracts/DECISIONS.md` and `<Contract>`" (19.9). `.kiro/steering/**` is a shared file, so this PR is the only open PR touching it (A-01).
 
-**`packages/contracts/DECISIONS.md`** records D-04, D-05, `baseNetworkRevisionId` (19.6), `VERSION#v000001` (19.7), the `run.stage` status pair (A-05) and DC-1 to DC-20, each with the losing alternative.
+**`packages/contracts/DECISIONS.md`** records D-04, D-05, `baseNetworkRevisionId` (19.6), `VERSION#v000001` (19.7), the `run.stage` status pair (A-05) and DC-1 to DC-23, each with the losing alternative.
 
 
 ## Correctness Properties
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-Every `FOR ALL` criterion in the requirements is covered below. Where several criteria state the same law, one property covers them. Some criteria require both fast-check and Hypothesis (24.54, 24.56, 24.57, 25.6, 26.17, 26.18, 26.20, 26.21, 27.7), or a check in both languages (1.3, 1.4). Those get one property per language, so the `testing.md` rule "one property test per property" holds literally. Each property names the pure function or schema it targets.
+Every `FOR ALL` criterion in the requirements is covered below. Where several criteria state the same law, one property covers them. Some criteria require both fast-check and Hypothesis (20.10, 24.54, 24.56, 24.57, 25.6, 26.17, 26.18, 26.20, 26.21, 27.7), or a check in both languages (1.3, 1.4). Those get one property per language, so the `testing.md` rule "one property test per property" holds literally. Each property names the pure function or schema it targets.
 
 Properties marked **exhaustive** run over the whole finite domain (440 or 32 cases) in one deterministic test instead of sampling 100 cases. Enumerating the full domain is stronger than sampling it. Properties marked **parity** read the other language's parity artifact (see "Parity artifacts"), so their input set is fixed by the committed corpus, not drawn per run.
 
@@ -1369,6 +1432,22 @@ The same statement as Property 53, for `parse_contract`, with Hypothesis drawing
 
 **Validates: Requirements 26.20, 27.7**
 
+### Property 57: String length bounds count UTF-16 code units (TypeScript)
+
+*For any* bounded string field of any Contract and *for any* string `s`, `parseContract` on the field's bound fixture seed with `s` placed at the field's pointer accepts the document exactly when `min ≤ utf16Length(s) ≤ max`, where `min` and `max` are the field's bounds (a missing `min` is 0) and `utf16Length(s)` is the reference predicate `s.length`. When it rejects, the only field error is at the field's pointer, with `TOO_SHORT` or `TOO_LONG`.
+
+The fields are the unpatterned string nodes with `minLength` or `maxLength` found by the schema walk over the generated JSON Schema. Pattern-constrained fields are ASCII-only, so their pattern already decides acceptance and Property 6 covers them. The generator draws `(field, s)` with `s` built from ASCII, other BMP, non-BMP and lone surrogate code units, with String_Length concentrated on `bound - 2` to `bound + 2` so the strings at and one unit past each bound are drawn often, including a non-BMP pair that straddles the bound.
+
+**Validates: Requirements 20.9, 20.10**
+
+### Property 58: String length bounds count UTF-16 code units (Python)
+
+The same statement as Property 57, for `parse_contract`, with Hypothesis drawing the field and the string under the same rules. The reference predicate is `len(s.encode("utf-16-le", "surrogatepass")) // 2`, which equals JavaScript's `s.length` for every string, including one with lone surrogates.
+
+Both properties check their language against the same definition of String_Length, so together they give the cross-language parity of 20.10: for every field and string, both languages agree with the predicate and therefore with each other. This follows the reference-predicate design of Property 6, not the committed-corpus design of Properties 51 and 52. A corpus would need committed strings near every bound, up to 2,048 units each, which spends the R-08 budget for no gain. The 20.11 fixtures carry the cross-language check of a concrete non-BMP case through Properties 3 and 5.
+
+**Validates: Requirements 20.9, 20.10**
+
 ## Error Handling
 
 ### Runtime errors raised by the package
@@ -1393,6 +1472,9 @@ Field error messages come from a fixed template per field code. They never conta
 | `uv` not on PATH, or `uv run --frozen` fails because `uv.lock` is out of date | `generate.js` exits 2 with `GEN-ENV: uv unavailable or lockfile out of date`, printing the command it ran but no environment values. Exit 2 means an environment error, not drift. |
 | Zod schema not representable in JSON Schema (`z.toJSONSchema` throws on an unrepresentable type) | Exit 1 with `GEN-SCHEMA <Contract>: <Zod message>`. A new contract with an unrepresentable type fails `build` before anything is written. |
 | Bound check fails: a `maxLength`, `maxItems`, `maximum` or `exclusiveMaximum` has no `x-simtj-bound`, or its value differs from the constant | Exit 1 with `GEN-BOUND <schema path>: <reason> (Requirement 20.2)`. This runs during generation and again in the unit tests. |
+| An unpatterned string schema has `minLength` greater than 1 | Exit 1 with `GEN-BOUND <schema path>: minLength > 1 on a free-text string (DC-21)`, because the generated Pydantic `min_length` counts code points and would reject strings that are long enough in UTF-16. |
+| A bound fixture over `MAX_COMMITTED_FIXTURE_BYTES` names a growth rule missing from the registry, or its materialized document has a second defect besides the bound | Exit 1 with `GEN-RECIPE <contract> <CONSTANT>: unknown growth rule <name>` or `GEN-RECIPE <contract> <CONSTANT>: extra defect at <path>`. Nothing is written (DC-23). |
+| A fixture runner materializes a recipe whose SHA-256 differs from `sha256`, or meets an unknown growth rule | The fixture test fails with `RECIPE-HASH <path>: expected <sha256>, got <sha256>` or `RECIPE-RULE <path>: unknown growth rule <name>`. A hash mismatch in one language only means the two growth rule implementations differ. A mismatch in both means the recipe is stale, and `check:generated` reports it as drift. |
 | Non-portable regex | Exit 1 with `GEN-REGEX <schema path>: <construct>`. |
 | Drift | Exit 1, one line per file: `DRIFT changed <path>`, `DRIFT missing <path>` or `DRIFT extra <path>`, then a hint to run `pnpm --filter @simtj/contracts build` (16.6). |
 | Python parity generation fails | Exit 1 with the Python traceback's last line and the corpus name. The committed artifacts are not touched, because generation writes to a temporary directory and moves the files in only when every step succeeded. |
@@ -1413,7 +1495,7 @@ Field error messages come from a fixed template per field code. They never conta
 `packages/contracts` is pure logic, so PBT applies throughout (`testing.md`). Tests come in five layers:
 
 1. **Fixture-driven tests**, run in both languages from the same files. These cover every valid fixture, every invalid fixture with its expected code and paths, every generated bound fixture, the demand draft fixtures (schema layer) and the fingerprint known values. Each test is parameterized over a directory listing, so adding a fixture adds a test case without code changes.
-2. **Property tests**: Properties 1 to 56, as listed above.
+2. **Property tests**: Properties 1 to 58, as listed above.
 3. **Schema-walk tests** over the generated JSON Schema:
    - draft 2020-12 is declared and every object node has `additionalProperties: false` (1.2, 16.3)
    - every string has `maxLength` and every array has `maxItems` (20.3)
@@ -1446,11 +1528,15 @@ Field error messages come from a fixed template per field code. They never conta
    - `projectDeletionExpiresAt` on `deleted.json`'s `finishedAt` equals its `expiresAt`, and on `1970-01-01T00:00:00.999Z` returns exactly the retention constant (26.11)
    - a maximum-size `ProjectDeletionRecord` is ≤ `MAX_METADATA_ITEM_BYTES` (1.9 applied to the new stored item)
    - `project-deletion.ts`, `time.ts` and the Python helpers import no clock or environment module (DC-17)
+   - Python `ContractModel` accepts a JSON array for a `tuple` field, rejects one of the wrong length with Pydantic's usual error at the field's path, and leaves `list` fields untouched (DC-22)
+   - an explicit `null` for an optional field fails at that field in Python, as in Zod (DC-22)
+   - each growth rule produces the same canonical bytes in both languages on a small `targetSize`, and a recipe with one changed seed value fails its SHA-256 check (DC-23)
 5. **Coverage tests**:
    - every name in `CONTRACTS` has at least one valid fixture, as does every `RunEvent` member and every operation type (17.1)
    - every RF ID appears in at least one `.expected.json` through a `refinements: ["RF-nn"]` tag (16.5)
    - every requirement rejection criterion of Requirements 2 to 15 appears in at least one `.expected.json` through a `criteria: ["4.6"]` tag (17.2)
-   - every constant used as a bound has a generated bound fixture (20.5)
+   - every constant used as a bound has a generated bound fixture, either a committed document or a recipe (20.5, DC-23)
+   - at least one string length bound has the non-BMP at-limit valid fixture and the one-unit-over invalid fixture, both tagged `20.11` (20.11)
    - the demand draft cases of 24.50 exist (24.50)
    - every constant in TS is in `py/constants.json` with an equal value (20.4, 23.7, 24.48)
    - every Contract, constant and helper of the 2026-10-31 amendment has at least one valid fixture, and every rejection criterion among 5.8–5.15, 13.7–13.9, 14.7–14.9, 15.7, 15.8, 23.30–23.33 and 25 has at least one invalid fixture tagged with its criterion (17.8)
@@ -1465,7 +1551,7 @@ Field error messages come from a fixed template per field code. They never conta
 - The parity corpora (at least 200 documents per contract) are generated by `tools/` scripts with their own fixed seeds and committed. They are not per-test budgets, so WS-PBT does not apply to them, and the property tests that read them iterate the whole corpus.
 - Exhaustive properties (29 to 33) loop over the full domain in one test. They need no generator.
 - Tagging: each TS test sits in `describe('Feature: data-contracts')` and is titled `Property N: <title> (Validates: Requirements X.Y, …)`. Each Python test's docstring starts `Feature: data-contracts, Property N: <title>` and contains `Validates: Requirements X.Y`.
-- Each property is implemented by exactly one property-based test, in the language named in its title. Properties 2, 3, 5, 10, 12, 24, 27, 31, 36, 38, 44, 46, 48, 50, 51, 54 and 56 run in Python. All others run in TypeScript.
+- Each property is implemented by exactly one property-based test, in the language named in its title. Properties 2, 3, 5, 10, 12, 24, 27, 31, 36, 38, 44, 46, 48, 50, 51, 54, 56 and 58 run in Python. All others run in TypeScript.
 - A shrunk counterexample becomes a committed fixture once fixed (`testing.md`).
 
 ### Negative checks (run once in a scratch worktree, recorded in the PR)
@@ -1483,6 +1569,8 @@ Field error messages come from a fixed template per field code. They never conta
 | 13.9 | Change RF-32 in `refinements.py` to treat \|delta\| < 1e-9 as unchanged | `uv run pytest packages/contracts/python` | the outcome invalid fixtures at ±`Number.MIN_VALUE` fail |
 | 26.11 | Make `project_deletion_expires_at` in `helpers.py` round milliseconds up | `uv run pytest packages/contracts/python` | Properties 50 and 51 and the `expires-at-millis-rounded-up` fixture fail |
 | 26.10 | Make RF-34 compare `finishedAt` and `startedAt` as strings in Zod | `pnpm --filter @simtj/contracts test` | Property 49 fails on a mixed-precision pair |
+| 20.10 | Make the `ContractModel` UTF-16 check measure `len(s)` (code points) | `uv run pytest packages/contracts/python` | Property 58 and the `message-non-bmp-over-limit` fixture fail |
+| 20.5 | Change one value in the `seed` of a committed recipe | both test commands, then `check:generated` | `RECIPE-HASH` in both runners, then `DRIFT changed …` |
 
 ### G1 evidence
 
@@ -1494,10 +1582,11 @@ The PR records:
 - the measured maximum `RunEvent` byte counts (DC-3)
 - the measured Zod and Pydantic parse times of a `MAX_FRAMES_PER_TRAJECTORY_CHUNK` chunk on the host stated (R-12)
 - the pinned versions of Zod, `canonicalize`, Pydantic, `rfc8785` and `datamodel-code-generator`
+- the bound fixtures committed as recipes, with the materialized size of each (DC-23)
 
 Numbers are recorded as observed.
 
-## Resolution of open assumptions A-18 to A-26
+## Resolution of open assumptions A-18 to A-27
 
 | Assumption | Resolution in this design |
 |---|---|
@@ -1510,6 +1599,7 @@ Numbers are recorded as observed.
 | A-24 Open `vehicleType` | Implemented: pattern-bounded string, `RENDERED_VEHICLE_TYPES` constant, Property 6. |
 | A-25 Post-design amendment pass | Implemented in place: error codes (rows 37–41), `MAX_TELEMETRY_VEHICLES` 200 (DC-3), the `ComparisonResult` extensions (RF-29 to RF-32, Properties 39 and 40), `EvaluationReport.comparisonKind` and `numericDeltasSource` (DC-14, Properties 22 and 41), the member view contracts, `CreatePlanningRequest`, the signal cycle constants and Requirement 25 (Properties 42 to 46). `CreateComparisonRequest`, `ComparisonListResponse` and the planning status contracts stay outside this pass, as A-25 says. |
 | A-26 G4 and G6 contract gaps | Implemented in place: error code rows 42 and 43, the 20.8 constants, `ProjectDeletionRecord` with RF-33 and RF-34 (DC-17, DC-20), `Project.deleting` without a schema default (DC-18), the DynamoDB key functions in `storage/keys.ts` (DC-19), `EvaluationReportSummary` and `EvaluationReportList` with RF-35, and Properties 47 to 56. `maxProjectDeletionSeconds` stays an `infrastructure-security` Limits_Parameter, with no constant here. |
+| A-27 and decisions 1A, 2Y, 3A | Implemented in place during implementation. 1A: String_Length counts UTF-16 code units in both languages, with an exact UTF-16 check in Python `ContractModel` and a `GEN-BOUND` guard against `minLength` > 1 on free-text strings (DC-21), Properties 57 and 58, and the two `ErrorEnvelope.message` fixtures of 20.11. 2Y: the list-to-tuple before-validator and the 0.87.0 generator configuration are recorded as built, and R-02 is confirmed (DC-22). 3A: bound fixtures over `MAX_COMMITTED_FIXTURE_BYTES` are committed as recipes and materialized by both runners (DC-23). |
 
 ## Cross-spec gaps found
 
@@ -1542,13 +1632,13 @@ Most of the open additions above are optional fields or new enum members. Under 
 | ID | Risk | Mitigation |
 |---|---|---|
 | R-01 | Hand-written Python refinements drift from Zod. Zod also runs nested refinements when a sibling field fails, and Pydantic does not. | One defect per invalid fixture. Every RF has a fixture tagged with its ID, enforced by a coverage test. Properties 2, 12, 36 and 38 exercise the Python refinements on generated input. |
-| R-02 | Generator behaviour: `datamodel-code-generator` may emit unions without a discriminator, tuples as lists, or a different flag set in the pinned version. Zod 4 output can change between minors. | Exact pins in both lockfiles. The drift check flags any output change after an upgrade. The bundle declares the discriminator, with a documented override in `models.py` as fallback. Fixture parity is the acceptance test; nobody reviews generated code by reading it. |
+| R-02 | Generator behaviour: `datamodel-code-generator` may emit unions without a discriminator, tuples as lists, or a different flag set in the pinned version. Zod 4 output can change between minors. | Exact pins in both lockfiles. The drift check flags any output change after an upgrade. The bundle declares the discriminator, with a documented override in `models.py` as fallback. Fixture parity is the acceptance test; nobody reviews generated code by reading it. **Confirmed for 0.87.0 (DC-22):** `discriminator` is honoured, guarded at generate time; tuples are emitted as `tuple[...]` and handled by the `ContractModel` before-validator. |
 | R-03 | Float tolerance near RF-06 boundaries | A relative tolerance (1e-9 × max(1, \|baseline\|)). Fixtures sit at 0.5× and 2× the tolerance on both sides. Both languages use IEEE doubles, and JCS formatting is shared. |
 | R-04 | Serialized merge bottleneck: about 20 open contract requests (see "Cross-spec gaps") | Batch them into at most two follow-up contract PRs ordered by wave. Loosen bounds first (A-09). |
 | R-05 | Strict readers reject newer writers during rolling deploys | `UNSUPPORTED_SCHEMA_VERSION` is explicit. Deploy order is readers first. Retained fixtures prove old documents still parse. |
 | R-06 | SUMO IDs outside the allowed character set | Run the Zona Río reference network's `network-id-index.json` through `SumoIdSchema` before merge, as part of `geospatial-persistence` G2. Widening the set is a MINOR change. |
 | R-07 | Timestamps are pattern-checked only, so `2026-02-30T00:00:00Z` is accepted | Accepted consistently in both languages. All writers produce timestamps from a clock, never from user text. A calendar check can be added later as a refinement. That is a tightening, so it is a MAJOR change, and it is cheaper before 1.0.0 if wanted. |
-| R-08 | Committed parity corpora grow large | Corpus generators cap arrays at 3 items and strings at 32 characters. Files are gzipped deterministically. The size is measured at implementation, and if the total exceeds 5 MB the corpora shrink to the 200-document minimum. |
+| R-08 | Committed parity corpora grow large | Corpus generators cap arrays at 3 items and strings at 32 characters. Files are gzipped deterministically. The size is measured at implementation, and if the total exceeds 5 MB the corpora shrink to the 200-document minimum. Bound fixtures over 256 KiB are committed as recipes (DC-23), so they do not count against this budget either. |
 | R-09 | Union and discriminator error paths differ natively between Zod and Pydantic | The adapter normalization table, fixtures for an unknown `type` per union, and Property 5. |
 | R-10 | `pnpm build` now needs `uv` and Python 3.12 | Both are G0 prerequisites. `generate.js` exits 2 with an explicit environment message, distinct from drift. |
 | R-11 | Python callers bypass `load_json` and use `json.loads` or `model_validate_json`, so integral floats behave differently | Only `parse_contract` is documented. `model_validate_json` on public models is overridden to route through `load_json`. A ruff `banned-api` rule forbids `json.loads` in `simtj_contracts` outside `validation.py`. |

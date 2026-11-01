@@ -12,6 +12,10 @@ The design rests on five mechanisms:
 4. **Parity artifacts are committed and checked for drift.** Each language writes its generated corpora and function outputs to `fixtures/parity/`. The other language reads them in its normal single-shot test run. `check:generated` regenerates everything into a temporary directory and fails on any byte difference. Cross-language tests therefore never need to start the other runtime from inside a test.
 5. **Constants are the only source of numbers.** Every bound is a named constant in `src/constants/bounds.ts`. Zod schemas attach the constant's name to the schema as metadata, and a test walks the generated JSON Schema to prove that every `maxLength`, `maxItems` and numeric bound carries a constant name whose value matches.
 
+**Post-design amendment (2026-10-31, commit d40750b).** The requirements gained Requirement 25 (`operationTargetKey`, `mergeCandidateOperations`, gap G1), new error codes (6.2, 6.8), the `ComparisonResult` extensions (5.2, 5.8–5.15, 13.1, 13.7–13.9), `CreatePlanningRequest` (14.7–14.9), `EvaluationReport.comparisonKind` and `numericDeltasSource` (15.1, 15.4, 15.7, 15.8), the member view contracts (23.30–23.33, gap G5), new constants (20.1, 20.6, 20.7) and fixture coverage for all of these (17.8). This design covers them in place. Gaps G7 (Recorded_Model ID normalization) and G8 (`transitRoutes` in `roads.geojson`) add nothing to the `data-contracts` requirements. "Cross-spec gaps found" lists what they still need from this package. Gap G6 was covered by the second amendment below.
+
+**Second post-design amendment (2026-10-31, A-26).** The requirements gained the project deletion codes `PROJECT_HAS_ACTIVE_RUNS` and `PROJECT_DELETION_FAILED` (6.9, 6.10), the constants `PROJECT_DELETION_RECORD_RETENTION_SECONDS` and `MAX_EVALUATION_REPORTS_PAGE` (20.8), Requirement 26 (`ProjectDeletionRecord`, `Project.deleting`, `projectDeletionRecordKey`, `projectItemsPartitionValue`, gap G6), Requirement 27 (`EvaluationReportSummary`, `EvaluationReportList`, gap G4) and fixture coverage for them (17.9). This design covers them in place: DC-17 to DC-20, RF-33 to RF-35, error code rows 42 and 43, and Properties 47 to 56.
+
 ### Research findings that shape the design
 
 Content from the sources below was rephrased for compliance with licensing restrictions. Versions marked "pinned at implementation" are resolved to one exact version in `pnpm-lock.yaml` or `uv.lock` and recorded in the PR.
@@ -29,8 +33,8 @@ Content from the sources below was rephrased for compliance with licensing restr
 | ID | Decision | Default in this design | Alternative and trade-off |
 |---|---|---|---|
 | DC-1 | `packages/contracts/python` becomes the fifth uv workspace member (repo-scaffold A-04, requirements A-03) | **Yes.** Distribution `simtj-contracts`, import package `simtj_contracts`, `src/` layout. The root `pyproject.toml` gains the member, the workspace source, the root dependency and the `testpaths` entry in a one-commit change that merges with or before this PR (owned by `infra-agent`). | A vendored copy per Python consumer avoids touching root manifests but makes drift between agents certain. |
-| DC-2 | Builder failure codes of `synthetic-demand` (A-18) | **Added to `ERROR_CODES` in this PR** with the statuses in "Error code table". `DEMAND_PERSIST_FAILED` is retryable, following `synthetic-demand` Requirement 7 criterion 5, which contradicts the A-18 recommendation that only the timeout is retryable. | Leaving them out blocks `synthetic-demand`, because `DemandBuild.failure.code` only accepts `ErrorEnvelope` codes (24.28). **Requirement 6 criterion 2 lists a closed set, so this needs a one-line amendment to 6.2 that the orchestrator makes.** |
-| DC-3 | `MAX_TELEMETRY_VEHICLES` | **200**, not 300. With `vehicleId` at `MAX_SUMO_ID_LENGTH` (128) and full-precision doubles, one telemetry vehicle serializes to about 259 bytes, so 300 vehicles need about 78 KB. That breaks the 65,536-byte limit of 11.8. 200 vehicles fit in about 52 KB. | Keep 300 and add a shorter telemetry-only `vehicleId` bound of 64 characters (about 58 KB). That contradicts 19.4. **Requirements 11.8, 19.4 and 20.1 cannot all hold together, so the user picks one.** The number must be measured by the 11.8 test either way. |
+| DC-2 | Builder failure codes of `synthetic-demand` (A-18) | **Added to `ERROR_CODES` in this PR** with the statuses in "Error code table". `DEMAND_PERSIST_FAILED` is retryable, following `synthetic-demand` Requirement 7 criterion 5, which contradicts the A-18 recommendation that only the timeout is retryable. **Resolved (2026-10-31):** Requirement 6 criteria 2 and 8 now list these codes with the same statuses and retryability. | Leaving them out blocks `synthetic-demand`, because `DemandBuild.failure.code` only accepts `ErrorEnvelope` codes (24.28). |
+| DC-3 | `MAX_TELEMETRY_VEHICLES` | **200**, not 300. With `vehicleId` at `MAX_SUMO_ID_LENGTH` (128) and full-precision doubles, one telemetry vehicle serializes to about 259 bytes, so 300 vehicles need about 78 KB. That breaks the 65,536-byte limit of 11.8. 200 vehicles fit in about 52 KB. **Resolved (2026-10-31):** Requirement 20 criterion 1 now says 200. The 11.8 size test still measures and records the real byte count. | Keep 300 and add a shorter telemetry-only `vehicleId` bound of 64 characters (about 58 KB). That contradicts 19.4. |
 | DC-4 | `StudyArea.boundary` shape | **An Axis_Aligned_Box** (exactly 5 positions), under D-14. A 1,000-vertex polygon would exceed the 32 KB metadata limit of 1.9. | A general Polygon would need the boundary moved out of DynamoDB into S3 only. |
 | DC-5 | Study area status values (A-11 vs `geospatial-persistence` A-01) | **`PENDING`, `PREPARING`, `VALIDATING`, `READY`, `FAILED`**, which are the values of the producer (`geo-agent`). `networkRevisionId` is required exactly when `status` is `READY`. An optional `failure` object (`code`, `reasons[]`) is required exactly when `status` is `FAILED`. | The A-11 values (`CREATED`, `IMPORTING`, `BUILDING_NETWORK`, …) have no producer. |
 | DC-6 | `ScenarioVersion.status` | **One value, `READY`.** A version is written only after mechanical validation, so no other state exists. `simulation-lifecycle` A-02 uses `READY`. `docs/CONTRACT_EXAMPLES.md` changes from `VALIDATED`. Adding a state later is a MINOR bump. | `VALIDATED` matches the old example but no consumer. |
@@ -41,6 +45,13 @@ Content from the sources below was rephrased for compliance with licensing restr
 | DC-11 | Extra network revision keys (`geospatial-persistence` A-05) | **Added** to the Key_Builder and `docs/DATA_MODEL.md`: `conversion-settings.json`, `id-mapping.json`, `network-id-index.json` and `feature-index.json` under the network revision prefix. `NetworkRevisionManifest.idMappingS3Key` (3.7) needs the `id-mapping.json` key in any case. | Leaving them out makes `geo-agent` assemble keys by hand, which 22 forbids. |
 | DC-12 | `candidateId` format | `^[a-z0-9][a-z0-9-]{0,47}$` with no prefix, scoped to its proposal. | A `cand-` prefix would be one more global prefix for a local key. |
 | DC-13 | Key_Builder parameter name for a scenario version | `scenarioVersionId`, following D-04. `docs/DATA_MODEL.md` placeholders change from `{versionId}` to `{scenarioVersionId}`. The S3 key string does not change. | Keeping `{versionId}` in the layout would contradict 19.3. |
+| DC-14 | Order of checks in `checkReportAgainstComparison` (15.5, 15.8) | **`comparisonId`, then `comparisonKind`, then `comparable`, then findings in report order.** The first failing check is returned. A report written for a different comparison is reported as a wrong ID, not as a list of mismatched numbers. | Checking `comparisonKind` last would report value mismatches for a report written against a different comparison kind, which hides the real cause. |
+| DC-15 | What `outcome` is compared against (13.9) | **The stored `delta`, by exact sign**, with `-0` equal to `0` in both languages. `outcome` is not derived from a recomputed `candidate - baseline`, because RF-06 already ties `delta` to that difference within a tolerance. A tolerance band around 0 is excluded by 13.9. | Deriving the sign from `candidate - baseline` could disagree with `delta` for values inside the RF-06 tolerance, giving two "true" outcomes for one entry. |
+| DC-16 | Bounds that the amended criteria express as arithmetic | **Named derived constants:** `MAX_COMPARISON_PARTICIPANTS` = `MAX_COMPARISON_RUNS + 1` (5) for `provenance`, `demandTotals` and `evidenceRunIds`, and `MAX_CURSOR_LENGTH` (2,048) for `nextCursor`. Requirement 20 criterion 2 forbids inline numeric bounds, and the schema walk needs a constant name on every `maxItems` and `maxLength`. | Reusing `MAX_ARN_LENGTH` for the cursor would share one name between two unrelated limits. |
+| DC-17 | Timestamp to Epoch_Seconds conversion (26.10, 26.11) | **Integer civil-date arithmetic** (days-from-civil) over the fields that the `UtcTimestamp` pattern captures, written once in TS and once in Python, with no `Date`, `datetime` or clock. Epoch seconds are `floor(epochMillis / 1000)`, so milliseconds are dropped ("rounded down", 26.11). The chronology rule (26.10) compares epoch milliseconds, not strings, because `…:00.500Z` sorts before `…:00Z` as text. A date the pattern allows but the calendar does not (R-07) maps to the same number in both languages. | `Date.parse` and `datetime.fromisoformat` disagree on such dates (Python raises, JavaScript does not), which would break the 26.19 parity property. |
+| DC-18 | Absent `Project.deleting` (26.12) | **No schema default.** The field is optional in Zod and Pydantic, with no `.default(false)`, so a stored project without it round-trips without it (1.6, 17.5). Readers call the exported `isProjectDeleting(project)` / `is_project_deleting(project)`, which returns true only for `deleting === true`. | A schema default would insert `deleting: false` on parse and break the byte-exact round trip of every stored `Project`. |
+| DC-19 | DynamoDB key functions in the Key_Builder (26.14 to 26.16) | **Same module and argument validation as the S3 builders, different return type.** `projectDeletionRecordKey` returns `{ PK, SK }` and `projectItemsPartitionValue` returns a string. Both are in the `keys.jsonl.gz` parity corpus and Property 26. They are not in `parseKey` or Property 28, because 22.6 inverts S3 keys only. The package exports no GSI or attribute name, which stay with `infrastructure-security` (A-26). | A separate `dynamo-keys.ts` module would split the 22.4 argument checks across two places. |
+| DC-20 | Paths when several deletion record rules fail together (26.7 to 26.11) | **Each criterion reports on its own**, with at most one issue each: RF-33 emits up to three issues (26.7, 26.8, 26.9) and RF-34 up to two (26.10, 26.11). Paths compare as sets, so two issues at `/finishedAt` count as one path. 26.18 compares accept or reject and 26.19 compares path sets, so both hold for any combination the generator draws. | Stopping at the first failing rule would make the reported path depend on check order, which both languages would then have to copy exactly. |
 
 ## Architecture
 
@@ -136,7 +147,7 @@ One module per contract family. Each module exports the Zod schema (`<Name>Schem
 packages/contracts/
 ├── package.json                 @simtj/contracts; scripts below; exports ".", "./testing"
 ├── tsconfig.json / tsconfig.build.json / vitest.config.ts   (repo-scaffold template)
-├── DECISIONS.md                 ambiguity decisions (19.10) and DC-1..DC-13
+├── DECISIONS.md                 ambiguity decisions (19.10) and DC-1..DC-20
 ├── CHANGELOG.md                 every schemaVersion change with reason (18.7)
 ├── src/
 │   ├── index.ts                 public barrel (no tools, no testing)
@@ -147,7 +158,7 @@ packages/contracts/
 │   ├── primitives/
 │   │   ├── bounded.ts           boundedString / boundedArray / boundedInt / boundedNumber (attach bound metadata)
 │   │   ├── ids.ts               ID_PATTERNS, id schemas, SumoId, VersionId, Uuid, IdempotencyKey
-│   │   ├── time.ts              UtcTimestamp
+│   │   ├── time.ts              UtcTimestamp, utcTimestampToEpochMillis (DC-17)
 │   │   ├── checksum.ts          Sha256Checksum
 │   │   ├── geo.ts               Position, Polygon, AxisAlignedBox, BboxWgs84
 │   │   └── schema-version.ts    CURRENT_SCHEMA_VERSION, schemaVersionField(), isReadable()
@@ -155,18 +166,24 @@ packages/contracts/
 │   │   ├── codes.ts             ERROR_CODES, ERROR_CODE_TABLE, FIELD_ERROR_CODES, SCHEMA_ISSUE_CODES
 │   │   ├── envelope.ts          ErrorEnvelope, FieldError
 │   │   └── adapter.ts           toContractIssues, toErrorEnvelope, FIELD_CODE_RULES
-│   ├── access/                  roles.ts, permissions.ts, authorize.ts, membership.ts, allowlist.ts
-│   ├── project/                 project.ts, study-area.ts
+│   ├── access/                  roles.ts, permissions.ts, authorize.ts, membership.ts, allowlist.ts,
+│   │                            member-view.ts (ProjectMemberView, ProjectMemberListResponse)
+│   ├── project/                 project.ts (incl. isProjectDeleting), study-area.ts,
+│   │                            project-deletion.ts (ProjectDeletionRecord, PROJECT_DELETION_STATUSES,
+│   │                            projectDeletionExpiresAt; Requirement 26)
 │   ├── network/                 network-manifest.ts, network-id-index.ts, reference-checker.ts
-│   ├── scenario/                operations.ts, patch-set.ts, scenario.ts, scenario-version.ts
+│   ├── scenario/                operations.ts, patch-set.ts, scenario.ts, scenario-version.ts,
+│   │                            operation-target.ts (operationTargetKey, mergeCandidateOperations)
 │   ├── demand/                  vehicle-class.ts, zones.ts, demand-inputs.ts, demand-build.ts,
 │   │                            demand-manifest.ts, fixtures-path.ts
 │   ├── run/                     lifecycle.ts, run.ts, result-manifest.ts, fingerprint.ts
 │   ├── realtime/                run-event.ts
 │   ├── playback/                trajectory-chunk.ts
-│   ├── comparison/              comparison-result.ts
-│   ├── ai/                      planning-proposal.ts, evaluation-report.ts
-│   ├── storage/                 keys.ts
+│   ├── comparison/              comparison-result.ts (incl. BETTER_DIRECTION, COMPARISON_KINDS)
+│   ├── ai/                      planning-proposal.ts, planning-request.ts, evaluation-report.ts,
+│   │                            evaluation-report-list.ts (EvaluationReportSummary, EvaluationReportList; Requirement 27)
+│   ├── storage/                 keys.ts (S3 key builders, plus projectDeletionRecordKey and
+│   │                            projectItemsPartitionValue of Requirement 26, DC-19)
 │   ├── registry.ts              CONTRACTS: name → { schema, kind, currentVersion }
 │   ├── validate.ts              parseContract, ContractName
 │   ├── canonical-json.ts        canonicalJson (JCS), sha256Hex
@@ -182,10 +199,12 @@ packages/contracts/
         ├── _base.py             ContractModel (shared ConfigDict)
         ├── _generated/          generated, do not edit: models.py, constants.py
         ├── models.py            public models = generated classes + refinement validators
-        ├── refinements.py       RF-nn checks as pure functions
+        ├── refinements.py       RF-nn checks as pure functions (incl. RF-33 to RF-35)
         ├── validation.py        load_json, parse_contract, to_wire, to_contract_issues
         ├── schema_version.py, keys.py, fingerprint.py, authz.py,
-        ├── reference_checker.py, helpers.py, canonical_json.py, fixtures.py
+        ├── reference_checker.py, operation_target.py, helpers.py, canonical_json.py, fixtures.py
+        │                        (helpers.py holds utc_timestamp_to_epoch_millis, project_deletion_expires_at,
+        │                        is_project_deleting)
         ├── tools/               gen_parity.py, dump_constants.py
         └── test_*.py            colocated tests
 ```
@@ -318,7 +337,7 @@ Each row is implemented once in Zod (`.superRefine` on the schema named) and onc
 | ID | Contract | Rule | Path / code |
 |---|---|---|---|
 | RF-01 | PatchSet, PlanningProposal candidate | unique `opId` | `/operations/{j}/opId` of the second occurrence, `DUPLICATE` (4.6) |
-| RF-02 | PatchSet, PlanningProposal candidate | at most one direction op per `edgeId`; one `SET_SIGNAL_PHASE` per (`junctionId`, `phaseId`); one transit op per `routeId` | `/operations/{j}` of the second, top code `CONFLICTING_OPERATIONS` (4.8) |
+| RF-02 | PatchSet, PlanningProposal candidate | no two operations share an `operationTargetKey` (25.2): at most one direction op per `edgeId`; one `SET_SIGNAL_PHASE` per (`junctionId`, `phaseId`); one transit op per `routeId`. The refinement calls the exported `operationTargetKey`, so the conflict rule and the merge rule cannot diverge. | `/operations/{j}` of the second, top code `CONFLICTING_OPERATIONS` (4.8, 25.2) |
 | RF-03 | UPSERT_TRANSIT_ROUTE | unique `stopIds` | `/…/stopIds/{k}` of the repeat, `DUPLICATE` (8.3) |
 | RF-04 | ScenarioVersion | `parentVersionId` null iff `versionId` = `v000001`; otherwise parent < version | `/parentVersionId`, `INVARIANT_VIOLATED` (4.2) |
 | RF-05 | ComparisonResult | `comparable` false ⇒ `deltas` empty and `mismatches` non-empty; true ⇒ `mismatches` empty; baseline not in `comparisonRunIds`; `comparisonRunIds` unique; every `candidateRunId` and `mismatches[].runId` in `comparisonRunIds` | `/deltas`, `/mismatches`, `/comparisonRunIds/{k}`, `/deltas/{k}/candidateRunId` (5.4–5.7, 13.5) |
@@ -331,9 +350,9 @@ Each row is implemented once in Zod (`.superRefine` on the schema named) and onc
 | RF-11b | AxisAlignedBox | 5 positions, 4 distinct corners, axis-aligned edges, positive width and height | `/boundary/coordinates/0`, field code `NOT_A_BOX` |
 | RF-11c | BboxWgs84 | min < max on both axes | `/bboxWgs84`, `INVARIANT_VIOLATED` (2.4) |
 | RF-12 | StudyArea | boundary and bbox inside `SERVICE_REGION_BBOX_WGS84`; bbox equals the boundary's extent; `networkRevisionId` iff READY; `failure` iff FAILED | `/boundary`, `/bboxWgs84`, field code `OUTSIDE_SERVICE_REGION` (2.5, DC-5) |
-| RF-13 | EvaluationReport | `comparable` false ⇒ `findings` empty; `evidenceRunIds` ⊇ {baselineRunId, candidateRunId}; `limitations` contains `SYNTHETIC_DEMAND_LIMITATION`; every `candidateRunId` in `comparisonRunIds` | `/findings`, `/findings/{k}/evidenceRunIds`, `/limitations` (15.2–15.4) |
+| RF-13 | EvaluationReport | `comparable` false ⇒ `findings` empty; `evidenceRunIds` ⊇ {baselineRunId, candidateRunId}; at least one `limitations` entry starts with `SYNTHETIC_DEMAND_LIMITATION` (the entry may continue with locale or context text, 15.4 as amended); every `candidateRunId` in `comparisonRunIds` | `/findings`, `/findings/{k}/evidenceRunIds`, `/limitations` (15.2–15.4) |
 | RF-14 | PlanningProposal | unique `candidateId`; RF-01 and RF-02 per candidate | `/candidates/{c}/candidateId`, `/candidates/{c}/operations/{j}…` (14.5, 14.6) |
-| RF-15 | ErrorEnvelope, DemandBuild.failure, Run.failure | `retryable` = `ERROR_CODE_TABLE[code].retryable` (Run.failure carries no `retryable`, so only the code enum applies) | `/retryable`, `/failure/retryable` (6.3, 24.28) |
+| RF-15 | ErrorEnvelope, DemandBuild.failure, ProjectDeletionRecord.failure, Run.failure | `retryable` = `ERROR_CODE_TABLE[code].retryable` (Run.failure carries no `retryable`, so only the code enum applies) | `/retryable`, `/failure/retryable` (6.3, 24.28, 26.5) |
 | RF-16 | Zone, ZoneInput | INTERNAL ⇒ `gatewayEdgeIds` empty; SURROUNDING ⇒ source and sink edges ⊆ gateway edges; each edge list unique | `/properties/gatewayEdgeIds`, `/properties/sourceEdgeIds/{k}` (24.7, 24.8) |
 | RF-17 | ZoneSet, CreateZoneSetRequest | unique `zoneId` and `name` across features | `/features/{k}/properties/zoneId`, field codes `DUPLICATE_ZONE_ID`, `DUPLICATE_ZONE_NAME` |
 | RF-18 | ZoneSetManifest | exactly one artifact per role `zonesGeojson`, `zonesTaz`; `zoneCount` in 1..`MAX_ZONES` | `/artifacts`, `/zoneCount` (24.13) |
@@ -347,6 +366,13 @@ Each row is implemented once in Zod (`.superRefine` on the schema named) and onc
 | RF-26 | AllowlistUser, CreateAllowlistUserRequest | local part ≤ 64 | `/email`, `TOO_LONG` (23.27, 23.28) |
 | RF-27 | VersionId | not `v000000` | the field's path |
 | RF-28 | NetworkRevisionManifest, DemandRevisionManifest, ZoneSetManifest | `artifacts[].s3Key` unique | `/artifacts/{k}/s3Key` |
+| RF-29 | ComparisonResult `disclosures` | every `disclosures[].runId` ∈ `comparisonRunIds` | `/disclosures/{k}/runId`, `INVARIANT_VIOLATED` (5.10) |
+| RF-30 | ComparisonResult `provenance` | walking entries in order, entry k fails when it is a second `BASELINE`, a `BASELINE` whose `runId` ≠ `baselineRunId`, a `CANDIDATE` whose `runId` ∉ `comparisonRunIds`, or a `CANDIDATE` whose `runId` was already seen; after the walk, a missing baseline or candidate entry fails. Runs whether `comparable` is true or false. | `/provenance/{k}` for the first failing entry, else `/provenance`, `INVARIANT_VIOLATED` (5.13) |
+| RF-31 | ComparisonResult `demandTotals` | `comparisonKind` `DEMAND` ⇒ `demandTotals` present; `STREET_CHANGE` ⇒ absent; entry `runId`s unique and equal, as a set, to the `provenance` run IDs | `/demandTotals` (`REQUIRED` when absent for DEMAND, `INVARIANT_VIOLATED` otherwise), `/demandTotals/{k}/runId` for a foreign or repeated run (5.15) |
+| RF-32 | ComparisonResult delta | `betterDirection` = `BETTER_DIRECTION[metric]`; `outcome` = `UNCHANGED` when `delta` = 0, `IMPROVED` when (`delta` < 0 and `LOWER`) or (`delta` > 0 and `HIGHER`), `REGRESSED` otherwise. Exact comparison, `-0` counts as 0 (DC-15). | `/deltas/{k}/betterDirection`, `/deltas/{k}/outcome`, `INVARIANT_VIOLATED` (13.8, 13.9) |
+| RF-33 | ProjectDeletionRecord status coupling | Three independent checks, each emitting at most one issue (DC-20). (a) `finishedAt`: absent when `DELETING`, present when `DELETED` or `FAILED`. (b) Walking `deletedObjectCount`, `deletedItemCount`, `expiresAt` in that order: when `DELETED`, the first absent field fails; otherwise the first present field fails. (c) `failure`: present exactly when `FAILED`. | (a) `/finishedAt`, (b) the first failing field's path, (c) `/failure`; field code `REQUIRED` for a missing field, `INVARIANT_VIOLATED` for a forbidden one (26.7, 26.8, 26.9) |
+| RF-34 | ProjectDeletionRecord time arithmetic | (a) When `finishedAt` is present, `utcTimestampToEpochMillis(finishedAt)` ≥ `utcTimestampToEpochMillis(startedAt)`; equal times pass. (b) When `status` is `DELETED` and `finishedAt` and `expiresAt` are both present, `expiresAt` = `projectDeletionExpiresAt(finishedAt)`, that is `floor(epochMillis(finishedAt) / 1000) + PROJECT_DELETION_RECORD_RETENTION_SECONDS` (DC-17). Both sides use the same integer arithmetic, so no float or `Date` value is involved. | (a) `/finishedAt`, (b) `/expiresAt`, `INVARIANT_VIOLATED` (26.10, 26.11) |
+| RF-35 | EvaluationReportList | `items[].requestId` unique | `/items/{k}/requestId` of the second occurrence, `DUPLICATE` (27.6) |
 
 Refinements run only when the object's base shape is valid, in both languages. Zod 4 skips an object's checks when its own parse has issues, and a Pydantic after-validator never runs when a field fails. The difference is scope: Zod still runs a nested object's refinement when a sibling field fails, and Pydantic does not. Each invalid fixture therefore contains exactly one defect (R-01).
 
@@ -380,9 +406,10 @@ export function checkVersionMatchesPatchSet(v: ScenarioVersion, p: PatchSet): Ve
 // realtime/run-event.ts (11.9)
 export function isNewerEvent(lastSequence: number | null, event: RunEvent): boolean; // null → true
 
-// ai/evaluation-report.ts (15.5)
-export type ReportMismatch = { path: string; reason: 'COMPARISON_ID' | 'COMPARABLE' | 'FINDING_NOT_IN_COMPARISON' | 'VALUE_MISMATCH' };
+// ai/evaluation-report.ts (15.5, 15.8)
+export type ReportMismatch = { path: string; reason: 'COMPARISON_ID' | 'COMPARISON_KIND' | 'COMPARABLE' | 'FINDING_NOT_IN_COMPARISON' | 'VALUE_MISMATCH' };
 export function checkReportAgainstComparison(r: EvaluationReport, c: ComparisonResult): ReportMismatch | null;
+// order (DC-14): /comparisonId, then /comparisonKind, then /comparable, then findings in report order
 // findings matched to deltas by (candidateRunId, metric); baseline, candidate, delta, unit must be equal
 // (exact equality: the report copies numbers, it does not recompute them); first difference wins
 
@@ -392,6 +419,60 @@ export function isAllowedTransition(from: RunStatus, to: RunStatus): boolean;
 ```
 
 `RUN_TRANSITIONS` contains the forward chain `CREATED→VALIDATING→QUEUED→PREPARING→RUNNING→FINALIZING→SUCCEEDED`, plus `X→FAILED` and `X→CANCELLED` for every non-terminal X. Terminal states have no outgoing transition.
+
+**Operation target key and candidate merge (`scenario/operation-target.ts`, Python `operation_target.py`, Requirement 25, gap G1).**
+
+```ts
+export const OPERATION_TARGET_KEY_SEPARATOR = '\u0000';
+export function operationTargetKey(op: Operation): string;
+//   REVERSE_DIRECTION | SET_EDGE_DIRECTION      → 'edge'   + SEP + edgeId
+//   SET_SIGNAL_PHASE                            → 'signal' + SEP + junctionId + SEP + phaseId
+//   UPSERT_TRANSIT_ROUTE | REMOVE_TRANSIT_ROUTE → 'route'  + SEP + routeId
+export function mergeCandidateOperations(
+  sourceOperations: readonly Operation[],
+  candidateOperations: readonly Operation[],
+): Operation[];
+//   keys = new Set(candidateOperations.map(operationTargetKey))
+//   return [...sourceOperations.filter(op => !keys.has(operationTargetKey(op))), ...candidateOperations]
+```
+
+```python
+OPERATION_TARGET_KEY_SEPARATOR: Final = "\x00"
+def operation_target_key(op: Operation) -> str: ...
+def merge_candidate_operations(source_operations: Sequence[Operation], candidate_operations: Sequence[Operation]) -> list[Operation]: ...
+```
+
+Design points:
+
+- **Why U+0000 is safe.** `SumoIdSchema` allows only printable ASCII `0x21`–`0x7E`, so no `edgeId`, `junctionId`, `phaseId` or `routeId` can contain the separator. Two different targets therefore never produce the same key, and a key splits back into its parts unambiguously.
+- **The key groups operation types.** `REVERSE_DIRECTION` and `SET_EDGE_DIRECTION` share the `edge` key, and both transit operations share the `route` key, matching the 4.8 conflict rule. A candidate `SET_EDGE_DIRECTION` therefore replaces a source `REVERSE_DIRECTION` on the same edge. `2d-editor` imports this function and keeps any display sort order as a separate function (AIDLC ruling, 2026-10-31).
+- **Operations are returned unchanged.** TS returns the same object references in a new array. Python returns the same frozen model instances in a new list. No `opId` is rewritten (25.4).
+- **No validation inside the merge.** The function never throws for valid operations and does not check the result. The approval endpoint (`geospatial-persistence`) builds a `PatchSet` from the result and calls `parseContract('PatchSet', …)`. A result above `MAX_OPERATIONS_PER_PATCH_SET` or with a repeated `opId` (a source and a candidate operation that share an `opId` but not a target) is then rejected under 4.5 and 4.6 (25.5). The endpoint then runs `validatePatchSet` from `packages/scenario-engine`.
+- **Purity.** Both modules import nothing but the operation types. The I/O-import test that covers `access/` (23.16) also covers `operation-target.ts` and `operation_target.py` (25.4).
+- An operation with an unknown `type` cannot reach these functions through a parsed document. If one does, TS throws `TypeError` from the exhaustive `switch` and Python raises `ValueError`. Neither embeds the operation in the message.
+
+**Project deletion helpers (`project/project-deletion.ts`, `project/project.ts`, `primitives/time.ts`, Python `helpers.py`, Requirement 26).**
+
+```ts
+export const PROJECT_DELETION_STATUSES = ['DELETING', 'DELETED', 'FAILED'] as const;
+export function utcTimestampToEpochMillis(ts: UtcTimestamp): number;
+//   fields from the UtcTimestamp pattern; days = daysFromCivil(year, month, day)  (integer arithmetic, DC-17)
+//   return ((days * 86400 + hh * 3600 + mm * 60 + ss) * 1000) + millis
+export function projectDeletionExpiresAt(finishedAt: UtcTimestamp): number;
+//   Math.floor(utcTimestampToEpochMillis(finishedAt) / 1000) + PROJECT_DELETION_RECORD_RETENTION_SECONDS
+export function isProjectDeleting(project: Project): boolean;   // project.deleting === true (DC-18)
+```
+
+```python
+def utc_timestamp_to_epoch_millis(ts: str) -> int: ...
+def project_deletion_expires_at(finished_at: str) -> int: ...   # (millis // 1000) + retention
+def is_project_deleting(project: Project) -> bool: ...
+```
+
+- RF-34 calls these functions, and `geospatial-persistence` calls `projectDeletionExpiresAt` when it writes a `DELETED` record, so the stored TTL and the schema rule cannot disagree.
+- Every value fits in a safe integer: the latest timestamp the pattern accepts is 9999-12-31T23:59:59.999Z, about 2.5 × 10^14 ms. Floor division gives the same result in both languages, including for years before 1970, whose negative result fails the `expiresAt` minimum of 0.
+- `utcTimestampToEpochMillis` and `projectDeletionExpiresAt` validate their argument against `UtcTimestampSchema` and throw `ContractValidationError` (Python: raise it) for a malformed string. Refinements call an internal variant that skips the check, because the base shape has already passed.
+- The functions read no clock. The worker passes its own `finishedAt`.
 
 **Fingerprint (`run/fingerprint.ts`, Requirement 21).**
 
@@ -423,7 +504,16 @@ Each builder takes one object argument with named IDs (Python: keyword-only argu
 | `zoneSetGeojsonKey`, `zoneSetTazKey`, `zoneSetManifestKey` | `projects/{projectId}/areas/{areaId}/zone-sets/{zoneSetRevisionId}/` + `zones.geojson`, `zones.taz.xml`, `manifest.json` |
 | `comparisonResultKey` | `projects/{projectId}/comparisons/{comparisonId}/result.json` |
 
-`parseKey(key: string): ParsedKey | null` exists in TS only (22.6). It matches the key against one anchored pattern per kind, built from the same template table as the builders, and returns `{ kind, args }`. No template contains `latest`, a date or any mutable segment (22.7). A test checks the template table for that.
+**DynamoDB key values (Requirement 26, DC-19).** These live in the same `storage/keys.ts` and `keys.py`, take `{ projectId }` (Python: keyword-only `project_id`) and use the same argument checks and `KeyBuilderError` (26.16).
+
+| Function (TS) | Returns |
+|---|---|
+| `projectDeletionRecordKey({ projectId })` | `{ PK: 'PROJECTDELETION#' + projectId, SK: 'META' }` (26.14). Python returns a `dict[str, str]` with the same keys. |
+| `projectItemsPartitionValue({ projectId })` | `'PROJECTITEMS#' + projectId`, the Project_Items_Partition_Value (26.15) |
+
+The prefixes are exported as `PROJECT_DELETION_PK_PREFIX`, `PROJECT_DELETION_SK` and `PROJECT_ITEMS_PK_PREFIX`. Because `projectId` never contains `#` (its `prj-` pattern allows only `[a-z0-9-]`), stripping the fixed prefix returns the original ID, and two different IDs never produce the same value, even when one is a string prefix of the other (26.17).
+
+`parseKey(key: string): ParsedKey | null` exists in TS only (22.6). It matches the key against one anchored pattern per S3 key kind, built from the same template table as the builders, and returns `{ kind, args }`. No template contains `latest`, a date or any mutable segment (22.7). A test checks the template table for that.
 
 ### Access control (`src/access/`, Python `authz.py`, Requirement 23)
 
@@ -480,7 +570,7 @@ Permission_Matrix (A = `ALLOW`, – = `DENY`, C = `ALLOW_IF_RUN_CREATOR`). `PERM
 
 ### Python constants generation
 
-`tools/python-constants.ts` writes `_generated/constants.py` from the TS values. That file holds: `BOUNDS` entries as module-level `UPPER_SNAKE` names, `ERROR_CODES`, `ERROR_CODE_TABLE`, `FIELD_ERROR_CODES`, `SCHEMA_ISSUE_CODES`, `FIELD_CODE_RULES`, `ROLES`, `ROLE_RANK`, `PERMISSIONS`, `PERMISSION_KIND`, `PERMISSION_MATRIX`, `AUTHZ_REASON_ERROR_CODE`, `COMPARABILITY_FIELDS`, `D02_METRICS`, `METRIC_UNITS`, `RUN_STATUSES`, `RUN_TRANSITIONS`, `FAILURE_CATEGORIES`, `VEHICLE_CLASSES`, `VTYPE_DEFAULTS`, `RENDERED_VEHICLE_TYPES`, `SYNTHETIC_DEMAND`, `SIMULATED`, `SYNTHETIC_DEMAND_LIMITATION`, `SERVICE_REGION_BBOX_WGS84`, `CURRENT_SCHEMA_VERSION`, `ID_PATTERNS` and the Key_Builder template table. Values are emitted as literal `tuple` and `MappingProxyType` structures in TS declaration order. The Python modules import these constants and never redefine them.
+`tools/python-constants.ts` writes `_generated/constants.py` from the TS values. That file holds: `BOUNDS` entries as module-level `UPPER_SNAKE` names, `ERROR_CODES`, `ERROR_CODE_TABLE`, `FIELD_ERROR_CODES`, `SCHEMA_ISSUE_CODES`, `FIELD_CODE_RULES`, `ROLES`, `ROLE_RANK`, `PERMISSIONS`, `PERMISSION_KIND`, `PERMISSION_MATRIX`, `AUTHZ_REASON_ERROR_CODE`, `COMPARABILITY_FIELDS`, `D02_METRICS`, `METRIC_UNITS`, `RUN_STATUSES`, `RUN_TRANSITIONS`, `FAILURE_CATEGORIES`, `VEHICLE_CLASSES`, `VTYPE_DEFAULTS`, `RENDERED_VEHICLE_TYPES`, `SYNTHETIC_DEMAND`, `SIMULATED`, `SYNTHETIC_DEMAND_LIMITATION`, `SERVICE_REGION_BBOX_WGS84`, `CURRENT_SCHEMA_VERSION`, `ID_PATTERNS`, `COMPARISON_KINDS`, `BETTER_DIRECTION`, `DELTA_OUTCOMES`, `DISCLOSURE_CODES`, `PLANNING_GOALS`, `PLANNING_LOCALES`, `OPERATION_TARGET_KEY_SEPARATOR`, `PROJECT_DELETION_STATUSES`, `PROJECT_DELETION_PK_PREFIX`, `PROJECT_DELETION_SK`, `PROJECT_ITEMS_PK_PREFIX` and the Key_Builder template table. Values are emitted as literal `tuple` and `MappingProxyType` structures in TS declaration order. The Python modules import these constants and never redefine them.
 
 Generation alone does not prove parity, because the file could be stale or edited by hand. `tools/dump_constants.py` imports `simtj_contracts` and writes `fixtures/parity/py/constants.json`. The TS test `constants-parity.test.ts` compares every TS export with that Python-produced file (20.4, 23.7, 24.48), and the drift check proves the file is current.
 
@@ -506,10 +596,10 @@ Notation: `?` marks an optional field, `| null` a required nullable field, and `
 
 | Kind | Contracts |
 |---|---|
-| Document (with `schemaVersion`, start `1.0.0`) | `Project`, `StudyArea`, `NetworkRevisionManifest`, `NetworkIdIndex`, `DemandRevisionManifest`, `Scenario`, `ScenarioVersion`, `PatchSet`, `Run`, `ResultManifest`, `RunMetrics`, `RunEvent` (each member), `TrajectoryChunk`, `ComparisonResult`, `PlanningProposal`, `EvaluationReport`, `ProjectMembership`, `ZoneSet`, `ZoneSetManifest`, `DemandRequest`, `DemandBuild` |
-| Request (API body, no `schemaVersion`) | `CreateProjectRequest`, `CreateScenarioVersionRequest`, `CreateRunRequest`, `CreateAllowlistUserRequest`, `ChangeRoleRequest`, `CreateZoneSetRequest`, `CreateDemandBuildRequest`, `DemandSwitchRequest` |
-| View / response (no `schemaVersion`) | `ErrorEnvelope`, `AllowlistUser` |
-| Embedded (no `schemaVersion`) | `TelemetrySample`, `Zone`, `ZoneInput`, `TrafficInput`, `OdCell`, `OdMatrix`, `TimeProfile`, `DemandSwitch`, operation schemas, `ArtifactEntry` |
+| Document (with `schemaVersion`, start `1.0.0`) | `Project`, `StudyArea`, `NetworkRevisionManifest`, `NetworkIdIndex`, `DemandRevisionManifest`, `Scenario`, `ScenarioVersion`, `PatchSet`, `Run`, `ResultManifest`, `RunMetrics`, `RunEvent` (each member), `TrajectoryChunk`, `ComparisonResult`, `PlanningProposal`, `EvaluationReport`, `ProjectMembership`, `ZoneSet`, `ZoneSetManifest`, `DemandRequest`, `DemandBuild`, `ProjectDeletionRecord` (stored item and response body, 26.1) |
+| Request (API body, no `schemaVersion`) | `CreateProjectRequest`, `CreateScenarioVersionRequest`, `CreateRunRequest`, `CreateAllowlistUserRequest`, `ChangeRoleRequest`, `CreateZoneSetRequest`, `CreateDemandBuildRequest`, `DemandSwitchRequest`, `CreatePlanningRequest` |
+| View / response (no `schemaVersion`) | `ErrorEnvelope`, `AllowlistUser`, `ProjectMemberView`, `ProjectMemberListResponse`, `EvaluationReportSummary`, `EvaluationReportList` (27.1) |
+| Embedded (no `schemaVersion`) | `TelemetrySample`, `Zone`, `ZoneInput`, `TrafficInput`, `OdCell`, `OdMatrix`, `TimeProfile`, `DemandSwitch`, operation schemas, `ArtifactEntry`, `ComparisonDisclosure`, `ComparisonLimitation`, `ComparisonProvenanceEntry`, `DemandTotalsEntry` |
 
 Every name above gets a `schema/<Name>.schema.json` and a public Python class. `_bundle.schema.json` holds all of them under `$defs` for the Pydantic generator.
 
@@ -535,6 +625,14 @@ Values set by the requirements are fixed. Values marked † are starting values 
 | `MAX_TELEMETRY_VEHICLES` | **200** (DC-3) † | `MAX_METADATA_ITEM_BYTES` | 32,768 |
 | `MAX_MQTT_PAYLOAD_BYTES` | 65,536 | `MAX_FRAMES_PER_TRAJECTORY_CHUNK` | 200,000 † |
 | `MAX_TRAJECTORY_KEYS` | 9,999 | `MAX_TRAJECTORY_CHUNK_INDEX` | 9,999 |
+| `MIN_SIGNAL_CYCLE_SECONDS` / `MAX_SIGNAL_CYCLE_SECONDS` | 30 / 300 (20.6) | `MAX_DISCLOSURES` | 8 = 2 × `MAX_COMPARISON_RUNS` (20.7) |
+| `MAX_COMPARISON_LIMITATIONS` | 1 (20.7) | `MAX_PLANNING_NOTE_LENGTH` | 500 (20.7) |
+| `MAX_MEMBERS_PAGE` | 100 (20.7) | `MAX_EVALUATION_REPORTS_PAGE` | 50 (20.8) |
+| `PROJECT_DELETION_RECORD_RETENTION_SECONDS` | 2,592,000 = 30 × 86,400 (20.8) | | |
+
+`MIN_SIGNAL_CYCLE_SECONDS` and `MAX_SIGNAL_CYCLE_SECONDS` bound no schema field. A `PatchSet` holds only the changed phase durations, not the base cycle, so the Zod_Schemas cannot check a cycle sum (20.6). The constants exist for the `2d-editor` patch set validator. The schema-walk bound test therefore skips them, and the constants parity test still covers them.
+
+`PROJECT_DELETION_RECORD_RETENTION_SECONDS` is not a bound either. It is an offset in the RF-34 arithmetic, so the schema walk skips it too, and the bound fixture rule of 20.5 is met by the RF-34 invalid fixtures, which put `expiresAt` one second off the computed value in each direction. `MAX_EVALUATION_REPORTS_PAGE` is an ordinary `maxItems` bound on `EvaluationReportList.items` and gets a generated `bound-MAX_EVALUATION_REPORTS_PAGE.json` fixture with 51 items that have distinct `requestId` values, so the bound is the only defect (27.5).
 
 Additional bounds this design needs so that every string, array and number has a named maximum (20.3). All are †:
 
@@ -566,6 +664,10 @@ Additional bounds this design needs so that every string, array and number has a
 | `MAX_FAILURE_REASONS` / `MAX_REASON_IDS` | 50 / 100 | `StudyArea.failure.reasons` |
 | `MAX_CODE_LENGTH` | 64 | open code strings (`run.warning.code`, study area failure codes) |
 | `MAX_DELTAS` / `MAX_MISMATCHES` | `MAX_COMPARISON_RUNS × 5` = 20 | `ComparisonResult` |
+| `MAX_COMPARISON_PARTICIPANTS` | `MAX_COMPARISON_RUNS + 1` = 5 (DC-16) | `provenance`, `demandTotals`, `evidenceRunIds` |
+| `MAX_CURSOR_LENGTH` | 2,048 (DC-16, value from 23.32) | `ProjectMemberListResponse.nextCursor` |
+| `MAX_DELETED_COUNT` | 9,007,199,254,740,991 (safe integer) | `ProjectDeletionRecord.deletedObjectCount`, `deletedItemCount` (26.4) |
+| `MAX_EPOCH_SECONDS` | 253,404,892,799 = epoch seconds of 9999-12-31T23:59:59Z + `PROJECT_DELETION_RECORD_RETENTION_SECONDS` | `ProjectDeletionRecord.expiresAt` (26.6), so every value RF-34 can compute is in range |
 | `DELTA_RELATIVE_TOLERANCE` | 1e-9 | RF-06 |
 | `SLICE_SHARE_SUM_TOLERANCE` | 0.0001 | demand draft fixtures, builder check (24.50) |
 
@@ -592,7 +694,7 @@ Additional bounds this design needs so that every string, array and number has a
 
 ### Error code table (`errors/codes.ts`)
 
-`ERROR_CODE_TABLE: Record<ErrorCode, { http: number; retryable: boolean }>`. Rows 1–18 are 6.2 and 6.3. Rows 19–28 are 24.45 and 24.46. Rows 29–36 are DC-2.
+`ERROR_CODE_TABLE: Record<ErrorCode, { http: number; retryable: boolean }>`. Rows 1–18 are 6.2 and 6.3. Rows 19–28 are 24.45 and 24.46. Rows 29–36 are the Demand_Builder codes (DC-2, now 6.2 and 6.8). Rows 37–41 are the 2026-10-31 additions of 6.2 and 6.8. Rows 42 and 43 are the project deletion codes of 6.9 and 6.10. `NETWORK_NOT_READY`, which 6.2 now also lists, stays row 28 with the 24.46 values.
 
 | # | Code | HTTP | Retryable | # | Code | HTTP | Retryable |
 |---|---|---|---|---|---|---|---|
@@ -614,6 +716,10 @@ Additional bounds this design needs so that every string, array and number has a
 | 16 | `INTERNAL_ERROR` | 500 | no | 34 | `DEMAND_BUILD_TIMEOUT` | 504 | yes |
 | 17 | `LAST_ADMIN` | 409 | no | 35 | `DEMAND_TOOL_FAILED` | 500 | no |
 | 18 | `USER_NOT_ALLOWLISTED` | 404 | no | 36 | `DEMAND_PERSIST_FAILED` | 503 | yes |
+| 37 | `ROLE_CONFLICT` | 409 | no | 38 | `EVENT_INVALID` | 400 | no |
+| 39 | `PUBLISH_FAILED` | 503 | yes | 40 | `EVENT_SEQUENCE_STALE` | 409 | no |
+| 41 | `TOPIC_ID_INVALID` | 400 | no | 42 | `PROJECT_HAS_ACTIVE_RUNS` | 409 | no |
+| 43 | `PROJECT_DELETION_FAILED` | 503 | yes | | | | |
 
 Rationale for the statuses the requirements leave open:
 
@@ -622,6 +728,7 @@ Rationale for the statuses the requirements leave open:
 - `PATCH_SET_MISMATCH` is 500 because `operationCount` and the network revision are set server-side, so a mismatch means stored data is inconsistent. This follows the A-22 reasoning for `ZONE_SET_CHECKSUM_MISMATCH`.
 - `INTERNAL_ERROR` is not retryable because the server does not know that a retry is safe.
 - The builder codes report asynchronous build results in `DemandBuild.failure`. Their HTTP status applies only when a handler reports one synchronously, for example `DEMAND_TRIP_CAP_EXCEEDED` at request time.
+- `PROJECT_HAS_ACTIVE_RUNS` and `PROJECT_DELETION_FAILED` take their values from 6.10. `PROJECT_HAS_ACTIVE_RUNS` is not retryable because the same request fails until the runs finish or are cancelled. `PROJECT_DELETION_FAILED` is retryable because `geospatial-persistence` Requirement 29 criterion 7 restarts a `FAILED` deletion. It reaches users mostly through `ProjectDeletionRecord.failure`, where RF-15 ties `retryable` to this row (26.5).
 
 `FIELD_ERROR_CODES` (24.47) maps each of `NOT_A_BOX`, `INVALID_POLYGON`, `SELF_INTERSECTING`, `OUTSIDE_SERVICE_REGION`, `INTERNAL_ZONE_OUTSIDE_STUDY_AREA`, `SURROUNDING_ZONE_INSIDE_STUDY_AREA`, `GATEWAY_EDGE_UNKNOWN`, `GATEWAY_EDGE_NOT_ON_BOUNDARY`, `DUPLICATE_ZONE_ID`, `DUPLICATE_ZONE_NAME`, `TOO_MANY_ZONES`, `ZONE_HAS_NO_EDGES`, `DEMAND_SWITCH_REQUIRED`, `DEMAND_REVISION_UNCHANGED` and `OD_BUS_NOT_ALLOWED` to `{ retryable: false }`.
 
@@ -631,24 +738,37 @@ Rationale for the statuses the requirements leave open:
 |---|---|
 | `FieldError` | `path` (JSON Pointer ≤ `MAX_JSON_POINTER_LENGTH`), `code` (`ERROR_CODES ∪ FIELD_ERROR_CODES ∪ SCHEMA_ISSUE_CODES`), `message` ≤ `MAX_MESSAGE_LENGTH` |
 | `ErrorEnvelope` | `code` (ErrorCode), `message` ≤ `MAX_MESSAGE_LENGTH`, `correlationId` (UUID), `retryable` (= table, RF-15), `fieldErrors?` […]≤`MAX_FIELD_ERRORS` |
-| `ProjectMembership` (doc) | `schemaVersion`, `projectId`, `userSub` (UUID), `addedBy` (UUID), `addedAt` (UtcTimestamp). No `role` (23.9) |
+| `ProjectMembership` (doc) | `schemaVersion`, `projectId`, `userSub` (UUID), `addedBy` (UUID), `addedAt` (UtcTimestamp). No `role`, `email` or `displayName` (23.9, 23.33). The stored item stays free of personal data, and `ProjectMemberView` is built from it plus a server-side Cognito read. |
 | `AllowlistUser` (view) | `userSub`, `email`, `role`, `enabled`, `createdAt`, `lastSignInAt?` |
 | `CreateAllowlistUserRequest` | `email`, `role` |
 | `ChangeRoleRequest` | `role` |
+| `ProjectMemberView` (view, 23.30–23.33) | `userSub` (UUID), `email` (Email) `\| null`, `displayName` 1..`MAX_NAME_LENGTH` `\| null`, `role` (Role) `\| null`, `addedBy` (UUID), `addedAt` (UtcTimestamp). The three nullable fields are required keys, so a missing Cognito attribute is an explicit `null`, never an omitted key or an invented value. The API maps an empty Cognito `name` attribute to `null`, because the contract forbids an empty `displayName`. RF-26 applies when `email` is not null. |
+| `ProjectMemberListResponse` (view) | `items` 0..`MAX_MEMBERS_PAGE` `ProjectMemberView`, `nextCursor` ≤ `MAX_CURSOR_LENGTH` `\| null` (23.32). The cursor is opaque, so no pattern is applied. |
 | `Email` | `^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,63}$`, length ≤ `MAX_EMAIL_LENGTH`, local part ≤ 64 (RF-26). An uppercase letter fails the pattern at `/email` (23.28) |
 
 ### Project, study area, network
 
 | Contract | Fields |
 |---|---|
-| `Project` (doc) | `schemaVersion`, `projectId`, `createdBy` (UUID, audit only, 9.1a), `name` 1..`MAX_NAME_LENGTH`, `createdAt` |
-| `CreateProjectRequest` | `name` |
+| `Project` (doc) | `schemaVersion`, `projectId`, `createdBy` (UUID, audit only, 9.1a), `name` 1..`MAX_NAME_LENGTH`, `createdAt`, `deleting?` (boolean, no default; absent means `false`, read through `isProjectDeleting`, 26.12, DC-18) |
+| `CreateProjectRequest` | `name`. No `deleting`, so a client-supplied `deleting` fails as an undeclared property (26.13) |
+| `ProjectDeletionRecord` (doc, 26.1 to 26.11) | `schemaVersion`, `projectId` (`prj-`), `status` (`PROJECT_DELETION_STATUSES`), `requestedBy` (UUID, Cognito `sub` of the Admin), `startedAt` (UtcTimestamp), `correlationId` (UUID), `finishedAt?` (UtcTimestamp), `deletedObjectCount?` and `deletedItemCount?` (int 0..`MAX_DELETED_COUNT`), `failure? { code: ErrorCode, retryable }` (strict, exactly these two fields, RF-15), `expiresAt?` (Epoch_Seconds: int 0..`MAX_EPOCH_SECONDS`, an exception to 1.7 because it is the Projects_Table TTL attribute, A-26) (RF-33, RF-34) |
 | `StudyArea` (doc) | `schemaVersion`, `areaId`, `projectId`, `name`, `boundary` (AxisAlignedBox, DC-4), `bboxWgs84`, `networkRevisionId?` (iff READY), `boundaryS3Key`, `status` (`PENDING`, `PREPARING`, `VALIDATING`, `READY`, `FAILED`; DC-5), `failure?` (iff FAILED) `{ code: ^[A-Z][A-Z0-9_]*$ ≤ MAX_CODE_LENGTH, reasons: [{ reason, ids: SumoId[]≤MAX_REASON_IDS, count }]≤MAX_FAILURE_REASONS }` |
 | `ArtifactEntry` | `role` (enum per manifest), `s3Key`, `checksum` (Sha256), `bytes` 0..`MAX_ARTIFACT_BYTES` |
 | `NetworkRevisionManifest` (doc) | `schemaVersion`, `networkRevisionId`, `projectId`, `areaId`, `source { provider, extractDate (YYYY-MM-DD), license: "ODbL-1.0", attribution }`, `extractionOptions { highwayTypes: string[]≤32, includeTransit: boolean }`, `bufferMeters` 0..5,000, `projection`, `netconvertVersion`, `edgeCount`, `junctionCount`, `bboxWgs84`, `idMappingS3Key`, `idMappingChecksum`, `artifacts` (roles `boundary`, `sourceOsm`, `roads`, `network`, `conversionSettings`, `idMapping`, `networkIdIndex`, `featureIndex`), `createdAt` |
 | `NetworkIdIndex` (doc) | `schemaVersion`, `networkRevisionId`, `edgeIds`, `junctionIds`, `signalizedJunctionIds: [{ junctionId, phaseIds: SumoId[]≤MAX_PHASES_PER_SIGNAL }]`, `transitStopIds`, `transitRouteIds` |
 
 `extractionOptions` is a closed object with the two fields `geospatial-persistence` records. Adding an option later is a MINOR bump. `bufferMeters` keeps the 300 m default (geo A-10) inside its range.
+
+`ProjectDeletionRecord` field presence by `status` (RF-33). Every other field is always required.
+
+| `status` | `finishedAt` | `deletedObjectCount`, `deletedItemCount`, `expiresAt` | `failure` |
+|---|---|---|---|
+| `DELETING` | absent | absent | absent |
+| `DELETED` | required, ≥ `startedAt` (RF-34) | required; `expiresAt` = `projectDeletionExpiresAt(finishedAt)` (RF-34) | absent |
+| `FAILED` | required, ≥ `startedAt` (RF-34) | absent | required |
+
+A `FAILED` record has no `expiresAt`, so DynamoDB TTL never removes it and the Admin can restart the deletion (A-26). The record lives at `projectDeletionRecordKey(projectId)`, outside the project's own partition, so the cascade that deletes the Project_Item_Set does not delete it.
 
 ### Scenario, patch set, version
 
@@ -681,12 +801,22 @@ Rationale for the statuses the requirements leave open:
 
 | Contract | Fields |
 |---|---|
-| `ComparisonResult` (doc) | `schemaVersion`, `comparisonId` (`cmp-`), `projectId`, `baselineRunId`, `comparisonRunIds` 1..4, `comparable`, `mismatches: [{ runId, field: ComparabilityField, baselineValue, candidateValue }]≤MAX_MISMATCHES`, `deltas: [{ candidateRunId, metric, unit, baseline, candidate, delta, deltaPercent \| null }]≤MAX_DELTAS`, `labels`, `correlationId`, `createdAt` (RF-05, RF-06) |
+| `ComparisonResult` (doc) | `schemaVersion`, `comparisonId` (`cmp-`), `projectId`, `comparisonKind` (`COMPARISON_KINDS`), `baselineRunId`, `comparisonRunIds` 1..4, `comparable`, `mismatches: [{ runId, field: ComparabilityField, baselineValue, candidateValue }]≤MAX_MISMATCHES`, `deltas: [DeltaEntry]≤MAX_DELTAS`, `disclosures: ComparisonDisclosure[]≤MAX_DISCLOSURES`, `limitations: ComparisonLimitation[]≤MAX_COMPARISON_LIMITATIONS`, `provenance: ComparisonProvenanceEntry[]` 2..`MAX_COMPARISON_PARTICIPANTS`, `demandTotals?: DemandTotalsEntry[]` 1..`MAX_COMPARISON_PARTICIPANTS`, `labels`, `correlationId`, `createdAt` (RF-05, RF-06, RF-29 to RF-32) |
+| `DeltaEntry` | `candidateRunId`, `metric` (D-02), `unit`, `baseline`, `candidate`, `delta`, `deltaPercent \| null`, `betterDirection: LOWER \| HIGHER`, `outcome: IMPROVED \| REGRESSED \| UNCHANGED` (13.1). The value fields stay `baseline` and `candidate` (SC-1). |
+| `COMPARISON_KINDS` | `['STREET_CHANGE', 'DEMAND']` (5.8) |
+| `BETTER_DIRECTION` | `{ meanTravelTimeSeconds: LOWER, meanWaitingTimeSeconds: LOWER, totalDelaySeconds: LOWER, throughputVehicles: HIGHER, meanStopCount: LOWER }`, in D-02 order (13.7). `DELTA_OUTCOMES` = `['IMPROVED', 'REGRESSED', 'UNCHANGED']`. |
+| `ComparisonDisclosure` (union on `code`, `DISCLOSURE_CODES`) | `SAME_SCENARIO_VERSION { code, runId }`; `UNROUTABLE_TRIPS_DIFFER { code, runId, baseline: RoutabilityCounts, candidate: RoutabilityCounts }`, where `RoutabilityCounts` is `{ requestedTrips, routedTrips, unroutableTrips }`, each an integer 0..`MAX_TRIP_COUNT` (5.9). The counts are reported as given. The contract does not require `requestedTrips = routedTrips + unroutableTrips` here, because 5.9 does not; the demand manifest already enforces that sum at the source (RF-25). |
+| `ComparisonLimitation` | `{ code: "SINGLE_SEED", seed: 0..MAX_SEED }` (5.11) |
+| `ComparisonProvenanceEntry` | `runId`, `role: BASELINE \| CANDIDATE`, `scenarioId`, `scenarioVersionId`, `resultManifestS3Key`, `metricsKey`, `metricsChecksum` (Sha256), `runFingerprint` (Sha256), `networkRevisionId`, `demandRevisionId`, `seed` 0..`MAX_SEED`, `durationSeconds` 60..7,200, `sumoVersion` (the `ResultManifest` pattern) (5.12). Keys are bounded by `MAX_S3_KEY_LENGTH`. |
+| `DemandTotalsEntry` | `runId`, `demandRevisionId`, `zoneSetRevisionId` (`zones-`), `manifestS3Key`, `manifestChecksum` (Sha256), `odTotalsByVehicleClass` (`PerClassCounts`, integer values, every `VehicleClass` key and no other) (5.14) |
 | `COMPARABILITY_FIELDS` | `['networkRevisionId', 'demandRevisionId', 'seed', 'durationSeconds', 'sumoVersion']`. Mismatch values are typed as `string \| integer`, each bounded by the field's own schema. |
-| `PlanningProposal` (doc) | `schemaVersion`, `proposalId` (`prop-`), `projectId`, `sourceScenarioVersionId`, `baseNetworkRevisionId`, `goal` (5 values of 14.2), `candidates: [{ candidateId, operations (Operation[] 0..200), rationale ≤ MAX_RATIONALE_LENGTH, assumptions: string[]≤MAX_ASSUMPTIONS, validated: boolean }]` 1..5, `requiresUserApproval: true`, `correlationId`, `createdAt` (RF-14) |
-| `EvaluationReport` (doc) | `schemaVersion`, `reportId` (`rep-`), `projectId`, `comparisonId`, `baselineRunId`, `comparisonRunIds`, `comparable`, `findings: [{ metric, candidateRunId, baseline, candidate, delta, unit, evidenceRunIds (unique, 2..MAX_COMPARISON_RUNS+1) }]≤MAX_FINDINGS`, `narrative` ≤ `MAX_NARRATIVE_LENGTH`, `limitations` 1..`MAX_LIMITATIONS`, `correlationId`, `createdAt` (RF-06 on findings, RF-13) |
+| `PlanningProposal` (doc) | `schemaVersion`, `proposalId` (`prop-`), `projectId`, `sourceScenarioVersionId`, `baseNetworkRevisionId`, `goal` (`PLANNING_GOALS`, the 5 values of 14.2), `candidates: [{ candidateId, operations (Operation[] 0..200), rationale ≤ MAX_RATIONALE_LENGTH, assumptions: string[]≤MAX_ASSUMPTIONS, validated: boolean }]` 1..5, `requiresUserApproval: true`, `correlationId`, `createdAt` (RF-14) |
+| `CreatePlanningRequest` (request, 14.7–14.9) | `scenarioId` (`scn-`), `areaId` (`area-`), `sourceScenarioVersionId` (VersionId), `goal` (`PLANNING_GOALS`), `locale` (`PLANNING_LOCALES` = `['es-MX', 'en-US']`, required, no default), `note?` ≤ `MAX_PLANNING_NOTE_LENGTH`. `scenarioId` is required because `v000001` names a version only inside one scenario (D-05). `projectId` comes from the path and `createdBy`, `role`, `status` and `requestId` from the server, so the strict object rejects them as undeclared properties (14.9). |
+| `EvaluationReport` (doc) | `schemaVersion`, `reportId` (`rep-`), `projectId`, `comparisonId`, `comparisonKind` (`COMPARISON_KINDS`), `baselineRunId`, `comparisonRunIds`, `comparable`, `findings: [{ metric, candidateRunId, baseline, candidate, delta, unit, evidenceRunIds (unique, 2..MAX_COMPARISON_PARTICIPANTS) }]≤MAX_FINDINGS`, `numericDeltasSource: "computed-tool"` (literal), `narrative` ≤ `MAX_NARRATIVE_LENGTH`, `limitations` 1..`MAX_LIMITATIONS`, `correlationId`, `createdAt` (RF-06 on findings, RF-13) |
+| `EvaluationReportSummary` (view, 27.2, 27.3) | exactly `requestId` (`req-`), `reportId` (`rep-`), `goal` (`PLANNING_GOALS`) `\| null` (required key; `null` for a request sent without a goal), `locale` (`PLANNING_LOCALES`), `createdAt` (UtcTimestamp). `createdBy`, `resultS3Key`, `status`, `narrative`, `findings` and any other key fail as undeclared properties. |
+| `EvaluationReportList` (view, 27.4 to 27.6) | exactly `items: EvaluationReportSummary[]` 0..`MAX_EVALUATION_REPORTS_PAGE` (RF-35). No `nextCursor`: the route returns at most 50 items with no pagination, and adding an optional cursor later is a MINOR bump (A-26). The contract does not check item order; the route returns newest first. |
 
-`numericDeltasSource` is gone, as A-07 says. `comparisonId` together with `checkReportAgainstComparison` replaces it.
+`numericDeltasSource` is kept as the required literal `computed-tool` next to `comparisonId` (15.7, A-07 as amended, EA-8). The literal states where the numbers come from, and `checkReportAgainstComparison` proves it against the referenced `ComparisonResult`.
 
 ### Zones and demand (Requirement 24)
 
@@ -721,6 +851,7 @@ packages/contracts/fixtures/
 ├── invalid/<contract-kebab>/<case>.json + <case>.expected.json             one defect each (17.2)
 ├── invalid/<contract-kebab>/bound-<CONSTANT>.json + .expected.json         generated, one per bound (20.5)
 ├── fingerprint/known-values.json                                           (21.5)
+├── keys/project-deletion-keys.json                                         (26.14, 26.15, 17.9)
 ├── vtype-defaults.snapshot.json                                            (24.24)
 ├── demand-drafts/<case>/request.json, zone-set.json, expected.json         (24.49–24.52)
 └── parity/
@@ -749,19 +880,36 @@ packages/contracts/fixtures/
 
 The builder-layer paths for `OD_UNKNOWN_ZONE`, `ZONE_HAS_NO_SOURCE`, `ZONE_HAS_NO_SINK` and `TRAFFIC_INPUT_NOT_GATEWAY` are fixed here, because `synthetic-demand` names a code and a `zoneId` or `edgeId` but no pointer. Both consumers adopt these fixtures.
 
+**Project deletion and report list fixtures (17.9).** Each invalid case has one defect and an `.expected.json` tagged with its criterion and RF ID.
+
+| Contract or function | Valid | Invalid (path, field code) |
+|---|---|---|
+| `ProjectDeletionRecord` | `deleting.json`, `deleted.json` (with `finishedAt` at millisecond precision, so the RF-34 floor matters), `failed.json` with `PROJECT_DELETION_FAILED` | `deleting-with-finished-at` (`/finishedAt`, 26.7); `deleted-without-finished-at` (`/finishedAt`, `REQUIRED`); `deleted-without-object-count`, `deleted-without-item-count`, `deleted-without-expires-at` (that field, `REQUIRED`, 26.8); `failed-with-expires-at` (`/expiresAt`, 26.8); `failed-without-failure`, `deleted-with-failure` (`/failure`, 26.9); `finished-before-started` (`/finishedAt`, 26.10); `expires-at-plus-one`, `expires-at-minus-one`, `expires-at-millis-rounded-up` (`/expiresAt`, 26.11); `expires-at-iso-string` (`/expiresAt`, `INVALID_TYPE`, 26.6); `failure-retryable-mismatch` (`/failure/retryable`, 26.5); `failure-extra-field` (`/failure/message`, `UNDECLARED_PROPERTY`, 26.5); `status-unknown` (`/status`, 26.3) |
+| `Project` | `deleting-true.json`, `deleting-false.json`, and the existing fixture without `deleting` (26.12) | `deleting-string` (`/deleting`, `INVALID_TYPE`) |
+| `CreateProjectRequest` | existing | `with-deleting` (`/deleting`, `UNDECLARED_PROPERTY`, 26.13) |
+| `ErrorEnvelope` | `project-has-active-runs.json` (409 code, `retryable: false`), `project-deletion-failed.json` (`retryable: true`) | the same two codes with the opposite `retryable` (`/retryable`, 6.10) |
+| `EvaluationReportSummary` | `with-goal.json`, `goal-null.json` | one fixture each for `createdBy`, `resultS3Key`, `status`, `narrative` and `findings` (that key, `UNDECLARED_PROPERTY`, 27.3); `goal-missing` (`/goal`, `REQUIRED`); `request-id-bad-prefix` (`/requestId`, 27.2) |
+| `EvaluationReportList` | `empty.json`, `three-items.json`, `max-items.json` (50) | generated `bound-MAX_EVALUATION_REPORTS_PAGE` (`/items`, 27.5); `duplicate-request-id` (`/items/1/requestId`, `DUPLICATE`, 27.6) |
+| `projectDeletionRecordKey`, `projectItemsPartitionValue` | `fixtures/keys/project-deletion-keys.json`: at least 3 `projectId` values, including one that is a prefix of another, with their expected outputs (26.14, 26.15) | the 22.4 bad-argument cases, run by Property 26 |
+
+The two constants of 20.8 are covered by `deleted.json` and the `expires-at-*` cases (retention) and by `max-items.json` and the bound fixture (page size).
+
 ### Parity artifacts
 
 | File | Writer | Content | Reader asserts |
 |---|---|---|---|
 | `ts/reference-checker.jsonl.gz` | TS, `fc.sample` with a fixed seed, 200 cases plus all fixture cases | `{ patchSet, index, errors }` | Python `check_patch_set_references` equals `errors` (3.6) |
 | `ts/fingerprint.jsonl.gz` | TS, 200 cases | `{ inputs, fingerprint }` | Python equals (21.3) |
-| `ts/keys.jsonl.gz` | TS, 200 cases spread across every builder | `{ fn, args, key }` | Python equals (22.5, 24.44) |
+| `ts/keys.jsonl.gz` | TS, 200 cases spread across every builder, including `projectDeletionRecordKey` and `projectItemsPartitionValue` | `{ fn, args, key }`, where `key` is a string or the `{ PK, SK }` object | Python equals (22.5, 24.44, 26.16) |
 | `ts/authorize.jsonl.gz` | TS, exhaustive 440 | `{ input, result }` | Python equals (23.20) |
 | `ts/resolve-role.jsonl.gz` | TS, exhaustive 32 | `{ groups, result }` | Python equals (23.21) |
+| `ts/operation-merge.jsonl.gz` | TS, `fc.sample` with a fixed seed, at least 200 cases. The generator draws candidate targets partly from the source targets, so about half the cases replace at least one source operation. | `{ source, candidate, sourceKeys, candidateKeys, merged }` | Python `operation_target_key` equals each key and `merge_candidate_operations` equals `merged` after `to_wire` (25.8) |
 | `ts/corpus-<Contract>.jsonl.gz` | TS, `fc.sample(validArb, { seed, numRuns: 200 })` | valid documents | Python accepts, `canonical(to_wire(parse))` = `canonical(input)` (17.6, 24.53) |
 | `ts/invalid-paths.jsonl.gz` | TS, every invalid fixture | `{ fixture, code, paths }` | Python equals (6.6) |
 | `py/corpus-<Contract>.jsonl.gz` | Python, Hypothesis `derandomize=True`, `database=None`, 200 examples per D-14 contract | valid documents | TS accepts and round-trips (24.53) |
 | `py/constants.json` | Python `dump_constants` | every exported constant | TS equals (20.4, 23.7, 24.48) |
+| `ts/project-deletion-candidates.jsonl.gz` | TS, the Property 49 generator via `fc.sample` with a fixed seed, 200 cases | `{ candidate, accepted, code, paths }` | Python `parse_contract('ProjectDeletionRecord', …)` returns the same `accepted`, `code` and path set (26.19) |
+| `py/project-deletion-candidates.jsonl.gz` | Python, the Property 50 strategy with `derandomize=True`, `database=None`, 200 examples | `{ candidate, accepted, code, paths }` | TS `parseContract` returns the same `accepted`, `code` and path set (26.19) |
 
 Corpus generators bound arrays to at most 3 items and strings to at most 32 characters. Maximum-size documents are covered by the bound fixtures and the size tests instead. A rough estimate puts the total compressed size under 5 MB. That is a hypothesis to measure at implementation (R-08). Generators live in `src/testing/` and `tools/gen_parity.py`, not in test files, so repo-scaffold's WS-PBT check, which forbids per-test budgets, is not affected.
 
@@ -778,6 +926,7 @@ Corpus generators bound arrays to at most 3 items and strings to at most 32 char
 - Add the ID prefixes `op-`, `prop-`, `rep-`, `cmp-`, `ev-`, `req-`, `zones-` and `dbuild-`.
 - Use `baseNetworkRevisionId` and `schemaVersion` `1.0.0` in the patch set example.
 - Replace the fingerprint sentence with the 8 fields of 21.1 and JCS.
+- Add the project deletion record item `PROJECTDELETION#<projectId>` / `META` with its fields and the numeric `expiresAt` TTL attribute, the optional `deleting` attribute on the project item, and the Project_Items_Partition_Value `PROJECTITEMS#<projectId>` carried by every project-owned item. The GSI name and its attribute name are taken from `infrastructure-security` and are not set by this package (26.14, 26.15, A-26).
 
 **`docs/CONTRACT_EXAMPLES.md`.** Every example is rewritten to validate against its contract and committed as `valid/<contract>/1.0.0/example-*.json`. A test checks that each JSON block in the doc equals its fixture byte for byte after canonicalization.
 
@@ -788,19 +937,20 @@ Corpus generators bound arrays to at most 3 items and strings to at most 32 char
 - `VALIDATED` becomes `READY`.
 - The `stage` field is removed (A-05).
 - `RECORD_ACTUAL_VERSION` and `ACTUAL_HASH` become well-formed sample values, marked "example" in prose.
-- `numericDeltasSource` becomes `comparisonId` (A-07).
+- `numericDeltasSource: "computed-tool"` stays, and the required `comparisonId` and `comparisonKind` are added next to it (A-07 as amended, 15.7).
+- The comparison example gains `comparisonKind`, `disclosures`, `limitations`, `provenance` and per-delta `betterDirection` and `outcome` (5.2, 13.1).
 - Missing required fields are added.
 
 **`.kiro/steering/glossary.md`.** Each item under "Known contract ambiguities" becomes "Resolved: <form>, recorded in `packages/contracts/DECISIONS.md` and `<Contract>`" (19.9). `.kiro/steering/**` is a shared file, so this PR is the only open PR touching it (A-01).
 
-**`packages/contracts/DECISIONS.md`** records D-04, D-05, `baseNetworkRevisionId` (19.6), `VERSION#v000001` (19.7), the `run.stage` status pair (A-05) and DC-1 to DC-13, each with the losing alternative.
+**`packages/contracts/DECISIONS.md`** records D-04, D-05, `baseNetworkRevisionId` (19.6), `VERSION#v000001` (19.7), the `run.stage` status pair (A-05) and DC-1 to DC-20, each with the losing alternative.
 
 
 ## Correctness Properties
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-Every `FOR ALL` criterion in the requirements is covered below. Where several criteria state the same law, one property covers them. Some criteria require both fast-check and Hypothesis (24.54, 24.56, 24.57), or a check in both languages (1.3, 1.4). Those get one property per language, so the `testing.md` rule "one property test per property" holds literally. Each property names the pure function or schema it targets.
+Every `FOR ALL` criterion in the requirements is covered below. Where several criteria state the same law, one property covers them. Some criteria require both fast-check and Hypothesis (24.54, 24.56, 24.57, 25.6, 26.17, 26.18, 26.20, 26.21, 27.7), or a check in both languages (1.3, 1.4). Those get one property per language, so the `testing.md` rule "one property test per property" holds literally. Each property names the pure function or schema it targets.
 
 Properties marked **exhaustive** run over the whole finite domain (440 or 32 cases) in one deterministic test instead of sampling 100 cases. Enumerating the full domain is stronger than sampling it. Properties marked **parity** read the other language's parity artifact (see "Parity artifacts"), so their input set is fixed by the committed corpus, not drawn per run.
 
@@ -895,11 +1045,11 @@ The generator builds the index from the patch set's targets and then removes a r
 
 ### Property 13: Patch set acceptance does not depend on operation order
 
-*For any* valid patch set, every permutation of its `operations` is also accepted. *For any* valid patch set and any one of its operations, appending a second operation on the same `edgeId`, the same (`junctionId`, `phaseId`) or the same `routeId` makes `parseContract` fail with code `CONFLICTING_OPERATIONS`. The same holds for each `PlanningProposal` candidate.
+*For any* valid patch set, every permutation of its `operations` is also accepted. *For any* valid patch set and any one of its operations, appending a second operation with the same `operationTargetKey` (the same `edgeId` for either direction type, the same (`junctionId`, `phaseId`), or the same `routeId` for either transit type) makes `parseContract` fail with code `CONFLICTING_OPERATIONS`. The same holds for each `PlanningProposal` candidate.
 
-Targets `PatchSetSchema` and RF-01 to RF-03.
+Targets `PatchSetSchema`, RF-01 to RF-03 and `operationTargetKey`.
 
-**Validates: Requirements 4.8, 14.6**
+**Validates: Requirements 4.8, 14.6, 25.2**
 
 ### Property 14: Version and patch set consistency
 
@@ -932,9 +1082,9 @@ The other fields are drawn valid.
 
 ### Property 17: `retryable` always equals the error code table
 
-*For any* `ErrorCode` and boolean `b`, an otherwise valid `ErrorEnvelope`, or `DemandBuild.failure`, with that code and `retryable: b` is accepted exactly when `b === ERROR_CODE_TABLE[code].retryable`.
+*For any* `ErrorCode` and boolean `b`, an otherwise valid `ErrorEnvelope`, `DemandBuild.failure` or `ProjectDeletionRecord.failure`, with that code and `retryable: b` is accepted exactly when `b === ERROR_CODE_TABLE[code].retryable`. The code generator draws from the full enum, including the codes added on 2026-10-31 and the project deletion codes of 6.9.
 
-**Validates: Requirements 6.3, 24.28**
+**Validates: Requirements 6.3, 6.8, 6.10, 24.28, 26.5**
 
 ### Property 18: Status-coupled fields
 
@@ -970,9 +1120,9 @@ The other fields are drawn valid.
 
 ### Property 22: Report check finds the first difference
 
-*For any* valid comparable `ComparisonResult` and the `EvaluationReport` built by copying its deltas into findings, `checkReportAgainstComparison` returns null. Changing `comparisonId`, `comparable`, or one value (`baseline`, `candidate`, `delta`, `unit`) of finding k, where no earlier finding was changed, returns the path of that field.
+*For any* valid comparable `ComparisonResult` and the `EvaluationReport` built by copying its `comparisonId`, `comparisonKind` and deltas into findings, `checkReportAgainstComparison` returns null. Changing `comparisonId`, `comparisonKind`, `comparable`, or one value (`baseline`, `candidate`, `delta`, `unit`) of finding k, where no earlier check fails, returns the path of that field, in the DC-14 order. A changed `comparisonKind` returns `/comparisonKind`.
 
-**Validates: Requirements 15.5**
+**Validates: Requirements 15.5, 15.8**
 
 ### Property 23: Schema version compatibility
 
@@ -994,19 +1144,19 @@ The other fields are drawn valid.
 
 ### Property 26: Key_Builder rejects bad arguments and names them
 
-*For any* Key_Builder function, any one of its arguments, and any replacement value that contains `/`, `..`, whitespace or a control character, or fails the argument's ID pattern, the call throws `KeyBuilderError` whose `argument` is that parameter's name.
+*For any* Key_Builder function, any one of its arguments, and any replacement value that contains `/`, `..`, whitespace or a control character, or fails the argument's ID pattern, the call throws `KeyBuilderError` whose `argument` is that parameter's name. This includes `projectDeletionRecordKey` and `projectItemsPartitionValue`.
 
-**Validates: Requirements 22.4**
+**Validates: Requirements 22.4, 26.16**
 
 ### Property 27: Key_Builder parity (parity)
 
-*For any* case in `ts/keys.jsonl.gz` (at least 200, covering every builder including the zone set, demand build and demand artifact builders), the Python function of the same name returns the identical key.
+*For any* case in `ts/keys.jsonl.gz` (at least 200, covering every builder including the zone set, demand build, demand artifact and Requirement 26 DynamoDB key builders), the Python function of the same name returns the identical key.
 
-**Validates: Requirements 22.5, 24.44**
+**Validates: Requirements 22.5, 24.44, 26.16**
 
 ### Property 28: `parseKey` inverts every builder
 
-*For any* Key_Builder function and any valid arguments, `parseKey(build(args))` returns `{ kind: <that builder>, args }`.
+*For any* S3 Key_Builder function and any valid arguments, `parseKey(build(args))` returns `{ kind: <that builder>, args }`. The DynamoDB key functions of Requirement 26 are outside `parseKey` (DC-19).
 
 **Validates: Requirements 22.6, 24.44**
 
@@ -1082,6 +1232,141 @@ The same statement as Property 37, for `parse_contract`, with Hypothesis drawing
 
 **Validates: Requirements 24.57**
 
+### Property 39: Better direction and outcome follow the metric and the delta sign
+
+*For any* D-02 metric, any `betterDirection` value, any `outcome` value and any `delta` drawn from a mix of 0, `-0`, ±`Number.MIN_VALUE`, values just inside the RF-06 tolerance and ordinary values (with `baseline`, `candidate` and `deltaPercent` drawn consistent with RF-06), a delta entry is accepted exactly when `betterDirection` equals `BETTER_DIRECTION[metric]` and `outcome` equals the reference classification: `UNCHANGED` for `delta` = 0, `IMPROVED` for `delta` < 0 with `LOWER` or `delta` > 0 with `HIGHER`, `REGRESSED` otherwise. A rejection names `/deltas/{k}/betterDirection` or `/deltas/{k}/outcome`.
+
+Targets RF-32 and `BETTER_DIRECTION`.
+
+**Validates: Requirements 13.7, 13.8, 13.9**
+
+### Property 40: Comparison provenance, disclosures and demand totals are coupled to the run lists
+
+*For any* generated `ComparisonResult` with independently drawn `comparisonKind`, `comparable`, `baselineRunId`, `comparisonRunIds`, provenance role and run ID assignments, disclosure run IDs and a present or absent `demandTotals` with drawn run IDs, `parseContract` accepts it exactly when all of these hold, for both values of `comparable`:
+
+- every `disclosures[].runId` ∈ `comparisonRunIds`
+- `provenance` holds exactly one `BASELINE` entry, whose `runId` is `baselineRunId`, and exactly one `CANDIDATE` entry per `comparisonRunIds` member, and nothing else
+- `demandTotals` is present exactly when `comparisonKind` is `DEMAND`, and when present holds exactly one entry per `provenance` run
+
+The other fields are drawn valid, so the reference predicate in the test is the only source of truth. A rejection names the path that RF-29, RF-30 or RF-31 assigns.
+
+**Validates: Requirements 5.10, 5.13, 5.15**
+
+### Property 41: The synthetic-demand limitation is matched by prefix
+
+*For any* list of 1 to `MAX_LIMITATIONS` generated limitation strings within `MAX_TEXT_ITEM_LENGTH`, some of which may be `SYNTHETIC_DEMAND_LIMITATION` followed by a generated suffix, and some of which may contain the constant somewhere other than at the start, an otherwise valid `EvaluationReport` is accepted exactly when at least one entry starts with `SYNTHETIC_DEMAND_LIMITATION`. A rejection names `/limitations`.
+
+Targets RF-13.
+
+**Validates: Requirements 15.4**
+
+### Property 42: Operation target keys identify the target and nothing else
+
+*For any* two valid operations a and b, `operationTargetKey(a) === operationTargetKey(b)` exactly when both are direction operations on the same `edgeId`, both are `SET_SIGNAL_PHASE` on the same (`junctionId`, `phaseId`), or both are transit operations on the same `routeId`. *For any* operation, the key splits on U+0000 into the group name (`edge`, `signal` or `route`) followed by the target IDs in the order of 25.1.
+
+The generator draws IDs from a small pool so that equal targets occur often, and draws `opId`, `direction`, durations and stops independently, so the test shows that those fields never affect the key.
+
+**Validates: Requirements 25.1**
+
+### Property 43: Merging a candidate keeps every candidate operation and replaces only shared targets (TypeScript)
+
+*For any* valid source operation list and valid candidate operation list (each passing RF-01 and RF-02 on its own, with targets drawn from a shared pool), `mergeCandidateOperations(source, candidate)`:
+
+- equals the reference result: the source operations whose `operationTargetKey` is absent from the candidate keys, in source order, followed by every candidate operation in candidate order
+- contains each operation by reference, unchanged, including its `opId`
+- has pairwise distinct `operationTargetKey` values
+- contains a source operation exactly when its key is absent from the candidate keys
+
+**Validates: Requirements 25.3, 25.4, 25.6**
+
+### Property 44: Merging a candidate keeps every candidate operation and replaces only shared targets (Python)
+
+*For any* source and candidate operation lists drawn by Hypothesis under the same rules as Property 43, `merge_candidate_operations` returns a list that contains every candidate operation, has pairwise distinct `operation_target_key` values, contains a source operation exactly when its key is absent from the candidate keys, and holds the same model instances that were passed in.
+
+**Validates: Requirements 25.4, 25.6**
+
+### Property 45: Merging is idempotent and an empty candidate changes nothing
+
+*For any* valid source and candidate operation lists, `mergeCandidateOperations(mergeCandidateOperations(s, c), c)` equals `mergeCandidateOperations(s, c)`, and `mergeCandidateOperations(s, [])` equals `s` element by element.
+
+**Validates: Requirements 25.7**
+
+### Property 46: Target key and merge parity (parity)
+
+*For any* case in `ts/operation-merge.jsonl.gz` (at least 200), Python `operation_target_key` returns the recorded key for every source and candidate operation, and `[to_wire(op) for op in merge_candidate_operations(source, candidate)]` equals the recorded `merged` list.
+
+**Validates: Requirements 25.8**
+
+### Property 47: Deletion key values are distinct and strip back to the project ID (TypeScript)
+
+*For any* two distinct valid `projectId` values a and b, drawn so that about half the pairs have a as a string prefix of b (for example `prj-a` and `prj-ab`), `projectItemsPartitionValue({ projectId: a })` differs from the value for b, and `projectDeletionRecordKey({ projectId: a }).PK` differs from the value for b. *For any* valid `projectId` p, removing `PROJECT_ITEMS_PK_PREFIX` from `projectItemsPartitionValue({ projectId: p })` returns p, removing `PROJECT_DELETION_PK_PREFIX` from `projectDeletionRecordKey({ projectId: p }).PK` returns p, and its `SK` is `META`.
+
+**Validates: Requirements 26.14, 26.15, 26.17**
+
+### Property 48: Deletion key values are distinct and strip back to the project ID (Python)
+
+The same statement as Property 47, for `project_deletion_record_key` and `project_items_partition_value`, with Hypothesis drawing the `projectId` pairs under the same prefix rule.
+
+**Validates: Requirements 26.14, 26.15, 26.17**
+
+### Property 49: Deletion record acceptance follows the status coupling (TypeScript)
+
+*For any* `ProjectDeletionRecord` candidate built from:
+
+- a `status` drawn from all three values
+- each of `finishedAt`, `deletedObjectCount`, `deletedItemCount`, `failure` and `expiresAt` independently present or absent
+- a `finishedAt` drawn before, equal to or after `startedAt`, mixing second and millisecond precision so that text order and time order differ
+- an `expiresAt` drawn as the RF-34 value, that value ±1, or the value computed with milliseconds rounded up
+- every other field valid, with `failure.retryable` equal to the table
+
+`parseContract` accepts the candidate exactly when a reference predicate of 26.7 to 26.11, written in the test without calling the package's helpers, holds. When it rejects, the path set equals the reference paths: `/finishedAt` for 26.7 or 26.10, the first offending field in the order `deletedObjectCount`, `deletedItemCount`, `expiresAt` for 26.8, `/failure` for 26.9 and `/expiresAt` for 26.11.
+
+Targets RF-33, RF-34 and `utcTimestampToEpochMillis`.
+
+**Validates: Requirements 26.7, 26.8, 26.9, 26.10, 26.11, 26.18**
+
+### Property 50: Deletion record acceptance follows the status coupling (Python)
+
+The same statement as Property 49, for `parse_contract`, with a Hypothesis strategy drawing the same candidate space and an independent Python reference predicate.
+
+**Validates: Requirements 26.7, 26.8, 26.9, 26.10, 26.11, 26.18**
+
+### Property 51: Deletion record decisions match, TS-written (parity)
+
+*For any* case in `ts/project-deletion-candidates.jsonl.gz` (200 candidates written by the Property 49 generator), Python `parse_contract('ProjectDeletionRecord', candidate)` returns the recorded `accepted` value, and on rejection the recorded top-level `code` and the same set of `fieldErrors[].path` values.
+
+**Validates: Requirements 26.19**
+
+### Property 52: Deletion record decisions match, Python-written (parity)
+
+*For any* case in `py/project-deletion-candidates.jsonl.gz` (200 candidates written by the Property 50 strategy), TS `parseContract('ProjectDeletionRecord', candidate)` returns the recorded `accepted` value, and on rejection the recorded top-level `code` and the same set of `fieldErrors[].path` values.
+
+**Validates: Requirements 26.19**
+
+### Property 53: A deleted record relabelled to another status is rejected (TypeScript)
+
+*For any* valid `ProjectDeletionRecord` with `status` `DELETED` and any replacement status in {`DELETING`, `FAILED`}, changing only `status` makes `parseContract` reject the document. With `DELETING` the paths include `/finishedAt` and `/deletedObjectCount`. With `FAILED` they include `/deletedObjectCount` and `/failure`.
+
+**Validates: Requirements 26.21**
+
+### Property 54: A deleted record relabelled to another status is rejected (Python)
+
+The same statement as Property 53, for `parse_contract`, with Hypothesis drawing the `DELETED` record and the replacement status.
+
+**Validates: Requirements 26.21**
+
+### Property 55: Deletion records and report lists round-trip (TypeScript)
+
+*For any* valid `ProjectDeletionRecord` of any `status`, and any valid `EvaluationReportList` with 0 to `MAX_EVALUATION_REPORTS_PAGE` items (with `goal` drawn as `null` or a `PLANNING_GOALS` value and both locales), `canonicalJson(parseContract(name, x).value)` equals `canonicalJson(x)`.
+
+**Validates: Requirements 26.20, 27.7**
+
+### Property 56: Deletion records and report lists round-trip (Python)
+
+*For any* valid `ProjectDeletionRecord` and any valid `EvaluationReportList` drawn by Hypothesis under the rules of Property 55, `canonical_json(to_wire(parse_contract(name, x).value))` equals `canonical_json(x)`.
+
+**Validates: Requirements 26.20, 27.7**
+
 ## Error Handling
 
 ### Runtime errors raised by the package
@@ -1092,6 +1377,9 @@ The same statement as Property 37, for `parse_contract`, with Hypothesis drawing
 | Unsupported `schemaVersion` | `code: UNSUPPORTED_SCHEMA_VERSION` with one field error at `/schemaVersion` | same | Readers deploy before writers (R-05). |
 | Bad Key_Builder argument | throws `KeyBuilderError` with `code: 'VALIDATION_ERROR'` and `argument` | raises `KeyBuilderError(ValueError)` with `.argument` | Argument values never appear in the message, which is "invalid <argument>". |
 | Bad fingerprint input | throws `ContractValidationError` carrying `issues` | raises `ContractValidationError` | The function never hashes an unvalidated object. |
+| Merged operations break the patch set rules (25.5) | `mergeCandidateOperations` returns the list; `parseContract('PatchSet', …)` on the built patch set returns `TOO_MANY_ITEMS` at `/operations` or `DUPLICATE` at `/operations/{j}/opId` | same with `merge_candidate_operations` and `parse_contract` | The merge never validates or throws on valid operations. The approval endpoint must parse the built patch set before saving it. |
+| `operationTargetKey` receives an operation of unknown `type` | throws `TypeError("unknown operation type")` | raises `ValueError("unknown operation type")` | Unreachable for parsed documents. The operation is not included in the message. |
+| `projectDeletionExpiresAt` or `utcTimestampToEpochMillis` receives a malformed timestamp | throws `ContractValidationError` carrying `issues` | raises `ContractValidationError` | The timestamp is not included in the message. RF-34 never reaches this path, because it runs after the base shape passes. |
 | Unmapped native issue (a Zod issue code or Pydantic error type the adapter does not know) | mapped to `INVARIANT_VIOLATED` at the issue's path | same | A unit test lists every native code the pinned versions can emit and fails if the adapter maps any of them to the fallback by accident. |
 
 Field error messages come from a fixed template per field code. They never contain the rejected input, because the input can be an email, a prompt fragment or an internal identifier. The only variable parts are the JSON Pointer and, for duplicates, the colliding ID, which is already in the path's document. This follows the "no internal details leaked" invariant in `tech.md`. The package writes no logs.
@@ -1112,6 +1400,9 @@ Field error messages come from a fixed template per field code. They never conta
 - `CONFLICTING_OPERATIONS` (400) is the top-level code whenever RF-02 fails. Every other schema failure is `VALIDATION_ERROR`, except a version failure, which is `UNSUPPORTED_SCHEMA_VERSION`.
 - `UNKNOWN_REFERENCE` and `NETWORK_REVISION_MISMATCH` come from `checkPatchSetReferences`, which handlers call after `parseContract` succeeds. `PATCH_SET_MISMATCH` comes from `checkVersionMatchesPatchSet`.
 - `NOT_FOUND` versus `FORBIDDEN` comes from `AUTHZ_REASON_ERROR_CODE[reason]`. Handlers must not choose the code themselves.
+- `checkReportAgainstComparison` returns `/comparisonKind` for a report whose kind differs from its comparison (15.8). The evaluation product agent treats that as a rejected report, as it does for the other mismatches.
+- `PROJECT_HAS_ACTIVE_RUNS` (409) is returned by the `geospatial-persistence` deletion handler, not by any check in this package. `PROJECT_DELETION_FAILED` (503, retryable) is the `failure.code` the deletion worker writes into a `FAILED` `ProjectDeletionRecord`; RF-15 rejects that record if `retryable` is not `true`.
+- A `ProjectDeletionRecord` that breaks RF-33 or RF-34 is a `VALIDATION_ERROR`. The API validates the record before returning it (`geospatial-persistence` Requirement 29 criterion 2), so a writer bug surfaces as a 500 at the API, not as a malformed response.
 
 ## Testing Strategy
 
@@ -1120,7 +1411,7 @@ Field error messages come from a fixed template per field code. They never conta
 `packages/contracts` is pure logic, so PBT applies throughout (`testing.md`). Tests come in five layers:
 
 1. **Fixture-driven tests**, run in both languages from the same files. These cover every valid fixture, every invalid fixture with its expected code and paths, every generated bound fixture, the demand draft fixtures (schema layer) and the fingerprint known values. Each test is parameterized over a directory listing, so adding a fixture adds a test case without code changes.
-2. **Property tests**: Properties 1 to 38, as listed above.
+2. **Property tests**: Properties 1 to 56, as listed above.
 3. **Schema-walk tests** over the generated JSON Schema:
    - draft 2020-12 is declared and every object node has `additionalProperties: false` (1.2, 16.3)
    - every string has `maxLength` and every array has `maxItems` (20.3)
@@ -1141,6 +1432,18 @@ Field error messages come from a fixed template per field code. They never conta
    - `docs/CONTRACT_EXAMPLES.md` blocks equal their fixtures (17.7, 19.8)
    - the access and authz modules import no I/O module: no `node:fs`, `process.env` or `Date` in TS, and no `os`, `time` or `datetime.now` in Python (23.16)
    - `CHANGELOG.md` has an entry for every current schema version (18.7)
+   - the error code table rows for 6.8 equal the values in that criterion, and `BETTER_DIRECTION`, `COMPARISON_KINDS` and `PLANNING_LOCALES` equal their stated values (6.8, 5.8, 13.7, 14.7)
+   - `CreatePlanningRequest` without `scenarioId` fails at `/scenarioId`, and one fixture each for `projectId`, `createdBy`, `role`, `status` and `requestId` fails as an undeclared property (14.8, 14.9)
+   - `ProjectMemberView` accepts `null` for each of `email`, `displayName` and `role`, and rejects an omitted key; `ProjectMembership` rejects `role`, `email` and `displayName` (23.31, 23.33)
+   - a merge whose result has 201 operations, and a merge where a source and a candidate operation share an `opId` on different targets, both fail `PatchSet` parsing (25.5)
+   - `operation-target.ts` and `operation_target.py` import no I/O, clock or environment module (25.4)
+   - the error code table rows for 6.10 equal the values in that criterion, and `ERROR_CODES` contains both codes of 6.9
+   - `PROJECT_DELETION_RECORD_RETENTION_SECONDS` is 2,592,000 and `MAX_EVALUATION_REPORTS_PAGE` is 50 (20.8)
+   - `isProjectDeleting` returns false for an absent `deleting`, and a parsed `Project` without `deleting` serializes without it (26.12, DC-18)
+   - `projectDeletionRecordKey` and `projectItemsPartitionValue` return the values in `fixtures/keys/project-deletion-keys.json` in both languages (26.14, 26.15)
+   - `projectDeletionExpiresAt` on `deleted.json`'s `finishedAt` equals its `expiresAt`, and on `1970-01-01T00:00:00.999Z` returns exactly the retention constant (26.11)
+   - a maximum-size `ProjectDeletionRecord` is ≤ `MAX_METADATA_ITEM_BYTES` (1.9 applied to the new stored item)
+   - `project-deletion.ts`, `time.ts` and the Python helpers import no clock or environment module (DC-17)
 5. **Coverage tests**:
    - every name in `CONTRACTS` has at least one valid fixture, as does every `RunEvent` member and every operation type (17.1)
    - every RF ID appears in at least one `.expected.json` through a `refinements: ["RF-nn"]` tag (16.5)
@@ -1148,8 +1451,10 @@ Field error messages come from a fixed template per field code. They never conta
    - every constant used as a bound has a generated bound fixture (20.5)
    - the demand draft cases of 24.50 exist (24.50)
    - every constant in TS is in `py/constants.json` with an equal value (20.4, 23.7, 24.48)
+   - every Contract, constant and helper of the 2026-10-31 amendment has at least one valid fixture, and every rejection criterion among 5.8–5.15, 13.7–13.9, 14.7–14.9, 15.7, 15.8, 23.30–23.33 and 25 has at least one invalid fixture tagged with its criterion (17.8)
+   - every Contract, constant and key function of 6.9, 6.10, 20.8, Requirement 26 and Requirement 27 has at least one valid fixture, `valid/project-deletion-record/` holds one fixture per `status`, and every rejection criterion among them has at least one invalid fixture tagged with its criterion and RF ID (17.9)
 
-`testing.md` asks for three tests per requirement: a happy path, an invalid input with its documented code, and a fixture-based boundary test. The fixture layer gives all three for each contract requirement. For the pure functions (Requirements 3, 21, 22 and 23), the three are explicit unit tests next to the properties.
+`testing.md` asks for three tests per requirement: a happy path, an invalid input with its documented code, and a fixture-based boundary test. The fixture layer gives all three for each contract requirement. For the pure functions (Requirements 3, 21, 22, 23 and 25), the three are explicit unit tests next to the properties.
 
 ### Property test configuration
 
@@ -1158,7 +1463,7 @@ Field error messages come from a fixed template per field code. They never conta
 - The parity corpora (at least 200 documents per contract) are generated by `tools/` scripts with their own fixed seeds and committed. They are not per-test budgets, so WS-PBT does not apply to them, and the property tests that read them iterate the whole corpus.
 - Exhaustive properties (29 to 33) loop over the full domain in one test. They need no generator.
 - Tagging: each TS test sits in `describe('Feature: data-contracts')` and is titled `Property N: <title> (Validates: Requirements X.Y, …)`. Each Python test's docstring starts `Feature: data-contracts, Property N: <title>` and contains `Validates: Requirements X.Y`.
-- Each property is implemented by exactly one property-based test, in the language named in its title. Properties 3, 5, 10, 12, 24, 27, 31, 36 and 38 run in Python. All others run in TypeScript.
+- Each property is implemented by exactly one property-based test, in the language named in its title. Properties 2, 3, 5, 10, 12, 24, 27, 31, 36, 38, 44, 46, 48, 50, 51, 54 and 56 run in Python. All others run in TypeScript.
 - A shrunk counterexample becomes a committed fixture once fixed (`testing.md`).
 
 ### Negative checks (run once in a scratch worktree, recorded in the PR)
@@ -1172,6 +1477,10 @@ Field error messages come from a fixed template per field code. They never conta
 | 1.3 | Remove `.strict()` (use `z.object`) from one nested schema | `pnpm --filter @simtj/contracts test` | Property 1 and schema walk fail |
 | 16.5 | Comment out one Python refinement (for example RF-06) | `uv run pytest packages/contracts/python` | its invalid fixtures fail |
 | 23.6 | Flip one matrix cell | both test commands | Properties 29, 31 and 32 or 33 fail, and the matrix example fails |
+| 25.3 | Make `mergeCandidateOperations` keep a source operation whose key a candidate shares | `pnpm --filter @simtj/contracts test` | Properties 43 and 45 fail |
+| 13.9 | Change RF-32 in `refinements.py` to treat \|delta\| < 1e-9 as unchanged | `uv run pytest packages/contracts/python` | the outcome invalid fixtures at ±`Number.MIN_VALUE` fail |
+| 26.11 | Make `project_deletion_expires_at` in `helpers.py` round milliseconds up | `uv run pytest packages/contracts/python` | Properties 50 and 51 and the `expires-at-millis-rounded-up` fixture fail |
+| 26.10 | Make RF-34 compare `finishedAt` and `startedAt` as strings in Zod | `pnpm --filter @simtj/contracts test` | Property 49 fails on a mixed-precision pair |
 
 ### G1 evidence
 
@@ -1186,40 +1495,45 @@ The PR records:
 
 Numbers are recorded as observed.
 
-## Resolution of open assumptions A-18 to A-24
+## Resolution of open assumptions A-18 to A-26
 
 | Assumption | Resolution in this design |
 |---|---|
-| A-18 Builder failure codes | Added (DC-2) with HTTP and retryability in the error code table. `DEMAND_PERSIST_FAILED` is retryable per `synthetic-demand` 7.5, and `DEMAND_BUILD_TIMEOUT` is retryable. Needs a one-line amendment to Requirement 6.2 and confirmation from `geo-agent`. |
+| A-18 Builder failure codes | **Resolved by the amendment.** Requirement 6 criteria 2 and 8 list the codes with the statuses and retryability of the error code table (DC-2): `DEMAND_BUILD_TIMEOUT` and `DEMAND_PERSIST_FAILED` retryable, the other six not. The HTTP statuses still need confirmation from `geo-agent` (A-25). |
 | A-19 Provisional bounds | Kept at the requirement values and marked † in Contract_Constants. `maxDemandTrips` and `maxDemandWindowSeconds` still apply on top as Limits_Parameters. Measurement on Zona Río goes through a contract-change PR. |
 | A-20 `bus` code | Implemented as field code `OD_BUS_NOT_ALLOWED` under top-level `VALIDATION_ERROR` through `FIELD_CODE_RULES`. The Demand_Builder may raise top-level `OD_BUS_NOT_ALLOWED`, which is in the enum. |
 | A-21 `provenance.inputFingerprint` | Kept, in the `sha256:` form. `synthetic-demand` computes it as its Input_Fingerprint and should use this package's `canonicalJson` (JCS), so the value is reproducible in TS. |
 | A-22 Retryability | Kept as specified: `NETWORK_NOT_READY` 409 retryable; `ZONE_SET_NOT_READY` 409 not retryable; `ZONE_SET_CHECKSUM_MISMATCH` 500 not retryable. |
 | A-23 Duplicate OD_Key path | Adopted: `/odMatrix/{index}` of the second entry (RF-19). `synthetic-demand` changes its path from `/odMatrix`. |
 | A-24 Open `vehicleType` | Implemented: pattern-bounded string, `RENDERED_VEHICLE_TYPES` constant, Property 6. |
+| A-25 Post-design amendment pass | Implemented in place: error codes (rows 37–41), `MAX_TELEMETRY_VEHICLES` 200 (DC-3), the `ComparisonResult` extensions (RF-29 to RF-32, Properties 39 and 40), `EvaluationReport.comparisonKind` and `numericDeltasSource` (DC-14, Properties 22 and 41), the member view contracts, `CreatePlanningRequest`, the signal cycle constants and Requirement 25 (Properties 42 to 46). `CreateComparisonRequest`, `ComparisonListResponse` and the planning status contracts stay outside this pass, as A-25 says. |
+| A-26 G4 and G6 contract gaps | Implemented in place: error code rows 42 and 43, the 20.8 constants, `ProjectDeletionRecord` with RF-33 and RF-34 (DC-17, DC-20), `Project.deleting` without a schema default (DC-18), the DynamoDB key functions in `storage/keys.ts` (DC-19), `EvaluationReportSummary` and `EvaluationReportList` with RF-35, and Properties 47 to 56. `maxProjectDeletionSeconds` stays an `infrastructure-security` Limits_Parameter, with no constant here. |
 
 ## Cross-spec gaps found
 
-Contract requests from dependent specs that the approved requirements do not cover. This PR does not add them. Each needs its own serialized contract-change PR, or a requirements amendment to this spec before implementation.
+Contract requests from dependent specs that the approved requirements do not cover. This PR does not add them. Each needs its own serialized contract-change PR, or a requirements amendment to this spec before implementation. Rows marked **Resolved (2026-10-31)** were covered by the amendment pass and are kept for traceability.
 
 | Requesting spec | Gap |
 |---|---|
 | `geospatial-persistence` A-30 | Assumes zone sets under `areas/{areaId}/zones/…`. This spec (24.42) uses `zone-sets/`. `geo-agent` adopts `zone-sets/`. |
 | `geospatial-persistence` A-06 | Field codes `OUTSIDE_FIXTURE_BOUNDARY` and `AREA_TOO_LARGE` are not in `FIELD_ERROR_CODES` (24.47). |
-| `geospatial-persistence` A-21 | Top-level code `ROLE_CONFLICT` (409) is not in the enum. |
+| `geospatial-persistence` A-21 | **Resolved (2026-10-31):** `ROLE_CONFLICT` (409, not retryable) is in 6.2 and 6.8. |
+| `geospatial-persistence` G6 (project deletion) | **Resolved by Requirement 26** (with 6.9, 6.10 and 20.8): `PROJECT_HAS_ACTIVE_RUNS` (409, not retryable) and `PROJECT_DELETION_FAILED` (503, retryable) are in the enum and the table, `ProjectDeletionRecord` carries the deletion status and the numeric 30-day `expiresAt`, `Project` has `deleting`, and the Key_Builder returns `PROJECTDELETION#<projectId>` / `META` and `PROJECTITEMS#<projectId>`. The GSI name and attribute name stay with `infrastructure-security`, and `maxProjectDeletionSeconds` is a Limits_Parameter there (A-26). |
+| `geospatial-persistence` G8 (`transitRoutes`) | `roads.geojson` has no contract in this package, so the `transitRoutes` foreign member (`{ routeId, name?, stopIds, headwayMinutes }`) is defined by `geospatial-persistence`. If `simulation-lifecycle` and `2d-editor` should share one validator for it, it needs a contract here. |
+| `ai-planning-agent`, `ai-evaluation-agent` G7 | Recorded_Model ID normalization is internal to the product agents and touches no contract. No change here. |
 | `geospatial-persistence` A-31 | Fixture boundary response contract, `Area_Method` value. |
 | `geospatial-persistence` A-16 | Pre token trigger ownership: this spec's out-of-scope text names `infrastructure-security`, while geo puts the handler in `services/api`. Text alignment only. |
-| `simulation-lifecycle` | `Idempotency-Key` is 8 to 128 characters there and 16 to 128 here (19.5). One side must change. |
+| `simulation-lifecycle` | **Resolved (2026-10-31):** `Idempotency-Key` is 16 to 128 characters in both specs (SL-3). |
 | `simulation-lifecycle` A-03, A-13 | `CreateRunRequest.telemetry`; `DEFAULT_RUN_SEED`, `DEFAULT_RUN_DURATION_SECONDS`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`; `ResultManifest.routability` (with `byVehicleClass`), teleport and vehicle counts, stage timings, `measurements`; `TRANSIT_BUS_LENGTH_METERS` (12.0). |
-| `realtime-mqtt` A-01, A-03 | `buildRunTopics` in TS and Python; codes `EVENT_INVALID`, `PUBLISH_FAILED`, `EVENT_SEQUENCE_STALE`, `TOPIC_ID_INVALID`. |
-| `2d-editor` A-05 | `MIN_SIGNAL_CYCLE_SECONDS` and `MAX_SIGNAL_CYCLE_SECONDS`; editor issue codes. |
-| `scenario-comparison` A-01, A-09, A-13 | Delta and result extras: `disclosures`, `limitations`, `provenance`, `comparisonKind`, `demandTotals`; `CreateComparisonRequest`; `ComparisonListResponse`; `MAX_LINEAGE_DEPTH`; better-direction map; `COMPARISON_ALGORITHM_VERSION`; Demand_Comparability_Fields; `DEMAND_REVISION_NOT_DIFFERENT`. A required `comparisonKind` is a MAJOR-level addition and should land before 1.0.0 ships, if at all. |
-| `ai-planning-agent` A-06, A-09, A-14 | Proposal `risks`, `expectedDirection`, `locale`; request contract and status enum; `MAX_PLANNING_NOTE_LENGTH`; `AI_OUTPUT_INVALID`; banned-wording fixture. |
-| `ai-evaluation-agent` A-02 | Report additions (`numericDeltasRef`, `goal`, `locale`, `scenarioVersionIds`, `comparabilityNotes`, `caveats`, `recommendation`, `modelId`, `promptVersion`, `toolSetVersion`, finding `outcome`), request contract, status enum, `evaluationReportKey`. |
+| `realtime-mqtt` A-01, A-03 | `buildRunTopics` in TS and Python is still open. **Resolved (2026-10-31):** `EVENT_INVALID`, `PUBLISH_FAILED`, `EVENT_SEQUENCE_STALE` and `TOPIC_ID_INVALID` are in 6.2 and 6.8, and `MAX_TELEMETRY_VEHICLES` is 200. |
+| `2d-editor` A-05 | Editor issue codes are still open. **Resolved (2026-10-31):** `MIN_SIGNAL_CYCLE_SECONDS` and `MAX_SIGNAL_CYCLE_SECONDS` (20.6). `2d-editor` imports `operationTargetKey` instead of its local type-prefixed key (Requirement 25). |
+| `scenario-comparison` A-01, A-09, A-13 | **Resolved (2026-10-31):** `comparisonKind`, `disclosures`, `limitations`, `provenance`, `demandTotals`, `betterDirection`, `outcome` and the better-direction map. Still open: `CreateComparisonRequest`, `ComparisonListResponse`, `MAX_LINEAGE_DEPTH`, `COMPARISON_ALGORITHM_VERSION`, Demand_Comparability_Fields and `DEMAND_REVISION_NOT_DIFFERENT`. The contract does not tie `comparisonKind` to which Comparability_Fields may differ, so a `DEMAND` comparison relies on the comparison service not listing `demandRevisionId` as a mismatch until Demand_Comparability_Fields exist. |
+| `ai-planning-agent` A-06, A-09, A-14 | **Resolved (2026-10-31):** `CreatePlanningRequest` with `scenarioId` and `locale`, and `MAX_PLANNING_NOTE_LENGTH`. Still open: proposal `risks`, `expectedDirection`, `locale`; the status enum; `AI_OUTPUT_INVALID`; the banned-wording fixture. |
+| `ai-evaluation-agent` A-02 | **Resolved (2026-10-31):** `comparisonKind`, and `numericDeltasSource` kept. Still open: `numericDeltasRef`, `goal`, `locale`, `scenarioVersionIds`, `comparabilityNotes`, `caveats`, `recommendation`, `modelId`, `promptVersion`, `toolSetVersion`, finding `outcome`, the request contract, the status enum and `evaluationReportKey`. The G4 list route (`?comparisonId=`) is **resolved by Requirement 27** (`EvaluationReportSummary`, `EvaluationReportList`, `MAX_EVALUATION_REPORTS_PAGE`). The `ai-evaluation-agent` design proposes an `evreq-` request ID prefix, while 27.2 fixes `requestId` to the `req-` pattern, so that spec adopts `req-` or requests a contract change. |
 | `infrastructure-security` A-09, A-40 | `PRECOMPUTED` label; Runtime_Config schema owner. |
 | Requirements text | A-16 says D-14 is not in the `docs/AIDLC_SPEC_MAP.md` register, and A-17 says `docs/ACCESS_CONTROL.md` still shows `demand.build`. Both docs are already updated, so those notes are stale. |
 
-Most of the additions above are optional fields or new enum members. Under Requirement 18, adding them after 1.0.0 ships costs only a MINOR bump. Required fields, such as a required `comparisonKind`, are cheaper to add before the first release.
+Most of the open additions above are optional fields or new enum members. Under Requirement 18, adding them after 1.0.0 ships costs only a MINOR bump. Required fields are cheaper to add before the first release, which is why the amendment made `comparisonKind` required now.
 
 ## Risks and Mitigations
 
@@ -1238,3 +1552,6 @@ Most of the additions above are optional fields or new enum members. Under Requi
 | R-11 | Python callers bypass `load_json` and use `json.loads` or `model_validate_json`, so integral floats behave differently | Only `parse_contract` is documented. `model_validate_json` on public models is overridden to route through `load_json`. A ruff `banned-api` rule forbids `json.loads` in `simtj_contracts` outside `validation.py`. |
 | R-12 | Zod parsing of a 200,000-frame trajectory chunk is slow in the browser | Measure (G1 evidence). If it is too slow, `3d-playback` validates the header and samples frames. That needs its own decision, because it weakens 12.3 and 12.4 at the client. |
 | R-13 | The provisional `SERVICE_REGION_BBOX_WGS84` clips a real Tijuana location | Verify against the INEGI municipal boundary at implementation. Loosening is a MINOR change. |
+| R-14 | A merged patch set is saved without being re-parsed, so an `opId` collision between source and candidate operations reaches S3 | `mergeCandidateOperations` documents that it does not validate, the 25.5 example tests show the collision is rejected by `PatchSet` parsing, and `geospatial-persistence` Requirement 23 runs `validatePatchSet` on the merged set before writing. |
+| R-15 | `ComparisonResult` grew from 11 to 16 top-level fields, and `provenance` carries up to 5 S3 keys, which raises the document size | The document lives in S3 (`comparisonResultKey`), not DynamoDB, so the 32 KB metadata limit (1.9) does not apply. A maximum-size example is still built in the size tests and its byte count recorded. |
+| R-16 | The deletion worker computes `expiresAt` its own way (for example `Date.now()` or rounding milliseconds up), so the stored record fails RF-34 and the deletion status cannot be returned | The worker calls the exported `projectDeletionExpiresAt(finishedAt)`, which RF-34 itself uses. The `expires-at-*` fixtures and Properties 49 to 52 pin the arithmetic in both languages. |

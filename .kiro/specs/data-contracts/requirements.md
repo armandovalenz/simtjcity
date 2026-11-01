@@ -41,7 +41,12 @@
 - **Reference_Checker**: The pure function `checkPatchSetReferences(patchSet, networkIdIndex)` in TS and Python that resolves operation targets against a network revision.
 - **Network_Id_Index**: A Contract listing the edge, junction, traffic-signal and transit stop IDs that exist in one network revision.
 - **Fingerprint_Function**: The pure function `computeRunFingerprint(inputs)` in TS and Python that produces a `runFingerprint`.
-- **Key_Builder**: The set of pure functions in TS and Python that return S3 object keys for the layout in `docs/DATA_MODEL.md`.
+- **Key_Builder**: The set of pure functions in TS and Python that return S3 object keys for the layout in `docs/DATA_MODEL.md`, plus the DynamoDB key values of Requirement 26.
+- **Project_Deletion_Record**: The `ProjectDeletionRecord` Contract describing one Admin project deletion, stored as a Projects_Table item outside the project's own partition and returned by `DELETE /projects/{projectId}` and `GET /projects/{projectId}/deletion` (`geospatial-persistence` Requirement 29, G6).
+- **Project_Items_Partition_Value**: The string `PROJECTITEMS#<projectId>` that every project-owned DynamoDB item carries as the partition key value of the project-scoped GSI, so that a project cascade reaches every item with `Query` and no `Scan` (`geospatial-persistence` A-35).
+- **Epoch_Seconds**: A non-negative integer count of seconds since 1970-01-01T00:00:00Z, the number form that DynamoDB TTL requires for the `expiresAt` attribute.
+- **Report_Summary**: The `EvaluationReportSummary` Contract, one item of the `GET /projects/{projectId}/ai/evaluation-requests?comparisonId=` response of `ai-evaluation-agent` Requirement 20 (G4).
+- **Projects_Table**: As defined in `.kiro/specs/infrastructure-security/requirements.md`.
 - **Error_Envelope**: The Contract for every machine-readable error returned by an API or written to a run record.
 - **Comparability_Fields**: The exported constant list of run provenance fields that must match for two runs to be comparable: `networkRevisionId`, `demandRevisionId`, `seed`, `durationSeconds`, `sumoVersion`.
 - **D-02 metric**: One of `meanTravelTimeSeconds`, `meanWaitingTimeSeconds`, `totalDelaySeconds`, `throughputVehicles`, `meanStopCount` (decision D-02 in `docs/AIDLC_SPEC_MAP.md`).
@@ -176,6 +181,8 @@
 6. THE `ErrorEnvelope` `fieldErrors[].path` SHALL use JSON Pointer syntax (RFC 6901), and FOR ALL invalid fixtures in the Fixture_Suite, THE TS and Python validation adapters SHALL produce the same set of `fieldErrors[].path` values.
 7. THE Contracts_Package SHALL require a `correlationId` field on `Run`, `ResultManifest`, every `RunEvent`, `ComparisonResult`, `PlanningProposal`, `EvaluationReport` and `ErrorEnvelope`, so that one ID can be followed from API to Step Functions to ECS to S3.
 8. THE error code table of criterion 3 SHALL map `ROLE_CONFLICT` to HTTP 409 and `retryable` `false`; `NETWORK_CHECKSUM_MISMATCH`, `NETWORK_PARSE_FAILED` and `DEMAND_TOOL_FAILED` to HTTP 500 and `retryable` `false`; `DEMAND_UNROUTABLE_THRESHOLD` and `DEMAND_EMPTY` to HTTP 422 and `retryable` `false`; `DEMAND_TRIP_CAP_EXCEEDED` to HTTP 400 and `retryable` `false`; `DEMAND_BUILD_TIMEOUT` to HTTP 504 and `retryable` `true`; `DEMAND_PERSIST_FAILED` to HTTP 503 and `retryable` `true`; `EVENT_INVALID` and `TOPIC_ID_INVALID` to HTTP 400 and `retryable` `false`; `PUBLISH_FAILED` to HTTP 503 and `retryable` `true`; and `EVENT_SEQUENCE_STALE` to HTTP 409 and `retryable` `false` (see Assumptions A-18 and A-25).
+9. THE `ErrorEnvelope` `code` enum of criterion 2 SHALL also contain the project deletion codes `PROJECT_HAS_ACTIVE_RUNS` and `PROJECT_DELETION_FAILED` (G6, see Assumptions A-26).
+10. THE error code table of criterion 3 SHALL map `PROJECT_HAS_ACTIVE_RUNS` to HTTP 409 and `retryable` `false`, and `PROJECT_DELETION_FAILED` to HTTP 503 and `retryable` `true`.
 
 ### Requirement 7: Direction and signal operations (REQ-DATA-CONTRACTS-07, P0)
 
@@ -342,6 +349,7 @@
 6. FOR ALL documents in a generated corpus of at least 200 valid instances per Contract, written by the TS test and read by the Python test, THE Pydantic_Models SHALL accept each document and re-serialize it to equal canonical JSON (P1 criterion).
 7. THE Fixture_Suite SHALL include the examples in `docs/CONTRACT_EXAMPLES.md`, as rewritten under Requirement 19, as valid fixtures.
 8. THE Fixture_Suite SHALL contain at least one valid fixture for each Contract, constant and helper added by the 2026-10-31 amendment (Requirement 5 criteria 8 to 15, Requirement 13 criteria 7 to 9, Requirement 14 criteria 7 to 9, Requirement 15 criteria 7 and 8, Requirement 23 criteria 30 to 33 and Requirement 25), and at least one invalid fixture for each rejection criterion among them, under the rules of criteria 2 to 4.
+9. THE Fixture_Suite SHALL contain at least one valid fixture for each Contract, constant and key function added by Requirement 6 criteria 9 and 10, Requirement 20 criterion 8, Requirement 26 and Requirement 27, including one valid `ProjectDeletionRecord` fixture per `status` value, and at least one invalid fixture for each rejection criterion among them, under the rules of criteria 2 to 4.
 
 ### Requirement 18: schemaVersion and compatibility policy (REQ-DATA-CONTRACTS-18, P0)
 
@@ -387,6 +395,7 @@
 5. IF a document exceeds any Contract_Constants bound by one element or one character, THEN THE Zod_Schemas and THE Pydantic_Models SHALL reject the document, verified by one invalid fixture per bound.
 6. THE Contracts_Package SHALL export the Contract_Constants `MIN_SIGNAL_CYCLE_SECONDS` (30) and `MAX_SIGNAL_CYCLE_SECONDS` (300) in TS and Python, as the bounds on the sum of the effective phase durations of one junction that the 2d-editor patch set validator applies to each junction with at least one `SET_SIGNAL_PHASE` operation (the `PatchSet` Contract holds no base phase durations, so the Zod_Schemas do not check the cycle).
 7. THE Contracts_Package SHALL export the Contract_Constants `MAX_DISCLOSURES` (8), `MAX_COMPARISON_LIMITATIONS` (1), `MAX_PLANNING_NOTE_LENGTH` (500) and `MAX_MEMBERS_PAGE` (100) under the rules of criteria 1 to 5.
+8. THE Contracts_Package SHALL export the Contract_Constants `PROJECT_DELETION_RECORD_RETENTION_SECONDS` (2,592,000, which is 30 days) and `MAX_EVALUATION_REPORTS_PAGE` (50) under the rules of criteria 1 to 5.
 
 ### Requirement 21: runFingerprint (REQ-DATA-CONTRACTS-21, P0)
 
@@ -553,6 +562,62 @@ Properties
 7. FOR ALL generated source and candidate operation lists, merging the candidate operations into the result of a first merge SHALL return the result of the first merge (idempotence property), and merging an empty candidate list SHALL return the source operations unchanged.
 8. FOR ALL generated source and candidate operation lists in a corpus of at least 200 cases, THE TS and Python implementations of `operationTargetKey` and `mergeCandidateOperations` SHALL return identical results (parity property).
 
+### Requirement 26: Project deletion record and project-scoped keys (REQ-DATA-CONTRACTS-26, P0)
+
+**User Story:** As a development agent building the Admin project deletion of `geospatial-persistence` Requirement 29 or its infrastructure in `infrastructure-security` Requirement 22, I want one deletion status shape and one set of deletion key functions in both languages, so that the API, the worker, the web shell and `integrated-e2e` read the same status and reach every project item without a `Scan` (G6).
+
+#### Acceptance Criteria
+
+Shape
+
+1. THE Contracts_Package SHALL export, in addition to the Contracts of Requirement 1 criterion 1, the `ProjectDeletionRecord` Contract as a Strict_Object with every nested object a Strict_Object, used both as the stored Project_Deletion_Record and as the response body of `DELETE /projects/{projectId}` and `GET /projects/{projectId}/deletion`.
+2. THE `ProjectDeletionRecord` Contract SHALL contain the required fields `schemaVersion`, `projectId`, `status`, `requestedBy`, `startedAt` and `correlationId`, plus the conditional fields `finishedAt`, `deletedObjectCount`, `deletedItemCount`, `failure` and `expiresAt`.
+3. THE `ProjectDeletionRecord` Contract SHALL restrict `status` to `DELETING`, `DELETED` or `FAILED`, SHALL define `projectId` by the `prj-` regex of Requirement 19 criterion 1, `requestedBy` as a UUID string holding the Cognito `sub` of the requesting Admin, `correlationId` as a UUID string, and `startedAt` and `finishedAt` as timestamps per Requirement 1 criterion 7.
+4. THE `ProjectDeletionRecord` Contract SHALL define `deletedObjectCount` and `deletedItemCount` as non-negative integers.
+5. THE `ProjectDeletionRecord` `failure` object SHALL contain exactly `code`, an `ErrorEnvelope` code of Requirement 6 criterion 2, and `retryable`, equal to the value mapped to `code` in the table of Requirement 6 criterion 3.
+6. THE `ProjectDeletionRecord` Contract SHALL define `expiresAt` as Epoch_Seconds, as an exception to Requirement 1 criterion 7, because `expiresAt` is the DynamoDB TTL attribute of the Projects_Table (see Assumptions A-26).
+
+Status coupling
+
+7. IF a `ProjectDeletionRecord` has `status` `DELETING` and contains `finishedAt`, or has `status` `DELETED` or `FAILED` and lacks `finishedAt`, THEN THE Zod_Schemas and THE Pydantic_Models SHALL reject the document with an error at path `/finishedAt`.
+8. IF a `ProjectDeletionRecord` has `status` `DELETED` and lacks `deletedObjectCount`, `deletedItemCount` or `expiresAt`, or has another `status` and contains any of these fields, THEN THE Zod_Schemas and THE Pydantic_Models SHALL reject the document with an error at the path of the first such field in the order `deletedObjectCount`, `deletedItemCount`, `expiresAt`.
+9. IF a `ProjectDeletionRecord` has `status` `FAILED` and lacks `failure`, or has another `status` and contains `failure`, THEN THE Zod_Schemas and THE Pydantic_Models SHALL reject the document with an error at path `/failure`.
+10. IF a `ProjectDeletionRecord` has a `finishedAt` earlier than `startedAt`, THEN THE Zod_Schemas and THE Pydantic_Models SHALL reject the document with an error at path `/finishedAt`.
+11. IF a `ProjectDeletionRecord` with `status` `DELETED` has an `expiresAt` different from the whole seconds of `finishedAt` since 1970-01-01T00:00:00Z, rounded down, plus `PROJECT_DELETION_RECORD_RETENTION_SECONDS`, THEN THE Zod_Schemas and THE Pydantic_Models SHALL reject the document with an error at path `/expiresAt`.
+
+Project deletion flag
+
+12. THE `Project` Contract SHALL contain an optional boolean `deleting`, which `geospatial-persistence` sets to `true` when a deletion starts, and THE Contracts_Package SHALL treat an absent `deleting` as `false`.
+13. THE request Contract for creating a project of Requirement 1 criterion 8 SHALL contain no `deleting` field, and IF a client supplies `deleting`, THEN THE Zod_Schemas SHALL reject the request as an undeclared property.
+
+Keys
+
+14. THE Key_Builder SHALL provide the function `projectDeletionRecordKey(projectId)` in TS and Python, returning `{ "PK": "PROJECTDELETION#<projectId>", "SK": "META" }`.
+15. THE Key_Builder SHALL provide the function `projectItemsPartitionValue(projectId)` in TS and Python, returning the Project_Items_Partition_Value `PROJECTITEMS#<projectId>`.
+16. THE Key_Builder functions of criteria 14 and 15 SHALL validate `projectId` under Requirement 22 criterion 4 and SHALL be included in the parity property of Requirement 22 criterion 5.
+17. FOR ALL pairs of distinct valid `projectId` values in a generated corpus, including pairs where one `projectId` is a string prefix of the other, THE Key_Builder functions of criteria 14 and 15 SHALL return distinct values, and stripping the prefix `PROJECTITEMS#` or `PROJECTDELETION#` SHALL return the original `projectId` (round-trip property, fast-check and Hypothesis, 100 runs each).
+
+Properties
+
+18. FOR ALL generated `ProjectDeletionRecord` candidates covering every `status` value combined with every presence and absence of `finishedAt`, `deletedObjectCount`, `deletedItemCount`, `failure` and `expiresAt`, THE Zod_Schemas and THE Pydantic_Models SHALL each accept a candidate exactly when a reference predicate of criteria 7 to 11 holds (model-based property, fast-check and Hypothesis, 100 runs each).
+19. FOR ALL generated `ProjectDeletionRecord` candidates of criterion 18, written by fast-check in TS and read in Python, and written by Hypothesis in Python and read in TS, THE Zod_Schemas and THE Pydantic_Models SHALL return the same accept or reject decision and the same `fieldErrors[].path` values (parity property, 100 runs each).
+20. FOR ALL valid `ProjectDeletionRecord` documents, parsing then serializing SHALL produce canonical JSON equal to the input in TS and in Python (round-trip property, fast-check and Hypothesis, 100 runs each).
+21. FOR ALL valid `ProjectDeletionRecord` documents with `status` `DELETED`, changing `status` to `DELETING` or `FAILED` without changing any other field SHALL produce a document that THE Zod_Schemas and THE Pydantic_Models reject (error-condition property, fast-check and Hypothesis, 100 runs each).
+
+### Requirement 27: Evaluation report list (REQ-DATA-CONTRACTS-27, P0)
+
+**User Story:** As a development agent building the evaluation report list route of `ai-evaluation-agent` Requirement 20 or the Report_Panel of `scenario-comparison`, I want one list response shape in both languages, so that the API returns, and the web app reads, only the summary fields of finished reports (G4).
+
+#### Acceptance Criteria
+
+1. THE Contracts_Package SHALL export, in addition to the Contracts of Requirement 1 criterion 1, the Contracts `EvaluationReportSummary` and `EvaluationReportList`, each defined as a Strict_Object.
+2. THE `EvaluationReportSummary` Contract SHALL contain exactly `requestId` (the `req-` regex of Requirement 19 criterion 1), `reportId` (the `rep-` regex of Requirement 19 criterion 1), `goal` (a value of Requirement 14 criterion 2, or `null` for a request sent without a goal), `locale` (`es-MX` or `en-US`) and `createdAt` (a timestamp per Requirement 1 criterion 7).
+3. IF an `EvaluationReportSummary` contains a `createdBy`, `resultS3Key`, `status`, `narrative`, `findings` or any other undeclared property, THEN THE Zod_Schemas and THE Pydantic_Models SHALL reject the document as an undeclared property under Requirement 1 criterion 3.
+4. THE `EvaluationReportList` Contract SHALL contain exactly `items`, holding 0 to `MAX_EVALUATION_REPORTS_PAGE` `EvaluationReportSummary` entries.
+5. IF an `EvaluationReportList` holds more than `MAX_EVALUATION_REPORTS_PAGE` items, THEN THE Zod_Schemas and THE Pydantic_Models SHALL reject the document with an error at path `/items`.
+6. IF two `items` entries of one `EvaluationReportList` share a `requestId`, THEN THE Zod_Schemas and THE Pydantic_Models SHALL reject the document with an error at path `/items/{index}/requestId` of the second entry.
+7. FOR ALL valid `EvaluationReportList` documents, parsing then serializing SHALL produce canonical JSON equal to the input in TS and in Python (round-trip property, fast-check and Hypothesis, 100 runs each).
+
 ## Assumptions and open decisions
 
 - **A-01 Editing docs and steering outside owned paths.** Requirement 19 criteria 8 and 9 edit `docs/DATA_MODEL.md`, `docs/CONTRACT_EXAMPLES.md` and `.kiro/steering/glossary.md`. `glossary.md` itself directs `contracts-agent` to update the losing documents in the contracts PR. Steering is a shared file, so the PR must be the only open PR touching `.kiro/steering/**`. Confirm.
@@ -589,6 +654,12 @@ Properties
   - Amended after design (2026-10-31): `MIN_SIGNAL_CYCLE_SECONDS` (30) and `MAX_SIGNAL_CYCLE_SECONDS` (300) are exported for the `2d-editor` validator (ED-3, Requirement 20 criterion 6). New bounds are listed in Requirement 20 criterion 7.
   - Amended after design (2026-10-31): Requirement 25 adds `operationTargetKey` and `mergeCandidateOperations` for the G1 approval merge, where a candidate operation replaces the source operation on the same target before `validatePatchSet` runs. The contract key groups `REVERSE_DIRECTION` with `SET_EDGE_DIRECTION` and `UPSERT_TRANSIT_ROUTE` with `REMOVE_TRANSIT_ROUTE`, matching Requirement 4 criterion 8. The `2d-editor` design defines a local `operationTargetKey` that starts with the operation `type`, which would let a candidate `SET_EDGE_DIRECTION` sit next to a source `REVERSE_DIRECTION` on the same edge. `2d-editor` should import the contract function and keep its own sort order separately; confirm with `map-editor-agent`.
   - Amended after design (2026-10-31): Requirement 17 criterion 8 extends fixture coverage to the amended Contracts.
+- **A-26 G4 and G6 contract gaps closed.** Amended after design (2026-10-31): these additions close the G4 and G6 contract gaps that `design.md` lists for `geospatial-persistence` G6, and the `EvaluationReportList` request of `ai-evaluation-agent` A-16. `design.md` is not updated in this pass and needs a follow-up.
+  - Requirement 6 criteria 9 and 10 add `PROJECT_HAS_ACTIVE_RUNS` (HTTP 409, not retryable, `geospatial-persistence` Requirement 29 criterion 4) and `PROJECT_DELETION_FAILED` (HTTP 503, retryable). `geospatial-persistence` Requirement 29 criterion 17 asks for "a stable `code`" without naming one, so `PROJECT_DELETION_FAILED` is this spec's name; it is retryable because criterion 7 of that requirement restarts a `FAILED` deletion. `geo-agent` should use it in `failure.code`.
+  - Requirement 26 adds the `ProjectDeletionRecord` Contract with the fields of the `geospatial-persistence` Project_Deletion_Record glossary entry, the `deleting` flag on `Project`, and the Key_Builder functions for `PROJECTDELETION#<projectId>` / `META` and the Project_Items_Partition_Value `PROJECTITEMS#<projectId>`. The GSI name and its attribute name stay with `infrastructure-security`.
+  - `expiresAt` is Epoch_Seconds, not an ISO timestamp, because the Projects_Table TTL attribute `expiresAt` (`infrastructure-security` Requirement 9 criterion 8) only expires items whose value is a number. It is present only on `DELETED` records, 30 days after `finishedAt`, following `geospatial-persistence` Requirement 29 criterion 15. A `FAILED` record therefore never expires on its own.
+  - The Limits_Parameter `maxProjectDeletionSeconds` (proposed 900) is not a Contract constant. Limits_Parameters are SSM parameters owned by `infrastructure-security`, so this spec adds no constant for it; `infra-agent` defines it next to the CDK context key `projectDeleteTimeoutSeconds`.
+  - Requirement 27 names the list Contracts `EvaluationReportList` and `EvaluationReportSummary`, the names that `ai-evaluation-agent` Requirement 20 and its design use. The list carries no `nextCursor`, because that route returns at most 50 items with no pagination; adding a cursor later is an optional field and a MINOR bump under Requirement 18 criterion 5.
 
 ## Risks
 

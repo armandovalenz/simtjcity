@@ -19,6 +19,13 @@ The design rests on seven mechanisms:
 6. **Patch application is a pure transformation between two netconvert calls.** Direction operations are applied to netconvert's plain XML export, following the ED-1 twin-edge semantics of `2d-editor`. The network is then rebuilt with every heuristic switched off. Signal and transit operations never rebuild the network: they become additional files. An empty patch set copies the network bytes.
 7. **The same code runs locally.** Local_Runner_Mode swaps the S3, DynamoDB and IoT adapters for filesystem adapters. Everything else runs the same, including real SUMO. The Fake_Engine marks its output `-fake`, and the Run_Finalizer rejects that marker outside unit tests.
 
+**Post-design amendment (2026-10-31, commit d40750b, requirements A-14 and A-15).** Requirement 1.2 now bounds `Idempotency-Key` at 16 to 128 characters, which resolves SL-3. Requirement 3 now defines buses through the Effective_Transit_Route_Set: criteria 3.9 and 3.17 changed, and criteria 3.21 to 3.25 are new. This resolves SL-5. The design covers them in place: Run_Api (1.2, 3.21), Patch_Applier "Base transit routes" and "Transit" (3.9, 3.17, 3.22 to 3.25), and Properties 35 and 36. The cross-spec rulings of the same date are applied too:
+
+- Every run item and run sub-item carries `ProjectItemsPK` (Data Models).
+- The admission transaction checks that the project is not being deleted, and every access check treats `deleting = true` as not found (Run_Api).
+- The base route shape is imported from `@simtj/geospatial` and `simtj_geoprep.roads_model`.
+- The direction mapping that 2d-editor G-11 asks for is stated under Patch_Applier.
+
 ### Research findings that shape the design
 
 Content from the sources below was rephrased for compliance with licensing restrictions. Versions marked "pinned at implementation" are resolved to one exact version in `uv.lock` or `pnpm-lock.yaml` and recorded in the PR.
@@ -39,12 +46,12 @@ Facts used without a new search, each checked against the Pinned_Sumo_Version at
 |---|---|---|---|
 | SL-1 | Source of the SUMO binaries in the image | **`eclipse-sumo` wheel at the `uv.lock` pin**, installed into the image venv. The `SUMO_VERSION` build argument must equal the lock pin, and a build-time script fails the build otherwise. | The Eclipse PPA or a source build. The PPA has no ARM64 guarantee, and a source build adds about 30 minutes and a second SUMO build that CI never exercises. |
 | SL-2 | Sequence scheme (A-06) | **Lifecycle_Rank × 1,000,000 + stage-local counter.** The stage event uses counter 0. The terminal `run.completed` uses rank 6, counter 1. The runner owns the counters of `PREPARING` and `RUNNING`, which cover warnings, progress and telemetry. | A DynamoDB atomic counter per run is exact but adds one write per event and a DynamoDB dependency to every publish. |
-| SL-3 | Idempotency-Key length | **The contract bounds `MIN_IDEMPOTENCY_KEY_LENGTH` (16) to 128**, because the stored `Run.idempotencyKey` must parse. **Requirement 1.2 says 8 to 128, so it needs a one-number amendment.** | Lowering the contract minimum to 8 is a MINOR change in `data-contracts`. Either way, one side changes (data-contracts cross-spec gap). |
+| SL-3 | Idempotency-Key length | **The contract bounds `MIN_IDEMPOTENCY_KEY_LENGTH` (16) to 128**, because the stored `Run.idempotencyKey` must parse. **Resolved (A-14):** Requirement 1.2 now says 16 to 128. | — |
 | SL-4 | Validator outcome routing | **A `Choice` state after `RunValidator`**: `$.validation.status == "QUEUED"` goes to `SumoTask`, anything else to `Done`. A rejected patch set ends the execution `Succeeded` while the run is `FAILED`, so the `ExecutionsFailed` alarm fires only on infrastructure faults. | Throwing after writing `FAILED` keeps the infra diagram unchanged, but every bad patch set then pages the operator. |
-| SL-5 | Base transit routes | **Base routes from `roads.geojson` `transitRoutes` (ED-4) are simulated** as bus flows, after the patch set's upserts and removals are applied. **Requirement 3.17 says buses come "only from `UPSERT_TRANSIT_ROUTE` flows"; this design reads it as "only from transit route flows", which needs a wording amendment.** | Literal 3.17 gives a baseline with no buses at all. A candidate that edits one route would then be compared against a city with no transit. |
+| SL-5 | Base transit routes | **Base routes from `roads.geojson` `transitRoutes` (ED-4) are simulated** as bus flows, after the patch set's upserts and removals are applied. **Resolved (A-15):** 3.17 now says buses come only from the Effective_Transit_Route_Set, and 3.21 to 3.25 define it. | — |
 | SL-6 | Bus stop placement | **Derived from `roads.geojson` stop features**: the stop point is projected onto the first bus-permitting lane of its `edgeId` with `sumolib` (`getClosestLanePosAndDist`). The stop occupies `TRANSIT_STOP_LENGTH_METERS` (15) centered there, clipped to the lane. | Ask `geo-agent` to store netconvert's `--ptstop-output` as a network revision artifact. That is more faithful to OSM, but it needs a new artifact role, Key_Builder key and IAM grant. |
 | SL-7 | D-02 population (A-07) | **Every vehicle that arrived, transit buses included**, for all five metrics. This is the literal reading of 11.2 to 11.6, and it keeps `throughputVehicles` (the `summary` count, which includes buses) consistent with the other four. The manifest records bus and demand arrivals separately. | Demand vehicles only matches `routability` (which excludes buses), but needs 11.5 amended to count demand arrivals from `tripinfo`. |
-| SL-8 | Direction changes at signalized junctions | **The junctions at both ends of a direction-changed edge get netconvert's regenerated default program.** A `SET_SIGNAL_PHASE` on such a junction fails with exit 3, `VALIDATION_FAILED`, code `CONFLICTING_OPERATIONS`, naming both `opId`s. `scenario-engine` should add the same rule to `validatePatchSet` (answers 2d-editor G-11). | Rewriting the base program's state strings for the changed link set is possible, but the phase semantics of a modified intersection are a modelling decision that SUMO's default program already makes consistently. |
+| SL-8 | Direction changes at signalized junctions | **The junctions at both ends of a direction-changed edge get netconvert's regenerated default program.** A `SET_SIGNAL_PHASE` on such a junction fails with exit 3, `VALIDATION_FAILED`, code `CONFLICTING_OPERATIONS`, naming both `opId`s. `scenario-engine` should add the same rule to `validatePatchSet` (X-08). The direction mapping itself, which 2d-editor G-11 asks for, is under Patch_Applier "Answer to 2d-editor G-11". | Rewriting the base program's state strings for the changed link set is possible, but the phase semantics of a modified intersection are a modelling decision that SUMO's default program already makes consistently. |
 | SL-9 | Integrity of `manifest.json` itself | **The runner records `resultManifestChecksum` on the `Run` item** after the manifest upload (S3 first, then pointer). The finalizer compares it first. | Without it, a single-byte change in an unchecked count (for example `teleportCount`) passes every other check, which violates 5.10. |
 | SL-10 | Idempotent replay response | **HTTP 200** with the stored run, so a client can tell a replay from a new admission. | HTTP 202 for both is simpler for clients but hides the replay. |
 | SL-11 | `phaseId` meaning | **The zero-based index, as a decimal string, of the phase in the base `tlLogic` whose `id` equals `junctionId`** (program of the network revision). Confirm with `geo-agent`, who writes `phaseIds` into the Network_Id_Index; joined signals (`--tls.join`) may need a junction → tlLogic map. | A named phase ID would need a new artifact. |
@@ -90,7 +97,7 @@ sequenceDiagram
   participant T as sumo task
   participant F as run-finalizer
   C->>S3: PUT inputs/run-input.json (If-None-Match *)
-  C->>DB: TransactWrite Run CREATED + Idempotency_Record + counters
+  C->>DB: TransactWrite Run CREATED + Idempotency_Record + counters + Project not deleting
   C->>SM: StartExecution(name = runId)
   SM->>V: invoke
   V->>DB: CREATED → VALIDATING
@@ -181,6 +188,7 @@ services/simulation/                       @simtj/simulation (private)
     ├── finalize/exit-codes.ts             mapExitCode (pure)
     ├── finalize/verify.ts                 verifyRunOutputs (pure over ObjectReader)
     ├── finalize/measurements.ts           computeMeasurements (pure)
+    ├── store/items.ts                     item builders for Run and Idempotency_Record (set ProjectItemsPK)
     ├── errors/safe-error.ts               toSafeEnvelope (pure)
     ├── ports/*.ts                         Db, ObjectStore, Sfn, Ecs, Ssm, Clock, IdSource, Logger, Metrics
     ├── adapters/aws/*.ts, adapters/memory/*.ts
@@ -204,7 +212,7 @@ containers/sumo-runner/
     ├── patch/plain.py                     PlainNetwork (nod/edg/con/tll as frozen dataclasses), parse + write
     ├── patch/direction.py                 apply_direction_ops (pure)
     ├── patch/signals.py                   build_tls_program (pure)
-    ├── patch/transit.py                   effective_routes, place_stops, shortest_bus_path, transit files (pure)
+    ├── patch/transit.py                   parse_base_routes, effective_routes, place_stops, shortest_bus_path, transit files (pure)
     ├── patch/id_map.py                    CandidateIdMap builder (pure)
     ├── patch/applier.py                   Patch_Applier orchestration (netconvert calls)
     ├── demand.py                          check_demand_files, routes_to_trips, compose_routability, gate (pure)
@@ -270,7 +278,7 @@ export function eventSequence(stage: RunStatus, counter: number): number;       
 
 Each stage has exactly one writer process, so a counter local to that process is enough (SL-2). A retried publish reuses the event object, and with it its `sequence` and `eventId` (4.4). `eventId` is `ev-` plus the first 32 hex characters of SHA-256(`runId:sequence`), fitted to `ID_PATTERNS` at implementation. Progress events from a runner that was cancelled carry a lower `sequence` than the terminal events, so `isNewerEvent` discards them. A counter that reaches the stride stops publishing for that stage and logs `SEQUENCE_EXHAUSTED`. At one event per 2 seconds that takes more than 23 days.
 
-Event builders validate every event with `parseContract('RunEvent', …)`, measure its UTF-8 JSON length against `MAX_MQTT_PAYLOAD_BYTES`, and take every field from typed values. No free text from a request, a tool or an exception reaches an event (4.5, 4.6). `publishSafely(event)` calls the Run_Event_Publisher (TS) or Py_Run_Event_Publisher (Python) with `{ env, projectId }`. A `{ ok: false }` result is logged with `runId` and `correlationId` and never changes run status (4.7).
+Event builders validate every event with `parseContract('RunEvent', …)`, measure its UTF-8 JSON length against `MAX_MQTT_PAYLOAD_BYTES`, and take every field from typed values. No free text from a request, a tool or an exception reaches an event (4.5, 4.6). `publishSafely(event)` calls the Run_Event_Publisher (TS) or Py_Run_Event_Publisher (Python) with `{ env, projectId }`. The publisher builds the topic `simtj/<env>/projects/<projectId>/runs/<runId>/…` of `realtime-mqtt`; this spec never formats a topic string itself. A `{ ok: false }` result is logged with `runId` and `correlationId` and never changes run status (4.7).
 
 ### Run_Api
 
@@ -280,9 +288,9 @@ Event builders validate every event with `parseContract('RunEvent', …)`, measu
 |---|---|---|
 | 1 | `correlationId` = `X-Correlation-Id` if it matches the contract UUID format, else a new UUID v4 (15.1) | — |
 | 2 | Caller: `sub` and `cognito:groups` from `requestContext.authorizer.jwt.claims` only (18.1). `groups` must hold exactly one value in `ROLES` (18.2). | 403 `FORBIDDEN`, nothing written |
-| 3 | Path, query, headers and body checks (`Idempotency-Key` per SL-3, `parseContract('CreateRunRequest')`) | 400 `VALIDATION_ERROR` with `fieldErrors` (1.2, 1.3) |
-| 4 | Resolve the project: from the body (`POST /runs`), from the run item (`/runs/{runId}…`), or from the scenario item (`GET /scenarios/{scenarioId}/runs`) | 404 `NOT_FOUND` |
-| 5 | Visibility: Admin → the project exists. Other roles → a `MEMBER#<sub>` item exists, read at request time (18.3, 18.4) | 404 `NOT_FOUND`, same message as step 4 |
+| 3 | Path, query, headers and body checks (`Idempotency-Key` of 16 to 128 characters of `[A-Za-z0-9_-]`, SL-3; `parseContract('CreateRunRequest')`) | 400 `VALIDATION_ERROR` with `fieldErrors` (1.2, 1.3) |
+| 4 | Resolve the project: from the body (`POST /runs`), from the run item (`/runs/{runId}…`), or from the scenario item (`GET /scenarios/{scenarioId}/runs`). A `Project` item for which `isProjectDeleting(project)` (data-contracts DC-18) is true counts as absent (geo X-19). | 404 `NOT_FOUND` |
+| 5 | Visibility: Admin → the project exists and is not deleting. Other roles → also a `MEMBER#<sub>` item exists, read at request time (18.3, 18.4) | 404 `NOT_FOUND`, same message as step 4 |
 | 6 | `authorize({ role, permission, isProjectMember, isRunCreator })` with the endpoint's permission (18.5–18.12) | 403 `FORBIDDEN` |
 | 7 | Endpoint logic | per endpoint |
 
@@ -310,8 +318,8 @@ export function decideAccess(i: { endpoint: Endpoint; role: Role | null; project
 5. Admission_Checker (below). Rejections → the table in Error Handling.
 6. `runId` = `run-` + a new ULID. `seed` and `durationSeconds` defaults come from `DEFAULT_RUN_SEED` and `DEFAULT_RUN_DURATION_SECONDS` (1.12). `maxRuntimeSeconds` = `runTaskTimeoutSeconds` − 120 (2.6).
 7. `buildRunInputManifest(...)` (pure) → `PUT runInputKey({ name: 'run-input.json' })` with `If-None-Match: *` and metadata `correlation-id` (1.4).
-8. `TransactWriteItems` (1.5): Put `Run` (`attribute_not_exists(PK)`), Put Idempotency_Record (`attribute_not_exists(PK) OR expiresAt < :now`), Update `ACTIVE_RUNS` (`ADD activeRuns :one`, condition `attribute_not_exists(activeRuns) OR activeRuns < :maxConcurrentRuns`), Update the caller's day counter (`ADD runCount :one`, condition `attribute_not_exists(runCount) OR runCount < :maxRunsPerUserPerDay`).
-9. On `TransactionCanceledException` the handler deletes the object from step 7 (1.11), then reads `CancellationReasons`. Index 1 failed → repeat step 3, which returns the winner's run or 409. Index 2 or 3 failed → 429 `RATE_LIMITED` (7.5, 7.6). Anything else → 503 `SERVICE_UNAVAILABLE`.
+8. `TransactWriteItems` (1.5): Put `Run` (`attribute_not_exists(PK)`), Put Idempotency_Record (`attribute_not_exists(PK) OR expiresAt < :now`), Update `ACTIVE_RUNS` (`ADD activeRuns :one`, condition `attribute_not_exists(activeRuns) OR activeRuns < :maxConcurrentRuns`), Update the caller's day counter (`ADD runCount :one`, condition `attribute_not_exists(runCount) OR runCount < :maxRunsPerUserPerDay`), and `ConditionCheck` on the Projects_Table item `PROJECT#<projectId>` / `META` with `attribute_exists(PK) AND (attribute_not_exists(deleting) OR deleting <> :true)` (synthetic-demand X-11, geo X-18). The `Run` and Idempotency_Record items carry `ProjectItemsPK = projectItemsPartitionValue(projectId)` (Data Models). The project check closes the window between the step 5 read and a deletion that starts meanwhile. A run admitted just before `deleting` is set is caught by the Project_Deletion_Worker's own active-run re-check (geo GP-23).
+9. On `TransactionCanceledException` the handler deletes the object from step 7 (1.11), then reads `CancellationReasons`. Index 1 failed → repeat step 3, which returns the winner's run or 409. Index 2 or 3 failed → 429 `RATE_LIMITED` (7.5, 7.6). Index 4 failed → 404 `NOT_FOUND` with the message of pipeline step 4. Anything else → 503 `SERVICE_UNAVAILABLE`.
 10. `StartExecution({ name: runId, input: { runId, projectId, correlationId, runInputManifestKey, outputPrefix, maxRuntimeSeconds } })` (1.9). `ExecutionAlreadyExists` counts as success. On success, `SET executionArn` if absent. On any other failure, `CREATED → FAILED` with category `INFRASTRUCTURE_ERROR`, then 503 `SERVICE_UNAVAILABLE` (1.10).
 11. Respond **202** with the `Run` validated by `parseContract('Run')` (1.1).
 
@@ -334,7 +342,7 @@ The order of checks: scenario and version exist in this project, and the version
 
 The reads are `GetItem` on `SCENARIO#<scenarioId>/VERSION#<scenarioVersionId>`, `PROJECT#<projectId>/SCENARIO#<scenarioId>`, `PROJECT#<projectId>/AREA#<areaId>` and `PROJECT#<projectId>/DEMAND#<demandRevisionId>`, plus `GetObject` on the demand and network manifests. Each manifest's SHA-256 is compared with its pointer where one exists. `daily` counts every role, Admin included (7.6, A-12).
 
-**`buildRunInputManifest` (`api/run-input.ts`, pure).** It assembles the `RunInputManifest` (Data Models) from the run, the version, the network manifest artifacts (`network`, `roads`), the network manifest itself (key and the SHA-256 of the bytes read), the patch set (`interventionsS3Key`, `interventionsChecksum`), the demand manifest artifacts with roles `vtypes` and `routes` (3.15), the demand manifest itself, `maxUnroutableFraction` and `telemetry`. The runner therefore needs no SSM access.
+**`buildRunInputManifest` (`api/run-input.ts`, pure).** It assembles the `RunInputManifest` (Data Models) from the run, the version, the network manifest artifacts (`network`, `roads`), the network manifest itself (key and the SHA-256 of the bytes read), the patch set (`interventionsS3Key`, `interventionsChecksum`), the demand manifest artifacts with roles `vtypes` and `routes` (3.15), the demand manifest itself, `maxUnroutableFraction` and `telemetry`. The `roads` entry is the network revision `roads.geojson` with the S3 key and SHA-256 from the Network_Manifest, so the runner verifies it before it reads the Base_Transit_Routes (3.21). The runner therefore needs no SSM access.
 
 **`GET /runs/{runId}` and `GET /scenarios/{scenarioId}/runs` (`run-read`).** `GetItem RUN#<runId>/META`, then the pipeline. The item is returned through `parseContract('Run')` (14.1, 8.6). Status is never read from Step Functions, ECS or MQTT. The list endpoint runs `Query GSI1 GSI1PK = SCENARIO#<scenarioId>`, `ScanIndexForward: false`, `Limit` 50, with an opaque continuation token (base64url of the `LastEvaluatedKey`, HMAC-signed with a key derived from the function's environment) (14.6).
 
@@ -360,7 +368,7 @@ All three take the state input `{ runId, projectId, correlationId, runInputManif
 1. `CREATED → VALIDATING` (9.1). `REJECTED` with a terminal stored status → return `{ validation: { status: <stored> } }`, so the `Choice` ends the execution.
 2. `GET run-input.json`, `parseContract('RunInputManifest')`.
 3. `GET interventions.json` → SHA-256 must equal the version's `interventionsChecksum` → `parseContract('PatchSet')` (9.2).
-4. `checkVersionMatchesPatchSet(version, patchSet)`. Then `buildNetworkContext(index, roads)` from `network-id-index.json` and `roads.geojson`, and `validatePatchSet(patchSet, context)` (9.3).
+4. `checkVersionMatchesPatchSet(version, patchSet)`. Then `buildNetworkContext(index, roads)` from `network-id-index.json` and `roads.geojson`, and `validatePatchSet(patchSet, context)` (9.3). The validator reads the road and stop features through `RoadsFeatureCollectionSchema` from `@simtj/geospatial` and does not judge the `transitRoutes` member: a defect there is the runner's exit `3` with the entry index (3.24).
 5. The first error in that order → `VALIDATING → FAILED` with `VALIDATION_FAILED` and the code (9.4). An issue code that is in `ERROR_CODES` is used as is (`UNKNOWN_REFERENCE`, `CONFLICTING_OPERATIONS`, `PATCH_SET_MISMATCH`, `NETWORK_REVISION_MISMATCH`). Any other editor issue code (for example `INVALID_OPERATION_TARGET`) becomes `VALIDATION_ERROR` with the issue code and the `opId` in the message. A checksum mismatch is `PATCH_SET_MISMATCH`.
 6. Otherwise `VALIDATING → QUEUED` (9.5). Return `{ validation: { status: 'QUEUED' } }`.
 
@@ -467,7 +475,7 @@ def execute_run(ctx: RunContext, ports: RunnerPorts) -> RunnerExit: ...
 | 1 | `GET run-input.json`, `parse_contract("RunInputManifest")`, its `runId` and `outputPrefix` must equal the environment overrides. `GET` every artifact and compare its SHA-256 before anything else (2.3). | `2` (2.4) |
 | 2 | `QUEUED → PREPARING`, `SET ecsTaskArn` from the ECS task metadata endpoint v4 (9.6). `REJECTED` (for example already `CANCELLED`) → stop. | `1` |
 | 3 | `check_demand_files(vtypes, routes)`: no vType with vClass `bus`, every vType ID and every vehicle `type` in `VEHICLE_CLASSES` (3.18) | `3` |
-| 4 | Patch_Applier (below) → Candidate_Network, `tls.add.xml`, `transit.add.xml`, `transit.rou.xml`, `candidate-id-map.json` | `3` or `4` |
+| 4 | `parse_base_routes(roads.geojson)` (3.23, 3.24), then the Patch_Applier (below) → Candidate_Network, `tls.add.xml`, `transit.add.xml`, `transit.rou.xml`, `candidate-id-map.json` | `3` or `4` |
 | 5 | Reroute and routability gate (below), `unroutable-trips.json`, `run.warning` (3.10 to 3.13, 3.19) | `3` |
 | 6 | `build_sumocfg(...)`, `sumoConfigChecksum`, `runFingerprint` with the Python Fingerprint_Function (10.1 to 10.4) | — |
 | 7 | `PREPARING → RUNNING` (9.6). Run SUMO under TraCI with progress, telemetry, deadline and SIGTERM handling. | `4`, `5`, `143` |
@@ -486,7 +494,7 @@ class PatchResult:
     transit_routes: Path | None; id_map: CandidateIdMap; rebuilt: bool
 
 def apply_patch_set(patch_set: PatchSet, base: BaseNetwork, roads: RoadsFeatureCollection,
-                    workdir: Path, tools: NetconvertRunner) -> PatchResult: ...
+                    base_routes: Sequence[BaseTransitRoute], workdir: Path, tools: NetconvertRunner) -> PatchResult: ...
 ```
 
 Operations are applied by kind, so operation order never matters (RF-02 already allows at most one operation per target).
@@ -513,20 +521,53 @@ Operations are applied by kind, so operation order never matters (RF-02 already 
 
 Without such an operation, `candidate.net.xml` is a byte copy of the base. A zero-operation patch set therefore yields a checksum equal to the network revision's (3.7).
 
+**Answer to 2d-editor G-11.** netconvert never interprets a direction operation. The runner edits the plain XML export, and netconvert only rebuilds from it with every heuristic off.
+
+- **`SET_EDGE_DIRECTION` on a twin pair.** The canonical edge `E` has an ID without a leading `-`, and its twin `-E` runs between the same junctions in the opposite direction. `ONE_WAY_FORWARD` deletes the `<edge id="-E">` element from `base.edg.xml`. `ONE_WAY_REVERSE` deletes `<edge id="E">`, so the surviving edge keeps the ID `-E`. `TWO_WAY` changes nothing. The other edge's lanes, `speed`, `allow`/`disallow`, `width`, `type` and `shape` stay byte for byte. Its `spreadType` stays too, so its lanes keep their lateral position and the rebuild recentres no geometry. The removed ID is listed as `REMOVED` in `candidate-id-map.json`.
+- **`TWO_WAY` on a lone edge.** The runner adds `<edge id="-E" from="<E.to>" to="<E.from>">` with `E`'s lane count, per-lane `allow`/`disallow`/`speed`/`width`, `type`, `priority` and `shape` reversed point by point. Both edges get `spreadType="right"`, so each keeps its lanes on its own side of the shared centreline. The generated ID `-E` is listed as `ADDED` with the `opId` as provenance.
+- **Connections and signals for every topology change.** The `<connection>` and `<crossing>` elements at both end junctions are deleted, so netconvert computes default connections there. Connections at other junctions stay as listed. A signalized end junction loses its `<tlLogic>`, so netconvert regenerates its default program (SL-8).
+- **Which cases are rejected.** Every `SET_EDGE_DIRECTION` value applies to both base shapes. Only three cases are rejected: `REVERSE_DIRECTION` on a twin pair, any operation on a non-canonical `-E` target, and a lone `TWO_WAY` whose `-E` ID already belongs to a non-twin edge. The runner rejects all three with exit `3` and `DIRECTION_TARGET_INVALID`. The first two are `validatePatchSet` `INVALID_OPERATION_TARGET` rules already. The third needs the same rule (X-14).
+- **Evidence.** The three direction fixtures of the Testing Strategy check each case against `candidate.net.xml` with `sumolib`.
+
 **Signals (`patch/signals.py`, 3.2).** `build_tls_program(base_tl: TlLogic, ops) -> TlLogic` is pure. It copies the base program of the `tlLogic` with `id = junctionId` (SL-11), sets `programID="simtj"`, and replaces `duration` (and `minDur`/`maxDur` when present, set equal to the new duration) for each targeted `phaseId`. Every other phase keeps its `duration` and `state` byte for byte. All programs go into `tls.add.xml`, loaded as an additional file. The loaded program is the active one. A fixture test checks this with SUMO's `SaveTLSSwitchTimes` output. A `SET_SIGNAL_PHASE` on a junction whose program was regenerated by a direction operation exits `3` with `CONFLICTING_OPERATIONS` (SL-8). The `tlLogic` of an untouched junction is never rewritten.
 
-**Transit (`patch/transit.py`, 3.3, 3.4, 3.9, 3.17).**
+**Base transit routes (`patch/transit.py`, 3.21, 3.23, 3.24).** The shape is `BaseTransitRoute` from `simtj_geoprep.roads_model`, the Pydantic mirror of `BaseTransitRouteSchema` in `@simtj/geospatial` (geo GP-25, X-17). The runner imports it and declares no route type of its own.
 
 ```python
-def effective_routes(base: Sequence[TransitRouteDef], ops: Sequence[Operation]) -> list[EffectiveRoute]: ...
-    # base routes (ED-4) with UPSERT replacing or adding and REMOVE deleting; sorted by routeId; each keeps its opId or None
+from simtj_geoprep.roads_model import BaseTransitRoute
+
+def parse_base_routes(roads_json: Mapping[str, object]) -> list[BaseTransitRoute]: ...
+    # pure; raises BaseRouteError(detail_code, route_id | None, entry_index | None)
+```
+
+`roads.geojson` is read only after its checksum matched the Run_Input_Manifest `roads` entry (step 1, 3.21). `parse_base_routes` reads the raw `transitRoutes` member:
+
+1. Absent member → `[]` (3.23). `geospatial-persistence` declares the member required and possibly empty (geo 10.9), so this branch is defensive (A-15 confirmed).
+2. A member that is not a list → `BASE_ROUTE_INVALID`, with no index.
+3. Each entry is validated on its own with `BaseTransitRoute.model_validate`. The first failure → `BASE_ROUTE_INVALID` naming the entry's `routeId` when it is a string that matches `SumoId`, and always the zero-based entry index. This covers a missing `routeId`, `stopIds` or `headwayMinutes` (3.24) and every other bound of the geo schema.
+4. Two entries with one `routeId` → `BASE_ROUTE_DUPLICATE` naming that `routeId` and the second entry's index (3.24).
+
+Both errors exit `3` with `VALIDATION_FAILED` and `VALIDATION_ERROR`. The entries are validated one by one rather than by parsing the whole `RoadsFeatureCollection`. Otherwise an absent member would fail (it is required there), and the error would carry no entry index.
+
+**Transit (`patch/transit.py`, 3.3, 3.4, 3.9, 3.17, 3.22, 3.25).**
+
+```python
+@dataclass(frozen=True)
+class EffectiveRoute:
+    route_id: str; stop_ids: tuple[str, ...]; headway_minutes: int; op_id: str | None   # None for an unchanged base route
+
+def effective_routes(base: Sequence[BaseTransitRoute], ops: Sequence[Operation]) -> list[EffectiveRoute]: ...
+    # Effective_Transit_Route_Set: base routes, then each UPSERT adds or replaces by routeId (op_id = its opId),
+    # then each REMOVE deletes by routeId; sorted by routeId
 def place_stops(stops: Mapping[str, StopFeature], net: CandidateNet, projection: SumoProjection) -> dict[str, BusStop]: ...  # SL-6
 def shortest_bus_path(graph: BusGraph, from_edge: str, to_edge: str, from_pos: float, to_pos: float) -> tuple[str, ...] | None: ...
     # Dijkstra on edge length over connections that allow vClass bus; ties broken by edge ID, so the result is deterministic
 def transit_files(routes: Sequence[EffectiveRoute], stops, graph, duration_seconds: int) -> TransitFiles: ...
 ```
 
-For each effective route, consecutive stop pairs are joined with `shortest_bus_path`. A pair with no path exits `3` with `VALIDATION_FAILED`, code `VALIDATION_ERROR`, and the `routeId` and `opId` in the report and message (3.9). A stop on a removed edge, or on an edge with no bus lane, exits `3` with `UNKNOWN_REFERENCE` naming the `stopId`. `transit.add.xml` holds the Transit_Bus_VType (`id="simtj_bus"`, `vClass="bus"`, `length` = `TRANSIT_BUS_LENGTH_METERS`) and the `busStop`s. `transit.rou.xml` holds, per route, `<route id="transit_<routeId>" edges="…">` with one `<stop busStop="…" duration="TRANSIT_DWELL_SECONDS"/>` per stop in `stopIds` order. It also holds `<flow id="transit_<routeId>" type="simtj_bus" route="transit_<routeId>" begin="0" end="<durationSeconds>" period="<headwayMinutes × 60>" departLane="best" departSpeed="max"/>` (3.3). A removed route produces no route, flow or vehicle (3.4). `simtj_bus` is the only vType with vClass `bus` (3.17). `TRANSIT_DWELL_SECONDS` (20) and `TRANSIT_STOP_LENGTH_METERS` (15) are runner constants. Their values reach the fingerprint through the `.sumocfg` header (below).
+`effective_routes` applies the three steps of the glossary in that order: base, then every `UPSERT_TRANSIT_ROUTE`, then every `REMOVE_TRANSIT_ROUTE` (3.22). RF-02 allows at most one operation per `routeId`, so the order of operations within a step does not change the result. A `REMOVE_TRANSIT_ROUTE` whose `routeId` is in neither the base nor an upsert removes nothing; `validatePatchSet` reports it before a run. The result holds at most one route per `routeId`, and no route that a removal names (3.25).
+
+For each effective route, consecutive stop pairs are joined with `shortest_bus_path`. A pair with no path exits `3` with `VALIDATION_FAILED`, code `VALIDATION_ERROR`, and the `routeId` in the report and message (3.9). The `opId` is added only when `op_id` is set, that is when an operation set the route; an unchanged base route has none. A stop on a removed edge, or on an edge with no bus lane, exits `3` with `UNKNOWN_REFERENCE` naming the `stopId`. `transit.add.xml` holds the Transit_Bus_VType (`id="simtj_bus"`, `vClass="bus"`, `length` = `TRANSIT_BUS_LENGTH_METERS`) and the `busStop`s. `transit.rou.xml` holds, per route, `<route id="transit_<routeId>" edges="…">` with one `<stop busStop="…" duration="TRANSIT_DWELL_SECONDS"/>` per stop in `stopIds` order. It also holds `<flow id="transit_<routeId>" type="simtj_bus" route="transit_<routeId>" begin="0" end="<durationSeconds>" period="<headwayMinutes × 60>" departLane="best" departSpeed="max"/>` (3.3, 3.22). A removed route produces no route, flow or vehicle (3.4). `simtj_bus` is the only vType with vClass `bus`, and the transit flows of the Effective_Transit_Route_Set are its only users (3.17). `TRANSIT_DWELL_SECONDS` (20) and `TRANSIT_STOP_LENGTH_METERS` (15) are runner constants. Their values reach the fingerprint through the `.sumocfg` header (below).
 
 **`candidate-id-map.json` (3.6).** One entry per changed or generated ID: `{ kind: EDGE | JUNCTION | TLS_PROGRAM | ROUTE | STOP, id, change: REMOVED | ADDED | REVERSED | REGENERATED | PROGRAM_ADDED | ROUTE_ADDED | ROUTE_REPLACED | ROUTE_REMOVED, opIds: string[] }`, sorted by (`kind`, `id`). It is written for every run, empty `changes` included.
 
@@ -540,7 +581,7 @@ def unroutable_gate(r: RunRoutability, max_fraction: str) -> GateResult: ...   #
 ```
 
 1. `requested` = `simtj_demand.routability.check_route_file(demand routes.rou.xml, base net)`. Its "requested" is every vehicle in the demand file, counted per Vehicle_Class.
-2. `duarouter --net-file candidate.net.xml --route-files demand-trips.xml --additional-files demand-vtypes.add.xml --output-file candidate-routes.rou.xml --vtype-output discard-vtypes.xml --alternatives-output discard.alt.xml --seed <run seed> --ignore-errors true --routing-algorithm dijkstra --routing-threads 0 --weights.random-factor 1 --precision 2 --write-license false --write-metadata false --no-step-log true --xml-validation never --error-log duarouter.log` (3.10, 3.16). These are the `synthetic-demand` options, with the run seed. The demand objects are only read (3.10).
+2. `duarouter --net-file candidate.net.xml --route-files demand-trips.xml --additional-files demand-vtypes.add.xml --output-file candidate-routes.rou.xml --vtype-output discard-vtypes.xml --alternatives-output discard.alt.xml --seed <run seed> --ignore-errors true --routing-algorithm dijkstra --routing-threads 0 --weights.random-factor 1 --precision 2 --write-license false --write-metadata false --no-step-log true --xml-validation never --error-log duarouter.log` (3.10, 3.16). `duarouter` reads additional files before route files, so the demand vTypes are defined before any vehicle that uses them (synthetic-demand SD-12); the `.sumocfg` keeps the same order. These are the `synthetic-demand` options, with the run seed. The demand objects are only read (3.10).
 3. `candidate` = `check_route_file(candidate-routes.rou.xml, candidate.net.xml)`.
 4. `compose_routability`: per class, `requestedTrips` = requested.requested, `routedTrips` = candidate.routed, `unroutableTrips` = the difference. Unroutable IDs = requested IDs − routed IDs, sorted. Totals are sums over classes (3.11, 3.19, 3.20). Buses are never in either file.
 5. `unroutable_gate`: fraction above `maxUnroutableFraction` (from the Run_Input_Manifest) → exit `3`, `DEMAND_UNROUTABLE_THRESHOLD`, with the three counts in the message (3.13). Above 0 and within → simulate the routed vehicles only, write `unroutable-trips.json`, and publish `run.warning` `UNROUTABLE_TRIPS` with the count (3.12). A vehicle that `check_route_file` flags inside the candidate file is removed before simulation.
@@ -657,6 +698,8 @@ uv run python -m simtj_runner.cli local --inputs <dir>/inputs --out <dir>/output
 | SR-10 | The JWT authorizer passes `sub` and `cognito:groups` to the run routes. HTTP API JWT authorizers already expose all claims, so this row only confirms the setting. | 18.16 |
 | SR-11 | Root manifests: `containers/sumo-runner` as a uv workspace member, its `testpaths` entry, and `deadline=None` in both Hypothesis profiles (synthetic-demand X-07) | 16 |
 | SR-12 | (to `contracts-agent`) the contract additions listed in Data Models | A-03, A-13 |
+| SR-13 | `run-create`: `dynamodb:ConditionCheckItem` on the Projects_Table (the project-not-deleting check of `POST /runs` step 8). `PROJECT_ITEMS_INDEX_NAME` is not needed by this spec's functions: they write `ProjectItemsPK` and never query the index. | 1.5, geo X-18 |
+| SR-14 | Confirm the cross-spec ruling (geo X-18): the Simulations_Table `ProjectItemsIndex` projects `status` (`INCLUDE`). The infra table list still shows `KEYS_ONLY` (X-13). | geo 29.4 |
 
 The permissions that the infra permission table already lists (`run-create` reads and transaction, `run-validator` S3 reads, `run-finalizer` output reads, `run-reconciler` `states:DescribeExecution`, sumo task S3, DynamoDB and IoT) are used as they are.
 
@@ -668,10 +711,13 @@ Shared shapes come from `@simtj/contracts` and `simtj_contracts`. This section d
 
 | Entity | PK | SK | Index / TTL | Content | Writers |
 |---|---|---|---|---|---|
-| Run | `RUN#<runId>` | `META` | `GSI1PK=SCENARIO#<scenarioId>`, `GSI1SK=STARTED#<createdAt>#<runId>` | `Run` contract fields, plus `cancelRequestedAt?` and `resultManifestChecksum?` **(C)** | Transition writers |
-| Idempotency_Record | `IDEMP#<sub>` | `RUNKEY#<idempotencyKey>` | TTL `expiresAt` = created + 24 h | `bodyHash`, `runId`, `createdAt` | `run-create` |
+| Run | `RUN#<runId>` | `META` | `GSI1PK=SCENARIO#<scenarioId>`, `GSI1SK=STARTED#<createdAt>#<runId>`; `ProjectItemsPK` | `Run` contract fields (including `status`), plus `cancelRequestedAt?` and `resultManifestChecksum?` **(C)** | Transition writers |
+| Idempotency_Record | `IDEMP#<sub>` | `RUNKEY#<idempotencyKey>` | TTL `expiresAt` = created + 24 h; `ProjectItemsPK` | `bodyHash`, `runId`, `createdAt` | `run-create` |
 | Active run counter | `LIMITS` | `ACTIVE_RUNS` | — | `activeRuns` (number) | `run-create` (+1), every terminal transition (−1) |
 | Daily counter | `USER#<sub>` | `RUNDAY#<YYYY-MM-DD UTC>` | TTL `expiresAt` = day end + 48 h | `runCount` | `run-create` |
+| Project (checked, not written) | `PROJECT#<projectId>` (Projects_Table) | `META` | — | `Project` | `ConditionCheck` in the `POST /runs` transaction: exists and `deleting` absent or not `true` |
+
+**`ProjectItemsPK` (infra IS-12, geo X-16, X-18).** The `Run` and Idempotency_Record items carry `ProjectItemsPK = projectItemsPartitionValue(projectId)` from `@simtj/contracts`, so the Project_Deletion_Worker finds and deletes them through `ProjectItemsIndex`. One item builder per entity in `services/simulation/src/store/items.ts` sets it, and no other code puts these items. Transitions use `UpdateItem` and never remove it. The `Run` item keeps `status` as a top-level attribute, because the Simulations_Table `ProjectItemsIndex` projects `status` and geo's active-run check reads it from the index without a `GetItem`. The two counters carry no `ProjectItemsPK`. They count across projects (environment-wide and per caller), so deleting them with one project would corrupt the limits of every other project. A run that ends after its project was deleted cannot happen: deletion refuses while a run is non-terminal (geo 29.4).
 
 Every item is metadata. The `Run` item is bounded by the contract (`MAX_MESSAGE_LENGTH` failure message, ARNs ≤ `MAX_ARN_LENGTH`), so it stays far below 400 KB (8.8). Input, output and unroutable trip lists live only in S3.
 
@@ -711,13 +757,13 @@ Every item is metadata. The `Run` item is bounded by the contract (`MAX_MESSAGE_
 
 ### Runner_Exit_Code and failure mapping
 
-`Run.failure.code` must be an `ErrorCode`. The table fixes the code for each category, so no new code is needed.
+`Run.failure.code` must be an `ErrorCode` from the data-contracts `ERROR_CODE_TABLE`. The table fixes the code for each category, so no new code is needed.
 
 | Exit | Category (5.2) | Default `code` | Runner `detailCode` examples |
 |---|---|---|---|
 | `0` | — (verify) | — | — |
 | `2` | `INPUT_MISSING` | `INTERNAL_ERROR` | `INPUT_ARTIFACT_MISSING`, `INPUT_CHECKSUM_MISMATCH`, `RUN_INPUT_INVALID` |
-| `3` | `VALIDATION_FAILED` | `VALIDATION_ERROR` | `TRANSIT_UNROUTABLE`, `STOP_UNPLACEABLE` (`UNKNOWN_REFERENCE`), `DIRECTION_TARGET_INVALID`, `SIGNAL_CONFLICT` (`CONFLICTING_OPERATIONS`), `UNROUTABLE_OVER_LIMIT` (`DEMAND_UNROUTABLE_THRESHOLD`), `DEMAND_BUS_VTYPE` (`OD_BUS_NOT_ALLOWED`), `DEMAND_UNKNOWN_VTYPE` |
+| `3` | `VALIDATION_FAILED` | `VALIDATION_ERROR` | `TRANSIT_UNROUTABLE`, `BASE_ROUTE_INVALID`, `BASE_ROUTE_DUPLICATE`, `STOP_UNPLACEABLE` (`UNKNOWN_REFERENCE`), `DIRECTION_TARGET_INVALID`, `SIGNAL_CONFLICT` (`CONFLICTING_OPERATIONS`), `UNROUTABLE_OVER_LIMIT` (`DEMAND_UNROUTABLE_THRESHOLD`), `DEMAND_BUS_VTYPE` (`OD_BUS_NOT_ALLOWED`), `DEMAND_UNKNOWN_VTYPE` |
 | `4` | `SUMO_ERROR` | `INTERNAL_ERROR` | `SUMO_VERSION_MISMATCH`, `NETCONVERT_FAILED`, `CANDIDATE_LOCATION_CHANGED`, `CANDIDATE_ID_DRIFT`, `SUMO_FAILED`, `NO_ARRIVALS`, `OUTPUT_INCONSISTENT` |
 | `5` | `TIMEOUT` | `SERVICE_UNAVAILABLE` | `WALL_CLOCK_LIMIT` |
 | `6` | `INFRASTRUCTURE_ERROR` | `SERVICE_UNAVAILABLE` | (no report, upload failed) |
@@ -732,7 +778,7 @@ The `CANCELLED` failure category is never written, because a cancelled run has s
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-Properties 1 to 14 cover the 13 `FOR ALL` criteria of the requirements (1.8, 3.8, 3.20, 5.10, 6.7, 7.8, 8.5, 11.9, 12.5, 12.8, 13.6, 15.6, 18.15). Criterion 8.5 has two properties because the Transition_Function exists in two languages. Properties 15 to 34 cover pure logic that example tests would cover poorly. Each property names the function it targets. Properties marked **(DDB)** run against DynamoDB Local with a Step Functions stub. Properties marked **(SUMO)** run real SUMO tools from the pinned `eclipse-sumo` wheel. All others are pure or use in-memory adapters.
+Properties 1 to 14 cover the 13 `FOR ALL` criteria of the requirements (1.8, 3.8, 3.20, 5.10, 6.7, 7.8, 8.5, 11.9, 12.5, 12.8, 13.6, 15.6, 18.15). Criterion 8.5 has two properties because the Transition_Function exists in two languages. Properties 15 to 34 cover pure logic that example tests would cover poorly. Properties 35 and 36 were added by the post-design amendment: 35 covers the new `FOR ALL` criterion 3.25, and 36 covers base route parsing (3.23, 3.24). Each property names the function it targets. Properties marked **(DDB)** run against DynamoDB Local with a Step Functions stub. Properties marked **(SUMO)** run real SUMO tools from the pinned `eclipse-sumo` wheel. All others are pure or use in-memory adapters.
 
 ### Property 1: Concurrent identical run requests create exactly one run (DDB)
 
@@ -814,7 +860,7 @@ Properties 1 to 14 cover the 13 `FOR ALL` criteria of the requirements (1.8, 3.8
 
 ### Property 14: Run_Api access follows the Permission_Matrix model (DDB)
 
-*For any* Caller_Role (the four roles, none, two values, or an unknown value), Project_Membership (member or not), Run_Creator_Flag, endpoint (the five Run_Api endpoints), run status, and spoofed `role`, `groups`, `permission` or `createdBy` values in headers, path, query or body, the handler's HTTP status equals the reference model built from `PERMISSION_MATRIX`. The model gives 403 for a missing or invalid role, then 404 for a non-visible or missing project or run (one message), then 403 for a denied permission, then the endpoint's own outcome (409 for results of a run that is not `SUCCEEDED`). Every 403 and 404 leaves the write log empty: no item, record, S3 object, execution, stop request or status change. The test runs at least 100 generated cases.
+*For any* Caller_Role (the four roles, none, two values, or an unknown value), Project_Membership (member or not), project state (absent, present, or present with `deleting = true`), Run_Creator_Flag, endpoint (the five Run_Api endpoints), run status, and spoofed `role`, `groups`, `permission` or `createdBy` values in headers, path, query or body, the handler's HTTP status equals the reference model built from `PERMISSION_MATRIX`. The model gives 403 for a missing or invalid role, then 404 for a non-visible, missing or deleting project or a missing run (one message), then 403 for a denied permission, then the endpoint's own outcome (409 for results of a run that is not `SUCCEEDED`). Every 403 and 404 leaves the write log empty: no item, record, S3 object, execution, stop request or status change. The test runs at least 100 generated cases.
 
 **Validates: Requirements 7.1, 14.1, 14.2, 14.4, 18.1, 18.2, 18.3, 18.4, 18.5, 18.6, 18.7, 18.8, 18.9, 18.10, 18.11, 18.12, 18.13, 18.15**
 
@@ -856,9 +902,9 @@ Properties 1 to 14 cover the 13 `FOR ALL` criteria of the requirements (1.8, 3.8
 
 ### Property 21: Transit files follow the effective routes
 
-*For any* generated base routes and transit operations, `effective_routes` followed by `transit_files` writes one route and one flow per effective route, with stops in `stopIds` order, `begin` 0, `end` = `durationSeconds` and `period` = `headwayMinutes` × 60. A removed route has no route, flow or vehicle. `simtj_bus` is the only vType with vClass `bus`.
+*For any* generated base routes and transit operations, `effective_routes` followed by `transit_files` writes one route and one flow per effective route, with stops in `stopIds` order, `begin` 0, `end` = `durationSeconds` and `period` = `headwayMinutes` × 60. A removed route has no route, flow or vehicle. `simtj_bus` is the only vType with vClass `bus`, and every vehicle with that vType comes from one of these flows.
 
-**Validates: Requirements 3.3, 3.4, 3.17**
+**Validates: Requirements 3.3, 3.4, 3.17, 3.22**
 
 ### Property 22: Bus paths match a reference search
 
@@ -874,15 +920,15 @@ Properties 1 to 14 cover the 13 `FOR ALL` criteria of the requirements (1.8, 3.8
 
 ### Property 24: Inputs are verified before any processing
 
-*For any* generated Run_Input_Manifest and artifact set, and *for any* one artifact made missing or changed by one byte, `execute_run` exits 2 and calls no Patch_Applier, router, engine or uploader function. The unmodified set passes verification.
+*For any* generated Run_Input_Manifest and artifact set, the `roads` artifact included, and *for any* one artifact made missing or changed by one byte, `execute_run` exits 2 and calls no `parse_base_routes`, Patch_Applier, router, engine or uploader function. The unmodified set passes verification.
 
-**Validates: Requirements 2.3, 2.4**
+**Validates: Requirements 2.3, 2.4, 3.21**
 
 ### Property 25: The Run_Input_Manifest copies its producers' checksums
 
 *For any* generated version, network manifest and demand manifest, `buildRunInputManifest` returns a document that parses as `RunInputManifest`, has exactly one artifact per role, and lists the `vtypes` and `routes` artifacts with the S3 keys and checksums of the demand manifest, the `network` and `roads` artifacts with those of the network manifest, and the `patchSet` artifact with the version's `interventionsS3Key` and `interventionsChecksum`.
 
-**Validates: Requirements 3.15**
+**Validates: Requirements 3.15, 3.21**
 
 ### Property 26: Outputs stay under the prefix, are never overwritten, and the manifest is last
 
@@ -938,6 +984,18 @@ Properties 1 to 14 cover the 13 `FOR ALL` criteria of the requirements (1.8, 3.8
 
 **Validates: Requirements 15.5**
 
+### Property 35: The Effective_Transit_Route_Set matches a reference model
+
+*For any* generated list of 0 to 20 Base_Transit_Routes with distinct `routeId`s, and *for any* generated set of `UPSERT_TRANSIT_ROUTE` and `REMOVE_TRANSIT_ROUTE` operations with at most one operation per `routeId` (`routeId`s drawn from the base routes and from new IDs), `effective_routes` returns the same routes as a reference model. The model is a dictionary keyed by `routeId`: fill it from the base, assign each upsert, delete each removal's key, and sort by `routeId`. The result holds at most one route per `routeId`, holds no route whose `routeId` a removal names, and gives every route set by an upsert that upsert's `opId` and every unchanged base route no `opId`. The test runs at least 100 generated cases.
+
+**Validates: Requirements 3.22, 3.25**
+
+### Property 36: Base route parsing accepts valid lists and names the first defect
+
+*For any* generated list of valid `BaseTransitRoute` entries, `parse_base_routes` returns them unchanged and in order, and an absent `transitRoutes` member returns `[]`. *For any* such list with one injected defect (a removed `routeId`, `stopIds` or `headwayMinutes` at a generated index, or a copy of an earlier entry's `routeId` at a later index), it raises `BASE_ROUTE_INVALID` or `BASE_ROUTE_DUPLICATE` with that entry index, and with the `routeId` whenever the defective entry has one. `execute_run` then exits `3` before any Patch_Applier call.
+
+**Validates: Requirements 3.23, 3.24**
+
 ## Error Handling
 
 ### Run_Api responses
@@ -946,7 +1004,7 @@ Properties 1 to 14 cover the 13 `FOR ALL` criteria of the requirements (1.8, 3.8
 |---|---|---|---|
 | Missing, multiple or unknown role | 403 | `FORBIDDEN` | 18.2 |
 | Bad `Idempotency-Key`, body contract failure, undeclared field | 400 | `VALIDATION_ERROR` + `fieldErrors` | 1.2, 1.3 |
-| Project not visible or missing; scenario, version or run missing | 404 | `NOT_FOUND`, message `"Not found."` | 7.1, 14.2, 18.4 |
+| Project not visible, missing or being deleted (`deleting = true`, at the access check or the step 8 `ConditionCheck`); scenario, version or run missing | 404 | `NOT_FOUND`, message `"Not found."` | 7.1, 14.2, 18.4, geo X-19 |
 | Permission denied | 403 | `FORBIDDEN` | 18.5 |
 | Same key, different body | 409 | `IDEMPOTENCY_CONFLICT` | 1.7 |
 | Fallback_Flag `precomputed` | 503 | `SERVICE_UNAVAILABLE` | 7.9 |
@@ -979,7 +1037,7 @@ Every body is an Error_Envelope from `toSafeEnvelope`, with `correlationId` and 
 
 ### Runner messages
 
-Runner failure messages come from a template table keyed by `detailCode`, for example `TRANSIT_UNROUTABLE`: `"Transit route {routeId} (operation {opId}) has no bus path between stops {fromStopId} and {toStopId}."`. Placeholders accept only values that match `ID_PATTERNS` or `SumoId`, and integer counts. Tool stderr goes to the task log, truncated to the last 20 lines with paths replaced by their base names. It never goes into a message, event or item (8.7, 15.5).
+Runner failure messages come from a template table keyed by `detailCode`. `TRANSIT_UNROUTABLE` has two templates. For an operation-set route: `"Transit route {routeId} (operation {opId}) has no bus path between stops {fromStopId} and {toStopId}."`. For an unchanged base route, the same text without the operation clause (3.9). `BASE_ROUTE_INVALID`: `"Base transit route {routeId} at entry {index} is invalid."`, or `"Base transit route entry {index} is invalid."` when the entry has no string `routeId`. `BASE_ROUTE_DUPLICATE`: `"Base transit route {routeId} appears twice (entry {index})."` (3.24). Placeholders accept only values that match `ID_PATTERNS` or `SumoId`, and integer counts. Tool stderr goes to the task log, truncated to the last 20 lines with paths replaced by their base names. It never goes into a message, event or item (8.7, 15.5).
 
 ## Testing Strategy
 
@@ -988,7 +1046,7 @@ Runner failure messages come from a template table keyed by `detailCode`, for ex
 | Layer | Tool | Scope |
 |---|---|---|
 | Pure TS units and properties | Vitest + fast-check | `planTransition`, `classifyConditionFailure`, `eventSequence`, `decideAccess`, `decideAdmission`, `buildRunInputManifest`, `mapExitCode`, `readTaskStop`, `verifyRunOutputs`, `computeMeasurements`, `presignableKeys`, `toSafeEnvelope`, logger |
-| Pure Python units and properties | pytest + Hypothesis | `apply_direction_ops`, `build_tls_program`, `effective_routes`, `transit_files`, `shortest_bus_path`, `check_demand_files`, `routes_to_trips`, `compose_routability`, `unroutable_gate`, `build_sumocfg`, `compute_metrics`, `chunk_frames`, `SumoProjection`, `build_result_manifest`, `OrderedUploader`, `plan_transition` |
+| Pure Python units and properties | pytest + Hypothesis | `apply_direction_ops`, `build_tls_program`, `parse_base_routes`, `effective_routes`, `transit_files`, `shortest_bus_path`, `check_demand_files`, `routes_to_trips`, `compose_routability`, `unroutable_gate`, `build_sumocfg`, `compute_metrics`, `chunk_frames`, `SumoProjection`, `build_result_manifest`, `OrderedUploader`, `plan_transition` |
 | Handlers on DynamoDB Local | Vitest, AWS SDK v3 against `DYNAMODB_LOCAL_ENDPOINT`, Step Functions, ECS and S3 stubs | Properties 1, 5, 6, 7, 14; per-endpoint example tests |
 | Runner on DynamoDB Local | pytest, boto3 against the same endpoint | Property 8; runner transition examples |
 | SUMO fixture tests (`@pytest.mark.sumo`) | real `netconvert`, `duarouter`, `sumo` from the pinned wheel | Property 2; direction, signal and transit fixtures; 3.5; 6.8 SIGTERM; 10.6 repeat run |
@@ -1011,7 +1069,9 @@ DynamoDB Local is required, not optional. When `DYNAMODB_LOCAL_ENDPOINT` is unse
 
 For each requirement: one happy path, one invalid input with its documented code, and one fixture-based boundary test. Specific cases:
 
-- `POST /runs`: missing key, 7-character key, 129-character key; body with `status`, `createdBy` or `runId`; defaults (1.12); 202 body; execution name and input (1.9); start failure → `FAILED` + 503 (1.10); `createdBy` from the token when the body or a header carries another value (1.13).
+- `POST /runs`: missing key, 15-character key (rejected), 16- and 128-character keys (accepted), 129-character key (1.2); body with `status`, `createdBy` or `runId`; defaults (1.12); 202 body; execution name and input (1.9); start failure → `FAILED` + 503 (1.10); `createdBy` from the token when the body or a header carries another value (1.13).
+- Project deletion rulings (DynamoDB Local): the `Run` and Idempotency_Record builders set `ProjectItemsPK = projectItemsPartitionValue(projectId)`, and the counter builders do not (one test per builder, geo X-16). A `Run` item is found by a `ProjectItemsIndex` query with its `status` projected (geo X-18). `deleting = true` set on the project between the access check and the transaction gives 404, no `Run`, no record, unchanged counters and the input object deleted. Every Run_Api endpoint on a deleting project gives 404 (geo X-19).
+- Base transit routes: an absent `transitRoutes` member gives a run with transit flows from upserts only (3.23); a base route that a direction operation makes unroutable gives exit 3 with the `routeId` and no `opId`, and an upserted one carries its `opId` (3.9); a run over the Zona Río reference network creates `simtj_bus` vehicles from its base routes with no transit operation (3.17); a `REMOVE_TRANSIT_ROUTE` of a base route leaves no vehicle on it (3.4, 3.22).
 - Admission: each rule of Property 29 with one concrete fixture; Fallback_Flag `precomputed` (7.9); SSM failure (7.10).
 - Cancel: non-terminal (202, both stop calls made, 6.4); terminal (200, 6.5); Scenario Runner on another user's run (403, nothing called, 18.9); stop call failure still 202.
 - Finalizer: exit 0 valid (5.9); each non-zero exit; `States.TaskFailed` `Cause` parsing; `null` exit; `-fake` with `allowFakeEngine` false (16.4); `RUNNING → FINALIZING` before checks (5.1).
@@ -1032,17 +1092,19 @@ The PR records, as observed: the Property 2 and SUMO job runtimes in CI; the Zon
 | ID | Owner | Gap | Proposed resolution |
 |---|---|---|---|
 | X-01 | `contracts-agent` | The additions in Data Models: `RunInputManifest`, `CandidateIdMap`, `UnroutableTrips`, `RunnerFailureReport`, `RunResultsView`, the `Run`, `ResultManifest` and `CreateRunRequest` fields, `runOutputKey`, the four constants, `RUN_STATUS_RANK` | One serialized contract PR before the `services/simulation` and runner PRs (A-03, A-13) |
-| X-02 | requirements | Idempotency-Key 8..128 (1.2) versus the contract's 16..128 (SL-3) | Amend 1.2 to 16, or lower the contract minimum |
-| X-03 | requirements | 3.17 versus simulating base transit routes (SL-5); 11.5 if SL-7 is changed to demand-only | Wording amendments |
+| X-02 | requirements | Idempotency-Key 8..128 (1.2) versus the contract's 16..128 (SL-3) | **Resolved (A-14):** 1.2 now says 16 to 128 |
+| X-03 | requirements | 3.17 versus simulating base transit routes (SL-5); 11.5 if SL-7 is changed to demand-only | **3.17 resolved (A-15)** by the Effective_Transit_Route_Set. The 11.5 part stays conditional on SL-7. |
 | X-04 | `infra-agent` | SR-01 to SR-11. The permission table lacks `s3:DeleteObject` for `run-create`, `iot:Publish` for `run-create` and `run-cancel`, `ecs:StopTask` for `run-failure-handler`, and the price parameters | Request_Register rows in this spec's first PR |
 | X-05 | `geo-agent` | `NetworkRevisionManifest` records `projection` but not `netOffset`, which 12.2 names. With `--offset.disable-normalization` it is always `0.00,0.00` (geo asserts it), so the runner reads it from `<location>` and checks it. | Optional: add `netOffset` to the manifest for self-description |
 | X-06 | `geo-agent` | `phaseId` semantics (SL-11) and how joined signals map junctions to `tlLogic` IDs | Confirm the index-string rule, or add a junction → tlLogic map to the Network_Id_Index |
-| X-07 | `geo-agent`, `contracts-agent` | `RoadsFeatureCollection.transitRoutes` (ED-4) and stop features are required by the runner for base routes and stop placement (SL-6) | Same request as 2d-editor G-02 |
-| X-08 | `map-editor-agent` | SL-8: `validatePatchSet` should reject `SET_SIGNAL_PHASE` on a junction at either end of a topology-changing direction operation (`CONFLICTING_OPERATIONS`), so the editor catches what the runner rejects (2d-editor G-11) | Rule added in `scenario-engine` in the same release |
+| X-07 | `geo-agent`, `contracts-agent` | `RoadsFeatureCollection.transitRoutes` (ED-4) and stop features are required by the runner for base routes and stop placement (SL-6) | **Resolved (G8, geo GP-25, X-17):** `geospatial-persistence` owns the shape, `BaseTransitRouteSchema` in `@simtj/geospatial` and `simtj_geoprep.roads_model` in Python; the member is always written, possibly empty. This spec imports it (Patch_Applier "Base transit routes"). |
+| X-08 | `map-editor-agent` | SL-8: `validatePatchSet` should reject `SET_SIGNAL_PHASE` on a junction at either end of a topology-changing direction operation (`CONFLICTING_OPERATIONS`), so the editor catches what the runner rejects. The 2d-editor G-11 direction mapping itself is answered under Patch_Applier. | Rule added in `scenario-engine` in the same release |
 | X-09 | `realtime-mqtt` | The runner imports the Py_Run_Event_Publisher distribution from `services/realtime/python` (realtime A-05); its distribution name and `publish(event, { env, projectId })` signature must be stable before the image PR | Confirm the name |
 | X-10 | `realtime-mqtt` | Realtime A-07 expects `run.progress` at least every 10 s while `RUNNING`; this design emits every 5 s of wall time when the simulation advances, and a stuck SUMO step stops progress | Accept; the stale indicator is then correct |
 | X-11 | `synthetic-demand` | The runner calls `check_route_file` twice (demand file on base network, rerouted file on candidate) and composes the result; a public `check_routability` with explicit requested trips would avoid the double parse | Optional export |
 | X-12 | `geo-agent` | Admission computes the study area km² with `@simtj/geospatial`; it must be the same function as the Area_Service uses (`maxStudyAreaKm2`) | Export the function name |
+| X-13 | `infra-agent` | The ruling of geo X-18 makes the Simulations_Table `ProjectItemsIndex` project `status` (`INCLUDE`). The infrastructure-security table list (IS-12) still shows `KEYS_ONLY` for both tables. | Amend the Simulations_Table row to `INCLUDE` `status` (SR-14). This spec keeps `status` as a top-level attribute on the `Run` item either way. |
+| X-14 | `map-editor-agent` | 2d-editor G-11 answer: `SET_EDGE_DIRECTION TWO_WAY` on a lone edge `E` must add `-E`. When an edge with ID `-E` already exists but is not `E`'s twin, the runner exits 3 (`DIRECTION_TARGET_INVALID`). | `validatePatchSet` adds an `INVALID_OPERATION_TARGET` rule for this case in the same release, as 2d-editor G-11 proposes. |
 
 ## Risks and Mitigations
 

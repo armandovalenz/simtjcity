@@ -6,6 +6,16 @@
 
 Owner: `map-editor-agent`. Owned paths: `packages/scenario-engine/**` and `apps/web/src/features/editor/**`. Exit gate G3: direction, signal and transit edits saved as an immutable scenario version.
 
+**Post-design amendment (2026-10-31, commit d40750b).** The requirements changed after this design was first written. The design now covers, in place:
+
+- **2.2 and A-21:** "Reverse direction" maps to `REVERSE_DIRECTION`, a removal, or `SET_EDGE_DIRECTION` (ED-2, resolved).
+- **G1, 17.7, 17.10, 17.24 to 17.26 and A-24:** the Proposal_Preview is `mergeCandidateOperations(loaded operations, candidate operations)` from `@simtj/contracts`, with a merge summary. The engine's local type-prefixed `operationTargetKey` is removed; the engine imports `operationTargetKey` from `@simtj/contracts` (ED-15, Property 55).
+- **G2, Requirement 25, 18.22 and A-25:** Area_Mode and the Create_Scenario_Dialog (ED-9, resolved; "Area mode and scenario creation", Property 56).
+- **G8:** base transit routes come from the `roads.geojson` `transitRoutes` member, typed by `BaseTransitRouteSchema` from `@simtj/geospatial`, with `routeId` = `osm-route-<relationId>` (ED-4, resolved).
+- **22.13, 22.37, A-22, A-23 and `synthetic-demand` 11.13 to 11.16:** duplicate cell path `/odMatrix/{k}`, the whole-minute rule, the `sliceShares` length path, and `bus` cells as a schema-layer error at which `validateDemandDraft` stops (ED-12, ED-13, resolved; ED-16).
+- **Project deletion (`data-contracts` 26, geo GP-22):** a project with `deleting = true` answers 404 `NOT_FOUND` on every editor route. The editor treats it as a vanished project (ED-17).
+- **Bilingual UI:** the `es-MX` values of the new keys of Requirements 17 and 25 come from their Message_Catalog tables.
+
 The design has three deliverables:
 
 1. **`@simtj/scenario-engine` (pure TypeScript).** The Network_Context builder, `applyPatchSet`, the edit normalizer, the Edit_History, canonical serialization and `validatePatchSet` with its issue codes. It imports no DOM, network, file system or AWS module. The `geospatial-persistence` Version_Service and Approval_Endpoint import `validatePatchSet` from it, so a human save and an approved planning proposal pass the same checks (geo design, "Scenarios and versions" and "Approval").
@@ -31,19 +41,22 @@ Content from the sources below was rephrased for compliance with licensing restr
 | ID | Decision | Default in this design | Alternative and trade-off |
 |---|---|---|---|
 | ED-1 | How a two-way street maps to SUMO edges (R-01) | **Twin pairs.** `buildNetworkContext` pairs edge E (a→b) with edge T (b→a) when both exist and E's ID is T's ID with a leading `-` removed (SUMO's naming). The ID without `-` is the **canonical edge** of the pair, and its base direction is `TWO_WAY`. A lone edge is `ONE_WAY_FORWARD`. The editor normalizes a selection of T to E, so direction operations target only canonical edges. A direction operation on a non-canonical twin returns `INVALID_OPERATION_TARGET`. `TWO_WAY` on a lone edge adds a virtual reverse arc; `simulation-lifecycle` decides how netconvert applies it. | Treating every directed SUMO edge separately lets a user set `123` and `-123` to contradictory directions in one patch set, and RF-02 cannot catch that because the IDs differ. |
-| ED-2 | "Reverse direction" on a canonical edge whose base is `TWO_WAY` and whose current state is one-way (2.2 against 10.3) | The editor computes the target direction (the opposite one-way). It records `REVERSE_DIRECTION` when the base is `ONE_WAY_FORWARD`, removes the operation when the target equals the base (2.5), and otherwise records `SET_EDGE_DIRECTION` with the target. | Recording `REVERSE_DIRECTION` literally on a base two-way edge produces `INVALID_OPERATION_TARGET` under 10.3, so the control would create an invalid patch set. **Needs a one-line amendment to 2.2.** |
+| ED-2 | "Reverse direction" on a canonical edge whose base is `TWO_WAY` and whose current state is one-way (2.2 against 10.3) | The editor computes the target direction (the opposite one-way). It records `REVERSE_DIRECTION` when the base is `ONE_WAY_FORWARD`, removes the operation when the target equals the base (2.5), and otherwise records `SET_EDGE_DIRECTION` with the target. | Recording `REVERSE_DIRECTION` literally on a base two-way edge produces `INVALID_OPERATION_TARGET` under 10.3, so the control would create an invalid patch set. **Resolved (2026-10-31, A-21):** 2.2 now states this mapping. |
 | ED-3 | Signal cycle bounds (A-05) | `MIN_SIGNAL_CYCLE_SECONDS` 30 and `MAX_SIGNAL_CYCLE_SECONDS` 300, requested from `contracts-agent`. The cycle check runs only for junctions with at least one `SET_SIGNAL_PHASE` operation, so a base program outside the bounds never blocks an unrelated save. | Checking every signalized junction would make an untouched base network invalid if one OSM-derived program is outside the bounds. |
-| ED-4 | Base transit route definitions (A-03) | `roads.geojson` gains a FeatureCollection foreign member `transitRoutes: [{ routeId, name?, stopIds, headwayMinutes }]` (RFC 7946 §6.1 allows foreign members; `ZoneSet` already uses them). Requested from `geo-agent` and `contracts-agent` as an extension of geo X-06. | A separate artifact role needs a new Key_Builder key, a new IAM grant for `version` and `approval`, and one more fetch. Without the data, 4.6 (edit an existing route) and 4.9 (re-check untouched routes) cannot be met. |
+| ED-4 | Base transit route definitions (A-03) | `roads.geojson` gains a FeatureCollection foreign member `transitRoutes: [{ routeId, name?, stopIds, headwayMinutes }]` (RFC 7946 §6.1 allows foreign members; `ZoneSet` already uses them). **Resolved (G8, geo 10.9 to 10.12, GP-24, GP-25):** `geo-agent` owns the member. Its shape is `BaseTransitRouteSchema`, exported with `RoadsFeatureCollectionSchema` by `@simtj/geospatial`; `routeId` is `osm-route-<relationId>`, `name` is omitted when the relation has none, and the array is empty when no relation qualifies. The editor and the engine import both schemas and redeclare neither (geo X-17). There is no `data-contracts` contract for it. | A separate artifact role needs a new Key_Builder key, a new IAM grant for `version` and `approval`, and one more fetch. Without the data, 4.6 (edit an existing route) and 4.9 (re-check untouched routes) cannot be met. |
 | ED-5 | Order independence of schema issues (10.1, 10.7) | Schema issues carry the `opId` and target IDs of their operation, never an array index. Duplicate `opId` (RF-01) and conflicting targets (RF-02) are reported once per member operation, so permuting the operations gives the same issue multiset. All schema issues keep code `VALIDATION_ERROR` (10.1). | Forwarding the contract's "second occurrence" paths would make the Validation_Result depend on order and break Property 13. |
 | ED-6 | `SET_SIGNAL_PHASE` on an existing unsignalized junction | The Reference_Checker reports it as `UNKNOWN_REFERENCE` (contracts: "a junction that exists but has no signal is unresolved"). `validatePatchSet` reclassifies it as `INVALID_OPERATION_TARGET` when the `junctionId` is in `junctionIds`, as 10.3 asks. | Keeping `UNKNOWN_REFERENCE` makes 10.3 unreachable. |
 | ED-7 | Where `validateDemandDraft` and `desireLineWidth` live (A-19) | **They stay in the feature**, under `features/editor/demand/logic/`, with a purity test that fails on any React, DOM, `fetch` or `shared/api` import. Reasons: (1) the editor is the only consumer, because the Python Demand_Builder stays authoritative and `services/api` runs only the schema layer before a build; (2) parity with Python comes from the shared `demand-drafts` fixtures, not from shared code, so a package adds no parity; (3) `packages/scenario-engine` is a provided interface for the approval path, and demand rules would widen its public API and README for no consumer; (4) `packages/contracts` is a serialized shared file owned by `contracts-agent`, so every rule change there would queue behind other contract PRs. **Move trigger:** if `services/api` wants to run the semantic checks before starting a build, `validateDemandDraft` moves to `packages/scenario-engine/src/demand/` (same owner) in one PR, with no signature change. | Moving now to `packages/scenario-engine` costs nothing in ownership but mixes two domains in a package that `geo-agent` reads as the patch set validator. |
 | ED-8 | How the route names the scenario version | Search parameters inside the existing shell route `/projects/:projectId/editor`: `?scenarioId=…&versionId=…` for a version, `?areaId=…` for a study area with no scenario, `?view=studyArea` for the Study_Area_Selector. | A nested shell route (`/editor/:scenarioId/v/:versionId`) changes the shell's Route_Permission_Table, a shared file. |
-| ED-9 | A study area with no scenario yet (Requirement 18.22 "open the new study area") | The Editor_Session has an **area mode**: the study area and its network revision load without a scenario version. The map, the Zone_Layer, the Zone_Drawing_Tool and the demand views work, with the Demand_Draft started from the Default_Time_Profile and seed 0. A "Create scenario" control (`scenarioVersion.save`) sends `POST /projects/{projectId}/scenarios` with the name, `areaId` and a chosen `READY` demand revision. **No requirement covers scenario creation UI, so this needs a requirements amendment (gap G-01).** | Without area mode, a new study area cannot get its first zone set and demand revision through the UI, and no scenario can be created for it, because `POST /scenarios` requires a `demandRevisionId`. |
+| ED-9 | A study area with no scenario yet (Requirement 18.22 "open the new study area") | The Editor_Session has an **area mode**: the study area and its network revision load without a scenario version. The map, the Zone_Layer, the Zone_Drawing_Tool and the demand views work, with the Demand_Draft started from the Default_Time_Profile and seed 0. A "Create scenario" control (`scenarioVersion.save`) sends `POST /projects/{projectId}/scenarios` with the name, `areaId` and a chosen `READY` demand revision. **Resolved (2026-10-31, G2, A-25):** Requirement 25 states Area_Mode and the Create_Scenario_Dialog; see "Area mode and scenario creation". | Without area mode, a new study area cannot get its first zone set and demand revision through the UI, and no scenario can be created for it, because `POST /scenarios` requires a `demandRevisionId`. |
 | ED-10 | Idempotency key on a manual "Retry" | A save attempt (and an approval, zone set, demand build, study area or demand switch attempt) is one user action plus its manual "Retry" clicks. All of them send the same `Idempotency-Key`. "Save as branch" starts a new attempt (11.2). This needs `SendArgs.idempotencyKey` in the shared Api_Client (gap G-07). | The shell's Api_Client already reuses one key across its own automatic retries (5.6 holds). Without the caller key, a manual retry after a lost response can create a second version or a duplicate build. |
 | ED-11 | Ctrl+Z inside a text field | The undo and redo shortcuts are handled on the editor root and ignored when the event target is an editable text field (`input`, `textarea`, `contenteditable`), so the browser's own text undo still works there. "Undo" and "Redo" buttons always work. | Taking over Ctrl+Z inside a number input surprises keyboard users who are correcting a typed value. |
-| ED-12 | Path of a duplicate OD_Cell (22.13) | `/odMatrix/{k}` of the second entry, as `data-contracts` A-23 and the `od-duplicate-key` fixture fix. | 22.13 says `/odMatrix`. **Needs a one-line amendment**, because 22.35 makes the shared fixture win. |
-| ED-13 | The SD-2 whole-minute rule in `validateDemandDraft` | `startSeconds` and `sliceSeconds` must be multiples of 60, else `VALIDATION_ERROR` at `/timeProfile` (synthetic-demand SD-2, X-08). The message is a new key `editor.demand.error.wholeMinutes`, "Window start and slice length must be whole minutes.". The HH:MM and minutes inputs can only produce whole minutes, so in practice the rule fires only for an `odInputs` artifact loaded from an older revision. | Skipping the rule lets the editor accept drafts the builder rejects. **Needs the requirement amendment SD-2 already asks for, and the `slice-not-minute-aligned` fixture (synthetic-demand X-01).** |
+| ED-12 | Path of a duplicate OD_Cell (22.13) | `/odMatrix/{k}` of the second entry, as `data-contracts` A-23 and the `od-duplicate-key` fixture fix. | 22.13 said `/odMatrix`. **Resolved (2026-10-31, A-22):** 22.13 now names `/odMatrix/{k}`. |
+| ED-13 | The SD-2 whole-minute rule in `validateDemandDraft` | `startSeconds` and `sliceSeconds` must be multiples of 60, else `VALIDATION_ERROR` at `/timeProfile` (synthetic-demand SD-2, X-08). The message is a new key `editor.demand.error.wholeMinutes`, "Window start and slice length must be whole minutes.". The HH:MM and minutes inputs can only produce whole minutes, so in practice the rule fires only for an `odInputs` artifact loaded from an older revision. | Skipping the rule lets the editor accept drafts the builder rejects. **Resolved (2026-10-31, A-23):** 22.37 states the rule, matching `synthetic-demand` 11.13. The `slice-not-minute-aligned` fixture comes from synthetic-demand X-01. |
 | ED-14 | Text of Validation_Issues | `validatePatchSet` returns a stable `en-US` developer `message` (used by the Approval_Endpoint and Version_Service in `fieldErrors[].message`, at most `MAX_MESSAGE_LENGTH`). The editor never renders it. It renders `editor.issue.<CODE>` from the Message_Catalog with road segment and intersection names resolved from `roads.geojson`. | Putting catalog text into the package would give it a UI dependency, which 9.3 forbids. |
+| ED-15 | Proposal_Preview merge and the target key (G1, 17.7, 17.25) | `buildProposalPreview` returns `{ schemaVersion, baseNetworkRevisionId: loaded.baseNetworkRevisionId, operations: mergeCandidateOperations(loaded.operations, candidate.operations) }`, which is the Merged_Patch_Set the Approval_Endpoint writes (geo GP-17). The operations are not normalized, so they equal the contract result literally (17.26). `packages/scenario-engine` drops its own `operationTargetKey`, whose `${type}\u0000…` prefix gave `SET_EDGE_DIRECTION` and `REVERSE_DIRECTION` on one edge different keys. It imports `operationTargetKey` from `@simtj/contracts`, where both direction types share `edge\u0000<edgeId>` and both transit types share `route\u0000<routeId>`. The candidate's network mismatch is kept as the `networkMismatch` flag (17.9). | Keeping the candidate's own `baseNetworkRevisionId` in the preview would make the preview differ from the created patch set. A local merge or key could drift from the server's rule, which 17.25 forbids. |
+| ED-16 | `bus` OD cells (22.12, `synthetic-demand` 11.15, 11.16, SD-7) | A `bus` cell fails the `CreateDemandBuildRequest` schema with field code `OD_BUS_NOT_ALLOWED` (data-contracts 24.18), so `validateDemandDraft` returns the schema issues and does not run the builder layer, as the `od-bus` fixture's "not reached" fixes. A server envelope with top-level `OD_BUS_NOT_ALLOWED` (every field error is a `bus` cell) or top-level `VALIDATION_ERROR` with mixed field errors is mapped by field code, so both show the same per-cell issues. | Running the builder layer after a schema failure would report issues the builder never reaches and break fixture parity (22.35). |
+| ED-17 | A project that is being deleted (`Project.deleting`, geo GP-22) | Every project route answers 404 `NOT_FOUND` once deletion starts. A 404 at load shows the 15.16 outcome. A 404 later in the session (save, poll, create, build, approval) stops every poll of the session, keeps all drafts in state, shows the Error_Presenter copy with the `correlationId`, and offers no "Retry", because `NOT_FOUND` is not retryable. The editor does not try to tell a deleted project from a missing one. | Probing `GET /projects/{projectId}/deletion` would need `project.delete` and duplicates the shell's deletion flow. |
 
 ## Architecture
 
@@ -158,6 +171,8 @@ sequenceDiagram
 
 Network artifacts gate editing. A failure there shows the Error_Presenter copy with "Retry" and renders no partial Network_Overlay (1.8). Zone and demand reads are independent: a failure there keeps the Network_Overlay and editing controls (19.16).
 
+In Area_Mode (`?areaId=` with no `scenarioId`, 25.1) the sequence skips the scenario, version and `interventions` reads. It reads `GET /areas/{areaId}`; when `status` is not `READY` it stops with the study area status text and no overlay (25.2). Otherwise it loads `roads`, `networkIdIndex` and the Feature_Index of the study area's `networkRevisionId` with the same checks as 1.2 to 1.4, 1.8 and 1.9, lists the zone sets and takes the newest `READY` pointer as the Active_Zone_Set, and starts the Demand_Draft with `initialDemandDraft({ odInputs: null, seed: 0, … })`, which gives no Traffic_Inputs, no rows and the Default_Time_Profile (25.6).
+
 ### Validation pipeline
 
 ```mermaid
@@ -200,7 +215,7 @@ stateDiagram-v2
 
 ```
 packages/scenario-engine/
-├── package.json            @simtj/scenario-engine; exports ".", "./testing"; deps: @simtj/contracts (workspace:*)
+├── package.json            @simtj/scenario-engine; exports ".", "./testing"; deps: @simtj/contracts, @simtj/geospatial (workspace:*)
 ├── eslint.config.js        root config + purity rules (9.3)
 ├── README.md               validatePatchSet signature, Network_Context, issue codes (10.8)
 └── src/
@@ -209,7 +224,7 @@ packages/scenario-engine/
     ├── effective-network.ts applyPatchSet, EffectiveNetwork, effectiveNetworkKey, arcsOf
     ├── edits.ts            EditAction, applyEdit
     ├── history.ts          EditHistory, MAX_UNDO_ENTRIES
-    ├── serialize.ts        operationTargetKey, normalizePatchSet, serializePatchSet
+    ├── serialize.ts        normalizePatchSet, serializePatchSet (operationTargetKey comes from @simtj/contracts)
     ├── ids.ts              OpIdSource, newRouteId
     ├── issue-codes.ts      ISSUE_CODES, ISSUE_SEVERITY
     ├── validate/           index.ts, schema.ts, references.ts, targets.ts, signals.ts,
@@ -231,7 +246,8 @@ apps/web/src/features/editor/
 ├── panels/                 Toolbar.tsx, FeatureList.tsx, Inspector.tsx, DirectionControls.tsx,
 │                           SignalControls.tsx, TransitRouteEditor.tsx, IssueList.tsx,
 │                           ConflictDialog.tsx, ReadOnlyBanner.tsx, RunGateNotice.tsx, issue-text.ts
-├── proposals/              ProposalReviewPanel.tsx, proposal-preview.ts
+├── proposals/              ProposalReviewPanel.tsx, proposal-preview.ts, merge-summary.ts
+├── area-mode/              AreaModeBanner.tsx, CreateScenarioDialog.tsx, create-scenario.ts
 ├── study-area/             StudyAreaSelector.tsx, BoxHandle.tsx, box-draft.ts, area-status.ts
 ├── zones/                  ZoneList.tsx, ZoneDrawingTool.tsx, VertexListEditor.tsx, zone-draft.ts,
 │                           zone-errors.ts, active-zone-set.ts
@@ -259,23 +275,26 @@ export interface EdgeInfo {
 }
 export interface JunctionInfo { junctionId: string; signalized: boolean;
   phases: ReadonlyArray<{ phaseId: string; durationSeconds: number }> }
-export interface TransitRouteDef { routeId: string; name: string | null; stopIds: readonly string[]; headwayMinutes: number }
+// G8: the base route shape is imported, never redeclared (geo GP-25, X-17)
+import type { BaseTransitRoute, RoadsFeatureCollection } from '@simtj/geospatial';  // z.infer of BaseTransitRouteSchema, RoadsFeatureCollectionSchema
+export type TransitRouteDef = BaseTransitRoute;   // { routeId, name?, stopIds, headwayMinutes }; base IDs are `osm-route-<relationId>`
 export interface NetworkContext {
   readonly networkRevisionId: string;
   readonly index: NetworkIdIndex;                          // from @simtj/contracts
   readonly edges: ReadonlyMap<string, EdgeInfo>;
   readonly junctions: ReadonlyMap<string, JunctionInfo>;
   readonly stops: ReadonlyMap<string, { stopId: string; edgeId: string }>;
-  readonly baseTransitRoutes: ReadonlyMap<string, TransitRouteDef>;
+  readonly baseTransitRoutes: ReadonlyMap<string, TransitRouteDef>;   // from roads.transitRoutes
 }
 export type NetworkContextError =
   | { code: 'NETWORK_REVISION_MISMATCH'; expected: string; actual: string }
-  | { code: 'VALIDATION_ERROR'; path: string; detail: 'ID_SET_MISMATCH' | 'UNKNOWN_JUNCTION' | 'UNKNOWN_STOP_EDGE' | 'PHASE_SET_MISMATCH' };
+  | { code: 'VALIDATION_ERROR'; path: string; detail: 'ID_SET_MISMATCH' | 'UNKNOWN_JUNCTION' | 'UNKNOWN_STOP_EDGE' | 'PHASE_SET_MISMATCH'
+      | 'ROUTE_SET_MISMATCH' | 'UNKNOWN_ROUTE_STOP' };
 export function buildNetworkContext(index: NetworkIdIndex, roads: RoadsFeatureCollection):
   { ok: true; context: NetworkContext } | { ok: false; errors: NetworkContextError[] };
 ```
 
-`buildNetworkContext` checks that both documents name the same `networkRevisionId`, that the edge and junction ID sets of `roads.geojson` equal those of the Network_Id_Index (geo Property 10 promises this), that every edge's junctions exist, that every stop's `edgeId` exists, and that each signalized junction's `signalPhases` IDs equal its `phaseIds` in the index. The Version_Service and Approval_Endpoint call the same function, so server and browser build the same context (geo X-07).
+`buildNetworkContext` checks that both documents name the same `networkRevisionId`, that the edge and junction ID sets of `roads.geojson` equal those of the Network_Id_Index (geo Property 10 promises this), that every edge's junctions exist, that every stop's `edgeId` exists, that each signalized junction's `signalPhases` IDs equal its `phaseIds` in the index, and (G8) that the `routeId` set of `roads.transitRoutes` equals the index transit route IDs and every route `stopId` is a known stop (geo GP-24 promises both). The editor parses `roads.geojson` with `RoadsFeatureCollectionSchema` from `@simtj/geospatial`; the other artifacts use `parseContract`. The Version_Service and Approval_Endpoint call the same function, so server and browser build the same context (geo X-07). User-created routes get `route-` IDs from `newRouteId`, which never collide with the `osm-route-` base IDs because the taken set includes every base `routeId`.
 
 ```ts
 // effective-network.ts (9.2)
@@ -316,7 +335,7 @@ export type EditResult = { ok: true; patchSet: PatchSet; changed: boolean } | { 
 export function applyEdit(ctx: NetworkContext, current: PatchSet, action: EditAction, ids: OpIdSource): EditResult;
 ```
 
-`applyEdit` keeps the Working_Patch_Set normalized: one operation per target (2.4, 3.2), no operation whose effect equals the base (2.5, 3.5), and operations sorted by `operationTargetKey` (9.7). Replacing an operation keeps its `opId`, so "Show on map" and announcements stay stable. `removeRoute` records `REMOVE_TRANSIT_ROUTE` for a base route and deletes the `UPSERT_TRANSIT_ROUTE` of a route that exists only in the patch set (4.7). `upsertRoute` with fewer than 2 stops returns `TOO_FEW_STOPS`; the TransitRouteEditor keeps such a route as a local draft until it has 2 stops (4.1).
+`applyEdit` keeps the Working_Patch_Set normalized: one operation per Operation_Target_Key from `@simtj/contracts`, so at most one direction operation per edge (2.4) and one `SET_SIGNAL_PHASE` per phase (3.2); no operation whose effect equals the base (2.5, 3.5); and operations sorted by `type`, then `operationTargetKey` (9.7). `reverseDirection` computes the opposite one-way of the current effective direction and then, as 2.2 now states (A-21, ED-2), records `REVERSE_DIRECTION` when the canonical edge's base is `ONE_WAY_FORWARD`, removes the edge's direction operation when the target equals the base, and otherwise records `SET_EDGE_DIRECTION` with the target, so the control never yields `INVALID_OPERATION_TARGET`. Replacing an operation keeps its `opId`, so "Show on map" and announcements stay stable. `removeRoute` records `REMOVE_TRANSIT_ROUTE` for a base route and deletes the `UPSERT_TRANSIT_ROUTE` of a route that exists only in the patch set (4.7). `upsertRoute` with fewer than 2 stops returns `TOO_FEW_STOPS`; the TransitRouteEditor keeps such a route as a local draft until it has 2 stops (4.1).
 
 ```ts
 // history.ts (5.1–5.4)
@@ -327,9 +346,9 @@ export function record(h: EditHistory, previous: PatchSet): EditHistory;    // p
 export function undo(h: EditHistory, current: PatchSet): { history: EditHistory; patchSet: PatchSet } | null;
 export function redo(h: EditHistory, current: PatchSet): { history: EditHistory; patchSet: PatchSet } | null;
 
-// serialize.ts (9.7)
-export function operationTargetKey(op: Operation): string;  // `${type}\u0000${edgeId | junctionId\u0000phaseId | routeId}`
-export function normalizePatchSet(p: PatchSet): PatchSet;    // operations sorted by type, then target key (code-unit order)
+// serialize.ts (9.7, G1): no local target key; the contract key is imported
+import { operationTargetKey } from '@simtj/contracts';        // 'edge'|'signal'|'route' parts joined with U+0000 (data-contracts 25.1)
+export function normalizePatchSet(p: PatchSet): PatchSet;    // operations sorted by type, then operationTargetKey (code-unit order)
 export function serializePatchSet(p: PatchSet): string;      // canonicalJson(normalizePatchSet(p)) from @simtj/contracts
 
 // ids.ts
@@ -349,7 +368,7 @@ export function validatePatchSet(patchSet: unknown, networkContext: NetworkConte
 
 Rules per step (see "Validation pipeline"):
 
-1. **Schema.** `parseContract('PatchSet', patchSet)`. Each field error becomes one `VALIDATION_ERROR`. When the path starts with `/operations/{j}`, the issue takes `opId` and the target IDs (`edgeId`, `junctionId`, `phaseId`, `routeId`) from the raw operation j when they are strings. Field errors that come from RF-01 or RF-02 are replaced by `groupConflicts(rawOperations)`, which reports every operation whose `opId` or target key is shared with another operation (ED-5). Route stop counts outside 2 to `MAX_STOPS_PER_ROUTE` arrive here as schema failures with the `routeId` in `affectedIds` (4.4).
+1. **Schema.** `parseContract('PatchSet', patchSet)`. Each field error becomes one `VALIDATION_ERROR`. When the path starts with `/operations/{j}`, the issue takes `opId` and the target IDs (`edgeId`, `junctionId`, `phaseId`, `routeId`) from the raw operation j when they are strings. Field errors that come from RF-01 or RF-02 are replaced by `groupConflicts(rawOperations)`, which reports every operation whose `opId` or `operationTargetKey` (the contract function RF-02 calls) is shared with another operation (ED-5). Route stop counts outside 2 to `MAX_STOPS_PER_ROUTE` arrive here as schema failures with the `routeId` in `affectedIds` (4.4).
 2. **References.** `checkPatchSetReferences(patchSet, ctx.index)`. A `NETWORK_REVISION_MISMATCH` is returned alone, with `affectedIds` empty and both IDs in `message`. Each `UNKNOWN_REFERENCE` becomes an issue with `opId` and `affectedIds: [unresolvedId]`.
 3. **Targets.** ED-6 reclassification. `INVALID_OPERATION_TARGET` for `REVERSE_DIRECTION` on a base `TWO_WAY` edge (10.3) and for any direction operation on a non-canonical twin (ED-1).
 4. **Effective network.** `applyPatchSet`.
@@ -372,7 +391,7 @@ Declared with `defineEndpoint` inside the feature (web-shell: feature endpoints 
 |---|---|---|---|---|
 | `scenarios.list` | `GET /projects/{projectId}/scenarios` | – | `ScenarioPage` † | scenario picker |
 | `scenarios.get` | `GET /projects/{projectId}/scenarios/{scenarioId}` | – | `Scenario` | head at load, re-read for branch (5.5, 11.2) |
-| `scenarios.create` | `POST /projects/{projectId}/scenarios` | `CreateScenarioRequest` † | `{ scenario, version }` † | area mode (ED-9) |
+| `scenarios.create` | `POST /projects/{projectId}/scenarios` | `CreateScenarioRequest` † `{ name, areaId, demandRevisionId }` | 201 `{ scenario, version }` † | Create_Scenario_Dialog (25.12, ED-9) |
 | `versions.get` | `GET …/scenarios/{scenarioId}/versions/{versionId}` | – | `ScenarioVersion` | 1.1 |
 | `versions.artifact` | `GET …/versions/{versionId}/artifacts/interventions` | – | `PresignedArtifact` † | 1.5 |
 | `versions.create` | `POST …/scenarios/{scenarioId}/versions` | `CreateScenarioVersionRequest` | `ScenarioVersion` | 5.5, 11.2 |
@@ -384,12 +403,12 @@ Declared with `defineEndpoint` inside the feature (web-shell: feature endpoints 
 | `zoneSets.list` / `zoneSets.get` / `zoneSets.create` | `…/areas/{areaId}/zone-sets[/{zoneSetRevisionId}]` | `CreateZoneSetRequest` | page † / `{ pointer, manifest }` † / `ZoneSetPointer` † | 19.1, 19.12, 20.11 |
 | `zoneSets.artifact` | `GET …/zone-sets/{zoneSetRevisionId}/artifacts/zonesGeojson` | – | `PresignedArtifact` † | 19.1 |
 | `demandBuilds.create` / `demandBuilds.get` | `POST /projects/{projectId}/demand-builds`, `GET …/{demandBuildId}` | `CreateDemandBuildRequest` | `DemandBuild` | 22.21, 22.22 |
-| `demandRevisions.list` / `demandRevisions.get` | `GET /projects/{projectId}/demand-revisions[?zoneSetRevisionId]`, `…/{demandRevisionId}` | – | page † / `DemandPointerView` † | 24.3, A-15 |
+| `demandRevisions.list` / `demandRevisions.get` | `GET /projects/{projectId}/demand-revisions[?zoneSetRevisionId]`, `…/{demandRevisionId}` | – | page † / `DemandPointerView` † | 24.3, 25.9, A-15 |
 | `demandRevisions.artifact` | `GET …/demand-revisions/{demandRevisionId}/artifacts/odInputs` | – | `PresignedArtifact` † | 21.2 |
 | `planning.create` / `planning.get` | `POST /projects/{projectId}/ai/planning-requests`, `GET …/{requestId}` | planning request contract † | `{ requestId, status, correlationId }` † / `{ requestId, status, proposal?, failure? }` † | 17.3 |
 | `proposals.approve` | `POST …/ai/proposals/{proposalId}/candidates/{candidateId}/approve` | `ApproveCandidateRequest` † | `ScenarioVersion` | 17.17 |
 
-`Effect_Runner.fetchArtifact(url, contract)` is the only `fetch` call in the feature (13.1). It fetches the presigned URL with no credentials and no custom headers, parses JSON, runs `parseContract(contract, json)` and returns `{ ok, value }` or a `VALIDATION_ERROR` envelope with the load's `correlationId` (13.3). The URL is never logged or stored in state after the fetch.
+`Effect_Runner.fetchArtifact(url, schema)` is the only `fetch` call in the feature (13.1). It fetches the presigned URL with no credentials and no custom headers, parses JSON, runs `parseContract(contract, json)` (or `RoadsFeatureCollectionSchema.safeParse` from `@simtj/geospatial` for `roads`, G8) and returns `{ ok, value }` or a `VALIDATION_ERROR` envelope with the load's `correlationId` (13.3). The URL is never logged or stored in state after the fetch.
 
 ### Session (`session/`)
 
@@ -397,6 +416,7 @@ Declared with `defineEndpoint` inside the feature (web-shell: feature endpoints 
 // editor-state.ts (abridged)
 export interface EditorState {
   route: EditorRoute;                         // parsed search params (ED-8)
+  mode: 'version' | 'area';                   // 'area' = Area_Mode, version is null (25.1)
   load: LoadState;                            // 'idle' | 'loading' | { error: PresentedFailure } | 'ready'
   area: AreaContext | null;                   // StudyArea, roads, index, featureIndex, NetworkContext
   version: VersionContext | null;             // ScenarioVersion, headAtLoad, loadedPatchSet
@@ -413,16 +433,17 @@ export interface EditorState {
   zones: ZoneState;                           // active zone set, ZoneSet, manifest, Zone_Draft, save state
   demand: DemandState;                        // Demand_Draft, issues, build state, switch state
   studyArea: StudyAreaSelectorState | null;   // Box_Draft, name, validation, creation state
+  createScenario: CreateScenarioState | null; // Create_Scenario_Dialog: name, revisions, selection, attempt, errors (25.9)
   lastRunGate: RunGate | null;
 }
 
-// control-permissions.ts (15.2, 15.3, 16.1, 17.1, 18.1, 20.1, 21.1, 22.1, 24.1)
+// control-permissions.ts (15.2, 15.3, 16.1, 17.1, 18.1, 20.1, 21.1, 22.1, 24.1, 25.7)
 export const CONTROL_PERMISSION_MAP: Readonly<Record<ControlId, Permission>>;
 export type ControlAvailability = Readonly<Record<ControlId, boolean>>;
 export function deriveControlAvailability(check: (p: Permission) => boolean): ControlAvailability;
 
 // run-gate.ts (6.5–6.7, 12.5, 16.2–16.5); RunGate is the shell's event-map shape
-export function deriveRunGate(i: { runCreateAllowed: boolean; readOnly: boolean; scenarioVersionId: string | null;
+export function deriveRunGate(i: { runCreateAllowed: boolean; areaMode: boolean; readOnly: boolean; scenarioVersionId: string | null;
   validationValid: boolean; hasUnsavedChanges: boolean; previewOpen: boolean }): RunGate;
 
 // camera-store.ts (1.6, 1.7)
@@ -451,7 +472,7 @@ export function editorLog(entry: EditorLogEntry): LogEntry;                     
 | ControlId group | Permission |
 |---|---|
 | `direction.*`, `signal.*`, `transit.*`, `undo`, `redo`, `save`, `saveAsBranch` | `scenarioVersion.save` (15.3) |
-| `scenario.create` (ED-9) | `scenarioVersion.save` |
+| `createScenario.open`, `createScenario.submit` (25.7, ED-9) | `scenarioVersion.save` |
 | `runGate` | `run.create` (16.1) |
 | `proposal.ask` | `proposal.request` (17.1) |
 | `proposal.approve` | `proposal.approve` (17.1) |
@@ -461,17 +482,17 @@ export function editorLog(entry: EditorLogEntry): LogEntry;                     
 | `od.cells`, `od.addRow`, `od.removeRow`, `od.timeProfile`, `od.seed`, `demand.build` | `demand.edit` (22.1) |
 | `demandSwitch.open`, `demandSwitch.submit` | `demand.edit` (24.1) |
 
-`readOnly` is `!availability['save']` (15.5). A component for a denied control is not rendered at all, so no hidden or disabled element exists in the DOM (15.7, 18.2, 20.2, 21.7, 24.4).
+`readOnly` is `!availability['save']` (15.5). A component for a denied control is not rendered at all, so no hidden or disabled element exists in the DOM (15.7, 18.2, 20.2, 21.7, 24.4, 25.8).
 
-`deriveRunGate` rules: `visible = runCreateAllowed`. When not visible, `{ visible: false, enabled: false }` and no reason (16.3). When `readOnly`, `enabled = validationValid` with reason `VALIDATION_ERRORS` otherwise (16.5). When editing, a gate with `previewOpen` or unsaved changes is disabled with `UNSAVED_CHANGES`; otherwise an invalid result is disabled with `VALIDATION_ERRORS`; otherwise it is enabled with `scenarioVersionId` (6.5 to 6.7). `validationValid` counts `ERROR` issues only, so warnings never disable the gate (12.5). The `UNSAVED_CHANGES` reason wins over `VALIDATION_ERRORS` because the published `scenarioVersionId` would otherwise name a version that does not hold the user's edits. In area mode there is no version, so the gate is not published.
+`deriveRunGate` rules: `visible = runCreateAllowed && !areaMode`. When not visible, `{ visible: false, enabled: false }` and no reason (16.3); in Area_Mode this hidden gate is published like any other, so a stale gate from an earlier version never stays on the App_Event_Bus (25.5). When `readOnly`, `enabled = validationValid` with reason `VALIDATION_ERRORS` otherwise (16.5). When editing, a gate with `previewOpen` or unsaved changes is disabled with `UNSAVED_CHANGES`; otherwise an invalid result is disabled with `VALIDATION_ERRORS`; otherwise it is enabled with `scenarioVersionId` (6.5 to 6.7). `validationValid` counts `ERROR` issues only, so warnings never disable the gate (12.5). The `UNSAVED_CHANGES` reason wins over `VALIDATION_ERRORS` because the published `scenarioVersionId` would otherwise name a version that does not hold the user's edits.
 
 **Unsaved changes.** `hasUnsavedChanges(state) = state.working !== null && serializePatchSet(state.working) !== serializePatchSet(state.version.loadedPatchSet)` (11.5). The Zone_Draft has its own `zoneDraftDirty` (20.17). The guard component (`unsaved-guard.tsx`) blocks route changes through `useBlocker` with a ConfirmDialog "Leave without saving? Your changes will be lost." with "Stay" focused (11.6), and registers `beforeunload` only while either flag is set and the session is not read-only (11.7, 15.8).
 
-**Polling.** `poll.ts` exports `nextPollDelay(lastRequestAt, now)` = `max(0, 2000 − (now − lastRequestAt))`. The runner starts the next read only after the previous one returned, so reads are at most one per 2 s (17.3, 18.17, 22.22). Polls stop on a terminal status, on unmount or on a role change that hides the panel.
+**Polling.** `poll.ts` exports `nextPollDelay(lastRequestAt, now)` = `max(0, 2000 − (now − lastRequestAt))`. The runner starts the next read only after the previous one returned, so reads are at most one per 2 s (17.3, 18.17, 22.22). Polls stop on a terminal status, on unmount, on a role change that hides the panel, or on a `NOT_FOUND` response, which is how a project under deletion answers (ED-17).
 
 **Camera.** The runner listens to `move` on the map, keeps the latest view and writes the Camera_Store at most once per `CAMERA_WRITE_INTERVAL_MS` with a trailing write (1.6). On load it calls `parseCameraEntry`; `null` fits the camera to the study area `bboxWgs84` (1.7). It also sets the shell's `map.view` slot with `center`, `zoom`, `bearing`, `pitch`, `scenarioVersionId` and `selectedFeature`.
 
-**Logging.** `editor-log.ts` builds every Client_Logger entry from a closed type: `event`, `projectId`, `scenarioId`, `scenarioVersionId`, `correlationId`, `operationCount`, `issueCodes`, `durationMs`, `failureCategory`, `demandBuildId`, `zoneSetRevisionId`, `demandRevisionId`, `odCellCount`. No other key compiles. Goal text, Planning_Note, proposal text, OD values, Traffic_Inputs, Time_Profiles, patch set bodies, presigned URLs and tokens therefore cannot be logged (13.4, 17.22, 22.30).
+**Logging.** `editor-log.ts` builds every Client_Logger entry from a closed type: `event`, `projectId`, `areaId`, `scenarioId`, `scenarioVersionId`, `correlationId`, `operationCount`, `issueCodes`, `durationMs`, `failureCategory`, `demandBuildId`, `zoneSetRevisionId`, `demandRevisionId`, `odCellCount`. No other key compiles. Goal text, Planning_Note, proposal text, scenario names, OD values, Traffic_Inputs, Time_Profiles, patch set bodies, presigned URLs and tokens therefore cannot be logged (13.4, 17.22, 22.30, 25.18).
 
 ### Map overlay (`map/`)
 
@@ -493,7 +514,8 @@ export function edgeSourceData(roads: RoadsFeatureCollection): FeatureCollection
 export function junctionSourceData(roads: RoadsFeatureCollection): FeatureCollection;     // fid = junctionId, signalized
 export function stopSourceData(roads: RoadsFeatureCollection): FeatureCollection;         // fid = stopId
 export function changeSourceData(ctx: NetworkContext, eff: EffectiveNetwork, patch: PatchSet,
-  label: 'user' | 'proposal'): FeatureCollection;                                         // changed edges, drawn in travel direction
+  proposalOpIds: ReadonlySet<string>): FeatureCollection;                                 // changed edges, drawn in travel direction;
+                                                                                          // label 'proposal' when the op's opId is in the set (17.6, 17.7)
 export function routeSourceData(ctx: NetworkContext, eff: EffectiveNetwork): FeatureCollection;
 export function zoneSourceData(zs: ZoneSet): FeatureCollection;                           // fid = zoneId, kind, name
 export function gatewaySourceData(zs: ZoneSet, roads: RoadsFeatureCollection, box: BoxExtent,
@@ -517,7 +539,7 @@ Sources and layers (all GeoJSON sources with `promoteId: 'fid'`; base sources ge
 | `ed-routes` | `ed-routes-line` (offset line, `line-offset` 4 px), `ed-routes-label` | route name label |
 | `ed-junctions` | `ed-junctions` (circle), `ed-signals` (SDF signal icon), selection and issue rings via feature state | icon shape = signalized |
 | `ed-stops` | `ed-stops` (SDF bus stop icon), order numbers of the edited route (`text-field`) | numbers = travel order (4.2) |
-| `ed-preview` | same layers as `ed-changes` with a `"AI-suggested, not simulated"` text label along the line (17.6) | text label |
+| `ed-preview` | same layers as `ed-changes`, filtered on `label`: candidate operations get the `"AI-suggested, not simulated"` text label along the line (17.6); kept source operations use the `ed-changes` styling of the user's saved operations (17.7) | text label |
 | `ed-zones` | `ed-zones-hatch` (`fill-pattern: ed-hatch`, filter SURROUNDING), `ed-zones-internal-outline` (solid), `ed-zones-surrounding-outline` (dashed), `ed-zones-label`, `ed-zones-selected` | hatch + dash (19.6) |
 | `ed-gateways` | `ed-gateway-diamond` (SDF diamond), `ed-gateway-label` ("Gateway to {zoneName}"), `ed-traffic-input` (▶/◀ icons with "▶ enters" / "◀ leaves" text) | symbol + text (19.8, 21.5) |
 | `ed-desire` | `ed-desire-solid` and `ed-desire-dashed` (filter on `through`; `line-width: ['get', 'widthPx']`; `line-offset: ['+', 2, ['*', 0.5, ['get', 'widthPx']]]`), `ed-desire-arrow` (SDF arrowhead at the destination, `icon-rotate: ['get', 'bearing']`), `ed-desire-selected` | width + arrowhead + dash (23.2–23.4) |
@@ -549,16 +571,25 @@ Focus order is fixed by DOM order: feature list, Inspector, issue list, save con
 ### Proposal review (`proposals/`)
 
 ```ts
+import { mergeCandidateOperations, operationTargetKey } from '@simtj/contracts';   // data-contracts 25 (G1, 17.25)
 export interface ProposalPreviewState { proposal: PlanningProposal; candidateId: string; patchSet: PatchSet;
+  candidateOpIds: ReadonlySet<string>; summary: MergeSummary;
   validation: ValidationResult; networkMismatch: boolean; approve: ApproveState }
-export function buildProposalPreview(proposal: PlanningProposal, candidateId: string): PatchSet;
-// { schemaVersion: CURRENT_SCHEMA_VERSION.PatchSet, baseNetworkRevisionId: proposal.baseNetworkRevisionId, operations: candidate.operations }
+export function buildProposalPreview(loaded: PatchSet, proposal: PlanningProposal, candidateId: string): PatchSet;
+// { schemaVersion: CURRENT_SCHEMA_VERSION.PatchSet, baseNetworkRevisionId: loaded.baseNetworkRevisionId,
+//   operations: mergeCandidateOperations(loaded.operations, candidate.operations) }   (ED-15, not normalized)
+// merge-summary.ts (17.24)
+export interface MergeSummary { keptCount: number; replacedCount: number; addedCount: number }
+export function mergeSummary(source: readonly Operation[], candidate: readonly Operation[]): MergeSummary;
+// replacedCount = |{ s ∈ source : operationTargetKey(s) ∈ keys(candidate) }|, keptCount = |source| − replacedCount, addedCount = |candidate|
 ```
+
+`loaded` is the loaded scenario version's patch set (`state.version.loadedPatchSet`), not the Working_Patch_Set, because the Approval_Endpoint merges onto the stored Source_Version (geo GP-17). `networkMismatch` compares `proposal.baseNetworkRevisionId` with the loaded version's (17.9). A merged list longer than `MAX_OPERATIONS_PER_PATCH_SET`, or a candidate `opId` equal to a kept source `opId`, fails the schema step of `validatePatchSet` (data-contracts 25.5), so the preview shows those `VALIDATION_ERROR` issues and "Approve as new version" is disabled, as the server would reject the same patch set. The feature declares no merge rule and no target key; a static test fails on any `function operationTargetKey`, `mergeCandidateOperations` declaration or local operation concatenation under `features/editor/**` and `packages/scenario-engine/src/**` (17.25).
 
 - The panel renders only when `proposal.ask` is available (17.2). It holds a goal select over the five `PlanningProposal` goals, an optional note and "Ask for AI suggestions". The request body carries `areaId`, `sourceScenarioVersionId` (the loaded version), `goal`, `locale` (from `useLocale()`) and `note` (17.3).
 - Each candidate shows `rationale`, every `assumptions` and `risks` entry and the Expected_Direction as text, and the label "AI-suggested, not simulated" (17.5, 17.6).
-- "Preview" builds the Proposal_Preview, validates it against the same Network_Context, and draws it in `ed-preview`. While it is open, the editing controls and "Save as new version" are not rendered, and the user's Working_Patch_Set and Edit_History stay untouched in state (17.7, 17.8, 17.10). "Close preview" removes the preview (17.11).
-- "Approve as new version" renders only when `proposal.approve` is available (17.15), is disabled with `editor.proposal.networkMismatch` when the candidate network differs (17.9) and with `editor.proposal.invalid` when the preview has `ERROR` issues (17.14), and opens a ConfirmDialog naming the candidate, its operation count and the parent `versionId`, with "Cancel" focused (17.16). Confirming sends `proposals.approve` with `{ expectedHeadVersionId }` and the approval attempt key (17.17). Success closes the preview, loads the new version and announces (17.18). Errors keep the preview and show the Error_Presenter copy; `VERSION_CONFLICT` also offers "Reload latest version" (17.19, 17.20).
+- "Preview" builds the merged Proposal_Preview, validates it against the same Network_Context, and draws it in `ed-preview` with `changeSourceData(…, candidateOpIds)`, so candidate operations carry the AI label and kept source operations look like saved ones (17.7). It shows `editor.proposal.mergeSummary` with the `MergeSummary` counts (17.24). While it is open, the editing controls and "Save as new version" are not rendered, and the user's Working_Patch_Set and Edit_History stay untouched in state (17.7, 17.8, 17.10). "Close preview" removes the preview (17.11).
+- "Approve as new version" renders only when `proposal.approve` is available (17.15), is disabled with `editor.proposal.networkMismatch` when the candidate network differs (17.9) and with `editor.proposal.invalid` when the preview has `ERROR` issues (17.14), and opens a ConfirmDialog naming the candidate, the merged operation count and the parent `versionId`, with the same `editor.proposal.mergeSummary` text and "Cancel" focused (17.16, 17.24). Confirming sends `proposals.approve` with `{ expectedHeadVersionId }` and the approval attempt key (17.17). Success closes the preview, loads the new version and announces (17.18). Errors keep the preview and show the Error_Presenter copy; `VERSION_CONFLICT` also offers "Reload latest version" (17.19, 17.20).
 
 ### Study area selection (`study-area/`)
 
@@ -577,7 +608,30 @@ export function formatCorner(v: number): string;           // 6 decimals (18.5)
 
 - The selector reads `GET /fixture-boundary` once and calls `validateStudyAreaBox(boxDraftToPolygon(draft), fixtureBoundary, maxStudyAreaKm2)` from `@simtj/geospatial` on every Box_Draft change (18.9, A-16). The result drives the outline layer, the size text and the messages of 18.10 to 18.13.
 - `BoxHandle` is a focusable element with `role="group"`, an accessible name "Study area box" and the four corners in its description. It sits over the map at the box's screen bounds. Arrow keys nudge; Shift+arrow resizes; Ctrl or Cmd selects `NUDGE_STEP_LARGE` (18.6, 18.7). It announces the keyboard help on focus (18.8).
-- "Prepare network" is disabled with the reason text while the result is invalid, the name is empty or a request is in flight (18.14), with the comparability note beside it (18.15). Submitting sends `areas.create` with `{ name, boundary: Box_Polygon }` and the attempt key (18.16), then polls `areas.get` and announces status changes (18.17, 18.18). Server `fieldErrors` at `/boundary` are shown even when the local result was valid (18.20). `READY` offers "Open study area", which navigates to `?areaId=` (18.22, ED-9).
+- "Prepare network" is disabled with the reason text while the result is invalid, the name is empty or a request is in flight (18.14), with the comparability note beside it (18.15). Submitting sends `areas.create` with `{ name, boundary: Box_Polygon }` and the attempt key (18.16), then polls `areas.get` and announces status changes (18.17, 18.18). Server `fieldErrors` at `/boundary` are shown even when the local result was valid (18.20). `READY` offers "Open study area", which navigates to `?areaId=` and opens the study area in Area_Mode (18.22, Requirement 25, ED-9).
+
+### Area mode and scenario creation (`area-mode/`, Requirement 25)
+
+```ts
+// create-scenario.ts (pure)
+export interface CreateScenarioInput { name: string; revisions: readonly DemandPointerView[];   // READY revisions of the Active_Zone_Set
+  selectedId: string | null; inFlight: boolean; hasReadyZoneSet: boolean }
+export type CreateControlState = { kind: 'enabled' }
+  | { kind: 'disabled'; reasonKey: 'editor.createScenario.noDemand' | 'editor.createScenario.nameRequired'
+      | 'editor.createScenario.demandRequired' | 'editor.createScenario.inFlight' };
+export function createControlState(i: CreateScenarioInput): CreateControlState;          // 25.10, 25.11, 25.19
+export function toCreateScenarioRequest(name: string, areaId: string, demandRevisionId: string): CreateScenarioRequest;
+// exactly { name: name.trim(), areaId, demandRevisionId } (25.12)
+```
+
+- **Entering Area_Mode.** `route-params.ts` sets `mode: 'area'` when the route has `areaId` and no `scenarioId` (25.1). `version`, `working` and `history` stay `null`/empty. The banner `editor.areaMode.banner` renders above the Inspector (25.3).
+- **What renders.** The Network_Overlay, Zone_Layer, Zone_List, Desire_Line_Layer and Desire_Line_Table render for every role; the Zone_Drawing_Tool, Traffic_Input_Editor and OD_Table_Editor render under their own Permissions (25.4). `inspectorControls` returns no direction, signal or transit control when `mode` is `'area'`, and the Toolbar, Proposal_Review_Panel and Demand_Switch_Control are not mounted (25.5). The Run_Gate is published hidden (see `deriveRunGate`). The unsaved-changes guard tracks only the Zone_Draft in Area_Mode, because there is no Working_Patch_Set.
+- **"Create scenario"** (`createScenario.open`) renders only when `scenarioVersion.save` is allowed (25.7, 25.8) and only for a `READY` study area (25.2). It opens the Create_Scenario_Dialog, a shell ConfirmDialog-based dialog with the "Scenario name" input, a radio group of the `READY` demand revisions of the Active_Zone_Set from `demandRevisions.list?zoneSetRevisionId=` labeled `editor.createScenario.demandOption` ("{id} (synthetic)"), the Synthetic_Demand_Banner, "Cancel" and "Create" (25.9). `listDemandRevisions` returns only `READY` revisions (synthetic-demand SD-6). With no Active_Zone_Set or an empty list, `createControlState` returns `noDemand` (25.10).
+- **"Create" state.** `createControlState` returns, in order: `noDemand` when there is no `READY` zone set or no listed revision; disabled with `inFlight` while a request is in flight (design key `editor.createScenario.inFlight`, "Creating scenario…" / "Creando escenario…", because 25.11 names no key for this reason); `nameRequired` when `name.trim()` is empty; `demandRequired` when `selectedId` is `null` or not one of `revisions`; otherwise `enabled` (25.11, 25.19). The reason text sits beside "Create" and is linked with `aria-describedby` (25.17).
+- **Submit.** "Create" starts a `createScenario` attempt and emits `scenarios.create` with `toCreateScenarioRequest(...)` and the attempt key, reused on Api_Client retries and on "Retry" for that attempt (25.12, ED-10). A 201 `{ scenario, version }` closes the dialog, sets the route to `?scenarioId={scenario.scenarioId}&versionId=v000001`, which loads that version under Requirement 1 with `mode: 'version'`, and announces `editor.createScenario.done` with the name (25.13).
+- **Errors.** A 400 `VALIDATION_ERROR` puts one message per `fieldErrors` entry beside the input its path names (`/name` → name input, `/demandRevisionId` → radio group, others → above "Create"), with the `correlationId`, keeping the name and selection (25.14). Any other envelope, including 403 `FORBIDDEN`, 404 `NOT_FOUND` (a missing area, a demand revision of another project, or a project under deletion, ED-17) and 409, shows the Error_Presenter copy with the `correlationId`, keeps the inputs, reports no created scenario, and offers "Retry" only when `retryable` is true (25.15). Each message is announced (25.17).
+- **Keyboard.** On open, focus moves to "Scenario name"; focus is trapped; Tab and Shift+Tab reach every control; arrow keys move within the radio group (native radio behavior); Escape acts as "Cancel"; focus returns to "Create scenario" on close (25.16).
+- **Logging.** Entries carry `areaId`, `demandRevisionId`, `scenarioId`, error codes and durations; the scenario name has no field in `editor-log.ts` (25.18).
 
 ### Zones (`zones/`)
 
@@ -623,7 +677,7 @@ export function setTrafficInputFlags(inputs: readonly TrafficInput[], edgeId: st
   flags: { source: boolean; sink: boolean }): readonly TrafficInput[];                   // both false → removed
 export function trafficInputState(inputs: readonly TrafficInput[], edgeId: string): 'SOURCE' | 'SINK' | 'BOTH' | 'NONE';
 
-// validate-demand-draft.ts (22.9–22.16, 21.8, SD-2)
+// validate-demand-draft.ts (22.9–22.16, 22.37, 21.8, SD-2)
 export interface DemandIssue { code: DemandIssueCode; severity: 'ERROR'; path: string; message: string; affectedIds: readonly string[] }
 export function validateDemandDraft(draft: CreateDemandBuildRequest, zoneSet: ZoneSet,
   opts?: { bicycleEnabled?: boolean }): readonly DemandIssue[];
@@ -646,15 +700,15 @@ export function desireTableRows(d: ReturnType<typeof deriveDesireLines>, zones: 
 
 `validateDemandDraft` runs two layers, in the order the shared fixtures assume:
 
-1. **Schema layer.** `parseContract('CreateDemandBuildRequest', draft)`. When it fails, the function returns only the schema issues: each field error becomes an issue at its path with code `OD_BUS_NOT_ALLOWED` when the field code is `OD_BUS_NOT_ALLOWED` (22.12), and `VALIDATION_ERROR` otherwise (22.11, 22.12, 22.13 with ED-12).
+1. **Schema layer.** `parseContract('CreateDemandBuildRequest', draft)`. When it fails, the function returns only the schema issues and does not run the builder layer: each field error becomes an issue at its path with code `OD_BUS_NOT_ALLOWED` when the field code is `OD_BUS_NOT_ALLOWED` (22.12), and `VALIDATION_ERROR` otherwise (22.11, 22.12, 22.13 with ED-12). A `bus` cell is therefore always a schema-layer error, alone or with other defects, matching the `od-bus` fixture's "not reached" and the builder's 11.15 and 11.16 (ED-16).
 2. **Builder layer**, mirroring synthetic-demand `validate_semantics` checks 1, 3 to 13, in that order, and returning every issue found:
 
 | # | Check | Code | Path |
 |---|---|---|---|
 | 1 | window length is a positive multiple of 3600 | `VALIDATION_ERROR` | `/timeProfile/timeWindow` |
 | 3 | `sliceSeconds` divides the window | `VALIDATION_ERROR` | `/timeProfile` |
-| 4 | `startSeconds` and `sliceSeconds` are multiples of 60 (SD-2, ED-13) | `VALIDATION_ERROR` | `/timeProfile` |
-| 5 | `sliceShares` length equals the slice count | `VALIDATION_ERROR` | `/timeProfile/sliceShares` |
+| 4 | `startSeconds` and `sliceSeconds` are multiples of 60 (22.37, synthetic-demand 11.13, ED-13) | `VALIDATION_ERROR` | `/timeProfile` |
+| 5 | `sliceShares` length equals the slice count (synthetic-demand 11.14, SD-8) | `VALIDATION_ERROR` | `/timeProfile/sliceShares` |
 | 6 | no negative share, \|Σ − 1\| ≤ `SLICE_SHARE_SUM_TOLERANCE` | `VALIDATION_ERROR` | `/timeProfile/sliceShares` |
 | 7 | cell count ≤ zones² × vehicle classes | `VALIDATION_ERROR` | `/odMatrix` |
 | 8 | origin, then destination zone exists | `OD_UNKNOWN_ZONE` | `/odMatrix/{i}/originZoneId` or `/destinationZoneId` |
@@ -683,9 +737,11 @@ The editor declares no shape that `@simtj/contracts` has. Shapes below are eithe
 
 | Contract or function | From | Use |
 |---|---|---|
-| `PatchSet`, `Operation` (5 types), `CreateScenarioVersionRequest`, `ScenarioVersion`, `Scenario` | `@simtj/contracts` | engine model, save body (5.5) |
+| `PatchSet`, `Operation` (5 types), `CreateScenarioVersionRequest`, `ScenarioVersion`, `Scenario`, `CreateScenarioRequest` † | `@simtj/contracts` | engine model, save body (5.5), create body (25.12) |
+| `operationTargetKey`, `mergeCandidateOperations` | `@simtj/contracts` (data-contracts 25, G1) | normalization and conflict grouping (9.7, ED-5), Proposal_Preview and merge summary (17.7, 17.24 to 17.26) |
 | `NetworkIdIndex`, `checkPatchSetReferences` | `@simtj/contracts` | Network_Context, step 2 (10.2, A-06) |
-| `RoadsFeatureCollection`, `FeatureIndex` † | `@simtj/contracts` (geo X-06), plus `transitRoutes` (ED-4) | overlay, Spatial_Lookup |
+| `RoadsFeatureCollectionSchema`, `BaseTransitRouteSchema` and their types | `@simtj/geospatial` (geo GP-25, G8; no `data-contracts` contract) | overlay, Network_Context base routes (4.6, 4.9) |
+| `FeatureIndex` † | `@simtj/contracts` (geo X-06) | Spatial_Lookup |
 | `StudyArea`, `AxisAlignedBox`, `Polygon`, `FixtureBoundaryResponse` †, `CreateStudyAreaRequest` † | `@simtj/contracts` | Requirement 18 |
 | `ZoneSet`, `Zone`, `ZoneSetManifest`, `ZoneSetPointer` †, `CreateZoneSetRequest`, `FieldError` | `@simtj/contracts` | Requirements 19, 20 |
 | `TrafficInput`, `OdCell`, `OdMatrix`, `TimeProfile`, `CreateDemandBuildRequest`, `DemandBuild`, `DemandPointerView` †, `DemandOdInputs` †, `DemandSwitchRequest`, `VEHICLE_CLASSES`, `SLICE_SHARE_SUM_TOLERANCE`, `SYNTHETIC_DEMAND`, `MAX_ZONES` | `@simtj/contracts` | Requirements 21 to 24 |
@@ -716,14 +772,14 @@ Contract constants this design needs from `contracts-agent`: `MIN_SIGNAL_CYCLE_S
 | `VALIDATION_ERROR` | `/odMatrix/{i}/vehiclesPerHour` | `editor.demand.error.vehiclesPerHour` |
 | `VALIDATION_ERROR` | `/odMatrix/{i}/vehicleClass` | `editor.demand.error.vehicleClass` |
 | `VALIDATION_ERROR` | `/odMatrix/{k}` (duplicate, ED-12), `/odMatrix` (cell count) | `editor.demand.error.duplicateCell` |
-| `OD_BUS_NOT_ALLOWED` | `/odMatrix/{i}/vehicleClass` | `editor.demand.error.OD_BUS_NOT_ALLOWED` |
+| `OD_BUS_NOT_ALLOWED` | `/odMatrix/{i}/vehicleClass` (schema layer only, ED-16) | `editor.demand.error.OD_BUS_NOT_ALLOWED` |
 | `OD_UNKNOWN_ZONE` | `/odMatrix/{i}/originZoneId`, `/destinationZoneId` | `editor.demand.error.OD_UNKNOWN_ZONE` |
 | `OD_SURROUNDING_SELF_PAIR` | `/odMatrix/{i}` | `editor.demand.error.OD_SURROUNDING_SELF_PAIR` |
 | `ZONE_HAS_NO_SOURCE` / `ZONE_HAS_NO_SINK` | `/odMatrix/{i}/originZoneId` / `/destinationZoneId` | `editor.demand.error.ZONE_HAS_NO_SOURCE` / `…_SINK` |
 | `TRAFFIC_INPUT_NOT_GATEWAY` | `/trafficInputs/{k}/edgeId` | `editor.demand.error.TRAFFIC_INPUT_NOT_GATEWAY` |
 | `VALIDATION_ERROR` | `/timeProfile/timeWindow` | `editor.demand.error.timeWindow` |
 | `VALIDATION_ERROR` | `/timeProfile` (divisibility) | `editor.demand.error.timeSlices` |
-| `VALIDATION_ERROR` | `/timeProfile` (whole minutes, ED-13) | `editor.demand.error.wholeMinutes` (new) |
+| `VALIDATION_ERROR` | `/timeProfile` (whole minutes, 22.37, ED-13) | `editor.demand.error.wholeMinutes` |
 | `VALIDATION_ERROR` | `/timeProfile/sliceShares` | `editor.demand.error.sliceShares` |
 
 The row number in messages is `i + 1`. The path, not the message, is what the fixture test compares (22.35).
@@ -732,10 +788,12 @@ The row number in messages is `i + 1`. The path, not the message, is what the fi
 
 | Shape | Fields | Notes |
 |---|---|---|
-| `EditorRoute` | `{ scenarioId?, versionId?, areaId?, view?: 'studyArea' }` | parsed with `ID_PATTERNS` and `VersionIdSchema`; invalid values show the scenario picker (ED-8) |
+| `EditorRoute` | `{ scenarioId?, versionId?, areaId?, view?: 'studyArea' }` | parsed with `ID_PATTERNS` and `VersionIdSchema`; `areaId` without `scenarioId` opens Area_Mode (25.1); invalid values show the scenario picker (ED-8) |
+| `CreateScenarioState` | `{ name, revisions, selectedId, attempt?, fieldErrors, error? }` | name is held in state only, never logged (25.18) |
+| `MergeSummary` | `{ keptCount, replacedCount, addedCount }` | derived per preview (17.24) |
 | `CameraView` (Camera_Store value) | `{ center: [lon, lat], zoom 0..24, bearing −180..180, pitch 0..85 }` | strict Zod; anything else is ignored (1.7) |
 | `Selection` | `{ kind: 'edge' \| 'junction' \| 'stop' \| 'zone' \| 'desireLine'; id }` | edges are canonical |
-| `SaveState` | `idle` · `{ inFlight, attempt }` · `{ conflict, attempt, error }` · `{ failed, attempt, error }` | the same shape for approval, zone set, study area, demand build and demand switch |
+| `SaveState` | `idle` · `{ inFlight, attempt }` · `{ conflict, attempt, error }` · `{ failed, attempt, error }` | the same shape for approval, zone set, study area, demand build, demand switch and scenario creation |
 | `BoxDraft` | `{ west, south, east, north }` | degrees, rounded to 7 decimals |
 | `ZoneDraft` | see `zone-draft.ts` | open rings in memory, closed when sent |
 | `DemandDraft` | see `demand-draft.ts` | `rowKey` never leaves the browser |
@@ -743,12 +801,13 @@ The row number in messages is `i + 1`. The path, not the message, is what the fi
 
 ### Message_Catalog additions
 
-All keys live in the `editor` namespace with `en-US` and `es-MX` values, added by `web-shell-agent` through a serialized PR (A-13). Requirements 18 to 24 list their keys. This design adds:
+All keys live in the `editor` namespace with `en-US` and `es-MX` values, added by `web-shell-agent` through a serialized PR (A-13). Requirements 18 to 25 list their keys with both values, and Requirement 17 lists `editor.proposal.mergeSummary` with both values. Both locales use the same `{keptCount}`, `{replacedCount}`, `{addedCount}`, `{name}` and `{demandRevisionId}` parameters, and the shell's catalog parity check covers them. This design adds:
 
 - `editor.issue.<CODE>` for the eight issue codes, for example `editor.issue.TRANSIT_ROUTE_UNROUTABLE` "Route {route}: no bus path from stop {fromStop} to stop {toStop}." and `editor.issue.TRIPS_MAY_REROUTE` with the 12.2 text.
-- `editor.demand.error.wholeMinutes` (ED-13).
 - Keys for every quoted string of Requirements 1 to 17 that has no key yet, under `editor.load.*`, `editor.select.*`, `editor.inspector.*`, `editor.direction.*`, `editor.signal.*`, `editor.transit.*`, `editor.save.*`, `editor.conflict.*`, `editor.validation.*`, `editor.runGate.*`, `editor.disclosure.*` and `editor.proposal.*`. Their `en-US` values are the quoted requirement strings, and their `es-MX` values need review by a fluent speaker (A-13).
-- `editor.scenario.create`, `editor.scenario.name`, `editor.scenario.demandRevision` for area mode (ED-9), pending its amendment.
+- `editor.createScenario.inFlight`, "Creating scenario…" / "Creando escenario…", the in-flight reason of 25.11.
+
+`editor.demand.error.wholeMinutes` (22.37) and the Area_Mode keys (`editor.areaMode.banner`, `editor.createScenario.*`, Requirement 25) were design proposals before the amendment and now come from the requirement tables. The earlier placeholder keys `editor.scenario.create`, `editor.scenario.name` and `editor.scenario.demandRevision` are withdrawn. The `es-MX` values of Requirements 17 and 25 still need the fluent-speaker review of A-13.
 
 The shell's catalog check forbids "edge" and "junction" in values, so every user-facing string says "road segment" and "intersection" (glossary exception 1).
 
@@ -760,7 +819,7 @@ Every `FOR ALL` criterion of the requirements is covered below. Where several cr
 
 ### Property 1: Edit sequences produce normalized, schema-valid patch sets
 
-*For any* generated Network_Context, starting patch set and sequence of accepted `EditAction`s, the resulting patch set passes `parseContract('PatchSet')`, holds at most one direction operation per canonical edge, at most one `SET_SIGNAL_PHASE` per (`junctionId`, `phaseId`) and at most one transit operation per `routeId`, holds no operation whose effect equals the base, and its effective direction and phase durations equal the last value the sequence chose for each target.
+*For any* generated Network_Context, starting patch set and sequence of accepted `EditAction`s, including `reverseDirection` on twin pairs and lone edges in every base and effective state, the resulting patch set passes `parseContract('PatchSet')`, holds pairwise distinct `operationTargetKey` values from `@simtj/contracts` (so at most one direction operation per canonical edge, one `SET_SIGNAL_PHASE` per (`junctionId`, `phaseId`) and one transit operation per `routeId`), holds no operation whose effect equals the base, makes `validatePatchSet` report no `INVALID_OPERATION_TARGET`, and its effective direction and phase durations equal the last value the sequence chose for each target.
 
 Targets `applyEdit`, `applyPatchSet`.
 
@@ -816,7 +875,7 @@ Targets `applyPatchSet`.
 
 ### Property 8: Equal patch sets serialize to identical JSON
 
-*For any* patch set and any permutation of its operations, `serializePatchSet` returns identical strings, the operations of `normalizePatchSet(p)` are ordered by `type` and then target key, and `normalizePatchSet` is idempotent.
+*For any* patch set and any permutation of its operations, `serializePatchSet` returns identical strings, the operations of `normalizePatchSet(p)` are ordered by `type` and then by the contract `operationTargetKey`, and `normalizePatchSet` is idempotent.
 
 Targets `serializePatchSet`, `normalizePatchSet`.
 
@@ -888,11 +947,11 @@ Targets `validatePatchSet` (transit step), `graph.ts`.
 
 ### Property 17: The Network_Context builder accepts consistent artifacts and rejects each inconsistency
 
-*For any* generated consistent `NetworkIdIndex` and `RoadsFeatureCollection` pair, `buildNetworkContext` returns `ok: true`, pairs twins exactly when both IDs `x` and `-x` exist with swapped junctions, and gives each canonical edge the base direction of ED-1. *For any* single injected inconsistency (another `networkRevisionId`, a missing or extra edge or junction, an unknown junction or stop edge, a different phase set), it returns `ok: false` with the matching error.
+*For any* generated consistent `NetworkIdIndex` and `RoadsFeatureCollection` pair, `buildNetworkContext` returns `ok: true`, pairs twins exactly when both IDs `x` and `-x` exist with swapped junctions, and gives each canonical edge the base direction of ED-1. *For any* single injected inconsistency (another `networkRevisionId`, a missing or extra edge or junction, an unknown junction or stop edge, a different phase set, a `transitRoutes` `routeId` set that differs from the index transit route IDs, or a base route `stopId` that is not a known stop), it returns `ok: false` with the matching error. *For any* consistent pair, `baseTransitRoutes` holds exactly the `roads.transitRoutes` entries, keyed by their `osm-route-<relationId>` IDs.
 
 Targets `buildNetworkContext`.
 
-**Validates: Requirements 1.3**
+**Validates: Requirements 1.3, 4.6**
 
 ### Property 18: The loaded network data is never modified
 
@@ -904,11 +963,11 @@ Targets `reduce`, `edgeSourceData`, `changeSourceData`.
 
 ### Property 19: Overlay sources mirror the network and the changes
 
-*For any* `roads.geojson`, `edgeSourceData` has exactly one feature per edge with `fid` equal to the `edgeId` and `editable` equal to `inStudyArea`. *For any* patch set, `changeSourceData` has exactly one feature per canonical edge whose effective direction differs from its base, with coordinates in travel order (reversed for `ONE_WAY_REVERSE`) and `label` `'proposal'` exactly when built for a Proposal_Preview.
+*For any* `roads.geojson`, `edgeSourceData` has exactly one feature per edge with `fid` equal to the `edgeId` and `editable` equal to `inStudyArea`. *For any* patch set and set of proposal `opId`s, `changeSourceData` has exactly one feature per canonical edge whose effective direction differs from its base, with coordinates in travel order (reversed for `ONE_WAY_REVERSE`) and `label` `'proposal'` exactly when the operation that changes the edge has an `opId` in the set, and `'user'` otherwise, so in a merged Proposal_Preview only candidate operations carry the AI label.
 
 Targets `edgeSourceData`, `changeSourceData`.
 
-**Validates: Requirements 1.4, 2.6, 17.6**
+**Validates: Requirements 1.4, 2.6, 17.6, 17.7**
 
 ### Property 20: Only in-study-area canonical features are listed and editable
 
@@ -920,19 +979,19 @@ Targets `featureListEntries`, `inspectorControls`.
 
 ### Property 21: Control availability equals the Permission_Matrix (exhaustive)
 
-*For all* 4 Roles and every `ControlId` in `CONTROL_PERMISSION_MAP`, including the entries of Requirements 18 and 20 to 24, `deriveControlAvailability` with the shell's `checkPermission` over a snapshot where the project is visible returns `true` exactly when `PERMISSION_MATRIX[role][CONTROL_PERMISSION_MAP[control]]` is `ALLOW`. The test enumerates the whole domain.
+*For all* 4 Roles and every `ControlId` in `CONTROL_PERMISSION_MAP`, including the entries of Requirements 18, 20 to 24 and 25 (`createScenario.open`, `createScenario.submit` → `scenarioVersion.save`), `deriveControlAvailability` with the shell's `checkPermission` over a snapshot where the project is visible returns `true` exactly when `PERMISSION_MATRIX[role][CONTROL_PERMISSION_MAP[control]]` is `ALLOW`. The test enumerates the whole domain.
 
 Targets `deriveControlAvailability`.
 
-**Validates: Requirements 15.18**
+**Validates: Requirements 15.18, 25.7**
 
 ### Property 22: The Run_Gate follows its rule table
 
-*For any* combination of `runCreateAllowed`, `readOnly`, `scenarioVersionId`, `validationValid`, `hasUnsavedChanges` and `previewOpen`, `deriveRunGate` equals a reference rule table: hidden with no reason when `run.create` is denied; in Read_Only_Mode enabled with the `scenarioVersionId` exactly when valid, otherwise `VALIDATION_ERRORS`; while editing `UNSAVED_CHANGES` when there are unsaved changes or an open preview, otherwise `VALIDATION_ERRORS` when invalid, otherwise enabled with the `scenarioVersionId`.
+*For any* combination of `runCreateAllowed`, `areaMode`, `readOnly`, `scenarioVersionId`, `validationValid`, `hasUnsavedChanges` and `previewOpen`, `deriveRunGate` equals a reference rule table: hidden with no reason when `run.create` is denied or the session is in Area_Mode; in Read_Only_Mode enabled with the `scenarioVersionId` exactly when valid, otherwise `VALIDATION_ERRORS`; while editing `UNSAVED_CHANGES` when there are unsaved changes or an open preview, otherwise `VALIDATION_ERRORS` when invalid, otherwise enabled with the `scenarioVersionId`.
 
 Targets `deriveRunGate`.
 
-**Validates: Requirements 6.5, 6.7, 12.5, 16.2, 16.3, 16.4, 16.5**
+**Validates: Requirements 6.5, 6.7, 12.5, 16.2, 16.3, 16.4, 16.5, 25.5**
 
 ### Property 23: "Approve as new version" follows its rule table
 
@@ -952,19 +1011,19 @@ Targets `reduce` (`saveRequested`, `saveAsBranchRequested`).
 
 ### Property 25: One idempotency key per attempt
 
-*For any* sequence of save, approval, zone set, study area, demand build and demand switch events, including manual retries and "Save as branch", every request effect of one attempt carries the same `idempotencyKey`, and requests of different attempts carry different keys.
+*For any* sequence of save, approval, zone set, study area, demand build, demand switch and scenario creation events, including manual retries and "Save as branch", every request effect of one attempt carries the same `idempotencyKey`, and requests of different attempts carry different keys.
 
 Targets `reduce`, `attempts.ts`.
 
-**Validates: Requirements 5.6, 11.2, 17.17, 18.16, 20.11, 22.21, 24.8**
+**Validates: Requirements 5.6, 11.2, 17.17, 18.16, 20.11, 22.21, 24.8, 25.12**
 
 ### Property 26: Failed or in-flight writes never change the user's work
 
-*For any* editor state and any error envelope code other than `VERSION_CONFLICT` returned to a save, the Working_Patch_Set and Edit_History are unchanged and no new version is loaded. *For any* approval error, the Proposal_Preview is kept and no version is loaded. *For any* edit or zone event that arrives while a save or zone set save is in flight, `reduce` returns the same patch set or Zone_Draft and no effect.
+*For any* editor state and any error envelope code other than `VERSION_CONFLICT` returned to a save, the Working_Patch_Set and Edit_History are unchanged and no new version is loaded. *For any* approval error, the Proposal_Preview is kept and no version is loaded. *For any* error envelope returned to a scenario creation, the entered name and selection are kept and no scenario version is loaded. *For any* edit or zone event that arrives while a save or zone set save is in flight, `reduce` returns the same patch set or Zone_Draft and no effect.
 
 Targets `reduce`.
 
-**Validates: Requirements 5.8, 5.9, 15.15, 17.19, 17.20, 20.16**
+**Validates: Requirements 5.8, 5.9, 15.15, 17.19, 17.20, 20.16, 25.14, 25.15**
 
 ### Property 27: Requests never modify stored resources
 
@@ -992,7 +1051,7 @@ Targets `reduce`.
 
 ### Property 30: Opening and closing a preview is a no-op for the user's work
 
-*For any* `PlanningProposal` candidate and editor state, opening its Proposal_Preview, dispatching any edit events while it is open, and closing it leaves the Working_Patch_Set, Edit_History and Validation_Result equal to their state before, and emits no API effect.
+*For any* `PlanningProposal` candidate and editor state, opening its merged Proposal_Preview, dispatching any edit events while it is open, and closing it leaves the Working_Patch_Set, Edit_History and Validation_Result equal to their state before, and emits no API effect.
 
 Targets `reduce` (`previewOpened`, `previewClosed`), `buildProposalPreview`.
 
@@ -1008,11 +1067,11 @@ Targets `reduce`.
 
 ### Property 32: Logs carry no user text, values or URLs
 
-*For any* generated session content (goal text, Planning_Note, `rationale`, `assumptions`, `risks`, OD values, Traffic_Inputs, Time_Profiles, patch set bodies, presigned URLs and tokens) and any event sequence, no string of that content appears in the lines captured from the Client_Logger sink, and every entry has only keys of the `editor-log.ts` type.
+*For any* generated session content (goal text, Planning_Note, `rationale`, `assumptions`, `risks`, scenario names, OD values, Traffic_Inputs, Time_Profiles, patch set bodies, presigned URLs and tokens) and any event sequence, no string of that content appears in the lines captured from the Client_Logger sink, and every entry has only keys of the `editor-log.ts` type.
 
 Targets `editorLog`, `Effect_Runner`.
 
-**Validates: Requirements 13.4, 17.22, 22.30**
+**Validates: Requirements 13.4, 17.22, 22.30, 25.18**
 
 ### Property 33: Camera persistence round-trips and is throttled
 
@@ -1120,11 +1179,11 @@ Targets `setTrafficInputFlags`, `trafficInputState`.
 
 ### Property 46: One injected demand defect yields the builder's code and path
 
-*For all* Demand_Drafts generated over generated Zone_Sets that are valid except for exactly one injected defect (an unknown Zone, a negative or fractional `vehiclesPerHour`, a `bus` cell, a duplicate cell, a Surrounding_Zone self-pair, a Zone with no Source_Edges or Sink_Edges, a Traffic_Input on a non-gateway edge, a window that is not a multiple of 3,600 s, a start or slice that is not a whole minute, or shares that do not sum to 1), `validateDemandDraft` returns an `ERROR` issue with the code and path that `synthetic-demand` assigns to that defect and the shared fixtures fix.
+*For all* Demand_Drafts generated over generated Zone_Sets that are valid except for exactly one injected defect (an unknown Zone, a negative or fractional `vehiclesPerHour`, a `bus` cell, a duplicate cell, a Surrounding_Zone self-pair, a Zone with no Source_Edges or Sink_Edges, a Traffic_Input on a non-gateway edge, a window that is not a multiple of 3,600 s, a start or slice that is not a whole minute, or shares that do not sum to 1, or a `sliceShares` count that differs from the slice count), `validateDemandDraft` returns an `ERROR` issue with the code and path that `synthetic-demand` assigns to that defect and the shared fixtures fix. *For any* draft with at least one `bus` cell, alone or with other defects, the result holds only schema-layer issues, with one `OD_BUS_NOT_ALLOWED` issue at `/odMatrix/{i}/vehicleClass` per `bus` cell.
 
 Targets `validateDemandDraft`.
 
-**Validates: Requirements 21.8, 22.10, 22.11, 22.12, 22.13, 22.14, 22.15, 22.16, 22.31**
+**Validates: Requirements 21.8, 22.10, 22.11, 22.12, 22.13, 22.14, 22.15, 22.16, 22.31, 22.37**
 
 ### Property 47: Valid demand drafts have no errors in any order
 
@@ -1190,6 +1249,22 @@ Targets `sortDesireRows`.
 
 **Validates: Requirements 23.8**
 
+### Property 55: The Proposal_Preview is the contract merge, and the summary counts add up
+
+*For all* generated loaded patch sets and `PlanningProposal` candidates, including candidates that replace a direction operation with the other direction type on the same edge, replace a `SET_SIGNAL_PHASE`, replace an `UPSERT_TRANSIT_ROUTE` with a `REMOVE_TRANSIT_ROUTE` of the same route, and add new targets, `buildProposalPreview(loaded, proposal, candidateId).operations` equals `mergeCandidateOperations(loaded.operations, candidate.operations)` from `@simtj/contracts` element for element, the preview `baseNetworkRevisionId` equals the loaded one, and `mergeSummary` gives `keptCount + replacedCount = |loaded.operations|`, `keptCount + addedCount = |preview operations|` and `replacedCount` equal to the number of loaded operations whose `operationTargetKey` occurs among the candidate operations.
+
+Targets `buildProposalPreview`, `mergeSummary`.
+
+**Validates: Requirements 17.7, 17.24, 17.26**
+
+### Property 56: "Create" is enabled exactly when the dialog is complete
+
+*For all* generated scenario names (empty, whitespace-only, padded and ordinary), demand revision lists (empty or not), selections (none, listed, unlisted) and in-flight flags, `createControlState` returns `enabled` exactly when `name.trim()` is not empty, a demand revision is selected, the selection is in the listed `READY` revisions and no request is in flight, and otherwise returns `disabled` with `noDemand` when the list is empty or no `READY` zone set exists.
+
+Targets `createControlState`.
+
+**Validates: Requirements 25.10, 25.11, 25.19**
+
 ## Error Handling
 
 ### Rules
@@ -1197,14 +1272,15 @@ Targets `sortDesireRows`.
 - Every request goes through the Api_Client. The only other network call is the presigned artifact fetch (13.1).
 - Errors render through the shell's `ErrorMessage`: catalog copy for the code, "Reference: {correlationId}", and "Try again" only when `retryable` is true (13.2). The server `message` is never rendered (web-shell 15.14), so where a criterion says "show the Error_Envelope message", the design shows the Error_Presenter copy for that envelope.
 - Success UI renders only from an `ok: true` result (web-shell `useAction`). A failed write never shows a saved version, a built demand revision or a prepared study area.
-- A failed write keeps the user's draft: Working_Patch_Set, Edit_History, Box_Draft, Zone_Draft, Demand_Draft and Proposal_Preview stay in state (5.8, 15.15, 17.19, 18.21, 20.13, 22.25, 24.12).
+- A failed write keeps the user's draft: Working_Patch_Set, Edit_History, Box_Draft, Zone_Draft, Demand_Draft, Proposal_Preview and the Create_Scenario_Dialog inputs stay in state (5.8, 15.15, 17.19, 18.21, 20.13, 22.25, 24.12, 25.14, 25.15).
 - Field errors are placed next to their input when the path matches one, and listed otherwise (web-shell 6.4).
 
 ### Load failures
 
 | Condition | Outcome |
 |---|---|
-| Version, scenario or area `NOT_FOUND` | Error_Presenter copy and `correlationId`, no Network_Overlay (15.16) |
+| Version, scenario or area `NOT_FOUND` (including a project whose `deleting` flag is set, ED-17) | Error_Presenter copy and `correlationId`, no Network_Overlay (15.16) |
+| Area_Mode study area not `READY` | The 18.17 status text, no Network_Overlay, no "Create scenario" (25.2) |
 | An artifact route or presigned fetch fails | Error copy, "Retry" when retryable, no partial overlay (1.8) |
 | An artifact fails `parseContract`, or `buildNetworkContext` returns `VALIDATION_ERROR` | "The network data is invalid." with the load's `correlationId`, editing disabled (13.3) |
 | Index, Feature_Index or patch set `networkRevisionId` ≠ `baseNetworkRevisionId` | "This map does not match the scenario's network." with the `correlationId`, every editing control disabled, no overlay (1.3) |
@@ -1228,6 +1304,10 @@ Targets `sortDesireRows`.
 | Zone set | `VALIDATION_ERROR` | One row per field error with the zone name (20.12) |
 | Zone set | `NETWORK_NOT_READY`, `FORBIDDEN`, other | `editor.zones.error.NETWORK_NOT_READY` or Error copy (20.13) |
 | Demand build | `ZONE_SET_NOT_READY`, `FORBIDDEN`, `VALIDATION_ERROR`, `SERVICE_UNAVAILABLE` | Error copy, `fieldErrors` mapped to demand issues (22.25) |
+| Demand build | top-level `OD_BUS_NOT_ALLOWED` (every field error is a `bus` cell, synthetic-demand 11.15) | Error copy for `OD_BUS_NOT_ALLOWED`; `fieldErrors` mapped by field code, the same issues as for a mixed `VALIDATION_ERROR` (11.16, ED-16). The class select offers no `bus`, so this needs a drifted or hand-built draft |
+| Create scenario | `VALIDATION_ERROR` | One message per `fieldErrors` entry beside its input, name and selection kept (25.14) |
+| Create scenario | `FORBIDDEN`, `NOT_FOUND`, any 409, other | Error copy and `correlationId`, inputs kept, no scenario loaded, "Retry" only when retryable, with the same attempt key (25.15) |
+| Any project route, mid-session | `NOT_FOUND` (project deleted or being deleted, ED-17) | Every poll stops, drafts stay in state, Error copy without "Retry" |
 | Demand build | `status: FAILED` | `failure.code` with `editor.demand.error.<code>` when it exists (`DEMAND_TRIP_CAP_EXCEEDED`, `DEMAND_UNROUTABLE_THRESHOLD`), the Error_Presenter copy otherwise (22.24) |
 | Demand switch | `VALIDATION_ERROR` with `DEMAND_REVISION_UNCHANGED` | `editor.demandSwitch.error.DEMAND_REVISION_UNCHANGED` (24.10) |
 | Demand switch | `VERSION_CONFLICT` | Error copy with "Reload latest version" (24.11) |
@@ -1245,20 +1325,20 @@ Targets `sortDesireRows`.
 | Layer | Runner | Scope |
 |---|---|---|
 | Property tests, Properties 1 to 18 | Vitest + fast-check, `pnpm --filter @simtj/scenario-engine test` | engine functions over generated Network_Contexts and patch sets |
-| Property tests, Properties 19 to 54 | Vitest + fast-check, jsdom, `pnpm --filter @simtj/web test` | the pure derivation functions and the session reducer named per property |
+| Property tests, Properties 19 to 56 | Vitest + fast-check, jsdom, `pnpm --filter @simtj/web test` | the pure derivation functions and the session reducer named per property |
 | Engine examples | Vitest | per requirement: happy path, one invalid input asserting the code, the Zona Río fixture tests below |
-| Reducer examples | Vitest | load, save, conflict, branch, reload, preview, approval, study area, zone set, demand build and switch sequences with explicit effects |
-| Component tests | Vitest + Testing Library + MSW, jsdom, with `FakeMap` implementing `MapPort` | per-role tests (15.17, 16.6, 17.23, 19.17, 24.16), focus order (7.1, 15.11), keyboard paths, messages, absence of denied controls in the DOM |
+| Reducer examples | Vitest | load, save, conflict, branch, reload, preview, approval, study area, zone set, demand build and switch sequences with explicit effects; Area_Mode load (25.1, 25.2, 25.6), scenario creation success and errors (25.13 to 25.15), a mid-session `NOT_FOUND` stopping polls (ED-17) |
+| Component tests | Vitest + Testing Library + MSW, jsdom, with `FakeMap` implementing `MapPort` | per-role tests (15.17, 16.6, 17.23, 19.17, 24.16, 25.20), focus order (7.1, 15.11), keyboard paths, messages, absence of denied controls in the DOM, the merge summary text in panel and dialog (17.24), the Area_Mode banner and hidden editing controls (25.3 to 25.5), the 25.12 request body |
 | Accessibility (jsdom) | axe-core in `pnpm --filter @simtj/web test` | editor view with the Zona Río fixture, Read_Only_Mode view, Study_Area_Selector, Zone_Drawing_Tool with Vertex_List_Editor, OD table, Desire_Line_Table and Proposal_Review_Panel; fail on `serious` or `critical`; `color-contrast` disabled because jsdom cannot compute it (7.6, 15.12) |
-| Browser tests | `pnpm --filter @simtj/web test:browser` (shell config, gap G-13) | real MapLibre with a local style fixture: sources, layers, feature state, images, line offset; axe with `color-contrast`; ConfirmDialog focus trap and return (17.21, 24.15); BoxHandle arrow keys not panning the map |
-| E2E | Playwright, `pnpm test:e2e` | 7.7, 18.28, 20.20, 22.36 keyboard-only flows (gap G-09 on ownership) |
-| Static checks | `pnpm lint`, `pnpm typecheck`, tests | engine purity lint (9.3), demand logic purity test (ED-7), no `fetch(` outside `effect-runner.ts` (13.1), no role read from route, storage or body (15.1), no local grant table (15.2), `validateStudyAreaBox` imported from `@simtj/geospatial` (18.23), README lists every `IssueCode` (10.8) |
+| Browser tests | `pnpm --filter @simtj/web test:browser` (shell config, gap G-13) | real MapLibre with a local style fixture: sources, layers, feature state, images, line offset; axe with `color-contrast`; ConfirmDialog focus trap and return (17.21, 24.15, 25.16); BoxHandle arrow keys not panning the map |
+| E2E | Playwright, `pnpm test:e2e` | 7.7, 18.28, 20.20, 22.36, 25.21 keyboard-only flows (gap G-09 on ownership) |
+| Static checks | `pnpm lint`, `pnpm typecheck`, tests | engine purity lint (9.3), demand logic purity test (ED-7), no `fetch(` outside `effect-runner.ts` (13.1), no role read from route, storage or body (15.1), no local grant table (15.2), `validateStudyAreaBox` imported from `@simtj/geospatial` (18.23), README lists every `IssueCode` (10.8), no local `operationTargetKey` or merge rule and `mergeCandidateOperations` imported from `@simtj/contracts` (17.25), `BaseTransitRouteSchema` and `RoadsFeatureCollectionSchema` imported from `@simtj/geospatial` and not redeclared (G8) |
 
 ### Fixture tests
 
 - **One invalid patch set per issue code** on the Zona Río reference network (`fixtures/zona-rio/reference/`), each asserting the code and `affectedIds` (10.9). The valid counterpart of each is a happy-path test.
 - **Box parity** (18.27): a committed set of at least 10 boundaries under `apps/web/src/features/editor/study-area/__fixtures__/boundaries.json`, including the Fixture_Boundary and one box per code. `validateStudyAreaBox` and the `services/api` pure core `checkCreateAreaBoundary` must return the same codes. The Area_Service core lives in `services/api`, which the web app cannot import, so the expected codes are committed in the fixture and `geo-agent` runs the same file on its side (gap G-04).
-- **Demand drafts** (22.35): every case under `DEMAND_DRAFT_FIXTURES_DIR` runs through `validateDemandDraft`. The test asserts the schema layer's expected code and paths when the schema rejects, and otherwise the builder layer's `{ code, path }`, or no `ERROR` issue for `null`.
+- **Demand drafts** (22.35): every case under `DEMAND_DRAFT_FIXTURES_DIR` runs through `validateDemandDraft`, including `od-duplicate-key` (`/odMatrix/{k}`, 22.13), `slice-not-minute-aligned` (22.37), `slice-count-mismatch` (`/timeProfile/sliceShares`) and `od-bus` (schema layer only). The test asserts the schema layer's expected code and paths when the schema rejects, and otherwise the builder layer's `{ code, path }`, or no `ERROR` issue for `null`.
 - **Zone_Validator codes** (20.21): one stubbed 400 per code, asserting the message names the zone.
 - **Zona Río zones and demand** (19.17, 22.36): `fixtures/zona-rio/zones/` and `fixtures/zona-rio/demand/` drive the per-role zone tests and the desire line and OD table examples.
 
@@ -1284,6 +1364,7 @@ Targets `sortDesireRows`.
 | 15.18 | Flip one `CONTROL_PERMISSION_MAP` entry | Property 21 fails |
 | 10.7 | Report RF-02 conflicts on the second occurrence only | Property 12 fails |
 | 13.4 | Add `goal` to an `editorLog` call through a type cast | Property 32 fails |
+| 17.25 | Build the preview as `[...loaded.operations, ...candidate.operations]` | Property 55 fails |
 
 ### Definition of done evidence
 
@@ -1293,19 +1374,20 @@ The PR records the exit codes and summary lines of `pnpm --filter @simtj/scenari
 
 | ID | Owner | Gap | Proposed resolution |
 |---|---|---|---|
-| G-01 | Requirements (2d-editor) | No requirement covers creating a scenario in the UI, and a new study area has no path to its first zone set, demand revision and scenario (ED-9). | Add a requirement for area mode and "Create scenario" (`scenarioVersion.save`, `POST /projects/{projectId}/scenarios` with a `READY` demand revision). |
-| G-02 | `geo-agent`, `contracts-agent` | Base transit routes (ordered stops, headway) are in no artifact (ED-4, A-03). | Add `transitRoutes` as a foreign member of `RoadsFeatureCollection` (geo X-06). `ai-planning-agent` `get_transit_routes` can read the same data. |
-| G-03 | `contracts-agent` | `MIN_SIGNAL_CYCLE_SECONDS`, `MAX_SIGNAL_CYCLE_SECONDS`; the five editor issue codes in `FIELD_ERROR_CODES`; `RoadsFeatureCollection` and `FeatureIndex` (geo X-06); the geo X-03 views; `ScenarioPage`; `DemandOdInputs` (synthetic-demand X-01); the planning request, status and GET response contracts with `risks` and `expectedDirection` (ai-planning A-06). | One serialized contracts PR before the editor PR rebases. |
+| G-01 | Requirements (2d-editor) | No requirement covered creating a scenario in the UI (ED-9). | **Resolved (2026-10-31, G2):** Requirement 25. |
+| G-02 | `geo-agent`, `contracts-agent` | Base transit routes (ordered stops, headway) were in no artifact (ED-4, A-03). | **Resolved (G8):** geo 10.9 to 10.12 add `roads.geojson` `transitRoutes`, typed by `BaseTransitRouteSchema` in `@simtj/geospatial`. `ai-planning-agent` `get_transit_routes` can read the same data. |
+| G-03 | `contracts-agent` | `MIN_SIGNAL_CYCLE_SECONDS`, `MAX_SIGNAL_CYCLE_SECONDS`; the five editor issue codes in `FIELD_ERROR_CODES`; `FeatureIndex` (geo X-06); the geo X-03 views, including `CreateScenarioRequest`; `ScenarioPage`; `DemandOdInputs` (synthetic-demand X-01); the planning request, status and GET response contracts with `risks` and `expectedDirection` (ai-planning A-06). `RoadsFeatureCollection` is no longer asked of `contracts-agent` (G8, geo GP-25). | One serialized contracts PR before the editor PR rebases. |
 | G-04 | `geo-agent` | The editor needs `gatewayCandidateEdges(featureIndex, box, toleranceMeters)` exported from `@simtj/geospatial` (20.9). The box parity fixture (18.27) needs `checkCreateAreaBoundary` run on the same committed file in `services/api`. | Export the function; run the shared boundary fixture in the `services/api` test suite. |
-| G-05 | `web-shell-agent` | `editor` namespace keys: the D-14 tables, `editor.issue.<CODE>`, `editor.demand.error.wholeMinutes`, Requirements 1 to 17 strings without keys, area mode keys (A-13). | One serialized `apps/web/src/shared/` catalog PR with `es-MX` review. |
-| G-06 | `contracts-agent`, requirements | The `slice-not-minute-aligned` demand draft fixture (SD-2). 22.13 names `/odMatrix`, the fixture names `/odMatrix/{k}` (ED-12). | Add the fixture; amend 22.13 and add the SD-2 rule to Requirement 22. |
+| G-05 | `web-shell-agent` | `editor` namespace keys: the tables of Requirements 17 (`editor.proposal.mergeSummary`) and 18 to 25 with their `en-US` and `es-MX` values, `editor.issue.<CODE>`, `editor.createScenario.inFlight`, and Requirements 1 to 17 strings without keys (A-13). | One serialized `apps/web/src/shared/` catalog PR with `es-MX` review. |
+| G-06 | `contracts-agent`, requirements | The `slice-not-minute-aligned` demand draft fixture (SD-2). 22.13 named `/odMatrix`, the fixture names `/odMatrix/{k}` (ED-12). | **Requirements part resolved (2026-10-31):** 22.13 amended, 22.37 added. The fixture remains with synthetic-demand X-01. |
 | G-07 | `web-shell-agent` | `SendArgs` has no caller `idempotencyKey`, so a manual "Retry" cannot reuse the attempt's key (ED-10). | Add `idempotencyKey?: string` to `SendArgs`; the client uses it when present for every attempt and retry. |
 | G-08 | `web-shell-agent`, open owner | `useBlocker` needs a data router (`createBrowserRouter`). The owner of the "Run simulation" control that reads `editor.runGate` is not named (A-09). | Confirm the shell mounts a data router. Name the Run control owner (likely `simulation-lifecycle` UI or the shell). |
 | G-09 | `integration-owner` | The four editor E2E criteria (7.7, 18.28, 20.20, 22.36) need tests under `tests/e2e/**`, which `map-editor-agent` does not own. | `integration-owner` writes them from the scenarios in this design, or `structure.md` grants `tests/e2e/editor/**` to `map-editor-agent`. |
-| G-10 | Requirements text | 2.2 versus 10.3 on base two-way edges (ED-2). 1.8 and 5.8 say "Error_Envelope message", while the shell never renders server text. A-07 is resolved (the approval path is TypeScript in `services/api`). A-10's Session_Role is the shell's `useCurrentRole()` (web-shell G-7). A-14's note that D-14 is missing from the register is stale. | One-line amendments. |
+| G-10 | Requirements text | 2.2 versus 10.3 on base two-way edges (ED-2), **resolved by A-21**. Still open: 1.8 and 5.8 say "Error_Envelope message", while the shell never renders server text. A-07 is resolved (the approval path is TypeScript in `services/api`). A-10's Session_Role is the shell's `useCurrentRole()` (web-shell G-7). A-14's note that D-14 is missing from the register is stale. | One-line amendments. |
 | G-11 | `simulation-agent` | How netconvert applies `SET_EDGE_DIRECTION` to a twin pair and `TWO_WAY` to a lone edge (ED-1, R-01). | `simulation-lifecycle` defines the mapping. If a case cannot be applied, `validatePatchSet` gains an `INVALID_OPERATION_TARGET` rule for it in the same release. |
 | G-12 | `planning-agent` | Candidates that target a non-canonical twin will fail preview validation with `INVALID_OPERATION_TARGET` (ED-1). | The planning tools should expose canonical edge IDs only, and the Output_Guard should reject non-canonical direction targets. |
 | G-13 | `web-shell-agent` | `vitest.browser.config.ts` must include `src/features/**/*.browser.test.tsx`, and the axe browser run must cover the editor views. | Include glob in the shell's browser config. |
+| G-14 | `geo-agent` | G8 makes `@simtj/scenario-engine` import `RoadsFeatureCollectionSchema` and `BaseTransitRoute` from `@simtj/geospatial`, while `services/api` imports both packages. A future `@simtj/geospatial` import of `@simtj/scenario-engine` would create a package cycle. | Geo keeps `@simtj/geospatial` depending only on `@simtj/contracts` and pure libraries (geo design, module rules), or moves the roads schema into `packages/contracts` (GP-25 alternative). |
 
 ## Risks and Mitigations
 

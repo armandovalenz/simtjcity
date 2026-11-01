@@ -36,6 +36,7 @@ wrong, report it upstream with the link at the end of each `SKILL.md`.
 | Skill | Used for |
 |---|---|
 | `maplibre-threejs-overlay` | Three.js Vehicle_Layer inside the MapLibre map (3d-playback) |
+| `drawio-aws-quality-critique` | Pre-flight critique for `.drawio` architecture diagrams that use the AWS `aws4` stencils. Adapted from the [Draw.io Diagram Quality Critique](https://mcpmarket.com/tools/skills/draw-io-diagram-quality-critique) skill; the AWS overrides and the effective-footprint collision model are additions. Its mechanical checker is `docs/diagrams/tools/critique_drawio.py` — kept outside `.kiro/skills/` so the skill directory stays Markdown only. |
 
 ## Rules
 

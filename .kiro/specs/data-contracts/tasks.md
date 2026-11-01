@@ -242,7 +242,7 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - **Validates: Requirements 2.5**
 
 - [ ] 8. Zones and demand (Requirement 24)
-  - [~] 8.1 Add the zone Contracts
+  - [-] 8.1 Add the zone Contracts
     - Apply the contract-family checklist to `Zone`, `ZoneInput` (via `.omit` of the source and sink lists, kept strict), `CreateZoneSetRequest`, `ZoneSet` and `ZoneSetManifest`, with RF-16, RF-17, RF-18, RF-28 and the `TOO_MANY_ZONES` field code rule on the `features` array.
     - _Requirements: 24.1, 24.5, 24.6, 24.7, 24.8, 24.9, 24.10, 24.11, 24.12, 24.13_
 

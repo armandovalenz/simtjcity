@@ -6,7 +6,7 @@ includeMcpJson: true
 permissions:
   rules:
     - capability: fs_write
-      match: ["apps/web/src/features/editor/**", "packages/scenario-engine/**"]
+      match: ["apps/web/src/features/editor/**", "packages/scenario-engine/**", ".kiro/agents/**"]
       effect: allow
     - capability: fs_write
       effect: deny

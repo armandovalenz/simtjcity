@@ -6,7 +6,7 @@ includeMcpJson: true
 permissions:
   rules:
     - capability: fs_write
-      match: ["apps/web/src/features/playback/**", "packages/playback/**"]
+      match: ["apps/web/src/features/playback/**", "packages/playback/**", ".kiro/agents/**"]
       effect: allow
     - capability: fs_write
       effect: deny

@@ -7,7 +7,7 @@ includePowers: true
 permissions:
   rules:
     - capability: fs_write
-      match: ["services/agents/evaluation/**"]
+      match: ["services/agents/evaluation/**", ".kiro/agents/**"]
       effect: allow
     - capability: fs_write
       effect: deny

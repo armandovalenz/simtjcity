@@ -60,3 +60,45 @@ before resuming a run. These are process findings, not design decisions.
 - `pnpm --filter @simtj/contracts typecheck`
 - `pnpm --filter @simtj/contracts lint`
 - `pnpm --filter @simtj/contracts check:generated`  (no drift; build is idempotent)
+
+## G1 gate (task 18.1) — run under real Node 24, clean clone of feat/data-contracts-g1
+
+Preconditions now met: work committed on branch `feat/data-contracts-g1`
+(commit 852d490, + style commit e292654); Node 24.22.2 installed keg-only at
+`/opt/homebrew/opt/node@24/bin` (default node stays v25).
+
+PASSING on a clean clone under Node 24 (no engine-strict override):
+- pnpm install --frozen-lockfile, uv sync --locked — ok
+- pnpm --filter @simtj/contracts build — ok; `git status --porcelain` EMPTY
+  (generated schema/_generated/parity committed, build deterministic across 2 passes)
+- TS test 1243 passed, Python pytest 8911 passed — identical across both passes,
+  no nondeterminism (the earlier Property 57/58 flakiness fix holds)
+- check:generated — no drift; typecheck — ok
+- contracts ruff check + ruff format — clean (3 property-test files reformatted in e292654)
+
+BLOCKED — two INFRA-OWNED issues (owner: infra-agent; scripts/**, docs/**), NOT contracts defects:
+
+1. `pnpm lint` fails: 26 WS-PBT violations from scripts/check-workspace.mjs.
+   ALL 26 ARE FALSE POSITIVES (verified):
+   - 17 TS hits are a domain field `seed:` (the run fingerprint's `seed`,
+     Requirement 21.1; ComparisonProvenanceEntry.seed; `SINGLE_SEED` limitation
+     entries) — not a fast-check `{ seed }`/`{ numRuns }` option.
+   - 9 Python hits are the literal `@settings` inside docstrings that read
+     "pins no seed or `@settings`" — not a Hypothesis @settings decorator.
+   There are ZERO real run-count/seed/@settings overrides in the property tests.
+   FIX (infra): narrow the WS-PBT regexes in scripts/check-workspace.mjs so they
+   match only fast-check option objects / Hypothesis decorators, not domain
+   fields named `seed`/`settings` and not docstring/comment prose.
+
+2. `ruff check .` (8 × E501) and `ruff format --check .` (2 files) fail only in
+   docs/diagrams/tools/critique_drawio.py and scripts/add-task-owner-banner.py —
+   pre-existing, infra-owned, unrelated to data-contracts. Contracts Python is clean.
+
+Neither is fixable from contracts scope without violating path ownership and the
+shared-file serialized-merge rule. Delegate to infra-agent (owns scripts/**,
+docs tooling) to: (a) fix the WS-PBT false positives, (b) fix the docs/scripts
+ruff issues. Then re-run task 18.1 → 18.2 → 18.3 → 19.
+
+Remaining data-contracts tasks (all gate/evidence, none are code): 18.1 (passes
+except the two infra blockers above), 18.2 negative checks, 18.3 PR evidence,
+19 G1 checkpoint.

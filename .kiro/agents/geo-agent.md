@@ -7,7 +7,7 @@ includePowers: true
 permissions:
   rules:
     - capability: fs_write
-      match: ["packages/geospatial/**", "packages/demand/**", "services/api/**", "fixtures/**"]
+      match: ["packages/geospatial/**", "packages/demand/**", "services/api/**", "fixtures/**", ".kiro/agents/**"]
       effect: allow
     - capability: fs_write
       effect: deny

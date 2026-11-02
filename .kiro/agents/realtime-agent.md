@@ -7,7 +7,7 @@ includePowers: true
 permissions:
   rules:
     - capability: fs_write
-      match: ["services/realtime/**", "apps/web/src/features/realtime/**"]
+      match: ["services/realtime/**", "apps/web/src/features/realtime/**", ".kiro/agents/**"]
       effect: allow
     - capability: fs_write
       effect: deny

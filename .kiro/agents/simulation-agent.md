@@ -7,7 +7,7 @@ includePowers: true
 permissions:
   rules:
     - capability: fs_write
-      match: ["containers/sumo-runner/**", "services/simulation/**"]
+      match: ["containers/sumo-runner/**", "services/simulation/**", ".kiro/agents/**"]
       effect: allow
     - capability: fs_write
       effect: deny

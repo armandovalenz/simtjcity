@@ -102,3 +102,48 @@ ruff issues. Then re-run task 18.1 → 18.2 → 18.3 → 19.
 Remaining data-contracts tasks (all gate/evidence, none are code): 18.1 (passes
 except the two infra blockers above), 18.2 negative checks, 18.3 PR evidence,
 19 G1 checkpoint.
+
+## G1 gate — PASSING (infra fix folded in; branch feat/data-contracts-g1 @ 90fd225)
+
+Decision (user): not in production, take the fast path — fold the infra WS-PBT/ruff
+fix into the contracts branch rather than a separate PR. Done via cherry-pick
+(commit 90fd225); temp branch fix/ws-pbt-and-ruff deleted.
+
+### 18.1 — G1 commands, clean clone under real Node 24 (v24.22.2, no engine-strict override)
+All exit 0; `git status --porcelain` EMPTY after build, both passes (deterministic):
+- pnpm install --frozen-lockfile — 0
+- uv sync --locked — 0
+- pnpm --filter @simtj/contracts build — 0; git status empty
+- pnpm --filter @simtj/contracts test — 0; **1243 passed**
+- uv run pytest packages/contracts/python — 0; **8911 passed**
+- pnpm --filter @simtj/contracts check:generated — 0; no drift
+- pnpm lint — 0 (WS-PBT false positives fixed)
+- pnpm typecheck — 0
+- uv run ruff check . — 0
+- uv run ruff format --check . — 0
+Test counts identical across both passes (no nondeterminism; the Property 57/58 fix holds).
+
+### 18.2 — Negative checks (scratch worktree, each MUST fail then revert clean)
+1. Schema drift: append whitespace to schema/ComparisonResult.schema.json →
+   check:generated exit 1, 1 DRIFT line; revert → exit 0. PASS.
+2. Corrupt invalid-fixture expectation (VALIDATION_ERROR→WRONG_CODE_XYZ in a
+   comparison-result .expected.json) → fixtures.test.ts exit 1 (1 failed/543);
+   revert → exit 0. PASS.
+3. Real fast-check override: append fc.assert(..., { seed:123, numRuns:5 }) to a
+   test → WS-PBT flags both seed and numRuns, checker exit 1; revert → exit 0.
+   PASS. (Confirms the WS-PBT narrowing still catches real overrides.)
+Note: mutating the SYNTHETIC_DEMAND_LIMITATION constant does NOT fail its property
+(the property reads the same constant — self-consistent by design); the real RF-13
+negative is the invalid fixture, covered by check 2.
+
+### 18.3 — Pinned versions (evidence)
+- zod 4.6.7, canonicalize 5.1.0 (pnpm catalog)
+- pydantic 2.14.2, rfc8785 0.1.4, datamodel-code-generator 0.87.0
+- Node 24.22.2 (gate), pnpm 11.28.9, uv 0.10.11
+- Benchmark host: local dev machine (macOS/arm64). fps/latency N/A for contracts;
+  DC-3 RunEvent max byte counts and R-12 trajectory parse times are printed by the
+  size/lifecycle tests when run (see sizes-and-lifecycle.test.ts output).
+
+### 19 — G1 checkpoint
+test + pytest + check:generated all exit 0 on the committed branch under Node 24.
+Gate criteria met.

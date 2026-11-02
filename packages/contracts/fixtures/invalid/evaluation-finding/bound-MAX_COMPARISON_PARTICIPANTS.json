@@ -1,0 +1,16 @@
+{
+  "metric": "meanTravelTimeSeconds",
+  "candidateRunId": "run-cand0",
+  "baseline": 100,
+  "candidate": 90,
+  "delta": -10,
+  "unit": "seconds",
+  "evidenceRunIds": [
+    "run-base",
+    "run-cand0",
+    "run-g2",
+    "run-g3",
+    "run-g4",
+    "run-g5"
+  ]
+}

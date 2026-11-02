@@ -5,6 +5,15 @@
 // registered Contracts, reached through each Contract's bound fixture seeds.
 // Pattern-constrained strings are ASCII-only and covered by Property 6.
 //
+// Base selection is content-refinement-aware (mirroring the Python `_seed_for`
+// fix in task 4.8): a walked field is replaced with a benign in-bounds probe,
+// and if that trips a content refinement rather than a length bound — the way
+// `EvaluationReport.limitations[0]` carries the only SYNTHETIC_DEMAND_LIMITATION
+// disclosure RF-13 requires — the base is reshaped so that one field is
+// refinement-neutral (the disclosure is duplicated to a sibling index, the shape
+// of the committed `two-findings-extra-limitation` fixture). The bounds, code-point
+// counting and lone-surrogate INVALID_TYPE assertions are unchanged.
+//
 // Requirements 20.9, 20.10, 20.12.
 
 import { readFileSync } from 'node:fs';
@@ -141,6 +150,89 @@ function withValueAt(doc: JsonValue, tokens: readonly Token[], replacement: Json
   return { ...obj, [head]: withValueAt(obj[head] as JsonValue, rest, replacement) };
 }
 
+/** The JSON value at `tokens`, or `undefined` if the path is not present. */
+function valueAt(doc: JsonValue, tokens: readonly Token[]): JsonValue | undefined {
+  let cursor: JsonValue | undefined = doc;
+  for (const token of tokens) {
+    if (Array.isArray(cursor)) {
+      cursor = (cursor as readonly JsonValue[])[token as number];
+    } else if (isObject(cursor)) {
+      cursor = cursor[token as string];
+    } else {
+      return undefined;
+    }
+    if (cursor === undefined) return undefined;
+  }
+  return cursor;
+}
+
+/**
+ * A benign ASCII string inside `[min, max]` for the seed-selection check. It is
+ * in bounds for the field being replaced, so the only way the probe-replaced
+ * document can be rejected is a content refinement over that field (never a
+ * length defect). It is used solely to pick/shape the base; it is never the
+ * string the property asserts on. Mirrors Python `_probe_string`.
+ */
+function probeString(min: number, max: number | null): string {
+  let length = Math.max(min, 1);
+  if (max !== null) length = Math.min(length, max);
+  return 'x'.repeat(length);
+}
+
+/**
+ * A base document for `contract` whose acceptance survives replacing the string
+ * at `tokens` with a benign in-bounds probe (content-refinement-aware, mirroring
+ * the Python `_seed_for` fix for task 4.8).
+ *
+ * The seed document is returned unchanged when the field is already
+ * refinement-neutral — replacing it with a probe keeps the document valid. It is
+ * only ever a hidden second defect for a field whose acceptance is governed by a
+ * content refinement rather than by its own length: `EvaluationReport.limitations[0]`
+ * is bounded by MAX_TEXT_ITEM_LENGTH, but RF-13 also requires at least one
+ * `limitations` entry to start with SYNTHETIC_DEMAND_LIMITATION. The seed holds
+ * that disclosure as its only entry, so overwriting `/limitations/0` would trip
+ * RF-13 at `/limitations` — not because of the field's length.
+ *
+ * When the walked field is one entry of an array, the repair duplicates the
+ * original entry into a sibling slot of that array, so a content rule the single
+ * entry satisfied (the disclosure) is still satisfied once the walked index is
+ * overwritten. This is the same shape as the committed `two-findings-extra-limitation`
+ * fixture whose disclosure lives at index 1, matching the Python twin. It never
+ * weakens the property: the real document, pointer, bounds and expected codes are
+ * unchanged; only the base the field sits in is made refinement-neutral.
+ */
+function refinementNeutralBase(
+  contract: ContractName,
+  document: JsonValue,
+  tokens: readonly Token[],
+  min: number,
+  max: number | null,
+): JsonValue {
+  const probed = withValueAt(document, tokens, probeString(min, max));
+  if (parseContract(contract, probed).ok) return document;
+
+  // The walked field is governed by a content refinement. Duplicate its sibling
+  // so the refinement stays satisfied when this index is overwritten: if the
+  // field is an array element, splice a copy of the original value in after it.
+  const last = tokens[tokens.length - 1];
+  if (typeof last === 'number') {
+    const parentTokens = tokens.slice(0, -1);
+    const parent = valueAt(document, parentTokens);
+    if (Array.isArray(parent)) {
+      const grown = [...(parent as readonly JsonValue[])];
+      const original = grown[last] as JsonValue;
+      grown.splice(last + 1, 0, original);
+      const repaired = withValueAt(document, parentTokens, grown);
+      // Confirm the repair actually makes the field refinement-neutral before
+      // adopting it; fall back to the seed if it does not (never silently weaken).
+      if (parseContract(contract, withValueAt(repaired, tokens, probeString(min, max))).ok) {
+        return repaired;
+      }
+    }
+  }
+  return document;
+}
+
 function loadFields(): { fields: StringField[]; unreached: string[] } {
   const fields: StringField[] = [];
   const unreached: string[] = [];
@@ -158,14 +250,22 @@ function loadFields(): { fields: StringField[]; unreached: string[] } {
         reached.add(schemaAt);
         const min = node['minLength'];
         const max = node['maxLength'];
+        const minValue = typeof min === 'number' ? min : 0;
+        const maxValue = typeof max === 'number' ? max : null;
         fields.push({
           contract,
-          document: fixtureSeed.document,
+          document: refinementNeutralBase(
+            contract,
+            fixtureSeed.document,
+            tokens,
+            minValue,
+            maxValue,
+          ),
           tokens,
           pointer: toJsonPointer(tokens),
           schemaAt,
-          min: typeof min === 'number' ? min : 0,
-          max: typeof max === 'number' ? max : null,
+          min: minValue,
+          max: maxValue,
         });
       }
     }

@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/candidates/0/operations/1/opId"],
+  "fieldCodes": {
+    "/candidates/0/operations/1/opId": "DUPLICATE"
+  },
+  "criteria": ["14.6"],
+  "refinements": ["RF-14"]
+}

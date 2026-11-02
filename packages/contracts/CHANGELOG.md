@@ -2,8 +2,88 @@
 
 Every Contract `schemaVersion` change is recorded here with its reason
 (Requirement 18.7). MINOR adds optional fields or enum members; MAJOR removes,
-renames or retypes a field, or tightens a bound.
+renames or retypes a field, or tightens a bound. The full compatibility policy
+and the decision record behind these shapes are in `DECISIONS.md`.
+
+`src/changelog.test.ts` asserts that every `CURRENT_SCHEMA_VERSION` value has an
+entry here, so a new document Contract (or a version bump) cannot land without a
+line in this file.
 
 ## 1.0.0
 
-<!-- Entries are filled in task 17.4. -->
+Initial release. Every document Contract starts at `1.0.0` (Requirement 18.1).
+One line per document Contract — the contracts that carry `schemaVersion` because
+they are written to S3 or DynamoDB, or published to MQTT (DC-9) — with why the
+shape exists.
+
+### Access and project
+
+- **ProjectMembership** — membership item tying a user `sub` to a project, keyed
+  for member-based access; carries `schemaVersion` to satisfy 18.1 (A-13).
+- **Project** — project metadata; `createdBy` replaces the former owner field
+  (A-14) and `deleting` is optional with no default so a stored project
+  round-trips byte-exact (DC-18).
+- **ProjectDeletionRecord** — the authoritative record of a project deletion
+  request and its lifecycle, one valid shape per `status` (Requirement 26, A-26).
+
+### Study area and network
+
+- **StudyArea** — bounded study geography; `boundary` is an Axis_Aligned_Box
+  (DC-4) and the status values are the producer's (DC-5), with `networkRevisionId`
+  required iff `READY` and `failure` iff `FAILED`.
+- **NetworkRevisionManifest** — immutable network-revision build record,
+  including `idMappingS3Key` and the DC-11 network keys.
+- **NetworkIdIndex** — the OSM→SUMO edge/junction id index for a network
+  revision, preserving ID provenance.
+
+### Zones and demand
+
+- **ZoneSet** — the set of Admin-drawn demand zones for a network revision
+  (RF-17).
+- **ZoneSetManifest** — immutable zone-set build record (RF-18, RF-28).
+- **DemandRequest** — synthetic-demand build inputs; stored as `inputs.json` in
+  S3, so it carries `schemaVersion` (DC-9).
+- **DemandBuild** — demand build state and result; `failure.details` is an
+  optional strict object for the synthetic-demand counts and tool name (DC-10),
+  and `failure.code` accepts the DEMAND_* codes (DC-2).
+- **DemandRevisionManifest** — immutable synthetic demand build record; `synthetic`
+  is fixed to literal `true` for major version 1 so no document can describe
+  demand as observed (Requirement 17.6, product truthfulness rule 1).
+
+### Scenario and patch set
+
+- **Scenario** — a named line of versions over one study area.
+- **ScenarioVersion** — one immutable saved state; `status` is the single value
+  `READY` (DC-6) and the id is the `v000001` form (D-05), referenced as
+  `scenarioVersionId` elsewhere (D-04).
+- **PatchSet** — the change document of a scenario version; carries
+  `baseNetworkRevisionId` tying operations to an exact network revision (19.6).
+
+### Run, events and trajectories
+
+- **Run** — one SUMO execution's state; `createdBy` is required so `authorize()`
+  can compute `isRunCreator` for `run.cancel` (DC-7).
+- **ResultManifest** — the authoritative record of a finished run; RF-08 ties
+  `metricsKey`/`trajectoryKeys`/`artifactChecksums` to `SUCCEEDED` and requires
+  the SIMULATED and SYNTHETIC_DEMAND labels, and `sumoVersion` rejects
+  placeholders (10.9).
+- **RunMetrics** — the five D-02 metrics as finite, non-negative numbers with a
+  fixed unit map.
+- **RunEvent** — the MQTT run-event union discriminated by `type`; `run.stage`
+  carries `fromStatus`/`toStatus` lifecycle values checked against the transition
+  table (A-05, RF-09), replacing the free-text `stage` field.
+- **TrajectoryChunk** — a bounded chunk of replay frames per vehicle (RF-10);
+  over-limit bound fixtures are committed as recipes (DC-23).
+
+### Comparison and AI
+
+- **ComparisonResult** — the deterministic baseline-vs-candidate comparison with
+  its comparability gate and metric deltas; `labels` carry SIMULATED and
+  SYNTHETIC_DEMAND for major version 1.
+- **PlanningProposal** — an AI planning proposal; `requiresUserApproval` is the
+  literal `true`, candidates reuse the `PatchSet` operation schemas (RF-14), and
+  it carries `baseNetworkRevisionId`.
+- **EvaluationReport** — an AI evaluation report citing computed metrics;
+  `numericDeltasSource` is the literal `computed-tool`, `comparable: false` forbids
+  findings, and at least one `limitations` entry starts with
+  `SYNTHETIC_DEMAND_LIMITATION` (RF-13).

@@ -1,0 +1,15 @@
+{
+  "runId": "run-candidate0",
+  "role": "CANDIDATE",
+  "scenarioId": "scn-zonario01",
+  "scenarioVersionId": "v000002",
+  "resultManifestS3Key": "projects/prj-tijuana/runs/run-candidate0/result-manifest.json",
+  "metricsKey": "projects/prj-tijuana/runs/run-candidate0/metrics.json",
+  "metricsChecksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+  "runFingerprint": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+  "networkRevisionId": "net-zonario01",
+  "demandRevisionId": "demand-rush01",
+  "seed": 42,
+  "durationSeconds": 600,
+  "sumoVersion": "1.20.0"
+}

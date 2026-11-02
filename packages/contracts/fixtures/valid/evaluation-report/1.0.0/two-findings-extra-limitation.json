@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1.0.0",
+  "reportId": "rep-zonario03",
+  "projectId": "prj-tijuana",
+  "comparisonId": "cmp-zonario03",
+  "comparisonKind": "STREET_CHANGE",
+  "baselineRunId": "run-baseline0",
+  "comparisonRunIds": ["run-cand0", "run-cand1"],
+  "comparable": true,
+  "findings": [
+    {
+      "metric": "meanTravelTimeSeconds",
+      "candidateRunId": "run-cand0",
+      "baseline": 120,
+      "candidate": 108,
+      "delta": -12,
+      "unit": "seconds",
+      "evidenceRunIds": ["run-baseline0", "run-cand0"]
+    },
+    {
+      "metric": "throughputVehicles",
+      "candidateRunId": "run-cand1",
+      "baseline": 900,
+      "candidate": 950,
+      "delta": 50,
+      "unit": "vehicles",
+      "evidenceRunIds": ["run-baseline0", "run-cand1"]
+    }
+  ],
+  "numericDeltasSource": "computed-tool",
+  "narrative": "Two candidates improve travel time and throughput respectively.",
+  "limitations": [
+    "Only a single seed was simulated.",
+    "Demand is synthetic: OD volumes are assumptions, not observed traffic. Do not infer measured city effects."
+  ],
+  "correlationId": "33333333-4444-5555-6666-777777777777",
+  "createdAt": "2026-01-02T03:04:05.000Z"
+}

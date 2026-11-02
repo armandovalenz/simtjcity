@@ -103,15 +103,54 @@ def _with_value(document: Any, pointer: str, value: str) -> Any:
     return result
 
 
-def _seed_for(contract: str, pointer: str) -> Any:
-    """First committed valid fixture of ``contract`` (sorted) that has a string at ``pointer``."""
+def _probe_string(min_length: int, max_length: int | None) -> str:
+    """A benign ASCII string within ``[min_length, max_length]`` for the seed-selection check.
+
+    It is in bounds for the field being replaced, so the only way the probe-replaced document
+    can be rejected is a content refinement over that field (never a length defect). This value
+    is used solely to pick the seed; it is never the string the property asserts on.
+    """
+    length = max(min_length, 1)
+    if max_length is not None:
+        length = min(length, max_length)
+    return "x" * length
+
+
+def _seed_for(contract: str, pointer: str, min_length: int, max_length: int | None) -> Any:
+    """A committed valid fixture of ``contract`` whose acceptance survives replacing ``pointer``.
+
+    Returns the first sorted valid fixture that has a string at ``pointer`` and, critically, is
+    still accepted when that one field is swapped for a benign in-bounds string. The second
+    condition matters for a field whose acceptance is governed by a content refinement rather
+    than by its own length alone: ``EvaluationReport.limitations[0]`` is bounded by
+    MAX_TEXT_ITEM_LENGTH, but RF-13 additionally requires at least one ``limitations`` entry to
+    start with ``SYNTHETIC_DEMAND_LIMITATION``. A seed whose only entry is that disclosure stops
+    satisfying RF-13 the moment ``/limitations/0`` is overwritten, so a generic in-bounds string
+    would be rejected at ``/limitations`` — not because of its length. Preferring a seed that
+    keeps a disclosure entry elsewhere (the ``two-findings-extra-limitation`` fixture holds it at
+    index 1) keeps the "in-bounds strings are accepted" assumption true for the walked field,
+    matching how the TypeScript twin (Property 57) seeds EvaluationReport. This never weakens the
+    property: the min/max bounds, code-point counting and the lone-surrogate INVALID_TYPE
+    rejection are all still asserted against the real adapter.
+    """
+    fallback: Any = None
     for path in sorted((VALID_FIXTURES / _kebab(contract)).rglob("*.json")):
         document = load_json(path.read_bytes())
         try:
-            if isinstance(_get(document, pointer), str) and parse_contract(contract, document).ok:
-                return document
+            reachable = isinstance(_get(document, pointer), str)
         except KeyError:
             continue
+        if not (reachable and parse_contract(contract, document).ok):
+            continue
+        if fallback is None:
+            fallback = document
+        # Prefer a seed that stays valid when the walked field is replaced, so a
+        # content refinement (e.g. RF-13) is not a second, hidden defect.
+        probe = _probe_string(min_length, max_length)
+        if parse_contract(contract, _with_value(document, pointer, probe)).ok:
+            return document
+    if fallback is not None:
+        return fallback
     raise AssertionError(f"no committed valid fixture of {contract} reaches {pointer}")
 
 
@@ -125,11 +164,8 @@ def _bounded_fields() -> list[BoundedField]:
         found: list[tuple[str, int, int | None]] = []
         _walk(root, root, "", found)
         for pointer, min_length, max_length in found:
-            fields.append(
-                BoundedField(
-                    contract, pointer, min_length, max_length, _seed_for(contract, pointer)
-                )
-            )
+            seed = _seed_for(contract, pointer, min_length, max_length)
+            fields.append(BoundedField(contract, pointer, min_length, max_length, seed))
     return fields
 
 

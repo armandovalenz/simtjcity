@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/baseline/requestedTrips"
+  ],
+  "fieldCodes": {
+    "/baseline/requestedTrips": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/mismatches/0/baselineValue"
+  ],
+  "fieldCodes": {
+    "/mismatches/0/baselineValue": "TOO_LONG"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

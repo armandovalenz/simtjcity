@@ -1,0 +1,922 @@
+{
+  "AUTHZ_REASON_ERROR_CODE": {
+    "NOT_A_MEMBER": "NOT_FOUND",
+    "NOT_RUN_CREATOR": "FORBIDDEN",
+    "ROLE_DENIED": "FORBIDDEN"
+  },
+  "BETTER_DIRECTION": {
+    "meanStopCount": "LOWER",
+    "meanTravelTimeSeconds": "LOWER",
+    "meanWaitingTimeSeconds": "LOWER",
+    "throughputVehicles": "HIGHER",
+    "totalDelaySeconds": "LOWER"
+  },
+  "COMPARABILITY_FIELDS": [
+    "networkRevisionId",
+    "demandRevisionId",
+    "seed",
+    "durationSeconds",
+    "sumoVersion"
+  ],
+  "COMPARISON_KINDS": [
+    "STREET_CHANGE",
+    "DEMAND"
+  ],
+  "CURRENT_SCHEMA_VERSION": {
+    "ComparisonResult": "1.0.0",
+    "DemandBuild": "1.0.0",
+    "DemandRequest": "1.0.0",
+    "DemandRevisionManifest": "1.0.0",
+    "EvaluationReport": "1.0.0",
+    "NetworkIdIndex": "1.0.0",
+    "NetworkRevisionManifest": "1.0.0",
+    "PatchSet": "1.0.0",
+    "PlanningProposal": "1.0.0",
+    "Project": "1.0.0",
+    "ProjectDeletionRecord": "1.0.0",
+    "ProjectMembership": "1.0.0",
+    "ResultManifest": "1.0.0",
+    "Run": "1.0.0",
+    "RunEvent": "1.0.0",
+    "RunMetrics": "1.0.0",
+    "Scenario": "1.0.0",
+    "ScenarioVersion": "1.0.0",
+    "StudyArea": "1.0.0",
+    "TrajectoryChunk": "1.0.0",
+    "ZoneSet": "1.0.0",
+    "ZoneSetManifest": "1.0.0"
+  },
+  "D02_METRICS": [
+    "meanTravelTimeSeconds",
+    "meanWaitingTimeSeconds",
+    "totalDelaySeconds",
+    "throughputVehicles",
+    "meanStopCount"
+  ],
+  "DELTA_OUTCOMES": [
+    "IMPROVED",
+    "REGRESSED",
+    "UNCHANGED"
+  ],
+  "DELTA_RELATIVE_TOLERANCE": 1e-09,
+  "DISCLOSURE_CODES": [
+    "SAME_SCENARIO_VERSION",
+    "UNROUTABLE_TRIPS_DIFFER"
+  ],
+  "ERROR_CODES": [
+    "VALIDATION_ERROR",
+    "UNSUPPORTED_SCHEMA_VERSION",
+    "PAYLOAD_TOO_LARGE",
+    "UNAUTHENTICATED",
+    "FORBIDDEN",
+    "NOT_FOUND",
+    "VERSION_CONFLICT",
+    "IDEMPOTENCY_CONFLICT",
+    "CONFLICTING_OPERATIONS",
+    "UNKNOWN_REFERENCE",
+    "NETWORK_REVISION_MISMATCH",
+    "PATCH_SET_MISMATCH",
+    "INCOMPARABLE_RUNS",
+    "RATE_LIMITED",
+    "SERVICE_UNAVAILABLE",
+    "INTERNAL_ERROR",
+    "LAST_ADMIN",
+    "USER_NOT_ALLOWLISTED",
+    "OD_UNKNOWN_ZONE",
+    "OD_BUS_NOT_ALLOWED",
+    "OD_SURROUNDING_SELF_PAIR",
+    "ZONE_HAS_NO_SOURCE",
+    "ZONE_HAS_NO_SINK",
+    "TRAFFIC_INPUT_NOT_GATEWAY",
+    "ZONE_SET_NOT_READY",
+    "ZONE_SET_NETWORK_MISMATCH",
+    "ZONE_SET_CHECKSUM_MISMATCH",
+    "NETWORK_NOT_READY",
+    "NETWORK_CHECKSUM_MISMATCH",
+    "NETWORK_PARSE_FAILED",
+    "DEMAND_UNROUTABLE_THRESHOLD",
+    "DEMAND_EMPTY",
+    "DEMAND_TRIP_CAP_EXCEEDED",
+    "DEMAND_BUILD_TIMEOUT",
+    "DEMAND_TOOL_FAILED",
+    "DEMAND_PERSIST_FAILED",
+    "ROLE_CONFLICT",
+    "EVENT_INVALID",
+    "PUBLISH_FAILED",
+    "EVENT_SEQUENCE_STALE",
+    "TOPIC_ID_INVALID",
+    "PROJECT_HAS_ACTIVE_RUNS",
+    "PROJECT_DELETION_FAILED"
+  ],
+  "ERROR_CODE_TABLE": {
+    "CONFLICTING_OPERATIONS": {
+      "http": 400,
+      "retryable": false
+    },
+    "DEMAND_BUILD_TIMEOUT": {
+      "http": 504,
+      "retryable": true
+    },
+    "DEMAND_EMPTY": {
+      "http": 422,
+      "retryable": false
+    },
+    "DEMAND_PERSIST_FAILED": {
+      "http": 503,
+      "retryable": true
+    },
+    "DEMAND_TOOL_FAILED": {
+      "http": 500,
+      "retryable": false
+    },
+    "DEMAND_TRIP_CAP_EXCEEDED": {
+      "http": 400,
+      "retryable": false
+    },
+    "DEMAND_UNROUTABLE_THRESHOLD": {
+      "http": 422,
+      "retryable": false
+    },
+    "EVENT_INVALID": {
+      "http": 400,
+      "retryable": false
+    },
+    "EVENT_SEQUENCE_STALE": {
+      "http": 409,
+      "retryable": false
+    },
+    "FORBIDDEN": {
+      "http": 403,
+      "retryable": false
+    },
+    "IDEMPOTENCY_CONFLICT": {
+      "http": 409,
+      "retryable": false
+    },
+    "INCOMPARABLE_RUNS": {
+      "http": 409,
+      "retryable": false
+    },
+    "INTERNAL_ERROR": {
+      "http": 500,
+      "retryable": false
+    },
+    "LAST_ADMIN": {
+      "http": 409,
+      "retryable": false
+    },
+    "NETWORK_CHECKSUM_MISMATCH": {
+      "http": 500,
+      "retryable": false
+    },
+    "NETWORK_NOT_READY": {
+      "http": 409,
+      "retryable": true
+    },
+    "NETWORK_PARSE_FAILED": {
+      "http": 500,
+      "retryable": false
+    },
+    "NETWORK_REVISION_MISMATCH": {
+      "http": 409,
+      "retryable": false
+    },
+    "NOT_FOUND": {
+      "http": 404,
+      "retryable": false
+    },
+    "OD_BUS_NOT_ALLOWED": {
+      "http": 400,
+      "retryable": false
+    },
+    "OD_SURROUNDING_SELF_PAIR": {
+      "http": 400,
+      "retryable": false
+    },
+    "OD_UNKNOWN_ZONE": {
+      "http": 400,
+      "retryable": false
+    },
+    "PATCH_SET_MISMATCH": {
+      "http": 500,
+      "retryable": false
+    },
+    "PAYLOAD_TOO_LARGE": {
+      "http": 413,
+      "retryable": false
+    },
+    "PROJECT_DELETION_FAILED": {
+      "http": 503,
+      "retryable": true
+    },
+    "PROJECT_HAS_ACTIVE_RUNS": {
+      "http": 409,
+      "retryable": false
+    },
+    "PUBLISH_FAILED": {
+      "http": 503,
+      "retryable": true
+    },
+    "RATE_LIMITED": {
+      "http": 429,
+      "retryable": true
+    },
+    "ROLE_CONFLICT": {
+      "http": 409,
+      "retryable": false
+    },
+    "SERVICE_UNAVAILABLE": {
+      "http": 503,
+      "retryable": true
+    },
+    "TOPIC_ID_INVALID": {
+      "http": 400,
+      "retryable": false
+    },
+    "TRAFFIC_INPUT_NOT_GATEWAY": {
+      "http": 400,
+      "retryable": false
+    },
+    "UNAUTHENTICATED": {
+      "http": 401,
+      "retryable": false
+    },
+    "UNKNOWN_REFERENCE": {
+      "http": 400,
+      "retryable": false
+    },
+    "UNSUPPORTED_SCHEMA_VERSION": {
+      "http": 400,
+      "retryable": false
+    },
+    "USER_NOT_ALLOWLISTED": {
+      "http": 404,
+      "retryable": false
+    },
+    "VALIDATION_ERROR": {
+      "http": 400,
+      "retryable": false
+    },
+    "VERSION_CONFLICT": {
+      "http": 409,
+      "retryable": false
+    },
+    "ZONE_HAS_NO_SINK": {
+      "http": 400,
+      "retryable": false
+    },
+    "ZONE_HAS_NO_SOURCE": {
+      "http": 400,
+      "retryable": false
+    },
+    "ZONE_SET_CHECKSUM_MISMATCH": {
+      "http": 500,
+      "retryable": false
+    },
+    "ZONE_SET_NETWORK_MISMATCH": {
+      "http": 409,
+      "retryable": false
+    },
+    "ZONE_SET_NOT_READY": {
+      "http": 409,
+      "retryable": false
+    }
+  },
+  "FAILURE_CATEGORIES": [
+    "VALIDATION_FAILED",
+    "INPUT_MISSING",
+    "SUMO_ERROR",
+    "TIMEOUT",
+    "MANIFEST_INVALID",
+    "INFRASTRUCTURE_ERROR",
+    "CANCELLED"
+  ],
+  "FIELD_CODE_RULES": [
+    {
+      "fieldCode": "INVALID_TYPE",
+      "inputWellFormed": false,
+      "schemaIssueCode": "INVALID_ENUM"
+    },
+    {
+      "fieldCode": "OD_BUS_NOT_ALLOWED",
+      "input": "bus",
+      "pointerSuffix": "/vehicleClass",
+      "schemaIssueCode": "INVALID_ENUM"
+    },
+    {
+      "contract": "ZoneSet",
+      "fieldCode": "TOO_MANY_ZONES",
+      "pointer": "/features",
+      "schemaIssueCode": "TOO_MANY_ITEMS"
+    },
+    {
+      "contract": "CreateZoneSetRequest",
+      "fieldCode": "TOO_MANY_ZONES",
+      "pointer": "/zones/features",
+      "schemaIssueCode": "TOO_MANY_ITEMS"
+    }
+  ],
+  "FIELD_ERROR_CODES": {
+    "DEMAND_REVISION_UNCHANGED": {
+      "retryable": false
+    },
+    "DEMAND_SWITCH_REQUIRED": {
+      "retryable": false
+    },
+    "DUPLICATE_ZONE_ID": {
+      "retryable": false
+    },
+    "DUPLICATE_ZONE_NAME": {
+      "retryable": false
+    },
+    "GATEWAY_EDGE_NOT_ON_BOUNDARY": {
+      "retryable": false
+    },
+    "GATEWAY_EDGE_UNKNOWN": {
+      "retryable": false
+    },
+    "INTERNAL_ZONE_OUTSIDE_STUDY_AREA": {
+      "retryable": false
+    },
+    "INVALID_POLYGON": {
+      "retryable": false
+    },
+    "NOT_A_BOX": {
+      "retryable": false
+    },
+    "OD_BUS_NOT_ALLOWED": {
+      "retryable": false
+    },
+    "OUTSIDE_SERVICE_REGION": {
+      "retryable": false
+    },
+    "SELF_INTERSECTING": {
+      "retryable": false
+    },
+    "SURROUNDING_ZONE_INSIDE_STUDY_AREA": {
+      "retryable": false
+    },
+    "TOO_MANY_ZONES": {
+      "retryable": false
+    },
+    "ZONE_HAS_NO_EDGES": {
+      "retryable": false
+    }
+  },
+  "FIELD_ERROR_ENTRY_CODES": [
+    "VALIDATION_ERROR",
+    "UNSUPPORTED_SCHEMA_VERSION",
+    "PAYLOAD_TOO_LARGE",
+    "UNAUTHENTICATED",
+    "FORBIDDEN",
+    "NOT_FOUND",
+    "VERSION_CONFLICT",
+    "IDEMPOTENCY_CONFLICT",
+    "CONFLICTING_OPERATIONS",
+    "UNKNOWN_REFERENCE",
+    "NETWORK_REVISION_MISMATCH",
+    "PATCH_SET_MISMATCH",
+    "INCOMPARABLE_RUNS",
+    "RATE_LIMITED",
+    "SERVICE_UNAVAILABLE",
+    "INTERNAL_ERROR",
+    "LAST_ADMIN",
+    "USER_NOT_ALLOWLISTED",
+    "OD_UNKNOWN_ZONE",
+    "OD_BUS_NOT_ALLOWED",
+    "OD_SURROUNDING_SELF_PAIR",
+    "ZONE_HAS_NO_SOURCE",
+    "ZONE_HAS_NO_SINK",
+    "TRAFFIC_INPUT_NOT_GATEWAY",
+    "ZONE_SET_NOT_READY",
+    "ZONE_SET_NETWORK_MISMATCH",
+    "ZONE_SET_CHECKSUM_MISMATCH",
+    "NETWORK_NOT_READY",
+    "NETWORK_CHECKSUM_MISMATCH",
+    "NETWORK_PARSE_FAILED",
+    "DEMAND_UNROUTABLE_THRESHOLD",
+    "DEMAND_EMPTY",
+    "DEMAND_TRIP_CAP_EXCEEDED",
+    "DEMAND_BUILD_TIMEOUT",
+    "DEMAND_TOOL_FAILED",
+    "DEMAND_PERSIST_FAILED",
+    "ROLE_CONFLICT",
+    "EVENT_INVALID",
+    "PUBLISH_FAILED",
+    "EVENT_SEQUENCE_STALE",
+    "TOPIC_ID_INVALID",
+    "PROJECT_HAS_ACTIVE_RUNS",
+    "PROJECT_DELETION_FAILED",
+    "NOT_A_BOX",
+    "INVALID_POLYGON",
+    "SELF_INTERSECTING",
+    "OUTSIDE_SERVICE_REGION",
+    "INTERNAL_ZONE_OUTSIDE_STUDY_AREA",
+    "SURROUNDING_ZONE_INSIDE_STUDY_AREA",
+    "GATEWAY_EDGE_UNKNOWN",
+    "GATEWAY_EDGE_NOT_ON_BOUNDARY",
+    "DUPLICATE_ZONE_ID",
+    "DUPLICATE_ZONE_NAME",
+    "TOO_MANY_ZONES",
+    "ZONE_HAS_NO_EDGES",
+    "DEMAND_SWITCH_REQUIRED",
+    "DEMAND_REVISION_UNCHANGED",
+    "REQUIRED",
+    "UNDECLARED_PROPERTY",
+    "INVALID_TYPE",
+    "INVALID_ENUM",
+    "INVALID_FORMAT",
+    "OUT_OF_RANGE",
+    "TOO_LONG",
+    "TOO_SHORT",
+    "TOO_MANY_ITEMS",
+    "TOO_FEW_ITEMS",
+    "DUPLICATE",
+    "INVARIANT_VIOLATED"
+  ],
+  "ID_PATTERNS": {
+    "area": "^area-[a-z0-9][a-z0-9-]{0,47}$",
+    "cmp": "^cmp-[a-z0-9][a-z0-9-]{0,47}$",
+    "dbuild": "^dbuild-[a-z0-9][a-z0-9-]{0,47}$",
+    "demand": "^demand-[a-z0-9][a-z0-9-]{0,47}$",
+    "ev": "^ev-[a-z0-9][a-z0-9-]{0,47}$",
+    "net": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+    "op": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+    "prj": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+    "prop": "^prop-[a-z0-9][a-z0-9-]{0,47}$",
+    "rep": "^rep-[a-z0-9][a-z0-9-]{0,47}$",
+    "req": "^req-[a-z0-9][a-z0-9-]{0,47}$",
+    "run": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+    "scn": "^scn-[a-z0-9][a-z0-9-]{0,47}$",
+    "zones": "^zones-[a-z0-9][a-z0-9-]{0,47}$"
+  },
+  "MAX_ARN_LENGTH": 2048,
+  "MAX_ARTIFACTS": 32,
+  "MAX_ARTIFACT_BYTES": 5497558138880,
+  "MAX_ASSUMPTIONS": 10,
+  "MAX_BUFFER_METERS": 5000,
+  "MAX_CANDIDATES_PER_PROPOSAL": 5,
+  "MAX_CODE_LENGTH": 64,
+  "MAX_COMPARISON_LIMITATIONS": 1,
+  "MAX_COMPARISON_PARTICIPANTS": 5,
+  "MAX_COMPARISON_RUNS": 4,
+  "MAX_CURSOR_LENGTH": 2048,
+  "MAX_DATA_LABELS": 2,
+  "MAX_DELETED_COUNT": 9007199254740991,
+  "MAX_DELTAS": 20,
+  "MAX_DISCLOSURES": 8,
+  "MAX_EDGES_PER_ZONE": 2000,
+  "MAX_EMAIL_LENGTH": 254,
+  "MAX_EMAIL_LOCAL_PART_LENGTH": 64,
+  "MAX_EPOCH_SECONDS": 253404892799,
+  "MAX_EVALUATION_REPORTS_PAGE": 50,
+  "MAX_EVENT_SEQUENCE": 9007199254740991,
+  "MAX_FAILURE_REASONS": 50,
+  "MAX_FIELD_ERRORS": 50,
+  "MAX_FINDINGS": 50,
+  "MAX_FRAMES_PER_TRAJECTORY_CHUNK": 200000,
+  "MAX_GATEWAY_TOLERANCE_METERS": 100,
+  "MAX_HEADING_DEGREES": 360,
+  "MAX_HEADWAY_MINUTES": 120,
+  "MAX_IDEMPOTENCY_KEY_LENGTH": 128,
+  "MAX_ID_SUFFIX_LENGTH": 48,
+  "MAX_INDEX_EDGES": 50000,
+  "MAX_INDEX_JUNCTIONS": 50000,
+  "MAX_INDEX_SIGNALS": 5000,
+  "MAX_INDEX_TRANSIT_ROUTES": 1000,
+  "MAX_INDEX_TRANSIT_STOPS": 5000,
+  "MAX_JSON_POINTER_LENGTH": 512,
+  "MAX_LATITUDE": 90,
+  "MAX_LIMITATIONS": 10,
+  "MAX_LONGITUDE": 180,
+  "MAX_MEMBERS_PAGE": 100,
+  "MAX_MESSAGE_LENGTH": 500,
+  "MAX_METADATA_ITEM_BYTES": 32768,
+  "MAX_METRIC_VALUE": 1000000000000,
+  "MAX_MISMATCHES": 20,
+  "MAX_MQTT_PAYLOAD_BYTES": 65536,
+  "MAX_NAME_LENGTH": 120,
+  "MAX_NARRATIVE_LENGTH": 8000,
+  "MAX_OD_CELLS": 12800,
+  "MAX_OPERATIONS_PER_PATCH_SET": 200,
+  "MAX_PHASES_PER_SIGNAL": 32,
+  "MAX_PLANNING_NOTE_LENGTH": 500,
+  "MAX_POLYGON_RINGS": 16,
+  "MAX_POLYGON_VERTICES": 1000,
+  "MAX_PROGRESS_PERCENT": 100,
+  "MAX_PROJECTION_LENGTH": 256,
+  "MAX_RATIONALE_LENGTH": 2000,
+  "MAX_REASON_IDS": 100,
+  "MAX_RUN_DURATION_SECONDS": 7200,
+  "MAX_S3_KEY_LENGTH": 1024,
+  "MAX_SAMPLE_INTERVAL_SECONDS": 60,
+  "MAX_SEED": 2147483647,
+  "MAX_SIGNAL_CYCLE_SECONDS": 300,
+  "MAX_SIGNAL_PHASE_SECONDS": 300,
+  "MAX_SIM_TIME_SECONDS": 86400,
+  "MAX_SLICE_SHARE": 1,
+  "MAX_SPEED_MPS": 100,
+  "MAX_STOPS_PER_ROUTE": 100,
+  "MAX_SUMO_ID_LENGTH": 128,
+  "MAX_TELEMETRY_VEHICLES": 200,
+  "MAX_TEXT_ITEM_LENGTH": 500,
+  "MAX_TIME_SLICES": 96,
+  "MAX_TRAFFIC_INPUTS": 200,
+  "MAX_TRAJECTORY_CHUNK_INDEX": 9999,
+  "MAX_TRAJECTORY_KEYS": 9999,
+  "MAX_TRIP_COUNT": 10000000,
+  "MAX_UNROUTABLE_TRIP_IDS": 1000,
+  "MAX_VEHICLES_PER_HOUR_PER_CELL": 10000,
+  "MAX_VEHICLES_PER_TRAJECTORY_CHUNK": 20000,
+  "MAX_VERSION_STRING_LENGTH": 32,
+  "MAX_ZONES": 40,
+  "METRIC_UNITS": {
+    "meanStopCount": "stops",
+    "meanTravelTimeSeconds": "seconds",
+    "meanWaitingTimeSeconds": "seconds",
+    "throughputVehicles": "vehicles",
+    "totalDelaySeconds": "seconds"
+  },
+  "MIN_IDEMPOTENCY_KEY_LENGTH": 16,
+  "MIN_LATITUDE": -90,
+  "MIN_LONGITUDE": -180,
+  "MIN_RUN_DURATION_SECONDS": 60,
+  "MIN_SIGNAL_CYCLE_SECONDS": 30,
+  "MIN_SIGNAL_PHASE_SECONDS": 1,
+  "OPERATION_TARGET_KEY_SEPARATOR": "\u0000",
+  "PERMISSIONS": [
+    "project.view",
+    "project.create",
+    "project.delete",
+    "project.members.manage",
+    "studyArea.prepare",
+    "zones.manage",
+    "demand.edit",
+    "scenario.create",
+    "scenarioVersion.save",
+    "proposal.request",
+    "proposal.approve",
+    "run.create",
+    "run.cancel",
+    "run.viewLive",
+    "run.replay",
+    "comparison.create",
+    "comparison.view",
+    "evaluation.request",
+    "evaluation.view",
+    "admin.limits",
+    "admin.fallbackFlag",
+    "admin.users.manage"
+  ],
+  "PERMISSION_KIND": {
+    "admin.fallbackFlag": "WRITE",
+    "admin.limits": "WRITE",
+    "admin.users.manage": "WRITE",
+    "comparison.create": "WRITE",
+    "comparison.view": "READ",
+    "demand.edit": "WRITE",
+    "evaluation.request": "WRITE",
+    "evaluation.view": "READ",
+    "project.create": "WRITE",
+    "project.delete": "WRITE",
+    "project.members.manage": "WRITE",
+    "project.view": "READ",
+    "proposal.approve": "WRITE",
+    "proposal.request": "WRITE",
+    "run.cancel": "WRITE",
+    "run.create": "WRITE",
+    "run.replay": "READ",
+    "run.viewLive": "READ",
+    "scenario.create": "WRITE",
+    "scenarioVersion.save": "WRITE",
+    "studyArea.prepare": "WRITE",
+    "zones.manage": "WRITE"
+  },
+  "PERMISSION_MATRIX": {
+    "simtj-admin": {
+      "admin.fallbackFlag": "ALLOW",
+      "admin.limits": "ALLOW",
+      "admin.users.manage": "ALLOW",
+      "comparison.create": "ALLOW",
+      "comparison.view": "ALLOW",
+      "demand.edit": "ALLOW",
+      "evaluation.request": "ALLOW",
+      "evaluation.view": "ALLOW",
+      "project.create": "ALLOW",
+      "project.delete": "ALLOW",
+      "project.members.manage": "ALLOW",
+      "project.view": "ALLOW",
+      "proposal.approve": "ALLOW",
+      "proposal.request": "ALLOW",
+      "run.cancel": "ALLOW",
+      "run.create": "ALLOW",
+      "run.replay": "ALLOW",
+      "run.viewLive": "ALLOW",
+      "scenario.create": "ALLOW",
+      "scenarioVersion.save": "ALLOW",
+      "studyArea.prepare": "ALLOW",
+      "zones.manage": "ALLOW"
+    },
+    "simtj-player": {
+      "admin.fallbackFlag": "DENY",
+      "admin.limits": "DENY",
+      "admin.users.manage": "DENY",
+      "comparison.create": "DENY",
+      "comparison.view": "ALLOW",
+      "demand.edit": "DENY",
+      "evaluation.request": "DENY",
+      "evaluation.view": "ALLOW",
+      "project.create": "DENY",
+      "project.delete": "DENY",
+      "project.members.manage": "DENY",
+      "project.view": "ALLOW",
+      "proposal.approve": "DENY",
+      "proposal.request": "DENY",
+      "run.cancel": "DENY",
+      "run.create": "DENY",
+      "run.replay": "ALLOW",
+      "run.viewLive": "DENY",
+      "scenario.create": "DENY",
+      "scenarioVersion.save": "DENY",
+      "studyArea.prepare": "DENY",
+      "zones.manage": "DENY"
+    },
+    "simtj-scenario-admin": {
+      "admin.fallbackFlag": "DENY",
+      "admin.limits": "DENY",
+      "admin.users.manage": "DENY",
+      "comparison.create": "ALLOW",
+      "comparison.view": "ALLOW",
+      "demand.edit": "ALLOW",
+      "evaluation.request": "ALLOW",
+      "evaluation.view": "ALLOW",
+      "project.create": "DENY",
+      "project.delete": "DENY",
+      "project.members.manage": "DENY",
+      "project.view": "ALLOW",
+      "proposal.approve": "ALLOW",
+      "proposal.request": "ALLOW",
+      "run.cancel": "ALLOW",
+      "run.create": "ALLOW",
+      "run.replay": "ALLOW",
+      "run.viewLive": "ALLOW",
+      "scenario.create": "ALLOW",
+      "scenarioVersion.save": "ALLOW",
+      "studyArea.prepare": "ALLOW",
+      "zones.manage": "DENY"
+    },
+    "simtj-scenario-runner": {
+      "admin.fallbackFlag": "DENY",
+      "admin.limits": "DENY",
+      "admin.users.manage": "DENY",
+      "comparison.create": "ALLOW",
+      "comparison.view": "ALLOW",
+      "demand.edit": "DENY",
+      "evaluation.request": "DENY",
+      "evaluation.view": "ALLOW",
+      "project.create": "DENY",
+      "project.delete": "DENY",
+      "project.members.manage": "DENY",
+      "project.view": "ALLOW",
+      "proposal.approve": "DENY",
+      "proposal.request": "DENY",
+      "run.cancel": "ALLOW_IF_RUN_CREATOR",
+      "run.create": "ALLOW",
+      "run.replay": "ALLOW",
+      "run.viewLive": "ALLOW",
+      "scenario.create": "DENY",
+      "scenarioVersion.save": "DENY",
+      "studyArea.prepare": "DENY",
+      "zones.manage": "DENY"
+    }
+  },
+  "PLANNING_GOALS": [
+    "reduce_travel_time",
+    "reduce_waiting_time",
+    "reduce_total_delay",
+    "increase_throughput",
+    "reduce_stops"
+  ],
+  "PLANNING_LOCALES": [
+    "es-MX",
+    "en-US"
+  ],
+  "PROJECT_DELETION_PK_PREFIX": "PROJECTDELETION#",
+  "PROJECT_DELETION_RECORD_RETENTION_SECONDS": 2592000,
+  "PROJECT_DELETION_SK": "META",
+  "PROJECT_DELETION_STATUSES": [
+    "DELETING",
+    "DELETED",
+    "FAILED"
+  ],
+  "PROJECT_ITEMS_PK_PREFIX": "PROJECTITEMS#",
+  "RENDERED_VEHICLE_TYPES": [
+    "passenger",
+    "taxi",
+    "motorcycle",
+    "delivery",
+    "truck",
+    "trailer",
+    "coach",
+    "bicycle",
+    "bus"
+  ],
+  "ROLES": [
+    "simtj-admin",
+    "simtj-scenario-admin",
+    "simtj-scenario-runner",
+    "simtj-player"
+  ],
+  "ROLE_RANK": {
+    "simtj-admin": 4,
+    "simtj-player": 1,
+    "simtj-scenario-admin": 3,
+    "simtj-scenario-runner": 2
+  },
+  "RUN_STATUSES": [
+    "CREATED",
+    "VALIDATING",
+    "QUEUED",
+    "PREPARING",
+    "RUNNING",
+    "FINALIZING",
+    "SUCCEEDED",
+    "FAILED",
+    "CANCELLED"
+  ],
+  "RUN_TRANSITIONS": [
+    [
+      "CREATED",
+      "VALIDATING"
+    ],
+    [
+      "VALIDATING",
+      "QUEUED"
+    ],
+    [
+      "QUEUED",
+      "PREPARING"
+    ],
+    [
+      "PREPARING",
+      "RUNNING"
+    ],
+    [
+      "RUNNING",
+      "FINALIZING"
+    ],
+    [
+      "FINALIZING",
+      "SUCCEEDED"
+    ],
+    [
+      "CREATED",
+      "FAILED"
+    ],
+    [
+      "VALIDATING",
+      "FAILED"
+    ],
+    [
+      "QUEUED",
+      "FAILED"
+    ],
+    [
+      "PREPARING",
+      "FAILED"
+    ],
+    [
+      "RUNNING",
+      "FAILED"
+    ],
+    [
+      "FINALIZING",
+      "FAILED"
+    ],
+    [
+      "CREATED",
+      "CANCELLED"
+    ],
+    [
+      "VALIDATING",
+      "CANCELLED"
+    ],
+    [
+      "QUEUED",
+      "CANCELLED"
+    ],
+    [
+      "PREPARING",
+      "CANCELLED"
+    ],
+    [
+      "RUNNING",
+      "CANCELLED"
+    ],
+    [
+      "FINALIZING",
+      "CANCELLED"
+    ]
+  ],
+  "SCHEMA_ISSUE_CODES": [
+    "REQUIRED",
+    "UNDECLARED_PROPERTY",
+    "INVALID_TYPE",
+    "INVALID_ENUM",
+    "INVALID_FORMAT",
+    "OUT_OF_RANGE",
+    "TOO_LONG",
+    "TOO_SHORT",
+    "TOO_MANY_ITEMS",
+    "TOO_FEW_ITEMS",
+    "DUPLICATE",
+    "INVARIANT_VIOLATED"
+  ],
+  "SERVICE_REGION_BBOX_WGS84": [
+    -117.13,
+    32.27,
+    -116.55,
+    32.58
+  ],
+  "SIMULATED": "SIMULATED",
+  "SLICE_SHARE_SUM_TOLERANCE": 0.0001,
+  "SYNTHETIC_DEMAND": "SYNTHETIC_DEMAND",
+  "SYNTHETIC_DEMAND_LIMITATION": "Demand is synthetic: OD volumes are assumptions, not observed traffic. Do not infer measured city effects.",
+  "VEHICLE_CLASSES": [
+    "passenger",
+    "taxi",
+    "motorcycle",
+    "delivery",
+    "truck",
+    "trailer",
+    "coach",
+    "bicycle"
+  ],
+  "VTYPE_DEFAULTS": {
+    "bicycle": {
+      "accel": 1.2,
+      "decel": 3,
+      "length": 1.6,
+      "maxSpeed": 13.89,
+      "sigma": 0.5,
+      "vClass": "bicycle"
+    },
+    "coach": {
+      "accel": 2,
+      "decel": 4,
+      "length": 14,
+      "maxSpeed": 27.78,
+      "sigma": 0.5,
+      "vClass": "coach"
+    },
+    "delivery": {
+      "accel": 2.6,
+      "decel": 4.5,
+      "length": 6.5,
+      "maxSpeed": 55.56,
+      "sigma": 0.5,
+      "vClass": "delivery"
+    },
+    "motorcycle": {
+      "accel": 6,
+      "decel": 10,
+      "length": 2.2,
+      "maxSpeed": 55.56,
+      "sigma": 0.5,
+      "vClass": "motorcycle"
+    },
+    "passenger": {
+      "accel": 2.6,
+      "decel": 4.5,
+      "length": 5,
+      "maxSpeed": 55.56,
+      "sigma": 0.5,
+      "vClass": "passenger"
+    },
+    "taxi": {
+      "accel": 2.6,
+      "decel": 4.5,
+      "length": 5,
+      "maxSpeed": 55.56,
+      "sigma": 0.5,
+      "vClass": "taxi"
+    },
+    "trailer": {
+      "accel": 1,
+      "decel": 4,
+      "length": 16.5,
+      "maxSpeed": 36.11,
+      "sigma": 0.5,
+      "vClass": "trailer"
+    },
+    "truck": {
+      "accel": 1.3,
+      "decel": 4,
+      "length": 7.1,
+      "maxSpeed": 36.11,
+      "sigma": 0.5,
+      "vClass": "truck"
+    },
+    "version": "1.0.0"
+  }
+}

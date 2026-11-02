@@ -1,0 +1,11 @@
+{
+  "candidateRunId": "run-candidate0",
+  "metric": "meanTravelTimeSeconds",
+  "unit": "seconds",
+  "baseline": 120,
+  "candidate": 108,
+  "delta": -12,
+  "deltaPercent": -10,
+  "betterDirection": "LOWER",
+  "outcome": "IMPROVED"
+}

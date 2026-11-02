@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "1.0.0",
+  "areaId": "area-demo",
+  "projectId": "prj-demo",
+  "name": "Zona Rio",
+  "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [-117.03, 32.50],
+        [-117.00, 32.50],
+        [-117.00, 32.53],
+        [-117.03, 32.53],
+        [-117.03, 32.50]
+      ]
+    ]
+  },
+  "bboxWgs84": [-117.03, 32.50, -117.00, 32.53],
+  "networkRevisionId": "net-osm001",
+  "boundaryS3Key": "projects/prj-demo/areas/area-demo/boundary.geojson",
+  "status": "READY"
+}

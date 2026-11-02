@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "demandRevisionId": {
+      "pattern": "^demand-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "manifestChecksum": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "manifestS3Key": {
+      "maxLength": 1024,
+      "minLength": 1,
+      "type": "string",
+      "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+    },
+    "odTotalsByVehicleClass": {
+      "additionalProperties": false,
+      "properties": {
+        "bicycle": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_TRIP_COUNT"
+        },
+        "coach": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_TRIP_COUNT"
+        },
+        "delivery": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_TRIP_COUNT"
+        },
+        "motorcycle": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_TRIP_COUNT"
+        },
+        "passenger": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_TRIP_COUNT"
+        },
+        "taxi": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_TRIP_COUNT"
+        },
+        "trailer": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_TRIP_COUNT"
+        },
+        "truck": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_TRIP_COUNT"
+        }
+      },
+      "required": [
+        "passenger",
+        "taxi",
+        "motorcycle",
+        "delivery",
+        "truck",
+        "trailer",
+        "coach",
+        "bicycle"
+      ],
+      "type": "object"
+    },
+    "runId": {
+      "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "zoneSetRevisionId": {
+      "pattern": "^zones-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "runId",
+    "demandRevisionId",
+    "zoneSetRevisionId",
+    "manifestS3Key",
+    "manifestChecksum",
+    "odTotalsByVehicleClass"
+  ],
+  "type": "object"
+}

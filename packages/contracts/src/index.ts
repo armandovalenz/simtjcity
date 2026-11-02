@@ -9,6 +9,7 @@ export { canonicalJson, sha256Hex } from './canonical-json.js';
 export * from './constants/bounds.js';
 export * from './constants/labels.js';
 export * from './constants/metrics.js';
+export * from './constants/comparison.js';
 export * from './constants/service-region.js';
 export * from './demand/vehicle-class.js';
 
@@ -24,6 +25,7 @@ export * from './access/allowlist.js';
 export * from './access/member-view.js';
 
 export * from './project/project.js';
+export * from './project/project-deletion.js';
 export * from './project/study-area.js';
 export * from './network/network-revision.js';
 export * from './network/reference-checker.js';
@@ -40,6 +42,16 @@ export * from './run/lifecycle.js';
 export * from './run/run.js';
 export * from './run/run-event.js';
 export * from './run/trajectory.js';
+export * from './run/fingerprint.js';
+
+export * from './comparison/comparison-result.js';
+
+export * from './storage/keys.js';
+
+export * from './constants/planning.js';
+export * from './ai/planning.js';
+export * from './ai/evaluation-report.js';
+export * from './ai/evaluation-report-list.js';
 
 export * from './registry.js';
 export { parseContract, type ContractOf, type ParseResult } from './validate.js';

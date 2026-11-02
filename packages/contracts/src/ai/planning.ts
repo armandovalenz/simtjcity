@@ -1,0 +1,160 @@
+// The `PlanningProposal` and `CreatePlanningRequest` Contracts (Requirements
+// 1.1, 14.1-14.9; design "Comparison and AI", RF-14). The planning product
+// agent proposes candidate patch sets; a proposal cannot skip human approval,
+// because `requiresUserApproval` is fixed to the literal `true` (14.3). A
+// candidate's operations reuse the `PatchSet` operation union, so the proposal
+// and a saved scenario version share one operation vocabulary and one set of
+// patch-set rules (14.4, 14.6).
+//
+// Refinement:
+// - RF-14 (14.5, 14.6): `candidateId` is unique across the proposal, and inside
+//   each candidate RF-01 (unique `opId`) and RF-02 (no shared
+//   Operation_Target_Key) hold, so a candidate's operations would pass the
+//   `PatchSet` rules of Requirement 4 criteria 5 to 8. RF-03 (unique `stopIds`
+//   on an `UPSERT_TRANSIT_ROUTE`) is enforced by the operation member schema
+//   itself, as in `PatchSet`.
+
+import { z } from 'zod';
+import { PLANNING_GOALS } from '../constants/planning.js';
+import { PLANNING_LOCALES } from '../constants/planning.js';
+import { boundedArray, boundedString } from '../primitives/bounded.js';
+import { CandidateIdSchema, ID_SCHEMAS, UuidSchema, VersionIdSchema } from '../primitives/ids.js';
+import { addRefinementIssue } from '../primitives/refinement.js';
+import { schemaVersionField } from '../primitives/schema-version.js';
+import { UtcTimestampSchema } from '../primitives/time.js';
+import { OperationSchema } from '../scenario/operations.js';
+import { operationTargetKey } from '../scenario/operation-target.js';
+
+// ---------------------------------------------------------------------------
+// Shared enums
+// ---------------------------------------------------------------------------
+
+/** A Planning_Goal: one of the five values, one per D-02 metric (14.2). */
+export const PlanningGoalSchema = z.enum(PLANNING_GOALS);
+
+/** A Planning_Locale: `es-MX` or `en-US`, with no default (14.7). */
+export const PlanningLocaleSchema = z.enum(PLANNING_LOCALES);
+
+// ---------------------------------------------------------------------------
+// Candidate (14.4)
+// ---------------------------------------------------------------------------
+
+/**
+ * One proposal candidate (14.4): a `candidateId` scoped to the proposal, the
+ * `operations` of the `PatchSet` union (0 to MAX_OPERATIONS_PER_PATCH_SET), a
+ * `rationale` of at most MAX_RATIONALE_LENGTH characters, up to MAX_ASSUMPTIONS
+ * free-text `assumptions`, and a `validated` flag the mechanical check sets. The
+ * operations reuse `OperationSchema`, so a candidate's operations carry the same
+ * shapes and RF-03 (unique `stopIds`) as a patch set. Strict.
+ */
+export const PlanningCandidateSchema = z.strictObject({
+  candidateId: CandidateIdSchema,
+  operations: boundedArray(OperationSchema, 'MAX_OPERATIONS_PER_PATCH_SET'),
+  rationale: boundedString('MAX_RATIONALE_LENGTH'),
+  assumptions: boundedArray(boundedString('MAX_TEXT_ITEM_LENGTH', { min: 1 }), 'MAX_ASSUMPTIONS'),
+  validated: z.boolean(),
+});
+
+export type PlanningCandidate = z.infer<typeof PlanningCandidateSchema>;
+
+// ---------------------------------------------------------------------------
+// PlanningProposal (14.1) with RF-14
+// ---------------------------------------------------------------------------
+
+const PlanningProposalBaseSchema = z.strictObject({
+  schemaVersion: schemaVersionField('PlanningProposal'),
+  proposalId: ID_SCHEMAS.prop,
+  projectId: ID_SCHEMAS.prj,
+  sourceScenarioVersionId: VersionIdSchema,
+  baseNetworkRevisionId: ID_SCHEMAS.net,
+  goal: PlanningGoalSchema,
+  candidates: boundedArray(PlanningCandidateSchema, 'MAX_CANDIDATES_PER_PROPOSAL', 1),
+  requiresUserApproval: z.literal(true),
+  correlationId: UuidSchema,
+  createdAt: UtcTimestampSchema,
+});
+
+/**
+ * The `PlanningProposal` Contract (14.1) with RF-14. Each candidate's operation
+ * shapes (including RF-03) are checked by the base schema before the refinement
+ * runs; RF-14 then adds the cross-operation rules per candidate and the
+ * cross-candidate uniqueness, emitting the register's paths.
+ */
+export const PlanningProposalSchema = PlanningProposalBaseSchema.superRefine((value, ctx) => {
+  // RF-14 (14.5): `candidateId` is unique across the proposal.
+  const seenCandidateIds = new Set<string>();
+  value.candidates.forEach((candidate, c) => {
+    if (seenCandidateIds.has(candidate.candidateId)) {
+      addRefinementIssue(
+        ctx,
+        ['candidates', c, 'candidateId'],
+        { fieldCode: 'DUPLICATE' },
+        'This candidate ID duplicates an earlier candidate.',
+      );
+    } else {
+      seenCandidateIds.add(candidate.candidateId);
+    }
+  });
+
+  // RF-14 (14.6): inside each candidate, RF-01 (unique `opId`) and RF-02 (no
+  // shared Operation_Target_Key) hold, so the operations would pass the PatchSet
+  // rules of Requirement 4 criteria 5 to 8.
+  value.candidates.forEach((candidate, c) => {
+    // RF-01: unique opId, reported at the second occurrence.
+    const seenOpIds = new Set<string>();
+    candidate.operations.forEach((op, j) => {
+      if (seenOpIds.has(op.opId)) {
+        addRefinementIssue(
+          ctx,
+          ['candidates', c, 'operations', j, 'opId'],
+          { fieldCode: 'DUPLICATE' },
+          'This operation ID duplicates an earlier operation.',
+        );
+      } else {
+        seenOpIds.add(op.opId);
+      }
+    });
+
+    // RF-02: no two operations share an Operation_Target_Key. The top code
+    // CONFLICTING_OPERATIONS becomes the ErrorEnvelope code.
+    const seenTargets = new Set<string>();
+    candidate.operations.forEach((op, j) => {
+      const key = operationTargetKey(op);
+      if (seenTargets.has(key)) {
+        addRefinementIssue(
+          ctx,
+          ['candidates', c, 'operations', j],
+          { fieldCode: 'INVARIANT_VIOLATED', topCode: 'CONFLICTING_OPERATIONS' },
+          'This operation conflicts with an earlier operation on the same target.',
+        );
+      } else {
+        seenTargets.add(key);
+      }
+    });
+  });
+});
+
+export type PlanningProposal = z.infer<typeof PlanningProposalSchema>;
+
+// ---------------------------------------------------------------------------
+// CreatePlanningRequest (14.7-14.9)
+// ---------------------------------------------------------------------------
+
+/**
+ * The `CreatePlanningRequest` Contract (14.7): the body of the planning request
+ * endpoint. `scenarioId` is required because a scenario version ID such as
+ * `v000001` names a version only within one scenario (14.8, D-05). `projectId`
+ * comes from the path and `createdBy`, `role`, `status` and `requestId` from the
+ * server, so the strict object rejects them as undeclared properties (14.9).
+ * `locale` has no default. `note` is optional.
+ */
+export const CreatePlanningRequestSchema = z.strictObject({
+  scenarioId: ID_SCHEMAS.scn,
+  areaId: ID_SCHEMAS.area,
+  sourceScenarioVersionId: VersionIdSchema,
+  goal: PlanningGoalSchema,
+  locale: PlanningLocaleSchema,
+  note: boundedString('MAX_PLANNING_NOTE_LENGTH').optional(),
+});
+
+export type CreatePlanningRequest = z.infer<typeof CreatePlanningRequestSchema>;

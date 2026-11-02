@@ -1,0 +1,313 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "baseNetworkRevisionId": {
+      "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "candidates": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "assumptions": {
+            "items": {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string",
+              "x-simtj-bound": "MAX_TEXT_ITEM_LENGTH"
+            },
+            "maxItems": 10,
+            "type": "array",
+            "x-simtj-bound": "MAX_ASSUMPTIONS"
+          },
+          "candidateId": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,47}$",
+            "type": "string"
+          },
+          "operations": {
+            "items": {
+              "discriminator": {
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "edgeId": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "pattern": "^[!-.0-~]{1,128}$",
+                      "type": "string",
+                      "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                    },
+                    "expectedEdgeRevision": {
+                      "pattern": "^sha256:[0-9a-f]{64}$",
+                      "type": "string"
+                    },
+                    "opId": {
+                      "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                      "type": "string"
+                    },
+                    "type": {
+                      "const": "REVERSE_DIRECTION",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "opId",
+                    "type",
+                    "edgeId"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "direction": {
+                      "enum": [
+                        "ONE_WAY_FORWARD",
+                        "ONE_WAY_REVERSE",
+                        "TWO_WAY"
+                      ],
+                      "type": "string"
+                    },
+                    "edgeId": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "pattern": "^[!-.0-~]{1,128}$",
+                      "type": "string",
+                      "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                    },
+                    "expectedEdgeRevision": {
+                      "pattern": "^sha256:[0-9a-f]{64}$",
+                      "type": "string"
+                    },
+                    "opId": {
+                      "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                      "type": "string"
+                    },
+                    "type": {
+                      "const": "SET_EDGE_DIRECTION",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "opId",
+                    "type",
+                    "edgeId",
+                    "direction"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "durationSeconds": {
+                      "maximum": 300,
+                      "minimum": 1,
+                      "type": "integer",
+                      "x-simtj-bound": "MAX_SIGNAL_PHASE_SECONDS"
+                    },
+                    "junctionId": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "pattern": "^[!-.0-~]{1,128}$",
+                      "type": "string",
+                      "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                    },
+                    "opId": {
+                      "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                      "type": "string"
+                    },
+                    "phaseId": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "pattern": "^[!-.0-~]{1,128}$",
+                      "type": "string",
+                      "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                    },
+                    "type": {
+                      "const": "SET_SIGNAL_PHASE",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "opId",
+                    "type",
+                    "junctionId",
+                    "phaseId",
+                    "durationSeconds"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "headwayMinutes": {
+                      "maximum": 120,
+                      "minimum": 1,
+                      "type": "integer",
+                      "x-simtj-bound": "MAX_HEADWAY_MINUTES"
+                    },
+                    "mode": {
+                      "enum": [
+                        "BUS"
+                      ],
+                      "type": "string"
+                    },
+                    "name": {
+                      "maxLength": 120,
+                      "minLength": 1,
+                      "type": "string",
+                      "x-simtj-bound": "MAX_NAME_LENGTH"
+                    },
+                    "opId": {
+                      "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                      "type": "string"
+                    },
+                    "routeId": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "pattern": "^[!-.0-~]{1,128}$",
+                      "type": "string",
+                      "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                    },
+                    "stopIds": {
+                      "items": {
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "pattern": "^[!-.0-~]{1,128}$",
+                        "type": "string",
+                        "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                      },
+                      "maxItems": 100,
+                      "minItems": 2,
+                      "type": "array",
+                      "x-simtj-bound": "MAX_STOPS_PER_ROUTE"
+                    },
+                    "type": {
+                      "const": "UPSERT_TRANSIT_ROUTE",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "opId",
+                    "type",
+                    "routeId",
+                    "mode",
+                    "stopIds",
+                    "headwayMinutes"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "opId": {
+                      "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                      "type": "string"
+                    },
+                    "routeId": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "pattern": "^[!-.0-~]{1,128}$",
+                      "type": "string",
+                      "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                    },
+                    "type": {
+                      "const": "REMOVE_TRANSIT_ROUTE",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "opId",
+                    "type",
+                    "routeId"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "maxItems": 200,
+            "type": "array",
+            "x-simtj-bound": "MAX_OPERATIONS_PER_PATCH_SET"
+          },
+          "rationale": {
+            "maxLength": 2000,
+            "type": "string",
+            "x-simtj-bound": "MAX_RATIONALE_LENGTH"
+          },
+          "validated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "candidateId",
+          "operations",
+          "rationale",
+          "assumptions",
+          "validated"
+        ],
+        "type": "object"
+      },
+      "maxItems": 5,
+      "minItems": 1,
+      "type": "array",
+      "x-simtj-bound": "MAX_CANDIDATES_PER_PROPOSAL"
+    },
+    "correlationId": {
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "type": "string"
+    },
+    "createdAt": {
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+      "type": "string"
+    },
+    "goal": {
+      "enum": [
+        "reduce_travel_time",
+        "reduce_waiting_time",
+        "reduce_total_delay",
+        "increase_throughput",
+        "reduce_stops"
+      ],
+      "type": "string"
+    },
+    "projectId": {
+      "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "proposalId": {
+      "pattern": "^prop-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "requiresUserApproval": {
+      "const": true,
+      "type": "boolean"
+    },
+    "schemaVersion": {
+      "maxLength": 32,
+      "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+      "type": "string",
+      "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+    },
+    "sourceScenarioVersionId": {
+      "pattern": "^v[0-9]{6}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "proposalId",
+    "projectId",
+    "sourceScenarioVersionId",
+    "baseNetworkRevisionId",
+    "goal",
+    "candidates",
+    "requiresUserApproval",
+    "correlationId",
+    "createdAt"
+  ],
+  "type": "object"
+}

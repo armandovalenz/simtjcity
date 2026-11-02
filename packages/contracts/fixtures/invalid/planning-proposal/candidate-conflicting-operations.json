@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.0.0",
+  "proposalId": "prop-zonario01",
+  "projectId": "prj-tijuana",
+  "sourceScenarioVersionId": "v000001",
+  "baseNetworkRevisionId": "net-zonario01",
+  "goal": "reduce_travel_time",
+  "candidates": [
+    {
+      "candidateId": "reverse-corridor",
+      "operations": [
+        { "opId": "op-rev01", "type": "REVERSE_DIRECTION", "edgeId": "e1" },
+        { "opId": "op-dir01", "type": "SET_EDGE_DIRECTION", "edgeId": "e1", "direction": "TWO_WAY" }
+      ],
+      "rationale": "Two operations target the same edge.",
+      "assumptions": [],
+      "validated": true
+    }
+  ],
+  "requiresUserApproval": true,
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "createdAt": "2026-01-02T03:04:05.000Z"
+}

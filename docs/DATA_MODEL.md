@@ -1,12 +1,21 @@
 # Canonical data contracts — v1.1
 
+> The normative source of truth for every contract shape, field name, ID prefix
+> and bound is `packages/contracts` (`@simtj/contracts` / `simtj_contracts`).
+> This document describes the storage layout and the metadata items; where it
+> once disagreed with the contracts it has been reconciled to them, and the
+> resolved ambiguities are recorded in `packages/contracts/DECISIONS.md`.
+
 ## Ownership
 DynamoDB manages **user/project metadata, area references, scenario lineage, run state, AI request references**. S3 manages **geometry, network, changes, configs, SUMO outputs, playback and metrics**. Tile provider supplies base visual tiles. No PostgreSQL or GIS SQL for MVP.
 
 ## DynamoDB tables (two mandatory; third optional)
-1. `SimTJ-Projects`: partition `PK`, sort `SK`; entities `PROJECT#id/META`, `PROJECT#id/AREA#id`, `PROJECT#id/SCENARIO#id`, `SCENARIO#id/VERSION#000001` (with GSI to list versions by scenario if PK differs). Owner-index via GSI1PK=`OWNER#sub`, GSI1SK=`PROJECT#createdAt#id`. Explicit query access patterns; no table scans in product flows.
-2. `SimTJ-Simulations`: PK=`RUN#id`, SK=`META`; GSI1PK=`SCENARIO#id`, GSI1SK=`STARTED#timestamp#id`; status, version reference, Step Functions execution ARN, ECS task ARN, S3 manifest key, idempotency key, timestamps, structured failure category.
+1. `SimTJ-Projects`: partition `PK`, sort `SK`; entities `PROJECT#id/META`, `PROJECT#id/AREA#id`, `PROJECT#id/SCENARIO#id`, `SCENARIO#id/VERSION#v000001` (with GSI to list versions by scenario if PK differs). To list projects, a global secondary index projects `GSI1PK=PROJECTS`, `GSI1SK=PROJECT#<createdAt>#<projectId>`. Project membership is a separate item `PROJECT#<projectId>` / `MEMBER#<userSub>` carrying its `MemberIndex`. Explicit query access patterns; no table scans in product flows. Every project-owned item carries the Project_Items_Partition_Value `PROJECTITEMS#<projectId>` so a cascade can enumerate a project's items; the GSI used for that enumeration and its attribute name are defined by `infrastructure-security`, not by this package.
+2. `SimTJ-Simulations`: PK=`RUN#id`, SK=`META`; GSI1PK=`SCENARIO#id`, GSI1SK=`STARTED#timestamp#id`; status, `scenarioVersionId` reference, Step Functions execution ARN, ECS task ARN, S3 manifest key, idempotency key, timestamps, structured failure category.
 3. `SimTJ-AgentSessions` **optional** for AI audit/request index; do not persist prompts/secrets unnecessarily. Use AgentCore-provided session features only if required.
+
+### Project deletion record
+The cascade deletion of a project is tracked by a `ProjectDeletionRecord` item at `PROJECTDELETION#<projectId>` / `META`, stored outside the project's own partition so the cascade never deletes it. Its fields are `schemaVersion`, `projectId`, `status` (`DELETING`, `DELETED` or `FAILED`), `requestedBy`, `startedAt`, `correlationId`, and the status-coupled fields `finishedAt`, `deletedObjectCount`, `deletedItemCount`, `failure` and `expiresAt`. `expiresAt` is a numeric Unix epoch-seconds **TTL attribute** present only on a `DELETED` record. While a deletion is in progress the project item carries an optional `deleting` attribute set to `true`; an absent `deleting` means `false`.
 
 ## S3 canonical keys
 ```
@@ -15,40 +24,58 @@ projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/source.osm.xml
 projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/roads.geojson
 projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/network.net.xml
 projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/manifest.json
-projects/{projectId}/scenarios/{scenarioId}/versions/{versionId}/interventions.json
-projects/{projectId}/scenarios/{scenarioId}/versions/{versionId}/scenario-manifest.json
-projects/{projectId}/runs/{runId}/inputs/...
+projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/conversion-settings.json
+projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/id-mapping.json
+projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/network-id-index.json
+projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/feature-index.json
+projects/{projectId}/areas/{areaId}/zone-sets/{zoneSetRevisionId}/zones.geojson
+projects/{projectId}/areas/{areaId}/zone-sets/{zoneSetRevisionId}/zones.taz.xml
+projects/{projectId}/areas/{areaId}/zone-sets/{zoneSetRevisionId}/manifest.json
+projects/{projectId}/demand/{demandRevisionId}/manifest.json
+projects/{projectId}/demand/{demandRevisionId}/od-inputs.json
+projects/{projectId}/demand/{demandRevisionId}/vtypes.add.xml
+projects/{projectId}/demand/{demandRevisionId}/trips.trips.xml
+projects/{projectId}/demand/{demandRevisionId}/routes.rou.xml
+projects/{projectId}/demand-builds/{demandBuildId}/inputs.json
+projects/{projectId}/scenarios/{scenarioId}/versions/{scenarioVersionId}/interventions.json
+projects/{projectId}/scenarios/{scenarioId}/versions/{scenarioVersionId}/scenario-manifest.json
+projects/{projectId}/runs/{runId}/inputs/{name}
 projects/{projectId}/runs/{runId}/outputs/metrics.json
 projects/{projectId}/runs/{runId}/outputs/trajectories-0001.json.gz
 projects/{projectId}/runs/{runId}/outputs/manifest.json
+projects/{projectId}/comparisons/{comparisonId}/result.json
 projects/{projectId}/ai/{requestId}/result.json
 ```
-All versioned keys immutable; S3 Versioning is recovery, **not** scenario branching.
+All versioned keys immutable; S3 Versioning is recovery, **not** scenario branching. Keys hold no `latest`, date or other mutable segment, and are built and parsed by the Key_Builder in `packages/contracts`.
+
+## ID prefixes
+Generated IDs carry a fixed prefix: `prj-` (project), `area-` (study area), `net-` (network revision), `demand-` (demand revision), `scn-` (scenario), `run-` (run), `op-` (operation), `prop-` (planning proposal), `rep-` (evaluation report), `cmp-` (comparison), `ev-` (run event), `req-` (AI request), `zones-` (zone set revision) and `dbuild-` (demand build). A scenario version ID is `v` followed by exactly 6 digits, starting at `v000001`. A `candidateId` carries no prefix; it is scoped to its proposal.
 
 ## Minimal models (schematic)
 ```json
 {
-  "Project": {"projectId":"prj-01","ownerId":"cognito-sub","name":"Zona Rio","createdAt":"ISO8601"},
+  "Project": {"projectId":"prj-01","createdBy":"cognito-sub","name":"Zona Rio","createdAt":"ISO8601"},
   "StudyArea": {"areaId":"area-01","projectId":"prj-01","boundaryS3Key":".../boundary.geojson","networkRevisionId":"net-01","status":"READY"},
-  "Scenario": {"scenarioId":"scn-01","projectId":"prj-01","areaId":"area-01","headVersionId":"v002"},
-  "ScenarioVersion": {"versionId":"v002","parentVersionId":"v001","networkRevisionId":"net-01","patchS3Key":".../interventions.json","demandRevisionId":"demand-01","createdBy":"user-or-ai-approved"},
-  "SimulationRun": {"runId":"run-01","scenarioId":"scn-01","versionId":"v002","status":"RUNNING","executionArn":"...","resultManifestS3Key":null}
+  "Scenario": {"scenarioId":"scn-01","projectId":"prj-01","areaId":"area-01","headVersionId":"v000002"},
+  "ScenarioVersion": {"versionId":"v000002","parentVersionId":"v000001","networkRevisionId":"net-01","interventionsS3Key":".../interventions.json","interventionsChecksum":"sha256:...","demandRevisionId":"demand-01","createdBy":{"kind":"USER","userId":"cognito-sub"},"status":"READY"},
+  "SimulationRun": {"runId":"run-01","scenarioId":"scn-01","scenarioVersionId":"v000002","status":"RUNNING","executionArn":"...","resultManifestS3Key":null}
 }
 ```
+`createdBy` on a project is an audit field only — project access is decided by project membership and role, never by `createdBy`. A study area status is one of `PENDING`, `PREPARING`, `VALIDATING`, `READY` or `FAILED`; `networkRevisionId` is present exactly when the status is `READY`, and `failure` exactly when the status is `FAILED`.
 
 ## Scenario patch contract
 ```json
 {
-  "schemaVersion": "1.0",
+  "schemaVersion": "1.0.0",
   "baseNetworkRevisionId": "net-01",
   "operations": [
     {"opId":"op-1","type":"REVERSE_DIRECTION","edgeId":"edge-12","expectedEdgeRevision":"sha256:..."},
     {"opId":"op-2","type":"SET_SIGNAL_PHASE","junctionId":"junction-7","phaseId":"phase-2","durationSeconds":35},
-    {"opId":"op-3","type":"UPSERT_TRANSIT_ROUTE","routeId":"bus-01","stopIds":["stop-A","stop-B"],"headwayMinutes":15}
+    {"opId":"op-3","type":"UPSERT_TRANSIT_ROUTE","routeId":"bus-01","mode":"BUS","stopIds":["stop-A","stop-B"],"headwayMinutes":15}
   ]
 }
 ```
-Validate against Zod or JSON Schema; verify node/edge references and network connectivity using SUMO; validate stop ordering, permitted routing and timings. JSON changes **must not** be applied blindly to raw OSM or MapLibre base tiles.
+Validate against the versioned Zod / JSON Schema contract; verify node/edge references and network connectivity using SUMO; validate stop ordering, permitted routing and timings. JSON changes **must not** be applied blindly to raw OSM or MapLibre base tiles.
 
 ## Spatial considerations without PostGIS
 - Polygon and road line geometry in GeoJSON, WGS84, `[longitude, latitude]`, stable feature IDs.
@@ -58,6 +85,6 @@ Validate against Zod or JSON Schema; verify node/edge references and network con
 - For complex cross-project spatial discovery, add PostGIS later only if justified.
 
 ## Integrity / comparison
-- Generate immutable `runFingerprint` hash from `networkRevisionId + scenarioVersion + demandRevision + SUMO version + seed + config`.
+- The immutable run fingerprint is the SHA-256, in `sha256:<64 hex>` form, over the RFC 8785 (JCS) serialization of exactly these 8 fields: `networkRevisionId`, `scenarioVersionId`, `interventionsChecksum`, `demandRevisionId`, `sumoVersion`, `seed`, `durationSeconds`, `sumoConfigChecksum`. Two runs with identical inputs share one fingerprint.
 - Comparison must disclose mismatched demand, seed, duration and SUMO engine version; do not claim causal comparisons unless compatible.
 - Transactional consistency: upload S3 artifact first, then conditional DynamoDB pointer update; orphan cleanup job for abandoned uploads.

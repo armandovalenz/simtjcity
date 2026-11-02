@@ -1,0 +1,7 @@
+{
+  "scenarioId": "scn-zonario01",
+  "areaId": "area-zonario",
+  "sourceScenarioVersionId": "v000003",
+  "goal": "reduce_stops",
+  "locale": "en-US"
+}

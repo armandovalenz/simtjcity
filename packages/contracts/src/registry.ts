@@ -20,6 +20,7 @@ import {
   NetworkRevisionManifestSchema,
 } from './network/network-revision.js';
 import { CreateProjectRequestSchema, ProjectSchema } from './project/project.js';
+import { ProjectDeletionRecordSchema } from './project/project-deletion.js';
 import { StudyAreaSchema } from './project/study-area.js';
 import {
   CreateZoneSetRequestSchema,
@@ -56,6 +57,27 @@ import {
 } from './run/run.js';
 import { RunEventSchema, TelemetrySampleSchema } from './run/run-event.js';
 import { TrajectoryChunkSchema } from './run/trajectory.js';
+import {
+  ComparisonDisclosureSchema,
+  ComparisonLimitationSchema,
+  ComparisonProvenanceEntrySchema,
+  ComparisonResultSchema,
+  DeltaEntrySchema,
+  DemandTotalsEntrySchema,
+} from './comparison/comparison-result.js';
+import {
+  CreatePlanningRequestSchema,
+  PlanningCandidateSchema,
+  PlanningProposalSchema,
+} from './ai/planning.js';
+import {
+  EvaluationFindingSchema,
+  EvaluationReportSchema,
+} from './ai/evaluation-report.js';
+import {
+  EvaluationReportListSchema,
+  EvaluationReportSummarySchema,
+} from './ai/evaluation-report-list.js';
 import { CURRENT_SCHEMA_VERSION, type SemVer } from './primitives/schema-version.js';
 
 /**
@@ -261,6 +283,76 @@ export const CONTRACTS = Object.freeze({
     schema: TrajectoryChunkSchema,
     kind: 'document',
     currentVersion: CURRENT_SCHEMA_VERSION.TrajectoryChunk,
+  }),
+  ComparisonResult: Object.freeze({
+    schema: ComparisonResultSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.ComparisonResult,
+  }),
+  DeltaEntry: Object.freeze({
+    schema: DeltaEntrySchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  ComparisonDisclosure: Object.freeze({
+    schema: ComparisonDisclosureSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  ComparisonLimitation: Object.freeze({
+    schema: ComparisonLimitationSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  ComparisonProvenanceEntry: Object.freeze({
+    schema: ComparisonProvenanceEntrySchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  DemandTotalsEntry: Object.freeze({
+    schema: DemandTotalsEntrySchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  PlanningProposal: Object.freeze({
+    schema: PlanningProposalSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.PlanningProposal,
+  }),
+  PlanningCandidate: Object.freeze({
+    schema: PlanningCandidateSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  CreatePlanningRequest: Object.freeze({
+    schema: CreatePlanningRequestSchema,
+    kind: 'request',
+    currentVersion: null,
+  }),
+  EvaluationReport: Object.freeze({
+    schema: EvaluationReportSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.EvaluationReport,
+  }),
+  EvaluationFinding: Object.freeze({
+    schema: EvaluationFindingSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  EvaluationReportSummary: Object.freeze({
+    schema: EvaluationReportSummarySchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  EvaluationReportList: Object.freeze({
+    schema: EvaluationReportListSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  ProjectDeletionRecord: Object.freeze({
+    schema: ProjectDeletionRecordSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.ProjectDeletionRecord,
   }),
 } as const satisfies Record<string, ContractEntry>);
 

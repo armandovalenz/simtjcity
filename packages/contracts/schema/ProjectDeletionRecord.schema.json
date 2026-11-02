@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "correlationId": {
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "type": "string"
+    },
+    "deletedItemCount": {
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "deletedObjectCount": {
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "expiresAt": {
+      "maximum": 253404892799,
+      "minimum": 0,
+      "type": "integer",
+      "x-simtj-bound": "MAX_EPOCH_SECONDS"
+    },
+    "failure": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "VALIDATION_ERROR",
+            "UNSUPPORTED_SCHEMA_VERSION",
+            "PAYLOAD_TOO_LARGE",
+            "UNAUTHENTICATED",
+            "FORBIDDEN",
+            "NOT_FOUND",
+            "VERSION_CONFLICT",
+            "IDEMPOTENCY_CONFLICT",
+            "CONFLICTING_OPERATIONS",
+            "UNKNOWN_REFERENCE",
+            "NETWORK_REVISION_MISMATCH",
+            "PATCH_SET_MISMATCH",
+            "INCOMPARABLE_RUNS",
+            "RATE_LIMITED",
+            "SERVICE_UNAVAILABLE",
+            "INTERNAL_ERROR",
+            "LAST_ADMIN",
+            "USER_NOT_ALLOWLISTED",
+            "OD_UNKNOWN_ZONE",
+            "OD_BUS_NOT_ALLOWED",
+            "OD_SURROUNDING_SELF_PAIR",
+            "ZONE_HAS_NO_SOURCE",
+            "ZONE_HAS_NO_SINK",
+            "TRAFFIC_INPUT_NOT_GATEWAY",
+            "ZONE_SET_NOT_READY",
+            "ZONE_SET_NETWORK_MISMATCH",
+            "ZONE_SET_CHECKSUM_MISMATCH",
+            "NETWORK_NOT_READY",
+            "NETWORK_CHECKSUM_MISMATCH",
+            "NETWORK_PARSE_FAILED",
+            "DEMAND_UNROUTABLE_THRESHOLD",
+            "DEMAND_EMPTY",
+            "DEMAND_TRIP_CAP_EXCEEDED",
+            "DEMAND_BUILD_TIMEOUT",
+            "DEMAND_TOOL_FAILED",
+            "DEMAND_PERSIST_FAILED",
+            "ROLE_CONFLICT",
+            "EVENT_INVALID",
+            "PUBLISH_FAILED",
+            "EVENT_SEQUENCE_STALE",
+            "TOPIC_ID_INVALID",
+            "PROJECT_HAS_ACTIVE_RUNS",
+            "PROJECT_DELETION_FAILED"
+          ],
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "retryable"
+      ],
+      "type": "object"
+    },
+    "finishedAt": {
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+      "type": "string"
+    },
+    "projectId": {
+      "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "requestedBy": {
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "type": "string"
+    },
+    "schemaVersion": {
+      "maxLength": 32,
+      "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+      "type": "string",
+      "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+    },
+    "startedAt": {
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "DELETING",
+        "DELETED",
+        "FAILED"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "projectId",
+    "status",
+    "requestedBy",
+    "startedAt",
+    "correlationId"
+  ],
+  "type": "object"
+}

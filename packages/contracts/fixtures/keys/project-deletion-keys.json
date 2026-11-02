@@ -1,0 +1,20 @@
+{
+  "description": "projectId inputs with their expected DynamoDB key values (Requirement 26.14-26.17). Read identically by the TS and Python unit tests. 'prj-alpha' is a string prefix of 'prj-alpha-2', so the keys must still be distinct and strip back to the original id.",
+  "cases": [
+    {
+      "projectId": "prj-alpha",
+      "projectDeletionRecordKey": { "PK": "PROJECTDELETION#prj-alpha", "SK": "META" },
+      "projectItemsPartitionValue": "PROJECTITEMS#prj-alpha"
+    },
+    {
+      "projectId": "prj-alpha-2",
+      "projectDeletionRecordKey": { "PK": "PROJECTDELETION#prj-alpha-2", "SK": "META" },
+      "projectItemsPartitionValue": "PROJECTITEMS#prj-alpha-2"
+    },
+    {
+      "projectId": "prj-0a1b2c3d",
+      "projectDeletionRecordKey": { "PK": "PROJECTDELETION#prj-0a1b2c3d", "SK": "META" },
+      "projectItemsPartitionValue": "PROJECTITEMS#prj-0a1b2c3d"
+    }
+  ]
+}

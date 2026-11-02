@@ -1,0 +1,6 @@
+{
+  "code": "UNROUTABLE_TRIPS_DIFFER",
+  "runId": "run-candidate0",
+  "baseline": { "requestedTrips": 1000, "routedTrips": 980, "unroutableTrips": 20 },
+  "candidate": { "requestedTrips": 1000, "routedTrips": 950, "unroutableTrips": 50 }
+}

@@ -557,6 +557,34 @@ METRIC_UNITS = MappingProxyType(
         "meanStopCount": "stops",
     }
 )
+COMPARABILITY_FIELDS = (
+    "networkRevisionId",
+    "demandRevisionId",
+    "seed",
+    "durationSeconds",
+    "sumoVersion",
+)
+COMPARISON_KINDS = ("STREET_CHANGE", "DEMAND")
+BETTER_DIRECTION = MappingProxyType(
+    {
+        "meanTravelTimeSeconds": "LOWER",
+        "meanWaitingTimeSeconds": "LOWER",
+        "totalDelaySeconds": "LOWER",
+        "throughputVehicles": "HIGHER",
+        "meanStopCount": "LOWER",
+    }
+)
+DELTA_OUTCOMES = ("IMPROVED", "REGRESSED", "UNCHANGED")
+DISCLOSURE_CODES = ("SAME_SCENARIO_VERSION", "UNROUTABLE_TRIPS_DIFFER")
+PLANNING_GOALS = (
+    "reduce_travel_time",
+    "reduce_waiting_time",
+    "reduce_total_delay",
+    "increase_throughput",
+    "reduce_stops",
+)
+PLANNING_LOCALES = ("es-MX", "en-US")
+PROJECT_DELETION_STATUSES = ("DELETING", "DELETED", "FAILED")
 RUN_STATUSES = (
     "CREATED",
     "VALIDATING",

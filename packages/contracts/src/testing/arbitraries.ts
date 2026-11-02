@@ -9,10 +9,15 @@
 
 import fc from 'fast-check';
 import { ROLES, type Role } from '../access/roles.js';
+import { PLANNING_GOALS, PLANNING_LOCALES } from '../constants/planning.js';
+import {
+  PROJECT_DELETION_STATUSES,
+  projectDeletionExpiresAt,
+} from '../project/project-deletion.js';
 import { VEHICLE_CLASSES } from '../demand/vehicle-class.js';
 import { CURRENT_SCHEMA_VERSION } from '../primitives/schema-version.js';
 import { ERROR_CODES, ERROR_CODE_TABLE } from '../errors/codes.js';
-import { DATA_LABELS, SYNTHETIC_DEMAND } from '../constants/labels.js';
+import { DATA_LABELS, SYNTHETIC_DEMAND, SYNTHETIC_DEMAND_LIMITATION } from '../constants/labels.js';
 import { D02_METRICS } from '../constants/metrics.js';
 import { FAILURE_CATEGORIES, RUN_TRANSITIONS } from '../run/lifecycle.js';
 
@@ -157,6 +162,58 @@ export const projectArbitrary = fc.record(
 export const createProjectRequestArbitrary = fc.record({
   name: nameArbitrary,
 });
+
+/**
+ * `ProjectDeletionRecord` documents (26.1) obeying RF-33, RF-34 and RF-15. The
+ * `status` drives which fields are present: a DELETING record has none of the
+ * finished fields; a DELETED record carries `finishedAt` (at or after
+ * `startedAt`), the two counts and `expiresAt` = `projectDeletionExpiresAt`; a
+ * FAILED record carries `finishedAt` and a `failure` with a table-correct
+ * `retryable`. `finishedAt` is always drawn at or after `startedAt`.
+ */
+export const projectDeletionRecordArbitrary = fc
+  .tuple(
+    fc.record({
+      schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.ProjectDeletionRecord),
+      projectId: projectIdArbitrary,
+      requestedBy: uuidArbitrary,
+      correlationId: uuidArbitrary,
+    }),
+    fc.constantFrom(...PROJECT_DELETION_STATUSES),
+    // A started time and a non-negative elapsed millisecond offset, so finishedAt
+    // is always at or after startedAt (RF-34).
+    fc
+      .date({
+        min: new Date('1970-01-01T00:00:00.000Z'),
+        max: new Date('9990-12-31T23:59:59.999Z'),
+        noInvalidDate: true,
+      })
+      .map((date) => date.getTime()),
+    fc.integer({ min: 0, max: 86_400_000 }),
+    fc.integer({ min: 0, max: 1_000_000 }),
+    fc.integer({ min: 0, max: 1_000_000 }),
+    fc.constantFrom(...ERROR_CODES),
+  )
+  .map(([base, status, startedMillis, elapsedMillis, objectCount, itemCount, failureCode]) => {
+    const startedAt = new Date(startedMillis).toISOString();
+    const finishedAt = new Date(startedMillis + elapsedMillis).toISOString();
+    const common = { ...base, status, startedAt };
+    if (status === 'DELETING') return common;
+    if (status === 'DELETED') {
+      return {
+        ...common,
+        finishedAt,
+        deletedObjectCount: objectCount,
+        deletedItemCount: itemCount,
+        expiresAt: projectDeletionExpiresAt(finishedAt),
+      };
+    }
+    return {
+      ...common,
+      finishedAt,
+      failure: { code: failureCode, retryable: ERROR_CODE_TABLE[failureCode].retryable },
+    };
+  });
 
 /**
  * An Axis_Aligned_Box inside SERVICE_REGION_BBOX_WGS84, paired with its matching
@@ -1382,3 +1439,559 @@ export const trajectoryChunkArbitrary = fc
       vehicles,
     };
   });
+
+// --- Comparison (Requirements 5, 13) ---------------------------------------
+
+/** A `cmp-` comparison ID, matching `ID_SCHEMAS.cmp` (19.1). */
+export const comparisonIdArbitrary: fc.Arbitrary<string> = fc
+  .stringMatching(/^[a-z0-9]{1,12}$/)
+  .map((suffix) => `cmp-${suffix}`);
+
+/** The better direction of each D-02 metric (13.7), mirrored for the arbitrary. */
+const BETTER_DIRECTION_BY_METRIC: Readonly<Record<string, 'LOWER' | 'HIGHER'>> = {
+  meanTravelTimeSeconds: 'LOWER',
+  meanWaitingTimeSeconds: 'LOWER',
+  totalDelaySeconds: 'LOWER',
+  throughputVehicles: 'HIGHER',
+  meanStopCount: 'LOWER',
+};
+
+/** The unit of each D-02 metric (10.11), mirrored for the arbitrary. */
+const METRIC_UNIT_BY_METRIC: Readonly<Record<string, 'seconds' | 'vehicles' | 'stops'>> = {
+  meanTravelTimeSeconds: 'seconds',
+  meanWaitingTimeSeconds: 'seconds',
+  totalDelaySeconds: 'seconds',
+  throughputVehicles: 'vehicles',
+  meanStopCount: 'stops',
+};
+
+/** Round to 6 decimals so `delta` equals `candidate - baseline` well within the tolerance. */
+function round6(n: number): number {
+  return Math.round(n * 1e6) / 1e6;
+}
+
+/** The outcome for a delta and its better direction (13.9, `-0` counts as 0). */
+function outcomeFor(delta: number, direction: 'LOWER' | 'HIGHER'): string {
+  const d = delta === 0 ? 0 : delta;
+  if (d === 0) return 'UNCHANGED';
+  if ((d < 0 && direction === 'LOWER') || (d > 0 && direction === 'HIGHER')) return 'IMPROVED';
+  return 'REGRESSED';
+}
+
+/** A per-class OD totals map: one non-negative integer per VehicleClass, no `bus` key. */
+function odTotalsByVehicleClass(value: number): Record<string, number> {
+  return Object.fromEntries(VEHICLE_CLASSES.map((c) => [c, value]));
+}
+
+/**
+ * A valid `DeltaEntry` for a candidate run and a D-02 metric: `delta` equals
+ * `candidate - baseline`, `deltaPercent` is null when baseline is 0 else
+ * delta/baseline×100, `unit` and `betterDirection` match the metric, and
+ * `outcome` follows the exact sign of `delta` (RF-06, RF-32).
+ */
+function deltaEntry(
+  candidateRunId: string,
+  metric: string,
+  baseline: number,
+  candidate: number,
+): Record<string, unknown> {
+  const delta = round6(candidate - baseline);
+  const direction = BETTER_DIRECTION_BY_METRIC[metric] ?? 'LOWER';
+  return {
+    candidateRunId,
+    metric,
+    unit: METRIC_UNIT_BY_METRIC[metric] ?? 'seconds',
+    baseline,
+    candidate,
+    delta,
+    deltaPercent: baseline === 0 ? null : round6((delta / baseline) * 100),
+    betterDirection: direction,
+    outcome: outcomeFor(delta, direction),
+  };
+}
+
+/** A `ComparisonProvenanceEntry` for a run in a given role. */
+function provenanceEntry(runId: string, role: 'BASELINE' | 'CANDIDATE', index: number) {
+  return {
+    runId,
+    role,
+    scenarioId: `scn-${String(index)}x`,
+    scenarioVersionId: 'v000002',
+    resultManifestS3Key: `projects/p/runs/${runId}/result-manifest.json`,
+    metricsKey: `projects/p/runs/${runId}/metrics.json`,
+    metricsChecksum: `sha256:${'0'.repeat(63)}${String(index % 10)}`,
+    runFingerprint: `sha256:${'1'.repeat(63)}${String(index % 10)}`,
+    networkRevisionId: 'net-zonario01',
+    demandRevisionId: 'demand-rush01',
+    seed: 42,
+    durationSeconds: 600,
+    sumoVersion: '1.20.0',
+  };
+}
+
+/** A `DemandTotalsEntry` for a run. */
+function demandTotalsEntry(runId: string, index: number) {
+  return {
+    runId,
+    demandRevisionId: 'demand-rush01',
+    zoneSetRevisionId: 'zones-zonario01',
+    manifestS3Key: `projects/p/demand/${runId}/manifest.json`,
+    manifestChecksum: `sha256:${'2'.repeat(63)}${String(index % 10)}`,
+    odTotalsByVehicleClass: odTotalsByVehicleClass(index),
+  };
+}
+
+/**
+ * `ComparisonResult` documents (5.2) obeying RF-05, RF-06, RF-29 to RF-32. The
+ * baseline and candidate run IDs are distinct, provenance holds exactly the
+ * baseline and one entry per candidate, a comparable result carries deltas and no
+ * mismatches while an incomparable one carries at least one mismatch and no
+ * deltas, disclosures reference candidates, and `demandTotals` is present exactly
+ * for a DEMAND comparison with one entry per provenance run.
+ */
+export const comparisonResultArbitrary = fc
+  .tuple(
+    comparisonIdArbitrary,
+    projectIdArbitrary,
+    fc.constantFrom('STREET_CHANGE', 'DEMAND'),
+    fc.boolean(),
+    fc.integer({ min: 1, max: 4 }),
+    uuidArbitrary,
+    utcTimestampArbitrary,
+    fc.array(fc.constantFrom(...D02_METRICS), { minLength: 1, maxLength: MAX_CORPUS_ARRAY }),
+    fc.array(fc.double({ min: 0, max: 1_000, noNaN: true, noDefaultInfinity: true }), {
+      minLength: MAX_CORPUS_ARRAY + 4,
+      maxLength: MAX_CORPUS_ARRAY + 4,
+    }),
+  )
+  .map(
+    ([
+      comparisonId,
+      projectId,
+      comparisonKind,
+      comparable,
+      candidateCount,
+      correlationId,
+      createdAt,
+      metrics,
+      rawValues,
+    ]) => {
+      const baselineRunId = 'run-baseline0';
+      const comparisonRunIds = Array.from(
+        { length: candidateCount },
+        (_v, i) => `run-cand${String(i)}`,
+      );
+      const values = rawValues.map((v) => round6(v));
+
+      // provenance: baseline first, then one entry per candidate.
+      const provenance = [
+        provenanceEntry(baselineRunId, 'BASELINE', 0),
+        ...comparisonRunIds.map((runId, i) => provenanceEntry(runId, 'CANDIDATE', i + 1)),
+      ];
+
+      // deltas (only for a comparable result), one per candidate on its metric.
+      const deltas = comparable
+        ? comparisonRunIds.map((runId, i) => {
+            const metric = metrics[i % metrics.length] ?? 'meanTravelTimeSeconds';
+            const baseline = values[i] ?? 0;
+            const candidate = values[i + 1] ?? baseline;
+            return deltaEntry(runId, metric, baseline, candidate);
+          })
+        : [];
+
+      // mismatches (at least one for an incomparable result), on a candidate run.
+      const mismatches = comparable
+        ? []
+        : [
+            {
+              runId: comparisonRunIds[0] ?? baselineRunId,
+              field: 'seed' as const,
+              baselineValue: 42,
+              candidateValue: 7,
+            },
+          ];
+
+      const disclosures =
+        comparisonRunIds.length > 0
+          ? [{ code: 'SAME_SCENARIO_VERSION' as const, runId: comparisonRunIds[0] as string }]
+          : [];
+
+      const base = {
+        schemaVersion: CURRENT_SCHEMA_VERSION.ComparisonResult,
+        comparisonId,
+        projectId,
+        comparisonKind,
+        baselineRunId,
+        comparisonRunIds,
+        comparable,
+        mismatches,
+        deltas,
+        disclosures,
+        limitations: [{ code: 'SINGLE_SEED' as const, seed: 42 }],
+        provenance,
+        labels: [...DATA_LABELS],
+        correlationId,
+        createdAt,
+      };
+
+      if (comparisonKind === 'DEMAND') {
+        const provenanceRunIds = [baselineRunId, ...comparisonRunIds];
+        return {
+          ...base,
+          demandTotals: provenanceRunIds.map((runId, i) => demandTotalsEntry(runId, i)),
+        };
+      }
+      return base;
+    },
+  );
+
+/** A `DeltaEntry` (13.1) obeying RF-06 and RF-32, over a candidate run and a metric. */
+export const deltaEntryArbitrary = fc
+  .tuple(
+    runIdArbitrary,
+    fc.constantFrom(...D02_METRICS),
+    fc.double({ min: 0, max: 1_000, noNaN: true, noDefaultInfinity: true }),
+    fc.double({ min: 0, max: 1_000, noNaN: true, noDefaultInfinity: true }),
+  )
+  .map(([candidateRunId, metric, baseline, candidate]) =>
+    deltaEntry(candidateRunId, metric, round6(baseline), round6(candidate)),
+  );
+
+/** A `ComparisonDisclosure` (5.9): one of the two union members. */
+export const comparisonDisclosureArbitrary = fc.oneof(
+  fc.record({ code: fc.constant('SAME_SCENARIO_VERSION' as const), runId: runIdArbitrary }),
+  fc.record({
+    code: fc.constant('UNROUTABLE_TRIPS_DIFFER' as const),
+    runId: runIdArbitrary,
+    baseline: fc.record({
+      requestedTrips: fc.integer({ min: 0, max: 1_000 }),
+      routedTrips: fc.integer({ min: 0, max: 1_000 }),
+      unroutableTrips: fc.integer({ min: 0, max: 1_000 }),
+    }),
+    candidate: fc.record({
+      requestedTrips: fc.integer({ min: 0, max: 1_000 }),
+      routedTrips: fc.integer({ min: 0, max: 1_000 }),
+      unroutableTrips: fc.integer({ min: 0, max: 1_000 }),
+    }),
+  }),
+);
+
+/** A `ComparisonLimitation` (5.11): `{ code: "SINGLE_SEED", seed }`. */
+export const comparisonLimitationArbitrary = fc.record({
+  code: fc.constant('SINGLE_SEED' as const),
+  seed: fc.integer({ min: 0, max: 2_147_483_647 }),
+});
+
+/** A `ComparisonProvenanceEntry` (5.12). */
+export const comparisonProvenanceEntryArbitrary = fc
+  .tuple(runIdArbitrary, fc.constantFrom('BASELINE', 'CANDIDATE'), fc.integer({ min: 0, max: 9 }))
+  .map(([runId, role, index]) => provenanceEntry(runId, role, index));
+
+/** A `DemandTotalsEntry` (5.14). */
+export const demandTotalsEntryArbitrary = fc
+  .tuple(runIdArbitrary, fc.integer({ min: 0, max: 9 }))
+  .map(([runId, index]) => demandTotalsEntry(runId, index));
+
+// --- Planning (Requirement 14) ---------------------------------------------
+
+/** A Planning_Goal value (14.2). */
+export const planningGoalArbitrary = fc.constantFrom(...PLANNING_GOALS);
+
+/** A Planning_Locale value (14.7). */
+export const planningLocaleArbitrary = fc.constantFrom(...PLANNING_LOCALES);
+
+/** A free-text assumption of 1 to MAX_CORPUS_STRING characters. */
+const assumptionArbitrary: fc.Arbitrary<string> = fc
+  .array(fc.constantFrom('a', 'b', 'c', 'd', 'e', ' ', '1', '2'), {
+    minLength: 1,
+    maxLength: MAX_CORPUS_STRING,
+  })
+  .map((chars) => chars.join(''));
+
+/** A rationale of 0 to MAX_CORPUS_STRING characters. */
+const rationaleArbitrary: fc.Arbitrary<string> = fc
+  .array(fc.constantFrom('a', 'b', 'c', 'd', 'e', ' ', '1', '2'), {
+    minLength: 0,
+    maxLength: MAX_CORPUS_STRING,
+  })
+  .map((chars) => chars.join(''));
+
+/**
+ * A list of operations with distinct `opId` (RF-01) and distinct
+ * Operation_Target_Keys (RF-02), scoped to a candidate by `candidateSeed` so
+ * two candidates of one proposal never collide on an `opId`. Each operation's
+ * `opId` and its target ID are made distinct by index.
+ */
+function candidateOperationsArbitrary(candidateSeed: number): fc.Arbitrary<unknown[]> {
+  return fc.array(operationArbitrary, { maxLength: MAX_CORPUS_ARRAY }).map((ops) =>
+    ops.map((op, index) => {
+      const source = op as Record<string, unknown>;
+      const tag = `${String(candidateSeed)}x${String(index)}`;
+      const base = { ...source, opId: `op-${tag}` };
+      const type = source['type'];
+      if (type === 'REVERSE_DIRECTION' || type === 'SET_EDGE_DIRECTION') {
+        return { ...base, edgeId: `e${tag}` };
+      }
+      if (type === 'SET_SIGNAL_PHASE') {
+        return { ...base, junctionId: `j${tag}`, phaseId: `p${tag}` };
+      }
+      return { ...base, routeId: `r${tag}` };
+    }),
+  );
+}
+
+/** A `PlanningCandidate` (14.4) obeying RF-01 and RF-02; `candidateSeed` scopes its IDs. */
+function planningCandidateArbitrary(candidateSeed: number): fc.Arbitrary<unknown> {
+  return fc
+    .tuple(
+      candidateOperationsArbitrary(candidateSeed),
+      rationaleArbitrary,
+      fc.array(assumptionArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
+      fc.boolean(),
+    )
+    .map(([operations, rationale, assumptions, validated]) => ({
+      candidateId: `c${String(candidateSeed)}`,
+      operations,
+      rationale,
+      assumptions,
+      validated,
+    }));
+}
+
+/** A standalone `PlanningCandidate` (14.4) for the embedded contract. */
+export const planningCandidateArbitraryStandalone = planningCandidateArbitrary(0);
+
+/**
+ * `PlanningProposal` documents (14.1) obeying RF-14. 1 to MAX_CORPUS_ARRAY+1
+ * candidates, each with a distinct `candidateId` and internally valid
+ * operations (distinct `opId`, distinct target keys), and `requiresUserApproval`
+ * fixed to the literal `true` (14.3).
+ */
+export const planningProposalArbitrary = fc
+  .tuple(
+    proposalIdArbitrary,
+    projectIdArbitrary,
+    versionIdArbitrary,
+    networkRevisionIdArbitrary,
+    planningGoalArbitrary,
+    fc.integer({ min: 1, max: MAX_CORPUS_ARRAY + 1 }),
+    uuidArbitrary,
+    utcTimestampArbitrary,
+  )
+  .chain(
+    ([
+      proposalId,
+      projectId,
+      sourceScenarioVersionId,
+      baseNetworkRevisionId,
+      goal,
+      candidateCount,
+      correlationId,
+      createdAt,
+    ]) =>
+      fc
+        .tuple(
+          ...Array.from({ length: candidateCount }, (_v, i) => planningCandidateArbitrary(i)),
+        )
+        .map((candidates) => ({
+          schemaVersion: CURRENT_SCHEMA_VERSION.PlanningProposal,
+          proposalId,
+          projectId,
+          sourceScenarioVersionId,
+          baseNetworkRevisionId,
+          goal,
+          candidates,
+          requiresUserApproval: true as const,
+          correlationId,
+          createdAt,
+        })),
+  );
+
+/**
+ * `CreatePlanningRequest` bodies (14.7): the version to plan from plus the goal
+ * and locale, and no server-set field (14.9). `note` is sometimes present.
+ */
+export const createPlanningRequestArbitrary = fc.record(
+  {
+    scenarioId: scenarioIdArbitrary,
+    areaId: areaIdArbitrary,
+    sourceScenarioVersionId: versionIdArbitrary,
+    goal: planningGoalArbitrary,
+    locale: planningLocaleArbitrary,
+    note: fc.option(rationaleArbitrary, { nil: undefined }),
+  },
+  { requiredKeys: ['scenarioId', 'areaId', 'sourceScenarioVersionId', 'goal', 'locale'] },
+);
+
+// --- AI evaluation report (Requirement 15) ---------------------------------
+
+/** A `rep-` report ID, matching `ID_SCHEMAS.rep` (19.1). */
+export const reportIdArbitrary: fc.Arbitrary<string> = fc
+  .stringMatching(/^[a-z0-9]{1,12}$/)
+  .map((suffix) => `rep-${suffix}`);
+
+/** A narrative of 0 to MAX_CORPUS_STRING characters. */
+const narrativeArbitrary: fc.Arbitrary<string> = fc
+  .array(fc.constantFrom('a', 'b', 'c', 'd', 'e', ' ', '1', '2'), {
+    minLength: 0,
+    maxLength: MAX_CORPUS_STRING,
+  })
+  .map((chars) => chars.join(''));
+
+/**
+ * One `EvaluationFinding` (15.2) obeying RF-06 and RF-13: `delta` equals
+ * `candidate - baseline`, `unit` matches the metric, and `evidenceRunIds`
+ * holds the baseline and candidate runs. `baselineRunId` and `candidateRunId`
+ * are fixed by the caller so the evidence relation holds.
+ */
+function evaluationFinding(
+  baselineRunId: string,
+  candidateRunId: string,
+  metric: string,
+  baseline: number,
+  candidate: number,
+): Record<string, unknown> {
+  const delta = round6(candidate - baseline);
+  return {
+    metric,
+    candidateRunId,
+    baseline,
+    candidate,
+    delta,
+    unit: METRIC_UNIT_BY_METRIC[metric] ?? 'seconds',
+    evidenceRunIds: [baselineRunId, candidateRunId],
+  };
+}
+
+/**
+ * A standalone `EvaluationFinding` (15.2): the embedded contract. The baseline
+ * and candidate run IDs differ, so `evidenceRunIds` is unique, and `delta`,
+ * `unit` obey RF-06 (checked on the enclosing report, but kept valid here so a
+ * standalone finding parses).
+ */
+export const evaluationFindingArbitrary = fc
+  .tuple(
+    runIdArbitrary,
+    runIdArbitrary,
+    fc.constantFrom(...D02_METRICS),
+    fc.double({ min: 0, max: 1_000, noNaN: true, noDefaultInfinity: true }),
+    fc.double({ min: 0, max: 1_000, noNaN: true, noDefaultInfinity: true }),
+  )
+  .map(([baselineRunId, candidateRunId, metric, baseline, candidate]) =>
+    evaluationFinding(
+      `${baselineRunId}base`,
+      `${candidateRunId}cand`,
+      metric,
+      round6(baseline),
+      round6(candidate),
+    ),
+  );
+
+/**
+ * `EvaluationReport` documents (15.1) obeying RF-06 on findings and RF-13. A
+ * comparable report copies one finding per candidate on its metric; an
+ * incomparable report has no findings. Each finding's `candidateRunId` is a
+ * candidate and its `evidenceRunIds` holds the baseline and candidate runs, and
+ * the first `limitations` entry starts with `SYNTHETIC_DEMAND_LIMITATION`.
+ * `numericDeltasSource` is the literal `computed-tool` (15.7).
+ */
+export const evaluationReportArbitrary = fc
+  .tuple(
+    reportIdArbitrary,
+    projectIdArbitrary,
+    comparisonIdArbitrary,
+    fc.constantFrom('STREET_CHANGE', 'DEMAND'),
+    fc.boolean(),
+    fc.integer({ min: 1, max: 4 }),
+    narrativeArbitrary,
+    uuidArbitrary,
+    utcTimestampArbitrary,
+    fc.array(fc.constantFrom(...D02_METRICS), { minLength: 1, maxLength: MAX_CORPUS_ARRAY }),
+    fc.array(fc.double({ min: 0, max: 1_000, noNaN: true, noDefaultInfinity: true }), {
+      minLength: MAX_CORPUS_ARRAY + 4,
+      maxLength: MAX_CORPUS_ARRAY + 4,
+    }),
+  )
+  .map(
+    ([
+      reportId,
+      projectId,
+      comparisonId,
+      comparisonKind,
+      comparable,
+      candidateCount,
+      narrative,
+      correlationId,
+      createdAt,
+      metrics,
+      rawValues,
+    ]) => {
+      const baselineRunId = 'run-baseline0';
+      const comparisonRunIds = Array.from(
+        { length: candidateCount },
+        (_v, i) => `run-cand${String(i)}`,
+      );
+      const values = rawValues.map((v) => round6(v));
+
+      // findings (only for a comparable report), one per candidate on its metric.
+      const findings = comparable
+        ? comparisonRunIds.map((runId, i) => {
+            const metric = metrics[i % metrics.length] ?? 'meanTravelTimeSeconds';
+            const baseline = values[i] ?? 0;
+            const candidate = values[i + 1] ?? baseline;
+            return evaluationFinding(baselineRunId, runId, metric, baseline, candidate);
+          })
+        : [];
+
+      return {
+        schemaVersion: CURRENT_SCHEMA_VERSION.EvaluationReport,
+        reportId,
+        projectId,
+        comparisonId,
+        comparisonKind,
+        baselineRunId,
+        comparisonRunIds,
+        comparable,
+        findings,
+        numericDeltasSource: 'computed-tool' as const,
+        narrative,
+        limitations: [SYNTHETIC_DEMAND_LIMITATION],
+        correlationId,
+        createdAt,
+      };
+    },
+  );
+
+// --- AI evaluation report list (Requirement 27) ----------------------------
+
+/** A `req-` evaluation request ID, matching `ID_SCHEMAS.req` (19.1). */
+export const evaluationRequestIdArbitrary: fc.Arbitrary<string> = fc
+  .stringMatching(/^[a-z0-9]{1,12}$/)
+  .map((suffix) => `req-${suffix}`);
+
+/**
+ * An `EvaluationReportSummary` (27.2): the request and report IDs, the requested
+ * `goal` (a Planning_Goal or `null`, a required nullable key), the `locale` and
+ * `createdAt`. `goal` is present and may be `null`, never absent.
+ */
+export const evaluationReportSummaryArbitrary = fc.record({
+  requestId: evaluationRequestIdArbitrary,
+  reportId: reportIdArbitrary,
+  goal: fc.option(planningGoalArbitrary, { nil: null }),
+  locale: planningLocaleArbitrary,
+  createdAt: utcTimestampArbitrary,
+});
+
+/**
+ * `EvaluationReportList` pages (27.4) obeying RF-35: 0 to MAX_CORPUS_ARRAY
+ * summaries with pairwise-distinct `requestId` values, so the uniqueness rule
+ * holds. Each item's `requestId` is made distinct by index.
+ */
+export const evaluationReportListArbitrary = fc
+  .array(evaluationReportSummaryArbitrary, { maxLength: MAX_CORPUS_ARRAY })
+  .map((items) => ({
+    items: items.map((item, index) => ({
+      ...item,
+      requestId: `req-${String(index)}${item.requestId.slice(4)}`.slice(0, 16),
+    })),
+  }));

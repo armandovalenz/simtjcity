@@ -9,6 +9,7 @@ pattern allows but the calendar does not (R-07).
 
 import re
 
+from simtj_contracts._generated.constants import PROJECT_DELETION_RECORD_RETENTION_SECONDS
 from simtj_contracts.validation import ContractIssues, ContractValidationError, field_issue
 
 # Same pattern as TS UTC_TIMESTAMP_PATTERN; applied with fullmatch, because Python ``$``
@@ -63,6 +64,30 @@ def utc_timestamp_to_epoch_millis(ts: str) -> int:
     raise ContractValidationError(
         ContractIssues(code="VALIDATION_ERROR", field_errors=(issue,)),
         "invalid UtcTimestamp",
+    )
+
+
+def _expires_at_of_valid_timestamp(finished_at: str) -> int:
+    """Expiry Epoch_Seconds of a string that already matched the pattern (for RF-34)."""
+    return (
+        _epoch_millis_of_valid_timestamp(finished_at) // 1_000
+        + PROJECT_DELETION_RECORD_RETENTION_SECONDS
+    )
+
+
+def project_deletion_expires_at(finished_at: str) -> int:
+    """The Epoch_Seconds a DELETED project deletion record expires (26.11).
+
+    The twin of TS ``projectDeletionExpiresAt``: the floor of the finished time in seconds
+    (milliseconds dropped, the "rounded down" rule of 26.11) plus the retention window.
+    Validates ``finished_at`` against the UtcTimestamp pattern through
+    ``utc_timestamp_to_epoch_millis`` and raises ``ContractValidationError`` for a malformed
+    value, without ever including it in the message. The RF-34 refinement calls the internal
+    unchecked variant, because the base shape has already passed.
+    """
+    return (
+        utc_timestamp_to_epoch_millis(finished_at) // 1_000
+        + PROJECT_DELETION_RECORD_RETENTION_SECONDS
     )
 
 

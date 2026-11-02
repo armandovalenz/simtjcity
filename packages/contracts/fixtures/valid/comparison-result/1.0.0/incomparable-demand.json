@@ -1,0 +1,98 @@
+{
+  "schemaVersion": "1.0.0",
+  "comparisonId": "cmp-zonario02",
+  "projectId": "prj-tijuana",
+  "comparisonKind": "DEMAND",
+  "baselineRunId": "run-baseline0",
+  "comparisonRunIds": ["run-candidate0"],
+  "comparable": false,
+  "mismatches": [
+    {
+      "runId": "run-candidate0",
+      "field": "sumoVersion",
+      "baselineValue": "1.20.0",
+      "candidateValue": "1.21.0"
+    }
+  ],
+  "deltas": [],
+  "disclosures": [
+    {
+      "code": "UNROUTABLE_TRIPS_DIFFER",
+      "runId": "run-candidate0",
+      "baseline": { "requestedTrips": 1000, "routedTrips": 980, "unroutableTrips": 20 },
+      "candidate": { "requestedTrips": 1000, "routedTrips": 950, "unroutableTrips": 50 }
+    }
+  ],
+  "limitations": [{ "code": "SINGLE_SEED", "seed": 42 }],
+  "provenance": [
+    {
+      "runId": "run-baseline0",
+      "role": "BASELINE",
+      "scenarioId": "scn-zonario01",
+      "scenarioVersionId": "v000001",
+      "resultManifestS3Key": "projects/prj-tijuana/runs/run-baseline0/result-manifest.json",
+      "metricsKey": "projects/prj-tijuana/runs/run-baseline0/metrics.json",
+      "metricsChecksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "runFingerprint": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "networkRevisionId": "net-zonario01",
+      "demandRevisionId": "demand-rush01",
+      "seed": 42,
+      "durationSeconds": 600,
+      "sumoVersion": "1.20.0"
+    },
+    {
+      "runId": "run-candidate0",
+      "role": "CANDIDATE",
+      "scenarioId": "scn-zonario01",
+      "scenarioVersionId": "v000002",
+      "resultManifestS3Key": "projects/prj-tijuana/runs/run-candidate0/result-manifest.json",
+      "metricsKey": "projects/prj-tijuana/runs/run-candidate0/metrics.json",
+      "metricsChecksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "runFingerprint": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+      "networkRevisionId": "net-zonario01",
+      "demandRevisionId": "demand-rush02",
+      "seed": 42,
+      "durationSeconds": 600,
+      "sumoVersion": "1.21.0"
+    }
+  ],
+  "demandTotals": [
+    {
+      "runId": "run-baseline0",
+      "demandRevisionId": "demand-rush01",
+      "zoneSetRevisionId": "zones-zonario01",
+      "manifestS3Key": "projects/prj-tijuana/demand/demand-rush01/manifest.json",
+      "manifestChecksum": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+      "odTotalsByVehicleClass": {
+        "passenger": 500,
+        "taxi": 40,
+        "motorcycle": 30,
+        "delivery": 20,
+        "truck": 10,
+        "trailer": 5,
+        "coach": 3,
+        "bicycle": 60
+      }
+    },
+    {
+      "runId": "run-candidate0",
+      "demandRevisionId": "demand-rush02",
+      "zoneSetRevisionId": "zones-zonario01",
+      "manifestS3Key": "projects/prj-tijuana/demand/demand-rush02/manifest.json",
+      "manifestChecksum": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+      "odTotalsByVehicleClass": {
+        "passenger": 600,
+        "taxi": 45,
+        "motorcycle": 35,
+        "delivery": 25,
+        "truck": 12,
+        "trailer": 6,
+        "coach": 4,
+        "bicycle": 70
+      }
+    }
+  ],
+  "labels": ["SIMULATED", "SYNTHETIC_DEMAND"],
+  "correlationId": "11111111-2222-3333-4444-666666666666",
+  "createdAt": "2026-01-02T03:04:05.000Z"
+}

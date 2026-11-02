@@ -1,0 +1,16 @@
+{
+  "candidateId": "reverse-corridor",
+  "operations": [
+    { "opId": "op-rev01", "type": "REVERSE_DIRECTION", "edgeId": "-12345#2" },
+    {
+      "opId": "op-sig01",
+      "type": "SET_SIGNAL_PHASE",
+      "junctionId": ":cluster_1_0",
+      "phaseId": "0",
+      "durationSeconds": 45
+    }
+  ],
+  "rationale": "Reversing the corridor and lengthening the green phase should cut travel time.",
+  "assumptions": ["Peak-hour demand is unchanged."],
+  "validated": true
+}

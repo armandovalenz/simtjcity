@@ -1,0 +1,8 @@
+{
+  "scenarioId": "scn-zonario01",
+  "areaId": "area-zonario",
+  "sourceScenarioVersionId": "v000001",
+  "goal": "reduce_waiting_time",
+  "locale": "es-MX",
+  "note": "Prioriza los cruces de la Zona Rio."
+}

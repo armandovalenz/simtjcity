@@ -30,7 +30,8 @@ export type GenerationErrorCode =
   | 'GEN-BOUNDFIX'
   | 'GEN-RECIPE'
   | 'GEN-STR'
-  | 'GEN-PYMODELS';
+  | 'GEN-PYMODELS'
+  | 'GEN-PYPARITY';
 
 /** One or more generation failures. `lines` holds one formatted line per failure. */
 export class GenerationError extends Error {

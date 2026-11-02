@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "1.0.0",
+  "projectId": "prj-zona-rio",
+  "status": "FAILED",
+  "requestedBy": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "startedAt": "2026-03-15T10:00:00.000Z",
+  "correlationId": "1c7f2d4f-7b5f-4e3c-8a2b-3d4e5f6a7b8c",
+  "finishedAt": "2026-03-15T10:05:12.000Z",
+  "failure": {
+    "code": "PROJECT_DELETION_FAILED",
+    "retryable": true,
+    "message": "Deletion failed."
+  }
+}

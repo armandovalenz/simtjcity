@@ -72,20 +72,25 @@ the product request path.
 - **Data labels shown to users:** `LIVE`, `REPLAY`, and synthetic-demand
   disclosure. These are product promises — see `product.md`.
 
-## Known contract ambiguities — resolve in the contracts PR, do not guess
+## Known contract ambiguities — resolved in the contracts PR
 
-The normative docs disagree. `contracts-agent` decides, records the decision in
-`packages/contracts`, and updates the losing document in the same PR.
+The normative docs once disagreed. `contracts-agent` decided, recorded each
+decision in `packages/contracts`, and updated the losing document in the same PR.
 
-1. **Scenario version field name on a run.** `docs/DATA_MODEL.md` line 35 uses
-   `versionId` on `SimulationRun`; `docs/CONTRACT_EXAMPLES.md` lines 27 and 37
-   use `scenarioVersionId` on the simulation job and result manifest.
-   Recommendation: `scenarioVersionId` everywhere a run or manifest references a
-   version, and `versionId` only as the primary key *inside* the
-   `ScenarioVersion` entity itself.
-2. **Scenario version id format.** `docs/DATA_MODEL.md` shows both
-   `SCENARIO#id/VERSION#000001` and `"versionId":"v002"`. Pick one padding and
-   prefix convention.
+1. **Scenario version field name on a run.** Resolved: `scenarioVersionId`
+   everywhere a run or manifest references a version, and `versionId` only as the
+   primary key *inside* the `ScenarioVersion` entity itself. Recorded in
+   `packages/contracts/DECISIONS.md` and enforced across `RunRecord`,
+   `ResultManifest`, `RunFingerprintInputs` and `ComparisonResult` (the
+   schema-walk test rejects `versionId` on any Contract other than
+   `ScenarioVersion`).
+2. **Scenario version id format.** Resolved: the zero-padded `v000001` form —
+   `VersionIdSchema` with pattern `^v[0-9]{6}$`, the sort key `VERSION#v000001`,
+   and `v000000` rejected. Recorded in `packages/contracts/DECISIONS.md` and
+   `VersionIdSchema` (`packages/contracts/src/primitives/ids.ts`).
 3. **Comparison metric names.** Resolved by D-02 (`product.md`):
    `meanTravelTimeSeconds`, `meanWaitingTimeSeconds`, `totalDelaySeconds`,
-   `throughputVehicles`, `meanStopCount`.
+   `throughputVehicles`, `meanStopCount`. Recorded in
+   `packages/contracts/DECISIONS.md` and `D02_METRICS`
+   (`packages/contracts/src/constants/metrics.ts`), the single source for
+   `RunMetrics`, `ComparisonResult` deltas and `EvaluationReport` findings.

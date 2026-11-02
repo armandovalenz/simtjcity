@@ -1,0 +1,1 @@
+{"code":"VALIDATION_ERROR","paths":["/comparisonRunIds/0"],"fieldCodes":{"/comparisonRunIds/0":"INVARIANT_VIOLATED"},"criteria":["5.7"],"refinements":["RF-05"]}

@@ -225,6 +225,27 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         },
       },
     ],
+    // A DELETED record, so the two counts and `expiresAt` are present and the
+    // generator reaches MAX_DELETED_COUNT and MAX_EPOCH_SECONDS. `expiresAt`
+    // equals projectDeletionExpiresAt(finishedAt), so the seed is a valid record;
+    // pushing a numeric field one past its bound fails the base `maximum` check,
+    // which suppresses RF-33/RF-34, so the bound is the only defect.
+    ProjectDeletionRecord: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          projectId: 'prj-001',
+          status: 'DELETED',
+          requestedBy: USER_SUB,
+          startedAt: '2026-01-02T03:00:00.000Z',
+          correlationId: CORRELATION_ID,
+          finishedAt: '2026-01-02T03:04:05.000Z',
+          deletedObjectCount: 10,
+          deletedItemCount: 5,
+          expiresAt: 1769915045,
+        },
+      },
+    ],
     // A FAILED study area, so `failure` is present and the generator reaches the
     // bounds inside it. The box is well inside the service region (see
     // STUDY_AREA_RING), so growing a coordinate past its bound is the only
@@ -1093,6 +1114,542 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
             rule: 'append-frames',
             params: { stepSeconds: 0.001 },
           },
+        },
+      },
+    ],
+    // --- Comparison (Requirements 5, 13) -----------------------------------
+    // A comparable STREET_CHANGE ComparisonResult with one candidate. The one
+    // delta, one disclosure, one limitation, two provenance entries and the two
+    // data labels let the generator reach every nested bound and the array
+    // bounds (MAX_COMPARISON_RUNS, MAX_DELTAS, MAX_DISCLOSURES,
+    // MAX_COMPARISON_LIMITATIONS, MAX_COMPARISON_PARTICIPANTS, MAX_DATA_LABELS).
+    // No demandTotals, because RF-31 forbids it on a STREET_CHANGE. Growing any
+    // one bounded field fires the base max/length failure, which suppresses the
+    // object refinement, so the bound is the only defect. schemaVersion ends in a
+    // non-zero digit so padding keeps the reader pattern matching. Grown
+    // comparisonRunIds / provenance / deltas entries get distinct run IDs so no
+    // refinement is a second defect.
+    ComparisonResult: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          comparisonId: 'cmp-001',
+          projectId: 'prj-001',
+          comparisonKind: 'STREET_CHANGE',
+          baselineRunId: 'run-base',
+          comparisonRunIds: ['run-cand0'],
+          comparable: true,
+          mismatches: [],
+          deltas: [
+            {
+              candidateRunId: 'run-cand0',
+              metric: 'meanTravelTimeSeconds',
+              unit: 'seconds',
+              baseline: 100,
+              candidate: 90,
+              delta: -10,
+              deltaPercent: -10,
+              betterDirection: 'LOWER',
+              outcome: 'IMPROVED',
+            },
+          ],
+          disclosures: [{ code: 'SAME_SCENARIO_VERSION', runId: 'run-cand0' }],
+          limitations: [{ code: 'SINGLE_SEED', seed: 42 }],
+          provenance: [
+            {
+              runId: 'run-base',
+              role: 'BASELINE',
+              scenarioId: 'scn-001',
+              scenarioVersionId: 'v000001',
+              resultManifestS3Key: 'projects/prj-001/runs/run-base/result-manifest.json',
+              metricsKey: 'projects/prj-001/runs/run-base/metrics.json',
+              metricsChecksum: `sha256:${'0'.repeat(64)}`,
+              runFingerprint: `sha256:${'1'.repeat(64)}`,
+              networkRevisionId: 'net-001',
+              demandRevisionId: 'demand-001',
+              seed: 42,
+              durationSeconds: 600,
+              sumoVersion: '1.20.0',
+            },
+            {
+              runId: 'run-cand0',
+              role: 'CANDIDATE',
+              scenarioId: 'scn-001',
+              scenarioVersionId: 'v000002',
+              resultManifestS3Key: 'projects/prj-001/runs/run-cand0/result-manifest.json',
+              metricsKey: 'projects/prj-001/runs/run-cand0/metrics.json',
+              metricsChecksum: `sha256:${'2'.repeat(64)}`,
+              runFingerprint: `sha256:${'3'.repeat(64)}`,
+              networkRevisionId: 'net-001',
+              demandRevisionId: 'demand-001',
+              seed: 42,
+              durationSeconds: 600,
+              sumoVersion: '1.20.0',
+            },
+          ],
+          labels: ['SIMULATED', 'SYNTHETIC_DEMAND'],
+          correlationId: CORRELATION_ID,
+          createdAt: ADDED_AT,
+        },
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/comparisonRunIds') return `run-g${String(index)}`;
+          if (pointer === '/deltas') {
+            const base = template as Record<string, JsonValue>;
+            return { ...base, candidateRunId: `run-g${String(index)}` };
+          }
+          if (pointer === '/provenance') {
+            const base = template as Record<string, JsonValue>;
+            return { ...base, runId: `run-g${String(index)}`, role: 'CANDIDATE' };
+          }
+          if (pointer === '/disclosures') {
+            const base = template as Record<string, JsonValue>;
+            return { ...base, runId: `run-g${String(index)}` };
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+      },
+      // An incomparable DEMAND ComparisonResult, so the generator reaches the
+      // bounds the comparable seed cannot: MAX_MISMATCHES on `mismatches`,
+      // MAX_SUMO_ID_LENGTH on the string mismatch values (a `sumoVersion`
+      // mismatch), MAX_TRIP_COUNT on the `UNROUTABLE_TRIPS_DIFFER` routability
+      // counts, and MAX_COMPARISON_PARTICIPANTS on `demandTotals`. An incomparable
+      // result has no deltas (RF-05) and at least one mismatch; `demandTotals`
+      // holds one entry per provenance run (RF-31). Grown entries keep run IDs
+      // distinct so no refinement is a second defect.
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          comparisonId: 'cmp-002',
+          projectId: 'prj-001',
+          comparisonKind: 'DEMAND',
+          baselineRunId: 'run-base',
+          comparisonRunIds: ['run-cand0'],
+          comparable: false,
+          mismatches: [
+            {
+              runId: 'run-cand0',
+              field: 'sumoVersion',
+              baselineValue: '1.20.0',
+              candidateValue: '1.21.0',
+            },
+          ],
+          deltas: [],
+          disclosures: [
+            {
+              code: 'UNROUTABLE_TRIPS_DIFFER',
+              runId: 'run-cand0',
+              baseline: { requestedTrips: 100, routedTrips: 95, unroutableTrips: 5 },
+              candidate: { requestedTrips: 100, routedTrips: 90, unroutableTrips: 10 },
+            },
+          ],
+          limitations: [{ code: 'SINGLE_SEED', seed: 42 }],
+          provenance: [
+            {
+              runId: 'run-base',
+              role: 'BASELINE',
+              scenarioId: 'scn-001',
+              scenarioVersionId: 'v000001',
+              resultManifestS3Key: 'projects/prj-001/runs/run-base/result-manifest.json',
+              metricsKey: 'projects/prj-001/runs/run-base/metrics.json',
+              metricsChecksum: `sha256:${'0'.repeat(64)}`,
+              runFingerprint: `sha256:${'1'.repeat(64)}`,
+              networkRevisionId: 'net-001',
+              demandRevisionId: 'demand-001',
+              seed: 42,
+              durationSeconds: 600,
+              sumoVersion: '1.20.0',
+            },
+            {
+              runId: 'run-cand0',
+              role: 'CANDIDATE',
+              scenarioId: 'scn-001',
+              scenarioVersionId: 'v000002',
+              resultManifestS3Key: 'projects/prj-001/runs/run-cand0/result-manifest.json',
+              metricsKey: 'projects/prj-001/runs/run-cand0/metrics.json',
+              metricsChecksum: `sha256:${'2'.repeat(64)}`,
+              runFingerprint: `sha256:${'3'.repeat(64)}`,
+              networkRevisionId: 'net-001',
+              demandRevisionId: 'demand-001',
+              seed: 42,
+              durationSeconds: 600,
+              sumoVersion: '1.20.0',
+            },
+          ],
+          demandTotals: [
+            {
+              runId: 'run-base',
+              demandRevisionId: 'demand-001',
+              zoneSetRevisionId: 'zones-001',
+              manifestS3Key: 'projects/prj-001/demand/demand-001/manifest-base.json',
+              manifestChecksum: `sha256:${'4'.repeat(64)}`,
+              odTotalsByVehicleClass: {
+                passenger: 10,
+                taxi: 10,
+                motorcycle: 10,
+                delivery: 10,
+                truck: 10,
+                trailer: 10,
+                coach: 10,
+                bicycle: 10,
+              },
+            },
+            {
+              runId: 'run-cand0',
+              demandRevisionId: 'demand-001',
+              zoneSetRevisionId: 'zones-001',
+              manifestS3Key: 'projects/prj-001/demand/demand-001/manifest-cand.json',
+              manifestChecksum: `sha256:${'5'.repeat(64)}`,
+              odTotalsByVehicleClass: {
+                passenger: 20,
+                taxi: 20,
+                motorcycle: 20,
+                delivery: 20,
+                truck: 20,
+                trailer: 20,
+                coach: 20,
+                bicycle: 20,
+              },
+            },
+          ],
+          labels: ['SIMULATED', 'SYNTHETIC_DEMAND'],
+          correlationId: CORRELATION_ID,
+          createdAt: ADDED_AT,
+        },
+        arrayItem: (pointer, index, template) => {
+          // Grown mismatches keep referencing the one candidate run so RF-05
+          // (every mismatch runId is a candidate) is not a second defect; a
+          // mismatch runId need not be unique. The index is woven into the
+          // string values so nothing else collides.
+          if (pointer === '/mismatches') {
+            const base = template as Record<string, JsonValue>;
+            return { ...base, runId: 'run-cand0' };
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+      },
+    ],
+    // Embedded comparison entries. Each seed is a valid standalone entry so the
+    // generator reaches its own bounds (SumoId lengths, S3-key lengths, seed and
+    // duration ranges). They carry no array bounds of their own except through
+    // the parent, which has its own seed above.
+    DeltaEntry: [
+      {
+        document: {
+          candidateRunId: 'run-cand0',
+          metric: 'meanTravelTimeSeconds',
+          unit: 'seconds',
+          baseline: 100,
+          candidate: 90,
+          delta: -10,
+          deltaPercent: -10,
+          betterDirection: 'LOWER',
+          outcome: 'IMPROVED',
+        },
+      },
+    ],
+    ComparisonDisclosure: [
+      {
+        document: {
+          code: 'UNROUTABLE_TRIPS_DIFFER',
+          runId: 'run-cand0',
+          baseline: { requestedTrips: 100, routedTrips: 95, unroutableTrips: 5 },
+          candidate: { requestedTrips: 100, routedTrips: 90, unroutableTrips: 10 },
+        },
+      },
+    ],
+    ComparisonLimitation: [
+      {
+        document: { code: 'SINGLE_SEED', seed: 42 },
+      },
+    ],
+    ComparisonProvenanceEntry: [
+      {
+        document: {
+          runId: 'run-cand0',
+          role: 'CANDIDATE',
+          scenarioId: 'scn-001',
+          scenarioVersionId: 'v000002',
+          resultManifestS3Key: 'projects/prj-001/runs/run-cand0/result-manifest.json',
+          metricsKey: 'projects/prj-001/runs/run-cand0/metrics.json',
+          metricsChecksum: `sha256:${'2'.repeat(64)}`,
+          runFingerprint: `sha256:${'3'.repeat(64)}`,
+          networkRevisionId: 'net-001',
+          demandRevisionId: 'demand-001',
+          seed: 42,
+          durationSeconds: 600,
+          sumoVersion: '1.20.0',
+        },
+      },
+    ],
+    DemandTotalsEntry: [
+      {
+        document: {
+          runId: 'run-cand0',
+          demandRevisionId: 'demand-001',
+          zoneSetRevisionId: 'zones-001',
+          manifestS3Key: 'projects/prj-001/demand/demand-001/manifest.json',
+          manifestChecksum: `sha256:${'4'.repeat(64)}`,
+          odTotalsByVehicleClass: {
+            passenger: 10,
+            taxi: 10,
+            motorcycle: 10,
+            delivery: 10,
+            truck: 10,
+            trailer: 10,
+            coach: 10,
+            bicycle: 10,
+          },
+        },
+      },
+    ],
+    // --- Planning (Requirement 14) -----------------------------------------
+    // A PlanningProposal with one candidate holding one operation of each kind
+    // that carries a bound, so the generator reaches every nested bound: a
+    // REVERSE_DIRECTION (`edgeId` for MAX_SUMO_ID_LENGTH), a SET_SIGNAL_PHASE
+    // (`durationSeconds` for MAX_SIGNAL_PHASE_SECONDS), and an
+    // UPSERT_TRANSIT_ROUTE (`name` for MAX_NAME_LENGTH, `stopIds` for
+    // MAX_STOPS_PER_ROUTE, `headwayMinutes` for MAX_HEADWAY_MINUTES). The
+    // candidate also reaches `rationale` (MAX_RATIONALE_LENGTH), `assumptions`
+    // (MAX_ASSUMPTIONS) and an assumption item (MAX_TEXT_ITEM_LENGTH), and the
+    // proposal reaches `candidates` (MAX_CANDIDATES_PER_PROPOSAL) and
+    // `operations` (MAX_OPERATIONS_PER_PATCH_SET). The three operations have
+    // distinct `opId` (RF-01) and distinct Operation_Target_Keys (RF-02), and the
+    // single candidate has a unique `candidateId` (RF-14), so no refinement is a
+    // second defect. Growing any one bounded field fires the base max/length
+    // failure, which suppresses the refinements, so the bound is the only defect.
+    // schemaVersion ends in a non-zero digit so padding keeps the reader pattern
+    // matching. `arrayItem` gives each grown candidate a distinct `candidateId`
+    // and each grown operation a distinct `opId` and target, so RF-14/RF-01/RF-02
+    // stay satisfied past the bounds.
+    PlanningProposal: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          proposalId: 'prop-001',
+          projectId: 'prj-001',
+          sourceScenarioVersionId: 'v000001',
+          baseNetworkRevisionId: 'net-001',
+          goal: 'reduce_travel_time',
+          candidates: [
+            {
+              candidateId: 'cand-001',
+              operations: [
+                { opId: 'op-001', type: 'REVERSE_DIRECTION', edgeId: 'e1' },
+                {
+                  opId: 'op-002',
+                  type: 'SET_SIGNAL_PHASE',
+                  junctionId: 'j1',
+                  phaseId: 'p1',
+                  durationSeconds: 30,
+                },
+                {
+                  opId: 'op-003',
+                  type: 'UPSERT_TRANSIT_ROUTE',
+                  routeId: 'r1',
+                  name: 'Route 1',
+                  mode: 'BUS',
+                  stopIds: ['s1', 's2'],
+                  headwayMinutes: 10,
+                },
+              ],
+              rationale: 'Reversing e1 shortens the main corridor.',
+              assumptions: ['Demand holds steady during the peak hour.'],
+              validated: true,
+            },
+          ],
+          requiresUserApproval: true,
+          correlationId: CORRELATION_ID,
+          createdAt: ADDED_AT,
+        },
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/candidates') {
+            return {
+              candidateId: `cand-g${String(index)}`,
+              operations: [
+                { opId: `op-g${String(index)}`, type: 'REVERSE_DIRECTION', edgeId: `eg${String(index)}` },
+              ],
+              rationale: 'Generated candidate.',
+              assumptions: [],
+              validated: false,
+            };
+          }
+          if (pointer === '/candidates/0/operations') {
+            return {
+              opId: `op-g${String(index)}`,
+              type: 'REVERSE_DIRECTION',
+              edgeId: `eg${String(index)}`,
+            };
+          }
+          if (pointer === '/candidates/0/assumptions') {
+            return `Generated assumption ${String(index)}.`;
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+      },
+    ],
+    // A standalone PlanningCandidate (embedded): the same one-of-each-kind
+    // operation list, a rationale, one assumption and the `validated` flag, so
+    // the generator reaches every candidate-level and nested-operation bound.
+    PlanningCandidate: [
+      {
+        document: {
+          candidateId: 'cand-001',
+          operations: [
+            { opId: 'op-001', type: 'REVERSE_DIRECTION', edgeId: 'e1' },
+            {
+              opId: 'op-002',
+              type: 'SET_SIGNAL_PHASE',
+              junctionId: 'j1',
+              phaseId: 'p1',
+              durationSeconds: 30,
+            },
+            {
+              opId: 'op-003',
+              type: 'UPSERT_TRANSIT_ROUTE',
+              routeId: 'r1',
+              name: 'Route 1',
+              mode: 'BUS',
+              stopIds: ['s1', 's2'],
+              headwayMinutes: 10,
+            },
+          ],
+          rationale: 'Reversing e1 shortens the main corridor.',
+          assumptions: ['Demand holds steady during the peak hour.'],
+          validated: true,
+        },
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/operations') {
+            return {
+              opId: `op-g${String(index)}`,
+              type: 'REVERSE_DIRECTION',
+              edgeId: `eg${String(index)}`,
+            };
+          }
+          if (pointer === '/assumptions') {
+            return `Generated assumption ${String(index)}.`;
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+      },
+    ],
+    // A CreatePlanningRequest. Its only bound is `note` (MAX_PLANNING_NOTE_LENGTH);
+    // the IDs and goal/locale enums carry no numeric bound. `note` is present so
+    // the generator reaches it.
+    CreatePlanningRequest: [
+      {
+        document: {
+          scenarioId: 'scn-001',
+          areaId: 'area-001',
+          sourceScenarioVersionId: 'v000001',
+          goal: 'reduce_travel_time',
+          locale: 'es-MX',
+          note: 'Focus the proposal on the eastbound corridor.',
+        },
+      },
+    ],
+    // --- AI evaluation report (Requirement 15) -----------------------------
+    // A comparable EvaluationReport with one candidate and one finding, so the
+    // generator reaches every bound: `narrative` (MAX_NARRATIVE_LENGTH),
+    // `findings` (MAX_FINDINGS), the finding's `evidenceRunIds`
+    // (MAX_COMPARISON_PARTICIPANTS), `comparisonRunIds` (MAX_COMPARISON_RUNS),
+    // `limitations` (MAX_LIMITATIONS) and a limitation item (MAX_TEXT_ITEM_LENGTH).
+    // The one finding obeys RF-06 (delta = candidate - baseline, unit matches the
+    // metric) and RF-13 (candidateRunId is a candidate, evidenceRunIds holds the
+    // baseline and candidate runs), and the first limitation starts with
+    // SYNTHETIC_DEMAND_LIMITATION. Growing any one bounded field fires the base
+    // max/length failure, which makes the object invalid so the superRefine never
+    // runs, leaving the bound as the only defect. schemaVersion ends in a non-zero
+    // digit so padding keeps the reader pattern matching. `arrayItem` gives each
+    // grown finding / evidence / comparison run a distinct run ID, and the
+    // MAX_TEXT_ITEM_LENGTH limitation fixture pads the first (synthetic-demand)
+    // entry, which keeps the prefix and only adds length.
+    EvaluationReport: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          reportId: 'rep-001',
+          projectId: 'prj-001',
+          comparisonId: 'cmp-001',
+          comparisonKind: 'STREET_CHANGE',
+          baselineRunId: 'run-base',
+          comparisonRunIds: ['run-cand0'],
+          comparable: true,
+          findings: [
+            {
+              metric: 'meanTravelTimeSeconds',
+              candidateRunId: 'run-cand0',
+              baseline: 100,
+              candidate: 90,
+              delta: -10,
+              unit: 'seconds',
+              evidenceRunIds: ['run-base', 'run-cand0'],
+            },
+          ],
+          numericDeltasSource: 'computed-tool',
+          narrative: 'Travel time improves on the main corridor.',
+          limitations: [
+            'Demand is synthetic: OD volumes are assumptions, not observed traffic. Do not infer measured city effects.',
+          ],
+          correlationId: CORRELATION_ID,
+          createdAt: ADDED_AT,
+        },
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/comparisonRunIds') return `run-g${String(index)}`;
+          if (pointer === '/findings') {
+            const base = template as Record<string, JsonValue>;
+            return { ...base, candidateRunId: `run-g${String(index)}` };
+          }
+          if (pointer === '/findings/0/evidenceRunIds') return `run-g${String(index)}`;
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+      },
+    ],
+    // A standalone EvaluationFinding (embedded): the baseline and candidate runs
+    // differ, so `evidenceRunIds` holds two distinct run IDs and the generator
+    // reaches its SumoId bounds and the MAX_COMPARISON_PARTICIPANTS array bound.
+    EvaluationFinding: [
+      {
+        document: {
+          metric: 'meanTravelTimeSeconds',
+          candidateRunId: 'run-cand0',
+          baseline: 100,
+          candidate: 90,
+          delta: -10,
+          unit: 'seconds',
+          evidenceRunIds: ['run-base', 'run-cand0'],
+        },
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/evidenceRunIds') return `run-g${String(index)}`;
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+      },
+    ],
+    // --- AI evaluation report list (Requirement 27) ------------------------
+    // `EvaluationReportSummary` carries no numeric bound (IDs, the nullable
+    // Planning_Goal, the locale enum and the timestamp), so the generator makes
+    // no fixture for it and it needs no seed. `EvaluationReportList` holds one
+    // summary so the generator reaches the MAX_EVALUATION_REPORTS_PAGE bound on
+    // `/items`; `arrayItem` gives each grown item a distinct `requestId` so
+    // RF-35 (unique requestId) is not a second defect past the bound.
+    EvaluationReportList: [
+      {
+        document: {
+          items: [
+            {
+              requestId: 'req-001',
+              reportId: 'rep-001',
+              goal: 'reduce_travel_time',
+              locale: 'es-MX',
+              createdAt: ADDED_AT,
+            },
+          ],
+        },
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/items') {
+            const base = template as Record<string, JsonValue>;
+            return { ...base, requestId: `req-g${String(index)}` };
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
         },
       },
     ],

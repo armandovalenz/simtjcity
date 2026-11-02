@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "1.0.0",
+  "proposalId": "prop-zonario01",
+  "projectId": "prj-tijuana",
+  "sourceScenarioVersionId": "v000001",
+  "baseNetworkRevisionId": "net-zonario01",
+  "goal": "reduce_travel_time",
+  "candidates": [
+    {
+      "candidateId": "reverse-corridor",
+      "operations": [
+        { "opId": "op-rev01", "type": "REVERSE_DIRECTION", "edgeId": "-12345#2" },
+        {
+          "opId": "op-sig01",
+          "type": "SET_SIGNAL_PHASE",
+          "junctionId": ":cluster_1_0",
+          "phaseId": "0",
+          "durationSeconds": 45
+        }
+      ],
+      "rationale": "Reversing the corridor and lengthening the green phase should cut travel time.",
+      "assumptions": ["Peak-hour demand is unchanged.", "No through traffic is displaced."],
+      "validated": true
+    },
+    {
+      "candidateId": "new-bus-route",
+      "operations": [
+        {
+          "opId": "op-bus01",
+          "type": "UPSERT_TRANSIT_ROUTE",
+          "routeId": "r-centro-otay",
+          "name": "Centro - Otay express",
+          "mode": "BUS",
+          "stopIds": ["stop-a", "stop-b", "stop-c"],
+          "headwayMinutes": 12
+        }
+      ],
+      "rationale": "A direct express route reduces transfers on the main axis.",
+      "assumptions": ["Bus fleet is available."],
+      "validated": false
+    }
+  ],
+  "requiresUserApproval": true,
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "createdAt": "2026-01-02T03:04:05.000Z"
+}

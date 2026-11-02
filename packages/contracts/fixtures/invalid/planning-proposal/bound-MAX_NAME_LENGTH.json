@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "1.0.1",
+  "proposalId": "prop-001",
+  "projectId": "prj-001",
+  "sourceScenarioVersionId": "v000001",
+  "baseNetworkRevisionId": "net-001",
+  "goal": "reduce_travel_time",
+  "candidates": [
+    {
+      "candidateId": "cand-001",
+      "operations": [
+        {
+          "opId": "op-001",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "e1"
+        },
+        {
+          "opId": "op-002",
+          "type": "SET_SIGNAL_PHASE",
+          "junctionId": "j1",
+          "phaseId": "p1",
+          "durationSeconds": 30
+        },
+        {
+          "opId": "op-003",
+          "type": "UPSERT_TRANSIT_ROUTE",
+          "routeId": "r1",
+          "name": "Route 1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
+          "mode": "BUS",
+          "stopIds": [
+            "s1",
+            "s2"
+          ],
+          "headwayMinutes": 10
+        }
+      ],
+      "rationale": "Reversing e1 shortens the main corridor.",
+      "assumptions": [
+        "Demand holds steady during the peak hour."
+      ],
+      "validated": true
+    }
+  ],
+  "requiresUserApproval": true,
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "createdAt": "2026-01-02T03:04:05.000Z"
+}

@@ -1,0 +1,1 @@
+{"code":"VALIDATION_ERROR","paths":["/deltas/0/delta"],"fieldCodes":{"/deltas/0/delta":"INVARIANT_VIOLATED"},"criteria":["13.2"],"refinements":["RF-06"]}

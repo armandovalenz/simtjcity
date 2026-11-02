@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/requestId"],
+  "fieldCodes": {
+    "/requestId": "INVALID_FORMAT"
+  },
+  "criteria": ["27.2", "19.1"],
+  "refinements": []
+}

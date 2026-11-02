@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/expiresAt"],
+  "fieldCodes": {
+    "/expiresAt": "INVALID_TYPE"
+  },
+  "criteria": ["26.6"],
+  "refinements": []
+}

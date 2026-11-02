@@ -6,9 +6,12 @@
 //   1. `schema/` and `python/src/simtj_contracts/_generated/`
 //   2. generated fixtures (`fixtures/invalid/<contract>/bound-*.json`, which
 //      covers `bound-*.recipe.json` and `bound-*.expected.json`, DC-23)
-//   3. `fixtures/parity/` (added with the parity steps, task 16)
-// A difference in group 1 stops the comparison, because later groups are
-// derived from it.
+//   3. `fixtures/parity/` — the TS parity artifacts (`parity/ts/*.jsonl.gz`,
+//      task 16.1) and the Python parity artifacts (`parity/py/*.jsonl.gz` and
+//      `parity/py/constants.json`, task 16.2)
+// A difference in group 1 stops the comparison (`stopOnDrift`), because every
+// later group derives from the stale schema and models — stale Python parity
+// output would mean nothing.
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -26,6 +29,36 @@ export interface GeneratedGroup {
 const PY_GENERATED = 'python/src/simtj_contracts/_generated/';
 const BOUND_FIXTURE = /^fixtures\/invalid\/[^/]+\/bound-[^/]+\.json$/;
 
+/** Group 3a: the TS parity artifacts, emitted and committed (task 16.1). */
+const TS_PARITY_GROUP: GeneratedGroup = {
+  name: 'TS parity artifacts',
+  roots: ['fixtures/parity/ts'],
+  includes: (path: string) => path.startsWith('fixtures/parity/ts/') && path.endsWith('.jsonl.gz'),
+  stopOnDrift: false,
+};
+
+/**
+ * Group 3b: the Python parity artifacts — the gzipped corpora and
+ * `constants.json` written by `simtj_contracts.tools.gen_parity` and
+ * `…dump_constants` (task 16.2).
+ */
+const PY_PARITY_GROUP: GeneratedGroup = {
+  name: 'Python parity artifacts',
+  roots: ['fixtures/parity/py'],
+  includes: (path: string) =>
+    path.startsWith('fixtures/parity/py/') &&
+    (path.endsWith('.jsonl.gz') || path.endsWith('.json')),
+  stopOnDrift: false,
+};
+
+/**
+ * The drift-compared groups, in comparison order (design "Generation pipeline
+ * and drift check"):
+ *   1. `schema/` and `_generated/` — stops the comparison on drift.
+ *   2. generated fixtures (`bound-*.json`, including `bound-*.recipe.json` and
+ *      `bound-*.expected.json`, DC-23).
+ *   3. `fixtures/parity/` — the TS and Python parity artifacts (task 16.3).
+ */
 export const GENERATED_GROUPS: readonly GeneratedGroup[] = Object.freeze([
   {
     name: 'schema and Python models',
@@ -41,7 +74,16 @@ export const GENERATED_GROUPS: readonly GeneratedGroup[] = Object.freeze([
     includes: (path: string) => BOUND_FIXTURE.test(path),
     stopOnDrift: false,
   },
+  TS_PARITY_GROUP,
+  PY_PARITY_GROUP,
 ]);
+
+/**
+ * Groups `generate.ts` installs into the output tree. Now equal to
+ * `GENERATED_GROUPS`: every installed group is also drift-compared, since the
+ * parity artifacts joined `check:generated` group 3 in task 16.3.
+ */
+export const INSTALL_GROUPS: readonly GeneratedGroup[] = GENERATED_GROUPS;
 
 export const DRIFT_HINT = 'Run `pnpm --filter @simtj/contracts build` and commit the result.';
 

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0.0",
+  "reportId": "rep-001",
+  "projectId": "prj-demo",
+  "comparisonId": "cmp-001",
+  "comparisonKind": "STREET_CHANGE",
+  "baselineRunId": "run-001",
+  "comparisonRunIds": ["run-002"],
+  "comparable": true,
+  "numericDeltasSource": "computed-tool",
+  "findings": [
+    {
+      "metric": "meanTravelTimeSeconds",
+      "candidateRunId": "run-002",
+      "baseline": 210,
+      "candidate": 195,
+      "delta": -15,
+      "unit": "seconds",
+      "evidenceRunIds": ["run-001", "run-002"]
+    }
+  ],
+  "narrative": "The candidate lowers mean travel time on the main axis.",
+  "limitations": [
+    "Demand is synthetic: OD volumes are assumptions, not observed traffic. Do not infer measured city effects."
+  ],
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "createdAt": "2026-10-30T20:00:00Z"
+}

@@ -1,0 +1,76 @@
+{
+  "schemaVersion": "1.0.1",
+  "comparisonId": "cmp-001",
+  "projectId": "prj-001",
+  "comparisonKind": "STREET_CHANGE",
+  "baselineRunId": "run-base",
+  "comparisonRunIds": [
+    "run-cand0"
+  ],
+  "comparable": true,
+  "mismatches": [],
+  "deltas": [
+    {
+      "candidateRunId": "run-cand0",
+      "metric": "meanTravelTimeSeconds",
+      "unit": "seconds",
+      "baseline": 100,
+      "candidate": 90,
+      "delta": -10,
+      "deltaPercent": -10,
+      "betterDirection": "LOWER",
+      "outcome": "IMPROVED"
+    }
+  ],
+  "disclosures": [
+    {
+      "code": "SAME_SCENARIO_VERSION",
+      "runId": "run-cand0"
+    }
+  ],
+  "limitations": [
+    {
+      "code": "SINGLE_SEED",
+      "seed": 42
+    }
+  ],
+  "provenance": [
+    {
+      "runId": "run-base",
+      "role": "BASELINE",
+      "scenarioId": "scn-001",
+      "scenarioVersionId": "v000001",
+      "resultManifestS3Key": "projects/prj-001/runs/run-base/result-manifest.json",
+      "metricsKey": "projects/prj-001/runs/run-base/metrics.json",
+      "metricsChecksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "runFingerprint": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "networkRevisionId": "net-001",
+      "demandRevisionId": "demand-001",
+      "seed": 42,
+      "durationSeconds": 600,
+      "sumoVersion": "1.20.0"
+    },
+    {
+      "runId": "run-cand0",
+      "role": "CANDIDATE",
+      "scenarioId": "scn-001",
+      "scenarioVersionId": "v000002",
+      "resultManifestS3Key": "projects/prj-001/runs/run-cand0/result-manifest.json",
+      "metricsKey": "projects/prj-001/runs/run-cand0/metrics.json",
+      "metricsChecksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "runFingerprint": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+      "networkRevisionId": "net-001",
+      "demandRevisionId": "demand-001",
+      "seed": 42,
+      "durationSeconds": 600,
+      "sumoVersion": "1.20.0"
+    }
+  ],
+  "labels": [
+    "SIMULATED",
+    "SYNTHETIC_DEMAND",
+    "SYNTHETIC_DEMAND"
+  ],
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "createdAt": "2026-01-02T03:04:05.000Z"
+}

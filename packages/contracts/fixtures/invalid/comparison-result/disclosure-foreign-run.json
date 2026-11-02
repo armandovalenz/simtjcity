@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "1.0.0",
+  "comparisonId": "cmp-zonario01",
+  "projectId": "prj-tijuana",
+  "comparisonKind": "STREET_CHANGE",
+  "baselineRunId": "run-baseline0",
+  "comparisonRunIds": [
+    "run-candidate0"
+  ],
+  "comparable": true,
+  "mismatches": [],
+  "deltas": [
+    {
+      "candidateRunId": "run-candidate0",
+      "metric": "meanTravelTimeSeconds",
+      "unit": "seconds",
+      "baseline": 120,
+      "candidate": 108,
+      "delta": -12,
+      "deltaPercent": -10,
+      "betterDirection": "LOWER",
+      "outcome": "IMPROVED"
+    }
+  ],
+  "disclosures": [
+    {
+      "code": "SAME_SCENARIO_VERSION",
+      "runId": "run-foreign0"
+    }
+  ],
+  "limitations": [
+    {
+      "code": "SINGLE_SEED",
+      "seed": 42
+    }
+  ],
+  "provenance": [
+    {
+      "runId": "run-baseline0",
+      "role": "BASELINE",
+      "scenarioId": "scn-zonario01",
+      "scenarioVersionId": "v000001",
+      "resultManifestS3Key": "projects/prj-tijuana/runs/run-baseline0/result-manifest.json",
+      "metricsKey": "projects/prj-tijuana/runs/run-baseline0/metrics.json",
+      "metricsChecksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "runFingerprint": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "networkRevisionId": "net-zonario01",
+      "demandRevisionId": "demand-rush01",
+      "seed": 42,
+      "durationSeconds": 600,
+      "sumoVersion": "1.20.0"
+    },
+    {
+      "runId": "run-candidate0",
+      "role": "CANDIDATE",
+      "scenarioId": "scn-zonario01",
+      "scenarioVersionId": "v000002",
+      "resultManifestS3Key": "projects/prj-tijuana/runs/run-candidate0/result-manifest.json",
+      "metricsKey": "projects/prj-tijuana/runs/run-candidate0/metrics.json",
+      "metricsChecksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "runFingerprint": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+      "networkRevisionId": "net-zonario01",
+      "demandRevisionId": "demand-rush01",
+      "seed": 42,
+      "durationSeconds": 600,
+      "sumoVersion": "1.20.0"
+    }
+  ],
+  "labels": [
+    "SIMULATED",
+    "SYNTHETIC_DEMAND"
+  ],
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "createdAt": "2026-01-02T03:04:05.000Z"
+}

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0.0",
+  "proposalId": "prop-001",
+  "projectId": "prj-demo",
+  "sourceScenarioVersionId": "v000001",
+  "baseNetworkRevisionId": "net-osm001",
+  "goal": "reduce_waiting_time",
+  "candidates": [
+    {
+      "candidateId": "cand-a",
+      "operations": [
+        {
+          "opId": "op-a",
+          "type": "SET_SIGNAL_PHASE",
+          "junctionId": "j-12",
+          "phaseId": "p2",
+          "durationSeconds": 35
+        }
+      ],
+      "rationale": "Consider more green time for peak demand.",
+      "assumptions": ["Synthetic morning demand is unchanged."],
+      "validated": false
+    }
+  ],
+  "requiresUserApproval": true,
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "createdAt": "2026-10-30T20:00:00Z"
+}

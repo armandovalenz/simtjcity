@@ -37,6 +37,15 @@ import {
   SCHEMA_ISSUE_CODES,
 } from '../errors/codes.js';
 import { D02_METRICS, METRIC_UNITS } from '../constants/metrics.js';
+import {
+  BETTER_DIRECTION,
+  COMPARABILITY_FIELDS,
+  COMPARISON_KINDS,
+  DELTA_OUTCOMES,
+  DISCLOSURE_CODES,
+} from '../constants/comparison.js';
+import { PLANNING_GOALS, PLANNING_LOCALES } from '../constants/planning.js';
+import { PROJECT_DELETION_STATUSES } from '../project/project-deletion.js';
 import { FAILURE_CATEGORIES, RUN_STATUSES, RUN_TRANSITIONS } from '../run/lifecycle.js';
 import { ID_PATTERNS } from '../primitives/ids.js';
 import { CURRENT_SCHEMA_VERSION } from '../primitives/schema-version.js';
@@ -94,6 +103,14 @@ export const PYTHON_CONSTANTS: readonly PythonConstant[] = Object.freeze([
   { name: 'AUTHZ_REASON_ERROR_CODE', value: AUTHZ_REASON_ERROR_CODE },
   { name: 'D02_METRICS', value: D02_METRICS },
   { name: 'METRIC_UNITS', value: METRIC_UNITS },
+  { name: 'COMPARABILITY_FIELDS', value: COMPARABILITY_FIELDS },
+  { name: 'COMPARISON_KINDS', value: COMPARISON_KINDS },
+  { name: 'BETTER_DIRECTION', value: BETTER_DIRECTION },
+  { name: 'DELTA_OUTCOMES', value: DELTA_OUTCOMES },
+  { name: 'DISCLOSURE_CODES', value: DISCLOSURE_CODES },
+  { name: 'PLANNING_GOALS', value: PLANNING_GOALS },
+  { name: 'PLANNING_LOCALES', value: PLANNING_LOCALES },
+  { name: 'PROJECT_DELETION_STATUSES', value: PROJECT_DELETION_STATUSES },
   { name: 'RUN_STATUSES', value: RUN_STATUSES },
   { name: 'RUN_TRANSITIONS', value: RUN_TRANSITIONS },
   { name: 'FAILURE_CATEGORIES', value: FAILURE_CATEGORIES },

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0.0",
+  "proposalId": "prop-noop01",
+  "projectId": "prj-tijuana",
+  "sourceScenarioVersionId": "v000002",
+  "baseNetworkRevisionId": "net-zonario01",
+  "goal": "increase_throughput",
+  "candidates": [
+    {
+      "candidateId": "no-change",
+      "operations": [],
+      "rationale": "No change is proposed; the baseline already meets the goal.",
+      "assumptions": [],
+      "validated": true
+    }
+  ],
+  "requiresUserApproval": true,
+  "correlationId": "99999999-8888-7777-6666-555555555555",
+  "createdAt": "2026-02-03T04:05:06.000Z"
+}

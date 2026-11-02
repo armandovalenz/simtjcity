@@ -61,6 +61,766 @@
       ],
       "type": "object"
     },
+    "ComparisonDisclosure": {
+      "discriminator": {
+        "propertyName": "code"
+      },
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "const": "SAME_SCENARIO_VERSION",
+              "type": "string"
+            },
+            "runId": {
+              "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "runId"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "baseline": {
+              "additionalProperties": false,
+              "properties": {
+                "requestedTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "routedTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "unroutableTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                }
+              },
+              "required": [
+                "requestedTrips",
+                "routedTrips",
+                "unroutableTrips"
+              ],
+              "type": "object"
+            },
+            "candidate": {
+              "additionalProperties": false,
+              "properties": {
+                "requestedTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "routedTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "unroutableTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                }
+              },
+              "required": [
+                "requestedTrips",
+                "routedTrips",
+                "unroutableTrips"
+              ],
+              "type": "object"
+            },
+            "code": {
+              "const": "UNROUTABLE_TRIPS_DIFFER",
+              "type": "string"
+            },
+            "runId": {
+              "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "runId",
+            "baseline",
+            "candidate"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ComparisonLimitation": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "const": "SINGLE_SEED",
+          "type": "string"
+        },
+        "seed": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_SEED"
+        }
+      },
+      "required": [
+        "code",
+        "seed"
+      ],
+      "type": "object"
+    },
+    "ComparisonProvenanceEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "demandRevisionId": {
+          "pattern": "^demand-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "durationSeconds": {
+          "maximum": 7200,
+          "minimum": 60,
+          "type": "integer",
+          "x-simtj-bound": "MAX_RUN_DURATION_SECONDS"
+        },
+        "metricsChecksum": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "metricsKey": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "type": "string",
+          "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+        },
+        "networkRevisionId": {
+          "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "resultManifestS3Key": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "type": "string",
+          "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+        },
+        "role": {
+          "enum": [
+            "BASELINE",
+            "CANDIDATE"
+          ],
+          "type": "string"
+        },
+        "runFingerprint": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "runId": {
+          "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "scenarioId": {
+          "pattern": "^scn-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "scenarioVersionId": {
+          "pattern": "^v[0-9]{6}$",
+          "type": "string"
+        },
+        "seed": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_SEED"
+        },
+        "sumoVersion": {
+          "maxLength": 32,
+          "minLength": 1,
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        }
+      },
+      "required": [
+        "runId",
+        "role",
+        "scenarioId",
+        "scenarioVersionId",
+        "resultManifestS3Key",
+        "metricsKey",
+        "metricsChecksum",
+        "runFingerprint",
+        "networkRevisionId",
+        "demandRevisionId",
+        "seed",
+        "durationSeconds",
+        "sumoVersion"
+      ],
+      "type": "object"
+    },
+    "ComparisonResult": {
+      "additionalProperties": false,
+      "properties": {
+        "baselineRunId": {
+          "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "comparable": {
+          "type": "boolean"
+        },
+        "comparisonId": {
+          "pattern": "^cmp-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "comparisonKind": {
+          "enum": [
+            "STREET_CHANGE",
+            "DEMAND"
+          ],
+          "type": "string"
+        },
+        "comparisonRunIds": {
+          "items": {
+            "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+            "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "type": "array",
+          "x-simtj-bound": "MAX_COMPARISON_RUNS"
+        },
+        "correlationId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "createdAt": {
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+          "type": "string"
+        },
+        "deltas": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "baseline": {
+                "type": "number"
+              },
+              "betterDirection": {
+                "enum": [
+                  "LOWER",
+                  "HIGHER"
+                ],
+                "type": "string"
+              },
+              "candidate": {
+                "type": "number"
+              },
+              "candidateRunId": {
+                "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "delta": {
+                "type": "number"
+              },
+              "deltaPercent": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "metric": {
+                "enum": [
+                  "meanTravelTimeSeconds",
+                  "meanWaitingTimeSeconds",
+                  "totalDelaySeconds",
+                  "throughputVehicles",
+                  "meanStopCount"
+                ],
+                "type": "string"
+              },
+              "outcome": {
+                "enum": [
+                  "IMPROVED",
+                  "REGRESSED",
+                  "UNCHANGED"
+                ],
+                "type": "string"
+              },
+              "unit": {
+                "enum": [
+                  "seconds",
+                  "vehicles",
+                  "stops"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "candidateRunId",
+              "metric",
+              "unit",
+              "baseline",
+              "candidate",
+              "delta",
+              "deltaPercent",
+              "betterDirection",
+              "outcome"
+            ],
+            "type": "object"
+          },
+          "maxItems": 20,
+          "type": "array",
+          "x-simtj-bound": "MAX_DELTAS"
+        },
+        "demandTotals": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "demandRevisionId": {
+                "pattern": "^demand-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "manifestChecksum": {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "manifestS3Key": {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string",
+                "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+              },
+              "odTotalsByVehicleClass": {
+                "additionalProperties": false,
+                "properties": {
+                  "bicycle": {
+                    "maximum": 10000000,
+                    "minimum": 0,
+                    "type": "integer",
+                    "x-simtj-bound": "MAX_TRIP_COUNT"
+                  },
+                  "coach": {
+                    "maximum": 10000000,
+                    "minimum": 0,
+                    "type": "integer",
+                    "x-simtj-bound": "MAX_TRIP_COUNT"
+                  },
+                  "delivery": {
+                    "maximum": 10000000,
+                    "minimum": 0,
+                    "type": "integer",
+                    "x-simtj-bound": "MAX_TRIP_COUNT"
+                  },
+                  "motorcycle": {
+                    "maximum": 10000000,
+                    "minimum": 0,
+                    "type": "integer",
+                    "x-simtj-bound": "MAX_TRIP_COUNT"
+                  },
+                  "passenger": {
+                    "maximum": 10000000,
+                    "minimum": 0,
+                    "type": "integer",
+                    "x-simtj-bound": "MAX_TRIP_COUNT"
+                  },
+                  "taxi": {
+                    "maximum": 10000000,
+                    "minimum": 0,
+                    "type": "integer",
+                    "x-simtj-bound": "MAX_TRIP_COUNT"
+                  },
+                  "trailer": {
+                    "maximum": 10000000,
+                    "minimum": 0,
+                    "type": "integer",
+                    "x-simtj-bound": "MAX_TRIP_COUNT"
+                  },
+                  "truck": {
+                    "maximum": 10000000,
+                    "minimum": 0,
+                    "type": "integer",
+                    "x-simtj-bound": "MAX_TRIP_COUNT"
+                  }
+                },
+                "required": [
+                  "passenger",
+                  "taxi",
+                  "motorcycle",
+                  "delivery",
+                  "truck",
+                  "trailer",
+                  "coach",
+                  "bicycle"
+                ],
+                "type": "object"
+              },
+              "runId": {
+                "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "zoneSetRevisionId": {
+                "pattern": "^zones-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "runId",
+              "demandRevisionId",
+              "zoneSetRevisionId",
+              "manifestS3Key",
+              "manifestChecksum",
+              "odTotalsByVehicleClass"
+            ],
+            "type": "object"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "type": "array",
+          "x-simtj-bound": "MAX_COMPARISON_PARTICIPANTS"
+        },
+        "disclosures": {
+          "items": {
+            "discriminator": {
+              "propertyName": "code"
+            },
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "const": "SAME_SCENARIO_VERSION",
+                    "type": "string"
+                  },
+                  "runId": {
+                    "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "runId"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "baseline": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "requestedTrips": {
+                        "maximum": 10000000,
+                        "minimum": 0,
+                        "type": "integer",
+                        "x-simtj-bound": "MAX_TRIP_COUNT"
+                      },
+                      "routedTrips": {
+                        "maximum": 10000000,
+                        "minimum": 0,
+                        "type": "integer",
+                        "x-simtj-bound": "MAX_TRIP_COUNT"
+                      },
+                      "unroutableTrips": {
+                        "maximum": 10000000,
+                        "minimum": 0,
+                        "type": "integer",
+                        "x-simtj-bound": "MAX_TRIP_COUNT"
+                      }
+                    },
+                    "required": [
+                      "requestedTrips",
+                      "routedTrips",
+                      "unroutableTrips"
+                    ],
+                    "type": "object"
+                  },
+                  "candidate": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "requestedTrips": {
+                        "maximum": 10000000,
+                        "minimum": 0,
+                        "type": "integer",
+                        "x-simtj-bound": "MAX_TRIP_COUNT"
+                      },
+                      "routedTrips": {
+                        "maximum": 10000000,
+                        "minimum": 0,
+                        "type": "integer",
+                        "x-simtj-bound": "MAX_TRIP_COUNT"
+                      },
+                      "unroutableTrips": {
+                        "maximum": 10000000,
+                        "minimum": 0,
+                        "type": "integer",
+                        "x-simtj-bound": "MAX_TRIP_COUNT"
+                      }
+                    },
+                    "required": [
+                      "requestedTrips",
+                      "routedTrips",
+                      "unroutableTrips"
+                    ],
+                    "type": "object"
+                  },
+                  "code": {
+                    "const": "UNROUTABLE_TRIPS_DIFFER",
+                    "type": "string"
+                  },
+                  "runId": {
+                    "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "runId",
+                  "baseline",
+                  "candidate"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "maxItems": 8,
+          "type": "array",
+          "x-simtj-bound": "MAX_DISCLOSURES"
+        },
+        "labels": {
+          "items": {
+            "enum": [
+              "SIMULATED",
+              "SYNTHETIC_DEMAND"
+            ],
+            "type": "string"
+          },
+          "maxItems": 2,
+          "type": "array",
+          "x-simtj-bound": "MAX_DATA_LABELS"
+        },
+        "limitations": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "const": "SINGLE_SEED",
+                "type": "string"
+              },
+              "seed": {
+                "maximum": 2147483647,
+                "minimum": 0,
+                "type": "integer",
+                "x-simtj-bound": "MAX_SEED"
+              }
+            },
+            "required": [
+              "code",
+              "seed"
+            ],
+            "type": "object"
+          },
+          "maxItems": 1,
+          "type": "array",
+          "x-simtj-bound": "MAX_COMPARISON_LIMITATIONS"
+        },
+        "mismatches": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "baselineValue": {
+                "anyOf": [
+                  {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  {
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer",
+                    "x-simtj-bound": "MAX_SEED"
+                  }
+                ]
+              },
+              "candidateValue": {
+                "anyOf": [
+                  {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  {
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer",
+                    "x-simtj-bound": "MAX_SEED"
+                  }
+                ]
+              },
+              "field": {
+                "enum": [
+                  "networkRevisionId",
+                  "demandRevisionId",
+                  "seed",
+                  "durationSeconds",
+                  "sumoVersion"
+                ],
+                "type": "string"
+              },
+              "runId": {
+                "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "runId",
+              "field",
+              "baselineValue",
+              "candidateValue"
+            ],
+            "type": "object"
+          },
+          "maxItems": 20,
+          "type": "array",
+          "x-simtj-bound": "MAX_MISMATCHES"
+        },
+        "projectId": {
+          "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "provenance": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "demandRevisionId": {
+                "pattern": "^demand-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "durationSeconds": {
+                "maximum": 7200,
+                "minimum": 60,
+                "type": "integer",
+                "x-simtj-bound": "MAX_RUN_DURATION_SECONDS"
+              },
+              "metricsChecksum": {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "metricsKey": {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string",
+                "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+              },
+              "networkRevisionId": {
+                "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "resultManifestS3Key": {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string",
+                "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+              },
+              "role": {
+                "enum": [
+                  "BASELINE",
+                  "CANDIDATE"
+                ],
+                "type": "string"
+              },
+              "runFingerprint": {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "runId": {
+                "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "scenarioId": {
+                "pattern": "^scn-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "scenarioVersionId": {
+                "pattern": "^v[0-9]{6}$",
+                "type": "string"
+              },
+              "seed": {
+                "maximum": 2147483647,
+                "minimum": 0,
+                "type": "integer",
+                "x-simtj-bound": "MAX_SEED"
+              },
+              "sumoVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+",
+                "type": "string",
+                "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+              }
+            },
+            "required": [
+              "runId",
+              "role",
+              "scenarioId",
+              "scenarioVersionId",
+              "resultManifestS3Key",
+              "metricsKey",
+              "metricsChecksum",
+              "runFingerprint",
+              "networkRevisionId",
+              "demandRevisionId",
+              "seed",
+              "durationSeconds",
+              "sumoVersion"
+            ],
+            "type": "object"
+          },
+          "maxItems": 5,
+          "minItems": 2,
+          "type": "array",
+          "x-simtj-bound": "MAX_COMPARISON_PARTICIPANTS"
+        },
+        "schemaVersion": {
+          "maxLength": 32,
+          "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "comparisonId",
+        "projectId",
+        "comparisonKind",
+        "baselineRunId",
+        "comparisonRunIds",
+        "comparable",
+        "mismatches",
+        "deltas",
+        "disclosures",
+        "limitations",
+        "provenance",
+        "labels",
+        "correlationId",
+        "createdAt"
+      ],
+      "type": "object"
+    },
     "CreateAllowlistUserRequest": {
       "additionalProperties": false,
       "properties": {
@@ -244,6 +1004,53 @@
         "trafficInputs",
         "odMatrix",
         "seed"
+      ],
+      "type": "object"
+    },
+    "CreatePlanningRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "areaId": {
+          "pattern": "^area-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "goal": {
+          "enum": [
+            "reduce_travel_time",
+            "reduce_waiting_time",
+            "reduce_total_delay",
+            "increase_throughput",
+            "reduce_stops"
+          ],
+          "type": "string"
+        },
+        "locale": {
+          "enum": [
+            "es-MX",
+            "en-US"
+          ],
+          "type": "string"
+        },
+        "note": {
+          "maxLength": 500,
+          "type": "string",
+          "x-simtj-bound": "MAX_PLANNING_NOTE_LENGTH"
+        },
+        "scenarioId": {
+          "pattern": "^scn-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "sourceScenarioVersionId": {
+          "pattern": "^v[0-9]{6}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scenarioId",
+        "areaId",
+        "sourceScenarioVersionId",
+        "goal",
+        "locale"
       ],
       "type": "object"
     },
@@ -691,6 +1498,75 @@
       "required": [
         "zones",
         "parentZoneSetRevisionId"
+      ],
+      "type": "object"
+    },
+    "DeltaEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "baseline": {
+          "type": "number"
+        },
+        "betterDirection": {
+          "enum": [
+            "LOWER",
+            "HIGHER"
+          ],
+          "type": "string"
+        },
+        "candidate": {
+          "type": "number"
+        },
+        "candidateRunId": {
+          "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "delta": {
+          "type": "number"
+        },
+        "deltaPercent": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "metric": {
+          "enum": [
+            "meanTravelTimeSeconds",
+            "meanWaitingTimeSeconds",
+            "totalDelaySeconds",
+            "throughputVehicles",
+            "meanStopCount"
+          ],
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "IMPROVED",
+            "REGRESSED",
+            "UNCHANGED"
+          ],
+          "type": "string"
+        },
+        "unit": {
+          "enum": [
+            "seconds",
+            "vehicles",
+            "stops"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "candidateRunId",
+        "metric",
+        "unit",
+        "baseline",
+        "candidate",
+        "delta",
+        "deltaPercent",
+        "betterDirection",
+        "outcome"
       ],
       "type": "object"
     },
@@ -1761,6 +2637,106 @@
       ],
       "type": "object"
     },
+    "DemandTotalsEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "demandRevisionId": {
+          "pattern": "^demand-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "manifestChecksum": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "manifestS3Key": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "type": "string",
+          "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+        },
+        "odTotalsByVehicleClass": {
+          "additionalProperties": false,
+          "properties": {
+            "bicycle": {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_TRIP_COUNT"
+            },
+            "coach": {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_TRIP_COUNT"
+            },
+            "delivery": {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_TRIP_COUNT"
+            },
+            "motorcycle": {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_TRIP_COUNT"
+            },
+            "passenger": {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_TRIP_COUNT"
+            },
+            "taxi": {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_TRIP_COUNT"
+            },
+            "trailer": {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_TRIP_COUNT"
+            },
+            "truck": {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_TRIP_COUNT"
+            }
+          },
+          "required": [
+            "passenger",
+            "taxi",
+            "motorcycle",
+            "delivery",
+            "truck",
+            "trailer",
+            "coach",
+            "bicycle"
+          ],
+          "type": "object"
+        },
+        "runId": {
+          "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "zoneSetRevisionId": {
+          "pattern": "^zones-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "runId",
+        "demandRevisionId",
+        "zoneSetRevisionId",
+        "manifestS3Key",
+        "manifestChecksum",
+        "odTotalsByVehicleClass"
+      ],
+      "type": "object"
+    },
     "ErrorEnvelope": {
       "additionalProperties": false,
       "properties": {
@@ -1931,6 +2907,328 @@
         "message",
         "correlationId",
         "retryable"
+      ],
+      "type": "object"
+    },
+    "EvaluationFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "baseline": {
+          "type": "number"
+        },
+        "candidate": {
+          "type": "number"
+        },
+        "candidateRunId": {
+          "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "delta": {
+          "type": "number"
+        },
+        "evidenceRunIds": {
+          "items": {
+            "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+            "type": "string"
+          },
+          "maxItems": 5,
+          "minItems": 2,
+          "type": "array",
+          "x-simtj-bound": "MAX_COMPARISON_PARTICIPANTS"
+        },
+        "metric": {
+          "enum": [
+            "meanTravelTimeSeconds",
+            "meanWaitingTimeSeconds",
+            "totalDelaySeconds",
+            "throughputVehicles",
+            "meanStopCount"
+          ],
+          "type": "string"
+        },
+        "unit": {
+          "enum": [
+            "seconds",
+            "vehicles",
+            "stops"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "metric",
+        "candidateRunId",
+        "baseline",
+        "candidate",
+        "delta",
+        "unit",
+        "evidenceRunIds"
+      ],
+      "type": "object"
+    },
+    "EvaluationReport": {
+      "additionalProperties": false,
+      "properties": {
+        "baselineRunId": {
+          "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "comparable": {
+          "type": "boolean"
+        },
+        "comparisonId": {
+          "pattern": "^cmp-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "comparisonKind": {
+          "enum": [
+            "STREET_CHANGE",
+            "DEMAND"
+          ],
+          "type": "string"
+        },
+        "comparisonRunIds": {
+          "items": {
+            "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+            "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "type": "array",
+          "x-simtj-bound": "MAX_COMPARISON_RUNS"
+        },
+        "correlationId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "createdAt": {
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+          "type": "string"
+        },
+        "findings": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "baseline": {
+                "type": "number"
+              },
+              "candidate": {
+                "type": "number"
+              },
+              "candidateRunId": {
+                "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "delta": {
+                "type": "number"
+              },
+              "evidenceRunIds": {
+                "items": {
+                  "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+                  "type": "string"
+                },
+                "maxItems": 5,
+                "minItems": 2,
+                "type": "array",
+                "x-simtj-bound": "MAX_COMPARISON_PARTICIPANTS"
+              },
+              "metric": {
+                "enum": [
+                  "meanTravelTimeSeconds",
+                  "meanWaitingTimeSeconds",
+                  "totalDelaySeconds",
+                  "throughputVehicles",
+                  "meanStopCount"
+                ],
+                "type": "string"
+              },
+              "unit": {
+                "enum": [
+                  "seconds",
+                  "vehicles",
+                  "stops"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "metric",
+              "candidateRunId",
+              "baseline",
+              "candidate",
+              "delta",
+              "unit",
+              "evidenceRunIds"
+            ],
+            "type": "object"
+          },
+          "maxItems": 50,
+          "type": "array",
+          "x-simtj-bound": "MAX_FINDINGS"
+        },
+        "limitations": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string",
+            "x-simtj-bound": "MAX_TEXT_ITEM_LENGTH"
+          },
+          "maxItems": 10,
+          "minItems": 1,
+          "type": "array",
+          "x-simtj-bound": "MAX_LIMITATIONS"
+        },
+        "narrative": {
+          "maxLength": 8000,
+          "type": "string",
+          "x-simtj-bound": "MAX_NARRATIVE_LENGTH"
+        },
+        "numericDeltasSource": {
+          "const": "computed-tool",
+          "type": "string"
+        },
+        "projectId": {
+          "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "reportId": {
+          "pattern": "^rep-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "schemaVersion": {
+          "maxLength": 32,
+          "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "reportId",
+        "projectId",
+        "comparisonId",
+        "comparisonKind",
+        "baselineRunId",
+        "comparisonRunIds",
+        "comparable",
+        "findings",
+        "numericDeltasSource",
+        "narrative",
+        "limitations",
+        "correlationId",
+        "createdAt"
+      ],
+      "type": "object"
+    },
+    "EvaluationReportList": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "createdAt": {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+                "type": "string"
+              },
+              "goal": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "reduce_travel_time",
+                      "reduce_waiting_time",
+                      "reduce_total_delay",
+                      "increase_throughput",
+                      "reduce_stops"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "locale": {
+                "enum": [
+                  "es-MX",
+                  "en-US"
+                ],
+                "type": "string"
+              },
+              "reportId": {
+                "pattern": "^rep-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "requestId": {
+                "pattern": "^req-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "requestId",
+              "reportId",
+              "goal",
+              "locale",
+              "createdAt"
+            ],
+            "type": "object"
+          },
+          "maxItems": 50,
+          "type": "array",
+          "x-simtj-bound": "MAX_EVALUATION_REPORTS_PAGE"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "type": "object"
+    },
+    "EvaluationReportSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "createdAt": {
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+          "type": "string"
+        },
+        "goal": {
+          "anyOf": [
+            {
+              "enum": [
+                "reduce_travel_time",
+                "reduce_waiting_time",
+                "reduce_total_delay",
+                "increase_throughput",
+                "reduce_stops"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "locale": {
+          "enum": [
+            "es-MX",
+            "en-US"
+          ],
+          "type": "string"
+        },
+        "reportId": {
+          "pattern": "^rep-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "requestId": {
+          "pattern": "^req-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "requestId",
+        "reportId",
+        "goal",
+        "locale",
+        "createdAt"
       ],
       "type": "object"
     },
@@ -2576,6 +3874,562 @@
       ],
       "type": "object"
     },
+    "PlanningCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "assumptions": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string",
+            "x-simtj-bound": "MAX_TEXT_ITEM_LENGTH"
+          },
+          "maxItems": 10,
+          "type": "array",
+          "x-simtj-bound": "MAX_ASSUMPTIONS"
+        },
+        "candidateId": {
+          "pattern": "^[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "operations": {
+          "items": {
+            "discriminator": {
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "edgeId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "expectedEdgeRevision": {
+                    "pattern": "^sha256:[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "opId": {
+                    "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "REVERSE_DIRECTION",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "opId",
+                  "type",
+                  "edgeId"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "direction": {
+                    "enum": [
+                      "ONE_WAY_FORWARD",
+                      "ONE_WAY_REVERSE",
+                      "TWO_WAY"
+                    ],
+                    "type": "string"
+                  },
+                  "edgeId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "expectedEdgeRevision": {
+                    "pattern": "^sha256:[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "opId": {
+                    "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "SET_EDGE_DIRECTION",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "opId",
+                  "type",
+                  "edgeId",
+                  "direction"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "durationSeconds": {
+                    "maximum": 300,
+                    "minimum": 1,
+                    "type": "integer",
+                    "x-simtj-bound": "MAX_SIGNAL_PHASE_SECONDS"
+                  },
+                  "junctionId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "opId": {
+                    "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "phaseId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "type": {
+                    "const": "SET_SIGNAL_PHASE",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "opId",
+                  "type",
+                  "junctionId",
+                  "phaseId",
+                  "durationSeconds"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "headwayMinutes": {
+                    "maximum": 120,
+                    "minimum": 1,
+                    "type": "integer",
+                    "x-simtj-bound": "MAX_HEADWAY_MINUTES"
+                  },
+                  "mode": {
+                    "enum": [
+                      "BUS"
+                    ],
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string",
+                    "x-simtj-bound": "MAX_NAME_LENGTH"
+                  },
+                  "opId": {
+                    "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "routeId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "stopIds": {
+                    "items": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "pattern": "^[!-.0-~]{1,128}$",
+                      "type": "string",
+                      "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                    },
+                    "maxItems": 100,
+                    "minItems": 2,
+                    "type": "array",
+                    "x-simtj-bound": "MAX_STOPS_PER_ROUTE"
+                  },
+                  "type": {
+                    "const": "UPSERT_TRANSIT_ROUTE",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "opId",
+                  "type",
+                  "routeId",
+                  "mode",
+                  "stopIds",
+                  "headwayMinutes"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "opId": {
+                    "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "routeId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "type": {
+                    "const": "REMOVE_TRANSIT_ROUTE",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "opId",
+                  "type",
+                  "routeId"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "maxItems": 200,
+          "type": "array",
+          "x-simtj-bound": "MAX_OPERATIONS_PER_PATCH_SET"
+        },
+        "rationale": {
+          "maxLength": 2000,
+          "type": "string",
+          "x-simtj-bound": "MAX_RATIONALE_LENGTH"
+        },
+        "validated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "candidateId",
+        "operations",
+        "rationale",
+        "assumptions",
+        "validated"
+      ],
+      "type": "object"
+    },
+    "PlanningProposal": {
+      "additionalProperties": false,
+      "properties": {
+        "baseNetworkRevisionId": {
+          "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "candidates": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "assumptions": {
+                "items": {
+                  "maxLength": 500,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-simtj-bound": "MAX_TEXT_ITEM_LENGTH"
+                },
+                "maxItems": 10,
+                "type": "array",
+                "x-simtj-bound": "MAX_ASSUMPTIONS"
+              },
+              "candidateId": {
+                "pattern": "^[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "operations": {
+                "items": {
+                  "discriminator": {
+                    "propertyName": "type"
+                  },
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "edgeId": {
+                          "maxLength": 128,
+                          "minLength": 1,
+                          "pattern": "^[!-.0-~]{1,128}$",
+                          "type": "string",
+                          "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                        },
+                        "expectedEdgeRevision": {
+                          "pattern": "^sha256:[0-9a-f]{64}$",
+                          "type": "string"
+                        },
+                        "opId": {
+                          "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                          "type": "string"
+                        },
+                        "type": {
+                          "const": "REVERSE_DIRECTION",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "opId",
+                        "type",
+                        "edgeId"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "direction": {
+                          "enum": [
+                            "ONE_WAY_FORWARD",
+                            "ONE_WAY_REVERSE",
+                            "TWO_WAY"
+                          ],
+                          "type": "string"
+                        },
+                        "edgeId": {
+                          "maxLength": 128,
+                          "minLength": 1,
+                          "pattern": "^[!-.0-~]{1,128}$",
+                          "type": "string",
+                          "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                        },
+                        "expectedEdgeRevision": {
+                          "pattern": "^sha256:[0-9a-f]{64}$",
+                          "type": "string"
+                        },
+                        "opId": {
+                          "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                          "type": "string"
+                        },
+                        "type": {
+                          "const": "SET_EDGE_DIRECTION",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "opId",
+                        "type",
+                        "edgeId",
+                        "direction"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "durationSeconds": {
+                          "maximum": 300,
+                          "minimum": 1,
+                          "type": "integer",
+                          "x-simtj-bound": "MAX_SIGNAL_PHASE_SECONDS"
+                        },
+                        "junctionId": {
+                          "maxLength": 128,
+                          "minLength": 1,
+                          "pattern": "^[!-.0-~]{1,128}$",
+                          "type": "string",
+                          "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                        },
+                        "opId": {
+                          "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                          "type": "string"
+                        },
+                        "phaseId": {
+                          "maxLength": 128,
+                          "minLength": 1,
+                          "pattern": "^[!-.0-~]{1,128}$",
+                          "type": "string",
+                          "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                        },
+                        "type": {
+                          "const": "SET_SIGNAL_PHASE",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "opId",
+                        "type",
+                        "junctionId",
+                        "phaseId",
+                        "durationSeconds"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "headwayMinutes": {
+                          "maximum": 120,
+                          "minimum": 1,
+                          "type": "integer",
+                          "x-simtj-bound": "MAX_HEADWAY_MINUTES"
+                        },
+                        "mode": {
+                          "enum": [
+                            "BUS"
+                          ],
+                          "type": "string"
+                        },
+                        "name": {
+                          "maxLength": 120,
+                          "minLength": 1,
+                          "type": "string",
+                          "x-simtj-bound": "MAX_NAME_LENGTH"
+                        },
+                        "opId": {
+                          "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                          "type": "string"
+                        },
+                        "routeId": {
+                          "maxLength": 128,
+                          "minLength": 1,
+                          "pattern": "^[!-.0-~]{1,128}$",
+                          "type": "string",
+                          "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                        },
+                        "stopIds": {
+                          "items": {
+                            "maxLength": 128,
+                            "minLength": 1,
+                            "pattern": "^[!-.0-~]{1,128}$",
+                            "type": "string",
+                            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                          },
+                          "maxItems": 100,
+                          "minItems": 2,
+                          "type": "array",
+                          "x-simtj-bound": "MAX_STOPS_PER_ROUTE"
+                        },
+                        "type": {
+                          "const": "UPSERT_TRANSIT_ROUTE",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "opId",
+                        "type",
+                        "routeId",
+                        "mode",
+                        "stopIds",
+                        "headwayMinutes"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "opId": {
+                          "pattern": "^op-[a-z0-9][a-z0-9-]{0,47}$",
+                          "type": "string"
+                        },
+                        "routeId": {
+                          "maxLength": 128,
+                          "minLength": 1,
+                          "pattern": "^[!-.0-~]{1,128}$",
+                          "type": "string",
+                          "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                        },
+                        "type": {
+                          "const": "REMOVE_TRANSIT_ROUTE",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "opId",
+                        "type",
+                        "routeId"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "maxItems": 200,
+                "type": "array",
+                "x-simtj-bound": "MAX_OPERATIONS_PER_PATCH_SET"
+              },
+              "rationale": {
+                "maxLength": 2000,
+                "type": "string",
+                "x-simtj-bound": "MAX_RATIONALE_LENGTH"
+              },
+              "validated": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "candidateId",
+              "operations",
+              "rationale",
+              "assumptions",
+              "validated"
+            ],
+            "type": "object"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "type": "array",
+          "x-simtj-bound": "MAX_CANDIDATES_PER_PROPOSAL"
+        },
+        "correlationId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "createdAt": {
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+          "type": "string"
+        },
+        "goal": {
+          "enum": [
+            "reduce_travel_time",
+            "reduce_waiting_time",
+            "reduce_total_delay",
+            "increase_throughput",
+            "reduce_stops"
+          ],
+          "type": "string"
+        },
+        "projectId": {
+          "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "proposalId": {
+          "pattern": "^prop-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "requiresUserApproval": {
+          "const": true,
+          "type": "boolean"
+        },
+        "schemaVersion": {
+          "maxLength": 32,
+          "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        },
+        "sourceScenarioVersionId": {
+          "pattern": "^v[0-9]{6}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "proposalId",
+        "projectId",
+        "sourceScenarioVersionId",
+        "baseNetworkRevisionId",
+        "goal",
+        "candidates",
+        "requiresUserApproval",
+        "correlationId",
+        "createdAt"
+      ],
+      "type": "object"
+    },
     "Project": {
       "additionalProperties": false,
       "properties": {
@@ -2613,6 +4467,131 @@
         "createdBy",
         "name",
         "createdAt"
+      ],
+      "type": "object"
+    },
+    "ProjectDeletionRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "correlationId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "deletedItemCount": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "deletedObjectCount": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "expiresAt": {
+          "maximum": 253404892799,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_EPOCH_SECONDS"
+        },
+        "failure": {
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "enum": [
+                "VALIDATION_ERROR",
+                "UNSUPPORTED_SCHEMA_VERSION",
+                "PAYLOAD_TOO_LARGE",
+                "UNAUTHENTICATED",
+                "FORBIDDEN",
+                "NOT_FOUND",
+                "VERSION_CONFLICT",
+                "IDEMPOTENCY_CONFLICT",
+                "CONFLICTING_OPERATIONS",
+                "UNKNOWN_REFERENCE",
+                "NETWORK_REVISION_MISMATCH",
+                "PATCH_SET_MISMATCH",
+                "INCOMPARABLE_RUNS",
+                "RATE_LIMITED",
+                "SERVICE_UNAVAILABLE",
+                "INTERNAL_ERROR",
+                "LAST_ADMIN",
+                "USER_NOT_ALLOWLISTED",
+                "OD_UNKNOWN_ZONE",
+                "OD_BUS_NOT_ALLOWED",
+                "OD_SURROUNDING_SELF_PAIR",
+                "ZONE_HAS_NO_SOURCE",
+                "ZONE_HAS_NO_SINK",
+                "TRAFFIC_INPUT_NOT_GATEWAY",
+                "ZONE_SET_NOT_READY",
+                "ZONE_SET_NETWORK_MISMATCH",
+                "ZONE_SET_CHECKSUM_MISMATCH",
+                "NETWORK_NOT_READY",
+                "NETWORK_CHECKSUM_MISMATCH",
+                "NETWORK_PARSE_FAILED",
+                "DEMAND_UNROUTABLE_THRESHOLD",
+                "DEMAND_EMPTY",
+                "DEMAND_TRIP_CAP_EXCEEDED",
+                "DEMAND_BUILD_TIMEOUT",
+                "DEMAND_TOOL_FAILED",
+                "DEMAND_PERSIST_FAILED",
+                "ROLE_CONFLICT",
+                "EVENT_INVALID",
+                "PUBLISH_FAILED",
+                "EVENT_SEQUENCE_STALE",
+                "TOPIC_ID_INVALID",
+                "PROJECT_HAS_ACTIVE_RUNS",
+                "PROJECT_DELETION_FAILED"
+              ],
+              "type": "string"
+            },
+            "retryable": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "code",
+            "retryable"
+          ],
+          "type": "object"
+        },
+        "finishedAt": {
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+          "type": "string"
+        },
+        "projectId": {
+          "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "requestedBy": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "schemaVersion": {
+          "maxLength": 32,
+          "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        },
+        "startedAt": {
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "DELETING",
+            "DELETED",
+            "FAILED"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "projectId",
+        "status",
+        "requestedBy",
+        "startedAt",
+        "correlationId"
       ],
       "type": "object"
     },

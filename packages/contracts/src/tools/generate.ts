@@ -6,9 +6,11 @@
 //   1. JSON Schema            (json-schema.ts)
 //   2. Python constants       (python-constants.ts)
 //   3. bound fixtures         (bound-fixtures.ts)
-//   4. Pydantic models        `uv run --frozen datamodel-codegen` on `_bundle.schema.json`
-//   5. formatting             `uv run --frozen ruff format` on the generated Python files
-// Parity steps are added in task 16.
+//   4. TS parity artifacts    (parity.ts) -> `fixtures/parity/ts/*.jsonl.gz`
+//   5. Pydantic models        `uv run --frozen datamodel-codegen` on `_bundle.schema.json`
+//   6. formatting             `uv run --frozen ruff format` on the generated Python files
+//   7. Python parity          `uv run --frozen python -m simtj_contracts.tools.gen_parity`
+//                             and `…dump_constants` -> `fixtures/parity/py/*`
 //
 // Every run writes into a fresh temporary directory. Files reach the output
 // tree (the package root, or `--out <dir>`) only when every step succeeded, and
@@ -26,7 +28,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { generateBoundFixtures } from './bound-fixtures.js';
-import { DRIFT_HINT, GENERATED_GROUPS, diffTrees, listGroupFiles } from './check-generated.js';
+import { generateTsParityArtifacts, type BinaryFile } from './parity.js';
+import { DRIFT_HINT, INSTALL_GROUPS, diffTrees, listGroupFiles } from './check-generated.js';
 import { assertDiscriminatorsKept } from './discriminator-guard.js';
 import { assertNoUnconstrainedStr } from './str-guard.js';
 import {
@@ -77,7 +80,7 @@ function parseArgs(args: readonly string[]): Options {
   return { check, out };
 }
 
-function writeFiles(root: string, files: readonly GeneratedFile[]): void {
+function writeFiles(root: string, files: readonly (GeneratedFile | BinaryFile)[]): void {
   for (const file of files) {
     const target = join(root, file.path);
     mkdirSync(dirname(target), { recursive: true });
@@ -169,6 +172,31 @@ function formatPython(staging: string, files: readonly string[]): void {
   }
 }
 
+/**
+ * Python parity artifacts (task 16.2): the gzipped corpora and `constants.json`
+ * written by the two Python tool modules, spawned through
+ * `uv run --frozen python -m simtj_contracts.tools.<name> --out <staging>`
+ * after the Pydantic models exist. Each module writes under
+ * `<staging>/fixtures/parity/py/`. A failure exits 1 with the module's last
+ * stderr line and the artifact group, leaving the committed artifacts untouched
+ * (the staging tree is installed only when every step succeeds).
+ */
+function generatePythonParityArtifacts(staging: string): void {
+  const modules: readonly [string, string][] = [
+    ['gen_parity', 'simtj_contracts.tools.gen_parity'],
+    ['dump_constants', 'simtj_contracts.tools.dump_constants'],
+  ];
+  for (const [label, module] of modules) {
+    const args = ['run', '--frozen', 'python', '-m', module, '--out', staging];
+    const result = runUv(args, PYTHON_PROJECT_DIR);
+    if (result.status !== 0) {
+      throw new GenerationError('GEN-PYPARITY', [
+        `GEN-PYPARITY ${label} failed: ${lastLine(result.stderr)}`,
+      ]);
+    }
+  }
+}
+
 /** Runs every step into `staging`. */
 function generateInto(staging: string): void {
   const files = [
@@ -176,7 +204,10 @@ function generateInto(staging: string): void {
     ...generatePythonConstants(),
     ...generateBoundFixtures(),
   ];
-  writeFiles(staging, files);
+  // TS parity artifacts (binary, gzipped): written after the bound fixtures and
+  // before the Pydantic models (design "Generation pipeline", task 16.1).
+  const parityFiles = generateTsParityArtifacts();
+  writeFiles(staging, [...files, ...parityFiles]);
   checkEnvironment();
   generatePydanticModels(staging);
   const pythonFiles = [
@@ -186,11 +217,14 @@ function generateInto(staging: string): void {
     PYTHON_MODELS_FILE,
   ];
   formatPython(staging, pythonFiles);
+  // Python parity artifacts: spawned after the Pydantic models (design
+  // "Generation pipeline", task 16.2).
+  generatePythonParityArtifacts(staging);
 }
 
-/** Makes every generated group under `out` equal to the staging tree. */
+/** Makes every installed group under `out` equal to the staging tree. */
 function install(staging: string, out: string): void {
-  for (const group of GENERATED_GROUPS) {
+  for (const group of INSTALL_GROUPS) {
     const staged = listGroupFiles(staging, group);
     const keep = new Set(staged);
     for (const path of listGroupFiles(out, group)) {

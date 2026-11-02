@@ -31,29 +31,62 @@ MAX_LABEL_CHARS = 26
 MAX_EDGES_PER_PAGE = 35
 GRID = 10
 
-CHAR_W = 0.55          # label width per character, relative to font size
-LINE_H = 1.40          # label line height, relative to font size
+CHAR_W = 0.55  # label width per character, relative to font size
+LINE_H = 1.40  # label line height, relative to font size
 
 # Names confirmed present in the upstream aws4 stencil set.
 KNOWN_STENCILS = {
     # resource icons
-    "api_gateway", "bedrock", "bedrock_agentcore", "budgets_2",
-    "certificate_manager_3", "cloudfront", "cloudwatch_2", "cognito",
-    "dynamodb", "ec2", "ecr", "ecs", "eventbridge", "fargate",
-    "identity_and_access_management", "iot_core", "lambda", "rds", "s3",
-    "simple_email_service", "sns", "sqs", "step_functions", "systems_manager",
+    "api_gateway",
+    "bedrock",
+    "bedrock_agentcore",
+    "budgets_2",
+    "certificate_manager_3",
+    "cloudfront",
+    "cloudwatch_2",
+    "cognito",
+    "dynamodb",
+    "ec2",
+    "ecr",
+    "ecs",
+    "eventbridge",
+    "fargate",
+    "identity_and_access_management",
+    "iot_core",
+    "lambda",
+    "rds",
+    "s3",
+    "simple_email_service",
+    "sns",
+    "sqs",
+    "step_functions",
+    "systems_manager",
     "vpc",
     # dedicated shapes
-    "user", "users", "mobile_client", "corporate_data_center",
-    "lambda_function", "resourceIcon", "productIcon", "group",
+    "user",
+    "users",
+    "mobile_client",
+    "corporate_data_center",
+    "lambda_function",
+    "resourceIcon",
+    "productIcon",
+    "group",
     # group icons
-    "group_aws_cloud_alt", "group_region", "group_vpc",
+    "group_aws_cloud_alt",
+    "group_region",
+    "group_vpc",
     "group_security_group",
 }
 
 AWS_FILLS = {
-    "#D05C17", "#277116", "#3334B9", "#5A30B5", "#C7131F", "#BC1356",
-    "#116D5B", "#232F3E",
+    "#D05C17",
+    "#277116",
+    "#3334B9",
+    "#5A30B5",
+    "#C7131F",
+    "#BC1356",
+    "#116D5B",
+    "#232F3E",
 }
 
 
@@ -111,12 +144,7 @@ def footprint(cell: ET.Element) -> tuple[float, float, float, float] | None:
 def clear(a, b, gap: float) -> bool:
     ax, ay, aw, ah = a
     bx, by, bw, bh = b
-    return (
-        ax + aw + gap <= bx
-        or bx + bw + gap <= ax
-        or ay + ah + gap <= by
-        or by + bh + gap <= ay
-    )
+    return ax + aw + gap <= bx or bx + bw + gap <= ax or ay + ah + gap <= by or by + bh + gap <= ay
 
 
 class Report:
@@ -176,13 +204,17 @@ def check_page(diagram: ET.Element, rep: Report) -> None:
             rep.fail(page, "STRUCT", f"{e.get('id')}: edge needs mxGeometry child")
 
     if len(edges) > MAX_EDGES_PER_PAGE:
-        rep.fail(page, "DENSITY",
-                 f"{len(edges)} edges on one page (max {MAX_EDGES_PER_PAGE}); split the page")
+        rep.fail(
+            page,
+            "DENSITY",
+            f"{len(edges)} edges on one page (max {MAX_EDGES_PER_PAGE}); split the page",
+        )
 
     # --- stencil names ---------------------------------------------------
     for c in cells:
-        for name in re.findall(r"(?:resIcon|grIcon|prIcon|shape)=mxgraph\.aws4\.([A-Za-z0-9_]+)",
-                               c.get("style", "")):
+        for name in re.findall(
+            r"(?:resIcon|grIcon|prIcon|shape)=mxgraph\.aws4\.([A-Za-z0-9_]+)", c.get("style", "")
+        ):
             if name not in KNOWN_STENCILS:
                 rep.fail(page, "STENCIL", f"{c.get('id')}: unknown aws4 name '{name}'")
 
@@ -213,13 +245,19 @@ def check_page(diagram: ET.Element, rep: Report) -> None:
             rep.fail(page, "SHADOW", f"{vid}: shadow on an aws4 cell (AWS override)")
         if is_icon:
             if st.get("strokeColor") != "#ffffff":
-                rep.fail(page, "ICONSTROKE",
-                         f"{vid}: resourceIcon needs strokeColor=#ffffff, got {st.get('strokeColor')}")
+                rep.fail(
+                    page,
+                    "ICONSTROKE",
+                    f"{vid}: resourceIcon needs strokeColor=#ffffff, got {st.get('strokeColor')}",
+                )
             if st.get("gradientDirection") != "north":
                 rep.fail(page, "ICONGRAD", f"{vid}: resourceIcon needs gradientDirection=north")
             if st.get("fillColor") not in AWS_FILLS:
-                rep.fail(page, "PALETTE",
-                         f"{vid}: fillColor {st.get('fillColor')} is not an AWS category colour")
+                rep.fail(
+                    page,
+                    "PALETTE",
+                    f"{vid}: fillColor {st.get('fillColor')} is not an AWS category colour",
+                )
             try:
                 if float(geo.get("width", 0)) != ICON or float(geo.get("height", 0)) != ICON:
                     rep.fail(page, "ICONSIZE", f"{vid}: aws4 icon must be 60x60")
@@ -236,12 +274,17 @@ def check_page(diagram: ET.Element, rep: Report) -> None:
         # laid out inside its own container and is exempt.
         if is_icon and lines:
             if len(lines) > MAX_LABEL_LINES:
-                rep.fail(page, "LABEL",
-                         f"{vid}: label has {len(lines)} lines (max {MAX_LABEL_LINES})")
+                rep.fail(
+                    page, "LABEL", f"{vid}: label has {len(lines)} lines (max {MAX_LABEL_LINES})"
+                )
             long = [ln for ln in lines if len(ln) > MAX_LABEL_CHARS]
             if long:
-                rep.fail(page, "LABEL",
-                         f"{vid}: label line {len(long[0])} chars (max {MAX_LABEL_CHARS}): {long[0][:34]!r}")
+                rep.fail(
+                    page,
+                    "LABEL",
+                    f"{vid}: label line {len(long[0])} chars "
+                    f"(max {MAX_LABEL_CHARS}): {long[0][:34]!r}",
+                )
         if lines:
             try:
                 if float(st.get("fontSize", 12)) < 10:
@@ -289,30 +332,44 @@ def check_page(diagram: ET.Element, rep: Report) -> None:
             if pfp is not None:
                 px, py, pw, ph = pfp
                 if fp[0] < GROUP_PAD - 0.5 or fp[1] < 0:
-                    rep.fail(page, "PAD",
-                             f"{v.get('id')}: inside {parent} with <{GROUP_PAD:g}px left/top padding")
+                    rep.fail(
+                        page,
+                        "PAD",
+                        f"{v.get('id')}: inside {parent} with <{GROUP_PAD:g}px left/top padding",
+                    )
                 if fp[0] + fp[2] > pw - GROUP_PAD + 0.5 or fp[1] + fp[3] > ph - GROUP_PAD + 0.5:
-                    rep.fail(page, "ESCAPE",
-                             f"{v.get('id')}: footprint escapes {parent} "
-                             f"({fp[0]+fp[2]:.0f}x{fp[1]+fp[3]:.0f} in {pw:.0f}x{ph:.0f})")
+                    rep.fail(
+                        page,
+                        "ESCAPE",
+                        f"{v.get('id')}: footprint escapes {parent} "
+                        f"({fp[0] + fp[2]:.0f}x{fp[1] + fp[3]:.0f} in {pw:.0f}x{ph:.0f})",
+                    )
 
         for i in range(len(group)):
             for j in range(i + 1, len(group)):
                 a, b = group[i], group[j]
-                if "container=1" in (a.get("style") or "") and "container=1" in (b.get("style") or ""):
-                    gap = 0.0          # adjacent containers may touch
+                if "container=1" in (a.get("style") or "") and "container=1" in (
+                    b.get("style") or ""
+                ):
+                    gap = 0.0  # adjacent containers may touch
                 else:
                     gap = MIN_CLEARANCE
                 fa, fb = footprint(a), footprint(b)
                 if not fa or not fb:
                     continue
                 if not clear(fa, fb, gap):
-                    rep.fail(page, "COLLIDE",
-                             f"{a.get('id')} / {b.get('id')} footprints within {gap:g}px in {parent}")
+                    rep.fail(
+                        page,
+                        "COLLIDE",
+                        f"{a.get('id')} / {b.get('id')} footprints within {gap:g}px in {parent}",
+                    )
 
         # pitch between icon centres on the same row or column
-        icons = [v for v in group
-                 if style_dict(v.get("style", "")).get("shape") == "mxgraph.aws4.resourceIcon"]
+        icons = [
+            v
+            for v in group
+            if style_dict(v.get("style", "")).get("shape") == "mxgraph.aws4.resourceIcon"
+        ]
         for i in range(len(icons)):
             for j in range(i + 1, len(icons)):
                 ga = icons[i].find("mxGeometry")
@@ -323,13 +380,19 @@ def check_page(diagram: ET.Element, rep: Report) -> None:
                 except (TypeError, ValueError, AttributeError):
                     continue
                 if ay == by and abs(ax - bx) < MIN_H_PITCH:
-                    rep.fail(page, "PITCH",
-                             f"{icons[i].get('id')} / {icons[j].get('id')}: "
-                             f"horizontal pitch {abs(ax-bx):.0f} < {MIN_H_PITCH:.0f}")
+                    rep.fail(
+                        page,
+                        "PITCH",
+                        f"{icons[i].get('id')} / {icons[j].get('id')}: "
+                        f"horizontal pitch {abs(ax - bx):.0f} < {MIN_H_PITCH:.0f}",
+                    )
                 if ax == bx and abs(ay - by) < MIN_V_PITCH:
-                    rep.fail(page, "PITCH",
-                             f"{icons[i].get('id')} / {icons[j].get('id')}: "
-                             f"vertical pitch {abs(ay-by):.0f} < {MIN_V_PITCH:.0f}")
+                    rep.fail(
+                        page,
+                        "PITCH",
+                        f"{icons[i].get('id')} / {icons[j].get('id')}: "
+                        f"vertical pitch {abs(ay - by):.0f} < {MIN_V_PITCH:.0f}",
+                    )
 
     # --- page bounds ------------------------------------------------------
     try:
@@ -339,15 +402,22 @@ def check_page(diagram: ET.Element, rep: Report) -> None:
         rep.fail(page, "STRUCT", "pageWidth / pageHeight missing")
         return
     for v in verts:
-        if v.get("parent") not in ("1",) and by_id.get(v.get("parent"), ET.Element("x")).get("vertex") == "1":
+        if (
+            v.get("parent") not in ("1",)
+            and by_id.get(v.get("parent"), ET.Element("x")).get("vertex") == "1"
+        ):
             continue
         fp = footprint(v)
         if fp and (fp[0] < 0 or fp[1] < 0 or fp[0] + fp[2] > pw or fp[1] + fp[3] > ph):
             rep.fail(page, "BOUNDS", f"{v.get('id')}: footprint outside the {pw:.0f}x{ph:.0f} page")
 
     # --- edge labels over shapes -----------------------------------------
-    tops = [v for v in verts
-            if v.get("parent") == "1" or by_id.get(v.get("parent"), ET.Element("x")).get("vertex") != "1"]
+    tops = [
+        v
+        for v in verts
+        if v.get("parent") == "1"
+        or by_id.get(v.get("parent"), ET.Element("x")).get("vertex") != "1"
+    ]
     del tops  # absolute label position is unknown without layout; left to (eye) review
 
 

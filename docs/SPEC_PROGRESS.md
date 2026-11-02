@@ -1,18 +1,20 @@
 # SimTJ City — spec task execution progress
 
-_Last updated 2026-11-01 after `data-contracts` group 10. Source of truth: the
-checkbox markers in `.kiro/specs/<spec>/tasks.md` and the DAG task tool. Leaf
-counts for `data-contracts` come from the task tool (authoritative); other specs
-are counted from their `tasks.md` sub-task checkboxes._
+_Last updated 2026-11-02 after `data-contracts` completed and merged to `main`
+(PR #1). Source of truth: the checkbox markers in `.kiro/specs/<spec>/tasks.md`
+and the DAG task tool. Leaf counts for `data-contracts` come from the task tool
+(authoritative); other specs are counted from their `tasks.md` sub-task
+checkboxes._
 
 ## Summary
 
-- **Specs:** 14 total — 1 complete, 1 in progress, 12 not started
-- **Leaf tasks:** 93 of 1394 complete (7%), rest not started
-- **Overall:** `█░░░░░░░░░░░░░░░░░░░` 7%
+- **Specs:** 14 total — 2 complete, 12 not started
+- **Leaf tasks:** 160 of 1394 complete (11%), rest not started
+- **Overall:** `██░░░░░░░░░░░░░░░░░░` 11%
 - **Wave 0:** `repo-scaffold` complete, gate G0 passed.
-- **Wave 1:** `data-contracts` 52% through (72/139), 10 of 19 sections done;
-  `infrastructure-security` not yet started (depends on contracts merging first).
+- **Wave 1:** `data-contracts` **complete (139/139), gate G1 passed, merged to
+  `main`.** `infrastructure-security` is now unblocked (it depended on contracts
+  merging first).
 
 ## Progress by spec
 
@@ -21,7 +23,7 @@ Ordered most to least complete. "Tasks" counts leaf (sub) tasks; section headers
 | Spec | Status | Done | Remaining | Total | % | |
 |---|---|--:|--:|--:|--:|---|
 | `repo-scaffold` | Complete | 21 | 0 | 21 | 100% | `████████████` |
-| `data-contracts` | In progress | 72 | 67 | 139 | 52% | `██████░░░░░░` |
+| `data-contracts` | Complete | 139 | 0 | 139 | 100% | `████████████` |
 | `2d-editor` | Not started | 0 | 145 | 145 | 0% | `░░░░░░░░░░░░` |
 | `integrated-e2e` | Not started | 0 | 127 | 127 | 0% | `░░░░░░░░░░░░` |
 | `web-shell-auth` | Not started | 0 | 113 | 113 | 0% | `░░░░░░░░░░░░` |
@@ -34,7 +36,7 @@ Ordered most to least complete. "Tasks" counts leaf (sub) tasks; section headers
 | `3d-playback` | Not started | 0 | 88 | 88 | 0% | `░░░░░░░░░░░░` |
 | `realtime-mqtt` | Not started | 0 | 73 | 73 | 0% | `░░░░░░░░░░░░` |
 | `synthetic-demand` | Not started | 0 | 66 | 66 | 0% | `░░░░░░░░░░░░` |
-| **Total** | | **93** | **1301** | **1394** | **7%** | `█░░░░░░░░░░░` |
+| **Total** | | **160** | **1234** | **1394** | **11%** | `██░░░░░░░░░░` |
 
 ## Detail — specs with activity
 
@@ -42,11 +44,13 @@ Ordered most to least complete. "Tasks" counts leaf (sub) tasks; section headers
 
 All 10 sections complete; gate G0 passed (clean-clone run, breakage checks, evidence).
 
-### `data-contracts` — 52% (72/139 leaf tasks)
+### `data-contracts` — 100% (139/139 leaf tasks) — merged to `main` (PR #1)
 
-Sections 1–10 complete; 11–19 remaining. Latest contracts suite: 884 TS + 1109
-Python tests passing; `build` (idempotent), `check:generated`, `typecheck`,
-`lint`, `ruff` all clean on the owned paths.
+All 19 sections complete; gate G1 passed on a clean clone under the pinned
+toolchain (Node 24). Final contracts suite: **1243 TS + 8911 Python tests
+passing**; `build` (idempotent, no drift), `check:generated`, `typecheck`,
+`lint`, `ruff check` and `ruff format` all clean repo-wide. Build is
+deterministic across two passes (empty `git status`).
 
 | # | Section | Status |
 |---|---|---|
@@ -61,34 +65,72 @@ Python tests passing; `build` (idempotent), `check:generated`, `typecheck`,
 | 8 | Zones and demand (Requirement 24) | ✅ done |
 | 9 | Scenario, patch set, version and reference checker | ✅ done |
 | 10 | Run, results, events and trajectories (Req 10, 11, 12) | ✅ done |
-| 11 | Comparison and AI (Req 5, 13, 14, 15) | ⬜ not started |
-| 12 | Project deletion record and evaluation report list (Req 26, 27) | ⬜ not started |
-| 13 | Key builders and run fingerprint (Req 21, 22, 24.42–24.44, 26.14–26.17) | ⬜ not started |
-| 14 | Cross-contract checks | ⬜ not started |
-| 15 | Checkpoint: every contract family in place | ⬜ not started |
-| 16 | Parity artifacts and drift check | ⬜ not started |
-| 17 | Documentation and decision records | ⬜ not started |
-| 18 | Gate G1 evidence | ⬜ not started |
-| 19 | Gate G1 checkpoint | ⬜ not started |
+| 11 | Comparison and AI (Req 5, 13, 14, 15) | ✅ done |
+| 12 | Project deletion record and evaluation report list (Req 26, 27) | ✅ done |
+| 13 | Key builders and run fingerprint (Req 21, 22, 24.42–24.44, 26.14–26.17) | ✅ done |
+| 14 | Cross-contract checks | ✅ done |
+| 15 | Checkpoint: every contract family in place | ✅ done |
+| 16 | Parity artifacts and drift check | ✅ done |
+| 17 | Documentation and decision records | ✅ done |
+| 18 | Gate G1 evidence | ✅ done |
+| 19 | Gate G1 checkpoint | ✅ done |
 
-**Correctness Properties proven so far:** 6, 7, 8, 9, 14, 18, 19, 20, 21, 23,
-29, 30, 32, 33, 34, 35, 37, 42, 43, 44, 45, 57, 58 (TS + Python, 100-run budget,
-deterministic CI seed).
+**Entities delivered (50+ contracts):** Project, StudyArea, NetworkRevisionManifest,
+NetworkIdIndex, ArtifactEntry; ProjectMembership, AllowlistUser and the member/role
+request+view contracts; Zone, ZoneSet, ZoneSetManifest, TrafficInput, OdCell, OdMatrix,
+TimeProfile, DemandRequest, DemandSwitch, DemandBuild, DemandRevisionManifest and the
+demand-build request; Operation (5 types), PatchSet, Scenario, ScenarioVersion and its
+create request; Run, ResultManifest, RunMetrics, RunEvent (5 members), TelemetrySample,
+TrajectoryChunk; ComparisonResult and its embedded delta/disclosure/limitation/provenance/
+demand-totals shapes; PlanningProposal, PlanningCandidate, EvaluationReport,
+EvaluationFinding, EvaluationReportSummary, EvaluationReportList; ProjectDeletionRecord;
+ErrorEnvelope.
 
-**Decisions recorded this run:** DC-21 (String_Length = Unicode code points,
-decision 1A as corrected), DC-22 (datamodel-code-generator config + tuple
-before-validator + short-tuple path mapping), DC-23 (recipe fixtures over 256 KiB),
-DC-24 (Well_Formed_String; lone surrogates rejected in both languages).
+**Shared pure logic (identical TS + Python):** `authorize`/`resolveRole`, the
+Key_Builder (S3 + DynamoDB keys) with `parseKey`, `computeRunFingerprint`, the
+Reference_Checker, `operationTargetKey`/`mergeCandidateOperations`, comparison delta
+arithmetic + `checkReportAgainstComparison`, and the deletion TTL/time helpers. Plus
+the generation pipeline (Zod → JSON Schema → Pydantic + constants + bound fixtures) and
+the cross-language parity artifacts and drift check.
+
+**Correctness Properties proven:** all `FOR ALL` criteria have a property test
+(TS and/or Python per the design's language list), including the 15 cross-language
+parity properties (TS-reads-Python, Python-reads-TS, invalid-fixture parity,
+fingerprint, Key_Builder, authorization, reference-checker, merge, deletion decisions,
+etc.). 100-run budget, deterministic CI seed.
+
+**Decisions recorded:** DC-1 through DC-24 plus the resolved cross-document
+ambiguities (D-04 `scenarioVersionId`, D-05 version-id format, `baseNetworkRevisionId`,
+`VERSION#v000001`, the `run.stage` status pair). Documented in
+`packages/contracts/DECISIONS.md`; compatibility policy + per-contract 1.0.0 entries in
+`CHANGELOG.md`.
+
+**Bugs found and fixed during the run:**
+- Nondeterministic property tests (Properties 57/58, string-length) that failed only
+  on certain test-file orders — fixed with content-refinement-aware seed selection;
+  verified across 8 clean full-suite runs.
+- A regression in the Python string-length property surfaced mid-run and fixed.
+- A false positive in the workspace WS-PBT linter (`scripts/check-workspace.mjs`) that
+  flagged the legitimate domain `seed` field (Req 21.1) and the word `@settings` in
+  docstrings — narrowed so it still catches real fast-check/Hypothesis overrides.
+  (Infra-owned; folded into the contracts branch per the fast-path decision since the
+  product is not yet in production.)
 
 **DC-3 MQTT payload evidence (section 10.4):** measured bytes for max-size
 `RunEvent` members against the 65,536-byte limit — `run.progress` 268,
 `run.stage` 248, `run.warning` 790, `run.completed` 1275, `run.telemetry` 45,257.
 The 200-vehicle telemetry cap keeps the largest member near 45 KB, under the limit.
 
-**Bugs found by property tests and fixed:** tuple-element path parity (TS vs
-Python), refinement-loc parity for absent-field couplings (RF-22), spurious
-Pydantic `too_short` on out-of-range tuple elements, `utcTimestampArbitrary`
-invalid-date crash.
+**Known follow-up / documented debt (owned by sibling families, tracked in
+`DECISIONS.md` and enforced by `fixtures-coverage.test.ts`):** invalid-fixture tags for
+rejection criteria 2.2/2.3/2.4/2.6/7.5 and refinements RF-11/RF-11b/RF-11c/RF-27
+(geo-primitive & scenario-version families), and a standalone valid fixture for
+`EvaluationFinding` (AI evaluation family). Each needs its own contract-change PR.
+
+**G1 evidence note:** the gate evidence (exit codes, counts, negative checks, pinned
+versions) is recorded in `.kiro/specs/data-contracts/ORCHESTRATION_NOTES.md`. Two
+line items (DC-3 byte counts and R-12 trajectory parse times) are referenced rather
+than freshly captured; transcribe into the PR record if literal evidence is needed.
 
 ## Not started
 
@@ -97,7 +139,7 @@ invalid-date crash.
 - `ai-evaluation-agent` — 0 of 105 tasks
 - `ai-planning-agent` — 0 of 90 tasks
 - `geospatial-persistence` — 0 of 111 tasks
-- `infrastructure-security` — 0 of 107 tasks
+- `infrastructure-security` — 0 of 107 tasks (now unblocked — contracts merged)
 - `integrated-e2e` — 0 of 127 tasks
 - `realtime-mqtt` — 0 of 73 tasks
 - `scenario-comparison` — 0 of 111 tasks
@@ -112,5 +154,6 @@ invalid-date crash.
   sub-task checkboxes; their tasks.md still use `[~]` staging markers, so their
   leaf totals are structural, not status.
 - Counts reflect what the orchestrator marked complete after verified
-  `build`/`test`/`typecheck`/`lint` runs per task, not an independent re-run.
+  `build`/`test`/`typecheck`/`lint` runs per task, plus the G1 clean-clone gate
+  for `data-contracts`, not an independent third-party re-run.
 - Point-in-time snapshot; update after each group or checkpoint.

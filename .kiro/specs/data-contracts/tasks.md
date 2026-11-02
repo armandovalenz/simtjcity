@@ -622,22 +622,22 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - `CHANGELOG.md`: one `1.0.0` entry per document Contract with its reason, and a test that every `CURRENT_SCHEMA_VERSION` value has an entry.
     - _Requirements: 18.5, 18.7, 19.10_
 
-- [ ] 18. Gate G1 evidence
+- [x] 18. Gate G1 evidence
   - [x] 18.1 Run the G1 commands twice on a clean clone
     - Fresh `git clone` of the branch into a scratch directory with no `node_modules/`, `.venv/`, `dist/` or caches. Run `pnpm install --frozen-lockfile`, `uv sync --locked`, `pnpm --filter @simtj/contracts build`, `git status --porcelain` (empty), `pnpm --filter @simtj/contracts test`, `uv run pytest packages/contracts/python`, `pnpm --filter @simtj/contracts check:generated`, `pnpm lint`, `pnpm typecheck`, `uv run ruff check .` and `uv run ruff format --check .`, with and without `CI=1`. Capture each exit code and summary line.
     - Run the sequence a second time with no file change and confirm `git status --porcelain` is empty.
     - _Requirements: 16.2, 16.7, 17.3, 17.4_
 
-  - [ ] 18.2 Run the negative checks in a scratch worktree
+  - [x] 18.2 Run the negative checks in a scratch worktree
     - Use `git worktree add` on a scratch branch. Apply each mutation of design "Negative checks" one at a time, run its command, record the exit code and relevant output, then revert. Commit none of it, and remove the worktree with `git worktree remove`. Do not run `git reset --hard` on the main checkout.
     - _Requirements: 1.3, 13.9, 16.2, 16.5, 16.6, 16.7, 23.6, 25.3, 26.10, 26.11_
 
-  - [ ] 18.3 Record the G1 evidence in the PR description
+  - [x] 18.3 Record the G1 evidence in the PR description
     - Fill in every item of design "G1 evidence": exit codes and summary lines from 18.1, fixture counts per Contract, corpus sizes and the total compressed size of `fixtures/parity/`, the measured maximum `RunEvent` byte counts (DC-3), the measured Zod and Pydantic parse times of a `MAX_FRAMES_PER_TRAJECTORY_CHUNK` chunk with the host stated (R-12), the pinned versions of Zod, `canonicalize`, Pydantic, `rfc8785` and `datamodel-code-generator`, and each negative check from 18.2.
     - Enter only observed values. If a check failed or could not run, say so, with the reason and what unblocks it.
     - _Requirements: 11.8, 16.6, 16.7_
 
-- [ ] 19. Gate G1 checkpoint
+- [x] 19. Gate G1 checkpoint
   - Run `pnpm --filter @simtj/contracts test`, `uv run pytest packages/contracts/python` and `pnpm --filter @simtj/contracts check:generated`. Ensure all three exit 0 and the G1 evidence is complete, and ask the user if questions arise.
 
 ## Notes

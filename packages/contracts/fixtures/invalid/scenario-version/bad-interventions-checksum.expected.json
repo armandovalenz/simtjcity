@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/interventionsChecksum"],
+  "fieldCodes": {
+    "/interventionsChecksum": "INVALID_FORMAT"
+  },
+  "criteria": ["4.4"],
+  "refinements": []
+}

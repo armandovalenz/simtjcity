@@ -1,0 +1,1 @@
+{ "schemaVersion": "1.0.0", "runId": "run-zonario01", "chunkIndex": 1, "sampleIntervalSeconds": 1, "startSimTimeSeconds": 0, "endSimTimeSeconds": 10, "vehicles": [ { "vehicleId": "veh-1", "vehicleType": "Passenger", "frames": [[0, -117.0, 32.5, 1, 0]] } ] }

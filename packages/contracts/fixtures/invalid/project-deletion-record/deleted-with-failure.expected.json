@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/failure"],
+  "fieldCodes": {
+    "/failure": "INVARIANT_VIOLATED"
+  },
+  "criteria": ["26.9"],
+  "refinements": ["RF-33"]
+}

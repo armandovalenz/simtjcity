@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "simTimeSeconds": {
+      "maximum": 86400,
+      "minimum": 0,
+      "type": "number",
+      "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+    },
+    "vehicles": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "headingDeg": {
+            "exclusiveMaximum": 360,
+            "minimum": 0,
+            "type": "number",
+            "x-simtj-bound": "MAX_HEADING_DEGREES"
+          },
+          "position": {
+            "items": false,
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number",
+                "x-simtj-bound": "MAX_LONGITUDE"
+              },
+              {
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number",
+                "x-simtj-bound": "MAX_LATITUDE"
+              }
+            ],
+            "type": "array"
+          },
+          "speedMps": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number",
+            "x-simtj-bound": "MAX_SPEED_MPS"
+          },
+          "vehicleId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          }
+        },
+        "required": [
+          "vehicleId",
+          "position",
+          "speedMps",
+          "headingDeg"
+        ],
+        "type": "object"
+      },
+      "maxItems": 200,
+      "type": "array",
+      "x-simtj-bound": "MAX_TELEMETRY_VEHICLES"
+    }
+  },
+  "required": [
+    "simTimeSeconds",
+    "vehicles"
+  ],
+  "type": "object"
+}

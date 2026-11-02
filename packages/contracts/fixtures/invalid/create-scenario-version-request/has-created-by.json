@@ -1,0 +1,11 @@
+{
+  "parentVersionId": "v000001",
+  "expectedHeadVersionId": "v000001",
+  "demandRevisionId": "demand-base01",
+  "patchSet": {
+    "schemaVersion": "1.0.0",
+    "baseNetworkRevisionId": "net-zonario01",
+    "operations": []
+  },
+  "createdBy": { "kind": "USER", "userId": "11111111-2222-3333-4444-555555555555" }
+}

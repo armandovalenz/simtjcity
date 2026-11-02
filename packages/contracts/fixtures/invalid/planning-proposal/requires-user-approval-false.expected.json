@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/requiresUserApproval"],
+  "fieldCodes": {
+    "/requiresUserApproval": "INVALID_ENUM"
+  },
+  "criteria": ["14.3"],
+  "refinements": []
+}

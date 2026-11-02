@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "durationSeconds": {
+      "maximum": 7200,
+      "minimum": 60,
+      "type": "integer",
+      "x-simtj-bound": "MAX_RUN_DURATION_SECONDS"
+    },
+    "projectId": {
+      "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "scenarioId": {
+      "pattern": "^scn-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "scenarioVersionId": {
+      "pattern": "^v[0-9]{6}$",
+      "type": "string"
+    },
+    "seed": {
+      "maximum": 2147483647,
+      "minimum": 0,
+      "type": "integer",
+      "x-simtj-bound": "MAX_SEED"
+    }
+  },
+  "required": [
+    "projectId",
+    "scenarioId",
+    "scenarioVersionId"
+  ],
+  "type": "object"
+}

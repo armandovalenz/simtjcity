@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.0.0",
+  "versionId": "v000004",
+  "scenarioId": "scn-zonario",
+  "projectId": "prj-tijuana",
+  "parentVersionId": "v000002",
+  "networkRevisionId": "net-zonario01",
+  "demandRevisionId": "demand-rush01",
+  "interventionsS3Key": "projects/prj-tijuana/scenarios/scn-zonario/versions/v000004/interventions.json",
+  "interventionsChecksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "operationCount": 0,
+  "createdBy": { "kind": "USER", "userId": "11111111-2222-3333-4444-555555555555" },
+  "createdAt": "2026-11-01T09:30:00.250Z",
+  "status": "READY",
+  "demandSwitch": {
+    "fromDemandRevisionId": "demand-base01",
+    "toDemandRevisionId": "demand-other99",
+    "selectedBy": "11111111-2222-3333-4444-555555555555",
+    "selectedAt": "2026-11-01T09:30:00.250Z"
+  }
+}

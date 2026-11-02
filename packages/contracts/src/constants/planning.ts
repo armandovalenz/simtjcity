@@ -1,0 +1,32 @@
+// Planning vocabulary (Requirement 14; product.md D-02). The proposal goals and
+// the request locales each have one definition here, so the `PlanningProposal`
+// and `CreatePlanningRequest` schemas and the planning product agent agree on
+// what each value means.
+//
+// The five goals are one per D-02 metric (14.2): a planning request names the
+// outcome the user wants, and the proposal records which outcome the AI aimed
+// for. Identical order in TS and Python.
+
+/**
+ * Planning_Goals (14.2): one goal per D-02 metric. `reduce_*` goals aim to lower
+ * a metric; `increase_throughput` aims to raise throughput. A `PlanningProposal`
+ * `goal` and a `CreatePlanningRequest` `goal` are one of these.
+ */
+export const PLANNING_GOALS = Object.freeze([
+  'reduce_travel_time',
+  'reduce_waiting_time',
+  'reduce_total_delay',
+  'increase_throughput',
+  'reduce_stops',
+] as const);
+
+export type PlanningGoal = (typeof PLANNING_GOALS)[number];
+
+/**
+ * Planning_Locales (14.7): the two locales a planning request may ask for, with
+ * no default. `es-MX` and `en-US` are the languages the planning product agent
+ * produces its rationale and assumptions in.
+ */
+export const PLANNING_LOCALES = Object.freeze(['es-MX', 'en-US'] as const);
+
+export type PlanningLocale = (typeof PLANNING_LOCALES)[number];

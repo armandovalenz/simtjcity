@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0.0",
+  "reportId": "rep-zonario02",
+  "projectId": "prj-tijuana",
+  "comparisonId": "cmp-zonario02",
+  "comparisonKind": "DEMAND",
+  "baselineRunId": "run-baseline0",
+  "comparisonRunIds": ["run-cand0", "run-cand1"],
+  "comparable": false,
+  "findings": [],
+  "numericDeltasSource": "computed-tool",
+  "narrative": "The runs are not comparable, so no metric differences are reported.",
+  "limitations": [
+    "Demand is synthetic: OD volumes are assumptions, not observed traffic. Do not infer measured city effects. (es-MX)"
+  ],
+  "correlationId": "22222222-3333-4444-5555-666666666666",
+  "createdAt": "2026-01-02T03:04:05.000Z"
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0.0",
+  "baseNetworkRevisionId": "net-zonario01",
+  "operations": [
+    {
+      "opId": "op-route-a",
+      "type": "UPSERT_TRANSIT_ROUTE",
+      "routeId": "r-ruta-azul",
+      "mode": "BUS",
+      "stopIds": ["s-stop-a", "s-stop-b"],
+      "headwayMinutes": 10
+    },
+    { "opId": "op-route-b", "type": "REMOVE_TRANSIT_ROUTE", "routeId": "r-ruta-azul" }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/findings/0/evidenceRunIds"],
+  "fieldCodes": {
+    "/findings/0/evidenceRunIds": "INVARIANT_VIOLATED"
+  },
+  "criteria": ["15.2"],
+  "refinements": ["RF-13"]
+}

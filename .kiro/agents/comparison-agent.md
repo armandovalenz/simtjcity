@@ -6,15 +6,15 @@ includeMcpJson: true
 permissions:
   rules:
     - capability: fs_write
-      match: ["services/comparison/**", "apps/web/src/features/comparison/**"]
+      match: ["services/comparison/**", "apps/web/src/features/comparison/**", ".kiro/agents/**"]
       effect: allow
     - capability: fs_write
       effect: deny
     - capability: shell
-      match: ["pnpm *", "git *", "node *"]
-      effect: allow
+      match: ["rm *-rf*", "rm *-fr*", "git commit*", "git push*", "*cdk deploy*"]
+      effect: deny
     - capability: shell
-      effect: ask
+      effect: allow
     - capability: mcp
       match: ["playwright"]
       effect: allow

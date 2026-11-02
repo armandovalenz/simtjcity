@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "baseline": {
+      "type": "number"
+    },
+    "betterDirection": {
+      "enum": [
+        "LOWER",
+        "HIGHER"
+      ],
+      "type": "string"
+    },
+    "candidate": {
+      "type": "number"
+    },
+    "candidateRunId": {
+      "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "delta": {
+      "type": "number"
+    },
+    "deltaPercent": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "metric": {
+      "enum": [
+        "meanTravelTimeSeconds",
+        "meanWaitingTimeSeconds",
+        "totalDelaySeconds",
+        "throughputVehicles",
+        "meanStopCount"
+      ],
+      "type": "string"
+    },
+    "outcome": {
+      "enum": [
+        "IMPROVED",
+        "REGRESSED",
+        "UNCHANGED"
+      ],
+      "type": "string"
+    },
+    "unit": {
+      "enum": [
+        "seconds",
+        "vehicles",
+        "stops"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "candidateRunId",
+    "metric",
+    "unit",
+    "baseline",
+    "candidate",
+    "delta",
+    "deltaPercent",
+    "betterDirection",
+    "outcome"
+  ],
+  "type": "object"
+}

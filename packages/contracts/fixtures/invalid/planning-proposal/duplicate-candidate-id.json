@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "1.0.0",
+  "proposalId": "prop-zonario01",
+  "projectId": "prj-tijuana",
+  "sourceScenarioVersionId": "v000001",
+  "baseNetworkRevisionId": "net-zonario01",
+  "goal": "reduce_travel_time",
+  "candidates": [
+    {
+      "candidateId": "same-id",
+      "operations": [{ "opId": "op-rev01", "type": "REVERSE_DIRECTION", "edgeId": "e1" }],
+      "rationale": "First candidate.",
+      "assumptions": [],
+      "validated": true
+    },
+    {
+      "candidateId": "same-id",
+      "operations": [{ "opId": "op-rev02", "type": "REVERSE_DIRECTION", "edgeId": "e2" }],
+      "rationale": "Second candidate reuses the first candidate ID.",
+      "assumptions": [],
+      "validated": false
+    }
+  ],
+  "requiresUserApproval": true,
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "createdAt": "2026-01-02T03:04:05.000Z"
+}

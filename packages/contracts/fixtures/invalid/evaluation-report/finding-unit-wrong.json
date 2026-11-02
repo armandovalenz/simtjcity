@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0.0",
+  "reportId": "rep-zonario01",
+  "projectId": "prj-tijuana",
+  "comparisonId": "cmp-zonario01",
+  "comparisonKind": "STREET_CHANGE",
+  "baselineRunId": "run-baseline0",
+  "comparisonRunIds": ["run-cand0"],
+  "comparable": true,
+  "findings": [
+    {
+      "metric": "meanTravelTimeSeconds",
+      "candidateRunId": "run-cand0",
+      "baseline": 120,
+      "candidate": 108,
+      "delta": -12,
+      "unit": "vehicles",
+      "evidenceRunIds": ["run-baseline0", "run-cand0"]
+    }
+  ],
+  "numericDeltasSource": "computed-tool",
+  "narrative": "Reversing the corridor lowers mean travel time.",
+  "limitations": [
+    "Demand is synthetic: OD volumes are assumptions, not observed traffic. Do not infer measured city effects."
+  ],
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "createdAt": "2026-01-02T03:04:05.000Z"
+}

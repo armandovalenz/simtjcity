@@ -14,11 +14,23 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from simtj_contracts._generated.constants import (
+    BETTER_DIRECTION,
+    DELTA_RELATIVE_TOLERANCE,
     ERROR_CODE_TABLE,
     MAX_EMAIL_LOCAL_PART_LENGTH,
+    MAX_S3_KEY_LENGTH,
     MAX_SIM_TIME_SECONDS,
+    MAX_TEXT_ITEM_LENGTH,
+    METRIC_UNITS,
+    RUN_TRANSITIONS,
     SERVICE_REGION_BBOX_WGS84,
+    SYNTHETIC_DEMAND_LIMITATION,
 )
+from simtj_contracts.helpers import (
+    _epoch_millis_of_valid_timestamp,
+    _expires_at_of_valid_timestamp,
+)
+from simtj_contracts.operation_target import Operation, operation_target_key
 
 type IssuePath = tuple[str | int, ...]
 
@@ -504,3 +516,827 @@ def check_demand_switch(
             RefinementIssue(path=("toDemandRevisionId",), field_code="DEMAND_REVISION_UNCHANGED")
         ]
     return []
+
+
+def check_unique_stop_ids(stop_ids: Sequence[str], prefix: IssuePath = ()) -> list[RefinementIssue]:
+    """RF-03: ``stopIds`` of an ``UPSERT_TRANSIT_ROUTE`` operation are unique (8.3).
+
+    The Python twin of the TS ``UpsertTransitRouteSchema`` ``.superRefine``. Reports a
+    ``DUPLICATE`` issue at ``…/stopIds/{k}`` of each stop that repeats an earlier one.
+    ``prefix`` is the path of the operation: ``()`` for a standalone operation,
+    ``("operations", j)`` when the operation sits inside a ``PatchSet`` and that model runs
+    the per-operation check, matching the way Zod runs the refinement on the union element.
+    """
+    issues: list[RefinementIssue] = []
+    seen: set[str] = set()
+    for index, stop_id in enumerate(stop_ids):
+        if stop_id in seen:
+            issues.append(RefinementIssue(path=(*prefix, "stopIds", index), field_code="DUPLICATE"))
+        else:
+            seen.add(stop_id)
+    return issues
+
+
+_FIRST_VERSION_ID = "v000001"
+
+
+def _version_number(version_id: str) -> int:
+    """The numeric part of a ``v`` plus 6-digit VersionId; the twin of ``compareVersionIds``."""
+    return int(version_id[1:])
+
+
+def check_scenario_version(
+    version_id: str,
+    parent_version_id: str | None,
+    demand_revision_id: str,
+    demand_switch_to: str | None,
+) -> list[RefinementIssue]:
+    """RF-04 and RF-24 for ``ScenarioVersion`` (4.2, 24.32).
+
+    The Python twin of the TS ``ScenarioVersionSchema`` ``.superRefine``, in field order:
+
+    - RF-04 (4.2): ``parentVersionId`` is ``None`` exactly for ``v000001``; otherwise it is
+      present and numerically lower than ``versionId``. A null parent on a later version, a
+      non-null parent on ``v000001``, or a parent not lower than the version, is one
+      ``INVARIANT_VIOLATED`` at ``/parentVersionId``.
+    - RF-24 (24.32): when a ``demandSwitch`` is present, its ``toDemandRevisionId`` equals
+      the version's ``demandRevisionId``, else ``INVARIANT_VIOLATED`` at
+      ``/demandSwitch/toDemandRevisionId``. ``demand_switch_to`` is ``None`` when the version
+      has no ``demandSwitch``.
+
+    The ``versionId``/``parentVersionId`` shapes are the base ``VersionId`` field, so a
+    malformed value fails the base model before this runs (R-01).
+    """
+    issues: list[RefinementIssue] = []
+    is_first_version = version_id == _FIRST_VERSION_ID
+    if parent_version_id is None:
+        if not is_first_version:
+            issues.append(
+                RefinementIssue(path=("parentVersionId",), field_code="INVARIANT_VIOLATED")
+            )
+    elif is_first_version or _version_number(parent_version_id) >= _version_number(version_id):
+        issues.append(RefinementIssue(path=("parentVersionId",), field_code="INVARIANT_VIOLATED"))
+
+    if demand_switch_to is not None and demand_switch_to != demand_revision_id:
+        issues.append(
+            RefinementIssue(
+                path=("demandSwitch", "toDemandRevisionId"), field_code="INVARIANT_VIOLATED"
+            )
+        )
+    return issues
+
+
+def check_patch_set(operations: Sequence[Operation]) -> list[RefinementIssue]:
+    """RF-01 and RF-02 for ``PatchSet`` (4.6, 4.8, 25.2).
+
+    The Python twin of the TS ``PatchSetSchema`` ``.superRefine``, in TS order:
+
+    - RF-01 (4.6): no two operations share an ``opId``; a repeat is a ``DUPLICATE`` at
+      ``/operations/{j}/opId`` of the second occurrence;
+    - RF-02 (4.8, 25.2): no two operations share an Operation_Target_Key; a repeat is an
+      ``INVARIANT_VIOLATED`` at ``/operations/{j}`` with top code ``CONFLICTING_OPERATIONS``.
+      The check calls ``operation_target_key``, so the conflict rule and the merge rule use
+      one definition and cannot diverge.
+
+    Each operation is the parsed operation model exposing wire-name keys through mapping
+    access; the per-operation shape (including RF-03 on ``stopIds``) is checked by the
+    operation models before this runs on the whole patch set.
+    """
+    issues: list[RefinementIssue] = []
+
+    seen_op_ids: set[str] = set()
+    for index, op in enumerate(operations):
+        op_id = op["opId"]
+        if op_id in seen_op_ids:
+            issues.append(
+                RefinementIssue(path=("operations", index, "opId"), field_code="DUPLICATE")
+            )
+        else:
+            seen_op_ids.add(op_id)
+
+    seen_targets: set[str] = set()
+    for index, op in enumerate(operations):
+        key = operation_target_key(op)
+        if key in seen_targets:
+            issues.append(
+                RefinementIssue(
+                    path=("operations", index),
+                    field_code="INVARIANT_VIOLATED",
+                    top_code="CONFLICTING_OPERATIONS",
+                )
+            )
+        else:
+            seen_targets.add(key)
+    return issues
+
+
+# --- Run, results, events, trajectories (Requirements 10, 11, 12) ----------
+
+_DATA_LABELS = ("SIMULATED", "SYNTHETIC_DEMAND")
+_RUN_TRANSITION_SET = frozenset(f"{a}\x00{b}" for a, b in RUN_TRANSITIONS)
+
+
+def is_allowed_transition(from_status: str, to_status: str) -> bool:
+    """True when ``from_status -> to_status`` is an allowed run transition (10.2).
+
+    The Python twin of TS ``isAllowedTransition``. A pair outside ``RUN_TRANSITIONS``,
+    including a self-transition and any edge out of a terminal state, is false.
+    """
+    return f"{from_status}\x00{to_status}" in _RUN_TRANSITION_SET
+
+
+def check_run(
+    status: str,
+    has_result_manifest_s3_key: bool,
+    has_run_fingerprint: bool,
+    has_failure: bool,
+) -> list[RefinementIssue]:
+    """RF-07 for ``Run`` (10.3, 10.4).
+
+    The Python twin of the TS ``RunSchema`` ``.superRefine``, in field order:
+
+    - when ``status`` is ``SUCCEEDED``: ``resultManifestS3Key`` present
+      (``/resultManifestS3Key``) and ``runFingerprint`` present (``/runFingerprint``);
+    - ``failure`` present exactly when ``status`` is ``FAILED`` (``/failure``).
+
+    Each mismatch is one ``INVARIANT_VIOLATED``.
+    """
+    issues: list[RefinementIssue] = []
+    if status == "SUCCEEDED":
+        if not has_result_manifest_s3_key:
+            issues.append(
+                RefinementIssue(path=("resultManifestS3Key",), field_code="INVARIANT_VIOLATED")
+            )
+        if not has_run_fingerprint:
+            issues.append(
+                RefinementIssue(path=("runFingerprint",), field_code="INVARIANT_VIOLATED")
+            )
+    if (status == "FAILED") != has_failure:
+        issues.append(RefinementIssue(path=("failure",), field_code="INVARIANT_VIOLATED"))
+    return issues
+
+
+def _valid_s3_key(key: str) -> bool:
+    return 1 <= len(key) <= MAX_S3_KEY_LENGTH
+
+
+def check_result_manifest(
+    status: str,
+    labels: Sequence[str],
+    trajectory_keys: Sequence[str],
+    metrics_key: str | None,
+    checksummed_keys: Sequence[str],
+) -> list[RefinementIssue]:
+    """RF-08 for ``ResultManifest`` (10.8, 10.10).
+
+    The Python twin of the TS ``ResultManifestSchema`` ``.superRefine``, in field order:
+
+    - ``labels`` contains both ``SIMULATED`` and ``SYNTHETIC_DEMAND`` (``/labels``);
+    - ``trajectoryKeys`` has no duplicate (``/trajectoryKeys/{k}`` of the second);
+    - when ``status`` is ``SUCCEEDED``: ``metricsKey`` present (``/metricsKey``),
+      ``trajectoryKeys`` non-empty (``TOO_FEW_ITEMS`` at ``/trajectoryKeys``), and one
+      ``artifactChecksums`` entry for the metrics key and each trajectory key
+      (``/artifactChecksums``).
+
+    The SUCCEEDED artifact-checksum check is guarded: it runs only when every required
+    key and every checksummed key is a valid-length S3 key, so a key that is itself over
+    its base bound is one base defect, not two (R-01), matching the TS guard.
+    """
+    issues: list[RefinementIssue] = []
+    label_set = set(labels)
+    if not all(label in label_set for label in _DATA_LABELS):
+        issues.append(RefinementIssue(path=("labels",), field_code="INVARIANT_VIOLATED"))
+
+    seen: set[str] = set()
+    for index, key in enumerate(trajectory_keys):
+        if key in seen:
+            issues.append(RefinementIssue(path=("trajectoryKeys", index), field_code="DUPLICATE"))
+        else:
+            seen.add(key)
+
+    if status != "SUCCEEDED":
+        return issues
+
+    if metrics_key is None:
+        issues.append(RefinementIssue(path=("metricsKey",), field_code="INVARIANT_VIOLATED"))
+    if len(trajectory_keys) == 0:
+        issues.append(RefinementIssue(path=("trajectoryKeys",), field_code="TOO_FEW_ITEMS"))
+
+    required = list(trajectory_keys)
+    if metrics_key is not None:
+        required.append(metrics_key)
+    keys_in_range = all(_valid_s3_key(k) for k in required) and all(
+        _valid_s3_key(k) for k in checksummed_keys
+    )
+    if keys_in_range:
+        checksummed = set(checksummed_keys)
+        if any(key not in checksummed for key in required):
+            issues.append(
+                RefinementIssue(path=("artifactChecksums",), field_code="INVARIANT_VIOLATED")
+            )
+    return issues
+
+
+def check_run_stage_event(from_status: str, to_status: str) -> list[RefinementIssue]:
+    """RF-09 for the ``run.stage`` event (11.4).
+
+    The Python twin of the TS ``RunStageEventSchema`` check: ``(fromStatus, toStatus)``
+    must be in ``RUN_TRANSITIONS``, else one ``INVARIANT_VIOLATED`` at ``/toStatus``.
+    """
+    if not is_allowed_transition(from_status, to_status):
+        return [RefinementIssue(path=("toStatus",), field_code="INVARIANT_VIOLATED")]
+    return []
+
+
+def check_run_completed_event(
+    status: str, has_result_manifest_s3_key: bool, has_failure_category: bool
+) -> list[RefinementIssue]:
+    """RF-09 for the ``run.completed`` event (11.6).
+
+    The Python twin of the TS ``RunCompletedEventSchema`` check, in field order:
+    ``resultManifestS3Key`` present exactly when ``status`` is ``SUCCEEDED``
+    (``/resultManifestS3Key``), and ``failureCategory`` present exactly when ``status``
+    is ``FAILED`` (``/failureCategory``).
+    """
+    issues: list[RefinementIssue] = []
+    if (status == "SUCCEEDED") != has_result_manifest_s3_key:
+        issues.append(
+            RefinementIssue(path=("resultManifestS3Key",), field_code="INVARIANT_VIOLATED")
+        )
+    if (status == "FAILED") != has_failure_category:
+        issues.append(RefinementIssue(path=("failureCategory",), field_code="INVARIANT_VIOLATED"))
+    return issues
+
+
+_MAX_SIM_TIME_SECONDS_TRAJ = MAX_SIM_TIME_SECONDS
+
+
+def _sim_time_in_range(n: float) -> bool:
+    return isinstance(n, int | float) and 0 <= n <= _MAX_SIM_TIME_SECONDS_TRAJ
+
+
+def check_trajectory_chunk(
+    start_sim_time_seconds: float,
+    end_sim_time_seconds: float,
+    vehicles: Sequence[tuple[str, Sequence[float]]],
+    max_frames: int,
+) -> list[RefinementIssue]:
+    """RF-10 for ``TrajectoryChunk`` (12.3, 12.4, 12.5).
+
+    The Python twin of the TS ``TrajectoryChunkSchema`` ``.superRefine``. ``vehicles`` is
+    the list of ``(vehicleId, frameTimes)`` in order, where ``frameTimes`` is each frame's
+    time (item 0). ``max_frames`` is ``MAX_FRAMES_PER_TRAJECTORY_CHUNK``. Checks in field
+    order:
+
+    - ``start < end`` (``/endSimTimeSeconds``), guarded so an out-of-range endpoint is one
+      base defect, not two (R-01);
+    - each frame time within ``[start, end]`` (``/vehicles/{v}/frames/{f}/0``), skipping a
+      frame whose time is out of its own numeric bound;
+    - frame times strictly increasing per vehicle (same path, the first offending frame);
+    - total frame count at most ``max_frames`` (``/vehicles``);
+    - ``vehicleId`` unique across the chunk (``/vehicles``).
+
+    Each per-vehicle track reports at most one in-range/monotonicity issue, so a single
+    defect maps to a single issue.
+    """
+    issues: list[RefinementIssue] = []
+    window_bounds_ok = _sim_time_in_range(start_sim_time_seconds) and _sim_time_in_range(
+        end_sim_time_seconds
+    )
+    window_ordered = window_bounds_ok and start_sim_time_seconds < end_sim_time_seconds
+    if window_bounds_ok and not window_ordered:
+        issues.append(RefinementIssue(path=("endSimTimeSeconds",), field_code="INVARIANT_VIOLATED"))
+
+    total_frames = 0
+    for v, (_vehicle_id, frame_times) in enumerate(vehicles):
+        total_frames += len(frame_times)
+        if not window_ordered:
+            continue
+        previous_time: float | None = None
+        for f, time in enumerate(frame_times):
+            if not _sim_time_in_range(time):
+                continue
+            if time < start_sim_time_seconds or time > end_sim_time_seconds:
+                issues.append(
+                    RefinementIssue(path=("vehicles", v, "frames", f, 0), field_code="OUT_OF_RANGE")
+                )
+                break
+            if previous_time is not None and time <= previous_time:
+                issues.append(
+                    RefinementIssue(
+                        path=("vehicles", v, "frames", f, 0), field_code="INVARIANT_VIOLATED"
+                    )
+                )
+                break
+            previous_time = time
+
+    if total_frames > max_frames:
+        issues.append(RefinementIssue(path=("vehicles",), field_code="TOO_MANY_ITEMS"))
+
+    seen: set[str] = set()
+    for vehicle_id, _frame_times in vehicles:
+        if vehicle_id in seen:
+            issues.append(RefinementIssue(path=("vehicles",), field_code="DUPLICATE"))
+            break
+        seen.add(vehicle_id)
+    return issues
+
+
+# --- Comparison (Requirements 5, 13) ---------------------------------------
+
+
+def _normalize_zero(value: float) -> float:
+    """``-0`` counts as ``0`` (DC-15), so the exact sign of ``delta`` is stable."""
+    return 0.0 if value == 0 else value
+
+
+def _expected_outcome(delta: float, better_direction: str) -> str:
+    """The expected ``outcome`` for a ``delta`` and its ``betterDirection`` (13.9, DC-15)."""
+    d = _normalize_zero(delta)
+    if d == 0:
+        return "UNCHANGED"
+    if (d < 0 and better_direction == "LOWER") or (d > 0 and better_direction == "HIGHER"):
+        return "IMPROVED"
+    return "REGRESSED"
+
+
+def _delta_tolerance(baseline: float) -> float:
+    """The absolute tolerance for a delta against ``candidate - baseline`` (RF-06)."""
+    return DELTA_RELATIVE_TOLERANCE * max(1, abs(baseline))
+
+
+def check_comparison_result(
+    comparable: bool,
+    comparison_kind: str,
+    baseline_run_id: str,
+    comparison_run_ids: Sequence[str],
+    mismatch_run_ids: Sequence[str],
+    deltas: Sequence[tuple[str, str, str, float, float, float, float | None, str, str]],
+    disclosure_run_ids: Sequence[str],
+    provenance: Sequence[tuple[str, str]],
+    demand_total_run_ids: Sequence[str] | None,
+) -> list[RefinementIssue]:
+    """RF-05, RF-06, RF-29, RF-30, RF-31 and RF-32 for ``ComparisonResult``.
+
+    The Python twin of the TS ``ComparisonResultSchema`` ``.superRefine``, in
+    refinement-register order. The arguments carry only what each rule reads:
+
+    - ``deltas`` holds one tuple per delta,
+      ``(candidateRunId, metric, unit, baseline, candidate, delta, deltaPercent,
+      betterDirection, outcome)`` in order;
+    - ``mismatch_run_ids`` the ``runId`` of each mismatch in order;
+    - ``disclosure_run_ids`` the ``runId`` of each disclosure in order;
+    - ``provenance`` one ``(runId, role)`` pair per entry in order;
+    - ``demand_total_run_ids`` the ``runId`` of each demand-totals entry, or ``None`` when
+      ``demandTotals`` is absent.
+
+    Each rule emits the same path and field code as the TS side (RF-05 at
+    ``/deltas``, ``/mismatches``, ``/comparisonRunIds/{k}``, ``/deltas/{k}/candidateRunId``,
+    ``/mismatches/{k}/runId``; RF-06 at ``/deltas/{k}/delta``, ``/deltaPercent``, ``/unit``;
+    RF-29 at ``/disclosures/{k}/runId``; RF-30 at ``/provenance/{k}`` or ``/provenance``;
+    RF-31 at ``/demandTotals`` or ``/demandTotals/{k}/runId``; RF-32 at
+    ``/deltas/{k}/betterDirection`` and ``/deltas/{k}/outcome``). Lengths and shapes are the
+    base model's job and run first (R-01).
+    """
+    issues: list[RefinementIssue] = []
+    comparison_run_id_set = set(comparison_run_ids)
+
+    # --- RF-05 (5.4-5.7, 13.5) --------------------------------------------
+    if comparable:
+        if len(mismatch_run_ids) > 0:
+            issues.append(RefinementIssue(path=("mismatches",), field_code="INVARIANT_VIOLATED"))
+    else:
+        if len(deltas) > 0:
+            issues.append(RefinementIssue(path=("deltas",), field_code="INVARIANT_VIOLATED"))
+        if len(mismatch_run_ids) == 0:
+            issues.append(RefinementIssue(path=("mismatches",), field_code="INVARIANT_VIOLATED"))
+
+    seen_run_ids: set[str] = set()
+    for index, run_id in enumerate(comparison_run_ids):
+        if run_id == baseline_run_id:
+            issues.append(
+                RefinementIssue(path=("comparisonRunIds", index), field_code="INVARIANT_VIOLATED")
+            )
+        elif run_id in seen_run_ids:
+            issues.append(RefinementIssue(path=("comparisonRunIds", index), field_code="DUPLICATE"))
+        else:
+            seen_run_ids.add(run_id)
+
+    for index, delta in enumerate(deltas):
+        if delta[0] not in comparison_run_id_set:
+            issues.append(
+                RefinementIssue(
+                    path=("deltas", index, "candidateRunId"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+
+    for index, run_id in enumerate(mismatch_run_ids):
+        if run_id not in comparison_run_id_set:
+            issues.append(
+                RefinementIssue(
+                    path=("mismatches", index, "runId"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+
+    # --- RF-06 (13.2-13.4) and RF-32 (13.8, 13.9), per delta ---------------
+    for index, (
+        _candidate_run_id,
+        metric,
+        unit,
+        baseline,
+        candidate,
+        delta_value,
+        delta_percent,
+        better_direction,
+        outcome,
+    ) in enumerate(deltas):
+        tolerance = _delta_tolerance(baseline)
+        if abs(delta_value - (candidate - baseline)) > tolerance:
+            issues.append(
+                RefinementIssue(path=("deltas", index, "delta"), field_code="INVARIANT_VIOLATED")
+            )
+
+        if baseline == 0:
+            if delta_percent is not None:
+                issues.append(
+                    RefinementIssue(
+                        path=("deltas", index, "deltaPercent"), field_code="INVARIANT_VIOLATED"
+                    )
+                )
+        elif delta_percent is None:
+            issues.append(
+                RefinementIssue(
+                    path=("deltas", index, "deltaPercent"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+        else:
+            expected_percent = (delta_value / baseline) * 100
+            percent_tolerance = tolerance * 100
+            if abs(delta_percent - expected_percent) > percent_tolerance:
+                issues.append(
+                    RefinementIssue(
+                        path=("deltas", index, "deltaPercent"), field_code="INVARIANT_VIOLATED"
+                    )
+                )
+
+        # RF-06: unit equals METRIC_UNITS[metric].
+        if unit != METRIC_UNITS.get(metric):
+            issues.append(
+                RefinementIssue(path=("deltas", index, "unit"), field_code="INVARIANT_VIOLATED")
+            )
+
+        # RF-32: betterDirection equals BETTER_DIRECTION[metric].
+        expected_direction = BETTER_DIRECTION.get(metric)
+        if better_direction != expected_direction:
+            issues.append(
+                RefinementIssue(
+                    path=("deltas", index, "betterDirection"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+
+        # RF-32: outcome follows the exact sign of delta (-0 counts as 0, DC-15).
+        if expected_direction is not None and outcome != _expected_outcome(
+            delta_value, expected_direction
+        ):
+            issues.append(
+                RefinementIssue(path=("deltas", index, "outcome"), field_code="INVARIANT_VIOLATED")
+            )
+
+    # --- RF-29 (5.10) ------------------------------------------------------
+    for index, run_id in enumerate(disclosure_run_ids):
+        if run_id not in comparison_run_id_set:
+            issues.append(
+                RefinementIssue(
+                    path=("disclosures", index, "runId"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+
+    # --- RF-30 (5.13) ------------------------------------------------------
+    baseline_seen = False
+    candidates_seen: set[str] = set()
+    provenance_failed_at = -1
+    for index, (run_id, role) in enumerate(provenance):
+        if role == "BASELINE":
+            if baseline_seen or run_id != baseline_run_id:
+                provenance_failed_at = index
+                break
+            baseline_seen = True
+        else:
+            if run_id not in comparison_run_id_set or run_id in candidates_seen:
+                provenance_failed_at = index
+                break
+            candidates_seen.add(run_id)
+    if provenance_failed_at >= 0:
+        issues.append(
+            RefinementIssue(
+                path=("provenance", provenance_failed_at), field_code="INVARIANT_VIOLATED"
+            )
+        )
+    elif not baseline_seen or len(candidates_seen) != len(comparison_run_id_set):
+        issues.append(RefinementIssue(path=("provenance",), field_code="INVARIANT_VIOLATED"))
+
+    # --- RF-31 (5.15) ------------------------------------------------------
+    is_demand = comparison_kind == "DEMAND"
+    if is_demand and demand_total_run_ids is None:
+        issues.append(RefinementIssue(path=("demandTotals",), field_code="REQUIRED"))
+    elif not is_demand and demand_total_run_ids is not None:
+        issues.append(RefinementIssue(path=("demandTotals",), field_code="INVARIANT_VIOLATED"))
+    elif demand_total_run_ids is not None:
+        provenance_run_ids = {run_id for run_id, _role in provenance}
+        seen_demand: set[str] = set()
+        demand_run_ids_match = len(demand_total_run_ids) == len(provenance_run_ids)
+        for index, run_id in enumerate(demand_total_run_ids):
+            if run_id in seen_demand or run_id not in provenance_run_ids:
+                issues.append(
+                    RefinementIssue(
+                        path=("demandTotals", index, "runId"), field_code="INVARIANT_VIOLATED"
+                    )
+                )
+                demand_run_ids_match = False
+            else:
+                seen_demand.add(run_id)
+        if demand_run_ids_match and len(seen_demand) != len(provenance_run_ids):
+            issues.append(RefinementIssue(path=("demandTotals",), field_code="INVARIANT_VIOLATED"))
+
+    return issues
+
+
+# --- Planning (Requirement 14) ---------------------------------------------
+
+
+def check_planning_proposal(
+    candidate_ids: Sequence[str],
+    candidate_operations: Sequence[Sequence[Operation]],
+) -> list[RefinementIssue]:
+    """RF-14 for ``PlanningProposal`` (14.5, 14.6).
+
+    The Python twin of the TS ``PlanningProposalSchema`` ``.superRefine``, in TS order:
+
+    - RF-14 (14.5): ``candidateId`` is unique across the proposal; a repeat is a
+      ``DUPLICATE`` at ``/candidates/{c}/candidateId`` of the second occurrence;
+    - RF-14 (14.6): inside each candidate RF-01 (unique ``opId``) and RF-02 (no shared
+      Operation_Target_Key) hold, so a candidate's operations would pass the ``PatchSet``
+      rules of Requirement 4 criteria 5 to 8. A duplicate ``opId`` is a ``DUPLICATE`` at
+      ``/candidates/{c}/operations/{j}/opId``; a shared target key is an
+      ``INVARIANT_VIOLATED`` at ``/candidates/{c}/operations/{j}`` with top code
+      ``CONFLICTING_OPERATIONS``. RF-02 calls ``operation_target_key``, so the conflict
+      rule and the merge rule share one definition.
+
+    RF-03 (unique ``stopIds`` on an ``UPSERT_TRANSIT_ROUTE``) is enforced by the operation
+    member models before this runs, as in ``check_patch_set``. ``candidate_operations`` is
+    the list of per-candidate operation lists, each operation exposing wire-name keys
+    through mapping access.
+    """
+    issues: list[RefinementIssue] = []
+
+    seen_candidate_ids: set[str] = set()
+    for c, candidate_id in enumerate(candidate_ids):
+        if candidate_id in seen_candidate_ids:
+            issues.append(
+                RefinementIssue(path=("candidates", c, "candidateId"), field_code="DUPLICATE")
+            )
+        else:
+            seen_candidate_ids.add(candidate_id)
+
+    for c, operations in enumerate(candidate_operations):
+        seen_op_ids: set[str] = set()
+        for j, op in enumerate(operations):
+            op_id = op["opId"]
+            if op_id in seen_op_ids:
+                issues.append(
+                    RefinementIssue(
+                        path=("candidates", c, "operations", j, "opId"), field_code="DUPLICATE"
+                    )
+                )
+            else:
+                seen_op_ids.add(op_id)
+
+        seen_targets: set[str] = set()
+        for j, op in enumerate(operations):
+            key = operation_target_key(op)
+            if key in seen_targets:
+                issues.append(
+                    RefinementIssue(
+                        path=("candidates", c, "operations", j),
+                        field_code="INVARIANT_VIOLATED",
+                        top_code="CONFLICTING_OPERATIONS",
+                    )
+                )
+            else:
+                seen_targets.add(key)
+    return issues
+
+
+# --- AI evaluation report (Requirement 15) ---------------------------------
+
+
+def check_evaluation_report(
+    comparable: bool,
+    baseline_run_id: str,
+    comparison_run_ids: Sequence[str],
+    findings: Sequence[tuple[str, str, float, float, float, str, Sequence[str]]],
+    limitations: Sequence[str],
+) -> list[RefinementIssue]:
+    """RF-06 (findings) and RF-13 for ``EvaluationReport`` (13.2-13.4, 15.2-15.4).
+
+    The Python twin of the TS ``EvaluationReportSchema`` ``.superRefine``, in
+    refinement-register order. ``findings`` holds one tuple per finding,
+    ``(metric, candidateRunId, baseline, candidate, delta, unit, evidenceRunIds)``
+    in report order.
+
+    - RF-06 per finding: ``delta`` equals ``candidate - baseline`` within
+      ``DELTA_RELATIVE_TOLERANCE * max(1, |baseline|)`` (``/findings/{k}/delta``),
+      and ``unit`` equals ``METRIC_UNITS[metric]`` (``/findings/{k}/unit``). A
+      finding has no ``deltaPercent``, so only the ``delta`` and ``unit`` parts of
+      RF-06 apply (15.2).
+    - RF-13: ``comparable`` false ⇒ ``findings`` empty (``/findings``); each
+      finding's ``candidateRunId`` is a candidate (``/findings/{k}/candidateRunId``)
+      and its ``evidenceRunIds`` holds the baseline and candidate runs
+      (``/findings/{k}/evidenceRunIds``); at least one ``limitations`` entry starts
+      with ``SYNTHETIC_DEMAND_LIMITATION`` (``/limitations``, 15.4 as amended).
+
+    Each mismatch is one ``INVARIANT_VIOLATED``. Lengths and shapes are the base
+    model's job and run first (R-01).
+    """
+    issues: list[RefinementIssue] = []
+    comparison_run_id_set = set(comparison_run_ids)
+
+    # --- RF-06 (13.2-13.4) per finding -------------------------------------
+    for index, (
+        metric,
+        _candidate_run_id,
+        baseline,
+        candidate,
+        delta_value,
+        unit,
+        _evidence,
+    ) in enumerate(findings):
+        tolerance = DELTA_RELATIVE_TOLERANCE * max(1, abs(baseline))
+        if abs(delta_value - (candidate - baseline)) > tolerance:
+            issues.append(
+                RefinementIssue(path=("findings", index, "delta"), field_code="INVARIANT_VIOLATED")
+            )
+        if unit != METRIC_UNITS.get(metric):
+            issues.append(
+                RefinementIssue(path=("findings", index, "unit"), field_code="INVARIANT_VIOLATED")
+            )
+
+    # --- RF-13 (15.2-15.4) -------------------------------------------------
+    if not comparable and len(findings) > 0:
+        issues.append(RefinementIssue(path=("findings",), field_code="INVARIANT_VIOLATED"))
+
+    for index, (
+        _metric,
+        candidate_run_id,
+        _baseline,
+        _candidate,
+        _delta,
+        _unit,
+        evidence,
+    ) in enumerate(findings):
+        if candidate_run_id not in comparison_run_id_set:
+            issues.append(
+                RefinementIssue(
+                    path=("findings", index, "candidateRunId"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+        evidence_set = set(evidence)
+        if baseline_run_id not in evidence_set or candidate_run_id not in evidence_set:
+            issues.append(
+                RefinementIssue(
+                    path=("findings", index, "evidenceRunIds"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+
+    # The prefix check runs only when every entry is a non-empty string within its
+    # own length bound; an entry that fails its base shape is one base defect, not
+    # a second issue here (R-01).
+    limitations_well_formed = all(
+        isinstance(entry, str) and 1 <= len(entry) <= MAX_TEXT_ITEM_LENGTH for entry in limitations
+    )
+    if limitations_well_formed and not any(
+        entry.startswith(SYNTHETIC_DEMAND_LIMITATION) for entry in limitations
+    ):
+        issues.append(RefinementIssue(path=("limitations",), field_code="INVARIANT_VIOLATED"))
+
+    return issues
+
+
+# --- AI evaluation report list (Requirement 27) ----------------------------
+
+
+def check_evaluation_report_list(request_ids: Sequence[str]) -> list[RefinementIssue]:
+    """RF-35 for ``EvaluationReportList`` (27.6).
+
+    The Python twin of the TS ``EvaluationReportListSchema`` ``.superRefine``: the
+    ``items[].requestId`` values are unique across the page. ``request_ids`` is the list of
+    each item's ``requestId`` in order; a repeat is a ``DUPLICATE`` at
+    ``/items/{k}/requestId`` of the second occurrence.
+    """
+    issues: list[RefinementIssue] = []
+    seen: set[str] = set()
+    for index, request_id in enumerate(request_ids):
+        if request_id in seen:
+            issues.append(
+                RefinementIssue(path=("items", index, "requestId"), field_code="DUPLICATE")
+            )
+        else:
+            seen.add(request_id)
+    return issues
+
+
+# --- Project deletion record (Requirement 26) ------------------------------
+
+
+def check_project_deletion_record(
+    status: str,
+    started_at: str,
+    finished_at: str | None,
+    has_deleted_object_count: bool,
+    has_deleted_item_count: bool,
+    expires_at: int | None,
+    failure_code: str | None,
+    failure_retryable: bool | None,
+) -> list[RefinementIssue]:
+    """RF-33, RF-34 and RF-15 for ``ProjectDeletionRecord`` (26.5, 26.7-26.11).
+
+    The Python twin of the TS ``ProjectDeletionRecordSchema`` ``.superRefine``. Each check
+    emits at most one issue, so a record that breaks several rules reports one issue per
+    broken rule and the reported path set does not depend on check order (DC-20).
+
+    RF-33 (26.7, 26.8, 26.9), three independent checks:
+
+    - (a) ``finishedAt`` absent when ``DELETING``, present when ``DELETED`` or ``FAILED``
+      (``/finishedAt``; ``INVARIANT_VIOLATED`` when present under ``DELETING``, ``REQUIRED``
+      when absent under a finished status);
+    - (b) walking ``deletedObjectCount``, ``deletedItemCount``, ``expiresAt`` in that order,
+      when ``DELETED`` the first absent field fails with ``REQUIRED``, otherwise the first
+      present field fails with ``INVARIANT_VIOLATED`` (that field's path);
+    - (c) ``failure`` present exactly when ``FAILED`` (``/failure``; ``REQUIRED`` when
+      absent under ``FAILED``, ``INVARIANT_VIOLATED`` when present otherwise).
+
+    RF-34 (26.10, 26.11), in epoch milliseconds, not string comparison:
+
+    - (a) when ``finishedAt`` is present, its epoch milliseconds are at or after
+      ``startedAt``'s; equal times pass (``/finishedAt``, ``INVARIANT_VIOLATED``);
+    - (b) for a ``DELETED`` record with ``finishedAt`` and ``expiresAt`` present,
+      ``expiresAt`` equals ``project_deletion_expires_at(finishedAt)`` (``/expiresAt``,
+      ``INVARIANT_VIOLATED``). Both sides use the same integer arithmetic.
+
+    RF-15 (26.5): when a ``failure`` is present, ``failure.retryable`` equals
+    ``ERROR_CODE_TABLE[code].retryable`` (``/failure/retryable``).
+
+    ``finished_at`` is ``None`` when the record omits it; ``expires_at``, ``failure_code``
+    and ``failure_retryable`` are ``None`` when their field is absent. ``started_at`` and
+    ``finished_at`` already matched the UtcTimestamp pattern through the base model, so the
+    internal unchecked time helpers are used (R-01).
+    """
+    issues: list[RefinementIssue] = []
+    is_deleting = status == "DELETING"
+    is_deleted = status == "DELETED"
+    is_failed = status == "FAILED"
+
+    # (a) RF-33 finishedAt coupling.
+    has_finished_at = finished_at is not None
+    if is_deleting:
+        if has_finished_at:
+            issues.append(RefinementIssue(path=("finishedAt",), field_code="INVARIANT_VIOLATED"))
+    elif not has_finished_at:
+        issues.append(RefinementIssue(path=("finishedAt",), field_code="REQUIRED"))
+
+    # (b) RF-33 counts/expiry coupling: first failing field only.
+    count_fields = (
+        ("deletedObjectCount", has_deleted_object_count),
+        ("deletedItemCount", has_deleted_item_count),
+        ("expiresAt", expires_at is not None),
+    )
+    for field, present in count_fields:
+        if is_deleted and not present:
+            issues.append(RefinementIssue(path=(field,), field_code="REQUIRED"))
+            break
+        if not is_deleted and present:
+            issues.append(RefinementIssue(path=(field,), field_code="INVARIANT_VIOLATED"))
+            break
+
+    # (c) RF-33 failure coupling.
+    has_failure = failure_code is not None
+    if is_failed != has_failure:
+        field_code = "REQUIRED" if is_failed else "INVARIANT_VIOLATED"
+        issues.append(RefinementIssue(path=("failure",), field_code=field_code))
+
+    # RF-34 time arithmetic.
+    if finished_at is not None:
+        finished_millis = _epoch_millis_of_valid_timestamp(finished_at)
+        started_millis = _epoch_millis_of_valid_timestamp(started_at)
+        if finished_millis < started_millis:
+            issues.append(RefinementIssue(path=("finishedAt",), field_code="INVARIANT_VIOLATED"))
+        if is_deleted and expires_at is not None:
+            if expires_at != _expires_at_of_valid_timestamp(finished_at):
+                issues.append(RefinementIssue(path=("expiresAt",), field_code="INVARIANT_VIOLATED"))
+
+    # RF-15 failure.retryable against the error code table.
+    if failure_code is not None and failure_retryable is not None:
+        issues.extend(
+            check_retryable(failure_code, failure_retryable, path=("failure", "retryable"))
+        )
+    return issues

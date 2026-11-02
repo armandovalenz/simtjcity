@@ -1,0 +1,8 @@
+{
+  "schemaVersion": "1.0.0",
+  "baseNetworkRevisionId": "net-zonario01",
+  "operations": [
+    { "opId": "op-reverse1", "type": "REVERSE_DIRECTION", "edgeId": "e-paseo-1" },
+    { "opId": "op-bad", "type": "SET_SPEED_LIMIT", "edgeId": "e-sanchez-2" }
+  ]
+}

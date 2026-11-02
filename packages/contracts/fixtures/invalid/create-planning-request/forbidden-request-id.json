@@ -1,0 +1,8 @@
+{
+  "scenarioId": "scn-zonario01",
+  "areaId": "area-zonario",
+  "sourceScenarioVersionId": "v000001",
+  "goal": "reduce_travel_time",
+  "locale": "es-MX",
+  "requestId": "11111111-2222-3333-4444-555555555555"
+}

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "1.0.0",
+  "baseNetworkRevisionId": "net-zonario01",
+  "operations": [
+    { "opId": "op-first", "type": "REVERSE_DIRECTION", "edgeId": "e-paseo-1" },
+    {
+      "opId": "op-second",
+      "type": "SET_EDGE_DIRECTION",
+      "edgeId": "e-paseo-1",
+      "direction": "TWO_WAY"
+    }
+  ]
+}

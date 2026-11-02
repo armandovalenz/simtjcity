@@ -27,6 +27,7 @@ MAX_FRAMES_PER_TRAJECTORY_CHUNK = 200000
 MAX_TRAJECTORY_KEYS = 9999
 MAX_TRAJECTORY_CHUNK_INDEX = 9999
 MAX_METADATA_ITEM_BYTES = 32768
+MAX_DATA_LABELS = 2
 MAX_ZONES = 40
 MAX_EDGES_PER_ZONE = 2000
 MAX_TRAFFIC_INPUTS = 200
@@ -72,8 +73,10 @@ MAX_INDEX_TRANSIT_ROUTES = 1000
 MAX_VEHICLES_PER_TRAJECTORY_CHUNK = 20000
 MAX_SIM_TIME_SECONDS = 86400
 MAX_SPEED_MPS = 100
+MAX_HEADING_DEGREES = 360
 MAX_SAMPLE_INTERVAL_SECONDS = 60
 MAX_EVENT_SEQUENCE = 9007199254740991
+MAX_PROGRESS_PERCENT = 100
 MAX_TRIP_COUNT = 10000000
 MAX_ARTIFACT_BYTES = 5497558138880
 MAX_METRIC_VALUE = 1000000000000
@@ -537,6 +540,90 @@ AUTHZ_REASON_ERROR_CODE = MappingProxyType(
         "NOT_RUN_CREATOR": "FORBIDDEN",
         "NOT_A_MEMBER": "NOT_FOUND",
     }
+)
+D02_METRICS = (
+    "meanTravelTimeSeconds",
+    "meanWaitingTimeSeconds",
+    "totalDelaySeconds",
+    "throughputVehicles",
+    "meanStopCount",
+)
+METRIC_UNITS = MappingProxyType(
+    {
+        "meanTravelTimeSeconds": "seconds",
+        "meanWaitingTimeSeconds": "seconds",
+        "totalDelaySeconds": "seconds",
+        "throughputVehicles": "vehicles",
+        "meanStopCount": "stops",
+    }
+)
+COMPARABILITY_FIELDS = (
+    "networkRevisionId",
+    "demandRevisionId",
+    "seed",
+    "durationSeconds",
+    "sumoVersion",
+)
+COMPARISON_KINDS = ("STREET_CHANGE", "DEMAND")
+BETTER_DIRECTION = MappingProxyType(
+    {
+        "meanTravelTimeSeconds": "LOWER",
+        "meanWaitingTimeSeconds": "LOWER",
+        "totalDelaySeconds": "LOWER",
+        "throughputVehicles": "HIGHER",
+        "meanStopCount": "LOWER",
+    }
+)
+DELTA_OUTCOMES = ("IMPROVED", "REGRESSED", "UNCHANGED")
+DISCLOSURE_CODES = ("SAME_SCENARIO_VERSION", "UNROUTABLE_TRIPS_DIFFER")
+PLANNING_GOALS = (
+    "reduce_travel_time",
+    "reduce_waiting_time",
+    "reduce_total_delay",
+    "increase_throughput",
+    "reduce_stops",
+)
+PLANNING_LOCALES = ("es-MX", "en-US")
+PROJECT_DELETION_STATUSES = ("DELETING", "DELETED", "FAILED")
+RUN_STATUSES = (
+    "CREATED",
+    "VALIDATING",
+    "QUEUED",
+    "PREPARING",
+    "RUNNING",
+    "FINALIZING",
+    "SUCCEEDED",
+    "FAILED",
+    "CANCELLED",
+)
+RUN_TRANSITIONS = (
+    ("CREATED", "VALIDATING"),
+    ("VALIDATING", "QUEUED"),
+    ("QUEUED", "PREPARING"),
+    ("PREPARING", "RUNNING"),
+    ("RUNNING", "FINALIZING"),
+    ("FINALIZING", "SUCCEEDED"),
+    ("CREATED", "FAILED"),
+    ("VALIDATING", "FAILED"),
+    ("QUEUED", "FAILED"),
+    ("PREPARING", "FAILED"),
+    ("RUNNING", "FAILED"),
+    ("FINALIZING", "FAILED"),
+    ("CREATED", "CANCELLED"),
+    ("VALIDATING", "CANCELLED"),
+    ("QUEUED", "CANCELLED"),
+    ("PREPARING", "CANCELLED"),
+    ("RUNNING", "CANCELLED"),
+    ("FINALIZING", "CANCELLED"),
+)
+FAILURE_CATEGORIES = (
+    "VALIDATION_FAILED",
+    "INPUT_MISSING",
+    "SUMO_ERROR",
+    "TIMEOUT",
+    "MANIFEST_INVALID",
+    "INFRASTRUCTURE_ERROR",
+    "CANCELLED",
 )
 VEHICLE_CLASSES = (
     "passenger",

@@ -1,0 +1,1 @@
+{ "code": "VALIDATION_ERROR", "paths": ["/endSimTimeSeconds"], "fieldCodes": { "/endSimTimeSeconds": "INVARIANT_VIOLATED" }, "criteria": ["12.3"], "refinements": ["RF-10"] }

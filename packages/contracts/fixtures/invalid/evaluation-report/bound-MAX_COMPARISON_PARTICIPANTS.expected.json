@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/findings/0/evidenceRunIds"
+  ],
+  "fieldCodes": {
+    "/findings/0/evidenceRunIds": "TOO_MANY_ITEMS"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

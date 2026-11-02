@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "1.0.0",
+  "baseNetworkRevisionId": "net-osm001",
+  "operations": [
+    {
+      "opId": "op-1",
+      "type": "REVERSE_DIRECTION",
+      "edgeId": "edge-105"
+    },
+    {
+      "opId": "op-2",
+      "type": "SET_SIGNAL_PHASE",
+      "junctionId": "j-12",
+      "phaseId": "p2",
+      "durationSeconds": 35
+    },
+    {
+      "opId": "op-3",
+      "type": "UPSERT_TRANSIT_ROUTE",
+      "routeId": "bus-01",
+      "name": "Ruta 1",
+      "mode": "BUS",
+      "stopIds": ["stop-a", "stop-b"],
+      "headwayMinutes": 12
+    }
+  ]
+}

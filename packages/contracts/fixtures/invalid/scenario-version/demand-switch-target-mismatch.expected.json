@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/demandSwitch/toDemandRevisionId"],
+  "fieldCodes": {
+    "/demandSwitch/toDemandRevisionId": "INVARIANT_VIOLATED"
+  },
+  "criteria": ["24.32"],
+  "refinements": ["RF-24"]
+}

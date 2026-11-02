@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/resultS3Key"],
+  "fieldCodes": {
+    "/resultS3Key": "UNDECLARED_PROPERTY"
+  },
+  "criteria": ["27.3"],
+  "refinements": []
+}

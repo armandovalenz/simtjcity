@@ -1,0 +1,1 @@
+{ "code": "VALIDATION_ERROR", "paths": ["/maxSpeed"], "fieldCodes": { "/maxSpeed": "UNDECLARED_PROPERTY" }, "criteria": ["10.11"], "refinements": [] }

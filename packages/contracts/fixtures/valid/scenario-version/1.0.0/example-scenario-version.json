@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0.0",
+  "versionId": "v000002",
+  "scenarioId": "scn-001",
+  "projectId": "prj-demo",
+  "parentVersionId": "v000001",
+  "networkRevisionId": "net-osm001",
+  "demandRevisionId": "demand-001",
+  "interventionsS3Key": "projects/prj-demo/scenarios/scn-001/versions/v000002/interventions.json",
+  "interventionsChecksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "operationCount": 3,
+  "createdBy": { "kind": "USER", "userId": "11111111-2222-3333-4444-555555555555" },
+  "createdAt": "2026-10-30T20:00:00Z",
+  "status": "READY"
+}

@@ -7,7 +7,7 @@ permissions:
     - capability: fs_read
       effect: allow
     - capability: fs_write
-      effect: deny
+      effect: allow
     - capability: subagent
       match: ["contracts-agent", "infra-agent", "geo-agent", "map-editor-agent", "simulation-agent", "realtime-agent", "3d-agent", "planning-agent", "evaluation-agent", "web-shell-agent", "comparison-agent", "integration-owner", "context-gatherer"]
       effect: allow

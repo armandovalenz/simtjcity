@@ -318,6 +318,32 @@ _ERROR_TYPE_CODES: Final[Mapping[str, str]] = {
 _UNION_TAG_TYPES: Final = frozenset({"union_tag_invalid", "union_tag_not_found"})
 _ABSENT: Final = object()
 
+# Bare scalar "wrong type" errors a non-matching union branch raises. In a smart
+# union over, say, ``str | int``, an input string makes the ``int`` branch raise
+# ``int_type`` at the same location as the string branch's own (more specific)
+# error. Zod's union reports only the matched branch's error, so these bare
+# type-mismatch errors are dropped when another issue is present at the same path
+# (see ``to_contract_issues``). A lone type mismatch (no union, no sibling) is a
+# genuine INVALID_TYPE and is kept. ``string_unicode`` is deliberately excluded:
+# a non-well-formed string is a single INVALID_TYPE by DC-24 even when a length
+# issue would otherwise coexist, so it must never be collapsed away.
+_BRANCH_TYPE_MISMATCH_TYPES: Final = frozenset(
+    {
+        "string_type",
+        "int_type",
+        "int_parsing",
+        "int_from_float",
+        "float_type",
+        "float_parsing",
+        "bool_type",
+        "bool_parsing",
+        "none_required",
+        "list_type",
+        "dict_type",
+        "model_type",
+    }
+)
+
 
 @dataclass(frozen=True, slots=True)
 class _MappedIssue:
@@ -327,6 +353,9 @@ class _MappedIssue:
     top_code: str | None = None
     unsupported_version: bool = False
     suppressed: bool = False
+    # A bare union-branch type mismatch (``int_type`` from the ``int`` branch of a
+    # ``str | int`` union). Dropped when a sibling issue exists at the same path.
+    branch_type_mismatch: bool = False
 
 
 def _normalize_loc(loc: Sequence[str | int], data: Any, error_type: str) -> tuple[str | int, ...]:
@@ -448,6 +477,33 @@ def _map_errors(error: Mapping[str, Any], data: Any) -> list[_MappedIssue]:
     return [_map_error(error, data)]
 
 
+def _strip_leading_union_tag(loc: tuple[str | int, ...], data: Any) -> tuple[str | int, ...]:
+    """Drops leading ``loc`` segments absent from the input, keeping the final segment.
+
+    For a ``RootModel`` over a discriminated union, Pydantic prefixes a member's refinement
+    ``loc`` with the discriminator tag value, which is not a key of the input document. This
+    removes such leading tags (and only leading tags) so the refinement path matches the TS
+    discriminated union, which reports the member path without a prefix. A trailing segment
+    that is absent from the input — a coupling reporting at a missing field — is preserved,
+    and a single-segment ``loc`` is never stripped.
+    """
+    if len(loc) <= 1:
+        return loc
+    index = 0
+    while index < len(loc) - 1:
+        segment = loc[index]
+        # A phantom discriminator tag is a leading segment that is not a key or index of
+        # the root input; descend no further, since the tag does not correspond to a step
+        # into the document.
+        present = (
+            isinstance(segment, int) and isinstance(data, list | tuple) and 0 <= segment < len(data)
+        ) or (isinstance(data, Mapping) and segment in data)
+        if present:
+            break
+        index += 1
+    return loc[index:]
+
+
 def _map_error(error: Mapping[str, Any], data: Any) -> _MappedIssue:
     error_type: str = error["type"]
     ctx: Mapping[str, Any] | None = error.get("ctx")
@@ -456,15 +512,19 @@ def _map_error(error: Mapping[str, Any], data: Any) -> _MappedIssue:
 
     if error_type == REFINEMENT_ERROR_TYPE:
         # A refinement issue carries the exact contract path chosen by the RF-nn function
-        # (``models.py``), not a native Pydantic ``loc``. It never holds a union member tag,
-        # and it may name a field absent from the input (a coupling such as RF-22 reports at
-        # ``/demandRevisionId`` or ``/failure`` precisely when that field is missing). So the
-        # raw ``loc`` is kept verbatim; ``_normalize_loc`` would wrongly drop an absent
-        # segment and collapse the pointer to the document root.
+        # (``models.py``), not a native Pydantic ``loc``. It may name a field absent from the
+        # input (a coupling such as RF-22 reports at ``/demandRevisionId`` or ``/failure``
+        # precisely when that field is missing), so a trailing absent segment is kept. The one
+        # exception is a Contract that is a ``RootModel`` over a discriminated union
+        # (``RunEvent``): Pydantic prefixes the member's refinement ``loc`` with the
+        # discriminator tag value (``('run.stage', 'toStatus')``). That leading tag is not a
+        # key of the input, so ``_strip_leading_union_tag`` drops only leading segments absent
+        # from the input while preserving the final segment, matching the TS discriminated
+        # union, which reports the member path without a prefix.
         field_code = (ctx or {}).get("field_code")
         top_code = (ctx or {}).get("top_code")
         return _MappedIssue(
-            path=tuple(error["loc"]),
+            path=_strip_leading_union_tag(tuple(error["loc"]), data),
             code=field_code if field_code in _FIELD_ERROR_ENTRY_CODE_SET else "INVARIANT_VIOLATED",
             input=None,
             top_code=top_code if top_code in _ERROR_CODE_SET else None,
@@ -500,7 +560,13 @@ def _map_error(error: Mapping[str, Any], data: Any) -> _MappedIssue:
         and isinstance(value, str)
         and _SEMVER_PATTERN.fullmatch(value) is not None
     )
-    return _MappedIssue(path=path, code=code, input=value, unsupported_version=unsupported)
+    return _MappedIssue(
+        path=path,
+        code=code,
+        input=value,
+        unsupported_version=unsupported,
+        branch_type_mismatch=error_type in _BRANCH_TYPE_MISMATCH_TYPES,
+    )
 
 
 def _rule_matches(
@@ -559,6 +625,17 @@ def to_contract_issues(
         )
 
     mapped = [m for m in mapped if not m.suppressed]
+
+    # Drop a bare union-branch type mismatch (``int_type`` from the ``int`` branch of a
+    # ``str | int`` union) at any path that also carries another issue, so the result
+    # matches Zod, which reports only the matched branch's error. A branch type mismatch
+    # with no sibling at its path is a genuine INVALID_TYPE and is kept.
+    paths_with_other = {to_json_pointer(m.path) for m in mapped if not m.branch_type_mismatch}
+    mapped = [
+        m
+        for m in mapped
+        if not (m.branch_type_mismatch and to_json_pointer(m.path) in paths_with_other)
+    ]
 
     entries: list[tuple[str, str, str | None]] = []
     for issue in mapped:

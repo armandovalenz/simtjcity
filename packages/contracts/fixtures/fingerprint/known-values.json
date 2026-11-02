@@ -1,0 +1,44 @@
+{
+  "description": "Fixed run fingerprint inputs with their expected sha256:<64 hex> values (Requirement 21.2, 21.5). Read identically by the TS and Python unit tests and recomputed by both computeRunFingerprint / compute_run_fingerprint, so a change to the field set, the JCS serialization or the digest fails a test. Inputs are strings and integers only, so JCS number formatting is exercised only on integers; seed and durationSeconds cover the bound extremes (0 / 2147483647 and 60 / 7200).",
+  "cases": [
+    {
+      "inputs": {
+        "networkRevisionId": "net-zona-rio-01",
+        "scenarioVersionId": "v000001",
+        "interventionsChecksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "demandRevisionId": "demand-base-01",
+        "sumoVersion": "1.20.0",
+        "seed": 0,
+        "durationSeconds": 60,
+        "sumoConfigChecksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+      },
+      "expected": "sha256:01d7914ff659c9d23ee8e3aaee0a3390c0c7d9f89045b1491589f1f61b114923"
+    },
+    {
+      "inputs": {
+        "networkRevisionId": "net-zona-rio-02",
+        "scenarioVersionId": "v000042",
+        "interventionsChecksum": "sha256:abababababababababababababababababababababababababababababababab",
+        "demandRevisionId": "demand-peak-am",
+        "sumoVersion": "1.20.0+build7",
+        "seed": 2147483647,
+        "durationSeconds": 7200,
+        "sumoConfigChecksum": "sha256:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+      },
+      "expected": "sha256:bf7f57b84aed2fcd17f4d8f70ebe12a4977609252187649498862162b3204962"
+    },
+    {
+      "inputs": {
+        "networkRevisionId": "net-abc",
+        "scenarioVersionId": "v123456",
+        "interventionsChecksum": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "demandRevisionId": "demand-xyz",
+        "sumoVersion": "2.0.0",
+        "seed": 12345,
+        "durationSeconds": 3600,
+        "sumoConfigChecksum": "sha256:f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0"
+      },
+      "expected": "sha256:ee13be6794ec22277f0bda804b6ac45bf6e64f27f77b64b81b0014327f876b5c"
+    }
+  ]
+}

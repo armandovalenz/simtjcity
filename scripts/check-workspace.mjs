@@ -355,9 +355,18 @@ function checkTsconfigs(ts, root, dirs, allFiles) {
 
 // ---------- WS-PBT ----------
 
+// `numRuns` is never a domain field name, so it is flagged wherever it appears
+// as an object key. `seed` is a legitimate Contract field (the run fingerprint
+// seed of Requirement 21.1, provenance entries, `SINGLE_SEED` limitations), so a
+// bare `seed:` in a data literal must NOT be flagged; only a fast-check run-count
+// override is. A real fast-check override reaches a run through
+// `fc.assert`/`fc.check`/`fc.sample`/`fc.statistics`/`fc.configureGlobal`, so the
+// `seed` pattern requires one of those calls on the same source line.
 const TS_OVERRIDES = [
-  /\b(numRuns|seed)\s*:/g, // { numRuns: 5 } / { seed: 1 }
-  /[{,]\s*(numRuns|seed)\s*(?=[,}])/g, // shorthand { numRuns }
+  /\bnumRuns\s*:/g, // { numRuns: 5 } — never a domain field
+  /[{,]\s*numRuns\s*(?=[,}])/g, // shorthand { numRuns }
+  // `seed` only when the line calls a fast-check runner/config that accepts it.
+  /\bfc\.(?:assert|check|sample|statistics|configureGlobal)\b[^\n]*?\bseed\s*:/g,
 ];
 const PY_OVERRIDES = [
   /@settings\b/g,
@@ -369,26 +378,91 @@ function lineOf(text, index) {
   return text.slice(0, index).split('\n').length;
 }
 
+/**
+ * Blanks comments and string/template/docstring literals to spaces (newlines
+ * kept, so line numbers are preserved), so the WS-PBT scan never matches an
+ * override word that is only mentioned in prose — e.g. a docstring that says
+ * a docstring that says it pins no seed, or a seed mentioned in a comment. Only
+ * real code is scanned. A deliberately simple state machine over line comments,
+ * block comments, single/double/template strings and triple-quoted Python
+ * strings; it does not need to parse, only to erase non-code spans.
+ */
+function blankCommentsAndStrings(text, isPy) {
+  const out = text.split('');
+  const n = text.length;
+  let i = 0;
+  const blank = (from, to) => {
+    for (let k = from; k < to && k < n; k += 1) {
+      if (out[k] !== '\n') out[k] = ' ';
+    }
+  };
+  while (i < n) {
+    const c = text[i];
+    const c2 = text[i + 1];
+    // Line comment: `//` (TS) or `#` (Py).
+    if ((!isPy && c === '/' && c2 === '/') || (isPy && c === '#')) {
+      let j = i;
+      while (j < n && text[j] !== '\n') j += 1;
+      blank(i, j);
+      i = j;
+      continue;
+    }
+    // Block comment: `/* ... */` (TS only).
+    if (!isPy && c === '/' && c2 === '*') {
+      let j = i + 2;
+      while (j < n && !(text[j] === '*' && text[j + 1] === '/')) j += 1;
+      blank(i, Math.min(j + 2, n));
+      i = j + 2;
+      continue;
+    }
+    // Triple-quoted string / docstring (Py): `"""` or `'''`.
+    if (isPy && (c === '"' || c === "'") && text[i + 1] === c && text[i + 2] === c) {
+      const q = c + c + c;
+      let j = i + 3;
+      while (j < n && text.slice(j, j + 3) !== q) j += 1;
+      blank(i, Math.min(j + 3, n));
+      i = j + 3;
+      continue;
+    }
+    // Single/double/template string literal.
+    if (c === '"' || c === "'" || (!isPy && c === '`')) {
+      let j = i + 1;
+      while (j < n && text[j] !== c) {
+        if (text[j] === '\\') j += 1; // skip escaped char
+        j += 1;
+      }
+      blank(i, Math.min(j + 1, n));
+      i = j + 1;
+      continue;
+    }
+    i += 1;
+  }
+  return out.join('');
+}
+
 function checkPbt(root, allFiles) {
   for (const file of allFiles) {
     const name = file.split(sep).at(-1) ?? '';
     const isTs = /\.test\.tsx?$/.test(name);
     const isPy = /^test_.*\.py$/.test(name);
     if (!isTs && !isPy) continue;
-    const text = readFileSync(file, 'utf8');
+    const raw = readFileSync(file, 'utf8');
+    // Scan code only: prose in comments and string/docstring literals cannot
+    // trip the override patterns (WS-PBT is about test code, not documentation).
+    const text = blankCommentsAndStrings(raw, isPy);
     const path = rel(root, file);
     const seen = new Set();
     for (const pattern of isTs ? TS_OVERRIDES : PY_OVERRIDES) {
       for (const match of text.matchAll(pattern)) {
-        const specifier = (match[1] ?? match[0]).trim();
+        const label = match[0].includes('numRuns') ? 'numRuns' : match[0].includes('seed') ? 'seed' : match[0].trim();
         const line = lineOf(text, match.index);
-        const key = `${String(line)}:${specifier}`;
+        const key = `${String(line)}:${label}`;
         if (seen.has(key)) continue;
         seen.add(key);
         fail(
           'WS-PBT',
           `${path}:${String(line)}`,
-          `property run-count/seed override '${specifier}' is not allowed`,
+          `property run-count/seed override '${label}' is not allowed`,
           '7.10',
         );
       }

@@ -1,0 +1,1 @@
+{ "code": "VALIDATION_ERROR", "paths": ["/trajectoryKeys/1"], "fieldCodes": { "/trajectoryKeys/1": "DUPLICATE" }, "criteria": ["10.8"], "refinements": ["RF-08"] }

@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/patchSet/operations/2/name"
+  ],
+  "fieldCodes": {
+    "/patchSet/operations/2/name": "TOO_LONG"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

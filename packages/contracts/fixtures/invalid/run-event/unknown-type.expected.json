@@ -1,0 +1,1 @@
+{ "code": "VALIDATION_ERROR", "paths": ["/type"], "fieldCodes": { "/type": "INVALID_ENUM" }, "criteria": ["11.1"], "refinements": [] }

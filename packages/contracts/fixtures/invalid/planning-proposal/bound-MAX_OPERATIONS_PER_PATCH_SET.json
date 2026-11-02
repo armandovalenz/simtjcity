@@ -1,0 +1,1037 @@
+{
+  "schemaVersion": "1.0.1",
+  "proposalId": "prop-001",
+  "projectId": "prj-001",
+  "sourceScenarioVersionId": "v000001",
+  "baseNetworkRevisionId": "net-001",
+  "goal": "reduce_travel_time",
+  "candidates": [
+    {
+      "candidateId": "cand-001",
+      "operations": [
+        {
+          "opId": "op-001",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "e1"
+        },
+        {
+          "opId": "op-002",
+          "type": "SET_SIGNAL_PHASE",
+          "junctionId": "j1",
+          "phaseId": "p1",
+          "durationSeconds": 30
+        },
+        {
+          "opId": "op-003",
+          "type": "UPSERT_TRANSIT_ROUTE",
+          "routeId": "r1",
+          "name": "Route 1",
+          "mode": "BUS",
+          "stopIds": [
+            "s1",
+            "s2"
+          ],
+          "headwayMinutes": 10
+        },
+        {
+          "opId": "op-g3",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg3"
+        },
+        {
+          "opId": "op-g4",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg4"
+        },
+        {
+          "opId": "op-g5",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg5"
+        },
+        {
+          "opId": "op-g6",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg6"
+        },
+        {
+          "opId": "op-g7",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg7"
+        },
+        {
+          "opId": "op-g8",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg8"
+        },
+        {
+          "opId": "op-g9",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg9"
+        },
+        {
+          "opId": "op-g10",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg10"
+        },
+        {
+          "opId": "op-g11",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg11"
+        },
+        {
+          "opId": "op-g12",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg12"
+        },
+        {
+          "opId": "op-g13",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg13"
+        },
+        {
+          "opId": "op-g14",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg14"
+        },
+        {
+          "opId": "op-g15",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg15"
+        },
+        {
+          "opId": "op-g16",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg16"
+        },
+        {
+          "opId": "op-g17",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg17"
+        },
+        {
+          "opId": "op-g18",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg18"
+        },
+        {
+          "opId": "op-g19",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg19"
+        },
+        {
+          "opId": "op-g20",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg20"
+        },
+        {
+          "opId": "op-g21",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg21"
+        },
+        {
+          "opId": "op-g22",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg22"
+        },
+        {
+          "opId": "op-g23",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg23"
+        },
+        {
+          "opId": "op-g24",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg24"
+        },
+        {
+          "opId": "op-g25",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg25"
+        },
+        {
+          "opId": "op-g26",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg26"
+        },
+        {
+          "opId": "op-g27",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg27"
+        },
+        {
+          "opId": "op-g28",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg28"
+        },
+        {
+          "opId": "op-g29",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg29"
+        },
+        {
+          "opId": "op-g30",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg30"
+        },
+        {
+          "opId": "op-g31",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg31"
+        },
+        {
+          "opId": "op-g32",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg32"
+        },
+        {
+          "opId": "op-g33",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg33"
+        },
+        {
+          "opId": "op-g34",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg34"
+        },
+        {
+          "opId": "op-g35",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg35"
+        },
+        {
+          "opId": "op-g36",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg36"
+        },
+        {
+          "opId": "op-g37",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg37"
+        },
+        {
+          "opId": "op-g38",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg38"
+        },
+        {
+          "opId": "op-g39",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg39"
+        },
+        {
+          "opId": "op-g40",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg40"
+        },
+        {
+          "opId": "op-g41",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg41"
+        },
+        {
+          "opId": "op-g42",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg42"
+        },
+        {
+          "opId": "op-g43",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg43"
+        },
+        {
+          "opId": "op-g44",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg44"
+        },
+        {
+          "opId": "op-g45",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg45"
+        },
+        {
+          "opId": "op-g46",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg46"
+        },
+        {
+          "opId": "op-g47",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg47"
+        },
+        {
+          "opId": "op-g48",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg48"
+        },
+        {
+          "opId": "op-g49",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg49"
+        },
+        {
+          "opId": "op-g50",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg50"
+        },
+        {
+          "opId": "op-g51",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg51"
+        },
+        {
+          "opId": "op-g52",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg52"
+        },
+        {
+          "opId": "op-g53",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg53"
+        },
+        {
+          "opId": "op-g54",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg54"
+        },
+        {
+          "opId": "op-g55",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg55"
+        },
+        {
+          "opId": "op-g56",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg56"
+        },
+        {
+          "opId": "op-g57",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg57"
+        },
+        {
+          "opId": "op-g58",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg58"
+        },
+        {
+          "opId": "op-g59",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg59"
+        },
+        {
+          "opId": "op-g60",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg60"
+        },
+        {
+          "opId": "op-g61",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg61"
+        },
+        {
+          "opId": "op-g62",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg62"
+        },
+        {
+          "opId": "op-g63",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg63"
+        },
+        {
+          "opId": "op-g64",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg64"
+        },
+        {
+          "opId": "op-g65",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg65"
+        },
+        {
+          "opId": "op-g66",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg66"
+        },
+        {
+          "opId": "op-g67",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg67"
+        },
+        {
+          "opId": "op-g68",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg68"
+        },
+        {
+          "opId": "op-g69",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg69"
+        },
+        {
+          "opId": "op-g70",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg70"
+        },
+        {
+          "opId": "op-g71",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg71"
+        },
+        {
+          "opId": "op-g72",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg72"
+        },
+        {
+          "opId": "op-g73",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg73"
+        },
+        {
+          "opId": "op-g74",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg74"
+        },
+        {
+          "opId": "op-g75",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg75"
+        },
+        {
+          "opId": "op-g76",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg76"
+        },
+        {
+          "opId": "op-g77",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg77"
+        },
+        {
+          "opId": "op-g78",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg78"
+        },
+        {
+          "opId": "op-g79",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg79"
+        },
+        {
+          "opId": "op-g80",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg80"
+        },
+        {
+          "opId": "op-g81",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg81"
+        },
+        {
+          "opId": "op-g82",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg82"
+        },
+        {
+          "opId": "op-g83",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg83"
+        },
+        {
+          "opId": "op-g84",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg84"
+        },
+        {
+          "opId": "op-g85",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg85"
+        },
+        {
+          "opId": "op-g86",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg86"
+        },
+        {
+          "opId": "op-g87",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg87"
+        },
+        {
+          "opId": "op-g88",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg88"
+        },
+        {
+          "opId": "op-g89",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg89"
+        },
+        {
+          "opId": "op-g90",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg90"
+        },
+        {
+          "opId": "op-g91",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg91"
+        },
+        {
+          "opId": "op-g92",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg92"
+        },
+        {
+          "opId": "op-g93",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg93"
+        },
+        {
+          "opId": "op-g94",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg94"
+        },
+        {
+          "opId": "op-g95",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg95"
+        },
+        {
+          "opId": "op-g96",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg96"
+        },
+        {
+          "opId": "op-g97",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg97"
+        },
+        {
+          "opId": "op-g98",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg98"
+        },
+        {
+          "opId": "op-g99",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg99"
+        },
+        {
+          "opId": "op-g100",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg100"
+        },
+        {
+          "opId": "op-g101",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg101"
+        },
+        {
+          "opId": "op-g102",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg102"
+        },
+        {
+          "opId": "op-g103",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg103"
+        },
+        {
+          "opId": "op-g104",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg104"
+        },
+        {
+          "opId": "op-g105",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg105"
+        },
+        {
+          "opId": "op-g106",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg106"
+        },
+        {
+          "opId": "op-g107",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg107"
+        },
+        {
+          "opId": "op-g108",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg108"
+        },
+        {
+          "opId": "op-g109",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg109"
+        },
+        {
+          "opId": "op-g110",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg110"
+        },
+        {
+          "opId": "op-g111",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg111"
+        },
+        {
+          "opId": "op-g112",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg112"
+        },
+        {
+          "opId": "op-g113",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg113"
+        },
+        {
+          "opId": "op-g114",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg114"
+        },
+        {
+          "opId": "op-g115",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg115"
+        },
+        {
+          "opId": "op-g116",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg116"
+        },
+        {
+          "opId": "op-g117",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg117"
+        },
+        {
+          "opId": "op-g118",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg118"
+        },
+        {
+          "opId": "op-g119",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg119"
+        },
+        {
+          "opId": "op-g120",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg120"
+        },
+        {
+          "opId": "op-g121",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg121"
+        },
+        {
+          "opId": "op-g122",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg122"
+        },
+        {
+          "opId": "op-g123",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg123"
+        },
+        {
+          "opId": "op-g124",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg124"
+        },
+        {
+          "opId": "op-g125",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg125"
+        },
+        {
+          "opId": "op-g126",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg126"
+        },
+        {
+          "opId": "op-g127",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg127"
+        },
+        {
+          "opId": "op-g128",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg128"
+        },
+        {
+          "opId": "op-g129",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg129"
+        },
+        {
+          "opId": "op-g130",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg130"
+        },
+        {
+          "opId": "op-g131",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg131"
+        },
+        {
+          "opId": "op-g132",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg132"
+        },
+        {
+          "opId": "op-g133",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg133"
+        },
+        {
+          "opId": "op-g134",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg134"
+        },
+        {
+          "opId": "op-g135",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg135"
+        },
+        {
+          "opId": "op-g136",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg136"
+        },
+        {
+          "opId": "op-g137",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg137"
+        },
+        {
+          "opId": "op-g138",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg138"
+        },
+        {
+          "opId": "op-g139",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg139"
+        },
+        {
+          "opId": "op-g140",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg140"
+        },
+        {
+          "opId": "op-g141",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg141"
+        },
+        {
+          "opId": "op-g142",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg142"
+        },
+        {
+          "opId": "op-g143",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg143"
+        },
+        {
+          "opId": "op-g144",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg144"
+        },
+        {
+          "opId": "op-g145",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg145"
+        },
+        {
+          "opId": "op-g146",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg146"
+        },
+        {
+          "opId": "op-g147",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg147"
+        },
+        {
+          "opId": "op-g148",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg148"
+        },
+        {
+          "opId": "op-g149",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg149"
+        },
+        {
+          "opId": "op-g150",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg150"
+        },
+        {
+          "opId": "op-g151",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg151"
+        },
+        {
+          "opId": "op-g152",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg152"
+        },
+        {
+          "opId": "op-g153",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg153"
+        },
+        {
+          "opId": "op-g154",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg154"
+        },
+        {
+          "opId": "op-g155",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg155"
+        },
+        {
+          "opId": "op-g156",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg156"
+        },
+        {
+          "opId": "op-g157",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg157"
+        },
+        {
+          "opId": "op-g158",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg158"
+        },
+        {
+          "opId": "op-g159",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg159"
+        },
+        {
+          "opId": "op-g160",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg160"
+        },
+        {
+          "opId": "op-g161",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg161"
+        },
+        {
+          "opId": "op-g162",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg162"
+        },
+        {
+          "opId": "op-g163",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg163"
+        },
+        {
+          "opId": "op-g164",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg164"
+        },
+        {
+          "opId": "op-g165",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg165"
+        },
+        {
+          "opId": "op-g166",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg166"
+        },
+        {
+          "opId": "op-g167",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg167"
+        },
+        {
+          "opId": "op-g168",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg168"
+        },
+        {
+          "opId": "op-g169",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg169"
+        },
+        {
+          "opId": "op-g170",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg170"
+        },
+        {
+          "opId": "op-g171",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg171"
+        },
+        {
+          "opId": "op-g172",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg172"
+        },
+        {
+          "opId": "op-g173",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg173"
+        },
+        {
+          "opId": "op-g174",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg174"
+        },
+        {
+          "opId": "op-g175",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg175"
+        },
+        {
+          "opId": "op-g176",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg176"
+        },
+        {
+          "opId": "op-g177",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg177"
+        },
+        {
+          "opId": "op-g178",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg178"
+        },
+        {
+          "opId": "op-g179",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg179"
+        },
+        {
+          "opId": "op-g180",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg180"
+        },
+        {
+          "opId": "op-g181",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg181"
+        },
+        {
+          "opId": "op-g182",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg182"
+        },
+        {
+          "opId": "op-g183",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg183"
+        },
+        {
+          "opId": "op-g184",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg184"
+        },
+        {
+          "opId": "op-g185",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg185"
+        },
+        {
+          "opId": "op-g186",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg186"
+        },
+        {
+          "opId": "op-g187",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg187"
+        },
+        {
+          "opId": "op-g188",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg188"
+        },
+        {
+          "opId": "op-g189",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg189"
+        },
+        {
+          "opId": "op-g190",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg190"
+        },
+        {
+          "opId": "op-g191",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg191"
+        },
+        {
+          "opId": "op-g192",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg192"
+        },
+        {
+          "opId": "op-g193",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg193"
+        },
+        {
+          "opId": "op-g194",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg194"
+        },
+        {
+          "opId": "op-g195",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg195"
+        },
+        {
+          "opId": "op-g196",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg196"
+        },
+        {
+          "opId": "op-g197",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg197"
+        },
+        {
+          "opId": "op-g198",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg198"
+        },
+        {
+          "opId": "op-g199",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg199"
+        },
+        {
+          "opId": "op-g200",
+          "type": "REVERSE_DIRECTION",
+          "edgeId": "eg200"
+        }
+      ],
+      "rationale": "Reversing e1 shortens the main corridor.",
+      "assumptions": [
+        "Demand holds steady during the peak hour."
+      ],
+      "validated": true
+    }
+  ],
+  "requiresUserApproval": true,
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "createdAt": "2026-01-02T03:04:05.000Z"
+}

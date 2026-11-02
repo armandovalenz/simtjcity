@@ -4,6 +4,7 @@
 Idempotent: skips a file that already has the banner. Source of truth for
 ownership is .kiro/steering/structure.md; this mirrors that table.
 """
+
 from __future__ import annotations
 
 import pathlib
@@ -34,7 +35,8 @@ def banner(owner: str) -> list[str]:
     return [
         "",
         f"> **Owner:** `{owner}` — this spec's owned paths are in `.kiro/steering/structure.md`.",
-        f"> Run these tasks as `{owner}` (agent picker), or let `simtj-orchestrator` dispatch them.",
+        f"> Run these tasks as `{owner}` (agent picker), or let "
+        "`simtj-orchestrator` dispatch them.",
         "> An agent whose owned paths differ must delegate to the owner, not edit across the",
         '> boundary. Cross-owner needs go through the "Requests to other owners" flow, and any',
         "> `packages/contracts` change merges first as its own PR. (See `agent-coordination.md`.)",

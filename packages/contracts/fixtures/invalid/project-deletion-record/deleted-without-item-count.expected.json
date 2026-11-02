@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/deletedItemCount"],
+  "fieldCodes": {
+    "/deletedItemCount": "REQUIRED"
+  },
+  "criteria": ["26.8"],
+  "refinements": ["RF-33"]
+}

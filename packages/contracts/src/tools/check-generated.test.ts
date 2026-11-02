@@ -75,6 +75,42 @@ describe('check-generated', () => {
     ]);
   });
 
+  it('lists the TS and Python parity artifacts as group 3 (task 16.3)', () => {
+    const root = tree({
+      ...BASE,
+      'fixtures/parity/ts/corpus-A.jsonl.gz': 'ts',
+      'fixtures/parity/py/corpus-A.jsonl.gz': 'py',
+      'fixtures/parity/py/constants.json': '{}\n',
+      'fixtures/parity/ts/notes.txt': 'ignored',
+    });
+    const [, , tsParity, pyParity] = GENERATED_GROUPS;
+    expect(tsParity && listGroupFiles(root, tsParity)).toEqual([
+      'fixtures/parity/ts/corpus-A.jsonl.gz',
+    ]);
+    expect(pyParity && listGroupFiles(root, pyParity)).toEqual([
+      'fixtures/parity/py/constants.json',
+      'fixtures/parity/py/corpus-A.jsonl.gz',
+    ]);
+  });
+
+  it('reports parity artifact drift when the earlier groups are clean (group 3)', () => {
+    const base = { ...BASE, 'fixtures/parity/ts/corpus-A.jsonl.gz': 'a' };
+    const generated = tree({ ...base, 'fixtures/parity/ts/corpus-A.jsonl.gz': 'b' });
+    expect(diffTrees(generated, tree(base))).toEqual([
+      'DRIFT changed fixtures/parity/ts/corpus-A.jsonl.gz',
+    ]);
+  });
+
+  it('skips the parity group when the schema and model group drifted', () => {
+    const generated = tree({
+      ...BASE,
+      [`${GEN}/models.py`]: 'x = 2\n',
+      'fixtures/parity/py/constants.json': '{"a":1}\n',
+    });
+    const committed = tree({ ...BASE, 'fixtures/parity/py/constants.json': '{}\n' });
+    expect(diffTrees(generated, committed)).toEqual([`DRIFT changed ${GEN}/models.py`]);
+  });
+
   it('compares bound fixture recipes like bound fixture documents (DC-23)', () => {
     const recipe = 'fixtures/invalid/a/bound-MAX_Z.recipe.json';
     const committed = tree({ ...BASE, [recipe]: '{"sha256":"a"}\n' });

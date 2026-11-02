@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "discriminator": {
+    "propertyName": "code"
+  },
+  "oneOf": [
+    {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "const": "SAME_SCENARIO_VERSION",
+          "type": "string"
+        },
+        "runId": {
+          "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "runId"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "properties": {
+        "baseline": {
+          "additionalProperties": false,
+          "properties": {
+            "requestedTrips": {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_TRIP_COUNT"
+            },
+            "routedTrips": {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_TRIP_COUNT"
+            },
+            "unroutableTrips": {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_TRIP_COUNT"
+            }
+          },
+          "required": [
+            "requestedTrips",
+            "routedTrips",
+            "unroutableTrips"
+          ],
+          "type": "object"
+        },
+        "candidate": {
+          "additionalProperties": false,
+          "properties": {
+            "requestedTrips": {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_TRIP_COUNT"
+            },
+            "routedTrips": {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_TRIP_COUNT"
+            },
+            "unroutableTrips": {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_TRIP_COUNT"
+            }
+          },
+          "required": [
+            "requestedTrips",
+            "routedTrips",
+            "unroutableTrips"
+          ],
+          "type": "object"
+        },
+        "code": {
+          "const": "UNROUTABLE_TRIPS_DIFFER",
+          "type": "string"
+        },
+        "runId": {
+          "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "runId",
+        "baseline",
+        "candidate"
+      ],
+      "type": "object"
+    }
+  ]
+}

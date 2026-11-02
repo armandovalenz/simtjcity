@@ -1,0 +1,15 @@
+{
+  "runId": "run-cand0",
+  "role": "CANDIDATE",
+  "scenarioId": "scn-001",
+  "scenarioVersionId": "v000002",
+  "resultManifestS3Key": "projects/prj-001/runs/run-cand0/result-manifest.json",
+  "metricsKey": "projects/prj-001/runs/run-cand0/metrics.json",
+  "metricsChecksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+  "runFingerprint": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+  "networkRevisionId": "net-001",
+  "demandRevisionId": "demand-001",
+  "seed": 42,
+  "durationSeconds": 7201,
+  "sumoVersion": "1.20.0"
+}

@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/createdBy"],
+  "fieldCodes": {
+    "/createdBy": "UNDECLARED_PROPERTY"
+  },
+  "criteria": ["15.1"],
+  "refinements": []
+}

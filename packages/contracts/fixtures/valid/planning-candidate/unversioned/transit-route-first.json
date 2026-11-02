@@ -1,0 +1,24 @@
+{
+  "candidateId": "new-bus-route",
+  "operations": [
+    {
+      "opId": "op-bus01",
+      "type": "UPSERT_TRANSIT_ROUTE",
+      "routeId": "r-centro-otay",
+      "name": "Centro - Otay express",
+      "mode": "BUS",
+      "stopIds": ["stop-a", "stop-b", "stop-c"],
+      "headwayMinutes": 12
+    },
+    {
+      "opId": "op-sig01",
+      "type": "SET_SIGNAL_PHASE",
+      "junctionId": ":cluster_1_0",
+      "phaseId": "0",
+      "durationSeconds": 45
+    }
+  ],
+  "rationale": "A direct express route plus a longer green phase should cut waiting time.",
+  "assumptions": ["Bus fleet is available."],
+  "validated": false
+}

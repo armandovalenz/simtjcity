@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.0.0",
+  "runId": "run-zonario01",
+  "status": "CANCELLED",
+  "sumoVersion": "1.20.0",
+  "scenarioVersionId": "v000002",
+  "networkRevisionId": "net-zonario01",
+  "demandRevisionId": "demand-rush01",
+  "seed": 42,
+  "durationSeconds": 600,
+  "runFingerprint": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "labels": ["SIMULATED", "SYNTHETIC_DEMAND"],
+  "metricsKey": "projects/prj-tijuana/runs/run-zonario01/partial-metrics.json",
+  "trajectoryKeys": [
+    "projects/prj-tijuana/runs/run-zonario01/partial-trajectory-0.json"
+  ],
+  "artifactChecksums": [
+    { "s3Key": "projects/prj-tijuana/runs/run-zonario01/partial-metrics.json", "checksum": "sha256:5555555555555555555555555555555555555555555555555555555555555555" }
+  ]
+}

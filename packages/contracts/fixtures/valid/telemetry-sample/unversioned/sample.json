@@ -1,0 +1,6 @@
+{
+  "simTimeSeconds": 1830,
+  "vehicles": [
+    { "vehicleId": "veh-1", "position": [-117.03, 32.52], "speedMps": 13.4, "headingDeg": 275.5 }
+  ]
+}

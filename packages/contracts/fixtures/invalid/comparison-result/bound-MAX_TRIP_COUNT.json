@@ -1,0 +1,116 @@
+{
+  "schemaVersion": "1.0.1",
+  "comparisonId": "cmp-002",
+  "projectId": "prj-001",
+  "comparisonKind": "DEMAND",
+  "baselineRunId": "run-base",
+  "comparisonRunIds": [
+    "run-cand0"
+  ],
+  "comparable": false,
+  "mismatches": [
+    {
+      "runId": "run-cand0",
+      "field": "sumoVersion",
+      "baselineValue": "1.20.0",
+      "candidateValue": "1.21.0"
+    }
+  ],
+  "deltas": [],
+  "disclosures": [
+    {
+      "code": "UNROUTABLE_TRIPS_DIFFER",
+      "runId": "run-cand0",
+      "baseline": {
+        "requestedTrips": 10000001,
+        "routedTrips": 95,
+        "unroutableTrips": 5
+      },
+      "candidate": {
+        "requestedTrips": 100,
+        "routedTrips": 90,
+        "unroutableTrips": 10
+      }
+    }
+  ],
+  "limitations": [
+    {
+      "code": "SINGLE_SEED",
+      "seed": 42
+    }
+  ],
+  "provenance": [
+    {
+      "runId": "run-base",
+      "role": "BASELINE",
+      "scenarioId": "scn-001",
+      "scenarioVersionId": "v000001",
+      "resultManifestS3Key": "projects/prj-001/runs/run-base/result-manifest.json",
+      "metricsKey": "projects/prj-001/runs/run-base/metrics.json",
+      "metricsChecksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "runFingerprint": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "networkRevisionId": "net-001",
+      "demandRevisionId": "demand-001",
+      "seed": 42,
+      "durationSeconds": 600,
+      "sumoVersion": "1.20.0"
+    },
+    {
+      "runId": "run-cand0",
+      "role": "CANDIDATE",
+      "scenarioId": "scn-001",
+      "scenarioVersionId": "v000002",
+      "resultManifestS3Key": "projects/prj-001/runs/run-cand0/result-manifest.json",
+      "metricsKey": "projects/prj-001/runs/run-cand0/metrics.json",
+      "metricsChecksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "runFingerprint": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+      "networkRevisionId": "net-001",
+      "demandRevisionId": "demand-001",
+      "seed": 42,
+      "durationSeconds": 600,
+      "sumoVersion": "1.20.0"
+    }
+  ],
+  "demandTotals": [
+    {
+      "runId": "run-base",
+      "demandRevisionId": "demand-001",
+      "zoneSetRevisionId": "zones-001",
+      "manifestS3Key": "projects/prj-001/demand/demand-001/manifest-base.json",
+      "manifestChecksum": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+      "odTotalsByVehicleClass": {
+        "passenger": 10,
+        "taxi": 10,
+        "motorcycle": 10,
+        "delivery": 10,
+        "truck": 10,
+        "trailer": 10,
+        "coach": 10,
+        "bicycle": 10
+      }
+    },
+    {
+      "runId": "run-cand0",
+      "demandRevisionId": "demand-001",
+      "zoneSetRevisionId": "zones-001",
+      "manifestS3Key": "projects/prj-001/demand/demand-001/manifest-cand.json",
+      "manifestChecksum": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+      "odTotalsByVehicleClass": {
+        "passenger": 20,
+        "taxi": 20,
+        "motorcycle": 20,
+        "delivery": 20,
+        "truck": 20,
+        "trailer": 20,
+        "coach": 20,
+        "bicycle": 20
+      }
+    }
+  ],
+  "labels": [
+    "SIMULATED",
+    "SYNTHETIC_DEMAND"
+  ],
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "createdAt": "2026-01-02T03:04:05.000Z"
+}

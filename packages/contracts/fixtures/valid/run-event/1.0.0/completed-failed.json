@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1.0.0",
+  "eventId": "ev-005",
+  "runId": "run-zonario01",
+  "sequence": 9,
+  "type": "run.completed",
+  "occurredAt": "2026-11-01T09:06:00Z",
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "status": "FAILED",
+  "failureCategory": "SUMO_ERROR"
+}

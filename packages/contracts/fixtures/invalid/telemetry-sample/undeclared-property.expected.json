@@ -1,0 +1,1 @@
+{ "code": "VALIDATION_ERROR", "paths": ["/vehicles/0/lane"], "fieldCodes": { "/vehicles/0/lane": "UNDECLARED_PROPERTY" }, "criteria": ["11.7"], "refinements": [] }

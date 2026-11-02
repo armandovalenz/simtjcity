@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/failure/message"],
+  "fieldCodes": {
+    "/failure/message": "UNDECLARED_PROPERTY"
+  },
+  "criteria": ["26.5"],
+  "refinements": []
+}

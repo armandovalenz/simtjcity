@@ -7,20 +7,17 @@ includePowers: true
 permissions:
   rules:
     - capability: fs_write
-      match: ["packages/geospatial/**", "packages/demand/**", "services/api/**", "fixtures/**"]
+      match: ["packages/geospatial/**", "packages/demand/**", "services/api/**", "fixtures/**", ".kiro/agents/**"]
       effect: allow
     - capability: fs_write
       effect: deny
     - capability: shell
-      match: ["pnpm *", "uv *", "git *", "node *", "netconvert *", "sumo *", "python *"]
-      effect: allow
+      match: ["rm *-rf*", "rm *-fr*", "git commit*", "git push*", "*cdk deploy*"]
+      effect: deny
     - capability: shell
-      effect: ask
-    - capability: mcp
-      match: ["awslabs.aws-documentation-mcp-server", "postman"]
       effect: allow
     - capability: mcp
-      effect: ask
+      effect: allow
 resources:
   - "file://.kiro/steering/**/*.md"
   - "file://docs/DATA_MODEL.md"

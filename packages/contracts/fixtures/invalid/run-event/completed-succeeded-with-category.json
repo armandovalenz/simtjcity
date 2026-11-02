@@ -1,0 +1,1 @@
+{ "schemaVersion": "1.0.0", "eventId": "ev-001", "runId": "run-zonario01", "sequence": 1, "occurredAt": "2026-11-01T09:02:00Z", "correlationId": "11111111-2222-3333-4444-555555555555", "type": "run.completed", "status": "SUCCEEDED", "resultManifestS3Key": "projects/x/result-manifest.json", "failureCategory": "SUMO_ERROR" }

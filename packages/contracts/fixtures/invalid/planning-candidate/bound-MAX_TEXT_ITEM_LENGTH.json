@@ -1,0 +1,34 @@
+{
+  "candidateId": "cand-001",
+  "operations": [
+    {
+      "opId": "op-001",
+      "type": "REVERSE_DIRECTION",
+      "edgeId": "e1"
+    },
+    {
+      "opId": "op-002",
+      "type": "SET_SIGNAL_PHASE",
+      "junctionId": "j1",
+      "phaseId": "p1",
+      "durationSeconds": 30
+    },
+    {
+      "opId": "op-003",
+      "type": "UPSERT_TRANSIT_ROUTE",
+      "routeId": "r1",
+      "name": "Route 1",
+      "mode": "BUS",
+      "stopIds": [
+        "s1",
+        "s2"
+      ],
+      "headwayMinutes": 10
+    }
+  ],
+  "rationale": "Reversing e1 shortens the main corridor.",
+  "assumptions": [
+    "Demand holds steady during the peak hour............................................................................................................................................................................................................................................................................................................................................................................................................................................................................."
+  ],
+  "validated": true
+}

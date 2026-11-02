@@ -21,10 +21,11 @@ The pattern, as ``ErrorEnvelope`` below uses it::
 """
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Self
+from typing import Annotated, Self
 
-from pydantic import BaseModel, RootModel, ValidationError, model_validator
+from pydantic import BaseModel, Field, RootModel, ValidationError, model_validator
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
 try:  # pydantic >= 2.11 exposes the MISSING sentinel used by the generated models.
@@ -34,6 +35,9 @@ except ImportError:  # pragma: no cover - pinned pydantic exports MISSING
 
 from simtj_contracts import refinements
 from simtj_contracts._generated import models as _gen
+from simtj_contracts._generated.constants import (
+    MAX_FRAMES_PER_TRAJECTORY_CHUNK as _MAX_FRAMES_PER_TRAJECTORY_CHUNK,
+)
 from simtj_contracts.refinements import RefinementIssue
 from simtj_contracts.validation import REFINEMENT_ERROR_TYPE, field_error_message
 
@@ -123,6 +127,33 @@ class CreateAllowlistUserRequest(_gen.CreateAllowlistUserRequest):
 # ``name`` and rejects any other property (1.8, 26.13).
 Project = _gen.Project
 CreateProjectRequest = _gen.CreateProjectRequest
+
+
+class ProjectDeletionRecord(_gen.ProjectDeletionRecord):
+    """``ProjectDeletionRecord`` with RF-33 (status coupling), RF-34 (time arithmetic) and
+    RF-15 (``failure.retryable``). ``status`` is the generated enum, so an unknown status
+    fails the base model before this runs. An absent ``finishedAt``, count, ``expiresAt`` or
+    ``failure`` is the ``MISSING`` sentinel."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        failure = self.failure
+        has_failure = failure is not MISSING and failure is not None
+        finished_at = self.finished_at
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_project_deletion_record(
+                status=self.status,
+                started_at=self.started_at,
+                finished_at=None if finished_at is MISSING else finished_at,
+                has_deleted_object_count=self.deleted_object_count is not MISSING,
+                has_deleted_item_count=self.deleted_item_count is not MISSING,
+                expires_at=None if self.expires_at is MISSING else self.expires_at,
+                failure_code=failure.code if has_failure else None,
+                failure_retryable=failure.retryable if has_failure else None,
+            ),
+        )
+        return self
 
 
 class StudyArea(_gen.StudyArea):
@@ -482,6 +513,504 @@ class DemandRevisionManifest(_gen.DemandRevisionManifest):
         return self
 
 
+# ---------------------------------------------------------------------------
+# Scenario operations and patch set (Requirements 4, 7, 8, 25)
+# ---------------------------------------------------------------------------
+
+
+def _operation_to_mapping(op: object) -> dict[str, object]:
+    """A wire-name mapping of one parsed operation model, for ``operation_target_key``.
+
+    Only the discriminator and the target fields are needed by RF-01/RF-02; absent target
+    fields are omitted so ``operation_target_key`` reads exactly what its ``type`` branch
+    needs. The generated operation classes expose snake_case attributes.
+    """
+    mapping: dict[str, object] = {"type": op.type, "opId": op.op_id}  # type: ignore[attr-defined]
+    for wire, attr in (
+        ("edgeId", "edge_id"),
+        ("junctionId", "junction_id"),
+        ("phaseId", "phase_id"),
+        ("routeId", "route_id"),
+    ):
+        value = getattr(op, attr, None)
+        if value is not None:
+            mapping[wire] = value
+    return mapping
+
+
+class PatchSet(_gen.PatchSet):
+    """``PatchSet`` with RF-01 (unique ``opId``) and RF-02 (no shared Operation_Target_Key).
+
+    The per-operation shapes, including RF-03 (unique ``stopIds`` on an
+    ``UPSERT_TRANSIT_ROUTE``), are enforced by the generated discriminated-union members
+    before this validator runs. RF-02 calls ``operation_target_key`` through
+    ``check_patch_set``, so the conflict rule and the merge rule share one definition. A
+    conflict carries the top code ``CONFLICTING_OPERATIONS`` (4.8, 25.2).
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        issues: list[RefinementIssue] = []
+        # RF-03 per UPSERT_TRANSIT_ROUTE operation: the generated union member is a plain
+        # structural class with no validator, so the patch set runs the per-operation
+        # stopIds uniqueness check, prefixing /operations/{j}, as Zod runs it on the union
+        # element during the array parse.
+        for index, op in enumerate(self.operations):
+            if op.type == "UPSERT_TRANSIT_ROUTE":  # type: ignore[attr-defined]
+                issues.extend(
+                    refinements.check_unique_stop_ids(
+                        op.stop_ids,  # type: ignore[attr-defined]
+                        prefix=("operations", index),
+                    )
+                )
+        operations = [_operation_to_mapping(op) for op in self.operations]
+        issues.extend(refinements.check_patch_set(operations))
+        raise_refinement_issues(type(self).__name__, issues)
+        return self
+
+
+# No refinements: re-exported unchanged. ``Scenario`` carries only field-level rules
+# (ID shapes, name bound, head VersionId); the base model covers them.
+Scenario = _gen.Scenario
+
+
+class ScenarioVersion(_gen.ScenarioVersion):
+    """``ScenarioVersion`` with RF-04 (parent coupling) and RF-24 (demand switch target).
+
+    ``status`` is the literal ``READY`` (DC-6) and ``createdBy`` a discriminated union on
+    ``kind`` (4.3), both enforced by the generated model, so a wrong status or an unknown
+    ``createdBy`` kind fails the base model before this runs. An absent ``parentVersionId``
+    is ``None`` (nullable, not optional); an absent ``demandSwitch`` is the ``MISSING``
+    sentinel.
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        switch = self.demand_switch
+        has_switch = switch is not MISSING and switch is not None
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_scenario_version(
+                version_id=self.version_id,
+                parent_version_id=self.parent_version_id,
+                demand_revision_id=self.demand_revision_id,
+                demand_switch_to=switch.to_demand_revision_id if has_switch else None,
+            ),
+        )
+        return self
+
+
+# No refinements: re-exported unchanged. Strict, so the server-set ``createdBy``, ``role``
+# and ``status`` are rejected as undeclared properties (1.8); it holds only
+# ``parentVersionId``, ``expectedHeadVersionId``, ``demandRevisionId`` and ``patchSet``.
+CreateScenarioVersionRequest = _gen.CreateScenarioVersionRequest
+
+
+# ---------------------------------------------------------------------------
+# Run, results, events, trajectories (Requirements 10, 11, 12)
+# ---------------------------------------------------------------------------
+
+# No refinements: re-exported unchanged. ``CreateRunRequest`` is strict, so the
+# server-set fields are rejected as undeclared properties (1.8). ``RunMetrics``
+# carries only field-level bounds. The generated ``ArtifactChecksum`` inlined
+# object is re-exported under its own name.
+CreateRunRequest = _gen.CreateRunRequest
+RunMetrics = _gen.RunMetrics
+ArtifactChecksum = _gen.ArtifactChecksum
+
+
+class Run(_gen.Run):
+    """``Run`` with RF-07 (10.3, 10.4): SUCCEEDED couples the manifest key and
+    fingerprint; ``failure`` is present exactly when FAILED. ``status`` is the
+    generated enum, so an unknown status fails the base model first."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_run(
+                status=self.status,
+                has_result_manifest_s3_key=self.result_manifest_s3_key is not MISSING,
+                has_run_fingerprint=self.run_fingerprint is not MISSING,
+                has_failure=self.failure is not MISSING,
+            ),
+        )
+        return self
+
+
+class ResultManifest(_gen.ResultManifest):
+    """``ResultManifest`` with RF-08 (10.8, 10.10): the data labels, trajectory-key
+    uniqueness and the SUCCEEDED metrics/trajectory/checksum coupling."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_result_manifest(
+                status=self.status,
+                labels=self.labels,
+                trajectory_keys=self.trajectory_keys,
+                metrics_key=None if self.metrics_key is MISSING else self.metrics_key,
+                checksummed_keys=[a.s3_key for a in self.artifact_checksums],
+            ),
+        )
+        return self
+
+
+# RunEvent members. The run.progress, run.warning and run.telemetry members have
+# no refinement and are re-used as generated. The run.stage and run.completed
+# members carry RF-09 (11.4, 11.6), so each is subclassed with a validator and
+# the public ``RunEvent`` union is built from the refined members.
+RunProgressEvent = _gen.RunEvent1
+RunWarningEvent = _gen.RunEvent3
+RunTelemetryEvent = _gen.RunEvent5
+TelemetrySample = _gen.TelemetrySample
+
+
+class RunStageEvent(_gen.RunEvent2):
+    """``run.stage`` with RF-09: the ``(fromStatus, toStatus)`` pair is an allowed transition."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_run_stage_event(self.from_status, self.to_status),
+        )
+        return self
+
+
+class RunCompletedEvent(_gen.RunEvent4):
+    """``run.completed`` with RF-09: manifest key iff SUCCEEDED, failure category iff FAILED."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_run_completed_event(
+                status=self.status,
+                has_result_manifest_s3_key=self.result_manifest_s3_key is not MISSING,
+                has_failure_category=self.failure_category is not MISSING,
+            ),
+        )
+        return self
+
+
+# The public ``RunEvent`` discriminated union over the five members, with the two
+# refined members substituted. Wrapped in a ``RootModel`` so ``CONTRACT_MODELS``
+# can map the Contract name to a model class, as ``OdMatrix`` does.
+_RunEventUnion = Annotated[
+    RunProgressEvent | RunStageEvent | RunWarningEvent | RunCompletedEvent | RunTelemetryEvent,
+    Field(discriminator="type"),
+]
+
+
+class RunEvent(RootModel[_RunEventUnion]):
+    """``RunEvent`` (11.1): the discriminated union of the five members. The refined
+    ``run.stage`` and ``run.completed`` members carry RF-09; the other three run no
+    extra validation. A ``RootModel`` so the registry maps the name to a class."""
+
+
+class TrajectoryChunk(_gen.TrajectoryChunk):
+    """``TrajectoryChunk`` with RF-10 (12.3, 12.4, 12.5): window order, per-vehicle
+    frame-time range and monotonicity, total frame count and unique ``vehicleId``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        vehicles = [(v.vehicle_id, [frame[0] for frame in v.frames]) for v in self.vehicles]
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_trajectory_chunk(
+                start_sim_time_seconds=self.start_sim_time_seconds,
+                end_sim_time_seconds=self.end_sim_time_seconds,
+                vehicles=vehicles,
+                max_frames=_MAX_FRAMES_PER_TRAJECTORY_CHUNK,
+            ),
+        )
+        return self
+
+
+# ---------------------------------------------------------------------------
+# Comparison (Requirements 5, 13)
+# ---------------------------------------------------------------------------
+
+# No refinements of their own: re-exported unchanged. As standalone embedded
+# contracts a `DeltaEntry`, a `ComparisonDisclosure`, a `ComparisonLimitation`, a
+# `ComparisonProvenanceEntry` and a `DemandTotalsEntry` carry only field-level
+# shape rules (enums, bounds, ID and checksum patterns); RF-05, RF-06, RF-29 to
+# RF-32 run on the enclosing `ComparisonResult`, where the cross-field relations
+# live. The generated discriminated-union alias and the limitation / provenance /
+# demand-totals classes are re-exported under their Contract names.
+DeltaEntry = _gen.DeltaEntry
+ComparisonLimitation = _gen.ComparisonLimitation
+ComparisonProvenanceEntry = _gen.ComparisonProvenanceEntry
+DemandTotalsEntry = _gen.DemandTotalsEntry
+
+
+class ComparisonDisclosure(RootModel[_gen.ComparisonDisclosure]):
+    """``ComparisonDisclosure`` (5.9): the discriminated union of the two members.
+
+    The generated ``ComparisonDisclosure`` is a ``type`` alias for an annotated union,
+    so the public model is a ``RootModel`` wrapping it, as ``RunEvent`` and ``OdMatrix``
+    do, giving the registry a model class to map. The members carry only field-level
+    shape rules."""
+
+
+class ComparisonResult(_gen.ComparisonResult):
+    """``ComparisonResult`` with RF-05, RF-06, RF-29, RF-30, RF-31 and RF-32.
+
+    The cross-field comparison rules run here: `comparable` couples
+    `deltas`/`mismatches`, the baseline is not a candidate, run IDs are unique and
+    referenced consistently, every delta's arithmetic and labels match, provenance
+    holds the baseline and every candidate, and `demandTotals` is present exactly
+    for a DEMAND comparison. An absent `demandTotals` is the ``MISSING`` sentinel.
+    The base model enforces every shape and bound first (R-01).
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        demand_totals = self.demand_totals
+        has_demand_totals = demand_totals is not MISSING and demand_totals is not None
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_comparison_result(
+                comparable=self.comparable,
+                comparison_kind=self.comparison_kind,
+                baseline_run_id=self.baseline_run_id,
+                comparison_run_ids=list(self.comparison_run_ids),
+                mismatch_run_ids=[m.run_id for m in self.mismatches],
+                deltas=[
+                    (
+                        d.candidate_run_id,
+                        d.metric,
+                        d.unit,
+                        d.baseline,
+                        d.candidate,
+                        d.delta,
+                        d.delta_percent,
+                        d.better_direction,
+                        d.outcome,
+                    )
+                    for d in self.deltas
+                ],
+                disclosure_run_ids=[d.run_id for d in self.disclosures],
+                provenance=[(p.run_id, p.role) for p in self.provenance],
+                demand_total_run_ids=(
+                    [t.run_id for t in demand_totals] if has_demand_totals else None
+                ),
+            ),
+        )
+        return self
+
+
+# ---------------------------------------------------------------------------
+# Planning (Requirement 14)
+# ---------------------------------------------------------------------------
+
+# No refinements of its own: re-exported unchanged. As a standalone embedded
+# contract a ``PlanningCandidate`` carries only field-level shape rules (the
+# candidate ID shape, the operation union, the rationale and assumption bounds,
+# the ``validated`` flag); RF-14 runs on the enclosing ``PlanningProposal``,
+# where the cross-operation and cross-candidate relations live. The generated
+# class for the standalone embedded contract keeps the Contract name
+# ``PlanningCandidate``; the structurally identical class the proposal embeds its
+# candidates with is generated separately.
+PlanningCandidate = _gen.PlanningCandidate
+
+
+class PlanningProposal(_gen.PlanningProposal):
+    """``PlanningProposal`` with RF-14 (14.5, 14.6).
+
+    ``requiresUserApproval`` is the literal ``true`` (14.3), enforced by the generated
+    model, so a proposal that tries to skip approval fails the base model before this
+    runs. RF-14 makes ``candidateId`` unique across the proposal and, inside each
+    candidate, applies RF-01 (unique ``opId``) and RF-02 (no shared Operation_Target_Key),
+    reusing ``operation_target_key`` through ``check_planning_proposal``. The per-operation
+    shapes, including RF-03 (unique ``stopIds`` on an ``UPSERT_TRANSIT_ROUTE``), are
+    enforced by the generated discriminated-union members before this validator runs, as
+    in ``PatchSet``.
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        issues: list[RefinementIssue] = []
+        # RF-03 per UPSERT_TRANSIT_ROUTE operation in each candidate: the generated union
+        # member is a plain structural class with no validator, so the proposal runs the
+        # per-operation stopIds uniqueness check, prefixing /candidates/{c}/operations/{j}.
+        for c, candidate in enumerate(self.candidates):
+            for j, op in enumerate(candidate.operations):
+                if op.type == "UPSERT_TRANSIT_ROUTE":  # type: ignore[attr-defined]
+                    issues.extend(
+                        refinements.check_unique_stop_ids(
+                            op.stop_ids,  # type: ignore[attr-defined]
+                            prefix=("candidates", c, "operations", j),
+                        )
+                    )
+        issues.extend(
+            refinements.check_planning_proposal(
+                candidate_ids=[candidate.candidate_id for candidate in self.candidates],
+                candidate_operations=[
+                    [_operation_to_mapping(op) for op in candidate.operations]
+                    for candidate in self.candidates
+                ],
+            )
+        )
+        raise_refinement_issues(type(self).__name__, issues)
+        return self
+
+
+# No refinements: re-exported unchanged. Strict, so the path-supplied ``projectId`` and the
+# server-set ``createdBy``, ``role``, ``status`` and ``requestId`` are rejected as
+# undeclared properties (14.9); it holds only ``scenarioId``, ``areaId``,
+# ``sourceScenarioVersionId``, ``goal``, ``locale`` and an optional ``note``.
+CreatePlanningRequest = _gen.CreatePlanningRequest
+
+
+# ---------------------------------------------------------------------------
+# AI evaluation report (Requirement 15)
+# ---------------------------------------------------------------------------
+
+# No refinements of its own: re-exported unchanged. As a standalone embedded
+# contract an ``EvaluationFinding`` carries only field-level shape rules (the
+# metric and unit enums, the run-ID shapes, the unique ``evidenceRunIds`` list);
+# RF-06 and RF-13 run on the enclosing ``EvaluationReport``, where the cross-field
+# relations live.
+EvaluationFinding = _gen.EvaluationFinding
+
+
+class EvaluationReport(_gen.EvaluationReport):
+    """``EvaluationReport`` with RF-06 on findings and RF-13 (15.1-15.4).
+
+    ``numericDeltasSource`` is the literal ``computed-tool`` (15.7), enforced by the
+    generated model, so a report that names another source fails the base model
+    before this runs. RF-06 ties each finding's ``delta`` to ``candidate - baseline``
+    and its ``unit`` to the metric; RF-13 couples ``comparable`` to ``findings``,
+    keeps each finding's ``candidateRunId`` a candidate with its baseline and
+    candidate in ``evidenceRunIds``, and requires one ``limitations`` entry to start
+    with ``SYNTHETIC_DEMAND_LIMITATION``. The base model enforces every shape and
+    bound first (R-01).
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_evaluation_report(
+                comparable=self.comparable,
+                baseline_run_id=self.baseline_run_id,
+                comparison_run_ids=list(self.comparison_run_ids),
+                findings=[
+                    (
+                        f.metric,
+                        f.candidate_run_id,
+                        f.baseline,
+                        f.candidate,
+                        f.delta,
+                        f.unit,
+                        list(f.evidence_run_ids),
+                    )
+                    for f in self.findings
+                ],
+                limitations=list(self.limitations),
+            ),
+        )
+        return self
+
+
+@dataclass(frozen=True, slots=True)
+class ReportMismatch:
+    """Why a report does not match its ``ComparisonResult``: the JSON Pointer of the
+    first differing field and the reason (15.5, 15.8, DC-14)."""
+
+    path: str
+    # COMPARISON_ID | COMPARISON_KIND | COMPARABLE | FINDING_NOT_IN_COMPARISON | VALUE_MISMATCH
+    reason: str
+
+
+def check_report_against_comparison(
+    report: EvaluationReport, comparison: ComparisonResult
+) -> ReportMismatch | None:
+    """Checks an ``EvaluationReport`` against the ``ComparisonResult`` it cites.
+
+    The Python twin of TS ``checkReportAgainstComparison`` (15.5, 15.8). The checks
+    run in the DC-14 order — ``/comparisonId``, then ``/comparisonKind``, then
+    ``/comparable``, then the findings in report order — and the first failing check
+    is returned, so a report written for a different comparison is reported as a
+    wrong ID, not as a list of mismatched numbers. Findings are matched to deltas by
+    ``(candidateRunId, metric)``; a matched finding's ``baseline``, ``candidate``,
+    ``delta`` and ``unit`` must be exactly equal, because the report copies the
+    numbers rather than recomputing them. Returns ``None`` when the report matches.
+    """
+    if report.comparison_id != comparison.comparison_id:
+        return ReportMismatch(path="/comparisonId", reason="COMPARISON_ID")
+    if report.comparison_kind != comparison.comparison_kind:
+        return ReportMismatch(path="/comparisonKind", reason="COMPARISON_KIND")
+    if report.comparable != comparison.comparable:
+        return ReportMismatch(path="/comparable", reason="COMPARABLE")
+
+    deltas_by_key: dict[tuple[str, str], object] = {}
+    for delta in comparison.deltas:
+        deltas_by_key[(delta.candidate_run_id, delta.metric)] = delta
+
+    for index, finding in enumerate(report.findings):
+        base = f"/findings/{index}"
+        delta = deltas_by_key.get((finding.candidate_run_id, finding.metric))
+        if delta is None:
+            return ReportMismatch(path=base, reason="FINDING_NOT_IN_COMPARISON")
+        if finding.baseline != delta.baseline:  # type: ignore[attr-defined]
+            return ReportMismatch(path=f"{base}/baseline", reason="VALUE_MISMATCH")
+        if finding.candidate != delta.candidate:  # type: ignore[attr-defined]
+            return ReportMismatch(path=f"{base}/candidate", reason="VALUE_MISMATCH")
+        if finding.delta != delta.delta:  # type: ignore[attr-defined]
+            return ReportMismatch(path=f"{base}/delta", reason="VALUE_MISMATCH")
+        if finding.unit != delta.unit:  # type: ignore[attr-defined]
+            return ReportMismatch(path=f"{base}/unit", reason="VALUE_MISMATCH")
+
+    return None
+
+
+# ---------------------------------------------------------------------------
+# AI evaluation report list (Requirement 27)
+# ---------------------------------------------------------------------------
+
+# No refinements: re-exported unchanged. An ``EvaluationReportSummary`` carries only
+# field-level shape rules (the ``req-`` and ``rep-`` ID shapes, the nullable
+# Planning_Goal, the locale enum, the timestamp) and rejects any undeclared property
+# of the full report (27.3); the base model covers them. ``goal`` is a required
+# nullable field, so an absent key fails the base model.
+EvaluationReportSummary = _gen.EvaluationReportSummary
+
+
+class EvaluationReportList(_gen.EvaluationReportList):
+    """``EvaluationReportList`` with RF-35 (27.6): ``items[].requestId`` is unique.
+
+    The ``MAX_EVALUATION_REPORTS_PAGE`` cap on ``items`` is the base ``items`` bound. RF-35
+    reports a ``DUPLICATE`` at ``/items/{k}/requestId`` of the second occurrence. The
+    per-item shapes are enforced by the generated model before this runs (R-01).
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_evaluation_report_list([item.request_id for item in self.items]),
+        )
+        return self
+
+
+def is_newer_event(last_sequence: int | None, event: object) -> bool:
+    """Whether ``event`` is newer than the last sequence seen (11.9).
+
+    The Python twin of TS ``isNewerEvent``. Returns ``True`` only when
+    ``event.sequence`` is greater than ``last_sequence``; a ``None`` ``last_sequence``
+    (no event seen yet) returns ``True``. ``event`` may be a parsed ``RunEvent`` member
+    model or a mapping with a ``sequence`` key, so a reader need not parse first.
+    """
+    if last_sequence is None:
+        return True
+    sequence = event["sequence"] if isinstance(event, dict) else event.sequence  # type: ignore[union-attr]
+    return sequence > last_sequence
+
+
 # Registered Contract name -> public model, same names as TS ``CONTRACTS``.
 # Most models subclass ``ContractModel``; ``OdMatrix`` is a ``RootModel`` over a bounded
 # list, so the mapping is typed to the common ``BaseModel`` base.
@@ -514,9 +1043,33 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "DemandSwitchRequest": DemandSwitchRequest,
         "DemandBuild": DemandBuild,
         "DemandRevisionManifest": DemandRevisionManifest,
+        "PatchSet": PatchSet,
+        "Scenario": Scenario,
+        "ScenarioVersion": ScenarioVersion,
+        "CreateScenarioVersionRequest": CreateScenarioVersionRequest,
+        "Run": Run,
+        "CreateRunRequest": CreateRunRequest,
+        "ResultManifest": ResultManifest,
+        "RunMetrics": RunMetrics,
+        "RunEvent": RunEvent,
+        "TelemetrySample": TelemetrySample,
+        "TrajectoryChunk": TrajectoryChunk,
+        "ComparisonResult": ComparisonResult,
+        "DeltaEntry": DeltaEntry,
+        "ComparisonDisclosure": ComparisonDisclosure,
+        "ComparisonLimitation": ComparisonLimitation,
+        "ComparisonProvenanceEntry": ComparisonProvenanceEntry,
+        "DemandTotalsEntry": DemandTotalsEntry,
+        "PlanningProposal": PlanningProposal,
+        "PlanningCandidate": PlanningCandidate,
+        "CreatePlanningRequest": CreatePlanningRequest,
+        "EvaluationReport": EvaluationReport,
+        "EvaluationFinding": EvaluationFinding,
+        "EvaluationReportSummary": EvaluationReportSummary,
+        "EvaluationReportList": EvaluationReportList,
+        "ProjectDeletionRecord": ProjectDeletionRecord,
     }
 )
-
 __all__: Sequence[str] = (
     "CONTRACT_MODELS",
     "AllowlistUser",
@@ -525,6 +1078,7 @@ __all__: Sequence[str] = (
     "CreateAllowlistUserRequest",
     "CreateDemandBuildRequest",
     "CreateProjectRequest",
+    "CreateScenarioVersionRequest",
     "CreateZoneSetRequest",
     "DemandRequest",
     "DemandSwitch",
@@ -537,10 +1091,13 @@ __all__: Sequence[str] = (
     "NetworkRevisionManifest",
     "OdCell",
     "OdMatrix",
+    "PatchSet",
     "Project",
     "ProjectMemberListResponse",
     "ProjectMemberView",
     "ProjectMembership",
+    "Scenario",
+    "ScenarioVersion",
     "StudyArea",
     "TimeProfile",
     "TrafficInput",
@@ -548,5 +1105,35 @@ __all__: Sequence[str] = (
     "ZoneInput",
     "ZoneSet",
     "ZoneSetManifest",
+    "ArtifactChecksum",
+    "CreateRunRequest",
+    "ResultManifest",
+    "Run",
+    "RunCompletedEvent",
+    "RunEvent",
+    "RunMetrics",
+    "RunProgressEvent",
+    "RunStageEvent",
+    "RunTelemetryEvent",
+    "RunWarningEvent",
+    "TelemetrySample",
+    "TrajectoryChunk",
+    "ComparisonResult",
+    "DeltaEntry",
+    "ComparisonDisclosure",
+    "ComparisonLimitation",
+    "ComparisonProvenanceEntry",
+    "DemandTotalsEntry",
+    "PlanningProposal",
+    "PlanningCandidate",
+    "CreatePlanningRequest",
+    "EvaluationReport",
+    "EvaluationFinding",
+    "EvaluationReportSummary",
+    "EvaluationReportList",
+    "ProjectDeletionRecord",
+    "ReportMismatch",
+    "check_report_against_comparison",
+    "is_newer_event",
     "raise_refinement_issues",
 )

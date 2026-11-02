@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/numericDeltasSource"],
+  "fieldCodes": {
+    "/numericDeltasSource": "INVALID_ENUM"
+  },
+  "criteria": ["15.7"],
+  "refinements": []
+}

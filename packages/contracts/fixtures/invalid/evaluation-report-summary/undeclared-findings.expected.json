@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/findings"],
+  "fieldCodes": {
+    "/findings": "UNDECLARED_PROPERTY"
+  },
+  "criteria": ["27.3"],
+  "refinements": []
+}

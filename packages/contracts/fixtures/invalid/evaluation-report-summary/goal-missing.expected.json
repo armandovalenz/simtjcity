@@ -1,0 +1,6 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/goal"],
+  "criteria": ["27.2"],
+  "refinements": []
+}

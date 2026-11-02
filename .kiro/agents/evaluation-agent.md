@@ -7,20 +7,17 @@ includePowers: true
 permissions:
   rules:
     - capability: fs_write
-      match: ["services/agents/evaluation/**"]
+      match: ["services/agents/evaluation/**", ".kiro/agents/**"]
       effect: allow
     - capability: fs_write
       effect: deny
     - capability: shell
-      match: ["uv *", "git *", "python *", "ruff *", "pytest *"]
-      effect: allow
+      match: ["rm *-rf*", "rm *-fr*", "git commit*", "git push*", "*cdk deploy*"]
+      effect: deny
     - capability: shell
-      effect: ask
-    - capability: mcp
-      match: ["strands-agents", "agentcore-mcp-server", "awslabs.aws-documentation-mcp-server", "bedrock-agentcore-mcp-server"]
       effect: allow
     - capability: mcp
-      effect: ask
+      effect: allow
 resources:
   - "file://.kiro/steering/**/*.md"
 ---

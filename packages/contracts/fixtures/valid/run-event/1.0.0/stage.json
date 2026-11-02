@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1.0.0",
+  "eventId": "ev-002",
+  "runId": "run-zonario01",
+  "sequence": 6,
+  "type": "run.stage",
+  "occurredAt": "2026-11-01T09:02:05Z",
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "fromStatus": "RUNNING",
+  "toStatus": "FINALIZING"
+}

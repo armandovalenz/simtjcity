@@ -1,0 +1,1 @@
+{ "code": "VALIDATION_ERROR", "paths": ["/scenarioVersionId"], "fieldCodes": { "/scenarioVersionId": "REQUIRED" }, "criteria": ["1.8"], "refinements": [] }

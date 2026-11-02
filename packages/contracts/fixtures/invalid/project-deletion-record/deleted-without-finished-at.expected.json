@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/finishedAt"],
+  "fieldCodes": {
+    "/finishedAt": "REQUIRED"
+  },
+  "criteria": ["26.7"],
+  "refinements": ["RF-33"]
+}

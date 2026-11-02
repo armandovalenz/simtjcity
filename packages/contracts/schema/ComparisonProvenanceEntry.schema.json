@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "demandRevisionId": {
+      "pattern": "^demand-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "durationSeconds": {
+      "maximum": 7200,
+      "minimum": 60,
+      "type": "integer",
+      "x-simtj-bound": "MAX_RUN_DURATION_SECONDS"
+    },
+    "metricsChecksum": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "metricsKey": {
+      "maxLength": 1024,
+      "minLength": 1,
+      "type": "string",
+      "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+    },
+    "networkRevisionId": {
+      "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "resultManifestS3Key": {
+      "maxLength": 1024,
+      "minLength": 1,
+      "type": "string",
+      "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+    },
+    "role": {
+      "enum": [
+        "BASELINE",
+        "CANDIDATE"
+      ],
+      "type": "string"
+    },
+    "runFingerprint": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "runId": {
+      "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "scenarioId": {
+      "pattern": "^scn-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "scenarioVersionId": {
+      "pattern": "^v[0-9]{6}$",
+      "type": "string"
+    },
+    "seed": {
+      "maximum": 2147483647,
+      "minimum": 0,
+      "type": "integer",
+      "x-simtj-bound": "MAX_SEED"
+    },
+    "sumoVersion": {
+      "maxLength": 32,
+      "minLength": 1,
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+",
+      "type": "string",
+      "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+    }
+  },
+  "required": [
+    "runId",
+    "role",
+    "scenarioId",
+    "scenarioVersionId",
+    "resultManifestS3Key",
+    "metricsKey",
+    "metricsChecksum",
+    "runFingerprint",
+    "networkRevisionId",
+    "demandRevisionId",
+    "seed",
+    "durationSeconds",
+    "sumoVersion"
+  ],
+  "type": "object"
+}

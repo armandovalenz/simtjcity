@@ -58,12 +58,13 @@ export const BOUND_FIXTURE_CRITERION = '20.5';
  */
 export const MAX_COMMITTED_FIXTURE_BYTES = 262_144;
 
-type BoundKeyword = 'maxLength' | 'maxItems' | 'maximum';
+type BoundKeyword = 'maxLength' | 'maxItems' | 'maximum' | 'exclusiveMaximum';
 
 const FIELD_CODE: Readonly<Record<BoundKeyword, SchemaIssueCode>> = Object.freeze({
   maxLength: 'TOO_LONG',
   maxItems: 'TOO_MANY_ITEMS',
   maximum: 'OUT_OF_RANGE',
+  exclusiveMaximum: 'OUT_OF_RANGE',
 });
 
 /** Growth rule of a recipe whose seed names none for the grown field. */
@@ -71,6 +72,7 @@ const DEFAULT_GROWTH: Readonly<Record<BoundKeyword, Growth | null>> = Object.fre
   maxLength: { rule: 'pad-ascii', params: {} },
   maxItems: { rule: 'repeat-last-item', params: {} },
   maximum: null,
+  exclusiveMaximum: null,
 });
 
 export interface BoundFixtureContract {
@@ -127,6 +129,8 @@ function boundKeyword(node: JsonObject, value: JsonValue): BoundKeyword | null {
   if (typeof value === 'string' && typeof node['maxLength'] === 'number') return 'maxLength';
   if (Array.isArray(value) && typeof node['maxItems'] === 'number') return 'maxItems';
   if (typeof value === 'number' && typeof node['maximum'] === 'number') return 'maximum';
+  if (typeof value === 'number' && typeof node['exclusiveMaximum'] === 'number')
+    return 'exclusiveMaximum';
   return null;
 }
 
@@ -258,6 +262,10 @@ function exceed(
     }
     case 'maximum':
       return target;
+    case 'exclusiveMaximum':
+      // The bound value itself violates `< limit`; `limit + 1` would too, but the
+      // boundary value is the minimal one-step-over for an exclusive maximum.
+      return location.limit;
   }
 }
 

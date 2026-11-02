@@ -1,0 +1,50 @@
+{
+  "recipeVersion": 1,
+  "contract": "ResultManifest",
+  "seed": {
+    "schemaVersion": "1.0.1",
+    "runId": "run-001",
+    "status": "CANCELLED",
+    "sumoVersion": "1.20.0",
+    "scenarioVersionId": "v000002",
+    "networkRevisionId": "net-001",
+    "demandRevisionId": "demand-001",
+    "seed": 42,
+    "durationSeconds": 600,
+    "runFingerprint": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+    "labels": [
+      "SIMULATED",
+      "SYNTHETIC_DEMAND"
+    ],
+    "metricsKey": "projects/prj-001/runs/run-001/metrics.json",
+    "trajectoryKeys": [
+      "projects/prj-001/runs/run-001/trajectory-0.json"
+    ],
+    "artifactChecksums": [
+      {
+        "s3Key": "projects/prj-001/runs/run-001/metrics.json",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+      },
+      {
+        "s3Key": "projects/prj-001/runs/run-001/trajectory-0.json",
+        "checksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+      }
+    ]
+  },
+  "pointer": "/trajectoryKeys",
+  "bound": {
+    "constant": "MAX_TRAJECTORY_KEYS",
+    "keyword": "maxItems",
+    "value": 9999
+  },
+  "growth": {
+    "rule": "distinct-ids",
+    "params": {
+      "idPointer": "",
+      "prefix": "projects/prj-001/runs/run-001/trajectory-"
+    }
+  },
+  "targetSize": 10000,
+  "sha256": "739b2232dd1340c9af725a5b709b5bcd7a7dc51a4faefbfbb167e3a19305f2aa"
+}

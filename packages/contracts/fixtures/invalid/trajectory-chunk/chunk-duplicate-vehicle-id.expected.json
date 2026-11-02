@@ -1,0 +1,1 @@
+{ "code": "VALIDATION_ERROR", "paths": ["/vehicles"], "fieldCodes": { "/vehicles": "DUPLICATE" }, "criteria": ["12.5"], "refinements": ["RF-10"] }

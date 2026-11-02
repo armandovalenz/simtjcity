@@ -1,0 +1,9 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": ["/expiresAt"],
+  "fieldCodes": {
+    "/expiresAt": "INVARIANT_VIOLATED"
+  },
+  "criteria": ["26.11"],
+  "refinements": ["RF-34"]
+}

@@ -1,0 +1,1 @@
+{ "code": "VALIDATION_ERROR", "paths": ["/labels"], "fieldCodes": { "/labels": "INVARIANT_VIOLATED" }, "criteria": ["10.10"], "refinements": ["RF-08"] }

@@ -1,0 +1,17 @@
+{
+  "runId": "run-candidate0",
+  "demandRevisionId": "demand-rush01",
+  "zoneSetRevisionId": "zones-zonario01",
+  "manifestS3Key": "projects/prj-tijuana/demand/demand-rush01/manifest.json",
+  "manifestChecksum": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+  "odTotalsByVehicleClass": {
+    "passenger": 500,
+    "taxi": 40,
+    "motorcycle": 30,
+    "delivery": 20,
+    "truck": 10,
+    "trailer": 5,
+    "coach": 3,
+    "bicycle": 60
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/candidates/0/operations/1/durationSeconds"
+  ],
+  "fieldCodes": {
+    "/candidates/0/operations/1/durationSeconds": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

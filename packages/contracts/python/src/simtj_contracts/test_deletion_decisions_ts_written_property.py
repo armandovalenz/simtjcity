@@ -127,8 +127,7 @@ def test_python_deletion_decision_matches_ts(line_number: int, record: dict[str,
     # Both reject: the top-level code and the set of field-error paths must match.
     assert result.issues is not None, f"line {line_number}: rejected but no issues"
     assert result.issues.code == record["code"], (
-        f"line {line_number}: code mismatch, TS {record['code']!r} vs "
-        f"Python {result.issues.code!r}"
+        f"line {line_number}: code mismatch, TS {record['code']!r} vs Python {result.issues.code!r}"
     )
     python_paths = {fe.path for fe in result.issues.field_errors}
     assert python_paths == set(record["paths"]), (

@@ -152,9 +152,7 @@ def _injection(draw: st.DrawFn) -> tuple[str, dict[str, str]]:
     while tripping no 0-floor. ``params`` carries the ``vehicleClass`` or ``field`` the
     chosen kind needs.
     """
-    kind = draw(
-        st.sampled_from(("drop-trip", "per-class-balance", "total-not-sum", "trip-count"))
-    )
+    kind = draw(st.sampled_from(("drop-trip", "per-class-balance", "total-not-sum", "trip-count")))
     if kind == "per-class-balance":
         return kind, {"vehicleClass": draw(st.sampled_from(VEHICLE_CLASSES))}
     if kind == "total-not-sum":
@@ -201,9 +199,7 @@ def test_routability_counts_cannot_drop_a_trip(
     """  # noqa: E501 (the first docstring line is the fixed property tag)
     # Accepted side: a fully balanced manifest passes RF-25.
     control = parse_contract("DemandRevisionManifest", manifest)
-    assert control.ok is True, (
-        None if control.issues is None else control.issues.code
-    )
+    assert control.ok is True, None if control.issues is None else control.issues.code
 
     # Rejected side: one injected imbalance breaks criterion 36.
     kind, params = injection

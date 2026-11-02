@@ -318,9 +318,7 @@ def test_planning_proposal_duplicate_candidate_op_id(data: st.DataObject) -> Non
         for index, cand in enumerate(candidates)
     ]
     document = {**proposal, "candidates": new_candidates}
-    _expect_single_duplicate(
-        "PlanningProposal", document, f"/candidates/{c}/operations/{j}/opId"
-    )
+    _expect_single_duplicate("PlanningProposal", document, f"/candidates/{c}/operations/{j}/opId")
 
 
 @given(data=st.data())

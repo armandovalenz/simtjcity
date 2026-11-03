@@ -19,7 +19,9 @@
     "diff": "tsc -p tsconfig.build.json && cdk diff"
   },
   "dependencies": {
+    "@simtj/contracts": "workspace:*",
     "aws-cdk-lib": "catalog:",
+    "cdk-nag": "catalog:",
     "constructs": "catalog:"
   },
   "devDependencies": {

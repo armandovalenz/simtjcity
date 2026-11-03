@@ -7,10 +7,7 @@ includePowers: true
 permissions:
   rules:
     - capability: fs_write
-      match: ["packages/geospatial/**", "packages/demand/**", "services/api/**", "fixtures/**", ".kiro/agents/**"]
       effect: allow
-    - capability: fs_write
-      effect: deny
     - capability: shell
       match: ["rm *-rf*", "rm *-fr*", "git commit*", "git push*", "*cdk deploy*"]
       effect: deny

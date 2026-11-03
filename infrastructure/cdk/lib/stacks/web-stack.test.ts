@@ -1,0 +1,557 @@
+// `lib/stacks/web-stack.test.ts` — the full `Template.fromStack` unit suite for
+// the Web_Stack (`SimTJ-<Env>-Web`), task 18.4.
+//
+// The Web_Stack is the S3 + CloudFront + Origin Access Control static-hosting
+// plane for the SPA (ADR-011, design IS-8/A-39/A-40, Requirement 21). It is
+// built here exactly as `bin/app.ts` wires it: the `us-east-1` Web_Cert_Stack
+// supplies the viewer certificate as a cross-region typed prop, and the Auth,
+// Api and Realtime stack outputs (user pool id, public-client id, Cognito domain
+// URL, API base URL, IoT ATS endpoint) fold into the Runtime_Config and the CSP.
+//
+// The suite synthesizes both Environments from the committed `cdk.json` through
+// the same `loadConfig(reader, {})` pattern the sibling stack tests use, and
+// pins, for both Environments unless a case is inherently env-specific:
+//
+//   - Web_Bucket: all four Block Public Access flags, no `WebsiteConfiguration`,
+//     `BucketOwnerEnforced`, SSE-S3, enforced SSL (21.2, 21.3);
+//   - an `AWS::CloudFront::OriginAccessControl` with SigV4, and NO Origin Access
+//     Identity (21.4);
+//   - the bucket policy grants `s3:GetObject` to the `cloudfront.amazonaws.com`
+//     service principal with an `aws:SourceArn` condition pinned to this
+//     distribution (21.4);
+//   - the distribution: the single alternate name `webDomainName`,
+//     `redirect-to-https`, `TLSv1.2_2021`, `HTTP2_AND_3`, the `index.html`
+//     default root object, no custom error responses, and the `/*` + `/assets/*`
+//     behaviors (21.11–21.13, 21.17, 21.22);
+//   - the response headers policy: HSTS two years without subdomains/preload,
+//     `nosniff`, `strict-origin-when-cross-origin`, `DENY`, every header
+//     overriding, and the CSP equal to `buildCsp(...)` over the same origins the
+//     stack passes (21.10, 21.14);
+//   - the Assets deployment with immutable cache headers and the Shell
+//     deployment with `no-cache` and an invalidation of exactly `/index.html`
+//     and `/config.json` (21.15, 21.17);
+//   - with the committed `UNSET` zone id, ZERO `AWS::Route53::RecordSet`; with a
+//     real zone id, exactly one `A` and one `AAAA` alias named `webDomainName`
+//     (21.8);
+//   - the Runtime_Config `config.json` key is deployed (21.16, 21.22).
+
+import { App } from 'aws-cdk-lib';
+import { Match, Template } from 'aws-cdk-lib/assertions';
+import { describe, expect, it } from 'vitest';
+
+import cdkJson from '../../cdk.json' with { type: 'json' };
+import { buildCsp } from '../csp.js';
+import { type ContextReader, type InfraConfig, loadConfig } from '../config.js';
+import { AgentsStack } from './agents-stack.js';
+import { ApiStack } from './api-stack.js';
+import { AuthStack } from './auth-stack.js';
+import { CostStack } from './cost-stack.js';
+import { MetadataStack } from './metadata-stack.js';
+import { NetworkStack } from './network-stack.js';
+import { RealtimeStack } from './realtime-stack.js';
+import { SimulationStack } from './simulation-stack.js';
+import { StorageStack } from './storage-stack.js';
+import { WebCertStack } from './web-cert-stack.js';
+import { WebStack } from './web-stack.js';
+
+const S3_BUCKET = 'AWS::S3::Bucket';
+const S3_BUCKET_POLICY = 'AWS::S3::BucketPolicy';
+const CF_DISTRIBUTION = 'AWS::CloudFront::Distribution';
+const CF_OAC = 'AWS::CloudFront::OriginAccessControl';
+const CF_RESPONSE_HEADERS_POLICY = 'AWS::CloudFront::ResponseHeadersPolicy';
+const ROUTE53_RECORD = 'AWS::Route53::RecordSet';
+const CUSTOM_BUCKET_DEPLOYMENT = 'Custom::CDKBucketDeployment';
+
+const ENVS = ['dev', 'demo'] as const;
+type Env = (typeof ENVS)[number];
+
+const COMMITTED = (cdkJson as { context: { environments: Record<string, unknown> } }).context
+  .environments;
+
+function reader(top: Record<string, unknown>): ContextReader {
+  return {
+    tryGetContext(key: string): unknown {
+      if (key === 'environments') return COMMITTED;
+      return top[key];
+    },
+  };
+}
+
+function configFor(env: Env, top: Record<string, unknown> = {}): InfraConfig {
+  return loadConfig(reader({ env, region: 'us-west-2', ...top }), {});
+}
+
+const prefixWord = (env: Env): string => (env === 'dev' ? 'Dev' : 'Demo');
+
+/**
+ * One fully-wired Web_Stack plus the construct references its CSP depends on,
+ * all in a single `App`. Keeping the upstream references lets a test recompute
+ * the expected CSP from `buildCsp` over the SAME tokens the stack passes (the
+ * API base URL, Cognito domain URL, `wss://<iotEndpoint>` and the terrain
+ * origin when set) and resolve it against this very stack — so the assertion is
+ * "the policy CSP equals `buildCsp` output", not a hardcoded string.
+ */
+interface WebSystem {
+  web: WebStack;
+  template: Template;
+  cspInputs: {
+    apiOrigin: string;
+    cognitoOrigin: string;
+    iotWssOrigin: string;
+    terrainOrigin?: string;
+  };
+}
+
+/**
+ * Build the Web_Stack with its real upstream stacks as typed props, exactly as
+ * `bin/app.ts` does: the `us-east-1` Web_Cert_Stack for the cross-region viewer
+ * certificate, and the Auth/Api/Realtime outputs for the Runtime_Config + CSP.
+ */
+function webSystem(env: Env, top: Record<string, unknown> = {}): WebSystem {
+  const config = configFor(env, top);
+  const prefix = config.envPrefix;
+  const app = new App();
+
+  const webCert = new WebCertStack(app, `${prefix}WebCert`, {
+    config,
+    region: 'us-east-1',
+    crossRegionReferences: true,
+  });
+  const auth = new AuthStack(app, `${prefix}Auth`, { config, crossRegionReferences: true });
+  const agents = new AgentsStack(app, `${prefix}Agents`, { config });
+  const network = new NetworkStack(app, `${prefix}Network`, { config });
+  const storage = new StorageStack(app, `${prefix}Storage`, { config });
+  const metadata = new MetadataStack(app, `${prefix}Metadata`, { config });
+  const cost = new CostStack(app, `${prefix}Cost`, { config });
+  const simulation = new SimulationStack(app, `${prefix}Simulation`, {
+    config,
+    ownerSpec: 'simulation-lifecycle',
+    vpc: network.vpc,
+    taskSecurityGroup: network.taskSecurityGroup,
+    artifactBucket: storage.artifactBucket,
+    projectsTable: metadata.projectsTable,
+    simulationsTable: metadata.simulationsTable,
+    limits: cost.limits,
+  });
+  const api = new ApiStack(app, `${prefix}Api`, {
+    config,
+    userPool: auth.userPool,
+    acceptedClientIds: auth.acceptedClientIds,
+    artifactBucket: storage.artifactBucket,
+    projectsTable: metadata.projectsTable,
+    simulationsTable: metadata.simulationsTable,
+    runFunctions: {
+      runCreate: simulation.functionsById['run-create'].fn,
+      runRead: simulation.functionsById['run-read'].fn,
+      runCancel: simulation.functionsById['run-cancel'].fn,
+    },
+    agents: agents.runtimes,
+  });
+  const realtime = new RealtimeStack(app, `${prefix}Realtime`, {
+    config,
+    ownerSpec: 'realtime-mqtt',
+    userPool: auth.userPool,
+    acceptedClientIds: auth.acceptedClientIds,
+    projectsTable: metadata.projectsTable,
+    simulationsTable: metadata.simulationsTable,
+  });
+
+  const web = new WebStack(app, `${prefix}Web`, {
+    config,
+    crossRegionReferences: true,
+    webCertificate: webCert.webCertificate,
+    userPool: auth.userPool,
+    cognitoClientId: auth.publicClient.userPoolClientId,
+    cognitoDomainUrl: auth.cognitoDomainUrl,
+    apiBaseUrl: api.apiBaseUrl,
+    iotEndpointAddress: realtime.iotEndpointAddress,
+    ...(cost.fallbackFlag !== undefined
+      ? { fallbackFlagParameterName: `/simtj/${config.env}/flags/fallbackMode` }
+      : {}),
+  });
+
+  return {
+    web,
+    template: Template.fromStack(web),
+    cspInputs: {
+      apiOrigin: api.apiBaseUrl,
+      cognitoOrigin: auth.cognitoDomainUrl,
+      iotWssOrigin: `wss://${realtime.iotEndpointAddress}`,
+      ...(config.tiles.terrainSourceUrl !== undefined
+        ? { terrainOrigin: new URL(config.tiles.terrainSourceUrl).origin }
+        : {}),
+    },
+  };
+}
+
+function webStack(env: Env, top: Record<string, unknown> = {}): WebStack {
+  return webSystem(env, top).web;
+}
+
+function templateFor(env: Env, top: Record<string, unknown> = {}): Template {
+  return webSystem(env, top).template;
+}
+
+/**
+ * The response headers policy's CSP value, as it appears in the template (a
+ * `Fn::Join` of literals and cross-stack tokens, since the origins are stack
+ * outputs).
+ */
+function cspHeaderValue(template: Template): unknown {
+  const policies = template.findResources(CF_RESPONSE_HEADERS_POLICY);
+  const policy = Object.values(policies)[0] as {
+    Properties: {
+      ResponseHeadersPolicyConfig: {
+        SecurityHeadersConfig: {
+          ContentSecurityPolicy: { ContentSecurityPolicy: unknown };
+        };
+      };
+    };
+  };
+  return policy.Properties.ResponseHeadersPolicyConfig.SecurityHeadersConfig.ContentSecurityPolicy
+    .ContentSecurityPolicy;
+}
+
+/** The `SystemMetadata` map of a bucket deployment custom resource. */
+function deploymentSystemMetadata(resource: {
+  Properties: { SystemMetadata?: Record<string, string> };
+}): Record<string, string> {
+  return resource.Properties.SystemMetadata ?? {};
+}
+
+/** Resolve a token/intrinsic against a stack to a plain JSON value (`Stack.resolve` is `any`). */
+function resolveToken(stack: WebStack, value: unknown): unknown {
+  return stack.resolve(value) as unknown;
+}
+
+/** The single distribution's `DistributionConfig`. */
+function distributionConfig(template: Template): Record<string, unknown> {
+  const distros = template.findResources(CF_DISTRIBUTION);
+  return (Object.values(distros)[0] as { Properties: { DistributionConfig: Record<string, unknown> } })
+    .Properties.DistributionConfig;
+}
+
+describe('Feature: infrastructure-security — Web_Stack Web_Bucket (R21)', () => {
+  it.each(ENVS)('names the stack SimTJ-<Env>-Web in %s', (env) => {
+    expect(webStack(env).stackName).toBe(`SimTJ-${prefixWord(env)}-Web`);
+  });
+
+  it.each(ENVS)('creates exactly one private bucket with all Block Public Access on (21.2) in %s', (env) => {
+    const template = templateFor(env);
+    template.resourceCountIs(S3_BUCKET, 1);
+    template.hasResourceProperties(S3_BUCKET, {
+      PublicAccessBlockConfiguration: {
+        BlockPublicAcls: true,
+        BlockPublicPolicy: true,
+        IgnorePublicAcls: true,
+        RestrictPublicBuckets: true,
+      },
+    });
+  });
+
+  it.each(ENVS)('enables no S3 website configuration — CloudFront + OAC only (21.1) in %s', (env) => {
+    const buckets = templateFor(env).findResources(S3_BUCKET);
+    const props = (Object.values(buckets)[0] as { Properties: Record<string, unknown> }).Properties;
+    expect(props['WebsiteConfiguration']).toBeUndefined();
+  });
+
+  it.each(ENVS)('enforces bucket-owner ownership and SSE-S3 (21.2) in %s', (env) => {
+    templateFor(env).hasResourceProperties(S3_BUCKET, {
+      OwnershipControls: {
+        Rules: Match.arrayWith([{ ObjectOwnership: 'BucketOwnerEnforced' }]),
+      },
+      BucketEncryption: {
+        ServerSideEncryptionConfiguration: Match.arrayWith([
+          Match.objectLike({
+            ServerSideEncryptionByDefault: { SSEAlgorithm: 'AES256' },
+          }),
+        ]),
+      },
+    });
+  });
+
+  it.each(ENVS)('adds the enforced-SSL deny statement to the bucket policy (21.2) in %s', (env) => {
+    templateFor(env).hasResourceProperties(S3_BUCKET_POLICY, {
+      PolicyDocument: Match.objectLike({
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Effect: 'Deny',
+            Action: Match.anyValue(),
+            Condition: { Bool: { 'aws:SecureTransport': 'false' } },
+          }),
+        ]),
+      }),
+    });
+  });
+});
+
+describe('Feature: infrastructure-security — Web_Stack OAC (R21.4)', () => {
+  it.each(ENVS)('creates exactly one Origin Access Control with SigV4 (21.4) in %s', (env) => {
+    const template = templateFor(env);
+    template.resourceCountIs(CF_OAC, 1);
+    template.hasResourceProperties(CF_OAC, {
+      OriginAccessControlConfig: Match.objectLike({
+        OriginAccessControlOriginType: 's3',
+        SigningBehavior: 'always',
+        SigningProtocol: 'sigv4',
+      }),
+    });
+  });
+
+  it.each(ENVS)('creates NO Origin Access Identity — OAC replaces the legacy OAI (21.4) in %s', (env) => {
+    const template = templateFor(env);
+    // No CloudFront OAI resource at all.
+    template.resourceCountIs('AWS::CloudFront::CloudFrontOriginAccessIdentity', 0);
+    // And the distribution's origin carries an empty OriginAccessIdentity string
+    // (the OAC-managed S3 origin), never a non-empty legacy OAI reference.
+    const json = JSON.stringify(distributionConfig(template));
+    expect(json).not.toContain('origin-access-identity/cloudfront');
+  });
+
+  it.each(ENVS)('grants s3:GetObject to the CloudFront service principal with a SourceArn on this distribution (21.4) in %s', (env) => {
+    templateFor(env).hasResourceProperties(S3_BUCKET_POLICY, {
+      PolicyDocument: Match.objectLike({
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Effect: 'Allow',
+            Action: 's3:GetObject',
+            Principal: { Service: 'cloudfront.amazonaws.com' },
+            Condition: Match.objectLike({
+              StringEquals: Match.objectLike({ 'AWS:SourceArn': Match.anyValue() }),
+            }),
+          }),
+        ]),
+      }),
+    });
+  });
+
+  it.each(ENVS)('binds the distribution origin to the OAC (not an OAI) in %s', (env) => {
+    const config = distributionConfig(templateFor(env));
+    const origins = config['Origins'] as Array<{ OriginAccessControlId?: unknown; S3OriginConfig?: { OriginAccessIdentity?: string } }>;
+    expect(origins.length).toBeGreaterThan(0);
+    // Every S3 origin references an OAC id and leaves the legacy OAI empty.
+    for (const origin of origins) {
+      expect(origin.OriginAccessControlId).toBeDefined();
+      const oai = origin.S3OriginConfig?.OriginAccessIdentity;
+      if (oai !== undefined) expect(oai).toBe('');
+    }
+  });
+});
+
+describe('Feature: infrastructure-security — Web_Stack distribution (R21)', () => {
+  it.each(ENVS)('sets the single alternate domain name to webDomainName (21.22) in %s', (env) => {
+    const cfg = configFor(env);
+    const config = distributionConfig(templateFor(env));
+    expect(config['Aliases']).toEqual([cfg.web.domainName]);
+  });
+
+  it.each(ENVS)('uses the us-east-1 viewer certificate with TLSv1.2_2021 and SNI (21.5) in %s', (env) => {
+    const config = distributionConfig(templateFor(env));
+    const viewerCert = config['ViewerCertificate'] as {
+      MinimumProtocolVersion?: string;
+      SslSupportMethod?: string;
+      AcmCertificateArn?: unknown;
+    };
+    expect(viewerCert.MinimumProtocolVersion).toBe('TLSv1.2_2021');
+    expect(viewerCert.SslSupportMethod).toBe('sni-only');
+    expect(viewerCert.AcmCertificateArn).toBeDefined();
+  });
+
+  it.each(ENVS)('negotiates HTTP/2 and HTTP/3 (21.22) in %s', (env) => {
+    expect(distributionConfig(templateFor(env))['HttpVersion']).toBe('http2and3');
+  });
+
+  it.each(ENVS)('serves index.html as the default root object (21.13) in %s', (env) => {
+    expect(distributionConfig(templateFor(env))['DefaultRootObject']).toBe('index.html');
+  });
+
+  it.each(ENVS)('redirects viewers to HTTPS on every behavior (21.11) in %s', (env) => {
+    const config = distributionConfig(templateFor(env));
+    const defaultBehavior = config['DefaultCacheBehavior'] as { ViewerProtocolPolicy?: string };
+    expect(defaultBehavior.ViewerProtocolPolicy).toBe('redirect-to-https');
+    const cacheBehaviors = (config['CacheBehaviors'] ?? []) as Array<{
+      PathPattern?: string;
+      ViewerProtocolPolicy?: string;
+    }>;
+    for (const behavior of cacheBehaviors) {
+      expect(behavior.ViewerProtocolPolicy).toBe('redirect-to-https');
+    }
+  });
+
+  it.each(ENVS)('defines exactly the /assets/* additional behavior (21.17) in %s', (env) => {
+    const config = distributionConfig(templateFor(env));
+    const cacheBehaviors = (config['CacheBehaviors'] ?? []) as Array<{ PathPattern?: string }>;
+    const patterns = cacheBehaviors.map((b) => b.PathPattern);
+    expect(patterns).toEqual(['/assets/*']);
+  });
+
+  it.each(ENVS)('attaches the spaRewrite function to the default behavior only, not /assets/* (21.12) in %s', (env) => {
+    const config = distributionConfig(templateFor(env));
+    const defaultBehavior = config['DefaultCacheBehavior'] as {
+      FunctionAssociations?: unknown[];
+    };
+    expect((defaultBehavior.FunctionAssociations ?? []).length).toBe(1);
+    const cacheBehaviors = (config['CacheBehaviors'] ?? []) as Array<{
+      FunctionAssociations?: unknown[];
+    }>;
+    for (const behavior of cacheBehaviors) {
+      expect(behavior.FunctionAssociations ?? []).toHaveLength(0);
+    }
+  });
+
+  it.each(ENVS)('defines no custom error responses (21.13) in %s', (env) => {
+    expect(distributionConfig(templateFor(env))['CustomErrorResponses']).toBeUndefined();
+  });
+
+  it.each(ENVS)('attaches the response headers policy to both behaviors in %s', (env) => {
+    const config = distributionConfig(templateFor(env));
+    const defaultBehavior = config['DefaultCacheBehavior'] as { ResponseHeadersPolicyId?: unknown };
+    expect(defaultBehavior.ResponseHeadersPolicyId).toBeDefined();
+    const cacheBehaviors = (config['CacheBehaviors'] ?? []) as Array<{
+      ResponseHeadersPolicyId?: unknown;
+    }>;
+    for (const behavior of cacheBehaviors) {
+      expect(behavior.ResponseHeadersPolicyId).toBeDefined();
+    }
+  });
+});
+
+describe('Feature: infrastructure-security — Web_Stack response headers (R21.10, R21.14)', () => {
+  it.each(ENVS)('sets the fixed security headers with every override true (21.10) in %s', (env) => {
+    templateFor(env).hasResourceProperties(CF_RESPONSE_HEADERS_POLICY, {
+      ResponseHeadersPolicyConfig: Match.objectLike({
+        SecurityHeadersConfig: Match.objectLike({
+          StrictTransportSecurity: {
+            // Two years, no subdomains, no preload (21.10, A-11).
+            AccessControlMaxAgeSec: 63072000,
+            IncludeSubdomains: false,
+            Preload: false,
+            Override: true,
+          },
+          ContentTypeOptions: { Override: true },
+          ReferrerPolicy: {
+            ReferrerPolicy: 'strict-origin-when-cross-origin',
+            Override: true,
+          },
+          FrameOptions: { FrameOption: 'DENY', Override: true },
+          ContentSecurityPolicy: Match.objectLike({ Override: true }),
+        }),
+      }),
+    });
+  });
+
+  it.each(ENVS)('sets the CSP equal to buildCsp over the same origins the stack passes (21.14) in %s', (env) => {
+    const system = webSystem(env);
+    // The origins are cross-stack tokens, so the template CSP is an Fn::Join.
+    // Compute the expected CSP from buildCsp over the SAME props the stack
+    // passes, then resolve both against this stack so the token structure is
+    // identical — the comparison is "policy CSP equals buildCsp output".
+    const expected = resolveToken(system.web, buildCsp(system.cspInputs));
+    const actual = resolveToken(system.web, cspHeaderValue(system.template));
+    expect(actual).toEqual(expected);
+  });
+
+  it.each(ENVS)('leaves script-src exactly \'self\' — no unsafe-eval/inline widening (21.14) in %s', (env) => {
+    // The literal fragments of the Fn::Join carry the directive text; flatten
+    // them to a single string for the substring checks.
+    const csp = JSON.stringify(cspHeaderValue(templateFor(env)));
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).not.toContain('unsafe-eval');
+    expect(csp).not.toContain("script-src 'self' 'unsafe-inline'");
+  });
+
+  it('widens connect-src and img-src with the terrain origin when terrainSourceUrl is set (A-39)', () => {
+    const terrainSourceUrl = 'https://terrain.example.com/tiles/{z}/{x}/{y}.png';
+    const system = webSystem('dev', { terrainSourceUrl });
+    const expected = resolveToken(system.web, buildCsp(system.cspInputs));
+    const actual = resolveToken(system.web, cspHeaderValue(system.template));
+    expect(actual).toEqual(expected);
+    expect(JSON.stringify(actual)).toContain('https://terrain.example.com');
+  });
+});
+
+describe('Feature: infrastructure-security — Web_Stack bucket deployments (R21.15, R21.17)', () => {
+  it.each(ENVS)('creates two bucket deployments (assets + shell) in %s', (env) => {
+    templateFor(env).resourceCountIs(CUSTOM_BUCKET_DEPLOYMENT, 2);
+  });
+
+  it.each(ENVS)('gives the assets deployment immutable, one-year, public cache headers (21.17) in %s', (env) => {
+    const deployments = templateFor(env).findResources(CUSTOM_BUCKET_DEPLOYMENT);
+    const assets = Object.values(deployments).filter((d) => {
+      const props = d.Properties as { DestinationBucketKeyPrefix?: string };
+      return props.DestinationBucketKeyPrefix === 'assets';
+    });
+    expect(assets).toHaveLength(1);
+    const cacheControl = deploymentSystemMetadata(
+      assets[0] as { Properties: { SystemMetadata?: Record<string, string> } },
+    )['cache-control'];
+    expect(cacheControl).toContain('public');
+    expect(cacheControl).toContain('max-age=31536000');
+    expect(cacheControl).toContain('immutable');
+  });
+
+  it.each(ENVS)('gives the shell deployment no-cache and invalidates exactly /index.html and /config.json (21.15) in %s', (env) => {
+    const deployments = templateFor(env).findResources(CUSTOM_BUCKET_DEPLOYMENT);
+    const shell = Object.values(deployments).filter((d) => {
+      const props = d.Properties as { DistributionPaths?: string[] };
+      return Array.isArray(props.DistributionPaths);
+    });
+    expect(shell).toHaveLength(1);
+    const props = shell[0]?.Properties as {
+      SystemMetadata?: Record<string, string>;
+      DistributionPaths?: string[];
+      DistributionId?: unknown;
+    };
+    expect(deploymentSystemMetadata({ Properties: props })['cache-control']).toContain('no-cache');
+    expect([...(props.DistributionPaths ?? [])].sort()).toEqual(['/config.json', '/index.html']);
+    // The invalidation targets this distribution.
+    expect(props.DistributionId).toBeDefined();
+  });
+
+  it.each(ENVS)('deploys the Runtime_Config config.json through the shell deployment (21.16, 21.22) in %s', (env) => {
+    // The shell deployment is the only one carrying a DistributionPaths list,
+    // and the config.json is one of the two invalidated entry points, so its key
+    // is deployed. The sources are packaged as assets, so assert the invalidation
+    // path set includes config.json as the user-visible contract.
+    const deployments = templateFor(env).findResources(CUSTOM_BUCKET_DEPLOYMENT);
+    const shell = Object.values(deployments).find((d) =>
+      Array.isArray((d.Properties as { DistributionPaths?: string[] }).DistributionPaths),
+    );
+    const paths = (shell?.Properties as { DistributionPaths?: string[] }).DistributionPaths ?? [];
+    expect(paths).toContain('/config.json');
+  });
+});
+
+describe('Feature: infrastructure-security — Web_Stack Route 53 aliases (R21.8)', () => {
+  it.each(ENVS)('creates ZERO RecordSets with the committed UNSET zone id (1.7) in %s', (env) => {
+    expect(configFor(env).web.hostedZoneId).toBe('UNSET');
+    templateFor(env).resourceCountIs(ROUTE53_RECORD, 0);
+  });
+
+  it.each(ENVS)('creates exactly one A and one AAAA alias named webDomainName with a real zone id (21.8) in %s', (env) => {
+    const zoneId = 'Z1234567890ABCDEFGHIJ';
+    const template = templateFor(env, { webHostedZoneId: zoneId });
+    const cfg = configFor(env, { webHostedZoneId: zoneId });
+    template.resourceCountIs(ROUTE53_RECORD, 2);
+
+    const records = Object.values(template.findResources(ROUTE53_RECORD)).map(
+      (r) => r.Properties as { Type: string; Name: string; AliasTarget?: unknown },
+    );
+    const byType = (type: string): typeof records => records.filter((r) => r.Type === type);
+    expect(byType('A')).toHaveLength(1);
+    expect(byType('AAAA')).toHaveLength(1);
+    // Both are aliases named for the web domain (CDK appends the trailing dot).
+    for (const record of records) {
+      expect(record.Name).toBe(`${cfg.web.domainName}.`);
+      expect(record.AliasTarget).toBeDefined();
+    }
+  });
+
+  it.each(ENVS)('creates only A/AAAA record types — no CNAME/TXT/MX on the shared zone (21.8) in %s', (env) => {
+    const template = templateFor(env, { webHostedZoneId: 'Z1234567890ABCDEFGHIJ' });
+    const types = Object.values(template.findResources(ROUTE53_RECORD)).map(
+      (r) => (r.Properties as { Type: string }).Type,
+    );
+    expect(new Set(types)).toEqual(new Set(['A', 'AAAA']));
+  });
+});

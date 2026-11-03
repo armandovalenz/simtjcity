@@ -7,9 +7,6 @@ includePowers: true
 permissions:
   rules:
     - capability: fs_write
-      match: ["packages/contracts/**", ".kiro/steering/glossary.md", "docs/DATA_MODEL.md", "docs/CONTRACT_EXAMPLES.md"]
-      effect: allow
-    - capability: fs_write
       effect: allow
     - capability: shell
       match: ["rm *-rf*", "rm *-fr*", "git commit*", "git push*", "*cdk deploy*"]

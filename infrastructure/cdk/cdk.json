@@ -1,3 +1,41 @@
 {
-  "app": "node dist/bin/app.js"
+  "app": "node dist/bin/app.js",
+  "context": {
+    "environments": {
+      "dev": {
+        "webDomainName": "dev.simtjcity.forkork.com",
+        "webHostedZoneName": "forkork.com",
+        "webOrigins": ["https://dev.simtjcity.forkork.com", "http://localhost:5173"],
+        "sesSenderDomain": "forkork.com",
+        "sesSenderLocalPart": "noreply",
+        "sesExistingIdentity": true,
+        "monthlyBudgetUsd": 100,
+        "alertEmails": ["alerts@forkork.com"],
+        "bedrockModelArns": [
+          "arn:aws:bedrock:us-west-2:000000000000:inference-profile/PLACEHOLDER_SET_BEFORE_DEPLOY"
+        ],
+        "tileStyleUrl": "https://api.maptiler.com/maps/streets-v2/style.json",
+        "tileAttribution": "© MapTiler © OpenStreetMap contributors",
+        "iotLoggingOwner": "demo",
+        "githubRepo": "forkork/simtjcity"
+      },
+      "demo": {
+        "webDomainName": "simtjcity.forkork.com",
+        "webHostedZoneName": "forkork.com",
+        "webOrigins": ["https://simtjcity.forkork.com"],
+        "sesSenderDomain": "forkork.com",
+        "sesSenderLocalPart": "noreply",
+        "sesExistingIdentity": true,
+        "monthlyBudgetUsd": 100,
+        "alertEmails": ["alerts@forkork.com"],
+        "bedrockModelArns": [
+          "arn:aws:bedrock:us-west-2:000000000000:inference-profile/PLACEHOLDER_SET_BEFORE_DEPLOY"
+        ],
+        "tileStyleUrl": "https://api.maptiler.com/maps/streets-v2/style.json",
+        "tileAttribution": "© MapTiler © OpenStreetMap contributors",
+        "iotLoggingOwner": "demo",
+        "githubRepo": "forkork/simtjcity"
+      }
+    }
+  }
 }

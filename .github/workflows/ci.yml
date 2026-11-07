@@ -1,0 +1,166 @@
+name: CI
+
+# Requirement 6 (REQ-INFRASTRUCTURE-SECURITY-06): every pull request to main and
+# every push to main runs the same gates development agents run locally.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# 6.9: least privilege at the workflow level. Read-only contents, and the
+# workflow requests no OIDC token permission — CI never assumes an AWS role.
+# Deploy lives in deploy.yml.
+permissions:
+  contents: read
+
+# 6.12: cancel superseded runs for the same pull request (or ref on push).
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 6.1–6.12: the gate every PR must pass.
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # fetch-depth: 0 so gitleaks can scan the origin/main..HEAD range (6.7).
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 0
+
+      # 6.2: pnpm version comes from the root package.json packageManager field;
+      # no version is hardcoded here so the two cannot drift.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@7088e561eb65bb68695d245aa206f005ef30921d # v4.1.0
+
+      # 6.2: Node from .nvmrc (pinned to 24), with the pnpm store cached.
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # 6.2: Python 3.12 to match the Lambda python3.12 runtime.
+      - name: Set up Python
+        uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
+        with:
+          python-version: '3.12'
+
+      # 6.2: uv for the Python workspace.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@3259c6206f993105e3a61b142c2d97bf4b9ef83d # v7.1.0
+
+      # 6.3: the TypeScript gates, each a separate step so a failure names itself.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      # 6.3: the Python gates.
+      - name: Sync Python dependencies
+        run: uv sync --locked
+
+      - name: Pytest
+        run: uv run pytest
+
+      - name: Ruff check
+        run: uv run ruff check .
+
+      - name: Ruff format check
+        run: uv run ruff format --check .
+
+      # 6.4: fail if committed JSON Schema or Pydantic models drift from source.
+      - name: Contract drift check
+        run: pnpm --filter @simtj/contracts check:generated
+
+      # 6.6/6.7: install the pinned, checksum-verified scanners onto PATH.
+      - name: Install cfn-guard
+        run: scripts/ci/install-cfn-guard.sh
+
+      - name: Install gitleaks
+        run: scripts/ci/install-gitleaks.sh
+
+      # 6.5: synth both environments without AWS credentials. Credential
+      # variables and CDK_DEFAULT_ACCOUNT are unset for the step, the region
+      # comes from the AWS_REGION repository variable, and every other context
+      # value is read from the committed cdk.json. Each environment writes to its
+      # own output directory so the Guard_Check and Secrets_Scan see both.
+      - name: Synth dev
+        env:
+          AWS_ACCESS_KEY_ID: ''
+          AWS_SECRET_ACCESS_KEY: ''
+          AWS_SESSION_TOKEN: ''
+          AWS_PROFILE: ''
+          CDK_DEFAULT_ACCOUNT: ''
+        run: pnpm --filter @simtj/infrastructure synth -c env=dev -c region=${{ vars.AWS_REGION }} --output cdk.out/dev
+
+      - name: Synth demo
+        env:
+          AWS_ACCESS_KEY_ID: ''
+          AWS_SECRET_ACCESS_KEY: ''
+          AWS_SESSION_TOKEN: ''
+          AWS_PROFILE: ''
+          CDK_DEFAULT_ACCOUNT: ''
+        run: pnpm --filter @simtj/infrastructure synth -c env=demo -c region=${{ vars.AWS_REGION }} --output cdk.out/demo
+
+      # 6.6: run the Guard rules against the synthesized templates, then run the
+      # rule unit tests. --show-summary fail surfaces only failing rules.
+      - name: Guard check (synthesized templates)
+        run: cfn-guard validate -r infrastructure/cdk/guard/rules -d cdk.out --show-summary fail
+
+      - name: Guard rule tests
+        run: cfn-guard test -r infrastructure/cdk/guard/rules -t infrastructure/cdk/guard/tests
+
+      # 6.7: scan the PR diff range and the synthesized output. fetch-depth: 0
+      # above makes the origin/main..HEAD range resolvable.
+      - name: Secrets scan (diff)
+        run: gitleaks git --log-opts "origin/main..HEAD" --config scripts/ci/gitleaks.toml
+
+      - name: Secrets scan (cdk.out)
+        run: gitleaks dir cdk.out --config scripts/ci/gitleaks.toml
+
+  # 6.13 (P1): only when the SUMO image sources change, build it for linux/arm64
+  # without pushing, to catch a broken Dockerfile in the PR gate.
+  sumo-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Detect sumo-runner changes
+        id: filter
+        uses: dorny/paths-filter@de90cc6fb38fc0963ad72b210f1f284cd68cea36 # v3.0.2
+        with:
+          filters: |
+            sumo:
+              - 'containers/sumo-runner/**'
+
+      - name: Set up QEMU
+        if: steps.filter.outputs.sumo == 'true'
+        uses: docker/setup-qemu-action@29109295f81e9208d7d86ff1c6c12d2833863392 # v3.6.0
+
+      - name: Set up Buildx
+        if: steps.filter.outputs.sumo == 'true'
+        uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+
+      - name: Build SUMO image (arm64, no push)
+        if: steps.filter.outputs.sumo == 'true'
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        with:
+          context: containers/sumo-runner
+          platforms: linux/arm64
+          push: false

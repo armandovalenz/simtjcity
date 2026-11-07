@@ -1,0 +1,15 @@
+#
+# No IAM users or static access keys (Requirement 3.10)
+#
+# The Infra_App must contain no AWS::IAM::User and no AWS::IAM::AccessKey
+# resource. All principals are roles assumed through OIDC or service
+# principals; no long-lived credential ever exists.
+#
+
+rule iam_no_user {
+    Resources[ Type == 'AWS::IAM::User' ] empty
+}
+
+rule iam_no_access_key {
+    Resources[ Type == 'AWS::IAM::AccessKey' ] empty
+}

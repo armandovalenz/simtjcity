@@ -1,0 +1,63 @@
+#
+# S3 bucket security (Requirements 2.12, 21.1)
+#
+# Every AWS::S3::Bucket must have:
+#   - PublicAccessBlockConfiguration with all four flags = true
+#   - default server-side encryption (BucketEncryption set)
+# and the template must carry a companion AWS::S3::BucketPolicy with the
+# TLS-only deny: a Deny statement whose condition is
+# Bool { "aws:SecureTransport": "false" }.
+#
+# The SecureTransport deny lives on the BucketPolicy resource, not on the
+# bucket, so it is asserted against the AWS::S3::BucketPolicy resources rather
+# than against each individual bucket. Guard cannot cross-reference a specific
+# bucket's policy by Ref, so the rule asserts that, whenever the template
+# contains buckets, it also contains a BucketPolicy carrying the TLS deny.
+#
+
+let s3_buckets = Resources.*[ Type == 'AWS::S3::Bucket' ]
+let s3_bucket_policies = Resources.*[ Type == 'AWS::S3::BucketPolicy' ]
+
+#
+# Block Public Access: all four flags true.
+#
+rule s3_bucket_block_public_access when %s3_buckets !empty {
+    %s3_buckets {
+        Properties.PublicAccessBlockConfiguration exists
+        Properties.PublicAccessBlockConfiguration {
+            BlockPublicAcls == true
+            BlockPublicPolicy == true
+            IgnorePublicAcls == true
+            RestrictPublicBuckets == true
+        }
+    }
+}
+
+#
+# Default server-side encryption present.
+#
+rule s3_bucket_default_encryption when %s3_buckets !empty {
+    %s3_buckets {
+        Properties.BucketEncryption exists
+        Properties.BucketEncryption.ServerSideEncryptionConfiguration[*] {
+            ServerSideEncryptionByDefault.SSEAlgorithm exists
+        }
+    }
+}
+
+#
+# TLS-only deny: a BucketPolicy must exist and carry a Deny statement whose
+# condition is Bool { aws:SecureTransport: false }. The synthesized action for
+# this statement is "s3:*" (a resource-policy Deny, not an IAM identity grant),
+# which is intentional and is NOT an IAM wildcard violation (see
+# iam_no_wildcard.guard, which scopes to identity policies only).
+#
+rule s3_bucket_tls_only_deny when %s3_buckets !empty {
+    %s3_bucket_policies !empty
+    some %s3_bucket_policies {
+        some Properties.PolicyDocument.Statement[*] {
+            Effect == 'Deny'
+            Condition.Bool."aws:SecureTransport" == "false"
+        }
+    }
+}

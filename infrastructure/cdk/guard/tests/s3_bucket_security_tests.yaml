@@ -1,0 +1,52 @@
+# PASS: a compliant bucket + a BucketPolicy carrying the TLS-only deny.
+- name: compliant bucket with block-public-access, encryption and TLS deny policy
+  input:
+    Resources:
+      ArtifactBucket:
+        Type: AWS::S3::Bucket
+        Properties:
+          PublicAccessBlockConfiguration:
+            BlockPublicAcls: true
+            BlockPublicPolicy: true
+            IgnorePublicAcls: true
+            RestrictPublicBuckets: true
+          BucketEncryption:
+            ServerSideEncryptionConfiguration:
+              - ServerSideEncryptionByDefault:
+                  SSEAlgorithm: AES256
+      ArtifactBucketPolicy:
+        Type: AWS::S3::BucketPolicy
+        Properties:
+          Bucket: { Ref: ArtifactBucket }
+          PolicyDocument:
+            Statement:
+              - Effect: Deny
+                Principal: "*"
+                Action: "s3:*"
+                Resource: "*"
+                Condition:
+                  Bool:
+                    "aws:SecureTransport": "false"
+  expectations:
+    rules:
+      s3_bucket_block_public_access: PASS
+      s3_bucket_default_encryption: PASS
+      s3_bucket_tls_only_deny: PASS
+
+# FAIL: block-public-access flags not all true, no encryption, no TLS deny policy.
+- name: bucket missing block-public-access, encryption and TLS deny
+  input:
+    Resources:
+      BadBucket:
+        Type: AWS::S3::Bucket
+        Properties:
+          PublicAccessBlockConfiguration:
+            BlockPublicAcls: false
+            BlockPublicPolicy: true
+            IgnorePublicAcls: true
+            RestrictPublicBuckets: true
+  expectations:
+    rules:
+      s3_bucket_block_public_access: FAIL
+      s3_bucket_default_encryption: FAIL
+      s3_bucket_tls_only_deny: FAIL

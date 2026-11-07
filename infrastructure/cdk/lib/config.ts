@@ -9,12 +9,17 @@
 // and never carries the rejected value (so a mistyped secret cannot reach CI
 // logs).
 
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { EMAIL_PATTERN, MAX_RUN_DURATION_SECONDS } from '@simtj/contracts';
 
 import type { LimitName } from './limits.js';
 import { resolveLimits } from './limits.js';
 import { envPrefix as envPrefixFor, lowerPrefix as lowerPrefixFor } from './naming.js';
 import { PERMISSIONS, lintPermissions } from './permissions.js';
+import { parseRegister } from './register.js';
 
 /** The two deploy Environments (design `InfraConfig`). */
 export type EnvName = 'dev' | 'demo';
@@ -569,13 +574,62 @@ export function loadConfig(
   };
 
   // The permission table must satisfy every IAM lint rule (design "Lint rules",
-  // task 4.4). A violation is a configuration error, not a value error, so no
+  // task 4.4). The `REGISTERED` rule (19.5) is given the ids of the committed
+  // Request_Register rows, so an entry whose `requestId` has no row is a
+  // violation. A violation is a configuration error, not a value error, so no
   // offending action or resource reaches the message.
-  if (lintPermissions(PERMISSIONS, config).length > 0) {
+  const registerIds = readRegisterIds();
+  if (lintPermissions(PERMISSIONS, config, registerIds).length > 0) {
     throw new ConfigError('INVALID', 'permissions');
   }
 
   return deepFreeze(config);
+}
+
+// ---------------------------------------------------------------------------
+// Request_Register (19.1, 19.5)
+// ---------------------------------------------------------------------------
+
+/**
+ * The committed Request_Register lives at the package root, `REQUESTS.md`
+ * (design "Repository layout"). This module is `lib/config.ts` under the TS
+ * sources and `dist/lib/config.js` after a build, and synth runs the compiled
+ * form, so the file is found by walking up from this module's directory until a
+ * `REQUESTS.md` sits beside a `package.json` (the package root). Reading a
+ * committed file needs no credentials and is deterministic.
+ */
+function resolveRegisterPath(): string {
+  let dir = dirname(fileURLToPath(import.meta.url));
+  // Bound the walk; the package root is at most a few levels up in either layout.
+  for (let i = 0; i < 6; i += 1) {
+    const candidate = join(dir, 'REQUESTS.md');
+    if (existsSync(candidate) && existsSync(join(dir, 'package.json'))) {
+      return candidate;
+    }
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  // Not found: surface as a permissions configuration error (leaks no value).
+  throw new ConfigError('INVALID', 'permissions');
+}
+
+/**
+ * Read and parse the Request_Register, returning the set of its row ids for the
+ * `REGISTERED` lint rule (19.5). A malformed register is a configuration error:
+ * `parseRegister`'s `RegisterFormatError` is turned into
+ * `ConfigError('INVALID', 'permissions')` so synth fails clearly and no cell
+ * contents reach the message.
+ */
+function readRegisterIds(): ReadonlySet<string> {
+  const path = resolveRegisterPath();
+  const markdown = readFileSync(path, 'utf8');
+  try {
+    const rows = parseRegister(markdown);
+    return new Set(rows.map((row) => row.requestId));
+  } catch {
+    throw new ConfigError('INVALID', 'permissions');
+  }
 }
 
 // ---------------------------------------------------------------------------

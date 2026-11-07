@@ -1,0 +1,34 @@
+# PASS: roles only, no users or access keys.
+- name: roles only, no static credentials
+  input:
+    Resources:
+      RunCreateRole:
+        Type: AWS::IAM::Role
+        Properties:
+          AssumeRolePolicyDocument:
+            Statement:
+              - Effect: Allow
+                Principal:
+                  Service: lambda.amazonaws.com
+                Action: sts:AssumeRole
+  expectations:
+    rules:
+      iam_no_user: PASS
+      iam_no_access_key: PASS
+
+# FAIL: an IAM user and a static access key are present.
+- name: iam user and access key present
+  input:
+    Resources:
+      LegacyUser:
+        Type: AWS::IAM::User
+        Properties:
+          UserName: simtj-legacy
+      LegacyKey:
+        Type: AWS::IAM::AccessKey
+        Properties:
+          UserName: { Ref: LegacyUser }
+  expectations:
+    rules:
+      iam_no_user: FAIL
+      iam_no_access_key: FAIL

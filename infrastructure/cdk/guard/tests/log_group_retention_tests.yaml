@@ -1,0 +1,24 @@
+# PASS: log group with a retention period.
+- name: log group with retention
+  input:
+    Resources:
+      RunCreateLogGroup:
+        Type: AWS::Logs::LogGroup
+        Properties:
+          LogGroupName: /aws/lambda/SimTJ-Dev-run-create
+          RetentionInDays: 30
+  expectations:
+    rules:
+      log_group_has_retention: PASS
+
+# FAIL: log group with no RetentionInDays (would retain forever).
+- name: log group without retention
+  input:
+    Resources:
+      ForeverLogGroup:
+        Type: AWS::Logs::LogGroup
+        Properties:
+          LogGroupName: /aws/lambda/SimTJ-Dev-forever
+  expectations:
+    rules:
+      log_group_has_retention: FAIL

@@ -1,0 +1,19 @@
+#
+# Step Functions execution-data logging (Requirement 18.8, 11.10)
+#
+# Any AWS::StepFunctions::StateMachine that configures LoggingConfiguration must
+# set IncludeExecutionData to false, so that run inputs, S3 keys and correlation
+# IDs are never captured in the vended log group.
+#
+
+let state_machines = Resources.*[
+    Type == 'AWS::StepFunctions::StateMachine'
+    Properties.LoggingConfiguration exists
+]
+
+rule step_functions_no_execution_data when %state_machines !empty {
+    %state_machines {
+        Properties.LoggingConfiguration.IncludeExecutionData exists
+        Properties.LoggingConfiguration.IncludeExecutionData == false
+    }
+}

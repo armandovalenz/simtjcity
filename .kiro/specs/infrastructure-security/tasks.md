@@ -379,7 +379,7 @@ No task deploys. No task calls AWS with credentials. The only infrastructure com
 - [x] 16. Checkpoint: data, auth, agents, simulation and realtime stacks
   - Run `pnpm --filter infrastructure test` and both credential-free synths. Ensure all exit 0, and ask the user if questions arise.
 
-- [ ] 17. Api_Stack (with project deletion and the AI workers)
+- [x] 17. Api_Stack (with project deletion and the AI workers)
   - [x] 17.1 Implement the HTTP API, JWT authorizer, CORS, stage and access logs, and `lib/routes.ts`
     - HTTP API `SimTJ-<Env>-Api` with `HttpJwtAuthorizer` (issuer from the user pool, audience `acceptedClientIds`); CORS from `webOrigins`, route methods, the four allowed headers, max age 600; `$default` stage auto-deploy with 20 rps / burst 40; access log group with the six-field JSON format and no body or `Authorization`.
     - `lib/routes.ts` holds the route table of the design as data (method, path, component ID, `agent` throttle flag, IR ID). No route writes a Limits_Parameter or the Fallback_Flag. Wire the stack into `bin/app.ts`.
@@ -399,7 +399,7 @@ No task deploys. No task calls AWS with credentials. The only infrastructure com
     - `planning-api`, `evaluation-api` (`python3.12`, `arm64`, ≤ 29 s) on their routes, the two `POST` request routes throttled at 1 rps / burst 3; `planning-worker`, `evaluation-worker` (`python3.12`, `arm64`, 290 s, `asyncInvoke` with `maxRetryAttempts: 0` and on-failure queue), each invoked only by its API function, each with `InvokeAgentRuntime` on its own runtime only. Runtime ARNs and the API base URL parameter name go in as environment variables.
     - _Requirements: 3.9, 5.6, 5.10, 5.11, 5.15, 10.4–10.6; design IS-11_
 
-  - [-] 17.5 Implement the P1 `apiDomainName` custom domain
+  - [x] 17.5 Implement the P1 `apiDomainName` custom domain
     - Only when `apiDomainName` is set: regional `DomainName` with a regional ACM certificate validated in the Web_Hosted_Zone, `ApiMapping` to `$default`, alias `A` and `AAAA` records from `planDnsRecords`, `disableExecuteApiEndpoint: true`, and `apiBaseUrl` = `https://<apiDomainName>`.
     - _Requirements: 10.7, 21.23, 21.25_
 
@@ -464,103 +464,103 @@ No task deploys. No task calls AWS with credentials. The only infrastructure com
 - [x] 22. Checkpoint: all stacks and cross-stack tests
   - Run `pnpm --filter infrastructure test` and both credential-free synths. Ensure all exit 0, cdk-nag reports no unsuppressed error, and ask the user if questions arise.
 
-- [ ] 23. cfn-guard, cdk-nag and secrets scanning
-  - [ ] 23.1 Write the cfn-guard rules in `infrastructure/cdk/guard/` with `guard/tests/*.yaml`
+- [x] 23. cfn-guard, cdk-nag and secrets scanning
+  - [x] 23.1 Write the cfn-guard rules in `infrastructure/cdk/guard/` with `guard/tests/*.yaml`
     - Rules: every bucket has Block Public Access, default encryption and the TLS-only deny; every log group has a retention; Step Functions logging has `includeExecutionData: false`; no IAM statement with `Action: *` or `<service>:*` for a Data_Service; no `AWS::IAM::User`/`AccessKey`; every Lambda function has `LoggingConfig`. Each rule has one passing and one failing test document.
     - _Requirements: 2.12, 3.2, 3.10, 4.6, 18.8, 21.1_
 
-  - [ ] 23.2 Finalize `lib/nag-suppressions.ts` and write `test/nag.test.ts`
+  - [x] 23.2 Finalize `lib/nag-suppressions.ts` and write `test/nag.test.ts`
     - Every suppression carries the rule ID and a written reason; `test/nag.test.ts` synthesizes both Environments with `AwsSolutionsChecks` and asserts zero unsuppressed errors and that every suppression entry has a non-empty reason.
     - _Requirements: 3.11_
 
-  - [ ] 23.3 Add `scripts/ci/install-cfn-guard.sh`, `scripts/ci/install-gitleaks.sh` and the gitleaks configuration
+  - [x] 23.3 Add `scripts/ci/install-cfn-guard.sh`, `scripts/ci/install-gitleaks.sh` and the gitleaks configuration
     - Each installer downloads a pinned release and verifies its SHA-256 before use; record both versions and checksums in the PR. A gitleaks config under `scripts/ci/` extends the default rules and allowlists nothing in `cdk.out/`.
     - Verify locally only that the scripts pass `bash -n` and `shellcheck` if available; the downloads run in CI.
     - _Requirements: 6.6, 6.7, 16.7_
 
-- [ ] 24. CI and deploy workflows (`.github/`)
-  - [ ] 24.1 Write `.github/workflows/ci.yml`
+- [x] 24. CI and deploy workflows (`.github/`)
+  - [x] 24.1 Write `.github/workflows/ci.yml`
     - Triggers `pull_request` to `main` and `push` to `main`; workflow `permissions: contents: read`, no `id-token`; concurrency group per PR with `cancel-in-progress: true`; job `checks` on `ubuntu-latest`, `timeout-minutes: 30`.
     - Named steps: SHA-pinned checkout (`fetch-depth: 0`), `pnpm/action-setup` from `packageManager`, `setup-node` from `.nvmrc`, Python 3.12, `setup-uv`; `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `uv sync --locked`, `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `pnpm --filter @simtj/contracts check:generated`; synth for `dev` and `demo` with `-c region=${{ vars.AWS_REGION }}`, credential variables and `CDK_DEFAULT_ACCOUNT` unset, `--output cdk.out/<env>`; cfn-guard `validate` and `test`; gitleaks over `origin/main..HEAD` and `cdk.out`.
     - P1 job `sumo-image`: SHA-pinned `dorny/paths-filter` on `containers/sumo-runner/**`, QEMU and Buildx, `docker buildx build --platform linux/arm64` with no push.
     - Every `uses:` pinned to a 40-hex commit SHA; no `pull_request_target`.
     - _Requirements: 6.1–6.13_
 
-  - [ ] 24.2 Write `.github/workflows/deploy.yml` and `scripts/deploy-gates.sh`
+  - [x] 24.2 Write `.github/workflows/deploy.yml` and `scripts/deploy-gates.sh`
     - `workflow_dispatch` only, input `environment` choice `dev`/`demo` and optional `sesHostedZoneId`; workflow `permissions: contents: read`. Job `plan` in GitHub environment `<env>-plan` with `id-token: write`, `configure-aws-credentials` (`role-to-assume` `SimTJ-Shared-Diff`), `deploy-gates.sh`, `pnpm --filter infrastructure diff` to the job summary. Job `deploy` (`needs: plan`) in GitHub environment `<env>` (human reviewers, A-07) with `role-to-assume` `SimTJ-Shared-Deploy-<env>`, `deploy-gates.sh`, `cdk diff`, then `cdk deploy --all`. `tileApiKey` from the environment secret `TILE_API_KEY`; region from `vars.AWS_REGION`. No `AWS_ACCESS_KEY_ID` or `AWS_SECRET_ACCESS_KEY` reference.
     - `deploy-gates.sh --env <env>` exits 2 on a bad Environment and 5 naming the first failing key: image digests missing/`UNSET`, `tileApiKey` missing/empty/`UNSET`, `webHostedZoneId` `UNSET`, `sesHostedZoneId` missing on the domain-create path, and for `demo` with `sesRequireProductionAccess` `true`, `aws sesv2 get-account` reporting `ProductionAccessEnabled` `false`.
     - _Requirements: 14.29, 14.55, 15.2, 15.3, 15.6, 15.7, 16.5, 21.18, 21.19_
 
-  - [ ] 24.3 Write `test/workflows.test.ts`
+  - [x] 24.3 Write `test/workflows.test.ts`
     - Parse every file in `.github/workflows/` and assert: CI triggers, workflow permissions and no `id-token` in CI, concurrency and timeout, every `uses:` is `owner/repo@<40-hex>`, no `pull_request_target`, every CI step from 6.3–6.7 present with a name; deploy runs only on `workflow_dispatch` with the two-value input, uses the matching environment, calls `deploy-gates.sh` and `cdk diff` before `cdk deploy`, and references no static AWS key secret.
     - _Requirements: 6.1–6.12, 15.2, 15.3, 15.7, 16.5_
 
-- [ ] 25. Operator scripts (`scripts/`)
-  - [ ] 25.1 Write `scripts/lib/guard.sh`
+- [x] 25. Operator scripts (`scripts/`)
+  - [x] 25.1 Write `scripts/lib/guard.sh`
     - `require_interactive` (exit 3 when stdin is not a TTY or `CI` is non-empty, before any `aws` call), `require_env` (exit 2 unless `dev`/`demo`, or `dev` only where stated), `confirm_env` (print Environment, account from `aws sts get-caller-identity` and region, read the typed name, exit 4 on mismatch).
     - _Requirements: 14.32, 14.35, 14.40, 15.4, 15.5, 17.4_
 
-  - [ ] 25.2 Write `scripts/lib/stack-order.mjs` (`teardownOrder`)
+  - [x] 25.2 Write `scripts/lib/stack-order.mjs` (`teardownOrder`)
     - Reads the `cdk.out/manifest.json` dependency shape; returns only the target Environment's stacks (plus `SimTJ-Shared-CiAccess` only with `includeShared`), an empty list for `demo` without `includeDemo`, in reverse dependency order.
     - _Requirements: 17.2, 17.3, 17.6_
 
-  - [ ] 25.3 Write property test for the teardown order
+  - [x] 25.3 Write property test for the teardown order
     - **Property 17: Teardown order is reverse dependency order**
     - **Validates: Requirements 17.2, 17.3, 17.6**
     - The test imports `scripts/lib/stack-order.mjs` from `infrastructure/cdk/test/properties/`.
 
-  - [ ] 25.4 Write `scripts/deploy.sh`
+  - [x] 25.4 Write `scripts/deploy.sh`
     - `require_interactive`, `confirm_env`, `deploy-gates.sh`, `cdk diff` printed, then `cdk deploy --all` with the given `-c` values. Never run by an agent.
     - _Requirements: 15.4–15.7_
 
-  - [ ] 25.5 Write `scripts/teardown.sh`
+  - [x] 25.5 Write `scripts/teardown.sh`
     - Dry run by default (list stacks and retained resources, exit 0); `--execute` needs `require_interactive` and the typed name; `demo` needs `--include-demo` (else non-zero, nothing deleted); shared stack only with `--include-shared`; deletes in `teardownOrder`; prints every `RETAIN` resource with its ARN at the end.
     - _Requirements: 17.1–17.6_
 
-  - [ ] 25.6 Write `scripts/create-first-admin.sh`
+  - [x] 25.6 Write `scripts/create-first-admin.sh`
     - `--env <env> <email>`; `require_interactive`, `require_env`; email checked against the lowercase contracts `Email` pattern; email only from the positional argument (no default, prompt, file, environment variable or context read, no email literal in the source); `AdminGetUser` must return `UserNotFoundException`, else exit non-zero without change; `AdminCreateUser` with `email`, `email_verified=true`, `--message-action SUPPRESS` and no password; `AdminAddUserToGroup simtj-admin`; print the `sub` and Environment.
     - _Requirements: 14.31, 14.32, 14.56_
 
-  - [ ] 25.7 Write `scripts/set-auth-secrets.sh`, `scripts/create-e2e-users.sh` and `scripts/revoke-user-sessions.sh`
+  - [x] 25.7 Write `scripts/set-auth-secrets.sh`, `scripts/create-e2e-users.sh` and `scripts/revoke-user-sessions.sh`
     - `set-auth-secrets.sh dev [--file <path>]`: `dev` only, `read -rs` or file input, `put-secret-value --secret-string file:///dev/stdin`, never a secret on the command line or in output.
     - `create-e2e-users.sh dev`: `dev` only; reads the secret JSON `{ "users": [{ "username", "password", "group" }] }`; per user `AdminCreateUser` with a piped random temporary password, `AdminSetUserPassword --permanent`, `AdminAddUserToGroup` to the named existing Role_Group; rejects unknown group names; creates no group.
     - `revoke-user-sessions.sh <env> <username>` (P1): `AdminUserGlobalSignOut`, prints username and Environment.
     - _Requirements: 14.34, 14.35, 14.39, 14.40_
 
-  - [ ] 25.8 Write `scripts/lib/seed-check.mjs`, `scripts/seed-demo-fallback.mjs` and `scripts/seed-demo-fallback.sh` (P1)
+  - [x] 25.8 Write `scripts/lib/seed-check.mjs`, `scripts/seed-demo-fallback.mjs` and `scripts/seed-demo-fallback.sh` (P1)
     - `checkSeedSource` returns the first failing `SeedRefusal` in order or `ok`, using `parseContract('ResultManifest', …)`, SHA-256 per `artifactChecksums` entry and the manifest writer role. The wrapper validates `--run-id` with `ID_PATTERNS.run`, copies to the canonical `demo` run keys only after `ok`, writes the run record labels `SIMULATED`, `SYNTHETIC_DEMAND`, `PRECOMPUTED` with original `runId`, completion time and source Environment, and prints the run ID, object count and labels.
     - `PRECOMPUTED` needs the `data-contracts` change of requirements A-09. Until that contract PR merges, the label write is behind a clear error naming A-09; record the gap in the PR.
     - _Requirements: 7.3–7.6, 7.8_
 
-  - [ ] 25.9 Write property test for the fallback seeder check
+  - [x] 25.9 Write property test for the fallback seeder check
     - **Property 18: The fallback seeder copies only verified real runs**
     - **Validates: Requirements 7.3, 7.4, 7.6**
 
-  - [ ] 25.10 Write `test/scripts.test.ts`
+  - [x] 25.10 Write `test/scripts.test.ts`
     - Run each script with a fake `aws` binary first in `PATH` that records its arguments. Assert exit code and zero AWS calls for every refusal case: no TTY, `CI=1`, bad Environment, non-`dev` for the dev-only scripts, bad email, existing user, `demo` teardown without `--include-demo`, typed-name mismatch. Assert the success-path calls and output for each script, that no secret value appears in arguments or output, and each `deploy-gates.sh` exit-5 case including `tileApiKey`, `UNSET` zone IDs, missing `sesHostedZoneId` and the production-access gate.
     - _Requirements: 14.29, 14.31, 14.32, 14.34, 14.35, 14.39, 14.40, 14.55, 14.56, 15.4–15.6, 17.1–17.5, 21.18, 21.19_
 
-- [ ] 26. Request_Register
-  - [ ] 26.1 Write `infrastructure/cdk/REQUESTS.md` and wire `REGISTERED` into synth
+- [x] 26. Request_Register
+  - [x] 26.1 Write `infrastructure/cdk/REQUESTS.md` and wire `REGISTERED` into synth
     - The six-column table with rows IR-001 to IR-019 exactly as in design "Request_Register", including IR-001 (Pre_Token_Trigger, 20.2), the A-48 amendments recorded as `ACCEPTED (amended)` on IR-005, IR-010, IR-012 (SR-13, SR-14), IR-014 (comparison list on `GSI1`, no index, no `BLOCKED` part), IR-015 and IR-016, IR-018 (User_E accepted as data, token path rejected) and IR-019 (both project deletion functions, both routes, `ProjectItemsIndex`, `maxProjectDeletionSeconds`, on-failure queue and alarm). Add a row for the G-01 Key_Builder template export if task 4.2 used the fallback.
     - `loadConfig` reads `REQUESTS.md` with `parseRegister` and passes the IDs to `lintPermissions`, so an entry whose `requestId` has no row fails synth with `SIMTJ_CONFIG_INVALID: permissions`.
     - _Requirements: 19.1, 19.2, 19.5, 20.2, 22.10_
 
-  - [ ] 26.2 Write `test/register.test.ts`
+  - [x] 26.2 Write `test/register.test.ts`
     - `REQUESTS.md` parses; every `PERMISSIONS` entry and every `ComponentFunction` component ID references an existing row; IR-001 names `geospatial-persistence` and the Pre_Token_Trigger; IR-019 names `geospatial-persistence`, both deletion functions and the route; IR-012 names SR-13 and SR-14; IR-014 has no `BLOCKED` status and names `GSI1`.
     - _Requirements: 19.1, 19.5, 20.2, 22.10_
 
-- [ ] 27. README and runbooks
-  - [ ] 27.1 Write `infrastructure/cdk/README.md`
+- [x] 27. README and runbooks
+  - [x] 27.1 Write `infrastructure/cdk/README.md`
     - Deploy prerequisites: CDK bootstrap in the region and `us-east-1`; Bedrock model access for `bedrockModelArns` with `aws bedrock list-inference-profiles` and a confirmation date field; `simtj:env` cost allocation tag activation; GitHub environments `<env>` with reviewers and `<env>-plan` (A-07); the IS-3, IS-5 and IS-6 first-deploy checks.
     - First-deploy sequence (clean `pnpm build`, `scripts/deploy.sh` or the Deploy_Workflow, SES_Runbook), development agent rule 15.8, and a "Measured" section with empty rows for the Pre_Token_Trigger p95 over ≥ 20 sign-ins and refreshes (20.12), first synth duration and first-month cost, marked "not measured" until a human-approved deploy fills them.
     - _Requirements: 13.9, 15.8, 20.12_
 
-  - [ ] 27.2 Write `docs/runbooks/ses-email.md` (after the task 1.2 owner row merges)
+  - [x] 27.2 Write `docs/runbooks/ses-email.md` (after the task 1.2 owner row merges)
     - The eight sections of 14.28 in order: pre-checks (`aws sesv2 get-email-identity --email-identity forkork.com`, `aws route53 get-hosted-zone --id <sesHostedZoneId>`, SPF and DMARC reads); per-Environment `cdk.json` keys and deploy-time `sesHostedZoneId`; post-deploy verification and DKIM `SUCCESS` check (14.27); Tester_Identity verification while in the sandbox; first Admin with `scripts/create-first-admin.sh`; email-address fallback; P1 production access and dedicated subdomain; execution log template (date, operator, Environment, account ID, region) with the first Admin email kept out of git.
     - _Requirements: 14.27, 14.28; design IS-3_
 
-  - [ ] 27.3 Write `test/runbook.test.ts` and `test/readme.test.ts`
+  - [x] 27.3 Write `test/runbook.test.ts` and `test/readme.test.ts`
     - Read the SES_Runbook `##` headings and assert the eight sections in order and the required commands; assert the README contains the Bedrock prerequisite with `aws bedrock list-inference-profiles` and a date field, and the "Measured" section.
     - _Requirements: 13.9, 14.28, 20.12_
 

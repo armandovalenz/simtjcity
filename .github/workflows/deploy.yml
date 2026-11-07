@@ -1,0 +1,196 @@
+# deploy.yml — manual, human-gated deploy of the SimTJ City CDK app (15.x, 16.5).
+#
+# Deploys happen only through a human (design mechanism 6). This workflow runs
+# ONLY on workflow_dispatch; it has no push/PR/schedule trigger. It authenticates
+# to AWS exclusively through GitHub OIDC (id-token) against the roles created by
+# the CI_Access_Stack (SimTJ-Shared-CiAccess) — it references no static AWS
+# access-key id or secret-access-key and no static-key secret (16.5).
+#
+# Two jobs:
+#   plan    — runs in the GitHub environment "<env>-plan" (no required
+#             reviewers) and assumes SimTJ-Shared-Diff. It runs the deploy gates
+#             and prints `cdk diff` to the job summary for a reviewer to read.
+#   deploy  — needs: plan, runs in the GitHub environment "<env>" (required
+#             reviewers, A-07) and assumes SimTJ-Shared-Deploy-<env>. It re-runs
+#             the gates, prints `cdk diff`, then `cdk deploy --all`.
+#
+# The GitHub environment names ("<env>-plan" and "<env>") MUST line up exactly
+# with the OIDC trust subjects the CI_Access_Stack set:
+#   SimTJ-Shared-Diff         trusts repo:<githubRepo>:environment:<env>-plan
+#   SimTJ-Shared-Deploy-<env> trusts repo:<githubRepo>:environment:<env>
+#
+# Every `uses:` is pinned to a full 40-hex commit SHA with a version comment
+# (6.10), the same rule as ci.yml.
+
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options:
+          - dev
+          - demo
+        required: true
+      sesHostedZoneId:
+        description: Route 53 hosted zone id for SES DKIM (domain-create path only)
+        type: string
+        required: false
+
+# Workflow-level permissions are read-only; only the jobs that assume a role
+# widen to id-token: write.
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # plan — diff only, no write access to AWS beyond the read-only diff role.
+  # ---------------------------------------------------------------------------
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # GitHub environment "<env>-plan" — matches the SimTJ-Shared-Diff trust sub.
+    environment: ${{ inputs.environment }}-plan
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      # Region and the deploy context values the gate reads. These MUST match
+      # the -c flags passed to cdk below so the gate cannot pass while the
+      # deploy would use different values.
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      TILE_API_KEY: ${{ secrets.TILE_API_KEY }}
+      WEB_HOSTED_ZONE_ID: ${{ vars.WEB_HOSTED_ZONE_ID }}
+      SUMO_IMAGE_DIGEST: ${{ vars.SUMO_IMAGE_DIGEST }}
+      PLANNING_IMAGE_DIGEST: ${{ vars.PLANNING_IMAGE_DIGEST }}
+      EVALUATION_IMAGE_DIGEST: ${{ vars.EVALUATION_IMAGE_DIGEST }}
+      SES_MODE: ${{ vars.SES_MODE }}
+      SES_HOSTED_ZONE_ID: ${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID }}
+      SES_REQUIRE_PRODUCTION_ACCESS: ${{ vars.SES_REQUIRE_PRODUCTION_ACCESS }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Configure AWS credentials (OIDC, diff role)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: SimTJ-Shared-Diff
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Deploy gates
+        run: ./scripts/deploy-gates.sh --env "${{ inputs.environment }}"
+
+      - name: CDK diff to job summary
+        run: |
+          {
+            echo "## cdk diff — ${{ inputs.environment }}"
+            echo ''
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
+          pnpm --filter infrastructure diff \
+            -c env="${{ inputs.environment }}" \
+            -c region="${{ vars.AWS_REGION }}" \
+            -c tileApiKey="${{ secrets.TILE_API_KEY }}" \
+            -c webHostedZoneId="${{ vars.WEB_HOSTED_ZONE_ID }}" \
+            -c sumoImageDigest="${{ vars.SUMO_IMAGE_DIGEST }}" \
+            -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST }}" \
+            -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST }}" \
+            -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID }}" \
+            2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >>"$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------
+  # deploy — gated behind the "<env>" GitHub environment's required reviewers.
+  # ---------------------------------------------------------------------------
+  deploy:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # GitHub environment "<env>" with required reviewers (A-07) — matches the
+    # SimTJ-Shared-Deploy-<env> trust sub.
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      TILE_API_KEY: ${{ secrets.TILE_API_KEY }}
+      WEB_HOSTED_ZONE_ID: ${{ vars.WEB_HOSTED_ZONE_ID }}
+      SUMO_IMAGE_DIGEST: ${{ vars.SUMO_IMAGE_DIGEST }}
+      PLANNING_IMAGE_DIGEST: ${{ vars.PLANNING_IMAGE_DIGEST }}
+      EVALUATION_IMAGE_DIGEST: ${{ vars.EVALUATION_IMAGE_DIGEST }}
+      SES_MODE: ${{ vars.SES_MODE }}
+      SES_HOSTED_ZONE_ID: ${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID }}
+      SES_REQUIRE_PRODUCTION_ACCESS: ${{ vars.SES_REQUIRE_PRODUCTION_ACCESS }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Configure AWS credentials (OIDC, deploy role)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: SimTJ-Shared-Deploy-${{ inputs.environment }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Deploy gates
+        run: ./scripts/deploy-gates.sh --env "${{ inputs.environment }}"
+
+      - name: CDK diff
+        run: |
+          pnpm --filter infrastructure diff \
+            -c env="${{ inputs.environment }}" \
+            -c region="${{ vars.AWS_REGION }}" \
+            -c tileApiKey="${{ secrets.TILE_API_KEY }}" \
+            -c webHostedZoneId="${{ vars.WEB_HOSTED_ZONE_ID }}" \
+            -c sumoImageDigest="${{ vars.SUMO_IMAGE_DIGEST }}" \
+            -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST }}" \
+            -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST }}" \
+            -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID }}"
+
+      - name: CDK deploy
+        run: |
+          pnpm --filter infrastructure exec cdk deploy --all --require-approval never \
+            -c env="${{ inputs.environment }}" \
+            -c region="${{ vars.AWS_REGION }}" \
+            -c tileApiKey="${{ secrets.TILE_API_KEY }}" \
+            -c webHostedZoneId="${{ vars.WEB_HOSTED_ZONE_ID }}" \
+            -c sumoImageDigest="${{ vars.SUMO_IMAGE_DIGEST }}" \
+            -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST }}" \
+            -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST }}" \
+            -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID }}"

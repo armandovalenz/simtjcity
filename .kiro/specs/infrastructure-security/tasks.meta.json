@@ -13,6 +13,10 @@
       "status": "failed",
       "failingExample": "seed: -940102332, path: \"3:0:0:0:0\", endOnFailure: true\nCounterexample: [{\"kind\":\"demandOdInputs\",\"key\":\"projects/prj-a/demand/demand-a/od-inputs.json\"}]\nShrunk 4 time(s)\n\nAssertion: demandOdInputs: declared reader `artifact-access` does not match key projects/prj-a/demand/demand-a/od-inputs.json (expected the role's rendered GetObject pattern to match, got no match).\n\nRoot cause (real bug in lib/permissions.ts, task 4.3 — NOT a test defect): the `${S3PatternName}/${suffix}` sub-path resource refs render a DOUBLED wildcard, because the base S3_PATTERNS value already ends in `*`. `resolveS3Pattern('demand/*/od-inputs.json')` = S3_PATTERNS.demand (`projects/*/demand/*`) + `/` + `*/od-inputs.json` = `projects/*/demand/*/*/od-inputs.json`. That glob has an extra path segment and does NOT match the real key `projects/prj-a/demand/demand-a/od-inputs.json` (one segment between `demand/` and the file, not two). Under IAM `*` semantics `projects/*/demand/*/*/od-inputs.json` requires `.../demand/<x>/<y>/od-inputs.json`.\n\nThe same doubled-wildcard defect breaks every sub-path S3 grant whose base pattern ends in `*`:\n  - `area` PutObject `networkRevision/*/boundary.geojson`  -> cannot write networkBoundary (its sole purpose)\n  - `version` / `approval` GetObject `networkRevision/*/network-id-index.json` -> cannot read networkIdIndex\n  - `run-create` GetObject `networkRevision/*/manifest.json` -> cannot read networkManifest\n  - `version` / `run-create` / `comparison` GetObject `demand/*/manifest.json` -> cannot read demandManifest\n  - `artifact-access` GetObject `demand/*/od-inputs.json` -> cannot read demandOdInputs (shrunk counterexample)\n  - `demand-input` GetObject `zoneSet/*/manifest.json` -> cannot read zoneSetManifest\n  - `comparison` GetObject `runOutputs/manifest.json`, `runOutputs/metrics.json` -> cannot read runResultManifest / runMetrics\n\nPut/Delete whole-area grants and the Self_Cleanup/orphan-sweeper/project-delete deletes all match correctly; the failure is confined to the sub-path refs.\n\nFix (owner: task 4.3, lib/permissions.ts): the sub-path refs should not re-introduce the area wildcard — e.g. write `networkRevision/boundary.geojson` (yielding `projects/*/areas/*/revisions/*/boundary.geojson`), or change `resolveS3Pattern` so a `name/suffix` ref appends the suffix to the area pattern WITHOUT an extra `*/`. Per PBT protocol the implementation is left unchanged here; this counterexample is the record. The property itself is correct (reference ownership specified independently from design.md \"Permission table\") and must not be weakened.",
       "lastRunTimestamp": 1793650957796
+    },
+    "25.9 Write property test for the fallback seeder check": {
+      "status": "passed",
+      "lastRunTimestamp": 1793687108472
     }
   },
   "executionHistory": {
@@ -1260,6 +1264,11 @@
         "executionId": "d7793e8a-642e-4393-afa1-57d41f51b624",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793677357146
+      },
+      {
+        "executionId": "f0a5ecc8-3311-4786-8bce-bf41c46903f6",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794069400982
       }
     ],
     "17.6 Write `lib/stacks/api-stack.test.ts`": [
@@ -1483,6 +1492,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635558887
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793684192544
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793684897968
       }
     ],
     "23.2 Finalize `lib/nag-suppressions.ts` and write `test/nag.test.ts`": [
@@ -1490,6 +1509,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635558920
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793684191188
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793684899477
       }
     ],
     "23.3 Add `scripts/ci/install-cfn-guard.sh`, `scripts/ci/install-gitleaks.sh` and the gitleaks configuration": [
@@ -1497,6 +1526,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635558951
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793684193725
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793684900628
       }
     ],
     "24.1 Write `.github/workflows/ci.yml`": [
@@ -1504,6 +1543,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635558978
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793684907281
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793685313377
       }
     ],
     "24.2 Write `.github/workflows/deploy.yml` and `scripts/deploy-gates.sh`": [
@@ -1511,6 +1560,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635559004
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793684906368
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793685314411
       }
     ],
     "24.3 Write `test/workflows.test.ts`": [
@@ -1518,6 +1577,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635559036
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793685325788
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793685796525
       }
     ],
     "25.1 Write `scripts/lib/guard.sh`": [
@@ -1525,6 +1594,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635559069
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793685325046
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793685798596
       }
     ],
     "25.2 Write `scripts/lib/stack-order.mjs` (`teardownOrder`)": [
@@ -1532,6 +1611,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635559095
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793685323713
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793685797788
       }
     ],
     "25.3 Write property test for the teardown order": [
@@ -1539,6 +1628,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635559127
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793685806305
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793686339816
       }
     ],
     "25.4 Write `scripts/deploy.sh`": [
@@ -1546,6 +1645,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635559154
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793685807290
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793686341149
       }
     ],
     "25.5 Write `scripts/teardown.sh`": [
@@ -1553,6 +1662,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635559185
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793685808682
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793686342162
       }
     ],
     "25.6 Write `scripts/create-first-admin.sh`": [
@@ -1560,6 +1679,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635559212
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793685809599
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793686343011
       }
     ],
     "25.7 Write `scripts/set-auth-secrets.sh`, `scripts/create-e2e-users.sh` and `scripts/revoke-user-sessions.sh`": [
@@ -1567,6 +1696,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635559243
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793685810716
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793686344468
       }
     ],
     "25.8 Write `scripts/lib/seed-check.mjs`, `scripts/seed-demo-fallback.mjs` and `scripts/seed-demo-fallback.sh` (P1)": [
@@ -1574,6 +1713,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635559277
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793686350910
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793686867827
       }
     ],
     "25.9 Write property test for the fallback seeder check": [
@@ -1581,6 +1730,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635559304
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793686873974
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793687888352
       }
     ],
     "25.10 Write `test/scripts.test.ts`": [
@@ -1588,6 +1747,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635559342
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793686873124
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793687887421
       }
     ],
     "26.1 Write `infrastructure/cdk/REQUESTS.md` and wire `REGISTERED` into synth": [
@@ -1595,6 +1764,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635559400
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793687905777
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793688296951
       }
     ],
     "26.2 Write `test/register.test.ts`": [
@@ -1602,6 +1781,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635559428
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793688312651
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793688555712
       }
     ],
     "27.1 Write `infrastructure/cdk/README.md`": [
@@ -1609,6 +1798,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635559454
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793688313612
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793688557151
       }
     ],
     "27.2 Write `docs/runbooks/ses-email.md` (after the task 1.2 owner row merges)": [
@@ -1616,6 +1815,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635559482
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793688314583
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793688558033
       }
     ],
     "27.3 Write `test/runbook.test.ts` and `test/readme.test.ts`": [
@@ -1623,6 +1832,21 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635559521
+      },
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793688562399
+      },
+      {
+        "executionId": "f0a5ecc8-3311-4786-8bce-bf41c46903f6",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794069299836
+      },
+      {
+        "executionId": "f0a5ecc8-3311-4786-8bce-bf41c46903f6",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794069400486
       }
     ],
     "28.1 Run the G1 commands on a clean clone": [
@@ -1777,6 +2001,48 @@
         "executionId": "d7793e8a-642e-4393-afa1-57d41f51b624",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793683211813
+      }
+    ],
+    "23. cfn-guard, cdk-nag and secrets scanning": [
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793684900684
+      }
+    ],
+    "24. CI and deploy workflows (`.github/`)": [
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793685796565
+      }
+    ],
+    "25. Operator scripts (`scripts/`)": [
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793687888411
+      }
+    ],
+    "26. Request_Register": [
+      {
+        "executionId": "d70d0d08-212c-49d2-8b91-d1ff09aae8ba",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1793688555764
+      }
+    ],
+    "27. README and runbooks": [
+      {
+        "executionId": "f0a5ecc8-3311-4786-8bce-bf41c46903f6",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794069400538
+      }
+    ],
+    "17. Api_Stack (with project deletion and the AI workers)": [
+      {
+        "executionId": "f0a5ecc8-3311-4786-8bce-bf41c46903f6",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794069401014
       }
     ]
   }

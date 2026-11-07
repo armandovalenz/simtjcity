@@ -1,0 +1,15 @@
+#
+# CloudWatch log group retention (Requirement 4.6 / 18.8)
+#
+# Every AWS::Logs::LogGroup must set RetentionInDays (never absent), so that no
+# log group retains data forever.
+#
+
+let log_groups = Resources.*[ Type == 'AWS::Logs::LogGroup' ]
+
+rule log_group_has_retention when %log_groups !empty {
+    %log_groups {
+        Properties.RetentionInDays exists
+        Properties.RetentionInDays > 0
+    }
+}

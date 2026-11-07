@@ -1,0 +1,30 @@
+# PASS: function with LoggingConfig and a LogGroup.
+- name: lambda with logging config
+  input:
+    Resources:
+      RunCreateFunction:
+        Type: AWS::Lambda::Function
+        Properties:
+          Runtime: nodejs24.x
+          Handler: index.handler
+          LoggingConfig:
+            LogFormat: JSON
+            ApplicationLogLevel: INFO
+            SystemLogLevel: INFO
+            LogGroup: { Ref: RunCreateFunctionLogGroup }
+  expectations:
+    rules:
+      lambda_has_logging_config: PASS
+
+# FAIL: function with no LoggingConfig at all.
+- name: lambda without logging config
+  input:
+    Resources:
+      UntrackedFunction:
+        Type: AWS::Lambda::Function
+        Properties:
+          Runtime: nodejs24.x
+          Handler: index.handler
+  expectations:
+    rules:
+      lambda_has_logging_config: FAIL

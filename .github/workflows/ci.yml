@@ -57,6 +57,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The contracts build (pnpm build) runs Python codegen via uv, so the
+      # Python environment must be synced before Build.
+      - name: Sync Python dependencies
+        run: uv sync --locked
+
       - name: Build
         run: pnpm build
 
@@ -70,9 +75,6 @@ jobs:
         run: pnpm test
 
       # 6.3: the Python gates.
-      - name: Sync Python dependencies
-        run: uv sync --locked
-
       - name: Pytest
         run: uv run pytest
 

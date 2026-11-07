@@ -565,7 +565,7 @@ No task deploys. No task calls AWS with credentials. The only infrastructure com
     - _Requirements: 13.9, 14.28, 20.12_
 
 - [ ] 28. Gate G1 evidence
-  - [ ] 28.1 Run the G1 commands on a clean clone
+  - [x] 28.1 Run the G1 commands on a clean clone
     - Fresh `git clone` of the branch into a scratch directory with no `node_modules/`, `cdk.out/` or caches, and with `AWS_PROFILE`, every `AWS_*` credential variable and `CDK_DEFAULT_ACCOUNT` unset. Run `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm --filter infrastructure test`, `pnpm --filter infrastructure synth -c env=dev -c region=<region>` and `-c env=demo -c region=<region>`, `pnpm lint`, `pnpm typecheck`, with and without `CI=1`. Capture exit codes, one template per stack in `cdk.out/`, and the synth duration.
     - _Requirements: 1.3, 6.5_
 

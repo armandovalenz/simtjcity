@@ -21,7 +21,7 @@
 // not duplicate 23.2's test.
 
 import type { Stack } from 'aws-cdk-lib';
-import { NagSuppressions, type NagPackSuppression } from 'cdk-nag';
+import { NagSuppressions, type NagPackSuppression, type NagPackSuppressionAppliesTo } from 'cdk-nag';
 
 /**
  * One cdk-nag suppression with its rule ID and a written reason. `appliesTo`
@@ -37,8 +37,9 @@ export interface NagSuppression {
   /**
    * Optional granular targets (resource ARNs, IAM actions, …). When present,
    * only these findings of `id` are suppressed; other findings still fail synth.
+   * An entry is an exact finding string or cdk-nag's `{ regex: '/.../' }` form.
    */
-  readonly appliesTo?: readonly string[];
+  readonly appliesTo?: readonly NagPackSuppressionAppliesTo[];
 }
 
 /**
@@ -363,8 +364,16 @@ export const AGENTS_STACK_IAM5_SUPPRESSIONS: readonly NagSuppression[] = [
     reason:
       'Runtime log-retention custom resources: logs:PutRetentionPolicy scoped to exactly one AgentCore runtime log group each (<group-arn>:* is the log-stream wildcard under a single group, not a cross-resource wildcard). Neither provider touches S3 or DynamoDB (13.1, 13.4).',
     appliesTo: [
-      'Resource::arn:<AWS::Partition>:logs:us-west-2:<AWS::AccountId>:log-group:/aws/bedrock-agentcore/runtimes/<PlanningRuntime.AgentRuntimeId>-DEFAULT:*',
-      'Resource::arn:<AWS::Partition>:logs:us-west-2:<AWS::AccountId>:log-group:/aws/bedrock-agentcore/runtimes/<EvaluationRuntime.AgentRuntimeId>-DEFAULT:*',
+      // cdk-nag `{ regex: '/.../' }` form: any region segment, but the account,
+      // the log-group path and the runtime-id token stay pinned (anchored).
+      {
+        regex:
+          '/^Resource::arn:<AWS::Partition>:logs:[a-z0-9-]+:<AWS::AccountId>:log-group:\\/aws\\/bedrock-agentcore\\/runtimes\\/<PlanningRuntime\\.AgentRuntimeId>-DEFAULT:\\*$/',
+      },
+      {
+        regex:
+          '/^Resource::arn:<AWS::Partition>:logs:[a-z0-9-]+:<AWS::AccountId>:log-group:\\/aws\\/bedrock-agentcore\\/runtimes\\/<EvaluationRuntime\\.AgentRuntimeId>-DEFAULT:\\*$/',
+      },
     ],
   },
 ] as const;

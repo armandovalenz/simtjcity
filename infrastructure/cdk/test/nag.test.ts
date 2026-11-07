@@ -332,7 +332,9 @@ function assertEntry(label: string, entry: NagSuppression, offenders: string[]):
       offenders.push(`${label}: appliesTo present but empty`);
     }
     entry.appliesTo.forEach((target, i) => {
-      if (typeof target !== 'string' || target.trim().length === 0) {
+      // A target is an exact finding string or cdk-nag's `{ regex: '/.../' }`.
+      const text = typeof target === 'string' ? target : target.regex;
+      if (typeof text !== 'string' || text.trim().length === 0) {
         offenders.push(`${label}: appliesTo[${String(i)}] is empty`);
       }
     });

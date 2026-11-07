@@ -1,7 +1,7 @@
 // `lib/stacks/web-cert-stack.ts` — the Web_Cert_Stack (`SimTJ-<Env>-WebCert`).
 //
 // CloudFront accepts an ACM certificate only from `us-east-1`, while every other
-// SimTJ stack lives in the resolved deploy region (`us-west-2` in practice). The
+// SimTJ stack lives in the resolved deploy region (the CDK-context region in practice). The
 // Web_Cert_Stack is the single sanctioned exception to "never hardcode the
 // region" (tech.md, design R-04): it is constructed in `bin/app.ts` with the
 // literal `region: 'us-east-1'` and `crossRegionReferences: true`, so the

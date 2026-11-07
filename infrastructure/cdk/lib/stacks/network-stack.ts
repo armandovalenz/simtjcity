@@ -6,7 +6,7 @@
 // only, and no NAT gateway. The SUMO/network-prep/demand-build tasks reach AWS
 // services through a public IP plus the S3 and DynamoDB gateway endpoints; they
 // never accept inbound traffic. IS-2 deliberately avoids interface endpoints and
-// NAT (about USD 70/month in us-west-2, measured from the bill) and accepts a
+// NAT (about USD 70/month in the deploy region, measured from the bill) and accepts a
 // public IP behind a no-ingress security group instead.
 //
 // The stack creates no Lambda function and needs no IAM statement from

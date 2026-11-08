@@ -1,0 +1,6 @@
+{
+  "name": "Zona Río baseline",
+  "areaId": "area-zona-rio",
+  "demandRevisionId": "demand-001",
+  "networkRevisionId": "net-osm001"
+}

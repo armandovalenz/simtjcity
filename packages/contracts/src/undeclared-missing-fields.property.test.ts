@@ -93,6 +93,19 @@ import {
   zoneInputArbitrary,
   zoneSetArbitrary,
   zoneSetManifestArbitrary,
+  createStudyAreaRequestArbitrary,
+  createScenarioRequestArbitrary,
+  createMembershipRequestArbitrary,
+  approveCandidateRequestArbitrary,
+  fixtureBoundaryResponseArbitrary,
+  zoneSetPointerArbitrary,
+  demandPointerViewArbitrary,
+  presignedArtifactArbitrary,
+  pageQueryArbitrary,
+  zoneSetQueryArbitrary,
+  conversionSettingsArbitrary,
+  idMappingArbitrary,
+  featureIndexArbitrary,
 } from './testing/arbitraries.js';
 
 /** A record shape the walker reads from. */
@@ -175,6 +188,19 @@ const CONTRACT_ARBITRARIES = {
   EvaluationReportSummary: evaluationReportSummaryArbitrary,
   EvaluationReportList: evaluationReportListArbitrary,
   ProjectDeletionRecord: projectDeletionRecordArbitrary,
+  CreateStudyAreaRequest: createStudyAreaRequestArbitrary,
+  CreateScenarioRequest: createScenarioRequestArbitrary,
+  CreateMembershipRequest: createMembershipRequestArbitrary,
+  ApproveCandidateRequest: approveCandidateRequestArbitrary,
+  FixtureBoundaryResponse: fixtureBoundaryResponseArbitrary,
+  ZoneSetPointer: zoneSetPointerArbitrary,
+  DemandPointerView: demandPointerViewArbitrary,
+  PresignedArtifact: presignedArtifactArbitrary,
+  PageQuery: pageQueryArbitrary,
+  ZoneSetQuery: zoneSetQueryArbitrary,
+  ConversionSettings: conversionSettingsArbitrary,
+  IdMapping: idMappingArbitrary,
+  FeatureIndex: featureIndexArbitrary,
 } as const satisfies Record<ContractName, fc.Arbitrary<unknown>>;
 
 /** Escapes one reference token, matching the adapter: `~`→`~0`, then `/`→`~1`. */

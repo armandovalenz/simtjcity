@@ -1,0 +1,20 @@
+[project]
+name = "simtj-geoprep"
+version = "0.0.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "simtj-contracts",
+  "boto3==1.43.126",
+  "osmium==4.3.2",
+  "pyproj==3.8.0",
+  "shapely==2.2.0",
+  "sumolib==1.28.0",
+]
+
+[project.scripts]
+prepare-network = "simtj_geoprep.task:main"
+simtj-geoprep = "simtj_geoprep.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.10.11,<0.11.0"]
+build-backend = "uv_build"

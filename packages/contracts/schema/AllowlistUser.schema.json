@@ -28,6 +28,19 @@
       ],
       "type": "string"
     },
+    "userStatus": {
+      "enum": [
+        "UNCONFIRMED",
+        "CONFIRMED",
+        "ARCHIVED",
+        "COMPROMISED",
+        "UNKNOWN",
+        "RESET_REQUIRED",
+        "FORCE_CHANGE_PASSWORD",
+        "EXTERNAL_PROVIDER"
+      ],
+      "type": "string"
+    },
     "userSub": {
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
       "type": "string"
@@ -38,6 +51,7 @@
     "email",
     "role",
     "enabled",
+    "userStatus",
     "createdAt"
   ],
   "type": "object"

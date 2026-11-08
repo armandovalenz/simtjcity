@@ -564,21 +564,21 @@ No task deploys. No task calls AWS with credentials. The only infrastructure com
     - Read the SES_Runbook `##` headings and assert the eight sections in order and the required commands; assert the README contains the Bedrock prerequisite with `aws bedrock list-inference-profiles` and a date field, and the "Measured" section.
     - _Requirements: 13.9, 14.28, 20.12_
 
-- [ ] 28. Gate G1 evidence
+- [x] 28. Gate G1 evidence
   - [x] 28.1 Run the G1 commands on a clean clone
     - Fresh `git clone` of the branch into a scratch directory with no `node_modules/`, `cdk.out/` or caches, and with `AWS_PROFILE`, every `AWS_*` credential variable and `CDK_DEFAULT_ACCOUNT` unset. Run `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm --filter infrastructure test`, `pnpm --filter infrastructure synth -c env=dev -c region=<region>` and `-c env=demo -c region=<region>`, `pnpm lint`, `pnpm typecheck`, with and without `CI=1`. Capture exit codes, one template per stack in `cdk.out/`, and the synth duration.
     - _Requirements: 1.3, 6.5_
 
-  - [ ] 28.2 Run the negative checks in a scratch worktree
+  - [x] 28.2 Run the negative checks in a scratch worktree
     - Use `git worktree add` on a scratch branch. Apply each mutation of design "Negative checks" one at a time (`s3:*`, `dynamodb:Scan`, route without authorizer, `RunFinalizer` bypass, `tileApiKey` in `cdk.json`, `webOrigins` `*`, `zone-sets` → `zones` in a local Key_Builder stub, `s3:DeleteObjectVersion` on the worker, `s3:DeleteObject` on `projects/*` for `orphan-sweeper`, `planning-worker` Self_Cleanup delete widened to `ai`, `comparison` `ConditionCheckItem` without `LeadingKeys`, `s3:GetObject` on a runtime role), run its command, record the exit code and the failing rule or message, then revert. Commit none of it, remove the worktree with `git worktree remove`, and never run `git reset --hard` on the main checkout.
     - _Requirements: 2.9, 3.2, 3.15, 3.16, 9.9, 10.2, 11.4, 13.1, 21.18, 22.6_
 
-  - [ ] 28.3 Record the G1 evidence in the PR description
+  - [x] 28.3 Record the G1 evidence in the PR description
     - Exit codes and summary lines from 28.1; the pinned versions of `aws-cdk-lib`, `aws-cdk`, `cdk-nag`, cfn-guard and gitleaks; the R-01/R-02 API checks from 2.1; the R-04 cross-region result from 18.1; each negative check from 28.2; the open cross-spec gaps (G-01, G-02, G-03, G-11, G-16, G-17, A-09) and the environment-dependent checks of the design that stay unverified until a human-approved deploy.
     - Enter only observed values. If a check failed or could not run, say so, with the reason and what unblocks it.
     - _Requirements: 1.3, 6.5, 20.12_
 
-- [ ] 29. Gate G1 checkpoint
+- [x] 29. Gate G1 checkpoint
   - Run `pnpm --filter infrastructure synth -c env=dev` and `pnpm --filter infrastructure synth -c env=demo` (each with `-c region=<region>`) with no AWS credentials, and `pnpm --filter infrastructure test`. Ensure all three exit 0 and the G1 evidence is complete, and ask the user if questions arise.
 
 ## Notes

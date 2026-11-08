@@ -17,12 +17,14 @@ settings.register_profile(
     parent=_HYPOTHESIS_DEFAULT,
     max_examples=PBT_MAX_EXAMPLES,
     print_blob=True,
+    deadline=None,  # wall-clock deadlines are flaky (testing.md); real netconvert runs ~190 ms
 )
 settings.register_profile(
     "ci",
     parent=_HYPOTHESIS_CI,
     max_examples=PBT_MAX_EXAMPLES,
     print_blob=True,
+    deadline=None,
     derandomize=True,  # 7.15: same inputs on every CI run
     database=None,  # 7.16: CI writes no example database
 )

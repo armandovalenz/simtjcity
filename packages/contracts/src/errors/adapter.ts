@@ -152,6 +152,9 @@ export const FIELD_ERROR_MESSAGES: Readonly<
   DEMAND_SWITCH_REQUIRED: 'A demand switch is required.',
   DEMAND_REVISION_UNCHANGED: 'The demand revision is unchanged.',
   OD_BUS_NOT_ALLOWED: 'Buses come only from scenario transit lines; remove this OD cell.',
+  ZONE_TOO_MANY_EDGES: 'The zone covers too many road segments.',
+  OUTSIDE_FIXTURE_BOUNDARY: 'The area must lie inside the available Zona Río region.',
+  AREA_TOO_LARGE: 'The area is larger than the allowed study area size.',
   UNSUPPORTED_SCHEMA_VERSION: 'This schemaVersion is not supported by this reader.',
 });
 

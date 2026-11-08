@@ -1,0 +1,94 @@
+{
+  "schemaVersion": "1.0.0",
+  "networkRevisionId": "net-osm001",
+  "bboxWgs84": [
+    -117.03,
+    32.5,
+    -117,
+    32.53
+  ],
+  "grid": {
+    "originLon": -117.03,
+    "originLat": 32.5,
+    "cellLonDeg": 0.0005,
+    "cellLatDeg": 0.00045,
+    "cols": 60,
+    "rows": 67,
+    "cellSizeMeters": 50
+  },
+  "edges": [
+    {
+      "edgeId": "e1",
+      "allowsVehicles": true,
+      "bbox": [
+        -117.02,
+        32.51,
+        -117.01,
+        32.52
+      ],
+      "coordinates": [
+        [
+          -117.02,
+          32.51
+        ]
+      ]
+    },
+    {
+      "edgeId": "e2",
+      "allowsVehicles": false,
+      "bbox": [
+        -117.02,
+        32.52,
+        -117.02,
+        32.52
+      ],
+      "coordinates": [
+        [
+          -117.02,
+          32.52
+        ],
+        [
+          -117.02,
+          32.52
+        ]
+      ]
+    }
+  ],
+  "junctions": [
+    {
+      "junctionId": "j1",
+      "position": [
+        -117.02,
+        32.51
+      ]
+    },
+    {
+      "junctionId": "j2",
+      "position": [
+        -117.01,
+        32.52
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "col": 20,
+      "row": 22,
+      "edges": [
+        0
+      ],
+      "junctions": [
+        0
+      ]
+    },
+    {
+      "col": 21,
+      "row": 22,
+      "edges": [
+        0,
+        1
+      ],
+      "junctions": []
+    }
+  ]
+}

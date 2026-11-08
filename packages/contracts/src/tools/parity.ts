@@ -127,6 +127,20 @@ import {
   trajectoryChunkArbitrary,
   zoneSetArbitrary,
   zoneSetManifestArbitrary,
+  allowlistUserArbitrary,
+  createStudyAreaRequestArbitrary,
+  createScenarioRequestArbitrary,
+  createMembershipRequestArbitrary,
+  approveCandidateRequestArbitrary,
+  fixtureBoundaryResponseArbitrary,
+  zoneSetPointerArbitrary,
+  demandPointerViewArbitrary,
+  presignedArtifactArbitrary,
+  pageQueryArbitrary,
+  zoneSetQueryArbitrary,
+  conversionSettingsArbitrary,
+  idMappingArbitrary,
+  featureIndexArbitrary,
 } from '../testing/arbitraries.js';
 
 /** Directory that holds the TS-written parity artifacts, relative to the package root. */
@@ -624,6 +638,22 @@ const CORPUS_ARBITRARIES: Readonly<Partial<Record<ContractName, fc.Arbitrary<unk
   CreatePlanningRequest: createPlanningRequestArbitrary,
   EvaluationReport: evaluationReportArbitrary,
   EvaluationReportList: evaluationReportListArbitrary,
+  // DC-25 (geospatial-persistence). Appended last: the corpus seed is
+  // `SEEDS.corpus + index`, so appending leaves every earlier corpus unchanged.
+  AllowlistUser: allowlistUserArbitrary,
+  CreateStudyAreaRequest: createStudyAreaRequestArbitrary,
+  CreateScenarioRequest: createScenarioRequestArbitrary,
+  CreateMembershipRequest: createMembershipRequestArbitrary,
+  ApproveCandidateRequest: approveCandidateRequestArbitrary,
+  FixtureBoundaryResponse: fixtureBoundaryResponseArbitrary,
+  ZoneSetPointer: zoneSetPointerArbitrary,
+  DemandPointerView: demandPointerViewArbitrary,
+  PresignedArtifact: presignedArtifactArbitrary,
+  PageQuery: pageQueryArbitrary,
+  ZoneSetQuery: zoneSetQueryArbitrary,
+  ConversionSettings: conversionSettingsArbitrary,
+  IdMapping: idMappingArbitrary,
+  FeatureIndex: featureIndexArbitrary,
 };
 
 /** The registered Contract names that have a corpus arbitrary, in registration order. */

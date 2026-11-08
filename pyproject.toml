@@ -8,6 +8,7 @@ dependencies = [
   "simtj-demand",
   "simtj-sumo-runner",
   "simtj-contracts",
+  "simtj-geoprep",
 ]
 
 [tool.uv]
@@ -20,6 +21,7 @@ members = [
   "packages/demand",
   "containers/sumo-runner",
   "packages/contracts/python",
+  "packages/geospatial/prep",
 ]
 
 [tool.uv.sources]
@@ -28,14 +30,17 @@ simtj-evaluation-agent = { workspace = true }
 simtj-demand = { workspace = true }
 simtj-sumo-runner = { workspace = true }
 simtj-contracts = { workspace = true }
+simtj-geoprep = { workspace = true }
 
 [dependency-groups]
+# eclipse-sumo: real netconvert for simtj_geoprep tests; must equal the sumo-runner image SUMO version (geospatial-persistence X-11).
 # datamodel-code-generator: only packages/contracts/tools/generate.js calls it (data-contracts DC-1).
 dev = [
   "pytest==9.2.0",
   "hypothesis==6.170.14",
   "ruff==0.17.3",
   "datamodel-code-generator==0.87.0",
+  "eclipse-sumo==1.28.0",
 ]
 
 [tool.pytest.ini_options]
@@ -45,6 +50,7 @@ testpaths = [
   "packages/demand/src",
   "containers/sumo-runner/src",
   "packages/contracts/python/src",
+  "packages/geospatial/prep/src",
 ]
 addopts = ["--import-mode=importlib", "--strict-markers"]
 

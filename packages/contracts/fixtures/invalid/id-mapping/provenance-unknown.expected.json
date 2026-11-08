@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/junctions/0/provenance"
+  ],
+  "fieldCodes": {
+    "/junctions/0/provenance": "INVALID_ENUM"
+  },
+  "criteria": [
+    "10.4"
+  ],
+  "refinements": []
+}

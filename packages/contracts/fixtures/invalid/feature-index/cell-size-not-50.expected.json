@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/grid/cellSizeMeters"
+  ],
+  "fieldCodes": {
+    "/grid/cellSizeMeters": "INVALID_ENUM"
+  },
+  "criteria": [
+    "7.1"
+  ],
+  "refinements": []
+}

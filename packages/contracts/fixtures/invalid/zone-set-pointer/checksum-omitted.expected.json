@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/manifestChecksum"
+  ],
+  "fieldCodes": {
+    "/manifestChecksum": "REQUIRED"
+  },
+  "criteria": [
+    "27.23"
+  ],
+  "refinements": []
+}

@@ -56,7 +56,7 @@ Generated IDs carry a fixed prefix: `prj-` (project), `area-` (study area), `net
 {
   "Project": {"projectId":"prj-01","createdBy":"cognito-sub","name":"Zona Rio","createdAt":"ISO8601"},
   "StudyArea": {"areaId":"area-01","projectId":"prj-01","boundaryS3Key":".../boundary.geojson","networkRevisionId":"net-01","status":"READY"},
-  "Scenario": {"scenarioId":"scn-01","projectId":"prj-01","areaId":"area-01","headVersionId":"v000002"},
+  "Scenario": {"scenarioId":"scn-01","projectId":"prj-01","areaId":"area-01","networkRevisionId":"net-01","createdBy":"cognito-sub","headVersionId":"v000002"},
   "ScenarioVersion": {"versionId":"v000002","parentVersionId":"v000001","networkRevisionId":"net-01","interventionsS3Key":".../interventions.json","interventionsChecksum":"sha256:...","demandRevisionId":"demand-01","createdBy":{"kind":"USER","userId":"cognito-sub"},"status":"READY"},
   "SimulationRun": {"runId":"run-01","scenarioId":"scn-01","scenarioVersionId":"v000002","status":"RUNNING","executionArn":"...","resultManifestS3Key":null}
 }

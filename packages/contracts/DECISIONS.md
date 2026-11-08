@@ -103,7 +103,7 @@ bump), not free text.
 **Compatibility.** `run.stage` shape fixed at `1.0.0`. A future `subStage` enum
 member on top of it would be a MINOR bump.
 
-## Design decisions (DC-1 to DC-24)
+## Design decisions (DC-1 to DC-25)
 
 Transcribed from `design.md` "Decisions and defaults". Each is the chosen default
 followed by the losing alternative; compatibility notes are given where the
@@ -402,6 +402,108 @@ Python, the fingerprint (`canonicalize` / `rfc8785` both throw on a lone
 surrogate) and UTF-8 storage cannot handle. Stripping or replacing them on parse
 would break the byte-exact round trip (1.6, 17.5).
 
+### DC-25 — geospatial-persistence gaps X-01 to X-06
+
+`geospatial-persistence` listed six gaps in its design ("Cross-spec gaps found").
+All six are closed in one contracts change, before 1.0.0 ships, so no document
+`schemaVersion` moves. The shapes follow that design's "Data Models" section.
+
+**X-01.** `ZONE_TOO_MANY_EDGES`, `OUTSIDE_FIXTURE_BOUNDARY` and `AREA_TOO_LARGE`
+join `FIELD_ERROR_CODES` (15 to 18 codes), each with a fixed message and
+`retryable: false`. They are field codes under `VALIDATION_ERROR`, not top-level
+codes.
+
+**X-02.** `Scenario` gains required `networkRevisionId` and `createdBy` (a
+Cognito `sub`, an audit field only; access is by membership).
+
+**X-03.** New request bodies `CreateStudyAreaRequest` (`boundary` is a general
+`Polygon`, so a non-rectangle is reported at `/boundary`, not
+`/boundary/coordinates/0`), `CreateScenarioRequest`, `CreateMembershipRequest`
+and `ApproveCandidateRequest` (exactly `{ expectedHeadVersionId }`). New views
+`FixtureBoundaryResponse`, `DemandPointerView` (`synthetic: true` and
+`dataLabel: SYNTHETIC_DEMAND` are literals) and `PresignedArtifact`. New document
+`ZoneSetPointer` (`status` is the single value `READY`). New `PageQuery`,
+`ZoneSetQuery` and `PageResponse` plus the `pageResponseSchema(item)` factory.
+`limit` is bounded by `MAX_PAGE_LIMIT` (100); a route with a lower ceiling (50 for
+projects, 60 for allowlist users) applies it in the handler. Query strings arrive
+as text, so converting `limit=20` to the number 20 is the HTTP pipeline's job.
+`DemandPointer` (the stored item) is owned by `synthetic-demand` and is not
+defined here; only its view is.
+
+`CreateMembershipRequest` is **RF-36**: both keys are optional in the shape and
+exactly one must be present. Neither present gives `INVARIANT_VIOLATED` at
+`/userSub` and `/email`; both present gives one at `/email`.
+
+**X-04.** `MAX_REQUEST_BODY_BYTES` = 2,097,152, a Contract_Constant that bounds
+no schema field (like `MIN_SIGNAL_CYCLE_SECONDS`). Measured with the max-size
+builders in `src/api/api-contracts.test.ts` (Node 24, UTF-8 JSON bytes): a
+`CreateZoneSetRequest` of 40 zones with 1,000 full-precision positions each and
+no gateway edges is 1,622,382 bytes (77% of the ceiling); a
+`CreateDemandBuildRequest` with 12,800 OD cells is 1,348,982 bytes (64%). Adding
+2,000 twelve-character gateway edge IDs to every zone gives 2,742,431 bytes, which
+does not fit, and a test pins that. The ceiling therefore covers the sizing basis
+of the design but not every body the field bounds would allow; an oversize body
+gets `PAYLOAD_TOO_LARGE` (413) before it is parsed.
+
+**X-05.** `AllowlistUser.userStatus` is required and is one of the Cognito
+`UserStatusType` values (`USER_STATUSES`). `ROLE_CONFLICT` (409, not retryable)
+was already in `ERROR_CODES`.
+
+**X-06.** New documents `ConversionSettings`, `IdMapping` and `FeatureIndex`.
+`IdMapping` edges and junctions are discriminated on `provenance`: `INHERITED`
+needs at least one OSM id, `GENERATED` needs a `reason`. `RoadsFeatureCollection`
+stays owned by `@simtj/geospatial` (GP-25).
+
+New Contract_Constants (all †, starting values): `MAX_REQUEST_BODY_BYTES`,
+`MAX_STUDY_AREA_KM2` (10), `MAX_PRESIGNED_URL_LENGTH` (4,096), `MAX_PAGE_LIMIT`
+(100), `MAX_NETCONVERT_OPTIONS` (2 x `MAX_ARTIFACTS`), `MAX_TRANSIT_ROUTE_TYPES`
+(1), `MAX_EDGE_SHARE` (1), `MAX_OSM_IDS_PER_FEATURE` (1,000),
+`MAX_POLYLINE_POSITIONS` (1,000), `MAX_GRID_AXIS_CELLS` (2,000),
+`MAX_FEATURE_INDEX_CELLS` (100,000) and `MAX_FEATURES_PER_CELL` (1,000).
+
+**Not enforced by `FeatureIndex`.** Bbox ordering (`min < max`), cell index ranges
+and cell order are not contract rules. Each would need a matching Python
+refinement to keep TS/Python parity, and the Pydantic tuple type does not enforce
+`BboxWgs84`'s ordering today either. The reader treats an out-of-range index as
+an invalid index. Likewise `ConversionSettings` does not enforce that
+`transitRouteHeadwaySources` and `excludedTransitRoutes` are sorted; sorting is a
+producer rule that keeps the bytes deterministic.
+
+**Fixture criteria.** The `criteria` numbers in the new invalid fixtures refer to
+the requirements of `geospatial-persistence`, not to Requirements 2 to 15 of this
+spec, because these contracts are specified there. A criterion number is not a
+unique key across the two specs. The coverage test only requires the Req 2 to 15
+list to be covered, so a coincidence cannot hide a gap.
+
+**Losing alternatives.** A union of two strict objects for
+`CreateMembershipRequest` (the design sketch `{ userSub } | { email }`) gives one
+root `INVALID_TYPE` in Zod but one issue per branch in Pydantic, so the path sets
+differ between languages. A required `userStatus` default of `UNKNOWN` would hide
+a producer that forgot the field.
+
+### DC-26 — `StudyArea.failure` bounds are sized to fit one metadata item
+
+Each field of `StudyArea.failure` was bounded, but the item as a whole was not:
+50 reasons x 500 characters x 100 ids of 128 characters exceeds
+`MAX_METADATA_ITEM_BYTES` (32,768), so a FAILED study area could be valid yet
+unwritable (found by the `services/api` item-size test). Decision: tighten the
+per-field caps so the worst case provably fits. TypeScript and Python agree
+because both are generated from the one constant table.
+
+| Constant | Before | After |
+|---|---|---|
+| `MAX_FAILURE_REASONS` | 50 | 5 |
+| `MAX_REASON_IDS` | 100 | 16 |
+| `MAX_FAILURE_REASON_LENGTH` (new; replaces `MAX_TEXT_ITEM_LENGTH` for `reason`) | 500 | 100 |
+
+Worst case, measured in `sizes-and-lifecycle.test.ts`: reason text, name and S3 key
+made of control characters (6 bytes each once JSON-escaped), every id 128 quote
+characters (2 bytes each escaped), and a 64-character code: **31,147 bytes** of
+32,768. No `schemaVersion` moves: 1.0.0 is unreleased (after release, a bound
+tightening is MAJOR). **Losing alternative:** a serialized-size refinement; it
+needs a byte count both languages reproduce exactly (escaping rules differ),
+whereas per-field caps are checked identically.
+
 ## Known follow-up / documented debt (owned elsewhere)
 
 These are not decisions of this spec; they are deliberate, owned gaps recorded so
@@ -414,10 +516,10 @@ shrink. Each needs its own serialized contract-change PR by the owning family.
   yet. 2.2–2.4/2.6 are geo-primitive position/polygon/bbox rejections owned by
   the geo-primitive family; 7.5 is owned by its contract family. Tracked in
   `UNTAGGED_REJECTION_CRITERIA`.
-- **Refinements RF-11, RF-11b, RF-11c, RF-27** — no invalid fixture tags the
-  Polygon ring/vertex rule, the AxisAlignedBox rule, the BboxWgs84 `min < max`
-  rule or the `VersionId` not-`v000000` rule. Owned by the geo-primitive and
-  scenario-version families. Tracked in `UNTAGGED_REFINEMENTS`.
+- **Refinements RF-11c, RF-27** — no invalid fixture tags the BboxWgs84
+  `min < max` rule or the `VersionId` not-`v000000` rule. Owned by the
+  geo-primitive and scenario-version families. Tracked in `UNTAGGED_REFINEMENTS`.
+  (RF-11 and RF-11b were paid down by DC-25 fixtures.)
 - **`EvaluationFinding` has no standalone valid fixture** — its only valid
   instances live inside the `EvaluationReport` fixtures. Owned by the AI
   evaluation contract family. Tracked in `CONTRACTS_WITHOUT_VALID_FIXTURE`.

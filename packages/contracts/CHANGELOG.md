@@ -27,6 +27,7 @@ shape exists.
   request and its lifecycle, one valid shape per `status` (Requirement 26, A-26).
 
 ### Study area and network
+- **StudyArea** — `failure` bounds tightened (reasons 50 to 5, ids per reason 100 to 16, reason length 500 to 100 via new `MAX_FAILURE_REASON_LENGTH`) so a worst-case FAILED item fits `MAX_METADATA_ITEM_BYTES` (DC-26). No version bump: 1.0.0 is unreleased.
 
 - **StudyArea** — bounded study geography; `boundary` is an Axis_Aligned_Box
   (DC-4) and the status values are the producer's (DC-5), with `networkRevisionId`
@@ -87,3 +88,18 @@ shape exists.
   `numericDeltasSource` is the literal `computed-tool`, `comparable: false` forbids
   findings, and at least one `limitations` entry starts with
   `SYNTHETIC_DEMAND_LIMITATION` (RF-13).
+### Geospatial persistence (gaps X-02, X-03, X-06; DC-25)
+Added before 1.0.0 ships, so these are part of the initial release rather than a
+MINOR or MAJOR change to a published version.
+- **Scenario** — `networkRevisionId` (the revision every version of the scenario
+  is built on) and `createdBy` (Cognito `sub`, audit only) are now required (X-02).
+- **ZoneSetPointer** — the DynamoDB pointer to an immutable zone set manifest;
+  `status` is the single value `READY` (X-03).
+- **ConversionSettings** — `conversion-settings.json`: projection, buffer,
+  highway filter, netconvert options and version, and transit headway sources
+  (X-06).
+- **IdMapping** — `id-mapping.json`: OSM to SUMO edge, junction and transit stop
+  mapping; `provenance` is a discriminated union, and a `GENERATED` entry
+  requires a `reason` (X-06).
+- **FeatureIndex** — `feature-index.json`: the 50 m grid index over edges and
+  junctions of one network revision (X-06).

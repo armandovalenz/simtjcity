@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/maxStudyAreaKm2"
+  ],
+  "fieldCodes": {
+    "/maxStudyAreaKm2": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "1.14"
+  ],
+  "refinements": []
+}

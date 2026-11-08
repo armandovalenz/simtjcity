@@ -29,9 +29,16 @@ export * from './project/project-deletion.js';
 export * from './project/study-area.js';
 export * from './network/network-revision.js';
 export * from './network/reference-checker.js';
+export * from './network/conversion-settings.js';
+export * from './network/id-mapping.js';
+export * from './network/feature-index.js';
 export * from './demand/zones.js';
 export * from './demand/demand-inputs.js';
 export * from './demand/demand-builds.js';
+export * from './demand/zone-set-pointer.js';
+export * from './api/page.js';
+export * from './api/requests.js';
+export * from './api/views.js';
 
 export * from './scenario/operations.js';
 export * from './scenario/operation-target.js';

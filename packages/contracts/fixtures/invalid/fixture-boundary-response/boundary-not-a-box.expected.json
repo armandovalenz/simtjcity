@@ -1,0 +1,15 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/fixtureBoundary/coordinates/0"
+  ],
+  "fieldCodes": {
+    "/fixtureBoundary/coordinates/0": "NOT_A_BOX"
+  },
+  "criteria": [
+    "1.14"
+  ],
+  "refinements": [
+    "RF-11b"
+  ]
+}

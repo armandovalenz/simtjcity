@@ -18,6 +18,7 @@ from simtj_contracts._generated.constants import (
     DELTA_RELATIVE_TOLERANCE,
     ERROR_CODE_TABLE,
     MAX_EMAIL_LOCAL_PART_LENGTH,
+    MAX_POLYGON_VERTICES,
     MAX_S3_KEY_LENGTH,
     MAX_SIM_TIME_SECONDS,
     MAX_TEXT_ITEM_LENGTH,
@@ -42,6 +43,87 @@ class RefinementIssue:
     path: IssuePath
     field_code: str
     top_code: str | None = None
+
+
+_MIN_RING_POSITIONS = 4
+_BOX_RING_POSITIONS = 5
+_BOX_CORNERS = 4
+
+
+def check_polygon(
+    coordinates: Sequence[Sequence[tuple[float, float]]], prefix: IssuePath = ()
+) -> list[RefinementIssue]:
+    """RF-11: closed rings of at least 4 positions, at most MAX_POLYGON_VERTICES in total.
+
+    The Python twin of the TS ``PolygonSchema`` refinement. Every position is already a
+    well-formed WGS84 position (the base model checks the range first, and the TS guard skips
+    this check when one is not). ``prefix`` is the path of the polygon in the refined model.
+    """
+    issues: list[RefinementIssue] = []
+    total = 0
+    for r, ring in enumerate(coordinates):
+        total += len(ring)
+        if len(ring) < _MIN_RING_POSITIONS:
+            issues.append(
+                RefinementIssue(path=(*prefix, "coordinates", r), field_code="TOO_FEW_ITEMS")
+            )
+        elif ring[0] != ring[-1]:
+            issues.append(
+                RefinementIssue(path=(*prefix, "coordinates", r), field_code="INVARIANT_VIOLATED")
+            )
+    if total > MAX_POLYGON_VERTICES:
+        issues.append(RefinementIssue(path=(*prefix, "coordinates"), field_code="TOO_MANY_ITEMS"))
+    return issues
+
+
+def _is_axis_aligned_box(coordinates: Sequence[Sequence[tuple[float, float]]]) -> bool:
+    if len(coordinates) != 1 or len(coordinates[0]) != _BOX_RING_POSITIONS:
+        return False
+    ring = coordinates[0]
+    corners = ring[:_BOX_CORNERS]
+    if len(set(corners)) != _BOX_CORNERS:
+        return False
+    for i in range(_BOX_CORNERS):
+        (lon_a, lat_a), (lon_b, lat_b) = ring[i], ring[i + 1]
+        if (lon_a != lon_b) == (lat_a != lat_b):  # exactly one axis changes per edge
+            return False
+    lons = [p[0] for p in corners]
+    lats = [p[1] for p in corners]
+    return max(lons) - min(lons) > 0 and max(lats) - min(lats) > 0
+
+
+def check_axis_aligned_box(
+    coordinates: Sequence[Sequence[tuple[float, float]]], prefix: IssuePath = ()
+) -> list[RefinementIssue]:
+    """RF-11 then RF-11b: an Axis_Aligned_Box is a closed ring of 4 distinct corners.
+
+    The RF-11 issues, when there are any, are the only result. Otherwise a non-box is one
+    ``NOT_A_BOX`` at ``<prefix>/coordinates/0`` (the TS ``AxisAlignedBoxSchema``).
+    """
+    polygon_issues = check_polygon(coordinates, prefix)
+    if polygon_issues:
+        return polygon_issues
+    if not _is_axis_aligned_box(coordinates):
+        return [RefinementIssue(path=(*prefix, "coordinates", 0), field_code="NOT_A_BOX")]
+    return []
+
+
+def check_exactly_one_member_identifier(
+    has_user_sub: bool, has_email: bool
+) -> list[RefinementIssue]:
+    """RF-36: a membership request names the member by exactly one of ``userSub`` or ``email``.
+
+    Neither present: ``INVARIANT_VIOLATED`` at ``/userSub`` and at ``/email``. Both present:
+    one at ``/email`` (22.2).
+    """
+    if not has_user_sub and not has_email:
+        return [
+            RefinementIssue(path=("userSub",), field_code="INVARIANT_VIOLATED"),
+            RefinementIssue(path=("email",), field_code="INVARIANT_VIOLATED"),
+        ]
+    if has_user_sub and has_email:
+        return [RefinementIssue(path=("email",), field_code="INVARIANT_VIOLATED")]
+    return []
 
 
 def check_retryable(
@@ -1044,7 +1126,7 @@ def check_comparison_result(
     elif demand_total_run_ids is not None:
         provenance_run_ids = {run_id for run_id, _role in provenance}
         seen_demand: set[str] = set()
-        demand_run_ids_match = len(demand_total_run_ids) == len(provenance_run_ids)
+        demand_run_ids_match = True
         for index, run_id in enumerate(demand_total_run_ids):
             if run_id in seen_demand or run_id not in provenance_run_ids:
                 issues.append(

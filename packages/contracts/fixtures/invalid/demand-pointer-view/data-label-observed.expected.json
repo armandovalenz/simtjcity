@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/dataLabel"
+  ],
+  "fieldCodes": {
+    "/dataLabel": "INVALID_ENUM"
+  },
+  "criteria": [
+    "4.5"
+  ],
+  "refinements": []
+}

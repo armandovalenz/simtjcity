@@ -1,0 +1,746 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Add the TypeScript dependencies to the pnpm catalog (shared-file task, `infra-agent` coordination)": [
+      {
+        "executionId": "a1309896-eeac-4038-b1ef-1f0864835146",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794071383128
+      },
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794071577049
+      }
+    ],
+    "1.2 Add `packages/geospatial/prep` as the sixth uv workspace member (GP-1, shared-file task, `infra-agent` coordination)": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794071577787
+      },
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794071759574
+      }
+    ],
+    "1.3 Configure the `@simtj/geospatial` package skeleton": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794071766546
+      },
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072088165
+      }
+    ],
+    "1.4 Create the `simtj_geoprep` skeleton": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794071766605
+      },
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072088219
+      }
+    ],
+    "1.5 Configure the `@simtj/api` skeleton and the contract prerequisite test": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794071766647
+      },
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072088252
+      }
+    ],
+    "1. Shared root manifests, package skeletons and prerequisites": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072088278
+      }
+    ],
+    "2.1 Implement `metric.ts` and `projection.ts`": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072092775
+      },
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072222313
+      }
+    ],
+    "6.1 Implement `settings.py` and `projection.py`": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072093502
+      },
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072223318
+      }
+    ],
+    "2.2 Write unit tests for metric and projection": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072232501
+      }
+    ],
+    "2.3 Write property test for the TypeScript projection round trip": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072232560
+      }
+    ],
+    "6.2 Write property test for the Python projection round trip": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072232599
+      }
+    ],
+    "2.4 Implement `area.ts` and `box.ts`": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072233234
+      },
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072383285
+      }
+    ],
+    "6.3 Implement `net_model.py` and `topology.py`": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072233876
+      },
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072383355
+      }
+    ],
+    "2.5 Write unit tests for area and box": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072392890
+      },
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072517625
+      }
+    ],
+    "2.6 Write property test for the Axis_Aligned_Box check": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072392943
+      },
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072517670
+      }
+    ],
+    "2.7 Write property test for canonical boundary bytes": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072393053
+      },
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072517789
+      }
+    ],
+    "3.1 Implement `feature-index.ts` and `spatial-lookup.ts`": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072393088
+      },
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072518511
+      }
+    ],
+    "6.4 Write unit tests for the Topology_Validator": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072393119
+      },
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072519224
+      }
+    ],
+    "6.5 Write property test for the topology gates": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072393614
+      },
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072519942
+      }
+    ],
+    "6.6 Implement `transit.py` and `roads_model.py`": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072394256
+      },
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072520464
+      }
+    ],
+    "2. `@simtj/geospatial` projection, area and box": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072517821
+      }
+    ],
+    "3.2 Write unit tests for the Spatial_Lookup": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072528228
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794106566209
+      }
+    ],
+    "3.3 Implement `roads.ts` and its committed JSON Schema (GP-25)": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072528279
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794106616483
+      }
+    ],
+    "6.7 Write property test for the Transit_Route_Deriver": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072528316
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794106566844
+      }
+    ],
+    "7.1 Implement `boundary.py` and `extract.py`": [
+      {
+        "executionId": "8f05ec21-7345-4955-972c-4dcf7b52a74b",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794072528919
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794106567641
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794106778589
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794106824070
+      }
+    ],
+    "6. `simtj_geoprep` pure modules": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794106566882
+      }
+    ],
+    "3. `@simtj/geospatial` spatial lookup and `roads.geojson` schema": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794106616521
+      }
+    ],
+    "4.1 Implement `zones/polygon-ops.ts`": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794106623053
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794106778472
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107707666
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107806457
+      }
+    ],
+    "7.2 Implement `netconvert.py`": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794106623090
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794106778535
+      }
+    ],
+    "4.2 Implement `zones/zone-edge-deriver.ts`": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794106785128
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107087139
+      }
+    ],
+    "7.3 Implement `artifacts.py`": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794106824114
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107087208
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794108016035
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794108093570
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794108488447
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794108601371
+      }
+    ],
+    "4.3 Write property test for the Zone_Edge_Deriver": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107091854
+      }
+    ],
+    "4.4 Implement `zones/zone-validator.ts`": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107092348
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107404855
+      }
+    ],
+    "7.4 Implement `status.py`, `store.py` and `task.py`": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107092914
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107404923
+      }
+    ],
+    "4.5 Write unit tests for the Zone_Validator": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107409465
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107806903
+      }
+    ],
+    "4.6 Write property test for accepted zone sets": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107409679
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107807455
+      }
+    ],
+    "4.7 Write property test for single injected defects": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107410489
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107808097
+      }
+    ],
+    "4.8 Implement `zones/taz-writer.ts` and `zones/taz-parser.ts`": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107411299
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107707568
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794108016003
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794108093304
+      }
+    ],
+    "7.5 Implement `cli.py build-fixture`": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107411857
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107707615
+      }
+    ],
+    "4.9 Write unit tests for the TAZ writer and parser": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107815165
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794108014046
+      }
+    ],
+    "4.10 Write property test for the TAZ round trip": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107815207
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794108014093
+      }
+    ],
+    "7.6 Write preparer tests with the real netconvert": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794107815325
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794108094704
+      }
+    ],
+    "4. `@simtj/geospatial` zones and TAZ": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794108014123
+      }
+    ],
+    "9.1 Add the licensed OSM extract and the Fixture_Boundary": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794108119078
+      },
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794108363948
+      }
+    ],
+    "9.2 Build and commit the reference network": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794108364018
+      }
+    ],
+    "7.7 Write property test for the ID set agreement": [
+      {
+        "executionId": "8544f7e2-c9f4-4bb5-a31d-e022d5300681",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794108367449
+      },
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794109003121
+      }
+    ],
+    "7. `simtj_geoprep` Network_Preparer with the real netconvert": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794109003163
+      }
+    ],
+    "9.3 Build and commit the Zona Río zone set fixture": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794109010049
+      }
+    ],
+    "9.4 Implement `fixtures.ts` and the fixture tests": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794109265467
+      }
+    ],
+    "9.5 Write the cross-language fixture checks": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794109801840
+      }
+    ],
+    "9.6 Write property test for Spatial_Lookup against brute force": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794109802440
+      }
+    ],
+    "9.7 Write property test for lookup results in the same revision": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794109803162
+      }
+    ],
+    "9.8 Add the lookup benchmark and `PERFORMANCE.md`": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794109803580
+      }
+    ],
+    "11.1 Implement the in-memory adapters in `src/adapters/memory/`": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794113275005
+      }
+    ],
+    "11.4 Implement the logger, error catalogue and response helpers": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794113275064
+      }
+    ],
+    "11.2 Implement `store/items.ts` and `store/queries.ts`": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794113759770
+      }
+    ],
+    "11.5 Implement the request stages": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794113760160
+      }
+    ],
+    "11.3 Write unit tests for the item builders": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794114009966
+      }
+    ],
+    "11.6 Implement `access/decide-access.ts` and `access/project-access.ts`": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794114009998
+      }
+    ],
+    "11.7 Implement `idempotency/gate.ts` and `idempotency/store.ts`": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794114010053
+      }
+    ],
+    "11.8 Implement `http/pipeline.ts`": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794114319497
+      }
+    ],
+    "11.10 Implement the AWS adapters and the SDK shape tests": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794114320251
+      }
+    ],
+    "13.1 Implement the `project` handlers": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794114740164
+      }
+    ],
+    "14.1 Implement the `area` handlers": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794115252046
+      }
+    ],
+    "15.1 Implement the `version` handlers": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794115252137
+      }
+    ],
+    "19.1 Implement the `artifact-access` handler": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794115252192
+      }
+    ],
+    "20.1 Implement the `allowlist-admin` handlers": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794115252227
+      }
+    ],
+    "16.1 Implement the `zone-set` handlers": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794115751855
+      }
+    ],
+    "18.1 Implement the `approval` handler": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794115751912
+      }
+    ],
+    "21.1 Implement `domain/deletion-target-selector.ts`": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794115751967
+      }
+    ],
+    "22.1 Implement the `orphan-sweeper` handler": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794115752272
+      }
+    ],
+    "23.1 Add the route registry checks and the handler bundles": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794116318067
+      }
+    ],
+    "25.1 Add the local emulator harness in `services/api/test/local/`": [
+      {
+        "executionId": "771f583e-cf36-482e-b094-4c0eb287cb1a",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794117568628
+      }
+    ]
+  }
+}

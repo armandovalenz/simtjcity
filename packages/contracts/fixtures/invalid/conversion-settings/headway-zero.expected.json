@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/defaultHeadwayMinutes"
+  ],
+  "fieldCodes": {
+    "/defaultHeadwayMinutes": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "10.10"
+  ],
+  "refinements": []
+}

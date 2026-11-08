@@ -1,0 +1,557 @@
+"""Fargate entrypoint of the Network_Preparer: ``prepare_network`` runs steps 1 to 10 of the design.
+
+All AWS access goes through the ports of ``store.py``. A known ``PrepFailure`` or an unexpected
+exception ends in the guarded ``FAILED`` update (``networkRevisionId`` removed) and exit code 2;
+``READY`` is written only after the topology gates pass and every artifact is stored (2.6, 2.7).
+"""
+
+from __future__ import annotations
+
+import gzip
+import hashlib
+import os
+import re
+import sys
+import tempfile
+import time
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Literal, Protocol
+
+import osmium
+from shapely.geometry import LineString
+from shapely.geometry import box as shapely_box
+from simtj_contracts import (
+    network_boundary_key,
+    network_manifest_key,
+)
+
+from . import status
+from .artifacts import (
+    artifact_keys,
+    build_feature_index,
+    build_id_mapping,
+    build_manifest,
+    build_network_id_index,
+    build_roads,
+    document_bytes,
+    id_mapping_for_transit,
+    read_net,
+    read_pt_stops,
+    sha256_checksum,
+)
+from .boundary import BoxExtent, buffer_box, verify_boundary
+from .errors import GeoValidationError, PrepFailure
+from .extract import extract_osm
+from .logging import log
+from .net_model import net_model_from_sumolib
+from .netconvert import (
+    NetconvertPaths,
+    assert_net_offset,
+    build_command,
+    netconvert_version,
+    normalize_net_xml,
+    resolve_netconvert,
+    run_netconvert,
+)
+from .projection import Projection
+from .settings import ConversionSettings
+from .store import BlobPort, DbPort, KeyExists, ParameterNotFound, ParamsPort, adapters_from_environ
+from .topology import run_gates
+from .transit import OsmRouteRelation, derive_transit_routes
+
+DEFAULT_FIXTURE_DIR = "/opt/simtj/fixtures/zona-rio/"
+DEADLINE_MARGIN_SECONDS = 30
+DEFAULT_MAX_NETWORK_EDGES = 20_000  # Limits_Parameter default (A-04)
+DEFAULT_MAX_PREPARATION_SECONDS = 900  # Limits_Parameter default (A-04)
+SOURCE_FILE = "source.osm.xml.gz"
+SUMS_FILE = "SHA256SUMS"
+ATTRIBUTION_FILE = "ATTRIBUTION.md"
+EXIT_FAILED = 2
+
+SOURCE_UNAVAILABLE = "SOURCE_UNAVAILABLE"
+SOURCE_CHECKSUM_MISMATCH = "SOURCE_CHECKSUM_MISMATCH"
+NETWORK_TOO_LARGE = "NETWORK_TOO_LARGE"
+TOPOLOGY_INVALID = "TOPOLOGY_INVALID"
+MANIFEST_INVALID = "MANIFEST_INVALID"
+PREPARATION_TIMEOUT = "PREPARATION_TIMEOUT"
+PREPARATION_TASK_FAILED = "PREPARATION_TASK_FAILED"
+
+_BOUNDARY_KEY_RE = re.compile(
+    r"^projects/(prj-[a-z0-9-]+)/areas/(area-[a-z0-9-]+)/revisions/(net-[a-z0-9-]+)/boundary\.geojson$"
+)
+_EXTRACT_DATE_RE = re.compile(r"(?im)^\W*extract date\W*:\s*(\d{4}-\d{2}-\d{2})\s*$")
+_SUMS_LINE_RE = re.compile(r"^([0-9a-f]{64}) [ *](.+)$")
+
+
+class Clock(Protocol):
+    def monotonic(self) -> float: ...
+
+    def now_utc(self) -> datetime: ...
+
+
+class SystemClock:
+    def monotonic(self) -> float:
+        return time.monotonic()
+
+    def now_utc(self) -> datetime:
+        return datetime.now(UTC)
+
+
+@dataclass(frozen=True)
+class PrepJob:
+    project_id: str
+    area_id: str
+    correlation_id: str
+    input_key: str
+    fixture_dir: Path
+    work_dir: Path
+
+
+@dataclass(frozen=True)
+class PrepPorts:
+    blob: BlobPort
+    db: DbPort
+    params: ParamsPort
+
+
+@dataclass(frozen=True)
+class PrepOutcome:
+    outcome: Literal["READY", "FAILED", "NOT_PENDING"]
+    exit_code: int
+    network_revision_id: str | None = None
+    failure_code: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+class _Run:
+    """Per-run context: deadline, logging with ``correlationId`` and step timing (18.3, 21.1)."""
+
+    def __init__(self, job: PrepJob, clock: Clock) -> None:
+        self.job = job
+        self.clock = clock
+        self.deadline: float | None = None
+
+    def log(self, level: str, message: str, **fields: Any) -> None:
+        log(
+            level=level,
+            message=message,
+            correlationId=self.job.correlation_id,
+            projectId=self.job.project_id,
+            areaId=self.job.area_id,
+            **fields,
+        )
+
+    def check_deadline(self) -> None:
+        if self.deadline is not None and self.clock.monotonic() > self.deadline:
+            raise PrepFailure(PREPARATION_TIMEOUT, "preparation exceeded its time limit")
+
+    @contextmanager
+    def step(self, name: str, *, check_deadline: bool = True) -> Iterator[None]:
+        if check_deadline:
+            self.check_deadline()
+        started = self.clock.monotonic()
+        try:
+            yield
+        finally:
+            elapsed = int(max(0.0, self.clock.monotonic() - started) * 1000)
+            self.log("info", "step finished", step=name, durationMs=elapsed)
+
+
+def parse_input_key(job: PrepJob) -> str:
+    """Return the ``networkRevisionId`` reserved in ``INPUT_KEY`` (GP-2); it must be canonical."""
+    match = _BOUNDARY_KEY_RE.match(job.input_key)
+    if match is None or (match.group(1), match.group(2)) != (job.project_id, job.area_id):
+        raise PrepFailure(MANIFEST_INVALID, "input key does not name this study area")
+    revision = match.group(3)
+    try:
+        canonical = network_boundary_key(
+            project_id=job.project_id, area_id=job.area_id, network_revision_id=revision
+        )
+    except Exception as error:  # KeyBuilderError: malformed ID
+        raise PrepFailure(MANIFEST_INVALID, "input key is not a valid boundary key") from error
+    if canonical != job.input_key:
+        raise PrepFailure(MANIFEST_INVALID, "input key is not canonical")
+    return revision
+
+
+def _sha256_hex(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def verify_fixture(fixture_dir: Path) -> tuple[bytes, str]:
+    """Check the fixture copy against ``SHA256SUMS`` (2.10). Returns the uncompressed OSM source
+    bytes and the extract date recorded in ``ATTRIBUTION.md``."""
+    sums_path = fixture_dir / SUMS_FILE
+    if not sums_path.is_file():
+        raise PrepFailure(SOURCE_UNAVAILABLE, "fixture checksum list is missing")
+    entries: dict[str, str] = {}
+    for line in sums_path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        match = _SUMS_LINE_RE.match(line)
+        if match is None:
+            raise PrepFailure(SOURCE_UNAVAILABLE, "fixture checksum list is malformed")
+        entries[match.group(2)] = match.group(1)
+    for required in (SOURCE_FILE, ATTRIBUTION_FILE):
+        if required not in entries:
+            raise PrepFailure(SOURCE_UNAVAILABLE, f"fixture checksum list omits {required}")
+    root = fixture_dir.resolve()
+    for relative, expected in sorted(entries.items()):
+        target = (fixture_dir / relative).resolve()
+        if not target.is_relative_to(root) or not target.is_file():
+            raise PrepFailure(SOURCE_UNAVAILABLE, f"fixture file is missing: {relative}")
+        if _sha256_hex(target.read_bytes()) != expected:
+            raise PrepFailure(SOURCE_CHECKSUM_MISMATCH, f"fixture file differs: {relative}")
+    attribution = (fixture_dir / ATTRIBUTION_FILE).read_text(encoding="utf-8")
+    date = _EXTRACT_DATE_RE.search(attribution)
+    if date is None:
+        raise PrepFailure(SOURCE_UNAVAILABLE, "fixture extract date is not recorded")
+    try:
+        source = gzip.decompress((fixture_dir / SOURCE_FILE).read_bytes())
+    except (OSError, EOFError) as error:
+        raise PrepFailure(SOURCE_UNAVAILABLE, "fixture source cannot be decompressed") from error
+    return source, date.group(1)
+
+
+def read_route_relations(osm_file: Path, route_types: frozenset[str]) -> list[OsmRouteRelation]:
+    """``route=*`` relations of the clipped extract, for the Transit_Route_Deriver."""
+    relations: list[OsmRouteRelation] = []
+    for rel in osmium.FileProcessor(str(osm_file), osmium.osm.RELATION):
+        tags = {t.k: t.v for t in rel.tags}
+        if tags.get("type") != "route" or tags.get("route") not in route_types:
+            continue
+        members = tuple((m.type, m.ref, m.role) for m in rel.members if m.type in ("n", "w"))
+        relations.append(OsmRouteRelation(rel.id, tags, members))  # type: ignore[arg-type]
+    return relations
+
+
+@dataclass(frozen=True)
+class _StopIds:
+    """The one field of ``NetworkIdIndex`` the Transit_Route_Deriver reads."""
+
+    transit_stop_ids: tuple[str, ...]
+
+
+def _read_limits(params: ParamsPort, prefix: str) -> tuple[int, int]:
+    def one(name: str, default: int) -> int:
+        try:
+            raw = params.get(f"{prefix}/{name}")
+        except ParameterNotFound:
+            return default
+        try:
+            value = int(raw)
+        except ValueError as error:
+            raise PrepFailure(PREPARATION_TASK_FAILED, f"limit {name} is not an integer") from error
+        if value <= 0:
+            raise PrepFailure(PREPARATION_TASK_FAILED, f"limit {name} must be positive")
+        return value
+
+    return one("maxNetworkEdges", DEFAULT_MAX_NETWORK_EDGES), one(
+        "maxPreparationSeconds", DEFAULT_MAX_PREPARATION_SECONDS
+    )
+
+
+def _timestamp(moment: datetime) -> str:
+    utc = moment.astimezone(UTC)
+    return utc.strftime("%Y-%m-%dT%H:%M:%S.") + f"{utc.microsecond // 1000:03d}Z"
+
+
+def _put_or_match(blob: BlobPort, key: str, data: bytes, content_type: str) -> None:
+    """Write with ``IfNoneMatch='*'``. An existing equal object counts as written (re-drive);
+    a different one is never overwritten (10.2)."""
+    try:
+        blob.put_immutable(key, data, content_type)
+    except KeyExists:
+        existing = blob.get(key)
+        if existing is None or sha256_checksum(existing) != sha256_checksum(data):
+            raise PrepFailure(
+                MANIFEST_INVALID, "an artifact with different content exists"
+            ) from None
+
+
+# ---------------------------------------------------------------------------
+# prepare_network
+# ---------------------------------------------------------------------------
+def prepare_network(
+    job: PrepJob,
+    ports: PrepPorts,
+    settings: ConversionSettings,
+    clock: Clock,
+    *,
+    limits_prefix: str = "/simtj/dev/limits",
+) -> PrepOutcome:
+    run = _Run(job, clock)
+    pk, sk = status.study_area_key(job.project_id, job.area_id)
+    try:
+        item = ports.db.get_item(pk, sk)
+    except Exception:
+        run.log("error", "study area could not be read", errorCode=PREPARATION_TASK_FAILED)
+        return PrepOutcome("FAILED", EXIT_FAILED, failure_code=PREPARATION_TASK_FAILED)
+    if item is None or item.get("status") != "PENDING":
+        run.log("info", "study area is not PENDING", outcome="NOT_PENDING")
+        return PrepOutcome("NOT_PENDING", 0)
+    try:
+        return _prepare(run, item, ports, settings, limits_prefix)
+    except PrepFailure as failure:
+        code, reasons = failure.code, failure.reasons
+    except Exception:
+        # Details stay out of the item and the log (18.2); the code is the signal.
+        code, reasons = PREPARATION_TASK_FAILED, ()
+    run.log("error", "preparation failed", outcome="FAILED", errorCode=code)
+    status.to_failed(ports.db, job.project_id, job.area_id, code, reasons)
+    return PrepOutcome("FAILED", EXIT_FAILED, failure_code=code)
+
+
+def _prepare(
+    run: _Run,
+    item: Mapping[str, Any],
+    ports: PrepPorts,
+    settings: ConversionSettings,
+    limits_prefix: str,
+) -> PrepOutcome:
+    job, clock = run.job, run.clock
+    started = clock.monotonic()
+
+    # Step 1: PENDING -> PREPARING.
+    with run.step("claim", check_deadline=False):
+        if item.get("boundaryS3Key") != job.input_key:
+            raise PrepFailure(MANIFEST_INVALID, "boundary key differs from the job input")
+        revision_id = parse_input_key(job)
+        try:
+            study_box = BoxExtent(*[float(v) for v in item["bboxWgs84"]])
+        except (KeyError, TypeError, ValueError, GeoValidationError) as error:
+            raise PrepFailure(MANIFEST_INVALID, "study area box is invalid") from error
+        if not status.to_preparing(ports.db, job.project_id, job.area_id):
+            run.log("info", "study area is not PENDING", outcome="NOT_PENDING")
+            return PrepOutcome("NOT_PENDING", 0)
+
+    # Step 2: limits and deadline.
+    with run.step("limits", check_deadline=False):
+        max_edges, max_seconds = _read_limits(ports.params, limits_prefix)
+        run.deadline = started + max(0, max_seconds - DEADLINE_MARGIN_SECONDS)
+
+    # Step 3: fixture checksums.
+    with run.step("verify-fixture"):
+        source_bytes, extract_date = verify_fixture(job.fixture_dir)
+
+    # Step 4: Buffered_Boundary.
+    with run.step("buffer"):
+        buffered = buffer_box(study_box, settings.buffer_meters)
+
+    # Step 5: complete-ways extract.
+    work = job.work_dir
+    fixture_source = work / "fixture-source.osm.xml"
+    fixture_source.write_bytes(source_bytes)
+    paths = NetconvertPaths(
+        work / "source.osm.xml", work / "network.net.xml", work / "stops.xml", work / "lines.xml"
+    )
+    with run.step("extract"):
+        try:
+            extract_osm(fixture_source, paths.osm_file, buffered, settings)
+        except GeoValidationError as error:
+            raise PrepFailure(SOURCE_UNAVAILABLE, "fixture source cannot be extracted") from error
+
+    # Step 6: netconvert, edge cap.
+    with run.step("netconvert"):
+        binary = resolve_netconvert()
+        if binary is None:
+            raise PrepFailure("NETCONVERT_FAILED", "netconvert is not available")
+        version = netconvert_version(binary)
+        run_netconvert(
+            build_command(settings, paths, binary),
+            correlation_id=job.correlation_id,
+            timeout_seconds=max(1.0, run.deadline - clock.monotonic()),
+        )
+        normalize_net_xml(paths.net_file)
+        assert_net_offset(paths.net_file)
+        net = read_net(paths.net_file)
+        normal_edges = [e for e in net.getEdges(withInternal=True) if e.getFunction() == ""]
+        if len(normal_edges) > max_edges:
+            raise PrepFailure(
+                NETWORK_TOO_LARGE,
+                "network exceeds the edge limit",
+                ({"reason": "EDGE_COUNT", "ids": [], "count": len(normal_edges)},),
+            )
+
+    # Step 7: PREPARING -> VALIDATING, topology gates.
+    projection = Projection(settings.projection)
+    with run.step("validate"):
+        if not status.to_validating(ports.db, job.project_id, job.area_id):
+            raise PrepFailure(PREPARATION_TASK_FAILED, "study area left PREPARING")
+        study_geom = shapely_box(study_box.west, study_box.south, study_box.east, study_box.north)
+
+        def in_study_area(edge: Any) -> bool:
+            coords = [projection.to_wgs84(x, y) for x, y, *_ in edge.getShape()]
+            return len(coords) >= 2 and bool(LineString(coords).intersects(study_geom))
+
+        failures = run_gates(net_model_from_sumolib(net, in_study_area), settings)
+        if failures:
+            raise PrepFailure(
+                TOPOLOGY_INVALID,
+                "topology gates failed",
+                tuple({"reason": f.reason, "ids": list(f.ids), "count": f.count} for f in failures),
+            )
+
+    # Step 8: artifacts.
+    with run.step("build-artifacts"):
+        stored_boundary = ports.blob.get(job.input_key)
+        if stored_boundary is None:
+            raise PrepFailure(MANIFEST_INVALID, "boundary object is missing")
+        try:
+            verify_boundary(stored_boundary, study_box)
+        except GeoValidationError as error:
+            raise PrepFailure(
+                MANIFEST_INVALID, "boundary object differs from the study area"
+            ) from error
+        stops = read_pt_stops(paths.stops_file, [e.getID() for e in normal_edges])
+        id_mapping = build_id_mapping(net, revision_id, stops)
+        derivation = None
+        if settings.include_transit:
+            derivation = derive_transit_routes(
+                read_route_relations(paths.osm_file, frozenset(settings.transit_route_types)),
+                _StopIds(tuple(s.stop_id for s in stops)),  # type: ignore[arg-type]
+                id_mapping_for_transit(id_mapping),
+                settings.default_headway_minutes,
+            )
+        routes = derivation.routes if derivation else ()
+        bbox = (buffered.west, buffered.south, buffered.east, buffered.north)
+        documents: dict[str, dict[str, Any]] = {
+            "roads": build_roads(
+                net,
+                network_revision_id=revision_id,
+                projection=projection,
+                study_box=study_box,
+                stops=stops,
+                transit_routes=routes,
+            ),
+            "conversionSettings": settings.to_document(
+                netconvert_version=version,
+                transit_route_headway_sources=derivation.headway_sources if derivation else (),
+                excluded_transit_routes=derivation.excluded if derivation else (),
+            ),
+            "idMapping": id_mapping,
+            "networkIdIndex": build_network_id_index(net, revision_id, stops, routes),
+            "featureIndex": build_feature_index(
+                net, network_revision_id=revision_id, projection=projection, bbox_wgs84=bbox
+            ),
+        }
+        artifact_bytes: dict[str, bytes] = {k: document_bytes(v) for k, v in documents.items()}
+        artifact_bytes["boundary"] = stored_boundary
+        artifact_bytes["sourceOsm"] = paths.osm_file.read_bytes()
+        artifact_bytes["network"] = paths.net_file.read_bytes()
+        manifest = build_manifest(
+            project_id=job.project_id,
+            area_id=job.area_id,
+            network_revision_id=revision_id,
+            artifact_bytes=artifact_bytes,
+            bbox_wgs84=bbox,
+            settings=settings,
+            netconvert_version=version,
+            created_at=_timestamp(clock.now_utc()),
+            extract_date=extract_date,
+            edge_count=len(id_mapping["edges"]),
+            junction_count=len(id_mapping["junctions"]),
+        )
+
+    # Step 9: S3 first, manifest last. boundary.geojson already exists and is not rewritten.
+    with run.step("write-artifacts"):
+        keys = artifact_keys(job.project_id, job.area_id, revision_id)
+        content_types = {
+            "sourceOsm": "application/xml",
+            "network": "application/xml",
+        }
+        for role in (
+            "sourceOsm",
+            "network",
+            "roads",
+            "conversionSettings",
+            "idMapping",
+            "networkIdIndex",
+            "featureIndex",
+        ):
+            _put_or_match(
+                ports.blob,
+                keys[role],
+                artifact_bytes[role],
+                content_types.get(role, "application/json"),
+            )
+        manifest_key = network_manifest_key(
+            project_id=job.project_id, area_id=job.area_id, network_revision_id=revision_id
+        )
+        _put_or_match(ports.blob, manifest_key, document_bytes(manifest), "application/json")
+
+    # Step 10: VALIDATING -> READY, only now.
+    with run.step("finish"):
+        if not status.to_ready(ports.db, job.project_id, job.area_id, revision_id):
+            raise PrepFailure(PREPARATION_TASK_FAILED, "study area left VALIDATING")
+    run.log("info", "network revision ready", outcome="READY", networkRevisionId=revision_id)
+    return PrepOutcome("READY", 0, network_revision_id=revision_id)
+
+
+# ---------------------------------------------------------------------------
+# Entrypoint
+# ---------------------------------------------------------------------------
+def main(
+    environ: Mapping[str, str] | None = None,
+    *,
+    ports: PrepPorts | None = None,
+    clock: Clock | None = None,
+    work_dir: Path | None = None,
+) -> int:
+    """Read the job from the environment and run it; returns the process exit code."""
+    env = os.environ if environ is None else environ
+    try:
+        job_fields = {
+            name: env[name] for name in ("PROJECT_ID", "CORRELATION_ID", "JOB_ID", "INPUT_KEY")
+        }
+    except KeyError:
+        log(
+            level="error",
+            message="job environment is incomplete",
+            correlationId=env.get("CORRELATION_ID", "unknown"),
+            errorCode=PREPARATION_TASK_FAILED,
+        )
+        return EXIT_FAILED
+    if ports is None:
+        try:
+            blob, db, params = adapters_from_environ(env)
+        except KeyError:
+            log(
+                level="error",
+                message="storage environment is incomplete",
+                correlationId=job_fields["CORRELATION_ID"],
+                errorCode=PREPARATION_TASK_FAILED,
+            )
+            return EXIT_FAILED
+        ports = PrepPorts(blob, db, params)
+    fixture_dir = Path(env.get("SIMTJ_FIXTURE_DIR", DEFAULT_FIXTURE_DIR))
+    prefix = env.get("LIMITS_PARAMETER_PREFIX", "/simtj/dev/limits")
+
+    def run(directory: Path) -> int:
+        job = PrepJob(
+            project_id=job_fields["PROJECT_ID"],
+            area_id=job_fields["JOB_ID"],
+            correlation_id=job_fields["CORRELATION_ID"],
+            input_key=job_fields["INPUT_KEY"],
+            fixture_dir=fixture_dir,
+            work_dir=directory,
+        )
+        outcome = prepare_network(
+            job, ports, ConversionSettings(), clock or SystemClock(), limits_prefix=prefix
+        )
+        return outcome.exit_code
+
+    if work_dir is not None:
+        return run(work_dir)
+    with tempfile.TemporaryDirectory(prefix="simtj-prep-") as directory:
+        return run(Path(directory))
+
+
+if __name__ == "__main__":  # pragma: no cover
+    sys.exit(main())

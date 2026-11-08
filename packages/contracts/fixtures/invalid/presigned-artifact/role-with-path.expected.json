@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/role"
+  ],
+  "fieldCodes": {
+    "/role": "INVALID_FORMAT"
+  },
+  "criteria": [
+    "15.1"
+  ],
+  "refinements": []
+}

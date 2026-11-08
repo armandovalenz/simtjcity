@@ -81,10 +81,23 @@ MAX_TRIP_COUNT = 10000000
 MAX_ARTIFACT_BYTES = 5497558138880
 MAX_METRIC_VALUE = 1000000000000
 MAX_GATEWAY_TOLERANCE_METERS = 100
-MAX_FAILURE_REASONS = 50
-MAX_REASON_IDS = 100
+MAX_FAILURE_REASONS = 5
+MAX_REASON_IDS = 16
+MAX_FAILURE_REASON_LENGTH = 100
 MAX_CODE_LENGTH = 64
 MAX_BUFFER_METERS = 5000
+MAX_REQUEST_BODY_BYTES = 2097152
+MAX_STUDY_AREA_KM2 = 10
+MAX_PRESIGNED_URL_LENGTH = 4096
+MAX_PAGE_LIMIT = 100
+MAX_NETCONVERT_OPTIONS = 64
+MAX_TRANSIT_ROUTE_TYPES = 1
+MAX_EDGE_SHARE = 1
+MAX_OSM_IDS_PER_FEATURE = 1000
+MAX_POLYLINE_POSITIONS = 1000
+MAX_GRID_AXIS_CELLS = 2000
+MAX_FEATURE_INDEX_CELLS = 100000
+MAX_FEATURES_PER_CELL = 1000
 MIN_LONGITUDE = -180
 MAX_LONGITUDE = 180
 MIN_LATITUDE = -90
@@ -206,6 +219,9 @@ FIELD_ERROR_CODES = MappingProxyType(
         "DEMAND_SWITCH_REQUIRED": MappingProxyType({"retryable": False}),
         "DEMAND_REVISION_UNCHANGED": MappingProxyType({"retryable": False}),
         "OD_BUS_NOT_ALLOWED": MappingProxyType({"retryable": False}),
+        "ZONE_TOO_MANY_EDGES": MappingProxyType({"retryable": False}),
+        "OUTSIDE_FIXTURE_BOUNDARY": MappingProxyType({"retryable": False}),
+        "AREA_TOO_LARGE": MappingProxyType({"retryable": False}),
     }
 )
 SCHEMA_ISSUE_CODES = (
@@ -280,6 +296,9 @@ FIELD_ERROR_ENTRY_CODES = (
     "ZONE_HAS_NO_EDGES",
     "DEMAND_SWITCH_REQUIRED",
     "DEMAND_REVISION_UNCHANGED",
+    "ZONE_TOO_MANY_EDGES",
+    "OUTSIDE_FIXTURE_BOUNDARY",
+    "AREA_TOO_LARGE",
     "REQUIRED",
     "UNDECLARED_PROPERTY",
     "INVALID_TYPE",
@@ -355,6 +374,9 @@ FIELD_ERROR_MESSAGES = MappingProxyType(
         "DEMAND_SWITCH_REQUIRED": "A demand switch is required.",
         "DEMAND_REVISION_UNCHANGED": "The demand revision is unchanged.",
         "OD_BUS_NOT_ALLOWED": "Buses come only from scenario transit lines; remove this OD cell.",
+        "ZONE_TOO_MANY_EDGES": "The zone covers too many road segments.",
+        "OUTSIDE_FIXTURE_BOUNDARY": "The area must lie inside the available Zona Río region.",
+        "AREA_TOO_LARGE": "The area is larger than the allowed study area size.",
         "UNSUPPORTED_SCHEMA_VERSION": "This schemaVersion is not supported by this reader.",
     }
 )
@@ -759,6 +781,10 @@ CURRENT_SCHEMA_VERSION = MappingProxyType(
         "DemandRequest": "1.0.0",
         "DemandBuild": "1.0.0",
         "ProjectDeletionRecord": "1.0.0",
+        "ZoneSetPointer": "1.0.0",
+        "ConversionSettings": "1.0.0",
+        "IdMapping": "1.0.0",
+        "FeatureIndex": "1.0.0",
     }
 )
 ID_PATTERNS = MappingProxyType(

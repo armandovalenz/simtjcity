@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/url"
+  ],
+  "fieldCodes": {
+    "/url": "TOO_SHORT"
+  },
+  "criteria": [
+    "15.5"
+  ],
+  "refinements": []
+}

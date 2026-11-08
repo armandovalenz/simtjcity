@@ -1859,6 +1859,16 @@
         "executionId": "40b23684-0578-40e2-9871-57932c5cb5d7",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1794069590795
+      },
+      {
+        "executionId": "60f89df7-abae-4031-a3a1-430ce01f01dd",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794070468882
+      },
+      {
+        "executionId": "60f89df7-abae-4031-a3a1-430ce01f01dd",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794070637411
       }
     ],
     "28.2 Run the negative checks in a scratch worktree": [
@@ -1866,6 +1876,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635559585
+      },
+      {
+        "executionId": "60f89df7-abae-4031-a3a1-430ce01f01dd",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794070640527
+      },
+      {
+        "executionId": "60f89df7-abae-4031-a3a1-430ce01f01dd",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794070864253
       }
     ],
     "28.3 Record the G1 evidence in the PR description": [
@@ -1873,6 +1893,16 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635559618
+      },
+      {
+        "executionId": "60f89df7-abae-4031-a3a1-430ce01f01dd",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794070867813
+      },
+      {
+        "executionId": "60f89df7-abae-4031-a3a1-430ce01f01dd",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794070996539
       }
     ],
     "29. Gate G1 checkpoint": [
@@ -1880,6 +1910,11 @@
         "executionId": "8117fe11-2b12-47d8-8a7f-7eebc11db0ab",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1793635559651
+      },
+      {
+        "executionId": "60f89df7-abae-4031-a3a1-430ce01f01dd",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794071002937
       }
     ],
     "1. Decision records and change requests (separate PRs, before dependent code)": [
@@ -2048,6 +2083,13 @@
         "executionId": "f0a5ecc8-3311-4786-8bce-bf41c46903f6",
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1794069401014
+      }
+    ],
+    "28. Gate G1 evidence": [
+      {
+        "executionId": "60f89df7-abae-4031-a3a1-430ce01f01dd",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794070996588
       }
     ]
   }

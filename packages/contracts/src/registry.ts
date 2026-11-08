@@ -78,6 +78,22 @@ import {
   EvaluationReportListSchema,
   EvaluationReportSummarySchema,
 } from './ai/evaluation-report-list.js';
+import { PageQuerySchema, ZoneSetQuerySchema } from './api/page.js';
+import {
+  ApproveCandidateRequestSchema,
+  CreateMembershipRequestSchema,
+  CreateScenarioRequestSchema,
+  CreateStudyAreaRequestSchema,
+} from './api/requests.js';
+import {
+  DemandPointerViewSchema,
+  FixtureBoundaryResponseSchema,
+  PresignedArtifactSchema,
+} from './api/views.js';
+import { ZoneSetPointerSchema } from './demand/zone-set-pointer.js';
+import { ConversionSettingsSchema } from './network/conversion-settings.js';
+import { FeatureIndexSchema } from './network/feature-index.js';
+import { IdMappingSchema } from './network/id-mapping.js';
 import { CURRENT_SCHEMA_VERSION, type SemVer } from './primitives/schema-version.js';
 
 /**
@@ -353,6 +369,71 @@ export const CONTRACTS = Object.freeze({
     schema: ProjectDeletionRecordSchema,
     kind: 'document',
     currentVersion: CURRENT_SCHEMA_VERSION.ProjectDeletionRecord,
+  }),
+  CreateStudyAreaRequest: Object.freeze({
+    schema: CreateStudyAreaRequestSchema,
+    kind: 'request',
+    currentVersion: null,
+  }),
+  CreateScenarioRequest: Object.freeze({
+    schema: CreateScenarioRequestSchema,
+    kind: 'request',
+    currentVersion: null,
+  }),
+  CreateMembershipRequest: Object.freeze({
+    schema: CreateMembershipRequestSchema,
+    kind: 'request',
+    currentVersion: null,
+  }),
+  ApproveCandidateRequest: Object.freeze({
+    schema: ApproveCandidateRequestSchema,
+    kind: 'request',
+    currentVersion: null,
+  }),
+  FixtureBoundaryResponse: Object.freeze({
+    schema: FixtureBoundaryResponseSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  ZoneSetPointer: Object.freeze({
+    schema: ZoneSetPointerSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.ZoneSetPointer,
+  }),
+  DemandPointerView: Object.freeze({
+    schema: DemandPointerViewSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  PresignedArtifact: Object.freeze({
+    schema: PresignedArtifactSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  PageQuery: Object.freeze({
+    schema: PageQuerySchema,
+    kind: 'request',
+    currentVersion: null,
+  }),
+  ZoneSetQuery: Object.freeze({
+    schema: ZoneSetQuerySchema,
+    kind: 'request',
+    currentVersion: null,
+  }),
+  ConversionSettings: Object.freeze({
+    schema: ConversionSettingsSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.ConversionSettings,
+  }),
+  IdMapping: Object.freeze({
+    schema: IdMappingSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.IdMapping,
+  }),
+  FeatureIndex: Object.freeze({
+    schema: FeatureIndexSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.FeatureIndex,
   }),
 } as const satisfies Record<string, ContractEntry>);
 

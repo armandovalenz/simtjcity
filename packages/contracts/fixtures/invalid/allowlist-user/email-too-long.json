@@ -3,5 +3,6 @@
   "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.com",
   "role": "simtj-admin",
   "enabled": true,
+  "userStatus": "CONFIRMED",
   "createdAt": "2026-01-02T03:04:05.000Z"
 }

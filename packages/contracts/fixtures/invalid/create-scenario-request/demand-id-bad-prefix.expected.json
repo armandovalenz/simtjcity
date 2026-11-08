@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/demandRevisionId"
+  ],
+  "fieldCodes": {
+    "/demandRevisionId": "INVALID_FORMAT"
+  },
+  "criteria": [
+    "3.1"
+  ],
+  "refinements": []
+}

@@ -141,7 +141,7 @@ const REQUIRED_REFINEMENTS = [
   'RF-09', 'RF-10', 'RF-11', 'RF-11b', 'RF-11c', 'RF-12', 'RF-13', 'RF-14',
   'RF-15', 'RF-16', 'RF-17', 'RF-18', 'RF-19', 'RF-20', 'RF-21', 'RF-22',
   'RF-23', 'RF-24', 'RF-25', 'RF-26', 'RF-27', 'RF-28', 'RF-29', 'RF-30',
-  'RF-31', 'RF-32', 'RF-33', 'RF-34', 'RF-35',
+  'RF-31', 'RF-32', 'RF-33', 'RF-34', 'RF-35', 'RF-36',
 ] as const;
 
 /**
@@ -186,11 +186,13 @@ const UNTAGGED_REJECTION_CRITERIA = new Set<string>(['2.2', '2.3', '2.4', '2.6',
 
 /**
  * Documented pre-existing gaps in the refinement fixtures: no `.expected.json`
- * tags RF-11 (Polygon ring/vertex rule), RF-11b (AxisAlignedBox), RF-11c
- * (BboxWgs84 min < max) or RF-27 (VersionId not v000000). Owned by the geo
- * primitive and scenario-version families. Same debt-tracking contract as above.
+ * tags RF-11c (BboxWgs84 min < max) or RF-27 (VersionId not v000000). Owned by
+ * the geo primitive and scenario-version families. RF-11 (Polygon ring/vertex
+ * rule) and RF-11b (AxisAlignedBox) were paid down by the DC-25 fixtures
+ * `create-study-area-request/ring-not-closed` and
+ * `fixture-boundary-response/boundary-not-a-box`. Same debt-tracking contract as above.
  */
-const UNTAGGED_REFINEMENTS = new Set<string>(['RF-11', 'RF-11b', 'RF-11c', 'RF-27']);
+const UNTAGGED_REFINEMENTS = new Set<string>(['RF-11c', 'RF-27']);
 
 /**
  * Documented pre-existing gap: every embedded Contract carries a standalone

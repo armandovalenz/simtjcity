@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/patchSet"
+  ],
+  "fieldCodes": {
+    "/patchSet": "UNDECLARED_PROPERTY"
+  },
+  "criteria": [
+    "23.4"
+  ],
+  "refinements": []
+}

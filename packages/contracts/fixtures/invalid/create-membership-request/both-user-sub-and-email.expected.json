@@ -1,0 +1,15 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/email"
+  ],
+  "fieldCodes": {
+    "/email": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "22.2"
+  ],
+  "refinements": [
+    "RF-36"
+  ]
+}

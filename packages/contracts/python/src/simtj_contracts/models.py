@@ -117,6 +117,67 @@ class CreateAllowlistUserRequest(_gen.CreateAllowlistUserRequest):
         return self
 
 
+class CreateMembershipRequest(_gen.CreateMembershipRequest):
+    """``CreateMembershipRequest`` with RF-36: exactly one of ``userSub`` and ``email`` (22.2).
+
+    An absent key is the ``MISSING`` sentinel."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_exactly_one_member_identifier(
+                has_user_sub=self.user_sub is not MISSING,
+                has_email=self.email is not MISSING,
+            ),
+        )
+        return self
+
+
+# ---------------------------------------------------------------------------
+# geospatial-persistence gaps X-03 and X-06 (DC-25)
+# ---------------------------------------------------------------------------
+# No refinements: re-exported unchanged. The page and query contracts, the request
+# bodies, the API views and the three network artifact documents.
+class CreateStudyAreaRequest(_gen.CreateStudyAreaRequest):
+    """``CreateStudyAreaRequest`` with RF-11: ``boundary`` is a Polygon with closed rings (1.8)."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_polygon(self.boundary.coordinates, ("boundary",)),
+        )
+        return self
+
+
+class FixtureBoundaryResponse(_gen.FixtureBoundaryResponse):
+    """``FixtureBoundaryResponse`` with RF-11 and RF-11b: ``fixtureBoundary`` is an
+    Axis_Aligned_Box (1.14)."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_axis_aligned_box(
+                self.fixture_boundary.coordinates, ("fixtureBoundary",)
+            ),
+        )
+        return self
+
+
+CreateScenarioRequest = _gen.CreateScenarioRequest
+ApproveCandidateRequest = _gen.ApproveCandidateRequest
+ZoneSetPointer = _gen.ZoneSetPointer
+DemandPointerView = _gen.DemandPointerView
+PresignedArtifact = _gen.PresignedArtifact
+PageQuery = _gen.PageQuery
+ZoneSetQuery = _gen.ZoneSetQuery
+ConversionSettings = _gen.ConversionSettings
+IdMapping = _gen.IdMapping
+FeatureIndex = _gen.FeatureIndex
+
+
 # ---------------------------------------------------------------------------
 # Project, study area, network (Requirement 9)
 # ---------------------------------------------------------------------------
@@ -1068,6 +1129,19 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "EvaluationReportSummary": EvaluationReportSummary,
         "EvaluationReportList": EvaluationReportList,
         "ProjectDeletionRecord": ProjectDeletionRecord,
+        "CreateStudyAreaRequest": CreateStudyAreaRequest,
+        "CreateScenarioRequest": CreateScenarioRequest,
+        "CreateMembershipRequest": CreateMembershipRequest,
+        "ApproveCandidateRequest": ApproveCandidateRequest,
+        "FixtureBoundaryResponse": FixtureBoundaryResponse,
+        "ZoneSetPointer": ZoneSetPointer,
+        "DemandPointerView": DemandPointerView,
+        "PresignedArtifact": PresignedArtifact,
+        "PageQuery": PageQuery,
+        "ZoneSetQuery": ZoneSetQuery,
+        "ConversionSettings": ConversionSettings,
+        "IdMapping": IdMapping,
+        "FeatureIndex": FeatureIndex,
     }
 )
 __all__: Sequence[str] = (
@@ -1132,6 +1206,19 @@ __all__: Sequence[str] = (
     "EvaluationReportSummary",
     "EvaluationReportList",
     "ProjectDeletionRecord",
+    "CreateStudyAreaRequest",
+    "CreateScenarioRequest",
+    "CreateMembershipRequest",
+    "ApproveCandidateRequest",
+    "FixtureBoundaryResponse",
+    "ZoneSetPointer",
+    "DemandPointerView",
+    "PresignedArtifact",
+    "PageQuery",
+    "ZoneSetQuery",
+    "ConversionSettings",
+    "IdMapping",
+    "FeatureIndex",
     "ReportMismatch",
     "check_report_against_comparison",
     "is_newer_event",

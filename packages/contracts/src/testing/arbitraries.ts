@@ -8,6 +8,7 @@
 // Contract families add their arbitraries here as they land.
 
 import fc from 'fast-check';
+import { USER_STATUSES } from '../access/allowlist.js';
 import { ROLES, type Role } from '../access/roles.js';
 import { PLANNING_GOALS, PLANNING_LOCALES } from '../constants/planning.js';
 import {
@@ -79,10 +80,11 @@ export const allowlistUserArbitrary = fc.record(
     email: emailArbitrary,
     role: roleArbitrary,
     enabled: fc.boolean(),
+    userStatus: fc.constantFrom(...USER_STATUSES),
     createdAt: utcTimestampArbitrary,
     lastSignInAt: utcTimestampArbitrary,
   },
-  { requiredKeys: ['userSub', 'email', 'role', 'enabled', 'createdAt'] },
+  { requiredKeys: ['userSub', 'email', 'role', 'enabled', 'userStatus', 'createdAt'] },
 );
 
 /** `CreateAllowlistUserRequest` bodies (23.25). */
@@ -979,8 +981,10 @@ export const scenarioArbitrary = fc.record({
   scenarioId: scenarioIdArbitrary,
   projectId: projectIdArbitrary,
   areaId: areaIdArbitrary,
+  networkRevisionId: networkRevisionIdArbitrary,
   name: nameArbitrary,
   headVersionId: versionIdArbitrary,
+  createdBy: uuidArbitrary,
   createdAt: utcTimestampArbitrary,
 });
 
@@ -1995,3 +1999,224 @@ export const evaluationReportListArbitrary = fc
       requestId: `req-${String(index)}${item.requestId.slice(4)}`.slice(0, 16),
     })),
   }));
+
+// --- geospatial-persistence gaps X-03 and X-06 (DC-25) -----------------------
+
+/** `CreateStudyAreaRequest` bodies: a name and a rectangular Polygon. */
+export const createStudyAreaRequestArbitrary = fc.record({
+  name: nameArbitrary,
+  boundary: boundaryAndBboxArbitrary.map(({ boundary }) => boundary),
+});
+
+/** `CreateScenarioRequest` bodies. */
+export const createScenarioRequestArbitrary = fc.record({
+  name: nameArbitrary,
+  areaId: areaIdArbitrary,
+  demandRevisionId: demandRevisionIdArbitrary,
+});
+
+/** `CreateMembershipRequest` bodies: exactly one of `userSub` or `email`. */
+export const createMembershipRequestArbitrary = fc.oneof(
+  fc.record({ userSub: uuidArbitrary }),
+  fc.record({ email: emailArbitrary }),
+);
+
+/** `ApproveCandidateRequest` bodies. */
+export const approveCandidateRequestArbitrary = fc.record({
+  expectedHeadVersionId: versionIdArbitrary,
+});
+
+/** `FixtureBoundaryResponse` views. */
+export const fixtureBoundaryResponseArbitrary = fc.record({
+  fixtureBoundary: boundaryAndBboxArbitrary.map(({ boundary }) => boundary),
+  maxStudyAreaKm2: fc.double({ min: 0.1, max: 10, noNaN: true }),
+  areaMethod: fc.constant('WGS84_ELLIPSOID_GEODESIC' as const),
+});
+
+/** `ZoneSetPointer` documents. */
+export const zoneSetPointerArbitrary = fc.record({
+  schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.ZoneSetPointer),
+  projectId: projectIdArbitrary,
+  areaId: areaIdArbitrary,
+  zoneSetRevisionId: zoneSetRevisionIdArbitrary,
+  parentZoneSetRevisionId: fc.option(zoneSetRevisionIdArbitrary, { nil: null }),
+  networkRevisionId: networkRevisionIdArbitrary,
+  manifestS3Key: s3KeyArbitrary,
+  manifestChecksum: sha256ChecksumArbitrary,
+  status: fc.constant('READY' as const),
+  createdBy: uuidArbitrary,
+  createdAt: utcTimestampArbitrary,
+});
+
+/** `DemandPointerView` views: always synthetic. */
+export const demandPointerViewArbitrary = fc.record({
+  demandRevisionId: demandRevisionIdArbitrary,
+  networkRevisionId: networkRevisionIdArbitrary,
+  zoneSetRevisionId: zoneSetRevisionIdArbitrary,
+  synthetic: fc.constant(true as const),
+  dataLabel: fc.constant(SYNTHETIC_DEMAND),
+  createdAt: utcTimestampArbitrary,
+});
+
+/** `PresignedArtifact` views. */
+export const presignedArtifactArbitrary = fc.record({
+  role: fc.constantFrom('boundary', 'roads', 'network', 'featureIndex', 'zonesGeojson'),
+  url: fc.stringMatching(/^[a-z0-9]{1,16}$/).map((path) => `https://example.test/${path}`),
+  expiresAt: utcTimestampArbitrary,
+});
+
+const cursorArbitrary: fc.Arbitrary<string> = fc
+  .array(fc.constantFrom('a', 'b', 'c', '0', '1', '2', '-', '_'), { maxLength: MAX_CORPUS_STRING })
+  .map((chars) => chars.join(''));
+
+/** `PageQuery` objects; both keys optional. */
+export const pageQueryArbitrary = fc.record(
+  { limit: fc.integer({ min: 1, max: 100 }), cursor: cursorArbitrary },
+  { requiredKeys: [] },
+);
+
+/** `ZoneSetQuery` objects; every key optional. */
+export const zoneSetQueryArbitrary = fc.record(
+  {
+    limit: fc.integer({ min: 1, max: 100 }),
+    cursor: cursorArbitrary,
+    zoneSetRevisionId: zoneSetRevisionIdArbitrary,
+  },
+  { requiredKeys: [] },
+);
+
+
+const osmIdArbitrary: fc.Arbitrary<number> = fc.integer({ min: 0, max: 2_000_000_000 });
+const generatedReasonArbitrary = fc.constantFrom(
+  'JOINED_CLUSTER',
+  'EDGE_SPLIT',
+  'RAMP_GUESS',
+  'TLS_JOIN',
+  'OTHER_NETCONVERT',
+);
+
+/** `ConversionSettings` documents. */
+export const conversionSettingsArbitrary = fc.record({
+  schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.ConversionSettings),
+  settingsVersion: fc.constantFrom('1.0.0', '1.2.3'),
+  projection: fc.constant('+proj=utm +zone=11 +datum=WGS84 +units=m +no_defs'),
+  bufferMeters: fc.integer({ min: 0, max: 1000 }),
+  highwayTypes: fc.array(fc.constantFrom('primary', 'secondary', 'residential'), {
+    maxLength: MAX_CORPUS_ARRAY,
+  }),
+  includeTransit: fc.boolean(),
+  maxUnreachableEdgeShare: fc.double({ min: 0, max: 1, noNaN: true }),
+  vehiclePermittedClass: fc.constant('passenger' as const),
+  netconvertVersion: fc.constantFrom('1.20.0', '1.21.0'),
+  netconvertOptions: fc.array(
+    fc.record({ name: fc.constantFrom('--proj', '--junctions.join'), value: fc.constantFrom('true', 'x') }),
+    { maxLength: MAX_CORPUS_ARRAY },
+  ),
+  transitRouteTypes: fc.constantFrom([] as 'bus'[], ['bus'] as 'bus'[]),
+  defaultHeadwayMinutes: fc.integer({ min: 1, max: 120 }),
+  transitRouteHeadwaySources: fc.array(
+    fc.record({
+      routeId: fc.nat(999_999).map((n) => `osm-route-${String(n)}`),
+      source: fc.constantFrom('OSM_INTERVAL' as const, 'DEFAULT' as const),
+    }),
+    { maxLength: MAX_CORPUS_ARRAY },
+  ),
+  excludedTransitRoutes: fc.array(
+    fc.record({
+      osmRelationId: osmIdArbitrary,
+      reason: fc.constantFrom('TOO_FEW_MAPPED_STOPS' as const, 'TOO_MANY_MAPPED_STOPS' as const),
+    }),
+    { maxLength: MAX_CORPUS_ARRAY },
+  ),
+});
+
+/** `IdMapping` documents; INHERITED entries list at least one OSM id. */
+export const idMappingArbitrary = fc.record({
+  schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.IdMapping),
+  networkRevisionId: networkRevisionIdArbitrary,
+  edges: fc.array(
+    fc.oneof(
+      fc.record({
+        edgeId: sumoIdArbitrary,
+        provenance: fc.constant('INHERITED' as const),
+        osmWayIds: fc.array(osmIdArbitrary, { minLength: 1, maxLength: MAX_CORPUS_ARRAY }),
+      }),
+      fc.record({
+        edgeId: sumoIdArbitrary,
+        provenance: fc.constant('GENERATED' as const),
+        reason: generatedReasonArbitrary,
+        osmWayIds: fc.array(osmIdArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
+      }),
+    ),
+    { maxLength: MAX_CORPUS_ARRAY },
+  ),
+  junctions: fc.array(
+    fc.oneof(
+      fc.record({
+        junctionId: sumoIdArbitrary,
+        provenance: fc.constant('INHERITED' as const),
+        osmNodeIds: fc.array(osmIdArbitrary, { minLength: 1, maxLength: MAX_CORPUS_ARRAY }),
+      }),
+      fc.record({
+        junctionId: sumoIdArbitrary,
+        provenance: fc.constant('GENERATED' as const),
+        reason: generatedReasonArbitrary,
+        osmNodeIds: fc.array(osmIdArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
+      }),
+    ),
+    { maxLength: MAX_CORPUS_ARRAY },
+  ),
+  transitStops: fc.array(
+    fc.record({
+      stopId: sumoIdArbitrary,
+      osmRefs: fc.array(
+        fc.record({ type: fc.constantFrom('node' as const, 'way' as const), id: osmIdArbitrary }),
+        { maxLength: MAX_CORPUS_ARRAY },
+      ),
+    }),
+    { maxLength: MAX_CORPUS_ARRAY },
+  ),
+});
+
+const indexPositionArbitrary: fc.Arbitrary<[number, number]> = fc.tuple(
+  fc.integer({ min: -117_130_000, max: -116_550_000 }).map((n) => n / 1e6),
+  fc.integer({ min: 32_270_000, max: 32_580_000 }).map((n) => n / 1e6),
+);
+
+/** `FeatureIndex` documents (bbox ordering and cell ranges are not contract rules). */
+export const featureIndexArbitrary = fc.record({
+  schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.FeatureIndex),
+  networkRevisionId: networkRevisionIdArbitrary,
+  bboxWgs84: fc.constant([-117.0, 32.4, -116.9, 32.5] as [number, number, number, number]),
+  grid: fc.record({
+    originLon: fc.constant(-117.0),
+    originLat: fc.constant(32.4),
+    cellLonDeg: fc.double({ min: 0.0001, max: 0.01, noNaN: true }),
+    cellLatDeg: fc.double({ min: 0.0001, max: 0.01, noNaN: true }),
+    cols: fc.integer({ min: 1, max: 200 }),
+    rows: fc.integer({ min: 1, max: 200 }),
+    cellSizeMeters: fc.constant(50 as const),
+  }),
+  edges: fc.array(
+    fc.record({
+      edgeId: sumoIdArbitrary,
+      allowsVehicles: fc.boolean(),
+      bbox: fc.constant([-117.0, 32.4, -116.9, 32.5] as [number, number, number, number]),
+      coordinates: fc.array(indexPositionArbitrary, { minLength: 2, maxLength: MAX_CORPUS_ARRAY }),
+    }),
+    { maxLength: MAX_CORPUS_ARRAY },
+  ),
+  junctions: fc.array(
+    fc.record({ junctionId: sumoIdArbitrary, position: indexPositionArbitrary }),
+    { maxLength: MAX_CORPUS_ARRAY },
+  ),
+  cells: fc.array(
+    fc.record({
+      col: fc.integer({ min: 0, max: 199 }),
+      row: fc.integer({ min: 0, max: 199 }),
+      edges: fc.array(fc.integer({ min: 0, max: 2 }), { maxLength: MAX_CORPUS_ARRAY }),
+      junctions: fc.array(fc.integer({ min: 0, max: 2 }), { maxLength: MAX_CORPUS_ARRAY }),
+    }),
+    { maxLength: MAX_CORPUS_ARRAY },
+  ),
+});

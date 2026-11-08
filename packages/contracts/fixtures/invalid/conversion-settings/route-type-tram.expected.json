@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/transitRouteTypes/0"
+  ],
+  "fieldCodes": {
+    "/transitRouteTypes/0": "INVALID_ENUM"
+  },
+  "criteria": [
+    "10.9"
+  ],
+  "refinements": []
+}

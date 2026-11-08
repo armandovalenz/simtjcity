@@ -18,9 +18,21 @@ const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 type Doc = Record<string, JsonValue>;
 
+// Generating over the full registry costs ~1.2 s and is pure, so the default
+// (no-options) result is computed once and shared. The determinism test still
+// calls generateBoundFixtures() itself so it compares two independent runs.
+let defaultFiles: Map<string, string> | undefined;
 function filesByPath(options?: BoundFixtureOptions): Map<string, string> {
+  if (options === undefined) {
+    defaultFiles ??= new Map(generateBoundFixtures().map((f) => [f.path, f.content]));
+    return defaultFiles;
+  }
   return new Map(generateBoundFixtures(options).map((f) => [f.path, f.content]));
 }
+
+// The determinism test runs the full-registry generator twice (~2.5 s idle,
+// ~9 s under a loaded parallel suite), which exceeds Vitest's 5 s default.
+const FULL_REGISTRY_TIMEOUT_MS = 30_000;
 
 function generationError(options: BoundFixtureOptions): GenerationError {
   try {
@@ -41,18 +53,22 @@ const TestSchema = z.strictObject({
 const TEST_SEED: Doc = { name: 'abc', count: 7, tags: ['t'] };
 
 describe('generateBoundFixtures over the registry', () => {
-  it('writes one fixture pair per bound ErrorEnvelope uses, in path order', () => {
-    const files = generateBoundFixtures();
-    const dir = 'fixtures/invalid/error-envelope';
-    const errorEnvelopeFiles = files.filter((f) => f.path.startsWith(`${dir}/`));
-    expect(errorEnvelopeFiles.map((f) => f.path)).toEqual(
-      ['MAX_FIELD_ERRORS', 'MAX_JSON_POINTER_LENGTH', 'MAX_MESSAGE_LENGTH'].flatMap((b) => [
-        `${dir}/bound-${b}.expected.json`,
-        `${dir}/bound-${b}.json`,
-      ]),
-    );
-    expect(generateBoundFixtures()).toEqual(files);
-  });
+  it(
+    'writes one fixture pair per bound ErrorEnvelope uses, in path order',
+    () => {
+      const files = generateBoundFixtures();
+      const dir = 'fixtures/invalid/error-envelope';
+      const errorEnvelopeFiles = files.filter((f) => f.path.startsWith(`${dir}/`));
+      expect(errorEnvelopeFiles.map((f) => f.path)).toEqual(
+        ['MAX_FIELD_ERRORS', 'MAX_JSON_POINTER_LENGTH', 'MAX_MESSAGE_LENGTH'].flatMap((b) => [
+          `${dir}/bound-${b}.expected.json`,
+          `${dir}/bound-${b}.json`,
+        ]),
+      );
+      expect(generateBoundFixtures()).toEqual(files);
+    },
+    FULL_REGISTRY_TIMEOUT_MS,
+  );
 
   it('exceeds each bound by exactly one and fails only at that path', () => {
     const files = filesByPath();
@@ -91,11 +107,15 @@ describe('generateBoundFixtures over the registry', () => {
     }
   });
 
-  it('matches the committed bound fixtures byte for byte', () => {
-    for (const file of generateBoundFixtures()) {
-      expect(readFileSync(`${PACKAGE_ROOT}${file.path}`, 'utf8'), file.path).toBe(file.content);
-    }
-  });
+  it(
+    'matches the committed bound fixtures byte for byte',
+    () => {
+      for (const file of generateBoundFixtures()) {
+        expect(readFileSync(`${PACKAGE_ROOT}${file.path}`, 'utf8'), file.path).toBe(file.content);
+      }
+    },
+    FULL_REGISTRY_TIMEOUT_MS,
+  );
 });
 
 describe('generateBoundFixtures on test contracts', () => {
@@ -392,21 +412,25 @@ describe('generateBoundFixtures recipes (DC-23)', () => {
     );
   });
 
-  it('writes only well-formed recipes for the current registry', () => {
-    // Recipes appear once a committed bound fixture would exceed
-    // MAX_COMMITTED_FIXTURE_BYTES as a document (design DC-23). The large
-    // NetworkIdIndex list bounds (MAX_INDEX_EDGES etc.) cross that threshold,
-    // so the registry now produces recipes. Each must materialize to a document
-    // whose SHA-256 matches the recipe and that fails only for its bound.
-    const files = filesByPath();
-    const recipePaths = [...files.keys()].filter((p) => p.endsWith(RECIPE_SUFFIX));
-    for (const recipePath of recipePaths) {
-      const recipe = JSON.parse(files.get(recipePath) ?? 'null') as Record<string, JsonValue>;
-      // recipeDocument throws RECIPE-HASH when the stored hash disagrees with the
-      // materialized document, so a clean return proves the recipe is sound.
-      const doc = recipeDocument(recipe, recipePath);
-      const result = parseContract(recipe['contract'] as never, doc);
-      expect(result.ok).toBe(false);
-    }
-  });
+  it(
+    'writes only well-formed recipes for the current registry',
+    () => {
+      // Recipes appear once a committed bound fixture would exceed
+      // MAX_COMMITTED_FIXTURE_BYTES as a document (design DC-23). The large
+      // NetworkIdIndex list bounds (MAX_INDEX_EDGES etc.) cross that threshold,
+      // so the registry now produces recipes. Each must materialize to a document
+      // whose SHA-256 matches the recipe and that fails only for its bound.
+      const files = filesByPath();
+      const recipePaths = [...files.keys()].filter((p) => p.endsWith(RECIPE_SUFFIX));
+      for (const recipePath of recipePaths) {
+        const recipe = JSON.parse(files.get(recipePath) ?? 'null') as Record<string, JsonValue>;
+        // recipeDocument throws RECIPE-HASH when the stored hash disagrees with the
+        // materialized document, so a clean return proves the recipe is sound.
+        const doc = recipeDocument(recipe, recipePath);
+        const result = parseContract(recipe['contract'] as never, doc);
+        expect(result.ok).toBe(false);
+      }
+    },
+    FULL_REGISTRY_TIMEOUT_MS,
+  );
 });

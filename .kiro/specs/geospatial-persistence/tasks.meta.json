@@ -741,6 +741,20 @@
         "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
         "timestamp": 1794117568628
       }
+    ],
+    "24. Checkpoint: route handlers": [
+      {
+        "executionId": "bafb78b3-fabf-4a26-9a0f-d5d8360a85b0",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794171216944
+      }
+    ],
+    "27. Gate G2 checkpoint": [
+      {
+        "executionId": "bafb78b3-fabf-4a26-9a0f-d5d8360a85b0",
+        "chatSessionId": "sess_8e0aae1f-3510-4a6e-aa3f-a80910b28a7f",
+        "timestamp": 1794171217010
+      }
     ]
   }
 }

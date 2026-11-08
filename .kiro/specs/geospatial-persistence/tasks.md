@@ -560,8 +560,8 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - `POST /projects/{projectId}/areas` with a Zona Río box through the `area` handler; a test `Jobs` adapter runs `uv run prepare-network` with `PROJECT_ID`, `CORRELATION_ID`, `JOB_ID`, `INPUT_KEY`, `SIMTJ_FIXTURE_DIR=fixtures/zona-rio` and the emulator endpoints; poll `GET …/areas/{areaId}` until `READY`; read the manifest through the artifact route's key and recompute every artifact checksum (10.7); create a scenario and reload the area and the scenario, asserting the same `networkRevisionId` on the area, the manifest, the scenario and `v000001`.
     - _Requirements: 1.1, 1.5, 1.6, 2.1, 2.6, 3.1, 10.2, 10.7, 11.1, 18.3_
 
-- [ ] 26. Evidence and documentation
-  - [ ] 26.1 Run the negative checks and record them
+- [x] 26. Evidence and documentation
+  - [x] 26.1 Run the negative checks and record them
     - In a scratch worktree, apply each mutation of design "Negative checks" one at a time, run the named test, confirm it fails, and record mutation, command and failing test in the PR description. Commit nothing from the scratch worktree.
     - _Requirements: 7.6, 4.9, 6.15, 6.16, 17.2, 23.13, 26.34, 29.19, 29.21, 10.12_
 
@@ -569,7 +569,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - README: the public API, the browser-safety rule, the `./testing` and `./fixtures` subpaths, and how consuming specs read the fixture read-only. `PERFORMANCE.md`: the Property 10 duration, the lookup benchmark, the fixture size and counts, and every unmeasured target labelled "hypothesis", including 21.1 and 24.9, which are human-run in dev.
     - _Requirements: 19.6, 21.3_
 
-- [ ] 27. Gate G2 checkpoint
+- [-] 27. Gate G2 checkpoint
   - On a clean clone, run `pnpm install --frozen-lockfile`, `uv sync --locked`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `uv run pytest`, `uv run ruff check .`, then the emulator suite of task 25 including the G2 flow test. Confirm in the PR that a Zona Río study area was saved and reloaded with the same network revision, list every Request_Register row and contract gap still open, and report what actually ran. Ensure all pass, and ask the user if questions arise.
 
 ## Notes

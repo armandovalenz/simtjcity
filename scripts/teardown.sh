@@ -138,6 +138,13 @@ if [ "${ENV_NAME}" = "demo" ] && [ "${INCLUDE_DEMO}" != "true" ]; then
   die 6 "refusing to touch the 'demo' Environment without --include-demo (17.3). Nothing was deleted."
 fi
 
+# --- Interactivity guard (17.4) -----------------------------------------------
+# On --execute, refuse an unattended run (exit 3) BEFORE any synth, tooling probe
+# or AWS call. The typed-name confirm_env still runs later, after planning.
+if [ "${EXECUTE}" = "true" ]; then
+  require_interactive
+fi
+
 # --- Tooling present? ---------------------------------------------------------
 command -v node >/dev/null 2>&1 || die 6 "node is required to compute the teardown order; not found on PATH."
 command -v pnpm >/dev/null 2>&1 || die 6 "pnpm is required to synthesize the app; not found on PATH."
@@ -391,11 +398,9 @@ if [ "${EXECUTE}" != "true" ]; then
 fi
 
 # --- EXECUTE path (17.2, 17.4) ------------------------------------------------
-# Guards BEFORE any deletion, in the documented order: interactivity first (no
-# AWS call), then the typed-name confirmation (which reads the TTY and resolves
-# the account via STS). A failed guard exits 3 / 4 from inside the sourced
-# library, before a single stack is touched.
-require_interactive
+# Interactivity (exit 3) was already enforced up front, before synth. Here the
+# typed-name confirmation (reads the TTY, resolves the account via STS) runs
+# before a single stack is touched; a mismatch exits 4 from the sourced library.
 confirm_env "${ENV_NAME}"
 
 log "deleting ${#STACKS[@]} stack(s) for env=${ENV_NAME} in teardown order…"

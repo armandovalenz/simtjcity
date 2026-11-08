@@ -266,6 +266,8 @@ describe('require_interactive refuses unattended runs with exit 3 and zero AWS c
     const r = runNoTty(path, args, h, { CI: '1' });
     expect(r.status).toBe(3);
     expect(r.stderr).toMatch(/\$CI is set/);
+    // The refusal happens before any cdk synth is started.
+    expect(r.stderr).not.toMatch(/synthesizing/);
     expect(awsCalls(h)).toEqual([]);
   });
 

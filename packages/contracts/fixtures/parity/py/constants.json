@@ -23,6 +23,7 @@
     "DEMAND"
   ],
   "CURRENT_SCHEMA_VERSION": {
+    "CandidateIdMap": "1.0.0",
     "ComparisonResult": "1.0.0",
     "ConversionSettings": "1.0.0",
     "DemandBuild": "1.0.0",
@@ -43,11 +44,14 @@
     "ResultManifest": "1.0.0",
     "Run": "1.0.0",
     "RunEvent": "1.0.0",
+    "RunInputManifest": "1.0.0",
     "RunMetrics": "1.0.0",
+    "RunnerFailureReport": "1.0.0",
     "Scenario": "1.0.0",
     "ScenarioVersion": "1.0.0",
     "StudyArea": "1.0.0",
     "TrajectoryChunk": "1.0.0",
+    "UnroutableTrips": "1.0.0",
     "ZoneSet": "1.0.0",
     "ZoneSetManifest": "1.0.0",
     "ZoneSetPointer": "1.0.0"
@@ -59,6 +63,9 @@
     "throughputVehicles",
     "meanStopCount"
   ],
+  "DEFAULT_RUN_DURATION_SECONDS": 3600,
+  "DEFAULT_RUN_SEED": 42,
+  "DEFAULT_TRAJECTORY_SAMPLE_SECONDS": 1,
   "DELTA_OUTCOMES": [
     "IMPROVED",
     "REGRESSED",
@@ -536,7 +543,10 @@
   "MAX_RATIONALE_LENGTH": 2000,
   "MAX_REASON_IDS": 16,
   "MAX_REQUEST_BODY_BYTES": 2097152,
+  "MAX_RESULT_URLS": 10000,
+  "MAX_RUNNER_EXIT_CODE": 6,
   "MAX_RUN_DURATION_SECONDS": 7200,
+  "MAX_RUN_RUNTIME_SECONDS": 86400,
   "MAX_S3_KEY_LENGTH": 1024,
   "MAX_SAMPLE_INTERVAL_SECONDS": 60,
   "MAX_SEED": 2147483647,
@@ -873,6 +883,7 @@
   "SLICE_SHARE_SUM_TOLERANCE": 0.0001,
   "SYNTHETIC_DEMAND": "SYNTHETIC_DEMAND",
   "SYNTHETIC_DEMAND_LIMITATION": "Demand is synthetic: OD volumes are assumptions, not observed traffic. Do not infer measured city effects.",
+  "TRANSIT_BUS_LENGTH_METERS": 12,
   "VEHICLE_CLASSES": [
     "passenger",
     "taxi",

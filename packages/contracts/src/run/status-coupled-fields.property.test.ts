@@ -52,6 +52,27 @@ const manifestBase = {
   runFingerprint: FINGERPRINT,
   correlationId: UUID,
   labels: ['SIMULATED', 'SYNTHETIC_DEMAND'],
+  // The A-03 / A-13 run details every manifest carries, held valid so only the coupling varies.
+  sumoConfigChecksum: `sha256:${'5'.repeat(64)}`,
+  routability: {
+    requestedTrips: 0,
+    routedTrips: 0,
+    unroutableTrips: 0,
+    byVehicleClass: Object.fromEntries(
+      ['passenger', 'taxi', 'motorcycle', 'delivery', 'truck', 'trailer', 'coach', 'bicycle'].map(
+        (vehicleClass) => [vehicleClass, { requestedTrips: 0, routedTrips: 0, unroutableTrips: 0 }],
+      ),
+    ),
+  },
+  teleportCount: 0,
+  vehicleCounts: { inserted: 0, arrived: 0, running: 0, waiting: 0, arrivedTransitBuses: 0 },
+  stageTimings: {
+    patchApplySeconds: 0,
+    rerouteSeconds: 0,
+    simulationSeconds: 0,
+    uploadSeconds: 0,
+  },
+  candidateIdMapKey: 'projects/prj-tijuana/runs/run-zonario01/outputs/candidate-id-map.json',
 };
 
 describe('Feature: data-contracts', () => {

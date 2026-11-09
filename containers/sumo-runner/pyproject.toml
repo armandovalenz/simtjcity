@@ -2,8 +2,22 @@
 name = "simtj-sumo-runner"
 version = "0.0.0"
 requires-python = ">=3.12,<3.13"
-dependencies = []
-
+# SUMO pin: eclipse-sumo, sumolib and traci must equal the image SUMO_VERSION
+# (scripts/check_sumo_pin.py) and the root dev-group eclipse-sumo pin.
+# The realtime Python publisher distribution (X-09, realtime-mqtt services/realtime/python)
+# is NOT listed yet: that uv member does not exist. Add it here once it lands.
+dependencies = [
+  "simtj-contracts",
+  "simtj-geoprep",
+  "simtj-demand",
+  "eclipse-sumo==1.28.0",
+  "sumolib==1.28.0",
+  "traci==1.28.0",
+  "boto3==1.43.126",
+  "pyproj==3.8.0",
+]
 [build-system]
 requires = ["uv_build>=0.10.11,<0.11.0"]
 build-backend = "uv_build"
+[tool.uv.build-backend]
+module-name = "simtj_runner"

@@ -32,6 +32,13 @@ import { schemaVersionField } from '../primitives/schema-version.js';
 import { UtcTimestampSchema } from '../primitives/time.js';
 import { ErrorCodeSchema } from '../errors/envelope.js';
 import { FAILURE_CATEGORIES, RUN_STATUSES } from './lifecycle.js';
+import {
+  RunMeasurementsSchema,
+  RunRoutabilitySchema,
+  StageTimingsSchema,
+  VehicleCountsSchema,
+  refineRunRoutability,
+} from './run-routability.js';
 
 // ---------------------------------------------------------------------------
 // Shared pieces
@@ -97,6 +104,12 @@ const RunBaseSchema = z.strictObject({
   resultManifestS3Key: boundedString('MAX_S3_KEY_LENGTH', { min: 1 }).optional(),
   runFingerprint: Sha256ChecksumSchema.optional(),
   failure: RunFailureSchema.optional(),
+  /** Wall-clock, queue and estimated cost, recorded at the terminal write (A-03, 17.1). */
+  measurements: RunMeasurementsSchema.optional(),
+  /** SHA-256 of `manifest.json`, set by the runner after the manifest upload (SL-9). */
+  resultManifestChecksum: Sha256ChecksumSchema.optional(),
+  /** Set when a cancel was requested, so the reconciler can tell CANCELLED from FAILED (A-03). */
+  cancelRequestedAt: UtcTimestampSchema.optional(),
 });
 
 /**
@@ -154,6 +167,8 @@ export const CreateRunRequestSchema = z.strictObject({
   scenarioVersionId: VersionIdSchema,
   seed: boundedInt(0, 'MAX_SEED').optional(),
   durationSeconds: boundedInt('MIN_RUN_DURATION_SECONDS', 'MAX_RUN_DURATION_SECONDS').optional(),
+  /** Opt in to bounded telemetry samples during the run (X-01); absent means off. */
+  telemetry: z.boolean().optional(),
 });
 
 export type CreateRunRequest = z.infer<typeof CreateRunRequestSchema>;
@@ -195,6 +210,18 @@ const ResultManifestBaseSchema = z.strictObject({
     'MAX_TRAJECTORY_KEYS',
   ),
   artifactChecksums: boundedArray(ArtifactChecksumEntrySchema, 'MAX_TRAJECTORY_KEYS'),
+  /** SHA-256 of the `.sumocfg`, which covers every simulated input (A-03, 10.3). */
+  sumoConfigChecksum: Sha256ChecksumSchema,
+  /** Routable and unroutable trips per Vehicle_Class (A-13); no `bus` key. */
+  routability: RunRoutabilitySchema,
+  /** From `stats.xml` `teleports/@total`. */
+  teleportCount: boundedInt(0, 'MAX_TRIP_COUNT'),
+  vehicleCounts: VehicleCountsSchema,
+  stageTimings: StageTimingsSchema,
+  /** Key of `candidate-id-map.json`, written for every run. */
+  candidateIdMapKey: boundedString('MAX_S3_KEY_LENGTH', { min: 1 }),
+  /** Key of `unroutable-trips.json`, present when any trip was unroutable. */
+  unroutableTripsKey: boundedString('MAX_S3_KEY_LENGTH', { min: 1 }).optional(),
 });
 
 /**
@@ -208,10 +235,14 @@ const ResultManifestBaseSchema = z.strictObject({
  *   `artifactChecksums` has one entry whose `s3Key` equals the metrics key and
  *   one for each trajectory key (INVARIANT_VIOLATED at `/artifactChecksums`).
  *
+ * - the `routability` counts balance, as RF-25 states for the demand manifest.
+ *
  * The SUCCEEDED checks run only when the required keys are present, so a missing
  * `metricsKey` is one issue, not two.
  */
 export const ResultManifestSchema = ResultManifestBaseSchema.superRefine((value, ctx) => {
+  // routability balance (RF-25 rules, A-13).
+  refineRunRoutability(value.routability, ['routability'], ctx);
   // labels contain both required data labels (10.10).
   const labelSet = new Set(value.labels);
   if (!labelSet.has(SIMULATED) || !labelSet.has(SYNTHETIC_DEMAND)) {

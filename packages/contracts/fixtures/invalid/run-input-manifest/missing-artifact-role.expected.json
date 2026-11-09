@@ -1,0 +1,1 @@
+{"code":"VALIDATION_ERROR","paths":["/artifacts"],"fieldCodes":{"/artifacts":"INVARIANT_VIOLATED"},"criteria":["24.40"],"refinements":["RF-28"]}

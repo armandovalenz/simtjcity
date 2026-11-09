@@ -48,6 +48,9 @@ export * from './scenario/scenario-version.js';
 
 export * from './run/lifecycle.js';
 export * from './run/run.js';
+export * from './run/run-routability.js';
+export * from './run/run-documents.js';
+export * from './constants/run.js';
 export * from './run/run-event.js';
 export * from './run/trajectory.js';
 export * from './run/fingerprint.js';

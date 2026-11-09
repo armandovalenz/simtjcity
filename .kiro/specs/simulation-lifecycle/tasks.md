@@ -37,20 +37,20 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 ## Tasks
 
 - [ ] 1. Shared root manifests, package skeletons and prerequisites
-  - [ ] 1.1 Add `containers/sumo-runner` as a uv workspace member and the missing catalog entries (SR-11, shared-file task, `infra-agent` coordination)
+  - [x] 1.1 Add `containers/sumo-runner` as a uv workspace member and the missing catalog entries (SR-11, shared-file task, `infra-agent` coordination)
     - One commit to the root `pyproject.toml`: the member path in `[tool.uv.workspace] members`, `simtj-sumo-runner = { workspace = true }` in `[tool.uv.sources]`, the `containers/sumo-runner/src` entry in pytest `testpaths`, and the `sumo` and `ddb` markers. Root `conftest.py`: `deadline=None` in both Hypothesis profiles (synthetic-demand X-07). Run `uv lock` and commit `uv.lock`.
     - `pnpm-workspace.yaml` `catalog` block: add `@aws-sdk/client-ecs` and any client from the design package layout not already present, each one exact version with no range operator.
     - These files are owned by `infra-agent`. Get agreement before committing, confirm no other open PR touches root manifests, and follow the `agent-coordination` steering for branch naming (`feat/simulation-lifecycle-<task>`).
     - Verify: `uv sync --locked`, `uv run netconvert --version` and `pnpm install --frozen-lockfile` exit 0.
     - _Requirements: 16.1, 16.5; design SR-11, SL-1_
 
-  - [ ] 1.2 Configure the `@simtj/simulation` skeleton and the TypeScript contract prerequisite test
+  - [-] 1.2 Configure the `@simtj/simulation` skeleton and the TypeScript contract prerequisite test
     - `services/simulation/package.json` (private): dependencies `@simtj/contracts`, `@simtj/scenario-engine`, `@simtj/geospatial`, `@simtj/realtime`, `ulid` and the AWS SDK v3 clients (DynamoDB, S3, presigner, SFN, ECS, SSM), all `catalog:`; dev dependencies `fast-check`, `aws-sdk-client-mock`, `esbuild`; scripts `build`, `test: vitest run`, `test:ddb: vitest run --config vitest.ddb.config.ts`, `typecheck`, `lint`.
     - `src/ports/` with the `Db`, `ObjectStore`, `Sfn`, `Ecs`, `Ssm`, `Clock`, `IdSource`, `Logger`, `Metrics` and `EventPublisherPort` interfaces of the design package layout. `Db` has no scan method.
     - `test/contract-prerequisites.test.ts`: imports every Contract, constant, code and function this spec needs from `@simtj/contracts` (`CreateRunRequest` with `telemetry`, `Run` with `createdBy`, `measurements`, `resultManifestChecksum`, `cancelRequestedAt`; `ResultManifest` with `sumoConfigChecksum`, `routability.byVehicleClass`, `teleportCount`, `vehicleCounts`, `stageTimings`, `candidateIdMapKey`; `RunInputManifest`, `CandidateIdMap`, `UnroutableTrips`, `RunnerFailureReport`, `RunResultsView`, `runOutputKey`, `DEFAULT_RUN_SEED`, `DEFAULT_RUN_DURATION_SECONDS`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `TRANSIT_BUS_LENGTH_METERS`, `RUN_STATUS_RANK`, `RUN_TRANSITIONS`, `PERMISSION_MATRIX`, `authorize`, `FORBIDDEN`, `computeRunFingerprint`, `checkVersionMatchesPatchSet`, `projectItemsPartitionValue`, `isProjectDeleting`) and fails naming each missing one with its gap ID (X-01, A-03, A-11, A-13). This test must pass before task 2 starts.
     - _Requirements: 1.1, 8.1, 18.3; design X-01, SR-12_
 
-  - [ ] 1.3 Create the `simtj_runner` skeleton, the Python prerequisite test and the `sumo` marker
+  - [x] 1.3 Create the `simtj_runner` skeleton, the Python prerequisite test and the `sumo` marker
     - `containers/sumo-runner/pyproject.toml`: distribution `simtj-sumo-runner`, `src/` layout, `uv_build` backend, dependencies `simtj-contracts`, `simtj-geoprep`, `simtj-demand` and the realtime Python publisher distribution (workspace, X-09), `eclipse-sumo`, `sumolib` and `traci` at the SUMO pin, `boto3`, `pyproj`, each pinned exactly.
     - `src/simtj_runner/__init__.py` and `ports.py` with the `BlobStore`, `RunStatusStore`, `EventSink`, `Engine` and `Clock` protocols.
     - `containers/sumo-runner/conftest.py`: a session fixture used by every `@pytest.mark.sumo` test that runs `shutil.which` for `sumo`, `netconvert` and `duarouter` and calls `pytest.fail("SUMO binary missing: <name>")` when one is absent. A unit test runs the fixture with an empty `PATH` and asserts the failure message (16.5).

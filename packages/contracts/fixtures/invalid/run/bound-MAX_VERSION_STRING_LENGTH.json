@@ -22,5 +22,13 @@
     "category": "SUMO_ERROR",
     "code": "DEMAND_TOOL_FAILED",
     "message": "The simulation failed."
-  }
+  },
+  "measurements": {
+    "wallClockSeconds": 120.5,
+    "queueSeconds": 3,
+    "estimatedCostUsd": 0.01,
+    "costIsEstimate": true
+  },
+  "resultManifestChecksum": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+  "cancelRequestedAt": "2026-01-02T03:04:05.000Z"
 }

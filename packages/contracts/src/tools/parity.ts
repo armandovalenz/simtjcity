@@ -71,6 +71,7 @@ import {
   projectItemsPartitionValue,
   runInputKey,
   runMetricsKey,
+  runOutputKey,
   runResultManifestKey,
   runTrajectoryKey,
   scenarioInterventionsKey,
@@ -145,6 +146,13 @@ import {
   idMappingArbitrary,
   featureIndexArbitrary,
 } from '../testing/arbitraries.js';
+import {
+  candidateIdMapArbitrary,
+  runInputManifestArbitrary,
+  runResultsViewArbitrary,
+  runnerFailureReportArbitrary,
+  unroutableTripsArbitrary,
+} from '../testing/run-arbitraries.js';
 
 /** Directory that holds the TS-written parity artifacts, relative to the package root. */
 export const TS_PARITY_DIR = 'fixtures/parity/ts';
@@ -497,6 +505,8 @@ const KEY_BUILDERS: readonly KeyBuilderSpec[] = [
   { fn: 'scenarioInterventionsKey', args: scenarioVersionArgs, build: (a) => scenarioInterventionsKey(a as never) },
   { fn: 'scenarioManifestKey', args: scenarioVersionArgs, build: (a) => scenarioManifestKey(a as never) },
   { fn: 'runInputKey', args: fc.record({ projectId: idArb('prj'), runId: idArb('run'), name: runInputNameArb }), build: (a) => runInputKey(a as never) },
+  // The 'x' prefix keeps a generated name clear of the reserved output names.
+  { fn: 'runOutputKey', args: fc.record({ projectId: idArb('prj'), runId: idArb('run'), name: runInputNameArb.map((n) => `x${n}`.slice(0, 128)) }), build: (a) => runOutputKey(a as never) },
   { fn: 'runMetricsKey', args: runArgs, build: (a) => runMetricsKey(a as never) },
   { fn: 'runResultManifestKey', args: runArgs, build: (a) => runResultManifestKey(a as never) },
   { fn: 'runTrajectoryKey', args: fc.record({ projectId: idArb('prj'), runId: idArb('run'), chunkIndex: chunkIndexArb }), build: (a) => runTrajectoryKey(a as never) },
@@ -660,6 +670,12 @@ const CORPUS_ARBITRARIES: Readonly<Partial<Record<ContractName, fc.Arbitrary<unk
   ConversionSettings: conversionSettingsArbitrary,
   IdMapping: idMappingArbitrary,
   FeatureIndex: featureIndexArbitrary,
+  // simulation-lifecycle gaps X-01, A-03, A-13 (DC-29). Appended last, for the same reason.
+  RunInputManifest: runInputManifestArbitrary,
+  CandidateIdMap: candidateIdMapArbitrary,
+  UnroutableTrips: unroutableTripsArbitrary,
+  RunnerFailureReport: runnerFailureReportArbitrary,
+  RunResultsView: runResultsViewArbitrary,
 };
 
 /** The registered Contract names that have a corpus arbitrary, in registration order. */

@@ -110,6 +110,13 @@ import {
   idMappingArbitrary,
   featureIndexArbitrary,
 } from './testing/arbitraries.js';
+import {
+  candidateIdMapArbitrary,
+  runInputManifestArbitrary,
+  runResultsViewArbitrary,
+  runnerFailureReportArbitrary,
+  unroutableTripsArbitrary,
+} from './testing/run-arbitraries.js';
 
 /** A record shape the walker reads from. */
 type Doc = Record<string, unknown>;
@@ -207,6 +214,12 @@ const CONTRACT_ARBITRARIES = {
   ConversionSettings: conversionSettingsArbitrary,
   IdMapping: idMappingArbitrary,
   FeatureIndex: featureIndexArbitrary,
+  // simulation-lifecycle gaps X-01, A-03, A-13 (DC-29). Appended last, for the same reason.
+  RunInputManifest: runInputManifestArbitrary,
+  CandidateIdMap: candidateIdMapArbitrary,
+  UnroutableTrips: unroutableTripsArbitrary,
+  RunnerFailureReport: runnerFailureReportArbitrary,
+  RunResultsView: runResultsViewArbitrary,
 } as const satisfies Record<ContractName, fc.Arbitrary<unknown>>;
 
 /** Escapes one reference token, matching the adapter: `~`→`~0`, then `/`→`~1`. */

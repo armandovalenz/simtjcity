@@ -86,6 +86,9 @@ MAX_REASON_IDS = 16
 MAX_FAILURE_REASON_LENGTH = 100
 MAX_CODE_LENGTH = 64
 MAX_BUFFER_METERS = 5000
+MAX_RUN_RUNTIME_SECONDS = 86400
+MAX_RUNNER_EXIT_CODE = 6
+MAX_RESULT_URLS = 10000
 MAX_REQUEST_BODY_BYTES = 2097152
 MAX_STUDY_AREA_KM2 = 10
 MAX_PRESIGNED_URL_LENGTH = 4096
@@ -638,6 +641,19 @@ RUN_TRANSITIONS = (
     ("RUNNING", "CANCELLED"),
     ("FINALIZING", "CANCELLED"),
 )
+RUN_STATUS_RANK = MappingProxyType(
+    {
+        "CREATED": 0,
+        "VALIDATING": 1,
+        "QUEUED": 2,
+        "PREPARING": 3,
+        "RUNNING": 4,
+        "FINALIZING": 5,
+        "SUCCEEDED": 6,
+        "FAILED": 6,
+        "CANCELLED": 6,
+    }
+)
 FAILURE_CATEGORIES = (
     "VALIDATION_FAILED",
     "INPUT_MISSING",
@@ -647,6 +663,10 @@ FAILURE_CATEGORIES = (
     "INFRASTRUCTURE_ERROR",
     "CANCELLED",
 )
+DEFAULT_RUN_SEED = 42
+DEFAULT_RUN_DURATION_SECONDS = 3600
+DEFAULT_TRAJECTORY_SAMPLE_SECONDS = 1
+TRANSIT_BUS_LENGTH_METERS = 12
 VEHICLE_CLASSES = (
     "passenger",
     "taxi",
@@ -787,6 +807,10 @@ CURRENT_SCHEMA_VERSION = MappingProxyType(
         "ConversionSettings": "1.0.0",
         "IdMapping": "1.0.0",
         "FeatureIndex": "1.0.0",
+        "RunInputManifest": "1.0.0",
+        "CandidateIdMap": "1.0.0",
+        "UnroutableTrips": "1.0.0",
+        "RunnerFailureReport": "1.0.0",
     }
 )
 ID_PATTERNS = MappingProxyType(

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "1.0.0",
+  "runId": "run-zonario01",
+  "networkRevisionId": "net-zonario01",
+  "scenarioVersionId": "v000002",
+  "changes": [
+    {
+      "kind": "EDGE",
+      "id": "-edge-105",
+      "change": "REMOVED",
+      "opIds": [
+        "op-1"
+      ]
+    },
+    {
+      "kind": "ROUTE",
+      "id": "bus-01",
+      "change": "ROUTE_ADDED",
+      "opIds": [
+        "op-3"
+      ]
+    },
+    {
+      "kind": "TLS_PROGRAM",
+      "id": "j-12",
+      "change": "PROGRAM_ADDED",
+      "opIds": [
+        "op-2"
+      ]
+    }
+  ]
+}

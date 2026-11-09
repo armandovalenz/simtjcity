@@ -114,6 +114,7 @@ def test_keys_corpus_is_populated() -> None:
         "comparisonResultKey",
         "projectDeletionRecordKey",
         "projectItemsPartitionValue",
+        "runOutputKey",
     }
     assert expected <= exercised, f"corpus is missing builders: {expected - exercised}"
 

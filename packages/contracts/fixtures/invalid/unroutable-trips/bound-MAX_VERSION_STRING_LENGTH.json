@@ -1,0 +1,7 @@
+{
+  "schemaVersion": "1.0.11111111111111111111111111111",
+  "runId": "run-001",
+  "unroutableTripIds": [
+    "trip-1"
+  ]
+}

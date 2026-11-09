@@ -23,7 +23,7 @@ The pattern, as ``ErrorEnvelope`` below uses it::
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Annotated, Self
+from typing import Annotated, Any, Self
 
 from pydantic import BaseModel, Field, RootModel, ValidationError, model_validator
 from pydantic_core import InitErrorDetails, PydanticCustomError
@@ -750,22 +750,98 @@ class Run(_gen.Run):
         return self
 
 
+def _routability_args(
+    routability: Any,
+) -> tuple[tuple[int, int, int], list[tuple[str, tuple[int, int, int]]]]:
+    """Reads a generated ``routability`` model as the tuples ``check_run_routability`` takes."""
+    by_class: list[tuple[str, tuple[int, int, int]]] = []
+    for vehicle_class in _VEHICLE_CLASSES:
+        counts = getattr(routability.by_vehicle_class, vehicle_class)
+        by_class.append(
+            (vehicle_class, (counts.requested_trips, counts.routed_trips, counts.unroutable_trips))
+        )
+    totals = (routability.requested_trips, routability.routed_trips, routability.unroutable_trips)
+    return totals, by_class
+
+
+def _manifest_issues(manifest: Any, prefix: tuple[str | int, ...] = ()) -> list[RefinementIssue]:
+    """RF-08 and the run routability balance for a generated manifest, under ``prefix``."""
+    totals, by_class = _routability_args(manifest.routability)
+    issues = refinements.check_run_routability(totals, by_class, (*prefix, "routability"))
+    issues.extend(
+        _prefixed(
+            refinements.check_result_manifest(
+                status=manifest.status,
+                labels=manifest.labels,
+                trajectory_keys=manifest.trajectory_keys,
+                metrics_key=None if manifest.metrics_key is MISSING else manifest.metrics_key,
+                checksummed_keys=[a.s3_key for a in manifest.artifact_checksums],
+            ),
+            prefix,
+        )
+    )
+    return issues
+
+
+def _prefixed(
+    issues: Sequence[RefinementIssue], prefix: tuple[str | int, ...]
+) -> list[RefinementIssue]:
+    return [
+        RefinementIssue(path=(*prefix, *i.path), field_code=i.field_code, top_code=i.top_code)
+        for i in issues
+    ]
+
+
 class ResultManifest(_gen.ResultManifest):
     """``ResultManifest`` with RF-08 (10.8, 10.10): the data labels, trajectory-key
-    uniqueness and the SUCCEEDED metrics/trajectory/checksum coupling."""
+    uniqueness and the SUCCEEDED metrics/trajectory/checksum coupling, and the RF-25
+    balance of ``routability`` (A-13)."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(type(self).__name__, _manifest_issues(self))
+        return self
+
+
+# Run documents of the simulation workflow (gaps X-01, A-03, A-13; DC-29). No refinements:
+# re-exported unchanged.
+CandidateIdMap = _gen.CandidateIdMap
+UnroutableTrips = _gen.UnroutableTrips
+RunnerFailureReport = _gen.RunnerFailureReport
+
+
+class RunInputManifest(_gen.RunInputManifest):
+    """``RunInputManifest`` with RF-28: each artifact role exactly once, ``s3Key`` unique."""
 
     @model_validator(mode="after")
     def _refine(self) -> Self:
         raise_refinement_issues(
             type(self).__name__,
-            refinements.check_result_manifest(
-                status=self.status,
-                labels=self.labels,
-                trajectory_keys=self.trajectory_keys,
-                metrics_key=None if self.metrics_key is MISSING else self.metrics_key,
-                checksummed_keys=[a.s3_key for a in self.artifact_checksums],
+            refinements.check_run_input_manifest(
+                [a.role for a in self.artifacts], [a.s3_key for a in self.artifacts]
             ),
         )
+        return self
+
+
+class RunResultsView(_gen.RunResultsView):
+    """``RunResultsView``: the nested ``run`` and ``manifest`` keep their own refinements
+    (RF-07, RF-08, RF-25), reported under ``/run`` and ``/manifest`` as in TypeScript."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        run = self.run
+        issues = _prefixed(
+            refinements.check_run(
+                status=run.status,
+                has_result_manifest_s3_key=run.result_manifest_s3_key is not MISSING,
+                has_run_fingerprint=run.run_fingerprint is not MISSING,
+                has_failure=run.failure is not MISSING,
+            ),
+            ("run",),
+        )
+        issues.extend(_manifest_issues(self.manifest, ("manifest",)))
+        raise_refinement_issues(type(self).__name__, issues)
         return self
 
 
@@ -1196,6 +1272,11 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "ConversionSettings": ConversionSettings,
         "IdMapping": IdMapping,
         "FeatureIndex": FeatureIndex,
+        "RunInputManifest": RunInputManifest,
+        "CandidateIdMap": CandidateIdMap,
+        "UnroutableTrips": UnroutableTrips,
+        "RunnerFailureReport": RunnerFailureReport,
+        "RunResultsView": RunResultsView,
     }
 )
 __all__: Sequence[str] = (
@@ -1276,6 +1357,11 @@ __all__: Sequence[str] = (
     "ConversionSettings",
     "IdMapping",
     "FeatureIndex",
+    "RunInputManifest",
+    "CandidateIdMap",
+    "UnroutableTrips",
+    "RunnerFailureReport",
+    "RunResultsView",
     "ReportMismatch",
     "check_report_against_comparison",
     "is_newer_event",

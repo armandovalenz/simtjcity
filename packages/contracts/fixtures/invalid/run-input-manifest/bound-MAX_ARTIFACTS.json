@@ -1,0 +1,185 @@
+{
+  "schemaVersion": "1.0.1",
+  "runId": "run-001",
+  "projectId": "prj-001",
+  "scenarioId": "scn-001",
+  "scenarioVersionId": "v000002",
+  "networkRevisionId": "net-001",
+  "demandRevisionId": "demand-001",
+  "interventionsChecksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "seed": 42,
+  "durationSeconds": 600,
+  "maxRuntimeSeconds": 3000,
+  "maxUnroutableFraction": "0.05",
+  "telemetry": false,
+  "outputPrefix": "projects/prj-001/runs/run-001/outputs/",
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "createdAt": "2026-01-02T03:04:05.000Z",
+  "artifacts": [
+    {
+      "role": "network",
+      "s3Key": "projects/prj-001/inputs/network",
+      "checksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "role": "networkManifest",
+      "s3Key": "projects/prj-001/inputs/networkManifest",
+      "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+      "role": "roads",
+      "s3Key": "projects/prj-001/inputs/roads",
+      "checksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    {
+      "role": "patchSet",
+      "s3Key": "projects/prj-001/inputs/patchSet",
+      "checksum": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+    },
+    {
+      "role": "demandManifest",
+      "s3Key": "projects/prj-001/inputs/demandManifest",
+      "checksum": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+    },
+    {
+      "role": "vtypes",
+      "s3Key": "projects/prj-001/inputs/vtypes",
+      "checksum": "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/routes",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-7",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-8",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-9",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-10",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-11",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-12",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-13",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-14",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-15",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-16",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-17",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-18",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-19",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-20",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-21",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-22",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-23",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-24",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-25",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-26",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-27",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-28",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-29",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-30",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-31",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-001/inputs/extra-32",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    }
+  ]
+}

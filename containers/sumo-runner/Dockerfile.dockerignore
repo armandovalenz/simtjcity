@@ -1,0 +1,15 @@
+# Allow-list: the build context is the repository root.
+*
+!pyproject.toml
+!uv.lock
+!packages/contracts/python
+!packages/geospatial/prep
+!packages/demand
+!services/agents/planning/pyproject.toml
+!services/agents/evaluation/pyproject.toml
+!containers/sumo-runner
+!fixtures/zona-rio
+**/__pycache__
+**/.pytest_cache
+**/.hypothesis
+**/*.pyc

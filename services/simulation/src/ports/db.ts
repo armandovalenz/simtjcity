@@ -11,15 +11,28 @@ export interface DbUpdate {
   /** Equality conditions on top-level attributes (for example `{ status: 'QUEUED' }`). */
   readonly ifEquals?: Readonly<Record<string, unknown>>;
   readonly ifAttributeNotExists?: boolean;
+  /** Counter guard: the attribute is absent or below `limit` (`attribute_not_exists OR <`). */
+  readonly ifBelow?: Readonly<{ attribute: string; limit: number }>;
+  /** The item exists and the attribute is none of `values` (for example `status` not terminal). */
+  readonly ifNotIn?: Readonly<{ attribute: string; values: readonly string[] }>;
 }
 
 export type DbWrite =
-  | { readonly kind: 'put'; readonly item: DbItem; readonly ifNotExists?: boolean }
+  | {
+      readonly kind: 'put';
+      readonly item: DbItem;
+      readonly ifNotExists?: boolean;
+      /** Put only when no item exists or its numeric `expiresAt` is below this epoch second. */
+      readonly ifExpiredBefore?: number;
+    }
   | { readonly kind: 'update'; readonly update: DbUpdate }
   | {
       readonly kind: 'check';
       readonly key: DbKey;
+      /** Each named attribute equals the value. The item must exist. */
       readonly ifEquals: Readonly<Record<string, unknown>>;
+      /** Each named attribute is absent or different from the value. */
+      readonly unlessEquals?: Readonly<Record<string, unknown>>;
     };
 
 export type DbWriteResult =

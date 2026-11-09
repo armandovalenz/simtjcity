@@ -8,3 +8,4 @@ export type * from './id-source.js';
 export type * from './logger.js';
 export type * from './metrics.js';
 export type * from './event-publisher.js';
+export type * from './patch-validator.js';

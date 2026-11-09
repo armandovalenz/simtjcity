@@ -1,0 +1,11 @@
+{
+  "baseNetworkRevisionId": "net-fixture-zona-rio-v1",
+  "operations": [
+    {
+      "edgeId": "edge-absent-from-zona-rio",
+      "opId": "op-1",
+      "type": "REVERSE_DIRECTION"
+    }
+  ],
+  "schemaVersion": "1.0.0"
+}

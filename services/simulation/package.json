@@ -11,11 +11,12 @@
   },
   "types": "./dist/index.d.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/bundle.mjs",
     "test": "vitest run",
     "test:ddb": "vitest run --config vitest.ddb.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "test:g3": "vitest run --config vitest.g3.config.ts"
   },
   "devDependencies": {
     "@types/node": "catalog:",

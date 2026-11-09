@@ -1,0 +1,9 @@
+[
+  "run-create",
+  "run-read",
+  "run-cancel",
+  "run-validator",
+  "run-finalizer",
+  "run-failure-handler",
+  "run-reconciler"
+]

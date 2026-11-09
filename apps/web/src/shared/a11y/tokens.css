@@ -1,0 +1,14 @@
+:root {
+  --surface: #121826;
+  --surface-raised: #1b2335;
+  --primary: #4f46e5;
+  --on-surface: #e6e9f2;
+  --focus-ring: #a5b4fc;
+  --label-fg: #e0e7ff;
+  --label-bg: #1e1b4b;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

@@ -2802,6 +2802,22 @@ class ProjectMembership(ContractModel):
     ]
 
 
+class AllowlistUserPage(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    items: Annotated[list[AllowlistUser], Field(max_length=100)]
+    next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
+
+
+class ProjectPage(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    items: Annotated[list[Project], Field(max_length=100)]
+    next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
+
+
 class ArtifactChecksum(ContractModel):
     model_config = ConfigDict(
         extra="forbid",

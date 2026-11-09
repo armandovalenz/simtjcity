@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 254,
+            "pattern": "^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(\\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$",
+            "type": "string",
+            "x-simtj-bound": "MAX_EMAIL_LENGTH"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "lastSignInAt": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "simtj-admin",
+              "simtj-scenario-admin",
+              "simtj-scenario-runner",
+              "simtj-player"
+            ],
+            "type": "string"
+          },
+          "userStatus": {
+            "enum": [
+              "UNCONFIRMED",
+              "CONFIRMED",
+              "ARCHIVED",
+              "COMPROMISED",
+              "UNKNOWN",
+              "RESET_REQUIRED",
+              "FORCE_CHANGE_PASSWORD",
+              "EXTERNAL_PROVIDER"
+            ],
+            "type": "string"
+          },
+          "userSub": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "userSub",
+          "email",
+          "role",
+          "enabled",
+          "userStatus",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "maxItems": 100,
+      "type": "array",
+      "x-simtj-bound": "MAX_PAGE_LIMIT"
+    },
+    "nextCursor": {
+      "anyOf": [
+        {
+          "maxLength": 2048,
+          "type": "string",
+          "x-simtj-bound": "MAX_CURSOR_LENGTH"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "items",
+    "nextCursor"
+  ],
+  "type": "object"
+}

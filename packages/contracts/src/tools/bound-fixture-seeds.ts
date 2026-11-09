@@ -1828,6 +1828,42 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         },
       },
     ],
+    // web-shell-auth gap G-1: one item per page so a seed reaches the item bounds.
+    ProjectPage: [
+      {
+        document: {
+          items: [
+            {
+              schemaVersion: '1.0.1',
+              projectId: 'prj-001',
+              createdBy: USER_SUB,
+              name: 'Zona Rio study',
+              createdAt: ADDED_AT,
+              deleting: false,
+            },
+          ],
+          nextCursor: 'cursor-0',
+        },
+      },
+    ],
+    AllowlistUserPage: [
+      {
+        document: {
+          items: [
+            {
+              userSub: USER_SUB,
+              email: 'user@example.com',
+              role: 'simtj-scenario-admin',
+              enabled: true,
+              userStatus: 'CONFIRMED',
+              createdAt: ADDED_AT,
+              lastSignInAt: ADDED_AT,
+            },
+          ],
+          nextCursor: 'cursor-0',
+        },
+      },
+    ],
     FeatureIndex: [
       {
         document: {

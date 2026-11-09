@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest';
 
 import { BOUNDS } from './constants/bounds.js';
 import { COMPARABILITY_FIELDS } from './constants/comparison.js';
-import { SYNTHETIC_DEMAND } from './constants/labels.js';
+import { PRECOMPUTED, SYNTHETIC_DEMAND } from './constants/labels.js';
 import { ROLES, ROLE_RANK } from './access/roles.js';
 import { PERMISSIONS, PERMISSION_KIND, PERMISSION_MATRIX } from './access/permissions.js';
 import { ERROR_CODES, ERROR_CODE_TABLE, FIELD_ERROR_CODES } from './errors/codes.js';
@@ -84,6 +84,7 @@ describe('Feature: data-contracts, constants parity (TS equals the Python dump)'
     ['VEHICLE_CLASSES', VEHICLE_CLASSES],
     ['VTYPE_DEFAULTS', VTYPE_DEFAULTS],
     ['SYNTHETIC_DEMAND', SYNTHETIC_DEMAND],
+    ['PRECOMPUTED', PRECOMPUTED],
     ['FIELD_ERROR_CODES', FIELD_ERROR_CODES],
     ['ERROR_CODES', ERROR_CODES],
     ['ERROR_CODE_TABLE', ERROR_CODE_TABLE],

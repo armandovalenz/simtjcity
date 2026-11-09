@@ -118,3 +118,14 @@ MINOR or MAJOR change to a published version.
   requires a `reason` (X-06).
 - **FeatureIndex** — `feature-index.json`: the 50 m grid index over edges and
   junctions of one network revision (X-06).
+
+### Web shell gaps (web-shell-auth G-1, G-2; DC-29)
+Added before 1.0.0 ships. Neither addition carries `schemaVersion`, so no
+document version moves.
+- **ProjectPage** — response view of `GET /projects`: `{ items: Project[],
+  nextCursor }`, `items` bounded by `MAX_PAGE_LIMIT` (G-1, X-03).
+- **AllowlistUserPage** — response view of `GET /admin/users`:
+  `{ items: AllowlistUser[], nextCursor }`, same bounds (G-1, X-03).
+- **PRECOMPUTED** — data label of a run record seeded from a stored run
+  (infrastructure-security A-09). Exported next to `SIMULATED` and
+  `SYNTHETIC_DEMAND`, not part of `DATA_LABELS` (G-2).

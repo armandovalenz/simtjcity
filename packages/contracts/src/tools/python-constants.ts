@@ -15,7 +15,12 @@
 // the order of the design list.
 
 import { BOUNDS } from '../constants/bounds.js';
-import { SIMULATED, SYNTHETIC_DEMAND, SYNTHETIC_DEMAND_LIMITATION } from '../constants/labels.js';
+import {
+  PRECOMPUTED,
+  SIMULATED,
+  SYNTHETIC_DEMAND,
+  SYNTHETIC_DEMAND_LIMITATION,
+} from '../constants/labels.js';
 import { SERVICE_REGION_BBOX_WGS84 } from '../constants/service-region.js';
 import {
   RENDERED_VEHICLE_TYPES,
@@ -119,6 +124,7 @@ export const PYTHON_CONSTANTS: readonly PythonConstant[] = Object.freeze([
   { name: 'RENDERED_VEHICLE_TYPES', value: RENDERED_VEHICLE_TYPES },
   { name: 'SYNTHETIC_DEMAND', value: SYNTHETIC_DEMAND },
   { name: 'SIMULATED', value: SIMULATED },
+  { name: 'PRECOMPUTED', value: PRECOMPUTED },
   { name: 'SYNTHETIC_DEMAND_LIMITATION', value: SYNTHETIC_DEMAND_LIMITATION },
   { name: 'SERVICE_REGION_BBOX_WGS84', value: SERVICE_REGION_BBOX_WGS84 },
   { name: 'CURRENT_SCHEMA_VERSION', value: CURRENT_SCHEMA_VERSION },

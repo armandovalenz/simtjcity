@@ -755,6 +755,7 @@ RENDERED_VEHICLE_TYPES = (
 )
 SYNTHETIC_DEMAND = "SYNTHETIC_DEMAND"
 SIMULATED = "SIMULATED"
+PRECOMPUTED = "PRECOMPUTED"
 SYNTHETIC_DEMAND_LIMITATION = "Demand is synthetic: OD volumes are assumptions, not observed traffic. Do not infer measured city effects."
 SERVICE_REGION_BBOX_WGS84 = (-117.13, 32.27, -116.55, 32.58)
 CURRENT_SCHEMA_VERSION = MappingProxyType(

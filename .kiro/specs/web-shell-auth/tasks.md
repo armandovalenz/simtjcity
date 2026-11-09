@@ -35,14 +35,14 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 
 ## Tasks
 
-- [ ] 1. `apps/web` skeleton, dependencies and lint boundaries
-  - [ ] 1.1 Add the web dependencies to `apps/web/package.json` (shared-file task, after the `infra-agent` catalog PR)
+- [x] 1. `apps/web` skeleton, dependencies and lint boundaries
+  - [x] 1.1 Add the web dependencies to `apps/web/package.json` (shared-file task, after the `infra-agent` catalog PR)
     - Dependencies, all `catalog:` or `workspace:*`: `@simtj/contracts`, `react-router`, `maplibre-gl` (≥ 6.13.0). Dev dependencies: `jsdom`, `@testing-library/react`, `@testing-library/user-event`, `msw`, `axe-core`, `@vitest/browser-playwright`, `playwright`, `eslint-plugin-react`, `fast-check`. Keep the repo-scaffold scripts and add `test:browser: vitest run --config vitest.browser.config.ts`. The `build`, `build:test` and `lint` chains are added in tasks 10.9 and 17.1.
     - The catalog entries are an `infra-agent` root-manifest change (G-9). Confirm it has merged and no other open PR touches `apps/web` shared files before committing. Run `pnpm install` and commit `pnpm-lock.yaml` only as part of the coordinated change.
     - Verify: `pnpm install --frozen-lockfile` and `pnpm --filter @simtj/web test` exit 0.
     - _Requirements: 4.1, 8.1; design "`apps/web` configuration", G-9_
 
-  - [ ] 1.2 Configure Vite and the two Vitest suites
+  - [x] 1.2 Configure Vite and the two Vitest suites
     - `vite.config.ts`: React plugin; `define` for `__SIMTJ_TEST_BUILD__` (`process.env.SIMTJ_TEST_BUILD === '1'`) and `__SIMTJ_E2E_CLIENT_ID__`; `build: { sourcemap: false, assetsDir: 'assets', manifest: true, target: 'es2022', outDir: testBuild ? 'dist-test' : 'dist' }` (WS-12, WS-15); the dev-only plugin that serves `/config.json` from the git-ignored `config.local.json`; nothing in `public/`.
     - `vitest.config.ts`: jsdom environment, `setupFiles` including the root `vitest.setup.ts` from repo-scaffold, `define` with `__SIMTJ_TEST_BUILD__: true` so the Session_Hook module is testable, excludes `*.browser.test.ts(x)`.
     - `vitest.browser.config.ts`: Chromium through `@vitest/browser-playwright`, headless, includes only `*.browser.test.ts(x)`, same root setup file.
@@ -285,6 +285,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 
 - [x] 9. Checkpoint: shared cores
   - Run `pnpm --filter @simtj/web test`, `pnpm --filter @simtj/web typecheck` and `pnpm --filter @simtj/web lint`. Ensure all pass, and ask the user if questions arise.
+  - **Status 2026-11-08 (not complete):** `pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test` and `build:test` fail on cross-owner gaps (missing `features/*/index.tsx` entries, X-13). `install` and `test:browser` pass. Evidence and owners: `apps/web/G2_EVIDENCE.md`. Leave `[-]` until those merge and the gate is rerun.
 
 - [x] 10. Auth_Module
   - [x] 10.1 Implement `pkce.ts` and `authorize-url.ts`
@@ -551,7 +552,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - `map.browser.test.tsx`: `MapProvider` with a local style fixture (no network) shows the attribution overlay with the OSM link and `tileAttribution`; after load, `navigator.serviceWorker.getRegistrations()` is empty and `caches.keys()` resolves to `[]` (8.3, 8.4). `feature-retry.browser.test.tsx`: a feature chunk that fails once, then loads after "Retry" (4.6, R-04).
     - _Requirements: 4.6, 8.3, 8.4_
 
-- [ ] 19. Gate G2 checkpoint
+- [-] 19. Gate G2 checkpoint
   - On a clean clone, run `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm --filter @simtj/web build:test` (with `SIMTJ_TEST_BUILD=1` and a fake `SIMTJ_E2E_CLIENT_ID`) and `pnpm --filter @simtj/web test:browser`. Confirm in the PR that the G2 fixture test of task 15.3 passed: a signed-in Scenario Runner sees only its own projects and an Admin sees every project, verified against fakes and MSW with no deployment. List every open request (G-1, G-2, G-9), state whether `RunStateSnapshotSchema` (X-13) has merged or the null-only guard is still in place, list the `es-MX` values of `evaluation.label` and `evaluation.inProgress` as pending user review (A-27), and report what actually ran. Ensure all pass, and ask the user if questions arise.
 
 ## Notes

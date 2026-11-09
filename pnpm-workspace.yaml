@@ -78,4 +78,4 @@ minimumReleaseAgeExclude:
   - '@aws-sdk/token-providers@3.1164.0'
 
 allowBuilds:
-  esbuild: set this to true or false
+  esbuild: true

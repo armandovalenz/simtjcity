@@ -265,6 +265,28 @@ export const DemandRequestSchema = DemandRequestBaseSchema.superRefine(refineDem
 
 export type DemandRequest = z.infer<typeof DemandRequestSchema>;
 
+const DemandOdInputsBaseSchema = z.strictObject({
+  schemaVersion: schemaVersionField('DemandOdInputs'),
+  trafficInputs: DEMAND_DRAFT_SHAPE.trafficInputs,
+  odMatrix: DEMAND_DRAFT_SHAPE.odMatrix,
+  // Required, unlike the draft: `od-inputs.json` records the *applied* Time_Profile,
+  // so a reader never has to know the builder's default (synthetic-demand design,
+  // "Input_Fingerprint and odInputs").
+  timeProfile: TimeProfileBaseSchema,
+});
+
+/**
+ * The `od-inputs.json` artifact of a demand revision (data-contracts gap X-01;
+ * the `odInputs` role of `DemandRevisionManifest`): exactly the OD content the
+ * trips were drawn from — Traffic_Inputs, OD_Matrix and the applied Time_Profile —
+ * and no identifiers or seed (those live in the manifest). It is a stored
+ * document, so it carries `schemaVersion`. RF-20, RF-19 (nested) and RF-21 run
+ * with the same paths as for a `DemandRequest`.
+ */
+export const DemandOdInputsSchema = DemandOdInputsBaseSchema.superRefine(refineDemandDraft);
+
+export type DemandOdInputs = z.infer<typeof DemandOdInputsSchema>;
+
 const DemandSwitchBaseSchema = z.strictObject({
   fromDemandRevisionId: ID_SCHEMAS.demand,
   toDemandRevisionId: ID_SCHEMAS.demand,

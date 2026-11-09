@@ -779,6 +779,8 @@ CURRENT_SCHEMA_VERSION = MappingProxyType(
         "ZoneSet": "1.0.0",
         "ZoneSetManifest": "1.0.0",
         "DemandRequest": "1.0.0",
+        "DemandOdInputs": "1.0.0",
+        "DemandPointer": "1.0.0",
         "DemandBuild": "1.0.0",
         "ProjectDeletionRecord": "1.0.0",
         "ZoneSetPointer": "1.0.0",

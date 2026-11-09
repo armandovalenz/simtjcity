@@ -27,6 +27,8 @@ export const DOCUMENT_CONTRACT_NAMES = [
   'ZoneSet',
   'ZoneSetManifest',
   'DemandRequest',
+  'DemandOdInputs',
+  'DemandPointer',
   'DemandBuild',
   'ProjectDeletionRecord',
   'ZoneSetPointer',

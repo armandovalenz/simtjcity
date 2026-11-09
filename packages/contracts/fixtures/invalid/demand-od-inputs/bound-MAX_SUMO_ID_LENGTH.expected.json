@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/trafficInputs/0/edgeId"
+  ],
+  "fieldCodes": {
+    "/trafficInputs/0/edgeId": "TOO_LONG"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

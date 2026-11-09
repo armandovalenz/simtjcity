@@ -500,6 +500,30 @@ def check_demand_build(
     return issues
 
 
+def check_demand_pointer(
+    status: str,
+    has_manifest_s3_key: bool,
+    has_manifest_checksum: bool,
+    has_failure: bool,
+) -> list[RefinementIssue]:
+    """Status couplings of ``DemandPointer`` (synthetic-demand gap X-01).
+
+    The Python twin of the TS ``DemandPointerSchema`` ``.superRefine``, in field order:
+    ``manifestS3Key`` and ``manifestChecksum`` are each present exactly when ``status`` is
+    ``READY``, and ``failure`` is present exactly when ``status`` is ``FAILED``. Each
+    violation is one ``INVARIANT_VIOLATED`` at that field's path.
+    """
+    ready = status == "READY"
+    issues: list[RefinementIssue] = []
+    if ready != has_manifest_s3_key:
+        issues.append(RefinementIssue(path=("manifestS3Key",), field_code="INVARIANT_VIOLATED"))
+    if ready != has_manifest_checksum:
+        issues.append(RefinementIssue(path=("manifestChecksum",), field_code="INVARIANT_VIOLATED"))
+    if (status == "FAILED") != has_failure:
+        issues.append(RefinementIssue(path=("failure",), field_code="INVARIANT_VIOLATED"))
+    return issues
+
+
 _DEMAND_ARTIFACT_ROLES = ("odInputs", "vtypes", "trips", "routes")
 _VEHICLE_CLASSES = (
     "passenger",

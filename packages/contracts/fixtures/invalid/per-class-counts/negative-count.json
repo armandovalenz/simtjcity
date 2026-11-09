@@ -1,0 +1,10 @@
+{
+  "passenger": 0,
+  "taxi": -1,
+  "motorcycle": 20,
+  "delivery": 30,
+  "truck": 40,
+  "trailer": 50,
+  "coach": 60,
+  "bicycle": 70
+}

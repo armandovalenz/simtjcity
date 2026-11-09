@@ -1,6 +1,12 @@
 {
   "zoneSetRevisionId": "zones-0001",
-  "trafficInputs": [],
+  "trafficInputs": [
+    {
+      "edgeId": "gw-2",
+      "zoneId": "zone-otay",
+      "direction": "SINK"
+    }
+  ],
   "odMatrix": [
     {
       "originZoneId": "zone-src",

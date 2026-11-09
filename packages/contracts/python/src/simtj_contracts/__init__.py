@@ -5,6 +5,18 @@ here, so callers cannot reach a model without its refinements. Contract families
 added to ``__all__`` as they land.
 """
 
+from simtj_contracts._generated.constants import (
+    ERROR_CODE_TABLE,
+    FIELD_ERROR_CODES,
+    MAX_FIELD_ERRORS,
+    MAX_METADATA_ITEM_BYTES,
+    MAX_TIME_SLICES,
+    MAX_ZONES,
+    SLICE_SHARE_SUM_TOLERANCE,
+    SYNTHETIC_DEMAND,
+    VEHICLE_CLASSES,
+    VTYPE_DEFAULTS,
+)
 from simtj_contracts.authz import (
     AUTHZ_REASON_ERROR_CODE,
     AuthzResult,
@@ -75,6 +87,8 @@ from simtj_contracts.models import (
     CreateZoneSetRequest,
     DeltaEntry,
     DemandBuild,
+    DemandOdInputs,
+    DemandPointer,
     DemandPointerView,
     DemandRequest,
     DemandRevisionManifest,
@@ -96,6 +110,7 @@ from simtj_contracts.models import (
     OdMatrix,
     PageQuery,
     PatchSet,
+    PerClassCounts,
     PlanningCandidate,
     PlanningProposal,
     PresignedArtifact,
@@ -139,6 +154,7 @@ from simtj_contracts.reference_checker import (
     ReferenceError,
     check_patch_set_references,
 )
+from simtj_contracts.validation import load_json, parse_contract
 
 __all__: list[str] = [
     "AUTHZ_REASON_ERROR_CODE",
@@ -263,4 +279,19 @@ __all__: list[str] = [
     "ConversionSettings",
     "IdMapping",
     "FeatureIndex",
+    "DemandOdInputs",
+    "DemandPointer",
+    "PerClassCounts",
+    "load_json",
+    "parse_contract",
+    "ERROR_CODE_TABLE",
+    "FIELD_ERROR_CODES",
+    "MAX_FIELD_ERRORS",
+    "MAX_METADATA_ITEM_BYTES",
+    "MAX_TIME_SLICES",
+    "MAX_ZONES",
+    "SLICE_SHARE_SUM_TOLERANCE",
+    "SYNTHETIC_DEMAND",
+    "VEHICLE_CLASSES",
+    "VTYPE_DEFAULTS",
 ]

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0.0",
+  "trafficInputs": [],
+  "odMatrix": [],
+  "timeProfile": {
+    "timeWindow": {
+      "startSeconds": 0,
+      "endSeconds": 3600
+    },
+    "sliceSeconds": 3600,
+    "sliceShares": [
+      1
+    ]
+  }
+}

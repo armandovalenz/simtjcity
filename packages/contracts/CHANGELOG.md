@@ -47,6 +47,17 @@ shape exists.
 - **DemandBuild** — demand build state and result; `failure.details` is an
   optional strict object for the synthetic-demand counts and tool name (DC-10),
   and `failure.code` accepts the DEMAND_* codes (DC-2).
+- **DemandOdInputs** — the `od-inputs.json` artifact (`odInputs` role): Traffic_Inputs,
+  OD_Matrix and the *applied* Time_Profile, which is required here (synthetic-demand
+  gap X-01). Same RF-19, RF-20, RF-21 and `OD_BUS_NOT_ALLOWED` behaviour as `DemandRequest`.
+- **DemandPointer** — the DynamoDB pointer to a demand revision (gap X-01); `READY`
+  carries `manifestS3Key` and `manifestChecksum`, `FAILED` carries only
+  `failure.code`; `synthetic` and `dataLabel` are literals. `DemandPointerView`
+  is unchanged.
+- **PerClassCounts** (embedded, no `schemaVersion`) — registered as its own Contract:
+  one non-negative count per `VehicleClass`, no `bus` key. The shape was already
+  used by `failure.details.byVehicleClass` and `odTotalsByVehicleClass`; no
+  existing document changes (gap X-01).
 - **DemandRevisionManifest** — immutable synthetic demand build record; `synthetic`
   is fixed to literal `true` for major version 1 so no document can describe
   demand as observed (Requirement 17.6, product truthfulness rule 1).
@@ -88,6 +99,10 @@ shape exists.
   `numericDeltasSource` is the literal `computed-tool`, `comparable: false` forbids
   findings, and at least one `limitations` entry starts with
   `SYNTHETIC_DEMAND_LIMITATION` (RF-13).
+- **Demand draft fixtures** — `valid`, `zone-has-no-sink` and `zone-has-no-source`
+  now carry the Traffic_Inputs that give the Surrounding_Zone its source/sink role
+  (D-14, DC-28). Fixture-only; no schema change.
+
 ### Geospatial persistence (gaps X-02, X-03, X-06; DC-25)
 Added before 1.0.0 ships, so these are part of the initial release rather than a
 MINOR or MAJOR change to a published version.

@@ -275,7 +275,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 - [x] 10. Checkpoint: fixture
   - Run `pnpm --filter @simtj/geospatial test` and `uv run pytest packages/geospatial/prep` (Property 10 now included). Ensure all pass, and ask the user if questions arise.
 
-- [ ] 11. `services/api` core: adapters, store and pipeline
+- [x] 11. `services/api` core: adapters, store and pipeline
   - [x] 11.1 Implement the in-memory adapters in `src/adapters/memory/`
     - `MemoryDb`: condition expressions used by this spec (`attribute_not_exists`, `attribute_exists`, equality, `IN`), transactions with per-item cancellation reasons, TTL as "expired counts as absent", `GSI1`, `MemberIndex` and an eventually consistent `ProjectItemsIndex` with injectable lag, two tables, no scan.
     - `MemoryBlob`: `If-None-Match: *` and `If-Match`, versioning with delete markers and noncurrent versions, `deleteCurrent` without `VersionId`.
@@ -352,7 +352,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - **Property 32: The member list equals a reference model of the Cognito pool**
     - **Validates: Requirements 22.16, 22.10, 22.13, 22.14**
 
-- [ ] 14. Study areas
+- [x] 14. Study areas
   - [x] 14.1 Implement the `area` handlers
     - `domain/areas.ts`: `checkCreateAreaBoundary` (maps `validateStudyAreaBox` codes to `fieldErrors` at `/boundary` and adds `SELF_INTERSECTING`), `createArea` (steps 1 to 8 of the design: `maxStudyAreaKm2` read per request, canonical bytes, reserved `areaId` and `networkRevisionId`, `putImmutable(networkBoundaryKey)`, `PENDING` item, `Jobs.start('networkPrep', areaId, …)` with `correlationId`, 202; start failure sets `PREPARATION_START_FAILED` and returns 503), `getArea`, `listAreas` (★) and `getFixtureBoundary` (Fixture_Boundary embedded at build time from `fixtures/zona-rio/boundary.geojson`, `AREA_METHOD`, no project read). Handler file `handlers/area.ts`. Needs IR-008 and IR-009.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.12, 1.13, 1.14, 1.15, 13.1, 13.2, 13.3, 17.3, 18.3_
@@ -365,7 +365,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - **Property 3: The Area_Service boundary check equals the exported checks applied to the fixture-boundary response**
     - **Validates: Requirements 1.16, 1.2, 1.3, 1.13, 1.14**
 
-- [ ] 15. Scenarios and versions
+- [x] 15. Scenarios and versions
   - [x] 15.1 Implement the `version` handlers
     - `domain/versions.ts`: `writeVersion` (head check, `successor`, `putImmutable(scenarioInterventionsKey)` with the GP-8 takeover of an unreferenced object older than 120 s by `If-Match`, the two-item transaction), `createScenario` (`NETWORK_NOT_READY` with the status in the message, `resolveDemand`, empty patch set at `v000001`, one transaction), `createVersion` (parent exists, `NETWORK_REVISION_MISMATCH`, `resolveDemand`, `DEMAND_SWITCH_REQUIRED`, `checkPatchSetReferences` and `validatePatchSet` with the Network_Context from `network-id-index.json` and `roads.geojson`, `createdBy` `USER`), `listScenarios` (★), `getScenario` (★), `listVersions` and `getVersion` (★). Handler file `handlers/version.ts`. Needs IR-005 and the X-07 `roads.geojson` read.
     - _Requirements: 2.11, 3.1, 3.2, 3.3, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 5.1, 5.2, 5.3, 5.5, 11.1, 11.2, 11.3, 11.4, 17.4, 27.18_
@@ -569,7 +569,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - README: the public API, the browser-safety rule, the `./testing` and `./fixtures` subpaths, and how consuming specs read the fixture read-only. `PERFORMANCE.md`: the Property 10 duration, the lookup benchmark, the fixture size and counts, and every unmeasured target labelled "hypothesis", including 21.1 and 24.9, which are human-run in dev.
     - _Requirements: 19.6, 21.3_
 
-- [-] 27. Gate G2 checkpoint
+- [x] 27. Gate G2 checkpoint
   - On a clean clone, run `pnpm install --frozen-lockfile`, `uv sync --locked`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `uv run pytest`, `uv run ruff check .`, then the emulator suite of task 25 including the G2 flow test. Confirm in the PR that a Zona Río study area was saved and reloaded with the same network revision, list every Request_Register row and contract gap still open, and report what actually ran. Ensure all pass, and ask the user if questions arise.
 
 ## Notes

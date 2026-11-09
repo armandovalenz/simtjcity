@@ -427,8 +427,8 @@ and `ApproveCandidateRequest` (exactly `{ expectedHeadVersionId }`). New views
 `limit` is bounded by `MAX_PAGE_LIMIT` (100); a route with a lower ceiling (50 for
 projects, 60 for allowlist users) applies it in the handler. Query strings arrive
 as text, so converting `limit=20` to the number 20 is the HTTP pipeline's job.
-`DemandPointer` (the stored item) is owned by `synthetic-demand` and is not
-defined here; only its view is.
+`DemandPointer` (the stored item) was not defined here; only its view was. It was
+added later by DC-27 (synthetic-demand gap X-01).
 
 `CreateMembershipRequest` is **RF-36**: both keys are optional in the shape and
 exactly one must be present. Neither present gives `INVARIANT_VIOLATED` at
@@ -504,6 +504,44 @@ tightening is MAJOR). **Losing alternative:** a serialized-size refinement; it
 needs a byte count both languages reproduce exactly (escaping rules differ),
 whereas per-field caps are checked identically.
 
+### DC-27 — synthetic-demand gap X-01: `DemandPointer`, `DemandOdInputs`, `PerClassCounts`
+
+Closes the contract half of `synthetic-demand` X-01.
+
+- **`DemandPointer`** (new document, `schemaVersion` 1.0.0). Fields as in the
+  `synthetic-demand` design: `demandRevisionId`, `projectId`, `networkRevisionId`,
+  `zoneSetRevisionId`, `demandBuildId`, `inputFingerprint`, `status`
+  (`READY` | `FAILED`), `synthetic: true`, `dataLabel: SYNTHETIC_DEMAND`,
+  `correlationId`, `createdAt`. `manifestS3Key` and `manifestChecksum` are present
+  exactly when `READY`; `failure { code }` exactly when `FAILED`. Violations are
+  `INVARIANT_VIOLATED` at each field's own path (same family as RF-22). Index keys
+  (`PK`, `SK`, `GSI1*`, `ProjectItemsPK`) are not part of the contract and are
+  stripped before parsing. `DemandPointerView` is a separate view and is unchanged.
+  Item size is pinned by a test against `MAX_METADATA_ITEM_BYTES`.
+- **`DemandOdInputs`** (new document, 1.0.0): `schemaVersion`, `trafficInputs`,
+  `odMatrix`, `timeProfile`. It reuses `TrafficInput`, `OdCell` and `TimeProfile`
+  and the same draft refinements (RF-19, RF-20, RF-21, at the same paths as
+  `DemandRequest`). `timeProfile` is **required** (the file records the applied
+  profile). It adds `schemaVersion` to the `{trafficInputs, odMatrix, timeProfile}`
+  object the design sketches for `od_inputs_bytes`, because every stored document
+  carries one (DC-9); `synthetic-demand` must emit it.
+- **`PerClassCounts`** is registered as an embedded Contract. It already existed
+  as a schema (DC-10) and is unchanged. **Note for `synthetic-demand`:** the design
+  text for X-01 sketches `details.byVehicleClass` as per-class
+  `{ requestedTrips, routedTrips, unroutableTrips }`; the contract keeps DC-10's
+  per-class integer counts, because changing it would retype a published field
+  (MAJOR). The full per-class breakdown lives in the manifest `routability`
+  (`PerClassRoutability`). If the builder needs the richer shape in `details`, that
+  is a separate contracts PR.
+- **Out of scope here:** the demand draft cases `od-bus`, `od-bus-mixed` and
+  `slice-not-minute-aligned` already exist in `fixtures/demand-drafts/`.
+- No `schemaVersion` of an existing contract moves; adding contracts is not a
+  change to a published version. The Python top level now re-exports `parse_contract`,
+  `load_json` and the demand constants. `canonical_json` is deliberately **not**
+  re-exported there: a function of that name would shadow the
+  `simtj_contracts.canonical_json` submodule attribute; use
+  `from simtj_contracts.canonical_json import canonical_json`.
+
 ## Known follow-up / documented debt (owned elsewhere)
 
 These are not decisions of this spec; they are deliberate, owned gaps recorded so
@@ -523,3 +561,26 @@ shrink. Each needs its own serialized contract-change PR by the owning family.
 - **`EvaluationFinding` has no standalone valid fixture** — its only valid
   instances live inside the `EvaluationReport` fixtures. Owned by the AI
   evaluation contract family. Tracked in `CONTRACTS_WITHOUT_VALID_FIXTURE`.
+
+### DC-28 — Demand draft fixtures: a Surrounding_Zone's role comes only from `trafficInputs`
+
+**Chosen.** Under D-14 (`synthetic-demand` design 13.5, semantics checks 12 and
+13) a SURROUNDING zone is a source or sink only through marked Traffic_Inputs;
+its zone-set `sourceEdgeIds` / `sinkEdgeIds` do not count. The shared draft
+fixtures had `trafficInputs: []` and relied on those lists, so the Demand_Builder
+reported `ZONE_HAS_NO_SOURCE` for `valid` and `zone-has-no-sink`. The fixtures
+were wrong, not the spec. Changed (zone sets and `expected.json` untouched):
+
+- `valid/request.json`: `trafficInputs` = `gw-1` SOURCE and `gw-2` SINK, both for
+  `zone-otay` (it is origin and destination in the OD matrix).
+- `zone-has-no-sink/request.json`: `gw-1` SOURCE for `zone-otay` only, so the
+  failure is the INTERNAL `zone-dst` having no sink.
+- `zone-has-no-source/request.json`: `gw-2` SINK for `zone-otay`, so the failure
+  is only the INTERNAL `zone-src` having no source (already passing; made
+  explicit and symmetric).
+
+**Losing alternative.** Letting the builder fall back to a SURROUNDING zone's
+zone-set lists would contradict D-14 and 13.5.
+
+**Compatibility.** Fixture-only; no schema change, no `schemaVersion` move. The
+fixtures are read identically by TypeScript and Python.

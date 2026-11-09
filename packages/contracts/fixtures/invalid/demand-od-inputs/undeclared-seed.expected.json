@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/seed"
+  ],
+  "fieldCodes": {
+    "/seed": "UNDECLARED_PROPERTY"
+  },
+  "criteria": [
+    "24.20"
+  ],
+  "refinements": []
+}

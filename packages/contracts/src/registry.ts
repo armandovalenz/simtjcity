@@ -31,6 +31,7 @@ import {
 } from './demand/zones.js';
 import {
   CreateDemandBuildRequestSchema,
+  DemandOdInputsSchema,
   DemandRequestSchema,
   DemandSwitchRequestSchema,
   DemandSwitchSchema,
@@ -42,7 +43,9 @@ import {
 import {
   DemandBuildSchema,
   DemandRevisionManifestSchema,
+  PerClassCountsSchema,
 } from './demand/demand-builds.js';
+import { DemandPointerSchema } from './demand/demand-pointer.js';
 import { PatchSetSchema } from './scenario/patch-set.js';
 import {
   CreateScenarioVersionRequestSchema,
@@ -225,6 +228,11 @@ export const CONTRACTS = Object.freeze({
     kind: 'document',
     currentVersion: CURRENT_SCHEMA_VERSION.DemandRequest,
   }),
+  DemandOdInputs: Object.freeze({
+    schema: DemandOdInputsSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.DemandOdInputs,
+  }),
   DemandSwitch: Object.freeze({
     schema: DemandSwitchSchema,
     kind: 'embedded',
@@ -239,6 +247,16 @@ export const CONTRACTS = Object.freeze({
     schema: DemandBuildSchema,
     kind: 'document',
     currentVersion: CURRENT_SCHEMA_VERSION.DemandBuild,
+  }),
+  PerClassCounts: Object.freeze({
+    schema: PerClassCountsSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  DemandPointer: Object.freeze({
+    schema: DemandPointerSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.DemandPointer,
   }),
   DemandRevisionManifest: Object.freeze({
     schema: DemandRevisionManifestSchema,

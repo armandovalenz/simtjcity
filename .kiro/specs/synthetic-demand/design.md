@@ -1056,7 +1056,7 @@ Each requirement gets the `testing.md` minimum: one happy path, one invalid inpu
   - A real `SubprocessToolRunner` running a tiny script that sleeps confirms that the process group is killed.
   - A runner that exits 3 gives `DEMAND_TOOL_FAILED` with `details.tool`, and the message contains no tool output.
   - `TOOL_OPTIONS_SNAPSHOT` checks the argument templates against `__version__`.
-- **Lane permissions.** A small hand-written network fixture under `packages/demand/src/simtj_demand/testdata/`, with a `disallow="truck trailer"` corridor and a truck-banned depart edge, gives the expected Unroutable_Trip IDs (14.2, 14.3).
+- **Lane permissions.** A small hand-written network fixture under `packages/demand/src/simtj_demand/fixtures/` (a `fixtures/` path, so the `.gitignore` allowlist commits the `.net.xml`), with a `disallow="truck trailer"` corridor and a truck-banned depart edge, gives the expected Unroutable_Trip IDs (14.2, 14.3).
 - **Routability_Checker.** An unparsable network gives `NETWORK_PARSE_FAILED` (9.6). A test calls `check_route_file` and asserts the fake store and bucket are unchanged (9.4).
 - **Read function.** It returns `synthetic` and `dataLabel` (7.5) and the same checksums on repeated reads (9.3). A tampered manifest gives `INTERNAL_ERROR`.
 - **Logging.** All output of the suite is captured and fails on presigned-URL markers (`X-Amz-Signature`), OD values from the request fixtures, tool output markers (`Eclipse SUMO`) or any field outside the closed set (10.4). Other tests cover `demand.build.completed` with `durationMs` and `tripCount` (5.6), and correlation ID propagation and generation (10.2, 10.3).

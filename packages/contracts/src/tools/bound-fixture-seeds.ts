@@ -547,6 +547,72 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         },
       },
     ],
+    // The stored od-inputs.json (X-01): the draft's OD content and the applied
+    // Time_Profile, same growth rules as `DemandRequest`. schemaVersion ends in a
+    // non-zero digit so padding keeps the reader pattern matching.
+    DemandOdInputs: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          trafficInputs: [{ edgeId: 'gw1', zoneId: 'zone-otay', direction: 'SOURCE' }],
+          odMatrix: [
+            {
+              originZoneId: 'zone-centro',
+              destinationZoneId: 'zone-otay',
+              vehicleClass: 'passenger',
+              vehiclesPerHour: 100,
+            },
+          ],
+          timeProfile: {
+            timeWindow: { startSeconds: 0, endSeconds: 3600 },
+            sliceSeconds: 900,
+            sliceShares: [1],
+          },
+        },
+        arrayItem: demandDraftArrayItem,
+        growth: {
+          '/odMatrix': {
+            rule: 'distinct-ids',
+            params: { idPointer: '/originZoneId', prefix: 'zone-' },
+          },
+        },
+      },
+    ],
+    // A READY DemandPointer (manifest key and checksum present, no failure).
+    DemandPointer: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          demandRevisionId: 'demand-001',
+          projectId: 'prj-001',
+          networkRevisionId: 'net-001',
+          zoneSetRevisionId: 'zones-001',
+          demandBuildId: 'dbuild-001',
+          inputFingerprint: `sha256:${'a'.repeat(64)}`,
+          status: 'READY',
+          synthetic: true,
+          dataLabel: 'SYNTHETIC_DEMAND',
+          correlationId: CORRELATION_ID,
+          createdAt: ADDED_AT,
+          manifestS3Key: 'projects/prj-001/demand/demand-001/manifest.json',
+          manifestChecksum: `sha256:${'b'.repeat(64)}`,
+        },
+      },
+    ],
+    PerClassCounts: [
+      {
+        document: {
+          passenger: 10,
+          taxi: 10,
+          motorcycle: 10,
+          delivery: 10,
+          truck: 10,
+          trailer: 10,
+          coach: 10,
+          bicycle: 10,
+        },
+      },
+    ],
     DemandSwitch: [
       {
         document: {

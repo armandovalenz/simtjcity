@@ -668,6 +668,20 @@ export const demandRequestArbitrary = fc
     ...(correlationId === undefined ? {} : { correlationId }),
   }));
 
+/**
+ * `DemandOdInputs` documents (X-01): the draft's traffic inputs and OD matrix
+ * (RF-19, RF-20 hold by construction) plus a required, RF-21-valid time profile.
+ */
+export const demandOdInputsArbitrary = fc.record({
+  schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.DemandOdInputs),
+  trafficInputs: fc
+    .array(trafficInputArbitrary, { maxLength: MAX_CORPUS_ARRAY })
+    .map((inputs) =>
+      inputs.map((input, index) => ({ ...input, edgeId: `e${String(index)}-${input.edgeId}` })),
+    ),
+  odMatrix: odMatrixArbitrary,
+  timeProfile: timeProfileArbitrary,
+});
 /** `DemandSwitch` records (24.29) obeying RF-23: the two revisions differ. */
 export const demandSwitchArbitrary = fc
   .tuple(
@@ -752,6 +766,44 @@ export const demandBuildArbitrary = fc
     if (status === 'READY') return { ...common, demandRevisionId };
     if (status === 'FAILED') return { ...common, failure };
     return common;
+  });
+
+/** `PerClassCounts` (X-01): one non-negative trip count per `VehicleClass`, no other key. */
+export const perClassCountsArbitrary: fc.Arbitrary<Record<string, number>> = fc
+  .array(fc.integer({ min: 0, max: 1_000_000 }), {
+    minLength: VEHICLE_CLASSES.length,
+    maxLength: VEHICLE_CLASSES.length,
+  })
+  .map((counts) => Object.fromEntries(VEHICLE_CLASSES.map((c, i) => [c, counts[i] ?? 0])));
+
+/**
+ * `DemandPointer` documents (X-01) obeying the status coupling: a READY pointer
+ * carries `manifestS3Key` and `manifestChecksum` and no `failure`; a FAILED
+ * pointer carries only `failure` (a bare error code).
+ */
+export const demandPointerArbitrary = fc
+  .tuple(
+    fc.record({
+      schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.DemandPointer),
+      demandRevisionId: demandRevisionIdArbitrary,
+      projectId: projectIdArbitrary,
+      networkRevisionId: networkRevisionIdArbitrary,
+      zoneSetRevisionId: zoneSetRevisionIdArbitrary,
+      demandBuildId: demandBuildIdArbitrary,
+      inputFingerprint: sha256ChecksumArbitrary,
+      correlationId: uuidArbitrary,
+      createdAt: utcTimestampArbitrary,
+    }),
+    fc.constantFrom('READY', 'FAILED'),
+    s3KeyArbitrary,
+    sha256ChecksumArbitrary,
+    fc.constantFrom(...ERROR_CODES),
+  )
+  .map(([base, status, manifestS3Key, manifestChecksum, code]) => {
+    const common = { ...base, synthetic: true as const, dataLabel: SYNTHETIC_DEMAND };
+    return status === 'READY'
+      ? { ...common, status, manifestS3Key, manifestChecksum }
+      : { ...common, status, failure: { code } };
   });
 
 /** Per-class counts: one non-negative integer per VehicleClass, no other key (PerClassCounts). */

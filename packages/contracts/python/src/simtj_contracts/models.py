@@ -478,6 +478,25 @@ class DemandRequest(_gen.DemandRequest):
         return self
 
 
+class DemandOdInputs(_gen.DemandOdInputs):
+    """``DemandOdInputs`` (stored ``od-inputs.json``, X-01) with RF-20, RF-19 (nested), RF-21.
+
+    ``timeProfile`` is required here, so the draft check always receives a window.
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_demand_draft(
+                traffic_input_edge_ids=[t.edge_id for t in self.traffic_inputs],
+                od_cells=_od_triples(self.od_matrix),
+                time_window=_draft_time_window(self.time_profile),
+            ),
+        )
+        return self
+
+
 class DemandSwitch(_gen.DemandSwitch):
     """``DemandSwitch`` with RF-23: the from and to demand revisions differ (24.30)."""
 
@@ -533,6 +552,38 @@ class DemandBuild(_gen.DemandBuild):
                 and self.demand_revision_id is not None,
                 failure_code=failure.code if has_failure else None,
                 failure_retryable=failure.retryable if has_failure else None,
+            ),
+        )
+        return self
+
+
+# No refinements: a strict object with exactly one non-negative count per ``VehicleClass``
+# and no ``bus`` key (24.34); the shape behind ``DemandBuild.failure.details.byVehicleClass``
+# and ``DemandRevisionManifest.assumptions.odTotalsByVehicleClass`` (X-01).
+PerClassCounts = _gen.PerClassCounts
+
+
+def _present(value: object) -> bool:
+    """Whether an optional generated field is set (absent fields are the ``MISSING`` sentinel)."""
+    return value is not MISSING and value is not None
+
+
+class DemandPointer(_gen.DemandPointer):
+    """``DemandPointer`` (X-01) with the READY/FAILED couplings of its manifest and failure.
+
+    ``synthetic`` and ``dataLabel`` are fixed literals by the generated model, so a wrong
+    label fails the base model before this runs.
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_demand_pointer(
+                status=self.status,
+                has_manifest_s3_key=_present(self.manifest_s3_key),
+                has_manifest_checksum=_present(self.manifest_checksum),
+                has_failure=_present(self.failure),
             ),
         )
         return self
@@ -1100,9 +1151,12 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "TimeProfile": TimeProfile,
         "CreateDemandBuildRequest": CreateDemandBuildRequest,
         "DemandRequest": DemandRequest,
+        "DemandOdInputs": DemandOdInputs,
         "DemandSwitch": DemandSwitch,
         "DemandSwitchRequest": DemandSwitchRequest,
         "DemandBuild": DemandBuild,
+        "PerClassCounts": PerClassCounts,
+        "DemandPointer": DemandPointer,
         "DemandRevisionManifest": DemandRevisionManifest,
         "PatchSet": PatchSet,
         "Scenario": Scenario,
@@ -1155,6 +1209,9 @@ __all__: Sequence[str] = (
     "CreateScenarioVersionRequest",
     "CreateZoneSetRequest",
     "DemandRequest",
+    "DemandOdInputs",
+    "DemandPointer",
+    "PerClassCounts",
     "DemandSwitch",
     "DemandSwitchRequest",
     "DemandBuild",

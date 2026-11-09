@@ -1,0 +1,47 @@
+{
+  "recipeVersion": 1,
+  "contract": "DemandOdInputs",
+  "seed": {
+    "schemaVersion": "1.0.1",
+    "trafficInputs": [
+      {
+        "edgeId": "gw1",
+        "zoneId": "zone-otay",
+        "direction": "SOURCE"
+      }
+    ],
+    "odMatrix": [
+      {
+        "originZoneId": "zone-centro",
+        "destinationZoneId": "zone-otay",
+        "vehicleClass": "passenger",
+        "vehiclesPerHour": 100
+      }
+    ],
+    "timeProfile": {
+      "timeWindow": {
+        "startSeconds": 0,
+        "endSeconds": 3600
+      },
+      "sliceSeconds": 900,
+      "sliceShares": [
+        1
+      ]
+    }
+  },
+  "pointer": "/odMatrix",
+  "bound": {
+    "constant": "MAX_OD_CELLS",
+    "keyword": "maxItems",
+    "value": 12800
+  },
+  "growth": {
+    "rule": "distinct-ids",
+    "params": {
+      "idPointer": "/originZoneId",
+      "prefix": "zone-"
+    }
+  },
+  "targetSize": 12801,
+  "sha256": "d64e5535ffcebc209dc23fd86d3bf2ddaf9b575bc66b7357401be386265720fb"
+}

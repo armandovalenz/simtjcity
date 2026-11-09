@@ -40,175 +40,175 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 
 ## Tasks
 
-- [ ] 1. `@simtj/scenario-engine` package setup and purity lint
-  - [ ] 1.1 Configure `packages/scenario-engine`
+- [x] 1. `@simtj/scenario-engine` package setup and purity lint
+  - [x] 1.1 Configure `packages/scenario-engine`
     - Extend the repo-scaffold member: `package.json` with `exports` for `.` and `./testing`, dependencies `@simtj/contracts` and `@simtj/geospatial` (`workspace:*`), dev dependency `fast-check` (`catalog:`); `vitest.config.ts` with the root `vitest.setup.ts` in `setupFiles`, `environment: node`, `watch: false`.
     - `eslint.config.js`: root config plus, for `src/**` except `*.test.ts` and `testing/**`, `no-restricted-imports` for `react`, `react-dom`, `maplibre-gl`, `three`, `@aws-sdk/*`, `node:*`, `fs`, `path`, `http`, `https` and `@simtj/web/**`, and `no-restricted-globals` for `window`, `document`, `navigator`, `localStorage`, `sessionStorage`, `fetch`, `XMLHttpRequest`, `WebSocket` and `process`. Ignore `eslint-fixtures/` in the normal lint run.
     - `src/contract-prerequisites.test.ts` imports `PatchSet`, the five operation types, `NetworkIdIndex`, `checkPatchSetReferences`, `operationTargetKey`, `canonicalJson`, `parseContract`, `MAX_FIELD_ERRORS`, `MIN_SIGNAL_CYCLE_SECONDS`, `MAX_SIGNAL_CYCLE_SECONDS` from `@simtj/contracts` and `RoadsFeatureCollectionSchema`, `BaseTransitRouteSchema` from `@simtj/geospatial`, failing with the gap ID (G-03, G8) of each missing name.
     - Verify: `pnpm install --frozen-lockfile` and `pnpm --filter @simtj/scenario-engine test` exit 0.
     - _Requirements: 9.1, 9.3_
 
-  - [ ] 1.2 Write the purity lint fixture test
+  - [x] 1.2 Write the purity lint fixture test
     - `eslint-fixtures/imports-node-fs.ts` (imports `node:fs`) and `eslint-fixtures/uses-fetch.ts` (calls `fetch`). `src/purity-lint.test.ts` runs the ESLint Node API with the package config on each fixture and asserts the rule IDs; one clean fixture asserts zero messages.
     - _Requirements: 9.3_
 
-- [ ] 2. Network_Context
-  - [ ] 2.1 Implement `src/network-context.ts`
+- [x] 2. Network_Context
+  - [x] 2.1 Implement `src/network-context.ts`
     - `Direction`, `EdgeInfo`, `JunctionInfo`, `TransitRouteDef` (= `BaseTransitRoute` from `@simtj/geospatial`, never redeclared), `NetworkContext`, `NetworkContextError` and `buildNetworkContext(index, roads)` as in design.
     - Checks: equal `networkRevisionId`; equal edge and junction ID sets; every edge junction exists; every stop `edgeId` exists; signal phase IDs equal index `phaseIds`; `transitRoutes` `routeId` set equals the index transit route IDs and every route `stopId` is a known stop. Each failure returns its `NetworkContextError` with `path`.
     - Twin pairs (ED-1): pair E (a→b) with T (b→a) when T's ID is `-` + E's ID; the ID without `-` is canonical with base `TWO_WAY`; a lone edge is `ONE_WAY_FORWARD`. `baseTransitRoutes` keyed by `osm-route-<relationId>`.
     - _Requirements: 1.3, 1.9, 4.6, 4.10, 13.3_
 
-  - [ ] 2.2 Implement the Network_Context generators in `src/testing/network.ts`
+  - [x] 2.2 Implement the Network_Context generators in `src/testing/network.ts`
     - `arbNetworkContext()` and `arbConsistentArtifacts()` (a consistent `NetworkIdIndex` and `RoadsFeatureCollection` pair) as small random directed graphs with twin pairs, lone edges (some with a non-twin `-E` edge, for 10.10), bus permissions, signal phases at junctions incident to direction-editable edges, stops and base routes, plus a sampled sub-graph mode over `fixtures/zona-rio/reference/`. Build on `@simtj/contracts/testing` arbitraries for `NetworkIdIndex` and `SumoId`; stay inside Contract_Constants bounds. Export through `src/testing/index.ts`.
     - _Requirements: 1.3, 4.6, 10.10, 10.11_
 
-  - [ ] 2.3 Write property test for the Network_Context builder
+  - [x] 2.3 Write property test for the Network_Context builder
     - **Property 17: The Network_Context builder accepts consistent artifacts and rejects each inconsistency**
     - **Validates: Requirements 1.3, 4.6**
 
-  - [ ] 2.4 Write unit tests for `buildNetworkContext`
+  - [x] 2.4 Write unit tests for `buildNetworkContext`
     - The Zona Río reference artifacts build with the expected twin pair count (recorded, R-01); each `NetworkContextError` detail has one example; an empty `transitRoutes` array is accepted.
     - _Requirements: 1.3, 4.6, 13.3_
 
-- [ ] 3. Effective_Network, serialization and IDs
-  - [ ] 3.1 Implement `src/serialize.ts` and `src/ids.ts`
+- [x] 3. Effective_Network, serialization and IDs
+  - [x] 3.1 Implement `src/serialize.ts` and `src/ids.ts`
     - `normalizePatchSet` (operations sorted by `type`, then `operationTargetKey` imported from `@simtj/contracts`, code-unit order) and `serializePatchSet` (`canonicalJson(normalizePatchSet(p))`). No local target key.
     - `OpIdSource` and `newRouteId(taken, random)`: `route-` plus 8 `[a-z0-9]`, redrawn on collision, `taken` including every base `routeId`.
     - _Requirements: 4.1, 9.1, 9.7_
 
-  - [ ] 3.2 Implement `src/effective-network.ts`
+  - [x] 3.2 Implement `src/effective-network.ts`
     - `EffectiveNetwork`, `Arc`, `applyPatchSet(ctx, patchSet)` with the operation semantics table (unresolved targets skipped), `arcsOf(ctx, eff)` sorted by `arcId` with virtual reverse arcs `E~r` for lone edges set to `ONE_WAY_REVERSE`, and `effectiveNetworkKey(eff)` as canonical JSON. Never mutates an argument.
     - _Requirements: 9.2, 9.6_
 
-  - [ ] 3.3 Write property test for `applyPatchSet` purity
+  - [x] 3.3 Write property test for `applyPatchSet` purity
     - **Property 6: `applyPatchSet` is pure**
     - **Validates: Requirements 9.2**
 
-  - [ ] 3.4 Write property test for operation order and the Effective_Network
+  - [x] 3.4 Write property test for operation order and the Effective_Network
     - **Property 7: Operation order does not change the Effective_Network**
     - **Validates: Requirements 9.6**
 
-  - [ ] 3.5 Write property test for canonical serialization
+  - [x] 3.5 Write property test for canonical serialization
     - **Property 8: Equal patch sets serialize to identical JSON**
     - **Validates: Requirements 9.7**
 
-  - [ ] 3.6 Write unit tests for the Effective_Network
+  - [x] 3.6 Write unit tests for the Effective_Network
     - One example per operation type and per arc rule (forward, reverse with twin, reverse virtual, two-way); an unknown target is skipped; `effectiveNetworkKey` of two equal networks is identical.
     - _Requirements: 9.2_
 
-- [ ] 4. Edits and Edit_History
-  - [ ] 4.1 Implement `src/edits.ts`
+- [x] 4. Edits and Edit_History
+  - [x] 4.1 Implement `src/edits.ts`
     - `EditAction`, `EditRejection`, `EditResult` and `applyEdit(ctx, current, action, ids)`: one operation per contract `operationTargetKey`, no operation equal to the base, operations normalized, replaced operations keep their `opId`.
     - `reverseDirection` (ED-2, A-21): target is the opposite one-way of the effective direction; record `REVERSE_DIRECTION` when the base is `ONE_WAY_FORWARD`, remove the operation when the target equals the base, otherwise `SET_EDGE_DIRECTION`. Two-way effective state returns `TWO_WAY_NOT_REVERSIBLE`.
     - Rejections: `NOT_CANONICAL`, `DURATION_OUT_OF_RANGE` (integer 1 to 300), `TOO_FEW_STOPS`, `DUPLICATE_STOP`, `HEADWAY_OUT_OF_RANGE` (integer 1 to 120), `UNKNOWN_TARGET`, `TOO_MANY_OPERATIONS`. `removeRoute` records `REMOVE_TRANSIT_ROUTE` for a base route and deletes the upsert of a patch-set-only route.
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 3.2, 3.3, 3.5, 4.1, 4.2, 4.3, 4.5, 4.6, 4.7_
 
-  - [ ] 4.2 Implement `src/history.ts`
+  - [x] 4.2 Implement `src/history.ts`
     - `MAX_UNDO_ENTRIES = 200`, `EditHistory`, `emptyHistory`, `record` (push, clear future, drop oldest past 200), `undo` and `redo` returning `null` on an empty stack.
     - _Requirements: 5.1, 5.2, 5.3, 5.4_
 
-  - [ ] 4.3 Implement the edit generators in `src/testing/edits.ts`
+  - [x] 4.3 Implement the edit generators in `src/testing/edits.ts`
     - `arbPatchSetFor(ctx)`, `arbEditActionFor(ctx)` (including `reverseDirection` on twin pairs and lone edges in every base and effective state, and invalid inputs) and `arbEditSequence(ctx)`. Export through `src/testing/index.ts`.
     - _Requirements: 9.4, 9.5, 9.8_
 
-  - [ ] 4.4 Write property test for rejected edits
+  - [x] 4.4 Write property test for rejected edits
     - **Property 2: Invalid edit inputs are rejected and change nothing**
     - **Validates: Requirements 2.3, 3.3, 4.3, 4.5**
 
-  - [ ] 4.5 Write property test for edit then undo
+  - [x] 4.5 Write property test for edit then undo
     - **Property 3: Edit then undo restores the previous state**
     - **Validates: Requirements 5.1, 5.2, 9.4**
 
-  - [ ] 4.6 Write property test for undo all then redo all
+  - [x] 4.6 Write property test for undo all then redo all
     - **Property 4: Undo everything then redo everything returns to the end state**
     - **Validates: Requirements 5.3, 9.5**
 
-  - [ ] 4.7 Write property test for the undo cap
+  - [x] 4.7 Write property test for the undo cap
     - **Property 5: The undo stack keeps the newest 200 entries**
     - **Validates: Requirements 5.4**
 
-  - [ ] 4.8 Write property test for route removal
+  - [x] 4.8 Write property test for route removal
     - **Property 10: Removing a route undoes its creation and marks base routes removed**
     - **Validates: Requirements 4.7**
 
-  - [ ] 4.9 Write unit tests for `applyEdit`
+  - [x] 4.9 Write unit tests for `applyEdit`
     - The ED-2 mapping table (base `ONE_WAY_FORWARD`, base `TWO_WAY` currently one-way, target equal to base); replacing a phase keeps the `opId`; a duration equal to the base removes the operation; editing a base route records `UPSERT_TRANSIT_ROUTE`.
     - _Requirements: 2.2, 2.5, 3.5, 4.6_
 
-- [ ] 5. `validatePatchSet`
-  - [ ] 5.1 Implement `src/issue-codes.ts`, `src/validate/schema.ts` and `src/validate/order.ts`
+- [x] 5. `validatePatchSet`
+  - [x] 5.1 Implement `src/issue-codes.ts`, `src/validate/schema.ts` and `src/validate/order.ts`
     - `ISSUE_CODES` and `ISSUE_SEVERITY` for the nine codes of the Issue codes table, including `CONFLICTING_OPERATIONS` (ED-18).
     - Schema step: `parseContract('PatchSet')`; each field error becomes one `VALIDATION_ERROR` carrying the raw operation's `opId` and target IDs when the path starts with `/operations/{j}`; RF-01 and RF-02 field errors are replaced by `groupConflicts(rawOperations)`, reported once per member operation (ED-5). Stop counts outside 2 to 100 carry the `routeId`.
     - `order.ts`: sort by `code`, `opId` (absent first), `affectedIds` joined with U+0000, then `message`; keep `MAX_FIELD_ERRORS`; set `truncated`; `valid` from `ERROR` severity over the uncapped list. Messages are stable `en-US` developer text up to `MAX_MESSAGE_LENGTH` (ED-14).
     - _Requirements: 4.4, 10.1, 10.5, 10.6, 10.7, 12.5_
 
-  - [ ] 5.2 Implement `src/validate/references.ts` and `src/validate/targets.ts`
+  - [x] 5.2 Implement `src/validate/references.ts` and `src/validate/targets.ts`
     - References: `checkPatchSetReferences(patchSet, ctx.index)`; `NETWORK_REVISION_MISMATCH` returned alone with both IDs in `message`; each `UNKNOWN_REFERENCE` with `opId` and `[unresolvedId]`.
     - Targets: reclassify a `SET_SIGNAL_PHASE` reference on a known unsignalized junction as `INVALID_OPERATION_TARGET` (ED-6); `INVALID_OPERATION_TARGET` for `REVERSE_DIRECTION` on a base `TWO_WAY` edge and for any direction operation on a non-canonical twin (ED-1); `INVALID_OPERATION_TARGET` for `SET_EDGE_DIRECTION` `TWO_WAY` on a lone canonical edge E when `ctx.edges` holds a non-twin `-E`, with `opId` and `[E, -E]` (10.10, X-14).
     - Conflicts (ED-18, SL-8): a direction operation changes E when it is `REVERSE_DIRECTION` or a `SET_EDGE_DIRECTION` whose `direction` differs from E's base direction. For each pair of a `SET_SIGNAL_PHASE` on junction J and a changing direction operation on E with J at either end of E, one `CONFLICTING_OPERATIONS` `ERROR` with the signal operation's `opId`, `relatedOpIds: [directionOpId]`, `affectedIds: [J, E]` and both `opId`s in `message`. Only operations with resolved, otherwise valid targets form pairs. These are target-stage issues (10.12).
     - _Requirements: 10.2, 10.3, 10.10, 10.11, 10.12_
 
-  - [ ] 5.3 Implement the semantic steps: `src/graph.ts` and `src/validate/{signals,topology,transit,warnings}.ts`
+  - [x] 5.3 Implement the semantic steps: `src/graph.ts` and `src/validate/{signals,topology,transit,warnings}.ts`
     - Signals: `SIGNAL_CYCLE_OUT_OF_RANGE` with `[junctionId]` only for junctions with a `SET_SIGNAL_PHASE` operation (ED-3).
     - Topology: `TOPOLOGY_DEAD_END` with `[junctionId, ...changed canonical edgeIds incident, sorted]` over vehicle arcs, base versus effective.
     - Transit: `graph.ts` builds the effective adjacency once per call and runs one memoized BFS per distinct source stop edge; `TRANSIT_ROUTE_UNROUTABLE` with `[routeId, fromStopId, toStopId]` and the route `opId` if any; upserted routes always checked; base routes checked when a direction operation exists and reported only when routable in the base.
     - Warnings: one `TRIPS_MAY_REROUTE` `WARNING` per direction operation with `[edgeId]`.
     - _Requirements: 3.4, 4.8, 4.9, 10.4, 12.1_
 
-  - [ ] 5.4 Assemble `src/validate/index.ts` and the package barrel `src/index.ts`
+  - [x] 5.4 Assemble `src/validate/index.ts` and the package barrel `src/index.ts`
     - `ValidationIssue` with the optional `relatedOpIds` (ED-18). `validatePatchSet(patchSet: unknown, ctx)` runs steps 1 to 3 (schema, references, targets including the 10.10 and 10.11 rules), returns early on any issue (10.12), then `applyPatchSet` and steps 5 to 8, then `order.ts`. Export `validatePatchSet`, `ValidationResult`, `ValidationIssue`, `IssueCode`, `buildNetworkContext`, `applyPatchSet`, `arcsOf`, `effectiveNetworkKey`, `applyEdit`, the history functions, `normalizePatchSet`, `serializePatchSet`, `newRouteId` and their types.
     - _Requirements: 10.8, 10.12, 12.5_
 
-  - [ ] 5.5 Implement `arbDefectivePatchSetFor(ctx, code)` in `src/testing/defects.ts`
+  - [x] 5.5 Implement `arbDefectivePatchSetFor(ctx, code)` in `src/testing/defects.ts`
     - One injected defect per kind of Property 14 (schema violation including 1 or 101 stops, foreign `baseNetworkRevisionId`, unknown edge, junction, phase, stop or route, signal on an unsignalized junction, reverse on a base two-way edge, direction on a non-canonical twin, `TWO_WAY` on a lone edge E while a non-twin `-E` exists, a `SET_SIGNAL_PHASE` on an end junction of an edge a direction operation changes, cycle out of bounds), returning the patch set and the expected code, `opId`, `relatedOpIds` (conflict defect only) and `affectedIds`. Export through `src/testing/index.ts`.
     - _Requirements: 3.4, 4.4, 10.1, 10.2, 10.3, 10.10, 10.11_
 
-  - [ ] 5.6 Write property test for edit sequences
+  - [x] 5.6 Write property test for edit sequences
     - **Property 1: Edit sequences produce normalized, schema-valid patch sets**
     - **Validates: Requirements 2.1, 2.2, 2.4, 2.5, 3.2, 3.5, 9.8**
 
-  - [ ] 5.7 Write property test for deterministic, sorted validation
+  - [x] 5.7 Write property test for deterministic, sorted validation
     - **Property 11: Validation is deterministic and sorted**
     - **Validates: Requirements 10.6**
 
-  - [ ] 5.8 Write property test for validation order independence
+  - [x] 5.8 Write property test for validation order independence
     - **Property 12: Operation order does not change the Validation_Result**
     - **Validates: Requirements 10.7**
 
-  - [ ] 5.9 Write property test for validity and the cap
+  - [x] 5.9 Write property test for validity and the cap
     - **Property 13: Validity counts errors only, and the cap is exact**
     - **Validates: Requirements 10.5, 12.1, 12.5**
 
-  - [ ] 5.10 Write property test for injected defects
+  - [x] 5.10 Write property test for injected defects
     - **Property 14: One injected defect is reported with its code and IDs**
     - **Validates: Requirements 3.4, 4.4, 10.1, 10.2, 10.3, 10.10, 10.11, 10.12**
 
-  - [ ] 5.11 Write property test for dead-end detection
+  - [x] 5.11 Write property test for dead-end detection
     - **Property 15: Dead-end detection equals a brute-force degree count**
     - **Validates: Requirements 10.4**
 
-  - [ ] 5.12 Write property test for transit routability
+  - [x] 5.12 Write property test for transit routability
     - **Property 16: Transit routability equals a reference path search**
     - **Validates: Requirements 4.8, 4.9**
 
-  - [ ] 5.13 Write the Zona Río fixture tests
+  - [x] 5.13 Write the Zona Río fixture tests
     - One invalid patch set per issue code on `fixtures/zona-rio/reference/`, each asserting the code and `affectedIds`, plus its valid counterpart as a happy path. A patch set with an unknown edge yields one issue, not a cascade.
     - 10.10: a context built from the reference artifacts plus one injected non-twin `-E` edge; `TWO_WAY` on the lone edge E yields `INVALID_OPERATION_TARGET` with `[E, -E]`.
     - 10.11: a `SET_SIGNAL_PHASE` on a signalized Zona Río junction with a changing direction operation on an incident edge yields exactly one `CONFLICTING_OPERATIONS` with both `opId`s and `[junctionId, edgeId]`, and no step 5 to 8 issue; the counterpart with the direction operation on a non-incident edge yields no conflict.
     - _Requirements: 10.9, 10.10, 10.11, 10.12_
 
-- [ ] 6. README, static checks and benchmark
-  - [ ] 6.1 Write `packages/scenario-engine/README.md` and its checks
+- [x] 6. README, static checks and benchmark
+  - [x] 6.1 Write `packages/scenario-engine/README.md` and its checks
     - README: the `validatePatchSet` signature, Network_Context and `buildNetworkContext`, the twin pair rule, every `IssueCode` with severity, `opId`, `relatedOpIds` and `affectedIds`, and the `./testing` generators.
     - `src/readme.test.ts` fails when an `IssueCode` is missing from the README. `src/static.test.ts` fails on any `function operationTargetKey`, `mergeCandidateOperations` declaration, or local `BaseTransitRouteSchema` or `RoadsFeatureCollectionSchema` declaration under `src/**`.
     - _Requirements: 10.8, 17.25_
 
-  - [ ] 6.2 Write `src/validate.bench.test.ts`
+  - [x] 6.2 Write `src/validate.bench.test.ts`
     - A 200-operation patch set on the Zona Río reference network, `validatePatchSet` run 20 times, median and p95 printed. It does not assert the 300 ms hypothesis.
     - _Requirements: 14.4_
 
-- [ ] 7. Checkpoint: scenario engine
+- [x] 7. Checkpoint: scenario engine
   - Run `pnpm --filter @simtj/scenario-engine test`, `pnpm --filter @simtj/scenario-engine typecheck` and `pnpm --filter @simtj/scenario-engine lint`. Record the benchmark output. Ensure all pass, and ask the user if questions arise.
 
 - [ ] 8. Editor skeleton, routes, endpoints and log type

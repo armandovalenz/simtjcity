@@ -119,7 +119,7 @@ MINOR or MAJOR change to a published version.
 - **FeatureIndex** — `feature-index.json`: the 50 m grid index over edges and
   junctions of one network revision (X-06).
 
-### Web shell gaps (web-shell-auth G-1, G-2; DC-29)
+### Web shell gaps (web-shell-auth G-1, G-2, G-3; DC-29)
 Added before 1.0.0 ships. Neither addition carries `schemaVersion`, so no
 document version moves.
 - **ProjectPage** — response view of `GET /projects`: `{ items: Project[],
@@ -129,3 +129,7 @@ document version moves.
 - **PRECOMPUTED** — data label of a run record seeded from a stored run
   (infrastructure-security A-09). Exported next to `SIMULATED` and
   `SYNTHETIC_DEMAND`, not part of `DATA_LABELS` (G-2).
+- **AMBIGUOUS_EMAIL** — `fieldErrors` code on `/email` under `VALIDATION_ERROR`
+  when more than one user has the email (web-shell-auth 18.14,
+  geospatial-persistence 22.8). Joins `FIELD_ERROR_CODES` (19 codes) and so
+  `FIELD_ERROR_ENTRY_CODES`; non-retryable, not a top-level code (G-3).

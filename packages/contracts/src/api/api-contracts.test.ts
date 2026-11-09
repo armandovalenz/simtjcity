@@ -49,6 +49,14 @@ describe('X-01: study area and zone field codes', () => {
   });
 });
 
+describe('AMBIGUOUS_EMAIL field code', () => {
+  it('is a non-retryable field code with a fixed message, not a top-level code', () => {
+    expect(FIELD_ERROR_CODES.AMBIGUOUS_EMAIL).toEqual({ retryable: false });
+    expect(FIELD_ERROR_MESSAGES.AMBIGUOUS_EMAIL).toMatch(/\S/);
+    expect(ERROR_CODES as readonly string[]).not.toContain('AMBIGUOUS_EMAIL');
+  });
+});
+
 describe('X-02: Scenario carries networkRevisionId and createdBy', () => {
   const scenario = {
     schemaVersion: '1.0.0',

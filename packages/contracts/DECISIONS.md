@@ -616,3 +616,14 @@ infrastructure-security when that record is specified.
 
 **Compatibility.** Additive: new names and one new constant, no field changed, no
 `schemaVersion` moves.
+
+**G-3 (`AMBIGUOUS_EMAIL`).** `web-shell-auth` 18.14 and `geospatial-persistence`
+22.8 name `AMBIGUOUS_EMAIL` as a `fieldErrors` code on `/email` under a top-level
+`VALIDATION_ERROR` (HTTP 400) when `POST /projects/{projectId}/members` finds more
+than one user for the email. It joins `FIELD_ERROR_CODES` (18 to 19 codes), so it
+enters `FIELD_ERROR_ENTRY_CODES`, with `retryable: false` and the fixed message
+"More than one user has this email."; it is not a top-level `ERROR_CODE`. The UI
+copy of 18.14 is the Members_Page's own. `services/api` currently emits `DUPLICATE`
+in its place (`AMBIGUOUS_EMAIL_FIELD_CODE`); it should switch to the real code.
+Additive: the `ErrorEnvelope` field-code enum gains one member, no `schemaVersion`
+moves.

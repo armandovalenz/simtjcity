@@ -1,0 +1,4 @@
+{
+  "$comment": "Reviewed false positives of check-bundle.mjs. Each entry: { rule, file (relative to dist/, * within one segment), offset (optional), reason }. An entry without a reason is ignored.",
+  "entries": []
+}

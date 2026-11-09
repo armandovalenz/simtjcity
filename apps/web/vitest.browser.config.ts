@@ -18,6 +18,8 @@ export default defineConfig({
       enabled: true,
       headless: true,
       provider: playwright(),
+      // The layout test measures at 1,280 x 800 CSS pixels (15.19).
+      viewport: { width: 1280, height: 800 },
       instances: [{ browser: 'chromium' }],
     },
   },

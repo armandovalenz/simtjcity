@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/scan-secrets.mjs && tsc -p tsconfig.json --noEmit && vite build && node scripts/check-bundle.mjs",
+    "build:test": "node scripts/scan-secrets.mjs && SIMTJ_TEST_BUILD=1 vite build && node scripts/check-bundle.mjs --test-build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint . --max-warnings 0",
+    "lint": "node scripts/scan-secrets.mjs && eslint . --max-warnings 0",
     "test": "vitest run",
     "test:browser": "vitest run --config vitest.browser.config.ts"
   },
@@ -16,7 +17,8 @@
     "maplibre-gl": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-router": "catalog:"
+    "react-router": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@testing-library/react": "catalog:",
@@ -34,6 +36,7 @@
     "msw": "catalog:",
     "playwright": "catalog:",
     "typescript": "catalog:",
+    "typescript-eslint": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   }

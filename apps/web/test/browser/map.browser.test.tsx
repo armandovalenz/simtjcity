@@ -36,7 +36,9 @@ describe.each(SUPPORTED_LOCALES)('MapProvider, %s', (locale) => {
         config: { tileStyleUrl: LOCAL_STYLE_URL, tileAttribution: TILE_ATTRIBUTION },
       },
     );
-    const overlay = await screen.findByRole('group', { name: text(locale, 'map.attributionLabel') });
+    const overlay = await screen.findByRole('group', {
+      name: text(locale, 'map.attributionLabel'),
+    });
     const link = overlay.querySelector('a');
     expect(link?.getAttribute('href')).toBe(OSM_COPYRIGHT_URL);
     expect(link?.textContent).toBe(text(locale, 'map.osmCredit'));

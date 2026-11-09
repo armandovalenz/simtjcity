@@ -109,10 +109,7 @@ describe('Property 9 (A-20): the Visible_Project set follows pages and 200 reads
         writer.setActiveProject(active);
         const snapshot = reader.getSnapshot();
         expect(new Set(snapshot.visibleProjectIds)).toEqual(expected);
-        const member = checkPermission(
-          { ...snapshot, role: 'simtj-player' },
-          'project.view',
-        );
+        const member = checkPermission({ ...snapshot, role: 'simtj-player' }, 'project.view');
         expect(member).toBe(
           authorize({
             role: 'simtj-player',

@@ -12,7 +12,10 @@ import { ProjectPicker } from '../../src/app/projects/ProjectPicker';
 import { createRouter, errorResponse } from '../../src/app/testing';
 import { SHIPPED_CATALOGS } from '../../src/shared/i18n/i18n';
 import { buildLongestCatalog } from '../../src/shared/i18n/longest-catalog';
-import { findLayoutDefects, type MeasuredBox } from '../../src/shared/layout-check/find-layout-defects';
+import {
+  findLayoutDefects,
+  type MeasuredBox,
+} from '../../src/shared/layout-check/find-layout-defects';
 import { SUPPORTED_LOCALES, VIEWPORT, renderBrowserScreen } from './harness';
 
 afterEach(() => {
@@ -28,7 +31,12 @@ function isClipped(element: Element): boolean {
     const { overflowX, overflowY } = getComputedStyle(node);
     if (/(hidden|clip|auto|scroll)/.test(`${overflowX} ${overflowY}`)) {
       const box = node.getBoundingClientRect();
-      if (own.left < box.left - 0.5 || own.right > box.right + 0.5 || own.top < box.top - 0.5 || own.bottom > box.bottom + 0.5) {
+      if (
+        own.left < box.left - 0.5 ||
+        own.right > box.right + 0.5 ||
+        own.top < box.top - 0.5 ||
+        own.bottom > box.bottom + 0.5
+      ) {
         return true;
       }
     }
@@ -54,7 +62,9 @@ function measure(id: string, element: Element): MeasuredBox {
 }
 
 function measureAll(group: string, selector: string): MeasuredBox[] {
-  return [...document.querySelectorAll(selector)].map((el, i) => measure(`${group}#${String(i)}`, el));
+  return [...document.querySelectorAll(selector)].map((el, i) =>
+    measure(`${group}#${String(i)}`, el),
+  );
 }
 
 const shell = (child: ReactElement): ReactElement => (
@@ -96,7 +106,10 @@ describe('1,280 px layout with the longest catalog', () => {
       // Open the Account_Menu so Sign out is measured too.
       await userEvent.click(document.querySelector('button[aria-controls]') as HTMLElement);
       const boxes = [
-        measure('sign-out', screen.getByRole('button', { name: LONGEST['common']?.['signOut'] ?? '' })),
+        measure(
+          'sign-out',
+          screen.getByRole('button', { name: LONGEST['common']?.['signOut'] ?? '' }),
+        ),
         ...measureAll('account-menu', 'header button[aria-controls]'),
         ...measureAll('language', 'header select'),
         ...measureAll('nav', 'nav a'),

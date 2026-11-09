@@ -20,6 +20,7 @@ import {
   type ScreenOptions,
 } from '../../src/app/testing';
 import '../../src/shared/a11y/tokens.css';
+import '../../src/shared/a11y/base.css';
 
 export const VIEWPORT = { width: 1280, height: 800 } as const;
 export const SUPPORTED_LOCALES: readonly Locale[] = ['en-US', 'es-MX'];
@@ -39,7 +40,11 @@ export function recordedResponder() {
     'GET /projects/:projectId': () => jsonResponse(200, projectFixture(PROJECT_ID, PROJECT_NAME)),
     'GET /projects/:projectId/members': () =>
       page([
-        memberFixture(USER_B, { email: 'ana@example.invalid', displayName: 'Ana', role: 'simtj-player' }),
+        memberFixture(USER_B, {
+          email: 'ana@example.invalid',
+          displayName: 'Ana',
+          role: 'simtj-player',
+        }),
         memberFixture(USER_C, { email: null, displayName: null, role: null }),
       ]),
     'GET /admin/users': () =>
@@ -72,6 +77,12 @@ export async function runAxe(container: Element = document.body): Promise<axe.Re
 /** A readable failure message: the rule, the impact and the first failing nodes. */
 export function describeViolations(violations: readonly axe.Result[]): string {
   return violations
-    .map((v) => `${v.id} (${v.impact ?? 'n/a'}): ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`)
+    .map(
+      (v) =>
+        `${v.id} (${v.impact ?? 'n/a'}): ${v.nodes
+          .slice(0, 3)
+          .map((n) => `${n.target.join(' ')} — ${n.failureSummary ?? ''}`)
+          .join(' | ')}`,
+    )
     .join('\n');
 }

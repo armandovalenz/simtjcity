@@ -2,7 +2,7 @@
 // lazy Feature_Module. Only this subtree is replaced; the header, Label_Bar and navigation stay.
 // The fallback shows the message, the reference and one action: no success indicator, no cached
 // result, no placeholder metric (12.3).
-import { Component, Suspense, type ErrorInfo, type ReactElement, type ReactNode } from 'react';
+import { Component, Suspense, type ReactElement, type ReactNode } from 'react';
 import { useT } from '../../shared/i18n/i18n';
 import { newCorrelationId } from '../../shared/ids';
 import { useLogger } from '../../shared/logging/use-logger';
@@ -38,10 +38,12 @@ class Boundary extends Component<BoundaryProps, BoundaryState> {
   override state: BoundaryState = { failure: null, attempt: 0 };
 
   static getDerivedStateFromError(error: unknown): Partial<BoundaryState> {
-    return { failure: { category: classifyFeatureError(error), correlationId: newCorrelationId() } };
+    return {
+      failure: { category: classifyFeatureError(error), correlationId: newCorrelationId() },
+    };
   }
 
-  override componentDidCatch(error: unknown, _info: ErrorInfo): void {
+  override componentDidCatch(error: unknown): void {
     // The component stack is dropped on purpose: it can hold local file paths (12.4).
     const failure = this.state.failure;
     this.props.logger.log(

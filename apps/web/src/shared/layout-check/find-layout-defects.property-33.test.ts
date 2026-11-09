@@ -64,7 +64,15 @@ describe('Property 33: findLayoutDefects', () => {
   });
 
   it('does not report boxes that only touch edges', () => {
-    const base = { top: 0, width: 10, height: 10, scrollWidth: 10, clientWidth: 10, scrollHeight: 10, clientHeight: 10 };
+    const base = {
+      top: 0,
+      width: 10,
+      height: 10,
+      scrollWidth: 10,
+      clientWidth: 10,
+      scrollHeight: 10,
+      clientHeight: 10,
+    };
     expect(
       findLayoutDefects([
         { id: 'a', left: 0, ...base },

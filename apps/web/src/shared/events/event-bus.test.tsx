@@ -2,12 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRecordingLogger } from '../logging/testing';
 import { createEventBus } from './event-bus';
-import {
-  claimSimulatedLabel,
-  installEventBus,
-  setDataModeLabel,
-  useBusState,
-} from './use-bus';
+import { claimSimulatedLabel, installEventBus, setDataModeLabel, useBusState } from './use-bus';
 
 afterEach(() => {
   installEventBus(null);

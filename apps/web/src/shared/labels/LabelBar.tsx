@@ -13,9 +13,7 @@ export interface LabelBarProps {
 export function LabelBar({ authenticated, fallbackMode }: LabelBarProps): ReactElement {
   const simulatedClaims = useBusState('labels.simulated');
   const dataMode = useBusState('labels.dataMode');
-  return (
-    <LabelBarView inputs={{ authenticated, fallbackMode, simulatedClaims, dataMode }} />
-  );
+  return <LabelBarView inputs={{ authenticated, fallbackMode, simulatedClaims, dataMode }} />;
 }
 
 /** Pure view over `LabelInputs`; used by `LabelBar` and by the locale test. */

@@ -37,9 +37,9 @@ export function decideRealtimeTarget(i: {
 }
 
 export interface RealtimeHost {
-  sync(target: RealtimeTarget): Promise<void>;
-  dispose(): void;
-  current(): RealtimeTarget;
+  sync: (target: RealtimeTarget) => Promise<void>;
+  dispose: () => void;
+  current: () => RealtimeTarget;
 }
 
 export interface RealtimeHostDeps {
@@ -56,6 +56,9 @@ export function createRealtimeHost(d: RealtimeHostDeps): RealtimeHost {
   let disposed = false;
   let pending = 0;
   let chain: Promise<void> = Promise.resolve();
+
+  // A call, so TypeScript does not keep the narrowing from the check at the top of `apply`.
+  const isDisposed = (): boolean => disposed;
 
   const fail = (runId: string): void => {
     d.logger.error('realtime.host', {
@@ -92,7 +95,7 @@ export function createRealtimeHost(d: RealtimeHostDeps): RealtimeHost {
         fail(next.runId);
         return;
       }
-      if (disposed) return;
+      if (isDisposed()) return;
     }
     try {
       // Same ids in the deps and in the start target (20.12).

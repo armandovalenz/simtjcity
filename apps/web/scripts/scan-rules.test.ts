@@ -31,7 +31,7 @@ const FIXTURES: ReadonlyArray<readonly [Exclude<BundleRule, 'CONFIG_FILE'>, stri
   ['CLIENT_SECRET', ['client', 'secret'].join('_')],
   ['SESSION_HOOK', '__simtjSessionHook'],
   ['TEST_BUILD_FLAG', 'SIMTJ_TEST_BUILD'],
-  ['SERVICE_WORKER', 'navigator.serviceWorker.register'],
+  ['SERVICE_WORKER', 'serviceWorker.register'],
   ['CACHE_STORAGE', 'caches.open'],
 ];
 
@@ -43,7 +43,13 @@ describe('scanText', () => {
   });
 
   it('reports nothing for clean minified text', () => {
-    expect(scanText('a.js', 'var a=function(b){return b+1};export{a as default}', FIXTURES.map(([r]) => r))).toEqual([]);
+    expect(
+      scanText(
+        'a.js',
+        'var a=function(b){return b+1};export{a as default}',
+        FIXTURES.map(([r]) => r),
+      ),
+    ).toEqual([]);
   });
 
   it('flags a tileApiKey assignment but not the UNSET placeholder', () => {
@@ -56,13 +62,17 @@ describe('applyAllowlist', () => {
   const finding = { file: 'assets/index-abc.js', rule: 'COGNITO_CLIENT_ID', offset: 120 } as const;
 
   it('skips an allowlisted offset and keeps other offsets', () => {
-    const entries = [{ rule: 'COGNITO_CLIENT_ID', file: 'assets/*.js', offset: 120, reason: 'library id' }];
+    const entries = [
+      { rule: 'COGNITO_CLIENT_ID', file: 'assets/*.js', offset: 120, reason: 'library id' },
+    ];
     expect(applyAllowlist([finding], entries)).toEqual([]);
     expect(applyAllowlist([{ ...finding, offset: 121 }], entries)).toHaveLength(1);
   });
 
   it('ignores an entry without a reason', () => {
-    expect(applyAllowlist([finding], [{ rule: 'COGNITO_CLIENT_ID', file: 'assets/*.js' }])).toHaveLength(1);
+    expect(
+      applyAllowlist([finding], [{ rule: 'COGNITO_CLIENT_ID', file: 'assets/*.js' }]),
+    ).toHaveLength(1);
   });
 
   it('does not match another rule or another file', () => {

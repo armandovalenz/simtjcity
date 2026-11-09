@@ -10,7 +10,12 @@ import { createApiClient, type ApiClient } from '../shared/api/api-client';
 import { loadRuntimeConfig, type RuntimeConfig } from '../shared/config/runtime-config';
 import { installEventBus } from '../shared/events/use-bus';
 import { createEventBus, type AppEventBus } from '../shared/events/event-bus';
-import { I18nProvider, SHIPPED_CATALOGS, translate, type LocaleEnvironment } from '../shared/i18n/i18n';
+import {
+  I18nProvider,
+  SHIPPED_CATALOGS,
+  translate,
+  type LocaleEnvironment,
+} from '../shared/i18n/i18n';
 import { LOCALE_STORAGE_KEY, selectInitialLocale } from '../shared/i18n/locale';
 import { consoleSink, createClientLogger } from '../shared/logging/client-logger';
 import type { ClientLogger } from '../shared/logging/types';
@@ -50,10 +55,11 @@ function savedLocale(): string | null {
 }
 
 /** The directive and the blocked origin only (14.2): never the sample, the source or the URL path. */
-export function cspViolationFields(event: {
-  violatedDirective: string;
-  blockedURI: string;
-}): { failureCategory: 'CSP_VIOLATION'; directive: string; blockedOrigin: string } {
+export function cspViolationFields(event: { violatedDirective: string; blockedURI: string }): {
+  failureCategory: 'CSP_VIOLATION';
+  directive: string;
+  blockedOrigin: string;
+} {
   let blockedOrigin = '';
   try {
     blockedOrigin = new URL(event.blockedURI).origin;
@@ -89,11 +95,11 @@ export async function bootstrap(
   options: BootstrapOptions = {},
 ): Promise<Root> {
   const root = createRoot(container);
-  const fetchFn = options.fetchFn ??
+  const fetchFn =
+    options.fetchFn ??
     ((input: RequestInfo | URL, init?: RequestInit) => window.fetch(input, init));
   const logger =
-    options.logger ??
-    createClientLogger({ production: import.meta.env.PROD, sink: consoleSink });
+    options.logger ?? createClientLogger({ production: import.meta.env.PROD, sink: consoleSink });
 
   // The Locale is chosen before the config fetch, so the config error page is localized (13.3).
   const initialLocale = selectInitialLocale(savedLocale(), navigator.languages);
@@ -160,7 +166,8 @@ export async function bootstrap(
     locale: currentLocale,
     t: (key, params) => translate(SHIPPED_CATALOGS[currentLocale()], key, params),
     announce,
-    currentPath: () => `${window.location.pathname}${window.location.search}${window.location.hash}`,
+    currentPath: () =>
+      `${window.location.pathname}${window.location.search}${window.location.hash}`,
     goToSignIn: () => {
       if (navigateRef.current !== null) void navigateRef.current('/sign-in', { replace: true });
       else window.location.assign('/sign-in');
@@ -192,7 +199,13 @@ export async function bootstrap(
   installAccessTokenSource(() => auth.getAccessToken());
   const realtimeHost = createRealtimeHost({
     load: loadRealtimeController,
-    services: { bus: readOnlyBus(bus), api, getAccessToken: () => auth.getAccessToken(), logger, config },
+    services: {
+      bus: readOnlyBus(bus),
+      api,
+      getAccessToken: () => auth.getAccessToken(),
+      logger,
+      config,
+    },
     logger,
     newCorrelationId: () => newCorrelationId(),
   });

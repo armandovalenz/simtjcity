@@ -46,8 +46,12 @@ describe('ProjectPicker', () => {
       path: '/projects',
       responder: createRouter({ 'GET /projects': listOf('Zeta', 'Alpha', 'Mid') }),
     });
-    const buttons = await screen.findAllByRole('button');
-    expect(buttons.map((b) => b.textContent).slice(0, 3)).toEqual(['Zeta', 'Alpha', 'Mid']);
+    await screen.findByRole('button', { name: 'Mid' });
+    const names = screen
+      .getAllByRole('button')
+      .map((b) => b.textContent)
+      .filter((name) => name !== 'Create project');
+    expect(names).toEqual(['Zeta', 'Alpha', 'Mid']);
   });
 
   it('shows "Load more" while nextCursor is non-null and appends the next page (7.7)', async () => {
@@ -145,7 +149,7 @@ describe('ProjectPicker', () => {
     await user.type(screen.getByLabelText('Project name'), 'Keep me');
     await user.click(screen.getByRole('button', { name: 'Create project' }));
     await screen.findByRole('alert');
-    expect((screen.getByLabelText('Project name') as HTMLInputElement).value).toBe('Keep me');
+    expect(screen.getByLabelText<HTMLInputElement>('Project name').value).toBe('Keep me');
     expect(screen.getByText('No projects yet. Create the first one.')).toBeTruthy();
     expect(screen.queryByText('Keep me', { selector: 'button' })).toBeNull();
   });
@@ -170,6 +174,7 @@ describe('ProjectPicker', () => {
     });
     await screen.findByRole('button', { name: 'Alpha' });
     expect(s.requests('GET', '/projects')).toHaveLength(1);
+    // Same order as the Auth_Module's role change: publish the role, then clear the cache (17.20).
     act(() => {
       s.writer.setClaims({
         userSub: USER_A,
@@ -177,6 +182,7 @@ describe('ProjectPicker', () => {
         origin: 'managedLogin',
         accessExp: 2_000_000_000,
       });
+      s.api.clearCache();
     });
     await waitFor(() => {
       expect(s.requests('GET', '/projects')).toHaveLength(2);
@@ -194,7 +200,9 @@ describe('G2 gate: project visibility follows the access token', () => {
     'GET /projects': ({ call }) => {
       const sub = (call.headers['Authorization'] ?? '').replace('Bearer access-token-of-', '');
       if (!(sub in visible)) return errorResponse('UNAUTHENTICATED');
-      return page((visible[sub] ?? []).map((n, i) => projectFixture(`prj-${sub.slice(0, 2)}${String(i)}`, n)));
+      return page(
+        (visible[sub] ?? []).map((n, i) => projectFixture(`prj-${sub.slice(0, 2)}${String(i)}`, n)),
+      );
     },
   });
 
@@ -225,7 +233,7 @@ describe('G2 gate: project visibility follows the access token', () => {
     expect(screen.getByRole('button', { name: 'Create project' })).toBeTruthy();
   });
 
-  it('after sign-out a second user in the same tab sees none of the first user\'s projects (7.6)', async () => {
+  it("after sign-out a second user in the same tab sees none of the first user's projects (7.6)", async () => {
     const first = renderScreen(picker(), {
       role: 'simtj-scenario-runner',
       userSub: USER_A,

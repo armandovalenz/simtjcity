@@ -46,8 +46,7 @@ export const RuntimeConfigSchema = z
 
 export type RuntimeConfig = z.infer<typeof RuntimeConfigSchema>;
 export type ConfigLoadResult =
-  | { ok: true; config: RuntimeConfig }
-  | { ok: false; category: 'CONFIG_INVALID' };
+  { ok: true; config: RuntimeConfig } | { ok: false; category: 'CONFIG_INVALID' };
 
 const INVALID: ConfigLoadResult = { ok: false, category: 'CONFIG_INVALID' };
 
@@ -119,6 +118,7 @@ export function RuntimeConfigProvider(props: {
 /** Throws outside the provider. */
 export function useRuntimeConfig(): RuntimeConfig {
   const config = useContext(RuntimeConfigContext);
-  if (config === null) throw new Error('useRuntimeConfig must be used inside RuntimeConfigProvider');
+  if (config === null)
+    throw new Error('useRuntimeConfig must be used inside RuntimeConfigProvider');
   return config;
 }

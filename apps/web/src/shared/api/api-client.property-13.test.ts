@@ -38,7 +38,7 @@ describe('Feature: web-shell-auth', () => {
           });
           expect(result.ok).toBe(true);
           expect(calls).toHaveLength(1);
-          const headers = calls[0]!.headers;
+          const headers = calls[0]?.headers ?? {};
           expect(headers['Authorization']).toBe(`Bearer ${token}`);
           expect(headers['X-Correlation-Id']).toBe(correlationId ?? headers['X-Correlation-Id']);
           expect(headers['X-Correlation-Id']).toMatch(UUID_V4);

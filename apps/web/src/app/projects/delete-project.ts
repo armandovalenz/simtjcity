@@ -69,7 +69,8 @@ function afterResult(
     };
   }
   const record = result.data;
-  if (record.status === 'DELETED') return { phase: { kind: 'deleted' }, effect: { kind: 'finish' } };
+  if (record.status === 'DELETED')
+    return { phase: { kind: 'deleted' }, effect: { kind: 'finish' } };
   if (record.status === 'FAILED') {
     return {
       phase: {
@@ -81,7 +82,11 @@ function afterResult(
     };
   }
   return {
-    phase: { kind: 'deleting', idempotencyKey: phase.idempotencyKey, nextPollInMs: DELETION_POLL_MS },
+    phase: {
+      kind: 'deleting',
+      idempotencyKey: phase.idempotencyKey,
+      nextPollInMs: DELETION_POLL_MS,
+    },
     effect: { kind: 'schedulePoll', ms: DELETION_POLL_MS },
   };
 }

@@ -24,8 +24,8 @@ export interface SessionSnapshot {
 
 /** Read-only handle (17.4). It has no setter. */
 export interface SessionReader {
-  getSnapshot(): SessionSnapshot;
-  subscribe(listener: () => void): () => void;
+  getSnapshot: () => SessionSnapshot;
+  subscribe: (listener: () => void) => () => void;
 }
 
 /** `src/app/` only. */
@@ -86,7 +86,10 @@ export function createSessionStore(): { reader: SessionReader; writer: SessionWr
     addVisibleProjects(ids) {
       const fresh = ids.filter((id) => !snapshot.visibleProjectIds.has(id));
       if (fresh.length === 0) return;
-      publish({ ...snapshot, visibleProjectIds: new Set([...snapshot.visibleProjectIds, ...fresh]) });
+      publish({
+        ...snapshot,
+        visibleProjectIds: new Set([...snapshot.visibleProjectIds, ...fresh]),
+      });
     },
     clearVisibleProjects() {
       if (snapshot.visibleProjectIds.size === 0) return;

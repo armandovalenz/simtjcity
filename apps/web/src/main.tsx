@@ -1,4 +1,5 @@
 import './shared/a11y/tokens.css';
+import './shared/a11y/base.css';
 import { bootstrap } from './app/bootstrap';
 
 const container = document.getElementById('root');

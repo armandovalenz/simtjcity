@@ -32,9 +32,15 @@ const failure: fc.Arbitrary<ApiResult<Row | null>> = fc
 describe('Property 36: failed requests never change the displayed list', () => {
   it('returns the very same rows for any failed result, replace or remove', () => {
     fc.assert(
-      fc.property(rowsArb, fc.uuid(), failure, fc.constantFrom('replace', 'remove'), (rows, target, result, op) => {
-        expect(applyRowResult(rows, target, result, op)).toBe(rows);
-      }),
+      fc.property(
+        rowsArb,
+        fc.uuid(),
+        failure,
+        fc.constantFrom('replace', 'remove'),
+        (rows, target, result, op) => {
+          expect(applyRowResult(rows, target, result, op)).toBe(rows);
+        },
+      ),
     );
   });
 
@@ -60,7 +66,12 @@ describe('Property 36: failed requests never change the displayed list', () => {
   it('removes only the target row on a successful 204', () => {
     fc.assert(
       fc.property(rowsArb, fc.uuid(), (rows, target) => {
-        const result: ApiResult<Row | null> = { ok: true, status: 204, data: null, correlationId: 'c' };
+        const result: ApiResult<Row | null> = {
+          ok: true,
+          status: 204,
+          data: null,
+          correlationId: 'c',
+        };
         const next = applyRowResult(rows, target, result, 'remove');
         expect(next).toEqual(rows.filter((r) => r.userSub !== target));
       }),

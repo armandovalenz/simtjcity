@@ -23,11 +23,11 @@ export type PagedState<Item> =
 
 export interface PagedList<Item> {
   readonly state: PagedState<Item>;
-  loadMore(): void;
+  loadMore: () => void;
   /** Starts again from the first page. */
-  reload(): void;
+  reload: () => void;
   /** Local edits (row replaced or removed) after a successful write. */
-  update(fn: (items: readonly Item[]) => readonly Item[]): void;
+  update: (fn: (items: readonly Item[]) => readonly Item[]) => void;
 }
 
 /**
@@ -49,7 +49,9 @@ export function usePagedList<Item>(
   useEffect(() => {
     latestGeneration.current += 1;
     const mine = latestGeneration.current;
-    setState((prev) => (prev.status === 'ready' ? { ...prev, error: null } : { status: 'loading' }));
+    setState((prev) =>
+      prev.status === 'ready' ? { ...prev, error: null } : { status: 'loading' },
+    );
     void load(null).then((result) => {
       if (mine !== latestGeneration.current) return;
       if (result.ok) {

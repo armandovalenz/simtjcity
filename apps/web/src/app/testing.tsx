@@ -7,7 +7,7 @@ import type { ReactElement } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { vi } from 'vitest';
 import { LiveRegion } from '../shared/a11y/LiveRegion';
-import { createApiClient } from '../shared/api/api-client';
+import { createApiClient, type ApiClient } from '../shared/api/api-client';
 import {
   TEST_API_BASE_URL,
   createFakeFetch,
@@ -217,7 +217,8 @@ export function polyfillDialog(): void {
 
 function LocationProbe(): ReactElement {
   const location = useLocation();
-  return <p data-testid="location">{`${location.pathname}${location.search}`}</p>;
+  const here = location.pathname + location.search;
+  return <p data-testid="location">{here}</p>;
 }
 
 export interface ScreenOptions {
@@ -242,6 +243,7 @@ export interface ScreenOptions {
 
 export interface Screen extends RenderResult {
   readonly fake: FakeFetch;
+  readonly api: ApiClient;
   readonly writer: SessionWriter;
   readonly reader: SessionReader;
   readonly bus: BusAdmin;
@@ -266,7 +268,7 @@ export function renderScreen(ui: ReactElement, o: ScreenOptions): Screen {
   const logger = createRecordingLogger();
   const bus = createEventBus(logger);
   const setProjectActive = vi.fn(bus.setProjectActive.bind(bus));
-  bus.setProjectActive = setProjectActive as BusAdmin['setProjectActive'];
+  bus.setProjectActive = setProjectActive;
   installEventBus(bus);
 
   const role = o.role === undefined ? 'simtj-admin' : o.role;
@@ -285,7 +287,8 @@ export function renderScreen(ui: ReactElement, o: ScreenOptions): Screen {
   const api = createApiClient({
     config: { apiBaseUrl: TEST_API_BASE_URL },
     auth: {
-      getAccessToken: () => Promise.resolve(`access-token-of-${reader.getSnapshot().claims?.userSub ?? 'nobody'}`),
+      getAccessToken: () =>
+        Promise.resolve(`access-token-of-${reader.getSnapshot().claims?.userSub ?? 'nobody'}`),
       endSession: () => undefined,
     },
     session: () => reader.getSnapshot(),
@@ -335,13 +338,14 @@ export function renderScreen(ui: ReactElement, o: ScreenOptions): Screen {
   return {
     ...result,
     fake,
+    api,
     writer,
     reader,
     bus,
     logger,
     services,
     setProjectActive,
-    location: () => result.getByTestId('location').textContent ?? '',
+    location: () => result.getByTestId('location').textContent,
     requests: (method, pathPrefix) =>
       fake.calls.filter(
         (c) => c.method === method && new URL(c.url).pathname.startsWith(pathPrefix),

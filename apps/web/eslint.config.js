@@ -70,7 +70,8 @@ const appBoundary = {
         patterns: [
           {
             regex: FEATURE_IMPORT_ANY,
-            message: 'Only src/app/features/registry.ts may load a feature, through import() (WS-16).',
+            message:
+              'Only src/app/features/registry.ts may load a feature, through import() (WS-16).',
           },
         ],
       },
@@ -100,7 +101,8 @@ const I18N_SELECTORS = [
   },
   {
     selector: `TemplateLiteral[expressions.length>=2]:has(> CallExpression[callee.name='t'])`,
-    message: 'Do not mix a catalog string with another value in a template. Use a {placeholder} (15.11).',
+    message:
+      'Do not mix a catalog string with another value in a template. Use a {placeholder} (15.11).',
   },
 ];
 

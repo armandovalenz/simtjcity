@@ -1,4 +1,4 @@
-import { ERROR_CODE_TABLE, ERROR_CODES, type ErrorCode } from '@simtj/contracts';
+import { ERROR_CODE_TABLE, ERROR_CODES } from '@simtj/contracts';
 import { render } from '@testing-library/react';
 import fc from 'fast-check';
 import type { ReactNode } from 'react';
@@ -45,10 +45,15 @@ describe('Feature: web-shell-auth', () => {
         (base, locale, unknownCode) => {
           const code: string = unknownCode ? 'NOT_A_REAL_CODE' : base.code;
           const known = !unknownCode;
-          const retryable = known ? ERROR_CODE_TABLE[base.code as ErrorCode].retryable : false;
+          const retryable = known ? ERROR_CODE_TABLE[base.code].retryable : false;
           const error: ClientError = {
             envelope: known
-              ? { code: base.code, message: base.message, correlationId: base.correlationId, retryable }
+              ? {
+                  code: base.code,
+                  message: base.message,
+                  correlationId: base.correlationId,
+                  retryable,
+                }
               : { code: 'UNKNOWN', correlationId: base.correlationId, retryable: false },
             status: null,
             source: 'server',
@@ -74,7 +79,7 @@ describe('Feature: web-shell-auth', () => {
             { wrapper: withLocale(locale) },
           );
           try {
-            const text = container.textContent ?? '';
+            const text = container.textContent;
             expect(text).not.toContain(base.message);
             const catalog = SHIPPED_CATALOGS[locale];
             expect(text).toContain(translate(catalog, presented.messageKey));

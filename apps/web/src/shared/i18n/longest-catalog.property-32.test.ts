@@ -1,7 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { buildLongestCatalog } from './longest-catalog';
-import type { Catalog } from './locale';
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const graphemes = (s: string): number => Array.from(segmenter.segment(s)).length;
@@ -17,9 +16,14 @@ const shape = fc.dictionary(
 );
 
 const pair = shape.chain((s) => {
-  const keys = Object.entries(s).flatMap(([ns, inner]) => Object.keys(inner).map((k) => [ns, k] as const));
+  const keys = Object.entries(s).flatMap(([ns, inner]) =>
+    Object.keys(inner).map((k) => [ns, k] as const),
+  );
   return fc
-    .tuple(fc.array(text, { minLength: keys.length, maxLength: keys.length }), fc.array(text, { minLength: keys.length, maxLength: keys.length }))
+    .tuple(
+      fc.array(text, { minLength: keys.length, maxLength: keys.length }),
+      fc.array(text, { minLength: keys.length, maxLength: keys.length }),
+    )
     .map(([en, es]) => {
       const build = (values: string[]): Record<string, Record<string, string>> => {
         const out: Record<string, Record<string, string>> = {};
@@ -29,7 +33,7 @@ const pair = shape.chain((s) => {
         });
         return out;
       };
-      return { 'en-US': build(en) as Catalog, 'es-MX': build(es) as Catalog };
+      return { 'en-US': build(en), 'es-MX': build(es) };
     });
 });
 

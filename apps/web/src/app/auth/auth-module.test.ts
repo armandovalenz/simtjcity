@@ -2,7 +2,13 @@
 // Requirements: 1.11, 2.1, 2.3, 2.4, 2.5, 2.6, 17.17, 17.22
 import { describe, expect, it } from 'vitest';
 import { createAuthModule, PENDING_KEY, RETURN_TO_KEY } from './auth-module';
-import { createTestAuthEnv, jsonResponse, makeTokens, tokenEndpointBody, TEST_ORIGIN } from './testing';
+import {
+  createTestAuthEnv,
+  jsonResponse,
+  makeTokens,
+  tokenEndpointBody,
+  TEST_ORIGIN,
+} from './testing';
 
 const NOW = 1_800_000_000;
 const CLIENT = 'publicclient123';
@@ -137,7 +143,10 @@ describe('Auth_Module', () => {
   it('ends the session when a refresh returns a different sub', async () => {
     const s = await signedIn();
     const other = makeTokens({ nowSeconds: NOW + 3300, sub: 'other-user-sub', suffix: '-o' });
-    s.setRefresh(200, tokenEndpointBody({ idToken: other.idToken, accessToken: other.accessToken }));
+    s.setRefresh(
+      200,
+      tokenEndpointBody({ idToken: other.idToken, accessToken: other.accessToken }),
+    );
     s.env.clock.ms = (NOW + 3300) * 1000;
     await expect(s.auth.getAccessToken()).rejects.toBeDefined();
     expect(s.env.deps.store.get()).toBeNull();
@@ -149,7 +158,10 @@ describe('Auth_Module', () => {
     const s = await signedIn();
     s.setRefresh(
       200,
-      tokenEndpointBody({ idToken: s.refreshedAdmin.idToken, accessToken: s.refreshedAdmin.accessToken }),
+      tokenEndpointBody({
+        idToken: s.refreshedAdmin.idToken,
+        accessToken: s.refreshedAdmin.accessToken,
+      }),
     );
     s.env.clock.ms = (NOW + 3300) * 1000;
     await s.auth.getAccessToken();
@@ -191,7 +203,9 @@ describe('Auth_Module', () => {
       nowSeconds: NOW,
       revokeSignal: () => controller.signal,
       responder: (call) =>
-        call.url.endsWith('/oauth2/revoke') ? new Promise<Response>(() => undefined) : jsonResponse(200, tokenEndpointBody(first)),
+        call.url.endsWith('/oauth2/revoke')
+          ? new Promise<Response>(() => undefined)
+          : jsonResponse(200, tokenEndpointBody(first)),
     });
     const auth = createAuthModule(env.deps);
     auth.establishSession(first, { clientId: CLIENT, origin: 'managedLogin' });

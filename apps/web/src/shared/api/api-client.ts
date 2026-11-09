@@ -83,17 +83,17 @@ function substitutePath(
   def: EndpointDef<unknown, unknown>,
   params: Record<string, string> | undefined,
 ): string | null {
-  let ok = true;
+  const failures: string[] = [];
   const path = def.path.replace(/\{(\w+)\}/g, (_whole, name: string) => {
     const value = params?.[name];
     const schema = def.params?.[name];
     if (value === undefined || schema === undefined || !schema.safeParse(value).success) {
-      ok = false;
+      failures.push(name);
       return '';
     }
     return encodeURIComponent(value);
   });
-  return ok ? path : null;
+  return failures.length === 0 ? path : null;
 }
 
 function readBody(text: string): unknown {
@@ -125,10 +125,14 @@ export function createApiClient(deps: ApiClientDeps): ApiClient {
       return { kind: 'noToken' };
     }
     const controller = new AbortController();
-    const onCallerAbort = (): void => controller.abort();
+    const onCallerAbort = (): void => {
+      controller.abort();
+    };
     if (signal?.aborted === true) return { kind: 'network', callerAborted: true };
     signal?.addEventListener('abort', onCallerAbort, { once: true });
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const timer = setTimeout(() => {
+      controller.abort();
+    }, REQUEST_TIMEOUT_MS);
     try {
       const init: RequestInit = {
         method,
@@ -145,7 +149,7 @@ export function createApiClient(deps: ApiClientDeps): ApiClient {
       const text = await response.text();
       return { kind: 'response', status: response.status, body: readBody(text) };
     } catch {
-      return { kind: 'network', callerAborted: signal?.aborted === true };
+      return { kind: 'network', callerAborted: isAborted(signal) };
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener('abort', onCallerAbort);
@@ -162,7 +166,7 @@ export function createApiClient(deps: ApiClientDeps): ApiClient {
     // 17.16: no Current_Role, no request.
     if (session.role === null) return fail(clientError('FORBIDDEN', correlationId));
 
-    const path = substitutePath(def as EndpointDef<unknown, unknown>, args.params);
+    const path = substitutePath(def, args.params);
     if (path === null) return fail(clientError('VALIDATION_ERROR', correlationId));
 
     // 5.8: validate the request body before anything is sent.
@@ -234,7 +238,11 @@ export function createApiClient(deps: ApiClientDeps): ApiClient {
         );
       } else {
         const classified = classifyErrorBody(outcome.status, outcome.body, correlationId);
-        error = { envelope: classified.envelope, status: outcome.status, source: classified.source };
+        error = {
+          envelope: classified.envelope,
+          status: outcome.status,
+          source: classified.source,
+        };
       }
 
       if (error.envelope.retryable && !callerAborted) {
@@ -264,11 +272,7 @@ export function createApiClient(deps: ApiClientDeps): ApiClient {
     key: string,
   ): ApiResult<Res> {
     let data: unknown = null;
-    if (def.interimResponse !== undefined) {
-      const parsed = def.interimResponse.safeParse(json);
-      if (!parsed.success) return fail(invalidResponse(status, correlationId));
-      data = parsed.data;
-    } else if (def.response !== null) {
+    if (def.response !== null) {
       const parsed = parseContract(def.response, json);
       if (!parsed.ok) return fail(invalidResponse(status, correlationId));
       data = parsed.value;
@@ -297,4 +301,9 @@ function resourcePrefix(path: string): string {
 
 function invalidResponse(status: number, correlationId: string): ClientError {
   return clientError('VALIDATION_ERROR', correlationId, status);
+}
+
+/** Read `aborted` through a call so TypeScript does not keep the earlier pre-flight narrowing. */
+function isAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
 }

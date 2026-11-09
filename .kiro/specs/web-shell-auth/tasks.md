@@ -50,7 +50,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Verify: `pnpm --filter @simtj/web test` and `pnpm --filter @simtj/web typecheck` exit 0.
     - _Requirements: 13.1, 13.4, 16.2, 16.7; design WS-8, WS-12, WS-15_
 
-  - [ ] 1.3 Create the directory layout, the `ClientLogger` interface and the contract prerequisite test
+  - [x] 1.3 Create the directory layout, the `ClientLogger` interface and the contract prerequisite test
     - Create the `src/app/` and `src/shared/` directories of design "Package layout" with a `src/shared/index.ts` that exports nothing yet. Replace the repo-scaffold placeholder `README.md` files in `src/app/` and `src/shared/` with short READMEs naming `web-shell-agent` and the rule that `src/shared/index.ts` is the only import surface for Feature_Modules.
     - `src/shared/logging/types.ts`: the `LogLevel`, `LogEntry` and `ClientLogger` interfaces, plus `src/shared/logging/testing.ts` with a recording fake logger used by later tests.
     - `test/contract-prerequisites.test.ts`: imports every name in design "Consumed contracts" and the codes and Permissions listed under "Requests to other owners" from `@simtj/contracts`, and fails naming each missing one with its gap ID (G-1, G-2). This test must pass before task 5.5 starts.

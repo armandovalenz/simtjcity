@@ -90,10 +90,13 @@ describe('Property 4: Token validation accepts exactly matching claims', () => {
     fc.assert(
       fc.property(fc.string(), (junk) => {
         const good = build(new Set(), 0);
-        expect(validateTokens({ idToken: junk, accessToken: good.accessToken }, expectations))
-          .toEqual({ ok: false, reason: 'MALFORMED' });
-        expect(validateTokens({ idToken: good.idToken, accessToken: junk }, expectations))
-          .toEqual({ ok: false, reason: 'MALFORMED' });
+        expect(
+          validateTokens({ idToken: junk, accessToken: good.accessToken }, expectations),
+        ).toEqual({ ok: false, reason: 'MALFORMED' });
+        expect(validateTokens({ idToken: good.idToken, accessToken: junk }, expectations)).toEqual({
+          ok: false,
+          reason: 'MALFORMED',
+        });
       }),
     );
   });

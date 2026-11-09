@@ -70,7 +70,9 @@ describe('Property 1: The authorize request is a well-formed PKCE request', () =
 
   it('matches the RFC 7636 Appendix B vector', async () => {
     const verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
-    expect(await challengeFromVerifier(verifier)).toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+    expect(await challengeFromVerifier(verifier)).toBe(
+      'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+    );
   });
 
   it('builds a logout URL with client_id and logout_uri', () => {

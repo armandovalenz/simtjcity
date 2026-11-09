@@ -24,7 +24,9 @@ function missingFeatureStub(): Plugin {
       return existsSync(entry) ? null : `${STUB_PREFIX}${name}`;
     },
     load(id) {
-      return id.startsWith(STUB_PREFIX) ? 'export default function MissingFeature() { return null; }' : null;
+      return id.startsWith(STUB_PREFIX)
+        ? 'export default function MissingFeature() { return null; }'
+        : null;
     },
   };
 }
@@ -38,7 +40,10 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'test/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
     exclude: ['**/node_modules/**', '**/dist/**', '**/dist-test/**', '**/*.browser.test.{ts,tsx}'],
-    setupFiles: [fileURLToPath(new URL('../../vitest.setup.ts', import.meta.url))],
+    setupFiles: [
+      fileURLToPath(new URL('../../vitest.setup.ts', import.meta.url)),
+      fileURLToPath(new URL('./vitest.setup.web.ts', import.meta.url)),
+    ],
     environment: 'jsdom',
     watch: false,
   },

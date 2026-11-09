@@ -1,12 +1,24 @@
 // Members_Page (Requirement 18). The email being typed exists only in this component's state and in
 // the request body (18.15): it never reaches the bus, a cache key, storage or a log entry.
 import type { ContractOf } from '@simtj/contracts';
-import { useCallback, useEffect, useId, useState, type FormEvent, type ReactElement } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  type SyntheticEvent,
+  type ReactElement,
+} from 'react';
 import { Link } from 'react-router';
 import { announce } from '../../shared/a11y/announce';
 import { ConfirmDialog } from '../../shared/a11y/ConfirmDialog';
-import { membersAdd, membersList, membersRemove, usersList } from '../../shared/api/shell-endpoints';
-import type { ClientError } from '../../shared/api/types';
+import {
+  membersAdd,
+  membersList,
+  membersRemove,
+  usersList,
+} from '../../shared/api/shell-endpoints';
+import type { ApiResult, ClientError } from '../../shared/api/types';
 import { useAction } from '../../shared/api/use-action';
 import { useApiClient } from '../../shared/api/use-api-client';
 import { ErrorMessage, FieldErrorText } from '../../shared/errors/ErrorMessage';
@@ -65,14 +77,18 @@ export function MembersPage(): ReactElement {
   useEffect(() => {
     if (!formOpen) return;
     let cancelled = false;
+    const isCancelled = (): boolean => cancelled;
     setPickerError(null);
     void (async () => {
       const users: AllowlistUser[] = [];
       const subs = new Set<string>();
       let cursor: string | null = null;
       for (let page = 0; page < MAX_PICKER_PAGES; page += 1) {
-        const result = await client.send(usersList, cursor === null ? {} : { query: { cursor } });
-        if (cancelled) return;
+        const result: ApiResult<ContractOf<'AllowlistUserPage'>> = await client.send(
+          usersList,
+          cursor === null ? {} : { query: { cursor } },
+        );
+        if (isCancelled()) return;
         if (!result.ok) {
           setPickerError(result.error);
           return;
@@ -83,11 +99,14 @@ export function MembersPage(): ReactElement {
       }
       cursor = null;
       for (let page = 0; page < MAX_PICKER_PAGES; page += 1) {
-        const result = await client.send(membersList, {
-          params: { projectId },
-          ...(cursor === null ? {} : { query: { cursor } }),
-        });
-        if (cancelled) return;
+        const result: ApiResult<ContractOf<'ProjectMemberListResponse'>> = await client.send(
+          membersList,
+          {
+            params: { projectId },
+            ...(cursor === null ? {} : { query: { cursor } }),
+          },
+        );
+        if (isCancelled()) return;
         if (!result.ok) {
           setPickerError(result.error);
           return;
@@ -107,7 +126,7 @@ export function MembersPage(): ReactElement {
     client.send(membersAdd, { params: { projectId }, body }),
   );
 
-  const onAdd = (event: FormEvent<HTMLFormElement>): void => {
+  const onAdd = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     setNotice(null);
     void add.run({ email }).then((result) => {
@@ -141,8 +160,7 @@ export function MembersPage(): ReactElement {
   const notAllowlisted =
     addError !== null &&
     (addError.envelope.code === 'USER_NOT_ALLOWLISTED' || addError.envelope.code === 'NOT_FOUND');
-  const eligible =
-    picker === null ? [] : eligibleMembers(picker.users, picker.memberSubs);
+  const eligible = picker === null ? [] : eligibleMembers(picker.users, picker.memberSubs);
   const removingName = removing === null ? '' : memberRowView(removing).primary;
   const { state } = list;
 

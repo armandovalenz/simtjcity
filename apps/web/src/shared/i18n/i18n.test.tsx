@@ -1,7 +1,14 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { I18nProvider, SHIPPED_CATALOGS, translate, useLocale, useT, type LocaleEnvironment } from './i18n';
+import {
+  I18nProvider,
+  SHIPPED_CATALOGS,
+  translate,
+  useLocale,
+  useT,
+  type LocaleEnvironment,
+} from './i18n';
 import { LOCALE_STORAGE_KEY } from './locale';
 
 afterEach(cleanup);
@@ -48,7 +55,13 @@ function Probe() {
       <input aria-label="draft" defaultValue="" />
       <p data-testid="text">{t('common.cancel')}</p>
       <p data-testid="locale">{locale}</p>
-      <button onClick={() => setLocale(locale === 'es-MX' ? 'en-US' : 'es-MX')}>switch</button>
+      <button
+        onClick={() => {
+          setLocale(locale === 'es-MX' ? 'en-US' : 'es-MX');
+        }}
+      >
+        switch
+      </button>
     </div>
   );
 }

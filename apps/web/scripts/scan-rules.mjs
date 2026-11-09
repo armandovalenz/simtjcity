@@ -21,8 +21,7 @@ export const TEXT_PATTERNS = Object.freeze({
   AWS_ACCESS_KEY: /(?:AKIA|ASIA)[A-Z0-9]{16}/g,
   CLIENT_SECRET: /client_[s]ecret/g,
   SESSION_HOOK: /__simtjSessionHook|installSessionHook/g,
-  TEST_BUILD_FLAG:
-    /(?:__)?SIMTJ_TEST_BUILD(?:__)?|(?:__)?SIMTJ_E2E_CLIENT_ID(?:__)?/g,
+  TEST_BUILD_FLAG: /(?:__)?SIMTJ_TEST_BUILD(?:__)?|(?:__)?SIMTJ_E2E_CLIENT_ID(?:__)?/g,
   SERVICE_WORKER: /serviceWorker\.register/g,
   CACHE_STORAGE: /caches\.open/g,
 });

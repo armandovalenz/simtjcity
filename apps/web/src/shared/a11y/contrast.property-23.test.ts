@@ -3,7 +3,6 @@
 import fc from 'fast-check';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, type Rgb } from './contrast';
 import { COLOR_TOKENS } from './tokens';
@@ -31,17 +30,21 @@ describe('Property 23: contrastRatio', () => {
 
 describe('shipped color tokens', () => {
   it('keeps --label-fg on --label-bg at 4.5:1 or more', () => {
-    expect(contrastRatio(COLOR_TOKENS['--label-fg'], COLOR_TOKENS['--label-bg'])).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrastRatio(COLOR_TOKENS['--label-fg'], COLOR_TOKENS['--label-bg']),
+    ).toBeGreaterThanOrEqual(4.5);
   });
 
   it('keeps --focus-ring on each surface at 3:1 or more', () => {
     for (const surface of ['--surface', '--surface-raised'] as const) {
-      expect(contrastRatio(COLOR_TOKENS['--focus-ring'], COLOR_TOKENS[surface])).toBeGreaterThanOrEqual(3);
+      expect(
+        contrastRatio(COLOR_TOKENS['--focus-ring'], COLOR_TOKENS[surface]),
+      ).toBeGreaterThanOrEqual(3);
     }
   });
 
   it('keeps tokens.css in step with tokens.ts and declares the 2 px focus outline', () => {
-    const css = readFileSync(join(fileURLToPath(new URL('.', import.meta.url)), 'tokens.css'), 'utf8');
+    const css = readFileSync(join(import.meta.dirname, 'tokens.css'), 'utf8');
     for (const [name, value] of Object.entries(COLOR_TOKENS)) {
       expect(css).toContain(`${name}: ${value};`);
     }

@@ -7,7 +7,7 @@ import { projectsCreate } from './shell-endpoints';
 const CORRELATION_ID = '3f1c8a52-7d0e-4b6a-9c1f-0a2b3c4d5e6f';
 type Json = Record<string, unknown>;
 
-const invalidRequest = fc.oneof<Json>(
+const invalidRequest = fc.oneof(
   fc.constant({}),
   fc.record({ name: fc.integer() }),
   fc.record({ name: fc.constant('Valid name'), extra: fc.string() }),
@@ -15,10 +15,11 @@ const invalidRequest = fc.oneof<Json>(
 );
 
 const REQUIRED_KEYS = Object.keys(exampleProject);
-const invalidResponse = fc.oneof<Json>(
+const invalidResponse = fc.oneof(
   fc.constantFrom(...REQUIRED_KEYS).map((k) => {
-    const copy: Json = { ...exampleProject };
-    delete copy[k];
+    const copy: Json = Object.fromEntries(
+      Object.entries(exampleProject).filter(([key]) => key !== k),
+    );
     return copy;
   }),
   fc.string({ minLength: 1, maxLength: 10 }).map((k) => ({ ...exampleProject, [`x${k}`]: 1 })),
@@ -72,7 +73,7 @@ describe('Feature: web-shell-auth', () => {
           const ok = await apiGood.client.send(projectsCreate, { body: { name } });
           expect(ok.ok).toBe(true);
           if (ok.ok) expect(ok.data).toEqual(exampleProject);
-          expect(JSON.parse(good.calls[0]!.body ?? 'null')).toEqual({ name });
+          expect(JSON.parse(good.calls[0]?.body ?? 'null')).toEqual({ name });
         },
       ),
     );

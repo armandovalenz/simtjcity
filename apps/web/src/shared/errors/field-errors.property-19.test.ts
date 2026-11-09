@@ -22,7 +22,13 @@ describe('Feature: web-shell-auth', () => {
         (fieldErrors, known, correlationId) => {
           const knownSet = new Set<string>(known);
           const presented = presentError(
-            { code: 'VALIDATION_ERROR', message: 'x', correlationId, retryable: false, fieldErrors },
+            {
+              code: 'VALIDATION_ERROR',
+              message: 'x',
+              correlationId,
+              retryable: false,
+              fieldErrors,
+            },
             knownSet,
           );
           // Nothing lost, nothing invented.

@@ -146,10 +146,12 @@ export function checkCatalogs(
   const bothHave = (ns: string): boolean => hasNs[REFERENCE].has(ns) && hasNs[OTHER].has(ns);
   const nsOf = (fullKey: string): string => fullKey.slice(0, fullKey.indexOf('.'));
   for (const key of flat[REFERENCE].keys()) {
-    if (bothHave(nsOf(key)) && !flat[OTHER].has(key)) push({ kind: 'MISSING_KEY', locale: OTHER, key });
+    if (bothHave(nsOf(key)) && !flat[OTHER].has(key))
+      push({ kind: 'MISSING_KEY', locale: OTHER, key });
   }
   for (const key of flat[OTHER].keys()) {
-    if (bothHave(nsOf(key)) && !flat[REFERENCE].has(key)) push({ kind: 'EXTRA_KEY', locale: OTHER, key });
+    if (bothHave(nsOf(key)) && !flat[REFERENCE].has(key))
+      push({ kind: 'EXTRA_KEY', locale: OTHER, key });
   }
 
   // Required keys.
@@ -169,7 +171,8 @@ export function checkCatalogs(
         continue;
       }
       const banned = findBannedPhrases(value, rules.bannedWording[locale]);
-      if (banned.length > 0) push({ kind: 'BANNED_WORDING', locale, key, detail: banned.join(', ') });
+      if (banned.length > 0)
+        push({ kind: 'BANNED_WORDING', locale, key, detail: banned.join(', ') });
       const term = NETWORK_TERM.exec(value);
       if (term !== null) push({ kind: 'NETWORK_TERM', locale, key, detail: term[0] });
     }

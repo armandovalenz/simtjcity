@@ -37,11 +37,14 @@ describe('SignInPage', () => {
 
   it('activates with Enter and with Space (1.4)', async () => {
     const user = userEvent.setup();
-    const screenUnderTest = renderScreen(<SignInPage storage={{ getItem: () => '/projects/prj-a' }} />, {
-      userSub: null,
-      path: '/sign-in',
-      responder,
-    });
+    const screenUnderTest = renderScreen(
+      <SignInPage storage={{ getItem: () => '/projects/prj-a' }} />,
+      {
+        userSub: null,
+        path: '/sign-in',
+        responder,
+      },
+    );
     const button = screen.getByRole('button', { name: 'Sign in with email' });
     button.focus();
     await user.keyboard('{Enter}');
@@ -88,7 +91,11 @@ describe('SignInPage', () => {
   });
 
   it('shows no failure text on a plain visit', () => {
-    renderScreen(<SignInPage storage={noStorage} />, { userSub: null, path: '/sign-in', responder });
+    renderScreen(<SignInPage storage={noStorage} />, {
+      userSub: null,
+      path: '/sign-in',
+      responder,
+    });
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
@@ -127,14 +134,17 @@ describe('CallbackPage', () => {
       'Sign-in was cancelled or failed. Try again.',
     ],
     [{ kind: 'accessDenied', correlationId: CORRELATION_ID }, "We couldn't sign you in."],
-  ])('shows the sign-in page with the outcome message and Correlation_Id (1.6, 1.7)', async (outcome, text) => {
-    const s = renderCallback(vi.fn(() => Promise.resolve(outcome)));
-    await waitFor(() => {
-      expect(screen.getByRole('alert').textContent).toContain(text);
-    });
-    expect(s.location()).toBe('/sign-in');
-    expect(screen.getByText(`Reference: ${CORRELATION_ID}`)).toBeTruthy();
-  });
+  ])(
+    'shows the sign-in page with the outcome message and Correlation_Id (1.6, 1.7)',
+    async (outcome, text) => {
+      const s = renderCallback(vi.fn(() => Promise.resolve(outcome)));
+      await waitFor(() => {
+        expect(screen.getByRole('alert').textContent).toContain(text);
+      });
+      expect(s.location()).toBe('/sign-in');
+      expect(screen.getByText(`Reference: ${CORRELATION_ID}`)).toBeTruthy();
+    },
+  );
 });
 
 describe('SignedOutPage', () => {

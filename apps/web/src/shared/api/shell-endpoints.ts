@@ -1,26 +1,10 @@
 // The 13 shell endpoints (design "Shell endpoints"). Every type is `ContractOf<…>` from
 // `@simtj/contracts`; no shape is declared locally.
-import {
-  AllowlistUserSchema,
-  ID_SCHEMAS,
-  ProjectSchema,
-  UuidSchema,
-  pageResponseSchema,
-  type ContractOf,
-} from '@simtj/contracts';
-import type { z } from 'zod';
+import { ID_SCHEMAS, UuidSchema, type ContractOf } from '@simtj/contracts';
 import { defineEndpoint } from './define-endpoint';
 
-// TODO(G-1): `ProjectPage` and `AllowlistUserPage` are not registered contracts on this branch
-// (contracts PR #7). Until that merges, the page schemas are composed from the contracts' own
-// `pageResponseSchema` and item schemas, and carried as `interimResponse`. When the contracts
-// register them, replace each `interimResponse` with `response: 'ProjectPage'` or
-// `response: 'AllowlistUserPage'` and delete the two aliases below.
-const InterimProjectPageSchema = pageResponseSchema(ProjectSchema);
-const InterimAllowlistUserPageSchema = pageResponseSchema(AllowlistUserSchema);
-type ProjectPage = z.output<typeof InterimProjectPageSchema>;
-type AllowlistUserPage = z.output<typeof InterimAllowlistUserPageSchema>;
-
+type ProjectPage = ContractOf<'ProjectPage'>;
+type AllowlistUserPage = ContractOf<'AllowlistUserPage'>;
 type Project = ContractOf<'Project'>;
 type ProjectDeletionRecord = ContractOf<'ProjectDeletionRecord'>;
 type AllowlistUser = ContractOf<'AllowlistUser'>;
@@ -33,8 +17,7 @@ export const projectsList = defineEndpoint<undefined, ProjectPage>({
   id: 'projects.list',
   method: 'GET',
   path: '/projects',
-  response: null,
-  interimResponse: InterimProjectPageSchema, // TODO(G-1): 'ProjectPage'
+  response: 'ProjectPage',
   success: [200],
   cache: true,
 });
@@ -114,8 +97,7 @@ export const usersList = defineEndpoint<undefined, AllowlistUserPage>({
   id: 'users.list',
   method: 'GET',
   path: '/admin/users',
-  response: null,
-  interimResponse: InterimAllowlistUserPageSchema, // TODO(G-1): 'AllowlistUserPage'
+  response: 'AllowlistUserPage',
   success: [200],
   cache: false,
 });

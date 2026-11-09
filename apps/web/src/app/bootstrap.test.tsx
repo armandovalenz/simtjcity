@@ -25,7 +25,10 @@ const NOT_CONFIGURED = 'SimTJ City is not configured for this environment.';
 
 const roots: Root[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) act(() => root.unmount());
+  for (const root of roots.splice(0))
+    act(() => {
+      root.unmount();
+    });
   cleanup();
   document.body.innerHTML = '';
   installSessionReader(null);
@@ -57,7 +60,10 @@ describe('bootstrap: invalid Runtime_Config (13.3)', () => {
     ['missing (network error)', () => Promise.reject(new TypeError('network'))],
     ['404', () => new Response('', { status: 404 })],
     ['non-JSON', () => new Response('<html>not json</html>', { status: 200 })],
-    ['invalid', () => jsonResponse(200, { ...TEST_RUNTIME_CONFIG, apiBaseUrl: 'http://insecure.invalid' })],
+    [
+      'invalid',
+      () => jsonResponse(200, { ...TEST_RUNTIME_CONFIG, apiBaseUrl: 'http://insecure.invalid' }),
+    ],
     ['unknown key', () => jsonResponse(200, { ...TEST_RUNTIME_CONFIG, extra: 1 })],
   ];
 
@@ -86,7 +92,7 @@ describe('bootstrap: valid Runtime_Config', () => {
     const container = mountPoint();
     let booted: Promise<void> | undefined;
     act(() => {
-      booted = boot(container, (() => pending) as typeof fetch);
+      booted = boot(container, () => pending);
     });
     expect(container.innerHTML).toBe('');
     await act(async () => {
@@ -111,24 +117,27 @@ describe('routes with a session that has no Role (17.15, 17.16)', () => {
     '/anything/else',
   ];
 
-  it.each(paths)('%s renders the No_Role_Page with sign-out and the language switcher', async (path) => {
-    const user = userEvent.setup();
-    const onSignOut = vi.fn();
-    const s = renderScreen(<AppRoutes fallbackMode="off" onSignOut={onSignOut} />, {
-      role: null,
-      path,
-      responder: createRouter({}),
-    });
-    expect(
-      await screen.findByText('Your account has no SimTJ City role. Ask your administrator.'),
-    ).toBeTruthy();
-    expect(screen.getByLabelText('Language')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: /account menu/i }));
-    await user.click(screen.getByRole('button', { name: 'Sign out' }));
-    expect(onSignOut).toHaveBeenCalledTimes(1);
-    // No project, study area, scenario, run or membership request was made (17.16).
-    expect(s.fake.calls).toHaveLength(0);
-  });
+  it.each(paths)(
+    '%s renders the No_Role_Page with sign-out and the language switcher',
+    async (path) => {
+      const user = userEvent.setup();
+      const onSignOut = vi.fn();
+      const s = renderScreen(<AppRoutes fallbackMode="off" onSignOut={onSignOut} />, {
+        role: null,
+        path,
+        responder: createRouter({}),
+      });
+      expect(
+        await screen.findByText('Your account has no SimTJ City role. Ask your administrator.'),
+      ).toBeTruthy();
+      expect(screen.getByLabelText('Language')).toBeTruthy();
+      await user.click(screen.getByRole('button', { name: /account menu/i }));
+      await user.click(screen.getByRole('button', { name: 'Sign out' }));
+      expect(onSignOut).toHaveBeenCalledTimes(1);
+      // No project, study area, scenario, run or membership request was made (17.16).
+      expect(s.fake.calls).toHaveLength(0);
+    },
+  );
 });
 
 describe('routes: unknown path', () => {

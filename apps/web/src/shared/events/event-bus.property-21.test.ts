@@ -6,7 +6,15 @@ import { BUS_GUARDS, type BusEventName, type BusStateName } from './event-map';
 
 const lon = fc.double({ min: -180, max: 180, noNaN: true });
 const lat = fc.double({ min: -90, max: 90, noNaN: true });
-const secretKey = fc.constantFrom('token', 'accessToken', 'url', 'clientId', 's3Key', 'email', 'extra');
+const secretKey = fc.constantFrom(
+  'token',
+  'accessToken',
+  'url',
+  'clientId',
+  's3Key',
+  'email',
+  'extra',
+);
 
 const telemetry = fc.record({
   runId: fc.constant('run-demo'),

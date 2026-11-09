@@ -29,7 +29,7 @@ export function ErrorMessage({
       {presented.unplacedFieldErrors.length > 0 ? (
         <ul>
           {presented.unplacedFieldErrors.map((fe, i) => (
-            <li key={`${fe.path}:${i}`}>{t(fe.messageKey)}</li>
+            <li key={`${fe.path}:${String(i)}`}>{t(fe.messageKey)}</li>
           ))}
         </ul>
       ) : null}
@@ -58,7 +58,7 @@ export function FieldErrorText({ error, path, id }: FieldErrorTextProps): ReactE
   return (
     <span id={id}>
       {presented.placedFieldErrors.map((fe, i) => (
-        <span key={`${fe.path}:${i}`}>{t(fe.messageKey)}</span>
+        <span key={`${fe.path}:${String(i)}`}>{t(fe.messageKey)}</span>
       ))}
     </span>
   );

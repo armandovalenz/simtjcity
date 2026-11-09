@@ -15,8 +15,7 @@ export interface ClientError {
 }
 
 export type ApiResult<T> =
-  | { ok: true; status: number; data: T; correlationId: string }
-  | { ok: false; error: ClientError };
+  { ok: true; status: number; data: T; correlationId: string } | { ok: false; error: ClientError };
 
 export interface SendArgs<Req> {
   params?: Record<string, string>;

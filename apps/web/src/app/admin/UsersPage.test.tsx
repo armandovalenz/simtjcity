@@ -61,7 +61,11 @@ const twoUsers = {
     ]),
 };
 
-async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>, email: string, role: string) {
+async function fillAndSubmit(
+  user: ReturnType<typeof userEvent.setup>,
+  email: string,
+  role: string,
+) {
   await screen.findByRole('heading', { name: 'Add user' });
   if (email !== '') await user.type(screen.getByLabelText('Email'), email);
   if (role !== '') await user.selectOptions(screen.getByLabelText('Role'), role);
@@ -96,7 +100,9 @@ describe('UsersPage list', () => {
 
   it('shows the SES sandbox note only while emailSandbox is true (19.24)', async () => {
     usersScreen(twoUsers, { config: { emailSandbox: true } });
-    expect(await screen.findByText(/Test mode: a new user also needs their email verified/)).toBeTruthy();
+    expect(
+      await screen.findByText(/Test mode: a new user also needs their email verified/),
+    ).toBeTruthy();
     cleanup();
     usersScreen(twoUsers, { config: { emailSandbox: false } });
     await screen.findByText(AMY);
@@ -146,7 +152,7 @@ describe('UsersPage add user', () => {
     });
     await fillAndSubmit(user, TYPED, 'simtj-scenario-runner');
     await screen.findByText(TYPED, { selector: 'td' });
-    expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('');
+    expect(screen.getByLabelText<HTMLInputElement>('Email').value).toBe('');
     expect(announce).toHaveBeenCalledWith('User added.');
     expect(s.requests('GET', '/admin/users').length).toBeGreaterThanOrEqual(2);
   });
@@ -173,7 +179,10 @@ describe('UsersPage add user', () => {
 
   it('keeps emails in component state only (19.22)', async () => {
     const user = userEvent.setup();
-    const s = usersScreen({ ...twoUsers, 'POST /admin/users': () => errorResponse('INTERNAL_ERROR') });
+    const s = usersScreen({
+      ...twoUsers,
+      'POST /admin/users': () => errorResponse('INTERNAL_ERROR'),
+    });
     await fillAndSubmit(user, TYPED, 'simtj-player');
     await screen.findAllByRole('alert');
     const leaked = JSON.stringify({
@@ -194,20 +203,26 @@ describe('UsersPage row actions', () => {
     const s = usersScreen({
       ...twoUsers,
       'PUT /admin/users/:userSub/role': ({ params, body }) =>
-        jsonResponse(200, userFixture(params['userSub'] ?? '', AMY, {
-          role: (body as { role: 'simtj-scenario-admin' }).role,
-        })),
+        jsonResponse(
+          200,
+          userFixture(params['userSub'] ?? '', AMY, {
+            role: (body as { role: 'simtj-scenario-admin' }).role,
+          }),
+        ),
     });
     await screen.findByText(AMY);
-    await user.selectOptions(screen.getByLabelText(`Change role for ${AMY}`), 'simtj-scenario-admin');
+    await user.selectOptions(
+      screen.getByLabelText(`Change role for ${AMY}`),
+      'simtj-scenario-admin',
+    );
     await waitFor(() => {
       expect(announce).toHaveBeenCalledWith(
         "Role changed. It takes effect at the user's next sign-in or within 1 hour.",
       );
     });
-    expect(
-      (screen.getByLabelText(`Change role for ${AMY}`) as HTMLSelectElement).value,
-    ).toBe('simtj-scenario-admin');
+    expect(screen.getByLabelText<HTMLSelectElement>(`Change role for ${AMY}`).value).toBe(
+      'simtj-scenario-admin',
+    );
     expect(s.requests('PUT', `/admin/users/${USER_B}/role`)).toHaveLength(1);
   });
 
@@ -240,7 +255,9 @@ describe('UsersPage row actions', () => {
     });
     await screen.findByText(BOB);
     await user.click(screen.getByRole('button', { name: `Enable ${BOB}` }));
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Enable' }));
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Enable' }),
+    );
     await waitFor(() => {
       expect(within(rowOf(BOB)).getByText('Enabled')).toBeTruthy();
     });
@@ -252,7 +269,9 @@ describe('UsersPage row actions', () => {
     const s = usersScreen(twoUsers);
     await screen.findByText(AMY);
     await user.click(screen.getByRole('button', { name: `Disable ${AMY}` }));
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }),
+    );
     expect(s.requests('POST', '/admin/users')).toHaveLength(0);
   });
 
@@ -264,7 +283,9 @@ describe('UsersPage row actions', () => {
     });
     await screen.findByText(AMY);
     await user.click(screen.getByRole('button', { name: `Disable ${AMY}` }));
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Disable' }));
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Disable' }),
+    );
     await screen.findByText(
       "You can't remove the last enabled Admin. Add or enable another Admin first.",
     );
@@ -279,9 +300,12 @@ describe('UsersPage row actions', () => {
       'PUT /admin/users/:userSub/role': () => errorResponse('LAST_ADMIN'),
     });
     await screen.findByText(AMY);
-    await user.selectOptions(screen.getByLabelText(`Change role for ${AMY}`), 'simtj-scenario-admin');
+    await user.selectOptions(
+      screen.getByLabelText(`Change role for ${AMY}`),
+      'simtj-scenario-admin',
+    );
     await screen.findByRole('alert');
-    expect((screen.getByLabelText(`Change role for ${AMY}`) as HTMLSelectElement).value).toBe(
+    expect(screen.getByLabelText<HTMLSelectElement>(`Change role for ${AMY}`).value).toBe(
       'simtj-player',
     );
     expect(announce).not.toHaveBeenCalled();

@@ -24,7 +24,8 @@ describe('Property 38: Delete confirmation requires the exact project name', () 
   it('rejects case changes, surrounding whitespace and a different Unicode normalization form', () => {
     fc.assert(
       fc.property(fc.string({ minLength: 1 }), (name) => {
-        if (name.toUpperCase() !== name) expect(confirmEnabled(name.toUpperCase(), name)).toBe(false);
+        if (name.toUpperCase() !== name)
+          expect(confirmEnabled(name.toUpperCase(), name)).toBe(false);
         expect(confirmEnabled(` ${name}`, name)).toBe(false);
         expect(confirmEnabled(`${name} `, name)).toBe(false);
         expect(confirmEnabled(name.slice(0, -1), name)).toBe(false);

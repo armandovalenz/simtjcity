@@ -4,7 +4,7 @@ import type { EndpointDef } from './define-endpoint';
 import { createFakeFetch, createTestApi, jsonResponse } from './testing';
 import { SHELL_ENDPOINTS } from './shell-endpoints';
 
-const endpoints = Object.values(SHELL_ENDPOINTS);
+const endpoints: Array<EndpointDef<unknown, unknown>> = Object.values(SHELL_ENDPOINTS);
 
 describe('Feature: web-shell-auth', () => {
   // Feature: web-shell-auth, Property 12: No API request leaves the browser without a Current_Role
@@ -17,7 +17,7 @@ describe('Feature: web-shell-auth', () => {
         async (endpoint, params, correlationId) => {
           const { fetchFn, calls } = createFakeFetch(() => jsonResponse(200, {}));
           const { client, endSessionCalls } = createTestApi({ fetchFn, role: null });
-          const result = await client.send(endpoint as EndpointDef<unknown, unknown>, {
+          const result = await client.send(endpoint, {
             params,
             ...(correlationId === undefined ? {} : { correlationId }),
           });

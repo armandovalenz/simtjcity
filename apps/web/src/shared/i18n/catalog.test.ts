@@ -31,7 +31,11 @@ describe('shipped Message_Catalog files', () => {
 });
 
 describe('checkCatalogs', () => {
-  const rules = { ...SHIPPED_CATALOG_RULES, requiredKeys: [], requiredValues: { 'en-US': {}, 'es-MX': {} } };
+  const rules = {
+    ...SHIPPED_CATALOG_RULES,
+    requiredKeys: [],
+    requiredValues: { 'en-US': {}, 'es-MX': {} },
+  };
   const base = { a: { x: 'One {n}' } };
 
   it('reports a missing key with its kind, locale and key', () => {
@@ -53,7 +57,10 @@ describe('checkCatalogs', () => {
 
   it('reports "edge" and "junction" as whole words only', () => {
     const defects = checkCatalogs(
-      { 'en-US': { a: { x: 'The edge', y: 'knowledge' } }, 'es-MX': { a: { x: 'Un junction', y: 'borde' } } },
+      {
+        'en-US': { a: { x: 'The edge', y: 'knowledge' } },
+        'es-MX': { a: { x: 'Un junction', y: 'borde' } },
+      },
       { ...rules, namespaces: ['a'] },
     );
     expect(defects.map((d) => `${d.kind}:${d.locale}:${d.key}`).sort()).toEqual([
@@ -63,6 +70,11 @@ describe('checkCatalogs', () => {
   });
 
   it('accepts a minimal valid pair', () => {
-    expect(checkCatalogs({ 'en-US': base, 'es-MX': { a: { x: 'Uno {n}' } } }, { ...rules, namespaces: ['a'] })).toEqual([]);
+    expect(
+      checkCatalogs(
+        { 'en-US': base, 'es-MX': { a: { x: 'Uno {n}' } } },
+        { ...rules, namespaces: ['a'] },
+      ),
+    ).toEqual([]);
   });
 });

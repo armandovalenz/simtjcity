@@ -10,7 +10,6 @@ import type { SessionClaims, SessionWriter } from '../../shared/session/session-
 import { sanitizeReturnTarget } from '../guard/return-target';
 import { buildAuthorizeUrl, buildLogoutUrl } from './authorize-url';
 import { classifyCallback, type PendingSignIn } from './callback';
-import { deriveCurrentRole } from './current-role';
 import { createPkcePair, createState } from './pkce';
 import {
   createRefreshScheduler,
@@ -105,7 +104,8 @@ function isPending(value: unknown): value is PendingSignIn {
 function readTokenResponse(body: unknown, previousRefresh: string | null): TokenSet | null {
   if (typeof body !== 'object' || body === null) return null;
   const b = body as Record<string, unknown>;
-  const refreshToken = typeof b['refresh_token'] === 'string' ? b['refresh_token'] : previousRefresh;
+  const refreshToken =
+    typeof b['refresh_token'] === 'string' ? b['refresh_token'] : previousRefresh;
   if (
     typeof b['id_token'] !== 'string' ||
     typeof b['access_token'] !== 'string' ||
@@ -254,7 +254,13 @@ export function createAuthModule(deps: AuthDeps): AuthModule {
     try {
       if (signal.aborted) return;
       const aborted = new Promise<never>((_resolve, reject) => {
-        signal.addEventListener('abort', () => reject(new Error('REVOKE_TIMEOUT')), { once: true });
+        signal.addEventListener(
+          'abort',
+          () => {
+            reject(new Error('REVOKE_TIMEOUT'));
+          },
+          { once: true },
+        );
       });
       await Promise.race([
         deps.fetchFn(new URL('/oauth2/revoke', deps.config.cognitoDomain), {

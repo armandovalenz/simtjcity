@@ -47,7 +47,7 @@ export function createEventBus(logger: ClientLogger): BusAdmin {
 
   function write<K extends BusStateName>(name: K, value: BusState[K]): boolean {
     if (!BUS_GUARDS[name](value)) return drop(name);
-    state = { ...state, [name]: value } as BusState;
+    state = { ...state, [name]: value };
     for (const fn of [...(stateListeners.get(name) ?? [])]) call(name, fn, value);
     return true;
   }

@@ -49,7 +49,7 @@ export function makeTokens(o: TokenFixtureOptions): {
       exp,
       sub,
       email: 'person@example.invalid',
-      'cognito:groups': o.groups === undefined ? ['simtj-player'] : o.groups,
+      'cognito:groups': 'groups' in o ? o.groups : ['simtj-player'],
       jti: `id${suffix}`,
     }),
     accessToken: makeJwt({

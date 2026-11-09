@@ -31,14 +31,19 @@ function record(status: Record_['status']): Record_ {
       ...base,
       finishedAt: '2026-01-01T00:01:00.000Z',
       failure: { code: 'PROJECT_DELETION_FAILED', retryable: true },
-    } as Record_;
+    };
   }
-  if (status === 'DELETED') return { ...base, finishedAt: '2026-01-01T00:01:00.000Z' } as Record_;
+  if (status === 'DELETED') return { ...base, finishedAt: '2026-01-01T00:01:00.000Z' };
   return base;
 }
 
 const clientError: ClientError = {
-  envelope: { code: 'SERVICE_UNAVAILABLE', message: 'x', correlationId: CORRELATION_ID, retryable: true },
+  envelope: {
+    code: 'SERVICE_UNAVAILABLE',
+    message: 'x',
+    correlationId: CORRELATION_ID,
+    retryable: true,
+  },
   status: 503,
   source: 'server',
 };

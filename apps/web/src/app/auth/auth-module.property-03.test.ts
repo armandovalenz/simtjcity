@@ -7,7 +7,8 @@ import { createTestAuthEnv, jsonResponse, makeTokens, tokenEndpointBody } from '
 
 const NOW = 1_800_000_000;
 
-type Op = 'signIn' | 'callbackOk' | 'callbackError' | 'callbackMismatch' | 'refresh' | 'hook' | 'signOut';
+type Op =
+  'signIn' | 'callbackOk' | 'callbackError' | 'callbackMismatch' | 'refresh' | 'hook' | 'signOut';
 const OPS: readonly Op[] = [
   'signIn',
   'callbackOk',
@@ -29,7 +30,11 @@ describe('Property 3: Tokens never leave memory, the pending item never outlives
           const issued: string[] = [];
           const issue = (ttl = 3600) => {
             generation += 1;
-            const tokens = makeTokens({ nowSeconds: NOW, ttl, suffix: `-${salt}-${generation}` });
+            const tokens = makeTokens({
+              nowSeconds: NOW,
+              ttl,
+              suffix: `-${salt}-${String(generation)}`,
+            });
             issued.push(tokens.idToken, tokens.accessToken, tokens.refreshToken);
             return tokens;
           };

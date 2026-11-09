@@ -7,9 +7,9 @@ import { ProjectContextProvider } from '../guard/project-context';
 
 export function ProjectScope(props: { readonly children?: ReactNode }): ReactElement {
   const { projectId = '' } = useParams();
-  const { session } = useAppServices();
+  const { session, bus } = useAppServices();
   return (
-    <ProjectContextProvider projectId={projectId} session={session}>
+    <ProjectContextProvider projectId={projectId} session={session} bus={bus}>
       {props.children}
     </ProjectContextProvider>
   );

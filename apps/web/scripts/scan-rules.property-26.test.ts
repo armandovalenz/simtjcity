@@ -5,27 +5,65 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { ALL_RULES, scanText, type BundleRule } from './scan-rules.mjs';
 
-const TEXT_RULES = ALL_RULES.filter((r) => r !== 'CONFIG_FILE');
+const TEXT_RULES: readonly BundleRule[] = ALL_RULES.filter((r) => r !== 'CONFIG_FILE');
 
 // Minified-code-like tokens that match no rule.
 const CLEAN_TOKENS = [
-  'var', 'function', 'return', 'a', 'b', 'c1', '=>', '(', ')', '{', '}', ';', ',', 'e.t', '0', '42',
-  '!0', '"x"', "'ab'", 'null', 'void 0', 'Object.keys', 'new Map', 'u-v', 'k_1', '[0]', '`t`',
+  'var',
+  'function',
+  'return',
+  'a',
+  'b',
+  'c1',
+  '=>',
+  '(',
+  ')',
+  '{',
+  '}',
+  ';',
+  ',',
+  'e.t',
+  '0',
+  '42',
+  '!0',
+  '"x"',
+  "'ab'",
+  'null',
+  'void 0',
+  'Object.keys',
+  'new Map',
+  'u-v',
+  'k_1',
+  '[0]',
+  '`t`',
 ];
 const clean = fc.constantFrom(...CLEAN_TOKENS);
 
 const alnum = (chars: string, min: number, max: number): fc.Arbitrary<string> =>
-  fc.array(fc.constantFrom(...chars), { minLength: min, maxLength: max }).map((a) => a.join(''));
+  fc
+    .array(fc.constantFrom(...Array.from(chars)), { minLength: min, maxLength: max })
+    .map((a) => a.join(''));
 const LOWER = 'abcdefghijklmnopqrstuvwxyz';
 const DIGITS = '0123456789';
 const MIXED = `${LOWER}${LOWER.toUpperCase()}${DIGITS}`;
 const label = alnum(`${LOWER}${DIGITS}`, 3, 10);
 // `zz` is not an AWS region prefix, so a host name never trips the AWS_REGION rule as well.
-const fakeRegion = fc.tuple(alnum(LOWER, 2, 2).map(() => 'zz'), alnum(LOWER, 3, 6), fc.integer({ min: 1, max: 9 }))
+const fakeRegion = fc
+  .tuple(
+    alnum(LOWER, 2, 2).map(() => 'zz'),
+    alnum(LOWER, 3, 6),
+    fc.integer({ min: 1, max: 9 }),
+  )
   .map(([p, m, n]) => `${p}-${m}-${String(n)}`);
 
 const LITERALS: Record<Exclude<BundleRule, 'CONFIG_FILE'>, fc.Arbitrary<string>> = {
-  COGNITO_POOL_ID: fc.tuple(alnum(LOWER, 2, 2), alnum(LOWER, 3, 6), fc.integer({ min: 1, max: 9 }), alnum(MIXED, 9, 9))
+  COGNITO_POOL_ID: fc
+    .tuple(
+      alnum(LOWER, 2, 2),
+      alnum(LOWER, 3, 6),
+      fc.integer({ min: 1, max: 9 }),
+      alnum(MIXED, 9, 9),
+    )
     .map(([p, m, n, id]) => `${p}-${m}-${String(n)}_${id}`),
   COGNITO_CLIENT_ID: alnum(`${LOWER}${DIGITS}`, 26, 26).map((id) => `"${id}"`),
   COGNITO_DOMAIN: fc.tuple(label, fakeRegion).map(([d, r]) => `${d}.auth.${r}.amazoncognito.com`),
@@ -33,12 +71,24 @@ const LITERALS: Record<Exclude<BundleRule, 'CONFIG_FILE'>, fc.Arbitrary<string>>
   IOT_ENDPOINT: fc.tuple(label, fakeRegion).map(([d, r]) => `${d}-ats.iot.${r}.amazonaws.com`),
   TILE_KEY: alnum(MIXED, 16, 30).map((k) => `api.maptiler.com/maps/s/style.json?key=${k}`),
   AWS_ACCOUNT_ID: alnum(DIGITS, 12, 12).map((d) => `"${d}"`),
-  AWS_REGION: fc.tuple(
-    fc.constantFrom('us', 'eu', 'ap', 'sa', 'ca', 'me', 'af', 'il', 'mx'),
-    fc.constantFrom('east', 'west', 'north', 'south', 'central', 'northeast', 'southeast', 'northwest'),
-    fc.integer({ min: 1, max: 9 }),
-  ).map(([p, d, n]) => `${p}-${d}-${String(n)}`),
-  AWS_ACCESS_KEY: fc.tuple(fc.constantFrom('AKIA', 'ASIA'), alnum(`${LOWER.toUpperCase()}${DIGITS}`, 16, 16))
+  AWS_REGION: fc
+    .tuple(
+      fc.constantFrom('us', 'eu', 'ap', 'sa', 'ca', 'me', 'af', 'il', 'mx'),
+      fc.constantFrom(
+        'east',
+        'west',
+        'north',
+        'south',
+        'central',
+        'northeast',
+        'southeast',
+        'northwest',
+      ),
+      fc.integer({ min: 1, max: 9 }),
+    )
+    .map(([p, d, n]) => `${p}-${d}-${String(n)}`),
+  AWS_ACCESS_KEY: fc
+    .tuple(fc.constantFrom('AKIA', 'ASIA'), alnum(`${LOWER.toUpperCase()}${DIGITS}`, 16, 16))
     .map(([p, k]) => `${p}${k}`),
   CLIENT_SECRET: fc.constant(['client', 'secret'].join('_')),
   SESSION_HOOK: fc.constantFrom('__simtjSessionHook', 'installSessionHook'),
@@ -64,13 +114,18 @@ const pieces: fc.Arbitrary<Piece[]> = fc.array(
       weight: 1,
       arbitrary: fc
         .constantFrom(...TEXT_RULES)
-        .chain((rule) => LITERALS[rule as keyof typeof LITERALS].map((text): Piece => ({ text, rule }))),
+        .chain((rule) =>
+          LITERALS[rule as keyof typeof LITERALS].map((text): Piece => ({ text, rule })),
+        ),
     },
   ),
   { maxLength: 40 },
 );
 
-function assemble(list: readonly Piece[]): { text: string; expected: { rule: BundleRule; offset: number }[] } {
+function assemble(list: readonly Piece[]): {
+  text: string;
+  expected: { rule: BundleRule; offset: number }[];
+} {
   let text = '';
   const expected: { rule: BundleRule; offset: number }[] = [];
   for (const piece of list) {

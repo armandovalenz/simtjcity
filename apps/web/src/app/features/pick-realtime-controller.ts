@@ -7,7 +7,9 @@ export interface RealtimeControllerModule {
   readonly createRealtimeController?: unknown;
 }
 
-export function pickRealtimeController(module: RealtimeControllerModule): RealtimeControllerFactory {
+export function pickRealtimeController(
+  module: RealtimeControllerModule,
+): RealtimeControllerFactory {
   const factory = module.createRealtimeController;
   if (typeof factory !== 'function') {
     throw new Error('createRealtimeController is not exported by the realtime module');

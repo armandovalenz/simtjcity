@@ -21,5 +21,7 @@ export function LiveRegion(): ReactElement {
       registerLiveRegion(null);
     };
   }, []);
-  return <div ref={ref} role="status" aria-live="polite" aria-atomic="true" style={VISUALLY_HIDDEN} />;
+  return (
+    <div ref={ref} role="status" aria-live="polite" aria-atomic="true" style={VISUALLY_HIDDEN} />
+  );
 }

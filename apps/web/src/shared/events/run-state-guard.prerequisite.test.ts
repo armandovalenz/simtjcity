@@ -10,7 +10,7 @@ const modules = import.meta.glob<Record<string, unknown>>('./run-state-snapshot.
 const snapshotModule = modules['./run-state-snapshot.ts'];
 
 // TODO(X-13): set this to a valid snapshot of the `realtime-mqtt` Data Models when the file lands.
-const VALID_SNAPSHOT: Record<string, unknown> | null = null;
+const VALID_SNAPSHOT = null as Record<string, unknown> | null;
 
 describe('realtime.runState guard prerequisite', () => {
   it('run-state-snapshot.ts exports RunStateSnapshotSchema (gap X-13)', () => {
@@ -23,14 +23,23 @@ describe('realtime.runState guard prerequisite', () => {
   it.skipIf(snapshotModule === undefined)('the guard accepts null and a valid snapshot', () => {
     const guard = BUS_GUARDS['realtime.runState'];
     expect(guard(null)).toBe(true);
-    expect(VALID_SNAPSHOT, 'Fill VALID_SNAPSHOT from the realtime-mqtt Data Models (X-13).').not.toBeNull();
+    expect(
+      VALID_SNAPSHOT,
+      'Fill VALID_SNAPSHOT from the realtime-mqtt Data Models (X-13).',
+    ).not.toBeNull();
     expect(guard(VALID_SNAPSHOT)).toBe(true);
   });
 
-  it.skipIf(snapshotModule === undefined)('the guard rejects a snapshot with an added secret key', () => {
-    expect(VALID_SNAPSHOT, 'Fill VALID_SNAPSHOT from the realtime-mqtt Data Models (X-13).').not.toBeNull();
-    for (const key of ['token', 'url', 'clientId', 's3Key', 'email']) {
-      expect(BUS_GUARDS['realtime.runState']({ ...VALID_SNAPSHOT, [key]: 'x' })).toBe(false);
-    }
-  });
+  it.skipIf(snapshotModule === undefined)(
+    'the guard rejects a snapshot with an added secret key',
+    () => {
+      expect(
+        VALID_SNAPSHOT,
+        'Fill VALID_SNAPSHOT from the realtime-mqtt Data Models (X-13).',
+      ).not.toBeNull();
+      for (const key of ['token', 'url', 'clientId', 's3Key', 'email']) {
+        expect(BUS_GUARDS['realtime.runState']({ ...VALID_SNAPSHOT, [key]: 'x' })).toBe(false);
+      }
+    },
+  );
 });

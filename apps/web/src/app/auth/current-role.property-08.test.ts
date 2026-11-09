@@ -5,12 +5,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { createAuthModule } from './auth-module';
 import { deriveCurrentRole } from './current-role';
-import {
-  createTestAuthEnv,
-  jsonResponse,
-  makeTokens,
-  tokenEndpointBody,
-} from './testing';
+import { createTestAuthEnv, jsonResponse, makeTokens, tokenEndpointBody } from './testing';
 
 const NOW = 1_800_000_000;
 const groupsArb = fc.oneof(

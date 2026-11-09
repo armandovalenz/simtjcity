@@ -26,8 +26,7 @@ export const BANNED_WORDING: Readonly<Record<Locale, readonly string[]>> = Objec
   ]),
 });
 
-const isLetter = (ch: string | undefined): boolean =>
-  ch !== undefined && /^\p{L}$/u.test(ch);
+const isLetter = (ch: string | undefined): boolean => ch !== undefined && /^\p{L}$/u.test(ch);
 
 /**
  * Returns the phrases that occur in `text`, case-insensitively, as whole phrases (a phrase inside

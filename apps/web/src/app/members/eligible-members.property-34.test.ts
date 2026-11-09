@@ -24,7 +24,9 @@ describe('Property 34: the "Add member" list holds exactly the enabled non-membe
         fc.array(fc.nat({ max: 40 }), { maxLength: 15 }),
         (users, memberIdx) => {
           const memberSubs = new Set(
-            memberIdx.map((i) => users[i % Math.max(users.length, 1)]?.userSub).filter((s): s is string => s !== undefined),
+            memberIdx
+              .map((i) => users[i % Math.max(users.length, 1)]?.userSub)
+              .filter((s): s is string => s !== undefined),
           );
           const result = eligibleMembers(users, memberSubs);
           const expectedSubs = new Set(

@@ -43,13 +43,17 @@ describe('Property 7: Concurrent callers share one refresh', () => {
               tokenRequests += 1;
               for (let i = 0; i < delayTurns; i += 1) await Promise.resolve();
               return succeeds
-                ? jsonResponse(200, tokenEndpointBody({ idToken: second.idToken, accessToken: second.accessToken }))
+                ? jsonResponse(
+                    200,
+                    tokenEndpointBody({ idToken: second.idToken, accessToken: second.accessToken }),
+                  )
                 : jsonResponse(400, { error: 'invalid_grant' });
             },
           });
           const auth = createAuthModule(env.deps);
-          expect(auth.establishSession(first, { clientId: 'publicclient123', origin: 'managedLogin' }))
-            .toEqual({ ok: true });
+          expect(
+            auth.establishSession(first, { clientId: 'publicclient123', origin: 'managedLogin' }),
+          ).toEqual({ ok: true });
           env.clock.ms = (NOW + 3300) * 1000; // exp - 300 = NOW + 3300: due
 
           const settled = await Promise.allSettled(

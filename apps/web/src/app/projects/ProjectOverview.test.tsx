@@ -162,7 +162,9 @@ describe('Delete_Project_Dialog', () => {
     });
     expect(s.requests('DELETE', `/projects/${ID}`)).toHaveLength(1);
     expect(within(dialog).getByText('Deleting project…')).toBeTruthy();
-    expect((within(dialog).getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Cancel' }).disabled).toBe(
+      true,
+    );
     expect(s.requests('GET', `/projects/${ID}/deletion`)).toHaveLength(0);
 
     await act(async () => {
@@ -215,7 +217,9 @@ describe('Delete_Project_Dialog', () => {
     const retry = within(dialog).getAllByRole('button', { name: 'Try again' });
     expect(retry).toHaveLength(1);
     // Cancel is enabled again.
-    expect((within(dialog).getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Cancel' }).disabled).toBe(
+      false,
+    );
     fireEvent.click(retry[0] as HTMLElement);
     await waitFor(() => {
       expect(s.requests('DELETE', `/projects/${ID}`)).toHaveLength(2);

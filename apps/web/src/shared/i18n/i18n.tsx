@@ -10,19 +10,14 @@ import {
 } from 'react';
 import enUS from './en-US.json';
 import esMX from './es-MX.json';
-import {
-  LOCALE_STORAGE_KEY,
-  selectInitialLocale,
-  type Catalog,
-  type Locale,
-} from './locale';
+import { LOCALE_STORAGE_KEY, selectInitialLocale, type Catalog, type Locale } from './locale';
 
 type ShippedCatalog = typeof enUS;
 
 /** `<namespace>.<key>` derived from `en-US.json`: an unknown key fails `pnpm typecheck`. */
 export type MessageKey = {
-  [N in keyof ShippedCatalog & string]: `${N}.${keyof ShippedCatalog[N] & string}`;
-}[keyof ShippedCatalog & string];
+  [N in keyof ShippedCatalog]: `${N}.${Extract<keyof ShippedCatalog[N], string>}`;
+}[keyof ShippedCatalog];
 
 declare const translatedBrand: unique symbol;
 /** A string that came from the Message_Catalog. `announce()` accepts only this type. */

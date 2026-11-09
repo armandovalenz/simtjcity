@@ -71,8 +71,8 @@ export const SimulatedClaimsSchema = z
 // `./run-state-snapshot` when `realtime-agent` supplies that file. Until then only `null` is
 // delivered, so no unvalidated payload crosses the bus (4.7).
 const RunStateGuardSchema = z.null();
-/** `{ runId, displayedState, connection }` once X-13 merges; `null` only until then. */
-export type RunStateSnapshot = never;
+/** `{ runId, displayedState, connection } | null` once X-13 merges; `null` only until then. */
+export type RunStateSnapshot = z.output<typeof RunStateGuardSchema>;
 
 export interface BusEvents {
   'realtime.telemetrySample': TelemetrySampleEvent;
@@ -85,7 +85,7 @@ export interface BusState {
   'editor.runGate': RunGate | null;
   'labels.dataMode': DataModeClaims;
   'labels.simulated': readonly FeatureName[];
-  'realtime.runState': RunStateSnapshot | null;
+  'realtime.runState': RunStateSnapshot;
 }
 
 export type BusEventName = keyof BusEvents;

@@ -8,5 +8,15 @@
     "types": ["vite/client"],
     "noEmit": true
   },
-  "include": ["src", "test", "scripts", "vite.config.ts", "vitest.config.ts", "vitest.browser.config.ts"]
+  "include": [
+    "src",
+    "test",
+    "scripts",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "vitest.browser.config.ts",
+    "vitest.setup.web.ts",
+    "vitest.setup.browser.ts",
+    "browser-shims"
+  ]
 }

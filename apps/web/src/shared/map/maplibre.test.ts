@@ -5,11 +5,9 @@ const calls: string[] = [];
 const setWorkerUrl = vi.fn((url: string) => {
   calls.push(`setWorkerUrl:${url}`);
 });
-class FakeMap {
-  constructor() {
-    calls.push('Map');
-  }
-}
+const FakeMap = vi.fn(function FakeMap() {
+  calls.push('Map');
+});
 
 vi.mock('maplibre-gl', () => ({ Map: FakeMap, setWorkerUrl }));
 vi.mock('maplibre-gl/dist/maplibre-gl.css', () => ({}));

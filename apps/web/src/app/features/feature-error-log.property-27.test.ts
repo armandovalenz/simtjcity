@@ -2,7 +2,14 @@
 // Validates: Requirements 1.16, 12.4, 14.2, 14.3, 14.4, 18.15, 19.22
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { JWT_PATTERN, EMAIL_PATTERN, MAX_TEXT_LENGTH, REDACT_KEYS, REDACTED, sanitizeEntry } from '../../shared/logging/sanitize';
+import {
+  JWT_PATTERN,
+  EMAIL_PATTERN,
+  MAX_TEXT_LENGTH,
+  REDACT_KEYS,
+  REDACTED,
+  sanitizeEntry,
+} from '../../shared/logging/sanitize';
 import type { LogEntry } from '../../shared/logging/types';
 import { buildFeatureErrorLog } from './feature-error-log';
 import type { FeatureName } from './retryable-lazy';
@@ -10,9 +17,11 @@ import type { FeatureName } from './retryable-lazy';
 const REDACT_KEY_LIST = [...REDACT_KEYS];
 
 const randomCase = (key: string): fc.Arbitrary<string> =>
-  fc
-    .array(fc.boolean(), { minLength: key.length, maxLength: key.length })
-    .map((flags) => [...key].map((c, i) => (flags[i] === true ? c.toUpperCase() : c)).join(''));
+  fc.array(fc.boolean(), { minLength: key.length, maxLength: key.length }).map((flags) =>
+    Array.from(key)
+      .map((c, i) => (flags[i] === true ? c.toUpperCase() : c))
+      .join(''),
+  );
 
 const jwtLike = fc
   .tuple(...[0, 1, 2].map(() => fc.stringMatching(/^[A-Za-z0-9_-]{4,20}$/)))
@@ -48,9 +57,16 @@ const value: fc.Arbitrary<unknown> = fc.letrec((tie) => ({
   ),
 })).node;
 
-function walk(v: unknown, visit: (key: string | null, v: unknown) => void, key: string | null = null): void {
+function walk(
+  v: unknown,
+  visit: (key: string | null, v: unknown) => void,
+  key: string | null = null,
+): void {
   visit(key, v);
-  if (Array.isArray(v)) v.forEach((x) => walk(x, visit, null));
+  if (Array.isArray(v))
+    v.forEach((x) => {
+      walk(x, visit, null);
+    });
   else if (typeof v === 'object' && v !== null) {
     for (const [k, x] of Object.entries(v)) walk(x, visit, k);
   }
@@ -61,7 +77,9 @@ describe('Property 27: log entries carry no secret, token, email or long text', 
     fc.assert(
       fc.property(
         fc.dictionary(fc.string({ maxLength: 8 }), value, { maxKeys: 4 }),
-        fc.array(fc.tuple(fc.constantFrom(...REDACT_KEY_LIST).chain(randomCase), value), { maxLength: 3 }),
+        fc.array(fc.tuple(fc.constantFrom(...REDACT_KEY_LIST).chain(randomCase), value), {
+          maxLength: 3,
+        }),
         (fields, redactables) => {
           const extra: Record<string, unknown> = {};
           for (const [k, v] of redactables) extra[k] = v;
@@ -99,7 +117,11 @@ describe('Property 27: log entries carry no secret, token, email or long text', 
     fc.assert(
       fc.property(
         fc.constantFrom<FeatureName>('editor', 'playback', 'realtime', 'comparison'),
-        fc.oneof(errorWithPaths, fc.string(), fc.constant(new TypeError('Failed to fetch dynamically imported module'))),
+        fc.oneof(
+          errorWithPaths,
+          fc.string(),
+          fc.constant(new TypeError('Failed to fetch dynamically imported module')),
+        ),
         fc.uuid(),
         (feature, error, correlationId) => {
           const log = buildFeatureErrorLog(feature, error, correlationId);

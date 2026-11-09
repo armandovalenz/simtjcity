@@ -2,7 +2,6 @@
 import { act, render, screen } from '@testing-library/react';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { installAccessTokenSource, getAccessToken } from './access-token';
 import { installSessionReader } from './active-session';
@@ -43,16 +42,24 @@ describe('session readers', () => {
   it('re-renders useCan, useCurrentRole and useSessionClaims when the writer publishes a role', () => {
     const { reader, writer } = createSessionStore();
     installSessionReader(reader);
-    act(() => writer.setClaims(claims('simtj-player')));
+    act(() => {
+      writer.setClaims(claims('simtj-player'));
+    });
     render(<Probe />);
     expect(screen.getByTestId('probe').textContent).toBe(
       'false|simtj-player|3f1c8a52-7d0e-4b6a-9c1f-0a2b3c4d5e6f',
     );
-    act(() => writer.setClaims(claims('simtj-admin')));
+    act(() => {
+      writer.setClaims(claims('simtj-admin'));
+    });
     expect(screen.getByTestId('probe').textContent).toContain('true|simtj-admin|');
-    act(() => writer.setClaims(claims(null)));
+    act(() => {
+      writer.setClaims(claims(null));
+    });
     expect(screen.getByTestId('probe').textContent).toContain('false|none|');
-    act(() => writer.setClaims(null));
+    act(() => {
+      writer.setClaims(null);
+    });
     expect(screen.getByTestId('probe').textContent).toBe('false|none|none');
     expect(reader.getSnapshot().status).toBe('signedOut');
   });
@@ -94,15 +101,24 @@ describe('session readers', () => {
 });
 
 describe('no local role or permission table (17.8)', () => {
-  const SRC = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
-  const ROLE_LITERALS = ['simtj-admin', 'simtj-scenario-admin', 'simtj-scenario-runner', 'simtj-player'];
+  const SRC = join(import.meta.dirname, '..', '..');
+  const ROLE_LITERALS = [
+    'simtj-admin',
+    'simtj-scenario-admin',
+    'simtj-scenario-runner',
+    'simtj-player',
+  ];
   const GUARDED_NAMES = ['ROLES', 'PERMISSIONS', 'PERMISSION_MATRIX', 'authorize'];
 
   function sources(dir: string): string[] {
     return readdirSync(dir).flatMap((entry) => {
       const full = join(dir, entry);
       if (statSync(full).isDirectory()) return entry === 'features' ? [] : sources(full);
-      return /\.(ts|tsx)$/.test(entry) && !/\.test\.tsx?$/.test(entry) && entry !== 'testing.ts' ? [full] : [];
+      return /\.(ts|tsx)$/.test(entry) &&
+        !/\.test\.tsx?$/.test(entry) &&
+        !/^testing\.tsx?$/.test(entry)
+        ? [full]
+        : [];
     });
   }
 

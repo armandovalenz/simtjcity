@@ -183,7 +183,9 @@ describe('MapProvider', () => {
     });
     expect(current().sources.size).toBe(0);
 
-    renderProvider(config({ terrainSourceUrl: 'https://api.maptiler.com/tiles/terrain-rgb/tiles.json' }));
+    renderProvider(
+      config({ terrainSourceUrl: 'https://api.maptiler.com/tiles/terrain-rgb/tiles.json' }),
+    );
     act(() => {
       current().emit('load');
     });
@@ -229,6 +231,6 @@ describe('MapProvider', () => {
     const link = screen.getByRole('link', { name: credit });
     expect(link.getAttribute('href')).toBe('https://www.openstreetmap.org/copyright');
     expect(group.textContent).toContain('MapTiler');
-    expect(group.textContent?.match(/OpenStreetMap/g)).toHaveLength(1);
+    expect(group.textContent.match(/OpenStreetMap/g)).toHaveLength(1);
   });
 });

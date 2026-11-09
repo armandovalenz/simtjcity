@@ -29,7 +29,10 @@ describe('loadRuntimeConfig', () => {
   it('parses a valid fixture and requests /config.json uncached from the same origin', async () => {
     const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
     const fetchFn: typeof fetch = (input, init) => {
-      calls.push({ url: String(input), init });
+      calls.push({
+        url: typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+        init,
+      });
       return Promise.resolve(new Response(JSON.stringify(VALID), { status: 200 }));
     };
     const result = await loadRuntimeConfig(fetchFn, { origin: ORIGIN });

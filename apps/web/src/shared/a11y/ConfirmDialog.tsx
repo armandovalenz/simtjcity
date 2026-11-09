@@ -1,6 +1,15 @@
 // ConfirmDialog (Requirements 10.4, 18.19, 18.20, 19.19, 19.20, 21.9, 21.10): a native <dialog>
-// opened with showModal(), so the page behind is inert and focus stays inside.
-import { useEffect, useId, useRef, type ReactElement, type ReactNode, type RefObject } from 'react';
+// opened with showModal(), so the page behind is inert. Tab and Shift+Tab also wrap at the ends of
+// the dialog: with the page inert, the browser would otherwise move focus out to its own chrome.
+import {
+  useEffect,
+  useId,
+  useRef,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { useT } from '../i18n/i18n';
 
 export interface ConfirmDialogProps {
@@ -20,6 +29,29 @@ export interface ConfirmDialogProps {
   readonly cancelDisabled?: boolean;
   /** Extra content between the body and the buttons, such as a name field. */
   readonly children?: ReactNode;
+}
+
+const FOCUSABLE =
+  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
+/** Wraps Tab and Shift+Tab inside `dialog` so focus never leaves it. */
+function wrapTab(event: KeyboardEvent<HTMLDialogElement>, dialog: HTMLDialogElement): void {
+  if (event.key !== 'Tab') return;
+  const items = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE));
+  const first = items.at(0);
+  const last = items.at(-1);
+  if (first === undefined || last === undefined) {
+    event.preventDefault();
+    return;
+  }
+  const active = document.activeElement;
+  if (event.shiftKey && (active === first || active === dialog)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
 }
 
 export function ConfirmDialog({
@@ -46,7 +78,8 @@ export function ConfirmDialog({
     const dialog = dialogRef.current;
     if (dialog === null) return;
     if (open && !dialog.open) {
-      openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      openerRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
       dialog.showModal();
       (initialFocusRef?.current ?? cancelRef.current)?.focus();
     } else if (!open && dialog.open) {
@@ -54,7 +87,7 @@ export function ConfirmDialog({
     }
   }, [open, initialFocusRef]);
 
-  // Every close path (Cancel, Escape, confirm, parent closing it) returns focus to the opener.
+  // Every close path (Cancel, Escape, confirm, parent closing or unmounting it) returns focus to the opener.
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialog === null) return;
@@ -66,6 +99,9 @@ export function ConfirmDialog({
     dialog.addEventListener('close', restore);
     return () => {
       dialog.removeEventListener('close', restore);
+      // A caller that mounts the dialog only while it is open removes it without a `close`
+      // event; restore focus here so that path behaves like Cancel and Escape (21.9, 21.10).
+      restore();
     };
   }, []);
 
@@ -75,6 +111,16 @@ export function ConfirmDialog({
       role="alertdialog"
       aria-labelledby={titleId}
       aria-describedby={bodyId}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          // Handled here so that Escape behaves the same whether the browser raises `cancel`
+          // itself or a synthetic key event does not; the state owner decides what closes.
+          event.preventDefault();
+          onCancel();
+          return;
+        }
+        if (dialogRef.current !== null) wrapTab(event, dialogRef.current);
+      }}
       onCancel={(event) => {
         // Escape: keep the state owner in charge of closing.
         event.preventDefault();

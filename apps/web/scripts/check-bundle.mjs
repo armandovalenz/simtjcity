@@ -15,7 +15,18 @@ import {
 } from './scan-rules.mjs';
 
 export const FEATURE_NAMES = ['editor', 'playback', 'realtime', 'comparison'];
-const TEXT_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.css', '.html', '.json', '.svg', '.txt', '.map', '.webmanifest']);
+const TEXT_EXTENSIONS = new Set([
+  '.js',
+  '.mjs',
+  '.cjs',
+  '.css',
+  '.html',
+  '.json',
+  '.svg',
+  '.txt',
+  '.map',
+  '.webmanifest',
+]);
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 
 function* walk(dir) {
@@ -44,7 +55,8 @@ export function checkFeatureChunks(manifest) {
       errors.push(`FEATURE_NOT_DYNAMIC_ENTRY: ${key}`);
     } else if (typeof entry.file === 'string') {
       const other = files.get(entry.file);
-      if (other !== undefined) errors.push(`FEATURE_CHUNKS_MERGED: ${key} shares ${entry.file} with ${other}`);
+      if (other !== undefined)
+        errors.push(`FEATURE_CHUNKS_MERGED: ${key} shares ${entry.file} with ${other}`);
       files.set(entry.file, key);
     }
   }
@@ -82,9 +94,10 @@ export function checkBundle({ dir, testBuild = false, allowlist = [] }) {
 function main(argv) {
   const testBuild = argv.includes('--test-build');
   const dirFlag = argv.indexOf('--dir');
-  const dir = dirFlag >= 0 && argv[dirFlag + 1] !== undefined
-    ? argv[dirFlag + 1]
-    : join(scriptDir, '..', testBuild ? 'dist-test' : 'dist');
+  const dir =
+    dirFlag >= 0 && argv[dirFlag + 1] !== undefined
+      ? argv[dirFlag + 1]
+      : join(scriptDir, '..', testBuild ? 'dist-test' : 'dist');
   const allowlistPath = join(scriptDir, 'bundle-allowlist.json');
   const allowlist = existsSync(allowlistPath)
     ? (JSON.parse(readFileSync(allowlistPath, 'utf8')).entries ?? [])

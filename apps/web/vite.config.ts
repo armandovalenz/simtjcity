@@ -31,6 +31,14 @@ function devRuntimeConfig(): Plugin {
 }
 
 export default defineConfig({
+  resolve: {
+    alias: [
+      {
+        find: 'node:crypto',
+        replacement: fileURLToPath(new URL('./browser-shims/node-crypto.ts', import.meta.url)),
+      },
+    ],
+  },
   plugins: [react(), devRuntimeConfig()],
   define: {
     __SIMTJ_TEST_BUILD__: JSON.stringify(testBuild),

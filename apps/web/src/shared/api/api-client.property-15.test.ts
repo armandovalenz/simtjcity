@@ -6,7 +6,8 @@ import { createFakeFetch, createTestApi, jsonResponse } from './testing';
 
 const CORRELATION_ID = '3f1c8a52-7d0e-4b6a-9c1f-0a2b3c4d5e6f';
 
-type Failure = 'network' | 'gateway429' | 'gateway503' | 'envelopeRetryable' | 'forbidden' | 'badRequest';
+type Failure =
+  'network' | 'gateway429' | 'gateway503' | 'envelopeRetryable' | 'forbidden' | 'badRequest';
 const RETRYABLE: readonly Failure[] = ['network', 'gateway429', 'gateway503', 'envelopeRetryable'];
 
 function failureResponse(kind: Failure): Response {
@@ -38,7 +39,13 @@ describe('Feature: web-shell-auth', () => {
   it("Property 15: Retries follow the envelope's retryable flag with bounded full jitter (Validates: Requirements 5.5, 5.6, 5.7)", async () => {
     await fc.assert(
       fc.asyncProperty(
-        fc.constantFrom<'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'>('GET', 'POST', 'PUT', 'PATCH', 'DELETE'),
+        fc.constantFrom<'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'>(
+          'GET',
+          'POST',
+          'PUT',
+          'PATCH',
+          'DELETE',
+        ),
         fc.constantFrom(...RETRYABLE),
         fc.constantFrom<Failure>('forbidden', 'badRequest'),
         fc.integer({ min: 0, max: 6 }),
@@ -57,21 +64,23 @@ describe('Feature: web-shell-auth', () => {
             i < failuresBeforeEnd ? failureResponse(retryableKind) : jsonResponse(204),
           );
           let r = 0;
-          const apiA = createTestApi({ fetchFn: a.fetchFn, random: () => randoms[r++ % 3]! });
+          const apiA = createTestApi({ fetchFn: a.fetchFn, random: () => randoms[r++ % 3] ?? 0 });
           const resultA = await apiA.client.send(endpoint, { correlationId: CORRELATION_ID });
           const exhausted = failuresBeforeEnd > MAX_RETRIES;
           expect(a.calls).toHaveLength(exhausted ? MAX_RETRIES + 1 : failuresBeforeEnd + 1);
           expect(resultA.ok).toBe(!exhausted);
           expect(apiA.sleeps).toHaveLength(Math.min(failuresBeforeEnd, MAX_RETRIES));
           apiA.sleeps.forEach((ms, i) => {
-            expect(ms).toBe(retryDelayMs(i as 0 | 1 | 2, () => randoms[i]!));
+            expect(ms).toBe(retryDelayMs(i as 0 | 1 | 2, () => randoms[i] ?? 0));
             expect(ms).toBeGreaterThanOrEqual(0);
             expect(ms).toBeLessThan(500 * 2 ** i);
           });
           // One request keeps one Correlation_Id and one Idempotency-Key across its retries.
           expect(new Set(a.calls.map((c) => c.headers['X-Correlation-Id'])).size).toBe(1);
           expect(new Set(a.calls.map((c) => c.headers['Idempotency-Key'])).size).toBe(1);
-          expect(apiA.logger.entries.some((e) => e.event === 'API_RETRY_EXHAUSTED')).toBe(exhausted);
+          expect(apiA.logger.entries.some((e) => e.event === 'API_RETRY_EXHAUSTED')).toBe(
+            exhausted,
+          );
 
           // Case B: a non-retryable failure returns at once.
           const b = createFakeFetch(() => failureResponse(finalKind));

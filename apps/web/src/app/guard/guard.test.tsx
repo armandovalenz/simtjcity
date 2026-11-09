@@ -8,6 +8,7 @@ import { createApiClient } from '../../shared/api/api-client';
 import { createFakeFetch, jsonResponse, TEST_API_BASE_URL } from '../../shared/api/testing';
 import { ApiClientProvider } from '../../shared/api/use-api-client';
 import { I18nProvider, type LocaleEnvironment } from '../../shared/i18n/i18n';
+import { projectFixture } from '../testing';
 import { createRecordingLogger } from '../../shared/logging/testing';
 import { installSessionReader } from '../../shared/session/active-session';
 import { createSessionStore, type SessionWriter } from '../../shared/session/session-store';
@@ -32,7 +33,11 @@ function setup(): { writer: SessionWriter } {
   return { writer };
 }
 
-function renderAt(path: string, ui: ReactElement, storage?: Pick<Storage, 'setItem'>): ReturnType<typeof render> {
+function renderAt(
+  path: string,
+  ui: ReactElement,
+  storage?: Pick<Storage, 'setItem'>,
+): ReturnType<typeof render> {
   return render(
     <I18nProvider environment={ENGLISH}>
       <MemoryRouter initialEntries={[path]}>
@@ -157,5 +162,43 @@ describe('ProjectContextProvider', () => {
     });
     expect(screen.queryByTestId('child')).toBeNull();
     expect(add).not.toHaveBeenCalled();
+  });
+
+  it('publishes project.active on a deep link and clears it on leave (7.3, 17.5)', async () => {
+    const { writer } = setup();
+    const bus = { setProjectActive: vi.fn() };
+    const { client } = clientWith(() => jsonResponse(200, projectFixture('prj-a', 'Zona Rio')));
+    const view = render(
+      <I18nProvider environment={ENGLISH}>
+        <ApiClientProvider client={client}>
+          <ProjectContextProvider projectId="prj-a" session={writer} bus={bus}>
+            <p data-testid="child" />
+          </ProjectContextProvider>
+        </ApiClientProvider>
+      </I18nProvider>,
+    );
+    await screen.findByTestId('child');
+    expect(bus.setProjectActive).toHaveBeenLastCalledWith({ projectId: 'prj-a' });
+    view.unmount();
+    expect(bus.setProjectActive).toHaveBeenLastCalledWith(null);
+  });
+
+  it('does not publish project.active for an unavailable project', async () => {
+    const { writer } = setup();
+    const bus = { setProjectActive: vi.fn() };
+    const { client } = clientWith(() =>
+      jsonResponse(404, { code: 'NOT_FOUND', correlationId: SUB, retryable: false }),
+    );
+    render(
+      <I18nProvider environment={ENGLISH}>
+        <ApiClientProvider client={client}>
+          <ProjectContextProvider projectId="prj-a" session={writer} bus={bus}>
+            <p data-testid="child" />
+          </ProjectContextProvider>
+        </ApiClientProvider>
+      </I18nProvider>,
+    );
+    await screen.findByText('Project not found or not available to you.');
+    expect(bus.setProjectActive).not.toHaveBeenCalledWith({ projectId: 'prj-a' });
   });
 });

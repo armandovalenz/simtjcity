@@ -21,7 +21,7 @@ const BASE = TEST_API_BASE_URL;
 const server = setupServer();
 
 beforeAll(() => {
-  server.listen({ onUnhandledRequest: 'error' });
+  server.listen({ onUnhandledFrame: 'error' });
 });
 afterEach(() => {
   server.resetHandlers();
@@ -49,7 +49,9 @@ describe('Api_Client with recorded boundary responses', () => {
 
   it('ends the session on the gateway 401 body', async () => {
     server.use(
-      http.get(`${BASE}/projects/prj-demo`, () => HttpResponse.json({ message: 'Unauthorized' }, { status: 401 })),
+      http.get(`${BASE}/projects/prj-demo`, () =>
+        HttpResponse.json({ message: 'Unauthorized' }, { status: 401 }),
+      ),
     );
     const api = createTestApi({ fetchFn: realFetch });
     const result = await api.client.send(projectsGet, { params: { projectId: 'prj-demo' } });
@@ -117,7 +119,9 @@ describe('Api_Client with recorded boundary responses', () => {
   it('accepts members.add with 201 and with 200', async () => {
     let status = 201;
     server.use(
-      http.post(`${BASE}/projects/prj-demo/members`, () => HttpResponse.json(membership, { status })),
+      http.post(`${BASE}/projects/prj-demo/members`, () =>
+        HttpResponse.json(membership, { status }),
+      ),
     );
     const { client } = createTestApi({ fetchFn: realFetch });
     const args = { params: { projectId: 'prj-demo' }, body: { email: 'member@example.com' } };
@@ -134,7 +138,10 @@ describe('Api_Client with recorded boundary responses', () => {
       http.delete(`${BASE}/projects/prj-demo`, () => HttpResponse.json(deletionRecord, { status })),
     );
     const { client } = createTestApi({ fetchFn: realFetch });
-    const args = { params: { projectId: 'prj-demo' }, idempotencyKey: '3f1c8a52-7d0e-4b6a-9c1f-0a2b3c4d5e6f' };
+    const args = {
+      params: { projectId: 'prj-demo' },
+      idempotencyKey: '3f1c8a52-7d0e-4b6a-9c1f-0a2b3c4d5e6f',
+    };
     expect((await client.send(projectsDelete, args)).ok).toBe(true);
     status = 200;
     expect((await client.send(projectsDelete, args)).ok).toBe(true);

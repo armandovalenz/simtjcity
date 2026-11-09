@@ -4,7 +4,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { useNavigate } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { createRecordingLogger } from '../../shared/logging/testing';
 import {
   createRealtimeHost,
@@ -77,7 +77,11 @@ describe('Feature_Boundary', () => {
         ? Promise.reject(new TypeError('Failed to fetch dynamically imported module'))
         : Promise.resolve({ default: () => <p data-testid="loaded">loaded</p> });
     });
-    renderScreen(shellWith(entry), { responder, role: 'simtj-admin', path: `/projects/${PROJECT}/editor` });
+    renderScreen(shellWith(entry), {
+      responder,
+      role: 'simtj-admin',
+      path: `/projects/${PROJECT}/editor`,
+    });
 
     expect(await screen.findByText('This view failed to load.')).toBeTruthy();
     // The header and the Label_Bar stay mounted (4.6).
@@ -108,7 +112,8 @@ describe('Feature_Boundary', () => {
     expect(await screen.findByText('This view failed.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Reload view' })).toBeTruthy();
     expect(screen.getByText(/^Reference: /)).toBeTruthy();
-    expect(screen.queryByRole('status')).toBeNull();
+    // The Live_Region stays mounted but empty; nothing announces success.
+    expect(screen.queryAllByRole('status').filter((el) => el.textContent !== '')).toHaveLength(0);
     expect(screen.queryByText(/secret/)).toBeNull();
     expect(screen.getByRole('banner')).toBeTruthy();
 
@@ -122,7 +127,7 @@ describe('Feature_Boundary', () => {
   });
 });
 
-function fakeHost(): RealtimeHost & { sync: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> } {
+function fakeHost(): RealtimeHost & { sync: Mock; dispose: Mock } {
   return { sync: vi.fn(() => Promise.resolve()), dispose: vi.fn(), current: () => null };
 }
 
@@ -157,9 +162,7 @@ describe('RealtimeHostMount', () => {
     });
     await userEvent.click(screen.getByRole('button', { name: 'walk' }));
     await waitFor(() => {
-      expect(host.sync).toHaveBeenLastCalledWith(
-        expect.objectContaining({ runId: RUN }),
-      );
+      expect(host.sync).toHaveBeenLastCalledWith(expect.objectContaining({ runId: RUN }));
     });
     expect(host.dispose).not.toHaveBeenCalled();
   });
@@ -167,7 +170,9 @@ describe('RealtimeHostMount', () => {
 
 describe('feature routes and the Realtime_Host', () => {
   it('renders the realtime route for a simtj-player and starts no controller (20.10)', async () => {
-    const load = vi.fn(() => Promise.resolve((() => ({ start: vi.fn(), stop: vi.fn() })) as RealtimeControllerFactory));
+    const load = vi.fn(() =>
+      Promise.resolve((() => ({ start: vi.fn(), stop: vi.fn() })) as RealtimeControllerFactory),
+    );
     const logger = createRecordingLogger();
     const host = createRealtimeHost({
       load,
@@ -217,7 +222,9 @@ describe('feature routes and the Realtime_Host', () => {
     });
     expect(await screen.findByTestId('feature-realtime')).toBeTruthy();
     await waitFor(() => {
-      expect(logger.entries.some((e) => e['failureCategory'] === 'REALTIME_HOST_START_FAILED')).toBe(true);
+      expect(
+        logger.entries.some((e) => e['failureCategory'] === 'REALTIME_HOST_START_FAILED'),
+      ).toBe(true);
     });
     expect(logger.entries.find((e) => e.event === 'realtime.host')).toMatchObject({ runId: RUN });
     expect(screen.getByTestId('feature-realtime')).toBeTruthy();
@@ -257,6 +264,33 @@ describe('feature routes and the Realtime_Host', () => {
       expect(start).toHaveBeenCalledTimes(1);
     });
     expect(seen[0]?.target).toEqual({ projectId: PROJECT, runId: RUN });
-    expect(seen[0]?.target).toEqual({ projectId: seen[0]?.deps.projectId, runId: seen[0]?.deps.runId });
+    expect(seen[0]?.target).toEqual({
+      projectId: seen[0]?.deps.projectId,
+      runId: seen[0]?.deps.runId,
+    });
+  });
+
+  it('does not dispose the host when the Layout_Shell unmounts, so a remounted shell still syncs', async () => {
+    const host = fakeHost();
+    const first = renderScreen(
+      <LayoutShell routeId="projects" fallbackMode="off" onSignOut={() => undefined}>
+        <p>first</p>
+      </LayoutShell>,
+      { responder, role: 'simtj-admin', path: '/projects', realtimeHost: host },
+    );
+    await waitFor(() => {
+      expect(host.sync).toHaveBeenCalledTimes(1);
+    });
+    first.unmount();
+    expect(host.dispose).not.toHaveBeenCalled();
+    renderScreen(
+      <LayoutShell routeId="notFound" fallbackMode="off" onSignOut={() => undefined}>
+        <p>second</p>
+      </LayoutShell>,
+      { responder, role: 'simtj-admin', path: '/nowhere', realtimeHost: host },
+    );
+    await waitFor(() => {
+      expect(host.sync).toHaveBeenCalledTimes(2);
+    });
   });
 });

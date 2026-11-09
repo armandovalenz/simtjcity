@@ -27,7 +27,11 @@ const pendingArb = fc.option(
   { nil: null },
 );
 
-function toSearch(q: { code?: string | undefined; state?: string | undefined; error?: string | undefined }) {
+function toSearch(q: {
+  code?: string | undefined;
+  state?: string | undefined;
+  error?: string | undefined;
+}) {
   const search = new URLSearchParams();
   for (const [k, v] of Object.entries(q)) if (v !== undefined) search.set(k, v);
   return search;

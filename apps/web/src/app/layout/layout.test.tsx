@@ -92,7 +92,7 @@ function renderShell(locale: Locale = 'en-US', props: Parameters<typeof Harness>
 
 function navLinks(): string[] {
   const nav = screen.getByRole('navigation', { name: 'Primary navigation' });
-  return Array.from(nav.querySelectorAll('a')).map((a) => a.textContent ?? '');
+  return Array.from(nav.querySelectorAll('a')).map((a) => a.textContent);
 }
 
 afterEach(() => {
@@ -118,7 +118,9 @@ describe('Primary_Navigation', () => {
   it('marks the active tab with aria-current="page"', () => {
     setup('simtj-admin');
     renderShell();
-    expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
     expect(screen.getByRole('link', { name: 'Members' }).getAttribute('aria-current')).toBeNull();
   });
 });
@@ -189,7 +191,9 @@ describe('LanguageSwitcher', () => {
     expect(screen.getByRole('option', { name: 'English' })).toBeTruthy();
 
     await user.selectOptions(select, 'en-US');
-    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Language' }).value).toBe('en-US');
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Language' }).value).toBe(
+      'en-US',
+    );
     expect(screen.getByRole('link', { name: 'Members' })).toBeTruthy();
     // The stateful child kept its state, so it was not remounted.
     expect(screen.getByRole('button', { name: 'count 1' })).toBeTruthy();

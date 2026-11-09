@@ -22,7 +22,10 @@ type Manifest = Record<string, { file: string; isDynamicEntry?: boolean }>;
 function goodManifest(): Manifest {
   const manifest: Manifest = { 'index.html': { file: 'assets/index-a1.js' } };
   for (const name of FEATURE_NAMES) {
-    manifest[`src/features/${name}/index.tsx`] = { file: `assets/${name}-x1.js`, isDynamicEntry: true };
+    manifest[`src/features/${name}/index.tsx`] = {
+      file: `assets/${name}-x1.js`,
+      isDynamicEntry: true,
+    };
   }
   return manifest;
 }
@@ -32,7 +35,10 @@ function makeDist(options: { manifest?: Manifest; files?: Record<string, string>
   roots.push(dir);
   mkdirSync(join(dir, '.vite'), { recursive: true });
   mkdirSync(join(dir, 'assets'), { recursive: true });
-  writeFileSync(join(dir, '.vite', 'manifest.json'), JSON.stringify(options.manifest ?? goodManifest()));
+  writeFileSync(
+    join(dir, '.vite', 'manifest.json'),
+    JSON.stringify(options.manifest ?? goodManifest()),
+  );
   writeFileSync(join(dir, 'assets', 'index-a1.js'), 'var a=1;export{a};');
   for (const [path, content] of Object.entries(options.files ?? {})) {
     mkdirSync(join(dir, path, '..'), { recursive: true });
@@ -65,19 +71,26 @@ describe('check-bundle', () => {
 
   it('exits 1 on a manifest with merged feature chunks', () => {
     const manifest = goodManifest();
-    manifest['src/features/playback/index.tsx'] = { file: 'assets/editor-x1.js', isDynamicEntry: true };
+    manifest['src/features/playback/index.tsx'] = {
+      file: 'assets/editor-x1.js',
+      isDynamicEntry: true,
+    };
     expect(run(makeDist({ manifest }))).toBe(1);
   });
 
   it('exits 1 when a feature entry is missing from the manifest', () => {
     const manifest = goodManifest();
     delete manifest['src/features/comparison/index.tsx'];
-    expect(checkFeatureChunks(manifest)).toEqual(['FEATURE_NOT_IN_MANIFEST: src/features/comparison/index.tsx']);
+    expect(checkFeatureChunks(manifest)).toEqual([
+      'FEATURE_NOT_IN_MANIFEST: src/features/comparison/index.tsx',
+    ]);
     expect(run(makeDist({ manifest }))).toBe(1);
   });
 
   it('--test-build allows the session hook and the test flags but not other findings', () => {
-    const hook = makeDist({ files: { 'assets/hook.js': 'window.__simtjSessionHook=1;SIMTJ_TEST_BUILD' } });
+    const hook = makeDist({
+      files: { 'assets/hook.js': 'window.__simtjSessionHook=1;SIMTJ_TEST_BUILD' },
+    });
     expect(run(hook, '--test-build')).toBe(0);
     expect(run(hook)).toBe(1);
     const cache = makeDist({ files: { 'assets/c.js': 'caches.open("x")' } });
@@ -85,6 +98,8 @@ describe('check-bundle', () => {
   });
 
   it('reports a missing build directory', () => {
-    expect(checkBundle({ dir: join(tmpdir(), 'simtj-does-not-exist') })[0]).toMatch(/^BUILD_DIR_MISSING/);
+    expect(checkBundle({ dir: join(tmpdir(), 'simtj-does-not-exist') })[0]).toMatch(
+      /^BUILD_DIR_MISSING/,
+    );
   });
 });

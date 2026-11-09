@@ -7,7 +7,6 @@ import type {
   BusEvents,
   BusState,
   BusStateName,
-  DataModeClaims,
   DataModeValue,
   FeatureName,
 } from './event-map';
@@ -26,7 +25,10 @@ export function getEventBus(): AppEventBus {
 
 export function useBusState<K extends BusStateName>(name: K): BusState[K] {
   const bus = getEventBus();
-  const subscribe = useCallback((onChange: () => void) => bus.subscribe(name, onChange), [bus, name]);
+  const subscribe = useCallback(
+    (onChange: () => void) => bus.subscribe(name, onChange),
+    [bus, name],
+  );
   return useSyncExternalStore(
     subscribe,
     () => bus.get(name),
@@ -41,7 +43,13 @@ export function useBusEvent<K extends BusEventName>(
   const bus = getEventBus();
   const latest = useRef(fn);
   latest.current = fn;
-  useEffect(() => bus.on(name, (payload) => latest.current(payload)), [bus, name]);
+  useEffect(
+    () =>
+      bus.on(name, (payload) => {
+        latest.current(payload);
+      }),
+    [bus, name],
+  );
 }
 
 /** Adds `owner` to `labels.simulated`; the returned function removes only that owner. */
@@ -63,5 +71,5 @@ export function setDataModeLabel(
   value: DataModeValue | null,
 ): void {
   const bus = getEventBus();
-  bus.set('labels.dataMode', { ...bus.get('labels.dataMode'), [source]: value } as DataModeClaims);
+  bus.set('labels.dataMode', { ...bus.get('labels.dataMode'), [source]: value });
 }

@@ -110,7 +110,9 @@ export function DeleteProjectDialog({ project, onClose }: DeleteProjectDialogPro
       onConfirm={onConfirm}
       onCancel={onCancel}
     >
-      <p>{t('projects.deleteRecoveryNote', { days: String(RECOVERY_WINDOW_DAYS[config.envName]) })}</p>
+      <p>
+        {t('projects.deleteRecoveryNote', { days: String(RECOVERY_WINDOW_DAYS[config.envName]) })}
+      </p>
       <label>
         {t('projects.deleteConfirmLabel')}
         <input

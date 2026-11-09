@@ -6,12 +6,7 @@ import { deriveCurrentRole } from './current-role';
 import type { TokenSet } from './token-store';
 
 export type TokenRejectReason =
-  | 'MALFORMED'
-  | 'ISSUER'
-  | 'AUDIENCE'
-  | 'TOKEN_USE'
-  | 'EXPIRED'
-  | 'SUB_MISMATCH';
+  'MALFORMED' | 'ISSUER' | 'AUDIENCE' | 'TOKEN_USE' | 'EXPIRED' | 'SUB_MISMATCH';
 
 export type TokenOrigin = 'managedLogin' | 'sessionHook';
 
@@ -24,8 +19,7 @@ export interface TokenExpectations {
 }
 
 export type TokenCheck =
-  | { ok: true; claims: SessionClaims }
-  | { ok: false; reason: TokenRejectReason };
+  { ok: true; claims: SessionClaims } | { ok: false; reason: TokenRejectReason };
 
 /** The issuer built from `cognitoRegion` and `cognitoUserPoolId` (13.6). */
 export function buildIssuer(config: { cognitoRegion: string; cognitoUserPoolId: string }): string {

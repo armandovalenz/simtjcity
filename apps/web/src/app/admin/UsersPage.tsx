@@ -1,7 +1,7 @@
 // Users_Page (Requirement 19). Emails live only in this component's state (19.22). A row changes
 // only from a successful `AllowlistUser` response, through `applyRowResult` (19.21).
 import { ROLES, type ContractOf, type Role } from '@simtj/contracts';
-import { useCallback, useId, useState, type FormEvent, type ReactElement } from 'react';
+import { useCallback, useId, useState, type SyntheticEvent, type ReactElement } from 'react';
 import { announce } from '../../shared/a11y/announce';
 import { ConfirmDialog } from '../../shared/a11y/ConfirmDialog';
 import {
@@ -64,7 +64,7 @@ export function UsersPage(): ReactElement {
     client.send(usersAdd, { body: body as { email: string; role: Role } }),
   );
 
-  const onAdd = (event: FormEvent<HTMLFormElement>): void => {
+  const onAdd = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     setAlreadyListed(false);
     void add.run({ email, role }).then((result) => {
@@ -112,7 +112,11 @@ export function UsersPage(): ReactElement {
     setToggling(null);
     const endpoint = pending.action === 'disable' ? usersDisable : usersEnable;
     void client.send(endpoint, { params: { userSub: pending.user.userSub } }).then((result) => {
-      applyReplace(pending.user, result, pending.action === 'disable' ? 'users.disabled' : 'users.enabled');
+      applyReplace(
+        pending.user,
+        result,
+        pending.action === 'disable' ? 'users.disabled' : 'users.enabled',
+      );
     });
   };
 

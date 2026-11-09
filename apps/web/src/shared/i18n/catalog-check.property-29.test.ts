@@ -68,11 +68,24 @@ const injection = fc.oneof(
   fc.record({ type: fc.constant('removeEn' as const) }),
   fc.record({ type: fc.constant('addEs' as const) }),
   fc.record({ type: fc.constant('addEn' as const) }),
-  fc.record({ type: fc.constant('empty' as const), locale: fc.constantFrom('en-US', 'es-MX'), blank: fc.constantFrom('', ' ', ' \t ') }),
+  fc.record({
+    type: fc.constant('empty' as const),
+    locale: fc.constantFrom('en-US', 'es-MX'),
+    blank: fc.constantFrom('', ' ', ' \t '),
+  }),
   fc.record({ type: fc.constant('placeholder' as const) }),
   fc.record({ type: fc.constant('namespace' as const), locale: fc.constantFrom('en-US', 'es-MX') }),
-  fc.record({ type: fc.constant('banned' as const), locale: fc.constantFrom('en-US', 'es-MX'), pick: fc.nat(), variant: fc.constantFrom(0, 1, 2) }),
-  fc.record({ type: fc.constant('network' as const), locale: fc.constantFrom('en-US', 'es-MX'), word: fc.constantFrom('edge', 'Edges', 'junction', 'JUNCTIONS') }),
+  fc.record({
+    type: fc.constant('banned' as const),
+    locale: fc.constantFrom('en-US', 'es-MX'),
+    pick: fc.nat(),
+    variant: fc.constantFrom(0, 1, 2),
+  }),
+  fc.record({
+    type: fc.constant('network' as const),
+    locale: fc.constantFrom('en-US', 'es-MX'),
+    word: fc.constantFrom('edge', 'Edges', 'junction', 'JUNCTIONS'),
+  }),
   fc.record({ type: fc.constant('label' as const), locale: fc.constantFrom('en-US', 'es-MX') }),
 );
 
@@ -122,12 +135,14 @@ describe('Feature: web-shell-auth', () => {
           case 'banned': {
             const phrases = BANNED_WORDING[inj.locale];
             const phrase = phrases[inj.pick % phrases.length] ?? '';
-            sec(m, inj.locale, 'alpha')[key] = `${sec(m, inj.locale, 'alpha')[key] ?? ''} ${caseVariant(phrase, inj.variant)}`;
+            sec(m, inj.locale, 'alpha')[key] =
+              `${sec(m, inj.locale, 'alpha')[key] ?? ''} ${caseVariant(phrase, inj.variant)}`;
             expected = [{ kind: 'BANNED_WORDING', locale: inj.locale, key: full }];
             break;
           }
           case 'network':
-            sec(m, inj.locale, 'alpha')[key] = `${sec(m, inj.locale, 'alpha')[key] ?? ''} ${inj.word}`;
+            sec(m, inj.locale, 'alpha')[key] =
+              `${sec(m, inj.locale, 'alpha')[key] ?? ''} ${inj.word}`;
             expected = [{ kind: 'NETWORK_TERM', locale: inj.locale, key: full }];
             break;
           case 'label':

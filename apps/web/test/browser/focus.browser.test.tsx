@@ -110,9 +110,13 @@ describe('Sign-in button keyboard (1.3)', () => {
 
 describe('Focus indicator (10.5)', () => {
   it('the computed focus outline has contrast >= 3:1 against the adjacent surface', async () => {
-    renderBrowserScreen(shell('overview', <h1>{PROJECT_NAME}</h1>), { path: `/projects/${PROJECT_ID}` });
+    renderBrowserScreen(shell('overview', <h1>{PROJECT_NAME}</h1>), {
+      path: `/projects/${PROJECT_ID}`,
+    });
     await screen.findByRole('navigation');
-    const link = visibleFocusable().find((el) => el.tagName === 'A' && el.getAttribute('href') !== '#main') ?? visibleFocusable()[0];
+    const link =
+      visibleFocusable().find((el) => el.tagName === 'A' && el.getAttribute('href') !== '#main') ??
+      visibleFocusable()[0];
     expect(link).toBeDefined();
     await userEvent.tab(); // keyboard focus makes :focus-visible match
     (link as HTMLElement).focus();
@@ -134,7 +138,7 @@ describe('Confirmation dialogs keep focus (18.19, 18.20, 19.19, 19.20, 21.9, 21.
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog.getAttribute('role')).toBe('alertdialog');
     const name = dialog.getAttribute('aria-labelledby');
-    expect(document.getElementById(name ?? '')?.textContent?.length ?? 0).toBeGreaterThan(0);
+    expect(document.getElementById(name ?? '')?.textContent.length ?? 0).toBeGreaterThan(0);
     // Focus stays inside while tabbing past the last control.
     for (let i = 0; i < 6; i += 1) {
       await userEvent.tab();
@@ -148,7 +152,9 @@ describe('Confirmation dialogs keep focus (18.19, 18.20, 19.19, 19.20, 21.9, 21.
     expect(document.activeElement).toBe(opener);
     // Cancel returns focus to the opener too.
     await userEvent.click(opener);
-    await userEvent.click(await screen.findByRole('button', { name: text('en-US', 'common.cancel') }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: text('en-US', 'common.cancel') }),
+    );
     await waitFor(() => {
       expect(screen.queryByRole('alertdialog')).toBeNull();
     });
@@ -157,7 +163,12 @@ describe('Confirmation dialogs keep focus (18.19, 18.20, 19.19, 19.20, 21.9, 21.
 
   it('Members_Page remove confirmation', async () => {
     renderBrowserScreen(
-      shell('members', <ProjectScope><MembersPage /></ProjectScope>),
+      shell(
+        'members',
+        <ProjectScope>
+          <MembersPage />
+        </ProjectScope>,
+      ),
       { path: `/projects/${PROJECT_ID}/members`, routePath: '/projects/:projectId/members' },
     );
     await expectDialogFocus(await screen.findByRole('button', { name: /Ana/ }));
@@ -170,7 +181,12 @@ describe('Confirmation dialogs keep focus (18.19, 18.20, 19.19, 19.20, 21.9, 21.
 
   it('Delete_Project_Dialog', async () => {
     renderBrowserScreen(
-      shell('overview', <ProjectScope><ProjectOverview /></ProjectScope>),
+      shell(
+        'overview',
+        <ProjectScope>
+          <ProjectOverview />
+        </ProjectScope>,
+      ),
       { path: `/projects/${PROJECT_ID}`, routePath: '/projects/:projectId' },
     );
     await expectDialogFocus(

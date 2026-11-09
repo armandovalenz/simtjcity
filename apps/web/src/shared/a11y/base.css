@@ -1,0 +1,25 @@
+/* Base element styles on the dark surface tokens (Requirements 10.5, 10.6). Without these the
+   browser's default link color (#0000ee) sits on --surface-raised at a 1.66:1 contrast, and links
+   are smaller than the 24 x 24 CSS pixel pointer target of WCAG 2.2 (2.5.8). */
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--on-surface);
+}
+
+a,
+a:visited {
+  color: var(--focus-ring);
+}
+
+a {
+  display: inline-block;
+  min-height: 24px;
+  line-height: 24px;
+}
+
+button,
+select,
+input {
+  min-height: 24px;
+}

@@ -41,6 +41,8 @@ describe('LiveRegion and announce', () => {
   });
 
   it('does nothing when no Live_Region is mounted', () => {
-    expect(() => announce(msg('Lost'))).not.toThrow();
+    expect(() => {
+      announce(msg('Lost'));
+    }).not.toThrow();
   });
 });

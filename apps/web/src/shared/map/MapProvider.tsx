@@ -40,9 +40,7 @@ export interface MapContextValue {
   terrainSourceId: string | null;
 }
 
-type Failure =
-  | { kind: 'style'; correlationId: string }
-  | { kind: 'webgl' };
+type Failure = { kind: 'style'; correlationId: string } | { kind: 'webgl' };
 
 const MapContext = createContext<MapContextValue | null>(null);
 

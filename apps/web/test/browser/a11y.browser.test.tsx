@@ -74,7 +74,11 @@ describe.each(SUPPORTED_LOCALES)('axe-core, WCAG 2.2 AA, %s', (locale) => {
             <MembersPage />
           </ProjectScope>,
         ),
-        { locale, path: `/projects/${PROJECT_ID}/members`, routePath: '/projects/:projectId/members' },
+        {
+          locale,
+          path: `/projects/${PROJECT_ID}/members`,
+          routePath: '/projects/:projectId/members',
+        },
       );
     };
 
@@ -86,7 +90,9 @@ describe.each(SUPPORTED_LOCALES)('axe-core, WCAG 2.2 AA, %s', (locale) => {
 
     it('add form has no violations', async () => {
       open();
-      await userEvent.click(await screen.findByRole('button', { name: text(locale, 'members.addAction') }));
+      await userEvent.click(
+        await screen.findByRole('button', { name: text(locale, 'members.addAction') }),
+      );
       await screen.findByLabelText(text(locale, 'common.email'));
       await expectNoViolations();
     });
@@ -129,7 +135,9 @@ describe.each(SUPPORTED_LOCALES)('axe-core, WCAG 2.2 AA, %s', (locale) => {
       ),
       { locale, path: `/projects/${PROJECT_ID}`, routePath: '/projects/:projectId' },
     );
-    await userEvent.click(await screen.findByRole('button', { name: text(locale, 'projects.deleteAction') }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: text(locale, 'projects.deleteAction') }),
+    );
     await screen.findByRole('alertdialog');
     await expectNoViolations();
   });

@@ -1,6 +1,6 @@
 // Create-project form (Requirements 7.7, 7.8, 7.10, 7.11). The Api_Client validates `name` with
 // `CreateProjectRequest` before sending. On an error the name stays and nothing is added.
-import { useId, useState, type FormEvent, type ReactElement } from 'react';
+import { useId, useState, type SyntheticEvent, type ReactElement } from 'react';
 import { useNavigate } from 'react-router';
 import { projectsCreate } from '../../shared/api/shell-endpoints';
 import { useAction } from '../../shared/api/use-action';
@@ -26,7 +26,7 @@ export function CreateProjectForm(): ReactElement | null {
 
   if (!canCreate) return null;
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>): void => {
+  const onSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     void action.run({ name }).then((result) => {
       if (!result.ok) return;

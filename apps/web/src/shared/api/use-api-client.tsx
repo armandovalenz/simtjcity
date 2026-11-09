@@ -8,7 +8,9 @@ export function ApiClientProvider(props: {
   readonly client: ApiClient;
   readonly children?: ReactNode;
 }): ReactElement {
-  return <ApiClientContext.Provider value={props.client}>{props.children}</ApiClientContext.Provider>;
+  return (
+    <ApiClientContext.Provider value={props.client}>{props.children}</ApiClientContext.Provider>
+  );
 }
 
 export function useApiClient(): ApiClient {

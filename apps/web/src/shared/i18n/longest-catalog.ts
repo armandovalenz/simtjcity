@@ -10,7 +10,10 @@ export function graphemeCount(value: string): number {
 /** Pure. `en-US` wins a tie. Keys are the union of both locales (equal sets in practice). */
 export function buildLongestCatalog(catalogs: Readonly<Record<Locale, Catalog>>): Catalog {
   const out: Record<string, Record<string, string>> = {};
-  const namespaces = new Set([...Object.keys(catalogs['en-US']), ...Object.keys(catalogs['es-MX'])]);
+  const namespaces = new Set([
+    ...Object.keys(catalogs['en-US']),
+    ...Object.keys(catalogs['es-MX']),
+  ]);
   for (const ns of namespaces) {
     const en = catalogs['en-US'][ns] ?? {};
     const es = catalogs['es-MX'][ns] ?? {};

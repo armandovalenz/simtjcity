@@ -29,12 +29,7 @@ export { useAction, type ActionState, type UseAction } from './api/use-action';
 export { ErrorMessage, type ErrorMessageProps } from './errors/ErrorMessage';
 
 // App_Event_Bus (read and claim side only)
-export {
-  useBusState,
-  useBusEvent,
-  claimSimulatedLabel,
-  setDataModeLabel,
-} from './events/use-bus';
+export { useBusState, useBusEvent, claimSimulatedLabel, setDataModeLabel } from './events/use-bus';
 export type {
   BusEventName,
   BusEvents,

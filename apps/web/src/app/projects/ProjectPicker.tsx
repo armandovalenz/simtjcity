@@ -24,10 +24,8 @@ export function ProjectPicker(): ReactElement {
 
   // A role change gives `load` a new identity, so the list is fetched again (7.12).
   const load = useCallback(
-    (cursor: string | null) => {
-      void role;
-      return client.send(projectsList, cursor === null ? {} : { query: { cursor } });
-    },
+    (cursor: string | null) =>
+      client.send(projectsList, cursor === null ? {} : { query: { cursor } }),
     [client, role],
   );
   const list = usePagedList<Project>(load, (items) => {

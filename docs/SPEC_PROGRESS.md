@@ -325,9 +325,10 @@ tests.
   pass. `typecheck`, `lint` and `build` still fail until `realtime-agent` delivers
   `run-state-snapshot.ts` (X-13) and `createRealtimeController`, the four
   `apps/web/src/features/<name>/index.tsx` entries exist, and `infra-agent` adds
-  the `test:browser` CI job (G-9). Tasks 1.1 and 1.2 are ticked on the branch although
-  the PR #6 verification report listed them as unticked; their "verify" step needs
-  `web test` and `typecheck` to exit 0, which the cross-owner gaps prevent.
+  the `test:browser` CI job (G-9). Tasks 1.1 and 1.2 are ticked (commit `50a5855`,
+  which also records the G2 gate evidence as not passed); their "verify" step needs
+  `web test` and `typecheck` to exit 0, which those cross-owner gaps currently
+  prevent, so treat the ticks as pending confirmation.
 - `2d-editor` — PR #8: 37 of 148 ticked (the `scenario-engine` package). Not
   verified by this update; the PR has no description.
 - `simulation-lifecycle` — PR #9: 2 of 104 ticked, 1 in progress (skeletons and run

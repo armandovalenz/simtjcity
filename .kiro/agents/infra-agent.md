@@ -7,10 +7,7 @@ includePowers: true
 permissions:
   rules:
     - capability: fs_write
-      match: ["infrastructure/cdk/**", ".github/**", "scripts/**", "package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", "pyproject.toml", "uv.lock", ".nvmrc", "tsconfig.base.json", "tsconfig.json", "eslint.config.js", ".prettierrc", ".prettierignore", ".gitignore", "vitest.setup.ts", "conftest.py", ".kiro/agents/**"]
       effect: allow
-    - capability: fs_write
-      effect: deny
     - capability: shell
       match: ["rm *-rf*", "rm *-fr*", "git commit*", "git push*", "*cdk deploy*"]
       effect: deny

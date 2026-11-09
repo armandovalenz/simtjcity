@@ -84,8 +84,12 @@ export const ScenarioSchema = z.strictObject({
   scenarioId: ID_SCHEMAS.scn,
   projectId: ID_SCHEMAS.prj,
   areaId: ID_SCHEMAS.area,
+  /** The network revision every version of this scenario is built on (X-02). */
+  networkRevisionId: ID_SCHEMAS.net,
   name: boundedString('MAX_NAME_LENGTH', { min: 1 }),
   headVersionId: VersionIdSchema,
+  /** Cognito `sub` of the creator; an audit field only, never an access check (X-02). */
+  createdBy: UuidSchema,
   createdAt: UtcTimestampSchema,
 });
 

@@ -1,0 +1,27 @@
+# gitleaks configuration for SimTJ City CI (Requirements 6.7, 16.7).
+#
+# The Secrets_Scan runs over the pull request diff and over the synth output in
+# cdk.out/:
+#   gitleaks git --log-opts "origin/main..HEAD" --config scripts/ci/gitleaks.toml
+#   gitleaks dir cdk.out                         --config scripts/ci/gitleaks.toml
+#
+# This config EXTENDS the gitleaks default rule set — it does not replace it —
+# so every built-in secret detector stays active.
+#
+# IMPORTANT (Requirement 16.7): this config adds NO allowlist for anything under
+# cdk.out/. Scanning the synth output for leaked secrets is the entire point of
+# the cdk.out scan; exempting it would defeat the gate. Do not add a path,
+# regex, or commit allowlist that covers cdk.out/ here.
+
+title = "SimTJ City gitleaks config"
+
+[extend]
+# Inherit all of gitleaks' built-in rules. Any project-specific rules would be
+# added below under [[rules]]; none are needed today.
+useDefault = true
+
+# No [allowlist] / [[rules.allowlist]] section is defined.
+#
+# In particular, NOTHING under cdk.out/ is allowlisted. If a future, narrowly
+# justified allowlist entry becomes strictly necessary, document the reason
+# inline and keep it as tight as possible — but it must never exempt cdk.out/.

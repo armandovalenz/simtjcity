@@ -1,0 +1,15 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/odMatrix/2"
+  ],
+  "fieldCodes": {
+    "/odMatrix/2": "DUPLICATE"
+  },
+  "criteria": [
+    "24.17"
+  ],
+  "refinements": [
+    "RF-19"
+  ]
+}

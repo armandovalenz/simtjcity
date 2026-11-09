@@ -1,0 +1,84 @@
+#
+# No IAM wildcard actions on a Data_Service (Requirement 3.2)
+#
+# No IAM identity-policy Allow statement may use Action "*" or a
+# "<service>:*" wildcard for any Data_Service. Per requirements.md the
+# Data_Services are: S3, DynamoDB, AWS IoT Core, Amazon Bedrock and Bedrock
+# AgentCore -- i.e. the service prefixes s3, dynamodb, iot, bedrock and
+# bedrock-agentcore.
+#
+# Scope: this rule inspects IAM *identity* policies only
+# (AWS::IAM::Policy, AWS::IAM::Role inline policies, AWS::IAM::ManagedPolicy).
+# It deliberately does NOT inspect AWS::S3::BucketPolicy, whose TLS-only Deny
+# statement legitimately uses "s3:*" (asserted by s3_bucket_security.guard).
+# Only Effect == 'Allow' statements are checked; a Deny with a wildcard is a
+# guardrail, not a grant.
+#
+# Guard evaluates the Action value both as a scalar and as a list by testing
+# each forbidden literal against the Action node. A statement whose Action is a
+# scalar "*" / "s3:*" / "dynamodb:*" / "iot:*" / "bedrock:*" /
+# "bedrock-agentcore:*", OR a list that contains any of them, FAILS.
+#
+
+let iam_policies = Resources.*[ Type == 'AWS::IAM::Policy' ]
+let iam_managed_policies = Resources.*[ Type == 'AWS::IAM::ManagedPolicy' ]
+let iam_roles = Resources.*[
+    Type == 'AWS::IAM::Role'
+    Properties.Policies exists
+]
+
+#
+# AWS::IAM::Policy resources.
+#
+rule iam_policy_no_data_service_wildcard when %iam_policies !empty {
+    %iam_policies {
+        Properties.PolicyDocument.Statement[
+            Effect == 'Allow'
+        ] {
+            Action != '*'
+            Action != 's3:*'
+            Action != 'dynamodb:*'
+            Action != 'iot:*'
+            Action != 'bedrock:*'
+            Action != 'bedrock-agentcore:*'
+        }
+    }
+}
+
+#
+# AWS::IAM::ManagedPolicy resources.
+#
+rule iam_managed_policy_no_data_service_wildcard when %iam_managed_policies !empty {
+    %iam_managed_policies {
+        Properties.PolicyDocument.Statement[
+            Effect == 'Allow'
+        ] {
+            Action != '*'
+            Action != 's3:*'
+            Action != 'dynamodb:*'
+            Action != 'iot:*'
+            Action != 'bedrock:*'
+            Action != 'bedrock-agentcore:*'
+        }
+    }
+}
+
+#
+# Inline policies on AWS::IAM::Role.
+#
+rule iam_role_inline_no_data_service_wildcard when %iam_roles !empty {
+    %iam_roles {
+        Properties.Policies[*] {
+            PolicyDocument.Statement[
+                Effect == 'Allow'
+            ] {
+                Action != '*'
+                Action != 's3:*'
+                Action != 'dynamodb:*'
+                Action != 'iot:*'
+                Action != 'bedrock:*'
+                Action != 'bedrock-agentcore:*'
+            }
+        }
+    }
+}

@@ -27,6 +27,7 @@ shape exists.
   request and its lifecycle, one valid shape per `status` (Requirement 26, A-26).
 
 ### Study area and network
+- **StudyArea** — `failure` bounds tightened (reasons 50 to 5, ids per reason 100 to 16, reason length 500 to 100 via new `MAX_FAILURE_REASON_LENGTH`) so a worst-case FAILED item fits `MAX_METADATA_ITEM_BYTES` (DC-26). No version bump: 1.0.0 is unreleased.
 
 - **StudyArea** — bounded study geography; `boundary` is an Axis_Aligned_Box
   (DC-4) and the status values are the producer's (DC-5), with `networkRevisionId`
@@ -46,6 +47,17 @@ shape exists.
 - **DemandBuild** — demand build state and result; `failure.details` is an
   optional strict object for the synthetic-demand counts and tool name (DC-10),
   and `failure.code` accepts the DEMAND_* codes (DC-2).
+- **DemandOdInputs** — the `od-inputs.json` artifact (`odInputs` role): Traffic_Inputs,
+  OD_Matrix and the *applied* Time_Profile, which is required here (synthetic-demand
+  gap X-01). Same RF-19, RF-20, RF-21 and `OD_BUS_NOT_ALLOWED` behaviour as `DemandRequest`.
+- **DemandPointer** — the DynamoDB pointer to a demand revision (gap X-01); `READY`
+  carries `manifestS3Key` and `manifestChecksum`, `FAILED` carries only
+  `failure.code`; `synthetic` and `dataLabel` are literals. `DemandPointerView`
+  is unchanged.
+- **PerClassCounts** (embedded, no `schemaVersion`) — registered as its own Contract:
+  one non-negative count per `VehicleClass`, no `bus` key. The shape was already
+  used by `failure.details.byVehicleClass` and `odTotalsByVehicleClass`; no
+  existing document changes (gap X-01).
 - **DemandRevisionManifest** — immutable synthetic demand build record; `synthetic`
   is fixed to literal `true` for major version 1 so no document can describe
   demand as observed (Requirement 17.6, product truthfulness rule 1).
@@ -87,3 +99,22 @@ shape exists.
   `numericDeltasSource` is the literal `computed-tool`, `comparable: false` forbids
   findings, and at least one `limitations` entry starts with
   `SYNTHETIC_DEMAND_LIMITATION` (RF-13).
+- **Demand draft fixtures** — `valid`, `zone-has-no-sink` and `zone-has-no-source`
+  now carry the Traffic_Inputs that give the Surrounding_Zone its source/sink role
+  (D-14, DC-28). Fixture-only; no schema change.
+
+### Geospatial persistence (gaps X-02, X-03, X-06; DC-25)
+Added before 1.0.0 ships, so these are part of the initial release rather than a
+MINOR or MAJOR change to a published version.
+- **Scenario** — `networkRevisionId` (the revision every version of the scenario
+  is built on) and `createdBy` (Cognito `sub`, audit only) are now required (X-02).
+- **ZoneSetPointer** — the DynamoDB pointer to an immutable zone set manifest;
+  `status` is the single value `READY` (X-03).
+- **ConversionSettings** — `conversion-settings.json`: projection, buffer,
+  highway filter, netconvert options and version, and transit headway sources
+  (X-06).
+- **IdMapping** — `id-mapping.json`: OSM to SUMO edge, junction and transit stop
+  mapping; `provenance` is a discriminated union, and a `GENERATED` entry
+  requires a `reason` (X-06).
+- **FeatureIndex** — `feature-index.json`: the 50 m grid index over edges and
+  junctions of one network revision (X-06).

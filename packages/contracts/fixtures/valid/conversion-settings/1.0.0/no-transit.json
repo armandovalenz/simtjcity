@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "1.0.0",
+  "settingsVersion": "1.0.0",
+  "projection": "+proj=utm +zone=11 +datum=WGS84 +units=m +no_defs",
+  "bufferMeters": 0,
+  "highwayTypes": [],
+  "includeTransit": false,
+  "maxUnreachableEdgeShare": 0.5,
+  "vehiclePermittedClass": "passenger",
+  "netconvertVersion": "1.20.0",
+  "netconvertOptions": [],
+  "transitRouteTypes": [],
+  "defaultHeadwayMinutes": 120,
+  "transitRouteHeadwaySources": [],
+  "excludedTransitRoutes": []
+}

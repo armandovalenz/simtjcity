@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/transitStops/0/osmRefs/0/type"
+  ],
+  "fieldCodes": {
+    "/transitStops/0/osmRefs/0/type": "INVALID_ENUM"
+  },
+  "criteria": [
+    "10.9"
+  ],
+  "refinements": []
+}

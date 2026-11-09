@@ -1,0 +1,10 @@
+{
+  "passenger": 10000001,
+  "taxi": 10,
+  "motorcycle": 10,
+  "delivery": 10,
+  "truck": 10,
+  "trailer": 10,
+  "coach": 10,
+  "bicycle": 10
+}

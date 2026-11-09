@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "cursor": {
+      "maxLength": 2048,
+      "type": "string",
+      "x-simtj-bound": "MAX_CURSOR_LENGTH"
+    },
+    "limit": {
+      "maximum": 100,
+      "minimum": 1,
+      "type": "integer",
+      "x-simtj-bound": "MAX_PAGE_LIMIT"
+    }
+  },
+  "type": "object"
+}

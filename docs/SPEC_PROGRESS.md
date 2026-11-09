@@ -1,20 +1,23 @@
 # SimTJ City — spec task execution progress
 
-_Last updated 2026-11-02 after `data-contracts` completed and merged to `main`
-(PR #1). Source of truth: the checkbox markers in `.kiro/specs/<spec>/tasks.md`
-and the DAG task tool. Leaf counts for `data-contracts` come from the task tool
-(authoritative); other specs are counted from their `tasks.md` sub-task
-checkboxes._
+_Last updated 2026-11-08 — `infrastructure-security` complete (136/136, gate G1
+passed on a clean clone); `geospatial-persistence` complete (138/138, gate G2
+passed); `synthetic-demand` complete (82/82, gate G2 passed on a clean clone). Source of truth:
+the checkbox markers in `.kiro/specs/<spec>/tasks.md` and the DAG task tool. Leaf
+counts for completed specs come from the task tool (authoritative); other specs are
+counted from their `tasks.md` sub-task checkboxes._
 
 ## Summary
 
-- **Specs:** 14 total — 2 complete, 12 not started
-- **Leaf tasks:** 160 of 1394 complete (11%), rest not started
-- **Overall:** `██░░░░░░░░░░░░░░░░░░` 11%
+- **Specs:** 14 total — 5 complete, 9 not started
+- **Leaf tasks:** 516 of 1466 complete (35%)
+- **Overall:** `███████░░░░░░░░░░░░░` 35%
 - **Wave 0:** `repo-scaffold` complete, gate G0 passed.
 - **Wave 1:** `data-contracts` **complete (139/139), gate G1 passed, merged to
-  `main`.** `infrastructure-security` is now unblocked (it depended on contracts
-  merging first).
+  `main`.** `infrastructure-security` **complete (136/136), gate G1 passed** —
+  ready to merge. `geospatial-persistence` **complete (138/138), gate G2
+  passed**. `synthetic-demand` **complete (82/82), gate G2 passed** on a clean clone (HEAD `7b0825e` +
+  uncommitted overlay); open follow-ups X-01..X-06 below.
 
 ## Progress by spec
 
@@ -24,19 +27,19 @@ Ordered most to least complete. "Tasks" counts leaf (sub) tasks; section headers
 |---|---|--:|--:|--:|--:|---|
 | `repo-scaffold` | Complete | 21 | 0 | 21 | 100% | `████████████` |
 | `data-contracts` | Complete | 139 | 0 | 139 | 100% | `████████████` |
+| `infrastructure-security` | Complete | 136 | 0 | 136 | 100% | `████████████` |
+| `geospatial-persistence` | Complete | 138 | 0 | 138 | 100% | `████████████` |
+| `synthetic-demand` | Complete | 82 | 0 | 82 | 100% | `████████████` |
 | `2d-editor` | Not started | 0 | 145 | 145 | 0% | `░░░░░░░░░░░░` |
 | `integrated-e2e` | Not started | 0 | 127 | 127 | 0% | `░░░░░░░░░░░░` |
 | `web-shell-auth` | Not started | 0 | 113 | 113 | 0% | `░░░░░░░░░░░░` |
-| `geospatial-persistence` | Not started | 0 | 111 | 111 | 0% | `░░░░░░░░░░░░` |
 | `scenario-comparison` | Not started | 0 | 111 | 111 | 0% | `░░░░░░░░░░░░` |
-| `infrastructure-security` | Not started | 0 | 107 | 107 | 0% | `░░░░░░░░░░░░` |
 | `ai-evaluation-agent` | Not started | 0 | 105 | 105 | 0% | `░░░░░░░░░░░░` |
 | `simulation-lifecycle` | Not started | 0 | 98 | 98 | 0% | `░░░░░░░░░░░░` |
 | `ai-planning-agent` | Not started | 0 | 90 | 90 | 0% | `░░░░░░░░░░░░` |
 | `3d-playback` | Not started | 0 | 88 | 88 | 0% | `░░░░░░░░░░░░` |
 | `realtime-mqtt` | Not started | 0 | 73 | 73 | 0% | `░░░░░░░░░░░░` |
-| `synthetic-demand` | Not started | 0 | 66 | 66 | 0% | `░░░░░░░░░░░░` |
-| **Total** | | **160** | **1234** | **1394** | **11%** | `██░░░░░░░░░░` |
+| **Total** | | **516** | **950** | **1466** | **35%** | `████░░░░░░░░` |
 
 ## Detail — specs with activity
 
@@ -86,51 +89,218 @@ demand-totals shapes; PlanningProposal, PlanningCandidate, EvaluationReport,
 EvaluationFinding, EvaluationReportSummary, EvaluationReportList; ProjectDeletionRecord;
 ErrorEnvelope.
 
-**Shared pure logic (identical TS + Python):** `authorize`/`resolveRole`, the
-Key_Builder (S3 + DynamoDB keys) with `parseKey`, `computeRunFingerprint`, the
-Reference_Checker, `operationTargetKey`/`mergeCandidateOperations`, comparison delta
-arithmetic + `checkReportAgainstComparison`, and the deletion TTL/time helpers. Plus
-the generation pipeline (Zod → JSON Schema → Pydantic + constants + bound fixtures) and
-the cross-language parity artifacts and drift check.
+### `infrastructure-security` — 100% (136/136 leaf tasks) — gate G1 passed
 
-**Correctness Properties proven:** all `FOR ALL` criteria have a property test
-(TS and/or Python per the design's language list), including the 15 cross-language
-parity properties (TS-reads-Python, Python-reads-TS, invalid-fixture parity,
-fingerprint, Key_Builder, authorization, reference-checker, merge, deletion decisions,
-etc.). 100-run budget, deterministic CI seed.
+All twelve stacks, the cross-stack test suite, cfn-guard rules, the CI/deploy
+workflows, operator scripts (deploy, teardown, admin bootstrap, E2E users,
+fallback seeder), the Request_Register, README and runbooks are all complete.
 
-**Decisions recorded:** DC-1 through DC-24 plus the resolved cross-document
-ambiguities (D-04 `scenarioVersionId`, D-05 version-id format, `baseNetworkRevisionId`,
-`VERSION#v000001`, the `run.stage` status pair). Documented in
-`packages/contracts/DECISIONS.md`; compatibility policy + per-contract 1.0.0 entries in
-`CHANGELOG.md`.
+**Current test suite: 67 files / 972 tests passing** (Vitest, Node 24).
+Both `dev` and `demo` synths succeed credential-free with zero unsuppressed
+cdk-nag findings. Typecheck, lint, and `bash -n` / shellcheck on all scripts
+are clean.
 
-**Bugs found and fixed during the run:**
-- Nondeterministic property tests (Properties 57/58, string-length) that failed only
-  on certain test-file orders — fixed with content-refinement-aware seed selection;
-  verified across 8 clean full-suite runs.
-- A regression in the Python string-length property surfaced mid-run and fixed.
-- A false positive in the workspace WS-PBT linter (`scripts/check-workspace.mjs`) that
-  flagged the legitimate domain `seed` field (Req 21.1) and the word `@settings` in
-  docstrings — narrowed so it still catches real fast-check/Hypothesis overrides.
-  (Infra-owned; folded into the contracts branch per the fast-path decision since the
-  product is not yet in production.)
+**Gate G1 passed on a clean clone.** Checks that need a human-approved deploy
+environment and a real AWS account (IS-3, IS-5, IS-6, Pre_Token p95) remain
+unmeasured.
 
-**DC-3 MQTT payload evidence (section 10.4):** measured bytes for max-size
-`RunEvent` members against the 65,536-byte limit — `run.progress` 268,
-`run.stage` 248, `run.warning` 790, `run.completed` 1275, `run.telemetry` 45,257.
-The 200-vehicle telemetry cap keeps the largest member near 45 KB, under the limit.
+| # | Section | Status |
+|---|---|---|
+| 1 | Decision records (ADR-009/010/011) and change-request PRs | ✅ done |
+| 2 | Package skeleton and committed `cdk.json` context | ✅ done |
+| 3 | Naming, limits and configuration (pure) | ✅ done |
+| 4 | IAM core: matching, S3 patterns, permission table + linter | ✅ done |
+| 5 | Pure planners (auth URLs, CSP, SPA rewrite, DNS, ASL check, Runtime_Config, register) | ✅ done |
+| 6 | Checkpoint: pure core complete | ✅ done |
+| 7 | Base constructs and aspects (`SimtjStack`, `ComponentFunction`, `FargateJob`, `JobStateMachine`, custom resources, tags, log groups, cdk-nag) | ✅ done |
+| 8 | Network_Stack and `bin/app.ts` entry | ✅ done |
+| 9 | Storage_Stack | ✅ done |
+| 10 | Metadata_Stack with `ProjectItemsIndex` | ✅ done |
+| 11 | Cost_Stack with Limits_Parameters and the Fallback_Flag | ✅ done |
+| 12 | Auth_Stack (ADR-009 merged) | ✅ done |
+| 13 | Agents_Stack | ✅ done |
+| 14 | Simulation_Stack | ✅ done |
+| 15 | Realtime_Stack | ✅ done |
+| 16 | Checkpoint: data/auth/agents/simulation/realtime stacks | ✅ done |
+| 17 | Api_Stack (project deletion + AI workers + P1 custom domain) | ✅ done |
+| 18 | Web_Cert_Stack and Web_Stack (ADR-010/011 merged) | ✅ done |
+| 19 | Observability_Stack | ✅ done |
+| 20 | CI_Access_Stack (GitHub OIDC) | ✅ done |
+| 21 | Cross-stack tests (role-policies, synth-scan, source scans) | ✅ done |
+| 22 | Checkpoint: all stacks and cross-stack tests | ✅ done |
+| 23 | cfn-guard rules + cdk-nag finalize + gitleaks config | ✅ done |
+| 24 | CI workflow (`ci.yml`) and deploy workflow (`deploy.yml`) | ✅ done |
+| 25 | Operator scripts (`deploy.sh`, `teardown.sh`, admin/E2E/seeder scripts) | ✅ done |
+| 26 | Request_Register (`REQUESTS.md`, IR-001–IR-020) wired into synth | ✅ done |
+| 27 | README and SES runbook | ✅ done (27.3 runbook/readme tests) |
+| 28 | Gate G1 evidence | ✅ done |
+| 29 | Gate G1 checkpoint | ✅ done |
 
-**Known follow-up / documented debt (owned by sibling families, tracked in
-`DECISIONS.md` and enforced by `fixtures-coverage.test.ts`):** invalid-fixture tags for
-rejection criteria 2.2/2.3/2.4/2.6/7.5 and refinements RF-11/RF-11b/RF-11c/RF-27
-(geo-primitive & scenario-version families), and a standalone valid fixture for
-`EvaluationFinding` (AI evaluation family). Each needs its own contract-change PR.
+**What was built (summary):**
 
-**G1 evidence note:** the gate evidence (exit codes, counts, negative checks, pinned
-versions) is recorded in `.kiro/specs/data-contracts/ORCHESTRATION_NOTES.md`. Two
-line items (DC-3 byte counts and R-12 trajectory parse times) are referenced rather
-than freshly captured; transcribe into the PR record if literal evidence is needed.
+- **13 stacks** (Network, Storage, Metadata, Cost, WebCert, Auth, Agents, Simulation,
+  Realtime, Api, Web, Observability + account-scoped CiAccess) synthesize credential-free.
+- **67 Vitest test files / 972 tests** — per-stack colocated tests, 19 fast-check
+  property tests (Properties 1–19), whole-app synth-scan, per-role IAM snapshots,
+  source-code literal scans, workflow YAML audit, script-behaviour harness with
+  fake-aws, register link-coverage, runbook/readme doc assertions.
+- **GitHub Actions:** `ci.yml` (PR + push gate: build → lint → typecheck → test →
+  contracts drift → synth dev+demo → cfn-guard → gitleaks) and `deploy.yml`
+  (workflow_dispatch, human-gated OIDC, plan+deploy jobs, `SimTJ-Shared-Diff` /
+  `SimTJ-Shared-Deploy-<env>` roles).
+- **Operator scripts:** `scripts/deploy.sh`, `teardown.sh`, `create-first-admin.sh`,
+  `set-auth-secrets.sh`, `create-e2e-users.sh`, `revoke-user-sessions.sh`,
+  `seed-demo-fallback.sh`/`.mjs` (P1, A-09 gated), with `scripts/lib/guard.sh`,
+  `stack-order.mjs`, and `seed-check.mjs`.
+- **Install scripts:** `scripts/ci/install-cfn-guard.sh` (cfn-guard 3.2.1, real
+  SHA-256 verified) and `install-gitleaks.sh` (gitleaks 8.30.1, real SHA-256).
+- **Docs:** `infrastructure/cdk/README.md` (deploy prerequisites, first-deploy
+  sequence, Measured table), `docs/runbooks/ses-email.md` (8-section SES runbook,
+  IS-3 DKIM gate, first-admin bootstrap), `infrastructure/cdk/REQUESTS.md`
+  (Request_Register IR-001–IR-020, wired into `loadConfig` so an unknown
+  `requestId` fails synth).
+
+**Bugs caught by tests (real issues fixed):**
+
+- `lib/permissions.ts` doubled wildcard for `name/suffix` S3 refs and failed to
+  substitute `<env>` in `iotClient` ARNs — both caught by fast-check Properties
+  12 and 13, fixed in place, properties not weakened.
+- `lib/aspects/log-groups.ts` skipped CDK `CustomResourceProvider` handler Lambdas
+  (emitted as raw `CfnResource`, not `CfnFunction`) — caught by the whole-app
+  synth-scan (task 21.2 requirement R-10), fixed with a raw-CfnResource branch and
+  a per-stack late-sweep validation hook.
+- `lib/aspects/tags.ts` Tag-aspect stabilization loop (`PossibleInfiniteLoopDetected`)
+  — fixed by moving from `Tags.of().add()` to `TagManager.of(node).setTag(key,value,100)`.
+- `lib/constructs/component-function.ts` `require('node:fs')` failed in the compiled
+  ESM synth bundle (no `require` shim) — fixed to a top-level `import * as fs`.
+
+**Cross-spec gaps recorded and open** (each needs its own PR in the owning spec):
+- G-01 (IR-020): `@simtj/contracts` does not export the flat Key_Builder template
+  table; `lib/s3-prefixes.ts` hand-maintains `EVALUATION_REPORT_TEMPLATE`.
+- G-02/G-03: job entrypoints and failure handlers (simulation-lifecycle).
+- G-11: User_E token path (integrated-e2e).
+- G-16: IoT authorizer naming (realtime-mqtt).
+- G-17: project-delete-worker safety margin (geospatial-persistence).
+- A-09: `PRECOMPUTED` data label not yet in `@simtj/contracts`; the
+  `seed-demo-fallback` seeder is gated behind a clear error naming A-09.
+
+### `geospatial-persistence` — 100% (138/138 leaf tasks) — gate G2 passed
+
+All sections complete (1–27). Gate G2 passed on a clean clone of HEAD `7b0825e`
+plus an uncommitted overlay of infra fixes (`allowBuilds.esbuild`, cdk test
+tmpdir cleanup); without the overlay, install fails at HEAD. Evidence:
+`packages/geospatial/G2_EVIDENCE.md`. Note: section headers 11, 14 and 15 show
+unchecked at the top-level despite all their leaves being `[x]` — a minor
+bookkeeping gap, all substantive work is done. Uncommitted on the working branch.
+
+| # | Section | Status |
+|---|---|---|
+| 1 | Shared root manifests, package skeletons and prerequisites | ✅ done |
+| 2 | `@simtj/geospatial` projection, area and box | ✅ done |
+| 3 | `@simtj/geospatial` spatial lookup and `roads.geojson` schema | ✅ done |
+| 4 | `@simtj/geospatial` zones and TAZ | ✅ done |
+| 5 | Checkpoint: `@simtj/geospatial` pure modules | ✅ done |
+| 6 | `simtj_geoprep` pure modules | ✅ done |
+| 7 | `simtj_geoprep` Network_Preparer with the real netconvert | ✅ done |
+| 8 | Checkpoint: `simtj_geoprep` | ✅ done |
+| 9 | Zona Río fixture | ✅ done |
+| 10 | Checkpoint: fixture | ✅ done |
+| 11 | `services/api` core: adapters, store and pipeline | ✅ done (all leaves `[x]`, header not ticked) |
+| 12 | Checkpoint: `services/api` core | ✅ done |
+| 13 | Projects and membership | ✅ done |
+| 14 | Study areas | ✅ done (all leaves `[x]`, header not ticked) |
+| 15 | Scenarios and versions | ✅ done (all leaves `[x]`, header not ticked) |
+| 16 | Zone sets | ✅ done |
+| 17 | Demand inputs and demand switch | ✅ done |
+| 18 | Approval merge | ✅ done |
+| 19 | Artifact access | ✅ done |
+| 20 | Allowlist and Pre_Token_Trigger | ✅ done |
+| 21 | Project deletion | ✅ done |
+| 22 | Orphan_Sweeper and job failure handlers | ✅ done |
+| 23 | Cross-route properties, static checks and bundles | ✅ done |
+| 24 | Checkpoint: route handlers | ✅ done |
+| 25 | Integration tests with DynamoDB Local and MinIO | ✅ done |
+| 26 | Evidence and documentation | ✅ done |
+| 27 | Gate G2 checkpoint | ✅ done |
+
+## Open follow-ups
+
+From `packages/geospatial/G2_EVIDENCE.md`:
+
+- **Uncommitted overlay:** `allowBuilds.esbuild` and the cdk test tmpdir cleanup
+  (`vitest.config.ts`, `test/global-tmpdir.ts`) still need committing by `infra-agent`.
+- **Fakes in integration:** Cognito, Step Functions, Lambda and SSM are fakes; the
+  job is a local subprocess. No cloud execution happened.
+- **`scenario-engine` `validatePatchSet` missing:** the validator fails closed, so
+  patch-set validation is not exercised end to end.
+- **CDK env gaps:** `NETWORK_PREP_STATE_MACHINE_ARN`, `DEMAND_BUILD_STATE_MACHINE_ARN`
+  and `MAX_PROJECT_DELETION_SECONDS` unset for the API; sweeper and failure
+  handlers not wired (`infra-agent` requests).
+- **Accepted fixture-only tolerance (R-01):** `maxUnreachableEdgeShare` 0.02 in
+  `FIXTURE_SETTINGS` only. Default settings still reject the real Zona Río box with
+  `TOPOLOGY_INVALID/UNREACHABLE_REGION`.
+- **Contract gap:** `CreateScenarioVersionRequest` with a nested unsupported
+  `schemaVersion` returns a different code than specified (`contracts-agent`).
+- **Unmeasured hypotheses 21.1 and 24.9:** human-run in dev, see `PERFORMANCE.md`;
+  no number is claimed.
+- **Leaked `cdk.out*` dirs:** 576 old directories in the temp dir; delete manually.
+
+### `synthetic-demand` — 100% (82/82 leaf tasks) — gate G2 passed
+
+All sections complete including gate G2, which passed on a clean clone of HEAD
+`7b0825e` plus an uncommitted overlay (64 changed tracked files, 161 untracked).
+Evidence: `packages/demand/G2_EVIDENCE.md`. Built as planned in Python 3.12 with
+`uv` under `packages/demand`. Sections 1–4 headers are checked; sections 5–15
+(with gaps 7, 9, 11) have all leaves `[x]` but headers not ticked — all
+substantive work is done.
+
+| # | Section | Status |
+|---|---|---|
+| 1 | Shared root manifests, package skeleton and prerequisites | ✅ done |
+| 2 | Errors and the schema layer | ✅ done |
+| 3 | Zones and the semantic layer | ✅ done |
+| 4 | Allocation, O-format and vTypes | ✅ done |
+| 5 | Canonical XML, routability accounting and the outcome gate | ✅ done (all leaves `[x]`) |
+| 6 | Fingerprint and manifest | ✅ done (all leaves `[x]`) |
+| 8 | SUMO tools and the pipeline with real tools | ✅ done (all leaves `[x]`) |
+| 10 | Orchestrator and persistence with fakes | ✅ done (all leaves `[x]`) |
+| 12 | AWS adapters, limits, task entrypoint and CLI | ✅ done (all leaves `[x]`) |
+| 13 | Read function and the public Routability_Checker | ✅ done (all leaves `[x]`) |
+| 14 | Zona Río demand fixture | ✅ done (all leaves `[x]`) |
+| 15 | Cross-cutting checks and documentation | ✅ done (all leaves `[x]`) |
+| 16 | Gate G2 checkpoint | ✅ done |
+
+**Gate G2 evidence (clean clone, observed):** `uv sync --locked`, `uv run pytest`
+(13393 passed), `pytest packages/demand -m sumo` (15 passed), `ruff check`,
+`ruff format --check` and `simtj-demand rebuild-fixture --check` (all 5 checksums
+match) all exit 0; `CI=1` profile run 504 passed. arm64 + `eclipse-sumo` 1.28.0
+wheel only. The clean clone caught real defects (git-ignored lane-permission net,
+Property 2 `filter_too_much`, Property 3 builder bug), all fixed without weakening
+tests.
+
+**Open follow-ups** (from `packages/demand/G2_EVIDENCE.md`):
+
+- **X-01 (contracts-agent):** `DemandPointer`, `DemandOdInputs`, `PerClassCounts`
+  and draft cases (incl. DC-28 fixture fix) are uncommitted; contracts PR not
+  merged. `pnpm lint` fails on `demand-pointer.test.ts` (`numRuns` override, Req
+  7.10) and must be fixed first. Property 16 refinement-skip question still to be
+  raised.
+- **X-02 (infra-agent, IR-010):** `demand-build-task` lacks `s3:DeleteObject` on
+  `projects/*/demand/*`; `LIMITS_PARAMETER_PREFIX` not set; no Choice on
+  `$.Containers[0].ExitCode`.
+- **X-03 (infra-agent, IR-011):** `orphan-sweeper` does not delete on `demand`.
+- **X-04 (simulation-agent):** no SUMO image, no `build-demand` entrypoint, no
+  run-time `vtypes.add.xml` load order; image SUMO version unknown.
+- **X-06 (docs gap):** `DEMANDFP#` claim item and the "no GSI1 on FAILED pointers"
+  rule are missing from `docs/DATA_MODEL.md` and the geospatial-persistence item
+  table.
+- **R-C:** x86_64 unverified; committed `CHECKSUMS` hold for arm64 + SUMO 1.28.0.
+- **Not run:** cloud integration tests (need deployed infra and credentials),
+  fixture rebuild in the ARM64 image (blocked by X-04), GitHub Actions CI.
+- **Root `pnpm format:check` script missing** although `tech.md` lists it
+  (`pnpm exec prettier --check .` fails on 124 files). `infra-agent` item: add the
+  script or amend `tech.md`.
+- **Optional:** X-05 (`assumptions.toolOptions`); X-07 has no separate `-m sumo` CI job.
 
 ## Not started
 
@@ -138,22 +308,26 @@ than freshly captured; transcribe into the PR record if literal evidence is need
 - `3d-playback` — 0 of 88 tasks
 - `ai-evaluation-agent` — 0 of 105 tasks
 - `ai-planning-agent` — 0 of 90 tasks
-- `geospatial-persistence` — 0 of 111 tasks
-- `infrastructure-security` — 0 of 107 tasks (now unblocked — contracts merged)
 - `integrated-e2e` — 0 of 127 tasks
 - `realtime-mqtt` — 0 of 73 tasks
 - `scenario-comparison` — 0 of 111 tasks
 - `simulation-lifecycle` — 0 of 98 tasks
-- `synthetic-demand` — 0 of 66 tasks
 - `web-shell-auth` — 0 of 113 tasks
 
 ## Method and caveats
 
-- `data-contracts` leaf counts come from the DAG task tool (the orchestrator's
-  authoritative state, 139 leaf tasks). Other specs are counted from `tasks.md`
-  sub-task checkboxes; their tasks.md still use `[~]` staging markers, so their
-  leaf totals are structural, not status.
-- Counts reflect what the orchestrator marked complete after verified
-  `build`/`test`/`typecheck`/`lint` runs per task, plus the G1 clean-clone gate
-  for `data-contracts`, not an independent third-party re-run.
-- Point-in-time snapshot; update after each group or checkpoint.
+- `data-contracts` leaf counts come from the DAG task tool (authoritative, 139
+  leaf tasks). `infrastructure-security` is counted from the task tool (136 total,
+  136 complete). `geospatial-persistence` is counted from the task tool (138 total,
+  138 complete). `synthetic-demand` is counted from the task tool (82 total, 82
+  complete). Other not-started specs are counted from
+  `tasks.md` sub-task checkboxes (structural, not status).
+- Leaf totals for the not-started specs use the same structural counts as before;
+  the grand total is 1466 (516 done + 950 remaining). Earlier snapshots showed 1557/1057, which
+  did not equal the sum of the per-spec rows; corrected here.
+- All completed infra-security tasks were verified with `pnpm --filter
+  infrastructure test`, `typecheck`, `lint`, and credential-free `synth` for both
+  dev and demo after each wave. No work is fabricated; the Measured rows in the
+  README remain empty until a human-approved deploy fills them.
+- `infrastructure-security` work is uncommitted on a working branch.
+- Point-in-time snapshot; update after the next gate.

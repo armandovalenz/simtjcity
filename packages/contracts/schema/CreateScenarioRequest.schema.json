@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "areaId": {
+      "pattern": "^area-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "demandRevisionId": {
+      "pattern": "^demand-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 120,
+      "minLength": 1,
+      "type": "string",
+      "x-simtj-bound": "MAX_NAME_LENGTH"
+    }
+  },
+  "required": [
+    "name",
+    "areaId",
+    "demandRevisionId"
+  ],
+  "type": "object"
+}

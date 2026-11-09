@@ -1,0 +1,16 @@
+#
+# Lambda logging configuration (Requirement 4.6)
+#
+# Every AWS::Lambda::Function must set LoggingConfig with a LogGroup, so that
+# every function writes JSON logs to an owned, retained log group rather than
+# an implicit unretained one.
+#
+
+let lambda_functions = Resources.*[ Type == 'AWS::Lambda::Function' ]
+
+rule lambda_has_logging_config when %lambda_functions !empty {
+    %lambda_functions {
+        Properties.LoggingConfig exists
+        Properties.LoggingConfig.LogGroup exists
+    }
+}

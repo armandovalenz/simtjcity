@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "1.0.0",
+  "networkRevisionId": "net-osm001",
+  "edges": [
+    {
+      "edgeId": "-12345#2",
+      "provenance": "INHERITED",
+      "osmWayIds": [
+        12345
+      ]
+    },
+    {
+      "edgeId": "12345#1",
+      "provenance": "GENERATED",
+      "reason": "EDGE_SPLIT",
+      "osmWayIds": [
+        12345
+      ]
+    },
+    {
+      "edgeId": "ramp_1",
+      "provenance": "GENERATED",
+      "reason": "RAMP_GUESS",
+      "osmWayIds": []
+    }
+  ],
+  "junctions": [
+    {
+      "junctionId": "j_centro",
+      "provenance": "INHERITED",
+      "osmNodeIds": [
+        777
+      ]
+    },
+    {
+      "junctionId": "cluster_1_2",
+      "provenance": "GENERATED",
+      "reason": "JOINED_CLUSTER",
+      "osmNodeIds": [
+        777,
+        778
+      ]
+    }
+  ],
+  "transitStops": [
+    {
+      "stopId": "stop_rio_1",
+      "osmRefs": [
+        {
+          "type": "node",
+          "id": 900
+        },
+        {
+          "type": "way",
+          "id": 901
+        }
+      ]
+    }
+  ]
+}

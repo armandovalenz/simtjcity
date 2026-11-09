@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/edges/1/reason"
+  ],
+  "fieldCodes": {
+    "/edges/1/reason": "INVALID_ENUM"
+  },
+  "criteria": [
+    "10.4"
+  ],
+  "refinements": []
+}

@@ -1,0 +1,5 @@
+{
+  "role": "featureIndex",
+  "url": "https://example-bucket.s3.us-west-2.amazonaws.com/projects/prj-tijuana/feature-index.json?X-Amz-Expires=900&X-Amz-Signature=0000",
+  "expiresAt": "2026-10-31T12:15:00Z"
+}

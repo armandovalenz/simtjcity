@@ -1,0 +1,8 @@
+{
+  "demandRevisionId": "demand-001",
+  "networkRevisionId": "net-osm001",
+  "zoneSetRevisionId": "zones-001",
+  "synthetic": false,
+  "dataLabel": "SYNTHETIC_DEMAND",
+  "createdAt": "2026-10-31T12:00:00Z"
+}

@@ -1,0 +1,78 @@
+{
+  "recipeVersion": 1,
+  "contract": "FeatureIndex",
+  "seed": {
+    "schemaVersion": "1.0.1",
+    "networkRevisionId": "net-001",
+    "bboxWgs84": [
+      -117,
+      32.4,
+      -116.9,
+      32.5
+    ],
+    "grid": {
+      "originLon": -117,
+      "originLat": 32.4,
+      "cellLonDeg": 0.0005,
+      "cellLatDeg": 0.00045,
+      "cols": 200,
+      "rows": 222,
+      "cellSizeMeters": 50
+    },
+    "edges": [
+      {
+        "edgeId": "e1",
+        "allowsVehicles": true,
+        "bbox": [
+          -117,
+          32.4,
+          -116.9,
+          32.5
+        ],
+        "coordinates": [
+          [
+            -117,
+            32.4
+          ],
+          [
+            -116.9,
+            32.5
+          ]
+        ]
+      }
+    ],
+    "junctions": [
+      {
+        "junctionId": "j1",
+        "position": [
+          -117,
+          32.4
+        ]
+      }
+    ],
+    "cells": [
+      {
+        "col": 0,
+        "row": 0,
+        "edges": [
+          0
+        ],
+        "junctions": [
+          0
+        ]
+      }
+    ]
+  },
+  "pointer": "/junctions",
+  "bound": {
+    "constant": "MAX_INDEX_JUNCTIONS",
+    "keyword": "maxItems",
+    "value": 50000
+  },
+  "growth": {
+    "rule": "repeat-last-item",
+    "params": {}
+  },
+  "targetSize": 50001,
+  "sha256": "d2b9c2d6a604ff208730162854a51508d87a653958657da549c7b98c8fdab9c3"
+}

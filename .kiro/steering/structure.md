@@ -71,7 +71,7 @@ authoritative when they disagree.
 | Spec | Agent | Owned paths |
 |---|---|---|
 | `data-contracts` | `contracts-agent` | `packages/contracts/**` |
-| `infrastructure-security` | `infra-agent` | `infrastructure/cdk/**`, `.github/**`, `scripts/**` |
+| `infrastructure-security` | `infra-agent` | `infrastructure/cdk/**`, `.github/**`, `scripts/**`, `docs/runbooks/**` |
 | `geospatial-persistence` | `geo-agent` | `packages/geospatial/**`, `services/api/**`, `fixtures/**` |
 | `2d-editor` | `map-editor-agent` | `apps/web/src/features/editor/**`, `packages/scenario-engine/**` |
 | `simulation-lifecycle` | `simulation-agent` | `containers/sumo-runner/**`, `services/simulation/**` |

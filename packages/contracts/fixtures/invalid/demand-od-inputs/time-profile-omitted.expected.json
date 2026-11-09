@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/timeProfile"
+  ],
+  "fieldCodes": {
+    "/timeProfile": "REQUIRED"
+  },
+  "criteria": [
+    "24.19"
+  ],
+  "refinements": []
+}

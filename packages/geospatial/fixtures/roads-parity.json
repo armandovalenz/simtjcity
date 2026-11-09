@@ -1,0 +1,10 @@
+{
+  "edgeCount": 3027,
+  "featureCount": 4466,
+  "junctionCount": 1439,
+  "networkRevisionId": "net-fixture-zona-rio-v1",
+  "schemaVersion": "1.0.0",
+  "stopCount": 0,
+  "transitRouteCount": 0,
+  "transitRouteIds": []
+}

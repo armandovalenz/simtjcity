@@ -1,0 +1,93 @@
+# PASS: scoped IAM identity policies (list and scalar action forms), plus a
+# BucketPolicy whose s3:* Deny is intentionally ignored by this rule.
+- name: scoped iam policies with no data-service wildcard
+  input:
+    Resources:
+      ScopedPolicy:
+        Type: AWS::IAM::Policy
+        Properties:
+          PolicyName: run-create
+          PolicyDocument:
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                Resource: arn:aws:s3:::simtj-dev-artifacts-111122223333/projects/*
+              - Effect: Allow
+                Action: dynamodb:GetItem
+                Resource: arn:aws:dynamodb:us-west-2:111122223333:table/SimTJ-Dev-Projects
+      ScopedManagedPolicy:
+        Type: AWS::IAM::ManagedPolicy
+        Properties:
+          PolicyDocument:
+            Statement:
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource: arn:aws:bedrock:us-west-2:111122223333:inference-profile/foo
+      ScopedRole:
+        Type: AWS::IAM::Role
+        Properties:
+          Policies:
+            - PolicyName: inline
+              PolicyDocument:
+                Statement:
+                  - Effect: Allow
+                    Action: bedrock-agentcore:InvokeAgentRuntime
+                    Resource: arn:aws:bedrock-agentcore:us-west-2:111122223333:runtime/simtj_dev_planning
+      TlsDenyBucketPolicy:
+        Type: AWS::S3::BucketPolicy
+        Properties:
+          PolicyDocument:
+            Statement:
+              - Effect: Deny
+                Principal: "*"
+                Action: "s3:*"
+                Resource: "*"
+                Condition:
+                  Bool:
+                    "aws:SecureTransport": "false"
+  expectations:
+    rules:
+      iam_policy_no_data_service_wildcard: PASS
+      iam_managed_policy_no_data_service_wildcard: PASS
+      iam_role_inline_no_data_service_wildcard: PASS
+
+# FAIL: data-service wildcard actions on IAM identity policies, in every form.
+- name: iam policies with data-service wildcards
+  input:
+    Resources:
+      StarPolicy:
+        Type: AWS::IAM::Policy
+        Properties:
+          PolicyName: too-broad
+          PolicyDocument:
+            Statement:
+              - Effect: Allow
+                Action: "*"
+                Resource: "*"
+      S3WildcardManagedPolicy:
+        Type: AWS::IAM::ManagedPolicy
+        Properties:
+          PolicyDocument:
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - dynamodb:*
+                Resource: "*"
+      BedrockWildcardRole:
+        Type: AWS::IAM::Role
+        Properties:
+          Policies:
+            - PolicyName: inline
+              PolicyDocument:
+                Statement:
+                  - Effect: Allow
+                    Action: bedrock:*
+                    Resource: "*"
+  expectations:
+    rules:
+      iam_policy_no_data_service_wildcard: FAIL
+      iam_managed_policy_no_data_service_wildcard: FAIL
+      iam_role_inline_no_data_service_wildcard: FAIL

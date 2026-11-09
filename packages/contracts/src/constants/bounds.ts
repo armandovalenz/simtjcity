@@ -107,10 +107,34 @@ export const MAX_TRIP_COUNT = 10_000_000;
 export const MAX_ARTIFACT_BYTES = 5_497_558_138_880; // 5 TiB, S3 object limit
 export const MAX_METRIC_VALUE = 1e12;
 export const MAX_GATEWAY_TOLERANCE_METERS = 100;
-export const MAX_FAILURE_REASONS = 50;
-export const MAX_REASON_IDS = 100;
+// StudyArea.failure bounds (DC-26). Sized so the worst-case StudyArea serializes to
+// less than MAX_METADATA_ITEM_BYTES: 5 reasons x (100-char reason + 16 SUMO ids of
+// 128 chars + count) is about 24 KB, leaving room for the other fields.
+export const MAX_FAILURE_REASONS = 5;
+export const MAX_REASON_IDS = 16;
+export const MAX_FAILURE_REASON_LENGTH = 100;
 export const MAX_CODE_LENGTH = 64;
 export const MAX_BUFFER_METERS = 5_000;
+
+// geospatial-persistence gaps X-03, X-04 and X-06 (DC-25). All †.
+// Request body ceiling, enforced before JSON.parse (16.3, X-04). 2 MiB; the
+// max-size builders in `request-body-size.test.ts` record what fits.
+export const MAX_REQUEST_BODY_BYTES = 2_097_152;
+// Ceiling of the configurable study area cap in km² (X-03, FixtureBoundaryResponse).
+export const MAX_STUDY_AREA_KM2 = 10;
+export const MAX_PRESIGNED_URL_LENGTH = 4_096;
+// Page size ceiling of every list route; a route may allow less (X-03).
+export const MAX_PAGE_LIMIT = 100;
+// ConversionSettings (X-06).
+export const MAX_NETCONVERT_OPTIONS = 2 * MAX_ARTIFACTS; // 64
+export const MAX_TRANSIT_ROUTE_TYPES = 1;
+export const MAX_EDGE_SHARE = 1;
+// Id_Mapping and Feature_Index (X-06).
+export const MAX_OSM_IDS_PER_FEATURE = 1_000;
+export const MAX_POLYLINE_POSITIONS = 1_000;
+export const MAX_GRID_AXIS_CELLS = 2_000;
+export const MAX_FEATURE_INDEX_CELLS = 100_000;
+export const MAX_FEATURES_PER_CELL = 1_000;
 
 // WGS84 axis ranges of a GeoJSON position (2.1, 2.2). Named so that the
 // position schema carries no inline numeric bound (20.2).
@@ -216,8 +240,21 @@ export const BOUNDS = Object.freeze({
   MAX_GATEWAY_TOLERANCE_METERS,
   MAX_FAILURE_REASONS,
   MAX_REASON_IDS,
+  MAX_FAILURE_REASON_LENGTH,
   MAX_CODE_LENGTH,
   MAX_BUFFER_METERS,
+  MAX_REQUEST_BODY_BYTES,
+  MAX_STUDY_AREA_KM2,
+  MAX_PRESIGNED_URL_LENGTH,
+  MAX_PAGE_LIMIT,
+  MAX_NETCONVERT_OPTIONS,
+  MAX_TRANSIT_ROUTE_TYPES,
+  MAX_EDGE_SHARE,
+  MAX_OSM_IDS_PER_FEATURE,
+  MAX_POLYLINE_POSITIONS,
+  MAX_GRID_AXIS_CELLS,
+  MAX_FEATURE_INDEX_CELLS,
+  MAX_FEATURES_PER_CELL,
   MIN_LONGITUDE,
   MAX_LONGITUDE,
   MIN_LATITUDE,

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "1.0.0",
+  "settingsVersion": "1.0.0",
+  "projection": "+proj=utm +zone=11 +datum=WGS84 +units=m +no_defs",
+  "bufferMeters": 300,
+  "highwayTypes": [
+    "primary",
+    "secondary",
+    "residential"
+  ],
+  "includeTransit": true,
+  "maxUnreachableEdgeShare": -0.1,
+  "vehiclePermittedClass": "passenger",
+  "netconvertVersion": "1.20.0",
+  "netconvertOptions": [
+    {
+      "name": "--proj",
+      "value": "+proj=utm +zone=11 +datum=WGS84 +units=m +no_defs"
+    },
+    {
+      "name": "--junctions.join",
+      "value": "true"
+    }
+  ],
+  "transitRouteTypes": [
+    "bus"
+  ],
+  "defaultHeadwayMinutes": 15,
+  "transitRouteHeadwaySources": [
+    {
+      "routeId": "osm-route-1001",
+      "source": "OSM_INTERVAL"
+    },
+    {
+      "routeId": "osm-route-1002",
+      "source": "DEFAULT"
+    }
+  ],
+  "excludedTransitRoutes": [
+    {
+      "osmRelationId": 1003,
+      "reason": "TOO_FEW_MAPPED_STOPS"
+    }
+  ]
+}

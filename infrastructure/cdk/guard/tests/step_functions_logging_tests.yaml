@@ -1,0 +1,33 @@
+# PASS: state machine logging with IncludeExecutionData false.
+- name: state machine logs without execution data
+  input:
+    Resources:
+      RunMachine:
+        Type: AWS::StepFunctions::StateMachine
+        Properties:
+          LoggingConfiguration:
+            Level: ERROR
+            IncludeExecutionData: false
+            Destinations:
+              - CloudWatchLogsLogGroup:
+                  LogGroupArn: arn:aws:logs:us-west-2:111122223333:log-group:/aws/vendedlogs/states/SimTJ-Dev-Run:*
+  expectations:
+    rules:
+      step_functions_no_execution_data: PASS
+
+# FAIL: state machine logging with IncludeExecutionData true.
+- name: state machine logs with execution data
+  input:
+    Resources:
+      LeakyMachine:
+        Type: AWS::StepFunctions::StateMachine
+        Properties:
+          LoggingConfiguration:
+            Level: ALL
+            IncludeExecutionData: true
+            Destinations:
+              - CloudWatchLogsLogGroup:
+                  LogGroupArn: arn:aws:logs:us-west-2:111122223333:log-group:/aws/vendedlogs/states/SimTJ-Dev-Leaky:*
+  expectations:
+    rules:
+      step_functions_no_execution_data: FAIL

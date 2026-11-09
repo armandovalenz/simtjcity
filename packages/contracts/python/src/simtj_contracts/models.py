@@ -117,6 +117,67 @@ class CreateAllowlistUserRequest(_gen.CreateAllowlistUserRequest):
         return self
 
 
+class CreateMembershipRequest(_gen.CreateMembershipRequest):
+    """``CreateMembershipRequest`` with RF-36: exactly one of ``userSub`` and ``email`` (22.2).
+
+    An absent key is the ``MISSING`` sentinel."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_exactly_one_member_identifier(
+                has_user_sub=self.user_sub is not MISSING,
+                has_email=self.email is not MISSING,
+            ),
+        )
+        return self
+
+
+# ---------------------------------------------------------------------------
+# geospatial-persistence gaps X-03 and X-06 (DC-25)
+# ---------------------------------------------------------------------------
+# No refinements: re-exported unchanged. The page and query contracts, the request
+# bodies, the API views and the three network artifact documents.
+class CreateStudyAreaRequest(_gen.CreateStudyAreaRequest):
+    """``CreateStudyAreaRequest`` with RF-11: ``boundary`` is a Polygon with closed rings (1.8)."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_polygon(self.boundary.coordinates, ("boundary",)),
+        )
+        return self
+
+
+class FixtureBoundaryResponse(_gen.FixtureBoundaryResponse):
+    """``FixtureBoundaryResponse`` with RF-11 and RF-11b: ``fixtureBoundary`` is an
+    Axis_Aligned_Box (1.14)."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_axis_aligned_box(
+                self.fixture_boundary.coordinates, ("fixtureBoundary",)
+            ),
+        )
+        return self
+
+
+CreateScenarioRequest = _gen.CreateScenarioRequest
+ApproveCandidateRequest = _gen.ApproveCandidateRequest
+ZoneSetPointer = _gen.ZoneSetPointer
+DemandPointerView = _gen.DemandPointerView
+PresignedArtifact = _gen.PresignedArtifact
+PageQuery = _gen.PageQuery
+ZoneSetQuery = _gen.ZoneSetQuery
+ConversionSettings = _gen.ConversionSettings
+IdMapping = _gen.IdMapping
+FeatureIndex = _gen.FeatureIndex
+
+
 # ---------------------------------------------------------------------------
 # Project, study area, network (Requirement 9)
 # ---------------------------------------------------------------------------
@@ -417,6 +478,25 @@ class DemandRequest(_gen.DemandRequest):
         return self
 
 
+class DemandOdInputs(_gen.DemandOdInputs):
+    """``DemandOdInputs`` (stored ``od-inputs.json``, X-01) with RF-20, RF-19 (nested), RF-21.
+
+    ``timeProfile`` is required here, so the draft check always receives a window.
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_demand_draft(
+                traffic_input_edge_ids=[t.edge_id for t in self.traffic_inputs],
+                od_cells=_od_triples(self.od_matrix),
+                time_window=_draft_time_window(self.time_profile),
+            ),
+        )
+        return self
+
+
 class DemandSwitch(_gen.DemandSwitch):
     """``DemandSwitch`` with RF-23: the from and to demand revisions differ (24.30)."""
 
@@ -472,6 +552,38 @@ class DemandBuild(_gen.DemandBuild):
                 and self.demand_revision_id is not None,
                 failure_code=failure.code if has_failure else None,
                 failure_retryable=failure.retryable if has_failure else None,
+            ),
+        )
+        return self
+
+
+# No refinements: a strict object with exactly one non-negative count per ``VehicleClass``
+# and no ``bus`` key (24.34); the shape behind ``DemandBuild.failure.details.byVehicleClass``
+# and ``DemandRevisionManifest.assumptions.odTotalsByVehicleClass`` (X-01).
+PerClassCounts = _gen.PerClassCounts
+
+
+def _present(value: object) -> bool:
+    """Whether an optional generated field is set (absent fields are the ``MISSING`` sentinel)."""
+    return value is not MISSING and value is not None
+
+
+class DemandPointer(_gen.DemandPointer):
+    """``DemandPointer`` (X-01) with the READY/FAILED couplings of its manifest and failure.
+
+    ``synthetic`` and ``dataLabel`` are fixed literals by the generated model, so a wrong
+    label fails the base model before this runs.
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_demand_pointer(
+                status=self.status,
+                has_manifest_s3_key=_present(self.manifest_s3_key),
+                has_manifest_checksum=_present(self.manifest_checksum),
+                has_failure=_present(self.failure),
             ),
         )
         return self
@@ -1039,9 +1151,12 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "TimeProfile": TimeProfile,
         "CreateDemandBuildRequest": CreateDemandBuildRequest,
         "DemandRequest": DemandRequest,
+        "DemandOdInputs": DemandOdInputs,
         "DemandSwitch": DemandSwitch,
         "DemandSwitchRequest": DemandSwitchRequest,
         "DemandBuild": DemandBuild,
+        "PerClassCounts": PerClassCounts,
+        "DemandPointer": DemandPointer,
         "DemandRevisionManifest": DemandRevisionManifest,
         "PatchSet": PatchSet,
         "Scenario": Scenario,
@@ -1068,6 +1183,19 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "EvaluationReportSummary": EvaluationReportSummary,
         "EvaluationReportList": EvaluationReportList,
         "ProjectDeletionRecord": ProjectDeletionRecord,
+        "CreateStudyAreaRequest": CreateStudyAreaRequest,
+        "CreateScenarioRequest": CreateScenarioRequest,
+        "CreateMembershipRequest": CreateMembershipRequest,
+        "ApproveCandidateRequest": ApproveCandidateRequest,
+        "FixtureBoundaryResponse": FixtureBoundaryResponse,
+        "ZoneSetPointer": ZoneSetPointer,
+        "DemandPointerView": DemandPointerView,
+        "PresignedArtifact": PresignedArtifact,
+        "PageQuery": PageQuery,
+        "ZoneSetQuery": ZoneSetQuery,
+        "ConversionSettings": ConversionSettings,
+        "IdMapping": IdMapping,
+        "FeatureIndex": FeatureIndex,
     }
 )
 __all__: Sequence[str] = (
@@ -1081,6 +1209,9 @@ __all__: Sequence[str] = (
     "CreateScenarioVersionRequest",
     "CreateZoneSetRequest",
     "DemandRequest",
+    "DemandOdInputs",
+    "DemandPointer",
+    "PerClassCounts",
     "DemandSwitch",
     "DemandSwitchRequest",
     "DemandBuild",
@@ -1132,6 +1263,19 @@ __all__: Sequence[str] = (
     "EvaluationReportSummary",
     "EvaluationReportList",
     "ProjectDeletionRecord",
+    "CreateStudyAreaRequest",
+    "CreateScenarioRequest",
+    "CreateMembershipRequest",
+    "ApproveCandidateRequest",
+    "FixtureBoundaryResponse",
+    "ZoneSetPointer",
+    "DemandPointerView",
+    "PresignedArtifact",
+    "PageQuery",
+    "ZoneSetQuery",
+    "ConversionSettings",
+    "IdMapping",
+    "FeatureIndex",
     "ReportMismatch",
     "check_report_against_comparison",
     "is_newer_event",

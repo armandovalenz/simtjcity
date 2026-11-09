@@ -1,0 +1,422 @@
+{
+  "$defs": {
+    "BaseTransitRoute": {
+      "additionalProperties": false,
+      "properties": {
+        "headwayMinutes": {
+          "maximum": 120,
+          "minimum": 1,
+          "type": "integer",
+          "x-simtj-bound": "MAX_HEADWAY_MINUTES"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string",
+          "x-simtj-bound": "MAX_NAME_LENGTH"
+        },
+        "routeId": {
+          "pattern": "^osm-route-[0-9]+$",
+          "type": "string"
+        },
+        "stopIds": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "maxItems": 100,
+          "minItems": 2,
+          "type": "array",
+          "x-simtj-bound": "MAX_STOPS_PER_ROUTE"
+        }
+      },
+      "required": [
+        "routeId",
+        "stopIds",
+        "headwayMinutes"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "features": {
+      "items": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "geometry": {
+                "additionalProperties": false,
+                "properties": {
+                  "coordinates": {
+                    "items": {
+                      "items": false,
+                      "maxItems": 2,
+                      "minItems": 2,
+                      "prefixItems": [
+                        {
+                          "maximum": 180,
+                          "minimum": -180,
+                          "type": "number",
+                          "x-simtj-bound": "MAX_LONGITUDE"
+                        },
+                        {
+                          "maximum": 90,
+                          "minimum": -90,
+                          "type": "number",
+                          "x-simtj-bound": "MAX_LATITUDE"
+                        }
+                      ],
+                      "type": "array"
+                    },
+                    "minItems": 2,
+                    "type": "array"
+                  },
+                  "type": {
+                    "const": "LineString",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "coordinates"
+                ],
+                "type": "object"
+              },
+              "id": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "properties": {
+                "additionalProperties": false,
+                "properties": {
+                  "allowsBus": {
+                    "type": "boolean"
+                  },
+                  "allowsVehicles": {
+                    "type": "boolean"
+                  },
+                  "fromJunctionId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "inStudyArea": {
+                    "type": "boolean"
+                  },
+                  "kind": {
+                    "const": "edge",
+                    "type": "string"
+                  },
+                  "laneCount": {
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "name": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string",
+                    "x-simtj-bound": "MAX_NAME_LENGTH"
+                  },
+                  "speedMps": {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "toJunctionId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "fromJunctionId",
+                  "toJunctionId",
+                  "laneCount",
+                  "allowsVehicles",
+                  "allowsBus",
+                  "inStudyArea",
+                  "speedMps"
+                ],
+                "type": "object"
+              },
+              "type": {
+                "const": "Feature",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "geometry",
+              "properties"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "geometry": {
+                "additionalProperties": false,
+                "properties": {
+                  "coordinates": {
+                    "items": false,
+                    "maxItems": 2,
+                    "minItems": 2,
+                    "prefixItems": [
+                      {
+                        "maximum": 180,
+                        "minimum": -180,
+                        "type": "number",
+                        "x-simtj-bound": "MAX_LONGITUDE"
+                      },
+                      {
+                        "maximum": 90,
+                        "minimum": -90,
+                        "type": "number",
+                        "x-simtj-bound": "MAX_LATITUDE"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  "type": {
+                    "const": "Point",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "coordinates"
+                ],
+                "type": "object"
+              },
+              "id": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "properties": {
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "junction",
+                    "type": "string"
+                  },
+                  "signalPhases": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "durationSeconds": {
+                          "exclusiveMinimum": 0,
+                          "maximum": 300,
+                          "type": "number",
+                          "x-simtj-bound": "MAX_SIGNAL_PHASE_SECONDS"
+                        },
+                        "phaseId": {
+                          "maxLength": 128,
+                          "minLength": 1,
+                          "pattern": "^[!-.0-~]{1,128}$",
+                          "type": "string",
+                          "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                        }
+                      },
+                      "required": [
+                        "phaseId",
+                        "durationSeconds"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 32,
+                    "type": "array",
+                    "x-simtj-bound": "MAX_PHASES_PER_SIGNAL"
+                  },
+                  "signalized": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "signalized"
+                ],
+                "type": "object"
+              },
+              "type": {
+                "const": "Feature",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "geometry",
+              "properties"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "geometry": {
+                "additionalProperties": false,
+                "properties": {
+                  "coordinates": {
+                    "items": false,
+                    "maxItems": 2,
+                    "minItems": 2,
+                    "prefixItems": [
+                      {
+                        "maximum": 180,
+                        "minimum": -180,
+                        "type": "number",
+                        "x-simtj-bound": "MAX_LONGITUDE"
+                      },
+                      {
+                        "maximum": 90,
+                        "minimum": -90,
+                        "type": "number",
+                        "x-simtj-bound": "MAX_LATITUDE"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  "type": {
+                    "const": "Point",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "coordinates"
+                ],
+                "type": "object"
+              },
+              "id": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "properties": {
+                "additionalProperties": false,
+                "properties": {
+                  "edgeId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "kind": {
+                    "const": "stop",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "edgeId"
+                ],
+                "type": "object"
+              },
+              "type": {
+                "const": "Feature",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "geometry",
+              "properties"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "maxItems": 105000,
+      "type": "array"
+    },
+    "networkRevisionId": {
+      "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "schemaVersion": {
+      "maxLength": 32,
+      "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+      "type": "string",
+      "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+    },
+    "transitRoutes": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "headwayMinutes": {
+            "maximum": 120,
+            "minimum": 1,
+            "type": "integer",
+            "x-simtj-bound": "MAX_HEADWAY_MINUTES"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string",
+            "x-simtj-bound": "MAX_NAME_LENGTH"
+          },
+          "routeId": {
+            "pattern": "^osm-route-[0-9]+$",
+            "type": "string"
+          },
+          "stopIds": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[!-.0-~]{1,128}$",
+              "type": "string",
+              "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+            },
+            "maxItems": 100,
+            "minItems": 2,
+            "type": "array",
+            "x-simtj-bound": "MAX_STOPS_PER_ROUTE"
+          }
+        },
+        "required": [
+          "routeId",
+          "stopIds",
+          "headwayMinutes"
+        ],
+        "type": "object"
+      },
+      "maxItems": 1000,
+      "type": "array"
+    },
+    "type": {
+      "const": "FeatureCollection",
+      "type": "string"
+    }
+  },
+  "required": [
+    "type",
+    "schemaVersion",
+    "networkRevisionId",
+    "transitRoutes",
+    "features"
+  ],
+  "title": "RoadsFeatureCollection",
+  "type": "object"
+}

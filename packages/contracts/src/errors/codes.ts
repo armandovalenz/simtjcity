@@ -127,6 +127,10 @@ export const FIELD_ERROR_CODES = Object.freeze({
   DEMAND_SWITCH_REQUIRED: Object.freeze({ retryable: false }),
   DEMAND_REVISION_UNCHANGED: Object.freeze({ retryable: false }),
   OD_BUS_NOT_ALLOWED: Object.freeze({ retryable: false }),
+  // X-01 (geospatial-persistence): study area and zone validation.
+  ZONE_TOO_MANY_EDGES: Object.freeze({ retryable: false }),
+  OUTSIDE_FIXTURE_BOUNDARY: Object.freeze({ retryable: false }),
+  AREA_TOO_LARGE: Object.freeze({ retryable: false }),
 } as const);
 
 export type FieldErrorCode = keyof typeof FIELD_ERROR_CODES;

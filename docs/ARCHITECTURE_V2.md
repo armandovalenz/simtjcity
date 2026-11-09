@@ -11,6 +11,9 @@
 | ADR-006 | AWS IoT Core authenticated MQTT over WSS | Live status and bounded samples | Ordering, reconnect, security |
 | ADR-007 | Two Strands agents in Bedrock AgentCore Runtime | Specialized planning and evaluation | Model latency, governance |
 | ADR-008 | Kiro Web agents working through contracts + PRs | Parallel execution without conflicts | Integration gaps |
+| ADR-009 | Amazon SES for Cognito sign-in email from `noreply@forkork.com` through an SES domain identity with Easy DKIM, sandbox for early testing, email address identity as fallback | Cognito default email sender has a low daily limit and no custom sender address | SES sandbox limits, per-tester verification, sender reputation shared with the Kork_App on `forkork.com`, DMARC alignment of the Sender_Address |
+| ADR-010 | MapTiler as the licensed vector tile provider | Hosted styles, fonts and glyphs with origin-restricted API key; already reserved by `docs/BeforeDeployment.md` | Third-party dependency and quota; key exposed in `/config.json`, protected by origin restriction not secrecy |
+| ADR-011 | Web hosting on S3 + CloudFront with Origin Access Control, ACM in `us-east-1`, Route 53 alias records in the shared `forkork.com` zone | Static SPA hosting over private origin; ACM for CloudFront must live in `us-east-1`, and alias records resolve the custom domains | Shared hosted zone with the Kork_App; cross-region certificate forces an explicit synth-time region on the Web and Web_Cert stacks |
 
 ## Diagram
 ```mermaid

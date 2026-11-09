@@ -1,0 +1,31 @@
+{
+  "fixtureBoundary": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          -117.03,
+          32.5
+        ],
+        [
+          -117,
+          32.5
+        ],
+        [
+          -117,
+          32.53
+        ],
+        [
+          -117.03,
+          32.53
+        ],
+        [
+          -117.03,
+          32.5
+        ]
+      ]
+    ]
+  },
+  "maxStudyAreaKm2": 0,
+  "areaMethod": "WGS84_ELLIPSOID_GEODESIC"
+}

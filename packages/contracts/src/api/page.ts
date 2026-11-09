@@ -1,0 +1,56 @@
+// Page and query contracts (geospatial-persistence gap X-03, DC-25). Every list
+// route takes `limit` and `cursor` and answers `{ items, nextCursor }`. The
+// contract bounds `limit` at MAX_PAGE_LIMIT; a route that allows less (50 for
+// projects, 60 for allowlist users) applies its own ceiling and default in the
+// handler. The query string arrives as text: turning `limit=20` into the number
+// 20 is the HTTP pipeline's job, so these schemas validate typed values.
+//
+// `PageResponseSchema` is the envelope with unvalidated items. It is exported for
+// tests and for code that only reads `nextCursor`, but it is not a registered
+// Contract: an envelope that accepts any item would defeat the strict-object
+// rule of DC-9, so it has no JSON Schema, no Pydantic model and no fixtures. A
+// route validates its page with `pageResponseSchema(ItemSchema)` instead, which
+// keeps the same bounds.
+//
+// Neither carries `schemaVersion` (DC-9): both are request or response views.
+
+import { z } from 'zod';
+import { CursorSchema } from '../access/member-view.js';
+import { boundedArray, boundedInt } from '../primitives/bounded.js';
+import { ID_SCHEMAS } from '../primitives/ids.js';
+
+/** `limit` in 1..MAX_PAGE_LIMIT. */
+export const PageLimitSchema = boundedInt(1, 'MAX_PAGE_LIMIT');
+
+/** Query of every list route: both keys optional. */
+export const PageQuerySchema = z.strictObject({
+  limit: PageLimitSchema.optional(),
+  cursor: CursorSchema.optional(),
+});
+
+export type PageQuery = z.infer<typeof PageQuerySchema>;
+
+/**
+ * Query of `GET …/demand-revisions`: the page keys plus an optional
+ * `zoneSetRevisionId` filter (X-03).
+ */
+export const ZoneSetQuerySchema = z.strictObject({
+  limit: PageLimitSchema.optional(),
+  cursor: CursorSchema.optional(),
+  zoneSetRevisionId: ID_SCHEMAS.zones.optional(),
+});
+
+export type ZoneSetQuery = z.infer<typeof ZoneSetQuerySchema>;
+
+/** `{ items, nextCursor }` for items validated by `item`; `nextCursor` is null on the last page. */
+export function pageResponseSchema<T extends z.ZodType>(item: T) {
+  return z.strictObject({
+    items: boundedArray(item, 'MAX_PAGE_LIMIT'),
+    nextCursor: CursorSchema.nullable(),
+  });
+}
+
+/** The page envelope with unvalidated items. */
+export const PageResponseSchema = pageResponseSchema(z.unknown());
+
+export type PageResponse = z.infer<typeof PageResponseSchema>;

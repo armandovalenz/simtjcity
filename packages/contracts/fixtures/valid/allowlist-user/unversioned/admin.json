@@ -3,6 +3,7 @@
   "email": "admin@example.com",
   "role": "simtj-admin",
   "enabled": true,
+  "userStatus": "CONFIRMED",
   "createdAt": "2026-01-02T03:04:05.000Z",
   "lastSignInAt": "2026-02-03T04:05:06.000Z"
 }

@@ -1,0 +1,291 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bboxWgs84": {
+      "items": false,
+      "maxItems": 4,
+      "minItems": 4,
+      "prefixItems": [
+        {
+          "maximum": 180,
+          "minimum": -180,
+          "type": "number",
+          "x-simtj-bound": "MAX_LONGITUDE"
+        },
+        {
+          "maximum": 90,
+          "minimum": -90,
+          "type": "number",
+          "x-simtj-bound": "MAX_LATITUDE"
+        },
+        {
+          "maximum": 180,
+          "minimum": -180,
+          "type": "number",
+          "x-simtj-bound": "MAX_LONGITUDE"
+        },
+        {
+          "maximum": 90,
+          "minimum": -90,
+          "type": "number",
+          "x-simtj-bound": "MAX_LATITUDE"
+        }
+      ],
+      "type": "array"
+    },
+    "cells": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "col": {
+            "maximum": 2000,
+            "minimum": 0,
+            "type": "integer",
+            "x-simtj-bound": "MAX_GRID_AXIS_CELLS"
+          },
+          "edges": {
+            "items": {
+              "maximum": 50000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_INDEX_EDGES"
+            },
+            "maxItems": 1000,
+            "type": "array",
+            "x-simtj-bound": "MAX_FEATURES_PER_CELL"
+          },
+          "junctions": {
+            "items": {
+              "maximum": 50000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_INDEX_JUNCTIONS"
+            },
+            "maxItems": 1000,
+            "type": "array",
+            "x-simtj-bound": "MAX_FEATURES_PER_CELL"
+          },
+          "row": {
+            "maximum": 2000,
+            "minimum": 0,
+            "type": "integer",
+            "x-simtj-bound": "MAX_GRID_AXIS_CELLS"
+          }
+        },
+        "required": [
+          "col",
+          "row",
+          "edges",
+          "junctions"
+        ],
+        "type": "object"
+      },
+      "maxItems": 100000,
+      "type": "array",
+      "x-simtj-bound": "MAX_FEATURE_INDEX_CELLS"
+    },
+    "edges": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "allowsVehicles": {
+            "type": "boolean"
+          },
+          "bbox": {
+            "items": false,
+            "maxItems": 4,
+            "minItems": 4,
+            "prefixItems": [
+              {
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number",
+                "x-simtj-bound": "MAX_LONGITUDE"
+              },
+              {
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number",
+                "x-simtj-bound": "MAX_LATITUDE"
+              },
+              {
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number",
+                "x-simtj-bound": "MAX_LONGITUDE"
+              },
+              {
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number",
+                "x-simtj-bound": "MAX_LATITUDE"
+              }
+            ],
+            "type": "array"
+          },
+          "coordinates": {
+            "items": {
+              "items": false,
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_LONGITUDE"
+                },
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_LATITUDE"
+                }
+              ],
+              "type": "array"
+            },
+            "maxItems": 1000,
+            "minItems": 2,
+            "type": "array",
+            "x-simtj-bound": "MAX_POLYLINE_POSITIONS"
+          },
+          "edgeId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          }
+        },
+        "required": [
+          "edgeId",
+          "allowsVehicles",
+          "bbox",
+          "coordinates"
+        ],
+        "type": "object"
+      },
+      "maxItems": 50000,
+      "type": "array",
+      "x-simtj-bound": "MAX_INDEX_EDGES"
+    },
+    "grid": {
+      "additionalProperties": false,
+      "properties": {
+        "cellLatDeg": {
+          "exclusiveMinimum": 0,
+          "maximum": 90,
+          "type": "number",
+          "x-simtj-bound": "MAX_LATITUDE"
+        },
+        "cellLonDeg": {
+          "exclusiveMinimum": 0,
+          "maximum": 180,
+          "type": "number",
+          "x-simtj-bound": "MAX_LONGITUDE"
+        },
+        "cellSizeMeters": {
+          "const": 50,
+          "type": "number"
+        },
+        "cols": {
+          "maximum": 2000,
+          "minimum": 1,
+          "type": "integer",
+          "x-simtj-bound": "MAX_GRID_AXIS_CELLS"
+        },
+        "originLat": {
+          "maximum": 90,
+          "minimum": -90,
+          "type": "number",
+          "x-simtj-bound": "MAX_LATITUDE"
+        },
+        "originLon": {
+          "maximum": 180,
+          "minimum": -180,
+          "type": "number",
+          "x-simtj-bound": "MAX_LONGITUDE"
+        },
+        "rows": {
+          "maximum": 2000,
+          "minimum": 1,
+          "type": "integer",
+          "x-simtj-bound": "MAX_GRID_AXIS_CELLS"
+        }
+      },
+      "required": [
+        "originLon",
+        "originLat",
+        "cellLonDeg",
+        "cellLatDeg",
+        "cols",
+        "rows",
+        "cellSizeMeters"
+      ],
+      "type": "object"
+    },
+    "junctions": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "junctionId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "position": {
+            "items": false,
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number",
+                "x-simtj-bound": "MAX_LONGITUDE"
+              },
+              {
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number",
+                "x-simtj-bound": "MAX_LATITUDE"
+              }
+            ],
+            "type": "array"
+          }
+        },
+        "required": [
+          "junctionId",
+          "position"
+        ],
+        "type": "object"
+      },
+      "maxItems": 50000,
+      "type": "array",
+      "x-simtj-bound": "MAX_INDEX_JUNCTIONS"
+    },
+    "networkRevisionId": {
+      "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "schemaVersion": {
+      "maxLength": 32,
+      "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+      "type": "string",
+      "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "networkRevisionId",
+    "bboxWgs84",
+    "grid",
+    "edges",
+    "junctions",
+    "cells"
+  ],
+  "type": "object"
+}

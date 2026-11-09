@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "expectedHeadVersionId": {
+      "pattern": "^v[0-9]{6}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "expectedHeadVersionId"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/edges/0/osmWayIds"
+  ],
+  "fieldCodes": {
+    "/edges/0/osmWayIds": "TOO_FEW_ITEMS"
+  },
+  "criteria": [
+    "10.4"
+  ],
+  "refinements": []
+}

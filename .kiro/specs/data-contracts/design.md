@@ -690,7 +690,7 @@ Additional bounds this design needs so that every string, array and number has a
 | `MAX_ARTIFACT_BYTES` | 5,497,558,138,880 | `artifacts[].bytes` (S3 object limit) |
 | `MAX_METRIC_VALUE` | 1e12 | D-02 metric values, delta fields |
 | `MAX_GATEWAY_TOLERANCE_METERS` | 100 | `ZoneSetManifest.gatewayToleranceMeters` |
-| `MAX_FAILURE_REASONS` / `MAX_REASON_IDS` | 50 / 100 | `StudyArea.failure.reasons` |
+| `MAX_FAILURE_REASONS` / `MAX_REASON_IDS` / `MAX_FAILURE_REASON_LENGTH` | 5 / 16 / 100 | `StudyArea.failure.reasons` (DC-26: worst case 31,147 bytes) |
 | `MAX_CODE_LENGTH` | 64 | open code strings (`run.warning.code`, study area failure codes) |
 | `MAX_DELTAS` / `MAX_MISMATCHES` | `MAX_COMPARISON_RUNS × 5` = 20 | `ComparisonResult` |
 | `MAX_COMPARISON_PARTICIPANTS` | `MAX_COMPARISON_RUNS + 1` = 5 (DC-16) | `provenance`, `demandTotals`, `evidenceRunIds` |

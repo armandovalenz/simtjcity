@@ -1,0 +1,17 @@
+[
+  "project",
+  "membership",
+  "area",
+  "version",
+  "zone-set",
+  "demand-input",
+  "approval",
+  "artifact-access",
+  "allowlist-admin",
+  "pre-token",
+  "orphan-sweeper",
+  "network-prep-failure",
+  "demand-build-failure",
+  "project-delete-api",
+  "project-delete-worker"
+]

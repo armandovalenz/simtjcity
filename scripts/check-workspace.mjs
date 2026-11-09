@@ -475,6 +475,9 @@ function checkPbt(root, allFiles) {
 function checkRegion(root) {
   for (const sub of ['infrastructure/cdk/bin', 'infrastructure/cdk/lib']) {
     for (const file of walkFiles(join(root, sub))) {
+      // Test fixtures need a concrete region to build stacks; Req 11.4 governs
+      // deployable source, so only `*.test.ts` files are exempt.
+      if (file.endsWith('.test.ts')) continue;
       const text = readFileSync(file, 'utf8');
       const index = text.indexOf('us-west-2');
       if (index !== -1) {

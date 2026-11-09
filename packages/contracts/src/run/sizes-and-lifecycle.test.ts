@@ -16,6 +16,9 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_ARN_LENGTH,
   MAX_CODE_LENGTH,
+  MAX_FAILURE_REASON_LENGTH,
+  MAX_FAILURE_REASONS,
+  MAX_REASON_IDS,
   MAX_IDEMPOTENCY_KEY_LENGTH,
   MAX_MESSAGE_LENGTH,
   MAX_METADATA_ITEM_BYTES,
@@ -84,6 +87,46 @@ describe('Run sizes and lifecycle (1.9, 10.2, 11.8)', () => {
     expect(bytes).toBeLessThanOrEqual(MAX_METADATA_ITEM_BYTES);
   });
 
+  it('a worst-case FAILED StudyArea fits a metadata item (1.9, DC-26)', () => {
+    // Worst bytes per character in JSON.stringify output: a control character
+    // escapes to 6 bytes (\\u0001); a quote in a SUMO id escapes to 2 bytes.
+    const CONTROL = '\u0001';
+    const worstId = `"${repeat('"', MAX_SUMO_ID_LENGTH - 1)}`;
+    const reason = {
+      reason: repeat(CONTROL, MAX_FAILURE_REASON_LENGTH),
+      ids: Array.from({ length: MAX_REASON_IDS }, () => worstId),
+      count: 10_000_000,
+    };
+    const studyArea = {
+      schemaVersion: '1.0.0',
+      areaId: 'area-zonario',
+      projectId: 'prj-tijuana',
+      name: repeat(CONTROL, MAX_NAME_LENGTH),
+      boundary: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [-117.0, 32.4],
+            [-116.9, 32.4],
+            [-116.9, 32.5],
+            [-117.0, 32.5],
+            [-117.0, 32.4],
+          ],
+        ],
+      },
+      bboxWgs84: [-117.0, 32.4, -116.9, 32.5],
+      boundaryS3Key: repeat(CONTROL, MAX_S3_KEY_LENGTH),
+      status: 'FAILED',
+      failure: {
+        code: repeat('A', MAX_CODE_LENGTH),
+        reasons: Array.from({ length: MAX_FAILURE_REASONS }, () => reason),
+      },
+    };
+    const bytes = sizeOf('StudyArea', studyArea);
+    console.info(`DC-26 worst-case FAILED StudyArea: ${String(bytes)} bytes of ${String(MAX_METADATA_ITEM_BYTES)}`);
+    expect(bytes).toBeLessThanOrEqual(MAX_METADATA_ITEM_BYTES);
+  });
+
   it('maximum-size Project, StudyArea, Scenario and ScenarioVersion fit (1.9)', () => {
     const project = {
       schemaVersion: '1.0.0',
@@ -119,8 +162,10 @@ describe('Run sizes and lifecycle (1.9, 10.2, 11.8)', () => {
       scenarioId: 'scn-zonario',
       projectId: 'prj-tijuana',
       areaId: 'area-zonario',
+      networkRevisionId: 'net-zonario01',
       name: MAX_NAME,
       headVersionId: 'v999999',
+      createdBy: '0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b',
       createdAt: TS,
     };
     expect(sizeOf('Scenario', scenario)).toBeLessThanOrEqual(MAX_METADATA_ITEM_BYTES);

@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/edges/0/coordinates"
+  ],
+  "fieldCodes": {
+    "/edges/0/coordinates": "TOO_FEW_ITEMS"
+  },
+  "criteria": [
+    "7.1"
+  ],
+  "refinements": []
+}

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bicycle": {
+      "maximum": 10000000,
+      "minimum": 0,
+      "type": "integer",
+      "x-simtj-bound": "MAX_TRIP_COUNT"
+    },
+    "coach": {
+      "maximum": 10000000,
+      "minimum": 0,
+      "type": "integer",
+      "x-simtj-bound": "MAX_TRIP_COUNT"
+    },
+    "delivery": {
+      "maximum": 10000000,
+      "minimum": 0,
+      "type": "integer",
+      "x-simtj-bound": "MAX_TRIP_COUNT"
+    },
+    "motorcycle": {
+      "maximum": 10000000,
+      "minimum": 0,
+      "type": "integer",
+      "x-simtj-bound": "MAX_TRIP_COUNT"
+    },
+    "passenger": {
+      "maximum": 10000000,
+      "minimum": 0,
+      "type": "integer",
+      "x-simtj-bound": "MAX_TRIP_COUNT"
+    },
+    "taxi": {
+      "maximum": 10000000,
+      "minimum": 0,
+      "type": "integer",
+      "x-simtj-bound": "MAX_TRIP_COUNT"
+    },
+    "trailer": {
+      "maximum": 10000000,
+      "minimum": 0,
+      "type": "integer",
+      "x-simtj-bound": "MAX_TRIP_COUNT"
+    },
+    "truck": {
+      "maximum": 10000000,
+      "minimum": 0,
+      "type": "integer",
+      "x-simtj-bound": "MAX_TRIP_COUNT"
+    }
+  },
+  "required": [
+    "passenger",
+    "taxi",
+    "motorcycle",
+    "delivery",
+    "truck",
+    "trailer",
+    "coach",
+    "bicycle"
+  ],
+  "type": "object"
+}

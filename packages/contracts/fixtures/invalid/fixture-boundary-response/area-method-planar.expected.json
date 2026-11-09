@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/areaMethod"
+  ],
+  "fieldCodes": {
+    "/areaMethod": "INVALID_ENUM"
+  },
+  "criteria": [
+    "1.14"
+  ],
+  "refinements": []
+}

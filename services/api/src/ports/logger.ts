@@ -1,0 +1,67 @@
+/**
+ * The fixed catalogue of log messages. A message never carries request data, so
+ * a new log line needs a new entry here (18.5).
+ */
+export const LOG_MESSAGES = [
+  'request.completed',
+  'request.rejected',
+  'idempotency.decision',
+  'job.started',
+  'job.start_failed',
+  'job.status_transition',
+  'job.already_terminal',
+  'sweeper.pass',
+  'deletion.pass',
+  'audit.action',
+  'pre_token.completed',
+  'stored_contract.invalid',
+  'response_contract.invalid',
+] as const;
+
+export type LogMessage = (typeof LOG_MESSAGES)[number];
+
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+
+/**
+ * The closed set of log fields (design "Logging", 18.4, 18.5). Any other key is
+ * a type error and is rejected at runtime. No field holds an object, and none is
+ * meant to carry a free string from the request: identifiers come from validated
+ * paths, the rest are short codes.
+ */
+export interface LogFields {
+  readonly requestId?: string;
+  readonly correlationId?: string;
+  readonly routeKey?: string;
+  readonly projectId?: string;
+  readonly areaId?: string;
+  readonly networkRevisionId?: string;
+  readonly zoneSetRevisionId?: string;
+  readonly demandBuildId?: string;
+  readonly scenarioId?: string;
+  readonly versionId?: string;
+  readonly durationMs?: number;
+  readonly outcome?: string;
+  readonly errorCode?: string;
+  readonly step?: string;
+  readonly count?: number;
+  /** Orphan_Sweeper only. */
+  readonly ageHours?: number;
+  /** Orphan_Sweeper only; rejected together with the project deletion fields. */
+  readonly key?: string;
+  /** Project deletion only (29.18). */
+  readonly pass?: number;
+  readonly deletedObjectCount?: number;
+  readonly deletedItemCount?: number;
+  readonly itemsWithoutProjectItemsPk?: number;
+  /** Audit_Log_Entry fields (25.20): hex SHA-256 hashes, never a sub or an email. */
+  readonly actorSubHash?: string;
+  readonly targetSubHash?: string;
+  readonly action?: string;
+  readonly role?: string;
+  /** Pre_Token_Trigger only (24.8): the Cognito trigger source, such as `TokenGeneration_Authentication`. */
+  readonly triggerSource?: string;
+}
+
+export interface Logger {
+  log(level: LogLevel, message: LogMessage, fields?: LogFields): void;
+}

@@ -97,6 +97,7 @@ certs/
 # Allowlist: committed test fixtures must stay small and sanitized
 !**/fixtures/**/*.osm.xml
 !**/fixtures/**/*.net.xml
+!**/fixtures/**/*.net.xml.gz
 !**/fixtures/**/*.rou.xml
 
 # ---------- Logs and scratch ----------

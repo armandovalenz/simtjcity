@@ -519,8 +519,10 @@ export const ComparisonResultSchema = ComparisonResultBaseSchema.superRefine((va
     // Entry runIds unique and equal, as a set, to the provenance run IDs.
     const provenanceRunIds = new Set(value.provenance.map((entry) => entry.runId));
     const seenDemandRunIds = new Set<string>();
-    let demandRunIdsMatch = value.demandTotals.length === provenanceRunIds.size;
-    value.demandTotals.forEach((entry, index) => {
+    let demandRunIdsMatch = true;
+    for (let index = 0; index < value.demandTotals.length; index += 1) {
+      const entry = value.demandTotals[index];
+      if (entry === undefined) continue;
       if (seenDemandRunIds.has(entry.runId) || !provenanceRunIds.has(entry.runId)) {
         addRefinementIssue(
           ctx,
@@ -532,7 +534,7 @@ export const ComparisonResultSchema = ComparisonResultBaseSchema.superRefine((va
       } else {
         seenDemandRunIds.add(entry.runId);
       }
-    });
+    }
     if (demandRunIdsMatch && seenDemandRunIds.size !== provenanceRunIds.size) {
       addRefinementIssue(
         ctx,

@@ -33,7 +33,7 @@ export const StudyAreaStatusSchema = z.enum(STUDY_AREA_STATUSES);
 export const FAILURE_CODE_PATTERN = /^[A-Z][A-Z0-9_]*$/;
 
 const FailureReasonSchema = z.strictObject({
-  reason: boundedString('MAX_TEXT_ITEM_LENGTH', { min: 1 }),
+  reason: boundedString('MAX_FAILURE_REASON_LENGTH', { min: 1 }),
   ids: boundedArray(SumoIdSchema, 'MAX_REASON_IDS'),
   count: boundedInt(0, 'MAX_TRIP_COUNT'),
 });

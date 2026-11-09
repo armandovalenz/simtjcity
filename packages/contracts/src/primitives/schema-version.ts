@@ -27,8 +27,14 @@ export const DOCUMENT_CONTRACT_NAMES = [
   'ZoneSet',
   'ZoneSetManifest',
   'DemandRequest',
+  'DemandOdInputs',
+  'DemandPointer',
   'DemandBuild',
   'ProjectDeletionRecord',
+  'ZoneSetPointer',
+  'ConversionSettings',
+  'IdMapping',
+  'FeatureIndex',
 ] as const;
 
 export type DocumentContractName = (typeof DOCUMENT_CONTRACT_NAMES)[number];

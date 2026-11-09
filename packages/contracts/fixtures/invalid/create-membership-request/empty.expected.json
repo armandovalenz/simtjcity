@@ -1,0 +1,17 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/userSub",
+    "/email"
+  ],
+  "fieldCodes": {
+    "/userSub": "INVARIANT_VIOLATED",
+    "/email": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "22.2"
+  ],
+  "refinements": [
+    "RF-36"
+  ]
+}

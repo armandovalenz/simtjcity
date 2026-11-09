@@ -14,6 +14,9 @@ DynamoDB manages **user/project metadata, area references, scenario lineage, run
 2. `SimTJ-Simulations`: PK=`RUN#id`, SK=`META`; GSI1PK=`SCENARIO#id`, GSI1SK=`STARTED#timestamp#id`; status, `scenarioVersionId` reference, Step Functions execution ARN, ECS task ARN, S3 manifest key, idempotency key, timestamps, structured failure category.
 3. `SimTJ-AgentSessions` **optional** for AI audit/request index; do not persist prompts/secrets unnecessarily. Use AgentCore-provided session features only if required.
 
+### Demand pointer
+A published or failed demand revision is a `DemandPointer` item at `PROJECT#<projectId>` / `DEMAND#<demandRevisionId>` (index keys and `ProjectItemsPK` are storage detail and not part of the contract). Its fields are `schemaVersion`, `demandRevisionId`, `projectId`, `networkRevisionId`, `zoneSetRevisionId`, `demandBuildId`, `inputFingerprint`, `status` (`READY` or `FAILED`), `synthetic: true`, `dataLabel: "SYNTHETIC_DEMAND"`, `correlationId`, `createdAt`; `manifestS3Key` and `manifestChecksum` exactly when `READY`, `failure { code }` exactly when `FAILED`. `demand/{demandRevisionId}/od-inputs.json` is a `DemandOdInputs` document (`schemaVersion`, `trafficInputs`, `odMatrix`, `timeProfile`). See `packages/contracts/DECISIONS.md` DC-27.
+
 ### Project deletion record
 The cascade deletion of a project is tracked by a `ProjectDeletionRecord` item at `PROJECTDELETION#<projectId>` / `META`, stored outside the project's own partition so the cascade never deletes it. Its fields are `schemaVersion`, `projectId`, `status` (`DELETING`, `DELETED` or `FAILED`), `requestedBy`, `startedAt`, `correlationId`, and the status-coupled fields `finishedAt`, `deletedObjectCount`, `deletedItemCount`, `failure` and `expiresAt`. `expiresAt` is a numeric Unix epoch-seconds **TTL attribute** present only on a `DELETED` record. While a deletion is in progress the project item carries an optional `deleting` attribute set to `true`; an absent `deleting` means `false`.
 
@@ -56,7 +59,7 @@ Generated IDs carry a fixed prefix: `prj-` (project), `area-` (study area), `net
 {
   "Project": {"projectId":"prj-01","createdBy":"cognito-sub","name":"Zona Rio","createdAt":"ISO8601"},
   "StudyArea": {"areaId":"area-01","projectId":"prj-01","boundaryS3Key":".../boundary.geojson","networkRevisionId":"net-01","status":"READY"},
-  "Scenario": {"scenarioId":"scn-01","projectId":"prj-01","areaId":"area-01","headVersionId":"v000002"},
+  "Scenario": {"scenarioId":"scn-01","projectId":"prj-01","areaId":"area-01","networkRevisionId":"net-01","createdBy":"cognito-sub","headVersionId":"v000002"},
   "ScenarioVersion": {"versionId":"v000002","parentVersionId":"v000001","networkRevisionId":"net-01","interventionsS3Key":".../interventions.json","interventionsChecksum":"sha256:...","demandRevisionId":"demand-01","createdBy":{"kind":"USER","userId":"cognito-sub"},"status":"READY"},
   "SimulationRun": {"runId":"run-01","scenarioId":"scn-01","scenarioVersionId":"v000002","status":"RUNNING","executionArn":"...","resultManifestS3Key":null}
 }

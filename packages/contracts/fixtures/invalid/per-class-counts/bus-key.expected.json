@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/bus"
+  ],
+  "fieldCodes": {
+    "/bus": "UNDECLARED_PROPERTY"
+  },
+  "criteria": [
+    "24.34"
+  ],
+  "refinements": []
+}

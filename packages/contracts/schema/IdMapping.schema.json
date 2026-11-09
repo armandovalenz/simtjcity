@@ -1,0 +1,249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "edges": {
+      "items": {
+        "discriminator": {
+          "propertyName": "provenance"
+        },
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "edgeId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "osmWayIds": {
+                "items": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "maxItems": 1000,
+                "minItems": 1,
+                "type": "array",
+                "x-simtj-bound": "MAX_OSM_IDS_PER_FEATURE"
+              },
+              "provenance": {
+                "const": "INHERITED",
+                "type": "string"
+              }
+            },
+            "required": [
+              "edgeId",
+              "provenance",
+              "osmWayIds"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "edgeId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "osmWayIds": {
+                "items": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "maxItems": 1000,
+                "type": "array",
+                "x-simtj-bound": "MAX_OSM_IDS_PER_FEATURE"
+              },
+              "provenance": {
+                "const": "GENERATED",
+                "type": "string"
+              },
+              "reason": {
+                "enum": [
+                  "JOINED_CLUSTER",
+                  "EDGE_SPLIT",
+                  "RAMP_GUESS",
+                  "TLS_JOIN",
+                  "OTHER_NETCONVERT"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "edgeId",
+              "provenance",
+              "reason",
+              "osmWayIds"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "maxItems": 50000,
+      "type": "array",
+      "x-simtj-bound": "MAX_INDEX_EDGES"
+    },
+    "junctions": {
+      "items": {
+        "discriminator": {
+          "propertyName": "provenance"
+        },
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "junctionId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "osmNodeIds": {
+                "items": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "maxItems": 1000,
+                "minItems": 1,
+                "type": "array",
+                "x-simtj-bound": "MAX_OSM_IDS_PER_FEATURE"
+              },
+              "provenance": {
+                "const": "INHERITED",
+                "type": "string"
+              }
+            },
+            "required": [
+              "junctionId",
+              "provenance",
+              "osmNodeIds"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "junctionId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "osmNodeIds": {
+                "items": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "maxItems": 1000,
+                "type": "array",
+                "x-simtj-bound": "MAX_OSM_IDS_PER_FEATURE"
+              },
+              "provenance": {
+                "const": "GENERATED",
+                "type": "string"
+              },
+              "reason": {
+                "enum": [
+                  "JOINED_CLUSTER",
+                  "EDGE_SPLIT",
+                  "RAMP_GUESS",
+                  "TLS_JOIN",
+                  "OTHER_NETCONVERT"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "junctionId",
+              "provenance",
+              "reason",
+              "osmNodeIds"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "maxItems": 50000,
+      "type": "array",
+      "x-simtj-bound": "MAX_INDEX_JUNCTIONS"
+    },
+    "networkRevisionId": {
+      "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "schemaVersion": {
+      "maxLength": 32,
+      "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+      "type": "string",
+      "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+    },
+    "transitStops": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "osmRefs": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": {
+                  "enum": [
+                    "node",
+                    "way"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 1000,
+            "type": "array",
+            "x-simtj-bound": "MAX_OSM_IDS_PER_FEATURE"
+          },
+          "stopId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          }
+        },
+        "required": [
+          "stopId",
+          "osmRefs"
+        ],
+        "type": "object"
+      },
+      "maxItems": 5000,
+      "type": "array",
+      "x-simtj-bound": "MAX_INDEX_TRANSIT_STOPS"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "networkRevisionId",
+    "edges",
+    "junctions",
+    "transitStops"
+  ],
+  "type": "object"
+}

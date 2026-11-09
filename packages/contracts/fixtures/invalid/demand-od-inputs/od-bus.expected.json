@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/odMatrix/0/vehicleClass"
+  ],
+  "fieldCodes": {
+    "/odMatrix/0/vehicleClass": "OD_BUS_NOT_ALLOWED"
+  },
+  "criteria": [
+    "24.18"
+  ],
+  "refinements": []
+}

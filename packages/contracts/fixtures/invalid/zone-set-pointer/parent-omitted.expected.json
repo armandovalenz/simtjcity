@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/parentZoneSetRevisionId"
+  ],
+  "fieldCodes": {
+    "/parentZoneSetRevisionId": "REQUIRED"
+  },
+  "criteria": [
+    "27.23"
+  ],
+  "refinements": []
+}

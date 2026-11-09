@@ -206,4 +206,36 @@ describe('Feature: data-contracts', () => {
       }),
     );
   });
+
+  // Counterexample from Property 40 (seed -666940071, path "2062:4:2"): a DEMAND
+  // comparison whose demandTotals covers only the baseline while provenance holds
+  // the baseline and a candidate. The RF-31 refinement used to skip its "one entry
+  // per provenance run" check whenever the lengths differed, so this was accepted.
+  it('rejects demandTotals that omit a provenance run (Property 40 counterexample)', () => {
+    const doc: Record<string, unknown> = {
+      schemaVersion: CURRENT_SCHEMA_VERSION.ComparisonResult,
+      comparisonId: 'cmp-zonario02',
+      projectId: 'prj-tijuana',
+      comparisonKind: 'DEMAND',
+      baselineRunId: BASELINE_RUN_ID,
+      comparisonRunIds: ['run-cand2'],
+      comparable: false,
+      mismatches: [{ runId: 'run-cand2', field: 'seed', baselineValue: 42, candidateValue: 7 }],
+      deltas: [],
+      disclosures: [],
+      limitations: [{ code: 'SINGLE_SEED', seed: 42 }],
+      provenance: [
+        provenanceEntry('run-cand2', 'CANDIDATE', 0),
+        provenanceEntry(BASELINE_RUN_ID, 'BASELINE', 1),
+      ],
+      demandTotals: [demandTotalsEntry(BASELINE_RUN_ID)],
+      labels: [...DATA_LABELS],
+      correlationId: CORRELATION_ID,
+      createdAt: CREATED_AT,
+    };
+    expect(parseContract('ComparisonResult', doc).ok).toBe(false);
+    // Control: the complete demandTotals is accepted.
+    doc['demandTotals'] = [demandTotalsEntry(BASELINE_RUN_ID), demandTotalsEntry('run-cand2')];
+    expect(parseContract('ComparisonResult', doc).ok).toBe(true);
+  });
 });

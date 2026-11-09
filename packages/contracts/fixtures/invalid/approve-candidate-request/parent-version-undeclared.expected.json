@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/parentVersionId"
+  ],
+  "fieldCodes": {
+    "/parentVersionId": "UNDECLARED_PROPERTY"
+  },
+  "criteria": [
+    "23.4"
+  ],
+  "refinements": []
+}

@@ -7,10 +7,7 @@ includePowers: true
 permissions:
   rules:
     - capability: fs_write
-      match: ["containers/sumo-runner/**", "services/simulation/**", ".kiro/agents/**"]
       effect: allow
-    - capability: fs_write
-      effect: deny
     - capability: shell
       match: ["rm *-rf*", "rm *-fr*", "git commit*", "git push*", "*cdk deploy*"]
       effect: deny

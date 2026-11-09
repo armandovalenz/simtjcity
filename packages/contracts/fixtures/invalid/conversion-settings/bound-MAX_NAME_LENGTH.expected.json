@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/netconvertOptions/0/name"
+  ],
+  "fieldCodes": {
+    "/netconvertOptions/0/name": "TOO_LONG"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

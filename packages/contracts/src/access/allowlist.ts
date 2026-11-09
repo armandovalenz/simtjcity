@@ -20,12 +20,33 @@ import { ROLES } from './roles.js';
 /** A Role value (23.1); a non-Role value is rejected as an invalid enum (23.29). */
 export const RoleSchema = z.enum(ROLES);
 
+/**
+ * Cognito `UserStatusType` values (X-05, 25.3). The Admin sees the status the
+ * user pool reports, for example `FORCE_CHANGE_PASSWORD` for a user who has not
+ * signed in yet.
+ */
+export const USER_STATUSES = [
+  'UNCONFIRMED',
+  'CONFIRMED',
+  'ARCHIVED',
+  'COMPROMISED',
+  'UNKNOWN',
+  'RESET_REQUIRED',
+  'FORCE_CHANGE_PASSWORD',
+  'EXTERNAL_PROVIDER',
+] as const;
+
+export type UserStatus = (typeof USER_STATUSES)[number];
+
+export const UserStatusSchema = z.enum(USER_STATUSES);
+
 export const AllowlistUserSchema = z.strictObject({
   /** Cognito `sub` of the user (19.5). */
   userSub: UuidSchema,
   email: EmailSchema,
   role: RoleSchema,
   enabled: z.boolean(),
+  userStatus: UserStatusSchema,
   createdAt: UtcTimestampSchema,
   lastSignInAt: UtcTimestampSchema.optional(),
 });

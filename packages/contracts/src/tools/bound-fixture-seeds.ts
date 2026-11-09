@@ -182,6 +182,7 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           email: 'user@example.com',
           role: 'simtj-scenario-admin',
           enabled: true,
+          userStatus: 'CONFIRMED',
           createdAt: ADDED_AT,
           lastSignInAt: ADDED_AT,
         },
@@ -546,6 +547,72 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         },
       },
     ],
+    // The stored od-inputs.json (X-01): the draft's OD content and the applied
+    // Time_Profile, same growth rules as `DemandRequest`. schemaVersion ends in a
+    // non-zero digit so padding keeps the reader pattern matching.
+    DemandOdInputs: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          trafficInputs: [{ edgeId: 'gw1', zoneId: 'zone-otay', direction: 'SOURCE' }],
+          odMatrix: [
+            {
+              originZoneId: 'zone-centro',
+              destinationZoneId: 'zone-otay',
+              vehicleClass: 'passenger',
+              vehiclesPerHour: 100,
+            },
+          ],
+          timeProfile: {
+            timeWindow: { startSeconds: 0, endSeconds: 3600 },
+            sliceSeconds: 900,
+            sliceShares: [1],
+          },
+        },
+        arrayItem: demandDraftArrayItem,
+        growth: {
+          '/odMatrix': {
+            rule: 'distinct-ids',
+            params: { idPointer: '/originZoneId', prefix: 'zone-' },
+          },
+        },
+      },
+    ],
+    // A READY DemandPointer (manifest key and checksum present, no failure).
+    DemandPointer: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          demandRevisionId: 'demand-001',
+          projectId: 'prj-001',
+          networkRevisionId: 'net-001',
+          zoneSetRevisionId: 'zones-001',
+          demandBuildId: 'dbuild-001',
+          inputFingerprint: `sha256:${'a'.repeat(64)}`,
+          status: 'READY',
+          synthetic: true,
+          dataLabel: 'SYNTHETIC_DEMAND',
+          correlationId: CORRELATION_ID,
+          createdAt: ADDED_AT,
+          manifestS3Key: 'projects/prj-001/demand/demand-001/manifest.json',
+          manifestChecksum: `sha256:${'b'.repeat(64)}`,
+        },
+      },
+    ],
+    PerClassCounts: [
+      {
+        document: {
+          passenger: 10,
+          taxi: 10,
+          motorcycle: 10,
+          delivery: 10,
+          truck: 10,
+          trailer: 10,
+          coach: 10,
+          bicycle: 10,
+        },
+      },
+    ],
     DemandSwitch: [
       {
         document: {
@@ -763,8 +830,10 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           scenarioId: 'scn-001',
           projectId: 'prj-001',
           areaId: 'area-001',
+          networkRevisionId: 'net-001',
           name: 'Zona Rio scenario',
           headVersionId: 'v000003',
+          createdBy: USER_SUB,
           createdAt: ADDED_AT,
         },
       },
@@ -1650,6 +1719,143 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
             return { ...base, requestId: `req-g${String(index)}` };
           }
           return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+      },
+    ],
+    // geospatial-persistence gaps X-03 and X-06 (DC-25). The study area polygon
+    // reuses the box well inside the service region; growing a coordinate past
+    // its bound is then the only defect at that position.
+    CreateStudyAreaRequest: [
+      {
+        document: {
+          name: 'Zona Rio study',
+          boundary: { type: 'Polygon', coordinates: [STUDY_AREA_RING] },
+        },
+      },
+    ],
+    CreateScenarioRequest: [
+      { document: { name: 'Zona Rio scenario', areaId: 'area-001', demandRevisionId: 'demand-001' } },
+    ],
+    CreateMembershipRequest: [{ document: { email: 'member@example.com' } }],
+    ApproveCandidateRequest: [{ document: { expectedHeadVersionId: 'v000001' } }],
+    FixtureBoundaryResponse: [
+      {
+        document: {
+          fixtureBoundary: { type: 'Polygon', coordinates: [STUDY_AREA_RING] },
+          maxStudyAreaKm2: 4,
+          areaMethod: 'WGS84_ELLIPSOID_GEODESIC',
+        },
+      },
+    ],
+    // schemaVersion ends in a non-zero digit so padding keeps the reader pattern.
+    ZoneSetPointer: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          projectId: 'prj-001',
+          areaId: 'area-001',
+          zoneSetRevisionId: 'zones-001',
+          parentZoneSetRevisionId: 'zones-000',
+          networkRevisionId: 'net-001',
+          manifestS3Key:
+            'projects/prj-001/areas/area-001/zone-sets/zones-001/manifest.json',
+          manifestChecksum: `sha256:${'0'.repeat(64)}`,
+          status: 'READY',
+          createdBy: USER_SUB,
+          createdAt: ADDED_AT,
+        },
+      },
+    ],
+    DemandPointerView: [
+      {
+        document: {
+          demandRevisionId: 'demand-001',
+          networkRevisionId: 'net-001',
+          zoneSetRevisionId: 'zones-001',
+          synthetic: true,
+          dataLabel: 'SYNTHETIC_DEMAND',
+          createdAt: ADDED_AT,
+        },
+      },
+    ],
+    PresignedArtifact: [
+      {
+        document: {
+          role: 'roads',
+          url: 'https://example.test/artifact?X-Amz-Expires=900',
+          expiresAt: ADDED_AT,
+        },
+      },
+    ],
+    PageQuery: [{ document: { limit: 20, cursor: 'cursor-0' } }],
+    ZoneSetQuery: [{ document: { limit: 20, cursor: 'cursor-0', zoneSetRevisionId: 'zones-001' } }],
+    ConversionSettings: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          settingsVersion: '1.0.0',
+          projection: '+proj=utm +zone=11 +datum=WGS84 +units=m +no_defs',
+          bufferMeters: 300,
+          highwayTypes: ['primary'],
+          includeTransit: true,
+          maxUnreachableEdgeShare: 0,
+          vehiclePermittedClass: 'passenger',
+          netconvertVersion: '1.20.0',
+          netconvertOptions: [{ name: '--junctions.join', value: 'true' }],
+          transitRouteTypes: ['bus'],
+          defaultHeadwayMinutes: 15,
+          transitRouteHeadwaySources: [{ routeId: 'osm-route-1', source: 'DEFAULT' }],
+          excludedTransitRoutes: [{ osmRelationId: 2, reason: 'TOO_FEW_MAPPED_STOPS' }],
+        },
+      },
+    ],
+    // One INHERITED and one GENERATED entry per list, so the generator reaches
+    // the OSM id list bounds of both branches.
+    IdMapping: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          networkRevisionId: 'net-001',
+          edges: [
+            { edgeId: 'e1', provenance: 'INHERITED', osmWayIds: [10] },
+            { edgeId: 'e1#1', provenance: 'GENERATED', reason: 'EDGE_SPLIT', osmWayIds: [10] },
+          ],
+          junctions: [
+            { junctionId: 'j1', provenance: 'INHERITED', osmNodeIds: [20] },
+            { junctionId: 'cluster_1', provenance: 'GENERATED', reason: 'JOINED_CLUSTER', osmNodeIds: [20] },
+          ],
+          transitStops: [{ stopId: 's1', osmRefs: [{ type: 'node', id: 30 }] }],
+        },
+      },
+    ],
+    FeatureIndex: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          networkRevisionId: 'net-001',
+          bboxWgs84: STUDY_AREA_BBOX,
+          grid: {
+            originLon: -117.0,
+            originLat: 32.4,
+            cellLonDeg: 0.0005,
+            cellLatDeg: 0.00045,
+            cols: 200,
+            rows: 222,
+            cellSizeMeters: 50,
+          },
+          edges: [
+            {
+              edgeId: 'e1',
+              allowsVehicles: true,
+              bbox: STUDY_AREA_BBOX,
+              coordinates: [
+                [-117.0, 32.4],
+                [-116.9, 32.5],
+              ],
+            },
+          ],
+          junctions: [{ junctionId: 'j1', position: [-117.0, 32.4] }],
+          cells: [{ col: 0, row: 0, edges: [0], junctions: [0] }],
         },
       },
     ],

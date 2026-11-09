@@ -90,6 +90,7 @@ pnpm test                     # unit tests, single run (never watch mode)
 pnpm lint                     # ESLint across workspaces
 pnpm typecheck                # tsc --noEmit across workspaces
 pnpm format                   # Prettier write
+pnpm format:check             # Prettier check only, no write (CI gate)
 
 pnpm --filter @simtj/contracts build     # regenerate JSON Schema + Pydantic models
 pnpm --filter @simtj/web test            # scope to one workspace
@@ -98,6 +99,7 @@ uv sync                       # install Python dependencies
 uv run pytest                 # Python unit tests
 uv run ruff check .           # Python lint
 uv run ruff format .          # Python format
+uv run ruff format --check .  # Python format check only, no write (CI gate)
 
 pnpm --filter infrastructure synth       # cdk synth, no credentials needed
 pnpm --filter infrastructure diff        # cdk diff against deployed stacks

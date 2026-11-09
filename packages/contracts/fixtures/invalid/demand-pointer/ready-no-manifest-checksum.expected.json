@@ -1,0 +1,15 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/manifestChecksum"
+  ],
+  "fieldCodes": {
+    "/manifestChecksum": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "24.26"
+  ],
+  "refinements": [
+    "RF-22"
+  ]
+}

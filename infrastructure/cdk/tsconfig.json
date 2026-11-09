@@ -4,5 +4,5 @@
     "rootDir": ".",
     "noEmit": true
   },
-  "include": ["bin", "lib", "vitest.config.ts"]
+  "include": ["bin", "lib", "test", "vitest.config.ts"]
 }

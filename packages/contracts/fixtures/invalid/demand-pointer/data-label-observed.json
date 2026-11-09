@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "1.0.0",
+  "demandRevisionId": "demand-0001",
+  "projectId": "prj-zona-rio",
+  "networkRevisionId": "net-0001",
+  "zoneSetRevisionId": "zones-0001",
+  "demandBuildId": "dbuild-0001",
+  "inputFingerprint": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "status": "READY",
+  "synthetic": true,
+  "dataLabel": "OBSERVED",
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "createdAt": "2026-01-02T03:04:05.000Z",
+  "manifestS3Key": "projects/prj-zona-rio/demand/demand-0001/manifest.json",
+  "manifestChecksum": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+}

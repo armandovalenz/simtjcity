@@ -1,0 +1,15 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/trafficInputs/1"
+  ],
+  "fieldCodes": {
+    "/trafficInputs/1": "DUPLICATE"
+  },
+  "criteria": [
+    "24.21"
+  ],
+  "refinements": [
+    "RF-20"
+  ]
+}

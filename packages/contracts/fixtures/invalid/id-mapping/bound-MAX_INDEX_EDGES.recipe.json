@@ -1,0 +1,65 @@
+{
+  "recipeVersion": 1,
+  "contract": "IdMapping",
+  "seed": {
+    "schemaVersion": "1.0.1",
+    "networkRevisionId": "net-001",
+    "edges": [
+      {
+        "edgeId": "e1",
+        "provenance": "INHERITED",
+        "osmWayIds": [
+          10
+        ]
+      },
+      {
+        "edgeId": "e1#1",
+        "provenance": "GENERATED",
+        "reason": "EDGE_SPLIT",
+        "osmWayIds": [
+          10
+        ]
+      }
+    ],
+    "junctions": [
+      {
+        "junctionId": "j1",
+        "provenance": "INHERITED",
+        "osmNodeIds": [
+          20
+        ]
+      },
+      {
+        "junctionId": "cluster_1",
+        "provenance": "GENERATED",
+        "reason": "JOINED_CLUSTER",
+        "osmNodeIds": [
+          20
+        ]
+      }
+    ],
+    "transitStops": [
+      {
+        "stopId": "s1",
+        "osmRefs": [
+          {
+            "type": "node",
+            "id": 30
+          }
+        ]
+      }
+    ]
+  },
+  "pointer": "/edges",
+  "bound": {
+    "constant": "MAX_INDEX_EDGES",
+    "keyword": "maxItems",
+    "value": 50000
+  },
+  "growth": {
+    "rule": "repeat-last-item",
+    "params": {}
+  },
+  "targetSize": 50001,
+  "sha256": "5f02123846a35f9fecc9e0722b6c23b44209b2595491d8bdbdfb7ff42e819003"
+}

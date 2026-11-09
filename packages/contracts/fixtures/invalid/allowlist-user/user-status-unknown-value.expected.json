@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/userStatus"
+  ],
+  "fieldCodes": {
+    "/userStatus": "INVALID_ENUM"
+  },
+  "criteria": [
+    "25.3"
+  ],
+  "refinements": []
+}

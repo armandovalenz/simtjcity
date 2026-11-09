@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand-written test network for the Routability_Checker (task 5.5). Not Tijuana data, not observed traffic.
+     e_in -> e_ban -> e_after       corridor with disallow="truck trailer": trucks and trailers cannot use it
+     e_in -> e_open -> e_end        open path, reaches e_end but not e_after
+     e_from_ban -> e_open|e_ban     depart edge with disallow="truck trailer"
+     e_end -> e_multi               e_multi has a restricted lane 0 and an open lane 1, but the only
+                                    connection leaves e_end for lane 0, so the link bans trucks and trailers -->
+<net version="1.20" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/net_file.xsd">
+    <location netOffset="0.00,0.00" convBoundary="0.00,-100.00,300.00,100.00" origBoundary="0.00,0.00,0.00,0.00" projParameter="!"/>
+    <edge id="e_in" from="j0" to="j1" priority="1">
+        <lane id="e_in_0" index="0" speed="13.89" length="100.00" shape="0.00,0.00 100.00,0.00"/>
+    </edge>
+    <edge id="e_ban" from="j1" to="j2" priority="1">
+        <lane id="e_ban_0" index="0" disallow="truck trailer" speed="13.89" length="100.00" shape="100.00,0.00 200.00,0.00"/>
+    </edge>
+    <edge id="e_after" from="j2" to="j4" priority="1">
+        <lane id="e_after_0" index="0" speed="13.89" length="100.00" shape="200.00,0.00 200.00,100.00"/>
+    </edge>
+    <edge id="e_open" from="j1" to="j3" priority="1">
+        <lane id="e_open_0" index="0" speed="13.89" length="100.00" shape="100.00,0.00 100.00,100.00"/>
+    </edge>
+    <edge id="e_end" from="j3" to="j4" priority="1">
+        <lane id="e_end_0" index="0" speed="13.89" length="100.00" shape="100.00,100.00 200.00,100.00"/>
+    </edge>
+    <edge id="e_from_ban" from="j5" to="j1" priority="1">
+        <lane id="e_from_ban_0" index="0" disallow="truck trailer" speed="13.89" length="100.00" shape="100.00,-100.00 100.00,0.00"/>
+    </edge>
+    <edge id="e_multi" from="j4" to="j6" priority="1">
+        <lane id="e_multi_0" index="0" disallow="truck trailer" speed="13.89" length="100.00" shape="200.00,100.00 300.00,100.00"/>
+        <lane id="e_multi_1" index="1" speed="13.89" length="100.00" shape="200.00,103.20 300.00,103.20"/>
+    </edge>
+    <junction id="j0" type="dead_end" x="0.00" y="0.00" incLanes="" intLanes="" shape="0.00,0.00"/>
+    <junction id="j1" type="priority" x="100.00" y="0.00" incLanes="e_in_0 e_from_ban_0" intLanes="" shape="100.00,0.00"/>
+    <junction id="j2" type="priority" x="200.00" y="0.00" incLanes="e_ban_0" intLanes="" shape="200.00,0.00"/>
+    <junction id="j3" type="priority" x="100.00" y="100.00" incLanes="e_open_0" intLanes="" shape="100.00,100.00"/>
+    <junction id="j4" type="priority" x="200.00" y="100.00" incLanes="e_after_0 e_end_0" intLanes="" shape="200.00,100.00"/>
+    <junction id="j5" type="dead_end" x="100.00" y="-100.00" incLanes="" intLanes="" shape="100.00,-100.00"/>
+    <junction id="j6" type="dead_end" x="300.00" y="100.00" incLanes="e_multi_0 e_multi_1" intLanes="" shape="300.00,100.00"/>
+    <connection from="e_in" to="e_ban" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from="e_in" to="e_open" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from="e_from_ban" to="e_ban" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from="e_from_ban" to="e_open" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from="e_ban" to="e_after" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from="e_open" to="e_end" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from="e_end" to="e_multi" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from="e_after" to="e_multi" fromLane="0" toLane="1" dir="s" state="M"/>
+</net>

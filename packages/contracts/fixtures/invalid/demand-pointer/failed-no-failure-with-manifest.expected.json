@@ -1,0 +1,19 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/manifestS3Key",
+    "/manifestChecksum",
+    "/failure"
+  ],
+  "fieldCodes": {
+    "/manifestS3Key": "INVARIANT_VIOLATED",
+    "/manifestChecksum": "INVARIANT_VIOLATED",
+    "/failure": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "24.27"
+  ],
+  "refinements": [
+    "RF-22"
+  ]
+}

@@ -59,6 +59,66 @@ class AllowlistUser(ContractModel):
     ]
 
 
+class Item(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    email: Annotated[
+        str,
+        Field(
+            max_length=254,
+            pattern="^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(\\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$",
+        ),
+    ]
+    enabled: bool
+    last_sign_in_at: Annotated[
+        str | MISSING,
+        Field(
+            alias="lastSignInAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ] = MISSING
+    role: Literal["simtj-admin", "simtj-scenario-admin", "simtj-scenario-runner", "simtj-player"]
+    user_status: Annotated[
+        Literal[
+            "UNCONFIRMED",
+            "CONFIRMED",
+            "ARCHIVED",
+            "COMPROMISED",
+            "UNKNOWN",
+            "RESET_REQUIRED",
+            "FORCE_CHANGE_PASSWORD",
+            "EXTERNAL_PROVIDER",
+        ],
+        Field(alias="userStatus"),
+    ]
+    user_sub: Annotated[
+        str,
+        Field(
+            alias="userSub",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+
+
+type NextCursor = Annotated[str, Field(max_length=2048)]
+
+
+class AllowlistUserPage(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    items: Annotated[list[Item], Field(max_length=100)]
+    next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
+
+
 class ApproveCandidateRequest(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -1534,6 +1594,7 @@ class FieldError(ContractModel):
         "ZONE_TOO_MANY_EDGES",
         "OUTSIDE_FIXTURE_BOUNDARY",
         "AREA_TOO_LARGE",
+        "AMBIGUOUS_EMAIL",
         "REQUIRED",
         "UNDECLARED_PROPERTY",
         "INVALID_TYPE",
@@ -1708,7 +1769,7 @@ class EvaluationReport(ContractModel):
     ]
 
 
-class Item(ContractModel):
+class Item1(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -1738,7 +1799,7 @@ class EvaluationReportList(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    items: Annotated[list[Item], Field(max_length=50)]
+    items: Annotated[list[Item1], Field(max_length=50)]
 
 
 class EvaluationReportSummary(ContractModel):
@@ -2732,7 +2793,7 @@ type Email = Annotated[
 ]
 
 
-class Item1(ContractModel):
+class Item2(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -2765,14 +2826,11 @@ class Item1(ContractModel):
     ]
 
 
-type NextCursor = Annotated[str, Field(max_length=2048)]
-
-
 class ProjectMemberListResponse(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    items: Annotated[list[Item1], Field(max_length=100)]
+    items: Annotated[list[Item2], Field(max_length=100)]
     next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
 
 
@@ -2839,6 +2897,41 @@ class ProjectMembership(ContractModel):
             pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
         ),
     ]
+
+
+class Item3(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    created_by: Annotated[
+        str,
+        Field(
+            alias="createdBy",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    deleting: bool | MISSING = MISSING
+    name: Annotated[str, Field(max_length=120, min_length=1)]
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+
+
+class ProjectPage(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    items: Annotated[list[Item3], Field(max_length=100)]
+    next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
 
 
 class ArtifactChecksum(ContractModel):

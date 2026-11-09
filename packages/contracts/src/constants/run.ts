@@ -1,4 +1,4 @@
-// Run defaults and runner constants (simulation-lifecycle gaps A-03, A-13; DC-29).
+// Run defaults and runner constants (simulation-lifecycle gaps A-03, A-13; DC-30).
 // Hypotheses until measured on the Zona Rio fixture: record the measured numbers
 // before relying on them (A-04).
 

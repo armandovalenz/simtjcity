@@ -97,6 +97,7 @@ ProjectMembership = _gen.ProjectMembership
 ChangeRoleRequest = _gen.ChangeRoleRequest
 ProjectMemberView = _gen.ProjectMemberView
 ProjectMemberListResponse = _gen.ProjectMemberListResponse
+ProjectPage = _gen.ProjectPage
 
 
 class AllowlistUser(_gen.AllowlistUser):
@@ -105,6 +106,24 @@ class AllowlistUser(_gen.AllowlistUser):
     @model_validator(mode="after")
     def _refine(self) -> Self:
         raise_refinement_issues(type(self).__name__, refinements.check_email_local_part(self.email))
+        return self
+
+
+class AllowlistUserPage(_gen.AllowlistUserPage):
+    """``AllowlistUserPage`` with RF-26 applied to every item (23.27).
+
+    Reports ``TOO_LONG`` at ``/items/{k}/email``, the path the TS ``AllowlistUserSchema``
+    refinement reports inside the page.
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        issues = [
+            issue
+            for index, item in enumerate(self.items)
+            for issue in refinements.check_email_local_part(item.email, ("items", index, "email"))
+        ]
+        raise_refinement_issues(type(self).__name__, issues)
         return self
 
 
@@ -803,7 +822,7 @@ class ResultManifest(_gen.ResultManifest):
         return self
 
 
-# Run documents of the simulation workflow (gaps X-01, A-03, A-13; DC-29). No refinements:
+# Run documents of the simulation workflow (gaps X-01, A-03, A-13; DC-30). No refinements:
 # re-exported unchanged.
 CandidateIdMap = _gen.CandidateIdMap
 UnroutableTrips = _gen.UnroutableTrips
@@ -1272,6 +1291,8 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "ConversionSettings": ConversionSettings,
         "IdMapping": IdMapping,
         "FeatureIndex": FeatureIndex,
+        "ProjectPage": ProjectPage,
+        "AllowlistUserPage": AllowlistUserPage,
         "RunInputManifest": RunInputManifest,
         "CandidateIdMap": CandidateIdMap,
         "UnroutableTrips": UnroutableTrips,
@@ -1357,6 +1378,8 @@ __all__: Sequence[str] = (
     "ConversionSettings",
     "IdMapping",
     "FeatureIndex",
+    "ProjectPage",
+    "AllowlistUserPage",
     "RunInputManifest",
     "CandidateIdMap",
     "UnroutableTrips",

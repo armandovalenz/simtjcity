@@ -120,6 +120,7 @@
               "ZONE_TOO_MANY_EDGES",
               "OUTSIDE_FIXTURE_BOUNDARY",
               "AREA_TOO_LARGE",
+              "AMBIGUOUS_EMAIL",
               "REQUIRED",
               "UNDECLARED_PROPERTY",
               "INVALID_TYPE",

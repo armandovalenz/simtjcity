@@ -115,7 +115,7 @@ export const MAX_REASON_IDS = 16;
 export const MAX_FAILURE_REASON_LENGTH = 100;
 export const MAX_CODE_LENGTH = 64;
 export const MAX_BUFFER_METERS = 5_000;
-// simulation-lifecycle gaps X-01, A-03, A-13 (DC-29). All †.
+// simulation-lifecycle gaps X-01, A-03, A-13 (DC-30). All †.
 // Ceiling of a run's wall-clock figures (stage timings, queue and wall-clock seconds,
 // `maxRuntimeSeconds`): one day, matching MAX_SIM_TIME_SECONDS.
 export const MAX_RUN_RUNTIME_SECONDS = 86_400;

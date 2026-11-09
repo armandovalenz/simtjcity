@@ -131,6 +131,8 @@ export const FIELD_ERROR_CODES = Object.freeze({
   ZONE_TOO_MANY_EDGES: Object.freeze({ retryable: false }),
   OUTSIDE_FIXTURE_BOUNDARY: Object.freeze({ retryable: false }),
   AREA_TOO_LARGE: Object.freeze({ retryable: false }),
+  // web-shell-auth 18.14 / geospatial-persistence 22.8: more than one user has the email.
+  AMBIGUOUS_EMAIL: Object.freeze({ retryable: false }),
 } as const);
 
 export type FieldErrorCode = keyof typeof FIELD_ERROR_CODES;

@@ -105,6 +105,8 @@ import {
   demandPointerViewArbitrary,
   presignedArtifactArbitrary,
   pageQueryArbitrary,
+  projectPageArbitrary,
+  allowlistUserPageArbitrary,
   zoneSetQueryArbitrary,
   conversionSettingsArbitrary,
   idMappingArbitrary,
@@ -214,7 +216,9 @@ const CONTRACT_ARBITRARIES = {
   ConversionSettings: conversionSettingsArbitrary,
   IdMapping: idMappingArbitrary,
   FeatureIndex: featureIndexArbitrary,
-  // simulation-lifecycle gaps X-01, A-03, A-13 (DC-29). Appended last, for the same reason.
+  ProjectPage: projectPageArbitrary,
+  AllowlistUserPage: allowlistUserPageArbitrary,
+  // simulation-lifecycle gaps X-01, A-03, A-13 (DC-30). Appended last, for the same reason.
   RunInputManifest: runInputManifestArbitrary,
   CandidateIdMap: candidateIdMapArbitrary,
   UnroutableTrips: unroutableTripsArbitrary,

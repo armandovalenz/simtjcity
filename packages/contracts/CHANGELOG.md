@@ -118,7 +118,22 @@ MINOR or MAJOR change to a published version.
   requires a `reason` (X-06).
 - **FeatureIndex** — `feature-index.json`: the 50 m grid index over edges and
   junctions of one network revision (X-06).
-### Simulation lifecycle (gaps X-01, A-03, A-13; DC-29)
+
+### Web shell gaps (web-shell-auth G-1, G-2, G-3; DC-29)
+Added before 1.0.0 ships. Neither addition carries `schemaVersion`, so no
+document version moves.
+- **ProjectPage** — response view of `GET /projects`: `{ items: Project[],
+  nextCursor }`, `items` bounded by `MAX_PAGE_LIMIT` (G-1, X-03).
+- **AllowlistUserPage** — response view of `GET /admin/users`:
+  `{ items: AllowlistUser[], nextCursor }`, same bounds (G-1, X-03).
+- **PRECOMPUTED** — data label of a run record seeded from a stored run
+  (infrastructure-security A-09). Exported next to `SIMULATED` and
+  `SYNTHETIC_DEMAND`, not part of `DATA_LABELS` (G-2).
+- **AMBIGUOUS_EMAIL** — `fieldErrors` code on `/email` under `VALIDATION_ERROR`
+  when more than one user has the email (web-shell-auth 18.14,
+  geospatial-persistence 22.8). Joins `FIELD_ERROR_CODES` (19 codes) and so
+  `FIELD_ERROR_ENTRY_CODES`; non-retryable, not a top-level code (G-3).
+### Simulation lifecycle (gaps X-01, A-03, A-13; DC-30)
 Added before 1.0.0 ships, so these are part of the initial release rather than a
 MINOR or MAJOR change to a published version.
 - **Run** — optional `measurements` (wall-clock, queue and estimated cost, with

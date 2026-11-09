@@ -1072,7 +1072,7 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         },
       },
     ],
-    // simulation-lifecycle documents (gaps X-01, A-03, A-13; DC-29). schemaVersion ends in a
+    // simulation-lifecycle documents (gaps X-01, A-03, A-13; DC-30). schemaVersion ends in a
     // non-zero digit so padding keeps the reader pattern.
     RunInputManifest: [
       {
@@ -1983,6 +1983,42 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
             { junctionId: 'cluster_1', provenance: 'GENERATED', reason: 'JOINED_CLUSTER', osmNodeIds: [20] },
           ],
           transitStops: [{ stopId: 's1', osmRefs: [{ type: 'node', id: 30 }] }],
+        },
+      },
+    ],
+    // web-shell-auth gap G-1: one item per page so a seed reaches the item bounds.
+    ProjectPage: [
+      {
+        document: {
+          items: [
+            {
+              schemaVersion: '1.0.1',
+              projectId: 'prj-001',
+              createdBy: USER_SUB,
+              name: 'Zona Rio study',
+              createdAt: ADDED_AT,
+              deleting: false,
+            },
+          ],
+          nextCursor: 'cursor-0',
+        },
+      },
+    ],
+    AllowlistUserPage: [
+      {
+        document: {
+          items: [
+            {
+              userSub: USER_SUB,
+              email: 'user@example.com',
+              role: 'simtj-scenario-admin',
+              enabled: true,
+              userStatus: 'CONFIRMED',
+              createdAt: ADDED_AT,
+              lastSignInAt: ADDED_AT,
+            },
+          ],
+          nextCursor: 'cursor-0',
         },
       },
     ],

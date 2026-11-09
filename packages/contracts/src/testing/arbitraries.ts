@@ -2364,3 +2364,15 @@ export const featureIndexArbitrary = fc.record({
     { maxLength: MAX_CORPUS_ARRAY },
   ),
 });
+
+/** `ProjectPage` pages (G-1): 0 to MAX_CORPUS_ARRAY projects and a cursor or `null`. */
+export const projectPageArbitrary = fc.record({
+  items: fc.array(projectArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
+  nextCursor: fc.option(cursorArbitrary, { nil: null }),
+});
+
+/** `AllowlistUserPage` pages (G-1): 0 to MAX_CORPUS_ARRAY users and a cursor or `null`. */
+export const allowlistUserPageArbitrary = fc.record({
+  items: fc.array(allowlistUserArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
+  nextCursor: fc.option(cursorArbitrary, { nil: null }),
+});

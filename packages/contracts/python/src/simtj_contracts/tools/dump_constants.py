@@ -83,6 +83,7 @@ _CONSTANT_NAMES: Final[tuple[str, ...]] = (
     # Labels and service region.
     "SYNTHETIC_DEMAND",
     "SIMULATED",
+    "PRECOMPUTED",
     "SYNTHETIC_DEMAND_LIMITATION",
     "SERVICE_REGION_BBOX_WGS84",
     # Schema version and identifiers.

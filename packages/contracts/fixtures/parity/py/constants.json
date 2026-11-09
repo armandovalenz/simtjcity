@@ -323,6 +323,9 @@
     }
   ],
   "FIELD_ERROR_CODES": {
+    "AMBIGUOUS_EMAIL": {
+      "retryable": false
+    },
     "AREA_TOO_LARGE": {
       "retryable": false
     },
@@ -439,6 +442,7 @@
     "ZONE_TOO_MANY_EDGES",
     "OUTSIDE_FIXTURE_BOUNDARY",
     "AREA_TOO_LARGE",
+    "AMBIGUOUS_EMAIL",
     "REQUIRED",
     "UNDECLARED_PROPERTY",
     "INVALID_TYPE",
@@ -732,6 +736,7 @@
     "es-MX",
     "en-US"
   ],
+  "PRECOMPUTED": "PRECOMPUTED",
   "PROJECT_DELETION_PK_PREFIX": "PROJECTDELETION#",
   "PROJECT_DELETION_RECORD_RETENTION_SECONDS": 2592000,
   "PROJECT_DELETION_SK": "META",

@@ -12,12 +12,14 @@
 // route validates its page with `pageResponseSchema(ItemSchema)` instead, which
 // keeps the same bounds.
 //
-// Neither carries `schemaVersion` (DC-9): both are request or response views.
+// None of them carries `schemaVersion` (DC-9): all are request or response views.
 
 import { z } from 'zod';
+import { AllowlistUserSchema } from '../access/allowlist.js';
 import { CursorSchema } from '../access/member-view.js';
 import { boundedArray, boundedInt } from '../primitives/bounded.js';
 import { ID_SCHEMAS } from '../primitives/ids.js';
+import { ProjectSchema } from '../project/project.js';
 
 /** `limit` in 1..MAX_PAGE_LIMIT. */
 export const PageLimitSchema = boundedInt(1, 'MAX_PAGE_LIMIT');
@@ -54,3 +56,21 @@ export function pageResponseSchema<T extends z.ZodType>(item: T) {
 export const PageResponseSchema = pageResponseSchema(z.unknown());
 
 export type PageResponse = z.infer<typeof PageResponseSchema>;
+
+/**
+ * `GET /projects` response (web-shell-auth gap G-1, X-03): a page of `Project`
+ * documents. The route applies its own ceiling of 50 items; the contract bound is
+ * MAX_PAGE_LIMIT.
+ */
+export const ProjectPageSchema = pageResponseSchema(ProjectSchema);
+
+export type ProjectPage = z.infer<typeof ProjectPageSchema>;
+
+/**
+ * `GET /admin/users` response (web-shell-auth gap G-1, X-03): a page of
+ * `AllowlistUser` views. The route applies its own ceiling of 60 items; the
+ * contract bound is MAX_PAGE_LIMIT.
+ */
+export const AllowlistUserPageSchema = pageResponseSchema(AllowlistUserSchema);
+
+export type AllowlistUserPage = z.infer<typeof AllowlistUserPageSchema>;

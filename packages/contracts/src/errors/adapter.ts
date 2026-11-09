@@ -155,6 +155,7 @@ export const FIELD_ERROR_MESSAGES: Readonly<
   ZONE_TOO_MANY_EDGES: 'The zone covers too many road segments.',
   OUTSIDE_FIXTURE_BOUNDARY: 'The area must lie inside the available Zona Río region.',
   AREA_TOO_LARGE: 'The area is larger than the allowed study area size.',
+  AMBIGUOUS_EMAIL: 'More than one user has this email.',
   UNSUPPORTED_SCHEMA_VERSION: 'This schemaVersion is not supported by this reader.',
 });
 

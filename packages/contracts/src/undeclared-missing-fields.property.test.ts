@@ -105,6 +105,8 @@ import {
   demandPointerViewArbitrary,
   presignedArtifactArbitrary,
   pageQueryArbitrary,
+  projectPageArbitrary,
+  allowlistUserPageArbitrary,
   zoneSetQueryArbitrary,
   conversionSettingsArbitrary,
   idMappingArbitrary,
@@ -207,6 +209,8 @@ const CONTRACT_ARBITRARIES = {
   ConversionSettings: conversionSettingsArbitrary,
   IdMapping: idMappingArbitrary,
   FeatureIndex: featureIndexArbitrary,
+  ProjectPage: projectPageArbitrary,
+  AllowlistUserPage: allowlistUserPageArbitrary,
 } as const satisfies Record<ContractName, fc.Arbitrary<unknown>>;
 
 /** Escapes one reference token, matching the adapter: `~`→`~0`, then `/`→`~1`. */

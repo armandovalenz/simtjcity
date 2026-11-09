@@ -13,7 +13,13 @@ import {
   MAX_ZONES,
   PROJECT_DELETION_RECORD_RETENTION_SECONDS,
 } from './bounds.js';
-import { DATA_LABELS, SIMULATED, SYNTHETIC_DEMAND, SYNTHETIC_DEMAND_LIMITATION } from './labels.js';
+import {
+  DATA_LABELS,
+  PRECOMPUTED,
+  SIMULATED,
+  SYNTHETIC_DEMAND,
+  SYNTHETIC_DEMAND_LIMITATION,
+} from './labels.js';
 import { SERVICE_REGION_BBOX_WGS84 } from './service-region.js';
 
 describe('derived constants equal their formulas', () => {
@@ -108,6 +114,8 @@ describe('labels and service region', () => {
     expect(SIMULATED).toBe('SIMULATED');
     expect(SYNTHETIC_DEMAND).toBe('SYNTHETIC_DEMAND');
     expect(DATA_LABELS).toEqual(['SIMULATED', 'SYNTHETIC_DEMAND']);
+    expect(PRECOMPUTED).toBe('PRECOMPUTED');
+    expect(DATA_LABELS).not.toContain(PRECOMPUTED);
     expect(SYNTHETIC_DEMAND_LIMITATION).toBe(
       'Demand is synthetic: OD volumes are assumptions, not observed traffic. Do not infer measured city effects.',
     );

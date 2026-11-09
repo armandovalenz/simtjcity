@@ -1,53 +1,69 @@
 # SimTJ City — spec task execution progress
 
-_Last updated 2026-11-08 — `infrastructure-security` complete (136/136, gate G1
-passed on a clean clone); `geospatial-persistence` complete (138/138, gate G2
-passed); `synthetic-demand` complete (82/82, gate G2 passed on a clean clone). Source of truth:
-the checkbox markers in `.kiro/specs/<spec>/tasks.md` and the DAG task tool. Leaf
-counts for completed specs come from the task tool (authoritative); other specs are
-counted from their `tasks.md` sub-task checkboxes._
+_Last updated 2026-11-08, against `main` at `adc5ca1` (PR #7 merged) and the open
+draft PRs #6, #8 and #9. Source of truth: the checkbox markers in
+`.kiro/specs/<spec>/tasks.md`, counted by the method in "Method and caveats". A task
+counts as done on `main` only when its tick is merged; ticks that exist only on an
+open PR branch are shown separately and are not claimed as done._
 
 ## Summary
 
-- **Specs:** 14 total — 5 complete, 9 not started
-- **Leaf tasks:** 516 of 1466 complete (35%)
-- **Overall:** `███████░░░░░░░░░░░░░` 35%
+- **Specs:** 14 total — 5 complete, 3 with work in open draft PRs, 6 not started
+- **Merged to `main`:** 444 of 1425 leaf tasks (31%)
+  `██████░░░░░░░░░░░░░░` 31%
+- **Including open, unmerged PRs:** 598 of 1425 (42%)
+  `████████░░░░░░░░░░░░` 42%
+- **Method changed:** the previous figure (516 of 1466, 35%) counted section headers
+  for completed specs but not for the others. This update counts only tasks with no
+  child tasks, for every spec. The drop is the counting method, not lost work.
+- **Open PRs (all draft, none verified end to end by this update):**
+  `web-shell-auth` #6 — 115 of 116, gate G2 task 19 in progress, blocked on other
+  owners; `2d-editor` #8 — 37 of 148 ticked, not verified; `simulation-lifecycle`
+  #9 — 2 of 104 ticked plus 1 in progress, not verified.
 - **Wave 0:** `repo-scaffold` complete, gate G0 passed.
-- **Wave 1:** `data-contracts` **complete (139/139), gate G1 passed, merged to
-  `main`.** `infrastructure-security` **complete (136/136), gate G1 passed** —
-  ready to merge. `geospatial-persistence` **complete (138/138), gate G2
-  passed**. `synthetic-demand` **complete (82/82), gate G2 passed** on a clean clone (HEAD `7b0825e` +
-  uncommitted overlay); open follow-ups X-01..X-06 below.
+- **Wave 1:** `data-contracts` **complete (123/123), gate G1 passed, merged to
+  `main`** (PRs #1, #2, #7). `infrastructure-security` **complete (111/111), gate
+  G1 passed**, on `main` (PR #3). `geospatial-persistence` **complete (117/117),
+  gate G2 passed**, on `main`. `synthetic-demand` **complete (70/70), gate G2
+  passed**, on `main`. The gate evidence below is a historical snapshot taken
+  before those merges, and its "uncommitted overlay" notes were not re-checked by
+  this update; open follow-ups X-01..X-06 below.
 
 ## Progress by spec
 
-Ordered most to least complete. "Tasks" counts leaf (sub) tasks; section headers excluded.
+Ordered most to least complete. Counts are leaf tasks (tasks with no child tasks,
+which includes checkpoint and gate tasks). "Done on `main`" is merged work; "In open
+PRs" is ticked on a draft PR branch but not merged; "Remaining" is everything else.
+The % column and bar show merged progress only.
 
-| Spec | Status | Done | Remaining | Total | % | |
-|---|---|--:|--:|--:|--:|---|
-| `repo-scaffold` | Complete | 21 | 0 | 21 | 100% | `████████████` |
-| `data-contracts` | Complete | 139 | 0 | 139 | 100% | `████████████` |
-| `infrastructure-security` | Complete | 136 | 0 | 136 | 100% | `████████████` |
-| `geospatial-persistence` | Complete | 138 | 0 | 138 | 100% | `████████████` |
-| `synthetic-demand` | Complete | 82 | 0 | 82 | 100% | `████████████` |
-| `2d-editor` | Not started | 0 | 145 | 145 | 0% | `░░░░░░░░░░░░` |
-| `integrated-e2e` | Not started | 0 | 127 | 127 | 0% | `░░░░░░░░░░░░` |
-| `web-shell-auth` | Not started | 0 | 113 | 113 | 0% | `░░░░░░░░░░░░` |
-| `scenario-comparison` | Not started | 0 | 111 | 111 | 0% | `░░░░░░░░░░░░` |
-| `ai-evaluation-agent` | Not started | 0 | 105 | 105 | 0% | `░░░░░░░░░░░░` |
-| `simulation-lifecycle` | Not started | 0 | 98 | 98 | 0% | `░░░░░░░░░░░░` |
-| `ai-planning-agent` | Not started | 0 | 90 | 90 | 0% | `░░░░░░░░░░░░` |
-| `3d-playback` | Not started | 0 | 88 | 88 | 0% | `░░░░░░░░░░░░` |
-| `realtime-mqtt` | Not started | 0 | 73 | 73 | 0% | `░░░░░░░░░░░░` |
-| **Total** | | **516** | **950** | **1466** | **35%** | `████░░░░░░░░` |
+| Spec | Status | Done on `main` | In open PRs | Remaining | Total | % merged | |
+|---|---|--:|--:|--:|--:|--:|---|
+| `repo-scaffold` | Complete | 23 | 0 | 0 | 23 | 100% | `████████████` |
+| `data-contracts` | Complete | 123 | 0 | 0 | 123 | 100% | `████████████` |
+| `infrastructure-security` | Complete | 111 | 0 | 0 | 111 | 100% | `████████████` |
+| `geospatial-persistence` | Complete | 117 | 0 | 0 | 117 | 100% | `████████████` |
+| `synthetic-demand` | Complete | 70 | 0 | 0 | 70 | 100% | `████████████` |
+| `web-shell-auth` | In draft PR #6 | 0 | 115 | 1 | 116 | 0% | `░░░░░░░░░░░░` |
+| `2d-editor` | In draft PR #8 (partial) | 0 | 37 | 111 | 148 | 0% | `░░░░░░░░░░░░` |
+| `simulation-lifecycle` | In draft PR #9 (skeletons) | 0 | 2 | 102 | 104 | 0% | `░░░░░░░░░░░░` |
+| `integrated-e2e` | Not started | 0 | 0 | 131 | 131 | 0% | `░░░░░░░░░░░░` |
+| `scenario-comparison` | Not started | 0 | 0 | 114 | 114 | 0% | `░░░░░░░░░░░░` |
+| `ai-evaluation-agent` | Not started | 0 | 0 | 108 | 108 | 0% | `░░░░░░░░░░░░` |
+| `ai-planning-agent` | Not started | 0 | 0 | 93 | 93 | 0% | `░░░░░░░░░░░░` |
+| `3d-playback` | Not started | 0 | 0 | 91 | 91 | 0% | `░░░░░░░░░░░░` |
+| `realtime-mqtt` | Not started | 0 | 0 | 76 | 76 | 0% | `░░░░░░░░░░░░` |
+| **Total** | | **444** | **154** | **827** | **1425** | **31%** | `████░░░░░░░░` |
+
+`simulation-lifecycle` also has one task (1.1) marked in progress on PR #9; it is
+counted under "Remaining".
 
 ## Detail — specs with activity
 
-### `repo-scaffold` — 100% (21/21 leaf tasks)
+### `repo-scaffold` — 100% (23/23 leaf tasks)
 
 All 10 sections complete; gate G0 passed (clean-clone run, breakage checks, evidence).
 
-### `data-contracts` — 100% (139/139 leaf tasks) — merged to `main` (PR #1)
+### `data-contracts` — 100% (123/123 leaf tasks) — merged to `main` (PRs #1, #2, #7)
 
 All 19 sections complete; gate G1 passed on a clean clone under the pinned
 toolchain (Node 24). Final contracts suite: **1243 TS + 8911 Python tests
@@ -89,7 +105,7 @@ demand-totals shapes; PlanningProposal, PlanningCandidate, EvaluationReport,
 EvaluationFinding, EvaluationReportSummary, EvaluationReportList; ProjectDeletionRecord;
 ErrorEnvelope.
 
-### `infrastructure-security` — 100% (136/136 leaf tasks) — gate G1 passed
+### `infrastructure-security` — 100% (111/111 leaf tasks) — gate G1 passed
 
 All twelve stacks, the cross-stack test suite, cfn-guard rules, the CI/deploy
 workflows, operator scripts (deploy, teardown, admin bootstrap, E2E users,
@@ -184,7 +200,7 @@ unmeasured.
 - A-09: `PRECOMPUTED` data label not yet in `@simtj/contracts`; the
   `seed-demo-fallback` seeder is gated behind a clear error naming A-09.
 
-### `geospatial-persistence` — 100% (138/138 leaf tasks) — gate G2 passed
+### `geospatial-persistence` — 100% (117/117 leaf tasks) — gate G2 passed
 
 All sections complete (1–27). Gate G2 passed on a clean clone of HEAD `7b0825e`
 plus an uncommitted overlay of infra fixes (`allowBuilds.esbuild`, cdk test
@@ -245,7 +261,7 @@ From `packages/geospatial/G2_EVIDENCE.md`:
   no number is claimed.
 - **Leaked `cdk.out*` dirs:** 576 old directories in the temp dir; delete manually.
 
-### `synthetic-demand` — 100% (82/82 leaf tasks) — gate G2 passed
+### `synthetic-demand` — 100% (70/70 leaf tasks) — gate G2 passed
 
 All sections complete including gate G2, which passed on a clean clone of HEAD
 `7b0825e` plus an uncommitted overlay (64 changed tracked files, 161 untracked).
@@ -302,32 +318,46 @@ tests.
   script or amend `tech.md`.
 - **Optional:** X-05 (`assumptions.toolOptions`); X-07 has no separate `-m sumo` CI job.
 
+## In open draft PRs (not merged)
+
+- `web-shell-auth` — PR #6: 115 of 116 leaf tasks ticked. Gate G2 (task 19) is
+  in progress. Web tests: 417 pass, 1 expected failure (X-13); browser tests 40/40
+  pass. `typecheck`, `lint` and `build` still fail until `realtime-agent` delivers
+  `run-state-snapshot.ts` (X-13) and `createRealtimeController`, the four
+  `apps/web/src/features/<name>/index.tsx` entries exist, and `infra-agent` adds
+  the `test:browser` CI job (G-9). Tasks 1.1 and 1.2 are ticked on the branch although
+  the PR #6 verification report listed them as unticked; their "verify" step needs
+  `web test` and `typecheck` to exit 0, which the cross-owner gaps prevent.
+- `2d-editor` — PR #8: 37 of 148 ticked (the `scenario-engine` package). Not
+  verified by this update; the PR has no description.
+- `simulation-lifecycle` — PR #9: 2 of 104 ticked, 1 in progress (skeletons and run
+  contracts). Its description reports 31/31 TS and 42/42 Python prerequisite tests;
+  not re-run here. It makes a breaking `ResultManifest` change (six new required
+  fields).
+
 ## Not started
 
-- `2d-editor` — 0 of 145 tasks
-- `3d-playback` — 0 of 88 tasks
-- `ai-evaluation-agent` — 0 of 105 tasks
-- `ai-planning-agent` — 0 of 90 tasks
-- `integrated-e2e` — 0 of 127 tasks
-- `realtime-mqtt` — 0 of 73 tasks
-- `scenario-comparison` — 0 of 111 tasks
-- `simulation-lifecycle` — 0 of 98 tasks
-- `web-shell-auth` — 0 of 113 tasks
+- `3d-playback` — 0 of 91 tasks
+- `ai-evaluation-agent` — 0 of 108 tasks
+- `ai-planning-agent` — 0 of 93 tasks
+- `integrated-e2e` — 0 of 131 tasks
+- `realtime-mqtt` — 0 of 76 tasks
+- `scenario-comparison` — 0 of 114 tasks
 
 ## Method and caveats
 
-- `data-contracts` leaf counts come from the DAG task tool (authoritative, 139
-  leaf tasks). `infrastructure-security` is counted from the task tool (136 total,
-  136 complete). `geospatial-persistence` is counted from the task tool (138 total,
-  138 complete). `synthetic-demand` is counted from the task tool (82 total, 82
-  complete). Other not-started specs are counted from
-  `tasks.md` sub-task checkboxes (structural, not status).
-- Leaf totals for the not-started specs use the same structural counts as before;
-  the grand total is 1466 (516 done + 950 remaining). Earlier snapshots showed 1557/1057, which
-  did not equal the sum of the per-spec rows; corrected here.
-- All completed infra-security tasks were verified with `pnpm --filter
-  infrastructure test`, `typecheck`, `lint`, and credential-free `synth` for both
-  dev and demo after each wave. No work is fabricated; the Measured rows in the
-  README remain empty until a human-approved deploy fills them.
-- `infrastructure-security` work is uncommitted on a working branch.
-- Point-in-time snapshot; update after the next gate.
+- A task is a leaf when it has no child task in `tasks.md`. This includes top-level
+  checkpoint and gate tasks without sub-tasks. Section headers that have children
+  are not counted. The same rule is applied to every spec.
+- A task is done when its marker is `[x]`. `[-]` (in progress) counts as not done.
+  "Done on `main`" reads `tasks.md` at `origin/main`; "In open PRs" reads it at each
+  draft PR's branch head. Ticks on a PR branch were not independently verified here,
+  except that PR #6's results above come from a local run.
+- Earlier snapshots counted completed specs from the task tool, which includes
+  section headers (for example 139 = 123 leaves + 16 section headers for
+  `data-contracts`), and not-started specs structurally. That mixed the two methods.
+  This update recomputes everything with the single rule above, so the totals and
+  the headline percentage differ from earlier snapshots (516 of 1466, 35%).
+- The per-spec detail sections and gate evidence above are carried over from the
+  earlier snapshot and were not re-verified by this update.
+- Point-in-time snapshot; update after the next gate or merge.

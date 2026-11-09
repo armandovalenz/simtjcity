@@ -1,0 +1,22 @@
+{
+  "items": [
+    {
+      "userSub": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+      "email": "admin@example.com",
+      "role": "simtj-admin",
+      "enabled": true,
+      "userStatus": "CONFIRMED",
+      "createdAt": "2026-01-02T03:04:05.000Z",
+      "lastSignInAt": "2026-02-03T04:05:06.000Z"
+    },
+    {
+      "userSub": "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f",
+      "email": "runner@example.com",
+      "role": "simtj-scenario-runner",
+      "enabled": false,
+      "userStatus": "CONFIRMED",
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    }
+  ],
+  "nextCursor": "eyJsYXN0VXNlclN1YiI6IjJjM2Q0ZTVmIn0"
+}

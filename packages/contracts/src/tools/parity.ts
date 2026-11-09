@@ -140,6 +140,8 @@ import {
   demandPointerViewArbitrary,
   presignedArtifactArbitrary,
   pageQueryArbitrary,
+  projectPageArbitrary,
+  allowlistUserPageArbitrary,
   zoneSetQueryArbitrary,
   conversionSettingsArbitrary,
   idMappingArbitrary,
@@ -660,6 +662,9 @@ const CORPUS_ARBITRARIES: Readonly<Partial<Record<ContractName, fc.Arbitrary<unk
   ConversionSettings: conversionSettingsArbitrary,
   IdMapping: idMappingArbitrary,
   FeatureIndex: featureIndexArbitrary,
+  // web-shell-auth gap G-1, appended last for the same reason.
+  ProjectPage: projectPageArbitrary,
+  AllowlistUserPage: allowlistUserPageArbitrary,
 };
 
 /** The registered Contract names that have a corpus arbitrary, in registration order. */

@@ -584,3 +584,46 @@ zone-set lists would contradict D-14 and 13.5.
 
 **Compatibility.** Fixture-only; no schema change, no `schemaVersion` move. The
 fixtures are read identically by TypeScript and Python.
+
+### DC-29 — web-shell-auth gaps G-1 and G-2: page contracts and the `PRECOMPUTED` label
+
+`web-shell-auth` listed contract gaps in its design (gap table, "Consumed
+contracts"). A check of the registry found `CreateMembershipRequest`
+(`src/api/requests.ts`, RF-36) and `ROLE_CONFLICT` (409, non-retryable, in
+`ERROR_CODES`) already present, so they are not touched. What was missing:
+
+**G-1.** `ProjectPage` and `AllowlistUserPage` are registered `view` contracts,
+built with `pageResponseSchema(ProjectSchema)` and
+`pageResponseSchema(AllowlistUserSchema)`: exactly `items` (0 to
+`MAX_PAGE_LIMIT`) and `nextCursor` (a `CursorSchema` string or `null`). The routes
+apply their own ceilings (50 projects, 60 users) in the handler, as DC-25 says, so
+the contract bound stays `MAX_PAGE_LIMIT`. `GET …/members` keeps using
+`ProjectMemberListResponse` (bound `MAX_MEMBERS_PAGE`). Neither page has
+`schemaVersion` (DC-9). In Python, `ProjectPage` is the generated model and
+`AllowlistUserPage` re-applies RF-26 to each item, reported at
+`/items/{k}/email`. **Losing alternative:** registering the generic
+`PageResponse`; an envelope that accepts any item defeats the strict-object rule
+(DC-9, see `src/api/page.ts`).
+
+**G-2.** `PRECOMPUTED = 'PRECOMPUTED'` joins `SIMULATED` and `SYNTHETIC_DEMAND` in
+`constants/labels.ts`, with the same constant in `_generated/constants.py`,
+`py/constants.json` and the parity test. It is **not** added to `DATA_LABELS`:
+that set is what every `ResultManifest` and `ComparisonResult` must carry
+(Requirement 10.10), and only seeded fallback runs carry `PRECOMPUTED`. Adding it
+would reject every ordinary run. Whether a seeded run record's `labels` field
+admits it is the Fallback_Seeder's contract, to be decided with
+infrastructure-security when that record is specified.
+
+**Compatibility.** Additive: new names and one new constant, no field changed, no
+`schemaVersion` moves.
+
+**G-3 (`AMBIGUOUS_EMAIL`).** `web-shell-auth` 18.14 and `geospatial-persistence`
+22.8 name `AMBIGUOUS_EMAIL` as a `fieldErrors` code on `/email` under a top-level
+`VALIDATION_ERROR` (HTTP 400) when `POST /projects/{projectId}/members` finds more
+than one user for the email. It joins `FIELD_ERROR_CODES` (18 to 19 codes), so it
+enters `FIELD_ERROR_ENTRY_CODES`, with `retryable: false` and the fixed message
+"More than one user has this email."; it is not a top-level `ERROR_CODE`. The UI
+copy of 18.14 is the Members_Page's own. `services/api` currently emits `DUPLICATE`
+in its place (`AMBIGUOUS_EMAIL_FIELD_CODE`); it should switch to the real code.
+Additive: the `ErrorEnvelope` field-code enum gains one member, no `schemaVersion`
+moves.

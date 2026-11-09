@@ -81,7 +81,12 @@ import {
   EvaluationReportListSchema,
   EvaluationReportSummarySchema,
 } from './ai/evaluation-report-list.js';
-import { PageQuerySchema, ZoneSetQuerySchema } from './api/page.js';
+import {
+  AllowlistUserPageSchema,
+  PageQuerySchema,
+  ProjectPageSchema,
+  ZoneSetQuerySchema,
+} from './api/page.js';
 import {
   ApproveCandidateRequestSchema,
   CreateMembershipRequestSchema,
@@ -452,6 +457,17 @@ export const CONTRACTS = Object.freeze({
     schema: FeatureIndexSchema,
     kind: 'document',
     currentVersion: CURRENT_SCHEMA_VERSION.FeatureIndex,
+  }),
+  // web-shell-auth gap G-1 (X-03). Appended last so earlier corpora keep their seeds.
+  ProjectPage: Object.freeze({
+    schema: ProjectPageSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  AllowlistUserPage: Object.freeze({
+    schema: AllowlistUserPageSchema,
+    kind: 'view',
+    currentVersion: null,
   }),
 } as const satisfies Record<string, ContractEntry>);
 

@@ -37,7 +37,12 @@ def _field_errors(name: str, document: object) -> list[tuple[str, str]]:
 
 
 def test_x01_field_codes_and_x04_ceiling_are_generated_constants() -> None:
-    for code in ("ZONE_TOO_MANY_EDGES", "OUTSIDE_FIXTURE_BOUNDARY", "AREA_TOO_LARGE"):
+    for code in (
+        "ZONE_TOO_MANY_EDGES",
+        "OUTSIDE_FIXTURE_BOUNDARY",
+        "AREA_TOO_LARGE",
+        "AMBIGUOUS_EMAIL",
+    ):
         assert code in FIELD_ERROR_CODES
         assert code not in ERROR_CODES
     assert MAX_REQUEST_BODY_BYTES == 2_097_152

@@ -222,6 +222,7 @@ FIELD_ERROR_CODES = MappingProxyType(
         "ZONE_TOO_MANY_EDGES": MappingProxyType({"retryable": False}),
         "OUTSIDE_FIXTURE_BOUNDARY": MappingProxyType({"retryable": False}),
         "AREA_TOO_LARGE": MappingProxyType({"retryable": False}),
+        "AMBIGUOUS_EMAIL": MappingProxyType({"retryable": False}),
     }
 )
 SCHEMA_ISSUE_CODES = (
@@ -299,6 +300,7 @@ FIELD_ERROR_ENTRY_CODES = (
     "ZONE_TOO_MANY_EDGES",
     "OUTSIDE_FIXTURE_BOUNDARY",
     "AREA_TOO_LARGE",
+    "AMBIGUOUS_EMAIL",
     "REQUIRED",
     "UNDECLARED_PROPERTY",
     "INVALID_TYPE",
@@ -377,6 +379,7 @@ FIELD_ERROR_MESSAGES = MappingProxyType(
         "ZONE_TOO_MANY_EDGES": "The zone covers too many road segments.",
         "OUTSIDE_FIXTURE_BOUNDARY": "The area must lie inside the available Zona Río region.",
         "AREA_TOO_LARGE": "The area is larger than the allowed study area size.",
+        "AMBIGUOUS_EMAIL": "More than one user has this email.",
         "UNSUPPORTED_SCHEMA_VERSION": "This schemaVersion is not supported by this reader.",
     }
 )
@@ -755,6 +758,7 @@ RENDERED_VEHICLE_TYPES = (
 )
 SYNTHETIC_DEMAND = "SYNTHETIC_DEMAND"
 SIMULATED = "SIMULATED"
+PRECOMPUTED = "PRECOMPUTED"
 SYNTHETIC_DEMAND_LIMITATION = "Demand is synthetic: OD volumes are assumptions, not observed traffic. Do not infer measured city effects."
 SERVICE_REGION_BBOX_WGS84 = (-117.13, 32.27, -116.55, 32.58)
 CURRENT_SCHEMA_VERSION = MappingProxyType(

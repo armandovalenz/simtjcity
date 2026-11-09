@@ -49,6 +49,14 @@ describe('X-01: study area and zone field codes', () => {
   });
 });
 
+describe('AMBIGUOUS_EMAIL field code', () => {
+  it('is a non-retryable field code with a fixed message, not a top-level code', () => {
+    expect(FIELD_ERROR_CODES.AMBIGUOUS_EMAIL).toEqual({ retryable: false });
+    expect(FIELD_ERROR_MESSAGES.AMBIGUOUS_EMAIL).toMatch(/\S/);
+    expect(ERROR_CODES as readonly string[]).not.toContain('AMBIGUOUS_EMAIL');
+  });
+});
+
 describe('X-02: Scenario carries networkRevisionId and createdBy', () => {
   const scenario = {
     schemaVersion: '1.0.0',
@@ -257,6 +265,50 @@ describe('X-03: page and query contracts', () => {
     expect(
       page.safeParse({ items: new Array(MAX_PAGE_LIMIT + 1).fill({}), nextCursor: null }).success,
     ).toBe(false);
+  });
+});
+
+describe('G-1: ProjectPage and AllowlistUserPage', () => {
+  const project = {
+    schemaVersion: '1.0.0',
+    projectId: 'prj-001',
+    createdBy: SUB,
+    name: 'Zona Rio study',
+    createdAt: TS,
+  };
+  const user = {
+    userSub: SUB,
+    email: 'user@example.com',
+    role: 'simtj-player',
+    enabled: true,
+    userStatus: 'CONFIRMED',
+    createdAt: TS,
+  };
+
+  it('are registered response views without a schema version', () => {
+    expect(CONTRACTS.ProjectPage.kind).toBe('view');
+    expect(CONTRACTS.ProjectPage.currentVersion).toBeNull();
+    expect(CONTRACTS.AllowlistUserPage.kind).toBe('view');
+    expect(CONTRACTS.AllowlistUserPage.currentVersion).toBeNull();
+  });
+
+  it('accept a page and an empty last page', () => {
+    expect(parseContract('ProjectPage', { items: [project], nextCursor: 'c' }).ok).toBe(true);
+    expect(parseContract('ProjectPage', { items: [], nextCursor: null }).ok).toBe(true);
+    expect(parseContract('AllowlistUserPage', { items: [user], nextCursor: null }).ok).toBe(true);
+  });
+
+  it('reject an invalid item at its path, a missing cursor and an oversized page', () => {
+    expect(
+      fieldErrors('ProjectPage', { items: [{ ...project, name: '' }], nextCursor: null }),
+    ).toEqual([['/items/0/name', 'TOO_SHORT']]);
+    expect(fieldErrors('AllowlistUserPage', { items: [] })).toEqual([['/nextCursor', 'REQUIRED']]);
+    expect(
+      fieldErrors('ProjectPage', {
+        items: new Array(MAX_PAGE_LIMIT + 1).fill(project),
+        nextCursor: null,
+      }),
+    ).toEqual([['/items', 'TOO_MANY_ITEMS']]);
   });
 });
 

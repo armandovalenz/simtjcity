@@ -1,0 +1,14 @@
+{
+  "envName": "dev",
+  "apiBaseUrl": "https://api.example.invalid",
+  "cognitoRegion": "xx-example-1",
+  "cognitoUserPoolId": "xx-example-1_Example0",
+  "cognitoClientId": "examplefakeclient",
+  "cognitoDomain": "https://auth.example.invalid/",
+  "iotEndpoint": "example.iot.xx-example-1.amazonaws.com",
+  "tileStyleUrl": "https://tiles.example.invalid/style.json",
+  "tileApiKey": "FAKEKEY1234",
+  "tileAttribution": "Example attribution (fake)",
+  "fallbackMode": "off",
+  "emailSandbox": true
+}

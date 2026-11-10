@@ -8,7 +8,9 @@
 
 ## Overview
 
-`scenario-comparison` is built in two parts fixed by `design.md`: the TypeScript Lambda `@simtj/comparison-service` (`services/comparison/`, one function named `comparison`) and the `comparison` Feature_Module under `apps/web/src/features/comparison/`, including the Report_Panel of Requirement 17. Tasks run in dependency order, and each task leaves its workspace in a state where its "Verify" commands exit 0:
+`scenario-comparison` is built in two parts fixed by `design.md`: the TypeScript Lambda `@simtj/comparison` (`services/comparison/`, one function named `comparison`) and the `comparison` Feature_Module under `apps/web/src/features/comparison/`, including the Report_Panel of Requirement 17. Tasks run in dependency order, and each task leaves its workspace in a state where its "Verify" commands exit 0:
+
+> **Deviation:** earlier drafts named the package `@simtj/comparison-service`. The enforced `check-workspace.mjs` WS-NAME gate requires `@simtj/comparison`, so the gate wins and every reference uses `@simtj/comparison`.
 
 1. Land the `services/comparison` skeleton with the contract prerequisite test, the purity lint on `engine/`, `identity/`, `access/`, `eligibility/` and `listing/`, the ports and the labeled in-memory MetaStore and BlobStore fakes with the Run_Snapshot arbitraries.
 2. Build the pure core: error envelopes and correlation IDs, the endpoint permission map and `decideAccess`, `validateCreateRequest`, `checkRunItems`, `verifyRunArtifacts`, `verifyDemandManifest`, the Input_Set and `deriveComparisonId`, then the engine (`computeDeltaEntry` and `outcomeOf` by exact sign, `classifyComparisonKind`, disclosures, limitations, provenance, demand totals, `compareRuns`), the list sort key and page tokens, and the request log. Close with the pure core checkpoint.
@@ -22,7 +24,7 @@
 - Import every shared shape and constant from `@simtj/contracts`; never redeclare one. Parse every stored item and every S3 document read with `parseContract` (the Comparison_Pointer with the service-internal `ComparisonPointerItem` schema). Write the pointer only through `buildPointerItem`.
 - Return errors only through `http/envelope.ts` `toErrorEnvelope`, with status and `retryable` from `ERROR_CODE_TABLE` and fixed messages. Log only through `app/log.ts` `buildRequestLog`, one line per request.
 - Write example tests per criterion (`testing.md`): one happy path with explicit input and output, one invalid input asserting the documented code, and, where they apply, missing field, unauthorized caller, malformed payload, duplicate request and timeout. Handler tasks add one fixture-based test with `APIGatewayProxyEventV2` events against the in-memory ports.
-- Verify: `pnpm --filter @simtj/comparison-service test`, `pnpm --filter @simtj/comparison-service typecheck` and `pnpm --filter @simtj/comparison-service lint` exit 0.
+- Verify: `pnpm --filter @simtj/comparison test`, `pnpm --filter @simtj/comparison typecheck` and `pnpm --filter @simtj/comparison lint` exit 0.
 
 **Copy checklist.** Every feature task that renders user-visible text applies these steps, and the task text does not repeat them:
 
@@ -33,7 +35,7 @@
 - Write example tests per criterion with Testing Library and `msw` fakes: one happy path, one error path asserting the Error_Presenter copy and `correlationId`. Render each view in both Supported_Locales at least once.
 - Verify: `pnpm --filter @simtj/web test`, `pnpm --filter @simtj/web typecheck` and `pnpm --filter @simtj/web lint` exit 0.
 
-**Property tests.** All 42 Correctness Properties are required, never optional (`testing.md`). Each has exactly one test, in TypeScript with fast-check under Vitest, in its own file named `<module>.property-<N>.test.ts` beside the unit under test. Properties 1 to 26 and 42 run in `pnpm --filter @simtj/comparison-service test`: 1 to 4, 8 to 18, 21 and 23 to 26 against the pure functions and `createComparison`/`getComparison`, and 5, 6, 7, 19, 20, 22 and 42 through the real `handler` with API Gateway v2 event fixtures against the in-memory MetaStore and BlobStore. Properties 27 to 41 run in the jsdom suite of `pnpm --filter @simtj/web test`. Tests sit in `describe('Feature: scenario-comparison')` with the title `Property N: <title> (Validates: Requirements X.Y)` and the tag comment `// Feature: scenario-comparison, Property N: <property text>`. The budget of 100 runs and the deterministic CI seed come only from repo-scaffold's root `vitest.setup.ts` (`PBT_NUM_RUNS`, `PBT_CI_SEED`, `fc.configureGlobal`). No test passes `numRuns` or `seed`, which the WS-PBT check enforces. Properties 6, 27 and 37 also enumerate their finite domains exhaustively in one loop inside the same test, so they need no budget override; Properties 5 and 22 bound their sequence lengths, never the budget. Generators for shared shapes come from `@simtj/contracts/testing`; Run_Snapshots, Demand_Snapshots, Input_Sets and defect injection come from `services/comparison/src/testing/arbitraries.ts`. Clocks and ID sources are injected; no test reads wall-clock time or the network. A shrunk counterexample becomes a committed example test once fixed. Browser-only checks (axe-core with `color-contrast`, visible focus) run in `pnpm --filter @simtj/web test:browser` (task 16.6), never in the jsdom suite.
+**Property tests.** All 42 Correctness Properties are required, never optional (`testing.md`). Each has exactly one test, in TypeScript with fast-check under Vitest, in its own file named `<module>.property-<N>.test.ts` beside the unit under test. Properties 1 to 26 and 42 run in `pnpm --filter @simtj/comparison test`: 1 to 4, 8 to 18, 21 and 23 to 26 against the pure functions and `createComparison`/`getComparison`, and 5, 6, 7, 19, 20, 22 and 42 through the real `handler` with API Gateway v2 event fixtures against the in-memory MetaStore and BlobStore. Properties 27 to 41 run in the jsdom suite of `pnpm --filter @simtj/web test`. Tests sit in `describe('Feature: scenario-comparison')` with the title `Property N: <title> (Validates: Requirements X.Y)` and the tag comment `// Feature: scenario-comparison, Property N: <property text>`. The budget of 100 runs and the deterministic CI seed come only from repo-scaffold's root `vitest.setup.ts` (`PBT_NUM_RUNS`, `PBT_CI_SEED`, `fc.configureGlobal`). No test passes `numRuns` or `seed`, which the WS-PBT check enforces. Properties 6, 27 and 37 also enumerate their finite domains exhaustively in one loop inside the same test, so they need no budget override; Properties 5 and 22 bound their sequence lengths, never the budget. Generators for shared shapes come from `@simtj/contracts/testing`; Run_Snapshots, Demand_Snapshots, Input_Sets and defect injection come from `services/comparison/src/testing/arbitraries.ts`. Clocks and ID sources are injected; no test reads wall-clock time or the network. A shrunk counterexample becomes a committed example test once fixed. Browser-only checks (axe-core with `color-contrast`, visible focus) run in `pnpm --filter @simtj/web test:browser` (task 16.6), never in the jsdom suite.
 
 **Path ownership.** `comparison-agent` edits only `services/comparison/**` and `apps/web/src/features/comparison/**`. It edits nothing under `packages/contracts/**`, `infrastructure/cdk/**`, `.github/**`, `scripts/**`, root workspace manifests, `apps/web/src/shared/**`, `apps/web/src/app/**`, the `apps/web/*` config files, `fixtures/**`, `tests/e2e/**`, `.kiro/steering/**` or this spec's `requirements.md` and `design.md`; those needs are requests below. The `structure.md` path-ownership row for `scenario-comparison` (`comparison-agent`, `services/comparison/**`, `apps/web/src/features/comparison/**`) lives in `.kiro/steering/`, a serialized shared file, so adding or correcting that row is a shared-file request to the steering owner and is never edited from this spec's branches. Run fixtures this spec needs live under `services/comparison/fixtures/`; `fixtures/zona-rio/` belongs to `geo-agent` and is read only. Follow the `agent-coordination` steering for branch naming (`feat/scenario-comparison-<task>`).
 
@@ -50,11 +52,11 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 ## Tasks
 
 - [-] 1. `services/comparison` skeleton, purity lint, ports and in-memory fakes
-  - [-] 1.1 Configure `@simtj/comparison-service` and the contract prerequisite test
-    - `services/comparison/package.json` (private, `@simtj/comparison-service`): dependencies `@simtj/contracts` (`workspace:*`), `@aws-sdk/client-s3`, `@aws-sdk/client-dynamodb`, `@aws-sdk/lib-dynamodb` (`catalog:`); dev dependencies `vitest`, `fast-check` (`catalog:`); scripts `build`, `test: vitest run`, `test:integration: vitest run --config vitest.integration.config.ts`, `typecheck`, `lint`. `tsconfig.json` extends `tsconfig.base.json` (strict). `vitest.config.ts` with the root `vitest.setup.ts` in `setupFiles`, `environment: node`, `watch: false`, excluding `*.integration.test.ts`.
+  - [-] 1.1 Configure `@simtj/comparison` and the contract prerequisite test
+    - `services/comparison/package.json` (private, `@simtj/comparison`): dependencies `@simtj/contracts` (`workspace:*`), `@aws-sdk/client-s3`, `@aws-sdk/client-dynamodb`, `@aws-sdk/lib-dynamodb` (`catalog:`); dev dependencies `vitest`, `fast-check` (`catalog:`); scripts `build`, `test: vitest run`, `test:integration: vitest run --config vitest.integration.config.ts`, `typecheck`, `lint`. `tsconfig.json` extends `tsconfig.base.json` (strict). `vitest.config.ts` with the root `vitest.setup.ts` in `setupFiles`, `environment: node`, `watch: false`, excluding `*.integration.test.ts`.
     - Create the directories of design "Package layout" with an empty `README.md` naming `comparison-agent`.
     - `src/contract-prerequisites.test.ts` imports every name the service needs from `@simtj/contracts` (`ComparisonResult` with `comparisonKind`, `disclosures`, `limitations`, `provenance`, `demandTotals`, delta `betterDirection`/`outcome`; `CreateComparisonRequest`, `ComparisonSummary`, `ComparisonListResponse`, `BETTER_DIRECTION`, `COMPARISON_ALGORITHM_VERSION`, `COMPARISON_KINDS`, `DEMAND_COMPARABILITY_FIELDS`, `DISCLOSURE_CODES`, `LIMITATION_CODES`, `MAX_COMPARISON_RUNS`, `MAX_COMPARISON_LIST_PAGE`, `MAX_LINEAGE_DEPTH`, `MAX_REQUEST_BODY_BYTES`, the four new `FIELD_ERROR_CODES`, `ResultManifest.routability`, `DemandPointer`, `DemandRevisionManifest`, `ScenarioVersion`, `RunMetrics`, `METRIC_UNITS`, `D02_METRICS`, `COMPARABILITY_FIELDS`, `ERROR_CODE_TABLE`, `PERMISSION_MATRIX`, `authorize`, `AUTHZ_REASON_ERROR_CODE`, `canonicalJson`, `sha256Hex`, `ID_PATTERNS`, `comparisonResultKey`, `demandManifestKey`, `projectItemsPartitionValue`, `PROJECT_ITEMS_PK_ATTRIBUTE`) and fails naming each missing one with its gap ID (CR-01 to CR-13, G-01, G-08). It must pass before task 2 starts.
-    - Verify: `pnpm install --frozen-lockfile` and `pnpm --filter @simtj/comparison-service test` exit 0.
+    - Verify: `pnpm install --frozen-lockfile` and `pnpm --filter @simtj/comparison test` exit 0.
     - _Requirements: 1.1, 5.5, 6.1, 16.10; design CR-01 to CR-13, R-03_
 
   - [x] 1.2 Add the purity lint and its fixture test
@@ -222,7 +224,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - **Validates: Requirements 12.5**
 
 - [-] 7. Checkpoint: pure core
-  - Run `pnpm --filter @simtj/comparison-service test`, `typecheck` and `lint`, and confirm the purity lint fixtures fail as asserted. Ensure all tests pass, ask the user if questions arise.
+  - Run `pnpm --filter @simtj/comparison test`, `typecheck` and `lint`, and confirm the purity lint fixtures fail as asserted. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 8. App orchestration
   - [ ] 8.1 Implement `app/pointer.ts`
@@ -275,7 +277,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
   - [ ] 9.4 Write the credential-free integration test
     - `services/comparison/test/local/compose.yaml` with DynamoDB Local and an S3-compatible endpoint, both pinned by digest; `tables.ts` creating the Projects_Table and Simulations_Table key schemas with `GSI1`. `vitest.integration.config.ts` runs only `*.integration.test.ts` and starts with an `If-None-Match` self-test that marks the suite skipped with a stated reason when the endpoint does not honour it (R-09).
     - `create.integration.test.ts`: 6.3, 6.4 and 6.6 through the real adapters with fixture runs from `services/comparison/fixtures/` (derived from `fixtures/zona-rio/` and `simulation-lifecycle` fixture outputs, read only).
-    - Run with `docker compose -f services/comparison/test/local/compose.yaml up -d --wait`, `pnpm --filter @simtj/comparison-service test:integration`, then `docker compose -f services/comparison/test/local/compose.yaml down`. The CI service containers are an `infra-agent` request.
+    - Run with `docker compose -f services/comparison/test/local/compose.yaml up -d --wait`, `pnpm --filter @simtj/comparison test:integration`, then `docker compose -f services/comparison/test/local/compose.yaml down`. The CI service containers are an `infra-agent` request.
     - _Requirements: 6.3, 6.4, 6.6, 12.7_
 
 - [ ] 10. Handler and handler-level properties
@@ -320,7 +322,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - _Requirements: 1.2, 1.5, 1.9, 1.11, 6.9, 6.10, 12.1, 13.1, 15.3_
 
 - [ ] 11. Checkpoint: comparison service
-  - Run `pnpm --filter @simtj/comparison-service test`, `typecheck` and `lint`. Confirm Properties 1 to 26 and 42 ran. Ensure all tests pass, ask the user if questions arise.
+  - Run `pnpm --filter @simtj/comparison test`, `typecheck` and `lint`. Confirm Properties 1 to 26 and 42 ran. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 12. Feature skeleton and endpoints
   - [ ] 12.1 Create the feature skeleton and the contract prerequisite test
@@ -539,7 +541,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - _Requirements: 8.3, 8.5, 8.6, 9.3_
 
 - [ ] 19. Gate G4 checkpoint
-  - On a clean clone, run `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm --filter @simtj/comparison-service test` and `pnpm --filter @simtj/web test:browser`. Confirm in the PR that the G4 tests of tasks 18.1 and 18.2 passed against committed run fixtures and in-memory stores, with no deployment: two comparable runs show deltas, and incomparable runs are disclosed, not compared. Record the property count that ran (42), the axe violation counts and the `EVIDENCE.md` numbers as measured, and report the integration suite as run or skipped with its stated reason. List every open request (G-01 to G-05, G-08 to G-12, the steering ownership row) and report only what actually ran. Ensure all tests pass, ask the user if questions arise.
+  - On a clean clone, run `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm --filter @simtj/comparison test` and `pnpm --filter @simtj/web test:browser`. Confirm in the PR that the G4 tests of tasks 18.1 and 18.2 passed against committed run fixtures and in-memory stores, with no deployment: two comparable runs show deltas, and incomparable runs are disclosed, not compared. Record the property count that ran (42), the axe violation counts and the `EVIDENCE.md` numbers as measured, and report the integration suite as run or skipped with its stated reason. List every open request (G-01 to G-05, G-08 to G-12, the steering ownership row) and report only what actually ran. Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
 

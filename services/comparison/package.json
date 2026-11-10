@@ -1,5 +1,5 @@
 {
-  "name": "@simtj/comparison-service",
+  "name": "@simtj/comparison",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -28,6 +28,7 @@
     "eslint": "catalog:",
     "fast-check": "catalog:",
     "typescript": "catalog:",
+    "typescript-eslint": "catalog:",
     "vitest": "catalog:"
   }
 }

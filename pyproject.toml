@@ -9,6 +9,7 @@ dependencies = [
   "simtj-sumo-runner",
   "simtj-contracts",
   "simtj-geoprep",
+  "simtj-realtime",
 ]
 
 [tool.uv]
@@ -22,6 +23,7 @@ members = [
   "containers/sumo-runner",
   "packages/contracts/python",
   "packages/geospatial/prep",
+  "services/realtime/python",
 ]
 
 [tool.uv.sources]
@@ -31,6 +33,7 @@ simtj-demand = { workspace = true }
 simtj-sumo-runner = { workspace = true }
 simtj-contracts = { workspace = true }
 simtj-geoprep = { workspace = true }
+simtj-realtime = { workspace = true }
 
 [dependency-groups]
 # eclipse-sumo: real netconvert for simtj_geoprep tests; must equal the sumo-runner image SUMO version (geospatial-persistence X-11).
@@ -51,6 +54,7 @@ testpaths = [
   "containers/sumo-runner/src",
   "packages/contracts/python/src",
   "packages/geospatial/prep/src",
+  "services/realtime/python/tests",
 ]
 addopts = ["--import-mode=importlib", "--strict-markers"]
 markers = [

@@ -9,6 +9,7 @@ members = [
     "simtj-evaluation-agent",
     "simtj-geoprep",
     "simtj-planning-agent",
+    "simtj-realtime",
     "simtj-sumo-runner",
     "simtj-workspace",
 ]
@@ -732,6 +733,23 @@ version = "0.0.0"
 source = { editable = "services/agents/planning" }
 
 [[package]]
+name = "simtj-realtime"
+version = "0.0.0"
+source = { editable = "services/realtime/python" }
+dependencies = [
+    { name = "boto3" },
+    { name = "botocore" },
+    { name = "simtj-contracts" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "boto3", specifier = "==1.43.126" },
+    { name = "botocore", specifier = "==1.43.126" },
+    { name = "simtj-contracts", editable = "packages/contracts/python" },
+]
+
+[[package]]
 name = "simtj-sumo-runner"
 version = "0.0.0"
 source = { editable = "containers/sumo-runner" }
@@ -768,6 +786,7 @@ dependencies = [
     { name = "simtj-evaluation-agent" },
     { name = "simtj-geoprep" },
     { name = "simtj-planning-agent" },
+    { name = "simtj-realtime" },
     { name = "simtj-sumo-runner" },
 ]
 
@@ -787,6 +806,7 @@ requires-dist = [
     { name = "simtj-evaluation-agent", editable = "services/agents/evaluation" },
     { name = "simtj-geoprep", editable = "packages/geospatial/prep" },
     { name = "simtj-planning-agent", editable = "services/agents/planning" },
+    { name = "simtj-realtime", editable = "services/realtime/python" },
     { name = "simtj-sumo-runner", editable = "containers/sumo-runner" },
 ]
 

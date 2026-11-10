@@ -7,6 +7,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./topics": {
+      "types": "./dist/topics.d.ts",
+      "default": "./dist/topics.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
     }
   },
   "types": "./dist/index.d.ts",
@@ -14,13 +22,28 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint . --max-warnings 0",
-    "test": "vitest run"
+    "test": "vitest run",
+    "gen:parity": "tsx scripts/gen-publish-parity.ts",
+    "measure:authorizer": "tsx scripts/measure-authorizer.ts",
+    "check:dev": "tsx scripts/dev-authz-check.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "catalog:",
+    "@aws-sdk/client-iot-data-plane": "catalog:",
+    "@simtj/contracts": "workspace:*",
+    "aws-jwt-verify": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@types/ws": "catalog:",
+    "aedes": "catalog:",
+    "aws-sdk-client-mock": "catalog:",
     "eslint": "catalog:",
     "fast-check": "catalog:",
+    "mqtt": "catalog:",
+    "tsx": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "ws": "catalog:"
   }
 }

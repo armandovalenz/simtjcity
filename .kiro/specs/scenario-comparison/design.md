@@ -158,7 +158,7 @@ flowchart TB
 
 ```
 services/comparison/
-├── package.json                 @simtj/comparison-service; scripts build, test, lint, typecheck
+├── package.json                 @simtj/comparison; scripts build, test, lint, typecheck (renamed from `@simtj/comparison-service`: WS-NAME gate requires `@simtj/comparison`)
 ├── tsconfig.json                extends tsconfig.base.json, strict
 ├── eslint.config.js             root config + purity rules above
 ├── EVIDENCE.md                  measured p95 latency (12.7), observed only
@@ -1149,7 +1149,7 @@ Both property tests and example tests are used. The property tests check the uni
 
 | Layer | Tool | What runs |
 |---|---|---|
-| Service pure units and properties | Vitest + fast-check, `pnpm --filter @simtj/comparison-service test` | `compareRuns`, `classifyComparisonKind`, `computeDeltaEntry`, `outcomeOf`, disclosures, provenance, `deriveComparisonId`, `validateCreateRequest`, `checkRunItems`, `verifyRunArtifacts`, `verifyDemandManifest`, `checkStoredResult`, `decideAccess`, `pointerSortKey`, page tokens, `toErrorEnvelope`, `resolveCorrelationId`, `buildRequestLog` (Properties 1–4, 8–18, 21, 23–26) |
+| Service pure units and properties | Vitest + fast-check, `pnpm --filter @simtj/comparison test` | `compareRuns`, `classifyComparisonKind`, `computeDeltaEntry`, `outcomeOf`, disclosures, provenance, `deriveComparisonId`, `validateCreateRequest`, `checkRunItems`, `verifyRunArtifacts`, `verifyDemandManifest`, `checkStoredResult`, `decideAccess`, `pointerSortKey`, page tokens, `toErrorEnvelope`, `resolveCorrelationId`, `buildRequestLog` (Properties 1–4, 8–18, 21, 23–26) |
 | Service orchestration against models | Vitest + fast-check with `testing/in-memory-meta.ts` and `in-memory-blob.ts` (labeled fakes with conditional writes, the pointer transaction with its project check, GSI1 ordering, 412/409 and fault injection) | Properties 5, 6, 7, 19, 20, 22, 42 through the real `handler` with API Gateway v2 event fixtures; one unit test that `buildPointerItem` sets `ProjectItemsPK` (geo X-16) |
 | Service integration (credential-free) | Vitest with DynamoDB Local and an S3-compatible local endpoint that honours `If-None-Match` (verified by a startup self-test, which marks the suite as skipped with a stated reason if the endpoint does not honour it) | 6.3, 6.4 and 6.6 against real SDK calls; Zona Río fixture runs from `fixtures/zona-rio/` (read-only, `geo-agent`) and `simulation-lifecycle` fixture outputs |
 | Environment-dependent | `dev` stage after a human-approved deploy | 12.7 latency: 20+ `POST /comparisons` with 1 baseline and `MAX_COMPARISON_RUNS` candidates; p50, p95, cold-start count recorded in `services/comparison/EVIDENCE.md` against the 2,000 ms hypothesis. If no deploy happens, the PR states it as a blocker and records the local-model timing labeled as local. |

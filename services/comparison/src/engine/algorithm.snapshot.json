@@ -1,0 +1,274 @@
+{
+  "algorithmVersion": "1",
+  "betterDirection": {
+    "meanTravelTimeSeconds": "LOWER",
+    "meanWaitingTimeSeconds": "LOWER",
+    "totalDelaySeconds": "LOWER",
+    "throughputVehicles": "HIGHER",
+    "meanStopCount": "LOWER"
+  },
+  "disclosureCodes": ["SAME_SCENARIO_VERSION", "UNROUTABLE_TRIPS_DIFFER"],
+  "limitationCodes": ["SINGLE_SEED"],
+  "outputs": [
+    {
+      "baselineRunId": "run-00000000000000000000000001",
+      "comparisonRunIds": ["run-00000000000000000000000002"],
+      "comparisonKind": "STREET_CHANGE",
+      "comparable": true,
+      "mismatches": [],
+      "disclosures": [
+        {
+          "code": "UNROUTABLE_TRIPS_DIFFER",
+          "runId": "run-00000000000000000000000002",
+          "baseline": {
+            "requestedTrips": 100,
+            "routedTrips": 100,
+            "unroutableTrips": 0
+          },
+          "candidate": {
+            "requestedTrips": 103,
+            "routedTrips": 100,
+            "unroutableTrips": 3
+          }
+        }
+      ],
+      "limitations": [
+        {
+          "code": "SINGLE_SEED",
+          "seed": 42
+        }
+      ],
+      "deltas": [
+        {
+          "candidateRunId": "run-00000000000000000000000002",
+          "metric": "meanTravelTimeSeconds",
+          "unit": "seconds",
+          "baseline": 10,
+          "candidate": 5,
+          "delta": -5,
+          "deltaPercent": -50,
+          "betterDirection": "LOWER",
+          "outcome": "IMPROVED"
+        },
+        {
+          "candidateRunId": "run-00000000000000000000000002",
+          "metric": "meanWaitingTimeSeconds",
+          "unit": "seconds",
+          "baseline": 20,
+          "candidate": 20,
+          "delta": 0,
+          "deltaPercent": 0,
+          "betterDirection": "LOWER",
+          "outcome": "UNCHANGED"
+        },
+        {
+          "candidateRunId": "run-00000000000000000000000002",
+          "metric": "totalDelaySeconds",
+          "unit": "seconds",
+          "baseline": 30,
+          "candidate": 30,
+          "delta": 0,
+          "deltaPercent": 0,
+          "betterDirection": "LOWER",
+          "outcome": "UNCHANGED"
+        },
+        {
+          "candidateRunId": "run-00000000000000000000000002",
+          "metric": "throughputVehicles",
+          "unit": "vehicles",
+          "baseline": 40,
+          "candidate": 50,
+          "delta": 10,
+          "deltaPercent": 25,
+          "betterDirection": "HIGHER",
+          "outcome": "IMPROVED"
+        },
+        {
+          "candidateRunId": "run-00000000000000000000000002",
+          "metric": "meanStopCount",
+          "unit": "stops",
+          "baseline": 50,
+          "candidate": 50,
+          "delta": 0,
+          "deltaPercent": 0,
+          "betterDirection": "LOWER",
+          "outcome": "UNCHANGED"
+        }
+      ],
+      "provenance": [
+        {
+          "runId": "run-00000000000000000000000001",
+          "role": "BASELINE",
+          "scenarioId": "scn-00000000000000000000000001",
+          "scenarioVersionId": "v000001",
+          "resultManifestS3Key": "projects/prj-00000000000000000000000001/runs/run-00000000000000000000000001/outputs/manifest.json",
+          "metricsKey": "projects/prj-00000000000000000000000001/runs/run-00000000000000000000000001/outputs/metrics.json",
+          "metricsChecksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "runFingerprint": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "networkRevisionId": "net-00000000000000000000000001",
+          "demandRevisionId": "demand-00000000000000000000000001",
+          "seed": 42,
+          "durationSeconds": 3600,
+          "sumoVersion": "1.24.0"
+        },
+        {
+          "runId": "run-00000000000000000000000002",
+          "role": "CANDIDATE",
+          "scenarioId": "scn-00000000000000000000000001",
+          "scenarioVersionId": "v000002",
+          "resultManifestS3Key": "projects/prj-00000000000000000000000001/runs/run-00000000000000000000000002/outputs/manifest.json",
+          "metricsKey": "projects/prj-00000000000000000000000001/runs/run-00000000000000000000000002/outputs/metrics.json",
+          "metricsChecksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "runFingerprint": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "networkRevisionId": "net-00000000000000000000000001",
+          "demandRevisionId": "demand-00000000000000000000000001",
+          "seed": 42,
+          "durationSeconds": 3600,
+          "sumoVersion": "1.24.0"
+        }
+      ]
+    },
+    {
+      "baselineRunId": "run-00000000000000000000000001",
+      "comparisonRunIds": ["run-00000000000000000000000002", "run-00000000000000000000000003"],
+      "comparisonKind": "STREET_CHANGE",
+      "comparable": false,
+      "mismatches": [
+        {
+          "runId": "run-00000000000000000000000003",
+          "field": "seed",
+          "baselineValue": 42,
+          "candidateValue": 7
+        }
+      ],
+      "disclosures": [
+        {
+          "code": "UNROUTABLE_TRIPS_DIFFER",
+          "runId": "run-00000000000000000000000002",
+          "baseline": {
+            "requestedTrips": 100,
+            "routedTrips": 100,
+            "unroutableTrips": 0
+          },
+          "candidate": {
+            "requestedTrips": 103,
+            "routedTrips": 100,
+            "unroutableTrips": 3
+          }
+        },
+        {
+          "code": "SAME_SCENARIO_VERSION",
+          "runId": "run-00000000000000000000000003"
+        }
+      ],
+      "limitations": [],
+      "deltas": [],
+      "provenance": [
+        {
+          "runId": "run-00000000000000000000000001",
+          "role": "BASELINE",
+          "scenarioId": "scn-00000000000000000000000001",
+          "scenarioVersionId": "v000001",
+          "resultManifestS3Key": "projects/prj-00000000000000000000000001/runs/run-00000000000000000000000001/outputs/manifest.json",
+          "metricsKey": "projects/prj-00000000000000000000000001/runs/run-00000000000000000000000001/outputs/metrics.json",
+          "metricsChecksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "runFingerprint": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "networkRevisionId": "net-00000000000000000000000001",
+          "demandRevisionId": "demand-00000000000000000000000001",
+          "seed": 42,
+          "durationSeconds": 3600,
+          "sumoVersion": "1.24.0"
+        },
+        {
+          "runId": "run-00000000000000000000000002",
+          "role": "CANDIDATE",
+          "scenarioId": "scn-00000000000000000000000001",
+          "scenarioVersionId": "v000002",
+          "resultManifestS3Key": "projects/prj-00000000000000000000000001/runs/run-00000000000000000000000002/outputs/manifest.json",
+          "metricsKey": "projects/prj-00000000000000000000000001/runs/run-00000000000000000000000002/outputs/metrics.json",
+          "metricsChecksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "runFingerprint": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "networkRevisionId": "net-00000000000000000000000001",
+          "demandRevisionId": "demand-00000000000000000000000001",
+          "seed": 42,
+          "durationSeconds": 3600,
+          "sumoVersion": "1.24.0"
+        },
+        {
+          "runId": "run-00000000000000000000000003",
+          "role": "CANDIDATE",
+          "scenarioId": "scn-00000000000000000000000001",
+          "scenarioVersionId": "v000001",
+          "resultManifestS3Key": "projects/prj-00000000000000000000000001/runs/run-00000000000000000000000003/outputs/manifest.json",
+          "metricsKey": "projects/prj-00000000000000000000000001/runs/run-00000000000000000000000003/outputs/metrics.json",
+          "metricsChecksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "runFingerprint": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "networkRevisionId": "net-00000000000000000000000001",
+          "demandRevisionId": "demand-00000000000000000000000001",
+          "seed": 7,
+          "durationSeconds": 3600,
+          "sumoVersion": "1.24.0"
+        }
+      ]
+    },
+    {
+      "baselineRunId": "run-00000000000000000000000001",
+      "comparisonRunIds": ["run-00000000000000000000000004"],
+      "comparisonKind": "STREET_CHANGE",
+      "comparable": false,
+      "mismatches": [
+        {
+          "runId": "run-00000000000000000000000004",
+          "field": "demandRevisionId",
+          "baselineValue": "demand-00000000000000000000000001",
+          "candidateValue": "demand-00000000000000000000000002"
+        }
+      ],
+      "disclosures": [
+        {
+          "code": "SAME_SCENARIO_VERSION",
+          "runId": "run-00000000000000000000000004"
+        }
+      ],
+      "limitations": [
+        {
+          "code": "SINGLE_SEED",
+          "seed": 42
+        }
+      ],
+      "deltas": [],
+      "provenance": [
+        {
+          "runId": "run-00000000000000000000000001",
+          "role": "BASELINE",
+          "scenarioId": "scn-00000000000000000000000001",
+          "scenarioVersionId": "v000001",
+          "resultManifestS3Key": "projects/prj-00000000000000000000000001/runs/run-00000000000000000000000001/outputs/manifest.json",
+          "metricsKey": "projects/prj-00000000000000000000000001/runs/run-00000000000000000000000001/outputs/metrics.json",
+          "metricsChecksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "runFingerprint": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "networkRevisionId": "net-00000000000000000000000001",
+          "demandRevisionId": "demand-00000000000000000000000001",
+          "seed": 42,
+          "durationSeconds": 3600,
+          "sumoVersion": "1.24.0"
+        },
+        {
+          "runId": "run-00000000000000000000000004",
+          "role": "CANDIDATE",
+          "scenarioId": "scn-00000000000000000000000001",
+          "scenarioVersionId": "v000001",
+          "resultManifestS3Key": "projects/prj-00000000000000000000000001/runs/run-00000000000000000000000004/outputs/manifest.json",
+          "metricsKey": "projects/prj-00000000000000000000000001/runs/run-00000000000000000000000004/outputs/metrics.json",
+          "metricsChecksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "runFingerprint": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "networkRevisionId": "net-00000000000000000000000001",
+          "demandRevisionId": "demand-00000000000000000000000002",
+          "seed": 42,
+          "durationSeconds": 3600,
+          "sumoVersion": "1.24.0"
+        }
+      ]
+    }
+  ]
+}

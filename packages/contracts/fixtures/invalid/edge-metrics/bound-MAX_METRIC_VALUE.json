@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "1.0.1",
+  "networkRevisionId": "net-001",
+  "items": [
+    {
+      "edgeId": "edge-1",
+      "meanSpeedMps": 8.5,
+      "meanWaitingTimeSeconds": 1000000000001,
+      "occupancyPercent": 40
+    }
+  ]
+}

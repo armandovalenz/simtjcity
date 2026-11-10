@@ -156,6 +156,10 @@ export const FIELD_ERROR_MESSAGES: Readonly<
   OUTSIDE_FIXTURE_BOUNDARY: 'The area must lie inside the available Zona Río region.',
   AREA_TOO_LARGE: 'The area is larger than the allowed study area size.',
   AMBIGUOUS_EMAIL: 'More than one user has this email.',
+  RUN_PROJECT_MISMATCH: 'This run belongs to a different project.',
+  RUN_NOT_SUCCEEDED: 'This run has not succeeded.',
+  DEMAND_REVISION_NOT_DIFFERENT: 'A demand comparison needs runs with different demand revisions.',
+  COMPARABILITY_MISMATCH: 'These runs are not comparable.',
   UNSUPPORTED_SCHEMA_VERSION: 'This schemaVersion is not supported by this reader.',
 });
 

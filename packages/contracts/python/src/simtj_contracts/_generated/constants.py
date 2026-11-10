@@ -51,6 +51,10 @@ MAX_COMPARISON_LIMITATIONS = 1
 MAX_PLANNING_NOTE_LENGTH = 500
 MAX_MEMBERS_PAGE = 100
 MAX_EVALUATION_REPORTS_PAGE = 50
+MAX_COMPARISON_LIST_PAGE = 50
+MAX_LINEAGE_DEPTH = 50
+MAX_DELTA_PERCENT = 1000000000000000
+MAX_OCCUPANCY_PERCENT = 100
 PROJECT_DELETION_RECORD_RETENTION_SECONDS = 2592000
 MAX_ID_SUFFIX_LENGTH = 48
 MIN_IDEMPOTENCY_KEY_LENGTH = 16
@@ -226,6 +230,10 @@ FIELD_ERROR_CODES = MappingProxyType(
         "OUTSIDE_FIXTURE_BOUNDARY": MappingProxyType({"retryable": False}),
         "AREA_TOO_LARGE": MappingProxyType({"retryable": False}),
         "AMBIGUOUS_EMAIL": MappingProxyType({"retryable": False}),
+        "RUN_PROJECT_MISMATCH": MappingProxyType({"retryable": False}),
+        "RUN_NOT_SUCCEEDED": MappingProxyType({"retryable": False}),
+        "DEMAND_REVISION_NOT_DIFFERENT": MappingProxyType({"retryable": False}),
+        "COMPARABILITY_MISMATCH": MappingProxyType({"retryable": False}),
     }
 )
 SCHEMA_ISSUE_CODES = (
@@ -304,6 +312,10 @@ FIELD_ERROR_ENTRY_CODES = (
     "OUTSIDE_FIXTURE_BOUNDARY",
     "AREA_TOO_LARGE",
     "AMBIGUOUS_EMAIL",
+    "RUN_PROJECT_MISMATCH",
+    "RUN_NOT_SUCCEEDED",
+    "DEMAND_REVISION_NOT_DIFFERENT",
+    "COMPARABILITY_MISMATCH",
     "REQUIRED",
     "UNDECLARED_PROPERTY",
     "INVALID_TYPE",
@@ -383,6 +395,10 @@ FIELD_ERROR_MESSAGES = MappingProxyType(
         "OUTSIDE_FIXTURE_BOUNDARY": "The area must lie inside the available Zona Río region.",
         "AREA_TOO_LARGE": "The area is larger than the allowed study area size.",
         "AMBIGUOUS_EMAIL": "More than one user has this email.",
+        "RUN_PROJECT_MISMATCH": "This run belongs to a different project.",
+        "RUN_NOT_SUCCEEDED": "This run has not succeeded.",
+        "DEMAND_REVISION_NOT_DIFFERENT": "A demand comparison needs runs with different demand revisions.",
+        "COMPARABILITY_MISMATCH": "These runs are not comparable.",
         "UNSUPPORTED_SCHEMA_VERSION": "This schemaVersion is not supported by this reader.",
     }
 )
@@ -604,6 +620,17 @@ BETTER_DIRECTION = MappingProxyType(
 )
 DELTA_OUTCOMES = ("IMPROVED", "REGRESSED", "UNCHANGED")
 DISCLOSURE_CODES = ("SAME_SCENARIO_VERSION", "UNROUTABLE_TRIPS_DIFFER")
+LIMITATION_CODES = ("SINGLE_SEED",)
+COMPARISON_ALGORITHM_VERSION = "1"
+DEMAND_COMPARABILITY_FIELDS = (
+    "networkRevisionId",
+    "interventionsChecksum",
+    "demandRevisionId",
+    "seed",
+    "durationSeconds",
+    "sumoVersion",
+)
+DELTA_PERCENT_REASONS = ("ZERO_BASELINE", "OUT_OF_RANGE")
 PLANNING_GOALS = (
     "reduce_travel_time",
     "reduce_waiting_time",
@@ -815,6 +842,7 @@ CURRENT_SCHEMA_VERSION = MappingProxyType(
         "CandidateIdMap": "1.0.0",
         "UnroutableTrips": "1.0.0",
         "RunnerFailureReport": "1.0.0",
+        "EdgeMetrics": "1.0.0",
     }
 )
 ID_PATTERNS = MappingProxyType(

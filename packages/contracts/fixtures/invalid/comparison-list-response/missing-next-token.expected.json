@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/nextToken"
+  ],
+  "fieldCodes": {
+    "/nextToken": "REQUIRED"
+  },
+  "criteria": [
+    "1.1"
+  ],
+  "refinements": []
+}

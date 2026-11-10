@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/meanSpeedMps"
+  ],
+  "fieldCodes": {
+    "/meanSpeedMps": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "1.1"
+  ],
+  "refinements": []
+}

@@ -17,6 +17,7 @@
     "signOut": "Sign out",
     "skipToMain": "Skip to main content",
     "viewFailedToLoad": "This view failed to load.",
+    "featureNotAvailable": "This view is not available in this build.",
     "viewFailed": "This view failed.",
     "reloadView": "Reload view",
     "narrowNotice": "SimTJ City needs a window at least {width} pixels wide.",

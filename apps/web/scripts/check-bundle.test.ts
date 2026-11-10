@@ -87,6 +87,19 @@ describe('check-bundle', () => {
     expect(run(makeDist({ manifest }))).toBe(1);
   });
 
+  it('tolerates a missing entry only when its source file does not exist', () => {
+    const manifest = goodManifest();
+    delete manifest['src/features/comparison/index.tsx'];
+    expect(checkFeatureChunks(manifest, (name) => name !== 'comparison')).toEqual([]);
+    expect(checkFeatureChunks(manifest, () => true)).toEqual([
+      'FEATURE_NOT_IN_MANIFEST: src/features/comparison/index.tsx',
+    ]);
+  });
+  it('the default (no --allow-missing-features) stays strict about a missing entry', () => {
+    const manifest = goodManifest();
+    delete manifest['src/features/editor/index.tsx'];
+    expect(run(makeDist({ manifest }))).toBe(1);
+  });
   it('--test-build allows the session hook and the test flags but not other findings', () => {
     const hook = makeDist({
       files: { 'assets/hook.js': 'window.__simtjSessionHook=1;SIMTJ_TEST_BUILD' },

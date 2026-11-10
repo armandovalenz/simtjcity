@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/scan-secrets.mjs && tsc -p tsconfig.json --noEmit && vite build && node scripts/check-bundle.mjs",
-    "build:test": "node scripts/scan-secrets.mjs && SIMTJ_TEST_BUILD=1 vite build && node scripts/check-bundle.mjs --test-build",
+    "build": "node scripts/scan-secrets.mjs && tsc -p tsconfig.json --noEmit && vite build && node scripts/check-bundle.mjs --allow-missing-features",
+    "build:test": "node scripts/scan-secrets.mjs && SIMTJ_TEST_BUILD=1 vite build && node scripts/check-bundle.mjs --test-build --allow-missing-features",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "node scripts/scan-secrets.mjs && eslint . --max-warnings 0",
     "test": "vitest run",

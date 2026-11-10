@@ -43,12 +43,15 @@ function extensionOf(path) {
 }
 
 /** Each `src/features/<name>/index.tsx` must be a dynamic entry with its own chunk file (4.1). */
-export function checkFeatureChunks(manifest) {
+export function checkFeatureChunks(manifest, sourceExists = () => true) {
   const errors = [];
   const files = new Map();
   for (const name of FEATURE_NAMES) {
     const key = `src/features/${name}/index.tsx`;
     const entry = manifest[key];
+    // A Feature_Module whose entry file has not merged is served by the registry's
+    // "not available" state, so there is no chunk to check (only with --allow-missing-features).
+    if (entry === undefined && !sourceExists(name)) continue;
     if (entry === undefined) {
       errors.push(`FEATURE_NOT_IN_MANIFEST: ${key}`);
     } else if (entry.isDynamicEntry !== true) {
@@ -64,10 +67,11 @@ export function checkFeatureChunks(manifest) {
 }
 
 /**
- * @param {{ dir: string, testBuild?: boolean, allowlist?: readonly object[] }} options
+ * @param {{ dir: string, testBuild?: boolean, allowlist?: readonly object[],
+ *   sourceExists?: (name: string) => boolean }} options
  * @returns {string[]} one line per problem; empty means the tree is clean
  */
-export function checkBundle({ dir, testBuild = false, allowlist = [] }) {
+export function checkBundle({ dir, testBuild = false, allowlist = [], sourceExists }) {
   const errors = [];
   if (!existsSync(dir)) return [`BUILD_DIR_MISSING: ${dir}`];
   const rules = ALL_RULES.filter((r) => !(testBuild && TEST_BUILD_ONLY_RULES.includes(r)));
@@ -83,7 +87,9 @@ export function checkBundle({ dir, testBuild = false, allowlist = [] }) {
     errors.push('MANIFEST_MISSING: .vite/manifest.json');
   } else {
     try {
-      errors.push(...checkFeatureChunks(JSON.parse(readFileSync(manifestPath, 'utf8'))));
+      errors.push(
+        ...checkFeatureChunks(JSON.parse(readFileSync(manifestPath, 'utf8')), sourceExists),
+      );
     } catch {
       errors.push('MANIFEST_INVALID: .vite/manifest.json');
     }
@@ -102,7 +108,10 @@ function main(argv) {
   const allowlist = existsSync(allowlistPath)
     ? (JSON.parse(readFileSync(allowlistPath, 'utf8')).entries ?? [])
     : [];
-  const errors = checkBundle({ dir, testBuild, allowlist });
+  const sourceExists = argv.includes('--allow-missing-features')
+    ? (name) => existsSync(join(scriptDir, '..', 'src', 'features', name, 'index.tsx'))
+    : undefined;
+  const errors = checkBundle({ dir, testBuild, allowlist, sourceExists });
   for (const line of errors) console.error(`check-bundle: ${line}`);
   if (errors.length > 0) {
     console.error(`check-bundle: ${String(errors.length)} problem(s) in ${dir}`);

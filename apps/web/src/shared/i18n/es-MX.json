@@ -17,6 +17,7 @@
     "signOut": "Cerrar sesión",
     "skipToMain": "Saltar al contenido principal",
     "viewFailedToLoad": "No se pudo cargar esta vista.",
+    "featureNotAvailable": "Esta vista no está disponible en esta compilación.",
     "viewFailed": "Esta vista falló.",
     "reloadView": "Recargar vista",
     "narrowNotice": "SimTJ City necesita una ventana de al menos {width} píxeles de ancho.",

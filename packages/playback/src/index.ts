@@ -1,1 +1,19 @@
+// @simtj/playback: the pure core of 3D playback (no DOM, WebGL, network or timer).
+// Fast-check arbitraries are in the separate `@simtj/playback/testing` entry point.
 export const PACKAGE_NAME = '@simtj/playback' as const;
+
+export * from './constants.js';
+export * from './decoder.js';
+export * from './clock.js';
+export * from './track-window.js';
+export * from './interpolator.js';
+export * from './height.js';
+export * from './grouper.js';
+export * from './vehicle-meshes.js';
+export * from './chunk-plan.js';
+export * from './congestion-ramp.js';
+export * from './view-model.js';
+export * from './live-feed.js';
+export * from './camera.js';
+export * from './detail.js';
+export * from './scene-summary.js';

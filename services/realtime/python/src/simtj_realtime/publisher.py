@@ -14,10 +14,14 @@ from dataclasses import dataclass, field
 from random import random as _random
 from typing import Any
 
-from simtj_contracts import parse_contract
-from simtj_contracts._generated.constants import MAX_MQTT_PAYLOAD_BYTES  # gap X-17: not on the root
+from simtj_contracts import (
+    MAX_MQTT_PAYLOAD_BYTES,
+    ContractIssues,
+    parse_contract,
+    to_error_envelope,
+    to_wire,
+)
 from simtj_contracts.canonical_json import canonical_json
-from simtj_contracts.validation import ContractIssues, to_error_envelope, to_wire
 
 from simtj_realtime.log import build_publish_failure_log_line
 from simtj_realtime.retry import (

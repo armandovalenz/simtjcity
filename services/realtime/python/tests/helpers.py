@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Any
 
-from simtj_contracts.validation import load_json
+from simtj_contracts import load_json
 
 REPO = Path(__file__).resolve().parents[4]
 CONTRACT_FIXTURES = REPO / "packages" / "contracts" / "fixtures"

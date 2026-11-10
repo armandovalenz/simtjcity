@@ -1,8 +1,7 @@
 import hashlib
 from typing import Any
 
-from simtj_contracts import parse_contract
-from simtj_contracts._generated.constants import MAX_MQTT_PAYLOAD_BYTES, MAX_TELEMETRY_VEHICLES
+from simtj_contracts import MAX_MQTT_PAYLOAD_BYTES, MAX_TELEMETRY_VEHICLES, parse_contract
 from simtj_contracts.canonical_json import canonical_json
 from simtj_realtime import RawVehicleState, TelemetryCoalescer
 from simtj_realtime.telemetry import build_telemetry_event, select_vehicles

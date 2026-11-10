@@ -2,7 +2,7 @@ import base64
 import json
 from pathlib import Path
 
-from simtj_contracts.validation import load_json
+from simtj_contracts import load_json
 from simtj_realtime import PublishTarget, prepare_publish
 
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "publish-parity.json"

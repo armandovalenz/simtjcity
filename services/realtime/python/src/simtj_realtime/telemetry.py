@@ -12,11 +12,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from simtj_contracts import parse_contract
-from simtj_contracts._generated.constants import (  # gap X-17: not on the root
-    MAX_MQTT_PAYLOAD_BYTES,
-    MAX_TELEMETRY_VEHICLES,
-)
+from simtj_contracts import MAX_MQTT_PAYLOAD_BYTES, MAX_TELEMETRY_VEHICLES, parse_contract
 from simtj_contracts.canonical_json import canonical_json
 
 SCHEMA_VERSION = "1.0.0"

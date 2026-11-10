@@ -2,8 +2,8 @@ from typing import Any
 
 from hypothesis import given
 from hypothesis import strategies as st
+from simtj_contracts import load_json
 from simtj_contracts.canonical_json import canonical_json
-from simtj_contracts.validation import load_json
 from simtj_realtime import MemoryTransport, PublishTarget, RunEventPublisher
 from strategies import foreign_events, mutated_events, valid_events
 

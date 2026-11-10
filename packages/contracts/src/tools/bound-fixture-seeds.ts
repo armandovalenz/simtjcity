@@ -1945,6 +1945,78 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         },
       },
     ],
+    // scenario-comparison CR-03/CR-06 and 3d-playback A-01 (DC-31).
+    CreateComparisonRequest: [
+      {
+        document: {
+          projectId: 'prj-001',
+          baselineRunId: 'run-base',
+          comparisonRunIds: ['run-cand0'],
+          requireComparable: true,
+          comparisonKind: 'STREET_CHANGE',
+        },
+      },
+    ],
+    ComparisonSummary: [
+      {
+        document: {
+          comparisonId: 'cmp-001',
+          baselineRunId: 'run-base',
+          comparisonRunIds: ['run-cand0'],
+          comparisonKind: 'STREET_CHANGE',
+          comparable: true,
+          createdAt: ADDED_AT,
+        },
+      },
+    ],
+    ComparisonListResponse: [
+      {
+        document: {
+          items: [
+            {
+              comparisonId: 'cmp-001',
+              baselineRunId: 'run-base',
+              comparisonRunIds: ['run-cand0'],
+              comparisonKind: 'STREET_CHANGE',
+              comparable: true,
+              createdAt: ADDED_AT,
+            },
+          ],
+          nextToken: 'token-0',
+        },
+      },
+    ],
+    EdgeMetricItem: [
+      {
+        document: {
+          edgeId: 'edge-1',
+          meanSpeedMps: 8.5,
+          meanWaitingTimeSeconds: 12.25,
+          occupancyPercent: 40,
+        },
+      },
+    ],
+    EdgeMetrics: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          networkRevisionId: 'net-001',
+          items: [
+            {
+              edgeId: 'edge-1',
+              meanSpeedMps: 8.5,
+              meanWaitingTimeSeconds: 12.25,
+              occupancyPercent: 40,
+            },
+          ],
+        },
+        // 50,001 items is a recipe, which cannot use `arrayItem`: `distinct-ids` keeps
+        // each `edgeId` unique so the uniqueness refinement is not a second defect.
+        growth: {
+          '/items': { rule: 'distinct-ids', params: { idPointer: '/edgeId', prefix: 'edge-' } },
+        },
+      },
+    ],
     PageQuery: [{ document: { limit: 20, cursor: 'cursor-0' } }],
     ZoneSetQuery: [{ document: { limit: 20, cursor: 'cursor-0', zoneSetRevisionId: 'zones-001' } }],
     ConversionSettings: [

@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/comparisonKind"
+  ],
+  "fieldCodes": {
+    "/comparisonKind": "INVALID_ENUM"
+  },
+  "criteria": [
+    "1.8"
+  ],
+  "refinements": []
+}

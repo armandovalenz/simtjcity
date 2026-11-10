@@ -672,3 +672,60 @@ moves.
 - **Not changed:** `simtj_demand.routability` and the `BaseTransitRoute` import in the
   runner's Python prerequisite test belong to other packages (see the report to the
   parent agent).
+
+### DC-31 — scenario-comparison CR-03 to CR-07 and CR-13, 3d-playback A-01 and A-16, realtime-mqtt X-17
+Closes the contract half of those requests in one additive change. Nothing moves a
+`schemaVersion`: the changes land before 1.0.0 ships (the DC-26 precedent).
+- **CR-04 — a non-finite or unbounded `deltaPercent` is declared, not clamped.** The
+  comparison engine can compute `delta / baseline * 100` as `Infinity` or as a number far
+  past any sensible display for a near-zero baseline (a `meanStopCount` baseline of
+  1e-12). Zod numbers reject `Infinity`, and JSON cannot carry it, so the contract
+  represents the case explicitly:
+  - `deltaPercent` stays `number | null`, now bounded to ±`MAX_DELTA_PERCENT` (1e15, the
+    design's alternative to an unbounded number; `MAX_METRIC_VALUE` does not apply).
+  - A delta gains the optional `deltaPercentReason`: `ZERO_BASELINE` (baseline 0) or
+    `OUT_OF_RANGE` (baseline non-zero, percentage non-finite or beyond the bound).
+  - RF-06 is extended. Baseline 0 means `deltaPercent` is null (reason, if present, is
+    `ZERO_BASELINE`). A non-zero baseline with a null percent must carry `OUT_OF_RANGE`,
+    and only when the true percentage really is not representable (else
+    `INVARIANT_VIOLATED` at `/deltas/{k}/deltaPercent`). A number never carries a reason
+    (`INVARIANT_VIOLATED` at `/deltas/{k}/deltaPercentReason`). A null percent with a
+    non-zero baseline and no reason stays invalid, as before.
+  - The reason is optional so a producer that predates it (baseline 0, no reason) stays
+    valid. A consumer must show "not available" for a null percent, never 0 or a cap.
+  - Tightening the maximum is acceptable only because 1.0.0 is unreleased; after release
+    it would be a MAJOR change.
+- **CR-03, CR-06.** `CreateComparisonRequest` is strict, with `comparisonRunIds` 1 to
+  `MAX_COMPARISON_RUNS` and optional `requireComparable` and `comparisonKind`. It has no
+  cross-field refinement: that the baseline is not a candidate and that candidates are
+  unique are checked by the service and by `ComparisonResult` RF-05, as the design says.
+  `ComparisonSummary` and `ComparisonListResponse` follow the design; the page field is
+  `nextToken` (bounded by `MAX_CURSOR_LENGTH`, 2,048), not `nextCursor`.
+- **CR-05.** `LIMITATION_CODES` is the design name. The previously exported
+  `COMPARISON_LIMITATION_CODES` stays as a deprecated alias (same frozen array), so no
+  consumer breaks. `DEMAND_COMPARABILITY_FIELDS` follows the glossary order and adds
+  `interventionsChecksum`. `COMPARISON_ALGORITHM_VERSION` is `'1'`. `MAX_COMPARISON_LIST_PAGE`
+  and `MAX_LINEAGE_DEPTH` are 50. All are generated into Python.
+- **CR-07.** The four field codes are `RUN_PROJECT_MISMATCH`, `RUN_NOT_SUCCEEDED`,
+  `DEMAND_REVISION_NOT_DIFFERENT` and `COMPARABILITY_MISMATCH` (the test's name, not the
+  `COMPARISON_MISMATCH` of the first request). All non-retryable.
+- **CR-13.** `PROJECT_ITEMS_PK_ATTRIBUTE` is `'ProjectItemsPK'`, the attribute every
+  project-owned item already carries in `services/api` and the partition key of the
+  ProjectItemsIndex. `projectItemsPartitionValue`, `Project.deleting`,
+  `EvaluationReportSummary` and `EvaluationReportList` already existed.
+  `CreateEvaluationRequest`, `EvaluationRequestView` and the Finding `outcome` belong to
+  `ai-evaluation-agent` X-02 and are not part of this change.
+- **A-01 / X-02.** `EdgeMetrics` is `{ schemaVersion, networkRevisionId, items }`;
+  an item is the design's four fields, all non-negative, `occupancyPercent` at most
+  `MAX_OCCUPANCY_PERCENT` (100), `meanSpeedMps` at most `MAX_SPEED_MPS`, `items` at most
+  `MAX_INDEX_EDGES`, with unique `edgeId` (`DUPLICATE`). The design names no `runId`, so
+  none is declared: the S3 location under the run's outputs ties the document to a run.
+  `ResultManifest` and `RunResultsView` are **not** changed; listing and presigning it
+  needs SUMO `edgeData` output that does not exist yet, and is `simulation-agent` work.
+- **A-16 / X-07.** `RunId` is a plain `string` type alias (every ID in this package is a
+  plain string). `bboxWgs84Arbitrary` is exported from `@simtj/contracts/testing`;
+  `trajectoryChunkArbitrary` and `telemetrySampleArbitrary` already existed.
+- **X-17.** The Python root re-exports `MAX_MQTT_PAYLOAD_BYTES`, `MAX_TELEMETRY_VEHICLES`,
+  `MAX_SUMO_ID_LENGTH`, `SERVICE_REGION_BBOX_WGS84`, `to_wire`, `to_error_envelope` and
+  `ContractIssues`. `canonical_json` stays the submodule (imported at the root so it is an
+  attribute); no function of that name is exported.

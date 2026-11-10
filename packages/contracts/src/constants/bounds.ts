@@ -65,6 +65,16 @@ export const MAX_COMPARISON_LIMITATIONS = 1;
 export const MAX_PLANNING_NOTE_LENGTH = 500;
 export const MAX_MEMBERS_PAGE = 100;
 export const MAX_EVALUATION_REPORTS_PAGE = 50; // 20.8
+// scenario-comparison CR-05 / DC-31: the comparison list page and the longest
+// scenario-version lineage walk of the comparison service.
+export const MAX_COMPARISON_LIST_PAGE = 50;
+export const MAX_LINEAGE_DEPTH = 50;
+// scenario-comparison CR-04 / DC-31: the largest |deltaPercent| a delta carries. A
+// larger (or non-finite) percentage is not representable and is declared with
+// `deltaPercentReason: "OUT_OF_RANGE"` and `deltaPercent: null`, never clamped.
+export const MAX_DELTA_PERCENT = 1e15;
+// 3d-playback A-01 / X-02 (DC-31): an edge's occupancy is a percentage of time.
+export const MAX_OCCUPANCY_PERCENT = 100;
 
 // Not a bound: the TTL offset of RF-34 (20.8). 30 days.
 export const PROJECT_DELETION_RECORD_RETENTION_SECONDS = 30 * 86_400; // 2,592,000
@@ -216,6 +226,10 @@ export const BOUNDS = Object.freeze({
   MAX_PLANNING_NOTE_LENGTH,
   MAX_MEMBERS_PAGE,
   MAX_EVALUATION_REPORTS_PAGE,
+  MAX_COMPARISON_LIST_PAGE,
+  MAX_LINEAGE_DEPTH,
+  MAX_DELTA_PERCENT,
+  MAX_OCCUPANCY_PERCENT,
   PROJECT_DELETION_RECORD_RETENTION_SECONDS,
   MAX_ID_SUFFIX_LENGTH,
   MIN_IDEMPOTENCY_KEY_LENGTH,

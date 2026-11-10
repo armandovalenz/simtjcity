@@ -1,0 +1,13 @@
+{
+  "projectId": "prj-001",
+  "baselineRunId": "run-base",
+  "comparisonRunIds": [
+    "run-cand0",
+    "run-cand0",
+    "run-cand0",
+    "run-cand0",
+    "run-cand0"
+  ],
+  "requireComparable": true,
+  "comparisonKind": "STREET_CHANGE"
+}

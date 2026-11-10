@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0.0",
+  "networkRevisionId": "net-zonario01",
+  "items": [
+    {
+      "edgeId": "-1204#1",
+      "meanSpeedMps": 8.4,
+      "meanWaitingTimeSeconds": 12.5,
+      "occupancyPercent": 37.25
+    },
+    {
+      "edgeId": "edge-77",
+      "meanSpeedMps": 8.4,
+      "meanWaitingTimeSeconds": 12.5,
+      "occupancyPercent": 0
+    }
+  ]
+}

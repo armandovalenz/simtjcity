@@ -133,6 +133,11 @@ export const FIELD_ERROR_CODES = Object.freeze({
   AREA_TOO_LARGE: Object.freeze({ retryable: false }),
   // web-shell-auth 18.14 / geospatial-persistence 22.8: more than one user has the email.
   AMBIGUOUS_EMAIL: Object.freeze({ retryable: false }),
+  // scenario-comparison CR-07 (DC-31): comparison request validation.
+  RUN_PROJECT_MISMATCH: Object.freeze({ retryable: false }),
+  RUN_NOT_SUCCEEDED: Object.freeze({ retryable: false }),
+  DEMAND_REVISION_NOT_DIFFERENT: Object.freeze({ retryable: false }),
+  COMPARABILITY_MISMATCH: Object.freeze({ retryable: false }),
 } as const);
 
 export type FieldErrorCode = keyof typeof FIELD_ERROR_CODES;

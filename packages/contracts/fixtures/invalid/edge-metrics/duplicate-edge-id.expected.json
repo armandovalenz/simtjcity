@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/items/1/edgeId"
+  ],
+  "fieldCodes": {
+    "/items/1/edgeId": "DUPLICATE"
+  },
+  "criteria": [
+    "1.1"
+  ],
+  "refinements": []
+}

@@ -18,6 +18,7 @@
     "durationSeconds",
     "sumoVersion"
   ],
+  "COMPARISON_ALGORITHM_VERSION": "1",
   "COMPARISON_KINDS": [
     "STREET_CHANGE",
     "DEMAND"
@@ -31,6 +32,7 @@
     "DemandPointer": "1.0.0",
     "DemandRequest": "1.0.0",
     "DemandRevisionManifest": "1.0.0",
+    "EdgeMetrics": "1.0.0",
     "EvaluationReport": "1.0.0",
     "FeatureIndex": "1.0.0",
     "IdMapping": "1.0.0",
@@ -71,7 +73,19 @@
     "REGRESSED",
     "UNCHANGED"
   ],
+  "DELTA_PERCENT_REASONS": [
+    "ZERO_BASELINE",
+    "OUT_OF_RANGE"
+  ],
   "DELTA_RELATIVE_TOLERANCE": 1e-09,
+  "DEMAND_COMPARABILITY_FIELDS": [
+    "networkRevisionId",
+    "interventionsChecksum",
+    "demandRevisionId",
+    "seed",
+    "durationSeconds",
+    "sumoVersion"
+  ],
   "DISCLOSURE_CODES": [
     "SAME_SCENARIO_VERSION",
     "UNROUTABLE_TRIPS_DIFFER"
@@ -336,6 +350,12 @@
     "AREA_TOO_LARGE": {
       "retryable": false
     },
+    "COMPARABILITY_MISMATCH": {
+      "retryable": false
+    },
+    "DEMAND_REVISION_NOT_DIFFERENT": {
+      "retryable": false
+    },
     "DEMAND_REVISION_UNCHANGED": {
       "retryable": false
     },
@@ -370,6 +390,12 @@
       "retryable": false
     },
     "OUTSIDE_SERVICE_REGION": {
+      "retryable": false
+    },
+    "RUN_NOT_SUCCEEDED": {
+      "retryable": false
+    },
+    "RUN_PROJECT_MISMATCH": {
       "retryable": false
     },
     "SELF_INTERSECTING": {
@@ -450,6 +476,10 @@
     "OUTSIDE_FIXTURE_BOUNDARY",
     "AREA_TOO_LARGE",
     "AMBIGUOUS_EMAIL",
+    "RUN_PROJECT_MISMATCH",
+    "RUN_NOT_SUCCEEDED",
+    "DEMAND_REVISION_NOT_DIFFERENT",
+    "COMPARABILITY_MISMATCH",
     "REQUIRED",
     "UNDECLARED_PROPERTY",
     "INVALID_TYPE",
@@ -479,6 +509,9 @@
     "scn": "^scn-[a-z0-9][a-z0-9-]{0,47}$",
     "zones": "^zones-[a-z0-9][a-z0-9-]{0,47}$"
   },
+  "LIMITATION_CODES": [
+    "SINGLE_SEED"
+  ],
   "MAX_ARN_LENGTH": 2048,
   "MAX_ARTIFACTS": 32,
   "MAX_ARTIFACT_BYTES": 5497558138880,
@@ -487,12 +520,14 @@
   "MAX_CANDIDATES_PER_PROPOSAL": 5,
   "MAX_CODE_LENGTH": 64,
   "MAX_COMPARISON_LIMITATIONS": 1,
+  "MAX_COMPARISON_LIST_PAGE": 50,
   "MAX_COMPARISON_PARTICIPANTS": 5,
   "MAX_COMPARISON_RUNS": 4,
   "MAX_CURSOR_LENGTH": 2048,
   "MAX_DATA_LABELS": 2,
   "MAX_DELETED_COUNT": 9007199254740991,
   "MAX_DELTAS": 20,
+  "MAX_DELTA_PERCENT": 1000000000000000,
   "MAX_DISCLOSURES": 8,
   "MAX_EDGES_PER_ZONE": 2000,
   "MAX_EDGE_SHARE": 1,
@@ -522,6 +557,7 @@
   "MAX_JSON_POINTER_LENGTH": 512,
   "MAX_LATITUDE": 90,
   "MAX_LIMITATIONS": 10,
+  "MAX_LINEAGE_DEPTH": 50,
   "MAX_LONGITUDE": 180,
   "MAX_MEMBERS_PAGE": 100,
   "MAX_MESSAGE_LENGTH": 500,
@@ -532,6 +568,7 @@
   "MAX_NAME_LENGTH": 120,
   "MAX_NARRATIVE_LENGTH": 8000,
   "MAX_NETCONVERT_OPTIONS": 64,
+  "MAX_OCCUPANCY_PERCENT": 100,
   "MAX_OD_CELLS": 12800,
   "MAX_OPERATIONS_PER_PATCH_SET": 200,
   "MAX_OSM_IDS_PER_FEATURE": 1000,
@@ -755,6 +792,7 @@
     "DELETED",
     "FAILED"
   ],
+  "PROJECT_ITEMS_PK_ATTRIBUTE": "ProjectItemsPK",
   "PROJECT_ITEMS_PK_PREFIX": "PROJECTITEMS#",
   "RENDERED_VEHICLE_TYPES": [
     "passenger",

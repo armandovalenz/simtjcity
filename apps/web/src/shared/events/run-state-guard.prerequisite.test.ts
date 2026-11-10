@@ -9,13 +9,28 @@ const modules = import.meta.glob<Record<string, unknown>>('./run-state-snapshot.
 });
 const snapshotModule = modules['./run-state-snapshot.ts'];
 
-// TODO(X-13): set this to a valid snapshot of the `realtime-mqtt` Data Models when the file lands.
-const VALID_SNAPSHOT = null as Record<string, unknown> | null;
+// A valid snapshot of the `realtime-mqtt` Data Models (X-13).
+const VALID_SNAPSHOT: Record<string, unknown> | null = {
+  runId: 'run-zonario01',
+  displayedState: {
+    status: 'RUNNING',
+    progressPercent: 42,
+    warnings: [{ sequence: 4, code: 'SLOW_TICK', message: 'Tick took longer than expected.' }],
+    lastEventsSequence: 4,
+    lastTelemetrySequence: null,
+    latestTelemetry: null,
+    lastEventAt: 1234,
+    phase: 'live',
+    stale: false,
+    outcome: null,
+    error: null,
+  },
+  connection: { kind: 'connected' },
+};
 
 describe('realtime.runState guard prerequisite', () => {
-  // X-13 (owner: realtime-agent): `it.fails` keeps the suite green while the file is missing and
-  // turns red the moment it lands, so this must then become a plain `it` and the guard swap follows.
-  it.fails('run-state-snapshot.ts exports RunStateSnapshotSchema (gap X-13)', () => {
+  // X-13 landed (realtime-agent): this is now a plain `it`, and event-map.ts uses the schema.
+  it('run-state-snapshot.ts exports RunStateSnapshotSchema (gap X-13)', () => {
     expect(
       snapshotModule?.['RunStateSnapshotSchema'],
       'Missing src/shared/events/run-state-snapshot.ts (gap X-13); realtime-agent must supply it, then event-map.ts swaps z.null() for RunStateSnapshotSchema.nullable().',

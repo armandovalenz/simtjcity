@@ -1,0 +1,63 @@
+{
+  "valid": [
+    {
+      "env": "dev",
+      "projectId": "prj-zona-rio",
+      "runId": "run-abc123",
+      "expected": {
+        "events": "simtj/dev/projects/prj-zona-rio/runs/run-abc123/events",
+        "telemetry": "simtj/dev/projects/prj-zona-rio/runs/run-abc123/telemetry"
+      }
+    },
+    {
+      "env": "demo",
+      "projectId": "prj-1",
+      "runId": "run-0",
+      "expected": {
+        "events": "simtj/demo/projects/prj-1/runs/run-0/events",
+        "telemetry": "simtj/demo/projects/prj-1/runs/run-0/telemetry"
+      }
+    },
+    {
+      "env": "demo",
+      "projectId": "prj-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "runId": "run-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "expected": {
+        "events": "simtj/demo/projects/prj-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/runs/run-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/events",
+        "telemetry": "simtj/demo/projects/prj-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/runs/run-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/telemetry"
+      }
+    }
+  ],
+  "invalid": [
+    { "env": "dev", "projectId": "prj-a+b", "runId": "run-1", "argument": "projectId" },
+    { "env": "dev", "projectId": "prj-a#b", "runId": "run-1", "argument": "projectId" },
+    { "env": "dev", "projectId": "prj-a/b", "runId": "run-1", "argument": "projectId" },
+    { "env": "dev", "projectId": "prj-Abc", "runId": "run-1", "argument": "projectId" },
+    { "env": "dev", "projectId": "prj-", "runId": "run-1", "argument": "projectId" },
+    {
+      "env": "dev",
+      "projectId": "prj-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "runId": "run-1",
+      "argument": "projectId"
+    },
+    { "env": "dev", "projectId": "prj-1", "runId": "run-a+b", "argument": "runId" },
+    { "env": "dev", "projectId": "prj-1", "runId": "run-a#b", "argument": "runId" },
+    { "env": "dev", "projectId": "prj-1", "runId": "run-a/b", "argument": "runId" },
+    { "env": "dev", "projectId": "prj-1", "runId": "run-ABC", "argument": "runId" },
+    { "env": "dev", "projectId": "prj-1", "runId": "run-", "argument": "runId" },
+    {
+      "env": "dev",
+      "projectId": "prj-1",
+      "runId": "run-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "argument": "runId"
+    },
+    { "env": "prod", "projectId": "prj-1", "runId": "run-1", "argument": "env" },
+    { "env": "", "projectId": "prj-1", "runId": "run-1", "argument": "env" },
+    { "env": "dev", "projectId": "prj-1\n", "runId": "run-1", "argument": "projectId" },
+    { "env": "dev", "projectId": "prj-1", "runId": "run-1\n", "argument": "runId" },
+    { "env": "dev\n", "projectId": "prj-1", "runId": "run-1", "argument": "env" },
+    { "env": "dev", "projectId": "prj-é", "runId": "run-1", "argument": "projectId" },
+    { "env": "prod", "projectId": "bad", "runId": "bad", "argument": "env" },
+    { "env": "dev", "projectId": "bad", "runId": "bad", "argument": "projectId" }
+  ]
+}

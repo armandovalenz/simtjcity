@@ -9,6 +9,7 @@ import {
   VersionIdSchema,
 } from '@simtj/contracts';
 import { z } from 'zod';
+import { RunStateSnapshotSchema } from './run-state-snapshot';
 
 /** Feature_Module names that may claim labels. */
 export const FEATURE_NAMES = ['editor', 'playback', 'realtime', 'comparison'] as const;
@@ -67,13 +68,11 @@ export const SimulatedClaimsSchema = z
   .array(z.enum(FEATURE_NAMES))
   .refine((owners) => new Set(owners).size === owners.length, { message: 'owners must be unique' });
 
-// TODO(X-13): replace with `RunStateSnapshotSchema.nullable()` imported from
-// `./run-state-snapshot` when `realtime-agent` supplies that file. Until then only `null` is
-// delivered, so no unvalidated payload crosses the bus (4.7).
-const RunStateGuardSchema = z.null();
-/** `{ runId, displayedState, connection } | null` once X-13 merges; `null` only until then. */
+// X-13 landed: the guard is the realtime-mqtt schema (`./run-state-snapshot`), `null` while no run is
+// being followed. Strict, so no token, URL or email can cross the bus (4.7).
+const RunStateGuardSchema = RunStateSnapshotSchema.nullable();
+/** `{ runId, displayedState, connection } | null`. */
 export type RunStateSnapshot = z.output<typeof RunStateGuardSchema>;
-
 export interface BusEvents {
   'realtime.telemetrySample': TelemetrySampleEvent;
   'realtime.replayReady': ReplayReady;

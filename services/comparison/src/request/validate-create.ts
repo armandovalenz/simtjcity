@@ -1,10 +1,10 @@
 // Pure validation of the `POST /comparisons` body (Requirements 1.2, 1.3, 1.4, 16.22).
-import type { ComparisonKind } from '@simtj/contracts';
 import {
-  parseCreateComparisonRequest,
-  type ComparisonFieldError,
+  parseContract,
+  type ComparisonKind,
   type CreateComparisonRequest,
-} from '../contract-gaps.js';
+  type FieldError as ComparisonFieldError,
+} from '@simtj/contracts';
 import type { RunId } from '../ids.js';
 
 export type CreateValidation =
@@ -22,8 +22,8 @@ export function sortUtf16(ids: readonly string[]): string[] {
 }
 
 export function validateCreateRequest(body: unknown): CreateValidation {
-  const parsed = parseCreateComparisonRequest(body);
-  if (!parsed.ok) return { ok: false, fieldErrors: parsed.errors };
+  const parsed = parseContract('CreateComparisonRequest', body);
+  if (!parsed.ok) return { ok: false, fieldErrors: [...parsed.issues.fieldErrors] };
   const request = parsed.value;
   // Duplicates are reported at the index the user sent, in request order.
   const dupes: ComparisonFieldError[] = [];

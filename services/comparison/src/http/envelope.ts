@@ -8,7 +8,7 @@ import {
   type ErrorEnvelope,
   MAX_MESSAGE_LENGTH,
 } from '@simtj/contracts';
-import type { ComparisonFieldError } from '../contract-gaps.js';
+import type { FieldError as ComparisonFieldError } from '@simtj/contracts';
 
 /** The default message of every error code the service can return. */
 export const FIXED_MESSAGES: Readonly<Partial<Record<ErrorCode, string>>> = Object.freeze({

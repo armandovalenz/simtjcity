@@ -9,7 +9,7 @@ import {
   type ComparisonResult,
   type ComparabilityField,
 } from '@simtj/contracts';
-import { type DemandComparabilityField } from '../contract-gaps.js';
+import { type DemandComparabilityField } from '@simtj/contracts';
 import type { DemandRevisionId, RunId } from '../ids.js';
 import { sortUtf16 } from '../request/validate-create.js';
 import { classifyComparisonKind, differingFields } from './classify-kind.js';

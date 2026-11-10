@@ -2,7 +2,7 @@
 // Input_Set; `requireComparable` is not part of it (SC-4).
 import type { ComparisonKind } from '@simtj/contracts';
 import { canonicalJson, sha256Hex } from '@simtj/contracts';
-import { COMPARISON_ALGORITHM_VERSION, type CreateComparisonRequest } from '../contract-gaps.js';
+import { COMPARISON_ALGORITHM_VERSION, type CreateComparisonRequest } from '@simtj/contracts';
 import type { ComparisonId, ProjectId, RunId } from '../ids.js';
 import { sortUtf16 } from '../request/validate-create.js';
 

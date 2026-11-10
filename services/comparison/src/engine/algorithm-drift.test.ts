@@ -2,9 +2,9 @@
 // better-direction map, the code lists and the engine output on 3 fixed inputs. The
 // test fails when any of them changes while the version is unchanged.
 import { readFileSync } from 'node:fs';
-import { BETTER_DIRECTION, COMPARISON_LIMITATION_CODES, DISCLOSURE_CODES } from '@simtj/contracts';
+import { BETTER_DIRECTION, LIMITATION_CODES, DISCLOSURE_CODES } from '@simtj/contracts';
 import { describe, expect, it } from 'vitest';
-import { COMPARISON_ALGORITHM_VERSION } from '../contract-gaps.js';
+import { COMPARISON_ALGORITHM_VERSION } from '@simtj/contracts';
 import { fixedSnapshot } from '../testing/fixed-snapshots.js';
 import { compareRuns } from './compare-runs.js';
 
@@ -22,7 +22,7 @@ export function currentAlgorithm(): Record<string, unknown> {
     algorithmVersion: COMPARISON_ALGORITHM_VERSION,
     betterDirection: BETTER_DIRECTION,
     disclosureCodes: DISCLOSURE_CODES,
-    limitationCodes: COMPARISON_LIMITATION_CODES,
+    limitationCodes: LIMITATION_CODES,
     outputs: [
       compareRuns(base, [improved]),
       compareRuns(base, [otherSeed, improved]),

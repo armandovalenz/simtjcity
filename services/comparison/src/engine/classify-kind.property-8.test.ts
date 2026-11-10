@@ -1,7 +1,7 @@
 // Feature: scenario-comparison, Property 8: The Kind_Classifier follows the D-14 rule
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { DEMAND_COMPARABILITY_FIELDS } from '../contract-gaps.js';
+import { DEMAND_COMPARABILITY_FIELDS } from '@simtj/contracts';
 import { comparisonInputArbitrary } from '../testing/arbitraries.js';
 import { classifyComparisonKind, differingFields } from './classify-kind.js';
 

@@ -22,6 +22,7 @@ describe('computeDeltaEntry', () => {
   it.each(D02_METRICS)('a zero baseline gives a null deltaPercent for %s', (metric) => {
     const e = computeDeltaEntry(RUN, metric, 0, 5);
     expect(e.deltaPercent).toBeNull();
+    expect(e.deltaPercentReason).toBe('ZERO_BASELINE');
     expect(e.delta).toBe(5);
   });
   it('equal values are UNCHANGED with delta 0, never -0, in canonical JSON', () => {
@@ -47,10 +48,18 @@ describe('computeDeltaEntry', () => {
   });
 });
 
-describe('non-finite deltaPercent (design R-07)', () => {
-  it('a denormal baseline overflows deltaPercent to Infinity; the service must reject it before serialising', () => {
+describe('out-of-range deltaPercent (CR-04)', () => {
+  it('a denormal baseline gives a null deltaPercent with reason OUT_OF_RANGE, never Infinity', () => {
     const e = computeDeltaEntry(RUN, 'meanStopCount', Number.MIN_VALUE, 8.881784197001253e-18);
-    expect(e.deltaPercent).toBe(Infinity);
-    expect(Number.isFinite(e.deltaPercent)).toBe(false);
+    expect(e.deltaPercent).toBeNull();
+    expect(e.deltaPercentReason).toBe('OUT_OF_RANGE');
+  });
+  it('a percentage over MAX_DELTA_PERCENT is OUT_OF_RANGE; exactly at the bound it is kept', () => {
+    const over = computeDeltaEntry(RUN, 'meanStopCount', 1, 1 + 1e14);
+    expect(over.deltaPercent).toBeNull();
+    expect(over.deltaPercentReason).toBe('OUT_OF_RANGE');
+    const at = computeDeltaEntry(RUN, 'meanStopCount', 1, 1 + 1e13);
+    expect(at.deltaPercent).toBe(1e15);
+    expect(at.deltaPercentReason).toBeUndefined();
   });
 });

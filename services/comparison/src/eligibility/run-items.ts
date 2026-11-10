@@ -1,7 +1,7 @@
 // Run item checks (Requirements 1.7, 1.8, 2.1): three ordered rules, the first that
 // fires decides. A foreign or missing run is never distinguishable from a missing one.
 import type { Run } from '@simtj/contracts';
-import type { ComparisonFieldError } from '../contract-gaps.js';
+import type { FieldError as ComparisonFieldError } from '@simtj/contracts';
 import type { ProjectId, RunId } from '../ids.js';
 import { sortUtf16 } from '../request/validate-create.js';
 

@@ -1,5 +1,5 @@
 // Feature: scenario-comparison, Property 10: Delta entries follow the formula and the outcome rule
-import { BETTER_DIRECTION, D02_METRICS, METRIC_UNITS } from '@simtj/contracts';
+import { BETTER_DIRECTION, D02_METRICS, MAX_DELTA_PERCENT, METRIC_UNITS } from '@simtj/contracts';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { comparisonInputArbitrary, metricValueArbitrary } from '../testing/arbitraries.js';
@@ -22,11 +22,19 @@ describe('Property 10: Delta entries follow the formula and the outcome rule', (
           expect(Object.is(e.delta, -0)).toBe(false);
           expect(e.baseline).toBe(b);
           expect(e.candidate).toBe(c);
-          if (b === 0) expect(e.deltaPercent).toBeNull();
-          else {
+          if (b === 0) {
+            expect(e.deltaPercent).toBeNull();
+            expect(e.deltaPercentReason).toBe('ZERO_BASELINE');
+          } else {
             const pct = (e.delta / b) * 100;
-            expect(e.deltaPercent).toBe(pct === 0 ? 0 : pct);
-            expect(Object.is(e.deltaPercent, -0)).toBe(false);
+            if (Number.isFinite(pct) && Math.abs(pct) <= MAX_DELTA_PERCENT) {
+              expect(e.deltaPercent).toBe(pct === 0 ? 0 : pct);
+              expect(Object.is(e.deltaPercent, -0)).toBe(false);
+              expect(e.deltaPercentReason).toBeUndefined();
+            } else {
+              expect(e.deltaPercent).toBeNull();
+              expect(e.deltaPercentReason).toBe('OUT_OF_RANGE');
+            }
           }
           expect(e.unit).toBe(METRIC_UNITS[metric]);
           expect(e.betterDirection).toBe(BETTER_DIRECTION[metric]);

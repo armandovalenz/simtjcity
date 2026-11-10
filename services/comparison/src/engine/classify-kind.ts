@@ -1,7 +1,7 @@
 // Kind_Classifier (Requirements 16.1–16.3). A DEMAND result requires an equal
 // `interventionsChecksum`, which is how "same street plan" is checked.
 import { COMPARABILITY_FIELDS } from '@simtj/contracts';
-import { DEMAND_COMPARABILITY_FIELDS, type DemandComparabilityField } from '../contract-gaps.js';
+import { DEMAND_COMPARABILITY_FIELDS, type DemandComparabilityField } from '@simtj/contracts';
 import type { RunSnapshot } from './snapshots.js';
 
 export type KindClass = 'STREET_CHANGE' | 'DEMAND' | 'INCOMPARABLE';

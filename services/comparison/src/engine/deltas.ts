@@ -2,6 +2,7 @@
 // RF-06 so the contract refinement reproduces every number.
 import {
   BETTER_DIRECTION,
+  MAX_DELTA_PERCENT,
   METRIC_UNITS,
   type BetterDirection,
   type D02Metric,
@@ -32,6 +33,15 @@ export function computeDeltaEntry(
 ): DeltaEntry {
   const delta = normalizeZero(candidate - baseline);
   const betterDirection = BETTER_DIRECTION[metric];
+  // CR-04: a zero baseline, or a percentage that is not finite or exceeds the bound, is
+  // declared with a reason rather than serialised as Infinity or clamped.
+  const percent = baseline === 0 ? Number.NaN : (delta / baseline) * 100;
+  const percentFields: Pick<DeltaEntry, 'deltaPercent' | 'deltaPercentReason'> =
+    baseline === 0
+      ? { deltaPercent: null, deltaPercentReason: 'ZERO_BASELINE' }
+      : Number.isFinite(percent) && Math.abs(percent) <= MAX_DELTA_PERCENT
+        ? { deltaPercent: normalizeZero(percent) }
+        : { deltaPercent: null, deltaPercentReason: 'OUT_OF_RANGE' };
   return {
     candidateRunId,
     metric,
@@ -39,7 +49,7 @@ export function computeDeltaEntry(
     baseline,
     candidate,
     delta,
-    deltaPercent: baseline === 0 ? null : normalizeZero((delta / baseline) * 100),
+    ...percentFields,
     betterDirection,
     outcome: outcomeOf(delta, betterDirection),
   };

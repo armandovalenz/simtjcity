@@ -1,7 +1,7 @@
 // Contract prerequisite test (task 1.1). It names every `@simtj/contracts` item this
 // service needs and fails, naming each missing one with its gap ID, until the item
 // lands. A failing row here is a REQUEST to `contracts-agent`, not a defect of this
-// package; see `src/contract-gaps.ts` for the labeled stopgaps that stand in meanwhile.
+// package; the stopgaps have been removed.
 import * as contracts from '@simtj/contracts';
 import { describe, expect, it } from 'vitest';
 

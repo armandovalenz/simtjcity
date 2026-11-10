@@ -843,6 +843,72 @@ def check_result_manifest(
     return issues
 
 
+def check_run_routability(
+    totals: tuple[int, int, int],
+    by_vehicle_class: Sequence[tuple[str, tuple[int, int, int]]],
+    prefix: IssuePath = ("routability",),
+) -> list[RefinementIssue]:
+    """RF-25 balance of a run's ``routability`` (A-13), reported under ``prefix``.
+
+    The Python twin of the TS ``refineRunRoutability``. ``totals`` and each
+    ``by_vehicle_class`` entry hold ``(requestedTrips, routedTrips, unroutableTrips)``, the
+    pairs in ``VehicleClass`` order:
+
+    - the total balances ``requested = routed + unroutable`` (``<prefix>/requestedTrips``);
+    - each per-class block balances (``<prefix>/byVehicleClass/<class>/requestedTrips``);
+    - the totals equal the sum of the per-class blocks (``<prefix>/<count>``).
+    """
+    issues: list[RefinementIssue] = []
+    requested, routed, unroutable = totals
+    if requested != routed + unroutable:
+        issues.append(
+            RefinementIssue(path=(*prefix, "requestedTrips"), field_code="INVARIANT_VIOLATED")
+        )
+    for vehicle_class, (req, rou, unr) in by_vehicle_class:
+        if req != rou + unr:
+            issues.append(
+                RefinementIssue(
+                    path=(*prefix, "byVehicleClass", vehicle_class, "requestedTrips"),
+                    field_code="INVARIANT_VIOLATED",
+                )
+            )
+    sums = [sum(counts[i] for _, counts in by_vehicle_class) for i in range(3)]
+    for field, total, class_sum in zip(
+        ("requestedTrips", "routedTrips", "unroutableTrips"), totals, sums, strict=True
+    ):
+        if total != class_sum:
+            issues.append(RefinementIssue(path=(*prefix, field), field_code="INVARIANT_VIOLATED"))
+    return issues
+
+
+_RUN_INPUT_ARTIFACT_ROLES = (
+    "network",
+    "networkManifest",
+    "roads",
+    "patchSet",
+    "demandManifest",
+    "vtypes",
+    "routes",
+)
+
+
+def check_run_input_manifest(
+    artifact_roles: Sequence[str], s3_keys: Sequence[str]
+) -> list[RefinementIssue]:
+    """RF-28 for ``RunInputManifest``: each role exactly once, ``s3Key`` unique.
+
+    The Python twin of the TS ``RunInputManifestSchema`` ``.superRefine``: one
+    ``INVARIANT_VIOLATED`` at ``/artifacts`` per role not present exactly once, then a
+    ``DUPLICATE`` at ``/artifacts/{k}/s3Key`` per repeated key.
+    """
+    issues: list[RefinementIssue] = []
+    for role in _RUN_INPUT_ARTIFACT_ROLES:
+        if sum(1 for r in artifact_roles if r == role) != 1:
+            issues.append(RefinementIssue(path=("artifacts",), field_code="INVARIANT_VIOLATED"))
+    issues.extend(check_unique_artifact_s3_keys(s3_keys))
+    return issues
+
+
 def check_run_stage_event(from_status: str, to_status: str) -> list[RefinementIssue]:
     """RF-09 for the ``run.stage`` event (11.4).
 

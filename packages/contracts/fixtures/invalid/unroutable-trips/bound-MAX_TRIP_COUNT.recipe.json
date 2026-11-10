@@ -1,0 +1,23 @@
+{
+  "recipeVersion": 1,
+  "contract": "UnroutableTrips",
+  "seed": {
+    "schemaVersion": "1.0.1",
+    "runId": "run-001",
+    "unroutableTripIds": [
+      "trip-1"
+    ]
+  },
+  "pointer": "/unroutableTripIds",
+  "bound": {
+    "constant": "MAX_TRIP_COUNT",
+    "keyword": "maxItems",
+    "value": 10000000
+  },
+  "growth": {
+    "rule": "repeat-last-item",
+    "params": {}
+  },
+  "targetSize": 10000001,
+  "sha256": "2f56a8806c45725c6eea16765c9558eec4f3037546c961debc766ed7c64c319d"
+}

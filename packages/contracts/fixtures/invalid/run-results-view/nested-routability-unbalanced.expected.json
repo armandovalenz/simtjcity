@@ -1,0 +1,1 @@
+{"code":"VALIDATION_ERROR","paths":["/manifest/routability/requestedTrips"],"fieldCodes":{"/manifest/routability/requestedTrips":"INVARIANT_VIOLATED"},"criteria":["24.36"],"refinements":["RF-25"]}

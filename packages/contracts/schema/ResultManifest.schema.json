@@ -27,6 +27,12 @@
       "type": "array",
       "x-simtj-bound": "MAX_TRAJECTORY_KEYS"
     },
+    "candidateIdMapKey": {
+      "maxLength": 1024,
+      "minLength": 1,
+      "type": "string",
+      "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+    },
     "correlationId": {
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
       "type": "string"
@@ -63,6 +69,284 @@
       "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
       "type": "string"
     },
+    "routability": {
+      "additionalProperties": false,
+      "properties": {
+        "byVehicleClass": {
+          "additionalProperties": false,
+          "properties": {
+            "bicycle": {
+              "additionalProperties": false,
+              "properties": {
+                "requestedTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "routedTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "unroutableTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                }
+              },
+              "required": [
+                "requestedTrips",
+                "routedTrips",
+                "unroutableTrips"
+              ],
+              "type": "object"
+            },
+            "coach": {
+              "additionalProperties": false,
+              "properties": {
+                "requestedTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "routedTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "unroutableTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                }
+              },
+              "required": [
+                "requestedTrips",
+                "routedTrips",
+                "unroutableTrips"
+              ],
+              "type": "object"
+            },
+            "delivery": {
+              "additionalProperties": false,
+              "properties": {
+                "requestedTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "routedTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "unroutableTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                }
+              },
+              "required": [
+                "requestedTrips",
+                "routedTrips",
+                "unroutableTrips"
+              ],
+              "type": "object"
+            },
+            "motorcycle": {
+              "additionalProperties": false,
+              "properties": {
+                "requestedTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "routedTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "unroutableTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                }
+              },
+              "required": [
+                "requestedTrips",
+                "routedTrips",
+                "unroutableTrips"
+              ],
+              "type": "object"
+            },
+            "passenger": {
+              "additionalProperties": false,
+              "properties": {
+                "requestedTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "routedTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "unroutableTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                }
+              },
+              "required": [
+                "requestedTrips",
+                "routedTrips",
+                "unroutableTrips"
+              ],
+              "type": "object"
+            },
+            "taxi": {
+              "additionalProperties": false,
+              "properties": {
+                "requestedTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "routedTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "unroutableTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                }
+              },
+              "required": [
+                "requestedTrips",
+                "routedTrips",
+                "unroutableTrips"
+              ],
+              "type": "object"
+            },
+            "trailer": {
+              "additionalProperties": false,
+              "properties": {
+                "requestedTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "routedTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "unroutableTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                }
+              },
+              "required": [
+                "requestedTrips",
+                "routedTrips",
+                "unroutableTrips"
+              ],
+              "type": "object"
+            },
+            "truck": {
+              "additionalProperties": false,
+              "properties": {
+                "requestedTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "routedTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "unroutableTrips": {
+                  "maximum": 10000000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                }
+              },
+              "required": [
+                "requestedTrips",
+                "routedTrips",
+                "unroutableTrips"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "passenger",
+            "taxi",
+            "motorcycle",
+            "delivery",
+            "truck",
+            "trailer",
+            "coach",
+            "bicycle"
+          ],
+          "type": "object"
+        },
+        "requestedTrips": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_TRIP_COUNT"
+        },
+        "routedTrips": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_TRIP_COUNT"
+        },
+        "unroutableTrips": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_TRIP_COUNT"
+        }
+      },
+      "required": [
+        "requestedTrips",
+        "routedTrips",
+        "unroutableTrips",
+        "byVehicleClass"
+      ],
+      "type": "object"
+    },
     "runFingerprint": {
       "pattern": "^sha256:[0-9a-f]{64}$",
       "type": "string"
@@ -87,6 +371,42 @@
       "type": "integer",
       "x-simtj-bound": "MAX_SEED"
     },
+    "stageTimings": {
+      "additionalProperties": false,
+      "properties": {
+        "patchApplySeconds": {
+          "maximum": 86400,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_RUN_RUNTIME_SECONDS"
+        },
+        "rerouteSeconds": {
+          "maximum": 86400,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_RUN_RUNTIME_SECONDS"
+        },
+        "simulationSeconds": {
+          "maximum": 86400,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_RUN_RUNTIME_SECONDS"
+        },
+        "uploadSeconds": {
+          "maximum": 86400,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_RUN_RUNTIME_SECONDS"
+        }
+      },
+      "required": [
+        "patchApplySeconds",
+        "rerouteSeconds",
+        "simulationSeconds",
+        "uploadSeconds"
+      ],
+      "type": "object"
+    },
     "status": {
       "enum": [
         "SUCCEEDED",
@@ -95,12 +415,22 @@
       ],
       "type": "string"
     },
+    "sumoConfigChecksum": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "type": "string"
+    },
     "sumoVersion": {
       "maxLength": 32,
       "minLength": 1,
       "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+",
       "type": "string",
       "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+    },
+    "teleportCount": {
+      "maximum": 10000000,
+      "minimum": 0,
+      "type": "integer",
+      "x-simtj-bound": "MAX_TRIP_COUNT"
     },
     "trajectoryKeys": {
       "items": {
@@ -112,6 +442,55 @@
       "maxItems": 9999,
       "type": "array",
       "x-simtj-bound": "MAX_TRAJECTORY_KEYS"
+    },
+    "unroutableTripsKey": {
+      "maxLength": 1024,
+      "minLength": 1,
+      "type": "string",
+      "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+    },
+    "vehicleCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "arrived": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_TRIP_COUNT"
+        },
+        "arrivedTransitBuses": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_TRIP_COUNT"
+        },
+        "inserted": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_TRIP_COUNT"
+        },
+        "running": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_TRIP_COUNT"
+        },
+        "waiting": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_TRIP_COUNT"
+        }
+      },
+      "required": [
+        "inserted",
+        "arrived",
+        "running",
+        "waiting",
+        "arrivedTransitBuses"
+      ],
+      "type": "object"
     }
   },
   "required": [
@@ -128,7 +507,13 @@
     "correlationId",
     "labels",
     "trajectoryKeys",
-    "artifactChecksums"
+    "artifactChecksums",
+    "sumoConfigChecksum",
+    "routability",
+    "teleportCount",
+    "vehicleCounts",
+    "stageTimings",
+    "candidateIdMapKey"
   ],
   "type": "object"
 }

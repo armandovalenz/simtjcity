@@ -115,6 +115,14 @@ export const MAX_REASON_IDS = 16;
 export const MAX_FAILURE_REASON_LENGTH = 100;
 export const MAX_CODE_LENGTH = 64;
 export const MAX_BUFFER_METERS = 5_000;
+// simulation-lifecycle gaps X-01, A-03, A-13 (DC-30). All †.
+// Ceiling of a run's wall-clock figures (stage timings, queue and wall-clock seconds,
+// `maxRuntimeSeconds`): one day, matching MAX_SIM_TIME_SECONDS.
+export const MAX_RUN_RUNTIME_SECONDS = 86_400;
+// Highest exit code of the Sumo_Runner that carries a failure report (2 to 6).
+export const MAX_RUNNER_EXIT_CODE = 6;
+// `RunResultsView.urls`: the metrics file plus every trajectory chunk.
+export const MAX_RESULT_URLS = MAX_TRAJECTORY_KEYS + 1; // 10,000
 
 // geospatial-persistence gaps X-03, X-04 and X-06 (DC-25). All †.
 // Request body ceiling, enforced before JSON.parse (16.3, X-04). 2 MiB; the
@@ -243,6 +251,9 @@ export const BOUNDS = Object.freeze({
   MAX_FAILURE_REASON_LENGTH,
   MAX_CODE_LENGTH,
   MAX_BUFFER_METERS,
+  MAX_RUN_RUNTIME_SECONDS,
+  MAX_RUNNER_EXIT_CODE,
+  MAX_RESULT_URLS,
   MAX_REQUEST_BODY_BYTES,
   MAX_STUDY_AREA_KM2,
   MAX_PRESIGNED_URL_LENGTH,

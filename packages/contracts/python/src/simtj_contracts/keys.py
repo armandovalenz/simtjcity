@@ -82,6 +82,24 @@ def _assert_run_input_name(value: object) -> str:
     return value
 
 
+# A run output object name: the run input name rule, and not one of the names that have
+# their own builder (`manifest.json`, `metrics.json`, `trajectories-*`).
+_RESERVED_OUTPUT_NAMES = frozenset({"manifest.json", "metrics.json"})
+_RESERVED_OUTPUT_PREFIX = "trajectories-"
+
+
+def _assert_run_output_name(value: object) -> str:
+    if (
+        not isinstance(value, str)
+        or _has_forbidden_chars(value)
+        or _RUN_INPUT_NAME_PATTERN.match(value) is None
+        or value in _RESERVED_OUTPUT_NAMES
+        or value.startswith(_RESERVED_OUTPUT_PREFIX)
+    ):
+        raise KeyBuilderError("name")
+    return value
+
+
 def _format_chunk_index(value: object) -> str:
     # A bool is an int in Python; reject it so `True` cannot pass as 1.
     if (
@@ -172,6 +190,14 @@ def run_input_key(*, project_id: str, run_id: str, name: str) -> str:
     rid = _assert_id("runId", run_id, "run")
     nm = _assert_run_input_name(name)
     return f"projects/{pid}/runs/{rid}/inputs/{nm}"
+
+
+def run_output_key(*, project_id: str, run_id: str, name: str) -> str:
+    """``projects/{projectId}/runs/{runId}/outputs/{name}``; ``name`` must not be reserved."""
+    pid = _assert_id("projectId", project_id, "prj")
+    rid = _assert_id("runId", run_id, "run")
+    nm = _assert_run_output_name(name)
+    return f"projects/{pid}/runs/{rid}/outputs/{nm}"
 
 
 def run_metrics_key(*, project_id: str, run_id: str) -> str:

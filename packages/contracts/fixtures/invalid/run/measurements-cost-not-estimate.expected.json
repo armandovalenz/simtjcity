@@ -1,0 +1,1 @@
+{"code":"VALIDATION_ERROR","paths":["/measurements/costIsEstimate"],"fieldCodes":{"/measurements/costIsEstimate":"INVALID_ENUM"},"criteria":["10.1"],"refinements":[]}

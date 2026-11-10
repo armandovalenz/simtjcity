@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/run/measurements/estimatedCostUsd"
+  ],
+  "fieldCodes": {
+    "/run/measurements/estimatedCostUsd": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

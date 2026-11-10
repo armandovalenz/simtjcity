@@ -1,0 +1,18 @@
+{
+  "baseNetworkRevisionId": "net-fixture-zona-rio-v1",
+  "operations": [
+    {
+      "edgeId": "1030992238",
+      "opId": "op-1",
+      "type": "REVERSE_DIRECTION"
+    },
+    {
+      "durationSeconds": 40,
+      "junctionId": "282878232",
+      "opId": "op-2",
+      "phaseId": "0",
+      "type": "SET_SIGNAL_PHASE"
+    }
+  ],
+  "schemaVersion": "1.0.0"
+}

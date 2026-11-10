@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/manifest/routability/requestedTrips"
+  ],
+  "fieldCodes": {
+    "/manifest/routability/requestedTrips": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

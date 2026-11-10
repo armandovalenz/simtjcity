@@ -58,6 +58,13 @@ import {
   RunMetricsSchema,
   RunSchema,
 } from './run/run.js';
+import {
+  CandidateIdMapSchema,
+  RunInputManifestSchema,
+  RunResultsViewSchema,
+  RunnerFailureReportSchema,
+  UnroutableTripsSchema,
+} from './run/run-documents.js';
 import { RunEventSchema, TelemetrySampleSchema } from './run/run-event.js';
 import { TrajectoryChunkSchema } from './run/trajectory.js';
 import {
@@ -422,6 +429,31 @@ export const CONTRACTS = Object.freeze({
     schema: ZoneSetPointerSchema,
     kind: 'document',
     currentVersion: CURRENT_SCHEMA_VERSION.ZoneSetPointer,
+  }),
+  RunInputManifest: Object.freeze({
+    schema: RunInputManifestSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.RunInputManifest,
+  }),
+  CandidateIdMap: Object.freeze({
+    schema: CandidateIdMapSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.CandidateIdMap,
+  }),
+  UnroutableTrips: Object.freeze({
+    schema: UnroutableTripsSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.UnroutableTrips,
+  }),
+  RunnerFailureReport: Object.freeze({
+    schema: RunnerFailureReportSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.RunnerFailureReport,
+  }),
+  RunResultsView: Object.freeze({
+    schema: RunResultsViewSchema,
+    kind: 'view',
+    currentVersion: null,
   }),
   DemandPointerView: Object.freeze({
     schema: DemandPointerViewSchema,

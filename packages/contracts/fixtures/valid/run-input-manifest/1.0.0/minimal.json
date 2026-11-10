@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "1.0.0",
+  "runId": "run-zonario01",
+  "projectId": "prj-tijuana",
+  "scenarioId": "scn-zonario",
+  "scenarioVersionId": "v000002",
+  "networkRevisionId": "net-zonario01",
+  "demandRevisionId": "demand-rush01",
+  "interventionsChecksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "seed": 42,
+  "durationSeconds": 600,
+  "maxRuntimeSeconds": 3000,
+  "maxUnroutableFraction": "0.05",
+  "telemetry": false,
+  "outputPrefix": "projects/prj-tijuana/runs/run-zonario01/outputs/",
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "createdAt": "2026-11-01T09:00:00Z",
+  "artifacts": [
+    {
+      "role": "network",
+      "s3Key": "projects/prj-tijuana/inputs/network",
+      "checksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "role": "networkManifest",
+      "s3Key": "projects/prj-tijuana/inputs/networkManifest",
+      "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+      "role": "roads",
+      "s3Key": "projects/prj-tijuana/inputs/roads",
+      "checksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    {
+      "role": "patchSet",
+      "s3Key": "projects/prj-tijuana/inputs/patchSet",
+      "checksum": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+    },
+    {
+      "role": "demandManifest",
+      "s3Key": "projects/prj-tijuana/inputs/demandManifest",
+      "checksum": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+    },
+    {
+      "role": "vtypes",
+      "s3Key": "projects/prj-tijuana/inputs/vtypes",
+      "checksum": "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+    },
+    {
+      "role": "routes",
+      "s3Key": "projects/prj-tijuana/inputs/routes",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    }
+  ]
+}

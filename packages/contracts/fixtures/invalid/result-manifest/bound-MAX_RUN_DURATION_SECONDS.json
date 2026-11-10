@@ -10,6 +10,70 @@
   "durationSeconds": 7201,
   "runFingerprint": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
   "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "sumoConfigChecksum": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+  "routability": {
+    "requestedTrips": 3,
+    "routedTrips": 2,
+    "unroutableTrips": 1,
+    "byVehicleClass": {
+      "passenger": {
+        "requestedTrips": 3,
+        "routedTrips": 2,
+        "unroutableTrips": 1
+      },
+      "taxi": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "motorcycle": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "delivery": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "truck": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "trailer": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "coach": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "bicycle": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      }
+    }
+  },
+  "teleportCount": 0,
+  "vehicleCounts": {
+    "inserted": 10,
+    "arrived": 8,
+    "running": 2,
+    "waiting": 0,
+    "arrivedTransitBuses": 1
+  },
+  "stageTimings": {
+    "patchApplySeconds": 1.5,
+    "rerouteSeconds": 2.5,
+    "simulationSeconds": 30,
+    "uploadSeconds": 4
+  },
+  "candidateIdMapKey": "projects/prj-001/runs/run-001/outputs/candidate-id-map.json",
+  "unroutableTripsKey": "projects/prj-001/runs/run-001/outputs/unroutable-trips.json",
   "labels": [
     "SIMULATED",
     "SYNTHETIC_DEMAND"

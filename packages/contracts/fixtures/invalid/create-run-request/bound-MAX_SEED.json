@@ -3,5 +3,6 @@
   "scenarioId": "scn-001",
   "scenarioVersionId": "v000002",
   "seed": 2147483648,
-  "durationSeconds": 600
+  "durationSeconds": 600,
+  "telemetry": true
 }

@@ -1,0 +1,20 @@
+# DynamoDB Local for the *.ddb.test.ts suites (task 1.4). Binds 127.0.0.1 only, on port
+# 18100 so it does not collide with services/api/test/local (18000/19000). Dummy
+# credentials are checked only by the emulator; no real AWS account is involved.
+#
+#   docker compose -f services/simulation/test/local/compose.yaml up -d --wait
+#   DYNAMODB_LOCAL_ENDPOINT=http://127.0.0.1:18100 pnpm --filter @simtj/simulation test:ddb
+#   docker compose -f services/simulation/test/local/compose.yaml down
+name: simtj-simulation-local
+services:
+  dynamodb:
+    # amazon/dynamodb-local 3.1.0 (same digest as services/api/test/local/compose.yaml)
+    image: amazon/dynamodb-local@sha256:7ef4a2c45b58c2901e70a4f28e0953a422c2c631baaaf5e2c15e0805740c7752
+    command: ['-jar', 'DynamoDBLocal.jar', '-inMemory', '-sharedDb']
+    ports:
+      - '127.0.0.1:18100:8000'
+    healthcheck:
+      test: ['CMD-SHELL', 'exec 3<>/dev/tcp/127.0.0.1/8000']
+      interval: 2s
+      timeout: 3s
+      retries: 30

@@ -167,7 +167,71 @@ A lifecycle transition is a separate `run.stage` event carrying `fromStatus` and
       "s3Key": "projects/prj-demo/runs/run-001/outputs/trajectories-0001.json.gz",
       "checksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
     }
-  ]
+  ],
+  "sumoConfigChecksum": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+  "routability": {
+    "requestedTrips": 120,
+    "routedTrips": 118,
+    "unroutableTrips": 2,
+    "byVehicleClass": {
+      "passenger": {
+        "requestedTrips": 120,
+        "routedTrips": 118,
+        "unroutableTrips": 2
+      },
+      "taxi": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "motorcycle": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "delivery": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "truck": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "trailer": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "coach": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "bicycle": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      }
+    }
+  },
+  "teleportCount": 0,
+  "vehicleCounts": {
+    "inserted": 130,
+    "arrived": 125,
+    "running": 5,
+    "waiting": 0,
+    "arrivedTransitBuses": 10
+  },
+  "stageTimings": {
+    "patchApplySeconds": 1.5,
+    "rerouteSeconds": 2.5,
+    "simulationSeconds": 42.0,
+    "uploadSeconds": 3.0
+  },
+  "candidateIdMapKey": "projects/prj-demo/runs/run-001/outputs/candidate-id-map.json",
+  "unroutableTripsKey": "projects/prj-demo/runs/run-001/outputs/unroutable-trips.json"
 }
 ```
 
@@ -175,7 +239,9 @@ The `sumoVersion` and the `checksum` values are example values. A real manifest
 records the SUMO version that actually ran and the real SHA-256 of each artifact;
 a `SUCCEEDED` manifest must carry both truthfulness labels, a metrics key, at
 least one trajectory key, and a checksum entry for the metrics key and for every
-trajectory key.
+trajectory key. It also records `sumoConfigChecksum`, the `routability` counts (total
+and per Vehicle_Class, never `bus`, requested = routed + unroutable), `teleportCount`,
+`vehicleCounts`, `stageTimings` and `candidateIdMapKey`.
 
 ## AI planning proposal
 ```json

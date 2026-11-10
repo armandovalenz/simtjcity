@@ -11,16 +11,35 @@
   },
   "types": "./dist/index.d.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/bundle.mjs",
+    "test": "vitest run",
+    "test:ddb": "vitest run --config vitest.ddb.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint . --max-warnings 0",
-    "test": "vitest run"
+    "test:g3": "vitest run --config vitest.g3.config.ts"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "aws-sdk-client-mock": "catalog:",
+    "esbuild": "catalog:",
     "eslint": "catalog:",
     "fast-check": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "zod": "catalog:"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "catalog:",
+    "@aws-sdk/client-ecs": "catalog:",
+    "@aws-sdk/client-s3": "catalog:",
+    "@aws-sdk/client-sfn": "catalog:",
+    "@aws-sdk/client-ssm": "catalog:",
+    "@aws-sdk/lib-dynamodb": "catalog:",
+    "@aws-sdk/s3-request-presigner": "catalog:",
+    "@simtj/contracts": "workspace:*",
+    "@simtj/geospatial": "workspace:*",
+    "@simtj/realtime": "workspace:*",
+    "@simtj/scenario-engine": "workspace:*",
+    "ulid": "catalog:"
   }
 }

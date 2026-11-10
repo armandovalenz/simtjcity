@@ -1,0 +1,12 @@
+{
+  "baseNetworkRevisionId": "net-fixture-zona-rio-v1",
+  "operations": [
+    {
+      "direction": "TWO_WAY",
+      "edgeId": "1457385109",
+      "opId": "op-1",
+      "type": "SET_EDGE_DIRECTION"
+    }
+  ],
+  "schemaVersion": "1.0.0"
+}

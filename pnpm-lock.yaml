@@ -12,6 +12,9 @@ catalogs:
     '@aws-sdk/client-dynamodb':
       specifier: 3.1164.0
       version: 3.1164.0
+    '@aws-sdk/client-ecs':
+      specifier: 3.1164.0
+      version: 3.1164.0
     '@aws-sdk/client-lambda':
       specifier: 3.1164.0
       version: 3.1164.0
@@ -490,10 +493,53 @@ importers:
         version: 5.0.5(@types/node@24.19.2)(@vitest/browser-playwright@5.0.5)(@vitest/ui@5.0.5)(jsdom@31.0.0)(msw@3.0.4(@types/node@24.19.2)(supports-color@7.2.0)(typescript@6.0.3)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)))(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2))
 
   services/simulation:
+    dependencies:
+      '@aws-sdk/client-dynamodb':
+        specifier: 'catalog:'
+        version: 3.1164.0
+      '@aws-sdk/client-ecs':
+        specifier: 'catalog:'
+        version: 3.1164.0
+      '@aws-sdk/client-s3':
+        specifier: 'catalog:'
+        version: 3.1164.0
+      '@aws-sdk/client-sfn':
+        specifier: 'catalog:'
+        version: 3.1164.0
+      '@aws-sdk/client-ssm':
+        specifier: 'catalog:'
+        version: 3.1164.0
+      '@aws-sdk/lib-dynamodb':
+        specifier: 'catalog:'
+        version: 3.1164.0(@aws-sdk/client-dynamodb@3.1164.0)
+      '@aws-sdk/s3-request-presigner':
+        specifier: 'catalog:'
+        version: 3.1164.0
+      '@simtj/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@simtj/geospatial':
+        specifier: workspace:*
+        version: link:../../packages/geospatial
+      '@simtj/realtime':
+        specifier: workspace:*
+        version: link:../realtime
+      '@simtj/scenario-engine':
+        specifier: workspace:*
+        version: link:../../packages/scenario-engine
+      ulid:
+        specifier: 'catalog:'
+        version: 3.0.2
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.2
+      aws-sdk-client-mock:
+        specifier: 'catalog:'
+        version: 4.1.0
+      esbuild:
+        specifier: 'catalog:'
+        version: 0.28.2
       eslint:
         specifier: 'catalog:'
         version: 9.39.5(supports-color@7.2.0)
@@ -506,6 +552,9 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.0.5(@types/node@24.19.2)(@vitest/browser-playwright@5.0.5)(@vitest/ui@5.0.5)(jsdom@31.0.0)(msw@3.0.4(@types/node@24.19.2)(supports-color@7.2.0)(typescript@6.0.3)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)))(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2))
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
 
 packages:
 
@@ -532,6 +581,10 @@ packages:
 
   '@aws-sdk/client-dynamodb@3.1164.0':
     resolution: {integrity: sha512-jrX0BtmtyRelTW/yAGgFpXvDj8BioL80njIGVfOsMsCrSKi+Ai0QZ45AqWgA0h1r7uzqfpWFhNUQZO77sOoyzg==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-ecs@3.1164.0':
+    resolution: {integrity: sha512-12Zopn23X3GTDBOU0Nm7L1do9+jc7fCVvgrxk/sYDf5aETjAIqYSHpDWh+mgpkKYO/DUdv3IOXw6cDLbo/vvOQ==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-lambda@3.1164.0':
@@ -2900,6 +2953,17 @@ snapshots:
       '@aws-sdk/credential-provider-node': 3.972.94
       '@aws-sdk/dynamodb-codec': 3.973.56
       '@aws-sdk/middleware-endpoint-discovery': 3.972.37
+      '@aws-sdk/types': 3.975.0
+      '@smithy/core': 3.39.0
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.20.0
+      tslib: 2.9.1
+
+  '@aws-sdk/client-ecs@3.1164.0':
+    dependencies:
+      '@aws-sdk/core': 3.980.1
+      '@aws-sdk/credential-provider-node': 3.972.94
       '@aws-sdk/types': 3.975.0
       '@smithy/core': 3.39.0
       '@smithy/fetch-http-handler': 5.8.1

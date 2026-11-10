@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "1.0.1",
+  "runId": "run-001",
+  "exitCode": 3,
+  "category": "VALIDATION_FAILED",
+  "code": "VALIDATION_ERROR",
+  "detailCode": "UNKNOWN_REFERENCEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE",
+  "message": "An operation names an edge that does not exist.",
+  "opId": "op-1",
+  "routeId": "route-1",
+  "ids": [
+    "edge-1"
+  ],
+  "counts": {
+    "requestedTrips": 3,
+    "routedTrips": 2,
+    "unroutableTrips": 1
+  }
+}

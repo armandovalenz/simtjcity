@@ -53,7 +53,10 @@ testpaths = [
   "packages/geospatial/prep/src",
 ]
 addopts = ["--import-mode=importlib", "--strict-markers"]
-markers = ["sumo: runs od2trips/duarouter"]
+markers = [
+  "sumo: runs od2trips/duarouter",
+  "ddb: needs DynamoDB Local (amazon/dynamodb-local)",
+]
 
 [tool.ruff]
 target-version = "py312"

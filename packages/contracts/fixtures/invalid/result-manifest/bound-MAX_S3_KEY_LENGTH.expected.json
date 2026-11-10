@@ -1,10 +1,10 @@
 {
   "code": "VALIDATION_ERROR",
   "paths": [
-    "/metricsKey"
+    "/candidateIdMapKey"
   ],
   "fieldCodes": {
-    "/metricsKey": "TOO_LONG"
+    "/candidateIdMapKey": "TOO_LONG"
   },
   "criteria": [
     "20.5"

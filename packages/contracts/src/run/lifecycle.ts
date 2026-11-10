@@ -27,6 +27,25 @@ export const TERMINAL_RUN_STATUSES = ['SUCCEEDED', 'FAILED', 'CANCELLED'] as con
 
 export type TerminalRunStatus = (typeof TERMINAL_RUN_STATUSES)[number];
 
+/**
+ * The Lifecycle_Rank of each status (realtime-mqtt glossary, simulation-lifecycle SL-2):
+ * the forward order 0..5, with the three terminal states at rank 6. An event `sequence` is
+ * `rank × 1,000,000 + a stage-local counter`, and a displayed status never moves to a
+ * lower rank. Shared by the realtime reducer and the simulation workflow (gap X-01).
+ */
+export const RUN_STATUS_RANK: Readonly<Record<RunStatus, 0 | 1 | 2 | 3 | 4 | 5 | 6>> =
+  Object.freeze({
+    CREATED: 0,
+    VALIDATING: 1,
+    QUEUED: 2,
+    PREPARING: 3,
+    RUNNING: 4,
+    FINALIZING: 5,
+    SUCCEEDED: 6,
+    FAILED: 6,
+    CANCELLED: 6,
+  });
+
 /** The forward happy path, in order (10.2). */
 const FORWARD_CHAIN: readonly RunStatus[] = [
   'CREATED',

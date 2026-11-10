@@ -47,6 +47,7 @@ import {
   runMetricsKey,
   runResultManifestKey,
   runTrajectoryKey,
+  runOutputKey,
   aiResultKey,
   demandManifestKey,
   demandOdInputsKey,
@@ -280,6 +281,12 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
   },
 
   // AI proposal/result artifact: read by approval; written by both AI workers.
+  // Any other run output object (runOutputKey): same outputs/ pattern as the
+  // kinds above; read by run-read / run-finalizer, written by sumo-task.
+  runOutput: {
+    readers: ['run-read', 'run-finalizer'],
+    writers: ['sumo-task'],
+  },
   aiResult: {
     readers: ['approval'],
     writers: ['planning-worker', 'evaluation-worker'],
@@ -381,6 +388,10 @@ const runInputNameArb = fc
   .stringMatching(/^[a-z0-9][a-z0-9._-]{0,16}$/)
   .filter((name) => !name.includes('..'));
 
+/** A valid run output name: the input name rule, minus the reserved output names. */
+const runOutputNameArb = runInputNameArb.filter(
+  (name) => name !== 'manifest.json' && name !== 'metrics.json' && !name.startsWith('trajectories-'),
+);
 const KEY_ARBS: Record<S3KeyKind, fc.Arbitrary<string>> = {
   networkBoundary: networkArgsArb.map(networkBoundaryKey),
   networkSourceOsm: networkArgsArb.map(networkSourceOsmKey),
@@ -401,6 +412,9 @@ const KEY_ARBS: Record<S3KeyKind, fc.Arbitrary<string>> = {
   runTrajectory: fc
     .tuple(runArgsArb, fc.integer({ min: 1, max: 9999 }))
     .map(([args, chunkIndex]) => runTrajectoryKey({ ...args, chunkIndex })),
+  runOutput: fc
+    .tuple(runArgsArb, runOutputNameArb)
+    .map(([args, name]) => runOutputKey({ ...args, name })),
   aiResult: fc
     .record({ projectId: projectIdArbitrary, requestId: evaluationRequestIdArbitrary })
     .map(aiResultKey),

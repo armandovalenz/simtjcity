@@ -1,23 +1,33 @@
 # SimTJ City — spec task execution progress
 
-_Last updated 2026-11-08 — `infrastructure-security` complete (136/136, gate G1
-passed on a clean clone); `geospatial-persistence` complete (138/138, gate G2
-passed); `synthetic-demand` complete (82/82, gate G2 passed on a clean clone). Source of truth:
+_Last updated 2026-11-09 — `simulation-lifecycle` complete locally (98/98 leaf
+tasks, gate G3 passed LOCALLY only, PR #9 merged at `b13a44b`); `2d-editor`
+scenario-engine part merged (PR #8); `web-shell-auth` in draft PR #6, gate G2 NOT
+passed. Earlier: `infrastructure-security` (G1), `geospatial-persistence` and
+`synthetic-demand` (G2) complete. Source of truth:
 the checkbox markers in `.kiro/specs/<spec>/tasks.md` and the DAG task tool. Leaf
 counts for completed specs come from the task tool (authoritative); other specs are
 counted from their `tasks.md` sub-task checkboxes._
 
 ## Summary
 
-- **Specs:** 14 total — 5 complete, 9 not started
-- **Leaf tasks:** 516 of 1466 complete (35%)
-- **Overall:** `███████░░░░░░░░░░░░░` 35%
+- **Specs:** 14 total — 6 complete, 2 in progress (`2d-editor` partial,
+  `web-shell-auth` draft PR), 6 not started
+- **Leaf tasks:** 763 of 1466 complete (52%); includes 113 `web-shell-auth` leaves
+  ticked only on the unmerged draft PR #6 branch
+- **Overall:** `██████████░░░░░░░░░░` 52%
+- **PRs #1–#9:** #1–#5, #7, #8, #9 merged; #6 (`web-shell-auth`) draft.
 - **Wave 0:** `repo-scaffold` complete, gate G0 passed.
 - **Wave 1:** `data-contracts` **complete (139/139), gate G1 passed, merged to
   `main`.** `infrastructure-security` **complete (136/136), gate G1 passed** —
   ready to merge. `geospatial-persistence` **complete (138/138), gate G2
   passed**. `synthetic-demand` **complete (82/82), gate G2 passed** on a clean clone (HEAD `7b0825e` +
   uncommitted overlay); open follow-ups X-01..X-06 below.
+- **Wave 2:** `simulation-lifecycle` **complete locally (98/98), gate G3 passed
+  LOCALLY only** (real SUMO 1.28.0, real `@simtj/scenario-engine` validator, no
+  cloud), merged in PR #9. `2d-editor`: `packages/scenario-engine` done (sections
+  1–7, PR #8 merged); `apps/web` editor UI (sections 8+) not started.
+  `web-shell-auth`: draft PR #6, **gate G2 NOT passed**.
 
 ## Progress by spec
 
@@ -30,16 +40,16 @@ Ordered most to least complete. "Tasks" counts leaf (sub) tasks; section headers
 | `infrastructure-security` | Complete | 136 | 0 | 136 | 100% | `████████████` |
 | `geospatial-persistence` | Complete | 138 | 0 | 138 | 100% | `████████████` |
 | `synthetic-demand` | Complete | 82 | 0 | 82 | 100% | `████████████` |
-| `2d-editor` | Not started | 0 | 145 | 145 | 0% | `░░░░░░░░░░░░` |
+| `simulation-lifecycle` | Complete locally (G3 local only) | 98 | 0 | 98 | 100% | `████████████` |
+| `web-shell-auth` | Draft PR #6, G2 not passed | 113 | 0 | 113 | 100% | `████████████` |
+| `2d-editor` | Partial (scenario-engine only) | 36 | 109 | 145 | 25% | `███░░░░░░░░░` |
 | `integrated-e2e` | Not started | 0 | 127 | 127 | 0% | `░░░░░░░░░░░░` |
-| `web-shell-auth` | Not started | 0 | 113 | 113 | 0% | `░░░░░░░░░░░░` |
 | `scenario-comparison` | Not started | 0 | 111 | 111 | 0% | `░░░░░░░░░░░░` |
 | `ai-evaluation-agent` | Not started | 0 | 105 | 105 | 0% | `░░░░░░░░░░░░` |
-| `simulation-lifecycle` | Not started | 0 | 98 | 98 | 0% | `░░░░░░░░░░░░` |
 | `ai-planning-agent` | Not started | 0 | 90 | 90 | 0% | `░░░░░░░░░░░░` |
 | `3d-playback` | Not started | 0 | 88 | 88 | 0% | `░░░░░░░░░░░░` |
 | `realtime-mqtt` | Not started | 0 | 73 | 73 | 0% | `░░░░░░░░░░░░` |
-| **Total** | | **516** | **950** | **1466** | **35%** | `████░░░░░░░░` |
+| **Total** | | **763** | **703** | **1466** | **52%** | `██████░░░░░░` |
 
 ## Detail — specs with activity
 
@@ -223,6 +233,33 @@ bookkeeping gap, all substantive work is done. Uncommitted on the working branch
 | 26 | Evidence and documentation | ✅ done |
 | 27 | Gate G2 checkpoint | ✅ done |
 
+### `simulation-lifecycle` — 100% (98/98 leaf tasks) — gate G3 passed LOCALLY only — merged (PR #9, `b13a44b`)
+
+All leaf tasks ticked (tasks 1–23; the section 1 header box is unticked, a
+bookkeeping gap only). Evidence: `docs/evidence/simulation-lifecycle-G3.md`. Ran
+locally with real `netconvert`/`duarouter`/`sumo` 1.28.0 (arm64), the real
+`@simtj/scenario-engine` validator, DynamoDB Local, filesystem blob store and
+JSONL event sink. **No** Step Functions, ECS, Fargate, S3, IoT Core or API Gateway
+execution; nothing deployed. Observed: baseline SUCCEEDED (5.6 s, 1 trajectory
+chunk, 939,392 B); bad patch set ended `FAILED/VALIDATION_FAILED`; one
+`correlationId` carried through input, events and manifest (local path); suite
+counts 389 TS, 380 + 30 (`-m sumo`) container tests, image built for linux/arm64.
+Measured numbers: `services/simulation/MEASUREMENTS.md`.
+
+### `web-shell-auth` — draft PR #6 (`feat/web-shell-auth-1.3`) — gate G2 NOT passed
+
+On that branch 113 of 113 leaf tasks (and 18 of 19 section headers) are ticked;
+section 19 (gate) stays `[-]`. Not on `main`. Evidence:
+`apps/web/G2_EVIDENCE.md` on that branch: 2 of 7 gate commands exit 0. Failing:
+missing feature entries `editor`, `playback`, `comparison`, `realtime` (build,
+typecheck, lint, `build:test`), X-13 run-state snapshot (one by-design failing
+prerequisite test), and the CI browser job (G-9) is absent.
+
+### `2d-editor` — 25% (36/145 leaf tasks)
+
+`packages/scenario-engine` (sections 1–7) done and merged (PR #8). `apps/web`
+editor UI (sections 8+) not started.
+
 ## Open follow-ups
 
 From `packages/geospatial/G2_EVIDENCE.md`:
@@ -231,8 +268,10 @@ From `packages/geospatial/G2_EVIDENCE.md`:
   (`vitest.config.ts`, `test/global-tmpdir.ts`) still need committing by `infra-agent`.
 - **Fakes in integration:** Cognito, Step Functions, Lambda and SSM are fakes; the
   job is a local subprocess. No cloud execution happened.
-- **`scenario-engine` `validatePatchSet` missing:** the validator fails closed, so
-  patch-set validation is not exercised end to end.
+- ~~`scenario-engine` `validatePatchSet` missing~~ **Closed:** it exists and is
+  wired in the simulation validator (real engine in G3).
+- **`services/api`: swap fails-closed validator for `@simtj/scenario-engine`**
+  (still open; `geo-agent`).
 - **CDK env gaps:** `NETWORK_PREP_STATE_MACHINE_ARN`, `DEMAND_BUILD_STATE_MACHINE_ARN`
   and `MAX_PROJECT_DELETION_SECONDS` unset for the API; sweeper and failure
   handlers not wired (`infra-agent` requests).
@@ -302,17 +341,36 @@ tests.
   script or amend `tech.md`.
 - **Optional:** X-05 (`assumptions.toolOptions`); X-07 has no separate `-m sumo` CI job.
 
+From `docs/evidence/simulation-lifecycle-G3.md` and the PR #9 review:
+
+- **realtime Run_Event_Publisher missing** (`realtime-agent`): `services/simulation`
+  runs a labelled stand-in, `UnavailableEventSink` in `task.py`.
+- **IR-012 (infra-agent, ACCEPTED):** rows SR-01..SR-14 are wiring for a deployed
+  environment and are unverified. Includes new Lambda env vars (`ECS_CLUSTER`,
+  `ENVIRONMENT`), `ecs:StopTask` and `states:StopExecution` for run-cancel, an
+  EventBridge rule for run-reconciler, the Choice reading `$.validation.status`,
+  and the task `ResultSelector` keys. SR-09 (CI arm64 image build, DynamoDB Local
+  service container, `sumo` marker job) not verified in CI.
+- **CI `contracts-lint` out-of-memory:** CI is red on all PRs; ignored for now.
+- **Design deviations accepted:** D-1 departure re-basing and the HTTP 409
+  override.
+- **Cloud G3 and measurements** (15.3 across API Gateway/Step Functions/ECS, 17.5
+  `wallClockSeconds`, `estimatedCostUsd`, task size) need a human-approved deploy.
+- **`ResultManifest` breaking change:** six new required fields; consumers must
+  update.
+- **x86_64 unverified** for the SUMO runner image (arm64 only).
+- **X-01** contract additions: PR status unconfirmed. **X-08/X-14** runner-side
+  test of `CONFLICTING_OPERATIONS`/`INVALID_OPERATION_TARGET` not added.
+- **Not measured:** compressed image size, in-container memory, S3 upload time.
+
 ## Not started
 
-- `2d-editor` — 0 of 145 tasks
 - `3d-playback` — 0 of 88 tasks
 - `ai-evaluation-agent` — 0 of 105 tasks
 - `ai-planning-agent` — 0 of 90 tasks
 - `integrated-e2e` — 0 of 127 tasks
 - `realtime-mqtt` — 0 of 73 tasks
 - `scenario-comparison` — 0 of 111 tasks
-- `simulation-lifecycle` — 0 of 98 tasks
-- `web-shell-auth` — 0 of 113 tasks
 
 ## Method and caveats
 
@@ -322,9 +380,10 @@ tests.
   138 complete). `synthetic-demand` is counted from the task tool (82 total, 82
   complete). Other not-started specs are counted from
   `tasks.md` sub-task checkboxes (structural, not status).
-- Leaf totals for the not-started specs use the same structural counts as before;
-  the grand total is 1466 (516 done + 950 remaining). Earlier snapshots showed 1557/1057, which
-  did not equal the sum of the per-spec rows; corrected here.
+- Leaf totals use sub-task checkboxes for `simulation-lifecycle` (98/98),
+  `2d-editor` (36/145, counted on `main`) and `web-shell-auth` (113/113, counted on
+  `origin/feat/web-shell-auth-1.3`, not merged). The grand total is 1466 (763 done +
+  703 remaining), the sum of the per-spec rows.
 - All completed infra-security tasks were verified with `pnpm --filter
   infrastructure test`, `typecheck`, `lint`, and credential-free `synth` for both
   dev and demo after each wave. No work is fabricated; the Measured rows in the

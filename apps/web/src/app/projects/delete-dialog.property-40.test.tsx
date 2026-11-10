@@ -28,6 +28,10 @@ afterEach(() => {
   installEventBus(null);
 });
 
+// Explicit timeout: 100 jsdom render/submit cycles. Measured 0.6 s alone and 1.3-1.6 s under
+// parallel `pnpm test` load; one run exceeded vitest's 5 s default. 20 s is ~12x the loaded
+// measurement, so it absorbs CPU contention without hiding a real hang.
+const PROPERTY_40_TIMEOUT_MS = 20_000;
 describe('Property 40: the typed project name never leaves the dialog', () => {
   it('is absent from the logger, bus, storage and every request', async () => {
     await fc.assert(
@@ -75,5 +79,5 @@ describe('Property 40: the typed project name never leaves the dialog', () => {
         cleanup();
       }),
     );
-  });
+  }, PROPERTY_40_TIMEOUT_MS);
 });

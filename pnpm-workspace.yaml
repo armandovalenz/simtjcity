@@ -53,6 +53,13 @@ catalog:
   '@aws-sdk/client-lambda': 3.1164.0
   '@aws-sdk/client-cognito-identity-provider': 3.1164.0
   aws-sdk-client-mock: 4.1.0
+  aws-jwt-verify: 5.2.1
+  '@aws-sdk/client-iot-data-plane': 3.1164.0
+  mqtt: 5.16.1
+  aedes: 1.2.0
+  ws: 8.22.2
+  '@types/ws': 8.18.2
+  tsx: 4.23.15
   react-router: 8.5.1
   maplibre-gl: 6.17.0
   msw: 3.0.4

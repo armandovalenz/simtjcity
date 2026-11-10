@@ -107,6 +107,11 @@ import {
   pageQueryArbitrary,
   projectPageArbitrary,
   allowlistUserPageArbitrary,
+  createComparisonRequestArbitrary,
+  comparisonSummaryArbitrary,
+  comparisonListResponseArbitrary,
+  edgeMetricItemArbitrary,
+  edgeMetricsArbitrary,
   zoneSetQueryArbitrary,
   conversionSettingsArbitrary,
   idMappingArbitrary,
@@ -224,6 +229,12 @@ const CONTRACT_ARBITRARIES = {
   UnroutableTrips: unroutableTripsArbitrary,
   RunnerFailureReport: runnerFailureReportArbitrary,
   RunResultsView: runResultsViewArbitrary,
+  // scenario-comparison CR-03/CR-06 and 3d-playback A-01 (DC-31), appended last.
+  CreateComparisonRequest: createComparisonRequestArbitrary,
+  ComparisonSummary: comparisonSummaryArbitrary,
+  ComparisonListResponse: comparisonListResponseArbitrary,
+  EdgeMetricItem: edgeMetricItemArbitrary,
+  EdgeMetrics: edgeMetricsArbitrary,
 } as const satisfies Record<ContractName, fc.Arbitrary<unknown>>;
 
 /** Escapes one reference token, matching the adapter: `~`→`~0`, then `/`→`~1`. */

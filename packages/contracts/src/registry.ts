@@ -3,6 +3,12 @@
 // fixture runners walk this table, so a Contract that is not registered has no
 // generated schema and no fixture coverage.
 
+import {
+  ComparisonListResponseSchema,
+  ComparisonSummarySchema,
+  CreateComparisonRequestSchema,
+} from './comparison/comparison-requests.js';
+import { EdgeMetricItemSchema, EdgeMetricsSchema } from './run/edge-metrics.js';
 import type { z } from 'zod';
 import {
   AllowlistUserSchema,
@@ -500,6 +506,33 @@ export const CONTRACTS = Object.freeze({
     schema: AllowlistUserPageSchema,
     kind: 'view',
     currentVersion: null,
+  }),
+  // scenario-comparison CR-03, CR-06 and 3d-playback A-01 (DC-31). Appended last so
+  // earlier corpora keep their seeds.
+  CreateComparisonRequest: Object.freeze({
+    schema: CreateComparisonRequestSchema,
+    kind: 'request',
+    currentVersion: null,
+  }),
+  ComparisonSummary: Object.freeze({
+    schema: ComparisonSummarySchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  ComparisonListResponse: Object.freeze({
+    schema: ComparisonListResponseSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  EdgeMetricItem: Object.freeze({
+    schema: EdgeMetricItemSchema,
+    kind: 'embedded',
+    currentVersion: null,
+  }),
+  EdgeMetrics: Object.freeze({
+    schema: EdgeMetricsSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.EdgeMetrics,
   }),
 } as const satisfies Record<string, ContractEntry>);
 

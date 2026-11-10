@@ -14,7 +14,9 @@
 // - RF-06 (13.2–13.4): per delta, `delta` = candidate − baseline within
 //   `DELTA_RELATIVE_TOLERANCE` × max(1, |baseline|); `deltaPercent` is null iff
 //   baseline is 0, else delta/baseline×100 within the same tolerance scaled by
-//   100; `unit` = `METRIC_UNITS[metric]`.
+//   100; `unit` = `METRIC_UNITS[metric]`. CR-04 / DC-31: a percentage that is not
+//   finite or exceeds `MAX_DELTA_PERCENT` is declared, not clamped:
+//   `deltaPercent` null with `deltaPercentReason` `OUT_OF_RANGE`.
 // - RF-29 (5.10): every `disclosures[].runId` is in `comparisonRunIds`.
 // - RF-30 (5.13): `provenance` holds exactly one BASELINE whose `runId` equals
 //   `baselineRunId` and exactly one CANDIDATE per `comparisonRunIds` member,
@@ -29,15 +31,17 @@ import {
   BETTER_DIRECTION,
   COMPARABILITY_FIELDS,
   COMPARISON_KINDS,
-  COMPARISON_LIMITATION_CODES,
   COMPARISON_ROLES,
   DELTA_OUTCOMES,
+  DELTA_PERCENT_REASONS,
+  LIMITATION_CODES,
   type BetterDirection,
   type DeltaOutcome,
 } from '../constants/comparison.js';
 import { DATA_LABELS } from '../constants/labels.js';
 import { D02_METRICS, METRIC_UNITS } from '../constants/metrics.js';
-import { DELTA_RELATIVE_TOLERANCE } from '../constants/bounds.js';
+import { DELTA_RELATIVE_TOLERANCE, MAX_DELTA_PERCENT } from '../constants/bounds.js';
+import { BOUND_META_KEY } from '../primitives/bounded.js';
 import { boundedArray, boundedInt, boundedString } from '../primitives/bounded.js';
 import { Sha256ChecksumSchema } from '../primitives/checksum.js';
 import { ID_SCHEMAS, UuidSchema, VersionIdSchema } from '../primitives/ids.js';
@@ -131,6 +135,20 @@ export type ComparisonMismatch = z.infer<typeof ComparisonMismatchSchema>;
  * keep the names `baseline` and `candidate` (SC-1). RF-06 and RF-32 run on the
  * enclosing `ComparisonResult` so the per-entry paths are `/deltas/{k}/...`.
  */
+/** Why a delta has no `deltaPercent` (CR-04, DC-31): `ZERO_BASELINE` or `OUT_OF_RANGE`. */
+export const DeltaPercentReasonSchema = z.enum(DELTA_PERCENT_REASONS);
+
+/**
+ * A finite signed percentage with magnitude at most `MAX_DELTA_PERCENT` (CR-04).
+ * The bound is symmetric, so it names the constant once through `x-simtj-bound`.
+ */
+const deltaPercentNumber = (): z.ZodNumber =>
+  z
+    .number()
+    .min(-MAX_DELTA_PERCENT)
+    .max(MAX_DELTA_PERCENT)
+    .meta({ [BOUND_META_KEY]: 'MAX_DELTA_PERCENT' });
+
 export const DeltaEntrySchema = z.strictObject({
   candidateRunId: ID_SCHEMAS.run,
   metric: ComparisonMetricSchema,
@@ -138,7 +156,10 @@ export const DeltaEntrySchema = z.strictObject({
   baseline: finiteNumber(),
   candidate: finiteNumber(),
   delta: finiteNumber(),
-  deltaPercent: finiteNumber().nullable(),
+  deltaPercent: deltaPercentNumber().nullable(),
+  // Present only when `deltaPercent` is null and the reason is known (CR-04, DC-31).
+  // Optional so a producer that predates it (baseline 0, no reason) stays valid.
+  deltaPercentReason: DeltaPercentReasonSchema.optional(),
   betterDirection: BetterDirectionSchema,
   outcome: DeltaOutcomeSchema,
 });
@@ -191,7 +212,7 @@ export type ComparisonDisclosure = z.infer<typeof ComparisonDisclosureSchema>;
  * over a single seed discloses the seed it used. Strict.
  */
 export const ComparisonLimitationSchema = z.strictObject({
-  code: z.literal(COMPARISON_LIMITATION_CODES[0]),
+  code: z.literal(LIMITATION_CODES[0]),
   seed: boundedInt(0, 'MAX_SEED'),
 });
 
@@ -386,36 +407,69 @@ export const ComparisonResultSchema = ComparisonResultBaseSchema.superRefine((va
       );
     }
 
-    // RF-06: deltaPercent is null iff baseline is 0, else delta/baseline*100.
-    if (delta.baseline === 0) {
-      if (delta.deltaPercent !== null) {
+    // RF-06 + CR-04: deltaPercent is null iff baseline is 0 or the percentage is not
+    // representable (non-finite or beyond MAX_DELTA_PERCENT); else delta/baseline*100.
+    // `deltaPercentReason`, when present, says which, and only with a null percent.
+    const percentPath = ['deltas', index, 'deltaPercent'];
+    const reasonPath = ['deltas', index, 'deltaPercentReason'];
+    if (delta.deltaPercent !== null) {
+      if (delta.deltaPercentReason !== undefined) {
         addRefinementIssue(
           ctx,
-          ['deltas', index, 'deltaPercent'],
+          reasonPath,
+          { fieldCode: 'INVARIANT_VIOLATED' },
+          'A delta percent reason is only allowed when the delta percent is null.',
+        );
+      }
+      if (delta.baseline === 0) {
+        addRefinementIssue(
+          ctx,
+          percentPath,
           { fieldCode: 'INVARIANT_VIOLATED' },
           'The delta percent must be null when the baseline is zero.',
         );
+      } else {
+        const expectedPercent = (delta.delta / delta.baseline) * 100;
+        const percentTolerance = deltaTolerance(delta.baseline) * 100;
+        if (Math.abs(delta.deltaPercent - expectedPercent) > percentTolerance) {
+          addRefinementIssue(
+            ctx,
+            percentPath,
+            { fieldCode: 'INVARIANT_VIOLATED' },
+            'The delta percent must equal delta over baseline times 100.',
+          );
+        }
       }
-    } else if (delta.deltaPercent === null) {
-      addRefinementIssue(
-        ctx,
-        ['deltas', index, 'deltaPercent'],
-        { fieldCode: 'INVARIANT_VIOLATED' },
-        'The delta percent must be present when the baseline is non-zero.',
-      );
-    } else {
-      const expectedPercent = (delta.delta / delta.baseline) * 100;
-      const percentTolerance = deltaTolerance(delta.baseline) * 100;
-      if (Math.abs(delta.deltaPercent - expectedPercent) > percentTolerance) {
+    } else if (delta.baseline === 0) {
+      if (delta.deltaPercentReason !== undefined && delta.deltaPercentReason !== 'ZERO_BASELINE') {
         addRefinementIssue(
           ctx,
-          ['deltas', index, 'deltaPercent'],
+          reasonPath,
           { fieldCode: 'INVARIANT_VIOLATED' },
-          'The delta percent must equal delta over baseline times 100.',
+          'A zero baseline has the reason ZERO_BASELINE.',
+        );
+      }
+    } else {
+      const expectedPercent = (delta.delta / delta.baseline) * 100;
+      const representable =
+        Number.isFinite(expectedPercent) && Math.abs(expectedPercent) <= MAX_DELTA_PERCENT;
+      if (delta.deltaPercentReason !== 'OUT_OF_RANGE') {
+        // Null with a non-zero baseline must be declared OUT_OF_RANGE, never left bare.
+        addRefinementIssue(
+          ctx,
+          delta.deltaPercentReason === undefined ? percentPath : reasonPath,
+          { fieldCode: 'INVARIANT_VIOLATED' },
+          'The delta percent must be present when the baseline is non-zero, or declared OUT_OF_RANGE.',
+        );
+      } else if (representable) {
+        addRefinementIssue(
+          ctx,
+          percentPath,
+          { fieldCode: 'INVARIANT_VIOLATED' },
+          'The delta percent is representable and must not be omitted.',
         );
       }
     }
-
     // RF-06: unit equals METRIC_UNITS[metric].
     if (delta.unit !== METRIC_UNITS[delta.metric]) {
       addRefinementIssue(

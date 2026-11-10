@@ -382,6 +382,79 @@
       ],
       "type": "object"
     },
+    "ComparisonListResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "baselineRunId": {
+                "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "comparable": {
+                "type": "boolean"
+              },
+              "comparisonId": {
+                "pattern": "^cmp-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "comparisonKind": {
+                "enum": [
+                  "STREET_CHANGE",
+                  "DEMAND"
+                ],
+                "type": "string"
+              },
+              "comparisonRunIds": {
+                "items": {
+                  "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+                  "type": "string"
+                },
+                "maxItems": 4,
+                "minItems": 1,
+                "type": "array",
+                "x-simtj-bound": "MAX_COMPARISON_RUNS"
+              },
+              "createdAt": {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "comparisonId",
+              "baselineRunId",
+              "comparisonRunIds",
+              "comparisonKind",
+              "comparable",
+              "createdAt"
+            ],
+            "type": "object"
+          },
+          "maxItems": 50,
+          "type": "array",
+          "x-simtj-bound": "MAX_COMPARISON_LIST_PAGE"
+        },
+        "nextToken": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "type": "string",
+              "x-simtj-bound": "MAX_CURSOR_LENGTH"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "nextToken"
+      ],
+      "type": "object"
+    },
     "ComparisonProvenanceEntry": {
       "additionalProperties": false,
       "properties": {
@@ -533,10 +606,24 @@
                 "type": "number"
               },
               "deltaPercent": {
-                "type": [
-                  "number",
-                  "null"
+                "anyOf": [
+                  {
+                    "maximum": 1000000000000000,
+                    "minimum": -1000000000000000,
+                    "type": "number",
+                    "x-simtj-bound": "MAX_DELTA_PERCENT"
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
+              },
+              "deltaPercentReason": {
+                "enum": [
+                  "ZERO_BASELINE",
+                  "OUT_OF_RANGE"
+                ],
+                "type": "string"
               },
               "metric": {
                 "enum": [
@@ -1019,6 +1106,52 @@
       ],
       "type": "object"
     },
+    "ComparisonSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "baselineRunId": {
+          "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "comparable": {
+          "type": "boolean"
+        },
+        "comparisonId": {
+          "pattern": "^cmp-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "comparisonKind": {
+          "enum": [
+            "STREET_CHANGE",
+            "DEMAND"
+          ],
+          "type": "string"
+        },
+        "comparisonRunIds": {
+          "items": {
+            "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+            "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "type": "array",
+          "x-simtj-bound": "MAX_COMPARISON_RUNS"
+        },
+        "createdAt": {
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "comparisonId",
+        "baselineRunId",
+        "comparisonRunIds",
+        "comparisonKind",
+        "comparable",
+        "createdAt"
+      ],
+      "type": "object"
+    },
     "ConversionSettings": {
       "additionalProperties": false,
       "properties": {
@@ -1217,6 +1350,45 @@
       "required": [
         "email",
         "role"
+      ],
+      "type": "object"
+    },
+    "CreateComparisonRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "baselineRunId": {
+          "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "comparisonKind": {
+          "enum": [
+            "STREET_CHANGE",
+            "DEMAND"
+          ],
+          "type": "string"
+        },
+        "comparisonRunIds": {
+          "items": {
+            "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+            "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "type": "array",
+          "x-simtj-bound": "MAX_COMPARISON_RUNS"
+        },
+        "projectId": {
+          "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "requireComparable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "projectId",
+        "baselineRunId",
+        "comparisonRunIds"
       ],
       "type": "object"
     },
@@ -2004,10 +2176,24 @@
           "type": "number"
         },
         "deltaPercent": {
-          "type": [
-            "number",
-            "null"
+          "anyOf": [
+            {
+              "maximum": 1000000000000000,
+              "minimum": -1000000000000000,
+              "type": "number",
+              "x-simtj-bound": "MAX_DELTA_PERCENT"
+            },
+            {
+              "type": "null"
+            }
           ]
+        },
+        "deltaPercentReason": {
+          "enum": [
+            "ZERO_BASELINE",
+            "OUT_OF_RANGE"
+          ],
+          "type": "string"
         },
         "metric": {
           "enum": [
@@ -3551,6 +3737,106 @@
       ],
       "type": "object"
     },
+    "EdgeMetricItem": {
+      "additionalProperties": false,
+      "properties": {
+        "edgeId": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[!-.0-~]{1,128}$",
+          "type": "string",
+          "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+        },
+        "meanSpeedMps": {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_SPEED_MPS"
+        },
+        "meanWaitingTimeSeconds": {
+          "maximum": 1000000000000,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_METRIC_VALUE"
+        },
+        "occupancyPercent": {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_OCCUPANCY_PERCENT"
+        }
+      },
+      "required": [
+        "edgeId",
+        "meanSpeedMps",
+        "meanWaitingTimeSeconds",
+        "occupancyPercent"
+      ],
+      "type": "object"
+    },
+    "EdgeMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "edgeId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "meanSpeedMps": {
+                "maximum": 100,
+                "minimum": 0,
+                "type": "number",
+                "x-simtj-bound": "MAX_SPEED_MPS"
+              },
+              "meanWaitingTimeSeconds": {
+                "maximum": 1000000000000,
+                "minimum": 0,
+                "type": "number",
+                "x-simtj-bound": "MAX_METRIC_VALUE"
+              },
+              "occupancyPercent": {
+                "maximum": 100,
+                "minimum": 0,
+                "type": "number",
+                "x-simtj-bound": "MAX_OCCUPANCY_PERCENT"
+              }
+            },
+            "required": [
+              "edgeId",
+              "meanSpeedMps",
+              "meanWaitingTimeSeconds",
+              "occupancyPercent"
+            ],
+            "type": "object"
+          },
+          "maxItems": 50000,
+          "type": "array",
+          "x-simtj-bound": "MAX_INDEX_EDGES"
+        },
+        "networkRevisionId": {
+          "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "schemaVersion": {
+          "maxLength": 32,
+          "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "networkRevisionId",
+        "items"
+      ],
+      "type": "object"
+    },
     "ErrorEnvelope": {
       "additionalProperties": false,
       "properties": {
@@ -3673,6 +3959,10 @@
                   "OUTSIDE_FIXTURE_BOUNDARY",
                   "AREA_TOO_LARGE",
                   "AMBIGUOUS_EMAIL",
+                  "RUN_PROJECT_MISMATCH",
+                  "RUN_NOT_SUCCEEDED",
+                  "DEMAND_REVISION_NOT_DIFFERENT",
+                  "COMPARABILITY_MISMATCH",
                   "REQUIRED",
                   "UNDECLARED_PROPERTY",
                   "INVALID_TYPE",

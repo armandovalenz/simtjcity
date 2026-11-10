@@ -222,6 +222,45 @@ class ComparisonLimitation(ContractModel):
     seed: Annotated[int, Field(ge=0, le=2147483647)]
 
 
+type ComparisonRunId = Annotated[str, Field(pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")]
+
+
+class Item1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    baseline_run_id: Annotated[
+        str, Field(alias="baselineRunId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    comparable: bool
+    comparison_id: Annotated[
+        str, Field(alias="comparisonId", pattern="^cmp-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    comparison_kind: Annotated[Literal["STREET_CHANGE", "DEMAND"], Field(alias="comparisonKind")]
+    comparison_run_ids: Annotated[
+        list[ComparisonRunId],
+        Field(alias="comparisonRunIds", max_length=4, min_length=1),
+    ]
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+
+
+type NextToken = Annotated[str, Field(max_length=2048)]
+
+
+class ComparisonListResponse(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    items: Annotated[list[Item1], Field(max_length=50)]
+    next_token: Annotated[NextToken | None, Field(alias="nextToken")]
+
+
 class ComparisonProvenanceEntry(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -257,7 +296,7 @@ class ComparisonProvenanceEntry(ContractModel):
     ]
 
 
-type ComparisonRunId = Annotated[str, Field(pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")]
+type DeltaPercent = Annotated[float, Field(ge=-1000000000000000.0, le=1000000000000000.0)]
 
 
 class Delta(ContractModel):
@@ -271,7 +310,11 @@ class Delta(ContractModel):
         str, Field(alias="candidateRunId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")
     ]
     delta: float
-    delta_percent: Annotated[float | None, Field(alias="deltaPercent")]
+    delta_percent: Annotated[DeltaPercent | None, Field(alias="deltaPercent")]
+    delta_percent_reason: Annotated[
+        Literal["ZERO_BASELINE", "OUT_OF_RANGE"] | MISSING,
+        Field(alias="deltaPercentReason"),
+    ] = MISSING
     metric: Literal[
         "meanTravelTimeSeconds",
         "meanWaitingTimeSeconds",
@@ -452,6 +495,31 @@ class ComparisonResult(ContractModel):
     ]
 
 
+class ComparisonSummary(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    baseline_run_id: Annotated[
+        str, Field(alias="baselineRunId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    comparable: bool
+    comparison_id: Annotated[
+        str, Field(alias="comparisonId", pattern="^cmp-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    comparison_kind: Annotated[Literal["STREET_CHANGE", "DEMAND"], Field(alias="comparisonKind")]
+    comparison_run_ids: Annotated[
+        list[ComparisonRunId],
+        Field(alias="comparisonRunIds", max_length=4, min_length=1),
+    ]
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+
+
 class ExcludedTransitRoute(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -544,6 +612,24 @@ class CreateAllowlistUserRequest(ContractModel):
         ),
     ]
     role: Literal["simtj-admin", "simtj-scenario-admin", "simtj-scenario-runner", "simtj-player"]
+
+
+class CreateComparisonRequest(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    baseline_run_id: Annotated[
+        str, Field(alias="baselineRunId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    comparison_kind: Annotated[
+        Literal["STREET_CHANGE", "DEMAND"] | MISSING, Field(alias="comparisonKind")
+    ] = MISSING
+    comparison_run_ids: Annotated[
+        list[ComparisonRunId],
+        Field(alias="comparisonRunIds", max_length=4, min_length=1),
+    ]
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    require_comparable: Annotated[bool | MISSING, Field(alias="requireComparable")] = MISSING
 
 
 class OdMatrixItem(ContractModel):
@@ -933,7 +1019,11 @@ class DeltaEntry(ContractModel):
         str, Field(alias="candidateRunId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")
     ]
     delta: float
-    delta_percent: Annotated[float | None, Field(alias="deltaPercent")]
+    delta_percent: Annotated[DeltaPercent | None, Field(alias="deltaPercent")]
+    delta_percent_reason: Annotated[
+        Literal["ZERO_BASELINE", "OUT_OF_RANGE"] | MISSING,
+        Field(alias="deltaPercentReason"),
+    ] = MISSING
     metric: Literal[
         "meanTravelTimeSeconds",
         "meanWaitingTimeSeconds",
@@ -1529,6 +1619,50 @@ class DemandTotalsEntry(ContractModel):
     ]
 
 
+class EdgeMetricItem(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    mean_speed_mps: Annotated[float, Field(alias="meanSpeedMps", ge=0.0, le=100.0)]
+    mean_waiting_time_seconds: Annotated[
+        float, Field(alias="meanWaitingTimeSeconds", ge=0.0, le=1000000000000.0)
+    ]
+    occupancy_percent: Annotated[float, Field(alias="occupancyPercent", ge=0.0, le=100.0)]
+
+
+class Item2(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    mean_speed_mps: Annotated[float, Field(alias="meanSpeedMps", ge=0.0, le=100.0)]
+    mean_waiting_time_seconds: Annotated[
+        float, Field(alias="meanWaitingTimeSeconds", ge=0.0, le=1000000000000.0)
+    ]
+    occupancy_percent: Annotated[float, Field(alias="occupancyPercent", ge=0.0, le=100.0)]
+
+
+class EdgeMetrics(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    items: Annotated[list[Item2], Field(max_length=50000)]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+
+
 class FieldError(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -1595,6 +1729,10 @@ class FieldError(ContractModel):
         "OUTSIDE_FIXTURE_BOUNDARY",
         "AREA_TOO_LARGE",
         "AMBIGUOUS_EMAIL",
+        "RUN_PROJECT_MISMATCH",
+        "RUN_NOT_SUCCEEDED",
+        "DEMAND_REVISION_NOT_DIFFERENT",
+        "COMPARABILITY_MISMATCH",
         "REQUIRED",
         "UNDECLARED_PROPERTY",
         "INVALID_TYPE",
@@ -1769,7 +1907,7 @@ class EvaluationReport(ContractModel):
     ]
 
 
-class Item1(ContractModel):
+class Item3(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -1799,7 +1937,7 @@ class EvaluationReportList(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    items: Annotated[list[Item1], Field(max_length=50)]
+    items: Annotated[list[Item3], Field(max_length=50)]
 
 
 class EvaluationReportSummary(ContractModel):
@@ -2793,7 +2931,7 @@ type Email = Annotated[
 ]
 
 
-class Item2(ContractModel):
+class Item4(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -2830,7 +2968,7 @@ class ProjectMemberListResponse(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    items: Annotated[list[Item2], Field(max_length=100)]
+    items: Annotated[list[Item4], Field(max_length=100)]
     next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
 
 
@@ -2899,7 +3037,7 @@ class ProjectMembership(ContractModel):
     ]
 
 
-class Item3(ContractModel):
+class Item5(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -2930,7 +3068,7 @@ class ProjectPage(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    items: Annotated[list[Item3], Field(max_length=100)]
+    items: Annotated[list[Item5], Field(max_length=100)]
     next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
 
 

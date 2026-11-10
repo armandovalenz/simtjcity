@@ -23,10 +23,24 @@
       "type": "number"
     },
     "deltaPercent": {
-      "type": [
-        "number",
-        "null"
+      "anyOf": [
+        {
+          "maximum": 1000000000000000,
+          "minimum": -1000000000000000,
+          "type": "number",
+          "x-simtj-bound": "MAX_DELTA_PERCENT"
+        },
+        {
+          "type": "null"
+        }
       ]
+    },
+    "deltaPercentReason": {
+      "enum": [
+        "ZERO_BASELINE",
+        "OUT_OF_RANGE"
+      ],
+      "type": "string"
     },
     "metric": {
       "enum": [

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "edgeId": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[!-.0-~]{1,128}$",
+      "type": "string",
+      "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+    },
+    "meanSpeedMps": {
+      "maximum": 100,
+      "minimum": 0,
+      "type": "number",
+      "x-simtj-bound": "MAX_SPEED_MPS"
+    },
+    "meanWaitingTimeSeconds": {
+      "maximum": 1000000000000,
+      "minimum": 0,
+      "type": "number",
+      "x-simtj-bound": "MAX_METRIC_VALUE"
+    },
+    "occupancyPercent": {
+      "maximum": 100,
+      "minimum": 0,
+      "type": "number",
+      "x-simtj-bound": "MAX_OCCUPANCY_PERCENT"
+    }
+  },
+  "required": [
+    "edgeId",
+    "meanSpeedMps",
+    "meanWaitingTimeSeconds",
+    "occupancyPercent"
+  ],
+  "type": "object"
+}

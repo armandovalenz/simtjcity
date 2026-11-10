@@ -70,6 +70,42 @@ export const DISCLOSURE_CODES = Object.freeze([
 export type DisclosureCode = (typeof DISCLOSURE_CODES)[number];
 
 /** The single comparison limitation code (5.11): a comparison over one seed. */
-export const COMPARISON_LIMITATION_CODES = Object.freeze(['SINGLE_SEED'] as const);
+export const LIMITATION_CODES = Object.freeze(['SINGLE_SEED'] as const);
+export type LimitationCode = (typeof LIMITATION_CODES)[number];
+/**
+ * @deprecated Use `LIMITATION_CODES` (scenario-comparison CR-05, DC-31). Kept as an
+ * alias so existing consumers keep compiling; it is the same frozen array.
+ */
+export const COMPARISON_LIMITATION_CODES = LIMITATION_CODES;
+/** @deprecated Use `LimitationCode`. */
+export type ComparisonLimitationCode = LimitationCode;
 
-export type ComparisonLimitationCode = (typeof COMPARISON_LIMITATION_CODES)[number];
+/**
+ * The version of the deterministic delta algorithm (CR-05). The comparison service
+ * records it, and it changes whenever the arithmetic, rounding or outcome rules change,
+ * so a stored result can be tied to the algorithm that produced it.
+ */
+export const COMPARISON_ALGORITHM_VERSION = '1' as const;
+
+/**
+ * Demand_Comparability_Fields (CR-05): the fields that decide a DEMAND comparison, in
+ * the order of the glossary. Unlike `COMPARABILITY_FIELDS` it names
+ * `interventionsChecksum` (the patch set must be identical); `demandRevisionId` is the
+ * dimension under test.
+ */
+export const DEMAND_COMPARABILITY_FIELDS = Object.freeze([
+  'networkRevisionId',
+  'interventionsChecksum',
+  'demandRevisionId',
+  'seed',
+  'durationSeconds',
+  'sumoVersion',
+] as const);
+export type DemandComparabilityField = (typeof DEMAND_COMPARABILITY_FIELDS)[number];
+
+/**
+ * Why a delta carries no `deltaPercent` (CR-04, DC-31): the baseline is zero, or the
+ * percentage is not finite or exceeds `MAX_DELTA_PERCENT`.
+ */
+export const DELTA_PERCENT_REASONS = Object.freeze(['ZERO_BASELINE', 'OUT_OF_RANGE'] as const);
+export type DeltaPercentReason = (typeof DELTA_PERCENT_REASONS)[number];

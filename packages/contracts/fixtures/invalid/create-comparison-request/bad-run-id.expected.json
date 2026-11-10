@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/comparisonRunIds/0"
+  ],
+  "fieldCodes": {
+    "/comparisonRunIds/0": "INVALID_FORMAT"
+  },
+  "criteria": [
+    "1.8"
+  ],
+  "refinements": []
+}

@@ -996,6 +996,7 @@ class ComparisonResult(_gen.ComparisonResult):
                         d.delta_percent,
                         d.better_direction,
                         d.outcome,
+                        None if d.delta_percent_reason is MISSING else d.delta_percent_reason,
                     )
                     for d in self.deltas
                 ],
@@ -1005,6 +1006,32 @@ class ComparisonResult(_gen.ComparisonResult):
                     [t.run_id for t in demand_totals] if has_demand_totals else None
                 ),
             ),
+        )
+        return self
+
+
+# ---------------------------------------------------------------------------
+# Comparison requests and list views (scenario-comparison CR-03, CR-06; DC-31)
+# ---------------------------------------------------------------------------
+# No refinements: the strict base models carry every rule (shapes, the 1..MAX_COMPARISON_RUNS
+# bound, the MAX_COMPARISON_LIST_PAGE bound and the nullable token).
+CreateComparisonRequest = _gen.CreateComparisonRequest
+ComparisonSummary = _gen.ComparisonSummary
+ComparisonListResponse = _gen.ComparisonListResponse
+# ---------------------------------------------------------------------------
+# Edge metrics (3d-playback A-01, X-02; DC-31)
+# ---------------------------------------------------------------------------
+EdgeMetricItem = _gen.EdgeMetricItem
+
+
+class EdgeMetrics(_gen.EdgeMetrics):
+    """``EdgeMetrics`` with unique ``items[].edgeId`` (``DUPLICATE`` at the second occurrence)."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_edge_metrics([item.edge_id for item in self.items]),
         )
         return self
 
@@ -1298,6 +1325,11 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "UnroutableTrips": UnroutableTrips,
         "RunnerFailureReport": RunnerFailureReport,
         "RunResultsView": RunResultsView,
+        "CreateComparisonRequest": CreateComparisonRequest,
+        "ComparisonSummary": ComparisonSummary,
+        "ComparisonListResponse": ComparisonListResponse,
+        "EdgeMetricItem": EdgeMetricItem,
+        "EdgeMetrics": EdgeMetrics,
     }
 )
 __all__: Sequence[str] = (
@@ -1385,6 +1417,11 @@ __all__: Sequence[str] = (
     "UnroutableTrips",
     "RunnerFailureReport",
     "RunResultsView",
+    "CreateComparisonRequest",
+    "ComparisonSummary",
+    "ComparisonListResponse",
+    "EdgeMetricItem",
+    "EdgeMetrics",
     "ReportMismatch",
     "check_report_against_comparison",
     "is_newer_event",

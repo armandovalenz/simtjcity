@@ -17,7 +17,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { BOUNDS } from './constants/bounds.js';
-import { COMPARABILITY_FIELDS } from './constants/comparison.js';
+import {
+  COMPARABILITY_FIELDS,
+  COMPARISON_ALGORITHM_VERSION,
+  DELTA_PERCENT_REASONS,
+  DEMAND_COMPARABILITY_FIELDS,
+  LIMITATION_CODES,
+} from './constants/comparison.js';
+import { PROJECT_ITEMS_PK_ATTRIBUTE } from './storage/keys.js';
 import { PRECOMPUTED, SYNTHETIC_DEMAND } from './constants/labels.js';
 import { ROLES, ROLE_RANK } from './access/roles.js';
 import { PERMISSIONS, PERMISSION_KIND, PERMISSION_MATRIX } from './access/permissions.js';
@@ -74,6 +81,11 @@ describe('Feature: data-contracts, constants parity (TS equals the Python dump)'
   // RENDERED_VEHICLE_TYPES, COMPARABILITY_FIELDS) is enforced by `toEqual` on arrays.
   const structured: ReadonlyArray<readonly [string, unknown]> = [
     ['COMPARABILITY_FIELDS', COMPARABILITY_FIELDS],
+    ['DEMAND_COMPARABILITY_FIELDS', DEMAND_COMPARABILITY_FIELDS],
+    ['LIMITATION_CODES', LIMITATION_CODES],
+    ['COMPARISON_ALGORITHM_VERSION', COMPARISON_ALGORITHM_VERSION],
+    ['DELTA_PERCENT_REASONS', DELTA_PERCENT_REASONS],
+    ['PROJECT_ITEMS_PK_ATTRIBUTE', PROJECT_ITEMS_PK_ATTRIBUTE],
     ['CURRENT_SCHEMA_VERSION', CURRENT_SCHEMA_VERSION],
     ['RENDERED_VEHICLE_TYPES', RENDERED_VEHICLE_TYPES],
     ['ROLES', ROLES],

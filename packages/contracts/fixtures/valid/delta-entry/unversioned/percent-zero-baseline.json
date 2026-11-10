@@ -1,0 +1,12 @@
+{
+  "candidateRunId": "run-candidate0",
+  "metric": "meanStopCount",
+  "unit": "stops",
+  "baseline": 0,
+  "candidate": 3,
+  "delta": 3,
+  "deltaPercent": null,
+  "deltaPercentReason": "ZERO_BASELINE",
+  "betterDirection": "LOWER",
+  "outcome": "REGRESSED"
+}

@@ -10,6 +10,7 @@ No I/O, clock or environment access. Contract families add their RF-nn functions
 they land.
 """
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -17,6 +18,7 @@ from simtj_contracts._generated.constants import (
     BETTER_DIRECTION,
     DELTA_RELATIVE_TOLERANCE,
     ERROR_CODE_TABLE,
+    MAX_DELTA_PERCENT,
     MAX_EMAIL_LOCAL_PART_LENGTH,
     MAX_POLYGON_VERTICES,
     MAX_S3_KEY_LENGTH,
@@ -1043,7 +1045,7 @@ def check_comparison_result(
     baseline_run_id: str,
     comparison_run_ids: Sequence[str],
     mismatch_run_ids: Sequence[str],
-    deltas: Sequence[tuple[str, str, str, float, float, float, float | None, str, str]],
+    deltas: Sequence[tuple[str, str, str, float, float, float, float | None, str, str, str | None]],
     disclosure_run_ids: Sequence[str],
     provenance: Sequence[tuple[str, str]],
     demand_total_run_ids: Sequence[str] | None,
@@ -1055,7 +1057,8 @@ def check_comparison_result(
 
     - ``deltas`` holds one tuple per delta,
       ``(candidateRunId, metric, unit, baseline, candidate, delta, deltaPercent,
-      betterDirection, outcome)`` in order;
+      betterDirection, outcome, deltaPercentReason)`` in order (the reason is ``None`` when
+      absent; CR-04, DC-31);
     - ``mismatch_run_ids`` the ``runId`` of each mismatch in order;
     - ``disclosure_run_ids`` the ``runId`` of each disclosure in order;
     - ``provenance`` one ``(runId, role)`` pair per entry in order;
@@ -1121,6 +1124,7 @@ def check_comparison_result(
         delta_percent,
         better_direction,
         outcome,
+        delta_percent_reason,
     ) in enumerate(deltas):
         tolerance = _delta_tolerance(baseline)
         if abs(delta_value - (candidate - baseline)) > tolerance:
@@ -1128,29 +1132,43 @@ def check_comparison_result(
                 RefinementIssue(path=("deltas", index, "delta"), field_code="INVARIANT_VIOLATED")
             )
 
-        if baseline == 0:
-            if delta_percent is not None:
-                issues.append(
-                    RefinementIssue(
-                        path=("deltas", index, "deltaPercent"), field_code="INVARIANT_VIOLATED"
+        # RF-06 + CR-04 (DC-31): deltaPercent is null iff the baseline is 0 or the percentage
+        # is not representable (non-finite or beyond MAX_DELTA_PERCENT). The reason, when
+        # present, says which, and only with a null percent.
+        percent_path = ("deltas", index, "deltaPercent")
+        reason_path = ("deltas", index, "deltaPercentReason")
+        if delta_percent is not None:
+            if delta_percent_reason is not None:
+                issues.append(RefinementIssue(path=reason_path, field_code="INVARIANT_VIOLATED"))
+            if baseline == 0:
+                issues.append(RefinementIssue(path=percent_path, field_code="INVARIANT_VIOLATED"))
+            else:
+                expected_percent = (delta_value / baseline) * 100
+                percent_tolerance = tolerance * 100
+                if abs(delta_percent - expected_percent) > percent_tolerance:
+                    issues.append(
+                        RefinementIssue(path=percent_path, field_code="INVARIANT_VIOLATED")
                     )
-                )
-        elif delta_percent is None:
-            issues.append(
-                RefinementIssue(
-                    path=("deltas", index, "deltaPercent"), field_code="INVARIANT_VIOLATED"
-                )
-            )
+        elif baseline == 0:
+            if delta_percent_reason is not None and delta_percent_reason != "ZERO_BASELINE":
+                issues.append(RefinementIssue(path=reason_path, field_code="INVARIANT_VIOLATED"))
         else:
-            expected_percent = (delta_value / baseline) * 100
-            percent_tolerance = tolerance * 100
-            if abs(delta_percent - expected_percent) > percent_tolerance:
+            try:
+                expected_percent = (delta_value / baseline) * 100
+            except OverflowError:
+                expected_percent = math.inf
+            representable = math.isfinite(expected_percent) and (
+                abs(expected_percent) <= MAX_DELTA_PERCENT
+            )
+            if delta_percent_reason != "OUT_OF_RANGE":
                 issues.append(
                     RefinementIssue(
-                        path=("deltas", index, "deltaPercent"), field_code="INVARIANT_VIOLATED"
+                        path=percent_path if delta_percent_reason is None else reason_path,
+                        field_code="INVARIANT_VIOLATED",
                     )
                 )
-
+            elif representable:
+                issues.append(RefinementIssue(path=percent_path, field_code="INVARIANT_VIOLATED"))
         # RF-06: unit equals METRIC_UNITS[metric].
         if unit != METRIC_UNITS.get(metric):
             issues.append(
@@ -1511,4 +1529,21 @@ def check_project_deletion_record(
         issues.extend(
             check_retryable(failure_code, failure_retryable, path=("failure", "retryable"))
         )
+    return issues
+
+
+# --- EdgeMetrics (3d-playback A-01, DC-31) ---------------------------------
+def check_edge_metrics(edge_ids: Sequence[str]) -> list[RefinementIssue]:
+    """Unique ``items[].edgeId`` for ``EdgeMetrics``.
+
+    The Python twin of the TS ``EdgeMetricsSchema`` ``.superRefine``: a repeated ``edgeId``
+    is a ``DUPLICATE`` at ``/items/{k}/edgeId`` of the second occurrence.
+    """
+    issues: list[RefinementIssue] = []
+    seen: set[str] = set()
+    for index, edge_id in enumerate(edge_ids):
+        if edge_id in seen:
+            issues.append(RefinementIssue(path=("items", index, "edgeId"), field_code="DUPLICATE"))
+        else:
+            seen.add(edge_id)
     return issues

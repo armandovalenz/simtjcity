@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "edgeId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "meanSpeedMps": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number",
+            "x-simtj-bound": "MAX_SPEED_MPS"
+          },
+          "meanWaitingTimeSeconds": {
+            "maximum": 1000000000000,
+            "minimum": 0,
+            "type": "number",
+            "x-simtj-bound": "MAX_METRIC_VALUE"
+          },
+          "occupancyPercent": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number",
+            "x-simtj-bound": "MAX_OCCUPANCY_PERCENT"
+          }
+        },
+        "required": [
+          "edgeId",
+          "meanSpeedMps",
+          "meanWaitingTimeSeconds",
+          "occupancyPercent"
+        ],
+        "type": "object"
+      },
+      "maxItems": 50000,
+      "type": "array",
+      "x-simtj-bound": "MAX_INDEX_EDGES"
+    },
+    "networkRevisionId": {
+      "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "schemaVersion": {
+      "maxLength": 32,
+      "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+      "type": "string",
+      "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "networkRevisionId",
+    "items"
+  ],
+  "type": "object"
+}

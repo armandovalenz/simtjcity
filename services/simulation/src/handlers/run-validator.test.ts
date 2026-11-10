@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeLifeWorld, transitionDeps, type LifeWorld } from '../../test/lifecycle-world.js';
-import { ENGINE_BLOCKER, loadRealPatchValidator } from '../../test/support/scenario-engine.js';
+import { loadRealPatchValidator } from '../../test/support/scenario-engine.js';
 import { patchSetBytes, seedZonaRun, type ZonaRun } from '../../test/support/zona-world.js';
 import type {
   PatchValidationIssue,
@@ -195,34 +195,31 @@ describe('rejectionFor', () => {
   });
 });
 
-// The real Patch_Set_Validator over the Zona Río fixture (9.7). Skipped only while the
-// scenario-engine API is unavailable in this checkout; the skip reason is ENGINE_BLOCKER.
+// The real Patch_Set_Validator over the Zona Río fixture (9.7). Never skipped: if the
+// scenario-engine cannot be loaded the import throws and the suite fails.
 const realValidator = await loadRealPatchValidator();
-describe.skipIf(realValidator === undefined)(
-  `run-validator (real scenario-engine over fixtures/zona-rio)${realValidator === undefined ? ` [blocked: ${ENGINE_BLOCKER}]` : ''}`,
-  () => {
-    const real = (): PatchValidator => realValidator as PatchValidator;
+describe('run-validator (real scenario-engine over fixtures/zona-rio)', () => {
+  const real = (): PatchValidator => realValidator;
 
-    it('ends a run whose operation names an absent edge in FAILED / VALIDATION_FAILED / UNKNOWN_REFERENCE (9.4, 9.7)', async () => {
-      const w = makeLifeWorld();
-      const z: ZonaRun = await seedZonaRun(w, patchSetBytes('bad-unknown-edge.json'));
-      const out = await runValidator(depsOf(w, real()), z.state);
-      // The Choice reads a non-QUEUED status, so no ECS task starts.
-      expect(out).toEqual({ validation: { status: 'FAILED' } });
-      const run = await storedRun(w, z.run.runId);
-      expect(run.status).toBe('FAILED');
-      expect(run.failure).toMatchObject({
-        category: 'VALIDATION_FAILED',
-        code: 'UNKNOWN_REFERENCE',
-      });
-      expect(run.failure?.message).toContain('edge-absent-from-zona-rio');
+  it('ends a run whose operation names an absent edge in FAILED / VALIDATION_FAILED / UNKNOWN_REFERENCE (9.4, 9.7)', async () => {
+    const w = makeLifeWorld();
+    const z: ZonaRun = await seedZonaRun(w, patchSetBytes('bad-unknown-edge.json'));
+    const out = await runValidator(depsOf(w, real()), z.state);
+    // The Choice reads a non-QUEUED status, so no ECS task starts.
+    expect(out).toEqual({ validation: { status: 'FAILED' } });
+    const run = await storedRun(w, z.run.runId);
+    expect(run.status).toBe('FAILED');
+    expect(run.failure).toMatchObject({
+      category: 'VALIDATION_FAILED',
+      code: 'UNKNOWN_REFERENCE',
     });
+    expect(run.failure?.message).toContain('edge-absent-from-zona-rio');
+  });
 
-    it('queues the Zona Río baseline (empty patch set)', async () => {
-      const w = makeLifeWorld();
-      const z = await seedZonaRun(w, EMPTY_PATCH);
-      const out = await runValidator(depsOf(w, real()), z.state);
-      expect(out).toEqual({ validation: { status: 'QUEUED' } });
-    });
-  },
-);
+  it('queues the Zona Río baseline (empty patch set)', async () => {
+    const w = makeLifeWorld();
+    const z = await seedZonaRun(w, EMPTY_PATCH);
+    const out = await runValidator(depsOf(w, real()), z.state);
+    expect(out).toEqual({ validation: { status: 'QUEUED' } });
+  });
+});

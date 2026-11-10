@@ -452,7 +452,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - A version mismatch exits `4` before any simulation (2.8); an absent `transitRoutes` member gives transit flows from upserts only (3.23); a base route made unroutable by a direction operation exits `3` naming the `routeId` with no `opId`, and an upserted one names its `opId` (3.9); an unroutable fraction above the limit exits `3` with the three counts (3.13); the demand objects are byte-identical in the blob store after a run (3.10).
     - _Requirements: 2.8, 3.9, 3.10, 3.13, 3.23_
 
-- [ ] 19. Engine, ordered upload and Local_Runner_Mode
+- [x] 19. Engine, ordered upload and Local_Runner_Mode
   - [x] 19.1 Implement `engine.py`
     - `SumoEngine`: `traci.start` with `sumo -c run.sumocfg` on an OS-chosen port, batches of 10 simulated seconds until `end`, `ProgressThrottle` and the telemetry throttle between batches with WGS84 positions, deadline checks (exit `5`), and the `SIGTERM` flag (close TraCI, kill the SUMO process group, exit `143` with no manifest). `FakeEngine`: the same protocol, generated `tripinfo`, `summary`, `stats` and `fcd` files, `sumoVersion` `<pin>-fake`, refused unless `SIMTJ_ALLOW_FAKE_ENGINE=1`.
     - _Requirements: 4.2, 4.8, 6.8, 6.10, 10.1, 16.4_
@@ -497,12 +497,12 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - pytest for `check_sumo_pin.py` with a matching and a mismatching `uv.lock` fragment. Then `docker buildx build --platform linux/arm64 --build-arg SUMO_VERSION=<uv.lock pin> -t simtj-sumo-runner:local -f containers/sumo-runner/Dockerfile --load .` and `containers/sumo-runner/scripts/test-image.sh simtj-sumo-runner:local`, recording the image size and build time in the PR. The CI job is SR-09.
     - _Requirements: 2.7, 2.8_
 
-- [ ] 22. Measurements
-  - [ ] 22.1 Write `services/simulation/MEASUREMENTS.md`
+- [x] 22. Measurements
+  - [x] 22.1 Write `services/simulation/MEASUREMENTS.md`
     - Measured numbers only, each with date, Pinned_Sumo_Version, machine or task size and command: the Zona Río local baseline wall time, stage timings, chunk count and bytes from 19.7, the Property 2 and `sumo` job runtimes, and the image size. The dev-environment `wallClockSeconds`, `estimatedCostUsd` and task size of 17.5 stay as a row marked "not run: needs a human-approved dev deploy (IR-012)" until that run happens; it is never filled with an estimate. `DEFAULT_TRAJECTORY_SAMPLE_SECONDS` and `DEFAULT_RUN_DURATION_SECONDS` are listed as hypotheses (A-04).
     - _Requirements: 17.3, 17.5_
 
-- [ ] 23. Gate G3 checkpoint
+- [x] 23. Gate G3 checkpoint
   - On a clean clone, run `pnpm install --frozen-lockfile`, `uv sync --locked`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `uv run pytest`, `uv run ruff check .`, the DynamoDB Local suites (`pnpm --filter @simtj/simulation test:ddb`, `uv run pytest containers/sumo-runner -m ddb`), the `sumo` suite, the G3 local test of 19.7 and the image test of 21.2. Confirm in the PR that the real SUMO run of the Zona Río baseline reached `SUCCEEDED` with a validated result manifest in Local_Runner_Mode, and that the bad patch set reached `FAILED` with `VALIDATION_FAILED` and `UNKNOWN_REFERENCE`. List every IR-012 row, contract gap (X-01) and `map-editor-agent` request (X-08, X-14) still open, and report what actually ran. Ensure all pass, and ask the user if questions arise.
 
 ## Notes

@@ -32,7 +32,7 @@ import {
   taskStop,
   transitionDeps,
 } from '../lifecycle-world.js';
-import { ENGINE_BLOCKER, loadRealPatchValidator } from '../support/scenario-engine.js';
+import { loadRealPatchValidator } from '../support/scenario-engine.js';
 import { patchSetBytes, seedZonaRun } from '../support/zona-world.js';
 
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -231,7 +231,6 @@ describe('G3: Local_Runner_Mode with real SUMO, verified by the TypeScript final
 
   it('the bad patch set (an edge absent from the network revision) ends FAILED / VALIDATION_FAILED / UNKNOWN_REFERENCE, and no task would start (9.7)', async () => {
     const validator = await loadRealPatchValidator();
-    if (validator === undefined) throw new Error(`blocked: ${ENGINE_BLOCKER}`);
     const w = makeLifeWorld();
     const z = await seedZonaRun(w, patchSetBytes('bad-unknown-edge.json'));
     const out = await runValidator(

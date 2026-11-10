@@ -49,179 +49,179 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 
 ## Tasks
 
-- [ ] 1. `services/comparison` skeleton, purity lint, ports and in-memory fakes
-  - [ ] 1.1 Configure `@simtj/comparison-service` and the contract prerequisite test
+- [-] 1. `services/comparison` skeleton, purity lint, ports and in-memory fakes
+  - [-] 1.1 Configure `@simtj/comparison-service` and the contract prerequisite test
     - `services/comparison/package.json` (private, `@simtj/comparison-service`): dependencies `@simtj/contracts` (`workspace:*`), `@aws-sdk/client-s3`, `@aws-sdk/client-dynamodb`, `@aws-sdk/lib-dynamodb` (`catalog:`); dev dependencies `vitest`, `fast-check` (`catalog:`); scripts `build`, `test: vitest run`, `test:integration: vitest run --config vitest.integration.config.ts`, `typecheck`, `lint`. `tsconfig.json` extends `tsconfig.base.json` (strict). `vitest.config.ts` with the root `vitest.setup.ts` in `setupFiles`, `environment: node`, `watch: false`, excluding `*.integration.test.ts`.
     - Create the directories of design "Package layout" with an empty `README.md` naming `comparison-agent`.
     - `src/contract-prerequisites.test.ts` imports every name the service needs from `@simtj/contracts` (`ComparisonResult` with `comparisonKind`, `disclosures`, `limitations`, `provenance`, `demandTotals`, delta `betterDirection`/`outcome`; `CreateComparisonRequest`, `ComparisonSummary`, `ComparisonListResponse`, `BETTER_DIRECTION`, `COMPARISON_ALGORITHM_VERSION`, `COMPARISON_KINDS`, `DEMAND_COMPARABILITY_FIELDS`, `DISCLOSURE_CODES`, `LIMITATION_CODES`, `MAX_COMPARISON_RUNS`, `MAX_COMPARISON_LIST_PAGE`, `MAX_LINEAGE_DEPTH`, `MAX_REQUEST_BODY_BYTES`, the four new `FIELD_ERROR_CODES`, `ResultManifest.routability`, `DemandPointer`, `DemandRevisionManifest`, `ScenarioVersion`, `RunMetrics`, `METRIC_UNITS`, `D02_METRICS`, `COMPARABILITY_FIELDS`, `ERROR_CODE_TABLE`, `PERMISSION_MATRIX`, `authorize`, `AUTHZ_REASON_ERROR_CODE`, `canonicalJson`, `sha256Hex`, `ID_PATTERNS`, `comparisonResultKey`, `demandManifestKey`, `projectItemsPartitionValue`, `PROJECT_ITEMS_PK_ATTRIBUTE`) and fails naming each missing one with its gap ID (CR-01 to CR-13, G-01, G-08). It must pass before task 2 starts.
     - Verify: `pnpm install --frozen-lockfile` and `pnpm --filter @simtj/comparison-service test` exit 0.
     - _Requirements: 1.1, 5.5, 6.1, 16.10; design CR-01 to CR-13, R-03_
 
-  - [ ] 1.2 Add the purity lint and its fixture test
+  - [x] 1.2 Add the purity lint and its fixture test
     - `services/comparison/eslint.config.js`: root config plus, for `src/{engine,identity,access,eligibility,listing,request}/**` except tests, `no-restricted-imports` for `../app/**`, `../adapters/**`, `@aws-sdk/*`, `node:fs`, `fs`, and `no-restricted-syntax` for `NewExpression[callee.name='Date']` and `MemberExpression[object.name='Date']`. Ignore `eslint-fixtures/` in the normal lint run.
     - `eslint-fixtures/imports-sdk.ts`, `uses-date.ts` and `imports-app.ts`; `src/purity-lint.test.ts` runs the ESLint Node API with the package config on each and asserts the rule IDs; one clean fixture asserts zero messages.
     - _Requirements: 5.9, 16.15; design "Module dependencies"_
 
-  - [ ] 1.3 Define `app/ports.ts`
+  - [x] 1.3 Define `app/ports.ts`
     - `MetaStore` (`get` with `consistent`, `putPointerIfProjectActive` returning `'written' | 'exists' | 'projectGone' | 'existsAndProjectGone'`, `queryGsi1`), `BlobStore` (`get` returning `null` on missing, `putIfAbsent` returning `'written' | 'exists'`, `deleteWritten`), `Clock` (fixed-width `nowIso`), `IdSource`, `Logger`, and `StoreUnavailableError`. No scan, update or delete method on `MetaStore`.
     - _Requirements: 6.3, 6.4, 6.7, 6.8_
 
-  - [ ] 1.4 Build the labeled in-memory fakes and the arbitraries
+  - [x] 1.4 Build the labeled in-memory fakes and the arbitraries
     - `src/testing/in-memory-meta.ts`: a labeled fake of both tables with conditional `Put`, the pointer transaction with the project `ConditionCheck` (`attribute_exists(PK)` and not `deleting = true`) evaluated in item order `[pointer, project]`, GSI1 ordering on `GSI1SK`, `Limit`/`LastEvaluatedKey`, a `setDeleting(projectId)` hook, a call log, a byte-stable `snapshot()` and fault injection (`StoreUnavailableError` per call).
     - `src/testing/in-memory-blob.ts`: a labeled fake with `If-None-Match` semantics, injectable `412` and `409` outcomes (both mapped to `'exists'`), a call log of `get` keys, `snapshot()` and fault injection.
     - `src/testing/arbitraries.ts`: Run_Snapshot generators built on `@simtj/contracts/testing` that draw each Comparability_Fields member, `interventionsChecksum`, `scenarioId`, `scenarioVersionId` and `routability` independently equal to the baseline or different, metric values from 0 to `MAX_METRIC_VALUE` with forced zeros at a 10% rate; Demand_Snapshot, Input_Set and byte-level defect injection generators.
     - Example tests for each fake: conditional put twice gives `'exists'`, a deleting project gives `'projectGone'`, injected 409 gives `'exists'`, injected fault throws `StoreUnavailableError`.
     - _Requirements: 6.12, 15.1, 15.2; design "Testing Strategy" layers_
 
-- [ ] 2. Envelopes, caller, access, request validation and run item checks
-  - [ ] 2.1 Implement `http/envelope.ts`
+- [x] 2. Envelopes, caller, access, request validation and run item checks
+  - [x] 2.1 Implement `http/envelope.ts`
     - `toErrorEnvelope(code, message, correlationId, fieldErrors?)` with status and `retryable` from `ERROR_CODE_TABLE` and a fixed message table (`"Not found."` for every 404), and `httpResponse(status, body, correlationId)` setting the `X-Correlation-Id` header. No exception message, stack, S3 key, table name, ARN or AWS request ID reaches a body.
     - _Requirements: 1.10, 12.1, 12.3_
 
-  - [ ] 2.2 Implement the pure caller and correlation functions in `http/pipeline.ts`
+  - [x] 2.2 Implement the pure caller and correlation functions in `http/pipeline.ts`
     - `resolveCorrelationId(header, ids)` (contract UUID format or a fresh ID from `IdSource`), `parseGroups(claim)` (array or the API Gateway `"[a b]"` string form), `parseCaller(claims)` (`sub` UUID or `UNAUTHENTICATED`; `role` through `resolveRole`, `null` kept for step 2). Nothing reads headers, query or body for identity or role.
     - _Requirements: 1.9, 12.2, 15.3_
 
-  - [ ] 2.3 Write property test for error envelopes
+  - [x] 2.3 Write property test for error envelopes
     - **Property 24: Error envelopes follow the table and leak nothing**
     - **Validates: Requirements 1.10, 12.1**
 
-  - [ ] 2.4 Write property test for correlation IDs
+  - [x] 2.4 Write property test for correlation IDs
     - **Property 25: The correlation ID is reused only when valid**
     - **Validates: Requirements 12.2**
 
-  - [ ] 2.5 Implement `http/endpoints.ts` and `access/decide-access.ts`
+  - [x] 2.5 Implement `http/endpoints.ts` and `access/decide-access.ts`
     - `COMPARISON_ENDPOINT_PERMISSIONS` as in design, the single exported map that the access tests import. `decideAccess` returns `FORBIDDEN` for a null role, `NOT_FOUND` when the target does not exist, and otherwise delegates to `authorize` with `isRunCreator: false`, mapping `reason` through `AUTHZ_REASON_ERROR_CODE`, so a non-member always gets `NOT_FOUND`.
     - Example tests: 3D Player member on `POST /comparisons` gets `FORBIDDEN`; non-member Scenario Runner gets `NOT_FOUND`; Admin non-member is allowed.
     - _Requirements: 1.6, 1.11, 1.12, 6.13, 13.3, 13.4, 15.3, 15.4_
 
-  - [ ] 2.6 Implement `request/validate-create.ts`
+  - [x] 2.6 Implement `request/validate-create.ts`
     - `validateCreateRequest(body)`: strict `parseContract('CreateComparisonRequest')` (undeclared keys at their path, `/comparisonRunIds` count bounds), then `DUPLICATE` at `/comparisonRunIds/<k>` for each repeat or baseline entry in request order, then `kind = comparisonKind ?? 'STREET_CHANGE'` and `sortedCandidateIds` in UTF-16 code unit order after validation succeeds.
     - _Requirements: 1.2, 1.3, 1.4, 16.22_
 
-  - [ ] 2.7 Write property test for invalid create bodies
+  - [x] 2.7 Write property test for invalid create bodies
     - **Property 15: Invalid create bodies fail at the right path**
     - **Validates: Requirements 1.2, 1.3, 1.4**
 
-  - [ ] 2.8 Implement `eligibility/run-items.ts`
+  - [x] 2.8 Implement `eligibility/run-items.ts`
     - `checkRunItems` with the three ordered rules of design "Run eligibility": missing or non-visible run → `NOT_FOUND` with no field error; another visible project → `RUN_PROJECT_MISMATCH` at each request path; non-`SUCCEEDED` → `RUN_NOT_SUCCEEDED` with `"Run status is <status>."`. Candidates are returned in sorted order.
     - _Requirements: 1.7, 1.8, 2.1_
 
-  - [ ] 2.9 Write property test for run item checks
+  - [x] 2.9 Write property test for run item checks
     - **Property 16: Run item checks hide foreign runs and name visible problems**
     - **Validates: Requirements 1.7, 1.8, 2.1**
 
-- [ ] 3. Artifact and demand manifest verification
-  - [ ] 3.1 Implement `eligibility/run-artifacts.ts`
+- [x] 3. Artifact and demand manifest verification
+  - [x] 3.1 Implement `eligibility/run-artifacts.ts`
     - `verifyRunArtifacts` over bytes, checks in the `RunArtifactCheckName` order (`MANIFEST_MISSING`, `MANIFEST_CHECKSUM` when `resultManifestChecksum` is set (SC-5), `MANIFEST_CONTRACT`, `MANIFEST_RUN_FIELDS`, `METRICS_KEY`, `METRICS_MISSING`, `METRICS_CHECKSUM`, `METRICS_CONTRACT`, `METRICS_RUN_ID`), stopping at the first failure. Metric values leave only through `VerifiedRun.metrics`.
     - _Requirements: 2.2, 2.3, 2.4, 2.5, 2.6, 2.7_
 
-  - [ ] 3.2 Write property test for run artifact verification
+  - [x] 3.2 Write property test for run artifact verification
     - **Property 17: Artifact verification reports the first failed check**
     - **Validates: Requirements 2.2, 2.3, 2.4, 2.5, 2.6**
 
-  - [ ] 3.3 Implement `eligibility/demand-manifest.ts`
+  - [x] 3.3 Implement `eligibility/demand-manifest.ts`
     - `verifyDemandManifest` with checks in `DemandCheckName` order: pointer exists and is `READY` with `manifestS3Key` equal to `demandManifestKey(...)`, bytes exist and hash to `DemandPointer.manifestChecksum`, `parseContract('DemandRevisionManifest')` passes, manifest `demandRevisionId` and `networkRevisionId` equal the run values.
     - _Requirements: 16.11, 16.12_
 
-  - [ ] 3.4 Write property test for demand manifest verification
+  - [x] 3.4 Write property test for demand manifest verification
     - **Property 18: Demand manifest verification reports the first failed check**
     - **Validates: Requirements 16.11, 16.12**
 
-- [ ] 4. Input_Set and comparison ID
-  - [ ] 4.1 Implement `identity/comparison-id.ts`
+- [x] 4. Input_Set and comparison ID
+  - [x] 4.1 Implement `identity/comparison-id.ts`
     - `buildInputSet` (sorted candidates, defaulted kind, `COMPARISON_ALGORITHM_VERSION`, no `requireComparable`) and `deriveComparisonId` = `cmp-` + first 26 characters of `sha256Hex(utf8(canonicalJson(s)))`, using the shared helpers only.
     - _Requirements: 6.1, 16.10_
 
-  - [ ] 4.2 Write property test for comparison IDs
+  - [x] 4.2 Write property test for comparison IDs
     - **Property 14: comparisonId depends only on the Input_Set**
     - **Validates: Requirements 6.1**
 
-- [ ] 5. Comparison_Engine and Kind_Classifier
-  - [ ] 5.1 Implement `engine/deltas.ts`
+- [x] 5. Comparison_Engine and Kind_Classifier
+  - [x] 5.1 Implement `engine/deltas.ts`
     - `computeDeltaEntry`: `delta = normalizeZero(candidate − baseline)`, `deltaPercent = baseline === 0 ? null : normalizeZero((delta / baseline) * 100)` in the RF-06 operation order, `unit` from `METRIC_UNITS`, `betterDirection` from `BETTER_DIRECTION`, values unrounded. `outcomeOf` by exact sign: `UNCHANGED` for 0, `IMPROVED` when the sign matches the direction, `REGRESSED` otherwise, no tolerance band (A-08).
     - Example tests: baseline 0 for each metric gives `null`; equal values give `UNCHANGED` with `delta` `0`, not `-0`, in the canonical JSON.
     - _Requirements: 5.2, 5.3, 5.4, 5.5, 5.6, 5.7_
 
-  - [ ] 5.2 Implement `engine/classify-kind.ts`
+  - [x] 5.2 Implement `engine/classify-kind.ts`
     - `differingFields` over `DEMAND_COMPARABILITY_FIELDS` (`sumoVersion` from the manifest, `interventionsChecksum` from the version, the rest from the `Run`) and `classifyComparisonKind` with the three rows of design "Kind_Classifier".
     - _Requirements: 16.1, 16.2, 16.3_
 
-  - [ ] 5.3 Write property test for the Kind_Classifier
+  - [x] 5.3 Write property test for the Kind_Classifier
     - **Property 8: The Kind_Classifier follows the D-14 rule**
     - **Validates: Requirements 16.4, 16.1, 16.2, 16.3**
 
-  - [ ] 5.4 Implement `engine/disclosures.ts`
+  - [x] 5.4 Implement `engine/disclosures.ts`
     - `buildDisclosures`: per sorted candidate, `SAME_SCENARIO_VERSION` then `UNROUTABLE_TRIPS_DIFFER` with both runs' `Trips` from `routability`. `buildLimitations`: one `SINGLE_SEED` with the seed when every compared run shares it.
     - _Requirements: 4.1, 4.2, 4.3, 8.2_
 
-  - [ ] 5.5 Implement `engine/provenance.ts`
+  - [x] 5.5 Implement `engine/provenance.ts`
     - `buildProvenance` (baseline `BASELINE` first, then sorted candidates `CANDIDATE`, every field of design "Disclosures, limitations, provenance") and `buildDemandTotals` (same run order, `odTotalsByVehicleClass` copied unchanged, manifest key and checksum from the Demand_Snapshot).
     - _Requirements: 7.1, 7.2, 16.13_
 
-  - [ ] 5.6 Implement `engine/compare-runs.ts`
+  - [x] 5.6 Implement `engine/compare-runs.ts`
     - `compareRuns(baseline, candidates, options)` with the eight steps of design "Comparison_Engine": sort candidates by `runId`, field values, `STREET_CHANGE` mismatches in `COMPARABILITY_FIELDS` order and `comparable = mismatches.length === 0`, `DEMAND` classification with `INCOMPARABLE_RUNS` before `DEMAND_REVISION_NOT_DIFFERENT` (SC-6), deltas only when comparable in candidate then `D02_METRICS` order, disclosures, limitations, provenance, demand totals only for `DEMAND`, `comparisonKind` = requested kind. No mutation of inputs.
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 5.1, 16.5, 16.6, 16.7, 16.8, 16.10_
 
-  - [ ] 5.7 Write property test for the comparability gate
+  - [x] 5.7 Write property test for the comparability gate
     - **Property 1: The comparability gate is exact**
     - **Validates: Requirements 3.7, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 16.5**
 
-  - [ ] 5.8 Write property test for incomparable inputs
+  - [x] 5.8 Write property test for incomparable inputs
     - **Property 2: Incomparable inputs produce no deltas**
     - **Validates: Requirements 3.8, 3.5**
 
-  - [ ] 5.9 Write property test for delta antisymmetry
+  - [x] 5.9 Write property test for delta antisymmetry
     - **Property 3: Swapping baseline and candidate negates every delta**
     - **Validates: Requirements 5.8**
 
-  - [ ] 5.10 Write property test for engine determinism
+  - [x] 5.10 Write property test for engine determinism
     - **Property 4: The engine is deterministic and ignores candidate order**
     - **Validates: Requirements 5.9**
 
-  - [ ] 5.11 Write property test for demand determinism
+  - [x] 5.11 Write property test for demand determinism
     - **Property 9: Demand comparisons are deterministic and ignore candidate order**
     - **Validates: Requirements 16.15, 16.14**
 
-  - [ ] 5.12 Write property test for delta entries
+  - [x] 5.12 Write property test for delta entries
     - **Property 10: Delta entries follow the formula and the outcome rule**
     - **Validates: Requirements 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 2.7**
 
-  - [ ] 5.13 Write property test for disclosures and limitations
+  - [x] 5.13 Write property test for disclosures and limitations
     - **Property 11: Disclosures and limitations are exact and change nothing else**
     - **Validates: Requirements 4.1, 4.2, 4.3, 8.2**
 
-  - [ ] 5.14 Write property test for provenance
+  - [x] 5.14 Write property test for provenance
     - **Property 12: Provenance covers every run in order**
     - **Validates: Requirements 7.1, 7.2, 8.1, 16.13**
 
-  - [ ] 5.15 Write the algorithm snapshot and engine example tests
+  - [x] 5.15 Write the algorithm snapshot and engine example tests
     - `src/engine/algorithm.snapshot.json` with `COMPARISON_ALGORITHM_VERSION`, `BETTER_DIRECTION`, `DISCLOSURE_CODES`, `LIMITATION_CODES` and `compareRuns` output on 3 fixed inputs; `algorithm-drift.test.ts` fails when any of them changes while the version is unchanged (R-05).
     - Examples: `demandRevisionId` differs under `STREET_CHANGE` → mismatch; same input under `DEMAND` → deltas; `interventionsChecksum` differs under `DEMAND` → `INCOMPARABLE_RUNS` rejection.
     - _Requirements: 3.4, 16.5, 16.6, 16.7; design R-05_
 
-- [ ] 6. List sort key, page tokens and the request log
-  - [ ] 6.1 Implement `listing/sort-key.ts`
+- [x] 6. List sort key, page tokens and the request log
+  - [x] 6.1 Implement `listing/sort-key.ts`
     - `tieKey` (hex nibble complement `c → 15 − c` over the `comparisonId` hex part) and `pointerSortKey(createdAt, comparisonId)` = `${createdAt}#${tieKey(id)}`, so a descending query gives `createdAt` descending and `comparisonId` ascending.
     - _Requirements: 13.1_
 
-  - [ ] 6.2 Implement `listing/page-token.ts`
+  - [x] 6.2 Implement `listing/page-token.ts`
     - `encodePageToken` = unsigned `base64url(canonicalJson({ v: 1, projectId, lastKey }))` (SC-8); `decodePageToken(token, projectId)` returns the key, or `INVALID` when decoding fails, `projectId` differs or `lastKey.GSI1PK` names another partition. Tokens are at most 2,048 characters.
     - _Requirements: 13.2, 13.5_
 
-  - [ ] 6.3 Write property test for page tokens
+  - [x] 6.3 Write property test for page tokens
     - **Property 23: Page tokens round-trip and reject everything else**
     - **Validates: Requirements 13.5**
 
-  - [ ] 6.4 Implement `app/log.ts`
+  - [x] 6.4 Implement `app/log.ts`
     - `RequestLog`, `ComparisonFailureCategory`, `hashSubject(sub)` = `'sha256:'` + 16 hex characters, and `buildRequestLog` as an allowlist that drops every key outside `RequestLog`.
     - _Requirements: 2.6, 12.3, 12.4, 12.5, 16.12_
 
-  - [ ] 6.5 Write property test for log lines
+  - [x] 6.5 Write property test for log lines
     - **Property 26: Log lines carry only allowlisted fields**
     - **Validates: Requirements 12.5**
 
-- [ ] 7. Checkpoint: pure core
+- [-] 7. Checkpoint: pure core
   - Run `pnpm --filter @simtj/comparison-service test`, `typecheck` and `lint`, and confirm the purity lint fixtures fail as asserted. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 8. App orchestration

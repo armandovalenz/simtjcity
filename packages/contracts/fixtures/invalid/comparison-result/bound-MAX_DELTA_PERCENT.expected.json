@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/deltas/0/deltaPercent"
+  ],
+  "fieldCodes": {
+    "/deltas/0/deltaPercent": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

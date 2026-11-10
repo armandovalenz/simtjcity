@@ -52,6 +52,8 @@ export const ID_SCHEMAS: Readonly<Record<IdPrefix, z.ZodString>> = Object.freeze
   >,
 );
 
+/** A `run-` run ID (A-16, X-07): a string matching `ID_PATTERNS.run`. A plain string type, not a brand. */
+export type RunId = string;
 /** `candidateId`: no prefix, scoped to its proposal (DC-12). */
 export const CANDIDATE_ID_PATTERN = new RegExp(`^${ID_SUFFIX}$`);
 export const CandidateIdSchema = contractString().regex(CANDIDATE_ID_PATTERN);

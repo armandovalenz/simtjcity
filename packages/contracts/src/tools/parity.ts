@@ -143,6 +143,11 @@ import {
   pageQueryArbitrary,
   projectPageArbitrary,
   allowlistUserPageArbitrary,
+  createComparisonRequestArbitrary,
+  comparisonSummaryArbitrary,
+  comparisonListResponseArbitrary,
+  edgeMetricItemArbitrary,
+  edgeMetricsArbitrary,
   zoneSetQueryArbitrary,
   conversionSettingsArbitrary,
   idMappingArbitrary,
@@ -681,6 +686,12 @@ const CORPUS_ARBITRARIES: Readonly<Partial<Record<ContractName, fc.Arbitrary<unk
   UnroutableTrips: unroutableTripsArbitrary,
   RunnerFailureReport: runnerFailureReportArbitrary,
   RunResultsView: runResultsViewArbitrary,
+  // scenario-comparison CR-03/CR-06 and 3d-playback A-01 (DC-31), appended last.
+  CreateComparisonRequest: createComparisonRequestArbitrary,
+  ComparisonSummary: comparisonSummaryArbitrary,
+  ComparisonListResponse: comparisonListResponseArbitrary,
+  EdgeMetricItem: edgeMetricItemArbitrary,
+  EdgeMetrics: edgeMetricsArbitrary,
 };
 
 /** The registered Contract names that have a corpus arbitrary, in registration order. */

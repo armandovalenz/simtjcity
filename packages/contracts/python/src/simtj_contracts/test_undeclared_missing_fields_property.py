@@ -141,10 +141,21 @@ def _injection_case(draw: st.DrawFn) -> tuple[str, Any, str]:
     return base.contract, base.document, f"{node_pointer}/{_escape(key)}"
 
 
+def _has_a_key(base: Any) -> bool:
+    nodes: list[tuple[Any, str]] = []
+    _collect_object_nodes(base.document, "", nodes)
+    return any(node for node, _ in nodes)
+
+
+CORPUS_WITH_A_KEY = [base for base in CORPUS if _has_a_key(base)]
+
+
 @st.composite
 def _deletion_case(draw: st.DrawFn) -> tuple[str, Any, str]:
     """A base document and the pointer of one existing key removed from one of its nodes."""
-    base = draw(st.sampled_from(CORPUS))
+    # A corpus document whose objects are all empty (a `PageQuery` of `{}`) has no key to
+    # delete, so it is not a base for this case; skipping it keeps the draw total.
+    base = draw(st.sampled_from(CORPUS_WITH_A_KEY))
     nodes: list[tuple[Any, str]] = []
     _collect_object_nodes(base.document, "", nodes)
     non_empty = [(node, ptr) for node, ptr in nodes if node]

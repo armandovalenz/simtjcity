@@ -444,6 +444,13 @@ export function comparisonResultKey(args: ComparisonArgs): string {
 export const PROJECT_DELETION_PK_PREFIX = 'PROJECTDELETION#' as const;
 export const PROJECT_DELETION_SK = 'META' as const;
 export const PROJECT_ITEMS_PK_PREFIX = 'PROJECTITEMS#' as const;
+/**
+ * The attribute that holds the Project_Items_Partition_Value on every project-owned
+ * item and is the partition key of the ProjectItemsIndex GSI (CR-13, DC-31). The
+ * index itself is defined by `infrastructure-security`; the attribute name is fixed
+ * here so the API, the comparison service and the geospatial jobs write the same one.
+ */
+export const PROJECT_ITEMS_PK_ATTRIBUTE = 'ProjectItemsPK' as const;
 
 export interface ProjectDeletionRecordDynamoKey {
   readonly PK: string;

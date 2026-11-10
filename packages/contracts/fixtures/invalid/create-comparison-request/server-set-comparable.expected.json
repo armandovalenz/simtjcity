@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/comparable"
+  ],
+  "fieldCodes": {
+    "/comparable": "UNDECLARED_PROPERTY"
+  },
+  "criteria": [
+    "1.8"
+  ],
+  "refinements": []
+}

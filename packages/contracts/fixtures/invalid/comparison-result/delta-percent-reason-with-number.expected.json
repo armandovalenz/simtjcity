@@ -1,0 +1,15 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/deltas/0/deltaPercentReason"
+  ],
+  "fieldCodes": {
+    "/deltas/0/deltaPercentReason": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "13.3"
+  ],
+  "refinements": [
+    "RF-06"
+  ]
+}

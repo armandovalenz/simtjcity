@@ -1,0 +1,31 @@
+{
+  "recipeVersion": 1,
+  "contract": "EdgeMetrics",
+  "seed": {
+    "schemaVersion": "1.0.1",
+    "networkRevisionId": "net-001",
+    "items": [
+      {
+        "edgeId": "edge-1",
+        "meanSpeedMps": 8.5,
+        "meanWaitingTimeSeconds": 12.25,
+        "occupancyPercent": 40
+      }
+    ]
+  },
+  "pointer": "/items",
+  "bound": {
+    "constant": "MAX_INDEX_EDGES",
+    "keyword": "maxItems",
+    "value": 50000
+  },
+  "growth": {
+    "rule": "distinct-ids",
+    "params": {
+      "idPointer": "/edgeId",
+      "prefix": "edge-"
+    }
+  },
+  "targetSize": 50001,
+  "sha256": "34ec9c31f22da8e791ebfcbb912cc5236546bb653e8cb3eb589133ce9054402d"
+}

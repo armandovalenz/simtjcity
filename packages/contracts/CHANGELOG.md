@@ -155,3 +155,28 @@ MINOR or MAJOR change to a published version.
 - Constants `DEFAULT_RUN_SEED`, `DEFAULT_RUN_DURATION_SECONDS`,
   `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `TRANSIT_BUS_LENGTH_METERS`, `RUN_STATUS_RANK`;
   Key_Builder `runOutputKey` / `run_output_key`.
+### Comparison, playback and realtime gaps (scenario-comparison CR-03 to CR-07, CR-13; 3d-playback A-01, X-02, A-16, X-07; realtime-mqtt X-17; DC-31)
+Added before 1.0.0 ships, so these are part of the initial release rather than a
+MINOR or MAJOR change to a published version.
+- **EdgeMetrics** — per-edge `meanSpeedMps`, `meanWaitingTimeSeconds` and
+  `occupancyPercent`, keyed by `networkRevisionId`, with unique `edgeId` (3d-playback
+  A-01). The shape only: the SUMO `edgeData` output, the manifest entry and the
+  presigned URL belong to `simulation-lifecycle` (X-02).
+- **ComparisonResult** — `deltas[].deltaPercent` is now bounded by `MAX_DELTA_PERCENT`
+  (1e15) and a delta gains the optional `deltaPercentReason` (`ZERO_BASELINE` or
+  `OUT_OF_RANGE`). A percentage that is not finite or exceeds the bound is `null` with
+  `OUT_OF_RANGE`, never clamped (CR-04).
+- **CreateComparisonRequest** (request), **ComparisonSummary** and
+  **ComparisonListResponse** (views) — the comparison service's body and list page
+  (CR-03, CR-06). The list uses `nextToken`.
+- Constants `COMPARISON_ALGORITHM_VERSION`, `DEMAND_COMPARABILITY_FIELDS`,
+  `LIMITATION_CODES` (`COMPARISON_LIMITATION_CODES` stays as a deprecated alias),
+  `DELTA_PERCENT_REASONS`, `MAX_COMPARISON_LIST_PAGE`, `MAX_LINEAGE_DEPTH`,
+  `MAX_DELTA_PERCENT`, `MAX_OCCUPANCY_PERCENT`, `PROJECT_ITEMS_PK_ATTRIBUTE`.
+- `FIELD_ERROR_CODES` gains `RUN_PROJECT_MISMATCH`, `RUN_NOT_SUCCEEDED`,
+  `DEMAND_REVISION_NOT_DIFFERENT` and `COMPARABILITY_MISMATCH` (23 codes).
+- TypeScript: `RunId` type and `bboxWgs84Arbitrary` in `@simtj/contracts/testing`.
+  Python: the package root now exports `MAX_MQTT_PAYLOAD_BYTES`,
+  `MAX_TELEMETRY_VEHICLES`, `MAX_SUMO_ID_LENGTH`, `SERVICE_REGION_BBOX_WGS84`,
+  `to_wire`, `to_error_envelope`, `ContractIssues`, `canonical_json` and
+  `PROJECT_ITEMS_PK_ATTRIBUTE`.

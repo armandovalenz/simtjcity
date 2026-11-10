@@ -294,6 +294,8 @@ def comparison_result_key(*, project_id: str, comparison_id: str) -> str:
 PROJECT_DELETION_PK_PREFIX = "PROJECTDELETION#"
 PROJECT_DELETION_SK = "META"
 PROJECT_ITEMS_PK_PREFIX = "PROJECTITEMS#"
+# The attribute holding the Project_Items_Partition_Value (CR-13, DC-31).
+PROJECT_ITEMS_PK_ATTRIBUTE = "ProjectItemsPK"
 
 
 def project_deletion_record_key(*, project_id: str) -> dict[str, str]:

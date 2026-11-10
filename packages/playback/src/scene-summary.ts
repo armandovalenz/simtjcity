@@ -1,5 +1,6 @@
 // Scene_Summary model (Requirements 6.6, 10.3, 10.6, 10.9, 14.16). Pure derivation
 // of what the summary panel shows; the panel resolves labels through the catalog.
+import type { EdgeMetricItem } from '@simtj/contracts';
 import type { GroupKey, VehicleGroups } from './grouper.js';
 
 export interface SceneSummaryModel {
@@ -13,11 +14,8 @@ export interface SceneSummaryModel {
     kind: 'edge' | 'junction';
     id: string;
     name: string | null;
-    /**
-     * Per-feature metrics come from the `EdgeMetrics` contract (X-02, A-01), which does
-     * not exist yet; until it does, the metrics are always unavailable.
-     */
-    metrics: 'unavailable';
+    /** The contract's per-edge figures, or `'unavailable'` when there is no data. */
+    metrics: EdgeMetricItem | 'unavailable';
   } | null;
   terrainNote: boolean;
 }

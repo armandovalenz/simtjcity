@@ -5,9 +5,8 @@
 // shapes that exist only here. Every generator stays inside Contract_Constants
 // bounds (at most 50 vehicles and 400 frames per chunk).
 //
-// LOCAL STAND-INS, labelled: there is no shared `bboxWgs84Arbitrary` yet
-// (requested from contracts-agent, see contract-prerequisites.test.ts), so
-// `arbServiceRegionBbox` is a local stand-in for tests that need one.
+// Boxes inside the service region come from the shared `bboxWgs84Arbitrary`
+// in `@simtj/contracts/testing`.
 import fc from 'fast-check';
 import {
   RENDERED_VEHICLE_TYPES,
@@ -407,13 +406,3 @@ export const arbLiveEventSequence: fc.Arbitrary<{ ids: LiveRunIds; steps: LiveSt
     }
     return { ids, steps };
   });
-
-/** LOCAL STAND-IN for the missing shared `bboxWgs84Arbitrary`: a box inside the service region. */
-export const arbServiceRegionBbox: fc.Arbitrary<readonly [number, number, number, number]> = fc
-  .tuple(
-    fc.double({ min: MIN_LON, max: MAX_LON - 0.02, noNaN: true, noDefaultInfinity: true }),
-    fc.double({ min: MIN_LAT, max: MAX_LAT - 0.02, noNaN: true, noDefaultInfinity: true }),
-    fc.double({ min: 0.001, max: 0.02, noNaN: true, noDefaultInfinity: true }),
-    fc.double({ min: 0.001, max: 0.02, noNaN: true, noDefaultInfinity: true }),
-  )
-  .map(([lon, lat, w, h]) => [lon, lat, lon + w, lat + h] as const);

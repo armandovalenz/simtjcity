@@ -2,7 +2,7 @@
 // the three bus inputs Requirement 15 allows. Playback_Core cannot import the web
 // shell, so the feature binding maps `RunStateSnapshot` to `LiveRunState` first.
 import type { RunStatus, TelemetrySample } from '@simtj/contracts';
-import type { RunId } from './decoder.js';
+import type { RunId } from '@simtj/contracts';
 import { isTelemetryFresh, isTerminalStatus } from './view-model.js';
 
 /** Projection of the shell's `RunStateSnapshot`; `null` when no controller runs. */

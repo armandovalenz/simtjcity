@@ -5,11 +5,11 @@ import {
   RENDERED_VEHICLE_TYPES,
   parseContract,
   type ContractIssues,
+  type RunId,
   type TrajectoryChunk,
 } from '@simtj/contracts';
 
-/** A run identifier (`run-…`); the contract validates the format. */
-export type RunId = string;
+export type { RunId };
 
 export interface DecodedTrack {
   readonly vehicleId: string;

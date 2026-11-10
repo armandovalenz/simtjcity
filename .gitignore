@@ -99,6 +99,8 @@ certs/
 !**/fixtures/**/*.net.xml
 !**/fixtures/**/*.net.xml.gz
 !**/fixtures/**/*.rou.xml
+!**/fixtures/**/*.rou.xml.gz
+!**/fixtures/**/trajectories-*.json.gz
 
 # ---------- Logs and scratch ----------
 *.log

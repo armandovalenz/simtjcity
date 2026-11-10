@@ -1,0 +1,120 @@
+// Routes (Requirements 2.4, 3.1, 17.13, 17.15, 18.1, 19.1). Every route goes through `RouteGuard`;
+// the permission of each protected route comes from `ROUTE_PERMISSION_TABLE` and `ADMIN_ROUTE`.
+// The four feature routes (task 16.1) go through RouteGuard and FeatureBoundary.
+import type { Permission } from '@simtj/contracts';
+import type { ReactElement, ReactNode } from 'react';
+import { Navigate, Route, Routes } from 'react-router';
+import type { LabelBarProps } from '../shared/labels/LabelBar';
+import { FeatureRoute } from './features/FeatureRoute';
+import type { FeatureName } from './features/retryable-lazy';
+import { ProjectScope } from './projects/ProjectScope';
+import { UsersPage } from './admin/UsersPage';
+import { CallbackPage } from './auth/CallbackPage';
+import { SignedOutPage } from './auth/SignedOutPage';
+import { SignInPage } from './auth/SignInPage';
+import { RouteGuard } from './guard/RouteGuard';
+import { ADMIN_ROUTE, ROUTE_PERMISSION_TABLE } from './guard/route-permissions';
+import { LayoutShell } from './layout/LayoutShell';
+import { PublicShell } from './layout/PublicShell';
+import type { TitleRouteId } from './layout/RouteFocus';
+import { MembersPage } from './members/MembersPage';
+import { NoRolePage } from './pages/NoRolePage';
+import { NotFoundPage } from './pages/NotFoundPage';
+import { ProjectOverview } from './projects/ProjectOverview';
+import { ProjectPicker } from './projects/ProjectPicker';
+
+export interface AppRoutesProps {
+  readonly fallbackMode: LabelBarProps['fallbackMode'];
+  readonly onSignOut: () => void;
+}
+
+export function AppRoutes({ fallbackMode, onSignOut }: AppRoutesProps): ReactElement {
+  const shell = (routeId: TitleRouteId, children: ReactNode, noRole = false): ReactElement => (
+    <LayoutShell
+      routeId={routeId}
+      fallbackMode={fallbackMode}
+      onSignOut={onSignOut}
+      {...(noRole ? { noRole: true } : {})}
+    >
+      {children}
+    </LayoutShell>
+  );
+
+  const notFound = shell('notFound', <NotFoundPage />);
+  const noRole = shell('noRole', <NoRolePage />, true);
+
+  const guarded = (
+    routeId: TitleRouteId,
+    children: ReactNode,
+    permission?: Permission,
+  ): ReactElement => (
+    <RouteGuard
+      {...(permission === undefined ? {} : { permission })}
+      notFound={notFound}
+      noRole={noRole}
+    >
+      {shell(routeId, children)}
+    </RouteGuard>
+  );
+
+  const publicRoute = (routeId: TitleRouteId, children: ReactNode): ReactElement => (
+    <RouteGuard notFound={notFound} noRole={noRole}>
+      <PublicShell routeId={routeId}>{children}</PublicShell>
+    </RouteGuard>
+  );
+
+  const featureRoute = (
+    routeId: 'editor' | 'playback' | 'live' | 'comparison',
+    feature: FeatureName,
+  ): ReactElement => (
+    <Route
+      path={ROUTE_PERMISSION_TABLE[routeId].path}
+      element={guarded(
+        routeId,
+        <ProjectScope>
+          <FeatureRoute feature={feature} />
+        </ProjectScope>,
+        ROUTE_PERMISSION_TABLE[routeId].permission,
+      )}
+    />
+  );
+
+  return (
+    <Routes>
+      <Route path="/sign-in" element={publicRoute('signIn', <SignInPage />)} />
+      <Route path="/auth/callback" element={publicRoute('callback', <CallbackPage />)} />
+      <Route path="/signed-out" element={publicRoute('signedOut', <SignedOutPage />)} />
+      <Route path="/" element={<Navigate to="/projects" replace />} />
+      <Route path="/projects" element={guarded('projects', <ProjectPicker />)} />
+      <Route
+        path={ROUTE_PERMISSION_TABLE.overview.path}
+        element={guarded(
+          'overview',
+          <ProjectScope>
+            <ProjectOverview />
+          </ProjectScope>,
+          ROUTE_PERMISSION_TABLE.overview.permission,
+        )}
+      />
+      {featureRoute('editor', 'editor')}
+      {featureRoute('playback', 'playback')}
+      {featureRoute('live', 'realtime')}
+      {featureRoute('comparison', 'comparison')}
+      <Route
+        path={ROUTE_PERMISSION_TABLE.members.path}
+        element={guarded(
+          'members',
+          <ProjectScope>
+            <MembersPage />
+          </ProjectScope>,
+          ROUTE_PERMISSION_TABLE.members.permission,
+        )}
+      />
+      <Route
+        path={ADMIN_ROUTE.path}
+        element={guarded('adminUsers', <UsersPage />, ADMIN_ROUTE.permission)}
+      />
+      <Route path="*" element={guarded('notFound', <NotFoundPage />)} />
+    </Routes>
+  );
+}

@@ -1,0 +1,1 @@
+{"code":"VALIDATION_ERROR","paths":["/vehicleCounts/arrived"],"fieldCodes":{"/vehicleCounts/arrived":"OUT_OF_RANGE"},"criteria":["10.7"],"refinements":[]}

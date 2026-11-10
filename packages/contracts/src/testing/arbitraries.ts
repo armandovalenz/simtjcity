@@ -140,7 +140,7 @@ export const areaIdArbitrary: fc.Arbitrary<string> = fc
   .map((suffix) => `area-${suffix}`);
 
 /** An opaque S3 key of 1 to MAX_CORPUS_STRING characters. */
-const s3KeyArbitrary: fc.Arbitrary<string> = fc
+export const s3KeyArbitrary: fc.Arbitrary<string> = fc
   .array(fc.constantFrom('a', 'b', 'c', '0', '1', '/', '-', '.'), {
     minLength: 1,
     maxLength: MAX_CORPUS_STRING,
@@ -298,7 +298,7 @@ export const studyAreaArbitrary = fc
 // --- Network revision (Requirements 3, 9) ----------------------------------
 
 /** A SUMO-native ID of 1 to MAX_CORPUS_STRING printable characters, matching `SumoIdSchema`. */
-const sumoIdArbitrary: fc.Arbitrary<string> = fc
+export const sumoIdArbitrary: fc.Arbitrary<string> = fc
   .array(fc.constantFrom('a', 'b', 'c', '1', '2', '-', '#', '_', ':'), {
     minLength: 1,
     maxLength: MAX_CORPUS_STRING,
@@ -1174,6 +1174,71 @@ const runFailureArbitrary = fc.record({
     .map((chars) => chars.join('')),
 });
 
+/** `Run.measurements`: non-negative seconds, an optional estimated cost, `costIsEstimate: true`. */
+const runMeasurementsArbitrary = fc.record(
+  {
+    wallClockSeconds: fc.double({ min: 0, max: 86_400, noNaN: true, noDefaultInfinity: true }),
+    queueSeconds: fc.double({ min: 0, max: 86_400, noNaN: true, noDefaultInfinity: true }),
+    estimatedCostUsd: fc.double({ min: 0, max: 1_000, noNaN: true, noDefaultInfinity: true }),
+    costIsEstimate: fc.constant(true as const),
+  },
+  { requiredKeys: ['wallClockSeconds', 'queueSeconds', 'costIsEstimate'] },
+);
+/**
+ * A balanced `ResultManifest.routability` (A-13): per-class routed and unroutable counts,
+ * `requested = routed + unroutable` in every block, totals equal to the class sums.
+ */
+const runRoutabilityArbitrary = fc
+  .array(
+    fc.record({
+      routed: fc.integer({ min: 0, max: 1_000 }),
+      unroutable: fc.integer({ min: 0, max: 1_000 }),
+    }),
+    { minLength: VEHICLE_CLASSES.length, maxLength: VEHICLE_CLASSES.length },
+  )
+  .map((blocks) => {
+    const byVehicleClass = Object.fromEntries(
+      VEHICLE_CLASSES.map((vehicleClass, i) => {
+        const block = blocks[i] ?? { routed: 0, unroutable: 0 };
+        return [
+          vehicleClass,
+          {
+            requestedTrips: block.routed + block.unroutable,
+            routedTrips: block.routed,
+            unroutableTrips: block.unroutable,
+          },
+        ];
+      }),
+    );
+    const routedTrips = blocks.reduce((acc, b) => acc + b.routed, 0);
+    const unroutableTrips = blocks.reduce((acc, b) => acc + b.unroutable, 0);
+    return {
+      requestedTrips: routedTrips + unroutableTrips,
+      routedTrips,
+      unroutableTrips,
+      byVehicleClass,
+    };
+  });
+/** The A-03 additions every `ResultManifest` carries. */
+const manifestRunDetailsArbitrary = fc.record({
+  sumoConfigChecksum: sha256ChecksumArbitrary,
+  routability: runRoutabilityArbitrary,
+  teleportCount: fc.integer({ min: 0, max: 1_000 }),
+  vehicleCounts: fc.record({
+    inserted: fc.integer({ min: 0, max: 100_000 }),
+    arrived: fc.integer({ min: 0, max: 100_000 }),
+    running: fc.integer({ min: 0, max: 100_000 }),
+    waiting: fc.integer({ min: 0, max: 100_000 }),
+    arrivedTransitBuses: fc.integer({ min: 0, max: 1_000 }),
+  }),
+  stageTimings: fc.record({
+    patchApplySeconds: fc.double({ min: 0, max: 3_600, noNaN: true, noDefaultInfinity: true }),
+    rerouteSeconds: fc.double({ min: 0, max: 3_600, noNaN: true, noDefaultInfinity: true }),
+    simulationSeconds: fc.double({ min: 0, max: 3_600, noNaN: true, noDefaultInfinity: true }),
+    uploadSeconds: fc.double({ min: 0, max: 3_600, noNaN: true, noDefaultInfinity: true }),
+  }),
+  candidateIdMapKey: s3KeyArbitrary,
+});
 /**
  * `Run` documents (10.1) obeying RF-07. A SUCCEEDED run carries a
  * `resultManifestS3Key` and a `runFingerprint` and no `failure`; a FAILED run
@@ -1212,11 +1277,30 @@ export const runArbitrary = fc
     runFailureArbitrary,
     fc.option(arnArbitrary, { nil: undefined }),
     fc.option(arnArbitrary, { nil: undefined }),
+    fc.option(runMeasurementsArbitrary, { nil: undefined }),
+    fc.option(sha256ChecksumArbitrary, { nil: undefined }),
+    fc.option(utcTimestampArbitrary, { nil: undefined }),
   )
-  .map(([base, status, fingerprint, failure, executionArn, ecsTaskArn]) => {
+  .map(
+    ([
+      base,
+      status,
+      fingerprint,
+      failure,
+      executionArn,
+      ecsTaskArn,
+      measurements,
+      resultManifestChecksum,
+      cancelRequestedAt,
+    ]) => {
     const optional: Record<string, unknown> = {};
     if (executionArn !== undefined) optional['executionArn'] = executionArn;
     if (ecsTaskArn !== undefined) optional['ecsTaskArn'] = ecsTaskArn;
+    if (measurements !== undefined) optional['measurements'] = measurements;
+    if (resultManifestChecksum !== undefined) {
+      optional['resultManifestChecksum'] = resultManifestChecksum;
+    }
+    if (cancelRequestedAt !== undefined) optional['cancelRequestedAt'] = cancelRequestedAt;
     const common = { ...base, status, ...optional };
     if (status === 'SUCCEEDED') {
       return {
@@ -1237,6 +1321,7 @@ export const createRunRequestArbitrary = fc.record(
     scenarioVersionId: versionIdArbitrary,
     seed: seedArbitrary,
     durationSeconds: durationSecondsArbitrary,
+    telemetry: fc.boolean(),
   },
   { requiredKeys: ['projectId', 'scenarioId', 'scenarioVersionId'] },
 );
@@ -1264,8 +1349,15 @@ export const resultManifestArbitrary = fc
     }),
     fc.constantFrom('SUCCEEDED', 'FAILED', 'CANCELLED'),
     fc.integer({ min: 1, max: MAX_CORPUS_ARRAY }),
+    manifestRunDetailsArbitrary,
+    fc.option(s3KeyArbitrary, { nil: undefined }),
   )
-  .map(([base, status, keyCount]) => {
+  .map(([base0, status, keyCount, details, unroutableTripsKey]) => {
+    const base = {
+      ...base0,
+      ...details,
+      ...(unroutableTripsKey === undefined ? {} : { unroutableTripsKey }),
+    };
     const labels = [...DATA_LABELS];
     if (status !== 'SUCCEEDED') {
       return {

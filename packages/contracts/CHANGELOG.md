@@ -133,3 +133,25 @@ document version moves.
   when more than one user has the email (web-shell-auth 18.14,
   geospatial-persistence 22.8). Joins `FIELD_ERROR_CODES` (19 codes) and so
   `FIELD_ERROR_ENTRY_CODES`; non-retryable, not a top-level code (G-3).
+### Simulation lifecycle (gaps X-01, A-03, A-13; DC-30)
+Added before 1.0.0 ships, so these are part of the initial release rather than a
+MINOR or MAJOR change to a published version.
+- **Run** — optional `measurements` (wall-clock, queue and estimated cost, with
+  `costIsEstimate` fixed to `true`), `resultManifestChecksum` and `cancelRequestedAt`
+  (A-03). `CreateRunRequest` gains optional `telemetry` (X-01).
+- **ResultManifest** — now requires `sumoConfigChecksum`, `routability` (totals and
+  `byVehicleClass`, never `bus`, with the RF-25 balance rules), `teleportCount`,
+  `vehicleCounts`, `stageTimings` and `candidateIdMapKey`; `unroutableTripsKey` is
+  optional (A-03, A-13).
+- **RunInputManifest** — `inputs/run-input.json`, the API's hand-off to the runner:
+  run identity, seed, duration, limits and one verified artifact per role (RF-28).
+- **CandidateIdMap** — `candidate-id-map.json`: the IDs a patch set removed, added,
+  reversed or regenerated, with the operations that caused them.
+- **UnroutableTrips** — `unroutable-trips.json`: the sorted IDs of the demand trips the
+  candidate network could not route.
+- **RunnerFailureReport** — `runner-failure.json`: why the runner exited 2 to 6, as a
+  failure category, an error code and a detail code.
+- **RunResultsView** (view) — the run, its manifest and presigned download URLs.
+- Constants `DEFAULT_RUN_SEED`, `DEFAULT_RUN_DURATION_SECONDS`,
+  `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `TRANSIT_BUS_LENGTH_METERS`, `RUN_STATUS_RANK`;
+  Key_Builder `runOutputKey` / `run_output_key`.

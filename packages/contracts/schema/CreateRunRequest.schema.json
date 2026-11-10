@@ -25,6 +25,9 @@
       "minimum": 0,
       "type": "integer",
       "x-simtj-bound": "MAX_SEED"
+    },
+    "telemetry": {
+      "type": "boolean"
     }
   },
   "required": [

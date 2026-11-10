@@ -148,6 +148,96 @@ function demandDraftArrayItem(pointer: string, index: number, template: JsonValu
   return JSON.parse(JSON.stringify(template)) as JsonValue;
 }
 
+/** The FAILED Run seed (reaches every Run bound), shared with the RunResultsView seed. */
+const RUN_SEED_DOCUMENT: JsonValue = {
+  schemaVersion: '1.0.1',
+  runId: 'run-001',
+  projectId: 'prj-001',
+  scenarioId: 'scn-001',
+  scenarioVersionId: 'v000002',
+  networkRevisionId: 'net-001',
+  demandRevisionId: 'demand-001',
+  seed: 42,
+  durationSeconds: 600,
+  status: 'FAILED',
+  idempotencyKey: 'idem-0123456789abcdef',
+  correlationId: CORRELATION_ID,
+  createdBy: USER_SUB,
+  createdAt: ADDED_AT,
+  updatedAt: ADDED_AT,
+  executionArn: 'arn:aws:states:us-west-2:111122223333:execution:sim:run-001',
+  ecsTaskArn: 'arn:aws:ecs:us-west-2:111122223333:task/cluster/abc123',
+  resultManifestS3Key: 'projects/prj-001/runs/run-001/result-manifest.json',
+  runFingerprint: `sha256:${'0'.repeat(64)}`,
+  failure: {
+    category: 'SUMO_ERROR',
+    code: 'DEMAND_TOOL_FAILED',
+    message: 'The simulation failed.',
+  },
+  measurements: {
+    wallClockSeconds: 120.5,
+    queueSeconds: 3,
+    estimatedCostUsd: 0.01,
+    costIsEstimate: true,
+  },
+  resultManifestChecksum: `sha256:${'3'.repeat(64)}`,
+  cancelRequestedAt: ADDED_AT,
+};
+
+/** The CANCELLED ResultManifest seed, shared with the RunResultsView seed. */
+const RESULT_MANIFEST_SEED_DOCUMENT: JsonValue = {
+  schemaVersion: '1.0.1',
+  runId: 'run-001',
+  status: 'CANCELLED',
+  sumoVersion: '1.20.0',
+  scenarioVersionId: 'v000002',
+  networkRevisionId: 'net-001',
+  demandRevisionId: 'demand-001',
+  seed: 42,
+  durationSeconds: 600,
+  runFingerprint: `sha256:${'0'.repeat(64)}`,
+  correlationId: CORRELATION_ID,
+  sumoConfigChecksum: `sha256:${'4'.repeat(64)}`,
+  routability: {
+    requestedTrips: 3,
+    routedTrips: 2,
+    unroutableTrips: 1,
+    byVehicleClass: {
+      passenger: { requestedTrips: 3, routedTrips: 2, unroutableTrips: 1 },
+      taxi: { requestedTrips: 0, routedTrips: 0, unroutableTrips: 0 },
+      motorcycle: { requestedTrips: 0, routedTrips: 0, unroutableTrips: 0 },
+      delivery: { requestedTrips: 0, routedTrips: 0, unroutableTrips: 0 },
+      truck: { requestedTrips: 0, routedTrips: 0, unroutableTrips: 0 },
+      trailer: { requestedTrips: 0, routedTrips: 0, unroutableTrips: 0 },
+      coach: { requestedTrips: 0, routedTrips: 0, unroutableTrips: 0 },
+      bicycle: { requestedTrips: 0, routedTrips: 0, unroutableTrips: 0 },
+    },
+  },
+  teleportCount: 0,
+  vehicleCounts: { inserted: 10, arrived: 8, running: 2, waiting: 0, arrivedTransitBuses: 1 },
+  stageTimings: {
+    patchApplySeconds: 1.5,
+    rerouteSeconds: 2.5,
+    simulationSeconds: 30,
+    uploadSeconds: 4,
+  },
+  candidateIdMapKey: 'projects/prj-001/runs/run-001/outputs/candidate-id-map.json',
+  unroutableTripsKey: 'projects/prj-001/runs/run-001/outputs/unroutable-trips.json',
+  labels: ['SIMULATED', 'SYNTHETIC_DEMAND'],
+  metricsKey: 'projects/prj-001/runs/run-001/metrics.json',
+  trajectoryKeys: ['projects/prj-001/runs/run-001/trajectory-0.json'],
+  artifactChecksums: [
+    {
+      s3Key: 'projects/prj-001/runs/run-001/metrics.json',
+      checksum: `sha256:${'1'.repeat(64)}`,
+    },
+    {
+      s3Key: 'projects/prj-001/runs/run-001/trajectory-0.json',
+      checksum: `sha256:${'2'.repeat(64)}`,
+    },
+  ],
+};
+
 export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureSeed[]>> =
   Object.freeze({
     ErrorEnvelope: [
@@ -922,32 +1012,7 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
     // matching.
     Run: [
       {
-        document: {
-          schemaVersion: '1.0.1',
-          runId: 'run-001',
-          projectId: 'prj-001',
-          scenarioId: 'scn-001',
-          scenarioVersionId: 'v000002',
-          networkRevisionId: 'net-001',
-          demandRevisionId: 'demand-001',
-          seed: 42,
-          durationSeconds: 600,
-          status: 'FAILED',
-          idempotencyKey: 'idem-0123456789abcdef',
-          correlationId: CORRELATION_ID,
-          createdBy: USER_SUB,
-          createdAt: ADDED_AT,
-          updatedAt: ADDED_AT,
-          executionArn: 'arn:aws:states:us-west-2:111122223333:execution:sim:run-001',
-          ecsTaskArn: 'arn:aws:ecs:us-west-2:111122223333:task/cluster/abc123',
-          resultManifestS3Key: 'projects/prj-001/runs/run-001/result-manifest.json',
-          runFingerprint: `sha256:${'0'.repeat(64)}`,
-          failure: {
-            category: 'SUMO_ERROR',
-            code: 'DEMAND_TOOL_FAILED',
-            message: 'The simulation failed.',
-          },
-        },
+        document: RUN_SEED_DOCUMENT,
       },
     ],
     // A CreateRunRequest with both optional fields present so seed/duration
@@ -960,6 +1025,7 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           scenarioVersionId: 'v000002',
           seed: 42,
           durationSeconds: 600,
+          telemetry: true,
         },
       },
     ],
@@ -983,32 +1049,7 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
     // the label check passes. schemaVersion ends in a non-zero digit.
     ResultManifest: [
       {
-        document: {
-          schemaVersion: '1.0.1',
-          runId: 'run-001',
-          status: 'CANCELLED',
-          sumoVersion: '1.20.0',
-          scenarioVersionId: 'v000002',
-          networkRevisionId: 'net-001',
-          demandRevisionId: 'demand-001',
-          seed: 42,
-          durationSeconds: 600,
-          runFingerprint: `sha256:${'0'.repeat(64)}`,
-          correlationId: CORRELATION_ID,
-          labels: ['SIMULATED', 'SYNTHETIC_DEMAND'],
-          metricsKey: 'projects/prj-001/runs/run-001/metrics.json',
-          trajectoryKeys: ['projects/prj-001/runs/run-001/trajectory-0.json'],
-          artifactChecksums: [
-            {
-              s3Key: 'projects/prj-001/runs/run-001/metrics.json',
-              checksum: `sha256:${'1'.repeat(64)}`,
-            },
-            {
-              s3Key: 'projects/prj-001/runs/run-001/trajectory-0.json',
-              checksum: `sha256:${'2'.repeat(64)}`,
-            },
-          ],
-        },
+        document: RESULT_MANIFEST_SEED_DOCUMENT,
         arrayItem: (pointer, index, template) => {
           if (pointer === '/trajectoryKeys') {
             return `projects/prj-001/runs/run-001/trajectory-${String(index)}.json`;
@@ -1025,6 +1066,123 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         // the base maxItems is the single defect.
         growth: {
           '/trajectoryKeys': {
+            rule: 'distinct-ids',
+            params: { idPointer: '', prefix: 'projects/prj-001/runs/run-001/trajectory-' },
+          },
+        },
+      },
+    ],
+    // simulation-lifecycle documents (gaps X-01, A-03, A-13; DC-30). schemaVersion ends in a
+    // non-zero digit so padding keeps the reader pattern.
+    RunInputManifest: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          runId: 'run-001',
+          projectId: 'prj-001',
+          scenarioId: 'scn-001',
+          scenarioVersionId: 'v000002',
+          networkRevisionId: 'net-001',
+          demandRevisionId: 'demand-001',
+          interventionsChecksum: `sha256:${'0'.repeat(64)}`,
+          seed: 42,
+          durationSeconds: 600,
+          maxRuntimeSeconds: 3_000,
+          maxUnroutableFraction: '0.05',
+          telemetry: false,
+          outputPrefix: 'projects/prj-001/runs/run-001/outputs/',
+          correlationId: CORRELATION_ID,
+          createdAt: ADDED_AT,
+          artifacts: [
+            'network',
+            'networkManifest',
+            'roads',
+            'patchSet',
+            'demandManifest',
+            'vtypes',
+            'routes',
+          ].map((role, index) => ({
+            role,
+            s3Key: `projects/prj-001/inputs/${role}`,
+            checksum: `sha256:${String(index).repeat(64)}`,
+          })),
+        },
+        // The 32-item MAX_ARTIFACTS fixture keeps every S3 key distinct so the bound is the
+        // only defect (RF-28 would otherwise add a DUPLICATE).
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/artifacts') {
+            const base = template as Record<string, JsonValue>;
+            return { ...base, s3Key: `projects/prj-001/inputs/extra-${String(index)}` };
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+      },
+    ],
+    CandidateIdMap: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          runId: 'run-001',
+          networkRevisionId: 'net-001',
+          scenarioVersionId: 'v000002',
+          changes: [{ kind: 'EDGE', id: 'edge-1', change: 'REVERSED', opIds: ['op-1'] }],
+        },
+      },
+    ],
+    UnroutableTrips: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          runId: 'run-001',
+          unroutableTripIds: ['trip-1'],
+        },
+      },
+    ],
+    RunnerFailureReport: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          runId: 'run-001',
+          exitCode: 3,
+          category: 'VALIDATION_FAILED',
+          code: 'VALIDATION_ERROR',
+          detailCode: 'UNKNOWN_REFERENCE',
+          message: 'An operation names an edge that does not exist.',
+          opId: 'op-1',
+          routeId: 'route-1',
+          ids: ['edge-1'],
+          counts: { requestedTrips: 3, routedTrips: 2, unroutableTrips: 1 },
+        },
+      },
+    ],
+    RunResultsView: [
+      {
+        document: {
+          run: RUN_SEED_DOCUMENT,
+          manifest: RESULT_MANIFEST_SEED_DOCUMENT,
+          urls: [
+            {
+              s3Key: 'projects/prj-001/runs/run-001/outputs/metrics.json',
+              url: 'https://example.test/metrics',
+              expiresAt: ADDED_AT,
+            },
+          ],
+        },
+        // Mirrors the ResultManifest seed, one level down: distinct keys, so the bound is the
+        // only defect.
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/manifest/trajectoryKeys') {
+            return `projects/prj-001/runs/run-001/trajectory-${String(index)}.json`;
+          }
+          if (pointer === '/manifest/artifactChecksums') {
+            const base = template as Record<string, JsonValue>;
+            const s3Key = typeof base['s3Key'] === 'string' ? base['s3Key'] : '';
+            return { ...base, s3Key: `${s3Key}#${String(index)}` };
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+        growth: {
+          '/manifest/trajectoryKeys': {
             rule: 'distinct-ids',
             params: { idPointer: '', prefix: 'projects/prj-001/runs/run-001/trajectory-' },
           },

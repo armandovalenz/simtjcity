@@ -35,6 +35,10 @@ export const DOCUMENT_CONTRACT_NAMES = [
   'ConversionSettings',
   'IdMapping',
   'FeatureIndex',
+  'RunInputManifest',
+  'CandidateIdMap',
+  'UnroutableTrips',
+  'RunnerFailureReport',
 ] as const;
 
 export type DocumentContractName = (typeof DOCUMENT_CONTRACT_NAMES)[number];

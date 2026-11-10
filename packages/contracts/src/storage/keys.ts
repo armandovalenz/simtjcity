@@ -79,6 +79,23 @@ function assertRunInputName(value: string): void {
   }
 }
 
+// A run output object name (runOutputKey): the run input name rule, and not one of the
+// names that have their own builder: `manifest.json`, `metrics.json` or `trajectories-*`.
+// Keeps one key per object, so `parseKey` is unambiguous.
+const RESERVED_OUTPUT_NAMES: ReadonlySet<string> = new Set(['manifest.json', 'metrics.json']);
+const RESERVED_OUTPUT_PREFIX = 'trajectories-';
+function isValidOutputName(value: string): boolean {
+  return (
+    typeof value === 'string' &&
+    !hasForbiddenChars(value) &&
+    RUN_INPUT_NAME_PATTERN.test(value) &&
+    !RESERVED_OUTPUT_NAMES.has(value) &&
+    !value.startsWith(RESERVED_OUTPUT_PREFIX)
+  );
+}
+function assertRunOutputName(value: string): void {
+  if (!isValidOutputName(value)) throw new KeyBuilderError('name');
+}
 // A trajectory chunk index: an integer 1..9999 (22.3). Formatted as 4 zero-padded
 // digits. 0 and 10000 are rejected.
 const MIN_CHUNK_INDEX = 1;
@@ -149,6 +166,7 @@ type TemplateSegment =
   | { readonly param: string; readonly kind: 'id'; readonly prefix: IdPrefix }
   | { readonly param: string; readonly kind: 'scenarioVersionId' }
   | { readonly param: string; readonly kind: 'name' }
+  | { readonly param: string; readonly kind: 'outputName' }
   | { readonly param: string; readonly kind: 'chunkIndex' };
 
 function lit(literal: string): TemplateSegment {
@@ -180,6 +198,7 @@ export type S3KeyKind =
   | 'runMetrics'
   | 'runResultManifest'
   | 'runTrajectory'
+  | 'runOutput'
   | 'aiResult'
   | 'demandManifest'
   | 'demandOdInputs'
@@ -260,6 +279,9 @@ export const KEY_TEMPLATES: Readonly<Record<S3KeyKind, readonly TemplateSegment[
     { param: 'chunkIndex', kind: 'chunkIndex' },
     lit('.json.gz'),
   ],
+  // After the three fixed-name output kinds: `parseKey` tries templates in order, and
+  // `outputName` rejects their names, so the match is unambiguous.
+  runOutput: [...RUN_PREFIX, lit('outputs/'), { param: 'name', kind: 'outputName' }],
   aiResult: [PROJECT, id('projectId', 'prj'), lit('/ai/'), id('requestId', 'req'), lit('/result.json')],
   demandManifest: [...DEMAND_PREFIX, lit('manifest.json')],
   demandOdInputs: [...DEMAND_PREFIX, lit('od-inputs.json')],
@@ -306,6 +328,10 @@ function buildKey(kind: S3KeyKind, args: object): string {
         break;
       case 'name':
         assertRunInputName(value as string);
+        key += value as string;
+        break;
+      case 'outputName':
+        assertRunOutputName(value as string);
         key += value as string;
         break;
       case 'chunkIndex':
@@ -355,6 +381,10 @@ export function scenarioManifestKey(args: ScenarioVersionArgs): string {
 
 export function runInputKey(args: RunInputArgs): string {
   return buildKey('runInput', args);
+}
+/** `projects/{projectId}/runs/{runId}/outputs/{name}`; `name` must not be a reserved output name. */
+export function runOutputKey(args: RunInputArgs): string {
+  return buildKey('runOutput', args);
 }
 export function runMetricsKey(args: RunArgs): string {
   return buildKey('runMetrics', args);
@@ -500,6 +530,8 @@ function isValidCapturedParam(
       );
     case 'name':
       return !hasForbiddenChars(value) && RUN_INPUT_NAME_PATTERN.test(value);
+    case 'outputName':
+      return isValidOutputName(value);
     case 'chunkIndex': {
       const n = Number(value);
       return Number.isInteger(n) && n >= MIN_CHUNK_INDEX && n <= MAX_CHUNK_INDEX;

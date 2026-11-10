@@ -1,0 +1,3362 @@
+[
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /runs/{runId}/results",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "POST /runs/{runId}/cancel",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-admin",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-admin",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-admin",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-scenario-runner",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-player",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "ALLOW"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "simtj-player",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "404"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "no-groups",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "no-groups",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "two-roles",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "two-roles",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "unknown-group",
+    "isMember": false,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "EXISTS",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "DELETING",
+    "isCreator": true,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": false,
+    "expected": "403"
+  },
+  {
+    "endpoint": "GET /scenarios/{scenarioId}/runs",
+    "claims": "unknown-group",
+    "isMember": true,
+    "project": "ABSENT",
+    "isCreator": true,
+    "expected": "403"
+  }
+]

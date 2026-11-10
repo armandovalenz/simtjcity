@@ -10,9 +10,14 @@
   "durationSeconds": 900,
   "runFingerprint": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
   "correlationId": "11111111-2222-3333-4444-555555555555",
-  "labels": ["SIMULATED", "SYNTHETIC_DEMAND"],
+  "labels": [
+    "SIMULATED",
+    "SYNTHETIC_DEMAND"
+  ],
   "metricsKey": "projects/prj-demo/runs/run-001/outputs/metrics.json",
-  "trajectoryKeys": ["projects/prj-demo/runs/run-001/outputs/trajectories-0001.json.gz"],
+  "trajectoryKeys": [
+    "projects/prj-demo/runs/run-001/outputs/trajectories-0001.json.gz"
+  ],
   "artifactChecksums": [
     {
       "s3Key": "projects/prj-demo/runs/run-001/outputs/metrics.json",
@@ -22,5 +27,69 @@
       "s3Key": "projects/prj-demo/runs/run-001/outputs/trajectories-0001.json.gz",
       "checksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
     }
-  ]
+  ],
+  "sumoConfigChecksum": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+  "routability": {
+    "requestedTrips": 120,
+    "routedTrips": 118,
+    "unroutableTrips": 2,
+    "byVehicleClass": {
+      "passenger": {
+        "requestedTrips": 120,
+        "routedTrips": 118,
+        "unroutableTrips": 2
+      },
+      "taxi": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "motorcycle": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "delivery": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "truck": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "trailer": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "coach": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "bicycle": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      }
+    }
+  },
+  "teleportCount": 0,
+  "vehicleCounts": {
+    "inserted": 130,
+    "arrived": 125,
+    "running": 5,
+    "waiting": 0,
+    "arrivedTransitBuses": 10
+  },
+  "stageTimings": {
+    "patchApplySeconds": 1.5,
+    "rerouteSeconds": 2.5,
+    "simulationSeconds": 42.0,
+    "uploadSeconds": 3.0
+  },
+  "candidateIdMapKey": "projects/prj-demo/runs/run-001/outputs/candidate-id-map.json",
+  "unroutableTripsKey": "projects/prj-demo/runs/run-001/outputs/unroutable-trips.json"
 }

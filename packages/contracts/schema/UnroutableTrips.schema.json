@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "runId": {
+      "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "schemaVersion": {
+      "maxLength": 32,
+      "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+      "type": "string",
+      "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+    },
+    "unroutableTripIds": {
+      "items": {
+        "maxLength": 128,
+        "minLength": 1,
+        "pattern": "^[!-.0-~]{1,128}$",
+        "type": "string",
+        "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+      },
+      "maxItems": 10000000,
+      "type": "array",
+      "x-simtj-bound": "MAX_TRIP_COUNT"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "runId",
+    "unroutableTripIds"
+  ],
+  "type": "object"
+}

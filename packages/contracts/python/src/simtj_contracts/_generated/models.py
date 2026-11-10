@@ -128,6 +128,44 @@ class ApproveCandidateRequest(ContractModel):
     ]
 
 
+type OpId = Annotated[str, Field(pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+
+
+class Change(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    change: Literal[
+        "REMOVED",
+        "ADDED",
+        "REVERSED",
+        "REGENERATED",
+        "PROGRAM_ADDED",
+        "ROUTE_ADDED",
+        "ROUTE_REPLACED",
+        "ROUTE_REMOVED",
+    ]
+    id: Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+    kind: Literal["EDGE", "JUNCTION", "TLS_PROGRAM", "ROUTE", "STOP"]
+    op_ids: Annotated[list[OpId], Field(alias="opIds", max_length=200)]
+
+
+class CandidateIdMap(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    changes: Annotated[list[Change], Field(max_length=50000)]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    run_id: Annotated[str, Field(alias="runId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_version_id: Annotated[str, Field(alias="scenarioVersionId", pattern="^v[0-9]{6}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+
+
 class ChangeRoleRequest(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -647,6 +685,7 @@ class CreateRunRequest(ContractModel):
     scenario_id: Annotated[str, Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$")]
     scenario_version_id: Annotated[str, Field(alias="scenarioVersionId", pattern="^v[0-9]{6}$")]
     seed: Annotated[int | MISSING, Field(ge=0, le=2147483647)] = MISSING
+    telemetry: bool | MISSING = MISSING
 
 
 class CreateScenarioRequest(ContractModel):
@@ -2903,7 +2942,52 @@ class ArtifactChecksum(ContractModel):
     s3_key: Annotated[str, Field(alias="s3Key", max_length=1024, min_length=1)]
 
 
+class ByVehicleClass2(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    bicycle: Bicycle
+    coach: Coach
+    delivery: Delivery
+    motorcycle: Motorcycle
+    passenger: Passenger
+    taxi: Taxi
+    trailer: Trailer
+    truck: Truck
+
+
+class Routability1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    by_vehicle_class: Annotated[ByVehicleClass2, Field(alias="byVehicleClass")]
+    requested_trips: Annotated[int, Field(alias="requestedTrips", ge=0, le=10000000)]
+    routed_trips: Annotated[int, Field(alias="routedTrips", ge=0, le=10000000)]
+    unroutable_trips: Annotated[int, Field(alias="unroutableTrips", ge=0, le=10000000)]
+
+
+class StageTimings(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    patch_apply_seconds: Annotated[float, Field(alias="patchApplySeconds", ge=0.0, le=86400.0)]
+    reroute_seconds: Annotated[float, Field(alias="rerouteSeconds", ge=0.0, le=86400.0)]
+    simulation_seconds: Annotated[float, Field(alias="simulationSeconds", ge=0.0, le=86400.0)]
+    upload_seconds: Annotated[float, Field(alias="uploadSeconds", ge=0.0, le=86400.0)]
+
+
 type TrajectoryKey = Annotated[str, Field(max_length=1024, min_length=1)]
+
+
+class VehicleCounts(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    arrived: Annotated[int, Field(ge=0, le=10000000)]
+    arrived_transit_buses: Annotated[int, Field(alias="arrivedTransitBuses", ge=0, le=10000000)]
+    inserted: Annotated[int, Field(ge=0, le=10000000)]
+    running: Annotated[int, Field(ge=0, le=10000000)]
+    waiting: Annotated[int, Field(ge=0, le=10000000)]
 
 
 class ResultManifest(ContractModel):
@@ -2912,6 +2996,9 @@ class ResultManifest(ContractModel):
     )
     artifact_checksums: Annotated[
         list[ArtifactChecksum], Field(alias="artifactChecksums", max_length=9999)
+    ]
+    candidate_id_map_key: Annotated[
+        str, Field(alias="candidateIdMapKey", max_length=1024, min_length=1)
     ]
     correlation_id: Annotated[
         str,
@@ -2931,6 +3018,7 @@ class ResultManifest(ContractModel):
     network_revision_id: Annotated[
         str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
     ]
+    routability: Routability1
     run_fingerprint: Annotated[str, Field(alias="runFingerprint", pattern="^sha256:[0-9a-f]{64}$")]
     run_id: Annotated[str, Field(alias="runId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")]
     scenario_version_id: Annotated[str, Field(alias="scenarioVersionId", pattern="^v[0-9]{6}$")]
@@ -2939,7 +3027,11 @@ class ResultManifest(ContractModel):
         Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
     ]
     seed: Annotated[int, Field(ge=0, le=2147483647)]
+    stage_timings: Annotated[StageTimings, Field(alias="stageTimings")]
     status: Literal["SUCCEEDED", "FAILED", "CANCELLED"]
+    sumo_config_checksum: Annotated[
+        str, Field(alias="sumoConfigChecksum", pattern="^sha256:[0-9a-f]{64}$")
+    ]
     sumo_version: Annotated[
         str,
         Field(
@@ -2949,7 +3041,12 @@ class ResultManifest(ContractModel):
             pattern="^[0-9]+\\.[0-9]+\\.[0-9]+",
         ),
     ]
+    teleport_count: Annotated[int, Field(alias="teleportCount", ge=0, le=10000000)]
     trajectory_keys: Annotated[list[TrajectoryKey], Field(alias="trajectoryKeys", max_length=9999)]
+    unroutable_trips_key: Annotated[
+        str | MISSING, Field(alias="unroutableTripsKey", max_length=1024, min_length=1)
+    ] = MISSING
+    vehicle_counts: Annotated[VehicleCounts, Field(alias="vehicleCounts")]
 
 
 class Failure3(ContractModel):
@@ -3013,10 +3110,29 @@ class Failure3(ContractModel):
     message: Annotated[str, Field(max_length=500)]
 
 
+class Measurements(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    cost_is_estimate: Annotated[Literal[True], Field(alias="costIsEstimate")]
+    estimated_cost_usd: Annotated[
+        float | MISSING, Field(alias="estimatedCostUsd", ge=0.0, le=1000000000000.0)
+    ] = MISSING
+    queue_seconds: Annotated[float, Field(alias="queueSeconds", ge=0.0, le=86400.0)]
+    wall_clock_seconds: Annotated[float, Field(alias="wallClockSeconds", ge=0.0, le=86400.0)]
+
+
 class Run(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
+    cancel_requested_at: Annotated[
+        str | MISSING,
+        Field(
+            alias="cancelRequestedAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ] = MISSING
     correlation_id: Annotated[
         str,
         Field(
@@ -3058,10 +3174,15 @@ class Run(ContractModel):
             pattern="^[A-Za-z0-9_-]{16,128}$",
         ),
     ]
+    measurements: Measurements | MISSING = MISSING
     network_revision_id: Annotated[
         str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
     ]
     project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    result_manifest_checksum: Annotated[
+        str | MISSING,
+        Field(alias="resultManifestChecksum", pattern="^sha256:[0-9a-f]{64}$"),
+    ] = MISSING
     result_manifest_s3_key: Annotated[
         str | MISSING, Field(alias="resultManifestS3Key", max_length=1024, min_length=1)
     ] = MISSING
@@ -3332,6 +3453,69 @@ type RunEvent = Annotated[
 ]
 
 
+class Artifact2(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    checksum: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")]
+    role: Literal[
+        "network", "networkManifest", "roads", "patchSet", "demandManifest", "vtypes", "routes"
+    ]
+    s3_key: Annotated[str, Field(alias="s3Key", max_length=1024, min_length=1)]
+
+
+class RunInputManifest(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    artifacts: Annotated[list[Artifact2], Field(max_length=32)]
+    correlation_id: Annotated[
+        str,
+        Field(
+            alias="correlationId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    demand_revision_id: Annotated[
+        str, Field(alias="demandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    duration_seconds: Annotated[int, Field(alias="durationSeconds", ge=60, le=7200)]
+    interventions_checksum: Annotated[
+        str, Field(alias="interventionsChecksum", pattern="^sha256:[0-9a-f]{64}$")
+    ]
+    max_runtime_seconds: Annotated[int, Field(alias="maxRuntimeSeconds", ge=1, le=86400)]
+    max_unroutable_fraction: Annotated[
+        str,
+        Field(
+            alias="maxUnroutableFraction",
+            max_length=32,
+            min_length=1,
+            pattern="^(0(\\.[0-9]{1,6})?|1(\\.0{1,6})?)$",
+        ),
+    ]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    output_prefix: Annotated[str, Field(alias="outputPrefix", max_length=1024, min_length=1)]
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    run_id: Annotated[str, Field(alias="runId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_id: Annotated[str, Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_version_id: Annotated[str, Field(alias="scenarioVersionId", pattern="^v[0-9]{6}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    seed: Annotated[int, Field(ge=0, le=2147483647)]
+    telemetry: bool
+
+
 class RunMetrics(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -3353,6 +3537,300 @@ class RunMetrics(ContractModel):
     ]
     total_delay_seconds: Annotated[
         float, Field(alias="totalDelaySeconds", ge=0.0, le=1000000000000.0)
+    ]
+
+
+class ByVehicleClass3(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    bicycle: Bicycle
+    coach: Coach
+    delivery: Delivery
+    motorcycle: Motorcycle
+    passenger: Passenger
+    taxi: Taxi
+    trailer: Trailer
+    truck: Truck
+
+
+class Routability2(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    by_vehicle_class: Annotated[ByVehicleClass3, Field(alias="byVehicleClass")]
+    requested_trips: Annotated[int, Field(alias="requestedTrips", ge=0, le=10000000)]
+    routed_trips: Annotated[int, Field(alias="routedTrips", ge=0, le=10000000)]
+    unroutable_trips: Annotated[int, Field(alias="unroutableTrips", ge=0, le=10000000)]
+
+
+class Manifest(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    artifact_checksums: Annotated[
+        list[ArtifactChecksum], Field(alias="artifactChecksums", max_length=9999)
+    ]
+    candidate_id_map_key: Annotated[
+        str, Field(alias="candidateIdMapKey", max_length=1024, min_length=1)
+    ]
+    correlation_id: Annotated[
+        str,
+        Field(
+            alias="correlationId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    demand_revision_id: Annotated[
+        str, Field(alias="demandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    duration_seconds: Annotated[int, Field(alias="durationSeconds", ge=60, le=7200)]
+    labels: Annotated[list[Literal["SIMULATED", "SYNTHETIC_DEMAND"]], Field(max_length=2)]
+    metrics_key: Annotated[
+        str | MISSING, Field(alias="metricsKey", max_length=1024, min_length=1)
+    ] = MISSING
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    routability: Routability2
+    run_fingerprint: Annotated[str, Field(alias="runFingerprint", pattern="^sha256:[0-9a-f]{64}$")]
+    run_id: Annotated[str, Field(alias="runId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_version_id: Annotated[str, Field(alias="scenarioVersionId", pattern="^v[0-9]{6}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    seed: Annotated[int, Field(ge=0, le=2147483647)]
+    stage_timings: Annotated[StageTimings, Field(alias="stageTimings")]
+    status: Literal["SUCCEEDED", "FAILED", "CANCELLED"]
+    sumo_config_checksum: Annotated[
+        str, Field(alias="sumoConfigChecksum", pattern="^sha256:[0-9a-f]{64}$")
+    ]
+    sumo_version: Annotated[
+        str,
+        Field(
+            alias="sumoVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^[0-9]+\\.[0-9]+\\.[0-9]+",
+        ),
+    ]
+    teleport_count: Annotated[int, Field(alias="teleportCount", ge=0, le=10000000)]
+    trajectory_keys: Annotated[list[TrajectoryKey], Field(alias="trajectoryKeys", max_length=9999)]
+    unroutable_trips_key: Annotated[
+        str | MISSING, Field(alias="unroutableTripsKey", max_length=1024, min_length=1)
+    ] = MISSING
+    vehicle_counts: Annotated[VehicleCounts, Field(alias="vehicleCounts")]
+
+
+class Run1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    cancel_requested_at: Annotated[
+        str | MISSING,
+        Field(
+            alias="cancelRequestedAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ] = MISSING
+    correlation_id: Annotated[
+        str,
+        Field(
+            alias="correlationId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    created_by: Annotated[
+        str,
+        Field(
+            alias="createdBy",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    demand_revision_id: Annotated[
+        str, Field(alias="demandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    duration_seconds: Annotated[int, Field(alias="durationSeconds", ge=60, le=7200)]
+    ecs_task_arn: Annotated[
+        str | MISSING, Field(alias="ecsTaskArn", max_length=2048, min_length=1)
+    ] = MISSING
+    execution_arn: Annotated[
+        str | MISSING, Field(alias="executionArn", max_length=2048, min_length=1)
+    ] = MISSING
+    failure: Failure3 | MISSING = MISSING
+    idempotency_key: Annotated[
+        str,
+        Field(
+            alias="idempotencyKey",
+            max_length=128,
+            min_length=16,
+            pattern="^[A-Za-z0-9_-]{16,128}$",
+        ),
+    ]
+    measurements: Measurements | MISSING = MISSING
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    result_manifest_checksum: Annotated[
+        str | MISSING,
+        Field(alias="resultManifestChecksum", pattern="^sha256:[0-9a-f]{64}$"),
+    ] = MISSING
+    result_manifest_s3_key: Annotated[
+        str | MISSING, Field(alias="resultManifestS3Key", max_length=1024, min_length=1)
+    ] = MISSING
+    run_fingerprint: Annotated[
+        str | MISSING, Field(alias="runFingerprint", pattern="^sha256:[0-9a-f]{64}$")
+    ] = MISSING
+    run_id: Annotated[str, Field(alias="runId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_id: Annotated[str, Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_version_id: Annotated[str, Field(alias="scenarioVersionId", pattern="^v[0-9]{6}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    seed: Annotated[int, Field(ge=0, le=2147483647)]
+    status: Literal[
+        "CREATED",
+        "VALIDATING",
+        "QUEUED",
+        "PREPARING",
+        "RUNNING",
+        "FINALIZING",
+        "SUCCEEDED",
+        "FAILED",
+        "CANCELLED",
+    ]
+    updated_at: Annotated[
+        str,
+        Field(
+            alias="updatedAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+
+
+class Url(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    expires_at: Annotated[
+        str,
+        Field(
+            alias="expiresAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    s3_key: Annotated[str, Field(alias="s3Key", max_length=1024, min_length=1)]
+    url: Annotated[str, Field(max_length=4096, min_length=1)]
+
+
+class RunResultsView(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    manifest: Manifest
+    run: Run1
+    urls: Annotated[list[Url], Field(max_length=10000)]
+
+
+class Counts(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    requested_trips: Annotated[int, Field(alias="requestedTrips", ge=0, le=10000000)]
+    routed_trips: Annotated[int, Field(alias="routedTrips", ge=0, le=10000000)]
+    unroutable_trips: Annotated[int, Field(alias="unroutableTrips", ge=0, le=10000000)]
+
+
+type Id = Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+
+
+class RunnerFailureReport(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    category: Literal[
+        "VALIDATION_FAILED",
+        "INPUT_MISSING",
+        "SUMO_ERROR",
+        "TIMEOUT",
+        "MANIFEST_INVALID",
+        "INFRASTRUCTURE_ERROR",
+        "CANCELLED",
+    ]
+    code: Literal[
+        "VALIDATION_ERROR",
+        "UNSUPPORTED_SCHEMA_VERSION",
+        "PAYLOAD_TOO_LARGE",
+        "UNAUTHENTICATED",
+        "FORBIDDEN",
+        "NOT_FOUND",
+        "VERSION_CONFLICT",
+        "IDEMPOTENCY_CONFLICT",
+        "CONFLICTING_OPERATIONS",
+        "UNKNOWN_REFERENCE",
+        "NETWORK_REVISION_MISMATCH",
+        "PATCH_SET_MISMATCH",
+        "INCOMPARABLE_RUNS",
+        "RATE_LIMITED",
+        "SERVICE_UNAVAILABLE",
+        "INTERNAL_ERROR",
+        "LAST_ADMIN",
+        "USER_NOT_ALLOWLISTED",
+        "OD_UNKNOWN_ZONE",
+        "OD_BUS_NOT_ALLOWED",
+        "OD_SURROUNDING_SELF_PAIR",
+        "ZONE_HAS_NO_SOURCE",
+        "ZONE_HAS_NO_SINK",
+        "TRAFFIC_INPUT_NOT_GATEWAY",
+        "ZONE_SET_NOT_READY",
+        "ZONE_SET_NETWORK_MISMATCH",
+        "ZONE_SET_CHECKSUM_MISMATCH",
+        "NETWORK_NOT_READY",
+        "NETWORK_CHECKSUM_MISMATCH",
+        "NETWORK_PARSE_FAILED",
+        "DEMAND_UNROUTABLE_THRESHOLD",
+        "DEMAND_EMPTY",
+        "DEMAND_TRIP_CAP_EXCEEDED",
+        "DEMAND_BUILD_TIMEOUT",
+        "DEMAND_TOOL_FAILED",
+        "DEMAND_PERSIST_FAILED",
+        "ROLE_CONFLICT",
+        "EVENT_INVALID",
+        "PUBLISH_FAILED",
+        "EVENT_SEQUENCE_STALE",
+        "TOPIC_ID_INVALID",
+        "PROJECT_HAS_ACTIVE_RUNS",
+        "PROJECT_DELETION_FAILED",
+    ]
+    counts: Counts | MISSING = MISSING
+    detail_code: Annotated[
+        str,
+        Field(alias="detailCode", max_length=64, min_length=1, pattern="^[A-Z][A-Z0-9_]*$"),
+    ]
+    exit_code: Annotated[int, Field(alias="exitCode", ge=2, le=6)]
+    ids: Annotated[list[Id] | MISSING, Field(max_length=16)] = MISSING
+    message: Annotated[str, Field(max_length=500)]
+    op_id: Annotated[str | MISSING, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")] = (
+        MISSING
+    )
+    route_id: Annotated[
+        str | MISSING,
+        Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ] = MISSING
+    run_id: Annotated[str, Field(alias="runId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
     ]
 
 
@@ -3480,9 +3958,6 @@ class Boundary1(ContractModel):
     type: Literal["Polygon"]
 
 
-type Id = Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
-
-
 class Reason(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -3492,7 +3967,7 @@ class Reason(ContractModel):
     reason: Annotated[str, Field(max_length=100, min_length=1)]
 
 
-class Failure4(ContractModel):
+class Failure5(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -3508,7 +3983,7 @@ class StudyArea(ContractModel):
     bbox_wgs84: Annotated[tuple[float, float, float, float], Field(alias="bboxWgs84")]
     boundary: Boundary1
     boundary_s3_key: Annotated[str, Field(alias="boundaryS3Key", max_length=1024, min_length=1)]
-    failure: Failure4 | MISSING = MISSING
+    failure: Failure5 | MISSING = MISSING
     name: Annotated[str, Field(max_length=120, min_length=1)]
     network_revision_id: Annotated[
         str | MISSING,
@@ -3615,6 +4090,25 @@ class TrajectoryChunk(ContractModel):
     ]
     start_sim_time_seconds: Annotated[float, Field(alias="startSimTimeSeconds", ge=0.0, le=86400.0)]
     vehicles: Annotated[list[Vehicle2], Field(max_length=20000)]
+
+
+type UnroutableTripId1 = Annotated[
+    str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")
+]
+
+
+class UnroutableTrips(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    run_id: Annotated[str, Field(alias="runId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    unroutable_trip_ids: Annotated[
+        list[UnroutableTripId1], Field(alias="unroutableTripIds", max_length=10000000)
+    ]
 
 
 type Coordinate5ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
@@ -3777,7 +4271,7 @@ class ZoneSet(ContractModel):
     ]
 
 
-class Artifact2(ContractModel):
+class Artifact3(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -3792,7 +4286,7 @@ class ZoneSetManifest(ContractModel):
         extra="forbid",
     )
     area_id: Annotated[str, Field(alias="areaId", pattern="^area-[a-z0-9][a-z0-9-]{0,47}$")]
-    artifacts: Annotated[list[Artifact2], Field(max_length=32)]
+    artifacts: Annotated[list[Artifact3], Field(max_length=32)]
     created_at: Annotated[
         str,
         Field(

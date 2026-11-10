@@ -627,3 +627,48 @@ copy of 18.14 is the Members_Page's own. `services/api` currently emits `DUPLICA
 in its place (`AMBIGUOUS_EMAIL_FIELD_CODE`); it should switch to the real code.
 Additive: the `ErrorEnvelope` field-code enum gains one member, no `schemaVersion`
 moves.
+### DC-30 — simulation-lifecycle gaps X-01, A-03, A-13
+Closes the contract half of `simulation-lifecycle` X-01, A-03 and A-13. All changes
+are additive or land before 1.0.0 ships (the DC-26 precedent), so no `schemaVersion`
+moves.
+- **New documents** (1.0.0): `RunInputManifest`, `CandidateIdMap`, `UnroutableTrips`,
+  `RunnerFailureReport`. **New view:** `RunResultsView`. Shapes follow the design's
+  Data Models table. Decisions inside them:
+  - `RunInputManifest.artifacts` has the seven roles `network`, `networkManifest`,
+    `roads`, `patchSet`, `demandManifest`, `vtypes`, `routes`, each exactly once, with
+    a unique `s3Key` (RF-28 family: `INVARIANT_VIOLATED` at `/artifacts`, `DUPLICATE`
+    at `/artifacts/{k}/s3Key`). Each entry is `{ role, s3Key, checksum }`.
+  - `maxUnroutableFraction` is a decimal **string** in [0, 1] with at most six
+    fraction digits (`^(0(\.[0-9]{1,6})?|1(\.0{1,6})?)$`), so Python compares it with
+    `Fraction` and TypeScript never rounds it.
+  - `RunnerFailureReport.exitCode` is one of 2, 3, 4, 5, 6. The design says 2..6; 6
+    (upload failure) is included because a report can still be written for it.
+  - `CandidateIdMap.changes` is bounded by `MAX_INDEX_EDGES`; `UnroutableTrips` ids by
+    `MAX_TRIP_COUNT`, both as the design states.
+- **`ResultManifest`** requires the new fields. `routability` reuses the demand
+  `RoutabilityCounts` and `PerClassRoutability` shapes (so `byVehicleClass` has one key
+  per `VehicleClass` and no `bus`), but has **no `unroutableTripIds`**: the ids live in
+  `UnroutableTrips`, so the manifest stays small. The RF-25 balance rules apply, minus
+  the `tripCount` rule, which the run manifest does not have. `unroutableTripsKey` is
+  the only new optional field. The new fields are required for every status, not only
+  SUCCEEDED, because the runner writes a manifest only after it has the figures.
+- **`Run`**: `measurements`, `resultManifestChecksum` and `cancelRequestedAt` are
+  optional. `measurements.costIsEstimate` is the literal `true`, and
+  `estimatedCostUsd` may be absent when prices were unavailable (17.2).
+- **`CreateRunRequest.telemetry`** is an optional boolean; absent means off.
+- **`RUN_STATUS_RANK`** is the realtime-mqtt Lifecycle_Rank: 0 to 5 in forward order,
+  6 for the three terminal states. It is generated into Python so both sides share one
+  table. **Constants** `DEFAULT_RUN_SEED` 42, `DEFAULT_RUN_DURATION_SECONDS` 3,600,
+  `DEFAULT_TRAJECTORY_SAMPLE_SECONDS` 1 and `TRANSIT_BUS_LENGTH_METERS` 12 are
+  hypotheses until measured (A-04). New bounds: `MAX_RUN_RUNTIME_SECONDS` (86,400) for
+  every wall-clock figure and `MAX_RESULT_URLS` (`MAX_TRAJECTORY_KEYS` + 1).
+- **`runOutputKey` / `run_output_key`** builds `projects/{projectId}/runs/{runId}/outputs/{name}`.
+  `name` follows the `runInputKey` rule and additionally rejects `manifest.json`,
+  `metrics.json` and any `trajectories-*`, which have their own builders, so every
+  object has one key and `parseKey` stays unambiguous (a new `runOutput` kind).
+- **Python nested refinements.** The generated `RunResultsView` embeds generated copies
+  of `Run` and `ResultManifest`, so its subclass re-runs RF-07, RF-08 and the routability
+  balance with `/run` and `/manifest` prefixes, matching the TypeScript paths.
+- **Not changed:** `simtj_demand.routability` and the `BaseTransitRoute` import in the
+  runner's Python prerequisite test belong to other packages (see the report to the
+  parent agent).

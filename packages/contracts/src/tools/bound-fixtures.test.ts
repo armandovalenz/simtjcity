@@ -70,43 +70,46 @@ describe('generateBoundFixtures over the registry', () => {
     FULL_REGISTRY_TIMEOUT_MS,
   );
 
-  it('exceeds each bound by exactly one and fails only at that path', () => {
-    const files = filesByPath();
-    const cases = [
-      { bound: 'MAX_MESSAGE_LENGTH', pointer: '/message', code: 'TOO_LONG' },
-      { bound: 'MAX_FIELD_ERRORS', pointer: '/fieldErrors', code: 'TOO_MANY_ITEMS' },
-      { bound: 'MAX_JSON_POINTER_LENGTH', pointer: '/fieldErrors/0/path', code: 'TOO_LONG' },
-    ] as const;
-    for (const { bound, pointer, code } of cases) {
-      const base = `fixtures/invalid/error-envelope/bound-${bound}`;
-      const doc = JSON.parse(files.get(`${base}.json`) ?? 'null') as Doc;
-      const expected = JSON.parse(files.get(`${base}.expected.json`) ?? 'null') as unknown;
-      expect(expected).toEqual({
-        code: 'VALIDATION_ERROR',
-        paths: [pointer],
-        fieldCodes: { [pointer]: code },
-        criteria: ['20.5'],
-        refinements: [],
-      });
-      const fieldErrors = doc['fieldErrors'] as Doc[];
-      const value =
-        pointer === '/message'
-          ? doc['message']
-          : pointer === '/fieldErrors'
-            ? fieldErrors
-            : fieldErrors[0]?.['path'];
-      expect((value as string | unknown[]).length, bound).toBe(BOUNDS[bound] + 1);
-      const result = parseContract('ErrorEnvelope', doc);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.issues.code).toBe('VALIDATION_ERROR');
-        expect(result.issues.fieldErrors.map((fe) => [fe.path, fe.code])).toEqual([
-          [pointer, code],
-        ]);
+  it(
+    'exceeds each bound by exactly one and fails only at that path',
+    () => {
+      const files = filesByPath();
+      const cases = [
+        { bound: 'MAX_MESSAGE_LENGTH', pointer: '/message', code: 'TOO_LONG' },
+        { bound: 'MAX_FIELD_ERRORS', pointer: '/fieldErrors', code: 'TOO_MANY_ITEMS' },
+        { bound: 'MAX_JSON_POINTER_LENGTH', pointer: '/fieldErrors/0/path', code: 'TOO_LONG' },
+      ] as const;
+      for (const { bound, pointer, code } of cases) {
+        const base = `fixtures/invalid/error-envelope/bound-${bound}`;
+        const doc = JSON.parse(files.get(`${base}.json`) ?? 'null') as Doc;
+        const expected = JSON.parse(files.get(`${base}.expected.json`) ?? 'null') as unknown;
+        expect(expected).toEqual({
+          code: 'VALIDATION_ERROR',
+          paths: [pointer],
+          fieldCodes: { [pointer]: code },
+          criteria: ['20.5'],
+          refinements: [],
+        });
+        const fieldErrors = doc['fieldErrors'] as Doc[];
+        const value =
+          pointer === '/message'
+            ? doc['message']
+            : pointer === '/fieldErrors'
+              ? fieldErrors
+              : fieldErrors[0]?.['path'];
+        expect((value as string | unknown[]).length, bound).toBe(BOUNDS[bound] + 1);
+        const result = parseContract('ErrorEnvelope', doc);
+        expect(result.ok).toBe(false);
+        if (!result.ok) {
+          expect(result.issues.code).toBe('VALIDATION_ERROR');
+          expect(result.issues.fieldErrors.map((fe) => [fe.path, fe.code])).toEqual([
+            [pointer, code],
+          ]);
+        }
       }
-    }
-  });
-
+    },
+    FULL_REGISTRY_TIMEOUT_MS,
+  );
   it(
     'matches the committed bound fixtures byte for byte',
     () => {

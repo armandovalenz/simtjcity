@@ -1,0 +1,32 @@
+{
+  "recipeVersion": 1,
+  "contract": "CandidateIdMap",
+  "seed": {
+    "schemaVersion": "1.0.1",
+    "runId": "run-001",
+    "networkRevisionId": "net-001",
+    "scenarioVersionId": "v000002",
+    "changes": [
+      {
+        "kind": "EDGE",
+        "id": "edge-1",
+        "change": "REVERSED",
+        "opIds": [
+          "op-1"
+        ]
+      }
+    ]
+  },
+  "pointer": "/changes",
+  "bound": {
+    "constant": "MAX_INDEX_EDGES",
+    "keyword": "maxItems",
+    "value": 50000
+  },
+  "growth": {
+    "rule": "repeat-last-item",
+    "params": {}
+  },
+  "targetSize": 50001,
+  "sha256": "e29e5db241f9b58c56b20be8558071ea403f5caf317650bfb5bc16379ee100cb"
+}

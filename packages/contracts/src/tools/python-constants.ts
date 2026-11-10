@@ -51,7 +51,18 @@ import {
 } from '../constants/comparison.js';
 import { PLANNING_GOALS, PLANNING_LOCALES } from '../constants/planning.js';
 import { PROJECT_DELETION_STATUSES } from '../project/project-deletion.js';
-import { FAILURE_CATEGORIES, RUN_STATUSES, RUN_TRANSITIONS } from '../run/lifecycle.js';
+import {
+  DEFAULT_RUN_DURATION_SECONDS,
+  DEFAULT_RUN_SEED,
+  DEFAULT_TRAJECTORY_SAMPLE_SECONDS,
+  TRANSIT_BUS_LENGTH_METERS,
+} from '../constants/run.js';
+import {
+  FAILURE_CATEGORIES,
+  RUN_STATUSES,
+  RUN_STATUS_RANK,
+  RUN_TRANSITIONS,
+} from '../run/lifecycle.js';
 import { ID_PATTERNS } from '../primitives/ids.js';
 import { CURRENT_SCHEMA_VERSION } from '../primitives/schema-version.js';
 import { AUTHZ_REASON_ERROR_CODE } from '../access/authorize.js';
@@ -118,7 +129,12 @@ export const PYTHON_CONSTANTS: readonly PythonConstant[] = Object.freeze([
   { name: 'PROJECT_DELETION_STATUSES', value: PROJECT_DELETION_STATUSES },
   { name: 'RUN_STATUSES', value: RUN_STATUSES },
   { name: 'RUN_TRANSITIONS', value: RUN_TRANSITIONS },
+  { name: 'RUN_STATUS_RANK', value: RUN_STATUS_RANK },
   { name: 'FAILURE_CATEGORIES', value: FAILURE_CATEGORIES },
+  { name: 'DEFAULT_RUN_SEED', value: DEFAULT_RUN_SEED },
+  { name: 'DEFAULT_RUN_DURATION_SECONDS', value: DEFAULT_RUN_DURATION_SECONDS },
+  { name: 'DEFAULT_TRAJECTORY_SAMPLE_SECONDS', value: DEFAULT_TRAJECTORY_SAMPLE_SECONDS },
+  { name: 'TRANSIT_BUS_LENGTH_METERS', value: TRANSIT_BUS_LENGTH_METERS },
   { name: 'VEHICLE_CLASSES', value: VEHICLE_CLASSES },
   { name: 'VTYPE_DEFAULTS', value: VTYPE_DEFAULTS },
   { name: 'RENDERED_VEHICLE_TYPES', value: RENDERED_VEHICLE_TYPES },

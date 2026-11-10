@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "1.0.0",
+  "runId": "run-zonario01",
+  "exitCode": 3,
+  "category": "VALIDATION_FAILED",
+  "code": "VALIDATION_ERROR",
+  "detailCode": "UNKNOWN_REFERENCE",
+  "message": "An input does not match its checksum.",
+  "opId": "op-4",
+  "routeId": "bus-01",
+  "ids": [
+    "stop-a"
+  ],
+  "counts": {
+    "requestedTrips": 120,
+    "routedTrips": 100,
+    "unroutableTrips": 20
+  }
+}

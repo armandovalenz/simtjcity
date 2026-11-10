@@ -1,0 +1,1703 @@
+{
+  "schemaVersion": 1,
+  "description": "Shared TypeScript/Python Transition_Function cases. stored is the status found when the conditional write fails; expectedClassification applies to it. Do not edit by hand without regenerating both suites.",
+  "nowIso": "2026-01-01T00:00:00.000Z",
+  "cases": [
+    {
+      "name": "CREATED->VALIDATING repeated, target already stored",
+      "stored": "VALIDATING",
+      "request": {
+        "runId": "run-case01",
+        "from": "CREATED",
+        "to": "VALIDATING",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "VALIDATING",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "CREATED"
+            }
+          },
+          "decrementActive": false
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "CREATED->VALIDATING lost the race, another status stored",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "CREATED",
+        "to": "VALIDATING",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "VALIDATING",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "CREATED"
+            }
+          },
+          "decrementActive": false
+        }
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "VALIDATING->QUEUED repeated, target already stored",
+      "stored": "QUEUED",
+      "request": {
+        "runId": "run-case01",
+        "from": "VALIDATING",
+        "to": "QUEUED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "QUEUED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "VALIDATING"
+            }
+          },
+          "decrementActive": false
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "VALIDATING->QUEUED lost the race, another status stored",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "VALIDATING",
+        "to": "QUEUED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "QUEUED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "VALIDATING"
+            }
+          },
+          "decrementActive": false
+        }
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "QUEUED->PREPARING repeated, target already stored",
+      "stored": "PREPARING",
+      "request": {
+        "runId": "run-case01",
+        "from": "QUEUED",
+        "to": "PREPARING",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "PREPARING",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "QUEUED"
+            }
+          },
+          "decrementActive": false
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "QUEUED->PREPARING lost the race, another status stored",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "QUEUED",
+        "to": "PREPARING",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "PREPARING",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "QUEUED"
+            }
+          },
+          "decrementActive": false
+        }
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "PREPARING->RUNNING repeated, target already stored",
+      "stored": "RUNNING",
+      "request": {
+        "runId": "run-case01",
+        "from": "PREPARING",
+        "to": "RUNNING",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "RUNNING",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "PREPARING"
+            }
+          },
+          "decrementActive": false
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "PREPARING->RUNNING lost the race, another status stored",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "PREPARING",
+        "to": "RUNNING",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "RUNNING",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "PREPARING"
+            }
+          },
+          "decrementActive": false
+        }
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "RUNNING->FINALIZING repeated, target already stored",
+      "stored": "FINALIZING",
+      "request": {
+        "runId": "run-case01",
+        "from": "RUNNING",
+        "to": "FINALIZING",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "FINALIZING",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "RUNNING"
+            }
+          },
+          "decrementActive": false
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "RUNNING->FINALIZING lost the race, another status stored",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "RUNNING",
+        "to": "FINALIZING",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "FINALIZING",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "RUNNING"
+            }
+          },
+          "decrementActive": false
+        }
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "FINALIZING->SUCCEEDED repeated, target already stored",
+      "stored": "SUCCEEDED",
+      "request": {
+        "runId": "run-case01",
+        "from": "FINALIZING",
+        "to": "SUCCEEDED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "SUCCEEDED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "FINALIZING"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "FINALIZING->SUCCEEDED lost the race, another status stored",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "FINALIZING",
+        "to": "SUCCEEDED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "SUCCEEDED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "FINALIZING"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "CREATED->FAILED repeated, target already stored",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "CREATED",
+        "to": "FAILED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "FAILED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "CREATED"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "CREATED->FAILED lost the race, another status stored",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "CREATED",
+        "to": "FAILED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "FAILED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "CREATED"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "VALIDATING->FAILED repeated, target already stored",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "VALIDATING",
+        "to": "FAILED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "FAILED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "VALIDATING"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "VALIDATING->FAILED lost the race, another status stored",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "VALIDATING",
+        "to": "FAILED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "FAILED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "VALIDATING"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "QUEUED->FAILED repeated, target already stored",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "QUEUED",
+        "to": "FAILED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "FAILED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "QUEUED"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "QUEUED->FAILED lost the race, another status stored",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "QUEUED",
+        "to": "FAILED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "FAILED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "QUEUED"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "PREPARING->FAILED repeated, target already stored",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "PREPARING",
+        "to": "FAILED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "FAILED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "PREPARING"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "PREPARING->FAILED lost the race, another status stored",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "PREPARING",
+        "to": "FAILED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "FAILED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "PREPARING"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "RUNNING->FAILED repeated, target already stored",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "RUNNING",
+        "to": "FAILED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "FAILED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "RUNNING"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "RUNNING->FAILED lost the race, another status stored",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "RUNNING",
+        "to": "FAILED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "FAILED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "RUNNING"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "FINALIZING->FAILED repeated, target already stored",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "FINALIZING",
+        "to": "FAILED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "FAILED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "FINALIZING"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "FINALIZING->FAILED lost the race, another status stored",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "FINALIZING",
+        "to": "FAILED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "FAILED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "FINALIZING"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "CREATED->CANCELLED repeated, target already stored",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "CREATED",
+        "to": "CANCELLED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "CANCELLED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "CREATED"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "CREATED->CANCELLED lost the race, another status stored",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "CREATED",
+        "to": "CANCELLED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "CANCELLED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "CREATED"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "VALIDATING->CANCELLED repeated, target already stored",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "VALIDATING",
+        "to": "CANCELLED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "CANCELLED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "VALIDATING"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "VALIDATING->CANCELLED lost the race, another status stored",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "VALIDATING",
+        "to": "CANCELLED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "CANCELLED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "VALIDATING"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "QUEUED->CANCELLED repeated, target already stored",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "QUEUED",
+        "to": "CANCELLED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "CANCELLED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "QUEUED"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "QUEUED->CANCELLED lost the race, another status stored",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "QUEUED",
+        "to": "CANCELLED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "CANCELLED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "QUEUED"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "PREPARING->CANCELLED repeated, target already stored",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "PREPARING",
+        "to": "CANCELLED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "CANCELLED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "PREPARING"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "PREPARING->CANCELLED lost the race, another status stored",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "PREPARING",
+        "to": "CANCELLED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "CANCELLED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "PREPARING"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "RUNNING->CANCELLED repeated, target already stored",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "RUNNING",
+        "to": "CANCELLED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "CANCELLED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "RUNNING"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "RUNNING->CANCELLED lost the race, another status stored",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "RUNNING",
+        "to": "CANCELLED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "CANCELLED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "RUNNING"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "FINALIZING->CANCELLED repeated, target already stored",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "FINALIZING",
+        "to": "CANCELLED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "CANCELLED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "FINALIZING"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "FINALIZING->CANCELLED lost the race, another status stored",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "FINALIZING",
+        "to": "CANCELLED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "status": "CANCELLED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "FINALIZING"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "self CREATED->CREATED",
+      "stored": "CREATED",
+      "request": {
+        "runId": "run-case01",
+        "from": "CREATED",
+        "to": "CREATED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "NOT_IN_TABLE"
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "self VALIDATING->VALIDATING",
+      "stored": "VALIDATING",
+      "request": {
+        "runId": "run-case01",
+        "from": "VALIDATING",
+        "to": "VALIDATING",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "NOT_IN_TABLE"
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "self QUEUED->QUEUED",
+      "stored": "QUEUED",
+      "request": {
+        "runId": "run-case01",
+        "from": "QUEUED",
+        "to": "QUEUED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "NOT_IN_TABLE"
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "self PREPARING->PREPARING",
+      "stored": "PREPARING",
+      "request": {
+        "runId": "run-case01",
+        "from": "PREPARING",
+        "to": "PREPARING",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "NOT_IN_TABLE"
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "self RUNNING->RUNNING",
+      "stored": "RUNNING",
+      "request": {
+        "runId": "run-case01",
+        "from": "RUNNING",
+        "to": "RUNNING",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "NOT_IN_TABLE"
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "self FINALIZING->FINALIZING",
+      "stored": "FINALIZING",
+      "request": {
+        "runId": "run-case01",
+        "from": "FINALIZING",
+        "to": "FINALIZING",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "NOT_IN_TABLE"
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "self SUCCEEDED->SUCCEEDED",
+      "stored": "SUCCEEDED",
+      "request": {
+        "runId": "run-case01",
+        "from": "SUCCEEDED",
+        "to": "SUCCEEDED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "NOT_IN_TABLE"
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "self FAILED->FAILED",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "FAILED",
+        "to": "FAILED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "NOT_IN_TABLE"
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "self CANCELLED->CANCELLED",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "CANCELLED",
+        "to": "CANCELLED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "NOT_IN_TABLE"
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "outside the table SUCCEEDED->FAILED",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "SUCCEEDED",
+        "to": "FAILED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "NOT_IN_TABLE"
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "outside the table FAILED->SUCCEEDED",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "FAILED",
+        "to": "SUCCEEDED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "NOT_IN_TABLE"
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "outside the table CANCELLED->RUNNING",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "CANCELLED",
+        "to": "RUNNING",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "NOT_IN_TABLE"
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "outside the table RUNNING->QUEUED",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "RUNNING",
+        "to": "QUEUED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "NOT_IN_TABLE"
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "outside the table CREATED->QUEUED",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "CREATED",
+        "to": "QUEUED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "NOT_IN_TABLE"
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "outside the table QUEUED->SUCCEEDED",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "QUEUED",
+        "to": "SUCCEEDED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "NOT_IN_TABLE"
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "outside the table CREATED->SUCCEEDED",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "CREATED",
+        "to": "SUCCEEDED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "NOT_IN_TABLE"
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "outside the table FAILED->CANCELLED",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "FAILED",
+        "to": "CANCELLED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "NOT_IN_TABLE"
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "outside the table SUCCEEDED->CREATED",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "SUCCEEDED",
+        "to": "CREATED",
+        "correlationId": "11111111-2222-3333-4444-555555555555"
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "NOT_IN_TABLE"
+      },
+      "expectedClassification": "REJECTED"
+    },
+    {
+      "name": "executionArn with CREATED->VALIDATING",
+      "stored": "VALIDATING",
+      "request": {
+        "runId": "run-case01",
+        "from": "CREATED",
+        "to": "VALIDATING",
+        "correlationId": "11111111-2222-3333-4444-555555555555",
+        "set": {
+          "executionArn": "arn:aws:states:us-west-2:123456789012:execution:run:x"
+        }
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "executionArn": "arn:aws:states:us-west-2:123456789012:execution:run:x",
+              "status": "VALIDATING",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "CREATED"
+            }
+          },
+          "decrementActive": false
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "ecsTaskArn with PREPARING->RUNNING",
+      "stored": "RUNNING",
+      "request": {
+        "runId": "run-case01",
+        "from": "PREPARING",
+        "to": "RUNNING",
+        "correlationId": "11111111-2222-3333-4444-555555555555",
+        "set": {
+          "ecsTaskArn": "arn:aws:ecs:us-west-2:123456789012:task/c/t"
+        }
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "ecsTaskArn": "arn:aws:ecs:us-west-2:123456789012:task/c/t",
+              "status": "RUNNING",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "PREPARING"
+            }
+          },
+          "decrementActive": false
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "success fields with FINALIZING->SUCCEEDED",
+      "stored": "SUCCEEDED",
+      "request": {
+        "runId": "run-case01",
+        "from": "FINALIZING",
+        "to": "SUCCEEDED",
+        "correlationId": "11111111-2222-3333-4444-555555555555",
+        "set": {
+          "resultManifestS3Key": "projects/prj-case01/runs/run-case01/outputs/manifest.json",
+          "runFingerprint": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "measurements": {
+            "wallClockSeconds": 12.5,
+            "queueSeconds": 3,
+            "costIsEstimate": true
+          }
+        }
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "resultManifestS3Key": "projects/prj-case01/runs/run-case01/outputs/manifest.json",
+              "runFingerprint": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "measurements": {
+                "wallClockSeconds": 12.5,
+                "queueSeconds": 3,
+                "costIsEstimate": true
+              },
+              "status": "SUCCEEDED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "FINALIZING"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "failure and measurements with FINALIZING->FAILED",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "FINALIZING",
+        "to": "FAILED",
+        "correlationId": "11111111-2222-3333-4444-555555555555",
+        "set": {
+          "failure": {
+            "category": "SUMO_ERROR",
+            "code": "INTERNAL_ERROR",
+            "message": "The simulation failed."
+          },
+          "measurements": {
+            "wallClockSeconds": 12.5,
+            "queueSeconds": 3,
+            "costIsEstimate": true
+          }
+        }
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "failure": {
+                "category": "SUMO_ERROR",
+                "code": "INTERNAL_ERROR",
+                "message": "The simulation failed."
+              },
+              "measurements": {
+                "wallClockSeconds": 12.5,
+                "queueSeconds": 3,
+                "costIsEstimate": true
+              },
+              "status": "FAILED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "FINALIZING"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "measurements with QUEUED->CANCELLED",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "QUEUED",
+        "to": "CANCELLED",
+        "correlationId": "11111111-2222-3333-4444-555555555555",
+        "set": {
+          "measurements": {
+            "wallClockSeconds": 12.5,
+            "queueSeconds": 3,
+            "costIsEstimate": true
+          }
+        }
+      },
+      "expectedPlanOrReason": {
+        "ok": true,
+        "plan": {
+          "update": {
+            "key": {
+              "PK": "RUN#run-case01",
+              "SK": "META"
+            },
+            "set": {
+              "measurements": {
+                "wallClockSeconds": 12.5,
+                "queueSeconds": 3,
+                "costIsEstimate": true
+              },
+              "status": "CANCELLED",
+              "updatedAt": "2026-01-01T00:00:00.000Z"
+            },
+            "condition": {
+              "status": "QUEUED"
+            }
+          },
+          "decrementActive": true
+        }
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "failure refused with RUNNING->FINALIZING",
+      "stored": "FINALIZING",
+      "request": {
+        "runId": "run-case01",
+        "from": "RUNNING",
+        "to": "FINALIZING",
+        "correlationId": "11111111-2222-3333-4444-555555555555",
+        "set": {
+          "failure": {
+            "category": "SUMO_ERROR",
+            "code": "INTERNAL_ERROR",
+            "message": "The simulation failed."
+          }
+        }
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "FIELD_NOT_ALLOWED"
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "failure refused with CANCELLED target",
+      "stored": "CANCELLED",
+      "request": {
+        "runId": "run-case01",
+        "from": "RUNNING",
+        "to": "CANCELLED",
+        "correlationId": "11111111-2222-3333-4444-555555555555",
+        "set": {
+          "failure": {
+            "category": "SUMO_ERROR",
+            "code": "INTERNAL_ERROR",
+            "message": "The simulation failed."
+          }
+        }
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "FIELD_NOT_ALLOWED"
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "resultManifestS3Key refused with FAILED target",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "FINALIZING",
+        "to": "FAILED",
+        "correlationId": "11111111-2222-3333-4444-555555555555",
+        "set": {
+          "resultManifestS3Key": "projects/prj-case01/runs/run-case01/outputs/manifest.json"
+        }
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "FIELD_NOT_ALLOWED"
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "runFingerprint refused with FAILED target",
+      "stored": "FAILED",
+      "request": {
+        "runId": "run-case01",
+        "from": "RUNNING",
+        "to": "FAILED",
+        "correlationId": "11111111-2222-3333-4444-555555555555",
+        "set": {
+          "runFingerprint": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "FIELD_NOT_ALLOWED"
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "measurements refused with non-terminal target",
+      "stored": "VALIDATING",
+      "request": {
+        "runId": "run-case01",
+        "from": "CREATED",
+        "to": "VALIDATING",
+        "correlationId": "11111111-2222-3333-4444-555555555555",
+        "set": {
+          "measurements": {
+            "wallClockSeconds": 12.5,
+            "queueSeconds": 3,
+            "costIsEstimate": true
+          }
+        }
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "FIELD_NOT_ALLOWED"
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "resultManifestS3Key refused with FINALIZING target",
+      "stored": "FINALIZING",
+      "request": {
+        "runId": "run-case01",
+        "from": "RUNNING",
+        "to": "FINALIZING",
+        "correlationId": "11111111-2222-3333-4444-555555555555",
+        "set": {
+          "resultManifestS3Key": "projects/prj-case01/runs/run-case01/outputs/manifest.json"
+        }
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "FIELD_NOT_ALLOWED"
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    },
+    {
+      "name": "unknown field refused",
+      "stored": "VALIDATING",
+      "request": {
+        "runId": "run-case01",
+        "from": "CREATED",
+        "to": "VALIDATING",
+        "correlationId": "11111111-2222-3333-4444-555555555555",
+        "set": {
+          "foo": "bar"
+        }
+      },
+      "expectedPlanOrReason": {
+        "ok": false,
+        "reason": "FIELD_NOT_ALLOWED"
+      },
+      "expectedClassification": "ALREADY_APPLIED"
+    }
+  ]
+}

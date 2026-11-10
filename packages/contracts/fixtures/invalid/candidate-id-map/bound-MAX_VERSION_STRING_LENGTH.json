@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "1.0.11111111111111111111111111111",
+  "runId": "run-001",
+  "networkRevisionId": "net-001",
+  "scenarioVersionId": "v000002",
+  "changes": [
+    {
+      "kind": "EDGE",
+      "id": "edge-1",
+      "change": "REVERSED",
+      "opIds": [
+        "op-1"
+      ]
+    }
+  ]
+}

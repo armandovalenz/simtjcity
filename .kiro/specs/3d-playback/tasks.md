@@ -240,7 +240,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Re-export every symbol named in design "Components and Interfaces" for the core modules. `src/index.test.ts` asserts the export name list, so an accidental removal fails. The README lists modules, the purity rule and the test commands.
     - _Requirements: 12.1, 12.3_
 
-- [ ] 12. Checkpoint: Playback_Core
+- [x] 12. Checkpoint: Playback_Core
   - Run `pnpm --filter @simtj/playback test`, `pnpm --filter @simtj/playback typecheck` and `pnpm --filter @simtj/playback lint`. Confirm Properties 1, 3 to 8 and 10 to 18 ran at 100 runs each. Ensure all pass, and ask the user if questions arise.
 
 - [ ] 13. Feature skeleton, endpoints, logging and Role_Gate

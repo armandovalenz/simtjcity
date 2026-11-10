@@ -1,0 +1,10 @@
+{
+  "comparisonId": "cmp-zonario01",
+  "baselineRunId": "run-baseline0",
+  "comparisonRunIds": [
+    "run-candidate0"
+  ],
+  "comparisonKind": "DEMAND",
+  "comparable": false,
+  "createdAt": "2026-01-02T03:04:05.000Z"
+}

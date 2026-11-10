@@ -1,0 +1,25 @@
+{
+  "items": [
+    {
+      "comparisonId": "cmp-zonario01",
+      "baselineRunId": "run-baseline0",
+      "comparisonRunIds": [
+        "run-candidate0"
+      ],
+      "comparisonKind": "STREET_CHANGE",
+      "comparable": true,
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    },
+    {
+      "comparisonId": "cmp-zonario02",
+      "baselineRunId": "run-baseline0",
+      "comparisonRunIds": [
+        "run-candidate0"
+      ],
+      "comparisonKind": "STREET_CHANGE",
+      "comparable": true,
+      "createdAt": "2026-01-02T03:04:05.000Z"
+    }
+  ],
+  "nextToken": "opaque-token-0"
+}

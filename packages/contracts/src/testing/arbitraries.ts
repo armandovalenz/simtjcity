@@ -112,9 +112,11 @@ export const projectMemberViewArbitrary = fc.record({
 export const projectMemberListResponseArbitrary = fc.record({
   items: fc.array(projectMemberViewArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
   nextCursor: fc.option(
-    fc.array(fc.constantFrom('a', 'b', 'c', '0', '1', '2', '-', '_'), {
-      maxLength: MAX_CORPUS_STRING,
-    }).map((chars) => chars.join('')),
+    fc
+      .array(fc.constantFrom('a', 'b', 'c', '0', '1', '2', '-', '_'), {
+        maxLength: MAX_CORPUS_STRING,
+      })
+      .map((chars) => chars.join('')),
     { nil: null },
   ),
 });
@@ -307,10 +309,13 @@ export const sumoIdArbitrary: fc.Arbitrary<string> = fc
 
 /** A `sha256:<64 hex>` checksum, matching `Sha256ChecksumSchema` (4.4). */
 export const sha256ChecksumArbitrary: fc.Arbitrary<string> = fc
-  .array(fc.constantFrom('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'), {
-    minLength: 64,
-    maxLength: 64,
-  })
+  .array(
+    fc.constantFrom('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'),
+    {
+      minLength: 64,
+      maxLength: 64,
+    },
+  )
   .map((chars) => `sha256:${chars.join('')}`);
 
 /** A bbox inside SERVICE_REGION_BBOX_WGS84 with min < max on both axes, matching `BboxWgs84Schema`. */
@@ -611,7 +616,10 @@ export const odCellArbitrary = fc.record({
 export const odMatrixArbitrary: fc.Arbitrary<unknown[]> = fc
   .array(odCellArbitrary, { maxLength: MAX_CORPUS_ARRAY })
   .map((cells) =>
-    cells.map((cell, index) => ({ ...cell, originZoneId: `o${String(index)}-${cell.originZoneId}` })),
+    cells.map((cell, index) => ({
+      ...cell,
+      originZoneId: `o${String(index)}-${cell.originZoneId}`,
+    })),
   );
 
 /** A `TimeProfile` (24.19) obeying RF-21: `endSeconds > startSeconds`. */
@@ -620,7 +628,10 @@ export const timeProfileArbitrary = fc
     fc.integer({ min: 0, max: 40_000 }),
     fc.integer({ min: 1, max: 40_000 }),
     fc.integer({ min: 1, max: 3_600 }),
-    fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { minLength: 1, maxLength: MAX_CORPUS_ARRAY }),
+    fc.array(fc.double({ min: 0, max: 1, noNaN: true }), {
+      minLength: 1,
+      maxLength: MAX_CORPUS_ARRAY,
+    }),
   )
   .map(([start, span, sliceSeconds, shares]) => ({
     timeWindow: { startSeconds: start, endSeconds: start + span },
@@ -711,32 +722,37 @@ export const demandBuildIdArbitrary: fc.Arbitrary<string> = fc
   .map((suffix) => `dbuild-${suffix}`);
 
 /** A `DemandBuild.failure`, with `retryable` always matching the code table (RF-15). */
-const demandBuildFailureArbitrary = fc.record(
-  {
-    code: fc.constantFrom(...ERROR_CODES),
-    message: fc
-      .array(fc.constantFrom('a', 'b', 'c', ' ', '1'), { minLength: 0, maxLength: MAX_CORPUS_STRING })
-      .map((chars) => chars.join('')),
-    details: fc.option(
-      fc.record(
-        {
-          totalTrips: fc.integer({ min: 0, max: 1_000 }),
-          byVehicleClass: fc.constant(
-            Object.fromEntries(VEHICLE_CLASSES.map((c) => [c, 0])) as Record<string, number>,
-          ),
-          tool: nameArbitrary,
-        },
-        { requiredKeys: [] },
+const demandBuildFailureArbitrary = fc
+  .record(
+    {
+      code: fc.constantFrom(...ERROR_CODES),
+      message: fc
+        .array(fc.constantFrom('a', 'b', 'c', ' ', '1'), {
+          minLength: 0,
+          maxLength: MAX_CORPUS_STRING,
+        })
+        .map((chars) => chars.join('')),
+      details: fc.option(
+        fc.record(
+          {
+            totalTrips: fc.integer({ min: 0, max: 1_000 }),
+            byVehicleClass: fc.constant(
+              Object.fromEntries(VEHICLE_CLASSES.map((c) => [c, 0])) as Record<string, number>,
+            ),
+            tool: nameArbitrary,
+          },
+          { requiredKeys: [] },
+        ),
+        { nil: undefined },
       ),
-      { nil: undefined },
-    ),
-  },
-  { requiredKeys: ['code', 'message'] },
-).map((failure) => {
-  const retryable = ERROR_CODE_TABLE[failure.code].retryable;
-  const { details, ...rest } = failure;
-  return details === undefined ? { ...rest, retryable } : { ...rest, retryable, details };
-});
+    },
+    { requiredKeys: ['code', 'message'] },
+  )
+  .map((failure) => {
+    const retryable = ERROR_CODE_TABLE[failure.code].retryable;
+    const { details, ...rest } = failure;
+    return details === undefined ? { ...rest, retryable } : { ...rest, retryable, details };
+  });
 
 /**
  * `DemandBuild` documents (24.25) obeying RF-22 and RF-15. A READY build carries
@@ -875,10 +891,30 @@ export const demandRevisionManifestArbitrary = fc
       provenance: { correlationId: base.correlationId, inputFingerprint: base.inputFingerprint },
       synthetic: true as const,
       artifacts: [
-        { role: 'odInputs', s3Key: `projects/${base.demandRevisionId}/od-inputs.json`, checksum: `sha256:${'0'.repeat(64)}`, bytes: 1 },
-        { role: 'vtypes', s3Key: `projects/${base.demandRevisionId}/vtypes.add.xml`, checksum: `sha256:${'1'.repeat(64)}`, bytes: 2 },
-        { role: 'trips', s3Key: `projects/${base.demandRevisionId}/trips.trips.xml`, checksum: `sha256:${'2'.repeat(64)}`, bytes: 3 },
-        { role: 'routes', s3Key: `projects/${base.demandRevisionId}/routes.rou.xml`, checksum: `sha256:${'3'.repeat(64)}`, bytes: 4 },
+        {
+          role: 'odInputs',
+          s3Key: `projects/${base.demandRevisionId}/od-inputs.json`,
+          checksum: `sha256:${'0'.repeat(64)}`,
+          bytes: 1,
+        },
+        {
+          role: 'vtypes',
+          s3Key: `projects/${base.demandRevisionId}/vtypes.add.xml`,
+          checksum: `sha256:${'1'.repeat(64)}`,
+          bytes: 2,
+        },
+        {
+          role: 'trips',
+          s3Key: `projects/${base.demandRevisionId}/trips.trips.xml`,
+          checksum: `sha256:${'2'.repeat(64)}`,
+          bytes: 3,
+        },
+        {
+          role: 'routes',
+          s3Key: `projects/${base.demandRevisionId}/routes.rou.xml`,
+          checksum: `sha256:${'3'.repeat(64)}`,
+          bytes: 4,
+        },
       ],
       createdAt: base.createdAt,
     };
@@ -1013,8 +1049,7 @@ export const proposalIdArbitrary: fc.Arbitrary<string> = fc
   .map((suffix) => `prop-${suffix}`);
 
 /** A `candidateId`, matching `CandidateIdSchema` (DC-12): no prefix, scoped to its proposal. */
-export const candidateIdArbitrary: fc.Arbitrary<string> = fc
-  .stringMatching(/^[a-z0-9]{1,12}$/);
+export const candidateIdArbitrary: fc.Arbitrary<string> = fc.stringMatching(/^[a-z0-9]{1,12}$/);
 
 /** A `createdBy` union value (4.3): a `USER` or an `AI_APPROVED` origin. */
 export const createdByArbitrary = fc.oneof(
@@ -1078,10 +1113,9 @@ export const scenarioVersionArbitrary = fc
       createdAt: utcTimestampArbitrary,
     }),
     versionAndParentArbitrary,
-    fc.option(
-      fc.tuple(demandRevisionIdArbitrary, uuidArbitrary, utcTimestampArbitrary),
-      { nil: undefined },
-    ),
+    fc.option(fc.tuple(demandRevisionIdArbitrary, uuidArbitrary, utcTimestampArbitrary), {
+      nil: undefined,
+    }),
   )
   .map(([base, version, demandSwitch]) => {
     const common = {
@@ -1293,25 +1327,26 @@ export const runArbitrary = fc
       resultManifestChecksum,
       cancelRequestedAt,
     ]) => {
-    const optional: Record<string, unknown> = {};
-    if (executionArn !== undefined) optional['executionArn'] = executionArn;
-    if (ecsTaskArn !== undefined) optional['ecsTaskArn'] = ecsTaskArn;
-    if (measurements !== undefined) optional['measurements'] = measurements;
-    if (resultManifestChecksum !== undefined) {
-      optional['resultManifestChecksum'] = resultManifestChecksum;
-    }
-    if (cancelRequestedAt !== undefined) optional['cancelRequestedAt'] = cancelRequestedAt;
-    const common = { ...base, status, ...optional };
-    if (status === 'SUCCEEDED') {
-      return {
-        ...common,
-        resultManifestS3Key: `projects/${base.projectId}/runs/${base.runId}/result-manifest.json`,
-        runFingerprint: fingerprint,
-      };
-    }
-    if (status === 'FAILED') return { ...common, failure };
-    return common;
-  });
+      const optional: Record<string, unknown> = {};
+      if (executionArn !== undefined) optional['executionArn'] = executionArn;
+      if (ecsTaskArn !== undefined) optional['ecsTaskArn'] = ecsTaskArn;
+      if (measurements !== undefined) optional['measurements'] = measurements;
+      if (resultManifestChecksum !== undefined) {
+        optional['resultManifestChecksum'] = resultManifestChecksum;
+      }
+      if (cancelRequestedAt !== undefined) optional['cancelRequestedAt'] = cancelRequestedAt;
+      const common = { ...base, status, ...optional };
+      if (status === 'SUCCEEDED') {
+        return {
+          ...common,
+          resultManifestS3Key: `projects/${base.projectId}/runs/${base.runId}/result-manifest.json`,
+          runFingerprint: fingerprint,
+        };
+      }
+      if (status === 'FAILED') return { ...common, failure };
+      return common;
+    },
+  );
 
 /** `CreateRunRequest` bodies (1.8): the version to run plus optional seed/duration. */
 export const createRunRequestArbitrary = fc.record(
@@ -1491,7 +1526,10 @@ export const runStageEventArbitrary = fc
 export const runWarningEventArbitrary = fc
   .tuple(
     runEventCommonArbitrary,
-    fc.array(fc.constantFrom('A', 'B', 'C', '_', '1'), { minLength: 1, maxLength: MAX_CORPUS_STRING }),
+    fc.array(fc.constantFrom('A', 'B', 'C', '_', '1'), {
+      minLength: 1,
+      maxLength: MAX_CORPUS_STRING,
+    }),
     fc.array(fc.constantFrom('a', 'b', ' ', '1'), { minLength: 0, maxLength: MAX_CORPUS_STRING }),
   )
   .map(([common, code, message]) => ({
@@ -1530,8 +1568,8 @@ export const runEventArbitrary = fc.oneof(
 // --- TrajectoryChunk (Requirement 12) --------------------------------------
 
 /** An open `vehicleType` matching `^[a-z][a-z0-9_]{0,31}$`, often absent from RENDERED_VEHICLE_TYPES. */
-export const vehicleTypeArbitrary: fc.Arbitrary<string> = fc
-  .stringMatching(/^[a-z][a-z0-9_]{0,15}$/);
+export const vehicleTypeArbitrary: fc.Arbitrary<string> =
+  fc.stringMatching(/^[a-z][a-z0-9_]{0,15}$/);
 
 /**
  * A `TrajectoryChunk` (12.1) obeying RF-10: `start < end`, every frame time
@@ -1938,9 +1976,7 @@ export const planningProposalArbitrary = fc
       createdAt,
     ]) =>
       fc
-        .tuple(
-          ...Array.from({ length: candidateCount }, (_v, i) => planningCandidateArbitrary(i)),
-        )
+        .tuple(...Array.from({ length: candidateCount }, (_v, i) => planningCandidateArbitrary(i)))
         .map((candidates) => ({
           schemaVersion: CURRENT_SCHEMA_VERSION.PlanningProposal,
           proposalId,
@@ -2229,7 +2265,6 @@ export const zoneSetQueryArbitrary = fc.record(
   { requiredKeys: [] },
 );
 
-
 const osmIdArbitrary: fc.Arbitrary<number> = fc.integer({ min: 0, max: 2_000_000_000 });
 const generatedReasonArbitrary = fc.constantFrom(
   'JOINED_CLUSTER',
@@ -2253,7 +2288,10 @@ export const conversionSettingsArbitrary = fc.record({
   vehiclePermittedClass: fc.constant('passenger' as const),
   netconvertVersion: fc.constantFrom('1.20.0', '1.21.0'),
   netconvertOptions: fc.array(
-    fc.record({ name: fc.constantFrom('--proj', '--junctions.join'), value: fc.constantFrom('true', 'x') }),
+    fc.record({
+      name: fc.constantFrom('--proj', '--junctions.join'),
+      value: fc.constantFrom('true', 'x'),
+    }),
     { maxLength: MAX_CORPUS_ARRAY },
   ),
   transitRouteTypes: fc.constantFrom([] as 'bus'[], ['bus'] as 'bus'[]),
@@ -2376,3 +2414,82 @@ export const allowlistUserPageArbitrary = fc.record({
   items: fc.array(allowlistUserArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
   nextCursor: fc.option(cursorArbitrary, { nil: null }),
 });
+
+// --- Playback and comparison gaps (DC-31) ----------------------------------
+
+/**
+ * A `BboxWgs84` (`[minLon, minLat, maxLon, maxLat]`) inside `SERVICE_REGION_BBOX_WGS84`
+ * with min < max on both axes, accepted by `BboxWgs84Schema` (3d-playback A-16, X-07).
+ */
+export const bboxWgs84Arbitrary: fc.Arbitrary<[number, number, number, number]> =
+  serviceRegionBboxArbitrary;
+
+/** `CreateComparisonRequest` bodies (CR-03): 1 to MAX_COMPARISON_RUNS candidates, optional keys. */
+export const createComparisonRequestArbitrary = fc.record(
+  {
+    projectId: projectIdArbitrary,
+    baselineRunId: runIdArbitrary,
+    comparisonRunIds: fc.array(runIdArbitrary, { minLength: 1, maxLength: MAX_CORPUS_ARRAY }),
+    requireComparable: fc.boolean(),
+    comparisonKind: fc.constantFrom('STREET_CHANGE' as const, 'DEMAND' as const),
+  },
+  { requiredKeys: ['projectId', 'baselineRunId', 'comparisonRunIds'] },
+);
+
+/** `ComparisonSummary` views (CR-06). */
+export const comparisonSummaryArbitrary = fc.record({
+  comparisonId: comparisonIdArbitrary,
+  baselineRunId: runIdArbitrary,
+  comparisonRunIds: fc.array(runIdArbitrary, { minLength: 1, maxLength: MAX_CORPUS_ARRAY }),
+  comparisonKind: fc.constantFrom('STREET_CHANGE' as const, 'DEMAND' as const),
+  comparable: fc.boolean(),
+  createdAt: utcTimestampArbitrary,
+});
+
+/** `ComparisonListResponse` pages (CR-06): 0 to MAX_CORPUS_ARRAY summaries and a token or `null`. */
+export const comparisonListResponseArbitrary = fc.record({
+  items: fc.array(comparisonSummaryArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
+  nextToken: fc.option(cursorArbitrary, { nil: null }),
+});
+
+/**
+ * A `DeltaEntry` whose percentage is not representable (CR-04): a tiny non-zero
+ * baseline makes `delta / baseline * 100` exceed `MAX_DELTA_PERCENT`, so
+ * `deltaPercent` is null and `deltaPercentReason` is `OUT_OF_RANGE`.
+ */
+export const outOfRangeDeltaEntryArbitrary = fc
+  .tuple(runIdArbitrary, fc.constantFrom(...D02_METRICS), fc.integer({ min: 1, max: 1_000 }))
+  .map(([candidateRunId, metric, candidate]) => ({
+    ...deltaEntry(candidateRunId, metric, 1e-20, candidate),
+    deltaPercent: null,
+    deltaPercentReason: 'OUT_OF_RANGE' as const,
+  }));
+
+/** An `EdgeMetricItem` (3d-playback A-01): all four figures inside their bounds. */
+export const edgeMetricItemArbitrary = fc.record({
+  edgeId: sumoIdArbitrary,
+  meanSpeedMps: fc.double({ min: 0, max: 100, noNaN: true, noDefaultInfinity: true }),
+  meanWaitingTimeSeconds: fc.double({
+    min: 0,
+    max: 1_000_000,
+    noNaN: true,
+    noDefaultInfinity: true,
+  }),
+  occupancyPercent: fc.double({ min: 0, max: 100, noNaN: true, noDefaultInfinity: true }),
+});
+
+/** `EdgeMetrics` documents: 0 to MAX_CORPUS_ARRAY items with unique `edgeId` (the index is appended). */
+export const edgeMetricsArbitrary = fc
+  .tuple(
+    networkRevisionIdArbitrary,
+    fc.array(edgeMetricItemArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
+  )
+  .map(([networkRevisionId, items]) => ({
+    schemaVersion: CURRENT_SCHEMA_VERSION.EdgeMetrics,
+    networkRevisionId,
+    // Distinct edge IDs: a short unique prefix keeps the 128-character limit (RF: unique edgeId).
+    items: items.map((item, index) => ({
+      ...item,
+      edgeId: `e${String(index)}-${item.edgeId.slice(0, 100)}`,
+    })),
+  }));

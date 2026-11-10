@@ -1,0 +1,8 @@
+{
+  "projectId": "prj-tijuana",
+  "baselineRunId": "run-baseline0",
+  "comparisonRunIds": [
+    "run-candidate0"
+  ],
+  "comparable": true
+}

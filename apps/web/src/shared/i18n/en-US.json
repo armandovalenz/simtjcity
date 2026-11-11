@@ -345,7 +345,17 @@
     "liveUnavailableForRole": "Live updates are not available for your role.",
     "storedStatus": "Stored status",
     "simulatedNote": "Simulated results from synthetic demand. Not observed traffic.",
-    "title": "Run status"
+    "title": "Run status",
+    "connection.reconnectingAttempt": "Reconnecting (attempt {n} of 10)",
+    "lastKnownNotLive": "Last known status, not live",
+    "staleNoUpdates": "No live updates for 30 seconds",
+    "telemetrySampled": "Showing {n} sampled vehicles. Full results are available after the run finishes.",
+    "simulationOutputNote": "Progress, warnings and vehicle samples are simulation output.",
+    "replayHandoffVerified": "Live progress ended. Replay uses the verified stored results, which can differ from the live samples.",
+    "replayOpensWhenFinished": "Replay opens when the run finishes.",
+    "progressLabel": "Progress",
+    "connectionLabel": "Connection",
+    "warningsLabel": "Warnings"
   },
   "comparison": {},
   "evaluation": {

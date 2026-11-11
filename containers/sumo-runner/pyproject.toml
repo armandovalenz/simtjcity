@@ -4,12 +4,11 @@ version = "0.0.0"
 requires-python = ">=3.12,<3.13"
 # SUMO pin: eclipse-sumo, sumolib and traci must equal the image SUMO_VERSION
 # (scripts/check_sumo_pin.py) and the root dev-group eclipse-sumo pin.
-# The realtime Python publisher distribution (X-09, realtime-mqtt services/realtime/python)
-# is NOT listed yet: that uv member does not exist. Add it here once it lands.
 dependencies = [
   "simtj-contracts",
   "simtj-geoprep",
   "simtj-demand",
+  "simtj-realtime",
   "eclipse-sumo==1.28.0",
   "sumolib==1.28.0",
   "traci==1.28.0",

@@ -6,9 +6,9 @@ Reads ``RUN_ID``, ``CORRELATION_ID``, ``RUN_INPUT_MANIFEST_KEY``, ``OUTPUT_PREFI
 image). Installs the ``SIGTERM`` handler, calls ``execute_run`` and exits with the
 Runner_Exit_Code.
 
-The realtime Python publisher (X-09) does not exist in this repository yet, so the task uses
-``UnavailableEventSink``: stage events are not published, the failure is logged and the run state
-is unaffected (4.7). That is a stated blocker, not a pretended publication.
+Events go through ``simtj_realtime.RunEventPublisher`` over ``IotDataTransport`` (endpoint from
+``IOT_DATA_ENDPOINT``). When the endpoint is unset the task falls back to ``UnavailableEventSink``:
+nothing is published, each failure is logged and the run state is unaffected (4.7).
 """
 
 from __future__ import annotations
@@ -22,9 +22,11 @@ from pathlib import Path
 from typing import Final
 
 import boto3
+from simtj_realtime import IotDataTransport, RunEventPublisher
 
 from simtj_runner.adapters.aws import DynamoRunStatusStore, S3BlobStore, ecs_task_arn
 from simtj_runner.adapters.local import UnavailableEventSink
+from simtj_runner.adapters.realtime import RealtimeEventSink
 from simtj_runner.clock import SystemClock
 from simtj_runner.context import RunContext
 from simtj_runner.control import RunControl
@@ -33,7 +35,7 @@ from simtj_runner.errors import RunnerFailure
 from simtj_runner.exit_codes import RunnerExit
 from simtj_runner.logging import JsonLogger
 from simtj_runner.pipeline import execute_run
-from simtj_runner.ports import RunnerPorts
+from simtj_runner.ports import EventSink, RunnerPorts
 from simtj_runner.tools import Tools
 
 REQUIRED_ENV: Final[tuple[str, ...]] = (
@@ -74,6 +76,14 @@ def context_from_env(env: Mapping[str, str], started_monotonic: float) -> RunCon
     )
 
 
+def build_event_sink(env: Mapping[str, str], env_name: str) -> EventSink:
+    """The realtime sink when ``IOT_DATA_ENDPOINT`` is set, else the labelled unavailable sink."""
+    endpoint = env.get("IOT_DATA_ENDPOINT", "").strip()
+    if not endpoint:
+        return UnavailableEventSink()
+    return RealtimeEventSink(RunEventPublisher(IotDataTransport(endpoint)), env_name)
+
+
 def main() -> int:
     log = JsonLogger()
     clock = SystemClock()
@@ -86,7 +96,7 @@ def main() -> int:
         return int(failure.exit_code)
     control = RunControl(clock, ctx.started_monotonic, ctx.max_runtime_seconds)
     signal.signal(signal.SIGTERM, lambda _signum, _frame: control.terminate())
-    events = UnavailableEventSink()
+    events = build_event_sink(os.environ, ctx.env_name)
     status = DynamoRunStatusStore(
         client=boto3.client("dynamodb"),
         table=os.environ["SIMULATIONS_TABLE"],

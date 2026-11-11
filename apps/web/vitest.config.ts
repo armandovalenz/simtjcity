@@ -17,5 +17,11 @@ export default defineConfig({
     ],
     environment: 'jsdom',
     watch: false,
+    // Test-health: root `pnpm test` runs every workspace in parallel. Measured under
+    // that load: first ESLint start in lint-fixtures, jsdom property suites 1.3-12 s under load; vitest's 5 s default
+    // flaked. 30 s is ~3x+ the loaded worst case for tests without an explicit
+    // timeout and still fails a stuck test. No assertion or run count changed.
+    testTimeout: 30_000,
+    hookTimeout: 60_000,
   },
 });

@@ -58,6 +58,9 @@ const S3_PATTERN_NAMES = Object.keys(S3_PATTERNS) as S3PatternName[];
 const ALLOWED_NARROW_DELETE: Readonly<Record<string, ReadonlySet<S3PatternName>>> = {
   'orphan-sweeper': new Set<S3PatternName>(['networkRevision', 'zoneSet', 'scenarioVersion']),
   comparison: new Set<S3PatternName>(['comparisonResult']),
+  // SR-02 and X-02: Self_Cleanup on the one key kind each role writes.
+  'run-create': new Set<S3PatternName>(['runInputs']),
+  'demand-build-task': new Set<S3PatternName>(['demand']),
   'planning-worker': new Set<S3PatternName>(['planningResult']),
   'evaluation-worker': new Set<S3PatternName>(['evaluationReport']),
 };
@@ -243,7 +246,8 @@ function refViolations(entry: PermissionEntry): RuleCount {
         (r) => r.kind === 'function' && r.id === 'project-delete-worker',
       );
       if (invokesDeleteWorker && component !== 'project-delete-api') bump('PROJECT_DELETE_INVOKER');
-      if (component === 'project-delete-api' && !invokesDeleteWorker) bump('PROJECT_DELETE_INVOKER');
+      if (component === 'project-delete-api' && !invokesDeleteWorker)
+        bump('PROJECT_DELETE_INVOKER');
     }
 
     // PROJECT_DELETE_EXCLUSIVE — version/batch-write half (3.16, 22.5, 22.6)
@@ -281,7 +285,8 @@ function refViolations(entry: PermissionEntry): RuleCount {
   if (isDeleteWorker && entry.actions.includes('s3:ListBucket')) {
     const hasBucket = entry.resources.some((r) => r.kind === 's3Bucket');
     const prefixes = entry.conditions?.['StringLike']?.['s3:prefix'];
-    const prefixList = prefixes === undefined ? [] : typeof prefixes === 'string' ? [prefixes] : prefixes;
+    const prefixList =
+      prefixes === undefined ? [] : typeof prefixes === 'string' ? [prefixes] : prefixes;
     if (!hasBucket && !prefixList.includes(S3_PATTERNS.project)) bump('PROJECT_DELETE_EXCLUSIVE');
   }
 
@@ -399,9 +404,9 @@ const resourceRefArb: fc.Arbitrary<ResourceRef> = fc.oneof(
     .map(([t, index]): ResourceRef =>
       index === undefined ? { kind: 'table', table: t } : { kind: 'table', table: t, index },
     ),
-  fc.constantFrom('planning' as const, 'evaluation' as const).map(
-    (id): ResourceRef => ({ kind: 'agentRuntime', id }),
-  ),
+  fc
+    .constantFrom('planning' as const, 'evaluation' as const)
+    .map((id): ResourceRef => ({ kind: 'agentRuntime', id })),
   functionIdArb.map((id): ResourceRef => ({ kind: 'function', id })),
   fc.constant<ResourceRef>({ kind: 'fallbackFlag' }),
   fc.constant<ResourceRef>({ kind: 'limits', names: 'ALL' }),

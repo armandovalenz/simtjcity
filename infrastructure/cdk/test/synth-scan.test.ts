@@ -103,9 +103,7 @@ function synthApp(env: Env, outdir: string): import('aws-cdk-lib/cx-api').CloudA
   const auth = new AuthStack(app, p('Auth'), {
     config,
     crossRegionReferences: true,
-    ...(webCert.authCertificate !== undefined
-      ? { authCertificate: webCert.authCertificate }
-      : {}),
+    ...(webCert.authCertificate !== undefined ? { authCertificate: webCert.authCertificate } : {}),
   });
   const agents = new AgentsStack(app, p('Agents'), { config });
   const simulation = new SimulationStack(app, p('Simulation'), {
@@ -117,6 +115,7 @@ function synthApp(env: Env, outdir: string): import('aws-cdk-lib/cx-api').CloudA
     projectsTable: metadata.projectsTable,
     simulationsTable: metadata.simulationsTable,
     limits: cost.limits,
+    iotDataEndpoint: 'a1b2c3d4e5f6g7-ats.iot.us-west-2.amazonaws.com',
   });
   const realtime = new RealtimeStack(app, p('Realtime'), {
     config,
@@ -137,6 +136,10 @@ function synthApp(env: Env, outdir: string): import('aws-cdk-lib/cx-api').CloudA
       runCreate: simulation.functionsById['run-create'].fn,
       runRead: simulation.functionsById['run-read'].fn,
       runCancel: simulation.functionsById['run-cancel'].fn,
+    },
+    jobStateMachineArns: {
+      networkPrep: simulation.networkPrepStateMachine.stateMachine.stateMachineArn,
+      demandBuild: simulation.demandBuildStateMachine.stateMachine.stateMachineArn,
     },
     agents: agents.runtimes,
   });
@@ -162,7 +165,12 @@ function synthApp(env: Env, outdir: string): import('aws-cdk-lib/cx-api').CloudA
     runStateMachine: simulation.runStateMachine.stateMachine,
     networkPrepStateMachine: simulation.networkPrepStateMachine.stateMachine,
     demandBuildStateMachine: simulation.demandBuildStateMachine.stateMachine,
-    functions: [...auth.functions, ...simulation.functions, ...realtime.functions, ...api.functions],
+    functions: [
+      ...auth.functions,
+      ...simulation.functions,
+      ...realtime.functions,
+      ...api.functions,
+    ],
     httpApiId: api.httpApi.apiId,
     apiStageName: api.defaultStage.stageName,
     projectsTable: metadata.projectsTable,
@@ -426,9 +434,7 @@ describe('Feature: infrastructure-security — whole-app synth scan', () => {
       }
     }
     // There is at least one managed log group in the app.
-    const logGroups = allResources(assemblies[env]).filter(
-      (r) => r.Type === 'AWS::Logs::LogGroup',
-    );
+    const logGroups = allResources(assemblies[env]).filter((r) => r.Type === 'AWS::Logs::LogGroup');
     expect(logGroups.length).toBeGreaterThan(0);
     expect(offenders).toEqual([]);
   });
@@ -441,8 +447,7 @@ describe('Feature: infrastructure-security — whole-app synth scan', () => {
         if (resource.Type !== 'AWS::Lambda::Function') continue;
         functionCount += 1;
         const config = resource.Properties?.['LoggingConfig'] as
-          | { LogGroup?: unknown; LogFormat?: unknown; ApplicationLogLevel?: unknown }
-          | undefined;
+          { LogGroup?: unknown; LogFormat?: unknown; ApplicationLogLevel?: unknown } | undefined;
         // A function with no explicit FunctionName is a framework/provider
         // function; name the offender by stack + logical id so the finding is
         // actionable (the design's LogGroupAspect row and risk R-10 require
@@ -490,8 +495,7 @@ describe('Feature: infrastructure-security — whole-app synth scan', () => {
       for (const [logicalId, resource] of Object.entries(stack.resources)) {
         if (resource.Type === 'AWS::StepFunctions::StateMachine') {
           const logging = resource.Properties?.['LoggingConfiguration'] as
-            | { IncludeExecutionData?: unknown; Level?: unknown }
-            | undefined;
+            { IncludeExecutionData?: unknown; Level?: unknown } | undefined;
           if (logging?.IncludeExecutionData === true) {
             offenders.push(`${stack.stackName}/${logicalId}: IncludeExecutionData true`);
           }
@@ -505,15 +509,19 @@ describe('Feature: infrastructure-security — whole-app synth scan', () => {
     expect(offenders).toEqual([]);
   });
 
-  it.each(ENVS)('writes no request/response body field in any API access log format in %s', (env) => {
-    for (const resource of allResources(assemblies[env])) {
-      if (resource.Type !== 'AWS::ApiGatewayV2::Stage') continue;
-      const settings = resource.Properties?.['AccessLogSettings'] as { Format?: string } | undefined;
-      const format = settings?.Format ?? '';
-      expect(format.toLowerCase()).not.toContain('authorization');
-      expect(format).not.toContain('body');
-    }
-  });
+  it.each(ENVS)(
+    'writes no request/response body field in any API access log format in %s',
+    (env) => {
+      for (const resource of allResources(assemblies[env])) {
+        if (resource.Type !== 'AWS::ApiGatewayV2::Stage') continue;
+        const settings = resource.Properties?.['AccessLogSettings'] as
+          { Format?: string } | undefined;
+        const format = settings?.Format ?? '';
+        expect(format.toLowerCase()).not.toContain('authorization');
+        expect(format).not.toContain('body');
+      }
+    },
+  );
 
   // ---- 6. No policy condition keyed on email or username (14.41) -------------
 
@@ -550,19 +558,15 @@ describe('Feature: infrastructure-security — whole-app synth scan', () => {
 
     for (const resource of allResources(assemblies[env])) {
       if (resource.Type === 'AWS::IAM::Policy' || resource.Type === 'AWS::IAM::ManagedPolicy') {
-        const doc = resource.Properties?.['PolicyDocument'] as
-          | { Statement?: unknown }
-          | undefined;
+        const doc = resource.Properties?.['PolicyDocument'] as { Statement?: unknown } | undefined;
         scanConditions(doc?.Statement);
       }
       if (resource.Type === 'AWS::IAM::Role') {
         const assume = resource.Properties?.['AssumeRolePolicyDocument'] as
-          | { Statement?: unknown }
-          | undefined;
+          { Statement?: unknown } | undefined;
         scanConditions(assume?.Statement);
         for (const policy of (resource.Properties?.['Policies'] as
-          | Array<{ PolicyDocument?: { Statement?: unknown } }>
-          | undefined) ?? []) {
+          Array<{ PolicyDocument?: { Statement?: unknown } }> | undefined) ?? []) {
           scanConditions(policy.PolicyDocument?.Statement);
         }
       }
@@ -578,9 +582,9 @@ describe('Feature: infrastructure-security — whole-app synth scan', () => {
     const offenders: string[] = [];
     for (const resource of allResources(assemblies[env])) {
       if (resource.Type !== 'AWS::Lambda::Function') continue;
-      const vars = (resource.Properties?.['Environment'] as
-        | { Variables?: Record<string, unknown> }
-        | undefined)?.Variables;
+      const vars = (
+        resource.Properties?.['Environment'] as { Variables?: Record<string, unknown> } | undefined
+      )?.Variables;
       for (const [key, value] of Object.entries(vars ?? {})) {
         // A secret-named key must point at a name/arn/path reference, never hold
         // a bare value.

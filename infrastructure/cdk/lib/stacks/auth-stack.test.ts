@@ -109,9 +109,7 @@ describe('Feature: infrastructure-security — Auth_Stack user pool (R14)', () =
       template.hasResourceProperties(USER_POOL, {
         UsernameAttributes: Match.arrayEquals(['email']),
         AutoVerifiedAttributes: Match.arrayWith(['email']),
-        Schema: Match.arrayWith([
-          Match.objectLike({ Name: 'email', Required: true }),
-        ]),
+        Schema: Match.arrayWith([Match.objectLike({ Name: 'email', Required: true })]),
       });
     });
 
@@ -146,9 +144,7 @@ describe('Feature: infrastructure-security — Auth_Stack user pool (R14)', () =
     it('sets account recovery to verified email only (design, D-03)', () => {
       template.hasResourceProperties(USER_POOL, {
         AccountRecoverySetting: {
-          RecoveryMechanisms: Match.arrayEquals([
-            { Name: 'verified_email', Priority: 1 },
-          ]),
+          RecoveryMechanisms: Match.arrayEquals([{ Name: 'verified_email', Priority: 1 }]),
         },
       });
     });
@@ -195,10 +191,7 @@ describe('Feature: infrastructure-security — Auth_Stack public client (R14)', 
       template.hasResourceProperties(USER_POOL_CLIENT, {
         ClientName: `simtj-${env}-web`,
         GenerateSecret: false,
-        ExplicitAuthFlows: Match.arrayEquals([
-          'ALLOW_USER_AUTH',
-          'ALLOW_REFRESH_TOKEN_AUTH',
-        ]),
+        ExplicitAuthFlows: Match.arrayEquals(['ALLOW_USER_AUTH', 'ALLOW_REFRESH_TOKEN_AUTH']),
       });
     });
 
@@ -241,8 +234,7 @@ describe('Feature: infrastructure-security — Auth_Stack public client (R14)', 
         LogoutURLs: Match.arrayEquals(logoutUrls),
       });
       // dev carries the localhost origin; demo must not.
-      const hasLocalhost = (urls: string[]): boolean =>
-        urls.some((u) => u.includes('localhost'));
+      const hasLocalhost = (urls: string[]): boolean => urls.some((u) => u.includes('localhost'));
       if (env === 'dev') {
         expect(hasLocalhost(callbackUrls)).toBe(true);
         expect(hasLocalhost(logoutUrls)).toBe(true);

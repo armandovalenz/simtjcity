@@ -92,8 +92,9 @@ describe('LogGroupAspect', () => {
     const functions = template.findResources('AWS::Lambda::Function');
     expect(Object.keys(functions).length).toBeGreaterThan(0);
     for (const fn of Object.values(functions)) {
-      const logging = (fn.Properties as { LoggingConfig?: { LogGroup?: unknown; LogFormat?: string } })
-        .LoggingConfig;
+      const logging = (
+        fn.Properties as { LoggingConfig?: { LogGroup?: unknown; LogFormat?: string } }
+      ).LoggingConfig;
       expect(logging?.LogGroup).toBeDefined();
       expect(logging?.LogFormat).toBe('JSON');
     }
@@ -126,8 +127,9 @@ describe('LogGroupAspect', () => {
     // Every Lambda function — including the raw-CfnResource provider handler —
     // now declares a LoggingConfig.LogGroup with JSON format.
     for (const fn of Object.values(functions)) {
-      const logging = (fn.Properties as { LoggingConfig?: { LogGroup?: unknown; LogFormat?: string } })
-        .LoggingConfig;
+      const logging = (
+        fn.Properties as { LoggingConfig?: { LogGroup?: unknown; LogFormat?: string } }
+      ).LoggingConfig;
       expect(logging?.LogGroup).toBeDefined();
       expect(logging?.LogFormat).toBe('JSON');
     }

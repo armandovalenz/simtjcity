@@ -74,18 +74,14 @@ export class IotEndpoint extends Construct {
         service: 'Iot',
         action: 'describeEndpoint',
         parameters: { endpointType: IOT_DATA_ATS_ENDPOINT_TYPE },
-        physicalResourceId: PhysicalResourceId.of(
-          `simtj-iot-endpoint-${props.resourceId ?? id}`,
-        ),
+        physicalResourceId: PhysicalResourceId.of(`simtj-iot-endpoint-${props.resourceId ?? id}`),
       },
       // The endpoint can shift if AWS migrates the account; re-resolve on update.
       onUpdate: {
         service: 'Iot',
         action: 'describeEndpoint',
         parameters: { endpointType: IOT_DATA_ATS_ENDPOINT_TYPE },
-        physicalResourceId: PhysicalResourceId.of(
-          `simtj-iot-endpoint-${props.resourceId ?? id}`,
-        ),
+        physicalResourceId: PhysicalResourceId.of(`simtj-iot-endpoint-${props.resourceId ?? id}`),
       },
       policy: AwsCustomResourcePolicy.fromStatements([
         // iot:DescribeEndpoint carries no resource ARN; the `*` is the sanctioned

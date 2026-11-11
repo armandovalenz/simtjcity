@@ -454,7 +454,11 @@ function checkPbt(root, allFiles) {
     const seen = new Set();
     for (const pattern of isTs ? TS_OVERRIDES : PY_OVERRIDES) {
       for (const match of text.matchAll(pattern)) {
-        const label = match[0].includes('numRuns') ? 'numRuns' : match[0].includes('seed') ? 'seed' : match[0].trim();
+        const label = match[0].includes('numRuns')
+          ? 'numRuns'
+          : match[0].includes('seed')
+            ? 'seed'
+            : match[0].trim();
         const line = lineOf(text, match.index);
         const key = `${String(line)}:${label}`;
         if (seen.has(key)) continue;

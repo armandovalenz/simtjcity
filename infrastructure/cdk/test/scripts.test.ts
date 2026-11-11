@@ -169,7 +169,9 @@ function makeHarness(): Harness {
 
 /** Lines recorded by the fake aws (one argv per line), trailing blank dropped. */
 function awsCalls(h: Harness): string[] {
-  return readFileSync(h.awsLog, 'utf8').split('\n').filter((l) => l.length > 0);
+  return readFileSync(h.awsLog, 'utf8')
+    .split('\n')
+    .filter((l) => l.length > 0);
 }
 
 /**
@@ -333,20 +335,25 @@ describe('every operator script wires require_env correctly (structural)', () =>
     ['revoke-user-sessions.sh', SCRIPT.revokeSessions, false],
   ];
 
-  it.each(envTaking)('%s calls require_env after require_interactive, before any aws', (_label, path, devOnly) => {
-    const src = readFileSync(path, 'utf8');
-    const ri = src.indexOf('require_interactive');
-    const re = src.indexOf('require_env');
-    const firstAws = src.search(/\baws\s+(sts|cognito-idp|secretsmanager|sesv2|cloudformation)\b/);
-    expect(ri).toBeGreaterThanOrEqual(0);
-    expect(re).toBeGreaterThan(ri);
-    if (firstAws >= 0) {
-      expect(re).toBeLessThan(firstAws);
-    }
-    if (devOnly) {
-      expect(src).toMatch(/require_env\s+"\$\{ENV_NAME\}"\s+--dev-only/);
-    }
-  });
+  it.each(envTaking)(
+    '%s calls require_env after require_interactive, before any aws',
+    (_label, path, devOnly) => {
+      const src = readFileSync(path, 'utf8');
+      const ri = src.indexOf('require_interactive');
+      const re = src.indexOf('require_env');
+      const firstAws = src.search(
+        /\baws\s+(sts|cognito-idp|secretsmanager|sesv2|cloudformation)\b/,
+      );
+      expect(ri).toBeGreaterThanOrEqual(0);
+      expect(re).toBeGreaterThan(ri);
+      if (firstAws >= 0) {
+        expect(re).toBeLessThan(firstAws);
+      }
+      if (devOnly) {
+        expect(src).toMatch(/require_env\s+"\$\{ENV_NAME\}"\s+--dev-only/);
+      }
+    },
+  );
 });
 
 // =============================================================================
@@ -474,28 +481,43 @@ describe('deploy-gates.sh prerequisite gates', () => {
   });
 
   it('exit 5: missing sesHostedZoneId on DOMAIN_CREATE', () => {
-    const r = runNoTty(SCRIPT.deployGates, ['--env', 'dev'], h, passingEnv({
-      SES_MODE: 'DOMAIN_CREATE',
-      SES_HOSTED_ZONE_ID: 'UNSET',
-    }));
+    const r = runNoTty(
+      SCRIPT.deployGates,
+      ['--env', 'dev'],
+      h,
+      passingEnv({
+        SES_MODE: 'DOMAIN_CREATE',
+        SES_HOSTED_ZONE_ID: 'UNSET',
+      }),
+    );
     expect(r.status).toBe(5);
     expect(r.stderr).toMatch(/sesHostedZoneId/);
   });
 
   it('sesHostedZoneId NOT required when SES_MODE is not DOMAIN_CREATE', () => {
-    const r = runNoTty(SCRIPT.deployGates, ['--env', 'dev'], h, passingEnv({
-      SES_MODE: 'IDENTITY_EXISTS',
-      SES_HOSTED_ZONE_ID: 'UNSET',
-    }));
+    const r = runNoTty(
+      SCRIPT.deployGates,
+      ['--env', 'dev'],
+      h,
+      passingEnv({
+        SES_MODE: 'IDENTITY_EXISTS',
+        SES_HOSTED_ZONE_ID: 'UNSET',
+      }),
+    );
     expect(r.status).toBe(0);
     expect(r.stdout).toMatch(/all deploy prerequisites satisfied/);
   });
 
   it('demo production-access gate: ProductionAccessEnabled false → exit 5, with the get-account call', () => {
-    const r = runNoTty(SCRIPT.deployGates, ['--env', 'demo'], h, passingEnv({
-      SES_REQUIRE_PRODUCTION_ACCESS: 'true',
-      FAKE_PRODUCTION_ACCESS: 'False',
-    }));
+    const r = runNoTty(
+      SCRIPT.deployGates,
+      ['--env', 'demo'],
+      h,
+      passingEnv({
+        SES_REQUIRE_PRODUCTION_ACCESS: 'true',
+        FAKE_PRODUCTION_ACCESS: 'False',
+      }),
+    );
     expect(r.status).toBe(5);
     expect(r.stderr).toMatch(/sesProductionAccess/);
     const calls = awsCalls(h);
@@ -503,10 +525,15 @@ describe('deploy-gates.sh prerequisite gates', () => {
   });
 
   it('demo production-access gate: ProductionAccessEnabled true → exit 0', () => {
-    const r = runNoTty(SCRIPT.deployGates, ['--env', 'demo'], h, passingEnv({
-      SES_REQUIRE_PRODUCTION_ACCESS: 'true',
-      FAKE_PRODUCTION_ACCESS: 'True',
-    }));
+    const r = runNoTty(
+      SCRIPT.deployGates,
+      ['--env', 'demo'],
+      h,
+      passingEnv({
+        SES_REQUIRE_PRODUCTION_ACCESS: 'true',
+        FAKE_PRODUCTION_ACCESS: 'True',
+      }),
+    );
     expect(r.status).toBe(0);
     expect(r.stdout).toMatch(/all deploy prerequisites satisfied/);
     expect(awsCalls(h).some((c) => c.includes('sesv2 get-account'))).toBe(true);
@@ -585,7 +612,9 @@ describe('secret non-leak on the deploy gate (14.39)', () => {
 describe('create-e2e-users.sh group validation', () => {
   it('non-TTY run refuses before reading the secret or any AWS call (exit 3, zero AWS)', () => {
     const secret = JSON.stringify({
-      users: [{ username: 'e2e-bad', password: 'pw-not-a-real-secret', group: 'simtj-not-a-group' }],
+      users: [
+        { username: 'e2e-bad', password: 'pw-not-a-real-secret', group: 'simtj-not-a-group' },
+      ],
     });
     const r = runNoTty(SCRIPT.createE2eUsers, ['dev'], h, { FAKE_SECRET_JSON: secret });
     expect(r.status).toBe(3);

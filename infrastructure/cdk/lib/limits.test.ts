@@ -20,6 +20,9 @@ describe('LIMIT_DEFINITIONS', () => {
       'maxRunDurationSeconds',
       'maxAiRequestsPerUserPerDay',
       'runTaskTimeoutSeconds',
+      // SR-05 (IR-012): Fargate ARM64 list prices for the run cost estimate.
+      'fargateArm64VcpuHourUsd',
+      'fargateArm64GbHourUsd',
       'maxNetworkEdges',
       'maxPreparationSeconds',
       'maxDemandTrips',
@@ -55,7 +58,8 @@ describe('LIMIT_DEFINITIONS', () => {
       default: 900,
       min: 60,
       max: 900,
-      readers: ['project-delete-worker'],
+      // The API reads it too for the deletion staleness rule (geo 29.23).
+      readers: ['project-delete-worker', 'project-delete-api'],
     });
   });
 

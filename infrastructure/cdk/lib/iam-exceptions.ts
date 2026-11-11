@@ -41,10 +41,7 @@ export const STEP_FUNCTIONS_VENDED_LOG_ACTIONS = [
 ] as const;
 
 /** The X-Ray write actions, present only when `tracing` is on (18.7). */
-export const XRAY_TRACING_ACTIONS = [
-  'xray:PutTraceSegments',
-  'xray:PutTelemetryRecords',
-] as const;
+export const XRAY_TRACING_ACTIONS = ['xray:PutTraceSegments', 'xray:PutTelemetryRecords'] as const;
 
 /**
  * Every action permitted to appear with `Resource: "*"`, each with its reason.
@@ -60,19 +57,15 @@ export const IAM_EXCEPTIONS: readonly IamException[] = [
     action: 'ecr:GetAuthorizationToken',
     reason: 'ECR defines no resource for the registry authorization token.',
   },
-  ...STEP_FUNCTIONS_VENDED_LOG_ACTIONS.map(
-    (action): IamException => ({
-      action,
-      reason: 'Step Functions vended-log delivery; CloudWatch Logs defines no resource.',
-    }),
-  ),
-  ...XRAY_TRACING_ACTIONS.map(
-    (action): IamException => ({
-      action,
-      reason: 'X-Ray write action with no resource; present only when tracing is enabled.',
-      tracingOnly: true,
-    }),
-  ),
+  ...STEP_FUNCTIONS_VENDED_LOG_ACTIONS.map((action): IamException => ({
+    action,
+    reason: 'Step Functions vended-log delivery; CloudWatch Logs defines no resource.',
+  })),
+  ...XRAY_TRACING_ACTIONS.map((action): IamException => ({
+    action,
+    reason: 'X-Ray write action with no resource; present only when tracing is enabled.',
+    tracingOnly: true,
+  })),
 ];
 
 /** The set of unscoped actions, for the `NO_STAR_RESOURCE` linter check. */

@@ -29,7 +29,7 @@ export { useAction, type ActionState, type UseAction } from './api/use-action';
 export { ErrorMessage, type ErrorMessageProps } from './errors/ErrorMessage';
 
 // App_Event_Bus (read and claim side only)
-export { useBusState, useBusEvent, claimSimulatedLabel, setDataModeLabel } from './events/use-bus';
+export { getEventBus, useBusState, useBusEvent, claimSimulatedLabel, setDataModeLabel } from './events/use-bus';
 export type {
   BusEventName,
   BusEvents,
@@ -43,6 +43,7 @@ export type {
   TelemetrySampleEvent,
 } from './events/event-map';
 
+export type { AppEventBus } from './events/event-bus';
 // Session readers and Permission_Check
 export {
   can,
@@ -52,6 +53,11 @@ export {
   type PermissionContext,
 } from './session/permission-check';
 export { getAccessToken } from './session/access-token';
+export {
+  UnauthenticatedError,
+  UNAUTHENTICATED_CODE,
+  isUnauthenticatedError,
+} from './session/unauthenticated-error';
 export type { SessionClaims } from './session/session-store';
 
 // Labels, accessibility, ids, logging

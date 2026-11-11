@@ -1,0 +1,145 @@
+// NetworkOverlay (task 10.5): connects the OverlayController to the shell's map and to the editor
+// store. It renders nothing. Base sources are set once per load, the derived ones (changes, routes)
+// on every change of the Working_Patch_Set, and feature state follows selection and highlight.
+import { applyPatchSet } from '@simtj/scenario-engine';
+import { useEffect, useMemo, useRef, type ReactElement } from 'react';
+import { useMap, useT } from '../../../shared';
+import { cameraStoreKey, parseCameraEntry, type CameraView } from '../session/camera-store';
+import { useDispatch, useEditorState, useRegisterMapControls } from '../session/store';
+import { desiredFeatureState } from './feature-state';
+import { clickToEvent } from './interactions';
+import { SRC } from './layer-ids';
+import type { MapClickEvent, MapPort } from './map-port';
+import { createOverlay, type OverlayController } from './overlay-controller';
+import {
+  boundsOfFeatures,
+  changeSourceData,
+  edgeGeometries,
+  edgeSourceData,
+  junctionSourceData,
+  routeSourceData,
+  stopSourceData,
+} from './sources';
+
+export function NetworkOverlay(): ReactElement | null {
+  const { map, status } = useMap();
+  const t = useT();
+  const state = useEditorState();
+  const dispatch = useDispatch();
+  const register = useRegisterMapControls();
+  const controller = useRef<OverlayController | null>(null);
+  const area = state.area;
+  const projectId = state.projectId;
+  const aiSuggested = t('editor.overlay.aiSuggested');
+  const port = map === null || status !== 'ready' ? null : (map as unknown as MapPort);
+
+  const geometries = useMemo(() => (area === null ? null : edgeGeometries(area.roads)), [area]);
+
+  // Install and remove the overlay with the map and the loaded network.
+  useEffect(() => {
+    if (port === null || area === null) return undefined;
+    const overlay = createOverlay(port, { labels: { aiSuggested } });
+    overlay.setData({
+      [SRC.edges]: edgeSourceData(area.roads, area.context),
+      [SRC.junctions]: junctionSourceData(area.roads),
+      [SRC.stops]: stopSourceData(area.roads),
+    });
+    controller.current = overlay;
+    return () => {
+      overlay.dispose();
+      controller.current = null;
+    };
+    // `aiSuggested` is a label; a language change re-installs the overlay with the new text.
+  }, [port, area, aiSuggested]);
+
+  // Derived sources follow the Working_Patch_Set.
+  useEffect(() => {
+    const overlay = controller.current;
+    if (overlay === null || area === null || geometries === null || state.working === null) return;
+    const eff = applyPatchSet(area.context, state.working);
+    overlay.setData({
+      [SRC.changes]: changeSourceData(geometries, area.context, eff, state.working),
+      [SRC.routes]: routeSourceData(area.roads, eff),
+    });
+  }, [port, area, geometries, state.working]);
+
+  // Selection and issue highlight.
+  useEffect(() => {
+    const overlay = controller.current;
+    if (overlay === null || area === null) return;
+    overlay.setFeatureState(desiredFeatureState(area.context, state.selection, state.highlight));
+  }, [port, area, state.selection, state.highlight]);
+
+  // Clicks and camera movement.
+  useEffect(() => {
+    if (port === null || area === null) return undefined;
+    const onClick = (event: MapClickEvent): void => {
+      const next = clickToEvent(area.featureIndex, area.context.networkRevisionId, event.lngLat);
+      if (next !== null) dispatch(next);
+    };
+    const onMove = (): void => {
+      const c = port.getCenter();
+      dispatch({
+        type: 'cameraMoved',
+        view: {
+          center: [c.lng, c.lat],
+          zoom: port.getZoom(),
+          bearing: port.getBearing(),
+          pitch: port.getPitch(),
+        },
+      });
+    };
+    port.on('click', onClick);
+    port.on('move', onMove);
+    return () => {
+      port.off('click', onClick);
+      port.off('move', onMove);
+    };
+  }, [port, area, dispatch]);
+
+  // "Show on map" and the first camera (1.6, 1.7).
+  useEffect(() => {
+    if (port === null || area === null) return undefined;
+    const restoreCamera = (key: string | null): void => {
+      let stored: CameraView | null = null;
+      if (key !== null) {
+        try {
+          stored = parseCameraEntry(localStorage.getItem(key));
+        } catch {
+          stored = null;
+        }
+      }
+      if (stored !== null) {
+        port.jumpTo({
+          center: [stored.center[0], stored.center[1]],
+          zoom: stored.zoom,
+          bearing: stored.bearing,
+          pitch: stored.pitch,
+        });
+        return;
+      }
+      const [west, south, east, north] = area.area.bboxWgs84;
+      port.fitBounds(
+        [
+          [west, south],
+          [east, north],
+        ],
+        { padding: 32 },
+      );
+    };
+    register({
+      restoreCamera,
+      fitFeatures: (ids) => {
+        const bounds = boundsOfFeatures(area.roads, ids);
+        if (bounds !== null) port.fitBounds(bounds, { padding: 64, maxZoom: 18 });
+      },
+    });
+    // The overlay mounts after the load finished, so the first camera is set here (1.6, 1.7).
+    restoreCamera(cameraStoreKey(projectId, area.area.areaId));
+    return () => {
+      register(null);
+    };
+  }, [port, area, register, projectId]);
+
+  return null;
+}

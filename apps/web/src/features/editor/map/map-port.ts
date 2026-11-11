@@ -1,0 +1,55 @@
+// The subset of the maplibre-gl Map that the overlay uses, so it can be faked in jsdom. The feature
+// imports no `maplibre-gl` module; the real map arrives through the shell's `useMap()` and is
+// narrowed to this port in one place (`NetworkOverlay`).
+export type LngLat = readonly [number, number];
+
+export interface GeoJsonSourceSpec {
+  readonly type: 'geojson';
+  readonly data: unknown;
+  readonly promoteId?: string;
+}
+
+export interface LayerSpec {
+  readonly id: string;
+  readonly type: 'line' | 'fill' | 'circle' | 'symbol';
+  readonly source: string;
+  readonly filter?: unknown;
+  readonly layout?: Readonly<Record<string, unknown>>;
+  readonly paint?: Readonly<Record<string, unknown>>;
+}
+
+export interface ImageOptions {
+  readonly sdf?: boolean;
+  readonly pixelRatio?: number;
+}
+
+export interface MapClickEvent {
+  readonly lngLat: { readonly lng: number; readonly lat: number };
+}
+
+export interface MapPort {
+  addSource(id: string, spec: GeoJsonSourceSpec): void;
+  getSource(id: string): { setData(data: unknown): void } | undefined;
+  addLayer(spec: LayerSpec, beforeId?: string): void;
+  getLayer(id: string): unknown;
+  removeLayer(id: string): void;
+  removeSource(id: string): void;
+  getStyle(): { layers: ReadonlyArray<{ id: string; type: string }> };
+  setFeatureState(feature: { source: string; id: string }, state: Record<string, boolean>): void;
+  removeFeatureState(feature: { source: string; id?: string }, key?: string): void;
+  hasImage(id: string): boolean;
+  addImage(id: string, image: ImageData, options?: ImageOptions): void;
+  on(type: 'click' | 'move' | 'style.load', fn: (event: never) => void): void;
+  off(type: 'click' | 'move' | 'style.load', fn: (event: never) => void): void;
+  fitBounds(
+    bounds: readonly [LngLat, LngLat],
+    options?: { padding?: number; maxZoom?: number },
+  ): void;
+  easeTo(options: { center: LngLat; zoom?: number }): void;
+  jumpTo(options: { center: LngLat; zoom: number; bearing: number; pitch: number }): void;
+  getCenter(): { lng: number; lat: number };
+  getZoom(): number;
+  getBearing(): number;
+  getPitch(): number;
+  getCanvasContainer(): HTMLElement;
+}

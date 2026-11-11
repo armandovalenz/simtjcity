@@ -1,0 +1,81 @@
+// Feature-state for selection and issue highlight (Requirements 6.3, 8.1). Pure.
+import type { NetworkContext } from '@simtj/scenario-engine';
+import { SRC } from './layer-ids';
+
+export interface FeatureFlags {
+  readonly source: string;
+  readonly id: string;
+  readonly selected: boolean;
+  readonly issue: boolean;
+}
+
+/** Keyed by `${source}|${id}`. */
+export type StateMap = ReadonlyMap<string, FeatureFlags>;
+
+export interface StateOp {
+  readonly source: string;
+  readonly id: string;
+  readonly key: 'selected' | 'issue';
+}
+
+const keyOf = (source: string, id: string): string => `${source}|${id}`;
+
+function sourceOf(ctx: NetworkContext, id: string): string | null {
+  if (ctx.edges.has(id)) return SRC.edges;
+  if (ctx.junctions.has(id)) return SRC.junctions;
+  if (ctx.stops.has(id)) return SRC.stops;
+  return null;
+}
+
+/**
+ * What the map should show: the selected feature (a canonical edge also marks its twin) and the
+ * `affectedIds` of the highlighted issue. IDs that are not network features (routes) draw nothing.
+ */
+export function desiredFeatureState(
+  ctx: NetworkContext,
+  selection: { kind: string; id: string } | null,
+  highlight: readonly string[],
+): StateMap {
+  const out = new Map<string, FeatureFlags>();
+  const mark = (id: string, flag: 'selected' | 'issue'): void => {
+    const source = sourceOf(ctx, id);
+    if (source === null) return;
+    const key = keyOf(source, id);
+    const current = out.get(key) ?? { source, id, selected: false, issue: false };
+    out.set(key, { ...current, [flag]: true });
+  };
+  if (
+    selection !== null &&
+    (selection.kind === 'edge' || selection.kind === 'junction' || selection.kind === 'stop')
+  ) {
+    mark(selection.id, 'selected');
+    const twin = selection.kind === 'edge' ? ctx.edges.get(selection.id)?.twinEdgeId : null;
+    if (twin !== null && twin !== undefined) mark(twin, 'selected');
+  }
+  for (const id of highlight) mark(id, 'issue');
+  return out;
+}
+
+/** What to set and what to clear to get from `prev` to `next`. */
+export function featureStateDiff(
+  prev: StateMap,
+  next: StateMap,
+): { set: StateOp[]; clear: StateOp[] } {
+  const set: StateOp[] = [];
+  const clear: StateOp[] = [];
+  const keys: Array<'selected' | 'issue'> = ['selected', 'issue'];
+  const all = new Set([...prev.keys(), ...next.keys()]);
+  for (const k of all) {
+    const before = prev.get(k);
+    const after = next.get(k);
+    const ref = after ?? before;
+    if (ref === undefined) continue;
+    for (const key of keys) {
+      const was = before?.[key] ?? false;
+      const now = after?.[key] ?? false;
+      if (now && !was) set.push({ source: ref.source, id: ref.id, key });
+      if (!now && was) clear.push({ source: ref.source, id: ref.id, key });
+    }
+  }
+  return { set, clear };
+}

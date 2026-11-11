@@ -1,0 +1,67 @@
+// IssueList (Requirements 6.1 to 6.3, 7.4): one row per Validation_Issue with a severity word and an
+// icon shape (so severity is never color alone), the catalog message and "Show on map".
+import type { ReactElement } from 'react';
+import { useT } from '../../../shared';
+import { useDispatch, useEditorState } from '../session/store';
+import { issueText } from './issue-text';
+
+function SeverityIcon(props: { readonly severity: 'ERROR' | 'WARNING' }): ReactElement {
+  return props.severity === 'ERROR' ? (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
+      <path d="M5 5l6 6M11 5l-6 6" stroke="currentColor" strokeWidth="2" />
+    </svg>
+  ) : (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path d="M8 2L15 14H1Z" fill="none" stroke="currentColor" strokeWidth="2" />
+      <path d="M8 6v4" stroke="currentColor" strokeWidth="2" />
+    </svg>
+  );
+}
+
+export function IssueList(): ReactElement | null {
+  const t = useT();
+  const state = useEditorState();
+  const dispatch = useDispatch();
+  const ctx = state.area?.context;
+  const issues = state.validation?.issues ?? [];
+  if (ctx === undefined || state.validation === null) return null;
+  return (
+    <section aria-labelledby="ed-issues-h">
+      <h3 id="ed-issues-h">{t('editor.validation.heading')}</h3>
+      {issues.length === 0 ? (
+        <p>{t('editor.validation.none')}</p>
+      ) : (
+        <ul>
+          {issues.map((issue, index) => {
+            const text = issueText(issue, ctx);
+            return (
+              <li
+                key={`${issue.code}:${issue.opId ?? ''}:${issue.affectedIds.join(',')}:${String(index)}`}
+              >
+                <SeverityIcon severity={issue.severity} />{' '}
+                <strong>
+                  {issue.severity === 'ERROR'
+                    ? t('editor.validation.error')
+                    : t('editor.validation.warning')}
+                </strong>{' '}
+                <span>{t(text.key, text.params)}</span>
+                {issue.affectedIds.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      dispatch({ type: 'showOnMap', ids: issue.affectedIds });
+                    }}
+                  >
+                    {t('editor.validation.showOnMap')}
+                  </button>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {state.validation.truncated ? <p>{t('editor.validation.truncated')}</p> : null}
+    </section>
+  );
+}

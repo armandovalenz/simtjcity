@@ -64,11 +64,7 @@ function dedupe(values: readonly string[]): string[] {
  * stays exactly `'self'`.
  */
 export function buildCsp(i: CspInput): string {
-  const styleSrc = dedupe([
-    "'self'",
-    'https://fonts.googleapis.com',
-    ...(i.extraStyleSrc ?? []),
-  ]);
+  const styleSrc = dedupe(["'self'", 'https://fonts.googleapis.com', ...(i.extraStyleSrc ?? [])]);
 
   const imgSrc = dedupe([
     "'self'",
@@ -104,7 +100,5 @@ export function buildCsp(i: CspInput): string {
     ['form-action', formAction],
   ];
 
-  return directives
-    .map(([name, sources]) => `${name} ${sources.join(' ')}`)
-    .join('; ');
+  return directives.map(([name, sources]) => `${name} ${sources.join(' ')}`).join('; ');
 }

@@ -96,9 +96,7 @@ export function checkPhysicalName(kind: NameKind, name: string, env: Env): strin
         throw new RangeError(`runtime name "${name}" must not contain a hyphen (13.1)`);
       }
       if (!AGENTCORE_RUNTIME_NAME.test(name)) {
-        throw new RangeError(
-          `runtime name "${name}" must match [a-zA-Z][a-zA-Z0-9_]{0,47} (13.1)`,
-        );
+        throw new RangeError(`runtime name "${name}" must match [a-zA-Z][a-zA-Z0-9_]{0,47} (13.1)`);
       }
       return name;
     }

@@ -54,7 +54,7 @@
 // artifact and follows `cfg.removal`: `RETAIN` in `demo`, `DESTROY` (emptied) in
 // `dev`.
 
-import { Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
+import { ArnFormat, Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import type { ITableV2 } from 'aws-cdk-lib/aws-dynamodb';
 import { SubnetType, type ISecurityGroup, type IVpc } from 'aws-cdk-lib/aws-ec2';
 import { Repository, TagMutability, TagStatus, type IRepository } from 'aws-cdk-lib/aws-ecr';
@@ -85,9 +85,13 @@ import {
 import { SimtjStack, type SimtjStackProps, type StackName } from '../constructs/simtj-stack.js';
 
 import type { ComponentId } from '../limits.js';
+import { PROJECT_ITEMS_INDEX_NAME } from '../table-schema.js';
 
 /** The number of most-recent images the SUMO ECR repository keeps (11.8, 5.13). */
 const KEEP_IMAGE_COUNT = 10;
+
+/** SUMO container `stopTimeout`: time between SIGTERM and SIGKILL (SR-07, 6.8). */
+const SUMO_STOP_TIMEOUT_SECONDS = 30;
 
 /**
  * The physical ECR repository name for the SUMO image: `simtj-<env>-sumo-runner`
@@ -121,8 +125,7 @@ const PREP_FAILURE_FUNCTION_IDS = [
 
 /** Every lifecycle `ComponentId` this stack builds, keyed by id for 14.2. */
 type SimulationFunctionId =
-  | (typeof SIMULATION_FUNCTION_IDS)[number]
-  | (typeof PREP_FAILURE_FUNCTION_IDS)[number];
+  (typeof SIMULATION_FUNCTION_IDS)[number] | (typeof PREP_FAILURE_FUNCTION_IDS)[number];
 
 /** The three Fargate jobs this stack builds, keyed by job id for 14.2. */
 export interface SimulationJobs {
@@ -152,6 +155,13 @@ export interface SimulationStackProps extends SimtjStackProps {
   readonly simulationsTable: ITableV2;
   /** The Limits_Parameter handle (Cost_Stack); passed through for 14.2 wiring. */
   readonly limits: LimitsHandle;
+  /**
+   * The account's IoT Core `iot:Data-ATS` endpoint address (Realtime_Stack
+   * `iotEndpointAddress`, a deploy-time token). It becomes `IOT_DATA_ENDPOINT`
+   * on the run functions and the SUMO task so run status and bounded telemetry
+   * publish over the IoT data plane (SR-08, IR-013).
+   */
+  readonly iotDataEndpoint: string;
 }
 
 /**
@@ -265,9 +275,36 @@ export class SimulationStack extends SimtjStack {
     // the entrypoint command the simulation-agent agreed; `sumo` uses the image
     // entrypoint. The jobs are created but not wired to a state machine here.
     this.jobs = {
-      sumo: this.buildJob('sumo', arnContext, config),
-      networkPrep: this.buildJob('network-prep', arnContext, config, ['prepare-network']),
-      demandBuild: this.buildJob('demand-build', arnContext, config, ['build-demand']),
+      // SR-07: command `run`, `stopTimeout` 30 s so SIGTERM has time to flush a
+      // partial result (6.8), and the three names the runner requires. The
+      // ephemeral storage stays at the Fargate default (20 GiB) until the Zona
+      // Río measurement names a size (services/simulation/MEASUREMENTS.md).
+      sumo: this.buildJob('sumo', arnContext, config, {
+        command: ['run'],
+        stopTimeoutSeconds: SUMO_STOP_TIMEOUT_SECONDS,
+        environment: {
+          ARTIFACT_BUCKET: props.artifactBucket.bucketName,
+          SIMULATIONS_TABLE: props.simulationsTable.tableName,
+          SIMTJ_ENV: config.env,
+          IOT_DATA_ENDPOINT: props.iotDataEndpoint,
+        },
+      }),
+      networkPrep: this.buildJob('network-prep', arnContext, config, {
+        command: ['prepare-network'],
+        environment: {
+          ARTIFACT_BUCKET: props.artifactBucket.bucketName,
+          PROJECTS_TABLE: props.projectsTable.tableName,
+        },
+      }),
+      demandBuild: this.buildJob('demand-build', arnContext, config, {
+        command: ['build-demand'],
+        environment: {
+          ARTIFACT_BUCKET: props.artifactBucket.bucketName,
+          PROJECTS_TABLE: props.projectsTable.tableName,
+          // X-02: the builder reads its four limits under this prefix.
+          LIMITS_PARAMETER_PREFIX: this.limitsPrefix(),
+        },
+      }),
     };
 
     // 5. Simulation lifecycle functions --------------------------------------
@@ -292,9 +329,7 @@ export class SimulationStack extends SimtjStack {
         timeoutSeconds: 29,
         environment: this.functionEnvironment(id, config, props),
         // `run-create` caps concurrent executions at `maxConcurrentRuns` (5.9).
-        ...(id === 'run-create'
-          ? { reservedConcurrency: config.limits.maxConcurrentRuns }
-          : {}),
+        ...(id === 'run-create' ? { reservedConcurrency: config.limits.maxConcurrentRuns } : {}),
       });
     }
 
@@ -430,7 +465,11 @@ export class SimulationStack extends SimtjStack {
     job: JobId,
     arnContext: ArnContext,
     config: InfraConfig,
-    command?: readonly string[],
+    options: {
+      readonly command?: readonly string[];
+      readonly environment?: Readonly<Record<string, string>>;
+      readonly stopTimeoutSeconds?: number;
+    } = {},
   ): FargateJob {
     const taskRoleId = `${job}-task` as RoleId;
     const executionRoleId = `${job}-execution` as RoleId;
@@ -441,7 +480,11 @@ export class SimulationStack extends SimtjStack {
       imageDigest: config.images.sumo,
       taskStatements: toPolicyStatements(this.roleEntries(taskRoleId), arnContext),
       executionStatements: toPolicyStatements(this.roleEntries(executionRoleId), arnContext),
-      ...(command !== undefined ? { command } : {}),
+      ...(options.command !== undefined ? { command: options.command } : {}),
+      ...(options.environment !== undefined ? { environment: options.environment } : {}),
+      ...(options.stopTimeoutSeconds !== undefined
+        ? { stopTimeoutSeconds: options.stopTimeoutSeconds }
+        : {}),
     });
   }
 
@@ -470,18 +513,46 @@ export class SimulationStack extends SimtjStack {
     networkConfiguration: Record<string, unknown>,
   ): Record<string, unknown> {
     const containerName = this.jobs.sumo.container.containerName;
+    // 6.1: the Lambda steps retry only the three transient Lambda errors.
+    const lambdaRetry = [
+      {
+        ErrorEquals: [
+          'Lambda.ServiceException',
+          'Lambda.TooManyRequestsException',
+          'Lambda.SdkClientException',
+        ],
+        IntervalSeconds: 2,
+        MaxAttempts: 3,
+        BackoffRate: 2,
+      },
+    ];
+    const toFailureHandler = [
+      { ErrorEquals: ['States.ALL'], ResultPath: '$.error', Next: 'FailureHandler' },
+    ];
     return {
       RunValidator: {
         Type: 'Task',
         Resource: 'arn:aws:states:::lambda:invoke',
-        Comment: 'simtj:writes=VALIDATING',
+        Comment: 'simtj:writes=VALIDATING,QUEUED,FAILED',
         Parameters: {
           FunctionName: this.functionsById['run-validator'].fn.functionArn,
+          // The handlers parse the whole state input (`parseStateInput`).
           'Payload.$': '$',
         },
+        // The handler returns `{ validation: { status } }`; keep only the status
+        // so the Choice reads `$.validation.status` (SR-01, SL-4).
+        ResultSelector: { 'status.$': '$.Payload.validation.status' },
         ResultPath: '$.validation',
-        Next: 'SumoTask',
-        Catch: [{ ErrorEquals: ['States.ALL'], ResultPath: '$.error', Next: 'FailureHandler' }],
+        Retry: lambdaRetry,
+        Next: 'IsQueued',
+        Catch: toFailureHandler,
+      },
+      IsQueued: {
+        Type: 'Choice',
+        Comment: 'simtj:writes=',
+        Choices: [{ Variable: '$.validation.status', StringEquals: 'QUEUED', Next: 'SumoTask' }],
+        // The validator already wrote FAILED or CANCELLED: nothing left to run.
+        Default: 'Done',
       },
       SumoTask: {
         Type: 'Task',
@@ -513,39 +584,61 @@ export class SimulationStack extends SimtjStack {
             { Key: 'simtj:correlationId', 'Value.$': '$.correlationId' },
           ],
         },
+        // SR-01: the finalizer reads these keys (`readTaskStop`).
+        ResultSelector: {
+          'exitCode.$': '$.Containers[0].ExitCode',
+          'startedAt.$': '$.StartedAt',
+          'stoppedAt.$': '$.StoppedAt',
+          'stoppedReason.$': '$.StoppedReason',
+          'taskArn.$': '$.TaskArn',
+          'cpu.$': '$.Cpu',
+          'memory.$': '$.Memory',
+        },
         ResultPath: '$.task',
+        // 6.2: only a failed RunTask call is retried. Once a task exists,
+        // States.TaskFailed and States.Timeout have no retrier.
+        Retry: [
+          {
+            ErrorEquals: ['ECS.AmazonECSException'],
+            IntervalSeconds: 5,
+            MaxAttempts: 2,
+            BackoffRate: 2,
+          },
+        ],
         Next: 'RunFinalizer',
-        Catch: [{ ErrorEquals: ['States.ALL'], ResultPath: '$.error', Next: 'FailureHandler' }],
+        Catch: [
+          // A task that stopped non-zero (or before RUNNING) still goes through
+          // the finalizer, which maps it to a failure category.
+          { ErrorEquals: ['States.TaskFailed'], ResultPath: '$.taskFailure', Next: 'RunFinalizer' },
+          // Includes States.Timeout: the failure handler stops the task (SR-03).
+          ...toFailureHandler,
+        ],
       },
       RunFinalizer: {
         Type: 'Task',
         Resource: 'arn:aws:states:::lambda:invoke',
         // The only state allowed to write SUCCEEDED (11.4).
-        Comment: 'simtj:writes=FINALIZING SUCCEEDED',
+        Comment: 'simtj:writes=FINALIZING,SUCCEEDED,FAILED',
         Parameters: {
           FunctionName: this.functionsById['run-finalizer'].fn.functionArn,
-          Payload: {
-            'correlationId.$': '$.correlationId',
-            'runId.$': '$.runId',
-          },
+          'Payload.$': '$',
         },
+        ResultSelector: { 'status.$': '$.Payload.finalization.status' },
         ResultPath: '$.finalize',
+        Retry: lambdaRetry,
         Next: 'Done',
-        Catch: [{ ErrorEquals: ['States.ALL'], ResultPath: '$.error', Next: 'FailureHandler' }],
+        Catch: toFailureHandler,
       },
       Done: { Type: 'Succeed', Comment: 'simtj:writes=' },
       FailureHandler: {
         Type: 'Task',
         Resource: 'arn:aws:states:::lambda:invoke',
-        Comment: 'simtj:writes=FAILED',
+        Comment: 'simtj:writes=FAILED,CANCELLED',
         Parameters: {
           FunctionName: this.functionsById['run-failure-handler'].fn.functionArn,
-          Payload: {
-            'correlationId.$': '$.correlationId',
-            'runId.$': '$.runId',
-            'error.$': '$.error',
-          },
+          'Payload.$': '$',
         },
+        Retry: lambdaRetry,
         Next: 'Failed',
       },
       Failed: { Type: 'Fail', Comment: 'simtj:writes=' },
@@ -636,11 +729,16 @@ export class SimulationStack extends SimtjStack {
   }
 
   /**
-   * The environment for one lifecycle function: resource NAMES and ARNs only,
-   * never a secret (10.5). Every function reads the Simulations_Table; the ones
-   * whose `PERMISSIONS` touch projects, the bucket or the cluster also receive
-   * those names. The state-machine ARN is NOT injected here: `run-create` gets
-   * it from the Api_Stack / 14.2 wiring, which owns the machine.
+   * The environment for one lifecycle function: resource NAMES, ARNs and
+   * parameter paths only, never a secret (10.5). The names are the ones
+   * `services/simulation/src/runtime.ts` and the API job-failure adapters read
+   * (SR-08): the run functions build one shared dependency set, so each gets the
+   * full set; the two prep-failure handlers only need the tables and the index.
+   *
+   * `RUN_STATE_MACHINE_ARN` is built from the machine's physical NAME, not from
+   * `this.runStateMachine`: the machine's definition names these functions, so a
+   * token reference would make a CloudFormation cycle. The name is the same one
+   * the machine and the `states:StartExecution` grant resolve against.
    */
   private functionEnvironment(
     id: SimulationFunctionId,
@@ -651,21 +749,35 @@ export class SimulationStack extends SimtjStack {
       SIMULATIONS_TABLE: props.simulationsTable.tableName,
       PROJECTS_TABLE: props.projectsTable.tableName,
     };
-    // Functions that read or write run artifacts get the bucket name.
-    if (
-      id === 'run-create' ||
-      id === 'run-read' ||
-      id === 'run-validator' ||
-      id === 'run-finalizer'
-    ) {
-      base['ARTIFACT_BUCKET'] = props.artifactBucket.bucketName;
+    if ((PREP_FAILURE_FUNCTION_IDS as readonly string[]).includes(id)) {
+      base['PROJECT_ITEMS_INDEX_NAME'] = PROJECT_ITEMS_INDEX_NAME;
+      return base;
     }
-    // The run-cancel function stops the SUMO task directly, so it needs the
-    // cluster name to target it (its `ecs:StopTask` grant is on the cluster).
-    if (id === 'run-cancel') {
-      base['SIM_CLUSTER_NAME'] = this.clusterName;
+    base['ARTIFACTS_BUCKET'] = props.artifactBucket.bucketName;
+    base['ENVIRONMENT'] = config.env;
+    base['LIMITS_PREFIX'] = this.limitsPrefix();
+    base['RUN_STATE_MACHINE_ARN'] = Stack.of(this).formatArn({
+      service: 'states',
+      resource: 'stateMachine',
+      resourceName: stateMachineName(config, 'run'),
+      arnFormat: ArnFormat.COLON_RESOURCE_NAME,
+    });
+    base['IOT_DATA_ENDPOINT'] = props.iotDataEndpoint;
+    // The Fallback_Flag parameter exists in `demo` only (Cost_Stack, 7.1).
+    if (config.env === 'demo') {
+      base['FALLBACK_FLAG_NAME'] = `/simtj/${config.env}/flags/fallbackMode`;
+    }
+    // `run-cancel` and `run-failure-handler` stop tasks in the sim cluster; their
+    // `ecs:StopTask` grants are on this cluster.
+    if (id === 'run-cancel' || id === 'run-failure-handler') {
+      base['ECS_CLUSTER'] = this.clusterName;
     }
     return base;
+  }
+
+  /** `/simtj/<env>/limits`, the Limits_Parameter path prefix (no trailing slash). */
+  private limitsPrefix(): string {
+    return `/simtj/${this.config.env}/limits`;
   }
 
   /**
@@ -693,7 +805,9 @@ export class SimulationStack extends SimtjStack {
       // No simulation function references an AgentCore runtime.
       agentRuntimeId: (agent): string => `${config.lowerPrefix}${agent}`,
       ecrRepoName: (repo: RepoId): string =>
-        repo === 'sumo' ? `${config.lowerPrefix}${SUMO_REPO_SUFFIX}` : `${config.lowerPrefix}${repo}`,
+        repo === 'sumo'
+          ? `${config.lowerPrefix}${SUMO_REPO_SUFFIX}`
+          : `${config.lowerPrefix}${repo}`,
       taskDefinitionFamily: (job: JobId): string => `${config.lowerPrefix}${job}`,
       simClusterName: this.clusterName,
       // Overridden per function by `ComponentFunction`; the job roles do not
@@ -721,7 +835,8 @@ function stateMachineName(
   config: InfraConfig,
   machine: 'run' | 'networkPrep' | 'demandBuild',
 ): string {
-  const suffix = machine === 'run' ? 'Run' : machine === 'networkPrep' ? 'NetworkPrep' : 'DemandBuild';
+  const suffix =
+    machine === 'run' ? 'Run' : machine === 'networkPrep' ? 'NetworkPrep' : 'DemandBuild';
   return `${config.envPrefix}${suffix}`;
 }
 

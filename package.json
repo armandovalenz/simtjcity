@@ -13,7 +13,10 @@
     "typecheck": "node scripts/check-imports.mjs && tsc -p tsconfig.json --noEmit && pnpm -r typecheck",
     "lint": "node scripts/check-workspace.mjs && eslint --max-warnings 0 eslint.config.js vitest.setup.ts scripts tests/e2e && pnpm -r lint",
     "test:e2e": "playwright test --config tests/e2e/playwright.config.ts --pass-with-no-tests",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "format:check": "prettier --check infrastructure scripts .github package.json pnpm-workspace.yaml tsconfig.json tsconfig.base.json eslint.config.js .prettierrc",
+    "format:check:all": "prettier --check .",
+    "prebuild-deps": "pnpm -r --filter \"./packages/*\" --filter @simtj/realtime build"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",

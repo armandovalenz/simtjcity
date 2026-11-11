@@ -79,11 +79,14 @@ describe('Feature: infrastructure-security — Web_Cert_Stack (R21)', () => {
     expect(webCertStack(env).stackName).toBe(`SimTJ-${prefixWord(env)}-WebCert`);
   });
 
-  it.each(ENVS)('places the stack in us-east-1, not the deploy region (21.5, R-04) in %s', (env) => {
-    // The config region is us-west-2; the stack must override to us-east-1 so
-    // CloudFront can consume the certificate.
-    expect(webCertStack(env).region).toBe('us-east-1');
-  });
+  it.each(ENVS)(
+    'places the stack in us-east-1, not the deploy region (21.5, R-04) in %s',
+    (env) => {
+      // The config region is us-west-2; the stack must override to us-east-1 so
+      // CloudFront can consume the certificate.
+      expect(webCertStack(env).region).toBe('us-east-1');
+    },
+  );
 
   // ---- The web certificate: DNS-validated, one by default -----------------
 
@@ -95,13 +98,19 @@ describe('Feature: infrastructure-security — Web_Cert_Stack (R21)', () => {
     });
   });
 
-  it.each(ENVS)('creates exactly one certificate on the committed default (authDomainName unset) in %s', (env) => {
-    templateFor(env).resourceCountIs(ACM_CERTIFICATE, 1);
-  });
+  it.each(ENVS)(
+    'creates exactly one certificate on the committed default (authDomainName unset) in %s',
+    (env) => {
+      templateFor(env).resourceCountIs(ACM_CERTIFICATE, 1);
+    },
+  );
 
-  it.each(ENVS)('leaves authCertificate undefined on the committed default (21.24) in %s', (env) => {
-    expect(webCertStack(env).authCertificate).toBeUndefined();
-  });
+  it.each(ENVS)(
+    'leaves authCertificate undefined on the committed default (21.24) in %s',
+    (env) => {
+      expect(webCertStack(env).authCertificate).toBeUndefined();
+    },
+  );
 
   it.each(ENVS)('exposes webCertificate as a typed reference in %s', (env) => {
     expect(webCertStack(env).webCertificate).toBeDefined();
@@ -116,38 +125,47 @@ describe('Feature: infrastructure-security — Web_Cert_Stack (R21)', () => {
 
   // ---- The P1 auth certificate: present only when authDomainName is set ----
 
-  it.each(ENVS)('creates a second DNS-validated certificate for authDomainName when set (21.24) in %s', (env) => {
-    const authDomainName = AUTH_DOMAIN(env);
-    const template = templateFor(env, { authDomainName });
-    template.resourceCountIs(ACM_CERTIFICATE, 2);
-    template.hasResourceProperties(ACM_CERTIFICATE, {
-      DomainName: authDomainName,
-      ValidationMethod: 'DNS',
-    });
-    // The web certificate still exists alongside it.
-    template.hasResourceProperties(ACM_CERTIFICATE, {
-      DomainName: configFor(env, { authDomainName }).web.domainName,
-      ValidationMethod: 'DNS',
-    });
-  });
+  it.each(ENVS)(
+    'creates a second DNS-validated certificate for authDomainName when set (21.24) in %s',
+    (env) => {
+      const authDomainName = AUTH_DOMAIN(env);
+      const template = templateFor(env, { authDomainName });
+      template.resourceCountIs(ACM_CERTIFICATE, 2);
+      template.hasResourceProperties(ACM_CERTIFICATE, {
+        DomainName: authDomainName,
+        ValidationMethod: 'DNS',
+      });
+      // The web certificate still exists alongside it.
+      template.hasResourceProperties(ACM_CERTIFICATE, {
+        DomainName: configFor(env, { authDomainName }).web.domainName,
+        ValidationMethod: 'DNS',
+      });
+    },
+  );
 
-  it.each(ENVS)('exposes authCertificate as a typed reference when authDomainName is set in %s', (env) => {
-    expect(webCertStack(env, { authDomainName: AUTH_DOMAIN(env) }).authCertificate).toBeDefined();
-  });
+  it.each(ENVS)(
+    'exposes authCertificate as a typed reference when authDomainName is set in %s',
+    (env) => {
+      expect(webCertStack(env, { authDomainName: AUTH_DOMAIN(env) }).authCertificate).toBeDefined();
+    },
+  );
 
   it.each(ENVS)('still places the stack in us-east-1 when authDomainName is set in %s', (env) => {
     expect(webCertStack(env, { authDomainName: AUTH_DOMAIN(env) }).region).toBe('us-east-1');
   });
 
-  it.each(ENVS)('creates no Route53 record set — DNS validation references the zone, never writes it (1.6) in %s', (env) => {
-    // With a real zone id the certificate DNS validation still creates no
-    // RecordSet at synth (CDK only emits the validation CNAME at deploy via the
-    // certificate), and the committed UNSET path creates none either.
-    templateFor(env, { webHostedZoneId: 'Z1234567890ABCDEFGHIJ' }).resourceCountIs(
-      'AWS::Route53::RecordSet',
-      0,
-    );
-  });
+  it.each(ENVS)(
+    'creates no Route53 record set — DNS validation references the zone, never writes it (1.6) in %s',
+    (env) => {
+      // With a real zone id the certificate DNS validation still creates no
+      // RecordSet at synth (CDK only emits the validation CNAME at deploy via the
+      // certificate), and the committed UNSET path creates none either.
+      templateFor(env, { webHostedZoneId: 'Z1234567890ABCDEFGHIJ' }).resourceCountIs(
+        'AWS::Route53::RecordSet',
+        0,
+      );
+    },
+  );
 
   it.each(ENVS)('never performs a fromLookup — no context-dependent synth (1.7) in %s', (env) => {
     // A credential-free synth is byte-stable: the template carries no hosted-zone

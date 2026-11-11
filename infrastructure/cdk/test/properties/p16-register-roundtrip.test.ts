@@ -52,12 +52,10 @@ const rowsArb: fc.Arbitrary<RegisterRow[]> = fc
     { maxLength: 20 },
   )
   .map((partials) =>
-    partials.map(
-      (partial, index): RegisterRow => ({
-        requestId: requestId(index + 1),
-        ...partial,
-      }),
-    ),
+    partials.map((partial, index): RegisterRow => ({
+      requestId: requestId(index + 1),
+      ...partial,
+    })),
   );
 
 describe('Feature: infrastructure-security', () => {

@@ -102,6 +102,10 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # IR-014: the comparison Lambda is tsc-built with bare imports; bundle it for the zip.
+      - name: Bundle comparison Lambda
+        run: node scripts/bundle-comparison.mjs
+
       - name: Configure AWS credentials (OIDC, diff role)
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
@@ -185,6 +189,10 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      # IR-014: the comparison Lambda is tsc-built with bare imports; bundle it for the zip.
+      - name: Bundle comparison Lambda
+        run: node scripts/bundle-comparison.mjs
 
       - name: Configure AWS credentials (OIDC, deploy role)
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0

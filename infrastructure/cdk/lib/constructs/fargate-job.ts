@@ -32,7 +32,7 @@
 // resolved statements and the resolved config, so the stack (task 8+) owns the
 // `ArnContext` and the single reviewed source of every grant.
 
-import { RemovalPolicy } from 'aws-cdk-lib';
+import { Duration, RemovalPolicy } from 'aws-cdk-lib';
 import type { IRepository } from 'aws-cdk-lib/aws-ecr';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -91,6 +91,16 @@ export interface FargateJobProps {
    * `simulation-agent`). Omitted for `sumo`, which uses the image entrypoint.
    */
   readonly command?: readonly string[];
+  /**
+   * Plain container environment variables: resource NAMES and parameter paths
+   * only, never a secret (10.5). SR-07 (sumo), IR-009 / IR-010 (prep jobs).
+   */
+  readonly environment?: Readonly<Record<string, string>>;
+  /**
+   * Seconds ECS waits between `SIGTERM` and `SIGKILL` (SR-07, 6.8). Fargate
+   * allows 0 to 120. Omitted keeps the ECS default of 30 s.
+   */
+  readonly stopTimeoutSeconds?: number;
 }
 
 /**
@@ -183,6 +193,10 @@ export class FargateJob extends Construct {
       image: ecs.ContainerImage.fromRegistry(repository.repositoryUriForDigest(imageDigest)),
       logging: ecs.LogDriver.awsLogs({ streamPrefix: job, logGroup: this.logGroup }),
       ...(props.command !== undefined ? { command: [...props.command] } : {}),
+      ...(props.environment !== undefined ? { environment: { ...props.environment } } : {}),
+      ...(props.stopTimeoutSeconds !== undefined
+        ? { stopTimeout: Duration.seconds(props.stopTimeoutSeconds) }
+        : {}),
     });
   }
 }

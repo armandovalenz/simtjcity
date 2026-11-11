@@ -193,8 +193,7 @@ describe('StorageStack', () => {
     // Abort incomplete multipart uploads after 7 days, in both environments.
     for (const rules of [devRules, demoRules]) {
       const abort = rules.find(
-        (r) =>
-          (r as { AbortIncompleteMultipartUpload?: unknown }).AbortIncompleteMultipartUpload,
+        (r) => (r as { AbortIncompleteMultipartUpload?: unknown }).AbortIncompleteMultipartUpload,
       ) as { AbortIncompleteMultipartUpload: { DaysAfterInitiation: number } };
       expect(abort.AbortIncompleteMultipartUpload.DaysAfterInitiation).toBe(7);
     }

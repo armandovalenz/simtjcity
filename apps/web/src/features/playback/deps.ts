@@ -1,0 +1,33 @@
+// Injected production dependencies (task 20.4). Tests pass fakes; `createProductionDeps` binds the
+// browser globals once so no module below reads `window` timers or `fetch` directly.
+import { createChunkWorkerPort, type ChunkWorkerPort } from './chunks/worker-port';
+
+export interface PlaybackDeps {
+  fetchFn: typeof fetch;
+  createWorker: () => ChunkWorkerPort;
+  raf: (cb: (timestampMs: number) => void) => number;
+  caf: (handle: number) => void;
+  nowMs: () => number;
+  /** Calls `fn` every `ms`; returns the stop function. */
+  every: (fn: () => void, ms: number) => () => void;
+  matchMedia: ((query: string) => { matches: boolean }) | undefined;
+}
+
+export function createProductionDeps(): PlaybackDeps {
+  return {
+    fetchFn: (input, init) => fetch(input, init),
+    createWorker: createChunkWorkerPort,
+    raf: (cb) => requestAnimationFrame(cb),
+    caf: (h) => {
+      cancelAnimationFrame(h);
+    },
+    nowMs: () => performance.now(),
+    every: (fn, ms) => {
+      const id = setInterval(fn, ms);
+      return () => {
+        clearInterval(id);
+      };
+    },
+    matchMedia: typeof window.matchMedia === 'function' ? (q) => window.matchMedia(q) : undefined,
+  };
+}

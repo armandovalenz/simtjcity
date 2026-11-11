@@ -795,6 +795,25 @@ def _manifest_issues(manifest: Any, prefix: tuple[str | int, ...] = ()) -> list[
                 trajectory_keys=manifest.trajectory_keys,
                 metrics_key=None if manifest.metrics_key is MISSING else manifest.metrics_key,
                 checksummed_keys=[a.s3_key for a in manifest.artifact_checksums],
+                edge_metrics_key=(
+                    None if manifest.edge_metrics_key is MISSING else manifest.edge_metrics_key
+                ),
+            ),
+            prefix,
+        )
+    )
+    chunks = None if manifest.trajectory_chunks is MISSING else manifest.trajectory_chunks
+    issues.extend(
+        _prefixed(
+            refinements.check_trajectory_chunks(
+                None
+                if chunks is None
+                else [
+                    (c.chunk_index, c.start_sim_time_seconds, c.end_sim_time_seconds)
+                    for c in chunks
+                ],
+                len(manifest.trajectory_keys),
+                manifest.duration_seconds,
             ),
             prefix,
         )

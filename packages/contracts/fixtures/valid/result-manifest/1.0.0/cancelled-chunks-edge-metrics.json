@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "1.0.0",
+  "runId": "run-zonario01",
+  "status": "CANCELLED",
+  "sumoVersion": "1.20.0",
+  "scenarioVersionId": "v000002",
+  "networkRevisionId": "net-zonario01",
+  "demandRevisionId": "demand-rush01",
+  "seed": 42,
+  "durationSeconds": 600,
+  "runFingerprint": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "labels": [
+    "SIMULATED",
+    "SYNTHETIC_DEMAND"
+  ],
+  "metricsKey": "projects/prj-tijuana/runs/run-zonario01/partial-metrics.json",
+  "trajectoryKeys": [
+    "projects/prj-tijuana/runs/run-zonario01/partial-trajectory-0.json"
+  ],
+  "artifactChecksums": [
+    {
+      "s3Key": "projects/prj-tijuana/runs/run-zonario01/partial-metrics.json",
+      "checksum": "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+    }
+  ],
+  "sumoConfigChecksum": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+  "routability": {
+    "requestedTrips": 120,
+    "routedTrips": 118,
+    "unroutableTrips": 2,
+    "byVehicleClass": {
+      "passenger": {
+        "requestedTrips": 120,
+        "routedTrips": 118,
+        "unroutableTrips": 2
+      },
+      "taxi": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "motorcycle": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "delivery": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "truck": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "trailer": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "coach": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      },
+      "bicycle": {
+        "requestedTrips": 0,
+        "routedTrips": 0,
+        "unroutableTrips": 0
+      }
+    }
+  },
+  "teleportCount": 0,
+  "vehicleCounts": {
+    "inserted": 130,
+    "arrived": 125,
+    "running": 5,
+    "waiting": 0,
+    "arrivedTransitBuses": 10
+  },
+  "stageTimings": {
+    "patchApplySeconds": 1.5,
+    "rerouteSeconds": 2.5,
+    "simulationSeconds": 42.0,
+    "uploadSeconds": 3.0
+  },
+  "candidateIdMapKey": "projects/prj-tijuana/runs/run-zonario01/outputs/candidate-id-map.json",
+  "unroutableTripsKey": "projects/prj-tijuana/runs/run-zonario01/outputs/unroutable-trips.json",
+  "trajectoryChunks": [
+    {
+      "chunkIndex": 1,
+      "startSimTimeSeconds": 0,
+      "endSimTimeSeconds": 100
+    }
+  ],
+  "edgeMetricsKey": "projects/prj-tijuana/runs/run-zonario01/outputs/edge-metrics.json"
+}

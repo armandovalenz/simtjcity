@@ -29,11 +29,7 @@ import { gzipSync, constants as zlibConstants } from 'node:zlib';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import fc from 'fast-check';
-import {
-  authorize,
-  type AuthzInput,
-  type AuthzResult,
-} from '../access/authorize.js';
+import { authorize, type AuthzInput, type AuthzResult } from '../access/authorize.js';
 import { PERMISSIONS } from '../access/permissions.js';
 import { ROLES, type Role } from '../access/roles.js';
 import { resolveRole } from '../access/roles.js';
@@ -41,14 +37,8 @@ import { checkPatchSetReferences, type ReferenceError } from '../network/referen
 import type { NetworkIdIndex } from '../network/network-revision.js';
 import type { Operation } from '../scenario/operations.js';
 import type { PatchSet } from '../scenario/patch-set.js';
-import {
-  mergeCandidateOperations,
-  operationTargetKey,
-} from '../scenario/operation-target.js';
-import {
-  computeRunFingerprint,
-  type RunFingerprintInputs,
-} from '../run/fingerprint.js';
+import { mergeCandidateOperations, operationTargetKey } from '../scenario/operation-target.js';
+import { computeRunFingerprint, type RunFingerprintInputs } from '../run/fingerprint.js';
 import {
   aiResultKey,
   comparisonResultKey,
@@ -121,7 +111,7 @@ import {
   patchSetArbitrary,
   planningProposalArbitrary,
   projectArbitrary,
-  resultManifestArbitrary,
+  resultManifestWithChunksArbitrary,
   runArbitrary,
   runEventArbitrary,
   runMetricsArbitrary,
@@ -156,7 +146,7 @@ import {
 import {
   candidateIdMapArbitrary,
   runInputManifestArbitrary,
-  runResultsViewArbitrary,
+  runResultsViewWithChunksArbitrary,
   runnerFailureReportArbitrary,
   unroutableTripsArbitrary,
 } from '../testing/run-arbitraries.js';
@@ -285,8 +275,12 @@ const SUMO_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789_'.split('');
 const LOWER_DIGIT = 'abcdefghijklmnopqrstuvwxyz0123456789'.split('');
 
 const sumoIdArbitrary: fc.Arbitrary<string> = stringFromChars(SUMO_ALPHABET, 1, 6);
-const refOpIdArbitrary: fc.Arbitrary<string> = stringFromChars(LOWER_DIGIT, 1, 10).map((s) => `op-${s}`);
-const netIdArbitrary: fc.Arbitrary<string> = stringFromChars(LOWER_DIGIT, 1, 10).map((s) => `net-${s}`);
+const refOpIdArbitrary: fc.Arbitrary<string> = stringFromChars(LOWER_DIGIT, 1, 10).map(
+  (s) => `op-${s}`,
+);
+const netIdArbitrary: fc.Arbitrary<string> = stringFromChars(LOWER_DIGIT, 1, 10).map(
+  (s) => `net-${s}`,
+);
 
 const indexPoolArbitrary: fc.Arbitrary<IndexPool> = fc.record({
   networkRevisionId: netIdArbitrary,
@@ -321,7 +315,11 @@ function refOperationArbitrary(pool: IndexPool): fc.Arbitrary<Operation> {
       opId: refOpIdArbitrary,
       type: fc.constant('SET_EDGE_DIRECTION' as const),
       edgeId: idMaybeFrom(pool.edgeIds),
-      direction: fc.constantFrom('ONE_WAY_FORWARD' as const, 'ONE_WAY_REVERSE' as const, 'TWO_WAY' as const),
+      direction: fc.constantFrom(
+        'ONE_WAY_FORWARD' as const,
+        'ONE_WAY_REVERSE' as const,
+        'TWO_WAY' as const,
+      ),
     }),
     fc.record({
       opId: refOpIdArbitrary,
@@ -422,7 +420,10 @@ function buildIndex(pool: IndexPool): NetworkIdIndex {
  * precondition.
  */
 function referenceCheckerRecords(): JsonValue[] {
-  const cases = fc.sample(referenceCaseArbitrary, { seed: SEEDS.referenceChecker, numRuns: SAMPLE_COUNT });
+  const cases = fc.sample(referenceCaseArbitrary, {
+    seed: SEEDS.referenceChecker,
+    numRuns: SAMPLE_COUNT,
+  });
   const records: JsonValue[] = [];
   for (const { pool, operations, baseNetworkRevisionId } of cases) {
     const index = buildIndex(pool);
@@ -445,11 +446,17 @@ const hexArbitrary: fc.Arbitrary<string> = fc
 
 const fingerprintInputsArbitrary: fc.Arbitrary<RunFingerprintInputs> = fc.record({
   networkRevisionId: stringFromChars(LOWER_DIGIT, 1, 12).map((s) => `net-${s}`),
-  scenarioVersionId: fc.integer({ min: 1, max: 999_999 }).map((n) => `v${String(n).padStart(6, '0')}`),
+  scenarioVersionId: fc
+    .integer({ min: 1, max: 999_999 })
+    .map((n) => `v${String(n).padStart(6, '0')}`),
   interventionsChecksum: hexArbitrary,
   demandRevisionId: stringFromChars(LOWER_DIGIT, 1, 12).map((s) => `demand-${s}`),
   sumoVersion: fc
-    .tuple(fc.integer({ min: 1, max: 9 }), fc.integer({ min: 0, max: 30 }), fc.integer({ min: 0, max: 9 }))
+    .tuple(
+      fc.integer({ min: 1, max: 9 }),
+      fc.integer({ min: 0, max: 30 }),
+      fc.integer({ min: 0, max: 9 }),
+    )
     .map(([a, b, c]) => `${String(a)}.${String(b)}.${String(c)}`),
   seed: fc.integer({ min: 0, max: 2_147_483_647 }),
   durationSeconds: fc.integer({ min: 60, max: 7_200 }),
@@ -462,8 +469,13 @@ const fingerprintInputsArbitrary: fc.Arbitrary<RunFingerprintInputs> = fc.record
  * the shared JCS + SHA-256 produce the same digest in both languages.
  */
 function fingerprintRecords(): JsonValue[] {
-  const inputs = fc.sample(fingerprintInputsArbitrary, { seed: SEEDS.fingerprint, numRuns: SAMPLE_COUNT });
-  return inputs.map((input) => asJson({ inputs: input, fingerprint: computeRunFingerprint(input) }));
+  const inputs = fc.sample(fingerprintInputsArbitrary, {
+    seed: SEEDS.fingerprint,
+    numRuns: SAMPLE_COUNT,
+  });
+  return inputs.map((input) =>
+    asJson({ inputs: input, fingerprint: computeRunFingerprint(input) }),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -490,14 +502,22 @@ interface KeyBuilderSpec {
 }
 
 const projectArgs = fc.record({ projectId: idArb('prj') });
-const networkArgs = fc.record({ projectId: idArb('prj'), areaId: idArb('area'), networkRevisionId: idArb('net') });
+const networkArgs = fc.record({
+  projectId: idArb('prj'),
+  areaId: idArb('area'),
+  networkRevisionId: idArb('net'),
+});
 const scenarioVersionArgs = fc.record({
   projectId: idArb('prj'),
   scenarioId: idArb('scn'),
   scenarioVersionId: scenarioVersionIdArb,
 });
 const runArgs = fc.record({ projectId: idArb('prj'), runId: idArb('run') });
-const zoneSetArgs = fc.record({ projectId: idArb('prj'), areaId: idArb('area'), zoneSetRevisionId: idArb('zones') });
+const zoneSetArgs = fc.record({
+  projectId: idArb('prj'),
+  areaId: idArb('area'),
+  zoneSetRevisionId: idArb('zones'),
+});
 
 const KEY_BUILDERS: readonly KeyBuilderSpec[] = [
   { fn: 'networkBoundaryKey', args: networkArgs, build: (a) => networkBoundaryKey(a as never) },
@@ -505,32 +525,104 @@ const KEY_BUILDERS: readonly KeyBuilderSpec[] = [
   { fn: 'networkRoadsKey', args: networkArgs, build: (a) => networkRoadsKey(a as never) },
   { fn: 'networkNetXmlKey', args: networkArgs, build: (a) => networkNetXmlKey(a as never) },
   { fn: 'networkManifestKey', args: networkArgs, build: (a) => networkManifestKey(a as never) },
-  { fn: 'networkConversionSettingsKey', args: networkArgs, build: (a) => networkConversionSettingsKey(a as never) },
+  {
+    fn: 'networkConversionSettingsKey',
+    args: networkArgs,
+    build: (a) => networkConversionSettingsKey(a as never),
+  },
   { fn: 'networkIdMappingKey', args: networkArgs, build: (a) => networkIdMappingKey(a as never) },
   { fn: 'networkIdIndexKey', args: networkArgs, build: (a) => networkIdIndexKey(a as never) },
-  { fn: 'networkFeatureIndexKey', args: networkArgs, build: (a) => networkFeatureIndexKey(a as never) },
-  { fn: 'scenarioInterventionsKey', args: scenarioVersionArgs, build: (a) => scenarioInterventionsKey(a as never) },
-  { fn: 'scenarioManifestKey', args: scenarioVersionArgs, build: (a) => scenarioManifestKey(a as never) },
-  { fn: 'runInputKey', args: fc.record({ projectId: idArb('prj'), runId: idArb('run'), name: runInputNameArb }), build: (a) => runInputKey(a as never) },
+  {
+    fn: 'networkFeatureIndexKey',
+    args: networkArgs,
+    build: (a) => networkFeatureIndexKey(a as never),
+  },
+  {
+    fn: 'scenarioInterventionsKey',
+    args: scenarioVersionArgs,
+    build: (a) => scenarioInterventionsKey(a as never),
+  },
+  {
+    fn: 'scenarioManifestKey',
+    args: scenarioVersionArgs,
+    build: (a) => scenarioManifestKey(a as never),
+  },
+  {
+    fn: 'runInputKey',
+    args: fc.record({ projectId: idArb('prj'), runId: idArb('run'), name: runInputNameArb }),
+    build: (a) => runInputKey(a as never),
+  },
   // The 'x' prefix keeps a generated name clear of the reserved output names.
-  { fn: 'runOutputKey', args: fc.record({ projectId: idArb('prj'), runId: idArb('run'), name: runInputNameArb.map((n) => `x${n}`.slice(0, 128)) }), build: (a) => runOutputKey(a as never) },
+  {
+    fn: 'runOutputKey',
+    args: fc.record({
+      projectId: idArb('prj'),
+      runId: idArb('run'),
+      name: runInputNameArb.map((n) => `x${n}`.slice(0, 128)),
+    }),
+    build: (a) => runOutputKey(a as never),
+  },
   { fn: 'runMetricsKey', args: runArgs, build: (a) => runMetricsKey(a as never) },
   { fn: 'runResultManifestKey', args: runArgs, build: (a) => runResultManifestKey(a as never) },
-  { fn: 'runTrajectoryKey', args: fc.record({ projectId: idArb('prj'), runId: idArb('run'), chunkIndex: chunkIndexArb }), build: (a) => runTrajectoryKey(a as never) },
-  { fn: 'aiResultKey', args: fc.record({ projectId: idArb('prj'), requestId: idArb('req') }), build: (a) => aiResultKey(a as never) },
-  { fn: 'demandManifestKey', args: fc.record({ projectId: idArb('prj'), demandRevisionId: idArb('demand') }), build: (a) => demandManifestKey(a as never) },
-  { fn: 'demandOdInputsKey', args: fc.record({ projectId: idArb('prj'), demandRevisionId: idArb('demand') }), build: (a) => demandOdInputsKey(a as never) },
-  { fn: 'demandVtypesKey', args: fc.record({ projectId: idArb('prj'), demandRevisionId: idArb('demand') }), build: (a) => demandVtypesKey(a as never) },
-  { fn: 'demandTripsKey', args: fc.record({ projectId: idArb('prj'), demandRevisionId: idArb('demand') }), build: (a) => demandTripsKey(a as never) },
-  { fn: 'demandRoutesKey', args: fc.record({ projectId: idArb('prj'), demandRevisionId: idArb('demand') }), build: (a) => demandRoutesKey(a as never) },
-  { fn: 'demandBuildInputsKey', args: fc.record({ projectId: idArb('prj'), demandBuildId: idArb('dbuild') }), build: (a) => demandBuildInputsKey(a as never) },
+  {
+    fn: 'runTrajectoryKey',
+    args: fc.record({ projectId: idArb('prj'), runId: idArb('run'), chunkIndex: chunkIndexArb }),
+    build: (a) => runTrajectoryKey(a as never),
+  },
+  {
+    fn: 'aiResultKey',
+    args: fc.record({ projectId: idArb('prj'), requestId: idArb('req') }),
+    build: (a) => aiResultKey(a as never),
+  },
+  {
+    fn: 'demandManifestKey',
+    args: fc.record({ projectId: idArb('prj'), demandRevisionId: idArb('demand') }),
+    build: (a) => demandManifestKey(a as never),
+  },
+  {
+    fn: 'demandOdInputsKey',
+    args: fc.record({ projectId: idArb('prj'), demandRevisionId: idArb('demand') }),
+    build: (a) => demandOdInputsKey(a as never),
+  },
+  {
+    fn: 'demandVtypesKey',
+    args: fc.record({ projectId: idArb('prj'), demandRevisionId: idArb('demand') }),
+    build: (a) => demandVtypesKey(a as never),
+  },
+  {
+    fn: 'demandTripsKey',
+    args: fc.record({ projectId: idArb('prj'), demandRevisionId: idArb('demand') }),
+    build: (a) => demandTripsKey(a as never),
+  },
+  {
+    fn: 'demandRoutesKey',
+    args: fc.record({ projectId: idArb('prj'), demandRevisionId: idArb('demand') }),
+    build: (a) => demandRoutesKey(a as never),
+  },
+  {
+    fn: 'demandBuildInputsKey',
+    args: fc.record({ projectId: idArb('prj'), demandBuildId: idArb('dbuild') }),
+    build: (a) => demandBuildInputsKey(a as never),
+  },
   { fn: 'zoneSetGeojsonKey', args: zoneSetArgs, build: (a) => zoneSetGeojsonKey(a as never) },
   { fn: 'zoneSetTazKey', args: zoneSetArgs, build: (a) => zoneSetTazKey(a as never) },
   { fn: 'zoneSetManifestKey', args: zoneSetArgs, build: (a) => zoneSetManifestKey(a as never) },
-  { fn: 'comparisonResultKey', args: fc.record({ projectId: idArb('prj'), comparisonId: idArb('cmp') }), build: (a) => comparisonResultKey(a as never) },
+  {
+    fn: 'comparisonResultKey',
+    args: fc.record({ projectId: idArb('prj'), comparisonId: idArb('cmp') }),
+    build: (a) => comparisonResultKey(a as never),
+  },
   // The two DynamoDB key functions (DC-19): a string value and an { PK, SK } object.
-  { fn: 'projectDeletionRecordKey', args: projectArgs, build: (a) => projectDeletionRecordKey(a as never) },
-  { fn: 'projectItemsPartitionValue', args: projectArgs, build: (a) => projectItemsPartitionValue(a as never) },
+  {
+    fn: 'projectDeletionRecordKey',
+    args: projectArgs,
+    build: (a) => projectDeletionRecordKey(a as never),
+  },
+  {
+    fn: 'projectItemsPartitionValue',
+    args: projectArgs,
+    build: (a) => projectItemsPartitionValue(a as never),
+  },
 ];
 
 /**
@@ -566,17 +658,65 @@ function keyRecords(): JsonValue[] {
 // supplied by the caller so identity stays globally unique across the two lists.
 type TargetBuilder = (opId: string) => fc.Arbitrary<Operation>;
 
-const directionArb = fc.constantFrom('ONE_WAY_FORWARD' as const, 'ONE_WAY_REVERSE' as const, 'TWO_WAY' as const);
-const stopsArb = fc.uniqueArray(fc.constantFrom('s1', 's2', 's3', 's4'), { minLength: 2, maxLength: 4 });
+const directionArb = fc.constantFrom(
+  'ONE_WAY_FORWARD' as const,
+  'ONE_WAY_REVERSE' as const,
+  'TWO_WAY' as const,
+);
+const stopsArb = fc.uniqueArray(fc.constantFrom('s1', 's2', 's3', 's4'), {
+  minLength: 2,
+  maxLength: 4,
+});
 
 const TARGET_POOL: readonly TargetBuilder[] = [
   (opId) => fc.constant({ opId, type: 'REVERSE_DIRECTION', edgeId: 'e1' } as const),
-  (opId) => fc.record({ opId: fc.constant(opId), type: fc.constant('SET_EDGE_DIRECTION' as const), edgeId: fc.constant('e2'), direction: directionArb }),
-  (opId) => fc.record({ opId: fc.constant(opId), type: fc.constant('SET_EDGE_DIRECTION' as const), edgeId: fc.constant('e3'), direction: directionArb }),
-  (opId) => fc.record({ opId: fc.constant(opId), type: fc.constant('SET_SIGNAL_PHASE' as const), junctionId: fc.constant('j1'), phaseId: fc.constant('p0'), durationSeconds: fc.integer({ min: 1, max: 300 }) }),
-  (opId) => fc.record({ opId: fc.constant(opId), type: fc.constant('SET_SIGNAL_PHASE' as const), junctionId: fc.constant('j1'), phaseId: fc.constant('p1'), durationSeconds: fc.integer({ min: 1, max: 300 }) }),
-  (opId) => fc.record({ opId: fc.constant(opId), type: fc.constant('SET_SIGNAL_PHASE' as const), junctionId: fc.constant('j2'), phaseId: fc.constant('p0'), durationSeconds: fc.integer({ min: 1, max: 300 }) }),
-  (opId) => stopsArb.map((stopIds): Operation => ({ opId, type: 'UPSERT_TRANSIT_ROUTE', routeId: 'r1', mode: 'BUS', stopIds, headwayMinutes: 10 })),
+  (opId) =>
+    fc.record({
+      opId: fc.constant(opId),
+      type: fc.constant('SET_EDGE_DIRECTION' as const),
+      edgeId: fc.constant('e2'),
+      direction: directionArb,
+    }),
+  (opId) =>
+    fc.record({
+      opId: fc.constant(opId),
+      type: fc.constant('SET_EDGE_DIRECTION' as const),
+      edgeId: fc.constant('e3'),
+      direction: directionArb,
+    }),
+  (opId) =>
+    fc.record({
+      opId: fc.constant(opId),
+      type: fc.constant('SET_SIGNAL_PHASE' as const),
+      junctionId: fc.constant('j1'),
+      phaseId: fc.constant('p0'),
+      durationSeconds: fc.integer({ min: 1, max: 300 }),
+    }),
+  (opId) =>
+    fc.record({
+      opId: fc.constant(opId),
+      type: fc.constant('SET_SIGNAL_PHASE' as const),
+      junctionId: fc.constant('j1'),
+      phaseId: fc.constant('p1'),
+      durationSeconds: fc.integer({ min: 1, max: 300 }),
+    }),
+  (opId) =>
+    fc.record({
+      opId: fc.constant(opId),
+      type: fc.constant('SET_SIGNAL_PHASE' as const),
+      junctionId: fc.constant('j2'),
+      phaseId: fc.constant('p0'),
+      durationSeconds: fc.integer({ min: 1, max: 300 }),
+    }),
+  (opId) =>
+    stopsArb.map((stopIds): Operation => ({
+      opId,
+      type: 'UPSERT_TRANSIT_ROUTE',
+      routeId: 'r1',
+      mode: 'BUS',
+      stopIds,
+      headwayMinutes: 10,
+    })),
   (opId) => fc.constant({ opId, type: 'REMOVE_TRANSIT_ROUTE', routeId: 'r2' } as const),
 ] as const;
 
@@ -596,10 +736,12 @@ function operationListArbitrary(prefix: string): fc.Arbitrary<Operation[]> {
     });
 }
 
-const mergePairArbitrary: fc.Arbitrary<{ source: Operation[]; candidate: Operation[] }> = fc.record({
-  source: operationListArbitrary('s'),
-  candidate: operationListArbitrary('c'),
-});
+const mergePairArbitrary: fc.Arbitrary<{ source: Operation[]; candidate: Operation[] }> = fc.record(
+  {
+    source: operationListArbitrary('s'),
+    candidate: operationListArbitrary('c'),
+  },
+);
 
 /**
  * `{ source, candidate, sourceKeys, candidateKeys, merged }` for 200 sampled
@@ -607,7 +749,10 @@ const mergePairArbitrary: fc.Arbitrary<{ source: Operation[]; candidate: Operati
  * `merge_candidate_operations` must equal `merged` after `to_wire` (25.8).
  */
 function operationMergeRecords(): JsonValue[] {
-  const pairs = fc.sample(mergePairArbitrary, { seed: SEEDS.operationMerge, numRuns: SAMPLE_COUNT });
+  const pairs = fc.sample(mergePairArbitrary, {
+    seed: SEEDS.operationMerge,
+    numRuns: SAMPLE_COUNT,
+  });
   return pairs.map(({ source, candidate }) =>
     asJson({
       source,
@@ -652,7 +797,7 @@ const CORPUS_ARBITRARIES: Readonly<Partial<Record<ContractName, fc.Arbitrary<unk
   CreateScenarioVersionRequest: createScenarioVersionRequestArbitrary,
   Run: runArbitrary,
   CreateRunRequest: createRunRequestArbitrary,
-  ResultManifest: resultManifestArbitrary,
+  ResultManifest: resultManifestWithChunksArbitrary,
   RunMetrics: runMetricsArbitrary,
   RunEvent: runEventArbitrary,
   TrajectoryChunk: trajectoryChunkArbitrary,
@@ -685,7 +830,7 @@ const CORPUS_ARBITRARIES: Readonly<Partial<Record<ContractName, fc.Arbitrary<unk
   CandidateIdMap: candidateIdMapArbitrary,
   UnroutableTrips: unroutableTripsArbitrary,
   RunnerFailureReport: runnerFailureReportArbitrary,
-  RunResultsView: runResultsViewArbitrary,
+  RunResultsView: runResultsViewWithChunksArbitrary,
   // scenario-comparison CR-03/CR-06 and 3d-playback A-01 (DC-31), appended last.
   CreateComparisonRequest: createComparisonRequestArbitrary,
   ComparisonSummary: comparisonSummaryArbitrary,
@@ -772,7 +917,9 @@ function invalidPathsRecords(): JsonValue[] {
         ? file.slice(0, -RECIPE_SUFFIX.length)
         : file.slice(0, -'.json'.length);
       const paths = [...new Set(result.issues.fieldErrors.map((fe) => fe.path))].sort();
-      records.push(asJson({ fixture: `${contractDir}/${caseName}`, code: result.issues.code, paths }));
+      records.push(
+        asJson({ fixture: `${contractDir}/${caseName}`, code: result.issues.code, paths }),
+      );
     }
   }
   return records;
@@ -797,7 +944,10 @@ const deletionCandidateArbitrary: fc.Arbitrary<Record<string, unknown>> = fc
     hasItemCount: fc.boolean(),
     hasExpiresAt: fc.boolean(),
     hasFailure: fc.boolean(),
-    startedMillis: fc.integer({ min: Date.UTC(1970, 0, 2, 0, 0, 0), max: Date.UTC(3000, 0, 1, 0, 0, 0) }),
+    startedMillis: fc.integer({
+      min: Date.UTC(1970, 0, 2, 0, 0, 0),
+      max: Date.UTC(3000, 0, 1, 0, 0, 0),
+    }),
     elapsedMillis: fc.integer({ min: -5_000, max: 86_400_000 }),
     expiresAtCorrect: fc.boolean(),
     failureCode: fc.constantFrom(...ERROR_CODES),
@@ -818,12 +968,16 @@ const deletionCandidateArbitrary: fc.Arbitrary<Record<string, unknown>> = fc
     if (c.hasObjectCount) doc['deletedObjectCount'] = 7;
     if (c.hasItemCount) doc['deletedItemCount'] = 3;
     if (c.hasExpiresAt) {
-      const correct = Math.floor(finishedMillis / 1_000) + PROJECT_DELETION_RECORD_RETENTION_SECONDS;
+      const correct =
+        Math.floor(finishedMillis / 1_000) + PROJECT_DELETION_RECORD_RETENTION_SECONDS;
       doc['expiresAt'] = c.expiresAtCorrect ? correct : correct + 1;
     }
     if (c.hasFailure) {
       const tableRetryable = ERROR_CODE_TABLE[c.failureCode].retryable;
-      doc['failure'] = { code: c.failureCode, retryable: c.retryableCorrect ? tableRetryable : !tableRetryable };
+      doc['failure'] = {
+        code: c.failureCode,
+        retryable: c.retryableCorrect ? tableRetryable : !tableRetryable,
+      };
     }
     return doc;
   });

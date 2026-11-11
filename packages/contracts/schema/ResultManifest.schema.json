@@ -47,6 +47,12 @@
       "type": "integer",
       "x-simtj-bound": "MAX_RUN_DURATION_SECONDS"
     },
+    "edgeMetricsKey": {
+      "maxLength": 1024,
+      "minLength": 1,
+      "type": "string",
+      "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+    },
     "labels": {
       "items": {
         "enum": [
@@ -431,6 +437,41 @@
       "minimum": 0,
       "type": "integer",
       "x-simtj-bound": "MAX_TRIP_COUNT"
+    },
+    "trajectoryChunks": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "chunkIndex": {
+            "maximum": 9999,
+            "minimum": 1,
+            "type": "integer",
+            "x-simtj-bound": "MAX_TRAJECTORY_CHUNK_INDEX"
+          },
+          "endSimTimeSeconds": {
+            "maximum": 86400,
+            "minimum": 0,
+            "type": "number",
+            "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+          },
+          "startSimTimeSeconds": {
+            "maximum": 86400,
+            "minimum": 0,
+            "type": "number",
+            "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+          }
+        },
+        "required": [
+          "chunkIndex",
+          "startSimTimeSeconds",
+          "endSimTimeSeconds"
+        ],
+        "title": "TrajectoryChunkRange",
+        "type": "object"
+      },
+      "maxItems": 9999,
+      "type": "array",
+      "x-simtj-bound": "MAX_TRAJECTORY_KEYS"
     },
     "trajectoryKeys": {
       "items": {

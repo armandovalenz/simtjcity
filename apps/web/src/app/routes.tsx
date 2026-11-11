@@ -100,6 +100,18 @@ export function AppRoutes({ fallbackMode, onSignOut }: AppRoutesProps): ReactEle
       {featureRoute('playback', 'playback')}
       {featureRoute('live', 'realtime')}
       {featureRoute('comparison', 'comparison')}
+      {/* G-03 interim: the feature's nested routes need the splat mount. The Compare tab still
+          links to the legacy `/comparison` path, where the feature shows its list. */}
+      <Route
+        path="/projects/:projectId/comparisons/*"
+        element={guarded(
+          'comparison',
+          <ProjectScope>
+            <FeatureRoute feature="comparison" />
+          </ProjectScope>,
+          ROUTE_PERMISSION_TABLE.comparison.permission,
+        )}
+      />
       <Route
         path={ROUTE_PERMISSION_TABLE.members.path}
         element={guarded(

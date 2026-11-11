@@ -220,7 +220,9 @@ describe('MetadataStack', () => {
 
       // Partition key ProjectItemsPK and no sort key (no RANGE member) on both.
       for (const gsi of [onProjects, onSimulations]) {
-        expect(gsi?.KeySchema).toEqual([{ AttributeName: PROJECT_ITEMS_PK_ATTRIBUTE, KeyType: 'HASH' }]);
+        expect(gsi?.KeySchema).toEqual([
+          { AttributeName: PROJECT_ITEMS_PK_ATTRIBUTE, KeyType: 'HASH' },
+        ]);
         expect(gsi?.KeySchema.some((k) => k.KeyType === 'RANGE')).toBe(false);
       }
 

@@ -58,15 +58,26 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # The contracts build (pnpm build) runs Python codegen via uv, so the
-      # Python environment must be synced before Build.
+      # Python environment must be synced before Build. --all-packages installs
+      # every uv workspace member (sumo-runner, demand, geoprep, ...), not just
+      # the root project; --locked fails if uv.lock is out of date (stricter
+      # than --frozen, which would use a stale lock silently).
       - name: Sync Python dependencies
-        run: uv sync --locked
+        run: uv sync --all-packages --locked
 
       - name: Build
         run: pnpm build
 
+      # eslint on @simtj/contracts needs about 3 GB of V8 heap (measured: it
+      # aborts with "heap out of memory" at --max-old-space-size=2048 and passes
+      # at 4096). Node's default heap limit follows runner RAM, which is what
+      # made this step fail on smaller runners, so the limit is explicit.
       - name: Lint
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
         run: pnpm lint
+      - name: Format check
+        run: pnpm format:check
 
       - name: Typecheck
         run: pnpm typecheck
@@ -74,9 +85,17 @@ jobs:
       - name: Test
         run: pnpm test
 
-      # 6.3: the Python gates.
+      # 6.3: the Python gates. The ddb-marked tests need DynamoDB Local (they fail,
+      # never skip, without it); the sumo-marked tests run in the `sumo` job.
+      - name: Start DynamoDB Local
+        run: docker compose -f services/simulation/test/local/compose.yaml up -d --wait
       - name: Pytest
-        run: uv run pytest
+        env:
+          DYNAMODB_LOCAL_ENDPOINT: http://127.0.0.1:18100
+        run: uv run pytest -m "not sumo"
+      - name: Stop DynamoDB Local
+        if: always()
+        run: docker compose -f services/simulation/test/local/compose.yaml down
 
       - name: Ruff check
         run: uv run ruff check .
@@ -134,15 +153,17 @@ jobs:
       - name: Secrets scan (cdk.out)
         run: gitleaks dir cdk.out --config scripts/ci/gitleaks.toml
 
-  # 6.13 (P1): only when the SUMO image sources change, build it for linux/arm64
-  # without pushing, to catch a broken Dockerfile in the PR gate.
+  # 6.13 (P1) and SR-09: only when the SUMO image sources change, build the image
+  # for linux/arm64 with SUMO_VERSION read from uv.lock and run
+  # containers/sumo-runner/scripts/test-image.sh against it. Nothing is pushed.
+  # The Dockerfile's build context is the repository root (it copies uv.lock and
+  # the workspace members).
   sumo-image:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-
       - name: Detect sumo-runner changes
         id: filter
         uses: dorny/paths-filter@de90cc6fb38fc0963ad72b210f1f284cd68cea36 # v3.0.2
@@ -150,19 +171,139 @@ jobs:
           filters: |
             sumo:
               - 'containers/sumo-runner/**'
-
+              - 'packages/demand/**'
+              - 'packages/geospatial/prep/**'
+              - 'packages/contracts/python/**'
+              - 'pyproject.toml'
+              - 'uv.lock'
+      - name: Read the SUMO pin from uv.lock
+        id: pin
+        if: steps.filter.outputs.sumo == 'true'
+        run: python3 -c "import tomllib; v=[p['version'] for p in tomllib.load(open('uv.lock','rb'))['package'] if p['name']=='eclipse-sumo']; assert len(v)==1; print('version='+v[0])" >> "$GITHUB_OUTPUT"
       - name: Set up QEMU
         if: steps.filter.outputs.sumo == 'true'
         uses: docker/setup-qemu-action@29109295f81e9208d7d86ff1c6c12d2833863392 # v3.6.0
-
       - name: Set up Buildx
         if: steps.filter.outputs.sumo == 'true'
         uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
-
       - name: Build SUMO image (arm64, no push)
         if: steps.filter.outputs.sumo == 'true'
         uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
         with:
-          context: containers/sumo-runner
+          context: .
+          file: containers/sumo-runner/Dockerfile
           platforms: linux/arm64
+          build-args: SUMO_VERSION=${{ steps.pin.outputs.version }}
+          tags: simtj-sumo-runner:ci
+          load: true
           push: false
+      - name: Test the SUMO image
+        if: steps.filter.outputs.sumo == 'true'
+        env:
+          SUMO_VERSION: ${{ steps.pin.outputs.version }}
+        run: containers/sumo-runner/scripts/test-image.sh simtj-sumo-runner:ci
+  # SR-09: the tests marked `sumo` run real od2trips, duarouter and netconvert. They
+  # take minutes (services/simulation/MEASUREMENTS.md), so they get their own job.
+  sumo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - name: Set up Python
+        uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
+        with:
+          python-version: '3.12'
+      - name: Set up uv
+        uses: astral-sh/setup-uv@3259c6206f993105e3a61b142c2d97bf4b9ef83d # v7.1.0
+      - name: Sync Python dependencies
+        run: uv sync --all-packages --locked
+      - name: Start DynamoDB Local
+        run: docker compose -f services/simulation/test/local/compose.yaml up -d --wait
+      - name: Pytest sumo marker
+        env:
+          DYNAMODB_LOCAL_ENDPOINT: http://127.0.0.1:18100
+        run: uv run pytest -m sumo
+      - name: Stop DynamoDB Local
+        if: always()
+        run: docker compose -f services/simulation/test/local/compose.yaml down
+  # G-9: the web browser tests (Vitest browser mode on Chromium) and the test build.
+  web-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@7088e561eb65bb68695d245aa206f005ef30921d # v4.1.0
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Set up Python
+        uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
+        with:
+          python-version: '3.12'
+      - name: Set up uv
+        uses: astral-sh/setup-uv@3259c6206f993105e3a61b142c2d97bf4b9ef83d # v7.1.0
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Sync Python dependencies
+        run: uv sync --all-packages --locked
+      # The web app imports the workspace packages through their dist folders.
+      - name: Build workspace packages
+        run: pnpm prebuild-deps
+      - name: Install Chromium
+        run: pnpm --filter @simtj/web exec playwright install --with-deps chromium
+      - name: Browser tests
+        run: pnpm --filter @simtj/web test:browser
+      - name: Test build
+        env:
+          SIMTJ_TEST_BUILD: '1'
+        run: pnpm --filter @simtj/web build:test
+  # Integration suites against DynamoDB Local and MinIO (pinned images, dummy
+  # credentials, 127.0.0.1 only): services/api, services/comparison and the
+  # services/simulation ddb suite (SR-09).
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@7088e561eb65bb68695d245aa206f005ef30921d # v4.1.0
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Set up Python
+        uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
+        with:
+          python-version: '3.12'
+      - name: Set up uv
+        uses: astral-sh/setup-uv@3259c6206f993105e3a61b142c2d97bf4b9ef83d # v7.1.0
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Sync Python dependencies
+        run: uv sync --all-packages --locked
+      - name: Build workspace packages
+        run: pnpm prebuild-deps
+      - name: Start API emulators
+        run: docker compose -f services/api/test/local/compose.yaml up -d --wait
+      - name: Start comparison emulators
+        run: docker compose -f services/comparison/test/local/compose.yaml up -d --wait
+      - name: Start simulation emulator
+        run: docker compose -f services/simulation/test/local/compose.yaml up -d --wait
+      - name: API integration tests
+        run: pnpm --filter @simtj/api test:integration
+      - name: Comparison integration tests
+        run: pnpm --filter @simtj/comparison test:integration
+      - name: Simulation DynamoDB Local tests
+        env:
+          DYNAMODB_LOCAL_ENDPOINT: http://127.0.0.1:18100
+        run: pnpm --filter @simtj/simulation test:ddb
+      - name: Stop emulators
+        if: always()
+        run: docker compose -f services/api/test/local/compose.yaml down && docker compose -f services/comparison/test/local/compose.yaml down && docker compose -f services/simulation/test/local/compose.yaml down

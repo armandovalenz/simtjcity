@@ -57,11 +57,7 @@ import { Construct } from 'constructs';
 import type { InfraConfig } from '../config.js';
 import type { ComponentId } from '../limits.js';
 import { checkPhysicalName } from '../naming.js';
-import {
-  type ArnContext,
-  PERMISSIONS,
-  toPolicyStatements,
-} from '../permissions.js';
+import { type ArnContext, PERMISSIONS, toPolicyStatements } from '../permissions.js';
 
 /** The four AI component IDs that run on `python3.12`; every other is Node (10.4). */
 const PYTHON_COMPONENT_IDS: ReadonlySet<ComponentId> = new Set<ComponentId>([
@@ -210,7 +206,11 @@ export class ComponentFunction extends Construct {
     // component, rendered against an ArnContext whose own-log-group ARN is this
     // group. The construct then adds the one own-log statement the table omits.
     this.role = new iam.Role(this, 'Role', {
-      roleName: checkPhysicalName('mixedCase', `${config.envPrefix}${componentId}-role`, config.env),
+      roleName: checkPhysicalName(
+        'mixedCase',
+        `${config.envPrefix}${componentId}-role`,
+        config.env,
+      ),
       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
     });
 
@@ -235,9 +235,7 @@ export class ComponentFunction extends Construct {
     );
 
     // Active X-Ray tracing only when enabled (observability.tracing).
-    const tracing = config.observability.tracing
-      ? lambda.Tracing.ACTIVE
-      : lambda.Tracing.DISABLED;
+    const tracing = config.observability.tracing ? lambda.Tracing.ACTIVE : lambda.Tracing.DISABLED;
 
     this.fn = new lambda.Function(this, 'Function', {
       functionName,
@@ -337,10 +335,7 @@ function placeholderSource(runtime: 'nodejs24.x' | 'python3.12'): string {
  * ARNs and SSM/Secrets *paths* — never a secret value. This is a shape check,
  * not a classifier: it blocks the forms a pasted secret takes.
  */
-export function assertNoSecretEnv(
-  environment: Record<string, string>,
-  componentId: string,
-): void {
+export function assertNoSecretEnv(environment: Record<string, string>, componentId: string): void {
   for (const [key, value] of Object.entries(environment)) {
     // A key whose name itself announces a secret value.
     if (/secret|password|passwd|token|apikey|api[_-]?key|private[_-]?key|credential/i.test(key)) {

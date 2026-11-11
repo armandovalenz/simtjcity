@@ -128,7 +128,11 @@ export interface InfraConfig {
   readonly cost: { readonly monthlyBudgetUsd: number; readonly alertEmails: readonly string[] };
   readonly limits: Readonly<Record<LimitName, number>>;
   readonly bedrock: { readonly modelArns: readonly string[]; readonly inferenceProfileId: string };
-  readonly images: { readonly sumo: Digest; readonly planning: Digest; readonly evaluation: Digest };
+  readonly images: {
+    readonly sumo: Digest;
+    readonly planning: Digest;
+    readonly evaluation: Digest;
+  };
   readonly compute: {
     readonly runTaskTimeoutSeconds: number;
     readonly sumoCpu: number;
@@ -148,7 +152,10 @@ export interface InfraConfig {
     readonly logLevel: 'INFO' | 'DEBUG';
     readonly retentionDays: 30 | 90;
   };
-  readonly removal: { readonly stateful: 'RETAIN' | 'DESTROY'; readonly deletionProtection: boolean };
+  readonly removal: {
+    readonly stateful: 'RETAIN' | 'DESTROY';
+    readonly deletionProtection: boolean;
+  };
   readonly githubRepo: string | undefined;
   readonly iotLoggingOwner: EnvName | 'none';
 }
@@ -410,15 +417,16 @@ export function loadConfig(
   // authDomainPrefix: lowercase label, no cognito/aws/amazon substring.
   const authDomainPrefixRaw = get('authDomainPrefix') ?? `simtj-${env}-auth`;
   const authDomainPrefix = asString(authDomainPrefixRaw, 'authDomainPrefix');
-  if (
-    !AUTH_DOMAIN_PREFIX.test(authDomainPrefix) ||
-    /aws|amazon|cognito/.test(authDomainPrefix)
-  ) {
+  if (!AUTH_DOMAIN_PREFIX.test(authDomainPrefix) || /aws|amazon|cognito/.test(authDomainPrefix)) {
     throw new ConfigError('INVALID', 'authDomainPrefix');
   }
 
   // authCallbackPath / authLogoutPath.
-  const callbackPath = resolveAuthPath(get('authCallbackPath'), 'authCallbackPath', '/auth/callback');
+  const callbackPath = resolveAuthPath(
+    get('authCallbackPath'),
+    'authCallbackPath',
+    '/auth/callback',
+  );
   const logoutPath = resolveAuthPath(get('authLogoutPath'), 'authLogoutPath', '/signed-out');
 
   // refreshTokenValidityHours: integer 1..720.
@@ -438,7 +446,12 @@ export function loadConfig(
   const dailySendAlarmThreshold =
     get('sesDailySendAlarmThreshold') === undefined
       ? 160
-      : asIntInRange(get('sesDailySendAlarmThreshold'), 'sesDailySendAlarmThreshold', 1, Number.MAX_SAFE_INTEGER);
+      : asIntInRange(
+          get('sesDailySendAlarmThreshold'),
+          'sesDailySendAlarmThreshold',
+          1,
+          Number.MAX_SAFE_INTEGER,
+        );
   const emailSandbox = asBoolean(get('emailSandbox'), 'emailSandbox', true);
 
   // Budget and alert emails.
@@ -463,7 +476,12 @@ export function loadConfig(
   const runTaskTimeoutSeconds =
     get('runTaskTimeoutSeconds') === undefined
       ? 3_600
-      : asIntInRange(get('runTaskTimeoutSeconds'), 'runTaskTimeoutSeconds', 300, MAX_RUN_TASK_TIMEOUT);
+      : asIntInRange(
+          get('runTaskTimeoutSeconds'),
+          'runTaskTimeoutSeconds',
+          300,
+          MAX_RUN_TASK_TIMEOUT,
+        );
 
   const sumoCpu = resolveFargateCpu(get('sumoCpu'), 'sumoCpu', 2_048);
   const sumoMemoryMiB = resolveFargateMemory(get('sumoMemoryMiB'), 'sumoMemoryMiB', sumoCpu, 4_096);
@@ -789,7 +807,8 @@ export function resolveBedrock(raw: unknown): {
 
   let inferenceProfileId: string | undefined;
   for (const arn of arns) {
-    if (arn.includes('*') || arn.includes('?')) throw new ConfigError('INVALID', 'bedrockModelArns');
+    if (arn.includes('*') || arn.includes('?'))
+      throw new ConfigError('INVALID', 'bedrockModelArns');
     const marker = 'inference-profile/';
     const at = arn.indexOf(marker);
     if (at !== -1 && inferenceProfileId === undefined) {

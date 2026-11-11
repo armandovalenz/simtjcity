@@ -147,9 +147,8 @@ describe('Feature: infrastructure-security — Cost_Stack', () => {
   it.each(['dev', 'demo'] as const)('creates exactly four budget notifications in %s', (env) => {
     const budgets = templateFor(env).findResources('AWS::Budgets::Budget');
     const [budget] = Object.values(budgets);
-    const notifications = (
-      budget as { Properties: { NotificationsWithSubscribers: unknown[] } }
-    ).Properties.NotificationsWithSubscribers;
+    const notifications = (budget as { Properties: { NotificationsWithSubscribers: unknown[] } })
+      .Properties.NotificationsWithSubscribers;
     // ACTUAL 50/80/100 + FORECASTED 100 = 4 (5.2).
     expect(notifications).toHaveLength(4);
   });
@@ -181,15 +180,56 @@ describe('Feature: infrastructure-security — Cost_Stack', () => {
     'sets each Limits_Parameter to Type String with Value the resolved default as a string in %s',
     (env) => {
       const template = templateFor(env);
+      const config = configFor(env);
       for (const def of LIMIT_DEFINITIONS) {
         template.hasResourceProperties('AWS::SSM::Parameter', {
           Name: `/simtj/${env}/limits/${def.name}`,
           Type: 'String',
-          Value: String(def.default),
+          // runTaskTimeoutSeconds mirrors compute.runTaskTimeoutSeconds (SR-06);
+          // every other value is the default unless the context overrides it.
+          Value: String(
+            def.name === 'runTaskTimeoutSeconds'
+              ? config.compute.runTaskTimeoutSeconds
+              : def.default,
+          ),
         });
       }
     },
   );
+  it('deploys a context limits override instead of the default', () => {
+    const config = loadConfig(
+      reader({ env: 'dev', region: 'us-west-2', limits: { maxConcurrentRuns: 5 } }),
+      {},
+    );
+    const template = Template.fromStack(new CostStack(new App(), stackNameFor('dev'), { config }));
+    template.hasResourceProperties('AWS::SSM::Parameter', {
+      Name: '/simtj/dev/limits/maxConcurrentRuns',
+      Value: '5',
+    });
+  });
+  it('mirrors compute.runTaskTimeoutSeconds into the runTaskTimeoutSeconds parameter (SR-06)', () => {
+    const config = loadConfig(
+      reader({ env: 'dev', region: 'us-west-2', runTaskTimeoutSeconds: 3600 }),
+      {},
+    );
+    expect(config.compute.runTaskTimeoutSeconds).toBe(3600);
+    const template = Template.fromStack(new CostStack(new App(), stackNameFor('dev'), { config }));
+    template.hasResourceProperties('AWS::SSM::Parameter', {
+      Name: '/simtj/dev/limits/runTaskTimeoutSeconds',
+      Value: '3600',
+    });
+  });
+  it('writes the Fargate ARM64 price parameters as decimal strings (SR-05)', () => {
+    const template = templateFor('dev');
+    template.hasResourceProperties('AWS::SSM::Parameter', {
+      Name: '/simtj/dev/limits/fargateArm64VcpuHourUsd',
+      Value: '0.03238',
+    });
+    template.hasResourceProperties('AWS::SSM::Parameter', {
+      Name: '/simtj/dev/limits/fargateArm64GbHourUsd',
+      Value: '0.00356',
+    });
+  });
 
   // ---- Fallback_Flag -------------------------------------------------------
 

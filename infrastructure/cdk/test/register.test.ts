@@ -1,8 +1,8 @@
 // `test/register.test.ts` — the Request_Register, as committed, links every
 // permission grant (infrastructure-security task 26.2).
 //
-// The committed `REQUESTS.md` is the single Request_Register table (20 rows,
-// `IR-001`..`IR-020`, written in task 26.1). This suite reads it from disk,
+// The committed `REQUESTS.md` is the single Request_Register table (23 rows,
+// `IR-001`..`IR-023`; IR-001..IR-020 were written in task 26.1, IR-021..IR-023 in wave 4). This suite reads it from disk,
 // parses it with `parseRegister`, and proves the two promises the design and
 // Requirements 19.1 / 19.5 make about it:
 //
@@ -24,12 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { PERMISSIONS } from '../lib/permissions.js';
-import {
-  checkRegisterLinks,
-  parseRegister,
-  PLATFORM,
-  type RegisterRow,
-} from '../lib/register.js';
+import { checkRegisterLinks, parseRegister, PLATFORM, type RegisterRow } from '../lib/register.js';
 
 // `test/` sits at infrastructure/cdk/test/, so the committed register is one
 // directory up at infrastructure/cdk/REQUESTS.md.
@@ -54,9 +49,7 @@ function row(id: string): RegisterRow {
  * These are exactly the ids that must resolve to a register row for synth to
  * accept the permission table (19.5).
  */
-const REFERENCED_REQUEST_IDS: string[] = [
-  ...new Set(PERMISSIONS.map((entry) => entry.requestId)),
-]
+const REFERENCED_REQUEST_IDS: string[] = [...new Set(PERMISSIONS.map((entry) => entry.requestId))]
   .filter((id) => id !== PLATFORM)
   .sort();
 
@@ -65,14 +58,14 @@ describe('REQUESTS.md parses as a well-formed register (19.1)', () => {
     expect(() => parseRegister(REQUESTS_MD)).not.toThrow();
   });
 
-  it('is the gap-free IR-001..IR-020 sequence', () => {
+  it('is the gap-free IR-001..IR-023 sequence', () => {
     // parseRegister already enforces the gap-free IR-NNN order; pin the shape so
     // a dropped or added row is caught here too.
-    expect(ROWS).toHaveLength(20);
+    expect(ROWS).toHaveLength(23);
     expect(ROWS[0]?.requestId).toBe('IR-001');
-    expect(ROWS.at(-1)?.requestId).toBe('IR-020');
+    expect(ROWS.at(-1)?.requestId).toBe('IR-023');
     expect(ROWS.map((r) => r.requestId)).toEqual(
-      Array.from({ length: 20 }, (_, i) => `IR-${String(i + 1).padStart(3, '0')}`),
+      Array.from({ length: 23 }, (_, i) => `IR-${String(i + 1).padStart(3, '0')}`),
     );
   });
 });

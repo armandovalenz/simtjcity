@@ -59,10 +59,7 @@ import {
   readAslStates,
 } from '../asl-check.js';
 import type { InfraConfig } from '../config.js';
-import {
-  STEP_FUNCTIONS_VENDED_LOG_ACTIONS,
-  XRAY_TRACING_ACTIONS,
-} from '../iam-exceptions.js';
+import { STEP_FUNCTIONS_VENDED_LOG_ACTIONS, XRAY_TRACING_ACTIONS } from '../iam-exceptions.js';
 
 /** The machine key, selecting the `PERMISSIONS` role and the physical name. */
 export type MachineKey = 'run' | 'networkPrep' | 'demandBuild';
@@ -158,11 +155,7 @@ export class JobStateMachine extends Construct {
     // SUCCEEDED-writing state without passing through it. A mis-wired ASL fails
     // the build here rather than slipping to a later scan.
     if (props.validationState !== undefined) {
-      const bypass = findValidationBypass(
-        this.aslStates,
-        props.startAt,
-        props.validationState,
-      );
+      const bypass = findValidationBypass(this.aslStates, props.startAt, props.validationState);
       if (bypass !== null) {
         throw new Error(
           `JobStateMachine "${props.stateMachineName}" has a path to a SUCCEEDED write ` +

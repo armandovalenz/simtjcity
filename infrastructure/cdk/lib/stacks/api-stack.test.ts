@@ -45,7 +45,7 @@
 //     (10.7, 21.23, 21.25).
 
 import { App } from 'aws-cdk-lib';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 
 import cdkJson from '../../cdk.json' with { type: 'json' };
@@ -100,6 +100,7 @@ function apiStack(env: Env, top: Record<string, unknown> = {}): ApiStack {
     projectsTable: metadata.projectsTable,
     simulationsTable: metadata.simulationsTable,
     limits: cost.limits,
+    iotDataEndpoint: 'a1b2c3d4e5f6g7-ats.iot.us-west-2.amazonaws.com',
   });
   return new ApiStack(app, `${prefix}Api`, {
     config,
@@ -112,6 +113,10 @@ function apiStack(env: Env, top: Record<string, unknown> = {}): ApiStack {
       runCreate: simulation.functionsById['run-create'].fn,
       runRead: simulation.functionsById['run-read'].fn,
       runCancel: simulation.functionsById['run-cancel'].fn,
+    },
+    jobStateMachineArns: {
+      networkPrep: simulation.networkPrepStateMachine.stateMachine.stateMachineArn,
+      demandBuild: simulation.demandBuildStateMachine.stateMachine.stateMachineArn,
     },
     agents: agents.runtimes,
   });
@@ -311,9 +316,11 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
     // AuthorizerId would fail this check — the negative control below proves it.
     expect(routeEntries.length).toBeGreaterThan(0);
     for (const [, route] of routeEntries) {
-      const props = (route as {
-        Properties: { AuthorizationType?: string; AuthorizerId?: { Ref?: string } };
-      }).Properties;
+      const props = (
+        route as {
+          Properties: { AuthorizationType?: string; AuthorizerId?: { Ref?: string } };
+        }
+      ).Properties;
       expect(props.AuthorizationType).toBe('JWT');
       expect(props.AuthorizerId?.Ref).toBe(authorizerLogicalId);
     }
@@ -357,19 +364,22 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
     expect(actualKeys).toEqual(expectedKeys);
   });
 
-  it.each(ENVS)('backs the run-* routes with the Simulation_Stack functions (not its own) in %s', (env) => {
-    const template = templateFor(env);
-    // The run functions live on the Simulation_Stack, so this stack owns no
-    // run-create / run-read / run-cancel function even though it wires their
-    // routes (design "Function inventory").
-    expect(functionByName(template, `SimTJ-${prefixWord(env)}-run-read`)).toBeUndefined();
-    expect(functionByName(template, `SimTJ-${prefixWord(env)}-run-cancel`)).toBeUndefined();
-    const routeKeys = Object.values(template.findResources('AWS::ApiGatewayV2::Route')).map(
-      (r) => (r.Properties as { RouteKey: string }).RouteKey,
-    );
-    expect(routeKeys).toContain('GET /runs/{runId}');
-    expect(routeKeys).toContain('POST /runs/{runId}/cancel');
-  });
+  it.each(ENVS)(
+    'backs the run-* routes with the Simulation_Stack functions (not its own) in %s',
+    (env) => {
+      const template = templateFor(env);
+      // The run functions live on the Simulation_Stack, so this stack owns no
+      // run-create / run-read / run-cancel function even though it wires their
+      // routes (design "Function inventory").
+      expect(functionByName(template, `SimTJ-${prefixWord(env)}-run-read`)).toBeUndefined();
+      expect(functionByName(template, `SimTJ-${prefixWord(env)}-run-cancel`)).toBeUndefined();
+      const routeKeys = Object.values(template.findResources('AWS::ApiGatewayV2::Route')).map(
+        (r) => (r.Properties as { RouteKey: string }).RouteKey,
+      );
+      expect(routeKeys).toContain('GET /runs/{runId}');
+      expect(routeKeys).toContain('POST /runs/{runId}/cancel');
+    },
+  );
 
   // ---- CORS (10.3) ---------------------------------------------------------
 
@@ -397,8 +407,9 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
 
   it.each(ENVS)('never sets allowCredentials (bearer token, not cookies) in %s', (env) => {
     const apis = templateFor(env).findResources('AWS::ApiGatewayV2::Api');
-    const cors = (Object.values(apis)[0]?.Properties as { CorsConfiguration: Record<string, unknown> })
-      .CorsConfiguration;
+    const cors = (
+      Object.values(apis)[0]?.Properties as { CorsConfiguration: Record<string, unknown> }
+    ).CorsConfiguration;
     expect(cors['AllowCredentials']).toBeUndefined();
   });
 
@@ -432,27 +443,33 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
 
   // ---- Access log format (4.1) ---------------------------------------------
 
-  it.each(ENVS)('writes the six-field JSON access log with no body or Authorization in %s', (env) => {
-    const template = templateFor(env);
-    template.hasResourceProperties('AWS::Logs::LogGroup', {
-      LogGroupName: `/aws/apigateway/SimTJ-${prefixWord(env)}-Api`,
-    });
-    const format = required(stageProps(template).AccessLogSettings?.Format, 'no access log format');
-    for (const field of [
-      '"requestId":"$context.requestId"',
-      '"routeKey":"$context.routeKey"',
-      '"status":"$context.status"',
-      '"responseLatency":"$context.responseLatency"',
-      '"integrationLatency":"$context.integrationLatency"',
-      '"requestTime":"$context.requestTime"',
-    ]) {
-      expect(format).toContain(field);
-    }
-    // No token or PII fields in the access log.
-    expect(format.toLowerCase()).not.toContain('authorization');
-    expect(format).not.toContain('$context.authorizer');
-    expect(format).not.toContain('body');
-  });
+  it.each(ENVS)(
+    'writes the six-field JSON access log with no body or Authorization in %s',
+    (env) => {
+      const template = templateFor(env);
+      template.hasResourceProperties('AWS::Logs::LogGroup', {
+        LogGroupName: `/aws/apigateway/SimTJ-${prefixWord(env)}-Api`,
+      });
+      const format = required(
+        stageProps(template).AccessLogSettings?.Format,
+        'no access log format',
+      );
+      for (const field of [
+        '"requestId":"$context.requestId"',
+        '"routeKey":"$context.routeKey"',
+        '"status":"$context.status"',
+        '"responseLatency":"$context.responseLatency"',
+        '"integrationLatency":"$context.integrationLatency"',
+        '"requestTime":"$context.requestTime"',
+      ]) {
+        expect(format).toContain(field);
+      }
+      // No token or PII fields in the access log.
+      expect(format.toLowerCase()).not.toContain('authorization');
+      expect(format).not.toContain('$context.authorizer');
+      expect(format).not.toContain('body');
+    },
+  );
 
   it('retains the dev access-log group 30 days and the demo group 90 days (5.12)', () => {
     templateFor('dev').hasResourceProperties('AWS::Logs::LogGroup', {
@@ -471,30 +488,78 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
     expect(apiStack(env).functions).toHaveLength(17);
   });
 
-  it.each(ENVS)('builds every request/response function as nodejs24.x, arm64, <= 29 s in %s', (env) => {
-    const template = templateFor(env);
-    const nodeRequestFns = [
-      'project',
-      'membership',
-      'area',
-      'version',
-      'artifact-access',
-      'zone-set',
-      'demand-input',
-      'approval',
-      'allowlist-admin',
-      'comparison',
-      'project-delete-api',
-    ];
-    for (const id of nodeRequestFns) {
-      template.hasResourceProperties('AWS::Lambda::Function', {
-        FunctionName: `SimTJ-${prefixWord(env)}-${id}`,
+  it.each(ENVS)(
+    'builds every request/response function as nodejs24.x, arm64, <= 29 s in %s',
+    (env) => {
+      const template = templateFor(env);
+      const nodeRequestFns = [
+        'project',
+        'membership',
+        'area',
+        'version',
+        'artifact-access',
+        'zone-set',
+        'demand-input',
+        'approval',
+        'allowlist-admin',
+        'project-delete-api',
+      ];
+      for (const id of nodeRequestFns) {
+        template.hasResourceProperties('AWS::Lambda::Function', {
+          FunctionName: `SimTJ-${prefixWord(env)}-${id}`,
+          Runtime: 'nodejs24.x',
+          Architectures: ['arm64'],
+          Timeout: 29,
+        });
+      }
+    },
+  );
+
+  it.each(ENVS)(
+    'builds comparison as nodejs24.x arm64 handler.handler with a 15 s timeout in %s (IR-014)',
+    (env) => {
+      templateFor(env).hasResourceProperties('AWS::Lambda::Function', {
+        FunctionName: `SimTJ-${prefixWord(env)}-comparison`,
         Runtime: 'nodejs24.x',
         Architectures: ['arm64'],
-        Timeout: 29,
+        Handler: 'handler.handler',
+        Timeout: 15,
+        Environment: {
+          Variables: Match.objectLike({
+            PROJECTS_TABLE: Match.anyValue(),
+            SIMULATIONS_TABLE: Match.anyValue(),
+            ARTIFACTS_BUCKET: Match.anyValue(),
+          }),
+        },
       });
-    }
-  });
+    },
+  );
+
+  it.each(ENVS)(
+    'injects the job state-machine ARNs and the project-items index into the API functions in %s (IR-009, IR-007)',
+    (env) => {
+      const template = templateFor(env);
+      const variablesOf = (id: string): Record<string, unknown> => {
+        const fns = template.findResources('AWS::Lambda::Function', {
+          Properties: { FunctionName: `SimTJ-${prefixWord(env)}-${id}` },
+        });
+        const [fn] = Object.values(fns);
+        return (fn?.Properties as { Environment: { Variables: Record<string, unknown> } })
+          .Environment.Variables;
+      };
+      expect(variablesOf('area')).toHaveProperty('NETWORK_PREP_STATE_MACHINE_ARN');
+      expect(variablesOf('demand-input')).toHaveProperty('DEMAND_BUILD_STATE_MACHINE_ARN');
+      expect(variablesOf('project-delete-api')).toHaveProperty(
+        'MAX_PROJECT_DELETION_SECONDS_PARAM',
+      );
+      for (const id of ['project', 'area', 'version', 'orphan-sweeper', 'project-delete-api']) {
+        expect(variablesOf(id), `${id} PROJECT_ITEMS_INDEX_NAME`).toMatchObject({
+          PROJECT_ITEMS_INDEX_NAME: 'ProjectItemsIndex',
+        });
+      }
+      expect(variablesOf('project')).not.toHaveProperty('NETWORK_PREP_STATE_MACHINE_ARN');
+    },
+  );
 
   it.each(ENVS)('builds orphan-sweeper as an unrouted 300 s nodejs24.x function in %s', (env) => {
     templateFor(env).hasResourceProperties('AWS::Lambda::Function', {
@@ -505,18 +570,23 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
     });
   });
 
-  it.each(ENVS)('builds the two AI API functions as python3.12, arm64, <= 29 s, routed in %s', (env) => {
-    const template = templateFor(env);
-    for (const agent of ['planning', 'evaluation'] as const) {
-      template.hasResourceProperties('AWS::Lambda::Function', {
-        FunctionName: `SimTJ-${prefixWord(env)}-${agent}-api`,
-        Runtime: 'python3.12',
-        Architectures: ['arm64'],
-        Timeout: 29,
-        Environment: { Variables: { AI_WORKER_FUNCTION: `SimTJ-${prefixWord(env)}-${agent}-worker` } },
-      });
-    }
-  });
+  it.each(ENVS)(
+    'builds the two AI API functions as python3.12, arm64, <= 29 s, routed in %s',
+    (env) => {
+      const template = templateFor(env);
+      for (const agent of ['planning', 'evaluation'] as const) {
+        template.hasResourceProperties('AWS::Lambda::Function', {
+          FunctionName: `SimTJ-${prefixWord(env)}-${agent}-api`,
+          Runtime: 'python3.12',
+          Architectures: ['arm64'],
+          Timeout: 29,
+          Environment: {
+            Variables: { AI_WORKER_FUNCTION: `SimTJ-${prefixWord(env)}-${agent}-worker` },
+          },
+        });
+      }
+    },
+  );
 
   it.each(ENVS)('builds the two AI workers as python3.12, 290 s, unrouted in %s', (env) => {
     const template = templateFor(env);
@@ -535,45 +605,58 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
 
   // ---- Async workers: retries and on-failure destination (5.15, 10.6, 22.9) --
 
-  it.each(ENVS)('gives the two AI workers maxRetryAttempts 0 with an on-failure SQS destination in %s', (env) => {
-    const template = templateFor(env);
-    const invokeConfigs = template.findResources('AWS::Lambda::EventInvokeConfig');
-    const zeroRetry = Object.values(invokeConfigs).filter(
-      (c) => (c.Properties as { MaximumRetryAttempts?: number }).MaximumRetryAttempts === 0,
-    );
-    // Exactly the two AI workers carry a zero-retry async config (A-44).
-    expect(zeroRetry).toHaveLength(2);
-    for (const cfg of zeroRetry) {
+  it.each(ENVS)(
+    'gives the two AI workers maxRetryAttempts 0 with an on-failure SQS destination in %s',
+    (env) => {
+      const template = templateFor(env);
+      const invokeConfigs = template.findResources('AWS::Lambda::EventInvokeConfig');
+      const zeroRetry = Object.values(invokeConfigs).filter(
+        (c) => (c.Properties as { MaximumRetryAttempts?: number }).MaximumRetryAttempts === 0,
+      );
+      // Exactly the two AI workers carry a zero-retry async config (A-44).
+      expect(zeroRetry).toHaveLength(2);
+      for (const cfg of zeroRetry) {
+        expect(
+          (cfg.Properties as { DestinationConfig: { OnFailure: unknown } }).DestinationConfig,
+        ).toHaveProperty('OnFailure');
+      }
+    },
+  );
+
+  it.each(ENVS)(
+    'gives the delete worker maxRetryAttempts 2 with an on-failure SQS destination (22.9) in %s',
+    (env) => {
+      const template = templateFor(env);
+      const invokeConfigs = template.findResources('AWS::Lambda::EventInvokeConfig');
+      const twoRetry = Object.values(invokeConfigs).filter(
+        (c) => (c.Properties as { MaximumRetryAttempts?: number }).MaximumRetryAttempts === 2,
+      );
+      // Only the project-delete-worker uses the default two retries.
+      expect(twoRetry).toHaveLength(1);
       expect(
-        (cfg.Properties as { DestinationConfig: { OnFailure: unknown } }).DestinationConfig,
+        (twoRetry[0]?.Properties as { DestinationConfig: { OnFailure: unknown } })
+          .DestinationConfig,
       ).toHaveProperty('OnFailure');
-    }
-  });
+    },
+  );
 
-  it.each(ENVS)('gives the delete worker maxRetryAttempts 2 with an on-failure SQS destination (22.9) in %s', (env) => {
-    const template = templateFor(env);
-    const invokeConfigs = template.findResources('AWS::Lambda::EventInvokeConfig');
-    const twoRetry = Object.values(invokeConfigs).filter(
-      (c) => (c.Properties as { MaximumRetryAttempts?: number }).MaximumRetryAttempts === 2,
-    );
-    // Only the project-delete-worker uses the default two retries.
-    expect(twoRetry).toHaveLength(1);
-    expect(
-      (twoRetry[0]?.Properties as { DestinationConfig: { OnFailure: unknown } }).DestinationConfig,
-    ).toHaveProperty('OnFailure');
-  });
-
-  it.each(ENVS)('gives every async worker its own TLS-only, SSE, 14-day on-failure queue in %s', (env) => {
-    const template = templateFor(env);
-    // Three async workers (planning, evaluation, project-delete) each have a DLQ,
-    // plus the orphan-sweeper EventBridge DLQ: at least three SSE+TLS queues.
-    const queues = template.findResources('AWS::SQS::Queue');
-    const secured = Object.values(queues).filter((q) => {
-      const props = q.Properties as { SqsManagedSseEnabled?: boolean; MessageRetentionPeriod?: number };
-      return props.SqsManagedSseEnabled === true && props.MessageRetentionPeriod === 1209600;
-    });
-    expect(secured.length).toBeGreaterThanOrEqual(3);
-  });
+  it.each(ENVS)(
+    'gives every async worker its own TLS-only, SSE, 14-day on-failure queue in %s',
+    (env) => {
+      const template = templateFor(env);
+      // Three async workers (planning, evaluation, project-delete) each have a DLQ,
+      // plus the orphan-sweeper EventBridge DLQ: at least three SSE+TLS queues.
+      const queues = template.findResources('AWS::SQS::Queue');
+      const secured = Object.values(queues).filter((q) => {
+        const props = q.Properties as {
+          SqsManagedSseEnabled?: boolean;
+          MessageRetentionPeriod?: number;
+        };
+        return props.SqsManagedSseEnabled === true && props.MessageRetentionPeriod === 1209600;
+      });
+      expect(secured.length).toBeGreaterThanOrEqual(3);
+    },
+  );
 
   // ---- No secret in any function environment (10.5) ------------------------
 
@@ -597,58 +680,65 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
 
   // ---- SSM GetParameter grants: only the admitting functions; never writes (5.14) --
 
-  it.each(ENVS)('grants ssm:GetParameter only to the functions that read a limit or flag in %s', (env) => {
-    const template = templateFor(env);
-    // The components in this stack whose PERMISSIONS include ssm:GetParameter:
-    // the limit readers (area, demand-input, project-delete-worker, the two AI
-    // APIs) and the flag/parameter readers (the two AI workers read apiBaseUrl).
-    const expectedReaders = new Set([
-      'area',
-      'demand-input',
-      'project-delete-worker',
-      'planning-api',
-      'evaluation-api',
-      'planning-worker',
-      'evaluation-worker',
-    ]);
-    const allComponents = [
-      'project',
-      'membership',
-      'area',
-      'version',
-      'artifact-access',
-      'zone-set',
-      'demand-input',
-      'approval',
-      'allowlist-admin',
-      'comparison',
-      'orphan-sweeper',
-      'project-delete-api',
-      'project-delete-worker',
-      'planning-api',
-      'evaluation-api',
-      'planning-worker',
-      'evaluation-worker',
-    ];
-    for (const id of allComponents) {
-      const statements = statementsForComponent(template, env, id);
-      const grantsGet = statements.some((s) => actionsOf(s).includes('ssm:GetParameter'));
-      expect(grantsGet, `${id} ssm:GetParameter grant`).toBe(expectedReaders.has(id));
-    }
-  });
+  it.each(ENVS)(
+    'grants ssm:GetParameter only to the functions that read a limit or flag in %s',
+    (env) => {
+      const template = templateFor(env);
+      // The components in this stack whose PERMISSIONS include ssm:GetParameter:
+      // the limit readers (area, demand-input, project-delete-worker, the two AI
+      // APIs) and the flag/parameter readers (the two AI workers read apiBaseUrl).
+      const expectedReaders = new Set([
+        'area',
+        'demand-input',
+        'project-delete-api',
+        'project-delete-worker',
+        'planning-api',
+        'evaluation-api',
+        'planning-worker',
+        'evaluation-worker',
+      ]);
+      const allComponents = [
+        'project',
+        'membership',
+        'area',
+        'version',
+        'artifact-access',
+        'zone-set',
+        'demand-input',
+        'approval',
+        'allowlist-admin',
+        'comparison',
+        'orphan-sweeper',
+        'project-delete-api',
+        'project-delete-worker',
+        'planning-api',
+        'evaluation-api',
+        'planning-worker',
+        'evaluation-worker',
+      ];
+      for (const id of allComponents) {
+        const statements = statementsForComponent(template, env, id);
+        const grantsGet = statements.some((s) => actionsOf(s).includes('ssm:GetParameter'));
+        expect(grantsGet, `${id} ssm:GetParameter grant`).toBe(expectedReaders.has(id));
+      }
+    },
+  );
 
-  it.each(ENVS)('never grants an ssm:Put* or ssm:Delete* action to any function (5.14) in %s', (env) => {
-    const template = templateFor(env);
-    const policies = template.findResources('AWS::IAM::Policy');
-    for (const policy of Object.values(policies)) {
-      const doc = (policy as PolicyResource).Properties.PolicyDocument;
-      for (const statement of doc.Statement) {
-        for (const action of actionsOf(statement)) {
-          expect(action).not.toMatch(/^ssm:(Put|Delete)/);
+  it.each(ENVS)(
+    'never grants an ssm:Put* or ssm:Delete* action to any function (5.14) in %s',
+    (env) => {
+      const template = templateFor(env);
+      const policies = template.findResources('AWS::IAM::Policy');
+      for (const policy of Object.values(policies)) {
+        const doc = (policy as PolicyResource).Properties.PolicyDocument;
+        for (const statement of doc.Statement) {
+          for (const action of actionsOf(statement)) {
+            expect(action).not.toMatch(/^ssm:(Put|Delete)/);
+          }
         }
       }
-    }
-  });
+    },
+  );
 
   it.each(ENVS)('scopes the AI API limit grant to maxAiRequestsPerUserPerDay only in %s', (env) => {
     const template = templateFor(env);
@@ -671,10 +761,10 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
         routes.find((r) => (r.Properties as { RouteKey: string }).RouteKey === key),
         `no route ${key}`,
       );
-      const props = (route.Properties as {
+      const props = route.Properties as {
         AuthorizationType?: string;
         AuthorizerId?: { Ref?: string };
-      });
+      };
       expect(props.AuthorizationType).toBe('JWT');
       expect(props.AuthorizerId?.Ref).toBe(authorizerLogicalId);
     }
@@ -682,7 +772,9 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
 
   it.each(ENVS)('gives the deletion api and worker their own roles in %s', (env) => {
     const template = templateFor(env);
-    expect(roleLogicalIdByName(template, `SimTJ-${prefixWord(env)}-project-delete-api-role`)).toBeDefined();
+    expect(
+      roleLogicalIdByName(template, `SimTJ-${prefixWord(env)}-project-delete-api-role`),
+    ).toBeDefined();
     expect(
       roleLogicalIdByName(template, `SimTJ-${prefixWord(env)}-project-delete-worker-role`),
     ).toBeDefined();
@@ -755,44 +847,55 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
     },
   );
 
-  it.each(ENVS)('gives the delete worker its config timeout and an on-failure destination (22.7, 22.11) in %s', (env) => {
-    const template = templateFor(env);
-    const cfg = configFor(env);
-    template.hasResourceProperties('AWS::Lambda::Function', {
-      FunctionName: `SimTJ-${prefixWord(env)}-project-delete-worker`,
-      Runtime: 'nodejs24.x',
-      Architectures: ['arm64'],
-      Timeout: cfg.compute.projectDeleteTimeoutSeconds,
-    });
-    // The worker is exposed and is NOT routed (no route key references it).
-    expect(apiStack(env).projectDeleteWorker).toBeDefined();
-    const routeKeys = Object.values(template.findResources('AWS::ApiGatewayV2::Route')).map(
-      (r) => (r.Properties as { RouteKey: string }).RouteKey,
-    );
-    // The two deletion routes are the API function's; none names the worker.
-    expect(routeKeys.filter((k) => k.includes('deletion'))).toEqual([
-      'GET /projects/{projectId}/deletion',
-    ]);
-  });
+  it.each(ENVS)(
+    'gives the delete worker its config timeout and an on-failure destination (22.7, 22.11) in %s',
+    (env) => {
+      const template = templateFor(env);
+      const cfg = configFor(env);
+      template.hasResourceProperties('AWS::Lambda::Function', {
+        FunctionName: `SimTJ-${prefixWord(env)}-project-delete-worker`,
+        Runtime: 'nodejs24.x',
+        Architectures: ['arm64'],
+        Timeout: cfg.compute.projectDeleteTimeoutSeconds,
+      });
+      // The worker is exposed and is NOT routed (no route key references it).
+      expect(apiStack(env).projectDeleteWorker).toBeDefined();
+      const routeKeys = Object.values(template.findResources('AWS::ApiGatewayV2::Route')).map(
+        (r) => (r.Properties as { RouteKey: string }).RouteKey,
+      );
+      // The two deletion routes are the API function's; none names the worker.
+      expect(routeKeys.filter((k) => k.includes('deletion'))).toEqual([
+        'GET /projects/{projectId}/deletion',
+      ]);
+    },
+  );
 
-  it.each(ENVS)('carries the project-items index and worker name in the delete-api environment in %s', (env) => {
-    const vars = envVars(templateFor(env), env, 'project-delete-api');
-    expect(vars['PROJECT_ITEMS_INDEX_NAME']).toBe('ProjectItemsIndex');
-    expect(vars['PROJECT_ITEMS_PK_ATTRIBUTE']).toBe('ProjectItemsPK');
-    expect(vars['PROJECT_DELETE_WORKER_FUNCTION']).toBe(`SimTJ-${prefixWord(env)}-project-delete-worker`);
-  });
+  it.each(ENVS)(
+    'carries the project-items index and worker name in the delete-api environment in %s',
+    (env) => {
+      const vars = envVars(templateFor(env), env, 'project-delete-api');
+      expect(vars['PROJECT_ITEMS_INDEX_NAME']).toBe('ProjectItemsIndex');
+      expect(vars['PROJECT_ITEMS_PK_ATTRIBUTE']).toBe('ProjectItemsPK');
+      expect(vars['PROJECT_DELETE_WORKER_FUNCTION']).toBe(
+        `SimTJ-${prefixWord(env)}-project-delete-worker`,
+      );
+    },
+  );
 
   // ---- A-48 grants (3.14–3.18) ---------------------------------------------
 
-  it.each(ENVS)('grants approval GetObject on projects/*/scenarios/*/versions/* (3.14) in %s', (env) => {
-    const template = templateFor(env);
-    const statements = statementsForComponent(template, env, 'approval');
-    const get = only(statements.filter((s) => actionsOf(s).includes('s3:GetObject')));
-    const resources = resourceTexts(get).join(' ');
-    expect(resources).toContain('/projects/*/scenarios/*/versions/*');
-    // GetObject grants no write-side object action.
-    expect(actionsOf(get)).not.toContain('s3:PutObject');
-  });
+  it.each(ENVS)(
+    'grants approval GetObject on projects/*/scenarios/*/versions/* (3.14) in %s',
+    (env) => {
+      const template = templateFor(env);
+      const statements = statementsForComponent(template, env, 'approval');
+      const get = only(statements.filter((s) => actionsOf(s).includes('s3:GetObject')));
+      const resources = resourceTexts(get).join(' ');
+      expect(resources).toContain('/projects/*/scenarios/*/versions/*');
+      // GetObject grants no write-side object action.
+      expect(actionsOf(get)).not.toContain('s3:PutObject');
+    },
+  );
 
   it.each(ENVS)(
     'grants ConditionCheckItem on the Projects_Table with LeadingKeys PROJECT#* to comparison and the four AI functions (3.15) in %s',
@@ -841,74 +944,87 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
     },
   );
 
-  it.each(ENVS)('grants comparison Query on the Projects_Table GSI1 and carries PROJECT_ITEMS_PK_ATTRIBUTE (3.17, 3.18) in %s', (env) => {
-    const template = templateFor(env);
-    const statements = statementsForComponent(template, env, 'comparison');
-    const gsiQuery = only(
-      statements.filter(
-        (s) =>
-          actionsOf(s).includes('dynamodb:Query') &&
-          resourceTexts(s).some((r) => r.includes('index/GSI1')),
-      ),
-    );
-    expect(resourceTexts(gsiQuery).join(' ')).toContain('index/GSI1');
-
-    const vars = envVars(template, env, 'comparison');
-    expect(vars['PROJECT_ITEMS_PK_ATTRIBUTE']).toBe('ProjectItemsPK');
-  });
-
-  it.each(ENVS)('scopes each AI worker InvokeAgentRuntime to its own runtime only — never a wildcard (13.9) in %s', (env) => {
-    const template = templateFor(env);
-    for (const agent of ['planning', 'evaluation'] as const) {
-      const statements = statementsForComponent(template, env, `${agent}-worker`);
-      const invoke = only(
-        statements.filter((s) => actionsOf(s).includes('bedrock-agentcore:InvokeAgentRuntime')),
+  it.each(ENVS)(
+    'grants comparison Query on the Projects_Table GSI1 and carries PROJECT_ITEMS_PK_ATTRIBUTE (3.17, 3.18) in %s',
+    (env) => {
+      const template = templateFor(env);
+      const statements = statementsForComponent(template, env, 'comparison');
+      const gsiQuery = only(
+        statements.filter(
+          (s) =>
+            actionsOf(s).includes('dynamodb:Query') &&
+            resourceTexts(s).some((r) => r.includes('index/GSI1')),
+        ),
       );
-      for (const resource of resourceTexts(invoke)) {
-        expect(resource).not.toBe('*');
-        expect(resource).toContain('runtime/');
+      expect(resourceTexts(gsiQuery).join(' ')).toContain('index/GSI1');
+
+      const vars = envVars(template, env, 'comparison');
+      expect(vars['PROJECT_ITEMS_PK_ATTRIBUTE']).toBe('ProjectItemsPK');
+    },
+  );
+
+  it.each(ENVS)(
+    'scopes each AI worker InvokeAgentRuntime to its own runtime only — never a wildcard (13.9) in %s',
+    (env) => {
+      const template = templateFor(env);
+      for (const agent of ['planning', 'evaluation'] as const) {
+        const statements = statementsForComponent(template, env, `${agent}-worker`);
+        const invoke = only(
+          statements.filter((s) => actionsOf(s).includes('bedrock-agentcore:InvokeAgentRuntime')),
+        );
+        for (const resource of resourceTexts(invoke)) {
+          expect(resource).not.toBe('*');
+          expect(resource).toContain('runtime/');
+        }
       }
-    }
-    // The planning worker never names the evaluation runtime and vice versa:
-    // there are exactly two InvokeAgentRuntime statements in the whole stack.
-    const policies = template.findResources('AWS::IAM::Policy');
-    let invokeCount = 0;
-    for (const policy of Object.values(policies)) {
-      for (const statement of (policy as PolicyResource).Properties.PolicyDocument.Statement) {
-        if (actionsOf(statement).includes('bedrock-agentcore:InvokeAgentRuntime')) invokeCount += 1;
+      // The planning worker never names the evaluation runtime and vice versa:
+      // there are exactly two InvokeAgentRuntime statements in the whole stack.
+      const policies = template.findResources('AWS::IAM::Policy');
+      let invokeCount = 0;
+      for (const policy of Object.values(policies)) {
+        for (const statement of (policy as PolicyResource).Properties.PolicyDocument.Statement) {
+          if (actionsOf(statement).includes('bedrock-agentcore:InvokeAgentRuntime'))
+            invokeCount += 1;
+        }
       }
-    }
-    expect(invokeCount).toBe(2);
-  });
+      expect(invokeCount).toBe(2);
+    },
+  );
 
   // ---- IS-16 SSM apiBaseUrl parameters and the daily sweep -----------------
 
-  it.each(ENVS)('writes the two IS-16 apiBaseUrl parameters and schedules the daily sweep in %s', (env) => {
-    const template = templateFor(env);
-    template.hasResourceProperties('AWS::Events::Rule', { ScheduleExpression: 'rate(1 day)' });
-    for (const agent of ['planning', 'evaluation'] as const) {
-      template.hasResourceProperties('AWS::SSM::Parameter', {
-        Name: `/simtj/${lowerWord(env)}/${agent}/apiBaseUrl`,
-        Type: 'String',
-      });
-    }
-  });
+  it.each(ENVS)(
+    'writes the two IS-16 apiBaseUrl parameters and schedules the daily sweep in %s',
+    (env) => {
+      const template = templateFor(env);
+      template.hasResourceProperties('AWS::Events::Rule', { ScheduleExpression: 'rate(1 day)' });
+      for (const agent of ['planning', 'evaluation'] as const) {
+        template.hasResourceProperties('AWS::SSM::Parameter', {
+          Name: `/simtj/${lowerWord(env)}/${agent}/apiBaseUrl`,
+          Type: 'String',
+        });
+      }
+    },
+  );
 
   // ---- P1 custom domain (10.7, 21.23, 21.25) -------------------------------
 
-  it.each(ENVS)('creates no custom domain and keeps the execute-api base URL when apiDomainName is unset in %s', (env) => {
-    const stack = apiStack(env);
-    const template = Template.fromStack(stack);
-    template.resourceCountIs('AWS::ApiGatewayV2::DomainName', 0);
-    template.resourceCountIs('AWS::ApiGatewayV2::ApiMapping', 0);
-    template.resourceCountIs('AWS::CertificateManager::Certificate', 0);
-    template.resourceCountIs('AWS::Route53::RecordSet', 0);
+  it.each(ENVS)(
+    'creates no custom domain and keeps the execute-api base URL when apiDomainName is unset in %s',
+    (env) => {
+      const stack = apiStack(env);
+      const template = Template.fromStack(stack);
+      template.resourceCountIs('AWS::ApiGatewayV2::DomainName', 0);
+      template.resourceCountIs('AWS::ApiGatewayV2::ApiMapping', 0);
+      template.resourceCountIs('AWS::CertificateManager::Certificate', 0);
+      template.resourceCountIs('AWS::Route53::RecordSet', 0);
 
-    const apis = template.findResources('AWS::ApiGatewayV2::Api');
-    const api = Object.values(apis)[0]?.Properties as { DisableExecuteApiEndpoint?: boolean };
-    expect(api.DisableExecuteApiEndpoint).toBeUndefined();
-    expect(stack.apiBaseUrl).not.toContain('https://api.');
-  });
+      const apis = template.findResources('AWS::ApiGatewayV2::Api');
+      const api = Object.values(apis)[0]?.Properties as { DisableExecuteApiEndpoint?: boolean };
+      expect(api.DisableExecuteApiEndpoint).toBeUndefined();
+      expect(stack.apiBaseUrl).not.toContain('https://api.');
+    },
+  );
 
   it('creates the regional custom domain, mapping, disabled execute-api and alias records when apiDomainName and a real zone are set', () => {
     const stack = apiStack('dev', {

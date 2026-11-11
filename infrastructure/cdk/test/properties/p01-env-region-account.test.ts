@@ -31,12 +31,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import {
-  ConfigError,
-  type ContextReader,
-  type EnvName,
-  loadConfig,
-} from '../../lib/config.js';
+import { ConfigError, type ContextReader, type EnvName, loadConfig } from '../../lib/config.js';
 
 /**
  * A `ContextReader` over a top-level `-c` override map plus an `environments`
@@ -73,9 +68,7 @@ function validBlock(env: EnvName): Record<string, unknown> {
     sesExistingIdentity: true,
     monthlyBudgetUsd: 100,
     alertEmails: ['alerts@forkork.com'],
-    bedrockModelArns: [
-      'arn:aws:bedrock:us-west-2:000000000000:inference-profile/claude-sonnet',
-    ],
+    bedrockModelArns: ['arn:aws:bedrock:us-west-2:000000000000:inference-profile/claude-sonnet'],
     tileStyleUrl: 'https://api.maptiler.com/maps/streets-v2/style.json',
     tileAttribution: '© MapTiler © OpenStreetMap contributors',
     iotLoggingOwner: 'demo',

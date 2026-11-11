@@ -150,11 +150,7 @@ export class AgentsStack extends SimtjStack {
     // underscore exception does not extend to the repository — 13.1), immutable
     // tags so a digest can never be re-pointed, scan on push, and a lifecycle
     // rule that keeps only the 10 most recent images (5.13).
-    const repositoryName = checkPhysicalName(
-      'lowercase',
-      `${config.lowerPrefix}${agent}`,
-      env,
-    );
+    const repositoryName = checkPhysicalName('lowercase', `${config.lowerPrefix}${agent}`, env);
     const repository = new Repository(this, `${titleCase(agent)}Repository`, {
       repositoryName,
       imageTagMutability: TagMutability.IMMUTABLE,
@@ -196,11 +192,7 @@ export class AgentsStack extends SimtjStack {
     // `simtj_<env>_<agent>` (the 8.5 underscore exception). Container by digest,
     // public network mode, IAM-only inbound (no authorizer), and the single
     // allowlisted custom header that carries the caller's access token (13.10).
-    const runtimeName = checkPhysicalName(
-      'agentCoreRuntime',
-      `${runtimePrefix(env)}${agent}`,
-      env,
-    );
+    const runtimeName = checkPhysicalName('agentCoreRuntime', `${runtimePrefix(env)}${agent}`, env);
     const runtime = new CfnRuntime(this, `${titleCase(agent)}Runtime`, {
       agentRuntimeName: runtimeName,
       agentRuntimeArtifact: {

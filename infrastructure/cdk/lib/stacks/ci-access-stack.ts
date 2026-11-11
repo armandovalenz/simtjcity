@@ -159,10 +159,7 @@ export class CiAccessStack extends SimtjStack {
     // One deploy role per Environment, trusting the repo's `environment:<env>`
     // GitHub environment through the OIDC provider (16.2).
     this.deployRoles = Object.fromEntries(
-      DEPLOY_ENVS.map((env) => [
-        env,
-        this.createDeployRole(env, githubRepo, bootstrapRoleArns),
-      ]),
+      DEPLOY_ENVS.map((env) => [env, this.createDeployRole(env, githubRepo, bootstrapRoleArns)]),
     ) as Record<(typeof DEPLOY_ENVS)[number], Role>;
 
     // The single read-only diff role, trusting both `<env>-plan` GitHub
@@ -229,9 +226,7 @@ export class CiAccessStack extends SimtjStack {
    * 3,600 s (16.4).
    */
   private createDiffRole(githubRepo: string, deployRegion: string): Role {
-    const planSubjects = DEPLOY_ENVS.map(
-      (env) => `repo:${githubRepo}:environment:${env}-plan`,
-    );
+    const planSubjects = DEPLOY_ENVS.map((env) => `repo:${githubRepo}:environment:${env}-plan`);
 
     const role = new Role(this, 'DiffRole', {
       roleName: 'SimTJ-Shared-Diff',

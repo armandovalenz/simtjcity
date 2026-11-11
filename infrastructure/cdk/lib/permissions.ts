@@ -452,11 +452,7 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   {
     component: 'project',
     actions: [DDB.get, DDB.query, DDB.put, DDB.conditionCheck],
-    resources: [
-      table('projects'),
-      table('projects', 'GSI1'),
-      table('projects', 'MemberIndex'),
-    ],
+    resources: [table('projects'), table('projects', 'GSI1'), table('projects', 'MemberIndex')],
     conditions: PROJECT_CONDITION,
     requestingSpec: 'geospatial-persistence',
     requestId: 'IR-005',
@@ -486,8 +482,7 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     conditions: PROJECT_CONDITION,
     requestingSpec: 'geospatial-persistence',
     requestId: 'IR-019',
-    reason:
-      'Project-deletion request transaction on the Projects_Table (geo 29.1, 29.7).',
+    reason: 'Project-deletion request transaction on the Projects_Table (geo 29.1, 29.7).',
   },
   {
     component: 'project-delete-api',
@@ -504,6 +499,16 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     requestingSpec: 'geospatial-persistence',
     requestId: 'IR-019',
     reason: 'Read-only active-run check over the project items index (22.3, IS-13).',
+  },
+  {
+    // Gap closed in the wave-4 batch: the API reads the deletion budget for the
+    // staleness rule (geo 29.23); `createMaxProjectDeletionSecondsReader`.
+    component: 'project-delete-api',
+    actions: ['ssm:GetParameter'],
+    resources: [limits(['maxProjectDeletionSeconds'])],
+    requestingSpec: 'geospatial-persistence',
+    requestId: 'IR-019',
+    reason: 'Read maxProjectDeletionSeconds for the deletion staleness rule (geo 29.23).',
   },
   {
     component: 'project-delete-worker',
@@ -598,10 +603,7 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   {
     component: 'version',
     actions: [S3A.get],
-    resources: [
-      s3('networkRevision/*/network-id-index.json'),
-      s3('demand/*/manifest.json'),
-    ],
+    resources: [s3('networkRevision/*/network-id-index.json'), s3('demand/*/manifest.json')],
     requestingSpec: 'geospatial-persistence',
     requestId: 'IR-005',
     reason: 'Read the network id index and the demand manifest to validate a version.',
@@ -701,15 +703,10 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     // A-48 (3.14): GetObject on scenarioVersion for the Source_Version interventions.json.
     component: 'approval',
     actions: [S3A.get],
-    resources: [
-      s3('ai'),
-      s3('networkRevision/*/network-id-index.json'),
-      s3('scenarioVersion'),
-    ],
+    resources: [s3('ai'), s3('networkRevision/*/network-id-index.json'), s3('scenarioVersion')],
     requestingSpec: 'geospatial-persistence',
     requestId: 'IR-005',
-    reason:
-      'Read the AI proposal, the network id index, and the source-version patch set (3.14).',
+    reason: 'Read the AI proposal, the network id index, and the source-version patch set (3.14).',
   },
   {
     component: 'approval',
@@ -826,6 +823,24 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     reason: 'Write the run input bundle.',
   },
   {
+    // SR-02 (1.11): remove the run input bundle when the run cannot be started.
+    component: 'run-create',
+    actions: [S3A.del],
+    resources: [s3('runInputs')],
+    requestingSpec: 'simulation-lifecycle',
+    requestId: 'IR-012',
+    reason: 'Delete the run input bundle of a run that failed to start (SR-02, 1.11).',
+  },
+  {
+    // SR-02 (4.1): run-create publishes the CREATED / start-failure status.
+    component: 'run-create',
+    actions: ['iot:Publish'],
+    resources: [{ kind: 'iotTopic', pattern: 'topic/simtj/<env>/projects/*/runs/*' }],
+    requestingSpec: 'simulation-lifecycle',
+    requestId: 'IR-012',
+    reason: 'Publish the created or start-failed run status (SR-02, 12.3).',
+  },
+  {
     component: 'run-create',
     actions: ['ssm:GetParameter'],
     resources: [limits('ALL'), { kind: 'fallbackFlag' }],
@@ -844,11 +859,7 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   {
     component: 'run-read',
     actions: [DDB.get, DDB.query],
-    resources: [
-      table('projects'),
-      table('simulations'),
-      table('simulations', 'GSI1'),
-    ],
+    resources: [table('projects'), table('simulations'), table('simulations', 'GSI1')],
     requestingSpec: 'simulation-lifecycle',
     requestId: 'IR-012',
     reason: 'Read project and run records to serve run reads.',
@@ -902,6 +913,15 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     reason: 'Stop the SUMO task in the sim cluster.',
   },
   {
+    // SR-04 (4.1, 4.3): run-cancel writes CANCELLED and publishes it.
+    component: 'run-cancel',
+    actions: ['iot:Publish'],
+    resources: [{ kind: 'iotTopic', pattern: 'topic/simtj/<env>/projects/*/runs/*' }],
+    requestingSpec: 'simulation-lifecycle',
+    requestId: 'IR-012',
+    reason: 'Publish the cancelled run status (SR-04, 12.3).',
+  },
+  {
     component: 'run-validator',
     actions: [DDB.get, DDB.update],
     resources: [table('simulations')],
@@ -950,6 +970,15 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     reason: 'Read run outputs and inputs to validate the result manifest.',
   },
   {
+    // SR-05 (17.2): the Fargate ARM64 list prices for the cost estimate.
+    component: 'run-finalizer',
+    actions: ['ssm:GetParameter'],
+    resources: [limits(['fargateArm64VcpuHourUsd', 'fargateArm64GbHourUsd'])],
+    requestingSpec: 'simulation-lifecycle',
+    requestId: 'IR-012',
+    reason: 'Read the Fargate ARM64 price parameters for run measurements (SR-05).',
+  },
+  {
     component: 'run-finalizer',
     actions: ['iot:Publish'],
     resources: [{ kind: 'iotTopic', pattern: 'topic/simtj/<env>/projects/*/runs/*' }],
@@ -964,6 +993,24 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     requestingSpec: 'simulation-lifecycle',
     requestId: 'IR-012',
     reason: 'Mark the run failed.',
+  },
+  {
+    // SR-03 (6.9): stop a task that outlived its step timeout.
+    component: 'run-failure-handler',
+    actions: ['ecs:StopTask'],
+    resources: [{ kind: 'ecsTask', cluster: 'sim' }],
+    requestingSpec: 'simulation-lifecycle',
+    requestId: 'IR-012',
+    reason: 'Stop the SUMO task in the sim cluster after States.Timeout (SR-03, 6.9).',
+  },
+  {
+    // SR-05 (17.2): the Fargate ARM64 list prices for the cost estimate.
+    component: 'run-failure-handler',
+    actions: ['ssm:GetParameter'],
+    resources: [limits(['fargateArm64VcpuHourUsd', 'fargateArm64GbHourUsd'])],
+    requestingSpec: 'simulation-lifecycle',
+    requestId: 'IR-012',
+    reason: 'Read the Fargate ARM64 price parameters for run measurements (SR-05).',
   },
   {
     component: 'run-failure-handler',
@@ -1000,8 +1047,10 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
 
   // Comparison --------------------------------------------------------------
   {
+    // GetItem only (no table-level Query, no Scan, no BatchGetItem): the
+    // comparison list is a GSI1 query below, everything else is a keyed read.
     component: 'comparison',
-    actions: [DDB.get, DDB.query],
+    actions: [DDB.get],
     resources: [table('projects'), table('simulations')],
     requestingSpec: 'scenario-comparison',
     requestId: 'IR-014',
@@ -1041,7 +1090,7 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
       s3('runOutputs/manifest.json'),
       s3('runOutputs/metrics.json'),
       s3('demand/*/manifest.json'),
-      s3('comparison'),
+      s3('comparisonResult'),
     ],
     requestingSpec: 'scenario-comparison',
     requestId: 'IR-014',
@@ -1050,7 +1099,7 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   {
     component: 'comparison',
     actions: [S3A.put],
-    resources: [s3('comparison')],
+    resources: [s3('comparisonResult')],
     requestingSpec: 'scenario-comparison',
     requestId: 'IR-014',
     reason: 'Write the comparison result.',
@@ -1284,14 +1333,9 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     requestId: 'IR-012',
     reason: 'Publish run telemetry to this Environment\u2019s run topics (3.4, 12.3).',
   },
-  {
-    component: 'sumo-task',
-    actions: ['iot:Connect'],
-    resources: [{ kind: 'iotClient', prefix: 'simtj-<env>-runner-*' }],
-    requestingSpec: 'simulation-lifecycle',
-    requestId: 'IR-012',
-    reason: 'Connect to IoT Core as a runner client of this Environment (12.3).',
-  },
+  // IR-013: no `iot:Connect` here. The runner publishes through the IoT Core
+  // data-plane HTTPS `Publish` API (`iot:Publish` above), which opens no MQTT
+  // connection, so a client-id grant would be unused.
   {
     component: 'sumo-execution',
     actions: [...ECR_PULL],
@@ -1351,6 +1395,15 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     requestingSpec: 'synthetic-demand',
     requestId: 'IR-010',
     reason: 'Write the synthetic demand revision.',
+  },
+  {
+    // X-02 (synthetic-demand): the builder removes its own partial objects.
+    component: 'demand-build-task',
+    actions: [S3A.del],
+    resources: [s3('demand')],
+    requestingSpec: 'synthetic-demand',
+    requestId: 'IR-010',
+    reason: 'Delete a partially written demand revision object on failure (X-02).',
   },
   {
     component: 'demand-build-task',
@@ -1612,7 +1665,13 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
 // vice versa.
 
 /** The set of AWS services whose actions may never carry a `*` (design NO_SERVICE_WILDCARD). */
-const WILDCARD_FORBIDDEN_SERVICES = new Set(['s3', 'dynamodb', 'iot', 'bedrock', 'bedrock-agentcore']);
+const WILDCARD_FORBIDDEN_SERVICES = new Set([
+  's3',
+  'dynamodb',
+  'iot',
+  'bedrock',
+  'bedrock-agentcore',
+]);
 
 /**
  * The roles that may hold a narrow `s3:DeleteObject`, and the exact set of
@@ -1625,6 +1684,11 @@ const WILDCARD_FORBIDDEN_SERVICES = new Set(['s3', 'dynamodb', 'iot', 'bedrock',
 const ALLOWED_NARROW_DELETE: Readonly<Record<string, ReadonlySet<S3PatternName>>> = {
   'orphan-sweeper': new Set<S3PatternName>(['networkRevision', 'zoneSet', 'scenarioVersion']),
   comparison: new Set<S3PatternName>(['comparisonResult']),
+  // SR-02 (simulation-lifecycle 1.11): run-create removes the input bundle of a run
+  // that could not be started. X-02 (synthetic-demand): the demand builder removes
+  // its own partial objects. Both are Self_Cleanup on the one key kind they write.
+  'run-create': new Set<S3PatternName>(['runInputs']),
+  'demand-build-task': new Set<S3PatternName>(['demand']),
   'planning-worker': new Set<S3PatternName>(['planningResult']),
   'evaluation-worker': new Set<S3PatternName>(['evaluationReport']),
 };
@@ -1782,11 +1846,7 @@ export function lintPermissions(
             (r) => r.kind === 'agentRuntime' && r.id !== expected,
           );
           if (wrongRuntime) {
-            add(
-              'AGENTCORE_INVOKERS',
-              component,
-              `may invoke only the ${expected} runtime`,
-            );
+            add('AGENTCORE_INVOKERS', component, `may invoke only the ${expected} runtime`);
           }
         }
       }
@@ -1893,7 +1953,8 @@ export function lintPermissions(
       if (entry.actions.includes('s3:ListBucket')) {
         const hasBucket = entry.resources.some((r) => r.kind === 's3Bucket');
         const prefixes = entry.conditions?.['StringLike']?.['s3:prefix'];
-        const prefixList = prefixes === undefined ? [] : typeof prefixes === 'string' ? [prefixes] : prefixes;
+        const prefixList =
+          prefixes === undefined ? [] : typeof prefixes === 'string' ? [prefixes] : prefixes;
         // The automatic prefix condition is added by toPolicyStatements for an
         // s3Bucket ref; the linter accepts either an explicit prefix here or the
         // s3Bucket ref that guarantees it. A ListBucket with neither is a leak.
@@ -1908,7 +1969,10 @@ export function lintPermissions(
     }
 
     // PROJECT_CONDITION_CHECK (3.15).
-    if (entry.actions.includes('dynamodb:ConditionCheckItem') && PROJECT_CONDITION_ROLES.has(component)) {
+    if (
+      entry.actions.includes('dynamodb:ConditionCheckItem') &&
+      PROJECT_CONDITION_ROLES.has(component)
+    ) {
       if (touchesTable(entry, 'simulations')) {
         add(
           'PROJECT_CONDITION_CHECK',

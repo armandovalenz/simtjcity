@@ -186,6 +186,8 @@ const ACCESS_LOG_FORMAT =
 /** The request/response Lambda timeout, in seconds: the API Gateway ceiling (5.10). */
 const REQUEST_TIMEOUT_SECONDS = 29;
 
+/** The `comparison` timeout, in seconds (IR-014, scenario-comparison design). */
+const COMPARISON_TIMEOUT_SECONDS = 15;
 /** The `orphan-sweeper` timeout, in seconds (design "Function inventory", 5.9). */
 const ORPHAN_SWEEPER_TIMEOUT_SECONDS = 300;
 
@@ -343,6 +345,17 @@ export interface ApiStackProps extends SimtjStackProps {
     readonly runCreate: IFunction;
     readonly runRead: IFunction;
     readonly runCancel: IFunction;
+  };
+  /**
+   * The NetworkPrep and DemandBuild state-machine ARNs (Simulation_Stack). `area`
+   * and `demand-input` start these machines and read the ARN from
+   * `NETWORK_PREP_STATE_MACHINE_ARN` / `DEMAND_BUILD_STATE_MACHINE_ARN`
+   * (`services/api/src/runtime/deps.ts`); the matching `states:StartExecution`
+   * grants come from `PERMISSIONS` (IR-009, IR-007).
+   */
+  readonly jobStateMachineArns: {
+    readonly networkPrep: string;
+    readonly demandBuild: string;
   };
   /**
    * The two AgentCore runtimes (Agents_Stack `runtimes`, 17.4). Each
@@ -543,9 +556,11 @@ export class ApiStack extends SimtjStack {
         arnContext,
         componentId: id,
         codeDir: this.codeDir(id),
-        handler: 'index.handler',
+        // `comparison` is built by tsc/esbuild from `services/comparison`
+        // (`handler.ts` exports `handler`), with a 15 s budget (IR-014).
+        handler: id === 'comparison' ? 'handler.handler' : 'index.handler',
         runtime: 'nodejs24.x',
-        timeoutSeconds: REQUEST_TIMEOUT_SECONDS,
+        timeoutSeconds: id === 'comparison' ? COMPARISON_TIMEOUT_SECONDS : REQUEST_TIMEOUT_SECONDS,
         environment: this.functionEnvironment(id, props),
         hasRouteIntegration: true,
       });
@@ -951,6 +966,14 @@ export class ApiStack extends SimtjStack {
       env['SIMULATIONS_TABLE'] = props.simulationsTable.tableName;
     }
 
+    // Every `services/api` function builds its `AwsDb` adapter from both table
+    // names and the project-items index name (`runtime/deps.ts`), whether or not
+    // its own grants touch the Simulations_Table, so the names are always set.
+    if (id !== 'comparison') {
+      env['SIMULATIONS_TABLE'] = props.simulationsTable.tableName;
+      env['PROJECT_ITEMS_INDEX_NAME'] = PROJECT_ITEMS_INDEX_NAME;
+    }
+
     // Functions that read or write bulk artifacts get the bucket name.
     if (
       id === 'area' ||
@@ -964,6 +987,10 @@ export class ApiStack extends SimtjStack {
     ) {
       env['ARTIFACT_BUCKET'] = props.artifactBucket.bucketName;
     }
+    // The comparison service reads `ARTIFACTS_BUCKET` (`buildPortsFromEnv`).
+    if (id === 'comparison') {
+      env['ARTIFACTS_BUCKET'] = props.artifactBucket.bucketName;
+    }
 
     // `membership` and `allowlist-admin` resolve Cognito users, so they need the
     // user pool id. `membership` also queries the MemberIndex.
@@ -974,14 +1001,15 @@ export class ApiStack extends SimtjStack {
       env['MEMBER_INDEX_NAME'] = MEMBER_INDEX_NAME;
     }
 
-    // `area` and `demand-input` start a workflow; the state-machine ARN is NOT
-    // injected here — those machines are owned by the Simulation_Stack and the
-    // handler resolves them by convention. The size/trip limits each reads come
-    // from SSM by the parameter path convention below.
+    // `area` and `demand-input` start a workflow; the machines are owned by the
+    // Simulation_Stack and passed in as ARNs. The size/trip limits each reads
+    // come from SSM by the parameter path convention below.
     if (id === 'area') {
+      env['NETWORK_PREP_STATE_MACHINE_ARN'] = props.jobStateMachineArns.networkPrep;
       env['MAX_STUDY_AREA_KM2_PARAM'] = this.limitParameterName('maxStudyAreaKm2');
     }
     if (id === 'demand-input') {
+      env['DEMAND_BUILD_STATE_MACHINE_ARN'] = props.jobStateMachineArns.demandBuild;
       env['MAX_DEMAND_TRIPS_PARAM'] = this.limitParameterName('maxDemandTrips');
       env['MAX_DEMAND_WINDOW_SECONDS_PARAM'] = this.limitParameterName('maxDemandWindowSeconds');
     }
@@ -1028,9 +1056,16 @@ export class ApiStack extends SimtjStack {
       // physical name. Kept as that literal (not the construct token) so it stays
       // a stable, secret-free string even before the worker's logical id resolves.
       env['PROJECT_DELETE_WORKER_FUNCTION'] = `${this.config.envPrefix}${PROJECT_DELETE_WORKER_ID}`;
+      // The API checks the deletion budget for the staleness rule (29.23), so it
+      // reads the same limit path as the worker (and holds the matching grant).
+      env['MAX_PROJECT_DELETION_SECONDS_PARAM'] = this.limitParameterName(
+        'maxProjectDeletionSeconds',
+      );
     } else {
       // The worker reads the deletion-budget limit from SSM by its path.
-      env['MAX_PROJECT_DELETION_SECONDS_PARAM'] = this.limitParameterName('maxProjectDeletionSeconds');
+      env['MAX_PROJECT_DELETION_SECONDS_PARAM'] = this.limitParameterName(
+        'maxProjectDeletionSeconds',
+      );
     }
 
     return env;
@@ -1108,8 +1143,10 @@ export class ApiStack extends SimtjStack {
   ): string {
     // `bin/app.ts` runs from `infrastructure/cdk`; the services live two levels
     // up at the repo root under `services/`.
-    if ((AI_API_IDS as readonly ComponentId[]).includes(id) ||
-        (AI_WORKER_IDS as readonly ComponentId[]).includes(id)) {
+    if (
+      (AI_API_IDS as readonly ComponentId[]).includes(id) ||
+      (AI_WORKER_IDS as readonly ComponentId[]).includes(id)
+    ) {
       const agent = agentOf(id as AiFunctionId);
       return `../../services/agents/${agent}/dist/${id}`;
     }
@@ -1217,9 +1254,7 @@ function routeSlug(path: string): string {
  * instead of a silently rendered cross-plane ARN.
  */
 function forbidden(accessor: string): never {
-  throw new Error(
-    `Api_Stack function reached a forbidden ArnResourceNames accessor: ${accessor}`,
-  );
+  throw new Error(`Api_Stack function reached a forbidden ArnResourceNames accessor: ${accessor}`);
 }
 
 /**

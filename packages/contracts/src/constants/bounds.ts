@@ -131,8 +131,8 @@ export const MAX_BUFFER_METERS = 5_000;
 export const MAX_RUN_RUNTIME_SECONDS = 86_400;
 // Highest exit code of the Sumo_Runner that carries a failure report (2 to 6).
 export const MAX_RUNNER_EXIT_CODE = 6;
-// `RunResultsView.urls`: the metrics file plus every trajectory chunk.
-export const MAX_RESULT_URLS = MAX_TRAJECTORY_KEYS + 1; // 10,000
+// `RunResultsView.urls`: the metrics file, every trajectory chunk and the edge metrics file.
+export const MAX_RESULT_URLS = MAX_TRAJECTORY_KEYS + 2; // 10,001 (DC-32)
 
 // geospatial-persistence gaps X-03, X-04 and X-06 (DC-25). All †.
 // Request body ceiling, enforced before JSON.parse (16.3, X-04). 2 MiB; the

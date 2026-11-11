@@ -16,6 +16,7 @@ import {
   opIdArbitrary,
   projectIdArbitrary,
   resultManifestArbitrary,
+  resultManifestWithChunksArbitrary,
   runArbitrary,
   runIdArbitrary,
   s3KeyArbitrary,
@@ -138,4 +139,12 @@ export const runResultsViewArbitrary = fc.record({
     }),
     { maxLength: MAX_CORPUS_ARRAY },
   ),
+});
+
+/** `RunResultsView` whose manifest carries the DC-32 fields (corpus use; see
+ * `resultManifestWithChunksArbitrary`). */
+export const runResultsViewWithChunksArbitrary = fc.record({
+  run: runArbitrary,
+  manifest: resultManifestWithChunksArbitrary,
+  urls: runResultsViewArbitrary.map((view) => view.urls),
 });

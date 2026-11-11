@@ -21,10 +21,12 @@ from simtj_contracts._generated.constants import (
     MAX_DELTA_PERCENT,
     MAX_EMAIL_LOCAL_PART_LENGTH,
     MAX_POLYGON_VERTICES,
+    MAX_RUN_DURATION_SECONDS,
     MAX_S3_KEY_LENGTH,
     MAX_SIM_TIME_SECONDS,
     MAX_TEXT_ITEM_LENGTH,
     METRIC_UNITS,
+    MIN_RUN_DURATION_SECONDS,
     RUN_TRANSITIONS,
     SERVICE_REGION_BBOX_WGS84,
     SYNTHETIC_DEMAND_LIMITATION,
@@ -794,8 +796,10 @@ def check_result_manifest(
     trajectory_keys: Sequence[str],
     metrics_key: str | None,
     checksummed_keys: Sequence[str],
+    edge_metrics_key: str | None = None,
 ) -> list[RefinementIssue]:
-    """RF-08 for ``ResultManifest`` (10.8, 10.10).
+    """RF-08 for ``ResultManifest`` (10.8, 10.10); a present ``edgeMetricsKey`` must also
+    be checksummed on a SUCCEEDED manifest (X-02, DC-32).
 
     The Python twin of the TS ``ResultManifestSchema`` ``.superRefine``, in field order:
 
@@ -833,6 +837,8 @@ def check_result_manifest(
     required = list(trajectory_keys)
     if metrics_key is not None:
         required.append(metrics_key)
+    if edge_metrics_key is not None:
+        required.append(edge_metrics_key)
     keys_in_range = all(_valid_s3_key(k) for k in required) and all(
         _valid_s3_key(k) for k in checksummed_keys
     )
@@ -842,6 +848,62 @@ def check_result_manifest(
             issues.append(
                 RefinementIssue(path=("artifactChecksums",), field_code="INVARIANT_VIOLATED")
             )
+    return issues
+
+
+def check_trajectory_chunks(
+    chunks: Sequence[tuple[int, float, float]] | None,
+    trajectory_key_count: int,
+    duration_seconds: int,
+) -> list[RefinementIssue]:
+    """X-01 (DC-32): the Python twin of the TS ``refineTrajectoryChunks``.
+
+    ``chunks`` holds ``(chunkIndex, startSimTimeSeconds, endSimTimeSeconds)`` per entry, or
+    ``None`` when ``trajectoryChunks`` is absent (nothing to check). In order: one entry per
+    trajectory key (``/trajectoryChunks``); ``chunkIndex`` is the 1-based position; start is
+    before end; end is within the run duration (``OUT_OF_RANGE``); ranges are ordered and
+    do not overlap (``/trajectoryChunks/{k}/startSimTimeSeconds``). Values outside their own
+    numeric bound are left to the base bound (R-01).
+    """
+    if chunks is None:
+        return []
+    issues: list[RefinementIssue] = []
+    if len(chunks) != trajectory_key_count:
+        issues.append(RefinementIssue(path=("trajectoryChunks",), field_code="INVARIANT_VIOLATED"))
+    duration_ok = MIN_RUN_DURATION_SECONDS <= duration_seconds <= MAX_RUN_DURATION_SECONDS
+    previous_end: float | None = None
+    for k, (chunk_index, start, end) in enumerate(chunks):
+        if chunk_index != k + 1:
+            issues.append(
+                RefinementIssue(
+                    path=("trajectoryChunks", k, "chunkIndex"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+        in_range = all(0 <= t <= MAX_SIM_TIME_SECONDS for t in (start, end))
+        if not in_range:
+            previous_end = None
+            continue
+        if start >= end:
+            issues.append(
+                RefinementIssue(
+                    path=("trajectoryChunks", k, "endSimTimeSeconds"),
+                    field_code="INVARIANT_VIOLATED",
+                )
+            )
+        elif duration_ok and end > duration_seconds:
+            issues.append(
+                RefinementIssue(
+                    path=("trajectoryChunks", k, "endSimTimeSeconds"), field_code="OUT_OF_RANGE"
+                )
+            )
+        if previous_end is not None and start < previous_end:
+            issues.append(
+                RefinementIssue(
+                    path=("trajectoryChunks", k, "startSimTimeSeconds"),
+                    field_code="INVARIANT_VIOLATED",
+                )
+            )
+        previous_end = end
     return issues
 
 

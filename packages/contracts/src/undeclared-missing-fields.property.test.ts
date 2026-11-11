@@ -420,5 +420,7 @@ describe('Feature: data-contracts', () => {
         ),
       );
     }
-  });
+    // Measured ~0.7 s alone, 4.0 s with root `pnpm test` plus web tests running
+    // in parallel; the 5 s default left almost no headroom.
+  }, 15_000);
 });

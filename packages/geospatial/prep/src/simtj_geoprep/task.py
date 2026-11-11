@@ -238,6 +238,27 @@ class _StopIds:
     transit_stop_ids: tuple[str, ...]
 
 
+LOCAL_LIMITS_PREFIX = "/simtj/dev/limits"
+LIMITS_PREFIX_ENV = "LIMITS_PARAMETER_PREFIX"
+
+
+def resolve_limits_prefix(prefix: str | None, *, local: bool) -> str | None:
+    """The explicit prefix (blank counts as unset); the dev default ONLY in local mode."""
+    if prefix is not None and prefix.strip():
+        return prefix
+    return LOCAL_LIMITS_PREFIX if local else None
+
+
+def require_limits_prefix(prefix: str | None) -> str:
+    """Task mode never falls back to the dev limits (IR-009)."""
+    if prefix is None:
+        raise PrepFailure(
+            PREPARATION_TASK_FAILED,
+            f"{LIMITS_PREFIX_ENV} is not set; refusing to default to dev limits",
+        )
+    return prefix
+
+
 def _read_limits(params: ParamsPort, prefix: str) -> tuple[int, int]:
     def one(name: str, default: int) -> int:
         try:
@@ -284,7 +305,8 @@ def prepare_network(
     settings: ConversionSettings,
     clock: Clock,
     *,
-    limits_prefix: str = "/simtj/dev/limits",
+    limits_prefix: str | None = None,
+    local: bool = False,
 ) -> PrepOutcome:
     run = _Run(job, clock)
     pk, sk = status.study_area_key(job.project_id, job.area_id)
@@ -297,7 +319,9 @@ def prepare_network(
         run.log("info", "study area is not PENDING", outcome="NOT_PENDING")
         return PrepOutcome("NOT_PENDING", 0)
     try:
-        return _prepare(run, item, ports, settings, limits_prefix)
+        return _prepare(
+            run, item, ports, settings, resolve_limits_prefix(limits_prefix, local=local)
+        )
     except PrepFailure as failure:
         code, reasons = failure.code, failure.reasons
     except Exception:
@@ -313,7 +337,7 @@ def _prepare(
     item: Mapping[str, Any],
     ports: PrepPorts,
     settings: ConversionSettings,
-    limits_prefix: str,
+    limits_prefix: str | None,
 ) -> PrepOutcome:
     job, clock = run.job, run.clock
     started = clock.monotonic()
@@ -333,7 +357,7 @@ def _prepare(
 
     # Step 2: limits and deadline.
     with run.step("limits", check_deadline=False):
-        max_edges, max_seconds = _read_limits(ports.params, limits_prefix)
+        max_edges, max_seconds = _read_limits(ports.params, require_limits_prefix(limits_prefix))
         run.deadline = started + max(0, max_seconds - DEADLINE_MARGIN_SECONDS)
 
     # Step 3: fixture checksums.
@@ -531,7 +555,7 @@ def main(
             return EXIT_FAILED
         ports = PrepPorts(blob, db, params)
     fixture_dir = Path(env.get("SIMTJ_FIXTURE_DIR", DEFAULT_FIXTURE_DIR))
-    prefix = env.get("LIMITS_PARAMETER_PREFIX", "/simtj/dev/limits")
+    prefix = env.get(LIMITS_PREFIX_ENV)
 
     def run(directory: Path) -> int:
         job = PrepJob(

@@ -110,12 +110,22 @@ function wrap(client: MqttClient): MqttConnection {
   };
 }
 
-export function createMqttJsTransport(): MqttTransport {
+export interface MqttJsTransportOptions {
+  /**
+   * MQTT protocol version. Production uses the default, 5. The local `aedes` broker of the G4
+   * harness speaks 3.1.1 only, so the local test passes 4.
+   */
+  protocolVersion?: 4 | 5;
+}
+export function createMqttJsTransport(options: MqttJsTransportOptions = {}): MqttTransport {
   return {
     connect(o) {
       return new Promise<MqttConnection>((resolve, reject) => {
         const client = mqtt.connect(o.url, {
           ...MQTT_JS_OPTIONS,
+          ...(options.protocolVersion === undefined
+            ? {}
+            : { protocolVersion: options.protocolVersion }),
           clientId: o.clientId,
           connectTimeout: o.connectTimeoutMs,
         });

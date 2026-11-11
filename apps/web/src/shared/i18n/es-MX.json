@@ -345,7 +345,17 @@
     "liveUnavailableForRole": "Las actualizaciones en vivo no están disponibles para tu rol.",
     "storedStatus": "Estado almacenado",
     "simulatedNote": "Resultados simulados con demanda sintética. No es tráfico observado.",
-    "title": "Estado de la ejecución"
+    "title": "Estado de la ejecución",
+    "connection.reconnectingAttempt": "Reconectando (intento {n} de 10)",
+    "lastKnownNotLive": "Último estado conocido, no en vivo",
+    "staleNoUpdates": "Sin actualizaciones en vivo desde hace 30 segundos",
+    "telemetrySampled": "Se muestran {n} vehículos de muestra. Los resultados completos estarán disponibles cuando termine la ejecución.",
+    "simulationOutputNote": "El avance, las advertencias y las muestras de vehículos son resultados de la simulación.",
+    "replayHandoffVerified": "El progreso en vivo terminó. La repetición usa los resultados almacenados y verificados, que pueden diferir de las muestras en vivo.",
+    "replayOpensWhenFinished": "La repetición se abre cuando termina la ejecución.",
+    "progressLabel": "Avance",
+    "connectionLabel": "Conexión",
+    "warningsLabel": "Advertencias"
   },
   "comparison": {},
   "evaluation": {

@@ -37,6 +37,10 @@ export interface OutputSetSpec {
   readonly interventionsSeed: number;
   readonly sumoVersion?: string;
   readonly unroutable: boolean;
+  /** Adds `trajectoryChunks` (contiguous windows inside the run) to the manifest. */
+  readonly trajectoryChunks?: boolean;
+  /** Adds `outputs/edge-metrics.json` (an EdgeMetrics of the run's network) and `edgeMetricsKey`. */
+  readonly edgeMetrics?: boolean;
   /** Defaults to `OUTPUT_RUN_ID` / `OUTPUT_PROJECT_ID`. */
   readonly runId?: string;
   readonly projectId?: string;
@@ -116,6 +120,26 @@ export function buildOutputSet(spec: OutputSetSpec): OutputSet {
       changes: [],
     }),
   );
+  let edgeMetricsKey: string | undefined;
+  if (spec.edgeMetrics === true) {
+    edgeMetricsKey = runOutputKey({ ...ref, name: 'edge-metrics.json' });
+    files.set(
+      edgeMetricsKey,
+      json({
+        schemaVersion: '1.0.0',
+        networkRevisionId: run.networkRevisionId,
+        items: [
+          {
+            edgeId: 'edge-1',
+            meanSpeedMps: 8.5,
+            meanWaitingTimeSeconds: 1.25,
+            occupancyPercent: 3,
+          },
+          { edgeId: 'edge-2', meanSpeedMps: 0, meanWaitingTimeSeconds: 0, occupancyPercent: 0 },
+        ],
+      }),
+    );
+  }
   let unroutableTripsKey: string | undefined;
   if (spec.unroutable) {
     unroutableTripsKey = runOutputKey({ ...ref, name: 'unroutable-trips.json' });
@@ -211,6 +235,19 @@ export function buildOutputSet(spec: OutputSetSpec): OutputSet {
       uploadSeconds: 1,
     },
     candidateIdMapKey: idMapKey,
+    ...(edgeMetricsKey === undefined ? {} : { edgeMetricsKey }),
+    ...(spec.trajectoryChunks === true
+      ? {
+          trajectoryChunks: trajectoryKeys.map((_key, k) => {
+            const width = Math.floor(run.durationSeconds / spec.chunkCount);
+            return {
+              chunkIndex: k + 1,
+              startSimTimeSeconds: k * width,
+              endSimTimeSeconds: (k + 1) * width,
+            };
+          }),
+        }
+      : {}),
     ...(unroutableTripsKey === undefined ? {} : { unroutableTripsKey }),
   };
   const parsed = parseContract('ResultManifest', manifestDocument);
@@ -254,4 +291,6 @@ export const outputSetSpecArb: fc.Arbitrary<OutputSetSpec> = fc.record({
   configSeed: fc.nat(15),
   interventionsSeed: fc.nat(15),
   unroutable: fc.boolean(),
+  trajectoryChunks: fc.boolean(),
+  edgeMetrics: fc.boolean(),
 });

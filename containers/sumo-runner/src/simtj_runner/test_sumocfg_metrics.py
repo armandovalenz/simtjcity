@@ -32,6 +32,7 @@ from simtj_runner.metrics import (
 )
 from simtj_runner.outputs import deterministic_gzip, strip_generated_comment
 from simtj_runner.sumocfg import (
+    EDGEDATA_ADD_FILE,
     INPUT_FILE_ORDER,
     NET_FILE,
     ROUTES_FILE,
@@ -46,7 +47,7 @@ from simtj_runner.testing.tiny_run import run_tiny_sumo
 
 # --- Property 27 ---------------------------------------------------------------------------
 
-_OPTIONAL = (TRANSIT_ADD_FILE, TLS_ADD_FILE, TRANSIT_ROUTES_FILE)
+_OPTIONAL = (EDGEDATA_ADD_FILE, TRANSIT_ADD_FILE, TLS_ADD_FILE, TRANSIT_ROUTES_FILE)
 
 
 @st.composite
@@ -95,6 +96,8 @@ def test_property_27_the_sumo_configuration_is_fixed_by_its_inputs(
     additional = options["additional-files"].split(",")
     assert additional[0] == VTYPES_FILE  # vTypes before every other additional file
     assert set(additional) == {VTYPES_FILE, *(n for n in files if n.endswith(".add.xml"))}
+    if EDGEDATA_ADD_FILE in files:  # right after the vTypes (X-02)
+        assert additional[1] == EDGEDATA_ADD_FILE
     assert options["route-files"].split(",")[0] == ROUTES_FILE
     assert config.index(b"<additional-files") < config.index(b"<route-files")
     present = [n for n in INPUT_FILE_ORDER if n in files]

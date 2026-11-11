@@ -1,4 +1,4 @@
-import { runInputKey, type Run } from '@simtj/contracts';
+import { runInputKey, sha256Hex, type Run } from '@simtj/contracts';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
@@ -106,6 +106,89 @@ describe('verifyRunOutputs', () => {
     expect(await verify(set, changed)).toMatchObject({ ok: false, check: 'ARTIFACT_CHECKSUM' });
   });
 
+  describe('edge metrics (X-02)', () => {
+    const WITH_EDGES: OutputSetSpec = { ...SPEC, edgeMetrics: true, trajectoryChunks: true };
+    const edgeKey = (set: OutputSet): string => set.manifest.edgeMetricsKey as string;
+    const enc = new TextEncoder();
+    /** Replaces edge-metrics.json and re-seals manifest.json (checksum entry and pointer), so
+     * the only thing left to reject is the document itself. */
+    const verifyWithEdgeDocument = (set: OutputSet, document: unknown): Promise<VerifyResult> => {
+      const body = enc.encode(JSON.stringify(document));
+      const manifest = JSON.parse(new TextDecoder().decode(set.files.get(set.manifestKey))) as {
+        artifactChecksums: { s3Key: string; checksum: string }[];
+      };
+      const entry = manifest.artifactChecksums.find((e) => e.s3Key === edgeKey(set));
+      (entry as { checksum: string }).checksum = `sha256:${sha256Hex(body)}`;
+      const sealed = enc.encode(JSON.stringify(manifest));
+      const files = new Map(set.files);
+      files.set(edgeKey(set), body);
+      files.set(set.manifestKey, sealed);
+      return verifyRunOutputs({
+        run: set.run,
+        input: set.input,
+        expectedManifestChecksum: `sha256:${sha256Hex(sealed)}`,
+        reader: mapReader(files),
+        allowFakeEngine: true,
+      });
+    };
+    it('accepts a manifest with trajectoryChunks and a valid edge-metrics.json', async () => {
+      const set = buildOutputSet(WITH_EDGES);
+      expect(set.manifest.edgeMetricsKey).toBeDefined();
+      expect(set.manifest.trajectoryChunks).toHaveLength(3);
+      expect(await verify(set, set.files)).toMatchObject({ ok: true });
+    });
+    it('a manifest without edgeMetricsKey or trajectoryChunks still verifies (older runs)', async () => {
+      const set = buildOutputSet(SPEC);
+      expect(set.manifest.edgeMetricsKey).toBeUndefined();
+      expect(await verify(set, set.files)).toMatchObject({ ok: true });
+    });
+    it('EDGE_METRICS_CONTRACT when the file is not an EdgeMetrics', async () => {
+      const set = buildOutputSet(WITH_EDGES);
+      expect(
+        await verifyWithEdgeDocument(set, { schemaVersion: '1.0.0', items: [] }),
+      ).toMatchObject({
+        ok: false,
+        check: 'EDGE_METRICS_CONTRACT',
+      });
+      const duplicate = {
+        schemaVersion: '1.0.0',
+        networkRevisionId: set.run.networkRevisionId,
+        items: [1, 2].map(() => ({
+          edgeId: 'edge-1',
+          meanSpeedMps: 1,
+          meanWaitingTimeSeconds: 0,
+          occupancyPercent: 0,
+        })),
+      };
+      expect(await verifyWithEdgeDocument(set, duplicate)).toMatchObject({
+        ok: false,
+        check: 'EDGE_METRICS_CONTRACT',
+      });
+    });
+    it('EDGE_METRICS_CONTRACT when the file describes another network revision', async () => {
+      const set = buildOutputSet(WITH_EDGES);
+      const other = {
+        schemaVersion: '1.0.0',
+        networkRevisionId: 'net-other',
+        items: [],
+      };
+      expect(await verifyWithEdgeDocument(set, other)).toMatchObject({
+        ok: false,
+        check: 'EDGE_METRICS_CONTRACT',
+      });
+    });
+    it('ARTIFACT_CHECKSUM when the edge metrics bytes differ from their checksum', async () => {
+      const set = buildOutputSet(WITH_EDGES);
+      const changed = mutate(set.files, edgeKey(set), (b) => Uint8Array.from([...b, 32]));
+      expect(await verify(set, changed)).toMatchObject({ ok: false, check: 'ARTIFACT_CHECKSUM' });
+    });
+    it('ARTIFACT_MISSING when edge-metrics.json is absent', async () => {
+      const set = buildOutputSet(WITH_EDGES);
+      const files = new Map(set.files);
+      files.delete(edgeKey(set));
+      expect(await verify(set, files)).toMatchObject({ ok: false, check: 'ARTIFACT_MISSING' });
+    });
+  });
   it('FAKE_ENGINE unless the harness allows it (16.4)', async () => {
     const set = buildOutputSet(SPEC);
     expect(await verify(set, set.files, false)).toMatchObject({ ok: false, check: 'FAKE_ENGINE' });

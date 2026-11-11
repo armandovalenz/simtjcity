@@ -144,11 +144,7 @@ export function cdkBootstrapRoleArn(
 }
 
 /** The ARNs of all three CDK bootstrap roles for one account/region (16.2). */
-export function cdkBootstrapRoleArns(
-  scope: Construct,
-  account: string,
-  region: string,
-): string[] {
+export function cdkBootstrapRoleArns(scope: Construct, account: string, region: string): string[] {
   return CDK_BOOTSTRAP_ROLE_FUNCTIONS.map((role) =>
     cdkBootstrapRoleArn(scope, role, account, region),
   );

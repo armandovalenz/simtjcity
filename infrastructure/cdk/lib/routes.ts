@@ -205,7 +205,12 @@ export const ROUTES: readonly RouteDefinition[] = [
   },
 
   // `allowlist-admin` — IR-004
-  { methods: ['GET', 'POST'], path: '/admin/users', component: 'allowlist-admin', source: 'IR-004' },
+  {
+    methods: ['GET', 'POST'],
+    path: '/admin/users',
+    component: 'allowlist-admin',
+    source: 'IR-004',
+  },
   {
     methods: ['PUT'],
     path: '/admin/users/{userSub}/role',

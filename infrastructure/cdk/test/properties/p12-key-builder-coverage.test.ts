@@ -190,9 +190,17 @@ const ORPHAN_SWEEPER_KINDS = new Set<S3KeyKind>([
 ]);
 
 /** The Self_Cleanup writer that may delete each key kind (3.16); none for the rest. */
-const SELF_CLEANUP_DELETER: Partial<Record<S3KeyKind, RoleId>> = {
-  comparisonResult: 'comparison',
-  aiResult: 'planning-worker', // planningResult === aiResultKey (G-01)
+const SELF_CLEANUP_DELETER: Partial<Record<S3KeyKind, readonly RoleId[]>> = {
+  comparisonResult: ['comparison'],
+  aiResult: ['planning-worker'], // planningResult === aiResultKey (G-01)
+  // SR-02 (simulation-lifecycle 1.11): run-create removes a start-failed run's input bundle.
+  runInput: ['run-create'],
+  // X-02 (synthetic-demand): the demand builder removes its own partial objects.
+  demandManifest: ['demand-build-task'],
+  demandOdInputs: ['demand-build-task'],
+  demandVtypes: ['demand-build-task'],
+  demandTrips: ['demand-build-task'],
+  demandRoutes: ['demand-build-task'],
 };
 
 interface Ownership {
@@ -208,41 +216,107 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
   // pattern; written only by network-prep-task.
   networkBoundary: {
     // Also written by `area` via `networkRevision/*/boundary.geojson`.
-    readers: ['artifact-access', 'zone-set', 'run-validator', 'sumo-task', 'network-prep-task', 'demand-build-task'],
+    readers: [
+      'artifact-access',
+      'zone-set',
+      'run-validator',
+      'sumo-task',
+      'network-prep-task',
+      'demand-build-task',
+    ],
     writers: ['area', 'network-prep-task'],
   },
   networkSourceOsm: {
-    readers: ['artifact-access', 'zone-set', 'run-validator', 'sumo-task', 'network-prep-task', 'demand-build-task'],
+    readers: [
+      'artifact-access',
+      'zone-set',
+      'run-validator',
+      'sumo-task',
+      'network-prep-task',
+      'demand-build-task',
+    ],
     writers: ['network-prep-task'],
   },
   networkRoads: {
-    readers: ['artifact-access', 'zone-set', 'run-validator', 'sumo-task', 'network-prep-task', 'demand-build-task'],
+    readers: [
+      'artifact-access',
+      'zone-set',
+      'run-validator',
+      'sumo-task',
+      'network-prep-task',
+      'demand-build-task',
+    ],
     writers: ['network-prep-task'],
   },
   networkNetXml: {
-    readers: ['artifact-access', 'zone-set', 'run-validator', 'sumo-task', 'network-prep-task', 'demand-build-task'],
+    readers: [
+      'artifact-access',
+      'zone-set',
+      'run-validator',
+      'sumo-task',
+      'network-prep-task',
+      'demand-build-task',
+    ],
     writers: ['network-prep-task'],
   },
   networkManifest: {
     // Also read by run-create via `networkRevision/*/manifest.json`.
-    readers: ['artifact-access', 'zone-set', 'run-validator', 'sumo-task', 'network-prep-task', 'demand-build-task', 'run-create'],
+    readers: [
+      'artifact-access',
+      'zone-set',
+      'run-validator',
+      'sumo-task',
+      'network-prep-task',
+      'demand-build-task',
+      'run-create',
+    ],
     writers: ['network-prep-task'],
   },
   networkConversionSettings: {
-    readers: ['artifact-access', 'zone-set', 'run-validator', 'sumo-task', 'network-prep-task', 'demand-build-task'],
+    readers: [
+      'artifact-access',
+      'zone-set',
+      'run-validator',
+      'sumo-task',
+      'network-prep-task',
+      'demand-build-task',
+    ],
     writers: ['network-prep-task'],
   },
   networkIdMapping: {
-    readers: ['artifact-access', 'zone-set', 'run-validator', 'sumo-task', 'network-prep-task', 'demand-build-task'],
+    readers: [
+      'artifact-access',
+      'zone-set',
+      'run-validator',
+      'sumo-task',
+      'network-prep-task',
+      'demand-build-task',
+    ],
     writers: ['network-prep-task'],
   },
   networkIdIndex: {
     // Also read by version and approval via `networkRevision/*/network-id-index.json`.
-    readers: ['artifact-access', 'zone-set', 'run-validator', 'sumo-task', 'network-prep-task', 'demand-build-task', 'version', 'approval'],
+    readers: [
+      'artifact-access',
+      'zone-set',
+      'run-validator',
+      'sumo-task',
+      'network-prep-task',
+      'demand-build-task',
+      'version',
+      'approval',
+    ],
     writers: ['network-prep-task'],
   },
   networkFeatureIndex: {
-    readers: ['artifact-access', 'zone-set', 'run-validator', 'sumo-task', 'network-prep-task', 'demand-build-task'],
+    readers: [
+      'artifact-access',
+      'zone-set',
+      'run-validator',
+      'sumo-task',
+      'network-prep-task',
+      'demand-build-task',
+    ],
     writers: ['network-prep-task'],
   },
 
@@ -350,8 +424,7 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
 function expectedDeleters(kind: S3KeyKind): RoleId[] {
   const roles = new Set<RoleId>([PROJECT_DELETE_WORKER]);
   if (ORPHAN_SWEEPER_KINDS.has(kind)) roles.add('orphan-sweeper');
-  const selfCleanup = SELF_CLEANUP_DELETER[kind];
-  if (selfCleanup !== undefined) roles.add(selfCleanup);
+  for (const role of SELF_CLEANUP_DELETER[kind] ?? []) roles.add(role);
   return [...roles].sort();
 }
 
@@ -390,7 +463,8 @@ const runInputNameArb = fc
 
 /** A valid run output name: the input name rule, minus the reserved output names. */
 const runOutputNameArb = runInputNameArb.filter(
-  (name) => name !== 'manifest.json' && name !== 'metrics.json' && !name.startsWith('trajectories-'),
+  (name) =>
+    name !== 'manifest.json' && name !== 'metrics.json' && !name.startsWith('trajectories-'),
 );
 const KEY_ARBS: Record<S3KeyKind, fc.Arbitrary<string>> = {
   networkBoundary: networkArgsArb.map(networkBoundaryKey),

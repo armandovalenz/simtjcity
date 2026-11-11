@@ -93,10 +93,7 @@ const originArb = fc.oneof(
   ),
   // Random delimiter-free hosts across http/https/wss schemes.
   fc
-    .tuple(
-      fc.constantFrom('https', 'http', 'wss'),
-      fc.stringMatching(/^[a-z0-9-]{1,20}$/),
-    )
+    .tuple(fc.constantFrom('https', 'http', 'wss'), fc.stringMatching(/^[a-z0-9-]{1,20}$/))
     .map(([scheme, host]) => `${scheme}://${host}.example.com`),
 );
 

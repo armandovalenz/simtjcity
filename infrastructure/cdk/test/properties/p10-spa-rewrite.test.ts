@@ -14,9 +14,7 @@ import { describe, expect, it } from 'vitest';
 // out of the sandbox's global scope after the script runs, exactly the
 // bindings CloudFront itself would call. This proves the deployed bytes and the
 // tested bytes are one and the same.
-const sourcePath = fileURLToPath(
-  new URL('../../lib/web/spa-rewrite.js', import.meta.url),
-);
+const sourcePath = fileURLToPath(new URL('../../lib/web/spa-rewrite.js', import.meta.url));
 const source = readFileSync(sourcePath, 'utf8');
 
 const sandbox: Record<string, unknown> = {};
@@ -24,15 +22,12 @@ vm.createContext(sandbox);
 // Run the source, then surface the two top-level function declarations from the
 // sandbox scope onto the context object so the test can read them back. The
 // sandbox deliberately has no `module` binding, so the shim stays inert.
-new vm.Script(
-  `${source}\nthis.__handler = handler;\nthis.__isNavigationPath = isNavigationPath;`,
-  { filename: 'spa-rewrite.js' },
-).runInContext(sandbox);
+new vm.Script(`${source}\nthis.__handler = handler;\nthis.__isNavigationPath = isNavigationPath;`, {
+  filename: 'spa-rewrite.js',
+}).runInContext(sandbox);
 
 type CloudFrontRequest = { uri: string };
-const handler = sandbox.__handler as (event: {
-  request: CloudFrontRequest;
-}) => CloudFrontRequest;
+const handler = sandbox.__handler as (event: { request: CloudFrontRequest }) => CloudFrontRequest;
 
 // Independent reference predicate for Navigation_Path, re-derived from the
 // glossary definition and NOT from the function under test: a path is a
@@ -71,9 +66,7 @@ const segmentArb = fc.oneof(
 // the query string and percent-encoding already stripped before the function
 // runs. Built from 0..5 segments so we exercise `/`, `/config.json`,
 // `/assets/...`, nested routes, trailing slashes and dotted earlier segments.
-const uriArb = fc
-  .array(segmentArb, { maxLength: 5 })
-  .map((segments) => `/${segments.join('/')}`);
+const uriArb = fc.array(segmentArb, { maxLength: 5 }).map((segments) => `/${segments.join('/')}`);
 
 // Plus the exact fixed paths that must be classified a specific way, so they are
 // always exercised regardless of random sampling.

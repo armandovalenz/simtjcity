@@ -209,7 +209,12 @@ function absorbMapEntry(
   const key = content.slice(0, colon).trim();
   const valueToken = content.slice(colon + 1).trim();
 
-  if (valueToken === '|' || valueToken === '>' || valueToken.startsWith('|') || valueToken.startsWith('>')) {
+  if (
+    valueToken === '|' ||
+    valueToken === '>' ||
+    valueToken.startsWith('|') ||
+    valueToken.startsWith('>')
+  ) {
     cursor.index += 1;
     map[key] = readBlockScalar(lines, cursor, ownIndent);
     return;
@@ -291,7 +296,9 @@ function parseYaml(source: string): YamlValue {
 // ---------------------------------------------------------------------------
 
 function isRecord(value: YamlValue | undefined): value is Record<string, YamlValue> {
-  return value !== null && value !== undefined && typeof value === 'object' && !Array.isArray(value);
+  return (
+    value !== null && value !== undefined && typeof value === 'object' && !Array.isArray(value)
+  );
 }
 
 function asRecord(value: YamlValue | undefined, label: string): Record<string, YamlValue> {
@@ -329,7 +336,14 @@ function stepWithText(step: YamlValue): string {
 // Load every workflow file once.
 // ---------------------------------------------------------------------------
 
-const WORKFLOWS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '.github', 'workflows');
+const WORKFLOWS_DIR = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+  '..',
+  '.github',
+  'workflows',
+);
 
 interface Workflow {
   file: string;
@@ -463,6 +477,48 @@ describe('Feature: infrastructure-security — CI pipeline (ci.yml)', () => {
     expect(unnamed).toEqual([]);
   });
 
+  it('lints with an explicit V8 heap (contracts eslint needs ~3 GB) and checks formatting', () => {
+    const jobs = asRecord(ci.doc['jobs'], 'jobs');
+    const checks = asRecord(jobs['checks'], 'jobs.checks');
+    const steps = asArray(checks['steps'], 'jobs.checks.steps');
+    const lint = steps.find((s) => stepName(s) === 'Lint');
+    expect(lint).toBeDefined();
+    const env = asRecord(asRecord(lint, 'Lint')['env'], 'Lint.env');
+    expect(env['NODE_OPTIONS']).toBe('--max-old-space-size=4096');
+    expect(steps.map(stepRun).some((r) => r.includes('pnpm format:check'))).toBe(true);
+  });
+  it('defines the browser, sumo, sumo-image and integration jobs (G-9, SR-09)', () => {
+    const jobs = asRecord(ci.doc['jobs'], 'jobs');
+    expect(Object.keys(jobs).sort()).toEqual(
+      ['checks', 'integration', 'sumo', 'sumo-image', 'web-browser'].sort(),
+    );
+    const runsOf = (jobId: string): string[] =>
+      asArray(asRecord(jobs[jobId], jobId)['steps'], `${jobId}.steps`).map(stepRun);
+    const has = (jobId: string, needle: string): boolean =>
+      runsOf(jobId).some((r) => r.includes(needle));
+    for (const jobId of Object.keys(jobs)) {
+      const timeout = asRecord(jobs[jobId], jobId)['timeout-minutes'];
+      expect(typeof timeout === 'number' && timeout > 0, `${jobId} timeout`).toBe(true);
+    }
+    expect(has('web-browser', 'playwright install --with-deps chromium')).toBe(true);
+    expect(has('web-browser', 'test:browser')).toBe(true);
+    expect(has('web-browser', 'build:test')).toBe(true);
+    expect(has('sumo', 'uv run pytest -m sumo')).toBe(true);
+    expect(has('sumo', 'uv sync --all-packages --locked')).toBe(true);
+    expect(has('integration', 'services/api/test/local/compose.yaml up')).toBe(true);
+    expect(has('integration', 'services/comparison/test/local/compose.yaml up')).toBe(true);
+    expect(has('integration', 'services/simulation/test/local/compose.yaml up')).toBe(true);
+    expect(has('integration', '@simtj/simulation test:ddb')).toBe(true);
+    expect(has('checks', 'DynamoDB Local') || has('checks', 'compose.yaml up')).toBe(true);
+    // The image job builds from the repository root and runs the container test.
+    const imageSteps = asArray(asRecord(jobs['sumo-image'], 'sumo-image')['steps'], 'steps');
+    const build = imageSteps.find((s) => stepName(s) === 'Build SUMO image (arm64, no push)');
+    const withBlock = asRecord(asRecord(build, 'build')['with'], 'with');
+    expect(withBlock['context']).toBe('.');
+    expect(withBlock['file']).toBe('containers/sumo-runner/Dockerfile');
+    expect(withBlock['push']).toBe(false);
+    expect(has('sumo-image', 'containers/sumo-runner/scripts/test-image.sh')).toBe(true);
+  });
   it('includes every gate step from 6.3–6.7, each individually named', () => {
     const jobs = asRecord(ci.doc['jobs'], 'jobs');
     const checks = asRecord(jobs['checks'], 'jobs.checks');
@@ -479,7 +535,7 @@ describe('Feature: infrastructure-security — CI pipeline (ci.yml)', () => {
     expect(hasRun('pnpm typecheck')).toBe(true);
     expect(hasRun('pnpm test')).toBe(true);
     // 6.3 — Python gates.
-    expect(hasRun('uv sync --locked')).toBe(true);
+    expect(hasRun('uv sync --all-packages --locked')).toBe(true);
     expect(hasRun('uv run pytest')).toBe(true);
     expect(hasRun('uv run ruff check')).toBe(true);
     expect(hasRun('uv run ruff format --check')).toBe(true);

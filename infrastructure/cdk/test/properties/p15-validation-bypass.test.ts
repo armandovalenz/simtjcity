@@ -105,17 +105,13 @@ const scenarioArb = fc
       })
       .map(({ succeeds, others }) => (succeeds ? [SUCCEEDED, ...others] : others));
 
-    const statesArb = fc
-      .tuple(...names.map(() => fc.tuple(edgesArb, writesArb)))
-      .map((perState) =>
-        perState.map(
-          ([edges, writes], i): AslState => ({
-            name: names[i] as string,
-            next: edges,
-            writes,
-          }),
-        ),
-      );
+    const statesArb = fc.tuple(...names.map(() => fc.tuple(edgesArb, writesArb))).map((perState) =>
+      perState.map(([edges, writes], i): AslState => ({
+        name: names[i] as string,
+        next: edges,
+        writes,
+      })),
+    );
 
     return fc.record({
       states: statesArb,

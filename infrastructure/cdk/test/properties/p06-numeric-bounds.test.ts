@@ -36,12 +36,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import {
-  ConfigError,
-  type ContextReader,
-  type EnvName,
-  loadConfig,
-} from '../../lib/config.js';
+import { ConfigError, type ContextReader, type EnvName, loadConfig } from '../../lib/config.js';
 import { LIMIT_DEFINITIONS, resolveLimits } from '../../lib/limits.js';
 
 // ---------------------------------------------------------------------------
@@ -89,13 +84,7 @@ function isValidValue(def: Def, value: number): boolean {
 // ---------------------------------------------------------------------------
 
 type OverrideKind =
-  | 'belowMin'
-  | 'min'
-  | 'inRange'
-  | 'max'
-  | 'aboveMax'
-  | 'nonInteger'
-  | 'nonMultiple';
+  'belowMin' | 'min' | 'inRange' | 'max' | 'aboveMax' | 'nonInteger' | 'nonMultiple';
 
 /** Build a concrete override value of the given kind for one definition. */
 function overrideValueFor(def: Def, kind: OverrideKind): number {
@@ -223,12 +212,10 @@ describe('Feature: infrastructure-security', () => {
       fc.property(limitsScenario, (s) => {
         // Pair each definition with its per-limit choice, so element access is
         // typed as present (not `T | undefined` under noUncheckedIndexedAccess).
-        const plan: { def: Def; present: boolean; kind: OverrideKind }[] = DEFS.map(
-          (def, i) => {
-            const choice = s.choices[i] ?? { present: false, kind: 'min' as OverrideKind };
-            return { def, present: choice.present, kind: choice.kind };
-          },
-        );
+        const plan: { def: Def; present: boolean; kind: OverrideKind }[] = DEFS.map((def, i) => {
+          const choice = s.choices[i] ?? { present: false, kind: 'min' as OverrideKind };
+          return { def, present: choice.present, kind: choice.kind };
+        });
 
         const overrides: Record<string, unknown> = {};
         for (const p of plan) {
@@ -240,11 +227,7 @@ describe('Feature: infrastructure-security', () => {
 
         // Reference: an unknown name fails first (INVALID: limits.<unknownName>).
         if (s.unknownName !== undefined) {
-          expectConfigError(
-            () => resolveLimits(overrides),
-            'INVALID',
-            `limits.${s.unknownName}`,
-          );
+          expectConfigError(() => resolveLimits(overrides), 'INVALID', `limits.${s.unknownName}`);
           return;
         }
 
@@ -284,12 +267,7 @@ describe('Feature: infrastructure-security', () => {
     // ---- Part B: non-object override containers ----------------------------
     fc.assert(
       fc.property(
-        fc.oneof(
-          fc.integer(),
-          fc.string(),
-          fc.boolean(),
-          fc.array(fc.integer(), { maxLength: 3 }),
-        ),
+        fc.oneof(fc.integer(), fc.string(), fc.boolean(), fc.array(fc.integer(), { maxLength: 3 })),
         (bad) => {
           // null/undefined resolve to the all-default map; everything else here
           // is a non-object (or array) container and is rejected as `limits`.
@@ -336,12 +314,8 @@ describe('Feature: infrastructure-security', () => {
             );
           } else {
             const cfg = loadConfig(reader(top, environments), {});
-            expect(cfg.compute.projectDeleteTimeoutSeconds).toBe(
-              s.projectDeleteTimeoutSeconds,
-            );
-            expect(cfg.limits.maxProjectDeletionSeconds).toBe(
-              s.maxProjectDeletionSeconds,
-            );
+            expect(cfg.compute.projectDeleteTimeoutSeconds).toBe(s.projectDeleteTimeoutSeconds);
+            expect(cfg.limits.maxProjectDeletionSeconds).toBe(s.maxProjectDeletionSeconds);
           }
         },
       ),
@@ -353,10 +327,7 @@ describe('Feature: infrastructure-security', () => {
  * A minimal valid env block that passes every other `loadConfig` rule, so the
  * outcome is decided by the keys under test. Extra keys override the defaults.
  */
-function validBlock(
-  env: EnvName,
-  extra: Record<string, unknown> = {},
-): Record<string, unknown> {
+function validBlock(env: EnvName, extra: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     webDomainName: env === 'dev' ? 'dev.simtjcity.forkork.com' : 'simtjcity.forkork.com',
     webHostedZoneName: 'forkork.com',
@@ -369,9 +340,7 @@ function validBlock(
     sesExistingIdentity: true,
     monthlyBudgetUsd: 100,
     alertEmails: ['alerts@forkork.com'],
-    bedrockModelArns: [
-      'arn:aws:bedrock:us-west-2:000000000000:inference-profile/claude-sonnet',
-    ],
+    bedrockModelArns: ['arn:aws:bedrock:us-west-2:000000000000:inference-profile/claude-sonnet'],
     tileStyleUrl: 'https://api.maptiler.com/maps/streets-v2/style.json',
     tileAttribution: '© MapTiler © OpenStreetMap contributors',
     iotLoggingOwner: 'demo',

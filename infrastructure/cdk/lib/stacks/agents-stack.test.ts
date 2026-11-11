@@ -214,19 +214,22 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
     },
   );
 
-  it.each(ENVS)('references the container image by <repo>@<digest> (UNSET placeholder) in %s', (env) => {
-    const runtimes = runtimeProps(templateFor(env));
-    for (const agent of AGENTS) {
-      const artifact = runtimes[agent]['AgentRuntimeArtifact'] as {
-        ContainerConfiguration: { ContainerUri: unknown };
-      };
-      const uri = joinText(artifact.ContainerConfiguration.ContainerUri);
-      // The digest is `UNSET` at synth (A-12/IS-6); the `@<digest>` suffix is a
-      // literal fragment of the Fn::Join even though the repo URI is a token.
-      expect(uri).toContain(`@${configFor(env).images[agent]}`);
-      expect(uri).toContain('@UNSET');
-    }
-  });
+  it.each(ENVS)(
+    'references the container image by <repo>@<digest> (UNSET placeholder) in %s',
+    (env) => {
+      const runtimes = runtimeProps(templateFor(env));
+      for (const agent of AGENTS) {
+        const artifact = runtimes[agent]['AgentRuntimeArtifact'] as {
+          ContainerConfiguration: { ContainerUri: unknown };
+        };
+        const uri = joinText(artifact.ContainerConfiguration.ContainerUri);
+        // The digest is `UNSET` at synth (A-12/IS-6); the `@<digest>` suffix is a
+        // literal fragment of the Fn::Join even though the repo URI is a token.
+        expect(uri).toContain(`@${configFor(env).images[agent]}`);
+        expect(uri).toContain('@UNSET');
+      }
+    },
+  );
 
   it.each(ENVS)('sets NetworkMode PUBLIC on both runtimes in %s', (env) => {
     const runtimes = runtimeProps(templateFor(env));
@@ -266,10 +269,7 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
         expect(envVars['BEDROCK_MODEL_ID']).toBe(cfg.bedrock.inferenceProfileId);
         expect(envVars['API_BASE_URL_PARAMETER']).toBe(`/simtj/${env}/${agent}/apiBaseUrl`);
         // Exactly these two keys — never a table or bucket name (13.1, IS-16).
-        expect(Object.keys(envVars).sort()).toEqual([
-          'API_BASE_URL_PARAMETER',
-          'BEDROCK_MODEL_ID',
-        ]);
+        expect(Object.keys(envVars).sort()).toEqual(['API_BASE_URL_PARAMETER', 'BEDROCK_MODEL_ID']);
         const serialized = JSON.stringify(envVars).toLowerCase();
         expect(serialized).not.toContain('table');
         expect(serialized).not.toContain('bucket');
@@ -473,14 +473,17 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
 
   // ---- Exposed runtime references ------------------------------------------
 
-  it.each(ENVS)('exposes typed runtime references { arn, id, repository, executionRole } in %s', (env) => {
-    const stack = agentsStack(env);
-    for (const agent of AGENTS) {
-      const ref = stack.runtimes[agent];
-      expect(ref.arn).toBeDefined();
-      expect(ref.id).toBeDefined();
-      expect(ref.repository).toBeDefined();
-      expect(ref.executionRole).toBeDefined();
-    }
-  });
+  it.each(ENVS)(
+    'exposes typed runtime references { arn, id, repository, executionRole } in %s',
+    (env) => {
+      const stack = agentsStack(env);
+      for (const agent of AGENTS) {
+        const ref = stack.runtimes[agent];
+        expect(ref.arn).toBeDefined();
+        expect(ref.id).toBeDefined();
+        expect(ref.repository).toBeDefined();
+        expect(ref.executionRole).toBeDefined();
+      }
+    },
+  );
 });

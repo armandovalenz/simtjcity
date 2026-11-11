@@ -109,11 +109,7 @@ const IS8_KEYS = [
 const p1Domain = fc.oneof(
   fc.constant<{ kind: 'absent' }>({ kind: 'absent' }),
   fc
-    .constantFrom(
-      'api.simtjcity.forkork.com',
-      'auth.simtjcity.forkork.com',
-      'x.forkork.com',
-    )
+    .constantFrom('api.simtjcity.forkork.com', 'auth.simtjcity.forkork.com', 'x.forkork.com')
     .map((value) => ({ kind: 'set' as const, value })),
 );
 

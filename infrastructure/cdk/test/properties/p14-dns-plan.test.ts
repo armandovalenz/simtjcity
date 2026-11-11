@@ -78,7 +78,13 @@ function reference(
   }
 
   // Web A + AAAA aliases (21.8).
-  expected.push({ type: 'A', purpose: 'WEB', zone: 'web', name: web.domainName, alias: 'distribution' });
+  expected.push({
+    type: 'A',
+    purpose: 'WEB',
+    zone: 'web',
+    name: web.domainName,
+    alias: 'distribution',
+  });
   expected.push({
     type: 'AAAA',
     purpose: 'WEB',
@@ -88,11 +94,22 @@ function reference(
   });
 
   // ACM validation marker (21.9).
-  expected.push({ type: 'CNAME', purpose: 'ACM_VALIDATION', zone: 'web', name: 'FROM_CERTIFICATE' });
+  expected.push({
+    type: 'CNAME',
+    purpose: 'ACM_VALIDATION',
+    zone: 'web',
+    name: 'FROM_CERTIFICATE',
+  });
 
   // P1 API A + AAAA aliases (21.25).
   if (web.apiDomainName !== undefined) {
-    expected.push({ type: 'A', purpose: 'API', zone: 'web', name: web.apiDomainName, alias: 'apiDomain' });
+    expected.push({
+      type: 'A',
+      purpose: 'API',
+      zone: 'web',
+      name: web.apiDomainName,
+      alias: 'apiDomain',
+    });
     expected.push({
       type: 'AAAA',
       purpose: 'API',

@@ -79,7 +79,10 @@ function entriesFor(role: RoleId): PermissionEntry[] {
 
 // --- loadConfig fixture (same reader shape as config-examples.test.ts) -------
 
-function reader(top: Record<string, unknown>, environments: Record<string, unknown>): ContextReader {
+function reader(
+  top: Record<string, unknown>,
+  environments: Record<string, unknown>,
+): ContextReader {
   return {
     tryGetContext(key: string): unknown {
       if (key === 'environments') return environments;
@@ -286,9 +289,7 @@ describe('Feature: infrastructure-security — A-48 positive presence', () => {
     const gsi1Query = entriesFor('comparison').some(
       (e) =>
         e.actions.includes('dynamodb:Query') &&
-        e.resources.some(
-          (r) => r.kind === 'table' && r.table === 'projects' && r.index === 'GSI1',
-        ),
+        e.resources.some((r) => r.kind === 'table' && r.table === 'projects' && r.index === 'GSI1'),
     );
     expect(gsi1Query).toBe(true);
   });
@@ -328,10 +329,7 @@ describe('Feature: infrastructure-security — loadConfig permission gate', () =
     // Reproduce loadConfig's branch on a mutated table: a non-empty lint result
     // throws ConfigError('INVALID', 'permissions'), whose message never leaks a
     // rejected action or resource.
-    const mutated = mutate(
-      'run-read',
-      (e) => ({ ...e, actions: [...e.actions, 'dynamodb:Scan'] }),
-    );
+    const mutated = mutate('run-read', (e) => ({ ...e, actions: [...e.actions, 'dynamodb:Scan'] }));
     const cfg = loadCommitted('dev');
 
     const gate = (): void => {

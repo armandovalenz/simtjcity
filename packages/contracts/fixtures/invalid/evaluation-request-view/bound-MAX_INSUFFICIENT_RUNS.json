@@ -1,0 +1,144 @@
+{
+  "requestId": "req-003",
+  "projectId": "prj-001",
+  "comparisonId": null,
+  "goal": null,
+  "locale": "en-US",
+  "status": "INSUFFICIENT_DATA",
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "createdAt": "2026-01-02T03:04:05.000Z",
+  "insufficientRuns": [
+    {
+      "runId": "run-base",
+      "reason": "RUN_NOT_SUCCEEDED",
+      "status": "RUNNING"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    },
+    {
+      "runId": "run-cand0",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    }
+  ],
+  "message": "At least one run has no usable result yet.",
+  "suggestedAction": "RERUN"
+}

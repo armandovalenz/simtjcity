@@ -1,0 +1,628 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "comparisonId": {
+      "anyOf": [
+        {
+          "pattern": "^cmp-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "correlationId": {
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "type": "string"
+    },
+    "createdAt": {
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+      "type": "string"
+    },
+    "failure": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "VALIDATION_ERROR",
+            "UNSUPPORTED_SCHEMA_VERSION",
+            "PAYLOAD_TOO_LARGE",
+            "UNAUTHENTICATED",
+            "FORBIDDEN",
+            "NOT_FOUND",
+            "VERSION_CONFLICT",
+            "IDEMPOTENCY_CONFLICT",
+            "CONFLICTING_OPERATIONS",
+            "UNKNOWN_REFERENCE",
+            "NETWORK_REVISION_MISMATCH",
+            "PATCH_SET_MISMATCH",
+            "INCOMPARABLE_RUNS",
+            "RATE_LIMITED",
+            "SERVICE_UNAVAILABLE",
+            "INTERNAL_ERROR",
+            "LAST_ADMIN",
+            "USER_NOT_ALLOWLISTED",
+            "OD_UNKNOWN_ZONE",
+            "OD_BUS_NOT_ALLOWED",
+            "OD_SURROUNDING_SELF_PAIR",
+            "ZONE_HAS_NO_SOURCE",
+            "ZONE_HAS_NO_SINK",
+            "TRAFFIC_INPUT_NOT_GATEWAY",
+            "ZONE_SET_NOT_READY",
+            "ZONE_SET_NETWORK_MISMATCH",
+            "ZONE_SET_CHECKSUM_MISMATCH",
+            "NETWORK_NOT_READY",
+            "NETWORK_CHECKSUM_MISMATCH",
+            "NETWORK_PARSE_FAILED",
+            "DEMAND_UNROUTABLE_THRESHOLD",
+            "DEMAND_EMPTY",
+            "DEMAND_TRIP_CAP_EXCEEDED",
+            "DEMAND_BUILD_TIMEOUT",
+            "DEMAND_TOOL_FAILED",
+            "DEMAND_PERSIST_FAILED",
+            "ROLE_CONFLICT",
+            "EVENT_INVALID",
+            "PUBLISH_FAILED",
+            "EVENT_SEQUENCE_STALE",
+            "TOPIC_ID_INVALID",
+            "PROJECT_HAS_ACTIVE_RUNS",
+            "PROJECT_DELETION_FAILED"
+          ],
+          "type": "string"
+        },
+        "correlationId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "fieldErrors": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "enum": [
+                  "VALIDATION_ERROR",
+                  "UNSUPPORTED_SCHEMA_VERSION",
+                  "PAYLOAD_TOO_LARGE",
+                  "UNAUTHENTICATED",
+                  "FORBIDDEN",
+                  "NOT_FOUND",
+                  "VERSION_CONFLICT",
+                  "IDEMPOTENCY_CONFLICT",
+                  "CONFLICTING_OPERATIONS",
+                  "UNKNOWN_REFERENCE",
+                  "NETWORK_REVISION_MISMATCH",
+                  "PATCH_SET_MISMATCH",
+                  "INCOMPARABLE_RUNS",
+                  "RATE_LIMITED",
+                  "SERVICE_UNAVAILABLE",
+                  "INTERNAL_ERROR",
+                  "LAST_ADMIN",
+                  "USER_NOT_ALLOWLISTED",
+                  "OD_UNKNOWN_ZONE",
+                  "OD_BUS_NOT_ALLOWED",
+                  "OD_SURROUNDING_SELF_PAIR",
+                  "ZONE_HAS_NO_SOURCE",
+                  "ZONE_HAS_NO_SINK",
+                  "TRAFFIC_INPUT_NOT_GATEWAY",
+                  "ZONE_SET_NOT_READY",
+                  "ZONE_SET_NETWORK_MISMATCH",
+                  "ZONE_SET_CHECKSUM_MISMATCH",
+                  "NETWORK_NOT_READY",
+                  "NETWORK_CHECKSUM_MISMATCH",
+                  "NETWORK_PARSE_FAILED",
+                  "DEMAND_UNROUTABLE_THRESHOLD",
+                  "DEMAND_EMPTY",
+                  "DEMAND_TRIP_CAP_EXCEEDED",
+                  "DEMAND_BUILD_TIMEOUT",
+                  "DEMAND_TOOL_FAILED",
+                  "DEMAND_PERSIST_FAILED",
+                  "ROLE_CONFLICT",
+                  "EVENT_INVALID",
+                  "PUBLISH_FAILED",
+                  "EVENT_SEQUENCE_STALE",
+                  "TOPIC_ID_INVALID",
+                  "PROJECT_HAS_ACTIVE_RUNS",
+                  "PROJECT_DELETION_FAILED",
+                  "NOT_A_BOX",
+                  "INVALID_POLYGON",
+                  "SELF_INTERSECTING",
+                  "OUTSIDE_SERVICE_REGION",
+                  "INTERNAL_ZONE_OUTSIDE_STUDY_AREA",
+                  "SURROUNDING_ZONE_INSIDE_STUDY_AREA",
+                  "GATEWAY_EDGE_UNKNOWN",
+                  "GATEWAY_EDGE_NOT_ON_BOUNDARY",
+                  "DUPLICATE_ZONE_ID",
+                  "DUPLICATE_ZONE_NAME",
+                  "TOO_MANY_ZONES",
+                  "ZONE_HAS_NO_EDGES",
+                  "DEMAND_SWITCH_REQUIRED",
+                  "DEMAND_REVISION_UNCHANGED",
+                  "ZONE_TOO_MANY_EDGES",
+                  "OUTSIDE_FIXTURE_BOUNDARY",
+                  "AREA_TOO_LARGE",
+                  "AMBIGUOUS_EMAIL",
+                  "RUN_PROJECT_MISMATCH",
+                  "RUN_NOT_SUCCEEDED",
+                  "DEMAND_REVISION_NOT_DIFFERENT",
+                  "COMPARABILITY_MISMATCH",
+                  "REQUIRED",
+                  "UNDECLARED_PROPERTY",
+                  "INVALID_TYPE",
+                  "INVALID_ENUM",
+                  "INVALID_FORMAT",
+                  "OUT_OF_RANGE",
+                  "TOO_LONG",
+                  "TOO_SHORT",
+                  "TOO_MANY_ITEMS",
+                  "TOO_FEW_ITEMS",
+                  "DUPLICATE",
+                  "INVARIANT_VIOLATED"
+                ],
+                "type": "string"
+              },
+              "message": {
+                "maxLength": 500,
+                "type": "string",
+                "x-simtj-bound": "MAX_MESSAGE_LENGTH"
+              },
+              "path": {
+                "maxLength": 512,
+                "pattern": "^(\\/([^~/]|~[01])*)*$",
+                "type": "string",
+                "x-simtj-bound": "MAX_JSON_POINTER_LENGTH"
+              }
+            },
+            "required": [
+              "path",
+              "code",
+              "message"
+            ],
+            "type": "object"
+          },
+          "maxItems": 50,
+          "type": "array",
+          "x-simtj-bound": "MAX_FIELD_ERRORS"
+        },
+        "message": {
+          "maxLength": 500,
+          "type": "string",
+          "x-simtj-bound": "MAX_MESSAGE_LENGTH"
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "correlationId",
+        "retryable"
+      ],
+      "type": "object"
+    },
+    "finishedAt": {
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+      "type": "string"
+    },
+    "goal": {
+      "anyOf": [
+        {
+          "enum": [
+            "reduce_travel_time",
+            "reduce_waiting_time",
+            "reduce_total_delay",
+            "increase_throughput",
+            "reduce_stops"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "insufficientRuns": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "metric": {
+            "enum": [
+              "meanTravelTimeSeconds",
+              "meanWaitingTimeSeconds",
+              "totalDelaySeconds",
+              "throughputVehicles",
+              "meanStopCount"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "RUN_NOT_SUCCEEDED",
+              "MANIFEST_MISSING",
+              "MANIFEST_INVALID",
+              "METRIC_MISSING"
+            ],
+            "type": "string"
+          },
+          "runId": {
+            "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "CREATED",
+              "VALIDATING",
+              "QUEUED",
+              "PREPARING",
+              "RUNNING",
+              "FINALIZING",
+              "SUCCEEDED",
+              "FAILED",
+              "CANCELLED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "runId",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "maxItems": 25,
+      "minItems": 1,
+      "type": "array",
+      "x-simtj-bound": "MAX_INSUFFICIENT_RUNS"
+    },
+    "locale": {
+      "enum": [
+        "es-MX",
+        "en-US"
+      ],
+      "type": "string"
+    },
+    "message": {
+      "maxLength": 500,
+      "minLength": 1,
+      "type": "string",
+      "x-simtj-bound": "MAX_MESSAGE_LENGTH"
+    },
+    "projectId": {
+      "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "report": {
+      "additionalProperties": false,
+      "properties": {
+        "baselineRunId": {
+          "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "caveats": {
+          "items": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string",
+            "x-simtj-bound": "MAX_REPORT_TEXT_LENGTH"
+          },
+          "maxItems": 10,
+          "minItems": 1,
+          "type": "array",
+          "x-simtj-bound": "MAX_CAVEATS"
+        },
+        "comparabilityNotes": {
+          "items": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string",
+            "x-simtj-bound": "MAX_REPORT_TEXT_LENGTH"
+          },
+          "maxItems": 20,
+          "type": "array",
+          "x-simtj-bound": "MAX_MISMATCHES"
+        },
+        "comparable": {
+          "type": "boolean"
+        },
+        "comparisonId": {
+          "pattern": "^cmp-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "comparisonKind": {
+          "enum": [
+            "STREET_CHANGE",
+            "DEMAND"
+          ],
+          "type": "string"
+        },
+        "comparisonRunIds": {
+          "items": {
+            "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+            "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "type": "array",
+          "x-simtj-bound": "MAX_COMPARISON_RUNS"
+        },
+        "correlationId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        },
+        "createdAt": {
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+          "type": "string"
+        },
+        "findings": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "baseline": {
+                "type": "number"
+              },
+              "candidate": {
+                "type": "number"
+              },
+              "candidateRunId": {
+                "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "delta": {
+                "type": "number"
+              },
+              "evidenceRunIds": {
+                "items": {
+                  "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+                  "type": "string"
+                },
+                "maxItems": 5,
+                "minItems": 2,
+                "type": "array",
+                "x-simtj-bound": "MAX_COMPARISON_PARTICIPANTS"
+              },
+              "metric": {
+                "enum": [
+                  "meanTravelTimeSeconds",
+                  "meanWaitingTimeSeconds",
+                  "totalDelaySeconds",
+                  "throughputVehicles",
+                  "meanStopCount"
+                ],
+                "type": "string"
+              },
+              "outcome": {
+                "enum": [
+                  "IMPROVED",
+                  "REGRESSED",
+                  "UNCHANGED"
+                ],
+                "type": "string"
+              },
+              "unit": {
+                "enum": [
+                  "seconds",
+                  "vehicles",
+                  "stops"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "metric",
+              "candidateRunId",
+              "baseline",
+              "candidate",
+              "delta",
+              "unit",
+              "evidenceRunIds"
+            ],
+            "type": "object"
+          },
+          "maxItems": 50,
+          "type": "array",
+          "x-simtj-bound": "MAX_FINDINGS"
+        },
+        "goal": {
+          "anyOf": [
+            {
+              "enum": [
+                "reduce_travel_time",
+                "reduce_waiting_time",
+                "reduce_total_delay",
+                "increase_throughput",
+                "reduce_stops"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "limitations": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string",
+            "x-simtj-bound": "MAX_TEXT_ITEM_LENGTH"
+          },
+          "maxItems": 10,
+          "minItems": 1,
+          "type": "array",
+          "x-simtj-bound": "MAX_LIMITATIONS"
+        },
+        "locale": {
+          "enum": [
+            "es-MX",
+            "en-US"
+          ],
+          "type": "string"
+        },
+        "modelId": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string",
+          "x-simtj-bound": "MAX_AI_VERSION_STRING_LENGTH"
+        },
+        "narrative": {
+          "maxLength": 8000,
+          "type": "string",
+          "x-simtj-bound": "MAX_NARRATIVE_LENGTH"
+        },
+        "numericDeltasRef": {
+          "pattern": "^cmp-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "numericDeltasSource": {
+          "const": "computed-tool",
+          "type": "string"
+        },
+        "projectId": {
+          "pattern": "^prj-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "promptVersion": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string",
+          "x-simtj-bound": "MAX_AI_VERSION_STRING_LENGTH"
+        },
+        "recommendation": {
+          "maxLength": 1000,
+          "type": "string",
+          "x-simtj-bound": "MAX_REPORT_TEXT_LENGTH"
+        },
+        "reportId": {
+          "pattern": "^rep-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "scenarioVersionIds": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "runId": {
+                "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "scenarioVersionId": {
+                "pattern": "^v[0-9]{6}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "runId",
+              "scenarioVersionId"
+            ],
+            "type": "object"
+          },
+          "maxItems": 5,
+          "minItems": 2,
+          "type": "array",
+          "x-simtj-bound": "MAX_COMPARISON_PARTICIPANTS"
+        },
+        "schemaVersion": {
+          "maxLength": 32,
+          "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        },
+        "toolSetVersion": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string",
+          "x-simtj-bound": "MAX_AI_VERSION_STRING_LENGTH"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "reportId",
+        "projectId",
+        "comparisonId",
+        "comparisonKind",
+        "baselineRunId",
+        "comparisonRunIds",
+        "comparable",
+        "findings",
+        "numericDeltasSource",
+        "narrative",
+        "limitations",
+        "correlationId",
+        "createdAt"
+      ],
+      "type": "object"
+    },
+    "requestId": {
+      "pattern": "^req-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "startedAt": {
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "QUEUED",
+        "RUNNING",
+        "SUCCEEDED",
+        "INSUFFICIENT_DATA",
+        "FAILED"
+      ],
+      "type": "string"
+    },
+    "suggestedAction": {
+      "enum": [
+        "RERUN"
+      ],
+      "type": "string"
+    },
+    "usage": {
+      "additionalProperties": false,
+      "properties": {
+        "agentLatencyMs": {
+          "maximum": 3600000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_AGENT_LATENCY_MS"
+        },
+        "attempts": {
+          "maximum": 10,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_AI_ATTEMPTS"
+        },
+        "inputTokens": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_AI_TOKENS"
+        },
+        "outputTokens": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_AI_TOKENS"
+        }
+      },
+      "required": [
+        "attempts",
+        "inputTokens",
+        "outputTokens",
+        "agentLatencyMs"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "requestId",
+    "projectId",
+    "comparisonId",
+    "goal",
+    "locale",
+    "status",
+    "correlationId",
+    "createdAt"
+  ],
+  "type": "object"
+}

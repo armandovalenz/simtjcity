@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/items/0/measurements/wallClockSeconds"
+  ],
+  "fieldCodes": {
+    "/items/0/measurements/wallClockSeconds": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

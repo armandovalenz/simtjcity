@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/report/comparabilityNotes/0"
+  ],
+  "fieldCodes": {
+    "/report/comparabilityNotes/0": "TOO_LONG"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

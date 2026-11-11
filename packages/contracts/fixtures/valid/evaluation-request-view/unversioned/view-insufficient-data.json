@@ -1,0 +1,25 @@
+{
+  "requestId": "req-001",
+  "projectId": "prj-demo",
+  "comparisonId": null,
+  "goal": null,
+  "locale": "en-US",
+  "status": "INSUFFICIENT_DATA",
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "createdAt": "2026-10-30T20:00:00Z",
+  "finishedAt": "2026-10-30T20:00:00Z",
+  "insufficientRuns": [
+    {
+      "runId": "run-002",
+      "reason": "RUN_NOT_SUCCEEDED",
+      "status": "RUNNING"
+    },
+    {
+      "runId": "run-003",
+      "reason": "METRIC_MISSING",
+      "metric": "meanStopCount"
+    }
+  ],
+  "message": "At least one run has no usable result yet.",
+  "suggestedAction": "RERUN"
+}

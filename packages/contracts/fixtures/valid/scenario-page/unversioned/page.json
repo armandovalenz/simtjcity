@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "schemaVersion": "1.0.0",
+      "scenarioId": "scn-zonario",
+      "projectId": "prj-tijuana",
+      "areaId": "area-zona-rio",
+      "networkRevisionId": "net-osm001",
+      "name": "Zona R\u00edo baseline",
+      "headVersionId": "v000003",
+      "createdBy": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+      "createdAt": "2026-10-31T12:00:00Z"
+    }
+  ],
+  "nextCursor": "eyJsYXN0U2NlbmFyaW9JZCI6InNjbi0wMDEifQ"
+}

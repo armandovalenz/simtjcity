@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/suggestedAction"
+  ],
+  "fieldCodes": {
+    "/suggestedAction": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "9.5"
+  ],
+  "refinements": []
+}

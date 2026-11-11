@@ -1070,6 +1070,36 @@ class EdgeMetrics(_gen.EdgeMetrics):
 PlanningCandidate = _gen.PlanningCandidate
 
 
+def _proposal_issues(proposal: Any, prefix: tuple[str | int, ...] = ()) -> list[RefinementIssue]:
+    """RF-14, RF-01, RF-02 and RF-03 for a generated proposal, under ``prefix``.
+
+    Works on the proposal class and on the structurally identical class a planning request
+    view embeds.
+    """
+    issues: list[RefinementIssue] = []
+    # RF-03 per UPSERT_TRANSIT_ROUTE operation in each candidate: the generated union
+    # member is a plain structural class with no validator, so the proposal runs the
+    # per-operation stopIds uniqueness check, prefixing /candidates/{c}/operations/{j}.
+    for c, candidate in enumerate(proposal.candidates):
+        for j, op in enumerate(candidate.operations):
+            if op.type == "UPSERT_TRANSIT_ROUTE":
+                issues.extend(
+                    refinements.check_unique_stop_ids(
+                        op.stop_ids, prefix=("candidates", c, "operations", j)
+                    )
+                )
+    issues.extend(
+        refinements.check_planning_proposal(
+            candidate_ids=[candidate.candidate_id for candidate in proposal.candidates],
+            candidate_operations=[
+                [_operation_to_mapping(op) for op in candidate.operations]
+                for candidate in proposal.candidates
+            ],
+        )
+    )
+    return _prefixed(issues, prefix)
+
+
 class PlanningProposal(_gen.PlanningProposal):
     """``PlanningProposal`` with RF-14 (14.5, 14.6).
 
@@ -1085,29 +1115,7 @@ class PlanningProposal(_gen.PlanningProposal):
 
     @model_validator(mode="after")
     def _refine(self) -> Self:
-        issues: list[RefinementIssue] = []
-        # RF-03 per UPSERT_TRANSIT_ROUTE operation in each candidate: the generated union
-        # member is a plain structural class with no validator, so the proposal runs the
-        # per-operation stopIds uniqueness check, prefixing /candidates/{c}/operations/{j}.
-        for c, candidate in enumerate(self.candidates):
-            for j, op in enumerate(candidate.operations):
-                if op.type == "UPSERT_TRANSIT_ROUTE":  # type: ignore[attr-defined]
-                    issues.extend(
-                        refinements.check_unique_stop_ids(
-                            op.stop_ids,  # type: ignore[attr-defined]
-                            prefix=("candidates", c, "operations", j),
-                        )
-                    )
-        issues.extend(
-            refinements.check_planning_proposal(
-                candidate_ids=[candidate.candidate_id for candidate in self.candidates],
-                candidate_operations=[
-                    [_operation_to_mapping(op) for op in candidate.operations]
-                    for candidate in self.candidates
-                ],
-            )
-        )
-        raise_refinement_issues(type(self).__name__, issues)
+        raise_refinement_issues(type(self).__name__, _proposal_issues(self))
         return self
 
 
@@ -1130,6 +1138,45 @@ CreatePlanningRequest = _gen.CreatePlanningRequest
 EvaluationFinding = _gen.EvaluationFinding
 
 
+def _report_issues(report: Any, prefix: tuple[str | int, ...] = ()) -> list[RefinementIssue]:
+    """RF-06, RF-13 and the DC-33 couplings of a generated report, under ``prefix``.
+
+    Works on the report class and on the structurally identical class a request view embeds.
+    """
+    findings = report.findings
+    return _prefixed(
+        refinements.check_evaluation_report(
+            comparable=report.comparable,
+            baseline_run_id=report.baseline_run_id,
+            comparison_run_ids=list(report.comparison_run_ids),
+            findings=[
+                (
+                    f.metric,
+                    f.candidate_run_id,
+                    f.baseline,
+                    f.candidate,
+                    f.delta,
+                    f.unit,
+                    list(f.evidence_run_ids),
+                )
+                for f in findings
+            ],
+            limitations=list(report.limitations),
+            finding_outcomes=[None if f.outcome is MISSING else f.outcome for f in findings],
+            comparison_id=report.comparison_id,
+            numeric_deltas_ref=(
+                None if report.numeric_deltas_ref is MISSING else report.numeric_deltas_ref
+            ),
+            scenario_version_run_ids=(
+                None
+                if report.scenario_version_ids is MISSING
+                else [entry.run_id for entry in report.scenario_version_ids]
+            ),
+        ),
+        prefix,
+    )
+
+
 class EvaluationReport(_gen.EvaluationReport):
     """``EvaluationReport`` with RF-06 on findings and RF-13 (15.1-15.4).
 
@@ -1145,27 +1192,7 @@ class EvaluationReport(_gen.EvaluationReport):
 
     @model_validator(mode="after")
     def _refine(self) -> Self:
-        raise_refinement_issues(
-            type(self).__name__,
-            refinements.check_evaluation_report(
-                comparable=self.comparable,
-                baseline_run_id=self.baseline_run_id,
-                comparison_run_ids=list(self.comparison_run_ids),
-                findings=[
-                    (
-                        f.metric,
-                        f.candidate_run_id,
-                        f.baseline,
-                        f.candidate,
-                        f.delta,
-                        f.unit,
-                        list(f.evidence_run_ids),
-                    )
-                    for f in self.findings
-                ],
-                limitations=list(self.limitations),
-            ),
-        )
+        raise_refinement_issues(type(self).__name__, _report_issues(self))
         return self
 
 
@@ -1217,6 +1244,8 @@ def check_report_against_comparison(
             return ReportMismatch(path=f"{base}/delta", reason="VALUE_MISMATCH")
         if finding.unit != delta.unit:  # type: ignore[attr-defined]
             return ReportMismatch(path=f"{base}/unit", reason="VALUE_MISMATCH")
+        if finding.outcome is not MISSING and finding.outcome != delta.outcome:  # type: ignore[attr-defined]
+            return ReportMismatch(path=f"{base}/outcome", reason="VALUE_MISMATCH")
 
     return None
 
@@ -1247,6 +1276,103 @@ class EvaluationReportList(_gen.EvaluationReportList):
             type(self).__name__,
             refinements.check_evaluation_report_list([item.request_id for item in self.items]),
         )
+        return self
+
+
+# ---------------------------------------------------------------------------
+# AI request contracts and the G-08 page contracts (DC-33)
+# ---------------------------------------------------------------------------
+
+
+class CreateEvaluationRequest(_gen.CreateEvaluationRequest):
+    """``CreateEvaluationRequest``: exactly one of ``comparisonId`` or the complete pair
+    (``baselineRunId`` with ``comparisonRunIds``), reported at ``/comparisonId``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_create_evaluation_request(
+                has_comparison_id=_present(self.comparison_id),
+                has_baseline_run_id=_present(self.baseline_run_id),
+                has_comparison_run_ids=_present(self.comparison_run_ids),
+            ),
+        )
+        return self
+
+
+# No refinements: re-exported unchanged.
+EvaluationRequestAccepted = _gen.EvaluationRequestAccepted
+PlanningRequestAccepted = _gen.PlanningRequestAccepted
+ScenarioPage = _gen.ScenarioPage
+
+
+def _failure_issues(failure: Any, prefix: tuple[str | int, ...]) -> list[RefinementIssue]:
+    """RF-15 for an embedded ``failure`` envelope: ``retryable`` follows the code table."""
+    return refinements.check_retryable(failure.code, failure.retryable, (*prefix, "retryable"))
+
+
+class EvaluationRequestView(_gen.EvaluationRequestView):
+    """``EvaluationRequestView`` with its status couplings. The nested report and failure keep
+    their own refinements (RF-06, RF-13, DC-33, RF-15), reported under ``/report`` and
+    ``/failure`` as in TypeScript."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        issues = refinements.check_evaluation_request_view(
+            status=self.status,
+            has_report=_present(self.report),
+            has_failure=_present(self.failure),
+            has_insufficient_runs=_present(self.insufficient_runs),
+            has_message=_present(self.message),
+            has_suggested_action=_present(self.suggested_action),
+        )
+        if _present(self.report):
+            issues.extend(_report_issues(self.report, ("report",)))
+        if _present(self.failure):
+            issues.extend(_failure_issues(self.failure, ("failure",)))
+        raise_refinement_issues(type(self).__name__, issues)
+        return self
+
+
+class PlanningRequestView(_gen.PlanningRequestView):
+    """``PlanningRequestView`` with its status couplings. The nested proposal and failure keep
+    their own refinements (RF-14, RF-15), reported under ``/proposal`` and ``/failure``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        issues = refinements.check_planning_request_view(
+            status=self.status,
+            has_proposal=_present(self.proposal),
+            has_failure=_present(self.failure),
+        )
+        if _present(self.proposal):
+            issues.extend(_proposal_issues(self.proposal, ("proposal",)))
+        if _present(self.failure):
+            issues.extend(_failure_issues(self.failure, ("failure",)))
+        raise_refinement_issues(type(self).__name__, issues)
+        return self
+
+
+class RunPage(_gen.RunPage):
+    """``RunPage``: every item keeps ``Run`` RF-07, reported under ``/items/{k}``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        issues: list[RefinementIssue] = []
+        for index, run in enumerate(self.items):
+            issues.extend(
+                _prefixed(
+                    refinements.check_run(
+                        status=run.status,
+                        has_result_manifest_s3_key=run.result_manifest_s3_key is not MISSING,
+                        has_run_fingerprint=run.run_fingerprint is not MISSING,
+                        has_failure=run.failure is not MISSING,
+                    ),
+                    ("items", index),
+                )
+            )
+        raise_refinement_issues(type(self).__name__, issues)
         return self
 
 
@@ -1349,6 +1475,13 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "ComparisonListResponse": ComparisonListResponse,
         "EdgeMetricItem": EdgeMetricItem,
         "EdgeMetrics": EdgeMetrics,
+        "RunPage": RunPage,
+        "ScenarioPage": ScenarioPage,
+        "CreateEvaluationRequest": CreateEvaluationRequest,
+        "EvaluationRequestAccepted": EvaluationRequestAccepted,
+        "EvaluationRequestView": EvaluationRequestView,
+        "PlanningRequestAccepted": PlanningRequestAccepted,
+        "PlanningRequestView": PlanningRequestView,
     }
 )
 __all__: Sequence[str] = (
@@ -1431,6 +1564,13 @@ __all__: Sequence[str] = (
     "FeatureIndex",
     "ProjectPage",
     "AllowlistUserPage",
+    "RunPage",
+    "ScenarioPage",
+    "CreateEvaluationRequest",
+    "EvaluationRequestAccepted",
+    "EvaluationRequestView",
+    "PlanningRequestAccepted",
+    "PlanningRequestView",
     "RunInputManifest",
     "CandidateIdMap",
     "UnroutableTrips",

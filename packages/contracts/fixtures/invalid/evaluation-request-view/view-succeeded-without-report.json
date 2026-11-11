@@ -1,0 +1,12 @@
+{
+  "requestId": "req-001",
+  "projectId": "prj-demo",
+  "comparisonId": "cmp-001",
+  "goal": "reduce_travel_time",
+  "locale": "en-US",
+  "status": "SUCCEEDED",
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "createdAt": "2026-10-30T20:00:00Z",
+  "startedAt": "2026-10-30T20:00:00Z",
+  "finishedAt": "2026-10-30T20:00:00Z"
+}

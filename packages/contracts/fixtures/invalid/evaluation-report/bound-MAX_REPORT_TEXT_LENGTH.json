@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.1",
+  "reportId": "rep-001",
+  "projectId": "prj-001",
+  "comparisonId": "cmp-001",
+  "comparisonKind": "STREET_CHANGE",
+  "baselineRunId": "run-base",
+  "comparisonRunIds": [
+    "run-cand0"
+  ],
+  "comparable": true,
+  "findings": [
+    {
+      "metric": "meanTravelTimeSeconds",
+      "candidateRunId": "run-cand0",
+      "baseline": 100,
+      "candidate": 90,
+      "delta": -10,
+      "unit": "seconds",
+      "evidenceRunIds": [
+        "run-base",
+        "run-cand0"
+      ],
+      "outcome": "IMPROVED"
+    }
+  ],
+  "numericDeltasSource": "computed-tool",
+  "narrative": "Travel time improves on the main corridor.",
+  "limitations": [
+    "Demand is synthetic: OD volumes are assumptions, not observed traffic. Do not infer measured city effects."
+  ],
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "createdAt": "2026-01-02T03:04:05.000Z",
+  "numericDeltasRef": "cmp-001",
+  "goal": "reduce_travel_time",
+  "locale": "en-US",
+  "scenarioVersionIds": [
+    {
+      "runId": "run-base",
+      "scenarioVersionId": "v000001"
+    },
+    {
+      "runId": "run-cand0",
+      "scenarioVersionId": "v000002"
+    }
+  ],
+  "comparabilityNotes": [
+    "The runs share a network revision........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................"
+  ],
+  "caveats": [
+    "One seed only."
+  ],
+  "recommendation": "Run more seeds before relying on the meanTravelTimeSeconds change.",
+  "modelId": "model-1",
+  "promptVersion": "prompt-1",
+  "toolSetVersion": "tools-1"
+}

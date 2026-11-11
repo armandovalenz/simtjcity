@@ -25,6 +25,34 @@
             "pattern": "^[a-z0-9][a-z0-9-]{0,47}$",
             "type": "string"
           },
+          "expectedDirection": {
+            "additionalProperties": false,
+            "properties": {
+              "direction": {
+                "enum": [
+                  "DECREASE",
+                  "INCREASE",
+                  "UNCERTAIN"
+                ],
+                "type": "string"
+              },
+              "metric": {
+                "enum": [
+                  "meanTravelTimeSeconds",
+                  "meanWaitingTimeSeconds",
+                  "totalDelaySeconds",
+                  "throughputVehicles",
+                  "meanStopCount"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "metric",
+              "direction"
+            ],
+            "type": "object"
+          },
           "operations": {
             "items": {
               "discriminator": {
@@ -238,6 +266,17 @@
             "type": "string",
             "x-simtj-bound": "MAX_RATIONALE_LENGTH"
           },
+          "risks": {
+            "items": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string",
+              "x-simtj-bound": "MAX_RATIONALE_LENGTH"
+            },
+            "maxItems": 10,
+            "type": "array",
+            "x-simtj-bound": "MAX_RISKS"
+          },
           "validated": {
             "type": "boolean"
           }
@@ -271,6 +310,13 @@
         "reduce_total_delay",
         "increase_throughput",
         "reduce_stops"
+      ],
+      "type": "string"
+    },
+    "locale": {
+      "enum": [
+        "es-MX",
+        "en-US"
       ],
       "type": "string"
     },

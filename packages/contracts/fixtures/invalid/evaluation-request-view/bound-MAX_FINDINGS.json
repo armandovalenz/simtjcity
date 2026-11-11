@@ -1,0 +1,725 @@
+{
+  "requestId": "req-001",
+  "projectId": "prj-001",
+  "comparisonId": "cmp-001",
+  "goal": "reduce_travel_time",
+  "locale": "en-US",
+  "status": "SUCCEEDED",
+  "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+  "createdAt": "2026-01-02T03:04:05.000Z",
+  "startedAt": "2026-01-02T03:04:05.000Z",
+  "finishedAt": "2026-01-02T03:04:05.000Z",
+  "report": {
+    "schemaVersion": "1.0.1",
+    "reportId": "rep-001",
+    "projectId": "prj-001",
+    "comparisonId": "cmp-001",
+    "comparisonKind": "STREET_CHANGE",
+    "baselineRunId": "run-base",
+    "comparisonRunIds": [
+      "run-cand0"
+    ],
+    "comparable": true,
+    "findings": [
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-cand0",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g1",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g2",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g3",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g4",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g5",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g6",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g7",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g8",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g9",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g10",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g11",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g12",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g13",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g14",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g15",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g16",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g17",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g18",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g19",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g20",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g21",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g22",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g23",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g24",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g25",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g26",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g27",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g28",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g29",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g30",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g31",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g32",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g33",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g34",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g35",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g36",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g37",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g38",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g39",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g40",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g41",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g42",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g43",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g44",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g45",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g46",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g47",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g48",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g49",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      },
+      {
+        "metric": "meanTravelTimeSeconds",
+        "candidateRunId": "run-g50",
+        "baseline": 100,
+        "candidate": 90,
+        "delta": -10,
+        "unit": "seconds",
+        "evidenceRunIds": [
+          "run-base",
+          "run-cand0"
+        ],
+        "outcome": "IMPROVED"
+      }
+    ],
+    "numericDeltasSource": "computed-tool",
+    "narrative": "Travel time improves on the main corridor.",
+    "limitations": [
+      "Demand is synthetic: OD volumes are assumptions, not observed traffic. Do not infer measured city effects."
+    ],
+    "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+    "createdAt": "2026-01-02T03:04:05.000Z",
+    "numericDeltasRef": "cmp-001",
+    "goal": "reduce_travel_time",
+    "locale": "en-US",
+    "scenarioVersionIds": [
+      {
+        "runId": "run-base",
+        "scenarioVersionId": "v000001"
+      },
+      {
+        "runId": "run-cand0",
+        "scenarioVersionId": "v000002"
+      }
+    ],
+    "comparabilityNotes": [
+      "The runs share a network revision."
+    ],
+    "caveats": [
+      "One seed only."
+    ],
+    "recommendation": "Run more seeds before relying on the meanTravelTimeSeconds change.",
+    "modelId": "model-1",
+    "promptVersion": "prompt-1",
+    "toolSetVersion": "tools-1"
+  },
+  "usage": {
+    "attempts": 1,
+    "inputTokens": 1200,
+    "outputTokens": 340,
+    "agentLatencyMs": 5400
+  }
+}

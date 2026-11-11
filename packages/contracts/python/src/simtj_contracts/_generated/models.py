@@ -713,6 +713,35 @@ class CreateDemandBuildRequest(ContractModel):
     ]
 
 
+class CreateEvaluationRequest(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    baseline_run_id: Annotated[
+        str | MISSING,
+        Field(alias="baselineRunId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    comparison_id: Annotated[
+        str | MISSING,
+        Field(alias="comparisonId", pattern="^cmp-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    comparison_run_ids: Annotated[
+        list[ComparisonRunId] | MISSING,
+        Field(alias="comparisonRunIds", max_length=4, min_length=1),
+    ] = MISSING
+    goal: (
+        Literal[
+            "reduce_travel_time",
+            "reduce_waiting_time",
+            "reduce_total_delay",
+            "increase_throughput",
+            "reduce_stops",
+        ]
+        | MISSING
+    ) = MISSING
+    locale: Literal["es-MX", "en-US"]
+
+
 class CreateMembershipRequest(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -1836,7 +1865,14 @@ class EvaluationFinding(ContractModel):
         "throughputVehicles",
         "meanStopCount",
     ]
+    outcome: Literal["IMPROVED", "REGRESSED", "UNCHANGED"] | MISSING = MISSING
     unit: Literal["seconds", "vehicles", "stops"]
+
+
+type Caveat = Annotated[str, Field(max_length=1000, min_length=1)]
+
+
+type ComparabilityNote = Annotated[str, Field(max_length=1000, min_length=1)]
 
 
 class Finding(ContractModel):
@@ -1859,10 +1895,19 @@ class Finding(ContractModel):
         "throughputVehicles",
         "meanStopCount",
     ]
+    outcome: Literal["IMPROVED", "REGRESSED", "UNCHANGED"] | MISSING = MISSING
     unit: Literal["seconds", "vehicles", "stops"]
 
 
 type Limitation1 = Annotated[str, Field(max_length=500, min_length=1)]
+
+
+class ScenarioVersionId(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    run_id: Annotated[str, Field(alias="runId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_version_id: Annotated[str, Field(alias="scenarioVersionId", pattern="^v[0-9]{6}$")]
 
 
 class EvaluationReport(ContractModel):
@@ -1872,6 +1917,11 @@ class EvaluationReport(ContractModel):
     baseline_run_id: Annotated[
         str, Field(alias="baselineRunId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")
     ]
+    caveats: Annotated[list[Caveat] | MISSING, Field(max_length=10, min_length=1)] = MISSING
+    comparability_notes: Annotated[
+        list[ComparabilityNote] | MISSING,
+        Field(alias="comparabilityNotes", max_length=20),
+    ] = MISSING
     comparable: bool
     comparison_id: Annotated[
         str, Field(alias="comparisonId", pattern="^cmp-[a-z0-9][a-z0-9-]{0,47}$")
@@ -1896,15 +1946,45 @@ class EvaluationReport(ContractModel):
         ),
     ]
     findings: Annotated[list[Finding], Field(max_length=50)]
+    goal: (
+        Literal[
+            "reduce_travel_time",
+            "reduce_waiting_time",
+            "reduce_total_delay",
+            "increase_throughput",
+            "reduce_stops",
+        ]
+        | None
+        | MISSING
+    ) = MISSING
     limitations: Annotated[list[Limitation1], Field(max_length=10, min_length=1)]
+    locale: Literal["es-MX", "en-US"] | MISSING = MISSING
+    model_id: Annotated[str | MISSING, Field(alias="modelId", max_length=128, min_length=1)] = (
+        MISSING
+    )
     narrative: Annotated[str, Field(max_length=8000)]
+    numeric_deltas_ref: Annotated[
+        str | MISSING,
+        Field(alias="numericDeltasRef", pattern="^cmp-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
     numeric_deltas_source: Annotated[Literal["computed-tool"], Field(alias="numericDeltasSource")]
     project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    prompt_version: Annotated[
+        str | MISSING, Field(alias="promptVersion", max_length=128, min_length=1)
+    ] = MISSING
+    recommendation: Annotated[str | MISSING, Field(max_length=1000)] = MISSING
     report_id: Annotated[str, Field(alias="reportId", pattern="^rep-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_version_ids: Annotated[
+        list[ScenarioVersionId] | MISSING,
+        Field(alias="scenarioVersionIds", max_length=5, min_length=2),
+    ] = MISSING
     schema_version: Annotated[
         str,
         Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
     ]
+    tool_set_version: Annotated[
+        str | MISSING, Field(alias="toolSetVersion", max_length=128, min_length=1)
+    ] = MISSING
 
 
 class Item3(ContractModel):
@@ -1964,6 +2044,290 @@ class EvaluationReportSummary(ContractModel):
     locale: Literal["es-MX", "en-US"]
     report_id: Annotated[str, Field(alias="reportId", pattern="^rep-[a-z0-9][a-z0-9-]{0,47}$")]
     request_id: Annotated[str, Field(alias="requestId", pattern="^req-[a-z0-9][a-z0-9-]{0,47}$")]
+
+
+class EvaluationRequestAccepted(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    correlation_id: Annotated[
+        str,
+        Field(
+            alias="correlationId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    request_id: Annotated[str, Field(alias="requestId", pattern="^req-[a-z0-9][a-z0-9-]{0,47}$")]
+    status: Literal["QUEUED", "RUNNING", "SUCCEEDED", "INSUFFICIENT_DATA", "FAILED"]
+
+
+type ComparisonId = Annotated[str, Field(pattern="^cmp-[a-z0-9][a-z0-9-]{0,47}$")]
+
+
+class Failure2(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    code: Literal[
+        "VALIDATION_ERROR",
+        "UNSUPPORTED_SCHEMA_VERSION",
+        "PAYLOAD_TOO_LARGE",
+        "UNAUTHENTICATED",
+        "FORBIDDEN",
+        "NOT_FOUND",
+        "VERSION_CONFLICT",
+        "IDEMPOTENCY_CONFLICT",
+        "CONFLICTING_OPERATIONS",
+        "UNKNOWN_REFERENCE",
+        "NETWORK_REVISION_MISMATCH",
+        "PATCH_SET_MISMATCH",
+        "INCOMPARABLE_RUNS",
+        "RATE_LIMITED",
+        "SERVICE_UNAVAILABLE",
+        "INTERNAL_ERROR",
+        "LAST_ADMIN",
+        "USER_NOT_ALLOWLISTED",
+        "OD_UNKNOWN_ZONE",
+        "OD_BUS_NOT_ALLOWED",
+        "OD_SURROUNDING_SELF_PAIR",
+        "ZONE_HAS_NO_SOURCE",
+        "ZONE_HAS_NO_SINK",
+        "TRAFFIC_INPUT_NOT_GATEWAY",
+        "ZONE_SET_NOT_READY",
+        "ZONE_SET_NETWORK_MISMATCH",
+        "ZONE_SET_CHECKSUM_MISMATCH",
+        "NETWORK_NOT_READY",
+        "NETWORK_CHECKSUM_MISMATCH",
+        "NETWORK_PARSE_FAILED",
+        "DEMAND_UNROUTABLE_THRESHOLD",
+        "DEMAND_EMPTY",
+        "DEMAND_TRIP_CAP_EXCEEDED",
+        "DEMAND_BUILD_TIMEOUT",
+        "DEMAND_TOOL_FAILED",
+        "DEMAND_PERSIST_FAILED",
+        "ROLE_CONFLICT",
+        "EVENT_INVALID",
+        "PUBLISH_FAILED",
+        "EVENT_SEQUENCE_STALE",
+        "TOPIC_ID_INVALID",
+        "PROJECT_HAS_ACTIVE_RUNS",
+        "PROJECT_DELETION_FAILED",
+    ]
+    correlation_id: Annotated[
+        str,
+        Field(
+            alias="correlationId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    field_errors: Annotated[
+        list[FieldError] | MISSING, Field(alias="fieldErrors", max_length=50)
+    ] = MISSING
+    message: Annotated[str, Field(max_length=500)]
+    retryable: bool
+
+
+class InsufficientRun(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    metric: (
+        Literal[
+            "meanTravelTimeSeconds",
+            "meanWaitingTimeSeconds",
+            "totalDelaySeconds",
+            "throughputVehicles",
+            "meanStopCount",
+        ]
+        | MISSING
+    ) = MISSING
+    reason: Literal["RUN_NOT_SUCCEEDED", "MANIFEST_MISSING", "MANIFEST_INVALID", "METRIC_MISSING"]
+    run_id: Annotated[str, Field(alias="runId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")]
+    status: (
+        Literal[
+            "CREATED",
+            "VALIDATING",
+            "QUEUED",
+            "PREPARING",
+            "RUNNING",
+            "FINALIZING",
+            "SUCCEEDED",
+            "FAILED",
+            "CANCELLED",
+        ]
+        | MISSING
+    ) = MISSING
+
+
+class Finding1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    baseline: float
+    candidate: float
+    candidate_run_id: Annotated[
+        str, Field(alias="candidateRunId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    delta: float
+    evidence_run_ids: Annotated[
+        list[EvidenceRunId], Field(alias="evidenceRunIds", max_length=5, min_length=2)
+    ]
+    metric: Literal[
+        "meanTravelTimeSeconds",
+        "meanWaitingTimeSeconds",
+        "totalDelaySeconds",
+        "throughputVehicles",
+        "meanStopCount",
+    ]
+    outcome: Literal["IMPROVED", "REGRESSED", "UNCHANGED"] | MISSING = MISSING
+    unit: Literal["seconds", "vehicles", "stops"]
+
+
+class Report(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    baseline_run_id: Annotated[
+        str, Field(alias="baselineRunId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    caveats: Annotated[list[Caveat] | MISSING, Field(max_length=10, min_length=1)] = MISSING
+    comparability_notes: Annotated[
+        list[ComparabilityNote] | MISSING,
+        Field(alias="comparabilityNotes", max_length=20),
+    ] = MISSING
+    comparable: bool
+    comparison_id: Annotated[
+        str, Field(alias="comparisonId", pattern="^cmp-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    comparison_kind: Annotated[Literal["STREET_CHANGE", "DEMAND"], Field(alias="comparisonKind")]
+    comparison_run_ids: Annotated[
+        list[ComparisonRunId],
+        Field(alias="comparisonRunIds", max_length=4, min_length=1),
+    ]
+    correlation_id: Annotated[
+        str,
+        Field(
+            alias="correlationId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    findings: Annotated[list[Finding1], Field(max_length=50)]
+    goal: (
+        Literal[
+            "reduce_travel_time",
+            "reduce_waiting_time",
+            "reduce_total_delay",
+            "increase_throughput",
+            "reduce_stops",
+        ]
+        | None
+        | MISSING
+    ) = MISSING
+    limitations: Annotated[list[Limitation1], Field(max_length=10, min_length=1)]
+    locale: Literal["es-MX", "en-US"] | MISSING = MISSING
+    model_id: Annotated[str | MISSING, Field(alias="modelId", max_length=128, min_length=1)] = (
+        MISSING
+    )
+    narrative: Annotated[str, Field(max_length=8000)]
+    numeric_deltas_ref: Annotated[
+        str | MISSING,
+        Field(alias="numericDeltasRef", pattern="^cmp-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    numeric_deltas_source: Annotated[Literal["computed-tool"], Field(alias="numericDeltasSource")]
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    prompt_version: Annotated[
+        str | MISSING, Field(alias="promptVersion", max_length=128, min_length=1)
+    ] = MISSING
+    recommendation: Annotated[str | MISSING, Field(max_length=1000)] = MISSING
+    report_id: Annotated[str, Field(alias="reportId", pattern="^rep-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_version_ids: Annotated[
+        list[ScenarioVersionId] | MISSING,
+        Field(alias="scenarioVersionIds", max_length=5, min_length=2),
+    ] = MISSING
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    tool_set_version: Annotated[
+        str | MISSING, Field(alias="toolSetVersion", max_length=128, min_length=1)
+    ] = MISSING
+
+
+class Usage(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    agent_latency_ms: Annotated[int, Field(alias="agentLatencyMs", ge=0, le=3600000)]
+    attempts: Annotated[int, Field(ge=0, le=10)]
+    input_tokens: Annotated[int, Field(alias="inputTokens", ge=0, le=10000000)]
+    output_tokens: Annotated[int, Field(alias="outputTokens", ge=0, le=10000000)]
+
+
+class EvaluationRequestView(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    comparison_id: Annotated[ComparisonId | None, Field(alias="comparisonId")]
+    correlation_id: Annotated[
+        str,
+        Field(
+            alias="correlationId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    failure: Failure2 | MISSING = MISSING
+    finished_at: Annotated[
+        str | MISSING,
+        Field(
+            alias="finishedAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ] = MISSING
+    goal: (
+        Literal[
+            "reduce_travel_time",
+            "reduce_waiting_time",
+            "reduce_total_delay",
+            "increase_throughput",
+            "reduce_stops",
+        ]
+        | None
+    )
+    insufficient_runs: Annotated[
+        list[InsufficientRun] | MISSING,
+        Field(alias="insufficientRuns", max_length=25, min_length=1),
+    ] = MISSING
+    locale: Literal["es-MX", "en-US"]
+    message: Annotated[str | MISSING, Field(max_length=500, min_length=1)] = MISSING
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    report: Report | MISSING = MISSING
+    request_id: Annotated[str, Field(alias="requestId", pattern="^req-[a-z0-9][a-z0-9-]{0,47}$")]
+    started_at: Annotated[
+        str | MISSING,
+        Field(
+            alias="startedAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ] = MISSING
+    status: Literal["QUEUED", "RUNNING", "SUCCEEDED", "INSUFFICIENT_DATA", "FAILED"]
+    suggested_action: Annotated[Literal["RERUN"] | MISSING, Field(alias="suggestedAction")] = (
+        MISSING
+    )
+    usage: Usage | MISSING = MISSING
 
 
 type BboxWgs84Item = Annotated[float, Field(ge=-180.0, le=180.0)]
@@ -2531,6 +2895,20 @@ class PerClassCounts(ContractModel):
 type Assumption = Annotated[str, Field(max_length=500, min_length=1)]
 
 
+class ExpectedDirection(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    direction: Literal["DECREASE", "INCREASE", "UNCERTAIN"]
+    metric: Literal[
+        "meanTravelTimeSeconds",
+        "meanWaitingTimeSeconds",
+        "totalDelaySeconds",
+        "throughputVehicles",
+        "meanStopCount",
+    ]
+
+
 class Operations13(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -2614,12 +2992,18 @@ class Operations17(ContractModel):
     type: Literal["REMOVE_TRANSIT_ROUTE"]
 
 
+type Risk = Annotated[str, Field(max_length=2000, min_length=1)]
+
+
 class PlanningCandidate(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
     assumptions: Annotated[list[Assumption], Field(max_length=10)]
     candidate_id: Annotated[str, Field(alias="candidateId", pattern="^[a-z0-9][a-z0-9-]{0,47}$")]
+    expected_direction: Annotated[ExpectedDirection | MISSING, Field(alias="expectedDirection")] = (
+        MISSING
+    )
     operations: Annotated[
         list[
             Annotated[
@@ -2630,6 +3014,7 @@ class PlanningCandidate(ContractModel):
         Field(max_length=200),
     ]
     rationale: Annotated[str, Field(max_length=2000)]
+    risks: Annotated[list[Risk] | MISSING, Field(max_length=10)] = MISSING
     validated: bool
 
 
@@ -2722,6 +3107,9 @@ class Candidate2(ContractModel):
     )
     assumptions: Annotated[list[Assumption], Field(max_length=10)]
     candidate_id: Annotated[str, Field(alias="candidateId", pattern="^[a-z0-9][a-z0-9-]{0,47}$")]
+    expected_direction: Annotated[ExpectedDirection | MISSING, Field(alias="expectedDirection")] = (
+        MISSING
+    )
     operations: Annotated[
         list[
             Annotated[
@@ -2732,6 +3120,7 @@ class Candidate2(ContractModel):
         Field(max_length=200),
     ]
     rationale: Annotated[str, Field(max_length=2000)]
+    risks: Annotated[list[Risk] | MISSING, Field(max_length=10)] = MISSING
     validated: bool
 
 
@@ -2765,6 +3154,7 @@ class PlanningProposal(ContractModel):
         "increase_throughput",
         "reduce_stops",
     ]
+    locale: Literal["es-MX", "en-US"] | MISSING = MISSING
     project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
     proposal_id: Annotated[str, Field(alias="proposalId", pattern="^prop-[a-z0-9][a-z0-9-]{0,47}$")]
     requires_user_approval: Annotated[Literal[True], Field(alias="requiresUserApproval")]
@@ -2775,6 +3165,285 @@ class PlanningProposal(ContractModel):
     source_scenario_version_id: Annotated[
         str, Field(alias="sourceScenarioVersionId", pattern="^v[0-9]{6}$")
     ]
+
+
+class PlanningRequestAccepted(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    correlation_id: Annotated[
+        str,
+        Field(
+            alias="correlationId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    request_id: Annotated[str, Field(alias="requestId", pattern="^req-[a-z0-9][a-z0-9-]{0,47}$")]
+    status: Literal["QUEUED", "RUNNING", "SUCCEEDED", "FAILED"]
+
+
+class Failure3(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    code: Literal[
+        "VALIDATION_ERROR",
+        "UNSUPPORTED_SCHEMA_VERSION",
+        "PAYLOAD_TOO_LARGE",
+        "UNAUTHENTICATED",
+        "FORBIDDEN",
+        "NOT_FOUND",
+        "VERSION_CONFLICT",
+        "IDEMPOTENCY_CONFLICT",
+        "CONFLICTING_OPERATIONS",
+        "UNKNOWN_REFERENCE",
+        "NETWORK_REVISION_MISMATCH",
+        "PATCH_SET_MISMATCH",
+        "INCOMPARABLE_RUNS",
+        "RATE_LIMITED",
+        "SERVICE_UNAVAILABLE",
+        "INTERNAL_ERROR",
+        "LAST_ADMIN",
+        "USER_NOT_ALLOWLISTED",
+        "OD_UNKNOWN_ZONE",
+        "OD_BUS_NOT_ALLOWED",
+        "OD_SURROUNDING_SELF_PAIR",
+        "ZONE_HAS_NO_SOURCE",
+        "ZONE_HAS_NO_SINK",
+        "TRAFFIC_INPUT_NOT_GATEWAY",
+        "ZONE_SET_NOT_READY",
+        "ZONE_SET_NETWORK_MISMATCH",
+        "ZONE_SET_CHECKSUM_MISMATCH",
+        "NETWORK_NOT_READY",
+        "NETWORK_CHECKSUM_MISMATCH",
+        "NETWORK_PARSE_FAILED",
+        "DEMAND_UNROUTABLE_THRESHOLD",
+        "DEMAND_EMPTY",
+        "DEMAND_TRIP_CAP_EXCEEDED",
+        "DEMAND_BUILD_TIMEOUT",
+        "DEMAND_TOOL_FAILED",
+        "DEMAND_PERSIST_FAILED",
+        "ROLE_CONFLICT",
+        "EVENT_INVALID",
+        "PUBLISH_FAILED",
+        "EVENT_SEQUENCE_STALE",
+        "TOPIC_ID_INVALID",
+        "PROJECT_HAS_ACTIVE_RUNS",
+        "PROJECT_DELETION_FAILED",
+    ]
+    correlation_id: Annotated[
+        str,
+        Field(
+            alias="correlationId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    field_errors: Annotated[
+        list[FieldError] | MISSING, Field(alias="fieldErrors", max_length=50)
+    ] = MISSING
+    message: Annotated[str, Field(max_length=500)]
+    retryable: bool
+
+
+class Operations25(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    expected_edge_revision: Annotated[
+        str | MISSING,
+        Field(alias="expectedEdgeRevision", pattern="^sha256:[0-9a-f]{64}$"),
+    ] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["REVERSE_DIRECTION"]
+
+
+class Operations26(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    direction: Literal["ONE_WAY_FORWARD", "ONE_WAY_REVERSE", "TWO_WAY"]
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    expected_edge_revision: Annotated[
+        str | MISSING,
+        Field(alias="expectedEdgeRevision", pattern="^sha256:[0-9a-f]{64}$"),
+    ] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    type: Literal["SET_EDGE_DIRECTION"]
+
+
+class Operations27(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    duration_seconds: Annotated[int, Field(alias="durationSeconds", ge=1, le=300)]
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    phase_id: Annotated[
+        str,
+        Field(alias="phaseId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    type: Literal["SET_SIGNAL_PHASE"]
+
+
+class Operations28(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    headway_minutes: Annotated[int, Field(alias="headwayMinutes", ge=1, le=120)]
+    mode: Literal["BUS"]
+    name: Annotated[str | MISSING, Field(max_length=120, min_length=1)] = MISSING
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    route_id: Annotated[
+        str,
+        Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    stop_ids: Annotated[list[StopId], Field(alias="stopIds", max_length=100, min_length=2)]
+    type: Literal["UPSERT_TRANSIT_ROUTE"]
+
+
+class Operations29(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    op_id: Annotated[str, Field(alias="opId", pattern="^op-[a-z0-9][a-z0-9-]{0,47}$")]
+    route_id: Annotated[
+        str,
+        Field(alias="routeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    type: Literal["REMOVE_TRANSIT_ROUTE"]
+
+
+class Candidate3(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    assumptions: Annotated[list[Assumption], Field(max_length=10)]
+    candidate_id: Annotated[str, Field(alias="candidateId", pattern="^[a-z0-9][a-z0-9-]{0,47}$")]
+    expected_direction: Annotated[ExpectedDirection | MISSING, Field(alias="expectedDirection")] = (
+        MISSING
+    )
+    operations: Annotated[
+        list[
+            Annotated[
+                Operations25 | Operations26 | Operations27 | Operations28 | Operations29,
+                Field(discriminator="type"),
+            ]
+        ],
+        Field(max_length=200),
+    ]
+    rationale: Annotated[str, Field(max_length=2000)]
+    risks: Annotated[list[Risk] | MISSING, Field(max_length=10)] = MISSING
+    validated: bool
+
+
+class Proposal(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    base_network_revision_id: Annotated[
+        str,
+        Field(alias="baseNetworkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$"),
+    ]
+    candidates: Annotated[list[Candidate3], Field(max_length=5, min_length=1)]
+    correlation_id: Annotated[
+        str,
+        Field(
+            alias="correlationId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    goal: Literal[
+        "reduce_travel_time",
+        "reduce_waiting_time",
+        "reduce_total_delay",
+        "increase_throughput",
+        "reduce_stops",
+    ]
+    locale: Literal["es-MX", "en-US"] | MISSING = MISSING
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    proposal_id: Annotated[str, Field(alias="proposalId", pattern="^prop-[a-z0-9][a-z0-9-]{0,47}$")]
+    requires_user_approval: Annotated[Literal[True], Field(alias="requiresUserApproval")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    source_scenario_version_id: Annotated[
+        str, Field(alias="sourceScenarioVersionId", pattern="^v[0-9]{6}$")
+    ]
+
+
+class PlanningRequestView(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    correlation_id: Annotated[
+        str,
+        Field(
+            alias="correlationId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    failure: Failure3 | MISSING = MISSING
+    finished_at: Annotated[
+        str | MISSING,
+        Field(
+            alias="finishedAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ] = MISSING
+    goal: Literal[
+        "reduce_travel_time",
+        "reduce_waiting_time",
+        "reduce_total_delay",
+        "increase_throughput",
+        "reduce_stops",
+    ]
+    locale: Literal["es-MX", "en-US"]
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    proposal: Proposal | MISSING = MISSING
+    request_id: Annotated[str, Field(alias="requestId", pattern="^req-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_id: Annotated[str, Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$")]
+    source_scenario_version_id: Annotated[
+        str, Field(alias="sourceScenarioVersionId", pattern="^v[0-9]{6}$")
+    ]
+    started_at: Annotated[
+        str | MISSING,
+        Field(
+            alias="startedAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ] = MISSING
+    status: Literal["QUEUED", "RUNNING", "SUCCEEDED", "FAILED"]
+    usage: Usage | MISSING = MISSING
 
 
 class PresignedArtifact(ContractModel):
@@ -2819,7 +3488,7 @@ class Project(ContractModel):
     ]
 
 
-class Failure2(ContractModel):
+class Failure4(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -2889,7 +3558,7 @@ class ProjectDeletionRecord(ContractModel):
         int | MISSING, Field(alias="deletedObjectCount", ge=0, le=9007199254740991)
     ] = MISSING
     expires_at: Annotated[int | MISSING, Field(alias="expiresAt", ge=0, le=253404892799)] = MISSING
-    failure: Failure2 | MISSING = MISSING
+    failure: Failure4 | MISSING = MISSING
     finished_at: Annotated[
         str | MISSING,
         Field(
@@ -3203,7 +3872,7 @@ class ResultManifest(ContractModel):
     vehicle_counts: Annotated[VehicleCounts, Field(alias="vehicleCounts")]
 
 
-class Failure3(ContractModel):
+class Failure5(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -3318,7 +3987,7 @@ class Run(ContractModel):
     execution_arn: Annotated[
         str | MISSING, Field(alias="executionArn", max_length=2048, min_length=1)
     ] = MISSING
-    failure: Failure3 | MISSING = MISSING
+    failure: Failure5 | MISSING = MISSING
     idempotency_key: Annotated[
         str,
         Field(
@@ -3694,6 +4363,109 @@ class RunMetrics(ContractModel):
     ]
 
 
+class Item6(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    cancel_requested_at: Annotated[
+        str | MISSING,
+        Field(
+            alias="cancelRequestedAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ] = MISSING
+    correlation_id: Annotated[
+        str,
+        Field(
+            alias="correlationId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    created_by: Annotated[
+        str,
+        Field(
+            alias="createdBy",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    demand_revision_id: Annotated[
+        str, Field(alias="demandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    duration_seconds: Annotated[int, Field(alias="durationSeconds", ge=60, le=7200)]
+    ecs_task_arn: Annotated[
+        str | MISSING, Field(alias="ecsTaskArn", max_length=2048, min_length=1)
+    ] = MISSING
+    execution_arn: Annotated[
+        str | MISSING, Field(alias="executionArn", max_length=2048, min_length=1)
+    ] = MISSING
+    failure: Failure5 | MISSING = MISSING
+    idempotency_key: Annotated[
+        str,
+        Field(
+            alias="idempotencyKey",
+            max_length=128,
+            min_length=16,
+            pattern="^[A-Za-z0-9_-]{16,128}$",
+        ),
+    ]
+    measurements: Measurements | MISSING = MISSING
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    result_manifest_checksum: Annotated[
+        str | MISSING,
+        Field(alias="resultManifestChecksum", pattern="^sha256:[0-9a-f]{64}$"),
+    ] = MISSING
+    result_manifest_s3_key: Annotated[
+        str | MISSING, Field(alias="resultManifestS3Key", max_length=1024, min_length=1)
+    ] = MISSING
+    run_fingerprint: Annotated[
+        str | MISSING, Field(alias="runFingerprint", pattern="^sha256:[0-9a-f]{64}$")
+    ] = MISSING
+    run_id: Annotated[str, Field(alias="runId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_id: Annotated[str, Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_version_id: Annotated[str, Field(alias="scenarioVersionId", pattern="^v[0-9]{6}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    seed: Annotated[int, Field(ge=0, le=2147483647)]
+    status: Literal[
+        "CREATED",
+        "VALIDATING",
+        "QUEUED",
+        "PREPARING",
+        "RUNNING",
+        "FINALIZING",
+        "SUCCEEDED",
+        "FAILED",
+        "CANCELLED",
+    ]
+    updated_at: Annotated[
+        str,
+        Field(
+            alias="updatedAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+
+
+class RunPage(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    items: Annotated[list[Item6], Field(max_length=100)]
+    next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
+
+
 class ByVehicleClass3(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -3826,7 +4598,7 @@ class Run1(ContractModel):
     execution_arn: Annotated[
         str | MISSING, Field(alias="executionArn", max_length=2048, min_length=1)
     ] = MISSING
-    failure: Failure3 | MISSING = MISSING
+    failure: Failure5 | MISSING = MISSING
     idempotency_key: Annotated[
         str,
         Field(
@@ -4027,6 +4799,46 @@ class Scenario(ContractModel):
     ]
 
 
+class Item7(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    area_id: Annotated[str, Field(alias="areaId", pattern="^area-[a-z0-9][a-z0-9-]{0,47}$")]
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    created_by: Annotated[
+        str,
+        Field(
+            alias="createdBy",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    head_version_id: Annotated[str, Field(alias="headVersionId", pattern="^v[0-9]{6}$")]
+    name: Annotated[str, Field(max_length=120, min_length=1)]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_id: Annotated[str, Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+
+
+class ScenarioPage(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    items: Annotated[list[Item7], Field(max_length=100)]
+    next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
+
+
 class CreatedBy(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -4128,7 +4940,7 @@ class Reason(ContractModel):
     reason: Annotated[str, Field(max_length=100, min_length=1)]
 
 
-class Failure5(ContractModel):
+class Failure8(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4144,7 +4956,7 @@ class StudyArea(ContractModel):
     bbox_wgs84: Annotated[tuple[float, float, float, float], Field(alias="bboxWgs84")]
     boundary: Boundary1
     boundary_s3_key: Annotated[str, Field(alias="boundaryS3Key", max_length=1024, min_length=1)]
-    failure: Failure5 | MISSING = MISSING
+    failure: Failure8 | MISSING = MISSING
     name: Annotated[str, Field(max_length=120, min_length=1)]
     network_revision_id: Annotated[
         str | MISSING,

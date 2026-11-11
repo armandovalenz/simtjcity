@@ -1,0 +1,9 @@
+{
+  "baselineRunId": "run-001",
+  "comparisonRunIds": [
+    "run-002",
+    "run-003"
+  ],
+  "locale": "es-MX",
+  "goal": "reduce_waiting_time"
+}

@@ -1,0 +1,23 @@
+{
+  "items": [
+    {
+      "schemaVersion": "1.0.0",
+      "runId": "run-001",
+      "projectId": "prj-demo",
+      "scenarioId": "scn-001",
+      "scenarioVersionId": "v000002",
+      "networkRevisionId": "net-osm001",
+      "demandRevisionId": "demand-001",
+      "seed": 42,
+      "durationSeconds": 900,
+      "status": "RUNNING",
+      "idempotencyKey": "idem-0123456789abcdef",
+      "correlationId": "11111111-2222-3333-4444-555555555555",
+      "createdBy": "11111111-2222-3333-4444-555555555555",
+      "createdAt": "2026-10-30T20:00:00Z",
+      "updatedAt": "2026-10-30T20:04:00Z",
+      "executionArn": "arn:aws:states:us-west-2:111122223333:execution:simtj:run-001"
+    }
+  ],
+  "nextCursor": null
+}

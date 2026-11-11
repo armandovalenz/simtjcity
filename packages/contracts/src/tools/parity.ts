@@ -74,6 +74,16 @@ import {
 import { PROJECT_DELETION_RECORD_RETENTION_SECONDS } from '../constants/bounds.js';
 import { ERROR_CODES, ERROR_CODE_TABLE } from '../errors/codes.js';
 import { PROJECT_DELETION_STATUSES } from '../project/project-deletion.js';
+import {
+  createEvaluationRequestArbitrary,
+  evaluationReportWithExtrasArbitrary,
+  evaluationRequestAcceptedArbitrary,
+  evaluationRequestViewArbitrary,
+  planningRequestAcceptedArbitrary,
+  planningRequestViewArbitrary,
+  runPageArbitrary,
+  scenarioPageArbitrary,
+} from '../testing/ai-arbitraries.js';
 import { parseContract, type ContractName } from '../validate.js';
 import { CONTRACT_FIXTURES_DIR } from '../fixtures-path.js';
 import { RECIPE_SUFFIX, recipeDocument } from './growth-rules.js';
@@ -104,7 +114,6 @@ import {
   perClassCountsArbitrary,
   demandRevisionManifestArbitrary,
   demandSwitchRequestArbitrary,
-  evaluationReportArbitrary,
   evaluationReportListArbitrary,
   networkIdIndexArbitrary,
   networkRevisionManifestArbitrary,
@@ -804,7 +813,7 @@ const CORPUS_ARBITRARIES: Readonly<Partial<Record<ContractName, fc.Arbitrary<unk
   ComparisonResult: comparisonResultArbitrary,
   PlanningProposal: planningProposalArbitrary,
   CreatePlanningRequest: createPlanningRequestArbitrary,
-  EvaluationReport: evaluationReportArbitrary,
+  EvaluationReport: evaluationReportWithExtrasArbitrary,
   EvaluationReportList: evaluationReportListArbitrary,
   // DC-25 (geospatial-persistence). Appended last: the corpus seed is
   // `SEEDS.corpus + index`, so appending leaves every earlier corpus unchanged.
@@ -837,6 +846,14 @@ const CORPUS_ARBITRARIES: Readonly<Partial<Record<ContractName, fc.Arbitrary<unk
   ComparisonListResponse: comparisonListResponseArbitrary,
   EdgeMetricItem: edgeMetricItemArbitrary,
   EdgeMetrics: edgeMetricsArbitrary,
+  // scenario-comparison G-08 and the AI request contracts (DC-33), appended last.
+  RunPage: runPageArbitrary,
+  ScenarioPage: scenarioPageArbitrary,
+  CreateEvaluationRequest: createEvaluationRequestArbitrary,
+  EvaluationRequestAccepted: evaluationRequestAcceptedArbitrary,
+  EvaluationRequestView: evaluationRequestViewArbitrary,
+  PlanningRequestAccepted: planningRequestAcceptedArbitrary,
+  PlanningRequestView: planningRequestViewArbitrary,
 };
 
 /** The registered Contract names that have a corpus arbitrary, in registration order. */

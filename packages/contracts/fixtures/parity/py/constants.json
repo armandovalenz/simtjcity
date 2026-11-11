@@ -309,6 +309,21 @@
       "retryable": false
     }
   },
+  "EVALUATION_REQUEST_STATUSES": [
+    "QUEUED",
+    "RUNNING",
+    "SUCCEEDED",
+    "INSUFFICIENT_DATA",
+    "FAILED"
+  ],
+  "EVALUATION_SUGGESTED_ACTIONS": [
+    "RERUN"
+  ],
+  "EXPECTED_DIRECTIONS": [
+    "DECREASE",
+    "INCREASE",
+    "UNCERTAIN"
+  ],
   "FAILURE_CATEGORIES": [
     "VALIDATION_FAILED",
     "INPUT_MISSING",
@@ -493,6 +508,13 @@
     "DUPLICATE",
     "INVARIANT_VIOLATED"
   ],
+  "GOAL_METRIC": {
+    "increase_throughput": "throughputVehicles",
+    "reduce_stops": "meanStopCount",
+    "reduce_total_delay": "totalDelaySeconds",
+    "reduce_travel_time": "meanTravelTimeSeconds",
+    "reduce_waiting_time": "meanWaitingTimeSeconds"
+  },
   "ID_PATTERNS": {
     "area": "^area-[a-z0-9][a-z0-9-]{0,47}$",
     "cmp": "^cmp-[a-z0-9][a-z0-9-]{0,47}$",
@@ -509,15 +531,26 @@
     "scn": "^scn-[a-z0-9][a-z0-9-]{0,47}$",
     "zones": "^zones-[a-z0-9][a-z0-9-]{0,47}$"
   },
+  "INSUFFICIENT_RUN_REASONS": [
+    "RUN_NOT_SUCCEEDED",
+    "MANIFEST_MISSING",
+    "MANIFEST_INVALID",
+    "METRIC_MISSING"
+  ],
   "LIMITATION_CODES": [
     "SINGLE_SEED"
   ],
+  "MAX_AGENT_LATENCY_MS": 3600000,
+  "MAX_AI_ATTEMPTS": 10,
+  "MAX_AI_TOKENS": 10000000,
+  "MAX_AI_VERSION_STRING_LENGTH": 128,
   "MAX_ARN_LENGTH": 2048,
   "MAX_ARTIFACTS": 32,
   "MAX_ARTIFACT_BYTES": 5497558138880,
   "MAX_ASSUMPTIONS": 10,
   "MAX_BUFFER_METERS": 5000,
   "MAX_CANDIDATES_PER_PROPOSAL": 5,
+  "MAX_CAVEATS": 10,
   "MAX_CODE_LENGTH": 64,
   "MAX_COMPARISON_LIMITATIONS": 1,
   "MAX_COMPARISON_LIST_PAGE": 50,
@@ -554,6 +587,7 @@
   "MAX_INDEX_SIGNALS": 5000,
   "MAX_INDEX_TRANSIT_ROUTES": 1000,
   "MAX_INDEX_TRANSIT_STOPS": 5000,
+  "MAX_INSUFFICIENT_RUNS": 25,
   "MAX_JSON_POINTER_LENGTH": 512,
   "MAX_LATITUDE": 90,
   "MAX_LIMITATIONS": 10,
@@ -583,8 +617,10 @@
   "MAX_PROJECTION_LENGTH": 256,
   "MAX_RATIONALE_LENGTH": 2000,
   "MAX_REASON_IDS": 16,
+  "MAX_REPORT_TEXT_LENGTH": 1000,
   "MAX_REQUEST_BODY_BYTES": 2097152,
   "MAX_RESULT_URLS": 10001,
+  "MAX_RISKS": 10,
   "MAX_RUNNER_EXIT_CODE": 6,
   "MAX_RUN_DURATION_SECONDS": 7200,
   "MAX_RUN_RUNTIME_SECONDS": 86400,
@@ -782,6 +818,12 @@
   "PLANNING_LOCALES": [
     "es-MX",
     "en-US"
+  ],
+  "PLANNING_REQUEST_STATUSES": [
+    "QUEUED",
+    "RUNNING",
+    "SUCCEEDED",
+    "FAILED"
   ],
   "PRECOMPUTED": "PRECOMPUTED",
   "PROJECT_DELETION_PK_PREFIX": "PROJECTDELETION#",

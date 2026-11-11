@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/proposal/candidates/0/operations/2/name"
+  ],
+  "fieldCodes": {
+    "/proposal/candidates/0/operations/2/name": "TOO_LONG"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

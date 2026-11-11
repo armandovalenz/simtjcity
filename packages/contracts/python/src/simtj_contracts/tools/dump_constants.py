@@ -96,6 +96,12 @@ _CONSTANT_NAMES: Final[tuple[str, ...]] = (
     # Planning.
     "PLANNING_GOALS",
     "PLANNING_LOCALES",
+    "GOAL_METRIC",
+    "EVALUATION_REQUEST_STATUSES",
+    "PLANNING_REQUEST_STATUSES",
+    "INSUFFICIENT_RUN_REASONS",
+    "EVALUATION_SUGGESTED_ACTIONS",
+    "EXPECTED_DIRECTIONS",
     # Project deletion status set (the key prefixes and separators are dumped below from the
     # package exports, because they live in ``keys.py`` / ``operation_target.py``, not in the
     # generated constants module).

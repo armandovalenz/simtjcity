@@ -6,3 +6,4 @@ export { CONTRACT_FIXTURES_DIR } from '../fixtures-path.js';
 export { DEMAND_DRAFT_FIXTURES_DIR } from '../demand/fixtures-path.js';
 export * from './arbitraries.js';
 export * from './run-arbitraries.js';
+export * from './ai-arbitraries.js';

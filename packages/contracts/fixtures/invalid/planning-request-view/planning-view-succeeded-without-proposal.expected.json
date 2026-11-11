@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/proposal"
+  ],
+  "fieldCodes": {
+    "/proposal": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "1.6"
+  ],
+  "refinements": []
+}

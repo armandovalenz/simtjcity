@@ -1,0 +1,31 @@
+{
+  "requestId": "req-001",
+  "projectId": "prj-demo",
+  "comparisonId": "cmp-001",
+  "goal": "reduce_travel_time",
+  "locale": "en-US",
+  "status": "FAILED",
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "createdAt": "2026-10-30T20:00:00Z",
+  "startedAt": "2026-10-30T20:00:00Z",
+  "finishedAt": "2026-10-30T20:00:00Z",
+  "failure": {
+    "code": "INTERNAL_ERROR",
+    "message": "The evaluation could not be completed.",
+    "correlationId": "11111111-2222-3333-4444-555555555555",
+    "retryable": false,
+    "fieldErrors": [
+      {
+        "path": "/goal",
+        "code": "INVALID_ENUM",
+        "message": "The goal is not supported."
+      }
+    ]
+  },
+  "usage": {
+    "attempts": 2,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "agentLatencyMs": 120000
+  }
+}

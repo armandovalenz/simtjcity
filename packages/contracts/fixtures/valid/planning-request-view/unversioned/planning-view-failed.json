@@ -1,0 +1,26 @@
+{
+  "requestId": "req-010",
+  "projectId": "prj-demo",
+  "scenarioId": "scn-001",
+  "sourceScenarioVersionId": "v000001",
+  "goal": "reduce_waiting_time",
+  "locale": "en-US",
+  "status": "FAILED",
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "createdAt": "2026-10-30T20:00:00Z",
+  "startedAt": "2026-10-30T20:00:00Z",
+  "finishedAt": "2026-10-30T20:00:00Z",
+  "failure": {
+    "code": "INTERNAL_ERROR",
+    "message": "The evaluation could not be completed.",
+    "correlationId": "11111111-2222-3333-4444-555555555555",
+    "retryable": false,
+    "fieldErrors": [
+      {
+        "path": "/goal",
+        "code": "INVALID_ENUM",
+        "message": "The goal is not supported."
+      }
+    ]
+  }
+}

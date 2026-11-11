@@ -1388,8 +1388,21 @@ def check_evaluation_report(
     comparison_run_ids: Sequence[str],
     findings: Sequence[tuple[str, str, float, float, float, str, Sequence[str]]],
     limitations: Sequence[str],
+    *,
+    finding_outcomes: Sequence[str | None] | None = None,
+    comparison_id: str | None = None,
+    numeric_deltas_ref: str | None = None,
+    scenario_version_run_ids: Sequence[str] | None = None,
 ) -> list[RefinementIssue]:
     """RF-06 (findings) and RF-13 for ``EvaluationReport`` (13.2-13.4, 15.2-15.4).
+
+    DC-33 adds four optional couplings, passed by keyword: ``finding_outcomes`` (one entry
+    per finding, ``None`` when absent) must follow the delta sign (``/findings/{k}/outcome``);
+    ``numeric_deltas_ref`` must equal ``comparison_id`` (``/numericDeltasRef``);
+    ``scenario_version_run_ids`` (``None`` when the field is absent) must hold each run of
+    the baseline and the comparison runs exactly once (``DUPLICATE`` or
+    ``INVARIANT_VIOLATED`` at ``/scenarioVersionIds/{k}/runId``, ``INVARIANT_VIOLATED`` at
+    ``/scenarioVersionIds`` when a run is missing).
 
     The Python twin of the TS ``EvaluationReportSchema`` ``.superRefine``, in
     refinement-register order. ``findings`` holds one tuple per finding,
@@ -1433,6 +1446,45 @@ def check_evaluation_report(
                 RefinementIssue(path=("findings", index, "unit"), field_code="INVARIANT_VIOLATED")
             )
 
+        # DC-33: a present outcome follows the exact sign of the delta.
+        outcome = None if finding_outcomes is None else finding_outcomes[index]
+        better = BETTER_DIRECTION.get(metric)
+        if (
+            outcome is not None
+            and better is not None
+            and outcome != _expected_outcome(delta_value, better)
+        ):
+            issues.append(
+                RefinementIssue(
+                    path=("findings", index, "outcome"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+    # --- DC-33 couplings ---------------------------------------------------
+    if numeric_deltas_ref is not None and numeric_deltas_ref != comparison_id:
+        issues.append(RefinementIssue(path=("numericDeltasRef",), field_code="INVARIANT_VIOLATED"))
+    if scenario_version_run_ids is not None:
+        expected_runs = {baseline_run_id, *comparison_run_ids}
+        seen_runs: set[str] = set()
+        for index, run_id in enumerate(scenario_version_run_ids):
+            if run_id in seen_runs:
+                issues.append(
+                    RefinementIssue(
+                        path=("scenarioVersionIds", index, "runId"), field_code="DUPLICATE"
+                    )
+                )
+            else:
+                seen_runs.add(run_id)
+                if run_id not in expected_runs:
+                    issues.append(
+                        RefinementIssue(
+                            path=("scenarioVersionIds", index, "runId"),
+                            field_code="INVARIANT_VIOLATED",
+                        )
+                    )
+        if not expected_runs <= seen_runs:
+            issues.append(
+                RefinementIssue(path=("scenarioVersionIds",), field_code="INVARIANT_VIOLATED")
+            )
     # --- RF-13 (15.2-15.4) -------------------------------------------------
     if not comparable and len(findings) > 0:
         issues.append(RefinementIssue(path=("findings",), field_code="INVARIANT_VIOLATED"))
@@ -1494,6 +1546,69 @@ def check_evaluation_report_list(request_ids: Sequence[str]) -> list[RefinementI
             )
         else:
             seen.add(request_id)
+    return issues
+
+
+# --- AI request contracts (DC-33) ------------------------------------------
+
+
+def check_create_evaluation_request(
+    has_comparison_id: bool, has_baseline_run_id: bool, has_comparison_run_ids: bool
+) -> list[RefinementIssue]:
+    """``CreateEvaluationRequest``: exactly one of ``comparisonId`` or the complete pair.
+
+    The Python twin of the TS ``CreateEvaluationRequestSchema`` ``.superRefine``. Both forms,
+    or neither, is one ``INVARIANT_VIOLATED`` at ``/comparisonId``; half of the pair is one at
+    the missing half (``/comparisonRunIds`` or ``/baselineRunId``).
+    """
+    if has_comparison_id and (has_baseline_run_id or has_comparison_run_ids):
+        return [RefinementIssue(path=("comparisonId",), field_code="INVARIANT_VIOLATED")]
+    if not has_comparison_id and not has_baseline_run_id and not has_comparison_run_ids:
+        return [RefinementIssue(path=("comparisonId",), field_code="INVARIANT_VIOLATED")]
+    if not has_comparison_id and has_baseline_run_id != has_comparison_run_ids:
+        missing = "comparisonRunIds" if has_baseline_run_id else "baselineRunId"
+        return [RefinementIssue(path=(missing,), field_code="INVARIANT_VIOLATED")]
+    return []
+
+
+def check_evaluation_request_view(
+    status: str,
+    has_report: bool,
+    has_failure: bool,
+    has_insufficient_runs: bool,
+    has_message: bool,
+    has_suggested_action: bool,
+) -> list[RefinementIssue]:
+    """Status couplings of ``EvaluationRequestView`` (DC-33), in field order.
+
+    ``report`` is present exactly when ``status`` is ``SUCCEEDED``, ``failure`` exactly when
+    ``FAILED``, and ``insufficientRuns``, ``message`` and ``suggestedAction`` exactly when
+    ``INSUFFICIENT_DATA``. Each violation is one ``INVARIANT_VIOLATED`` at that field.
+    """
+    issues: list[RefinementIssue] = []
+    insufficient = status == "INSUFFICIENT_DATA"
+    for field, present, expected in (
+        ("report", has_report, status == "SUCCEEDED"),
+        ("failure", has_failure, status == "FAILED"),
+        ("insufficientRuns", has_insufficient_runs, insufficient),
+        ("message", has_message, insufficient),
+        ("suggestedAction", has_suggested_action, insufficient),
+    ):
+        if present != expected:
+            issues.append(RefinementIssue(path=(field,), field_code="INVARIANT_VIOLATED"))
+    return issues
+
+
+def check_planning_request_view(
+    status: str, has_proposal: bool, has_failure: bool
+) -> list[RefinementIssue]:
+    """Status couplings of ``PlanningRequestView`` (DC-33): ``proposal`` exactly when
+    ``SUCCEEDED`` and ``failure`` exactly when ``FAILED``."""
+    issues: list[RefinementIssue] = []
+    if has_proposal != (status == "SUCCEEDED"):
+        issues.append(RefinementIssue(path=("proposal",), field_code="INVARIANT_VIOLATED"))
+    if has_failure != (status == "FAILED"):
+        issues.append(RefinementIssue(path=("failure",), field_code="INVARIANT_VIOLATED"))
     return issues
 
 

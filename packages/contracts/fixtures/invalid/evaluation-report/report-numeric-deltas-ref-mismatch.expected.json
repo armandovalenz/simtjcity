@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/numericDeltasRef"
+  ],
+  "fieldCodes": {
+    "/numericDeltasRef": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "15.2"
+  ],
+  "refinements": []
+}

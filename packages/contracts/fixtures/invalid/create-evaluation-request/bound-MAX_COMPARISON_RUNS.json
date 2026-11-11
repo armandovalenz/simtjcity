@@ -1,0 +1,12 @@
+{
+  "baselineRunId": "run-base",
+  "comparisonRunIds": [
+    "run-cand0",
+    "run-cand0",
+    "run-cand0",
+    "run-cand0",
+    "run-cand0"
+  ],
+  "locale": "en-US",
+  "goal": "reduce_travel_time"
+}

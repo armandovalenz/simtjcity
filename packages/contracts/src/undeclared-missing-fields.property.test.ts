@@ -66,7 +66,6 @@ import {
   demandSwitchRequestArbitrary,
   demandTotalsEntryArbitrary,
   evaluationFindingArbitrary,
-  evaluationReportArbitrary,
   evaluationReportListArbitrary,
   evaluationReportSummaryArbitrary,
   networkIdIndexArbitrary,
@@ -125,6 +124,16 @@ import {
   unroutableTripsArbitrary,
 } from './testing/run-arbitraries.js';
 
+import {
+  createEvaluationRequestArbitrary,
+  evaluationReportWithExtrasArbitrary,
+  evaluationRequestAcceptedArbitrary,
+  evaluationRequestViewArbitrary,
+  planningRequestAcceptedArbitrary,
+  planningRequestViewArbitrary,
+  runPageArbitrary,
+  scenarioPageArbitrary,
+} from './testing/ai-arbitraries.js';
 /** A record shape the walker reads from. */
 type Doc = Record<string, unknown>;
 
@@ -203,7 +212,7 @@ const CONTRACT_ARBITRARIES = {
   PlanningProposal: planningProposalArbitrary,
   PlanningCandidate: planningCandidateArbitraryStandalone,
   CreatePlanningRequest: createPlanningRequestArbitrary,
-  EvaluationReport: evaluationReportArbitrary,
+  EvaluationReport: evaluationReportWithExtrasArbitrary,
   EvaluationFinding: evaluationFindingArbitrary,
   EvaluationReportSummary: evaluationReportSummaryArbitrary,
   EvaluationReportList: evaluationReportListArbitrary,
@@ -235,6 +244,14 @@ const CONTRACT_ARBITRARIES = {
   ComparisonListResponse: comparisonListResponseArbitrary,
   EdgeMetricItem: edgeMetricItemArbitrary,
   EdgeMetrics: edgeMetricsArbitrary,
+  // scenario-comparison G-08 and the AI request contracts (DC-33), appended last.
+  RunPage: runPageArbitrary,
+  ScenarioPage: scenarioPageArbitrary,
+  CreateEvaluationRequest: createEvaluationRequestArbitrary,
+  EvaluationRequestAccepted: evaluationRequestAcceptedArbitrary,
+  EvaluationRequestView: evaluationRequestViewArbitrary,
+  PlanningRequestAccepted: planningRequestAcceptedArbitrary,
+  PlanningRequestView: planningRequestViewArbitrary,
 } as const satisfies Record<ContractName, fc.Arbitrary<unknown>>;
 
 /** Escapes one reference token, matching the adapter: `~`→`~0`, then `/`→`~1`. */

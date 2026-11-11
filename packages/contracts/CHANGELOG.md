@@ -189,3 +189,22 @@ MINOR or MAJOR change to a published version.
   manifests still parse; no version bump while 1.0.0 is unreleased.
 - **RunResultsView** — shape unchanged; `urls` may list the edge metrics file, so
   `MAX_RESULT_URLS` is now 10,001.
+### AI request contracts, report additions and page contracts (scenario-comparison CR-13, G-08; ai-evaluation-agent X-02; ai-planning-agent; DC-33)
+- **RunPage**, **ScenarioPage** (views) — `{ items, nextCursor }` for the runs-by-scenario
+  and scenarios lists. The page field is `nextCursor` (G-09), like every list route.
+- **CreateEvaluationRequest** (request), **EvaluationRequestAccepted**,
+  **EvaluationRequestView** (views) — the evaluation request routes, with status couplings
+  and `insufficientRuns`/`usage`. **PlanningRequestAccepted**, **PlanningRequestView**
+  (views) — the planning request routes.
+- **EvaluationReport** — optional `numericDeltasRef`, `goal`, `locale`, `scenarioVersionIds`,
+  `comparabilityNotes`, `caveats`, `recommendation`, `modelId`, `promptVersion`,
+  `toolSetVersion`; **EvaluationFinding** — optional `outcome`. `checkReportAgainstComparison`
+  compares a present `outcome`. Earlier reports still parse; no version bump while 1.0.0 is
+  unreleased.
+- **PlanningProposal** — optional `locale`; **PlanningCandidate** — optional `risks` and
+  `expectedDirection`.
+- Constants `MAX_REPORT_TEXT_LENGTH`, `MAX_CAVEATS`, `MAX_AI_VERSION_STRING_LENGTH`,
+  `MAX_INSUFFICIENT_RUNS`, `MAX_AI_ATTEMPTS`, `MAX_AI_TOKENS`, `MAX_AGENT_LATENCY_MS`,
+  `MAX_RISKS`, `GOAL_METRIC`, `EVALUATION_REQUEST_STATUSES`, `PLANNING_REQUEST_STATUSES`,
+  `INSUFFICIENT_RUN_REASONS`, `EVALUATION_SUGGESTED_ACTIONS`, `EXPECTED_DIRECTIONS`.
+  Arbitraries for the new contracts in `@simtj/contracts/testing`.

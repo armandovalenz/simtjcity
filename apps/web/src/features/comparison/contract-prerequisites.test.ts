@@ -1,9 +1,5 @@
 // Contract prerequisite test (task 12.1). Every name the comparison Feature_Module needs from
 // `@simtj/contracts` or the shell must exist; a missing one fails naming its gap ID.
-//
-// Items that are known to be missing today are listed in KNOWN_BLOCKERS with the request that
-// closes them. The test asserts that exactly those are still missing, so it fails the day one
-// lands, and the author then removes the row and builds what the row blocks.
 import * as contracts from '@simtj/contracts';
 import { describe, expect, it } from 'vitest';
 import * as shared from '../../shared';
@@ -73,14 +69,13 @@ const NEEDS: readonly Need[] = [
   })),
 ];
 
-/** Missing today, and what each one blocks. See the PR description for the open requests. */
-const KNOWN_BLOCKERS: Readonly<Record<string, string>> = {
-  EvaluationRequestView:
-    'CR-13 / ai-evaluation X-02: blocks report-panel (tasks 12.3, 14.x, 15.7, 15.8 slot, 16.4 and 16.6 panel parts)',
-  EvaluationRequestAccepted: 'CR-13 / X-02: blocks report-panel/endpoints.ts',
-  CreateEvaluationRequest: 'CR-13 / X-02: blocks report-panel/request-body.ts',
-  RunPage: 'G-08: blocks the production RunSource (api/run-source.ts) and runs.listByScenario',
-  ScenarioPage: 'G-08: blocks the production RunSource and scenarios.list',
+/** Wave-5 contract names that must be registered in CONTRACTS, with the gap that requested each. */
+const REGISTERED_CONTRACTS: Readonly<Record<string, string>> = {
+  EvaluationRequestView: 'CR-13 / ai-evaluation X-02',
+  EvaluationRequestAccepted: 'CR-13 / X-02',
+  CreateEvaluationRequest: 'CR-13 / X-02',
+  RunPage: 'G-08',
+  ScenarioPage: 'G-08',
 };
 
 describe('Feature: scenario-comparison', () => {
@@ -100,11 +95,12 @@ describe('Feature: scenario-comparison', () => {
       expect(Object.keys(catalog['comparison'] ?? {}).length).toBeGreaterThan(50);
     });
 
-    it('still lacks exactly the contract names listed as blockers', () => {
+    it('registers the wave-5 contract names, reporting the gap ID of a missing one', () => {
       const registered = new Set(Object.keys(contracts.CONTRACTS));
-      const present = Object.keys(KNOWN_BLOCKERS).filter((name) => registered.has(name));
-      // A name appearing here means the blocker is closed: delete its row and build what it blocked.
-      expect(present).toEqual([]);
+      const missing = Object.entries(REGISTERED_CONTRACTS)
+        .filter(([name]) => !registered.has(name))
+        .map(([name, gap]) => `${gap}: ${name}`);
+      expect(missing).toEqual([]);
     });
   });
 });

@@ -15,6 +15,8 @@
 //   itself, as in `PatchSet`.
 
 import { z } from 'zod';
+import { EXPECTED_DIRECTIONS } from '../constants/ai-requests.js';
+import { D02_METRICS } from '../constants/metrics.js';
 import { PLANNING_GOALS } from '../constants/planning.js';
 import { PLANNING_LOCALES } from '../constants/planning.js';
 import { boundedArray, boundedString } from '../primitives/bounded.js';
@@ -40,6 +42,16 @@ export const PlanningLocaleSchema = z.enum(PLANNING_LOCALES);
 // ---------------------------------------------------------------------------
 
 /**
+ * The direction a candidate expects its goal metric to move (DC-33). A direction
+ * only, never a number: an unsimulated proposal has no measured effect to state.
+ */
+export const ExpectedDirectionSchema = z.strictObject({
+  metric: z.enum(D02_METRICS),
+  direction: z.enum(EXPECTED_DIRECTIONS),
+});
+export type ExpectedDirection = z.infer<typeof ExpectedDirectionSchema>;
+
+/**
  * One proposal candidate (14.4): a `candidateId` scoped to the proposal, the
  * `operations` of the `PatchSet` union (0 to MAX_OPERATIONS_PER_PATCH_SET), a
  * `rationale` of at most MAX_RATIONALE_LENGTH characters, up to MAX_ASSUMPTIONS
@@ -53,6 +65,10 @@ export const PlanningCandidateSchema = z.strictObject({
   rationale: boundedString('MAX_RATIONALE_LENGTH'),
   assumptions: boundedArray(boundedString('MAX_TEXT_ITEM_LENGTH', { min: 1 }), 'MAX_ASSUMPTIONS'),
   validated: z.boolean(),
+  // DC-33, optional so a proposal written before the change still parses.
+  /** What could go wrong, up to MAX_RISKS entries of at most MAX_RATIONALE_LENGTH characters. */
+  risks: boundedArray(boundedString('MAX_RATIONALE_LENGTH', { min: 1 }), 'MAX_RISKS').optional(),
+  expectedDirection: ExpectedDirectionSchema.optional(),
 });
 
 export type PlanningCandidate = z.infer<typeof PlanningCandidateSchema>;
@@ -70,6 +86,8 @@ const PlanningProposalBaseSchema = z.strictObject({
   goal: PlanningGoalSchema,
   candidates: boundedArray(PlanningCandidateSchema, 'MAX_CANDIDATES_PER_PROPOSAL', 1),
   requiresUserApproval: z.literal(true),
+  /** DC-33: the language of the rationale, assumptions and risks. */
+  locale: PlanningLocaleSchema.optional(),
   correlationId: UuidSchema,
   createdAt: UtcTimestampSchema,
 });

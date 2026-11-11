@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/failure"
+  ],
+  "fieldCodes": {
+    "/failure": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "9.5"
+  ],
+  "refinements": []
+}

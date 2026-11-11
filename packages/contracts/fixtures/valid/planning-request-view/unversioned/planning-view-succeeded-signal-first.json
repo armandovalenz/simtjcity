@@ -1,0 +1,68 @@
+{
+  "requestId": "req-010",
+  "projectId": "prj-demo",
+  "scenarioId": "scn-001",
+  "sourceScenarioVersionId": "v000001",
+  "goal": "reduce_waiting_time",
+  "locale": "en-US",
+  "status": "SUCCEEDED",
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "createdAt": "2026-10-30T20:00:00Z",
+  "startedAt": "2026-10-30T20:00:00Z",
+  "finishedAt": "2026-10-30T20:00:00Z",
+  "proposal": {
+    "schemaVersion": "1.0.0",
+    "proposalId": "prop-001",
+    "projectId": "prj-demo",
+    "sourceScenarioVersionId": "v000001",
+    "baseNetworkRevisionId": "net-osm001",
+    "goal": "reduce_waiting_time",
+    "candidates": [
+      {
+        "candidateId": "cand-a",
+        "operations": [
+          {
+            "opId": "op-a",
+            "type": "SET_SIGNAL_PHASE",
+            "junctionId": "j-12",
+            "phaseId": "p2",
+            "durationSeconds": 35
+          },
+          {
+            "opId": "op-b",
+            "type": "REVERSE_DIRECTION",
+            "edgeId": "edge-105"
+          },
+          {
+            "opId": "op-c",
+            "type": "UPSERT_TRANSIT_ROUTE",
+            "routeId": "bus-01",
+            "name": "Ruta 1",
+            "mode": "BUS",
+            "stopIds": [
+              "stop-a",
+              "stop-b"
+            ],
+            "headwayMinutes": 12
+          }
+        ],
+        "rationale": "Consider more green time for peak demand.",
+        "assumptions": [
+          "Synthetic morning demand is unchanged."
+        ],
+        "validated": false,
+        "risks": [
+          "Cross traffic may queue longer."
+        ],
+        "expectedDirection": {
+          "metric": "meanWaitingTimeSeconds",
+          "direction": "DECREASE"
+        }
+      }
+    ],
+    "requiresUserApproval": true,
+    "locale": "en-US",
+    "correlationId": "11111111-2222-3333-4444-555555555555",
+    "createdAt": "2026-10-30T20:00:00Z"
+  }
+}

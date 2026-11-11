@@ -7,6 +7,13 @@
 // the referenced `ComparisonResult`, so the narrative can never substitute for
 // the numbers (15.5, 15.8).
 //
+// DC-33 (ai-evaluation-agent X-02) adds optional fields: per finding `outcome`; per
+// report `numericDeltasRef`, `goal`, `locale`, `scenarioVersionIds`,
+// `comparabilityNotes`, `caveats`, `recommendation`, `modelId`, `promptVersion`
+// and `toolSetVersion`. They are optional so every report written before the change
+// still parses; the evaluation worker's guard requires the ones the report must
+// carry. When present they are tied to the rest of the report (RF-DC33-*).
+//
 // Refinements:
 // - RF-06 (13.2-13.4) on findings: per finding, `delta` = candidate - baseline
 //   within `DELTA_RELATIVE_TOLERANCE` × max(1, |baseline|), and `unit` =
@@ -19,12 +26,19 @@
 //   `candidateRunId` is in `comparisonRunIds`.
 
 import { z } from 'zod';
-import { COMPARISON_KINDS } from '../constants/comparison.js';
+import {
+  BETTER_DIRECTION,
+  COMPARISON_KINDS,
+  DELTA_OUTCOMES,
+  type BetterDirection,
+  type DeltaOutcome,
+} from '../constants/comparison.js';
 import { SYNTHETIC_DEMAND_LIMITATION } from '../constants/labels.js';
 import { D02_METRICS, METRIC_UNITS } from '../constants/metrics.js';
 import { DELTA_RELATIVE_TOLERANCE, MAX_TEXT_ITEM_LENGTH } from '../constants/bounds.js';
 import { boundedArray, boundedString } from '../primitives/bounded.js';
-import { ID_SCHEMAS, UuidSchema } from '../primitives/ids.js';
+import { PlanningGoalSchema, PlanningLocaleSchema } from './planning.js';
+import { ID_SCHEMAS, UuidSchema, VersionIdSchema } from '../primitives/ids.js';
 import { addRefinementIssue } from '../primitives/refinement.js';
 import { schemaVersionField } from '../primitives/schema-version.js';
 import { UtcTimestampSchema } from '../primitives/time.js';
@@ -72,6 +86,12 @@ export const EvaluationFindingSchema = z.strictObject({
   delta: finiteNumber(),
   unit: FindingUnitSchema,
   evidenceRunIds: boundedArray(ID_SCHEMAS.run, 'MAX_COMPARISON_PARTICIPANTS', 2),
+  /**
+   * DC-33: `IMPROVED`, `REGRESSED` or `UNCHANGED`, copied from the matching
+   * `ComparisonResult` delta entry. When present it follows the exact sign of
+   * `delta` and `BETTER_DIRECTION[metric]` (RF-32 rule, `-0` counts as 0).
+   */
+  outcome: z.enum(DELTA_OUTCOMES).optional(),
 });
 
 export type EvaluationFinding = z.infer<typeof EvaluationFindingSchema>;
@@ -92,10 +112,62 @@ const EvaluationReportBaseSchema = z.strictObject({
   findings: boundedArray(EvaluationFindingSchema, 'MAX_FINDINGS'),
   numericDeltasSource: z.literal('computed-tool'),
   narrative: boundedString('MAX_NARRATIVE_LENGTH'),
-  limitations: boundedArray(boundedString('MAX_TEXT_ITEM_LENGTH', { min: 1 }), 'MAX_LIMITATIONS', 1),
+  limitations: boundedArray(
+    boundedString('MAX_TEXT_ITEM_LENGTH', { min: 1 }),
+    'MAX_LIMITATIONS',
+    1,
+  ),
   correlationId: UuidSchema,
   createdAt: UtcTimestampSchema,
+  // --- DC-33 additions, all optional -----------------------------------------
+  /** The `comparisonId` the numbers were computed under; equals `comparisonId` when present. */
+  numericDeltasRef: ID_SCHEMAS.cmp.optional(),
+  /** The goal the request named, or `null` for a request sent without one. */
+  goal: PlanningGoalSchema.nullable().optional(),
+  /** The language of `narrative`, `caveats` and `recommendation`. */
+  locale: PlanningLocaleSchema.optional(),
+  /**
+   * The scenario version each run executed, one entry per run: the baseline and
+   * every comparison run, each exactly once. An array of entries rather than a map
+   * keyed by run ID, because the contract generator has no dynamic-key objects.
+   */
+  scenarioVersionIds: boundedArray(
+    z.strictObject({ runId: ID_SCHEMAS.run, scenarioVersionId: VersionIdSchema }),
+    'MAX_COMPARISON_PARTICIPANTS',
+    2,
+  ).optional(),
+  /** One sentence per mismatch of an incomparable comparison, in `mismatches` order. */
+  comparabilityNotes: boundedArray(
+    boundedString('MAX_REPORT_TEXT_LENGTH', { min: 1 }),
+    'MAX_MISMATCHES',
+  ).optional(),
+  /** What the reader must keep in mind: at least one entry when present. */
+  caveats: boundedArray(
+    boundedString('MAX_REPORT_TEXT_LENGTH', { min: 1 }),
+    'MAX_CAVEATS',
+    1,
+  ).optional(),
+  /** A recommendation about what to simulate or inspect next; never a prediction. */
+  recommendation: boundedString('MAX_REPORT_TEXT_LENGTH').optional(),
+  modelId: boundedString('MAX_AI_VERSION_STRING_LENGTH', { min: 1 }).optional(),
+  promptVersion: boundedString('MAX_AI_VERSION_STRING_LENGTH', { min: 1 }).optional(),
+  toolSetVersion: boundedString('MAX_AI_VERSION_STRING_LENGTH', { min: 1 }).optional(),
 });
+
+/** `-0` counts as `0` (DC-15). */
+function normalizeZero(value: number): number {
+  return value === 0 ? 0 : value;
+}
+
+/** The `outcome` a delta and its better direction imply (13.9, RF-32, DC-15). */
+function impliedOutcome(delta: number, betterDirection: BetterDirection): DeltaOutcome {
+  const d = normalizeZero(delta);
+  if (d === 0) return 'UNCHANGED';
+  if ((d < 0 && betterDirection === 'LOWER') || (d > 0 && betterDirection === 'HIGHER')) {
+    return 'IMPROVED';
+  }
+  return 'REGRESSED';
+}
 
 /** The absolute tolerance for a finding's delta against `candidate - baseline` (RF-06). */
 function deltaTolerance(baseline: number): number {
@@ -135,7 +207,61 @@ export const EvaluationReportSchema = EvaluationReportBaseSchema.superRefine((va
         'The unit must match the metric.',
       );
     }
+    // DC-33: a present outcome follows the exact sign of the delta.
+    if (
+      finding.outcome !== undefined &&
+      finding.outcome !== impliedOutcome(finding.delta, BETTER_DIRECTION[finding.metric])
+    ) {
+      addRefinementIssue(
+        ctx,
+        ['findings', index, 'outcome'],
+        { fieldCode: 'INVARIANT_VIOLATED' },
+        'The outcome must follow the sign of the delta.',
+      );
+    }
   });
+  // --- DC-33 couplings -------------------------------------------------------
+  if (value.numericDeltasRef !== undefined && value.numericDeltasRef !== value.comparisonId) {
+    addRefinementIssue(
+      ctx,
+      ['numericDeltasRef'],
+      { fieldCode: 'INVARIANT_VIOLATED' },
+      'The numeric deltas reference must equal the comparison ID.',
+    );
+  }
+  if (value.scenarioVersionIds !== undefined) {
+    // One entry per run, each exactly once; the set equals baseline + comparison runs.
+    const expected = new Set([value.baselineRunId, ...value.comparisonRunIds]);
+    const seen = new Set<string>();
+    value.scenarioVersionIds.forEach((entry, index) => {
+      if (seen.has(entry.runId)) {
+        addRefinementIssue(
+          ctx,
+          ['scenarioVersionIds', index, 'runId'],
+          { fieldCode: 'DUPLICATE' },
+          'This run ID duplicates an earlier entry.',
+        );
+      } else {
+        seen.add(entry.runId);
+        if (!expected.has(entry.runId)) {
+          addRefinementIssue(
+            ctx,
+            ['scenarioVersionIds', index, 'runId'],
+            { fieldCode: 'INVARIANT_VIOLATED' },
+            'This run is neither the baseline nor a comparison run.',
+          );
+        }
+      }
+    });
+    if ([...expected].some((runId) => !seen.has(runId))) {
+      addRefinementIssue(
+        ctx,
+        ['scenarioVersionIds'],
+        { fieldCode: 'INVARIANT_VIOLATED' },
+        'Every run of the comparison needs a scenario version entry.',
+      );
+    }
+  }
 
   // --- RF-13 (15.2-15.4) ---------------------------------------------------
   // comparable false ⇒ findings empty.
@@ -275,6 +401,10 @@ export function checkReportAgainstComparison(
     }
     if (finding.unit !== delta.unit) {
       return { path: `${base}/unit`, reason: 'VALUE_MISMATCH' };
+    }
+    // DC-33: a finding that carries an outcome copies the delta entry's.
+    if (finding.outcome !== undefined && finding.outcome !== delta.outcome) {
+      return { path: `${base}/outcome`, reason: 'VALUE_MISMATCH' };
     }
   }
 

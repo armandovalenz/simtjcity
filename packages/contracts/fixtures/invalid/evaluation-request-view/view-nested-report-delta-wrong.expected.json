@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/report/findings/0/delta"
+  ],
+  "fieldCodes": {
+    "/report/findings/0/delta": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "9.5"
+  ],
+  "refinements": []
+}

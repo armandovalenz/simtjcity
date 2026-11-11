@@ -65,6 +65,15 @@ export const MAX_COMPARISON_LIMITATIONS = 1;
 export const MAX_PLANNING_NOTE_LENGTH = 500;
 export const MAX_MEMBERS_PAGE = 100;
 export const MAX_EVALUATION_REPORTS_PAGE = 50; // 20.8
+// ai-evaluation-agent X-02 and ai-planning-agent additions (DC-33).
+export const MAX_REPORT_TEXT_LENGTH = 1_000; // a caveat, a comparability note, the recommendation
+export const MAX_CAVEATS = 10;
+export const MAX_AI_VERSION_STRING_LENGTH = 128; // modelId, promptVersion, toolSetVersion
+export const MAX_INSUFFICIENT_RUNS = 1 + MAX_COMPARISON_RUNS * 6; // 25
+export const MAX_AI_ATTEMPTS = 10;
+export const MAX_AI_TOKENS = 10_000_000;
+export const MAX_AGENT_LATENCY_MS = 3_600_000; // one hour
+export const MAX_RISKS = 10; // planning candidate risks
 // scenario-comparison CR-05 / DC-31: the comparison list page and the longest
 // scenario-version lineage walk of the comparison service.
 export const MAX_COMPARISON_LIST_PAGE = 50;
@@ -226,6 +235,14 @@ export const BOUNDS = Object.freeze({
   MAX_PLANNING_NOTE_LENGTH,
   MAX_MEMBERS_PAGE,
   MAX_EVALUATION_REPORTS_PAGE,
+  MAX_REPORT_TEXT_LENGTH,
+  MAX_CAVEATS,
+  MAX_AI_VERSION_STRING_LENGTH,
+  MAX_INSUFFICIENT_RUNS,
+  MAX_AI_ATTEMPTS,
+  MAX_AI_TOKENS,
+  MAX_AGENT_LATENCY_MS,
+  MAX_RISKS,
   MAX_COMPARISON_LIST_PAGE,
   MAX_LINEAGE_DEPTH,
   MAX_DELTA_PERCENT,

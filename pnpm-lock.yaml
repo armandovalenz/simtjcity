@@ -215,9 +215,15 @@ importers:
       '@simtj/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@simtj/realtime':
+        specifier: workspace:*
+        version: link:../../services/realtime
       maplibre-gl:
         specifier: 'catalog:'
         version: 6.17.0
+      mqtt:
+        specifier: 'catalog:'
+        version: 5.16.1(supports-color@7.2.0)
       react:
         specifier: 'catalog:'
         version: 19.3.1

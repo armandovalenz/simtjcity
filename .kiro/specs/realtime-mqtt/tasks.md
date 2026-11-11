@@ -366,62 +366,62 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 - [ ] 10. Checkpoint: browser model and controller
   - Run `pnpm --filter @simtj/web test`, `pnpm --filter @simtj/web typecheck`, `pnpm --filter @simtj/web lint` and `pnpm --filter @simtj/realtime test`. Ensure all pass, and ask the user if questions arise.
 
-- [ ] 11. Run_Status_Panel and Stored_Run_View
-  - [ ] 11.1 Write the catalog key list and the bilingual values for the X-04 and X-14 request
+- [x] 11. Run_Status_Panel and Stored_Run_View
+  - [x] 11.1 Write the catalog key list and the bilingual values for the X-04 and X-14 request
     - `ui/catalog-keys.ts` exports `REALTIME_CATALOG_KEYS` (the design's list: `status.*`, `announce.*`, `connection.*`, `reconnect`, `lastKnown`, `stale`, `telemetryNote`, `replayHandoff`, `openReplay`, `liveNotConnected`, `runFailed`, `runCancelled`, `failure.*`, `liveUnavailableForRole`, `storedStatus`, `simulatedNote`, `title`). The `en-US` values are the requirement texts; the `es-MX` values (for example `openReplay` "Abrir repetición", `liveNotConnected` "El progreso en vivo no está conectado.") go into the `web-shell-agent` catalog PR, which this task does not edit.
     - `ui/catalog-keys.test.ts`: every key exists with a non-empty value in both shell catalogs.
     - _Requirements: 13.5; design X-04, X-14_
 
-  - [ ] 11.2 Implement `ui/useRunState.ts`, `ui/useStoredRun.ts`, `ui/ConnectionIndicator.tsx` and `ui/ReplayLink.tsx`
+  - [x] 11.2 Implement `ui/useRunState.ts`, `ui/useStoredRun.ts`, `ui/ConnectionIndicator.tsx` and `ui/ReplayLink.tsx`
     - `useRunState(runId)` returns the `realtime.runState` value only when its `runId` matches; `useStoredRun(runId)` runs `runs.get` once per panel open; the Connection_Indicator shows `Connected`, `Reconnecting (attempt {n} of 10)` or `Offline` as text with an `aria-hidden` icon and the "Reconnect" button calling `commandsFor(runId)?.reconnect()` while offline; `ReplayLink` is a router link to `/projects/{projectId}/playback?runId={runId}` with `realtime.openReplay`.
     - Component tests for each.
     - _Requirements: 4.8, 6.3, 9.4, 13.7_
 
-  - [ ] 11.3 Implement `ui/StoredRunView.tsx`
+  - [x] 11.3 Implement `ui/StoredRunView.tsx`
     - Stored status labelled "Stored status", `realtime.liveUnavailableForRole` while not terminal, 6.4 or 6.5 copy for `FAILED` or `CANCELLED`, one `realtime.replayReady { runId, projectId, correlationId }` and the `ReplayLink` for `SUCCEEDED` with `resultManifestS3Key`; no Connection_Indicator, no "Reconnect" button, no telemetry text, never `LIVE`.
     - Component tests: Player with `RUNNING` and with `SUCCEEDED`, in `en-US` and `es-MX`.
     - _Requirements: 13.3, 13.5, 13.6, 13.7, 13.8_
 
-  - [ ] 11.4 Implement `ui/RunStatusPanel.tsx` and the default feature entry
+  - [x] 11.4 Implement `ui/RunStatusPanel.tsx` and the default feature entry
     - View choice from `decideLiveAccess(useCurrentRole())` and `useRunState(runId)`: Stored_Run_View when denied; live and final views from the snapshot only; stored status plus `realtime.liveNotConnected` with no connection when allowed and no snapshot. Live view: heading, `<dl>` with status, `<progress>` with `aria-valuetext`, Connection_Indicator, warnings by `sequence`; "Last known status, not live" while reconnecting or offline; "No live updates for 30 seconds" while `stale`; the telemetry note with `formatNumber`; the fixed simulation-output note and `claimSimulatedLabel('realtime')` on mount; final copy for `replayReady` (`realtime.replayHandoff` + `ReplayLink`), `failed` (`realtime.failure.<category>`, `errors.reference`) and `cancelled`; `loadFailed` with `ErrorMessage` and "Try again" calling `commandsFor(runId)?.retryLoad()`; the announcement scheduler over successive snapshots through `announce()` with polite priority. `index.tsx` default `RealtimeFeature` renders the panel.
     - Component tests from injected snapshots: each view, each copy above, the 14.10 view with the transport never called, and announcements on a fake clock.
     - _Requirements: 4.7, 4.9, 5.7, 6.3, 6.4, 6.5, 6.7, 9.3, 9.4, 10.1, 10.2, 10.3, 10.4, 10.5, 14.5, 14.10_
 
-  - [ ] 11.5 Write the accessibility test for the panel
+  - [x] 11.5 Write the accessibility test for the panel
     - `ui/RunStatusPanel.browser.test.tsx` under Vitest browser mode (`pnpm --filter @simtj/web test:browser`, WS-8): `axe-core` reports zero `serious` or `critical` violations for the live, final, offline and stored views, and status, progress and connection text are reached in keyboard focus order.
     - _Requirements: 10.6_
 
-  - [ ] 11.6 Write property test for role-based live access
+  - [x] 11.6 Write property test for role-based live access
     - **Property 26: The browser tries a live connection exactly for roles granted run.viewLive**
     - **Validates: Requirements 13.1, 13.2, 13.4, 13.10**
     - File `ui/live-access.property.test.tsx`: fast-check over `ROLES ∪ { null }` for `decideLiveAccess`, then, per Role, the panel with a controller from `makeRealtimeControllerFactory` started as the Realtime_Host would, with a stubbed Auth_Module, Api_Client and fake transport.
 
-- [ ] 12. Local G4 harness and dev check script
-  - [ ] 12.1 Implement the local broker harness `src/testing/local-broker.ts`
+- [x] 12. Local G4 harness and dev check script
+  - [x] 12.1 Implement the local broker harness `src/testing/local-broker.ts`
     - Exported through `./testing`: an `aedes` broker on a `ws` server bound to `127.0.0.1` on a random port. The upgrade request's query string is turned into an IoT authorizer event and passed to the real `createAuthorizerHandler` (local JWKS from 3.2, memory lookups seeded per test). The connection is refused on `isAuthenticated: false`; otherwise the returned policy documents are enforced for connect client ID, subscribe and publish, with the explicit Deny winning. `createLocalIotDataPort(broker)` implements `IotDataPort` by injecting into the broker, so the real `createRunEventPublisher` publishes into it.
     - `test/local-broker.test.ts` with an mqtt.js client: a Player member is refused while Scenario Runner, Scenario Admin and Admin members connect; a connected client's publish to its own Events_Topic is rejected; a subscription to another run's topic fails. This is the local analogue of 1.10 and 1.15, not a substitute for them.
     - _Requirements: 1.4, 1.5, 1.6, 1.15; design E2E-3 alignment with `integrated-e2e`_
 
-  - [ ] 12.2 Write the local G4 test
+  - [x] 12.2 Write the local G4 test
     - `apps/web/src/features/realtime/client/g4-local.test.ts` (Node environment): starts the harness, starts a controller from `makeRealtimeControllerFactory` with the real `createMqttJsTransport`, a stub Api_Client backed by an in-memory `Run` and a token from the local JWKS for a member Scenario Runner. The real publisher sends `run.stage` (`RUNNING`), `run.progress` 25 and 60 and a `run.telemetry` sample; the test asserts the `realtime.runState` snapshots show `RUNNING` and 60 and that `LIVE` is set. A second publisher instance then sends an older `run.progress` (lower `sequence`) and a direct broker publish replays the 25 event; the displayed state stays at 60. `run.completed` with `SUCCEEDED` plus a stored `SUCCEEDED` run gives one `realtime.replayReady` and a closed connection. The final snapshot renders in `RunStatusPanel` with the replay copy.
     - _Requirements: 3.1, 3.5, 6.1, 6.2, 9.1, 14.2, 14.4; gate G4 (local)_
 
-  - [ ] 12.3 Write the dev check script `scripts/dev-authz-check.ts`
+  - [x] 12.3 Write the dev check script `scripts/dev-authz-check.ts`
     - Connects with mqtt.js to the dev endpoint with real tokens for four test users with the four Roles, all members of one project, asserts the Player is refused and the other three connect, that a publish to the own Events_Topic is rejected and that a subscription to another run's topic fails, and runs at least 50 cold and warm connects, reading `durationMs` from the authorizer log lines and printing p50, p95 and max. Without credentials it exits with "skipped: needs a human-approved dev deploy" and a non-zero code; it is never run from an agent session. A unit test covers the percentile function and the skip path.
     - _Requirements: 1.10, 1.11, 1.15_
 
-- [ ] 13. Documentation and measurements
-  - [ ] 13.1 Write `services/realtime/README.md`
+- [x] 13. Documentation and measurements
+  - [x] 13.1 Write `services/realtime/README.md`
     - The topic scheme, the ID patterns and `ENV_NAMES` from `topics.ts`, the allowed authorizer policy shape, the publisher ARN pattern `topic/simtj/<env>/projects/*/runs/*`, the authorizer name rule `simtj-<env>-authorizer`, the WSS URL form, the Python API of X-09, and the 300 s revocation lag (R-02). `src/readme.test.ts` fails when the README patterns differ from the `topics.ts` constants.
     - _Requirements: 7.6_
 
-  - [ ] 13.2 Write `services/realtime/MEASUREMENTS.md`
+  - [x] 13.2 Write `services/realtime/MEASUREMENTS.md`
     - `scripts/measure-authorizer.ts` runs the handler in-process 50 times (cold container simulated by a new handler per run, plus warm runs) with the local JWKS and memory lookups and prints p50, p95 and max. Record measured numbers only, each with date, Node version, machine and command: that local handler timing (labelled local, not 1.11), the 200-vehicle telemetry payload bytes from 6.1, the realtime chunk gzip size from `pnpm --filter @simtj/web build`, and the Property 10 and local G4 test runtimes. The dev authorizer p95 of 1.11, publish latency and the telemetry message count and cost per run (R-05) stay as rows marked "not run: needs a human-approved dev deploy (IR-013)" and are never filled with an estimate.
     - _Requirements: 1.11; design R-01, R-05, R-07_
 
 - [ ] 14. Gate G4 checkpoint
   - On a clean clone, run `pnpm install --frozen-lockfile`, `uv sync --locked`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `uv run pytest`, `uv run ruff check .`, `pnpm --filter @simtj/web test:browser` and the local G4 test of 12.2. Confirm in the PR that, against the local `aedes` broker running the real Iot_Authorizer decision, authorized progress events were displayed through `realtime.runState`, a Player was refused, and stale and replayed sequences were ignored. No deploy is made. List every IR-013 amendment row (X-03, X-08), contract gap (X-01, X-02), `web-shell-agent` request (X-04, X-05, X-12, X-13, X-14, the ESLint override) and `geo-agent` confirmation (X-15) still open, state that 1.10, 1.11, 1.15 and the cloud G4 run remain open until a human-approved dev deploy, and report what actually ran. Ensure all pass, and ask the user if questions arise.
-
+  - Status (realtime-agent, 2026-11-11), left unticked on purpose. Passed, exit 0: `@simtj/realtime` test, typecheck, lint, build; `@simtj/web` test, typecheck, lint, build, `test:browser`; `uv run pytest services/realtime/python`; `uv run ruff check .`; `uv run ruff format --check .`; root `pnpm typecheck`, `pnpm lint`, `pnpm build`; the local G4 test. Not satisfied: root `pnpm test` passed in 2 of 7 runs and failed in the others on 5 s test timeouts under full-monorepo parallel load (one was this spec's Property 26 test, now given a 60 s timeout; the rest are in `services/api`, `services/simulation`, `packages/geospatial` and the `apps/web` lint fixtures, owned elsewhere). Not run: `pnpm install --frozen-lockfile` and `uv sync --locked` on a clean clone (ran `pnpm install` and `uv sync --frozen` in the worktree), and the cloud items 1.10, 1.11, 1.15 and the cloud G4 run (need a human-approved dev deploy, IR-013).
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.

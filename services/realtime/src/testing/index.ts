@@ -6,3 +6,14 @@ export {
   type MemoryLookups,
   type MemoryRead,
 } from '../authorizer/memory-lookups.js';
+export {
+  createLocalIotDataPort,
+  evaluatePolicy,
+  startLocalBroker,
+  LOCAL_BROKER_ACCOUNT_ID,
+  LOCAL_BROKER_REGION,
+  type BrokerAction,
+  type BrokerDecision,
+  type LocalBroker,
+  type LocalBrokerOptions,
+} from './local-broker.js';

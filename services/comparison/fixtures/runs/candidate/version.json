@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0.0",
+  "versionId": "v000002",
+  "scenarioId": "scn-00000000000000000000000001",
+  "projectId": "prj-fixture-zona-rio",
+  "parentVersionId": "v000001",
+  "networkRevisionId": "net-fixture-zona-rio-v1",
+  "demandRevisionId": "demand-00000000000000000000000001",
+  "interventionsS3Key": "projects/prj-fixture-zona-rio/scenarios/scn-00000000000000000000000001/versions/v000002/interventions.json",
+  "interventionsChecksum": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+  "operationCount": 0,
+  "createdBy": {
+    "kind": "USER",
+    "userId": "00000000-0000-4000-8000-000000000002"
+  },
+  "createdAt": "2026-11-12T17:00:00.000Z",
+  "status": "READY"
+}

@@ -154,6 +154,7 @@ def build_fixture(outdir: Path, fixture_dir: Path) -> int:
             PrepPorts(blob, db, _NoParams()),
             FIXTURE_SETTINGS,
             clock,
+            local=True,
         )
     if outcome.outcome != "READY":
         print(f"error: fixture build did not complete: {outcome.outcome} {outcome.failure_code}")

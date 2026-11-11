@@ -61,6 +61,7 @@ export { announce } from './a11y/announce';
 export { ConfirmDialog, type ConfirmDialogProps } from './a11y/ConfirmDialog';
 export { newCorrelationId, newIdempotencyKey } from './ids';
 export { useLogger } from './logging/use-logger';
+export { sanitizeEntry } from './logging/sanitize';
 export type { ClientLogger, LogEntry, LogLevel } from './logging/types';
 
 // Map_Provider (Requirement 8). Imported by Feature_Modules only, so `maplibre-gl` lands in a

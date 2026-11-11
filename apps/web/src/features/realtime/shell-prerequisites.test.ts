@@ -109,8 +109,8 @@ describe('shell prerequisites for the realtime Feature_Module', () => {
   });
 
   // X-04: catalog keys for the Run_Status_Panel and Stored_Run_View, owner web-shell-agent.
-  it.fails(
-    'every realtime.* catalog key exists and is non-empty in en-US and es-MX (gap X-04)',
+  it(
+    'every realtime.* catalog key exists and is non-empty in en-US and es-MX',
     () => {
       for (const [name, catalog] of [
         ['en-US', en],
@@ -128,7 +128,7 @@ describe('shell prerequisites for the realtime Feature_Module', () => {
   );
 
   // X-05: web package.json dependencies, owner web-shell-agent.
-  it.fails('apps/web depends on mqtt and @simtj/realtime (gap X-05)', async () => {
+  it('apps/web depends on mqtt and @simtj/realtime', async () => {
     const deps = (pkg as { dependencies: Record<string, string> }).dependencies;
     expect(deps['mqtt'], 'apps/web/package.json lacks mqtt (X-05)').toBeDefined();
     expect(
@@ -144,7 +144,7 @@ describe('shell prerequisites for the realtime Feature_Module', () => {
 
   // The Client_Logger already sanitizes at its sink, but design 12.4 applies `sanitizeEntry` after
   // the allowlist; asking for it on the shared index (new gap, X-16).
-  it.fails('shared exports sanitizeEntry (gap X-16)', () => {
+  it('shared exports sanitizeEntry', () => {
     expect('sanitizeEntry' in shared, 'sanitizeEntry is not exported by apps/web/src/shared').toBe(
       true,
     );

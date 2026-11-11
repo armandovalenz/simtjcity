@@ -22,6 +22,7 @@ export type VerifyCheck =
   | 'ARTIFACT_CHECKSUM'
   | 'METRICS_CONTRACT'
   | 'TRAJECTORY_CONTRACT'
+  | 'EDGE_METRICS_CONTRACT'
   | 'FINGERPRINT'
   | 'FIELD_MISMATCH'
   | 'FAKE_ENGINE';
@@ -96,6 +97,7 @@ function keysOutsidePrefix(manifest: ResultManifest, prefix: string): string[] {
   const keys = [
     ...(manifest.metricsKey === undefined ? [] : [manifest.metricsKey]),
     ...manifest.trajectoryKeys,
+    ...(manifest.edgeMetricsKey === undefined ? [] : [manifest.edgeMetricsKey]),
     ...manifest.artifactChecksums.map((entry) => entry.s3Key),
     manifest.candidateIdMapKey,
     ...(manifest.unroutableTripsKey === undefined ? [] : [manifest.unroutableTripsKey]),
@@ -140,7 +142,11 @@ export async function verifyRunOutputs(i: VerifyInput): Promise<VerifyResult> {
     if (checksumOf(body) !== entry.checksum) {
       return fail('ARTIFACT_CHECKSUM', 'a listed output object does not match its checksum');
     }
-    if (entry.s3Key === manifest.metricsKey || manifest.trajectoryKeys.includes(entry.s3Key)) {
+    if (
+      entry.s3Key === manifest.metricsKey ||
+      entry.s3Key === manifest.edgeMetricsKey ||
+      manifest.trajectoryKeys.includes(entry.s3Key)
+    ) {
       bodies.set(entry.s3Key, body);
     }
   }
@@ -174,6 +180,24 @@ export async function verifyRunOutputs(i: VerifyInput): Promise<VerifyResult> {
     return fail('TRAJECTORY_CONTRACT', 'a trajectory chunk is not a valid TrajectoryChunk');
   }
 
+  // 6b. EDGE_METRICS_CONTRACT (X-02): when the manifest names an edge metrics file it must be
+  // checksum-covered (step 4), parse as EdgeMetrics and describe this run's network revision.
+  // A manifest without `edgeMetricsKey` (older runs) is not an error.
+  if (manifest.edgeMetricsKey !== undefined) {
+    const edgeBody = bodies.get(manifest.edgeMetricsKey);
+    const edgeMetrics =
+      edgeBody === undefined ? undefined : parseContract('EdgeMetrics', parseJson(edgeBody));
+    if (
+      edgeMetrics === undefined ||
+      !edgeMetrics.ok ||
+      edgeMetrics.value.networkRevisionId !== run.networkRevisionId
+    ) {
+      return fail(
+        'EDGE_METRICS_CONTRACT',
+        'edge-metrics.json is not an EdgeMetrics for this network revision',
+      );
+    }
+  }
   // 7. FINGERPRINT (5.6): recomputed from the Run_Input_Manifest and the manifest's engine.
   let fingerprint: Sha256Checksum;
   try {

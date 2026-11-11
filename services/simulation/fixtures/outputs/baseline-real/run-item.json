@@ -1,8 +1,8 @@
 {
   "correlationId": "50a4ef84-8744-584e-95cf-f1a044695e5d",
   "projectId": "prj-fixture-zona-rio",
-  "resultManifestChecksum": "sha256:4f92dacf121ab1a4332a823b153789c72e8a48d70dcee31ff3ffcef1a4249707",
+  "resultManifestChecksum": "sha256:7ed2f1ffe83211aba533d3d5256c2d676aa9fd971553a30d80ef512425e4c08d",
   "runId": "run-local-42-d6864ce0",
   "status": "RUNNING",
-  "updatedAt": "2026-11-11T05:59:53.233Z"
+  "updatedAt": "2026-11-11T07:09:38.571Z"
 }

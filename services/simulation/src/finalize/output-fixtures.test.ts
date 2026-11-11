@@ -3,6 +3,7 @@
 // --engine fake`; nothing here came from a SUMO simulation.
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { parseContract } from '@simtj/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   fsReader,
@@ -148,6 +149,26 @@ describe('REAL SUMO output fixture (baseline-real)', () => {
     }
   });
 
+  it('carries trajectoryChunks and a verified edge-metrics.json from the real runner (X-01, X-02)', async () => {
+    const result = await verify(c.files);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const { manifest } = result;
+    expect(manifest.trajectoryChunks).toHaveLength(manifest.trajectoryKeys.length);
+    expect(manifest.trajectoryChunks?.at(-1)?.endSimTimeSeconds).toBe(manifest.durationSeconds);
+    const key = manifest.edgeMetricsKey as string;
+    expect(key.endsWith('/outputs/edge-metrics.json')).toBe(true);
+    expect(manifest.artifactChecksums.some((e) => e.s3Key === key)).toBe(true);
+    const parsed = parseContract(
+      'EdgeMetrics',
+      JSON.parse(new TextDecoder().decode(c.files.get(key))),
+    );
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.value.networkRevisionId).toBe(manifest.networkRevisionId);
+      expect(parsed.value.items.length).toBeGreaterThan(0);
+    }
+  });
   it('one flipped byte in any output object is rejected', async () => {
     const outputs = [...c.files.keys()].filter((k) => k.startsWith(c.info.outputPrefix));
     expect(outputs.length).toBeGreaterThan(3);

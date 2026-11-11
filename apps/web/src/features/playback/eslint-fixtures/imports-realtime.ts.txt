@@ -1,0 +1,3 @@
+// Must fail: playback importing the realtime Feature_Module (15.4).
+import { createRealtimeController } from '../realtime/index';
+export const result = createRealtimeController;

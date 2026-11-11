@@ -1,0 +1,3 @@
+// Must fail: playback importing the editor Feature_Module (1.6).
+import { value } from '../editor/value';
+export const result = value;

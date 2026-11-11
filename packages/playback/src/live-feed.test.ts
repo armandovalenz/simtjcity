@@ -85,3 +85,24 @@ describe('reduceLiveFeed', () => {
     expect(liveDots(s, { ...ctx, fetchedStatus: 'FAILED' }, 1001)).toEqual([]);
   });
 });
+
+describe('terminal live status is absorbing (regression for Property 20)', () => {
+  const ctx = { activeRunId: 'run-a1', viewLive: true, fetchedStatus: 'RUNNING' as const };
+  it('a null snapshot or a later RUNNING snapshot does not revive a FAILED run', () => {
+    let s = emptyLiveFeed('run-a1');
+    s = reduceLiveFeed(
+      s,
+      { kind: 'runState', state: { runId: 'run-a1', status: 'FAILED' }, atMs: 1 },
+      ctx,
+    );
+    expect(s.liveStatus).toBe('FAILED');
+    expect(reduceLiveFeed(s, { kind: 'runState', state: null, atMs: 2 }, ctx)).toBe(s);
+    expect(
+      reduceLiveFeed(
+        s,
+        { kind: 'runState', state: { runId: 'run-a1', status: 'RUNNING' }, atMs: 3 },
+        ctx,
+      ),
+    ).toBe(s);
+  });
+});

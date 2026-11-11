@@ -67,6 +67,9 @@ export function reduceLiveFeed(
       if (e.runId !== ctx.activeRunId || s.replayReadyReceived) return s;
       return { ...s, runId: ctx.activeRunId, replayReadyReceived: true };
     case 'runState': {
+      // A terminal live status is absorbing (design "Live feed"): neither a stopped controller
+      // (`null`) nor a stale non-terminal snapshot may revive LIVE for the same run.
+      if (isTerminalStatus(s.liveStatus)) return s;
       if (e.state === null) return s.liveStatus === null ? s : { ...s, liveStatus: null };
       if (e.state.runId !== ctx.activeRunId) return s;
       if (s.liveStatus === e.state.status) return s;

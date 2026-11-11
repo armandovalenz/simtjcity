@@ -243,190 +243,190 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 - [x] 12. Checkpoint: Playback_Core
   - Run `pnpm --filter @simtj/playback test`, `pnpm --filter @simtj/playback typecheck` and `pnpm --filter @simtj/playback lint`. Confirm Properties 1, 3 to 8 and 10 to 18 ran at 100 runs each. Ensure all pass, and ask the user if questions arise.
 
-- [ ] 13. Feature skeleton, endpoints, logging and Role_Gate
-  - [ ] 13.1 Create the feature skeleton and isolation tests
+- [x] 13. Feature skeleton, endpoints, logging and Role_Gate
+  - [x] 13.1 Create the feature skeleton and isolation tests
     - `apps/web/src/features/playback/index.tsx` with a placeholder default export `PlaybackFeature(FeatureEntryProps)`.
     - `contract-prerequisites.test.ts` imports from `apps/web/src/shared` `useMap`, `MapProvider`, the App_Event_Bus types including `RunStateSnapshot`, `defineEndpoint`, `ApiClient`, `ClientLogger`, `announce`, `useT`, `ErrorMessage`, `setDataModeLabel`, `claimSimulatedLabel`, `useCurrentRole`, `checkCatalogs` and `registerTerrainSource`, and `RunResultsView` from `@simtj/contracts`, failing with the gap ID (X-05, X-07, X-10, A-13, A-17) of each missing name.
     - `isolation.test.ts`: ESLint Node API on fixture files under `features/playback/eslint-fixtures/` asserts that an import from `features/editor` (1.6) and from `features/realtime` (15.4) fail the shell `featureBoundary('playback')` and `no-restricted-imports` rules. A source scan of every non-test file finds no `sumolib`, `convertXY`, `netOffset` or `proj4` (3.1), and no `mqtt`, `aws-iot-device-sdk`, `new WebSocket`, `EventSource` or `createRealtimeController` (15.4).
     - _Requirements: 1.6, 3.1, 15.3, 15.4_
 
-  - [ ] 13.2 Implement `endpoints.ts`
+  - [x] 13.2 Implement `endpoints.ts`
     - `runsGet`, `runsResults`, `scenariosGet` and `networkArtifact` with `defineEndpoint` as in design; none sets `cache: true` (8.12). Example test: each endpoint's path, method and response contract; no endpoint has `cache`.
     - _Requirements: 8.1, 8.12, 9.1_
 
-  - [ ] 13.3 Implement `logging.ts`
+  - [x] 13.3 Implement `logging.ts`
     - `PLAYBACK_LOG_CATEGORIES`, `PlaybackLogCategory`, `PlaybackLogFields` and `buildPlaybackLog` with the closed key set; numbers only for numeric fields; IDs only when they match `ID_PATTERNS` or `UuidSchema`; everything else dropped.
     - _Requirements: 2.10, 8.5, 8.7, 8.11, 11.4, 13.12, 14.7_
 
-  - [ ] 13.4 Write property test for log field safety
+  - [x] 13.4 Write property test for log field safety
     - **Property 19: Playback logs carry only allowed fields**
     - File `logging.property-19.test.ts`; values include presigned-URL-shaped strings with `X-Amz-Signature`, JWT-shaped strings and arbitrary extra keys.
     - **Validates: Requirements 8.11**
 
-  - [ ] 13.5 Implement `role-gate.ts` and the role-literal scan
+  - [x] 13.5 Implement `role-gate.ts` and the role-literal scan
     - `RoleGate`, `createRoleGate(role)` (`role !== null && authorize({ role, permission, isProjectMember: true, isRunCreator: false }).allowed`) and `grantsFor(gate)` for `run.replay`, `run.viewLive`, `run.create` and `scenarioVersion.save`. The role comes only from `useCurrentRole()`.
     - `role-literals.test.ts` reads every non-test file under `features/playback/` and fails if `simtj-admin`, `simtj-scenario-admin`, `simtj-scenario-runner` or `simtj-player` appears anywhere, `role-gate.ts` included. Example test: an unknown role string and `null` deny every permission.
     - _Requirements: 13.1, 13.2, 13.11_
 
-  - [ ] 13.6 Write property test for the role view model
+  - [x] 13.6 Write property test for the role view model
     - **Property 9: The rendered view equals the Permission_Matrix model**
     - File `role-view.property-9.test.ts`; the oracle reads `PERMISSION_MATRIX` rows directly; grants come from `createRoleGate` and `grantsFor`.
     - **Validates: Requirements 13.15** (and 7.1, 7.2, 7.4, 7.5, 7.7, 9.1, 9.4, 13.3 to 13.11)
 
-- [ ] 14. Session, route run and shared view
-  - [ ] 14.1 Implement `session/playback-session.ts`
+- [x] 14. Session, route run and shared view
+  - [x] 14.1 Implement `session/playback-session.ts`
     - `PlaybackSession`, `SessionAction` and the pure `playbackSessionReducer` as in design: `runLoaded`, `runFailed` (including a 404 `NOT_FOUND` at any point, which clears the replay state, PB-15), `resultsLoaded`, `replayInvalid` with category and `correlationId`, `telemetry`, `replayReady`, `openReplay` and `contextLost`. The reducer output feeds `derivePlaybackView`.
     - _Requirements: 7.5, 8.5, 8.7, 9.1, 9.2, 9.3, 9.5, 11.3, 13.12, 15.7_
 
-  - [ ] 14.2 Implement `session/route-run.ts`
+  - [x] 14.2 Implement `session/route-run.ts`
     - `resolveRunId(search, mapView)`: the `runId` search parameter validated with `ID_PATTERNS.run`, then `map.view.runId`, then none; an invalid string is none (PB-1). A valid search parameter is written into `map.view.runId` before any request (15.1). A `runId` from `map.view` is written into the search parameter with a `replace` navigation (PB-14). No run gives the `noRun` view (15.2).
     - _Requirements: 15.1, 15.2_
 
-  - [ ] 14.3 Implement `session/shared-view.ts`
+  - [x] 14.3 Implement `session/shared-view.ts`
     - Entry: read `bus.get('map.view')`, `map.jumpTo(deriveEntryCamera(view))`, then after `idle` compare with `getCenter`, `getZoom`, `getBearing` and `getPitch` through `reconcileCamera`, writing a clamped value back with `bus.set('map.view', …)` while keeping `scenarioVersionId`, `runId` and `selectedFeature` (1.1 to 1.4). Highlight the selected edge or junction through the highlight layer of task 17.5; an ID absent from the roads collection clears the highlight and announces `playback.selectionNotInNetwork` (1.7). Exit: write center, zoom, bearing, pitch and `selectedFeature` before the layers are removed (1.5).
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.7_
 
-  - [ ] 14.4 Implement `session/use-run-session.ts`
+  - [x] 14.4 Implement `session/use-run-session.ts`
     - Hook that runs `GET /runs/{runId}` with the session `correlationId`, opens the Chunk_Loader only for `SUCCEEDED` with `resultManifestS3Key` (9.1), maps 404 `NOT_FOUND`, 403 `FORBIDDEN` and 409 to `runFailed` (9.5), logs `PLAYBACK_FORBIDDEN` for a 403 from `/results` while the gate grants `run.replay` (13.12), and on any later 404 (results refresh or roads artifact) disposes the loader, clears the Chunk_Cache and URL map, pauses the clock and resets the live feed (PB-15). A live terminal `FAILED` or `CANCELLED` repeats `GET /runs/{runId}` once. "Open replay" re-runs `GET /runs/{runId}` and the 9.1 gate before `/results` (15.7).
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 13.3, 13.12, 15.7_
 
-  - [ ] 14.5 Write session, route and shared-view example tests
+  - [x] 14.5 Write session, route and shared-view example tests
     - Reducer: each action from each relevant state. Route: `?runId=run-…` sets `map.view.runId` before `GET /runs/{runId}`; no parameter and no `map.view.runId` gives `noRun`; a `map.view.runId` fallback is written with `replace`; `?runId=bogus` is none. Shared view: entry from `map.view`, a clamped zoom written back, exit writes before unmount, an absent `selectedFeature` announces 1.7. Session: a 404 from `/results` after chunks were decoded clears the cache and draws no vehicles; "Open replay" calls `GET /runs/{runId}` before any `/results` request.
     - _Requirements: 1.1, 1.3, 1.5, 1.7, 9.5, 15.1, 15.2, 15.7_
 
-- [ ] 15. Chunk_Loader and worker
-  - [ ] 15.1 Implement `chunks/checksum.ts`, `chunks/worker-protocol.ts` and `chunks/chunk-worker.ts`
+- [x] 15. Chunk_Loader and worker
+  - [x] 15.1 Implement `chunks/checksum.ts`, `chunks/worker-protocol.ts` and `chunks/chunk-worker.ts`
     - `sha256Checksum(bytes)` with `crypto.subtle.digest` returning `'sha256:' + lowercase hex`. `WorkerRequest` and `WorkerResponse` as in design.
     - Worker steps: hash the compressed bytes and compare with the expected `artifactChecksums` entry; a mismatch, missing entry or bytes not starting with `1f 8b` give `PLAYBACK_CHECKSUM_MISMATCH` (8.4, 8.5, A-03). Decompress with `new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()`, `JSON.parse`, `decodeChunk(json, runId)`; any failure gives `PLAYBACK_CHUNK_INVALID` (8.6, 8.7). Post the typed-array buffers as transferables with `decodeMs`. Return categories only, never a message or stack.
     - `ChunkWorkerPort` wraps `new Worker(new URL('./chunk-worker.ts', import.meta.url), { type: 'module' })` and is injectable for tests.
     - _Requirements: 8.4, 8.5, 8.6, 8.7_
 
-  - [ ] 15.2 Implement `chunks/chunk-loader.ts`
+  - [x] 15.2 Implement `chunks/chunk-loader.ts`
     - `ChunkLoaderDeps`, `ChunkLoader` and `createChunkLoader` as in design. `open()` calls `runsResults` with `X-Correlation-Id`, checks `manifest.runId` and `labels ⊇ {SIMULATED, SYNTHETIC_DEMAND}` (9.6), and holds URLs in a module-local `Map<s3Key, { url, expiresAt }>` only (8.12). `ensure(t, seekTarget?)` runs `planChunks` and `chooseEvictions`, fetches with `credentials: 'omit'`, `cache: 'no-store'`, `referrerPolicy: 'no-referrer'` and an `AbortSignal`, and posts bytes to the worker.
     - On a 403 the first time for a chunk: single-flighted `runsResults` refresh, same `runFingerprint` and `trajectoryKeys` required, one retry, `PLAYBACK_RESULTS_REFRESHED` logged; a second 403 or other non-2xx fails `PLAYBACK_CHUNK_FETCH_FAILED` with `httpStatus` (8.8). A checksum or contract failure discards the chunk and reports the category for `replayInvalid` (8.5, 8.7). After each change, rebuild the `TrackWindow` and call `clock.setBlocked(!status().requiredReady)` (8.9). Log `PLAYBACK_CHUNK_LOADED` with `runId`, `correlationId`, `chunkIndex`, `durationMs`, and `PLAYBACK_UNKNOWN_VEHICLE_TYPE` once per run with `count` (2.10, 8.11). `dispose()` aborts fetches and clears the cache and URL map.
     - _Requirements: 2.10, 8.1, 8.2, 8.3, 8.5, 8.7, 8.8, 8.9, 8.11, 8.12, 9.6_
 
-  - [ ] 15.3 Write Chunk_Loader example tests
+  - [x] 15.3 Write Chunk_Loader example tests
     - With a fake fetch and a fake worker port: checksum mismatch stops playback with `verificationFailed` and `PLAYBACK_CHECKSUM_MISMATCH`; 403 then 200 refreshes once; 403 twice fails `PLAYBACK_CHUNK_FETCH_FAILED`; a refreshed manifest with different `trajectoryKeys` becomes invalid; manifest labels missing `SYNTHETIC_DEMAND` become invalid; the cache never exceeds 4 chunks; `requiredReady` false blocks the clock and exposes `waitingChunkIndex`. Spies on `localStorage`, `sessionStorage`, `indexedDB`, `caches`, `history.pushState`, `history.replaceState`, `bus.emit` and the logger find no presigned URL or query string (8.11, 8.12, 2.2, 14.17).
     - _Requirements: 2.2, 8.3, 8.5, 8.8, 8.9, 8.11, 8.12, 9.6, 14.17_
 
-  - [ ] 15.4 Write the worker browser test
+  - [x] 15.4 Write the worker browser test
     - `chunks/chunk-worker.browser.test.ts` in `test:browser` with a real `DecompressionStream` and `crypto.subtle` against a gzip chunk from the X-08 fixture produced by the Python `chunk_frames`: the checksum matches the manifest entry and the decode succeeds; a flipped byte gives `PLAYBACK_CHECKSUM_MISMATCH`; an already-decompressed body gives `PLAYBACK_CHECKSUM_MISMATCH` through the gzip magic check. The decoded buffers arrive detached on the worker side (transferables).
     - _Requirements: 8.4, 8.5, 8.6_
 
-- [ ] 16. Vehicle_Layer
-  - [ ] 16.1 Implement `layers/placement.ts`
+- [x] 16. Vehicle_Layer
+  - [x] 16.1 Implement `layers/placement.ts`
     - Named import of `MercatorCoordinate` from `maplibre-gl` (v6 ESM). `Placement`, `createPlacement(origin)`, `lngLatToLocal` (east, north, up metres relative to the study area origin through `MercatorCoordinate.fromLngLat`), `localToLngLat` (through `toLngLat`), `scaleAt` (local `meterInMercatorCoordinateUnits()` over the origin's) and `headingToRotationZ` (`−heading × π / 180`). No SUMO x/y code.
     - _Requirements: 3.1, 3.2, 3.3_
 
-  - [ ] 16.2 Write property test for Mercator placement
+  - [x] 16.2 Write property test for Mercator placement
     - **Property 2: Mercator placement round trip**
     - File `layers/placement.property-2.test.ts`; points and origins inside generated `bboxWgs84` values within `SERVICE_REGION_BBOX_WGS84`; tolerance 1e-9 degrees.
     - **Validates: Requirements 3.4**
 
-  - [ ] 16.3 Implement `layers/mesh-factory.ts`
+  - [x] 16.3 Implement `layers/mesh-factory.ts`
     - One merged `BufferGeometry` per `VehicleMeshSpec` (parts merged with `mergeGeometries`), one `MeshLambertMaterial` per group, and `createGroupMesh(key, capacity)` returning an `InstancedMesh` with `DynamicDrawUsage`, `frustumCulled = false` and capacity rounded up to a multiple of 64. Meshes are sized in metres; the layer scales them per instance.
     - _Requirements: 2.4, 2.8, 2.9, 2.10_
 
-  - [ ] 16.4 Implement `layers/vehicle-layer.ts`
+  - [x] 16.4 Implement `layers/vehicle-layer.ts`
     - Follow `.kiro/skills/maplibre-threejs-overlay/SKILL.md`. `VehicleLayerOptions`, `VehicleLayer` and `createVehicleLayer` as in design: `type: 'custom'`, `renderingMode: '3d'`; `onAdd(map, gl)` creates `THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true })` with `autoClear = false`, one scene with a hemisphere and a directional light, and a `THREE.Camera` with `matrixAutoUpdate = false` (2.5).
     - `render(gl, { modelViewProjectionMatrix })` sets `camera.projectionMatrix = mvp × originMatrix`, `renderer.resetState()`, `renderer.render(scene, camera)`, inside `try/catch` forwarding to `onError` (11.4).
     - `prerender`: read `t` from the injected clock snapshot (never frame time), skip when `t`, window, terrain state and shown limit are unchanged; `interpolator.sample`, `selectShownVehicles` when limited, `groupVehicles`, `placeHeights` with the Elevation_Sampler or flat, `resolveBaseHeights`; per group set `mesh.count`, compose `lngLatToLocal`, `headingToRotationZ` and `scaleAt` into one scratch `Matrix4`, `setMatrixAt`, `instanceMatrix.needsUpdate = true`; `onFrameStats` at most 4 times per second (2.4, 3.2, 3.3, 14.10 to 14.12).
     - `setTrackWindow` creates one `InstancedMesh` per group key present in the window and none for an absent key (2.7), rebuilds a mesh whose capacity is exceeded and disposes the old one, and reports unknown types through `onUnknownTypes` (2.10). `setTerrainOn(false)` clears the `last` height map. `onRemove` disposes every geometry and material, calls `renderer.dispose()` and drops references.
     - _Requirements: 2.4, 2.5, 2.7, 2.8, 2.10, 3.2, 3.3, 6.5, 11.4, 14.10, 14.11, 14.12_
 
-  - [ ] 16.5 Write Vehicle_Layer example tests
+  - [x] 16.5 Write Vehicle_Layer example tests
     - Fake map and stubbed `gl`: one `InstancedMesh` per present key and none for an absent key; `renderer.info.render.calls` after one render equals the group-key count at 10 and at 300 vehicles; `mesh.count` equals the visible counts; instance heights equal `placeHeights` within 0.01 m with terrain on and 0 with terrain off; `renderer.info.memory` returns to its pre-mount values after two consecutive replays are removed; `headingToRotationZ(90) === −π/2`; a throw in `render` reaches `onError`; positions are read from the clock snapshot, so two renders at the same `t` produce identical matrices.
     - _Requirements: 2.4, 2.7, 3.3, 11.4, 14.10, 14.11_
 
-- [ ] 17. Building, telemetry, live-feed binding, highlight and congestion layers
-  - [ ] 17.1 Implement `layers/layer-ids.ts` and `layers/building-layer.ts`
+- [x] 17. Building, telemetry, live-feed binding, highlight and congestion layers
+  - [x] 17.1 Implement `layers/layer-ids.ts` and `layers/building-layer.ts`
     - Layer IDs `simtj-pb-congestion`, `simtj-pb-highlight`, `simtj-pb-buildings`, `simtj-pb-vehicles`, `simtj-pb-telemetry` and the bottom-to-top order before the first `symbol` layer.
     - `findBuildingSpec(style)` (pure): style layer with `source-layer` `building`; copy an existing `fill-extrusion` layer's height and base expressions, else `['coalesce', ['get', 'render_height'], 0]` and `['coalesce', ['get', 'render_min_height'], 0]`; `beforeId` the first `symbol` layer; `null` when absent (2.1, 2.3, A-05). `mountBuildingLayer(map, spec)` adds `simtj-pb-buildings` (`fill-extrusion`, opacity 0.85) from the style's own vector source, hides an existing style extrusion layer and restores it on unmount. No building data is copied or stored (2.2). No per-building terrain offset (14.14).
     - _Requirements: 2.1, 2.2, 2.3, 14.14_
 
-  - [ ] 17.2 Implement `layers/telemetry-layer.ts`
+  - [x] 17.2 Implement `layers/telemetry-layer.ts`
     - GeoJSON source `simtj-pb-telemetry` updated with `setData` from `liveDots(...)`, drawn by a `circle` layer of radius 5 px, fill `#FFFFFF`, stroke 2 px `#C2185B`. Mounted only while the view model includes `telemetry`; removed and cleared on `replayReady`, mode change and unmount. No Three.js object.
     - _Requirements: 7.3, 7.4, 7.5, 13.4_
 
-  - [ ] 17.3 Implement `session/live-feed-binding.ts`
+  - [x] 17.3 Implement `session/live-feed-binding.ts`
     - `bindLiveFeed(bus, getContext, onChange)` subscribes with `bus.on` to `realtime.telemetrySample` and `realtime.replayReady` and with `bus.subscribe` to `realtime.runState`, projects `RunStateSnapshot` to `LiveRunState`, stamps `atMs` from an injected `nowMs`, folds with `reduceLiveFeed` and calls `onChange` only when the state object changed. Returns one unsubscribe for all three. Subscribes only while `vm.acceptTelemetry`. Replaces state with `emptyLiveFeed(newRunId)` when the active run changes. Imports types only from `apps/web/src/shared/events`; no `connect`, `start` or `stop` member and no MQTT client, `WebSocket` or `EventSource`. A 1 s injected interval re-evaluates freshness and dots.
     - _Requirements: 7.2, 7.5, 13.4, 15.3, 15.4, 15.5, 15.6, 15.8, 15.10_
 
-  - [ ] 17.4 Write property test for telemetry dots
+  - [x] 17.4 Write property test for telemetry dots
     - **Property 20: Telemetry dots follow only the active run, its status and the Role**
     - File `session/live-feed-binding.property-20.test.ts`; stubbed App_Event_Bus with `on`, `subscribe` and `get`; grants from `createRoleGate`; oracle from `PERMISSION_MATRIX`; up to 200 steps from `arbLiveEventSequence`.
     - **Validates: Requirements 15.10** (and 7.2, 7.3, 7.5, 13.4, 15.5, 15.6, 15.8)
 
-  - [ ] 17.5 Implement `layers/highlight-layer.ts`
+  - [x] 17.5 Implement `layers/highlight-layer.ts`
     - `simtj-pb-highlight`: a 6 px line for an edge or a ringed circle for a junction, from the roads artifact (`networkArtifact` with `role: 'roads'`, fetched once per network revision when a selection exists). `setSelected(feature | null)` returns `false` when the ID is absent from the roads collection, so the caller announces 1.7.
     - _Requirements: 1.4, 1.7_
 
-  - [ ] 17.6 Implement `layers/congestion-layer.ts` and the legend (P1)
+  - [x] 17.6 Implement `layers/congestion-layer.ts` and the legend (P1)
     - Mounted only when the Results_Response provides contract-validated per-edge metrics (X-02); otherwise the toggle is disabled with `playback.congestion.unavailable` (5.5). Writes `colorForValue(ramp, value)` into a `color` property of the roads GeoJSON; paint `['get', 'color']`, so no other input reaches the color (5.1, 5.6, PB-10). An edge with no value uses `noDataColor` and "No data" in the legend (5.4). `CongestionLegend.tsx` names the metric, its unit from the contract unit map and each breakpoint, with `playback.congestion.disclaimer` next to it (5.2, 5.3).
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6_
 
-  - [ ] 17.7 Write layer example tests
+  - [x] 17.7 Write layer example tests
     - `findBuildingSpec` over a MapTiler-like style fixture, a style with an existing extrusion layer and a style without buildings (2.1, 2.3). Telemetry: a sample for the active run draws dots; a sample for another run is ignored; `replayReady` clears dots and offers "Open replay"; with a 3D Player role no telemetry layer is mounted and no bus handler is subscribed (7.3, 7.5, 13.4). Highlight: an absent ID returns `false`. Congestion: a missing value draws `#9E9E9E`; no metrics disables the toggle with the 5.5 text; the legend shows the 5.3 text.
     - _Requirements: 2.1, 2.3, 5.3, 5.4, 5.5, 7.3, 7.5, 13.4_
 
-- [ ] 18. Terrain
-  - [ ] 18.1 Implement `terrain/elevation-sampler.ts` and `terrain/terrain-controller.ts`
+- [x] 18. Terrain
+  - [x] 18.1 Implement `terrain/elevation-sampler.ts` and `terrain/terrain-controller.ts`
     - `createElevationSampler(map)`: `undefined` without `getTerrain()` or for a `null` query; `undefined` for a `0` reading while the DEM state is not `loaded` (`getElevationAndDEMStateForLngLat` when exposed, else `isSourceLoaded`); otherwise `raw / (spec.exaggeration ?? 1)`, because v6 already multiplies (PB-2, A-14). Re-verify the multiplier against the pinned `maplibre-gl` version in a code comment with the version.
     - `createTerrainController(map, terrainSourceId, logger)`: starts `off`, or `unavailable` when `terrainSourceId` is `null` (14.1, 14.6). `setOn(true)` calls `map.setTerrain({ source: 'simtj-terrain', exaggeration: TERRAIN_EXAGGERATION })`; `setOn(false)` calls `map.setTerrain(null)` (14.4, 14.5, 14.9). A map `error` whose `sourceId` is `simtj-terrain` while on, or an earlier TileJSON error when turning on, calls `setTerrain(null)`, sets `failed` and logs `PLAYBACK_TERRAIN_UNAVAILABLE` (14.7). The controller never calls the clock (14.8). Nothing is persisted (14.17).
     - _Requirements: 14.1, 14.4, 14.5, 14.6, 14.7, 14.8, 14.9, 14.12, 14.17_
 
-  - [ ] 18.2 Implement `terrain/attribution-html.ts`, `TerrainToggle.tsx`, `TerrainNote.tsx` and `TerrainAttribution.tsx`
+  - [x] 18.2 Implement `terrain/attribution-html.ts`, `TerrainToggle.tsx`, `TerrainNote.tsx` and `TerrainAttribution.tsx`
     - `parseAttributionHtml(html)` (pure): text segments and `https` links only, never raw HTML. `TerrainToggle`: `<button aria-pressed>` with visible label `t('playback.terrain')`, disabled with `playback.terrainUnavailable` next to it when `unavailable`, `playback.terrainFailed` after a failure, and `announce(t(on ? 'playback.terrainOn' : 'playback.terrainOff'))` once per user change. `TerrainNote` renders `playback.terrainNote` while on. `TerrainAttribution` renders the terrain source attribution next to the shell `MapAttribution` while on, keeping `tileAttribution` and OSM attribution visible.
     - _Requirements: 2.6, 14.2, 14.3, 14.6, 14.7, 14.15, 14.18, 14.22_
 
-  - [ ] 18.3 Write terrain example tests
+  - [x] 18.3 Write terrain example tests
     - Default off with no `setTerrain` call. `null` `terrainSourceId` disables the toggle with the 14.6 text. Toggle on calls `setTerrain({ source: 'simtj-terrain', exaggeration: 1 })`. A source `error` turns it off with the 14.7 text and log. The clock snapshot is identical before and after toggles and failures (14.8). A fake map returning 200 at exaggeration 2 gives a sampler value of 100; a `0` with DEM not loaded gives `undefined`. `parseAttributionHtml` drops `javascript:` links and tags. Spies find no terrain data in `localStorage`, `sessionStorage`, `indexedDB` or `caches` (14.17).
     - _Requirements: 14.1, 14.4, 14.6, 14.7, 14.8, 14.17, 14.18_
 
-- [ ] 19. Playback_Controls, keymap and loop
-  - [ ] 19.1 Implement `controls/keymap.ts`
+- [x] 19. Playback_Controls, keymap and loop
+  - [x] 19.1 Implement `controls/keymap.ts`
     - `KeyAction` and `keyToAction(e)`: Space → `togglePlay`, Left/Right → `step`, Shift+Left/Right → `seekBy ±SEEK_JUMP_SECONDS`, `[`/`]` → `speed ∓1`; `null` with Ctrl, Alt or Meta.
     - _Requirements: 10.2_
 
-  - [ ] 19.2 Implement `controls/playback-loop.ts`
+  - [x] 19.2 Implement `controls/playback-loop.ts`
     - `startPlaybackLoop({ clock, map, raf, caf })`: one `requestAnimationFrame` chain calling `clock.advance(frameDeltaTicks(prev, now) / 1e6)` and `map.triggerRepaint()`; runs while `isPlaying` or a one-shot repaint is pending (seek, step, terrain change) and stops otherwise. Records frame timestamps in a ring buffer of `FPS_WINDOW_SECONDS` and once per second calls `decideVisibleCount`, passing the result to `setShownLimit` and to the view for `playback.showingReduced`.
     - _Requirements: 4.13, 6.5, 6.6_
 
-  - [ ] 19.3 Implement `controls/PlaybackControls.tsx`
+  - [x] 19.3 Implement `controls/PlaybackControls.tsx`
     - Native `<button>` toggle "Play"/"Pause" whose name follows the state, "Step back", "Step forward", `<input type="range">` "Simulation time" with `step` equal to the sample interval, `<select>` "Playback speed" (10.1). `keydown` on the controls container and the canvas container calls `preventDefault` for mapped keys only; mapped arrows replace the native range step (10.2). Time text `formatSimTime(t)` of `formatSimTime(duration)` and speed `t('playback.speedValue', { speed })`, refreshed at 4 Hz (10.3). Announcements in action handlers only (10.4). `prefers-reduced-motion: reduce` read through `matchMedia` opens paused and uses `jumpTo` (10.5). Focus ring uses `--focus-ring` (10.8). `playback.loadingChunk` with the chunk index while blocked (8.9).
     - _Requirements: 8.9, 10.1, 10.2, 10.3, 10.4, 10.5, 10.8_
 
-  - [ ] 19.4 Write controls example tests
+  - [x] 19.4 Write controls example tests
     - `keyToAction` table including modifiers. Announcements once per action and never on ticks (spy on `announce`). Reduced motion opens paused and uses `jumpTo`. Accessible names of the six controls in both locales. The controls' focus style uses `--focus-ring`. The loop with a fake `raf` stops when paused, caps a 1 s gap at 0.25 s and calls `setShownLimit` when fps drops below 20.
     - _Requirements: 4.13, 6.5, 10.1, 10.2, 10.4, 10.5, 10.8_
 
-- [ ] 20. Scene_Summary, fallbacks, composition and catalog
-  - [ ] 20.1 Implement `summary/SceneSummary.tsx`
+- [x] 20. Scene_Summary, fallbacks, composition and catalog
+  - [x] 20.1 Implement `summary/SceneSummary.tsx`
     - `<section aria-labelledby>` with heading "Scene summary", not a live region, updated at 1 Hz from `buildSceneSummary`: mode, time, vehicles shown and "of {total}" when reduced, per-class counts with `playback.vehicleType.<key>` labels and "Other vehicle" when non-zero, the selected road segment or intersection with metric values and units or the "not available" text, and the Terrain_Note when terrain is on.
     - _Requirements: 6.6, 10.6, 10.9, 10.10, 14.16_
 
-  - [ ] 20.2 Implement `fallback/detect-webgl.ts`, `WebGLFallback.tsx` and `ContextLostPanel.tsx`
+  - [x] 20.2 Implement `fallback/detect-webgl.ts`, `WebGLFallback.tsx` and `ContextLostPanel.tsx`
     - `detectWebGL2(create)` returns true only for a WebGL2 context (PB-3). `WebGLFallback` shows `playback.webglUnavailable` and "Open 2D view", navigating to `/projects/:projectId/editor` with `map.view` unchanged. `ContextLostPanel`: a `webglcontextlost` listener on `map.getCanvas()` calls `preventDefault()`, `clock.pause()`, logs `PLAYBACK_CONTEXT_LOST` and shows `playback.contextLost` with "Reload 3D view" (remounts the `MapProvider` subtree under a new `key`, keeping chunks, clock and session, PB-9) and "Open 2D view".
     - _Requirements: 11.1, 11.2, 11.3_
 
-  - [ ] 20.3 Implement `PlaybackView.tsx`
+  - [x] 20.3 Implement `PlaybackView.tsx`
     - Composition: `detectWebGL2()` first, then `<MapProvider initialView={deriveEntryCamera(map.view)}>`; `route-run`, `use-run-session`, `shared-view`, the Chunk_Loader, the clock, the loop, the layers in the design order, the terrain controller, controls, Scene_Summary and status area, all driven by `derivePlaybackView`. `setDataModeLabel('playback', vm.dataMode)` on every change and `null` on unmount, so the slot holds exactly `LIVE`, `REPLAY` or "No run loaded" (7.1, 7.2, 7.7); `claimSimulatedLabel('playback')` while a run view is shown, never touching `SYNTHETIC_DEMAND` or `PRECOMPUTED` (7.6). Status copy for `forbidden`, `error`, `invalid`, `failed` (with `playback.failure.<category>`), `cancelled`, `inProgressLive`, `inProgressNoLive`, `loading`, `noRun`, `waitingForLiveSamples`, `noBuildings` and `showingReduced`. Links "Open 2D view" always, "Run simulation" iff `run.create`, "Edit in 2D" iff `scenarioVersion.save`; no control that creates, cancels or edits anything (13.6 to 13.10). "Open replay" when `offerOpenReplay`. Layer errors from `onLayerError` are stored, logged as `PLAYBACK_RENDER_ERROR` with `runId` and `correlationId`, and rethrown in the next render so the Feature_Boundary contains them (11.4). Tile and OSM attribution stay visible (2.6).
     - _Requirements: 2.3, 2.6, 6.5, 7.1, 7.2, 7.4, 7.5, 7.6, 7.7, 9.2, 9.3, 9.4, 9.5, 11.4, 13.3, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10, 13.11, 15.2, 15.8_
 
-  - [ ] 20.4 Wire `index.tsx`
+  - [x] 20.4 Wire `index.tsx`
     - Replace the placeholder: `PlaybackFeature(FeatureEntryProps)` reads `useCurrentRole()`, builds the Role_Gate and renders `PlaybackView` with injected production dependencies (Api_Client, `fetch`, worker port, logger, `requestAnimationFrame`, `nowMs`). Export the page objects for `integration-owner` from `features/playback/testing/page-objects.ts`.
     - _Requirements: 13.1, 13.3_
 
-  - [ ] 20.5 Write composition and role component tests
+  - [x] 20.5 Write composition and role component tests
     - One component test per Role (Admin, Scenario Admin, Scenario Runner, 3D Player) opening a `SUCCEEDED` run and a `RUNNING` run with telemetry events on a stubbed bus, asserting rendered layers, Label_Bar value, status text and links (13.14). No WebGL2 shows 11.2 and "Open 2D view" keeps `map.view`. A simulated `webglcontextlost` pauses and shows 11.3; "Reload 3D view" resumes at the same simulation time without a refetch. A layer throw reaches the Feature_Boundary and logs `PLAYBACK_RENDER_ERROR`. A 404 from the roads artifact mid-session ends the session as not found. The `SYNTHETIC_DEMAND` and `PRECOMPUTED` labels are untouched. Every view renders in `en-US` and `es-MX`.
     - _Requirements: 7.6, 7.7, 9.5, 11.2, 11.3, 11.4, 13.14_
 
-  - [ ] 20.6 Write the catalog key check
+  - [x] 20.6 Write the catalog key check
     - `catalog.test.ts` runs the shell `checkCatalogs` on the `playback` namespace and lists every key the feature uses (collected from `t('playback.…')` calls by a source scan); it fails on a `MISSING_KEY` in either locale or a `BANNED_WORDING` hit, and asserts the exact 10.10 vehicle labels, "Terrain" / "Relieve", the 14.15 Terrain_Note values, `noRun` and `waitingForLiveSamples` in both locales.
     - _Requirements: 10.10, 13.13, 14.2, 14.15, 14.22, 15.9_
 
-- [ ] 21. Checkpoint: playback feature
+- [x] 21. Checkpoint: playback feature
   - Run `pnpm --filter @simtj/web test`, `pnpm --filter @simtj/web typecheck`, `pnpm --filter @simtj/web lint`, `pnpm --filter @simtj/playback test` and `pnpm lint`. Confirm Properties 2, 9, 19 and 20 ran at 100 runs each. Ensure all pass, and ask the user if questions arise.
 
 - [ ] 22. Accessibility, benchmark and `PERFORMANCE.md`

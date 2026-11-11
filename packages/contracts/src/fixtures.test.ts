@@ -222,6 +222,8 @@ describe('Fixture_Suite: valid fixtures parse (17.3, 18.6)', () => {
   });
 });
 
+const INVALID_FIXTURE_TIMEOUT_MS = 20_000;
+
 describe('Fixture_Suite: invalid fixtures fail as expected (17.2, 17.3)', () => {
   it.each(invalidCases)('$label', ({ contractDir, caseName, file }) => {
     const name = resolveContract(contractDir);
@@ -241,5 +243,8 @@ describe('Fixture_Suite: invalid fixtures fail as expected (17.2, 17.3)', () => 
     expect(actualPaths).toEqual([...new Set(expected.paths)].sort());
     const actualPairs = result.issues.fieldErrors.map((fe) => [fe.path, fe.code]);
     for (const pair of fieldCodes) expect(actualPairs).toContainEqual(pair);
-  });
+    // The unroutable-trips/bound-MAX_TRIP_COUNT case measured 1.2 s alone and
+    // 5.3 s with root `pnpm test` plus web tests in parallel (it failed at the
+    // 5 s default). Every other case is under 0.2 s alone.
+  }, INVALID_FIXTURE_TIMEOUT_MS);
 });

@@ -180,6 +180,35 @@ describe('GET /runs/{runId}/results', () => {
     }
   });
 
+  it('presigns edge-metrics.json as one more url when the manifest lists it (X-02)', async () => {
+    const api = await makeApi();
+    const prefix = PREFIX('run-edge1');
+    await putSucceeded(api, 'run-edge1', {
+      manifest: {
+        edgeMetricsKey: `${prefix}edge-metrics.json`,
+        trajectoryChunks: [
+          { chunkIndex: 1, startSimTimeSeconds: 0, endSimTimeSeconds: 60 },
+          { chunkIndex: 2, startSimTimeSeconds: 60, endSimTimeSeconds: 120 },
+        ],
+        artifactChecksums: [
+          { s3Key: `${prefix}metrics.json`, checksum: `sha256:${'1'.repeat(64)}` },
+          { s3Key: `${prefix}trajectories-0001.json.gz`, checksum: `sha256:${'2'.repeat(64)}` },
+          { s3Key: `${prefix}trajectories-0002.json.gz`, checksum: `sha256:${'3'.repeat(64)}` },
+          { s3Key: `${prefix}edge-metrics.json`, checksum: `sha256:${'4'.repeat(64)}` },
+        ],
+      },
+    });
+    const result = await results(api, 'run-edge1');
+    expect(result.statusCode).toBe(200);
+    const view = parseJson<{ urls: { s3Key: string; url: string }[] }>(result);
+    expect(view.urls.map((u) => u.s3Key)).toEqual([
+      `${prefix}metrics.json`,
+      `${prefix}trajectories-0001.json.gz`,
+      `${prefix}trajectories-0002.json.gz`,
+      `${prefix}edge-metrics.json`,
+    ]);
+    expect(view.urls.at(-1)?.url).toContain('expires=900');
+  });
   it('409 naming the status and no URL for a run that is not SUCCEEDED (14.4)', async () => {
     const api = await makeApi();
     await api.db.putItem(buildRunItem(baseRun('run-r1', { status: 'RUNNING' })));

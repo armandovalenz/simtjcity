@@ -86,3 +86,20 @@ Not measured as targets; the values are defaults awaiting evidence from a deploy
 |---|---|---|
 | `DEFAULT_TRAJECTORY_SAMPLE_SECONDS` | 1 | hypothesis (A-04) |
 | `DEFAULT_RUN_DURATION_SECONDS` | 3,600 | hypothesis (A-04) |
+
+## Edge metrics and trajectory windows (DC-32 X-01, X-02), measured 2026-11-11
+Same machine and input as above (Apple M5, `arm64`, SUMO 1.28.0, Zona Río baseline, seed 42,
+3600 s, empty patch set), `uv run python -m simtj_runner.cli local`, `/usr/bin/time -l`, one run
+after the change, nothing averaged. Runner exit code 0.
+| Item | Measured |
+|---|---|
+| `local` wall time, whole process | 4.81 s (steps ms: versions 257, inputs 8, patch 9, reroute 572, simulation 1,911, metrics 25, upload 1,254) |
+| Peak resident set size of the process | 179,863,552 B (`/usr/bin/time -l`) |
+| `edge-metrics.json` | 62,338 B, 645 edges (only edges a vehicle sampled) |
+| Largest values in it | occupancy 37.54 %, mean speed 28.85 m/s, mean waiting 253.43 s per vehicle (whole-run averages) |
+| `edge-metrics.json` across 3 real runs of the same inputs | byte-identical (same SHA-256 each time) |
+| `manifest.trajectoryChunks` | 1 entry, 25 to 3600 s (last end clamped to `durationSeconds`) |
+The `metrics` step (which now also parses `edgedata.xml`) took 25 ms here. The first of the
+three real runs took 59 s wall at 6 % CPU on this machine; its steps were not timed and the cause
+was not investigated (the other two took about 5 s). The 4.81 s figure is not an average. No
+cloud, Fargate or S3 figure exists.

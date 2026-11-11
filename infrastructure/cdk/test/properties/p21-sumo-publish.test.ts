@@ -153,12 +153,7 @@ function runTopicArn(
 }
 
 /** A concrete non-run topic ARN under the same project in `env`. */
-function nonRunTopicArn(
-  env: EnvName,
-  region: string,
-  account: string,
-  projectId: string,
-): string {
+function nonRunTopicArn(env: EnvName, region: string, account: string, projectId: string): string {
   return `arn:aws:iot:${region}:${account}:topic/simtj/${env}/projects/${projectId}/other`;
 }
 

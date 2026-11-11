@@ -44,7 +44,9 @@ describe('credential-free ARN composers', () => {
 
   it('builds each CDK bootstrap role ARN from account and region', () => {
     const arn = cdkBootstrapRoleArn(stack(), 'deploy', '123456789012', 'us-west-2');
-    expect(arn).toContain(':iam::123456789012:role/cdk-hnb659fds-deploy-role-123456789012-us-west-2');
+    expect(arn).toContain(
+      ':iam::123456789012:role/cdk-hnb659fds-deploy-role-123456789012-us-west-2',
+    );
   });
 
   it('builds all three bootstrap role ARNs', () => {

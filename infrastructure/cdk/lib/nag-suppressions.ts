@@ -21,7 +21,11 @@
 // not duplicate 23.2's test.
 
 import type { Stack } from 'aws-cdk-lib';
-import { NagSuppressions, type NagPackSuppression, type NagPackSuppressionAppliesTo } from 'cdk-nag';
+import {
+  NagSuppressions,
+  type NagPackSuppression,
+  type NagPackSuppressionAppliesTo,
+} from 'cdk-nag';
 
 /**
  * One cdk-nag suppression with its rule ID and a written reason. `appliesTo`
@@ -167,7 +171,9 @@ export const WEB_STACK_PATH_SUPPRESSIONS: readonly PathScopedSuppression[] = [
     id: 'AwsSolutions-IAM4',
     reason:
       'CDK framework-owned BucketDeployment handler role (21.15–21.17). AWSLambdaBasicExecutionRole grants only standard Lambda log writes to the handler function on its own log group; the S3 read/write and CloudFront invalidation permissions are scoped on the handler policy, not this managed policy.',
-    appliesTo: ['Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'],
+    appliesTo: [
+      'Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole',
+    ],
   },
   {
     path: 'Custom::CDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756C/ServiceRole/DefaultPolicy/Resource',
@@ -268,7 +274,9 @@ export const AUTH_STACK_PATH_SUPPRESSIONS: readonly PathScopedSuppression[] = [
     id: 'AwsSolutions-IAM4',
     reason:
       'CDK framework-owned AwsCustomResource provider role for the SES sending-authorization custom resource (SesIdentityPolicy, 14.23/14.50). AWSLambdaBasicExecutionRole grants only standard Lambda log writes to the provider function; the SES identity-policy actions are scoped on the custom resource itself and never include ses:Send* (NO_SES_SEND, 14.33).',
-    appliesTo: ['Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'],
+    appliesTo: [
+      'Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole',
+    ],
   },
   {
     // The Pre_Token_Trigger Component_Role's only statement is the own-log-group
@@ -344,7 +352,9 @@ export const AGENTS_STACK_PATH_SUPPRESSIONS: readonly PathScopedSuppression[] = 
     id: 'AwsSolutions-IAM4',
     reason:
       'CDK framework-owned AwsCustomResource provider role for the runtime log-group retention (PutRetentionPolicy, 5.12). AWSLambdaBasicExecutionRole grants only standard Lambda log writes to the provider function; the custom resource itself holds only logs:PutRetentionPolicy scoped to the one runtime log group.',
-    appliesTo: ['Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'],
+    appliesTo: [
+      'Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole',
+    ],
   },
 ] as const;
 
@@ -420,6 +430,11 @@ export const AGENTS_STACK_IAM5_SUPPRESSIONS: readonly NagSuppression[] = [
  *   added to a Simulation role would still surface here for review.
  */
 export const SIMULATION_STACK_SUPPRESSIONS: readonly NagSuppression[] = [
+  {
+    id: 'AwsSolutions-ECS2',
+    reason:
+      'The three task definitions set plain container environment variables (SR-07): resource names (artifact bucket, table names), the Environment name, the Limits_Parameter path prefix and the IoT data endpoint. None is a secret (10.5): no token, credential or key is ever placed in a task definition, and the per-run values (run id, correlation id, manifest key) are injected per execution by the state machine, not baked in. Moving non-secret names into SSM secrets would add an IAM read per task and an extra failure mode on the run path without protecting anything. Any real secret would still need Secrets Manager.',
+  },
   {
     id: 'AwsSolutions-ECS4',
     reason:
@@ -505,7 +520,9 @@ export const REALTIME_STACK_PATH_SUPPRESSIONS: readonly PathScopedSuppression[] 
     id: 'AwsSolutions-IAM4',
     reason:
       'CDK framework-owned AwsCustomResource provider role for the IotEndpoint custom resource (iot:DescribeEndpoint, A-39). AWSLambdaBasicExecutionRole grants only standard Lambda log writes to the provider function; the IoT action is scoped on the custom resource itself and is the sanctioned unscoped exception (iam-exceptions.ts).',
-    appliesTo: ['Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'],
+    appliesTo: [
+      'Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole',
+    ],
   },
   {
     path: 'IotEndpoint/DescribeEndpoint/CustomResourcePolicy/Resource',

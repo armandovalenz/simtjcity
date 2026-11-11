@@ -262,35 +262,45 @@ const byteSeedsArb = fc.array(fc.nat({ max: 65535 }), { minLength: 1, maxLength:
 describe('Feature: infrastructure-security', () => {
   it('Property 18: The fallback seeder copies only verified real runs (Validates: Requirements 7.3, 7.4, 7.6)', () => {
     fc.assert(
-      fc.property(succeededManifestArb, byteSeedsArb, mutationArb, (manifest, byteSeeds, mutation) => {
-        const testCase = buildCase(manifest, byteSeeds, mutation);
+      fc.property(
+        succeededManifestArb,
+        byteSeedsArb,
+        mutationArb,
+        (manifest, byteSeeds, mutation) => {
+          const testCase = buildCase(manifest, byteSeeds, mutation);
 
-        const result = checkSeedSource(
-          parseContract,
-          testCase.manifestJson,
-          testCase.objects,
-          testCase.writer,
-        );
+          const result = checkSeedSource(
+            parseContract,
+            testCase.manifestJson,
+            testCase.objects,
+            testCase.writer,
+          );
 
-        if (testCase.expectedOk) {
-          // IFF direction (verified real run ⇒ ok): every ordered check passes.
-          expect(result).toEqual({ ok: true });
-        } else {
-          // Refusal with the FIRST failing reason in SEED_REFUSAL_ORDER.
-          expect(result.ok).toBe(false);
-          expect(testCase.expectedReason).not.toBeUndefined();
-          expect(result).toEqual({ ok: false, reason: testCase.expectedReason });
-          // The returned reason is a known member of the fixed order.
-          if (!result.ok) {
-            expect(SEED_REFUSAL_ORDER).toContain(result.reason);
+          if (testCase.expectedOk) {
+            // IFF direction (verified real run ⇒ ok): every ordered check passes.
+            expect(result).toEqual({ ok: true });
+          } else {
+            // Refusal with the FIRST failing reason in SEED_REFUSAL_ORDER.
+            expect(result.ok).toBe(false);
+            expect(testCase.expectedReason).not.toBeUndefined();
+            expect(result).toEqual({ ok: false, reason: testCase.expectedReason });
+            // The returned reason is a known member of the fixed order.
+            if (!result.ok) {
+              expect(SEED_REFUSAL_ORDER).toContain(result.reason);
+            }
           }
-        }
 
-        // Determinism: identical inputs yield an identical verdict.
-        expect(
-          checkSeedSource(parseContract, testCase.manifestJson, testCase.objects, testCase.writer),
-        ).toEqual(result);
-      }),
+          // Determinism: identical inputs yield an identical verdict.
+          expect(
+            checkSeedSource(
+              parseContract,
+              testCase.manifestJson,
+              testCase.objects,
+              testCase.writer,
+            ),
+          ).toEqual(result);
+        },
+      ),
     );
   });
 });

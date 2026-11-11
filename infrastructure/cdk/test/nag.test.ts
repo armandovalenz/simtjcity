@@ -120,9 +120,7 @@ function assembleApp(env: Env, outdir: string): { app: App; stacks: Stack[] } {
   const auth = new AuthStack(app, p('Auth'), {
     config,
     crossRegionReferences: true,
-    ...(webCert.authCertificate !== undefined
-      ? { authCertificate: webCert.authCertificate }
-      : {}),
+    ...(webCert.authCertificate !== undefined ? { authCertificate: webCert.authCertificate } : {}),
   });
   const agents = new AgentsStack(app, p('Agents'), { config });
   const simulation = new SimulationStack(app, p('Simulation'), {
@@ -134,6 +132,7 @@ function assembleApp(env: Env, outdir: string): { app: App; stacks: Stack[] } {
     projectsTable: metadata.projectsTable,
     simulationsTable: metadata.simulationsTable,
     limits: cost.limits,
+    iotDataEndpoint: 'a1b2c3d4e5f6g7-ats.iot.us-west-2.amazonaws.com',
   });
   const realtime = new RealtimeStack(app, p('Realtime'), {
     config,
@@ -154,6 +153,10 @@ function assembleApp(env: Env, outdir: string): { app: App; stacks: Stack[] } {
       runCreate: simulation.functionsById['run-create'].fn,
       runRead: simulation.functionsById['run-read'].fn,
       runCancel: simulation.functionsById['run-cancel'].fn,
+    },
+    jobStateMachineArns: {
+      networkPrep: simulation.networkPrepStateMachine.stateMachine.stateMachineArn,
+      demandBuild: simulation.demandBuildStateMachine.stateMachine.stateMachineArn,
     },
     agents: agents.runtimes,
   });
@@ -179,7 +182,12 @@ function assembleApp(env: Env, outdir: string): { app: App; stacks: Stack[] } {
     runStateMachine: simulation.runStateMachine.stateMachine,
     networkPrepStateMachine: simulation.networkPrepStateMachine.stateMachine,
     demandBuildStateMachine: simulation.demandBuildStateMachine.stateMachine,
-    functions: [...auth.functions, ...simulation.functions, ...realtime.functions, ...api.functions],
+    functions: [
+      ...auth.functions,
+      ...simulation.functions,
+      ...realtime.functions,
+      ...api.functions,
+    ],
     httpApiId: api.httpApi.apiId,
     apiStageName: api.defaultStage.stageName,
     projectsTable: metadata.projectsTable,
@@ -266,7 +274,9 @@ describe('Feature: infrastructure-security — cdk-nag gate (3.11)', () => {
           // The finding entry carries the rule message under `entry.data`; name
           // the stack and the message so a regression is directly actionable.
           const message =
-            typeof error.entry.data === 'string' ? error.entry.data : JSON.stringify(error.entry.data);
+            typeof error.entry.data === 'string'
+              ? error.entry.data
+              : JSON.stringify(error.entry.data);
           offenders.push(`${stack.stackName} @ ${error.id}: ${message}`);
         }
       }
@@ -274,15 +284,18 @@ describe('Feature: infrastructure-security — cdk-nag gate (3.11)', () => {
     },
   );
 
-  it.each(ENVS)('reports zero AwsSolutions ERROR on the shared CiAccess stack in the %s app', (env) => {
-    const ciAccess = apps[env].stacks.find((s) => s.stackName === CI_ACCESS_STACK_NAME);
-    expect(ciAccess).toBeDefined();
-    const errors = Annotations.fromStack(ciAccess as Stack).findError(
-      '*',
-      Match.stringLikeRegexp('AwsSolutions-.*'),
-    );
-    expect(errors.map((e) => `${e.id}: ${JSON.stringify(e.entry.data)}`)).toEqual([]);
-  });
+  it.each(ENVS)(
+    'reports zero AwsSolutions ERROR on the shared CiAccess stack in the %s app',
+    (env) => {
+      const ciAccess = apps[env].stacks.find((s) => s.stackName === CI_ACCESS_STACK_NAME);
+      expect(ciAccess).toBeDefined();
+      const errors = Annotations.fromStack(ciAccess as Stack).findError(
+        '*',
+        Match.stringLikeRegexp('AwsSolutions-.*'),
+      );
+      expect(errors.map((e) => `${e.id}: ${JSON.stringify(e.entry.data)}`)).toEqual([]);
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------

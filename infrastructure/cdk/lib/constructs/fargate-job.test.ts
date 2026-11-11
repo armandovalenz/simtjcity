@@ -188,9 +188,7 @@ describe('FargateJob', () => {
       Cpu: String(config.compute.prepCpu),
       Memory: String(config.compute.prepMemoryMiB),
       Family: 'simtj-dev-network-prep',
-      ContainerDefinitions: Match.arrayWith([
-        Match.objectLike({ Command: ['prepare-network'] }),
-      ]),
+      ContainerDefinitions: Match.arrayWith([Match.objectLike({ Command: ['prepare-network'] })]),
     });
 
     const defs = JSON.stringify(template.findResources('AWS::ECS::TaskDefinition'));
@@ -201,7 +199,9 @@ describe('FargateJob', () => {
   it('retains the log group with 90-day retention in demo', () => {
     const config = configFor('demo');
     const stack = simulationStack(config, 'SimTJ-Demo-Simulation');
-    const repo = new ecr.Repository(stack, 'SumoRepo', { repositoryName: 'simtj-demo-sumo-runner' });
+    const repo = new ecr.Repository(stack, 'SumoRepo', {
+      repositoryName: 'simtj-demo-sumo-runner',
+    });
 
     new FargateJob(stack, 'Sumo', {
       config,

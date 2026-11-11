@@ -139,6 +139,28 @@ export const LIMIT_DEFINITIONS = [
     readers: ['run-create'],
   },
   {
+    // SR-05 (IR-012): Fargate ARM64 list prices used to estimate run cost
+    // (`costIsEstimate: true`). Hypotheses until checked against the AWS price
+    // list for the target Region; the date and source are recorded in
+    // `infrastructure/cdk/README.md` ("Fargate price parameters").
+    name: 'fargateArm64VcpuHourUsd',
+    default: 0.03238,
+    min: 0,
+    max: 1,
+    integer: false,
+    requestId: 'IR-012',
+    readers: ['run-finalizer', 'run-failure-handler'],
+  },
+  {
+    name: 'fargateArm64GbHourUsd',
+    default: 0.00356,
+    min: 0,
+    max: 1,
+    integer: false,
+    requestId: 'IR-012',
+    readers: ['run-finalizer', 'run-failure-handler'],
+  },
+  {
     name: 'maxNetworkEdges',
     default: 20_000,
     min: 100,
@@ -200,7 +222,7 @@ export const LIMIT_DEFINITIONS = [
     max: 900,
     integer: true,
     requestId: 'IR-019',
-    readers: ['project-delete-worker'],
+    readers: ['project-delete-worker', 'project-delete-api'],
   },
 ] as const satisfies readonly LimitDefinition[];
 

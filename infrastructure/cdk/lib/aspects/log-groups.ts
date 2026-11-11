@@ -78,7 +78,8 @@ export interface LogGroupAspectProps {
 export function logGroupAspectFromConfig(config: InfraConfig): LogGroupAspect {
   return new LogGroupAspect({
     retentionDays: config.observability.retentionDays,
-    removalPolicy: config.removal.stateful === 'RETAIN' ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+    removalPolicy:
+      config.removal.stateful === 'RETAIN' ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
   });
 }
 

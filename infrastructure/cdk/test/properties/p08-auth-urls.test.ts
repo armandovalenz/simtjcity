@@ -50,48 +50,43 @@ const pathArb = fc.oneof(
 describe('Feature: infrastructure-security', () => {
   it('Property 8: Callback and logout URLs come only from origins and paths (Validates: Requirements 14.9)', () => {
     fc.assert(
-      fc.property(
-        fc.array(originArb),
-        pathArb,
-        pathArb,
-        (origins, callbackPath, logoutPath) => {
-          const actual = deriveAuthUrls(origins, callbackPath, logoutPath);
-          const expected = expectedAuthUrls(origins, callbackPath, logoutPath);
+      fc.property(fc.array(originArb), pathArb, pathArb, (origins, callbackPath, logoutPath) => {
+        const actual = deriveAuthUrls(origins, callbackPath, logoutPath);
+        const expected = expectedAuthUrls(origins, callbackPath, logoutPath);
 
-          // First-seen order, duplicates collapsed, no extra entries.
-          expect(actual.callbackUrls).toEqual(expected.callbackUrls);
-          expect(actual.logoutUrls).toEqual(expected.logoutUrls);
+        // First-seen order, duplicates collapsed, no extra entries.
+        expect(actual.callbackUrls).toEqual(expected.callbackUrls);
+        expect(actual.logoutUrls).toEqual(expected.logoutUrls);
 
-          const distinctOrigins = expected.callbackUrls.length;
+        const distinctOrigins = expected.callbackUrls.length;
 
-          // Each URL set covers exactly the distinct origins — one per origin.
-          expect(actual.callbackUrls).toHaveLength(distinctOrigins);
-          expect(actual.logoutUrls).toHaveLength(distinctOrigins);
+        // Each URL set covers exactly the distinct origins — one per origin.
+        expect(actual.callbackUrls).toHaveLength(distinctOrigins);
+        expect(actual.logoutUrls).toHaveLength(distinctOrigins);
 
-          // Every callback URL is some origin + callbackPath; likewise logout.
-          const originSet = new Set(origins);
-          for (const url of actual.callbackUrls) {
-            expect(url.endsWith(callbackPath)).toBe(true);
-            const origin = url.slice(0, url.length - callbackPath.length);
-            expect(originSet.has(origin)).toBe(true);
-          }
-          for (const url of actual.logoutUrls) {
-            expect(url.endsWith(logoutPath)).toBe(true);
-            const origin = url.slice(0, url.length - logoutPath.length);
-            expect(originSet.has(origin)).toBe(true);
-          }
+        // Every callback URL is some origin + callbackPath; likewise logout.
+        const originSet = new Set(origins);
+        for (const url of actual.callbackUrls) {
+          expect(url.endsWith(callbackPath)).toBe(true);
+          const origin = url.slice(0, url.length - callbackPath.length);
+          expect(originSet.has(origin)).toBe(true);
+        }
+        for (const url of actual.logoutUrls) {
+          expect(url.endsWith(logoutPath)).toBe(true);
+          const origin = url.slice(0, url.length - logoutPath.length);
+          expect(originSet.has(origin)).toBe(true);
+        }
 
-          // No URL is invented from outside the input origins.
-          const callbackOrigins = new Set(
-            actual.callbackUrls.map((u) => u.slice(0, u.length - callbackPath.length)),
-          );
-          const logoutOrigins = new Set(
-            actual.logoutUrls.map((u) => u.slice(0, u.length - logoutPath.length)),
-          );
-          expect(callbackOrigins).toEqual(new Set(origins));
-          expect(logoutOrigins).toEqual(new Set(origins));
-        },
-      ),
+        // No URL is invented from outside the input origins.
+        const callbackOrigins = new Set(
+          actual.callbackUrls.map((u) => u.slice(0, u.length - callbackPath.length)),
+        );
+        const logoutOrigins = new Set(
+          actual.logoutUrls.map((u) => u.slice(0, u.length - logoutPath.length)),
+        );
+        expect(callbackOrigins).toEqual(new Set(origins));
+        expect(logoutOrigins).toEqual(new Set(origins));
+      }),
     );
   });
 });

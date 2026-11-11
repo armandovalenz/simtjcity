@@ -35,17 +35,14 @@ function expectedMissing(rowIds: readonly string[], references: readonly string[
  * Only `requestId` matters to the link checker, so the other cells are constant.
  */
 const rowsArb: fc.Arbitrary<RegisterRow[]> = fc.nat({ max: 12 }).map((count) =>
-  Array.from(
-    { length: count },
-    (_unused, index): RegisterRow => ({
-      requestId: requestId(index + 1),
-      requestingSpec: 'spec',
-      resources: 'resources',
-      permissions: 'permissions',
-      status: 'REQUESTED',
-      pr: '—',
-    }),
-  ),
+  Array.from({ length: count }, (_unused, index): RegisterRow => ({
+    requestId: requestId(index + 1),
+    requestingSpec: 'spec',
+    resources: 'resources',
+    permissions: 'permissions',
+    status: 'REQUESTED',
+    pr: '—',
+  })),
 );
 
 describe('Feature: infrastructure-security', () => {

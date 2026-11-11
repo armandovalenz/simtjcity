@@ -112,7 +112,8 @@ function allActions(template: Template, roleLogicalIdFragment: string): string[]
       logicalId.includes(roleLogicalIdFragment) ||
       roles.some((r) => (r.Ref ?? '').includes(roleLogicalIdFragment));
     if (!attachesToRole) continue;
-    const doc = (resource.Properties as { PolicyDocument: { Statement: unknown[] } }).PolicyDocument;
+    const doc = (resource.Properties as { PolicyDocument: { Statement: unknown[] } })
+      .PolicyDocument;
     for (const statement of doc.Statement as Array<{ Action?: string | string[] }>) {
       const action = statement.Action;
       if (typeof action === 'string') actions.push(action);
@@ -180,26 +181,29 @@ describe('Feature: infrastructure-security — CI_Access_Stack (R16)', () => {
   it.each([
     ['dev', 'SimTJ-Shared-Deploy-dev'],
     ['demo', 'SimTJ-Shared-Deploy-demo'],
-  ] as const)('deploy role %s trusts web identity with exact sub and aud (16.2)', (env, roleName) => {
-    templateFor().hasResourceProperties(IAM_ROLE, {
-      RoleName: roleName,
-      AssumeRolePolicyDocument: {
-        Statement: [
-          {
-            Action: 'sts:AssumeRoleWithWebIdentity',
-            Effect: 'Allow',
-            Principal: { Federated: Match.anyValue() },
-            Condition: {
-              StringEquals: {
-                [SUB_CLAIM]: `repo:${COMMITTED_REPO}:environment:${env}`,
-                [AUD_CLAIM]: GITHUB_OIDC_AUDIENCE,
+  ] as const)(
+    'deploy role %s trusts web identity with exact sub and aud (16.2)',
+    (env, roleName) => {
+      templateFor().hasResourceProperties(IAM_ROLE, {
+        RoleName: roleName,
+        AssumeRolePolicyDocument: {
+          Statement: [
+            {
+              Action: 'sts:AssumeRoleWithWebIdentity',
+              Effect: 'Allow',
+              Principal: { Federated: Match.anyValue() },
+              Condition: {
+                StringEquals: {
+                  [SUB_CLAIM]: `repo:${COMMITTED_REPO}:environment:${env}`,
+                  [AUD_CLAIM]: GITHUB_OIDC_AUDIENCE,
+                },
               },
             },
-          },
-        ],
-      },
-    });
-  });
+          ],
+        },
+      });
+    },
+  );
 
   it('diff role trusts both <env>-plan subjects via StringLike and pins aud via StringEquals (16.3)', () => {
     templateFor().hasResourceProperties(IAM_ROLE, {
@@ -227,47 +231,52 @@ describe('Feature: infrastructure-security — CI_Access_Stack (R16)', () => {
 
   // ---- Max session duration (16.4) ----------------------------------------
 
-  it.each([
-    'SimTJ-Shared-Deploy-dev',
-    'SimTJ-Shared-Deploy-demo',
-    'SimTJ-Shared-Diff',
-  ])('caps %s at a 3600 s session (16.4)', (roleName) => {
-    templateFor().hasResourceProperties(IAM_ROLE, {
-      RoleName: roleName,
-      MaxSessionDuration: 3600,
-    });
-  });
+  it.each(['SimTJ-Shared-Deploy-dev', 'SimTJ-Shared-Deploy-demo', 'SimTJ-Shared-Diff'])(
+    'caps %s at a 3600 s session (16.4)',
+    (roleName) => {
+      templateFor().hasResourceProperties(IAM_ROLE, {
+        RoleName: roleName,
+        MaxSessionDuration: 3600,
+      });
+    },
+  );
 
   // ---- Deploy role permission lists (16.2) --------------------------------
 
   it.each([
     ['dev', 'DeployDevRole'],
     ['demo', 'DeployDemoRole'],
-  ] as const)('deploy role %s grants exactly sts:AssumeRole + ses:GetAccount (16.2)', (_env, fragment) => {
-    const actions = allActions(templateFor(), fragment);
-    expect(actions.sort()).toEqual(['ses:GetAccount', 'sts:AssumeRole']);
-  });
+  ] as const)(
+    'deploy role %s grants exactly sts:AssumeRole + ses:GetAccount (16.2)',
+    (_env, fragment) => {
+      const actions = allActions(templateFor(), fragment);
+      expect(actions.sort()).toEqual(['ses:GetAccount', 'sts:AssumeRole']);
+    },
+  );
 
   it.each([
     ['dev', 'DeployDevRole'],
     ['demo', 'DeployDemoRole'],
-  ] as const)('deploy role %s AssumeRole targets the bootstrap roles in both regions (16.2)', (_env, fragment) => {
-    const statement = statementWithSid(templateFor(), IAM_POLICY, 'AssumeCdkBootstrapRoles');
-    expect(statement.Action).toBe('sts:AssumeRole');
-    expect(statement.Effect).toBe('Allow');
-    // Three bootstrap role functions in each of the two regions = six ARNs.
-    const resources = statement.Resource as unknown[];
-    expect(resources).toHaveLength(6);
-    const joined = JSON.stringify(resources);
-    for (const fn of ['deploy', 'file-publishing', 'image-publishing']) {
-      expect(joined).toContain(`cdk-hnb659fds-${fn}-role-`);
-    }
-    expect(joined).toContain('-us-west-2');
-    expect(joined).toContain('-us-east-1');
-    // The fragment identifies which role the test is scoped to; the shared Sid
-    // appears once per deploy role, so re-assert the role exists.
-    expect(allActions(templateFor(), fragment)).toContain('sts:AssumeRole');
-  });
+  ] as const)(
+    'deploy role %s AssumeRole targets the bootstrap roles in both regions (16.2)',
+    (_env, fragment) => {
+      const statement = statementWithSid(templateFor(), IAM_POLICY, 'AssumeCdkBootstrapRoles');
+      expect(statement.Action).toBe('sts:AssumeRole');
+      expect(statement.Effect).toBe('Allow');
+      // Three bootstrap role functions in each of the two regions = six ARNs.
+      const resources = statement.Resource as unknown[];
+      expect(resources).toHaveLength(6);
+      const joined = JSON.stringify(resources);
+      for (const fn of ['deploy', 'file-publishing', 'image-publishing']) {
+        expect(joined).toContain(`cdk-hnb659fds-${fn}-role-`);
+      }
+      expect(joined).toContain('-us-west-2');
+      expect(joined).toContain('-us-east-1');
+      // The fragment identifies which role the test is scoped to; the shared Sid
+      // appears once per deploy role, so re-assert the role exists.
+      expect(allActions(templateFor(), fragment)).toContain('sts:AssumeRole');
+    },
+  );
 
   it('deploy role grants ses:GetAccount on * for the sandbox gate (16.2)', () => {
     const statement = statementWithSid(templateFor(), IAM_POLICY, 'SesSandboxGate');
@@ -373,14 +382,20 @@ describe('Feature: infrastructure-security — CI_Access_Stack (R16)', () => {
 
   it('throws SIMTJ_CONFIG_INVALID: githubRepo on a malformed slug', () => {
     expect(() =>
-      loadConfig(reader({ env: 'dev', region: 'us-west-2', githubRepo: 'not-a-repo-format!!' }), {}),
+      loadConfig(
+        reader({ env: 'dev', region: 'us-west-2', githubRepo: 'not-a-repo-format!!' }),
+        {},
+      ),
     ).toThrow(/SIMTJ_CONFIG_INVALID: githubRepo/);
   });
 
   it('raises the config error as a ConfigError carrying the key, never the rejected value', () => {
     let caught: unknown;
     try {
-      loadConfig(reader({ env: 'dev', region: 'us-west-2', githubRepo: 'bad slug with spaces' }), {});
+      loadConfig(
+        reader({ env: 'dev', region: 'us-west-2', githubRepo: 'bad slug with spaces' }),
+        {},
+      );
     } catch (error) {
       caught = error;
     }

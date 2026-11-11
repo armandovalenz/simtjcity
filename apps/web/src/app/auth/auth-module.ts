@@ -6,6 +6,7 @@ import type { Locale } from '../../shared/i18n/locale';
 import type { MessageKey, MessageParams, Translated } from '../../shared/i18n/i18n';
 import { newCorrelationId as defaultCorrelationId } from '../../shared/ids';
 import type { ClientLogger } from '../../shared/logging/types';
+import { UnauthenticatedError } from '../../shared/session/unauthenticated-error';
 import type { SessionClaims, SessionWriter } from '../../shared/session/session-store';
 import { sanitizeReturnTarget } from '../guard/return-target';
 import { buildAuthorizeUrl, buildLogoutUrl } from './authorize-url';
@@ -180,7 +181,7 @@ export function createAuthModule(deps: AuthDeps): AuthModule {
 
   const refreshOnce = createSingleFlight(async (): Promise<void> => {
     const held = deps.store.get();
-    if (held === null) throw new Error('NO_SESSION');
+    if (held === null) throw new UnauthenticatedError();
     try {
       const body = await postToken({
         grant_type: 'refresh_token',
@@ -365,12 +366,12 @@ export function createAuthModule(deps: AuthDeps): AuthModule {
 
     async getAccessToken() {
       const held = deps.store.get();
-      if (held === null) throw new Error('NO_SESSION');
+      if (held === null) throw new UnauthenticatedError();
       const exp = currentClaims?.accessExp;
       // A due token joins the in-flight refresh, or starts one (2.2).
       if (exp !== undefined && isRefreshDue(nowSeconds(), exp)) await refreshOnce();
       const fresh = deps.store.get();
-      if (fresh === null) throw new Error('NO_SESSION');
+      if (fresh === null) throw new UnauthenticatedError();
       return fresh.accessToken;
     },
 

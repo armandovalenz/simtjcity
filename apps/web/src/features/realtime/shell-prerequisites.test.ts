@@ -30,13 +30,13 @@ const STATUS_KEYS = [
   'CANCELLED',
 ].map((s) => `status.${s}`);
 const FAILURE_KEYS = [
-  'INVALID_INPUT',
-  'NETWORK_INVALID',
-  'DEMAND_INVALID',
-  'SIMULATION_ERROR',
-  'RESOURCE_LIMIT',
+  'VALIDATION_FAILED',
+  'INPUT_MISSING',
+  'SUMO_ERROR',
   'TIMEOUT',
-  'INTERNAL',
+  'MANIFEST_INVALID',
+  'INFRASTRUCTURE_ERROR',
+  'CANCELLED',
 ].map((s) => `failure.${s}`);
 /** The key list of design.md "Run_Status_Panel" (X-04 and X-14). */
 export const REQUIRED_CATALOG_KEYS = [

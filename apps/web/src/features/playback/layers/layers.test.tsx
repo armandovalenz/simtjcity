@@ -171,7 +171,7 @@ describe('congestion layer', () => {
       data.features.map((f) => [f.properties.edgeId, f.properties.color]),
     );
     expect(colors['e2']).toBe('#9E9E9E');
-    expect(colors['e1']).toBe('#5EC962'); // the 10 % breakpoint returns its stop color exactly
+    expect(colors['e1']).toBe('#3B528B'); // the 10 % breakpoint returns its stop color exactly
   });
 
   it('paints from the color property so no other input reaches the color (5.6)', () => {
@@ -188,10 +188,11 @@ describe('congestion layer', () => {
         <CongestionLegend />
       </I18nProvider>,
     );
-    expect(screen.getByText('Occupancy (%)')).toBeTruthy();
+    expect(screen.getByText('Mean occupancy over the run (%)')).toBeTruthy();
     for (const stop of DEFAULT_CONGESTION_RAMP.stops)
       expect(screen.getByText(`${String(stop.value)} %`)).toBeTruthy();
     expect(screen.getByText('No data')).toBeTruthy();
+    expect(screen.getByText(/^Whole-run averages for each road segment/)).toBeTruthy();
     expect(
       screen.getByText('Simulated conditions over synthetic demand, not observed traffic.'),
     ).toBeTruthy();

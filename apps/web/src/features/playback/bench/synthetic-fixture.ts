@@ -252,17 +252,29 @@ export function generateBenchFixture(o: GenerateOptions): BenchFixture {
   const template = o.templateManifest ?? loadTemplateManifest();
   const rekey = (value: string): string => value.replaceAll(TEMPLATE_RUN_ID, runId);
   const trajectoryKeys = chunks.map((c) => c.key);
+  // The synthetic fixture has no per-edge metrics: the template's `edgeMetricsKey` and its checksum
+  // entry (both keyed to the real run) are dropped, or the manifest would fail its own contract.
+  const templateWithoutEdgeMetrics = { ...template };
+  delete templateWithoutEdgeMetrics['edgeMetricsKey'];
   const manifest: Record<string, unknown> = {
-    ...template,
+    ...templateWithoutEdgeMetrics,
     runId,
     durationSeconds: BENCH_DURATION_SECONDS,
     sumoVersion: '1.28.0-bench-synthetic',
     trajectoryKeys,
+    // One range per key (X-01); the template's single range belongs to the real run's one chunk.
+    trajectoryChunks: chunks.map((c, i) => ({
+      chunkIndex: i + 1,
+      startSimTimeSeconds: c.document.startSimTimeSeconds,
+      endSimTimeSeconds: Math.min(c.document.endSimTimeSeconds, BENCH_DURATION_SECONDS),
+    })),
     candidateIdMapKey: rekey(String(template['candidateIdMapKey'])),
     metricsKey: rekey(String(template['metricsKey'])),
     artifactChecksums: [
       ...(template['artifactChecksums'] as Array<{ s3Key: string; checksum: string }>)
-        .filter((a) => !a.s3Key.includes('trajectories-'))
+        .filter(
+          (a) => !a.s3Key.includes('trajectories-') && !a.s3Key.endsWith('/edge-metrics.json'),
+        )
         .map((a) => ({ s3Key: rekey(a.s3Key), checksum: a.checksum })),
       ...chunks.map((c) => ({ s3Key: c.key, checksum: c.checksum })),
     ].sort((a, b) => (a.s3Key < b.s3Key ? -1 : 1)),

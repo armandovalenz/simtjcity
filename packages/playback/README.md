@@ -15,7 +15,7 @@ clock: time and I/O are injected by the feature in `apps/web/src/features/playba
 | `height`                              | Height_Placement: terrain exaggeration applied once, last-height memory                |
 | `grouper`, `vehicle-meshes`           | Partition by rendered type; renderer-free mesh specs, Generic_Mesh                     |
 | `chunk-plan`                          | Which chunks to hold for the playhead, which to evict                                  |
-| `congestion-ramp`                     | Viridis ramp for the Congestion_Layer (P1, production data blocked on `EdgeMetrics`)   |
+| `congestion-ramp`                     | Viridis ramp for the Congestion_Layer (P1; breakpoints measured, requirements A-18) |
 | `view-model`                          | `derivePlaybackView`: the role-based view model                                        |
 | `live-feed`                           | Pure fold of the three bus inputs for LIVE telemetry                                   |
 | `camera`, `detail`, `scene-summary`   | Entry camera, reduced vehicle count, summary panel model                               |

@@ -69,7 +69,8 @@ describe('Feature: 3d-playback, benchmark fixture', () => {
 
   it('the manifest is contract-valid and says it is not SUMO output', () => {
     const f = make(100);
-    expect(parseContract('ResultManifest', f.manifest).ok).toBe(true);
+    const parsed = parseContract('ResultManifest', f.manifest);
+    expect(parsed.ok ? 'ok' : JSON.stringify(parsed.issues)).toBe('ok');
     expect(String(f.manifest['sumoVersion'])).toContain('synthetic');
     expect(f.runId).toContain('synthetic');
   });

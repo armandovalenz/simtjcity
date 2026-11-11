@@ -12,3 +12,11 @@ Because the lane is derived from the position, the alignment test (`integration/
 checks the rendered position against that lane's centerline and also against the raw frame, so
 a rendering offset fails either check. Replace this file with the simulation-agent's mapping when it
 exists.
+
+## Re-check after the baseline-real regeneration (2026-11-11)
+
+`baseline-real` was regenerated with the runner that writes `trajectoryChunks` and `edge-metrics.json`.
+`trajectories-0001.json.gz` is unchanged (sha256 `5719e4b8…caa3d`, still the value in the new
+`manifest.json`; git shows no change to it) and `derive-lanes.py` re-run against it reproduces the
+`lanes`, `vehicles` and `runId` of `first-frame-lanes.json` exactly (only the `derivedFrom` text
+differs), so nothing was re-derived. The lane mapping is still derived, not the simulation-agent's.

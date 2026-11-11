@@ -36,6 +36,9 @@ export interface SceneLayersProps {
   /** Origin of the placement: the study area bounding box centre. */
   origin: readonly [number, number];
   edgeMetrics: EdgeMetrics | null;
+  /** The Congestion_Layer toggle lives in the view so it can request the roads it paints. */
+  congestionOn: boolean;
+  onCongestionChange: (on: boolean) => void;
   deps: PlaybackDeps;
   logger: ClientLogger;
   runId: string | null;
@@ -63,7 +66,6 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
   const [terrain, setTerrain] = useState<TerrainController | null>(null);
   const [terrainState, setTerrainState] = useState<'unavailable' | 'off' | 'on' | 'failed'>('off');
   const [attribution, setAttribution] = useState<string | null>(null);
-  const [congestionOn, setCongestionOn] = useState(false);
 
   // Hand the map to the parent so the exit write (1.5) runs before the Map_Provider removes it.
   useEffect(() => {
@@ -176,13 +178,13 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
 
   // Congestion (P1): mounted only with contract-validated per-edge metrics (X-02).
   useEffect(() => {
-    if (!ready || !congestionOn || p.edgeMetrics === null || p.roads === null) return undefined;
+    if (!ready || !p.congestionOn || p.edgeMetrics === null || p.roads === null) return undefined;
     return mountCongestionLayer(
       map,
       buildCongestionGeoJson(p.roads, p.edgeMetrics),
       LAYER_IDS.highlight,
     );
-  }, [ready, map, congestionOn, p.edgeMetrics, p.roads]);
+  }, [ready, map, p.congestionOn, p.edgeMetrics, p.roads]);
 
   // Terrain (14).
   useEffect(() => {
@@ -257,16 +259,16 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
       />
       <button
         type="button"
-        aria-pressed={congestionOn}
+        aria-pressed={p.congestionOn && p.edgeMetrics !== null}
         disabled={p.edgeMetrics === null}
         onClick={() => {
-          setCongestionOn((v) => !v);
+          p.onCongestionChange(!p.congestionOn);
         }}
       >
         {t('playback.congestion.toggle')}
       </button>
       {p.edgeMetrics === null ? <p>{t('playback.congestion.unavailable')}</p> : null}
-      {congestionOn ? <CongestionLegend /> : null}
+      {p.congestionOn && p.edgeMetrics !== null ? <CongestionLegend /> : null}
       <TerrainAttribution html={terrainState === 'on' ? attribution : null} />
     </div>
   );

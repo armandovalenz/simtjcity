@@ -172,7 +172,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - File `src/chunk-plan.property-14.test.ts`; 1 to 40 contiguous chunks, any subset of known ranges, up to 50 `ensure` steps against an in-memory cache.
     - **Validates: Requirements 8.2, 8.3**
 
-- [x] 8. Congestion ramp (P1, blocked on A-01 for production data)
+- [x] 8. Congestion ramp (P1; A-01 resolved by A-18, breakpoints re-measured)
   - [x] 8.1 Implement `src/congestion-ramp.ts`
     - `ColorStop`, `ColorRamp`, `DEFAULT_CONGESTION_RAMP` (viridis stops on `occupancyPercent` as in design, `noDataColor '#9E9E9E'`), `rampPosition` (clamped, linear inside each segment) and `colorForValue` (`noDataColor` for `undefined` or non-finite; per-channel sRGB interpolation; exact stop color at a breakpoint).
     - _Requirements: 5.1, 5.4, 5.6, 5.7_
@@ -462,6 +462,11 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 - [x] 24. Checkpoint: gate G4
   - Run `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm --filter @simtj/playback test` and `pnpm --filter @simtj/web test:browser`. Confirm that tasks 23.1 and 23.2 passed against the committed Local_Runner_Mode run fixture: real SUMO trajectories replayed with the `REPLAY` label, `LIVE` shown for fixture telemetry, alignment within 2.0 m. A human runs `pnpm --filter @simtj/web bench:playback` against the same fixture on the Benchmark_Machine and pastes the measured fps p50 and p5 (100 and 300 vehicles, terrain off and on), heap, first-chunk latency and decode time into `PERFORMANCE.md`, marking each hypothesis met or not met. Nothing is deployed. Ensure all pass, and ask the user if questions arise.
 
+- [x] 25. Congestion_Layer end to end over the real baseline (Requirement 5, X-02, A-18)
+  - [x] 25.1 `session/edge-metrics.ts` + `use-edge-metrics.ts`: checksum against `artifactChecksums`, `EdgeMetrics` contract, network revision match; `PlaybackView` passes the validated document to `SceneLayers`, toggle enabled only then (5.1, 5.5, 5.6). Unit tests in `session/edge-metrics.test.ts`.
+  - [x] 25.2 Re-measure the ramp on `baseline-real` (645 edges, max 37.54 %) and set breakpoints 0, 0.5, 2, 10, 30 (A-18); legend and `playback.congestion.wholeRun` label the values as whole-run averages (5.2, 5.3).
+  - [x] 25.3 `integration/congestion.browser.test.tsx`: the layer mounts with 3,027 features (645 with data), the legend shows; a flipped byte or a missing URL keeps the toggle disabled.
+  - [x] 25.4 Re-checked the playback references to `baseline-real` after the regeneration: the trajectory chunk is byte-identical and `first-frame-lanes.json` re-derives to identical data.
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.
@@ -469,7 +474,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 - Core property and example tests (wave 6) run after `src/testing/arbitraries.ts` (task 11.1) even though they sit under the module they test; the dependency graph encodes that order.
 - Property 9 runs in the web suite (task 13.6) because it needs `createRoleGate` from the feature; the design's location list puts it with the core properties.
 - The G4 fps record comes from the committed Local_Runner_Mode run fixture (X-08), not a deployed `dev` run as the design's benchmark section describes, because this plan deploys nothing. The benchmark run and the `es-MX` fluent-speaker review are human steps recorded in the PR, not automated.
-- Requirement 5 (P1) is implemented and tested against a test ramp and stub metrics; it renders in production only after the `EdgeMetrics` contract (X-02) merges. `bicycle` is P1 and needs no separate task: its mesh spec is in task 6.2.
+- Requirement 5 (P1) is wired end to end (task 25): the view fetches, checksums and validates `edge-metrics.json` from the results view; see A-18 for the measured ramp. `bicycle` is P1 and needs no separate task: its mesh spec is in task 6.2.
 - Feature tasks that import pending contracts or shell surfaces start only after the owning PR merges and this branch rebases; the core can proceed against the published shapes in parallel.
 
 ## Task Dependency Graph

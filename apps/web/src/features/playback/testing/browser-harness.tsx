@@ -30,6 +30,7 @@ import PlaybackView from '../PlaybackView';
 
 const RUN_DIR =
   '../../services/simulation/fixtures/outputs/baseline-real/projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs';
+const ROADS_PATH = '../../fixtures/zona-rio/reference/roads.geojson';
 const LANES_PATH =
   'src/features/playback/testing/fixtures/baseline-real-lanes/first-frame-lanes.json';
 
@@ -38,6 +39,9 @@ export const PROJECT_ID = 'prj-fixture-zona-rio';
 export const PLAYBACK_URL = `/projects/${PROJECT_ID}/playback?runId=${REAL_RUN_ID}`;
 export const CHUNK_URL =
   'https://fixture.invalid/baseline-real/chunk-1.json.gz?X-Amz-Signature=fake';
+export const EDGE_METRICS_URL =
+  'https://fixture.invalid/baseline-real/edge-metrics.json?X-Amz-Signature=fake';
+export const ROADS_URL = 'https://fixture.invalid/zona-rio/roads.geojson?X-Amz-Signature=fake';
 export const EMPTY_STYLE_URL = `data:application/json,${encodeURIComponent(
   JSON.stringify({
     version: 8,
@@ -73,6 +77,10 @@ export interface RealFixture {
   chunkBytes: ArrayBuffer;
   chunk: RawFrameChunk;
   lanes: LanesFixture;
+  /** `outputs/edge-metrics.json` as stored (the manifest checksum covers these bytes). */
+  edgeMetricsBytes: ArrayBuffer;
+  /** The committed Zona Río `roads.geojson` the edge ids of the baseline belong to. */
+  roadsJson: string;
 }
 
 // The dev server would add Content-Encoding: gzip to a .gz URL and the browser would hand over
@@ -95,7 +103,9 @@ export function loadRealFixture(): Promise<RealFixture> {
     const lanes = JSON.parse(await commands.readFile(LANES_PATH, 'utf-8')) as LanesFixture;
     const stream = new Blob([chunkBytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     const chunk = (await new Response(stream).json()) as RawFrameChunk;
-    return { manifest, chunkBytes, chunk, lanes };
+    const edgeMetricsBytes = await readBase64(`${RUN_DIR}/edge-metrics.json`);
+    const roadsJson = await commands.readFile(ROADS_PATH, 'utf-8');
+    return { manifest, chunkBytes, chunk, lanes, edgeMetricsBytes, roadsJson };
   })();
   return cached;
 }
@@ -132,11 +142,18 @@ export function realRun(f: RealFixture, over: Record<string, unknown> = {}): Run
   return parsed.value;
 }
 
-export function realResultsView(f: RealFixture): RunResultsView {
+export function realResultsView(f: RealFixture, withEdgeMetricsUrl = true): RunResultsView {
+  const edgeKey = f.manifest['edgeMetricsKey'] as string | undefined;
   const raw = {
     run: realRun(f),
     manifest: f.manifest,
-    urls: [{ s3Key: chunkKey(f.manifest), url: CHUNK_URL, expiresAt: '2099-01-01T00:00:00Z' }],
+    urls: [
+      { s3Key: chunkKey(f.manifest), url: CHUNK_URL, expiresAt: '2099-01-01T00:00:00Z' },
+      // Same order as the simulation service: the edge metrics entry is last.
+      ...(edgeKey !== undefined && withEdgeMetricsUrl
+        ? [{ s3Key: edgeKey, url: EDGE_METRICS_URL, expiresAt: '2099-01-01T00:00:00Z' }]
+        : []),
+    ],
   };
   const parsed = parseContract('RunResultsView', raw);
   if (!parsed.ok) throw new Error(`real results are not valid: ${JSON.stringify(parsed)}`);
@@ -168,6 +185,10 @@ export interface BrowserHarnessOptions {
   run?: Record<string, unknown>;
   config?: Partial<RuntimeConfig>;
   deps?: Partial<PlaybackDeps>;
+  /** Bytes served for the edge metrics URL (default: the real file). */
+  edgeMetricsBytes?: ArrayBuffer;
+  /** Leave the edge metrics entry out of the Results_Response `urls` (the manifest keeps its key). */
+  withoutEdgeMetricsUrl?: boolean;
 }
 
 export interface BrowserHarness extends RenderResult {
@@ -187,10 +208,30 @@ export function renderBrowserPlayback(o: BrowserHarnessOptions): BrowserHarness 
   const bus = createEventBus(logger);
   installEventBus(bus);
   const run = realRun(o.fixture, o.run ?? {});
-  const results = realResultsView(o.fixture);
+  const results = realResultsView(o.fixture, o.withoutEdgeMetricsUrl !== true);
   const fake = createFakeFetch((call) => {
     if (call.url.includes('/results')) return jsonResponse(200, results);
     if (call.url.includes('/runs/')) return jsonResponse(200, run);
+    if (call.url.includes('/scenarios/')) {
+      return jsonResponse(200, {
+        schemaVersion: '1.0.0',
+        scenarioId: 'scn-fixture-zona-rio',
+        projectId: PROJECT_ID,
+        areaId: 'area-fixture-zona-rio',
+        networkRevisionId: run.networkRevisionId,
+        name: 'Baseline',
+        headVersionId: 'v000001',
+        createdBy: '11111111-2222-3333-4444-555555555555',
+        createdAt: '2026-11-11T09:00:00Z',
+      });
+    }
+    if (call.url.includes('/artifacts/roads')) {
+      return jsonResponse(200, {
+        role: 'roads',
+        url: ROADS_URL,
+        expiresAt: '2099-01-01T00:00:00Z',
+      });
+    }
     return jsonResponse(404, {
       code: 'NOT_FOUND',
       message: 'x',
@@ -207,14 +248,20 @@ export function renderBrowserPlayback(o: BrowserHarnessOptions): BrowserHarness 
     random: () => 0.5,
     logger,
   });
-  // The presigned URL answers with the stored bytes; every other URL is a 404.
-  const chunkFetch = ((input: Parameters<typeof fetch>[0]) =>
-    Promise.resolve(
-      (typeof input === 'string' ? input : input instanceof URL ? input.href : input.url) ===
-        CHUNK_URL
-        ? new Response(o.fixture.chunkBytes.slice(0), { status: 200 })
-        : new Response(null, { status: 404 }),
-    )) as typeof fetch;
+  // The presigned URLs answer with the stored bytes; every other URL is a 404.
+  const chunkFetch = ((input: Parameters<typeof fetch>[0]) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (url === CHUNK_URL) {
+      return Promise.resolve(new Response(o.fixture.chunkBytes.slice(0), { status: 200 }));
+    }
+    if (url === EDGE_METRICS_URL) {
+      const bytes = o.edgeMetricsBytes ?? o.fixture.edgeMetricsBytes;
+      return Promise.resolve(new Response(bytes.slice(0), { status: 200 }));
+    }
+    if (url === ROADS_URL)
+      return Promise.resolve(new Response(o.fixture.roadsJson, { status: 200 }));
+    return Promise.resolve(new Response(null, { status: 404 }));
+  }) as typeof fetch;
   const deps: PlaybackDeps = { ...createProductionDeps(), fetchFn: chunkFetch, ...o.deps };
   const ui: ReactElement = (
     <RuntimeConfigProvider config={{ ...BROWSER_CONFIG, ...o.config }}>

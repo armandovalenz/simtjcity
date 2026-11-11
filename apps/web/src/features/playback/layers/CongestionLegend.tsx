@@ -49,6 +49,7 @@ export function CongestionLegend({
           {t('playback.congestion.noData')}
         </li>
       </ul>
+      <p>{t('playback.congestion.wholeRun')}</p>
       <p>{t('playback.congestion.disclaimer')}</p>
     </section>
   );

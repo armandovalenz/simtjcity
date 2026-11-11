@@ -54,6 +54,7 @@ import { applyRouteRun, defaultView, resolveRunId } from './session/route-run';
 import { roadKey } from './session/roads';
 import { exitSharedView } from './session/shared-view';
 import { dispatchFailure, useRunSession } from './session/use-run-session';
+import { useEdgeMetrics } from './session/use-edge-metrics';
 import { useRoads } from './session/use-roads';
 import { SceneSummary } from './summary/SceneSummary';
 
@@ -305,7 +306,16 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
     },
     [loadDeps, runId, dispatch],
   );
-  const roads = useRoads(run, selected !== undefined, deps.fetchFn, correlationId, onRoadsFailure);
+  // Edge metrics (Requirement 5): validated once per results view; null keeps the toggle disabled.
+  const edgeMetrics = useEdgeMetrics(session.results, run, deps.fetchFn, logger, correlationId);
+  const [congestionOn, setCongestionOn] = useState(false);
+  const roads = useRoads(
+    run,
+    selected !== undefined || (congestionOn && edgeMetrics !== null),
+    deps.fetchFn,
+    correlationId,
+    onRoadsFailure,
+  );
 
   // --- Map handle, shared-view exit (1.5) and "Reload 3D view" (PB-9) ---
   const mapRef = useRef<MlMap | null>(null);
@@ -510,7 +520,9 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
               selected={selected}
               roads={roads}
               origin={origin}
-              edgeMetrics={null}
+              edgeMetrics={edgeMetrics}
+              congestionOn={congestionOn}
+              onCongestionChange={setCongestionOn}
               deps={deps}
               logger={logger}
               runId={runId}

@@ -1,0 +1,131 @@
+// Congestion_Layer over the REAL SUMO baseline (Requirement 5, X-02): the edge metrics presigned in
+// the Results_Response are checksummed, parsed with the EdgeMetrics contract and drawn on the
+// committed Zona Río roads. Real MapLibre and real WebGL2; only the API and presigned URLs are stubbed.
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { DEFAULT_CONGESTION_RAMP } from '@simtj/playback';
+import type { Map as MlMap } from 'maplibre-gl';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CONGESTION_SOURCE_ID } from '../layers/congestion-layer';
+import { LAYER_IDS } from '../layers/layer-ids';
+import { loadRealFixture, renderBrowserPlayback } from '../testing/browser-harness';
+import { installEventBus } from '../../../shared/events/use-bus';
+
+const captured = vi.hoisted(() => ({
+  maps: [] as unknown[],
+  geojson: [] as Array<{ features: Array<{ properties: { edgeId: string; color: string } }> }>,
+}));
+vi.mock('../../../shared/map/maplibre', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../shared/map/maplibre')>();
+  return {
+    ...actual,
+    createMap: (o: Parameters<typeof actual.createMap>[0]) => {
+      const map = actual.createMap(o);
+      captured.maps.push(map);
+      return map;
+    },
+  };
+});
+vi.mock('../layers/congestion-layer', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../layers/congestion-layer')>();
+  return {
+    ...actual,
+    buildCongestionGeoJson: (...args: Parameters<typeof actual.buildCongestionGeoJson>) => {
+      const data = actual.buildCongestionGeoJson(...args);
+      captured.geojson.push(data as (typeof captured.geojson)[number]);
+      return data;
+    },
+  };
+});
+afterEach(() => {
+  cleanup();
+  installEventBus(null);
+  captured.maps.length = 0;
+  captured.geojson.length = 0;
+});
+
+const toggle = (): Promise<HTMLElement> =>
+  screen.findByRole('button', { name: 'Congestion' }, { timeout: 30_000 });
+
+describe('Feature: 3d-playback, congestion over the real SUMO baseline', () => {
+  it('mounts the layer with one feature per road edge and shows the legend (5.1 to 5.4)', async () => {
+    const f = await loadRealFixture();
+    const h = renderBrowserPlayback({ role: 'simtj-admin', fixture: f });
+    const button = await toggle();
+    // The metrics validate (checksum, contract, network revision), so the toggle becomes enabled.
+    await waitFor(() => {
+      expect((button as HTMLButtonElement).disabled).toBe(false);
+    });
+    expect(
+      screen.queryByText('Per-road-segment metrics are not available for this run.'),
+    ).toBeNull();
+    fireEvent.click(button);
+    await waitFor(
+      () => {
+        const map = captured.maps.at(-1) as MlMap;
+        expect(map.getLayer(LAYER_IDS.congestion)).toBeDefined();
+        expect(map.getSource(CONGESTION_SOURCE_ID)).toBeDefined();
+      },
+      { timeout: 30_000 },
+    );
+    const data = captured.geojson.at(-1);
+    if (data === undefined) throw new Error('no congestion GeoJSON was built');
+    // 3,027 road edges in the Zona Río roads; 645 of them carried traffic in the run.
+    expect(data.features).toHaveLength(3027);
+    const noData = data.features.filter(
+      (x) => x.properties.color === DEFAULT_CONGESTION_RAMP.noDataColor,
+    );
+    expect(data.features.length - noData.length).toBe(645);
+    expect(screen.getByText('Mean occupancy over the run (%)')).toBeTruthy();
+    expect(screen.getByText('No data')).toBeTruthy();
+    expect(screen.getByText(/^Whole-run averages for each road segment/)).toBeTruthy();
+    expect(
+      screen.getByText('Simulated conditions over synthetic demand, not observed traffic.'),
+    ).toBeTruthy();
+    expect(h.logger.entries.filter((e) => JSON.stringify(e).includes('EDGE_METRICS'))).toEqual([]);
+    // Toggling off removes the layer.
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect((captured.maps.at(-1) as MlMap).getLayer(LAYER_IDS.congestion)).toBeUndefined();
+    });
+  });
+
+  it('keeps the toggle disabled with the existing copy when the checksum fails (5.5)', async () => {
+    const f = await loadRealFixture();
+    const flipped = f.edgeMetricsBytes.slice(0);
+    const view = new Uint8Array(flipped);
+    view[10] = (view[10] ?? 0) ^ 0x01;
+    const h = renderBrowserPlayback({
+      role: 'simtj-admin',
+      fixture: f,
+      edgeMetricsBytes: flipped,
+    });
+    const button = await toggle();
+    await waitFor(() => {
+      expect(h.logger.entries.some((e) => e.event === 'PLAYBACK_CHECKSUM_MISMATCH')).toBe(true);
+    });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      screen.getByText('Per-road-segment metrics are not available for this run.'),
+    ).toBeTruthy();
+    expect(captured.geojson).toHaveLength(0);
+  });
+
+  it('keeps the toggle disabled when the Results_Response has no edge metrics URL (5.5)', async () => {
+    const f = await loadRealFixture();
+    const h = renderBrowserPlayback({
+      role: 'simtj-admin',
+      fixture: f,
+      withoutEdgeMetricsUrl: true,
+    });
+    const button = await toggle();
+    await waitFor(() => {
+      expect(h.logger.entries.some((e) => e.event === 'PLAYBACK_EDGE_METRICS_UNAVAILABLE')).toBe(
+        true,
+      );
+    });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      screen.getByText('Per-road-segment metrics are not available for this run.'),
+    ).toBeTruthy();
+  });
+});

@@ -19,7 +19,7 @@ import { verifyRunOutputs } from './verify.js';
 
 const FIXTURES = fileURLToPath(new URL('../../fixtures/outputs/', import.meta.url));
 const cases = readdirSync(FIXTURES, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
+  .filter((entry) => entry.isDirectory() && entry.name.endsWith('-fake'))
   .map((entry) => entry.name);
 
 function load(name: string) {
@@ -121,6 +121,44 @@ describe('Fake_Engine output fixtures', () => {
         allowFakeEngine: true,
       });
       expect(result.ok, key).toBe(false);
+    }
+  });
+});
+
+// X-08: `baseline-real` is a REAL SUMO 1.28.0 output set (see fixtures/outputs/baseline-real/
+// README.md). Its checksums are of that one run: summary.xml and stats.xml hold wall-clock values.
+describe('REAL SUMO output fixture (baseline-real)', () => {
+  const c = load('baseline-real');
+  const verify = (files: Map<string, Uint8Array>, allowFakeEngine = false) =>
+    verifyRunOutputs({
+      run: c.run,
+      input: c.input,
+      expectedManifestChecksum: c.checksum,
+      reader: fsReader(files),
+      allowFakeEngine,
+    });
+
+  it('passes verifyRunOutputs with allowFakeEngine=false and is not a fake engine', async () => {
+    const result = await verify(c.files);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.manifest.sumoVersion).not.toMatch(/-fake$/);
+      expect(result.manifest.sumoVersion).toContain('1.28.0');
+      expect(result.manifest.status).toBe('SUCCEEDED');
+    }
+  });
+
+  it('one flipped byte in any output object is rejected', async () => {
+    const outputs = [...c.files.keys()].filter((k) => k.startsWith(c.info.outputPrefix));
+    expect(outputs.length).toBeGreaterThan(3);
+    for (const key of outputs) {
+      const files = new Map(c.files);
+      const body = c.files.get(key) as Uint8Array;
+      files.set(
+        key,
+        Uint8Array.from(body, (b, i) => (i === 0 ? b ^ 0xff : b)),
+      );
+      expect((await verify(files)).ok, key).toBe(false);
     }
   });
 });

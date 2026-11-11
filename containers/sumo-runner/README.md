@@ -50,13 +50,12 @@ the same thing, made explicit so the runner never signals its own group.
 The design's step 9 (`SET resultManifestChecksum`, condition `status = RUNNING`) had no port. The
 `RunStatusStore` port gained that method, implemented for DynamoDB and for the local file store.
 
-### D-4: the realtime publisher does not exist yet
-
-`task.py` uses `UnavailableEventSink` until the realtime Python publisher (X-09) lands. Stage and
-progress events are therefore not published from the task; each failed publish is logged and never
-changes run state (4.7). Local_Runner_Mode writes real, contract-validated events to
-`events.jsonl`.
-
+### D-4: the realtime publisher (resolved)
+`task.py` publishes through `simtj_realtime.RunEventPublisher` over `IotDataTransport`
+(`adapters/realtime.py`), endpoint from `IOT_DATA_ENDPOINT`. With the variable unset it falls back
+to `UnavailableEventSink`. A failed publish is logged and never changes run state (4.7).
+Local_Runner_Mode still writes contract-validated events to `events.jsonl`. Tests use the
+labelled fake `MemoryTransport`; no real IoT Core delivery has been exercised.
 ## Fixture notes
 
 `fixtures/zona-rio/reference/roads.geojson` has no stop features and no base transit routes, so

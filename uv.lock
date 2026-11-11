@@ -760,6 +760,7 @@ dependencies = [
     { name = "simtj-contracts" },
     { name = "simtj-demand" },
     { name = "simtj-geoprep" },
+    { name = "simtj-realtime" },
     { name = "sumolib" },
     { name = "traci" },
 ]
@@ -772,6 +773,7 @@ requires-dist = [
     { name = "simtj-contracts", editable = "packages/contracts/python" },
     { name = "simtj-demand", editable = "packages/demand" },
     { name = "simtj-geoprep", editable = "packages/geospatial/prep" },
+    { name = "simtj-realtime", editable = "services/realtime/python" },
     { name = "sumolib", specifier = "==1.28.0" },
     { name = "traci", specifier = "==1.28.0" },
 ]

@@ -18,6 +18,8 @@ import { EmfMetrics } from './adapters/aws/metrics.js';
 import { AwsObjectStore } from './adapters/aws/object-store.js';
 import { AwsSfn } from './adapters/aws/sfn.js';
 import { AwsSsm } from './adapters/aws/ssm.js';
+import { createIotDataTransport } from '@simtj/realtime';
+import { createRealtimeEventPublisher } from './adapters/realtime-publisher.js';
 import { createLogger } from './log.js';
 import { createPatchValidator, loadScenarioEngine } from './adapters/scenario-engine.js';
 import type { RunCancelDeps } from './handlers/run-cancel.js';
@@ -34,16 +36,25 @@ function required(env: Readonly<Record<string, string | undefined>>, name: strin
 }
 
 /**
- * The @simtj/realtime Run_Event_Publisher does not exist yet (services/realtime exports no
- * publisher). Until it lands, publishing fails with a stated reason; `publishSafely` logs it
- * and the run status, which DynamoDB owns, is unaffected. This is a labelled stand-in.
+ * Publishes through `@simtj/realtime` over IoT Core when `IOT_DATA_ENDPOINT` is set. Without it
+ * the stand-in rejects every publish with a stated reason; `publishSafely` logs it and the run
+ * status, which DynamoDB owns, is unaffected (4.7). Nothing is pretended to be published.
  */
 export class UnavailableEventPublisher implements EventPublisherPort {
   publish(): Promise<void> {
-    return Promise.reject(new Error('run event publisher is not wired (blocked on realtime-mqtt)'));
+    return Promise.reject(new Error('run event publisher is not wired (IOT_DATA_ENDPOINT unset)'));
   }
 }
-
+export function buildEventPublisher(
+  env: Readonly<Record<string, string | undefined>>,
+): EventPublisherPort {
+  const endpoint = env['IOT_DATA_ENDPOINT'];
+  if (endpoint === undefined || endpoint.trim() === '') return new UnavailableEventPublisher();
+  return createRealtimeEventPublisher({
+    transport: createIotDataTransport({ endpoint }),
+    env: required(env, 'ENVIRONMENT'),
+  });
+}
 export function buildRunApiDeps(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): RunApiDeps {
@@ -68,7 +79,7 @@ export function buildRunApiDeps(
     ids: new UlidIdSource(),
     log: createLogger(),
     metrics: new EmfMetrics(),
-    events: new UnavailableEventPublisher(),
+    events: buildEventPublisher(env),
     limits: new LimitsCache(new AwsSsm(new SSMClient({})), clock, {
       limitsPrefix: required(env, 'LIMITS_PREFIX'),
       ...(fallbackFlagName === undefined || fallbackFlagName === '' ? {} : { fallbackFlagName }),

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <!-- simtj-sumo-runner 0.0.0
+candidate.net.xml sha256:01c356827bd0d16871fb787a4c73baa61b68e756f03e6ac6dae4b57cee474f36
+demand-vtypes.add.xml sha256:5d8a2bc3f9de2d6b7187b26f7b3bcef962a17e9d87fab802febf3801aa3422be
+candidate-routes.rou.xml sha256:a4de967844e294dc218bd54e6ae7d6db5d5f15cd3abdf1b0e8a9502101e66a07 -->
+    <input>
+        <net-file value="candidate.net.xml"/>
+        <additional-files value="demand-vtypes.add.xml"/>
+        <route-files value="candidate-routes.rou.xml"/>
+    </input>
+    <time>
+        <begin value="0"/>
+        <end value="3600"/>
+        <step-length value="1"/>
+    </time>
+    <processing>
+        <threads value="1"/>
+    </processing>
+    <random_number>
+        <seed value="42"/>
+    </random_number>
+    <output>
+        <tripinfo-output value="tripinfo.xml"/>
+        <summary-output value="summary.xml"/>
+        <statistic-output value="stats.xml"/>
+        <fcd-output value="fcd.xml"/>
+        <tripinfo-output.write-unfinished value="false"/>
+        <device.fcd.period value="1"/>
+        <fcd-output.attributes value="x,y,angle,speed,type"/>
+    </output>
+    <report>
+        <no-step-log value="true"/>
+        <duration-log.statistics value="false"/>
+        <log value="sumo.log"/>
+    </report>
+</configuration>

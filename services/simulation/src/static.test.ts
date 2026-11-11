@@ -89,5 +89,7 @@ describe('Lambda bundles (11.8)', () => {
     } finally {
       rmSync(out, { recursive: true, force: true });
     }
-  }, 60_000);
+  // Measured: esbuild bundling of every component takes a few seconds alone but
+  // 41-47 s under full-monorepo parallel load; 150 s is ~3x the loaded worst case.
+  }, 150_000);
 });

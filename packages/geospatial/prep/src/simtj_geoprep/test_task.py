@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from simtj_geoprep import status, task
 from simtj_geoprep.artifacts import artifact_keys, sha256_checksum
@@ -282,3 +284,68 @@ def test_parse_input_key_rejects_a_foreign_project() -> None:
     with pytest.raises(task.PrepFailure) as raised:
         task.parse_input_key(job)
     assert raised.value.code == "MANIFEST_INVALID"
+
+
+def test_limits_prefix_from_env_var_is_the_one_read(env: Env) -> None:
+    env.params.values["/simtj/prod/limits/maxNetworkEdges"] = "3"
+    environ = {
+        "PROJECT_ID": PROJECT,
+        "CORRELATION_ID": "corr-1",
+        "JOB_ID": AREA,
+        "INPUT_KEY": INPUT_KEY,
+        "SIMTJ_FIXTURE_DIR": str(env.fixture),
+        "LIMITS_PARAMETER_PREFIX": "/simtj/prod/limits",
+    }
+    ports = PrepPorts(env.blob, env.db, env.params)
+    assert main(environ, ports=ports, clock=StepClock(), work_dir=env.work) == 2
+    assert env.item["failure"]["code"] == "NETWORK_TOO_LARGE"
+
+
+@pytest.mark.parametrize("blank", [None, "", "  "])
+def test_task_mode_without_prefix_fails_and_never_reads_dev_limits(
+    env: Env, blank: str | None
+) -> None:
+    env.params.values["/simtj/dev/limits/maxNetworkEdges"] = "3"  # would fail if used
+    environ = {
+        "PROJECT_ID": PROJECT,
+        "CORRELATION_ID": "corr-1",
+        "JOB_ID": AREA,
+        "INPUT_KEY": INPUT_KEY,
+        "SIMTJ_FIXTURE_DIR": str(env.fixture),
+    }
+    if blank is not None:
+        environ["LIMITS_PARAMETER_PREFIX"] = blank
+    ports = PrepPorts(env.blob, env.db, env.params)
+    assert main(environ, ports=ports, clock=StepClock(), work_dir=env.work) == 2
+    assert env.item["status"] == "FAILED"
+    assert env.item["failure"]["code"] == task.PREPARATION_TASK_FAILED
+
+
+def test_prepare_network_without_prefix_fails_with_a_clear_prep_failure() -> None:
+    with pytest.raises(task.PrepFailure) as raised:
+        task.require_limits_prefix(task.resolve_limits_prefix(None, local=False))
+    assert raised.value.code == task.PREPARATION_TASK_FAILED
+    assert "LIMITS_PARAMETER_PREFIX" in str(raised.value)
+
+
+def test_local_mode_defaults_to_the_dev_prefix_and_explicit_wins() -> None:
+    assert task.resolve_limits_prefix(None, local=True) == "/simtj/dev/limits"
+    assert task.resolve_limits_prefix("/simtj/demo/limits", local=True) == "/simtj/demo/limits"
+    assert task.resolve_limits_prefix("/simtj/demo/limits", local=False) == "/simtj/demo/limits"
+
+
+@given(
+    prefix=st.one_of(st.none(), st.text(max_size=30)),
+    local=st.booleans(),
+)
+def test_property_limits_prefix_never_defaults_to_dev_outside_local_mode(
+    prefix: str | None, local: bool
+) -> None:
+    """Property: an unset/blank prefix resolves to dev only in local mode; else it is kept."""
+    got = task.resolve_limits_prefix(prefix, local=local)
+    if prefix is not None and prefix.strip():
+        assert got == prefix
+    elif local:
+        assert got == "/simtj/dev/limits"
+    else:
+        assert got is None

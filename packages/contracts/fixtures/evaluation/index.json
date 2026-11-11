@@ -1,0 +1,319 @@
+{
+  "description": "Evaluation and planning request fixtures (DC-33). Every valid file must parse as its contract; every invalid file must fail with exactly the listed paths and field codes. Consumed by the TS and Python contract tests and by services/agents.",
+  "valid": [
+    {
+      "file": "valid/create-by-comparison.json",
+      "contract": "CreateEvaluationRequest"
+    },
+    {
+      "file": "valid/create-by-runs-with-goal.json",
+      "contract": "CreateEvaluationRequest"
+    },
+    {
+      "file": "valid/accepted-queued.json",
+      "contract": "EvaluationRequestAccepted"
+    },
+    {
+      "file": "valid/accepted-insufficient-data.json",
+      "contract": "EvaluationRequestAccepted"
+    },
+    {
+      "file": "valid/view-queued.json",
+      "contract": "EvaluationRequestView"
+    },
+    {
+      "file": "valid/view-running.json",
+      "contract": "EvaluationRequestView"
+    },
+    {
+      "file": "valid/view-succeeded.json",
+      "contract": "EvaluationRequestView"
+    },
+    {
+      "file": "valid/view-succeeded-incomparable.json",
+      "contract": "EvaluationRequestView"
+    },
+    {
+      "file": "valid/view-failed.json",
+      "contract": "EvaluationRequestView"
+    },
+    {
+      "file": "valid/view-insufficient-data.json",
+      "contract": "EvaluationRequestView"
+    },
+    {
+      "file": "valid/report-with-additions.json",
+      "contract": "EvaluationReport"
+    },
+    {
+      "file": "valid/report-incomparable-with-notes.json",
+      "contract": "EvaluationReport"
+    },
+    {
+      "file": "valid/planning-accepted-queued.json",
+      "contract": "PlanningRequestAccepted"
+    },
+    {
+      "file": "valid/planning-view-queued.json",
+      "contract": "PlanningRequestView"
+    },
+    {
+      "file": "valid/planning-view-succeeded.json",
+      "contract": "PlanningRequestView"
+    },
+    {
+      "file": "valid/planning-view-failed.json",
+      "contract": "PlanningRequestView"
+    },
+    {
+      "file": "valid/planning-proposal-with-additions.json",
+      "contract": "PlanningProposal"
+    },
+    {
+      "file": "valid/planning-view-succeeded-signal-first.json",
+      "contract": "PlanningRequestView"
+    },
+    {
+      "file": "valid/planning-view-succeeded-reverse-first.json",
+      "contract": "PlanningRequestView"
+    },
+    {
+      "file": "valid/planning-view-succeeded-transit-first.json",
+      "contract": "PlanningRequestView"
+    }
+  ],
+  "invalid": [
+    {
+      "file": "invalid/create-both-forms.json",
+      "contract": "CreateEvaluationRequest",
+      "paths": [
+        "/comparisonId"
+      ],
+      "fieldCodes": {
+        "/comparisonId": "INVARIANT_VIOLATED"
+      }
+    },
+    {
+      "file": "invalid/create-neither-form.json",
+      "contract": "CreateEvaluationRequest",
+      "paths": [
+        "/comparisonId"
+      ],
+      "fieldCodes": {
+        "/comparisonId": "INVARIANT_VIOLATED"
+      }
+    },
+    {
+      "file": "invalid/create-baseline-without-runs.json",
+      "contract": "CreateEvaluationRequest",
+      "paths": [
+        "/comparisonRunIds"
+      ],
+      "fieldCodes": {
+        "/comparisonRunIds": "INVARIANT_VIOLATED"
+      }
+    },
+    {
+      "file": "invalid/create-runs-without-baseline.json",
+      "contract": "CreateEvaluationRequest",
+      "paths": [
+        "/baselineRunId"
+      ],
+      "fieldCodes": {
+        "/baselineRunId": "INVARIANT_VIOLATED"
+      }
+    },
+    {
+      "file": "invalid/create-unknown-locale.json",
+      "contract": "CreateEvaluationRequest",
+      "paths": [
+        "/locale"
+      ],
+      "fieldCodes": {
+        "/locale": "INVALID_ENUM"
+      }
+    },
+    {
+      "file": "invalid/create-server-set-field.json",
+      "contract": "CreateEvaluationRequest",
+      "paths": [
+        "/status"
+      ],
+      "fieldCodes": {
+        "/status": "UNDECLARED_PROPERTY"
+      }
+    },
+    {
+      "file": "invalid/accepted-unknown-status.json",
+      "contract": "EvaluationRequestAccepted",
+      "paths": [
+        "/status"
+      ],
+      "fieldCodes": {
+        "/status": "INVALID_ENUM"
+      }
+    },
+    {
+      "file": "invalid/view-succeeded-without-report.json",
+      "contract": "EvaluationRequestView",
+      "paths": [
+        "/report"
+      ],
+      "fieldCodes": {
+        "/report": "INVARIANT_VIOLATED"
+      }
+    },
+    {
+      "file": "invalid/view-report-on-failed.json",
+      "contract": "EvaluationRequestView",
+      "paths": [
+        "/report"
+      ],
+      "fieldCodes": {
+        "/report": "INVARIANT_VIOLATED"
+      }
+    },
+    {
+      "file": "invalid/view-failed-without-failure.json",
+      "contract": "EvaluationRequestView",
+      "paths": [
+        "/failure"
+      ],
+      "fieldCodes": {
+        "/failure": "INVARIANT_VIOLATED"
+      }
+    },
+    {
+      "file": "invalid/view-insufficient-without-runs.json",
+      "contract": "EvaluationRequestView",
+      "paths": [
+        "/insufficientRuns"
+      ],
+      "fieldCodes": {
+        "/insufficientRuns": "INVARIANT_VIOLATED"
+      }
+    },
+    {
+      "file": "invalid/view-suggested-action-on-queued.json",
+      "contract": "EvaluationRequestView",
+      "paths": [
+        "/suggestedAction"
+      ],
+      "fieldCodes": {
+        "/suggestedAction": "INVARIANT_VIOLATED"
+      }
+    },
+    {
+      "file": "invalid/view-unknown-insufficient-reason.json",
+      "contract": "EvaluationRequestView",
+      "paths": [
+        "/insufficientRuns/0/reason"
+      ],
+      "fieldCodes": {
+        "/insufficientRuns/0/reason": "INVALID_ENUM"
+      }
+    },
+    {
+      "file": "invalid/view-nested-report-delta-wrong.json",
+      "contract": "EvaluationRequestView",
+      "paths": [
+        "/report/findings/0/delta"
+      ],
+      "fieldCodes": {
+        "/report/findings/0/delta": "INVARIANT_VIOLATED"
+      }
+    },
+    {
+      "file": "invalid/report-outcome-wrong.json",
+      "contract": "EvaluationReport",
+      "paths": [
+        "/findings/0/outcome"
+      ],
+      "fieldCodes": {
+        "/findings/0/outcome": "INVARIANT_VIOLATED"
+      }
+    },
+    {
+      "file": "invalid/report-numeric-deltas-ref-mismatch.json",
+      "contract": "EvaluationReport",
+      "paths": [
+        "/numericDeltasRef"
+      ],
+      "fieldCodes": {
+        "/numericDeltasRef": "INVARIANT_VIOLATED"
+      }
+    },
+    {
+      "file": "invalid/report-scenario-version-missing-run.json",
+      "contract": "EvaluationReport",
+      "paths": [
+        "/scenarioVersionIds/1/runId",
+        "/scenarioVersionIds"
+      ],
+      "fieldCodes": {
+        "/scenarioVersionIds/1/runId": "DUPLICATE",
+        "/scenarioVersionIds": "INVARIANT_VIOLATED"
+      }
+    },
+    {
+      "file": "invalid/report-empty-caveats.json",
+      "contract": "EvaluationReport",
+      "paths": [
+        "/caveats"
+      ],
+      "fieldCodes": {
+        "/caveats": "TOO_FEW_ITEMS"
+      }
+    },
+    {
+      "file": "invalid/report-bad-locale.json",
+      "contract": "EvaluationReport",
+      "paths": [
+        "/locale"
+      ],
+      "fieldCodes": {
+        "/locale": "INVALID_ENUM"
+      }
+    },
+    {
+      "file": "invalid/planning-view-succeeded-without-proposal.json",
+      "contract": "PlanningRequestView",
+      "paths": [
+        "/proposal"
+      ],
+      "fieldCodes": {
+        "/proposal": "INVARIANT_VIOLATED"
+      }
+    },
+    {
+      "file": "invalid/planning-view-proposal-on-failed.json",
+      "contract": "PlanningRequestView",
+      "paths": [
+        "/proposal"
+      ],
+      "fieldCodes": {
+        "/proposal": "INVARIANT_VIOLATED"
+      }
+    },
+    {
+      "file": "invalid/planning-view-insufficient-status.json",
+      "contract": "PlanningRequestView",
+      "paths": [
+        "/status"
+      ],
+      "fieldCodes": {
+        "/status": "INVALID_ENUM"
+      }
+    },
+    {
+      "file": "invalid/planning-proposal-bad-direction.json",
+      "contract": "PlanningProposal",
+      "paths": [
+        "/candidates/0/expectedDirection/direction"
+      ],
+      "fieldCodes": {
+        "/candidates/0/expectedDirection/direction": "INVALID_ENUM"
+      }
+    }
+  ]
+}

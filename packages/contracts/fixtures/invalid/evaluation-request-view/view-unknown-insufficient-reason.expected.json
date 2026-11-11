@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/insufficientRuns/0/reason"
+  ],
+  "fieldCodes": {
+    "/insufficientRuns/0/reason": "INVALID_ENUM"
+  },
+  "criteria": [
+    "9.5"
+  ],
+  "refinements": []
+}

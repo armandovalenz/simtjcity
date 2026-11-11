@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/caveats"
+  ],
+  "fieldCodes": {
+    "/caveats": "TOO_FEW_ITEMS"
+  },
+  "criteria": [
+    "15.2"
+  ],
+  "refinements": []
+}

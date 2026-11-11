@@ -771,3 +771,107 @@ precedent).
   `endSimTimeSeconds` is `max(last timestep + sample, durationSeconds)` in the runner design,
   which can exceed `durationSeconds`, so it must clamp to `durationSeconds` or this contract's
   `OUT_OF_RANGE` rule rejects the manifest. `fixtures/outputs/baseline-fake` needs no change.
+
+### DC-33 — AI request contracts, evaluation report additions, page contracts (scenario-comparison CR-13 and G-08, ai-evaluation-agent X-02, ai-planning-agent data model)
+
+Closes the contract half of the requests that block the comparison Report_Panel
+(`apps/web/src/features/comparison`, `KNOWN_BLOCKERS`), the evaluation product agent and
+the planning product agent. Everything is additive: new contracts, and new **optional**
+fields on `EvaluationReport`, `EvaluationFinding`, `PlanningProposal` and
+`PlanningCandidate`. No `schemaVersion` moves (the DC-26 and DC-31 precedent: 1.0.0 is
+unreleased and the change only adds optional fields). `ResultManifest` and `Run` are not
+touched.
+
+- **G-09 — the page field is `nextCursor`, the query key is `cursor`.** The two candidate
+  names were `nextCursor` (every list route since DC-25, `pageResponseSchema`, and the
+  `GET /scenarios/{scenarioId}/runs` handler that already answers `nextCursor`) and
+  `nextToken` (the scenario-comparison requirement 13.2 and `ComparisonListResponse`,
+  DC-31). `RunPage` and `ScenarioPage` use `nextCursor`, so one pager works for every list
+  route and no handler needs a second envelope. `ComparisonListResponse` keeps `nextToken`
+  as DC-31 shipped it; renaming it is a breaking change owned by `comparison-agent` and
+  `services/comparison`, listed as follow-up. A page that sends `nextToken` fails with
+  `REQUIRED` at `/nextCursor` and `UNDECLARED_PROPERTY` at `/nextToken`, so the two names
+  cannot be mixed up silently.
+- **G-08 — `RunPage` and `ScenarioPage`.** `pageResponseSchema(RunSchema)` and
+  `pageResponseSchema(ScenarioSchema)`: `{ items, nextCursor }`, items bounded by
+  `MAX_PAGE_LIMIT`, the cursor `null` on the last page. Each item keeps its own
+  refinements (RF-07 for a `Run`, reported at `/items/{k}/...`, in TypeScript and
+  Python). Registered as unversioned views.
+- **CR-13 / X-02 — request contracts.** `CreateEvaluationRequest` (strict; exactly one of
+  `comparisonId` or the pair `baselineRunId` + `comparisonRunIds` [1..`MAX_COMPARISON_RUNS`];
+  required `locale`; optional `goal`). Both forms, or neither, is `INVARIANT_VIOLATED` at
+  `/comparisonId` as the design says. **Half a pair is reported at the missing half**
+  (`/comparisonRunIds` or `/baselineRunId`) instead: Property 1 of the package deletes a
+  property and requires the error at that property's pointer, and the design's single
+  `/comparisonId` path would break it. `EvaluationRequestAccepted` is
+  `{ requestId, status, correlationId }`. `EvaluationRequestView` carries the fields of the
+  design, with status couplings (`report` exactly when `SUCCEEDED`, `failure` exactly when
+  `FAILED`, `insufficientRuns` + `message` + `suggestedAction` exactly when
+  `INSUFFICIENT_DATA`; `INVARIANT_VIOLATED` at the field). The nested report and failure
+  keep their own refinements, reported under `/report` and `/failure`. `usage` is
+  `{ attempts, inputTokens, outputTokens, agentLatencyMs }`, bounded by new constants.
+  `insufficientRuns` holds 1..`MAX_INSUFFICIENT_RUNS` entries of
+  `{ runId, reason, status?, metric? }`; `reason` is one of `INSUFFICIENT_RUN_REASONS`.
+  **`MAX_INSUFFICIENT_RUNS` is 1 + 6 per comparison run (25)**: the design table says
+  `1 + MAX_COMPARISON_RUNS x 6` while its size property says 21; the contract takes the
+  looser table value so no valid agent output is rejected. `status` and `metric` on an
+  entry are not tied to the reason (the design leaves their coupling open).
+- **`EvaluationRequestStatus`** is the constant `EVALUATION_REQUEST_STATUSES`
+  (`QUEUED`, `RUNNING`, `SUCCEEDED`, `INSUFFICIENT_DATA`, `FAILED`), `INSUFFICIENT_RUN_REASONS`,
+  `EVALUATION_SUGGESTED_ACTIONS` (`RERUN`). Not the run lifecycle.
+- **Request IDs reuse `req-`** (`ID_SCHEMAS.req`) for both agents. The evaluation design
+  already withdrew `evreq-`; the planning design asked for `plnreq-`, which is **not**
+  added: `docs/DATA_MODEL.md` lists one `req-` AI request prefix, and a second prefix would
+  need its own ID-schema row and parity work with no reader that needs it. Planning keeps
+  `plnreq-` open as a follow-up only if `planning-agent` shows a need.
+- **`EvaluationReport` additions (all optional).** Per finding: `outcome`
+  (`IMPROVED | REGRESSED | UNCHANGED`); when present it must follow the exact sign of
+  `delta` and `BETTER_DIRECTION[metric]` (`-0` counts as 0), `INVARIANT_VIOLATED` at
+  `/findings/{k}/outcome`. Per report: `numericDeltasRef` (must equal `comparisonId`),
+  `goal` (nullable), `locale`, `scenarioVersionIds`, `comparabilityNotes`
+  (<= `MAX_MISMATCHES`), `caveats` (1..`MAX_CAVEATS` = 10), `recommendation`, `modelId`,
+  `promptVersion`, `toolSetVersion` (<= `MAX_AI_VERSION_STRING_LENGTH` = 128). Text bound:
+  `MAX_REPORT_TEXT_LENGTH` = 1,000. They are optional so every earlier report parses; the
+  evaluation worker's guard is what requires the ones a report must carry (caveats,
+  recommendation, locale), and it must not treat absence as success.
+  **`scenarioVersionIds` is an array, not a map.** The design says
+  `{ [runId]: ScenarioVersionId }`, but the contract generator has no dynamic-key objects
+  (every object is strict). It is `[{ runId, scenarioVersionId }]`, 2..`MAX_COMPARISON_PARTICIPANTS`,
+  and must name the baseline and every comparison run exactly once (`DUPLICATE` /
+  `INVARIANT_VIOLATED` at `/scenarioVersionIds/{k}/runId`, `INVARIANT_VIOLATED` at
+  `/scenarioVersionIds`). Same information, same key set.
+- **`checkReportAgainstComparison` compares `outcome`** when the finding carries one
+  (`VALUE_MISMATCH` at `/findings/{k}/outcome`), in TypeScript and Python
+  (`check_report_against_comparison` already existed in Python; X-03 of the evaluation
+  design is closed on the contract side). A finding without an outcome is not compared on it.
+- **Planning.** `CreatePlanningRequest` already existed. Added: `PlanningRequestAccepted`,
+  `PlanningRequestView` (`proposal` exactly when `SUCCEEDED`, `failure` exactly when
+  `FAILED`; the nested proposal keeps RF-14, RF-01 to RF-03, reported under `/proposal`),
+  `PLANNING_REQUEST_STATUSES`, `GOAL_METRIC` (the shared goal-to-metric map), optional
+  `PlanningProposal.locale`, and optional candidate `risks` (<= `MAX_RISKS` = 10, each
+  <= `MAX_RATIONALE_LENGTH`) and `expectedDirection { metric, direction }` with
+  `EXPECTED_DIRECTIONS` (`DECREASE | INCREASE | UNCERTAIN`): a direction only, never a number,
+  because an unsimulated proposal has no measured effect. **Not added** (not well specified):
+  `PlanningRequestView.rejectionCounts` (the design gives `{ reason: int }` but no reason
+  vocabulary, and the generator has no dynamic-key objects), `PLANNING_FAILURE_CATEGORIES` and
+  `EVALUATION_FAILURE_CATEGORIES` (log-only vocabularies, no shape depends on them), the
+  banned-wording fixture, `evaluationReportKey` (the key builder is a separate request) and
+  `AI_OUTPUT_INVALID`.
+- **Fixtures.** `fixtures/evaluation/` (`index.json`, `valid/`, `invalid/`) holds the
+  per-status `EvaluationRequestView` suite and the request, planning and report cases the
+  product agents and the Report_Panel consume; `index.json` lists every file with its
+  contract, and for invalid files the exact paths and field codes. Both languages walk it
+  (`ai-requests.test.ts`, `test_ai_requests.py`). The standard `valid/` and `invalid/`
+  suites carry the same cases for the runners that walk those directories.
+- **Known parity gap found, not fixed here.** A *missing* required enum is `INVALID_ENUM`
+  in TypeScript and `REQUIRED` in Python. A fixture for it cannot pass both runners, so the
+  evaluation suite uses an unknown value (`fr-FR`) instead. The adapters belong to the
+  validation family.
+- **Follow-ups (owned elsewhere, not done here).** `comparison-agent`: delete the five
+  `KNOWN_BLOCKERS` rows, build `report-panel/endpoints.ts` and `request-body.ts`, the
+  production `RunSource` on `RunPage`/`ScenarioPage`, and decide whether to rename
+  `ComparisonListResponse.nextToken` (breaking). `evaluation-agent`: `check_report_against_comparison`
+  is ready; guard required fields. `geo-agent` / `simulation-agent`: answer `ScenarioPage`
+  from the scenarios route and keep `RunPage` on `GET /scenarios/{scenarioId}/runs`.
+  `planning-agent`: decide whether `plnreq-` is needed and request `rejectionCounts`
+  vocabulary.

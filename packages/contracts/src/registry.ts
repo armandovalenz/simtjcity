@@ -15,16 +15,10 @@ import {
   ChangeRoleRequestSchema,
   CreateAllowlistUserRequestSchema,
 } from './access/allowlist.js';
-import {
-  ProjectMemberListResponseSchema,
-  ProjectMemberViewSchema,
-} from './access/member-view.js';
+import { ProjectMemberListResponseSchema, ProjectMemberViewSchema } from './access/member-view.js';
 import { ProjectMembershipSchema } from './access/membership.js';
 import { ErrorEnvelopeSchema } from './errors/envelope.js';
-import {
-  NetworkIdIndexSchema,
-  NetworkRevisionManifestSchema,
-} from './network/network-revision.js';
+import { NetworkIdIndexSchema, NetworkRevisionManifestSchema } from './network/network-revision.js';
 import { CreateProjectRequestSchema, ProjectSchema } from './project/project.js';
 import { ProjectDeletionRecordSchema } from './project/project-deletion.js';
 import { StudyAreaSchema } from './project/study-area.js';
@@ -86,10 +80,7 @@ import {
   PlanningCandidateSchema,
   PlanningProposalSchema,
 } from './ai/planning.js';
-import {
-  EvaluationFindingSchema,
-  EvaluationReportSchema,
-} from './ai/evaluation-report.js';
+import { EvaluationFindingSchema, EvaluationReportSchema } from './ai/evaluation-report.js';
 import {
   EvaluationReportListSchema,
   EvaluationReportSummarySchema,
@@ -98,8 +89,17 @@ import {
   AllowlistUserPageSchema,
   PageQuerySchema,
   ProjectPageSchema,
+  RunPageSchema,
+  ScenarioPageSchema,
   ZoneSetQuerySchema,
 } from './api/page.js';
+import {
+  CreateEvaluationRequestSchema,
+  EvaluationRequestAcceptedSchema,
+  EvaluationRequestViewSchema,
+  PlanningRequestAcceptedSchema,
+  PlanningRequestViewSchema,
+} from './ai/ai-requests.js';
 import {
   ApproveCandidateRequestSchema,
   CreateMembershipRequestSchema,
@@ -533,6 +533,43 @@ export const CONTRACTS = Object.freeze({
     schema: EdgeMetricsSchema,
     kind: 'document',
     currentVersion: CURRENT_SCHEMA_VERSION.EdgeMetrics,
+  }),
+  // scenario-comparison G-08 and the AI request contracts (DC-33). Appended last so
+  // earlier corpora keep their seeds.
+  RunPage: Object.freeze({
+    schema: RunPageSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  ScenarioPage: Object.freeze({
+    schema: ScenarioPageSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  CreateEvaluationRequest: Object.freeze({
+    schema: CreateEvaluationRequestSchema,
+    kind: 'request',
+    currentVersion: null,
+  }),
+  EvaluationRequestAccepted: Object.freeze({
+    schema: EvaluationRequestAcceptedSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  EvaluationRequestView: Object.freeze({
+    schema: EvaluationRequestViewSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  PlanningRequestAccepted: Object.freeze({
+    schema: PlanningRequestAcceptedSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  PlanningRequestView: Object.freeze({
+    schema: PlanningRequestViewSchema,
+    kind: 'view',
+    currentVersion: null,
   }),
 } as const satisfies Record<string, ContractEntry>);
 

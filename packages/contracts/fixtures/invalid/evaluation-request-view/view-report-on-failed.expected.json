@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/report"
+  ],
+  "fieldCodes": {
+    "/report": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "9.5"
+  ],
+  "refinements": []
+}

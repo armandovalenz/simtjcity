@@ -20,6 +20,8 @@ import { CursorSchema } from '../access/member-view.js';
 import { boundedArray, boundedInt } from '../primitives/bounded.js';
 import { ID_SCHEMAS } from '../primitives/ids.js';
 import { ProjectSchema } from '../project/project.js';
+import { RunSchema } from '../run/run.js';
+import { ScenarioSchema } from '../scenario/scenario-version.js';
 
 /** `limit` in 1..MAX_PAGE_LIMIT. */
 export const PageLimitSchema = boundedInt(1, 'MAX_PAGE_LIMIT');
@@ -74,3 +76,21 @@ export type ProjectPage = z.infer<typeof ProjectPageSchema>;
 export const AllowlistUserPageSchema = pageResponseSchema(AllowlistUserSchema);
 
 export type AllowlistUserPage = z.infer<typeof AllowlistUserPageSchema>;
+
+/**
+ * `GET /scenarios/{scenarioId}/runs` response (scenario-comparison G-08, DC-33): a
+ * page of `Run` documents, newest first. The page field is `nextCursor`, the one
+ * name every list route uses (G-09 resolved in DC-33); the route applies its own
+ * ceiling, the contract bound is MAX_PAGE_LIMIT.
+ */
+export const RunPageSchema = pageResponseSchema(RunSchema);
+
+export type RunPage = z.infer<typeof RunPageSchema>;
+
+/**
+ * `GET /projects/{projectId}/scenarios` response (scenario-comparison G-08, DC-33): a
+ * page of `Scenario` documents with `nextCursor`, like every other list route.
+ */
+export const ScenarioPageSchema = pageResponseSchema(ScenarioSchema);
+
+export type ScenarioPage = z.infer<typeof ScenarioPageSchema>;

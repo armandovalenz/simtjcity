@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "baselineRunId": {
+      "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "comparisonId": {
+      "pattern": "^cmp-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "comparisonRunIds": {
+      "items": {
+        "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+        "type": "string"
+      },
+      "maxItems": 4,
+      "minItems": 1,
+      "type": "array",
+      "x-simtj-bound": "MAX_COMPARISON_RUNS"
+    },
+    "goal": {
+      "enum": [
+        "reduce_travel_time",
+        "reduce_waiting_time",
+        "reduce_total_delay",
+        "increase_throughput",
+        "reduce_stops"
+      ],
+      "type": "string"
+    },
+    "locale": {
+      "enum": [
+        "es-MX",
+        "en-US"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "locale"
+  ],
+  "type": "object"
+}

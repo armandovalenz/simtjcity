@@ -1,0 +1,15 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/nextCursor",
+    "/nextToken"
+  ],
+  "fieldCodes": {
+    "/nextCursor": "REQUIRED",
+    "/nextToken": "UNDECLARED_PROPERTY"
+  },
+  "criteria": [
+    "13.2"
+  ],
+  "refinements": []
+}

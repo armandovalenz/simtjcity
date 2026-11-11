@@ -245,6 +245,138 @@ const RESULT_MANIFEST_CHUNKS_SEED_DOCUMENT: JsonValue = {
   trajectoryChunks: [{ chunkIndex: 1, startSimTimeSeconds: 0, endSimTimeSeconds: 600 }],
 };
 
+const SYNTHETIC_LIMITATION =
+  'Demand is synthetic: OD volumes are assumptions, not observed traffic. Do not infer measured city effects.';
+
+/**
+ * A valid EvaluationReport (DC-33) with every optional addition set, so a seed
+ * reaches the bounds of `scenarioVersionIds`, `comparabilityNotes`, `caveats`,
+ * `recommendation` and the three version strings. The finding's `outcome`
+ * follows the delta sign (-10 on a LOWER-is-better metric: IMPROVED).
+ */
+const EVALUATION_REPORT_EXTRAS_DOCUMENT: JsonValue = {
+  schemaVersion: '1.0.1',
+  reportId: 'rep-001',
+  projectId: 'prj-001',
+  comparisonId: 'cmp-001',
+  comparisonKind: 'STREET_CHANGE',
+  baselineRunId: 'run-base',
+  comparisonRunIds: ['run-cand0'],
+  comparable: true,
+  findings: [
+    {
+      metric: 'meanTravelTimeSeconds',
+      candidateRunId: 'run-cand0',
+      baseline: 100,
+      candidate: 90,
+      delta: -10,
+      unit: 'seconds',
+      evidenceRunIds: ['run-base', 'run-cand0'],
+      outcome: 'IMPROVED',
+    },
+  ],
+  numericDeltasSource: 'computed-tool',
+  narrative: 'Travel time improves on the main corridor.',
+  limitations: [SYNTHETIC_LIMITATION],
+  correlationId: CORRELATION_ID,
+  createdAt: ADDED_AT,
+  numericDeltasRef: 'cmp-001',
+  goal: 'reduce_travel_time',
+  locale: 'en-US',
+  scenarioVersionIds: [
+    { runId: 'run-base', scenarioVersionId: 'v000001' },
+    { runId: 'run-cand0', scenarioVersionId: 'v000002' },
+  ],
+  comparabilityNotes: ['The runs share a network revision.'],
+  caveats: ['One seed only.'],
+  recommendation: 'Run more seeds before relying on the meanTravelTimeSeconds change.',
+  modelId: 'model-1',
+  promptVersion: 'prompt-1',
+  toolSetVersion: 'tools-1',
+};
+
+/**
+ * `arrayItem` for an EvaluationReport at `prefix` ('' for the report itself,
+ * '/report' inside an EvaluationRequestView): grown runs, findings, evidence and
+ * scenario-version entries get distinct run IDs, so the DC-33 couplings are never
+ * a second defect.
+ */
+function evaluationReportArrayItem(
+  prefix: string,
+): (pointer: string, index: number, template: JsonValue) => JsonValue {
+  return (pointer, index, template) => {
+    const rel = pointer.startsWith(prefix) ? pointer.slice(prefix.length) : pointer;
+    if (rel === '/comparisonRunIds') return `run-g${String(index)}`;
+    if (rel === '/findings') {
+      const base = template as Record<string, JsonValue>;
+      return { ...base, candidateRunId: `run-g${String(index)}` };
+    }
+    if (rel === '/findings/0/evidenceRunIds') return `run-g${String(index)}`;
+    if (rel === '/scenarioVersionIds') {
+      return { runId: `run-g${String(index)}`, scenarioVersionId: 'v000002' };
+    }
+    return JSON.parse(JSON.stringify(template)) as JsonValue;
+  };
+}
+
+const PLANNING_PROPOSAL_VIEW_CANDIDATE: JsonValue = {
+  candidateId: 'cand-001',
+  operations: [
+    { opId: 'op-001', type: 'REVERSE_DIRECTION', edgeId: 'e1' },
+    {
+      opId: 'op-002',
+      type: 'SET_SIGNAL_PHASE',
+      junctionId: 'j1',
+      phaseId: 'p1',
+      durationSeconds: 30,
+    },
+    {
+      opId: 'op-003',
+      type: 'UPSERT_TRANSIT_ROUTE',
+      routeId: 'r1',
+      name: 'Route 1',
+      mode: 'BUS',
+      stopIds: ['s1', 's2'],
+      headwayMinutes: 10,
+    },
+  ],
+  rationale: 'Reversing e1 shortens the main corridor.',
+  assumptions: ['Demand holds steady during the peak hour.'],
+  validated: false,
+  risks: ['Queues may move to the next junction.'],
+  expectedDirection: { metric: 'meanTravelTimeSeconds', direction: 'DECREASE' },
+};
+
+/** A one-operation PlanningProposal for the PlanningRequestView seed (DC-33 extras set). */
+const PLANNING_PROPOSAL_VIEW_DOCUMENT: JsonValue = {
+  schemaVersion: '1.0.1',
+  proposalId: 'prop-001',
+  projectId: 'prj-001',
+  sourceScenarioVersionId: 'v000001',
+  baseNetworkRevisionId: 'net-001',
+  goal: 'reduce_travel_time',
+  candidates: [PLANNING_PROPOSAL_VIEW_CANDIDATE],
+  requiresUserApproval: true,
+  locale: 'en-US',
+  correlationId: CORRELATION_ID,
+  createdAt: ADDED_AT,
+};
+
+const AI_USAGE_DOCUMENT: JsonValue = {
+  attempts: 1,
+  inputTokens: 1200,
+  outputTokens: 340,
+  agentLatencyMs: 5400,
+};
+
+const FAILURE_ENVELOPE_DOCUMENT: JsonValue = {
+  code: 'INTERNAL_ERROR',
+  message: 'The request failed.',
+  correlationId: CORRELATION_ID,
+  retryable: false,
+  fieldErrors: [{ path: '/name', code: 'REQUIRED', message: 'This field is required.' }],
+};
+
 export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureSeed[]>> =
   Object.freeze({
     ErrorEnvelope: [
@@ -1742,6 +1874,22 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           return JSON.parse(JSON.stringify(template)) as JsonValue;
         },
       },
+      // DC-33: `locale`, candidate `risks` (MAX_RISKS) and `expectedDirection` set.
+      {
+        document: PLANNING_PROPOSAL_VIEW_DOCUMENT,
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/candidates/0/operations') {
+            return {
+              opId: `op-g${String(index)}`,
+              type: 'REVERSE_DIRECTION',
+              edgeId: `eg${String(index)}`,
+            };
+          }
+          if (pointer === '/candidates/0/assumptions')
+            return `Generated assumption ${String(index)}.`;
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+      },
     ],
     // A standalone PlanningCandidate (embedded): the same one-of-each-kind
     // operation list, a rationale, one assumption and the `validated` flag, so
@@ -1784,6 +1932,21 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           if (pointer === '/assumptions') {
             return `Generated assumption ${String(index)}.`;
           }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+      },
+      // DC-33: the candidate with `risks` (MAX_RISKS) and `expectedDirection` set.
+      {
+        document: PLANNING_PROPOSAL_VIEW_CANDIDATE,
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/operations') {
+            return {
+              opId: `op-g${String(index)}`,
+              type: 'REVERSE_DIRECTION',
+              edgeId: `eg${String(index)}`,
+            };
+          }
+          if (pointer === '/assumptions') return `Generated assumption ${String(index)}.`;
           return JSON.parse(JSON.stringify(template)) as JsonValue;
         },
       },
@@ -1858,6 +2021,11 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           if (pointer === '/findings/0/evidenceRunIds') return `run-g${String(index)}`;
           return JSON.parse(JSON.stringify(template)) as JsonValue;
         },
+      },
+      // DC-33: every optional addition set, so the generator reaches their bounds.
+      {
+        document: EVALUATION_REPORT_EXTRAS_DOCUMENT,
+        arrayItem: evaluationReportArrayItem(''),
       },
     ],
     // A standalone EvaluationFinding (embedded): the baseline and candidate runs
@@ -2123,6 +2291,137 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
               userStatus: 'CONFIRMED',
               createdAt: ADDED_AT,
               lastSignInAt: ADDED_AT,
+            },
+          ],
+          nextCursor: 'cursor-0',
+        },
+      },
+    ],
+    // --- DC-33: AI request contracts and the G-08 page contracts ---------------
+    // The second EvaluationReport seed sets every DC-33 addition so the generator
+    // reaches their bounds (the first seed above leaves them absent).
+    // CreateEvaluationRequest: the pair form reaches MAX_COMPARISON_RUNS.
+    CreateEvaluationRequest: [
+      {
+        document: {
+          baselineRunId: 'run-base',
+          comparisonRunIds: ['run-cand0'],
+          locale: 'en-US',
+          goal: 'reduce_travel_time',
+        },
+      },
+    ],
+    // EvaluationRequestView: one seed per status that carries bounded optional fields.
+    EvaluationRequestView: [
+      {
+        document: {
+          requestId: 'req-001',
+          projectId: 'prj-001',
+          comparisonId: 'cmp-001',
+          goal: 'reduce_travel_time',
+          locale: 'en-US',
+          status: 'SUCCEEDED',
+          correlationId: CORRELATION_ID,
+          createdAt: ADDED_AT,
+          startedAt: ADDED_AT,
+          finishedAt: ADDED_AT,
+          report: EVALUATION_REPORT_EXTRAS_DOCUMENT,
+          usage: AI_USAGE_DOCUMENT,
+        },
+        arrayItem: evaluationReportArrayItem('/report'),
+      },
+      {
+        document: {
+          requestId: 'req-002',
+          projectId: 'prj-001',
+          comparisonId: null,
+          goal: null,
+          locale: 'es-MX',
+          status: 'FAILED',
+          correlationId: CORRELATION_ID,
+          createdAt: ADDED_AT,
+          failure: FAILURE_ENVELOPE_DOCUMENT,
+        },
+      },
+      {
+        document: {
+          requestId: 'req-003',
+          projectId: 'prj-001',
+          comparisonId: null,
+          goal: null,
+          locale: 'en-US',
+          status: 'INSUFFICIENT_DATA',
+          correlationId: CORRELATION_ID,
+          createdAt: ADDED_AT,
+          insufficientRuns: [
+            { runId: 'run-base', reason: 'RUN_NOT_SUCCEEDED', status: 'RUNNING' },
+            { runId: 'run-cand0', reason: 'METRIC_MISSING', metric: 'meanStopCount' },
+          ],
+          message: 'At least one run has no usable result yet.',
+          suggestedAction: 'RERUN',
+        },
+      },
+    ],
+    // PlanningRequestView: the SUCCEEDED seed reaches the proposal and usage bounds.
+    PlanningRequestView: [
+      {
+        document: {
+          requestId: 'req-004',
+          projectId: 'prj-001',
+          scenarioId: 'scn-001',
+          sourceScenarioVersionId: 'v000001',
+          goal: 'reduce_travel_time',
+          locale: 'en-US',
+          status: 'SUCCEEDED',
+          correlationId: CORRELATION_ID,
+          createdAt: ADDED_AT,
+          startedAt: ADDED_AT,
+          finishedAt: ADDED_AT,
+          proposal: PLANNING_PROPOSAL_VIEW_DOCUMENT,
+          usage: AI_USAGE_DOCUMENT,
+        },
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/proposal/candidates/0/operations') {
+            return {
+              opId: `op-g${String(index)}`,
+              type: 'REVERSE_DIRECTION',
+              edgeId: `eg${String(index)}`,
+            };
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+      },
+      {
+        document: {
+          requestId: 'req-005',
+          projectId: 'prj-001',
+          scenarioId: 'scn-001',
+          sourceScenarioVersionId: 'v000001',
+          goal: 'reduce_stops',
+          locale: 'es-MX',
+          status: 'FAILED',
+          correlationId: CORRELATION_ID,
+          createdAt: ADDED_AT,
+          failure: FAILURE_ENVELOPE_DOCUMENT,
+        },
+      },
+    ],
+    // G-08: one item per page so a seed reaches the item bounds.
+    RunPage: [{ document: { items: [RUN_SEED_DOCUMENT], nextCursor: 'cursor-0' } }],
+    ScenarioPage: [
+      {
+        document: {
+          items: [
+            {
+              schemaVersion: '1.0.1',
+              scenarioId: 'scn-001',
+              projectId: 'prj-001',
+              areaId: 'area-001',
+              networkRevisionId: 'net-001',
+              name: 'Zona Rio scenario',
+              headVersionId: 'v000003',
+              createdBy: USER_SUB,
+              createdAt: ADDED_AT,
             },
           ],
           nextCursor: 'cursor-0',

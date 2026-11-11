@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/candidates/0/expectedDirection/direction"
+  ],
+  "fieldCodes": {
+    "/candidates/0/expectedDirection/direction": "INVALID_ENUM"
+  },
+  "criteria": [
+    "14.4"
+  ],
+  "refinements": []
+}

@@ -35,6 +35,14 @@
       ],
       "type": "string"
     },
+    "outcome": {
+      "enum": [
+        "IMPROVED",
+        "REGRESSED",
+        "UNCHANGED"
+      ],
+      "type": "string"
+    },
     "unit": {
       "enum": [
         "seconds",

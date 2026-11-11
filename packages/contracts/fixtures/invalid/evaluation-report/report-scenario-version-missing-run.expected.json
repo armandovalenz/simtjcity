@@ -1,0 +1,15 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/scenarioVersionIds/1/runId",
+    "/scenarioVersionIds"
+  ],
+  "fieldCodes": {
+    "/scenarioVersionIds/1/runId": "DUPLICATE",
+    "/scenarioVersionIds": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "15.2"
+  ],
+  "refinements": []
+}

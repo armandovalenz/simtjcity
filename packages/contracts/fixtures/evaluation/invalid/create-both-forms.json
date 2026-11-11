@@ -1,0 +1,8 @@
+{
+  "comparisonId": "cmp-001",
+  "baselineRunId": "run-001",
+  "comparisonRunIds": [
+    "run-002"
+  ],
+  "locale": "en-US"
+}

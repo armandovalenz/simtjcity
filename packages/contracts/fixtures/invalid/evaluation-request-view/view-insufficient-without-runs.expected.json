@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/insufficientRuns"
+  ],
+  "fieldCodes": {
+    "/insufficientRuns": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "9.5"
+  ],
+  "refinements": []
+}

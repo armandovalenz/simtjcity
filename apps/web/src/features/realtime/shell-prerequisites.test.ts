@@ -109,23 +109,20 @@ describe('shell prerequisites for the realtime Feature_Module', () => {
   });
 
   // X-04: catalog keys for the Run_Status_Panel and Stored_Run_View, owner web-shell-agent.
-  it(
-    'every realtime.* catalog key exists and is non-empty in en-US and es-MX',
-    () => {
-      for (const [name, catalog] of [
-        ['en-US', en],
-        ['es-MX', es],
-      ] as const) {
-        const keys = realtimeKeys(catalog);
-        const missing = REQUIRED_CATALOG_KEYS.filter(
-          (k) => typeof keys[k] !== 'string' || keys[k].length === 0,
-        );
-        expect(missing, `${name} is missing realtime.* keys (X-04): ${missing.join(', ')}`).toEqual(
-          [],
-        );
-      }
-    },
-  );
+  it('every realtime.* catalog key exists and is non-empty in en-US and es-MX', () => {
+    for (const [name, catalog] of [
+      ['en-US', en],
+      ['es-MX', es],
+    ] as const) {
+      const keys = realtimeKeys(catalog);
+      const missing = REQUIRED_CATALOG_KEYS.filter(
+        (k) => typeof keys[k] !== 'string' || keys[k].length === 0,
+      );
+      expect(missing, `${name} is missing realtime.* keys (X-04): ${missing.join(', ')}`).toEqual(
+        [],
+      );
+    }
+  });
 
   // X-05: web package.json dependencies, owner web-shell-agent.
   it('apps/web depends on mqtt and @simtj/realtime', async () => {

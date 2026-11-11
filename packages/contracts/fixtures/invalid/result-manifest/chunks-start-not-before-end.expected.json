@@ -1,0 +1,15 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/trajectoryChunks/0/endSimTimeSeconds"
+  ],
+  "fieldCodes": {
+    "/trajectoryChunks/0/endSimTimeSeconds": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "10.8"
+  ],
+  "refinements": [
+    "RF-08"
+  ]
+}

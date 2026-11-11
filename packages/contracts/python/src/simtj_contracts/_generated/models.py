@@ -3114,6 +3114,15 @@ class StageTimings(ContractModel):
     upload_seconds: Annotated[float, Field(alias="uploadSeconds", ge=0.0, le=86400.0)]
 
 
+class TrajectoryChunkRange(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    chunk_index: Annotated[int, Field(alias="chunkIndex", ge=1, le=9999)]
+    end_sim_time_seconds: Annotated[float, Field(alias="endSimTimeSeconds", ge=0.0, le=86400.0)]
+    start_sim_time_seconds: Annotated[float, Field(alias="startSimTimeSeconds", ge=0.0, le=86400.0)]
+
+
 type TrajectoryKey = Annotated[str, Field(max_length=1024, min_length=1)]
 
 
@@ -3149,6 +3158,9 @@ class ResultManifest(ContractModel):
         str, Field(alias="demandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$")
     ]
     duration_seconds: Annotated[int, Field(alias="durationSeconds", ge=60, le=7200)]
+    edge_metrics_key: Annotated[
+        str | MISSING, Field(alias="edgeMetricsKey", max_length=1024, min_length=1)
+    ] = MISSING
     labels: Annotated[list[Literal["SIMULATED", "SYNTHETIC_DEMAND"]], Field(max_length=2)]
     metrics_key: Annotated[
         str | MISSING, Field(alias="metricsKey", max_length=1024, min_length=1)
@@ -3180,6 +3192,10 @@ class ResultManifest(ContractModel):
         ),
     ]
     teleport_count: Annotated[int, Field(alias="teleportCount", ge=0, le=10000000)]
+    trajectory_chunks: Annotated[
+        list[TrajectoryChunkRange] | MISSING,
+        Field(alias="trajectoryChunks", max_length=9999),
+    ] = MISSING
     trajectory_keys: Annotated[list[TrajectoryKey], Field(alias="trajectoryKeys", max_length=9999)]
     unroutable_trips_key: Annotated[
         str | MISSING, Field(alias="unroutableTripsKey", max_length=1024, min_length=1)
@@ -3723,6 +3739,9 @@ class Manifest(ContractModel):
         str, Field(alias="demandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$")
     ]
     duration_seconds: Annotated[int, Field(alias="durationSeconds", ge=60, le=7200)]
+    edge_metrics_key: Annotated[
+        str | MISSING, Field(alias="edgeMetricsKey", max_length=1024, min_length=1)
+    ] = MISSING
     labels: Annotated[list[Literal["SIMULATED", "SYNTHETIC_DEMAND"]], Field(max_length=2)]
     metrics_key: Annotated[
         str | MISSING, Field(alias="metricsKey", max_length=1024, min_length=1)
@@ -3754,6 +3773,10 @@ class Manifest(ContractModel):
         ),
     ]
     teleport_count: Annotated[int, Field(alias="teleportCount", ge=0, le=10000000)]
+    trajectory_chunks: Annotated[
+        list[TrajectoryChunkRange] | MISSING,
+        Field(alias="trajectoryChunks", max_length=9999),
+    ] = MISSING
     trajectory_keys: Annotated[list[TrajectoryKey], Field(alias="trajectoryKeys", max_length=9999)]
     unroutable_trips_key: Annotated[
         str | MISSING, Field(alias="unroutableTripsKey", max_length=1024, min_length=1)
@@ -3877,7 +3900,7 @@ class RunResultsView(ContractModel):
     )
     manifest: Manifest
     run: Run1
-    urls: Annotated[list[Url], Field(max_length=10000)]
+    urls: Annotated[list[Url], Field(max_length=10001)]
 
 
 class Counts(ContractModel):

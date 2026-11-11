@@ -1422,6 +1422,37 @@ export const resultManifestArbitrary = fc
     };
   });
 
+/**
+ * `ResultManifest` documents that also carry the DC-32 fields: `trajectoryChunks` (one
+ * contiguous window per trajectory key, within `durationSeconds`, when each fits in a whole
+ * second) and, on every other SUCCEEDED manifest, a checksummed `edgeMetricsKey`. Kept
+ * separate from `resultManifestArbitrary` so consumers that mutate that arbitrary's
+ * `durationSeconds`, `trajectoryKeys` or `artifactChecksums` keep producing valid documents.
+ */
+export const resultManifestWithChunksArbitrary = resultManifestArbitrary.map((manifest) => {
+  const keys = manifest.trajectoryKeys;
+  const duration = manifest.durationSeconds;
+  const trajectoryChunks =
+    keys.length > 0 && keys.length <= duration
+      ? keys.map((_key, i) => ({
+          chunkIndex: i + 1,
+          startSimTimeSeconds: Math.floor((i * duration) / keys.length),
+          endSimTimeSeconds: Math.floor(((i + 1) * duration) / keys.length),
+        }))
+      : undefined;
+  const withChunks = trajectoryChunks === undefined ? manifest : { ...manifest, trajectoryChunks };
+  if (manifest.status !== 'SUCCEEDED' || keys.length % 2 !== 0) return withChunks;
+  const edgeMetricsKey = `projects/${manifest.runId}/edge-metrics.json`;
+  return {
+    ...withChunks,
+    edgeMetricsKey,
+    artifactChecksums: [
+      ...manifest.artifactChecksums,
+      { s3Key: edgeMetricsKey, checksum: `sha256:${'0'.repeat(64)}` },
+    ],
+  };
+});
+
 /** `RunMetrics` documents (10.11): one non-negative finite number per D-02 metric. */
 export const runMetricsArbitrary = fc
   .tuple(

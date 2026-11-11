@@ -729,3 +729,45 @@ Closes the contract half of those requests in one additive change. Nothing moves
   `MAX_SUMO_ID_LENGTH`, `SERVICE_REGION_BBOX_WGS84`, `to_wire`, `to_error_envelope` and
   `ContractIssues`. `canonical_json` stays the submodule (imported at the root so it is an
   attribute); no function of that name is exported.
+
+### DC-32 — 3d-playback X-01 and X-02: `trajectoryChunks`, `edgeMetricsKey`
+
+Closes the contract half of the two requests in `3d-playback/design.md`. Both fields are
+**optional**, so every manifest written before this change (the `fixtures/outputs/baseline-fake`
+manifest, the runner's current `build_result_manifest`) still parses. No `schemaVersion` moves:
+the change lands before 1.0.0 ships and adds only optional fields (the DC-26 and DC-31
+precedent).
+
+- **X-01 — `ResultManifest.trajectoryChunks`.** The design's shape, kept exactly:
+  `[{ chunkIndex, startSimTimeSeconds, endSimTimeSeconds }]` (the names `TrajectoryChunk`
+  itself uses). `trajectoryKeys` stays. There is no `key` in an entry: the entry at position
+  `k` describes `trajectoryKeys[k]`, and its `chunkIndex` is `k + 1`, the index
+  `runTrajectoryKey` embeds. Optional rather than required because a required field would
+  reject every existing manifest and the fake baseline; the finalizer can enforce presence
+  once the runner writes it. Refinements, TS and Python (`check_trajectory_chunks`), only when
+  the field is present, in this order: exactly one entry per trajectory key
+  (`INVARIANT_VIOLATED` at `/trajectoryChunks`); `chunkIndex` equals position + 1
+  (`.../chunkIndex`); `start < end` (`.../endSimTimeSeconds`); `end <= durationSeconds`
+  (`OUT_OF_RANGE`, `.../endSimTimeSeconds`); ordered and non-overlapping, `start >=` the
+  previous `end` (`.../startSimTimeSeconds`). Touching windows are allowed, as the runner's
+  windows are contiguous. Values outside their own numeric bound are left to the base bound
+  (R-01). Bounded by `MAX_TRAJECTORY_KEYS`, `MAX_TRAJECTORY_CHUNK_INDEX`, `MAX_SIM_TIME_SECONDS`.
+- **X-02 — `ResultManifest.edgeMetricsKey`.** Optional S3 key of the `EdgeMetrics` document
+  (DC-31) under the run's `outputs/` prefix. The existing `runOutputKey({ name:
+  'edge-metrics.json' })` builds it; no new key-builder entry or output role is needed (the
+  name is not reserved). On a SUCCEEDED manifest a present `edgeMetricsKey` must have an
+  `artifactChecksums` entry (`INVARIANT_VIOLATED` at `/artifactChecksums`), the same rule as
+  the metrics and trajectory keys. A run without `edgeData` output simply omits it.
+- **`RunResultsView`.** The design says presigned in `RunResultsView`, "unchanged": the
+  edge metrics file is one more `urls` entry (its `s3Key` equals `edgeMetricsKey`), so the
+  shape does not change. `MAX_RESULT_URLS` rises from 10,000 to 10,001
+  (`MAX_TRAJECTORY_KEYS + 2`: metrics, every chunk, edge metrics). Loosening a maximum is
+  compatible.
+- **Follow-ups (not done here).** `services/simulation`: `verifyRunOutputs` should verify
+  `edgeMetricsKey` parses as `EdgeMetrics` with the run's `networkRevisionId`, and presign it in
+  the results handler; it may require `trajectoryChunks` once the runner writes it.
+  `containers/sumo-runner`: `build_result_manifest` writes `trajectoryChunks` from
+  `chunk_frames` and `edgeMetricsKey` from SUMO `edgeData`; the last chunk's
+  `endSimTimeSeconds` is `max(last timestep + sample, durationSeconds)` in the runner design,
+  which can exceed `durationSeconds`, so it must clamp to `durationSeconds` or this contract's
+  `OUT_OF_RANGE` rule rejects the manifest. `fixtures/outputs/baseline-fake` needs no change.

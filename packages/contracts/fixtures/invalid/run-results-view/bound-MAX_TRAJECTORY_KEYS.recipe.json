@@ -120,6 +120,7 @@
       "trajectoryKeys": [
         "projects/prj-001/runs/run-001/trajectory-0.json"
       ],
+      "edgeMetricsKey": "projects/prj-001/runs/run-001/outputs/edge-metrics.json",
       "artifactChecksums": [
         {
           "s3Key": "projects/prj-001/runs/run-001/metrics.json",
@@ -153,5 +154,5 @@
     }
   },
   "targetSize": 10000,
-  "sha256": "208c075bc342b1f1507a9ecd64f19f589d54c0c3ef7880accd277881f6078b45"
+  "sha256": "fb15f1f6d42da9f01122f9b4ac317c818951e07190e2ce02cc8809f1567d4c22"
 }

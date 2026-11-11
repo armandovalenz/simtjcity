@@ -185,7 +185,7 @@ const RUN_SEED_DOCUMENT: JsonValue = {
 };
 
 /** The CANCELLED ResultManifest seed, shared with the RunResultsView seed. */
-const RESULT_MANIFEST_SEED_DOCUMENT: JsonValue = {
+const RESULT_MANIFEST_SEED_DOCUMENT_BASE = {
   schemaVersion: '1.0.1',
   runId: 'run-001',
   status: 'CANCELLED',
@@ -226,6 +226,7 @@ const RESULT_MANIFEST_SEED_DOCUMENT: JsonValue = {
   labels: ['SIMULATED', 'SYNTHETIC_DEMAND'],
   metricsKey: 'projects/prj-001/runs/run-001/metrics.json',
   trajectoryKeys: ['projects/prj-001/runs/run-001/trajectory-0.json'],
+  edgeMetricsKey: 'projects/prj-001/runs/run-001/outputs/edge-metrics.json',
   artifactChecksums: [
     {
       s3Key: 'projects/prj-001/runs/run-001/metrics.json',
@@ -236,6 +237,12 @@ const RESULT_MANIFEST_SEED_DOCUMENT: JsonValue = {
       checksum: `sha256:${'2'.repeat(64)}`,
     },
   ],
+} satisfies Record<string, JsonValue>;
+const RESULT_MANIFEST_SEED_DOCUMENT: JsonValue = RESULT_MANIFEST_SEED_DOCUMENT_BASE;
+/** The same seed plus `trajectoryChunks`, so the chunk time and index bounds are reachable (X-01). */
+const RESULT_MANIFEST_CHUNKS_SEED_DOCUMENT: JsonValue = {
+  ...RESULT_MANIFEST_SEED_DOCUMENT_BASE,
+  trajectoryChunks: [{ chunkIndex: 1, startSimTimeSeconds: 0, endSimTimeSeconds: 600 }],
 };
 
 export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureSeed[]>> =
@@ -820,7 +827,10 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
             unroutableTripIds: ['trip-0'],
           },
           dataLabel: 'SYNTHETIC_DEMAND',
-          provenance: { correlationId: CORRELATION_ID, inputFingerprint: `sha256:${'0'.repeat(64)}` },
+          provenance: {
+            correlationId: CORRELATION_ID,
+            inputFingerprint: `sha256:${'0'.repeat(64)}`,
+          },
           synthetic: true,
           artifacts: [
             {
@@ -1071,6 +1081,8 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           },
         },
       },
+      // Second seed: carries `trajectoryChunks` so the chunk time and index bounds are reached.
+      { document: RESULT_MANIFEST_CHUNKS_SEED_DOCUMENT },
     ],
     // simulation-lifecycle documents (gaps X-01, A-03, A-13; DC-30). schemaVersion ends in a
     // non-zero digit so padding keeps the reader pattern.
@@ -1186,6 +1198,19 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
             rule: 'distinct-ids',
             params: { idPointer: '', prefix: 'projects/prj-001/runs/run-001/trajectory-' },
           },
+        },
+      },
+      {
+        document: {
+          run: RUN_SEED_DOCUMENT,
+          manifest: RESULT_MANIFEST_CHUNKS_SEED_DOCUMENT,
+          urls: [
+            {
+              s3Key: 'projects/prj-001/runs/run-001/outputs/metrics.json',
+              url: 'https://example.test/metrics',
+              expiresAt: ADDED_AT,
+            },
+          ],
         },
       },
     ],
@@ -1693,7 +1718,11 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
             return {
               candidateId: `cand-g${String(index)}`,
               operations: [
-                { opId: `op-g${String(index)}`, type: 'REVERSE_DIRECTION', edgeId: `eg${String(index)}` },
+                {
+                  opId: `op-g${String(index)}`,
+                  type: 'REVERSE_DIRECTION',
+                  edgeId: `eg${String(index)}`,
+                },
               ],
               rationale: 'Generated candidate.',
               assumptions: [],
@@ -1892,7 +1921,9 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
       },
     ],
     CreateScenarioRequest: [
-      { document: { name: 'Zona Rio scenario', areaId: 'area-001', demandRevisionId: 'demand-001' } },
+      {
+        document: { name: 'Zona Rio scenario', areaId: 'area-001', demandRevisionId: 'demand-001' },
+      },
     ],
     CreateMembershipRequest: [{ document: { email: 'member@example.com' } }],
     ApproveCandidateRequest: [{ document: { expectedHeadVersionId: 'v000001' } }],
@@ -1915,8 +1946,7 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           zoneSetRevisionId: 'zones-001',
           parentZoneSetRevisionId: 'zones-000',
           networkRevisionId: 'net-001',
-          manifestS3Key:
-            'projects/prj-001/areas/area-001/zone-sets/zones-001/manifest.json',
+          manifestS3Key: 'projects/prj-001/areas/area-001/zone-sets/zones-001/manifest.json',
           manifestChecksum: `sha256:${'0'.repeat(64)}`,
           status: 'READY',
           createdBy: USER_SUB,
@@ -2052,7 +2082,12 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           ],
           junctions: [
             { junctionId: 'j1', provenance: 'INHERITED', osmNodeIds: [20] },
-            { junctionId: 'cluster_1', provenance: 'GENERATED', reason: 'JOINED_CLUSTER', osmNodeIds: [20] },
+            {
+              junctionId: 'cluster_1',
+              provenance: 'GENERATED',
+              reason: 'JOINED_CLUSTER',
+              osmNodeIds: [20],
+            },
           ],
           transitStops: [{ stopId: 's1', osmRefs: [{ type: 'node', id: 30 }] }],
         },

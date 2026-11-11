@@ -18,21 +18,33 @@ const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 type Doc = Record<string, JsonValue>;
 
-// Generating over the full registry costs ~1.2 s and is pure, so the default
-// (no-options) result is computed once and shared. The determinism test still
-// calls generateBoundFixtures() itself so it compares two independent runs.
+// Generating over the full registry is pure but costs ~5 s, so the default
+// (no-options) result is computed once and shared by every registry test. The
+// determinism test still calls generateBoundFixtures() itself, so it compares
+// the shared run against an independent one.
+let defaultList: ReturnType<typeof generateBoundFixtures> | undefined;
+function defaultFixtures(): ReturnType<typeof generateBoundFixtures> {
+  defaultList ??= generateBoundFixtures();
+  return defaultList;
+}
 let defaultFiles: Map<string, string> | undefined;
 function filesByPath(options?: BoundFixtureOptions): Map<string, string> {
   if (options === undefined) {
-    defaultFiles ??= new Map(generateBoundFixtures().map((f) => [f.path, f.content]));
+    defaultFiles ??= new Map(defaultFixtures().map((f) => [f.path, f.content]));
     return defaultFiles;
   }
   return new Map(generateBoundFixtures(options).map((f) => [f.path, f.content]));
 }
 
-// The determinism test runs the full-registry generator twice (~2.5 s idle,
-// ~9 s under a loaded parallel suite), which exceeds Vitest's 5 s default.
-const FULL_REGISTRY_TIMEOUT_MS = 30_000;
+// Full-registry generation costs ~5 s per run. The determinism test is the
+// slowest test here because it needs two independent runs (one shared with the
+// other registry tests, one fresh). Measured for that test, node 24, macOS:
+//   alone: 10.0-10.2 s (file: 23 s before sharing the first run, ~14 s after);
+//   root `pnpm test` + web tests + 4 contracts files in parallel:
+//   21.1 s (worst loaded).
+// The old 30 s limit was 1.4x that loaded worst case and timed out in a parallel
+// root run. 60 s is ~3x it; a genuine hang still fails.
+const FULL_REGISTRY_TIMEOUT_MS = 60_000;
 
 function generationError(options: BoundFixtureOptions): GenerationError {
   try {
@@ -56,7 +68,7 @@ describe('generateBoundFixtures over the registry', () => {
   it(
     'writes one fixture pair per bound ErrorEnvelope uses, in path order',
     () => {
-      const files = generateBoundFixtures();
+      const files = defaultFixtures();
       const dir = 'fixtures/invalid/error-envelope';
       const errorEnvelopeFiles = files.filter((f) => f.path.startsWith(`${dir}/`));
       expect(errorEnvelopeFiles.map((f) => f.path)).toEqual(
@@ -113,7 +125,7 @@ describe('generateBoundFixtures over the registry', () => {
   it(
     'matches the committed bound fixtures byte for byte',
     () => {
-      for (const file of generateBoundFixtures()) {
+      for (const file of defaultFixtures()) {
         expect(readFileSync(`${PACKAGE_ROOT}${file.path}`, 'utf8'), file.path).toBe(file.content);
       }
     },

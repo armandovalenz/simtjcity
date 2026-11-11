@@ -4,18 +4,18 @@
 //   - a named export `createRealtimeController` typed `RealtimeControllerFactory`
 //     (app/features/pick-realtime-controller.ts rejects the module without it).
 import type { ReactElement } from 'react';
-import { useT } from '../../shared';
+import { RunStatusPanel } from './ui/RunStatusPanel';
 
-/**
- * PLACEHOLDER until the Run_Status_Panel lands (tasks 11+). It shows the plain "not connected"
- * status text and nothing that looks like run progress.
- */
-export default function RealtimeFeature(): ReactElement {
-  const t = useT();
+/** Route component of the `realtime` Feature_Module: the Run_Status_Panel (task 11.4). */
+export default function RealtimeFeature(props: {
+  projectId: string;
+  runId?: string;
+}): ReactElement {
   return (
-    <div role="status">
-      <p>{t('realtime.liveNotConnected')}</p>
-    </div>
+    <RunStatusPanel
+      projectId={props.projectId}
+      {...(props.runId === undefined ? {} : { runId: props.runId })}
+    />
   );
 }
 

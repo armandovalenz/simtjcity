@@ -95,9 +95,13 @@ def _build(
     sumo_version: str = "1.28.0",
     config_checksum: str = "sha256:" + "c" * 64,
     unroutable_key: str | None = None,
+    trajectory_chunks: list[tuple[int, int]] | None = None,
+    edge_metrics_key: str | None = None,
 ) -> Any:
     keys = OutputKeys(PROJECT, inputs.run_id)
     checksums = {keys.metrics: "sha256:" + "1" * 64}
+    if edge_metrics_key is not None:
+        checksums[edge_metrics_key] = "sha256:" + "4" * 64
     for index in range(1, chunks + 1):
         checksums[keys.trajectory(index)] = "sha256:" + f"{index:064x}"
     map_key = keys.output("candidate-id-map.json")
@@ -117,6 +121,8 @@ def _build(
         ),
         teleports=0,
         timings=StageTimingsData(1.5, 2.25, 30.0, 0.5),
+        trajectory_chunks=trajectory_chunks,
+        edge_metrics_key=edge_metrics_key,
     )
 
 

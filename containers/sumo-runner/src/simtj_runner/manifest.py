@@ -140,6 +140,8 @@ def build_result_manifest(
     counts: VehicleCountsData,
     teleports: int,
     timings: StageTimingsData,
+    trajectory_chunks: Sequence[tuple[int | float, int | float]] | None = None,
+    edge_metrics_key: str | None = None,
 ) -> Any:
     """The ``ResultManifest`` of a run that reached ``SUCCEEDED`` as far as the runner knows.
 
@@ -183,6 +185,14 @@ def build_result_manifest(
             for key, checksum in sorted(artifact_checksums.items())
         ],
     }
+    if trajectory_chunks is not None:
+        # Entry k describes trajectoryKeys[k] and its chunkIndex is k + 1 (DC-32 X-01).
+        document["trajectoryChunks"] = [
+            {"chunkIndex": k + 1, "startSimTimeSeconds": start, "endSimTimeSeconds": end}
+            for k, (start, end) in enumerate(trajectory_chunks)
+        ]
+    if edge_metrics_key is not None:
+        document["edgeMetricsKey"] = edge_metrics_key
     if unroutable_trips_key is not None:
         document["unroutableTripsKey"] = unroutable_trips_key
     return _document("ResultManifest", document)

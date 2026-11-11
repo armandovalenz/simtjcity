@@ -20,12 +20,18 @@ VTYPES_FILE: Final[str] = "demand-vtypes.add.xml"
 TRANSIT_ADD_FILE: Final[str] = "transit.add.xml"
 TLS_ADD_FILE: Final[str] = "tls.add.xml"
 ROUTES_FILE: Final[str] = "candidate-routes.rou.xml"
+# The edgeData definition (X-02): a constant additional file, listed (with its checksum) in the
+# header like every other input so the configuration checksum covers it.
+EDGEDATA_ADD_FILE: Final[str] = "edgedata.add.xml"
+EDGEDATA_OUTPUT_FILE: Final[str] = "edgedata.xml"
+EDGEDATA_ID: Final[str] = "edge-metrics"
 TRANSIT_ROUTES_FILE: Final[str] = "transit.rou.xml"
 
 # Header order; also the order of ``additional-files`` (vTypes first) and ``route-files``.
 INPUT_FILE_ORDER: Final[tuple[str, ...]] = (
     NET_FILE,
     VTYPES_FILE,
+    EDGEDATA_ADD_FILE,
     TRANSIT_ADD_FILE,
     TLS_ADD_FILE,
     ROUTES_FILE,
@@ -61,6 +67,19 @@ class GeneratedFiles:
         return [name for name in INPUT_FILE_ORDER if name in self.checksums]
 
 
+def edgedata_additional() -> bytes:
+    """``edgedata.add.xml``: one whole-run ``edgeData`` definition. ``excludeEmpty`` leaves out
+    every edge no vehicle sampled; there is no ``period``, so SUMO writes one interval from
+    ``begin`` to the end of the run. Internal (junction) edges are not written by default."""
+    root = Element("additional")
+    definition = Element("edgeData")
+    definition.set("id", EDGEDATA_ID)
+    definition.set("file", EDGEDATA_OUTPUT_FILE)
+    definition.set("excludeEmpty", "true")
+    root.append(definition)
+    return canonical_xml(root)
+
+
 def _option(section: Element, name: str, value: object) -> None:
     option = Element(name)
     option.set("value", str(value))
@@ -86,7 +105,9 @@ def build_sumocfg(
 
     inputs = Element("input")
     _option(inputs, "net-file", NET_FILE)
-    additional = [n for n in (VTYPES_FILE, TRANSIT_ADD_FILE, TLS_ADD_FILE) if n in present]
+    additional = [
+        n for n in (VTYPES_FILE, EDGEDATA_ADD_FILE, TRANSIT_ADD_FILE, TLS_ADD_FILE) if n in present
+    ]
     _option(inputs, "additional-files", ",".join(additional))
     _option(
         inputs,

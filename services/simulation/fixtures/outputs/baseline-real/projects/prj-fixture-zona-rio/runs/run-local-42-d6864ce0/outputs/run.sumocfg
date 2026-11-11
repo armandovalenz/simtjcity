@@ -3,10 +3,11 @@
     <!-- simtj-sumo-runner 0.0.0
 candidate.net.xml sha256:01c356827bd0d16871fb787a4c73baa61b68e756f03e6ac6dae4b57cee474f36
 demand-vtypes.add.xml sha256:5d8a2bc3f9de2d6b7187b26f7b3bcef962a17e9d87fab802febf3801aa3422be
+edgedata.add.xml sha256:3f93f31096b42fb997ca863d2981d371df50011fa1ba423638c0a905c255d946
 candidate-routes.rou.xml sha256:a4de967844e294dc218bd54e6ae7d6db5d5f15cd3abdf1b0e8a9502101e66a07 -->
     <input>
         <net-file value="candidate.net.xml"/>
-        <additional-files value="demand-vtypes.add.xml"/>
+        <additional-files value="demand-vtypes.add.xml,edgedata.add.xml"/>
         <route-files value="candidate-routes.rou.xml"/>
     </input>
     <time>

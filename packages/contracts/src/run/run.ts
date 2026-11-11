@@ -14,9 +14,17 @@
 //   metrics key and for each trajectory key; `labels` contains both SIMULATED
 //   and SYNTHETIC_DEMAND; `trajectoryKeys` is unique. Reported at `/metricsKey`,
 //   `/trajectoryKeys`, `/artifactChecksums`, `/labels`.
+// - X-01 (DC-32): optional `trajectoryChunks`, one time range per trajectory key, ordered,
+//   non-overlapping and within `durationSeconds`; optional `edgeMetricsKey` (X-02), which
+//   a SUCCEEDED manifest must checksum.
 
 import { z } from 'zod';
-import { MAX_S3_KEY_LENGTH } from '../constants/bounds.js';
+import {
+  MAX_RUN_DURATION_SECONDS,
+  MAX_S3_KEY_LENGTH,
+  MAX_SIM_TIME_SECONDS,
+  MIN_RUN_DURATION_SECONDS,
+} from '../constants/bounds.js';
 import { DATA_LABELS, SIMULATED, SYNTHETIC_DEMAND } from '../constants/labels.js';
 import { D02_METRICS } from '../constants/metrics.js';
 import { boundedArray, boundedInt, boundedNumber, boundedString } from '../primitives/bounded.js';
@@ -190,6 +198,26 @@ export const ArtifactChecksumEntrySchema = z.strictObject({
 
 export type ArtifactChecksumEntry = z.infer<typeof ArtifactChecksumEntrySchema>;
 
+/**
+ * One `trajectoryChunks` entry (3d-playback X-01; DC-32): the simulation-time window
+ * of one trajectory chunk, so playback fetches only the window it needs. The entry at
+ * position `k` describes `trajectoryKeys[k]`; its `chunkIndex` is `k + 1` (the index
+ * `runTrajectoryKey` embeds in the key). The values equal the chunk's own
+ * `startSimTimeSeconds` and `endSimTimeSeconds`.
+ */
+export const TrajectoryChunkRangeSchema = z
+  .strictObject({
+    chunkIndex: boundedInt(1, 'MAX_TRAJECTORY_CHUNK_INDEX'),
+    startSimTimeSeconds: boundedNumber(0, 'MAX_SIM_TIME_SECONDS'),
+    endSimTimeSeconds: boundedNumber(0, 'MAX_SIM_TIME_SECONDS'),
+  })
+  .meta({ title: 'TrajectoryChunkRange' }); // distinct from the TrajectoryChunk document in the generated models
+export type TrajectoryChunkRange = z.infer<typeof TrajectoryChunkRangeSchema>;
+/** True when a sim-time value is within its own bound, so a refinement reading it stays
+ * silent when the base bound already reported it (R-01). */
+function chunkTimeInRange(n: number): boolean {
+  return Number.isFinite(n) && n >= 0 && n <= MAX_SIM_TIME_SECONDS;
+}
 const ResultManifestBaseSchema = z.strictObject({
   schemaVersion: schemaVersionField('ResultManifest'),
   runId: ID_SCHEMAS.run,
@@ -209,6 +237,11 @@ const ResultManifestBaseSchema = z.strictObject({
     boundedString('MAX_S3_KEY_LENGTH', { min: 1 }),
     'MAX_TRAJECTORY_KEYS',
   ),
+  /**
+   * Time window of each chunk, aligned by position with `trajectoryKeys` (X-01, DC-32).
+   * Optional so a manifest written before it existed still parses.
+   */
+  trajectoryChunks: boundedArray(TrajectoryChunkRangeSchema, 'MAX_TRAJECTORY_KEYS').optional(),
   artifactChecksums: boundedArray(ArtifactChecksumEntrySchema, 'MAX_TRAJECTORY_KEYS'),
   /** SHA-256 of the `.sumocfg`, which covers every simulated input (A-03, 10.3). */
   sumoConfigChecksum: Sha256ChecksumSchema,
@@ -222,6 +255,12 @@ const ResultManifestBaseSchema = z.strictObject({
   candidateIdMapKey: boundedString('MAX_S3_KEY_LENGTH', { min: 1 }),
   /** Key of `unroutable-trips.json`, present when any trip was unroutable. */
   unroutableTripsKey: boundedString('MAX_S3_KEY_LENGTH', { min: 1 }).optional(),
+  /**
+   * Key of the `EdgeMetrics` document under the run's `outputs/` prefix, written from
+   * SUMO `edgeData` output (X-02, DC-32). Optional; when present on a SUCCEEDED
+   * manifest it is covered by `artifactChecksums`.
+   */
+  edgeMetricsKey: boundedString('MAX_S3_KEY_LENGTH', { min: 1 }).optional(),
 });
 
 /**
@@ -240,6 +279,74 @@ const ResultManifestBaseSchema = z.strictObject({
  * The SUCCEEDED checks run only when the required keys are present, so a missing
  * `metricsKey` is one issue, not two.
  */
+type ManifestBase = z.infer<typeof ResultManifestBaseSchema>;
+/**
+ * X-01 refinement on `trajectoryChunks` (DC-32), when present, in order:
+ * - one entry per `trajectoryKeys` entry (INVARIANT_VIOLATED at `/trajectoryChunks`);
+ * - `chunkIndex` is the 1-based position (INVARIANT_VIOLATED at `/trajectoryChunks/{k}/chunkIndex`);
+ * - `start < end` (INVARIANT_VIOLATED at `.../endSimTimeSeconds`);
+ * - `end <= durationSeconds` (OUT_OF_RANGE at `.../endSimTimeSeconds`);
+ * - ordered and non-overlapping: `start >= ` the previous `end` (INVARIANT_VIOLATED at
+ *   `.../startSimTimeSeconds`). One issue per defect; out-of-bound values are left to
+ *   their base bound (R-01).
+ */
+function refineTrajectoryChunks(value: ManifestBase, ctx: z.RefinementCtx): void {
+  const chunks = value.trajectoryChunks;
+  if (chunks === undefined) return;
+  if (chunks.length !== value.trajectoryKeys.length) {
+    addRefinementIssue(
+      ctx,
+      ['trajectoryChunks'],
+      { fieldCode: 'INVARIANT_VIOLATED' },
+      'There must be one trajectory chunk range for each trajectory key.',
+    );
+  }
+  const durationOk =
+    Number.isInteger(value.durationSeconds) &&
+    value.durationSeconds >= MIN_RUN_DURATION_SECONDS &&
+    value.durationSeconds <= MAX_RUN_DURATION_SECONDS;
+  let previousEnd: number | null = null;
+  chunks.forEach((chunk, k) => {
+    if (chunk.chunkIndex !== k + 1) {
+      addRefinementIssue(
+        ctx,
+        ['trajectoryChunks', k, 'chunkIndex'],
+        { fieldCode: 'INVARIANT_VIOLATED' },
+        'The chunk index must be the 1-based position of its trajectory key.',
+      );
+    }
+    const start = chunk.startSimTimeSeconds;
+    const end = chunk.endSimTimeSeconds;
+    if (!chunkTimeInRange(start) || !chunkTimeInRange(end)) {
+      previousEnd = null;
+      return;
+    }
+    if (start >= end) {
+      addRefinementIssue(
+        ctx,
+        ['trajectoryChunks', k, 'endSimTimeSeconds'],
+        { fieldCode: 'INVARIANT_VIOLATED' },
+        'The chunk end time must be after its start time.',
+      );
+    } else if (durationOk && end > value.durationSeconds) {
+      addRefinementIssue(
+        ctx,
+        ['trajectoryChunks', k, 'endSimTimeSeconds'],
+        { fieldCode: 'OUT_OF_RANGE' },
+        'The chunk end time must not exceed the run duration.',
+      );
+    }
+    if (previousEnd !== null && start < previousEnd) {
+      addRefinementIssue(
+        ctx,
+        ['trajectoryChunks', k, 'startSimTimeSeconds'],
+        { fieldCode: 'INVARIANT_VIOLATED' },
+        'Chunk time ranges must be ordered and must not overlap.',
+      );
+    }
+    previousEnd = end;
+  });
+}
 export const ResultManifestSchema = ResultManifestBaseSchema.superRefine((value, ctx) => {
   // routability balance (RF-25 rules, A-13).
   refineRunRoutability(value.routability, ['routability'], ctx);
@@ -269,6 +376,7 @@ export const ResultManifestSchema = ResultManifestBaseSchema.superRefine((value,
     }
   });
 
+  refineTrajectoryChunks(value, ctx);
   if (value.status !== 'SUCCEEDED') return;
 
   // SUCCEEDED: metricsKey present.
@@ -296,6 +404,7 @@ export const ResultManifestSchema = ResultManifestBaseSchema.superRefine((value,
   // or checksummed key is not a valid-length S3 key.
   const required: string[] = [...value.trajectoryKeys];
   if (value.metricsKey !== undefined) required.push(value.metricsKey);
+  if (value.edgeMetricsKey !== undefined) required.push(value.edgeMetricsKey);
   const validKey = (key: string): boolean => key.length >= 1 && key.length <= MAX_S3_KEY_LENGTH;
   const keysInRange =
     required.every(validKey) && value.artifactChecksums.every((entry) => validKey(entry.s3Key));
@@ -333,4 +442,3 @@ export const RunMetricsSchema = z.strictObject({
 });
 
 export type RunMetrics = z.infer<typeof RunMetricsSchema>;
-

@@ -180,3 +180,12 @@ MINOR or MAJOR change to a published version.
   `MAX_TELEMETRY_VEHICLES`, `MAX_SUMO_ID_LENGTH`, `SERVICE_REGION_BBOX_WGS84`,
   `to_wire`, `to_error_envelope`, `ContractIssues`, `canonical_json` and
   `PROJECT_ITEMS_PK_ATTRIBUTE`.
+
+### Playback gaps (3d-playback X-01, X-02; DC-32)
+- **ResultManifest** — optional `trajectoryChunks` (`chunkIndex`, `startSimTimeSeconds`,
+  `endSimTimeSeconds`, one per trajectory key, ordered, non-overlapping, within
+  `durationSeconds`) so playback fetches only the window it needs, and optional
+  `edgeMetricsKey` (the `EdgeMetrics` document, checksummed on a SUCCEEDED manifest). Old
+  manifests still parse; no version bump while 1.0.0 is unreleased.
+- **RunResultsView** — shape unchanged; `urls` may list the edge metrics file, so
+  `MAX_RESULT_URLS` is now 10,001.

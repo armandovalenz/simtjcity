@@ -82,6 +82,7 @@
   "trajectoryKeys": [
     "projects/prj-001/runs/run-001/trajectory-0.json"
   ],
+  "edgeMetricsKey": "projects/prj-001/runs/run-001/outputs/edge-metrics.json",
   "artifactChecksums": [
     {
       "s3Key": "projects/prj-001/runs/run-001/metrics.json",

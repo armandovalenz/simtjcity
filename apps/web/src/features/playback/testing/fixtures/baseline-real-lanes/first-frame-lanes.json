@@ -1,0 +1,2483 @@
+{
+  "derivedFrom": "nearest SUMO lane to each vehicle's first frame (no FCD lane id in the chunk)",
+  "lanes": {
+    "-29511761#7_0": [
+      [-117.0246839, 32.5251934],
+      [-117.0250397, 32.5251622]
+    ],
+    "-29511761#7_1": [
+      [-117.0246804, 32.5251647],
+      [-117.0250361, 32.5251335]
+    ],
+    "-31572923#2_0": [
+      [-117.0114992, 32.522509],
+      [-117.0111587, 32.5228898]
+    ],
+    "-31572959#0_0": [
+      [-117.0142691, 32.5208172],
+      [-117.0145398, 32.5205035]
+    ],
+    "-31572959#1_0": [
+      [-117.0133921, 32.5218286],
+      [-117.0142099, 32.5208856]
+    ],
+    "-31572959#2_0": [
+      [-117.0132815, 32.5219609],
+      [-117.0133345, 32.5218967]
+    ],
+    "-31572981#11_0": [
+      [-117.0233797, 32.5223669],
+      [-117.0228105, 32.5220569]
+    ],
+    "-31572981#12_0": [
+      [-117.0241822, 32.5227772],
+      [-117.0235104, 32.5224356]
+    ],
+    "-31572981#4_0": [
+      [-117.0208426, 32.5210028],
+      [-117.0201385, 32.5206149]
+    ],
+    "-31572981#6_0": [
+      [-117.021391, 32.521301],
+      [-117.0212858, 32.5212454]
+    ],
+    "-31572981#9_0": [
+      [-117.0222487, 32.5217525],
+      [-117.0222013, 32.5217276]
+    ],
+    "-31573037#2_0": [
+      [-117.0244309, 32.5242318],
+      [-117.0244769, 32.5245817]
+    ],
+    "-31575147#0_0": [
+      [-117.0245991, 32.5285621],
+      [-117.0254526, 32.5291212],
+      [-117.0254759, 32.5291364]
+    ],
+    "-31575160#1_0": [
+      [-117.0243685, 32.5276102],
+      [-117.024373, 32.5276132],
+      [-117.025185, 32.5281404]
+    ],
+    "-31575595#1_0": [
+      [-117.0238643, 32.5243572],
+      [-117.0238799, 32.5243656]
+    ],
+    "-31575595#3_0": [
+      [-117.0230302, 32.5239088],
+      [-117.0236895, 32.5242632]
+    ],
+    "-31575595#5_0": [
+      [-117.0225958, 32.5236751],
+      [-117.0226537, 32.5237062]
+    ],
+    "-31575595#6_0": [
+      [-117.021451, 32.5230731],
+      [-117.0224657, 32.523606]
+    ],
+    "-31575602#3_1": [
+      [-117.0183602, 32.520969],
+      [-117.0184611, 32.5207956],
+      [-117.0184957, 32.5207342]
+    ],
+    "-31575602#4_1": [
+      [-117.0181913, 32.5212722],
+      [-117.0183173, 32.5210446]
+    ],
+    "-31575603#1_0": [
+      [-117.018492, 32.5218295],
+      [-117.0180733, 32.5216678]
+    ],
+    "-32612987#3_0": [
+      [-117.0147756, 32.5244954],
+      [-117.0145691, 32.5247246]
+    ],
+    "-32612987#4_0": [
+      [-117.0148665, 32.524395],
+      [-117.0148365, 32.5244281]
+    ],
+    "-32613005#0_0": [
+      [-117.0158092, 32.5258994],
+      [-117.0160684, 32.5260698],
+      [-117.0160972, 32.5260886]
+    ],
+    "-32613018#4_0": [
+      [-117.0186203, 32.5251322],
+      [-117.0189808, 32.5247248]
+    ],
+    "-408249825#0_1": [
+      [-117.0223029, 32.5269386],
+      [-117.0226312, 32.5265662]
+    ],
+    "-476013957#0_0": [
+      [-117.0210288, 32.5235938],
+      [-117.0213692, 32.5230914]
+    ],
+    "-476013957#1_0": [
+      [-117.0208392, 32.5238737],
+      [-117.0209956, 32.5236429]
+    ],
+    "-54144805#0_0": [
+      [-117.0195541, 32.5220977],
+      [-117.0197691, 32.5222158],
+      [-117.0200567, 32.5223688]
+    ],
+    "-54144805#2_0": [
+      [-117.018235, 32.521383],
+      [-117.01931, 32.5219644]
+    ],
+    "-60860646#2_0": [
+      [-117.0144194, 32.5235308],
+      [-117.0140438, 32.5239552]
+    ],
+    "-60860711#2_0": [
+      [-117.0156007, 32.5223337],
+      [-117.0157789, 32.5224486]
+    ],
+    "-60861243#11_0": [
+      [-117.0193593, 32.5256738],
+      [-117.0193824, 32.5256538],
+      [-117.0196353, 32.5253764]
+    ],
+    "-60861243#2_0": [
+      [-117.0203688, 32.5245664],
+      [-117.0205109, 32.5244077]
+    ],
+    "-60861243#5_0": [
+      [-117.0199727, 32.5250008],
+      [-117.0199829, 32.5249886]
+    ],
+    "-60861417#2_0": [
+      [-117.0241567, 32.5214063],
+      [-117.0241695, 32.5215496]
+    ],
+    "-60861417#3_0": [
+      [-117.0240788, 32.5205389],
+      [-117.0241518, 32.5213506]
+    ],
+    "-773900350_0": [
+      [-117.0095896, 32.5275834],
+      [-117.0097739, 32.5277543],
+      [-117.0100662, 32.5280704]
+    ],
+    "-776252764#1_1": [
+      [-117.0228368, 32.5263381],
+      [-117.0230716, 32.5260759]
+    ],
+    "1457385110_0": [
+      [-117.01804, 32.5246993],
+      [-117.0180383, 32.5246856],
+      [-117.0180341, 32.5246647]
+    ],
+    "173711779_0": [
+      [-117.0100814, 32.5232465],
+      [-117.0095074, 32.522835]
+    ],
+    "26103802_4": [
+      [-117.0130379, 32.5290734],
+      [-117.0129997, 32.5290867],
+      [-117.0129376, 32.5291156],
+      [-117.0128677, 32.5291572],
+      [-117.012824, 32.5291869],
+      [-117.0127892, 32.529219],
+      [-117.0127625, 32.5292525],
+      [-117.0127299, 32.5293132],
+      [-117.0127103, 32.5293723],
+      [-117.012704, 32.5294277]
+    ],
+    "26103806#2_0": [
+      [-117.0135065, 32.5284947],
+      [-117.0137011, 32.5282973],
+      [-117.0137842, 32.5282017],
+      [-117.0138596, 32.5281153]
+    ],
+    "26103806#3_0": [
+      [-117.013919, 32.5280468],
+      [-117.0139369, 32.5280262],
+      [-117.0141255, 32.5278151]
+    ],
+    "27763180-AddedOffRampEdge_5": [
+      [-117.0118653, 32.5287295],
+      [-117.0119436, 32.5288087],
+      [-117.0120587, 32.5289401],
+      [-117.012185, 32.5290837],
+      [-117.0123308, 32.5292467],
+      [-117.0124763, 32.5294034]
+    ],
+    "31572860#0_0": [
+      [-117.0101057, 32.5201611],
+      [-117.0099807, 32.5200856]
+    ],
+    "31572923#4_0": [
+      [-117.0116181, 32.5224224],
+      [-117.0120519, 32.5219382],
+      [-117.0120772, 32.5219104]
+    ],
+    "31572981#11_0": [
+      [-117.0227921, 32.5220812],
+      [-117.0233612, 32.5223912]
+    ],
+    "31572981#12_0": [
+      [-117.0234928, 32.5224605],
+      [-117.0241647, 32.522802]
+    ],
+    "31572981#6_0": [
+      [-117.0212678, 32.5212699],
+      [-117.021373, 32.5213254]
+    ],
+    "31572981#8_0": [
+      [-117.0217548, 32.5215264],
+      [-117.0220983, 32.5217074]
+    ],
+    "31572981#9_0": [
+      [-117.0221833, 32.5217521],
+      [-117.0222307, 32.5217771]
+    ],
+    "31573037#5_0": [
+      [-117.0244219, 32.5239034],
+      [-117.0244047, 32.5237728]
+    ],
+    "31573037#7_0": [
+      [-117.0242767, 32.5227455],
+      [-117.0242448, 32.5221198]
+    ],
+    "31574563#4_0": [
+      [-117.0236111, 32.5287908],
+      [-117.0236218, 32.5287443],
+      [-117.0236201, 32.5286631],
+      [-117.0235984, 32.528584],
+      [-117.0235576, 32.5285104],
+      [-117.0235434, 32.5284946]
+    ],
+    "31575473#1_0": [
+      [-117.0190236, 32.523377],
+      [-117.0187298, 32.5236437]
+    ],
+    "31575577#1_0": [
+      [-117.0221347, 32.5225915],
+      [-117.0229102, 32.5230035]
+    ],
+    "31575595#2_0": [
+      [-117.0237979, 32.5242873],
+      [-117.0237922, 32.5242842]
+    ],
+    "31575595#3_0": [
+      [-117.0237077, 32.5242388],
+      [-117.0230486, 32.5238844]
+    ],
+    "31575595#5_0": [
+      [-117.0226719, 32.5236819],
+      [-117.022614, 32.5236508]
+    ],
+    "31575602#3_0": [
+      [-117.0184649, 32.5207218],
+      [-117.0184304, 32.5207829],
+      [-117.0183296, 32.5209562]
+    ],
+    "32455883#0_0": [
+      [-117.0141289, 32.5229185],
+      [-117.0141831, 32.5229442],
+      [-117.0145952, 32.5231839],
+      [-117.0146321, 32.5232051]
+    ],
+    "32455885#0_0": [
+      [-117.0137923, 32.5223222],
+      [-117.0137293, 32.5222859],
+      [-117.0135377, 32.5221748],
+      [-117.0132962, 32.5220313]
+    ],
+    "32455885#1_0": [
+      [-117.0131699, 32.5219586],
+      [-117.012506, 32.5215895],
+      [-117.0124794, 32.5215746]
+    ],
+    "32455889#1_0": [
+      [-117.0127626, 32.5240691],
+      [-117.0128441, 32.5239795]
+    ],
+    "32455897#0_0": [
+      [-117.0142294, 32.5224534],
+      [-117.0142715, 32.5223742],
+      [-117.0148896, 32.5216546]
+    ],
+    "32455900#1_0": [
+      [-117.0152068, 32.5211248],
+      [-117.0141414, 32.5222881],
+      [-117.0141113, 32.5223213],
+      [-117.0140712, 32.5223489]
+    ],
+    "32612987#1_0": [
+      [-117.0141139, 32.5252779],
+      [-117.0143549, 32.5250097]
+    ],
+    "32612987#2_0": [
+      [-117.0144479, 32.5249064],
+      [-117.0145353, 32.5248095]
+    ],
+    "32612988#1_0": [
+      [-117.0158564, 32.5249702],
+      [-117.0162084, 32.5251883]
+    ],
+    "32612989#0_0": [
+      [-117.01669, 32.5256327],
+      [-117.0166783, 32.5256591],
+      [-117.0166401, 32.5256831]
+    ],
+    "32613005#0_0": [
+      [-117.016118, 32.5260658],
+      [-117.0160893, 32.526047],
+      [-117.0158301, 32.5258766]
+    ],
+    "32613005#2_0": [
+      [-117.0155267, 32.5256778],
+      [-117.0150708, 32.5253806]
+    ],
+    "32613005#3_0": [
+      [-117.0149913, 32.5253286],
+      [-117.0144592, 32.5249778]
+    ],
+    "408249825#0_0": [
+      [-117.0225766, 32.5265316],
+      [-117.0222483, 32.5269041]
+    ],
+    "474966521_0": [
+      [-117.0241302, 32.5274228],
+      [-117.0227641, 32.5265501]
+    ],
+    "474966522#3_0": [
+      [-117.0234596, 32.5282609],
+      [-117.0234029, 32.5283243]
+    ],
+    "475588437#5_0": [
+      [-117.0124723, 32.521948],
+      [-117.0126297, 32.5220381],
+      [-117.012928, 32.5222106]
+    ],
+    "476013957#0_0": [
+      [-117.0213396, 32.523077],
+      [-117.0209993, 32.5235795]
+    ],
+    "487139274#0_1": [
+      [-117.0239689, 32.52518],
+      [-117.0236837, 32.525197]
+    ],
+    "48746598#1_0": [
+      [-117.0106966, 32.5259504],
+      [-117.0108353, 32.5258081],
+      [-117.0108899, 32.5257499]
+    ],
+    "492717047#0_2": [
+      [-117.0240979, 32.5218853],
+      [-117.0240189, 32.5218451]
+    ],
+    "54144551#4-AddedOnRampEdge_0": [
+      [-117.0120063, 32.5263076],
+      [-117.0124071, 32.5265626],
+      [-117.0127774, 32.5267956],
+      [-117.0128489, 32.5268415]
+    ],
+    "54144779_2": [
+      [-117.0134324, 32.5290954],
+      [-117.0133908, 32.5290692],
+      [-117.0133453, 32.5290425]
+    ],
+    "54144800#1_2": [
+      [-117.0224732, 32.5208091],
+      [-117.0224583, 32.5206637]
+    ],
+    "54144803_0": [
+      [-117.0214498, 32.5229788],
+      [-117.0215445, 32.5228539]
+    ],
+    "54144804_0": [
+      [-117.0204183, 32.5225737],
+      [-117.0209215, 32.5228473]
+    ],
+    "556890433#1_3": [
+      [-117.0180592, 32.525112],
+      [-117.0192183, 32.5259669],
+      [-117.0193025, 32.526028]
+    ],
+    "556890433#3_0": [
+      [-117.0193393, 32.5261691],
+      [-117.0197384, 32.5264609],
+      [-117.0207818, 32.5272233]
+    ],
+    "556890433#7_3": [
+      [-117.0223606, 32.5282629],
+      [-117.0223623, 32.5282641]
+    ],
+    "556890433#8_3": [
+      [-117.0224118, 32.5283003],
+      [-117.0226493, 32.5284738]
+    ],
+    "556890435#5_0": [
+      [-117.0206357, 32.5266782],
+      [-117.0204751, 32.5265626],
+      [-117.020448, 32.5265423]
+    ],
+    "556890435#8_0": [
+      [-117.0189056, 32.5254105],
+      [-117.0186271, 32.5252069]
+    ],
+    "556890437#1_0": [
+      [-117.0167177, 32.5255776],
+      [-117.0167164, 32.525579]
+    ],
+    "556890438#5_0": [
+      [-117.0161248, 32.5236603],
+      [-117.015976, 32.523571]
+    ],
+    "556890438#6_0": [
+      [-117.0158942, 32.5235223],
+      [-117.0150068, 32.5229976]
+    ],
+    "571873754#0_0": [
+      [-117.0137563, 32.5255502],
+      [-117.0136802, 32.5255022]
+    ],
+    "571873754#3_0": [
+      [-117.0134355, 32.5253481],
+      [-117.0131121, 32.5251428]
+    ],
+    "571873754#6_0": [
+      [-117.0119823, 32.5243727],
+      [-117.0117204, 32.524211],
+      [-117.0114673, 32.5240502]
+    ],
+    "571873759#10_1": [
+      [-117.0115834, 32.5260889],
+      [-117.0120541, 32.5263621],
+      [-117.0125896, 32.5267016],
+      [-117.0129696, 32.5269542]
+    ],
+    "60860694#1_0": [
+      [-117.0167699, 32.5238943],
+      [-117.0167244, 32.523945]
+    ],
+    "60861417#2_0": [
+      [-117.0242035, 32.5215474],
+      [-117.0241907, 32.5214041]
+    ],
+    "642319306_0": [
+      [-117.0141747, 32.5228002],
+      [-117.0142083, 32.5227701],
+      [-117.0142382, 32.5227153]
+    ],
+    "642319308#0_0": [
+      [-117.0142456, 32.5225557],
+      [-117.0142332, 32.5225298]
+    ],
+    "642319308#2_0": [
+      [-117.014022, 32.5223657],
+      [-117.0139166, 32.5223602],
+      [-117.0138982, 32.5223637]
+    ],
+    "695665125#0_0": [
+      [-117.0228844, 32.5292157],
+      [-117.022932, 32.5291637]
+    ],
+    "758430669#0_0": [
+      [-117.0215404, 32.5207073],
+      [-117.0215077, 32.520748],
+      [-117.0214761, 32.5207901]
+    ],
+    "758430669#1_0": [
+      [-117.0214223, 32.5208617],
+      [-117.0212096, 32.521145]
+    ],
+    "758434213_0": [
+      [-117.0242644, 32.5240726],
+      [-117.0235919, 32.5237275]
+    ],
+    "758435566#5-AddedOnRampEdge_0": [
+      [-117.0170133, 32.5276298],
+      [-117.0165373, 32.5273189],
+      [-117.0162174, 32.5271075]
+    ],
+    "758435566#7_0": [
+      [-117.0154436, 32.5265683],
+      [-117.0150543, 32.5263189]
+    ],
+    "758435566#8_0": [
+      [-117.0149837, 32.5262764],
+      [-117.0142376, 32.5258552]
+    ],
+    "758435568#1_0": [
+      [-117.0188948, 32.5289456],
+      [-117.0185356, 32.5287186]
+    ],
+    "776007124#3_0": [
+      [-117.0196583, 32.5212836],
+      [-117.0206235, 32.521789]
+    ],
+    "784645641_0": [
+      [-117.0149748, 32.520839],
+      [-117.015028, 32.5208867],
+      [-117.0151588, 32.521002]
+    ],
+    "784645647_0": [
+      [-117.0206376, 32.5218574],
+      [-117.0205355, 32.5219656]
+    ],
+    "784645649#1_1": [
+      [-117.0199692, 32.5235368],
+      [-117.0198057, 32.5234582],
+      [-117.019479, 32.523301]
+    ],
+    "784645650#1_2": [
+      [-117.0233283, 32.5252251],
+      [-117.0230936, 32.5251114]
+    ],
+    "784645650#2_2": [
+      [-117.0229811, 32.5250569],
+      [-117.0228023, 32.5249702],
+      [-117.022704, 32.5249226]
+    ],
+    "784645650#3_2": [
+      [-117.0226148, 32.5248794],
+      [-117.0222394, 32.5246975],
+      [-117.0219493, 32.5245569]
+    ],
+    "784645654#2_2": [
+      [-117.0190253, 32.5231459],
+      [-117.0189255, 32.5230984],
+      [-117.0186007, 32.5229426]
+    ],
+    "784645656#0_0": [
+      [-117.0183904, 32.5230022],
+      [-117.01852, 32.523067],
+      [-117.018809, 32.5232078],
+      [-117.019012, 32.5233098]
+    ],
+    "784645657#1_0": [
+      [-117.0194821, 32.5232088],
+      [-117.019737, 32.5229566],
+      [-117.020042, 32.5226518],
+      [-117.020132, 32.5225663],
+      [-117.0202001, 32.5225091],
+      [-117.0202342, 32.5224925],
+      [-117.0202759, 32.5224895],
+      [-117.0203282, 32.5224965],
+      [-117.0203596, 32.5225189]
+    ],
+    "784645659#2_2": [
+      [-117.0215103, 32.524451],
+      [-117.0219046, 32.5246392]
+    ],
+    "784645659#4_2": [
+      [-117.0224658, 32.5249092],
+      [-117.0227476, 32.5250449],
+      [-117.0229632, 32.5251487],
+      [-117.0230782, 32.5252041]
+    ],
+    "784645661#1_0": [
+      [-117.0168164, 32.5211042],
+      [-117.0169463, 32.5208788]
+    ],
+    "784653329#1_3": [
+      [-117.0218554, 32.5223474],
+      [-117.0220444, 32.5221065]
+    ],
+    "784653329#2_3": [
+      [-117.0221012, 32.5220342],
+      [-117.0222485, 32.5218464]
+    ],
+    "784653329#3_3": [
+      [-117.0223638, 32.5217517],
+      [-117.0223643, 32.5217509]
+    ],
+    "784653330_0": [
+      [-117.0225271, 32.5214736],
+      [-117.0225514, 32.5213858],
+      [-117.0225615, 32.5212624],
+      [-117.022561, 32.521212]
+    ],
+    "784893821#0_3": [
+      [-117.0231608, 32.5252276],
+      [-117.0234989, 32.5253936]
+    ],
+    "788611821#1_2": [
+      [-117.0228854, 32.5212527],
+      [-117.02304, 32.5213359],
+      [-117.0231442, 32.5213949]
+    ],
+    "788611821#3_2": [
+      [-117.0233101, 32.5214814],
+      [-117.0238281, 32.5217605]
+    ],
+    "788611821#4_0": [
+      [-117.0239205, 32.5218793],
+      [-117.024049, 32.5219544]
+    ],
+    "788611821#4_2": [
+      [-117.0239572, 32.5218307],
+      [-117.0240841, 32.5219047]
+    ],
+    "790020121#1_0": [
+      [-117.0142175, 32.5277924],
+      [-117.0145513, 32.5279923],
+      [-117.0149108, 32.5282236]
+    ],
+    "791894573_3": [
+      [-117.0136738, 32.5292908],
+      [-117.0135913, 32.5292258]
+    ],
+    "792246110_0": [
+      [-117.0204825, 32.52202],
+      [-117.0202998, 32.5222017]
+    ],
+    ":353308918_3_0": [
+      [-117.017909, 32.5244981],
+      [-117.0178669, 32.5244645],
+      [-117.0178385, 32.5244379],
+      [-117.0178063, 32.52442],
+      [-117.0177531, 32.5244126]
+    ],
+    ":366732074_0_0": [
+      [-117.0148936, 32.5244126],
+      [-117.0149124, 32.524397],
+      [-117.0149326, 32.5243903],
+      [-117.0149541, 32.5243926],
+      [-117.0149769, 32.5244039]
+    ],
+    ":7242679650_5_0": [
+      [-117.0222013, 32.5217276],
+      [-117.0221163, 32.5216828]
+    ],
+    ":7245019109_3_0": [
+      [-117.0196487, 32.5253145],
+      [-117.0196083, 32.5253588]
+    ],
+    ":7245305742_1_2": [
+      [-117.0182531, 32.524238],
+      [-117.0183135, 32.5241847]
+    ],
+    ":7245781716_2_0": [
+      [-117.0191382, 32.5231335],
+      [-117.0191296, 32.5231272],
+      [-117.0191268, 32.5231194],
+      [-117.01913, 32.5231099],
+      [-117.0191392, 32.5230989]
+    ],
+    ":7260600607_3_0": [
+      [-117.0157116, 32.5214433],
+      [-117.0157854, 32.5215007]
+    ],
+    ":7266088310_1_0": [
+      [-117.019945, 32.524984],
+      [-117.0199067, 32.525028]
+    ],
+    ":7266226810_0_0": [
+      [-117.013465, 32.5285378],
+      [-117.0135065, 32.5284947]
+    ],
+    ":cluster_7242610940_7372858674_6_2": [
+      [-117.0232241, 32.5214022],
+      [-117.0231646, 32.5213688]
+    ]
+  },
+  "runId": "run-local-42-d6864ce0",
+  "vehicles": [
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 38,
+      "laneId": "-31575160#1_0",
+      "vehicleId": "passenger_0"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 113,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_1"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 788,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_10"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 984,
+      "laneId": "784645659#2_2",
+      "vehicleId": "passenger_100"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 1017,
+      "laneId": ":353308918_3_0",
+      "vehicleId": "passenger_101"
+    },
+    {
+      "derivedDistanceMeters": 0.007,
+      "firstFrameTimeSeconds": 1050,
+      "laneId": "31575577#1_0",
+      "vehicleId": "passenger_102"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 1084,
+      "laneId": "60861417#2_0",
+      "vehicleId": "passenger_103"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 1117,
+      "laneId": "-60861417#3_0",
+      "vehicleId": "passenger_104"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 1150,
+      "laneId": "-31575595#1_0",
+      "vehicleId": "passenger_105"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 1184,
+      "laneId": "31572981#11_0",
+      "vehicleId": "passenger_106"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 1217,
+      "laneId": "-476013957#1_0",
+      "vehicleId": "passenger_107"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 1250,
+      "laneId": "784653329#3_3",
+      "vehicleId": "passenger_108"
+    },
+    {
+      "derivedDistanceMeters": 0.007,
+      "firstFrameTimeSeconds": 1284,
+      "laneId": "758435568#1_0",
+      "vehicleId": "passenger_109"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 863,
+      "laneId": "-31575160#1_0",
+      "vehicleId": "passenger_11"
+    },
+    {
+      "derivedDistanceMeters": 0.007,
+      "firstFrameTimeSeconds": 1317,
+      "laneId": "556890433#1_3",
+      "vehicleId": "passenger_110"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 1350,
+      "laneId": "784645650#2_2",
+      "vehicleId": "passenger_111"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 1384,
+      "laneId": "758434213_0",
+      "vehicleId": "passenger_112"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 1417,
+      "laneId": "-60861243#2_0",
+      "vehicleId": "passenger_113"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 1450,
+      "laneId": "784645654#2_2",
+      "vehicleId": "passenger_114"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 1484,
+      "laneId": "487139274#0_1",
+      "vehicleId": "passenger_115"
+    },
+    {
+      "derivedDistanceMeters": 0.007,
+      "firstFrameTimeSeconds": 1517,
+      "laneId": "758435568#1_0",
+      "vehicleId": "passenger_116"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 1550,
+      "laneId": "784645656#0_0",
+      "vehicleId": "passenger_117"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 1584,
+      "laneId": "31572981#9_0",
+      "vehicleId": "passenger_118"
+    },
+    {
+      "derivedDistanceMeters": 0.006,
+      "firstFrameTimeSeconds": 1617,
+      "laneId": "-31575602#3_1",
+      "vehicleId": "passenger_119"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 57,
+      "laneId": "-773900350_0",
+      "vehicleId": "passenger_12"
+    },
+    {
+      "derivedDistanceMeters": 0.006,
+      "firstFrameTimeSeconds": 1650,
+      "laneId": "-60861417#2_0",
+      "vehicleId": "passenger_120"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 1684,
+      "laneId": "31575595#2_0",
+      "vehicleId": "passenger_121"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 1717,
+      "laneId": "776007124#3_0",
+      "vehicleId": "passenger_122"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 1750,
+      "laneId": "784645649#1_1",
+      "vehicleId": "passenger_123"
+    },
+    {
+      "derivedDistanceMeters": 0.006,
+      "firstFrameTimeSeconds": 1784,
+      "laneId": "-31572981#11_0",
+      "vehicleId": "passenger_124"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 1825,
+      "laneId": "-31575147#0_0",
+      "vehicleId": "passenger_125"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 1875,
+      "laneId": "-31575147#0_0",
+      "vehicleId": "passenger_126"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 1925,
+      "laneId": "-31575160#1_0",
+      "vehicleId": "passenger_127"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 1975,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_128"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 2025,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_129"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 169,
+      "laneId": "-773900350_0",
+      "vehicleId": "passenger_13"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 2075,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_130"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 2125,
+      "laneId": "-29511761#7_0",
+      "vehicleId": "passenger_131"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 2175,
+      "laneId": "-31575147#0_0",
+      "vehicleId": "passenger_132"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 2225,
+      "laneId": "-31575147#0_0",
+      "vehicleId": "passenger_133"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 2275,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_134"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 2325,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_135"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 2375,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_136"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 2425,
+      "laneId": "-31575160#1_0",
+      "vehicleId": "passenger_137"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 2475,
+      "laneId": "-31575160#1_0",
+      "vehicleId": "passenger_138"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 2525,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_139"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 282,
+      "laneId": "-773900350_0",
+      "vehicleId": "passenger_14"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 2575,
+      "laneId": "-31575160#1_0",
+      "vehicleId": "passenger_140"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 2625,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_141"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 2675,
+      "laneId": "-31575160#1_0",
+      "vehicleId": "passenger_142"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 1838,
+      "laneId": "-773900350_0",
+      "vehicleId": "passenger_143"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 1913,
+      "laneId": "-773900350_0",
+      "vehicleId": "passenger_144"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 1988,
+      "laneId": "31572860#0_0",
+      "vehicleId": "passenger_145"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 2063,
+      "laneId": "-773900350_0",
+      "vehicleId": "passenger_146"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 2138,
+      "laneId": "-773900350_0",
+      "vehicleId": "passenger_147"
+    },
+    {
+      "derivedDistanceMeters": 0.007,
+      "firstFrameTimeSeconds": 2213,
+      "laneId": "173711779_0",
+      "vehicleId": "passenger_148"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 2288,
+      "laneId": "31572860#0_0",
+      "vehicleId": "passenger_149"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 394,
+      "laneId": "-773900350_0",
+      "vehicleId": "passenger_15"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 2363,
+      "laneId": "-773900350_0",
+      "vehicleId": "passenger_150"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 2521,
+      "laneId": "31572860#0_0",
+      "vehicleId": "passenger_151"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 2523,
+      "laneId": "31572860#0_0",
+      "vehicleId": "passenger_152"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 2588,
+      "laneId": "-773900350_0",
+      "vehicleId": "passenger_153"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 2663,
+      "laneId": "31572860#0_0",
+      "vehicleId": "passenger_154"
+    },
+    {
+      "derivedDistanceMeters": 0.0,
+      "firstFrameTimeSeconds": 1825,
+      "laneId": "32612988#1_0",
+      "vehicleId": "passenger_155"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 1875,
+      "laneId": "791894573_3",
+      "vehicleId": "passenger_156"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 1925,
+      "laneId": "32455900#1_0",
+      "vehicleId": "passenger_157"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 1975,
+      "laneId": "642319308#2_0",
+      "vehicleId": "passenger_158"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 2025,
+      "laneId": "642319306_0",
+      "vehicleId": "passenger_159"
+    },
+    {
+      "derivedDistanceMeters": 0.007,
+      "firstFrameTimeSeconds": 507,
+      "laneId": "173711779_0",
+      "vehicleId": "passenger_16"
+    },
+    {
+      "derivedDistanceMeters": 0.0,
+      "firstFrameTimeSeconds": 2075,
+      "laneId": "-60860646#2_0",
+      "vehicleId": "passenger_160"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 2125,
+      "laneId": "32613005#2_0",
+      "vehicleId": "passenger_161"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 2175,
+      "laneId": "571873754#3_0",
+      "vehicleId": "passenger_162"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 2225,
+      "laneId": "758435566#7_0",
+      "vehicleId": "passenger_163"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 2275,
+      "laneId": "32455883#0_0",
+      "vehicleId": "passenger_164"
+    },
+    {
+      "derivedDistanceMeters": 0.008,
+      "firstFrameTimeSeconds": 2325,
+      "laneId": "26103802_4",
+      "vehicleId": "passenger_165"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 2375,
+      "laneId": "571873754#6_0",
+      "vehicleId": "passenger_166"
+    },
+    {
+      "derivedDistanceMeters": 0.0,
+      "firstFrameTimeSeconds": 2425,
+      "laneId": "642319308#0_0",
+      "vehicleId": "passenger_167"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 2475,
+      "laneId": "32455885#0_0",
+      "vehicleId": "passenger_168"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 2525,
+      "laneId": "-32612987#4_0",
+      "vehicleId": "passenger_169"
+    },
+    {
+      "derivedDistanceMeters": 0.007,
+      "firstFrameTimeSeconds": 619,
+      "laneId": "173711779_0",
+      "vehicleId": "passenger_17"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 2575,
+      "laneId": "784645661#1_0",
+      "vehicleId": "passenger_170"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 2625,
+      "laneId": "32455900#1_0",
+      "vehicleId": "passenger_171"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 2675,
+      "laneId": "32613005#3_0",
+      "vehicleId": "passenger_172"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 1817,
+      "laneId": "-32613018#4_0",
+      "vehicleId": "passenger_173"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 1850,
+      "laneId": "31573037#5_0",
+      "vehicleId": "passenger_174"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 1884,
+      "laneId": "-31575602#4_1",
+      "vehicleId": "passenger_175"
+    },
+    {
+      "derivedDistanceMeters": 0.006,
+      "firstFrameTimeSeconds": 1917,
+      "laneId": "784653329#1_3",
+      "vehicleId": "passenger_176"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 1950,
+      "laneId": "784645650#3_2",
+      "vehicleId": "passenger_177"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 1984,
+      "laneId": "1457385110_0",
+      "vehicleId": "passenger_178"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 2017,
+      "laneId": "556890433#7_3",
+      "vehicleId": "passenger_179"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 732,
+      "laneId": "-773900350_0",
+      "vehicleId": "passenger_18"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 2050,
+      "laneId": "776007124#3_0",
+      "vehicleId": "passenger_180"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 2084,
+      "laneId": ":cluster_7242610940_7372858674_6_2",
+      "vehicleId": "passenger_181"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 2117,
+      "laneId": "476013957#0_0",
+      "vehicleId": "passenger_182"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 2150,
+      "laneId": "-776252764#1_1",
+      "vehicleId": "passenger_183"
+    },
+    {
+      "derivedDistanceMeters": 0.009,
+      "firstFrameTimeSeconds": 2184,
+      "laneId": "-31575595#5_0",
+      "vehicleId": "passenger_184"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 2217,
+      "laneId": "784645656#0_0",
+      "vehicleId": "passenger_185"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 2250,
+      "laneId": "784645657#1_0",
+      "vehicleId": "passenger_186"
+    },
+    {
+      "derivedDistanceMeters": 0.007,
+      "firstFrameTimeSeconds": 2284,
+      "laneId": "556890433#1_3",
+      "vehicleId": "passenger_187"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 2317,
+      "laneId": "31573037#5_0",
+      "vehicleId": "passenger_188"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 2350,
+      "laneId": "31573037#7_0",
+      "vehicleId": "passenger_189"
+    },
+    {
+      "derivedDistanceMeters": 0.007,
+      "firstFrameTimeSeconds": 844,
+      "laneId": "173711779_0",
+      "vehicleId": "passenger_19"
+    },
+    {
+      "derivedDistanceMeters": 0.0,
+      "firstFrameTimeSeconds": 2384,
+      "laneId": ":7266088310_1_0",
+      "vehicleId": "passenger_190"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 2417,
+      "laneId": "784645656#0_0",
+      "vehicleId": "passenger_191"
+    },
+    {
+      "derivedDistanceMeters": 0.0,
+      "firstFrameTimeSeconds": 2450,
+      "laneId": ":7245781716_2_0",
+      "vehicleId": "passenger_192"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 2484,
+      "laneId": "758430669#0_0",
+      "vehicleId": "passenger_193"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 2517,
+      "laneId": "556890433#3_0",
+      "vehicleId": "passenger_194"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 2550,
+      "laneId": "-31575595#3_0",
+      "vehicleId": "passenger_195"
+    },
+    {
+      "derivedDistanceMeters": 0.0,
+      "firstFrameTimeSeconds": 2584,
+      "laneId": "-54144805#0_0",
+      "vehicleId": "passenger_196"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 2617,
+      "laneId": "784645657#1_0",
+      "vehicleId": "passenger_197"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 2650,
+      "laneId": "54144803_0",
+      "vehicleId": "passenger_198"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 2684,
+      "laneId": "-31572981#12_0",
+      "vehicleId": "passenger_199"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 188,
+      "laneId": "-31575160#1_0",
+      "vehicleId": "passenger_2"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 38,
+      "laneId": "-31572959#2_0",
+      "vehicleId": "passenger_20"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 2738,
+      "laneId": "-31575160#1_0",
+      "vehicleId": "passenger_200"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 2813,
+      "laneId": "-31575160#1_0",
+      "vehicleId": "passenger_201"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 2888,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_202"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 2963,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_203"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 3038,
+      "laneId": "-31575147#0_0",
+      "vehicleId": "passenger_204"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 3113,
+      "laneId": "-31575147#0_0",
+      "vehicleId": "passenger_205"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 3188,
+      "laneId": "-31575160#1_0",
+      "vehicleId": "passenger_206"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 3263,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_207"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 3338,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_208"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 3413,
+      "laneId": "-31575147#0_0",
+      "vehicleId": "passenger_209"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 113,
+      "laneId": "790020121#1_0",
+      "vehicleId": "passenger_21"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 3488,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_210"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 3563,
+      "laneId": "-31575147#0_0",
+      "vehicleId": "passenger_211"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 2757,
+      "laneId": "31572860#0_0",
+      "vehicleId": "passenger_212"
+    },
+    {
+      "derivedDistanceMeters": 0.007,
+      "firstFrameTimeSeconds": 2869,
+      "laneId": "173711779_0",
+      "vehicleId": "passenger_213"
+    },
+    {
+      "derivedDistanceMeters": 0.007,
+      "firstFrameTimeSeconds": 2982,
+      "laneId": "173711779_0",
+      "vehicleId": "passenger_214"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 3094,
+      "laneId": "-773900350_0",
+      "vehicleId": "passenger_215"
+    },
+    {
+      "derivedDistanceMeters": 0.007,
+      "firstFrameTimeSeconds": 3207,
+      "laneId": "173711779_0",
+      "vehicleId": "passenger_216"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 3319,
+      "laneId": "-773900350_0",
+      "vehicleId": "passenger_217"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 3432,
+      "laneId": "-773900350_0",
+      "vehicleId": "passenger_218"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 3544,
+      "laneId": "31572860#0_0",
+      "vehicleId": "passenger_219"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 188,
+      "laneId": "26103806#2_0",
+      "vehicleId": "passenger_22"
+    },
+    {
+      "derivedDistanceMeters": 0.008,
+      "firstFrameTimeSeconds": 2738,
+      "laneId": "32612989#0_0",
+      "vehicleId": "passenger_220"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 2813,
+      "laneId": ":7260600607_3_0",
+      "vehicleId": "passenger_221"
+    },
+    {
+      "derivedDistanceMeters": 0.006,
+      "firstFrameTimeSeconds": 2888,
+      "laneId": "32612987#1_0",
+      "vehicleId": "passenger_222"
+    },
+    {
+      "derivedDistanceMeters": 0.008,
+      "firstFrameTimeSeconds": 2963,
+      "laneId": "32455885#1_0",
+      "vehicleId": "passenger_223"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 3038,
+      "laneId": "556890437#1_0",
+      "vehicleId": "passenger_224"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 3113,
+      "laneId": "556890438#6_0",
+      "vehicleId": "passenger_225"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 3188,
+      "laneId": "758435566#8_0",
+      "vehicleId": "passenger_226"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 3263,
+      "laneId": ":7266226810_0_0",
+      "vehicleId": "passenger_227"
+    },
+    {
+      "derivedDistanceMeters": 0.006,
+      "firstFrameTimeSeconds": 3338,
+      "laneId": "32613005#0_0",
+      "vehicleId": "passenger_228"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 3413,
+      "laneId": "48746598#1_0",
+      "vehicleId": "passenger_229"
+    },
+    {
+      "derivedDistanceMeters": 0.006,
+      "firstFrameTimeSeconds": 263,
+      "laneId": "-32612987#3_0",
+      "vehicleId": "passenger_23"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 3488,
+      "laneId": "60860694#1_0",
+      "vehicleId": "passenger_230"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 3563,
+      "laneId": "-31572959#1_0",
+      "vehicleId": "passenger_231"
+    },
+    {
+      "derivedDistanceMeters": 0.0,
+      "firstFrameTimeSeconds": 2725,
+      "laneId": "784893821#0_3",
+      "vehicleId": "passenger_232"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 2775,
+      "laneId": "788611821#1_2",
+      "vehicleId": "passenger_233"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 2825,
+      "laneId": "784645659#4_2",
+      "vehicleId": "passenger_234"
+    },
+    {
+      "derivedDistanceMeters": 0.006,
+      "firstFrameTimeSeconds": 2875,
+      "laneId": "31575473#1_0",
+      "vehicleId": "passenger_235"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 2925,
+      "laneId": "-31572981#4_0",
+      "vehicleId": "passenger_236"
+    },
+    {
+      "derivedDistanceMeters": 0.008,
+      "firstFrameTimeSeconds": 2975,
+      "laneId": "784653329#2_3",
+      "vehicleId": "passenger_237"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 3025,
+      "laneId": "31575595#2_0",
+      "vehicleId": "passenger_238"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 3075,
+      "laneId": "788611821#4_2",
+      "vehicleId": "passenger_239"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 338,
+      "laneId": "54144779_2",
+      "vehicleId": "passenger_24"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 3125,
+      "laneId": "788611821#3_2",
+      "vehicleId": "passenger_240"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 3175,
+      "laneId": "784645647_0",
+      "vehicleId": "passenger_241"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 3225,
+      "laneId": "31572981#12_0",
+      "vehicleId": "passenger_242"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 3275,
+      "laneId": ":7245305742_1_2",
+      "vehicleId": "passenger_243"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 3325,
+      "laneId": "784645647_0",
+      "vehicleId": "passenger_244"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 3375,
+      "laneId": "31572981#9_0",
+      "vehicleId": "passenger_245"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 3425,
+      "laneId": "-54144805#2_0",
+      "vehicleId": "passenger_246"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 3475,
+      "laneId": ":cluster_7242610940_7372858674_6_2",
+      "vehicleId": "passenger_247"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 3525,
+      "laneId": "784653330_0",
+      "vehicleId": "passenger_248"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 3575,
+      "laneId": "556890435#8_0",
+      "vehicleId": "passenger_249"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 413,
+      "laneId": "32455897#0_0",
+      "vehicleId": "passenger_25"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 488,
+      "laneId": "791894573_3",
+      "vehicleId": "passenger_26"
+    },
+    {
+      "derivedDistanceMeters": 0.0,
+      "firstFrameTimeSeconds": 563,
+      "laneId": "32612988#1_0",
+      "vehicleId": "passenger_27"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 638,
+      "laneId": "758435566#7_0",
+      "vehicleId": "passenger_28"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 713,
+      "laneId": "571873754#0_0",
+      "vehicleId": "passenger_29"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 263,
+      "laneId": "-31575147#0_0",
+      "vehicleId": "passenger_3"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 788,
+      "laneId": ":366732074_0_0",
+      "vehicleId": "passenger_30"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 863,
+      "laneId": "-31572923#2_0",
+      "vehicleId": "passenger_31"
+    },
+    {
+      "derivedDistanceMeters": 0.0,
+      "firstFrameTimeSeconds": 25,
+      "laneId": "788611821#4_0",
+      "vehicleId": "passenger_32"
+    },
+    {
+      "derivedDistanceMeters": 0.007,
+      "firstFrameTimeSeconds": 75,
+      "laneId": "758435568#1_0",
+      "vehicleId": "passenger_33"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 125,
+      "laneId": "31572981#6_0",
+      "vehicleId": "passenger_34"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 175,
+      "laneId": "-31575595#6_0",
+      "vehicleId": "passenger_35"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 225,
+      "laneId": "556890435#5_0",
+      "vehicleId": "passenger_36"
+    },
+    {
+      "derivedDistanceMeters": 0.006,
+      "firstFrameTimeSeconds": 275,
+      "laneId": "31575595#5_0",
+      "vehicleId": "passenger_37"
+    },
+    {
+      "derivedDistanceMeters": 0.009,
+      "firstFrameTimeSeconds": 325,
+      "laneId": "-31575603#1_0",
+      "vehicleId": "passenger_38"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 375,
+      "laneId": "408249825#0_0",
+      "vehicleId": "passenger_39"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 338,
+      "laneId": "-31575147#0_0",
+      "vehicleId": "passenger_4"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 425,
+      "laneId": "-31572981#9_0",
+      "vehicleId": "passenger_40"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 475,
+      "laneId": "784645659#2_2",
+      "vehicleId": "passenger_41"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 525,
+      "laneId": "1457385110_0",
+      "vehicleId": "passenger_42"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 575,
+      "laneId": "556890433#8_3",
+      "vehicleId": "passenger_43"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 625,
+      "laneId": "31572981#8_0",
+      "vehicleId": "passenger_44"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 675,
+      "laneId": "474966522#3_0",
+      "vehicleId": "passenger_45"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 725,
+      "laneId": "492717047#0_2",
+      "vehicleId": "passenger_46"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 775,
+      "laneId": "-60861243#11_0",
+      "vehicleId": "passenger_47"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 825,
+      "laneId": "792246110_0",
+      "vehicleId": "passenger_48"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 875,
+      "laneId": "695665125#0_0",
+      "vehicleId": "passenger_49"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 413,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_5"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 925,
+      "laneId": "-31575147#0_0",
+      "vehicleId": "passenger_50"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 975,
+      "laneId": "-31575160#1_0",
+      "vehicleId": "passenger_51"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 1025,
+      "laneId": "-31575160#1_0",
+      "vehicleId": "passenger_52"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 1075,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_53"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 1125,
+      "laneId": "-31575147#0_0",
+      "vehicleId": "passenger_54"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 1175,
+      "laneId": "-31575147#0_0",
+      "vehicleId": "passenger_55"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 1225,
+      "laneId": "-31575160#1_0",
+      "vehicleId": "passenger_56"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 1275,
+      "laneId": "-31575160#1_0",
+      "vehicleId": "passenger_57"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 1325,
+      "laneId": "-31575160#1_0",
+      "vehicleId": "passenger_58"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 1375,
+      "laneId": "-31575147#0_0",
+      "vehicleId": "passenger_59"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 488,
+      "laneId": "-31575147#0_0",
+      "vehicleId": "passenger_6"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 1425,
+      "laneId": "-31575147#0_0",
+      "vehicleId": "passenger_60"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 1475,
+      "laneId": "-31575160#1_0",
+      "vehicleId": "passenger_61"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 1525,
+      "laneId": "-31575147#0_0",
+      "vehicleId": "passenger_62"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 1575,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_63"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 1625,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_64"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 1675,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_65"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 1725,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_66"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 1775,
+      "laneId": "-31575147#0_0",
+      "vehicleId": "passenger_67"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 938,
+      "laneId": "-773900350_0",
+      "vehicleId": "passenger_68"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 1013,
+      "laneId": "-773900350_0",
+      "vehicleId": "passenger_69"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 563,
+      "laneId": "-31575147#0_0",
+      "vehicleId": "passenger_7"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 1185,
+      "laneId": "31572860#0_0",
+      "vehicleId": "passenger_70"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 1193,
+      "laneId": "31572860#0_0",
+      "vehicleId": "passenger_71"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 1238,
+      "laneId": "31572860#0_0",
+      "vehicleId": "passenger_72"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 1313,
+      "laneId": "31572860#0_0",
+      "vehicleId": "passenger_73"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 1388,
+      "laneId": "-773900350_0",
+      "vehicleId": "passenger_74"
+    },
+    {
+      "derivedDistanceMeters": 0.007,
+      "firstFrameTimeSeconds": 1463,
+      "laneId": "173711779_0",
+      "vehicleId": "passenger_75"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 1538,
+      "laneId": "-773900350_0",
+      "vehicleId": "passenger_76"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 1613,
+      "laneId": "31572860#0_0",
+      "vehicleId": "passenger_77"
+    },
+    {
+      "derivedDistanceMeters": 0.007,
+      "firstFrameTimeSeconds": 1688,
+      "laneId": "173711779_0",
+      "vehicleId": "passenger_78"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 1763,
+      "laneId": "-773900350_0",
+      "vehicleId": "passenger_79"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 638,
+      "laneId": "-29511761#7_1",
+      "vehicleId": "passenger_8"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 925,
+      "laneId": "32455889#1_0",
+      "vehicleId": "passenger_80"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 975,
+      "laneId": "556890438#6_0",
+      "vehicleId": "passenger_81"
+    },
+    {
+      "derivedDistanceMeters": 0.006,
+      "firstFrameTimeSeconds": 1025,
+      "laneId": "556890438#5_0",
+      "vehicleId": "passenger_82"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 1075,
+      "laneId": "54144551#4-AddedOnRampEdge_0",
+      "vehicleId": "passenger_83"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 1125,
+      "laneId": "31572923#4_0",
+      "vehicleId": "passenger_84"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 1175,
+      "laneId": "475588437#5_0",
+      "vehicleId": "passenger_85"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 1225,
+      "laneId": "32455897#0_0",
+      "vehicleId": "passenger_86"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 1275,
+      "laneId": "790020121#1_0",
+      "vehicleId": "passenger_87"
+    },
+    {
+      "derivedDistanceMeters": 0.006,
+      "firstFrameTimeSeconds": 1325,
+      "laneId": "758435566#5-AddedOnRampEdge_0",
+      "vehicleId": "passenger_88"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 1375,
+      "laneId": "571873759#10_1",
+      "vehicleId": "passenger_89"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 713,
+      "laneId": "-31575147#0_0",
+      "vehicleId": "passenger_9"
+    },
+    {
+      "derivedDistanceMeters": 0.006,
+      "firstFrameTimeSeconds": 1425,
+      "laneId": "26103806#3_0",
+      "vehicleId": "passenger_90"
+    },
+    {
+      "derivedDistanceMeters": 0.0,
+      "firstFrameTimeSeconds": 1475,
+      "laneId": "27763180-AddedOffRampEdge_5",
+      "vehicleId": "passenger_91"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 1525,
+      "laneId": "-31572959#0_0",
+      "vehicleId": "passenger_92"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 1575,
+      "laneId": "571873754#6_0",
+      "vehicleId": "passenger_93"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 1625,
+      "laneId": "-32613005#0_0",
+      "vehicleId": "passenger_94"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 1675,
+      "laneId": "32612987#2_0",
+      "vehicleId": "passenger_95"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 1725,
+      "laneId": "-60860711#2_0",
+      "vehicleId": "passenger_96"
+    },
+    {
+      "derivedDistanceMeters": 0.0,
+      "firstFrameTimeSeconds": 1775,
+      "laneId": "784645641_0",
+      "vehicleId": "passenger_97"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 917,
+      "laneId": "31572981#8_0",
+      "vehicleId": "passenger_98"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 950,
+      "laneId": "474966521_0",
+      "vehicleId": "passenger_99"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 113,
+      "laneId": "31572860#0_0",
+      "vehicleId": "truck_0"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 338,
+      "laneId": "-773900350_0",
+      "vehicleId": "truck_1"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 975,
+      "laneId": "31572860#0_0",
+      "vehicleId": "truck_10"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 1189,
+      "laneId": "31572860#0_0",
+      "vehicleId": "truck_11"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 1275,
+      "laneId": "-773900350_0",
+      "vehicleId": "truck_12"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 1520,
+      "laneId": "31572860#0_0",
+      "vehicleId": "truck_13"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 1575,
+      "laneId": "173711779_0",
+      "vehicleId": "truck_14"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 1725,
+      "laneId": "173711779_0",
+      "vehicleId": "truck_15"
+    },
+    {
+      "derivedDistanceMeters": 0.0,
+      "firstFrameTimeSeconds": 950,
+      "laneId": "31575595#3_0",
+      "vehicleId": "truck_16"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 1050,
+      "laneId": "31572981#11_0",
+      "vehicleId": "truck_17"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 1150,
+      "laneId": "54144804_0",
+      "vehicleId": "truck_18"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 1250,
+      "laneId": "-408249825#0_1",
+      "vehicleId": "truck_19"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 563,
+      "laneId": "31572860#0_0",
+      "vehicleId": "truck_2"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 1350,
+      "laneId": "31572981#12_0",
+      "vehicleId": "truck_20"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 1450,
+      "laneId": "31574563#4_0",
+      "vehicleId": "truck_21"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 1550,
+      "laneId": "31575602#3_0",
+      "vehicleId": "truck_22"
+    },
+    {
+      "derivedDistanceMeters": 0.01,
+      "firstFrameTimeSeconds": 1650,
+      "laneId": "758430669#1_0",
+      "vehicleId": "truck_23"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 1750,
+      "laneId": "-60861243#5_0",
+      "vehicleId": "truck_24"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 1875,
+      "laneId": "31572860#0_0",
+      "vehicleId": "truck_25"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 2025,
+      "laneId": "173711779_0",
+      "vehicleId": "truck_26"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 2183,
+      "laneId": "31572860#0_0",
+      "vehicleId": "truck_27"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 2516,
+      "laneId": "31572860#0_0",
+      "vehicleId": "truck_28"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 2475,
+      "laneId": "173711779_0",
+      "vehicleId": "truck_29"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 788,
+      "laneId": "173711779_0",
+      "vehicleId": "truck_3"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 2625,
+      "laneId": "-773900350_0",
+      "vehicleId": "truck_30"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 1850,
+      "laneId": "788611821#4_2",
+      "vehicleId": "truck_31"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 1950,
+      "laneId": "758435568#1_0",
+      "vehicleId": "truck_32"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 2050,
+      "laneId": "31572981#6_0",
+      "vehicleId": "truck_33"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 2150,
+      "laneId": "-31575595#6_0",
+      "vehicleId": "truck_34"
+    },
+    {
+      "derivedDistanceMeters": 0.0,
+      "firstFrameTimeSeconds": 2250,
+      "laneId": "556890435#5_0",
+      "vehicleId": "truck_35"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 2350,
+      "laneId": "31575595#5_0",
+      "vehicleId": "truck_36"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 2450,
+      "laneId": "-31575603#1_0",
+      "vehicleId": "truck_37"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 2550,
+      "laneId": "408249825#0_0",
+      "vehicleId": "truck_38"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 2650,
+      "laneId": ":7242679650_5_0",
+      "vehicleId": "truck_39"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 75,
+      "laneId": "-476013957#0_0",
+      "vehicleId": "truck_4"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 2813,
+      "laneId": "173711779_0",
+      "vehicleId": "truck_40"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 3038,
+      "laneId": "-773900350_0",
+      "vehicleId": "truck_41"
+    },
+    {
+      "derivedDistanceMeters": 0.005,
+      "firstFrameTimeSeconds": 3263,
+      "laneId": "31572860#0_0",
+      "vehicleId": "truck_42"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 3488,
+      "laneId": "173711779_0",
+      "vehicleId": "truck_43"
+    },
+    {
+      "derivedDistanceMeters": 0.006,
+      "firstFrameTimeSeconds": 2775,
+      "laneId": "492717047#0_2",
+      "vehicleId": "truck_44"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 2925,
+      "laneId": "-60861243#11_0",
+      "vehicleId": "truck_45"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 3075,
+      "laneId": "792246110_0",
+      "vehicleId": "truck_46"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 3225,
+      "laneId": "695665125#0_0",
+      "vehicleId": "truck_47"
+    },
+    {
+      "derivedDistanceMeters": 0.003,
+      "firstFrameTimeSeconds": 3375,
+      "laneId": "784893821#0_3",
+      "vehicleId": "truck_48"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 3525,
+      "laneId": "784645656#0_0",
+      "vehicleId": "truck_49"
+    },
+    {
+      "derivedDistanceMeters": 0.004,
+      "firstFrameTimeSeconds": 225,
+      "laneId": "-31573037#2_0",
+      "vehicleId": "truck_5"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 375,
+      "laneId": "784645650#1_2",
+      "vehicleId": "truck_6"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 525,
+      "laneId": "54144800#1_2",
+      "vehicleId": "truck_7"
+    },
+    {
+      "derivedDistanceMeters": 0.002,
+      "firstFrameTimeSeconds": 675,
+      "laneId": ":7245019109_3_0",
+      "vehicleId": "truck_8"
+    },
+    {
+      "derivedDistanceMeters": 0.001,
+      "firstFrameTimeSeconds": 825,
+      "laneId": "-31572981#6_0",
+      "vehicleId": "truck_9"
+    }
+  ]
+}

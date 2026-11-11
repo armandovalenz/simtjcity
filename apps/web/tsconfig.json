@@ -15,6 +15,7 @@
     "vite.config.ts",
     "vitest.config.ts",
     "vitest.browser.config.ts",
+    "playwright.bench.config.ts",
     "vitest.setup.web.ts",
     "vitest.setup.browser.ts",
     "browser-shims"

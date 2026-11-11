@@ -1,0 +1,200 @@
+// Benchmark report (task 22.2, requirements 6.2, 6.4): turns recorded frame times, heap readings and
+// load timings into a Markdown table. It MEASURES and never asserts. A hypothesis is "met" or "not
+// met" only when a number exists AND the WebGL renderer is a GPU; on a software renderer (SwiftShader,
+// llvmpipe) the numbers are printed but every hypothesis stays "not measured". It reads no clock.
+
+export type TerrainMode = 'off' | 'on';
+export type HypothesisStatus = 'met' | 'not met' | 'not measured';
+
+export interface Measurement {
+  /** For example `synthetic-300` or `real-baseline`. */
+  readonly source: string;
+  readonly vehiclesTarget: number | null;
+  readonly terrain: TerrainMode;
+  /** rAF timestamps in ms, ascending. */
+  readonly frameTimestampsMs: readonly number[];
+  /** `performance.memory.usedJSHeapSize` readings in bytes; empty when the browser has none. */
+  readonly heapBytes: readonly number[];
+  /** Duration of the first `PLAYBACK_CHUNK_LOADED` (download, checksum, decode), ms. */
+  readonly firstChunkLatencyMs: number | null;
+  /** `decodeMs` of every loaded chunk, ms. */
+  readonly decodeMs: readonly number[];
+  /** Vehicles shown by the Scene_Summary during the run: the smallest and the largest reading. */
+  readonly vehiclesShown: { readonly min: number; readonly max: number } | null;
+}
+
+export interface Environment {
+  readonly machine: string;
+  readonly cpu: string;
+  readonly ramGiB: number;
+  readonly os: string;
+  readonly browser: string;
+  readonly webglRenderer: string;
+  readonly viewport: string;
+  readonly devicePixelRatio: number;
+  readonly commit: string;
+  readonly date: string;
+  readonly command: string;
+  readonly fixtureSource: string;
+}
+
+export interface FrameStats {
+  readonly frames: number;
+  readonly frameMsMedian: number | null;
+  readonly frameMsP95: number | null;
+  readonly fpsP50: number | null;
+  readonly fpsP5: number | null;
+}
+
+/** Linear-interpolation percentile of an ascending array; `null` for an empty array. */
+export function percentile(sorted: readonly number[], p: number): number | null {
+  if (sorted.length === 0) return null;
+  const rank = (p / 100) * (sorted.length - 1);
+  const lo = Math.floor(rank);
+  const hi = Math.ceil(rank);
+  const a = sorted[lo] as number;
+  const b = sorted[hi] as number;
+  return a + (b - a) * (rank - lo);
+}
+
+/** fps p50 = 1000 / median frame ms; fps p5 = 1000 / p95 frame ms (the slow tail). */
+export function frameStats(timestampsMs: readonly number[]): FrameStats {
+  const gaps: number[] = [];
+  for (let i = 1; i < timestampsMs.length; i += 1) {
+    const gap = (timestampsMs[i] as number) - (timestampsMs[i - 1] as number);
+    if (gap > 0) gaps.push(gap);
+  }
+  gaps.sort((a, b) => a - b);
+  const median = percentile(gaps, 50);
+  const p95 = percentile(gaps, 95);
+  return {
+    frames: gaps.length,
+    frameMsMedian: median,
+    frameMsP95: p95,
+    fpsP50: median === null ? null : 1000 / median,
+    fpsP5: p95 === null ? null : 1000 / p95,
+  };
+}
+
+const SOFTWARE_RENDERER = /swiftshader|llvmpipe|software|softpipe|microsoft basic render/i;
+
+/** True when the unmasked WebGL renderer string names a software rasterizer. */
+export function isSoftwareRenderer(renderer: string): boolean {
+  return renderer.trim() === '' || SOFTWARE_RENDERER.test(renderer);
+}
+
+export const MiB = 1024 * 1024;
+
+export function peakHeapMiB(heapBytes: readonly number[]): number | null {
+  return heapBytes.length === 0 ? null : Math.max(...heapBytes) / MiB;
+}
+
+const fixed = (value: number | null, digits: number, unit = ''): string =>
+  value === null ? 'not available' : `${value.toFixed(digits)}${unit}`;
+
+export interface Row extends FrameStats {
+  readonly measurement: Measurement;
+  readonly heapPeakMiB: number | null;
+  readonly decodeMsMax: number | null;
+}
+
+export function summarize(m: Measurement): Row {
+  const decodeSorted = [...m.decodeMs].sort((a, b) => a - b);
+  return {
+    ...frameStats(m.frameTimestampsMs),
+    measurement: m,
+    heapPeakMiB: peakHeapMiB(m.heapBytes),
+    decodeMsMax: decodeSorted.length === 0 ? null : (decodeSorted.at(-1) as number),
+  };
+}
+
+export interface HypothesisResult {
+  readonly name: string;
+  readonly status: HypothesisStatus;
+  /** The recorded number the status rests on, or why there is none. */
+  readonly evidence: string;
+}
+
+const meetsOrNot = (ok: boolean): HypothesisStatus => (ok ? 'met' : 'not met');
+
+/**
+ * The hypotheses of PERFORMANCE.md. A status other than "not measured" needs a recorded number and a
+ * GPU renderer; the 300-vehicle rows decide the fps hypotheses.
+ */
+export function evaluateHypotheses(
+  rows: readonly Row[],
+  env: Pick<Environment, 'webglRenderer'>,
+): HypothesisResult[] {
+  const gpu = !isSoftwareRenderer(env.webglRenderer);
+  const at300 = rows.filter((r) => r.measurement.vehiclesTarget === 300);
+  const notGpu = 'measured on a software WebGL renderer only, which is not a GPU result';
+  const guarded = (
+    name: string,
+    numbers: readonly (number | null)[],
+    evidence: string,
+    test: () => boolean,
+  ): HypothesisResult => {
+    if (numbers.length === 0 || numbers.some((n) => n === null)) {
+      return { name, status: 'not measured', evidence: 'no number recorded' };
+    }
+    if (!gpu) return { name, status: 'not measured', evidence: `${evidence}; ${notGpu}` };
+    return { name, status: meetsOrNot(test()), evidence };
+  };
+  const p50s = at300.map((r) => r.fpsP50);
+  const p5s = at300.map((r) => r.fpsP5);
+  const latencies = rows.map((r) => r.measurement.firstChunkLatencyMs);
+  const decodes = rows.map((r) => r.decodeMsMax);
+  const list = (values: readonly (number | null)[], digits: number): string =>
+    values.map((v) => fixed(v, digits)).join(', ');
+  return [
+    guarded('fps p50 >= 30 at 300 vehicles', p50s, `fps p50 ${list(p50s, 1)}`, () =>
+      p50s.every((v) => (v as number) >= 30),
+    ),
+    guarded('fps p5 >= 20 at 300 vehicles', p5s, `fps p5 ${list(p5s, 1)}`, () =>
+      p5s.every((v) => (v as number) >= 20),
+    ),
+    guarded('first chunk <= 3 s', latencies, `first chunk ${list(latencies, 0)} ms`, () =>
+      latencies.every((v) => (v as number) <= 3000),
+    ),
+    guarded('decode <= 200 ms per chunk (A-07)', decodes, `decode max ${list(decodes, 1)} ms`, () =>
+      decodes.every((v) => (v as number) <= 200),
+    ),
+  ];
+}
+
+/** Markdown for stdout, to paste into PERFORMANCE.md. */
+export function formatReport(rows: readonly Row[], env: Environment): string {
+  const software = isSoftwareRenderer(env.webglRenderer);
+  const lines: string[] = [
+    '## Benchmark run',
+    '',
+    `- Machine: ${env.machine}; CPU ${env.cpu}; RAM ${env.ramGiB.toFixed(0)} GiB; OS ${env.os}`,
+    `- Browser: ${env.browser}`,
+    `- WebGL renderer: ${env.webglRenderer === '' ? 'unknown' : env.webglRenderer} (${software ? 'SOFTWARE rendering: these numbers are NOT GPU numbers' : 'hardware'})`,
+    `- Viewport ${env.viewport} at DPR ${String(env.devicePixelRatio)}`,
+    `- Commit ${env.commit}; date ${env.date}`,
+    `- Command: \`${env.command}\``,
+    `- Fixture source: ${env.fixtureSource}`,
+    '',
+    '| Source | Vehicles (target / shown) | Terrain | fps p50 | fps p5 | Frames | JS heap peak | First chunk | Decode max |',
+    '|---|---|---|---|---|---|---|---|---|',
+  ];
+  for (const r of rows) {
+    const m = r.measurement;
+    const shown =
+      m.vehiclesShown === null
+        ? 'not available'
+        : `${String(m.vehiclesShown.min)}-${String(m.vehiclesShown.max)}`;
+    lines.push(
+      `| ${m.source} | ${m.vehiclesTarget === null ? 'n/a' : String(m.vehiclesTarget)} / ${shown} | ${m.terrain} | ` +
+        `${fixed(r.fpsP50, 1)} | ${fixed(r.fpsP5, 1)} | ${String(r.frames)} | ${fixed(r.heapPeakMiB, 1, ' MiB')} | ` +
+        `${fixed(m.firstChunkLatencyMs, 0, ' ms')} | ${fixed(r.decodeMsMax, 1, ' ms')} |`,
+    );
+  }
+  lines.push('', '| Hypothesis | Status | Evidence |', '|---|---|---|');
+  for (const h of evaluateHypotheses(rows, env)) {
+    lines.push(`| ${h.name} | ${h.status} | ${h.evidence} |`);
+  }
+  lines.push('');
+  return lines.join('\n');
+}

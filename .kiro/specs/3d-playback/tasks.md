@@ -39,204 +39,204 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 
 ## Tasks
 
-- [ ] 1. `@simtj/playback` package setup and purity lint
-  - [ ] 1.1 Configure `packages/playback`
+- [x] 1. `@simtj/playback` package setup and purity lint
+  - [x] 1.1 Configure `packages/playback`
     - Extend the repo-scaffold member: `package.json` named `@simtj/playback` with `exports` for `.` and `./testing`, dependency `@simtj/contracts` (`workspace:*`), dev dependency `fast-check` (`catalog:`); `vitest.config.ts` with the root `vitest.setup.ts` in `setupFiles`, `environment: node`, `watch: false`.
     - `eslint.config.js`: root config plus, for `src/**` except `*.test.ts` and `testing/**`, `no-restricted-imports` for `maplibre-gl`, `three`, `react`, `react-dom`, `@simtj/web/**` and `node:*`, and `no-restricted-globals` for `window`, `document`, `navigator`, `performance`, `requestAnimationFrame`, `fetch`, `setTimeout`, `setInterval` and `Date` (X-04). Ignore `eslint-fixtures/` in the normal lint run.
     - `src/contract-prerequisites.test.ts` imports `TrajectoryChunk`, `ResultManifest`, `Run`, `RunStatus`, `TelemetrySample`, `Role`, `Permission`, `parseContract`, `authorize`, `ROLES`, `PERMISSION_MATRIX`, `RENDERED_VEHICLE_TYPES`, `VEHICLE_CLASSES`, `VTYPE_DEFAULTS`, `TRANSIT_BUS_LENGTH_METERS`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `MAX_FRAMES_PER_TRAJECTORY_CHUNK`, `MAX_VEHICLES_PER_TRAJECTORY_CHUNK`, `MAX_TELEMETRY_VEHICLES`, `ID_PATTERNS`, `SIMULATED` and `SYNTHETIC_DEMAND` from `@simtj/contracts`, failing with the gap ID (A-16, X-07) of each missing name.
     - Verify: `pnpm install --frozen-lockfile` and `pnpm --filter @simtj/playback test` exit 0.
     - _Requirements: 12.1, 12.2, 12.3_
 
-  - [ ] 1.2 Write the purity lint fixture test
+  - [x] 1.2 Write the purity lint fixture test
     - `eslint-fixtures/imports-three.ts` (imports `three`), `eslint-fixtures/imports-maplibre.ts`, `eslint-fixtures/uses-window.ts` and `eslint-fixtures/uses-date.ts`. `src/purity-lint.test.ts` runs the ESLint Node API with the package config on each fixture and asserts the rule IDs; one clean fixture asserts zero messages.
     - _Requirements: 12.1, 14.21_
 
-  - [ ] 1.3 Implement `src/constants.ts`
+  - [x] 1.3 Implement `src/constants.ts`
     - `TERRAIN_EXAGGERATION = 1.0`, `PLAYBACK_SPEEDS`, `PlaybackSpeed`, `TICKS_PER_SECOND`, `MAX_FRAME_DELTA_SECONDS`, `SEEK_JUMP_SECONDS`, `PREFETCH_WINDOW_SECONDS`, `CHUNK_CACHE_CAPACITY`, `LIVE_FRESHNESS_MS`, `ENTRY_PITCH_MIN_DEGREES`, `ENTRY_PITCH_DEGREES`, `FPS_FALLBACK_THRESHOLD`, `FPS_WINDOW_SECONDS`, `CAMERA_CENTER_TOLERANCE_DEG`, `CAMERA_BEARING_TOLERANCE_DEG`, with the values in design. A-06 hypotheses carry a comment naming `PERFORMANCE.md`.
     - `src/constants.test.ts` asserts `TERRAIN_EXAGGERATION === 1.0` and the exact speed list.
     - _Requirements: 4.2, 4.13, 7.2, 8.2, 8.3, 14.9_
 
-- [ ] 2. Chunk_Decoder
-  - [ ] 2.1 Implement `src/decoder.ts`
+- [x] 2. Chunk_Decoder
+  - [x] 2.1 Implement `src/decoder.ts`
     - `DecodedTrack`, `DecodedChunk`, `DecodeResult`, `normalizeHeading` (`((deg % 360) + 360) % 360`, `-0` → `0`), `decodeChunk(input, expectedRunId)` and `encodeDecodedChunk` as in design.
     - Order: heading pre-pass on a shallow copy (each finite frame `headingDeg` normalized, non-finite left for the contract to reject), then `parseContract('TrajectoryChunk', …)`, then the `runId` check (`RUN_MISMATCH`), then the copy into `Float64Array` columns. Any contract failure returns `{ ok: false, category: 'PLAYBACK_CHUNK_INVALID', reason: 'CONTRACT' }`; a `vehicleType` matching the pattern but not in `RENDERED_VEHICLE_TYPES` is accepted and counted in `unknownVehicleTypes`.
     - Import the `TrajectoryChunk` type and schema from `@simtj/contracts`; redeclare no shared shape.
     - _Requirements: 3.6, 8.6, 8.7, 8.10, 2.10, 12.2_
 
-  - [ ] 2.2 Write decoder example tests
+  - [x] 2.2 Write decoder example tests
     - A contract-valid chunk decodes with the expected columns. `vehicleType: "Car"` fails with reason `CONTRACT`. A wrong `runId` fails with `RUN_MISMATCH`. A heading of `-90` decodes to `270` and `720` to `0`. A `NaN` heading fails with `CONTRACT`. An unknown `vehicleType` `"rickshaw"` decodes with `unknownVehicleTypes` `{ rickshaw → 1 }`.
     - _Requirements: 3.6, 8.6, 8.7, 2.10_
 
-  - [ ] 2.3 Write property test for decoding preservation
+  - [x] 2.3 Write property test for decoding preservation
     - **Property 8: Decoding preserves every vehicle and frame value**
     - File `src/decoder.property-8.test.ts`; arbitrary `TrajectoryChunk` from `@simtj/contracts/testing`, kept to at most 50 vehicles and 400 frames.
     - **Validates: Requirements 8.10** (and 8.6)
 
-- [ ] 3. Simulation_Clock
-  - [ ] 3.1 Implement `src/clock.ts`
+- [x] 3. Simulation_Clock
+  - [x] 3.1 Implement `src/clock.ts`
     - `ClockResult`, `ClockSnapshot`, `SimulationClock`, `createSimulationClock` and `frameDeltaTicks` as in design, with the `Paused`, `PlayPending` and `Playing` states.
     - Integer time (PB-6): `timeTicks` in microseconds; `advance(d)` uses `wallTicks = Math.round(d × 1e6)`, speed in quarters (`q = speed × 4`) and a remainder accumulator reset on `seek`, `step` and `setSpeed`. `advance` is a no-op unless `isPlaying`, and ignores `d ≤ 0` or non-finite `d`. Reaching `durationTicks` clears `playIntent` (4.4). `seek` rounds and clamps, ignoring `NaN` (4.6). `step(±1)` pauses and lands on the next or previous multiple of the sample interval, clamped (4.5). `setSpeed` outside `PLAYBACK_SPEEDS` returns `PLAYBACK_INVALID_SPEED` and keeps the speed (4.2). `play()` at `durationSeconds` seeks to 0 first; the clock never autoplays (PB-8). `setBlocked` drives `PlayPending` (8.9).
     - `frameDeltaTicks(prev, now)` rounds each timestamp to integer microseconds before subtracting, returns 0 for the first frame and caps at `MAX_FRAME_DELTA_SECONDS` (4.13).
     - `subscribe` fires on play state, speed, seek, step and block changes, not on each `advance`. The clock reads no system time (4.1).
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.13, 8.9_
 
-  - [ ] 3.2 Write clock example tests
+  - [x] 3.2 Write clock example tests
     - `setSpeed(3)` returns `PLAYBACK_INVALID_SPEED` with the speed unchanged. `play()` at the end restarts at 0. `step(-1)` at 0 stays at 0. `advance` while blocked leaves time unchanged and `isPlaying` is false. `subscribe` does not fire on `advance` within the same play state.
     - _Requirements: 4.2, 4.4, 4.5, 8.9_
 
-  - [ ] 3.3 Write property test for the clock reference model
+  - [x] 3.3 Write property test for the clock reference model
     - **Property 12: The clock matches its reference model**
     - File `src/clock.property-12.test.ts`; reference model in the test with plain integer arithmetic; sequences of up to 200 calls including non-finite arguments.
     - **Validates: Requirements 4.2, 4.3, 4.4, 4.5, 4.6, 8.9**
 
-  - [ ] 3.4 Write property test for frame-rate independence
+  - [x] 3.4 Write property test for frame-rate independence
     - **Property 13: Simulation time does not depend on the frame rate**
     - File `src/clock.property-13.test.ts`; two timestamp sequences with equal endpoints and gaps ≤ 250 ms, plus a gap > 250 ms case asserting exactly 250 ms is used.
     - **Validates: Requirements 4.13, 4.3**
 
-- [ ] 4. Track window and Interpolator
-  - [ ] 4.1 Implement `src/track-window.ts`
+- [x] 4. Track window and Interpolator
+  - [x] 4.1 Implement `src/track-window.ts`
     - `TrackWindow` and `buildTrackWindow(chunks)` as in design: merges one contiguous chunk-index run, concatenating each `vehicleId`'s frames in time order, so a vehicle crossing a boundary keeps its bracketing frames. Rejects a non-contiguous input by building from the contiguous run only.
     - _Requirements: 4.7, 4.8_
 
-  - [ ] 4.2 Implement `src/interpolator.ts`
+  - [x] 4.2 Implement `src/interpolator.ts`
     - `VehicleState`, `interpolateHeading` (`Δ = ((h1 − h0 + 540) % 360) − 180`, `Δ = −180` taken clockwise, result through `normalizeHeading`), `interpolateAt(w, t)` (binary search bracket, exact frame values when `t` equals a frame time, linear `lon` and `lat`, omit a track outside its first and last frame) and `createInterpolator(w)` with a per-track cursor cache and a caller-provided `out` buffer.
     - _Requirements: 4.7, 4.8, 4.12_
 
-  - [ ] 4.3 Write property test for time-only dependence
+  - [x] 4.3 Write property test for time-only dependence
     - **Property 3: Playback position depends only on simulation time**
     - File `src/interpolator.property-3.test.ts`; check both `interpolateAt` and a `createInterpolator` instance sampled after every call.
     - **Validates: Requirements 4.9**
 
-  - [ ] 4.4 Write property test for bracketing bounds
+  - [x] 4.4 Write property test for bracketing bounds
     - **Property 4: Interpolated positions stay between the bracketing frames**
     - File `src/interpolator.property-4.test.ts`.
     - **Validates: Requirements 4.10** (and 4.8)
 
-  - [ ] 4.5 Write property test for seek-then-play equivalence
+  - [x] 4.5 Write property test for seek-then-play equivalence
     - **Property 5: Seeking then playing equals playing from the start**
     - File `src/interpolator.property-5.test.ts`; final delta computed in ticks so both clocks land on `t`.
     - **Validates: Requirements 4.11**
 
-  - [ ] 4.6 Write property test for exact frame reproduction
+  - [x] 4.6 Write property test for exact frame reproduction
     - **Property 6: Frame times are reproduced exactly**
     - File `src/interpolator.property-6.test.ts`; strict equality, for `interpolateAt` and `createInterpolator`.
     - **Validates: Requirements 4.12**
 
-  - [ ] 4.7 Write property test for heading normalization and shortest arc
+  - [x] 4.7 Write property test for heading normalization and shortest arc
     - **Property 11: Headings normalize and interpolate along the shorter arc**
     - File `src/interpolator.property-11.test.ts`; covers `normalizeHeading`, `interpolateHeading` and `decodeChunk` with headings shifted by random multiples of 360.
     - **Validates: Requirements 3.6, 4.7**
 
-- [ ] 5. Height_Placement
-  - [ ] 5.1 Implement `src/height.ts`
+- [x] 5. Height_Placement
+  - [x] 5.1 Implement `src/height.ts`
     - `LngLat`, `ElevationSampler`, `placeHeights(sampler, exaggeration, terrainOn, positions)` (terrain off: all `0`, sampler not called; on: `sample × exaggeration` or `undefined`, in input order) and `resolveBaseHeights(placed, vehicleIds, last)` (fills `undefined` from `last` or 0, records defined values, leaves `last` unchanged for undefined entries). No import of `maplibre-gl`, `three`, `react` or a DOM global.
     - _Requirements: 14.10, 14.11, 14.12, 14.20, 14.21_
 
-  - [ ] 5.2 Write property test for Height_Placement
+  - [x] 5.2 Write property test for Height_Placement
     - **Property 10: Height_Placement scales samples once, in order**
     - File `src/height.property-10.test.ts`; include an assertion that the sampler is never called with terrain off.
     - **Validates: Requirements 14.20** (and 14.11)
 
-  - [ ] 5.3 Write property test for last-height memory
+  - [x] 5.3 Write property test for last-height memory
     - **Property 16: Missing elevations keep the last height**
     - File `src/height.property-16.test.ts`; frames over a pool of 20 vehicle IDs with one shared `last` map.
     - **Validates: Requirements 14.12**
 
-- [ ] 6. Vehicle_Grouper and mesh specs
-  - [ ] 6.1 Implement `src/grouper.ts`
+- [x] 6. Vehicle_Grouper and mesh specs
+  - [x] 6.1 Implement `src/grouper.ts`
     - `GENERIC_GROUP = '__generic'`, `RenderedVehicleType`, `GroupKey`, `VehicleGroups`, `groupKeyFor` and `groupVehicles` as in design: groups only for keys with members, `order` in `RENDERED_VEHICLE_TYPES` order with `__generic` last, `members` as input indexes, `counts`, `unknownTypes`.
     - _Requirements: 2.4, 2.7, 2.10, 2.11, 10.9_
 
-  - [ ] 6.2 Implement `src/vehicle-meshes.ts`
+  - [x] 6.2 Implement `src/vehicle-meshes.ts`
     - `MeshPart`, `VehicleMeshSpec`, `VEHICLE_MESH_SPECS` for the ten keys of the design table (eight Vehicle_Classes with `bicycle` P1, `bus`, and the `__generic` Generic_Mesh), and `meshSignature` (canonical string of sorted part dimensions). `lengthMeters` reads `VTYPE_DEFAULTS[key].length` for Vehicle_Classes and `TRANSIT_BUS_LENGTH_METERS` for `bus`; parts scale along the length; widths, heights, part layouts, Okabe-Ito colors and `playback.vehicleType.<key>` label keys as in design. Nose along +y, base at z = 0.
     - _Requirements: 2.8, 2.9, 2.10, 10.10_
 
-  - [ ] 6.3 Write mesh spec example tests
+  - [x] 6.3 Write mesh spec example tests
     - Every pair of the ten specs has a distinct `meshSignature` (2.9). Each Vehicle_Class `lengthMeters` equals `VTYPE_DEFAULTS[key].length`, and `bus` equals `TRANSIT_BUS_LENGTH_METERS` (2.8). `VEHICLE_MESH_SPECS` has a key for every `RENDERED_VEHICLE_TYPES` entry plus `__generic`.
     - _Requirements: 2.8, 2.9_
 
-  - [ ] 6.4 Write property test for vehicle grouping
+  - [x] 6.4 Write property test for vehicle grouping
     - **Property 1: Vehicle grouping is a partition by rendered type**
     - File `src/grouper.property-1.test.ts`; `vehicleType` values from `RENDERED_VEHICLE_TYPES` and random strings matching `^[a-z][a-z0-9_]{0,31}$`.
     - **Validates: Requirements 2.11** (and 2.7, 2.10)
 
-- [ ] 7. Chunk planner and evictions
-  - [ ] 7.1 Implement `src/chunk-plan.ts`
+- [x] 7. Chunk planner and evictions
+  - [x] 7.1 Implement `src/chunk-plan.ts`
     - `ChunkRange`, `ChunkKnowledge`, `ChunkPlan`, `planChunks(k, t, seekTarget?)`, `chunkDistance` and `chooseEvictions(cached, t, capacity, pinned)` as in design.
     - `required` holds the chunk containing `t` plus the next chunk when `t` is past that chunk's last frame; `seek` the chunk under `seekTarget`; `prefetch` the chunks overlapping `(t, t + PREFETCH_WINDOW_SECONDS]`; `probes` a time-interpolated index bounded between the nearest known ranges while a range is unknown (PB-4, X-01). The union is truncated to `CHUNK_CACHE_CAPACITY` in that priority order. Evictions sort unpinned chunks by `chunkDistance` descending, then `chunkIndex` descending.
     - _Requirements: 8.2, 8.3, 8.9_
 
-  - [ ] 7.2 Write property test for chunk planning
+  - [x] 7.2 Write property test for chunk planning
     - **Property 14: Chunk plans cover the playhead and the cache stays bounded**
     - File `src/chunk-plan.property-14.test.ts`; 1 to 40 contiguous chunks, any subset of known ranges, up to 50 `ensure` steps against an in-memory cache.
     - **Validates: Requirements 8.2, 8.3**
 
-- [ ] 8. Congestion ramp (P1, blocked on A-01 for production data)
-  - [ ] 8.1 Implement `src/congestion-ramp.ts`
+- [x] 8. Congestion ramp (P1, blocked on A-01 for production data)
+  - [x] 8.1 Implement `src/congestion-ramp.ts`
     - `ColorStop`, `ColorRamp`, `DEFAULT_CONGESTION_RAMP` (viridis stops on `occupancyPercent` as in design, `noDataColor '#9E9E9E'`), `rampPosition` (clamped, linear inside each segment) and `colorForValue` (`noDataColor` for `undefined` or non-finite; per-channel sRGB interpolation; exact stop color at a breakpoint).
     - _Requirements: 5.1, 5.4, 5.6, 5.7_
 
-  - [ ] 8.2 Write property test for the congestion ramp
+  - [x] 8.2 Write property test for the congestion ramp
     - **Property 7: The congestion ramp is monotonic and exact at breakpoints**
     - File `src/congestion-ramp.property-7.test.ts`; 2 to 8 stops, strictly increasing finite values, random hex colors.
     - **Validates: Requirements 5.7** (and 5.1, 5.4)
 
-- [ ] 9. Role view model and live feed
-  - [ ] 9.1 Implement `src/view-model.ts`
+- [x] 9. Role view model and live feed
+  - [x] 9.1 Implement `src/view-model.ts`
     - `RoleGrants`, `RunView`, `ReplayState`, `PlaybackViewInputs`, `PlaybackLayer`, `StatusKey`, `NavLink`, `PlaybackViewModel`, `derivePlaybackView` applying the eleven ordered rules of design (forbidden, links, buildings and highlight, `acceptTelemetry`, `REPLAY` from open while loading (PB-12), invalid, failed and cancelled, non-terminal with and without `run.viewLive`, `offerOpenReplay`, error and no run) with `liveNotice` only in rule 8, and `isTelemetryFresh(lastSampleAtMs, nowMs)` (`< LIVE_FRESHNESS_MS`). `vehicles` and `telemetry` never coexist; `dataMode` is always exactly one value.
     - _Requirements: 2.3, 7.1, 7.2, 7.4, 7.5, 7.7, 9.1, 9.2, 9.3, 9.4, 9.6, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10, 13.11, 15.2, 15.5, 15.8_
 
-  - [ ] 9.2 Write view-model example tests
+  - [x] 9.2 Write view-model example tests
     - One example per rule: missing role gives `forbidden` with no links; a `SUCCEEDED` run in `loading` gives `REPLAY` with status `loading` and no `vehicles`; `FAILED` gives `failed` and `NO_RUN`; a `RUNNING` run with `viewLive` and fresh telemetry gives `LIVE` with `telemetry`; the same run with stale telemetry gives `liveNotice: 'waitingForLiveSamples'` and not `LIVE`; a Player on a `RUNNING` run gives `inProgressNoLive`; `offerOpenReplay` after `replayReady`. `isTelemetryFresh` at 9,999 ms and 10,000 ms.
     - _Requirements: 7.1, 7.2, 7.5, 7.7, 9.2, 9.4, 13.5, 13.11, 15.8_
 
-  - [ ] 9.3 Implement `src/live-feed.ts`
+  - [x] 9.3 Implement `src/live-feed.ts`
     - `LiveRunState`, `LiveEvent`, `LiveFeedContext`, `LiveFeedState`, `TelemetryDot`, `emptyLiveFeed`, `reduceLiveFeed` (returns the same object for another `runId`, a `null` active run or `!viewLive`; a `null` snapshot clears `liveStatus` only; samples after `replayReadyReceived` dropped), `effectiveRunStatus` (terminal is absorbing) and `liveDots` (vehicles of `lastSample` mapped to `{ vehicleId, position }` only when `viewLive`, active run set, effective status non-terminal, fresh and no `replayReady`).
     - _Requirements: 7.2, 7.3, 7.4, 7.5, 13.4, 15.5, 15.6, 15.8, 15.10_
 
-  - [ ] 9.4 Write live-feed example tests
+  - [x] 9.4 Write live-feed example tests
     - A sample for another run returns the identical state object. A terminal `runState` followed by a non-terminal one keeps the terminal status. `liveDots` is empty 10,000 ms after the last sample and after `replayReady`. A `null` snapshot keeps `lastSample`.
     - _Requirements: 7.5, 15.6, 15.8, 15.10_
 
-- [ ] 10. Camera, detail and Scene_Summary models
-  - [ ] 10.1 Implement `src/camera.ts`
+- [x] 10. Camera, detail and Scene_Summary models
+  - [x] 10.1 Implement `src/camera.ts`
     - `CameraView`, `deriveEntryCamera` (pitch below `ENTRY_PITCH_MIN_DEGREES` → `ENTRY_PITCH_DEGREES`, center, zoom and bearing unchanged) and `reconcileCamera(requested, actual)` (`null` within `CAMERA_CENTER_TOLERANCE_DEG` and `CAMERA_BEARING_TOLERANCE_DEG` with equal zoom and pitch, else `actual`).
     - _Requirements: 1.1, 1.2, 1.3_
 
-  - [ ] 10.2 Write property test for entry camera
+  - [x] 10.2 Write property test for entry camera
     - **Property 15: Entering 3D keeps the place and raises a flat pitch**
     - File `src/camera.property-15.test.ts`.
     - **Validates: Requirements 1.1, 1.2, 1.3**
 
-  - [ ] 10.3 Implement `src/detail.ts`
+  - [x] 10.3 Implement `src/detail.ts`
     - `decideVisibleCount({ frameTimesMs, shown, total })` (fps over the last `FPS_WINDOW_SECONDS`; below `FPS_FALLBACK_THRESHOLD` → `max(min(total, 25), ⌊shown × fps / 24⌋)`; ≥ 40 for a full window → `min(total, ⌈shown × 1.25⌉)`; else `shown`; always in `[0, total]`) and `selectShownVehicles(ids, n)` (the `n` IDs with the smallest FNV-1a hash). No lower-detail mesh (PB-7).
     - _Requirements: 6.5, 6.6_
 
-  - [ ] 10.4 Write property test for the reduced vehicle count
+  - [x] 10.4 Write property test for the reduced vehicle count
     - **Property 17: The reduced vehicle count is bounded and stable**
     - File `src/detail.property-17.test.ts`.
     - **Validates: Requirements 6.5**
 
-  - [ ] 10.5 Implement `src/scene-summary.ts`
+  - [x] 10.5 Implement `src/scene-summary.ts`
     - `SceneSummaryModel`, `buildSceneSummary` (per-group entries in `VehicleGroups.order`, `__generic` last and only when non-zero, `shownCount` as the sum, `totalCount` unchanged, `selected` with name and metrics or `'unavailable'`, `terrainNote` from `terrainOn`) and `formatSimTime` (`HH:MM:SS`, floor, up to `24:00:00`).
     - _Requirements: 6.6, 10.3, 10.6, 10.9, 14.16_
 
-  - [ ] 10.6 Write property test for Scene_Summary counts
+  - [x] 10.6 Write property test for Scene_Summary counts
     - **Property 18: Scene_Summary counts add up**
     - File `src/scene-summary.property-18.test.ts`.
     - **Validates: Requirements 10.9, 6.6**
 
-  - [ ] 10.7 Write Scene_Summary and time-format example tests
+  - [x] 10.7 Write Scene_Summary and time-format example tests
     - `formatSimTime(3725) === "01:02:05"`, `formatSimTime(0) === "00:00:00"`, `formatSimTime(86400) === "24:00:00"`. A summary with terrain on sets `terrainNote`. A selection with `'unavailable'` metrics is kept.
     - _Requirements: 10.3, 10.6, 14.16_
 
-- [ ] 11. Arbitraries and public API
-  - [ ] 11.1 Implement `src/testing/arbitraries.ts` and `src/testing/index.ts`
+- [x] 11. Arbitraries and public API
+  - [x] 11.1 Implement `src/testing/arbitraries.ts` and `src/testing/index.ts`
     - Built on `@simtj/contracts/testing`: `arbDecodedChunk`, `arbTrackWindow` (contiguous chunks, at most 50 vehicles and 400 frames, fractional sample intervals, vehicles entering and leaving), `arbClockOps` (including non-finite arguments and invalid speeds), `arbFrameTimestamps`, `arbChunkLayout` with known-range subsets, `arbColorRamp`, `arbCameraView` (service region center), `arbVehicleTypes` (rendered plus pattern-matching unknown), `arbFrameTimeWindow`, `arbLiveEventSequence` (samples, `replayReady`, `runState` snapshots with active, other and fresh `runId` values, `null` snapshots and clock advances of 0 to 15,000 ms) and headings outside `[0, 360)` for the pre-pass. Stay inside Contract_Constants bounds. Exported through `./testing`.
     - _Requirements: 12.3_
 
-  - [ ] 11.2 Export the public API from `src/index.ts` and write `packages/playback/README.md`
+  - [x] 11.2 Export the public API from `src/index.ts` and write `packages/playback/README.md`
     - Re-export every symbol named in design "Components and Interfaces" for the core modules. `src/index.test.ts` asserts the export name list, so an accidental removal fails. The README lists modules, the purity rule and the test commands.
     - _Requirements: 12.1, 12.3_
 
@@ -429,37 +429,37 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 - [x] 21. Checkpoint: playback feature
   - Run `pnpm --filter @simtj/web test`, `pnpm --filter @simtj/web typecheck`, `pnpm --filter @simtj/web lint`, `pnpm --filter @simtj/playback test` and `pnpm lint`. Confirm Properties 2, 9, 19 and 20 ran at 100 runs each. Ensure all pass, and ask the user if questions arise.
 
-- [ ] 22. Accessibility, benchmark and `PERFORMANCE.md`
-  - [ ] 22.1 Write the axe browser test
+- [x] 22. Accessibility, benchmark and `PERFORMANCE.md`
+  - [x] 22.1 Write the axe browser test
     - `PlaybackView.axe.browser.test.tsx` in `test:browser` (Vitest browser mode, Chromium through Playwright, WS-8): axe-core with `color-contrast` reports zero serious or critical violations for a `SUCCEEDED` replay with stubbed endpoints and for the WebGL fallback.
     - _Requirements: 10.7, 10.8_
 
-  - [ ] 22.2 Implement `bench/synthetic-fixture.ts` and `bench/report.ts`
+  - [x] 22.2 Implement `bench/synthetic-fixture.ts` and `bench/report.ts`
     - `generateBenchFixture({ vehicles: 100 | 300, seed: BENCH_SEED })` with `BENCH_SEED = 20261031`: deterministic contract-valid chunks of 100 or 300 concurrent vehicles along the Zona Río roads fixture polylines, D-14 class mix, 120 s at 1 s samples, gzipped with checksums, written to a temporary directory and never committed; labeled synthetic. `report.ts`: from frame timestamps, heap readings and load timings, compute fps p50 (`1000 / median frame ms`), fps p5 (`1000 / p95 frame ms`), heap or "not available", first-chunk latency and per-chunk decode time, and print a Markdown table with each hypothesis marked "met", "not met" or "not measured".
     - _Requirements: 6.1, 6.2, 6.4, 14.19_
 
-  - [ ] 22.3 Write benchmark helper example tests
+  - [x] 22.3 Write benchmark helper example tests
     - The same seed gives byte-identical fixture chunks and checksums; chunks pass `decodeChunk`. `report.ts` on fixed frame-time arrays gives the expected p50 and p5; a missing heap gives "not available"; a hypothesis without a number is "not measured", never "met".
     - _Requirements: 6.2, 6.4_
 
-  - [ ] 22.4 Implement `bench/playback.bench.ts`
+  - [x] 22.4 Implement `bench/playback.bench.ts`
     - Playwright script for `pnpm --filter @simtj/web bench:playback` (X-05) with two sources: the synthetic fixture, or the committed Local_Runner_Mode run fixture (X-08) for the G4 record. It intercepts `GET /runs/{runId}`, `GET /runs/{runId}/results` and the presigned URLs with `page.route`, plays 60 s of wall time at speed 1 for 100 and 300 visible vehicles with terrain off and on (terrain from a local `raster-dem` fixture), collects `requestAnimationFrame` timestamps and `PLAYBACK_CHUNK_LOADED` timings through `page.evaluate`, and pipes the result to `report.ts`. The script asserts nothing about fps. The run is a human-run measurement on the Benchmark_Machine: the repo-scaffold e2e config has no web server, and agents do not start one.
     - _Requirements: 6.1, 6.2, 14.19_
 
-  - [ ] 22.5 Create `apps/web/src/features/playback/PERFORMANCE.md`
+  - [x] 22.5 Create `apps/web/src/features/playback/PERFORMANCE.md`
     - Sections: Benchmark_Machine definition (CPU, GPU, RAM, OS, browser and version, viewport 1,920 × 1,080 at DPR 1), commit SHA, date, the command, the fixture source (synthetic or Local_Runner_Mode, labeled), a results table for 100 and 300 vehicles × terrain off and on with fps p50, fps p5, heap, first-chunk latency and decode time, and the hypotheses (fps p50 ≥ 30 and p5 ≥ 20 at 300 vehicles, first chunk ≤ 3 s, decode ≤ 200 ms per A-07, plus the A-06 starting values) each marked "not measured" until a recorded number exists. A `performance-doc.test.ts` asserts the sections exist and that no row is marked "met" without a number.
     - _Requirements: 6.3, 6.4, 14.19_
 
-- [ ] 23. Replay integration over the committed Local_Runner_Mode run fixture
-  - [ ] 23.1 Write the fixture replay and alignment browser test
+- [x] 23. Replay integration over the committed Local_Runner_Mode run fixture
+  - [x] 23.1 Write the fixture replay and alignment browser test
     - `integration/fixture-replay.browser.test.tsx` in `test:browser` with real MapLibre and WebGL2: serve `fixtures/zona-rio/run-baseline/` (X-08, read-only) through stubbed `GET /runs/{runId}` and `/results`; the chunks pass checksum and decode; the Label_Bar slot is `REPLAY` while vehicles render; at each vehicle's first frame the rendered position is within 2.0 m of the centerline of its FCD-mapped lane, computed in metres from the fixture lane geometry (3.5). Then feed telemetry samples from the same fixture through a stubbed bus on a `RUNNING` run with an Admin role: the slot is `LIVE`, dots render and no vehicle mesh renders in the same frame (7.2, 7.4).
     - _Requirements: 3.5, 7.1, 7.2, 7.4, 7.7, 8.4, 8.6_
 
-  - [ ] 23.2 Write the terrain surface browser test
+  - [x] 23.2 Write the terrain surface browser test
     - `integration/terrain-surface.browser.test.tsx`: the fixture run with a local `raster-dem` fixture served through route interception, terrain on; every rendered vehicle base height is within 0.5 m of `queryTerrainElevation` at its position divided by the active exaggeration and multiplied by `TERRAIN_EXAGGERATION`. Toggle off returns all heights to 0.
     - _Requirements: 14.10, 14.11, 14.13_
 
-- [ ] 24. Checkpoint: gate G4
+- [x] 24. Checkpoint: gate G4
   - Run `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm --filter @simtj/playback test` and `pnpm --filter @simtj/web test:browser`. Confirm that tasks 23.1 and 23.2 passed against the committed Local_Runner_Mode run fixture: real SUMO trajectories replayed with the `REPLAY` label, `LIVE` shown for fixture telemetry, alignment within 2.0 m. A human runs `pnpm --filter @simtj/web bench:playback` against the same fixture on the Benchmark_Machine and pastes the measured fps p50 and p5 (100 and 300 vehicles, terrain off and on), heap, first-chunk latency and decode time into `PERFORMANCE.md`, marking each hypothesis met or not met. Nothing is deployed. Ensure all pass, and ask the user if questions arise.
 
 ## Notes

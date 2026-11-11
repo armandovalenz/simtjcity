@@ -25,6 +25,8 @@ export interface PlaybackLogFields {
   correlationId?: string;
   chunkIndex?: number;
   durationMs?: number;
+  /** Worker time for checksum, gunzip, parse and decode of one chunk (benchmark, task 22). */
+  decodeMs?: number;
   count?: number;
   httpStatus?: number;
 }
@@ -42,7 +44,7 @@ const LEVELS: Readonly<Record<PlaybackLogCategory, LogLevel>> = {
   PLAYBACK_TERRAIN_UNAVAILABLE: 'warn',
 };
 
-const NUMERIC = ['chunkIndex', 'durationMs', 'count', 'httpStatus'] as const;
+const NUMERIC = ['chunkIndex', 'durationMs', 'decodeMs', 'count', 'httpStatus'] as const;
 const VERSION_ID = /^v[0-9]{6}$/;
 
 function isId(value: unknown, pattern: RegExp): value is string {

@@ -265,7 +265,11 @@ export function createChunkLoader(d: ChunkLoaderDeps): ChunkLoader {
         return;
       }
       accept(index, answer.chunk, answer.unknownVehicleTypes);
-      log('PLAYBACK_CHUNK_LOADED', { chunkIndex: index, durationMs: d.nowMs() - started });
+      log('PLAYBACK_CHUNK_LOADED', {
+        chunkIndex: index,
+        durationMs: d.nowMs() - started,
+        decodeMs: answer.decodeMs,
+      });
     } finally {
       inflight.delete(index);
       changed();

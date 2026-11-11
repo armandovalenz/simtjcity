@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "node scripts/scan-secrets.mjs && eslint . --max-warnings 0",
     "test": "vitest run",
-    "test:browser": "vitest run --config vitest.browser.config.ts"
+    "test:browser": "vitest run --config vitest.browser.config.ts",
+    "bench:playback": "SIMTJ_E2E_CLIENT_ID=simtjbenchclient pnpm run build:test && playwright test --config playwright.bench.config.ts"
   },
   "dependencies": {
     "@simtj/contracts": "workspace:*",

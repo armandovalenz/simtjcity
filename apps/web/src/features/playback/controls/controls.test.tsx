@@ -208,4 +208,24 @@ describe('startPlaybackLoop', () => {
     expect(limit).toBeLessThan(300);
     expect(limit).toBeGreaterThanOrEqual(25);
   });
+  it('restores vehicles once a full window runs at 40 fps or more (6.6)', () => {
+    const h = rafHarness();
+    const clock = createSimulationClock({ durationSeconds: 7200 });
+    const onShownLimit = vi.fn();
+    startPlaybackLoop({
+      clock,
+      map: { triggerRepaint: vi.fn() },
+      raf: h.raf,
+      caf: h.caf,
+      // The detail model reduced the fleet to 25 of 300 earlier.
+      counts: () => ({ shown: 25, total: 300 }),
+      onShownLimit,
+    });
+    clock.play();
+    // 62.5 fps (16 ms frames) for 8 seconds: more than the 5 s window.
+    for (let now = 0; now <= 8000; now += 16) h.tick(now);
+    expect(onShownLimit).toHaveBeenCalled();
+    const [limit] = onShownLimit.mock.calls[0] as [number | null];
+    expect(limit === null || limit > 25).toBe(true);
+  });
 });

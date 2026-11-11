@@ -14,7 +14,7 @@ describe('Property 4: The engine is deterministic and ignores candidate order', 
         const k = rot % input.candidates.length;
         const rotated = [...input.candidates.slice(k), ...input.candidates.slice(0, k)];
         const reversed = [...input.candidates].reverse();
-                expect(again).toEqual(once);
+        expect(again).toEqual(once);
         expect(compareRuns(input.baseline, rotated)).toEqual(once);
         expect(compareRuns(input.baseline, reversed)).toEqual(once);
         // Inputs are never mutated.

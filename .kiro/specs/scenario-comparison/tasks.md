@@ -51,8 +51,8 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 
 ## Tasks
 
-- [-] 1. `services/comparison` skeleton, purity lint, ports and in-memory fakes
-  - [-] 1.1 Configure `@simtj/comparison` and the contract prerequisite test
+- [x] 1. `services/comparison` skeleton, purity lint, ports and in-memory fakes
+  - [x] 1.1 Configure `@simtj/comparison` and the contract prerequisite test
     - `services/comparison/package.json` (private, `@simtj/comparison`): dependencies `@simtj/contracts` (`workspace:*`), `@aws-sdk/client-s3`, `@aws-sdk/client-dynamodb`, `@aws-sdk/lib-dynamodb` (`catalog:`); dev dependencies `vitest`, `fast-check` (`catalog:`); scripts `build`, `test: vitest run`, `test:integration: vitest run --config vitest.integration.config.ts`, `typecheck`, `lint`. `tsconfig.json` extends `tsconfig.base.json` (strict). `vitest.config.ts` with the root `vitest.setup.ts` in `setupFiles`, `environment: node`, `watch: false`, excluding `*.integration.test.ts`.
     - Create the directories of design "Package layout" with an empty `README.md` naming `comparison-agent`.
     - `src/contract-prerequisites.test.ts` imports every name the service needs from `@simtj/contracts` (`ComparisonResult` with `comparisonKind`, `disclosures`, `limitations`, `provenance`, `demandTotals`, delta `betterDirection`/`outcome`; `CreateComparisonRequest`, `ComparisonSummary`, `ComparisonListResponse`, `BETTER_DIRECTION`, `COMPARISON_ALGORITHM_VERSION`, `COMPARISON_KINDS`, `DEMAND_COMPARABILITY_FIELDS`, `DISCLOSURE_CODES`, `LIMITATION_CODES`, `MAX_COMPARISON_RUNS`, `MAX_COMPARISON_LIST_PAGE`, `MAX_LINEAGE_DEPTH`, `MAX_REQUEST_BODY_BYTES`, the four new `FIELD_ERROR_CODES`, `ResultManifest.routability`, `DemandPointer`, `DemandRevisionManifest`, `ScenarioVersion`, `RunMetrics`, `METRIC_UNITS`, `D02_METRICS`, `COMPARABILITY_FIELDS`, `ERROR_CODE_TABLE`, `PERMISSION_MATRIX`, `authorize`, `AUTHZ_REASON_ERROR_CODE`, `canonicalJson`, `sha256Hex`, `ID_PATTERNS`, `comparisonResultKey`, `demandManifestKey`, `projectItemsPartitionValue`, `PROJECT_ITEMS_PK_ATTRIBUTE`) and fails naming each missing one with its gap ID (CR-01 to CR-13, G-01, G-08). It must pass before task 2 starts.
@@ -223,10 +223,10 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - **Property 26: Log lines carry only allowlisted fields**
     - **Validates: Requirements 12.5**
 
-- [-] 7. Checkpoint: pure core
+- [x] 7. Checkpoint: pure core
   - Run `pnpm --filter @simtj/comparison test`, `typecheck` and `lint`, and confirm the purity lint fixtures fail as asserted. Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 8. App orchestration
+- [x] 8. App orchestration
   - [x] 8.1 Implement `app/pointer.ts`
     - Strict `ComparisonPointerItem` Zod schema from contract primitives, `pointerKey(comparisonId)` (`COMPARISON#<id>` / `META`), `buildPointerItem` (the only builder; `GSI1PK = PROJECT#<projectId>#COMPARISONS`, `GSI1SK = pointerSortKey(...)`, `ProjectItemsPK` under `PROJECT_ITEMS_PK_ATTRIBUTE` = `projectItemsPartitionValue(projectId)`, `createdBy` = Caller_Subject, `resultS3Key`, `resultChecksum`) and `toSummary` with exactly the `ComparisonSummary` keys.
     - Unit test: `buildPointerItem` sets `ProjectItemsPK` (geo X-16); `toSummary` drops `createdBy` and `resultS3Key`.
@@ -261,7 +261,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Examples: 51 pointers give two pages; a `createdAt` tie orders by `comparisonId` ascending; a token from another project gives `VALIDATION_ERROR` at `/nextToken`.
     - _Requirements: 13.1, 13.2, 13.5, 13.6_
 
-- [ ] 9. AWS adapters
+- [x] 9. AWS adapters
   - [x] 9.1 Implement `adapters/dynamodb.ts`
     - `MetaStore` over `@aws-sdk/lib-dynamodb`: `GetItem` (consistent option), `putPointerIfProjectActive` as one `TransactWriteItems` of the pointer `Put` (`attribute_not_exists(PK)`) and the `ConditionCheck` on `PROJECT#<projectId>/META` (`attribute_exists(PK) AND (attribute_not_exists(deleting) OR deleting <> :true)`), reading `CancellationReasons` in item order `[pointer, project]`; `Query` on `GSI1`. No `BatchGetItem`, `UpdateItem`, `DeleteItem` or `Scan`. Default SDK retries only; every call takes the handler's `AbortSignal`; any other SDK error throws `StoreUnavailableError`. Depends on the G-02 and G-11 Request_Register rows for dev wiring only.
     - _Requirements: 6.4, 6.7, 12.6, 13.1_
@@ -280,7 +280,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Run with `docker compose -f services/comparison/test/local/compose.yaml up -d --wait`, `pnpm --filter @simtj/comparison test:integration`, then `docker compose -f services/comparison/test/local/compose.yaml down`. The CI service containers are an `infra-agent` request.
     - _Requirements: 6.3, 6.4, 6.6, 12.7_
 
-- [ ] 10. Handler and handler-level properties
+- [x] 10. Handler and handler-level properties
   - [x] 10.1 Implement `handler.ts`
     - Route dispatch for the three endpoints of `COMPARISON_ENDPOINT_PERMISSIONS` only; adapters, `Clock` and `IdSource` built from the environment once per container; an `AbortSignal` of remaining time minus 1 s; one `buildRequestLog` line per request with `durationMs`, status and failure category; the Lambda request ID as `requestId` and never in an envelope.
     - _Requirements: 6.8, 12.1, 12.3, 12.4_
@@ -321,16 +321,16 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - `APIGatewayProxyEventV2` fixtures: body exactly at `MAX_REQUEST_BODY_BYTES` and one byte over with invalid JSON (413 proves no parse); 3D Player member `POST` → 403; non-member Scenario Runner → 404; spoofed `X-User-Role` header and body `role` ignored; missing `sub` → 401; unrecognized `cognito:groups` → 403 with no store call; `GET` by ID happy path and missing ID; list happy path; a timeout from a slow fake → 503 with `retryable: true`.
     - _Requirements: 1.2, 1.5, 1.9, 1.11, 6.9, 6.10, 12.1, 13.1, 15.3_
 
-- [ ] 11. Checkpoint: comparison service
+- [x] 11. Checkpoint: comparison service
   - Run `pnpm --filter @simtj/comparison test`, `typecheck` and `lint`. Confirm Properties 1 to 26 and 42 ran. Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 12. Feature skeleton and endpoints
-  - [ ] 12.1 Create the feature skeleton and the contract prerequisite test
+- [-] 12. Feature skeleton and endpoints
+  - [x] 12.1 Create the feature skeleton and the contract prerequisite test
     - Replace the repo-scaffold placeholder in `apps/web/src/features/comparison/` with `index.tsx` (default export `ComparisonFeature(props: FeatureEntryProps)`; `entry: 'scenarios'` renders the shell Not_Found_Page, SC-7), `views/ComparisonRoutes.tsx` with empty nested routes `comparisons` and `comparisons/:comparisonId`, and a README naming `comparison-agent`. Create the directories of design "Web feature".
     - `contract-prerequisites.test.ts` imports every contract name of task 1.1 plus `EvaluationReportSummary`, `EvaluationReportList`, `EvaluationRequestView`, `EvaluationRequestAccepted`, `CreateEvaluationRequest`, `EvaluationReport`, `MAX_EVALUATION_REPORTS_PAGE`, and the shell names `useCurrentRole`, `useCan`, `claimSimulatedLabel`, `announce`, `useT`, `defineEndpoint`, `ErrorMessage`, `formatNumber`, `formatDateTime`, `BANNED_WORDING`, failing with the gap ID of each missing one (G-01, G-03, G-05, G-12, CR-13).
     - _Requirements: 9.2, 13.7, 17.2_
 
-  - [ ] 12.2 Implement `api/endpoints.ts`
+  - [-] 12.2 Implement `api/endpoints.ts`
     - `defineEndpoint` for `comparisons.create` (`POST /comparisons`), `comparisons.get`, `comparisons.list` (with `nextToken`), `runs.listByScenario` (`GET /scenarios/{scenarioId}/runs`), `scenarios.list` and `versions.get`, each with request and response contracts. Only `GET` and `POST`.
     - _Requirements: 6.8, 9.1, 9.2, 10.1, 13.7_
 
@@ -338,88 +338,88 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - `evaluation.list` (`?comparisonId=` → `EvaluationReportList`), `evaluation.get` (`EvaluationRequestView`), `evaluation.create` (`CreateEvaluationRequest` → `EvaluationRequestAccepted`, `Idempotency-Key` header). `requestId` parsed with the contract `req-` pattern.
     - _Requirements: 17.2, 17.3, 17.4, 17.13_
 
-- [ ] 13. Comparison_View pure models
-  - [ ] 13.1 Implement `model/format.ts`
+- [x] 13. Comparison_View pure models
+  - [x] 13.1 Implement `model/format.ts`
     - `formatMetric`, `formatDelta`, `formatDeltaPercent` and `outcomeLabelKey` over the shell `formatNumber`: seconds 1 decimal, vehicles integer, stops 2 decimals, percent 1 decimal with "%", `null` → `percentNotAvailable`, `signDisplay: 'exceptZero'` for delta and percent, unit from `comparison.units.<unit>.one|other` with `Intl.PluralRules`.
     - _Requirements: 9.5, 9.6, 11.2, 17.5_
 
-  - [ ] 13.2 Implement `model/table-model.ts`
+  - [x] 13.2 Implement `model/table-model.ts`
     - `buildComparisonTable` returns `null` when `comparable` is false; otherwise 5 rows in `D02_METRICS` order, a baseline column and per-candidate value, delta, percent and outcome cells in `comparisonRunIds` order, each copied from a delta entry with `sourceRunIds` and `unrounded`; caption "Comparison against baseline {baselineRunId}" or the `DEMAND` caption.
     - _Requirements: 7.3, 8.6, 9.3, 9.4, 9.5, 9.6, 11.1, 11.2, 16.17_
 
-  - [ ] 13.3 Write property test for the Comparison_Table model
+  - [x] 13.3 Write property test for the Comparison_Table model
     - **Property 29: The Comparison_Table copies and formats stored values**
     - **Validates: Requirements 9.3, 9.4, 9.5, 9.6, 11.2, 7.3, 8.6, 16.17**
 
-  - [ ] 13.4 Implement `model/controls.ts`
+  - [x] 13.4 Implement `model/controls.ts`
     - `deriveComparisonControls(canCreate)` with `runSelection`, `compare`, `compareDemand`, `roleNotice` and the literal `editOrDelete: false`.
     - _Requirements: 14.1, 14.2, 14.4, 14.6, 16.22_
 
-  - [ ] 13.5 Write property test for comparison controls
+  - [x] 13.5 Write property test for comparison controls
     - **Property 27: Comparison controls follow comparison.create**
     - **Validates: Requirements 14.1, 14.2, 16.22**
 
-  - [ ] 13.6 Implement `model/selection.ts`
+  - [x] 13.6 Implement `model/selection.ts`
     - `selectionReducer` (only `SUCCEEDED` runs, baseline never a candidate, at most `MAX_COMPARISON_RUNS` candidates), `defaultBaseline` (newest `SUCCEEDED` run of `v000001`, A-05) and `canSubmit`.
     - _Requirements: 9.1, 9.2_
 
-  - [ ] 13.7 Write property test for run selection
+  - [x] 13.7 Write property test for run selection
     - **Property 28: Run selection stays valid**
     - **Validates: Requirements 9.1, 9.2**
 
-  - [ ] 13.8 Implement `model/not-compared.ts`
+  - [x] 13.8 Implement `model/not-compared.ts`
     - `FIELD_LABEL_KEYS` for the five Comparability_Fields and `buildMismatchLines` with one `mismatchLine` per entry in order, durations as "{n} seconds".
     - _Requirements: 8.5_
 
-  - [ ] 13.9 Write property test for not-compared lines
+  - [x] 13.9 Write property test for not-compared lines
     - **Property 31: Not-compared lines name every mismatch**
     - **Validates: Requirements 8.5**
 
-  - [ ] 13.10 Implement `model/notices.ts`
+  - [x] 13.10 Implement `model/notices.ts`
     - `buildNotices` in the fixed order `DEMAND_BANNER`, `SINGLE_SEED`, then per candidate `UNROUTABLE` (with `n` and `m` from the stored disclosure) and `SAME_VERSION`. No dismiss state.
     - _Requirements: 4.4, 8.4, 16.16_
 
-  - [ ] 13.11 Write property test for notices
+  - [x] 13.11 Write property test for notices
     - **Property 32: Notices match the result**
     - **Validates: Requirements 4.4, 8.4, 16.16**
 
-  - [ ] 13.12 Implement `model/demand-totals.ts` (P1)
+  - [x] 13.12 Implement `model/demand-totals.ts` (P1)
     - `buildDemandTotalsTable`: `null` unless `DEMAND`; columns in `provenance` order with `demandRevisionId` and source details; rows in `VEHICLE_CLASSES` order for classes non-zero in at least one entry; cells "{n} trips" or "Not in this demand revision" for 0 (SC-9). No arithmetic.
     - _Requirements: 16.18, 16.19, 16.20_
 
-  - [ ] 13.13 Write property test for the Demand_Totals_Table model
+  - [x] 13.13 Write property test for the Demand_Totals_Table model
     - **Property 33: The Demand_Totals_Table copies stored totals**
     - **Validates: Requirements 16.18, 16.20**
 
-  - [ ] 13.14 Implement `model/lineage.ts` (P1)
+  - [x] 13.14 Implement `model/lineage.ts` (P1)
     - `walkLineage(read, scenarioId, start, MAX_LINEAGE_DEPTH)` following `parentVersionId` to `v000001`, stopping on a failed read or the depth limit with `complete: false`, through an injected cached `VersionReader`; `nearestSharedAncestor` for candidates in the baseline's scenario.
     - _Requirements: 10.1, 10.3, 10.4_
 
-  - [ ] 13.15 Write property test for lineage chains
+  - [x] 13.15 Write property test for lineage chains
     - **Property 34: Lineage chains are complete or marked incomplete**
     - **Validates: Requirements 10.1, 10.3, 10.4**
 
-  - [ ] 13.16 Implement `model/list-model.ts`
+  - [x] 13.16 Implement `model/list-model.ts`
     - `buildListRows(page, projectId)` with `comparisonId`, `createdAt`, baseline runId, candidate count, "Compared" or "Not compared", "Demand comparison" for `DEMAND`, and the detail link.
     - _Requirements: 13.7, 13.8, 16.21_
 
-  - [ ] 13.17 Write property test for list rows
+  - [x] 13.17 Write property test for list rows
     - **Property 35: List rows show the stored summary**
     - **Validates: Requirements 13.7, 16.21**
 
-  - [ ] 13.18 Implement `model/sentence.ts` and `model/announce-message.ts`
+  - [x] 13.18 Implement `model/sentence.ts` and `model/announce-message.ts`
     - `differenceSentence(entry, t, locale)` with the `sentence.higher`/`sentence.lower` keys and the formatted absolute delta, `null` for `delta === 0`; `loadedAnnouncement(result, t)` with `announce.loaded` (`n = comparisonRunIds.length`) or `announce.notCompared` (`k = mismatches.length`).
     - _Requirements: 11.5, 11.7, 11.9_
 
-  - [ ] 13.19 Write property test for sentences and announcements
+  - [x] 13.19 Write property test for sentences and announcements
     - **Property 36: Sentences and announcements use the stored numbers**
     - **Validates: Requirements 11.5, 11.7**
 
-  - [ ] 13.20 Implement `model/banned-phrases.ts`
+  - [x] 13.20 Implement `model/banned-phrases.ts`
     - Re-export the shell `findBannedPhrases` when `shared/i18n` exports it (G-05); otherwise a local pure `containsBannedPhrase(text, phrases)` matching case-insensitively. The phrase list is always `BANNED_WORDING` imported from `apps/web/src/shared/i18n/banned-wording.ts`, split by locale; no phrase is declared in the feature.
     - _Requirements: 11.8, 16.23_
 
-  - [ ] 13.21 Write property test for banned phrase matching
+  - [x] 13.21 Write property test for banned phrase matching
     - **Property 30: Banned phrases are always found**
     - **Validates: Requirements 11.8**
 
@@ -456,32 +456,32 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - **Property 41: Evaluation request bodies hold only the chosen fields**
     - **Validates: Requirements 17.13**
 
-- [ ] 15. Comparison_View and Report_Panel views
-  - [ ] 15.1 Implement `views/SourceDisclosure.tsx`
+- [-] 15. Comparison_View and Report_Panel views
+  - [x] 15.1 Implement `views/SourceDisclosure.tsx`
     - A `button` "Source" with `aria-expanded` and `aria-controls` toggling a details region with `runId`, `scenarioVersionId`, `resultManifestS3Key`, `metricsChecksum` and the unrounded value per source run; Enter and Space toggle, Escape closes and returns focus. Reused for demand column sources.
     - Tests: keyboard toggle, Escape focus return, details content from provenance.
     - _Requirements: 7.3, 11.4, 16.19; design R-04_
 
-  - [ ] 15.2 Implement `views/ComparisonTable.tsx`
+  - [x] 15.2 Implement `views/ComparisonTable.tsx`
     - HTML `table` from `buildComparisonTable` with `caption`, `th scope="col"`, `th scope="row"`, a Source control on every numeric cell, `differenceSentence` as `aria-describedby` of each outcome cell, one cell class for every outcome, and `id="run-<runId>"` with `tabIndex={-1}` on the baseline and candidate headers (SC-14). No sort, filter, collapse or hide control; `UNROUTABLE` notices inside the candidate's header group.
     - Tests: caption text, scope attributes, "312.4 seconds" style text, no filter control, "Better" and "Worse" with the same class.
     - _Requirements: 4.4, 7.3, 9.3, 9.6, 9.7, 11.1, 11.2, 11.3, 11.7, 16.17_
 
-  - [ ] 15.3 Implement `views/RunPicker.tsx`
+  - [-] 15.3 Implement `views/RunPicker.tsx`
     - Scenario `select` from `scenarios.list`, run table from `runs.listByScenario` with "Load more", baseline radio group and candidate checkboxes enabled only for `SUCCEEDED` rows, rendered only when `deriveComparisonControls(useCan('comparison.create'))` allows, otherwise the role notice. "Compare" sends `STREET_CHANGE`, "Compare demand revisions" sends `DEMAND`; on 200 or 201 navigate to `/projects/{projectId}/comparisons/{comparisonId}` with the result in router state; on an error `ErrorMessage` with `correlationId`, `INCOMPARABLE_RUNS` field errors as lines from `FIELD_LABEL_KEYS`.
     - Tests: `POST` body for both buttons, navigation, `FORBIDDEN` shows no result, `INCOMPARABLE_RUNS` lines.
     - _Requirements: 3.9, 9.1, 9.2, 9.8, 14.1, 14.2, 14.5, 16.22_
 
-  - [ ] 15.4 Implement `views/ComparisonList.tsx`
+  - [x] 15.4 Implement `views/ComparisonList.tsx`
     - Rows from `buildListRows` linking to the detail route, "Demand comparison" next to "Compared", `list.empty` for an empty first page, "Load more" with `nextToken`, an empty last page handled.
     - Tests: empty list text, `DEMAND` label, link targets.
     - _Requirements: 13.7, 13.8, 16.21_
 
-  - [ ] 15.5 Implement `views/DemandTotalsTable.tsx` (P1)
+  - [x] 15.5 Implement `views/DemandTotalsTable.tsx` (P1)
     - HTML `table` from `buildDemandTotalsTable` with `caption`, `th scope="col"` headed by `demandRevisionId` with a Source disclosure (`demandRevisionId`, `zoneSetRevisionId`, manifest S3 key, manifest checksum), `th scope="row"` per Vehicle_Class.
     - _Requirements: 16.18, 16.19, 16.20_
 
-  - [ ] 15.6 Implement `views/LineagePanel.tsx` (P1)
+  - [x] 15.6 Implement `views/LineagePanel.tsx` (P1)
     - One `LineageChain` ordered list per provenance entry from `walkLineage` with a per-view version cache through `versions.get`, focusable version links, "AI-suggested, approved by user" for `createdBy.kind === 'AI_APPROVED'`, the nearest shared version named, "Lineage incomplete" on a failed read or depth limit. Rendered independently of the table.
     - Tests: AI mark, incomplete chain keeps the table rendered.
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 11.4_
@@ -491,52 +491,52 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Tests: list URL, `POST` body and `Idempotency-Key`, polling with fake timers stops on `SUCCEEDED`, one `announce` call, `FAILED` and `INSUFFICIENT_DATA` message and `correlationId`, `FORBIDDEN` shows `evaluation.requestNotAllowed`, evidence link focus.
     - _Requirements: 17.2, 17.3, 17.4, 17.6, 17.7, 17.8, 17.9, 17.10, 17.11, 17.12, 17.13, 17.14, 17.15, 17.16, 17.18_
 
-  - [ ] 15.8 Implement `views/ComparisonDetail.tsx` and `views/ReportPanelSlot.tsx`
+  - [-] 15.8 Implement `views/ComparisonDetail.tsx` and `views/ReportPanelSlot.tsx`
     - Detail: result from router state or `comparisons.get`; header with `comparisonId` and `createdAt` (`formatDateTime`, `America/Tijuana`); `claimSimulatedLabel('comparison')` on mount and release on unmount; notices from `buildNotices` above the table; either `ComparisonTable` and `DemandTotalsTable` or the "Not compared" heading with `buildMismatchLines` and no table, delta or per-run metric value; Source details (IDs only) and `LineagePanel` in both states; `announce(loadedAnnouncement(...))` once on load; `ErrorMessage` for `NOT_FOUND`. Slot: `ReportPanel` beside the displayed comparison with `tableVisible`, the displayed `comparisonId` and a deep-frozen `comparison`.
     - Tests: Label_Bar shows "Simulated" and "Synthetic demand", header fields, "Not compared" renders no table, panel present in both states, comparison still rendered after a panel 403 and a panel render exception.
     - _Requirements: 7.4, 8.3, 8.4, 8.5, 8.6, 11.5, 16.16, 17.1, 17.11, 17.16_
 
-- [ ] 16. Catalog keys, copy check, wiring and accessibility
-  - [ ] 16.1 Write `catalog-keys.ts` and the catalog key test
+- [-] 16. Catalog keys, copy check, wiring and accessibility
+  - [-] 16.1 Write `catalog-keys.ts` and the catalog key test
     - `COMPARISON_MESSAGE_KEYS` and `EVALUATION_MESSAGE_KEYS` typed as `MessageKey[]`, listing every key the feature uses. `catalog-keys.test.ts` asserts each key exists with a non-empty value in both `en-US.json` and `es-MX.json`, equal placeholder sets per key, the `en-US` values of every quoted requirement string, and the fixed `es-MX` values of `roleNotice`, `demandBanner`, the sentence form and `evaluation.requestNotAllowed`. Missing keys and values go into the catalog request to `web-shell-agent`; this task writes no catalog value.
     - _Requirements: 4.4, 11.9, 14.2, 16.16, 16.23, 17.6, 17.15_
 
-  - [ ] 16.2 Write `copy-check.test.ts`
+  - [x] 16.2 Write `copy-check.test.ts`
     - Fails when any `en-US` value in the `comparison` or `evaluation` namespace contains an `en-US` part phrase, or any `es-MX` value an `es-MX` part phrase, case-insensitively, through `model/banned-phrases.ts`; also scans string literals in non-test files under `features/comparison/` with the TypeScript compiler API. Includes a `DEMAND` banner check per locale.
     - _Requirements: 11.8, 16.23_
 
-  - [ ] 16.3 Wire `index.tsx` and `views/ComparisonRoutes.tsx`
+  - [x] 16.3 Wire `index.tsx` and `views/ComparisonRoutes.tsx`
     - `comparisons` renders `ComparisonList` and, when allowed, `RunPicker`; `comparisons/:comparisonId` renders `ComparisonDetail`. Routes assume the G-03 shell mount `/projects/:projectId/comparisons/*`.
     - _Requirements: 9.2, 13.7, 14.3_
 
-  - [ ] 16.4 Write the per-Role render tests
+  - [-] 16.4 Write the per-Role render tests
     - `roles.test.tsx` renders the Comparison_View and the Report_Panel once per Role from `PERMISSION_MATRIX`: fails if run selection, "Compare" or "Compare demand revisions" is present without `comparison.create` or absent with it, and if "Request evaluation" is present without `evaluation.request` or absent with it. Compares the read-only DOM of a 3D Player and a Scenario Runner on the same result (list, table, Source, lineage, notices) for equality, and asserts no edit, delete or re-run control for any Role.
     - _Requirements: 14.1, 14.3, 14.4, 14.8, 17.14, 17.20_
 
-  - [ ] 16.5 Write the feature static checks
+  - [x] 16.5 Write the feature static checks
     - `static.test.ts` under `features/comparison/` fails on: `fetch(` anywhere in the feature; a role read from route params, storage or a response body; a local grant table or `PERMISSION_MATRIX` copy; a declared banned phrase array; arithmetic operators applied to delta, metric, Finding or demand total values outside `model/format.ts`; a sibling feature import.
     - _Requirements: 9.4, 14.6, 16.20, 17.5, 17.17_
 
-  - [ ] 16.6 Write the browser accessibility and keyboard tests
+  - [-] 16.6 Write the browser accessibility and keyboard tests
     - `*.browser.test.tsx` under the feature: axe-core with WCAG 2.2 AA rules including `color-contrast` on run selection, comparable, not-compared and error states; the 3D Player read-only state and the Comparison_List in both locales; a `DEMAND` result in both locales; the six Report_Panel states (report, in-progress, failed, insufficient-data, not-comparable, request-not-allowed) in both locales with `EvaluationRequestView` fixtures. Keyboard-only paths with visible focus for run selection, "Compare", every Source control, the Lineage_Panel, the summary list, "Request evaluation", the selectors and evidence links. Zero violations.
     - Verify: `pnpm --filter @simtj/web test:browser` exits 0.
     - _Requirements: 11.4, 11.6, 14.7, 16.24, 17.18, 17.19_
 
-- [ ] 17. Evidence
-  - [ ] 17.1 Write `services/comparison/EVIDENCE.md` and the latency harness
+- [x] 17. Evidence
+  - [x] 17.1 Write `services/comparison/EVIDENCE.md` and the latency harness
     - `latency.integration.test.ts` runs at least 20 `POST /comparisons` with 1 baseline and `MAX_COMPARISON_RUNS` candidates from `services/comparison/fixtures/` against the local endpoints of task 9.4 and prints p50, p95 and the sample count. `EVIDENCE.md` has a row per measurement (date, environment, hardware, commit SHA, sample count, p50, p95, cold starts) with the 2,000 ms target labeled a hypothesis; the local row is labeled local. The `dev` row is filled by a human after an approved deploy, or the PR states it as a blocker.
     - _Requirements: 12.7; design R-08_
 
-  - [ ] 17.2 Write the `EVIDENCE.md` check
+  - [x] 17.2 Write the `EVIDENCE.md` check
     - `evidence-doc.test.ts` fails when a target row has no measured value and is not labeled "hypothesis", or when a measured row lacks date, environment, commit SHA or sample count.
     - _Requirements: 12.7_
 
-- [ ] 18. G4 fixture tests
-  - [ ] 18.1 Write the service G4 test
+- [x] 18. G4 fixture tests
+  - [x] 18.1 Write the service G4 test
     - `g4.test.ts` through the real `handler` with the in-memory stores seeded from committed run fixtures under `services/comparison/fixtures/` (run items, `manifest.json`, `metrics.json`, scenario versions derived from the Zona Río fixture runs): one comparable pair returns 201 with 5 deltas and `outcome` values; one pair with a different `seed` is stored with `comparable: false`, a `seed` mismatch and `deltas: []`; the same pair with `requireComparable: true` returns 409 and writes nothing. Both responses are committed as `fixtures/responses/*.json` and asserted byte-equal.
     - _Requirements: 3.5, 3.9, 3.10, 5.1, 6.4, 7.2, 8.1_
 
-  - [ ] 18.2 Write the web G4 test
+  - [x] 18.2 Write the web G4 test
     - `g4-flow.test.tsx` with `msw` fakes serving the 18.1 response fixtures: the comparable result shows the Comparison_Table with deltas and Source controls; the incomparable result shows "Not compared" with the "random seed differs" line and no table, delta or metric value; the Label_Bar shows "Simulated" and "Synthetic demand" in both.
     - _Requirements: 8.3, 8.5, 8.6, 9.3_
 
@@ -550,6 +550,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 - `http/pipeline.ts` is edited by tasks 2.2 and 8.2, and `views/ComparisonRoutes.tsx` and `index.tsx` by tasks 12.1 and 16.3; the dependency graph puts each pair in separate waves.
 - Lineage_Panel (Requirement 10) and the Demand_Totals_Table and demand path (Requirement 16) are P1; their tasks are marked (P1) but kept in the plan, because Properties 8, 9, 13, 18, 33 and 34 depend on them.
 - Code that imports pending contracts (CR-01 to CR-13) merges only after the `contracts-agent` PR merges and this branch rebases (R-03). Pure engine code may be written against the open PR's arbitraries in parallel.
+- **Open blockers recorded while executing tasks 12 to 18 (not faked).** (1) The Report_Panel (12.3, 14.1 to 14.8, 15.7, the `ReportPanelSlot` of 15.8, the panel parts of 16.1, 16.4 and 16.6) waits for `contracts-agent` CR-13: `EvaluationRequestView`, `EvaluationRequestAccepted`, `CreateEvaluationRequest`, an `EvaluationReport` with Finding `outcome`, `scenarioVersionIds`, `caveats`, `recommendation` and `comparabilityNotes`, and the `EvaluationRequestView` fixtures (X-02). (2) `scenarios.list` and `runs.listByScenario` (12.2, 15.3) wait for registered page contracts (G-08), so `RunPicker` reads a `RunSource` port and the entry passes `null`. (3) The nested routes are `index` and `:comparisonId`, because the G-03 shell mount is `/projects/:projectId/comparisons/*`. (4) The Gate G4 checkpoint (19) stays open until (1) and (2) land.
 
 ## Task Dependency Graph
 

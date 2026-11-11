@@ -221,12 +221,18 @@ importers:
       '@simtj/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@simtj/geospatial':
+        specifier: workspace:*
+        version: link:../../packages/geospatial
       '@simtj/playback':
         specifier: workspace:*
         version: link:../../packages/playback
       '@simtj/realtime':
         specifier: workspace:*
         version: link:../../services/realtime
+      '@simtj/scenario-engine':
+        specifier: workspace:*
+        version: link:../../packages/scenario-engine
       maplibre-gl:
         specifier: 'catalog:'
         version: 6.17.0

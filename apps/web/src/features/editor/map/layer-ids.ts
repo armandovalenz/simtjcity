@@ -1,0 +1,43 @@
+// Source and layer IDs of the editor overlay. Every ID starts with `ed-` so the overlay never
+// collides with the provider's style layers (Requirement 1.4).
+export const SRC = Object.freeze({
+  edges: 'ed-edges',
+  changes: 'ed-changes',
+  routes: 'ed-routes',
+  junctions: 'ed-junctions',
+  stops: 'ed-stops',
+  preview: 'ed-preview',
+} as const);
+
+export type SourceId = (typeof SRC)[keyof typeof SRC];
+
+export const LAYER = Object.freeze({
+  edgesContext: 'ed-edges-context',
+  edges: 'ed-edges',
+  edgesSelected: 'ed-edges-selected',
+  edgesIssue: 'ed-edges-issue',
+  changesOutline: 'ed-changes-outline',
+  changesArrows: 'ed-changes-arrows',
+  routesLine: 'ed-routes-line',
+  routesLabel: 'ed-routes-label',
+  junctions: 'ed-junctions',
+  junctionsRing: 'ed-junctions-ring',
+  signals: 'ed-signals',
+  stops: 'ed-stops',
+  previewOutline: 'ed-preview-outline',
+  previewLabel: 'ed-preview-label',
+} as const);
+
+export const IMAGE = Object.freeze({
+  arrow: 'ed-arrow',
+  arrowDouble: 'ed-arrow-double',
+  signal: 'ed-signal',
+  busStop: 'ed-bus-stop',
+  diamond: 'ed-diamond',
+  forward: 'ed-forward',
+  back: 'ed-back',
+  hatch: 'ed-hatch',
+} as const);
+
+/** The property that feature IDs are promoted from, so SUMO IDs such as `-123#1` work (1.4). */
+export const PROMOTE_ID = 'fid';

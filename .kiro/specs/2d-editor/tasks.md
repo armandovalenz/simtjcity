@@ -211,175 +211,176 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 - [x] 7. Checkpoint: scenario engine
   - Run `pnpm --filter @simtj/scenario-engine test`, `pnpm --filter @simtj/scenario-engine typecheck` and `pnpm --filter @simtj/scenario-engine lint`. Record the benchmark output. Ensure all pass, and ask the user if questions arise.
 
-- [ ] 8. Editor skeleton, routes, endpoints and log type
-  - [ ] 8.1 Create the feature skeleton, `session/route-params.ts` and the contract prerequisite test
+- [x] 8. Editor skeleton, routes, endpoints and log type
+  - [x] 8.1 Create the feature skeleton, `session/route-params.ts` and the contract prerequisite test
     - Replace the repo-scaffold placeholder in `apps/web/src/features/editor/` with `index.tsx` (default export `EditorEntry(props: FeatureEntryProps)` rendering nothing yet) and a README naming `map-editor-agent`. Create the directories of design "Package layout".
     - `route-params.ts`: parse `?scenarioId`, `versionId`, `areaId`, `view=studyArea` with `ID_PATTERNS` and `VersionIdSchema` into `EditorRoute`; `areaId` without `scenarioId` gives `mode: 'area'`; invalid values give the scenario picker (ED-8).
     - `contract-prerequisites.test.ts` imports every name of design "Consumed contracts" (including the † pending ones) and the `@simtj/geospatial` and shell names, failing with the gap ID of each missing one (G-03, G-04, G-07, G8).
     - _Requirements: 1.1, 25.1_
 
-  - [ ] 8.2 Implement `endpoints.ts`
+  - [x] 8.2 Implement `endpoints.ts`
     - Every row of design "Editor endpoints" through `defineEndpoint`, with request and response contracts. Only `GET` and `POST`; no `PUT`, `PATCH` or `DELETE`, and no update or delete route for zone sets or scenario versions.
     - _Requirements: 11.4, 13.1, 19.15, 20.15_
 
-  - [ ] 8.3 Implement `session/editor-log.ts`
+  - [x] 8.3 Implement `session/editor-log.ts`
     - `EditorLogEntry` as a closed type over `event`, `projectId`, `areaId`, `scenarioId`, `scenarioVersionId`, `correlationId`, `operationCount`, `issueCodes`, `durationMs`, `failureCategory`, `demandBuildId`, `zoneSetRevisionId`, `demandRevisionId`, `odCellCount`, and `editorLog(entry)` returning a shell `LogEntry` with only those keys.
     - _Requirements: 13.4, 17.22, 22.30, 25.18_
 
-  - [ ] 8.4 Write unit tests for route parsing and the log type
+  - [x] 8.4 Write unit tests for route parsing and the log type
     - Each `EditorRoute` form parses; an invalid `versionId` gives the picker; `editorLog` drops an extra key passed through a cast.
     - _Requirements: 1.1, 13.4, 25.1_
 
-- [ ] 9. Session state, permissions, Run_Gate, reducer and Effect_Runner
-  - [ ] 9.1 Implement `session/editor-state.ts`, `events.ts`, `effects.ts` and `attempts.ts`
+- [x] 9. Session state, permissions, Run_Gate, reducer and Effect_Runner
+  - [x] 9.1 Implement `session/editor-state.ts`, `events.ts`, `effects.ts` and `attempts.ts`
     - `EditorState` as in design (every slice, including `preview`, `zones`, `demand`, `studyArea`, `createScenario`), the full `EditorEvent` and `Effect` unions for all slices (API request with `idempotencyKey`, artifact fetch, announce, log, bus write, camera write, poll schedule and stop, navigate, `beforeunload` register and unregister), `ReducerEnv` (`newAttemptKey`, `nextOpId`, `random`, `now`, `ControlAvailability`), `SaveState` and `Attempt` (one key per user action, reused on manual Retry, ED-10).
     - `hasUnsavedChanges(state)` by `serializePatchSet` comparison with the loaded patch set.
     - _Requirements: 5.6, 11.5_
 
-  - [ ] 9.2 Implement `session/control-permissions.ts`
+  - [x] 9.2 Implement `session/control-permissions.ts`
     - `ControlId`, `CONTROL_PERMISSION_MAP` with every row of design's ControlId table, and `deriveControlAvailability(check)`. No grant table; the runtime `check` is the shell's `can` through `useCan`.
     - _Requirements: 15.2, 15.3, 16.1, 17.1, 18.1, 20.1, 21.1, 22.1, 24.1, 25.7_
 
-  - [ ] 9.3 Write property test for control availability
+  - [x] 9.3 Write property test for control availability
     - **Property 21: Control availability equals the Permission_Matrix (exhaustive)**
     - **Validates: Requirements 15.18, 25.7**
 
-  - [ ] 9.4 Implement `session/run-gate.ts`
+  - [x] 9.4 Implement `session/run-gate.ts`
     - `deriveRunGate` with the design rules: hidden with no reason when `run.create` is denied or in Area_Mode; Read_Only_Mode enabled exactly when valid, else `VALIDATION_ERRORS`; editing `UNSAVED_CHANGES` when unsaved or preview open, else `VALIDATION_ERRORS` when invalid, else enabled with `scenarioVersionId`. Returns the shell's `RunGate` shape.
     - _Requirements: 6.5, 6.7, 12.5, 16.2, 16.3, 16.4, 16.5, 25.5_
 
-  - [ ] 9.5 Write property test for the Run_Gate
+  - [x] 9.5 Write property test for the Run_Gate
     - **Property 22: The Run_Gate follows its rule table**
     - **Validates: Requirements 6.5, 6.7, 12.5, 16.2, 16.3, 16.4, 16.5, 25.5**
 
-  - [ ] 9.6 Implement `session/camera-store.ts`
+  - [x] 9.6 Implement `session/camera-store.ts`
     - `cameraStoreKey`, strict Zod `parseCameraEntry` (finite, lon/lat, zoom 0..24, bearing −180..180, pitch 0..85), `serializeCameraEntry`, `CAMERA_WRITE_INTERVAL_MS = 500` and `cameraWriter(now)` with a trailing write.
     - _Requirements: 1.6, 1.7_
 
-  - [ ] 9.7 Write property test for camera persistence
+  - [x] 9.7 Write property test for camera persistence
     - **Property 33: Camera persistence round-trips and is throttled**
     - **Validates: Requirements 1.6, 1.7**
 
-  - [ ] 9.8 Implement `session/poll.ts`
+  - [x] 9.8 Implement `session/poll.ts`
     - `nextPollDelay(lastRequestStartedAt, now)` = `max(0, 2000 − (now − last))` and `pollPlan(events)`; no read after a terminal status or a `NOT_FOUND`.
     - _Requirements: 17.3, 18.17, 22.22_
 
-  - [ ] 9.9 Write property test for poll spacing
+  - [x] 9.9 Write property test for poll spacing
     - **Property 34: Status polls are at least 2 seconds apart**
     - **Validates: Requirements 17.3, 18.17, 22.22**
 
-  - [ ] 9.10 Implement `session/reduce.ts`: load, edit, validation and Read_Only_Mode
+  - [x] 9.10 Implement `session/reduce.ts`: load, edit, validation and Read_Only_Mode
     - Version-mode load sequence of design "Load sequence": scenario head, version, area, the four network artifacts, revision check (1.3), `buildNetworkContext`, Working_Patch_Set from the loaded patch set, zone and demand reads as independent effects. A network artifact failure shows the error with "Retry" and no partial overlay; a parse or context failure shows "The network data is invalid." with the `correlationId`.
     - Edit events through `applyEdit`, then `validatePatchSet`, `deriveRunGate` (bus write only when changed), announce and log effects. Undo and redo through the history. Selection and `highlight`.
     - `readOnly = !availability.save`; in Read_Only_Mode edit, undo, redo and shortcut events change nothing and emit no `beforeunload` registration; a role change keeps the Working_Patch_Set and Edit_History and sets `roleChangedNotice`; the read-only announcement once on open.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.8, 5.1, 5.2, 5.3, 6.1, 6.5, 6.7, 13.3, 15.5, 15.8, 15.10, 15.13, 15.14_
 
-  - [ ] 9.11 Extend `session/reduce.ts`: save, conflict, branch and reload
+  - [x] 9.11 Extend `session/reduce.ts`: save, conflict, branch and reload
     - `saveRequested` emits `versions.create` with `parentVersionId` (loaded `versionId`), `expectedHeadVersionId` (head at load), the loaded `demandRevisionId` and `normalizePatchSet(working)`, under a new attempt key; 201 loads the new version, clears the history and announces; non-conflict errors keep everything; `VERSION_CONFLICT` opens the ConflictDialog state; "Save as branch" re-reads the head and starts a new attempt; "Reload latest version" asks to discard first; manual "Try again" reuses the attempt key.
     - While a save is in flight, edit events return the same state and no effect. `FORBIDDEN`, `NOT_FOUND`, `DEMAND_SWITCH_REQUIRED` and server scenario-engine codes map as in design "Write failures" (the latter logged as `VALIDATION_DRIFT`, codes only).
     - _Requirements: 5.5, 5.6, 5.7, 5.8, 5.9, 11.1, 11.2, 11.3, 15.15, 15.16, 24.13, 24.14_
 
-  - [ ] 9.12 Implement `session/effect-runner.ts` and `session/store.tsx`
+  - [x] 9.12 Implement `session/effect-runner.ts` and `session/store.tsx`
     - The runner performs every `Effect`: Api_Client `send` with `idempotencyKey` (G-07), `fetchArtifact(url, schema)` as the only `fetch` (no credentials, no custom headers, URL never logged or stored, `RoadsFeatureCollectionSchema` for `roads`), `announce`, `editorLog` to the Client_Logger, `editor.runGate` and `map.view` bus writes, Camera_Store writes through `cameraWriter`, poll timers through `nextPollDelay`, and the `loadToken` check that drops late responses.
     - `store.tsx`: `EditorStoreProvider` with `useReducer` over `reduce` and the runner, `useEditorState` and `useDispatch`, `ControlAvailability` from `useCan` so a role change re-renders.
     - _Requirements: 1.6, 6.5, 13.1, 13.2, 13.3, 15.13_
 
-  - [ ] 9.13 Write property test for save request lineage
+  - [x] 9.13 Write property test for save request lineage
     - **Property 24: Save requests carry the loaded lineage and demand**
     - **Validates: Requirements 5.5, 11.2, 24.14**
 
-  - [ ] 9.14 Write property test for the unsaved-changes flag
+  - [x] 9.14 Write property test for the unsaved-changes flag
     - **Property 28: "Unsaved changes" means the patch set differs from the loaded one**
     - **Validates: Requirements 11.5**
 
-  - [ ] 9.15 Write property test for Read_Only_Mode
+  - [x] 9.15 Write property test for Read_Only_Mode
     - **Property 29: Read_Only_Mode records nothing and keeps unsaved work after a role change**
     - **Validates: Requirements 15.8, 15.14**
 
-  - [ ] 9.16 Write reducer example tests for load and save
+  - [x] 9.16 Write reducer example tests for load and save
     - Explicit effect lists for: a full load, a 1.3 revision mismatch, an artifact failure with "Retry", a 13.3 parse failure, a save 201, a 409 then "Save as branch", a 409 then "Reload latest version", a 403 keeping the draft, a manual retry reusing the key, the effect runner dropping a late response.
     - _Requirements: 1.3, 1.8, 5.7, 5.8, 11.1, 11.2, 11.3, 13.3, 15.15_
 
-- [ ] 10. Map overlay
-  - [ ] 10.1 Implement `map/map-port.ts`, `map/layer-ids.ts` and the `FakeMap` test double
+- [x] 10. Map overlay
+  - [x] 10.1 Implement `map/map-port.ts`, `map/layer-ids.ts` and the `FakeMap` test double
     - `MapPort` as in design, the `ed-*` source and layer IDs, and `map/testing/fake-map.ts` implementing `MapPort` in jsdom (records sources, layers with their `beforeId`, feature state and images; `addImage` throws on an existing ID, like MapLibre).
     - _Requirements: 1.4, 13.1_
 
-  - [ ] 10.2 Implement the network sources in `map/sources.ts`
+  - [x] 10.2 Implement the network sources in `map/sources.ts`
     - `edgeSourceData` (`fid` = `edgeId`, `canonical`, `editable` = `inStudyArea`), `junctionSourceData`, `stopSourceData`, `changeSourceData(ctx, eff, patch, proposalOpIds)` (one feature per changed canonical edge, coordinates reversed for `ONE_WAY_REVERSE`, `TWO_WAY` double arrow, `label` `'proposal'` or `'user'`) and `routeSourceData`. WGS84 `[lon, lat]` only; new objects on every call.
     - _Requirements: 1.4, 1.9, 2.6, 2.7, 17.6, 17.7_
 
-  - [ ] 10.3 Write property test for overlay sources
+  - [x] 10.3 Write property test for overlay sources
     - **Property 19: Overlay sources mirror the network and the changes**
     - **Validates: Requirements 1.4, 2.6, 17.6, 17.7**
 
-  - [ ] 10.4 Implement `map/layers.ts`, `map/images.ts` and `map/feature-state.ts`
+  - [x] 10.4 Implement `map/layers.ts`, `map/images.ts` and `map/feature-state.ts`
     - `networkLayers()` returning `LayerPlan[]` for `ed-edges`, `ed-changes`, `ed-routes`, `ed-junctions`, `ed-stops` and `ed-preview` as in the sources table (dashed and solid variants as filtered layers), and `firstSymbolLayerId(style)`. Line and fill layers are placed before the first `symbol` layer; symbol layers on top.
     - `images.ts`: arrow, double arrow, signal, bus stop, diamond, ▶/◀ and the 16 × 16 hatch drawn on `OffscreenCanvas` (fallback canvas), SDF for single-color glyphs, `pixelRatio: 2`, each add guarded by `hasImage`, re-registered on every `style.load`.
     - `featureStateDiff(prev, next)` (pure) for `selected` and `issue`.
     - _Requirements: 2.6, 6.3, 7.4_
 
-  - [ ] 10.5 Implement `map/NetworkOverlay.tsx` and `map/interactions.ts`
+  - [x] 10.5 Implement `map/NetworkOverlay.tsx` and `map/interactions.ts`
     - Add every source with `promoteId: 'fid'` (base sources `setData` once per load, derived sources on every change), add layers through the plan, apply feature-state diffs, remove layers and sources on unmount.
     - Clicks: `lookupFeature(featureIndex, [lng, lat], 15)`; `null` clears the selection and announces "No road segment or intersection here."; a foreign `networkRevisionId` shows the mismatch message; edge matches normalized to the canonical edge. "Show on map" fits the camera to the affected features.
     - _Requirements: 1.4, 6.3, 8.1, 8.2, 8.3_
 
-  - [ ] 10.6 Write overlay unit tests with `FakeMap`
+  - [x] 10.6 Write overlay unit tests with `FakeMap`
     - Every source has `promoteId: 'fid'`; every line and fill layer has the first symbol layer as `beforeId`; a second `style.load` re-registers images without an `addImage` error; an SUMO ID such as `-123#1` gets feature state; unmount removes everything.
     - _Requirements: 1.4, 2.6, 6.3, 8.1, 8.2, 8.3_
 
-- [ ] 11. Panels: feature list, Inspector, direction, signal, transit and issues
-  - [ ] 11.1 Implement `featureListEntries` and `inspectorControls` and `panels/FeatureList.tsx`
+- [x] 11. Panels: feature list, Inspector, direction, signal, transit and issues
+  - [x] 11.1 Implement `featureListEntries` and `inspectorControls` and `panels/FeatureList.tsx`
     - Pure functions in `session/editor-state.ts`: in-study-area canonical edges and junctions labeled with the street name or ID, case-insensitive filter; direction controls only for canonical, in-study-area edges with `direction.*` available, signal controls for signalized junctions, none in Area_Mode.
     - `FeatureList.tsx`: labeled search input and `listbox`; arrow keys move, Enter selects, centers and highlights; Escape anywhere in the editor clears the selection and focuses the list.
     - _Requirements: 8.4, 8.5, 8.7, 19.13, 25.5_
 
-  - [ ] 11.2 Write property test for the feature list and Inspector controls
+  - [x] 11.2 Write property test for the feature list and Inspector controls
     - **Property 20: Only in-study-area canonical features are listed and editable**
     - **Validates: Requirements 8.4, 19.13**
 
-  - [ ] 11.3 Implement `panels/DirectionControls.tsx`
+  - [x] 11.3 Implement `panels/DirectionControls.tsx`
     - Radio group "One-way (forward)", "One-way (reverse)", "Two-way" and "Reverse direction", disabled with "Two-way road segments cannot be reversed." while the effective state is two-way.
     - _Requirements: 2.1, 2.2, 2.3_
 
-  - [ ] 11.4 Implement `panels/SignalControls.tsx`
+  - [x] 11.4 Implement `panels/SignalControls.tsx`
     - Phase table with base and effective durations, one integer input per phase labeled "Phase {phaseId} duration (seconds)", the total cycle length, and the inline "Phase duration must be a whole number from 1 to 300 seconds." with no event dispatched on invalid input.
     - _Requirements: 3.1, 3.3_
 
-  - [ ] 11.5 Implement `panels/TransitRouteEditor.tsx`
+  - [x] 11.5 Implement `panels/TransitRouteEditor.tsx`
     - Base routes from `ctx.baseTransitRoutes` (`roads.transitRoutes`) and patch-set routes; "New bus route" with `newRouteId` and the local `routeDraft` until 2 stops; ordered stops with "Move up", "Move down", "Remove"; stops only from `transitStopIds` through map selection or a stop list, with "This stop is already on the route."; "Headway (minutes)" accepting integers 1 to 120; "Remove route". No stop creation control.
     - _Requirements: 4.1, 4.2, 4.3, 4.5, 4.6, 4.7, 4.10_
 
-  - [ ] 11.6 Implement `panels/Inspector.tsx`
+  - [x] 11.6 Implement `panels/Inspector.tsx`
     - Type "Road segment" or "Intersection", street name, ID and Effective_Network state; renders DirectionControls, SignalControls or TransitRouteEditor from `inspectorControls`; the 3.6 note for unsignalized intersections; the 19.14 note for features outside the study area box; details only in Read_Only_Mode.
     - _Requirements: 3.6, 8.6, 15.6, 19.14_
 
-  - [ ] 11.7 Implement `panels/IssueList.tsx` and `panels/issue-text.ts`
+  - [x] 11.7 Implement `panels/IssueList.tsx` and `panels/issue-text.ts`
     - One row per issue with the severity word and icon shape, `editor.issue.<CODE>` text with `{roadSegment}`, `{intersection}`, `{route}`, `{stop}` resolved from `roads.geojson` names (IDs as fallback), and "Show on map". The engine `message` is never rendered (ED-14). The `TRIPS_MAY_REROUTE` text of 12.2.
     - _Requirements: 6.1, 6.2, 6.3, 7.4, 12.2_
 
-  - [ ] 11.8 Implement `panels/ReadOnlyBanner.tsx`, `panels/RunGateNotice.tsx` and the disclosure labels
+  - [x] 11.8 Implement `panels/ReadOnlyBanner.tsx`, `panels/RunGateNotice.tsx` and the disclosure labels
     - ReadOnlyBanner above the Inspector and the role-changed notice; RunGateNotice with the 6.6 reason text beside the slot it is told about; "Synthetic demand" with the `demandRevisionId` and "Planned changes, not simulated" with no traffic values.
     - _Requirements: 6.6, 12.3, 12.4, 15.9, 15.14_
 
-  - [ ] 11.9 Write per-role component tests for the editing panels
+  - [x] 11.9 Write per-role component tests for the editing panels
     - With `FakeMap` and MSW over the Zona Río fixture, one test per Role (`simtj-admin`, `simtj-scenario-admin`, `simtj-scenario-runner`, `simtj-3d-player`) asserting presence or absence of every editing control and the published Run_Gate `visible` and reason; focus order feature list, Inspector, issue list, save controls in both modes; every input has a visible label with its unit; Escape returns focus to the list.
     - _Requirements: 7.1, 7.2, 8.5, 8.7, 15.6, 15.7, 15.11, 15.17, 16.6_
 
 - [ ] 12. Save controls, conflict and the unsaved-changes guard
-  - [ ] 12.1 Implement `panels/Toolbar.tsx` and the undo shortcuts
+  - [x] 12.1 Implement `panels/Toolbar.tsx` and the undo shortcuts
     - "Undo", "Redo", "Unsaved changes" text, "Save as new version" disabled with "Fix N errors before saving." while invalid and with every editing control while a save is in flight. Ctrl+Z, Ctrl+Shift+Z (Cmd on macOS) on the editor root, ignored inside `input`, `textarea` and `contenteditable` (ED-11).
     - _Requirements: 5.2, 5.3, 5.9, 6.4, 11.5_
 
-  - [ ] 12.2 Implement `panels/ConflictDialog.tsx`
+  - [x] 12.2 Implement `panels/ConflictDialog.tsx`
     - Shell ConfirmDialog with "Reload latest version", "Save as branch" and "Keep editing"; "Reload latest version" asks "Discard your unsaved changes?" first.
     - _Requirements: 11.1, 11.2, 11.3_
 
   - [ ] 12.3 Implement `session/unsaved-guard.tsx`
+    - **Partial (blocked by G-08):** `beforeunload` registration done and tested; the `useBlocker` prompt is implemented but renders only under a data router, which the shell does not mount yet.
     - `useBlocker` with the ConfirmDialog "Leave without saving? Your changes will be lost." and "Stay" focused, and a `beforeunload` listener registered only while unsaved changes or `zoneDraftDirty` exist and the session is not read-only (G-08). In Area_Mode only the Zone_Draft counts.
     - _Requirements: 11.6, 11.7, 15.8, 20.17_
 
-  - [ ] 12.4 Write component tests for save, conflict and the guard
+  - [x] 12.4 Write component tests for save, conflict and the guard
     - MSW flows: save 201 loads the new version and announces; 409 shows the dialog and "Save as branch" sends a new key; 403 keeps the draft; a retryable 503 "Try again" re-sends the same `Idempotency-Key`; `DEMAND_SWITCH_REQUIRED` shows its message; Ctrl+Z inside a number input does not undo; route change asks to leave; `beforeunload` is registered and removed with the flag.
     - _Requirements: 5.6, 5.7, 5.8, 11.1, 11.2, 11.6, 11.7, 15.15, 24.13_
 

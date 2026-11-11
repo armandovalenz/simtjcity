@@ -15,8 +15,10 @@
   },
   "dependencies": {
     "@simtj/contracts": "workspace:*",
+    "@simtj/geospatial": "workspace:*",
     "@simtj/playback": "workspace:*",
     "@simtj/realtime": "workspace:*",
+    "@simtj/scenario-engine": "workspace:*",
     "maplibre-gl": "catalog:",
     "mqtt": "catalog:",
     "react": "catalog:",

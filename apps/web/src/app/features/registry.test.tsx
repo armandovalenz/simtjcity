@@ -4,8 +4,8 @@ import { screen } from '@testing-library/react';
 import { Suspense } from 'react';
 import { describe, expect, it } from 'vitest';
 import { createRouter, renderScreen } from '../testing';
-import { FeatureRoute } from './FeatureRoute';
-import { createFeatureRegistry } from './registry';
+import { FeatureBoundary } from './FeatureBoundary';
+import { createFeatureRegistry, FEATURES as realFeatures } from './registry';
 
 const NOT_AVAILABLE = 'This view is not available in this build.';
 const responder = createRouter({});
@@ -57,12 +57,20 @@ describe('createFeatureRegistry', () => {
     await expect(loadRealtimeController()).resolves.toBe(factory);
   });
 
-  it('the real registry (no feature entries in this tree) routes to the not-available state', async () => {
-    renderScreen(<FeatureRoute feature="editor" />, {
+  it('a registry built from a loader map without entries routes through the boundary to the not-available state', async () => {
+    const { FEATURES } = createFeatureRegistry({});
+    renderScreen(<FeatureBoundary feature="editor" entry={FEATURES.editor} projectId="prj-p1" />, {
       responder,
-      path: '/projects/prj-p1/editor',
-      routePath: '/projects/:projectId/editor',
     });
-    expect(await screen.findByText(NOT_AVAILABLE)).toBeDefined();
+    const text = await screen.findByText(NOT_AVAILABLE);
+    expect(text.closest('[role="status"]')).not.toBeNull();
+  });
+  it('the real registry exposes every feature name without throwing at import', () => {
+    expect(Object.keys(realFeatures).sort()).toEqual([
+      'comparison',
+      'editor',
+      'playback',
+      'realtime',
+    ]);
   });
 });

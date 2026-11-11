@@ -1,7 +1,19 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { MAX_COMPARISON_RUNS, MAX_METRIC_VALUE, D02_METRICS } from '@simtj/contracts';
-import { comparisonInputArbitrary, metricValueArbitrary } from './arbitraries.js';
+import {
+  MAX_COMPARISON_RUNS,
+  MAX_METRIC_VALUE,
+  MAX_RUN_DURATION_SECONDS,
+  MAX_SEED,
+  MIN_RUN_DURATION_SECONDS,
+  D02_METRICS,
+} from '@simtj/contracts';
+import {
+  comparisonInputArbitrary,
+  differentDuration,
+  differentSeed,
+  metricValueArbitrary,
+} from './arbitraries.js';
 
 describe('Run_Snapshot arbitraries', () => {
   it('build contract-valid snapshots with distinct run ids and bounded candidates', () => {
@@ -49,6 +61,33 @@ describe('Run_Snapshot arbitraries', () => {
           ).toBe(fl.interventionsChecksum);
         });
       }),
+    );
+  });
+});
+
+describe('different-field helpers stay inside the contract bounds', () => {
+  // Counterexample: baseline seed MAX_SEED with a drawn seed equal to it used to yield
+  // MAX_SEED + 1, which the Run contract rejects at /seed.
+  it('differentSeed never leaves [0, MAX_SEED] at the upper bound', () => {
+    expect(differentSeed(MAX_SEED, MAX_SEED)).toBe(MAX_SEED - 1);
+    expect(differentSeed(0, 0)).toBe(1);
+  });
+  it('differentDuration never leaves the duration bounds', () => {
+    expect(differentDuration(MIN_RUN_DURATION_SECONDS, MIN_RUN_DURATION_SECONDS)).toBe(61);
+    expect(differentDuration(MAX_RUN_DURATION_SECONDS, MAX_RUN_DURATION_SECONDS)).toBe(7_199);
+  });
+  it('property: result differs from base and is in range', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom(0, 1, MAX_SEED - 1, MAX_SEED),
+        fc.integer({ min: 0, max: MAX_SEED }),
+        (base, drawn) => {
+          const r = differentSeed(base, drawn);
+          expect(r).not.toBe(base);
+          expect(r).toBeGreaterThanOrEqual(0);
+          expect(r).toBeLessThanOrEqual(MAX_SEED);
+        },
+      ),
     );
   });
 });

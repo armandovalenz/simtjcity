@@ -18,6 +18,8 @@ import {
   D02_METRICS,
   MAX_COMPARISON_RUNS,
   MAX_METRIC_VALUE,
+  MAX_SEED,
+  MIN_RUN_DURATION_SECONDS,
   demandManifestKey,
   parseContract,
   runMetricsKey,
@@ -232,6 +234,12 @@ function fieldsOf(s: RunSnapshot): RunFields {
   };
 }
 
+/** A seed in [0, MAX_SEED] that differs from `base`; `drawn` is used when it already differs. */
+export const differentSeed = (base: number, drawn: number): number =>
+  drawn !== base ? drawn : base === MAX_SEED ? base - 1 : base + 1;
+/** A duration in [MIN, MAX] that differs from `base`; `drawn` is used when it already differs. */
+export const differentDuration = (base: number, drawn: number): number =>
+  drawn !== base ? drawn : base === MIN_RUN_DURATION_SECONDS ? base + 1 : base - 1;
 /** A string guaranteed to differ from `base`, still matching ID and version patterns. */
 const bump = (base: string, fresh: string, alt: string): string => (fresh !== base ? fresh : alt);
 
@@ -345,17 +353,9 @@ export function comparisonInputArbitrary(
                 'demand-00000000000000000000000000',
               )
             : b.demandRevisionId,
-          seed: fl.seed
-            ? rRun['seed'] !== b.seed
-              ? (rRun['seed'] as number)
-              : b.seed + 1
-            : b.seed,
+          seed: fl.seed ? differentSeed(b.seed, rRun['seed'] as number) : b.seed,
           durationSeconds: fl.durationSeconds
-            ? rRun['durationSeconds'] !== b.durationSeconds
-              ? (rRun['durationSeconds'] as number)
-              : b.durationSeconds === 60
-                ? 61
-                : b.durationSeconds - 1
+            ? differentDuration(b.durationSeconds, rRun['durationSeconds'] as number)
             : b.durationSeconds,
           sumoVersion: fl.sumoVersion
             ? bump(b.sumoVersion, rMan['sumoVersion'] as string, '0.0.1')

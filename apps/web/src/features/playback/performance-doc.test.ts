@@ -1,0 +1,97 @@
+// PERFORMANCE.md check (task 22.5, requirements 6.3, 6.4, 14.19): the required sections exist and no
+// hypothesis is marked "met" or "not met" without a recorded number, or on a software renderer.
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const document = readFileSync(join(here, 'PERFORMANCE.md'), 'utf8');
+
+const REQUIRED_HEADINGS = [
+  '## Benchmark_Machine',
+  '## Commands',
+  '## Results: synthetic fixture',
+  '## Results: committed real SUMO baseline',
+  '## Hypotheses',
+];
+const MACHINE_FIELDS = ['CPU', 'GPU', 'RAM', 'OS', 'Browser', 'WebGL renderer', 'Viewport'];
+
+function section(markdown: string, heading: string): string {
+  const start = markdown.indexOf(heading);
+  if (start < 0) return '';
+  const rest = markdown.slice(start + heading.length);
+  const next = rest.search(/\n## /);
+  return next < 0 ? rest : rest.slice(0, next);
+}
+
+/** Rows of the hypotheses table whose status is a verdict. */
+function verdictRows(markdown: string): Array<{ status: string; evidence: string }> {
+  return section(markdown, '## Hypotheses')
+    .split('\n')
+    .filter((line) => line.startsWith('|') && !line.startsWith('|---'))
+    .map((line) => line.split('|').map((cell) => cell.trim()))
+    .filter((cells) => cells[2] === 'met' || cells[2] === 'not met')
+    .map((cells) => ({ status: cells[2] as string, evidence: cells[3] ?? '' }));
+}
+
+const hasNumber = (text: string): boolean => /\d/.test(text);
+
+describe('Feature: 3d-playback, PERFORMANCE.md', () => {
+  it.each(REQUIRED_HEADINGS)('has the section %s (6.3)', (heading) => {
+    expect(document).toContain(heading);
+  });
+
+  it('defines the Benchmark_Machine fields, the commit and the date (6.3)', () => {
+    const machine = section(document, '## Benchmark_Machine');
+    for (const field of MACHINE_FIELDS) expect(machine, field).toContain(field);
+    expect(machine).toMatch(/Commit: `[0-9a-f]{7,40}`/);
+    expect(machine).toMatch(/Date: \d{4}-\d{2}-\d{2}/);
+    expect(machine).toContain('1,920 × 1,080 at device pixel ratio 1');
+  });
+
+  it('lists every hypothesis of the spec with a status (6.4)', () => {
+    const table = section(document, '## Hypotheses');
+    for (const name of [
+      'fps p50 ≥ 30 at 300 vehicles',
+      'fps p5 ≥ 20 at 300 vehicles',
+      'First chunk ≤ 3 s',
+      'Chunk decode ≤ 200 ms (A-07)',
+      'PREFETCH_WINDOW_SECONDS',
+      'CHUNK_CACHE_CAPACITY',
+      'ENTRY_PITCH_DEGREES',
+      'FPS_FALLBACK_THRESHOLD',
+    ]) {
+      expect(table, name).toContain(name);
+    }
+  });
+
+  it('marks no hypothesis met or not met without a number (6.4)', () => {
+    for (const row of verdictRows(document)) expect(hasNumber(row.evidence)).toBe(true);
+  });
+
+  it('marks no verdict while the recorded renderer is software (6.4)', () => {
+    const software = /SwiftShader|llvmpipe|\*\*software\*\*/i.test(
+      section(document, '## Benchmark_Machine'),
+    );
+    if (software) expect(verdictRows(document)).toEqual([]);
+  });
+
+  it('labels the synthetic fixture synthetic and the numbers as non-GPU (truthfulness)', () => {
+    expect(section(document, '## Results: synthetic fixture')).toContain('SYNTHETIC');
+    expect(document).toContain('not GPU numbers');
+  });
+
+  it('detects a verdict row without a number (invalid input)', () => {
+    const sample = [
+      '## Hypotheses',
+      '',
+      '| Hypothesis | Status | Evidence |',
+      '|---|---|---|',
+      '| fps p50 ≥ 30 | met | looked fine |',
+    ].join('\n');
+    const rows = verdictRows(sample);
+    expect(rows).toHaveLength(1);
+    expect(hasNumber(rows[0]?.evidence ?? '')).toBe(false);
+  });
+});

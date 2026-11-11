@@ -23,6 +23,11 @@ export interface LoopOptions {
 }
 
 const DECISION_INTERVAL_MS = 1000;
+/**
+ * History kept beyond the FPS window. The detail model restores vehicles only when the oldest frame
+ * it sees is at least a full window old; trimming to exactly the window would never satisfy that.
+ */
+const HISTORY_MARGIN_MS = 1000;
 
 export function startPlaybackLoop(o: LoopOptions): () => void {
   let handle: number | null = null;
@@ -37,7 +42,7 @@ export function startPlaybackLoop(o: LoopOptions): () => void {
     o.clock.advance(frameDeltaTicks(prev, now) / TICKS_PER_SECOND);
     prev = now;
     frames.push(now);
-    const cutoff = now - FPS_WINDOW_SECONDS * 1000;
+    const cutoff = now - FPS_WINDOW_SECONDS * 1000 - HISTORY_MARGIN_MS;
     if ((frames[0] as number) < cutoff) frames = frames.filter((t) => t >= cutoff);
     o.map.triggerRepaint();
     lastDecisionAt ??= now;

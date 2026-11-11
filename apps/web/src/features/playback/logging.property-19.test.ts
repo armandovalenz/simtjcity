@@ -16,6 +16,7 @@ const ALLOWED = new Set([
   'correlationId',
   'chunkIndex',
   'durationMs',
+  'decodeMs',
   'count',
   'httpStatus',
 ]);
@@ -52,6 +53,7 @@ const arbFields = fc.dictionary(
       'correlationId',
       'chunkIndex',
       'durationMs',
+      'decodeMs',
       'count',
       'httpStatus',
     ),

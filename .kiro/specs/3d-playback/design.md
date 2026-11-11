@@ -488,18 +488,18 @@ export function formatSimTime(seconds: number): string;                  // HH:M
 - `selectShownVehicles` picks the `n` vehicle IDs with the smallest FNV-1a hash. The shown subset is stable from frame to frame, so a reduced scene does not flicker.
 - `buildSceneSummary` lists `perGroup` in `VehicleGroups.order`, with Other last and only when non-zero. Labels resolve through `playback.vehicleType.<key>` (10.10). `shownCount` is the sum of `perGroup` (10.9). `totalCount` differs from it only while the reduced count is active (6.6).
 
-### Congestion ramp (`congestion-ramp.ts`, Requirement 5, P1 and blocked on A-01)
+### Congestion ramp (`congestion-ramp.ts`, Requirement 5, P1; A-01 resolved by A-18)
 
 ```ts
 export interface ColorStop { value: number; color: `#${string}` }    // values strictly increasing, ≥ 2 stops
 export interface ColorRamp { metric: string; stops: readonly ColorStop[]; noDataColor: '#9E9E9E' }
-export const DEFAULT_CONGESTION_RAMP: ColorRamp;   // occupancyPercent: 0 #FDE725, 10 #5EC962, 25 #21918C, 50 #3B528B, 75 #440154
+export const DEFAULT_CONGESTION_RAMP: ColorRamp;   // occupancyPercent: 0 #FDE725, 0.5 #5EC962, 2 #21918C, 10 #3B528B, 30 #440154 (A-18)
 export function rampPosition(r: ColorRamp, value: number): number;   // clamp to [0, n−1], linear inside each segment
 export function colorForValue(r: ColorRamp, value: number | undefined): `#${string}`;
 ```
 
 - `colorForValue` returns `noDataColor` for `undefined` or a non-finite value (5.4). Otherwise it interpolates each sRGB channel between the two stops around `rampPosition`. A breakpoint value returns its stop color exactly (5.7).
-- The ramp is the viridis sequential scale, which is readable under the common color-vision deficiencies. Dark means more congested, which reads well on a light basemap. The breakpoints are hypotheses until the `EdgeMetrics` contract exists.
+- The ramp is the viridis sequential scale, which is readable under the common color-vision deficiencies. Dark means more congested, which reads well on a light basemap. The breakpoints are hypotheses (A-18): the metrics are whole-run averages and the measured baseline tops out at 37.54 %, so the first 0 to 75 % ramp could not tell 0.04 % from 6.8 %. The loader (`session/edge-metrics.ts`) checks the SHA-256 against `artifactChecksums`, parses with the `EdgeMetrics` contract and requires the run's `networkRevisionId`; any failure keeps the toggle disabled and logs `PLAYBACK_CHECKSUM_MISMATCH` or `PLAYBACK_EDGE_METRICS_UNAVAILABLE`.
 - The Congestion_Layer computes one color per edge with `colorForValue` and writes it into a `color` property of the roads GeoJSON. The paint uses `['get', 'color']`, so the tested function is the function that draws, and no other input reaches the color (5.6).
 
 ### Playback_Module components
@@ -764,7 +764,7 @@ This spec declares no wire shape. It reads these contracts.
 | `RoadsFeatureCollection` (geospatial-persistence) | edge `id`, geometry, `name?`; junction `id`, geometry | Highlight, edge names, 1.7 membership, congestion geometry. |
 | `Scenario` (data-contracts) | `areaId` | Builds the roads artifact path. |
 | Constants (data-contracts) | `RENDERED_VEHICLE_TYPES`, `VTYPE_DEFAULTS` (1.0.0), `TRANSIT_BUS_LENGTH_METERS` (12.0), `DEFAULT_TRAJECTORY_SAMPLE_SECONDS` (1), `MAX_FRAMES_PER_TRAJECTORY_CHUNK` (200,000), `MAX_VEHICLES_PER_TRAJECTORY_CHUNK` (20,000), `MAX_TELEMETRY_VEHICLES` (200), `MAX_SAMPLE_INTERVAL_SECONDS` (60), `MAX_TRAJECTORY_KEYS` (9,999) | Mesh lengths, generator bounds, capacities. |
-| `EdgeMetrics` (requested, A-01) | `edgeId`, `meanSpeedMps`, `meanWaitingTimeSeconds`, `occupancyPercent` | Congestion_Layer, P1 and blocked. |
+| `EdgeMetrics` (A-01, resolved by A-18) | `edgeId`, `meanSpeedMps`, `meanWaitingTimeSeconds`, `occupancyPercent` | Congestion_Layer, P1. |
 
 ### In-memory models (Playback_Module)
 
@@ -1039,7 +1039,7 @@ pnpm --filter @simtj/web bench:playback   # benchmark (X-05), never in watch mod
 | ID | Owner | Request | Why |
 |---|---|---|---|
 | X-01 | `contracts-agent`, then `simulation-agent` | Add `ResultManifest.trajectoryChunks: [{ chunkIndex, startSimTimeSeconds, endSimTimeSeconds }]`, written by `build_result_manifest` from `chunk_frames`. | 8.2 needs time ranges to fetch only the window. Without them seeks need probe fetches (PB-4). |
-| X-02 | `contracts-agent`, `simulation-agent` | `EdgeMetrics` contract and SUMO `edgeData` output, presigned in `RunResultsView` (A-01, unchanged). | Requirement 5 stays blocked until then. |
+| X-02 | `contracts-agent`, `simulation-agent` | `EdgeMetrics` contract and SUMO `edgeData` output, presigned in `RunResultsView` (A-01, unchanged). | Resolved 2026-11-11 (A-18): the contract and the presigned `edge-metrics.json` exist. |
 | X-03 | `contracts-agent` (record only) | Requirements A-02 assumed `longitude`/`latitude` on telemetry vehicles. The contract has `position: [lon, lat]`. Playback uses the contract. | Wording fix in requirements A-02. Still open: commit d40750b did not change A-02. |
 | X-04 | `infra-agent` | Add an `eslint.config.js` block for `packages/playback/**`: `no-restricted-imports` for `maplibre-gl`, `three`, `react`, `react-dom`, and `no-restricted-globals` for `window`, `document`, `navigator`, `performance`, `requestAnimationFrame`, `fetch`, `setTimeout`, `setInterval`, `Date`. | 12.1 requires a lint failure. Root ESLint config is a root manifest. |
 | X-05 | `web-shell-agent` | The `playback` catalog keys in `en-US.json` / `es-MX.json`; a `bench:playback` script in `apps/web/package.json`; the playback Playwright config entry. | Shared files, serialized PRs (WS-5). |

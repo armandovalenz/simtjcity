@@ -1,5 +1,5 @@
-// Congestion color ramp (Requirement 5, P1; production data blocked on A-01
-// EdgeMetrics). The function that colors an edge is the function that draws it:
+// Congestion color ramp (Requirement 5, P1; per-edge data is the EdgeMetrics document of the
+// result manifest, X-02). The function that colors an edge is the function that draws it:
 // the Congestion_Layer writes `colorForValue` into the roads GeoJSON (5.6).
 
 export interface ColorStop {
@@ -14,15 +14,20 @@ export interface ColorRamp {
   noDataColor: '#9E9E9E';
 }
 
-/** Viridis sequential scale on `occupancyPercent`. Breakpoints are hypotheses until EdgeMetrics exists. */
+/**
+ * Viridis sequential scale on `occupancyPercent`, a WHOLE-RUN average per edge, not a peak.
+ * Breakpoints are hypotheses (A-12), set after measuring the real baseline: of 645 edges the
+ * median is 0.04 %, the 95th percentile 0.86 %, the 99th 6.77 % and the maximum 37.54 %. The first
+ * hypothesis (0, 10, 25, 50, 75) painted 99 % of those edges within one segment of yellow.
+ */
 export const DEFAULT_CONGESTION_RAMP: ColorRamp = Object.freeze({
   metric: 'occupancyPercent',
   stops: Object.freeze([
     { value: 0, color: '#FDE725' },
-    { value: 10, color: '#5EC962' },
-    { value: 25, color: '#21918C' },
-    { value: 50, color: '#3B528B' },
-    { value: 75, color: '#440154' },
+    { value: 0.5, color: '#5EC962' },
+    { value: 2, color: '#21918C' },
+    { value: 10, color: '#3B528B' },
+    { value: 30, color: '#440154' },
   ] as const),
   noDataColor: '#9E9E9E',
 });

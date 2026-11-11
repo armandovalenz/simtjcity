@@ -1,0 +1,104 @@
+# Playback performance record
+
+Every number below was **measured** by `pnpm --filter @simtj/web bench:playback` and is copied from its
+output. Every performance target stays a **hypothesis** until it is measured on a GPU machine. All
+numbers recorded so far come from a **software WebGL renderer (SwiftShader)**, so they are **not GPU numbers** and say nothing about how the
+replay runs on a user's machine.
+
+## Benchmark_Machine
+
+The machine that produced the numbers in this file. It is a development laptop, not the intended
+Benchmark_Machine: nobody has yet run the benchmark with a real GPU.
+
+| Item                      | Value                                                                                              |
+| ------------------------- | -------------------------------------------------------------------------------------------------- |
+| CPU                       | Apple M5, 10 cores                                                                                 |
+| GPU                       | present, **not used**: Chromium headless rendered with SwiftShader                                 |
+| RAM                       | 16 GiB                                                                                             |
+| OS                        | macOS, Darwin 25.6.0, arm64                                                                        |
+| Browser                   | Chromium 156.0.8078.4 (Playwright 1.64.1, headless)                                                |
+| WebGL renderer (unmasked) | `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)` |
+| Rendering                 | **software**                                                                                       |
+| Viewport                  | 1,920 × 1,080 at device pixel ratio 1                                                              |
+| Base map                  | blank background style (no basemap tiles), so basemap cost is not in these numbers                 |
+| Terrain                   | local SYNTHETIC raster-dem (Terrain-RGB slope), not Tijuana elevation                              |
+
+- Commit: `e3e398d` plus uncommitted changes of the `feat/3d-playback-3` working tree (nothing is committed yet).
+- Date: 2026-11-11 (the machine clock of the runs, UTC).
+- Each row plays 60 s of wall time at speed 1 after the first chunk loaded. fps comes from an
+  independent `requestAnimationFrame` loop recorded during those 60 s. JS heap is
+  `performance.memory.usedJSHeapSize` (main thread only, GPU memory is not included), peak of the readings
+  taken every 5 s. "Vehicles shown" is the Scene_Summary reading (smallest to largest); it is below the
+  target whenever the 6.5 frame-rate fallback reduced the fleet.
+
+## Commands
+
+```bash
+pnpm --filter @simtj/web bench:playback                         # synthetic fixture, 100 and 300 vehicles
+SIMTJ_BENCH_SOURCE=real pnpm --filter @simtj/web bench:playback # committed real SUMO baseline
+SIMTJ_BENCH_GPU=1 pnpm --filter @simtj/web bench:playback       # on the Benchmark_Machine, real GPU
+```
+
+The script builds the test build, starts `vite preview` and answers every request with `page.route`.
+It asserts nothing about fps. The report prints the WebGL renderer and refuses to mark a hypothesis
+"met" or "not met" while that renderer is a software one.
+
+## Results: synthetic fixture (100 and 300 concurrent vehicles)
+
+Fixture source: **SYNTHETIC** generator (`bench/synthetic-fixture.ts`, seed 20261031): 100 or 300
+vehicles driving along the Zona Río roads fixture polylines, 120 s at 1 s samples, two chunks. It is
+not SUMO output and not observed traffic. Software WebGL.
+
+| Vehicles (target / shown) | Terrain | fps p50 | fps p5 | JS heap peak | First chunk | Decode max |
+| ------------------------- | ------- | ------- | ------ | ------------ | ----------- | ---------- |
+| 100 / 100-100             | off     | 59.9    | 59.9   | 26.9 MiB     | 142 ms      | 11.7 ms    |
+| 100 / 25-100              | on      | 20.0    | 15.0   | 42.5 MiB     | 133 ms      | 8.3 ms     |
+| 300 / 25-300              | off     | 59.9    | 30.0   | 59.8 MiB     | 135 ms      | 20.9 ms    |
+| 300 / 25-39               | on      | 15.0    | 1.1    | 42.9 MiB     | 1620 ms     | 27.8 ms    |
+
+## Results: committed real SUMO baseline
+
+Fixture source: `services/simulation/fixtures/outputs/baseline-real` (real SUMO 1.28.0 output over
+the Zona Río fixture, synthetic demand, SIMULATED). It never has more than 60 concurrent vehicles,
+so it cannot give the 100 or 300 vehicle rows. The run plays its busiest minute (from 2,550 s, 56 to
+59 vehicles). Software WebGL.
+
+| Vehicles (target / shown) | Terrain | fps p50 | fps p5 | JS heap peak | First chunk | Decode max |
+| ------------------------- | ------- | ------- | ------ | ------------ | ----------- | ---------- |
+| n/a / 25-59               | off     | 59.9    | 20.0   | 40.2 MiB     | 1765 ms     | 106.9 ms   |
+| n/a / 25-58               | on      | 20.0    | 8.6    | 52.4 MiB     | 185 ms      | 78.0 ms    |
+
+## Hypotheses
+
+A status is "met" or "not met" only with a recorded number from a GPU renderer. None exists, so every
+hypothesis is **not measured**. The software numbers are listed as evidence of what was observed, not as
+a verdict.
+
+| Hypothesis                            | Status       | Observed (software WebGL only)                                                                         |
+| ------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------ |
+| fps p50 ≥ 30 at 300 vehicles          | not measured | 59.9 (terrain off), 15.0 (terrain on)                                                                  |
+| fps p5 ≥ 20 at 300 vehicles           | not measured | 30.0 (terrain off), 1.1 (terrain on)                                                                   |
+| First chunk ≤ 3 s                     | not measured | 133 to 1,765 ms across the six rows, from a local route stub, not a network                            |
+| Chunk decode ≤ 200 ms (A-07)          | not measured | 8.3 to 106.9 ms across the six rows                                                                    |
+| `PREFETCH_WINDOW_SECONDS` = 60 (A-06) | not measured | not measured                                                                                           |
+| `CHUNK_CACHE_CAPACITY` = 4 (A-06)     | not measured | not measured                                                                                           |
+| `ENTRY_PITCH_DEGREES` = 60 (A-06)     | not measured | not measured                                                                                           |
+| `FPS_FALLBACK_THRESHOLD` = 20 (A-06)  | not measured | the fallback engaged and restored vehicles in these runs (shown below target), no verdict on the value |
+
+## What the numbers do and do not show
+
+- Software rasterization of a 1,920 × 1,080 frame dominates; terrain on cost the most. The rows say
+  nothing about a GPU.
+- With terrain on, the runs recorded the 6.5 fallback shrinking the fleet, so the "300" terrain-on row
+  was not 300 visible vehicles for the whole minute. Compare the shown column.
+- Variation between rows of the same target is large and unexplained (one 300-vehicle run: 25-300
+  vehicles shown, another 25-39). One run per row was taken; no repeat statistics exist.
+- A human still needs to run the benchmark on a machine with a real GPU and replace the "not measured"
+  statuses with "met" or "not met" from that output.
+
+## Defects found by the benchmark
+
+- The frame-rate fallback never restored vehicles: the Playback_Loop trimmed its frame history to
+  exactly the 5 s window, so the detail model never saw a full window. Fixed by keeping one extra second
+  of history (`controls/playback-loop.ts`), covered by a test in `controls/controls.test.tsx`. The
+  results above are from after the fix.

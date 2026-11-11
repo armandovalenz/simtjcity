@@ -227,97 +227,97 @@ No task deploys anything, starts a watch process or a dev server. Every command 
   - Run `pnpm --filter @simtj/comparison test`, `typecheck` and `lint`, and confirm the purity lint fixtures fail as asserted. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 8. App orchestration
-  - [ ] 8.1 Implement `app/pointer.ts`
+  - [x] 8.1 Implement `app/pointer.ts`
     - Strict `ComparisonPointerItem` Zod schema from contract primitives, `pointerKey(comparisonId)` (`COMPARISON#<id>` / `META`), `buildPointerItem` (the only builder; `GSI1PK = PROJECT#<projectId>#COMPARISONS`, `GSI1SK = pointerSortKey(...)`, `ProjectItemsPK` under `PROJECT_ITEMS_PK_ATTRIBUTE` = `projectItemsPartitionValue(projectId)`, `createdBy` = Caller_Subject, `resultS3Key`, `resultChecksum`) and `toSummary` with exactly the `ComparisonSummary` keys.
     - Unit test: `buildPointerItem` sets `ProjectItemsPK` (geo X-16); `toSummary` drops `createdBy` and `resultS3Key`.
     - _Requirements: 6.4, 6.14, 13.1, 13.6, 16.10_
 
-  - [ ] 8.2 Implement `runPipeline`, `readBody` and `loadVisibility` in `http/pipeline.ts`
+  - [x] 8.2 Implement `runPipeline`, `readBody` and `loadVisibility` in `http/pipeline.ts`
     - Steps 1 to 6 of design "Http_Pipeline" in order: correlation ID, caller (401, null role → 403 before any read), raw body length after base64 decoding > `MAX_REQUEST_BODY_BYTES` → 413 before `JSON.parse`, path, query and body schemas → 400, `loadVisibility` (`PROJECT#<p>/META`, `MEMBER#<sub>` for non-Admin, `deleting = true` counts as absent) → 404 `"Not found."`, `decideAccess` with the endpoint permission → 403. The pipeline never reads `createdBy` for access.
     - _Requirements: 1.5, 1.6, 1.9, 1.11, 1.12, 6.14, 12.2, 13.3, 13.4, 15.3_
 
-  - [ ] 8.3 Implement `app/create-comparison.ts`
+  - [x] 8.3 Implement `app/create-comparison.ts`
     - Steps 1 to 9 of design "Create service": run items in parallel `GetItem` and `checkRunItems`; `deriveComparisonId` and a consistent pointer read; replay path with SC-4 (`requireComparable` on a stored incomparable result → 409); artifact, scenario version (`VERSION` check) and, for `DEMAND`, demand manifest verification after Requirements 1 and 2; `compareRuns` and the 3.9, 16.7, 16.8 gates with `COMPARABILITY_MISMATCH` or `DEMAND_REVISION_NOT_DIFFERENT` at request paths; assembly with `labels` `[SIMULATED, SYNTHETIC_DEMAND]`, `correlationId`, `createdAt` and `parseContract('ComparisonResult')`; `utf8(canonicalJson(result))` to `putIfAbsent` first; on `'exists'` read, verify and adopt the existing bytes; then `putPointerIfProjectActive` with the `'written'`, `'exists'`, `'projectGone'` (delete only an object this request wrote, log a failed delete as `STORE_UNAVAILABLE`, still 404) and `'existsAndProjectGone'` branches; `StoreUnavailableError` → 503.
     - _Requirements: 1.1, 2.2, 2.6, 3.9, 3.10, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.14, 6.15, 8.1, 12.3, 16.7, 16.8, 16.9, 16.10, 16.11, 16.12, 16.13, 16.14_
 
-  - [ ] 8.4 Write property test for the demand gate
+  - [x] 8.4 Write property test for the demand gate
     - **Property 13: The demand gate accepts only pure demand differences**
     - **Validates: Requirements 16.6, 16.7, 16.8**
 
-  - [ ] 8.5 Write example tests for `createComparison`
+  - [x] 8.5 Write example tests for `createComparison`
     - Duplicate request from another user returns 200 with the original `createdBy`; S3 412 path and S3 409 path adopt the existing object; pointer condition failure returns the winner's result with 200; project `ConditionCheck` cancellation deletes only an object this request wrote; each `RunArtifactCheckName` appears once in a log assertion with the `runId` and no metric value; huge `deltaPercent` gives 500 `RESULT_CONTRACT_INVALID` until CR-04 (R-07).
     - _Requirements: 2.6, 6.2, 6.5, 6.6, 6.15, 12.4, 12.5_
 
-  - [ ] 8.6 Implement `app/get-comparison.ts`
+  - [x] 8.6 Implement `app/get-comparison.ts`
     - `checkStoredResult` (pure: `MISSING`, `CHECKSUM` against `resultChecksum`, `CONTRACT`, `IDENTITY` for `comparisonId` and `projectId`) and `getComparison`: missing pointer → the same 404 as a non-visible project; visibility and `comparison.view` with the pointer's `projectId` before any `GetObject`; any failed check → 500 with no partial body and log category `COMPARISON_ARTIFACT_INVALID`.
     - _Requirements: 6.9, 6.10, 6.11, 6.13_
 
-  - [ ] 8.7 Write property test for stored result integrity
+  - [x] 8.7 Write property test for stored result integrity
     - **Property 21: Stored results are returned only when intact**
     - **Validates: Requirements 6.9, 6.11**
 
-  - [ ] 8.8 Implement `app/list-comparisons.ts`
+  - [x] 8.8 Implement `app/list-comparisons.ts`
     - `listComparisons`: `queryGsi1` with `GSI1PK = PROJECT#<projectId>#COMPARISONS`, `forward: false`, `limit: MAX_COMPARISON_LIST_PAGE`, `startKey` from `decodePageToken` (`INVALID` → 400 at `/nextToken`); `nextToken` exactly when `lastKey` is returned; items through `toSummary`; response through `parseContract('ComparisonListResponse')`.
     - Examples: 51 pointers give two pages; a `createdAt` tie orders by `comparisonId` ascending; a token from another project gives `VALIDATION_ERROR` at `/nextToken`.
     - _Requirements: 13.1, 13.2, 13.5, 13.6_
 
 - [ ] 9. AWS adapters
-  - [ ] 9.1 Implement `adapters/dynamodb.ts`
+  - [x] 9.1 Implement `adapters/dynamodb.ts`
     - `MetaStore` over `@aws-sdk/lib-dynamodb`: `GetItem` (consistent option), `putPointerIfProjectActive` as one `TransactWriteItems` of the pointer `Put` (`attribute_not_exists(PK)`) and the `ConditionCheck` on `PROJECT#<projectId>/META` (`attribute_exists(PK) AND (attribute_not_exists(deleting) OR deleting <> :true)`), reading `CancellationReasons` in item order `[pointer, project]`; `Query` on `GSI1`. No `BatchGetItem`, `UpdateItem`, `DeleteItem` or `Scan`. Default SDK retries only; every call takes the handler's `AbortSignal`; any other SDK error throws `StoreUnavailableError`. Depends on the G-02 and G-11 Request_Register rows for dev wiring only.
     - _Requirements: 6.4, 6.7, 12.6, 13.1_
 
-  - [ ] 9.2 Implement `adapters/s3.ts`
+  - [x] 9.2 Implement `adapters/s3.ts`
     - `BlobStore` over `@aws-sdk/client-s3`: `GetObject` (`NoSuchKey` → `null`), `PutObject` with `IfNoneMatch: '*'` (412 and 409 `ConditionalRequestConflict` → `'exists'`), and `deleteWritten` that refuses any key not matching the `comparisonResultKey` pattern. Same signal and error mapping as 9.1.
     - _Requirements: 6.3, 6.6, 6.7, 12.6_
 
-  - [ ] 9.3 Write adapter unit tests
+  - [x] 9.3 Write adapter unit tests
     - With an injected SDK `send` stub: transaction cancellation reasons map to each of the four `putPointerIfProjectActive` outcomes; 412 and 409 map to `'exists'`; throttling and 5xx throw `StoreUnavailableError`; `deleteWritten` rejects a run output key.
     - _Requirements: 6.3, 6.4, 6.7_
 
-  - [ ] 9.4 Write the credential-free integration test
+  - [x] 9.4 Write the credential-free integration test
     - `services/comparison/test/local/compose.yaml` with DynamoDB Local and an S3-compatible endpoint, both pinned by digest; `tables.ts` creating the Projects_Table and Simulations_Table key schemas with `GSI1`. `vitest.integration.config.ts` runs only `*.integration.test.ts` and starts with an `If-None-Match` self-test that marks the suite skipped with a stated reason when the endpoint does not honour it (R-09).
     - `create.integration.test.ts`: 6.3, 6.4 and 6.6 through the real adapters with fixture runs from `services/comparison/fixtures/` (derived from `fixtures/zona-rio/` and `simulation-lifecycle` fixture outputs, read only).
     - Run with `docker compose -f services/comparison/test/local/compose.yaml up -d --wait`, `pnpm --filter @simtj/comparison test:integration`, then `docker compose -f services/comparison/test/local/compose.yaml down`. The CI service containers are an `infra-agent` request.
     - _Requirements: 6.3, 6.4, 6.6, 12.7_
 
 - [ ] 10. Handler and handler-level properties
-  - [ ] 10.1 Implement `handler.ts`
+  - [x] 10.1 Implement `handler.ts`
     - Route dispatch for the three endpoints of `COMPARISON_ENDPOINT_PERMISSIONS` only; adapters, `Clock` and `IdSource` built from the environment once per container; an `AbortSignal` of remaining time minus 1 s; one `buildRequestLog` line per request with `durationMs`, status and failure category; the Lambda request ID as `requestId` and never in an envelope.
     - _Requirements: 6.8, 12.1, 12.3, 12.4_
 
-  - [ ] 10.2 Write the structure tests
+  - [x] 10.2 Write the structure tests
     - `routes.test.ts` enumerates the handler route table and fails on any `PUT`, `PATCH` or `DELETE` (6.8); `endpoints.test.ts` asserts the access tests import `COMPARISON_ENDPOINT_PERMISSIONS` and that no other file declares a permission string for these routes (15.4).
     - _Requirements: 6.8, 15.4_
 
-  - [ ] 10.3 Write property test for endpoint access
+  - [x] 10.3 Write property test for endpoint access
     - **Property 6: Endpoint access follows visibility first, then the Permission_Matrix**
     - **Validates: Requirements 15.1, 1.6, 1.9, 1.11, 1.12, 6.10, 13.3, 13.4, 15.3, 16.9**
 
-  - [ ] 10.4 Write property test for denied requests
+  - [x] 10.4 Write property test for denied requests
     - **Property 7: Denied requests change nothing and read no run output**
     - **Validates: Requirements 15.2, 1.1**
 
-  - [ ] 10.5 Write property test for single storage per comparison
+  - [x] 10.5 Write property test for single storage per comparison
     - **Property 5: One stored object and one pointer per comparisonId**
     - **Validates: Requirements 6.12, 6.5, 6.14, 6.15, 16.10**
 
-  - [ ] 10.6 Write property test for requireComparable
+  - [x] 10.6 Write property test for requireComparable
     - **Property 19: requireComparable decides between a stored disclosure and a rejection**
     - **Validates: Requirements 3.9, 3.10**
 
-  - [ ] 10.7 Write property test for retries
+  - [x] 10.7 Write property test for retries
     - **Property 20: Retries complete a half-written comparison**
     - **Validates: Requirements 6.6, 6.7**
 
-  - [ ] 10.8 Write property test for the comparison list
+  - [x] 10.8 Write property test for the comparison list
     - **Property 22: The comparison list is complete, ordered and minimal**
     - **Validates: Requirements 13.1, 13.2, 13.6**
 
-  - [ ] 10.9 Write property test for deleting projects
+  - [x] 10.9 Write property test for deleting projects
     - **Property 42: A deleting project gets no comparison**
     - **Validates: Requirements 1.6, 6.3, 6.4**
 
-  - [ ] 10.10 Write the handler fixture example tests
+  - [x] 10.10 Write the handler fixture example tests
     - `APIGatewayProxyEventV2` fixtures: body exactly at `MAX_REQUEST_BODY_BYTES` and one byte over with invalid JSON (413 proves no parse); 3D Player member `POST` → 403; non-member Scenario Runner → 404; spoofed `X-User-Role` header and body `role` ignored; missing `sub` → 401; unrecognized `cognito:groups` → 403 with no store call; `GET` by ID happy path and missing ID; list happy path; a timeout from a slow fake → 503 with `retryable: true`.
     - _Requirements: 1.2, 1.5, 1.9, 1.11, 6.9, 6.10, 12.1, 13.1, 15.3_
 

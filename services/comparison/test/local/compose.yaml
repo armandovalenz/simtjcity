@@ -1,0 +1,40 @@
+# Local emulators for the credential-free integration test (task 9.4). Ports bind to
+# 127.0.0.1 only and are offset from the api (18000/19000) and simulation (18100) stacks.
+# The credentials in the vitest integration config are dummy values that only the emulators
+# check; no real AWS account or credential is involved.
+#
+#   docker compose -f services/comparison/test/local/compose.yaml up -d --wait
+#   pnpm --filter @simtj/comparison test:integration
+#   docker compose -f services/comparison/test/local/compose.yaml down
+#
+# MinIO note: `minio/minio` on Docker Hub and `quay.io/minio/minio` no longer serve
+# anonymous pulls, so this uses the last public Bitnami legacy build of the same MinIO
+# server (release 2025-04-22), pinned by digest, as services/api does.
+name: simtj-comparison-local
+services:
+  dynamodb:
+    # amazon/dynamodb-local 3.1.0
+    image: amazon/dynamodb-local@sha256:7ef4a2c45b58c2901e70a4f28e0953a422c2c631baaaf5e2c15e0805740c7752
+    command: ['-jar', 'DynamoDBLocal.jar', '-inMemory', '-sharedDb']
+    ports:
+      - '127.0.0.1:18200:8000'
+    healthcheck:
+      test: ['CMD-SHELL', 'exec 3<>/dev/tcp/127.0.0.1/8000']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  minio:
+    # bitnamilegacy/minio 2025.4.22
+    image: bitnamilegacy/minio@sha256:50cec18ac4184af4671a78aedd5554942c8ae105d51a465fa82037949046da01
+    environment:
+      MINIO_ROOT_USER: simtjlocal
+      MINIO_ROOT_PASSWORD: simtjlocalsecret
+      MINIO_DEFAULT_BUCKETS: ''
+      MINIO_SKIP_CLIENT: 'yes'
+    ports:
+      - '127.0.0.1:19200:9000'
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -fsS http://127.0.0.1:9000/minio/health/live']
+      interval: 2s
+      timeout: 3s
+      retries: 30

@@ -117,7 +117,11 @@ const invalidDnsName = fc.constantFrom(
 const domainAndZone = fc.oneof(
   // Valid strict subdomains of a valid zone.
   fc.record({
-    webDomainName: fc.constantFrom('simtjcity.forkork.com', 'dev.simtjcity.forkork.com', 'api.example.org'),
+    webDomainName: fc.constantFrom(
+      'simtjcity.forkork.com',
+      'dev.simtjcity.forkork.com',
+      'api.example.org',
+    ),
     webHostedZoneName: fc.constant<string | undefined>(undefined), // default forkork.com
   }),
   fc.record({
@@ -142,7 +146,12 @@ const domainAndZone = fc.oneof(
 );
 
 /** Valid hosted zone IDs. */
-const validZoneId = fc.constantFrom('Z1', 'Z2FDTNDATAQYW2', 'ZABCDEFGHIJKLMNOPQRSTUVWX', 'Z0123456789');
+const validZoneId = fc.constantFrom(
+  'Z1',
+  'Z2FDTNDATAQYW2',
+  'ZABCDEFGHIJKLMNOPQRSTUVWX',
+  'Z0123456789',
+);
 /** Invalid hosted zone IDs. */
 const invalidZoneId = fc.constantFrom(
   'z2fdtndataqyw2', // lowercase z
@@ -169,7 +178,9 @@ function p1DomainSource(): fc.Arbitrary<{ kind: 'absent' } | { kind: 'set'; valu
       .map((value) => ({ kind: 'set' as const, value })),
     invalidDnsName.map((value) => ({ kind: 'set' as const, value })),
     // A valid DNS name that is not a subdomain of the zone.
-    fc.constantFrom('other.example.com', 'forkork.com').map((value) => ({ kind: 'set' as const, value })),
+    fc
+      .constantFrom('other.example.com', 'forkork.com')
+      .map((value) => ({ kind: 'set' as const, value })),
   );
 }
 
@@ -216,7 +227,10 @@ describe('Feature: infrastructure-security', () => {
           return;
         }
         // 2. webDomainName (valid DNS name AND strict subdomain of the zone).
-        if (!DNS_NAME.test(s.dz.webDomainName) || !isStrictSubdomain(s.dz.webDomainName, zoneName)) {
+        if (
+          !DNS_NAME.test(s.dz.webDomainName) ||
+          !isStrictSubdomain(s.dz.webDomainName, zoneName)
+        ) {
           expectInvalid(call, 'webDomainName');
           return;
         }
@@ -231,11 +245,17 @@ describe('Feature: infrastructure-security', () => {
           return;
         }
         // 5/6. P1 domains (valid DNS name AND strict subdomain, when set).
-        if (s.api.kind === 'set' && (!DNS_NAME.test(s.api.value) || !isStrictSubdomain(s.api.value, zoneName))) {
+        if (
+          s.api.kind === 'set' &&
+          (!DNS_NAME.test(s.api.value) || !isStrictSubdomain(s.api.value, zoneName))
+        ) {
           expectInvalid(call, 'apiDomainName');
           return;
         }
-        if (s.auth.kind === 'set' && (!DNS_NAME.test(s.auth.value) || !isStrictSubdomain(s.auth.value, zoneName))) {
+        if (
+          s.auth.kind === 'set' &&
+          (!DNS_NAME.test(s.auth.value) || !isStrictSubdomain(s.auth.value, zoneName))
+        ) {
           expectInvalid(call, 'authDomainName');
           return;
         }
@@ -244,13 +264,11 @@ describe('Feature: infrastructure-security', () => {
         const cfg = loadConfig(reader(top, environments), {});
 
         const expectedWebZoneId =
-          s.web.kind === 'valid'
-            ? s.web.value
-            : s.ses.kind === 'valid'
-              ? s.ses.value
-              : 'UNSET';
+          s.web.kind === 'valid' ? s.web.value : s.ses.kind === 'valid' ? s.ses.value : 'UNSET';
         expect(cfg.web.hostedZoneId).toBe(expectedWebZoneId);
-        expect(HOSTED_ZONE_ID.test(cfg.web.hostedZoneId) || cfg.web.hostedZoneId === 'UNSET').toBe(true);
+        expect(HOSTED_ZONE_ID.test(cfg.web.hostedZoneId) || cfg.web.hostedZoneId === 'UNSET').toBe(
+          true,
+        );
 
         expect(cfg.web.domainName).toBe(s.dz.webDomainName);
         expect(cfg.web.hostedZoneName).toBe(zoneName);

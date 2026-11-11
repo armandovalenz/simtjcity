@@ -39,11 +39,7 @@ import { describe, expect, it } from 'vitest';
 
 import cdkJson from '../../cdk.json' with { type: 'json' };
 import { type ContextReader, type InfraConfig, loadConfig } from '../config.js';
-import {
-  type AslDefinition,
-  findValidationBypass,
-  readAslStates,
-} from '../asl-check.js';
+import { type AslDefinition, findValidationBypass, readAslStates } from '../asl-check.js';
 
 /** The synthesized top-level ASL shape, which also carries StartAt + timeout. */
 interface FullAslDefinition extends AslDefinition {
@@ -91,6 +87,7 @@ function simulationStack(env: Env, config: InfraConfig = configFor(env)): Simula
     projectsTable: metadata.projectsTable,
     simulationsTable: metadata.simulationsTable,
     limits: cost.limits,
+    iotDataEndpoint: 'a1b2c3d4e5f6g7-ats.iot.us-west-2.amazonaws.com',
   });
 }
 
@@ -201,9 +198,11 @@ function runMachineStatements(template: Template, env: Env): Statement[] {
 function machineDefinition(template: Template, machineName: string): FullAslDefinition {
   const machines = template.findResources('AWS::StepFunctions::StateMachine');
   for (const machine of Object.values(machines)) {
-    const props = (machine as {
-      Properties: { StateMachineName?: string; DefinitionString?: unknown };
-    }).Properties;
+    const props = (
+      machine as {
+        Properties: { StateMachineName?: string; DefinitionString?: unknown };
+      }
+    ).Properties;
     if (props.StateMachineName === machineName) {
       const defString = joinText(props.DefinitionString);
       return JSON.parse(defString) as FullAslDefinition;
@@ -213,10 +212,7 @@ function machineDefinition(template: Template, machineName: string): FullAslDefi
 }
 
 /** The container definitions of a task definition matched by its `Family`. */
-function taskDefByFamily(
-  template: Template,
-  family: string,
-): Record<string, unknown> {
+function taskDefByFamily(template: Template, family: string): Record<string, unknown> {
   const defs = template.findResources('AWS::ECS::TaskDefinition');
   for (const def of Object.values(defs)) {
     const props = (def as { Properties: Record<string, unknown> }).Properties;
@@ -266,8 +262,9 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
         ImageScanningConfiguration: { ScanOnPush: true },
       });
       const repo = only(Object.values(template.findResources('AWS::ECR::Repository')));
-      const lifecycle = (repo as { Properties: { LifecyclePolicy?: { LifecyclePolicyText?: string } } })
-        .Properties.LifecyclePolicy;
+      const lifecycle = (
+        repo as { Properties: { LifecyclePolicy?: { LifecyclePolicyText?: string } } }
+      ).Properties.LifecyclePolicy;
       expect(lifecycle?.LifecyclePolicyText).toContain('"countNumber":10');
       expect(lifecycle?.LifecyclePolicyText).toContain('"countType":"imageCountMoreThan"');
     },
@@ -350,42 +347,145 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
   );
 
   it.each(ENVS)(
-    'overrides the container command for the prep jobs and leaves sumo on the image entrypoint in %s',
+    'sets the container command per job: run, prepare-network, build-demand (SR-07) in %s',
     (env) => {
       const template = templateFor(env);
       const container = (def: Record<string, unknown>): Record<string, unknown> =>
         required((def['ContainerDefinitions'] as Record<string, unknown>[])[0], 'no container');
-      expect(container(taskDefByFamily(template, `simtj-${lowerWord(env)}-network-prep`))['Command']).toEqual([
-        'prepare-network',
-      ]);
-      expect(container(taskDefByFamily(template, `simtj-${lowerWord(env)}-demand-build`))['Command']).toEqual([
-        'build-demand',
-      ]);
-      expect(container(taskDefByFamily(template, `simtj-${lowerWord(env)}-sumo`))['Command']).toBeUndefined();
+      expect(
+        container(taskDefByFamily(template, `simtj-${lowerWord(env)}-network-prep`))['Command'],
+      ).toEqual(['prepare-network']);
+      expect(
+        container(taskDefByFamily(template, `simtj-${lowerWord(env)}-demand-build`))['Command'],
+      ).toEqual(['build-demand']);
+      expect(
+        container(taskDefByFamily(template, `simtj-${lowerWord(env)}-sumo`))['Command'],
+      ).toEqual(['run']);
     },
   );
 
-  it.each(ENVS)('references the image by <repo>@<digest> with the UNSET placeholder in %s', (env) => {
-    const template = templateFor(env);
-    for (const job of ['sumo', 'network-prep', 'demand-build'] as const) {
-      const def = taskDefByFamily(template, `simtj-${lowerWord(env)}-${job}`);
-      const container = required(
-        (def['ContainerDefinitions'] as Record<string, unknown>[])[0],
-        'no container',
+  it.each(ENVS)(
+    'sets stopTimeout 30 s and the runner environment on the sumo container (SR-07) in %s',
+    (env) => {
+      const template = templateFor(env);
+      const container = (family: string): Record<string, unknown> =>
+        required(
+          (
+            taskDefByFamily(template, family)['ContainerDefinitions'] as Record<string, unknown>[]
+          )[0],
+          'no container',
+        );
+      const envOf = (c: Record<string, unknown>): string[] =>
+        ((c['Environment'] as Array<{ Name: string }> | undefined) ?? []).map((e) => e.Name).sort();
+      const sumo = container(`simtj-${lowerWord(env)}-sumo`);
+      expect(sumo['StopTimeout']).toBe(30);
+      expect(envOf(sumo)).toEqual(
+        ['ARTIFACT_BUCKET', 'IOT_DATA_ENDPOINT', 'SIMTJ_ENV', 'SIMULATIONS_TABLE'].sort(),
       );
-      expect(joinText(container['Image'])).toContain('@UNSET');
-    }
-  });
+      const sumoEnv = Object.fromEntries(
+        (sumo['Environment'] as Array<{ Name: string; Value: unknown }>).map((e) => [
+          e.Name,
+          e.Value,
+        ]),
+      );
+      expect(sumoEnv['SIMTJ_ENV']).toBe(lowerWord(env));
+      expect(envOf(container(`simtj-${lowerWord(env)}-network-prep`))).toEqual(
+        ['ARTIFACT_BUCKET', 'PROJECTS_TABLE'].sort(),
+      );
+      const demand = container(`simtj-${lowerWord(env)}-demand-build`);
+      expect(envOf(demand)).toEqual(
+        ['ARTIFACT_BUCKET', 'LIMITS_PARAMETER_PREFIX', 'PROJECTS_TABLE'].sort(),
+      );
+      const prefix = (demand['Environment'] as Array<{ Name: string; Value: unknown }>).find(
+        (e) => e.Name === 'LIMITS_PARAMETER_PREFIX',
+      );
+      expect(prefix?.Value).toBe(`/simtj/${lowerWord(env)}/limits`);
+    },
+  );
 
-  it.each(ENVS)('gives each Fargate job its own task role and execution role (two per job) in %s', (env) => {
-    const template = templateFor(env);
-    for (const def of Object.values(template.findResources('AWS::ECS::TaskDefinition'))) {
-      const props = (def as { Properties: { TaskRoleArn?: unknown; ExecutionRoleArn?: unknown } })
-        .Properties;
-      expect(props.TaskRoleArn).toBeDefined();
-      expect(props.ExecutionRoleArn).toBeDefined();
-    }
-  });
+  it.each(ENVS)(
+    'gives every run function the environment services/simulation reads (SR-08) in %s',
+    (env) => {
+      const template = templateFor(env);
+      const variables = (id: string): Record<string, unknown> => {
+        const fns = template.findResources('AWS::Lambda::Function', {
+          Properties: { FunctionName: `SimTJ-${prefixWord(env)}-${id}` },
+        });
+        const fn = required(Object.values(fns)[0], `no function ${id}`);
+        return (fn.Properties as { Environment: { Variables: Record<string, unknown> } })
+          .Environment.Variables;
+      };
+      const common = [
+        'ARTIFACTS_BUCKET',
+        'ENVIRONMENT',
+        'IOT_DATA_ENDPOINT',
+        'LIMITS_PREFIX',
+        'PROJECTS_TABLE',
+        'RUN_STATE_MACHINE_ARN',
+        'SIMULATIONS_TABLE',
+      ];
+      for (const id of [
+        'run-create',
+        'run-read',
+        'run-cancel',
+        'run-validator',
+        'run-finalizer',
+        'run-failure-handler',
+        'run-reconciler',
+      ]) {
+        for (const name of common) expect(variables(id), `${id} ${name}`).toHaveProperty(name);
+        expect(variables(id)['ENVIRONMENT']).toBe(lowerWord(env));
+        expect(variables(id)['LIMITS_PREFIX']).toBe(`/simtj/${lowerWord(env)}/limits`);
+      }
+      // ECS_CLUSTER only where the function stops tasks.
+      expect(variables('run-cancel')).toHaveProperty('ECS_CLUSTER', `SimTJ-${prefixWord(env)}-Sim`);
+      expect(variables('run-failure-handler')).toHaveProperty(
+        'ECS_CLUSTER',
+        `SimTJ-${prefixWord(env)}-Sim`,
+      );
+      expect(variables('run-read')).not.toHaveProperty('ECS_CLUSTER');
+      // The Fallback_Flag parameter exists in demo only (Cost_Stack, 7.1).
+      if (env === 'demo') {
+        expect(variables('run-create')['FALLBACK_FLAG_NAME']).toBe(
+          '/simtj/demo/flags/fallbackMode',
+        );
+      } else {
+        expect(variables('run-create')).not.toHaveProperty('FALLBACK_FLAG_NAME');
+      }
+      // The prep-failure handlers use the API AwsDb adapter.
+      for (const id of ['network-prep-failure', 'demand-build-failure']) {
+        expect(variables(id)).toMatchObject({ PROJECT_ITEMS_INDEX_NAME: 'ProjectItemsIndex' });
+      }
+    },
+  );
+
+  it.each(ENVS)(
+    'references the image by <repo>@<digest> with the UNSET placeholder in %s',
+    (env) => {
+      const template = templateFor(env);
+      for (const job of ['sumo', 'network-prep', 'demand-build'] as const) {
+        const def = taskDefByFamily(template, `simtj-${lowerWord(env)}-${job}`);
+        const container = required(
+          (def['ContainerDefinitions'] as Record<string, unknown>[])[0],
+          'no container',
+        );
+        expect(joinText(container['Image'])).toContain('@UNSET');
+      }
+    },
+  );
+
+  it.each(ENVS)(
+    'gives each Fargate job its own task role and execution role (two per job) in %s',
+    (env) => {
+      const template = templateFor(env);
+      for (const def of Object.values(template.findResources('AWS::ECS::TaskDefinition'))) {
+        const props = (def as { Properties: { TaskRoleArn?: unknown; ExecutionRoleArn?: unknown } })
+          .Properties;
+        expect(props.TaskRoleArn).toBeDefined();
+        expect(props.ExecutionRoleArn).toBeDefined();
+      }
+    },
+  );
 
   it.each(ENVS)(
     'scopes each execution role to ECR pull on simtj-<env>-sumo-runner + own log-group writes (11.7, 3.5) in %s',
@@ -407,7 +507,9 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
         const statements = statementsForRole(template, roleId);
         const ecr = only(statements.filter((s) => actionsOf(s).some((a) => a.startsWith('ecr:'))));
         expect(actionsOf(ecr).sort()).toEqual(['ecr:BatchGetImage', 'ecr:GetDownloadUrlForLayer']);
-        expect(resourceTexts(ecr).join(' ')).toContain(`repository/simtj-${lowerWord(env)}-sumo-runner`);
+        expect(resourceTexts(ecr).join(' ')).toContain(
+          `repository/simtj-${lowerWord(env)}-sumo-runner`,
+        );
         const logsStatement = only(
           statements.filter((s) => actionsOf(s).includes('logs:PutLogEvents')),
         );
@@ -500,40 +602,48 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
     });
   });
 
-  it.each(ENVS)('gives every lifecycle function its own log group and JSON logging in %s', (env) => {
-    const template = templateFor(env);
-    // One log group per function (nine), each /aws/lambda/<functionName>.
-    const groups = template.findResources('AWS::Logs::LogGroup');
-    const lambdaGroups = Object.values(groups).filter((g) => {
-      const name = joinText((g as { Properties?: { LogGroupName?: unknown } }).Properties?.LogGroupName);
-      return name.startsWith(`/aws/lambda/SimTJ-${prefixWord(env)}-`);
-    });
-    expect(lambdaGroups.length).toBe(9);
-    for (const fn of Object.values(template.findResources('AWS::Lambda::Function'))) {
-      const logging = (fn as { Properties: { LoggingConfig?: { LogFormat?: string } } }).Properties
-        .LoggingConfig;
-      expect(logging?.LogFormat).toBe('JSON');
-    }
-  });
+  it.each(ENVS)(
+    'gives every lifecycle function its own log group and JSON logging in %s',
+    (env) => {
+      const template = templateFor(env);
+      // One log group per function (nine), each /aws/lambda/<functionName>.
+      const groups = template.findResources('AWS::Logs::LogGroup');
+      const lambdaGroups = Object.values(groups).filter((g) => {
+        const name = joinText(
+          (g as { Properties?: { LogGroupName?: unknown } }).Properties?.LogGroupName,
+        );
+        return name.startsWith(`/aws/lambda/SimTJ-${prefixWord(env)}-`);
+      });
+      expect(lambdaGroups.length).toBe(9);
+      for (const fn of Object.values(template.findResources('AWS::Lambda::Function'))) {
+        const logging = (fn as { Properties: { LoggingConfig?: { LogFormat?: string } } })
+          .Properties.LoggingConfig;
+        expect(logging?.LogFormat).toBe('JSON');
+      }
+    },
+  );
 
-  it.each(ENVS)('scopes run-finalizer to run outputs/inputs reads and the run-topic publish in %s', (env) => {
-    const template = templateFor(env);
-    const cfg = configFor(env);
-    const roleId = roleLogicalIdByName(template, `${cfg.envPrefix}run-finalizer-role`);
-    const statements = statementsForRole(template, required(roleId, 'no run-finalizer role'));
-    const get = only(statements.filter((s) => actionsOf(s).includes('s3:GetObject')));
-    const getText = resourceTexts(get).join(' ');
-    expect(getText).toContain('runs/*/outputs/*');
-    expect(getText).toContain('runs/*/inputs/*');
-    const publish = only(statements.filter((s) => actionsOf(s).includes('iot:Publish')));
-    expect(resourceTexts(publish).join(' ')).toContain(
-      `topic/simtj/${lowerWord(env)}/projects/*/runs/*`,
-    );
-    // run-finalizer updates the Simulations_Table, never a Scan.
-    const allActions = statements.flatMap(actionsOf);
-    expect(allActions).toContain('dynamodb:UpdateItem');
-    expect(allActions).not.toContain('dynamodb:Scan');
-  });
+  it.each(ENVS)(
+    'scopes run-finalizer to run outputs/inputs reads and the run-topic publish in %s',
+    (env) => {
+      const template = templateFor(env);
+      const cfg = configFor(env);
+      const roleId = roleLogicalIdByName(template, `${cfg.envPrefix}run-finalizer-role`);
+      const statements = statementsForRole(template, required(roleId, 'no run-finalizer role'));
+      const get = only(statements.filter((s) => actionsOf(s).includes('s3:GetObject')));
+      const getText = resourceTexts(get).join(' ');
+      expect(getText).toContain('runs/*/outputs/*');
+      expect(getText).toContain('runs/*/inputs/*');
+      const publish = only(statements.filter((s) => actionsOf(s).includes('iot:Publish')));
+      expect(resourceTexts(publish).join(' ')).toContain(
+        `topic/simtj/${lowerWord(env)}/projects/*/runs/*`,
+      );
+      // run-finalizer updates the Simulations_Table, never a Scan.
+      const allActions = statements.flatMap(actionsOf);
+      expect(allActions).toContain('dynamodb:UpdateItem');
+      expect(allActions).not.toContain('dynamodb:Scan');
+    },
+  );
 
   it.each(ENVS)(
     'gives run-create and the demand-build task role ConditionCheckItem on the Projects_Table with LeadingKeys PROJECT#* (3.15, SR-13) in %s',
@@ -577,25 +687,30 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
 
   // ---- State machines (11.1–11.5, 11.10, 4.3–4.5, 3.6, 5.7) ----------------
 
-  it.each(ENVS)('creates three STANDARD state machines named Run/NetworkPrep/DemandBuild in %s', (env) => {
-    const template = templateFor(env);
-    template.resourceCountIs('AWS::StepFunctions::StateMachine', 3);
-    const names = Object.values(template.findResources('AWS::StepFunctions::StateMachine'))
-      .map((m) => (m as { Properties: { StateMachineName: string } }).Properties.StateMachineName)
-      .sort();
-    expect(names).toEqual(
-      [
-        `SimTJ-${prefixWord(env)}-Run`,
-        `SimTJ-${prefixWord(env)}-NetworkPrep`,
-        `SimTJ-${prefixWord(env)}-DemandBuild`,
-      ].sort(),
-    );
-    for (const machine of Object.values(template.findResources('AWS::StepFunctions::StateMachine'))) {
-      expect((machine as { Properties: { StateMachineType: string } }).Properties.StateMachineType).toBe(
-        'STANDARD',
+  it.each(ENVS)(
+    'creates three STANDARD state machines named Run/NetworkPrep/DemandBuild in %s',
+    (env) => {
+      const template = templateFor(env);
+      template.resourceCountIs('AWS::StepFunctions::StateMachine', 3);
+      const names = Object.values(template.findResources('AWS::StepFunctions::StateMachine'))
+        .map((m) => (m as { Properties: { StateMachineName: string } }).Properties.StateMachineName)
+        .sort();
+      expect(names).toEqual(
+        [
+          `SimTJ-${prefixWord(env)}-Run`,
+          `SimTJ-${prefixWord(env)}-NetworkPrep`,
+          `SimTJ-${prefixWord(env)}-DemandBuild`,
+        ].sort(),
       );
-    }
-  });
+      for (const machine of Object.values(
+        template.findResources('AWS::StepFunctions::StateMachine'),
+      )) {
+        expect(
+          (machine as { Properties: { StateMachineType: string } }).Properties.StateMachineType,
+        ).toBe('STANDARD');
+      }
+    },
+  );
 
   it.each(ENVS)(
     'configures ERROR vended logging without execution data to /aws/vendedlogs/states/<name> in %s',
@@ -607,10 +722,16 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
           LogGroupName: `/aws/vendedlogs/states/${full}`,
         });
       }
-      for (const machine of Object.values(template.findResources('AWS::StepFunctions::StateMachine'))) {
-        const logging = (machine as {
-          Properties: { LoggingConfiguration?: { Level?: string; IncludeExecutionData?: boolean } };
-        }).Properties.LoggingConfiguration;
+      for (const machine of Object.values(
+        template.findResources('AWS::StepFunctions::StateMachine'),
+      )) {
+        const logging = (
+          machine as {
+            Properties: {
+              LoggingConfiguration?: { Level?: string; IncludeExecutionData?: boolean };
+            };
+          }
+        ).Properties.LoggingConfiguration;
         expect(logging?.Level).toBe('ERROR');
         expect(logging?.IncludeExecutionData).toBe(false);
       }
@@ -671,7 +792,13 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
       );
       const names = overrides.Environment.map((e) => e.Name).sort();
       expect(names).toEqual(
-        ['CORRELATION_ID', 'MAX_RUNTIME_SECONDS', 'OUTPUT_PREFIX', 'RUN_ID', 'RUN_INPUT_MANIFEST_KEY'].sort(),
+        [
+          'CORRELATION_ID',
+          'MAX_RUNTIME_SECONDS',
+          'OUTPUT_PREFIX',
+          'RUN_ID',
+          'RUN_INPUT_MANIFEST_KEY',
+        ].sort(),
       );
       expect(sumoTask.Parameters.PropagateTags).toBe('TASK_DEFINITION');
       expect((sumoTask.Parameters.Tags ?? []).map((t) => t.Key).sort()).toEqual([
@@ -682,12 +809,83 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
   );
 
   it.each(ENVS)(
+    'amends the run machine with the SL-4 Choice, ResultSelectors, TaskFailed catch and retry policy (SR-01) in %s',
+    (env) => {
+      const def = machineDefinition(templateFor(env), `SimTJ-${prefixWord(env)}-Run`);
+      const state = (name: string): Record<string, unknown> =>
+        required(def.States[name] as Record<string, unknown> | undefined, `no state ${name}`);
+      // Choice after RunValidator reads $.validation.status.
+      expect(state('RunValidator')['Next']).toBe('IsQueued');
+      expect(state('RunValidator')['ResultPath']).toBe('$.validation');
+      expect(state('RunValidator')['ResultSelector']).toEqual({
+        'status.$': '$.Payload.validation.status',
+      });
+      expect(state('IsQueued')['Type']).toBe('Choice');
+      expect(state('IsQueued')['Choices']).toEqual([
+        { Variable: '$.validation.status', StringEquals: 'QUEUED', Next: 'SumoTask' },
+      ]);
+      expect(state('IsQueued')['Default']).toBe('Done');
+      // The handlers parse the whole state input, not a hand-picked subset.
+      for (const name of ['RunValidator', 'RunFinalizer', 'FailureHandler']) {
+        expect((state(name)['Parameters'] as Record<string, unknown>)['Payload.$'], name).toBe('$');
+      }
+      // ResultSelector keys the finalizer reads.
+      expect(state('SumoTask')['ResultSelector']).toEqual({
+        'exitCode.$': '$.Containers[0].ExitCode',
+        'startedAt.$': '$.StartedAt',
+        'stoppedAt.$': '$.StoppedAt',
+        'stoppedReason.$': '$.StoppedReason',
+        'taskArn.$': '$.TaskArn',
+        'cpu.$': '$.Cpu',
+        'memory.$': '$.Memory',
+      });
+      expect(state('SumoTask')['ResultPath']).toBe('$.task');
+      // States.TaskFailed goes to the finalizer with ResultPath $.taskFailure,
+      // States.ALL (including States.Timeout) goes to the failure handler.
+      expect(state('SumoTask')['Catch']).toEqual([
+        { ErrorEquals: ['States.TaskFailed'], ResultPath: '$.taskFailure', Next: 'RunFinalizer' },
+        { ErrorEquals: ['States.ALL'], ResultPath: '$.error', Next: 'FailureHandler' },
+      ]);
+      // 6.2: the task is retried only for ECS.AmazonECSException, twice.
+      expect(state('SumoTask')['Retry']).toEqual([
+        {
+          ErrorEquals: ['ECS.AmazonECSException'],
+          IntervalSeconds: 5,
+          MaxAttempts: 2,
+          BackoffRate: 2,
+        },
+      ]);
+      // 6.1: the three Lambda steps retry the three transient Lambda errors.
+      for (const name of ['RunValidator', 'RunFinalizer', 'FailureHandler']) {
+        expect(state(name)['Retry'], name).toEqual([
+          {
+            ErrorEquals: [
+              'Lambda.ServiceException',
+              'Lambda.TooManyRequestsException',
+              'Lambda.SdkClientException',
+            ],
+            IntervalSeconds: 2,
+            MaxAttempts: 3,
+            BackoffRate: 2,
+          },
+        ]);
+      }
+      expect(state('FailureHandler')['Catch']).toBeUndefined();
+      // Comment tags that findValidationBypass reads.
+      expect(state('RunValidator')['Comment']).toBe('simtj:writes=VALIDATING,QUEUED,FAILED');
+      expect(state('RunFinalizer')['Comment']).toBe('simtj:writes=FINALIZING,SUCCEEDED,FAILED');
+      expect(state('FailureHandler')['Comment']).toBe('simtj:writes=FAILED,CANCELLED');
+    },
+  );
+  it.each(ENVS)(
     'makes RunFinalizer the only SUCCEEDED writer and leaves no bypass path (4.5, 11.4) in %s',
     (env) => {
       const def = machineDefinition(templateFor(env), `SimTJ-${prefixWord(env)}-Run`);
       const states = readAslStates(def);
       // RunFinalizer is the only state whose writes include SUCCEEDED.
-      const succeededWriters = states.filter((s) => s.writes.includes('SUCCEEDED')).map((s) => s.name);
+      const succeededWriters = states
+        .filter((s) => s.writes.includes('SUCCEEDED'))
+        .map((s) => s.name);
       expect(succeededWriters).toEqual(['RunFinalizer']);
       // No path from the start reaches a SUCCEEDED write without the finalizer.
       expect(findValidationBypass(states, def.StartAt, 'RunFinalizer')).toBeNull();
@@ -716,14 +914,17 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
     },
   );
 
-  it.each(ENVS)('sets the per-env run machine timeout to runTaskTimeoutSeconds + 600 (5.7) in %s', (env) => {
-    const cfg = configFor(env);
-    const def = machineDefinition(templateFor(env), `SimTJ-${prefixWord(env)}-Run`);
-    expect(def.TimeoutSeconds).toBe(cfg.compute.runTaskTimeoutSeconds + 600);
-    // The SUMO task step's own timeout is runTaskTimeoutSeconds.
-    const sumoTask = def.States['SumoTask'] as { TimeoutSeconds?: number };
-    expect(sumoTask.TimeoutSeconds).toBe(cfg.compute.runTaskTimeoutSeconds);
-  });
+  it.each(ENVS)(
+    'sets the per-env run machine timeout to runTaskTimeoutSeconds + 600 (5.7) in %s',
+    (env) => {
+      const cfg = configFor(env);
+      const def = machineDefinition(templateFor(env), `SimTJ-${prefixWord(env)}-Run`);
+      expect(def.TimeoutSeconds).toBe(cfg.compute.runTaskTimeoutSeconds + 600);
+      // The SUMO task step's own timeout is runTaskTimeoutSeconds.
+      const sumoTask = def.States['SumoTask'] as { TimeoutSeconds?: number };
+      expect(sumoTask.TimeoutSeconds).toBe(cfg.compute.runTaskTimeoutSeconds);
+    },
+  );
 
   it.each(ENVS)('sets the job machine timeouts to their limit + 300 (5.7) in %s', (env) => {
     const cfg = configFor(env);
@@ -742,7 +943,9 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
       const template = templateFor(env);
       const statements = runMachineStatements(template, env);
       const runTask = only(statements.filter((s) => actionsOf(s).includes('ecs:RunTask')));
-      expect(resourceTexts(runTask).join(' ')).toContain(`task-definition/simtj-${lowerWord(env)}-sumo:`);
+      expect(resourceTexts(runTask).join(' ')).toContain(
+        `task-definition/simtj-${lowerWord(env)}-sumo:`,
+      );
       const cluster = runTask.Condition?.['ArnEquals']?.['ecs:cluster'];
       expect(joinText(cluster)).toContain(`cluster/SimTJ-${prefixWord(env)}-Sim`);
     },
@@ -785,34 +988,46 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
 
   // ---- Reconciler EventBridge rule (11.x) ----------------------------------
 
-  it.each(ENVS)('creates one EventBridge rule targeting run-reconciler with the invoke permission in %s', (env) => {
-    const template = templateFor(env);
-    template.resourceCountIs('AWS::Events::Rule', 1);
-    const rule = only(Object.values(template.findResources('AWS::Events::Rule')));
-    const props = (rule as {
-      Properties: { EventPattern?: Record<string, unknown>; Targets?: Array<{ Arn?: unknown }> };
-    }).Properties;
-    // The rule fires on the run machine's terminal execution statuses.
-    const pattern = props.EventPattern as { detail?: { status?: string[] } };
-    expect(pattern.detail?.status).toEqual(['FAILED', 'TIMED_OUT', 'ABORTED']);
-    // It has exactly one target.
-    const reconcilerId = functionLogicalIdByName(template, `SimTJ-${prefixWord(env)}-run-reconciler`);
-    expect(props.Targets ?? []).toHaveLength(1);
-    // An invoke permission exists for events.amazonaws.com on run-reconciler.
-    const permissions = template.findResources('AWS::Lambda::Permission');
-    const hasInvoke = Object.values(permissions).some((p) => {
-      const pp = (p as { Properties: { Action?: string; Principal?: string; FunctionName?: unknown } })
-        .Properties;
-      return (
-        pp.Action === 'lambda:InvokeFunction' &&
-        pp.Principal === 'events.amazonaws.com' &&
-        (joinText(pp.FunctionName).includes('run-reconciler') ||
-          (typeof pp.FunctionName === 'object' &&
-            JSON.stringify(pp.FunctionName).includes(reconcilerId)))
+  it.each(ENVS)(
+    'creates one EventBridge rule targeting run-reconciler with the invoke permission in %s',
+    (env) => {
+      const template = templateFor(env);
+      template.resourceCountIs('AWS::Events::Rule', 1);
+      const rule = only(Object.values(template.findResources('AWS::Events::Rule')));
+      const props = (
+        rule as {
+          Properties: {
+            EventPattern?: Record<string, unknown>;
+            Targets?: Array<{ Arn?: unknown }>;
+          };
+        }
+      ).Properties;
+      // The rule fires on the run machine's terminal execution statuses.
+      const pattern = props.EventPattern as { detail?: { status?: string[] } };
+      expect(pattern.detail?.status).toEqual(['FAILED', 'TIMED_OUT', 'ABORTED']);
+      // It has exactly one target.
+      const reconcilerId = functionLogicalIdByName(
+        template,
+        `SimTJ-${prefixWord(env)}-run-reconciler`,
       );
-    });
-    expect(hasInvoke).toBe(true);
-  });
+      expect(props.Targets ?? []).toHaveLength(1);
+      // An invoke permission exists for events.amazonaws.com on run-reconciler.
+      const permissions = template.findResources('AWS::Lambda::Permission');
+      const hasInvoke = Object.values(permissions).some((p) => {
+        const pp = (
+          p as { Properties: { Action?: string; Principal?: string; FunctionName?: unknown } }
+        ).Properties;
+        return (
+          pp.Action === 'lambda:InvokeFunction' &&
+          pp.Principal === 'events.amazonaws.com' &&
+          (joinText(pp.FunctionName).includes('run-reconciler') ||
+            (typeof pp.FunctionName === 'object' &&
+              JSON.stringify(pp.FunctionName).includes(reconcilerId)))
+        );
+      });
+      expect(hasInvoke).toBe(true);
+    },
+  );
 
   it.each(ENVS)('gives the reconciler rule a dead-letter queue in %s', (env) => {
     const template = templateFor(env);

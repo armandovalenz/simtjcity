@@ -165,16 +165,19 @@ describe('Feature: infrastructure-security — Realtime_Stack', () => {
   // AWS::IoT::Authorizer (12.1).
   // -------------------------------------------------------------------------
 
-  it.each(ENVS)('creates exactly one IoT custom authorizer named simtj-<env>-authorizer in %s', (env) => {
-    const template = templateFor(env);
-    template.resourceCountIs('AWS::IoT::Authorizer', 1);
-    template.hasResourceProperties('AWS::IoT::Authorizer', {
-      AuthorizerName: `simtj-${env}-authorizer`,
-      SigningDisabled: true,
-      EnableCachingForHttp: false,
-      Status: 'ACTIVE',
-    });
-  });
+  it.each(ENVS)(
+    'creates exactly one IoT custom authorizer named simtj-<env>-authorizer in %s',
+    (env) => {
+      const template = templateFor(env);
+      template.resourceCountIs('AWS::IoT::Authorizer', 1);
+      template.hasResourceProperties('AWS::IoT::Authorizer', {
+        AuthorizerName: `simtj-${env}-authorizer`,
+        SigningDisabled: true,
+        EnableCachingForHttp: false,
+        Status: 'ACTIVE',
+      });
+    },
+  );
 
   it.each(ENVS)('backs the authorizer with the authorizer function ARN in %s', (env) => {
     const template = templateFor(env);
@@ -193,51 +196,61 @@ describe('Feature: infrastructure-security — Realtime_Stack', () => {
   // The iot-authorizer ComponentFunction (10.4, 12.5, 14.42, IR-013).
   // -------------------------------------------------------------------------
 
-  it.each(ENVS)('runs the iot-authorizer function on nodejs24.x / arm64 with a 5 s timeout in %s', (env) => {
-    templateFor(env).hasResourceProperties('AWS::Lambda::Function', {
-      FunctionName: `${configFor(env).envPrefix}iot-authorizer`,
-      Runtime: 'nodejs24.x',
-      Architectures: ['arm64'],
-      Timeout: 5,
-    });
-  });
+  it.each(ENVS)(
+    'runs the iot-authorizer function on nodejs24.x / arm64 with a 5 s timeout in %s',
+    (env) => {
+      templateFor(env).hasResourceProperties('AWS::Lambda::Function', {
+        FunctionName: `${configFor(env).envPrefix}iot-authorizer`,
+        Runtime: 'nodejs24.x',
+        Architectures: ['arm64'],
+        Timeout: 5,
+      });
+    },
+  );
 
-  it.each(ENVS)('carries USER_POOL_ID / ACCEPTED_CLIENT_IDS / both table names / TOPIC_PREFIX, and no secret, in %s', (env) => {
-    const template = templateFor(env);
-    template.hasResourceProperties('AWS::Lambda::Function', {
-      FunctionName: `${configFor(env).envPrefix}iot-authorizer`,
-      Environment: {
-        Variables: Match.objectLike({
-          USER_POOL_ID: Match.anyValue(),
-          ACCEPTED_CLIENT_IDS: Match.anyValue(),
-          PROJECTS_TABLE_NAME: Match.anyValue(),
-          SIMULATIONS_TABLE_NAME: Match.anyValue(),
-          TOPIC_PREFIX: `simtj/${env}/`,
-        }),
-      },
-    });
+  it.each(ENVS)(
+    'carries USER_POOL_ID / ACCEPTED_CLIENT_IDS / both table names / TOPIC_PREFIX, and no secret, in %s',
+    (env) => {
+      const template = templateFor(env);
+      template.hasResourceProperties('AWS::Lambda::Function', {
+        FunctionName: `${configFor(env).envPrefix}iot-authorizer`,
+        Environment: {
+          Variables: Match.objectLike({
+            USER_POOL_ID: Match.anyValue(),
+            ACCEPTED_CLIENT_IDS: Match.anyValue(),
+            PROJECTS_TABLE_NAME: Match.anyValue(),
+            SIMULATIONS_TABLE_NAME: Match.anyValue(),
+            TOPIC_PREFIX: `simtj/${env}/`,
+          }),
+        },
+      });
 
-    // No secret-looking key in the authorizer environment (10.5).
-    const functions = template.findResources('AWS::Lambda::Function');
-    const authorizer = Object.values(functions).find(
-      (fn) =>
-        (fn.Properties as { FunctionName?: string }).FunctionName ===
-        `${configFor(env).envPrefix}iot-authorizer`,
-    );
-    const vars = (authorizer?.Properties as { Environment: { Variables: Record<string, unknown> } })
-      .Environment.Variables;
-    for (const key of Object.keys(vars)) {
-      expect(/secret|password|token|key$/i.test(key), `env key ${key} must be a name, not a secret`).toBe(
-        false,
+      // No secret-looking key in the authorizer environment (10.5).
+      const functions = template.findResources('AWS::Lambda::Function');
+      const authorizer = Object.values(functions).find(
+        (fn) =>
+          (fn.Properties as { FunctionName?: string }).FunctionName ===
+          `${configFor(env).envPrefix}iot-authorizer`,
       );
-    }
-  });
+      const vars = (
+        authorizer?.Properties as { Environment: { Variables: Record<string, unknown> } }
+      ).Environment.Variables;
+      for (const key of Object.keys(vars)) {
+        expect(
+          /secret|password|token|key$/i.test(key),
+          `env key ${key} must be a name, not a secret`,
+        ).toBe(false);
+      }
+    },
+  );
 
   it('accepts the E2E_Client only in dev (ACCEPTED_CLIENT_IDS)', () => {
     // dev carries the public + e2e client IDs; demo carries only the public one.
     templateFor('dev').hasResourceProperties('AWS::Lambda::Function', {
       FunctionName: `${configFor('dev').envPrefix}iot-authorizer`,
-      Environment: { Variables: Match.objectLike({ ACCEPTED_CLIENT_IDS: 'client-public,client-e2e' }) },
+      Environment: {
+        Variables: Match.objectLike({ ACCEPTED_CLIENT_IDS: 'client-public,client-e2e' }),
+      },
     });
     templateFor('demo').hasResourceProperties('AWS::Lambda::Function', {
       FunctionName: `${configFor('demo').envPrefix}iot-authorizer`,
@@ -249,64 +262,74 @@ describe('Feature: infrastructure-security — Realtime_Stack', () => {
   // The authorizer role: exactly GetItem on both tables + own-log write (IR-013).
   // -------------------------------------------------------------------------
 
-  it.each(ENVS)('grants the authorizer role exactly dynamodb:GetItem on the two tables plus the own-log write in %s', (env) => {
-    const statements = authorizerRoleStatements(env);
+  it.each(ENVS)(
+    'grants the authorizer role exactly dynamodb:GetItem on the two tables plus the own-log write in %s',
+    (env) => {
+      const statements = authorizerRoleStatements(env);
 
-    // The data statement: a single dynamodb:GetItem over exactly two resources.
-    const getItem = statements.filter(
-      (s) => (Array.isArray(s.Action) ? s.Action : [s.Action]).join(',') === 'dynamodb:GetItem',
-    );
-    expect(getItem, 'one dynamodb:GetItem statement').toHaveLength(1);
-    const resource = getItem[0]?.Resource;
-    expect(Array.isArray(resource)).toBe(true);
-    expect(resource as unknown[]).toHaveLength(2);
+      // The data statement: a single dynamodb:GetItem over exactly two resources.
+      const getItem = statements.filter(
+        (s) => (Array.isArray(s.Action) ? s.Action : [s.Action]).join(',') === 'dynamodb:GetItem',
+      );
+      expect(getItem, 'one dynamodb:GetItem statement').toHaveLength(1);
+      const resource = getItem[0]?.Resource;
+      expect(Array.isArray(resource)).toBe(true);
+      expect(resource as unknown[]).toHaveLength(2);
 
-    // The own-log-group write the construct adds (PLATFORM): CreateLogStream +
-    // PutLogEvents, scoped to one group's streams.
-    const logStatement = statements.filter((s) => {
-      const actions = Array.isArray(s.Action) ? s.Action : [s.Action];
-      return actions.includes('logs:PutLogEvents');
-    });
-    expect(logStatement, 'one own-log-group write statement').toHaveLength(1);
-    expect((logStatement[0]?.Action as string[]).sort()).toEqual([
-      'logs:CreateLogStream',
-      'logs:PutLogEvents',
-    ]);
+      // The own-log-group write the construct adds (PLATFORM): CreateLogStream +
+      // PutLogEvents, scoped to one group's streams.
+      const logStatement = statements.filter((s) => {
+        const actions = Array.isArray(s.Action) ? s.Action : [s.Action];
+        return actions.includes('logs:PutLogEvents');
+      });
+      expect(logStatement, 'one own-log-group write statement').toHaveLength(1);
+      expect((logStatement[0]?.Action as string[]).sort()).toEqual([
+        'logs:CreateLogStream',
+        'logs:PutLogEvents',
+      ]);
 
-    // Exactly these two statements — nothing else on the role.
-    expect(statements).toHaveLength(2);
-  });
+      // Exactly these two statements — nothing else on the role.
+      expect(statements).toHaveLength(2);
+    },
+  );
 
-  it.each(ENVS)('grants the authorizer role no S3 and no DynamoDB action other than GetItem in %s', (env) => {
-    const actions = allActions(authorizerRoleStatements(env));
-    // Negative: no s3: action at all.
-    expect(actions.some((a) => a.startsWith('s3:')), 'no s3 action on the authorizer role').toBe(
-      false,
-    );
-    // Negative: the only dynamodb action is GetItem (no Query/Put/Update/Delete/Scan).
-    const dynamo = actions.filter((a) => a.startsWith('dynamodb:'));
-    expect(dynamo).toEqual(['dynamodb:GetItem']);
-  });
+  it.each(ENVS)(
+    'grants the authorizer role no S3 and no DynamoDB action other than GetItem in %s',
+    (env) => {
+      const actions = allActions(authorizerRoleStatements(env));
+      // Negative: no s3: action at all.
+      expect(
+        actions.some((a) => a.startsWith('s3:')),
+        'no s3 action on the authorizer role',
+      ).toBe(false);
+      // Negative: the only dynamodb action is GetItem (no Query/Put/Update/Delete/Scan).
+      const dynamo = actions.filter((a) => a.startsWith('dynamodb:'));
+      expect(dynamo).toEqual(['dynamodb:GetItem']);
+    },
+  );
 
   // -------------------------------------------------------------------------
   // Lambda invoke permission for iot.amazonaws.com, scoped to the authorizer.
   // -------------------------------------------------------------------------
 
-  it.each(ENVS)('grants iot.amazonaws.com lambda:InvokeFunction scoped to the authorizer SourceArn in %s', (env) => {
-    const template = templateFor(env);
-    template.resourceCountIs('AWS::Lambda::Permission', 1);
-    const permissions = template.findResources('AWS::Lambda::Permission');
-    const props = Object.values(permissions)[0]?.Properties as {
-      Action: string;
-      Principal: string;
-      SourceArn: { 'Fn::GetAtt': [string, string] };
-    };
-    expect(props.Action).toBe('lambda:InvokeFunction');
-    expect(props.Principal).toBe('iot.amazonaws.com');
-    // SourceArn is the authorizer ARN, so only this authorizer can invoke it.
-    expect(props.SourceArn['Fn::GetAtt'][0]).toBe('IotAuthorizer');
-    expect(props.SourceArn['Fn::GetAtt'][1]).toBe('Arn');
-  });
+  it.each(ENVS)(
+    'grants iot.amazonaws.com lambda:InvokeFunction scoped to the authorizer SourceArn in %s',
+    (env) => {
+      const template = templateFor(env);
+      template.resourceCountIs('AWS::Lambda::Permission', 1);
+      const permissions = template.findResources('AWS::Lambda::Permission');
+      const props = Object.values(permissions)[0]?.Properties as {
+        Action: string;
+        Principal: string;
+        SourceArn: { 'Fn::GetAtt': [string, string] };
+      };
+      expect(props.Action).toBe('lambda:InvokeFunction');
+      expect(props.Principal).toBe('iot.amazonaws.com');
+      // SourceArn is the authorizer ARN, so only this authorizer can invoke it.
+      expect(props.SourceArn['Fn::GetAtt'][0]).toBe('IotAuthorizer');
+      expect(props.SourceArn['Fn::GetAtt'][1]).toBe('Arn');
+    },
+  );
 
   // -------------------------------------------------------------------------
   // The IoT ATS endpoint custom resource (A-39).
@@ -327,21 +350,24 @@ describe('Feature: infrastructure-security — Realtime_Stack', () => {
     templateFor(env).resourceCountIs('AWS::IoT::Policy', 0);
   });
 
-  it.each(ENVS)('leaves no static policy granting iot:Publish/Subscribe/Receive on * in %s', (env) => {
-    const template = templateFor(env);
-    // With zero AWS::IoT::Policy resources, no static policy can carry these
-    // actions; assert the absence directly on every IAM/IoT policy document too.
-    const broadIotActions = ['iot:Publish', 'iot:Subscribe', 'iot:Receive'];
-    const iamPolicies = template.findResources('AWS::IAM::Policy');
-    for (const policy of Object.values(iamPolicies)) {
-      const statements = (policy.Properties as { PolicyDocument: { Statement: IamStatement[] } })
-        .PolicyDocument.Statement;
-      for (const action of allActions(statements)) {
-        expect(broadIotActions.includes(action), `${action} must not appear`).toBe(false);
+  it.each(ENVS)(
+    'leaves no static policy granting iot:Publish/Subscribe/Receive on * in %s',
+    (env) => {
+      const template = templateFor(env);
+      // With zero AWS::IoT::Policy resources, no static policy can carry these
+      // actions; assert the absence directly on every IAM/IoT policy document too.
+      const broadIotActions = ['iot:Publish', 'iot:Subscribe', 'iot:Receive'];
+      const iamPolicies = template.findResources('AWS::IAM::Policy');
+      for (const policy of Object.values(iamPolicies)) {
+        const statements = (policy.Properties as { PolicyDocument: { Statement: IamStatement[] } })
+          .PolicyDocument.Statement;
+        for (const action of allActions(statements)) {
+          expect(broadIotActions.includes(action), `${action} must not appear`).toBe(false);
+        }
       }
-    }
-    template.resourceCountIs('AWS::IoT::Policy', 0);
-  });
+      template.resourceCountIs('AWS::IoT::Policy', 0);
+    },
+  );
 
   // -------------------------------------------------------------------------
   // Account-level IoT logging: owner Environment only (IS-5, 12.6).
@@ -373,14 +399,20 @@ describe('Feature: infrastructure-security — Realtime_Stack', () => {
     const policies = demo.findResources('AWS::IAM::Policy');
     // Find the policy whose actions are the CloudWatch Logs writes.
     const logging = Object.values(policies)
-      .map((p) => (p.Properties as { PolicyDocument: { Statement: IamStatement[] } }).PolicyDocument.Statement)
+      .map(
+        (p) =>
+          (p.Properties as { PolicyDocument: { Statement: IamStatement[] } }).PolicyDocument
+            .Statement,
+      )
       .find((statements) => allActions(statements).includes('logs:CreateLogGroup'));
     expect(logging, 'IoT logging role policy present').toBeDefined();
     const actions = allActions(logging as IamStatement[]).sort();
     expect(actions).toEqual(['logs:CreateLogGroup', 'logs:CreateLogStream', 'logs:PutLogEvents']);
     // Scoped to two resources: the group ARN and its stream wildcard — never '*'.
     for (const statement of logging as IamStatement[]) {
-      const resources = Array.isArray(statement.Resource) ? statement.Resource : [statement.Resource];
+      const resources = Array.isArray(statement.Resource)
+        ? statement.Resource
+        : [statement.Resource];
       expect(resources.includes('*'), 'logging role must not grant on *').toBe(false);
     }
   });
@@ -397,9 +429,11 @@ describe('Feature: infrastructure-security — Realtime_Stack', () => {
     // is the logging role, which the owner Environment alone creates).
     const roles = dev.findResources('AWS::IAM::Role');
     for (const role of Object.values(roles)) {
-      const statements =
-        (role.Properties as { AssumeRolePolicyDocument: { Statement: { Principal?: { Service?: unknown } }[] } })
-          .AssumeRolePolicyDocument.Statement;
+      const statements = (
+        role.Properties as {
+          AssumeRolePolicyDocument: { Statement: { Principal?: { Service?: unknown } }[] };
+        }
+      ).AssumeRolePolicyDocument.Statement;
       for (const statement of statements) {
         expect(statement.Principal?.Service).not.toBe('iot.amazonaws.com');
       }

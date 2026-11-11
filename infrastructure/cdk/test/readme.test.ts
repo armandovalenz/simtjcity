@@ -55,7 +55,12 @@ describe('infrastructure README', () => {
       .split('\n')
       .filter((l) => l.startsWith('|'))
       .slice(2) // header + separator
-      .map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
+      .map((l) =>
+        l
+          .split('|')
+          .slice(1, -1)
+          .map((c) => c.trim()),
+      );
 
     const targets = [
       { name: 'Pre_Token_Trigger p95', match: /Pre_Token_Trigger p95/i },

@@ -21,12 +21,12 @@
           PolicyDocument:
             Statement:
               - Effect: Deny
-                Principal: "*"
-                Action: "s3:*"
-                Resource: "*"
+                Principal: '*'
+                Action: 's3:*'
+                Resource: '*'
                 Condition:
                   Bool:
-                    "aws:SecureTransport": "false"
+                    'aws:SecureTransport': 'false'
   expectations:
     rules:
       s3_bucket_block_public_access: PASS

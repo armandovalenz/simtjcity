@@ -95,6 +95,7 @@ function buildObservability(
     projectsTable: metadata.projectsTable,
     simulationsTable: metadata.simulationsTable,
     limits: cost.limits,
+    iotDataEndpoint: 'a1b2c3d4e5f6g7-ats.iot.us-west-2.amazonaws.com',
   });
   const realtime = new RealtimeStack(app, `${prefix}Realtime`, {
     config,
@@ -115,6 +116,10 @@ function buildObservability(
       runCreate: simulation.functionsById['run-create'].fn,
       runRead: simulation.functionsById['run-read'].fn,
       runCancel: simulation.functionsById['run-cancel'].fn,
+    },
+    jobStateMachineArns: {
+      networkPrep: simulation.networkPrepStateMachine.stateMachine.stateMachineArn,
+      demandBuild: simulation.demandBuildStateMachine.stateMachine.stateMachineArn,
     },
     agents: agents.runtimes,
   });
@@ -177,7 +182,11 @@ interface AlarmProps {
     Id: string;
     Expression?: string;
     ReturnData?: boolean;
-    MetricStat?: { Period?: number; Stat?: string; Metric?: { MetricName?: string; Namespace?: string } };
+    MetricStat?: {
+      Period?: number;
+      Stat?: string;
+      Metric?: { MetricName?: string; Namespace?: string };
+    };
   }>;
 }
 
@@ -352,40 +361,46 @@ describe('Feature: infrastructure-security — Observability_Stack', () => {
 
   // ---- Per-function alarms (18.3) ------------------------------------------
 
-  it.each(ENVS)('builds the per-function Errors/Throttles alarms at >= 1 / 300s Sum in %s', (env) => {
-    const alarms = alarmsByName(templateFor(env));
-    const word = prefixWord(env);
-    // Spot-check a representative function present across the inventory; the
-    // count test above guarantees one pair for every function.
-    for (const [suffix, metric] of [
-      ['Errors', 'Errors'],
-      ['Throttles', 'Throttles'],
-    ] as const) {
-      const a = alarm(alarms, `SimTJ-${word}-Fn-project-${suffix}`);
-      expect(a.Namespace).toBe('AWS/Lambda');
-      expect(a.MetricName).toBe(metric);
-      expect(a.Threshold).toBe(1);
-      expect(a.Period).toBe(300);
-      expect(a.Statistic).toBe('Sum');
-      expect(a.ComparisonOperator).toBe('GreaterThanOrEqualToThreshold');
-    }
-    // Every per-function alarm shares the same threshold/period/statistic.
-    for (const [name, a] of alarms) {
-      if (/^SimTJ-\w+-Fn-.+-(Errors|Throttles)$/.test(name)) {
-        expect(a.Namespace, name).toBe('AWS/Lambda');
-        expect(a.Threshold, name).toBe(1);
-        expect(a.Period, name).toBe(300);
-        expect(a.Statistic, name).toBe('Sum');
-        expect(a.ComparisonOperator, name).toBe('GreaterThanOrEqualToThreshold');
+  it.each(ENVS)(
+    'builds the per-function Errors/Throttles alarms at >= 1 / 300s Sum in %s',
+    (env) => {
+      const alarms = alarmsByName(templateFor(env));
+      const word = prefixWord(env);
+      // Spot-check a representative function present across the inventory; the
+      // count test above guarantees one pair for every function.
+      for (const [suffix, metric] of [
+        ['Errors', 'Errors'],
+        ['Throttles', 'Throttles'],
+      ] as const) {
+        const a = alarm(alarms, `SimTJ-${word}-Fn-project-${suffix}`);
+        expect(a.Namespace).toBe('AWS/Lambda');
+        expect(a.MetricName).toBe(metric);
+        expect(a.Threshold).toBe(1);
+        expect(a.Period).toBe(300);
+        expect(a.Statistic).toBe('Sum');
+        expect(a.ComparisonOperator).toBe('GreaterThanOrEqualToThreshold');
       }
-    }
-  });
+      // Every per-function alarm shares the same threshold/period/statistic.
+      for (const [name, a] of alarms) {
+        if (/^SimTJ-\w+-Fn-.+-(Errors|Throttles)$/.test(name)) {
+          expect(a.Namespace, name).toBe('AWS/Lambda');
+          expect(a.Threshold, name).toBe(1);
+          expect(a.Period, name).toBe(300);
+          expect(a.Statistic, name).toBe('Sum');
+          expect(a.ComparisonOperator, name).toBe('GreaterThanOrEqualToThreshold');
+        }
+      }
+    },
+  );
 
-  it.each(ENVS)('includes the Pre_Token_Trigger Errors alarm in the per-function loop in %s', (env) => {
-    const alarms = alarmsByName(templateFor(env));
-    expect(alarms.has(`SimTJ-${prefixWord(env)}-Fn-pre-token-Errors`)).toBe(true);
-    expect(alarms.has(`SimTJ-${prefixWord(env)}-Fn-pre-token-Throttles`)).toBe(true);
-  });
+  it.each(ENVS)(
+    'includes the Pre_Token_Trigger Errors alarm in the per-function loop in %s',
+    (env) => {
+      const alarms = alarmsByName(templateFor(env));
+      expect(alarms.has(`SimTJ-${prefixWord(env)}-Fn-pre-token-Errors`)).toBe(true);
+      expect(alarms.has(`SimTJ-${prefixWord(env)}-Fn-pre-token-Throttles`)).toBe(true);
+    },
+  );
 
   // ---- API 5xx error-rate alarm (18.4) -------------------------------------
 
@@ -456,16 +471,19 @@ describe('Feature: infrastructure-security — Observability_Stack', () => {
     expect(a.ComparisonOperator).toBe('GreaterThanOrEqualToThreshold');
   });
 
-  it.each(ENVS)('alarms the account-level SES complaint rate >= 0.001 / 300s Maximum in %s', (env) => {
-    const alarms = alarmsByName(templateFor(env));
-    const a = alarm(alarms, `SimTJ-${prefixWord(env)}-SES-AccountComplaintRate`);
-    expect(a.Namespace).toBe('AWS/SES');
-    expect(a.MetricName).toBe('Reputation.ComplaintRate');
-    expect(a.Threshold).toBe(0.001);
-    expect(a.Period).toBe(300);
-    expect(a.Statistic).toBe('Maximum');
-    expect(a.ComparisonOperator).toBe('GreaterThanOrEqualToThreshold');
-  });
+  it.each(ENVS)(
+    'alarms the account-level SES complaint rate >= 0.001 / 300s Maximum in %s',
+    (env) => {
+      const alarms = alarmsByName(templateFor(env));
+      const a = alarm(alarms, `SimTJ-${prefixWord(env)}-SES-AccountComplaintRate`);
+      expect(a.Namespace).toBe('AWS/SES');
+      expect(a.MetricName).toBe('Reputation.ComplaintRate');
+      expect(a.Threshold).toBe(0.001);
+      expect(a.Period).toBe(300);
+      expect(a.Statistic).toBe('Maximum');
+      expect(a.ComparisonOperator).toBe('GreaterThanOrEqualToThreshold');
+    },
+  );
 
   it.each(ENVS)(
     'alarms the configuration-set Send sum over 86400s > sesDailySendAlarmThreshold in %s',
@@ -482,37 +500,48 @@ describe('Feature: infrastructure-security — Observability_Stack', () => {
     },
   );
 
-  it.each(ENVS)('dimensions the daily-send alarm on this Environment configuration set in %s', (env) => {
-    templateFor(env).hasResourceProperties('AWS::CloudWatch::Alarm', {
-      AlarmName: `SimTJ-${prefixWord(env)}-SES-ConfigSetDailySend`,
-      Dimensions: [{ Name: 'ses:configuration-set', Value: `simtj-${lowerWord(env)}-auth-email` }],
-    });
-  });
+  it.each(ENVS)(
+    'dimensions the daily-send alarm on this Environment configuration set in %s',
+    (env) => {
+      templateFor(env).hasResourceProperties('AWS::CloudWatch::Alarm', {
+        AlarmName: `SimTJ-${prefixWord(env)}-SES-ConfigSetDailySend`,
+        Dimensions: [
+          { Name: 'ses:configuration-set', Value: `simtj-${lowerWord(env)}-auth-email` },
+        ],
+      });
+    },
+  );
 
-  it.each(ENVS)('states the account-wide scope in the two SES reputation alarm names (R-13) in %s', (env) => {
-    const alarms = alarmsByName(templateFor(env));
-    for (const metric of ['BounceRate', 'ComplaintRate']) {
-      const name = `SimTJ-${prefixWord(env)}-SES-Account${metric}`;
-      const a = alarm(alarms, name);
-      // Both the NAME and the description carry "Account" so the shared scope
-      // is unmistakable to an operator (R-13).
-      expect(name).toContain('Account');
-      expect(a.AlarmDescription ?? '').toContain('Account');
-    }
-  });
+  it.each(ENVS)(
+    'states the account-wide scope in the two SES reputation alarm names (R-13) in %s',
+    (env) => {
+      const alarms = alarmsByName(templateFor(env));
+      for (const metric of ['BounceRate', 'ComplaintRate']) {
+        const name = `SimTJ-${prefixWord(env)}-SES-Account${metric}`;
+        const a = alarm(alarms, name);
+        // Both the NAME and the description carry "Account" so the shared scope
+        // is unmistakable to an operator (R-13).
+        expect(name).toContain('Account');
+        expect(a.AlarmDescription ?? '').toContain('Account');
+      }
+    },
+  );
 
   // ---- Project-deletion failure alarm (22.9) -------------------------------
 
-  it.each(ENVS)('alarms NumberOfMessagesSent >= 1 / 300s Sum on the project-delete queue in %s', (env) => {
-    const alarms = alarmsByName(templateFor(env));
-    const a = alarm(alarms, `SimTJ-${prefixWord(env)}-ProjectDeletion-Failures`);
-    expect(a.Namespace).toBe('AWS/SQS');
-    expect(a.MetricName).toBe('NumberOfMessagesSent');
-    expect(a.Threshold).toBe(1);
-    expect(a.Period).toBe(300);
-    expect(a.Statistic).toBe('Sum');
-    expect(a.ComparisonOperator).toBe('GreaterThanOrEqualToThreshold');
-  });
+  it.each(ENVS)(
+    'alarms NumberOfMessagesSent >= 1 / 300s Sum on the project-delete queue in %s',
+    (env) => {
+      const alarms = alarmsByName(templateFor(env));
+      const a = alarm(alarms, `SimTJ-${prefixWord(env)}-ProjectDeletion-Failures`);
+      expect(a.Namespace).toBe('AWS/SQS');
+      expect(a.MetricName).toBe('NumberOfMessagesSent');
+      expect(a.Threshold).toBe(1);
+      expect(a.Period).toBe(300);
+      expect(a.Statistic).toBe('Sum');
+      expect(a.ComparisonOperator).toBe('GreaterThanOrEqualToThreshold');
+    },
+  );
 
   // ---- Credential-free / byte-stable synth (1.7) ---------------------------
 

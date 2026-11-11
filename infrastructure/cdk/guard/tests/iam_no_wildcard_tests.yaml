@@ -41,12 +41,12 @@
           PolicyDocument:
             Statement:
               - Effect: Deny
-                Principal: "*"
-                Action: "s3:*"
-                Resource: "*"
+                Principal: '*'
+                Action: 's3:*'
+                Resource: '*'
                 Condition:
                   Bool:
-                    "aws:SecureTransport": "false"
+                    'aws:SecureTransport': 'false'
   expectations:
     rules:
       iam_policy_no_data_service_wildcard: PASS
@@ -64,8 +64,8 @@
           PolicyDocument:
             Statement:
               - Effect: Allow
-                Action: "*"
-                Resource: "*"
+                Action: '*'
+                Resource: '*'
       S3WildcardManagedPolicy:
         Type: AWS::IAM::ManagedPolicy
         Properties:
@@ -75,7 +75,7 @@
                 Action:
                   - s3:GetObject
                   - dynamodb:*
-                Resource: "*"
+                Resource: '*'
       BedrockWildcardRole:
         Type: AWS::IAM::Role
         Properties:
@@ -85,7 +85,7 @@
                 Statement:
                   - Effect: Allow
                     Action: bedrock:*
-                    Resource: "*"
+                    Resource: '*'
   expectations:
     rules:
       iam_policy_no_data_service_wildcard: FAIL

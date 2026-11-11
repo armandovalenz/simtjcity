@@ -46,9 +46,7 @@ function validBlock(env: EnvName): Record<string, unknown> {
     sesExistingIdentity: true,
     monthlyBudgetUsd: 100,
     alertEmails: ['alerts@forkork.com'],
-    bedrockModelArns: [
-      'arn:aws:bedrock:us-west-2:000000000000:inference-profile/claude-sonnet',
-    ],
+    bedrockModelArns: ['arn:aws:bedrock:us-west-2:000000000000:inference-profile/claude-sonnet'],
     tileStyleUrl: 'https://api.maptiler.com/maps/streets-v2/style.json',
     tileAttribution: '© MapTiler © OpenStreetMap contributors',
     iotLoggingOwner: 'demo',
@@ -67,10 +65,7 @@ describe('loadConfig — happy path', () => {
     expect(cfg.lowerPrefix).toBe('simtj-dev-');
     expect(cfg.web.hostedZoneId).toBe('UNSET');
     expect(cfg.tiles.apiKey).toBe('UNSET');
-    expect(cfg.web.origins).toEqual([
-      'https://dev.simtjcity.forkork.com',
-      'http://localhost:5173',
-    ]);
+    expect(cfg.web.origins).toEqual(['https://dev.simtjcity.forkork.com', 'http://localhost:5173']);
     expect(cfg.auth.e2eClient).toBe(true);
     expect(cfg.observability.retentionDays).toBe(30);
     expect(cfg.observability.logLevel).toBe('DEBUG');
@@ -114,7 +109,10 @@ describe('loadConfig — happy path', () => {
   });
 
   it('derives the inference profile id from the bedrock ARN list', () => {
-    const cfg = loadConfig(reader({ env: 'dev', region: 'us-west-2' }, { dev: validBlock('dev') }), {});
+    const cfg = loadConfig(
+      reader({ env: 'dev', region: 'us-west-2' }, { dev: validBlock('dev') }),
+      {},
+    );
     expect(cfg.bedrock.inferenceProfileId).toBe('claude-sonnet');
   });
 
@@ -135,9 +133,9 @@ describe('loadConfig — error cases (message is SIMTJ_CONFIG_<KIND>: <key>)', (
     expect(() => loadConfig(reader({ region: 'us-west-2' }, COMMITTED), {})).toThrow(
       'SIMTJ_CONFIG_INVALID: env',
     );
-    expect(() =>
-      loadConfig(reader({ env: 'prod', region: 'us-west-2' }, COMMITTED), {}),
-    ).toThrow('SIMTJ_CONFIG_INVALID: env');
+    expect(() => loadConfig(reader({ env: 'prod', region: 'us-west-2' }, COMMITTED), {})).toThrow(
+      'SIMTJ_CONFIG_INVALID: env',
+    );
   });
 
   it('reports a missing region as MISSING', () => {
@@ -232,10 +230,7 @@ describe('loadConfig — error cases (message is SIMTJ_CONFIG_<KIND>: <key>)', (
       ),
       {},
     );
-    expect(cfg.web.origins).toEqual([
-      'https://dev.simtjcity.forkork.com',
-      'http://localhost:5173',
-    ]);
+    expect(cfg.web.origins).toEqual(['https://dev.simtjcity.forkork.com', 'http://localhost:5173']);
   });
 });
 

@@ -147,7 +147,9 @@ function getObjectBytes(bucket, key) {
  * @returns {string}
  */
 function readManifestWriterRole(bucket, key) {
-  const head = JSON.parse(aws(['s3api', 'head-object', '--bucket', bucket, '--key', key]).toString('utf8'));
+  const head = JSON.parse(
+    aws(['s3api', 'head-object', '--bucket', bucket, '--key', key]).toString('utf8'),
+  );
   const meta = head && typeof head === 'object' ? head.Metadata : undefined;
   const role = meta && typeof meta === 'object' ? meta['writer-role'] : undefined;
   return typeof role === 'string' ? role : '';
@@ -163,7 +165,9 @@ function readManifestWriterRole(bucket, key) {
  * @returns {string}
  */
 function readManifestCompletionTime(bucket, key) {
-  const head = JSON.parse(aws(['s3api', 'head-object', '--bucket', bucket, '--key', key]).toString('utf8'));
+  const head = JSON.parse(
+    aws(['s3api', 'head-object', '--bucket', bucket, '--key', key]).toString('utf8'),
+  );
   return head && typeof head.LastModified === 'string' ? head.LastModified : '';
 }
 

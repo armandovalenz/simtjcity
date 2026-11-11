@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  checkPhysicalName,
-  envPrefix,
-  lowerPrefix,
-  runtimePrefix,
-  stackName,
-} from './naming.js';
+import { checkPhysicalName, envPrefix, lowerPrefix, runtimePrefix, stackName } from './naming.js';
 
 describe('naming prefixes', () => {
   it('builds the mixed-case Env_Prefix', () => {
@@ -38,7 +32,9 @@ describe('checkPhysicalName', () => {
   });
 
   it('accepts a correctly prefixed lowercase name', () => {
-    expect(checkPhysicalName('lowercase', 'simtj-dev-artifacts', 'dev')).toBe('simtj-dev-artifacts');
+    expect(checkPhysicalName('lowercase', 'simtj-dev-artifacts', 'dev')).toBe(
+      'simtj-dev-artifacts',
+    );
   });
 
   it('accepts a valid AgentCore runtime name', () => {

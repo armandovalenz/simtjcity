@@ -22,12 +22,7 @@
 import { describe, expect, it } from 'vitest';
 
 import cdkJson from '../cdk.json' with { type: 'json' };
-import {
-  ConfigError,
-  type ContextReader,
-  type EnvName,
-  loadConfig,
-} from '../lib/config.js';
+import { ConfigError, type ContextReader, type EnvName, loadConfig } from '../lib/config.js';
 
 /**
  * A `ContextReader` over a top-level `-c` override map plus an `environments`
@@ -82,7 +77,11 @@ function loadCommitted(env: EnvName) {
 }
 
 /** Load a single-env fixture built from `validBlock` plus `overrides`. */
-function loadWith(env: EnvName, overrides: Record<string, unknown>, top: Record<string, unknown> = {}) {
+function loadWith(
+  env: EnvName,
+  overrides: Record<string, unknown>,
+  top: Record<string, unknown> = {},
+) {
   const block = { ...validBlock(env), ...overrides };
   return loadConfig(reader({ env, region: 'us-west-2', ...top }, { [env]: block }), {});
 }
@@ -159,11 +158,7 @@ describe('loadConfig example — one case per CDK-context-keys error message', (
 
   it('account — resolved account differs from the per-env account', () => {
     expect(() =>
-      loadWith(
-        'dev',
-        { devAccount: '111111111111' },
-        { account: '222222222222' },
-      ),
+      loadWith('dev', { devAccount: '111111111111' }, { account: '222222222222' }),
     ).toThrow('SIMTJ_CONFIG_INVALID: account');
   });
 
@@ -182,7 +177,11 @@ describe('loadConfig example — one case per CDK-context-keys error message', (
   });
 
   it('webHostedZoneId — set but not the Z-prefixed pattern', () => {
-    expectError('dev', { webHostedZoneId: 'not-a-zone-id' }, 'SIMTJ_CONFIG_INVALID: webHostedZoneId');
+    expectError(
+      'dev',
+      { webHostedZoneId: 'not-a-zone-id' },
+      'SIMTJ_CONFIG_INVALID: webHostedZoneId',
+    );
   });
 
   it('webOrigins — contains a wildcard', () => {
@@ -198,19 +197,35 @@ describe('loadConfig example — one case per CDK-context-keys error message', (
   });
 
   it('authDomainName — not a strict subdomain of the zone', () => {
-    expectError('dev', { authDomainName: 'auth.example.com' }, 'SIMTJ_CONFIG_INVALID: authDomainName');
+    expectError(
+      'dev',
+      { authDomainName: 'auth.example.com' },
+      'SIMTJ_CONFIG_INVALID: authDomainName',
+    );
   });
 
   it('authDomainPrefix — contains a reserved word', () => {
-    expectError('dev', { authDomainPrefix: 'simtj-cognito' }, 'SIMTJ_CONFIG_INVALID: authDomainPrefix');
+    expectError(
+      'dev',
+      { authDomainPrefix: 'simtj-cognito' },
+      'SIMTJ_CONFIG_INVALID: authDomainPrefix',
+    );
   });
 
   it('authCallbackPath — does not start with a slash', () => {
-    expectError('dev', { authCallbackPath: 'auth/callback' }, 'SIMTJ_CONFIG_INVALID: authCallbackPath');
+    expectError(
+      'dev',
+      { authCallbackPath: 'auth/callback' },
+      'SIMTJ_CONFIG_INVALID: authCallbackPath',
+    );
   });
 
   it('authLogoutPath — contains a query string', () => {
-    expectError('dev', { authLogoutPath: '/signed-out?x=1' }, 'SIMTJ_CONFIG_INVALID: authLogoutPath');
+    expectError(
+      'dev',
+      { authLogoutPath: '/signed-out?x=1' },
+      'SIMTJ_CONFIG_INVALID: authLogoutPath',
+    );
   });
 
   it('refreshTokenValidityHours — outside 1..720', () => {
@@ -222,11 +237,19 @@ describe('loadConfig example — one case per CDK-context-keys error message', (
   });
 
   it('sesSenderDomain — not a lowercase DNS name', () => {
-    expectError('dev', { sesSenderDomain: 'not_a_domain' }, 'SIMTJ_CONFIG_INVALID: sesSenderDomain');
+    expectError(
+      'dev',
+      { sesSenderDomain: 'not_a_domain' },
+      'SIMTJ_CONFIG_INVALID: sesSenderDomain',
+    );
   });
 
   it('sesSenderLocalPart — invalid characters', () => {
-    expectError('dev', { sesSenderLocalPart: 'no reply' }, 'SIMTJ_CONFIG_INVALID: sesSenderLocalPart');
+    expectError(
+      'dev',
+      { sesSenderLocalPart: 'no reply' },
+      'SIMTJ_CONFIG_INVALID: sesSenderLocalPart',
+    );
   });
 
   it('sesSenderEmail — missing when no domain is set', () => {
@@ -250,7 +273,11 @@ describe('loadConfig example — one case per CDK-context-keys error message', (
   });
 
   it('sesExistingIdentity — non-boolean value', () => {
-    expectError('dev', { sesExistingIdentity: 'maybe' }, 'SIMTJ_CONFIG_INVALID: sesExistingIdentity');
+    expectError(
+      'dev',
+      { sesExistingIdentity: 'maybe' },
+      'SIMTJ_CONFIG_INVALID: sesExistingIdentity',
+    );
   });
 
   it('sesHostedZoneId — set but not the Z-prefixed pattern', () => {
@@ -302,11 +329,19 @@ describe('loadConfig example — one case per CDK-context-keys error message', (
   });
 
   it('evaluationImageDigest — not a sha256 digest', () => {
-    expectError('dev', { evaluationImageDigest: 'v1' }, 'SIMTJ_CONFIG_INVALID: evaluationImageDigest');
+    expectError(
+      'dev',
+      { evaluationImageDigest: 'v1' },
+      'SIMTJ_CONFIG_INVALID: evaluationImageDigest',
+    );
   });
 
   it('runTaskTimeoutSeconds — below the minimum', () => {
-    expectError('dev', { runTaskTimeoutSeconds: 10 }, 'SIMTJ_CONFIG_INVALID: runTaskTimeoutSeconds');
+    expectError(
+      'dev',
+      { runTaskTimeoutSeconds: 10 },
+      'SIMTJ_CONFIG_INVALID: runTaskTimeoutSeconds',
+    );
   });
 
   it('sumoCpu — above 4096', () => {
@@ -314,7 +349,11 @@ describe('loadConfig example — one case per CDK-context-keys error message', (
   });
 
   it('sumoMemoryMiB — invalid Fargate pair', () => {
-    expectError('dev', { sumoCpu: 2048, sumoMemoryMiB: 512 }, 'SIMTJ_CONFIG_INVALID: sumoMemoryMiB');
+    expectError(
+      'dev',
+      { sumoCpu: 2048, sumoMemoryMiB: 512 },
+      'SIMTJ_CONFIG_INVALID: sumoMemoryMiB',
+    );
   });
 
   it('prepCpu — above 4096', () => {
@@ -322,11 +361,19 @@ describe('loadConfig example — one case per CDK-context-keys error message', (
   });
 
   it('prepMemoryMiB — invalid Fargate pair', () => {
-    expectError('dev', { prepCpu: 1024, prepMemoryMiB: 512 }, 'SIMTJ_CONFIG_INVALID: prepMemoryMiB');
+    expectError(
+      'dev',
+      { prepCpu: 1024, prepMemoryMiB: 512 },
+      'SIMTJ_CONFIG_INVALID: prepMemoryMiB',
+    );
   });
 
   it('limits — unknown limit name', () => {
-    expectError('dev', { limits: { notARealLimit: 5 } }, 'SIMTJ_CONFIG_INVALID: limits.notARealLimit');
+    expectError(
+      'dev',
+      { limits: { notARealLimit: 5 } },
+      'SIMTJ_CONFIG_INVALID: limits.notARealLimit',
+    );
   });
 
   it('limits.maxProjectDeletionSeconds — above projectDeleteTimeoutSeconds (IS-15)', () => {
@@ -350,7 +397,11 @@ describe('loadConfig example — one case per CDK-context-keys error message', (
   });
 
   it('tileStyleUrl — not https', () => {
-    expectError('dev', { tileStyleUrl: 'http://api.maptiler.com/x' }, 'SIMTJ_CONFIG_INVALID: tileStyleUrl');
+    expectError(
+      'dev',
+      { tileStyleUrl: 'http://api.maptiler.com/x' },
+      'SIMTJ_CONFIG_INVALID: tileStyleUrl',
+    );
   });
 
   it('githubRepo — malformed slug', () => {
@@ -395,7 +446,10 @@ describe('loadConfig example — rejected value never reaches the message', () =
   it('omits the mistyped account number from the error message', () => {
     let err: unknown;
     try {
-      loadConfig(reader({ env: 'dev', region: 'us-west-2', account: '12345secret' }, COMMITTED), {});
+      loadConfig(
+        reader({ env: 'dev', region: 'us-west-2', account: '12345secret' }, COMMITTED),
+        {},
+      );
     } catch (e) {
       err = e;
     }

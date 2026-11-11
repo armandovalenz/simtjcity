@@ -111,9 +111,7 @@ const auth = new AuthStack(app, p('Auth'), {
   // Spread the optional cert so `exactOptionalPropertyTypes` sees the prop as
   // absent (not `undefined`) when `authDomainName` is unset — the committed
   // default — which keeps the Auth_Stack on its Cognito prefix domain.
-  ...(webCert.authCertificate !== undefined
-    ? { authCertificate: webCert.authCertificate }
-    : {}),
+  ...(webCert.authCertificate !== undefined ? { authCertificate: webCert.authCertificate } : {}),
 });
 
 // Agents_Stack: the two product-agent AgentCore runtimes (planning, evaluation)
@@ -129,6 +127,26 @@ const auth = new AuthStack(app, p('Auth'), {
 // `agents.runtimes` so the AI_Worker_Functions get
 // `bedrock-agentcore:InvokeAgentRuntime` on exactly these runtimes (13.9).
 const agents = new AgentsStack(app, p('Agents'), { config: cfg });
+
+// Realtime_Stack: the AWS IoT Core authenticated-MQTT-over-WSS plane (the IoT
+// custom authorizer and its `ComponentFunction`, the ATS endpoint custom
+// resource, and — only in the Environment named by `cfg.iotLoggingOwner` — the
+// account-level IoT logging). It owns `realtime-mqtt` runtime code, so it is
+// tagged with that `ownerSpec`. It takes `auth.userPool` and
+// `auth.acceptedClientIds` (the authorizer validates the connection JWT against
+// them, 14.42) and the two Metadata_Stack tables (the authorizer's
+// `dynamodb:GetItem` grant, IR-013), and adds its own scoped IAM from
+// `PERMISSIONS`. The Web_Stack (task 18) reads `realtime.iotEndpointAddress` for
+// the Runtime_Config `iotEndpoint` field and `realtime.authorizerName` for the
+// browser WSS connection; the Observability_Stack reads `realtime.functions`.
+const realtime = new RealtimeStack(app, p('Realtime'), {
+  config: cfg,
+  ownerSpec: 'realtime-mqtt',
+  userPool: auth.userPool,
+  acceptedClientIds: auth.acceptedClientIds,
+  projectsTable: metadata.projectsTable,
+  simulationsTable: metadata.simulationsTable,
+});
 
 // Simulation_Stack: the run-lifecycle compute plane (SUMO ECR repository, the
 // ECS cluster, the three ARM64 Fargate jobs and the run lifecycle Lambda
@@ -150,26 +168,9 @@ const simulation = new SimulationStack(app, p('Simulation'), {
   projectsTable: metadata.projectsTable,
   simulationsTable: metadata.simulationsTable,
   limits: cost.limits,
-});
-
-// Realtime_Stack: the AWS IoT Core authenticated-MQTT-over-WSS plane (the IoT
-// custom authorizer and its `ComponentFunction`, the ATS endpoint custom
-// resource, and — only in the Environment named by `cfg.iotLoggingOwner` — the
-// account-level IoT logging). It owns `realtime-mqtt` runtime code, so it is
-// tagged with that `ownerSpec`. It takes `auth.userPool` and
-// `auth.acceptedClientIds` (the authorizer validates the connection JWT against
-// them, 14.42) and the two Metadata_Stack tables (the authorizer's
-// `dynamodb:GetItem` grant, IR-013), and adds its own scoped IAM from
-// `PERMISSIONS`. The Web_Stack (task 18) reads `realtime.iotEndpointAddress` for
-// the Runtime_Config `iotEndpoint` field and `realtime.authorizerName` for the
-// browser WSS connection; the Observability_Stack reads `realtime.functions`.
-const realtime = new RealtimeStack(app, p('Realtime'), {
-  config: cfg,
-  ownerSpec: 'realtime-mqtt',
-  userPool: auth.userPool,
-  acceptedClientIds: auth.acceptedClientIds,
-  projectsTable: metadata.projectsTable,
-  simulationsTable: metadata.simulationsTable,
+  // SR-08 / IR-013: the run functions and the SUMO task publish over the IoT
+  // data plane, so the Realtime_Stack (which resolves the endpoint) comes first.
+  iotDataEndpoint: realtime.iotEndpointAddress,
 });
 
 // Api_Stack: the API Gateway v2 HTTP API — the single authenticated front door
@@ -200,6 +201,11 @@ const api = new ApiStack(app, p('Api'), {
     runCreate: simulation.functionsById['run-create'].fn,
     runRead: simulation.functionsById['run-read'].fn,
     runCancel: simulation.functionsById['run-cancel'].fn,
+  },
+  // `area` and `demand-input` start these machines (IR-009, IR-007).
+  jobStateMachineArns: {
+    networkPrep: simulation.networkPrepStateMachine.stateMachine.stateMachineArn,
+    demandBuild: simulation.demandBuildStateMachine.stateMachine.stateMachineArn,
   },
   // The two AgentCore runtimes back the AI_Worker_Functions'
   // `bedrock-agentcore:InvokeAgentRuntime` grants on exactly their own runtime
@@ -266,12 +272,7 @@ const observability = new ObservabilityStack(app, p('Observability'), {
   runStateMachine: simulation.runStateMachine.stateMachine,
   networkPrepStateMachine: simulation.networkPrepStateMachine.stateMachine,
   demandBuildStateMachine: simulation.demandBuildStateMachine.stateMachine,
-  functions: [
-    ...auth.functions,
-    ...simulation.functions,
-    ...realtime.functions,
-    ...api.functions,
-  ],
+  functions: [...auth.functions, ...simulation.functions, ...realtime.functions, ...api.functions],
   httpApiId: api.httpApi.apiId,
   apiStageName: api.defaultStage.stageName,
   projectsTable: metadata.projectsTable,

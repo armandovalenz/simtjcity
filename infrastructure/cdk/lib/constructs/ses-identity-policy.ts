@@ -117,9 +117,7 @@ export class SesIdentityPolicy extends Construct {
         PolicyName: props.policyName,
         Policy: policyDocument,
       },
-      physicalResourceId: PhysicalResourceId.of(
-        `ses-identity-policy-${props.policyName}`,
-      ),
+      physicalResourceId: PhysicalResourceId.of(`ses-identity-policy-${props.policyName}`),
     });
 
     new AwsCustomResource(this, 'Policy', {

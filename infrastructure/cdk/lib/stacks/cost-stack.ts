@@ -162,7 +162,14 @@ export class CostStack extends SimtjStack {
     for (const def of LIMIT_DEFINITIONS) {
       new StringParameter(this, `Limit-${def.name}`, {
         parameterName: this.limitParameterName(def.name),
-        stringValue: String(def.default),
+        // The resolved value: a context `limits` override is deployed, not only
+        // validated. `runTaskTimeoutSeconds` mirrors `compute.runTaskTimeoutSeconds`
+        // (IR-012, SR-06), the value the run machine's task step uses.
+        stringValue: String(
+          def.name === 'runTaskTimeoutSeconds'
+            ? config.compute.runTaskTimeoutSeconds
+            : config.limits[def.name],
+        ),
         tier: ParameterTier.STANDARD,
         description: `Runtime limit ${def.name} for ${env} (${def.requestId}).`,
       });

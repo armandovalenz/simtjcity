@@ -144,6 +144,7 @@ function buildApp(env: Env): BuiltApp {
     projectsTable: metadata.projectsTable,
     simulationsTable: metadata.simulationsTable,
     limits: cost.limits,
+    iotDataEndpoint: 'a1b2c3d4e5f6g7-ats.iot.us-west-2.amazonaws.com',
   });
   const realtime = new RealtimeStack(app, `${prefix}Realtime`, {
     config,
@@ -164,6 +165,10 @@ function buildApp(env: Env): BuiltApp {
       runCreate: simulation.functionsById['run-create'].fn,
       runRead: simulation.functionsById['run-read'].fn,
       runCancel: simulation.functionsById['run-cancel'].fn,
+    },
+    jobStateMachineArns: {
+      networkPrep: simulation.networkPrepStateMachine.stateMachine.stateMachineArn,
+      demandBuild: simulation.demandBuildStateMachine.stateMachine.stateMachineArn,
     },
     agents: agents.runtimes,
   });
@@ -619,9 +624,10 @@ describe('Feature: infrastructure-security — per-role policy snapshots', () =>
         }
       }
       // The exclusive deleter actually exists in the synth (no vacuous pass).
-      expect(sawWholeProjectDeleter, `project-delete-worker whole-project delete missing in ${env}`).toBe(
-        true,
-      );
+      expect(
+        sawWholeProjectDeleter,
+        `project-delete-worker whole-project delete missing in ${env}`,
+      ).toBe(true);
 
       // And `project-delete-worker` is the SOLE holder of the whole-project
       // delete in PERMISSIONS itself (the data the stacks render from).

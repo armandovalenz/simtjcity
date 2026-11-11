@@ -132,6 +132,7 @@ function webSystem(env: Env, top: Record<string, unknown> = {}): WebSystem {
     projectsTable: metadata.projectsTable,
     simulationsTable: metadata.simulationsTable,
     limits: cost.limits,
+    iotDataEndpoint: 'a1b2c3d4e5f6g7-ats.iot.us-west-2.amazonaws.com',
   });
   const api = new ApiStack(app, `${prefix}Api`, {
     config,
@@ -144,6 +145,10 @@ function webSystem(env: Env, top: Record<string, unknown> = {}): WebSystem {
       runCreate: simulation.functionsById['run-create'].fn,
       runRead: simulation.functionsById['run-read'].fn,
       runCancel: simulation.functionsById['run-cancel'].fn,
+    },
+    jobStateMachineArns: {
+      networkPrep: simulation.networkPrepStateMachine.stateMachine.stateMachineArn,
+      demandBuild: simulation.demandBuildStateMachine.stateMachine.stateMachineArn,
     },
     agents: agents.runtimes,
   });
@@ -227,8 +232,9 @@ function resolveToken(stack: WebStack, value: unknown): unknown {
 /** The single distribution's `DistributionConfig`. */
 function distributionConfig(template: Template): Record<string, unknown> {
   const distros = template.findResources(CF_DISTRIBUTION);
-  return (Object.values(distros)[0] as { Properties: { DistributionConfig: Record<string, unknown> } })
-    .Properties.DistributionConfig;
+  return (
+    Object.values(distros)[0] as { Properties: { DistributionConfig: Record<string, unknown> } }
+  ).Properties.DistributionConfig;
 }
 
 describe('Feature: infrastructure-security — Web_Stack Web_Bucket (R21)', () => {
@@ -236,24 +242,31 @@ describe('Feature: infrastructure-security — Web_Stack Web_Bucket (R21)', () =
     expect(webStack(env).stackName).toBe(`SimTJ-${prefixWord(env)}-Web`);
   });
 
-  it.each(ENVS)('creates exactly one private bucket with all Block Public Access on (21.2) in %s', (env) => {
-    const template = templateFor(env);
-    template.resourceCountIs(S3_BUCKET, 1);
-    template.hasResourceProperties(S3_BUCKET, {
-      PublicAccessBlockConfiguration: {
-        BlockPublicAcls: true,
-        BlockPublicPolicy: true,
-        IgnorePublicAcls: true,
-        RestrictPublicBuckets: true,
-      },
-    });
-  });
+  it.each(ENVS)(
+    'creates exactly one private bucket with all Block Public Access on (21.2) in %s',
+    (env) => {
+      const template = templateFor(env);
+      template.resourceCountIs(S3_BUCKET, 1);
+      template.hasResourceProperties(S3_BUCKET, {
+        PublicAccessBlockConfiguration: {
+          BlockPublicAcls: true,
+          BlockPublicPolicy: true,
+          IgnorePublicAcls: true,
+          RestrictPublicBuckets: true,
+        },
+      });
+    },
+  );
 
-  it.each(ENVS)('enables no S3 website configuration — CloudFront + OAC only (21.1) in %s', (env) => {
-    const buckets = templateFor(env).findResources(S3_BUCKET);
-    const props = (Object.values(buckets)[0] as { Properties: Record<string, unknown> }).Properties;
-    expect(props['WebsiteConfiguration']).toBeUndefined();
-  });
+  it.each(ENVS)(
+    'enables no S3 website configuration — CloudFront + OAC only (21.1) in %s',
+    (env) => {
+      const buckets = templateFor(env).findResources(S3_BUCKET);
+      const props = (Object.values(buckets)[0] as { Properties: Record<string, unknown> })
+        .Properties;
+      expect(props['WebsiteConfiguration']).toBeUndefined();
+    },
+  );
 
   it.each(ENVS)('enforces bucket-owner ownership and SSE-S3 (21.2) in %s', (env) => {
     templateFor(env).hasResourceProperties(S3_BUCKET, {
@@ -298,36 +311,45 @@ describe('Feature: infrastructure-security — Web_Stack OAC (R21.4)', () => {
     });
   });
 
-  it.each(ENVS)('creates NO Origin Access Identity — OAC replaces the legacy OAI (21.4) in %s', (env) => {
-    const template = templateFor(env);
-    // No CloudFront OAI resource at all.
-    template.resourceCountIs('AWS::CloudFront::CloudFrontOriginAccessIdentity', 0);
-    // And the distribution's origin carries an empty OriginAccessIdentity string
-    // (the OAC-managed S3 origin), never a non-empty legacy OAI reference.
-    const json = JSON.stringify(distributionConfig(template));
-    expect(json).not.toContain('origin-access-identity/cloudfront');
-  });
+  it.each(ENVS)(
+    'creates NO Origin Access Identity — OAC replaces the legacy OAI (21.4) in %s',
+    (env) => {
+      const template = templateFor(env);
+      // No CloudFront OAI resource at all.
+      template.resourceCountIs('AWS::CloudFront::CloudFrontOriginAccessIdentity', 0);
+      // And the distribution's origin carries an empty OriginAccessIdentity string
+      // (the OAC-managed S3 origin), never a non-empty legacy OAI reference.
+      const json = JSON.stringify(distributionConfig(template));
+      expect(json).not.toContain('origin-access-identity/cloudfront');
+    },
+  );
 
-  it.each(ENVS)('grants s3:GetObject to the CloudFront service principal with a SourceArn on this distribution (21.4) in %s', (env) => {
-    templateFor(env).hasResourceProperties(S3_BUCKET_POLICY, {
-      PolicyDocument: Match.objectLike({
-        Statement: Match.arrayWith([
-          Match.objectLike({
-            Effect: 'Allow',
-            Action: 's3:GetObject',
-            Principal: { Service: 'cloudfront.amazonaws.com' },
-            Condition: Match.objectLike({
-              StringEquals: Match.objectLike({ 'AWS:SourceArn': Match.anyValue() }),
+  it.each(ENVS)(
+    'grants s3:GetObject to the CloudFront service principal with a SourceArn on this distribution (21.4) in %s',
+    (env) => {
+      templateFor(env).hasResourceProperties(S3_BUCKET_POLICY, {
+        PolicyDocument: Match.objectLike({
+          Statement: Match.arrayWith([
+            Match.objectLike({
+              Effect: 'Allow',
+              Action: 's3:GetObject',
+              Principal: { Service: 'cloudfront.amazonaws.com' },
+              Condition: Match.objectLike({
+                StringEquals: Match.objectLike({ 'AWS:SourceArn': Match.anyValue() }),
+              }),
             }),
-          }),
-        ]),
-      }),
-    });
-  });
+          ]),
+        }),
+      });
+    },
+  );
 
   it.each(ENVS)('binds the distribution origin to the OAC (not an OAI) in %s', (env) => {
     const config = distributionConfig(templateFor(env));
-    const origins = config['Origins'] as Array<{ OriginAccessControlId?: unknown; S3OriginConfig?: { OriginAccessIdentity?: string } }>;
+    const origins = config['Origins'] as Array<{
+      OriginAccessControlId?: unknown;
+      S3OriginConfig?: { OriginAccessIdentity?: string };
+    }>;
     expect(origins.length).toBeGreaterThan(0);
     // Every S3 origin references an OAC id and leaves the legacy OAI empty.
     for (const origin of origins) {
@@ -345,17 +367,20 @@ describe('Feature: infrastructure-security — Web_Stack distribution (R21)', ()
     expect(config['Aliases']).toEqual([cfg.web.domainName]);
   });
 
-  it.each(ENVS)('uses the us-east-1 viewer certificate with TLSv1.2_2021 and SNI (21.5) in %s', (env) => {
-    const config = distributionConfig(templateFor(env));
-    const viewerCert = config['ViewerCertificate'] as {
-      MinimumProtocolVersion?: string;
-      SslSupportMethod?: string;
-      AcmCertificateArn?: unknown;
-    };
-    expect(viewerCert.MinimumProtocolVersion).toBe('TLSv1.2_2021');
-    expect(viewerCert.SslSupportMethod).toBe('sni-only');
-    expect(viewerCert.AcmCertificateArn).toBeDefined();
-  });
+  it.each(ENVS)(
+    'uses the us-east-1 viewer certificate with TLSv1.2_2021 and SNI (21.5) in %s',
+    (env) => {
+      const config = distributionConfig(templateFor(env));
+      const viewerCert = config['ViewerCertificate'] as {
+        MinimumProtocolVersion?: string;
+        SslSupportMethod?: string;
+        AcmCertificateArn?: unknown;
+      };
+      expect(viewerCert.MinimumProtocolVersion).toBe('TLSv1.2_2021');
+      expect(viewerCert.SslSupportMethod).toBe('sni-only');
+      expect(viewerCert.AcmCertificateArn).toBeDefined();
+    },
+  );
 
   it.each(ENVS)('negotiates HTTP/2 and HTTP/3 (21.22) in %s', (env) => {
     expect(distributionConfig(templateFor(env))['HttpVersion']).toBe('http2and3');
@@ -385,19 +410,22 @@ describe('Feature: infrastructure-security — Web_Stack distribution (R21)', ()
     expect(patterns).toEqual(['/assets/*']);
   });
 
-  it.each(ENVS)('attaches the spaRewrite function to the default behavior only, not /assets/* (21.12) in %s', (env) => {
-    const config = distributionConfig(templateFor(env));
-    const defaultBehavior = config['DefaultCacheBehavior'] as {
-      FunctionAssociations?: unknown[];
-    };
-    expect((defaultBehavior.FunctionAssociations ?? []).length).toBe(1);
-    const cacheBehaviors = (config['CacheBehaviors'] ?? []) as Array<{
-      FunctionAssociations?: unknown[];
-    }>;
-    for (const behavior of cacheBehaviors) {
-      expect(behavior.FunctionAssociations ?? []).toHaveLength(0);
-    }
-  });
+  it.each(ENVS)(
+    'attaches the spaRewrite function to the default behavior only, not /assets/* (21.12) in %s',
+    (env) => {
+      const config = distributionConfig(templateFor(env));
+      const defaultBehavior = config['DefaultCacheBehavior'] as {
+        FunctionAssociations?: unknown[];
+      };
+      expect((defaultBehavior.FunctionAssociations ?? []).length).toBe(1);
+      const cacheBehaviors = (config['CacheBehaviors'] ?? []) as Array<{
+        FunctionAssociations?: unknown[];
+      }>;
+      for (const behavior of cacheBehaviors) {
+        expect(behavior.FunctionAssociations ?? []).toHaveLength(0);
+      }
+    },
+  );
 
   it.each(ENVS)('defines no custom error responses (21.13) in %s', (env) => {
     expect(distributionConfig(templateFor(env))['CustomErrorResponses']).toBeUndefined();
@@ -440,25 +468,31 @@ describe('Feature: infrastructure-security — Web_Stack response headers (R21.1
     });
   });
 
-  it.each(ENVS)('sets the CSP equal to buildCsp over the same origins the stack passes (21.14) in %s', (env) => {
-    const system = webSystem(env);
-    // The origins are cross-stack tokens, so the template CSP is an Fn::Join.
-    // Compute the expected CSP from buildCsp over the SAME props the stack
-    // passes, then resolve both against this stack so the token structure is
-    // identical — the comparison is "policy CSP equals buildCsp output".
-    const expected = resolveToken(system.web, buildCsp(system.cspInputs));
-    const actual = resolveToken(system.web, cspHeaderValue(system.template));
-    expect(actual).toEqual(expected);
-  });
+  it.each(ENVS)(
+    'sets the CSP equal to buildCsp over the same origins the stack passes (21.14) in %s',
+    (env) => {
+      const system = webSystem(env);
+      // The origins are cross-stack tokens, so the template CSP is an Fn::Join.
+      // Compute the expected CSP from buildCsp over the SAME props the stack
+      // passes, then resolve both against this stack so the token structure is
+      // identical — the comparison is "policy CSP equals buildCsp output".
+      const expected = resolveToken(system.web, buildCsp(system.cspInputs));
+      const actual = resolveToken(system.web, cspHeaderValue(system.template));
+      expect(actual).toEqual(expected);
+    },
+  );
 
-  it.each(ENVS)('leaves script-src exactly \'self\' — no unsafe-eval/inline widening (21.14) in %s', (env) => {
-    // The literal fragments of the Fn::Join carry the directive text; flatten
-    // them to a single string for the substring checks.
-    const csp = JSON.stringify(cspHeaderValue(templateFor(env)));
-    expect(csp).toContain("script-src 'self'");
-    expect(csp).not.toContain('unsafe-eval');
-    expect(csp).not.toContain("script-src 'self' 'unsafe-inline'");
-  });
+  it.each(ENVS)(
+    "leaves script-src exactly 'self' — no unsafe-eval/inline widening (21.14) in %s",
+    (env) => {
+      // The literal fragments of the Fn::Join carry the directive text; flatten
+      // them to a single string for the substring checks.
+      const csp = JSON.stringify(cspHeaderValue(templateFor(env)));
+      expect(csp).toContain("script-src 'self'");
+      expect(csp).not.toContain('unsafe-eval');
+      expect(csp).not.toContain("script-src 'self' 'unsafe-inline'");
+    },
+  );
 
   it('widens connect-src and img-src with the terrain origin when terrainSourceUrl is set (A-39)', () => {
     const terrainSourceUrl = 'https://terrain.example.com/tiles/{z}/{x}/{y}.png';
@@ -475,51 +509,62 @@ describe('Feature: infrastructure-security — Web_Stack bucket deployments (R21
     templateFor(env).resourceCountIs(CUSTOM_BUCKET_DEPLOYMENT, 2);
   });
 
-  it.each(ENVS)('gives the assets deployment immutable, one-year, public cache headers (21.17) in %s', (env) => {
-    const deployments = templateFor(env).findResources(CUSTOM_BUCKET_DEPLOYMENT);
-    const assets = Object.values(deployments).filter((d) => {
-      const props = d.Properties as { DestinationBucketKeyPrefix?: string };
-      return props.DestinationBucketKeyPrefix === 'assets';
-    });
-    expect(assets).toHaveLength(1);
-    const cacheControl = deploymentSystemMetadata(
-      assets[0] as { Properties: { SystemMetadata?: Record<string, string> } },
-    )['cache-control'];
-    expect(cacheControl).toContain('public');
-    expect(cacheControl).toContain('max-age=31536000');
-    expect(cacheControl).toContain('immutable');
-  });
+  it.each(ENVS)(
+    'gives the assets deployment immutable, one-year, public cache headers (21.17) in %s',
+    (env) => {
+      const deployments = templateFor(env).findResources(CUSTOM_BUCKET_DEPLOYMENT);
+      const assets = Object.values(deployments).filter((d) => {
+        const props = d.Properties as { DestinationBucketKeyPrefix?: string };
+        return props.DestinationBucketKeyPrefix === 'assets';
+      });
+      expect(assets).toHaveLength(1);
+      const cacheControl = deploymentSystemMetadata(
+        assets[0] as { Properties: { SystemMetadata?: Record<string, string> } },
+      )['cache-control'];
+      expect(cacheControl).toContain('public');
+      expect(cacheControl).toContain('max-age=31536000');
+      expect(cacheControl).toContain('immutable');
+    },
+  );
 
-  it.each(ENVS)('gives the shell deployment no-cache and invalidates exactly /index.html and /config.json (21.15) in %s', (env) => {
-    const deployments = templateFor(env).findResources(CUSTOM_BUCKET_DEPLOYMENT);
-    const shell = Object.values(deployments).filter((d) => {
-      const props = d.Properties as { DistributionPaths?: string[] };
-      return Array.isArray(props.DistributionPaths);
-    });
-    expect(shell).toHaveLength(1);
-    const props = shell[0]?.Properties as {
-      SystemMetadata?: Record<string, string>;
-      DistributionPaths?: string[];
-      DistributionId?: unknown;
-    };
-    expect(deploymentSystemMetadata({ Properties: props })['cache-control']).toContain('no-cache');
-    expect([...(props.DistributionPaths ?? [])].sort()).toEqual(['/config.json', '/index.html']);
-    // The invalidation targets this distribution.
-    expect(props.DistributionId).toBeDefined();
-  });
+  it.each(ENVS)(
+    'gives the shell deployment no-cache and invalidates exactly /index.html and /config.json (21.15) in %s',
+    (env) => {
+      const deployments = templateFor(env).findResources(CUSTOM_BUCKET_DEPLOYMENT);
+      const shell = Object.values(deployments).filter((d) => {
+        const props = d.Properties as { DistributionPaths?: string[] };
+        return Array.isArray(props.DistributionPaths);
+      });
+      expect(shell).toHaveLength(1);
+      const props = shell[0]?.Properties as {
+        SystemMetadata?: Record<string, string>;
+        DistributionPaths?: string[];
+        DistributionId?: unknown;
+      };
+      expect(deploymentSystemMetadata({ Properties: props })['cache-control']).toContain(
+        'no-cache',
+      );
+      expect([...(props.DistributionPaths ?? [])].sort()).toEqual(['/config.json', '/index.html']);
+      // The invalidation targets this distribution.
+      expect(props.DistributionId).toBeDefined();
+    },
+  );
 
-  it.each(ENVS)('deploys the Runtime_Config config.json through the shell deployment (21.16, 21.22) in %s', (env) => {
-    // The shell deployment is the only one carrying a DistributionPaths list,
-    // and the config.json is one of the two invalidated entry points, so its key
-    // is deployed. The sources are packaged as assets, so assert the invalidation
-    // path set includes config.json as the user-visible contract.
-    const deployments = templateFor(env).findResources(CUSTOM_BUCKET_DEPLOYMENT);
-    const shell = Object.values(deployments).find((d) =>
-      Array.isArray((d.Properties as { DistributionPaths?: string[] }).DistributionPaths),
-    );
-    const paths = (shell?.Properties as { DistributionPaths?: string[] }).DistributionPaths ?? [];
-    expect(paths).toContain('/config.json');
-  });
+  it.each(ENVS)(
+    'deploys the Runtime_Config config.json through the shell deployment (21.16, 21.22) in %s',
+    (env) => {
+      // The shell deployment is the only one carrying a DistributionPaths list,
+      // and the config.json is one of the two invalidated entry points, so its key
+      // is deployed. The sources are packaged as assets, so assert the invalidation
+      // path set includes config.json as the user-visible contract.
+      const deployments = templateFor(env).findResources(CUSTOM_BUCKET_DEPLOYMENT);
+      const shell = Object.values(deployments).find((d) =>
+        Array.isArray((d.Properties as { DistributionPaths?: string[] }).DistributionPaths),
+      );
+      const paths = (shell?.Properties as { DistributionPaths?: string[] }).DistributionPaths ?? [];
+      expect(paths).toContain('/config.json');
+    },
+  );
 });
 
 describe('Feature: infrastructure-security — Web_Stack Route 53 aliases (R21.8)', () => {
@@ -528,30 +573,36 @@ describe('Feature: infrastructure-security — Web_Stack Route 53 aliases (R21.8
     templateFor(env).resourceCountIs(ROUTE53_RECORD, 0);
   });
 
-  it.each(ENVS)('creates exactly one A and one AAAA alias named webDomainName with a real zone id (21.8) in %s', (env) => {
-    const zoneId = 'Z1234567890ABCDEFGHIJ';
-    const template = templateFor(env, { webHostedZoneId: zoneId });
-    const cfg = configFor(env, { webHostedZoneId: zoneId });
-    template.resourceCountIs(ROUTE53_RECORD, 2);
+  it.each(ENVS)(
+    'creates exactly one A and one AAAA alias named webDomainName with a real zone id (21.8) in %s',
+    (env) => {
+      const zoneId = 'Z1234567890ABCDEFGHIJ';
+      const template = templateFor(env, { webHostedZoneId: zoneId });
+      const cfg = configFor(env, { webHostedZoneId: zoneId });
+      template.resourceCountIs(ROUTE53_RECORD, 2);
 
-    const records = Object.values(template.findResources(ROUTE53_RECORD)).map(
-      (r) => r.Properties as { Type: string; Name: string; AliasTarget?: unknown },
-    );
-    const byType = (type: string): typeof records => records.filter((r) => r.Type === type);
-    expect(byType('A')).toHaveLength(1);
-    expect(byType('AAAA')).toHaveLength(1);
-    // Both are aliases named for the web domain (CDK appends the trailing dot).
-    for (const record of records) {
-      expect(record.Name).toBe(`${cfg.web.domainName}.`);
-      expect(record.AliasTarget).toBeDefined();
-    }
-  });
+      const records = Object.values(template.findResources(ROUTE53_RECORD)).map(
+        (r) => r.Properties as { Type: string; Name: string; AliasTarget?: unknown },
+      );
+      const byType = (type: string): typeof records => records.filter((r) => r.Type === type);
+      expect(byType('A')).toHaveLength(1);
+      expect(byType('AAAA')).toHaveLength(1);
+      // Both are aliases named for the web domain (CDK appends the trailing dot).
+      for (const record of records) {
+        expect(record.Name).toBe(`${cfg.web.domainName}.`);
+        expect(record.AliasTarget).toBeDefined();
+      }
+    },
+  );
 
-  it.each(ENVS)('creates only A/AAAA record types — no CNAME/TXT/MX on the shared zone (21.8) in %s', (env) => {
-    const template = templateFor(env, { webHostedZoneId: 'Z1234567890ABCDEFGHIJ' });
-    const types = Object.values(template.findResources(ROUTE53_RECORD)).map(
-      (r) => (r.Properties as { Type: string }).Type,
-    );
-    expect(new Set(types)).toEqual(new Set(['A', 'AAAA']));
-  });
+  it.each(ENVS)(
+    'creates only A/AAAA record types — no CNAME/TXT/MX on the shared zone (21.8) in %s',
+    (env) => {
+      const template = templateFor(env, { webHostedZoneId: 'Z1234567890ABCDEFGHIJ' });
+      const types = Object.values(template.findResources(ROUTE53_RECORD)).map(
+        (r) => (r.Properties as { Type: string }).Type,
+      );
+      expect(new Set(types)).toEqual(new Set(['A', 'AAAA']));
+    },
+  );
 });

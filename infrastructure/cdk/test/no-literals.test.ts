@@ -345,15 +345,16 @@ describe('no-literals source scan — no auth-secret env read (20.2, 22.10)', ()
     // The E2E_USER_PASSWORD sentinel is the auth secret the synth-scan sets to
     // prove no resource captures it; the Infra_App source must never read it (or
     // any `*_PASSWORD` / `*_SECRET` auth value) from `process.env`.
-    const authEnvRead =
-      /process\.env(?:\.\s*|\s*\[\s*['"])[A-Z0-9_]*(?:PASSWORD|SECRET|TOKEN)\b/;
+    const authEnvRead = /process\.env(?:\.\s*|\s*\[\s*['"])[A-Z0-9_]*(?:PASSWORD|SECRET|TOKEN)\b/;
     const offenders: string[] = [];
     for (const file of SOURCES) {
       // Scan comment-free source: a doc comment may legitimately *name*
       // E2E_USER_PASSWORD when explaining why it is NOT read.
       if (authEnvRead.test(file.noComments)) offenders.push(file.rel);
       // Belt and suspenders: the exact sentinel name must not be read.
-      if (/process\.env(?:\.E2E_USER_PASSWORD|\[\s*['"]E2E_USER_PASSWORD['"])/.test(file.noComments)) {
+      if (
+        /process\.env(?:\.E2E_USER_PASSWORD|\[\s*['"]E2E_USER_PASSWORD['"])/.test(file.noComments)
+      ) {
         offenders.push(`${file.rel}: E2E_USER_PASSWORD`);
       }
     }
@@ -371,8 +372,7 @@ describe('no-literals source scan — derived auth URLs and sender (14.9)', () =
     // appear is a FULLY-LITERAL URL — a concrete prefix and region baked in,
     // with no `${…}` interpolation before `.amazoncognito.com`. Scan the
     // comment-free source so a doc-comment example does not trip the check.
-    const fullLiteralCognito =
-      /https?:\/\/[A-Za-z0-9.-]+\.auth\.[a-z0-9-]+\.amazoncognito\.com/;
+    const fullLiteralCognito = /https?:\/\/[A-Za-z0-9.-]+\.auth\.[a-z0-9-]+\.amazoncognito\.com/;
     const offenders: string[] = [];
     for (const file of SOURCES) {
       for (const m of file.noComments.matchAll(/https?:\/\/[^\s'"`]*amazoncognito\.com/g)) {
@@ -392,7 +392,9 @@ describe('no-literals source scan — derived auth URLs and sender (14.9)', () =
     // from config; no absolute web URL to a callback/logout path is hardcoded.
     const offenders: string[] = [];
     for (const file of SOURCES) {
-      if (/https?:\/\/[^'"`\s]*\/(?:auth\/)?(?:callback|logout|signout|sign-out)\b/i.test(file.raw)) {
+      if (
+        /https?:\/\/[^'"`\s]*\/(?:auth\/)?(?:callback|logout|signout|sign-out)\b/i.test(file.raw)
+      ) {
         offenders.push(file.rel);
       }
     }

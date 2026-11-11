@@ -21,7 +21,8 @@
     "@aws-sdk/client-dynamodb": "catalog:",
     "@aws-sdk/client-s3": "catalog:",
     "@aws-sdk/lib-dynamodb": "catalog:",
-    "@simtj/contracts": "workspace:*"
+    "@simtj/contracts": "workspace:*",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

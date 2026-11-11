@@ -23,7 +23,7 @@ export class InMemoryMeta implements MetaStore {
     simulations: new Map(),
   };
   private readonly faults = new Map<MetaOp, number>();
-  readonly callLog: { op: MetaOp; table?: Table; key?: string }[] = [];
+  readonly callLog: { op: MetaOp; table?: Table; key?: string; consistent?: boolean }[] = [];
 
   private static id(key: { PK: string; SK: string }): string {
     return `${key.PK}\u0000${key.SK}`;
@@ -64,9 +64,18 @@ export class InMemoryMeta implements MetaStore {
     return canonicalJson({ projects: dump('projects'), simulations: dump('simulations') });
   }
 
-  get(table: Table, key: { PK: string; SK: string }): Promise<Item | null> {
+  get(
+    table: Table,
+    key: { PK: string; SK: string },
+    opts?: { consistent?: boolean },
+  ): Promise<Item | null> {
     return settle(() => {
-      this.callLog.push({ op: 'get', table, key: InMemoryMeta.id(key) });
+      this.callLog.push({
+        op: 'get',
+        table,
+        key: InMemoryMeta.id(key),
+        consistent: opts?.consistent === true,
+      });
       this.maybeFail('get');
       const found = this.tables[table].get(InMemoryMeta.id(key));
       return found ? structuredClone(found) : null;

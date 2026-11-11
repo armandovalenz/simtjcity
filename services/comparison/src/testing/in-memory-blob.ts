@@ -19,6 +19,8 @@ export class InMemoryBlob implements BlobStore {
   /** Keys passed to `get`, in call order. */
   readonly getLog: string[] = [];
   readonly putLog: string[] = [];
+  /** Correlation IDs passed to `putIfAbsent`, in call order. */
+  readonly putMetaLog: string[] = [];
   readonly deleteLog: string[] = [];
 
   /** Seeds an object (test setup only). */
@@ -63,9 +65,14 @@ export class InMemoryBlob implements BlobStore {
     });
   }
 
-  putIfAbsent(key: string, body: Uint8Array): Promise<'written' | 'exists'> {
+  putIfAbsent(
+    key: string,
+    body: Uint8Array,
+    meta?: { correlationId: string },
+  ): Promise<'written' | 'exists'> {
     return settle(() => {
       this.putLog.push(key);
+      if (meta !== undefined) this.putMetaLog.push(meta.correlationId);
       this.maybeFail('putIfAbsent');
       const injected = this.conflicts.shift();
       if (injected !== undefined || this.objects.has(key)) return 'exists' as const;

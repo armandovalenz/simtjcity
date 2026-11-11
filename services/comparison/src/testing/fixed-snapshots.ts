@@ -24,6 +24,7 @@ const sha = (c: string): string => `sha256:${c.repeat(64)}`;
 
 export interface FixedOptions {
   n: number;
+  projectId?: string;
   scenarioVersionId?: string;
   networkRevisionId?: string;
   demandRevisionId?: string;
@@ -39,7 +40,7 @@ const pad = (n: number): string => String(n).padStart(26, '0');
 
 export function fixedSnapshot(o: FixedOptions): RunSnapshot {
   const runId = `run-${pad(o.n)}`;
-  const projectId = 'prj-00000000000000000000000001';
+  const projectId = o.projectId ?? 'prj-00000000000000000000000001';
   const scenarioVersionId = o.scenarioVersionId ?? 'v000001';
   const networkRevisionId = o.networkRevisionId ?? 'net-00000000000000000000000001';
   const demandRevisionId = o.demandRevisionId ?? 'demand-00000000000000000000000001';

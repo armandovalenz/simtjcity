@@ -56,6 +56,28 @@ The design's step 9 (`SET resultManifestChecksum`, condition `status = RUNNING`)
 to `UnavailableEventSink`. A failed publish is logged and never changes run state (4.7).
 Local_Runner_Mode still writes contract-validated events to `events.jsonl`. Tests use the
 labelled fake `MemoryTransport`; no real IoT Core delivery has been exercised.
+## Trajectory windows and edge metrics (DC-32 X-01, X-02)
+- `manifest.trajectoryChunks[k]` describes `trajectoryKeys[k]` (`chunkIndex` k + 1) with the chunk's
+  own `startSimTimeSeconds` and `endSimTimeSeconds`, except that the last end is clamped to
+  `durationSeconds`. The chunk file itself keeps `max(last timestep + sample, durationSeconds)` so
+  its last frame stays inside its window; the manifest range must not pass the run (the contract's
+  `OUT_OF_RANGE`). A window that is empty after the clamp fails the run (`OUTPUT_INCONSISTENT`).
+- `edgedata.add.xml` (constant, listed in the `run.sumocfg` header so the configuration checksum
+  covers it) defines one whole-run `edgeData` with `excludeEmpty="true"`. `outputs/edge-metrics.json`
+  (`EdgeMetrics`, items sorted by `edgeId`, `edgeMetricsKey` in the manifest and `artifactChecksums`)
+  is built from it (`edge_metrics.py`):
+  | Field | SUMO source |
+  |---|---|
+  | `meanSpeedMps` | `speed` (m/s, mean over vehicle-seconds) |
+  | `meanWaitingTimeSeconds` | `waitingTime / (entered + departed)`; `waitingTime` is the sum over vehicles, so this is seconds per vehicle that was on the edge |
+  | `occupancyPercent` | `occupancy`, capped at 100 (the contract maximum) |
+  Edges no vehicle sampled are omitted, not written as zero: the playback layer shows them as "No
+  data". All three figures are averages over the whole run, not a peak. `entered + departed` was
+  checked against the number of vehicle visits on the Zona Río baseline (7,758 + 300 against 7,761
+  left + 265 arrived + about 30 still on an edge). A negative or non-numeric attribute fails the run.
+- `FakeEngine` writes up to 20 hash-derived edges (labelled fake in the file); the manifest is
+  `-fake` and the verifier refuses it without `allowFakeEngine`.
+
 ## Fixture notes
 
 `fixtures/zona-rio/reference/roads.geojson` has no stop features and no base transit routes, so

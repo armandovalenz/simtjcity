@@ -43,6 +43,7 @@ from simtj_runner.demand import (
     routes_to_trips,
     shift_departures,
 )
+from simtj_runner.edge_metrics import edge_metrics_bytes, parse_edgedata
 from simtj_runner.errors import RunnerFailure, sumo_failure
 from simtj_runner.events import (
     EventError,
@@ -79,6 +80,8 @@ from simtj_runner.ports import ObjectExists, RawVehicle, RunnerPorts
 from simtj_runner.projection import SumoProjection, normalize_heading, parse_net_offset
 from simtj_runner.sequence import StageCounter
 from simtj_runner.sumocfg import (
+    EDGEDATA_ADD_FILE,
+    EDGEDATA_OUTPUT_FILE,
     NET_FILE,
     ROUTES_FILE,
     TLS_ADD_FILE,
@@ -87,12 +90,14 @@ from simtj_runner.sumocfg import (
     VTYPES_FILE,
     GeneratedFiles,
     build_sumocfg,
+    edgedata_additional,
 )
 from simtj_runner.tools import Tools
 from simtj_runner.trajectories import TrajectoryError, chunk_frames, iter_fcd, trajectory_object
 from simtj_runner.upload import OrderedUploader
 
 CANDIDATE_ID_MAP_NAME: Final[str] = "candidate-id-map.json"
+EDGE_METRICS_NAME: Final[str] = "edge-metrics.json"
 UNROUTABLE_NAME: Final[str] = "unroutable-trips.json"
 FAILURE_REPORT_NAME: Final[str] = "runner-failure.json"
 SUMOCFG_NAME: Final[str] = "run.sumocfg"
@@ -435,7 +440,10 @@ def _execute(  # noqa: C901, PLR0915 - the design's steps 0 to 10 read best in o
     control.check()
 
     # Step 6: the SUMO configuration (10.1 to 10.4).
+    edgedata_definition = edgedata_additional()
+    (work / EDGEDATA_ADD_FILE).write_bytes(edgedata_definition)
     checksums = {
+        EDGEDATA_ADD_FILE: sha256_checksum(edgedata_definition),
         NET_FILE: sha256_checksum(patch.candidate_net.read_bytes()),
         VTYPES_FILE: sha256_checksum(inputs.artifacts["vtypes"]),
         ROUTES_FILE: sha256_checksum(candidate_routes),
@@ -489,6 +497,10 @@ def _execute(  # noqa: C901, PLR0915 - the design's steps 0 to 10 read best in o
     last_step = parse_summary_last_step(summary)
     values = compute_metrics(parse_tripinfos(tripinfo), last_step, manifest.duration_seconds)
     teleports = parse_teleport_count(stats)
+    edge_metrics = edge_metrics_bytes(
+        manifest.network_revision_id,
+        parse_edgedata(strip_generated_comment((work / EDGEDATA_OUTPUT_FILE).read_bytes())),
+    )
     counts = VehicleCountsData(
         last_step.inserted,
         last_step.arrived,
@@ -503,6 +515,7 @@ def _execute(  # noqa: C901, PLR0915 - the design's steps 0 to 10 read best in o
     uploader = OrderedUploader(ports.blobs, keys, ctx.correlation_id, lambda: control.terminated)
     uploader.put("metrics.json", metrics_json(ctx.run_id, values), JSON)
     chunk_count = 0
+    chunk_windows: list[tuple[int | float, int | float]] = []
     try:
         steps = iter_fcd(work / "fcd.xml", projection)
         for chunk in chunk_frames(
@@ -515,10 +528,19 @@ def _execute(  # noqa: C901, PLR0915 - the design's steps 0 to 10 read best in o
             key, body = trajectory_object(chunk, ctx.project_id)
             uploader.put(key, body, GZIP)
             chunk_count += 1
+            # The chunk's own end may pass durationSeconds (its last frame needs a window); the
+            # manifest range is clamped to the run (DC-32 OUT_OF_RANGE).
+            start = chunk["startSimTimeSeconds"]
+            end = min(chunk["endSimTimeSeconds"], manifest.duration_seconds)
+            if end <= start:
+                raise TrajectoryError("chunk window is empty after the clamp")
+            chunk_windows.append((start, end))
     except TrajectoryError:
         raise sumo_failure("OUTPUT_INCONSISTENT") from None
     if chunk_count == 0:
         raise sumo_failure("OUTPUT_INCONSISTENT")
+    edge_metrics_key = keys.output(EDGE_METRICS_NAME)
+    uploader.put(EDGE_METRICS_NAME, edge_metrics, JSON)
     uploader.put(CANDIDATE_ID_MAP_NAME, patch.id_map_bytes, JSON)
     if unroutable_bytes is not None:
         uploader.put(UNROUTABLE_NAME, unroutable_bytes, JSON)
@@ -545,6 +567,8 @@ def _execute(  # noqa: C901, PLR0915 - the design's steps 0 to 10 read best in o
         sumo_config_checksum=sumo_config_checksum,
         keys=keys,
         chunk_count=chunk_count,
+        trajectory_chunks=chunk_windows,
+        edge_metrics_key=edge_metrics_key,
         candidate_id_map_key=keys.output(CANDIDATE_ID_MAP_NAME),
         unroutable_trips_key=keys.output(UNROUTABLE_NAME) if unroutable_bytes else None,
         artifact_checksums=uploader.checksums,

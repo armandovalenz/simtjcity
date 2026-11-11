@@ -118,3 +118,10 @@ Memory inside the container was not measured.
 ## Not measured yet
 Fargate task wall time, memory and cost, S3 upload time, compressed image size, and the
 dev-environment run (task 22; it needs a human-approved deploy).
+
+### Edge metrics (X-02), local, real SUMO, measured 2026-11-11
+Zona Río baseline, seed 42, 3600 s, `local`, one run: 4.81 s wall, 179,863,552 B peak RSS,
+simulation step 1,911 ms, metrics step 25 ms (includes parsing `edgedata.xml`), upload 1,254 ms.
+`edge-metrics.json` is 62,338 B for 645 edges. Compare the table above (5.80 s in the image, 5.08 s
+on the host before the change): one run each, so differences of this size are not attributed to the
+`edgeData` output. Not measured: cost of `edgeData` on a larger network, Fargate figures.

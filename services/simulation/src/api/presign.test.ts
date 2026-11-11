@@ -17,6 +17,31 @@ describe('presignableKeys', () => {
     ).toEqual([`${prefix}metrics.json`, `${prefix}trajectories-0001.json.gz`]);
   });
 
+  it('presigns the edge metrics key after the trajectory keys (X-02)', () => {
+    expect(
+      presignableKeys(
+        {
+          metricsKey: `${prefix}metrics.json`,
+          trajectoryKeys: [`${prefix}trajectories-0001.json.gz`],
+          edgeMetricsKey: `${prefix}edge-metrics.json`,
+        },
+        prefix,
+      ),
+    ).toEqual([
+      `${prefix}metrics.json`,
+      `${prefix}trajectories-0001.json.gz`,
+      `${prefix}edge-metrics.json`,
+    ]);
+    expect(
+      presignableKeys(
+        {
+          trajectoryKeys: [],
+          edgeMetricsKey: 'projects/prj-b/runs/run-1/outputs/edge-metrics.json',
+        },
+        prefix,
+      ),
+    ).toEqual([]);
+  });
   it('drops keys of other runs and projects (14.5)', () => {
     expect(
       presignableKeys(
@@ -47,13 +72,19 @@ describe('Feature: simulation-lifecycle', () => {
       fc.property(
         fc.option(key, { nil: undefined }),
         fc.uniqueArray(key, { maxLength: 15 }),
-        (metricsKey, trajectoryKeys) => {
+        fc.option(key, { nil: undefined }),
+        (metricsKey, trajectoryKeys, edgeMetricsKey) => {
           const outputPrefix = prefixes[0] as string;
-          const manifest = { ...(metricsKey === undefined ? {} : { metricsKey }), trajectoryKeys };
+          const manifest = {
+            ...(metricsKey === undefined ? {} : { metricsKey }),
+            trajectoryKeys,
+            ...(edgeMetricsKey === undefined ? {} : { edgeMetricsKey }),
+          };
           const result = presignableKeys(manifest, outputPrefix);
           const listed = new Set([
             ...(metricsKey === undefined ? [] : [metricsKey]),
             ...trajectoryKeys,
+            ...(edgeMetricsKey === undefined ? [] : [edgeMetricsKey]),
           ]);
           const expected = [...listed].filter((k) => k.startsWith(outputPrefix));
           // Exactly the listed keys under the prefix, each once; nothing that was not listed.

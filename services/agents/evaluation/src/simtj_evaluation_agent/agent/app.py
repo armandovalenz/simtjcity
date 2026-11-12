@@ -22,6 +22,10 @@ from strands.types.exceptions import ModelThrottledException
 from simtj_evaluation_agent.agent.budget import BudgetExceeded, BudgetTracker, Stop
 from simtj_evaluation_agent.agent.budget_hook import BudgetHook
 from simtj_evaluation_agent.agent.prompts import build_user_message, load_system_prompt
+from simtj_evaluation_agent.agent.recorded_selection import (
+    RECORDED_MODEL_ID,
+    recorded_model_from,
+)
 from simtj_evaluation_agent.agent.untrusted import new_nonce
 from simtj_evaluation_agent.contracts import load_json
 from simtj_evaluation_agent.evidence import EvidenceReader
@@ -175,6 +179,10 @@ def invoke(payload: dict[str, Any], context: Any) -> dict[str, Any]:
 
     base_url = load_api_base_url(boto3.client("ssm"), os.environ["API_BASE_URL_PARAMETER"])
     reader = EvidenceReader(base_url, token, parsed.correlation_id)
+    recorded = recorded_model_from(os.environ)  # local only; refused when deployed
+    if recorded is not None:
+        response = run_invocation(parsed, reader, recorded, model_id=RECORDED_MODEL_ID)
+        return load_json(response.model_dump_json(by_alias=True))
     model_id = os.environ["BEDROCK_MODEL_ID"]
     response = run_invocation(parsed, reader, build_model(), model_id=model_id)
     return load_json(response.model_dump_json(by_alias=True))

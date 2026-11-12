@@ -44,6 +44,17 @@ export function buildRunTopics(env: string, projectId: string, runId: string): R
   return { events: `${base}/events`, telemetry: `${base}/telemetry` };
 }
 
+/**
+ * The AWS IoT custom authorizer name of an environment: `simtj-<env>-authorizer`
+ * (hyphenated, G-16). Identical to `RealtimeStack.authorizerName` in infrastructure/cdk
+ * (`${config.lowerPrefix}authorizer`). The browser sends it as the
+ * `x-amz-customauthorizer-name` WSS query parameter. Throws `TopicIdError('env')` otherwise.
+ */
+export function authorizerNameFor(env: string): string {
+  if (!isEnvName(env)) throw new TopicIdError('env');
+  return `simtj-${env}-authorizer`;
+}
+
 /** `run.telemetry` goes to the Telemetry_Topic; every other event type to the Events_Topic. */
 export function topicKindFor(eventType: RunEvent['type']): TopicKind {
   return eventType === 'run.telemetry' ? 'telemetry' : 'events';

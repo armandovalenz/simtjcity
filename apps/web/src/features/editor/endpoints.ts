@@ -214,23 +214,85 @@ export const planningGet = defineEndpoint<undefined, ContractOf<'PlanningRequest
   success: [200],
   cache: false,
 });
-/**
- * Rows of the design table that need a contract `@simtj/contracts` does not register yet. They are
- * not declared here (no shape is invented locally); `contract-prerequisites.test.ts` names each
- * gap, and the rows land with the contracts PR (G-03).
- */
-export const PENDING_ENDPOINTS = Object.freeze([
-  { id: 'scenarios.create', needs: 'CreateScenarioResponse', gap: 'G-03' },
-  { id: 'areas.list', needs: 'StudyAreaPage', gap: 'G-03' },
-  { id: 'zoneSets.list', needs: 'ZoneSetPage', gap: 'G-03' },
-  { id: 'zoneSets.get', needs: 'ZoneSetWithManifest', gap: 'G-03' },
-  { id: 'zoneSets.artifact', needs: 'PresignedArtifact route (geo)', gap: 'G-03' },
-  { id: 'demandRevisions.list', needs: 'DemandRevisionPage', gap: 'G-03' },
-  { id: 'demandRevisions.artifact', needs: 'PresignedArtifact route (geo)', gap: 'G-03' },
-] as const);
+export const scenariosCreate = defineEndpoint<
+  ContractOf<'CreateScenarioRequest'>,
+  ContractOf<'CreateScenarioResponse'>
+>({
+  id: 'scenarios.create',
+  method: 'POST',
+  path: `${PROJECT}/scenarios`,
+  params: project,
+  request: 'CreateScenarioRequest',
+  response: 'CreateScenarioResponse',
+  success: [201],
+});
+
+export const areasList = defineEndpoint<undefined, ContractOf<'StudyAreaPage'>>({
+  id: 'areas.list',
+  method: 'GET',
+  path: `${PROJECT}/areas`,
+  params: project,
+  response: 'StudyAreaPage',
+  success: [200],
+  cache: false,
+});
+
+export const zoneSetsList = defineEndpoint<undefined, ContractOf<'ZoneSetPage'>>({
+  id: 'zoneSets.list',
+  method: 'GET',
+  path: `${AREA}/zone-sets`,
+  params: area,
+  response: 'ZoneSetPage',
+  success: [200],
+  cache: false,
+});
+
+export const zoneSetsGet = defineEndpoint<undefined, ContractOf<'ZoneSetWithManifest'>>({
+  id: 'zoneSets.get',
+  method: 'GET',
+  path: `${AREA}/zone-sets/{zoneSetRevisionId}`,
+  params: { ...area, zoneSetRevisionId: ID_SCHEMAS.zones },
+  response: 'ZoneSetWithManifest',
+  success: [200],
+  cache: false,
+});
+
+export const zoneSetsArtifact = defineEndpoint<undefined, ContractOf<'PresignedArtifact'>>({
+  id: 'zoneSets.artifact',
+  method: 'GET',
+  path: `${AREA}/zone-sets/{zoneSetRevisionId}/artifacts/{role}`,
+  params: {
+    ...area,
+    zoneSetRevisionId: ID_SCHEMAS.zones,
+    role: z.string().regex(/^zonesGeojson$/),
+  },
+  response: 'PresignedArtifact',
+  success: [200],
+  cache: false,
+});
+
+export const demandRevisionsList = defineEndpoint<undefined, ContractOf<'DemandRevisionPage'>>({
+  id: 'demandRevisions.list',
+  method: 'GET',
+  path: `${PROJECT}/demand-revisions`,
+  params: project,
+  response: 'DemandRevisionPage',
+  success: [200],
+  cache: false,
+});
+
+export const demandRevisionsArtifact = defineEndpoint<undefined, ContractOf<'PresignedArtifact'>>({
+  id: 'demandRevisions.artifact',
+  method: 'GET',
+  path: `${PROJECT}/demand-revisions/{demandRevisionId}/artifacts/{role}`,
+  params: { ...project, demandRevisionId: ID_SCHEMAS.demand, role: z.string().regex(/^odInputs$/) },
+  response: 'PresignedArtifact',
+  success: [200],
+  cache: false,
+});
 
 export const editorEndpoints = {
-  scenarios: { get: scenariosGet, list: scenariosList },
+  scenarios: { get: scenariosGet, list: scenariosList, create: scenariosCreate },
   versions: {
     get: versionsGet,
     artifact: versionsArtifact,
@@ -238,11 +300,20 @@ export const editorEndpoints = {
     demandSwitch: versionsDemandSwitch,
   },
   fixtureBoundary: { get: fixtureBoundaryGet },
-  areas: { get: areasGet, create: areasCreate },
+  areas: { get: areasGet, list: areasList, create: areasCreate },
   network: { artifact: networkArtifact, featureIndex: networkFeatureIndex },
-  zoneSets: { create: zoneSetsCreate },
+  zoneSets: {
+    create: zoneSetsCreate,
+    list: zoneSetsList,
+    get: zoneSetsGet,
+    artifact: zoneSetsArtifact,
+  },
   demandBuilds: { create: demandBuildsCreate, get: demandBuildsGet },
-  demandRevisions: { get: demandRevisionsGet },
+  demandRevisions: {
+    get: demandRevisionsGet,
+    list: demandRevisionsList,
+    artifact: demandRevisionsArtifact,
+  },
   planning: { create: planningCreate, get: planningGet },
   proposals: { approve: proposalsApprove },
 } as const;

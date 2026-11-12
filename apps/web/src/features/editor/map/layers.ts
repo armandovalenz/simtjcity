@@ -3,7 +3,7 @@
 // stay legible (maplibre-cartography); symbol layers go on top. Nothing is encoded by color alone:
 // dotted = context only, dashed + arrow = changed direction, casing width = selected or affected,
 // icon shape = signal or stop.
-import { IMAGE, LAYER, SRC } from './layer-ids';
+import { AUX_LAYER, AUX_SRC, IMAGE, LAYER, SRC } from './layer-ids';
 import type { LayerSpec } from './map-port';
 
 export type Placement = 'belowLabels' | 'top';
@@ -212,4 +212,263 @@ export function firstSymbolLayerId(style: {
 }): string | undefined {
   // The editor's own layers never count: the basemap decides where labels start.
   return style.layers.find((l) => l.type === 'symbol' && !l.id.startsWith('ed-'))?.id;
+}
+
+const HALO = { 'text-halo-color': 'rgba(255,255,255,0.85)', 'text-halo-width': 1.2 } as const;
+
+/**
+ * Zone_Layer (19.5 to 19.8, 21.5): internal zones solid, surrounding zones dashed with a hatch, so
+ * the kind reads without color; gateway diamonds with "Gateway to {zoneName}" and the ▶/◀ input
+ * markers with their text.
+ */
+export function zoneLayers(): LayerPlan[] {
+  const isPolygon = ['==', ['geometry-type'], 'Polygon'];
+  return [
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: AUX_LAYER.zonesHatch,
+        type: 'fill',
+        source: AUX_SRC.zones,
+        filter: ['all', isPolygon, ['==', ['get', 'kind'], 'SURROUNDING']],
+        paint: { 'fill-pattern': IMAGE.hatch, 'fill-opacity': 0.6 },
+      },
+    },
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: AUX_LAYER.zonesInternalOutline,
+        type: 'line',
+        source: AUX_SRC.zones,
+        filter: ['==', ['get', 'kind'], 'INTERNAL'],
+        paint: { 'line-color': '#1d4ed8', 'line-width': 2 },
+      },
+    },
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: AUX_LAYER.zonesSurroundingOutline,
+        type: 'line',
+        source: AUX_SRC.zones,
+        filter: ['==', ['get', 'kind'], 'SURROUNDING'],
+        paint: { 'line-color': '#7c2d12', 'line-width': 2, 'line-dasharray': [3, 2] },
+      },
+    },
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: AUX_LAYER.zonesSelected,
+        type: 'line',
+        source: AUX_SRC.zones,
+        paint: {
+          'line-color': '#0b5fff',
+          'line-width': ['case', selected, 6, 0],
+          'line-opacity': ['case', selected, 0.6, 0],
+        },
+      },
+    },
+    {
+      placement: 'top',
+      spec: {
+        id: AUX_LAYER.zonesLabel,
+        type: 'symbol',
+        source: AUX_SRC.zones,
+        layout: { 'text-field': ['get', 'name'], 'text-size': 13 },
+        paint: { 'text-color': '#111827', ...HALO },
+      },
+    },
+    {
+      placement: 'top',
+      spec: {
+        id: AUX_LAYER.gatewayDiamond,
+        type: 'symbol',
+        source: AUX_SRC.gateways,
+        filter: ['==', ['get', 'kind'], 'gateway'],
+        layout: { 'icon-image': IMAGE.diamond, 'icon-allow-overlap': true },
+      },
+    },
+    {
+      placement: 'top',
+      spec: {
+        id: AUX_LAYER.gatewayLabel,
+        type: 'symbol',
+        source: AUX_SRC.gateways,
+        filter: ['==', ['get', 'kind'], 'gateway'],
+        layout: {
+          'text-field': ['get', 'label'],
+          'text-size': 12,
+          'text-offset': [0, 1.2],
+          'text-anchor': 'top',
+        },
+        paint: { 'text-color': '#7c2d12', ...HALO },
+      },
+    },
+    {
+      placement: 'top',
+      spec: {
+        id: AUX_LAYER.trafficInput,
+        type: 'symbol',
+        source: AUX_SRC.gateways,
+        filter: ['==', ['get', 'kind'], 'input'],
+        layout: {
+          'icon-image': ['case', ['==', ['get', 'direction'], 'SOURCE'], IMAGE.forward, IMAGE.back],
+          'icon-allow-overlap': true,
+          'icon-offset': [
+            'case',
+            ['==', ['get', 'slot'], 0],
+            ['literal', [16, -12]],
+            ['literal', [16, 12]],
+          ],
+          'text-field': ['get', 'label'],
+          'text-size': 12,
+          'text-anchor': 'left',
+          'text-offset': [
+            'case',
+            ['==', ['get', 'slot'], 0],
+            ['literal', [2.4, -1]],
+            ['literal', [2.4, 1]],
+          ],
+        },
+        paint: { 'text-color': '#111827', ...HALO },
+      },
+    },
+  ];
+}
+
+/**
+ * Desire lines (23.2 to 23.4): width from `widthPx`, offset to the right of travel by half the width
+ * so the two lines of a zone pair separate, dashed for through traffic, an arrowhead at the
+ * destination.
+ */
+export function desireLineLayers(): LayerPlan[] {
+  const isLine = ['==', ['get', 'kind'], 'line'];
+  const width = ['get', 'widthPx'];
+  const offset = ['+', 2, ['*', 0.5, ['get', 'widthPx']]];
+  return [
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: AUX_LAYER.desireSolid,
+        type: 'line',
+        source: AUX_SRC.desire,
+        filter: ['all', isLine, ['==', ['get', 'through'], false]],
+        layout: { 'line-cap': 'butt' },
+        paint: {
+          'line-color': '#6d28d9',
+          'line-width': width,
+          'line-offset': offset,
+          'line-opacity': 0.8,
+        },
+      },
+    },
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: AUX_LAYER.desireDashed,
+        type: 'line',
+        source: AUX_SRC.desire,
+        filter: ['all', isLine, ['==', ['get', 'through'], true]],
+        layout: { 'line-cap': 'butt' },
+        paint: {
+          'line-color': '#6d28d9',
+          'line-width': width,
+          'line-offset': offset,
+          'line-opacity': 0.8,
+          'line-dasharray': [2, 1.5],
+        },
+      },
+    },
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: AUX_LAYER.desireSelected,
+        type: 'line',
+        source: AUX_SRC.desire,
+        filter: isLine,
+        paint: {
+          'line-color': '#0b5fff',
+          'line-width': ['case', selected, ['+', 4, ['get', 'widthPx']], 0],
+          'line-offset': offset,
+          'line-opacity': ['case', selected, 0.5, 0],
+        },
+      },
+    },
+    {
+      placement: 'top',
+      spec: {
+        id: AUX_LAYER.desireArrow,
+        type: 'symbol',
+        source: AUX_SRC.desire,
+        filter: ['==', ['get', 'kind'], 'arrow'],
+        layout: {
+          'icon-image': IMAGE.arrow,
+          'icon-rotate': ['-', ['get', 'bearing'], 90],
+          'icon-rotation-alignment': 'map',
+          'icon-allow-overlap': true,
+        },
+      },
+    },
+  ];
+}
+
+export interface BoxLabels {
+  /** "Zona Río curated area" (18.3). */
+  readonly fixture: string;
+}
+
+/** Study area box (18.3, 18.10 to 18.13): the dim outside the fixture, its outline, the draft. */
+export function boxLayers(labels: BoxLabels): LayerPlan[] {
+  return [
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: AUX_LAYER.fixtureDim,
+        type: 'fill',
+        source: AUX_SRC.box,
+        filter: ['==', ['get', 'kind'], 'mask'],
+        paint: { 'fill-color': '#111827', 'fill-opacity': 0.35 },
+      },
+    },
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: AUX_LAYER.fixtureOutline,
+        type: 'line',
+        source: AUX_SRC.box,
+        filter: ['==', ['get', 'kind'], 'fixture'],
+        paint: { 'line-color': '#111827', 'line-width': 2 },
+      },
+    },
+    {
+      placement: 'top',
+      spec: {
+        id: AUX_LAYER.fixtureLabel,
+        type: 'symbol',
+        source: AUX_SRC.box,
+        filter: ['==', ['get', 'kind'], 'fixture'],
+        layout: { 'symbol-placement': 'line', 'text-field': labels.fixture, 'text-size': 12 },
+        paint: { 'text-color': '#111827', ...HALO },
+      },
+    },
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: AUX_LAYER.boxValid,
+        type: 'line',
+        source: AUX_SRC.box,
+        filter: ['all', ['==', ['get', 'kind'], 'box'], ['==', ['get', 'valid'], true]],
+        paint: { 'line-color': '#0b5fff', 'line-width': 3 },
+      },
+    },
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: AUX_LAYER.boxInvalid,
+        type: 'line',
+        source: AUX_SRC.box,
+        filter: ['all', ['==', ['get', 'kind'], 'box'], ['==', ['get', 'valid'], false]],
+        paint: { 'line-color': '#b42318', 'line-width': 3, 'line-dasharray': [2, 1.5] },
+      },
+    },
+  ];
 }

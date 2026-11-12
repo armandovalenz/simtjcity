@@ -33,6 +33,11 @@ import {
   smallRoads,
   studyArea,
   FEATURE_INDEX_STUB,
+  demandPointerView,
+  smallOdInputs,
+  smallZoneSet,
+  zoneManifest,
+  zonePointer,
 } from './fixtures';
 import { indexOf } from '@simtj/scenario-engine/testing';
 import type { PatchSet } from '@simtj/contracts';
@@ -98,7 +103,7 @@ export interface Scenery {
   readonly saveResponse: Responder | null;
   /** Rewrites the answer for one endpoint id, e.g. to fail a presign. */
   readonly override: Partial<Record<string, Responder>>;
-  /** Replaces what the presigned URL of an artifact role returns. */
+  /** Replaces what the presigned URL of an artifact role returns; a function is called per fetch. */
   readonly fetchBodies?: Partial<Record<string, unknown>>;
 }
 
@@ -149,6 +154,23 @@ export function scriptedApi(scene: Scenery): ScriptedApi {
           }),
         );
       }
+      case 'zoneSets.list':
+        return Promise.resolve(okResult({ items: [zonePointer()], nextCursor: null }));
+      case 'zoneSets.get':
+        return Promise.resolve(okResult({ pointer: zonePointer(), manifest: zoneManifest() }));
+      case 'demandRevisions.get':
+        return Promise.resolve(okResult(demandPointerView()));
+      case 'zoneSets.artifact':
+      case 'demandRevisions.artifact': {
+        const role = endpoint.id === 'zoneSets.artifact' ? 'zonesGeojson' : 'odInputs';
+        return Promise.resolve(
+          okResult({
+            role,
+            url: `https://s3.example.invalid/${role}`,
+            expiresAt: '2026-10-30T20:10:00Z',
+          }),
+        );
+      }
       case 'versions.create': {
         saves += 1;
         if (scene.saveResponse !== null) return Promise.resolve(scene.saveResponse(call, saves));
@@ -172,6 +194,8 @@ export function stubArtifactFetch(scene: Scenery): { urls: string[]; init: unkno
     networkIdIndex: indexOf(roads),
     featureIndex: FEATURE_INDEX_STUB,
     interventions: scene.patchSet,
+    zonesGeojson: smallZoneSet(),
+    odInputs: smallOdInputs(),
     ...scene.fetchBodies,
   };
   const urls: string[] = [];
@@ -188,7 +212,8 @@ export function stubArtifactFetch(scene: Scenery): { urls: string[]; init: unkno
       urls.push(url);
       init.push(options);
       const role = url.split('/').pop() ?? '';
-      const body = bodies[role];
+      const entry = bodies[role];
+      const body: unknown = typeof entry === 'function' ? (entry as () => unknown)() : entry;
       return Promise.resolve(
         body === undefined
           ? new Response('{}', { status: 404 })

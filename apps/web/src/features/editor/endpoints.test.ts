@@ -3,7 +3,7 @@
 import { CONTRACT_NAMES } from '@simtj/contracts';
 import type { EndpointDef } from '../../shared';
 import { describe, expect, it } from 'vitest';
-import { PENDING_ENDPOINTS, editorEndpoints } from './endpoints';
+import { editorEndpoints } from './endpoints';
 
 const all: ReadonlyArray<EndpointDef<unknown, unknown>> = Object.values(editorEndpoints).flatMap(
   (group): Array<EndpointDef<unknown, unknown>> =>
@@ -29,10 +29,34 @@ describe('Feature: 2d-editor endpoints', () => {
     }
   });
 
-  it('has a unique id per row, and none collides with a pending row', () => {
+  it('has a unique id per row, and declares every row of the design table (G-03 closed)', () => {
     const ids = all.map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const pending of PENDING_ENDPOINTS) expect(ids).not.toContain(pending.id);
+    for (const id of [
+      'scenarios.create',
+      'areas.list',
+      'zoneSets.list',
+      'zoneSets.get',
+      'zoneSets.artifact',
+      'demandRevisions.list',
+      'demandRevisions.artifact',
+    ]) {
+      expect(ids, id).toContain(id);
+    }
+  });
+  it('scenarios.create posts to the project scenarios route with 201 and the G-03 contracts', () => {
+    const create = editorEndpoints.scenarios.create;
+    expect(create.method).toBe('POST');
+    expect(create.path).toBe('/projects/{projectId}/scenarios');
+    expect(create.success).toEqual([201]);
+    expect(create.request).toBe('CreateScenarioRequest');
+    expect(create.response).toBe('CreateScenarioResponse');
+  });
+  it('the list routes answer with the page contracts', () => {
+    expect(editorEndpoints.areas.list.response).toBe('StudyAreaPage');
+    expect(editorEndpoints.zoneSets.list.response).toBe('ZoneSetPage');
+    expect(editorEndpoints.zoneSets.get.response).toBe('ZoneSetWithManifest');
+    expect(editorEndpoints.demandRevisions.list.response).toBe('DemandRevisionPage');
   });
 
   it('versions.create posts to the scenario versions route with 201', () => {

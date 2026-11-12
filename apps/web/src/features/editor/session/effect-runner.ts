@@ -10,22 +10,35 @@ import type {
   ApiResult,
   ClientError,
   LogEntry,
-  MessageKey,
   RunGate,
   SharedViewState,
   Translated,
 } from '../../../shared';
+import type { EditorMessageKey } from '../i18n/editor-messages';
 import {
+  areasCreate,
   areasGet,
+  demandBuildsCreate,
+  demandBuildsGet,
+  demandRevisionsArtifact,
+  demandRevisionsGet,
+  demandRevisionsList,
+  fixtureBoundaryGet,
   networkArtifact,
   networkFeatureIndex,
   planningCreate,
   planningGet,
   proposalsApprove,
+  scenariosCreate,
   scenariosGet,
   versionsArtifact,
   versionsCreate,
+  versionsDemandSwitch,
   versionsGet,
+  zoneSetsArtifact,
+  zoneSetsCreate,
+  zoneSetsGet,
+  zoneSetsList,
 } from '../endpoints';
 import {
   CAMERA_WRITE_INTERVAL_MS,
@@ -34,13 +47,20 @@ import {
   type CameraView,
 } from './camera-store';
 import { editorLog } from './editor-log';
-import type { ArtifactSchemaId, Effect, EditorEndpointId } from './effects';
+import { browserClock, perfEntry, type PerfClock } from './perf';
+import type { ApiTag, ArtifactSchemaId, Effect, EditorEndpointId } from './effects';
 import type { EditorEvent } from './events';
+
+/** The browser's `fetch`, for presigned artifact URLs only. The one `fetch` call of the feature. */
+export const browserFetch: typeof fetch = (input, init) => fetch(input, init);
 
 export interface RunnerDeps {
   readonly send: ApiClient['send'];
   readonly fetchFn: typeof fetch;
-  readonly translate: (key: MessageKey, params?: Readonly<Record<string, string>>) => Translated;
+  readonly translate: (
+    key: EditorMessageKey,
+    params?: Readonly<Record<string, string>>,
+  ) => Translated;
   readonly announce: (message: Translated) => void;
   readonly log: (entry: LogEntry) => void;
   readonly setRunGate: (gate: RunGate) => void;
@@ -54,9 +74,14 @@ export interface RunnerDeps {
   readonly navigate: (search: string) => void;
   readonly setBeforeUnload: (register: boolean) => void;
   readonly fitFeatures: (ids: readonly string[]) => void;
+  readonly fitBounds: (
+    bounds: readonly [readonly [number, number], readonly [number, number]],
+  ) => void;
   readonly restoreCamera: () => void;
   readonly schedule: (fn: () => void, ms: number) => () => void;
   readonly newCorrelationId: () => string;
+  /** The clock of the parse-time marks (14.1); the browser's `performance.now()` by default. */
+  readonly perfClock?: PerfClock;
 }
 
 export interface EffectRunner {
@@ -75,6 +100,19 @@ const ENDPOINTS = {
   'planning.create': planningCreate,
   'planning.get': planningGet,
   'proposals.approve': proposalsApprove,
+  'scenarios.create': scenariosCreate,
+  'zoneSets.list': zoneSetsList,
+  'zoneSets.get': zoneSetsGet,
+  'zoneSets.artifact': zoneSetsArtifact,
+  'zoneSets.create': zoneSetsCreate,
+  'demandRevisions.get': demandRevisionsGet,
+  'demandRevisions.list': demandRevisionsList,
+  'demandRevisions.artifact': demandRevisionsArtifact,
+  'demandBuilds.create': demandBuildsCreate,
+  'demandBuilds.get': demandBuildsGet,
+  'versions.demandSwitch': versionsDemandSwitch,
+  'fixtureBoundary.get': fixtureBoundaryGet,
+  'areas.create': areasCreate,
 } as const satisfies Record<EditorEndpointId, unknown>;
 
 function clientError(
@@ -113,13 +151,22 @@ function parseArtifact(role: ArtifactSchemaId, json: unknown): ArtifactParse {
       const parsed = parseContract('PatchSet', json);
       return parsed.ok ? { ok: true, value: parsed.value } : { ok: false };
     }
+    case 'zonesGeojson': {
+      const parsed = parseContract('ZoneSet', json);
+      return parsed.ok ? { ok: true, value: parsed.value } : { ok: false };
+    }
+    case 'odInputs': {
+      const parsed = parseContract('DemandOdInputs', json);
+      return parsed.ok ? { ok: true, value: parsed.value } : { ok: false };
+    }
   }
 }
 
 export function createEffectRunner(deps: RunnerDeps): EffectRunner {
   const writer = cameraWriter(deps.now);
   let cancelFlush: (() => void) | null = null;
-  let cancelPoll: (() => void) | null = null;
+  // One pending poll per tag: planning, study area and demand build can poll at the same time.
+  const polls = new Map<ApiTag, () => void>();
   let lastCamera: CameraView | null = null;
   let meta: {
     scenarioVersionId: string | null;
@@ -156,6 +203,7 @@ export function createEffectRunner(deps: RunnerDeps): EffectRunner {
     const endpoint = ENDPOINTS[effect.endpoint];
     const result: ApiResult<unknown> = await deps.send<unknown, unknown>(endpoint, {
       params: { ...effect.params },
+      ...(effect.query === undefined ? {} : { query: { ...effect.query } }),
       ...(effect.body === undefined ? {} : { body: effect.body }),
       ...(effect.idempotencyKey === undefined ? {} : { idempotencyKey: effect.idempotencyKey }),
       ...(effect.correlationId === undefined ? {} : { correlationId: effect.correlationId }),
@@ -174,7 +222,23 @@ export function createEffectRunner(deps: RunnerDeps): EffectRunner {
       if (!response.ok) {
         outcome = { ok: false, error: clientError('SERVICE_UNAVAILABLE', effect.correlationId) };
       } else {
-        const parsed = parseArtifact(effect.role, (await response.json()) as unknown);
+        const json = (await response.json()) as unknown;
+        const clock = deps.perfClock ?? browserClock;
+        const startedAt = clock.now();
+        const parsed = parseArtifact(effect.role, json);
+        if (effect.role === 'roads' || effect.role === 'featureIndex') {
+          deps.log(
+            editorLog(
+              perfEntry(
+                effect.role === 'roads'
+                  ? 'editor.perf.parse.roads'
+                  : 'editor.perf.parse.featureIndex',
+                startedAt,
+                clock,
+              ),
+            ),
+          );
+        }
         outcome = parsed.ok
           ? { ok: true, value: parsed.value }
           : { ok: false, error: clientError('VALIDATION_ERROR', effect.correlationId) };
@@ -229,16 +293,32 @@ export function createEffectRunner(deps: RunnerDeps): EffectRunner {
         deps.fitFeatures(effect.ids);
         return;
       case 'pollSchedule':
-        // One pending poll at a time; the reducer asks again after each read returns (17.3).
-        cancelPoll?.();
-        cancelPoll = deps.schedule(() => {
-          cancelPoll = null;
-          if (!disposed) dispatch({ type: 'planningPollTick' });
-        }, effect.delayMs);
+        // One pending poll per tag; the reducer asks again after each read returns (17.3).
+        polls.get(effect.tag)?.();
+        polls.set(
+          effect.tag,
+          deps.schedule(() => {
+            polls.delete(effect.tag);
+            if (disposed) return;
+            dispatch(
+              effect.tag === 'planningPoll'
+                ? { type: 'planningPollTick' }
+                : { type: 'pollTick', tag: effect.tag },
+            );
+          }, effect.delayMs),
+        );
         return;
       case 'pollStop':
-        cancelPoll?.();
-        cancelPoll = null;
+        if (effect.tag === undefined) {
+          for (const cancel of polls.values()) cancel();
+          polls.clear();
+        } else {
+          polls.get(effect.tag)?.();
+          polls.delete(effect.tag);
+        }
+        return;
+      case 'fitBounds':
+        deps.fitBounds(effect.bounds);
         return;
       case 'navigate':
         deps.navigate(effect.search);
@@ -257,8 +337,8 @@ export function createEffectRunner(deps: RunnerDeps): EffectRunner {
       disposed = true;
       cancelFlush?.();
       cancelFlush = null;
-      cancelPoll?.();
-      cancelPoll = null;
+      for (const cancel of polls.values()) cancel();
+      polls.clear();
     },
   };
 }

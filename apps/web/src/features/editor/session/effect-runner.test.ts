@@ -48,6 +48,7 @@ function deps(over: Partial<RunnerDeps> = {}): RunnerDeps & {
     navigate: vi.fn(),
     setBeforeUnload: (r) => unload.push(r),
     fitFeatures: vi.fn(),
+    fitBounds: vi.fn(),
     restoreCamera: vi.fn(),
     schedule: (fn) => {
       timers.push(fn);

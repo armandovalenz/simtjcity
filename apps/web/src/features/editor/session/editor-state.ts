@@ -1,8 +1,14 @@
 // Editor session state (design "Session"). One plain object, changed only by `reduce`.
 // Slices for proposals, zones, demand, study area and scenario creation exist as typed
 // placeholders: tasks 14 to 18 fill them. Nothing in this file reads time, randomness or the DOM.
-import type { ContractOf, NetworkIdIndex, PatchSet } from '@simtj/contracts';
-import type { FeatureIndex, RoadsFeatureCollection } from '@simtj/geospatial';
+import type {
+  AxisAlignedBox,
+  ContractOf,
+  FieldError,
+  NetworkIdIndex,
+  PatchSet,
+} from '@simtj/contracts';
+import type { BoxCode, FeatureIndex, RoadsFeatureCollection } from '@simtj/geospatial';
 import {
   serializePatchSet,
   type EditHistory,
@@ -10,7 +16,11 @@ import {
   type ValidationResult,
 } from '@simtj/scenario-engine';
 import type { ClientError, RunGate } from '../../../shared';
+import type { DemandDraft } from '../demand/logic/demand-draft';
+import type { DemandIssue } from '../demand/logic/validate-demand-draft';
 import type { MergeSummary } from '../proposals/merge-summary';
+import type { BoxDraft } from '../study-area/box-draft';
+import { EMPTY_ZONE_DRAFT, zoneDraftEquals, type ZoneDraft } from '../zones/zone-draft';
 import type { Attempt } from './attempts';
 import type { EditorRoute } from './route-params';
 import { emptyHistory } from '@simtj/scenario-engine';
@@ -109,13 +119,117 @@ export interface ProposalPreviewState {
   readonly networkMismatch: boolean;
   readonly approve: ApproveState;
 }
-export type ZoneState = { readonly kind: 'notLoaded' };
-export type DemandState = { readonly kind: 'notLoaded' };
-export interface StudyAreaSelectorState {
-  readonly kind: 'notBuilt';
+export type ZoneSetPointer = ContractOf<'ZoneSetPointer'>;
+export type ZoneSet = ContractOf<'ZoneSet'>;
+export type ZoneSetManifest = ContractOf<'ZoneSetManifest'>;
+export type DemandPointerView = ContractOf<'DemandPointerView'>;
+export type DemandBuild = ContractOf<'DemandBuild'>;
+export type DemandOdInputs = ContractOf<'DemandOdInputs'>;
+/** A write that the zone panel, demand panel or a dialog sent (the same shape for each). */
+export type WriteState =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'inFlight'; readonly attempt: Attempt }
+  | { readonly kind: 'failed'; readonly attempt: Attempt; readonly error: ClientError };
+
+/** Zone reads and the Zone_Draft (Requirements 19 and 20). Zone events change only this slice. */
+export interface ZoneState {
+  readonly kind: 'notLoaded' | 'loading' | 'ready' | 'none' | 'failed';
+  /** A read failure: shown in the zone panel only; the Network_Overlay stays (19.16). */
+  readonly error: ClientError | null;
+  /** `READY` pointers of the study area, newest first. */
+  readonly pointers: readonly ZoneSetPointer[];
+  /** Which of the two opening reads have answered: the pointer list and the demand pointer. */
+  readonly reads: { readonly list: boolean; readonly demand: boolean };
+  readonly userChoice: string | null;
+  /** The zone set of the loaded version's demand revision, once read. */
+  readonly demandZoneSet: string | null;
+  readonly activeId: string | null;
+  readonly zoneSet: ZoneSet | null;
+  readonly manifest: ZoneSetManifest | null;
+  /** The manifest belongs to another network revision: no Zone_Layer (19.2). */
+  readonly networkMismatch: boolean;
+  /** The Zone_Draft the Admin edits, and the draft of the stored zone set it is compared with. */
+  readonly draft: ZoneDraft;
+  readonly baseline: ZoneDraft;
+  readonly drawing: boolean;
+  /** Vertices clicked for the zone being drawn (20.4). */
+  readonly pending: readonly [number, number][];
+  readonly selectedZoneId: string | null;
+  readonly save: WriteState;
+  /** Field errors of a rejected save, listed by zone name (20.12). */
+  readonly saveFieldErrors: readonly FieldError[];
 }
+
+export type DemandBuildState =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'inFlight'; readonly attempt: Attempt }
+  | {
+      readonly kind: 'polling';
+      readonly attempt: Attempt;
+      readonly build: DemandBuild;
+      readonly lastStartedAt: number;
+    }
+  | { readonly kind: 'ready'; readonly build: DemandBuild }
+  | { readonly kind: 'failed'; readonly build: DemandBuild }
+  | { readonly kind: 'error'; readonly attempt: Attempt; readonly error: ClientError };
+
+export type RevisionList =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'ready'; readonly items: readonly DemandPointerView[] }
+  | { readonly kind: 'failed'; readonly error: ClientError };
+
+export interface DemandState {
+  readonly kind: 'notLoaded' | 'ready';
+  /** `null` until the Active_Zone_Set is known (the draft belongs to one zone set). */
+  readonly draft: DemandDraft | null;
+  readonly issues: readonly DemandIssue[];
+  readonly build: DemandBuildState;
+  readonly revisions: RevisionList;
+  readonly switchState: WriteState;
+  readonly switchTarget: string | null;
+  /** The OD inputs the current version's demand revision was built from, when read. */
+  readonly odInputs: DemandOdInputs | null;
+  readonly odInputsZoneSet: string | null;
+  /** The stored inputs could not be read, so the draft started from the defaults. */
+  readonly loadError: ClientError | null;
+}
+
+export type StudyAreaFixture =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'failed'; readonly error: ClientError }
+  | { readonly kind: 'ready'; readonly boundary: AxisAlignedBox; readonly maxKm2: number };
+
+export type StudyAreaCreate =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'inFlight'; readonly attempt: Attempt }
+  | {
+      readonly kind: 'polling';
+      readonly attempt: Attempt;
+      readonly areaId: string;
+      readonly lastStartedAt: number;
+    }
+  | { readonly kind: 'failed'; readonly attempt: Attempt; readonly error: ClientError }
+  | { readonly kind: 'done' };
+
+export interface StudyAreaSelectorState {
+  readonly fixture: StudyAreaFixture;
+  readonly draft: BoxDraft | null;
+  readonly name: string;
+  readonly validation: { valid: boolean; areaKm2: number | null; codes: BoxCode[] } | null;
+  readonly create: StudyAreaCreate;
+  /** Codes the server returned at `/boundary`, shown even when the local check passed (18.20). */
+  readonly serverCodes: readonly string[];
+  /** The last study area read, for the status text (18.17 to 18.19, 18.22). */
+  readonly area: StudyArea | null;
+}
+
 export interface CreateScenarioState {
-  readonly kind: 'notBuilt';
+  readonly open: boolean;
+  readonly name: string;
+  readonly revisions: RevisionList;
+  readonly selectedId: string | null;
+  readonly submit: WriteState;
 }
 
 export interface EditorState {
@@ -156,6 +270,53 @@ export interface EditorState {
   readonly serverIssueCodes: readonly string[];
 }
 
+export function initialZones(): ZoneState {
+  return {
+    kind: 'notLoaded',
+    error: null,
+    pointers: [],
+    reads: { list: false, demand: true },
+    userChoice: null,
+    demandZoneSet: null,
+    activeId: null,
+    zoneSet: null,
+    manifest: null,
+    networkMismatch: false,
+    draft: EMPTY_ZONE_DRAFT,
+    baseline: EMPTY_ZONE_DRAFT,
+    drawing: false,
+    pending: [],
+    selectedZoneId: null,
+    save: { kind: 'idle' },
+    saveFieldErrors: [],
+  };
+}
+
+export function initialDemand(): DemandState {
+  return {
+    kind: 'notLoaded',
+    draft: null,
+    issues: [],
+    build: { kind: 'idle' },
+    revisions: { kind: 'idle' },
+    switchState: { kind: 'idle' },
+    switchTarget: null,
+    odInputs: null,
+    odInputsZoneSet: null,
+    loadError: null,
+  };
+}
+
+export function initialCreateScenario(): CreateScenarioState {
+  return {
+    open: false,
+    name: '',
+    revisions: { kind: 'idle' },
+    selectedId: null,
+    submit: { kind: 'idle' },
+  };
+}
+
 export function initialEditorState(projectId: string, route: EditorRoute): EditorState {
   return {
     route,
@@ -177,8 +338,8 @@ export function initialEditorState(projectId: string, route: EditorRoute): Edito
     preview: null,
     save: { kind: 'idle' },
     routeDraft: null,
-    zones: { kind: 'notLoaded' },
-    demand: { kind: 'notLoaded' },
+    zones: initialZones(),
+    demand: initialDemand(),
     studyArea: null,
     createScenario: null,
     lastRunGate: null,
@@ -291,4 +452,9 @@ export function inspectorControls(
     return { ...NO_CONTROLS_FOR, transit: availability['transit.edit'] === true };
   }
   return NO_CONTROLS_FOR;
+}
+
+/** The Zone_Draft differs from the zone set it started from (20.17). */
+export function zoneDraftDirty(state: EditorState): boolean {
+  return !zoneDraftEquals(state.zones.draft, state.zones.baseline);
 }

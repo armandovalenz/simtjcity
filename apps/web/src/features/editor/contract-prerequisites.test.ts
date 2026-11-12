@@ -8,7 +8,6 @@ import * as engine from '@simtj/scenario-engine';
 import { describe, expect, it } from 'vitest';
 import * as shared from '../../shared';
 import en from '../../shared/i18n/en-US.json';
-import { PENDING_ENDPOINTS } from './endpoints';
 
 const has = (module: object, name: string): boolean => name in module;
 
@@ -83,11 +82,6 @@ describe('Feature: 2d-editor contract prerequisites', () => {
     );
   });
 
-  it('every pending endpoint row names a gap', () => {
-    expect(PENDING_ENDPOINTS.length).toBeGreaterThan(0);
-    for (const row of PENDING_ENDPOINTS) expect(row.gap).toBe('G-03');
-  });
-
   it.each([
     ['RoadsFeatureCollectionSchema', 'G8'],
     ['BaseTransitRouteSchema', 'G8'],
@@ -149,13 +143,11 @@ describe('Feature: 2d-editor contract prerequisites', () => {
   });
 });
 
-describe('Feature: 2d-editor shell gaps that stay open', () => {
-  it('G-08: the shell mounts BrowserRouter, so useBlocker is unavailable (owner web-shell-agent)', async () => {
+describe('Feature: 2d-editor shell prerequisites', () => {
+  it('G-08 closed: the shell mounts a data router (createBrowserRouter), so useBlocker works', async () => {
     const { readFileSync } = await import('node:fs');
     const source = readFileSync(`${process.cwd()}/src/app/App.tsx`, 'utf8');
-    expect(
-      source.includes('createBrowserRouter'),
-      'the shell now mounts a data router (G-08): UnsavedGuard works, add the prompt test',
-    ).toBe(false);
+    expect(source.includes('createBrowserRouter')).toBe(true);
+    expect(source.includes('<BrowserRouter')).toBe(false);
   });
 });

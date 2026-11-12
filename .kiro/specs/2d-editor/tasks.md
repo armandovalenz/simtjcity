@@ -366,7 +366,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - With `FakeMap` and MSW over the Zona Río fixture, one test per Role (`simtj-admin`, `simtj-scenario-admin`, `simtj-scenario-runner`, `simtj-3d-player`) asserting presence or absence of every editing control and the published Run_Gate `visible` and reason; focus order feature list, Inspector, issue list, save controls in both modes; every input has a visible label with its unit; Escape returns focus to the list.
     - _Requirements: 7.1, 7.2, 8.5, 8.7, 15.6, 15.7, 15.11, 15.17, 16.6_
 
-- [ ] 12. Save controls, conflict and the unsaved-changes guard
+- [x] 12. Save controls, conflict and the unsaved-changes guard
   - [x] 12.1 Implement `panels/Toolbar.tsx` and the undo shortcuts
     - "Undo", "Redo", "Unsaved changes" text, "Save as new version" disabled with "Fix N errors before saving." while invalid and with every editing control while a save is in flight. Ctrl+Z, Ctrl+Shift+Z (Cmd on macOS) on the editor root, ignored inside `input`, `textarea` and `contenteditable` (ED-11).
     - _Requirements: 5.2, 5.3, 5.9, 6.4, 11.5_
@@ -375,8 +375,8 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Shell ConfirmDialog with "Reload latest version", "Save as branch" and "Keep editing"; "Reload latest version" asks "Discard your unsaved changes?" first.
     - _Requirements: 11.1, 11.2, 11.3_
 
-  - [ ] 12.3 Implement `session/unsaved-guard.tsx`
-    - **Partial (blocked by G-08):** `beforeunload` registration done and tested; the `useBlocker` prompt is implemented but renders only under a data router, which the shell does not mount yet.
+  - [x] 12.3 Implement `session/unsaved-guard.tsx`
+    - **Done in the feature; app activation awaits G-08.** `beforeunload` and the `useBlocker` prompt (patch set and Zone_Draft) are tested under `createMemoryRouter` (`session/unsaved-guard.test.tsx`). In the app the prompt renders once web-shell-agent mounts `createBrowserRouter` (in progress); `contract-prerequisites.test.ts` flips then.
     - `useBlocker` with the ConfirmDialog "Leave without saving? Your changes will be lost." and "Stay" focused, and a `beforeunload` listener registered only while unsaved changes or `zoneDraftDirty` exist and the session is not read-only (G-08). In Area_Mode only the Zone_Draft counts.
     - _Requirements: 11.6, 11.7, 15.8, 20.17_
 
@@ -417,7 +417,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - One test per Role for the panel and "Approve as new version"; the merge summary text in panel and dialog; a candidate replacing `SET_EDGE_DIRECTION` with `REVERSE_DIRECTION` on one edge shows one replaced operation; MSW 403, 400, 404 and 409 approval errors keep the preview; a failed planning request shows no candidate.
     - _Requirements: 17.4, 17.19, 17.20, 17.23, 17.24_
 
-- [ ] 15. Area_Mode and Create_Scenario_Dialog
+- [x] 15. Area_Mode and Create_Scenario_Dialog
   - [x] 15.1 Implement `area-mode/create-scenario.ts`
     - `createControlState` in the design order (`noDemand`, `inFlight`, `nameRequired`, `demandRequired`, `enabled`) and `toCreateScenarioRequest(name, areaId, demandRevisionId)` returning exactly `{ name: name.trim(), areaId, demandRevisionId }`.
     - _Requirements: 25.10, 25.11, 25.12, 25.19_
@@ -426,257 +426,259 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - **Property 56: "Create" is enabled exactly when the dialog is complete**
     - **Validates: Requirements 25.10, 25.11, 25.19**
 
-  - [ ] 15.3 Extend `session/reduce.ts`: Area_Mode load and scenario creation
-    - **Blocked (not started):** needs `CreateScenarioResponse` and `DemandRevisionPage` in `@simtj/contracts` (G-03, contracts-agent) and the Active_Zone_Set from task 17, whose `ZoneSetPage` is also not registered yet.
+  - [x] 15.3 Extend `session/reduce.ts`: Area_Mode load and scenario creation
     - Area_Mode load: `GET /areas/{areaId}`; not `READY` stops with the status text and no overlay; otherwise network artifacts with the 1.2 to 1.4, 1.8 and 1.9 checks, the newest `READY` zone set as Active_Zone_Set, and `initialDemandDraft({ odInputs: null, seed: 0, … })`. The Run_Gate is published hidden.
     - Create scenario: revisions from `demandRevisions.list?zoneSetRevisionId=`; "Create" starts a `createScenario` attempt with `scenarios.create`; 201 sets the route to `?scenarioId=…&versionId=v000001` and announces `editor.createScenario.done`; 400 places field errors by path; any other envelope keeps the inputs and offers "Retry" only when retryable.
     - _Requirements: 25.1, 25.2, 25.5, 25.6, 25.9, 25.12, 25.13, 25.14, 25.15_
 
-  - [ ] 15.4 Implement `area-mode/AreaModeBanner.tsx` and `area-mode/CreateScenarioDialog.tsx`
+  - [x] 15.4 Implement `area-mode/AreaModeBanner.tsx` and `area-mode/CreateScenarioDialog.tsx`
     - The `editor.areaMode.banner` above the Inspector; "Create scenario" only with `scenarioVersion.save` and a `READY` study area; the dialog with "Scenario name", the radio group labeled `editor.createScenario.demandOption`, the Synthetic_Demand_Banner, "Cancel" and "Create" with its reason linked by `aria-describedby`; focus to the name on open, trapped, Escape cancels, focus returns on close. Toolbar, Proposal_Review_Panel and Demand_Switch_Control are not mounted in Area_Mode.
     - _Requirements: 25.3, 25.4, 25.5, 25.7, 25.8, 25.9, 25.16, 25.17_
 
-  - [ ] 15.5 Write component tests for Area_Mode
+  - [x] 15.5 Write component tests for Area_Mode
     - One test per Role for "Create scenario" in Area_Mode; the banner and the absent editing controls; the exact 25.12 request body; MSW 201 navigates to `v000001`; 400 places field errors; 403, 404 and 409 keep the inputs; a non-`READY` area shows the status text and no overlay.
     - _Requirements: 25.2, 25.3, 25.5, 25.12, 25.13, 25.14, 25.15, 25.20_
 
-- [ ] 16. Study_Area_Selector
-  - [ ] 16.1 Implement `study-area/box-draft.ts`
+- [x] 16. Study_Area_Selector
+  - [x] 16.1 Implement `study-area/box-draft.ts`
     - `BoxDraft`, `NUDGE_STEP`, `NUDGE_STEP_LARGE`, `COORD_DECIMALS`, `boxFromCorners`, `nudgeBox`, `resizeBox` (east and north edges, keeping at least one step), `boxDraftToPolygon` (counterclockwise from the south-west corner), `polygonToBoxDraft` (through `isAxisAlignedBox` and `boxExtent` from `@simtj/geospatial`), `roundCoord` and `formatCorner` (6 decimals).
     - _Requirements: 18.4, 18.5, 18.6, 18.7, 18.26_
 
-  - [ ] 16.2 Write property test for the Box_Draft round trip
+  - [x] 16.2 Write property test for the Box_Draft round trip
     - **Property 37: Box_Draft and Box_Polygon round-trip**
     - **Validates: Requirements 18.26**
 
-  - [ ] 16.3 Write property test for box corners, nudges and resizes
+  - [x] 16.3 Write property test for box corners, nudges and resizes
     - **Property 38: Box corners, nudges and resizes keep the box well formed**
     - **Validates: Requirements 18.4, 18.6, 18.7**
 
-  - [ ] 16.4 Write property test for the imported Box_Validator
+  - [x] 16.4 Write property test for the imported Box_Validator
     - **Property 35: The Box_Validator matches the reference model**
     - **Validates: Requirements 18.24**
 
-  - [ ] 16.5 Write property test for contained boxes
+  - [x] 16.5 Write property test for contained boxes
     - **Property 36: Boxes inside an accepted box are accepted**
     - **Validates: Requirements 18.25**
 
-  - [ ] 16.6 Implement `study-area/area-status.ts` and extend `session/reduce.ts` for study areas
+  - [x] 16.6 Implement `study-area/area-status.ts` and extend `session/reduce.ts` for study areas
     - Read `fixtureBoundary.get` once; run `validateStudyAreaBox(boxDraftToPolygon(draft), fixtureBoundary, maxStudyAreaKm2)` on every Box_Draft change; "Prepare network" state (invalid, empty name, in flight); `areas.create` with `{ name, boundary }` under an attempt key; `areas.get` polls with status announcements; `FAILED` with `failure.code` and reason counts; server `/boundary` field errors shown even when the local result was valid; `READY` announces "Network ready" and offers "Open study area" to `?areaId=`.
     - _Requirements: 18.9, 18.14, 18.16, 18.17, 18.18, 18.19, 18.20, 18.21, 18.22_
 
-  - [ ] 16.7 Implement `study-area/StudyAreaSelector.tsx`, `study-area/BoxHandle.tsx` and `map/BoxLayer.tsx`
+  - [x] 16.7 Implement `study-area/StudyAreaSelector.tsx`, `study-area/BoxHandle.tsx` and `map/BoxLayer.tsx`
     - `boxSourceData` in `map/sources.ts` and `boxLayers()` in `map/layers.ts` (`ed-fixture-dim`, `ed-fixture-outline` "Zona Río curated area", `ed-box-valid` solid, `ed-box-invalid` dashed red). Selector only with `studyArea.prepare`: pointer down and up set corners; the four labeled corner inputs; size text; messages of 18.10 to 18.13; the comparability note.
     - `BoxHandle`: focusable `role="group"` named "Study area box" with the corners in its description; arrow keys nudge, Shift+arrow resizes, Ctrl or Cmd uses the large step, `preventDefault` so the map never pans; keyboard help announced on focus.
     - _Requirements: 18.2, 18.3, 18.4, 18.5, 18.6, 18.7, 18.8, 18.10, 18.11, 18.12, 18.13, 18.15, 18.23_
 
-  - [ ] 16.8 Write the box parity fixture test and study area component tests
+  - [x] 16.8 Write the box parity fixture test and study area component tests
+    - Done on the editor side (14 boundaries). The geo half, `checkCreateAreaBoundary` over the same file, is the G-04 request to geo-agent.
     - `study-area/__fixtures__/boundaries.json` with at least 10 boundaries, including the Fixture_Boundary and one box per code, with the expected codes committed; `validateStudyAreaBox` returns them (geo runs the same file through `checkCreateAreaBoundary`, G-04). Component tests: absent for denied roles; MSW 202 → polls → `READY`; `FAILED` with `PREPARATION_TASK_FAILED`; a server `/boundary` error after a valid local check.
     - _Requirements: 18.2, 18.19, 18.20, 18.22, 18.27_
 
 - [ ] 17. Zones
-  - [ ] 17.1 Implement `zones/active-zone-set.ts`
+  - [x] 17.1 Implement `zones/active-zone-set.ts`
     - `chooseActiveZoneSet({ userChoice, versionDemandZoneSet, readyPointers })`: user choice, else the demand revision's zone set, else the newest `READY` pointer by `createdAt`, else `null`.
     - _Requirements: 19.1_
 
-  - [ ] 17.2 Write property test for the Active_Zone_Set
+  - [x] 17.2 Write property test for the Active_Zone_Set
     - **Property 39: The Active_Zone_Set follows its precedence**
     - **Validates: Requirements 19.1**
 
-  - [ ] 17.3 Implement the zone sources and layers and `map/ZoneLayer.tsx`
+  - [x] 17.3 Implement the zone sources and layers and `map/ZoneLayer.tsx`
     - `zoneSourceData` and `gatewaySourceData` in `map/sources.ts` (diamond and ▶/◀ at the polyline end closer to the box ring) and `zoneLayers()` in `map/layers.ts` (`ed-zones-*`, `ed-gateways`, `ed-traffic-input`). `ZoneLayer.tsx` with the 19.7 legend; no Zone_Layer on a manifest network mismatch.
     - _Requirements: 19.2, 19.5, 19.6, 19.7, 19.8, 21.5_
 
-  - [ ] 17.4 Write property test for zone and gateway sources
+  - [x] 17.4 Write property test for zone and gateway sources
     - **Property 40: Zone and gateway sources mirror the zone set**
     - **Validates: Requirements 19.5, 19.8, 21.5**
 
-  - [ ] 17.5 Implement `zones/zone-draft.ts`
+  - [x] 17.5 Implement `zones/zone-draft.ts`
     - `ZoneDraftZone`, `ZoneDraft`, `zoneDraftFromZoneSet`, `VertexOp` and `applyVertexOp` (at least 3 distinct vertices, `MIN_VERTICES`, `OUT_OF_RANGE`), `setZoneKind` (clears gateways for INTERNAL), `newZoneId(taken, random)`, `toCreateZoneSetRequest` (closes each ring) and `zoneDraftEquals`.
     - _Requirements: 20.3, 20.4, 20.5, 20.7, 20.8, 20.10, 20.17_
 
-  - [ ] 17.6 Write property test for the Zone_Draft round trip
+  - [x] 17.6 Write property test for the Zone_Draft round trip
     - **Property 41: A Zone_Draft round-trips to the stored zones**
     - **Validates: Requirements 20.3**
 
-  - [ ] 17.7 Write property test for vertex edits and zone kinds
+  - [x] 17.7 Write property test for vertex edits and zone kinds
     - **Property 42: Vertex edits keep a polygon, and internal zones have no gateways**
     - **Validates: Requirements 20.7, 20.10**
 
-  - [ ] 17.8 Write property test for generated route and zone IDs
+  - [x] 17.8 Write property test for generated route and zone IDs
     - **Property 9: Generated route and zone IDs are fresh**
     - **Validates: Requirements 4.1, 20.8**
 
-  - [ ] 17.9 Implement `zones/zone-errors.ts`
+  - [x] 17.9 Implement `zones/zone-errors.ts`
     - `zoneSetErrorRows(fieldErrors, draft)`: one row per field error, zone name from `/zones/features/{i}`, catalog key per code, no zone name for a path without an index.
     - _Requirements: 20.12_
 
-  - [ ] 17.10 Write property test for zone set field errors
+  - [x] 17.10 Write property test for zone set field errors
     - **Property 43: Zone set field errors are listed by zone name**
     - **Validates: Requirements 20.12**
 
-  - [ ] 17.11 Extend `session/reduce.ts`: zone reads, choice and the Zone_Draft
+  - [x] 17.11 Extend `session/reduce.ts`: zone reads, choice and the Zone_Draft
     - Version-mode zone reads (demand revision → `zoneSetRevisionId`, zone set, `zonesGeojson`), "This study area has no zone set yet." without a `READY` pointer, "Choose zone set", failures kept in the zone panel only; Zone_Drawing_Tool events changing only `state.zones`; `zoneSets.create` under an attempt key; 201 sets the new Active_Zone_Set and announces; 400 rows; `NETWORK_NOT_READY` and other errors; events ignored while a zone save is in flight.
     - _Requirements: 19.1, 19.2, 19.3, 19.12, 19.15, 19.16, 20.11, 20.12, 20.13, 20.14, 20.16, 20.18_
 
   - [ ] 17.12 Implement `zones/ZoneList.tsx`, `zones/ZoneDrawingTool.tsx` and `zones/VertexListEditor.tsx`
+    - **Partial:** all three components are in and tested (17.13). Open: vertex drag on the map (vertices move through the Vertex_List_Editor only), and the gateway candidate list limited to the Gateway_Tolerance, which needs `gatewayCandidateEdges` from `@simtj/geospatial` (G-04, geo-agent); the list offers every road segment and the server rejects off-ring gateways.
     - ZoneList for every role: name, kind text, source and sink counts, each Gateway_Edge's name with its Traffic_Input state, Enter highlights, fits and announces, "Zone set {id}" with "Choose zone set".
     - ZoneDrawingTool only with `zones.draw`: "Draw zone" by map clicks, vertex drag, "Zone name" and "Zone kind", "Link gateway road segment" from the Spatial_Lookup or from `gatewayCandidateEdges` (G-04), "Delete zone", "Save zone set", "Unsaved zone changes". VertexListEditor with "Vertex {n} longitude/latitude" inputs, "Move up", "Move down", "Remove".
     - _Requirements: 19.4, 19.9, 19.10, 19.11, 19.12, 20.2, 20.4, 20.5, 20.6, 20.8, 20.9, 20.16, 20.17, 20.19, 21.6_
 
-  - [ ] 17.13 Write zone component tests
+  - [x] 17.13 Write zone component tests
     - One test per Role on the Zona_Rio_Zone_Fixture for the Zone_Layer, Zone_List and Zone_Drawing_Tool; one stubbed 400 per Zone_Validator code naming the zone; the Zone_Layer sends only the allowed reads; a zone read failure keeps the Network_Overlay.
     - _Requirements: 19.4, 19.15, 19.16, 19.17, 20.2, 20.21_
 
-- [ ] 18. Demand
-  - [ ] 18.1 Implement `demand/logic/demand-draft.ts`, `time-profile.ts` and `traffic-inputs.ts`
+- [x] 18. Demand
+  - [x] 18.1 Implement `demand/logic/demand-draft.ts`, `time-profile.ts` and `traffic-inputs.ts`
     - `OdRow`, `DemandDraft`, `DEFAULT_TIME_PROFILE` (25200, 28800, 900, [0.2, 0.3, 0.3, 0.2]), `initialDemandDraft`, `toCreateDemandBuildRequest` (the five fields only, no `rowKey`, row order); `cellTripTotal` and `sliceLabels` (HH:MM of simulation time); `setTrafficInputFlags` and `trafficInputState`.
     - _Requirements: 21.2, 21.4, 22.6, 22.7, 22.8, 22.21_
 
-  - [ ] 18.2 Write property test for the initial Demand_Draft
+  - [x] 18.2 Write property test for the initial Demand_Draft
     - **Property 44: The Demand_Draft starts from the matching revision or the defaults**
     - **Validates: Requirements 21.2**
 
-  - [ ] 18.3 Write property test for Traffic_Input flags
+  - [x] 18.3 Write property test for Traffic_Input flags
     - **Property 45: Traffic_Input checkboxes set exactly one state per edge**
     - **Validates: Requirements 21.4**
 
-  - [ ] 18.4 Implement `demand/logic/validate-demand-draft.ts`
+  - [x] 18.4 Implement `demand/logic/validate-demand-draft.ts`
     - Schema layer `parseContract('CreateDemandBuildRequest')` returning only schema issues on failure (`OD_BUS_NOT_ALLOWED` by field code, else `VALIDATION_ERROR`, duplicate cells at `/odMatrix/{k}`); otherwise builder checks 1 and 3 to 13 in order with the codes and paths of the design table, Source and Sink_Edges per `effective_zones`, checks 12 and 13 skipping unknown zones.
     - _Requirements: 21.8, 22.10, 22.11, 22.12, 22.13, 22.14, 22.15, 22.16, 22.37_
 
-  - [ ] 18.5 Write property test for injected demand defects
+  - [x] 18.5 Write property test for injected demand defects
     - **Property 46: One injected demand defect yields the builder's code and path**
     - **Validates: Requirements 21.8, 22.10, 22.11, 22.12, 22.13, 22.14, 22.15, 22.16, 22.31, 22.37**
 
-  - [ ] 18.6 Write property test for valid demand drafts
+  - [x] 18.6 Write property test for valid demand drafts
     - **Property 47: Valid demand drafts have no errors in any order**
     - **Validates: Requirements 22.32**
 
-  - [ ] 18.7 Write the shared demand-drafts fixture test
+  - [x] 18.7 Write the shared demand-drafts fixture test
     - Every case under `DEMAND_DRAFT_FIXTURES_DIR` (from `contracts-agent`) through `validateDemandDraft`: schema-layer code and paths when the schema rejects, builder `{ code, path }` otherwise, no `ERROR` for `null`; includes `od-duplicate-key`, `slice-not-minute-aligned`, `slice-count-mismatch` and `od-bus`.
     - _Requirements: 22.35_
 
-  - [ ] 18.8 Implement `demand/logic/class-totals.ts`
+  - [x] 18.8 Implement `demand/logic/class-totals.ts`
     - `classTotals(odMatrix, timeProfile)` per Vehicle_Class with `vehiclesPerHour` and `trips` (`null` when the window is not a multiple of 3600).
     - _Requirements: 22.18_
 
-  - [ ] 18.9 Write property test for class totals
+  - [x] 18.9 Write property test for class totals
     - **Property 48: Per-class trip totals add up**
     - **Validates: Requirements 22.18, 22.33**
 
-  - [ ] 18.10 Write property test for the build request
+  - [x] 18.10 Write property test for the build request
     - **Property 49: The build request holds exactly the five input fields**
     - **Validates: Requirements 22.21**
 
-  - [ ] 18.11 Implement `demand/logic/desire-lines.ts` and `desire-line-width.ts`
+  - [x] 18.11 Implement `demand/logic/desire-lines.ts` and `desire-line-width.ts`
     - `MIN_DESIRE_LINE_WIDTH_PX = 1`, `MAX_DESIRE_LINE_WIDTH_PX = 12`, `desireLineWidth`, `deriveDesireLines` (sum per ordered pair over selected classes, `through` for two Surrounding_Zones, same-zone group, `lineId` encoded for `promoteId`), `zoneCentroid`, `sortDesireRows` (ties by `lineId`) and `desireTableRows`.
     - _Requirements: 23.1, 23.2, 23.7, 23.8, 23.9_
 
-  - [ ] 18.12 Write property test for desire line width monotonicity
+  - [x] 18.12 Write property test for desire line width monotonicity
     - **Property 50: Desire line width is monotone in volume**
     - **Validates: Requirements 23.12**
 
-  - [ ] 18.13 Write property test for zero and maximum volume
+  - [x] 18.13 Write property test for zero and maximum volume
     - **Property 51: Zero volume draws nothing, and the largest volume draws the widest line**
     - **Validates: Requirements 23.13**
 
-  - [ ] 18.14 Write property test for width bounds
+  - [x] 18.14 Write property test for width bounds
     - **Property 52: Desire line widths stay inside their bounds**
     - **Validates: Requirements 23.14**
 
-  - [ ] 18.15 Write property test for desire line conservation
+  - [x] 18.15 Write property test for desire line conservation
     - **Property 53: Desire lines conserve volume and match the table**
     - **Validates: Requirements 23.1, 23.2, 23.4, 23.7, 23.9, 23.15**
 
-  - [ ] 18.16 Write property test for table sorting
+  - [x] 18.16 Write property test for table sorting
     - **Property 54: Table sorting is a sorted permutation that toggles**
     - **Validates: Requirements 23.8**
 
-  - [ ] 18.17 Write `demand/logic/purity.test.ts`
+  - [x] 18.17 Write `demand/logic/purity.test.ts`
     - Fails on any `react`, `react-dom`, DOM global, `fetch` or `src/shared/api` import under `demand/logic/` (ED-7).
     - _Requirements: 22.9_
 
-  - [ ] 18.18 Extend `session/reduce.ts`: demand draft, build and switch
+  - [x] 18.18 Extend `session/reduce.ts`: demand draft, build and switch
     - Demand events change only `state.demand`: draft init from `odInputs`, Traffic_Input changes with announcements, OD rows, Time_Profile and seed edits, `validateDemandDraft` on every change; "Build demand" with `demandBuilds.create` under an attempt key, `demandBuilds.get` polls and status announcements, `FAILED` and envelope mapping (top-level `OD_BUS_NOT_ALLOWED` and mixed `VALIDATION_ERROR` mapped by field code), `READY` offering the revision. Demand switch with `versions.demandSwitch` `{ expectedHeadVersionId, demandRevisionId }`, disabled while unsaved, success loads the version, `DEMAND_REVISION_UNCHANGED`, `VERSION_CONFLICT` and other errors.
     - _Requirements: 21.2, 21.9, 21.10, 22.9, 22.21, 22.22, 22.23, 22.24, 22.25, 22.26, 22.27, 24.7, 24.8, 24.9, 24.10, 24.11, 24.12_
 
-  - [ ] 18.19 Implement `demand/TrafficInputEditor.tsx`, `demand/OdTableEditor.tsx` and `demand/SyntheticDemandBanner.tsx`
+  - [x] 18.19 Implement `demand/TrafficInputEditor.tsx`, `demand/OdTableEditor.tsx` and `demand/SyntheticDemandBanner.tsx`
     - TrafficInputEditor with "Traffic enters (source)" and "Traffic leaves (sink)" for `demand.edit`, text state otherwise. OdTableEditor as a native `<table>` with `<th scope="col">`, zone selects by name, class select without `bus` (`bicycle` only where enabled), vehicles-per-hour inputs named "{origin} to {destination}, {class}, vehicles per hour", Time_Profile inputs, shares total, default note, "Random seed", per-class totals, issue list; text cells without `demand.edit`. Sticky SyntheticDemandBanner for every role.
     - _Requirements: 21.3, 21.6, 21.7, 21.11, 22.2, 22.3, 22.4, 22.5, 22.6, 22.7, 22.8, 22.17, 22.18, 22.19, 22.28, 22.29_
 
-  - [ ] 18.20 Implement `map/DesireLineLayer.tsx` and `demand/DesireLineTable.tsx`
+  - [x] 18.20 Implement `map/DesireLineLayer.tsx` and `demand/DesireLineTable.tsx`
     - `desireLineSourceData` in `map/sources.ts` (`widthPx`, `bearing`, `through`) and `desireLineLayers()` in `map/layers.ts` (`ed-desire-solid`, `ed-desire-dashed`, `line-offset` by width, SDF arrowhead, selection). Legend, "Vehicle classes shown" filter, sortable table with Enter or Space on headers, same-zone row group, Enter on a row highlights the line. Read-only for every role.
     - _Requirements: 23.2, 23.3, 23.4, 23.5, 23.6, 23.7, 23.8, 23.9, 23.10, 23.11_
 
-  - [ ] 18.21 Implement `demand/DemandBuildPanel.tsx` and `demand/DemandSwitchControl.tsx`
+  - [x] 18.21 Implement `demand/DemandBuildPanel.tsx` and `demand/DemandSwitchControl.tsx`
     - "Build demand" disabled with "Fix {count} errors before building demand.", status texts, failure display, the `READY` revision offer. "Current demand: {id} (synthetic)" for every role; for `demand.edit` the revision list, the comparability warning, the ConfirmDialog with "Cancel" focused and focus returned to "Change demand revision", disabled with `editor.demandSwitch.unsaved`.
     - _Requirements: 22.20, 22.22, 22.23, 22.24, 22.25, 22.26, 24.2, 24.3, 24.4, 24.5, 24.6, 24.7, 24.15_
 
-  - [ ] 18.22 Write demand component tests
+  - [x] 18.22 Write demand component tests
     - One test per Role for the Demand_Switch_Control, Traffic_Input_Editor and OD_Table_Editor; MSW build 202 → polls → `READY`; `FAILED` with `DEMAND_TRIP_CAP_EXCEEDED`; `ZONE_SET_NOT_READY`; a top-level `OD_BUS_NOT_ALLOWED` envelope; a switch with `DEMAND_REVISION_UNCHANGED` and with `VERSION_CONFLICT`; the Zona Río demand fixture drives the desire line and OD table examples.
     - _Requirements: 21.7, 22.24, 22.25, 22.28, 22.36, 24.10, 24.11, 24.12, 24.16_
 
-  - [ ] 18.23 Write property test for demand and zone slice isolation
+  - [x] 18.23 Write property test for demand and zone slice isolation
     - **Property 31: Demand and zone editing stay in their own slice**
     - **Validates: Requirements 20.18, 21.10, 22.26, 22.27, 22.34**
 
-- [ ] 19. Deletion handling, catalog keys, accessibility, wiring and cross-cutting checks
-  - [ ] 19.1 Extend `session/reduce.ts`: mid-session `NOT_FOUND` for a project under deletion
+- [x] 19. Deletion handling, catalog keys, accessibility, wiring and cross-cutting checks
+  - [x] 19.1 Extend `session/reduce.ts`: mid-session `NOT_FOUND` for a project under deletion
     - A 404 `NOT_FOUND` on any project route after load (save, poll, create, build, approval, zone set, study area, switch) stops every poll of the session, keeps every draft in state, shows the Error_Presenter copy with the `correlationId` and offers no "Retry" (ED-17). A 404 at load keeps the 15.16 outcome. Add the reducer example test that a mid-session `NOT_FOUND` stops polls.
     - _Requirements: 15.16, 25.15_
 
-  - [ ] 19.2 Write `catalog-keys.ts` and the catalog key test
+  - [x] 19.2 Write `catalog-keys.ts` and the catalog key test
     - `EDITOR_MESSAGE_KEYS` typed as `MessageKey[]`, listing every key the feature uses. `catalog-keys.test.ts` asserts each key exists with a non-empty value in both `en-US.json` and `es-MX.json`, that both values have the same placeholder set, and that `en-US` values of the quoted requirement strings match (sampled table per requirement). Missing keys go into the G-05 request; this task writes no catalog value.
     - _Requirements: 6.2, 12.2, 17.24, 22.17, 25.3_
 
-  - [ ] 19.3 Implement and test the accessibility text twins
+  - [x] 19.3 Implement and test the accessibility text twins
     - Confirm every map view has its text twin wired (feature list, Zone_List, Desire_Line_Table, issue list, Vertex_List_Editor, box corner inputs) and that state is carried by text or shape as well as color. axe-core in jsdom (every rule except `color-contrast`) on the editor view with the Zona Río fixture, Read_Only_Mode, Study_Area_Selector, Zone_Drawing_Tool with Vertex_List_Editor, OD table, Desire_Line_Table and Proposal_Review_Panel, failing on `serious` or `critical`.
     - _Requirements: 7.2, 7.3, 7.4, 7.6, 15.12, 20.19, 21.11, 22.29_
 
-  - [ ] 19.4 Wire `index.tsx`
+  - [x] 19.4 Wire `index.tsx`
     - `EditorEntry` mounts `EditorStoreProvider`, the unsaved guard, the overlay layers through `useMap()`, and the panels by mode and view in the fixed DOM order (feature list, Inspector, issue list, save controls), with the ReadOnlyBanner, AreaModeBanner, Proposal_Review_Panel, Study_Area_Selector, zone and demand panels.
     - _Requirements: 7.1, 15.11, 25.4_
 
-  - [ ] 19.5 Write property test for unmodified network data
+  - [x] 19.5 Write property test for unmodified network data
     - **Property 18: The loaded network data is never modified**
     - **Validates: Requirements 2.7**
 
-  - [ ] 19.6 Write property test for idempotency keys
+  - [x] 19.6 Write property test for idempotency keys
     - **Property 25: One idempotency key per attempt**
     - **Validates: Requirements 5.6, 11.2, 17.17, 18.16, 20.11, 22.21, 24.8, 25.12**
 
-  - [ ] 19.7 Write property test for failed and in-flight writes
+  - [x] 19.7 Write property test for failed and in-flight writes
     - **Property 26: Failed or in-flight writes never change the user's work**
     - **Validates: Requirements 5.8, 5.9, 15.15, 17.19, 17.20, 20.16, 25.14, 25.15**
 
-  - [ ] 19.8 Write property test for request methods
+  - [x] 19.8 Write property test for request methods
     - **Property 27: Requests never modify stored resources**
     - **Validates: Requirements 11.4, 19.15, 20.15**
 
-  - [ ] 19.9 Write property test for log content
+  - [x] 19.9 Write property test for log content
     - **Property 32: Logs carry no user text, values or URLs**
     - **Validates: Requirements 13.4, 17.22, 22.30, 25.18**
 
-  - [ ] 19.10 Write the feature static checks
+  - [x] 19.10 Write the feature static checks
     - `static.test.ts` under `features/editor/` fails on: `fetch(` outside `session/effect-runner.ts`; a role read from route params, storage or a response body; a local grant table or `PERMISSION_MATRIX` copy; any `function operationTargetKey`, `mergeCandidateOperations` declaration or operation concatenation into a preview; a local Box_Validator instead of the `@simtj/geospatial` import; a direct `maplibre-gl` import; a sibling feature import.
     - _Requirements: 13.1, 15.1, 15.2, 17.25, 18.23_
 
-  - [ ] 19.11 Write the browser tests
+  - [x] 19.11 Write the browser tests
     - `*.browser.test.tsx` under the feature (G-13): real MapLibre with a local style fixture checks sources, layer order before the first symbol layer, feature state on SUMO IDs, runtime images and line offset; axe with `color-contrast` on the editor views; ConfirmDialog focus trap and return for approval, demand switch and Create_Scenario_Dialog; BoxHandle arrow keys do not pan the map.
     - _Requirements: 7.5, 7.6, 17.21, 18.6, 24.15, 25.16_
 
-  - [ ] 19.12 Write the G3 flow test
+  - [x] 19.12 Write the G3 flow test
     - `g3-flow.test.tsx` with MSW fakes and the Zona Río fixture: load a scenario version as Scenario Admin, set a direction, change a signal phase, create a transit route with 2 stops, see no `ERROR` issue, "Save as new version". Assert the `versions.create` body (`parentVersionId`, `expectedHeadVersionId`, `demandRevisionId`, normalized patch set with the three operation kinds), one `Idempotency-Key`, the 201 loads the new version, the parent version fake is unchanged, and no `PUT`, `PATCH` or `DELETE` was sent.
     - _Requirements: 2.1, 3.2, 4.1, 5.5, 5.7, 11.4_
 
-- [ ] 20. Performance measurements
-  - [ ] 20.1 Add the performance marks and `PERFORMANCE.md`
+- [x] 20. Performance measurements
+  - [x] 20.1 Add the performance marks and `PERFORMANCE.md`
     - `performance.mark` and `measure` in the Effect_Runner and overlay for: network artifacts received to first overlay render, click to highlight, `validatePatchSet` duration, box size update, `validateDemandDraft` duration, and Zod parse time of `roads.geojson` and `feature-index.json`, reported through `editorLog` with `durationMs` only.
+    - Marks are in and logged; `PERFORMANCE.md` records test-environment numbers (Vitest browser mode, headless Chromium, SwiftShader) and keeps every target a hypothesis. The production-build, 20-run numbers of 14.1 are human-run and still open.
     - `apps/web/src/features/editor/PERFORMANCE.md` with a row per measurement (date, browser, hardware, commit SHA, feature counts, value), each target (1,500 ms, 100 ms, 300 ms) labeled a hypothesis until a measured value sits beside it. The human-run production-build numbers are recorded in this file in the PR.
     - _Requirements: 14.1, 14.2, 14.3_
 
-  - [ ] 20.2 Write the `PERFORMANCE.md` check
+  - [x] 20.2 Write the `PERFORMANCE.md` check
     - `performance-doc.test.ts` fails when a target row has no measured value and is not labeled "hypothesis", or when a measured row lacks date, browser, hardware, commit SHA or feature counts.
     - _Requirements: 14.2, 14.3_
 

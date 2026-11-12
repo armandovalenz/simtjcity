@@ -138,6 +138,13 @@ export const FIELD_ERROR_CODES = Object.freeze({
   RUN_NOT_SUCCEEDED: Object.freeze({ retryable: false }),
   DEMAND_REVISION_NOT_DIFFERENT: Object.freeze({ retryable: false }),
   COMPARABILITY_MISMATCH: Object.freeze({ retryable: false }),
+  // 2d-editor G-03 (DC-36): the patch-set validator's issue codes that are not generic schema
+  // codes. They reach a `fieldErrors[]` entry when a save is rejected for the same reason.
+  SIGNAL_CYCLE_OUT_OF_RANGE: Object.freeze({ retryable: false }),
+  TRANSIT_ROUTE_UNROUTABLE: Object.freeze({ retryable: false }),
+  TOPOLOGY_DEAD_END: Object.freeze({ retryable: false }),
+  INVALID_OPERATION_TARGET: Object.freeze({ retryable: false }),
+  TRIPS_MAY_REROUTE: Object.freeze({ retryable: false }),
 } as const);
 
 export type FieldErrorCode = keyof typeof FIELD_ERROR_CODES;

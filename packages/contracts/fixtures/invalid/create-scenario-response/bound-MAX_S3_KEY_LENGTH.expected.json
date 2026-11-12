@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/version/interventionsS3Key"
+  ],
+  "fieldCodes": {
+    "/version/interventionsS3Key": "TOO_LONG"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

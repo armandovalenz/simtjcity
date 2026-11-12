@@ -875,3 +875,113 @@ touched.
   from the scenarios route and keep `RunPage` on `GET /scenarios/{scenarioId}/runs`.
   `planning-agent`: decide whether `plnreq-` is needed and request `rejectionCounts`
   vocabulary.
+
+### DC-34 — Contracts wave 6: product-agent prerequisites (ai-planning-agent A-06, A-14, G-12; ai-evaluation-agent A-02, X-02, X-08)
+
+Closes the contract-side items that `test_contract_prerequisites.py` of both product agents
+named. No `schemaVersion` moves (the DC-26, DC-31 and DC-33 precedent).
+
+- **`evaluationReportKey` / `evaluation_report_key`** (A-02) is in the Key_Builder in both
+  languages: `projects/{projectId}/ai/evaluations/{reportId}/report.json`, `projectId` with
+  `prj-`, `reportId` with `rep-`. It is covered by the argument-rejection property, the
+  TS/Python parity corpus and `keys-evaluation-report.test.ts`. **It is deliberately not an
+  `S3KeyKind` yet.** A kind needs a readers/writers row in the infrastructure key-ownership map
+  (`infrastructure/cdk/test/properties/p12-key-builder-coverage.test.ts` is exhaustive over
+  `S3KeyKind`), and that row is an IAM decision for `infra-agent`; adding the kind here broke
+  `pnpm typecheck` in `infrastructure/cdk` and the only way to fix it from this package would have
+  been to guess the owners. So `parseKey` does not recognise the key and the round-trip property
+  does not cover it. Follow-up for `infra-agent`: promote it to an `S3KeyKind`
+  (`KEY_TEMPLATES.evaluationReport`, from `EVALUATION_REPORT_KEY_TEMPLATE`) in the same PR as its
+  ownership row, with `evaluation-worker` as writer. `evaluations` is not a `req-` ID, so the
+  key cannot be read as `aiResult`. `docs/DATA_MODEL.md` (not a `packages/contracts` path) still
+  lists only `ai/{requestId}/result.json`; its owner should add the line.
+- **`PLANNING_FAILURE_CATEGORIES` and `EVALUATION_FAILURE_CATEGORIES`** (A-06, A-02) are
+  constants in `constants/ai-requests.ts`, generated to Python and re-exported from
+  `simtj_contracts`. The values are the design lists in design order. They reverse the
+  DC-33 "not added" decision; the reason is that both agents now carry a hand-copied tuple
+  with a note to replace it. They stay a vocabulary: no wire shape embeds a category, so no
+  schema, Pydantic model or fixture depends on them. The log-only members
+  (`STRANDED_ARTIFACT`; for evaluation also `DUPLICATE_EVENT` and `PROJECT_DELETING`) are in
+  the list so a log line can be validated against one set.
+- **`rejectionCounts` stays not added.** `PlanningRequestView.rejectionCounts` needs a
+  `{ reason: int }` map, and the generator has no dynamic-key objects (DC-33). The alternative,
+  an array `[{ reason, count }]`, would need a shared reason vocabulary, and the contract has none:
+  the planning and evaluation guards each define their own reason set in code. The planning
+  worker already logs its rejection reasons. It can be added later as an optional field of
+  `PlanningRequestView` with a named reason constant, in one contracts PR, when a reader needs
+  it; adding an optional field is not a breaking change.
+- **`req-` stays the one AI request prefix.** `plnreq-` is **not** added. Same reason as DC-33
+  (`docs/DATA_MODEL.md` has one `req-` prefix, a second one needs its own ID-schema row and
+  parity work), and the planning agent's `contract_refs.PLANNING_REQUEST_ID_PATTERN` already
+  maps to `ID_PATTERNS["req"]`. The planning and evaluation request items live in different
+  DynamoDB item types, so the shared prefix does not collide. This closes the open question
+  DC-33 left to `planning-agent`.
+- **`simtj_contracts.strategies`** (A-02, data-contracts 25) is a Hypothesis module for tests.
+  It is not imported by the package `__init__`, so runtime code never needs `hypothesis`. It
+  yields **wire documents** (camelCase dicts that `parse_contract` accepts), not model
+  instances: `ids(prefix)`, `sumo_ids()`, `version_ids()`, `operations()`, `patch_sets()`,
+  `network_id_indexes()`, `planning_proposals()`, `runs()`, `result_manifests()` and
+  `comparison_results(comparable=None, kind=None)`. `test_strategies.py` parses every
+  generated document with the real Contract, at the default budget. `runs()` covers
+  `CREATED`, `RUNNING`, `SUCCEEDED` and `FAILED`; `result_manifests()` yields `SUCCEEDED`
+  manifests only.
+- **`fixtures/wording/banned-wording.json`** (A-14, X-08) is `{ "en-US": [...], "es-MX": [...] }`
+  with no private keys, so both agents' loaders compare it with `==`. It holds the eight
+  phrases per locale of the planning requirements and the evaluation packaged copy.
+  **Known divergence, not fixed here:** `apps/web/src/shared/i18n/banned-wording.ts` also has
+  `will cut` in `en-US`. The fixture does not, because `simtj_evaluation_agent`'s packaged copy
+  must equal it and sits outside this package. The fix is one phrase in the fixture, one in
+  the evaluation packaged copy and a web test that reads the fixture, in one coordinated
+  change; until then the web list is stricter than the agents'.
+- **`fixtures/network/ed1-twin-pairs.json`** (G-12, ED-1) holds a `NetworkIdIndex`, the edges'
+  junctions and `expected` canonical edge, twin and base direction for each edge. It covers a
+  pair, a pair with a `#` suffix, a lone edge, a lone `-E` edge, a `-E` that is not a twin
+  (same direction), and `X`, `-X`, `--X`. Both languages re-derive `expected` from the rule in
+  `shared-fixtures.test.ts` and `test_shared_fixtures.py`. It was not run through
+  `buildNetworkContext` (`packages/contracts` cannot import `scenario-engine`); the
+  `map-editor-agent` and `planning-agent` tests that consume it do that.
+- **`report-outcome-wrong.json`** (X-03) already existed from DC-33 at
+  `fixtures/evaluation/invalid/report-outcome-wrong.json`; nothing to add.
+
+### DC-35 — A missing required enum is `REQUIRED` in both languages
+
+The DC-33 "known parity gap": a missing required enum was `INVALID_ENUM` in TypeScript and
+`REQUIRED` in Python. **Decision: `REQUIRED`.** An absent key is the same defect whatever the
+field's type, and Zod reports an absent key with `reportInput: true` as an issue whose input
+is `undefined`, which the adapter can tell from an unknown value. An unknown value stays
+`INVALID_ENUM`. A missing or unknown **discriminator** stays `INVALID_ENUM` at
+`<element>/type` in both languages (4.7). Changes: `mapIssue` in `errors/adapter.ts`; the one
+existing TypeScript test that asserted the old code (`IdMapping` `GENERATED` without
+`reason`) now expects `REQUIRED`, which the Python twin already did. New fixtures
+`create-planning-request/missing-locale` and `missing-goal` (and the same two under
+`fixtures/evaluation/invalid/`, listed in `index.json`) pass both runners, which the gap had
+prevented. **Behavior change for a consumer** that matched on `INVALID_ENUM` for a missing
+enum; none was found in this repository.
+
+### DC-36 — 2d-editor G-03: five field codes, five view contracts
+
+- **`FIELD_ERROR_CODES`** gains `SIGNAL_CYCLE_OUT_OF_RANGE`, `TRANSIT_ROUTE_UNROUTABLE`,
+  `TOPOLOGY_DEAD_END`, `INVALID_OPERATION_TARGET` and `TRIPS_MAY_REROUTE`, all
+  `retryable: false`, each with a fixed message (user wording: "road segment",
+  "intersection"). `INVALID_OPERATION_TARGET` is **not** a top-level `ERROR_CODES` member and
+  is not added there. Severity (`ERROR` or `WARNING`) is the editor's, not the contract's.
+- **`CreateScenarioResponse`** `{ scenario: Scenario, version: ScenarioVersion }`,
+  **`ZoneSetWithManifest`** `{ pointer: ZoneSetPointer, manifest: ZoneSetManifest }`,
+  **`StudyAreaPage`**, **`ZoneSetPage`** and **`DemandRevisionPage`**
+  (`{ items, nextCursor }` over `StudyArea`, `ZoneSetPointer` and `DemandPointerView`) follow
+  the geospatial-persistence design table. None has `schemaVersion` (DC-9); they are `view`
+  kind and registered last so earlier corpora keep their seeds. Nested documents keep
+  their own refinements, reported under `/items/{k}`, `/version` and `/manifest`, in both
+  languages. The contract does not tie `scenario.headVersionId` to `version.versionId`: the
+  route guarantees it (`v000001`), and a cross-document rule would not hold for a stored
+  scenario read later.
+- **Schema walk.** `CreateScenarioResponse.version` embeds a `ScenarioVersion`, whose primary
+  key is `versionId`, and the walk rejected `versionId` outside the `ScenarioVersion` `$defs`
+  entry (19.3). The embed is titled `ScenarioVersion` (`.meta({ title })`) and the walk accepts
+  `versionId` in an object with that title. An untitled object or one with another title is
+  still rejected; the walk's own tests assert both.
+- **Editor sentinels flipped.** `apps/web/src/features/editor/contract-prerequisites.test.ts`
+  asserted the absence of these names and codes; this PR turns them into presence tests, the
+  step that file's own comment asked for. That file is outside `packages/contracts`;
+  `map-editor-agent` still has to declare the endpoints in `endpoints.ts` (`PENDING_ENDPOINTS`
+  keeps its rows, including the two artifact routes, which need no contract).

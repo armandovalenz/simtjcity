@@ -208,3 +208,17 @@ MINOR or MAJOR change to a published version.
   `MAX_RISKS`, `GOAL_METRIC`, `EVALUATION_REQUEST_STATUSES`, `PLANNING_REQUEST_STATUSES`,
   `INSUFFICIENT_RUN_REASONS`, `EVALUATION_SUGGESTED_ACTIONS`, `EXPECTED_DIRECTIONS`.
   Arbitraries for the new contracts in `@simtj/contracts/testing`.
+### Contracts wave 6: product-agent prerequisites and 2d-editor views (ai-planning-agent A-06, A-14, G-12; ai-evaluation-agent A-02, X-08; 2d-editor G-03; DC-34 to DC-36)
+- **CreateScenarioResponse**, **ZoneSetWithManifest** (views) — `{ scenario, version }` and
+  `{ pointer, manifest }`. **StudyAreaPage**, **ZoneSetPage**, **DemandRevisionPage** (views) —
+  `{ items, nextCursor }` for the study-area, zone-set and demand-revision lists. No
+  `schemaVersion` of an existing contract moves.
+- `FIELD_ERROR_CODES` gains `SIGNAL_CYCLE_OUT_OF_RANGE`, `TRANSIT_ROUTE_UNROUTABLE`,
+  `TOPOLOGY_DEAD_END`, `INVALID_OPERATION_TARGET` and `TRIPS_MAY_REROUTE`.
+- Constants `PLANNING_FAILURE_CATEGORIES` and `EVALUATION_FAILURE_CATEGORIES` (TypeScript,
+  generated JSON, Python re-export). Key builder `evaluationReportKey` / `evaluation_report_key`
+  (`projects/{projectId}/ai/evaluations/{reportId}/report.json`; not yet an `S3KeyKind`, DC-34).
+- **Behavior change:** a missing required enum is now `REQUIRED` in TypeScript, as it already was in
+  Python (it was `INVALID_ENUM` in TypeScript). An unknown value is still `INVALID_ENUM`.
+- Python `simtj_contracts.strategies` (Hypothesis, test support). Shared fixtures
+  `fixtures/wording/banned-wording.json` and `fixtures/network/ed1-twin-pairs.json`.

@@ -242,6 +242,11 @@ FIELD_ERROR_CODES = MappingProxyType(
         "RUN_NOT_SUCCEEDED": MappingProxyType({"retryable": False}),
         "DEMAND_REVISION_NOT_DIFFERENT": MappingProxyType({"retryable": False}),
         "COMPARABILITY_MISMATCH": MappingProxyType({"retryable": False}),
+        "SIGNAL_CYCLE_OUT_OF_RANGE": MappingProxyType({"retryable": False}),
+        "TRANSIT_ROUTE_UNROUTABLE": MappingProxyType({"retryable": False}),
+        "TOPOLOGY_DEAD_END": MappingProxyType({"retryable": False}),
+        "INVALID_OPERATION_TARGET": MappingProxyType({"retryable": False}),
+        "TRIPS_MAY_REROUTE": MappingProxyType({"retryable": False}),
     }
 )
 SCHEMA_ISSUE_CODES = (
@@ -324,6 +329,11 @@ FIELD_ERROR_ENTRY_CODES = (
     "RUN_NOT_SUCCEEDED",
     "DEMAND_REVISION_NOT_DIFFERENT",
     "COMPARABILITY_MISMATCH",
+    "SIGNAL_CYCLE_OUT_OF_RANGE",
+    "TRANSIT_ROUTE_UNROUTABLE",
+    "TOPOLOGY_DEAD_END",
+    "INVALID_OPERATION_TARGET",
+    "TRIPS_MAY_REROUTE",
     "REQUIRED",
     "UNDECLARED_PROPERTY",
     "INVALID_TYPE",
@@ -407,6 +417,11 @@ FIELD_ERROR_MESSAGES = MappingProxyType(
         "RUN_NOT_SUCCEEDED": "This run has not succeeded.",
         "DEMAND_REVISION_NOT_DIFFERENT": "A demand comparison needs runs with different demand revisions.",
         "COMPARABILITY_MISMATCH": "These runs are not comparable.",
+        "SIGNAL_CYCLE_OUT_OF_RANGE": "The total signal cycle time is outside the allowed range.",
+        "TRANSIT_ROUTE_UNROUTABLE": "The transit stops cannot be reached in order on the permitted road segments.",
+        "TOPOLOGY_DEAD_END": "This change leaves a road segment with no way out or no way in.",
+        "INVALID_OPERATION_TARGET": "This change cannot be applied to the selected road segment or intersection.",
+        "TRIPS_MAY_REROUTE": "Trips that use this road segment may take another route.",
         "UNSUPPORTED_SCHEMA_VERSION": "This schemaVersion is not supported by this reader.",
     }
 )
@@ -654,6 +669,35 @@ GOAL_METRIC = MappingProxyType(
         "increase_throughput": "throughputVehicles",
         "reduce_stops": "meanStopCount",
     }
+)
+PLANNING_FAILURE_CATEGORIES = (
+    "ATTEMPT_TIMEOUT",
+    "THROTTLED",
+    "MODEL_ERROR",
+    "TOOL_LIMIT",
+    "TOKEN_LIMIT",
+    "OUTPUT_REJECTED",
+    "INDEX_UNAVAILABLE",
+    "PERSIST_FAILED",
+    "REQUEST_TIMEOUT",
+    "STRANDED_ARTIFACT",
+)
+EVALUATION_FAILURE_CATEGORIES = (
+    "ATTEMPT_TIMEOUT",
+    "THROTTLED",
+    "MODEL_ERROR",
+    "TOOL_LIMIT",
+    "TOKEN_LIMIT",
+    "OUTPUT_REJECTED",
+    "EVIDENCE_UNAVAILABLE",
+    "EVIDENCE_MISMATCH",
+    "COMPARISON_TOO_LARGE",
+    "VERSION_SKEW",
+    "PERSIST_FAILED",
+    "REQUEST_TIMEOUT",
+    "STRANDED_ARTIFACT",
+    "DUPLICATE_EVENT",
+    "PROJECT_DELETING",
 )
 EVALUATION_REQUEST_STATUSES = ("QUEUED", "RUNNING", "SUCCEEDED", "INSUFFICIENT_DATA", "FAILED")
 PLANNING_REQUEST_STATUSES = ("QUEUED", "RUNNING", "SUCCEEDED", "FAILED")

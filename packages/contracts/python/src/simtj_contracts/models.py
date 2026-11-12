@@ -1376,6 +1376,86 @@ class RunPage(_gen.RunPage):
         return self
 
 
+# ---------------------------------------------------------------------------
+# 2d-editor list and create views (G-03, DC-36)
+# ---------------------------------------------------------------------------
+# No refinements: re-exported unchanged. Their items (`ZoneSetPointer`, `DemandPointerView`)
+# carry only field-level rules.
+ZoneSetPage = _gen.ZoneSetPage
+DemandRevisionPage = _gen.DemandRevisionPage
+
+
+def _study_area_issues(area: Any, prefix: tuple[str | int, ...]) -> list[RefinementIssue]:
+    """RF-12 for a generated study area, under ``prefix``."""
+    ring = [tuple(position) for position in area.boundary.coordinates[0]]
+    return _prefixed(
+        refinements.check_study_area(
+            status=area.status,
+            boundary_ring=ring,
+            bbox=area.bbox_wgs84,
+            has_network_revision_id=area.network_revision_id is not MISSING,
+            has_failure=area.failure is not MISSING,
+        ),
+        prefix,
+    )
+
+
+class StudyAreaPage(_gen.StudyAreaPage):
+    """``StudyAreaPage``: every item keeps ``StudyArea`` RF-12, reported under ``/items/{k}``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        issues: list[RefinementIssue] = []
+        for index, area in enumerate(self.items):
+            issues.extend(_study_area_issues(area, ("items", index)))
+        raise_refinement_issues(type(self).__name__, issues)
+        return self
+
+
+class CreateScenarioResponse(_gen.CreateScenarioResponse):
+    """``CreateScenarioResponse``: the new version keeps ``ScenarioVersion`` RF-04 and RF-24,
+    reported under ``/version``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        switch = self.version.demand_switch
+        has_switch = switch is not MISSING and switch is not None
+        raise_refinement_issues(
+            type(self).__name__,
+            _prefixed(
+                refinements.check_scenario_version(
+                    version_id=self.version.version_id,
+                    parent_version_id=self.version.parent_version_id,
+                    demand_revision_id=self.version.demand_revision_id,
+                    demand_switch_to=switch.to_demand_revision_id if has_switch else None,
+                ),
+                ("version",),
+            ),
+        )
+        return self
+
+
+class ZoneSetWithManifest(_gen.ZoneSetWithManifest):
+    """``ZoneSetWithManifest``: the manifest keeps ``ZoneSetManifest`` RF-18 and RF-28,
+    reported under ``/manifest``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        manifest = self.manifest
+        raise_refinement_issues(
+            type(self).__name__,
+            _prefixed(
+                refinements.check_zone_set_manifest(
+                    zone_count=manifest.zone_count,
+                    artifact_roles=[a.role for a in manifest.artifacts],
+                    s3_keys=[a.s3_key for a in manifest.artifacts],
+                ),
+                ("manifest",),
+            ),
+        )
+        return self
+
+
 def is_newer_event(last_sequence: int | None, event: object) -> bool:
     """Whether ``event`` is newer than the last sequence seen (11.9).
 
@@ -1482,6 +1562,11 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "EvaluationRequestView": EvaluationRequestView,
         "PlanningRequestAccepted": PlanningRequestAccepted,
         "PlanningRequestView": PlanningRequestView,
+        "CreateScenarioResponse": CreateScenarioResponse,
+        "StudyAreaPage": StudyAreaPage,
+        "ZoneSetPage": ZoneSetPage,
+        "ZoneSetWithManifest": ZoneSetWithManifest,
+        "DemandRevisionPage": DemandRevisionPage,
     }
 )
 __all__: Sequence[str] = (
@@ -1571,6 +1656,11 @@ __all__: Sequence[str] = (
     "EvaluationRequestView",
     "PlanningRequestAccepted",
     "PlanningRequestView",
+    "CreateScenarioResponse",
+    "StudyAreaPage",
+    "ZoneSetPage",
+    "ZoneSetWithManifest",
+    "DemandRevisionPage",
     "RunInputManifest",
     "CandidateIdMap",
     "UnroutableTrips",

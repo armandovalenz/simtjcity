@@ -91,8 +91,12 @@ import {
   ProjectPageSchema,
   RunPageSchema,
   ScenarioPageSchema,
+  StudyAreaPageSchema,
+  ZoneSetPageSchema,
+  DemandRevisionPageSchema,
   ZoneSetQuerySchema,
 } from './api/page.js';
+import { CreateScenarioResponseSchema, ZoneSetWithManifestSchema } from './api/scenario-zone-views.js';
 import {
   CreateEvaluationRequestSchema,
   EvaluationRequestAcceptedSchema,
@@ -568,6 +572,32 @@ export const CONTRACTS = Object.freeze({
   }),
   PlanningRequestView: Object.freeze({
     schema: PlanningRequestViewSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  // 2d-editor G-03 (DC-36), appended last so earlier corpora keep their seeds.
+  CreateScenarioResponse: Object.freeze({
+    schema: CreateScenarioResponseSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  StudyAreaPage: Object.freeze({
+    schema: StudyAreaPageSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  ZoneSetPage: Object.freeze({
+    schema: ZoneSetPageSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  ZoneSetWithManifest: Object.freeze({
+    schema: ZoneSetWithManifestSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  DemandRevisionPage: Object.freeze({
+    schema: DemandRevisionPageSchema,
     kind: 'view',
     currentVersion: null,
   }),

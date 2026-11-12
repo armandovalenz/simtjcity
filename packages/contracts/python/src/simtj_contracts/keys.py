@@ -227,6 +227,12 @@ def ai_result_key(*, project_id: str, request_id: str) -> str:
     return f"projects/{pid}/ai/{qid}/result.json"
 
 
+def evaluation_report_key(*, project_id: str, report_id: str) -> str:
+    pid = _assert_id("projectId", project_id, "prj")
+    rid = _assert_id("reportId", report_id, "rep")
+    return f"projects/{pid}/ai/evaluations/{rid}/report.json"
+
+
 def demand_manifest_key(*, project_id: str, demand_revision_id: str) -> str:
     return _demand_revision_key(project_id, demand_revision_id, "manifest.json")
 

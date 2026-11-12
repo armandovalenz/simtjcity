@@ -46,10 +46,10 @@ describe('ERROR_CODES and ERROR_CODE_TABLE', () => {
 });
 
 describe('FIELD_ERROR_CODES and SCHEMA_ISSUE_CODES', () => {
-  it('holds 23 field codes, all non-retryable (24.47, X-01, AMBIGUOUS_EMAIL)', () => {
+  it('holds 28 field codes, all non-retryable (24.47, X-01, AMBIGUOUS_EMAIL)', () => {
     const entries = Object.entries(FIELD_ERROR_CODES);
-    // 15 from 24.47 plus the three geospatial-persistence codes of gap X-01, plus AMBIGUOUS_EMAIL, plus the four comparison codes of CR-07 (DC-31).
-    expect(entries).toHaveLength(23);
+    // 15 from 24.47 plus the three geospatial-persistence codes of gap X-01, plus AMBIGUOUS_EMAIL, plus the four comparison codes of CR-07 (DC-31), plus the five editor codes of G-03 (DC-36).
+    expect(entries).toHaveLength(28);
     expect(Object.keys(FIELD_ERROR_CODES)).toEqual(
       expect.arrayContaining([
         'ZONE_TOO_MANY_EDGES',
@@ -60,6 +60,11 @@ describe('FIELD_ERROR_CODES and SCHEMA_ISSUE_CODES', () => {
         'RUN_NOT_SUCCEEDED',
         'DEMAND_REVISION_NOT_DIFFERENT',
         'COMPARABILITY_MISMATCH',
+        'SIGNAL_CYCLE_OUT_OF_RANGE',
+        'TRANSIT_ROUTE_UNROUTABLE',
+        'TOPOLOGY_DEAD_END',
+        'INVALID_OPERATION_TARGET',
+        'TRIPS_MAY_REROUTE',
       ]),
     );
     for (const [, value] of entries) expect(value).toEqual({ retryable: false });

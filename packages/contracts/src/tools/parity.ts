@@ -41,6 +41,7 @@ import { mergeCandidateOperations, operationTargetKey } from '../scenario/operat
 import { computeRunFingerprint, type RunFingerprintInputs } from '../run/fingerprint.js';
 import {
   aiResultKey,
+  evaluationReportKey,
   comparisonResultKey,
   demandBuildInputsKey,
   demandManifestKey,
@@ -83,6 +84,11 @@ import {
   planningRequestViewArbitrary,
   runPageArbitrary,
   scenarioPageArbitrary,
+  createScenarioResponseArbitrary,
+  demandRevisionPageArbitrary,
+  studyAreaPageArbitrary,
+  zoneSetPageArbitrary,
+  zoneSetWithManifestArbitrary,
 } from '../testing/ai-arbitraries.js';
 import { parseContract, type ContractName } from '../validate.js';
 import { CONTRACT_FIXTURES_DIR } from '../fixtures-path.js';
@@ -599,6 +605,11 @@ const KEY_BUILDERS: readonly KeyBuilderSpec[] = [
     build: (a) => demandVtypesKey(a as never),
   },
   {
+    fn: 'evaluationReportKey',
+    args: fc.record({ projectId: idArb('prj'), reportId: idArb('rep') }),
+    build: (a) => evaluationReportKey(a as never),
+  },
+  {
     fn: 'demandTripsKey',
     args: fc.record({ projectId: idArb('prj'), demandRevisionId: idArb('demand') }),
     build: (a) => demandTripsKey(a as never),
@@ -854,6 +865,12 @@ const CORPUS_ARBITRARIES: Readonly<Partial<Record<ContractName, fc.Arbitrary<unk
   EvaluationRequestView: evaluationRequestViewArbitrary,
   PlanningRequestAccepted: planningRequestAcceptedArbitrary,
   PlanningRequestView: planningRequestViewArbitrary,
+  // 2d-editor G-03 (DC-36), appended last.
+  CreateScenarioResponse: createScenarioResponseArbitrary,
+  StudyAreaPage: studyAreaPageArbitrary,
+  ZoneSetPage: zoneSetPageArbitrary,
+  ZoneSetWithManifest: zoneSetWithManifestArbitrary,
+  DemandRevisionPage: demandRevisionPageArbitrary,
 };
 
 /** The registered Contract names that have a corpus arbitrary, in registration order. */

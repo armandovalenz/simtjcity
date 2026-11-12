@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/version"
+  ],
+  "fieldCodes": {
+    "/version": "REQUIRED"
+  },
+  "criteria": [
+    "13.2"
+  ],
+  "refinements": []
+}

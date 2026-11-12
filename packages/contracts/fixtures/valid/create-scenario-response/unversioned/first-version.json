@@ -1,0 +1,31 @@
+{
+  "scenario": {
+    "schemaVersion": "1.0.0",
+    "scenarioId": "scn-zonario",
+    "projectId": "prj-tijuana",
+    "areaId": "area-zona-rio",
+    "networkRevisionId": "net-osm001",
+    "name": "Zona Río baseline",
+    "headVersionId": "v000001",
+    "createdBy": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+    "createdAt": "2026-10-31T12:00:00Z"
+  },
+  "version": {
+    "schemaVersion": "1.0.0",
+    "versionId": "v000001",
+    "scenarioId": "scn-zonario",
+    "projectId": "prj-tijuana",
+    "parentVersionId": null,
+    "networkRevisionId": "net-zonario01",
+    "demandRevisionId": "demand-base01",
+    "interventionsS3Key": "projects/prj-tijuana/scenarios/scn-zonario/versions/v000001/interventions.json",
+    "interventionsChecksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "operationCount": 0,
+    "createdBy": {
+      "kind": "USER",
+      "userId": "11111111-2222-3333-4444-555555555555"
+    },
+    "createdAt": "2026-10-31T12:00:00Z",
+    "status": "READY"
+  }
+}

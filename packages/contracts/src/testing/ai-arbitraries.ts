@@ -23,6 +23,11 @@ import {
   runIdArbitrary,
   scenarioArbitrary,
   scenarioIdArbitrary,
+  scenarioVersionArbitrary,
+  studyAreaArbitrary,
+  zoneSetManifestArbitrary,
+  zoneSetPointerArbitrary,
+  demandPointerViewArbitrary,
   utcTimestampArbitrary,
   uuidArbitrary,
   versionIdArbitrary,
@@ -273,4 +278,36 @@ export const runPageArbitrary = fc.record({
 export const scenarioPageArbitrary = fc.record({
   items: fc.array(scenarioArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
   nextCursor: fc.option(cursorArbitrary, { nil: null }),
+});
+
+// 2d-editor G-03 (DC-36): the editor's list and create views.
+
+/** `StudyAreaPage` pages: 0 to MAX_CORPUS_ARRAY study areas and a cursor or `null`. */
+export const studyAreaPageArbitrary = fc.record({
+  items: fc.array(studyAreaArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
+  nextCursor: fc.option(cursorArbitrary, { nil: null }),
+});
+
+/** `ZoneSetPage` pages: 0 to MAX_CORPUS_ARRAY zone set pointers and a cursor or `null`. */
+export const zoneSetPageArbitrary = fc.record({
+  items: fc.array(zoneSetPointerArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
+  nextCursor: fc.option(cursorArbitrary, { nil: null }),
+});
+
+/** `DemandRevisionPage` pages: 0 to MAX_CORPUS_ARRAY demand pointer views and a cursor or `null`. */
+export const demandRevisionPageArbitrary = fc.record({
+  items: fc.array(demandPointerViewArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
+  nextCursor: fc.option(cursorArbitrary, { nil: null }),
+});
+
+/** `CreateScenarioResponse`: a scenario and a version, each valid on its own. */
+export const createScenarioResponseArbitrary = fc.record({
+  scenario: scenarioArbitrary,
+  version: scenarioVersionArbitrary,
+});
+
+/** `ZoneSetWithManifest`: a pointer and a manifest, each valid on its own. */
+export const zoneSetWithManifestArbitrary = fc.record({
+  pointer: zoneSetPointerArbitrary,
+  manifest: zoneSetManifestArbitrary,
 });

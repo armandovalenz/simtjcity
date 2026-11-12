@@ -21,6 +21,7 @@ const EXPECTED_PACKAGES = Object.freeze([
   'services/realtime',
   'services/comparison',
   'infrastructure/cdk',
+  'tests/e2e', // R-RS-1: @simtj/e2e (integrated-e2e)
 ]);
 
 /** Expected package names; `infrastructure/cdk` is the A-05 exception (2.3). */
@@ -242,7 +243,15 @@ function checkManifests(root, dirs) {
   }
 
   // WS-TEST: single-run Vitest, never watch.
-  for (const { path, manifest } of manifests) {
+  for (const { dir, path, manifest } of manifests) {
+    // @simtj/e2e (R-RS-1): `test` is Playwright by spec; its Vitest run is `test:unit`.
+    if (dir === 'tests/e2e') {
+      const unit = manifest.scripts?.['test:unit'];
+      if (typeof unit !== 'string' || !/(^|[\s;&|])vitest run(\s|$)/.test(unit)) {
+        fail('WS-TEST', path, '"test:unit" must be "vitest run"', '6.1');
+      }
+      continue;
+    }
     const test = manifest.scripts?.test;
     if (typeof test !== 'string') {
       fail('WS-TEST', path, 'missing "test" script', '6.1');

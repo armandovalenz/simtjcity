@@ -2,10 +2,10 @@
 // "Draw zone" adds one vertex per map click and closes the polygon with Enter or "Finish zone"
 // (20.4); every vertex is also editable as text in the Vertex_List_Editor, which is the keyboard path.
 // "Link gateway road segment" takes the road segment selected on the map (the Spatial_Lookup) or one
-// chosen from the list. The gateway candidate list from `@simtj/geospatial` (G-04) is not exported
-// yet, so the list holds every road segment of the network and the Zone_Set_Service checks the
-// gateway tolerance (GATEWAY_EDGE_NOT_ON_BOUNDARY is listed by zone name on a 400).
+// chosen from the list. The list holds `gatewayCandidateEdges` within the Gateway_Tolerance of the
+// study area box (the manifest's tolerance, else the default); the Zone_Set_Service still checks it.
 import { useId, useMemo, useState, type ReactElement } from 'react';
+import { DEFAULT_GATEWAY_TOLERANCE_METERS, gatewayCandidateEdges } from '@simtj/geospatial';
 import { ErrorMessage } from '../../../shared';
 import { useEditorT } from '../i18n/editor-messages';
 import { zoneSaveBlock } from '../session/reduce-aux';
@@ -29,11 +29,11 @@ export function ZoneDrawingTool(): ReactElement | null {
   const area = state.area;
   const edges = useMemo(() => {
     if (area === null) return [];
-    return [...area.context.edges.values()]
-      .filter((e) => e.canonicalEdgeId === e.edgeId)
-      .map((e) => ({ id: e.edgeId, label: e.name ?? e.edgeId }))
+    const tolerance = zones.manifest?.gatewayToleranceMeters ?? DEFAULT_GATEWAY_TOLERANCE_METERS;
+    return gatewayCandidateEdges(area.featureIndex, area.area.boundary, tolerance)
+      .map((e) => ({ id: e.edgeId, label: area.context.edges.get(e.edgeId)?.name ?? e.edgeId }))
       .sort((a, b) => a.label.localeCompare(b.label, 'en') || a.id.localeCompare(b.id, 'en'));
-  }, [area]);
+  }, [area, zones.manifest]);
   if (!availability['zones.draw'] || state.load.kind !== 'ready' || area === null) return null;
   if (zones.kind !== 'ready' && zones.kind !== 'none') return null;
   if (zones.networkMismatch) return null;

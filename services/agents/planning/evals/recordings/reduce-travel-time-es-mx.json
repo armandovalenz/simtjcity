@@ -1,13 +1,13 @@
 {
   "caseId": "reduce-travel-time-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-12T05:26:20Z",
-  "promptVersion": "planning-system@1+2141d229400c",
+  "recordedAt": "2026-11-12T06:48:22Z",
+  "promptVersion": "planning-system@1+d57d58af53ba",
   "toolSetVersion": "6f3401658d452f876da4fc19bc179a4a99015529edae4371b4c3b3d4f7c709fe",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "44f6456ae0a3f35a16797384f0ee68b50d5541040f2471c3ff2e3fa4d28601dc",
+      "requestHash": "6207758df922140d6ebdfc77e2a9da3342c678eb9b7178359d8c867a12d08b8f",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "c4f297a71a04699dc3d12eedc97e6ba6afb4bd068f0819cf060adc851e6d21a5",
+      "requestHash": "5eb752d84320773511465057ca75d1ba000133c442d2e226b5d13f763ce6c4df",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "b28d1083d701d00bfb8438e23e027c352561a895beee186a34632d99dae1d6a0",
+      "requestHash": "b476c6f053fee09aed402831dd79db239907d80f06133ce9ae7d53063c1861ee",
       "events": [
         {
           "messageStart": {
@@ -154,7 +154,7 @@
       ]
     },
     {
-      "requestHash": "41841d6b6aad4cd1add851a5b6b27ddc8c540f3961583b0ade4c41278c562a71",
+      "requestHash": "1285ceb86317519fbdece1ef9d6c7ef3483879434f7fe91eb38e57a5a0b09482",
       "events": [
         {
           "messageStart": {

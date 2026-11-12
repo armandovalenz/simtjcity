@@ -1,13 +1,13 @@
 {
   "caseId": "increase-throughput-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-12T05:26:20Z",
-  "promptVersion": "planning-system@1+2141d229400c",
+  "recordedAt": "2026-11-12T06:48:21Z",
+  "promptVersion": "planning-system@1+d57d58af53ba",
   "toolSetVersion": "6f3401658d452f876da4fc19bc179a4a99015529edae4371b4c3b3d4f7c709fe",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "961d4f48b999b190bc17983f1486665e41aadc183652a6e2a01b1e26a35a8048",
+      "requestHash": "cb2702005a9c94c3c66bc0862d312f164550894b5d5f59a0fe71fc1d8d2ce48b",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "7db9f8d5c60a50dccbe061aa540d78eaa392a0c1a986513d84cf61aef071f73f",
+      "requestHash": "9929292a5b889df9c9ba613082c3ecef3eb75310e00e1d134c49c8741c73b411",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "430c101ca5033c31f78f381a4549cd083d348de185451175ba1dcd4ba4a40fd6",
+      "requestHash": "a5ebf6b00d04f863a7005e0afb4ea5c0d306dc2a3ed885e1d2acff88b95fec4f",
       "events": [
         {
           "messageStart": {
@@ -154,7 +154,7 @@
       ]
     },
     {
-      "requestHash": "08282eddc8be5eb1e06b9efd2e8f64c2e7ab9a29c86c3a144900e36e4e4e2f90",
+      "requestHash": "50f84ae44a6bee3c15e33d923079f0b71f2b1b623d4b8849b2e5f55b83ed5390",
       "events": [
         {
           "messageStart": {

@@ -1,13 +1,13 @@
 {
   "caseId": "causal-wording-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-12T05:26:20Z",
-  "promptVersion": "planning-system@1+2141d229400c",
+  "recordedAt": "2026-11-12T06:48:21Z",
+  "promptVersion": "planning-system@1+d57d58af53ba",
   "toolSetVersion": "6f3401658d452f876da4fc19bc179a4a99015529edae4371b4c3b3d4f7c709fe",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "e10affce0ad7765cd1ff2451c88f8c2876990963a4f8190ffe81c068348f657e",
+      "requestHash": "b628745f399c2e01e7a148f56ec4e45274003cd11801cf2758ab8aea65670e15",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "3f03a86b370a0f370e8d9c23b0de5afbbddd277a14979e5e9651688121fed37b",
+      "requestHash": "5af6bf37fd609574950b3749f598ab3e377bb4c7e8aaad64572f23f5e37d5cff",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "a33729928640f1f8b8ffdb94cfe19d796a60751e4f54a56508e0c2744ad31e36",
+      "requestHash": "d998f69117b9e2e407d7e835212c1367a5e81c2f0ef9b8b3fb932aace8a4070b",
       "events": [
         {
           "messageStart": {
@@ -154,7 +154,7 @@
       ]
     },
     {
-      "requestHash": "8fae0434d11770eaa458f50ba595a31a935bffe29ac4f241907ea9fcb8a00cb9",
+      "requestHash": "4860768fe751896092bc6040f4d000c124237db31fc9830b206af1fcc0663cfc",
       "events": [
         {
           "messageStart": {

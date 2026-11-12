@@ -80,7 +80,7 @@ entry, with the request's `demandRevisionId` in the parentheses:
 These candidates have not been simulated. Never claim a cause or an outcome. Do not use these
 phrases in any locale:
 
-- `will reduce`, `will improve`, `will increase`, `causes`, `caused by`, `predicts`,
+- `will reduce`, `will improve`, `will increase`, `will cut`, `causes`, `caused by`, `predicts`,
   `guarantees`, `proves`
 - `reducirá`, `mejorará`, `aumentará`, `causa`, `provocado por`, `predice`, `garantiza`,
   `demuestra`

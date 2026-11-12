@@ -1,13 +1,13 @@
 {
   "caseId": "reduce-total-delay-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-12T05:26:20Z",
-  "promptVersion": "planning-system@1+2141d229400c",
+  "recordedAt": "2026-11-12T06:48:22Z",
+  "promptVersion": "planning-system@1+d57d58af53ba",
   "toolSetVersion": "6f3401658d452f876da4fc19bc179a4a99015529edae4371b4c3b3d4f7c709fe",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "f63daceddbfacd5fdcaf227ddd08f4a6f4ccf68e751ef8c1d4f5f8b2d8de893f",
+      "requestHash": "3db98fae58b2fbb5389e46353b128e3b5fdbe962f5d7752ed7d8149547dc46c5",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "16fff1c80e25322796eb2e7bf9c061db3ab3e55c11f4fc8fbe3b8da85e7c5c60",
+      "requestHash": "8ce5d6e43b1a9761bbe800fb22cad9c51198c6651d68d745969b1a2ef8513b9f",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "28c01a2224b55786bc29dc4d5b251dc161c19391088c4987d5dc4034cfe59970",
+      "requestHash": "6cbf34dbf6ac088763ebe52e84c1a7b96de625ae40734f840318d7584e893de9",
       "events": [
         {
           "messageStart": {
@@ -154,7 +154,7 @@
       ]
     },
     {
-      "requestHash": "d7080f58e5430050a10ed757312322a625382fcfa0832cdc6e5070b134ada419",
+      "requestHash": "5f861d9e4a7109d79b27e197b114a3349b0247187b411bc5d698baa4671e8143",
       "events": [
         {
           "messageStart": {

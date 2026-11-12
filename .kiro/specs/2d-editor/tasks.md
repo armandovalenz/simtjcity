@@ -474,7 +474,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - `study-area/__fixtures__/boundaries.json` with at least 10 boundaries, including the Fixture_Boundary and one box per code, with the expected codes committed; `validateStudyAreaBox` returns them (geo runs the same file through `checkCreateAreaBoundary`, G-04). Component tests: absent for denied roles; MSW 202 → polls → `READY`; `FAILED` with `PREPARATION_TASK_FAILED`; a server `/boundary` error after a valid local check.
     - _Requirements: 18.2, 18.19, 18.20, 18.22, 18.27_
 
-- [ ] 17. Zones
+- [x] 17. Zones
   - [x] 17.1 Implement `zones/active-zone-set.ts`
     - `chooseActiveZoneSet({ userChoice, versionDemandZoneSet, readyPointers })`: user choice, else the demand revision's zone set, else the newest `READY` pointer by `createdAt`, else `null`.
     - _Requirements: 19.1_
@@ -519,8 +519,8 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Version-mode zone reads (demand revision → `zoneSetRevisionId`, zone set, `zonesGeojson`), "This study area has no zone set yet." without a `READY` pointer, "Choose zone set", failures kept in the zone panel only; Zone_Drawing_Tool events changing only `state.zones`; `zoneSets.create` under an attempt key; 201 sets the new Active_Zone_Set and announces; 400 rows; `NETWORK_NOT_READY` and other errors; events ignored while a zone save is in flight.
     - _Requirements: 19.1, 19.2, 19.3, 19.12, 19.15, 19.16, 20.11, 20.12, 20.13, 20.14, 20.16, 20.18_
 
-  - [ ] 17.12 Implement `zones/ZoneList.tsx`, `zones/ZoneDrawingTool.tsx` and `zones/VertexListEditor.tsx`
-    - **Partial:** all three components are in and tested (17.13). Open: vertex drag on the map (vertices move through the Vertex_List_Editor only), and the gateway candidate list limited to the Gateway_Tolerance, which needs `gatewayCandidateEdges` from `@simtj/geospatial` (G-04, geo-agent); the list offers every road segment and the server rejects off-ring gateways.
+  - [x] 17.12 Implement `zones/ZoneList.tsx`, `zones/ZoneDrawingTool.tsx` and `zones/VertexListEditor.tsx`
+    - Vertex drag on the map is `map/ZoneVertexLayer.tsx` (handles, 12 px hit test, one `move` operation on pointer up; tested on a FakeMap in `zones/ZoneVertexDrag.test.tsx`). The gateway list is `gatewayCandidateEdges` within the manifest's Gateway_Tolerance (default 15 m).
     - ZoneList for every role: name, kind text, source and sink counts, each Gateway_Edge's name with its Traffic_Input state, Enter highlights, fits and announces, "Zone set {id}" with "Choose zone set".
     - ZoneDrawingTool only with `zones.draw`: "Draw zone" by map clicks, vertex drag, "Zone name" and "Zone kind", "Link gateway road segment" from the Spatial_Lookup or from `gatewayCandidateEdges` (G-04), "Delete zone", "Save zone set", "Unsaved zone changes". VertexListEditor with "Vertex {n} longitude/latitude" inputs, "Move up", "Move down", "Remove".
     - _Requirements: 19.4, 19.9, 19.10, 19.11, 19.12, 20.2, 20.4, 20.5, 20.6, 20.8, 20.9, 20.16, 20.17, 20.19, 21.6_

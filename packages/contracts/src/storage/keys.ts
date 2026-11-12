@@ -203,6 +203,7 @@ export type S3KeyKind =
   | 'runTrajectory'
   | 'runOutput'
   | 'aiResult'
+  | 'evaluationReport'
   | 'demandManifest'
   | 'demandOdInputs'
   | 'demandVtypes'
@@ -286,6 +287,14 @@ export const KEY_TEMPLATES: Readonly<Record<S3KeyKind, readonly TemplateSegment[
   // `outputName` rejects their names, so the match is unambiguous.
   runOutput: [...RUN_PREFIX, lit('outputs/'), { param: 'name', kind: 'outputName' }],
   aiResult: [PROJECT, id('projectId', 'prj'), lit('/ai/'), id('requestId', 'req'), lit('/result.json')],
+  // `evaluations` is not a `req-` ID, so this key can never match `aiResult` (DC-37).
+  evaluationReport: [
+    PROJECT,
+    id('projectId', 'prj'),
+    lit('/ai/evaluations/'),
+    id('reportId', 'rep'),
+    lit('/report.json'),
+  ],
   demandManifest: [...DEMAND_PREFIX, lit('manifest.json')],
   demandOdInputs: [...DEMAND_PREFIX, lit('od-inputs.json')],
   demandVtypes: [...DEMAND_PREFIX, lit('vtypes.add.xml')],
@@ -311,19 +320,11 @@ export const KEY_TEMPLATES: Readonly<Record<S3KeyKind, readonly TemplateSegment[
 });
 
 /**
- * The Report_Artifact of one evaluation (DC-34): `projects/{projectId}/ai/evaluations/{reportId}/report.json`.
- * Deliberately **not** an `S3KeyKind` yet: a kind needs an owner row (readers, writers) in the
- * infrastructure key-ownership map, which `infra-agent` decides. Until it is promoted, `parseKey`
- * does not recognise this key; `evaluations` is not a `req-` ID, so it cannot be read as `aiResult`.
+ * The Report_Artifact of one evaluation (DC-34, DC-37): `projects/{projectId}/ai/evaluations/{reportId}/report.json`.
+ * An `S3KeyKind` since DC-37; this export is kept as an alias of `KEY_TEMPLATES.evaluationReport`.
  */
-export const EVALUATION_REPORT_KEY_TEMPLATE: readonly TemplateSegment[] = Object.freeze([
-  PROJECT,
-  id('projectId', 'prj'),
-  lit('/ai/evaluations/'),
-  id('reportId', 'rep'),
-  lit('/report.json'),
-]);
-
+export const EVALUATION_REPORT_KEY_TEMPLATE: readonly TemplateSegment[] =
+  KEY_TEMPLATES.evaluationReport;
 /** Build a key from its template, validating and substituting each parameter from `args`. */
 function buildKey(kind: S3KeyKind, args: object): string {
   return buildFromTemplate(KEY_TEMPLATES[kind], args);
@@ -422,7 +423,7 @@ export function aiResultKey(args: AiResultArgs): string {
 }
 
 export function evaluationReportKey(args: EvaluationReportArgs): string {
-  return buildFromTemplate(EVALUATION_REPORT_KEY_TEMPLATE, args);
+  return buildKey('evaluationReport', args);
 }
 
 export function demandManifestKey(args: DemandRevisionArgs): string {

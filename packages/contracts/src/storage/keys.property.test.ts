@@ -22,6 +22,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   aiResultKey,
+  evaluationReportKey,
   comparisonResultKey,
   demandBuildInputsKey,
   demandManifestKey,
@@ -175,6 +176,12 @@ const CASES: readonly BuilderCase[] = [
       .map((a) => ({ key: aiResultKey(a), expectedArgs: a })),
   },
 
+  {
+    kind: 'evaluationReport',
+    arbitrary: fc
+      .record({ projectId: idArbitrary('prj'), reportId: idArbitrary('rep') })
+      .map((a) => ({ key: evaluationReportKey(a), expectedArgs: a })),
+  },
   { kind: 'demandManifest', arbitrary: demandRevisionArgs.map((a) => ({ key: demandManifestKey(a), expectedArgs: a })) },
   { kind: 'demandOdInputs', arbitrary: demandRevisionArgs.map((a) => ({ key: demandOdInputsKey(a), expectedArgs: a })) },
   { kind: 'demandVtypes', arbitrary: demandRevisionArgs.map((a) => ({ key: demandVtypesKey(a), expectedArgs: a })) },

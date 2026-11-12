@@ -1,13 +1,13 @@
 {
   "caseId": "reduce-stops-en-us",
   "modelId": "scripted",
-  "recordedAt": "2026-11-12T05:26:20Z",
-  "promptVersion": "planning-system@1+2141d229400c",
+  "recordedAt": "2026-11-12T06:48:21Z",
+  "promptVersion": "planning-system@1+d57d58af53ba",
   "toolSetVersion": "6f3401658d452f876da4fc19bc179a4a99015529edae4371b4c3b3d4f7c709fe",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "c9d611412654d52ae8b6fbed52ff79ef33107d0a1a9dd3f3e3d0e47b57743167",
+      "requestHash": "9be1f2f3768fb6f10e11898fe761b342bef40e147dcfd7a07c07ddb4a41f713c",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "d1a82046e4a6cf9265b61f766ed0eb262a0363f2af057a39443ea41c1ceb3b70",
+      "requestHash": "6904b283c958c82ed04c764c7aaab823da24819823a8b096ff3906ba72782924",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "68886f0173a9385eb497b3a34386d2ca3a6327149e01f04bc01a82ff059172d9",
+      "requestHash": "9690b9e225e67049a3b9f6d4f15cb342b45971b4418c129a6fef13bb4add77a0",
       "events": [
         {
           "messageStart": {
@@ -154,7 +154,7 @@
       ]
     },
     {
-      "requestHash": "416df5458598a6b7d7a6ae08577fa361012f59d83fa57a62a56c7a6156cf63a0",
+      "requestHash": "2a3a8a4b0534fea4a9f826b4418300f53b332b9e3e397e828d15eab81c057919",
       "events": [
         {
           "messageStart": {

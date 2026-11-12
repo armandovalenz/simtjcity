@@ -89,15 +89,10 @@ describe('Feature: 2d-editor contract prerequisites', () => {
     ['validateStudyAreaBox', 'G-04'],
     ['isAxisAlignedBox', 'G-04'],
     ['boxExtent', 'G-04'],
+    ['gatewayCandidateEdges', 'G-04'],
+    ['DEFAULT_GATEWAY_TOLERANCE_METERS', 'G-04'],
   ])('@simtj/geospatial exports %s (gap %s)', (name, gap) => {
     expect(has(geospatial, name), `missing @simtj/geospatial export ${name} (${gap})`).toBe(true);
-  });
-
-  it('@simtj/geospatial does not yet export gatewayCandidateEdges (gap G-04, owner geo-agent)', () => {
-    expect(
-      has(geospatial, 'gatewayCandidateEdges'),
-      'gatewayCandidateEdges is now exported (G-04): use it in task 17',
-    ).toBe(false);
   });
 
   it.each([

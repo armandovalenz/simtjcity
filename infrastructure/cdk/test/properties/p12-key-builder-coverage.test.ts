@@ -24,11 +24,6 @@
 // `iamGlobMatch`. A divergence between the two is a real permission-table defect
 // (that is the whole point of Property 12 — design "Zone set key prefix").
 //
-// The evaluation report key (`evaluationReportKey`, IR-020) is exported by
-// `@simtj/contracts` as a builder but is not yet an `S3KeyKind` (parseKey does not
-// recognise it). It is therefore covered here as a extra pseudo kind,
-// `evaluationReport`, with its own ownership row below; every `S3KeyKind` is
-// covered by the main table.
 
 import {
   type S3KeyKind,
@@ -195,6 +190,7 @@ const ORPHAN_SWEEPER_KINDS = new Set<S3KeyKind>([
 const SELF_CLEANUP_DELETER: Partial<Record<S3KeyKind, readonly RoleId[]>> = {
   comparisonResult: ['comparison'],
   aiResult: ['planning-worker'], // planningResult === aiResultKey (G-01)
+  evaluationReport: ['evaluation-worker'],
   // SR-02 (simulation-lifecycle 1.11): run-create removes a start-failed run's input bundle.
   runInput: ['run-create'],
   // X-02 (synthetic-demand): the demand builder removes its own partial objects.
@@ -211,7 +207,6 @@ interface Ownership {
 }
 
 // Reader and writer sets per key kind, read off the design "Permission table".
-// `evaluationReport` is not an `S3KeyKind`; see `EVALUATION_REPORT_OWNERSHIP`.
 const OWNERSHIP: Record<S3KeyKind, Ownership> = {
   // Network revision artifacts: read by artifact-access / zone-set / run-validator
   // / sumo-task / network-prep-task / demand-build-task over the whole-revision
@@ -367,6 +362,11 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
     readers: ['approval'],
     writers: ['planning-worker', 'evaluation-worker'],
   },
+  // Evaluation report (evaluationReportKey): read by approval; only evaluation-worker writes it.
+  evaluationReport: {
+    readers: ['approval'],
+    writers: ['evaluation-worker'],
+  },
 
   // Demand revision artifacts: read by run-validator / sumo-task over the whole
   // demand/ pattern; version / run-create / comparison additionally read the
@@ -422,12 +422,6 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
   },
 };
 
-/** The evaluation report key (not yet an `S3KeyKind`): only the evaluation-worker writes or self-deletes it. */
-const EVALUATION_REPORT_OWNERSHIP: Ownership = {
-  readers: ['approval'],
-  writers: ['evaluation-worker'],
-};
-const EVALUATION_REPORT_DELETERS: readonly RoleId[] = ['evaluation-worker'];
 /** The expected delete-owner set for a key kind (Property 12 delete rule). */
 function expectedDeleters(kind: S3KeyKind): RoleId[] {
   const roles = new Set<RoleId>([PROJECT_DELETE_WORKER]);
@@ -500,6 +494,9 @@ const KEY_ARBS: Record<S3KeyKind, fc.Arbitrary<string>> = {
   aiResult: fc
     .record({ projectId: projectIdArbitrary, requestId: evaluationRequestIdArbitrary })
     .map(aiResultKey),
+  evaluationReport: fc
+    .record({ projectId: projectIdArbitrary, reportId: reportIdArbitrary })
+    .map(evaluationReportKey),
   demandManifest: demandArgsArb.map(demandManifestKey),
   demandOdInputs: demandArgsArb.map(demandOdInputsKey),
   demandVtypes: demandArgsArb.map(demandVtypesKey),
@@ -548,25 +545,6 @@ describe('Feature: infrastructure-security', () => {
 
         // DeleteObject: the matching-role set equals the exact delete-owner set.
         expect(matchingRoles(DELETE_BY_ROLE, key)).toEqual(expectedDeleters(kind));
-      }),
-    );
-  });
-});
-describe('Feature: infrastructure-security (evaluation report key)', () => {
-  it('Property 12: evaluationReportKey is written and self-deleted only by evaluation-worker (Validates: Requirements 2.11, 3.4, 3.16, 22.6)', () => {
-    const keyArb = fc
-      .record({ projectId: projectIdArbitrary, reportId: reportIdArbitrary })
-      .map(evaluationReportKey);
-    fc.assert(
-      fc.property(keyArb, (key) => {
-        const getters = new Set(matchingRoles(GET_BY_ROLE, key));
-        for (const reader of EVALUATION_REPORT_OWNERSHIP.readers) {
-          expect(getters.has(reader), `declared reader ${reader} does not match ${key}`).toBe(true);
-        }
-        expect(matchingRoles(PUT_BY_ROLE, key)).toEqual([...EVALUATION_REPORT_OWNERSHIP.writers]);
-        expect(matchingRoles(DELETE_BY_ROLE, key)).toEqual(
-          [PROJECT_DELETE_WORKER, ...EVALUATION_REPORT_DELETERS].sort(),
-        );
       }),
     );
   });

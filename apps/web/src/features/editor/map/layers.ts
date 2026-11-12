@@ -472,3 +472,23 @@ export function boxLayers(labels: BoxLabels): LayerPlan[] {
     },
   ];
 }
+
+/** Draggable vertex handles of the selected zone (20.5): circles with a dark ring, readable on any basemap. */
+export function zoneVertexLayers(): LayerPlan[] {
+  return [
+    {
+      placement: 'top',
+      spec: {
+        id: AUX_LAYER.zoneVertices,
+        type: 'circle',
+        source: AUX_SRC.zoneVertices,
+        paint: {
+          'circle-radius': 6,
+          'circle-color': '#ffffff',
+          'circle-stroke-color': '#0b5fff',
+          'circle-stroke-width': 2,
+        },
+      },
+    },
+  ];
+}

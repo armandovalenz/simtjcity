@@ -2,6 +2,9 @@
 list (A-14, X-08) and the ED-1 twin-pair cases (ED-1, G-12). Twin of ``shared-fixtures.test.ts``.
 """
 
+import base64
+import hashlib
+import json
 from typing import Any
 
 from simtj_contracts import load_json, parse_contract
@@ -57,3 +60,25 @@ def test_ed1_twin_pairs_follow_the_rule() -> None:
             }
         )
     assert document["expected"] == derived
+
+
+def test_idempotency_request_hash_cases() -> None:
+    """Twin of the TypeScript case (DC-39): same file, same hashes, computed in Python."""
+    document = _read("idempotency", "request-hash.json")
+    cases = document["cases"]
+    assert len(cases) >= 8
+    assert len({c["name"] for c in cases}) == len(cases)
+    assert len({c["expectedRequestHash"] for c in cases}) == len(cases)
+    for case in cases:
+        # JS sorts by UTF-16 code unit; Python str sorts by code point, so sort on UTF-16 bytes.
+        params = sorted(
+            case["pathParams"].items(), key=lambda kv: kv[0].encode("utf-16-be", "surrogatepass")
+        )
+        head = json.dumps(
+            [case["routeKey"], [[k, v] for k, v in params]],
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        body = base64.b64decode(case["bodyBase64"])
+        digest = hashlib.sha256(head + b"\n" + body).hexdigest()
+        assert digest == case["expectedRequestHash"], case["name"]

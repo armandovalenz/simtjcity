@@ -6,7 +6,8 @@ import { ROLES, authorize, parseContract, type Role, type ZoneSet } from '@simtj
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { NET_ID, zonePointer } from '../testing/fixtures';
+import { gatewayCandidateEdges } from '@simtj/geospatial';
+import { FEATURE_INDEX_STUB, NET_ID, studyArea, zonePointer } from '../testing/fixtures';
 import {
   captureAnnouncements,
   errorResult,
@@ -297,5 +298,24 @@ describe('Feature: 2d-editor zone set save (Requirements 20.11 to 20.17)', () =>
     expect(view.api.calls.every((c) => !c.id.includes('update') && !c.id.includes('delete'))).toBe(
       true,
     );
+  });
+});
+
+describe('Feature: 2d-editor gateway candidates (Requirements 20.8, G-04)', () => {
+  it('Link gateway road segment lists only gatewayCandidateEdges within the Gateway_Tolerance', async () => {
+    await open({ role: 'simtj-admin' });
+    const user = userEvent.setup();
+    const otay = ZONES.features.find((f) => f.properties.kind === 'SURROUNDING')?.properties;
+    if (otay === undefined) throw new Error('fixture has a surrounding zone');
+    await user.selectOptions(screen.getByLabelText('Zone to edit'), otay.zoneId);
+    const select = screen.getByLabelText<HTMLSelectElement>('Gateway road segment');
+    const listed = [...select.options].map((o) => o.value).filter((v) => v !== '');
+    const tolerance = Number(rawManifest['gatewayToleranceMeters']);
+    const expected = gatewayCandidateEdges(FEATURE_INDEX_STUB, studyArea().boundary, tolerance).map(
+      (e) => e.edgeId,
+    );
+    expect(listed).toEqual(expected);
+    // The list is a strict subset of the network when some road segment is off the box ring.
+    expect(listed.length).toBeLessThan(FEATURE_INDEX_STUB.edges.length);
   });
 });

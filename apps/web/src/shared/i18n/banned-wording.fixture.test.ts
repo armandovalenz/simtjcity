@@ -17,7 +17,7 @@ const fixture = JSON.parse(
 ) as Record<Locale, string[]>;
 
 // Known web-only phrases the fixture lacks. Open item: contracts-agent should add them.
-const WEB_ONLY: Record<Locale, string[]> = { 'en-US': ['will cut'], 'es-MX': [] };
+const WEB_ONLY: Record<Locale, string[]> = { 'en-US': [], 'es-MX': [] };
 
 describe('Banned_Wording_List vs contracts fixture', () => {
   for (const locale of ['en-US', 'es-MX'] as const) {

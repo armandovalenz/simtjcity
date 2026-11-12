@@ -814,6 +814,144 @@ class CreateScenarioRequest(ContractModel):
     name: Annotated[str, Field(max_length=120, min_length=1)]
 
 
+class Scenario(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    area_id: Annotated[str, Field(alias="areaId", pattern="^area-[a-z0-9][a-z0-9-]{0,47}$")]
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    created_by: Annotated[
+        str,
+        Field(
+            alias="createdBy",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    head_version_id: Annotated[str, Field(alias="headVersionId", pattern="^v[0-9]{6}$")]
+    name: Annotated[str, Field(max_length=120, min_length=1)]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_id: Annotated[str, Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+
+
+class CreatedBy(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    kind: Literal["USER"]
+    user_id: Annotated[
+        str,
+        Field(
+            alias="userId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+
+
+class CreatedBy1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    candidate_id: Annotated[str, Field(alias="candidateId", pattern="^[a-z0-9][a-z0-9-]{0,47}$")]
+    kind: Literal["AI_APPROVED"]
+    proposal_id: Annotated[str, Field(alias="proposalId", pattern="^prop-[a-z0-9][a-z0-9-]{0,47}$")]
+    user_id: Annotated[
+        str,
+        Field(
+            alias="userId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+
+
+class DemandSwitch(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    from_demand_revision_id: Annotated[
+        str,
+        Field(alias="fromDemandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$"),
+    ]
+    selected_at: Annotated[
+        str,
+        Field(
+            alias="selectedAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    selected_by: Annotated[
+        str,
+        Field(
+            alias="selectedBy",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    to_demand_revision_id: Annotated[
+        str,
+        Field(alias="toDemandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$"),
+    ]
+
+
+type ParentVersionId = Annotated[str, Field(pattern="^v[0-9]{6}$")]
+
+
+class ScenarioVersion(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    created_by: Annotated[CreatedBy | CreatedBy1, Field(alias="createdBy", discriminator="kind")]
+    demand_revision_id: Annotated[
+        str, Field(alias="demandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    demand_switch: Annotated[DemandSwitch | MISSING, Field(alias="demandSwitch")] = MISSING
+    interventions_checksum: Annotated[
+        str, Field(alias="interventionsChecksum", pattern="^sha256:[0-9a-f]{64}$")
+    ]
+    interventions_s3_key: Annotated[
+        str, Field(alias="interventionsS3Key", max_length=1024, min_length=1)
+    ]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    operation_count: Annotated[int, Field(alias="operationCount", ge=0, le=200)]
+    parent_version_id: Annotated[ParentVersionId | None, Field(alias="parentVersionId")]
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    scenario_id: Annotated[str, Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    status: Literal["READY"]
+    version_id: Annotated[str, Field(alias="versionId", pattern="^v[0-9]{6}$")]
+
+
+class CreateScenarioResponse(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    scenario: Scenario
+    version: Annotated[ScenarioVersion, Field(title="ScenarioVersion")]
+
+
 class Operations1(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -1588,32 +1726,36 @@ class DemandRevisionManifest(ContractModel):
     ]
 
 
-class DemandSwitch(ContractModel):
+class Item2(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    from_demand_revision_id: Annotated[
-        str,
-        Field(alias="fromDemandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$"),
-    ]
-    selected_at: Annotated[
+    created_at: Annotated[
         str,
         Field(
-            alias="selectedAt",
+            alias="createdAt",
             pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
         ),
     ]
-    selected_by: Annotated[
-        str,
-        Field(
-            alias="selectedBy",
-            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-        ),
+    data_label: Annotated[Literal["SYNTHETIC_DEMAND"], Field(alias="dataLabel")]
+    demand_revision_id: Annotated[
+        str, Field(alias="demandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$")
     ]
-    to_demand_revision_id: Annotated[
-        str,
-        Field(alias="toDemandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$"),
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
     ]
+    synthetic: Literal[True]
+    zone_set_revision_id: Annotated[
+        str, Field(alias="zoneSetRevisionId", pattern="^zones-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
+class DemandRevisionPage(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    items: Annotated[list[Item2], Field(max_length=100)]
+    next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
 
 
 class DemandSwitchRequest(ContractModel):
@@ -1663,7 +1805,7 @@ class EdgeMetricItem(ContractModel):
     occupancy_percent: Annotated[float, Field(alias="occupancyPercent", ge=0.0, le=100.0)]
 
 
-class Item2(ContractModel):
+class Item3(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -1682,7 +1824,7 @@ class EdgeMetrics(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    items: Annotated[list[Item2], Field(max_length=50000)]
+    items: Annotated[list[Item3], Field(max_length=50000)]
     network_revision_id: Annotated[
         str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
     ]
@@ -1762,6 +1904,11 @@ class FieldError(ContractModel):
         "RUN_NOT_SUCCEEDED",
         "DEMAND_REVISION_NOT_DIFFERENT",
         "COMPARABILITY_MISMATCH",
+        "SIGNAL_CYCLE_OUT_OF_RANGE",
+        "TRANSIT_ROUTE_UNROUTABLE",
+        "TOPOLOGY_DEAD_END",
+        "INVALID_OPERATION_TARGET",
+        "TRIPS_MAY_REROUTE",
         "REQUIRED",
         "UNDECLARED_PROPERTY",
         "INVALID_TYPE",
@@ -1987,7 +2134,7 @@ class EvaluationReport(ContractModel):
     ] = MISSING
 
 
-class Item3(ContractModel):
+class Item4(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -2017,7 +2164,7 @@ class EvaluationReportList(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    items: Annotated[list[Item3], Field(max_length=50)]
+    items: Annotated[list[Item4], Field(max_length=50)]
 
 
 class EvaluationReportSummary(ContractModel):
@@ -3600,7 +3747,7 @@ type Email = Annotated[
 ]
 
 
-class Item4(ContractModel):
+class Item5(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -3637,7 +3784,7 @@ class ProjectMemberListResponse(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    items: Annotated[list[Item4], Field(max_length=100)]
+    items: Annotated[list[Item5], Field(max_length=100)]
     next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
 
 
@@ -3706,7 +3853,7 @@ class ProjectMembership(ContractModel):
     ]
 
 
-class Item5(ContractModel):
+class Item6(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -3737,7 +3884,7 @@ class ProjectPage(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    items: Annotated[list[Item5], Field(max_length=100)]
+    items: Annotated[list[Item6], Field(max_length=100)]
     next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
 
 
@@ -4363,7 +4510,7 @@ class RunMetrics(ContractModel):
     ]
 
 
-class Item6(ContractModel):
+class Item7(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4462,7 +4609,7 @@ class RunPage(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    items: Annotated[list[Item6], Field(max_length=100)]
+    items: Annotated[list[Item7], Field(max_length=100)]
     next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
 
 
@@ -4767,39 +4914,7 @@ class RunnerFailureReport(ContractModel):
     ]
 
 
-class Scenario(ContractModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    area_id: Annotated[str, Field(alias="areaId", pattern="^area-[a-z0-9][a-z0-9-]{0,47}$")]
-    created_at: Annotated[
-        str,
-        Field(
-            alias="createdAt",
-            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
-        ),
-    ]
-    created_by: Annotated[
-        str,
-        Field(
-            alias="createdBy",
-            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-        ),
-    ]
-    head_version_id: Annotated[str, Field(alias="headVersionId", pattern="^v[0-9]{6}$")]
-    name: Annotated[str, Field(max_length=120, min_length=1)]
-    network_revision_id: Annotated[
-        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
-    ]
-    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
-    scenario_id: Annotated[str, Field(alias="scenarioId", pattern="^scn-[a-z0-9][a-z0-9-]{0,47}$")]
-    schema_version: Annotated[
-        str,
-        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
-    ]
-
-
-class Item7(ContractModel):
+class Item8(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4835,11 +4950,11 @@ class ScenarioPage(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    items: Annotated[list[Item7], Field(max_length=100)]
+    items: Annotated[list[Item8], Field(max_length=100)]
     next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
 
 
-class CreatedBy(ContractModel):
+class CreatedBy2(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4853,7 +4968,7 @@ class CreatedBy(ContractModel):
     ]
 
 
-class CreatedBy1(ContractModel):
+class CreatedBy3(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4869,10 +4984,7 @@ class CreatedBy1(ContractModel):
     ]
 
 
-type ParentVersionId = Annotated[str, Field(pattern="^v[0-9]{6}$")]
-
-
-class ScenarioVersion(ContractModel):
+class ScenarioVersion1(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4883,7 +4995,7 @@ class ScenarioVersion(ContractModel):
             pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
         ),
     ]
-    created_by: Annotated[CreatedBy | CreatedBy1, Field(alias="createdBy", discriminator="kind")]
+    created_by: Annotated[CreatedBy2 | CreatedBy3, Field(alias="createdBy", discriminator="kind")]
     demand_revision_id: Annotated[
         str, Field(alias="demandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$")
     ]
@@ -4968,6 +5080,75 @@ class StudyArea(ContractModel):
         Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
     ]
     status: Literal["PENDING", "PREPARING", "VALIDATING", "READY", "FAILED"]
+
+
+type Coordinate5ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type Coordinate5ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+type Coordinate5Item = Annotated[
+    tuple[Coordinate5ItemItem, Coordinate5ItemItem1], Field(max_length=2, min_length=2)
+]
+
+
+type Coordinate5 = Annotated[list[Coordinate5Item], Field(max_length=1000)]
+
+
+class Boundary2(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    coordinates: Annotated[list[Coordinate5], Field(max_length=16, min_length=1)]
+    type: Literal["Polygon"]
+
+
+class Reason1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    count: Annotated[int, Field(ge=0, le=10000000)]
+    ids: Annotated[list[Id], Field(max_length=16)]
+    reason: Annotated[str, Field(max_length=100, min_length=1)]
+
+
+class Failure9(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    code: Annotated[str, Field(max_length=64, min_length=1, pattern="^[A-Z][A-Z0-9_]*$")]
+    reasons: Annotated[list[Reason1], Field(max_length=5)]
+
+
+class Item9(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    area_id: Annotated[str, Field(alias="areaId", pattern="^area-[a-z0-9][a-z0-9-]{0,47}$")]
+    bbox_wgs84: Annotated[tuple[float, float, float, float], Field(alias="bboxWgs84")]
+    boundary: Boundary2
+    boundary_s3_key: Annotated[str, Field(alias="boundaryS3Key", max_length=1024, min_length=1)]
+    failure: Failure9 | MISSING = MISSING
+    name: Annotated[str, Field(max_length=120, min_length=1)]
+    network_revision_id: Annotated[
+        str | MISSING,
+        Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    status: Literal["PENDING", "PREPARING", "VALIDATING", "READY", "FAILED"]
+
+
+class StudyAreaPage(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    items: Annotated[list[Item9], Field(max_length=100)]
+    next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
 
 
 type PositionItem4 = Annotated[float, Field(ge=-180.0, le=180.0)]
@@ -5084,25 +5265,25 @@ class UnroutableTrips(ContractModel):
     ]
 
 
-type Coordinate5ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+type Coordinate6ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
 
 
-type Coordinate5ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+type Coordinate6ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
 
 
-type Coordinate5Item = Annotated[
-    tuple[Coordinate5ItemItem, Coordinate5ItemItem1], Field(max_length=2, min_length=2)
+type Coordinate6Item = Annotated[
+    tuple[Coordinate6ItemItem, Coordinate6ItemItem1], Field(max_length=2, min_length=2)
 ]
 
 
-type Coordinate5 = Annotated[list[Coordinate5Item], Field(max_length=1000)]
+type Coordinate6 = Annotated[list[Coordinate6Item], Field(max_length=1000)]
 
 
 class Geometry1(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    coordinates: Annotated[list[Coordinate5], Field(max_length=16, min_length=1)]
+    coordinates: Annotated[list[Coordinate6], Field(max_length=16, min_length=1)]
     type: Literal["Polygon"]
 
 
@@ -5136,25 +5317,25 @@ class Zone(ContractModel):
     type: Literal["Feature"]
 
 
-type Coordinate6ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+type Coordinate7ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
 
 
-type Coordinate6ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+type Coordinate7ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
 
 
-type Coordinate6Item = Annotated[
-    tuple[Coordinate6ItemItem, Coordinate6ItemItem1], Field(max_length=2, min_length=2)
+type Coordinate7Item = Annotated[
+    tuple[Coordinate7ItemItem, Coordinate7ItemItem1], Field(max_length=2, min_length=2)
 ]
 
 
-type Coordinate6 = Annotated[list[Coordinate6Item], Field(max_length=1000)]
+type Coordinate7 = Annotated[list[Coordinate7Item], Field(max_length=1000)]
 
 
 class Geometry2(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    coordinates: Annotated[list[Coordinate6], Field(max_length=16, min_length=1)]
+    coordinates: Annotated[list[Coordinate7], Field(max_length=16, min_length=1)]
     type: Literal["Polygon"]
 
 
@@ -5180,25 +5361,25 @@ class ZoneInput(ContractModel):
     type: Literal["Feature"]
 
 
-type Coordinate7ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+type Coordinate8ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
 
 
-type Coordinate7ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+type Coordinate8ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
 
 
-type Coordinate7Item = Annotated[
-    tuple[Coordinate7ItemItem, Coordinate7ItemItem1], Field(max_length=2, min_length=2)
+type Coordinate8Item = Annotated[
+    tuple[Coordinate8ItemItem, Coordinate8ItemItem1], Field(max_length=2, min_length=2)
 ]
 
 
-type Coordinate7 = Annotated[list[Coordinate7Item], Field(max_length=1000)]
+type Coordinate8 = Annotated[list[Coordinate8Item], Field(max_length=1000)]
 
 
 class Geometry3(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    coordinates: Annotated[list[Coordinate7], Field(max_length=16, min_length=1)]
+    coordinates: Annotated[list[Coordinate8], Field(max_length=16, min_length=1)]
     type: Literal["Polygon"]
 
 
@@ -5291,6 +5472,54 @@ class ZoneSetManifest(ContractModel):
     ]
 
 
+class Item10(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    area_id: Annotated[str, Field(alias="areaId", pattern="^area-[a-z0-9][a-z0-9-]{0,47}$")]
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    created_by: Annotated[
+        str,
+        Field(
+            alias="createdBy",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    manifest_checksum: Annotated[
+        str, Field(alias="manifestChecksum", pattern="^sha256:[0-9a-f]{64}$")
+    ]
+    manifest_s3_key: Annotated[str, Field(alias="manifestS3Key", max_length=1024, min_length=1)]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    parent_zone_set_revision_id: Annotated[
+        ParentZoneSetRevisionId | None, Field(alias="parentZoneSetRevisionId")
+    ]
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    status: Literal["READY"]
+    zone_set_revision_id: Annotated[
+        str, Field(alias="zoneSetRevisionId", pattern="^zones-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
+class ZoneSetPage(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    items: Annotated[list[Item10], Field(max_length=100)]
+    next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
+
+
 class ZoneSetPointer(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -5341,3 +5570,88 @@ class ZoneSetQuery(ContractModel):
         str | MISSING,
         Field(alias="zoneSetRevisionId", pattern="^zones-[a-z0-9][a-z0-9-]{0,47}$"),
     ] = MISSING
+
+
+class Manifest1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    area_id: Annotated[str, Field(alias="areaId", pattern="^area-[a-z0-9][a-z0-9-]{0,47}$")]
+    artifacts: Annotated[list[Artifact3], Field(max_length=32)]
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    created_by: Annotated[
+        str,
+        Field(
+            alias="createdBy",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    gateway_tolerance_meters: Annotated[int, Field(alias="gatewayToleranceMeters", ge=0, le=100)]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    parent_zone_set_revision_id: Annotated[
+        ParentZoneSetRevisionId | None, Field(alias="parentZoneSetRevisionId")
+    ]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    zone_count: Annotated[int, Field(alias="zoneCount", ge=0, le=40)]
+    zone_set_revision_id: Annotated[
+        str, Field(alias="zoneSetRevisionId", pattern="^zones-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
+class Pointer(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    area_id: Annotated[str, Field(alias="areaId", pattern="^area-[a-z0-9][a-z0-9-]{0,47}$")]
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    created_by: Annotated[
+        str,
+        Field(
+            alias="createdBy",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    manifest_checksum: Annotated[
+        str, Field(alias="manifestChecksum", pattern="^sha256:[0-9a-f]{64}$")
+    ]
+    manifest_s3_key: Annotated[str, Field(alias="manifestS3Key", max_length=1024, min_length=1)]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    parent_zone_set_revision_id: Annotated[
+        ParentZoneSetRevisionId | None, Field(alias="parentZoneSetRevisionId")
+    ]
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    status: Literal["READY"]
+    zone_set_revision_id: Annotated[
+        str, Field(alias="zoneSetRevisionId", pattern="^zones-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
+class ZoneSetWithManifest(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    manifest: Manifest1
+    pointer: Pointer

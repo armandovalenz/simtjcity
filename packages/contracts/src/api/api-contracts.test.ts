@@ -363,7 +363,7 @@ describe('X-06: network artifact documents', () => {
         ...base,
         edges: [{ edgeId: 'e1#1', provenance: 'GENERATED', osmWayIds: [] }],
       }),
-    ).toEqual([['/edges/0/reason', 'INVALID_ENUM']]);
+    ).toEqual([['/edges/0/reason', 'REQUIRED']]);
   });
 
   it('FeatureIndex rejects a latitude-first position', () => {

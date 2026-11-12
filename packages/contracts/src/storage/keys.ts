@@ -138,6 +138,9 @@ export interface RunTrajectoryArgs extends RunArgs {
 export interface AiResultArgs extends ProjectArgs {
   requestId: string;
 }
+export interface EvaluationReportArgs extends ProjectArgs {
+  reportId: string;
+}
 export interface DemandRevisionArgs extends ProjectArgs {
   demandRevisionId: string;
 }
@@ -307,11 +310,29 @@ export const KEY_TEMPLATES: Readonly<Record<S3KeyKind, readonly TemplateSegment[
   ],
 });
 
+/**
+ * The Report_Artifact of one evaluation (DC-34): `projects/{projectId}/ai/evaluations/{reportId}/report.json`.
+ * Deliberately **not** an `S3KeyKind` yet: a kind needs an owner row (readers, writers) in the
+ * infrastructure key-ownership map, which `infra-agent` decides. Until it is promoted, `parseKey`
+ * does not recognise this key; `evaluations` is not a `req-` ID, so it cannot be read as `aiResult`.
+ */
+export const EVALUATION_REPORT_KEY_TEMPLATE: readonly TemplateSegment[] = Object.freeze([
+  PROJECT,
+  id('projectId', 'prj'),
+  lit('/ai/evaluations/'),
+  id('reportId', 'rep'),
+  lit('/report.json'),
+]);
+
 /** Build a key from its template, validating and substituting each parameter from `args`. */
 function buildKey(kind: S3KeyKind, args: object): string {
+  return buildFromTemplate(KEY_TEMPLATES[kind], args);
+}
+
+function buildFromTemplate(template: readonly TemplateSegment[], args: object): string {
   const record = args as Record<string, unknown>;
   let key = '';
-  for (const segment of KEY_TEMPLATES[kind]) {
+  for (const segment of template) {
     if ('literal' in segment) {
       key += segment.literal;
       continue;
@@ -398,6 +419,10 @@ export function runTrajectoryKey(args: RunTrajectoryArgs): string {
 
 export function aiResultKey(args: AiResultArgs): string {
   return buildKey('aiResult', args);
+}
+
+export function evaluationReportKey(args: EvaluationReportArgs): string {
+  return buildFromTemplate(EVALUATION_REPORT_KEY_TEMPLATE, args);
 }
 
 export function demandManifestKey(args: DemandRevisionArgs): string {

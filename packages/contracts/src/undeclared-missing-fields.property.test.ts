@@ -133,6 +133,11 @@ import {
   planningRequestViewArbitrary,
   runPageArbitrary,
   scenarioPageArbitrary,
+  createScenarioResponseArbitrary,
+  demandRevisionPageArbitrary,
+  studyAreaPageArbitrary,
+  zoneSetPageArbitrary,
+  zoneSetWithManifestArbitrary,
 } from './testing/ai-arbitraries.js';
 /** A record shape the walker reads from. */
 type Doc = Record<string, unknown>;
@@ -252,6 +257,12 @@ const CONTRACT_ARBITRARIES = {
   EvaluationRequestView: evaluationRequestViewArbitrary,
   PlanningRequestAccepted: planningRequestAcceptedArbitrary,
   PlanningRequestView: planningRequestViewArbitrary,
+  // 2d-editor G-03 (DC-36), appended last.
+  CreateScenarioResponse: createScenarioResponseArbitrary,
+  StudyAreaPage: studyAreaPageArbitrary,
+  ZoneSetPage: zoneSetPageArbitrary,
+  ZoneSetWithManifest: zoneSetWithManifestArbitrary,
+  DemandRevisionPage: demandRevisionPageArbitrary,
 } as const satisfies Record<ContractName, fc.Arbitrary<unknown>>;
 
 /** Escapes one reference token, matching the adapter: `~`→`~0`, then `/`→`~1`. */

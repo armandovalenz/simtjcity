@@ -23,6 +23,7 @@ import { describe, expect, it } from 'vitest';
 import {
   KeyBuilderError,
   aiResultKey,
+  evaluationReportKey,
   comparisonResultKey,
   demandBuildInputsKey,
   demandManifestKey,
@@ -322,6 +323,15 @@ const builders: readonly BuilderEntry[] = [
     },
   })),
 
+  // Evaluation report: projectId, reportId.
+  {
+    label: 'evaluationReportKey',
+    build: (args) => evaluationReportKey(args as never),
+    params: {
+      projectId: { kind: 'id', prefix: 'prj' },
+      reportId: { kind: 'id', prefix: 'rep' },
+    },
+  },
   // Comparison result: projectId, comparisonId.
   {
     label: 'comparisonResultKey',

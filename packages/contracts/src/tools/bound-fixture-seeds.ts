@@ -377,6 +377,105 @@ const FAILURE_ENVELOPE_DOCUMENT: JsonValue = {
   fieldErrors: [{ path: '/name', code: 'REQUIRED', message: 'This field is required.' }],
 };
 
+// 2d-editor G-03 (DC-36) seeds: the documents the list and create views wrap. Each is the seed
+// document of the contract of the same name (above), so a bound reached inside an item stays
+// the only defect.
+const EDITOR_STUDY_AREA_DOCUMENT: JsonValue = {
+  schemaVersion: '1.0.1',
+  areaId: 'area-001',
+  projectId: 'prj-001',
+  name: 'Zona Rio study',
+  boundary: { type: 'Polygon', coordinates: [STUDY_AREA_RING] },
+  bboxWgs84: STUDY_AREA_BBOX,
+  boundaryS3Key: 'projects/prj-001/areas/area-001/boundary.geojson',
+  status: 'FAILED',
+  failure: {
+    code: 'NETWORK_PARSE_FAILED',
+    reasons: [{ reason: 'netconvert could not parse the extract', ids: ['e1'], count: 1 }],
+  },
+};
+const EDITOR_SCENARIO_DOCUMENT: JsonValue = {
+  schemaVersion: '1.0.1',
+  scenarioId: 'scn-001',
+  projectId: 'prj-001',
+  areaId: 'area-001',
+  networkRevisionId: 'net-001',
+  name: 'Zona Rio scenario',
+  headVersionId: 'v000001',
+  createdBy: USER_SUB,
+  createdAt: ADDED_AT,
+};
+const EDITOR_VERSION_DOCUMENT: JsonValue = {
+  schemaVersion: '1.0.1',
+  versionId: 'v000002',
+  scenarioId: 'scn-001',
+  projectId: 'prj-001',
+  parentVersionId: 'v000001',
+  networkRevisionId: 'net-001',
+  demandRevisionId: 'demand-001',
+  interventionsS3Key: 'projects/prj-001/scenarios/scn-001/versions/v000002/interventions.json',
+  interventionsChecksum: `sha256:${'0'.repeat(64)}`,
+  operationCount: 1,
+  createdBy: { kind: 'USER', userId: USER_SUB },
+  createdAt: ADDED_AT,
+  status: 'READY',
+};
+const EDITOR_ZONE_SET_POINTER_DOCUMENT: JsonValue = {
+  schemaVersion: '1.0.1',
+  projectId: 'prj-001',
+  areaId: 'area-001',
+  zoneSetRevisionId: 'zones-001',
+  parentZoneSetRevisionId: 'zones-000',
+  networkRevisionId: 'net-001',
+  manifestS3Key: 'projects/prj-001/areas/area-001/zone-sets/zones-001/manifest.json',
+  manifestChecksum: `sha256:${'0'.repeat(64)}`,
+  status: 'READY',
+  createdBy: USER_SUB,
+  createdAt: ADDED_AT,
+};
+const EDITOR_ZONE_SET_MANIFEST_DOCUMENT: JsonValue = {
+  schemaVersion: '1.0.1',
+  zoneSetRevisionId: 'zones-001',
+  parentZoneSetRevisionId: null,
+  networkRevisionId: 'net-001',
+  areaId: 'area-001',
+  zoneCount: 2,
+  gatewayToleranceMeters: 20,
+  artifacts: [
+    {
+      role: 'zonesGeojson',
+      s3Key: 'projects/prj-001/zones/zones-001/zones.geojson',
+      checksum: `sha256:${'0'.repeat(64)}`,
+      bytes: 2048,
+    },
+    {
+      role: 'zonesTaz',
+      s3Key: 'projects/prj-001/zones/zones-001/zones.taz.xml',
+      checksum: `sha256:${'1'.repeat(64)}`,
+      bytes: 1024,
+    },
+  ],
+  createdBy: USER_SUB,
+  createdAt: ADDED_AT,
+};
+const EDITOR_DEMAND_VIEW_DOCUMENT: JsonValue = {
+  demandRevisionId: 'demand-001',
+  networkRevisionId: 'net-001',
+  zoneSetRevisionId: 'zones-001',
+  synthetic: true,
+  dataLabel: 'SYNTHETIC_DEMAND',
+  createdAt: ADDED_AT,
+};
+/** Distinct `s3Key` per grown manifest artifact, so RF-28 is not a second defect. */
+const editorManifestArrayItem = (pointer: string, index: number, template: JsonValue): JsonValue => {
+  if (pointer.endsWith('/artifacts')) {
+    const base = template as Record<string, JsonValue>;
+    const s3Key = typeof base['s3Key'] === 'string' ? base['s3Key'] : '';
+    return { ...base, s3Key: `${s3Key}#${String(index)}` };
+  }
+  return JSON.parse(JSON.stringify(template)) as JsonValue;
+};
+
 export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureSeed[]>> =
   Object.freeze({
     ErrorEnvelope: [
@@ -2458,5 +2557,27 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           cells: [{ col: 0, row: 0, edges: [0], junctions: [0] }],
         },
       },
+    ],
+    // 2d-editor G-03 (DC-36): one item per page so a seed reaches the item bounds.
+    CreateScenarioResponse: [
+      {
+        document: { scenario: EDITOR_SCENARIO_DOCUMENT, version: EDITOR_VERSION_DOCUMENT },
+      },
+    ],
+    StudyAreaPage: [{ document: { items: [EDITOR_STUDY_AREA_DOCUMENT], nextCursor: 'cursor-0' } }],
+    ZoneSetPage: [
+      { document: { items: [EDITOR_ZONE_SET_POINTER_DOCUMENT], nextCursor: 'cursor-0' } },
+    ],
+    ZoneSetWithManifest: [
+      {
+        document: {
+          pointer: EDITOR_ZONE_SET_POINTER_DOCUMENT,
+          manifest: EDITOR_ZONE_SET_MANIFEST_DOCUMENT,
+        },
+        arrayItem: editorManifestArrayItem,
+      },
+    ],
+    DemandRevisionPage: [
+      { document: { items: [EDITOR_DEMAND_VIEW_DOCUMENT], nextCursor: 'cursor-0' } },
     ],
   });

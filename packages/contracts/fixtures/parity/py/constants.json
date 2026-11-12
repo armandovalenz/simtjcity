@@ -309,6 +309,23 @@
       "retryable": false
     }
   },
+  "EVALUATION_FAILURE_CATEGORIES": [
+    "ATTEMPT_TIMEOUT",
+    "THROTTLED",
+    "MODEL_ERROR",
+    "TOOL_LIMIT",
+    "TOKEN_LIMIT",
+    "OUTPUT_REJECTED",
+    "EVIDENCE_UNAVAILABLE",
+    "EVIDENCE_MISMATCH",
+    "COMPARISON_TOO_LARGE",
+    "VERSION_SKEW",
+    "PERSIST_FAILED",
+    "REQUEST_TIMEOUT",
+    "STRANDED_ARTIFACT",
+    "DUPLICATE_EVENT",
+    "PROJECT_DELETING"
+  ],
   "EVALUATION_REQUEST_STATUSES": [
     "QUEUED",
     "RUNNING",
@@ -392,6 +409,9 @@
     "INTERNAL_ZONE_OUTSIDE_STUDY_AREA": {
       "retryable": false
     },
+    "INVALID_OPERATION_TARGET": {
+      "retryable": false
+    },
     "INVALID_POLYGON": {
       "retryable": false
     },
@@ -416,10 +436,22 @@
     "SELF_INTERSECTING": {
       "retryable": false
     },
+    "SIGNAL_CYCLE_OUT_OF_RANGE": {
+      "retryable": false
+    },
     "SURROUNDING_ZONE_INSIDE_STUDY_AREA": {
       "retryable": false
     },
     "TOO_MANY_ZONES": {
+      "retryable": false
+    },
+    "TOPOLOGY_DEAD_END": {
+      "retryable": false
+    },
+    "TRANSIT_ROUTE_UNROUTABLE": {
+      "retryable": false
+    },
+    "TRIPS_MAY_REROUTE": {
       "retryable": false
     },
     "ZONE_HAS_NO_EDGES": {
@@ -495,6 +527,11 @@
     "RUN_NOT_SUCCEEDED",
     "DEMAND_REVISION_NOT_DIFFERENT",
     "COMPARABILITY_MISMATCH",
+    "SIGNAL_CYCLE_OUT_OF_RANGE",
+    "TRANSIT_ROUTE_UNROUTABLE",
+    "TOPOLOGY_DEAD_END",
+    "INVALID_OPERATION_TARGET",
+    "TRIPS_MAY_REROUTE",
     "REQUIRED",
     "UNDECLARED_PROPERTY",
     "INVALID_TYPE",
@@ -808,6 +845,18 @@
       "zones.manage": "DENY"
     }
   },
+  "PLANNING_FAILURE_CATEGORIES": [
+    "ATTEMPT_TIMEOUT",
+    "THROTTLED",
+    "MODEL_ERROR",
+    "TOOL_LIMIT",
+    "TOKEN_LIMIT",
+    "OUTPUT_REJECTED",
+    "INDEX_UNAVAILABLE",
+    "PERSIST_FAILED",
+    "REQUEST_TIMEOUT",
+    "STRANDED_ARTIFACT"
+  ],
   "PLANNING_GOALS": [
     "reduce_travel_time",
     "reduce_waiting_time",

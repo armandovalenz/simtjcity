@@ -1,7 +1,7 @@
 // Task 8.1: every name the editor consumes from other packages. A name that is not there yet is a
-// gap owned by someone else. Each gap is its own `it.fails`: green while the gap is open, red the
-// moment it closes (the cue to turn it into a plain `it`). Gap IDs are those of design.md
-// "Cross-spec gaps found".
+// gap owned by someone else. A closed gap is a plain presence test; an open one asserts the
+// absence, so it goes red the moment it closes. Gap IDs are those of design.md
+// "Cross-spec gaps found". G-03 closed in the wave 6 contracts PR (DC-36).
 import * as contracts from '@simtj/contracts';
 import * as geospatial from '@simtj/geospatial';
 import * as engine from '@simtj/scenario-engine';
@@ -52,24 +52,15 @@ const PRESENT_CONTRACT_NAMES = [
   'CreatePlanningRequest',
   'PlanningRequestAccepted',
   'PlanningRequestView',
+  'CreateScenarioResponse',
+  'StudyAreaPage',
+  'ZoneSetPage',
+  'ZoneSetWithManifest',
+  'DemandRevisionPage',
 ] as const;
 
-/**
- * Contract shapes the design asks for that `CONTRACT_NAMES` does not register yet. Still open:
- * geo X-03 views (owner geo-agent / contracts-agent) and the synthetic-demand revision page
- * (owner geo-agent / contracts-agent). `ScenarioPage` and the planning request contracts closed
- * (`PlanningRequestStatus` became `PlanningRequestView`).
- */
-const MISSING_CONTRACT_NAMES: ReadonlyArray<readonly [string, string]> = [
-  ['CreateScenarioResponse', 'G-03'],
-  ['StudyAreaPage', 'G-03'],
-  ['ZoneSetPage', 'G-03'],
-  ['ZoneSetWithManifest', 'G-03'],
-  ['DemandRevisionPage', 'G-03'],
-];
-
-/** The five editor issue codes that belong in FIELD_ERROR_CODES (G-03). */
-const MISSING_FIELD_ERROR_CODES = [
+/** The five editor issue codes that live in FIELD_ERROR_CODES (G-03, closed by DC-36). */
+const PRESENT_FIELD_ERROR_CODES = [
   'SIGNAL_CYCLE_OUT_OF_RANGE',
   'TRANSIT_ROUTE_UNROUTABLE',
   'TOPOLOGY_DEAD_END',
@@ -86,26 +77,11 @@ describe('Feature: 2d-editor contract prerequisites', () => {
     expect(contracts.CONTRACT_NAMES as readonly string[]).toContain(name);
   });
 
-  it.each(MISSING_CONTRACT_NAMES)(
-    'GAP %s is not registered yet in @simtj/contracts (gap %s, owner contracts-agent)',
-    (name, gap) => {
-      // it.fails would hide the reason; assert the absence so the gap ID is in the test name.
-      expect(
-        (contracts.CONTRACT_NAMES as readonly string[]).includes(name),
-        `${name} is now registered (${gap}): declare its endpoint in endpoints.ts and make this a plain presence test`,
-      ).toBe(false);
-    },
-  );
-
-  it.each(MISSING_FIELD_ERROR_CODES)(
-    'GAP %s is not in FIELD_ERROR_CODES yet (gap G-03, owner contracts-agent)',
-    (code) => {
-      expect(
-        code in contracts.FIELD_ERROR_CODES,
-        `${code} is now in FIELD_ERROR_CODES (G-03): make this a plain presence test`,
-      ).toBe(false);
-    },
-  );
+  it.each(PRESENT_FIELD_ERROR_CODES)('FIELD_ERROR_CODES holds %s (gap G-03)', (code) => {
+    expect(code in contracts.FIELD_ERROR_CODES, `missing FIELD_ERROR_CODES.${code} (G-03)`).toBe(
+      true,
+    );
+  });
 
   it('every pending endpoint row names a gap', () => {
     expect(PENDING_ENDPOINTS.length).toBeGreaterThan(0);

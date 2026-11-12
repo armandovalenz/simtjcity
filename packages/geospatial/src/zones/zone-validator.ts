@@ -145,7 +145,7 @@ function segmentDistance(a: Point, b: Point, c: Point, d: Point): number {
 }
 
 /** Minimum distance in metres from an edge polyline to the four box sides, in the local frame at the box centre latitude. */
-function distanceToBoxRingMeters(edge: FeatureIndexEdge, box: BoxExtent): number {
+export function distanceToBoxRingMeters(edge: FeatureIndexEdge, box: BoxExtent): number {
   const frame = localFrame((box.south + box.north) / 2);
   const toMeters = (p: Position): Point => [
     (p[0] - box.west) * frame.metersPerDegreeLon,

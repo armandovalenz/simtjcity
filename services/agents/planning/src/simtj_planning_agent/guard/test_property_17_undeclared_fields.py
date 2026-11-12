@@ -86,4 +86,5 @@ def test_property_17_undeclared_fields_never_reach_storage(
     assert [r.reason for r in result.rejections] == ["SCHEMA"]
     stored = to_wire(result.proposal)
     assert name not in _keys(stored)
-    assert name not in canonical_json(stored)
+    # As a key: a short name can occur inside other text (e.g. "ari" in sourceScenarioVersionId).
+    assert f'"{name}":' not in canonical_json(stored)

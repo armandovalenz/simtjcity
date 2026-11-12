@@ -11,22 +11,12 @@ from typing import Final, Literal
 
 from simtj_contracts import ContractIssues, ErrorEnvelope, to_error_envelope
 
+from simtj_planning_agent.contract_refs import PLANNING_FAILURE_CATEGORIES
 from simtj_planning_agent.limits import MAX_ATTEMPTS
 
-# Failure categories of the design "Error Handling". PROVISIONAL: the contract constant
-# PLANNING_FAILURE_CATEGORIES (gap A-06) does not exist yet; replace this tuple with it.
-FAILURE_CATEGORIES: Final = (
-    "ATTEMPT_TIMEOUT",
-    "THROTTLED",
-    "MODEL_ERROR",
-    "TOOL_LIMIT",
-    "TOKEN_LIMIT",
-    "OUTPUT_REJECTED",
-    "INDEX_UNAVAILABLE",
-    "PERSIST_FAILED",
-    "REQUEST_TIMEOUT",
-    "STRANDED_ARTIFACT",
-)
+# Failure categories of the design "Error Handling": the contract constant (A-06, landed in
+# contracts wave 6). The Literal below mirrors it for typing; a test asserts they are equal.
+FAILURE_CATEGORIES: Final = PLANNING_FAILURE_CATEGORIES
 type FailureCategory = Literal[
     "ATTEMPT_TIMEOUT",
     "THROTTLED",

@@ -294,6 +294,8 @@ export class SimulationStack extends SimtjStack {
         environment: {
           ARTIFACT_BUCKET: props.artifactBucket.bucketName,
           PROJECTS_TABLE: props.projectsTable.tableName,
+          // IR-009: simtj_geoprep reads maxNetworkEdges and maxPreparationSeconds under this prefix.
+          LIMITS_PARAMETER_PREFIX: this.limitsPrefix(),
         },
       }),
       demandBuild: this.buildJob('demand-build', arnContext, config, {

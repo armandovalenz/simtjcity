@@ -1,0 +1,36 @@
+{
+  "description": "Hand-written expectations for the approval contract test (task 12.11): the 4 Caller_Roles x 2 membership states against the Python stub of REQ-GEOSPATIAL-PERSISTENCE-23. A non-member of a project is not a Visible_Project unless the role is Admin.",
+  "roleCases": [
+    { "role": "simtj-admin", "member": true, "status": 201 },
+    { "role": "simtj-admin", "member": false, "status": 201 },
+    { "role": "simtj-scenario-admin", "member": true, "status": 201 },
+    { "role": "simtj-scenario-admin", "member": false, "status": 404, "code": "NOT_FOUND" },
+    { "role": "simtj-scenario-runner", "member": true, "status": 403, "code": "FORBIDDEN" },
+    { "role": "simtj-scenario-runner", "member": false, "status": 404, "code": "NOT_FOUND" },
+    { "role": "simtj-player", "member": true, "status": 403, "code": "FORBIDDEN" },
+    { "role": "simtj-player", "member": false, "status": 404, "code": "NOT_FOUND" }
+  ],
+  "mergeCase": {
+    "description": "The source version saves one operation on the signal phase the candidate also changes (op-s1, replaced) and one on another edge (op-s2, kept, before the candidate operations).",
+    "sourceOperations": [
+      {
+        "opId": "op-s1",
+        "type": "SET_SIGNAL_PHASE",
+        "junctionId": "14073401563",
+        "phaseId": "phase-0",
+        "durationSeconds": 40
+      },
+      { "opId": "op-s2", "type": "REVERSE_DIRECTION", "edgeId": "26103814" }
+    ],
+    "expectedMergedOperations": [
+      { "opId": "op-s2", "type": "REVERSE_DIRECTION", "edgeId": "26103814" },
+      {
+        "opId": "op-a1",
+        "type": "SET_SIGNAL_PHASE",
+        "junctionId": "14073401563",
+        "phaseId": "phase-0",
+        "durationSeconds": 45
+      }
+    ]
+  }
+}

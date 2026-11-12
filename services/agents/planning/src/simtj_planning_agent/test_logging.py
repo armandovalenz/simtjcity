@@ -60,5 +60,7 @@ def test_production_mode_drops_instead_of_raising(caplog: pytest.LogCaptureFixtu
 
 def test_third_party_loggers_are_at_warning() -> None:
     plog.configure_third_party_loggers()
-    for name in ("strands", "botocore", "httpx"):
+    for name in ("botocore", "httpx"):
         assert logging.getLogger(name).level == logging.WARNING
+    # strands logs a model-chosen tool name at WARNING (7.2), so it is held at ERROR.
+    assert logging.getLogger("strands").level == logging.ERROR

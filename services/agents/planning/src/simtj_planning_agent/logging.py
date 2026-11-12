@@ -132,9 +132,14 @@ def log_event(event: str, **fields: LogValue) -> None:
 
 
 def configure_third_party_loggers() -> None:
-    """``strands``, ``botocore`` and ``httpx`` log at WARNING or above only (PA-14)."""
-    for name in ("strands", "botocore", "httpx"):
+    """``botocore`` and ``httpx`` log at WARNING or above, ``strands`` at ERROR (PA-14).
+
+    ``strands`` 1.64.0 logs a model-chosen tool name at WARNING ("tool not found in
+    registry"), which is model output (7.2); its ERROR lines carry only exception types.
+    """
+    for name in ("botocore", "httpx"):
         _logging.getLogger(name).setLevel(_logging.WARNING)
+    _logging.getLogger("strands").setLevel(_logging.ERROR)
 
 
 def configure_stdout_logger() -> None:

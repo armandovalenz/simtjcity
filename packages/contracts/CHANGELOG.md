@@ -228,3 +228,5 @@ MINOR or MAJOR change to a published version.
   re-exports every `MAX_*`/`MIN_*` bound, `PLANNING_*`, `ID_PATTERNS`, `PERMISSION_MATRIX`,
   `PERMISSIONS`, `ROLES`, `D02_METRICS` and `CURRENT_SCHEMA_VERSION`. New shared fixture
   `fixtures/idempotency/request-hash.json`. `AI_OUTPUT_INVALID` and `INVOKE_FAILED` not added (DC-39).
+- **DC-40, no `schemaVersion` moves.** New shared fixture `fixtures/wording/winner-wording.json`
+  (Winner_Wording_List, integrated-e2e R-EV-2).

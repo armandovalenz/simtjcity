@@ -1178,10 +1178,10 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   {
     component: 'planning-worker',
     actions: [S3A.put],
-    resources: [s3('ai')],
+    resources: [s3('planningResult')],
     requestingSpec: 'ai-planning-agent',
     requestId: 'IR-015',
-    reason: 'Write the planning proposal artifact.',
+    reason: 'Write the planning proposal artifact (aiResultKey only, never an evaluation report).',
   },
   {
     // A-48 (3.16): Self_Cleanup delete of its own result only.
@@ -1269,10 +1269,11 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   {
     component: 'evaluation-worker',
     actions: [S3A.put],
-    resources: [s3('ai')],
+    resources: [s3('planningResult'), s3('evaluationReport')],
     requestingSpec: 'ai-evaluation-agent',
     requestId: 'IR-016',
-    reason: 'Write the evaluation report artifact.',
+    reason:
+      'Write its request result (aiResultKey) and the evaluation report (evaluationReportKey) only.',
   },
   {
     // A-48 (3.16): Self_Cleanup delete of its own report only.

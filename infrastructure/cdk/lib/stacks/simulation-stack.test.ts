@@ -390,8 +390,15 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
       );
       expect(sumoEnv['SIMTJ_ENV']).toBe(lowerWord(env));
       expect(envOf(container(`simtj-${lowerWord(env)}-network-prep`))).toEqual(
-        ['ARTIFACT_BUCKET', 'PROJECTS_TABLE'].sort(),
+        ['ARTIFACT_BUCKET', 'LIMITS_PARAMETER_PREFIX', 'PROJECTS_TABLE'].sort(),
       );
+      const prepPrefix = (
+        container(`simtj-${lowerWord(env)}-network-prep`)['Environment'] as Array<{
+          Name: string;
+          Value: unknown;
+        }>
+      ).find((e) => e.Name === 'LIMITS_PARAMETER_PREFIX');
+      expect(prepPrefix?.Value).toBe(`/simtj/${lowerWord(env)}/limits`);
       const demand = container(`simtj-${lowerWord(env)}-demand-build`);
       expect(envOf(demand)).toEqual(
         ['ARTIFACT_BUCKET', 'LIMITS_PARAMETER_PREFIX', 'PROJECTS_TABLE'].sort(),

@@ -1,4 +1,4 @@
-import { KEY_TEMPLATES, type S3KeyKind } from '@simtj/contracts';
+import { EVALUATION_REPORT_KEY_TEMPLATE, KEY_TEMPLATES, type S3KeyKind } from '@simtj/contracts';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -168,7 +168,9 @@ describe('S3_PATTERNS Self_Cleanup patterns (3.16)', () => {
     expect(S3_PATTERNS.planningResult).toBe('projects/*/ai/*/result.json');
   });
 
-  it('evaluationReport equals toIamPattern of its single template (G-01)', () => {
+  it('evaluationReport equals toIamPattern of its single template', () => {
+    // The flat template tracks the contracts' exported segment template (IR-020).
+    expect(EVALUATION_REPORT_TEMPLATE).toBe(renderTemplate(EVALUATION_REPORT_KEY_TEMPLATE));
     expect(S3_PATTERNS.evaluationReport).toBe(toIamPattern(EVALUATION_REPORT_TEMPLATE));
     expect(S3_PATTERNS.evaluationReport).toBe('projects/*/ai/evaluations/*/report.json');
   });

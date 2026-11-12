@@ -1,9 +1,8 @@
 // Unsaved-changes guard (Requirements 11.6, 11.7, 15.8, 20.17; G-08).
 // `useBlocker` needs a data router. Under one (the tests mount `createMemoryRouter`), a route change
 // with unsaved work asks "Leave without saving? Your changes will be lost." with "Stay" focused.
-// The shell mounts `BrowserRouter` today; until web-shell-agent moves it to `createBrowserRouter`
-// (G-08, in progress in parallel) this component renders nothing in production and only the
-// `beforeunload` listener protects the user. `contract-prerequisites.test.ts` flips when it lands.
+// The shell mounts `createBrowserRouter` (G-08 closed). Without a data router (a plain
+// `MemoryRouter` in a unit test) this component renders nothing and only `beforeunload` protects.
 // Unsaved work is the Working_Patch_Set (not in Read_Only_Mode) and the Zone_Draft (for a role that
 // may save zones). In Area_Mode there is no patch set, so only the Zone_Draft counts.
 import { useContext, useEffect, useRef, type ReactElement } from 'react';

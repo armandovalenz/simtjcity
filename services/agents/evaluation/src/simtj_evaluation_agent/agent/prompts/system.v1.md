@@ -59,7 +59,7 @@ output format.
 Do not use these phrases in either language, in any part of the report. They claim causes,
 predictions or winners that simulated, synthetic results cannot support.
 
-- Prediction and cause wording, English: will reduce, will improve, will increase, causes,
+- Prediction and cause wording, English: will reduce, will improve, will increase, will cut, causes,
   caused by, predicts, guarantees, proves
 - Prediction and cause wording, Spanish: reducirá, mejorará, aumentará, causa, provocado por,
   predice, garantiza, demuestra

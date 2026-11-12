@@ -257,7 +257,10 @@ describe('Feature: 2d-editor', () => {
           expect(taken.has(second)).toBe(false);
           expect(second).not.toBe(first);
           // Route IDs from the engine follow the same rule and never collide with base routes (4.1).
-          const routes = new Set(['osm-route-1', ...takenList.map((t) => t.replace('zone-', 'route-'))]);
+          const routes = new Set([
+            'osm-route-1',
+            ...takenList.map((t) => t.replace('zone-', 'route-')),
+          ]);
           let freshRoute: string | null = null;
           try {
             freshRoute = newRouteId(routes, random);

@@ -15,7 +15,7 @@
   "locale": "en-US",
   "modelId": "recorded:scripted",
   "projectId": "prj-fixture-zona-rio",
-  "promptVersion": "planning-system@1+2141d229400c",
+  "promptVersion": "planning-system@1+d57d58af53ba",
   "rejections": [],
   "requestId": "req-00000000000000000000000001",
   "resultChecksum": "sha256:9acd7bce0889aa14be664e276775af8efe9646b0c9aa74c46a07460ae3e67e2c",

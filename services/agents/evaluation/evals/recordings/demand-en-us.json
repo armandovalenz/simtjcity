@@ -1,8 +1,8 @@
 {
   "caseId": "demand-en-us",
   "modelId": "scripted",
-  "promptVersion": "evaluation-system@1+57eb98d77882",
-  "recordedAt": "2026-11-12T05:17:31.000Z",
+  "promptVersion": "evaluation-system@1+4275ce7300a0",
+  "recordedAt": "2026-11-12T06:49:22.000Z",
   "toolSetVersion": "6ae891405cf4cf22",
   "turns": [
     {
@@ -96,7 +96,7 @@
           }
         }
       ],
-      "requestHash": "a7437ba8c8ef7b6a46aabc6882b16d29ef1954d76da18e7dd8b55c4aa846412b",
+      "requestHash": "a26f5a159841d7d43235e7565c7ddf706cac3478179e2924e014537e2d1144ee",
       "usage": {
         "inputTokens": 100,
         "outputTokens": 20,
@@ -143,7 +143,7 @@
           }
         }
       ],
-      "requestHash": "31f992876317be5ca6fd692c37cbbaa7b01f2f25f14263c707ae67a34cbf6767",
+      "requestHash": "6b6b08fd7a06dc0d168c6f598e190cb9a9c2bdefa237206b970881b349878157",
       "usage": {
         "inputTokens": 100,
         "outputTokens": 50,

@@ -34,6 +34,7 @@ GLOSSARY_PREDICTIONS = {
         "will reduce",
         "will improve",
         "will increase",
+        "will cut",
         "causes",
         "caused by",
         "predicts",

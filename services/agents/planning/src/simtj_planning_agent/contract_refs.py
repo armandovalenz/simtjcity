@@ -1,11 +1,9 @@
-"""The single place this package reaches below the public ``simtj_contracts`` namespace.
-
-Some Contract_Constants are generated but not yet re-exported from ``simtj_contracts``
-(request to ``contracts-agent``). They are collected here so the day they are exported only
-this module changes. Nothing here redeclares a value: every name is the contract's own.
+"""Contract_Constants this package uses, imported from the public ``simtj_contracts`` exports.
+Collected here so there is one place to change. Nothing here redeclares a value: every name is
+the contract's own.
 """
 
-from simtj_contracts._generated.constants import (
+from simtj_contracts import (
     D02_METRICS,
     ID_PATTERNS,
     MAX_ASSUMPTIONS,

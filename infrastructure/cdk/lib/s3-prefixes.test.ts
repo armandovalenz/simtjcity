@@ -83,7 +83,7 @@ const AREA_KINDS: Record<
   demandBuild: ['demandBuildInputs'],
   runInputs: ['runInput'],
   runOutputs: ['runMetrics', 'runResultManifest', 'runTrajectory'],
-  ai: ['aiResult'],
+  ai: ['aiResult', 'evaluationReport'],
   comparison: ['comparisonResult'],
 };
 
@@ -118,7 +118,12 @@ describe('S3_PATTERNS area prefixes (derived from @simtj/contracts KEY_TEMPLATES
   ][]) {
     if (name === 'runOutputs') continue;
     it(`${name} equals the common prefix of its Key_Builder templates`, () => {
-      expect(S3_PATTERNS[name]).toBe(areaPattern(kinds.map((kind) => IAM[kind])));
+      const patterns = kinds.map((kind) => IAM[kind]);
+      // `ai` holds two templates (result.json, evaluations/*/report.json) whose
+      // common prefix is the literal `projects/*/ai/`; the area pattern is that
+      // prefix plus one wildcard.
+      const expected = name === 'ai' ? `${commonPrefix(patterns)}*` : areaPattern(patterns);
+      expect(S3_PATTERNS[name]).toBe(expected);
     });
   }
 

@@ -436,3 +436,15 @@ export function boxSourceData(
   }
   return collection(features);
 }
+
+/** One Point per vertex of the selected zone's draft, id `v<index>` (the drag handles, 20.5). */
+export function zoneVertexSourceData(vertices: readonly Position[]): OverlayCollection {
+  return collection(
+    vertices.map((position, i) => ({
+      type: 'Feature',
+      id: `v${String(i)}`,
+      geometry: { type: 'Point', coordinates: [position[0], position[1]] },
+      properties: { fid: `v${String(i)}`, index: i },
+    })),
+  );
+}

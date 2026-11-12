@@ -48,6 +48,7 @@ export const AUX_SRC = Object.freeze({
   gateways: 'ed-gateways',
   desire: 'ed-desire',
   box: 'ed-box',
+  zoneVertices: 'ed-zone-vertices',
 } as const);
 
 export const AUX_LAYER = Object.freeze({
@@ -68,4 +69,5 @@ export const AUX_LAYER = Object.freeze({
   fixtureLabel: 'ed-fixture-label',
   boxValid: 'ed-box-valid',
   boxInvalid: 'ed-box-invalid',
+  zoneVertices: 'ed-zone-vertices',
 } as const);

@@ -12,6 +12,7 @@ import { useEditorT } from './i18n/editor-messages';
 import { BoxLayer } from './map/BoxLayer';
 import { DesireLineLayer } from './map/DesireLineLayer';
 import { ZoneLayer } from './map/ZoneLayer';
+import { ZoneVertexLayer } from './map/ZoneVertexLayer';
 import { BoxHandle } from './study-area/BoxHandle';
 import { StudyAreaSelector } from './study-area/StudyAreaSelector';
 import { statusKey } from './study-area/area-status';
@@ -132,6 +133,7 @@ export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): Re
           <MapProvider initialView={INITIAL_VIEW}>
             <NetworkOverlay />
             <ZoneLayer />
+            <ZoneVertexLayer />
             <DesireLineLayer />
             {props.mapChildren}
           </MapProvider>

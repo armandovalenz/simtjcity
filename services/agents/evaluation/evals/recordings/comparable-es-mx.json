@@ -1,8 +1,8 @@
 {
   "caseId": "comparable-es-mx",
   "modelId": "scripted",
-  "promptVersion": "evaluation-system@1+57eb98d77882",
-  "recordedAt": "2026-11-12T05:17:31.000Z",
+  "promptVersion": "evaluation-system@1+4275ce7300a0",
+  "recordedAt": "2026-11-12T06:49:22.000Z",
   "toolSetVersion": "6ae891405cf4cf22",
   "turns": [
     {
@@ -96,7 +96,7 @@
           }
         }
       ],
-      "requestHash": "cb85da5c2507cfffdf743c9f58dae9aa59ba71efba6dd5d462e6c10d68401644",
+      "requestHash": "03931951c27fff1403f7f05bf7b3ffa05e51b28e1ae49de100eb373d59fd6c15",
       "usage": {
         "inputTokens": 100,
         "outputTokens": 20,
@@ -143,7 +143,7 @@
           }
         }
       ],
-      "requestHash": "3b150edb897ccf39f8d662b40c852c52722817cfa283541fdd3a21bb6ace7876",
+      "requestHash": "dbe63cbdb60c54fc7a8025bddf7a2f5af119559ea6ccf95cea3974228645e2cc",
       "usage": {
         "inputTokens": 100,
         "outputTokens": 50,

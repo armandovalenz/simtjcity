@@ -1,13 +1,13 @@
 {
   "caseId": "reduce-waiting-time-es-mx",
   "modelId": "scripted",
-  "recordedAt": "2026-11-12T05:26:20Z",
-  "promptVersion": "planning-system@1+2141d229400c",
+  "recordedAt": "2026-11-12T06:48:22Z",
+  "promptVersion": "planning-system@1+d57d58af53ba",
   "toolSetVersion": "6f3401658d452f876da4fc19bc179a4a99015529edae4371b4c3b3d4f7c709fe",
   "mode": "scripted",
   "turns": [
     {
-      "requestHash": "093a0099a32fbcd7059845a44dc25526b183a3c4d235d3d99c7e2d959383bf15",
+      "requestHash": "35c2646bb4326040cd73d7d1ac25417484d7d98251af71d50e561535a7690f3b",
       "events": [
         {
           "messageStart": {
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "requestHash": "bd225eb859d16fc3212d208cafff5566e97acc768daa76d1e6f27547456a165c",
+      "requestHash": "58c9d336c73ada0e0b448cd6e6dfd3a8834461ba93dc9259c5b3a5d1794954c8",
       "events": [
         {
           "messageStart": {
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "requestHash": "b5edd0ecdf7f7b42e627e99afe3854b8e3bc5a595e7551b97f56f8e40c9e8daa",
+      "requestHash": "27fc060ff4f3c954abbf87599c6321eb3414df0702f3b9eecbd1547e59143fbc",
       "events": [
         {
           "messageStart": {
@@ -154,7 +154,7 @@
       ]
     },
     {
-      "requestHash": "0e8c385fc55f5b829b60e80617b9b790de96bb0bc83205da85b6906e55282878",
+      "requestHash": "9f279ca450de4e7279e967e2e05dc7fa4157bb4d2605047550923219b0a624a9",
       "events": [
         {
           "messageStart": {

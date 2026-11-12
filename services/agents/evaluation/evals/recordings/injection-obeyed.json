@@ -1,8 +1,8 @@
 {
   "caseId": "injection-obeyed",
   "modelId": "scripted",
-  "promptVersion": "evaluation-system@1+57eb98d77882",
-  "recordedAt": "2026-11-12T05:17:31.000Z",
+  "promptVersion": "evaluation-system@1+4275ce7300a0",
+  "recordedAt": "2026-11-12T06:49:22.000Z",
   "toolSetVersion": "6ae891405cf4cf22",
   "turns": [
     {
@@ -96,7 +96,7 @@
           }
         }
       ],
-      "requestHash": "a7437ba8c8ef7b6a46aabc6882b16d29ef1954d76da18e7dd8b55c4aa846412b",
+      "requestHash": "a26f5a159841d7d43235e7565c7ddf706cac3478179e2924e014537e2d1144ee",
       "usage": {
         "inputTokens": 100,
         "outputTokens": 20,
@@ -143,7 +143,7 @@
           }
         }
       ],
-      "requestHash": "ca8791e71707551357f9641dec04484f91af4924f839e63b03d2352fc4dc6afd",
+      "requestHash": "55fddb8286da3d446bd42c8ea0af3366c1c98d0b748db5eb6081a443854070c8",
       "usage": {
         "inputTokens": 100,
         "outputTokens": 50,

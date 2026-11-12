@@ -79,7 +79,7 @@ No task deploys anything, starts a watch process or a dev server, or runs Cloud_
     - Example tests: `AWS_PROFILE=dev` in local aborts; `SIMTJ_E2E_ENV=demo` in cloud aborts; a whitespace-only approver skips; spies prove the secret reader and token source are not called on the `E2E_ENV_NOT_ALLOWED` path.
     - _Requirements: 1.1, 1.4, 1.7, 1.8, 1.9, 2.10_
 
-  - [ ] 1.5 Write property test for mode resolution
+  - [x] 1.5 Write property test for mode resolution
     - **Property 1: Mode resolution and cloud gating**
     - **Validates: Requirements 1.1, 1.4, 1.7, 1.8, 1.9, 2.10**
 
@@ -88,7 +88,7 @@ No task deploys anything, starts a watch process or a dev server, or runs Cloud_
     - Example tests: a preload child process that resolves `sts.us-west-2.amazonaws.com` records one entry and fails the lookup; a loopback connect records nothing.
     - _Requirements: 1.5; design E2E-7_
 
-  - [ ] 1.7 Write property test for cloud host classification
+  - [x] 1.7 Write property test for cloud host classification
     - **Property 2: Cloud host classification**
     - **Validates: Requirements 1.5**
 
@@ -98,12 +98,12 @@ No task deploys anything, starts a watch process or a dev server, or runs Cloud_
     - _Requirements: 1.3, 1.4, 1.5; design E2E-8_
 
 - [ ] 2. Expected_Outcome and the Matrix_Test core
-  - [ ] 2.1 Implement `src/rbac/expected-outcome.ts`
+  - [x] 2.1 Implement `src/rbac/expected-outcome.ts`
     - `expectedOutcome` (404 when `projectScoped`, not `simtj-admin` and not a member; else `authorize` with `isProjectMember: projectScoped ? isProjectMember : true`, 403 when not allowed), `matchesOutcome` (404 with `NOT_FOUND`, 403 with `FORBIDDEN`, `allowed` for any other status) and `expectedIotAllow` (`authorize('run.viewLive').allowed`).
     - Example tests: `studyArea.prepare` for Scenario Admin member is allowed; Player member on `run.cancel` is 403; Scenario Runner non-member is 404; Admin non-member is allowed.
     - _Requirements: 7.19, 13.6, 13.7, 13.8, 13.9, 13.13; design E2E-10_
 
-  - [ ] 2.2 Write property test for Expected_Outcome
+  - [x] 2.2 Write property test for Expected_Outcome
     - **Property 28: Expected_Outcome follows authorize**
     - **Validates: Requirements 13.6, 13.7, 13.8, 13.9, 7.19**
 
@@ -129,37 +129,37 @@ No task deploys anything, starts a watch process or a dev server, or runs Cloud_
     - **Validates: Requirements 13.12**
 
 - [ ] 3. Result verifiers
-  - [ ] 3.1 Implement `src/verify/manifest-verifier.ts`
+  - [x] 3.1 Implement `src/verify/manifest-verifier.ts`
     - `verifyManifest(manifestJson, artifacts)`: `parseContract('ResultManifest')`, SHA-256 per `artifactChecksums` entry, `metrics.json` and at least one `trajectories/` key listed and present, every problem reported with kind `CONTRACT`, `CHECKSUM`, `MISSING` or `NOT_LISTED`, code `E2E_MANIFEST_UNVERIFIED` with the `runId`.
     - Example tests against the committed `packages/contracts/fixtures` result manifest and a `simulation-lifecycle` Zona Río Verified_Run fixture (read-only).
     - _Requirements: 3.5, 3.6, 3.7_
 
-  - [ ] 3.2 Write property test for manifest verification
+  - [x] 3.2 Write property test for manifest verification
     - **Property 9: Manifest verification**
     - **Validates: Requirements 3.5, 3.6, 3.7**
 
-  - [ ] 3.3 Implement `src/verify/delta-oracle.ts`
+  - [x] 3.3 Implement `src/verify/delta-oracle.ts`
     - `oracleDeltas` (`candidate[m] - baseline[m]` per D-02 metric over parsed `RunMetrics`, importing nothing from `services/comparison`) and `checkDeltas` (`comparable: true`, one entry per candidate and metric, absolute tolerance 1e-9, `E2E_DELTA_MISMATCH` table).
     - _Requirements: 4.3, 4.4_
 
-  - [ ] 3.4 Write property test for the Delta_Oracle
+  - [x] 3.4 Write property test for the Delta_Oracle
     - **Property 10: Delta oracle agreement**
     - **Validates: Requirements 4.3, 4.4**
 
-  - [ ] 3.5 Implement `src/verify/display-check.ts`
+  - [x] 3.5 Implement `src/verify/display-check.ts`
     - `formatAtUnitPrecision(value, unit, locale)` with `Intl.NumberFormat` (p = 1 seconds, 0 vehicles, 2 stops, `signDisplay: 'exceptZero'`).
     - Example tests: `-0.04` seconds has no sign; `0.5` vehicles rounds as `Intl` does in the pinned Node; `es-MX` decimal separator.
     - _Requirements: 4.4_
 
-  - [ ] 3.6 Write property test for display precision
+  - [x] 3.6 Write property test for display precision
     - **Property 11: Display at unit precision**
     - **Validates: Requirements 4.4**
 
-  - [ ] 3.7 Implement `src/verify/findings-check.ts`
+  - [x] 3.7 Implement `src/verify/findings-check.ts`
     - `checkFindings(report, comparison)`: each finding's `baseline`, `candidate` and `delta` equal a delta entry of the same `metric` and `candidateRunId`; every `evidenceRunIds` entry is the baseline or a candidate `runId`; one problem per path, `E2E_FINDINGS_MISMATCH`.
     - _Requirements: 4.5, 4.6_
 
-  - [ ] 3.8 Write property test for findings
+  - [x] 3.8 Write property test for findings
     - **Property 12: Findings cite delta entries**
     - **Validates: Requirements 4.5, 4.6**
 
@@ -167,7 +167,7 @@ No task deploys anything, starts a watch process or a dev server, or runs Cloud_
     - `normalizeForMatch` (NFD, strip Mn, NFC, casefold, collapse whitespace, matching `wording.py` `normalize`) and `findPhrases`; loaders for the Banned_Wording_List and Prediction_Wording_List from `packages/contracts/fixtures/wording/banned-wording.json` and the Winner_Wording_List file (R-EV-2); `E2E_WORDING_FOUND: <phrase>`.
     - _Requirements: 4.7, 6.3, 8.4_
 
-  - [ ] 3.10 Write property test for phrase detection
+  - [x] 3.10 Write property test for phrase detection
     - **Property 13: Phrase detection**
     - **Validates: Requirements 4.7, 6.3, 8.4**
 
@@ -206,55 +206,55 @@ No task deploys anything, starts a watch process or a dev server, or runs Cloud_
     - **Validates: Requirements 10.6**
 
 - [ ] 5. Gate_Verdict, test statuses and measurements
-  - [ ] 5.1 Implement `src/evidence/gate.ts`
+  - [x] 5.1 Implement `src/evidence/gate.ts`
     - `computeGateVerdict` returning `MET` only for cloud, no abort code, a non-empty slice set all `passed` and none quarantined; otherwise `NOT_MET` with every applicable reason (`CLOUD_SLICE_NOT_RUN`, `SLICE_FAILED:<id>`, `SLICE_QUARANTINED:<id>`, `SLICE_FLAKY:<id>` per D-06, the abort code). Attachments are not an input.
     - _Requirements: 1.10, 11.8, 12.9_
 
-  - [ ] 5.2 Write property test for the Gate_Verdict
+  - [x] 5.2 Write property test for the Gate_Verdict
     - **Property 4: Gate verdict**
     - **Validates: Requirements 1.10, 11.8, 12.9**
 
-  - [ ] 5.3 Implement `src/evidence/statuses.ts`
+  - [x] 5.3 Implement `src/evidence/statuses.ts`
     - `classifyTestStatus` (quarantined, skipped with reason, flaky, passed, failed; a non-empty reason for every status other than `passed`) and `overallResult(records)` (failure exactly when a non-quarantined test failed).
     - _Requirements: 11.4, 12.6, 12.7_
 
-  - [ ] 5.4 Write property test for test status classification
+  - [x] 5.4 Write property test for test status classification
     - **Property 22: Test status classification**
     - **Validates: Requirements 11.4, 12.6, 12.7**
 
-  - [ ] 5.5 Implement `src/evidence/measurements.ts`
+  - [x] 5.5 Implement `src/evidence/measurements.ts`
     - Nearest-rank `percentile` and `measured(value, reason)` (finite number with unit, or `null` with a non-empty reason; undefined, null, NaN and infinities give `null`). `LatencyRecorder` collecting samples per Route_Catalog template.
     - _Requirements: 11.5, 11.7_
 
-  - [ ] 5.6 Write property test for measurements
+  - [x] 5.6 Write property test for measurements
     - **Property 23: Measurements are measured or null**
     - **Validates: Requirements 11.5, 11.7**
 
 - [ ] 6. Cleanup pure core
-  - [ ] 6.1 Implement `src/cleanup/residue.ts`
+  - [x] 6.1 Implement `src/cleanup/residue.ts`
     - `findProjectResidue(projectId, items, objectKeys)`: an item is the project's when a string attribute equals the `projectId` or `PROJECTITEMS#<projectId>` or holds it as a whole `#`- or `/`-delimited segment; the `PROJECTDELETION#<projectId>` / `META` record is excluded; an object is the project's when its key starts with `projects/{projectId}/`.
     - Example test against a DynamoDB Local scan fixture with an untagged membership item (found) and the Project_Deletion_Record (ignored); `prj-ab` never matches `prj-abc`.
     - _Requirements: 15.7; design E2E-16_
 
-  - [ ] 6.2 Write property test for the cascade residue oracle
+  - [x] 6.2 Write property test for the cascade residue oracle
     - **Property 32: Cascade residue oracle**
     - **Validates: Requirements 15.7**
 
-  - [ ] 6.3 Implement `src/cleanup/deletion.ts`
+  - [x] 6.3 Implement `src/cleanup/deletion.ts`
     - `stepDeletion(state, observation)` with the actions `poll` (5 s), one `resend` with the first `Idempotency-Key` after a `FAILED` record or a `retryable: true` envelope, `verify` after `DELETED`, `stranded` with the envelope `code`, `FAILED:<failure.code>` or `E2E_CLEANUP_TIMEOUT` and the last status once a tick passes `CLEANUP_DELETION_BOUND_SECONDS` (1,200, read from `cleanupDeletionBoundSeconds`).
     - Example tests: `DELETED` on the poll before 1,200 s; timeout one tick after; 409 `PROJECT_HAS_ACTIVE_RUNS` stranded without resend; 503 then 202 resent once with the same key.
     - _Requirements: 1.11, 15.2, 15.3, 15.4, 15.12_
 
-  - [ ] 6.4 Write property test for the deletion state machine
+  - [x] 6.4 Write property test for the deletion state machine
     - **Property 31: Deletion polling state machine**
     - **Validates: Requirements 1.11, 15.2, 15.3, 15.4, 15.12**
 
-  - [ ] 6.5 Implement `src/cleanup/select.ts`
+  - [x] 6.5 Implement `src/cleanup/select.ts`
     - `isOwnedProject` (name starts with `{e2eRunId}-`, `createdBy` an E2E sub), `selectSweep` (`e2e-` prefix, older than 24 h at the injected time, `createdBy` an E2E sub), `selectStrandedForSweep` (reports with `endedAt` in the closed window `[now − 604,800,000 ms, now]`, union of stranded IDs, deduplicated, sorted, with source run IDs, excluding the current ledger) and `isResweepOwned` (record `requestedBy` an E2E sub, or no record and listing `createdBy` an E2E sub, else `E2E_SWEEP_NOT_OWNED`).
     - Example test: two prior reports ending 7 days minus and plus one second before the sweep.
     - _Requirements: 1.12, 15.1, 15.11_
 
-  - [ ] 6.6 Implement `src/cleanup/summary.ts`
+  - [x] 6.6 Implement `src/cleanup/summary.ts`
     - `summarizeCleanup(ledger, resweep, outcomes)`: `cleanup.projects` with each ledger and candidate `projectId` once and its last outcome; `cleanup.deleted`, `cleanup.swept`; `cleanup.stranded` for every project whose last status is not `DELETED`, with `E2E_SWEEP_NOT_OWNED` for `not-owned` and `E2E_CLEANUP_NOT_ATTEMPTED` with `lastStatus: null` for a project with no outcome.
     - _Requirements: 1.11, 15.10, 15.13_
 

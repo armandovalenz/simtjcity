@@ -1,0 +1,25 @@
+# Local_Stack emulators. Images are pinned by digest and substituted from config/local.json
+# (MINIO_IMAGE, DYNAMODB_IMAGE, MINIO_PORT, DYNAMODB_PORT). Loopback only. No AWS.
+services:
+  minio:
+    image: ${MINIO_IMAGE:?}
+    environment:
+      MINIO_ROOT_USER: simtj-e2e-local
+      MINIO_ROOT_PASSWORD: simtj-e2e-local-secret
+    ports:
+      - "127.0.0.1:${MINIO_PORT:?}:9000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:9000/minio/health/live || exit 1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  dynamodb:
+    image: ${DYNAMODB_IMAGE:?}
+    command: ["-jar", "DynamoDBLocal.jar", "-inMemory", "-sharedDb"]
+    ports:
+      - "127.0.0.1:${DYNAMODB_PORT:?}:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:8000/shell/ || exit 1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

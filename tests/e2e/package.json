@@ -6,8 +6,13 @@
   "scripts": {
     "test": "playwright test --config playwright.config.ts --pass-with-no-tests",
     "test:unit": "vitest run --passWithNoTests",
+    "test:substitutes": "vitest run --config vitest.substitutes.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint:e2e": "eslint . --max-warnings 0"
+    "lint:e2e": "eslint . --max-warnings 0 && pnpm run lint:rules",
+    "trace": "node --import ./scripts/register-ts.mjs scripts/trace-matrix.ts",
+    "trace:check": "node --import ./scripts/register-ts.mjs scripts/trace-matrix.ts --check",
+    "lint:rules": "node --import ./scripts/register-ts.mjs scripts/lint-e2e.ts",
+    "lint": "pnpm run lint:e2e"
   },
   "dependencies": {
     "@simtj/contracts": "workspace:*",

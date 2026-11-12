@@ -3,5 +3,6 @@
   "compilerOptions": {
     "noEmit": true
   },
-  "include": ["src", "playwright.config.ts", "vitest.config.ts"]
+  "include": ["src", "scripts", "*.ts", "auth", "slice", "negative", "rbac", "truthfulness", "a11y", "editor", "fallback", "cleanup"],
+  "exclude": ["node_modules", ".output"]
 }

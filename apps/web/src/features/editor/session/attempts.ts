@@ -3,6 +3,7 @@ export type AttemptKind =
   | 'save'
   | 'saveBranch'
   | 'approve'
+  | 'planning'
   | 'zoneSet'
   | 'studyArea'
   | 'demandBuild'

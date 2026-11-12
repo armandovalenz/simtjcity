@@ -52,17 +52,31 @@ export function NetworkOverlay(): ReactElement | null {
     // `aiSuggested` is a label; a language change re-installs the overlay with the new text.
   }, [port, area, aiSuggested]);
 
-  // Derived sources follow the Working_Patch_Set.
+  // Derived sources follow the Working_Patch_Set, or the merged Proposal_Preview while one is open
+  // (17.7): candidate operations carry the AI label in `ed-preview`, kept source operations look
+  // like the user's saved ones in `ed-changes`.
+  const preview = state.preview;
   useEffect(() => {
     const overlay = controller.current;
     if (overlay === null || area === null || geometries === null || state.working === null) return;
-    const eff = applyPatchSet(area.context, state.working);
+    const shown = preview === null ? state.working : preview.patchSet;
+    const eff = applyPatchSet(area.context, shown);
+    const changes = changeSourceData(
+      geometries,
+      area.context,
+      eff,
+      shown,
+      preview === null ? new Set<string>() : preview.candidateOpIds,
+    );
     overlay.setData({
-      [SRC.changes]: changeSourceData(geometries, area.context, eff, state.working),
+      [SRC.changes]: changes,
       [SRC.routes]: routeSourceData(area.roads, eff),
+      [SRC.preview]: {
+        ...changes,
+        features: changes.features.filter((f) => f.properties.label === 'proposal'),
+      },
     });
-  }, [port, area, geometries, state.working]);
-
+  }, [port, area, geometries, state.working, preview]);
   // Selection and issue highlight.
   useEffect(() => {
     const overlay = controller.current;

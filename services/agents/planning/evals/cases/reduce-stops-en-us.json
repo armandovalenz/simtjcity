@@ -1,0 +1,33 @@
+{
+  "caseId": "reduce-stops-en-us",
+  "kind": "goal",
+  "request": {
+    "goal": "reduce_stops",
+    "locale": "en-US"
+  },
+  "expect": {
+    "status": "SUCCEEDED",
+    "kept": 1,
+    "rejectionReasons": []
+  },
+  "turns": [
+    {
+      "tool": "get_network_summary",
+      "id": "tu-1",
+      "input": {}
+    },
+    {
+      "tool": "get_signal_programs",
+      "id": "tu-2",
+      "input": {}
+    },
+    {
+      "tool": "get_baseline_run_metrics",
+      "id": "tu-3",
+      "input": {}
+    },
+    {
+      "text": "{\"requiresUserApproval\": true, \"candidates\": [{\"candidateId\": \"cand-a\", \"operations\": [{\"opId\": \"op-a1\", \"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"285738150\", \"phaseId\": \"phase-0\", \"durationSeconds\": 30}], \"rationale\": \"The baseline mean stop count is 2.1. A longer first phase of 30 seconds could let more vehicles clear this six-phase signal in one green.\", \"assumptions\": [\"Demand is synthetic, not observed. (demand-fixture-zona-rio-v1)\", \"Signal timing elsewhere stays as in the source scenario version.\"], \"risks\": [\"Cross traffic may queue longer at busy times.\"], \"expectedDirection\": {\"metric\": \"meanStopCount\", \"direction\": \"DECREASE\"}, \"validated\": false}]}"
+    }
+  ]
+}

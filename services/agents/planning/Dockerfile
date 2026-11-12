@@ -1,0 +1,41 @@
+# syntax=docker/dockerfile:1.7
+# Planning_Agent runtime image for Amazon Bedrock AgentCore Runtime (task 13.1).
+# Linux ARM64 only. Build from the repository root (no push, no deploy):
+#   docker buildx build --platform linux/arm64 -f services/agents/planning/Dockerfile .
+# The build context is narrowed by Dockerfile.dockerignore next to this file.
+# No secret, credential or model ID is baked in: BEDROCK_MODEL_ID, AWS_REGION and
+# SIMTJ_ENV_NAME are set by the runtime configuration (infra IR-015), never here.
+
+FROM --platform=linux/arm64 ghcr.io/astral-sh/uv:0.10.11 AS uv
+
+FROM --platform=linux/arm64 python:3.12-slim AS build
+COPY --from=uv /uv /usr/local/bin/uv
+WORKDIR /src
+COPY pyproject.toml uv.lock ./
+COPY packages/contracts/python packages/contracts/python
+COPY services/agents/planning/pyproject.toml services/agents/planning/README.md services/agents/planning/
+COPY services/agents/planning/src services/agents/planning/src
+# uv resolves the whole workspace, so the other members' manifests must exist; only their
+# pyproject.toml files are copied (the Dockerfile.dockerignore allowlist), never their code.
+COPY services/agents/evaluation/pyproject.toml services/agents/evaluation/
+COPY packages/demand/pyproject.toml packages/demand/
+COPY containers/sumo-runner/pyproject.toml containers/sumo-runner/
+COPY packages/geospatial/prep/pyproject.toml packages/geospatial/prep/
+COPY services/realtime/python/pyproject.toml services/realtime/python/
+RUN UV_PROJECT_ENVIRONMENT=/opt/venv uv sync --frozen --no-dev --no-editable \
+      --package simtj-planning-agent \
+ && find /opt/venv -name 'test_*.py' -path '*simtj_planning_agent*' -delete \
+ && rm -rf /opt/venv/lib/python3.12/site-packages/simtj_planning_agent/testing \
+           /opt/venv/lib/python3.12/site-packages/simtj_planning_agent/evals
+
+FROM --platform=linux/arm64 python:3.12-slim
+RUN groupadd --system --gid 10001 planning \
+ && useradd --system --uid 10001 --gid planning --no-create-home planning
+COPY --from=build /opt/venv /opt/venv
+ENV PATH="/opt/venv/bin:${PATH}" \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+USER planning
+EXPOSE 8080
+# BedrockAgentCoreApp serves /invocations and /ping on port 8080.
+CMD ["python", "-m", "simtj_planning_agent.agent.app"]

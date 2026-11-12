@@ -1,0 +1,194 @@
+{
+  "caseId": "reduce-stops-es-mx",
+  "modelId": "scripted",
+  "recordedAt": "2026-11-12T05:26:20Z",
+  "promptVersion": "planning-system@1+2141d229400c",
+  "toolSetVersion": "6f3401658d452f876da4fc19bc179a4a99015529edae4371b4c3b3d4f7c709fe",
+  "mode": "scripted",
+  "turns": [
+    {
+      "requestHash": "48cf6937a94b80c7917263914682c8671d2df2d8a0ed7b2315f2e4079d2fac58",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "tu-1",
+                "name": "get_network_summary"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "c76eb2d3bcfefc1dc752e09793497469518966f853fbd22e2113e065f40617af",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "tu-2",
+                "name": "get_signal_programs"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "c68014a59a0ae01e33a04891c90d0f8f186413389f82092c15b99c78f5dae424",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "toolUseId": "tu-3",
+                "name": "get_baseline_run_metrics"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "requestHash": "caa5b9587e8274cf995c949153bff3b60e96d85523efd4c215cd01447201f499",
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "text": "{\"requiresUserApproval\": true, \"candidates\": [{\"candidateId\": \"cand-a\", \"operations\": [{\"opId\": \"op-a1\", \"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"285738150\", \"phaseId\": \"phase-0\", \"durationSeconds\": 30}], \"rationale\": \"El número medio de paradas base es 2.1. Una primera fase más larga, de 30 segundos, podría dejar pasar más vehículos en un solo verde en este semáforo de seis fases.\", \"assumptions\": [\"La demanda es sintética, no observada. (demand-fixture-zona-rio-v1)\", \"Los demás semáforos siguen como en la versión de escenario de origen.\"], \"risks\": [\"El tránsito transversal puede formar filas más largas en horas pico.\"], \"expectedDirection\": {\"metric\": \"meanStopCount\", \"direction\": \"DECREASE\"}, \"validated\": false}]}"
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "end_turn"
+          }
+        },
+        {
+          "metadata": {
+            "usage": {
+              "inputTokens": 1000,
+              "outputTokens": 200,
+              "totalTokens": 1200
+            },
+            "metrics": {
+              "latencyMs": 1
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

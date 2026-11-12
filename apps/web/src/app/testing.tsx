@@ -4,7 +4,7 @@
 import { ERROR_CODE_TABLE, type ErrorCode, type Role } from '@simtj/contracts';
 import { render, type RenderResult } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { Outlet, RouterProvider, createMemoryRouter, useLocation } from 'react-router';
 import { vi } from 'vitest';
 import { LiveRegion } from '../shared/a11y/LiveRegion';
 import { createApiClient, type ApiClient } from '../shared/api/api-client';
@@ -311,6 +311,27 @@ export function renderScreen(ui: ReactElement, o: ScreenOptions): Screen {
     document: { documentElement: { lang: '' } as HTMLElement },
   };
   const path = o.path ?? '/';
+  // A data router, like production, so screens that use `useBlocker` work under test.
+  const router = createMemoryRouter(
+    [
+      {
+        element: (
+          <>
+            <LocationProbe />
+            <Outlet />
+            <LiveRegion />
+          </>
+        ),
+        children: [
+          { path: o.routePath ?? '*', element: ui },
+          ...(o.routePath === undefined
+            ? []
+            : [{ path: '*', element: <p data-testid="elsewhere" /> }]),
+        ],
+      },
+    ],
+    { initialEntries: [{ pathname: path, state: o.state }] },
+  );
 
   const result = render(
     <I18nProvider environment={env} {...(o.catalogs === undefined ? {} : { catalogs: o.catalogs })}>
@@ -318,16 +339,7 @@ export function renderScreen(ui: ReactElement, o: ScreenOptions): Screen {
         <LoggerProvider logger={logger}>
           <ApiClientProvider client={api}>
             <AppServicesProvider services={services}>
-              <MemoryRouter initialEntries={[{ pathname: path, state: o.state }]}>
-                <LocationProbe />
-                <Routes>
-                  <Route path={o.routePath ?? '*'} element={ui} />
-                  {o.routePath === undefined ? null : (
-                    <Route path="*" element={<p data-testid="elsewhere" />} />
-                  )}
-                </Routes>
-                <LiveRegion />
-              </MemoryRouter>
+              <RouterProvider router={router} />
             </AppServicesProvider>
           </ApiClientProvider>
         </LoggerProvider>

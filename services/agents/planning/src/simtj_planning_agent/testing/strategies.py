@@ -50,12 +50,15 @@ def roads_documents(draw: st.DrawFn, max_edges: int = 900) -> dict[str, Any]:
         ids = [base]
         if rng.randint(0, 99) < twin_percent:
             ids.append("-" + base)
+        start, end = f"j{rng.randint(0, 399)}", f"j{rng.randint(0, 399)}"
         for edge_id in ids:
             edge_ids.append(edge_id)
+            # A "-X" twin runs the opposite way (ED-1): that is what makes it a twin.
+            from_id, to_id = (end, start) if edge_id.startswith("-") else (start, end)
             props: dict[str, Any] = {
                 "kind": "edge",
-                "fromJunctionId": f"j{rng.randint(0, 399)}",
-                "toJunctionId": f"j{rng.randint(0, 399)}",
+                "fromJunctionId": from_id,
+                "toJunctionId": to_id,
                 "laneCount": rng.randint(1, 4),
                 "speedMps": round(rng.uniform(3, 30), 2),
                 "allowsVehicles": rng.randint(0, 9) != 0,

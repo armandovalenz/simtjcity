@@ -142,6 +142,8 @@ def test_packaged_prediction_list_equals_repository_fixture() -> None:
         "packaged guard/banned-wording.json is an INTERIM copy of the requirements glossary"
     )
     assert wording.packaged_prediction_document() == simtj_contracts.load_json(fixture.read_bytes())
+    packaged = Path(wording.__file__).with_name("banned-wording.json")
+    assert packaged.read_bytes() == fixture.read_bytes(), "the packaged copy must be byte-identical"
 
 
 def test_parity_fixture_for_outcome_exists() -> None:

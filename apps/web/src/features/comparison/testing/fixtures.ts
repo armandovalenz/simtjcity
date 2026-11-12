@@ -49,3 +49,21 @@ export const g4Response = (
   parsed('ComparisonResult', readJson('services', 'comparison', 'fixtures', 'responses', name));
 
 export const versionFixture = (file: string): unknown => contractFixture('scenario-version', file);
+
+/** An `EvaluationRequestView` fixture from `packages/contracts/fixtures/evaluation/valid`. */
+export const evaluationViewFixture = (
+  file: string,
+  retarget?: { comparisonId: string; baselineRunId: string; candidateRunId: string },
+) => {
+  const raw = JSON.stringify(
+    readJson('packages', 'contracts', 'fixtures', 'evaluation', 'valid', file),
+  );
+  const text =
+    retarget === undefined
+      ? raw
+      : raw
+          .replaceAll('cmp-001', retarget.comparisonId)
+          .replaceAll('run-001', retarget.baselineRunId)
+          .replaceAll('run-002', retarget.candidateRunId);
+  return parsed('EvaluationRequestView', JSON.parse(text) as unknown);
+};

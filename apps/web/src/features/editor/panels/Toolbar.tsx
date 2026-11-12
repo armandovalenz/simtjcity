@@ -40,7 +40,8 @@ export function Toolbar(): ReactElement | null {
   const dispatch = useDispatch();
   const availability = useAvailability();
   const noteId = useId();
-  if (state.load.kind !== 'ready' || state.version === null) return null;
+  // No "Save as new version" and no editing control while a Proposal_Preview is open (17.10).
+  if (state.load.kind !== 'ready' || state.version === null || state.preview !== null) return null;
   const inFlight = state.save.kind === 'inFlight';
   const errors = (state.validation?.issues ?? []).filter((i) => i.severity === 'ERROR').length;
   const dirty = hasUnsavedChanges(state);

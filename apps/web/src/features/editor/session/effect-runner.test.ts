@@ -285,3 +285,34 @@ describe('Feature: 2d-editor Effect_Runner (Requirements 1.6, 6.5, 13.1 to 13.3,
     expect(JSON.parse(must(d.stored[1])[1])).toMatchObject({ zoom: 11 });
   });
 });
+describe('Feature: 2d-editor Effect_Runner planning poll (Requirement 17.3)', () => {
+  it('turns a pollSchedule into one planningPollTick and cancels a pending one on pollStop', () => {
+    const cancelled: number[] = [];
+    const pending: Array<() => void> = [];
+    const delays: number[] = [];
+    const d = deps({
+      schedule: (fn, ms) => {
+        pending.push(fn);
+        delays.push(ms);
+        const id = pending.length;
+        return () => {
+          cancelled.push(id);
+        };
+      },
+    });
+    const events: EditorEvent[] = [];
+    const runner = createEffectRunner(d);
+    runner.run([{ kind: 'pollSchedule', tag: 'planningPoll', delayMs: 1_400 }], (e) =>
+      events.push(e),
+    );
+    expect(delays).toEqual([1_400]);
+    must(pending[0])();
+    expect(events).toEqual([{ type: 'planningPollTick' }]);
+    runner.run([{ kind: 'pollSchedule', tag: 'planningPoll', delayMs: 2_000 }], (e) =>
+      events.push(e),
+    );
+    runner.run([{ kind: 'pollStop' }], (e) => events.push(e));
+    expect(cancelled).toEqual([2]);
+    runner.dispose();
+  });
+});

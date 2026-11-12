@@ -384,49 +384,50 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - MSW flows: save 201 loads the new version and announces; 409 shows the dialog and "Save as branch" sends a new key; 403 keeps the draft; a retryable 503 "Try again" re-sends the same `Idempotency-Key`; `DEMAND_SWITCH_REQUIRED` shows its message; Ctrl+Z inside a number input does not undo; route change asks to leave; `beforeunload` is registered and removed with the flag.
     - _Requirements: 5.6, 5.7, 5.8, 11.1, 11.2, 11.6, 11.7, 15.15, 24.13_
 
-- [ ] 13. Checkpoint: core editing
+- [x] 13. Checkpoint: core editing
   - Run `pnpm --filter @simtj/web test`, `pnpm --filter @simtj/web typecheck`, `pnpm --filter @simtj/web lint` and `pnpm --filter @simtj/scenario-engine test`. Ensure all pass, and ask the user if questions arise.
 
-- [ ] 14. Proposal_Review_Panel
-  - [ ] 14.1 Implement `proposals/proposal-preview.ts` and `proposals/merge-summary.ts`
+- [x] 14. Proposal_Review_Panel
+  - [x] 14.1 Implement `proposals/proposal-preview.ts` and `proposals/merge-summary.ts`
     - `buildProposalPreview(loaded, proposal, candidateId)` = `{ schemaVersion: CURRENT_SCHEMA_VERSION.PatchSet, baseNetworkRevisionId: loaded.baseNetworkRevisionId, operations: mergeCandidateOperations(loaded.operations, candidate.operations) }`, not normalized, with `mergeCandidateOperations` and `operationTargetKey` imported from `@simtj/contracts`; `networkMismatch` from the candidate's `baseNetworkRevisionId`.
     - `mergeSummary(source, candidate)` and `approveControlState({ allowed, validation, networkMismatch })` returning `absent`, `disabled` with `editor.proposal.networkMismatch`, `disabled` with `editor.proposal.invalid` and the `ERROR` count, or `enabled`.
     - _Requirements: 17.7, 17.9, 17.13, 17.14, 17.15, 17.24, 17.25, 17.26_
 
-  - [ ] 14.2 Write property test for the Proposal_Preview merge
+  - [x] 14.2 Write property test for the Proposal_Preview merge
     - **Property 55: The Proposal_Preview is the contract merge, and the summary counts add up**
     - **Validates: Requirements 17.7, 17.24, 17.26**
 
-  - [ ] 14.3 Write property test for the approve control
+  - [x] 14.3 Write property test for the approve control
     - **Property 23: "Approve as new version" follows its rule table**
     - **Validates: Requirements 17.9, 17.13, 17.14, 17.15**
 
-  - [ ] 14.4 Extend `session/reduce.ts`: planning, preview and approval
+  - [x] 14.4 Extend `session/reduce.ts`: planning, preview and approval
     - Planning request with `areaId`, `sourceScenarioVersionId`, `goal`, `locale` and `note`, then status polls through `nextPollDelay`; `FAILED` or an envelope shows the error and no candidate. "Preview" builds and validates the merged preview against the same Network_Context; editing events are ignored while open; "Close preview" restores nothing because nothing changed; "Approve" sends `proposals.approve` with `{ expectedHeadVersionId }` under an approval attempt key; success closes the preview, loads the version and announces; errors keep the preview, `VERSION_CONFLICT` adds "Reload latest version".
     - _Requirements: 17.3, 17.4, 17.7, 17.8, 17.10, 17.11, 17.12, 17.17, 17.18, 17.19, 17.20_
 
-  - [ ] 14.5 Write property test for preview open and close
+  - [x] 14.5 Write property test for preview open and close
     - **Property 30: Opening and closing a preview is a no-op for the user's work**
     - **Validates: Requirements 17.7, 17.10, 17.11, 17.12**
 
-  - [ ] 14.6 Implement `proposals/ProposalReviewPanel.tsx`
+  - [x] 14.6 Implement `proposals/ProposalReviewPanel.tsx`
     - Rendered only with `proposal.ask`; goal select over the five goals, optional note, "Ask for AI suggestions"; each candidate with `rationale`, `assumptions`, `risks`, the Expected_Direction as text and "AI-suggested, not simulated"; "Preview", `ed-preview` drawing through `changeSourceData(…, candidateOpIds)`, the `editor.proposal.mergeSummary` text, "Close preview"; "Approve as new version" only with `proposal.approve`, with its ConfirmDialog naming the candidate, merged operation count and parent `versionId`, the merge summary and "Cancel" focused. Editing controls and "Save as new version" are not rendered while a preview is open.
     - _Requirements: 17.2, 17.5, 17.6, 17.10, 17.13, 17.14, 17.15, 17.16, 17.21, 17.24_
 
-  - [ ] 14.7 Write component tests for the Proposal_Review_Panel
+  - [x] 14.7 Write component tests for the Proposal_Review_Panel
     - One test per Role for the panel and "Approve as new version"; the merge summary text in panel and dialog; a candidate replacing `SET_EDGE_DIRECTION` with `REVERSE_DIRECTION` on one edge shows one replaced operation; MSW 403, 400, 404 and 409 approval errors keep the preview; a failed planning request shows no candidate.
     - _Requirements: 17.4, 17.19, 17.20, 17.23, 17.24_
 
 - [ ] 15. Area_Mode and Create_Scenario_Dialog
-  - [ ] 15.1 Implement `area-mode/create-scenario.ts`
+  - [x] 15.1 Implement `area-mode/create-scenario.ts`
     - `createControlState` in the design order (`noDemand`, `inFlight`, `nameRequired`, `demandRequired`, `enabled`) and `toCreateScenarioRequest(name, areaId, demandRevisionId)` returning exactly `{ name: name.trim(), areaId, demandRevisionId }`.
     - _Requirements: 25.10, 25.11, 25.12, 25.19_
 
-  - [ ] 15.2 Write property test for the "Create" state
+  - [x] 15.2 Write property test for the "Create" state
     - **Property 56: "Create" is enabled exactly when the dialog is complete**
     - **Validates: Requirements 25.10, 25.11, 25.19**
 
   - [ ] 15.3 Extend `session/reduce.ts`: Area_Mode load and scenario creation
+    - **Blocked (not started):** needs `CreateScenarioResponse` and `DemandRevisionPage` in `@simtj/contracts` (G-03, contracts-agent) and the Active_Zone_Set from task 17, whose `ZoneSetPage` is also not registered yet.
     - Area_Mode load: `GET /areas/{areaId}`; not `READY` stops with the status text and no overlay; otherwise network artifacts with the 1.2 to 1.4, 1.8 and 1.9 checks, the newest `READY` zone set as Active_Zone_Set, and `initialDemandDraft({ odInputs: null, seed: 0, … })`. The Run_Gate is published hidden.
     - Create scenario: revisions from `demandRevisions.list?zoneSetRevisionId=`; "Create" starts a `createScenario` attempt with `scenarios.create`; 201 sets the route to `?scenarioId=…&versionId=v000001` and announces `editor.createScenario.done`; 400 places field errors by path; any other envelope keeps the inputs and offers "Retry" only when retryable.
     - _Requirements: 25.1, 25.2, 25.5, 25.6, 25.9, 25.12, 25.13, 25.14, 25.15_

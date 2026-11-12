@@ -347,18 +347,18 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - `TOOL_LIMIT` then an accepted `OUTPUT` persists; two `THROTTLED` fail with `SERVICE_UNAVAILABLE` and `retryable` true; `OUTPUT_REJECTED` twice fails with `INTERNAL_ERROR` and `retryable` false; `effective_view` at 299, 300 and 301 s for `RUNNING` and `QUEUED`; an `INSUFFICIENT_DATA` view carries the exact 6.6 message and no report.
     - _Requirements: 6.6, 9.2, 9.4, 9.6_
 
-- [ ] 8. Checkpoint: pure core
+- [x] 8. Checkpoint: pure core
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 9. Items and in-memory fakes
-  - [ ] 9.1 Implement the in-memory fakes in `testing/fakes.py`
+- [x] 9. Items and in-memory fakes
+  - [x] 9.1 Implement the in-memory fakes in `testing/fakes.py`
     - `InMemoryEvaluationStore`: `GetItem`, conditional `PutItem` and `UpdateItem`, `Query` with `begins_with(SK, …)`, ascending order and `Limit`, `TransactWriteItems` all-or-nothing with per-entry cancellation reasons including `ConditionCheck`, TTL where an expired record counts as absent, and `snapshot()`.
     - `InMemoryArtifacts`: `If-None-Match: *`, `delete` with a write and delete log, byte tampering, and failure injection per key.
     - `FakeComparisonClient` (scripted responses, recorded headers and bodies), `RecordingWorkerInvoker` (failure injection), `FakeClock` (millisecond ISO timestamps) and `SeqIdSource` (`req-`, `rep-` and UUID patterns).
     - Seed helpers for Project `META` (with optional `deleting`), `MEMBER#` and `COMPARISON#<id>/META` pointers using Zona Río fixture IDs, read-only.
     - _Requirements: 1.11, 17.9, 20.9; design "Correctness Properties"_
 
-  - [ ] 9.2 Implement the item builders in `items.py` and the list keys in `api/report_list.py`
+  - [x] 9.2 Implement the item builders in `items.py` and the list keys in `api/report_list.py`
     - `items.py`, as in design "Data Models", EA-2, EA-13 and EA-22:
       - `evaluation_request_item`, `evaluation_key_item` and `report_list_entry_item`, each setting `ProjectItemsPK = project_items_partition_value(projectId)`;
       - `idempotency_record_item`, which does not set it;
@@ -369,16 +369,16 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - The builders are pure. The boto3 classes are added in task 10.16.
     - _Requirements: 1.11, 7.3, 7.8, 17.8, 20.1, 20.3; design EA-22_
 
-  - [ ] 9.3 Write property test for the Evaluation_Request item size
+  - [x] 9.3 Write property test for the Evaluation_Request item size
     - **Property 32: The Evaluation_Request item stays under 16 KB**
     - **Validates: Requirements 7.8**
 
-  - [ ] 9.4 Write unit tests for the item builders
+  - [x] 9.4 Write unit tests for the item builders
     - The Evaluation_Request, Evaluation_Key and Report_List_Entry builders set `ProjectItemsPK` and the Idempotency_Record builder does not (EA-22); a generated `requestId` matches the `req-` pattern (EA-24); two entries with the same `createdAt` millisecond sort by `requestId` ascending, and a later `createdAt` sorts first (20.1); `to_summary` drops `createdBy`, `resultS3Key` and `projectId`.
     - _Requirements: 17.8, 20.1, 20.3_
 
-- [ ] 10. Evaluation_API
-  - [ ] 10.1 Implement `api/comparison_client.py`
+- [x] 10. Evaluation_API
+  - [x] 10.1 Implement `api/comparison_client.py`
     - The `ComparisonClient` port and `HttpComparisonClient` (httpx, 10 s, no retries). `create(projectId, baselineRunId, comparisonRunIds)` calls `POST /comparisons` with the caller's `Authorization: Bearer`, the `x-correlation-id` header and no `requireComparable` field (1.7).
     - `map_comparison_response(resp, body) -> Ok(comparisonId) | Insufficient(runIds) | PassThrough(status, envelope) | Unavailable` (EA-5):
       - 200 or 201 gives `Ok`;
@@ -387,7 +387,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
       - a 5xx or a timeout gives `Unavailable`.
     - _Requirements: 1.7, 1.8, 6.4, 11.3_
 
-  - [ ] 10.2 Implement the admission steps in `api/admission.py`
+  - [x] 10.2 Implement the admission steps in `api/admission.py`
     - `admit(...)` runs steps 4 to 12 of design "`POST` admission order":
       - `Idempotency-Key` presence and length (400 at the header path);
       - `validate_create_request`;
@@ -400,7 +400,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Then `worker.invoke_async({ requestId, projectId, accessToken })`. On failure it runs `QUEUED → FAILED` / `SERVICE_UNAVAILABLE` and still returns 202.
     - _Requirements: 1.5, 1.7, 1.8, 1.9, 1.10, 1.11, 6.4, 7.1, 17.3, 17.8, 18.2; design EA-5, EA-22_
 
-  - [ ] 10.3 Add the `GET` path to `api/view.py`
+  - [x] 10.3 Add the `GET` path to `api/view.py`
     - `read_request(store, artifacts, project_id, request_id, now)`:
       - `GetItem EVALREQ#<requestId>`, with the shared 404 for a missing item or one of another project;
       - `effective_view`, with `persist_failed` written as a conditional `QUEUED|RUNNING → FAILED` update;
@@ -408,7 +408,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Any role holding `evaluation.view` in a Visible_Project reads any request of that project.
     - _Requirements: 6.6, 7.4, 7.5, 7.6, 9.5, 9.6, 17.4, 17.5_
 
-  - [ ] 10.4 Implement the list route in `api/report_list.py`
+  - [x] 10.4 Implement the list route in `api/report_list.py`
     - `list_reports(store, project_id, comparison_id)` runs the steps of design "Report list" after the access check:
       - `parse_list_query`;
       - the `COMPARISON#<id>/META` pointer check (shared 404 for a missing pointer or one of another project);
@@ -420,7 +420,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Request: IR-016 amendment (list route, `Query` on `EVALKEY#*`).
     - _Requirements: 20.1, 20.2, 20.3, 20.4, 20.5, 20.7, 20.8_
 
-  - [ ] 10.5 Implement `api/handler.py`
+  - [x] 10.5 Implement `api/handler.py`
     - `ApiDeps` and `handle(event, deps)` routing the three Evaluation_API routes. `lambda_handler` builds `ApiDeps` from environment variables (`PROJECTS_TABLE`, `ARTIFACT_BUCKET`, `EVALUATION_WORKER_FUNCTION`, `API_BASE_URL_PARAMETER`); the region is never hardcoded.
     - Steps 1 to 3 of design "`POST` admission order" for every route:
       - `correlationId` from a valid `x-correlation-id` or a new UUID;
@@ -432,45 +432,45 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Request: IR-016 amendment (`evaluation-api` grants, environment names).
     - _Requirements: 1.4, 1.6, 1.12, 9.7, 17.1, 17.2, 17.4, 17.5, 17.6, 20.6_
 
-  - [ ] 10.6 Write property test for the permission model
+  - [x] 10.6 Write property test for the permission model
     - **Property 1: Evaluation endpoint access follows the Permission_Matrix**
     - **Validates: Requirements 17.9, 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.8, 1.6, 20.6, 20.10**
 
-  - [ ] 10.7 Write property test for denied requests
+  - [x] 10.7 Write property test for denied requests
     - **Property 2: Denied evaluation requests change nothing**
     - **Validates: Requirements 17.2, 17.3, 17.9, 1.5**
 
-  - [ ] 10.8 Write property test for indistinguishable 404 responses
+  - [x] 10.8 Write property test for indistinguishable 404 responses
     - **Property 3: A hidden project is indistinguishable from a missing one**
     - **Validates: Requirements 1.5, 17.7, 20.5**
 
-  - [ ] 10.9 Write property test for idempotent admission
+  - [x] 10.9 Write property test for idempotent admission
     - **Property 5: Admission is idempotent per key**
     - **Validates: Requirements 1.9, 1.10**
 
-  - [ ] 10.10 Write property test for the Evaluation_Key
+  - [x] 10.10 Write property test for the Evaluation_Key
     - **Property 6: The Evaluation_Key is deterministic and reuses one report**
     - **Validates: Requirements 7.1, 7.7**
     - The `reportId` part persists both requests through the worker of task 11.5 once it lands; until then it asserts on the keys and on the 200 reuse path.
 
-  - [ ] 10.11 Write property test for Comparison_Service outcomes
+  - [x] 10.11 Write property test for Comparison_Service outcomes
     - **Property 7: Comparison_Service outcomes map to one admission result**
     - **Validates: Requirements 1.7, 1.8, 6.4**
 
-  - [ ] 10.12 Write property test for the status view
+  - [x] 10.12 Write property test for the status view
     - **Property 29: No content outside SUCCEEDED, and stale requests fail**
     - **Validates: Requirements 9.5, 9.6, 6.6, 9.7**
 
-  - [ ] 10.13 Write property test for checksum verification on `GET`
+  - [x] 10.13 Write property test for checksum verification on `GET`
     - **Property 31: A checksum or Contract failure returns no content**
     - **Validates: Requirements 7.5, 7.6**
 
-  - [ ] 10.14 Write property test for the report list
+  - [x] 10.14 Write property test for the report list
     - **Property 36: The report list returns exactly the SUCCEEDED requests of one comparison**
     - **Validates: Requirements 20.9, 20.1, 20.2, 20.3, 20.7, 20.8**
     - Seeds `SUCCEEDED` requests through the item builders of task 9.2 for both the persist and the EA-6 reuse shapes.
 
-  - [ ] 10.15 Write unit tests for the Evaluation_API
+  - [x] 10.15 Write unit tests for the Evaluation_API
     - The 202 body and the stored `QUEUED` item with `locale`, `createdBy` and `ProjectItemsPK` for each body form (1.11, 17.8, 18.2).
     - Access cases:
       - a Scenario Runner token with an Admin header, query string and body field gets 403 on `POST` and 200 on both `GET` routes (17.2, 17.4);
@@ -487,13 +487,13 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Record the p95 of 50 admissions against the fakes in the PR; it is not asserted as the 1.11 target.
     - _Requirements: 1.8, 1.11, 6.4, 9.6, 17.2, 17.4, 17.8, 18.2, 20.1, 20.8_
 
-  - [ ] 10.16 Implement the boto3 adapters in `api/store.py` and the base URL loader in `evidence.py`
+  - [x] 10.16 Implement the boto3 adapters in `api/store.py` and the base URL loader in `evidence.py`
     - `BotoEvaluationStore` (`get_item`, conditional writes, `query`, and `transact_write` mapping `CancellationReasons` by entry index), `S3ArtifactReader` and `LambdaWorkerInvoker` (`InvocationType='Event'`). Clients are created without a region literal.
     - `evidence.py` gains `load_api_base_url(ssm, parameter_name)`, which reads `/simtj/<env>/evaluation/apiBaseUrl` once per container and caches it (EA-17). `EvidenceReader` is added in task 11.2.
     - Request: IR-016 amendment.
     - _Requirements: 1.11, 7.5, 10.5, 20.1_
 
-  - [ ] 10.17 Write unit tests for the boto3 adapters
+  - [x] 10.17 Write unit tests for the boto3 adapters
     - With `botocore.stub.Stubber` and no network:
       - the exact three-entry admission `TransactWriteItems` including the `META` `ConditionCheck` and the `ProjectItemsPK` attribute;
       - each cancellation reason maps to its outcome;
@@ -502,8 +502,8 @@ No task deploys anything, starts a watch process or a dev server. Every command 
       - the SSM base URL is read once across two handler calls.
     - _Requirements: 1.11, 20.1, 20.2_
 
-- [ ] 11. Evaluation_Worker
-  - [ ] 11.1 Extend the fakes and add the Fixture_Api
+- [x] 11. Evaluation_Worker
+  - [x] 11.1 Extend the fakes and add the Fixture_Api
     - `testing/fakes.py`:
       - `InMemoryArtifactStore` gains `put_if_absent` and `delete` with a write and delete log;
       - `ScriptedRuntimeInvoker` returns a scripted sequence of `AgentInvocationResponse` values or exceptions and records payloads, headers and session IDs;
@@ -515,12 +515,12 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - The Fixture_Api enforces the Permission_Matrix with a mutable membership table per bearer token, returns 404 for a non-member and for a `deleting` project, and records every request with its headers.
     - _Requirements: 8.6, 8.9, 15.1; design "Eval_Dataset suite"_
 
-  - [ ] 11.2 Implement `EvidenceReader` and `load_evidence` in `evidence.py`
+  - [x] 11.2 Implement `EvidenceReader` and `load_evidence` in `evidence.py`
     - `EvidenceReader(base_url, access_token, correlation_id)` uses httpx with a 10 s timeout and no retries. `get_json(path)` adds `Authorization: Bearer` and `x-correlation-id` (8.9, 11.3). `get_presigned(url)` accepts only `https` URLs on the S3 host of `AWS_REGION` (10.5).
     - `load_evidence(reader, comparison_id) -> EvidenceBundle | EvidenceUnavailable` reads the comparison, then per `provenance` run reads `GET /runs/{r}`, `GET /runs/{r}/results` and the presigned `metrics.json`. A 403 or 404 on the comparison, or a 5xx or timeout anywhere, is `EVIDENCE_UNAVAILABLE`.
     - _Requirements: 6.1, 8.9, 10.5, 11.3; design EA-4_
 
-  - [ ] 11.3 Implement `worker/invoke.py`
+  - [x] 11.3 Implement `worker/invoke.py`
     - `WorkerEvent`, `AgentInvocationPayload` (strict, exactly the 1.13 fields), `AgentInvocationResponse` and `build_agent_payload(item)` built from the stored item.
     - The `RuntimeInvoker` port and `BotoRuntimeInvoker`:
       - calls `InvokeAgentRuntime` with `session_id = f"{requestId}::attempt-{n}"` and `timeout = min(120, deadline − now − 20 s)`;
@@ -529,11 +529,11 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Request: IR-016 amendment (`InvokeAgentRuntime` on the evaluation runtime ARN, header allowlist).
     - _Requirements: 1.12, 1.13, 9.2, 11.3; design EA-1_
 
-  - [ ] 11.4 Write property test for the agent payload
+  - [x] 11.4 Write property test for the agent payload
     - **Property 8: The agent payload is exactly the six allowed fields**
     - **Validates: Requirements 1.13**
 
-  - [ ] 11.5 Implement `worker/persist.py`
+  - [x] 11.5 Implement `worker/persist.py`
     - `persist(report, ctx, deps)` follows steps 1 to 4 of design "Persistence":
       1. `reportId = 'rep-' + ulid().lower()`, `report_bytes = canonical_json(to_wire(report))`, `resultChecksum = 'sha256:' + hex`.
       2. `put_if_absent(evaluation_report_key(projectId, reportId))` (7.2). A 412 or other failure is `PERSIST_FAILED`.
@@ -551,7 +551,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Request: IR-016 amendment (`PutObject` and `DeleteObject` on `report.json`, `EVALKEY#` `PutItem`, `ConditionCheckItem`).
     - _Requirements: 7.2, 7.3, 7.4, 7.7, 7.9, 7.10; design EA-6, EA-22_
 
-  - [ ] 11.6 Implement `worker/handler.py`
+  - [x] 11.6 Implement `worker/handler.py`
     - `WorkerDeps`, `handle(event, deps)` and `lambda_handler`, with steps 1 to 10 of design "Evaluation_Worker" flow:
       1. `QUEUED → RUNNING` with `startedAt`. A failed condition logs `DUPLICATE_EVENT` and exits.
       2. The EA-6 key check, calling `reuse_report` when the key is claimed.
@@ -571,28 +571,28 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Request: IR-016 amendment (worker grants and settings, environment names).
     - _Requirements: 1.13, 2.1, 2.2, 3.1, 6.1, 6.5, 8.8, 8.10, 9.1, 9.2, 9.3, 9.4, 10.3, 10.5, 11.1, 11.3_
 
-  - [ ] 11.7 Write property test for insufficient data
+  - [x] 11.7 Write property test for insufficient data
     - **Property 20: Insufficient data lists exactly the failing runs, and nothing is invoked**
     - **Validates: Requirements 6.8, 6.1, 6.2, 6.3, 6.5, 6.7**
 
-  - [ ] 11.8 Write property test for evidence consistency
+  - [x] 11.8 Write property test for evidence consistency
     - **Property 26: Manifests that disagree with the comparison fail the request**
     - **Validates: Requirements 8.10**
 
-  - [ ] 11.9 Write property test for bounded retries
+  - [x] 11.9 Write property test for bounded retries
     - **Property 27: Retries are bounded and the final code follows the last failure**
     - **Validates: Requirements 9.2, 9.3, 9.4, 10.3**
 
-  - [ ] 11.10 Write property test for persistence ordering, stranded artifacts and self-cleanup
+  - [x] 11.10 Write property test for persistence ordering, stranded artifacts and self-cleanup
     - **Property 30: Artifact first, claim second, and stranded artifacts stay hidden**
     - **Validates: Requirements 7.2, 7.3, 7.4, 7.7**
     - Runs two workers sharing one Evaluation_Key and then the API `GET` against the same fakes. The injected faults include the Project item gaining `deleting = true` at a random point. The test asserts that only the writing worker deletes, only its own `resultS3Key`, and only after a project-check cancellation (7.10).
 
-  - [ ] 11.11 Write property test for log sanitization
+  - [x] 11.11 Write property test for log sanitization
     - **Property 34: Logs carry only allowed fields and no sensitive text**
     - **Validates: Requirements 11.1, 11.2**
 
-  - [ ] 11.12 Write unit tests for the Evaluation_Worker
+  - [x] 11.12 Write unit tests for the Evaluation_Worker
     - Request state and recorded values:
       - `RUNNING` with `startedAt` and `attempt` set while the scripted runtime is called (9.1);
       - `modelId`, `promptVersion` and `toolSetVersion` on the `SUCCEEDED` item (5.3);
@@ -612,28 +612,28 @@ No task deploys anything, starts a watch process or a dev server. Every command 
       - no module under `src/` writes a `SCENARIO#`, `COMPARISON#` or `RUN#` key (13.2).
     - _Requirements: 1.12, 5.3, 7.9, 7.10, 8.6, 9.1, 13.2_
 
-- [ ] 12. Checkpoint: Evaluation_API and Evaluation_Worker
+- [x] 12. Checkpoint: Evaluation_API and Evaluation_Worker
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 13. Evaluation_Agent runtime
-  - [ ] 13.1 Implement `agent/budget.py`
+- [x] 13. Evaluation_Agent runtime
+  - [x] 13.1 Implement `agent/budget.py`
     - The pure `BudgetTracker` with `on_tool_call()`, `on_usage(input_tokens, output_tokens)` and `on_tick(now) -> Continue | Stop(reason)` for `TOOL_LIMIT`, `TOKEN_LIMIT` and `ATTEMPT_TIMEOUT`, plus `remaining_tokens()`.
     - The Strands `BudgetHook(HookProvider)` cancels the seventh tool call, raises `BudgetExceeded`, and lowers `max_tokens` to the remaining budget before each model call. Check the hook event names against the pinned `strands-agents` version and record the result in the PR.
     - _Requirements: 10.1, 10.2, 10.3_
 
-  - [ ] 13.2 Write property test for the budget
+  - [x] 13.2 Write property test for the budget
     - **Property 28: The budget stops the loop at the tool and token limits**
     - **Validates: Requirements 10.1, 10.2**
 
-  - [ ] 13.3 Implement `agent/untrusted.py`
+  - [x] 13.3 Implement `agent/untrusted.py`
     - `new_nonce()` (128 random bits, 32 hex characters, from an injected source), `wrap_untrusted(source, payload, nonce)` with `json.dumps(..., ensure_ascii=False)` and `<`, `>` written as `\u003c`, `\u003e`, and the test helper `unwrap_untrusted(block, nonce)`. Written in this package from the design.
     - _Requirements: 12.1, 12.4_
 
-  - [ ] 13.4 Write property test for untrusted blocks
+  - [x] 13.4 Write property test for untrusted blocks
     - **Property 33: Untrusted blocks round-trip and cannot be closed early**
     - **Validates: Requirements 12.1, 12.4**
 
-  - [ ] 13.5 Write the system prompt v1 and its loader
+  - [x] 13.5 Write the system prompt v1 and its loader
     - `agent/prompts/system.v1.md` replaces the task 2.2 stub. It states these rules:
       - the numbers rule: copy values exactly, `.` as the decimal mark, no rounding, no derived values (3.1);
       - name metrics by D-02 identifier (EA-9);
@@ -646,7 +646,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - `agent/prompts/__init__.py`: `load_system_prompt()` and `build_user_message(payload, nonce)`, holding only the goal, locale and bound IDs. `PROMPT_VERSION` now reflects the full prompt through `versions.py`.
     - _Requirements: 3.1, 4.6, 12.1, 18.3, 18.4; design EA-9, EA-18_
 
-  - [ ] 13.6 Implement `tools/toolset.py`
+  - [x] 13.6 Implement `tools/toolset.py`
     - `BoundScope` comes from the invocation payload only (8.2). `EvaluationToolset(scope, reader, ledger, nonce)`:
       - `tools()` returns exactly three custom `AgentTool` instances (`get_comparison_result`, `get_run_manifests`, `get_patch_set_diff`) from `TOOL_SPECS`, each with a handler that discards model input;
       - reads are memoized per attempt, and run IDs and patch set paths come only from the bound comparison's `provenance`;
@@ -656,15 +656,15 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Request: IR-016 amendment (runtime `ssm:GetParameter` on `apiBaseUrl`, no S3, no DynamoDB).
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.9, 12.1, 12.2, 12.4, 13.1, 13.4_
 
-  - [ ] 13.7 Write property test for tool scope
+  - [x] 13.7 Write property test for tool scope
     - **Property 22: Tool scope ignores model arguments**
     - **Validates: Requirements 8.2, 8.3**
 
-  - [ ] 13.8 Write property test for tool errors
+  - [x] 13.8 Write property test for tool errors
     - **Property 25: Denied reads give data-free tool errors**
     - **Validates: Requirements 8.6**
 
-  - [ ] 13.9 Implement the AgentCore entrypoint in `agent/app.py`
+  - [x] 13.9 Implement the AgentCore entrypoint in `agent/app.py`
     - `app = BedrockAgentCoreApp()` and `@app.entrypoint invoke(payload, context)` run these steps:
       1. Parse `AgentInvocationPayload` strictly.
       2. Read the token through `access_token_from_context`.
@@ -677,7 +677,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - `configure_third_party_loggers()` runs at import. Nothing logs the payload, prompt or output.
     - _Requirements: 1.13, 8.1, 10.1, 10.2, 10.4, 11.2, 12.2_
 
-  - [ ] 13.10 Write unit tests for the agent runtime
+  - [x] 13.10 Write unit tests for the agent runtime
     - `agent.tool_names == ('get_comparison_result', 'get_run_manifests', 'get_patch_set_diff')` (8.1).
     - `BEDROCK_MODEL_ID` is read from the environment and a missing variable fails at build (10.4).
     - The system prompt holds both locales' fixed sentences and the Demand_Kind_Sentence (18.3).
@@ -688,36 +688,36 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - A smoke test checks that the pinned SDK request context exposes the header attribute used by `access_token_from_context`.
     - _Requirements: 8.1, 8.9, 10.4, 12.2, 12.4, 18.3_
 
-- [ ] 14. Recorded_Model and Eval_Dataset
-  - [ ] 14.1 Implement `agent/volatile_ids.py`
+- [x] 14. Recorded_Model and Eval_Dataset
+  - [x] 14.1 Implement `agent/volatile_ids.py`
     - `VOLATILE_ID_KINDS` and `normalize_volatile_ids(text)`, as in design EA-23 and written in this package, not imported from planning:
       - escape `\` and `<` over the whole text;
       - replace each Volatile_Id with `<kind:n>` by first occurrence per kind. Kinds are run, comparison, report, `req-` request and proposal IDs (by the `simtj_contracts` patterns), the UUID `correlationId` and the 32-hex untrusted-block nonce.
     - `request_hash(system_prompt, tool_specs, messages)` = `sha256(normalize_volatile_ids(canonical_json({system, tools, messages})))`.
     - _Requirements: 15.8, 15.9_
 
-  - [ ] 14.2 Write property test for Recorded_Model hashes
+  - [x] 14.2 Write property test for Recorded_Model hashes
     - **Property 37: Recorded_Model hashes ignore only Volatile_Id values**
     - **Validates: Requirements 15.8, 15.9**
 
-  - [ ] 14.3 Implement `agent/recorded_model.py`
+  - [x] 14.3 Implement `agent/recorded_model.py`
     - `Recording` (`modelId`, `recordedAt`, `promptVersion`, `toolSetVersion`, ordered turns with `requestHash`, stream events and `usage`) and `RecordedModel(Model)`. Its `stream` replays the turn whose hash matches `request_hash` of the incoming request, and with `strict_inputs` raises `RecordingStale` when none matches.
     - _Requirements: 15.2, 15.8_
 
-  - [ ] 14.4 Implement `evals/record.py`
+  - [x] 14.4 Implement `evals/record.py`
     - `--scripted` builds a recording from the authored final messages in a case file. It runs the real loop with the real tools against the Fixture_Api and records `modelId` as `scripted` and each `requestHash`. It is used for the altered-value and injection cases, whose model output must contain a planted defect.
     - `--live` re-records a case against live Bedrock with the deployed model ID. It is human-run with credentials, never by a development agent or in CI.
     - Both modes write `evals/recordings/<caseId>.json` with `recordedAt`, `promptVersion` and `toolSetVersion`.
     - _Requirements: 15.1, 15.2_
 
-  - [ ] 14.5 Write `services/agents/evaluation/conftest.py`
+  - [x] 14.5 Write `services/agents/evaluation/conftest.py`
     - A `no_network` autouse fixture for the eval tests blocks every non-loopback socket and makes construction of a `bedrock-runtime` or `bedrock-agentcore` client raise.
     - A `pytest_terminal_summary` hook prints `MODEL MODE: RECORDED (not a live model)` when any `recorded-model::` test ran.
     - A `pytest_collection_modifyitems` hook marks every `live` test skipped with reason `live environment not configured`. The skip applies unless `SIMTJ_LIVE_AGENT_TESTS=1`, `SIMTJ_LIVE_API_BASE_URL`, `SIMTJ_LIVE_ACCESS_TOKEN` and the two Zona Río run IDs are all set.
     - It uses the root `live` marker and adds no Hypothesis settings.
     - _Requirements: 15.2, 15.5, 15.7_
 
-  - [ ] 14.6 Write the Eval_Dataset cases, fixtures and manifest test
+  - [x] 14.6 Write the Eval_Dataset cases, fixtures and manifest test
     - `services/agents/evaluation/evals/fixtures/` gains Zona Río comparison fixtures labeled `FIXTURE`: an incomparable `ComparisonResult` with a `seed` mismatch, a mixed result with IMPROVED and REGRESSED Delta_Entry items, a `DEMAND` result, and a set of runs where one has status `FAILED`, each with matching runs, manifests, metrics and patch sets.
     - `evals/cases/<caseId>.json`, each with request, fixture references, expectations and, where scripted, authored model turns:
       - comparable, incomparable and mixed, each in `es-MX` and `en-US` (18.8);
@@ -729,7 +729,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - `test_eval_manifest.py` asserts this composition (15.1), and that every case except insufficient data has a recording whose `promptVersion` and `toolSetVersion` equal the current ones.
     - _Requirements: 15.1, 18.8_
 
-  - [ ] 14.7 Implement the Recorded_Model eval suite in `evals/test_recorded_eval.py`
+  - [x] 14.7 Implement the Recorded_Model eval suite in `evals/test_recorded_eval.py`
     - Per case, parametrized with IDs `recorded-model::<caseId>`:
       - the real `api/handler.handle` admits the request on the in-memory fakes;
       - the worker runs with an in-process `RuntimeInvoker` that calls `agent/app.invoke` with the `RecordedModel` and the Fixture_Api;
@@ -750,22 +750,22 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Capture all logs and assert that no narrative string and no test token appears (11.2).
     - _Requirements: 11.2, 12.3, 15.1, 15.2, 15.3, 15.4, 15.5, 18.8_
 
-  - [ ] 14.8 Write property test for correlation ID propagation
+  - [x] 14.8 Write property test for correlation ID propagation
     - **Property 35: The correlation ID reaches every hop**
     - **Validates: Requirements 11.3, 8.9**
     - A scripted model drives generated tool-call sequences through the in-process runtime; no recording is needed.
 
-  - [ ] 14.9 Write unit tests for the Recorded_Model
+  - [x] 14.9 Write unit tests for the Recorded_Model
     - A recording made with one set of generated request, report, run, comparison and correlation IDs replays under a second execution with new IDs (15.8); a one-character prompt change raises `RecordingStale`; a literal `<runId:1>` in a message does not collide with a normalized ID.
     - _Requirements: 15.8, 15.9_
 
-  - [ ] 14.10 Write the live test in `evals/test_live_eval.py`
+  - [x] 14.10 Write the live test in `evals/test_live_eval.py`
     - Marked `@pytest.mark.live`. It sends the comparable, incomparable and mixed cases to the deployed Evaluation_API at `SIMTJ_LIVE_API_BASE_URL` with `SIMTJ_LIVE_ACCESS_TOKEN`, over two completed Zona Río runs. It polls `GET` up to `EVALUATION_REQUEST_TIMEOUT_SECONDS` and applies the assertions of task 14.7.
     - It prints per case the measured end-to-end latency, attempts, input and output tokens, and guard reasons (15.6, A-09).
     - Environment-dependent: the conftest hook skips it when not configured. It is never run in CI and never run by a development agent.
     - _Requirements: 15.6, 15.7_
 
-  - [ ] 14.11 Write the G5 evidence test in `evals/test_g5_evidence.py`
+  - [x] 14.11 Write the G5 evidence test in `evals/test_g5_evidence.py`
     - Runs the `en-US` comparable and mixed cases through the Recorded_Model path of task 14.7 with a fixed `SeqIdSource`, `FakeClock` and `correlationId`. It reads the stored `report.json` from the fake Artifact_Bucket and asserts gate G5: the report cites only computed deltas with evidence run IDs.
       - Every Finding equals a Delta_Entry of the stored `ComparisonResult` with the same `(candidateRunId, metric)`.
       - Every Finding's `evidenceRunIds` are `[baselineRunId, candidateRunId]`, and both IDs are in the comparison `provenance`.
@@ -775,18 +775,18 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - The test prints the report ID, comparison ID and evidence run IDs with the line "recorded model, not a live model".
     - _Requirements: 3.3, 3.5, 3.7, 7.3, 15.3; gate G5_
 
-- [ ] 15. Packaging
-  - [ ] 15.1 Write the ARM64 runtime `Dockerfile`
+- [x] 15. Packaging
+  - [x] 15.1 Write the ARM64 runtime `Dockerfile`
     - `services/agents/evaluation/Dockerfile`: `FROM --platform=linux/arm64 python:3.12-slim`, `uv sync --frozen --no-dev --package simtj-evaluation-agent`, a non-root user, the `bedrock-agentcore` entrypoint for `simtj_evaluation_agent.agent.app`, and port 8080. No secret, credential, model ID or region goes in `ENV` or `ARG`, and no `evals/` content goes in the image.
     - _Requirements: 10.4, 10.5, 13.1_
 
-  - [ ] 15.2 Implement `build.py`
+  - [x] 15.2 Implement `build.py`
     - Writes `dist/evaluation-api.zip` and `dist/evaluation-worker.zip` (the infra inventory component IDs) for `python3.12` on `arm64`. It installs dependencies with `uv pip install --python-platform aarch64-manylinux2014 --python-version 3.12 --target`, and adds `simtj_evaluation_agent` with the packaged `banned-wording.json`, `guard/sentences.json` and `agent/prompts/system.v1.md`, so `PROMPT_VERSION` matches the runtime image.
     - It excludes `evals/`, `testing/` and `test_*.py`, and writes entries sorted with a fixed timestamp so two builds are byte-identical.
     - Handler names: `simtj_evaluation_agent.api.handler.lambda_handler` and `simtj_evaluation_agent.worker.handler.lambda_handler`.
     - _Requirements: 5.3, 18.5; design EA-19_
 
-  - [ ] 15.3 Write tests for packaging
+  - [x] 15.3 Write tests for packaging
     - `test_build.py` runs `build.py` into a temporary directory twice. Both zips exist, hold their handler module and the packaged data files, hold no `evals/`, `testing/` or test file, and are byte-identical across the two builds. `PROMPT_VERSION` and `TOOL_SET_VERSION` computed from the zip contents equal the source-tree values (EA-19).
     - `test_dockerfile.py` parses the `Dockerfile` for the ARM64 platform, the non-root user and the absence of secret-bearing `ENV` or `ARG`.
     - Where Docker is available, also run `docker buildx build --platform linux/arm64 -f services/agents/evaluation/Dockerfile .` once with no push, and record the result in the PR.

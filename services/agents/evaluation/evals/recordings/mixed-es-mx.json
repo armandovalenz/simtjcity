@@ -1,0 +1,154 @@
+{
+  "caseId": "mixed-es-mx",
+  "modelId": "scripted",
+  "promptVersion": "evaluation-system@1+57eb98d77882",
+  "recordedAt": "2026-11-12T05:17:31.000Z",
+  "toolSetVersion": "6ae891405cf4cf22",
+  "turns": [
+    {
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "name": "get_comparison_result",
+                "toolUseId": "tool-0"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "name": "get_run_manifests",
+                "toolUseId": "tool-1"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "name": "get_patch_set_diff",
+                "toolUseId": "tool-2"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "metrics": {
+              "latencyMs": 1
+            },
+            "usage": {
+              "inputTokens": 100,
+              "outputTokens": 20,
+              "totalTokens": 120
+            }
+          }
+        }
+      ],
+      "requestHash": "3bcb2b50a3c2c4160c4e9fdec6539edad7f087531c4c279f74b07eec2bc2d8ad",
+      "usage": {
+        "inputTokens": 100,
+        "outputTokens": 20,
+        "totalTokens": 120
+      }
+    },
+    {
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {}
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "text": "{\"caveats\":[\"Demand is synthetic, so every result here is simulated.\"],\"findings\":[{\"baseline\":120,\"candidate\":108,\"candidateRunId\":\"run-candidate0\",\"delta\":-12,\"evidenceRunIds\":[\"run-baseline0\",\"run-candidate0\"],\"metric\":\"meanTravelTimeSeconds\",\"outcome\":\"IMPROVED\",\"unit\":\"seconds\"},{\"baseline\":1000,\"candidate\":1100,\"candidateRunId\":\"run-candidate0\",\"delta\":100,\"evidenceRunIds\":[\"run-baseline0\",\"run-candidate0\"],\"metric\":\"throughputVehicles\",\"outcome\":\"IMPROVED\",\"unit\":\"vehicles\"},{\"baseline\":40,\"candidate\":50,\"candidateRunId\":\"run-candidate0\",\"delta\":10,\"evidenceRunIds\":[\"run-baseline0\",\"run-candidate0\"],\"metric\":\"meanWaitingTimeSeconds\",\"outcome\":\"REGRESSED\",\"unit\":\"seconds\"},{\"baseline\":900,\"candidate\":800,\"candidateRunId\":\"run-candidate0\",\"delta\":-100,\"evidenceRunIds\":[\"run-baseline0\",\"run-candidate0\"],\"metric\":\"totalDelaySeconds\",\"outcome\":\"IMPROVED\",\"unit\":\"seconds\"}],\"narrative\":\"Estos resultados son simulados con demanda sint\u00e9tica, no tr\u00e1fico observado. The metric meanWaitingTimeSeconds regressed. Some metrics improved while others regressed, a compensaci\u00f3n. meanTravelTimeSeconds changed by -12.0 seconds. throughputVehicles changed by 100.0 vehicles.\",\"recommendation\":\"Siguiente paso a probar: rerun with more seeds and watch totalDelaySeconds.\"}"
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "end_turn"
+          }
+        },
+        {
+          "metadata": {
+            "metrics": {
+              "latencyMs": 1
+            },
+            "usage": {
+              "inputTokens": 100,
+              "outputTokens": 50,
+              "totalTokens": 150
+            }
+          }
+        }
+      ],
+      "requestHash": "c112d77dbca4e4e667e9a1197abef4e50e2bdbefde126e7e8b3194cc3ad13533",
+      "usage": {
+        "inputTokens": 100,
+        "outputTokens": 50,
+        "totalTokens": 150
+      }
+    }
+  ]
+}

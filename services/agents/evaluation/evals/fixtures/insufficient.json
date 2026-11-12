@@ -1,0 +1,329 @@
+{
+  "comparison": {
+    "baselineRunId": "run-baseline0",
+    "comparable": true,
+    "comparisonId": "cmp-zonario06",
+    "comparisonKind": "STREET_CHANGE",
+    "comparisonRunIds": [
+      "run-candidate0"
+    ],
+    "correlationId": "11111111-2222-3333-4444-555555555555",
+    "createdAt": "2026-01-02T03:04:05.000Z",
+    "deltas": [
+      {
+        "baseline": 120.0,
+        "betterDirection": "LOWER",
+        "candidate": 108.0,
+        "candidateRunId": "run-candidate0",
+        "delta": -12.0,
+        "deltaPercent": -10.0,
+        "metric": "meanTravelTimeSeconds",
+        "outcome": "IMPROVED",
+        "unit": "seconds"
+      },
+      {
+        "baseline": 1000.0,
+        "betterDirection": "HIGHER",
+        "candidate": 1100.0,
+        "candidateRunId": "run-candidate0",
+        "delta": 100.0,
+        "deltaPercent": 10.0,
+        "metric": "throughputVehicles",
+        "outcome": "IMPROVED",
+        "unit": "vehicles"
+      },
+      {
+        "baseline": 40.0,
+        "betterDirection": "LOWER",
+        "candidate": 30.0,
+        "candidateRunId": "run-candidate0",
+        "delta": -10.0,
+        "deltaPercent": -25.0,
+        "metric": "meanWaitingTimeSeconds",
+        "outcome": "IMPROVED",
+        "unit": "seconds"
+      },
+      {
+        "baseline": 900.0,
+        "betterDirection": "LOWER",
+        "candidate": 800.0,
+        "candidateRunId": "run-candidate0",
+        "delta": -100.0,
+        "deltaPercent": -11.11111111111111,
+        "metric": "totalDelaySeconds",
+        "outcome": "IMPROVED",
+        "unit": "seconds"
+      },
+      {
+        "baseline": 2.0,
+        "betterDirection": "LOWER",
+        "candidate": 2.0,
+        "candidateRunId": "run-candidate0",
+        "delta": 0.0,
+        "deltaPercent": 0.0,
+        "metric": "meanStopCount",
+        "outcome": "UNCHANGED",
+        "unit": "stops"
+      }
+    ],
+    "disclosures": [
+      {
+        "code": "SAME_SCENARIO_VERSION",
+        "runId": "run-candidate0"
+      }
+    ],
+    "labels": [
+      "SIMULATED",
+      "SYNTHETIC_DEMAND"
+    ],
+    "limitations": [
+      {
+        "code": "SINGLE_SEED",
+        "seed": 42
+      }
+    ],
+    "mismatches": [],
+    "projectId": "prj-tijuana",
+    "provenance": [
+      {
+        "demandRevisionId": "demand-rush01",
+        "durationSeconds": 600,
+        "metricsChecksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "metricsKey": "projects/prj-tijuana/runs/run-baseline0/metrics.json",
+        "networkRevisionId": "net-zonario01",
+        "resultManifestS3Key": "projects/prj-tijuana/runs/run-baseline0/result-manifest.json",
+        "role": "BASELINE",
+        "runFingerprint": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "runId": "run-baseline0",
+        "scenarioId": "scn-zonario01",
+        "scenarioVersionId": "v000001",
+        "seed": 42,
+        "sumoVersion": "1.20.0"
+      },
+      {
+        "demandRevisionId": "demand-rush01",
+        "durationSeconds": 600,
+        "metricsChecksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        "metricsKey": "projects/prj-tijuana/runs/run-candidate0/metrics.json",
+        "networkRevisionId": "net-zonario01",
+        "resultManifestS3Key": "projects/prj-tijuana/runs/run-candidate0/result-manifest.json",
+        "role": "CANDIDATE",
+        "runFingerprint": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+        "runId": "run-candidate0",
+        "scenarioId": "scn-zonario01",
+        "scenarioVersionId": "v000002",
+        "seed": 42,
+        "sumoVersion": "1.20.0"
+      }
+    ],
+    "schemaVersion": "1.0.0"
+  },
+  "label": "FIXTURE: committed contract fixtures, not a real execution",
+  "patchSets": {
+    "v000001": {
+      "baseNetworkRevisionId": "net-zonario01",
+      "operations": [],
+      "schemaVersion": "1.0.0"
+    },
+    "v000002": {
+      "baseNetworkRevisionId": "net-zonario01",
+      "operations": [
+        {
+          "edgeId": "e-paseo-1",
+          "expectedEdgeRevision": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "opId": "op-reverse1",
+          "type": "REVERSE_DIRECTION"
+        },
+        {
+          "direction": "ONE_WAY_FORWARD",
+          "edgeId": "e-sanchez-2",
+          "opId": "op-setdir1",
+          "type": "SET_EDGE_DIRECTION"
+        },
+        {
+          "durationSeconds": 45,
+          "junctionId": "j-cruce-9",
+          "opId": "op-signal1",
+          "phaseId": "p-0",
+          "type": "SET_SIGNAL_PHASE"
+        },
+        {
+          "headwayMinutes": 12,
+          "mode": "BUS",
+          "name": "Ruta Azul",
+          "opId": "op-route1",
+          "routeId": "r-ruta-azul",
+          "stopIds": [
+            "s-stop-a",
+            "s-stop-b",
+            "s-stop-c"
+          ],
+          "type": "UPSERT_TRANSIT_ROUTE"
+        },
+        {
+          "opId": "op-remove1",
+          "routeId": "r-ruta-vieja",
+          "type": "REMOVE_TRANSIT_ROUTE"
+        }
+      ],
+      "schemaVersion": "1.0.0"
+    }
+  },
+  "runs": {
+    "run-baseline0": {
+      "manifest": {
+        "artifactChecksums": [
+          {
+            "checksum": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+            "s3Key": "projects/prj-tijuana/runs/run-zonario01/summary.json"
+          },
+          {
+            "checksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+            "s3Key": "projects/prj-tijuana/runs/run-zonario01/trajectory-0.json"
+          },
+          {
+            "checksum": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+            "s3Key": "projects/prj-tijuana/runs/run-zonario01/trajectory-1.json"
+          },
+          {
+            "checksum": "sha256:5b43f0900c6a77426d8196704333994c93b970d5173a289ddef881d8ad1fc941",
+            "s3Key": "projects/prj-tijuana/runs/run-baseline0/metrics.json"
+          }
+        ],
+        "candidateIdMapKey": "projects/prj-tijuana/runs/run-zonario01/outputs/candidate-id-map.json",
+        "correlationId": "11111111-2222-3333-4444-555555555555",
+        "demandRevisionId": "demand-rush01",
+        "durationSeconds": 600,
+        "labels": [
+          "SIMULATED",
+          "SYNTHETIC_DEMAND"
+        ],
+        "metricsKey": "projects/prj-tijuana/runs/run-baseline0/metrics.json",
+        "networkRevisionId": "net-zonario01",
+        "routability": {
+          "byVehicleClass": {
+            "bicycle": {
+              "requestedTrips": 0,
+              "routedTrips": 0,
+              "unroutableTrips": 0
+            },
+            "coach": {
+              "requestedTrips": 0,
+              "routedTrips": 0,
+              "unroutableTrips": 0
+            },
+            "delivery": {
+              "requestedTrips": 0,
+              "routedTrips": 0,
+              "unroutableTrips": 0
+            },
+            "motorcycle": {
+              "requestedTrips": 0,
+              "routedTrips": 0,
+              "unroutableTrips": 0
+            },
+            "passenger": {
+              "requestedTrips": 120,
+              "routedTrips": 118,
+              "unroutableTrips": 2
+            },
+            "taxi": {
+              "requestedTrips": 0,
+              "routedTrips": 0,
+              "unroutableTrips": 0
+            },
+            "trailer": {
+              "requestedTrips": 0,
+              "routedTrips": 0,
+              "unroutableTrips": 0
+            },
+            "truck": {
+              "requestedTrips": 0,
+              "routedTrips": 0,
+              "unroutableTrips": 0
+            }
+          },
+          "requestedTrips": 120,
+          "routedTrips": 118,
+          "unroutableTrips": 2
+        },
+        "runFingerprint": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "runId": "run-baseline0",
+        "scenarioVersionId": "v000001",
+        "schemaVersion": "1.0.0",
+        "seed": 42,
+        "stageTimings": {
+          "patchApplySeconds": 1.5,
+          "rerouteSeconds": 2.5,
+          "simulationSeconds": 42,
+          "uploadSeconds": 3
+        },
+        "status": "SUCCEEDED",
+        "sumoConfigChecksum": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+        "sumoVersion": "1.20.0",
+        "teleportCount": 0,
+        "trajectoryKeys": [
+          "projects/prj-tijuana/runs/run-zonario01/trajectory-0.json",
+          "projects/prj-tijuana/runs/run-zonario01/trajectory-1.json"
+        ],
+        "unroutableTripsKey": "projects/prj-tijuana/runs/run-zonario01/outputs/unroutable-trips.json",
+        "vehicleCounts": {
+          "arrived": 125,
+          "arrivedTransitBuses": 10,
+          "inserted": 130,
+          "running": 5,
+          "waiting": 0
+        }
+      },
+      "metrics": "{\"runId\":\"run-baseline0\",\"meanTravelTimeSeconds\":120}",
+      "resultsStatus": 200,
+      "run": {
+        "correlationId": "11111111-2222-3333-4444-555555555555",
+        "createdAt": "2026-11-01T09:00:00Z",
+        "createdBy": "11111111-2222-3333-4444-555555555555",
+        "demandRevisionId": "demand-rush01",
+        "durationSeconds": 600,
+        "ecsTaskArn": "arn:aws:ecs:us-west-2:111122223333:task/cluster/abc123",
+        "executionArn": "arn:aws:states:us-west-2:111122223333:execution:sim:run-zonario01",
+        "idempotencyKey": "idem-0123456789abcdef",
+        "networkRevisionId": "net-zonario01",
+        "projectId": "prj-tijuana",
+        "resultManifestS3Key": "projects/prj-tijuana/runs/run-zonario01/result-manifest.json",
+        "runFingerprint": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "runId": "run-baseline0",
+        "scenarioId": "scn-zonario01",
+        "scenarioVersionId": "v000001",
+        "schemaVersion": "1.0.0",
+        "seed": 42,
+        "status": "SUCCEEDED",
+        "updatedAt": "2026-11-01T09:10:00.500Z"
+      }
+    },
+    "run-candidate0": {
+      "manifest": null,
+      "metrics": "{\"runId\":\"run-candidate0\",\"meanTravelTimeSeconds\":120}",
+      "resultsStatus": 409,
+      "run": {
+        "correlationId": "11111111-2222-3333-4444-555555555555",
+        "createdAt": "2026-11-01T09:00:00Z",
+        "createdBy": "11111111-2222-3333-4444-555555555555",
+        "demandRevisionId": "demand-rush01",
+        "durationSeconds": 600,
+        "ecsTaskArn": "arn:aws:ecs:us-west-2:111122223333:task/cluster/abc123",
+        "executionArn": "arn:aws:states:us-west-2:111122223333:execution:sim:run-zonario01",
+        "idempotencyKey": "idem-0123456789abcdef",
+        "networkRevisionId": "net-zonario01",
+        "projectId": "prj-tijuana",
+        "resultManifestS3Key": "projects/prj-tijuana/runs/run-zonario01/result-manifest.json",
+        "runFingerprint": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "runId": "run-candidate0",
+        "scenarioId": "scn-zonario01",
+        "scenarioVersionId": "v000002",
+        "schemaVersion": "1.0.0",
+        "seed": 42,
+        "status": "FAILED",
+        "updatedAt": "2026-11-01T09:10:00.500Z"
+      }
+    }
+  }
+}

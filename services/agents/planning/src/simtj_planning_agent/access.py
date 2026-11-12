@@ -65,6 +65,10 @@ def decide_access(
     """
     if role is not None and role not in ROLES:
         role = None  # a value outside the four Roles is no role (15.4); authorize would raise
+    if role is not None and not project_exists:
+        # A missing or deleting project is never a Visible_Project, whatever the role and any
+        # leftover MEMBER# item say: the shared 404 (15.3, PA-20).
+        return AccessOutcome(False, 404, "NOT_FOUND")
     result = authorize(
         role=role,
         permission=permission,

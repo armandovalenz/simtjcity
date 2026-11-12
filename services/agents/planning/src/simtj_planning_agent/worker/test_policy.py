@@ -79,3 +79,14 @@ def test_failed_view_carries_the_stored_envelope_and_no_proposal() -> None:
     assert view.status == "FAILED"
     assert view.failure.message.startswith("El asistente")  # type: ignore[union-attr]
     assert view.proposal is MISSING
+
+
+def test_failure_categories_come_from_the_contract_and_match_the_literal() -> None:
+    """A-06 landed: the categories are the contract constant, and the typing Literal mirrors it."""
+    from typing import get_args
+
+    from simtj_planning_agent.contract_refs import PLANNING_FAILURE_CATEGORIES
+    from simtj_planning_agent.worker.policy import FAILURE_CATEGORIES, FailureCategory
+
+    assert FAILURE_CATEGORIES is PLANNING_FAILURE_CATEGORIES
+    assert set(get_args(FailureCategory.__value__)) == set(PLANNING_FAILURE_CATEGORIES)

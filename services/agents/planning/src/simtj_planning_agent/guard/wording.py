@@ -20,9 +20,21 @@ from simtj_contracts import load_json
 from simtj_planning_agent.limits import NOTE_ECHO_WINDOW
 
 PACKAGED_PATH: Final = Path(__file__).resolve().parent.parent / "data" / "banned-wording.json"
-REPO_FIXTURE_PATH: Final = (
-    Path(__file__).resolve().parents[6] / "packages/contracts/fixtures/wording/banned-wording.json"
-)
+
+
+def _repo_fixture_path(here: Path | None = None) -> Path | None:
+    """The fixture in a repository checkout; ``None`` when installed (a Lambda zip or image).
+
+    Computed without indexing past the filesystem root, so importing the guard never fails
+    in a shallow install path such as ``/var/task``.
+    """
+    parents = (here or Path(__file__).resolve()).parents
+    if len(parents) <= 6:
+        return None
+    return parents[6] / "packages/contracts/fixtures/wording/banned-wording.json"
+
+
+REPO_FIXTURE_PATH: Final = _repo_fixture_path()
 LOCALE_PARTS: Final = ("en-US", "es-MX")
 
 

@@ -1,8 +1,8 @@
 """Unit tests for shaping and caps (Requirements 2.4, 2.6, 2.8, 2.9).
 
-The ED-1 twin-pair fixture of ``packages/contracts/fixtures/`` (gap G-12) does not exist yet,
-so the twin rule is exercised on the committed Zona Río ``roads.geojson`` (read-only,
-``geo-agent``) and on small in-test documents. Replace with the G-12 fixture when it lands.
+The ED-1 twin rule is checked against the G-12 fixture in ``test_twin_pairs_engine.py`` (which
+runs the real TypeScript scenario engine) and here on the committed Zona Río ``roads.geojson``
+(read-only, ``geo-agent``) and on small in-test documents.
 """
 
 import copy
@@ -20,6 +20,7 @@ from simtj_planning_agent.tools.shaping import (
     baseline_metrics,
     canonical_edge_id,
     network_summary,
+    pair_twins,
     select_verified_run,
     transit_routes,
 )
@@ -27,14 +28,17 @@ from simtj_planning_agent.tools.shaping import (
 ZONA_RIO_ROADS = Path(__file__).resolve().parents[6] / "fixtures/zona-rio/reference/roads.geojson"
 
 
-def _edge(edge_id: str, *, in_area: bool = True, vehicles: bool = True) -> dict[str, Any]:
+def _edge(
+    edge_id: str, *, in_area: bool = True, vehicles: bool = True, reverse: bool = False
+) -> dict[str, Any]:
+    start, end = ("j2", "j1") if reverse else ("j1", "j2")
     return {
         "type": "Feature",
         "id": edge_id,
         "properties": {
             "kind": "edge",
-            "fromJunctionId": "j1",
-            "toJunctionId": "j2",
+            "fromJunctionId": start,
+            "toJunctionId": end,
             "laneCount": 1,
             "speedMps": 13.9,
             "allowsVehicles": vehicles,
@@ -59,12 +63,14 @@ def _doc(
 def test_twin_rule_on_zona_rio_fixture() -> None:
     doc = load_json(ZONA_RIO_ROADS.read_bytes())
     roads = parse_roads(doc)
-    ids = {e.id for e in roads.edges}
-    twins = [i for i in ids if i.startswith("-") and i[1:] in ids]
-    assert twins, "fixture must contain twin pairs"
+    table = pair_twins(
+        {e.id: (e.properties.from_junction_id, e.properties.to_junction_id) for e in roads.edges}
+    )
+    twins = [i for i, t in table.items() if t.canonical_edge_id != i]
+    assert len(twins) == 984, "recorded pair count of the reference network (scenario-engine)"
     for twin in twins:
-        assert canonical_edge_id(twin, {i: 1 for i in ids}) == twin[1:]
-        assert canonical_edge_id(twin[1:], {i: 1 for i in ids}) == twin[1:]
+        assert canonical_edge_id(twin, table) == twin[1:]
+        assert canonical_edge_id(twin[1:], table) == twin[1:]
     shaped = network_summary(roads)
     shaped_ids = {e["edgeId"] for e in shaped["edges"]}
     assert not any(t in shaped_ids for t in twins)
@@ -73,7 +79,7 @@ def test_twin_rule_on_zona_rio_fixture() -> None:
 
 
 def test_lone_negative_edge_maps_to_itself_and_pair_is_two_way() -> None:
-    roads = parse_roads(_doc([_edge("-9"), _edge("5"), _edge("-5")]))
+    roads = parse_roads(_doc([_edge("-9"), _edge("5"), _edge("-5", reverse=True)]))
     shaped = network_summary(roads)
     by_id = {e["edgeId"]: e for e in shaped["edges"]}
     assert set(by_id) == {"-9", "5"}
@@ -91,7 +97,7 @@ def test_non_vehicle_edges_are_not_offered_and_study_area_comes_first() -> None:
 def test_stop_on_negative_twin_is_returned_on_the_canonical_edge() -> None:
     features = [
         _edge("E"),
-        _edge("-E"),
+        _edge("-E", reverse=True),
         {"type": "Feature", "id": "s1", "properties": {"kind": "stop", "edgeId": "-E"}},
         {"type": "Feature", "id": "s2", "properties": {"kind": "stop", "edgeId": "-lone"}},
     ]

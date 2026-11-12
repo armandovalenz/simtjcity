@@ -141,3 +141,45 @@ def test_packaged_wording_list_equals_the_contract_fixture() -> None:
     fixture = load_json(REPO_FIXTURE_PATH.read_bytes())
     loaded = CausalWordingList.load()
     assert {p: list(loaded.parts[p]) for p in loaded.parts} == fixture
+
+
+def test_wording_module_imports_in_a_shallow_install_path() -> None:
+    """Regression: a Lambda path such as /var/task has fewer than seven parents; computing the
+    repo fixture path must not raise at import (it raised IndexError before the fix)."""
+    from pathlib import Path
+
+    from simtj_planning_agent.guard.wording import _repo_fixture_path
+
+    shallow = Path("/var/task/simtj_planning_agent/guard/wording.py")
+    assert _repo_fixture_path(shallow) is None
+    assert _repo_fixture_path() is not None  # in this checkout the fixture path resolves
+
+
+def test_shrunk_counterexample_short_undeclared_name_inside_other_text() -> None:
+    """Committed counterexample of Property 17 (seed AEEBgWEBgXIBgWkAQQFBAEEA): the undeclared
+    candidate field ``ari`` is removed although the stored text contains "ari" elsewhere."""
+    from simtj_contracts import to_wire
+    from simtj_contracts.canonical_json import canonical_json
+
+    from simtj_planning_agent.guard.guard import guard_output
+    from simtj_planning_agent.testing.guard_support import (
+        TEST_WORDING,
+        make_candidate,
+        make_ctx,
+        make_index,
+        make_output,
+        to_raw,
+    )
+    from simtj_planning_agent.tools.ledger import ToolLedger
+
+    ctx = make_ctx()
+    first = make_candidate(ctx, candidate_id="cand-a")
+    first["ari"] = 0
+    second = make_candidate(ctx, candidate_id="cand-b")
+    result = guard_output(
+        to_raw(make_output([first, second])), ctx, make_index(), ToolLedger(), TEST_WORDING
+    )
+    assert result.proposal is not None
+    assert [c.candidate_id for c in result.proposal.candidates] == ["cand-b"]
+    stored = canonical_json(to_wire(result.proposal))
+    assert '"ari":' not in stored and "ari" in stored  # only inside other words

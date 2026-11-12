@@ -45,6 +45,7 @@ class PlanningRequestItem(_Strict):
     finished_at: str | None = Field(alias="finishedAt", default=None)
     attempt: int = Field(default=0, ge=0, le=10)
     created_by: str = Field(alias="createdBy")  # audit only, grants nothing (1.13)
+    caller_role: str | None = Field(alias="callerRole", default=None)  # 7.1 log line only
     correlation_id: str = Field(alias="correlationId")
     result_s3_key: str | None = Field(alias="resultS3Key", default=None)
     result_checksum: str | None = Field(alias="resultChecksum", default=None)

@@ -11,6 +11,7 @@ budget; junctions list signalized ones first.
 """
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Final
 
@@ -30,17 +31,65 @@ type ToolPayload = dict[str, Any]
 LABEL_SYNTHETIC_DEMAND: Final = "SYNTHETIC_DEMAND"
 LABEL_SIMULATED: Final = "SIMULATED"
 NO_VERIFIED_RUN: Final[ToolPayload] = {"available": False, "reason": "NO_VERIFIED_RUN"}
+# Bump on any change to what the shaping or cap functions return; it is part of toolSetVersion.
+SHAPING_VERSION: Final = "shaping@2"  # 2: ED-1 twins paired by endpoints (scenario engine)
 
 
-def canonical_edge_id(edge_id: str, edges: Mapping[str, object]) -> str:
-    """ED-1: an edge ``-X`` whose twin ``X`` exists maps to ``X``; any other edge to itself."""
-    if edge_id.startswith("-") and edge_id[1:] in edges:
-        return edge_id[1:]
-    return edge_id
+@dataclass(frozen=True, slots=True)
+class EdgeTwin:
+    """Twin-pair facts of one edge (ED-1), as ``buildNetworkContext`` computes them."""
+
+    canonical_edge_id: str
+    twin_edge_id: str | None
+    base_direction: str  # TWO_WAY for a pair, ONE_WAY_FORWARD for a lone edge
 
 
-def _edge_map(roads: Roads) -> dict[str, object]:
-    return {e.id: e for e in roads.edges}
+def _leading_dashes(edge_id: str) -> int:
+    return len(edge_id) - len(edge_id.lstrip("-"))
+
+
+def _code_unit_key(text: str) -> bytes:
+    return text.encode("utf-16-be", errors="surrogatepass")
+
+
+def pair_twins(ends: Mapping[str, tuple[str, str]]) -> dict[str, EdgeTwin]:
+    """Pair edge ``E`` (a to b) with ``-E`` (b to a), exactly as the TypeScript scenario engine.
+
+    ``ends`` maps an edge ID to ``(fromJunctionId, toJunctionId)``. Edges with fewer leading
+    dashes pair first, so ``X`` and ``-X`` pair before ``-X`` and ``--X`` could. A ``-X`` that
+    runs the same way as ``X`` is not its twin. The ID without the dash is canonical (ED-1).
+    """
+    ordered = sorted(ends, key=lambda i: (_leading_dashes(i), _code_unit_key(i)))
+    twin_of: dict[str, str] = {}
+    for edge_id in ordered:
+        candidate = f"-{edge_id}"
+        if edge_id in twin_of or candidate not in ends or candidate in twin_of:
+            continue
+        if ends[candidate] == (ends[edge_id][1], ends[edge_id][0]):
+            twin_of[edge_id] = candidate
+            twin_of[candidate] = edge_id
+    result: dict[str, EdgeTwin] = {}
+    for edge_id in ends:
+        twin = twin_of.get(edge_id)
+        is_twin_side = twin is not None and edge_id == f"-{twin}"
+        result[edge_id] = EdgeTwin(
+            canonical_edge_id=twin if is_twin_side and twin is not None else edge_id,
+            twin_edge_id=twin,
+            base_direction="ONE_WAY_FORWARD" if twin is None else "TWO_WAY",
+        )
+    return result
+
+
+def canonical_edge_id(edge_id: str, twins: Mapping[str, EdgeTwin]) -> str:
+    """The canonical edge of ``edge_id`` (ED-1, PA-22); an unknown ID maps to itself."""
+    twin = twins.get(edge_id)
+    return edge_id if twin is None else twin.canonical_edge_id
+
+
+def _twins(roads: Roads) -> dict[str, EdgeTwin]:
+    return pair_twins(
+        {e.id: (e.properties.from_junction_id, e.properties.to_junction_id) for e in roads.edges}
+    )
 
 
 def network_summary(roads: Roads) -> ToolPayload:
@@ -49,11 +98,11 @@ def network_summary(roads: Roads) -> ToolPayload:
     Edges: ``inStudyArea`` first, then ``edgeId``. A canonical edge whose twin exists is
     ``TWO_WAY``, any other is ``ONE_WAY_FORWARD``. Junctions: signalized first, then ID.
     """
-    edges = _edge_map(roads)
+    twins = _twins(roads)
     canonical = [
         e
         for e in roads.edges
-        if canonical_edge_id(e.id, edges) == e.id and e.properties.allows_vehicles
+        if canonical_edge_id(e.id, twins) == e.id and e.properties.allows_vehicles
     ]
     canonical.sort(key=lambda e: (not e.properties.in_study_area, e.id))
     shaped_edges: list[dict[str, Any]] = []
@@ -63,7 +112,7 @@ def network_summary(roads: Roads) -> ToolPayload:
             "edgeId": e.id,
             "fromJunctionId": p.from_junction_id,
             "toJunctionId": p.to_junction_id,
-            "baseDirection": "TWO_WAY" if f"-{e.id}" in edges else "ONE_WAY_FORWARD",
+            "baseDirection": twins[e.id].base_direction,
             "laneCount": p.lane_count,
             "speedMps": p.speed_mps,
             "allowsBus": p.allows_bus,
@@ -109,7 +158,7 @@ def signal_programs(roads: Roads) -> ToolPayload:
 
 def transit_routes(roads: Roads) -> ToolPayload:
     """At most 50 routes sorted by ID, with the stops of the listed routes (2.6, PA-22)."""
-    edges = _edge_map(roads)
+    twins = _twins(roads)
     routes = sorted(roads.transit_routes, key=lambda r: r.route_id)
     listed = routes[:MAX_TRANSIT_ROUTES]
     shaped_routes = []
@@ -124,7 +173,7 @@ def transit_routes(roads: Roads) -> ToolPayload:
         shaped_routes.append(item)
     wanted = {sid for r in listed for sid in r.stop_ids}
     stops = [
-        {"stopId": s.id, "edgeId": canonical_edge_id(s.properties.edge_id, edges)}
+        {"stopId": s.id, "edgeId": canonical_edge_id(s.properties.edge_id, twins)}
         for s in sorted(roads.stops, key=lambda s: s.id)
         if s.id in wanted
     ]

@@ -24,11 +24,11 @@
 // `iamGlobMatch`. A divergence between the two is a real permission-table defect
 // (that is the whole point of Property 12 — design "Zone set key prefix").
 //
-// Cross-spec gap G-01: `@simtj/contracts` ships no evaluation-report key
-// builder, so the `evaluationReport` key kind cannot be generated here; the
-// Self_Cleanup `evaluation-worker` delete is exercised by `permissions.test.ts`
-// and the example tests (task 4.9) instead. Every other S3 key kind in
-// `S3KeyKind` is covered.
+// The evaluation report key (`evaluationReportKey`, IR-020) is exported by
+// `@simtj/contracts` as a builder but is not yet an `S3KeyKind` (parseKey does not
+// recognise it). It is therefore covered here as a extra pseudo kind,
+// `evaluationReport`, with its own ownership row below; every `S3KeyKind` is
+// covered by the main table.
 
 import {
   type S3KeyKind,
@@ -49,6 +49,7 @@ import {
   runTrajectoryKey,
   runOutputKey,
   aiResultKey,
+  evaluationReportKey,
   demandManifestKey,
   demandOdInputsKey,
   demandVtypesKey,
@@ -68,6 +69,7 @@ import {
   evaluationRequestIdArbitrary,
   networkRevisionIdArbitrary,
   projectIdArbitrary,
+  reportIdArbitrary,
   runIdArbitrary,
   scenarioIdArbitrary,
   versionIdArbitrary,
@@ -209,7 +211,7 @@ interface Ownership {
 }
 
 // Reader and writer sets per key kind, read off the design "Permission table".
-// `evaluationReport` is intentionally absent: no builder exists for it (G-01).
+// `evaluationReport` is not an `S3KeyKind`; see `EVALUATION_REPORT_OWNERSHIP`.
 const OWNERSHIP: Record<S3KeyKind, Ownership> = {
   // Network revision artifacts: read by artifact-access / zone-set / run-validator
   // / sumo-task / network-prep-task / demand-build-task over the whole-revision
@@ -420,6 +422,12 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
   },
 };
 
+/** The evaluation report key (not yet an `S3KeyKind`): only the evaluation-worker writes or self-deletes it. */
+const EVALUATION_REPORT_OWNERSHIP: Ownership = {
+  readers: ['approval'],
+  writers: ['evaluation-worker'],
+};
+const EVALUATION_REPORT_DELETERS: readonly RoleId[] = ['evaluation-worker'];
 /** The expected delete-owner set for a key kind (Property 12 delete rule). */
 function expectedDeleters(kind: S3KeyKind): RoleId[] {
   const roles = new Set<RoleId>([PROJECT_DELETE_WORKER]);
@@ -540,6 +548,25 @@ describe('Feature: infrastructure-security', () => {
 
         // DeleteObject: the matching-role set equals the exact delete-owner set.
         expect(matchingRoles(DELETE_BY_ROLE, key)).toEqual(expectedDeleters(kind));
+      }),
+    );
+  });
+});
+describe('Feature: infrastructure-security (evaluation report key)', () => {
+  it('Property 12: evaluationReportKey is written and self-deleted only by evaluation-worker (Validates: Requirements 2.11, 3.4, 3.16, 22.6)', () => {
+    const keyArb = fc
+      .record({ projectId: projectIdArbitrary, reportId: reportIdArbitrary })
+      .map(evaluationReportKey);
+    fc.assert(
+      fc.property(keyArb, (key) => {
+        const getters = new Set(matchingRoles(GET_BY_ROLE, key));
+        for (const reader of EVALUATION_REPORT_OWNERSHIP.readers) {
+          expect(getters.has(reader), `declared reader ${reader} does not match ${key}`).toBe(true);
+        }
+        expect(matchingRoles(PUT_BY_ROLE, key)).toEqual([...EVALUATION_REPORT_OWNERSHIP.writers]);
+        expect(matchingRoles(DELETE_BY_ROLE, key)).toEqual(
+          [PROJECT_DELETE_WORKER, ...EVALUATION_REPORT_DELETERS].sort(),
+        );
       }),
     );
   });

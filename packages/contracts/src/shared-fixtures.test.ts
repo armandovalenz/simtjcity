@@ -25,6 +25,27 @@ describe('Feature: data-contracts, shared fixtures (DC-34)', () => {
     }
   });
 
+  it('wording/winner-wording.json holds the six en-US and six es-MX ranking phrases (DC-40, R-EV-2)', () => {
+    const list = readJson('wording', 'winner-wording.json') as Record<string, string[]>;
+    expect(Object.keys(list).sort()).toEqual(['en-US', 'es-MX']);
+    expect(list['en-US']).toEqual([
+      'winner',
+      'wins',
+      'best candidate',
+      'outperforms',
+      'is better than',
+      'is worse than',
+    ]);
+    expect(list['es-MX']).toEqual([
+      'ganador',
+      'gana',
+      'mejor candidato',
+      'supera',
+      'es mejor que',
+      'es peor que',
+    ]);
+  });
+
   it('network/ed1-twin-pairs.json: the index parses and `expected` follows the ED-1 rule', () => {
     interface Edge {
       edgeId: string;

@@ -1034,3 +1034,13 @@ from `simtj_contracts` and drop the `_generated` import (planning-agent).
   additive to the constant, but `PLANNING_FAILURE_CATEGORIES` is asserted equal to planning's own
   `FailureCategory` literal (`worker/test_policy.py`), so adding it needs planning-agent's change in
   the same step. Say so and it is a one-line constant plus fixtures.
+
+### DC-40 — Winner_Wording_List fixture (integrated-e2e R-EV-2)
+- **`fixtures/wording/winner-wording.json`**: the ranking phrases forbidden when a comparison is
+  not comparable, in the same shape as `banned-wording.json` (`{"en-US": [...], "es-MX": [...]}`,
+  six phrases each, as defined in `ai-evaluation-agent` requirements). Values equal
+  `WINNER_WORDING` in `services/agents/evaluation/.../guard/wording.py`. Both `shared-fixtures`
+  suites assert the exact lists. No schema or constant is added; no `schemaVersion` moves.
+- **evaluation-agent:** optional; package the fixture like `banned-wording.json` and assert equality
+  with `WINNER_WORDING`. **integration-owner:** loads this file in `tests/e2e` wording helpers.
+- No other contracts-owned request (R-CON-*) exists in the integrated-e2e spec.

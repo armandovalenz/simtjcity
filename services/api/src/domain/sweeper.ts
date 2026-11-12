@@ -49,7 +49,11 @@ const VERSION_KINDS: ReadonlySet<S3KeyKind> = new Set<S3KeyKind>([
  * X-07). Swept only when their Planning_Request is `FAILED`: the worker that lost the
  * `RUNNING → SUCCEEDED` race left the object behind.
  */
-const AI_KINDS: ReadonlySet<S3KeyKind> = new Set<S3KeyKind>(['aiResult']);
+const AI_KINDS: ReadonlySet<S3KeyKind> = new Set<S3KeyKind>([
+  'aiResult',
+  // An S3KeyKind since DC-37; swept only when no EvaluationRequest references the report.
+  'evaluationReport',
+]);
 /**
  * Demand artifacts are never swept (IR-023): a Demand_Revision is immutable and published by the
  * `synthetic-demand` builder, whose pointer the sweeper cannot resolve from a key alone.

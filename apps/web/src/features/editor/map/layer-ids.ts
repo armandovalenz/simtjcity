@@ -41,3 +41,31 @@ export const IMAGE = Object.freeze({
 
 /** The property that feature IDs are promoted from, so SUMO IDs such as `-123#1` work (1.4). */
 export const PROMOTE_ID = 'fid';
+
+/** Sources and layers of the zone, desire line and study area box overlays (19, 23, 18). */
+export const AUX_SRC = Object.freeze({
+  zones: 'ed-zones',
+  gateways: 'ed-gateways',
+  desire: 'ed-desire',
+  box: 'ed-box',
+} as const);
+
+export const AUX_LAYER = Object.freeze({
+  zonesHatch: 'ed-zones-hatch',
+  zonesInternalOutline: 'ed-zones-internal-outline',
+  zonesSurroundingOutline: 'ed-zones-surrounding-outline',
+  zonesSelected: 'ed-zones-selected',
+  zonesLabel: 'ed-zones-label',
+  gatewayDiamond: 'ed-gateway-diamond',
+  gatewayLabel: 'ed-gateway-label',
+  trafficInput: 'ed-traffic-input',
+  desireSolid: 'ed-desire-solid',
+  desireDashed: 'ed-desire-dashed',
+  desireSelected: 'ed-desire-selected',
+  desireArrow: 'ed-desire-arrow',
+  fixtureDim: 'ed-fixture-dim',
+  fixtureOutline: 'ed-fixture-outline',
+  fixtureLabel: 'ed-fixture-label',
+  boxValid: 'ed-box-valid',
+  boxInvalid: 'ed-box-invalid',
+} as const);

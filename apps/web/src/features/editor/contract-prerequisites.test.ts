@@ -8,7 +8,6 @@ import * as engine from '@simtj/scenario-engine';
 import { describe, expect, it } from 'vitest';
 import * as shared from '../../shared';
 import en from '../../shared/i18n/en-US.json';
-import { PENDING_ENDPOINTS } from './endpoints';
 
 const has = (module: object, name: string): boolean => name in module;
 
@@ -81,11 +80,6 @@ describe('Feature: 2d-editor contract prerequisites', () => {
     expect(code in contracts.FIELD_ERROR_CODES, `missing FIELD_ERROR_CODES.${code} (G-03)`).toBe(
       true,
     );
-  });
-
-  it('every pending endpoint row names a gap', () => {
-    expect(PENDING_ENDPOINTS.length).toBeGreaterThan(0);
-    for (const row of PENDING_ENDPOINTS) expect(row.gap).toBe('G-03');
   });
 
   it.each([

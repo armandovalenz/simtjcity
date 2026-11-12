@@ -3,7 +3,9 @@
 // on every change of the Working_Patch_Set, and feature state follows selection and highlight.
 import { applyPatchSet } from '@simtj/scenario-engine';
 import { useEffect, useMemo, useRef, type ReactElement } from 'react';
-import { useMap, useT } from '../../../shared';
+import { useLogger, useMap, useT } from '../../../shared';
+import { editorLog } from '../session/editor-log';
+import { browserClock, perfEntry } from '../session/perf';
 import { cameraStoreKey, parseCameraEntry, type CameraView } from '../session/camera-store';
 import { useDispatch, useEditorState, useRegisterMapControls } from '../session/store';
 import { desiredFeatureState } from './feature-state';
@@ -28,6 +30,13 @@ export function NetworkOverlay(): ReactElement | null {
   const dispatch = useDispatch();
   const register = useRegisterMapControls();
   const controller = useRef<OverlayController | null>(null);
+  const logger = useLogger();
+  // Network artifacts in state to the first overlay render, and map click to highlight (14.1).
+  const readyAt = useRef<number | null>(null);
+  const clickAt = useRef<number | null>(null);
+  if (state.area !== null && readyAt.current === null) readyAt.current = browserClock.now();
+  const drawingRef = useRef(false);
+  drawingRef.current = state.zones.drawing;
   const area = state.area;
   const projectId = state.projectId;
   const aiSuggested = t('editor.overlay.aiSuggested');
@@ -45,6 +54,10 @@ export function NetworkOverlay(): ReactElement | null {
       [SRC.stops]: stopSourceData(area.roads),
     });
     controller.current = overlay;
+    if (readyAt.current !== null && Number.isFinite(readyAt.current)) {
+      logger.log(editorLog(perfEntry('editor.perf.firstOverlay', readyAt.current, browserClock)));
+      readyAt.current = Number.POSITIVE_INFINITY;
+    }
     return () => {
       overlay.dispose();
       controller.current = null;
@@ -82,12 +95,24 @@ export function NetworkOverlay(): ReactElement | null {
     const overlay = controller.current;
     if (overlay === null || area === null) return;
     overlay.setFeatureState(desiredFeatureState(area.context, state.selection, state.highlight));
+    if (clickAt.current !== null) {
+      logger.log(
+        editorLog(perfEntry('editor.perf.clickToHighlight', clickAt.current, browserClock)),
+      );
+      clickAt.current = null;
+    }
   }, [port, area, state.selection, state.highlight]);
 
   // Clicks and camera movement.
   useEffect(() => {
     if (port === null || area === null) return undefined;
     const onClick = (event: MapClickEvent): void => {
+      // While the Zone_Drawing_Tool draws, a click adds a vertex instead of selecting (20.4).
+      if (drawingRef.current) {
+        dispatch({ type: 'zoneVertexClicked', position: [event.lngLat.lng, event.lngLat.lat] });
+        return;
+      }
+      clickAt.current = browserClock.now();
       const next = clickToEvent(area.featureIndex, area.context.networkRevisionId, event.lngLat);
       if (next !== null) dispatch(next);
     };
@@ -146,6 +171,9 @@ export function NetworkOverlay(): ReactElement | null {
       fitFeatures: (ids) => {
         const bounds = boundsOfFeatures(area.roads, ids);
         if (bounds !== null) port.fitBounds(bounds, { padding: 64, maxZoom: 18 });
+      },
+      fitBounds: (bounds) => {
+        port.fitBounds(bounds, { padding: 64, maxZoom: 18 });
       },
     });
     // The overlay mounts after the load finished, so the first camera is set here (1.6, 1.7).

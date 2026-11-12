@@ -1,0 +1,270 @@
+// Zone_Drawing_Tool (Requirements 20.2 to 20.19). Rendered only with `zones.draw` (Admin, 20.2).
+// "Draw zone" adds one vertex per map click and closes the polygon with Enter or "Finish zone"
+// (20.4); every vertex is also editable as text in the Vertex_List_Editor, which is the keyboard path.
+// "Link gateway road segment" takes the road segment selected on the map (the Spatial_Lookup) or one
+// chosen from the list. The gateway candidate list from `@simtj/geospatial` (G-04) is not exported
+// yet, so the list holds every road segment of the network and the Zone_Set_Service checks the
+// gateway tolerance (GATEWAY_EDGE_NOT_ON_BOUNDARY is listed by zone name on a 400).
+import { useId, useMemo, useState, type ReactElement } from 'react';
+import { ErrorMessage } from '../../../shared';
+import { useEditorT } from '../i18n/editor-messages';
+import { zoneSaveBlock } from '../session/reduce-aux';
+import { zoneDraftDirty } from '../session/editor-state';
+import { useAvailability, useDispatch, useEditorState } from '../session/store';
+import { VertexListEditor } from './VertexListEditor';
+import { zoneSetErrorRows } from './zone-errors';
+
+export function ZoneDrawingTool(): ReactElement | null {
+  const t = useEditorT();
+  const state = useEditorState();
+  const dispatch = useDispatch();
+  const availability = useAvailability();
+  const zoneSelectId = useId();
+  const nameId = useId();
+  const kindId = useId();
+  const edgeSelectId = useId();
+  const reasonId = useId();
+  const [edgeChoice, setEdgeChoice] = useState('');
+  const zones = state.zones;
+  const area = state.area;
+  const edges = useMemo(() => {
+    if (area === null) return [];
+    return [...area.context.edges.values()]
+      .filter((e) => e.canonicalEdgeId === e.edgeId)
+      .map((e) => ({ id: e.edgeId, label: e.name ?? e.edgeId }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'en') || a.id.localeCompare(b.id, 'en'));
+  }, [area]);
+  if (!availability['zones.draw'] || state.load.kind !== 'ready' || area === null) return null;
+  if (zones.kind !== 'ready' && zones.kind !== 'none') return null;
+  if (zones.networkMismatch) return null;
+
+  const saving = zones.save.kind === 'inFlight';
+  const draft = zones.draft;
+  const selected = draft.zones.find((z) => z.zoneId === zones.selectedZoneId) ?? null;
+  const block = zoneSaveBlock(draft);
+  const dirty = zoneDraftDirty(state);
+  const mapSelectedEdge = state.selection?.kind === 'edge' ? state.selection.id : null;
+  const edgeName = (id: string): string => area.context.edges.get(id)?.name ?? id;
+  const rows = zones.save.kind === 'failed' ? zoneSetErrorRows(zones.saveFieldErrors, draft) : [];
+
+  return (
+    <section
+      aria-labelledby="ed-zone-tool-h"
+      onKeyDown={(e) => {
+        if (zones.drawing && e.key === 'Enter' && !(e.target instanceof HTMLInputElement)) {
+          e.preventDefault();
+          dispatch({ type: 'zoneDrawFinished' });
+        }
+      }}
+    >
+      <h3 id="ed-zone-tool-h">{t('editor.zones.tool.heading')}</h3>
+      {dirty ? <p>{t('editor.zones.unsaved')}</p> : null}
+      <button
+        type="button"
+        aria-pressed={zones.drawing}
+        disabled={saving}
+        onClick={() => {
+          dispatch({ type: 'zoneDrawToggled' });
+        }}
+      >
+        {zones.drawing ? t('editor.zones.tool.cancelDraw') : t('editor.zones.draw')}
+      </button>
+      {zones.drawing ? (
+        <div>
+          <p>{t('editor.zones.tool.drawing')}</p>
+          <p role="status">
+            {t('editor.zones.tool.pending', { count: String(zones.pending.length) })}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              dispatch({ type: 'zoneDrawFinished' });
+            }}
+          >
+            {t('editor.zones.tool.finish')}
+          </button>
+        </div>
+      ) : null}
+      {draft.zones.length > 0 ? (
+        <div>
+          <label htmlFor={zoneSelectId}>{t('editor.zones.tool.zoneLabel')}</label>{' '}
+          <select
+            id={zoneSelectId}
+            value={zones.selectedZoneId ?? ''}
+            onChange={(e) => {
+              if (e.target.value !== '')
+                dispatch({ type: 'zoneHighlighted', zoneId: e.target.value });
+            }}
+          >
+            <option value="">{t('editor.zones.tool.chooseZone')}</option>
+            {draft.zones.map((z) => (
+              <option key={z.zoneId} value={z.zoneId}>
+                {z.name === '' ? z.zoneId : z.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+      {selected === null ? null : (
+        <fieldset disabled={saving}>
+          <legend>{selected.name === '' ? selected.zoneId : selected.name}</legend>
+          {availability['zones.name'] ? (
+            <div>
+              <label htmlFor={nameId}>{t('editor.zones.name')}</label>{' '}
+              <input
+                id={nameId}
+                type="text"
+                value={selected.name}
+                maxLength={120}
+                onChange={(e) => {
+                  dispatch({ type: 'zoneRenamed', zoneId: selected.zoneId, name: e.target.value });
+                }}
+              />
+            </div>
+          ) : null}
+          {availability['zones.kind'] ? (
+            <div>
+              <label htmlFor={kindId}>{t('editor.zones.kind')}</label>{' '}
+              <select
+                id={kindId}
+                value={selected.kind}
+                onChange={(e) => {
+                  dispatch({
+                    type: 'zoneKindSet',
+                    zoneId: selected.zoneId,
+                    kind: e.target.value === 'SURROUNDING' ? 'SURROUNDING' : 'INTERNAL',
+                  });
+                }}
+              >
+                <option value="INTERNAL">{t('editor.zones.kind.INTERNAL')}</option>
+                <option value="SURROUNDING">{t('editor.zones.kind.SURROUNDING')}</option>
+              </select>
+            </div>
+          ) : null}
+          <VertexListEditor zone={selected} />
+          {selected.kind === 'SURROUNDING' && availability['zones.linkGateway'] ? (
+            <div>
+              <label htmlFor={edgeSelectId}>{t('editor.zones.tool.gatewayEdge')}</label>{' '}
+              <select
+                id={edgeSelectId}
+                value={edgeChoice !== '' ? edgeChoice : (mapSelectedEdge ?? '')}
+                onChange={(e) => {
+                  setEdgeChoice(e.target.value);
+                }}
+              >
+                <option value="">{t('editor.zones.tool.chooseEdge')}</option>
+                {edges.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.label === e.id ? e.id : `${e.label} (${e.id})`}
+                  </option>
+                ))}
+              </select>{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  const edgeId = edgeChoice !== '' ? edgeChoice : mapSelectedEdge;
+                  if (edgeId !== null && edgeId !== '') {
+                    dispatch({ type: 'zoneGatewayLinked', zoneId: selected.zoneId, edgeId });
+                    setEdgeChoice('');
+                  }
+                }}
+              >
+                {t('editor.zones.linkGateway')}
+              </button>
+              <ul>
+                {selected.gatewayEdgeIds.map((edgeId) => (
+                  <li key={edgeId}>
+                    {edgeName(edgeId)}{' '}
+                    {availability['zones.unlinkGateway'] ? (
+                      <button
+                        type="button"
+                        aria-label={t('editor.zones.tool.unlinkN', { edgeName: edgeName(edgeId) })}
+                        onClick={() => {
+                          dispatch({
+                            type: 'zoneGatewayUnlinked',
+                            zoneId: selected.zoneId,
+                            edgeId,
+                          });
+                        }}
+                      >
+                        {t('editor.zones.unlinkGateway')}
+                      </button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {availability['zones.delete'] ? (
+            <button
+              type="button"
+              onClick={() => {
+                dispatch({ type: 'zoneDeleted', zoneId: selected.zoneId });
+              }}
+            >
+              {t('editor.zones.delete')}
+            </button>
+          ) : null}
+        </fieldset>
+      )}
+      {availability['zones.save'] ? (
+        <div>
+          <button
+            type="button"
+            disabled={saving || block !== null || !dirty}
+            aria-describedby={block !== null ? reasonId : undefined}
+            onClick={() => {
+              dispatch({ type: 'zoneSaveRequested' });
+            }}
+          >
+            {t('editor.zones.save')}
+          </button>
+          {block === null ? null : (
+            <span id={reasonId}>
+              {' '}
+              {t(block === 'noZones' ? 'editor.zones.noZones' : 'editor.zones.nameRequired')}
+            </span>
+          )}
+          {saving ? <p role="status">{t('editor.zones.tool.saving')}</p> : null}
+        </div>
+      ) : null}
+      {zones.save.kind === 'failed' ? (
+        <div>
+          {rows.length > 0 ? (
+            <ul role="alert">
+              {rows.map((row, i) => (
+                <li key={`${row.path}:${String(i)}`}>
+                  {row.key === null
+                    ? t('editor.zones.error.generic', {
+                        zoneName: row.zoneName ?? '',
+                        code: row.code,
+                      })
+                    : t(row.key, {
+                        zoneName: row.zoneName ?? '',
+                        edgeId: row.params['edgeId'] ?? '',
+                        maxZones: row.params['maxZones'] ?? '',
+                      })}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <ErrorMessage
+            error={zones.save.error}
+            knownFieldPaths={new Set(zones.saveFieldErrors.map((f) => f.path))}
+            onRetry={() => {
+              dispatch({ type: 'zoneSaveRetry' });
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              dispatch({ type: 'zoneSaveDismissed' });
+            }}
+          >
+            {t('editor.save.dismiss')}
+          </button>
+        </div>
+      ) : null}
+    </section>
+  );
+}

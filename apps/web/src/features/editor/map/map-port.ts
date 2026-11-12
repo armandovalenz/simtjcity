@@ -27,6 +27,8 @@ export interface MapClickEvent {
   readonly lngLat: { readonly lng: number; readonly lat: number };
 }
 
+export type MapEventType = 'click' | 'move' | 'style.load' | 'mousedown' | 'mouseup';
+
 export interface MapPort {
   addSource(id: string, spec: GeoJsonSourceSpec): void;
   getSource(id: string): { setData(data: unknown): void } | undefined;
@@ -39,8 +41,8 @@ export interface MapPort {
   removeFeatureState(feature: { source: string; id?: string }, key?: string): void;
   hasImage(id: string): boolean;
   addImage(id: string, image: ImageData, options?: ImageOptions): void;
-  on(type: 'click' | 'move' | 'style.load', fn: (event: never) => void): void;
-  off(type: 'click' | 'move' | 'style.load', fn: (event: never) => void): void;
+  on(type: MapEventType, fn: (event: never) => void): void;
+  off(type: MapEventType, fn: (event: never) => void): void;
   fitBounds(
     bounds: readonly [LngLat, LngLat],
     options?: { padding?: number; maxZoom?: number },
@@ -52,4 +54,8 @@ export interface MapPort {
   getBearing(): number;
   getPitch(): number;
   getCanvasContainer(): HTMLElement;
+  /** Screen position of a coordinate, for the Box_Draft keyboard handle (18.6). */
+  project?(lngLat: LngLat): { x: number; y: number };
+  /** Turned off while the user drags a box, so the drag sets corners instead of panning (18.4). */
+  readonly dragPan?: { enable(): void; disable(): void };
 }

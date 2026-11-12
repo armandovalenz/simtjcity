@@ -45,7 +45,9 @@ async function editPhase(user: ReturnType<typeof userEvent.setup>, value: string
 describe('Feature: 2d-editor load (Requirements 1.1 to 1.5, 1.8, 13.3)', () => {
   it('loads the scenario head, the area and four artifacts through the Api_Client and one fetch each', async () => {
     const view = await open();
-    expect(view.api.calls.map((c) => c.id).sort()).toEqual([
+    // The zone reads (19.1) follow the network load and never hold up the overlay.
+    await screen.findByText('Zone set zones-test0001');
+    const network = [
       'areas.get',
       'network.artifact',
       'network.artifact',
@@ -53,9 +55,25 @@ describe('Feature: 2d-editor load (Requirements 1.1 to 1.5, 1.8, 13.3)', () => {
       'scenarios.get',
       'versions.artifact',
       'versions.get',
-    ]);
-    // The only fetch is the presigned artifact: no credentials, no custom headers.
-    expect(view.fetched.urls).toHaveLength(4);
+    ];
+    const zones = [
+      'demandRevisions.artifact',
+      'demandRevisions.get',
+      'zoneSets.artifact',
+      'zoneSets.get',
+      'zoneSets.list',
+    ];
+    expect(view.api.calls.map((c) => c.id).sort()).toEqual([...network, ...zones].sort());
+    // The network artifacts come first; the overlay does not wait for the zone reads.
+    const firstZoneRead = view.api.calls.findIndex((c) => zones.includes(c.id));
+    expect(
+      view.api.calls
+        .slice(0, firstZoneRead)
+        .map((c) => c.id)
+        .sort(),
+    ).toEqual(network);
+    // The only fetches are presigned artifacts: no credentials, no custom headers.
+    expect(view.fetched.urls).toHaveLength(6);
     for (const init of view.fetched.init) {
       expect(init).toEqual({ credentials: 'omit', method: 'GET' });
     }
@@ -149,7 +167,7 @@ describe('Feature: 2d-editor feature list and Inspector (Requirements 8.4 to 8.7
     await open();
     await user.click(screen.getByRole('option', { name: 'Intersection: a' }));
     expect(screen.getByText('This intersection has no traffic signal.')).toBeTruthy();
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('table', { name: 'Signal phases' })).toBeNull();
   });
 });
 

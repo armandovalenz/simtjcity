@@ -3,7 +3,20 @@
 // returns focus to the feature list (8.7). Network artifacts gate everything: until all of them
 // parsed and agree, no overlay and no editing control exist (1.8, 13.3).
 import type { KeyboardEvent, ReactElement, ReactNode } from 'react';
-import { ErrorMessage, MapProvider, useT } from '../../shared';
+import { Link } from 'react-router';
+import { ErrorMessage, MapProvider } from '../../shared';
+import { AreaModeBanner } from './area-mode/AreaModeBanner';
+import { DemandPanel } from './demand/DemandPanel';
+import { DesireFilterProvider } from './demand/desire-filter';
+import { useEditorT } from './i18n/editor-messages';
+import { BoxLayer } from './map/BoxLayer';
+import { DesireLineLayer } from './map/DesireLineLayer';
+import { ZoneLayer } from './map/ZoneLayer';
+import { BoxHandle } from './study-area/BoxHandle';
+import { StudyAreaSelector } from './study-area/StudyAreaSelector';
+import { statusKey } from './study-area/area-status';
+import { ZoneDrawingTool } from './zones/ZoneDrawingTool';
+import { ZoneList } from './zones/ZoneList';
 import { NetworkOverlay } from './map/NetworkOverlay';
 import { ConflictDialog } from './panels/ConflictDialog';
 import { FEATURE_LIST_ID, FeatureList } from './panels/FeatureList';
@@ -13,7 +26,7 @@ import { DisclosureLabels, ReadOnlyBanner, RunGateNotice } from './panels/Notice
 import { ProposalReviewPanel } from './proposals/ProposalReviewPanel';
 import { Toolbar, useEditorShortcuts } from './panels/Toolbar';
 import { TransitRouteEditor } from './panels/TransitRouteEditor';
-import { useDispatch, useEditorState } from './session/store';
+import { useAvailability, useDispatch, useEditorState } from './session/store';
 import { UnsavedGuard } from './session/unsaved-guard';
 
 /** Zona Río; the overlay replaces it with the study area bounds or the stored camera. */
@@ -21,8 +34,9 @@ const INITIAL_VIEW = { center: [-117.0, 32.53] as [number, number], zoom: 13 };
 
 /** `mapChildren` lets a test mount a probe inside the Map_Provider; production passes nothing. */
 export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): ReactElement {
-  const t = useT();
+  const t = useEditorT();
   const state = useEditorState();
+  const availability = useAvailability();
   const dispatch = useDispatch();
   const shortcut = useEditorShortcuts();
   const load = state.load;
@@ -37,8 +51,32 @@ export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): Re
   };
 
   let body: ReactElement;
-  if (state.mode === 'picker') {
-    body = <p>{t('editor.picker.body')}</p>;
+  if (state.mode === 'picker' && state.studyArea !== null) {
+    body = (
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 400px) 1fr', gap: 16 }}>
+        <div>
+          <StudyAreaSelector />
+        </div>
+        <div style={{ height: '70vh', minHeight: 480, position: 'relative' }}>
+          <MapProvider initialView={INITIAL_VIEW}>
+            <BoxLayer />
+            <BoxHandle />
+            {props.mapChildren}
+          </MapProvider>
+        </div>
+      </div>
+    );
+  } else if (state.mode === 'picker') {
+    body = (
+      <>
+        <p>{t('editor.picker.body')}</p>
+        {availability['studyArea.prepare'] ? (
+          <p>
+            <Link to={{ search: 'view=studyArea' }}>{t('editor.studyArea.start')}</Link>
+          </p>
+        ) : null}
+      </>
+    );
   } else if (load.kind === 'idle' || load.kind === 'loading') {
     body = <p role="status">{t('editor.load.loading')}</p>;
   } else if (load.kind === 'error') {
@@ -65,25 +103,36 @@ export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): Re
       </div>
     );
   } else if (load.kind === 'areaNotReady') {
-    body = <p role="status">{t('editor.load.areaNotReady', { status: load.status })}</p>;
+    const key = statusKey(load.status);
+    body = (
+      <p role="status">
+        {t('editor.load.areaNotReady', { status: key === null ? load.status : t(key) })}
+      </p>
+    );
   } else {
     body = (
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 400px) 1fr', gap: 16 }}>
         <div>
           <ReadOnlyBanner />
+          <AreaModeBanner />
           <FeatureList />
           <Inspector />
           <TransitRouteEditor />
           <IssueList />
           <Toolbar />
-          <ProposalReviewPanel />
+          {state.mode === 'version' ? <ProposalReviewPanel /> : null}
           <RunGateNotice />
           <ConflictDialog />
           <DisclosureLabels />
+          <ZoneList />
+          <ZoneDrawingTool />
+          <DemandPanel />
         </div>
         <div style={{ height: '70vh', minHeight: 480, position: 'relative' }}>
           <MapProvider initialView={INITIAL_VIEW}>
             <NetworkOverlay />
+            <ZoneLayer />
+            <DesireLineLayer />
             {props.mapChildren}
           </MapProvider>
         </div>
@@ -92,10 +141,12 @@ export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): Re
   }
 
   return (
-    <section aria-labelledby="ed-title" onKeyDown={onKeyDown}>
-      <h2 id="ed-title">{t('editor.title')}</h2>
-      {body}
-      <UnsavedGuard />
-    </section>
+    <DesireFilterProvider>
+      <section aria-labelledby="ed-title" onKeyDown={onKeyDown}>
+        <h2 id="ed-title">{t('editor.title')}</h2>
+        {body}
+        <UnsavedGuard />
+      </section>
+    </DesireFilterProvider>
   );
 }

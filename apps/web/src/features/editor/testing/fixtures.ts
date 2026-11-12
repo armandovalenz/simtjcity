@@ -391,3 +391,210 @@ export function must<T>(value: T | null | undefined, what = 'value'): T {
   if (value === null || value === undefined) throw new Error(`expected ${what}`);
   return value;
 }
+
+// --- Zones and demand of the small network -------------------------------------------------------
+// One internal zone inside the study area box and one surrounding zone east of it whose gateway is
+// the out-of-area edge F. Test use only; the Zona Río zones are under `fixtures/zona-rio/zones`.
+export const ZONE_SET_ID = 'zones-test0001';
+export const DEMAND_ZONE_SET_ID = ZONE_SET_ID;
+export function smallZoneSet(net = NET_ID, zoneSetRevisionId = ZONE_SET_ID): ContractOf<'ZoneSet'> {
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION.ZoneSet,
+    zoneSetRevisionId,
+    networkRevisionId: net,
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [-117.0008, 32.4992],
+              [-116.9985, 32.4992],
+              [-116.9985, 32.5008],
+              [-117.0008, 32.5008],
+              [-117.0008, 32.4992],
+            ],
+          ],
+        },
+        properties: {
+          zoneId: 'zone-centro',
+          name: 'Centro',
+          kind: 'INTERNAL',
+          gatewayEdgeIds: [],
+          sourceEdgeIds: ['E', 'L'],
+          sinkEdgeIds: ['E', 'L'],
+        },
+      },
+      {
+        type: 'Feature',
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [-116.9958, 32.498],
+              [-116.993, 32.498],
+              [-116.993, 32.502],
+              [-116.9958, 32.502],
+              [-116.9958, 32.498],
+            ],
+          ],
+        },
+        properties: {
+          zoneId: 'zone-otay',
+          name: 'Otay',
+          kind: 'SURROUNDING',
+          gatewayEdgeIds: ['F'],
+          sourceEdgeIds: [],
+          sinkEdgeIds: [],
+        },
+      },
+    ],
+  };
+}
+export function zonePointer(
+  zoneSetRevisionId = ZONE_SET_ID,
+  createdAt = '2026-10-30T20:00:00Z',
+  net = NET_ID,
+): ContractOf<'ZoneSetPointer'> {
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION.ZoneSetPointer,
+    projectId: PROJECT_ID,
+    areaId: AREA_ID,
+    zoneSetRevisionId,
+    parentZoneSetRevisionId: null,
+    networkRevisionId: net,
+    manifestS3Key: `projects/${PROJECT_ID}/areas/${AREA_ID}/zone-sets/${zoneSetRevisionId}/manifest.json`,
+    manifestChecksum: `sha256:${'b'.repeat(64)}`,
+    status: 'READY',
+    createdBy: USER_SUB,
+    createdAt,
+  };
+}
+export function zoneManifest(
+  zoneSetRevisionId = ZONE_SET_ID,
+  net = NET_ID,
+): ContractOf<'ZoneSetManifest'> {
+  const key = (name: string): string =>
+    `projects/${PROJECT_ID}/areas/${AREA_ID}/zone-sets/${zoneSetRevisionId}/${name}`;
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION.ZoneSetManifest,
+    zoneSetRevisionId,
+    parentZoneSetRevisionId: null,
+    networkRevisionId: net,
+    areaId: AREA_ID,
+    zoneCount: 2,
+    gatewayToleranceMeters: 15,
+    artifacts: [
+      {
+        role: 'zonesGeojson',
+        s3Key: key('zones.geojson'),
+        checksum: `sha256:${'c'.repeat(64)}`,
+        bytes: 10,
+      },
+      {
+        role: 'zonesTaz',
+        s3Key: key('zones.taz.xml'),
+        checksum: `sha256:${'d'.repeat(64)}`,
+        bytes: 10,
+      },
+    ],
+    createdBy: USER_SUB,
+    createdAt: '2026-10-30T20:00:00Z',
+  };
+}
+export function demandPointerView(
+  demandRevisionId = DEMAND_ID,
+  zoneSetRevisionId = ZONE_SET_ID,
+): ContractOf<'DemandPointerView'> {
+  return {
+    demandRevisionId,
+    networkRevisionId: NET_ID,
+    zoneSetRevisionId,
+    synthetic: true,
+    dataLabel: 'SYNTHETIC_DEMAND',
+    createdAt: '2026-10-30T20:00:00Z',
+  };
+}
+export function smallOdInputs(): ContractOf<'DemandOdInputs'> {
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION.DemandOdInputs,
+    trafficInputs: [{ edgeId: 'F', zoneId: 'zone-otay', direction: 'BOTH' }],
+    odMatrix: [
+      {
+        originZoneId: 'zone-centro',
+        destinationZoneId: 'zone-otay',
+        vehicleClass: 'passenger',
+        vehiclesPerHour: 120,
+      },
+      {
+        originZoneId: 'zone-otay',
+        destinationZoneId: 'zone-centro',
+        vehicleClass: 'passenger',
+        vehiclesPerHour: 80,
+      },
+    ],
+    timeProfile: {
+      timeWindow: { startSeconds: 25_200, endSeconds: 28_800 },
+      sliceSeconds: 900,
+      sliceShares: [0.2, 0.3, 0.3, 0.2],
+    },
+  };
+}
+
+/** `loadedState` plus the zone reads and the stored OD inputs, answered in order. */
+export function loadedWithZones(
+  env: ReducerEnv,
+  options: Parameters<typeof loadedState>[1] = {},
+): EditorState {
+  const state = loadedState(env, options);
+  const token = state.loadToken;
+  return drive(state, env, [
+    {
+      type: 'apiResult',
+      tag: 'zonePointers',
+      token,
+      result: ok({ items: [zonePointer()], nextCursor: null }),
+    },
+    { type: 'apiResult', tag: 'demandPointer', token, result: ok(demandPointerView()) },
+    {
+      type: 'apiResult',
+      tag: 'zoneSet',
+      token,
+      result: ok({ pointer: zonePointer(), manifest: zoneManifest() }),
+    },
+    {
+      type: 'apiResult',
+      tag: 'zonePresign',
+      token,
+      result: ok({
+        role: 'zonesGeojson',
+        url: 'https://s3.example.invalid/zonesGeojson',
+        expiresAt: '2026-10-30T20:10:00Z',
+      }),
+    },
+    {
+      type: 'artifactResult',
+      role: 'zonesGeojson',
+      token,
+      outcome: { ok: true, value: smallZoneSet() },
+    },
+    {
+      type: 'apiResult',
+      tag: 'odInputsPresign',
+      token,
+      result: ok({
+        role: 'odInputs',
+        url: 'https://s3.example.invalid/odInputs',
+        expiresAt: '2026-10-30T20:10:00Z',
+      }),
+    },
+    {
+      type: 'artifactResult',
+      role: 'odInputs',
+      token,
+      outcome: { ok: true, value: smallOdInputs() },
+    },
+  ]).state;
+}

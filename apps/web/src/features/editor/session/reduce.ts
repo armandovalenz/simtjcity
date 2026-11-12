@@ -36,6 +36,7 @@ import type { Effect } from './effects';
 import {
   hasUnsavedChanges,
   initialEditorState,
+  zoneDraftDirty,
   type ArtifactRole,
   type EditorState,
   type LoadProgress,
@@ -45,6 +46,14 @@ import {
 } from './editor-state';
 import type { ArtifactOutcome, EditorEvent } from './events';
 import { deriveRunGate } from './run-gate';
+import {
+  afterLoad,
+  openStudyArea,
+  reduceAuxApi,
+  reduceAuxArtifact,
+  reduceAuxEvent,
+} from './reduce-aux';
+import type { ArtifactSchemaId } from './effects';
 
 export interface ReducerEnv {
   newAttemptKey(): string;
@@ -112,7 +121,11 @@ function finalize(
     out.push({ kind: 'busRunGate', gate });
     state = { ...state, lastRunGate: gate };
   }
-  const wantUnload = hasUnsavedChanges(state) && !state.readOnly;
+  // The guard follows the patch set where the session edits one, and the Zone_Draft where the
+  // role may save zones (11.7, 15.8, 20.17). In Area_Mode only the Zone_Draft counts.
+  const wantUnload =
+    (hasUnsavedChanges(state) && !state.readOnly) ||
+    (zoneDraftDirty(state) && env.availability['zones.save']);
   if (wantUnload !== state.beforeUnloadRegistered) {
     out.push({ kind: 'beforeUnload', register: wantUnload });
     state = { ...state, beforeUnloadRegistered: wantUnload };
@@ -127,6 +140,8 @@ export function reduce(prev: EditorState, event: EditorEvent, env: ReducerEnv): 
 }
 
 function reduceInner(state: EditorState, event: EditorEvent, env: ReducerEnv): Reduced {
+  const aux = reduceAuxEvent(state, event, env);
+  if (aux !== null) return aux;
   switch (event.type) {
     case 'loadRequested':
       return startLoad(state, event.route, event.projectId, env);
@@ -223,8 +238,26 @@ function reduceInner(state: EditorState, event: EditorEvent, env: ReducerEnv): R
             env,
           )
         : same(state);
+    case 'demandSwitchReloadConfirmed':
+      return state.demand.switchState.kind === 'failed' &&
+        errorCode(state.demand.switchState.error) === 'VERSION_CONFLICT'
+        ? startLoad(
+            { ...state, working: null },
+            {
+              mode: 'version',
+              ...(state.route.scenarioId === undefined
+                ? {}
+                : { scenarioId: state.route.scenarioId }),
+            },
+            state.projectId,
+            env,
+          )
+        : same(state);
     case 'cameraMoved':
       return { state, effects: [{ kind: 'cameraWrite', view: event.view }] };
+    default:
+      // Events of the zone, demand, study area and scenario creation branches are handled above.
+      return same(state);
   }
 }
 
@@ -247,7 +280,9 @@ function startLoad(
     lastRunGate: prev.lastRunGate,
     beforeUnloadRegistered: prev.beforeUnloadRegistered,
   };
-  if (route.mode === 'picker') return { state: base, effects: [] };
+  if (route.mode === 'picker') {
+    return route.view === 'studyArea' ? openStudyArea(base, env) : { state: base, effects: [] };
+  }
   const loading: EditorState = { ...base, load: { kind: 'loading', progress: EMPTY_PROGRESS } };
   const log: Effect = { kind: 'log', entry: { event: 'editor.load.started', projectId } };
   if (route.mode === 'area' && route.areaId !== undefined) {
@@ -401,6 +436,39 @@ function onApiResult(
   env: ReducerEnv,
 ): Reduced {
   if (token !== state.loadToken) return same(state);
+  // A project under deletion answers NOT_FOUND to every route (ED-17): once a session is loaded,
+  // that stops every poll, keeps every draft and offers no "Retry" (19.1).
+  if (
+    !result.ok &&
+    state.load.kind === 'ready' &&
+    errorCode(result.error) === 'NOT_FOUND' &&
+    // The demand pointer read has a documented fallback (A-15) and is not a write or a poll.
+    tag !== 'demandPointer'
+  ) {
+    const gone: ApiResult<unknown> = {
+      ok: false,
+      error: {
+        ...result.error,
+        envelope: { ...result.error.envelope, retryable: false },
+      },
+    };
+    const step = onApiResultInner({ ...state, projectGone: true }, tag, gone, env);
+    return {
+      state: { ...step.state, projectGone: true },
+      effects: [{ kind: 'pollStop' }, ...step.effects],
+    };
+  }
+  return onApiResultInner(state, tag, result, env);
+}
+
+function onApiResultInner(
+  state: EditorState,
+  tag: import('./effects').ApiTag,
+  result: ApiResult<unknown>,
+  env: ReducerEnv,
+): Reduced {
+  const aux = reduceAuxApi(state, tag, result, env);
+  if (aux !== null) return aux;
   if (tag === 'planningCreate') return onPlanningCreateResult(state, result, env);
   if (tag === 'planningPoll') return onPlanningPollResult(state, result, env);
   if (tag === 'approve') return onApproveResult(state, result);
@@ -472,12 +540,16 @@ function advance(state: EditorState, progress: LoadProgress): Reduced {
 
 function onArtifactResult(
   state: EditorState,
-  role: ArtifactRole,
+  schemaRole: ArtifactSchemaId,
   token: number,
   outcome: ArtifactOutcome,
   env: ReducerEnv,
 ): Reduced {
-  if (token !== state.loadToken || state.load.kind !== 'loading') return same(state);
+  if (token !== state.loadToken) return same(state);
+  const aux = reduceAuxArtifact(state, schemaRole, outcome);
+  if (aux !== null) return aux;
+  const role: ArtifactRole = schemaRole as ArtifactRole;
+  if (state.load.kind !== 'loading') return same(state);
   if (!outcome.ok) {
     // A fetch or parse failure of one artifact: no partial overlay (1.8, 13.3).
     if (outcome.error.envelope.code === 'VALIDATION_ERROR') {
@@ -508,6 +580,13 @@ function onArtifactResult(
 }
 
 function complete(state: EditorState, progress: LoadProgress, env: ReducerEnv): Reduced {
+  const done = completeLoad(state, progress, env);
+  if (done.state.load.kind !== 'ready') return done;
+  const after = afterLoad(done.state);
+  return { state: after.state, effects: [...done.effects, ...after.effects] };
+}
+
+function completeLoad(state: EditorState, progress: LoadProgress, env: ReducerEnv): Reduced {
   const { roads, networkIdIndex: index, featureIndex, interventions } = progress.artifacts;
   const area = progress.area;
   if (roads === undefined || index === undefined || featureIndex === undefined || area === null) {

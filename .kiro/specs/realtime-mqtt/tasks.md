@@ -30,340 +30,340 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 
 ## Tasks
 
-- [ ] 1. Shared root manifests, package skeletons and prerequisites
-  - [ ] 1.1 Add `services/realtime/python` as a uv workspace member and the missing catalog entries (X-08, shared-file task, `infra-agent` coordination)
+- [x] 1. Shared root manifests, package skeletons and prerequisites
+  - [x] 1.1 Add `services/realtime/python` as a uv workspace member and the missing catalog entries (X-08, shared-file task, `infra-agent` coordination)
     - One commit to the root `pyproject.toml`: the member path in `[tool.uv.workspace] members`, `simtj-realtime = { workspace = true }` in `[tool.uv.sources]`, and `services/realtime/python/tests` in pytest `testpaths`. Run `uv lock` and commit `uv.lock`.
     - `pnpm-workspace.yaml` `catalog` block: add `aws-jwt-verify`, `@aws-sdk/client-dynamodb`, `@aws-sdk/client-iot-data-plane`, `aws-sdk-client-mock`, `mqtt`, `aedes`, `ws` and `@types/ws` where not already present, each one exact version with no range operator.
     - These files are owned by `infra-agent`. Get agreement before committing, confirm no other open PR touches root manifests, and follow the `agent-coordination` steering for branch naming (`feat/realtime-mqtt-<task>`).
     - Verify: `uv sync --locked` and `pnpm install --frozen-lockfile` exit 0.
     - _Requirements: 8.1; design RT-12, X-08_
 
-  - [ ] 1.2 Configure the `@simtj/realtime` skeleton and the TypeScript contract prerequisite test
+  - [x] 1.2 Configure the `@simtj/realtime` skeleton and the TypeScript contract prerequisite test
     - `services/realtime/package.json` (private): exports `"."` (`src/index.ts`), `"./topics"` (`src/topics.ts`, imports only `@simtj/contracts`) and `"./testing"` (`src/testing/index.ts`); dependencies `@simtj/contracts`, `aws-jwt-verify`, `@aws-sdk/client-dynamodb`, `@aws-sdk/client-iot-data-plane`, all `catalog:`; dev dependencies `fast-check`, `aws-sdk-client-mock`, `mqtt`, `aedes`, `ws`, `@types/ws`, `tsx`; scripts `build`, `test: vitest run`, `typecheck`, `lint`, `gen:parity: tsx scripts/gen-publish-parity.ts`, `measure:authorizer: tsx scripts/measure-authorizer.ts`, `check:dev: tsx scripts/dev-authz-check.ts`.
     - `src/index.ts` (empty server barrel), `tsconfig.json` extending `tsconfig.base.json`, `vitest.config.ts` using the root `vitest.setup.ts`.
     - `test/contract-prerequisites.test.ts`: imports every Contract, constant and function this spec needs from `@simtj/contracts` (`RunEvent`, `TelemetrySample`, `Run`, `ErrorEnvelope`, `ERROR_CODE_TABLE` with `EVENT_INVALID`, `PUBLISH_FAILED`, `EVENT_SEQUENCE_STALE`, `TOPIC_ID_INVALID`, `PAYLOAD_TOO_LARGE`, `INTERNAL_ERROR`; `toErrorEnvelope`, `parseContract`, `canonicalJson`, `isNewerEvent`, `ROLES`, `PERMISSION_MATRIX`, `authorize`, `ID_PATTERNS`, `MAX_MQTT_PAYLOAD_BYTES`, `MAX_TELEMETRY_VEHICLES`, `MAX_MESSAGE_LENGTH`), the `@simtj/contracts/testing` arbitraries for `RunEvent`, `Run` and `TelemetrySample`, and the `packages/contracts/fixtures/{valid,invalid}/RunEvent/` directories, and fails naming each missing one with its gap ID (X-01). This test must pass before task 2 starts.
     - Verify: `pnpm --filter @simtj/realtime test`, `pnpm --filter @simtj/realtime typecheck` and `pnpm --filter @simtj/realtime lint` exit 0.
     - _Requirements: 8.2, 8.3, 8.4, 8.6, 8.8; design X-01_
 
-  - [ ] 1.3 Create the `simtj_realtime` skeleton and the Python prerequisite test
+  - [x] 1.3 Create the `simtj_realtime` skeleton and the Python prerequisite test
     - `services/realtime/python/pyproject.toml`: distribution `simtj-realtime`, `src/` layout, `uv_build` backend, dependencies `simtj-contracts` (workspace), `boto3` and `botocore`, each pinned exactly.
     - `src/simtj_realtime/__init__.py` (empty re-export list) and `tests/test_contract_prerequisites.py`: imports `parse_contract`, `canonical_json`, `to_wire`, the `RunEvent` Pydantic model, `MAX_MQTT_PAYLOAD_BYTES`, `MAX_TELEMETRY_VEHICLES`, `MAX_SUMO_ID_LENGTH`, `SERVICE_REGION_BBOX_WGS84` and the X-01 error codes from `simtj_contracts`, and fails naming each missing one with its gap ID.
     - Verify: `uv run pytest services/realtime/python`, `uv run ruff check .` and `uv run ruff format --check .` exit 0.
     - _Requirements: 8.1, 8.2; design RT-12, X-09_
 
-  - [ ] 1.4 Create the `realtime` Feature_Module skeleton, the shell prerequisite test and the static checks
+  - [x] 1.4 Create the `realtime` Feature_Module skeleton, the shell prerequisite test and the static checks
     - `apps/web/src/features/realtime/index.tsx` keeps its default `RealtimeFeature` placeholder; `endpoints.ts` defines `runs.get = defineEndpoint(GET /runs/{runId} → Run)`.
     - `shell-prerequisites.test.ts`: imports `RealtimeControllerDeps`, `RealtimeControllerFactory`, `AppEventBus`, `setDataModeLabel`, `claimSimulatedLabel`, `announce`, `ErrorMessage`, `useCurrentRole`, `defineEndpoint`, `sanitizeEntry` and `RunStateSnapshotSchema` from `apps/web/src/shared`, resolves `@simtj/realtime/topics` and `mqtt`, and checks that the `realtime.*` catalog keys exist in `en-US` and `es-MX`. It fails naming each missing item with its gap ID (X-04, X-05, X-12, X-13, X-14). This test must pass before task 8 starts.
     - `static-checks.test.ts`: scans `features/realtime/**` source files (not `*.test.ts` or `testing/`) and fails when a file under `model/` imports anything other than `@simtj/contracts`, `@simtj/realtime/topics`, `zod` or a sibling model file (3.7), or when any file references `localStorage`, `sessionStorage`, `indexedDB` or `document.cookie` (11.4).
     - Verify: `pnpm --filter @simtj/web test`, `pnpm --filter @simtj/web typecheck` and `pnpm --filter @simtj/web lint` exit 0.
     - _Requirements: 3.7, 11.4, 14.1; design X-04, X-05, X-12, X-13, X-14_
 
-- [ ] 2. Topic_Builder in TypeScript and Python
-  - [ ] 2.1 Write the shared topic fixture and implement `src/topics.ts`
+- [x] 2. Topic_Builder in TypeScript and Python
+  - [x] 2.1 Write the shared topic fixture and implement `src/topics.ts`
     - `services/realtime/fixtures/topics.json` with `valid` triples and expected `{ events, telemetry }` and `invalid` triples with the failing `argument`: `+`, `#`, `/`, uppercase, an empty suffix, 65-character suffixes, an unknown Environment and a trailing newline.
     - `ENV_NAMES`, `TOPIC_PROJECT_ID_PATTERN`, `TOPIC_RUN_ID_PATTERN`, `MAX_TOPIC_BYTES`, `MAX_TOPIC_LEVELS`, `TopicIdError` (`code = 'TOPIC_ID_INVALID'`, `argument`), `buildRunTopics` checking `env`, then `projectId`, then `runId`, and `topicKindFor`.
     - `src/topics.test.ts`: every fixture case; every contract `ID_PATTERNS.prj` / `ID_PATTERNS.run` example passes; the longest topic is 172 bytes and 7 levels.
     - _Requirements: 7.1, 7.2, 7.3, 7.4_
 
-  - [ ] 2.2 Write property test for topic output and rejection
+  - [x] 2.2 Write property test for topic output and rejection
     - **Property 5: Topic builder output and rejection**
     - **Validates: Requirements 7.1, 7.2, 7.3**
     - File `src/topics-output.property.test.ts`; the reference predicate is written independently in the test.
 
-  - [ ] 2.3 Write property test for distinct topics
+  - [x] 2.3 Write property test for distinct topics
     - **Property 6: Different runs get different topics**
     - **Validates: Requirements 7.5**
     - File `src/topics-distinct.property.test.ts`.
 
-  - [ ] 2.4 Implement `simtj_realtime/topics.py` against the same fixture
+  - [x] 2.4 Implement `simtj_realtime/topics.py` against the same fixture
     - `ENV_NAMES`, `TopicIdError(ValueError)` with `code` and `argument`, frozen `RunTopics`, `build_run_topics` with `re.fullmatch`, `topic_kind_for`.
     - `tests/test_topics.py` reads `services/realtime/fixtures/topics.json` and asserts every valid and invalid case, including the trailing newline.
     - _Requirements: 7.1, 7.2, 7.4_
 
-- [ ] 3. Iot_Authorizer
-  - [ ] 3.1 Implement `authorizer/parse-event.ts`
+- [x] 3. Iot_Authorizer
+  - [x] 3.1 Implement `authorizer/parse-event.ts`
     - `parseConnectionParams(event)` reads only `protocolData.http.queryString` with `URLSearchParams`; exactly one `token` and one `runId`; a repeated parameter, a missing query string or a value over 8,192 characters gives `null`. Headers, MQTT username and password and client ID are ignored.
     - Example tests with recorded IoT authorizer event shapes, including spoofed `role`, `projectId` and `groups` parameters.
     - _Requirements: 1.8, 1.2_
 
-  - [ ] 3.2 Implement `authorizer/token.ts` with `aws-jwt-verify` and the local JWKS helper
+  - [x] 3.2 Implement `authorizer/token.ts` with `aws-jwt-verify` and the local JWKS helper
     - `createTokenVerifier({ userPoolId, clientIds })` over `CognitoJwtVerifier` with `tokenUse: 'access'`, `clientId: clientIds`, `hydrate()` at init that does not fail init on a fetch error; a null token is `TOKEN_INVALID` without a verify call; `classifyTokenError` maps `JwtExpiredError` to `TOKEN_EXPIRED` and other verification errors to `TOKEN_INVALID`; a JWKS fetch failure is rethrown as a dependency error for `AUTHORIZER_ERROR`.
     - `src/testing/local-jwks.ts` (exported through `./testing`): generates an RSA key pair, signs access tokens with chosen claims, and preloads the verifier with `cacheJwks`.
     - Example tests: valid token, expired, wrong `client_id`, wrong `token_use`, wrong `iss`, tampered signature, malformed, absent.
     - _Requirements: 1.1, 1.2, 12.10_
 
-  - [ ] 3.3 Implement `authorizer/decide.ts`
+  - [x] 3.3 Implement `authorizer/decide.ts`
     - `readRole(groups)`: an array of exactly one string in `ROLES`, else `null` (RT-5). `decideConnection` applies the precedence table (token, role or grant → `ROLE_DENIED`, run not found or project `missing`/`deleting` → `RUN_NOT_FOUND`, non-Admin non-member → `NOT_A_MEMBER`, else `ALLOWED`) and checks `authorize({ role, permission: 'run.viewLive', isProjectMember, isRunCreator: false })` on allow; disagreement gives `AUTHORIZER_ERROR`.
     - Example tests: Player member → `ROLE_DENIED`; Scenario Runner non-member → `NOT_A_MEMBER`; Admin on a `deleting` project → `RUN_NOT_FOUND`; two groups → `ROLE_DENIED`.
     - _Requirements: 1.4, 1.13, 1.14, 12.8, 12.9; design RT-4, RT-19_
 
-  - [ ] 3.4 Implement `authorizer/policy.ts`
+  - [x] 3.4 Implement `authorizer/policy.ts`
     - `buildConnectionPolicy` returns the allow document (`iot:Connect` on `client/<sub>-*`, `iot:Subscribe` on the two `topicfilter/` ARNs, `iot:Receive` on the two `topic/` ARNs) and the deny document (`iot:Publish`, `iot:RetainPublish` on `*`). `connectionTtls(exp, now)` returns `min(86400, max(300, exp − now))` and `refreshAfterInSeconds: 300`. `DENY_RESPONSE` is frozen `{ isAuthenticated: false }`.
     - Example tests: one policy at maximum ID length under 2,048 characters per document; `exp − now` of 10, 3,600 and 100,000 seconds.
     - _Requirements: 1.5, 1.6, 1.7_
 
-  - [ ] 3.5 Write property test for allowed policies
+  - [x] 3.5 Write property test for allowed policies
     - **Property 3: Allowed policies grant one run's two topics and deny every publish**
     - **Validates: Requirements 1.5, 1.6, 1.7**
 
-  - [ ] 3.6 Implement `authorizer/config.ts` and `authorizer/ports.ts`
+  - [x] 3.6 Implement `authorizer/config.ts` and `authorizer/ports.ts`
     - `loadAuthorizerConfig(env)` checks `USER_POOL_ID`, `ACCEPTED_CLIENT_IDS` (1 to 5), `SIMULATIONS_TABLE`, `PROJECTS_TABLE`, `TOPIC_PREFIX` (`^simtj/(dev|demo)/$`, captures the Environment, rejects names outside `ENV_NAMES`) and `AWS_REGION`, and throws at init on any failure.
     - `RunLookup`, `MembershipLookup` and `ProjectLookup` with DynamoDB adapters (`GetItem`, `ConsistentRead: true`, `ProjectionExpression` `projectId` / `PK` / `PK, deleting`, 1,000 ms request timeout, one SDK retry) and memory adapters that record every read. A `runId` failing `TOPIC_RUN_ID_PATTERN` and a stored `projectId` failing `TOPIC_PROJECT_ID_PATTERN` are not found without a read.
     - Example tests with `aws-sdk-client-mock`: key layout `RUN#<runId>`/`META`, `PROJECT#<projectId>`/`MEMBER#<sub>` and `PROJECT#<projectId>`/`META`; `deleting = true` → `deleting`; a missing item → `missing`; a bad config value throws.
     - _Requirements: 1.3, 1.12, 12.10; design RT-19, X-15_
 
-  - [ ] 3.7 Implement the server log builders `src/log.ts`
+  - [x] 3.7 Implement the server log builders `src/log.ts`
     - `AUTHORIZER_LOG_FIELDS`, `PUBLISH_LOG_FIELDS`, `sanitizeLogValue` (JWT shape, email substring, UUID outside `correlationId` and `connectionId` → `[REDACTED]`, strings truncated to 256), `buildAuthorizerLogLine(fields, secrets)` (redacts any value containing a secret, in every field), `buildPublishFailureLogLine`, `userRef` (first 12 hex of SHA-256). Closed field lists, keys in declared order, one JSON line.
     - Example tests: allow line with `ALLOWED` and `userRef`; a token passed as `runId` is redacted; unknown fields are dropped.
     - _Requirements: 12.1, 12.2, 12.3_
 
-  - [ ] 3.8 Implement `authorizer/handler.ts`
+  - [x] 3.8 Implement `authorizer/handler.ts`
     - `createAuthorizerHandler(deps)`: parse, verify, run lookup, `readRole`, parallel project META and membership reads (membership only for granted non-Admin roles), `decideConnection`, then the allow response (`principalId` = first 32 hex of SHA-256(`sub`), `buildConnectionPolicy` with the account from `invokedFunctionArn`, `connectionTtls`) or `DENY_RESPONSE`. Every thrown error or timeout is caught as `AUTHORIZER_ERROR`. One `buildAuthorizerLogLine` per invocation with `runId` (or `"invalid"`), `projectId`, `role` when the token is valid, decision, reason, `durationMs`, `userRef`, `connectionId`. The Lambda export reads the config once at init.
     - Boundary test: the handler with a recorded IoT authorizer event, the local JWKS and the memory lookups seeded with the real key layout; happy path (Scenario Runner member) and expired token (`TOKEN_EXPIRED`, `DENY_RESPONSE`).
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.12, 1.13, 12.1, 12.2, 12.7, 12.10_
 
-  - [ ] 3.9 Write property test for the authorizer access model
+  - [x] 3.9 Write property test for the authorizer access model
     - **Property 1: The authorizer allows exactly what the access model allows**
     - **Validates: Requirements 1.1, 1.2, 1.3, 1.4, 1.8, 1.9, 1.12, 1.13, 1.14**
     - File `src/authorizer/handler-access.property.test.ts`, with the local JWKS, recording memory lookups and Vitest fake timers.
 
-  - [ ] 3.10 Write property test for reason codes
+  - [x] 3.10 Write property test for reason codes
     - **Property 2: Reason codes follow the precedence and never reach the caller**
     - **Validates: Requirements 12.1, 12.7, 12.8, 12.9**
     - File `src/authorizer/reasons.property.test.ts`.
 
-  - [ ] 3.11 Write property test for dependency failures and non-visible projects
+  - [x] 3.11 Write property test for dependency failures and non-visible projects
     - **Property 28: Dependency failures and non-visible projects get the uniform deny with the right reason**
     - **Validates: Requirements 1.4, 12.1, 12.7, 12.10**
     - File `src/authorizer/faults.property.test.ts`, with fault scripts on the memory lookups and the JWKS fetch on a fake clock.
 
-- [ ] 4. TypeScript Run_Event_Publisher
-  - [ ] 4.1 Implement `publisher/prepare.ts`
+- [x] 4. TypeScript Run_Event_Publisher
+  - [x] 4.1 Implement `publisher/prepare.ts`
     - `preparePublish(event, target, newCorrelationId)`: `parseContract('RunEvent')` → `EVENT_INVALID` with `fieldErrors`, `retryable: false` and the event's UUID `correlationId` or a new one; `buildRunTopics` + `topicKindFor` → `TOPIC_ID_INVALID` on `TopicIdError`; `canonicalJson` as UTF-8 → `PAYLOAD_TOO_LARGE` over `MAX_MQTT_PAYLOAD_BYTES`; `sequence` and `correlationId` copied unchanged. A test-only `maxPayloadBytes` parameter defaults to the contract constant.
     - Example tests: valid stage event → Events_Topic; `TrajectoryChunk` fixture → `EVENT_INVALID`; `maxPayloadBytes` 1,024 → `PAYLOAD_TOO_LARGE`; bad `env` → `TOPIC_ID_INVALID`.
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.10, 12.6_
 
-  - [ ] 4.2 Implement `publisher/retry.ts`
+  - [x] 4.2 Implement `publisher/retry.ts`
     - `classifyTransportError` (`RETRYABLE` for `ThrottlingException`, HTTP 429, 5xx, connection errors and timeouts; `NON_RETRYABLE` otherwise, including non-`Error` values), `publishRetryDelayMs(i, random)` = `random() × 200 × 2^i`, `MAX_PUBLISH_RETRIES = 2`.
     - Example tests per error class.
     - _Requirements: 8.6_
 
-  - [ ] 4.3 Implement `publisher/publisher.ts` and the barrel exports
+  - [x] 4.3 Implement `publisher/publisher.ts` and the barrel exports
     - `createRunEventPublisher(deps)`: `preparePublish`, the stale guard `lastSent: Map<runId:kind, sequence>` updated only after a successful send with LRU eviction at `maxTrackedRuns` (`EVENT_SEQUENCE_STALE`), `transport.publish({ topic, payload, qos: 1, retain: false })`, retries on `RETRYABLE` only, `PUBLISH_FAILED` (`retryable: true`) after the last retry, `INTERNAL_ERROR` at once for `NON_RETRYABLE` and for any unexpected exception; never throws; one `buildPublishFailureLogLine` per failed publish with `attempts`; every error envelope carries the input's UUID `correlationId`.
     - `createMemoryTransport()` (labelled fake, records calls). `src/index.ts` exports the publisher, the transports, the topics and the handler factory.
     - Example tests, and a static test that `src/publisher/**` imports no `TrajectoryChunk`, `ResultManifest` or `RunMetrics` symbol.
     - _Requirements: 5.4, 8.5, 8.6, 8.7, 8.8, 12.3, 12.6_
 
-  - [ ] 4.4 Implement `publisher/iot-data-transport.ts`
+  - [x] 4.4 Implement `publisher/iot-data-transport.ts`
     - `createIotDataTransport({ endpoint, requestTimeoutMs = 2000 })` over `IoTDataPlaneClient` + `PublishCommand` with `endpoint: https://<IOT_DATA_ENDPOINT>`, `maxAttempts: 1`, `qos: 1`, `retain: false`; the endpoint comes from the `IOT_DATA_ENDPOINT` environment variable (X-03) and a missing value throws at construction.
     - Example tests with `aws-sdk-client-mock`: command input, a throttling error surfaces to the classifier, a 403 surfaces as non-retryable.
     - _Requirements: 8.5, 8.6; design X-03_
 
-  - [ ] 4.5 Write property test for the TypeScript publisher's send rules
+  - [x] 4.5 Write property test for the TypeScript publisher's send rules
     - **Property 16: The TypeScript publisher sends exactly the valid, fresh events to the right topic**
     - **Validates: Requirements 5.4, 8.1, 8.2, 8.3, 8.5, 8.8, 8.10, 12.6**
     - File `src/publisher/send.property.test.ts`, with a recording memory transport.
 
-  - [ ] 4.6 Write property test for the TypeScript publisher's retry rules
+  - [x] 4.6 Write property test for the TypeScript publisher's retry rules
     - **Property 17: The TypeScript publisher retries only transient failures and never throws**
     - **Validates: Requirements 8.6, 8.7**
     - File `src/publisher/retry.property.test.ts`, with a scripted transport and a recording `sleep`.
 
-- [ ] 5. Python Py_Run_Event_Publisher and cross-language parity
-  - [ ] 5.1 Implement `simtj_realtime/log.py` and `simtj_realtime/retry.py`
+- [x] 5. Python Py_Run_Event_Publisher and cross-language parity
+  - [x] 5.1 Implement `simtj_realtime/log.py` and `simtj_realtime/retry.py`
     - `sanitize_log_value` and `build_publish_failure_log_line` with the same rules and field list as `src/log.ts`; `classify_transport_error` for botocore `ClientError` codes (throttling, 5xx, 4xx), `EndpointConnectionError`, `ConnectTimeoutError`, `ReadTimeoutError` and arbitrary exceptions; `publish_retry_delay_seconds`.
     - `tests/test_log.py`, `tests/test_retry.py` with example cases.
     - _Requirements: 8.6, 12.3_
 
-  - [ ] 5.2 Implement `simtj_realtime/publisher.py` and `simtj_realtime/transport.py`
+  - [x] 5.2 Implement `simtj_realtime/publisher.py` and `simtj_realtime/transport.py`
     - `PublishTarget`, `PublishResult`, `prepare_publish` (same order as `preparePublish`, `parse_contract`, `canonical_json(to_wire(model))`), `RunEventPublisher` with the stale guard, retry loop, `INTERNAL_ERROR` for non-retryable and unexpected errors, never raising, and failure logging. `IotDataTransport` over `boto3.client("iot-data", endpoint_url=…, config=Config(retries={"max_attempts": 1}, connect_timeout=2, read_timeout=2))` reading `IOT_DATA_ENDPOINT`; `MemoryTransport` (labelled fake). `__init__.py` re-exports `RunEventPublisher`, `PublishTarget`, `PublishResult` (X-09).
     - `tests/test_publisher.py`: happy path, `EVENT_INVALID`, `PAYLOAD_TOO_LARGE`, `EVENT_SEQUENCE_STALE`, and `IotDataTransport` against a botocore `Stubber`.
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.10, 12.3, 12.6; design X-09_
 
-  - [ ] 5.3 Write property test for the Python publisher's send rules
+  - [x] 5.3 Write property test for the Python publisher's send rules
     - **Property 18: The Python publisher sends exactly the valid, fresh events to the right topic**
     - **Validates: Requirements 8.1, 8.2, 8.3, 8.5, 8.8, 8.10, 12.6**
     - File `tests/test_property_18_publisher_send.py`.
 
-  - [ ] 5.4 Write property test for the Python publisher's retry rules
+  - [x] 5.4 Write property test for the Python publisher's retry rules
     - **Property 19: The Python publisher retries only transient failures and never raises**
     - **Validates: Requirements 8.6, 8.7**
     - File `tests/test_property_19_publisher_retry.py`.
 
-  - [ ] 5.5 Write property test for Python log sanitizing
+  - [x] 5.5 Write property test for Python log sanitizing
     - **Property 25: Python realtime logs never carry tokens, emails or subjects**
     - **Validates: Requirements 12.3, 12.5**
     - File `tests/test_property_25_log_sanitizer.py`.
 
-  - [ ] 5.6 Write the publish parity generator and fixture
+  - [x] 5.6 Write the publish parity generator and fixture
     - `scripts/gen-publish-parity.ts`: reads every file in `packages/contracts/fixtures/valid/RunEvent/` and `invalid/RunEvent/`, adds 200 documents from a fixed-seed `@simtj/contracts/testing` corpus (the seed is a generator constant, not a property test parameter), runs `preparePublish` for a fixed target, and writes `fixtures/publish-parity.json` with `{ input, ok, code, topic, payloadBase64 }` per case. Commit the generated file.
     - _Requirements: 8.9_
 
-  - [ ] 5.7 Write property test for cross-language publish parity
+  - [x] 5.7 Write property test for cross-language publish parity
     - **Property 20: TypeScript and Python make the same publish decision with the same bytes**
     - **Validates: Requirements 8.9**
     - One Vitest test `src/publisher/parity.property.test.ts` that regenerates the cases in memory and fails when the committed `publish-parity.json` differs (drift check), and one pytest test `tests/test_property_20_publish_parity.py` that runs `prepare_publish` on every case and compares `ok`, code, topic and payload bytes; same tag.
 
-- [ ] 6. Telemetry_Coalescer
-  - [ ] 6.1 Implement `simtj_realtime/telemetry.py`
+- [x] 6. Telemetry_Coalescer
+  - [x] 6.1 Implement `simtj_realtime/telemetry.py`
     - `RawVehicleState`, `vehicle_rank_key`, `select_vehicles` (last duplicate wins, ascending SHA-256, ties by `vehicle_id`, first `limit`), `build_telemetry_event` (rounding of RT-13, heading 360.0 → 0.0, `parse_contract`, `canonical_json` byte check, trim with `TELEMETRY_TRIMMED`, drop with `TELEMETRY_INVALID`), and `TelemetryCoalescer` with `offer`, `poll` and `close` (latest snapshot replaces pending, at most one emit per `interval_seconds` on the injected monotonic clock, `next_sequence()` only on emit, `None` after `close`). `__init__.py` re-exports `TelemetryCoalescer` (X-09).
     - `tests/test_telemetry.py`: three offers in 1 s → one event; a 600-vehicle snapshot → 200 vehicles; 200 vehicles with 128-character IDs serialize to at most 65,536 bytes, with the measured byte count printed for `MEASUREMENTS.md`.
     - _Requirements: 5.1, 5.2, 5.3, 5.4; design RT-13, X-09_
 
-  - [ ] 6.2 Write property test for coalescer cadence and selection
+  - [x] 6.2 Write property test for coalescer cadence and selection
     - **Property 14: The coalescer emits at most once per second with the lowest-hash vehicles of the latest snapshot**
     - **Validates: Requirements 5.1, 5.2**
     - File `tests/test_property_14_coalescer_cadence.py`.
 
-  - [ ] 6.3 Write property test for bounded telemetry events
+  - [x] 6.3 Write property test for bounded telemetry events
     - **Property 15: Every telemetry event is bounded and valid**
     - **Validates: Requirements 5.3**
     - File `tests/test_property_15_telemetry_bounds.py`.
 
-- [ ] 7. Checkpoint: `services/realtime`
+- [x] 7. Checkpoint: `services/realtime`
   - Run `pnpm --filter @simtj/realtime test`, `pnpm --filter @simtj/realtime typecheck`, `pnpm --filter @simtj/realtime lint`, `uv run pytest services/realtime/python`, `uv run ruff check .` and `uv run ruff format --check .`. Ensure all pass, and ask the user if questions arise.
 
-- [ ] 8. Browser model
-  - [ ] 8.1 Implement `model/displayed-state.ts` and `model/gate.ts`
+- [x] 8. Browser model
+  - [x] 8.1 Implement `model/displayed-state.ts` and `model/gate.ts`
     - `DisplayedState`, `initialDisplayedState(runId, projectId)`, a local `LIFECYCLE_RANK` with a test comparing it with `RUN_STATUSES` order (deleted when X-02 lands).
     - `gateMessage({ kind, payload, runId })`: size check before decoding (`EVENT_TOO_LARGE`), fatal UTF-8 decode and `JSON.parse` (`EVENT_INVALID`), `parseContract('RunEvent')` (`EVENT_SCHEMA_UNSUPPORTED` for `UNSUPPORTED_SCHEMA_VERSION`, `EVENT_INVALID` otherwise), run and topic kind check (`EVENT_MISROUTED`); `ids` only from values that passed their own schema.
     - Example tests: valid `run.progress`; 65,537-byte payload; every `packages/contracts/fixtures/{valid,invalid}/RunEvent` file.
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5; design X-02_
 
-  - [ ] 8.2 Write property test for the gate
+  - [x] 8.2 Write property test for the gate
     - **Property 7: The gate accepts valid events on their own topic and classifies the rest**
     - **Validates: Requirements 2.2, 2.4, 2.5**
     - File `model/gate.property.test.ts`.
 
-  - [ ] 8.3 Implement `model/reducer.ts` and the run event test generators
+  - [x] 8.3 Implement `model/reducer.ts` and the run event test generators
     - `reduceRunStatus`, `processMessage` (gate then reducer, input state returned unchanged on rejection), `percentFor` (RT-7) and the warning rule (no `isNewerEvent` guard, dedupe by `sequence`, sorted ascending, `MAX_DISPLAYED_WARNINGS` 100 with `REALTIME_WARNINGS_TRUNCATED` once, warnings still added while terminal) per the design's rule table, including the `resync` and `afterCompleted` folds and the `conflict`, `telemetry` and `completed` outputs.
     - `model/testing/run-event-arbitraries.ts`: an SL-2 lifecycle generator computing `rank × 1,000,000 + counter` (stage at counter 0, one RUNNING counter shared by progress, warnings and telemetry, `run.completed` at rank 6 counter 1, late progress after `CANCELLED`), built on `@simtj/contracts/testing`.
     - Example tests: in-order lifecycle → `SUCCEEDED`; duplicate `run.stage` → `STALE`; late progress after `CANCELLED` → `TERMINAL_IGNORED`; `afterCompleted` with `FINALIZING` → conflict.
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.7, 3.8, 4.4, 4.5, 5.5, 6.6; design RT-6, RT-7, RT-8_
 
-  - [ ] 8.4 Write property test for rejected messages
+  - [x] 8.4 Write property test for rejected messages
     - **Property 8: Rejected messages never change the displayed state**
     - **Validates: Requirements 2.1, 2.3, 2.6**
     - File `model/process-message.property.test.ts`.
 
-  - [ ] 8.5 Write property test for the per-topic sequence guard
+  - [x] 8.5 Write property test for the per-topic sequence guard
     - **Property 9: The reducer follows the per-topic sequence guard**
     - **Validates: Requirements 3.1, 3.2, 5.5, 5.6**
     - File `model/reducer-guard.property.test.ts`, against a reference model written in the test.
 
-  - [ ] 8.6 Write property test for order and duplication independence
+  - [x] 8.6 Write property test for order and duplication independence
     - **Property 10: Arrival order and duplication do not change the final status**
     - **Validates: Requirements 3.5**
     - File `model/reducer-order.property.test.ts`. Each run draws two permutation-and-duplication lists, giving 200 cases from the central budget.
 
-  - [ ] 8.7 Write property test for rank monotonicity and terminal absorption
+  - [x] 8.7 Write property test for rank monotonicity and terminal absorption
     - **Property 11: The displayed status never moves backward, and terminal is absorbing**
     - **Validates: Requirements 3.3, 3.4, 3.6**
     - File `model/reducer-rank.property.test.ts`.
 
-  - [ ] 8.8 Write property test for authoritative folds
+  - [x] 8.8 Write property test for authoritative folds
     - **Property 12: Authoritative reads fold by the documented rules**
     - **Validates: Requirements 4.4, 4.5, 6.6**
     - File `model/reducer-fold.property.test.ts`.
 
-  - [ ] 8.9 Write property test for warning deduplication
+  - [x] 8.9 Write property test for warning deduplication
     - **Property 27: Warnings are kept once per sequence, in any arrival order**
     - **Validates: Requirements 3.8, 3.9**
     - File `model/reducer-warnings.property.test.ts`.
 
-  - [ ] 8.10 Implement `model/reconnect-policy.ts`
+  - [x] 8.10 Implement `model/reconnect-policy.ts`
     - `RECONNECT_POLICY` and `reconnectDelayMs(attempt, random)` = `random() × min(30,000, 1,000 × 2^(n−1))`, `RangeError` outside 1..10.
     - Example tests: attempt 1 with `random = () => 0.999`; attempt 10 capped; attempt 0 and 11 throw.
     - _Requirements: 4.1, 4.2, 4.8_
 
-  - [ ] 8.11 Write property test for reconnect delays
+  - [x] 8.11 Write property test for reconnect delays
     - **Property 13: Reconnect delays stay inside the full-jitter envelope**
     - **Validates: Requirements 4.2**
     - File `model/reconnect-policy.property.test.ts`, with a seeded random source generated by fast-check.
 
-  - [ ] 8.12 Implement `model/live.ts`
+  - [x] 8.12 Implement `model/live.ts`
     - `LIVE_STALE_WINDOW_MS`, `ConnectionState`, `deriveLive` (`live`, `stale`, `nextChangeAtMs`), and `LiveLabelTracker` (`setLabel` only on change, one timer at `nextChangeAtMs`, `dispose` clears label and timer; the label type is `Extract<DataModeValue, 'LIVE'> | null`).
     - Example tests: label set at 29,999 ms after the last event and cleared at 30,000 ms; a terminal event clears the label in the same call.
     - _Requirements: 9.1, 9.2, 9.3, 9.5_
 
-  - [ ] 8.13 Write property test for the LIVE label
+  - [x] 8.13 Write property test for the LIVE label
     - **Property 21: The LIVE label is set only while live, and cleared promptly**
     - **Validates: Requirements 9.1, 9.2, 9.3, 9.5, 9.6**
     - File `model/live.property.test.ts`, on a fake clock.
 
-  - [ ] 8.14 Implement `model/announcer.ts`
+  - [x] 8.14 Implement `model/announcer.ts`
     - `announcerStep(state, input, nowMs)` with `ANNOUNCE_WINDOW_MS` 5,000: status changes, terminal statuses spoken at once and pending dropped, the 25, 50 and 75 milestones once each (highest crossed only on a jump), connection messages for `reconnecting` at attempt 1 and `offline`, and `wakeAtMs` for the window end.
     - Example tests: three changes in 2 s → one immediate and one at 5 s; terminal during an open window.
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5_
 
-  - [ ] 8.15 Write property test for announcement rate limiting
+  - [x] 8.15 Write property test for announcement rate limiting
     - **Property 22: Announcements are rate limited, terminal statuses are immediate**
     - **Validates: Requirements 10.1, 10.2, 10.3, 10.4, 10.5, 10.7**
     - File `model/announcer.property.test.ts`, on a fake clock.
 
-  - [ ] 8.16 Implement `model/run-state.ts`
+  - [x] 8.16 Implement `model/run-state.ts`
     - `toRunStateSnapshot(core, nowMs)`: projects the Displayed_State plus `phase` (`resyncing` → `connecting`), `stale`, `outcome`, `error` and `connection`, omitting `authoritativeRun`, token, URL, client ID and S3 keys; validated against the shell's `RunStateSnapshotSchema` (X-13).
     - Example tests: a snapshot with a 200-vehicle sample and 100 warnings passes the schema; a `Run` with `resultManifestS3Key` does not leak the key.
     - _Requirements: 14.4; design RT-17, X-13_
 
-- [ ] 9. Realtime_Controller
-  - [ ] 9.1 Implement the connection helpers
+- [x] 9. Realtime_Controller
+  - [x] 9.1 Implement the connection helpers
     - `model/access-claims.ts` (`readAccessClaims`: unverified base64url payload decode, `sub`, `role` by the RT-5 rule, `exp`; `null` when malformed; doc comment says display decisions only), `model/live-access.ts` (`decideLiveAccess`), `model/client-id.ts` (`buildClientId` with 16 lowercase hex characters), `model/ws-url.ts` (`buildWsUrl`, `authorizerNameFor` → `simtj-<env>-authorizer`, every value `encodeURIComponent`).
     - Example tests for each, including a token with two groups → `role: null`.
     - _Requirements: 11.4, 11.5, 13.1, 13.9; design RT-2, RT-16_
 
-  - [ ] 9.2 Write property test for client IDs
+  - [x] 9.2 Write property test for client IDs
     - **Property 4: Generated client IDs match the connect grant**
     - **Validates: Requirements 11.5**
     - File `model/client-id.property.test.ts`; the IoT wildcard matcher is written in the test.
 
-  - [ ] 9.3 Write property test for the WSS URL
+  - [x] 9.3 Write property test for the WSS URL
     - **Property 23: The token travels only in its WSS query parameter**
     - **Validates: Requirements 11.4**
     - File `model/ws-url.property.test.ts`.
 
-  - [ ] 9.4 Implement `client/transport.ts` and the fake transport
+  - [x] 9.4 Implement `client/transport.ts` and the fake transport
     - `MqttTransport`, `MqttConnection`, `createMqttJsTransport()` (the only `mqtt` import; `protocolVersion: 5`, `clean: true`, `reconnectPeriod: 0`, `keepalive: 120`, `connectTimeout: 10_000`, `resubscribe: false`, QoS 1 subscriptions, `onClose` reasons).
     - `client/testing/fake-transport.ts`: a scripted transport that records connects, subscriptions and `end()` calls and injects messages and drops.
     - Example tests of the adapter options with a mocked `mqtt.connect`.
     - _Requirements: 4.1, 14.6; design RT-7_
 
-  - [ ] 9.5 Implement `client/log.ts`
+  - [x] 9.5 Implement `client/log.ts`
     - `REALTIME_LOG_FIELDS` and `toRealtimeLogEntry(category, fields)`: allowlist, then the shell's `sanitizeEntry`.
     - Example tests: a token or message body passed in is not in the entry.
     - _Requirements: 12.4_
 
-  - [ ] 9.6 Write property test for TypeScript log sanitizing
+  - [x] 9.6 Write property test for TypeScript log sanitizing
     - **Property 24: TypeScript realtime logs never carry tokens, emails or subjects**
     - **Validates: Requirements 12.2, 12.3, 12.4, 12.5**
     - One fast-check test `services/realtime/src/log.property.test.ts` over `buildAuthorizerLogLine` and `buildPublishFailureLogLine`, and one `apps/web/src/features/realtime/client/log.property.test.ts` over `toRealtimeLogEntry` with `sanitizeEntry`; same tag.
 
-  - [ ] 9.7 Implement `client/controller-core.ts`
+  - [x] 9.7 Implement `client/controller-core.ts`
     - `createControllerCore(deps & platform, publish)` with the design's phases: `getAccessToken()` and `readAccessClaims`, `decideLiveAccess` before any read or connect (denied → no read, no connection, no snapshot); initial `runs.get` folded with `resync` before subscribing; terminal → `final`; connect with `buildClientId` and `buildWsUrl`, subscribe both topics; resync after every connect with a 64-message queue applied after the fold; the Reconnect_Policy cycle to `offline`; `reconnect()` and `retryLoad()`; `NOT_FOUND` or `FORBIDDEN` on resync stops the policy; `run.completed` → `verifying`, `afterCompleted` fold, `realtime.replayReady` plus unsubscribe and `end()` for `SUCCEEDED` with `resultManifestS3Key`, `failed` and `cancelled` outcomes, re-reads at 2, 4 and 8 s when not terminal; `realtime.telemetrySample` on each applied sample; `LiveLabelTracker` for `LIVE`; `bus.set('realtime.runState', …)` after each change, skipped when deep-equal; `UNAUTHENTICATED` from `getAccessToken()` → `shutdown()` and `offline`; a per-start generation number that discards late messages, timers and responses; `shutdown()` clears `LIVE` and every timer and writes `null` once when the slot holds its `runId`. Client log categories through `toRealtimeLogEntry`.
     - Example tests with the fake transport, a stub Api_Client and a fake clock: drop and reconnect at attempt 2 with a `RUNNING` resync; resync `GET` 503 withholds progress; messages before the resync `GET` resolves are applied after the fold; ten failed attempts → `offline`; completed `SUCCEEDED` read → one `realtime.replayReady` and `end()`; `FAILED` and `CANCELLED` emit no `realtime.replayReady`; no token in the logger, the bus, `localStorage` or `sessionStorage`.
     - _Requirements: 4.1, 4.3, 4.6, 4.7, 4.8, 5.6, 6.1, 6.2, 6.4, 6.5, 6.6, 9.1, 9.2, 9.5, 11.1, 11.3, 11.4, 13.2, 13.4, 14.3, 14.4, 14.6, 14.7, 14.9_
 
-  - [ ] 9.8 Add make-before-break token refresh to `client/controller-core.ts`
+  - [x] 9.8 Add make-before-break token refresh to `client/controller-core.ts`
     - Refresh timer at `claims.exp − 240` s: `getAccessToken()`; a later `exp` opens a second connection with a new client ID, subscribes, resyncs through `GET /runs/{runId}`, then ends the old connection, with both feeding the same reducer; the same `exp` re-arms after 30 s until `exp − 30`; a failed new connection leaves the old one to the normal policy. The Connection_Indicator stays `Connected` and `LIVE` does not change during a planned refresh.
     - Example tests: a refreshed token → two connects, one `end()` of the first, no `reconnecting` snapshot, no duplicate applied event; `disconnectAfterInSeconds` drop → reconnect with the current token.
     - _Requirements: 11.1, 11.2, 4.3; design RT-9_
 
-  - [ ] 9.9 Implement `client/registry.ts`, `client/controller.ts` and the public export
+  - [x] 9.9 Implement `client/registry.ts`, `client/controller.ts` and the public export
     - `activeControllers` and `commandsFor(runId)` (module-private); `makeRealtimeControllerFactory(platform)` returning `{ start(target?), stop() }` with the handle semantics table (same `runId` → no effect, another `runId` → stop first, exceptions caught and logged `REALTIME_START_FAILED`, idempotent `stop`); `PRODUCTION_PLATFORM` (`createMqttJsTransport`, `performance.now`, `setTimeout`, `Math.random`, `crypto.getRandomValues`, `setDataModeLabel('realtime', v)`); `createRealtimeController: RealtimeControllerFactory`. `index.tsx` adds the named export.
     - Example tests: host-style `start()` without a target and `start({ projectId, runId })` both start (X-12); the factory output renders no DOM node; `index.tsx` exports `createRealtimeController`; a Player token → no `GET`, no connect; the handle kept across a route change to `/playback?runId=` keeps one connection and delivers `realtime.telemetrySample` on the bus.
     - _Requirements: 14.1, 14.2, 14.6, 14.7, 14.8, 14.9, 13.2; design RT-15, RT-18, X-12_
 
-  - [ ] 9.10 Write property test for the Run_State_Channel
+  - [x] 9.10 Write property test for the Run_State_Channel
     - **Property 29: The Run_State_Channel mirrors the controller state and carries no secret**
     - **Validates: Requirements 14.3, 14.4**
     - File `client/controller-core.property.test.ts`, with the fake transport, a stub Api_Client and a fake clock.
 
-  - [ ] 9.11 Write property test for start and stop
+  - [x] 9.11 Write property test for start and stop
     - **Property 30: Start and stop keep exactly one connection for the right run**
     - **Validates: Requirements 13.1, 14.2, 14.6, 14.7, 14.8, 14.11**
     - File `client/controller.property.test.ts`, through `makeRealtimeControllerFactory` with the fake transport.
 
-- [ ] 10. Checkpoint: browser model and controller
+- [x] 10. Checkpoint: browser model and controller
   - Run `pnpm --filter @simtj/web test`, `pnpm --filter @simtj/web typecheck`, `pnpm --filter @simtj/web lint` and `pnpm --filter @simtj/realtime test`. Ensure all pass, and ask the user if questions arise.
 
 - [x] 11. Run_Status_Panel and Stored_Run_View

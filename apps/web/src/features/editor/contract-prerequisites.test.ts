@@ -48,18 +48,24 @@ const PRESENT_CONTRACT_NAMES = [
   'CreateZoneSetRequest',
   'CreateDemandBuildRequest',
   'DemandBuild',
+  'ScenarioPage',
+  'CreatePlanningRequest',
+  'PlanningRequestAccepted',
+  'PlanningRequestView',
 ] as const;
 
-/** Contract shapes the design asks for that `CONTRACT_NAMES` does not register yet. */
+/**
+ * Contract shapes the design asks for that `CONTRACT_NAMES` does not register yet. Still open:
+ * geo X-03 views (owner geo-agent / contracts-agent) and the synthetic-demand revision page
+ * (owner geo-agent / contracts-agent). `ScenarioPage` and the planning request contracts closed
+ * (`PlanningRequestStatus` became `PlanningRequestView`).
+ */
 const MISSING_CONTRACT_NAMES: ReadonlyArray<readonly [string, string]> = [
-  ['ScenarioPage', 'G-03'],
   ['CreateScenarioResponse', 'G-03'],
   ['StudyAreaPage', 'G-03'],
   ['ZoneSetPage', 'G-03'],
   ['ZoneSetWithManifest', 'G-03'],
   ['DemandRevisionPage', 'G-03'],
-  ['PlanningRequestAccepted', 'G-03'],
-  ['PlanningRequestStatus', 'G-03'],
 ];
 
 /** The five editor issue codes that belong in FIELD_ERROR_CODES (G-03). */

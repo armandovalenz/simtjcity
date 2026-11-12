@@ -6,6 +6,7 @@ import {
   PatchSetSchema,
   type ContractOf,
   type PatchSet,
+  type PlanningProposal,
 } from '@simtj/contracts';
 import {
   applyEdit,
@@ -22,7 +23,15 @@ import {
 } from '@simtj/scenario-engine';
 import type { ApiResult, ClientError } from '../../../shared';
 import { newAttempt, type Attempt } from './attempts';
+import {
+  approveControlState,
+  buildProposalPreview,
+  findCandidate,
+  hasNetworkMismatch,
+} from '../proposals/proposal-preview';
+import { mergeSummary } from '../proposals/merge-summary';
 import type { ControlAvailability } from './control-permissions';
+import { nextPollDelay } from './poll';
 import type { Effect } from './effects';
 import {
   hasUnsavedChanges,
@@ -124,7 +133,7 @@ function reduceInner(state: EditorState, event: EditorEvent, env: ReducerEnv): R
     case 'loadRetry':
       return startLoad(state, state.route, state.projectId, env);
     case 'apiResult':
-      return onApiResult(state, event.tag, event.token, event.result);
+      return onApiResult(state, event.tag, event.token, event.result, env);
     case 'artifactResult':
       return onArtifactResult(state, event.role, event.token, event.outcome, env);
     case 'availabilityChanged':
@@ -149,7 +158,7 @@ function reduceInner(state: EditorState, event: EditorEvent, env: ReducerEnv): R
     case 'redo':
       return onHistoryStep(state, 'redo');
     case 'routeDraftChanged':
-      return state.readOnly
+      return state.readOnly || state.preview !== null
         ? same(state)
         : { state: { ...state, routeDraft: event.draft }, effects: [] };
     case 'saveRequested':
@@ -171,6 +180,39 @@ function reduceInner(state: EditorState, event: EditorEvent, env: ReducerEnv): R
         ? startLoad(
             { ...state, working: null },
             // The head version: the route keeps the scenario but drops the version.
+            {
+              mode: 'version',
+              ...(state.route.scenarioId === undefined
+                ? {}
+                : { scenarioId: state.route.scenarioId }),
+            },
+            state.projectId,
+            env,
+          )
+        : same(state);
+    case 'planningRequested':
+      return onPlanningRequested(state, event, env);
+    case 'planningPollTick':
+      return onPlanningPollTick(state, env);
+    case 'planningDismissed':
+      return state.planning.kind === 'failed' || state.planning.kind === 'ready'
+        ? state.preview === null
+          ? { state: { ...state, planning: { kind: 'idle' } }, effects: [] }
+          : same(state)
+        : same(state);
+    case 'previewOpened':
+      return onPreviewOpened(state, event.candidateId);
+    case 'previewClosed':
+      return onPreviewClosed(state);
+    case 'approveRequested':
+      return onApproveRequested(state, env);
+    case 'approveRetry':
+      return onApproveRetry(state);
+    case 'approveReloadConfirmed':
+      return state.preview?.approve.kind === 'failed' &&
+        errorCode(state.preview.approve.error) === 'VERSION_CONFLICT'
+        ? startLoad(
+            { ...state, working: null },
             {
               mode: 'version',
               ...(state.route.scenarioId === undefined
@@ -356,8 +398,12 @@ function onApiResult(
   tag: import('./effects').ApiTag,
   token: number,
   result: ApiResult<unknown>,
+  env: ReducerEnv,
 ): Reduced {
   if (token !== state.loadToken) return same(state);
+  if (tag === 'planningCreate') return onPlanningCreateResult(state, result, env);
+  if (tag === 'planningPoll') return onPlanningPollResult(state, result, env);
+  if (tag === 'approve') return onApproveResult(state, result);
   if (tag === 'save') return onSaveResult(state, result);
   if (tag === 'saveHead') return onSaveHeadResult(state, result);
   if (state.load.kind !== 'loading') return same(state);
@@ -650,6 +696,7 @@ function canEdit(state: EditorState): boolean {
     state.load.kind === 'ready' &&
     !state.readOnly &&
     state.save.kind !== 'inFlight' &&
+    state.preview === null &&
     state.area !== null &&
     state.working !== null &&
     state.version !== null
@@ -953,4 +1000,360 @@ export function isValidSaveRequest(body: unknown): boolean {
     CreateScenarioVersionRequestSchema.safeParse(body).success &&
     PatchSetSchema.safeParse((body as { patchSet?: unknown }).patchSet).success
   );
+}
+
+// --- Proposals (Requirement 17) ---------------------------------------------------------------
+
+type PlanningRequestedEvent = Extract<
+  import('./events').EditorEvent,
+  { type: 'planningRequested' }
+>;
+
+function planningBusy(state: EditorState): boolean {
+  return state.planning.kind === 'requesting' || state.planning.kind === 'polling';
+}
+
+function onPlanningRequested(
+  state: EditorState,
+  event: PlanningRequestedEvent,
+  env: ReducerEnv,
+): Reduced {
+  if (
+    !env.availability['proposal.ask'] ||
+    state.load.kind !== 'ready' ||
+    state.mode !== 'version' ||
+    state.version === null ||
+    state.projectGone ||
+    state.preview !== null ||
+    planningBusy(state)
+  ) {
+    return same(state);
+  }
+  const attempt = newAttempt('planning', () => env.newAttemptKey());
+  const note = event.note?.trim() ?? '';
+  const body = {
+    scenarioId: state.version.scenario.scenarioId,
+    areaId: state.version.scenario.areaId,
+    sourceScenarioVersionId: state.version.version.versionId,
+    goal: event.goal,
+    locale: event.locale,
+    ...(note === '' ? {} : { note }),
+  };
+  return {
+    state: { ...state, planning: { kind: 'requesting', attempt } },
+    effects: [
+      { kind: 'announce', key: 'editor.proposal.announce.requesting' },
+      {
+        kind: 'api',
+        tag: 'planningCreate',
+        endpoint: 'planning.create',
+        params: { projectId: state.projectId },
+        body,
+        idempotencyKey: attempt.key,
+        token: state.loadToken,
+        correlationId: state.correlationId,
+      },
+      {
+        kind: 'log',
+        entry: {
+          event: 'editor.planning.requested',
+          projectId: state.projectId,
+          scenarioId: state.version.scenario.scenarioId,
+          scenarioVersionId: state.version.version.versionId,
+        },
+      },
+    ],
+  };
+}
+
+function planningFailed(state: EditorState, error: ClientError): Reduced {
+  return {
+    state: { ...state, planning: { kind: 'failed', error } },
+    effects: [
+      { kind: 'pollStop' },
+      {
+        kind: 'log',
+        entry: {
+          level: 'warn',
+          event: 'editor.planning.failed',
+          projectId: state.projectId,
+          correlationId: error.envelope.correlationId,
+          failureCategory: errorCode(error),
+        },
+      },
+    ],
+  };
+}
+
+function pollEffect(state: EditorState, requestId: string): Effect {
+  return {
+    kind: 'api',
+    tag: 'planningPoll',
+    endpoint: 'planning.get',
+    params: { projectId: state.projectId, requestId },
+    token: state.loadToken,
+    correlationId: state.correlationId,
+  };
+}
+
+function onPlanningCreateResult(
+  state: EditorState,
+  result: ApiResult<unknown>,
+  env: ReducerEnv,
+): Reduced {
+  if (state.planning.kind !== 'requesting') return same(state);
+  if (!result.ok) return planningFailed(state, result.error);
+  const requestId = (result.data as { requestId: string }).requestId;
+  return {
+    state: { ...state, planning: { kind: 'polling', requestId, lastStartedAt: env.now() } },
+    effects: [pollEffect(state, requestId)],
+  };
+}
+
+function onPlanningPollTick(state: EditorState, env: ReducerEnv): Reduced {
+  if (state.planning.kind !== 'polling') return same(state);
+  return {
+    state: { ...state, planning: { ...state.planning, lastStartedAt: env.now() } },
+    effects: [pollEffect(state, state.planning.requestId)],
+  };
+}
+
+function onPlanningPollResult(
+  state: EditorState,
+  result: ApiResult<unknown>,
+  env: ReducerEnv,
+): Reduced {
+  if (state.planning.kind !== 'polling') return same(state);
+  if (!result.ok) return planningFailed(state, result.error);
+  const view = result.data as ContractOf<'PlanningRequestView'>;
+  if (view.status === 'SUCCEEDED' && view.proposal !== undefined) {
+    return {
+      state: {
+        ...state,
+        planning: { kind: 'ready', requestId: state.planning.requestId, proposal: view.proposal },
+      },
+      effects: [
+        { kind: 'pollStop' },
+        { kind: 'announce', key: 'editor.proposal.announce.ready' },
+        {
+          kind: 'log',
+          entry: {
+            event: 'editor.planning.succeeded',
+            projectId: state.projectId,
+            correlationId: view.correlationId,
+          },
+        },
+      ],
+    };
+  }
+  if (view.status === 'FAILED') {
+    const envelope = view.failure ?? {
+      code: 'INTERNAL_ERROR',
+      message: 'The planning request failed.',
+      correlationId: view.correlationId,
+      retryable: false,
+    };
+    return planningFailed(state, {
+      envelope,
+      status: null,
+      source: 'server',
+    });
+  }
+  return {
+    state,
+    effects: [
+      {
+        kind: 'pollSchedule',
+        tag: 'planningPoll',
+        delayMs: nextPollDelay(state.planning.lastStartedAt, env.now()),
+      },
+    ],
+  };
+}
+
+function onPreviewOpened(state: EditorState, candidateId: string): Reduced {
+  if (
+    state.planning.kind !== 'ready' ||
+    state.preview !== null ||
+    state.load.kind !== 'ready' ||
+    state.area === null ||
+    state.version === null
+  ) {
+    return same(state);
+  }
+  const proposal: PlanningProposal = state.planning.proposal;
+  const candidate = findCandidate(proposal, candidateId);
+  if (candidate === null) return same(state);
+  const loaded = state.version.loadedPatchSet;
+  const patchSet = buildProposalPreview(loaded, proposal, candidateId);
+  const validation = validatePatchSet(patchSet, state.area.context);
+  const errors = validation.issues.filter((i) => i.severity === 'ERROR').length;
+  return {
+    state: {
+      ...state,
+      preview: {
+        proposal,
+        candidateId,
+        patchSet,
+        candidateOpIds: new Set(candidate.operations.map((op) => op.opId)),
+        summary: mergeSummary(loaded.operations, candidate.operations),
+        validation,
+        networkMismatch: hasNetworkMismatch(loaded, proposal),
+        approve: { kind: 'idle' },
+      },
+    },
+    effects: [
+      {
+        kind: 'announce',
+        key: 'editor.proposal.announce.previewOpened',
+        params: { count: String(patchSet.operations.length), errors: String(errors) },
+      },
+      {
+        kind: 'log',
+        entry: {
+          event: 'editor.preview.opened',
+          projectId: state.projectId,
+          operationCount: patchSet.operations.length,
+          issueCodes: validation.issues.map((i) => i.code),
+        },
+      },
+    ],
+  };
+}
+
+function onPreviewClosed(state: EditorState): Reduced {
+  if (state.preview === null || state.preview.approve.kind === 'inFlight') return same(state);
+  return {
+    state: { ...state, preview: null },
+    effects: [{ kind: 'announce', key: 'editor.proposal.announce.previewClosed' }],
+  };
+}
+
+function approveEffect(state: EditorState, attempt: Attempt): Effect | null {
+  const preview = state.preview;
+  if (preview === null || state.version === null) return null;
+  return {
+    kind: 'api',
+    tag: 'approve',
+    endpoint: 'proposals.approve',
+    params: {
+      projectId: state.projectId,
+      proposalId: preview.proposal.proposalId,
+      candidateId: preview.candidateId,
+    },
+    body: { expectedHeadVersionId: state.version.headAtLoad },
+    idempotencyKey: attempt.key,
+    token: state.loadToken,
+    correlationId: state.correlationId,
+  };
+}
+
+function onApproveRequested(state: EditorState, env: ReducerEnv): Reduced {
+  const preview = state.preview;
+  if (preview === null || state.version === null || state.projectGone) return same(state);
+  if (preview.approve.kind === 'inFlight') return same(state);
+  const control = approveControlState({
+    allowed: env.availability['proposal.approve'],
+    validation: preview.validation,
+    networkMismatch: preview.networkMismatch,
+  });
+  if (control.kind !== 'enabled') return same(state);
+  const attempt = newAttempt('approve', () => env.newAttemptKey());
+  const effect = approveEffect(state, attempt);
+  if (effect === null) return same(state);
+  return {
+    state: { ...state, preview: { ...preview, approve: { kind: 'inFlight', attempt } } },
+    effects: [
+      { kind: 'announce', key: 'editor.proposal.announce.approving' },
+      effect,
+      {
+        kind: 'log',
+        entry: {
+          event: 'editor.approve.requested',
+          projectId: state.projectId,
+          operationCount: preview.patchSet.operations.length,
+        },
+      },
+    ],
+  };
+}
+
+/** Manual "Try again": the same attempt, so the same Idempotency-Key (17.17). */
+function onApproveRetry(state: EditorState): Reduced {
+  const preview = state.preview;
+  if (preview === null || preview.approve.kind !== 'failed') return same(state);
+  const attempt = preview.approve.attempt;
+  const effect = approveEffect(state, attempt);
+  if (effect === null) return same(state);
+  return {
+    state: { ...state, preview: { ...preview, approve: { kind: 'inFlight', attempt } } },
+    effects: [{ kind: 'announce', key: 'editor.proposal.announce.approving' }, effect],
+  };
+}
+
+function onApproveResult(state: EditorState, result: ApiResult<unknown>): Reduced {
+  const preview = state.preview;
+  if (
+    preview === null ||
+    preview.approve.kind !== 'inFlight' ||
+    state.version === null ||
+    state.area === null
+  ) {
+    return same(state);
+  }
+  const attempt = preview.approve.attempt;
+  if (!result.ok) {
+    const error = result.error;
+    return {
+      state: { ...state, preview: { ...preview, approve: { kind: 'failed', attempt, error } } },
+      effects: [
+        {
+          kind: 'log',
+          entry: {
+            level: 'warn',
+            event: 'editor.approve.failed',
+            projectId: state.projectId,
+            correlationId: error.envelope.correlationId,
+            failureCategory: errorCode(error),
+          },
+        },
+      ],
+    };
+  }
+  const saved = result.data as ScenarioVersion;
+  const patchSet = normalizePatchSet(preview.patchSet);
+  return {
+    state: {
+      ...state,
+      preview: null,
+      planning: { kind: 'idle' },
+      version: {
+        scenario: { ...state.version.scenario, headVersionId: saved.versionId },
+        version: saved,
+        headAtLoad: saved.versionId,
+        loadedPatchSet: patchSet,
+      },
+      working: patchSet,
+      history: emptyHistory,
+      validation: validatePatchSet(patchSet, state.area.context),
+      save: { kind: 'idle' },
+      roleChangedNotice: false,
+    },
+    effects: [
+      { kind: 'announce', key: 'editor.announce.approved', params: { versionId: saved.versionId } },
+      {
+        kind: 'log',
+        entry: {
+          event: 'editor.approve.succeeded',
+          projectId: state.projectId,
+          scenarioId: saved.scenarioId,
+          scenarioVersionId: saved.versionId,
+          correlationId: result.correlationId,
+          operationCount: saved.operationCount,
+        },
+      },
+      { kind: 'busMapView', scenarioVersionId: saved.versionId, selectedFeature: null },
+      { kind: 'navigate', search: routeSearch(state, saved.versionId) },
+    ],
+  };
 }

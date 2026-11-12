@@ -35,6 +35,7 @@ export function TransitRouteEditor(): ReactElement | null {
   const stopIds = useMemo(() => (ctx === undefined ? [] : [...ctx.stops.keys()].sort()), [ctx]);
   if (ctx === undefined || eff === null || state.working === null) return null;
   if (!availability['transit.edit'] && !availability['transit.new']) return null;
+  if (state.preview !== null) return null;
 
   const draft = state.routeDraft;
   const routes = [...eff.transitRoutes.values()];

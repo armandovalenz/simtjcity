@@ -67,8 +67,8 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 
 ## Tasks
 
-- [ ] 1. Shared root manifests, package skeleton and prerequisites
-  - [ ] 1.1 Amend the root uv workspace for `services/agents/evaluation` (shared-file task, `infra-agent` coordination)
+- [x] 1. Shared root manifests, package skeleton and prerequisites
+  - [x] 1.1 Amend the root uv workspace for `services/agents/evaluation` (shared-file task, `infra-agent` coordination)
     - One serialized PR against the root `pyproject.toml` and `uv.lock`. Confirm that `services/agents/evaluation` is in `[tool.uv.workspace] members`, that `simtj-evaluation-agent = { workspace = true }` is in `[tool.uv.sources]` and that `services/agents/evaluation/src` is in pytest `testpaths` (repo-scaffold), adding any that are missing.
     - Reuse the `live` marker under `[tool.pytest.ini_options] markers` if `ai-planning-agent` task 1.1 already added it. Add `"live: needs a deployed Environment and live Bedrock (SIMTJ_LIVE_AGENT_TESTS=1)"` only if it is missing (required by `--strict-markers`). Do not change the Hypothesis profiles in the root `conftest.py`.
     - In the same PR, `services/agents/evaluation/pyproject.toml` (owned by `evaluation-agent`): runtime dependencies `simtj-contracts` (workspace), `strands-agents`, `bedrock-agentcore`, `boto3`, `httpx`, `pydantic` and `python-ulid`, each pinned exactly. No dependency on `simtj-planning-agent`. Run `uv lock` and commit `uv.lock`.
@@ -76,7 +76,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Verify: `uv sync --locked` and `uv run python -c "import simtj_evaluation_agent, simtj_contracts, strands, bedrock_agentcore"` exit 0.
     - _Requirements: 13.3, 15.2, 15.7_
 
-  - [ ] 1.2 Create the package skeleton, the `banned-api` rule and the static checks
+  - [x] 1.2 Create the package skeleton, the `banned-api` rule and the static checks
     - `src/simtj_evaluation_agent/__init__.py` with `__version__`; empty subpackages `api`, `worker`, `agent`, `tools`, `guard`, `evals` and `testing` (test support, not exported); `README.md` stub stating that reports interpret computed comparisons, compute no numbers, and that demand is synthetic and results are simulated.
     - Member `pyproject.toml`: `[tool.ruff] extend` the root config, select `TID251`, and `[tool.ruff.lint.flake8-tidy-imports.banned-api]` with `simtj_planning_agent` banned and a message naming Requirement 13.3.
     - `test_static.py`, an AST and source scan of `src/` that fails on:
@@ -87,7 +87,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
       - a region literal matching `[a-z]{2}-[a-z]+-[0-9]` (10.5).
     - _Requirements: 10.4, 10.5, 13.3, 13.4_
 
-  - [ ] 1.3 Write the contract prerequisite test
+  - [x] 1.3 Write the contract prerequisite test
     - `test_contract_prerequisites.py` imports every contract, constant and function this spec needs from `simtj_contracts` and fails naming each missing one with its gap ID:
       - `EvaluationReport` with `numericDeltasSource`, `numericDeltasRef`, `comparisonKind`, `goal`, `locale`, `scenarioVersionIds`, `comparabilityNotes`, `caveats`, `recommendation`, `modelId`, `promptVersion`, `toolSetVersion` and Finding `outcome` (A-02, A-17, A-19);
       - `CreateEvaluationRequest`, `EvaluationRequestStatus`, `EvaluationRequestAccepted`, `EvaluationRequestView`, `InsufficientRun`, `EvaluationReportSummary`, `EvaluationReportList`, `MAX_EVALUATION_REPORTS_PAGE` (A-02, A-16);
@@ -102,60 +102,61 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - It also asserts that `packages/contracts/fixtures/wording/banned-wording.json` (X-08) and the `EvaluationRequestView` fixtures under `packages/contracts/fixtures/evaluation/` (X-02) exist.
     - This test must pass before task 3 starts. Until then it is the only failing test allowed, and it is marked as the known blocker in the PR.
     - _Requirements: 3.2, 3.6, 18.9; design "Contract additions requested", X-02, X-03, X-08_
+    - _Status (evaluation-agent): written and run. FAILS BY DESIGN until contracts-agent lands `evaluation_report_key` and `EVALUATION_FAILURE_CATEGORIES` (A-02), Python test strategies (A-02), `packages/contracts/fixtures/wording/banned-wording.json` (X-08). Known blocker for task 8._
 
-- [ ] 2. Limits, versions, logging and access
-  - [ ] 2.1 Implement `limits.py`
+- [x] 2. Limits, versions, logging and access
+  - [x] 2.1 Implement `limits.py`
     - The constants of design "Limits" (`TOOL_MAX_RESPONSE_BYTES`, `MAX_TOOL_CALLS`, `MAX_TOTAL_TOKENS`, `AGENT_ATTEMPT_TIMEOUT_SECONDS`, `RUNTIME_ATTEMPT_DEADLINE_SECONDS`, `EVALUATION_REQUEST_TIMEOUT_SECONDS`, `MAX_ATTEMPTS`, `MAX_DIFF_OPERATIONS_PER_CANDIDATE`, `EVALUATION_REQUEST_ITEM_MAX_BYTES`, `MAX_GUARD_REASONS_RECORDED`, `POLL_INTERVAL_SECONDS`) with their requirement references, and a module docstring stating that they are hypotheses (A-09) until the live test records measured values.
     - _Requirements: 7.8, 8.5, 8.7, 9.2, 9.6, 10.1, 10.2_
 
-  - [ ] 2.2 Implement `versions.py` and `tools/specs.py`
+  - [x] 2.2 Implement `versions.py` and `tools/specs.py`
     - `tools/specs.py`: `TOOL_SPECS` as plain dicts for `get_comparison_result`, `get_run_manifests` and `get_patch_set_diff`, each with input schema `{"type": "object", "properties": {}, "additionalProperties": true}`, plus the `SHAPING_VERSION` string constant. No Strands import, so the API zip computes the same value as the runtime image.
     - `versions.py`: pure `compute_prompt_version(prompt_bytes, sentences_bytes)` = `"evaluation-system@1+" + sha256(...)[:12]` and `compute_tool_set_version(specs, shaping_version)` = `sha256(canonical_json(specs) + shaping_version)[:16]`, and `PROMPT_VERSION` and `TOOL_SET_VERSION` computed once from the packaged files through `importlib.resources` (EA-19).
     - Create the packaged data files those constants read: `guard/sentences.json` holding the Fixed_Sentence_Catalog texts exactly as in the requirements glossary (Not_Comparable_Sentence, Synthetic_Sentence, Demand_Kind_Sentence, Recommendation_Prefix, and the trade-off term "trade-off" / "compensación" for `en-US` and `es-MX`), and `agent/prompts/system.v1.md` with only its title line. Task 13.5 writes the prompt body. Tests assert derivation and determinism, never a literal version value.
     - _Requirements: 5.3, 7.7, 18.4; design EA-19_
 
-  - [ ] 2.3 Implement `logging.py`
+  - [x] 2.3 Implement `logging.py`
     - `ALLOWED_LOG_FIELDS` and `log_event(event, **fields)` writing one JSON object per line, as in design "Structured logger". Values are limited to IDs matching contract patterns, enum members, integers, and string-keyed maps or tuples of those. An unknown field or a disallowed value raises `UnknownLogField` under tests and is dropped in production. `configure_third_party_loggers()` sets `strands`, `botocore` and `httpx` to `WARNING`, with no OpenTelemetry export (PA-14 pattern).
     - _Requirements: 11.1, 11.2_
 
-  - [ ] 2.4 Write unit tests for `logging.py`
+  - [x] 2.4 Write unit tests for `logging.py`
     - An unknown field is rejected; a free-text value such as a sentence, a JWT-shaped string or an email-shaped string is rejected; a `toolCallCounts` map of integers and a `guardRejectReasons` tuple of enum members are accepted; third-party loggers are at `WARNING` after configuration.
     - _Requirements: 11.1, 11.2_
 
-  - [ ] 2.5 Implement `access.py`
+  - [x] 2.5 Implement `access.py`
     - `caller_role(claims)` reading only `cognito:groups` through `resolve_role`.
     - `decide_access(role, permission, is_project_member, project_exists) -> AccessOutcome` over `authorize(..., is_run_creator=False)` and `AUTHZ_REASON_ERROR_CODE`. `project_exists` is false for an absent `PROJECT#<p>/META` item or one with `deleting = true` (EA-22).
     - `not_found_envelope(correlation_id)` and `forbidden_envelope(correlation_id)` as the only builders of those bodies. `createdBy` is never a parameter.
     - _Requirements: 1.5, 1.6, 17.1, 17.4, 17.6, 17.7, 17.8_
 
-  - [ ] 2.6 Write unit tests for `access.py`
+  - [x] 2.6 Write unit tests for `access.py`
     - A null role and a role outside the four Role values give 403 `FORBIDDEN` (17.6); an Admin on a missing project and on a `deleting` project gives 404; a Scenario Runner member gets 403 for `evaluation.request` and is allowed `evaluation.view` and `comparison.create` (A-12); a Scenario Admin non-member gets 404; two `not_found_envelope` bodies differ only in `correlationId` (17.7).
     - _Requirements: 1.5, 17.2, 17.4, 17.6, 17.7_
 
-- [ ] 3. Request validation, Evaluation_Key and idempotency
-  - [ ] 3.1 Implement `validate_create_request` in `api/admission.py` and `parse_list_query` in `api/report_list.py`
+- [x] 3. Request validation, Evaluation_Key and idempotency
+  - [x] 3.1 Implement `validate_create_request` in `api/admission.py` and `parse_list_query` in `api/report_list.py`
     - `validate_create_request(raw)`: the body size is checked against `MAX_REQUEST_BODY_BYTES` before parsing (413 `PAYLOAD_TOO_LARGE`), then `parse_contract('CreateEvaluationRequest')`. Contract issues map to `VALIDATION_ERROR` with `fieldErrors` at `/comparisonId` (both forms or neither), `/goal`, `/locale` and unknown fields. The admission steps are added in task 10.2.
     - `parse_list_query(query)`: a missing, empty, repeated or malformed `comparisonId` (against `ID_PATTERNS['comparison']`) gives `VALIDATION_ERROR` with one `fieldErrors` entry at `/comparisonId`. The list read is added in task 10.4.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 18.1, 20.4_
 
-  - [ ] 3.2 Write property test for request validation
+  - [x] 3.2 Write property test for request validation
     - **Property 4: Request validation reports the offending path**
     - **Validates: Requirements 1.1, 1.2, 1.3, 18.1, 20.4**
 
-  - [ ] 3.3 Implement `api/evaluation_key.py`
+  - [x] 3.3 Implement `api/evaluation_key.py`
     - `evaluation_key(project_id, comparison_id, goal, locale, prompt_version, tool_set_version)` = SHA-256 hex of `canonical_json({projectId, comparisonId, goal, locale, promptVersion, toolSetVersion})`, with `goal` as `null` when absent. `modelId` is not an input (A-08 as stated in the requirements).
     - _Requirements: 7.1, 7.7_
 
-  - [ ] 3.4 Implement `api/idempotency.py`
+  - [x] 3.4 Implement `api/idempotency.py`
     - `request_hash(route_key, path_params, raw_body)`, `idempotency_key_valid(key)` (16 to 128 characters) and `decide_idempotency(existing, request_hash, now) -> PROCEED | REPLAY | CONFLICT` over the geo record shape `IDEMP#<sub>` / `KEY#<key>` with a 24 h TTL, where an expired record counts as absent. Written from the design, not copied from the planning package.
     - _Requirements: 1.9, 1.10_
 
-  - [ ] 3.5 Write unit tests for validation, the Evaluation_Key and idempotency
+  - [x] 3.5 Write unit tests for validation, the Evaluation_Key and idempotency
     - A body exactly at `MAX_REQUEST_BODY_BYTES` parses and one byte over gives 413 with no parse call (1.4); a pair form with 1 and with `MAX_COMPARISON_RUNS` candidate runs is accepted and one more is rejected; `evaluation_key` for a fixed tuple equals a hand-computed SHA-256; keys of length 15, 16, 128 and 129; a record expired by one second counts as absent.
     - _Requirements: 1.1, 1.4, 1.9, 7.1_
 
-- [ ] 4. Insufficient data, evidence consistency and guard context
-  - [ ] 4.1 Implement `worker/bundle.py` and `worker/insufficient.py`
+- [x] 4. Insufficient data, evidence consistency and guard context
+  - [x] 4.1 Implement `worker/bundle.py` and `worker/insufficient.py`
     - `EvidenceBundle` (internal strict model): the `ComparisonResult` and, per run in `provenance` order, the run status, the `/results` outcome (`RunResultsView`, 404, 409, or a manifest checksum failure) and the `metrics.json` bytes or their fetch failure.
     - `InsufficientRun` (from `simtj_contracts`) and the pure `insufficient_data_check(bundle) -> tuple[InsufficientRun, ...]` as in design "Evaluation_Worker":
       - `RUN_NOT_SUCCEEDED` with the status for a non-`SUCCEEDED` run or a 409 (6.2);
@@ -165,12 +166,12 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - The first matching run reason wins for that run.
     - _Requirements: 6.1, 6.2, 6.3, 6.7_
 
-  - [ ] 4.2 Implement `worker/consistency.py`
+  - [x] 4.2 Implement `worker/consistency.py`
     - `check_evidence_consistency(bundle) -> EvidenceMismatch | None`: each manifest's `runId`, `scenarioVersionId` and the five Comparability_Fields values must equal the matching `provenance` entry, and the set of manifest run IDs must equal `{baselineRunId} ∪ comparisonRunIds`. It returns the first difference as `{ runId, field }`.
     - `comparison_core_size(c)` = `len(canonical_json({deltas, mismatches}))`, used by the worker for 8.8.
     - _Requirements: 2.2, 8.8, 8.10_
 
-  - [ ] 4.3 Implement `guard/limitations.py`
+  - [x] 4.3 Implement `guard/limitations.py`
     - `required_limitations(c)`, in this order:
       - the EA-7a entry `f"{SYNTHETIC_DEMAND_LIMITATION} ({ids})"` with the distinct `demandRevisionId` values in `provenance` order joined by `", "` (14.2);
       - the 14.3 seed sentence;
@@ -180,81 +181,81 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - `render_comparison_limitation(l, c)`: `SINGLE_SEED` renders to the 14.3 sentence. Integers are written with `str(int)`, and the sentences stay `en-US` in every locale (EA-21, A-14).
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6_
 
-  - [ ] 4.4 Implement `worker/context.py` and the guard types in `guard/guard.py`
+  - [x] 4.4 Implement `worker/context.py` and the guard types in `guard/guard.py`
     - `guard/guard.py`: `GuardContext`, `GuardReason` (the 18 reasons of design "Output_Guard"), `GuardDetail` and `GuardResult`. `guard_report` is added in task 6.8.
     - `worker/context.py`:
       - `comparability_notes(c)`: one note per mismatch in order, with the exact 2.3 template;
       - `build_guard_context(item, bundle, config)`: the overlay values, `scenarioVersionIds` from the manifests (5.2), `comparability_notes`, `required_limitations`, the ID set `id_strings` (comparison, run, scenario version, network revision, demand revision and report IDs), `context_values` (numbers in the invocation context), `locale`, and `modelId`, `PROMPT_VERSION` and `TOOL_SET_VERSION`.
     - _Requirements: 2.3, 5.1, 5.2, 5.3, 18.2_
 
-  - [ ] 4.5 Write unit tests for the Insufficient_Data_Check, consistency and context
+  - [x] 4.5 Write unit tests for the Insufficient_Data_Check, consistency and context
     - One `FAILED` run gives exactly one `RUN_NOT_SUCCEEDED` entry with status `FAILED`; a 409 from `/results` is `RUN_NOT_SUCCEEDED`; a metrics checksum mismatch is `MANIFEST_INVALID`; an incomparable result never yields `METRIC_MISSING`. A `seed` that differs between manifest and `provenance` gives `{ runId, field: 'seed' }`. The seed-mismatch comparison gives the exact 2.3 note text. Two runs sharing one demand revision give one ID in the synthetic entry. An `UNROUTABLE_TRIPS_DIFFER` disclosure gives the exact 14.5 sentence.
     - _Requirements: 2.3, 6.2, 6.3, 8.10, 14.2, 14.5_
 
-- [ ] 5. Tool shaping, caps and Tool_Ledger
-  - [ ] 5.1 Implement `tools/shaping.py`
+- [x] 5. Tool shaping, caps and Tool_Ledger
+  - [x] 5.1 Implement `tools/shaping.py`
     - `comparison_payload(c)` returning the stored result unchanged (8.3).
     - `manifest_summary(run, manifest)` with exactly `runId`, `status`, `scenarioVersionId`, the five Comparability_Fields, `routability` and `completedAt` (8.4).
     - `operation_target(op)` and `patch_set_diff(baseline, candidate, limit=MAX_DIFF_OPERATIONS_PER_CANDIDATE)`: the candidate operations whose canonical JSON is absent from the baseline, in candidate order, first `limit` kept, with `truncated` (8.5).
     - Shaping is an allowlist: no names, notes, descriptions or labels. Returned strings pass unchanged (12.4).
     - _Requirements: 8.3, 8.4, 8.5, 12.4_
 
-  - [ ] 5.2 Write property test for the patch set diff
+  - [x] 5.2 Write property test for the patch set diff
     - **Property 24: The patch set diff is the candidate minus the baseline**
     - **Validates: Requirements 8.5**
 
-  - [ ] 5.3 Implement `tools/caps.py`
+  - [x] 5.3 Implement `tools/caps.py`
     - `cap_result(value, protected, max_bytes=TOOL_MAX_RESPONSE_BYTES)`: drops from the end of the longest unprotected list until `len(canonical_json(value)) ≤ max_bytes`, and sets `truncated`.
     - `cap_comparison(c)`: protects `deltas` and `mismatches`, trims in the order `demandTotals`, `provenance`, `disclosures`, `limitations`, `labels`, and returns `{ error: { code: 'COMPARISON_TOO_LARGE' } }` when the protected lists alone exceed the cap (8.8).
     - `to_tool_error(outcome)`: 401, 403 and 404 map to `UNAUTHENTICATED`, `FORBIDDEN` and `NOT_FOUND`. Other statuses and timeouts map to `SERVICE_UNAVAILABLE`. No field of the response body is kept (8.6).
     - _Requirements: 8.6, 8.7, 8.8_
 
-  - [ ] 5.4 Write property test for tool caps
+  - [x] 5.4 Write property test for tool caps
     - **Property 23: Tool results respect count and byte caps**
     - **Validates: Requirements 8.4, 8.7, 8.8**
 
-  - [ ] 5.5 Implement the Numeric_Token parser in `guard/numeric.py`
+  - [x] 5.5 Implement the Numeric_Token parser in `guard/numeric.py`
     - `NUMERIC_TOKEN` exactly as in design "Numeric_Token rule", `numeric_tokens(text) -> list[Decimal]` with maximal matches (a minus sign counts only with no letter, digit or `.` before it), and `mask_ids(text, ids)` replacing each ID occurrence, longest first, with one space. `tool_value_set` and `disallowed_numeric_tokens` are added in task 6.5.
     - _Requirements: 3.7, 18.6_
 
-  - [ ] 5.6 Implement `tools/ledger.py`
+  - [x] 5.6 Implement `tools/ledger.py`
     - `ToolLedger` recording `{ tool, ok, errorCode?, resultBytes, truncated }` per call. For successful calls it adds every numeric value of the serialized result (JSON numbers and digit runs inside strings, through `numeric_tokens`) to `values`. For `get_run_manifests` it records `manifestDigests: { runId: sha256(canonical_json(summary)) }`. `tool_call_counts()` serves 11.1. Only tool code writes it, and a tool error adds no value.
     - _Requirements: 3.7, 8.10, 11.1_
 
-  - [ ] 5.7 Write unit tests for shaping, caps and the ledger
+  - [x] 5.7 Write unit tests for shaping, caps and the ledger
     - A result exactly at 32,768 bytes is not truncated and one byte over is; `deltas` stay whole while `provenance` is trimmed; an identical patch set pair gives an empty diff; an instruction-like `routeId` string is returned unchanged (12.4); `D-02` in a string yields `02`, not `-02`; a 404 tool error adds nothing to `values`.
     - _Requirements: 8.5, 8.6, 8.7, 12.4_
 
-- [ ] 6. Output_Guard
-  - [ ] 6.1 Implement `guard/overlay.py`
+- [x] 6. Output_Guard
+  - [x] 6.1 Implement `guard/overlay.py`
     - `overlay(doc, ctx)` sets from `ctx`, replacing any model value: `schemaVersion`, `reportId`, `projectId`, `comparisonId`, `baselineRunId`, `comparisonRunIds`, `goal`, `correlationId`, `createdAt`, `comparable`, `comparisonKind`, `numericDeltasSource = 'computed-tool'`, `numericDeltasRef = comparisonId`, `scenarioVersionIds`, `modelId`, `promptVersion`, `toolSetVersion`, `locale` and `comparabilityNotes`.
     - It sets `limitations = required + [x for x in model_limitations if x not in required]`. All other model keys stay, so undeclared fields still fail the strict Contract (5.8).
     - _Requirements: 2.1, 2.3, 3.2, 5.1, 5.2, 5.3, 14.1, 14.6, 14.7, 18.2, 18.9_
 
-  - [ ] 6.2 Implement `guard/wording.py`
+  - [x] 6.2 Implement `guard/wording.py`
     - `PREDICTION_WORDING` loaded from the packaged copy of `packages/contracts/fixtures/wording/banned-wording.json`, and `WINNER_WORDING` as constants from the requirements glossary, both keyed by locale.
     - `normalize(text)`: NFC → NFD, drop combining marks, NFC, casefold, collapse whitespace.
     - `find_phrases(text, phrases)`: normalize both sides, phrase spaces match `\s+`, and no letter or digit directly before or after a match.
     - _Requirements: 2.6, 5.6, 18.5_
 
-  - [ ] 6.3 Write property test for phrase matching
+  - [x] 6.3 Write property test for phrase matching
     - **Property 17: Phrase matching ignores case, accents and Unicode form, and respects word boundaries**
     - **Validates: Requirements 18.5, 2.6, 5.6**
 
-  - [ ] 6.4 Implement `guard/sentences.py`
+  - [x] 6.4 Implement `guard/sentences.py`
     - `FIXED_SENTENCES: Mapping[Locale, FixedSentences]` loaded from the packaged `guard/sentences.json` of task 2.2, with `FixedSentences(not_comparable, synthetic, recommendation_prefix, demand_kind, trade_off_term)`. `demand_kind` is the Demand_Kind_Sentence of each locale.
     - _Requirements: 2.5, 4.6, 5.4, 5.7, 18.4, 18.10_
 
-  - [ ] 6.5 Add the numeric rule to `guard/numeric.py`
+  - [x] 6.5 Add the numeric rule to `guard/numeric.py`
     - `tool_value_set(ledger, ctx)` = `ledger.values ∪ ctx.context_values ∪ {abs(v) for v < 0}` (EA-10).
     - `disallowed_numeric_tokens(texts, ledger, ctx)` over the texts after `mask_ids(text, ctx.id_strings)`, comparing as `Decimal`. The rule is the same in both locales.
     - _Requirements: 3.1, 3.7, 18.6_
 
-  - [ ] 6.6 Write property test for the Numeric_Token rule
+  - [x] 6.6 Write property test for the Numeric_Token rule
     - **Property 15: The Numeric_Token rule reads formatted numbers back and ignores IDs**
     - **Validates: Requirements 3.7, 18.6**
 
-  - [ ] 6.7 Implement `guard/findings.py`
+  - [x] 6.7 Implement `guard/findings.py`
     - Builds `index = {(candidateRunId, metric): delta_entry}` from `ComparisonResult.deltas` and applies these checks:
       - `DUPLICATE_FINDING` for two Findings with one key;
       - `FINDING_NOT_IN_COMPARISON` for a key not in `index` (3.4);
@@ -267,7 +268,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - `order_findings(findings, c)` sorts by `comparisonRunIds` position, then `D02_METRICS` position, ignoring outcome (4.5). No value is edited.
     - _Requirements: 3.3, 3.4, 3.5, 3.6, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6_
 
-  - [ ] 6.8 Implement `guard_report` in `guard/guard.py`
+  - [x] 6.8 Implement `guard_report` in `guard/guard.py`
     - `guard_report(raw_output, ctx, ledger) -> GuardResult` with steps 1 to 7 of design "Output_Guard". Steps 1 to 3 stop at the first failure; steps 4 to 7 collect every reason, de-duplicated in fixed order.
       1. `NOT_JSON`.
       2. Overlay.
@@ -286,63 +287,63 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - The guard never edits model text or a model number, and rejects instead of repairing (EA-18).
     - _Requirements: 2.4, 2.5, 2.6, 3.7, 5.4, 5.5, 5.6, 5.7, 5.8, 14.7, 18.4, 18.5, 18.10_
 
-  - [ ] 6.9 Write property test for server-owned fields
+  - [x] 6.9 Write property test for server-owned fields
     - **Property 9: Server-owned report fields always come from the context**
     - **Validates: Requirements 2.1, 2.2, 3.2, 5.1, 5.2, 5.3, 18.2, 18.9**
 
-  - [ ] 6.10 Write property test for incomparable comparisons
+  - [x] 6.10 Write property test for incomparable comparisons
     - **Property 10: Incomparable comparisons are disclosed, never ranked**
     - **Validates: Requirements 2.7, 2.3, 2.4, 2.5, 2.6**
 
-  - [ ] 6.11 Write property test for altered Findings and unsourced numbers
+  - [x] 6.11 Write property test for altered Findings and unsourced numbers
     - **Property 11: Altered Findings and unsourced numbers are rejected**
     - **Validates: Requirements 3.8, 3.1, 3.3, 3.4, 3.5, 3.6, 3.7**
 
-  - [ ] 6.12 Write property test for exact copies
+  - [x] 6.12 Write property test for exact copies
     - **Property 12: Exact copies are accepted unchanged**
     - **Validates: Requirements 3.9**
 
-  - [ ] 6.13 Write property test for regressions
+  - [x] 6.13 Write property test for regressions
     - **Property 13: Regressions are never omitted**
     - **Validates: Requirements 4.7, 4.1, 4.3, 4.4**
 
-  - [ ] 6.14 Write property test for improvements, ordering and trade-offs
+  - [x] 6.14 Write property test for improvements, ordering and trade-offs
     - **Property 14: Improvements are listed, order ignores outcome, and trade-offs are named**
     - **Validates: Requirements 4.2, 4.5, 4.6**
 
-  - [ ] 6.15 Write property test for fixed sentences and wording in both locales
+  - [x] 6.15 Write property test for fixed sentences and wording in both locales
     - **Property 16: Fixed sentences follow the Report_Locale, and wording lists apply in both locales**
     - **Validates: Requirements 18.7, 18.4, 18.10, 5.4, 5.6, 5.7**
 
-  - [ ] 6.16 Write property test for the goal metric and caveats
+  - [x] 6.16 Write property test for the goal metric and caveats
     - **Property 18: The recommendation names the goal metric, and caveats are required**
     - **Validates: Requirements 5.4, 5.5**
 
-  - [ ] 6.17 Write property test for undeclared fields
+  - [x] 6.17 Write property test for undeclared fields
     - **Property 19: Undeclared fields never reach storage**
     - **Validates: Requirements 5.8**
 
-  - [ ] 6.18 Write property test for required limitations
+  - [x] 6.18 Write property test for required limitations
     - **Property 21: Required limitations are present, exact and first**
     - **Validates: Requirements 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7**
 
-  - [ ] 6.19 Write unit tests for the Output_Guard
+  - [x] 6.19 Write unit tests for the Output_Guard
     - The incomparable seed-mismatch case; "la causa del retraso" gives `PREDICTIVE_CLAIM` and "reducirán" passes, which documents R-05; every catalog sentence passes both wording lists; the packaged prediction list contains every glossary Prediction_Wording_List phrase and equals the repository fixture; an `es-MX` report carrying the `en-US` Synthetic_Sentence gives `FIXED_SENTENCE_MISSING`; a `DEMAND` report without the Demand_Kind_Sentence gives `FIXED_SENTENCE_MISSING`; `−12.4` in the ledger allows "12.4" in the narrative (EA-10); a model limitation containing an unsourced number gives `UNSOURCED_NUMBER` (EA-11); `NOT_JSON` for prose-wrapped output.
     - _Requirements: 2.5, 3.7, 5.6, 14.7, 18.4, 18.5, 18.10_
 
-- [ ] 7. Retry policy and status view
-  - [ ] 7.1 Implement `worker/policy.py`
+- [x] 7. Retry policy and status view
+  - [x] 7.1 Implement `worker/policy.py`
     - `AttemptOutcome` and `next_step(history) -> Retry | Persist | Fail`, allowing at most `MAX_ATTEMPTS` (EA-14), persisting on the first accepted output, never retrying `EVIDENCE_MISMATCH`, `COMPARISON_TOO_LARGE` or `VERSION_SKEW`.
     - The category → code map: `SERVICE_UNAVAILABLE` (retryable) for `ATTEMPT_TIMEOUT`, `THROTTLED`, `MODEL_ERROR`, `EVIDENCE_UNAVAILABLE`, `PERSIST_FAILED` and `REQUEST_TIMEOUT`; `INTERNAL_ERROR` (or `AI_OUTPUT_INVALID` if contracts adds it, A-06) for `OUTPUT_REJECTED`, `TOOL_LIMIT`, `TOKEN_LIMIT`, `EVIDENCE_MISMATCH`, `COMPARISON_TOO_LARGE` and `VERSION_SKEW`.
     - `failure_envelope(category, correlation_id)` with the fixed 9.4 message in `en-US` (EA-21).
     - _Requirements: 8.8, 8.10, 9.2, 9.3, 9.4, 10.3_
 
-  - [ ] 7.2 Implement `effective_view` in `api/view.py`
+  - [x] 7.2 Implement `effective_view` in `api/view.py`
     - `ViewDecision(status, failure, read_artifact, persist_failed)`. `read_artifact` is true only for `SUCCEEDED`. A `QUEUED` or `RUNNING` item older than `EVALUATION_REQUEST_TIMEOUT_SECONDS` is reported `FAILED` / `SERVICE_UNAVAILABLE` with `persist_failed` true (EA-15).
     - `to_view(item, decision, report=None)` builds an `EvaluationRequestView`: `report` only for `SUCCEEDED`; `failure` only for `FAILED`; `insufficientRuns`, `suggestedAction: 'RERUN'` and the fixed 6.6 message only for `INSUFFICIENT_DATA`; no finding, narrative or model text otherwise. The `GET` path is added in task 10.3.
     - _Requirements: 6.6, 7.4, 9.5, 9.6, 9.7_
 
-  - [ ] 7.3 Write unit tests for policy and view
+  - [x] 7.3 Write unit tests for policy and view
     - `TOOL_LIMIT` then an accepted `OUTPUT` persists; two `THROTTLED` fail with `SERVICE_UNAVAILABLE` and `retryable` true; `OUTPUT_REJECTED` twice fails with `INTERNAL_ERROR` and `retryable` false; `effective_view` at 299, 300 and 301 s for `RUNNING` and `QUEUED`; an `INSUFFICIENT_DATA` view carries the exact 6.6 message and no report.
     - _Requirements: 6.6, 9.2, 9.4, 9.6_
 

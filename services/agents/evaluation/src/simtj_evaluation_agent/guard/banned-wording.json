@@ -1,5 +1,22 @@
 {
-  "_note": "INTERIM packaged copy of the requirements glossary Prediction_Wording_List. The shared fixture packages/contracts/fixtures/wording/banned-wording.json (gap X-08) does not exist yet; test_contract_prerequisites.py fails by design until it lands and equals this copy.",
-  "en-US": ["will reduce", "will improve", "will increase", "causes", "caused by", "predicts", "guarantees", "proves"],
-  "es-MX": ["reducirá", "mejorará", "aumentará", "causa", "provocado por", "predice", "garantiza", "demuestra"]
+  "en-US": [
+    "will reduce",
+    "will improve",
+    "will increase",
+    "causes",
+    "caused by",
+    "predicts",
+    "guarantees",
+    "proves"
+  ],
+  "es-MX": [
+    "reducirá",
+    "mejorará",
+    "aumentará",
+    "causa",
+    "provocado por",
+    "predice",
+    "garantiza",
+    "demuestra"
+  ]
 }

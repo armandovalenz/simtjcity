@@ -117,3 +117,59 @@ def test_no_region_literal() -> None:
         for node in ast.walk(ast.parse(path.read_text())):
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 assert not REGION_LITERAL.search(node.value), f"{path}: region literal (10.5)"
+
+
+# -- additions for the Evaluation_Worker (task 11.12) -----------------------------------------
+def _production_sources() -> list[Path]:
+    return [p for p in _non_test_sources() if "testing" not in p.relative_to(SRC).parts]
+
+
+def test_bedrock_agentcore_client_is_created_only_in_worker_invoke() -> None:
+    for path in _production_sources():
+        text = path.read_text()
+        creates = 'client("bedrock-agentcore"' in text.replace("\n", "").replace(" ", "")
+        creates = creates or re.search(r"client\(\s*\"bedrock-agentcore\"", text) is not None
+        relative = path.relative_to(SRC).as_posix()
+        assert not creates or relative == "worker/invoke.py", (
+            f"{relative} creates the runtime client"
+        )
+
+
+def test_delete_is_called_only_from_the_persist_cleanup_function() -> None:
+    callers: list[tuple[str, str]] = []
+    for path in _production_sources():
+        tree = ast.parse(path.read_text())
+        for function in ast.walk(tree):
+            if not isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef):
+                continue
+            for node in ast.walk(function):
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                    if node.func.attr in ("delete", "delete_object"):
+                        callers.append((path.relative_to(SRC).as_posix(), function.name))
+    assert sorted(set(callers)) == [
+        ("api/store.py", "delete"),  # the boto3 adapter's own implementation
+        ("worker/persist.py", "_delete_own_artifact"),
+    ]
+
+
+def test_no_module_writes_scenario_comparison_or_run_keys() -> None:
+    for path in _production_sources():
+        text = path.read_text()
+        relative = path.relative_to(SRC).as_posix()
+        assert "SCENARIO#" not in text and "RUN#" not in text, f"{relative}: foreign key (13.2)"
+        if relative.startswith("worker/"):
+            assert "COMPARISON#" not in text and "comparison_pk" not in text, relative
+
+
+# -- additions for the Evaluation_Agent runtime (task 13.6) -------------------------------------
+def test_boto3_under_agent_and_tools_is_only_the_ssm_base_url_read() -> None:
+    for path in _production_sources():
+        relative = path.relative_to(SRC).as_posix()
+        if not relative.startswith(("agent/", "tools/")):
+            continue
+        text = path.read_text()
+        uses_aws = "boto3" in text or "botocore" in text
+        assert not uses_aws or relative == "agent/app.py", f"{relative}: AWS SDK in the runtime"
+    app_text = (SRC / "agent" / "app.py").read_text()
+    clients = re.findall(r"boto3\.client\(([^)]*)\)", app_text)
+    assert clients == ['"ssm"'], clients  # no S3 and no DynamoDB client (13.1)

@@ -18,6 +18,12 @@ Spec: `.kiro/specs/realtime-mqtt/`. Owner: `realtime-agent`.
 Built by `buildRunTopics` (`src/topics.ts`) and `build_run_topics` (`simtj_realtime/topics.py`);
 both read the shared fixture `fixtures/topics.json`.
 
+### Authorizer name
+
+`authorizerNameFor(env)` returns the IoT custom authorizer name `simtj-<env>-authorizer`, the
+same value as `RealtimeStack.authorizerName` in `infrastructure/cdk`. Clients send it as the
+`x-amz-customauthorizer-name` query parameter. An unknown `env` throws `TopicIdError('env')`.
+
 ### ID patterns and environments
 
 | Argument | Pattern or values |

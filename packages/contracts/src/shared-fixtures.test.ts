@@ -1,6 +1,7 @@
 // Shared cross-language fixtures that are not Contract documents (DC-34): the banned wording
 // list (ai-planning-agent A-14, ai-evaluation-agent X-08) and the ED-1 twin-pair cases
 // (2d-editor ED-1, ai-planning-agent G-12). The Python twin is `test_shared_fixtures.py`.
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -77,5 +78,36 @@ describe('Feature: data-contracts, shared fixtures (DC-34)', () => {
     // The fixture exercises every case the design names.
     expect(derived.some((e) => e.twinEdgeId !== null && e.edgeId.includes('#'))).toBe(true);
     expect(derived.some((e) => e.twinEdgeId === null && e.edgeId.startsWith('-'))).toBe(true);
+  });
+
+  it('idempotency/request-hash.json: every case hashes to expectedRequestHash (DC-39)', () => {
+    // The reference formula of services/api/src/idempotency/gate.ts `requestHash`, restated here
+    // because this package cannot import a service. Planning's Python twin proves the same file.
+    const reference = (routeKey: string, pathParams: Record<string, string>, body: Buffer): string => {
+      const params = Object.entries(pathParams).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+      return createHash('sha256')
+        .update(JSON.stringify([routeKey, params]), 'utf8')
+        .update('\n')
+        .update(body)
+        .digest('hex');
+    };
+    const doc = readJson('idempotency', 'request-hash.json') as {
+      cases: {
+        name: string;
+        routeKey: string;
+        pathParams: Record<string, string>;
+        bodyBase64: string;
+        expectedRequestHash: string;
+      }[];
+    };
+    expect(doc.cases.length).toBeGreaterThanOrEqual(8);
+    expect(new Set(doc.cases.map((c) => c.name)).size).toBe(doc.cases.length);
+    expect(new Set(doc.cases.map((c) => c.expectedRequestHash)).size).toBe(doc.cases.length);
+    for (const c of doc.cases) {
+      expect(c.expectedRequestHash, c.name).toMatch(/^[0-9a-f]{64}$/);
+      expect(reference(c.routeKey, c.pathParams, Buffer.from(c.bodyBase64, 'base64')), c.name).toBe(
+        c.expectedRequestHash,
+      );
+    }
   });
 });

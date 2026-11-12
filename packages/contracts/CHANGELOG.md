@@ -222,3 +222,9 @@ MINOR or MAJOR change to a published version.
   Python (it was `INVALID_ENUM` in TypeScript). An unknown value is still `INVALID_ENUM`.
 - Python `simtj_contracts.strategies` (Hypothesis, test support). Shared fixtures
   `fixtures/wording/banned-wording.json` and `fixtures/network/ed1-twin-pairs.json`.
+- **Wave 7 (DC-37 to DC-39), no `schemaVersion` moves.** `evaluationReport` is now an `S3KeyKind`
+  (`parseKey` recognises `projects/{projectId}/ai/evaluations/{reportId}/report.json`; `infra-agent`
+  must add its ownership row). `will cut` added to the en-US banned wording. `simtj_contracts`
+  re-exports every `MAX_*`/`MIN_*` bound, `PLANNING_*`, `ID_PATTERNS`, `PERMISSION_MATRIX`,
+  `PERMISSIONS`, `ROLES`, `D02_METRICS` and `CURRENT_SCHEMA_VERSION`. New shared fixture
+  `fixtures/idempotency/request-hash.json`. `AI_OUTPUT_INVALID` and `INVOKE_FAILED` not added (DC-39).

@@ -985,3 +985,52 @@ enum; none was found in this repository.
   step that file's own comment asked for. That file is outside `packages/contracts`;
   `map-editor-agent` still has to declare the endpoints in `endpoints.ts` (`PENDING_ENDPOINTS`
   keeps its rows, including the two artifact routes, which need no contract).
+### DC-37 — Contracts wave 7: `evaluationReport` is an `S3KeyKind`
+- **`evaluationReport`** joins `S3KeyKind` and `KEY_TEMPLATES`
+  (`projects/{projectId}/ai/evaluations/{reportId}/report.json`). `parseKey` returns
+  `{ kind: 'evaluationReport', args: { projectId, reportId } }`; the round-trip property and the
+  key-kind table cover it, and `EVALUATION_REPORT_KEY_TEMPLATE` stays exported as an alias of
+  `KEY_TEMPLATES.evaluationReport`. `evaluationReportKey` is unchanged (DC-34), so the TS/Python
+  parity corpus is unchanged. `evaluations` is not a `req-` ID, so the key never parses as `aiResult`.
+- **Readers and writers are not contract metadata.** They live in
+  `infrastructure/cdk/test/properties/p12-key-builder-coverage.test.ts`, which is `infra-agent`'s;
+  this package carries none. **`infra-agent` must**, in `p12-key-builder-coverage.test.ts`: add
+  `evaluationReport: EVALUATION_REPORT_OWNERSHIP` to `OWNERSHIP` (line 215, the typecheck error
+  TS2741) and `evaluationReport: fc.record({ projectId: projectIdArbitrary, reportId: reportIdArbitrary }).map(evaluationReportKey)`
+  to `KEY_ARBS` (line 477, TS2741), add `evaluationReport: ['evaluation-worker']` to
+  `SELF_CLEANUP_DELETER`, then drop the special-cased "evaluation report key" describe block (the
+  generic loops now cover it). In `lib/s3-prefixes.test.ts` the kind-group table (`ai: ['aiResult']`)
+  needs `'evaluationReport'` added, and `lib/s3-prefixes.ts` can derive `EVALUATION_REPORT_TEMPLATE`
+  from `KEY_TEMPLATES`. Until that PR lands `pnpm --filter infrastructure typecheck` reports the
+  two TS2741 errors above (verified); the kind was requested, so this is the DC-34 trade made
+  deliberately and not a surprise.
+### DC-38 — Public Python constants
+`simtj_contracts` re-exports from `_generated.constants` every `MAX_*` and `MIN_*` bound,
+`PLANNING_*`, `ID_PATTERNS`, `PERMISSIONS`, `PERMISSION_MATRIX`, `PERMISSION_KIND`, `ROLES`,
+`ROLE_RANK`, `D02_METRICS` and `CURRENT_SCHEMA_VERSION`, all in `__all__`. They are the same
+objects (`test_public_constants.py`). `services/agents/planning` `contract_refs.py` can import
+from `simtj_contracts` and drop the `_generated` import (planning-agent).
+### DC-39 — Idempotency request-hash parity fixture; banned wording; AI error vocabulary
+- **`fixtures/idempotency/request-hash.json`**: nine cases (`name`, `routeKey`, `pathParams`,
+  `bodyBase64` as the raw bytes, `expectedRequestHash`) covering unsorted params, empty body,
+  significant whitespace, non-ASCII and non-UTF-8 bodies, UTF-16 versus code-point parameter
+  order (U+FF5E against U+1F600) and escaped characters. The formula is that of
+  `services/api/src/idempotency/gate.ts`; both `shared-fixtures` suites recompute every hash.
+  **planning-agent:** a test in `api/idempotency.py`'s package must assert
+  `request_hash(routeKey, pathParams, b64decode(bodyBase64)) == expectedRequestHash` per case.
+- **Banned wording:** `will cut` is added to `en-US` in `fixtures/wording/banned-wording.json`,
+  so it equals the web `BANNED_WORDING` (`apps/web/src/shared/i18n/banned-wording.ts`, which
+  already has it). The packaged-copy equality tests are **not** in this package.
+  **evaluation-agent:** overwrite `services/agents/evaluation/src/simtj_evaluation_agent/guard/banned-wording.json`
+  with the fixture bytes (`cp`), so its equality test passes; **planning-agent:** its package
+  copies the fixture at build (`build.py`), so only the test-double list in
+  `testing/guard_support.py` needs `will cut` added.
+- **`AI_OUTPUT_INVALID` (A-09): not added.** Both specs make it optional ("decide in the contracts
+  PR"). A new `ERROR_CODES` member is not additive for consumers: `apps/web/src/shared/i18n/catalog-check.ts`
+  iterates `ERROR_CODES` and requires a catalog message per code, so it would break
+  `web-shell-agent`'s suite for a change both product agents already handle with
+  `INTERNAL_ERROR`. Revisit when a user-visible message for it is specified.
+- **`INVOKE_FAILED`: not added.** It is in no spec; only planning's `REQUESTS.md` asks. It would be
+  additive to the constant, but `PLANNING_FAILURE_CATEGORIES` is asserted equal to planning's own
+  `FailureCategory` literal (`worker/test_policy.py`), so adding it needs planning-agent's change in
+  the same step. Say so and it is a one-line constant plus fixtures.

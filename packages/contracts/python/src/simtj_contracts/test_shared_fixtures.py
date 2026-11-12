@@ -25,6 +25,29 @@ def test_banned_wording_lists() -> None:
         assert len({p.lower() for p in phrases}) == len(phrases)
 
 
+def test_winner_wording_lists() -> None:
+    """DC-40 (R-EV-2): the Winner_Wording_List, six phrases per locale."""
+    document = _read("wording", "winner-wording.json")
+    assert document == {
+        "en-US": [
+            "winner",
+            "wins",
+            "best candidate",
+            "outperforms",
+            "is better than",
+            "is worse than",
+        ],
+        "es-MX": [
+            "ganador",
+            "gana",
+            "mejor candidato",
+            "supera",
+            "es mejor que",
+            "es peor que",
+        ],
+    }
+
+
 def test_ed1_twin_pairs_follow_the_rule() -> None:
     document = _read("network", "ed1-twin-pairs.json")
     assert parse_contract("NetworkIdIndex", document["networkIdIndex"]).ok

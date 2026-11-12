@@ -3,6 +3,7 @@
 // the details only.
 import type { ReactElement } from 'react';
 import { useT } from '../../../shared';
+import { NO_CONTROLS } from '../session/control-permissions';
 import { inspectorControls } from '../session/editor-state';
 import { useAvailability, useEditorState } from '../session/store';
 import { DirectionControls } from './DirectionControls';
@@ -25,7 +26,13 @@ export function Inspector(): ReactElement {
       </section>
     );
   }
-  const controls = inspectorControls(selection, ctx, availability, state.mode !== 'version');
+  const controls = inspectorControls(
+    selection,
+    ctx,
+    // No editing control while a Proposal_Preview is open (17.10).
+    state.preview === null ? availability : NO_CONTROLS,
+    state.mode !== 'version',
+  );
   let details: ReactElement | null = null;
   if (selection.kind === 'edge') {
     const info = ctx.edges.get(selection.id);

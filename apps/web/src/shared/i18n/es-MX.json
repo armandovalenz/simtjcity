@@ -625,6 +625,19 @@
     "limitationsHeading": "Limitaciones",
     "caveatsHeading": "Salvedades",
     "recommendationHeading": "Recomendación",
-    "demandKind": "Comparación de demanda"
+    "demandKind": "Comparación de demanda",
+    "notComparable": "Estas ejecuciones no se compararon, así que esta evaluación no puede dar una lectura causal de los cambios.",
+    "empty": "Aún no hay evaluaciones de esta comparación.",
+    "failed": "La evaluación falló.",
+    "insufficientData": "No hay datos suficientes para evaluar estas ejecuciones.",
+    "withheld": "Este texto se omitió porque hace una afirmación que la simulación no puede respaldar.",
+    "narrativeHeading": "Interpretación",
+    "findingsHeading": "Hallazgos",
+    "finding": "{metric}, {runId}: línea base {baseline}, candidata {candidate}, diferencia {delta}, {outcome}",
+    "evidenceLabel": "Evidencia",
+    "versionsHeading": "Versiones de escenario",
+    "baselineVersion": "Línea base {runId}: versión de escenario {scenarioVersionId}",
+    "candidateVersion": "Candidata {runId}: versión de escenario {scenarioVersionId}",
+    "summaryLabel": "{goal}, {locale}, {createdAt}"
   }
 }

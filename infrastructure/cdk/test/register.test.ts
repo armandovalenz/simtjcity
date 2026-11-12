@@ -58,14 +58,14 @@ describe('REQUESTS.md parses as a well-formed register (19.1)', () => {
     expect(() => parseRegister(REQUESTS_MD)).not.toThrow();
   });
 
-  it('is the gap-free IR-001..IR-023 sequence', () => {
+  it('is the gap-free IR-001..IR-027 sequence', () => {
     // parseRegister already enforces the gap-free IR-NNN order; pin the shape so
     // a dropped or added row is caught here too.
-    expect(ROWS).toHaveLength(23);
+    expect(ROWS).toHaveLength(27);
     expect(ROWS[0]?.requestId).toBe('IR-001');
-    expect(ROWS.at(-1)?.requestId).toBe('IR-023');
+    expect(ROWS.at(-1)?.requestId).toBe('IR-027');
     expect(ROWS.map((r) => r.requestId)).toEqual(
-      Array.from({ length: 23 }, (_, i) => `IR-${String(i + 1).padStart(3, '0')}`),
+      Array.from({ length: 27 }, (_, i) => `IR-${String(i + 1).padStart(3, '0')}`),
     );
   });
 });

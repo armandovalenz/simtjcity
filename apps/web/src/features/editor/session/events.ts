@@ -1,4 +1,5 @@
 // Events the reducer accepts (design "Session state and effects").
+import type { PlanningGoal, PlanningLocale } from '@simtj/contracts';
 import type { EditAction } from '@simtj/scenario-engine';
 import type { ApiResult } from '../../../shared';
 import type { CameraView } from './camera-store';
@@ -43,6 +44,20 @@ export type EditorEvent =
   | { readonly type: 'conflictKeepEditing' }
   | { readonly type: 'conflictReloadConfirmed' }
   | { readonly type: 'saveErrorDismissed' }
+  // Proposals (14)
+  | {
+      readonly type: 'planningRequested';
+      readonly goal: PlanningGoal;
+      readonly locale: PlanningLocale;
+      readonly note?: string;
+    }
+  | { readonly type: 'planningPollTick' }
+  | { readonly type: 'planningDismissed' }
+  | { readonly type: 'previewOpened'; readonly candidateId: string }
+  | { readonly type: 'previewClosed' }
+  | { readonly type: 'approveRequested' }
+  | { readonly type: 'approveRetry' }
+  | { readonly type: 'approveReloadConfirmed' }
   // Misc
   | { readonly type: 'cameraMoved'; readonly view: CameraView }
   | { readonly type: 'showOnMap'; readonly ids: readonly string[] }

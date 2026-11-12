@@ -18,6 +18,15 @@ const VERSION = `${SCENARIO}/versions/{versionId}`;
 const AREA = `${PROJECT}/areas/{areaId}`;
 const REVISION = `${AREA}/revisions/{networkRevisionId}`;
 
+export const scenariosList = defineEndpoint<undefined, ContractOf<'ScenarioPage'>>({
+  id: 'scenarios.list',
+  method: 'GET',
+  path: `${PROJECT}/scenarios`,
+  params: project,
+  response: 'ScenarioPage',
+  success: [200],
+  cache: false,
+});
 export const scenariosGet = defineEndpoint<undefined, ContractOf<'Scenario'>>({
   id: 'scenarios.get',
   method: 'GET',
@@ -184,13 +193,33 @@ export const proposalsApprove = defineEndpoint<
   success: [201],
 });
 
+export const planningCreate = defineEndpoint<
+  ContractOf<'CreatePlanningRequest'>,
+  ContractOf<'PlanningRequestAccepted'>
+>({
+  id: 'planning.create',
+  method: 'POST',
+  path: `${PROJECT}/ai/planning-requests`,
+  params: project,
+  request: 'CreatePlanningRequest',
+  response: 'PlanningRequestAccepted',
+  success: [202, 200],
+});
+export const planningGet = defineEndpoint<undefined, ContractOf<'PlanningRequestView'>>({
+  id: 'planning.get',
+  method: 'GET',
+  path: `${PROJECT}/ai/planning-requests/{requestId}`,
+  params: { ...project, requestId: ID_SCHEMAS.req },
+  response: 'PlanningRequestView',
+  success: [200],
+  cache: false,
+});
 /**
  * Rows of the design table that need a contract `@simtj/contracts` does not register yet. They are
  * not declared here (no shape is invented locally); `contract-prerequisites.test.ts` names each
  * gap, and the rows land with the contracts PR (G-03).
  */
 export const PENDING_ENDPOINTS = Object.freeze([
-  { id: 'scenarios.list', needs: 'ScenarioPage', gap: 'G-03' },
   { id: 'scenarios.create', needs: 'CreateScenarioResponse', gap: 'G-03' },
   { id: 'areas.list', needs: 'StudyAreaPage', gap: 'G-03' },
   { id: 'zoneSets.list', needs: 'ZoneSetPage', gap: 'G-03' },
@@ -198,12 +227,10 @@ export const PENDING_ENDPOINTS = Object.freeze([
   { id: 'zoneSets.artifact', needs: 'PresignedArtifact route (geo)', gap: 'G-03' },
   { id: 'demandRevisions.list', needs: 'DemandRevisionPage', gap: 'G-03' },
   { id: 'demandRevisions.artifact', needs: 'PresignedArtifact route (geo)', gap: 'G-03' },
-  { id: 'planning.create', needs: 'PlanningRequestAccepted', gap: 'G-03' },
-  { id: 'planning.get', needs: 'PlanningRequestStatus', gap: 'G-03' },
 ] as const);
 
 export const editorEndpoints = {
-  scenarios: { get: scenariosGet },
+  scenarios: { get: scenariosGet, list: scenariosList },
   versions: {
     get: versionsGet,
     artifact: versionsArtifact,
@@ -216,5 +243,6 @@ export const editorEndpoints = {
   zoneSets: { create: zoneSetsCreate },
   demandBuilds: { create: demandBuildsCreate, get: demandBuildsGet },
   demandRevisions: { get: demandRevisionsGet },
+  planning: { create: planningCreate, get: planningGet },
   proposals: { approve: proposalsApprove },
 } as const;

@@ -24,11 +24,15 @@ export function IssueList(): ReactElement | null {
   const state = useEditorState();
   const dispatch = useDispatch();
   const ctx = state.area?.context;
-  const issues = state.validation?.issues ?? [];
-  if (ctx === undefined || state.validation === null) return null;
+  // While a Proposal_Preview is open the list shows the merged version's checks (17.8).
+  const validation = state.preview?.validation ?? state.validation;
+  const issues = validation?.issues ?? [];
+  if (ctx === undefined || validation === null) return null;
   return (
     <section aria-labelledby="ed-issues-h">
-      <h3 id="ed-issues-h">{t('editor.validation.heading')}</h3>
+      <h3 id="ed-issues-h">
+        {state.preview === null ? t('editor.validation.heading') : t('editor.proposal.checks')}
+      </h3>
       {issues.length === 0 ? (
         <p>{t('editor.validation.none')}</p>
       ) : (
@@ -61,7 +65,7 @@ export function IssueList(): ReactElement | null {
           })}
         </ul>
       )}
-      {state.validation.truncated ? <p>{t('editor.validation.truncated')}</p> : null}
+      {validation.truncated ? <p>{t('editor.validation.truncated')}</p> : null}
     </section>
   );
 }

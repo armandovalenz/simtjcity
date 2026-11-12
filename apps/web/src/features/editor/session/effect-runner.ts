@@ -19,6 +19,9 @@ import {
   areasGet,
   networkArtifact,
   networkFeatureIndex,
+  planningCreate,
+  planningGet,
+  proposalsApprove,
   scenariosGet,
   versionsArtifact,
   versionsCreate,
@@ -69,6 +72,9 @@ const ENDPOINTS = {
   'areas.get': areasGet,
   'network.artifact': networkArtifact,
   'network.featureIndex': networkFeatureIndex,
+  'planning.create': planningCreate,
+  'planning.get': planningGet,
+  'proposals.approve': proposalsApprove,
 } as const satisfies Record<EditorEndpointId, unknown>;
 
 function clientError(
@@ -113,6 +119,7 @@ function parseArtifact(role: ArtifactSchemaId, json: unknown): ArtifactParse {
 export function createEffectRunner(deps: RunnerDeps): EffectRunner {
   const writer = cameraWriter(deps.now);
   let cancelFlush: (() => void) | null = null;
+  let cancelPoll: (() => void) | null = null;
   let lastCamera: CameraView | null = null;
   let meta: {
     scenarioVersionId: string | null;
@@ -222,8 +229,16 @@ export function createEffectRunner(deps: RunnerDeps): EffectRunner {
         deps.fitFeatures(effect.ids);
         return;
       case 'pollSchedule':
+        // One pending poll at a time; the reducer asks again after each read returns (17.3).
+        cancelPoll?.();
+        cancelPoll = deps.schedule(() => {
+          cancelPoll = null;
+          if (!disposed) dispatch({ type: 'planningPollTick' });
+        }, effect.delayMs);
+        return;
       case 'pollStop':
-        // Polling starts with the proposal, study area and demand tasks (14, 16, 18).
+        cancelPoll?.();
+        cancelPoll = null;
         return;
       case 'navigate':
         deps.navigate(effect.search);
@@ -242,6 +257,8 @@ export function createEffectRunner(deps: RunnerDeps): EffectRunner {
       disposed = true;
       cancelFlush?.();
       cancelFlush = null;
+      cancelPoll?.();
+      cancelPoll = null;
     },
   };
 }

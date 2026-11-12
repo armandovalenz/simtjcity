@@ -12,7 +12,10 @@ export type EditorEndpointId =
   | 'versions.create'
   | 'areas.get'
   | 'network.artifact'
-  | 'network.featureIndex';
+  | 'network.featureIndex'
+  | 'planning.create'
+  | 'planning.get'
+  | 'proposals.approve';
 
 /** Which request an `apiResult` event answers. */
 export type ApiTag =
@@ -24,7 +27,10 @@ export type ApiTag =
   | 'presign.featureIndex'
   | 'presign.interventions'
   | 'save'
-  | 'saveHead';
+  | 'saveHead'
+  | 'planningCreate'
+  | 'planningPoll'
+  | 'approve';
 
 export type ArtifactSchemaId = 'roads' | 'networkIdIndex' | 'featureIndex' | 'interventions';
 

@@ -10,6 +10,7 @@ import {
   type ValidationResult,
 } from '@simtj/scenario-engine';
 import type { ClientError, RunGate } from '../../../shared';
+import type { MergeSummary } from '../proposals/merge-summary';
 import type { Attempt } from './attempts';
 import type { EditorRoute } from './route-params';
 import { emptyHistory } from '@simtj/scenario-engine';
@@ -83,8 +84,30 @@ export interface RouteDraft {
 }
 
 // Placeholders for slices that tasks 14 to 18 own.
+export type PlanningProposal = ContractOf<'PlanningProposal'>;
+/** The planning request the Proposal_Review_Panel sent (17.3, 17.4). */
+export type PlanningState =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'requesting'; readonly attempt: Attempt }
+  | { readonly kind: 'polling'; readonly requestId: string; readonly lastStartedAt: number }
+  /** An envelope or status `FAILED`: error copy and `correlationId`, no candidate (17.4). */
+  | { readonly kind: 'failed'; readonly error: ClientError }
+  | { readonly kind: 'ready'; readonly requestId: string; readonly proposal: PlanningProposal };
+export type ApproveState =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'inFlight'; readonly attempt: Attempt }
+  /** The preview stays; for `VERSION_CONFLICT` the panel offers "Reload latest version" (17.19, 17.20). */
+  | { readonly kind: 'failed'; readonly attempt: Attempt; readonly error: ClientError };
+/** An open Proposal_Preview (17.7). Never touches the Working_Patch_Set or Edit_History. */
 export interface ProposalPreviewState {
-  readonly kind: 'notBuilt';
+  readonly proposal: PlanningProposal;
+  readonly candidateId: string;
+  readonly patchSet: PatchSet;
+  readonly candidateOpIds: ReadonlySet<string>;
+  readonly summary: MergeSummary;
+  readonly validation: ValidationResult;
+  readonly networkMismatch: boolean;
+  readonly approve: ApproveState;
 }
 export type ZoneState = { readonly kind: 'notLoaded' };
 export type DemandState = { readonly kind: 'notLoaded' };
@@ -114,6 +137,7 @@ export interface EditorState {
   readonly highlight: readonly string[];
   readonly readOnly: boolean;
   readonly roleChangedNotice: boolean;
+  readonly planning: PlanningState;
   readonly preview: ProposalPreviewState | null;
   readonly save: SaveState;
   readonly routeDraft: RouteDraft | null;
@@ -149,6 +173,7 @@ export function initialEditorState(projectId: string, route: EditorRoute): Edito
     highlight: [],
     readOnly: true,
     roleChangedNotice: false,
+    planning: { kind: 'idle' },
     preview: null,
     save: { kind: 'idle' },
     routeDraft: null,

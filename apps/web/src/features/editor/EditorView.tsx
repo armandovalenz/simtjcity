@@ -10,6 +10,7 @@ import { FEATURE_LIST_ID, FeatureList } from './panels/FeatureList';
 import { Inspector } from './panels/Inspector';
 import { IssueList } from './panels/IssueList';
 import { DisclosureLabels, ReadOnlyBanner, RunGateNotice } from './panels/Notices';
+import { ProposalReviewPanel } from './proposals/ProposalReviewPanel';
 import { Toolbar, useEditorShortcuts } from './panels/Toolbar';
 import { TransitRouteEditor } from './panels/TransitRouteEditor';
 import { useDispatch, useEditorState } from './session/store';
@@ -75,6 +76,7 @@ export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): Re
           <TransitRouteEditor />
           <IssueList />
           <Toolbar />
+          <ProposalReviewPanel />
           <RunGateNotice />
           <ConflictDialog />
           <DisclosureLabels />

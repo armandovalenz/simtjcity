@@ -71,6 +71,7 @@ export {
   type ZoneValidatorInput,
   type ZoneValidatorResult,
 } from './zones/zone-validator.js';
+export { gatewayCandidateEdges } from './zones/gateway-candidates.js';
 export { writeTaz, type TazZone } from './zones/taz-writer.js';
 export { parseTaz, type ParsedTazZone } from './zones/taz-parser.js';
 export { createProjection, EPSG_32611_PROJ, type Projection } from './projection.js';

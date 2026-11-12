@@ -1,9 +1,8 @@
 // Component `zone-set` (design "Function map"): create, list and read zone sets.
 import {
   ID_SCHEMAS,
-  ZoneSetManifestSchema,
-  ZoneSetPointerSchema,
-  pageResponseSchema,
+  ZoneSetPageSchema,
+  ZoneSetWithManifestSchema,
   type CreateZoneSetRequest,
 } from '@simtj/contracts';
 import { createZoneSet, getZoneSet, listZoneSets } from '../domain/zone-sets.js';
@@ -18,23 +17,8 @@ export const ZONE_SET_LIST_LIMITS: LimitBounds = Object.freeze({ default: 50, ma
 const areaPath = { projectId: ID_SCHEMAS.prj, areaId: ID_SCHEMAS.area };
 const zoneSetPath = { ...areaPath, zoneSetRevisionId: ID_SCHEMAS.zones };
 
-/** `{ pointer, manifest }` of the read route (26.28). */
-const zoneSetDetailResponse: SchemaResponseSpec = {
-  schema: {
-    safeParse(value: unknown) {
-      const record = (typeof value === 'object' && value !== null ? value : {}) as Record<
-        string,
-        unknown
-      >;
-      const pointer = ZoneSetPointerSchema.safeParse(record['pointer']);
-      const manifest = ZoneSetManifestSchema.safeParse(record['manifest']);
-      if (!pointer.success || !manifest.success || Object.keys(record).length !== 2) {
-        return { success: false } as const;
-      }
-      return { success: true, data: { pointer: pointer.data, manifest: manifest.data } } as const;
-    },
-  },
-};
+/** `{ pointer, manifest }` of the read route (26.28, ZoneSetWithManifest). */
+const zoneSetDetailResponse: SchemaResponseSpec = { schema: ZoneSetWithManifestSchema };
 
 /** `POST …/areas/{areaId}/zone-sets`: `zones.manage`, 201 with the pointer (26.1, 26.22). */
 export const createZoneSetRoute = route<
@@ -81,7 +65,7 @@ export const listZoneSetsRoute = route<
     idempotent: false,
     query: 'PageQuery',
     path: areaPath,
-    response: { schema: pageResponseSchema(ZoneSetPointerSchema) },
+    response: { schema: ZoneSetPageSchema },
   },
   async ({ query, caller, deps, path }) => ({
     status: 200,

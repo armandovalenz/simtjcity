@@ -671,6 +671,19 @@
     "limitationsHeading": "Limitations",
     "caveatsHeading": "Caveats",
     "recommendationHeading": "Recommendation",
-    "demandKind": "Demand comparison"
+    "demandKind": "Demand comparison",
+    "notComparable": "These runs were not compared, so this evaluation cannot give a causal reading of the changes.",
+    "empty": "No evaluations yet for this comparison.",
+    "failed": "The evaluation failed.",
+    "insufficientData": "There is not enough data to evaluate these runs.",
+    "withheld": "This text was withheld because it makes a claim the simulation cannot support.",
+    "narrativeHeading": "Interpretation",
+    "findingsHeading": "Findings",
+    "finding": "{metric}, {runId}: baseline {baseline}, candidate {candidate}, difference {delta}, {outcome}",
+    "evidenceLabel": "Evidence",
+    "versionsHeading": "Scenario versions",
+    "baselineVersion": "Baseline {runId}: scenario version {scenarioVersionId}",
+    "candidateVersion": "Candidate {runId}: scenario version {scenarioVersionId}",
+    "summaryLabel": "{goal}, {locale}, {createdAt}"
   }
 }

@@ -20,6 +20,7 @@ import { runSourceDetails } from '../model/source-details';
 import { buildComparisonTable } from '../model/table-model';
 import { ComparisonTable } from './ComparisonTable';
 import { DemandTotalsTable } from './DemandTotalsTable';
+import { ReportPanelSlot } from './ReportPanelSlot';
 import { LineagePanel, type LineagePanelProps } from './LineagePanel';
 import { SourceDisclosure } from './SourceDisclosure';
 import { useLoad } from './use-load';
@@ -98,26 +99,35 @@ function Loaded(props: {
           {t(n.key, n.params)}
         </p>
       ))}
-      {model === null ? (
-        <section aria-labelledby="not-compared-heading">
-          <h3 id="not-compared-heading">{t('comparison.notCompared')}</h3>
-          <ul>
-            {buildMismatchLines(result, t).map((line, i) => (
-              <li key={`${line.runId}-${String(i)}`}>
-                <strong>{t('comparison.mismatchRun', { runId: line.runId })}</strong>
-                <span>{t(line.key, line.params)}</span>
-              </li>
-            ))}
-          </ul>
-          {candidateNotices.map((n, i) => (
-            <p key={`${n.kind}-${String(i)}`} role="note">
-              {t(n.key, n.params)}
-            </p>
-          ))}
-        </section>
-      ) : (
-        <ComparisonTable result={result} model={model} candidateNotices={candidateNotices} />
-      )}
+      <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
+        <div style={{ flex: '1 1 0', minWidth: 0 }}>
+          {model === null ? (
+            <section aria-labelledby="not-compared-heading">
+              <h3 id="not-compared-heading">{t('comparison.notCompared')}</h3>
+              <ul>
+                {buildMismatchLines(result, t).map((line, i) => (
+                  <li key={`${line.runId}-${String(i)}`}>
+                    <strong>{t('comparison.mismatchRun', { runId: line.runId })}</strong>
+                    <span>{t(line.key, line.params)}</span>
+                  </li>
+                ))}
+              </ul>
+              {candidateNotices.map((n, i) => (
+                <p key={`${n.kind}-${String(i)}`} role="note">
+                  {t(n.key, n.params)}
+                </p>
+              ))}
+            </section>
+          ) : (
+            <ComparisonTable result={result} model={model} candidateNotices={candidateNotices} />
+          )}
+        </div>
+        <ReportPanelSlot
+          projectId={props.projectId}
+          result={result}
+          tableVisible={model !== null}
+        />
+      </div>
       <DemandTotalsTable result={result} />
       <section aria-labelledby="provenance-heading">
         <h3 id="provenance-heading">{t('comparison.source.provenanceHeading')}</h3>

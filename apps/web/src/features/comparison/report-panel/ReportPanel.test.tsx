@@ -1,0 +1,372 @@
+// Report_Panel render tests (task 15.7, Requirement 17). The Evaluation_API is NOT built yet: every
+// response here is a scripted fake served from the committed contract fixtures under
+// packages/contracts/fixtures/evaluation. No real evaluation ran in these tests.
+import type { ComparisonResult, EvaluationRequestView } from '@simtj/contracts';
+import { act, fireEvent, screen, waitFor, within, configure } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { jsonResponse, type FakeResponder, type FetchCall } from '../../../shared/api/testing';
+import {
+  comparableFixture,
+  evaluationViewFixture,
+  incomparableDemandFixture,
+} from '../testing/fixtures';
+import { CORRELATION_ID, PROJECT_ID, errorBody, renderComparison } from '../testing/harness';
+import { ComparisonDetail } from '../views/ComparisonDetail';
+
+// The panel is a lazy chunk: its first render can exceed the 1 s default when the suite runs in parallel.
+configure({ asyncUtilTimeout: 5000 });
+
+const noLineage = (): Promise<null> => Promise.resolve(null);
+const LIST_PATH = `/projects/${PROJECT_ID}/ai/evaluation-requests`;
+
+function retarget(result: ComparisonResult) {
+  const candidate = result.comparisonRunIds[0];
+  if (candidate === undefined) throw new Error('fixture has a candidate');
+  return {
+    comparisonId: result.comparisonId,
+    baselineRunId: result.baselineRunId,
+    candidateRunId: candidate,
+  };
+}
+
+interface Script {
+  /** Summaries returned by the list route (a function re-evaluated on each call). */
+  list: () => readonly { requestId: string; goal: string | null }[];
+  /** View returned by each GET of a request, by call count for that request. */
+  view: (n: number) => EvaluationRequestView;
+  post?: (call: FetchCall, n: number) => Response;
+}
+
+function responder(script: Script): FakeResponder {
+  let gets = 0;
+  let posts = 0;
+  return (call) => {
+    const url = new URL(call.url);
+    if (call.method === 'POST' && url.pathname === LIST_PATH) {
+      return (script.post ?? (() => jsonResponse(404, errorBody('NOT_FOUND'))))(call, posts++);
+    }
+    if (call.method === 'GET' && url.pathname === LIST_PATH) {
+      return jsonResponse(200, {
+        items: script.list().map((s) => ({
+          requestId: s.requestId,
+          reportId: 'rep-001',
+          goal: s.goal,
+          locale: 'en-US',
+          createdAt: '2026-10-30T20:00:00Z',
+        })),
+      });
+    }
+    if (call.method === 'GET' && url.pathname.startsWith(`${LIST_PATH}/`)) {
+      return jsonResponse(200, script.view(gets++));
+    }
+    return jsonResponse(404, errorBody('NOT_FOUND'));
+  };
+}
+
+function show(
+  result: ComparisonResult,
+  role: 'simtj-player' | 'simtj-scenario-admin' | 'simtj-scenario-runner' | null,
+  r: FakeResponder,
+  locale: 'en-US' | 'es-MX' = 'en-US',
+) {
+  return renderComparison(<ComparisonDetail projectId={PROJECT_ID} lineageReader={noLineage} />, {
+    role,
+    locale,
+    path: `/projects/${PROJECT_ID}/comparisons/${result.comparisonId}`,
+    routePath: '/projects/:projectId/comparisons/:comparisonId',
+    state: { result },
+    responder: r,
+  });
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('Feature: scenario-comparison', () => {
+  describe('Report_Panel against a scripted fake Evaluation_API (17)', () => {
+    it('lists the summaries of this comparison and shows the first report, labelled as AI interpretation (17.1, 17.2, 17.3, 17.6, 17.7, 17.8)', async () => {
+      const result = comparableFixture();
+      const view = evaluationViewFixture('view-succeeded.json', retarget(result));
+      const h = show(
+        result,
+        'simtj-player',
+        responder({
+          list: () => [{ requestId: 'req-001', goal: 'reduce_travel_time' }],
+          view: () => view,
+        }),
+      );
+      const panel = await screen.findByRole('article', { name: 'Interpretation' });
+      const list = h.calls.find((c) => c.method === 'GET' && c.url.includes('comparisonId='));
+      expect(new URL(list?.url ?? 'x:').pathname).toBe(LIST_PATH);
+      expect(new URL(list?.url ?? 'x:').searchParams.get('comparisonId')).toBe(result.comparisonId);
+      expect(
+        screen
+          .getByRole('button', { name: /Reduce travel time, English/u })
+          .getAttribute('aria-pressed'),
+      ).toBe('true');
+      // The label stands above the narrative; the numbers are the stored ones.
+      const text = panel.textContent;
+      expect(text.indexOf('AI interpretation of simulated results')).toBeGreaterThan(-1);
+      expect(text.indexOf('AI interpretation')).toBeLessThan(text.indexOf('The candidate lowers'));
+      expect(
+        within(panel).getByText(/210\.0 seconds.*195\.0 seconds.*-15\.0 seconds.*Better/u),
+      ).toBeTruthy();
+      expect(
+        within(panel).getByText('Demand is synthetic, so the change is a simulated effect only.'),
+      ).toBeTruthy();
+      expect(within(panel).getByText(/Consider repeating the comparison/u)).toBeTruthy();
+      // A 3D Player holds evaluation.view but not evaluation.request: no request control.
+      expect(screen.queryByRole('button', { name: 'Request evaluation' })).toBeNull();
+    });
+
+    it('an evidence link moves focus to the run column header of the Comparison_Table (17.18, SC-14)', async () => {
+      const result = comparableFixture();
+      const view = evaluationViewFixture('view-succeeded.json', retarget(result));
+      show(
+        result,
+        'simtj-player',
+        responder({ list: () => [{ requestId: 'req-001', goal: null }], view: () => view }),
+      );
+      const panel = await screen.findByRole('article', { name: 'Interpretation' });
+      const link = within(panel).getAllByRole('link', { name: retarget(result).candidateRunId })[0];
+      if (link === undefined) throw new Error('evidence link');
+      expect(link.getAttribute('href')).toBe(`#run-${retarget(result).candidateRunId}`);
+      fireEvent.click(link);
+      expect(document.activeElement?.id).toBe(`run-${retarget(result).candidateRunId}`);
+    });
+
+    it('sends the POST body with an Idempotency-Key, polls every 2 s until SUCCEEDED, announces once and refetches the list once (17.4, 17.10, 17.13)', async () => {
+      const result = comparableFixture();
+      const t = retarget(result);
+      const queued = evaluationViewFixture('view-queued.json', t);
+      const running = evaluationViewFixture('view-running.json', t);
+      const done = evaluationViewFixture('view-succeeded.json', t);
+      let listed = false;
+      const h = show(
+        result,
+        'simtj-scenario-admin',
+        responder({
+          list: () => (listed ? [{ requestId: 'req-001', goal: null }] : []),
+          view: (n) => [queued, running, done][Math.min(n, 2)] as EvaluationRequestView,
+          post: () =>
+            jsonResponse(202, {
+              requestId: 'req-001',
+              status: 'QUEUED',
+              correlationId: CORRELATION_ID,
+            }),
+        }),
+      );
+      expect(await screen.findByText('No evaluations yet for this comparison.')).toBeTruthy();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      fireEvent.click(screen.getByRole('button', { name: 'Request evaluation' }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      const post = h.calls.find((c) => c.method === 'POST');
+      expect(JSON.parse(post?.body ?? '{}')).toEqual({
+        comparisonId: result.comparisonId,
+        locale: 'en-US',
+      });
+      const key = post?.headers['Idempotency-Key'] ?? '';
+      expect(key.length).toBeGreaterThanOrEqual(16);
+      expect(key.length).toBeLessThanOrEqual(128);
+      // QUEUED: in progress text, no narrative.
+      expect(screen.getByText('Evaluation in progress')).toBeTruthy();
+      expect(screen.queryByRole('article', { name: 'Interpretation' })).toBeNull();
+      const gets = (): number =>
+        h.calls.filter((c) => c.method === 'GET' && c.url.includes('/req-001')).length;
+      expect(gets()).toBe(1);
+      listed = true;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1999);
+      });
+      expect(gets()).toBe(1);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(gets()).toBe(2);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000);
+      });
+      expect(gets()).toBe(3);
+      expect(screen.getByRole('article', { name: 'Interpretation' })).toBeTruthy();
+      // Terminal: polling stopped, and the list was refetched once (initial + once).
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      expect(gets()).toBe(3);
+      expect(
+        h.calls.filter((c) => c.method === 'GET' && c.url.includes('comparisonId=')).length,
+      ).toBe(2);
+    });
+
+    it('announces the in-progress text once through the Live_Region (17.10)', async () => {
+      const result = comparableFixture();
+      const queued = evaluationViewFixture('view-queued.json', retarget(result));
+      show(
+        result,
+        'simtj-scenario-admin',
+        responder({ list: () => [{ requestId: 'req-001', goal: null }], view: () => queued }),
+      );
+      await waitFor(() => {
+        expect(document.querySelector('[aria-live="polite"]')?.textContent).toContain(
+          'Evaluation in progress',
+        );
+      });
+      // The body shows the same text as plain text, not a second live region.
+      expect(document.querySelectorAll('[aria-live]').length).toBe(1);
+    });
+
+    it('shows the Evaluation_API message and correlation ID for FAILED and INSUFFICIENT_DATA, with no narrative (17.11)', async () => {
+      const result = comparableFixture();
+      for (const [file, text] of [
+        ['view-failed.json', 'The evaluation failed.'],
+        ['view-insufficient-data.json', 'There is not enough data to evaluate these runs.'],
+      ] as const) {
+        const view = evaluationViewFixture(file, retarget(result));
+        const h = show(
+          result,
+          'simtj-player',
+          responder({ list: () => [{ requestId: 'req-001', goal: null }], view: () => view }),
+        );
+        const alert = await screen.findByText(text);
+        const box = alert.closest('[role="alert"]');
+        expect(box?.textContent).toContain('Reference: 11111111-2222-3333-4444-555555555555');
+        expect(box?.textContent).toContain(view.message ?? view.failure?.message ?? '?');
+        expect(screen.queryByRole('article', { name: 'Interpretation' })).toBeNull();
+        // The comparison stays rendered.
+        expect(screen.getByRole('table', { name: /Comparison against baseline/u })).toBeTruthy();
+        h.unmount();
+      }
+    });
+
+    it('a FORBIDDEN POST shows evaluation.requestNotAllowed and the comparison stays rendered (17.15, 17.16)', async () => {
+      const result = comparableFixture();
+      show(
+        result,
+        'simtj-scenario-admin',
+        responder({
+          list: () => [],
+          view: () => evaluationViewFixture('view-queued.json'),
+          post: () => jsonResponse(403, errorBody('FORBIDDEN')),
+        }),
+      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Request evaluation' }));
+      expect(await screen.findByText("Your role can't request AI evaluations.")).toBeTruthy();
+      expect(screen.getByRole('table', { name: /Comparison against baseline/u })).toBeTruthy();
+    });
+
+    it('a role without evaluation.request and no reports gets requestNotAllowed and no control (17.15)', async () => {
+      const result = comparableFixture();
+      show(
+        result,
+        'simtj-scenario-runner',
+        responder({ list: () => [], view: () => evaluationViewFixture('view-queued.json') }),
+      );
+      expect(await screen.findByText("Your role can't request AI evaluations.")).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Request evaluation' })).toBeNull();
+    });
+
+    it('no panel at all without a Role that may view evaluations', async () => {
+      const result = comparableFixture();
+      const h = show(
+        result,
+        null,
+        responder({ list: () => [], view: () => evaluationViewFixture('view-queued.json') }),
+      );
+      await screen.findByRole('table', { name: /Comparison against baseline/u });
+      expect(screen.queryByRole('heading', { name: 'Evaluations' })).toBeNull();
+      expect(h.calls.some((c) => c.url.includes('/ai/'))).toBe(false);
+    });
+
+    it('beside "Not compared" the panel states evaluation cannot give a causal reading (17.1, 17.9)', async () => {
+      const result = incomparableDemandFixture();
+      const t = retarget(result);
+      const view = evaluationViewFixture('view-succeeded-incomparable.json', t);
+      show(
+        result,
+        'simtj-player',
+        responder({ list: () => [{ requestId: 'req-001', goal: null }], view: () => view }),
+      );
+      expect(await screen.findByRole('heading', { name: 'Not compared' })).toBeTruthy();
+      const panel = await screen.findByRole('article', { name: 'Interpretation' });
+      expect(within(panel).getByText(/cannot give a causal reading/u)).toBeTruthy();
+      expect(within(panel).queryByRole('heading', { name: 'Findings' })).toBeNull();
+      // Before any report, the panel itself says so.
+    });
+
+    it('says so before any report exists when the comparison was not compared', async () => {
+      const result = incomparableDemandFixture();
+      show(
+        result,
+        'simtj-scenario-admin',
+        responder({ list: () => [], view: () => evaluationViewFixture('view-queued.json') }),
+      );
+      expect(await screen.findByText(/cannot give a causal reading/u)).toBeTruthy();
+    });
+
+    it('withholds AI text that contains banned wording instead of showing it (11.8)', async () => {
+      const result = comparableFixture();
+      const view = evaluationViewFixture('view-succeeded.json', retarget(result));
+      if (view.report === undefined) throw new Error('fixture has a report');
+      const bad: EvaluationRequestView = {
+        ...view,
+        report: { ...view.report, narrative: 'This change will reduce delay everywhere.' },
+      };
+      show(
+        result,
+        'simtj-player',
+        responder({ list: () => [{ requestId: 'req-001', goal: null }], view: () => bad }),
+      );
+      const panel = await screen.findByRole('article', { name: 'Interpretation' });
+      expect(panel.textContent).not.toContain('will reduce');
+      expect(within(panel).getByText(/was withheld/u)).toBeTruthy();
+    });
+
+    it('renders the report in es-MX with the Spanish label (17.6)', async () => {
+      const result = comparableFixture();
+      const view = evaluationViewFixture('view-succeeded.json', retarget(result));
+      show(
+        result,
+        'simtj-player',
+        responder({ list: () => [{ requestId: 'req-001', goal: null }], view: () => view }),
+        'es-MX',
+      );
+      const panel = await screen.findByRole('article', { name: 'Interpretación' });
+      expect(panel.textContent).toContain('Interpretación de IA de resultados simulados');
+    });
+
+    it('reuses one Idempotency-Key across an Api_Client retry of the same activation (17.13)', async () => {
+      const result = comparableFixture();
+      const h = show(
+        result,
+        'simtj-scenario-admin',
+        responder({
+          list: () => [],
+          view: () => evaluationViewFixture('view-queued.json', retarget(result)),
+          post: (_c, n) =>
+            n === 0
+              ? jsonResponse(503, errorBody('SERVICE_UNAVAILABLE', true))
+              : jsonResponse(202, {
+                  requestId: 'req-001',
+                  status: 'QUEUED',
+                  correlationId: CORRELATION_ID,
+                }),
+        }),
+      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Request evaluation' }));
+      await screen.findByText('Evaluation in progress');
+      const posts = h.calls.filter((c) => c.method === 'POST');
+      expect(posts.length).toBe(2);
+      expect(posts[0]?.headers['Idempotency-Key']).toBe(posts[1]?.headers['Idempotency-Key']);
+      // A second activation uses a different key.
+      fireEvent.click(screen.getByRole('button', { name: 'Request evaluation' }));
+      await waitFor(() => {
+        expect(h.calls.filter((c) => c.method === 'POST').length).toBeGreaterThan(2);
+      });
+      const third = h.calls.filter((c) => c.method === 'POST')[2];
+      expect(third?.headers['Idempotency-Key']).not.toBe(posts[0]?.headers['Idempotency-Key']);
+    });
+  });
+});

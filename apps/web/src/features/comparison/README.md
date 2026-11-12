@@ -3,10 +3,10 @@
 - **Owner:** `comparison-agent` (development agent), spec `scenario-comparison`.
 - **Holds:** the baseline-versus-candidate comparison UI, provenance ("Source") and lineage.
 - **Entry:** `index.tsx` (default export), mounted by the shell at `/projects/:projectId/comparisons/*`.
-- **Layout:** `api/` endpoints and the `RunSource` port, `model/` pure models, `views/` components,
+- **Layout:** `api/` endpoints and the `RunSource` port, `model/` pure models, `report-panel/`, `views/` components,
   `testing/` test-only helpers.
-- **Blocked, not faked:** the Report_Panel (waits for the CR-13 evaluation contracts) and the
-  production `RunSource` (waits for the run and scenario page contracts, G-08). See
-  `contract-prerequisites.test.ts` and the Notes of `.kiro/specs/scenario-comparison/tasks.md`.
-
-Do not import from sibling feature directories.
+- **Report_Panel:** `report-panel/` (pure state, view and request models, endpoints) and its views.
+  It reads the AI evaluation API, which is not built yet; tests use scripted fakes labelled as such.
+- **Run selection:** `api/run-source.ts` builds the production `RunSource` on the existing
+  `GET /projects/{projectId}/scenarios` and `GET /scenarios/{scenarioId}/runs` routes.
+  Do not import from sibling feature directories.

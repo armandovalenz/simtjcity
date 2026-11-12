@@ -53,6 +53,10 @@ const QUOTED_EN: Readonly<Record<string, string>> = {
   'comparison.demandTotals.notInRevision': 'Not in this demand revision',
   'comparison.sentence.higher': 'In this simulation, {metric} was {value} higher than the baseline',
   'comparison.sentence.lower': 'In this simulation, {metric} was {value} lower than the baseline',
+  'evaluation.label':
+    'AI interpretation of simulated results. Numbers come from the computed comparison.',
+  'evaluation.inProgress': 'Evaluation in progress',
+  'evaluation.demandKind': 'Demand comparison',
   'evaluation.requestButton': 'Request evaluation',
   'evaluation.requestNotAllowed': "Your role can't request AI evaluations.",
 };
@@ -91,6 +95,10 @@ describe('Feature: scenario-comparison', () => {
       expect([...all].sort()).toEqual([...COMPARISON_MESSAGE_KEYS].sort());
     });
 
+    it('lists every key of the evaluation namespace', () => {
+      const all = Object.keys(enUS.evaluation).map((k) => `evaluation.${k}`);
+      expect([...all].sort()).toEqual([...EVALUATION_MESSAGE_KEYS].sort());
+    });
     it('keeps the en-US values the requirements quote', () => {
       for (const [key, text] of Object.entries(QUOTED_EN))
         expect(value('en-US', key), key).toBe(text);

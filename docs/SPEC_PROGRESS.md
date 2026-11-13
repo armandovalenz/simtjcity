@@ -1,7 +1,7 @@
 # SimTJ City — spec task execution progress
 
-_Updated against `origin/main` at `d6c5be6` (merge of PR #45). Previous version
-was last updated at PR #11. Source of truth: the checkbox markers in
+_Updated against `origin/main` at `21ab3c8` (merge of PR #53). Previous version
+was last updated at PR #45. Source of truth: the checkbox markers in
 `.kiro/specs/<spec>/tasks.md`, counted with grep on `origin/main`._
 
 ## Read this first
@@ -19,7 +19,7 @@ was last updated at PR #11. Source of truth: the checkbox markers in
 
 ## Merged PRs
 
-PRs #1–#9 and #11–#45 have merge commits on `origin/main` (44 PRs). No merge
+PRs #1–#9 and #11–#53 have merge commits on `origin/main` (52 PRs). No merge
 commit for #10 exists on `origin/main`; I did not check why.
 
 | Range | Content (from commit subjects) |
@@ -30,6 +30,14 @@ commit for #10 exists on `origin/main`; I did not check why.
 | #30–#35 | test timeouts, geoprep limits prefix (IR-009), contracts wave 5, 2d-editor UI 1–2, comparison Report_Panel |
 | #36–#42 | ai-planning 1–2, ai-evaluation 1–2, contracts wave 6, infra wave 6, web-shell data router |
 | #43–#45 | 2d-editor UI 3 (Area_Mode, zones, demand), geo wave 6 (gatewayCandidateEdges, G5 approval test, AI-artifact sweeper), contracts wave 7 |
+| #46 | realtime-mqtt tasks 1–10 verified and ticked |
+| #47 | progress doc update |
+| #48 | infra e2e prerequisites: `@simtj/e2e` workspace, e2e-local/trace/cloud dispatch-only workflows, `routes:export`, IR-025..027 |
+| #49 | sweeper `evaluationReport` kind fix; zona-rio slice config (R-GEO-1; `failedRun` null, fixture has no transit stops) |
+| #50 | winner-wording fixture (R-EV-2, DC-40) |
+| #51 | evaluation e2e scripted recordings (R-EV-1) |
+| #52 | realtime `authorizerNameFor` (R-RT-1) |
+| #53 | e2e harness and local stack (MinIO + DynamoDB Local self-test ran for real; no Playwright specs yet) |
 
 ## Progress by spec (leaf sub-tasks)
 
@@ -47,12 +55,12 @@ commit for #10 exists on `origin/main`; I did not check why.
 | `scenario-comparison` | 111 | 0 | 111 | 19 Gate G4 `[-]` in progress |
 | `ai-planning-agent` | 90 | 0 | 90 | 1 (bookkeeping), 14 Gate G5 |
 | `ai-evaluation-agent` | 105 | 0 | 105 | 16 Gate G5 |
-| `realtime-mqtt` | 11 | 62 | 73 | sections 1–10 and 14 unticked |
-| `integrated-e2e` | 0 | 127 | 127 | all 25 sections |
-| **Total** | **1190** | **189** | **1379** | 86% of leaf tasks ticked |
+| `realtime-mqtt` | 73 | 0 | 73 | 14 Gate G4 |
+| `integrated-e2e` | 63 | 64 | 127 | sections 1, 6, 7, 9–25 (25 headers, incl. G6) |
+| **Total** | **1315** | **64** | **1379** | 95% of leaf tasks ticked |
 
-Every spec except `realtime-mqtt` and `integrated-e2e` has all leaf tasks ticked.
-What remains is the gate checkpoint of each spec, and the reasons are below.
+Every spec except `integrated-e2e` has all leaf tasks ticked. What remains is
+the gate checkpoint of each spec, plus the e2e specs and cloud runs. Reasons are below.
 
 ## Why items are still open
 
@@ -86,11 +94,11 @@ spec's evidence files.
   (orphan sweep for `ai/evaluations/`), X-08, A-06, A-08, A-09, A-13, A-14, G-12.
 
 **Infrastructure requests still open** (`infrastructure/cdk/REQUESTS.md`)
-- **IR-023** (X-03): `orphan-sweeper` coverage of `projects/*/demand/*`. Blocked
-  because the sweeper code refuses demand keys by design; needs sweeper code first.
-- **IR-024**: sweeper delete grants for `ai/*/result.json` and
-  `ai/evaluations/*/report.json` plus `Query` on `ProjectItemsIndex`. Not
-  implemented; A-47 pins the delete set, so it needs an A-47 amendment.
+- **IR-023** (X-03): the sweeper now refuses demand keys and sweeps stranded AI
+  artifacts (#44, #49). Infra coverage for it is not deployed.
+- **IR-024**: sweeper IAM is still open: delete grants for `ai/*/result.json` and
+  `ai/evaluations/*/report.json` plus `Query` on `ProjectItemsIndex`. A-47 pins
+  the delete set, so it needs an A-47 amendment.
 
 **Real versus fake data**
 - Integration tests use fakes for Cognito, Step Functions, Lambda, SSM and IoT; MSW
@@ -102,22 +110,19 @@ spec's evidence files.
 - Runner image and SUMO results are arm64 + SUMO 1.28.0 only; x86_64 is unverified.
 
 **CI**
-- `contracts-lint` ran out of memory in CI. `ci.yml` now sets
+- GitHub Actions workflows (CI, deploy, E2E cloud/local/trace) are **disabled
+  manually on GitHub** at the user's request. Re-enable with `gh workflow enable`.
+- `contracts-lint` ran out of memory in CI. `ci.yml` sets
   `NODE_OPTIONS=--max-old-space-size=4096` (measured locally as passing at 4096
-  and failing at 2048). **The fix is unproven**: I found no recorded green CI run
-  after it, and I did not check GitHub Actions.
+  and failing at 2048). **The fix is still unproven**: with workflows disabled, no
+  CI run has confirmed it.
+- Stale CDK temp dirs were cleaned; the disk ENOSPC is resolved (149 GB free).
 
-**`realtime-mqtt` (62 open leaves)**
-- Sections 1–10 are unticked in `tasks.md`, while sections 11–13 (status panel,
-  local G4 harness with an `aedes` broker, README and MEASUREMENTS) are ticked and
-  merged in #27. Files for topics, authorizer and publisher exist under
-  `services/realtime/src`, so the checkboxes may be stale. `tasks.md` does not say
-  why, and I did not verify the code against the tasks. Treat this count as
-  unreliable until reconciled.
-
-**`integrated-e2e` (127 open leaves, 0 ticked)**
-- Not started. It consumes every other spec, and its cloud mode needs a deployed
-  environment.
+**`integrated-e2e` (64 open leaves, 63 ticked)**
+- Harness and local stack are done (#48, #53). The MinIO + DynamoDB Local
+  self-test ran for real. No Playwright specs exist yet. Evaluation e2e
+  recordings are scripted (#51), not model output. Cloud mode needs a deployed
+  environment and has not run.
 
 ## Caveats
 

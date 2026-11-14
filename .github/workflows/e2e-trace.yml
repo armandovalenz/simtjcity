@@ -1,9 +1,9 @@
 name: E2E trace
 # R-INF-1 (integrated-e2e A-02): the Trace_Generator --check gate. It needs no
 # browser, emulator or credential.
+# Manual-only by owner decision. Start a run: gh workflow run e2e-trace.yml --ref <branch>
 on:
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:

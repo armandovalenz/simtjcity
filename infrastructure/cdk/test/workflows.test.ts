@@ -6,7 +6,7 @@
 // `.github/workflows/` and asserts the structural promises the design makes:
 //
 //   CI (ci.yml), Req 6.1–6.12:
-//     - triggers on pull_request→main and push→main;
+//     - runs ONLY on workflow_dispatch (manual-only by owner decision);
 //     - workflow permissions are read-only and CI requests NO id-token anywhere
 //       (CI never assumes an AWS role — deploy does);
 //     - concurrency cancels superseded runs;
@@ -407,6 +407,14 @@ describe('Feature: infrastructure-security — every workflow file', () => {
     },
   );
 
+  it.each(['ci.yml', 'deploy.yml', 'e2e-cloud.yml', 'e2e-local.yml', 'e2e-trace.yml'])(
+    'runs ONLY on workflow_dispatch in %s (manual-only by owner decision)',
+    (file) => {
+      const wf = workflow(file);
+      expect(Object.keys(asRecord(wf.doc['on'], 'on'))).toEqual(['workflow_dispatch']);
+      expect(wf.text).not.toMatch(/^ {2}(push|pull_request|schedule):/m);
+    },
+  );
   it.each(WORKFLOWS.map((w) => w.file))(
     'never uses the pull_request_target trigger in %s (Req 6.11)',
     (file) => {
@@ -425,13 +433,10 @@ describe('Feature: infrastructure-security — every workflow file', () => {
 describe('Feature: infrastructure-security — CI pipeline (ci.yml)', () => {
   const ci = workflow('ci.yml');
 
-  it('is named and triggers on pull_request→main and push→main (Req 6.1)', () => {
+  it('is named and runs ONLY on workflow_dispatch (Req 6.1, manual-only)', () => {
     expect(ci.doc['name']).toBe('CI');
     const on = asRecord(ci.doc['on'], 'on');
-    const pr = asRecord(on['pull_request'], 'on.pull_request');
-    const push = asRecord(on['push'], 'on.push');
-    expect(asArray(pr['branches'], 'on.pull_request.branches')).toContain('main');
-    expect(asArray(push['branches'], 'on.push.branches')).toContain('main');
+    expect(Object.keys(on)).toEqual(['workflow_dispatch']);
   });
 
   it('declares read-only workflow permissions and requests NO id-token (Req 6.9)', () => {

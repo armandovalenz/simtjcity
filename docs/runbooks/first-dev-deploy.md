@@ -26,51 +26,34 @@ must be recorded at the first deploy.
   `bedrock:InvokeModel*` on the profile and on each routed model. [verified]
 
 ## What the first deploy needs, in one place
-
+Order:
 1. **Layer 0 by hand.** `SimTJ-Shared-CiAccess` creates the GitHub OIDC provider
    and the roles `SimTJ-Shared-Diff` and `SimTJ-Shared-Deploy-dev`. The workflow
    cannot deploy the stack that creates its own role.
 2. **GitHub setup** (environments, variables, secret).
-3. **Layers 1 to 5** through the `deploy` workflow with the `stacks` input.
-4. **Images.** See "Two-pass answer" below. This is the one step that is not
-   finished by documentation alone.
-5. **After deploy:** SES DKIM wait, MapTiler key, first Admin, tester addresses.
-
-## Two-pass answer
-
-**Yes, the first deploy needs two passes for images, and one part of it may be
-blocked.**
-
-- The three ECR repositories are created by the stacks that consume the digests:
-  `simtj-dev-sumo-runner` by `SimTJ-Dev-Simulation`, and `simtj-dev-planning` and
-  `simtj-dev-evaluation` by `SimTJ-Dev-Agents`. An image digest cannot exist
-  before its repository does.
-- `scripts/deploy-gates.sh` rejects an empty or `UNSET` value for all three
-  digests on every deploy, whatever stacks are selected. So layers 1 and 2 also
-  need a syntactically valid placeholder. Use
-  `sha256:0000000000000000000000000000000000000000000000000000000000000000`
-  for each of the three variables until the real digests exist. The gate checks
-  only that the value is set and not `UNSET`; the config accepts any
-  `sha256:<64 hex>`.
-- **Simulation** (SUMO): ECS task definitions are registered with the
-  `<repo>@sha256:000…` URI and the image is pulled only when a task starts.
-  Registration with a missing image is expected to succeed. [unverified]
-  After the first pass, push the image and set `SUMO_IMAGE_DIGEST`, then deploy
-  `SimTJ-Dev-Simulation` again (pass two).
-- **Agents**: `CfnRuntime` takes the same `<repo>@<digest>` URI. If
-  `CreateAgentRuntime` rejects an image that is not yet pushed, the stack fails
-  on creation, CloudFormation rolls back, and in `dev` (removal policy DESTROY)
-  the repositories are deleted with it. Nothing can then be pushed. This is
-  open item **IS-6** in `infrastructure/cdk/README.md`. [unverified]
-  If it fails, the documented remedy is a requirements amendment that moves the
-  ECR repositories into a new `SimTJ-<Env>-Images` stack deployed first. That is a
-  stack-structure change and is not made in this PR.
-
-Plan for the Agents layer: try it with the placeholder digests (step 3.2).
-Record the outcome in the README IS-6 line. If it is rejected, stop and request
-the `Images` stack change from `infra-agent` before continuing; layers 1, 2 and
-`SimTJ-Dev-Simulation` stay valid.
-
+3. **Images stack.** `SimTJ-Dev-Images` owns the three ECR repositories.
+4. **Build and push the three images**, read their digests, and set the three
+   digest variables.
+5. **Layers 1 to 5** through the `deploy` workflow: Foundation, Identity,
+   Engines, Front door, Observability.
+6. **After deploy:** SES DKIM wait, MapTiler key, first Admin, tester addresses.
+## Why there is an Images stack (IS-6)
+The ECR repositories used to be created by `SimTJ-Dev-Simulation` and
+`SimTJ-Dev-Agents`, the same stacks that need a pushed image. A first deploy
+could not push before the repositories existed, and a rollback in `dev` deleted
+them. `SimTJ-<Env>-Images` now owns `simtj-<env>-sumo-runner`,
+`simtj-<env>-planning` and `simtj-<env>-evaluation` (same names, immutable tags,
+scan on push, keep 10 images) with removal policy RETAIN in every Environment.
+Simulation and Agents receive the repositories as typed props and keep their
+pull-only grants on exactly those repositories.
+`scripts/deploy-gates.sh` requires an image digest only for the stacks in the
+`stacks` input: Simulation needs `SUMO_IMAGE_DIGEST`; Agents needs
+`PLANNING_IMAGE_DIGEST` and `EVALUATION_IMAGE_DIGEST`. Images and every other
+stack need none, so no placeholder digest is needed. An `all` or empty input
+still requires all three.
+Because RETAIN repositories outlive their stack, a teardown of `dev` leaves the
+three repositories (and their images) in place. Delete them by hand only when
+you want the images gone.
 ## Layer 0 — operator terminal, once
 
 Prerequisites:
@@ -97,8 +80,8 @@ pnpm --filter infrastructure exec cdk diff  SimTJ-Shared-CiAccess --exclusively 
 pnpm --filter infrastructure exec cdk deploy SimTJ-Shared-CiAccess --exclusively -c env=dev -c region=us-west-2
 ```
 
-Do not use `scripts/deploy.sh` for this layer: it runs the image-digest gate and
-deploys all stacks. `CiAccessStack` takes `githubRepo` from `cdk.json`
+Do not use `scripts/deploy.sh` for this layer: it runs the full gate (including
+the image digests) and deploys all stacks. `CiAccessStack` takes `githubRepo` from `cdk.json`
 (`armandovalenz/simtjcity`), which fixes the trust subjects:
 
 - `SimTJ-Shared-Diff` trusts `repo:armandovalenz/simtjcity:environment:dev-plan`
@@ -135,7 +118,7 @@ level, so both `dev-plan` and `dev` read them):
 | `SES_MODE` | `DOMAIN_CREATE` |
 | `SES_HOSTED_ZONE_ID` | `Z0866965NX6RGEXNCQ00` |
 | `SES_REQUIRE_PRODUCTION_ACCESS` | `false` |
-| `SUMO_IMAGE_DIGEST` | placeholder `sha256:` + 64 zeros, then the real digest |
+| `SUMO_IMAGE_DIGEST` | set in step "Images" below, once the image is pushed |
 | `PLANNING_IMAGE_DIGEST` | same |
 | `EVALUATION_IMAGE_DIGEST` | same |
 
@@ -157,13 +140,47 @@ the job reads the secret from its own environment):
 
 No AWS key is stored anywhere. `AWS_ACCESS_KEY_ID`-style secrets must not exist.
 
+## Images — repositories, push, digests
+### Step A — deploy the Images stack
+Actions → `deploy` → Run workflow, branch `main`, `environment=dev`,
+`stacks` = `SimTJ-Dev-Images`. No digest variable is needed for this run.
+### Step B — build and push the three images (operator terminal)
+Linux ARM64, build context is the repo root. Repositories use immutable tags, so
+each push needs a new tag (for example the git short SHA). The digest, not the
+tag, goes into the variable. The SUMO image requires `SUMO_VERSION`, which must
+match the `eclipse-sumo` pin in `uv.lock`.
+```bash
+REGION=us-west-2
+ACCOUNT=925307898120
+TAG="$(git rev-parse --short HEAD)"
+REGISTRY="$ACCOUNT.dkr.ecr.$REGION.amazonaws.com"
+SUMO_VERSION="$(awk '/^name = "eclipse-sumo"$/{getline; gsub(/[^0-9.]/,"",$3); print $3; exit}' uv.lock)"
+aws ecr get-login-password --region "$REGION" \
+  | docker login --username AWS --password-stdin "$REGISTRY"
+docker buildx build --platform linux/arm64 --build-arg "SUMO_VERSION=$SUMO_VERSION" \
+  -f containers/sumo-runner/Dockerfile -t "$REGISTRY/simtj-dev-sumo-runner:$TAG" --push .
+docker buildx build --platform linux/arm64 -f services/agents/planning/Dockerfile \
+  -t "$REGISTRY/simtj-dev-planning:$TAG" --push .
+docker buildx build --platform linux/arm64 -f services/agents/evaluation/Dockerfile \
+  -t "$REGISTRY/simtj-dev-evaluation:$TAG" --push .
+```
+### Step C — read the digests and set the variables
+```bash
+for repo in simtj-dev-sumo-runner simtj-dev-planning simtj-dev-evaluation; do
+  printf '%s ' "$repo"
+  aws ecr describe-images --region "$REGION" --repository-name "$repo" \
+    --image-ids imageTag="$TAG" --query 'imageDetails[0].imageDigest' --output text
+done
+```
+Set the repository variables `SUMO_IMAGE_DIGEST`, `PLANNING_IMAGE_DIGEST` and
+`EVALUATION_IMAGE_DIGEST` to the printed `sha256:…` values (the part after the
+repository name). For an operator `scripts/deploy.sh` run, export the same
+three variables instead.
 ## Layers 1 to 5 — `deploy` workflow
-
 Run Actions → `deploy` → Run workflow, branch `main`, `environment=dev`. Set the
 `stacks` input to the space-separated list for the layer. The workflow validates
 each name against the `dev` allowlist and runs `cdk diff|deploy --exclusively`
 for those stacks only. Wait for each run to finish before starting the next.
-
 | Layer | `stacks` input |
 |---|---|
 | 1 Foundation | `SimTJ-Dev-Network SimTJ-Dev-Storage SimTJ-Dev-Metadata SimTJ-Dev-Cost SimTJ-Dev-WebCert` |
@@ -171,71 +188,25 @@ for those stacks only. Wait for each run to finish before starting the next.
 | 3 Engines | `SimTJ-Dev-Simulation SimTJ-Dev-Agents` |
 | 4 Front door | `SimTJ-Dev-Api SimTJ-Dev-Web` |
 | 5 Observability | `SimTJ-Dev-Observability` |
-
 Dependencies follow `infrastructure/cdk/bin/app.ts`. A stack selected before
-the stacks it imports from exist fails with a missing-export error.
-
-### Step 1 — layers 1 and 2
-
-Set the three digest variables to the placeholder. Deploy layer 1 and then
-layer 2.
-
+the stacks it imports from exist fails with a missing-export error. Layer 3 is
+the first layer that needs the digest variables.
+### Layer 1, then layer 2
+Deploy layer 1 and then layer 2.
 **SES DKIM wait.** `SimTJ-Dev-Auth` creates the `forkork.com` SES identity with
 Easy DKIM and, because `SES_HOSTED_ZONE_ID` is set, the three CNAME records in the
 zone. A `SesVerificationWaiter` polls `GetEmailIdentity` until verification and
 DKIM are `SUCCESS`, for up to 60 minutes, so the stack run can take that long.
 Typical propagation time is not measured. [unverified] If it times out, check
 the records with section 3 of [`ses-email.md`](./ses-email.md) and run layer 2 again.
-
-### Step 2 — images (pass one)
-
-Layer 3, Simulation only, with placeholder digests:
-
-`stacks` = `SimTJ-Dev-Simulation`
-
-Then build and push the SUMO image (Linux ARM64, build context is the repo root):
-
-```bash
-REGION=us-west-2
-ACCOUNT=925307898120
-aws ecr get-login-password --region "$REGION" \
-  | docker login --username AWS --password-stdin "$ACCOUNT.dkr.ecr.$REGION.amazonaws.com"
-docker buildx build --platform linux/arm64 -f containers/sumo-runner/Dockerfile \
-  -t "$ACCOUNT.dkr.ecr.$REGION.amazonaws.com/simtj-dev-sumo-runner:first" --push .
-aws ecr describe-images --region "$REGION" --repository-name simtj-dev-sumo-runner \
-  --image-ids imageTag=first --query 'imageDetails[0].imageDigest' --output text
-```
-
-Repositories use immutable tags, so each push needs a new tag (for example the
-git short SHA). The digest, not the tag, goes into the variable.
-Set `SUMO_IMAGE_DIGEST` to the printed `sha256:…` value.
-
-### Step 3 — Agents (pass one) and pass two
-
-3.1 Deploy `stacks` = `SimTJ-Dev-Agents` with placeholder digests. This is the
-IS-6 test described in "Two-pass answer". If it succeeds, continue. If
-`CreateAgentRuntime` fails, stop (see above).
-
-3.2 Build and push `simtj-dev-planning` and `simtj-dev-evaluation` the same way:
-
-```bash
-docker buildx build --platform linux/arm64 -f services/agents/planning/Dockerfile \
-  -t "$ACCOUNT.dkr.ecr.$REGION.amazonaws.com/simtj-dev-planning:first" --push .
-docker buildx build --platform linux/arm64 -f services/agents/evaluation/Dockerfile \
-  -t "$ACCOUNT.dkr.ecr.$REGION.amazonaws.com/simtj-dev-evaluation:first" --push .
-```
-
-Read each digest with `aws ecr describe-images` as above and set
-`PLANNING_IMAGE_DIGEST` and `EVALUATION_IMAGE_DIGEST`.
-
-3.3 Pass two: deploy `SimTJ-Dev-Simulation SimTJ-Dev-Agents` again. The task
-definitions and runtimes now point at real digests.
-
-### Step 4 — layers 4 and 5
-
+### Layer 3 — Engines
+Deploy `SimTJ-Dev-Simulation SimTJ-Dev-Agents` with the real digests. Whether
+`CreateAgentRuntime` accepts the pushed image is not yet verified. [unverified]
+If it fails, the Images stack and its images are untouched (RETAIN), so fix the
+cause and redeploy `SimTJ-Dev-Agents`; record the outcome in the README IS-6 line.
+### Layers 4 and 5
 Deploy `SimTJ-Dev-Api SimTJ-Dev-Web`, then `SimTJ-Dev-Observability`. Before the
 first full `all` run, check that `plan` shows no unexpected replacement.
-
 ## After deploy
 
 1. **MapTiler key.** `TILE_API_KEY` is the origin-restricted key. In the MapTiler
@@ -257,7 +228,7 @@ first full `all` run, check that `plan` shows no unexpected replacement.
    adds them. Details: [`ses-email.md`](./ses-email.md) section 4.
 4. **Record the first-deploy checks** in `infrastructure/cdk/README.md`: IS-3
    (does Cognito accept an unverified SES `SourceArn`), IS-5 (existing IoT
-   logging in the account), IS-6 (runtime with an unpushed image).
+   logging in the account), IS-6 (AgentCore runtime creation with a pushed image).
 
 ## Not covered / open
 

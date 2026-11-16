@@ -62,6 +62,7 @@ import {
   type NagSuppression,
 } from '../lib/nag-suppressions.js';
 import { AgentsStack } from '../lib/stacks/agents-stack.js';
+import { ImagesStack } from '../lib/stacks/images-stack.js';
 import { ApiStack } from '../lib/stacks/api-stack.js';
 import { AuthStack } from '../lib/stacks/auth-stack.js';
 import { CiAccessStack, CI_ACCESS_STACK_NAME } from '../lib/stacks/ci-access-stack.js';
@@ -122,9 +123,14 @@ function assembleApp(env: Env, outdir: string): { app: App; stacks: Stack[] } {
     crossRegionReferences: true,
     ...(webCert.authCertificate !== undefined ? { authCertificate: webCert.authCertificate } : {}),
   });
-  const agents = new AgentsStack(app, p('Agents'), { config });
+  const images = new ImagesStack(app, p('Images'), { config });
+  const agents = new AgentsStack(app, p('Agents'), {
+    config,
+    repositories: { planning: images.planningRepository, evaluation: images.evaluationRepository },
+  });
   const simulation = new SimulationStack(app, p('Simulation'), {
     config,
+    sumoRepository: images.sumoRepository,
     ownerSpec: 'simulation-lifecycle',
     vpc: network.vpc,
     taskSecurityGroup: network.taskSecurityGroup,

@@ -39,6 +39,9 @@
 #   SES_HOSTED_ZONE_ID        sesHostedZoneId        Route 53 zone id (DKIM),
 #                                                    required on DOMAIN_CREATE
 #   SES_REQUIRE_PRODUCTION_ACCESS  sesRequireProductionAccess  "true"/"false"
+#   STACKS_INPUT              optional; "all" (default) or the space-separated
+#                             stack names being deployed. Image digests are
+#                             required only for Simulation (SUMO) and Agents.
 #
 # `UNSET` is the sentinel from `lib/config.ts`; an empty or unset variable is
 # treated as missing. A rejected key name reaches stderr; a rejected value never
@@ -100,18 +103,39 @@ fi
 
 # --- Gate order (documented; the FIRST failing key wins) ----------------------
 
-# 1. Container-image digests: the SUMO + agent runtime images the deploy needs.
-#    Checked in the fixed order sumo, planning, evaluation.
-if is_missing_or_unset "${SUMO_IMAGE_DIGEST:-}"; then
+# 1. Container-image digests: required only for the stacks being deployed. The
+#    stack list is the same `STACKS_INPUT` the deploy workflow passes to
+#    scripts/resolve-stacks.sh ("all"/empty or space-separated full stack names).
+#    Simulation needs the SUMO digest; Agents needs the planning and evaluation
+#    digests; Images and every other stack need none (IS-6). Checked in the
+#    fixed order sumo, planning, evaluation.
+case "${ENV_NAME}" in
+  dev) stack_prefix="SimTJ-Dev-" ;;
+  *) stack_prefix="SimTJ-Demo-" ;;
+esac
+stacks_input="$(printf '%s' "${STACKS_INPUT:-all}" | tr -s '[:space:]' ' ' | sed -e 's/^ //' -e 's/ $//')"
+need_sumo=0
+need_agents=0
+if [ -z "${stacks_input}" ] || [ "${stacks_input}" = "all" ]; then
+  need_sumo=1
+  need_agents=1
+else
+  for stack_name in ${stacks_input}; do
+    [ "${stack_name}" = "${stack_prefix}Simulation" ] && need_sumo=1
+    [ "${stack_name}" = "${stack_prefix}Agents" ] && need_agents=1
+  done
+fi
+if [ "${need_sumo}" -eq 1 ] && is_missing_or_unset "${SUMO_IMAGE_DIGEST:-}"; then
   fail_prereq "sumoImageDigest"
 fi
-if is_missing_or_unset "${PLANNING_IMAGE_DIGEST:-}"; then
-  fail_prereq "planningImageDigest"
+if [ "${need_agents}" -eq 1 ]; then
+  if is_missing_or_unset "${PLANNING_IMAGE_DIGEST:-}"; then
+    fail_prereq "planningImageDigest"
+  fi
+  if is_missing_or_unset "${EVALUATION_IMAGE_DIGEST:-}"; then
+    fail_prereq "evaluationImageDigest"
+  fi
 fi
-if is_missing_or_unset "${EVALUATION_IMAGE_DIGEST:-}"; then
-  fail_prereq "evaluationImageDigest"
-fi
-
 # 2. tileApiKey: missing, empty, or the UNSET placeholder. The value is a secret
 #    and is never printed.
 if is_missing_or_unset "${TILE_API_KEY:-}"; then

@@ -28,6 +28,7 @@ import { logGroupAspectFromConfig } from '../lib/aspects/log-groups.js';
 import { TagAspect } from '../lib/aspects/tags.js';
 import { AgentsStack } from '../lib/stacks/agents-stack.js';
 import { CiAccessStack, CI_ACCESS_STACK_NAME } from '../lib/stacks/ci-access-stack.js';
+import { ImagesStack } from '../lib/stacks/images-stack.js';
 import { ApiStack } from '../lib/stacks/api-stack.js';
 import { AuthStack } from '../lib/stacks/auth-stack.js';
 import { CostStack } from '../lib/stacks/cost-stack.js';
@@ -55,6 +56,11 @@ const p = (name: string): string => `${cfg.envPrefix}${name}`;
 // ones above (e.g. the Simulation_Stack takes `network.vpc` and
 // `network.taskSecurityGroup`). The binding is named so the stacks added by
 // later tasks can pass its construct references as typed props.
+// Images_Stack: the three ECR repositories (sumo-runner, planning, evaluation).
+// Depends only on config and is deployed first (after layer 0) so images can be
+// pushed and their digests read before Simulation and Agents deploy (IS-6). Its
+// repositories are RETAIN in every Environment.
+const images = new ImagesStack(app, p('Images'), { config: cfg });
 const network = new NetworkStack(app, p('Network'), { config: cfg });
 
 // Storage_Stack: the Artifact_Bucket for all bulk data. Later stacks
@@ -126,7 +132,13 @@ const auth = new AuthStack(app, p('Auth'), {
 // writes, so no stack cycle appears (IS-16). The Api_Stack below reads
 // `agents.runtimes` so the AI_Worker_Functions get
 // `bedrock-agentcore:InvokeAgentRuntime` on exactly these runtimes (13.9).
-const agents = new AgentsStack(app, p('Agents'), { config: cfg });
+const agents = new AgentsStack(app, p('Agents'), {
+  config: cfg,
+  repositories: { planning: images.planningRepository, evaluation: images.evaluationRepository },
+});
+// The repositories are referenced by literal physical name, so CDK adds no
+// implicit edge; make the Images-first ordering explicit.
+agents.addStackDependency(images);
 
 // Realtime_Stack: the AWS IoT Core authenticated-MQTT-over-WSS plane (the IoT
 // custom authorizer and its `ComponentFunction`, the ATS endpoint custom
@@ -168,11 +180,13 @@ const simulation = new SimulationStack(app, p('Simulation'), {
   projectsTable: metadata.projectsTable,
   simulationsTable: metadata.simulationsTable,
   limits: cost.limits,
+  sumoRepository: images.sumoRepository,
   // SR-08 / IR-013: the run functions and the SUMO task publish over the IoT
   // data plane, so the Realtime_Stack (which resolves the endpoint) comes first.
   iotDataEndpoint: realtime.iotEndpointAddress,
 });
 
+simulation.addStackDependency(images);
 // Api_Stack: the API Gateway v2 HTTP API — the single authenticated front door
 // for every request/response operation (Requirement 6/10). Task 17.1 builds the
 // shared surface: the `HttpApi` with CORS from `cfg.web.origins`, a Cognito JWT

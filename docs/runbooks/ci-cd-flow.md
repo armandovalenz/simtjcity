@@ -33,9 +33,12 @@ Sources checked: `.github/workflows/*.yml`, `infrastructure/cdk/bin/app.ts`,
 Stacks in dependency order: 0 Account setup, 1 Foundation, 2 Identity,
 3 Engines, 4 Front door, 5 Observability. Each stack lists its direct
 dependencies from `app.ts`. Each layer shows the gate it enables (G2 to G5).
-The "Unverified" box notes that container image digests force a two-pass
-first deploy, because the Simulation and Agents stacks create the ECR repos.
-The order is in [`first-dev-deploy.md`](./first-dev-deploy.md).
+Layer 0 now also includes the `SimTJ-<Env>-Images` stack (the three ECR
+repositories, RETAIN). The diagram has not been edited and still shows the
+older two-pass note, where the Simulation and Agents stacks created the ECR
+repos; that note is superseded. Image digests are required only when Simulation
+or Agents is deployed. The order is in
+[`first-dev-deploy.md`](./first-dev-deploy.md).
 
 ## Regenerating
 

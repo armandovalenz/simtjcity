@@ -107,12 +107,11 @@ these steps is performed by CDK synth or by a development agent.
       configures IoT logging in this account, set `iotLoggingOwner` to `none`
       and **record the existing log level here:** ______.
 
-- [ ] **IS-6 — AgentCore runtime before its image exists (first-deploy check).**
-      The three ECR repositories stay in the Agents_Stack. At the first `dev`
-      deploy, **record whether `CreateAgentRuntime` accepts an image digest that
-      is not yet pushed.** If it does not, a requirements amendment moves the ECR
-      repositories into a new `SimTJ-<Env>-Images` stack that is deployed first.
-
+- [x] **IS-6 — AgentCore runtime before its image exists (resolved by structure).**
+      The three ECR repositories now live in `SimTJ-<Env>-Images`, deployed
+      first with RETAIN removal. Images are pushed and digests set before
+      Simulation and Agents deploy. Still to record at the first `dev` deploy:
+      whether `CreateAgentRuntime` accepts the pushed image (IR-029).
 ## First-deploy sequence
 
 A human performs this sequence. Development agents do not deploy: per

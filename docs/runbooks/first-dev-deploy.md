@@ -114,6 +114,7 @@ level, so both `dev-plan` and `dev` read them):
 | Name | Value |
 |---|---|
 | `AWS_REGION` | `us-west-2` |
+| `AWS_ACCOUNT_ID` | `925307898120` (12 digits; the workflow builds the full role ARN from it and fails early if it is missing) |
 | `WEB_HOSTED_ZONE_ID` | `Z0866965NX6RGEXNCQ00` |
 | `SES_MODE` | `DOMAIN_CREATE` |
 | `SES_HOSTED_ZONE_ID` | `Z0866965NX6RGEXNCQ00` |

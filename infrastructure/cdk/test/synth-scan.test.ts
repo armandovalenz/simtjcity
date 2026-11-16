@@ -188,7 +188,12 @@ function synthApp(env: Env, outdir: string): import('aws-cdk-lib/cx-api').CloudA
 
   const ciAccess =
     config.githubRepo !== undefined
-      ? new CiAccessStack(app, CI_ACCESS_STACK_NAME, { config, githubRepo: config.githubRepo })
+      ? new CiAccessStack(app, CI_ACCESS_STACK_NAME, {
+          config,
+          githubRepo: config.githubRepo,
+          githubOwnerId: config.githubOwnerId as number,
+          githubRepoId: config.githubRepoId as number,
+        })
       : undefined;
 
   Aspects.of(app).add(new TagAspect({ env: config.env }));
@@ -532,7 +537,9 @@ describe('Feature: infrastructure-security — whole-app synth scan', () => {
   // ---- 6. No policy condition keyed on email or username (14.41) -------------
 
   it.each(ENVS)('keys no IAM policy condition on an email or username in %s', (env) => {
-    const emailLike = /@/;
+    // An email needs a dot-qualified domain; GitHub immutable OIDC subjects
+    // (`repo:o@<id>/r@<id>:environment:e`) contain `@` but never match this.
+    const emailLike = /[^\s@]+@[^\s@]+\.[^\s@]+/;
     const usernameClaim = /cognito:username|preferred_username|^username$|:username$/i;
     const offenders: string[] = [];
 

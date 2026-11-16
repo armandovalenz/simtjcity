@@ -68,6 +68,8 @@ function validBlock(env: EnvName): Record<string, unknown> {
     tileAttribution: '© MapTiler © OpenStreetMap contributors',
     iotLoggingOwner: 'demo',
     githubRepo: 'forkork/simtjcity',
+    githubOwnerId: 60020693,
+    githubRepoId: 1440599644,
   };
 }
 

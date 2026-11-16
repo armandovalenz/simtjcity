@@ -81,8 +81,9 @@ these steps is performed by CDK synth or by a development agent.
       available (public repo, Team or Enterprise), add at least one to `<env>`
       and the workflow pauses with no file change (Requirement 15 criterion 3).
       These environment names back the OIDC trust subjects of the
-      `CI_Access_Stack`, which are built from `githubRepo` in `cdk.json`
-      (`armandovalenz/simtjcity`). Exact variable and secret names:
+      `CI_Access_Stack`, which are built from `githubRepo`, `githubOwnerId` and `githubRepoId` in
+      `cdk.json` (`armandovalenz/simtjcity`, immutable subject
+      `repo:armandovalenz@60020693/simtjcity@1440599644:environment:<env>`). Exact variable and secret names:
       [`docs/runbooks/first-dev-deploy.md`](../../docs/runbooks/first-dev-deploy.md).
 - [ ] **IS-3 — SES identity verification (first-deploy check).** Where the
       Auth_Stack creates the SES **domain** identity and `sesHostedZoneId` is set,

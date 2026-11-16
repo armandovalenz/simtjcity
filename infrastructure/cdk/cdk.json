@@ -20,7 +20,9 @@
         "tileStyleUrl": "https://api.maptiler.com/maps/streets-v2/style.json",
         "tileAttribution": "© MapTiler © OpenStreetMap contributors",
         "iotLoggingOwner": "demo",
-        "githubRepo": "armandovalenz/simtjcity"
+        "githubRepo": "armandovalenz/simtjcity",
+        "githubOwnerId": 60020693,
+        "githubRepoId": 1440599644
       },
       "demo": {
         "webDomainName": "simtjcity.forkork.com",
@@ -37,7 +39,9 @@
         "tileStyleUrl": "https://api.maptiler.com/maps/streets-v2/style.json",
         "tileAttribution": "© MapTiler © OpenStreetMap contributors",
         "iotLoggingOwner": "demo",
-        "githubRepo": "armandovalenz/simtjcity"
+        "githubRepo": "armandovalenz/simtjcity",
+        "githubOwnerId": 60020693,
+        "githubRepoId": 1440599644
       }
     }
   }

@@ -81,14 +81,19 @@ pnpm --filter infrastructure exec cdk deploy SimTJ-Shared-CiAccess --exclusively
 ```
 
 Do not use `scripts/deploy.sh` for this layer: it runs the full gate (including
-the image digests) and deploys all stacks. `CiAccessStack` takes `githubRepo` from `cdk.json`
-(`armandovalenz/simtjcity`), which fixes the trust subjects:
-
-- `SimTJ-Shared-Diff` trusts `repo:armandovalenz/simtjcity:environment:dev-plan`
-- `SimTJ-Shared-Deploy-dev` trusts `repo:armandovalenz/simtjcity:environment:dev`
-
-Because `githubRepo` is a per-account value, `demo` carries the same slug.
-
+the image digests) and deploys all stacks. `CiAccessStack` takes `githubRepo`, `githubOwnerId` and `githubRepoId` from
+`cdk.json` (`armandovalenz/simtjcity`, `60020693`, `1440599644`). The repository
+uses immutable OIDC subjects (`use_immutable_subject`), so GitHub's token `sub`
+is `repo:<owner>@<ownerId>/<repo>@<repoId>:environment:<env>`. The plain
+`repo:<owner>/<repo>` form never matches and fails with "Not authorized to
+perform sts:AssumeRoleWithWebIdentity". The trust subjects are:
+- `SimTJ-Shared-Diff` trusts `repo:armandovalenz@60020693/simtjcity@1440599644:environment:dev-plan` (and `demo-plan`)
+- `SimTJ-Shared-Deploy-dev` trusts `repo:armandovalenz@60020693/simtjcity@1440599644:environment:dev`
+To apply a change to these subjects, an operator redeploys the shared stack (one line):
+```bash
+pnpm --filter infrastructure exec cdk deploy SimTJ-Shared-CiAccess --exclusively -c env=dev -c region=us-west-2
+```
+These values are per-account, so `demo` carries the same ones.
 ## GitHub setup
 
 Done in the repository settings by a human. Secrets are typed by you; this

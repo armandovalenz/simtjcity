@@ -205,7 +205,12 @@ function assembleApp(env: Env, outdir: string): { app: App; stacks: Stack[] } {
 
   const ciAccess =
     config.githubRepo !== undefined
-      ? new CiAccessStack(app, CI_ACCESS_STACK_NAME, { config, githubRepo: config.githubRepo })
+      ? new CiAccessStack(app, CI_ACCESS_STACK_NAME, {
+          config,
+          githubRepo: config.githubRepo,
+          githubOwnerId: config.githubOwnerId as number,
+          githubRepoId: config.githubRepoId as number,
+        })
       : undefined;
 
   // The three shared aspects, applied exactly as `bin/app.ts` applies them. The

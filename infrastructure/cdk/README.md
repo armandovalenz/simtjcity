@@ -44,11 +44,19 @@ these steps is performed by CDK synth or by a development agent.
       cdk bootstrap aws://<account>/us-west-2
       cdk bootstrap aws://<account>/us-east-1
       ```
+      Status for account `925307898120` (read-only check): `us-west-2` is at
+      bootstrap version 29 and `us-east-1` at 30; the app needs 8 or newer, so no
+      re-bootstrap is needed.
 
 - [ ] **Bedrock model access.** Enable Amazon Bedrock model access for every ARN
       in `bedrockModelArns` (the latest Claude Sonnet inference profile plus every
-      routed foundation-model ARN) in the deployment account and region. Confirm
-      access with:
+      routed foundation-model ARN) in the deployment account and region. For
+      `dev` the list is the profile `us.anthropic.claude-sonnet-5-5` plus
+      `anthropic.claude-sonnet-5-5` in `us-east-1`, `us-east-2` and `us-west-2`,
+      the three regions the profile routes to (`aws bedrock get-inference-profile`).
+      A cross-region profile needs `bedrock:InvokeModel*` on the profile and on
+      each routed model, so the profile ARN alone is not enough. `demo` still
+      holds the placeholder. Confirm access with:
 
       ```bash
       aws bedrock list-inference-profiles
@@ -60,22 +68,33 @@ these steps is performed by CDK synth or by a development agent.
       the AWS Billing console, so per-Environment cost appears on the bill and in
       the budgets the `Cost_Stack` creates (filtered by `simtj:env`).
 
-- [ ] **GitHub environments and reviewers (A-07).** GitHub settings are
-      human-configured; they live in repository settings, not in `.github/`.
-      Create, for each Environment `<env>` in {`dev`, `demo`}:
-      - `<env>` — **with at least one required reviewer**. This is the
-        human-gated deploy environment used by the `deploy` job
-        (Requirement 15 criterion 3).
-      - `<env>-plan` — no reviewers, used by the read-only `plan` (diff) job.
-
+- [ ] **GitHub environments (A-07).** GitHub settings are human-configured;
+      they live in repository settings, not in `.github/`. Create, for `dev`
+      (and later `demo`):
+      - `<env>` — the deploy environment used by the `deploy` job.
+      - `<env>-plan` — used by the read-only `plan` (diff) job.
+      Both restrict deployment branches to `main`. Required reviewers are not
+      available on a private repository on the GitHub Pro plan (this repo,
+      `armandovalenz/simtjcity`), so the `<env>` environment does not pause for
+      approval there. The controls that remain are `workflow_dispatch` only, the
+      `main`-only deployment-branch rule and the OIDC trust. Where reviewers are
+      available (public repo, Team or Enterprise), add at least one to `<env>`
+      and the workflow pauses with no file change (Requirement 15 criterion 3).
       These environment names back the OIDC trust subjects of the
-      `CI_Access_Stack`.
-
+      `CI_Access_Stack`, which are built from `githubRepo` in `cdk.json`
+      (`armandovalenz/simtjcity`). Exact variable and secret names:
+      [`docs/runbooks/first-dev-deploy.md`](../../docs/runbooks/first-dev-deploy.md).
 - [ ] **IS-3 — SES identity verification (first-deploy check).** Where the
       Auth_Stack creates the SES **domain** identity and `sesHostedZoneId` is set,
       a `SesVerificationWaiter` polls until identity verification and DKIM are
-      `SUCCESS`. With `sesExistingIdentity=true` (the likely case, since the
-      Kork_App may already own `forkork.com`) no waiter runs. At the first `dev`
+      `SUCCESS`. `dev` sets `sesExistingIdentity=false`: no `forkork.com` identity
+      exists in `us-west-2` (read-only check) and the account is in the SES
+      sandbox, so `dev` creates the domain identity with Easy DKIM and writes the
+      CNAMEs into the `forkork.com` zone (`Z0866965NX6RGEXNCQ00`). Set the
+      `SES_MODE=DOMAIN_CREATE` and `SES_HOSTED_ZONE_ID` workflow variables to
+      match. `demo` keeps `sesExistingIdentity=true`, which does not hold until
+      an identity exists; revisit before any `demo` deploy. With
+      `sesExistingIdentity=true` no waiter runs. At the first `dev`
       deploy, **record whether Cognito accepts an unverified SES `SourceArn`**; if
       it does, the waiter is removed in a follow-up PR. Follow
       [`docs/runbooks/ses-email.md`](../../docs/runbooks/ses-email.md) for identity
@@ -114,12 +133,22 @@ agent session running infrastructure commands runs **only**
      Environment, account ID and region and requires the operator to type the
      Environment name on an interactive terminal (it refuses to run under `CI` or
      without a TTY), runs `deploy-gates.sh`, prints `cdk diff`, then
-     `cdk deploy --all`.
+     `cdk deploy --all`. It always deploys every stack; use the workflow to
+     deploy in layers.
    - **Deploy_Workflow:** the `workflow_dispatch` job in
      `.github/workflows/deploy.yml` with the `environment` input (`dev` or
-     `demo`). The `plan` job runs under `<env>-plan` and prints the diff; the
-     `deploy` job runs under `<env>` and waits for a required reviewer to approve
-     after reading that diff (A-07).
+     `demo`) and the `stacks` input (`all`, or a space-separated list of full
+     stack names checked against an allowlist and deployed with
+     `--exclusively`, to deploy in layers). The `plan` job runs under
+     `<env>-plan` and prints the diff; the `deploy` job runs under `<env>` and
+     waits for a required reviewer where the plan allows one (A-07); on a
+     private Pro repository it does not pause. `SimTJ-Shared-CiAccess` is not
+     deployable from the workflow (layer 0, operator terminal).
+   - **Order and images.** The first `dev` deploy goes layer by layer and needs
+     two passes for container images (the ECR repositories are created by the
+     Simulation and Agents stacks). The full sequence, GitHub variable names and
+     the open IS-6 risk are in
+     [`docs/runbooks/first-dev-deploy.md`](../../docs/runbooks/first-dev-deploy.md).
 
 3. **SES setup.** Follow the SES runbook,
    [`docs/runbooks/ses-email.md`](../../docs/runbooks/ses-email.md), for the SES

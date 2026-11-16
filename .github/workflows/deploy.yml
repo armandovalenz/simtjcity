@@ -10,9 +10,19 @@
 #   plan    — runs in the GitHub environment "<env>-plan" (no required
 #             reviewers) and assumes SimTJ-Shared-Diff. It runs the deploy gates
 #             and prints `cdk diff` to the job summary for a reviewer to read.
-#   deploy  — needs: plan, runs in the GitHub environment "<env>" (required
-#             reviewers, A-07) and assumes SimTJ-Shared-Deploy-<env>. It re-runs
-#             the gates, prints `cdk diff`, then `cdk deploy --all`.
+#   deploy  — needs: plan, runs in the GitHub environment "<env>" and assumes
+#             SimTJ-Shared-Deploy-<env>. It re-runs the gates, prints `cdk diff`,
+#             then `cdk deploy` for the selected stacks (`--all`, or
+#             `--exclusively <names>` from the `stacks` input).
+#
+# Human gate: required reviewers are NOT available on a private repository on
+# the GitHub Pro plan, so the "<env>" environment does not pause for approval
+# there. The controls that remain are (1) workflow_dispatch only, (2) a
+# deployment-branch rule on each environment that allows `main` only, so the
+# OIDC subject can be issued only for runs of main, and (3) the OIDC trust
+# policies in CI_Access_Stack, which accept only those environment subjects.
+# Where required reviewers are available (public repo, GitHub Team/Enterprise),
+# enable them on "<env>" and the workflow pauses with no change.
 #
 # The GitHub environment names ("<env>-plan" and "<env>") MUST line up exactly
 # with the OIDC trust subjects the CI_Access_Stack set:
@@ -37,6 +47,11 @@ on:
       sesHostedZoneId:
         description: Route 53 hosted zone id for SES DKIM (domain-create path only)
         type: string
+        required: false
+      stacks:
+        description: 'all, or space-separated full stack names (for example SimTJ-Dev-Network SimTJ-Dev-Storage); validated against an allowlist, deployed with --exclusively'
+        type: string
+        default: all
         required: false
 
 # Workflow-level permissions are read-only; only the jobs that assume a role
@@ -112,6 +127,11 @@ jobs:
           role-to-assume: SimTJ-Shared-Diff
           aws-region: ${{ vars.AWS_REGION }}
 
+      - name: Resolve stack selection
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+          STACKS_INPUT: ${{ inputs.stacks }}
+        run: ./scripts/resolve-stacks.sh
       - name: Deploy gates
         run: ./scripts/deploy-gates.sh --env "${{ inputs.environment }}"
 
@@ -122,7 +142,10 @@ jobs:
             echo ''
             echo '```'
           } >>"$GITHUB_STEP_SUMMARY"
-          pnpm --filter infrastructure diff \
+          # STACK_SELECTOR is `--all` or `--exclusively <allowlisted names>`
+          # (scripts/resolve-stacks.sh), so it is intentionally unquoted.
+          # shellcheck disable=SC2086
+          pnpm --filter infrastructure diff ${STACK_SELECTOR} \
             -c env="${{ inputs.environment }}" \
             -c region="${{ vars.AWS_REGION }}" \
             -c tileApiKey="${{ secrets.TILE_API_KEY }}" \
@@ -135,14 +158,15 @@ jobs:
           echo '```' >>"$GITHUB_STEP_SUMMARY"
 
   # ---------------------------------------------------------------------------
-  # deploy — gated behind the "<env>" GitHub environment's required reviewers.
+  # deploy — runs in the "<env>" GitHub environment (see the human-gate note).
   # ---------------------------------------------------------------------------
   deploy:
     needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    # GitHub environment "<env>" with required reviewers (A-07) — matches the
-    # SimTJ-Shared-Deploy-<env> trust sub.
+    # GitHub environment "<env>" — matches the SimTJ-Shared-Deploy-<env> trust
+    # sub. Restrict it to the `main` deployment branch (required reviewers are
+    # unavailable on a private Pro repository).
     environment: ${{ inputs.environment }}
     permissions:
       contents: read
@@ -200,12 +224,18 @@ jobs:
           role-to-assume: SimTJ-Shared-Deploy-${{ inputs.environment }}
           aws-region: ${{ vars.AWS_REGION }}
 
+      - name: Resolve stack selection
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+          STACKS_INPUT: ${{ inputs.stacks }}
+        run: ./scripts/resolve-stacks.sh
       - name: Deploy gates
         run: ./scripts/deploy-gates.sh --env "${{ inputs.environment }}"
 
       - name: CDK diff
         run: |
-          pnpm --filter infrastructure diff \
+          # shellcheck disable=SC2086
+          pnpm --filter infrastructure diff ${STACK_SELECTOR} \
             -c env="${{ inputs.environment }}" \
             -c region="${{ vars.AWS_REGION }}" \
             -c tileApiKey="${{ secrets.TILE_API_KEY }}" \
@@ -217,7 +247,8 @@ jobs:
 
       - name: CDK deploy
         run: |
-          pnpm --filter infrastructure exec cdk deploy --all --require-approval never \
+          # shellcheck disable=SC2086
+          pnpm --filter infrastructure exec cdk deploy ${STACK_SELECTOR} --require-approval never \
             -c env="${{ inputs.environment }}" \
             -c region="${{ vars.AWS_REGION }}" \
             -c tileApiKey="${{ secrets.TILE_API_KEY }}" \

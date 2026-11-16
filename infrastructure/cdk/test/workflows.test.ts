@@ -593,6 +593,33 @@ describe('Feature: infrastructure-security — deploy pipeline (deploy.yml)', ()
     expect(environment['required']).toBe(true);
   });
 
+  it('offers a `stacks` input defaulting to all, resolved by the allowlist script', () => {
+    const on = asRecord(deploy.doc['on'], 'on');
+    const dispatch = asRecord(on['workflow_dispatch'], 'on.workflow_dispatch');
+    const inputs = asRecord(dispatch['inputs'], 'on.workflow_dispatch.inputs');
+    const stacks = asRecord(inputs['stacks'], 'inputs.stacks');
+    expect(stacks['type']).toBe('string');
+    expect(stacks['default']).toBe('all');
+    for (const jobName of ['plan', 'deploy']) {
+      const jobs = asRecord(deploy.doc['jobs'], 'jobs');
+      const job = asRecord(jobs[jobName], `jobs.${jobName}`);
+      const steps = asArray(job['steps'], `jobs.${jobName}.steps`);
+      const runs = steps.map(stepRun);
+      const resolveIdx = runs.findIndex((r) => r.includes('scripts/resolve-stacks.sh'));
+      const gatesIdx = runs.findIndex((r) => r.includes('deploy-gates.sh'));
+      expect(resolveIdx).toBeGreaterThanOrEqual(0);
+      // The selector must exist before anything reads it.
+      expect(resolveIdx).toBeLessThan(gatesIdx);
+      // The input reaches the script through env, never through the command line.
+      const resolveStep = JSON.stringify(steps[resolveIdx]);
+      expect(resolveStep).toContain('"STACKS_INPUT":"${{ inputs.stacks }}"');
+    }
+    // No run line interpolates the raw input into a shell command.
+    expect(deploy.text).not.toMatch(/run:[^\n]*\$\{\{\s*inputs\.stacks/);
+    // Both cdk calls consume the validated selector and nothing hardcodes --all.
+    expect(deploy.text).toMatch(/infrastructure diff \$\{STACK_SELECTOR\}/);
+    expect(deploy.text).not.toMatch(/cdk deploy --all/);
+  });
   it('declares read-only workflow permissions (Req 15.7)', () => {
     const permissions = asRecord(deploy.doc['permissions'], 'permissions');
     expect(permissions['contents']).toBe('read');
@@ -632,7 +659,7 @@ describe('Feature: infrastructure-security — deploy pipeline (deploy.yml)', ()
 
     const gatesIdx = runs.findIndex((r) => r.includes('deploy-gates.sh'));
     const diffIdx = runs.findIndex((r) => r.includes('infrastructure diff'));
-    const deployIdx = runs.findIndex((r) => r.includes('cdk deploy --all'));
+    const deployIdx = runs.findIndex((r) => r.includes('cdk deploy ${STACK_SELECTOR}'));
 
     expect(gatesIdx).toBeGreaterThanOrEqual(0);
     expect(diffIdx).toBeGreaterThanOrEqual(0);

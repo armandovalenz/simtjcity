@@ -94,6 +94,7 @@ const SCRIPTS_DIR = join(TEST_DIR, '..', '..', '..', 'scripts');
 const SCRIPT = {
   deploy: join(SCRIPTS_DIR, 'deploy.sh'),
   deployGates: join(SCRIPTS_DIR, 'deploy-gates.sh'),
+  resolveStacks: join(SCRIPTS_DIR, 'resolve-stacks.sh'),
   teardown: join(SCRIPTS_DIR, 'teardown.sh'),
   createFirstAdmin: join(SCRIPTS_DIR, 'create-first-admin.sh'),
   setAuthSecrets: join(SCRIPTS_DIR, 'set-auth-secrets.sh'),
@@ -677,5 +678,44 @@ describe('confirm_env typed-name mismatch (exit 4) — structural', () => {
       expect(ri).toBeGreaterThanOrEqual(0);
       expect(ce).toBeGreaterThan(ri);
     }
+  });
+});
+
+describe('resolve-stacks.sh validates the deploy `stacks` input against an allowlist', () => {
+  const run = (targetEnv: string, input: string): SpawnSyncReturns<string> =>
+    spawnSync('bash', [SCRIPT.resolveStacks], {
+      encoding: 'utf8',
+      env: { PATH: process.env['PATH'] ?? '', TARGET_ENV: targetEnv, STACKS_INPUT: input },
+    });
+
+  it.each(['', 'all', '  all  '])('maps %j to --all', (input) => {
+    const r = run('dev', input);
+    expect(r.status).toBe(0);
+    expect(r.stdout.trim()).toBe('STACK_SELECTOR=--all');
+  });
+
+  it('maps a list of real stacks to --exclusively, normalizing whitespace', () => {
+    const r = run('dev', 'SimTJ-Dev-Network   SimTJ-Dev-WebCert');
+    expect(r.status).toBe(0);
+    expect(r.stdout.trim()).toBe(
+      'STACK_SELECTOR=--exclusively SimTJ-Dev-Network SimTJ-Dev-WebCert',
+    );
+  });
+
+  it.each([
+    'SimTJ-Shared-CiAccess',
+    'SimTJ-Demo-Network',
+    'SimTJ-Dev-Nope',
+    'SimTJ-Dev-Network; echo pwned',
+    '--all',
+  ])('rejects %j with exit 6 and does not echo it', (input) => {
+    const r = run('dev', input);
+    expect(r.status).toBe(6);
+    expect(r.stdout).toBe('');
+    expect(r.stderr).not.toContain(input);
+  });
+
+  it('rejects a bad environment with exit 2', () => {
+    expect(run('prod', 'all').status).toBe(2);
   });
 });

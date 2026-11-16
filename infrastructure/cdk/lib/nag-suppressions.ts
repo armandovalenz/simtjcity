@@ -375,14 +375,17 @@ export const AGENTS_STACK_IAM5_SUPPRESSIONS: readonly NagSuppression[] = [
       'Runtime log-retention custom resources: logs:PutRetentionPolicy scoped to exactly one AgentCore runtime log group each (<group-arn>:* is the log-stream wildcard under a single group, not a cross-resource wildcard). Neither provider touches S3 or DynamoDB (13.1, 13.4).',
     appliesTo: [
       // cdk-nag `{ regex: '/.../' }` form: any region segment, but the account,
-      // the log-group path and the runtime-id token stay pinned (anchored).
+      // the log-group path and the runtime-id token stay pinned (anchored). The
+      // account renders as `<AWS::AccountId>` when unresolved (credential-free
+      // synth) and as the literal 12-digit id when the CLI resolves it (CI/OIDC
+      // or an operator session), so both forms are accepted.
       {
         regex:
-          '/^Resource::arn:<AWS::Partition>:logs:[a-z0-9-]+:<AWS::AccountId>:log-group:\\/aws\\/bedrock-agentcore\\/runtimes\\/<PlanningRuntime\\.AgentRuntimeId>-DEFAULT:\\*$/',
+          '/^Resource::arn:<AWS::Partition>:logs:[a-z0-9-]+:(?:<AWS::AccountId>|[0-9]{12}):log-group:\\/aws\\/bedrock-agentcore\\/runtimes\\/<PlanningRuntime\\.AgentRuntimeId>-DEFAULT:\\*$/',
       },
       {
         regex:
-          '/^Resource::arn:<AWS::Partition>:logs:[a-z0-9-]+:<AWS::AccountId>:log-group:\\/aws\\/bedrock-agentcore\\/runtimes\\/<EvaluationRuntime\\.AgentRuntimeId>-DEFAULT:\\*$/',
+          '/^Resource::arn:<AWS::Partition>:logs:[a-z0-9-]+:(?:<AWS::AccountId>|[0-9]{12}):log-group:\\/aws\\/bedrock-agentcore\\/runtimes\\/<EvaluationRuntime\\.AgentRuntimeId>-DEFAULT:\\*$/',
       },
     ],
   },

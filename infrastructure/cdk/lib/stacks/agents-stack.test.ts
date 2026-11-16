@@ -37,6 +37,7 @@ import { describe, expect, it } from 'vitest';
 import cdkJson from '../../cdk.json' with { type: 'json' };
 import { type ContextReader, type InfraConfig, loadConfig } from '../config.js';
 import { ACCESS_TOKEN_HEADER, AgentsStack } from './agents-stack.js';
+import { ImagesStack } from './images-stack.js';
 
 type Env = 'dev' | 'demo';
 type Agent = 'planning' | 'evaluation';
@@ -62,7 +63,13 @@ function stackNameFor(env: Env): `SimTJ-${string}` {
 }
 
 function agentsStack(env: Env): AgentsStack {
-  return new AgentsStack(new App(), stackNameFor(env), { config: configFor(env) });
+  const app = new App();
+  const config = configFor(env);
+  const images = new ImagesStack(app, `${config.envPrefix}Images`, { config });
+  return new AgentsStack(app, stackNameFor(env), {
+    config,
+    repositories: { planning: images.planningRepository, evaluation: images.evaluationRepository },
+  });
 }
 
 function templateFor(env: Env): Template {
@@ -161,21 +168,6 @@ function runtimeProps(
     throw new Error('expected both planning and evaluation runtimes');
   }
   return out as Record<Agent, Record<string, unknown> & { AgentRuntimeName?: string }>;
-}
-
-/** The ECR repositories keyed by agent name. */
-function repoProps(template: Template): Record<Agent, Record<string, unknown>> {
-  const repos = template.findResources('AWS::ECR::Repository');
-  const out: Partial<Record<Agent, Record<string, unknown>>> = {};
-  for (const [logicalId, repo] of Object.entries(repos)) {
-    const props = (repo as { Properties: Record<string, unknown> }).Properties;
-    if (logicalId.startsWith('Planning')) out.planning = props;
-    else if (logicalId.startsWith('Evaluation')) out.evaluation = props;
-  }
-  if (out.planning === undefined || out.evaluation === undefined) {
-    throw new Error('expected both planning and evaluation repositories');
-  }
-  return out as Record<Agent, Record<string, unknown>>;
 }
 
 const ENVS = ['dev', 'demo'] as const;
@@ -277,58 +269,10 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
     },
   );
 
-  // ---- ECR repositories ----------------------------------------------------
-
-  it.each(ENVS)('creates exactly two ECR repositories in %s', (env) => {
-    templateFor(env).resourceCountIs('AWS::ECR::Repository', 2);
+  // ---- ECR repositories: owned by the Images_Stack (IS-6) --------------------
+  it.each(ENVS)('creates no ECR repository in %s (the Images_Stack owns them)', (env) => {
+    templateFor(env).resourceCountIs('AWS::ECR::Repository', 0);
   });
-
-  it.each(ENVS)('names the repositories simtj-<env>-planning / -evaluation in %s', (env) => {
-    const repos = repoProps(templateFor(env));
-    expect(repos.planning['RepositoryName']).toBe(`simtj-${env}-planning`);
-    expect(repos.evaluation['RepositoryName']).toBe(`simtj-${env}-evaluation`);
-  });
-
-  it.each(ENVS)(
-    'makes both repositories IMMUTABLE, scan on push, keeping 10 images in %s',
-    (env) => {
-      const repos = repoProps(templateFor(env));
-      for (const agent of AGENTS) {
-        const props = repos[agent];
-        expect(props['ImageTagMutability']).toBe('IMMUTABLE');
-        expect((props['ImageScanningConfiguration'] as { ScanOnPush?: boolean }).ScanOnPush).toBe(
-          true,
-        );
-        const lifecycle = props['LifecyclePolicy'] as { LifecyclePolicyText?: string };
-        expect(lifecycle.LifecyclePolicyText).toContain('"countNumber":10');
-        expect(lifecycle.LifecyclePolicyText).toContain('"countType":"imageCountMoreThan"');
-      }
-    },
-  );
-
-  it('retains the repositories and does not empty them on delete in demo (IS-6)', () => {
-    const template = templateFor('demo');
-    const repos = template.findResources('AWS::ECR::Repository');
-    expect(Object.keys(repos)).toHaveLength(2);
-    for (const repo of Object.values(repos)) {
-      const r = repo as { DeletionPolicy?: string; Properties: { EmptyOnDelete?: boolean } };
-      expect(r.DeletionPolicy).toBe('Retain');
-      // RETAIN must never carry empty-on-delete.
-      expect(r.Properties.EmptyOnDelete).not.toBe(true);
-    }
-  });
-
-  it('destroys and empties the repositories on delete in dev', () => {
-    const template = templateFor('dev');
-    const repos = template.findResources('AWS::ECR::Repository');
-    expect(Object.keys(repos)).toHaveLength(2);
-    for (const repo of Object.values(repos)) {
-      const r = repo as { DeletionPolicy?: string; Properties: { EmptyOnDelete?: boolean } };
-      expect(r.DeletionPolicy).toBe('Delete');
-      expect(r.Properties.EmptyOnDelete).toBe(true);
-    }
-  });
-
   // ---- Runtime execution roles (rendered from PERMISSIONS) -----------------
 
   it.each(ENVS)(

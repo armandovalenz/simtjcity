@@ -44,12 +44,12 @@
 // Stack checklist (tasks.md "Stack task checklist"): `SimtjStack` subclass,
 // physical stack name `SimTJ-<Env>-Agents` via the `p()` helper in `bin/app.ts`,
 // typed props only, every IAM statement from `PERMISSIONS` through
-// `toPolicyStatements`. The ECR repositories are stateful artifacts and follow
-// `cfg.removal`: `RETAIN` in `demo`, `DESTROY` (emptied on delete) in `dev`.
+// `toPolicyStatements`. The ECR repositories are owned by the Images_Stack
+// (IS-6) and arrive as the typed `repositories` prop.
 
-import { ArnFormat, Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
+import { ArnFormat, Duration, Stack } from 'aws-cdk-lib';
 import { CfnRuntime } from 'aws-cdk-lib/aws-bedrockagentcore';
-import { Repository, TagMutability, TagStatus, type IRepository } from 'aws-cdk-lib/aws-ecr';
+import type { IRepository } from 'aws-cdk-lib/aws-ecr';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import {
   AwsCustomResource,
@@ -86,9 +86,6 @@ export const ACCESS_TOKEN_HEADER =
 /** The AgentCore runtime network mode: public egress, no customer VPC (design). */
 const NETWORK_MODE_PUBLIC = 'PUBLIC' as const;
 
-/** The number of most-recent images each agent ECR repository keeps (5.13, 13.1). */
-const KEEP_IMAGE_COUNT = 10;
-
 /**
  * A typed reference to one AgentCore runtime, exposed for the Api_Stack. The
  * AI_Worker_Functions get `bedrock-agentcore:InvokeAgentRuntime` on these ARNs
@@ -115,7 +112,10 @@ export interface AgentRuntimes {
 }
 
 /** Props for the Agents_Stack: only the shared frozen config (design). */
-export type AgentsStackProps = SimtjStackProps;
+export interface AgentsStackProps extends SimtjStackProps {
+  /** The two agent image repositories (Images_Stack, IS-6). */
+  readonly repositories: Readonly<Record<Agent, IRepository>>;
+}
 
 /**
  * The two product-agent AgentCore runtimes and their image repositories
@@ -134,39 +134,35 @@ export class AgentsStack extends SimtjStack {
     const { config } = props;
 
     this.runtimes = {
-      planning: this.buildAgent('planning', 'planning-runtime', config),
-      evaluation: this.buildAgent('evaluation', 'evaluation-runtime', config),
+      planning: this.buildAgent(
+        'planning',
+        'planning-runtime',
+        config,
+        props.repositories.planning,
+      ),
+      evaluation: this.buildAgent(
+        'evaluation',
+        'evaluation-runtime',
+        config,
+        props.repositories.evaluation,
+      ),
     };
   }
 
   /** Create the ECR repository, execution role and `CfnRuntime` for one agent. */
-  private buildAgent(agent: Agent, roleId: RoleId, config: InfraConfig): AgentRuntimeRef {
+  private buildAgent(
+    agent: Agent,
+    roleId: RoleId,
+    config: InfraConfig,
+    repository: IRepository,
+  ): AgentRuntimeRef {
     const { env } = config;
-    const retain = config.removal.stateful === 'RETAIN';
 
     // 1. ECR repository ------------------------------------------------------
     //
-    // `simtj-<env>-<agent>`: lowercase prefix (ECR requires it, and the runtime
-    // underscore exception does not extend to the repository — 13.1), immutable
-    // tags so a digest can never be re-pointed, scan on push, and a lifecycle
-    // rule that keeps only the 10 most recent images (5.13).
-    const repositoryName = checkPhysicalName('lowercase', `${config.lowerPrefix}${agent}`, env);
-    const repository = new Repository(this, `${titleCase(agent)}Repository`, {
-      repositoryName,
-      imageTagMutability: TagMutability.IMMUTABLE,
-      imageScanOnPush: true,
-      lifecycleRules: [
-        {
-          description: `Keep the ${String(KEEP_IMAGE_COUNT)} most recent ${agent} images (5.13).`,
-          tagStatus: TagStatus.ANY,
-          maxImageCount: KEEP_IMAGE_COUNT,
-        },
-      ],
-      // Stateful artifact: RETAIN in demo so a teardown never drops pushed
-      // images; DESTROY (emptied first) in dev for a clean ephemeral environment.
-      removalPolicy: retain ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
-      emptyOnDelete: !retain,
-    });
+    // Owned by the Images_Stack (IS-6) and passed in as a typed prop, so the
+    // repository and its pushed image exist before this stack is deployed and
+    // survive its rollback.
 
     // 2. Execution role ------------------------------------------------------
     //

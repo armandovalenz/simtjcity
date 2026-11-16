@@ -46,6 +46,7 @@ interface FullAslDefinition extends AslDefinition {
   StartAt: string;
   TimeoutSeconds: number;
 }
+import { ImagesStack } from './images-stack.js';
 import { MetadataStack } from './metadata-stack.js';
 import { NetworkStack } from './network-stack.js';
 import { StorageStack } from './storage-stack.js';
@@ -78,8 +79,10 @@ function simulationStack(env: Env, config: InfraConfig = configFor(env)): Simula
   const storage = new StorageStack(app, `${prefix}Storage`, { config });
   const metadata = new MetadataStack(app, `${prefix}Metadata`, { config });
   const cost = new CostStack(app, `${prefix}Cost`, { config });
+  const images = new ImagesStack(app, `${prefix}Images`, { config });
   return new SimulationStack(app, `${prefix}Simulation`, {
     config,
+    sumoRepository: images.sumoRepository,
     ownerSpec: 'simulation-lifecycle',
     vpc: network.vpc,
     taskSecurityGroup: network.taskSecurityGroup,
@@ -246,44 +249,10 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
     expect(simulationStack(env).ownerSpec).toBe('simulation-lifecycle');
   });
 
-  // ---- SUMO ECR repository (11.8, 5.13, 8.7) -------------------------------
-
-  it.each(ENVS)('creates exactly one SUMO ECR repository in %s', (env) => {
-    templateFor(env).resourceCountIs('AWS::ECR::Repository', 1);
+  // ---- SUMO ECR repository: owned by the Images_Stack (IS-6) ----------------
+  it.each(ENVS)('creates no ECR repository in %s (the Images_Stack owns it)', (env) => {
+    templateFor(env).resourceCountIs('AWS::ECR::Repository', 0);
   });
-
-  it.each(ENVS)(
-    'names it simtj-<env>-sumo-runner, IMMUTABLE tags, scan on push, keep 10 in %s',
-    (env) => {
-      const template = templateFor(env);
-      template.hasResourceProperties('AWS::ECR::Repository', {
-        RepositoryName: `simtj-${lowerWord(env)}-sumo-runner`,
-        ImageTagMutability: 'IMMUTABLE',
-        ImageScanningConfiguration: { ScanOnPush: true },
-      });
-      const repo = only(Object.values(template.findResources('AWS::ECR::Repository')));
-      const lifecycle = (
-        repo as { Properties: { LifecyclePolicy?: { LifecyclePolicyText?: string } } }
-      ).Properties.LifecyclePolicy;
-      expect(lifecycle?.LifecyclePolicyText).toContain('"countNumber":10');
-      expect(lifecycle?.LifecyclePolicyText).toContain('"countType":"imageCountMoreThan"');
-    },
-  );
-
-  it('retains the SUMO repository and does not empty it on delete in demo (8.7)', () => {
-    const repo = only(Object.values(templateFor('demo').findResources('AWS::ECR::Repository')));
-    const r = repo as { DeletionPolicy?: string; Properties: { EmptyOnDelete?: boolean } };
-    expect(r.DeletionPolicy).toBe('Retain');
-    expect(r.Properties.EmptyOnDelete).not.toBe(true);
-  });
-
-  it('destroys and empties the SUMO repository on delete in dev (8.7)', () => {
-    const repo = only(Object.values(templateFor('dev').findResources('AWS::ECR::Repository')));
-    const r = repo as { DeletionPolicy?: string; Properties: { EmptyOnDelete?: boolean } };
-    expect(r.DeletionPolicy).toBe('Delete');
-    expect(r.Properties.EmptyOnDelete).toBe(true);
-  });
-
   // ---- ECS cluster (11.6) --------------------------------------------------
 
   it.each(ENVS)('creates exactly one Fargate cluster named SimTJ-<Env>-Sim in %s', (env) => {

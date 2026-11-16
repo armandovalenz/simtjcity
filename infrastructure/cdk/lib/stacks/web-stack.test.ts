@@ -43,6 +43,7 @@ import cdkJson from '../../cdk.json' with { type: 'json' };
 import { buildCsp } from '../csp.js';
 import { type ContextReader, type InfraConfig, loadConfig } from '../config.js';
 import { AgentsStack } from './agents-stack.js';
+import { ImagesStack } from './images-stack.js';
 import { ApiStack } from './api-stack.js';
 import { AuthStack } from './auth-stack.js';
 import { CostStack } from './cost-stack.js';
@@ -118,13 +119,18 @@ function webSystem(env: Env, top: Record<string, unknown> = {}): WebSystem {
     crossRegionReferences: true,
   });
   const auth = new AuthStack(app, `${prefix}Auth`, { config, crossRegionReferences: true });
-  const agents = new AgentsStack(app, `${prefix}Agents`, { config });
+  const images = new ImagesStack(app, `${prefix}Images`, { config });
+  const agents = new AgentsStack(app, `${prefix}Agents`, {
+    config,
+    repositories: { planning: images.planningRepository, evaluation: images.evaluationRepository },
+  });
   const network = new NetworkStack(app, `${prefix}Network`, { config });
   const storage = new StorageStack(app, `${prefix}Storage`, { config });
   const metadata = new MetadataStack(app, `${prefix}Metadata`, { config });
   const cost = new CostStack(app, `${prefix}Cost`, { config });
   const simulation = new SimulationStack(app, `${prefix}Simulation`, {
     config,
+    sumoRepository: images.sumoRepository,
     ownerSpec: 'simulation-lifecycle',
     vpc: network.vpc,
     taskSecurityGroup: network.taskSecurityGroup,

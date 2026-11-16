@@ -54,10 +54,10 @@
 // artifact and follows `cfg.removal`: `RETAIN` in `demo`, `DESTROY` (emptied) in
 // `dev`.
 
-import { ArnFormat, Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
+import { ArnFormat, Duration, Stack } from 'aws-cdk-lib';
 import type { ITableV2 } from 'aws-cdk-lib/aws-dynamodb';
 import { SubnetType, type ISecurityGroup, type IVpc } from 'aws-cdk-lib/aws-ec2';
-import { Repository, TagMutability, TagStatus, type IRepository } from 'aws-cdk-lib/aws-ecr';
+import type { IRepository } from 'aws-cdk-lib/aws-ecr';
 import { Cluster, type ICluster } from 'aws-cdk-lib/aws-ecs';
 import { Rule } from 'aws-cdk-lib/aws-events';
 import { LambdaFunction } from 'aws-cdk-lib/aws-events-targets';
@@ -86,9 +86,6 @@ import { SimtjStack, type SimtjStackProps, type StackName } from '../constructs/
 
 import type { ComponentId } from '../limits.js';
 import { PROJECT_ITEMS_INDEX_NAME } from '../table-schema.js';
-
-/** The number of most-recent images the SUMO ECR repository keeps (11.8, 5.13). */
-const KEEP_IMAGE_COUNT = 10;
 
 /** SUMO container `stopTimeout`: time between SIGTERM and SIGKILL (SR-07, 6.8). */
 const SUMO_STOP_TIMEOUT_SECONDS = 30;
@@ -155,6 +152,8 @@ export interface SimulationStackProps extends SimtjStackProps {
   readonly simulationsTable: ITableV2;
   /** The Limits_Parameter handle (Cost_Stack); passed through for 14.2 wiring. */
   readonly limits: LimitsHandle;
+  /** The SUMO image repository `simtj-<env>-sumo-runner` (Images_Stack, IS-6). */
+  readonly sumoRepository: IRepository;
   /**
    * The account's IoT Core `iot:Data-ATS` endpoint address (Realtime_Stack
    * `iotEndpointAddress`, a deploy-time token). It becomes `IOT_DATA_ENDPOINT`
@@ -212,33 +211,12 @@ export class SimulationStack extends SimtjStack {
     // `SimtjStack` sets it as the stack name and asserts the `SimTJ-` prefix.
     super(scope, name as StackName, props);
     const { config } = props;
-    const retain = config.removal.stateful === 'RETAIN';
 
     // 1. SUMO ECR repository --------------------------------------------------
     //
-    // `simtj-<env>-sumo-runner`: lowercase prefix (ECR requires it), immutable
-    // tags so a digest can never be re-pointed, scan on push, and a lifecycle
-    // rule that keeps only the 10 most recent images (11.8, 5.13). Stateful: it
-    // follows `cfg.removal` like the agent repositories.
-    const sumoRepositoryName = checkPhysicalName(
-      'lowercase',
-      `${config.lowerPrefix}${SUMO_REPO_SUFFIX}`,
-      config.env,
-    );
-    this.sumoRepository = new Repository(this, 'SumoRepository', {
-      repositoryName: sumoRepositoryName,
-      imageTagMutability: TagMutability.IMMUTABLE,
-      imageScanOnPush: true,
-      lifecycleRules: [
-        {
-          description: `Keep the ${String(KEEP_IMAGE_COUNT)} most recent SUMO images (5.13, 11.8).`,
-          tagStatus: TagStatus.ANY,
-          maxImageCount: KEEP_IMAGE_COUNT,
-        },
-      ],
-      removalPolicy: retain ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
-      emptyOnDelete: !retain,
-    });
+    // Owned by the Images_Stack (IS-6) and passed in as a typed prop; this stack
+    // only reads it (pull grants are rendered from `PERMISSIONS` by name).
+    this.sumoRepository = props.sumoRepository;
 
     // 2. ECS cluster ----------------------------------------------------------
     //

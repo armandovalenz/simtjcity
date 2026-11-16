@@ -45,6 +45,7 @@ import { TAG_ENV, TAG_OWNER_SPEC, TAG_STACK, TagAspect } from '../lib/aspects/ta
 import { type ContextReader, type InfraConfig, loadConfig } from '../lib/config.js';
 import { envPrefix, lowerPrefix, runtimePrefix } from '../lib/naming.js';
 import { AgentsStack } from '../lib/stacks/agents-stack.js';
+import { ImagesStack } from '../lib/stacks/images-stack.js';
 import { ApiStack } from '../lib/stacks/api-stack.js';
 import { AuthStack } from '../lib/stacks/auth-stack.js';
 import { CiAccessStack, CI_ACCESS_STACK_NAME } from '../lib/stacks/ci-access-stack.js';
@@ -105,9 +106,14 @@ function synthApp(env: Env, outdir: string): import('aws-cdk-lib/cx-api').CloudA
     crossRegionReferences: true,
     ...(webCert.authCertificate !== undefined ? { authCertificate: webCert.authCertificate } : {}),
   });
-  const agents = new AgentsStack(app, p('Agents'), { config });
+  const images = new ImagesStack(app, p('Images'), { config });
+  const agents = new AgentsStack(app, p('Agents'), {
+    config,
+    repositories: { planning: images.planningRepository, evaluation: images.evaluationRepository },
+  });
   const simulation = new SimulationStack(app, p('Simulation'), {
     config,
+    sumoRepository: images.sumoRepository,
     ownerSpec: 'simulation-lifecycle',
     vpc: network.vpc,
     taskSecurityGroup: network.taskSecurityGroup,

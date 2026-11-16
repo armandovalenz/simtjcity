@@ -133,6 +133,8 @@ jobs:
           STACKS_INPUT: ${{ inputs.stacks }}
         run: ./scripts/resolve-stacks.sh
       - name: Deploy gates
+        env:
+          STACKS_INPUT: ${{ inputs.stacks }}
         run: ./scripts/deploy-gates.sh --env "${{ inputs.environment }}"
 
       - name: CDK diff to job summary
@@ -230,6 +232,8 @@ jobs:
           STACKS_INPUT: ${{ inputs.stacks }}
         run: ./scripts/resolve-stacks.sh
       - name: Deploy gates
+        env:
+          STACKS_INPUT: ${{ inputs.stacks }}
         run: ./scripts/deploy-gates.sh --env "${{ inputs.environment }}"
 
       - name: CDK diff

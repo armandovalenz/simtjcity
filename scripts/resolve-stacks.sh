@@ -22,7 +22,7 @@
 #
 # Exit codes: 0 ok, 2 bad environment, 6 stack name outside the allowlist.
 set -euo pipefail
-readonly SUFFIXES="Network Storage Metadata Cost WebCert Auth Agents Realtime Simulation Api Web Observability"
+readonly SUFFIXES="Images Network Storage Metadata Cost WebCert Auth Agents Realtime Simulation Api Web Observability"
 case "${TARGET_ENV:-}" in
   dev) prefix="SimTJ-Dev-" ;;
   demo) prefix="SimTJ-Demo-" ;;

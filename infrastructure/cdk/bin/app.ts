@@ -313,6 +313,8 @@ const ciAccess =
     ? new CiAccessStack(app, CI_ACCESS_STACK_NAME, {
         config: cfg,
         githubRepo: cfg.githubRepo,
+        githubOwnerId: cfg.githubOwnerId as number,
+        githubRepoId: cfg.githubRepoId as number,
       })
     : undefined;
 

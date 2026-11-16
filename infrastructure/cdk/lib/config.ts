@@ -157,6 +157,10 @@ export interface InfraConfig {
     readonly deletionProtection: boolean;
   };
   readonly githubRepo: string | undefined;
+  /** GitHub numeric owner id (immutable OIDC subject); defined whenever `githubRepo` is. */
+  readonly githubOwnerId: number | undefined;
+  /** GitHub numeric repository id (immutable OIDC subject); defined whenever `githubRepo` is. */
+  readonly githubRepoId: number | undefined;
   readonly iotLoggingOwner: EnvName | 'none';
 }
 
@@ -215,6 +219,8 @@ export const CONTEXT_KEYS = [
   'tileAttribution',
   'terrainSourceUrl',
   'githubRepo',
+  'githubOwnerId',
+  'githubRepoId',
   'iotLoggingOwner',
 ] as const;
 
@@ -520,6 +526,16 @@ export function loadConfig(
     if (!GITHUB_REPO.test(value)) throw new ConfigError('INVALID', 'githubRepo');
     githubRepo = value;
   }
+  // githubOwnerId / githubRepoId: positive integers, required with githubRepo.
+  const positiveId = (key: string, raw: unknown): number | undefined => {
+    if (raw === undefined) {
+      if (githubRepo !== undefined) throw new ConfigError('MISSING', key);
+      return undefined;
+    }
+    return asIntInRange(raw, key, 1, Number.MAX_SAFE_INTEGER);
+  };
+  const githubOwnerId = positiveId('githubOwnerId', get('githubOwnerId'));
+  const githubRepoId = positiveId('githubRepoId', get('githubRepoId'));
 
   // iotLoggingOwner.
   const iotLoggingOwnerRaw = get('iotLoggingOwner') ?? 'demo';
@@ -588,6 +604,8 @@ export function loadConfig(
     observability: { tracing, logLevel, retentionDays },
     removal,
     githubRepo,
+    githubOwnerId,
+    githubRepoId,
     iotLoggingOwner,
   };
 

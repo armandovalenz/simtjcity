@@ -332,6 +332,20 @@ function stepWithText(step: YamlValue): string {
   return withBlock === undefined ? '' : JSON.stringify(withBlock);
 }
 
+// The OIDC step needs a full role ARN; a guard step must reject a missing or
+// malformed AWS_ACCOUNT_ID variable before it.
+function expectAccountGuardBeforeOidc(steps: YamlValue[]): void {
+  const guardIdx = steps.findIndex(
+    (s) =>
+      isRecord(s) &&
+      JSON.stringify(s).includes('vars.AWS_ACCOUNT_ID') &&
+      stepRun(s).includes('[0-9]{12}'),
+  );
+  const oidcIdx = steps.findIndex((s) => stepWithText(s).includes('role-to-assume'));
+  expect(guardIdx).toBeGreaterThanOrEqual(0);
+  expect(oidcIdx).toBeGreaterThan(guardIdx);
+}
+
 // ---------------------------------------------------------------------------
 // Load every workflow file once.
 // ---------------------------------------------------------------------------
@@ -633,8 +647,11 @@ describe('Feature: infrastructure-security — deploy pipeline (deploy.yml)', ()
     const perms = asRecord(plan['permissions'], 'jobs.plan.permissions');
     expect(perms['id-token']).toBe('write');
     const steps = asArray(plan['steps'], 'jobs.plan.steps');
-    const assumes = steps.some((s) => stepWithText(s).includes('SimTJ-Shared-Diff'));
+    const assumes = steps.some((s) =>
+      stepWithText(s).includes('arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/SimTJ-Shared-Diff'),
+    );
     expect(assumes).toBe(true);
+    expectAccountGuardBeforeOidc(steps);
   });
 
   it('binds deploy to the "<env>" environment, needs plan, and the deploy role (Req 15.3)', () => {
@@ -646,9 +663,12 @@ describe('Feature: infrastructure-security — deploy pipeline (deploy.yml)', ()
     expect(perms['id-token']).toBe('write');
     const steps = asArray(deployJob['steps'], 'jobs.deploy.steps');
     const assumes = steps.some((s) =>
-      stepWithText(s).includes('SimTJ-Shared-Deploy-${{ inputs.environment }}'),
+      stepWithText(s).includes(
+        'arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/SimTJ-Shared-Deploy-${{ inputs.environment }}',
+      ),
     );
     expect(assumes).toBe(true);
+    expectAccountGuardBeforeOidc(steps);
   });
 
   it('runs deploy-gates.sh and cdk diff BEFORE cdk deploy in the deploy job (Req 15.3)', () => {

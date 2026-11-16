@@ -70,10 +70,13 @@ describe('loadConfig — happy path', () => {
     expect(cfg.observability.retentionDays).toBe(30);
     expect(cfg.observability.logLevel).toBe('DEBUG');
     expect(cfg.removal).toEqual({ stateful: 'DESTROY', deletionProtection: false });
+    // dev creates the forkork.com domain identity; the zone id stays UNSET until
+    // the deploy workflow passes sesHostedZoneId.
     expect(cfg.ses.mode).toEqual({
-      kind: 'DOMAIN_EXISTING',
+      kind: 'DOMAIN_CREATE',
       domain: 'forkork.com',
       localPart: 'noreply',
+      hostedZoneId: 'UNSET',
     });
     expect(cfg.ses.senderAddress).toBe('noreply@forkork.com');
   });

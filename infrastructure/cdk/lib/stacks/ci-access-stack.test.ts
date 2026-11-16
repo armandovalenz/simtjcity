@@ -5,7 +5,7 @@
 // literal name `SimTJ-Shared-CiAccess` and the validated `githubRepo` slug — not
 // per-Environment. The config and the `githubRepo` prop are both derived from
 // the committed `cdk.json` through the same `loadConfig(reader, {})` pattern the
-// sibling stack tests use (the committed slug is `forkork/simtjcity`), so these
+// sibling stack tests use (the committed slug is `armandovalenz/simtjcity`), so these
 // assertions pin exactly the GitHub OIDC trust surface Requirement 16 promises:
 //
 //   - one GitHub Actions OIDC provider (`Custom::AWSCDKOpenIdConnectProvider`)
@@ -15,7 +15,7 @@
 //     `SimTJ-Shared-Deploy-demo`, `SimTJ-Shared-Diff` — each federated on that
 //     provider and capped at a 3,600 s (`MaxSessionDuration`) session (16.4);
 //   - each deploy role's trust `StringEquals` pins `:sub` =
-//     `repo:forkork/simtjcity:environment:<env>` and `:aud` =
+//     `repo:armandovalenz/simtjcity:environment:<env>` and `:aud` =
 //     `sts.amazonaws.com` (16.2); the diff role's trust `StringLike` pins `:sub`
 //     over BOTH `<env>-plan` subjects and `StringEquals` pins `:aud` (16.3);
 //   - each deploy role grants exactly `sts:AssumeRole` on the bootstrap roles in
@@ -50,7 +50,7 @@ const SUB_CLAIM = 'token.actions.githubusercontent.com:sub';
 const AUD_CLAIM = 'token.actions.githubusercontent.com:aud';
 
 /** The committed slug in `cdk.json`; read from config, asserted here for clarity. */
-const COMMITTED_REPO = 'forkork/simtjcity';
+const COMMITTED_REPO = 'armandovalenz/simtjcity';
 
 const COMMITTED = (cdkJson as { context: { environments: Record<string, unknown> } }).context
   .environments;

@@ -17,9 +17,11 @@ Sources checked: `.github/workflows/*.yml`, `infrastructure/cdk/bin/app.ts`,
   (`workflow_dispatch`). E2E cloud also needs a human `approvedBy` name.
 - `deploy` has two jobs. The plan job (GitHub environment `<env>-plan`) builds,
   signs in with OIDC as `SimTJ-Shared-Diff`, runs the deploy gates and writes
-  `cdk diff` to the job summary. A human reviewer then approves in GitHub
-  environment `<env>`. The deploy job signs in as `SimTJ-Shared-Deploy-<env>`,
-  re-runs gates and diff, then runs `cdk deploy --all`.
+  `cdk diff` to the job summary. The deploy job (GitHub environment `<env>`)
+  signs in as `SimTJ-Shared-Deploy-<env>`, re-runs gates and diff, then runs
+  `cdk deploy` for the `stacks` input (`--all`, or `--exclusively <names>`).
+  Required reviewers are unavailable on a private Pro repository, so `<env>`
+  does not pause there; the control is a `main`-only deployment-branch rule.
 - Target is the AWS account in us-west-2, plus us-east-1 for WebCert.
   No static AWS keys are used.
 - Status note: nothing is deployed yet. CI is red on a CDK ENOSPC error on the
@@ -31,8 +33,9 @@ Sources checked: `.github/workflows/*.yml`, `infrastructure/cdk/bin/app.ts`,
 Stacks in dependency order: 0 Account setup, 1 Foundation, 2 Identity,
 3 Engines, 4 Front door, 5 Observability. Each stack lists its direct
 dependencies from `app.ts`. Each layer shows the gate it enables (G2 to G5).
-The "Unverified" box notes that container image digests may force a two-pass
+The "Unverified" box notes that container image digests force a two-pass
 first deploy, because the Simulation and Agents stacks create the ECR repos.
+The order is in [`first-dev-deploy.md`](./first-dev-deploy.md).
 
 ## Regenerating
 

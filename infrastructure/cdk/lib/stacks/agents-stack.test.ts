@@ -235,6 +235,40 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
     }
   });
 
+  // AgentCore requires all three ECR actions at create time; the runtime must
+  // depend on the policy that holds them, GetAuthorizationToken on "*" and the
+  // pull actions on exactly its own repository.
+  it.each(ENVS)('gives each runtime a DependsOn policy with all three ECR actions in %s', (env) => {
+    const template = templateFor(env);
+    const runtimes = template.findResources('AWS::BedrockAgentCore::Runtime');
+    const policies = template.findResources('AWS::IAM::Policy');
+    for (const agent of AGENTS) {
+      const runtime = Object.values(runtimes).find((r) =>
+        String(
+          (r as { Properties: { AgentRuntimeName?: string } }).Properties.AgentRuntimeName,
+        ).endsWith(`_${agent}`),
+      ) as { DependsOn?: string[] | string } | undefined;
+      const dependsOn = [runtime?.DependsOn ?? []].flat();
+      const roleId = runtimeRoleLogicalId(template, env, agent);
+      const policyId = only(
+        dependsOn.filter((id) =>
+          ((policies[id] as PolicyResource | undefined)?.Properties.Roles ?? []).some(
+            (ref) => ref.Ref === roleId,
+          ),
+        ),
+      );
+      const statements = (policies[policyId] as PolicyResource).Properties.PolicyDocument.Statement;
+      const auth = only(
+        statements.filter((st) => actionsOf(st).includes('ecr:GetAuthorizationToken')),
+      );
+      expect(actionsOf(auth)).toEqual(['ecr:GetAuthorizationToken']);
+      expect(resourceTexts(auth)).toEqual(['*']);
+      const pull = only(statements.filter((st) => actionsOf(st).includes('ecr:BatchGetImage')));
+      expect(actionsOf(pull).sort()).toEqual(['ecr:BatchGetImage', 'ecr:GetDownloadUrlForLayer']);
+      expect(resourceTexts(pull)).toHaveLength(1);
+      expect(resourceTexts(pull)[0]).toMatch(new RegExp(`:repository/simtj-${env}-${agent}$`));
+    }
+  });
   it.each(ENVS)(
     'references the container image by <repo>@<digest> (UNSET placeholder) in %s',
     (env) => {
@@ -328,11 +362,9 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
     (env) => {
       for (const agent of AGENTS) {
         const statements = runtimeRoleStatements(templateFor(env), env, agent);
-        const ecr = only(statements.filter((s) => actionsOf(s).some((a) => a.startsWith('ecr:'))));
+        const ecr = only(statements.filter((s) => actionsOf(s).includes('ecr:BatchGetImage')));
         const actions = actionsOf(ecr);
-        expect(actions).toContain('ecr:BatchGetImage');
-        expect(actions).toContain('ecr:GetDownloadUrlForLayer');
-        // No GetAuthorizationToken in the runtime-role entry (none present).
+        expect(actions.sort()).toEqual(['ecr:BatchGetImage', 'ecr:GetDownloadUrlForLayer']);
         const resource = resourceTexts(ecr).join(' ');
         expect(resource).toContain(`repository/simtj-${env}-${agent}`);
       }

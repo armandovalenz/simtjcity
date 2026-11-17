@@ -68,6 +68,7 @@ import {
   type RoleId,
   toPolicyStatements,
 } from '../permissions.js';
+import { ecrAuthTokenStatement } from '../constructs/ecr-auth-token.js';
 import { SimtjStack, type SimtjStackProps, type StackName } from '../constructs/simtj-stack.js';
 
 /** The two product agents this stack hosts. */
@@ -182,6 +183,10 @@ export class AgentsStack extends SimtjStack {
     for (const statement of toPolicyStatements(entries, arnContext)) {
       executionRole.addToPolicy(statement);
     }
+    // `ecr:GetAuthorizationToken` has no resource form; AgentCore requires it
+    // alongside the repository-scoped pull actions at runtime creation. It goes
+    // in the same DefaultPolicy the runtime depends on (below).
+    executionRole.addToPolicy(ecrAuthTokenStatement());
 
     // 3. AgentCore runtime ---------------------------------------------------
     //

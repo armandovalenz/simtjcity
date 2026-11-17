@@ -32,10 +32,10 @@
 //    repository, `ssm:GetParameter` on its own API-base-URL parameter (IS-16).
 //    The own-log-group write is a separate `iam.Policy` scoped to the runtime's
 //    log group by name, which avoids a role ↔ runtime dependency cycle (13.4).
-//  - A `PutRetentionPolicy` custom resource that sets the Environment retention
-//    on the AgentCore-created runtime log group
-//    (`/aws/bedrock-agentcore/runtimes/<runtimeId>-DEFAULT`), which the service
-//    creates without one (5.12).
+//  - An explicit `AWS::Logs::LogGroup`
+//    `/aws/bedrock-agentcore/runtimes/<runtimeId>-DEFAULT` per runtime with the
+//    Environment retention (5.12). AgentCore creates that group lazily on first
+//    log write, so a retention custom resource right after creation would fail.
 //
 // The Agents_Stack takes no Api_Stack reference: the API base URL travels
 // through the SSM parameter the Api_Stack writes, and each role reads only its
@@ -47,15 +47,11 @@
 // `toPolicyStatements`. The ECR repositories are owned by the Images_Stack
 // (IS-6) and arrive as the typed `repositories` prop.
 
-import { ArnFormat, Duration, Stack } from 'aws-cdk-lib';
+import { ArnFormat, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import { CfnRuntime } from 'aws-cdk-lib/aws-bedrockagentcore';
 import type { IRepository } from 'aws-cdk-lib/aws-ecr';
 import * as iam from 'aws-cdk-lib/aws-iam';
-import {
-  AwsCustomResource,
-  AwsCustomResourcePolicy,
-  PhysicalResourceId,
-} from 'aws-cdk-lib/custom-resources';
+import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import type { Construct } from 'constructs';
 
 import type { EnvName, InfraConfig } from '../config.js';
@@ -230,13 +226,13 @@ export class AgentsStack extends SimtjStack {
     }
     runtime.node.addDependency(defaultPolicy);
 
-    // 4. Runtime log-group retention -----------------------------------------
+    // 4. Runtime log group ---------------------------------------------------
     //
-    // AgentCore names the runtime log group
-    // `/aws/bedrock-agentcore/runtimes/<runtimeId>-DEFAULT` and creates it
-    // without a retention policy. A `PutRetentionPolicy` custom resource sets
-    // the Environment retention (30 d dev / 90 d demo) after the runtime exists.
-    this.setRuntimeLogRetention(agent, runtime, config);
+    // AgentCore only creates `/aws/bedrock-agentcore/runtimes/<runtimeId>-DEFAULT`
+    // on the runtime's first log write, so the group is declared explicitly with
+    // the Environment retention (30 d dev / 90 d demo); AgentCore then writes
+    // into it.
+    this.createRuntimeLogGroup(agent, runtime, config);
 
     // The role's own-log-group write is a SEPARATE `iam.Policy` scoped to that
     // log group by name (13.4). Keeping it off the role's inline policy and
@@ -335,48 +331,24 @@ export class AgentsStack extends SimtjStack {
   }
 
   /**
-   * Set the Environment retention on the AgentCore-created runtime log group
-   * with a `PutRetentionPolicy` custom resource (5.12). The custom resource's
-   * own provider policy is scoped to exactly this log group ARN — no wildcard —
-   * so it needs no `iam-exceptions` entry; it does carry the CDK framework
-   * `AWSLambdaBasicExecutionRole`, suppressed once under the `Agents` key in
-   * `nag-suppressions.ts`.
+   * Create the runtime log group explicitly (5.12). AgentCore creates
+   * `/aws/bedrock-agentcore/runtimes/<runtimeId>-DEFAULT` lazily on the
+   * runtime's first log write, so nothing exists right after runtime creation
+   * for a retention custom resource to act on. Declaring the group here, named
+   * from the runtime id token (which orders it after the runtime), lets
+   * AgentCore write into the existing group with the Environment retention
+   * (30 d dev / 90 d demo). Removal follows the stateful policy.
    */
-  private setRuntimeLogRetention(agent: Agent, runtime: CfnRuntime, config: InfraConfig): void {
-    const logGroupArn = this.runtimeLogGroupArn(runtime);
-    const logGroupName = `/aws/bedrock-agentcore/runtimes/${runtime.attrAgentRuntimeId}-DEFAULT`;
-    const retentionDays = config.observability.retentionDays;
-
-    const resource = new AwsCustomResource(this, `${titleCase(agent)}RuntimeLogRetention`, {
-      resourceType: 'Custom::SimtjRuntimeLogRetention',
-      onCreate: {
-        service: 'CloudWatchLogs',
-        action: 'putRetentionPolicy',
-        parameters: { logGroupName, retentionInDays: retentionDays },
-        physicalResourceId: PhysicalResourceId.of(`simtj-${config.env}-${agent}-runtime-retention`),
-      },
-      onUpdate: {
-        service: 'CloudWatchLogs',
-        action: 'putRetentionPolicy',
-        parameters: { logGroupName, retentionInDays: retentionDays },
-        physicalResourceId: PhysicalResourceId.of(`simtj-${config.env}-${agent}-runtime-retention`),
-      },
-      policy: AwsCustomResourcePolicy.fromStatements([
-        // Scoped to exactly this runtime's log group — no `*` resource, so no
-        // `iam-exceptions` entry is needed.
-        new iam.PolicyStatement({
-          actions: ['logs:PutRetentionPolicy'],
-          // The `:*` log-stream suffix is the resource form `PutRetentionPolicy`
-          // matches for a single group; it is scoped to exactly this group.
-          resources: [`${logGroupArn}:*`],
-        }),
-      ]),
-      timeout: Duration.minutes(2),
+  private createRuntimeLogGroup(agent: Agent, runtime: CfnRuntime, config: InfraConfig): LogGroup {
+    return new LogGroup(this, `${titleCase(agent)}RuntimeLogGroup`, {
+      logGroupName: `/aws/bedrock-agentcore/runtimes/${runtime.attrAgentRuntimeId}-DEFAULT`,
+      retention:
+        config.observability.retentionDays === 90
+          ? RetentionDays.THREE_MONTHS
+          : RetentionDays.ONE_MONTH,
+      removalPolicy:
+        config.removal.stateful === 'RETAIN' ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
     });
-
-    // The retention must be applied only after AgentCore has created the group,
-    // i.e. after the runtime exists.
-    resource.node.addDependency(runtime);
   }
 }
 

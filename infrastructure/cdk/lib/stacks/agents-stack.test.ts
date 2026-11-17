@@ -403,7 +403,7 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
     },
   );
 
-  // ---- Own-log-group write and retention custom resource -------------------
+  // ---- Own-log-group write and explicit runtime log group -------------------
 
   it.each(ENVS)(
     'scopes each role own-log-group write to /aws/bedrock-agentcore/runtimes/<id>-DEFAULT:* (13.4) in %s',
@@ -425,54 +425,59 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
   );
 
   it.each(ENVS)(
-    'creates two PutRetentionPolicy custom resources scoped to the runtime log groups in %s',
+    'creates one explicit LogGroup per runtime named from the runtime id, no retention custom resource in %s',
     (env) => {
       const template = templateFor(env);
-      const resources = template.findResources('Custom::SimtjRuntimeLogRetention');
-      expect(Object.keys(resources)).toHaveLength(2);
-      for (const resource of Object.values(resources)) {
-        const create = joinText(
-          (resource as { Properties: { Create: unknown } }).Properties.Create,
-        );
-        expect(create).toContain('"action":"putRetentionPolicy"');
-        expect(create).toContain('/aws/bedrock-agentcore/runtimes/');
-        expect(create).toContain('-DEFAULT');
-      }
-      // The provider policy grants only logs:PutRetentionPolicy, scoped to the
-      // runtime log group (no wildcard resource) — one per agent.
-      const policies = template.findResources('AWS::IAM::Policy');
-      const retentionPolicies = Object.values(policies).filter((policy) =>
-        (policy as PolicyResource).Properties.PolicyDocument.Statement.some((s) =>
-          actionsOf(s).includes('logs:PutRetentionPolicy'),
-        ),
+      const groups = Object.values(template.findResources('AWS::Logs::LogGroup'));
+      expect(groups).toHaveLength(2);
+      const names = groups.map((g) =>
+        JSON.stringify((g as { Properties: { LogGroupName: unknown } }).Properties.LogGroupName),
       );
-      expect(retentionPolicies).toHaveLength(2);
-      for (const policy of retentionPolicies) {
-        for (const statement of (policy as PolicyResource).Properties.PolicyDocument.Statement) {
-          // Only the one scoped action — never a wildcard resource.
-          expect(actionsOf(statement)).toEqual(['logs:PutRetentionPolicy']);
-          const resource = resourceTexts(statement).join(' ');
-          expect(resource).toContain('/aws/bedrock-agentcore/runtimes/');
-          expect(resource).toContain('-DEFAULT:*');
-          expect(resource).not.toBe('*');
-        }
+      for (const agent of ['Planning', 'Evaluation']) {
+        const expected = JSON.stringify({
+          'Fn::Join': [
+            '',
+            [
+              '/aws/bedrock-agentcore/runtimes/',
+              {
+                'Fn::GetAtt': [
+                  Object.keys(template.findResources('AWS::BedrockAgentCore::Runtime')).find((k) =>
+                    k.startsWith(`${agent}Runtime`),
+                  ),
+                  'AgentRuntimeId',
+                ],
+              },
+              '-DEFAULT',
+            ],
+          ],
+        });
+        expect(names).toContain(expected);
       }
+      expect(Object.keys(template.findResources('Custom::LogRetention'))).toHaveLength(0);
+      expect(Object.keys(template.findResources('Custom::SimtjRuntimeLogRetention'))).toHaveLength(
+        0,
+      );
+      expect(Object.keys(template.findResources('AWS::Lambda::Function'))).toHaveLength(0);
     },
   );
 
-  it('sets the runtime-log retention to 30 days in dev', () => {
-    const resources = templateFor('dev').findResources('Custom::SimtjRuntimeLogRetention');
-    for (const resource of Object.values(resources)) {
-      const create = joinText((resource as { Properties: { Create: unknown } }).Properties.Create);
-      expect(create).toContain('"retentionInDays":30');
+  it('sets runtime log group retention to 30 days and DESTROY removal in dev', () => {
+    const groups = templateFor('dev').findResources('AWS::Logs::LogGroup');
+    for (const group of Object.values(groups)) {
+      expect(
+        (group as { Properties: { RetentionInDays: number } }).Properties.RetentionInDays,
+      ).toBe(30);
+      expect((group as { DeletionPolicy?: string }).DeletionPolicy).toBe('Delete');
     }
   });
 
-  it('sets the runtime-log retention to 90 days in demo', () => {
-    const resources = templateFor('demo').findResources('Custom::SimtjRuntimeLogRetention');
-    for (const resource of Object.values(resources)) {
-      const create = joinText((resource as { Properties: { Create: unknown } }).Properties.Create);
-      expect(create).toContain('"retentionInDays":90');
+  it('sets runtime log group retention to 90 days in demo', () => {
+    const groups = templateFor('demo').findResources('AWS::Logs::LogGroup');
+    expect(Object.keys(groups)).toHaveLength(2);
+    for (const group of Object.values(groups)) {
+      expect(
+        (group as { Properties: { RetentionInDays: number } }).Properties.RetentionInDays,
+      ).toBe(90);
     }
   });
 

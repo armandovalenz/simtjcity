@@ -218,8 +218,8 @@ describe('Feature: infrastructure-security — Realtime_Stack', () => {
           Variables: Match.objectLike({
             USER_POOL_ID: Match.anyValue(),
             ACCEPTED_CLIENT_IDS: Match.anyValue(),
-            PROJECTS_TABLE_NAME: Match.anyValue(),
-            SIMULATIONS_TABLE_NAME: Match.anyValue(),
+            PROJECTS_TABLE: Match.anyValue(),
+            SIMULATIONS_TABLE: Match.anyValue(),
             TOPIC_PREFIX: `simtj/${env}/`,
           }),
         },

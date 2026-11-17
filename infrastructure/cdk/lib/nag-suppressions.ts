@@ -309,6 +309,69 @@ export const AUTH_STACK_PATH_SUPPRESSIONS: readonly PathScopedSuppression[] = [
       'P1 custom-domain alias target (18.3, 21.25): the framework-owned Custom::UserPoolCloudFrontDomainName AwsCustomResource runs one cognito-idp:DescribeUserPoolDomain call to resolve the Cognito custom domain CloudFront endpoint for the Route 53 alias. AWS defines DescribeUserPoolDomain with no resource ARN, so CDK renders Resource::*; it is the sanctioned unscoped read, not a cross-resource wildcard, and the resource holds no other or data action.',
     appliesTo: ['Resource::*'],
   },
+  // SesVerificationWaiter (only synthesized on the SES DOMAIN_CREATE path with a
+  // known `sesHostedZoneId`, IS-3). Every role is authored in
+  // `ses-verification-waiter.ts` with an inline log-write statement instead of
+  // `AWSLambdaBasicExecutionRole`, so there is no IAM4 finding. The remaining
+  // findings are listed by exact path; each `appliesTo` regex matches only the
+  // one wildcard shape named in its reason.
+  {
+    path: 'SesVerificationWaiter/OnEventRole/DefaultPolicy/Resource',
+    id: 'AwsSolutions-IAM5',
+    reason:
+      'SesVerificationWaiter OnEvent handler role: logs:CreateLogStream / logs:PutLogEvents on its own explicit log group, expressed as <log group ARN>:* (the log-stream wildcard under one group). No other action on the role.',
+    appliesTo: [
+      { regex: '/^Resource::<SesVerificationWaiterOnEventLogGroup[0-9A-F]{8}\\.Arn>:\\*$/' },
+    ],
+  },
+  {
+    path: 'SesVerificationWaiter/IsCompleteRole/DefaultPolicy/Resource',
+    id: 'AwsSolutions-IAM5',
+    reason:
+      'SesVerificationWaiter IsComplete handler role: logs:CreateLogStream / logs:PutLogEvents on its own explicit log group, expressed as <log group ARN>:* (the log-stream wildcard under one group). Its only other statement is ses:GetEmailIdentity on the identity ARN, which is not a wildcard.',
+    appliesTo: [
+      { regex: '/^Resource::<SesVerificationWaiterIsCompleteLogGroup[0-9A-F]{8}\\.Arn>:\\*$/' },
+    ],
+  },
+  {
+    path: 'SesVerificationWaiter/FrameworkOnEventRole/DefaultPolicy/Resource',
+    id: 'AwsSolutions-IAM5',
+    reason:
+      'Provider framework onEvent role (aws-cdk-lib custom-resources Provider): (1) logs write on the waiter framework log group as <log group ARN>:*, the log-stream wildcard under one group; (2) lambda:InvokeFunction on the waiter OnEvent and IsComplete functions, which the framework renders as <function ARN>:* to cover function versions and aliases. Both resources are fixed by the construct; no other wildcard.',
+    appliesTo: [
+      { regex: '/^Resource::<SesVerificationWaiterFrameworkLogGroup[0-9A-F]{8}\\.Arn>:\\*$/' },
+      { regex: '/^Resource::<SesVerificationWaiter(OnEvent|IsComplete)[0-9A-F]{8}\\.Arn>:\\*$/' },
+    ],
+  },
+  {
+    path: 'SesVerificationWaiter/FrameworkCompleteAndTimeoutRole/DefaultPolicy/Resource',
+    id: 'AwsSolutions-IAM5',
+    reason:
+      'Provider framework isComplete/onTimeout role (aws-cdk-lib custom-resources Provider): (1) logs write on the waiter framework log group as <log group ARN>:*, the log-stream wildcard under one group; (2) lambda:InvokeFunction on the waiter OnEvent and IsComplete functions, which the framework renders as <function ARN>:* to cover function versions and aliases. Both resources are fixed by the construct; no other wildcard.',
+    appliesTo: [
+      { regex: '/^Resource::<SesVerificationWaiterFrameworkLogGroup[0-9A-F]{8}\\.Arn>:\\*$/' },
+      { regex: '/^Resource::<SesVerificationWaiter(OnEvent|IsComplete)[0-9A-F]{8}\\.Arn>:\\*$/' },
+    ],
+  },
+  {
+    path: 'SesVerificationWaiter/Provider/waiter-state-machine/Role/DefaultPolicy/Resource',
+    id: 'AwsSolutions-IAM5',
+    reason:
+      'Provider framework waiter state machine role (aws-cdk-lib, not authored here): (1) lambda:InvokeFunction on the framework isComplete and onTimeout functions as <function ARN>:*, covering versions and aliases; (2) the CloudWatch Logs delivery actions Step Functions requires for state machine logging, which AWS defines without resource-level scoping, so CDK renders Resource::*.',
+    appliesTo: [
+      'Resource::*',
+      {
+        regex:
+          '/^Resource::<SesVerificationWaiterProviderframework(isComplete|onTimeout)[0-9A-F]{8}\\.Arn>:\\*$/',
+      },
+    ],
+  },
+  {
+    path: 'SesVerificationWaiter/Provider/waiter-state-machine/Resource',
+    id: 'AwsSolutions-SF2',
+    reason:
+      'The waiter state machine is created inside the aws-cdk-lib custom-resources Provider, which exposes no tracing option. It only loops isComplete with a wait and has no downstream call graph for X-Ray to trace. Execution logging (SF1) is enabled instead.',
+  },
 ] as const;
 
 /**

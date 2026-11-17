@@ -106,6 +106,7 @@ import {
   EmailIdentity,
   type DkimRecord,
 } from 'aws-cdk-lib/aws-ses';
+import { RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { ARecord, CnameRecord, RecordTarget } from 'aws-cdk-lib/aws-route53';
 import { UserPoolDomainTarget } from 'aws-cdk-lib/aws-route53-targets';
 import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
@@ -483,6 +484,11 @@ export class AuthStack extends SimtjStack {
       sesVerificationWaiter = new SesVerificationWaiter(this, 'SesVerificationWaiter', {
         identity: ses.mode.domain,
         identityArn: this.sesIdentityArn,
+        logRetention:
+          config.observability.retentionDays === 90
+            ? RetentionDays.THREE_MONTHS
+            : RetentionDays.ONE_MONTH,
+        logRemovalPolicy: retain ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
       });
     }
 

@@ -78,7 +78,43 @@ import { WebStack } from '../lib/stacks/web-stack.js';
 
 type Env = 'dev' | 'demo';
 
-const ENVS = ['dev', 'demo'] as const;
+/** The deploy workflow's hosted zone (the shared forkork.com zone). */
+const DEPLOY_ZONE_ID = 'Z0866965NX6RGEXNCQ00';
+/** A well-formed image digest: `sha256:` plus 64 hex characters. */
+const DEPLOY_DIGEST = `sha256:${'a1'.repeat(32)}`;
+/**
+ * The `-c` values `deploy.yml` passes that the committed `cdk.json` does not.
+ * Several constructs exist only when these are set (the SES verification waiter
+ * on the `DOMAIN_CREATE` path with `sesHostedZoneId`, the web DNS records with
+ * `webHostedZoneId`, the real image digests, the tile API key), so a gate that
+ * synthesizes without them never sees those resources.
+ */
+const DEPLOY_CONTEXT: Record<string, unknown> = {
+  sesHostedZoneId: DEPLOY_ZONE_ID,
+  webHostedZoneId: DEPLOY_ZONE_ID,
+  tileApiKey: 'x',
+  sumoImageDigest: DEPLOY_DIGEST,
+  planningImageDigest: DEPLOY_DIGEST,
+  evaluationImageDigest: DEPLOY_DIGEST,
+};
+/** One synth configuration of the nag matrix. */
+interface NagCase {
+  readonly name: string;
+  readonly env: Env;
+  readonly context: Record<string, unknown>;
+}
+/**
+ * The nag matrix: the committed contexts alone, and each Environment with the
+ * full deploy context. `dev-deploy` synthesizes the SES verification waiter
+ * (`sesExistingIdentity` is false in `cdk.json`).
+ */
+const CASES: readonly NagCase[] = [
+  { name: 'dev', env: 'dev', context: {} },
+  { name: 'demo', env: 'demo', context: {} },
+  { name: 'dev-deploy', env: 'dev', context: DEPLOY_CONTEXT },
+  { name: 'demo-deploy', env: 'demo', context: DEPLOY_CONTEXT },
+];
+const CASE_NAMES = CASES.map((c) => c.name);
 
 /** The committed `context.environments` block, reused as the synth context. */
 const COMMITTED = (cdkJson as { context: { environments: Record<string, unknown> } }).context
@@ -104,9 +140,10 @@ function reader(top: Record<string, unknown>): ContextReader {
  * stack. No AWS credentials are needed: the account stays unresolved and
  * `SimtjStack` yields a region-only environment.
  */
-function assembleApp(env: Env, outdir: string): { app: App; stacks: Stack[] } {
-  const config: InfraConfig = loadConfig(reader({ env, region: 'us-west-2' }), process.env);
-  const app = new App({ outdir, context: { environments: COMMITTED, env, region: 'us-west-2' } });
+function assembleApp({ env, context }: NagCase, outdir: string): { app: App; stacks: Stack[] } {
+  const top = { ...context, env, region: 'us-west-2' };
+  const config: InfraConfig = loadConfig(reader(top), process.env);
+  const app = new App({ outdir, context: { environments: COMMITTED, ...top } });
   const p = (name: string): string => `${config.envPrefix}${name}`;
 
   const network = new NetworkStack(app, p('Network'), { config });
@@ -237,19 +274,22 @@ function assembleApp(env: Env, outdir: string): { app: App; stacks: Stack[] } {
 // ---------------------------------------------------------------------------
 
 let tempRoot: string | undefined;
-let apps: Record<Env, { app: App; stacks: Stack[] }>;
+let apps: Record<string, { app: App; stacks: Stack[] }>;
+/** The assembled app for one matrix case. */
+function built(name: string): { app: App; stacks: Stack[] } {
+  const entry = apps[name];
+  if (entry === undefined) throw new Error(`no assembled app for case ${name}`);
+  return entry;
+}
 
 beforeAll(() => {
   tempRoot = mkdtempSync(join(tmpdir(), 'simtj-nag-'));
-  apps = {
-    dev: assembleApp('dev', join(tempRoot, 'dev')),
-    demo: assembleApp('demo', join(tempRoot, 'demo')),
-  };
+  apps = {};
+  for (const c of CASES) apps[c.name] = assembleApp(c, join(tempRoot, c.name));
   // Run synthesis once per Environment so the cdk-nag aspect visits every
   // construct and records its findings as stack annotations. `Annotations.from
   // Stack` reads those annotations below.
-  apps.dev.app.synth();
-  apps.demo.app.synth();
+  for (const c of CASES) built(c.name).app.synth();
 });
 
 afterAll(() => {
@@ -261,22 +301,25 @@ afterAll(() => {
 // ---------------------------------------------------------------------------
 
 describe('Feature: infrastructure-security — cdk-nag gate (3.11)', () => {
-  it.each(ENVS)('assembles every stack of the %s app including CiAccess', (env) => {
-    const names = apps[env].stacks.map((s) => s.stackName).sort();
+  it.each(CASE_NAMES)('assembles every stack of the %s app including CiAccess', (name) => {
+    const env = (CASES.find((c) => c.name === name) as NagCase).env;
+    const names = built(name)
+      .stacks.map((s) => s.stackName)
+      .sort();
     expect(names).toContain(`${envPrefix(env)}Network`);
     expect(names).toContain(`${envPrefix(env)}Api`);
     expect(names).toContain(`${envPrefix(env)}Web`);
     expect(names).toContain(`${envPrefix(env)}Observability`);
     expect(names).toContain(CI_ACCESS_STACK_NAME);
     // Twelve per-env stacks plus the account-scoped CI_Access_Stack.
-    expect(apps[env].stacks.length).toBeGreaterThanOrEqual(13);
+    expect(built(name).stacks.length).toBeGreaterThanOrEqual(13);
   });
 
-  it.each(ENVS)(
+  it.each(CASE_NAMES)(
     'reports zero unsuppressed AwsSolutions ERROR findings across every %s stack',
-    (env) => {
+    (name) => {
       const offenders: string[] = [];
-      for (const stack of apps[env].stacks) {
+      for (const stack of built(name).stacks) {
         const errors = Annotations.fromStack(stack).findError(
           '*',
           Match.stringLikeRegexp('AwsSolutions-.*'),
@@ -295,10 +338,10 @@ describe('Feature: infrastructure-security — cdk-nag gate (3.11)', () => {
     },
   );
 
-  it.each(ENVS)(
+  it.each(CASE_NAMES)(
     'reports zero AwsSolutions ERROR on the shared CiAccess stack in the %s app',
-    (env) => {
-      const ciAccess = apps[env].stacks.find((s) => s.stackName === CI_ACCESS_STACK_NAME);
+    (name) => {
+      const ciAccess = built(name).stacks.find((s) => s.stackName === CI_ACCESS_STACK_NAME);
       expect(ciAccess).toBeDefined();
       const errors = Annotations.fromStack(ciAccess as Stack).findError(
         '*',
@@ -309,6 +352,28 @@ describe('Feature: infrastructure-security — cdk-nag gate (3.11)', () => {
   );
 });
 
+describe('Feature: infrastructure-security — nag matrix covers deploy-only paths', () => {
+  it('synthesizes the SES verification waiter in dev-deploy and not in plain dev', () => {
+    const waiterIn = (name: string): boolean =>
+      built(name).stacks.some(
+        (s) =>
+          s.stackName === `${envPrefix('dev')}Auth` &&
+          s.node.tryFindChild('SesVerificationWaiter') !== undefined,
+      );
+    expect(waiterIn('dev-deploy')).toBe(true);
+    expect(waiterIn('dev')).toBe(false);
+  });
+  it('wires the real image digests and web hosted zone in the deploy cases', () => {
+    for (const name of ['dev-deploy', 'demo-deploy']) {
+      const c = CASES.find((x) => x.name === name) as NagCase;
+      const config = loadConfig(reader({ ...c.context, env: c.env, region: 'us-west-2' }), {});
+      expect(config.images.sumo).toBe(DEPLOY_DIGEST);
+      expect(config.images.planning).toBe(DEPLOY_DIGEST);
+      expect(config.images.evaluation).toBe(DEPLOY_DIGEST);
+      expect(config.web.hostedZoneId).toBe(DEPLOY_ZONE_ID);
+    }
+  });
+});
 // ---------------------------------------------------------------------------
 // Part 2 — registry hygiene: every suppression has an id + reason (3.11, 2nd).
 // ---------------------------------------------------------------------------

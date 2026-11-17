@@ -440,3 +440,58 @@ describe('ComponentFunction', () => {
     ).toThrow(/secret value/);
   });
 });
+
+describe('ComponentFunction requireBuiltCode', () => {
+  const props = (config: InfraConfig, componentId: 'project' | 'membership', codeDir: string) => ({
+    config,
+    arnContext: arnContext(config),
+    componentId,
+    codeDir,
+    handler: 'index.handler',
+    runtime: 'nodejs24.x' as const,
+    timeoutSeconds: 29,
+    environment: {},
+  });
+
+  it('defaults to false and keeps the inline placeholder for a missing codeDir', () => {
+    const config = configFor('dev');
+    expect(config.requireBuiltCode).toBe(false);
+    const stack = host(config);
+    new ComponentFunction(stack, 'Project', props(config, 'project', '/nonexistent/dist/project'));
+    expect(() => Template.fromStack(stack)).not.toThrow();
+  });
+
+  it('rejects a non-boolean requireBuiltCode', () => {
+    expect(() => configFor('dev', { requireBuiltCode: 'yes' })).toThrow(
+      /INVALID.*requireBuiltCode/,
+    );
+  });
+
+  it('fails synth naming every component whose build output is missing', () => {
+    const config = configFor('dev', { requireBuiltCode: 'true' });
+    expect(config.requireBuiltCode).toBe(true);
+    const stack = host(config);
+    new ComponentFunction(stack, 'Project', props(config, 'project', '/nonexistent/dist/project'));
+    new ComponentFunction(
+      stack,
+      'Member',
+      props(config, 'membership', '/nonexistent/dist/membership'),
+    );
+    let message = '';
+    try {
+      Template.fromStack(stack);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toContain('component "project"');
+    expect(message).toContain('/nonexistent/dist/project');
+    expect(message).toContain('component "membership"');
+  });
+
+  it('accepts an existing directory when requireBuiltCode is true', () => {
+    const config = configFor('dev', { requireBuiltCode: true });
+    const stack = host(config);
+    new ComponentFunction(stack, 'Project', props(config, 'project', __dirname));
+    expect(() => Template.fromStack(stack)).not.toThrow();
+  });
+});

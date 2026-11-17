@@ -120,6 +120,14 @@ jobs:
       # IR-014: the comparison Lambda is tsc-built with bare imports; bundle it for the zip.
       - name: Bundle comparison Lambda
         run: node scripts/bundle-comparison.mjs
+      # The realtime service builds with tsc (bare imports); bundle the authorizer.
+      - name: Bundle iot-authorizer Lambda
+        run: node scripts/bundle-iot-authorizer.mjs
+      # The four AI Lambdas are Linux arm64 python3.12 zips (dist/<component>.zip).
+      - name: Build planning agent Lambda zips
+        run: uv run python services/agents/planning/build.py
+      - name: Build evaluation agent Lambda zips
+        run: uv run python services/agents/evaluation/build.py
 
       - name: Require AWS_ACCOUNT_ID variable
         env:
@@ -167,6 +175,7 @@ jobs:
             -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST || 'UNSET' }}" \
             -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST || 'UNSET' }}" \
             -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID || 'UNSET' }}" \
+            -c requireBuiltCode=true \
             -c webDistPath="$GITHUB_WORKSPACE/apps/web/dist" \
             2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
           echo '```' >>"$GITHUB_STEP_SUMMARY"
@@ -231,6 +240,14 @@ jobs:
       # IR-014: the comparison Lambda is tsc-built with bare imports; bundle it for the zip.
       - name: Bundle comparison Lambda
         run: node scripts/bundle-comparison.mjs
+      # The realtime service builds with tsc (bare imports); bundle the authorizer.
+      - name: Bundle iot-authorizer Lambda
+        run: node scripts/bundle-iot-authorizer.mjs
+      # The four AI Lambdas are Linux arm64 python3.12 zips (dist/<component>.zip).
+      - name: Build planning agent Lambda zips
+        run: uv run python services/agents/planning/build.py
+      - name: Build evaluation agent Lambda zips
+        run: uv run python services/agents/evaluation/build.py
 
       - name: Require AWS_ACCOUNT_ID variable
         env:
@@ -268,6 +285,7 @@ jobs:
             -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST || 'UNSET' }}" \
             -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST || 'UNSET' }}" \
             -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID || 'UNSET' }}" \
+            -c requireBuiltCode=true \
             -c webDistPath="$GITHUB_WORKSPACE/apps/web/dist"
 
       - name: CDK deploy
@@ -282,4 +300,5 @@ jobs:
             -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST || 'UNSET' }}" \
             -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST || 'UNSET' }}" \
             -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID || 'UNSET' }}" \
+            -c requireBuiltCode=true \
             -c webDistPath="$GITHUB_WORKSPACE/apps/web/dist"

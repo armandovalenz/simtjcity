@@ -739,4 +739,24 @@ describe('Feature: infrastructure-security — deploy pipeline (deploy.yml)', ()
     // Each job builds the workspace (vite production build -> apps/web/dist) first.
     expect(deploy.text.match(/run: pnpm build/g) ?? []).toHaveLength(2);
   });
+
+  it('sets requireBuiltCode=true on every cdk diff and deploy, and builds every Lambda in both jobs', () => {
+    expect(deploy.text.match(/-c requireBuiltCode=true/g) ?? []).toHaveLength(3);
+    const jobs = asRecord(deploy.doc['jobs'], 'jobs');
+    for (const jobName of ['plan', 'deploy']) {
+      const job = asRecord(jobs[jobName], `jobs.${jobName}`);
+      const runs = asArray(job['steps'], `jobs.${jobName}.steps`).map(stepRun);
+      const at = (needle: string): number => runs.findIndex((r) => r.includes(needle));
+      const firstCdk = runs.findIndex((r) => /infrastructure (diff|exec cdk deploy)/.test(r));
+      for (const needle of [
+        'node scripts/bundle-comparison.mjs',
+        'node scripts/bundle-iot-authorizer.mjs',
+        'uv run python services/agents/planning/build.py',
+        'uv run python services/agents/evaluation/build.py',
+      ]) {
+        expect(at(needle), `${jobName}: ${needle}`).toBeGreaterThan(at('pnpm build'));
+        expect(at(needle), `${jobName}: ${needle} before cdk`).toBeLessThan(firstCdk);
+      }
+    }
+  });
 });

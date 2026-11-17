@@ -56,7 +56,7 @@ import { RealtimeStack } from './realtime-stack.js';
 import { SimulationStack } from './simulation-stack.js';
 import { StorageStack } from './storage-stack.js';
 import { WebCertStack } from './web-cert-stack.js';
-import { WebStack } from './web-stack.js';
+import { ASSET_CONTENT_TYPES, WebStack } from './web-stack.js';
 
 const S3_BUCKET = 'AWS::S3::Bucket';
 const S3_BUCKET_POLICY = 'AWS::S3::BucketPolicy';
@@ -527,9 +527,58 @@ describe('Feature: infrastructure-security — Web_Stack response headers (R21.1
 });
 
 describe('Feature: infrastructure-security — Web_Stack bucket deployments (R21.15, R21.17)', () => {
-  it.each(ENVS)('creates two bucket deployments (assets + shell) in %s', (env) => {
-    templateFor(env).resourceCountIs(CUSTOM_BUCKET_DEPLOYMENT, 2);
-  });
+  it.each(ENVS)(
+    'creates the assets deployments (catch-all + one per typed extension) and the shell in %s',
+    (env) => {
+      templateFor(env).resourceCountIs(
+        CUSTOM_BUCKET_DEPLOYMENT,
+        1 + Object.keys(ASSET_CONTENT_TYPES).length + 1,
+      );
+    },
+  );
+  it.each(ENVS)(
+    'serves each typed asset extension with its correct Content-Type, fonts included, in %s',
+    (env) => {
+      const deployments = Object.values(templateFor(env).findResources(CUSTOM_BUCKET_DEPLOYMENT));
+      const assets = deployments.filter(
+        (d) =>
+          (d.Properties as { DestinationBucketKeyPrefix?: string }).DestinationBucketKeyPrefix ===
+          'assets',
+      );
+      type Props = {
+        SystemMetadata?: Record<string, string>;
+        Exclude?: string[];
+        Include?: string[];
+      };
+      const byInclude = new Map<string, Props>();
+      for (const d of assets) {
+        const props = d.Properties as Props;
+        for (const include of props.Include ?? []) byInclude.set(include, props);
+      }
+      expect(ASSET_CONTENT_TYPES['woff2']).toBe('font/woff2');
+      expect(ASSET_CONTENT_TYPES['woff']).toBe('font/woff');
+      for (const [ext, contentType] of Object.entries(ASSET_CONTENT_TYPES)) {
+        const props = byInclude.get(`*.${ext}`);
+        expect(props, `a deployment includes *.${ext}`).toBeDefined();
+        expect(props?.Exclude).toEqual(['*']);
+        expect(props?.SystemMetadata?.['content-type']).toBe(contentType);
+      }
+      // The catch-all excludes exactly the typed extensions and pins no content type.
+      const catchAll = assets.filter((d) => (d.Properties as Props).Include === undefined);
+      expect(catchAll).toHaveLength(1);
+      const catchAllProps = catchAll[0]?.Properties as Props;
+      expect([...(catchAllProps.Exclude ?? [])].sort()).toEqual(
+        Object.keys(ASSET_CONTENT_TYPES)
+          .map((ext) => `*.${ext}`)
+          .sort(),
+      );
+      expect(catchAllProps.SystemMetadata?.['content-type']).toBeUndefined();
+      // No typed deployment ever falls back to octet-stream.
+      for (const d of assets) {
+        expect(JSON.stringify(d.Properties)).not.toContain('octet-stream');
+      }
+    },
+  );
 
   it.each(ENVS)(
     'gives the assets deployment immutable, one-year, public cache headers (21.17) in %s',
@@ -539,13 +588,15 @@ describe('Feature: infrastructure-security — Web_Stack bucket deployments (R21
         const props = d.Properties as { DestinationBucketKeyPrefix?: string };
         return props.DestinationBucketKeyPrefix === 'assets';
       });
-      expect(assets).toHaveLength(1);
-      const cacheControl = deploymentSystemMetadata(
-        assets[0] as { Properties: { SystemMetadata?: Record<string, string> } },
-      )['cache-control'];
-      expect(cacheControl).toContain('public');
-      expect(cacheControl).toContain('max-age=31536000');
-      expect(cacheControl).toContain('immutable');
+      expect(assets).toHaveLength(1 + Object.keys(ASSET_CONTENT_TYPES).length);
+      for (const asset of assets) {
+        const cacheControl = deploymentSystemMetadata(
+          asset as { Properties: { SystemMetadata?: Record<string, string> } },
+        )['cache-control'];
+        expect(cacheControl).toContain('public');
+        expect(cacheControl).toContain('max-age=31536000');
+        expect(cacheControl).toContain('immutable');
+      }
     },
   );
 

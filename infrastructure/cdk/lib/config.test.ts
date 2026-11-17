@@ -56,6 +56,28 @@ function validBlock(env: EnvName): Record<string, unknown> {
   };
 }
 
+describe('loadConfig — UNSET placeholders from the deploy workflow', () => {
+  it('accepts UNSET for digests, tileApiKey and both hosted zone ids', () => {
+    const cfg = loadConfig(
+      reader(
+        {
+          env: 'dev',
+          region: 'us-west-2',
+          sumoImageDigest: 'UNSET',
+          planningImageDigest: 'UNSET',
+          evaluationImageDigest: 'UNSET',
+          tileApiKey: 'UNSET',
+          webHostedZoneId: 'UNSET',
+          sesHostedZoneId: 'UNSET',
+        },
+        COMMITTED,
+      ),
+      {},
+    );
+    expect(cfg.web.hostedZoneId).toBe('UNSET');
+    expect(cfg.tiles.apiKey).toBe('UNSET');
+  });
+});
 describe('loadConfig — happy path', () => {
   it('loads the committed cdk.json for dev with region via -c and UNSET zones/tileApiKey', () => {
     const cfg = loadConfig(reader({ env: 'dev', region: 'us-west-2' }, COMMITTED), {});

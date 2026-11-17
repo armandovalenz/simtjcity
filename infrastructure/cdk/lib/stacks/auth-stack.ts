@@ -461,9 +461,12 @@ export class AuthStack extends SimtjStack {
         zoneName: ses.mode.domain,
       });
       const planned = planDnsRecords(config, dkimRecords);
+      // The record name is a deploy-time token, so the construct id is positional.
+      let dkimIndex = 0;
       for (const record of planned) {
         if (record.type !== 'CNAME' || record.purpose !== 'DKIM') continue;
-        new CnameRecord(this, `DkimRecord-${record.name}`, {
+        dkimIndex += 1;
+        new CnameRecord(this, `DkimRecord${String(dkimIndex)}`, {
           zone,
           recordName: record.name,
           domainName: record.value,

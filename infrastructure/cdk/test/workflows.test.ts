@@ -699,4 +699,37 @@ describe('Feature: infrastructure-security — deploy pipeline (deploy.yml)', ()
     expect(deploy.text).not.toMatch(/secrets\.AWS_SECRET_ACCESS_KEY/);
     expect(deploy.text).not.toMatch(/secrets\.AWS_SESSION_TOKEN/);
   });
+  it('passes optional -c values with an UNSET fallback, identically in plan and deploy', () => {
+    // An unset repository variable renders as an empty string; lib/config.ts
+    // rejects `-c sumoImageDigest=` but accepts the `UNSET` sentinel.
+    expect(deploy.text).not.toMatch(/-c \w+="\$\{\{\s*vars\.\w*_DIGEST\s*\}\}"/);
+    const bareOptional =
+      /-c (?:sumoImageDigest|planningImageDigest|evaluationImageDigest|webHostedZoneId|tileApiKey|sesHostedZoneId)="\$\{\{(?![^}]*\|\|\s*'UNSET')/;
+    expect(deploy.text).not.toMatch(bareOptional);
+    const contextArgs = (jobName: string): string[][] => {
+      const jobs = asRecord(deploy.doc['jobs'], 'jobs');
+      const job = asRecord(jobs[jobName], `jobs.${jobName}`);
+      return asArray(job['steps'], `jobs.${jobName}.steps`)
+        .map(stepRun)
+        .filter((r) => /infrastructure (diff|exec cdk deploy)/.test(r))
+        .map((r) =>
+          [...r.matchAll(/-c (\w+)="([^"]*)"/g)].map((m) => `${m[1] ?? ''}=${m[2] ?? ''}`),
+        );
+    };
+    const planSets = contextArgs('plan');
+    const deploySets = contextArgs('deploy');
+    expect(planSets).toHaveLength(1);
+    expect(deploySets).toHaveLength(2);
+    expect(planSets[0]?.length).toBeGreaterThanOrEqual(8);
+    for (const set of deploySets) expect(set).toEqual(planSets[0]);
+  });
+  it('does not let the plan diff pipe to tee mask a failing cdk diff', () => {
+    const jobs = asRecord(deploy.doc['jobs'], 'jobs');
+    const plan = asRecord(jobs['plan'], 'jobs.plan');
+    const run = asArray(plan['steps'], 'jobs.plan.steps')
+      .map(stepRun)
+      .find((r) => r.includes('| tee'));
+    expect(run).toBeDefined();
+    expect(run).toMatch(/set -o pipefail/);
+  });
 });

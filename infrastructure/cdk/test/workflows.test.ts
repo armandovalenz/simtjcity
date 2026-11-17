@@ -732,4 +732,11 @@ describe('Feature: infrastructure-security — deploy pipeline (deploy.yml)', ()
     expect(run).toBeDefined();
     expect(run).toMatch(/set -o pipefail/);
   });
+  it('passes the built SPA directory (absolute) to every cdk diff and deploy', () => {
+    const calls = deploy.text.match(/-c webDistPath="\$GITHUB_WORKSPACE\/apps\/web\/dist"/g) ?? [];
+    // plan diff, deploy diff, deploy.
+    expect(calls).toHaveLength(3);
+    // Each job builds the workspace (vite production build -> apps/web/dist) first.
+    expect(deploy.text.match(/run: pnpm build/g) ?? []).toHaveLength(2);
+  });
 });

@@ -35,9 +35,12 @@
 //     (21.8);
 //   - the Runtime_Config `config.json` key is deployed (21.16, 21.22).
 
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 
 import cdkJson from '../../cdk.json' with { type: 'json' };
 import { buildCsp } from '../csp.js';
@@ -611,4 +614,89 @@ describe('Feature: infrastructure-security — Web_Stack Route 53 aliases (R21.8
       expect(new Set(types)).toEqual(new Set(['A', 'AAAA']));
     },
   );
+});
+
+// ---------------------------------------------------------------------------
+// webDistPath: real SPA sources vs the inline placeholder.
+// ---------------------------------------------------------------------------
+
+/** Every file under `dir`, as `/`-joined paths relative to it. */
+function listFiles(dir: string, rel = ''): string[] {
+  return readdirSync(join(dir, rel), { withFileTypes: true }).flatMap((entry) => {
+    const next = rel === '' ? entry.name : `${rel}/${entry.name}`;
+    return entry.isDirectory() ? listFiles(dir, next) : [next];
+  });
+}
+
+/** File lists of every staged asset directory in the synthesized assembly. */
+function stagedAssets(system: WebSystem): string[][] {
+  const assembly = (system.web.node.root as App).synth();
+  return readdirSync(assembly.directory, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && e.name.startsWith('asset.'))
+    .map((e) => listFiles(join(assembly.directory, e.name)).sort());
+}
+
+describe('Feature: infrastructure-security — Web_Stack webDistPath sources', () => {
+  const dist = mkdtempSync(join(tmpdir(), 'simtj-web-dist-'));
+  mkdirSync(join(dist, 'assets'));
+  mkdirSync(join(dist, '.vite'));
+  writeFileSync(join(dist, 'index.html'), '<!doctype html><title>real</title>');
+  writeFileSync(join(dist, 'config.json'), '{"stale":true}');
+  writeFileSync(join(dist, 'favicon.svg'), '<svg/>');
+  writeFileSync(join(dist, 'assets', 'x.js'), 'export {};');
+  writeFileSync(join(dist, '.vite', 'manifest.json'), '{}');
+  afterAll(() => {
+    rmSync(dist, { recursive: true, force: true });
+  });
+
+  it.each(ENVS)('deploys the real build with asset and shell cache headers in %s', (env) => {
+    const system = webSystem(env, { webDistPath: dist });
+    const files = stagedAssets(system);
+    // Assets: only the hashed bundle.
+    expect(files).toContainEqual(['x.js']);
+    // Shell: real index.html and root files; no assets/, .vite/ or dist config.json.
+    expect(files).toContainEqual(['favicon.svg', 'index.html']);
+    // Generated Runtime_Config, never the stale file from dist.
+    expect(files).toContainEqual(['config.json']);
+    const shellDir = (system.web.node.root as App).synth().directory;
+    const configs = readdirSync(shellDir)
+      .filter((n) => n.startsWith('asset.'))
+      .map((n) => join(shellDir, n, 'config.json'))
+      .filter((f) => {
+        try {
+          return readFileSync(f, 'utf8').length > 0;
+        } catch {
+          return false;
+        }
+      });
+    expect(configs).toHaveLength(1);
+    expect(readFileSync(configs[0] as string, 'utf8')).not.toContain('stale');
+
+    const deployments = Object.values(system.template.findResources(CUSTOM_BUCKET_DEPLOYMENT));
+    const cache = (d: unknown): string =>
+      deploymentSystemMetadata(d as { Properties: { SystemMetadata?: Record<string, string> } })[
+        'cache-control'
+      ] ?? '';
+    const assets = deployments.filter(
+      (d) =>
+        (d.Properties as { DestinationBucketKeyPrefix?: string }).DestinationBucketKeyPrefix ===
+        'assets',
+    );
+    const shell = deployments.filter((d) =>
+      Array.isArray((d.Properties as { DistributionPaths?: string[] }).DistributionPaths),
+    );
+    expect(cache(assets[0])).toContain('immutable');
+    expect(cache(shell[0])).toContain('no-cache');
+    // Neither deployment prunes the other's keys.
+    for (const d of deployments) {
+      expect((d.Properties as { Prune?: boolean }).Prune).toBe(false);
+    }
+  });
+
+  it.each(ENVS)('keeps the inline placeholders when webDistPath is unset in %s', (env) => {
+    const files = stagedAssets(webSystem(env));
+    expect(files).toContainEqual(['placeholder.txt']);
+    expect(files).toContainEqual(['index.html']);
+    expect(files).not.toContainEqual(['x.js']);
+  });
 });

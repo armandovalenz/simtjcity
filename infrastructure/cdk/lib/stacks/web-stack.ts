@@ -50,13 +50,14 @@
 //        EXACTLY `/index.html` and `/config.json` so a deploy flips the app
 //        atomically without invalidating the whole distribution.
 //
-// Because this stack has no built SPA output in the repo (the web app is owned by
-// `web-shell-auth`/feature agents, not `infrastructure/cdk`), both deployments
-// source a small, inline placeholder so a credential-free synth stays clean (the
-// same A-12 posture `ComponentFunction` uses for missing handler output). A real
-// deploy points the Assets source at the built `apps/web/dist` bundle out of
-// band; the shell's `config.json` is always generated here from the resolved
-// stack outputs, never copied from source.
+// The built SPA is owned by `web-shell-auth`, not `infrastructure/cdk`. When the
+// `webDistPath` context key is set (validated in `lib/config.ts`: an existing
+// directory holding `index.html`), Assets deploys `<dist>/assets` and Shell deploys
+// the rest of `<dist>` (real `index.html` and root files). When it is unset, both
+// source a small inline placeholder so a credential-free synth stays clean (the
+// same A-12 posture `ComponentFunction` uses for missing handler output). The
+// shell's `config.json` is always generated here from the resolved stack outputs,
+// never copied from `<dist>` (a `config.json` there is excluded).
 //
 // Stack checklist (tasks.md "Stack task checklist"): `SimtjStack` subclass,
 // physical stack name `SimTJ-<Env>-Web` via the `p()` helper in `bin/app.ts`,
@@ -151,6 +152,9 @@ const ASSETS_PATH_PATTERN = '/assets/*' as const;
 
 /** The two entry-point objects the shell deployment invalidates on every deploy (21.15). */
 const SHELL_INVALIDATION_PATHS = ['/index.html', '/config.json'] as const;
+
+/** Built-output paths the Shell deployment must not upload (see 7b). */
+const SHELL_DIST_EXCLUDES: string[] = ['assets', '.vite', 'config.json'];
 
 /** Props for the Web_Stack. */
 export interface WebStackProps extends SimtjStackProps {
@@ -399,22 +403,25 @@ export class WebStack extends SimtjStack {
 
     // 7. BucketDeployments ---------------------------------------------------
     //
-    // Two deployments write the SPA into the Web_Bucket. The built SPA bundle is
-    // owned by the web specs, not by `infrastructure/cdk`, so both sources are a
-    // small inline placeholder here so a credential-free synth stays clean (the
-    // A-12 posture); a real deploy repoints the Assets source at `apps/web/dist`
-    // out of band. The shell's `config.json` is ALWAYS generated here from the
-    // resolved stack outputs — never copied from a source file.
+    // Two deployments write the SPA into the Web_Bucket. With `webDistPath` set
+    // they ship the real build; otherwise an inline placeholder keeps credential-
+    // free synth clean. Neither prunes: `prune: false` on both guarantees one
+    // deployment never deletes the other's objects (Assets owns `assets/`, Shell
+    // owns the root keys including `config.json`). The two key spaces are disjoint
+    // by construction (Shell excludes `assets/`; Assets writes only under `assets/`).
+    const distPath = config.web.distPath;
 
     // 7a. Assets — the hashed, content-addressed `/assets/*` bundle. Immutable
     // cache headers (one year, `immutable`) because each asset's name carries its
-    // content hash, and `prune: false` so this deployment never deletes objects a
-    // prior deployment wrote (the shell deployment and the invalidation keep the
-    // entry points current without touching the long-lived hashed assets — 21.17).
+    // content hash (21.17).
     new BucketDeployment(this, 'Assets', {
       destinationBucket: this.webBucket,
       destinationKeyPrefix: 'assets',
-      sources: [Source.data('placeholder.txt', '')],
+      sources: [
+        distPath !== undefined
+          ? Source.asset(path.join(distPath, 'assets'))
+          : Source.data('placeholder.txt', ''),
+      ],
       prune: false,
       cacheControl: [
         CacheControl.setPublic(),
@@ -426,14 +433,15 @@ export class WebStack extends SimtjStack {
     // 7b. Shell — `index.html`, the root files and the Runtime_Config
     // `config.json` (from `buildRuntimeConfig`), with `no-cache` so the browser
     // always revalidates the entry points, plus a CloudFront invalidation of
-    // EXACTLY `/index.html` and `/config.json` (21.15, 21.16). The invalidation is
-    // scoped to the two entry points so a deploy flips the app atomically without
-    // invalidating the whole distribution (the hashed assets never change for a
-    // given content and need no invalidation).
+    // EXACTLY `/index.html` and `/config.json` (21.15, 21.16). Built output other
+    // than the hashed bundle is excluded: `assets/` (Assets owns it), `.vite/` (a
+    // build manifest that must not be public) and any `config.json` (generated).
     new BucketDeployment(this, 'Shell', {
       destinationBucket: this.webBucket,
       sources: [
-        Source.data('index.html', '<!doctype html><title>SimTJ City</title>'),
+        distPath !== undefined
+          ? Source.asset(distPath, { exclude: SHELL_DIST_EXCLUDES })
+          : Source.data('index.html', '<!doctype html><title>SimTJ City</title>'),
         Source.jsonData('config.json', this.buildRuntimeConfigJson(props)),
       ],
       prune: false,

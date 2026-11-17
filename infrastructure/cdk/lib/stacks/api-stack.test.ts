@@ -939,6 +939,46 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
     },
   );
 
+  // IR-035: every DynamoDB call the `project` handler makes must be allowed by
+  // one statement whose LeadingKeys pattern matches the partition key it uses.
+  it.each(ENVS)(
+    'lets the project role reach every key shape its handler uses, each under its own LeadingKeys (IR-035) in %s',
+    (env) => {
+      const statements = statementsForComponent(templateFor(env), env, 'project');
+      const allows = (action: string, index: string | null, key: string): boolean =>
+        statements.some((s) => {
+          if (!actionsOf(s).includes(action)) return false;
+          const res = resourceTexts(s);
+          const onTarget =
+            index === null
+              ? res.some((r) => !r.includes('/index/'))
+              : res.some((r) => r.endsWith(`/index/${index}`));
+          const keys = s.Condition?.['ForAllValues:StringLike']?.['dynamodb:LeadingKeys'] as
+            string[] | undefined;
+          return (
+            onTarget &&
+            keys !== undefined &&
+            keys.some((k) => new RegExp(`^${k.replace(/\*/g, '.*')}$`).test(key))
+          );
+        });
+      expect(allows('dynamodb:Query', 'GSI1', 'PROJECTS'), 'Admin list').toBe(true);
+      expect(allows('dynamodb:Query', 'MemberIndex', 'MEMBER#sub'), 'member list').toBe(true);
+      expect(allows('dynamodb:BatchGetItem', null, 'PROJECT#prj-1'), 'member list read').toBe(true);
+      expect(allows('dynamodb:PutItem', null, 'PROJECT#prj-1'), 'create').toBe(true);
+      for (const a of ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem']) {
+        expect(allows(a, null, 'IDEMP#sub'), `idempotency ${a}`).toBe(true);
+      }
+      // Still no unconditioned DynamoDB statement and no access to other partitions.
+      for (const s of statements.filter((x) =>
+        actionsOf(x).some((a) => a.startsWith('dynamodb:')),
+      )) {
+        expect(s.Condition?.['ForAllValues:StringLike']?.['dynamodb:LeadingKeys']).toBeDefined();
+      }
+      expect(allows('dynamodb:GetItem', null, 'SCENARIO#scn-1')).toBe(false);
+      expect(allows('dynamodb:UpdateItem', null, 'PROJECT#prj-1')).toBe(false);
+    },
+  );
+
   it.each(ENVS)(
     'grants ConditionCheckItem on the Projects_Table with LeadingKeys PROJECT#* to comparison and the four AI functions (3.15) in %s',
     (env) => {

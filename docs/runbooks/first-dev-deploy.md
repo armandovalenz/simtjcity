@@ -94,6 +94,14 @@ To apply a change to these subjects, an operator redeploys the shared stack (one
 pnpm --filter infrastructure exec cdk deploy SimTJ-Shared-CiAccess --exclusively -c env=dev -c region=us-west-2
 ```
 These values are per-account, so `demo` carries the same ones.
+
+The deploy roles may assume only the `deploy`, `lookup` and `file-publishing`
+CDK bootstrap roles (`cdk-hnb659fds-<function>-role-<account>-<region>`, in
+`us-west-2` and `us-east-1`). A deploy run that reports "not authorized to
+perform cloudformation:DescribeStacks" for `SimTJ-Shared-Deploy-<env>` means
+`SimTJ-Shared-CiAccess` is deployed without the `lookup` role grant (IR-031).
+The operator must redeploy `SimTJ-Shared-CiAccess` with the command above before
+re-running the deploy workflow.
 ## GitHub setup
 
 Done in the repository settings by a human. Secrets are typed by you; this

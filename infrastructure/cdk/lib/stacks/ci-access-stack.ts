@@ -164,7 +164,7 @@ export class CiAccessStack extends SimtjStack {
 
     // `sts:AssumeRole` on exactly the CDK bootstrap roles in BOTH the resolved
     // region and `us-east-1`. A `cdk deploy` assumes the deploy /
-    // file-publishing / image-publishing bootstrap roles (external reference
+    // lookup / file-publishing bootstrap roles (external reference
     // `cdk-bootstrap-roles`, 16.2); the Web_Cert_Stack is deployed in `us-east-1`
     // (design R-04), so its deploy needs the same bootstrap roles there. The ARNs
     // are composed from the account token and the two regions by

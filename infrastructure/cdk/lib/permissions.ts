@@ -391,6 +391,7 @@ const DDB = {
   query: 'dynamodb:Query',
   put: 'dynamodb:PutItem',
   update: 'dynamodb:UpdateItem',
+  batchGet: 'dynamodb:BatchGetItem',
   del: 'dynamodb:DeleteItem',
   conditionCheck: 'dynamodb:ConditionCheckItem',
   batchWrite: 'dynamodb:BatchWriteItem',
@@ -457,6 +458,45 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     requestingSpec: 'geospatial-persistence',
     requestId: 'IR-005',
     reason: 'Project read/create and membership lookup on the Projects_Table.',
+  },
+  // IR-035: the `project` handler also reads and writes three partitions that are
+  // not `PROJECT#*`, so the entry above denied every list and create (HTTP 500).
+  // Each grant below keeps its own LeadingKeys condition, scoped to one key shape.
+  {
+    component: 'project',
+    actions: [DDB.batchGet],
+    resources: [table('projects')],
+    conditions: PROJECT_CONDITION,
+    requestingSpec: 'geospatial-persistence',
+    requestId: 'IR-035',
+    reason: 'Read the listed Project items of a non-Admin caller with BatchGetItem (geo 4.4).',
+  },
+  {
+    component: 'project',
+    actions: [DDB.query],
+    resources: [table('projects', 'GSI1')],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['PROJECTS'] } },
+    requestingSpec: 'geospatial-persistence',
+    requestId: 'IR-035',
+    reason: 'Admin project list: Query GSI1 partition PROJECTS (geo 4.3).',
+  },
+  {
+    component: 'project',
+    actions: [DDB.query],
+    resources: [table('projects', 'MemberIndex')],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['MEMBER#*'] } },
+    requestingSpec: 'geospatial-persistence',
+    requestId: 'IR-035',
+    reason: 'Non-Admin project list: Query MemberIndex partition MEMBER#<sub> (geo 4.4).',
+  },
+  {
+    component: 'project',
+    actions: [DDB.get, DDB.put, DDB.update],
+    resources: [table('projects')],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['IDEMP#*'] } },
+    requestingSpec: 'geospatial-persistence',
+    requestId: 'IR-035',
+    reason: 'Idempotency record of POST /projects under IDEMP#<sub> (reserve, read, complete).',
   },
   {
     component: 'membership',

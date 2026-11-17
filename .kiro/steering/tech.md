@@ -14,6 +14,7 @@ decision is in the register in `docs/ARCHITECTURE_V2.md`.
 - React 18+ with TypeScript, strict mode.
 - MapLibre GL JS for 2D editing and 3D building extrusions.
 - Three.js for vehicle overlays on top of the MapLibre scene.
+- Tailwind CSS v4 via `@tailwindcss/vite` (pinned exactly, ADR-012) with a CSS-variable theme from `design/DESIGN.md` tokens, single source in `apps/web/src/shared`. No runtime CSS-in-JS, no inline `<style>` or `style={}`. Fonts self-hosted as WOFF2, no Google Fonts.
 - Licensed vector tiles from a provider. Never copy or cache tiles into S3 or git.
 
 **Geospatial**
@@ -70,6 +71,7 @@ decision is in the register in `docs/ARCHITECTURE_V2.md`.
 | E2E | Playwright | — |
 | TS lint/format | ESLint 9 flat config + Prettier | — |
 | Python lint/format | ruff | — |
+| Styling | Tailwind CSS 4.3.5 + `@tailwindcss/vite` 4.3.5 | ADR-012; build-time CSS keeps the CSP free of `'unsafe-inline'` for styles |
 | IaC | AWS CDK v2 | ADR-008 |
 
 Target region: **`us-west-2`** (Oregon). It carries AgentCore Runtime, Bedrock,

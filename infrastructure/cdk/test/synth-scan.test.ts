@@ -324,6 +324,23 @@ describe('Feature: infrastructure-security — whole-app synth scan', () => {
     expect(stacks.length).toBeGreaterThanOrEqual(13);
   });
 
+  // ---- Unique log group names (create-time "already exists" trap) -------------
+  it.each(ENVS)('gives every log group in %s a unique literal name', (env) => {
+    const seen = new Map<string, string>();
+    const duplicates: string[] = [];
+    for (const stack of stacksOf(assemblies[env])) {
+      for (const [logicalId, resource] of Object.entries(stack.resources)) {
+        if (resource.Type !== 'AWS::Logs::LogGroup') continue;
+        const name = resource.Properties?.['LogGroupName'];
+        if (typeof name !== 'string') continue;
+        const where = `${stack.stackName}/${logicalId}`;
+        const first = seen.get(name);
+        if (first !== undefined) duplicates.push(`${name}: ${first} and ${where}`);
+        else seen.set(name, where);
+      }
+    }
+    expect(duplicates).toEqual([]);
+  });
   // ---- 1. Standard tags on every taggable resource (5.4 / 19.3) --------------
 
   it.each(ENVS)('stamps all three standard tags on every taggable resource in %s', (env) => {

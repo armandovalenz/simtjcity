@@ -171,7 +171,7 @@ const SSM_LIMIT_PREFIX = 'limits';
 
 /** `arn:<partition>:<service>:<region>:<account>:<resource>`. */
 function arn(ctx: ArnContext, service: string, resource: string, regionless = false): string {
-  const region = regionless ? '' : ctx.region;
+  const region = regionless || service === 's3' ? '' : ctx.region;
   const account = service === 's3' ? '' : ctx.account;
   return `arn:${ctx.partition}:${service}:${region}:${account}:${resource}`;
 }

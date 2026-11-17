@@ -237,6 +237,21 @@ never verified):
 | SES EmailIdentity | `forkork.com` | `aws sesv2 delete-email-identity --email-identity forkork.com --region us-west-2` |
 | Lambda LogGroup | `/aws/lambda/SimTJ-Dev-pre-token` | `aws logs delete-log-group --log-group-name /aws/lambda/SimTJ-Dev-pre-token --region us-west-2` |
 
+Generic cleanup for any layer. List what the rollback left behind, then delete
+the fixed-name resources (log groups, SES identity) by hand:
+
+```bash
+aws cloudformation describe-stack-resources --stack-name SimTJ-Dev-<Layer> --region us-west-2 \
+  --query "StackResources[?ResourceStatus=='DELETE_SKIPPED'].[ResourceType,PhysicalResourceId]" --output text
+aws logs delete-log-group --log-group-name <PhysicalResourceId> --region us-west-2
+```
+
+In `dev` every log group is `DESTROY`, so a rollback of a stack deployed from this
+revision leaves none. The 12 groups left by the first `SimTJ-Dev-Simulation`
+rollback (`/aws/lambda/SimTJ-Dev-{demand-build-failure,network-prep-failure,run-cancel,run-create,run-failure-handler,run-finalizer,run-read,run-reconciler,run-validator}`
+and `/aws/vendedlogs/states/SimTJ-Dev-{DemandBuild,NetworkPrep,Run}`) need this
+one-time cleanup.
+
 Before deleting the SES identity, confirm no other app (the Kork_App shares
 `forkork.com`) uses it in this region. Check the stack's `DELETE_SKIPPED`
 resources in the CloudFormation events for any further fixed-name resource

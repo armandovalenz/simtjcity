@@ -46,7 +46,7 @@
 // resolved `InfraConfig`, the resolved role statements and the plain ASL state
 // map, so the stack (task 8+) owns the single reviewed source of every grant.
 
-import { Duration } from 'aws-cdk-lib';
+import { Duration, RemovalPolicy } from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
@@ -200,6 +200,8 @@ export class JobStateMachine extends Construct {
     // stack leaves nothing). Logging level ERROR with execution data off (11.10).
     this.logGroup = new logs.LogGroup(this, 'LogGroup', {
       logGroupName: `/aws/vendedlogs/states/${props.stateMachineName}`,
+      removalPolicy:
+        config.removal.stateful === 'RETAIN' ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
       retention:
         config.observability.retentionDays === 90
           ? logs.RetentionDays.THREE_MONTHS

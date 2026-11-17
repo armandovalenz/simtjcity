@@ -104,7 +104,7 @@
 // functions this stack adds are `ComponentFunction`s whose IAM comes only from
 // `PERMISSIONS`, rendered against the stack's `ArnContext`.
 
-import { Duration, Stack } from 'aws-cdk-lib';
+import { Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import {
   ApiMapping,
   CfnApi,
@@ -486,6 +486,8 @@ export class ApiStack extends SimtjStack {
     // the six-field JSON access log here (4.1).
     this.accessLogGroup = new logs.LogGroup(this, 'AccessLogGroup', {
       logGroupName: `/aws/apigateway/${apiName}`,
+      removalPolicy:
+        config.removal.stateful === 'RETAIN' ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
       retention:
         config.observability.retentionDays === 90
           ? logs.RetentionDays.THREE_MONTHS

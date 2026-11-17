@@ -913,6 +913,17 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
     },
   );
 
+  // Every component built with `createProjectComponentDeps` requires USER_POOL_ID.
+  it.each(ENVS)(
+    'gives project, membership and allowlist-admin the USER_POOL_ID their deps require in %s',
+    (env) => {
+      const template = templateFor(env);
+      for (const id of ['project', 'membership', 'allowlist-admin']) {
+        expect(envVars(template, env, id)['USER_POOL_ID'], id).toBeDefined();
+      }
+    },
+  );
+
   // ---- A-48 grants (3.14–3.18) ---------------------------------------------
 
   it.each(ENVS)(

@@ -1007,8 +1007,12 @@ export class ApiStack extends SimtjStack {
     }
 
     // `membership` and `allowlist-admin` resolve Cognito users, so they need the
-    // user pool id. `membership` also queries the MemberIndex.
-    if (id === 'membership' || id === 'allowlist-admin') {
+    // user pool id. `project` is wired through the same `createProjectComponentDeps`,
+    // which requires `USER_POOL_ID` at construction even though `project` never calls
+    // Cognito (its role holds no `cognito-idp` action). Without it every `project`
+    // invoke fails with "missing environment variable USER_POOL_ID" (HTTP 500).
+    // `membership` also queries the MemberIndex.
+    if (id === 'membership' || id === 'allowlist-admin' || id === 'project') {
       env['USER_POOL_ID'] = props.userPool.userPoolId;
     }
     if (id === 'membership' || id === 'project') {

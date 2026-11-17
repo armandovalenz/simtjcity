@@ -266,15 +266,21 @@ describe('Feature: infrastructure-security — CI_Access_Stack (R16)', () => {
       const statement = statementWithSid(templateFor(), IAM_POLICY, 'AssumeCdkBootstrapRoles');
       expect(statement.Action).toBe('sts:AssumeRole');
       expect(statement.Effect).toBe('Allow');
-      // Three bootstrap role functions in each of the two regions = six ARNs.
+      // Exactly deploy, lookup and file-publishing in each of two regions = six
+      // ARNs. image-publishing is absent: no stack has a Docker image asset.
       const resources = statement.Resource as unknown[];
       expect(resources).toHaveLength(6);
-      const joined = JSON.stringify(resources);
-      for (const fn of ['deploy', 'file-publishing', 'image-publishing']) {
-        expect(joined).toContain(`cdk-hnb659fds-${fn}-role-`);
-      }
-      expect(joined).toContain('-us-west-2');
-      expect(joined).toContain('-us-east-1');
+      const expected = ['deploy', 'lookup', 'file-publishing'].flatMap((fn) =>
+        ['us-west-2', 'us-east-1'].map((region) => `${fn}@${region}`),
+      );
+      const seen = resources.map((r) => {
+        const flat = JSON.stringify(r);
+        const fn = /cdk-hnb659fds-([a-z-]+)-role-/.exec(flat)?.[1] ?? '';
+        const regions = flat.match(/us-west-2|us-east-1/g) ?? [];
+        return `${fn}@${regions[regions.length - 1] ?? ''}`;
+      });
+      expect(seen.sort()).toEqual(expected.sort());
+      expect(JSON.stringify(resources)).not.toContain('image-publishing');
       // The fragment identifies which role the test is scoped to; the shared Sid
       // appears once per deploy role, so re-assert the role exists.
       expect(allActions(templateFor(), fragment)).toContain('sts:AssumeRole');

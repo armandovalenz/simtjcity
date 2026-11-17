@@ -447,6 +447,31 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
     });
   });
 
+  it.each(ENVS)('creates the stage after every route named in its RouteSettings in %s', (env) => {
+    const template = templateFor(env);
+    const routes = template.findResources('AWS::ApiGatewayV2::Route');
+    const idByKey = new Map(
+      Object.entries(routes).map(([id, r]) => [
+        (r.Properties as { RouteKey: string }).RouteKey,
+        id,
+      ]),
+    );
+    const stages = Object.values(template.findResources('AWS::ApiGatewayV2::Stage'));
+    expect(stages).toHaveLength(1);
+    const stage = required(stages[0], 'no stage');
+    const settingKeys = Object.keys(
+      (stage.Properties as { RouteSettings?: Record<string, unknown> }).RouteSettings ?? {},
+    );
+    expect(settingKeys.length).toBeGreaterThan(0);
+    const dependsOn = (stage.DependsOn ?? []) as string[];
+    for (const key of settingKeys) {
+      const id = idByKey.get(key);
+      expect(id, `no Route for RouteSettings key ${key}`).toBeDefined();
+      expect(dependsOn).toContain(id);
+    }
+    // Every route of the API, not only the throttled ones.
+    for (const id of idByKey.values()) expect(dependsOn).toContain(id);
+  });
   // ---- Access log format (4.1) ---------------------------------------------
 
   it.each(ENVS)(

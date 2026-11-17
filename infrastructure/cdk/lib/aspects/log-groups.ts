@@ -105,6 +105,8 @@ export class LogGroupAspect implements IAspect {
    * visit of the same `Stack` does not attach the sweep more than once.
    */
   private readonly sweptStacks = new WeakSet<Stack>();
+  /** Log group names already issued per stack, to keep every name unique. */
+  private readonly usedNames = new WeakMap<Stack, Set<string>>();
 
   constructor(props: LogGroupAspectProps) {
     this.retentionDays = props.retentionDays;
@@ -211,8 +213,17 @@ export class LogGroupAspect implements IAspect {
   private createLogGroup(stack: Stack, functionId: string): CfnLogGroup {
     const index = String(this.seq);
     this.seq += 1;
+    // Two framework handlers in one stack can share a construct id (the S3
+    // auto-delete provider and the cross-region export reader are both
+    // `Handler`). A repeated name makes the second CreateLogGroup fail with
+    // "already exists", so a taken name gets the unique index appended.
+    const used = this.usedNames.get(stack) ?? new Set<string>();
+    this.usedNames.set(stack, used);
+    const base = `/aws/lambda/${stack.stackName}-${functionId}`;
+    const logGroupName = used.has(base) ? `${base}-${index}` : base;
+    used.add(logGroupName);
     const logGroup = new CfnLogGroup(stack, `LogGroupAspect-LogGroup-${index}`, {
-      logGroupName: `/aws/lambda/${stack.stackName}-${functionId}`,
+      logGroupName,
       retentionInDays: this.retentionDays,
     });
     logGroup.applyRemovalPolicy(this.removalPolicy);

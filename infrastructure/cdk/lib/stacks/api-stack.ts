@@ -108,6 +108,7 @@ import { Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import {
   ApiMapping,
   CfnApi,
+  CfnRoute,
   CfnStage,
   CorsHttpMethod,
   DomainName,
@@ -905,6 +906,14 @@ export class ApiStack extends SimtjStack {
   private applyAgentThrottleOverrides(routeKeys: readonly string[]): void {
     if (routeKeys.length === 0) return;
     const cfnStage = this.defaultStage.node.defaultChild as CfnStage;
+    // CloudFormation validates every `RouteSettings` key against an existing
+    // Route when it creates the stage, but the stage references routes only by
+    // key string, so no implicit dependency exists. Derive an explicit one on
+    // every Route of this HttpApi (derived from the construct tree, so a route
+    // added later is covered without a hand list).
+    for (const child of this.httpApi.node.findAll()) {
+      if (child instanceof CfnRoute) cfnStage.addResourceDependency(child);
+    }
     // `RouteSettings` is a CloudFormation map keyed by the `<method> <path>`
     // route key; its value object uses the CloudFormation-cased property names
     // (`ThrottlingRateLimit` / `ThrottlingBurstLimit`). CDK does not rename the

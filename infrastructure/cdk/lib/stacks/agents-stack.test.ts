@@ -206,6 +206,35 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
     },
   );
 
+  // AgentCore validates the ECR pull grants at create time, so each runtime must
+  // be created after the policy that carries them.
+  it.each(ENVS)('orders each runtime after the policy holding its ECR pull grants in %s', (env) => {
+    const template = templateFor(env);
+    const runtimes = template.findResources('AWS::BedrockAgentCore::Runtime');
+    const policies = template.findResources('AWS::IAM::Policy');
+    for (const agent of AGENTS) {
+      const roleId = runtimeRoleLogicalId(template, env, agent);
+      const ecrPolicyIds = Object.entries(policies)
+        .filter(([, policy]) => {
+          const props = (policy as PolicyResource).Properties;
+          const attached = (props.Roles ?? []).some((ref) => ref.Ref === roleId);
+          return (
+            attached &&
+            props.PolicyDocument.Statement.some((s) => actionsOf(s).includes('ecr:BatchGetImage'))
+          );
+        })
+        .map(([id]) => id);
+      expect(ecrPolicyIds).toHaveLength(1);
+      const runtime = Object.values(runtimes).find((r) =>
+        String(
+          (r as { Properties: { AgentRuntimeName?: string } }).Properties.AgentRuntimeName,
+        ).endsWith(`_${agent}`),
+      ) as { DependsOn?: string[] | string } | undefined;
+      const dependsOn = [runtime?.DependsOn ?? []].flat();
+      expect(dependsOn).toContain(ecrPolicyIds[0]);
+    }
+  });
+
   it.each(ENVS)(
     'references the container image by <repo>@<digest> (UNSET placeholder) in %s',
     (env) => {

@@ -213,6 +213,18 @@ export class AgentsStack extends SimtjStack {
       },
     });
 
+    // AgentCore validates the ECR pull grants (and the rest of the role's
+    // statements) when the runtime is created. `addToPolicy` puts them in the
+    // role's `DefaultPolicy`, a separate resource; without this dependency
+    // CloudFormation creates the runtime first and the create fails with
+    // "Access denied while validating ECR URI". The log-group policy below
+    // cannot be a dependency: it references the runtime's id.
+    const defaultPolicy = executionRole.node.tryFindChild('DefaultPolicy');
+    if (defaultPolicy === undefined) {
+      throw new Error(`${agent} runtime role has no DefaultPolicy to depend on`);
+    }
+    runtime.node.addDependency(defaultPolicy);
+
     // 4. Runtime log-group retention -----------------------------------------
     //
     // AgentCore names the runtime log group

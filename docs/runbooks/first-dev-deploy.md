@@ -221,6 +221,27 @@ cause and redeploy `SimTJ-Dev-Agents`; record the outcome in the README IS-6 lin
 ### Layers 4 and 5
 Deploy `SimTJ-Dev-Api SimTJ-Dev-Web`, then `SimTJ-Dev-Observability`. Before the
 first full `all` run, check that `plan` shows no unexpected replacement.
+## If a layer rolls back
+
+A first deploy that fails leaves the stack in `ROLLBACK_COMPLETE`. CDK deletes
+and redeploys a `ROLLBACK_COMPLETE` stack automatically on the next deploy, so
+do not delete the stack by hand. Rollback does not remove every resource,
+though. Fixed-name resources with a RETAIN policy end as `DELETE_SKIPPED`, and a
+recreate then fails with `AlreadyExists`.
+
+Observed after the first `SimTJ-Dev-Auth` rollback (SES waiter timeout, DKIM
+never verified):
+
+| Retained resource | Name | Cleanup (operator terminal, region `us-west-2`) |
+|---|---|---|
+| SES EmailIdentity | `forkork.com` | `aws sesv2 delete-email-identity --email-identity forkork.com --region us-west-2` |
+| Lambda LogGroup | `/aws/lambda/SimTJ-Dev-pre-token` | `aws logs delete-log-group --log-group-name /aws/lambda/SimTJ-Dev-pre-token --region us-west-2` |
+
+Before deleting the SES identity, confirm no other app (the Kork_App shares
+`forkork.com`) uses it in this region. Check the stack's `DELETE_SKIPPED`
+resources in the CloudFormation events for any further fixed-name resource
+before redeploying, and clean those up the same way.
+
 ## After deploy
 
 1. **MapTiler key.** `TILE_API_KEY` is the origin-restricted key. In the MapTiler

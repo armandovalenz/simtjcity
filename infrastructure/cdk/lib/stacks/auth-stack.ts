@@ -467,9 +467,13 @@ export class AuthStack extends SimtjStack {
       for (const record of planned) {
         if (record.type !== 'CNAME' || record.purpose !== 'DKIM') continue;
         dkimIndex += 1;
+        // `record.name` is a GetAtt token that already resolves to the FQDN
+        // (`<token>._domainkey.<domain>`). CDK cannot suffix-check a token, so it
+        // would append the zone again (`...forkork.com.forkork.com.`). The trailing
+        // dot marks it fully qualified, so CDK leaves it unchanged.
         new CnameRecord(this, `DkimRecord${String(dkimIndex)}`, {
           zone,
-          recordName: record.name,
+          recordName: `${record.name}.`,
           domainName: record.value,
         });
       }

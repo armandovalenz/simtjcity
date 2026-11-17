@@ -156,6 +156,36 @@ describe('LogGroupAspect name uniqueness', () => {
     expect(names[0]).toBe('/aws/lambda/SimTJ-Dev-Dup-Handler');
   });
 });
+describe('LogGroupAspect logical-ID stability', () => {
+  function synthIds(withExtra: boolean): Record<string, string> {
+    const app = new App();
+    const stack = new Stack(app, 'SimTJ-Dev-Stable');
+    if (withExtra) {
+      // Unrelated function in another stack, visited BEFORE this stack's.
+      unmanagedFunction(new Stack(app, 'SimTJ-Dev-Earlier'), 'Extra');
+      unmanagedFunction(new Construct(stack, 'Z'), 'Extra');
+    }
+    unmanagedFunction(new Construct(stack, 'A'), 'Handler');
+    unmanagedFunction(new Construct(stack, 'B'), 'Handler');
+    Aspects.of(app).add(
+      new LogGroupAspect({ retentionDays: 30, removalPolicy: RemovalPolicy.DESTROY }),
+    );
+    const groups = Template.fromStack(stack).findResources('AWS::Logs::LogGroup');
+    const ids: Record<string, string> = {};
+    for (const [id, g] of Object.entries(groups)) {
+      ids[(g.Properties as { LogGroupName: string }).LogGroupName] = id;
+    }
+    return ids;
+  }
+  it('does not change existing log group logical IDs when an unrelated function is added', () => {
+    const before = synthIds(false);
+    const after = synthIds(true);
+    expect(Object.keys(before)).toHaveLength(2);
+    for (const [name, id] of Object.entries(before)) {
+      expect(after[name]).toBe(id);
+    }
+  });
+});
 describe('logGroupAspectFromConfig', () => {
   it('builds a dev aspect that destroys its groups with 30-day retention', () => {
     const app = new App();

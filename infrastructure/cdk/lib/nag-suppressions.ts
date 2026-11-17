@@ -435,6 +435,12 @@ export const AGENTS_STACK_IAM5_SUPPRESSIONS: readonly NagSuppression[] = [
   {
     id: 'AwsSolutions-IAM5',
     reason:
+      'ecr:GetAuthorizationToken on both runtime execution roles: ECR defines no resource for the registry authorization token, so Resource "*" is the only form AWS supports (sanctioned in iam-exceptions.ts). AgentCore requires it, with the repository-scoped BatchGetImage and GetDownloadUrlForLayer, to validate the container image at runtime creation. appliesTo pins this to Resource::* only.',
+    appliesTo: ['Resource::*'],
+  },
+  {
+    id: 'AwsSolutions-IAM5',
+    reason:
       'Runtime log-retention custom resources: logs:PutRetentionPolicy scoped to exactly one AgentCore runtime log group each (<group-arn>:* is the log-stream wildcard under a single group, not a cross-resource wildcard). Neither provider touches S3 or DynamoDB (13.1, 13.4).',
     appliesTo: [
       // cdk-nag `{ regex: '/.../' }` form: any region segment, but the account,

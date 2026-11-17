@@ -39,6 +39,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
 
+import { ecrAuthTokenStatement } from './ecr-auth-token.js';
 import type { Digest, InfraConfig } from '../config.js';
 import type { JobId } from '../permissions.js';
 
@@ -148,6 +149,10 @@ export class FargateJob extends Construct {
     for (const statement of props.executionStatements) {
       this.executionRole.addToPolicy(statement);
     }
+    // The registry authorization token has no resource form (`Resource: "*"`);
+    // ECS needs it to pull the image. BatchGetImage / GetDownloadUrlForLayer
+    // stay repository-scoped in the `<job>-execution` PERMISSIONS entry.
+    this.executionRole.addToPolicy(ecrAuthTokenStatement());
 
     // The job's log group, retained for this Environment's window (5.12). The
     // group is destroyed with the stack in dev and retained in demo, matching

@@ -481,8 +481,13 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
       expect(execRoleIds.length).toBe(3);
       for (const roleId of execRoleIds) {
         const statements = statementsForRole(template, roleId);
-        const ecr = only(statements.filter((s) => actionsOf(s).some((a) => a.startsWith('ecr:'))));
+        const ecr = only(statements.filter((s) => actionsOf(s).includes('ecr:BatchGetImage')));
         expect(actionsOf(ecr).sort()).toEqual(['ecr:BatchGetImage', 'ecr:GetDownloadUrlForLayer']);
+        const auth = only(
+          statements.filter((s) => actionsOf(s).includes('ecr:GetAuthorizationToken')),
+        );
+        expect(actionsOf(auth)).toEqual(['ecr:GetAuthorizationToken']);
+        expect(resourceTexts(auth)).toEqual(['*']);
         expect(resourceTexts(ecr).join(' ')).toContain(
           `repository/simtj-${lowerWord(env)}-sumo-runner`,
         );

@@ -46,7 +46,7 @@
 
 import * as fs from 'node:fs';
 
-import { Duration, Stack } from 'aws-cdk-lib';
+import { Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as destinations from 'aws-cdk-lib/aws-lambda-destinations';
@@ -196,6 +196,8 @@ export class ComponentFunction extends Construct {
     // Own log group, created explicitly so LogGroupAspect never has to.
     this.logGroup = new logs.LogGroup(this, 'LogGroup', {
       logGroupName: `/aws/lambda/${functionName}`,
+      removalPolicy:
+        config.removal.stateful === 'RETAIN' ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
       retention:
         config.observability.retentionDays === 90
           ? logs.RetentionDays.THREE_MONTHS

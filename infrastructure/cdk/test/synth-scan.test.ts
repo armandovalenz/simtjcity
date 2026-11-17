@@ -632,3 +632,64 @@ describe('Feature: infrastructure-security — whole-app synth scan', () => {
     expect(process.env['E2E_USER_PASSWORD']).toBe(SENTINEL);
   });
 });
+// ---------------------------------------------------------------------------
+// S3 ARN shape and log-group removal (IR-033).
+// ---------------------------------------------------------------------------
+/** Render any template value to text; non-string Join parts become `<token>`. */
+function renderTemplateValue(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value !== null && typeof value === 'object' && 'Fn::Join' in value) {
+    const [sep, parts] = (value as { 'Fn::Join': [string, unknown[]] })['Fn::Join'];
+    return parts.map(renderTemplateValue).join(sep);
+  }
+  if (value !== null && typeof value === 'object' && 'Fn::Sub' in value) {
+    const sub = value['Fn::Sub'];
+    return renderTemplateValue(Array.isArray(sub) ? sub[0] : sub);
+  }
+  return '<token>';
+}
+/** Every rendered string (Join-flattened) under `value`. */
+function collectRendered(value: unknown, out: string[]): void {
+  if (typeof value === 'string') {
+    out.push(value);
+  } else if (Array.isArray(value)) {
+    for (const v of value) collectRendered(v, out);
+  } else if (value !== null && typeof value === 'object') {
+    if ('Fn::Join' in value || 'Fn::Sub' in value) out.push(renderTemplateValue(value));
+    for (const v of Object.values(value)) collectRendered(v, out);
+  }
+}
+describe('Feature: infrastructure-security — S3 ARNs and log group removal', () => {
+  it.each(ENVS)('every s3 ARN in %s has empty region and account fields', (env) => {
+    const offenders: string[] = [];
+    for (const artifact of assemblies[env].stacks) {
+      const rendered: string[] = [];
+      collectRendered(artifact.template, rendered);
+      for (const text of rendered) {
+        for (const m of text.matchAll(/arn:[^:\s]*:s3:([^:\s]*):([^:\s]*):/g)) {
+          if (m[1] !== '' || m[2] !== '') offenders.push(`${artifact.stackName}: ${text}`);
+        }
+      }
+    }
+    expect([...new Set(offenders)]).toEqual([]);
+  });
+  it.each(ENVS)('every AWS::Logs::LogGroup follows cfg.removal in %s', (env) => {
+    const expected = env === 'demo' ? 'Retain' : 'Delete';
+    const offenders: string[] = [];
+    let count = 0;
+    for (const artifact of assemblies[env].stacks) {
+      const resources =
+        (artifact.template as { Resources?: Record<string, Resource & Record<string, unknown>> })
+          .Resources ?? {};
+      for (const [id, r] of Object.entries(resources)) {
+        if (r.Type !== 'AWS::Logs::LogGroup') continue;
+        count += 1;
+        if (r['DeletionPolicy'] !== expected || r['UpdateReplacePolicy'] !== expected) {
+          offenders.push(`${artifact.stackName}/${id}`);
+        }
+      }
+    }
+    expect(count).toBeGreaterThan(0);
+    expect(offenders).toEqual([]);
+  });
+});

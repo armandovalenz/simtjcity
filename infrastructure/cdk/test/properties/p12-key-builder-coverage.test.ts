@@ -106,8 +106,8 @@ function fixtureCtx(): ArnContext {
 }
 
 // The S3 object-ARN prefix the renderer produces for the artifact bucket:
-// `arn:<partition>:s3:<region>::<bucket>/`. Everything after it is the IAM glob.
-const S3_ARN_PREFIX = `arn:aws:s3:us-west-2::${ARTIFACT_BUCKET}/`;
+// `arn:<partition>:s3:::<bucket>/`. Everything after it is the IAM glob.
+const S3_ARN_PREFIX = `arn:aws:s3:::${ARTIFACT_BUCKET}/`;
 
 // --- Rendered S3 patterns per role, per S3 action ---------------------------
 //

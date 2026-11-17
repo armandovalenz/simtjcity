@@ -74,7 +74,6 @@
 // `cognitoDomainUrl` is `domain.baseUrl()`, whose `.auth.<region>.amazoncognito`
 // host is assembled inside `aws-cdk-lib`, not written here.
 
-import { fileURLToPath } from 'node:url';
 import * as path from 'node:path';
 
 import { Arn, ArnFormat, CfnOutput, Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
@@ -116,6 +115,7 @@ import { ROLES, ROLE_RANK, type Role } from '@simtj/contracts';
 import type { Construct } from 'constructs';
 
 import { deriveAuthUrls } from '../auth-urls.js';
+import { repoRoot } from '../repo-root.js';
 import { planDnsRecords } from '../dns-plan.js';
 import { importHostedZone } from '../external-references.js';
 import { checkPhysicalName } from '../naming.js';
@@ -156,10 +156,7 @@ const PRE_TOKEN_HANDLER = 'index.handler' as const;
  * synth stays clean (A-12). The path is resolved from this module up to the
  * repo root so it is stable regardless of the synth working directory.
  */
-const PRE_TOKEN_CODE_DIR = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../../../../services/api/dist/pre-token',
-);
+const PRE_TOKEN_CODE_DIR = path.join(repoRoot(import.meta.url), 'services/api/dist/pre-token');
 
 /** Props for the Auth_Stack: the shared frozen config, plus the P1 cert (18.3). */
 export interface AuthStackProps extends SimtjStackProps {

@@ -1162,7 +1162,7 @@ export class ApiStack extends SimtjStack {
       (AI_WORKER_IDS as readonly ComponentId[]).includes(id)
     ) {
       const agent = agentOf(id as AiFunctionId);
-      return `../../services/agents/${agent}/dist/${id}`;
+      return `../../services/agents/${agent}/dist/${id}.zip`;
     }
     const service = id === 'comparison' ? 'comparison' : 'api';
     return `../../services/${service}/dist/${id}`;

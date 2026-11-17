@@ -54,7 +54,6 @@
 // IoT logging role's single statement is the account-logging write IoT Core
 // requires, scoped to the `AWSIotLogsV2` log group of this Environment.
 
-import { fileURLToPath } from 'node:url';
 import * as path from 'node:path';
 
 import { RemovalPolicy, Stack } from 'aws-cdk-lib';
@@ -68,6 +67,7 @@ import type { Construct } from 'constructs';
 import type { ComponentId } from '../limits.js';
 import type { InfraConfig } from '../config.js';
 import { checkPhysicalName } from '../naming.js';
+import { repoRoot } from '../repo-root.js';
 import {
   type ArnContext,
   type ArnResourceNames,
@@ -98,9 +98,9 @@ const AUTHORIZER_HANDLER = 'index.handler' as const;
  * module up to the repo root so it is stable regardless of the synth working
  * directory.
  */
-const AUTHORIZER_CODE_DIR = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../../../../services/realtime/dist/iot-authorizer',
+const AUTHORIZER_CODE_DIR = path.join(
+  repoRoot(import.meta.url),
+  'services/realtime/dist/iot-authorizer',
 );
 
 /**

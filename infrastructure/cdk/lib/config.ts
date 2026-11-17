@@ -157,6 +157,11 @@ export interface InfraConfig {
     readonly logLevel: 'INFO' | 'DEBUG';
     readonly retentionDays: 30 | 90;
   };
+  /**
+   * `true` (deploy workflow: `-c requireBuiltCode=true`) makes a missing Lambda
+   * build output a synth error instead of an inline placeholder. Default `false`.
+   */
+  readonly requireBuiltCode: boolean;
   readonly removal: {
     readonly stateful: 'RETAIN' | 'DESTROY';
     readonly deletionProtection: boolean;
@@ -219,6 +224,7 @@ export const CONTEXT_KEYS = [
   'limits',
   'projectDeleteTimeoutSeconds',
   'tracing',
+  'requireBuiltCode',
   'devLogLevel',
   'tileApiKey',
   'tileStyleUrl',
@@ -520,6 +526,7 @@ export function loadConfig(
 
   // Observability.
   const tracing = asBoolean(get('tracing'), 'tracing', false);
+  const requireBuiltCode = asBoolean(get('requireBuiltCode'), 'requireBuiltCode', false);
   const logLevel = resolveLogLevel(get('devLogLevel'), env);
 
   // Tiles.
@@ -616,6 +623,7 @@ export function loadConfig(
       ...(terrainSourceUrl !== undefined ? { terrainSourceUrl } : {}),
     },
     observability: { tracing, logLevel, retentionDays },
+    requireBuiltCode,
     removal,
     githubRepo,
     githubOwnerId,

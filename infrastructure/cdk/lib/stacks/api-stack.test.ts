@@ -1055,6 +1055,10 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
     const byType = Object.values(records).map((r) => (r.Properties as { Type: string }).Type);
     expect(byType.filter((t) => t === 'A')).toHaveLength(1);
     expect(byType.filter((t) => t === 'AAAA')).toHaveLength(1);
+    // The literal name already ends in the zone, so CDK only adds the trailing dot.
+    for (const r of Object.values(records)) {
+      expect((r.Properties as { Name: unknown }).Name).toBe('api.dev.simtjcity.forkork.com.');
+    }
 
     expect(stack.apiBaseUrl).toBe('https://api.dev.simtjcity.forkork.com');
     template.hasResourceProperties('AWS::SSM::Parameter', {

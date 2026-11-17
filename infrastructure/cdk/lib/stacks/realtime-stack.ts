@@ -205,8 +205,8 @@ export class RealtimeStack extends SimtjStack {
       environment: {
         USER_POOL_ID: props.userPool.userPoolId,
         ACCEPTED_CLIENT_IDS: props.acceptedClientIds.join(','),
-        PROJECTS_TABLE_NAME: arnContext.names.projectsTable,
-        SIMULATIONS_TABLE_NAME: arnContext.names.simulationsTable,
+        PROJECTS_TABLE: arnContext.names.projectsTable,
+        SIMULATIONS_TABLE: arnContext.names.simulationsTable,
         TOPIC_PREFIX: `simtj/${env}/`,
       },
     });

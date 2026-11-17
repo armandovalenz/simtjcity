@@ -753,9 +753,21 @@ describe('Feature: infrastructure-security — deploy pipeline (deploy.yml)', ()
         'node scripts/bundle-iot-authorizer.mjs',
         'uv run python services/agents/planning/build.py',
         'uv run python services/agents/evaluation/build.py',
+        'node scripts/check-lambda-bundles.mjs',
       ]) {
         expect(at(needle), `${jobName}: ${needle}`).toBeGreaterThan(at('pnpm build'));
         expect(at(needle), `${jobName}: ${needle} before cdk`).toBeLessThan(firstCdk);
+      }
+      // The load check runs after every bundle step so it sees the final code.
+      for (const needle of [
+        'node scripts/bundle-comparison.mjs',
+        'node scripts/bundle-iot-authorizer.mjs',
+        'uv run python services/agents/evaluation/build.py',
+      ]) {
+        expect(
+          at('node scripts/check-lambda-bundles.mjs'),
+          `${jobName}: check after ${needle}`,
+        ).toBeGreaterThan(at(needle));
       }
     }
   });

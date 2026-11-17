@@ -32,6 +32,10 @@ await esbuild.build({
   platform: 'node',
   target: 'node24',
   format: 'esm',
+  // CJS deps (e.g. @smithy/node-http-handler) call require('node:https'); ESM has none.
+  banner: {
+    js: "import { createRequire as __simtjCreateRequire } from 'node:module'; const require = __simtjCreateRequire(import.meta.url);",
+  },
   sourcemap: true,
   logLevel: 'warning',
 });

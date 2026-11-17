@@ -43,6 +43,16 @@ export interface LogFields {
   readonly outcome?: string;
   readonly errorCode?: string;
   readonly step?: string;
+  /**
+   * Cause of an unexpected 500, from `log/failure.ts` only: a category plus the
+   * error constructor name, the SDK service and command, and the HTTP status.
+   * Never an error message, which can hold an ARN.
+   */
+  readonly failureCategory?: string;
+  readonly errorName?: string;
+  readonly awsService?: string;
+  readonly awsOperation?: string;
+  readonly httpStatusCode?: number;
   readonly count?: number;
   /** Orphan_Sweeper only. */
   readonly ageHours?: number;

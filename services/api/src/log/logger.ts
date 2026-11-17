@@ -23,6 +23,10 @@ const STRING_FIELDS = [
   'outcome',
   'errorCode',
   'step',
+  'failureCategory',
+  'errorName',
+  'awsService',
+  'awsOperation',
   'key',
   'actorSubHash',
   'targetSubHash',
@@ -33,6 +37,7 @@ const STRING_FIELDS = [
 
 const NUMBER_FIELDS = [
   'durationMs',
+  'httpStatusCode',
   'count',
   'ageHours',
   'pass',

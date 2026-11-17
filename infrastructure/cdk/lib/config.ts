@@ -409,8 +409,12 @@ export function loadConfig(
     webHostedZoneId = sesHostedZoneId ?? 'UNSET';
   } else {
     const value = asString(webHostedZoneIdRaw, 'webHostedZoneId');
-    if (!HOSTED_ZONE_ID.test(value)) throw new ConfigError('INVALID', 'webHostedZoneId');
-    webHostedZoneId = value;
+    if (value === 'UNSET') {
+      webHostedZoneId = sesHostedZoneId ?? 'UNSET';
+    } else {
+      if (!HOSTED_ZONE_ID.test(value)) throw new ConfigError('INVALID', 'webHostedZoneId');
+      webHostedZoneId = value;
+    }
   }
 
   // webOrigins: exactly the allowed list.
@@ -687,6 +691,8 @@ function optionalAccount(raw: unknown, key: string): string | undefined {
 function optionalHostedZoneId(raw: unknown, key: string): string | undefined {
   if (raw === undefined) return undefined;
   const value = asString(raw, key);
+  // `UNSET` is the workflow's placeholder for an unset optional variable.
+  if (value === 'UNSET') return undefined;
   if (!HOSTED_ZONE_ID.test(value)) throw new ConfigError('INVALID', key);
   return value;
 }

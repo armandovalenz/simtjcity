@@ -147,6 +147,9 @@ jobs:
 
       - name: CDK diff to job summary
         run: |
+          # The diff is piped through tee; without pipefail a failing cdk diff
+          # would be masked by tee's exit status and the plan job would pass.
+          set -o pipefail
           {
             echo "## cdk diff — ${{ inputs.environment }}"
             echo ''
@@ -158,12 +161,12 @@ jobs:
           pnpm --filter infrastructure diff ${STACK_SELECTOR} \
             -c env="${{ inputs.environment }}" \
             -c region="${{ vars.AWS_REGION }}" \
-            -c tileApiKey="${{ secrets.TILE_API_KEY }}" \
-            -c webHostedZoneId="${{ vars.WEB_HOSTED_ZONE_ID }}" \
-            -c sumoImageDigest="${{ vars.SUMO_IMAGE_DIGEST }}" \
-            -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST }}" \
-            -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST }}" \
-            -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID }}" \
+            -c tileApiKey="${{ secrets.TILE_API_KEY || 'UNSET' }}" \
+            -c webHostedZoneId="${{ vars.WEB_HOSTED_ZONE_ID || 'UNSET' }}" \
+            -c sumoImageDigest="${{ vars.SUMO_IMAGE_DIGEST || 'UNSET' }}" \
+            -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST || 'UNSET' }}" \
+            -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST || 'UNSET' }}" \
+            -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID || 'UNSET' }}" \
             2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
           echo '```' >>"$GITHUB_STEP_SUMMARY"
 
@@ -258,12 +261,12 @@ jobs:
           pnpm --filter infrastructure diff ${STACK_SELECTOR} \
             -c env="${{ inputs.environment }}" \
             -c region="${{ vars.AWS_REGION }}" \
-            -c tileApiKey="${{ secrets.TILE_API_KEY }}" \
-            -c webHostedZoneId="${{ vars.WEB_HOSTED_ZONE_ID }}" \
-            -c sumoImageDigest="${{ vars.SUMO_IMAGE_DIGEST }}" \
-            -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST }}" \
-            -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST }}" \
-            -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID }}"
+            -c tileApiKey="${{ secrets.TILE_API_KEY || 'UNSET' }}" \
+            -c webHostedZoneId="${{ vars.WEB_HOSTED_ZONE_ID || 'UNSET' }}" \
+            -c sumoImageDigest="${{ vars.SUMO_IMAGE_DIGEST || 'UNSET' }}" \
+            -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST || 'UNSET' }}" \
+            -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST || 'UNSET' }}" \
+            -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID || 'UNSET' }}"
 
       - name: CDK deploy
         run: |
@@ -271,9 +274,9 @@ jobs:
           pnpm --filter infrastructure exec cdk deploy ${STACK_SELECTOR} --require-approval never \
             -c env="${{ inputs.environment }}" \
             -c region="${{ vars.AWS_REGION }}" \
-            -c tileApiKey="${{ secrets.TILE_API_KEY }}" \
-            -c webHostedZoneId="${{ vars.WEB_HOSTED_ZONE_ID }}" \
-            -c sumoImageDigest="${{ vars.SUMO_IMAGE_DIGEST }}" \
-            -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST }}" \
-            -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST }}" \
-            -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID }}"
+            -c tileApiKey="${{ secrets.TILE_API_KEY || 'UNSET' }}" \
+            -c webHostedZoneId="${{ vars.WEB_HOSTED_ZONE_ID || 'UNSET' }}" \
+            -c sumoImageDigest="${{ vars.SUMO_IMAGE_DIGEST || 'UNSET' }}" \
+            -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST || 'UNSET' }}" \
+            -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST || 'UNSET' }}" \
+            -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID || 'UNSET' }}"

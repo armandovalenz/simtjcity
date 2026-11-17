@@ -19,8 +19,7 @@ import {
   type Screen,
   type ScreenOptions,
 } from '../../src/app/testing';
-import '../../src/shared/a11y/tokens.css';
-import '../../src/shared/a11y/base.css';
+import '../../src/shared/theme/theme.css';
 
 export const VIEWPORT = { width: 1280, height: 800 } as const;
 export const SUPPORTED_LOCALES: readonly Locale[] = ['en-US', 'es-MX'];

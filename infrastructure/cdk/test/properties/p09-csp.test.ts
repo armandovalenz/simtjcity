@@ -47,8 +47,8 @@ function referenceDirectives(i: CspInput): Record<string, string[]> {
     'script-src': ["'self'"],
     'worker-src': ["'self'", 'blob:'],
     'child-src': ['blob:'],
-    'style-src': dedupe(["'self'", 'https://fonts.googleapis.com', ...(i.extraStyleSrc ?? [])]),
-    'font-src': ["'self'", 'https://fonts.gstatic.com'],
+    'style-src': dedupe(["'self'", ...(i.extraStyleSrc ?? [])]),
+    'font-src': ["'self'"],
     'img-src': dedupe(["'self'", 'data:', 'blob:', MAPTILER_ORIGIN, ...terrain]),
     'connect-src': dedupe([
       "'self'",
@@ -87,7 +87,6 @@ const originArb = fc.oneof(
     'wss://iot.example.com',
     MAPTILER_ORIGIN,
     "'self'",
-    'https://fonts.googleapis.com',
     'data:',
     'blob:',
   ),

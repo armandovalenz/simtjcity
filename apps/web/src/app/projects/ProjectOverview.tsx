@@ -4,6 +4,7 @@
 import { useState, type ReactElement } from 'react';
 import { formatDateTime } from '../../shared/i18n/format';
 import { useLocale, useT } from '../../shared/i18n/i18n';
+import { Button, PageContainer, PageHeader, Panel } from '../../shared/ui';
 import { useCan } from '../../shared/session/permission-check';
 import { useProject } from '../guard/project-context';
 import { DeleteProjectDialog } from './DeleteProjectDialog';
@@ -15,18 +16,22 @@ export function ProjectOverview(): ReactElement {
   const canDelete = useCan('project.delete');
   const [dialogOpen, setDialogOpen] = useState(false);
   return (
-    <>
-      <h1>{project.name}</h1>
-      <p>{t('projects.createdOn', { date: formatDateTime(locale, project.createdAt) })}</p>
+    <PageContainer>
+      <PageHeader
+        title={project.name}
+        description={t('projects.createdOn', { date: formatDateTime(locale, project.createdAt) })}
+      />
       {canDelete ? (
-        <button
-          type="button"
-          onClick={() => {
-            setDialogOpen(true);
-          }}
-        >
-          {t('projects.deleteAction')}
-        </button>
+        <Panel className="max-w-xl">
+          <Button
+            variant="danger"
+            onClick={() => {
+              setDialogOpen(true);
+            }}
+          >
+            {t('projects.deleteAction')}
+          </Button>
+        </Panel>
       ) : null}
       {canDelete && dialogOpen ? (
         <DeleteProjectDialog
@@ -36,6 +41,6 @@ export function ProjectOverview(): ReactElement {
           }}
         />
       ) : null}
-    </>
+    </PageContainer>
   );
 }

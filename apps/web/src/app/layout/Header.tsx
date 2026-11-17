@@ -3,6 +3,7 @@
 import type { Role } from '@simtj/contracts';
 import type { ReactElement } from 'react';
 import { useT } from '../../shared/i18n/i18n';
+import { Brand } from './Brand';
 import { AccountMenu } from './AccountMenu';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { PrimaryNav } from './PrimaryNav';
@@ -17,22 +18,13 @@ export interface HeaderProps {
 export function Header({ variant, role, projectId, onSignOut }: HeaderProps): ReactElement {
   const t = useT();
   return (
-    <header
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '24px',
-        minWidth: 0,
-        overflowX: 'auto',
-        whiteSpace: 'nowrap',
-        background: 'var(--surface-raised)',
-        color: 'var(--on-surface)',
-      }}
-    >
-      <strong>{t('common.appName')}</strong>
+    <header className="flex min-w-0 items-center gap-6 whitespace-nowrap border-b border-line bg-raised px-6 py-2 text-on-surface max-[1279px]:overflow-x-auto">
+      <Brand label={t('common.appName')} />
       {variant === 'full' ? <PrimaryNav role={role} projectId={projectId} /> : null}
-      <LanguageSwitcher />
-      <AccountMenu onSignOut={onSignOut} />
+      <div className="ml-auto flex items-center gap-4">
+        <LanguageSwitcher />
+        <AccountMenu onSignOut={onSignOut} />
+      </div>
     </header>
   );
 }

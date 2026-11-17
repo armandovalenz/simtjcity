@@ -2,7 +2,16 @@
 import type { ReactElement } from 'react';
 import { useBusState } from '../events/use-bus';
 import { useT } from '../i18n/i18n';
-import { deriveLabels, type LabelInputs } from './label-state';
+import { DataChip, type DataChipKind } from '../ui/DataChip';
+import { deriveLabels, type LabelInputs, type ShownLabel } from './label-state';
+
+const CHIP_KIND: Readonly<Partial<Record<ShownLabel['id'], DataChipKind>>> = {
+  SYNTHETIC_DEMAND: 'synthetic',
+  SIMULATED: 'simulated',
+  PRECOMPUTED: 'simulated',
+  LIVE: 'live',
+  REPLAY: 'replay',
+};
 
 export interface LabelBarProps {
   readonly authenticated: boolean;
@@ -24,20 +33,23 @@ export function LabelBarView({ inputs }: { readonly inputs: LabelInputs }): Reac
     <div
       role="region"
       aria-label={t('labels.barLabel')}
-      style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '8px 16px',
-        color: 'var(--label-fg)',
-        background: 'var(--label-bg)',
-      }}
+      className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-label-bg px-6 py-2 text-xs text-label-fg"
     >
-      {labels.map((label) => (
-        <span key={label.id} data-label-id={label.id} style={{ display: 'flex', gap: '8px' }}>
-          {label.labelKey === null ? null : <strong>{t(label.labelKey)}</strong>}
-          <span>{t(label.textKey)}</span>
-        </span>
-      ))}
+      {labels.map((label) => {
+        const kind = CHIP_KIND[label.id];
+        return (
+          <span key={label.id} data-label-id={label.id} className="flex items-center gap-2">
+            {label.labelKey === null ? null : kind === undefined ? (
+              <strong>{t(label.labelKey)}</strong>
+            ) : (
+              <DataChip kind={kind}>
+                <strong>{t(label.labelKey)}</strong>
+              </DataChip>
+            )}
+            <span>{t(label.textKey)}</span>
+          </span>
+        );
+      })}
     </div>
   );
 }

@@ -505,6 +505,17 @@ describe('Feature: infrastructure-security — Web_Stack response headers (R21.1
     },
   );
 
+  it.each(ENVS)(
+    "serves self-hosted fonts: exact style-src 'self' and font-src 'self', no Google Fonts (ADR-012) in %s",
+    (env) => {
+      const csp = JSON.stringify(cspHeaderValue(templateFor(env)));
+      expect(csp).toContain("style-src 'self'; font-src 'self'; img-src");
+      expect(csp).not.toContain('fonts.googleapis.com');
+      expect(csp).not.toContain('fonts.gstatic.com');
+      expect(csp).not.toContain("'unsafe-inline'");
+      expect(csp).toContain("worker-src 'self' blob:; child-src blob:");
+    },
+  );
   it('widens connect-src and img-src with the terrain origin when terrainSourceUrl is set (A-39)', () => {
     const terrainSourceUrl = 'https://terrain.example.com/tiles/{z}/{x}/{y}.png';
     const system = webSystem('dev', { terrainSourceUrl });

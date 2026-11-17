@@ -18,6 +18,17 @@ import { useRuntimeConfig } from '../../shared/config/runtime-config';
 import { ErrorMessage, FieldErrorText } from '../../shared/errors/ErrorMessage';
 import { formatDateTime } from '../../shared/i18n/format';
 import { useLocale, useT, type MessageKey } from '../../shared/i18n/i18n';
+import {
+  Banner,
+  Button,
+  CONTROL_CLASS,
+  PageContainer,
+  PageHeader,
+  Panel,
+  SelectField,
+  TextField,
+  cx,
+} from '../../shared/ui';
 import { usePagedList } from '../paged-list';
 import { userRowView } from './row-views';
 import { applyRowResult } from './users-reducer';
@@ -126,87 +137,122 @@ export function UsersPage(): ReactElement {
   const togglingEmail = toggling?.user.email ?? '';
 
   return (
-    <>
-      <h1>{t('users.heading')}</h1>
+    <PageContainer>
+      <PageHeader title={t('users.heading')} />
 
       {state.status === 'loading' ? <p role="status">{t('common.loading')}</p> : null}
       {state.status === 'error' ? <ErrorMessage error={state.error} onRetry={list.reload} /> : null}
       {state.status === 'ready' ? (
         <>
           {state.items.length > 0 ? (
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">{t('users.columnEmail')}</th>
-                  <th scope="col">{t('users.columnRole')}</th>
-                  <th scope="col">{t('users.columnStatus')}</th>
-                  <th scope="col">{t('users.columnLastSignIn')}</th>
-                  <th scope="col">{t('users.changeRole')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {state.items.map((user) => {
-                  const view = userRowView(user);
-                  return (
-                    <tr key={user.userSub}>
-                      <td>{view.email}</td>
-                      <td>{t(view.roleKey)}</td>
-                      <td>{t(view.statusKey)}</td>
-                      <td>
-                        {view.lastSignIn === null
-                          ? t('common.notAvailable')
-                          : formatDateTime(locale, view.lastSignIn)}
-                      </td>
-                      <td>
-                        <select
-                          aria-label={t('users.changeRoleFor', { email: view.email })}
-                          value={user.role}
-                          onChange={(event) => {
-                            onChangeRole(user, event.target.value);
-                          }}
-                        >
-                          {ROLES.map((r) => (
-                            <option key={r} value={r}>
-                              {t(`roles.${r}` as MessageKey)}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          aria-label={t(
-                            view.action === 'disable' ? 'users.disableFor' : 'users.enableFor',
-                            { email: view.email },
-                          )}
-                          onClick={() => {
-                            setRowError(null);
-                            setToggling({ user, action: view.action });
-                          }}
-                        >
-                          {t(view.action === 'disable' ? 'common.disable' : 'common.enable')}
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <Panel className="mb-5 overflow-x-auto p-0">
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr>
+                    <th
+                      scope="col"
+                      className="border-b border-line-strong px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted"
+                    >
+                      {t('users.columnEmail')}
+                    </th>
+                    <th
+                      scope="col"
+                      className="border-b border-line-strong px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted"
+                    >
+                      {t('users.columnRole')}
+                    </th>
+                    <th
+                      scope="col"
+                      className="border-b border-line-strong px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted"
+                    >
+                      {t('users.columnStatus')}
+                    </th>
+                    <th
+                      scope="col"
+                      className="border-b border-line-strong px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted"
+                    >
+                      {t('users.columnLastSignIn')}
+                    </th>
+                    <th
+                      scope="col"
+                      className="border-b border-line-strong px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted"
+                    >
+                      {t('users.changeRole')}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {state.items.map((user) => {
+                    const view = userRowView(user);
+                    return (
+                      <tr key={user.userSub}>
+                        <td className="border-b border-line px-3 py-2 align-middle">
+                          {view.email}
+                        </td>
+                        <td className="border-b border-line px-3 py-2 align-middle">
+                          {t(view.roleKey)}
+                        </td>
+                        <td className="border-b border-line px-3 py-2 align-middle">
+                          {t(view.statusKey)}
+                        </td>
+                        <td className="border-b border-line px-3 py-2 align-middle">
+                          {view.lastSignIn === null
+                            ? t('common.notAvailable')
+                            : formatDateTime(locale, view.lastSignIn)}
+                        </td>
+                        <td className="border-b border-line px-3 py-2 align-middle">
+                          <select
+                            className={cx(CONTROL_CLASS, 'mr-2 inline-block w-auto')}
+                            aria-label={t('users.changeRoleFor', { email: view.email })}
+                            value={user.role}
+                            onChange={(event) => {
+                              onChangeRole(user, event.target.value);
+                            }}
+                          >
+                            {ROLES.map((r) => (
+                              <option key={r} value={r}>
+                                {t(`roles.${r}` as MessageKey)}
+                              </option>
+                            ))}
+                          </select>
+                          <Button
+                            aria-label={t(
+                              view.action === 'disable' ? 'users.disableFor' : 'users.enableFor',
+                              { email: view.email },
+                            )}
+                            onClick={() => {
+                              setRowError(null);
+                              setToggling({ user, action: view.action });
+                            }}
+                          >
+                            {t(view.action === 'disable' ? 'common.disable' : 'common.enable')}
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </Panel>
           ) : null}
           {state.error === null ? null : <ErrorMessage error={state.error} />}
           {state.nextCursor === null ? null : (
-            <button type="button" disabled={state.loadingMore} onClick={list.loadMore}>
+            <Button disabled={state.loadingMore} onClick={list.loadMore}>
               {t('common.loadMore')}
-            </button>
+            </Button>
           )}
         </>
       ) : null}
       {rowError === null ? null : <ErrorMessage error={rowError} />}
 
-      <section aria-labelledby={`${emailId}-heading`}>
-        <h2 id={`${emailId}-heading`}>{t('users.addHeading')}</h2>
-        {config.emailSandbox ? <p>{t('users.sandboxNote')}</p> : null}
-        <form onSubmit={onAdd} noValidate>
-          <label htmlFor={emailId}>{t('common.email')}</label>
-          <input
+      <Panel aria-labelledby={`${emailId}-heading`} className="mt-6">
+        <h2 id={`${emailId}-heading`} className="mt-0">
+          {t('users.addHeading')}
+        </h2>
+        {config.emailSandbox ? <Banner className="mb-4">{t('users.sandboxNote')}</Banner> : null}
+        <form onSubmit={onAdd} noValidate className="flex max-w-md flex-col gap-4">
+          <TextField
+            label={t('common.email')}
             id={emailId}
             type="email"
             value={email}
@@ -216,12 +262,14 @@ export function UsersPage(): ReactElement {
             onChange={(event) => {
               setEmail(event.target.value);
             }}
+            error={
+              addError === null ? null : (
+                <FieldErrorText error={addError} path={EMAIL_PATH} id={emailErrorId} />
+              )
+            }
           />
-          {addError === null ? null : (
-            <FieldErrorText error={addError} path={EMAIL_PATH} id={emailErrorId} />
-          )}
-          <label htmlFor={roleId}>{t('common.role')}</label>
-          <select
+          <SelectField
+            label={t('common.role')}
             id={roleId}
             required
             value={role}
@@ -229,6 +277,11 @@ export function UsersPage(): ReactElement {
             onChange={(event) => {
               setRole(event.target.value);
             }}
+            error={
+              addError === null ? null : (
+                <FieldErrorText error={addError} path={ROLE_PATH} id={roleErrorId} />
+              )
+            }
           >
             <option value="">{t('users.rolePlaceholder')}</option>
             {ROLES.map((r) => (
@@ -236,19 +289,18 @@ export function UsersPage(): ReactElement {
                 {t(`roles.${r}` as MessageKey)}
               </option>
             ))}
-          </select>
-          {addError === null ? null : (
-            <FieldErrorText error={addError} path={ROLE_PATH} id={roleErrorId} />
-          )}
-          <button type="submit" disabled={add.state.status === 'pending'}>
-            {t('users.addAction')}
-          </button>
+          </SelectField>
+          <div>
+            <Button type="submit" variant="primary" disabled={add.state.status === 'pending'}>
+              {t('users.addAction')}
+            </Button>
+          </div>
         </form>
-        {alreadyListed ? <p role="status">{t('users.alreadyListed')}</p> : null}
+        {alreadyListed ? <Banner className="mt-4">{t('users.alreadyListed')}</Banner> : null}
         {addError !== null && !roleConflict ? (
           <ErrorMessage error={addError} knownFieldPaths={KNOWN_PATHS} />
         ) : null}
-      </section>
+      </Panel>
 
       <ConfirmDialog
         open={toggling !== null}
@@ -264,6 +316,6 @@ export function UsersPage(): ReactElement {
           setToggling(null);
         }}
       />
-    </>
+    </PageContainer>
   );
 }

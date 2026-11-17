@@ -24,6 +24,15 @@ import { useApiClient } from '../../shared/api/use-api-client';
 import { ErrorMessage, FieldErrorText } from '../../shared/errors/ErrorMessage';
 import { formatDateTime } from '../../shared/i18n/format';
 import { useLocale, useT } from '../../shared/i18n/i18n';
+import {
+  PageContainer,
+  Banner,
+  Button,
+  PageHeader,
+  Panel,
+  SelectField,
+  TextField,
+} from '../../shared/ui';
 import { applyRowResult } from '../admin/users-reducer';
 import { useProject } from '../guard/project-context';
 import { usePagedList } from '../paged-list';
@@ -165,57 +174,67 @@ export function MembersPage(): ReactElement {
   const { state } = list;
 
   return (
-    <>
-      <h1>{t('members.heading')}</h1>
+    <PageContainer>
+      <PageHeader title={t('members.heading')} />
 
       {state.status === 'loading' ? <p role="status">{t('common.loading')}</p> : null}
       {state.status === 'error' ? <ErrorMessage error={state.error} onRetry={list.reload} /> : null}
       {state.status === 'ready' ? (
         <>
           {state.items.length === 0 ? (
-            <p>{t('members.empty')}</p>
+            <p className="text-muted">{t('members.empty')}</p>
           ) : (
-            <ul>
-              {state.items.map((member) => {
-                const view = memberRowView(member);
-                return (
-                  <li key={member.userSub}>
-                    <span>{view.primary}</span>
-                    {view.secondary === null ? null : <span>{view.secondary}</span>}
-                    <span>{t(view.roleKey)}</span>
-                    <time dateTime={view.addedAt}>{formatDateTime(locale, view.addedAt)}</time>
-                    <button
-                      type="button"
-                      aria-label={t('members.removeLabel', { name: view.primary })}
-                      onClick={() => {
-                        setRemoveError(null);
-                        setRemoving(member);
-                      }}
+            <Panel className="mb-5 p-0">
+              <ul className="m-0 list-none p-0">
+                {state.items.map((member) => {
+                  const view = memberRowView(member);
+                  return (
+                    <li
+                      key={member.userSub}
+                      className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-4 py-3 last:border-b-0"
                     >
-                      {t('common.remove')}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+                      <span className="min-w-0 flex-1 font-medium">{view.primary}</span>
+                      {view.secondary === null ? null : (
+                        <span className="text-muted">{view.secondary}</span>
+                      )}
+                      <span className="text-muted">{t(view.roleKey)}</span>
+                      <time dateTime={view.addedAt} className="text-muted">
+                        {formatDateTime(locale, view.addedAt)}
+                      </time>
+                      <Button
+                        aria-label={t('members.removeLabel', { name: view.primary })}
+                        onClick={() => {
+                          setRemoveError(null);
+                          setRemoving(member);
+                        }}
+                      >
+                        {t('common.remove')}
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Panel>
           )}
           {state.error === null ? null : <ErrorMessage error={state.error} />}
           {state.nextCursor === null ? null : (
-            <button type="button" disabled={state.loadingMore} onClick={list.loadMore}>
+            <Button disabled={state.loadingMore} onClick={list.loadMore}>
               {t('common.loadMore')}
-            </button>
+            </Button>
           )}
         </>
       ) : null}
       {removeError === null ? null : <ErrorMessage error={removeError} />}
 
-      <section aria-labelledby={`${emailId}-heading`}>
-        <h2 id={`${emailId}-heading`}>{t('members.addHeading')}</h2>
+      <Panel aria-labelledby={`${emailId}-heading`} className="mt-6">
+        <h2 id={`${emailId}-heading`} className="mt-0">
+          {t('members.addHeading')}
+        </h2>
         {formOpen ? (
-          <form onSubmit={onAdd} noValidate>
+          <form onSubmit={onAdd} noValidate className="flex max-w-md flex-col gap-4">
             {pickerError === null ? null : <ErrorMessage error={pickerError} />}
-            <label htmlFor={pickId}>{t('members.pickLabel')}</label>
-            <select
+            <SelectField
+              label={t('members.pickLabel')}
               id={pickId}
               value=""
               onChange={(event) => {
@@ -228,9 +247,9 @@ export function MembersPage(): ReactElement {
                   {user.email}
                 </option>
               ))}
-            </select>
-            <label htmlFor={emailId}>{t('common.email')}</label>
-            <input
+            </SelectField>
+            <TextField
+              label={t('common.email')}
               id={emailId}
               type="email"
               value={email}
@@ -240,28 +259,31 @@ export function MembersPage(): ReactElement {
               onChange={(event) => {
                 setEmail(event.target.value);
               }}
+              error={
+                addError === null || notAllowlisted ? null : (
+                  <FieldErrorText error={addError} path={EMAIL_PATH} id={errorId} />
+                )
+              }
             />
-            {addError === null || notAllowlisted ? null : (
-              <FieldErrorText error={addError} path={EMAIL_PATH} id={errorId} />
-            )}
-            <button type="submit" disabled={add.state.status === 'pending'}>
-              {t('members.addAction')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setFormOpen(false);
-                setEmail('');
-                setPicker(null);
-                add.reset();
-              }}
-            >
-              {t('common.cancel')}
-            </button>
+            <div className="flex gap-2">
+              <Button type="submit" variant="primary" disabled={add.state.status === 'pending'}>
+                {t('members.addAction')}
+              </Button>
+              <Button
+                onClick={() => {
+                  setFormOpen(false);
+                  setEmail('');
+                  setPicker(null);
+                  add.reset();
+                }}
+              >
+                {t('common.cancel')}
+              </Button>
+            </div>
           </form>
         ) : (
-          <button
-            type="button"
+          <Button
+            variant="primary"
             onClick={() => {
               add.reset();
               setNotice(null);
@@ -269,18 +291,20 @@ export function MembersPage(): ReactElement {
             }}
           >
             {t('members.addAction')}
-          </button>
+          </Button>
         )}
-        {notice === 'alreadyMember' ? <p role="status">{t('members.alreadyMember')}</p> : null}
+        {notice === 'alreadyMember' ? (
+          <Banner className="mt-4">{t('members.alreadyMember')}</Banner>
+        ) : null}
         {notAllowlisted ? (
-          <p role="alert">
+          <Banner tone="danger" className="mt-4">
             {t('members.notAllowlisted')} <Link to="/admin/users">{t('members.usersLink')}</Link>
-          </p>
+          </Banner>
         ) : null}
         {addError !== null && !notAllowlisted ? (
           <ErrorMessage error={addError} knownFieldPaths={KNOWN_PATHS} />
         ) : null}
-      </section>
+      </Panel>
 
       <ConfirmDialog
         open={removing !== null}
@@ -292,6 +316,6 @@ export function MembersPage(): ReactElement {
           setRemoving(null);
         }}
       />
-    </>
+    </PageContainer>
   );
 }

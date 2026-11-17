@@ -385,49 +385,20 @@ export const AUTH_STACK_PATH_SUPPRESSIONS: readonly PathScopedSuppression[] = [
  * synthesized; the shape above is built so those are additive.
  */
 /**
- * The Agents_Stack path-scoped suppressions (Requirement 13, task 13.1). The
- * runtime log-group retention is set by a `PutRetentionPolicy` `AwsCustomResource`,
- * whose SDK-call provider Lambda CDK synthesizes as the shared
- * `AWS679f53fac002430cb0da5b7982bd2287` singleton. Two `AwsSolutions` findings on
- * that framework-owned role are deliberate, each scoped to exactly the provider
- * role so the rule stays active everywhere else in the stack:
- *
- * - `IAM4` (AWS-managed policy): CDK gives the framework provider role
- *   `AWSLambdaBasicExecutionRole` for its own CloudWatch Logs access. The role is
- *   framework-owned (we do not author it) and that managed policy grants only the
- *   standard Lambda log-write actions on the provider function's own log group.
- *   `appliesTo` pins the suppression to that one managed policy.
- * - `IAM5` (wildcard resource): the custom resource's own inline policy grants
- *   `logs:PutRetentionPolicy` on exactly the one runtime log group, expressed as
- *   `<group-arn>:*` and `<group-arn>` — the `:*` is the log-stream wildcard under
- *   one specific group, not a cross-resource wildcard, and the action never
- *   touches S3 or DynamoDB (AGENT_NO_DATA is about the runtime *roles*; this is
- *   the retention provider).
- *
- * The two AgentCore runtime *execution* roles themselves need no suppression:
- * they are rendered from `PERMISSIONS` with fully-scoped ARNs (Bedrock model
- * list, own ECR repository, own SSM parameter) and the own-log-group policy is a
- * separate, log-group-scoped statement.
+ * The Agents_Stack path-scoped suppressions (Requirement 13). None remain: the
+ * runtime log groups are explicit `AWS::Logs::LogGroup` resources, so the stack
+ * has no `AwsCustomResource` provider role. The two AgentCore runtime
+ * *execution* roles need no path suppression: they are rendered from
+ * `PERMISSIONS` with fully-scoped ARNs.
  */
-export const AGENTS_STACK_PATH_SUPPRESSIONS: readonly PathScopedSuppression[] = [
-  {
-    path: 'AWS679f53fac002430cb0da5b7982bd2287/ServiceRole/Resource',
-    id: 'AwsSolutions-IAM4',
-    reason:
-      'CDK framework-owned AwsCustomResource provider role for the runtime log-group retention (PutRetentionPolicy, 5.12). AWSLambdaBasicExecutionRole grants only standard Lambda log writes to the provider function; the custom resource itself holds only logs:PutRetentionPolicy scoped to the one runtime log group.',
-    appliesTo: [
-      'Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole',
-    ],
-  },
-] as const;
+export const AGENTS_STACK_PATH_SUPPRESSIONS: readonly PathScopedSuppression[] = [] as const;
 
 /**
- * The stack-level Agents_Stack suppression for the runtime log-retention custom
- * resources. Each agent's `CustomResourcePolicy` grants `logs:PutRetentionPolicy`
- * on exactly its own runtime log group, expressed as `<group-arn>:*` — the `:*`
- * is the log-stream wildcard under one specific group, not a cross-resource
- * wildcard. `appliesTo` pins the suppression to those two exact resource
- * findings, so any other IAM5 finding in the Agents_Stack still fails synth. The
+ * The stack-level Agents_Stack IAM5 suppressions. Each runtime role's own-log
+ * write is `logs:CreateLogStream` / `PutLogEvents` on exactly its own runtime
+ * log group, expressed as `<group-arn>:*` — the log-stream wildcard under one
+ * group, not a cross-resource wildcard. `appliesTo` pins it to those two exact
+ * resources so any other IAM5 finding in the Agents_Stack still fails synth. The
  * token placeholders (`<PlanningRuntime.AgentRuntimeId>` etc.) are the forms
  * cdk-nag renders for the unresolved runtime-id tokens in the ARN.
  */
@@ -441,7 +412,7 @@ export const AGENTS_STACK_IAM5_SUPPRESSIONS: readonly NagSuppression[] = [
   {
     id: 'AwsSolutions-IAM5',
     reason:
-      'Runtime log-retention custom resources: logs:PutRetentionPolicy scoped to exactly one AgentCore runtime log group each (<group-arn>:* is the log-stream wildcard under a single group, not a cross-resource wildcard). Neither provider touches S3 or DynamoDB (13.1, 13.4).',
+      'Runtime role own-log write: logs:CreateLogStream / logs:PutLogEvents scoped to exactly one AgentCore runtime log group each (<group-arn>:* is the log-stream wildcard under a single group, not a cross-resource wildcard). No S3 or DynamoDB access (13.1, 13.4).',
     appliesTo: [
       // cdk-nag `{ regex: '/.../' }` form: any region segment, but the account,
       // the log-group path and the runtime-id token stay pinned (anchored). The

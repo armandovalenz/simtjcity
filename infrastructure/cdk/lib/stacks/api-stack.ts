@@ -523,7 +523,10 @@ export class ApiStack extends SimtjStack {
     // `https://<apiDomainName>`. The one assignment to `this.apiBaseUrl` happens
     // in 9b (after the custom-domain block) so the readonly field is written once
     // and the SSM parameters (section 10) read the finalized value.
-    const defaultStageUrl = this.defaultStage.url;
+    // `apiEndpoint` has no trailing slash, unlike `HttpStage.url`; the web
+    // RuntimeConfigSchema rejects a trailing slash and a CSP source with a path
+    // matches only that exact path.
+    const defaultStageUrl = this.httpApi.apiEndpoint;
 
     // 6. The shared ArnContext ------------------------------------------------
     //

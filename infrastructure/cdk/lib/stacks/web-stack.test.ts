@@ -97,6 +97,7 @@ const prefixWord = (env: Env): string => (env === 'dev' ? 'Dev' : 'Demo');
  */
 interface WebSystem {
   web: WebStack;
+  api: ApiStack;
   template: Template;
   cspInputs: {
     apiOrigin: string;
@@ -186,6 +187,7 @@ function webSystem(env: Env, top: Record<string, unknown> = {}): WebSystem {
 
   return {
     web,
+    api,
     template: Template.fromStack(web),
     cspInputs: {
       apiOrigin: api.apiBaseUrl,
@@ -698,5 +700,88 @@ describe('Feature: infrastructure-security — Web_Stack webDistPath sources', (
     expect(files).toContainEqual(['placeholder.txt']);
     expect(files).toContainEqual(['index.html']);
     expect(files).not.toContainEqual(['x.js']);
+  });
+});
+
+// ---- Runtime_Config apiBaseUrl regression (no trailing slash) ----------------
+
+/** Resolve a token string to a literal, replacing every non-literal part with a stand-in. */
+function flattenResolved(value: unknown): string {
+  if (typeof value === 'string') return value;
+  const join = (value as { 'Fn::Join'?: [string, unknown[]] })['Fn::Join'];
+  if (join !== undefined) {
+    const [sep, parts] = join;
+    return parts.map(flattenResolved).join(sep);
+  }
+  const getAtt = (value as { 'Fn::GetAtt'?: [string, string] })['Fn::GetAtt'];
+  // `AWS::ApiGatewayV2::Api.ApiEndpoint` is `https://<id>.execute-api.<region>.<suffix>`, no trailing slash.
+  if (getAtt?.[1] === 'ApiEndpoint')
+    return 'https://abcdef1234.execute-api.us-west-2.amazonaws.com';
+  if ((value as { Ref?: string }).Ref === 'AWS::Region') return 'us-west-2';
+  if ((value as { Ref?: string }).Ref === 'AWS::URLSuffix') return 'amazonaws.com';
+  return 'abcdef1234';
+}
+
+describe.each(ENVS)('Runtime_Config apiBaseUrl is a valid web apiBaseUrl in %s', (env) => {
+  it('has no trailing slash, query or fragment and passes the real web RuntimeConfigSchema', async () => {
+    const { api, web, cspInputs } = webSystem(env);
+    const resolved = api.resolve(api.apiBaseUrl) as unknown;
+    const parts = (resolved as { 'Fn::Join'?: [string, unknown[]] })['Fn::Join']?.[1];
+    if (parts !== undefined) {
+      const last = parts[parts.length - 1];
+      expect(typeof last === 'string' ? last.endsWith('/') : false).toBe(false);
+    }
+    const apiBaseUrl = flattenResolved(resolved);
+    expect(apiBaseUrl).toMatch(/^https:\/\/[^/?#]+$/);
+    expect(JSON.stringify(web.resolve(api.apiBaseUrl))).toContain('ApiEndpoint');
+
+    // cognitoDomain: same shape rules (https, no trailing slash, query or fragment).
+    const cognitoResolved = web.resolve(cspInputs.cognitoOrigin) as unknown;
+    const cognitoParts = (cognitoResolved as { 'Fn::Join'?: [string, unknown[]] })['Fn::Join']?.[1];
+    if (cognitoParts !== undefined) {
+      const last = cognitoParts[cognitoParts.length - 1];
+      expect(typeof last === 'string' ? last.endsWith('/') : false).toBe(false);
+    }
+    expect(flattenResolved(cognitoResolved)).toMatch(/^https:\/\/[^/?#]+$/);
+
+    const { buildRuntimeConfig } = await import('../runtime-config.js');
+    const built = buildRuntimeConfig(configFor(env), {
+      cognitoUserPoolId: 'us-west-2_AbCdEf123',
+      cognitoClientId: 'abcdef1234567890',
+      iotEndpoint: 'abc123-ats.iot.us-west-2.amazonaws.com',
+      executeApiBaseUrl: apiBaseUrl,
+      fallbackMode: 'off',
+    } as never) as unknown as Record<string, unknown>;
+    const webSchemaPath = join(
+      import.meta.dirname,
+      '../../../../apps/web/src/shared/config/runtime-config.ts',
+    );
+    const mod = (await import(/* @vite-ignore */ webSchemaPath)) as {
+      RuntimeConfigSchema: {
+        safeParse: (v: unknown) => { success: boolean; error?: { issues: { path: unknown[] }[] } };
+      };
+    };
+    const result = mod.RuntimeConfigSchema.safeParse({
+      ...built,
+      tileApiKey: 'abcdefgh12345678',
+    });
+    const apiIssues = (result.error?.issues ?? []).filter((i) => i.path[0] === 'apiBaseUrl');
+    expect(apiIssues).toEqual([]);
+  });
+
+  it('rejects the old stage-url form with a trailing slash (schema guard is live)', async () => {
+    const webSchemaPath = join(
+      import.meta.dirname,
+      '../../../../apps/web/src/shared/config/runtime-config.ts',
+    );
+    const mod = (await import(/* @vite-ignore */ webSchemaPath)) as {
+      RuntimeConfigSchema: {
+        safeParse: (v: unknown) => { error?: { issues: { path: unknown[] }[] } };
+      };
+    };
+    const r = mod.RuntimeConfigSchema.safeParse({
+      apiBaseUrl: 'https://x.execute-api.us-west-2.amazonaws.com/',
+    });
+    expect((r.error?.issues ?? []).some((i) => i.path[0] === 'apiBaseUrl')).toBe(true);
   });
 });

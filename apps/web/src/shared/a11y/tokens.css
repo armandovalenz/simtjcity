@@ -1,14 +1,78 @@
+/* The one token source for the SimTJ City design system (ADR-012, design/DESIGN.md).
+   Plain CSS custom properties with no Tailwind directives, so browser tests and features can
+   import this file alone. `theme/theme.css` maps these names into Tailwind v4 with `@theme inline`.
+   `a11y/tokens.ts` mirrors the color values, and `theme/theme.test.ts` keeps the two in step and
+   checks the WCAG AA contrast of every text/background pair.
+   Red, amber and green are reserved for data; chrome uses blue-violet and neutral hues. */
 :root {
+  color-scheme: dark;
+
+  /* Surfaces and text */
   --surface: #121826;
   --surface-raised: #1b2335;
-  --primary: #4f46e5;
+  --surface-sunken: #0d1220;
+  --surface-overlay: #26314a;
   --on-surface: #e6e9f2;
+  --on-surface-muted: #a8b3cc;
+  --border: #2d3852;
+  --border-strong: #7f8cab;
+
+  /* Primary action (blue-violet seed #4F46E5) */
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --on-primary: #ffffff;
+
+  /* Destructive action and error text. Rose, not the data ramp's red. */
+  --danger: #9f1239;
+  --danger-hover: #881337;
+  --on-danger: #ffffff;
+  --danger-text: #fda4af;
+
+  /* Focus ring: 2 px outline, 2 px offset, at least 3:1 on every surface */
   --focus-ring: #a5b4fc;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+
+  /* Label bar (existing names) */
   --label-fg: #e0e7ff;
   --label-bg: #1e1b4b;
+
+  /* Truthfulness chips. Each is also spelled out in text, so color is never the only cue. */
+  --live-fg: #a5f3fc;
+  --live-bg: #164e63;
+  --replay-fg: #ddd6fe;
+  --replay-bg: #4c1d95;
+  --synthetic-fg: #f5d0fe;
+  --synthetic-bg: #701a75;
+  --simulated-fg: #bfdbfe;
+  --simulated-bg: #1e3a8a;
+
+  /* Spacing (4 px base), radii (ROUND_EIGHT) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-8: 3rem;
+  --corner-sm: 0.25rem;
+  --corner-md: 0.5rem;
+  --corner-lg: 0.75rem;
+
+  /* Type */
+  --family-headline: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --family-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --family-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --type-xs: 0.75rem;
+  --type-sm: 0.875rem;
+  --type-base: 1rem;
+  --type-lg: 1.125rem;
+  --type-xl: 1.25rem;
+  --type-2xl: 1.5rem;
+  --type-3xl: 1.875rem;
 }
 
 :focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }

@@ -64,7 +64,7 @@ function dedupe(values: readonly string[]): string[] {
  * stays exactly `'self'`.
  */
 export function buildCsp(i: CspInput): string {
-  const styleSrc = dedupe(["'self'", 'https://fonts.googleapis.com', ...(i.extraStyleSrc ?? [])]);
+  const styleSrc = dedupe(["'self'", ...(i.extraStyleSrc ?? [])]);
 
   const imgSrc = dedupe([
     "'self'",
@@ -91,7 +91,7 @@ export function buildCsp(i: CspInput): string {
     ['worker-src', ["'self'", 'blob:']],
     ['child-src', ['blob:']],
     ['style-src', styleSrc],
-    ['font-src', ["'self'", 'https://fonts.gstatic.com']],
+    ['font-src', ["'self'"]],
     ['img-src', imgSrc],
     ['connect-src', connectSrc],
     ['frame-ancestors', ["'none'"]],

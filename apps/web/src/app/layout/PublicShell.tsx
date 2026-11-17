@@ -3,6 +3,8 @@
 // Navigation, no Account_Menu and no Label_Bar, because there is no Current_Role to act on.
 import type { ReactElement, ReactNode } from 'react';
 import { LiveRegion } from '../../shared/a11y/LiveRegion';
+import { Brand } from './Brand';
+import { useT } from '../../shared/i18n/i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { RouteFocus, type TitleRouteId } from './RouteFocus';
 import { SkipLink } from './SkipLink';
@@ -11,13 +13,15 @@ export function PublicShell(props: {
   readonly routeId: TitleRouteId;
   readonly children?: ReactNode;
 }): ReactElement {
+  const t = useT();
   return (
     <>
       <SkipLink />
-      <header>
+      <header className="flex items-center justify-between gap-4 border-b border-line bg-raised px-6 py-2">
+        <Brand label={t('common.appName')} />
         <LanguageSwitcher />
       </header>
-      <main id="main" tabIndex={-1}>
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-md px-6 py-16">
         <RouteFocus routeId={props.routeId} />
         {props.children}
       </main>

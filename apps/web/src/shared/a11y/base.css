@@ -1,25 +1,49 @@
-/* Base element styles on the dark surface tokens (Requirements 10.5, 10.6). Without these the
-   browser's default link color (#0000ee) sits on --surface-raised at a 1.66:1 contrast, and links
-   are smaller than the 24 x 24 CSS pixel pointer target of WCAG 2.2 (2.5.8). */
+/* Base element styles on the surface tokens (WCAG AA contrast, 2.5.8 target size). Plain CSS so
+   feature browser tests can import it alone; `theme.css` imports it into the Tailwind `base`
+   layer so utility classes still win over these rules. */
+html {
+  font-family: var(--family-body);
+  font-size: 100%;
+}
 body {
   margin: 0;
   background: var(--surface);
   color: var(--on-surface);
+  font-size: var(--type-sm);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
-
+h1,
+h2,
+h3 {
+  font-family: var(--family-headline);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+h1 {
+  font-size: var(--type-2xl);
+  line-height: 1.25;
+}
+h2 {
+  font-size: var(--type-lg);
+  line-height: 1.3;
+}
 a,
 a:visited {
   color: var(--focus-ring);
+  text-underline-offset: 3px;
 }
-
+/* WCAG 2.2 target size (2.5.8): at least 24 CSS px. */
 a {
   display: inline-block;
   min-height: 24px;
   line-height: 24px;
 }
-
 button,
 select,
 input {
   min-height: 24px;
+}
+button:not(:disabled) {
+  cursor: pointer;
 }

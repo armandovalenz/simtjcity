@@ -39,11 +39,13 @@
 //    `buildCsp` with the API, Cognito and IoT WSS origins (and the
 //    `terrainSourceUrl` origin in `connect-src`/`img-src` when set).
 //
-//  - Two `BucketDeployment`s writing the SPA into the Web_Bucket:
+//  - `BucketDeployment`s writing the SPA into the Web_Bucket:
 //      · Assets — the hashed, content-addressed `/assets/*` bundle, with
 //        immutable `Cache-Control` and `prune: false` (never delete objects a
 //        prior deployment wrote; the shell deployment and the invalidation keep
-//        the entry points fresh).
+//        the entry points fresh). One catch-all deployment plus one per typed
+//        extension (`ASSET_CONTENT_TYPES`) so fonts get `font/woff2`, not
+//        `binary/octet-stream`.
 //      · Shell — `index.html`, the root files and the Runtime_Config
 //        `config.json` (from `buildRuntimeConfig`), with `no-cache` so a browser
 //        always revalidates the entry points, plus a CloudFront invalidation of
@@ -99,7 +101,12 @@ import {
   ObjectOwnership,
   type IBucket,
 } from 'aws-cdk-lib/aws-s3';
-import { BucketDeployment, CacheControl, Source } from 'aws-cdk-lib/aws-s3-deployment';
+import {
+  BucketDeployment,
+  CacheControl,
+  type ISource,
+  Source,
+} from 'aws-cdk-lib/aws-s3-deployment';
 import { StringParameter } from 'aws-cdk-lib/aws-ssm';
 import type { IUserPool } from 'aws-cdk-lib/aws-cognito';
 import type { Construct } from 'constructs';
@@ -155,6 +162,22 @@ const SHELL_INVALIDATION_PATHS = ['/index.html', '/config.json'] as const;
 
 /** Built-output paths the Shell deployment must not upload (see 7b). */
 const SHELL_DIST_EXCLUDES: string[] = ['assets', '.vite', 'config.json'];
+
+/**
+ * The `Content-Type` of each hashed-asset extension the SPA ships. `.woff2` and
+ * `.woff` are the ones `aws s3 sync` does not know (it uploads them as
+ * `binary/octet-stream`); the rest are pinned so no type depends on the
+ * deployment Lambda's MIME database. JavaScript is `text/javascript` (RFC 9239).
+ */
+export const ASSET_CONTENT_TYPES: Readonly<Record<string, string>> = Object.freeze({
+  woff2: 'font/woff2',
+  woff: 'font/woff',
+  css: 'text/css',
+  js: 'text/javascript',
+  json: 'application/json',
+  svg: 'image/svg+xml',
+});
+const TYPED_ASSET_EXTENSIONS: readonly string[] = Object.keys(ASSET_CONTENT_TYPES);
 
 /** Props for the Web_Stack. */
 export interface WebStackProps extends SimtjStackProps {
@@ -414,22 +437,43 @@ export class WebStack extends SimtjStack {
     // 7a. Assets — the hashed, content-addressed `/assets/*` bundle. Immutable
     // cache headers (one year, `immutable`) because each asset's name carries its
     // content hash (21.17).
+    //
+    // Content types. `aws s3 sync` guesses a type from the file extension and
+    // falls back to `binary/octet-stream` for fonts, which browsers refuse to
+    // use under `X-Content-Type-Options: nosniff`. A BucketDeployment sets ONE
+    // content type for everything it uploads, so each typed extension gets its
+    // own deployment (`exclude *`, `include *.<ext>`) and the catch-all
+    // `Assets` deployment excludes exactly those extensions. All of them write
+    // under `assets/` with the same immutable cache headers and never prune.
+    const assetSource = (): ISource =>
+      distPath !== undefined
+        ? Source.asset(path.join(distPath, 'assets'))
+        : Source.data('placeholder.txt', '');
+    const immutableCache = (): CacheControl[] => [
+      CacheControl.setPublic(),
+      CacheControl.maxAge(IMMUTABLE_ASSET_MAX_AGE),
+      CacheControl.immutable(),
+    ];
     new BucketDeployment(this, 'Assets', {
       destinationBucket: this.webBucket,
       destinationKeyPrefix: 'assets',
-      sources: [
-        distPath !== undefined
-          ? Source.asset(path.join(distPath, 'assets'))
-          : Source.data('placeholder.txt', ''),
-      ],
+      sources: [assetSource()],
       prune: false,
-      cacheControl: [
-        CacheControl.setPublic(),
-        CacheControl.maxAge(IMMUTABLE_ASSET_MAX_AGE),
-        CacheControl.immutable(),
-      ],
+      exclude: TYPED_ASSET_EXTENSIONS.map((ext) => `*.${ext}`),
+      cacheControl: immutableCache(),
     });
-
+    for (const [ext, contentType] of Object.entries(ASSET_CONTENT_TYPES)) {
+      new BucketDeployment(this, `Assets-${ext}`, {
+        destinationBucket: this.webBucket,
+        destinationKeyPrefix: 'assets',
+        sources: [assetSource()],
+        prune: false,
+        exclude: ['*'],
+        include: [`*.${ext}`],
+        contentType,
+        cacheControl: immutableCache(),
+      });
+    }
     // 7b. Shell — `index.html`, the root files and the Runtime_Config
     // `config.json` (from `buildRuntimeConfig`), with `no-cache` so the browser
     // always revalidates the entry points, plus a CloudFront invalidation of

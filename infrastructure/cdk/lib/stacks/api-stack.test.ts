@@ -828,7 +828,8 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
       );
       const projectsActions = actionsOf(projectsStmt);
       expect(projectsActions).toContain('dynamodb:PutItem');
-      expect(projectsActions).toContain('dynamodb:ConditionCheckItem');
+      // The transaction is Put + Update; the API never condition-checks another item.
+      expect(projectsActions).not.toContain('dynamodb:ConditionCheckItem');
 
       // lambda:InvokeFunction targets exactly the worker function, never a wildcard.
       const invoke = only(statements.filter((s) => actionsOf(s).includes('lambda:InvokeFunction')));

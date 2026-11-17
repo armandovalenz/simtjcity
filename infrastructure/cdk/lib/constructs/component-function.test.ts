@@ -150,11 +150,13 @@ describe('ComponentFunction', () => {
     const template = Template.fromStack(stack);
     const policies = JSON.stringify(template.findResources('AWS::IAM::Policy'));
 
-    // The project entry (IR-005): DynamoDB read/create + ConditionCheckItem with
-    // the LeadingKeys condition on the Projects_Table and its indexes.
+    // The project entry (IR-005, IAM audit): the exact commands of the three
+    // project routes, each under its own LeadingKeys condition.
     expect(policies).toContain('dynamodb:GetItem');
-    expect(policies).toContain('dynamodb:ConditionCheckItem');
+    expect(policies).toContain('dynamodb:BatchGetItem');
+    expect(policies).toContain('dynamodb:UpdateItem');
     expect(policies).toContain('dynamodb:LeadingKeys');
+    expect(policies).not.toContain('cognito-idp');
     // The own-log-group statement the construct adds (not emitted by
     // toPolicyStatements): CreateLogStream + PutLogEvents on the group's streams.
     expect(policies).toContain('logs:CreateLogStream');

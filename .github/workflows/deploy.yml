@@ -167,6 +167,7 @@ jobs:
             -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST || 'UNSET' }}" \
             -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST || 'UNSET' }}" \
             -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID || 'UNSET' }}" \
+            -c webDistPath="$GITHUB_WORKSPACE/apps/web/dist" \
             2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
           echo '```' >>"$GITHUB_STEP_SUMMARY"
 
@@ -266,7 +267,8 @@ jobs:
             -c sumoImageDigest="${{ vars.SUMO_IMAGE_DIGEST || 'UNSET' }}" \
             -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST || 'UNSET' }}" \
             -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST || 'UNSET' }}" \
-            -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID || 'UNSET' }}"
+            -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID || 'UNSET' }}" \
+            -c webDistPath="$GITHUB_WORKSPACE/apps/web/dist"
 
       - name: CDK deploy
         run: |
@@ -279,4 +281,5 @@ jobs:
             -c sumoImageDigest="${{ vars.SUMO_IMAGE_DIGEST || 'UNSET' }}" \
             -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST || 'UNSET' }}" \
             -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST || 'UNSET' }}" \
-            -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID || 'UNSET' }}"
+            -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID || 'UNSET' }}" \
+            -c webDistPath="$GITHUB_WORKSPACE/apps/web/dist"

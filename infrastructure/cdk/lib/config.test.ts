@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import cdkJson from '../cdk.json' with { type: 'json' };
@@ -324,3 +327,27 @@ function catchError(fn: () => unknown): ConfigError {
   }
   throw new Error('expected the call to throw');
 }
+
+describe('loadConfig — webDistPath', () => {
+  const load = (value: unknown): ReturnType<typeof loadConfig> =>
+    loadConfig(reader({ env: 'dev', region: 'us-west-2', webDistPath: value }, COMMITTED), {});
+
+  it('is undefined when unset or the UNSET placeholder', () => {
+    expect(load(undefined).web.distPath).toBeUndefined();
+    expect(load('UNSET').web.distPath).toBeUndefined();
+  });
+
+  it('accepts a directory holding index.html and rejects anything else', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'simtj-dist-cfg-'));
+    try {
+      expect(() => load(dir)).toThrow('SIMTJ_CONFIG_INVALID: webDistPath');
+      writeFileSync(join(dir, 'index.html'), '<!doctype html>');
+      expect(load(dir).web.distPath).toBe(dir);
+      expect(() => load(join(dir, 'index.html'))).toThrow('SIMTJ_CONFIG_INVALID: webDistPath');
+      expect(() => load(join(dir, 'missing'))).toThrow('SIMTJ_CONFIG_INVALID: webDistPath');
+      expect(() => load('')).toThrow('SIMTJ_CONFIG_INVALID: webDistPath');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

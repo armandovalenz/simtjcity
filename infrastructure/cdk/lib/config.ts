@@ -9,8 +9,8 @@
 // and never carries the rejected value (so a mistyped secret cannot reach CI
 // logs).
 
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { EMAIL_PATTERN, MAX_RUN_DURATION_SECONDS } from '@simtj/contracts';
@@ -109,6 +109,11 @@ export interface InfraConfig {
     readonly origins: readonly string[];
     readonly apiDomainName?: string;
     readonly authDomainName?: string;
+    /**
+     * Absolute path of the built SPA (`apps/web/dist`) to deploy; `undefined`
+     * keeps the inline placeholder sources (offline synth, tests).
+     */
+    readonly distPath?: string;
   };
   readonly auth: {
     readonly domainPrefix: string;
@@ -185,6 +190,7 @@ export const CONTEXT_KEYS = [
   'webHostedZoneName',
   'webHostedZoneId',
   'webOrigins',
+  'webDistPath',
   'apiDomainName',
   'authDomainName',
   'authDomainPrefix',
@@ -420,6 +426,9 @@ export function loadConfig(
   // webOrigins: exactly the allowed list.
   const origins = resolveWebOrigins(get('webOrigins'), env, webDomainName);
 
+  // webDistPath: optional built-SPA directory; must exist and hold index.html.
+  const distPath = resolveWebDistPath(get('webDistPath'));
+
   // apiDomainName / authDomainName (P1): strict subdomains when set.
   const apiDomainName = optionalSubdomain(get('apiDomainName'), 'apiDomainName', hostedZoneName);
   const authDomainName = optionalSubdomain(get('authDomainName'), 'authDomainName', hostedZoneName);
@@ -570,6 +579,7 @@ export function loadConfig(
       hostedZoneId: webHostedZoneId,
       hostedZoneName,
       origins,
+      ...(distPath !== undefined ? { distPath } : {}),
       ...(apiDomainName !== undefined ? { apiDomainName } : {}),
       ...(authDomainName !== undefined ? { authDomainName } : {}),
     },
@@ -678,6 +688,26 @@ function readRegisterIds(): ReadonlySet<string> {
 
 /** Upper bound of `runTaskTimeoutSeconds`: `MAX_RUN_DURATION_SECONDS + 3600`. */
 const MAX_RUN_TASK_TIMEOUT = MAX_RUN_DURATION_SECONDS + 3_600;
+
+/**
+ * Resolve the optional `webDistPath`: an existing directory containing
+ * `index.html`, returned as an absolute path. `UNSET` (the workflow placeholder)
+ * counts as unset. Anything else is `INVALID: webDistPath`.
+ */
+function resolveWebDistPath(raw: unknown): string | undefined {
+  if (raw === undefined) return undefined;
+  const value = asString(raw, 'webDistPath');
+  if (value === 'UNSET') return undefined;
+  const abs = resolvePath(value);
+  try {
+    if (!statSync(abs).isDirectory() || !statSync(join(abs, 'index.html')).isFile()) {
+      throw new ConfigError('INVALID', 'webDistPath');
+    }
+  } catch {
+    throw new ConfigError('INVALID', 'webDistPath');
+  }
+  return abs;
+}
 
 /** Validate an optional 12-digit account id. */
 function optionalAccount(raw: unknown, key: string): string | undefined {

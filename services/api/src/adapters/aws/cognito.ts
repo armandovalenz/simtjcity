@@ -1,3 +1,4 @@
+import { tagAwsErrors } from '../../log/failure.js';
 import {
   AdminAddUserToGroupCommand,
   AdminCreateUserCommand,
@@ -78,6 +79,7 @@ export class AwsCognito implements CognitoPort {
 
   constructor(options: AwsCognitoOptions) {
     this.client = options.client;
+    tagAwsErrors(options.client);
     this.userPoolId = options.userPoolId;
   }
 

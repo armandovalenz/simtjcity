@@ -51,9 +51,9 @@ def test_to_document_shape_and_determinism() -> None:
     )
 
 
-def test_version_1_3_0_records_drivable_only_and_street_names_in_netconvert_options() -> None:
+def test_version_1_3_1_records_drivable_only_and_street_names_in_netconvert_options() -> None:
     s = ConversionSettings()
-    assert s.settings_version == "1.3.0"
+    assert s.settings_version == "1.3.1"
     assert ("--keep-edges.by-vclass", "passenger,bus") in s.netconvert_options
     assert ("--output.street-names", "true") in s.netconvert_options
     names = {
@@ -81,3 +81,37 @@ def test_quality_gate_defaults_and_rejection_of_out_of_range_values() -> None:
     ):
         with pytest.raises(ValueError):
             ConversionSettings(**bad)
+
+
+def test_document_records_quality_gates_and_extract_rules_of_1_3_1() -> None:
+    doc = ConversionSettings().to_document(netconvert_version="1.28.0")
+    assert doc["qualityGates"] == {
+        "maxVehicleComponents": 1,
+        "maxDeadEndShare": 0.15,
+        "minNameCoverage": 0.5,
+        "maxServiceEdgeShare": 0.1,
+        "maxExtentToBoxDiagonalRatio": 3.0,
+    }
+    assert doc["extractRules"] == {
+        "clipWaysToBufferPlusNodes": True,
+        "excludedServiceValues": ["parking_aisle", "driveway"],
+        "roadGapBoundMeters": 60.0,
+    }
+
+
+def test_legacy_settings_record_neither_so_pinned_fixture_bytes_hold() -> None:
+    from simtj_geoprep.settings import LEGACY_NETCONVERT_OPTIONS
+
+    legacy = ConversionSettings(
+        settings_version="1.2.0",
+        netconvert_options=LEGACY_NETCONVERT_OPTIONS,
+        clip_ways_to_buffer=False,
+        excluded_service_kinds=(),
+        road_gap_bound_meters=None,
+        max_extent_ratio=None,
+        max_vehicle_components=None,
+        max_dead_end_share=None,
+        min_name_coverage=None,
+        max_service_edge_share=None,
+    ).to_document(netconvert_version="1.28.0")
+    assert "qualityGates" not in legacy and "extractRules" not in legacy

@@ -33,6 +33,7 @@ class NetEdge:
     name: str = ""  # street name (--output.street-names); empty when the way has none
     edge_type: str = ""  # SUMO edge type, e.g. "highway.service"
     bbox: tuple[float, float, float, float] | None = None  # projected (xmin, ymin, xmax, ymax)
+    length_meters: float = 0.0
 
     @property
     def is_normal(self) -> bool:
@@ -113,6 +114,7 @@ def net_model_from_sumolib(
                     edge.getName() or "",
                     edge.getType() or "",
                     (float(xmin), float(ymin), float(xmax), float(ymax)),
+                    float(edge.getLength()),
                 )
             )
         else:

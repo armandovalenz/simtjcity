@@ -28,6 +28,7 @@ from simtj_contracts import (
     network_boundary_key,
     network_conversion_settings_key,
     network_feature_index_key,
+    network_geometry_key,
     network_id_index_key,
     network_id_mapping_key,
     network_net_xml_key,
@@ -61,6 +62,7 @@ ARTIFACT_ROLES = (
     "idMapping",
     "networkIdIndex",
     "featureIndex",
+    "networkGeometry",
 )
 _GEOD = Geod(ellps="WGS84")
 _DIGITS = re.compile(r"^[0-9]+$")
@@ -552,6 +554,7 @@ def artifact_keys(project_id: str, area_id: str, network_revision_id: str) -> di
         "idMapping": network_id_mapping_key(**ids),
         "networkIdIndex": network_id_index_key(**ids),
         "featureIndex": network_feature_index_key(**ids),
+        "networkGeometry": network_geometry_key(**ids),
     }
 
 
@@ -569,6 +572,7 @@ def build_manifest(
     edge_count: int,
     junction_count: int,
     provider: str = OSM_PROVIDER,
+    quality: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """``NetworkRevisionManifest``: one ``artifacts`` entry per role with the ``sha256:`` of the
     uncompressed bytes. The manifest does not list itself; it is written last. ``bbox_wgs84`` is
@@ -611,5 +615,7 @@ def build_manifest(
             for role in ARTIFACT_ROLES
         ],
     }
+    if quality is not None:
+        document["quality"] = dict(quality)
     _validate_contract("NetworkRevisionManifest", document)
     return document

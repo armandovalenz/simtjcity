@@ -170,3 +170,30 @@ def test_property_weak_components_match_a_brute_force_closure(pairs: list[tuple[
     for group in groups:
         nodes = {n for e in group for n in (e.from_junction_id, e.to_junction_id)}
         assert any(nodes == s for s in sets)
+
+
+def test_manifest_quality_maps_metrics_and_omits_absent_shares() -> None:
+    from simtj_geoprep.quality import QualityMetrics, manifest_quality
+
+    metrics = QualityMetrics(
+        vehicle_edges=4,
+        vehicle_study_edges=0,
+        vehicle_components=1,
+        non_boundary_vehicle_junctions=2,
+        non_boundary_dead_ends=1,
+        dead_end_share=0.5,
+        named_study_edges=0,
+        name_coverage=None,
+        normal_edges=5,
+        service_edges=1,
+        service_edge_share=0.2,
+        extent_diagonal_meters=10.0,
+        reference_diagonal_meters=20.0,
+        extent_ratio=0.5,
+        name_coverage_all=0.25,
+        length_km=1.23456,
+    )
+    quality = manifest_quality(metrics)
+    assert quality["lengthKm"] == 1.235 and quality["edges"] == 5
+    assert quality["nameCoverageAll"] == 0.25
+    assert "nameCoverageStudy" not in quality

@@ -59,9 +59,10 @@ from .netconvert import (
     resolve_netconvert,
     run_netconvert,
 )
+from .network_geometry import build_network_geometry
 from .projection import Projection
 from .prune import MAX_PRUNE_PASSES, edges_to_prune, unconnected_edges
-from .quality import QualityMetrics, compute_metrics, quality_failures
+from .quality import QualityMetrics, compute_metrics, manifest_quality, quality_failures
 from .settings import ConversionSettings
 from .store import BlobPort, DbPort, KeyExists, ParameterNotFound, ParamsPort, adapters_from_environ
 from .topology import GateFailure, run_gates
@@ -520,6 +521,15 @@ def _prepare(
                 settings.default_headway_minutes,
             )
         routes = derivation.routes if derivation else ()
+        geometry = build_network_geometry(
+            paths.net_file,
+            net,
+            network_revision_id=revision_id,
+            projection=projection,
+            sumo_version=version,
+        )
+        if geometry.skipped_connections:
+            run.log("info", "connections left out of geometry", count=geometry.skipped_connections)
         bbox = (buffered.west, buffered.south, buffered.east, buffered.north)
         documents: dict[str, dict[str, Any]] = {
             "roads": build_roads(
@@ -538,6 +548,7 @@ def _prepare(
             ),
             "idMapping": id_mapping,
             "networkIdIndex": build_network_id_index(net, revision_id, stops, routes),
+            "networkGeometry": geometry.document,
             "featureIndex": build_feature_index(
                 net,
                 network_revision_id=revision_id,
@@ -562,6 +573,7 @@ def _prepare(
             extract_date=extract_date,
             edge_count=len(id_mapping["edges"]),
             junction_count=len(id_mapping["junctions"]),
+            quality=manifest_quality(metrics),
         )
 
     # Step 9: S3 first, manifest last. boundary.geojson already exists and is not rewritten.
@@ -579,6 +591,7 @@ def _prepare(
             "idMapping",
             "networkIdIndex",
             "featureIndex",
+            "networkGeometry",
         ):
             _put_or_match(
                 ports.blob,

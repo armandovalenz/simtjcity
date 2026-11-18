@@ -110,7 +110,7 @@ async function editPhase(): Promise<void> {
   const input = await screen.findByLabelText('Phase phase-0 duration (seconds)');
   await user.clear(input);
   await user.type(input, '25{Enter}');
-  expect(screen.getByText('Total cycle length: 45 seconds')).toBeTruthy();
+  expect(screen.getByText('Cycle total: 45 s (baseline 40 s)')).toBeTruthy();
 }
 
 describe('Feature: 2d-editor unsaved-changes guard under a data router (11.6, 20.17)', () => {
@@ -126,7 +126,7 @@ describe('Feature: 2d-editor unsaved-changes guard under a data router (11.6, 20
     await waitFor(() => {
       expect(screen.queryByRole('alertdialog', { name: 'Unsaved changes' })).toBeNull();
     });
-    expect(screen.getByText('Total cycle length: 45 seconds')).toBeTruthy();
+    expect(screen.getByText('Cycle total: 45 s (baseline 40 s)')).toBeTruthy();
     expect(screen.queryByText('Somewhere else')).toBeNull();
   });
 

@@ -3,7 +3,7 @@
 // itself is covered by the browser suite because jsdom has no WebGL.
 import { must } from './testing/fixtures';
 import { ROLES, authorize, type Role } from '@simtj/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyPatchSet } from './testing/fixtures';
@@ -173,36 +173,34 @@ describe('Feature: 2d-editor feature list and Inspector (Requirements 8.4 to 8.7
 });
 
 describe('Feature: 2d-editor direction controls (Requirements 2.1 to 2.3)', () => {
-  it('records a direction change and "Reverse direction" is disabled for two-way (2.3)', async () => {
+  it('offers Current and both one-way directions for a two-way baseline, and says what changes (2.3)', async () => {
     const user = userEvent.setup();
     await open();
     // E has a twin, so its base is two-way.
     await user.click(screen.getByRole('option', { name: /^Road segment: Avenida Revolución/ }));
-    expect(screen.getByRole('radio', { name: 'Two-way' }).matches(':checked')).toBe(true);
-    expect(screen.getByRole('button', { name: 'Reverse direction' }).matches(':disabled')).toBe(
-      true,
-    );
-    expect(screen.getByText('Two-way road segments cannot be reversed.')).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: 'Direction of travel' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Current' }).matches(':checked')).toBe(true);
+    expect(screen.getByText('No change from the baseline (Two-way).')).toBeTruthy();
     await user.click(screen.getByRole('radio', { name: 'One-way (forward)' }));
     expect(screen.getByRole('radio', { name: 'One-way (forward)' }).matches(':checked')).toBe(true);
-    expect(screen.getByRole('button', { name: 'Reverse direction' }).matches(':disabled')).toBe(
-      false,
-    );
+    expect(screen.getByText('Baseline: Two-way. Planned: One-way (forward).')).toBeTruthy();
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
     // The planned change is described without any traffic value.
     expect(screen.getByText('Planned changes, not simulated')).toBeTruthy();
+    // "Current" restores the baseline direction.
+    await user.click(screen.getByRole('radio', { name: 'Current' }));
+    expect(screen.getByText('No change from the baseline (Two-way).')).toBeTruthy();
   });
 });
-
 describe('Feature: 2d-editor signal controls (Requirements 3.1, 3.3)', () => {
   it('shows base and planned durations and the total cycle', async () => {
     const user = userEvent.setup();
     await open();
     await selectJunctionB(user);
     expect(screen.getByRole('table', { name: 'Signal phases' })).toBeTruthy();
-    expect(screen.getByText('Total cycle length: 40 seconds')).toBeTruthy();
+    expect(screen.getByText('Cycle total: 40 s (baseline 40 s)')).toBeTruthy();
     await editPhase(user, '25');
-    expect(screen.getByText('Total cycle length: 45 seconds')).toBeTruthy();
+    expect(screen.getByText('Cycle total: 45 s (baseline 40 s)')).toBeTruthy();
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
   });
 
@@ -632,5 +630,35 @@ describe('Feature: 2d-editor router prerequisite (G-08)', () => {
     await selectJunctionB(user);
     await editPhase(user, '25');
     expect(screen.queryByRole('alertdialog', { name: 'Unsaved changes' })).toBeNull();
+  });
+});
+describe('Feature: 2d-editor visual controls (R28 phase 2)', () => {
+  it('a phase slider shows the live cycle total and commits one undo step on blur', async () => {
+    const user = userEvent.setup();
+    await open();
+    await selectJunctionB(user);
+    const slider = await screen.findByRole('slider', { name: /Phase phase-0 duration/ });
+    expect(slider.getAttribute('min')).toBe('1');
+    expect(slider.getAttribute('max')).toBe('300');
+    expect(screen.getByRole('img', { name: 'Phase strip preview' })).toBeTruthy();
+    fireEvent.change(slider, { target: { value: '25' } });
+    // Live total before anything is committed.
+    expect(screen.getByText('Cycle total: 45 s (baseline 40 s)')).toBeTruthy();
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    fireEvent.blur(slider);
+    expect(screen.getByText('Unsaved changes')).toBeTruthy();
+    expect(screen.getByText('+5 s vs baseline')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+  });
+  it('a headway slider commits a bus route change and says what changed', async () => {
+    const user = userEvent.setup();
+    await open();
+    await user.selectOptions(screen.getByLabelText('Bus route'), 'osm-route-1');
+    const slider = screen.getByRole('slider', { name: /Headway: every/ });
+    fireEvent.change(slider, { target: { value: '15' } });
+    fireEvent.blur(slider);
+    expect(screen.getByText('Unsaved changes')).toBeTruthy();
+    expect(screen.getByText(/Baseline: \d+ min\. Planned: 15 min\./)).toBeTruthy();
   });
 });

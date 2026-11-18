@@ -3,17 +3,21 @@
 // on every change of the Working_Patch_Set, and feature state follows selection and highlight.
 import { applyPatchSet } from '@simtj/scenario-engine';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { lookupFeature } from '@simtj/geospatial';
 import { useLogger, useMap, useT } from '../../../shared';
+import { useTool } from '../panels/tool-context';
+import { stopsToAdd, useRouteActions } from '../panels/use-route-actions';
 import { useEditorT } from '../i18n/editor-messages';
 import { editorLog } from '../session/editor-log';
 import { browserClock, perfEntry } from '../session/perf';
 import { cameraStoreKey, parseCameraEntry, type CameraView } from '../session/camera-store';
 import { useDispatch, useEditorState, useRegisterMapControls } from '../session/store';
 import { desiredFeatureState } from './feature-state';
-import { clickToEvent, hitToleranceMeters, nearestEdge } from './interactions';
+import { JUNCTION_HIT_METERS, clickToEvent, hitToleranceMeters, nearestEdge } from './interactions';
 import { SRC } from './layer-ids';
 import { useAuxLanesVisible } from './lane-visibility';
 import { LaneTooltip } from './LaneTooltip';
+import { SelectionChip } from './SelectionChip';
 import {
   connectionSourceData,
   geometryLatitude,
@@ -50,6 +54,22 @@ export function NetworkOverlay(): ReactElement | null {
   const [hovered, setHovered] = useState<string | null>(null);
   const drawingRef = useRef(false);
   drawingRef.current = state.zones.drawing;
+  // The active tool decides what a click or hover targets; refs keep the map listeners stable.
+  const { tool, setNotice } = useTool();
+  const routeActions = useRouteActions();
+  const toolRef = useRef(tool);
+  toolRef.current = tool;
+  const actionsRef = useRef(routeActions);
+  actionsRef.current = routeActions;
+  const noticeRef = useRef(setNotice);
+  noticeRef.current = setNotice;
+  const messagesRef = useRef({ noStop: '', added: (stop: string): string => stop });
+  messagesRef.current = {
+    noStop: te('editor.v2.transit.noStopOnEdge'),
+    added: (stops: string) => te('editor.v2.transit.stopAdded', { stop: stops }),
+  };
+  const notSignalizedRef = useRef('');
+  notSignalizedRef.current = te('editor.v2.hint.notSignalized');
   const area = state.area;
   const projectId = state.projectId;
   const aiSuggested = t('editor.overlay.aiSuggested');
@@ -149,6 +169,25 @@ export function NetworkOverlay(): ReactElement | null {
         dispatch({ type: 'zoneVertexClicked', position: [event.lngLat.lng, event.lngLat.lat] });
         return;
       }
+      const point: [number, number] = [event.lngLat.lng, event.lngLat.lat];
+      const activeTool = toolRef.current;
+      if (activeTool === 'routes' || activeTool === 'stops') {
+        // Transit editing: a click on a road segment adds its bus stops to the active route.
+        const edgeId = nearestEdge(area.featureIndex, point, tolerance());
+        if (edgeId === null) return;
+        const before = actionsRef.current.active?.stopIds ?? [];
+        const result = actionsRef.current.addFromEdge(edgeId, activeTool);
+        noticeRef.current(
+          result === 'noStop'
+            ? messagesRef.current.noStop
+            : result === 'added'
+              ? messagesRef.current.added(
+                  stopsToAdd(area.context, before, edgeId, activeTool).join(', '),
+                )
+              : null,
+        );
+        return;
+      }
       clickAt.current = browserClock.now();
       const next = clickToEvent(
         area.featureIndex,
@@ -156,13 +195,45 @@ export function NetworkOverlay(): ReactElement | null {
         event.lngLat,
         tolerance(),
       );
-      if (next !== null) dispatch(next);
+      if (next === null) return;
+      if (next.type === 'select') {
+        // Sentidos selects road segments only, Semáforos signalized intersections only.
+        if (activeTool === 'directions' && next.selection.kind !== 'edge') return;
+        if (activeTool === 'signals') {
+          const junction =
+            next.selection.kind === 'junction'
+              ? area.context.junctions.get(next.selection.id)
+              : null;
+          if (junction?.signalized !== true) {
+            noticeRef.current(next.selection.kind === 'junction' ? notSignalizedRef.current : null);
+            return;
+          }
+        }
+      }
+      noticeRef.current(null);
+      dispatch(next);
     };
     const tolerance = (): number => hitToleranceMeters(port.getZoom(), port.getCenter().lat);
     const canvas = port.getCanvasContainer();
     const onHover = (event: MapPointerEvent): void => {
       if (drawingRef.current) return;
-      const id = nearestEdge(area.featureIndex, [event.lngLat.lng, event.lngLat.lat], tolerance());
+      const at: [number, number] = [event.lngLat.lng, event.lngLat.lat];
+      let id: string | null;
+      if (toolRef.current === 'signals') {
+        // Only signalized intersections are clickable with the Signals tool.
+        const hit = lookupFeature(
+          area.featureIndex,
+          at,
+          Math.max(JUNCTION_HIT_METERS, tolerance()),
+        );
+        const junctionId = hit.ok && hit.match?.kind === 'junction' ? hit.match.junctionId : null;
+        id =
+          junctionId !== null && area.context.junctions.get(junctionId)?.signalized === true
+            ? junctionId
+            : null;
+      } else {
+        id = nearestEdge(area.featureIndex, at, tolerance());
+      }
       canvas.style.cursor = id === null ? '' : 'pointer';
       setHovered((prev) => (prev === id ? prev : id));
     };
@@ -182,12 +253,20 @@ export function NetworkOverlay(): ReactElement | null {
         },
       });
     };
+    const onDoubleClick = (): void => {
+      // The two clicks of a double-click each added a vertex at the same place: keep one, finish.
+      if (!drawingRef.current) return;
+      dispatch({ type: 'zonePendingVertexRemoved' });
+      dispatch({ type: 'zoneDrawFinished' });
+    };
     port.on('click', onClick);
+    port.on('dblclick', onDoubleClick);
     port.on('move', onMove);
     port.on('mousemove', onHover);
     port.on('mouseout', onLeave);
     return () => {
       port.off('click', onClick);
+      port.off('dblclick', onDoubleClick);
       port.off('move', onMove);
       port.off('mousemove', onHover);
       port.off('mouseout', onLeave);
@@ -242,5 +321,10 @@ export function NetworkOverlay(): ReactElement | null {
     };
   }, [port, area, register, projectId]);
 
-  return port !== null && geometry !== null ? <LaneTooltip port={port} /> : null;
+  return port === null ? null : (
+    <>
+      {geometry !== null ? <LaneTooltip port={port} /> : null}
+      <SelectionChip port={port} />
+    </>
+  );
 }

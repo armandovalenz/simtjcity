@@ -39,7 +39,7 @@ export interface RenderedFeature {
   readonly properties: Readonly<Record<string, unknown>>;
 }
 export type MapEventType =
-  'click' | 'move' | 'style.load' | 'mousedown' | 'mouseup' | 'mousemove' | 'mouseout';
+  'click' | 'dblclick' | 'move' | 'style.load' | 'mousedown' | 'mouseup' | 'mousemove' | 'mouseout';
 
 export interface MapPort {
   addSource(id: string, spec: GeoJsonSourceSpec): void;

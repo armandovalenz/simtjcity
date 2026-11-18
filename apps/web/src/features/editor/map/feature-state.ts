@@ -80,7 +80,7 @@ export function featureStateDiff(
 ): { set: StateOp[]; clear: StateOp[] } {
   const set: StateOp[] = [];
   const clear: StateOp[] = [];
-  const keys: Array<'selected' | 'issue' | 'hover'> = ['selected', 'issue'];
+  const keys: Array<'selected' | 'issue' | 'hover'> = ['selected', 'issue', 'hover'];
   const all = new Set([...prev.keys(), ...next.keys()]);
   for (const k of all) {
     const before = prev.get(k);

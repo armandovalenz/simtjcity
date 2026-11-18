@@ -3,13 +3,14 @@
 // There is no control that creates a stop.
 import { LIST, LIST_ITEM, MUTED_TEXT, PANEL_HEADING, PANEL_SECTION } from '../styles';
 import { MAX_HEADWAY_MINUTES } from '@simtj/contracts';
-import { newRouteId, type TransitRouteDef } from '@simtj/scenario-engine';
 import { useId, useMemo, useState, type ReactElement } from 'react';
+import { useEditorT } from '../i18n/editor-messages';
+import { sliderKeyValue } from './slider-keys';
+import { useTool } from './tool-context';
+import { DEFAULT_HEADWAY_MINUTES, useRouteActions } from './use-route-actions';
 import { useT, buttonClass, CONTROL_CLASS } from '../../../shared';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
 import { useEffectiveNetwork } from './use-effective';
-
-const DEFAULT_HEADWAY_MINUTES = 10;
 
 export function parseHeadway(text: string): number | null {
   if (!/^\d+$/.test(text.trim())) return null;
@@ -23,7 +24,10 @@ export function TransitRouteEditor(): ReactElement | null {
   const dispatch = useDispatch();
   const availability = useAvailability();
   const eff = useEffectiveNetwork();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const te = useEditorT();
+  const { tool, setActiveRouteId: setSelectedId } = useTool();
+  const actions = useRouteActions();
+  const [headwayLive, setHeadwayLive] = useState<number | null>(null);
   const [stopChoice, setStopChoice] = useState('');
   const [duplicate, setDuplicate] = useState(false);
   const [headwayDraft, setHeadwayDraft] = useState<string | null>(null);
@@ -32,6 +36,7 @@ export function TransitRouteEditor(): ReactElement | null {
   const stopSelectId = useId();
   const headwayId = useId();
   const headwayErrorId = useId();
+  const sliderId = useId();
   const ctx = state.area?.context;
   const stopIds = useMemo(() => (ctx === undefined ? [] : [...ctx.stops.keys()].sort()), [ctx]);
   if (ctx === undefined || eff === null || state.working === null) return null;
@@ -40,47 +45,27 @@ export function TransitRouteEditor(): ReactElement | null {
 
   const draft = state.routeDraft;
   const routes = [...eff.transitRoutes.values()];
-  const selectedRoute: TransitRouteDef | null =
-    draft !== null && selectedId === draft.routeId
-      ? {
-          routeId: draft.routeId,
-          stopIds: [...draft.stopIds],
-          headwayMinutes: draft.headwayMinutes,
-        }
-      : (eff.transitRoutes.get(selectedId ?? '') ?? null);
-  const isDraft = draft !== null && selectedRoute?.routeId === draft.routeId;
+  const selectedRoute = actions.active;
+  const isDraft = actions.isDraft;
   const busy = state.save.kind === 'inFlight';
-
-  const save = (next: TransitRouteDef): void => {
-    if (isDraft && next.stopIds.length < 2) {
-      dispatch({
-        type: 'routeDraftChanged',
-        draft: {
-          routeId: next.routeId,
-          stopIds: next.stopIds,
-          headwayMinutes: next.headwayMinutes,
-        },
-      });
-      return;
+  const shownHeadway = headwayLive ?? selectedRoute?.headwayMinutes ?? DEFAULT_HEADWAY_MINUTES;
+  const baseHeadway =
+    selectedRoute === null
+      ? null
+      : (ctx.baseTransitRoutes.get(selectedRoute.routeId)?.headwayMinutes ?? null);
+  const commitSlider = (): void => {
+    const minutes = headwayLive;
+    setHeadwayLive(null);
+    if (selectedRoute !== null && minutes !== null && minutes !== selectedRoute.headwayMinutes) {
+      save({ ...selectedRoute, headwayMinutes: minutes });
     }
-    dispatch({ type: 'edit', action: { kind: 'upsertRoute', route: next } });
   };
 
+  const { save } = actions;
   const startRoute = (): void => {
-    const taken = new Set<string>([
-      ...ctx.baseTransitRoutes.keys(),
-      ...eff.transitRoutes.keys(),
-      ...(draft === null ? [] : [draft.routeId]),
-    ]);
-    const routeId = newRouteId(taken, Math.random);
-    dispatch({
-      type: 'routeDraftChanged',
-      draft: { routeId, stopIds: [], headwayMinutes: DEFAULT_HEADWAY_MINUTES },
-    });
-    setSelectedId(routeId);
+    actions.start();
     setDuplicate(false);
   };
-
   const addStop = (): void => {
     if (selectedRoute === null || stopChoice === '') return;
     if (selectedRoute.stopIds.includes(stopChoice)) {
@@ -134,6 +119,11 @@ export function TransitRouteEditor(): ReactElement | null {
       <h3 className={PANEL_HEADING} id={`${routeSelectId}-h`}>
         {t('editor.transit.heading')}
       </h3>
+      {tool === 'routes' || tool === 'stops' ? (
+        <p className={MUTED_TEXT}>
+          {te(tool === 'routes' ? 'editor.v2.transit.hintRoutes' : 'editor.v2.transit.hintStops')}
+        </p>
+      ) : null}
       {availability['transit.new'] ? (
         <button
           type="button"
@@ -209,67 +199,114 @@ export function TransitRouteEditor(): ReactElement | null {
               </li>
             ))}
           </ol>
-          <label htmlFor={stopSelectId} className="text-sm font-medium text-on-surface">
-            {t('editor.transit.stopLabel')}
-          </label>
-          <select
-            className={CONTROL_CLASS}
-            id={stopSelectId}
-            value={stopChoice}
-            onChange={(event) => {
-              setStopChoice(event.target.value);
-              setDuplicate(false);
-            }}
-          >
-            <option value="">{t('editor.transit.chooseStop')}</option>
-            {stopIds.map((id) => (
-              <option key={id} value={id}>
-                {id}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className={buttonClass()}
-            disabled={busy || stopChoice === ''}
-            onClick={addStop}
-          >
-            {t('editor.transit.addStop')}
-          </button>
-          {duplicate ? (
-            <p role="alert" className="m-0 text-sm text-danger-text">
-              {t('editor.transit.duplicateStop')}
-            </p>
-          ) : null}
-          <label htmlFor={headwayId} className="text-sm font-medium text-on-surface">
-            {t('editor.transit.headwayLabel')}
-          </label>
-          <input
-            className={CONTROL_CLASS}
-            id={headwayId}
-            type="text"
-            inputMode="numeric"
-            disabled={busy}
-            value={headwayDraft ?? String(selectedRoute.headwayMinutes)}
-            aria-invalid={headwayInvalid}
-            aria-describedby={headwayInvalid ? headwayErrorId : undefined}
-            onChange={(event) => {
-              setHeadwayDraft(event.target.value);
-              setHeadwayInvalid(false);
-            }}
-            onBlur={commitHeadway}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
+          <div className="flex flex-col gap-1">
+            <label htmlFor={sliderId} className="text-sm font-medium text-on-surface">
+              {te('editor.v2.transit.headwaySlider', { minutes: String(shownHeadway) })}
+            </label>
+            <input
+              id={sliderId}
+              type="range"
+              min={1}
+              max={MAX_HEADWAY_MINUTES}
+              step={1}
+              value={shownHeadway}
+              disabled={busy}
+              aria-valuetext={te('editor.v2.transit.headwaySlider', {
+                minutes: String(shownHeadway),
+              })}
+              className="w-full accent-primary"
+              onChange={(event) => {
+                setHeadwayLive(Number(event.target.value));
+              }}
+              onKeyDown={(event) => {
+                const next = sliderKeyValue(event.key, shownHeadway, 1, MAX_HEADWAY_MINUTES);
+                if (next === null) return;
                 event.preventDefault();
-                commitHeadway();
-              }
-            }}
-          />
-          {headwayInvalid ? (
-            <span id={headwayErrorId} className="text-xs text-danger-text">
-              {t('editor.transit.invalidHeadway', { max: String(MAX_HEADWAY_MINUTES) })}
+                setHeadwayLive(next);
+              }}
+              onPointerUp={commitSlider}
+              onKeyUp={commitSlider}
+              onBlur={commitSlider}
+            />
+            <span className={MUTED_TEXT} aria-live="polite">
+              {baseHeadway === null
+                ? te('editor.v2.transit.headwayNew')
+                : shownHeadway === baseHeadway
+                  ? te('editor.v2.transit.headwaySame', { base: String(baseHeadway) })
+                  : te('editor.v2.transit.headwayChanged', {
+                      base: String(baseHeadway),
+                      minutes: String(shownHeadway),
+                    })}
             </span>
-          ) : null}
+          </div>
+          <details>
+            <summary className="cursor-pointer text-sm font-medium text-on-surface">
+              {te('editor.v2.advanced')}
+            </summary>
+            <div className="flex flex-col gap-2">
+              <label htmlFor={stopSelectId} className="text-sm font-medium text-on-surface">
+                {t('editor.transit.stopLabel')}
+              </label>
+              <select
+                className={CONTROL_CLASS}
+                id={stopSelectId}
+                value={stopChoice}
+                onChange={(event) => {
+                  setStopChoice(event.target.value);
+                  setDuplicate(false);
+                }}
+              >
+                <option value="">{t('editor.transit.chooseStop')}</option>
+                {stopIds.map((id) => (
+                  <option key={id} value={id}>
+                    {id}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className={buttonClass()}
+                disabled={busy || stopChoice === ''}
+                onClick={addStop}
+              >
+                {t('editor.transit.addStop')}
+              </button>
+              {duplicate ? (
+                <p role="alert" className="m-0 text-sm text-danger-text">
+                  {t('editor.transit.duplicateStop')}
+                </p>
+              ) : null}
+              <label htmlFor={headwayId} className="text-sm font-medium text-on-surface">
+                {t('editor.transit.headwayLabel')}
+              </label>
+              <input
+                className={CONTROL_CLASS}
+                id={headwayId}
+                type="text"
+                inputMode="numeric"
+                disabled={busy}
+                value={headwayDraft ?? String(selectedRoute.headwayMinutes)}
+                aria-invalid={headwayInvalid}
+                aria-describedby={headwayInvalid ? headwayErrorId : undefined}
+                onChange={(event) => {
+                  setHeadwayDraft(event.target.value);
+                  setHeadwayInvalid(false);
+                }}
+                onBlur={commitHeadway}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    commitHeadway();
+                  }
+                }}
+              />
+              {headwayInvalid ? (
+                <span id={headwayErrorId} className="text-xs text-danger-text">
+                  {t('editor.transit.invalidHeadway', { max: String(MAX_HEADWAY_MINUTES) })}
+                </span>
+              ) : null}
+            </div>
+          </details>
           <button type="button" className={buttonClass()} disabled={busy} onClick={removeRoute}>
             {t('editor.transit.removeRoute')}
           </button>

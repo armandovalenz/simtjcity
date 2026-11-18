@@ -15,6 +15,7 @@ import { useEditorT } from './i18n/editor-messages';
 import { BoxLayer } from './map/BoxLayer';
 import { DesireLineLayer } from './map/DesireLineLayer';
 import { ZoneLayer } from './map/ZoneLayer';
+import { ToolHint } from './map/ToolHint';
 import { ZoneVertexLayer } from './map/ZoneVertexLayer';
 import { BoxHandle } from './study-area/BoxHandle';
 import { StudyAreaSelector } from './study-area/StudyAreaSelector';
@@ -48,6 +49,14 @@ const MAP_FRAME =
 /** Zona Río; the overlay replaces it with the study area bounds or the stored camera. */
 const INITIAL_VIEW = { center: [-117.0, 32.53] as [number, number], zoom: 13 };
 
+function isTextTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest(
+      'input, textarea, select, button, [contenteditable=""], [contenteditable="true"]',
+    ) !== null
+  );
+}
 /** `mapChildren` lets a test mount a probe inside the Map_Provider; production passes nothing. */
 export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): ReactElement {
   return (
@@ -69,6 +78,18 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
       dispatch({ type: 'selectionCleared' });
       document.getElementById(FEATURE_LIST_ID)?.focus();
       return;
+    }
+    if (state.zones.drawing && !isTextTarget(event.target)) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        dispatch({ type: 'zoneDrawFinished' });
+        return;
+      }
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        event.preventDefault();
+        dispatch({ type: 'zonePendingVertexRemoved' });
+        return;
+      }
     }
     const picked = toolForKey(event);
     if (picked !== null && state.load.kind === 'ready' && state.mode !== 'picker') {
@@ -169,6 +190,7 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
               <DesireLineLayer />
               {props.mapChildren}
             </MapProvider>
+            <ToolHint />
           </div>
         </div>
       </div>

@@ -25,17 +25,34 @@ export function ReportView({ view, onEvidence }: ReportViewProps): ReactElement 
   const t = useT();
   const w = view.withheld;
   return (
-    <article aria-labelledby="evaluation-report-heading">
-      <h4 id="evaluation-report-heading">{t('evaluation.narrativeHeading')}</h4>
-      <p>{t(view.label)}</p>
-      {view.demandKind ? <p>{t('evaluation.demandKind')}</p> : null}
-      {view.comparable ? null : <p role="note">{t('evaluation.notComparable')}</p>}
-      <p>
+    <article aria-labelledby="evaluation-report-heading" className="space-y-4 text-sm">
+      <h4 id="evaluation-report-heading" className="m-0 text-base">
+        {t('evaluation.narrativeHeading')}
+      </h4>
+      <p className="m-0 inline-block rounded-sm border border-label-fg bg-label-bg px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-label-fg">
+        {t(view.label)}
+      </p>
+      {view.demandKind ? (
+        <p className="m-0 border-l-4 border-synthetic-fg bg-synthetic-bg px-3 py-2 text-synthetic-fg">
+          {t('evaluation.demandKind')}
+        </p>
+      ) : null}
+      {view.comparable ? null : (
+        <p
+          role="note"
+          className="m-0 border-l-4 border-danger-text bg-sunken px-3 py-2 font-semibold"
+        >
+          {t('evaluation.notComparable')}
+        </p>
+      )}
+      <p className="m-0">
         <Text field="narrative" text={view.narrative} withheld={w} />
       </p>
       <section aria-labelledby="evaluation-versions-heading">
-        <h5 id="evaluation-versions-heading">{t('evaluation.versionsHeading')}</h5>
-        <ul>
+        <h5 id="evaluation-versions-heading" className="mb-1 mt-0 text-sm">
+          {t('evaluation.versionsHeading')}
+        </h5>
+        <ul className="m-0 list-disc space-y-1 pl-5">
           {view.baselineScenarioVersionId === null ? null : (
             <li>
               {t('evaluation.baselineVersion', {
@@ -58,10 +75,15 @@ export function ReportView({ view, onEvidence }: ReportViewProps): ReactElement 
       </section>
       {view.findings.length > 0 ? (
         <section aria-labelledby="evaluation-findings-heading">
-          <h5 id="evaluation-findings-heading">{t('evaluation.findingsHeading')}</h5>
-          <ul>
+          <h5 id="evaluation-findings-heading" className="mb-1 mt-0 text-sm">
+            {t('evaluation.findingsHeading')}
+          </h5>
+          <ul className="m-0 list-disc space-y-1 pl-5">
             {view.findings.map((f) => (
-              <li key={`${f.candidateRunId}-${f.metric}`} className={CELL_CLASS}>
+              <li
+                key={`${f.candidateRunId}-${f.metric}`}
+                className={`${CELL_CLASS} text-left tabular-nums`}
+              >
                 {t('evaluation.finding', {
                   metric: f.metricLabel,
                   runId: f.candidateRunId,
@@ -74,6 +96,7 @@ export function ReportView({ view, onEvidence }: ReportViewProps): ReactElement 
                 {f.evidence.map((e) => (
                   <a
                     key={e.runId}
+                    className="mr-2 font-mono text-primary underline underline-offset-2"
                     href={e.href}
                     onClick={(ev) => {
                       ev.preventDefault();
@@ -90,8 +113,10 @@ export function ReportView({ view, onEvidence }: ReportViewProps): ReactElement 
       ) : null}
       {view.comparabilityNotes.length > 0 ? (
         <section aria-labelledby="evaluation-notes-heading">
-          <h5 id="evaluation-notes-heading">{t('evaluation.comparabilityNotesHeading')}</h5>
-          <ul>
+          <h5 id="evaluation-notes-heading" className="mb-1 mt-0 text-sm">
+            {t('evaluation.comparabilityNotesHeading')}
+          </h5>
+          <ul className="m-0 list-disc space-y-1 pl-5">
             {view.comparabilityNotes.map((n, i) => (
               <li key={`n-${String(i)}`}>
                 <Text field={`comparabilityNotes.${String(i)}`} text={n} withheld={w} />
@@ -101,8 +126,10 @@ export function ReportView({ view, onEvidence }: ReportViewProps): ReactElement 
         </section>
       ) : null}
       <section aria-labelledby="evaluation-limitations-heading">
-        <h5 id="evaluation-limitations-heading">{t('evaluation.limitationsHeading')}</h5>
-        <ul>
+        <h5 id="evaluation-limitations-heading" className="mb-1 mt-0 text-sm">
+          {t('evaluation.limitationsHeading')}
+        </h5>
+        <ul className="m-0 list-disc space-y-1 pl-5">
           {view.limitations.map((n, i) => (
             <li key={`l-${String(i)}`}>
               <Text field={`limitations.${String(i)}`} text={n} withheld={w} />
@@ -112,8 +139,10 @@ export function ReportView({ view, onEvidence }: ReportViewProps): ReactElement 
       </section>
       {view.caveats.length > 0 ? (
         <section aria-labelledby="evaluation-caveats-heading">
-          <h5 id="evaluation-caveats-heading">{t('evaluation.caveatsHeading')}</h5>
-          <ul>
+          <h5 id="evaluation-caveats-heading" className="mb-1 mt-0 text-sm">
+            {t('evaluation.caveatsHeading')}
+          </h5>
+          <ul className="m-0 list-disc space-y-1 pl-5">
             {view.caveats.map((n, i) => (
               <li key={`c-${String(i)}`}>
                 <Text field={`caveats.${String(i)}`} text={n} withheld={w} />
@@ -124,8 +153,10 @@ export function ReportView({ view, onEvidence }: ReportViewProps): ReactElement 
       ) : null}
       {view.recommendation === '' ? null : (
         <section aria-labelledby="evaluation-recommendation-heading">
-          <h5 id="evaluation-recommendation-heading">{t('evaluation.recommendationHeading')}</h5>
-          <p>
+          <h5 id="evaluation-recommendation-heading" className="mb-1 mt-0 text-sm">
+            {t('evaluation.recommendationHeading')}
+          </h5>
+          <p className="m-0">
             <Text field="recommendation" text={view.recommendation} withheld={w} />
           </p>
         </section>

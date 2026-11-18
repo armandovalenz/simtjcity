@@ -16,7 +16,7 @@ import tempfile
 import time
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal, Protocol
@@ -49,6 +49,7 @@ from .extract import extract_osm
 from .logging import log
 from .net_model import net_model_from_sumolib
 from .netconvert import (
+    PRUNED_EDGES_FILE,
     NetconvertPaths,
     assert_net_offset,
     build_command,
@@ -58,6 +59,7 @@ from .netconvert import (
     run_netconvert,
 )
 from .projection import Projection
+from .prune import MAX_PRUNE_PASSES, edges_to_prune, unconnected_edges
 from .settings import ConversionSettings
 from .store import BlobPort, DbPort, KeyExists, ParameterNotFound, ParamsPort, adapters_from_environ
 from .topology import run_gates
@@ -79,6 +81,7 @@ TOPOLOGY_INVALID = "TOPOLOGY_INVALID"
 MANIFEST_INVALID = "MANIFEST_INVALID"
 PREPARATION_TIMEOUT = "PREPARATION_TIMEOUT"
 PREPARATION_TASK_FAILED = "PREPARATION_TASK_FAILED"
+PRUNE_OPTION = "--remove-edges.input-file"
 
 _BOUNDARY_KEY_RE = re.compile(
     r"^projects/(prj-[a-z0-9-]+)/areas/(area-[a-z0-9-]+)/revisions/(net-[a-z0-9-]+)/boundary\.geojson$"
@@ -387,14 +390,20 @@ def _prepare(
         if binary is None:
             raise PrepFailure("NETCONVERT_FAILED", "netconvert is not available")
         version = netconvert_version(binary)
-        run_netconvert(
-            build_command(settings, paths, binary),
-            correlation_id=job.correlation_id,
-            timeout_seconds=max(1.0, run.deadline - clock.monotonic()),
-        )
-        normalize_net_xml(paths.net_file)
-        assert_net_offset(paths.net_file)
-        net = read_net(paths.net_file)
+
+        def convert(conversion: ConversionSettings) -> Any:
+            for output in (paths.net_file, paths.stops_file, paths.lines_file):
+                output.unlink(missing_ok=True)
+            run_netconvert(
+                build_command(conversion, paths, binary),
+                correlation_id=job.correlation_id,
+                timeout_seconds=max(1.0, run.deadline - clock.monotonic()),
+            )
+            normalize_net_xml(paths.net_file)
+            assert_net_offset(paths.net_file)
+            return read_net(paths.net_file)
+
+        net = convert(settings)
         normal_edges = [e for e in net.getEdges(withInternal=True) if e.getFunction() == ""]
         if len(normal_edges) > max_edges:
             raise PrepFailure(
@@ -402,6 +411,30 @@ def _prepare(
                 "network exceeds the edge limit",
                 ({"reason": "EDGE_COUNT", "ids": [], "count": len(normal_edges)},),
             )
+
+    # Step 6a: prune unreachable stubs (9.3a). Each pass re-runs netconvert on the same extract
+    # without the stubs, so junctions and signal programs are rebuilt consistently. Islands and
+    # edges unconnected from the start are kept, and the gates below still reject them.
+    if settings.prune_unreachable_stubs:
+        with run.step("prune"):
+            baseline = unconnected_edges(net_model_from_sumolib(net, lambda _edge: False))
+            pruned: set[str] = set()
+            for _ in range(MAX_PRUNE_PASSES):
+                extra = edges_to_prune(net_model_from_sumolib(net, lambda _edge: False), baseline)
+                if not extra - pruned:
+                    break
+                pruned |= extra
+                (work / PRUNED_EDGES_FILE).write_text("".join(f"{e}\n" for e in sorted(pruned)))
+                settings = replace(
+                    settings,
+                    netconvert_options=tuple(
+                        o for o in settings.netconvert_options if o[0] != PRUNE_OPTION
+                    )
+                    + ((PRUNE_OPTION, PRUNED_EDGES_FILE),),
+                )
+                net = convert(settings)
+            normal_edges = [e for e in net.getEdges(withInternal=True) if e.getFunction() == ""]
+            run.log("info", "unreachable stubs pruned", count=len(pruned))
 
     # Step 7: PREPARING -> VALIDATING, topology gates.
     projection = Projection(settings.projection)

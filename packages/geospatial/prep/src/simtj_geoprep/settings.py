@@ -48,7 +48,9 @@ DEFAULT_HIGHWAY_TYPES: tuple[str, ...] = (
 
 @dataclass(frozen=True)
 class ConversionSettings:
-    settings_version: str = "1.0.0"
+    # 1.2.0: unreachable stubs are pruned before the gates (9.3a). 1.0.0 had no pruning; the
+    # Zona Rio fixture stays on 1.1.0 (no pruning, R-01 tolerance) so its pinned bytes hold.
+    settings_version: str = "1.2.0"
     projection: str = EPSG_32611_PROJ  # EPSG:32611 (20.2)
     buffer_meters: int = 300  # (2.2)
     highway_types: tuple[str, ...] = DEFAULT_HIGHWAY_TYPES
@@ -57,6 +59,10 @@ class ConversionSettings:
     default_headway_minutes: int = 15  # assumption, not observed (10.10)
     max_unreachable_edge_share: float = 0.0  # (9.3)
     netconvert_options: tuple[tuple[str, str], ...] = DEFAULT_NETCONVERT_OPTIONS
+    # (9.3a) Re-run netconvert without the stubs `prune.edges_to_prune` finds. When a pass
+    # removes edges, `--remove-edges.input-file pruned-edges.txt` is appended to
+    # `netconvert_options`, so `conversion-settings.json` records it.
+    prune_unreachable_stubs: bool = True
 
     def to_document(
         self,

@@ -250,6 +250,7 @@ const web = new WebStack(app, p('Web'), {
   cognitoDomainUrl: auth.cognitoDomainUrl,
   apiBaseUrl: api.apiBaseUrl,
   iotEndpointAddress: realtime.iotEndpointAddress,
+  artifactBucket: storage.artifactBucket,
   // In `demo` the Fallback_Flag parameter exists; pass its literal name (a fixed
   // `/simtj/<env>/flags/fallbackMode` contract, NOT the construct's token-valued
   // `.parameterName`, which `valueForStringParameter` cannot resolve) so the

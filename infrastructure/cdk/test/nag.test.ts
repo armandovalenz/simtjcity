@@ -212,6 +212,7 @@ function assembleApp({ env, context }: NagCase, outdir: string): { app: App; sta
     cognitoDomainUrl: auth.cognitoDomainUrl,
     apiBaseUrl: api.apiBaseUrl,
     iotEndpointAddress: realtime.iotEndpointAddress,
+    artifactBucket: storage.artifactBucket,
     ...(cost.fallbackFlag !== undefined
       ? { fallbackFlagParameterName: `/simtj/${config.env}/flags/fallbackMode` }
       : {}),

@@ -103,6 +103,7 @@ interface WebSystem {
     apiOrigin: string;
     cognitoOrigin: string;
     iotWssOrigin: string;
+    artifactOrigin: string;
     terrainOrigin?: string;
   };
 }
@@ -180,6 +181,7 @@ function webSystem(env: Env, top: Record<string, unknown> = {}): WebSystem {
     cognitoDomainUrl: auth.cognitoDomainUrl,
     apiBaseUrl: api.apiBaseUrl,
     iotEndpointAddress: realtime.iotEndpointAddress,
+    artifactBucket: storage.artifactBucket,
     ...(cost.fallbackFlag !== undefined
       ? { fallbackFlagParameterName: `/simtj/${config.env}/flags/fallbackMode` }
       : {}),
@@ -193,6 +195,7 @@ function webSystem(env: Env, top: Record<string, unknown> = {}): WebSystem {
       apiOrigin: api.apiBaseUrl,
       cognitoOrigin: auth.cognitoDomainUrl,
       iotWssOrigin: `wss://${realtime.iotEndpointAddress}`,
+      artifactOrigin: `https://${storage.artifactBucket.bucketRegionalDomainName}`,
       ...(config.tiles.terrainSourceUrl !== undefined
         ? { terrainOrigin: new URL(config.tiles.terrainSourceUrl).origin }
         : {}),
@@ -514,6 +517,28 @@ describe('Feature: infrastructure-security — Web_Stack response headers (R21.1
       expect(csp).not.toContain('fonts.gstatic.com');
       expect(csp).not.toContain("'unsafe-inline'");
       expect(csp).toContain("worker-src 'self' blob:; child-src blob:");
+    },
+  );
+  it.each(ENVS)(
+    'allows exactly the Artifact_Bucket regional origin in connect-src, no wildcard S3 host, in %s',
+    (env) => {
+      const system = webSystem(env);
+      const actual = JSON.stringify(resolveToken(system.web, cspHeaderValue(system.template)));
+      const origin = JSON.stringify(resolveToken(system.web, system.cspInputs.artifactOrigin));
+      // The origin is `https://` + the Storage_Stack bucket's RegionalDomainName
+      // (`<bucket>.s3.<region>.amazonaws.com`), not a literal or wildcard.
+      expect(origin).toContain('RegionalDomainName');
+      expect(origin).toContain('https://');
+      const importName = /"Fn::ImportValue":"([^"]*RegionalDomainName[^"]*)"/.exec(origin)?.[1];
+      expect(importName).toBeDefined();
+      // `https://` immediately followed by that import, inside connect-src.
+      expect(actual).toContain(` https://",{"Fn::ImportValue":"${importName ?? ''}"},"`);
+      expect(actual).toContain('RegionalDomainName');
+      expect(actual).not.toMatch(/\*\.amazonaws\.com/);
+      expect(actual).not.toContain('https://s3.amazonaws.com');
+      expect(actual).not.toMatch(/https:\/\/\*/);
+      // Widening is confined to connect-src: the artifact token appears once.
+      expect(actual.match(/RegionalDomainName/g)).toHaveLength(1);
     },
   );
   it('widens connect-src and img-src with the terrain origin when terrainSourceUrl is set (A-39)', () => {

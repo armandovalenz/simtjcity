@@ -10,7 +10,8 @@ export type PerfEvent =
   | 'editor.perf.boxUpdate'
   | 'editor.perf.demandTransition'
   | 'editor.perf.parse.roads'
-  | 'editor.perf.parse.featureIndex';
+  | 'editor.perf.parse.featureIndex'
+  | 'editor.perf.parse.networkGeometry';
 
 export interface PerfClock {
   now(): number;

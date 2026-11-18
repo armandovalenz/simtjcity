@@ -56,6 +56,7 @@ describe('Feature: 2d-editor reducer, load (Requirements 1.1 to 1.5, 1.8, 13.3)'
     expect(apiTags(afterVersion.effects).sort()).toEqual([
       'presign.featureIndex',
       'presign.interventions',
+      'presign.networkGeometry',
       'presign.networkIdIndex',
       'presign.roads',
     ]);
@@ -119,6 +120,12 @@ describe('Feature: 2d-editor reducer, load (Requirements 1.1 to 1.5, 1.8, 13.3)'
         role: 'networkIdIndex',
         token,
         outcome: { ok: true, value: indexOf(roads) },
+      },
+      {
+        type: 'artifactResult',
+        role: 'networkGeometry',
+        token,
+        outcome: { ok: true, value: null },
       },
       {
         type: 'artifactResult',
@@ -209,6 +216,12 @@ describe('Feature: 2d-editor reducer, load (Requirements 1.1 to 1.5, 1.8, 13.3)'
         role: 'networkIdIndex',
         token,
         outcome: { ok: true, value: indexOf(roads) },
+      },
+      {
+        type: 'artifactResult',
+        role: 'networkGeometry',
+        token,
+        outcome: { ok: true, value: null },
       },
       {
         type: 'artifactResult',
@@ -602,6 +615,12 @@ describe('Feature: 2d-editor reducer, area mode (Requirement 25.1)', () => {
       },
       {
         type: 'artifactResult',
+        role: 'networkGeometry',
+        token,
+        outcome: { ok: true, value: null },
+      },
+      {
+        type: 'artifactResult',
         role: 'featureIndex',
         token,
         outcome: { ok: true, value: FEATURE_INDEX_STUB },
@@ -636,6 +655,12 @@ describe('Feature: 2d-editor reducer, area mode (Requirement 25.1)', () => {
         role: 'networkIdIndex',
         token,
         outcome: { ok: true, value: indexOf(roads) },
+      },
+      {
+        type: 'artifactResult',
+        role: 'networkGeometry',
+        token,
+        outcome: { ok: true, value: null },
       },
       {
         type: 'artifactResult',

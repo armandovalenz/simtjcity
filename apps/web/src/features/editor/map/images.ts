@@ -4,6 +4,7 @@
 // The glyphs are drawn in their final dark color rather than as SDF masks (see README, deviations).
 import { IMAGE } from './layer-ids';
 import type { MapPort } from './map-port';
+import { MAP_COLOR } from './palette';
 
 export interface ImageSpec {
   readonly id: string;
@@ -35,6 +36,20 @@ export const IMAGE_SPECS: readonly ImageSpec[] = [
     pixelRatio: 2,
     draw: (ctx, s) => {
       ctx.fillStyle = ACCENT;
+      poly(ctx, [
+        [s * 0.2, s * 0.25],
+        [s * 0.85, s * 0.5],
+        [s * 0.2, s * 0.75],
+      ]);
+    },
+  },
+  {
+    id: IMAGE.laneArrow,
+    size: 32,
+    pixelRatio: 2,
+    draw: (ctx, s) => {
+      // `--on-surface` on the lane fill: a driving-direction arrow along the lane.
+      ctx.fillStyle = MAP_COLOR.marking;
       poly(ctx, [
         [s * 0.2, s * 0.25],
         [s * 0.85, s * 0.5],

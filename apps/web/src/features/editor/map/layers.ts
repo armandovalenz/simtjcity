@@ -4,7 +4,14 @@
 // dotted = context only, dashed + arrow = changed direction, casing width = selected or affected,
 // icon shape = signal or stop.
 import { AUX_LAYER, AUX_SRC, IMAGE, LAYER, SRC } from './layer-ids';
+import {
+  LANE_DETAIL_ZOOM,
+  LANE_FILL_COLOR,
+  LANE_MIN_ZOOM,
+  laneWidthExpression,
+} from './lane-style';
 import type { LayerSpec } from './map-port';
+import { MAP_COLOR } from './palette';
 
 export type Placement = 'belowLabels' | 'top';
 
@@ -16,6 +23,13 @@ export interface LayerPlan {
 export interface LayerLabels {
   /** Text drawn along an AI-suggested change: "AI-suggested, not simulated" (17.6). */
   readonly aiSuggested: string;
+  /** Text along a bus-only lane: "Bus". */
+  readonly busLane?: string;
+}
+
+export interface NetworkLayerOptions {
+  /** The network has a `NetworkGeometry`: lanes replace the one-line edges from `LANE_MIN_ZOOM`. */
+  readonly geometry?: { readonly latitude: number } | null;
 }
 
 const selected = ['boolean', ['feature-state', 'selected'], false] as const;
@@ -26,18 +40,22 @@ const keepJunction = [
 ] as const;
 const issue = ['boolean', ['feature-state', 'issue'], false] as const;
 
-export function networkLayers(labels: LayerLabels): LayerPlan[] {
-  return [
+export function networkLayers(labels: LayerLabels, options: NetworkLayerOptions = {}): LayerPlan[] {
+  const geometry = options.geometry ?? null;
+  // With lanes on the map the one-line edges only serve the low zooms.
+  const lowZoomOnly = geometry === null ? {} : { maxzoom: LANE_MIN_ZOOM };
+  const plans: LayerPlan[] = [
     {
       placement: 'belowLabels',
       spec: {
         id: LAYER.edgesContext,
         type: 'line',
         source: SRC.edges,
+        ...lowZoomOnly,
         filter: ['==', ['get', 'editable'], false],
         layout: { 'line-cap': 'round' },
         paint: {
-          'line-color': '#6b7280',
+          'line-color': MAP_COLOR.context,
           'line-width': 1,
           'line-dasharray': [0.5, 2],
           'line-opacity': 0.8,
@@ -50,11 +68,16 @@ export function networkLayers(labels: LayerLabels): LayerPlan[] {
         id: LAYER.edges,
         type: 'line',
         source: SRC.edges,
+        ...lowZoomOnly,
         filter: ['==', ['get', 'editable'], true],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': '#1f2937',
-          'line-width': ['interpolate', ['linear'], ['get', 'laneCount'], 1, 2, 4, 5],
+          'line-color': MAP_COLOR.casing,
+          // One line per edge; with SUMO lanes the width is proportional to the lane count.
+          'line-width':
+            geometry === null
+              ? ['interpolate', ['linear'], ['get', 'laneCount'], 1, 2, 4, 5]
+              : ['*', ['get', 'laneCount'], 1.5],
         },
       },
     },
@@ -64,9 +87,10 @@ export function networkLayers(labels: LayerLabels): LayerPlan[] {
         id: LAYER.edgesSelected,
         type: 'line',
         source: SRC.edges,
+        ...lowZoomOnly,
         layout: { 'line-cap': 'round' },
         paint: {
-          'line-color': '#0b5fff',
+          'line-color': MAP_COLOR.selected,
           'line-width': ['case', selected, 9, 0],
           'line-opacity': ['case', selected, 0.55, 0],
         },
@@ -78,15 +102,17 @@ export function networkLayers(labels: LayerLabels): LayerPlan[] {
         id: LAYER.edgesIssue,
         type: 'line',
         source: SRC.edges,
+        ...lowZoomOnly,
         layout: { 'line-cap': 'round' },
         paint: {
-          'line-color': '#b42318',
+          'line-color': MAP_COLOR.issue,
           'line-width': ['case', issue, 7, 0],
           'line-gap-width': ['case', issue, 2, 0],
           'line-opacity': ['case', issue, 0.9, 0],
         },
       },
     },
+    ...geometryLayers(geometry, labels),
     {
       placement: 'belowLabels',
       spec: {
@@ -95,7 +121,7 @@ export function networkLayers(labels: LayerLabels): LayerPlan[] {
         source: SRC.changes,
         filter: ['==', ['get', 'label'], 'user'],
         layout: { 'line-cap': 'butt' },
-        paint: { 'line-color': '#7a2e0e', 'line-width': 4, 'line-dasharray': [2, 1.5] },
+        paint: { 'line-color': MAP_COLOR.change, 'line-width': 4, 'line-dasharray': [2, 1.5] },
       },
     },
     {
@@ -120,7 +146,7 @@ export function networkLayers(labels: LayerLabels): LayerPlan[] {
         type: 'line',
         source: SRC.routes,
         layout: { 'line-join': 'round' },
-        paint: { 'line-color': '#0f6b3a', 'line-width': 3, 'line-offset': 4 },
+        paint: { 'line-color': MAP_COLOR.route, 'line-width': 3, 'line-offset': 4 },
       },
     },
     {
@@ -134,7 +160,11 @@ export function networkLayers(labels: LayerLabels): LayerPlan[] {
           'text-field': ['get', 'name'],
           'text-size': 12,
         },
-        paint: { 'text-color': '#0f6b3a', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
+        paint: {
+          'text-color': MAP_COLOR.route,
+          'text-halo-color': '#ffffff',
+          'text-halo-width': 1.5,
+        },
       },
     },
     {
@@ -145,22 +175,22 @@ export function networkLayers(labels: LayerLabels): LayerPlan[] {
         source: SRC.junctions,
         paint: {
           // Plain junctions are hidden at normal zoom; signalized and selected ones stay.
-          'circle-radius': [
-            'step',
-            ['zoom'],
-            ['case', keepJunction, 3, 0],
-            17,
-            ['case', keepJunction, 3, 2],
-          ],
+          'circle-radius':
+            geometry === null
+              ? ['step', ['zoom'], ['case', keepJunction, 3, 0], 17, ['case', keepJunction, 3, 2]]
+              : ['case', keepJunction, 3, 0],
           'circle-color': '#ffffff',
-          'circle-stroke-color': '#1f2937',
-          'circle-stroke-width': [
-            'step',
-            ['zoom'],
-            ['case', keepJunction, 1.5, 0],
-            17,
-            ['case', keepJunction, 1.5, 1],
-          ],
+          'circle-stroke-color': MAP_COLOR.casing,
+          'circle-stroke-width':
+            geometry === null
+              ? [
+                  'step',
+                  ['zoom'],
+                  ['case', keepJunction, 1.5, 0],
+                  17,
+                  ['case', keepJunction, 1.5, 1],
+                ]
+              : ['case', keepJunction, 1.5, 0],
         },
       },
     },
@@ -173,7 +203,7 @@ export function networkLayers(labels: LayerLabels): LayerPlan[] {
         paint: {
           'circle-radius': ['case', selected, 12, issue, 10, 0],
           'circle-color': 'rgba(0,0,0,0)',
-          'circle-stroke-color': ['case', selected, '#0b5fff', '#b42318'],
+          'circle-stroke-color': ['case', selected, MAP_COLOR.selected, MAP_COLOR.issue],
           'circle-stroke-width': ['case', selected, 3, issue, 3, 0],
         },
       },
@@ -203,7 +233,7 @@ export function networkLayers(labels: LayerLabels): LayerPlan[] {
         id: LAYER.previewOutline,
         type: 'line',
         source: SRC.preview,
-        paint: { 'line-color': '#5b21b6', 'line-width': 4, 'line-dasharray': [1, 1.5] },
+        paint: { 'line-color': MAP_COLOR.preview, 'line-width': 4, 'line-dasharray': [1, 1.5] },
       },
     },
     {
@@ -218,10 +248,15 @@ export function networkLayers(labels: LayerLabels): LayerPlan[] {
           'text-field': labels.aiSuggested,
           'text-size': 12,
         },
-        paint: { 'text-color': '#5b21b6', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
+        paint: {
+          'text-color': MAP_COLOR.preview,
+          'text-halo-color': '#ffffff',
+          'text-halo-width': 1.5,
+        },
       },
     },
   ];
+  return plans;
 }
 
 /** The first `symbol` layer of the basemap style, or undefined when it has none. */
@@ -279,7 +314,7 @@ export function zoneLayers(): LayerPlan[] {
         type: 'line',
         source: AUX_SRC.zones,
         paint: {
-          'line-color': '#0b5fff',
+          'line-color': MAP_COLOR.selected,
           'line-width': ['case', selected, 6, 0],
           'line-opacity': ['case', selected, 0.6, 0],
         },
@@ -404,7 +439,7 @@ export function desireLineLayers(): LayerPlan[] {
         source: AUX_SRC.desire,
         filter: isLine,
         paint: {
-          'line-color': '#0b5fff',
+          'line-color': MAP_COLOR.selected,
           'line-width': ['case', selected, ['+', 4, ['get', 'widthPx']], 0],
           'line-offset': offset,
           'line-opacity': ['case', selected, 0.5, 0],
@@ -475,7 +510,7 @@ export function boxLayers(labels: BoxLabels): LayerPlan[] {
         type: 'line',
         source: AUX_SRC.box,
         filter: ['all', ['==', ['get', 'kind'], 'box'], ['==', ['get', 'valid'], true]],
-        paint: { 'line-color': '#0b5fff', 'line-width': 3 },
+        paint: { 'line-color': MAP_COLOR.selected, 'line-width': 3 },
       },
     },
     {
@@ -485,7 +520,7 @@ export function boxLayers(labels: BoxLabels): LayerPlan[] {
         type: 'line',
         source: AUX_SRC.box,
         filter: ['all', ['==', ['get', 'kind'], 'box'], ['==', ['get', 'valid'], false]],
-        paint: { 'line-color': '#b42318', 'line-width': 3, 'line-dasharray': [2, 1.5] },
+        paint: { 'line-color': MAP_COLOR.issue, 'line-width': 3, 'line-dasharray': [2, 1.5] },
       },
     },
   ];
@@ -503,8 +538,212 @@ export function zoneVertexLayers(): LayerPlan[] {
         paint: {
           'circle-radius': 6,
           'circle-color': '#ffffff',
-          'circle-stroke-color': '#0b5fff',
+          'circle-stroke-color': MAP_COLOR.selected,
           'circle-stroke-width': 2,
+        },
+      },
+    },
+  ];
+}
+
+const GLOW_COLOR = ['case', selected, MAP_COLOR.selected, MAP_COLOR.issue] as const;
+const glowOn = ['any', selected, issue] as const;
+const SHOWN_CLASS = ['in', ['get', 'laneClass'], ['literal', ['vehicle', 'bus']]] as const;
+const AUX_CLASS = ['in', ['get', 'laneClass'], ['literal', ['closed', 'nonVehicle']]] as const;
+
+/**
+ * The network as SUMO understands it (Requirement 26), from `LANE_MIN_ZOOM` up: junction polygons,
+ * every lane at its real width, the internal connection lanes so a junction reads as continuous,
+ * lane separators, direction arrows, traffic-light controlled connections dashed, and bus-only
+ * lanes in their own color with the text "Bus". Closed and non-vehicle lanes sit in separate
+ * layers that start hidden. Nothing is encoded by color alone.
+ */
+function geometryLayers(
+  geometry: { readonly latitude: number } | null,
+  labels: LayerLabels,
+): LayerPlan[] {
+  const lat = geometry?.latitude ?? 32.5;
+  const lanePx = laneWidthExpression(lat);
+  const casingPx = laneWidthExpression(lat, { extraPx: 2 });
+  const glowPx = laneWidthExpression(lat, { extraPx: 8, when: glowOn });
+  const base = { minzoom: LANE_MIN_ZOOM } as const;
+  const butt = { 'line-cap': 'butt', 'line-join': 'round' } as const;
+  const hidden = { visibility: 'none' } as const;
+  const dim = ['case', ['==', ['get', 'editable'], false], 0.6, 1] as const;
+  const auxPaint = {
+    'line-color': MAP_COLOR.auxLane,
+    'line-width': lanePx,
+    'line-opacity': 0.55,
+    'line-dasharray': [1, 1.5],
+  } as const;
+  const glow = (id: string, source: string, width: unknown, filter?: unknown): LayerPlan => ({
+    placement: 'belowLabels',
+    spec: {
+      id,
+      type: 'line',
+      source,
+      ...base,
+      ...(filter === undefined ? {} : { filter }),
+      layout: butt,
+      paint: {
+        'line-color': GLOW_COLOR,
+        'line-width': width,
+        'line-opacity': ['case', glowOn, 0.7, 0],
+      },
+    },
+  });
+  return [
+    glow(LAYER.junctionShapesGlow, SRC.junctionShapes, ['case', glowOn, 6, 0]),
+    glow(LAYER.lanesGlow, SRC.lanes, glowPx, SHOWN_CLASS),
+    glow(LAYER.connectionsGlow, SRC.connections, glowPx, SHOWN_CLASS),
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: LAYER.lanesCasing,
+        type: 'line',
+        source: SRC.lanes,
+        ...base,
+        filter: SHOWN_CLASS,
+        layout: butt,
+        paint: { 'line-color': MAP_COLOR.casing, 'line-width': casingPx, 'line-opacity': dim },
+      },
+    },
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: LAYER.connectionsCasing,
+        type: 'line',
+        source: SRC.connections,
+        ...base,
+        filter: SHOWN_CLASS,
+        layout: butt,
+        paint: { 'line-color': MAP_COLOR.casing, 'line-width': casingPx },
+      },
+    },
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: LAYER.junctionShapesFill,
+        type: 'fill',
+        source: SRC.junctionShapes,
+        ...base,
+        paint: { 'fill-color': MAP_COLOR.laneFill, 'fill-opacity': 1 },
+      },
+    },
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: LAYER.lanesFill,
+        type: 'line',
+        source: SRC.lanes,
+        ...base,
+        filter: SHOWN_CLASS,
+        layout: butt,
+        paint: { 'line-color': LANE_FILL_COLOR, 'line-width': lanePx, 'line-opacity': dim },
+      },
+    },
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: LAYER.connectionsFill,
+        type: 'line',
+        source: SRC.connections,
+        ...base,
+        filter: SHOWN_CLASS,
+        layout: butt,
+        paint: { 'line-color': LANE_FILL_COLOR, 'line-width': lanePx },
+      },
+    },
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: LAYER.lanesAux,
+        type: 'line',
+        source: SRC.lanes,
+        ...base,
+        filter: AUX_CLASS,
+        layout: { ...butt, ...hidden },
+        paint: auxPaint,
+      },
+    },
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: LAYER.connectionsAux,
+        type: 'line',
+        source: SRC.connections,
+        ...base,
+        filter: AUX_CLASS,
+        layout: { ...butt, ...hidden },
+        paint: auxPaint,
+      },
+    },
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: LAYER.laneSeparators,
+        type: 'line',
+        source: SRC.lanes,
+        minzoom: LANE_DETAIL_ZOOM,
+        filter: ['all', SHOWN_CLASS, ['>', ['get', 'index'], 0]],
+        layout: { 'line-cap': 'butt' },
+        paint: {
+          'line-color': MAP_COLOR.marking,
+          'line-width': 1,
+          'line-dasharray': [4, 4],
+          'line-offset': laneWidthExpression(lat, { factor: -0.5 }),
+          'line-opacity': 0.8,
+        },
+      },
+    },
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: LAYER.connectionsTls,
+        type: 'line',
+        source: SRC.connections,
+        ...base,
+        filter: ['==', ['get', 'tls'], true],
+        layout: butt,
+        paint: { 'line-color': MAP_COLOR.tls, 'line-width': 2, 'line-dasharray': [1, 1.5] },
+      },
+    },
+    {
+      placement: 'top',
+      spec: {
+        id: LAYER.laneArrows,
+        type: 'symbol',
+        source: SRC.lanes,
+        minzoom: LANE_DETAIL_ZOOM,
+        filter: SHOWN_CLASS,
+        layout: {
+          'symbol-placement': 'line',
+          'symbol-spacing': 90,
+          'icon-image': IMAGE.laneArrow,
+          'icon-rotation-alignment': 'map',
+          'icon-allow-overlap': true,
+          'icon-size': 0.6,
+        },
+      },
+    },
+    {
+      placement: 'top',
+      spec: {
+        id: LAYER.laneBusLabel,
+        type: 'symbol',
+        source: SRC.lanes,
+        minzoom: LANE_DETAIL_ZOOM,
+        filter: ['==', ['get', 'laneClass'], 'bus'],
+        layout: {
+          'symbol-placement': 'line',
+          'symbol-spacing': 220,
+          'text-field': labels.busLane ?? 'Bus',
+          'text-size': 11,
+        },
+        paint: {
+          'text-color': MAP_COLOR.marking,
+          'text-halo-color': MAP_COLOR.busLane,
+          'text-halo-width': 1.5,
         },
       },
     },

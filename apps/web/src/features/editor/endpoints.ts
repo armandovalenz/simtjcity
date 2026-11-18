@@ -11,7 +11,10 @@ const scenario = { ...project, scenarioId: ID_SCHEMAS.scn } as const;
 const version = { ...scenario, versionId: VersionIdSchema } as const;
 const area = { ...project, areaId: ID_SCHEMAS.area } as const;
 const revision = { ...area, networkRevisionId: ID_SCHEMAS.net } as const;
-const artifactRole = { ...revision, role: z.string().regex(/^(roads|networkIdIndex)$/) } as const;
+const artifactRole = {
+  ...revision,
+  role: z.string().regex(/^(roads|networkIdIndex|networkGeometry)$/),
+} as const;
 const PROJECT = '/projects/{projectId}';
 const SCENARIO = `${PROJECT}/scenarios/{scenarioId}`;
 const VERSION = `${SCENARIO}/versions/{versionId}`;

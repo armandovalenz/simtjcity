@@ -304,7 +304,7 @@ describe('Feature: 2d-editor demand switch (Requirement 24)', () => {
   it('"Change demand revision" is disabled while street changes are unsaved (24.7)', async () => {
     const user = userEvent.setup();
     await open();
-    await user.click(screen.getByRole('option', { name: 'Road segment: Avenida Revolución' }));
+    await user.click(screen.getByRole('option', { name: /^Road segment: Avenida Revolución/ }));
     await user.click(screen.getByRole('radio', { name: 'One-way (forward)' }));
     const opener = screen.getByRole('button', { name: 'Change demand revision' });
     expect(opener.matches(':disabled')).toBe(true);

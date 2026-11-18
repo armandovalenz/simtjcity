@@ -7,6 +7,9 @@ export const SRC = Object.freeze({
   junctions: 'ed-junctions',
   stops: 'ed-stops',
   preview: 'ed-preview',
+  lanes: 'ed-lanes',
+  connections: 'ed-connections',
+  junctionShapes: 'ed-junction-shapes',
 } as const);
 
 export type SourceId = (typeof SRC)[keyof typeof SRC];
@@ -26,6 +29,20 @@ export const LAYER = Object.freeze({
   stops: 'ed-stops',
   previewOutline: 'ed-preview-outline',
   previewLabel: 'ed-preview-label',
+  junctionShapesGlow: 'ed-junction-shapes-glow',
+  lanesGlow: 'ed-lanes-glow',
+  connectionsGlow: 'ed-connections-glow',
+  lanesCasing: 'ed-lanes-casing',
+  connectionsCasing: 'ed-connections-casing',
+  junctionShapesFill: 'ed-junction-shapes-fill',
+  lanesFill: 'ed-lanes-fill',
+  connectionsFill: 'ed-connections-fill',
+  lanesAux: 'ed-lanes-aux',
+  connectionsAux: 'ed-connections-aux',
+  laneSeparators: 'ed-lane-separators',
+  connectionsTls: 'ed-connections-tls',
+  laneArrows: 'ed-lane-arrows',
+  laneBusLabel: 'ed-lane-bus-label',
 } as const);
 
 export const IMAGE = Object.freeze({
@@ -37,6 +54,7 @@ export const IMAGE = Object.freeze({
   forward: 'ed-forward',
   back: 'ed-back',
   hatch: 'ed-hatch',
+  laneArrow: 'ed-lane-arrow',
 } as const);
 
 /** The property that feature IDs are promoted from, so SUMO IDs such as `-123#1` work (1.4). */

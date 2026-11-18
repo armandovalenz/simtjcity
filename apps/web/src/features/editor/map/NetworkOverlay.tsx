@@ -4,6 +4,7 @@
 import { applyPatchSet } from '@simtj/scenario-engine';
 import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 import { useLogger, useMap, useT } from '../../../shared';
+import { useEditorT } from '../i18n/editor-messages';
 import { editorLog } from '../session/editor-log';
 import { browserClock, perfEntry } from '../session/perf';
 import { cameraStoreKey, parseCameraEntry, type CameraView } from '../session/camera-store';
@@ -11,6 +12,15 @@ import { useDispatch, useEditorState, useRegisterMapControls } from '../session/
 import { desiredFeatureState } from './feature-state';
 import { clickToEvent } from './interactions';
 import { SRC } from './layer-ids';
+import { useAuxLanesVisible } from './lane-visibility';
+import { LaneTooltip } from './LaneTooltip';
+import {
+  connectionSourceData,
+  geometryLatitude,
+  indexGeometry,
+  junctionShapeSourceData,
+  laneSourceData,
+} from './network-geometry';
 import type { MapClickEvent, MapPort } from './map-port';
 import { createOverlay, type OverlayController } from './overlay-controller';
 import {
@@ -26,6 +36,8 @@ import {
 export function NetworkOverlay(): ReactElement | null {
   const { map, status } = useMap();
   const t = useT();
+  const te = useEditorT();
+  const auxVisible = useAuxLanesVisible();
   const state = useEditorState();
   const dispatch = useDispatch();
   const register = useRegisterMapControls();
@@ -40,6 +52,12 @@ export function NetworkOverlay(): ReactElement | null {
   const area = state.area;
   const projectId = state.projectId;
   const aiSuggested = t('editor.overlay.aiSuggested');
+  const busLane = te('editor.map.busLane');
+  const geometry = area?.geometry ?? null;
+  const geometryIndex = useMemo(
+    () => (geometry === null ? null : indexGeometry(geometry)),
+    [geometry],
+  );
   const port = map === null || status !== 'ready' ? null : (map as unknown as MapPort);
 
   const geometries = useMemo(() => (area === null ? null : edgeGeometries(area.roads)), [area]);
@@ -47,12 +65,23 @@ export function NetworkOverlay(): ReactElement | null {
   // Install and remove the overlay with the map and the loaded network.
   useEffect(() => {
     if (port === null || area === null) return undefined;
-    const overlay = createOverlay(port, { labels: { aiSuggested } });
+    const overlay = createOverlay(port, {
+      labels: { aiSuggested, busLane },
+      geometry: geometry === null ? null : { latitude: geometryLatitude(geometry) },
+    });
     overlay.setData({
       [SRC.edges]: edgeSourceData(area.roads, area.context),
       [SRC.junctions]: junctionSourceData(area.roads),
       [SRC.stops]: stopSourceData(area.roads),
+      ...(geometry === null
+        ? {}
+        : {
+            [SRC.lanes]: laneSourceData(geometry, area.roads),
+            [SRC.connections]: connectionSourceData(geometry),
+            [SRC.junctionShapes]: junctionShapeSourceData(geometry),
+          }),
     });
+    overlay.setAuxLanesVisible(auxRef.current);
     controller.current = overlay;
     if (readyAt.current !== null && Number.isFinite(readyAt.current)) {
       logger.log(editorLog(perfEntry('editor.perf.firstOverlay', readyAt.current, browserClock)));
@@ -63,7 +92,12 @@ export function NetworkOverlay(): ReactElement | null {
       controller.current = null;
     };
     // `aiSuggested` is a label; a language change re-installs the overlay with the new text.
-  }, [port, area, aiSuggested]);
+  }, [port, area, geometry, aiSuggested, busLane]);
+  const auxRef = useRef(auxVisible);
+  auxRef.current = auxVisible;
+  useEffect(() => {
+    controller.current?.setAuxLanesVisible(auxVisible);
+  }, [auxVisible, port, area, geometry]);
 
   // Derived sources follow the Working_Patch_Set, or the merged Proposal_Preview while one is open
   // (17.7): candidate operations carry the AI label in `ed-preview`, kept source operations look
@@ -94,14 +128,16 @@ export function NetworkOverlay(): ReactElement | null {
   useEffect(() => {
     const overlay = controller.current;
     if (overlay === null || area === null) return;
-    overlay.setFeatureState(desiredFeatureState(area.context, state.selection, state.highlight));
+    overlay.setFeatureState(
+      desiredFeatureState(area.context, state.selection, state.highlight, geometryIndex),
+    );
     if (clickAt.current !== null) {
       logger.log(
         editorLog(perfEntry('editor.perf.clickToHighlight', clickAt.current, browserClock)),
       );
       clickAt.current = null;
     }
-  }, [port, area, state.selection, state.highlight]);
+  }, [port, area, geometryIndex, state.selection, state.highlight]);
 
   // Clicks and camera movement.
   useEffect(() => {
@@ -183,5 +219,5 @@ export function NetworkOverlay(): ReactElement | null {
     };
   }, [port, area, register, projectId]);
 
-  return null;
+  return port !== null && geometry !== null ? <LaneTooltip port={port} /> : null;
 }

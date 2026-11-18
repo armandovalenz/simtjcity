@@ -3,7 +3,7 @@
 // in the feature is `fetchArtifact`: no credentials, no custom headers, and the presigned URL is
 // never logged or kept after the call (13.1). A response that arrives under an old `loadToken` is
 // dropped, so a late answer never overwrites newer state.
-import { parseContract } from '@simtj/contracts';
+import { MAX_NETWORK_GEOMETRY_BYTES, parseContract } from '@simtj/contracts';
 import { RoadsFeatureCollectionSchema } from '@simtj/geospatial';
 import type {
   ApiClient,
@@ -47,7 +47,7 @@ import {
   type CameraView,
 } from './camera-store';
 import { editorLog } from './editor-log';
-import { browserClock, perfEntry, type PerfClock } from './perf';
+import { browserClock, perfEntry, type PerfClock, type PerfEvent } from './perf';
 import type { ApiTag, ArtifactSchemaId, Effect, EditorEndpointId } from './effects';
 import type { EditorEvent } from './events';
 
@@ -131,6 +131,28 @@ function clientError(
   };
 }
 
+const PARSE_PERF_EVENT: Partial<Record<ArtifactSchemaId, PerfEvent>> = {
+  roads: 'editor.perf.parse.roads',
+  featureIndex: 'editor.perf.parse.featureIndex',
+  networkGeometry: 'editor.perf.parse.networkGeometry',
+};
+/** Thrown (and caught as a validation failure) when an artifact is over its contract byte cap. */
+class ArtifactTooLarge extends Error {}
+/**
+ * Reads a response body as JSON. The geometry artifact is size-checked against
+ * `MAX_NETWORK_GEOMETRY_BYTES` before `JSON.parse` (the contract leaves the byte ceiling to the
+ * reader): by `Content-Length` when present, then by the text length, which never exceeds the
+ * byte length.
+ */
+async function readJson(role: ArtifactSchemaId, response: Response): Promise<unknown> {
+  if (role !== 'networkGeometry') return (await response.json()) as unknown;
+  const declared = Number(response.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > MAX_NETWORK_GEOMETRY_BYTES)
+    throw new ArtifactTooLarge();
+  const text = await response.text();
+  if (text.length > MAX_NETWORK_GEOMETRY_BYTES) throw new ArtifactTooLarge();
+  return JSON.parse(text) as unknown;
+}
 type ArtifactParse = { ok: true; value: unknown } | { ok: false };
 
 function parseArtifact(role: ArtifactSchemaId, json: unknown): ArtifactParse {
@@ -141,6 +163,10 @@ function parseArtifact(role: ArtifactSchemaId, json: unknown): ArtifactParse {
     }
     case 'networkIdIndex': {
       const parsed = parseContract('NetworkIdIndex', json);
+      return parsed.ok ? { ok: true, value: parsed.value } : { ok: false };
+    }
+    case 'networkGeometry': {
+      const parsed = parseContract('NetworkGeometry', json);
       return parsed.ok ? { ok: true, value: parsed.value } : { ok: false };
     }
     case 'featureIndex': {
@@ -219,32 +245,32 @@ export function createEffectRunner(deps: RunnerDeps): EffectRunner {
     let outcome: Extract<EditorEvent, { type: 'artifactResult' }>['outcome'];
     try {
       const response = await deps.fetchFn(effect.url, { credentials: 'omit', method: 'GET' });
-      if (!response.ok) {
+      if (effect.role === 'networkGeometry' && response.status === 404) {
+        // The presign answered but the object is not there: an older revision (26.2).
+        outcome = { ok: true, value: null };
+      } else if (!response.ok) {
         outcome = { ok: false, error: clientError('SERVICE_UNAVAILABLE', effect.correlationId) };
       } else {
-        const json = (await response.json()) as unknown;
+        const json = await readJson(effect.role, response);
         const clock = deps.perfClock ?? browserClock;
         const startedAt = clock.now();
         const parsed = parseArtifact(effect.role, json);
-        if (effect.role === 'roads' || effect.role === 'featureIndex') {
-          deps.log(
-            editorLog(
-              perfEntry(
-                effect.role === 'roads'
-                  ? 'editor.perf.parse.roads'
-                  : 'editor.perf.parse.featureIndex',
-                startedAt,
-                clock,
-              ),
-            ),
-          );
+        const parseEvent = PARSE_PERF_EVENT[effect.role];
+        if (parseEvent !== undefined) {
+          deps.log(editorLog(perfEntry(parseEvent, startedAt, clock)));
         }
         outcome = parsed.ok
           ? { ok: true, value: parsed.value }
           : { ok: false, error: clientError('VALIDATION_ERROR', effect.correlationId) };
       }
-    } catch {
-      outcome = { ok: false, error: clientError('SERVICE_UNAVAILABLE', effect.correlationId) };
+    } catch (error) {
+      outcome = {
+        ok: false,
+        error: clientError(
+          error instanceof ArtifactTooLarge ? 'VALIDATION_ERROR' : 'SERVICE_UNAVAILABLE',
+          effect.correlationId,
+        ),
+      };
     }
     if (disposed || effect.token !== deps.currentToken()) return;
     dispatch({ type: 'artifactResult', role: effect.role, token: effect.token, outcome });

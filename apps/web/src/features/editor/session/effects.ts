@@ -37,6 +37,7 @@ export type ApiTag =
   | 'area'
   | 'presign.roads'
   | 'presign.networkIdIndex'
+  | 'presign.networkGeometry'
   | 'presign.featureIndex'
   | 'presign.interventions'
   | 'save'
@@ -61,7 +62,13 @@ export type ApiTag =
   | 'demandSwitch';
 
 export type ArtifactSchemaId =
-  'roads' | 'networkIdIndex' | 'featureIndex' | 'interventions' | 'zonesGeojson' | 'odInputs';
+  | 'roads'
+  | 'networkIdIndex'
+  | 'networkGeometry'
+  | 'featureIndex'
+  | 'interventions'
+  | 'zonesGeojson'
+  | 'odInputs';
 
 export interface MessageEffect {
   readonly key: EditorMessageKey;

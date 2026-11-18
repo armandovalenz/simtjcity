@@ -685,6 +685,19 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 - [ ] 21. Gate G3 checkpoint
   - On a clean clone, run `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm --filter @simtj/scenario-engine test` and `pnpm --filter @simtj/web test:browser`. Confirm in the PR that the G3 flow test of task 19.12 passed: direction, signal and transit edits saved as an immutable scenario version, verified against MSW fakes with no deployment. Record the property count that ran, the axe violation counts, the benchmark output and the `PERFORMANCE.md` numbers as measured, and the negative checks of design "Negative checks". List every open request (G-03 to G-09, G-11 to G-14) and report what actually ran; E2E results only if `integration-owner`'s suite ran. Ensure all pass, and ask the user if questions arise.
 
+- [x] 22. The network as SUMO understands it
+  - [x] 22.1 Load, parse and fall back
+    - Add the `networkGeometry` role to the artifacts endpoint, presign it with the other network roles, size-check it against `MAX_NETWORK_GEOMETRY_BYTES` before `JSON.parse`, parse it with `parseContract('NetworkGeometry', …)`, treat `NOT_FOUND` as an absent artifact and show the simplified-view note. Tests: reducer and Effect_Runner example tests (happy, invalid, oversize, absent, mismatch).
+    - _Requirements: 26.1, 26.2, 26.8_
+  - [x] 22.2 Lane, connection and junction-shape layers
+    - Pure source builders and the zoom-aware layers: width in meters through an exponential base-2 `line-width`, junction polygons, internal connection lanes, separators, direction arrows, traffic-light connections, bus-only lanes, hidden closed and non-vehicle lanes with a switch, lane hover tooltip, selection of all lanes of an edge and of a junction polygon with its connections, map colors from the design tokens. Tests: source counts from the sample, width expression property test, FakeMap layer tests, browser test over the sample.
+    - _Requirements: 26.3, 26.4, 26.5, 26.9_
+  - [x] 22.3 Inspector, Feature_List and accessibility text
+    - Lane count and per-lane details for a road segment, control type and turn movements for an intersection, the same information in the Feature_List option names, and axe over the view.
+    - _Requirements: 26.6, 26.7, 26.9_
+  - [x] 22.4 Performance rows
+    - `editor.perf.parse.networkGeometry` and the test-environment rows of `PERFORMANCE.md` on the producer sample.
+    - _Requirements: 26.8_
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.

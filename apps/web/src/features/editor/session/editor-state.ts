@@ -5,6 +5,7 @@ import type {
   AxisAlignedBox,
   ContractOf,
   FieldError,
+  NetworkGeometry,
   NetworkIdIndex,
   PatchSet,
 } from '@simtj/contracts';
@@ -29,7 +30,8 @@ export type StudyArea = ContractOf<'StudyArea'>;
 export type Scenario = ContractOf<'Scenario'>;
 export type ScenarioVersion = ContractOf<'ScenarioVersion'>;
 
-export type ArtifactRole = 'roads' | 'networkIdIndex' | 'featureIndex' | 'interventions';
+export type ArtifactRole =
+  'roads' | 'networkIdIndex' | 'networkGeometry' | 'featureIndex' | 'interventions';
 
 /** What a load has received so far. Nothing is shown until every network artifact is in. */
 export interface LoadProgress {
@@ -40,6 +42,8 @@ export interface LoadProgress {
   readonly artifacts: {
     readonly roads?: RoadsFeatureCollection;
     readonly networkIdIndex?: NetworkIdIndex;
+    /** `null` once the revision is known to have no `network-geometry.json` (older revisions). */
+    readonly networkGeometry?: NetworkGeometry | null;
     readonly featureIndex?: FeatureIndex;
     readonly interventions?: PatchSet;
   };
@@ -64,6 +68,8 @@ export interface AreaContext {
   readonly index: NetworkIdIndex;
   readonly featureIndex: FeatureIndex;
   readonly context: NetworkContext;
+  /** The network as SUMO understands it; absent or `null` on revisions without the artifact. */
+  readonly geometry?: NetworkGeometry | null;
 }
 
 export interface VersionContext {

@@ -10,6 +10,7 @@ export const LOG_MESSAGES = [
   'job.start_failed',
   'job.status_transition',
   'job.already_terminal',
+  'default_demand.job',
   'sweeper.pass',
   'deletion.pass',
   'audit.action',
@@ -54,6 +55,10 @@ export interface LogFields {
   readonly awsOperation?: string;
   readonly httpStatusCode?: number;
   readonly count?: number;
+  /** Default_Demand_Job only (30.17). */
+  readonly assumptionsVersion?: string;
+  readonly gatewayEdgeCount?: number;
+  readonly zoneCount?: number;
   /** Orphan_Sweeper only. */
   readonly ageHours?: number;
   /** Orphan_Sweeper only; rejected together with the project deletion fields. */

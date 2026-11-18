@@ -47,6 +47,7 @@ from simtj_contracts.canonical_json import canonical_json
 from simtj_contracts.validation import load_json, to_wire
 
 from simtj_demand.aws_store import area_sk, demand_build_sk, project_pk, zone_set_sk
+from simtj_demand.default_assumptions import DEFAULT_ASSUMPTIONS
 from simtj_demand.errors import BuilderError, make_issue, to_error_envelope
 from simtj_demand.limits import local_limits
 from simtj_demand.logging import JsonLogger
@@ -212,7 +213,7 @@ def _parse_manifest(model: type, name: str, raw: bytes, code: str) -> Any:
 
 
 def seed_local_world(
-    request_bytes: bytes, network_dir: Path, zone_set_dir: Path
+    request_bytes: bytes, network_dir: Path, zone_set_dir: Path, *, origin: str = "USER"
 ) -> tuple[InMemoryStore, dict[str, bytes], JobInput, bool]:
     """Seed an in-memory store and bucket image from the two directories.
 
@@ -257,6 +258,16 @@ def seed_local_world(
         input_key: request_bytes,
     }
     items_pk = project_items_partition_value(project_id=project_id)
+    default_area: dict[str, Any] = (
+        {
+            "defaultDemand": {
+                "status": "PENDING",
+                "assumptionsVersion": DEFAULT_ASSUMPTIONS.assumptions_version,
+            }
+        }
+        if origin == "DEFAULT"
+        else {}
+    )
     store = InMemoryStore()
     for sk, body in (
         ("META", {}),
@@ -266,6 +277,7 @@ def seed_local_world(
                 "areaId": area_id,
                 "status": "READY",
                 "networkRevisionId": net_manifest.network_revision_id,
+                **default_area,
             },
         ),
         (
@@ -281,7 +293,14 @@ def seed_local_world(
         ),
         (
             demand_build_sk(LOCAL_BUILD_ID),
-            {"demandBuildId": LOCAL_BUILD_ID, "projectId": project_id, "status": "PENDING"},
+            {
+                "demandBuildId": LOCAL_BUILD_ID,
+                "projectId": project_id,
+                "zoneSetRevisionId": zone_manifest.zone_set_revision_id,
+                "networkRevisionId": net_manifest.network_revision_id,
+                "status": "PENDING",
+                **({"origin": "DEFAULT"} if origin == "DEFAULT" else {}),
+            },
         ),
     ):
         store.seed({"PK": project_pk(project_id), "SK": sk, "ProjectItemsPK": items_pk, **body})
@@ -299,13 +318,19 @@ def local_build(
     created_at: str | None,
     correlation_id: str | None,
     io: IO,
+    origin: str = "USER",
 ) -> tuple[int, str]:
-    """Run one local build; returns ``(exit code, correlationId)``. Writes the five files."""
+    """Run one local build; returns ``(exit code, correlationId)``. Writes the five files.
+
+    ``origin`` ``DEFAULT`` makes ``request_bytes`` a ``DefaultDemandInputs`` object (D-15).
+    """
     ids = LocalIds(demand_revision_id, correlation_id)
     correlation = correlation_id or ids.new_correlation_id()
     workdir = Path(tempfile.mkdtemp())
     try:
-        store, objects, job, gzipped = seed_local_world(request_bytes, network_dir, zone_set_dir)
+        store, objects, job, gzipped = seed_local_world(
+            request_bytes, network_dir, zone_set_dir, origin=origin
+        )
         deps = Deps(
             store=store,
             blobs=DirectoryBlobs(objects, out_dir),
@@ -319,7 +344,14 @@ def local_build(
             network_gzip=gzipped,
         )
         result = run_build(
-            JobInput(job.project_id, job.demand_build_id, job.input_key, correlation), deps
+            JobInput(
+                job.project_id,
+                job.demand_build_id,
+                job.input_key,
+                correlation,
+                origin if origin == "DEFAULT" else None,
+            ),
+            deps,
         )
     except BuilderError as err:
         return _emit_error(err, correlation, io), correlation
@@ -407,6 +439,61 @@ register(
         "build a demand revision from local directories",
         _configure_build_local,
         _run_build_local,
+    )
+)
+
+
+# --- commands: build-default ---------------------------------------------------------------------
+def _configure_build_default(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--inputs", type=Path, required=True, help="DefaultDemandInputs JSON file")
+    parser.add_argument("--network", type=Path, required=True, help="network revision directory")
+    parser.add_argument("--zone-set", type=Path, required=True, help="default zone set directory")
+    parser.add_argument("--out", type=Path, required=True, help="output directory (five files)")
+    _add_identity_options(parser)
+
+
+def _run_build_default(args: argparse.Namespace, io: IO) -> int:
+    """Build the default synthetic demand of D-15 from local directories (no AWS call)."""
+    ids = UlidIdSource()
+    correlation = args.correlation_id or ids.new_correlation_id()
+    try:
+        inputs_bytes = args.inputs.read_bytes()
+    except OSError:
+        return _emit_error(BuilderError("VALIDATION_ERROR"), correlation, io)
+    code, correlation = local_build(
+        request_bytes=inputs_bytes,
+        network_dir=args.network,
+        zone_set_dir=args.zone_set,
+        out_dir=args.out,
+        demand_revision_id=args.demand_revision_id,
+        created_at=args.created_at,
+        correlation_id=correlation,
+        io=io,
+        origin="DEFAULT",
+    )
+    if code == 0:
+        manifest = load_json((args.out / "manifest.json").read_bytes())
+        _emit_json(
+            {
+                "demandRevisionId": manifest["demandRevisionId"],
+                "origin": "DEFAULT",
+                "assumptionsVersion": manifest["assumptionsVersion"],
+                "synthetic": True,
+                "dataLabel": "SYNTHETIC_DEMAND",
+                "out": str(args.out),
+                "checksums": _checksums_of(args.out),
+            },
+            io.out,
+        )
+    return code
+
+
+register(
+    Command(
+        "build-default",
+        "build the default synthetic demand revision from local directories (D-15)",
+        _configure_build_default,
+        _run_build_default,
     )
 )
 

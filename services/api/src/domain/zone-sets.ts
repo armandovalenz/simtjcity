@@ -8,6 +8,7 @@ import {
   CURRENT_SCHEMA_VERSION,
   FIELD_ERROR_MESSAGES,
   ID_PATTERNS,
+  SYSTEM_ACTOR_ID,
   canonicalJson,
   networkFeatureIndexKey,
   networkIdIndexKey,
@@ -67,6 +68,11 @@ export interface CreateZoneSetInput {
   readonly request: CreateZoneSetRequest;
   readonly reserved?: ReservedIds;
   readonly saveReserved?: (reserved: Record<string, string>) => Promise<boolean>;
+  /**
+   * Set only by the Default_Demand_Job (30.8): the zone set is written with `origin` `DEFAULT` and
+   * the system actor as `createdBy`, and `sub` is ignored. No route sets it.
+   */
+  readonly defaultOrigin?: { readonly assumptionsVersion: string };
 }
 
 const checksumOf = (bytes: Uint8Array): `sha256:${string}` => `sha256:${sha256Hex(bytes)}`;
@@ -121,6 +127,11 @@ export async function createZoneSet(
 ): Promise<ZoneSetPointer> {
   const { db, blob, clock } = deps;
   const { projectId, areaId, request } = input;
+  const createdBy = input.defaultOrigin === undefined ? input.sub : SYSTEM_ACTOR_ID;
+  const originFields =
+    input.defaultOrigin === undefined
+      ? {}
+      : { origin: 'DEFAULT', assumptionsVersion: input.defaultOrigin.assumptionsVersion };
 
   // 1. The area is READY (26.4).
   const areaItem = await db.get(studyAreaKey(projectId, areaId), { consistent: true });
@@ -256,8 +267,9 @@ export async function createZoneSet(
         },
         { role: 'zonesTaz', s3Key: tazKey, checksum: tazChecksum, bytes: tazBytes.length },
       ],
-      createdBy: input.sub,
+      createdBy,
       createdAt: clock.now().toISOString(),
+      ...originFields,
     });
     if (!manifestParsed.ok) throw new DomainError('INTERNAL_ERROR');
     manifest = manifestParsed.value;
@@ -280,8 +292,9 @@ export async function createZoneSet(
     manifestS3Key: manifestKey,
     manifestChecksum: checksumOf(manifestBytes),
     status: 'READY',
-    createdBy: input.sub,
+    createdBy,
     createdAt: manifest.createdAt,
+    ...originFields,
   });
   if (!pointerParsed.ok) throw new DomainError('INTERNAL_ERROR');
   const pointer = pointerParsed.value;
@@ -297,7 +310,7 @@ export async function createZoneSet(
       const existing = fromItem('ZoneSetPointer', stored);
       if (
         existing.manifestChecksum === pointer.manifestChecksum &&
-        existing.createdBy === input.sub
+        existing.createdBy === createdBy
       ) {
         return existing;
       }

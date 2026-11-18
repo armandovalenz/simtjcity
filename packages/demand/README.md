@@ -73,3 +73,31 @@ uv run pytest packages/demand -m sumo
 A suite-wide autouse fixture captures stdout, stderr and logger output and fails a test on
 `X-Amz-Signature`, the `Eclipse SUMO` tool marker, OD structure (`odMatrix`, `vehiclesPerHour`,
 zone-pair keys) or a log field outside the closed set.
+
+## Default demand (D-15)
+
+`build-default` and `build_default_request` build a default synthetic demand revision from a
+`DefaultDemandInputs` object, with no user input. **Every volume is a synthetic assumption** and
+every default manifest carries `synthetic: true`, `dataLabel: SYNTHETIC_DEMAND`, `origin: DEFAULT`,
+the `assumptionsVersion` and an `assumptions.defaultProfile` that records each value used, so a
+number answers "where did this come from?" from the manifest alone. The builder refuses to write
+a `DEFAULT` manifest without the synthetic label.
+
+`DEFAULT_ASSUMPTIONS` (`default_assumptions.py`, version `default-demand-1.0.0`) holds the
+per-lane rate by road class (primary 400, secondary 300, tertiary 200, other 100 veh/h), the
+Gateway_Edge cap (1200 veh/h), the class split (passenger 0.92, truck 0.08), the through-traffic
+share (0.30), the intrazonal share (0.15), the default Time_Profile, seed 42 and a trip budget of
+half of `maxDemandTrips`. All of these are hypotheses until measured data replaces them. Buses
+come only from transit lines, never from the default.
+
+**Bump rule:** editing any value changes `assumptions_hash()`; the test that pins the hash to the
+version then fails until `assumptionsVersion` is bumped (and the Contract constant with it).
+
+```bash
+uv run python -m simtj_demand.cli build-default --inputs <default-demand-inputs.json> \
+  --network <network dir> --zone-set <zone set dir> --out <dir>
+```
+
+The committed fixture is `fixtures/zona-rio/demand/default/`. `trips.trips.xml` and
+`routes.rou.xml` (6.5 MB) are not committed; `SHA256SUMS` records all five checksums and
+`test_default_fixture_rebuild.py` (SUMO-marked) fails on any difference.

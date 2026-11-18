@@ -107,6 +107,26 @@ describe('artifact access: happy paths (15.1, 15.5, 15.7, 7.8)', () => {
     expect(json(res)['role']).toBe('featureIndex');
   });
 
+  it('the networkGeometry role presigns network-geometry.json under the revision', async () => {
+    const h = await setup();
+    await put(h, netKey('network-geometry.json'));
+    const res = await getNetworkArtifactRoute(
+      asAdmin({ path: netPath('networkGeometry') }),
+      h.deps,
+    );
+    expect(res.statusCode).toBe(200);
+    const body = json(res);
+    expect(body['role']).toBe('networkGeometry');
+    expect(String(body['url'])).toContain(encodeURIComponent(netKey('network-geometry.json')));
+  });
+  it('a missing networkGeometry object (older revision) is a not-found, not a presigned URL', async () => {
+    const h = await setup();
+    const res = await getNetworkArtifactRoute(
+      asAdmin({ path: netPath('networkGeometry') }),
+      h.deps,
+    );
+    expect(res.statusCode).toBe(404);
+  });
   it('zone set, demand and scenario version roles resolve', async () => {
     const h = await setup();
     await put(h, `projects/${P1}/areas/${AREA}/zone-sets/${ZONES}/zones.taz.xml`);

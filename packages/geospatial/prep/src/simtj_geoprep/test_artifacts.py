@@ -230,6 +230,7 @@ def test_manifest_checksums_recompute_and_list_every_role(built: dict[str, Any])
         "idMapping": document_bytes(built["id_mapping"]),
         "networkIdIndex": document_bytes(build_network_id_index(net, REVISION, built["stops"])),
         "featureIndex": b"{}\n",
+        "networkGeometry": b"{}\n",
     }
     manifest = build_manifest(
         project_id="prj-test",

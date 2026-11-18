@@ -78,7 +78,11 @@ class ConversionSettings:
     # (``road_gap_bound_meters``) and the quality gates below. The gate parameters and the
     # extract rules are fixed by this version number; ``ConversionSettings`` in the contracts has
     # no field for them yet (contracts PR requested).
-    settings_version: str = "1.3.0"
+    #
+    # 1.3.1: the same behaviour and the same ``network.net.xml`` as 1.3.0; only the recorded
+    # documents grow (DC-42 ``qualityGates`` / ``extractRules`` in conversion-settings.json,
+    # ``quality`` and the ``networkGeometry`` artifact in the manifest).
+    settings_version: str = "1.3.1"
     projection: str = EPSG_32611_PROJ  # EPSG:32611 (20.2)
     buffer_meters: int = 300  # (2.2)
     highway_types: tuple[str, ...] = DEFAULT_HIGHWAY_TYPES
@@ -168,6 +172,31 @@ class ConversionSettings:
                 {"osmRelationId": i, "reason": r} for i, r in sorted(excluded_transit_routes)
             ],
         }
+        gates = {
+            key: value
+            for key, value in (
+                ("maxVehicleComponents", self.max_vehicle_components),
+                ("maxDeadEndShare", self.max_dead_end_share),
+                ("minNameCoverage", self.min_name_coverage),
+                ("maxServiceEdgeShare", self.max_service_edge_share),
+                ("maxExtentToBoxDiagonalRatio", self.max_extent_ratio),
+            )
+            if value is not None
+        }
+        if gates:
+            document["qualityGates"] = gates
+        if (
+            self.clip_ways_to_buffer
+            or self.excluded_service_kinds
+            or self.road_gap_bound_meters is not None
+        ):
+            rules: dict[str, Any] = {
+                "clipWaysToBufferPlusNodes": self.clip_ways_to_buffer,
+                "excludedServiceValues": list(self.excluded_service_kinds),
+            }
+            if self.road_gap_bound_meters is not None:
+                rules["roadGapBoundMeters"] = self.road_gap_bound_meters
+            document["extractRules"] = rules
         if not parse_contract("ConversionSettings", document).ok:
             raise PrepFailure("MANIFEST_INVALID", "ConversionSettings failed validation")
         return document

@@ -64,6 +64,14 @@ import {
   LIMITATION_CODES,
 } from '../constants/comparison.js';
 import { PLANNING_GOALS, PLANNING_LOCALES } from '../constants/planning.js';
+import {
+  ASSUMPTIONS_VERSION_PATTERN,
+  DEFAULT_DEMAND_ASSUMPTIONS_VERSION,
+  DEFAULT_DEMAND_SEED,
+  DEMAND_ORIGINS,
+  SYSTEM_ACTOR_ID,
+} from '../constants/default-demand.js';
+import { DEFAULT_DEMAND_STATUSES, GATEWAY_DIRECTIONS } from '../demand/default-demand.js';
 import { PROJECT_DELETION_STATUSES } from '../project/project-deletion.js';
 import {
   DEFAULT_RUN_DURATION_SECONDS,
@@ -161,6 +169,13 @@ export const PYTHON_CONSTANTS: readonly PythonConstant[] = Object.freeze([
   { name: 'DEFAULT_RUN_DURATION_SECONDS', value: DEFAULT_RUN_DURATION_SECONDS },
   { name: 'DEFAULT_TRAJECTORY_SAMPLE_SECONDS', value: DEFAULT_TRAJECTORY_SAMPLE_SECONDS },
   { name: 'TRANSIT_BUS_LENGTH_METERS', value: TRANSIT_BUS_LENGTH_METERS },
+  { name: 'DEFAULT_DEMAND_ASSUMPTIONS_VERSION', value: DEFAULT_DEMAND_ASSUMPTIONS_VERSION },
+  { name: 'DEFAULT_DEMAND_SEED', value: DEFAULT_DEMAND_SEED },
+  { name: 'ASSUMPTIONS_VERSION_PATTERN', value: ASSUMPTIONS_VERSION_PATTERN },
+  { name: 'DEMAND_ORIGINS', value: DEMAND_ORIGINS },
+  { name: 'SYSTEM_ACTOR_ID', value: SYSTEM_ACTOR_ID },
+  { name: 'DEFAULT_DEMAND_STATUSES', value: DEFAULT_DEMAND_STATUSES },
+  { name: 'GATEWAY_DIRECTIONS', value: GATEWAY_DIRECTIONS },
   { name: 'VEHICLE_CLASSES', value: VEHICLE_CLASSES },
   { name: 'VTYPE_DEFAULTS', value: VTYPE_DEFAULTS },
   { name: 'RENDERED_VEHICLE_TYPES', value: RENDERED_VEHICLE_TYPES },

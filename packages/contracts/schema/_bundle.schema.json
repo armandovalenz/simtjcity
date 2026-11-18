@@ -2493,6 +2493,183 @@
       ],
       "type": "object"
     },
+    "DefaultDemand": {
+      "additionalProperties": false,
+      "properties": {
+        "assumptionsVersion": {
+          "maxLength": 32,
+          "minLength": 1,
+          "pattern": "^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        },
+        "demandRevisionId": {
+          "pattern": "^demand-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "failure": {
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "enum": [
+                "VALIDATION_ERROR",
+                "UNSUPPORTED_SCHEMA_VERSION",
+                "PAYLOAD_TOO_LARGE",
+                "UNAUTHENTICATED",
+                "FORBIDDEN",
+                "NOT_FOUND",
+                "VERSION_CONFLICT",
+                "IDEMPOTENCY_CONFLICT",
+                "CONFLICTING_OPERATIONS",
+                "UNKNOWN_REFERENCE",
+                "NETWORK_REVISION_MISMATCH",
+                "PATCH_SET_MISMATCH",
+                "INCOMPARABLE_RUNS",
+                "RATE_LIMITED",
+                "SERVICE_UNAVAILABLE",
+                "INTERNAL_ERROR",
+                "LAST_ADMIN",
+                "USER_NOT_ALLOWLISTED",
+                "OD_UNKNOWN_ZONE",
+                "OD_BUS_NOT_ALLOWED",
+                "OD_SURROUNDING_SELF_PAIR",
+                "ZONE_HAS_NO_SOURCE",
+                "ZONE_HAS_NO_SINK",
+                "TRAFFIC_INPUT_NOT_GATEWAY",
+                "ZONE_SET_NOT_READY",
+                "ZONE_SET_NETWORK_MISMATCH",
+                "ZONE_SET_CHECKSUM_MISMATCH",
+                "NETWORK_NOT_READY",
+                "NETWORK_CHECKSUM_MISMATCH",
+                "NETWORK_PARSE_FAILED",
+                "DEMAND_UNROUTABLE_THRESHOLD",
+                "DEMAND_EMPTY",
+                "DEMAND_TRIP_CAP_EXCEEDED",
+                "DEMAND_BUILD_TIMEOUT",
+                "DEMAND_TOOL_FAILED",
+                "DEMAND_PERSIST_FAILED",
+                "DEFAULT_DEMAND_NO_GATEWAYS",
+                "DEFAULT_ZONE_SET_INVALID",
+                "ROLE_CONFLICT",
+                "EVENT_INVALID",
+                "PUBLISH_FAILED",
+                "EVENT_SEQUENCE_STALE",
+                "TOPIC_ID_INVALID",
+                "PROJECT_HAS_ACTIVE_RUNS",
+                "PROJECT_DELETION_FAILED"
+              ],
+              "type": "string"
+            },
+            "retryable": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "code",
+            "retryable"
+          ],
+          "type": "object"
+        },
+        "status": {
+          "enum": [
+            "PENDING",
+            "BUILDING",
+            "READY",
+            "FAILED"
+          ],
+          "type": "string"
+        },
+        "zoneSetRevisionId": {
+          "pattern": "^zones-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "assumptionsVersion"
+      ],
+      "type": "object"
+    },
+    "DefaultDemandInputs": {
+      "additionalProperties": false,
+      "properties": {
+        "assumptionsVersion": {
+          "maxLength": 32,
+          "minLength": 1,
+          "pattern": "^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        },
+        "gatewayEdges": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "direction": {
+                "enum": [
+                  "IN",
+                  "OUT",
+                  "BOTH"
+                ],
+                "type": "string"
+              },
+              "edgeId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              "zoneId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              }
+            },
+            "required": [
+              "edgeId",
+              "zoneId",
+              "direction"
+            ],
+            "type": "object"
+          },
+          "maxItems": 200,
+          "type": "array",
+          "x-simtj-bound": "MAX_TRAFFIC_INPUTS"
+        },
+        "internalZoneId": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[!-.0-~]{1,128}$",
+          "type": "string",
+          "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+        },
+        "networkRevisionId": {
+          "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "schemaVersion": {
+          "maxLength": 32,
+          "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        },
+        "zoneSetRevisionId": {
+          "pattern": "^zones-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "networkRevisionId",
+        "zoneSetRevisionId",
+        "assumptionsVersion",
+        "internalZoneId",
+        "gatewayEdges"
+      ],
+      "type": "object"
+    },
     "DeltaEntry": {
       "additionalProperties": false,
       "properties": {
@@ -2579,6 +2756,13 @@
     "DemandBuild": {
       "additionalProperties": false,
       "properties": {
+        "assumptionsVersion": {
+          "maxLength": 32,
+          "minLength": 1,
+          "pattern": "^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        },
         "correlationId": {
           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
           "type": "string"
@@ -2644,6 +2828,8 @@
                 "DEMAND_BUILD_TIMEOUT",
                 "DEMAND_TOOL_FAILED",
                 "DEMAND_PERSIST_FAILED",
+                "DEFAULT_DEMAND_NO_GATEWAYS",
+                "DEFAULT_ZONE_SET_INVALID",
                 "ROLE_CONFLICT",
                 "EVENT_INVALID",
                 "PUBLISH_FAILED",
@@ -2760,6 +2946,13 @@
         },
         "networkRevisionId": {
           "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "origin": {
+          "enum": [
+            "DEFAULT",
+            "USER"
+          ],
           "type": "string"
         },
         "projectId": {
@@ -2966,6 +3159,13 @@
     "DemandPointer": {
       "additionalProperties": false,
       "properties": {
+        "assumptionsVersion": {
+          "maxLength": 32,
+          "minLength": 1,
+          "pattern": "^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        },
         "correlationId": {
           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
           "type": "string"
@@ -3027,6 +3227,8 @@
                 "DEMAND_BUILD_TIMEOUT",
                 "DEMAND_TOOL_FAILED",
                 "DEMAND_PERSIST_FAILED",
+                "DEFAULT_DEMAND_NO_GATEWAYS",
+                "DEFAULT_ZONE_SET_INVALID",
                 "ROLE_CONFLICT",
                 "EVENT_INVALID",
                 "PUBLISH_FAILED",
@@ -3059,6 +3261,13 @@
         },
         "networkRevisionId": {
           "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "origin": {
+          "enum": [
+            "DEFAULT",
+            "USER"
+          ],
           "type": "string"
         },
         "projectId": {
@@ -3106,6 +3315,13 @@
     "DemandPointerView": {
       "additionalProperties": false,
       "properties": {
+        "assumptionsVersion": {
+          "maxLength": 32,
+          "minLength": 1,
+          "pattern": "^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        },
         "createdAt": {
           "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
           "type": "string"
@@ -3120,6 +3336,13 @@
         },
         "networkRevisionId": {
           "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "origin": {
+          "enum": [
+            "DEFAULT",
+            "USER"
+          ],
           "type": "string"
         },
         "synthetic": {
@@ -3371,6 +3594,152 @@
         "assumptions": {
           "additionalProperties": false,
           "properties": {
+            "defaultProfile": {
+              "additionalProperties": false,
+              "properties": {
+                "budgetScale": {
+                  "exclusiveMinimum": 0,
+                  "maximum": 1,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_SLICE_SHARE"
+                },
+                "excludedGatewayEdges": {
+                  "maximum": 200,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRAFFIC_INPUTS"
+                },
+                "gatewayCapacities": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "capacityVehiclesPerHour": {
+                        "maximum": 10000,
+                        "minimum": 0,
+                        "type": "integer",
+                        "x-simtj-bound": "MAX_VEHICLES_PER_HOUR_PER_CELL"
+                      },
+                      "edgeId": {
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "pattern": "^[!-.0-~]{1,128}$",
+                        "type": "string",
+                        "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                      }
+                    },
+                    "required": [
+                      "edgeId",
+                      "capacityVehiclesPerHour"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 200,
+                  "type": "array",
+                  "x-simtj-bound": "MAX_TRAFFIC_INPUTS"
+                },
+                "gatewayEdgeCapVehiclesPerHour": {
+                  "maximum": 10000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_VEHICLES_PER_HOUR_PER_CELL"
+                },
+                "gatewayEdgeCount": {
+                  "maximum": 200,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRAFFIC_INPUTS"
+                },
+                "intrazonalShare": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_SLICE_SHARE"
+                },
+                "ratePerLaneVehiclesPerHour": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "other": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer",
+                      "x-simtj-bound": "MAX_VEHICLES_PER_HOUR_PER_CELL"
+                    },
+                    "primary": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer",
+                      "x-simtj-bound": "MAX_VEHICLES_PER_HOUR_PER_CELL"
+                    },
+                    "secondary": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer",
+                      "x-simtj-bound": "MAX_VEHICLES_PER_HOUR_PER_CELL"
+                    },
+                    "tertiary": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer",
+                      "x-simtj-bound": "MAX_VEHICLES_PER_HOUR_PER_CELL"
+                    }
+                  },
+                  "required": [
+                    "primary",
+                    "secondary",
+                    "tertiary",
+                    "other"
+                  ],
+                  "type": "object"
+                },
+                "throughTrafficShare": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_SLICE_SHARE"
+                },
+                "tripBudget": {
+                  "maximum": 10000000,
+                  "minimum": 1,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_TRIP_COUNT"
+                },
+                "vehicleClassSplit": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "passenger": {
+                      "maximum": 1,
+                      "minimum": 0,
+                      "type": "number",
+                      "x-simtj-bound": "MAX_SLICE_SHARE"
+                    },
+                    "truck": {
+                      "maximum": 1,
+                      "minimum": 0,
+                      "type": "number",
+                      "x-simtj-bound": "MAX_SLICE_SHARE"
+                    }
+                  },
+                  "required": [
+                    "passenger",
+                    "truck"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "ratePerLaneVehiclesPerHour",
+                "gatewayEdgeCapVehiclesPerHour",
+                "vehicleClassSplit",
+                "throughTrafficShare",
+                "intrazonalShare",
+                "tripBudget",
+                "gatewayEdgeCount",
+                "excludedGatewayEdges",
+                "budgetScale",
+                "gatewayCapacities"
+              ],
+              "type": "object"
+            },
             "method": {
               "const": "ZONES_OD2TRIPS_DUAROUTER",
               "type": "string"
@@ -3518,6 +3887,13 @@
           ],
           "type": "object"
         },
+        "assumptionsVersion": {
+          "maxLength": 32,
+          "minLength": 1,
+          "pattern": "^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        },
         "createdAt": {
           "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
           "type": "string"
@@ -3554,6 +3930,13 @@
         },
         "networkRevisionId": {
           "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "origin": {
+          "enum": [
+            "DEFAULT",
+            "USER"
+          ],
           "type": "string"
         },
         "provenance": {
@@ -3939,6 +4322,13 @@
           "items": {
             "additionalProperties": false,
             "properties": {
+              "assumptionsVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "pattern": "^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+                "type": "string",
+                "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+              },
               "createdAt": {
                 "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
                 "type": "string"
@@ -3953,6 +4343,13 @@
               },
               "networkRevisionId": {
                 "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "origin": {
+                "enum": [
+                  "DEFAULT",
+                  "USER"
+                ],
                 "type": "string"
               },
               "synthetic": {
@@ -4284,6 +4681,8 @@
             "DEMAND_BUILD_TIMEOUT",
             "DEMAND_TOOL_FAILED",
             "DEMAND_PERSIST_FAILED",
+            "DEFAULT_DEMAND_NO_GATEWAYS",
+            "DEFAULT_ZONE_SET_INVALID",
             "ROLE_CONFLICT",
             "EVENT_INVALID",
             "PUBLISH_FAILED",
@@ -4340,6 +4739,8 @@
                   "DEMAND_BUILD_TIMEOUT",
                   "DEMAND_TOOL_FAILED",
                   "DEMAND_PERSIST_FAILED",
+                  "DEFAULT_DEMAND_NO_GATEWAYS",
+                  "DEFAULT_ZONE_SET_INVALID",
                   "ROLE_CONFLICT",
                   "EVENT_INVALID",
                   "PUBLISH_FAILED",
@@ -4957,6 +5358,8 @@
                 "DEMAND_BUILD_TIMEOUT",
                 "DEMAND_TOOL_FAILED",
                 "DEMAND_PERSIST_FAILED",
+                "DEFAULT_DEMAND_NO_GATEWAYS",
+                "DEFAULT_ZONE_SET_INVALID",
                 "ROLE_CONFLICT",
                 "EVENT_INVALID",
                 "PUBLISH_FAILED",
@@ -5013,6 +5416,8 @@
                       "DEMAND_BUILD_TIMEOUT",
                       "DEMAND_TOOL_FAILED",
                       "DEMAND_PERSIST_FAILED",
+                      "DEFAULT_DEMAND_NO_GATEWAYS",
+                      "DEFAULT_ZONE_SET_INVALID",
                       "ROLE_CONFLICT",
                       "EVENT_INVALID",
                       "PUBLISH_FAILED",
@@ -8161,6 +8566,8 @@
                 "DEMAND_BUILD_TIMEOUT",
                 "DEMAND_TOOL_FAILED",
                 "DEMAND_PERSIST_FAILED",
+                "DEFAULT_DEMAND_NO_GATEWAYS",
+                "DEFAULT_ZONE_SET_INVALID",
                 "ROLE_CONFLICT",
                 "EVENT_INVALID",
                 "PUBLISH_FAILED",
@@ -8217,6 +8624,8 @@
                       "DEMAND_BUILD_TIMEOUT",
                       "DEMAND_TOOL_FAILED",
                       "DEMAND_PERSIST_FAILED",
+                      "DEFAULT_DEMAND_NO_GATEWAYS",
+                      "DEFAULT_ZONE_SET_INVALID",
                       "ROLE_CONFLICT",
                       "EVENT_INVALID",
                       "PUBLISH_FAILED",
@@ -8896,6 +9305,8 @@
                 "DEMAND_BUILD_TIMEOUT",
                 "DEMAND_TOOL_FAILED",
                 "DEMAND_PERSIST_FAILED",
+                "DEFAULT_DEMAND_NO_GATEWAYS",
+                "DEFAULT_ZONE_SET_INVALID",
                 "ROLE_CONFLICT",
                 "EVENT_INVALID",
                 "PUBLISH_FAILED",
@@ -9875,6 +10286,8 @@
                 "DEMAND_BUILD_TIMEOUT",
                 "DEMAND_TOOL_FAILED",
                 "DEMAND_PERSIST_FAILED",
+                "DEFAULT_DEMAND_NO_GATEWAYS",
+                "DEFAULT_ZONE_SET_INVALID",
                 "ROLE_CONFLICT",
                 "EVENT_INVALID",
                 "PUBLISH_FAILED",
@@ -10722,6 +11135,8 @@
                       "DEMAND_BUILD_TIMEOUT",
                       "DEMAND_TOOL_FAILED",
                       "DEMAND_PERSIST_FAILED",
+                      "DEFAULT_DEMAND_NO_GATEWAYS",
+                      "DEFAULT_ZONE_SET_INVALID",
                       "ROLE_CONFLICT",
                       "EVENT_INVALID",
                       "PUBLISH_FAILED",
@@ -11548,6 +11963,8 @@
                     "DEMAND_BUILD_TIMEOUT",
                     "DEMAND_TOOL_FAILED",
                     "DEMAND_PERSIST_FAILED",
+                    "DEFAULT_DEMAND_NO_GATEWAYS",
+                    "DEFAULT_ZONE_SET_INVALID",
                     "ROLE_CONFLICT",
                     "EVENT_INVALID",
                     "PUBLISH_FAILED",
@@ -11788,6 +12205,8 @@
             "DEMAND_BUILD_TIMEOUT",
             "DEMAND_TOOL_FAILED",
             "DEMAND_PERSIST_FAILED",
+            "DEFAULT_DEMAND_NO_GATEWAYS",
+            "DEFAULT_ZONE_SET_INVALID",
             "ROLE_CONFLICT",
             "EVENT_INVALID",
             "PUBLISH_FAILED",
@@ -12272,6 +12691,103 @@
           "type": "string",
           "x-simtj-bound": "MAX_S3_KEY_LENGTH"
         },
+        "defaultDemand": {
+          "additionalProperties": false,
+          "properties": {
+            "assumptionsVersion": {
+              "maxLength": 32,
+              "minLength": 1,
+              "pattern": "^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+              "type": "string",
+              "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+            },
+            "demandRevisionId": {
+              "pattern": "^demand-[a-z0-9][a-z0-9-]{0,47}$",
+              "type": "string"
+            },
+            "failure": {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "enum": [
+                    "VALIDATION_ERROR",
+                    "UNSUPPORTED_SCHEMA_VERSION",
+                    "PAYLOAD_TOO_LARGE",
+                    "UNAUTHENTICATED",
+                    "FORBIDDEN",
+                    "NOT_FOUND",
+                    "VERSION_CONFLICT",
+                    "IDEMPOTENCY_CONFLICT",
+                    "CONFLICTING_OPERATIONS",
+                    "UNKNOWN_REFERENCE",
+                    "NETWORK_REVISION_MISMATCH",
+                    "PATCH_SET_MISMATCH",
+                    "INCOMPARABLE_RUNS",
+                    "RATE_LIMITED",
+                    "SERVICE_UNAVAILABLE",
+                    "INTERNAL_ERROR",
+                    "LAST_ADMIN",
+                    "USER_NOT_ALLOWLISTED",
+                    "OD_UNKNOWN_ZONE",
+                    "OD_BUS_NOT_ALLOWED",
+                    "OD_SURROUNDING_SELF_PAIR",
+                    "ZONE_HAS_NO_SOURCE",
+                    "ZONE_HAS_NO_SINK",
+                    "TRAFFIC_INPUT_NOT_GATEWAY",
+                    "ZONE_SET_NOT_READY",
+                    "ZONE_SET_NETWORK_MISMATCH",
+                    "ZONE_SET_CHECKSUM_MISMATCH",
+                    "NETWORK_NOT_READY",
+                    "NETWORK_CHECKSUM_MISMATCH",
+                    "NETWORK_PARSE_FAILED",
+                    "DEMAND_UNROUTABLE_THRESHOLD",
+                    "DEMAND_EMPTY",
+                    "DEMAND_TRIP_CAP_EXCEEDED",
+                    "DEMAND_BUILD_TIMEOUT",
+                    "DEMAND_TOOL_FAILED",
+                    "DEMAND_PERSIST_FAILED",
+                    "DEFAULT_DEMAND_NO_GATEWAYS",
+                    "DEFAULT_ZONE_SET_INVALID",
+                    "ROLE_CONFLICT",
+                    "EVENT_INVALID",
+                    "PUBLISH_FAILED",
+                    "EVENT_SEQUENCE_STALE",
+                    "TOPIC_ID_INVALID",
+                    "PROJECT_HAS_ACTIVE_RUNS",
+                    "PROJECT_DELETION_FAILED"
+                  ],
+                  "type": "string"
+                },
+                "retryable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "code",
+                "retryable"
+              ],
+              "type": "object"
+            },
+            "status": {
+              "enum": [
+                "PENDING",
+                "BUILDING",
+                "READY",
+                "FAILED"
+              ],
+              "type": "string"
+            },
+            "zoneSetRevisionId": {
+              "pattern": "^zones-[a-z0-9][a-z0-9-]{0,47}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "assumptionsVersion"
+          ],
+          "type": "object"
+        },
         "failure": {
           "additionalProperties": false,
           "properties": {
@@ -12453,6 +12969,103 @@
                 "minLength": 1,
                 "type": "string",
                 "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+              },
+              "defaultDemand": {
+                "additionalProperties": false,
+                "properties": {
+                  "assumptionsVersion": {
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "pattern": "^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+                  },
+                  "demandRevisionId": {
+                    "pattern": "^demand-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  },
+                  "failure": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "code": {
+                        "enum": [
+                          "VALIDATION_ERROR",
+                          "UNSUPPORTED_SCHEMA_VERSION",
+                          "PAYLOAD_TOO_LARGE",
+                          "UNAUTHENTICATED",
+                          "FORBIDDEN",
+                          "NOT_FOUND",
+                          "VERSION_CONFLICT",
+                          "IDEMPOTENCY_CONFLICT",
+                          "CONFLICTING_OPERATIONS",
+                          "UNKNOWN_REFERENCE",
+                          "NETWORK_REVISION_MISMATCH",
+                          "PATCH_SET_MISMATCH",
+                          "INCOMPARABLE_RUNS",
+                          "RATE_LIMITED",
+                          "SERVICE_UNAVAILABLE",
+                          "INTERNAL_ERROR",
+                          "LAST_ADMIN",
+                          "USER_NOT_ALLOWLISTED",
+                          "OD_UNKNOWN_ZONE",
+                          "OD_BUS_NOT_ALLOWED",
+                          "OD_SURROUNDING_SELF_PAIR",
+                          "ZONE_HAS_NO_SOURCE",
+                          "ZONE_HAS_NO_SINK",
+                          "TRAFFIC_INPUT_NOT_GATEWAY",
+                          "ZONE_SET_NOT_READY",
+                          "ZONE_SET_NETWORK_MISMATCH",
+                          "ZONE_SET_CHECKSUM_MISMATCH",
+                          "NETWORK_NOT_READY",
+                          "NETWORK_CHECKSUM_MISMATCH",
+                          "NETWORK_PARSE_FAILED",
+                          "DEMAND_UNROUTABLE_THRESHOLD",
+                          "DEMAND_EMPTY",
+                          "DEMAND_TRIP_CAP_EXCEEDED",
+                          "DEMAND_BUILD_TIMEOUT",
+                          "DEMAND_TOOL_FAILED",
+                          "DEMAND_PERSIST_FAILED",
+                          "DEFAULT_DEMAND_NO_GATEWAYS",
+                          "DEFAULT_ZONE_SET_INVALID",
+                          "ROLE_CONFLICT",
+                          "EVENT_INVALID",
+                          "PUBLISH_FAILED",
+                          "EVENT_SEQUENCE_STALE",
+                          "TOPIC_ID_INVALID",
+                          "PROJECT_HAS_ACTIVE_RUNS",
+                          "PROJECT_DELETION_FAILED"
+                        ],
+                        "type": "string"
+                      },
+                      "retryable": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "retryable"
+                    ],
+                    "type": "object"
+                  },
+                  "status": {
+                    "enum": [
+                      "PENDING",
+                      "BUILDING",
+                      "READY",
+                      "FAILED"
+                    ],
+                    "type": "string"
+                  },
+                  "zoneSetRevisionId": {
+                    "pattern": "^zones-[a-z0-9][a-z0-9-]{0,47}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "assumptionsVersion"
+                ],
+                "type": "object"
               },
               "failure": {
                 "additionalProperties": false,
@@ -13335,6 +13948,13 @@
           "type": "array",
           "x-simtj-bound": "MAX_ARTIFACTS"
         },
+        "assumptionsVersion": {
+          "maxLength": 32,
+          "minLength": 1,
+          "pattern": "^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        },
         "createdAt": {
           "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
           "type": "string"
@@ -13351,6 +13971,13 @@
         },
         "networkRevisionId": {
           "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "origin": {
+          "enum": [
+            "DEFAULT",
+            "USER"
+          ],
           "type": "string"
         },
         "parentZoneSetRevisionId": {
@@ -13406,6 +14033,13 @@
                 "pattern": "^area-[a-z0-9][a-z0-9-]{0,47}$",
                 "type": "string"
               },
+              "assumptionsVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "pattern": "^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+                "type": "string",
+                "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+              },
               "createdAt": {
                 "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
                 "type": "string"
@@ -13426,6 +14060,13 @@
               },
               "networkRevisionId": {
                 "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "origin": {
+                "enum": [
+                  "DEFAULT",
+                  "USER"
+                ],
                 "type": "string"
               },
               "parentZoneSetRevisionId": {
@@ -13503,6 +14144,13 @@
           "pattern": "^area-[a-z0-9][a-z0-9-]{0,47}$",
           "type": "string"
         },
+        "assumptionsVersion": {
+          "maxLength": 32,
+          "minLength": 1,
+          "pattern": "^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        },
         "createdAt": {
           "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
           "type": "string"
@@ -13523,6 +14171,13 @@
         },
         "networkRevisionId": {
           "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "origin": {
+          "enum": [
+            "DEFAULT",
+            "USER"
+          ],
           "type": "string"
         },
         "parentZoneSetRevisionId": {
@@ -13641,6 +14296,13 @@
               "type": "array",
               "x-simtj-bound": "MAX_ARTIFACTS"
             },
+            "assumptionsVersion": {
+              "maxLength": 32,
+              "minLength": 1,
+              "pattern": "^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+              "type": "string",
+              "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+            },
             "createdAt": {
               "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
               "type": "string"
@@ -13657,6 +14319,13 @@
             },
             "networkRevisionId": {
               "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+              "type": "string"
+            },
+            "origin": {
+              "enum": [
+                "DEFAULT",
+                "USER"
+              ],
               "type": "string"
             },
             "parentZoneSetRevisionId": {
@@ -13708,6 +14377,13 @@
               "pattern": "^area-[a-z0-9][a-z0-9-]{0,47}$",
               "type": "string"
             },
+            "assumptionsVersion": {
+              "maxLength": 32,
+              "minLength": 1,
+              "pattern": "^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+              "type": "string",
+              "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+            },
             "createdAt": {
               "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
               "type": "string"
@@ -13728,6 +14404,13 @@
             },
             "networkRevisionId": {
               "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+              "type": "string"
+            },
+            "origin": {
+              "enum": [
+                "DEFAULT",
+                "USER"
+              ],
               "type": "string"
             },
             "parentZoneSetRevisionId": {

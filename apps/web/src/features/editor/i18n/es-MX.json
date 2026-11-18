@@ -262,5 +262,16 @@
   "editor.zones.vertex.moveUp": "Subir",
   "editor.zones.vertex.moveUpN": "Subir vértice {n}",
   "editor.zones.vertex.remove": "Quitar vértice",
-  "editor.zones.vertex.removeN": "Quitar vértice {n}"
+  "editor.zones.vertex.removeN": "Quitar vértice {n}",
+  "editor.defaultDemand.heading": "Demanda sintética por defecto",
+  "editor.defaultDemand.building": "Generando la demanda sintética por defecto…",
+  "editor.defaultDemand.failed": "No se pudo generar la demanda sintética por defecto.",
+  "editor.defaultDemand.absent": "No se generó demanda sintética por defecto para esta área de estudio.",
+  "editor.defaultDemand.stillBuilding": "Sigue en proceso. Recarga para volver a revisar.",
+  "editor.defaultDemand.invalid": "Los datos de la demanda por defecto no son válidos.",
+  "editor.defaultDemand.volumeUnit": "vehículos por hora (supuestos)",
+  "editor.defaultDemand.retry": "Reintentar demanda por defecto",
+  "editor.defaultDemand.replace": "Reemplazar demanda por defecto",
+  "editor.createScenario.demandOptionDefault": "{demandRevisionId} (sintética, por defecto)",
+  "editor.demandSwitch.currentDefault": "Demanda actual: {demandRevisionId} (sintética, por defecto)"
 }

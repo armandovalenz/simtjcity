@@ -46,6 +46,7 @@ import {
   PerClassCountsSchema,
 } from './demand/demand-builds.js';
 import { DemandPointerSchema } from './demand/demand-pointer.js';
+import { DefaultDemandInputsSchema, DefaultDemandSchema } from './demand/default-demand.js';
 import { PatchSetSchema } from './scenario/patch-set.js';
 import {
   CreateScenarioVersionRequestSchema,
@@ -468,6 +469,16 @@ export const CONTRACTS = Object.freeze({
   }),
   DemandPointerView: Object.freeze({
     schema: DemandPointerViewSchema,
+    kind: 'view',
+    currentVersion: null,
+  }),
+  DefaultDemandInputs: Object.freeze({
+    schema: DefaultDemandInputsSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.DefaultDemandInputs,
+  }),
+  DefaultDemand: Object.freeze({
+    schema: DefaultDemandSchema,
     kind: 'view',
     currentVersion: null,
   }),

@@ -112,6 +112,8 @@
     "DEMAND_BUILD_TIMEOUT": "Construir la demanda tardó demasiado. Inténtalo de nuevo.",
     "DEMAND_TOOL_FAILED": "La herramienta de demanda falló. Inténtalo de nuevo.",
     "DEMAND_PERSIST_FAILED": "No se pudo guardar la demanda. Inténtalo de nuevo.",
+    "DEFAULT_DEMAND_NO_GATEWAYS": "El área de estudio no tiene entradas ni salidas de vialidades para generar la demanda predeterminada. Elige otra área.",
+    "DEFAULT_ZONE_SET_INVALID": "El conjunto de zonas predeterminado no es válido. Revisa las zonas e inténtalo de nuevo.",
     "ROLE_CONFLICT": "Este correo electrónico ya está en la lista de acceso.",
     "EVENT_INVALID": "La actualización en vivo no era válida y se ignoró.",
     "PUBLISH_FAILED": "No se pudo enviar la actualización en vivo. Inténtalo de nuevo.",

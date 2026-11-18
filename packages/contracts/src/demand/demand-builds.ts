@@ -37,6 +37,7 @@ import { schemaVersionField } from '../primitives/schema-version.js';
 import { UtcTimestampSchema } from '../primitives/time.js';
 import { ErrorCodeSchema, refineRetryable } from '../errors/envelope.js';
 import { TimeProfileSchema, TimeWindowSchema } from './demand-inputs.js';
+import { DefaultProfileSchema, originFields, refineOrigin } from './default-demand.js';
 import { VEHICLE_CLASSES } from './vehicle-class.js';
 
 // ---------------------------------------------------------------------------
@@ -110,6 +111,7 @@ const DemandBuildBaseSchema = z.strictObject({
   createdAt: UtcTimestampSchema,
   demandRevisionId: ID_SCHEMAS.demand.optional(),
   failure: DemandBuildFailureSchema.optional(),
+  ...originFields,
 });
 
 /**
@@ -142,6 +144,8 @@ export const DemandBuildSchema = DemandBuildBaseSchema.superRefine((value, ctx) 
   if (value.failure !== undefined) {
     refineRetryable(ctx, ['failure', 'retryable'], value.failure.code, value.failure.retryable);
   }
+  // RF-37 (D-15): `assumptionsVersion` and the system actor follow `origin`.
+  refineOrigin(value, ctx, true);
 });
 
 export type DemandBuild = z.infer<typeof DemandBuildSchema>;
@@ -195,6 +199,8 @@ export const DemandAssumptionsSchema = z.strictObject({
     min: 1,
     pattern: SUMO_VERSION_PATTERN,
   }),
+  /** Present exactly when the manifest `origin` is `DEFAULT` (RF-38, D-15). */
+  defaultProfile: DefaultProfileSchema.optional(),
 });
 
 export type DemandAssumptions = z.infer<typeof DemandAssumptionsSchema>;
@@ -266,6 +272,7 @@ const DemandRevisionManifestBaseSchema = z.strictObject({
   synthetic: z.literal(true),
   artifacts: boundedArray(DemandArtifactEntrySchema, 'MAX_ARTIFACTS'),
   createdAt: UtcTimestampSchema,
+  ...originFields,
 });
 
 /** Reports a DUPLICATE issue at each later artifact that repeats an earlier `s3Key` (RF-28). */
@@ -393,6 +400,16 @@ export const DemandRevisionManifestSchema = DemandRevisionManifestBaseSchema.sup
     }
     refineDemandArtifactRoles(value.artifacts, ctx);
     refineUniqueArtifactS3Keys(value.artifacts, ctx);
+    // RF-37 and RF-38 (D-15): the version and the default profile follow `origin`.
+    refineOrigin(value, ctx, false);
+    if ((value.origin === 'DEFAULT') !== (value.assumptions.defaultProfile !== undefined)) {
+      addRefinementIssue(
+        ctx,
+        ['assumptions', 'defaultProfile'],
+        { fieldCode: 'INVARIANT_VIOLATED' },
+        'A default profile is present exactly when the origin is DEFAULT.',
+      );
+    }
   },
 );
 

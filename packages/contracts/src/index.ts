@@ -37,6 +37,8 @@ export * from './demand/zones.js';
 export * from './demand/demand-inputs.js';
 export * from './demand/demand-builds.js';
 export * from './demand/demand-pointer.js';
+export * from './demand/default-demand.js';
+export * from './constants/default-demand.js';
 export * from './demand/zone-set-pointer.js';
 export * from './api/page.js';
 export * from './api/scenario-zone-views.js';

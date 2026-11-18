@@ -43,6 +43,8 @@ export const ERROR_CODES = Object.freeze([
   'DEMAND_BUILD_TIMEOUT',
   'DEMAND_TOOL_FAILED',
   'DEMAND_PERSIST_FAILED',
+  'DEFAULT_DEMAND_NO_GATEWAYS',
+  'DEFAULT_ZONE_SET_INVALID',
   // Rows 37–41: access and realtime codes (6.2, 6.8).
   'ROLE_CONFLICT',
   'EVENT_INVALID',
@@ -101,6 +103,8 @@ export const ERROR_CODE_TABLE: Readonly<Record<ErrorCode, ErrorCodeRow>> = Objec
   DEMAND_BUILD_TIMEOUT: row(504, true),
   DEMAND_TOOL_FAILED: row(500, false),
   DEMAND_PERSIST_FAILED: row(503, true),
+  DEFAULT_DEMAND_NO_GATEWAYS: row(422, false),
+  DEFAULT_ZONE_SET_INVALID: row(500, false),
   ROLE_CONFLICT: row(409, false),
   EVENT_INVALID: row(400, false),
   PUBLISH_FAILED: row(503, true),

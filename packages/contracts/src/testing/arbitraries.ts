@@ -26,7 +26,46 @@ import { CURRENT_SCHEMA_VERSION } from '../primitives/schema-version.js';
 import { ERROR_CODES, ERROR_CODE_TABLE } from '../errors/codes.js';
 import { DATA_LABELS, SYNTHETIC_DEMAND, SYNTHETIC_DEMAND_LIMITATION } from '../constants/labels.js';
 import { D02_METRICS } from '../constants/metrics.js';
+import { SYSTEM_ACTOR_ID } from '../constants/default-demand.js';
+import { DEFAULT_DEMAND_STATUSES, GATEWAY_DIRECTIONS } from '../demand/default-demand.js';
 import { FAILURE_CATEGORIES, RUN_TRANSITIONS } from '../run/lifecycle.js';
+
+// --- Default synthetic demand origin (D-15, DC-43) -------------------------
+/** An `assumptionsVersion` matching `ASSUMPTIONS_VERSION_PATTERN`. */
+export const assumptionsVersionArbitrary: fc.Arbitrary<string> = fc
+  .tuple(fc.nat(9), fc.nat(9), fc.nat(9))
+  .map(
+    ([major, minor, patch]) => `default-demand-${String(major)}.${String(minor)}.${String(patch)}`,
+  );
+interface OriginVariant {
+  readonly isDefault: boolean;
+  readonly fields: { readonly origin?: 'DEFAULT' | 'USER'; readonly assumptionsVersion?: string };
+}
+/**
+ * The origin fields of a D-15 carrier: no `origin` (a document written before D-15), `USER`, or
+ * `DEFAULT` with its `assumptionsVersion`. A carrier with a `createdBy` also takes the system actor
+ * when the variant is `DEFAULT` (RF-37); `withOrigin` does both.
+ */
+export const originVariantArbitrary: fc.Arbitrary<OriginVariant> = fc.oneof(
+  fc.constant<OriginVariant>({ isDefault: false, fields: {} }),
+  fc.constant<OriginVariant>({ isDefault: false, fields: { origin: 'USER' } }),
+  assumptionsVersionArbitrary.map<OriginVariant>((assumptionsVersion) => ({
+    isDefault: true,
+    fields: { origin: 'DEFAULT', assumptionsVersion },
+  })),
+);
+/** Adds the origin fields of `variant` to `doc`, and the system actor as `createdBy` when it is a default. */
+function withOrigin<T extends object>(
+  doc: T,
+  variant: OriginVariant,
+  hasCreatedBy: boolean,
+): T & { origin?: 'DEFAULT' | 'USER'; assumptionsVersion?: string; createdBy?: string } {
+  return {
+    ...doc,
+    ...(hasCreatedBy && variant.isDefault ? { createdBy: SYSTEM_ACTOR_ID } : {}),
+    ...variant.fields,
+  };
+}
 
 /** Corpus cap on free-string length (testing.md). */
 const MAX_CORPUS_STRING = 32;
@@ -263,6 +302,58 @@ const boundaryAndBboxArbitrary: fc.Arbitrary<{
   // Guard against a degenerate box when the clamp collapses width or height.
   .filter(({ bbox }) => bbox[0] < bbox[2] && bbox[1] < bbox[3]);
 
+/**
+ * `DefaultDemand` objects (RF-40): READY carries both revision IDs, FAILED a failure whose
+ * `retryable` matches the code table, PENDING and BUILDING carry at most the zone set revision ID.
+ */
+export const defaultDemandArbitrary = fc
+  .tuple(
+    fc.constantFrom(...DEFAULT_DEMAND_STATUSES),
+    assumptionsVersionArbitrary,
+    fc.stringMatching(/^[a-z0-9]{1,12}$/).map((suffix) => `zones-${suffix}`),
+    fc.stringMatching(/^[a-z0-9]{1,12}$/).map((suffix) => `demand-${suffix}`),
+    fc.constantFrom(...ERROR_CODES),
+    fc.boolean(),
+  )
+  .map(([status, assumptionsVersion, zoneSetRevisionId, demandRevisionId, code, withZoneSet]) => {
+    const common = { status, assumptionsVersion };
+    if (status === 'READY') return { ...common, zoneSetRevisionId, demandRevisionId };
+    if (status === 'FAILED') {
+      return {
+        ...common,
+        ...(withZoneSet ? { zoneSetRevisionId } : {}),
+        failure: { code, retryable: ERROR_CODE_TABLE[code].retryable },
+      };
+    }
+    return withZoneSet ? { ...common, zoneSetRevisionId } : common;
+  });
+
+/** `DefaultDemandInputs` documents (RF-39): unique gateway edges, none in the internal zone. */
+export const defaultDemandInputsArbitrary = fc
+  .tuple(
+    fc.stringMatching(/^[a-z0-9]{1,12}$/).map((suffix) => `net-${suffix}`),
+    fc.stringMatching(/^[a-z0-9]{1,12}$/).map((suffix) => `zones-${suffix}`),
+    assumptionsVersionArbitrary,
+    fc.uniqueArray(
+      fc.record({
+        edgeId: fc.stringMatching(/^[a-z0-9]{1,16}$/).map((id) => `e${id}`),
+        direction: fc.constantFrom(...GATEWAY_DIRECTIONS),
+      }),
+      { maxLength: MAX_CORPUS_ARRAY, selector: (gateway) => gateway.edgeId },
+    ),
+  )
+  .map(([networkRevisionId, zoneSetRevisionId, assumptionsVersion, gateways]) => ({
+    schemaVersion: CURRENT_SCHEMA_VERSION.DefaultDemandInputs,
+    networkRevisionId,
+    zoneSetRevisionId,
+    assumptionsVersion,
+    internalZoneId: 'zone-internal',
+    gatewayEdges: gateways.map((gateway, index) => ({
+      ...gateway,
+      zoneId: `zone-gw-${String(index)}`,
+    })),
+  }));
+
 /** `StudyArea` documents (9.2) obeying DC-4, DC-5 and RF-12. */
 export const studyAreaArbitrary = fc
   .tuple(
@@ -276,8 +367,9 @@ export const studyAreaArbitrary = fc
     }),
     boundaryAndBboxArbitrary,
     fc.constantFrom('PENDING', 'PREPARING', 'VALIDATING', 'READY', 'FAILED'),
+    fc.option(defaultDemandArbitrary, { nil: undefined }),
   )
-  .map(([base, geo, status]) => {
+  .map(([base, geo, status, defaultDemand]) => {
     const common = {
       schemaVersion: base.schemaVersion,
       areaId: base.areaId,
@@ -289,7 +381,11 @@ export const studyAreaArbitrary = fc
       status,
     };
     if (status === 'READY') {
-      return { ...common, networkRevisionId: base.networkRevisionId };
+      return {
+        ...common,
+        networkRevisionId: base.networkRevisionId,
+        ...(defaultDemand === undefined ? {} : { defaultDemand }),
+      };
     }
     if (status === 'FAILED') {
       return {
@@ -589,31 +685,36 @@ export const createZoneSetRequestArbitrary = fc.record({
 });
 
 /** `ZoneSetManifest` documents (24.12) obeying RF-18 and RF-28. */
-export const zoneSetManifestArbitrary = fc.record({
-  schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.ZoneSetManifest),
-  zoneSetRevisionId: zoneSetRevisionIdArbitrary,
-  parentZoneSetRevisionId: fc.option(zoneSetRevisionIdArbitrary, { nil: null }),
-  networkRevisionId: networkRevisionIdArbitrary,
-  areaId: areaIdArbitrary,
-  zoneCount: fc.integer({ min: 1, max: 40 }),
-  gatewayToleranceMeters: fc.integer({ min: 0, max: 100 }),
-  artifacts: fc.constant([
-    {
-      role: 'zonesGeojson',
-      s3Key: 'projects/p/zones/zones-1/zones.geojson',
-      checksum: `sha256:${'0'.repeat(64)}`,
-      bytes: 2048,
-    },
-    {
-      role: 'zonesTaz',
-      s3Key: 'projects/p/zones/zones-1/zones.taz.xml',
-      checksum: `sha256:${'1'.repeat(64)}`,
-      bytes: 1024,
-    },
-  ]),
-  createdBy: uuidArbitrary,
-  createdAt: utcTimestampArbitrary,
-});
+export const zoneSetManifestArbitrary = fc
+  .tuple(zoneSetManifestBaseArbitrary(), originVariantArbitrary)
+  .map(([doc, variant]) => withOrigin(doc, variant, true));
+function zoneSetManifestBaseArbitrary() {
+  return fc.record({
+    schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.ZoneSetManifest),
+    zoneSetRevisionId: zoneSetRevisionIdArbitrary,
+    parentZoneSetRevisionId: fc.option(zoneSetRevisionIdArbitrary, { nil: null }),
+    networkRevisionId: networkRevisionIdArbitrary,
+    areaId: areaIdArbitrary,
+    zoneCount: fc.integer({ min: 1, max: 40 }),
+    gatewayToleranceMeters: fc.integer({ min: 0, max: 100 }),
+    artifacts: fc.constant([
+      {
+        role: 'zonesGeojson',
+        s3Key: 'projects/p/zones/zones-1/zones.geojson',
+        checksum: `sha256:${'0'.repeat(64)}`,
+        bytes: 2048,
+      },
+      {
+        role: 'zonesTaz',
+        s3Key: 'projects/p/zones/zones-1/zones.taz.xml',
+        checksum: `sha256:${'1'.repeat(64)}`,
+        bytes: 1024,
+      },
+    ]),
+    createdBy: uuidArbitrary,
+    createdAt: utcTimestampArbitrary,
+  });
+}
 
 // --- Demand inputs (Requirement 24) ----------------------------------------
 
@@ -812,9 +913,14 @@ export const demandBuildArbitrary = fc
     fc.constantFrom('PENDING', 'BUILDING', 'READY', 'FAILED'),
     demandRevisionIdArbitrary,
     demandBuildFailureArbitrary,
+    originVariantArbitrary,
   )
-  .map(([base, status, demandRevisionId, failure]) => {
-    const common = { ...base, status, synthetic: true as const, dataLabel: SYNTHETIC_DEMAND };
+  .map(([base, status, demandRevisionId, failure, variant]) => {
+    const common = withOrigin(
+      { ...base, status, synthetic: true as const, dataLabel: SYNTHETIC_DEMAND },
+      variant,
+      true,
+    );
     if (status === 'READY') return { ...common, demandRevisionId };
     if (status === 'FAILED') return { ...common, failure };
     return common;
@@ -850,9 +956,14 @@ export const demandPointerArbitrary = fc
     s3KeyArbitrary,
     sha256ChecksumArbitrary,
     fc.constantFrom(...ERROR_CODES),
+    originVariantArbitrary,
   )
-  .map(([base, status, manifestS3Key, manifestChecksum, code]) => {
-    const common = { ...base, synthetic: true as const, dataLabel: SYNTHETIC_DEMAND };
+  .map(([base, status, manifestS3Key, manifestChecksum, code, variant]) => {
+    const common = withOrigin(
+      { ...base, synthetic: true as const, dataLabel: SYNTHETIC_DEMAND },
+      variant,
+      false,
+    );
     return status === 'READY'
       ? { ...common, status, manifestS3Key, manifestChecksum }
       : { ...common, status, failure: { code } };
@@ -862,6 +973,60 @@ export const demandPointerArbitrary = fc
 function perClassCounts(value: number): Record<string, number> {
   return Object.fromEntries(VEHICLE_CLASSES.map((c) => [c, value]));
 }
+
+/** A `defaultProfile` (RF-38): the split sums to 1 and used plus excluded edges equal the count. */
+export const defaultProfileArbitrary = fc
+  .tuple(
+    fc.tuple(
+      fc.integer({ min: 0, max: 10_000 }),
+      fc.integer({ min: 0, max: 10_000 }),
+      fc.integer({ min: 0, max: 10_000 }),
+      fc.integer({ min: 0, max: 10_000 }),
+    ),
+    fc.integer({ min: 0, max: 10_000 }),
+    fc.integer({ min: 0, max: 100 }),
+    fc.double({ min: 0, max: 1, noNaN: true }),
+    fc.double({ min: 0, max: 1, noNaN: true }),
+    fc.integer({ min: 1, max: 10_000_000 }),
+    fc.integer({ min: 0, max: 3 }),
+    fc.double({ min: 0.001, max: 1, noNaN: true }),
+    fc.uniqueArray(sumoIdArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
+    fc.array(fc.integer({ min: 0, max: 10_000 }), {
+      minLength: MAX_CORPUS_ARRAY,
+      maxLength: MAX_CORPUS_ARRAY,
+    }),
+  )
+  .map(
+    ([
+      [primary, secondary, tertiary, other],
+      cap,
+      passengerPercent,
+      through,
+      intrazonal,
+      tripBudget,
+      excluded,
+      budgetScale,
+      edgeIds,
+      capacities,
+    ]) => ({
+      ratePerLaneVehiclesPerHour: { primary, secondary, tertiary, other },
+      gatewayEdgeCapVehiclesPerHour: cap,
+      vehicleClassSplit: {
+        passenger: passengerPercent / 100,
+        truck: (100 - passengerPercent) / 100,
+      },
+      throughTrafficShare: through,
+      intrazonalShare: intrazonal,
+      tripBudget,
+      gatewayEdgeCount: edgeIds.length + excluded,
+      excludedGatewayEdges: excluded,
+      budgetScale,
+      gatewayCapacities: edgeIds.map((edgeId, index) => ({
+        edgeId,
+        capacityVehiclesPerHour: capacities[index] ?? 0,
+      })),
+    }),
+  );
 
 /**
  * `DemandRevisionManifest` documents (24.33) obeying RF-25 and RF-28. The
@@ -887,8 +1052,10 @@ export const demandRevisionManifestArbitrary = fc
     fc.integer({ min: 0, max: 100 }),
     fc.integer({ min: 0, max: 100 }),
     timeProfileArbitrary,
+    originVariantArbitrary,
+    defaultProfileArbitrary,
   )
-  .map(([base, routedPer, unroutablePer, timeProfile]) => {
+  .map(([base, routedPer, unroutablePer, timeProfile, variant, defaultProfile]) => {
     const classCount = VEHICLE_CLASSES.length;
     const requestedPer = routedPer + unroutablePer;
     const byVehicleClass = Object.fromEntries(
@@ -899,61 +1066,66 @@ export const demandRevisionManifestArbitrary = fc
     );
     const routedTotal = routedPer * classCount;
     const unroutableTotal = unroutablePer * classCount;
-    return {
-      schemaVersion: base.schemaVersion,
-      demandRevisionId: base.demandRevisionId,
-      networkRevisionId: base.networkRevisionId,
-      zoneSetRevisionId: base.zoneSetRevisionId,
-      generator: { name: base.generatorName, version: '1.0.0' },
-      seed: base.seed,
-      timeWindow: timeProfile.timeWindow,
-      tripCount: routedTotal,
-      assumptions: {
-        method: 'ZONES_OD2TRIPS_DUAROUTER' as const,
+    return withOrigin(
+      {
+        schemaVersion: base.schemaVersion,
+        demandRevisionId: base.demandRevisionId,
+        networkRevisionId: base.networkRevisionId,
         zoneSetRevisionId: base.zoneSetRevisionId,
-        odTotalsByVehicleClass: perClassCounts(requestedPer),
-        vTypeDefaultsVersion: '1.0.0',
-        timeProfile,
-        sumoVersion: '1.20.0',
+        generator: { name: base.generatorName, version: '1.0.0' },
+        seed: base.seed,
+        timeWindow: timeProfile.timeWindow,
+        tripCount: routedTotal,
+        assumptions: {
+          method: 'ZONES_OD2TRIPS_DUAROUTER' as const,
+          zoneSetRevisionId: base.zoneSetRevisionId,
+          odTotalsByVehicleClass: perClassCounts(requestedPer),
+          vTypeDefaultsVersion: '1.0.0',
+          timeProfile,
+          sumoVersion: '1.20.0',
+          ...(variant.isDefault ? { defaultProfile } : {}),
+        },
+        routability: {
+          requestedTrips: requestedPer * classCount,
+          routedTrips: routedTotal,
+          unroutableTrips: unroutableTotal,
+          byVehicleClass,
+          unroutableTripIds: [],
+        },
+        dataLabel: SYNTHETIC_DEMAND,
+        provenance: { correlationId: base.correlationId, inputFingerprint: base.inputFingerprint },
+        synthetic: true as const,
+        artifacts: [
+          {
+            role: 'odInputs',
+            s3Key: `projects/${base.demandRevisionId}/od-inputs.json`,
+            checksum: `sha256:${'0'.repeat(64)}`,
+            bytes: 1,
+          },
+          {
+            role: 'vtypes',
+            s3Key: `projects/${base.demandRevisionId}/vtypes.add.xml`,
+            checksum: `sha256:${'1'.repeat(64)}`,
+            bytes: 2,
+          },
+          {
+            role: 'trips',
+            s3Key: `projects/${base.demandRevisionId}/trips.trips.xml`,
+            checksum: `sha256:${'2'.repeat(64)}`,
+            bytes: 3,
+          },
+          {
+            role: 'routes',
+            s3Key: `projects/${base.demandRevisionId}/routes.rou.xml`,
+            checksum: `sha256:${'3'.repeat(64)}`,
+            bytes: 4,
+          },
+        ],
+        createdAt: base.createdAt,
       },
-      routability: {
-        requestedTrips: requestedPer * classCount,
-        routedTrips: routedTotal,
-        unroutableTrips: unroutableTotal,
-        byVehicleClass,
-        unroutableTripIds: [],
-      },
-      dataLabel: SYNTHETIC_DEMAND,
-      provenance: { correlationId: base.correlationId, inputFingerprint: base.inputFingerprint },
-      synthetic: true as const,
-      artifacts: [
-        {
-          role: 'odInputs',
-          s3Key: `projects/${base.demandRevisionId}/od-inputs.json`,
-          checksum: `sha256:${'0'.repeat(64)}`,
-          bytes: 1,
-        },
-        {
-          role: 'vtypes',
-          s3Key: `projects/${base.demandRevisionId}/vtypes.add.xml`,
-          checksum: `sha256:${'1'.repeat(64)}`,
-          bytes: 2,
-        },
-        {
-          role: 'trips',
-          s3Key: `projects/${base.demandRevisionId}/trips.trips.xml`,
-          checksum: `sha256:${'2'.repeat(64)}`,
-          bytes: 3,
-        },
-        {
-          role: 'routes',
-          s3Key: `projects/${base.demandRevisionId}/routes.rou.xml`,
-          checksum: `sha256:${'3'.repeat(64)}`,
-          bytes: 4,
-        },
-      ],
-      createdAt: base.createdAt,
-    };
+      variant,
+      false,
+    );
   });
 
 // --- Scenario operations and patch set (Requirements 4, 7, 8, 25) ----------
@@ -2281,29 +2453,39 @@ export const fixtureBoundaryResponseArbitrary = fc.record({
 });
 
 /** `ZoneSetPointer` documents. */
-export const zoneSetPointerArbitrary = fc.record({
-  schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.ZoneSetPointer),
-  projectId: projectIdArbitrary,
-  areaId: areaIdArbitrary,
-  zoneSetRevisionId: zoneSetRevisionIdArbitrary,
-  parentZoneSetRevisionId: fc.option(zoneSetRevisionIdArbitrary, { nil: null }),
-  networkRevisionId: networkRevisionIdArbitrary,
-  manifestS3Key: s3KeyArbitrary,
-  manifestChecksum: sha256ChecksumArbitrary,
-  status: fc.constant('READY' as const),
-  createdBy: uuidArbitrary,
-  createdAt: utcTimestampArbitrary,
-});
+export const zoneSetPointerArbitrary = fc
+  .tuple(zoneSetPointerBaseArbitrary(), originVariantArbitrary)
+  .map(([doc, variant]) => withOrigin(doc, variant, true));
+function zoneSetPointerBaseArbitrary() {
+  return fc.record({
+    schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.ZoneSetPointer),
+    projectId: projectIdArbitrary,
+    areaId: areaIdArbitrary,
+    zoneSetRevisionId: zoneSetRevisionIdArbitrary,
+    parentZoneSetRevisionId: fc.option(zoneSetRevisionIdArbitrary, { nil: null }),
+    networkRevisionId: networkRevisionIdArbitrary,
+    manifestS3Key: s3KeyArbitrary,
+    manifestChecksum: sha256ChecksumArbitrary,
+    status: fc.constant('READY' as const),
+    createdBy: uuidArbitrary,
+    createdAt: utcTimestampArbitrary,
+  });
+}
 
 /** `DemandPointerView` views: always synthetic. */
-export const demandPointerViewArbitrary = fc.record({
-  demandRevisionId: demandRevisionIdArbitrary,
-  networkRevisionId: networkRevisionIdArbitrary,
-  zoneSetRevisionId: zoneSetRevisionIdArbitrary,
-  synthetic: fc.constant(true as const),
-  dataLabel: fc.constant(SYNTHETIC_DEMAND),
-  createdAt: utcTimestampArbitrary,
-});
+export const demandPointerViewArbitrary = fc
+  .tuple(
+    fc.record({
+      demandRevisionId: demandRevisionIdArbitrary,
+      networkRevisionId: networkRevisionIdArbitrary,
+      zoneSetRevisionId: zoneSetRevisionIdArbitrary,
+      synthetic: fc.constant(true as const),
+      dataLabel: fc.constant(SYNTHETIC_DEMAND),
+      createdAt: utcTimestampArbitrary,
+    }),
+    originVariantArbitrary,
+  )
+  .map(([doc, variant]) => withOrigin(doc, variant, false));
 
 /** `PresignedArtifact` views. */
 export const presignedArtifactArbitrary = fc.record({

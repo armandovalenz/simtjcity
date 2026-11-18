@@ -1145,3 +1145,92 @@ precedent: 1.0.0 is unreleased).
 - **Dependents.** geo-agent writes the blocks from `ConversionSettings` and `QualityMetrics`
   (`lengthKm` and `nameCoverageAll` need computing; `lengthKm` is required inside `quality`).
   No other consumer changes.
+
+### DC-43 — Default synthetic demand contracts (D-15, requirement 29)
+D-15 gives every READY network revision a system-built default zone set and default demand revision.
+`synthetic-demand` A-15 asked for the contract side. Additive and backward compatible: no
+`schemaVersion` moves and every document written before D-15 parses unchanged (DC-25, DC-41, DC-42
+precedent: 1.0.0 is unreleased).
+- **`origin` is optional, absent means `USER`.** `ZoneSetManifest`, `ZoneSetPointer`, `DemandBuild`,
+  `DemandPointer`, `DemandPointerView` and `DemandRevisionManifest` gain `origin` (`DEFAULT` | `USER`)
+  and `assumptionsVersion`. A required `origin` would invalidate every stored item and fixture, which
+  A-15 rules out. Readers treat an absent `origin` as `USER`; writers that create a `USER` document
+  may omit it or write `USER`. `CreateZoneSetRequest` and `CreateDemandBuildRequest` are strict and
+  still reject `origin`, `assumptionsVersion` and `createdBy`, so a user cannot claim a default.
+- **`assumptionsVersion`** matches `^default-demand-[0-9]+\.[0-9]+\.[0-9]+$` (at most
+  `MAX_VERSION_STRING_LENGTH`). The pattern, not the constant, is the contract: a later version
+  `default-demand-1.1.0` is valid, because the assumptions table changes without a contracts release.
+  `DEFAULT_DEMAND_ASSUMPTIONS_VERSION` is `default-demand-1.0.0`, the version the product owner approved
+  as written on 2026-11-18. Any change to any assumption value needs a new version string (D-15).
+  Zone set carriers carry `assumptionsVersion` too (A-15 names only `origin` for them). Without it a
+  reader could not tell which assumptions produced a default zone set, and the "at most one default per
+  network revision and version" invariant of geospatial-persistence Requirement 30 criterion 14 could
+  not be checked from the zone set items.
+- **RF-37, the coupling.** `DEFAULT` requires `assumptionsVersion`; on a carrier with `createdBy` it
+  also requires the system actor. A document that is not `DEFAULT` has neither. A missing field is
+  reported at its own path, a surplus one once at `/origin`, so deleting any single field of a valid
+  document names the deleted pointer (the Property 1 rule).
+- **The system actor is a reserved id, not a union.** `createdBy` stays a UUID on the zone set manifest,
+  the zone set pointer and the demand build. The system actor is `SYSTEM_ACTOR_ID`, the nil UUID
+  `00000000-0000-0000-0000-000000000000`. Rejected alternative: a discriminated
+  `{kind: 'SYSTEM', reason: 'DEFAULT_DEMAND'}` like `ScenarioVersion.createdBy`. It would change the type
+  of existing fields, break every stored item and every consumer that reads `createdBy` as a UUID
+  (audit views, the project deletion cascade), and a stored UUID cannot be told from a user `sub` by
+  type anyway. The nil UUID is never a Cognito `sub`, passes `UuidSchema` and needs no migration. The
+  cost is that "system" is a convention on a value, so RF-37 makes it mechanical: only a `DEFAULT`
+  document may hold it, and a `DEFAULT` document may hold nothing else. `createdBy` stays an audit field
+  and grants nothing. The `zones.manage` bypass of geospatial-persistence Requirement 30 criterion 8 is
+  the API's check on the caller, and no caller has this identity.
+- **`DemandRevisionManifest.assumptions.defaultProfile`** (RF-38) carries every value of the assumptions
+  table a build used: `ratePerLaneVehiclesPerHour` (`primary`, `secondary`, `tertiary`, `other`),
+  `gatewayEdgeCapVehiclesPerHour`, `vehicleClassSplit` (`passenger`, `truck`, sum 1 within
+  `SLICE_SHARE_SUM_TOLERANCE`), `throughTrafficShare`, `intrazonalShare`, `tripBudget`, plus what the
+  build computed: `gatewayEdgeCount` (edges supplied), `excludedGatewayEdges` (a count),
+  `gatewayCapacities` (one `{edgeId, capacityVehiclesPerHour}` per used edge, so used plus excluded
+  equals supplied) and `budgetScale` (1 when unscaled, else in (0, 1)). The time profile and `seed` of
+  the table are the manifest's own `assumptions.timeProfile` and `seed`; repeating them could let two
+  copies disagree. Present exactly when `origin` is `DEFAULT`. Bounds reuse
+  `MAX_VEHICLES_PER_HOUR_PER_CELL` (a rate or capacity is a vehicles-per-hour value), `MAX_TRAFFIC_INPUTS`
+  (one Traffic_Input per used Gateway_Edge, so at most 200) and `MAX_SLICE_SHARE`, so no new bound.
+- **`DefaultDemandInputs`** (RF-39) is the stored inputs object of a `DEFAULT` demand build, written at
+  the existing `demand-builds/{demandBuildId}/inputs.json` key (no new key kind, so the infra key
+  coverage test is unchanged). It holds the Default_Zone_Set_Builder's gateway list and no volume.
+  Directions are `IN`, `OUT`, `BOTH` (the zone builder's vocabulary), which the demand builder maps to
+  SOURCE, SINK, BOTH. A repeated edge or a gateway in the internal zone is rejected.
+- **`StudyArea.defaultDemand`** is the optional `DefaultDemand` view (RF-40), the same object that
+  `POST .../default-demand` returns. `status` is `PENDING` | `BUILDING` | `READY` | `FAILED`;
+  `zoneSetRevisionId` and `demandRevisionId` are required when READY and optional otherwise ("once
+  known"); `failure` is `{code, retryable}`, present exactly when FAILED, with `retryable` from the code
+  table. It is valid only while the study area is READY, matching the trigger in Requirement 30
+  criterion 1; a study area that became READY before D-15 has none (A-41). A FAILED default never changes
+  the study area `status`.
+- **Error codes.** `DEFAULT_DEMAND_NO_GATEWAYS` (422, not retryable: the network has no usable gateway,
+  a retry gives the same result) and `DEFAULT_ZONE_SET_INVALID` (500, not retryable: the builder's own
+  output failed the validator, a defect). The other failures named by Requirement 30 criterion 11
+  (`DEMAND_UNROUTABLE_THRESHOLD`, `DEMAND_BUILD_TIMEOUT`, `SERVICE_UNAVAILABLE`) already exist.
+  `NETWORK_NOT_READY` and `FORBIDDEN` exist too.
+- **Constants and key.** `DEFAULT_DEMAND_ASSUMPTIONS_VERSION`, `DEFAULT_DEMAND_SEED` (42),
+  `DEMAND_ORIGINS`, `DEFAULT_DEMAND_STATUSES`, `GATEWAY_DIRECTIONS`, `SYSTEM_ACTOR_ID`,
+  `ASSUMPTIONS_VERSION_PATTERN`, in TS and (generated) Python. `defaultDemandIdempotencyKey` /
+  `default_demand_idempotency_key` build `default-demand:{networkRevisionId}:{assumptionsVersion}`. It
+  lives beside the `DefaultDemand` Contract, not in `storage/keys.ts`, because it is not an S3 key or a
+  DynamoDB key; the key-builder parity corpus and the infra `p12` coverage test do not see it. It is an
+  internal deduplication key and does not match the client `Idempotency-Key` pattern (`:` and `.`).
+  Shared fixture `fixtures/idempotency/default-demand-key.json`.
+- **Input_Fingerprint is not a contract field.** A-15 item 2 asks that `origin` and `assumptionsVersion`
+  enter the Demand_Request fingerprint and that `USER` leaves every existing fingerprint unchanged. The
+  fingerprint is a SHA-256 computed inside `packages/demand` and stored as the opaque
+  `inputFingerprint` checksum, so the contract change is only the stored fields above; the hashing rule is
+  synthetic-demand's.
+- **Dependents must change.**
+  - **synthetic-demand / geo-agent** (`packages/demand`, `packages/geospatial`, `services/api`): write
+    `origin: 'DEFAULT'`, `assumptionsVersion`, `createdBy: SYSTEM_ACTOR_ID` and the `defaultProfile` as
+    specified; write `DefaultDemandInputs` at the build inputs key; set `StudyArea.defaultDemand` and
+    return it from `POST .../default-demand` (HTTP 202 or 200). `fieldErrors` codes are unchanged.
+    `docs/DATA_MODEL.md` and `docs/CONTRACT_EXAMPLES.md` (outside this package) should name the new
+    fields.
+  - **infra-agent** (`infrastructure/cdk`): none for keys. The two new error codes are in the
+    `ERROR_CODES` list, so any exhaustive map over it needs them.
+  - **web-shell-agent / map-editor-agent** (`apps/web`): the Message_Catalog needs entries for
+    `DEFAULT_DEMAND_NO_GATEWAYS` and `DEFAULT_ZONE_SET_INVALID` in en-US and es-MX (the web catalog
+    parity test enumerates `ERROR_CODES`). Read an absent `origin` as `USER`.

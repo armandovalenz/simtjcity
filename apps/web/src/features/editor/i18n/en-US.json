@@ -262,5 +262,16 @@
   "editor.zones.vertex.moveUp": "Move up",
   "editor.zones.vertex.moveUpN": "Move up vertex {n}",
   "editor.zones.vertex.remove": "Remove vertex",
-  "editor.zones.vertex.removeN": "Remove vertex {n}"
+  "editor.zones.vertex.removeN": "Remove vertex {n}",
+  "editor.defaultDemand.heading": "Default synthetic demand",
+  "editor.defaultDemand.building": "Building the default synthetic demand…",
+  "editor.defaultDemand.failed": "The default synthetic demand could not be built.",
+  "editor.defaultDemand.absent": "No default synthetic demand was built for this study area.",
+  "editor.defaultDemand.stillBuilding": "Still building. Reload to check again.",
+  "editor.defaultDemand.invalid": "The default demand data is invalid.",
+  "editor.defaultDemand.volumeUnit": "vehicles per hour (assumed)",
+  "editor.defaultDemand.retry": "Retry default demand",
+  "editor.defaultDemand.replace": "Replace default demand",
+  "editor.createScenario.demandOptionDefault": "{demandRevisionId} (synthetic, default)",
+  "editor.demandSwitch.currentDefault": "Current demand: {demandRevisionId} (synthetic, default)"
 }

@@ -2,8 +2,9 @@
 // the Demand_Draft has ERROR issues; while a build runs the status is shown as text and announced;
 // a failure shows its code and the Error_Presenter copy; a READY build offers its revision to the
 // Demand_Switch_Control. Rendered only with `demand.edit` (`demand.build` control).
+import { ALERT_BOX, BODY_TEXT } from '../styles';
 import { useId, type ReactElement } from 'react';
-import { ErrorMessage } from '../../../shared';
+import { ErrorMessage, buttonClass } from '../../../shared';
 import { useEditorT, type EditorMessageKey } from '../i18n/editor-messages';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
 
@@ -30,6 +31,7 @@ export function DemandBuildPanel(): ReactElement | null {
     <div>
       <button
         type="button"
+        className={buttonClass()}
         disabled={disabled}
         aria-describedby={errors > 0 ? reasonId : undefined}
         onClick={() => {
@@ -42,10 +44,12 @@ export function DemandBuildPanel(): ReactElement | null {
         <span id={reasonId}> {t('editor.demand.fixErrors', { count: String(errors) })}</span>
       ) : null}
       {build.kind === 'inFlight' ? (
-        <p role="status">{t('editor.demand.buildStatus.PENDING')}</p>
+        <p role="status" className={BODY_TEXT}>
+          {t('editor.demand.buildStatus.PENDING')}
+        </p>
       ) : null}
       {build.kind === 'polling' ? (
-        <p role="status">
+        <p role="status" className={BODY_TEXT}>
           {t(`editor.demand.buildStatus.${build.build.status}` as EditorMessageKey, {
             demandRevisionId: '',
             code: '',
@@ -53,26 +57,32 @@ export function DemandBuildPanel(): ReactElement | null {
         </p>
       ) : null}
       {build.kind === 'ready' ? (
-        <p role="status">
+        <p role="status" className={BODY_TEXT}>
           {t('editor.demand.buildStatus.READY', {
             demandRevisionId: build.build.demandRevisionId ?? '',
           })}
         </p>
       ) : null}
       {build.kind === 'failed' ? (
-        <div role="alert">
-          <p>{t('editor.demand.buildStatus.FAILED', { code: build.build.failure?.code ?? '' })}</p>
+        <div role="alert" className={ALERT_BOX}>
+          <p className={BODY_TEXT}>
+            {t('editor.demand.buildStatus.FAILED', { code: build.build.failure?.code ?? '' })}
+          </p>
           {build.build.failure !== undefined &&
           FAILURE_KEYS[build.build.failure.code] !== undefined ? (
-            <p>{t(FAILURE_KEYS[build.build.failure.code] as EditorMessageKey, { row: '' })}</p>
+            <p className={BODY_TEXT}>
+              {t(FAILURE_KEYS[build.build.failure.code] as EditorMessageKey, { row: '' })}
+            </p>
           ) : null}
-          <p>{t('errors.reference', { correlationId: build.build.correlationId })}</p>
+          <p className={BODY_TEXT}>
+            {t('errors.reference', { correlationId: build.build.correlationId })}
+          </p>
         </div>
       ) : null}
       {build.kind === 'error' ? (
         <div>
           {build.error.envelope.code === 'OD_BUS_NOT_ALLOWED' ? (
-            <p>{t('editor.demand.error.OD_BUS_NOT_ALLOWED', { row: '' })}</p>
+            <p className={BODY_TEXT}>{t('editor.demand.error.OD_BUS_NOT_ALLOWED', { row: '' })}</p>
           ) : null}
           <ErrorMessage
             error={build.error}
@@ -82,6 +92,7 @@ export function DemandBuildPanel(): ReactElement | null {
           />
           <button
             type="button"
+            className={buttonClass()}
             onClick={() => {
               dispatch({ type: 'demandBuildDismissed' });
             }}

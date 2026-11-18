@@ -1,10 +1,11 @@
 // TransitRouteEditor (Requirements 4.1 to 4.7, 4.10): bus routes over existing stops only. A new
 // route stays a local draft until it has 2 stops, then it becomes an UPSERT_TRANSIT_ROUTE operation.
 // There is no control that creates a stop.
+import { LIST, LIST_ITEM, MUTED_TEXT, PANEL_HEADING, PANEL_SECTION } from '../styles';
 import { MAX_HEADWAY_MINUTES } from '@simtj/contracts';
 import { newRouteId, type TransitRouteDef } from '@simtj/scenario-engine';
 import { useId, useMemo, useState, type ReactElement } from 'react';
-import { useT } from '../../../shared';
+import { useT, buttonClass, CONTROL_CLASS } from '../../../shared';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
 import { useEffectiveNetwork } from './use-effective';
 
@@ -129,15 +130,25 @@ export function TransitRouteEditor(): ReactElement | null {
   };
 
   return (
-    <section aria-labelledby={`${routeSelectId}-h`}>
-      <h3 id={`${routeSelectId}-h`}>{t('editor.transit.heading')}</h3>
+    <section className={PANEL_SECTION} aria-labelledby={`${routeSelectId}-h`}>
+      <h3 className={PANEL_HEADING} id={`${routeSelectId}-h`}>
+        {t('editor.transit.heading')}
+      </h3>
       {availability['transit.new'] ? (
-        <button type="button" disabled={busy || draft !== null} onClick={startRoute}>
+        <button
+          type="button"
+          className={buttonClass()}
+          disabled={busy || draft !== null}
+          onClick={startRoute}
+        >
           {t('editor.transit.newRoute')}
         </button>
       ) : null}
-      <label htmlFor={routeSelectId}>{t('editor.transit.routeLabel')}</label>
+      <label htmlFor={routeSelectId} className="text-sm font-medium text-on-surface">
+        {t('editor.transit.routeLabel')}
+      </label>
       <select
+        className={CONTROL_CLASS}
         id={routeSelectId}
         value={selectedRoute?.routeId ?? ''}
         onChange={(event) => {
@@ -156,14 +167,15 @@ export function TransitRouteEditor(): ReactElement | null {
         ))}
       </select>
       {selectedRoute === null ? null : (
-        <div>
-          {isDraft ? <p>{t('editor.transit.draftNote')}</p> : null}
-          <ol aria-label={t('editor.transit.stopsLabel')}>
+        <div className="flex flex-col gap-3">
+          {isDraft ? <p className={MUTED_TEXT}>{t('editor.transit.draftNote')}</p> : null}
+          <ol aria-label={t('editor.transit.stopsLabel')} className={LIST}>
             {selectedRoute.stopIds.map((stopId, index) => (
-              <li key={stopId}>
-                <span>{stopId}</span>
+              <li key={stopId} className={`${LIST_ITEM} flex flex-wrap items-center gap-2`}>
+                <span className="mr-auto font-mono">{stopId}</span>
                 <button
                   type="button"
+                  className={buttonClass()}
                   disabled={busy || index === 0}
                   aria-label={t('editor.transit.moveUpStop', { stop: stopId })}
                   onClick={() => {
@@ -174,6 +186,7 @@ export function TransitRouteEditor(): ReactElement | null {
                 </button>
                 <button
                   type="button"
+                  className={buttonClass()}
                   disabled={busy || index === selectedRoute.stopIds.length - 1}
                   aria-label={t('editor.transit.moveDownStop', { stop: stopId })}
                   onClick={() => {
@@ -184,6 +197,7 @@ export function TransitRouteEditor(): ReactElement | null {
                 </button>
                 <button
                   type="button"
+                  className={buttonClass()}
                   disabled={busy}
                   aria-label={t('editor.transit.removeStop', { stop: stopId })}
                   onClick={() => {
@@ -195,8 +209,11 @@ export function TransitRouteEditor(): ReactElement | null {
               </li>
             ))}
           </ol>
-          <label htmlFor={stopSelectId}>{t('editor.transit.stopLabel')}</label>
+          <label htmlFor={stopSelectId} className="text-sm font-medium text-on-surface">
+            {t('editor.transit.stopLabel')}
+          </label>
           <select
+            className={CONTROL_CLASS}
             id={stopSelectId}
             value={stopChoice}
             onChange={(event) => {
@@ -211,12 +228,24 @@ export function TransitRouteEditor(): ReactElement | null {
               </option>
             ))}
           </select>
-          <button type="button" disabled={busy || stopChoice === ''} onClick={addStop}>
+          <button
+            type="button"
+            className={buttonClass()}
+            disabled={busy || stopChoice === ''}
+            onClick={addStop}
+          >
             {t('editor.transit.addStop')}
           </button>
-          {duplicate ? <p role="alert">{t('editor.transit.duplicateStop')}</p> : null}
-          <label htmlFor={headwayId}>{t('editor.transit.headwayLabel')}</label>
+          {duplicate ? (
+            <p role="alert" className="m-0 text-sm text-danger-text">
+              {t('editor.transit.duplicateStop')}
+            </p>
+          ) : null}
+          <label htmlFor={headwayId} className="text-sm font-medium text-on-surface">
+            {t('editor.transit.headwayLabel')}
+          </label>
           <input
+            className={CONTROL_CLASS}
             id={headwayId}
             type="text"
             inputMode="numeric"
@@ -237,11 +266,11 @@ export function TransitRouteEditor(): ReactElement | null {
             }}
           />
           {headwayInvalid ? (
-            <span id={headwayErrorId}>
+            <span id={headwayErrorId} className="text-xs text-danger-text">
               {t('editor.transit.invalidHeadway', { max: String(MAX_HEADWAY_MINUTES) })}
             </span>
           ) : null}
-          <button type="button" disabled={busy} onClick={removeRoute}>
+          <button type="button" className={buttonClass()} disabled={busy} onClick={removeRoute}>
             {t('editor.transit.removeRoute')}
           </button>
         </div>

@@ -8,8 +8,8 @@ import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import '../../shared/a11y/base.css';
-import '../../shared/a11y/tokens.css';
+// The Tailwind theme (ADR-012) includes the tokens and base styles and sizes the map frame.
+import '../../shared/theme/theme.css';
 import { useMap } from '../../shared';
 import featureIndexText from '../../../../../fixtures/zona-rio/reference/feature-index.json?raw';
 import indexText from '../../../../../fixtures/zona-rio/reference/network-id-index.json?raw';

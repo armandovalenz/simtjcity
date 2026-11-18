@@ -2,8 +2,9 @@
 // role. Each zone with its kind as text, its source and sink road segment counts, and each gateway
 // road segment with its Traffic_Input state. Enter or a click highlights the zone, fits the camera to
 // it and announces its name and kind.
+import { ALERT_BOX, BODY_TEXT, LIST, PANEL_HEADING, PANEL_SECTION } from '../styles';
 import { useState, type ReactElement } from 'react';
-import { ErrorMessage } from '../../../shared';
+import { ErrorMessage, buttonClass } from '../../../shared';
 import { trafficInputState } from '../demand/logic/traffic-inputs';
 import { useEditorT } from '../i18n/editor-messages';
 import { useDispatch, useEditorState } from '../session/store';
@@ -23,7 +24,11 @@ export function ZoneList(): ReactElement | null {
 
   let body: ReactElement;
   if (zones.kind === 'loading' || zones.kind === 'notLoaded') {
-    body = <p role="status">{t('editor.zones.loading')}</p>;
+    body = (
+      <p role="status" className={BODY_TEXT}>
+        {t('editor.zones.loading')}
+      </p>
+    );
   } else if (zones.kind === 'failed' && zones.error !== null) {
     body = (
       <ErrorMessage
@@ -34,19 +39,23 @@ export function ZoneList(): ReactElement | null {
       />
     );
   } else if (zones.kind === 'none') {
-    body = <p>{t('editor.zones.none')}</p>;
+    body = <p className={BODY_TEXT}>{t('editor.zones.none')}</p>;
   } else if (zones.networkMismatch) {
     body = (
-      <div role="alert">
-        <p>{t('editor.zones.networkMismatch')}</p>
-        <p>{t('errors.reference', { correlationId: state.correlationId })}</p>
+      <div role="alert" className={ALERT_BOX}>
+        <p className={BODY_TEXT}>{t('editor.zones.networkMismatch')}</p>
+        <p className={BODY_TEXT}>{t('errors.reference', { correlationId: state.correlationId })}</p>
       </div>
     );
   } else if (zones.zoneSet === null) {
-    body = <p role="status">{t('editor.zones.loading')}</p>;
+    body = (
+      <p role="status" className={BODY_TEXT}>
+        {t('editor.zones.loading')}
+      </p>
+    );
   } else {
     body = (
-      <ul id={ZONE_LIST_ID} aria-label={t('editor.zones.listLabel')}>
+      <ul className={LIST} id={ZONE_LIST_ID} aria-label={t('editor.zones.listLabel')}>
         {zones.zoneSet.features.map((zone) => {
           const p = zone.properties;
           const sources =
@@ -59,9 +68,10 @@ export function ZoneList(): ReactElement | null {
               : inputs.filter((i) => i.zoneId === p.zoneId && i.direction !== 'SOURCE').length;
           const selected = zones.selectedZoneId === p.zoneId;
           return (
-            <li key={p.zoneId}>
+            <li key={p.zoneId} className="py-0.5">
               <button
                 type="button"
+                className={buttonClass()}
                 aria-pressed={selected}
                 onClick={() => {
                   dispatch({ type: 'zoneHighlighted', zoneId: p.zoneId });
@@ -79,9 +89,12 @@ export function ZoneList(): ReactElement | null {
                 })}
               </span>
               {p.kind === 'SURROUNDING' && p.gatewayEdgeIds.length > 0 ? (
-                <ul aria-label={t('editor.zones.gatewaysOf', { zoneName: p.name })}>
+                <ul
+                  className={LIST}
+                  aria-label={t('editor.zones.gatewaysOf', { zoneName: p.name })}
+                >
                   {p.gatewayEdgeIds.map((edgeId) => (
-                    <li key={edgeId}>
+                    <li key={edgeId} className="py-0.5">
                       {t('editor.zones.gatewayEntry', {
                         gateway: t('editor.zones.gatewayLabel', { zoneName: p.name }),
                         edgeName: edgeName(edgeId),
@@ -99,14 +112,17 @@ export function ZoneList(): ReactElement | null {
   }
 
   return (
-    <section aria-labelledby="ed-zones-h">
-      <h3 id="ed-zones-h">{t('editor.zones.heading')}</h3>
+    <section className={PANEL_SECTION} aria-labelledby="ed-zones-h">
+      <h3 className={PANEL_HEADING} id="ed-zones-h">
+        {t('editor.zones.heading')}
+      </h3>
       {zones.activeId === null ? null : (
-        <p>
+        <p className={BODY_TEXT}>
           {t('editor.zones.revision', { zoneSetRevisionId: zones.activeId })}{' '}
           {zones.pointers.length > 1 ? (
             <button
               type="button"
+              className={buttonClass()}
               aria-expanded={choosing}
               onClick={() => {
                 setChoosing(!choosing);
@@ -118,11 +134,12 @@ export function ZoneList(): ReactElement | null {
         </p>
       )}
       {choosing ? (
-        <ul aria-label={t('editor.zones.choose')}>
+        <ul className={LIST} aria-label={t('editor.zones.choose')}>
           {zones.pointers.map((p) => (
-            <li key={p.zoneSetRevisionId}>
+            <li key={p.zoneSetRevisionId} className="py-0.5">
               <button
                 type="button"
+                className={buttonClass()}
                 aria-current={p.zoneSetRevisionId === zones.activeId}
                 onClick={() => {
                   setChoosing(false);

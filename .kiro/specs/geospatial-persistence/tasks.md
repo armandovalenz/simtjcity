@@ -584,6 +584,28 @@ No task deploys anything, starts a watch process or a dev server. Every command 
   - [x] 28.3 Write property tests for clipping, extension and components
     - `clip_refs` (bounded contiguous slice), `extend_to_junctions` (bounded extension, shape untouched), `weak_components` against a brute-force closure; real-netconvert test that drawn components equal graph components.
     - **Validates: Requirements 2.12, 10.14, 9.10**
+- [ ] 29. Default zone set and default synthetic demand (D-15)
+  - [ ] 29.1 Add the Default_Zone_Set_Builder to `packages/geospatial`
+    - Pure function: Internal_Zone from the box ring, Gateway_Edges from `gatewayCandidateEdges` filtered by `allowsVehicles` and one end outside the box, `IN`, `OUT` direction, box-side grouping with the 150 m gap and the `MAX_ZONES` merge, exterior polygons, stable `zoneId` and Spanish names, then Zone_Validator and Taz_Writer. Blocked on the `contracts-agent` PR of `synthetic-demand` A-15 for `DefaultDemandInputs` and `origin`.
+    - _Requirements: 30.3, 30.4, 30.5, 30.6, 30.7_
+  - [ ] 29.2 Write the property test for the default zone set
+    - fast-check over the Requirement 26 criterion 31 generators: validator acceptance, byte-identical rebuild, Gateway_Edge membership and exactly-once grouping.
+    - **Validates: Requirements 30.18**
+  - [ ] 29.3 Build and commit the `zones-default` fixture
+    - `fixtures/zona-rio/zones-default/` with `zones.geojson`, `zones.taz.xml`, `manifest.json` and `SHA256SUMS`, plus the regeneration and checksum tests. `synthetic-demand` consumes it read-only.
+    - _Requirements: 30.20_
+  - [ ] 29.4 Implement the Default_Demand_Job in `services/api`
+    - Idempotent job: zone set through the Zone_Set_Service write path with `origin` `DEFAULT` and the system actor, `DefaultDemandInputs` upload with `If-None-Match: *`, Demand_Build with `origin` `DEFAULT` through the Demand_Input_Service path, conditional `defaultDemand` status writes, `FAILED` mapping that leaves the study area `READY`, sanitized logs. Logic separated from AWS SDK calls so the properties run against ports.
+    - _Requirements: 30.2, 30.8, 30.9, 30.10, 30.11, 30.14, 30.16, 30.17_
+  - [ ] 29.5 Implement the Default_Demand_Trigger and the retry endpoint
+    - Trigger after the Requirement 2 criterion 6 `READY` write with the idempotency key, tolerant of its own failure; `POST /projects/{projectId}/areas/{areaId}/default-demand` with `demand.edit`, 202, 200 and 409 outcomes; `defaultDemand` added to the area get and list responses; `origin` on zone set and demand revision list and get responses. Trigger host (A-40) goes to `infra-agent` through the Request_Register.
+    - _Requirements: 30.1, 30.2, 30.12, 30.13, 30.15, 30.16_
+  - [ ] 29.6 Write the model-based property test for trigger idempotency
+    - fast-check against the in-memory DynamoDB and S3 model: duplicate deliveries, retries after failure and criterion 12 requests give at most one default zone set and one default demand revision per key, `READY` status only with both, study area `READY` throughout.
+    - **Validates: Requirements 30.19**
+  - [ ] 29.7 Write the handler and boundary tests
+    - Per Caller_Role tests of the retry request, the test that the `READY` write succeeds when the trigger throws, and the fixture-based integration test with the Zona Río fixture and a fake Demand_Builder, labeled as a fake in the test name and file header. No claim of a cloud run.
+    - _Requirements: 30.1, 30.11, 30.12, 30.13, 30.21_
 
 ## Notes
 
@@ -637,7 +659,11 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     { "id": 37, "tasks": ["25.2", "25.3"] },
     { "id": 38, "tasks": ["25.4"] },
     { "id": 39, "tasks": ["26.1", "26.2"] },
-    { "id": 40, "tasks": ["28.1", "28.2", "28.3"] }
+    { "id": 40, "tasks": ["28.1", "28.2", "28.3"] },
+    { "id": 41, "tasks": ["29.1"] },
+    { "id": 42, "tasks": ["29.2", "29.3", "29.4"] },
+    { "id": 43, "tasks": ["29.5", "29.6"] },
+    { "id": 44, "tasks": ["29.7"] }
   ]
 }
 ```

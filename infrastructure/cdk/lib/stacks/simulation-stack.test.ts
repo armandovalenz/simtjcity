@@ -986,6 +986,65 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
     },
   );
 
+  // A RunTask `.sync` machine needs PassRole on exactly the task definition's
+  // task and execution roles, plus the managed-rule grants Step Functions uses
+  // to wait for the task. Missing either fails the state with AccessDenied.
+  it.each(ENVS)(
+    'grants each job machine PassRole on exactly its task definition roles and the managed ECS event rule in %s',
+    (env) => {
+      const template = templateFor(env);
+      const cfg = configFor(env);
+      for (const [job, machine] of [
+        ['sumo', 'run'],
+        ['network-prep', 'networkPrep'],
+        ['demand-build', 'demandBuild'],
+      ] as const) {
+        const statements = statementsForRole(
+          template,
+          machineRoleLogicalId(template, env, machine),
+        );
+        const taskDef = taskDefByFamily(template, `${cfg.lowerPrefix}${job}`);
+        const passRoles = statements.filter((s) => actionsOf(s).includes('iam:PassRole'));
+        const passRole = only(passRoles);
+        expect(passRole.Effect, machine).toBe('Allow');
+        expect(actionsOf(passRole), machine).toEqual(['iam:PassRole']);
+        expect(passRole.Condition?.['StringEquals']?.['iam:PassedToService'], machine).toBe(
+          'ecs-tasks.amazonaws.com',
+        );
+        const granted = resourceTexts(passRole)
+          .map((r) => r.replace(/^arn:.*?:iam::[^:]*:/, ''))
+          .sort();
+        const expected = [
+          `role/${cfg.envPrefix}${job}-task-role`,
+          `role/${cfg.envPrefix}${job}-execution-role`,
+        ].sort();
+        expect(granted, `${machine} PassRole resources`).toEqual(expected);
+        // The task definition references those same two roles.
+        for (const [prop, name] of [
+          ['TaskRoleArn', `${cfg.envPrefix}${job}-task-role`],
+          ['ExecutionRoleArn', `${cfg.envPrefix}${job}-execution-role`],
+        ] as const) {
+          const logicalId = required(roleLogicalIdByName(template, name), `no role ${name}`);
+          expect(JSON.stringify(taskDef[prop]), `${job} ${prop}`).toContain(`"${logicalId}"`);
+        }
+        const events = only(statements.filter((s) => actionsOf(s).includes('events:PutTargets')));
+        expect(actionsOf(events).sort(), machine).toEqual([
+          'events:DescribeRule',
+          'events:PutRule',
+          'events:PutTargets',
+        ]);
+        expect(resourceTexts(events).join(' '), machine).toContain(
+          'rule/StepFunctionsGetEventsForECSTaskRule',
+        );
+        const stop = only(statements.filter((s) => actionsOf(s).includes('ecs:StopTask')));
+        expect(actionsOf(stop).sort(), machine).toEqual(['ecs:DescribeTasks', 'ecs:StopTask']);
+        const run = only(statements.filter((s) => actionsOf(s).includes('ecs:RunTask')));
+        expect(resourceTexts(run).join(' '), machine).toContain(
+          `task-definition/${cfg.lowerPrefix}${job}:`,
+        );
+      }
+    },
+  );
   // The failure handler finds the item by `jobId`; without it the Catch
   // payload was rejected as INVALID_PAYLOAD and the item stayed PENDING.
   it.each(ENVS)('passes projectId, jobId and error to the job failure handler in %s', (env) => {

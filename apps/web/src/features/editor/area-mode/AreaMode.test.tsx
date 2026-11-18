@@ -76,6 +76,16 @@ describe('Feature: 2d-editor Area_Mode (Requirement 25)', () => {
     expect(screen.queryByRole('button', { name: 'Create scenario' }) !== null).toBe(canSave(role));
   });
 
+  it.each(ROLES)(
+    '%s: Area_Mode shows the area banner; the read-only banner never appears (6.9, 25.3)',
+    async (role) => {
+      await openArea({ role });
+      expect(
+        screen.getAllByText('No scenario yet. Create a scenario to plan street changes.').length,
+      ).toBeGreaterThan(0);
+      expect(screen.queryByText(/your role can't edit scenarios/i)).toBeNull();
+    },
+  );
   it('shows the banner above the Inspector and no editing, save, proposal or demand switch control (25.3, 25.5)', async () => {
     const view = await openArea();
     const banner = screen.getByText('No scenario yet. Create a scenario to plan street changes.');

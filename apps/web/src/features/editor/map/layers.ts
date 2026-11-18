@@ -19,6 +19,11 @@ export interface LayerLabels {
 }
 
 const selected = ['boolean', ['feature-state', 'selected'], false] as const;
+const keepJunction = [
+  'any',
+  ['boolean', ['get', 'signalized'], false],
+  ['boolean', ['feature-state', 'selected'], false],
+] as const;
 const issue = ['boolean', ['feature-state', 'issue'], false] as const;
 
 export function networkLayers(labels: LayerLabels): LayerPlan[] {
@@ -139,10 +144,23 @@ export function networkLayers(labels: LayerLabels): LayerPlan[] {
         type: 'circle',
         source: SRC.junctions,
         paint: {
-          'circle-radius': 3,
+          // Plain junctions are hidden at normal zoom; signalized and selected ones stay.
+          'circle-radius': [
+            'step',
+            ['zoom'],
+            ['case', keepJunction, 3, 0],
+            17,
+            ['case', keepJunction, 3, 2],
+          ],
           'circle-color': '#ffffff',
           'circle-stroke-color': '#1f2937',
-          'circle-stroke-width': 1.5,
+          'circle-stroke-width': [
+            'step',
+            ['zoom'],
+            ['case', keepJunction, 1.5, 0],
+            17,
+            ['case', keepJunction, 1.5, 1],
+          ],
         },
       },
     },

@@ -238,7 +238,7 @@ describe('Feature: 2d-editor Gate G3 flow (Requirements 2.1, 3.2, 4.1, 5.5, 5.7,
     await user.type(search, direction.edgeId);
     await user.click(
       within(screen.getByRole('listbox')).getAllByRole('option', {
-        name: `Road segment: ${direction.label}`,
+        name: new RegExp(`^Road segment: .*${direction.label}`),
       })[0] as HTMLElement,
     );
     await user.click(screen.getByRole('radio', { name: 'One-way (forward)' }));

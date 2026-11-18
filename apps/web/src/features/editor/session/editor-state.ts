@@ -378,12 +378,14 @@ function studyAreaJunctions(ctx: NetworkContext): Set<string> {
 
 /**
  * The feature list (8.4, 19.13): canonical, in-study-area road segments and the intersections
- * around them, filtered by a case-insensitive match on label or ID, sorted by label then ID.
+ * around them, filtered by a case-insensitive match on label or ID, sorted by kind (road segments first), label, then ID.
  */
 export function featureListEntries(
   roads: RoadsFeatureCollection,
   ctx: NetworkContext,
   query: string,
+  /** Label for an edge with no name; the default keeps the SUMO id (callers pass the catalog text). */
+  unnamedLabel?: (laneCount: number) => string,
 ): FeatureListEntry[] {
   const needle = query.trim().toLowerCase();
   const inArea = studyAreaJunctions(ctx);
@@ -392,7 +394,12 @@ export function featureListEntries(
     if (f.properties.kind === 'edge') {
       const info = ctx.edges.get(f.id);
       if (info === undefined || !info.inStudyArea || info.canonicalEdgeId !== f.id) continue;
-      out.push({ kind: 'edge', id: f.id, label: info.name ?? f.id });
+      out.push({
+        kind: 'edge',
+        id: f.id,
+        label:
+          info.name ?? (unnamedLabel === undefined ? f.id : unnamedLabel(f.properties.laneCount)),
+      });
     } else if (f.properties.kind === 'junction' && inArea.has(f.id)) {
       out.push({ kind: 'junction', id: f.id, label: f.id });
     }
@@ -404,7 +411,10 @@ export function featureListEntries(
           (e) => e.label.toLowerCase().includes(needle) || e.id.toLowerCase().includes(needle),
         );
   return matches.sort(
-    (a, b) => a.label.localeCompare(b.label, 'en') || a.id.localeCompare(b.id, 'en'),
+    (a, b) =>
+      (a.kind === b.kind ? 0 : a.kind === 'edge' ? -1 : 1) ||
+      a.label.localeCompare(b.label, 'en') ||
+      a.id.localeCompare(b.id, 'en'),
   );
 }
 

@@ -246,6 +246,7 @@ export const LOCAL_EDITOR_KEYS: readonly LocalMessageKey[] = [
   'editor.desireLines.sorted.descending',
   'editor.desireLines.throughTraffic',
   'editor.desireLines.title',
+  'editor.featureList.unnamedEdge',
   'editor.od.addRow',
   'editor.od.cellLabel',
   'editor.od.classTotal',

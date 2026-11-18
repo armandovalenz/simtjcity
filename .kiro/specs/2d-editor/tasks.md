@@ -698,6 +698,29 @@ No task deploys anything, starts a watch process or a dev server. Every command 
   - [x] 22.4 Performance rows
     - `editor.perf.parse.networkGeometry` and the test-environment rows of `PERFORMANCE.md` on the producer sample.
     - _Requirements: 26.8_
+- [ ] 23. Default synthetic demand in Area_Mode (D-15)
+  - [ ] 23.1 Add the Default_Demand_Panel and status reads
+    - Region with heading, Synthetic_Demand_Banner, status text per `defaultDemand.status`, bounded polling every 3 s for 10 minutes with `announce()`, Error_Presenter on `FAILED`, the Message_Catalog keys of Requirement 27 in en-US and es-MX. Blocked on the `contracts-agent` PR (A-28).
+    - _Requirements: 27.1, 27.2, 27.3, 27.14, 27.15_
+  - [ ] 23.2 Show the default assumptions
+    - Read the demand revision and its `odInputs`, parse `DemandRevisionManifest`, render the assumptions list and feed the Desire_Line_Table with the unit label "vehicles per hour (assumed)"; invalid data state.
+    - _Requirements: 27.4, 27.5_
+  - [ ] 23.3 Add retry and replace under `demand.edit`
+    - "Retry default demand" through the Api_Client with a per-attempt `Idempotency-Key`; "Replace default demand" initializes the Demand_Draft from the default `odInputs` and opens the OD_Table_Editor; both in the Control_Permission_Map and absent from the DOM when denied; default stays listed and uneditable; Zone_Drawing_Tool parent is the default zone set.
+    - _Requirements: 27.6, 27.7, 27.10, 27.11, 27.12_
+  - [ ] 23.4 Preselect the default in the Create_Scenario_Dialog
+    - Pure `preselectDemandRevision`, the "(synthetic, default)" option label, the current-demand line for default versions, and the `aria-describedby` and focus rules of Requirement 25 criteria 16 and 17 unchanged.
+    - _Requirements: 27.8, 27.9, 27.13_
+  - [ ] 23.5 Write the property test for preselection
+    - fast-check over generated revision lists and zone sets.
+    - **Validates: Requirements 27.16**
+  - [ ] 23.6 Write component tests and the Message_Catalog test
+    - One test per Role for retry and replace, one per `defaultDemand.status` and the absent case, one for the banner and assumptions on `READY`, and the Message_Catalog scan for "synthetic" and "sintética". axe over the panel.
+    - _Requirements: 27.14, 27.17_
+  - [ ] 23.7 Request the keyboard-only E2E test
+    - File the `integration-owner` request (G-09) for the Requirement 27 criterion 18 flow; this spec does not write `tests/e2e/**`.
+    - _Requirements: 27.18_
+
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.
@@ -732,7 +755,10 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     { "id": 17, "tasks": ["18.15", "18.22", "19.2", "19.4", "19.5", "19.6", "19.7", "19.8", "19.9"] },
     { "id": 18, "tasks": ["19.3", "19.10", "19.11", "19.12"] },
     { "id": 19, "tasks": ["20.1"] },
-    { "id": 20, "tasks": ["20.2"] }
+    { "id": 20, "tasks": ["20.2"] },
+    { "id": 21, "tasks": ["23.1"] },
+    { "id": 22, "tasks": ["23.2", "23.4"] },
+    { "id": 23, "tasks": ["23.3", "23.5", "23.6", "23.7"] }
   ]
 }
 ```

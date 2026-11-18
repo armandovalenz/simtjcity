@@ -70,6 +70,7 @@
   "editor.desireLines.sorted.descending": "orden descendente",
   "editor.desireLines.throughTraffic": "Tránsito de paso",
   "editor.desireLines.title": "Líneas de deseo",
+  "editor.featureList.unnamedEdge": "Tramo de calle sin nombre (carriles: {lanes})",
   "editor.od.addRow": "Agregar fila",
   "editor.od.cellLabel": "{origin} a {destination}, {className}, vehículos por hora",
   "editor.od.classTotal": "Total de {className}: {vehiclesPerHour} vehículos por hora, {trips} viajes en la ventana",

@@ -1,8 +1,9 @@
 // FeatureList (Requirements 8.4, 8.5, 8.7): a labeled search field and a listbox of the road
 // segments and intersections the user may edit. Arrow keys move, Enter selects and fits the map,
 // Escape (handled at the editor root) clears the selection and returns focus here.
+import { MUTED_TEXT, PANEL_HEADING, PANEL_SECTION } from '../styles';
 import { useId, useMemo, useState, type KeyboardEvent, type ReactElement } from 'react';
-import { useT } from '../../../shared';
+import { useT, CONTROL_CLASS } from '../../../shared';
 import { featureListEntries } from '../session/editor-state';
 import { useDispatch, useEditorState } from '../session/store';
 
@@ -53,10 +54,15 @@ export function FeatureList(): ReactElement | null {
   };
 
   return (
-    <section aria-labelledby={`${searchId}-h`}>
-      <h3 id={`${searchId}-h`}>{t('editor.featureList.heading')}</h3>
-      <label htmlFor={searchId}>{t('editor.featureList.search')}</label>
+    <section className={PANEL_SECTION} aria-labelledby={`${searchId}-h`}>
+      <h3 className={PANEL_HEADING} id={`${searchId}-h`}>
+        {t('editor.featureList.heading')}
+      </h3>
+      <label htmlFor={searchId} className="text-sm font-medium text-on-surface">
+        {t('editor.featureList.search')}
+      </label>
       <input
+        className={CONTROL_CLASS}
         id={searchId}
         type="search"
         value={query}
@@ -65,11 +71,14 @@ export function FeatureList(): ReactElement | null {
           setActive(0);
         }}
       />
-      <p aria-live="polite">{t('editor.featureList.count', { count: String(entries.length) })}</p>
+      <p aria-live="polite" className={MUTED_TEXT}>
+        {t('editor.featureList.count', { count: String(entries.length) })}
+      </p>
       <ul
         id={FEATURE_LIST_ID}
         role="listbox"
         tabIndex={0}
+        className="m-0 max-h-56 list-none overflow-y-auto rounded-md border border-line bg-sunken p-1"
         aria-label={t('editor.featureList.label')}
         aria-activedescendant={shown.length === 0 ? undefined : optionId(activeIndex)}
         onKeyDown={onKeyDown}
@@ -83,6 +92,7 @@ export function FeatureList(): ReactElement | null {
               role="option"
               aria-selected={selected}
               data-active={index === activeIndex}
+              className="cursor-pointer rounded-sm px-2 py-1.5 text-sm text-on-surface hover:bg-overlay aria-selected:bg-primary aria-selected:text-on-primary data-[active=true]:outline data-[active=true]:outline-2 data-[active=true]:-outline-offset-2 data-[active=true]:outline-focus"
               onClick={() => {
                 setActive(index);
                 choose(index);
@@ -96,7 +106,9 @@ export function FeatureList(): ReactElement | null {
         })}
       </ul>
       {entries.length > MAX_ROWS ? (
-        <p>{t('editor.featureList.truncated', { count: String(MAX_ROWS) })}</p>
+        <p className={MUTED_TEXT}>
+          {t('editor.featureList.truncated', { count: String(MAX_ROWS) })}
+        </p>
       ) : null}
     </section>
   );

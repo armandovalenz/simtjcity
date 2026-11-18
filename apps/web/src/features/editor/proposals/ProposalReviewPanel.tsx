@@ -3,6 +3,14 @@
 // the user's own edits, and becomes a scenario version only after an explicit "Approve" in the
 // confirmation dialog. Every candidate is labeled "AI-suggested, not simulated" (17.6).
 import {
+  BODY_TEXT,
+  FIELD_ROW,
+  LIST,
+  PANEL_HEADING,
+  PANEL_SECTION,
+  PANEL_SUBHEADING,
+} from '../styles';
+import {
   MAX_PLANNING_NOTE_LENGTH,
   PLANNING_GOALS,
   type D02Metric,
@@ -11,7 +19,15 @@ import {
   type PlanningGoal,
 } from '@simtj/contracts';
 import { useId, useRef, useState, type ReactElement } from 'react';
-import { ConfirmDialog, ErrorMessage, useLocale, useT, type MessageKey } from '../../../shared';
+import {
+  ConfirmDialog,
+  ErrorMessage,
+  useLocale,
+  useT,
+  type MessageKey,
+  buttonClass,
+  CONTROL_CLASS,
+} from '../../../shared';
 import { hasUnsavedChanges } from '../session/editor-state';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
 import { approveControlState } from './proposal-preview';
@@ -47,19 +63,21 @@ function CandidateDetails(props: {
   const direction = candidate.expectedDirection;
   return (
     <>
-      <p>
-        <strong>{t('editor.proposal.aiLabel')}</strong>{' '}
+      <p className={BODY_TEXT}>
+        <strong className="rounded-sm border border-label-fg bg-label-bg px-2 py-0.5 text-xs font-semibold text-label-fg">
+          {t('editor.proposal.aiLabel')}
+        </strong>{' '}
         {t('editor.proposal.operations', { count: String(candidate.operations.length) })}
       </p>
-      <p>
+      <p className={BODY_TEXT}>
         <strong>{t('editor.proposal.rationale')}</strong> {candidate.rationale}
       </p>
       {candidate.assumptions.length > 0 ? (
         <>
-          <p>
+          <p className={BODY_TEXT}>
             <strong>{t('editor.proposal.assumptions')}</strong>
           </p>
-          <ul>
+          <ul className={LIST}>
             {candidate.assumptions.map((text, i) => (
               <li key={`${String(i)}:${text}`}>{text}</li>
             ))}
@@ -68,10 +86,10 @@ function CandidateDetails(props: {
       ) : null}
       {(candidate.risks ?? []).length > 0 ? (
         <>
-          <p>
+          <p className={BODY_TEXT}>
             <strong>{t('editor.proposal.risks')}</strong>
           </p>
-          <ul>
+          <ul className={LIST}>
             {(candidate.risks ?? []).map((text, i) => (
               <li key={`${String(i)}:${text}`}>{text}</li>
             ))}
@@ -79,7 +97,7 @@ function CandidateDetails(props: {
         </>
       ) : null}
       {direction === undefined ? null : (
-        <p>
+        <p className={BODY_TEXT}>
           {t('editor.proposal.expectedDirection', {
             metric: t(METRIC_KEYS[direction.metric]),
             direction: t(DIRECTION_KEYS[direction.direction]),
@@ -150,12 +168,17 @@ export function ProposalReviewPanel(): ReactElement | null {
       : 0;
 
   return (
-    <section aria-labelledby="ed-proposal-h">
-      <h3 id="ed-proposal-h">{t('editor.proposal.heading')}</h3>
-      <p>{t('editor.proposal.intro')}</p>
-      <div>
-        <label htmlFor={goalId}>{t('editor.proposal.goalLabel')}</label>{' '}
+    <section className={PANEL_SECTION} aria-labelledby="ed-proposal-h">
+      <h3 className={PANEL_HEADING} id="ed-proposal-h">
+        {t('editor.proposal.heading')}
+      </h3>
+      <p className={BODY_TEXT}>{t('editor.proposal.intro')}</p>
+      <div className={FIELD_ROW}>
+        <label className="text-sm font-medium text-on-surface" htmlFor={goalId}>
+          {t('editor.proposal.goalLabel')}
+        </label>{' '}
         <select
+          className={CONTROL_CLASS}
           id={goalId}
           value={goal}
           disabled={busy || preview !== null}
@@ -170,9 +193,12 @@ export function ProposalReviewPanel(): ReactElement | null {
           ))}
         </select>
       </div>
-      <div>
-        <label htmlFor={noteId}>{t('editor.proposal.noteLabel')}</label>{' '}
+      <div className={FIELD_ROW}>
+        <label className="text-sm font-medium text-on-surface" htmlFor={noteId}>
+          {t('editor.proposal.noteLabel')}
+        </label>{' '}
         <textarea
+          className={CONTROL_CLASS}
           id={noteId}
           value={note}
           maxLength={MAX_PLANNING_NOTE_LENGTH}
@@ -182,15 +208,25 @@ export function ProposalReviewPanel(): ReactElement | null {
           }}
         />
       </div>
-      <button type="button" disabled={busy || preview !== null} onClick={ask}>
+      <button
+        type="button"
+        className={buttonClass('primary')}
+        disabled={busy || preview !== null}
+        onClick={ask}
+      >
         {t('editor.proposal.ask')}
       </button>
-      {busy ? <p role="status">{t('editor.proposal.announce.requesting')}</p> : null}
+      {busy ? (
+        <p role="status" className={BODY_TEXT}>
+          {t('editor.proposal.announce.requesting')}
+        </p>
+      ) : null}
       {planning.kind === 'failed' ? (
         <div>
           <ErrorMessage error={planning.error} onRetry={ask} />
           <button
             type="button"
+            className={buttonClass()}
             onClick={() => {
               dispatch({ type: 'planningDismissed' });
             }}
@@ -200,26 +236,32 @@ export function ProposalReviewPanel(): ReactElement | null {
         </div>
       ) : null}
       {planning.kind === 'ready' ? (
-        <ol aria-label={t('editor.proposal.heading')}>
+        <ol
+          className="m-0 flex list-none flex-col gap-3 p-0"
+          aria-label={t('editor.proposal.heading')}
+        >
           {planning.proposal.candidates.map((candidate, index) => {
             const open = preview?.candidateId === candidate.candidateId;
             const number = index + 1;
             return (
-              <li key={candidate.candidateId}>
-                <h4>{t('editor.proposal.candidate', { number: String(number) })}</h4>
+              <li key={candidate.candidateId} className="py-0.5">
+                <h4 className={PANEL_SUBHEADING}>
+                  {t('editor.proposal.candidate', { number: String(number) })}
+                </h4>
                 <CandidateDetails candidate={candidate} number={number} />
                 {open ? (
                   <div>
-                    <p>
+                    <p className={BODY_TEXT}>
                       <strong>
                         {t('editor.proposal.previewing', {
                           number: String(candidateNumber(preview.candidateId)),
                         })}
                       </strong>
                     </p>
-                    <p>{summaryText}</p>
+                    <p className={BODY_TEXT}>{summaryText}</p>
                     <button
                       type="button"
+                      className={buttonClass()}
                       disabled={approving}
                       onClick={() => {
                         dispatch({ type: 'previewClosed' });
@@ -232,6 +274,7 @@ export function ProposalReviewPanel(): ReactElement | null {
                         <button
                           ref={approveRef}
                           type="button"
+                          className={buttonClass('primary')}
                           disabled={control.kind === 'disabled' || approving}
                           aria-describedby={control.kind === 'disabled' ? reasonId : undefined}
                           onClick={() => {
@@ -252,7 +295,9 @@ export function ProposalReviewPanel(): ReactElement | null {
                       </>
                     ) : null}
                     {approving ? (
-                      <p role="status">{t('editor.proposal.announce.approving')}</p>
+                      <p role="status" className={BODY_TEXT}>
+                        {t('editor.proposal.announce.approving')}
+                      </p>
                     ) : null}
                     {preview.approve.kind === 'failed' ? (
                       <div>
@@ -265,6 +310,7 @@ export function ProposalReviewPanel(): ReactElement | null {
                         {preview.approve.error.envelope.code === 'VERSION_CONFLICT' ? (
                           <button
                             type="button"
+                            className={buttonClass()}
                             onClick={() => {
                               if (dirty) setConfirmingReload(true);
                               else dispatch({ type: 'approveReloadConfirmed' });
@@ -279,6 +325,7 @@ export function ProposalReviewPanel(): ReactElement | null {
                 ) : (
                   <button
                     type="button"
+                    className={buttonClass()}
                     disabled={preview !== null}
                     onClick={() => {
                       dispatch({ type: 'previewOpened', candidateId: candidate.candidateId });
@@ -314,8 +361,8 @@ export function ProposalReviewPanel(): ReactElement | null {
               setConfirming(false);
             }}
           >
-            <p>{summaryText}</p>
-            {dirty ? <p>{t('editor.proposal.discardsUnsaved')}</p> : null}
+            <p className={BODY_TEXT}>{summaryText}</p>
+            {dirty ? <p className={BODY_TEXT}>{t('editor.proposal.discardsUnsaved')}</p> : null}
           </ConfirmDialog>
           <ConfirmDialog
             open={confirmingReload}

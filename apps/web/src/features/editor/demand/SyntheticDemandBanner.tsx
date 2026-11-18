@@ -8,15 +8,7 @@ export function SyntheticDemandBanner(props: { readonly sticky?: boolean }): Rea
   return (
     <div
       role="note"
-      style={{
-        position: props.sticky === false ? 'static' : 'sticky',
-        top: 0,
-        zIndex: 1,
-        background: 'var(--label-bg)',
-        color: 'var(--label-fg)',
-        border: '2px solid var(--label-fg)',
-        padding: '4px 8px',
-      }}
+      className={`z-10 rounded-md border-2 border-synthetic-fg bg-synthetic-bg px-3 py-2 text-sm text-synthetic-fg ${props.sticky === false ? 'static' : 'sticky top-0'}`}
     >
       <strong>{t('editor.demand.syntheticLabel')}</strong>{' '}
       <span>{t('editor.demand.assumptionNote')}</span>

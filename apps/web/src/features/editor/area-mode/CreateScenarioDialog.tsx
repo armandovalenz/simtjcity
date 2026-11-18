@@ -2,6 +2,7 @@
 // inert; focus moves to "Scenario name" on open, Tab and Shift+Tab wrap inside, Escape acts as
 // "Cancel", and focus returns to "Create scenario" on close (25.16). The disabled reason and every
 // field error are linked by `aria-describedby` and announced (25.17).
+import { BODY_TEXT, FIELD_ROW, LEGEND } from '../styles';
 import {
   useEffect,
   useId,
@@ -10,7 +11,7 @@ import {
   type ReactElement,
   type RefObject,
 } from 'react';
-import { ErrorMessage, announce } from '../../../shared';
+import { ErrorMessage, announce, buttonClass, CONTROL_CLASS } from '../../../shared';
 import { SyntheticDemandBanner } from '../demand/SyntheticDemandBanner';
 import { useEditorT } from '../i18n/editor-messages';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
@@ -137,9 +138,12 @@ export function CreateScenarioDialog(props: {
     >
       <h2 id={titleId}>{t('editor.createScenario.open')}</h2>
       <SyntheticDemandBanner sticky={false} />
-      <div>
-        <label htmlFor={nameId}>{t('editor.createScenario.name')}</label>{' '}
+      <div className={FIELD_ROW}>
+        <label className="text-sm font-medium text-on-surface" htmlFor={nameId}>
+          {t('editor.createScenario.name')}
+        </label>{' '}
         <input
+          className={CONTROL_CLASS}
           ref={nameRef}
           id={nameId}
           type="text"
@@ -158,8 +162,12 @@ export function CreateScenarioDialog(props: {
         ) : null}
       </div>
       <fieldset aria-describedby={groupErrors.length > 0 ? groupErrId : undefined}>
-        <legend>{t('editor.createScenario.demandRevision')}</legend>
-        {cs.revisions.kind === 'loading' ? <p role="status">{t('editor.load.loading')}</p> : null}
+        <legend className={LEGEND}>{t('editor.createScenario.demandRevision')}</legend>
+        {cs.revisions.kind === 'loading' ? (
+          <p role="status" className={BODY_TEXT}>
+            {t('editor.load.loading')}
+          </p>
+        ) : null}
         {cs.revisions.kind === 'failed' ? <ErrorMessage error={cs.revisions.error} /> : null}
         {revisions.map((r) => (
           <div key={r.demandRevisionId}>
@@ -178,7 +186,7 @@ export function CreateScenarioDialog(props: {
           </div>
         ))}
         {groupErrors.length > 0 ? (
-          <p id={groupErrId}>
+          <p id={groupErrId} className={BODY_TEXT}>
             {groupErrors.map((code) => t('editor.createScenario.fieldError', { code })).join(' ')}
           </p>
         ) : null}
@@ -193,11 +201,17 @@ export function CreateScenarioDialog(props: {
         />
       ) : null}
       <div>
-        <button type="button" disabled={cs.submit.kind === 'inFlight'} onClick={close}>
+        <button
+          type="button"
+          className={buttonClass()}
+          disabled={cs.submit.kind === 'inFlight'}
+          onClick={close}
+        >
           {t('editor.common.cancel')}
         </button>{' '}
         <button
           type="button"
+          className={buttonClass('primary')}
           disabled={control.kind !== 'enabled'}
           aria-describedby={control.kind === 'disabled' ? reasonId : undefined}
           onClick={() => {

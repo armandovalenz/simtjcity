@@ -2,9 +2,10 @@
 // integer input per phase, and the total cycle length. An input commits on Enter or blur, so one
 // typed number is one undo step. A value outside 1 to 300 shows the message beside the field and
 // dispatches nothing.
+import { BODY_TEXT, TABLE, TABLE_CAPTION, TD, TH } from '../styles';
 import { MAX_SIGNAL_PHASE_SECONDS, MIN_SIGNAL_PHASE_SECONDS } from '@simtj/contracts';
 import { useId, useState, type ReactElement } from 'react';
-import { useT } from '../../../shared';
+import { useT, CONTROL_CLASS } from '../../../shared';
 import { useDispatch, useEditorState } from '../session/store';
 import { useEffectiveNetwork } from './use-effective';
 
@@ -50,12 +51,17 @@ function PhaseRow(props: {
   };
   return (
     <tr>
-      <th scope="row">{props.phaseId}</th>
-      <td>{String(props.base)}</td>
-      <td>{String(props.effective)}</td>
-      <td>
-        <label htmlFor={inputId}>{t('editor.signal.phaseLabel', { phaseId: props.phaseId })}</label>
+      <th scope="row" className={TD}>
+        {props.phaseId}
+      </th>
+      <td className={TD}>{String(props.base)}</td>
+      <td className={TD}>{String(props.effective)}</td>
+      <td className={`${TD} flex flex-col gap-1`}>
+        <label htmlFor={inputId} className="text-xs text-muted">
+          {t('editor.signal.phaseLabel', { phaseId: props.phaseId })}
+        </label>
         <input
+          className={CONTROL_CLASS}
           id={inputId}
           type="text"
           inputMode="numeric"
@@ -75,7 +81,11 @@ function PhaseRow(props: {
             }
           }}
         />
-        {invalid ? <span id={errorId}>{t('editor.signal.invalidDuration')}</span> : null}
+        {invalid ? (
+          <span id={errorId} className="text-xs text-danger-text">
+            {t('editor.signal.invalidDuration')}
+          </span>
+        ) : null}
       </td>
     </tr>
   );
@@ -94,15 +104,23 @@ export function SignalControls(props: { readonly junctionId: string }): ReactEle
     0,
   );
   return (
-    <div>
-      <table>
-        <caption>{t('editor.signal.caption')}</caption>
+    <div className="flex flex-col gap-2">
+      <table className={TABLE}>
+        <caption className={TABLE_CAPTION}>{t('editor.signal.caption')}</caption>
         <thead>
           <tr>
-            <th scope="col">{t('editor.signal.colPhase')}</th>
-            <th scope="col">{t('editor.signal.colBase')}</th>
-            <th scope="col">{t('editor.signal.colEffective')}</th>
-            <th scope="col">{t('editor.signal.colEdit')}</th>
+            <th scope="col" className={TH}>
+              {t('editor.signal.colPhase')}
+            </th>
+            <th scope="col" className={TH}>
+              {t('editor.signal.colBase')}
+            </th>
+            <th scope="col" className={TH}>
+              {t('editor.signal.colEffective')}
+            </th>
+            <th scope="col" className={TH}>
+              {t('editor.signal.colEdit')}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -118,7 +136,9 @@ export function SignalControls(props: { readonly junctionId: string }): ReactEle
           ))}
         </tbody>
       </table>
-      <p>{t('editor.signal.cycleTotal', { seconds: String(total) })}</p>
+      <p className={`${BODY_TEXT} font-semibold`}>
+        {t('editor.signal.cycleTotal', { seconds: String(total) })}
+      </p>
     </div>
   );
 }

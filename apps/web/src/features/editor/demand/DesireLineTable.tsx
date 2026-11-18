@@ -1,6 +1,8 @@
 // Desire_Line_Table (Requirements 23.7 to 23.11): the text twin of the Desire_Line_Layer, read-only
 // for every role. Sortable headers (Enter or Space, `aria-sort`), a same-zone row group for trips that
 // are not drawn, and Enter or a click on a row highlights its line on the map.
+import { BODY_TEXT, FIELDSET, LEGEND, PANEL_SECTION, PANEL_SUBHEADING, TD } from '../styles';
+import { buttonClass } from '../../../shared';
 import { VEHICLE_CLASSES, type VehicleClass } from '@simtj/contracts';
 import { useMemo, useState, type ReactElement } from 'react';
 import { useEditorT, type EditorMessageKey } from '../i18n/editor-messages';
@@ -50,13 +52,15 @@ export function DesireLineTable(): ReactElement | null {
   };
 
   return (
-    <section aria-labelledby="ed-desire-h">
-      <h4 id="ed-desire-h">{t('editor.desireLines.title')}</h4>
-      <p>{t('editor.desireLines.notSimulated')}</p>
-      <fieldset>
-        <legend>{t('editor.desireLines.filter')}</legend>
+    <section className={PANEL_SECTION} aria-labelledby="ed-desire-h">
+      <h4 className={PANEL_SUBHEADING} id="ed-desire-h">
+        {t('editor.desireLines.title')}
+      </h4>
+      <p className={BODY_TEXT}>{t('editor.desireLines.notSimulated')}</p>
+      <fieldset className={FIELDSET}>
+        <legend className={LEGEND}>{t('editor.desireLines.filter')}</legend>
         {VEHICLE_CLASSES.filter((c) => c !== 'bicycle').map((vc) => (
-          <label key={vc} style={{ marginRight: 8 }}>
+          <label key={vc} className="mr-2 inline-flex items-center gap-1 text-sm">
             <input
               type="checkbox"
               checked={classes.has(vc)}
@@ -69,7 +73,7 @@ export function DesireLineTable(): ReactElement | null {
         ))}
       </fieldset>
       {rows.length === 0 && model.sameZone.length === 0 ? (
-        <p>{t('editor.desireLines.none')}</p>
+        <p className={BODY_TEXT}>{t('editor.desireLines.none')}</p>
       ) : null}
       <table aria-labelledby="ed-desire-h">
         <thead>
@@ -78,6 +82,7 @@ export function DesireLineTable(): ReactElement | null {
               <th key={column} scope="col" aria-sort={sort.column === column ? sort.dir : 'none'}>
                 <button
                   type="button"
+                  className={buttonClass()}
                   onClick={() => {
                     activate(column);
                   }}
@@ -117,10 +122,12 @@ export function DesireLineTable(): ReactElement | null {
                   }
                 }}
               >
-                <td>{row.originName}</td>
-                <td>{row.destinationName}</td>
-                <td>{String(row.volume)}</td>
-                <td>{row.through ? t('editor.common.yes') : t('editor.common.no')}</td>
+                <td className={TD}>{row.originName}</td>
+                <td className={TD}>{row.destinationName}</td>
+                <td className={TD}>{String(row.volume)}</td>
+                <td className={TD}>
+                  {row.through ? t('editor.common.yes') : t('editor.common.no')}
+                </td>
               </tr>
             );
           })}
@@ -134,10 +141,10 @@ export function DesireLineTable(): ReactElement | null {
             </tr>
             {model.sameZone.map((z) => (
               <tr key={z.zoneId}>
-                <td>{z.zoneName}</td>
-                <td>{z.zoneName}</td>
-                <td>{String(z.volume)}</td>
-                <td>{t('editor.common.no')}</td>
+                <td className={TD}>{z.zoneName}</td>
+                <td className={TD}>{z.zoneName}</td>
+                <td className={TD}>{String(z.volume)}</td>
+                <td className={TD}>{t('editor.common.no')}</td>
               </tr>
             ))}
           </tbody>

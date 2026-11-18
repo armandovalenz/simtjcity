@@ -32,5 +32,19 @@
       "osmRelationId": 2,
       "reason": "TOO_FEW_MAPPED_STOPS"
     }
-  ]
+  ],
+  "qualityGates": {
+    "maxVehicleComponents": 1,
+    "maxDeadEndShare": 0.15,
+    "minNameCoverage": 0.5,
+    "maxServiceEdgeShare": 0.1,
+    "maxExtentToBoxDiagonalRatio": 3
+  },
+  "extractRules": {
+    "clipWaysToBufferPlusNodes": true,
+    "excludedServiceValues": [
+      "driveway"
+    ],
+    "roadGapBoundMeters": 60
+  }
 }

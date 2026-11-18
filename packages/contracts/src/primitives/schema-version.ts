@@ -40,6 +40,7 @@ export const DOCUMENT_CONTRACT_NAMES = [
   'UnroutableTrips',
   'RunnerFailureReport',
   'EdgeMetrics',
+  'NetworkGeometry',
 ] as const;
 
 export type DocumentContractName = (typeof DOCUMENT_CONTRACT_NAMES)[number];

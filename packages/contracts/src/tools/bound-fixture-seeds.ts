@@ -467,7 +467,11 @@ const EDITOR_DEMAND_VIEW_DOCUMENT: JsonValue = {
   createdAt: ADDED_AT,
 };
 /** Distinct `s3Key` per grown manifest artifact, so RF-28 is not a second defect. */
-const editorManifestArrayItem = (pointer: string, index: number, template: JsonValue): JsonValue => {
+const editorManifestArrayItem = (
+  pointer: string,
+  index: number,
+  template: JsonValue,
+): JsonValue => {
   if (pointer.endsWith('/artifacts')) {
     const base = template as Record<string, JsonValue>;
     const s3Key = typeof base['s3Key'] === 'string' ? base['s3Key'] : '';
@@ -627,6 +631,16 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           bboxWgs84: STUDY_AREA_BBOX,
           idMappingS3Key: 'projects/prj-001/areas/area-001/revisions/net-001/id-mapping.json',
           idMappingChecksum: `sha256:${'0'.repeat(64)}`,
+          quality: {
+            vehicleComponents: 1,
+            deadEndShare: 0.012,
+            nameCoverageAll: 0.9,
+            nameCoverageStudy: 1,
+            serviceEdgeShare: 0,
+            extentRatio: 1.06,
+            edges: 10,
+            lengthKm: 12.5,
+          },
           artifacts: [
             {
               role: 'boundary',
@@ -2333,6 +2347,18 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           defaultHeadwayMinutes: 15,
           transitRouteHeadwaySources: [{ routeId: 'osm-route-1', source: 'DEFAULT' }],
           excludedTransitRoutes: [{ osmRelationId: 2, reason: 'TOO_FEW_MAPPED_STOPS' }],
+          qualityGates: {
+            maxVehicleComponents: 1,
+            maxDeadEndShare: 0.15,
+            minNameCoverage: 0.5,
+            maxServiceEdgeShare: 0.1,
+            maxExtentToBoxDiagonalRatio: 3,
+          },
+          extractRules: {
+            clipWaysToBufferPlusNodes: true,
+            excludedServiceValues: ['driveway'],
+            roadGapBoundMeters: 60,
+          },
         },
       },
     ],
@@ -2555,6 +2581,88 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           ],
           junctions: [{ junctionId: 'j1', position: [-117.0, 32.4] }],
           cells: [{ col: 0, row: 0, edges: [0], junctions: [0] }],
+        },
+      },
+    ],
+    // contracts-network-geometry (DC-41). One of each item so a seed reaches every bound; every
+    // grown array uses `distinct-ids`, so the uniqueness refinement is never a second defect.
+    NetworkGeometry: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          networkRevisionId: 'net-001',
+          sumoVersion: '1.20.0',
+          generatedFrom: `sha256:${'0'.repeat(64)}`,
+          bboxWgs84: STUDY_AREA_BBOX,
+          lanes: [
+            {
+              laneId: 'e1_0',
+              edgeId: 'e1',
+              index: 0,
+              shape: {
+                type: 'LineString',
+                coordinates: [
+                  [-117.0, 32.4],
+                  [-116.9, 32.5],
+                ],
+              },
+              widthMeters: 3.2,
+              speedMps: 13.89,
+              allow: ['passenger'],
+              lengthMeters: 100,
+            },
+          ],
+          connections: [
+            {
+              id: ':j1_0_0',
+              fromLaneId: 'e1_0',
+              toLaneId: 'e2_0',
+              viaLaneId: ':j1_0_0',
+              junctionId: 'j1',
+              shape: {
+                type: 'LineString',
+                coordinates: [
+                  [-117.0, 32.4],
+                  [-116.9, 32.5],
+                ],
+              },
+              direction: 's',
+              state: 'O',
+              tlsLinkIndex: 0,
+              tlsId: 'j1',
+            },
+          ],
+          junctions: [
+            {
+              junctionId: 'j1',
+              type: 'traffic_light',
+              position: [-116.95, 32.45],
+              shape: {
+                type: 'Polygon',
+                coordinates: [
+                  [
+                    [-117.0, 32.4],
+                    [-116.9, 32.4],
+                    [-116.9, 32.5],
+                    [-117.0, 32.4],
+                  ],
+                ],
+              },
+              signalized: true,
+              tlsId: 'j1',
+            },
+          ],
+          // Last on purpose: the generator grows the first field that carries a bound, so the
+          // arrays (not `counts`) take the MAX_NETWORK_GEOMETRY_* bounds.
+          counts: { edges: 1, lanes: 1, connections: 1, junctions: 1 },
+        },
+        growth: {
+          '/lanes': { rule: 'distinct-ids', params: { idPointer: '/laneId', prefix: 'lane-' } },
+          '/connections': { rule: 'distinct-ids', params: { idPointer: '/id', prefix: 'conn-' } },
+          '/junctions': {
+            rule: 'distinct-ids',
+            params: { idPointer: '/junctionId', prefix: 'j-' },
+          },
         },
       },
     ],

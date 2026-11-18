@@ -115,6 +115,7 @@ import {
   conversionSettingsArbitrary,
   idMappingArbitrary,
   featureIndexArbitrary,
+  networkGeometryArbitrary,
 } from './testing/arbitraries.js';
 import {
   candidateIdMapArbitrary,
@@ -263,6 +264,8 @@ const CONTRACT_ARBITRARIES = {
   ZoneSetPage: zoneSetPageArbitrary,
   ZoneSetWithManifest: zoneSetWithManifestArbitrary,
   DemandRevisionPage: demandRevisionPageArbitrary,
+  // contracts-network-geometry (DC-41), appended last.
+  NetworkGeometry: networkGeometryArbitrary,
 } as const satisfies Record<ContractName, fc.Arbitrary<unknown>>;
 
 /** Escapes one reference token, matching the adapter: `~`→`~0`, then `/`→`~1`. */

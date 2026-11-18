@@ -36,6 +36,7 @@ import {
   networkIdMappingKey,
   networkIdIndexKey,
   networkFeatureIndexKey,
+  networkGeometryKey,
   scenarioInterventionsKey,
   scenarioManifestKey,
   runInputKey,
@@ -179,6 +180,7 @@ const ORPHAN_SWEEPER_KINDS = new Set<S3KeyKind>([
   'networkIdMapping',
   'networkIdIndex',
   'networkFeatureIndex',
+  'networkGeometry',
   'zoneSetGeojson',
   'zoneSetTaz',
   'zoneSetManifest',
@@ -317,6 +319,11 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
     writers: ['network-prep-task'],
   },
 
+  // DC-41 display geometry: presigned to the editor via artifact-access; written by the Fargate job.
+  networkGeometry: {
+    readers: ['artifact-access', 'network-prep-task'],
+    writers: ['network-prep-task'],
+  },
   // Scenario version patch set and manifest: read by version / approval /
   // run-create / run-validator / sumo-task; written by version and approval.
   scenarioInterventions: {
@@ -478,6 +485,7 @@ const KEY_ARBS: Record<S3KeyKind, fc.Arbitrary<string>> = {
   networkIdMapping: networkArgsArb.map(networkIdMappingKey),
   networkIdIndex: networkArgsArb.map(networkIdIndexKey),
   networkFeatureIndex: networkArgsArb.map(networkFeatureIndexKey),
+  networkGeometry: networkArgsArb.map(networkGeometryKey),
   scenarioInterventions: scenarioArgsArb.map(scenarioInterventionsKey),
   scenarioManifest: scenarioArgsArb.map(scenarioManifestKey),
   runInput: fc

@@ -1044,3 +1044,104 @@ from `simtj_contracts` and drop the `_generated` import (planning-agent).
 - **evaluation-agent:** optional; package the fixture like `banned-wording.json` and assert equality
   with `WINNER_WORDING`. **integration-owner:** loads this file in `tests/e2e` wording helpers.
 - No other contracts-owned request (R-CON-*) exists in the integrated-e2e spec.
+### DC-41 — `NetworkGeometry`: the network as SUMO understands it (requirement 28)
+`roads.geojson` is one LineString per edge, clipped at the junction polygon, with no lanes, junction
+shapes or internal lanes (`/tmp/simtj-netdiag/REPORT.md`, 1.2). The 2D editor must show the network as
+SUMO sees it, so a new per-revision artifact `network-geometry.json` carries it. Additive: a new
+contract, a new `S3KeyKind`, a new optional manifest role. No `schemaVersion` moves (the DC-25, DC-33
+precedent: 1.0.0 is unreleased).
+- **Shape.** `schemaVersion`, `networkRevisionId`, `sumoVersion`, `generatedFrom` (`sha256:` of
+  `network.net.xml`), `counts {edges, lanes, connections, junctions}`, `bboxWgs84`, `lanes[]`,
+  `connections[]`, `junctions[]` (fields in `src/network/network-geometry.ts`). WGS84
+  `[longitude, latitude]`, 7 decimals, ids are `SumoIdSchema` (1 to 128 characters). Not carried: SUMO x/y.
+- **Added beyond the request.** `connections[].junctionId` (the via lane id `:<junction>_…` does not
+  reliably encode the junction when SUMO joins junctions into clusters) and `junctions[].position`
+  (always present, see below).
+- **Junction `shape`: `Polygon | null`, plus `position`.** SUMO emits open rings of 2 or more points;
+  the producer closes a ring of at least 3 distinct vertices and writes it. A shape with fewer (no area)
+  is `null`, and the reader draws `position`. A Point fallback inside a union would give readers two
+  shapes to handle for one concept, so the Point is `position`. Measured: 526 junctions, shapes of 2 to
+  30 vertices.
+- **`allow`: a closed enum of 33 canonical SUMO vClasses** (`SUMO_VEHICLE_CLASSES`), not the 8
+  `VEHICLE_CLASSES` of demand (those exclude `pedestrian`, `bus`, `tram`, the `rail*` classes and others a
+  lane really allows). The deprecated aliases (`public_emergency`,
+  `public_authority`, `public_army`, `public_transport`, `transport`, `lightrail`, `cityrail`,
+  `rail_slow`) are not members. **Gotcha for the producer:** sumolib `lane.getPermissions()` returns
+  those aliases (measured: all 917 car lanes list 28 names, 8 of them deprecated). Resolve `allow` from the
+  `allow` / `disallow` lane attributes of the net.xml (netconvert 1.28 writes only canonical names,
+  including `rail_fast`) or filter the aliases out.
+- **`junctions[].type`** is the 12 SUMO node types of a non-internal junction; `internal` (151 in the real
+  net, type `internal`) and `district` are rejected, so internal nodes are not listed. `direction` is
+  `s l r t L R`. `state` is SUMO's `LinkState` (`M m = s w Z - O o G g r u Y y`); the real net uses `M`,
+  `m`, `=`, `O` and `o`.
+- **Connections.** One per turn movement, drawn along the internal lane. `id` is unique; producers use
+  `viaLaneId`. `tlsId` and `tlsLinkIndex` are both set or both `null` (`INVARIANT_VIOLATED` at `tlsId`);
+  `signalized` equals `tlsId !== null` (`INVARIANT_VIOLATED` at `signalized`); ids of lanes,
+  connections and junctions are unique (`DUPLICATE`). Python twin: `refinements.check_network_geometry`.
+- **Not enforced (the FeatureIndex precedent, DC-25):** `laneId === edgeId_index`, `counts` equal to the
+  array lengths, connection `fromLaneId`/`toLaneId`/`junctionId` resolving inside the document, the
+  7-decimal rounding and `MAX_NETWORK_GEOMETRY_BYTES`. Each needs a cross-array check that the
+  one-defect bound-fixture generator cannot grow, or has no JSON Schema form. The producer guarantees
+  them; readers treat the arrays as authoritative and check the byte ceiling before `JSON.parse`.
+- **Bounds, from the measured real dev network** (net-01m7png2vjecj53f7n9jnfjv2m, netconvert 1.28, all
+  edge types, before the planned vclass filter): 1,590 lanes of normal edges, 3,118 connections, 526
+  junctions, 2,014,220 bytes of compact JSON (a prototype with sumolib and pyproj, host: this
+  development machine). Constants: `MAX_NETWORK_GEOMETRY_LANES` 20,000 (12.6x),
+  `MAX_NETWORK_GEOMETRY_CONNECTIONS` 40,000 (12.8x), `MAX_NETWORK_GEOMETRY_JUNCTIONS` 10,000 (19x),
+  `MAX_NETWORK_GEOMETRY_BYTES` 33,554,432 (32 MiB, 16x), `MAX_LANES_PER_EDGE` 32,
+  `MAX_LANE_WIDTH_METERS` 100, `MAX_LANE_LENGTH_METERS` 100,000 (the real net has a 10.85 km edge),
+  `MAX_SUMO_VCLASSES` 33, `MAX_TLS_LINK_INDEX` 1,023. All starting values under A-09 (loosening is MINOR).
+  The 4 km² study-area cap keeps real networks near the measured size, so the document stays **one
+  artifact**; there is no split. If a future cap exceeds 32 MiB, split by chunked artifacts in a MAJOR
+  contract change, not by raising the bound silently. The recorded 2.0 MB is a measurement of this one
+  network, not a guarantee for other areas.
+- **Key and manifest.** `networkGeometry` joins `S3KeyKind` and `KEY_TEMPLATES`
+  (`projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/network-geometry.json`);
+  `networkGeometryKey` / `network_geometry_key`; `parseKey` round-trips. `networkGeometry` joins
+  `NETWORK_ARTIFACT_ROLES` (optional: the manifest does not require any role, so existing manifests stay
+  valid).
+- **Dependents must change.**
+  - **geo-agent** (`packages/geospatial/prep`, `services/api`): write `network-geometry.json` for each
+    new network revision with `networkGeometryKey`, checksum it, and list it in the manifest
+    `artifacts` with role `networkGeometry`. Build it from the net.xml, read with
+    `withInternal=True`: lanes of normal edges, one connection per `<connection>` with its `via` lane
+    shape, non-internal junctions with closed polygons. Project every point with the recorded projection
+    and round to 7 decimals. Resolve `allow` from the attributes (see the gotcha above). Expose it
+    through the network-artifact presign route (`PresignedArtifact.role` is any camelCase name,
+    so `networkGeometry` is already accepted; the route's own role allowlist is geo-agent's) and apply the vclass filter
+    before building so counts match `roads.geojson`.
+  - **infra-agent** (`infrastructure/cdk`): add `networkGeometry` to the artifact role allowlist and to
+    the writer and reader IAM of the prep worker and the presign Lambda. `p12-key-builder-coverage.test.ts`
+    needs the new kind in `OWNERSHIP`, `KEY_ARBS` and the key-kind group tables (the DC-37 pattern;
+    `pnpm --filter infrastructure typecheck` reports TS2741 until then) and `lib/s3-prefixes.ts` the new
+    template.
+  - **map-editor-agent** (`apps/web/src/features/editor`): fetch the artifact, check its size against
+    `MAX_NETWORK_GEOMETRY_BYTES` before parsing, validate with `parseContract('NetworkGeometry', …)`, draw
+    lanes (width, `allow`), junction polygons (or `position` when `shape` is `null`) and connections
+    along `shape`, and mark `tlsId !== null` connections as signal controlled.
+
+### DC-42 — Network quality gates, extract rules and measured quality (settings 1.3.0)
+geo-agent's settings 1.3.0 added quality gates and extract rules, and measures the built network, but
+the strict `ConversionSettings` and `NetworkRevisionManifest` had no field for them. Additive and
+optional, so every existing revision stays valid; no `schemaVersion` moves (the DC-25, DC-41
+precedent: 1.0.0 is unreleased).
+- **`ConversionSettings.qualityGates?`** (all fields optional; absent = that gate is off, matching
+  geo's `None`): `maxVehicleComponents` int 1..`MAX_QUALITY_COMPONENTS` (1,000; geo default 1),
+  `maxDeadEndShare`, `minNameCoverage`, `maxServiceEdgeShare` each in [0, `MAX_EDGE_SHARE`] (geo
+  defaults 0.15, 0.5, 0.1), `maxExtentToBoxDiagonalRatio` in (0, `MAX_QUALITY_RATIO`] (1,000; geo
+  default 3.0, measured 1.06 on the dev network, 7.52 before).
+- **`ConversionSettings.extractRules?`**: `clipWaysToBufferPlusNodes` (boolean, required inside the
+  block), `excludedServiceValues[]` (`service=*` values of `highway=service` ways that are not
+  extracted; geo default `parking_aisle`, `driveway`; up to `MAX_ARTIFACTS`), `roadGapBoundMeters?` in
+  [0, `MAX_ROAD_GAP_METERS`] (1,000; geo default 60, measured max gap 40.25 m; absent = SUMO shape
+  drawn as is).
+- **`NetworkRevisionManifest.quality?`**: `vehicleComponents` int, `deadEndShare`,
+  `serviceEdgeShare` shares in [0, 1], `nameCoverageStudy?` share (absent when no vehicle edge is in
+  the study area, geo's `None`), `nameCoverageAll?` share (geo does not compute it yet, so optional),
+  `extentRatio` in [0, `MAX_QUALITY_RATIO`], `edges` int ≤ `MAX_INDEX_EDGES`, `lengthKm` in
+  [0, `MAX_NETWORK_LENGTH_KM`] (100,000; a 4 km² area is orders of magnitude below). Metrics are the
+  `QualityMetrics` numbers the gates judged, so a reader sees why a revision passed.
+- **Bounds** are starting values under A-09 (loosening is MINOR).
+- **Dependents.** geo-agent writes the blocks from `ConversionSettings` and `QualityMetrics`
+  (`lengthKm` and `nameCoverageAll` need computing; `lengthKm` is required inside `quality`).
+  No other consumer changes.

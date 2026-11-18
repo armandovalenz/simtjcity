@@ -16,6 +16,12 @@ import {
   projectDeletionExpiresAt,
 } from '../project/project-deletion.js';
 import { VEHICLE_CLASSES } from '../demand/vehicle-class.js';
+import {
+  CONNECTION_DIRECTIONS,
+  CONNECTION_STATES,
+  NETWORK_JUNCTION_TYPES,
+  SUMO_VEHICLE_CLASSES,
+} from '../network/network-geometry.js';
 import { CURRENT_SCHEMA_VERSION } from '../primitives/schema-version.js';
 import { ERROR_CODES, ERROR_CODE_TABLE } from '../errors/codes.js';
 import { DATA_LABELS, SYNTHETIC_DEMAND, SYNTHETIC_DEMAND_LIMITATION } from '../constants/labels.js';
@@ -331,7 +337,7 @@ const extractDateArbitrary: fc.Arbitrary<string> = fc
   )
   .map(([y, m, d]) => `${String(y)}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
 
-/** The eight network artifact roles, in design order (RF-28). */
+/** The nine network artifact roles, in design order (RF-28). */
 const NETWORK_ARTIFACT_ROLE_VALUES = [
   'boundary',
   'sourceOsm',
@@ -341,8 +347,36 @@ const NETWORK_ARTIFACT_ROLE_VALUES = [
   'idMapping',
   'networkIdIndex',
   'featureIndex',
+  'networkGeometry',
 ] as const;
 
+/** An optional `quality` block of a `NetworkRevisionManifest` (DC-42); `undefined` when absent. */
+const shareArbitrary = fc.double({ min: 0, max: 1, noNaN: true });
+const networkQualityArbitrary = fc.option(
+  fc.record(
+    {
+      vehicleComponents: fc.integer({ min: 0, max: 1_000 }),
+      deadEndShare: shareArbitrary,
+      nameCoverageAll: shareArbitrary,
+      nameCoverageStudy: shareArbitrary,
+      serviceEdgeShare: shareArbitrary,
+      extentRatio: fc.double({ min: 0, max: 1_000, noNaN: true }),
+      edges: fc.integer({ min: 0, max: 50_000 }),
+      lengthKm: fc.double({ min: 0, max: 100_000, noNaN: true }),
+    },
+    {
+      requiredKeys: [
+        'vehicleComponents',
+        'deadEndShare',
+        'serviceEdgeShare',
+        'extentRatio',
+        'edges',
+        'lengthKm',
+      ],
+    },
+  ),
+  { nil: undefined },
+);
 /**
  * `NetworkRevisionManifest` documents (9.3) obeying RF-28: the artifacts carry
  * distinct roles and distinct S3 keys, so `s3Key` uniqueness holds. The corpus
@@ -367,6 +401,7 @@ export const networkRevisionManifestArbitrary = fc
       createdAt: utcTimestampArbitrary,
     }),
     serviceRegionBboxArbitrary,
+    networkQualityArbitrary,
     // A unique, non-empty subset of the eight roles, in design order.
     fc
       .subarray([...NETWORK_ARTIFACT_ROLE_VALUES], { minLength: 1, maxLength: MAX_CORPUS_ARRAY })
@@ -379,7 +414,7 @@ export const networkRevisionManifestArbitrary = fc
         })),
       ),
   )
-  .map(([base, bbox, artifacts]) => ({
+  .map(([base, bbox, quality, artifacts]) => ({
     schemaVersion: base.schemaVersion,
     networkRevisionId: base.networkRevisionId,
     projectId: base.projectId,
@@ -403,6 +438,7 @@ export const networkRevisionManifestArbitrary = fc
     idMappingS3Key: `projects/${base.networkRevisionId}/id-mapping.json`,
     idMappingChecksum: base.idMappingChecksum,
     artifacts,
+    ...(quality === undefined ? {} : { quality }),
     createdAt: base.createdAt,
   }));
 
@@ -2306,42 +2342,79 @@ const generatedReasonArbitrary = fc.constantFrom(
 );
 
 /** `ConversionSettings` documents. */
-export const conversionSettingsArbitrary = fc.record({
-  schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.ConversionSettings),
-  settingsVersion: fc.constantFrom('1.0.0', '1.2.3'),
-  projection: fc.constant('+proj=utm +zone=11 +datum=WGS84 +units=m +no_defs'),
-  bufferMeters: fc.integer({ min: 0, max: 1000 }),
-  highwayTypes: fc.array(fc.constantFrom('primary', 'secondary', 'residential'), {
-    maxLength: MAX_CORPUS_ARRAY,
-  }),
-  includeTransit: fc.boolean(),
-  maxUnreachableEdgeShare: fc.double({ min: 0, max: 1, noNaN: true }),
-  vehiclePermittedClass: fc.constant('passenger' as const),
-  netconvertVersion: fc.constantFrom('1.20.0', '1.21.0'),
-  netconvertOptions: fc.array(
-    fc.record({
-      name: fc.constantFrom('--proj', '--junctions.join'),
-      value: fc.constantFrom('true', 'x'),
+export const conversionSettingsArbitrary = fc
+  .tuple(
+    fc.option(
+      fc.record(
+        {
+          maxVehicleComponents: fc.integer({ min: 1, max: 1_000 }),
+          maxDeadEndShare: fc.double({ min: 0, max: 1, noNaN: true }),
+          minNameCoverage: fc.double({ min: 0, max: 1, noNaN: true }),
+          maxServiceEdgeShare: fc.double({ min: 0, max: 1, noNaN: true }),
+          maxExtentToBoxDiagonalRatio: fc.double({ min: 0.001, max: 1_000, noNaN: true }),
+        },
+        { requiredKeys: [] },
+      ),
+      { nil: undefined },
+    ),
+    fc.option(
+      fc.record(
+        {
+          clipWaysToBufferPlusNodes: fc.boolean(),
+          excludedServiceValues: fc.array(fc.constantFrom('parking_aisle', 'driveway'), {
+            maxLength: MAX_CORPUS_ARRAY,
+          }),
+          roadGapBoundMeters: fc.double({ min: 0, max: 1_000, noNaN: true }),
+        },
+        { requiredKeys: ['clipWaysToBufferPlusNodes', 'excludedServiceValues'] },
+      ),
+      { nil: undefined },
+    ),
+    conversionSettingsBaseArbitrary(),
+  )
+  .map(([qualityGates, extractRules, base]) => ({
+    ...base,
+    ...(qualityGates === undefined ? {} : { qualityGates }),
+    ...(extractRules === undefined ? {} : { extractRules }),
+  }));
+function conversionSettingsBaseArbitrary() {
+  return fc.record({
+    schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.ConversionSettings),
+    settingsVersion: fc.constantFrom('1.0.0', '1.2.3'),
+    projection: fc.constant('+proj=utm +zone=11 +datum=WGS84 +units=m +no_defs'),
+    bufferMeters: fc.integer({ min: 0, max: 1000 }),
+    highwayTypes: fc.array(fc.constantFrom('primary', 'secondary', 'residential'), {
+      maxLength: MAX_CORPUS_ARRAY,
     }),
-    { maxLength: MAX_CORPUS_ARRAY },
-  ),
-  transitRouteTypes: fc.constantFrom([] as 'bus'[], ['bus'] as 'bus'[]),
-  defaultHeadwayMinutes: fc.integer({ min: 1, max: 120 }),
-  transitRouteHeadwaySources: fc.array(
-    fc.record({
-      routeId: fc.nat(999_999).map((n) => `osm-route-${String(n)}`),
-      source: fc.constantFrom('OSM_INTERVAL' as const, 'DEFAULT' as const),
-    }),
-    { maxLength: MAX_CORPUS_ARRAY },
-  ),
-  excludedTransitRoutes: fc.array(
-    fc.record({
-      osmRelationId: osmIdArbitrary,
-      reason: fc.constantFrom('TOO_FEW_MAPPED_STOPS' as const, 'TOO_MANY_MAPPED_STOPS' as const),
-    }),
-    { maxLength: MAX_CORPUS_ARRAY },
-  ),
-});
+    includeTransit: fc.boolean(),
+    maxUnreachableEdgeShare: fc.double({ min: 0, max: 1, noNaN: true }),
+    vehiclePermittedClass: fc.constant('passenger' as const),
+    netconvertVersion: fc.constantFrom('1.20.0', '1.21.0'),
+    netconvertOptions: fc.array(
+      fc.record({
+        name: fc.constantFrom('--proj', '--junctions.join'),
+        value: fc.constantFrom('true', 'x'),
+      }),
+      { maxLength: MAX_CORPUS_ARRAY },
+    ),
+    transitRouteTypes: fc.constantFrom([] as 'bus'[], ['bus'] as 'bus'[]),
+    defaultHeadwayMinutes: fc.integer({ min: 1, max: 120 }),
+    transitRouteHeadwaySources: fc.array(
+      fc.record({
+        routeId: fc.nat(999_999).map((n) => `osm-route-${String(n)}`),
+        source: fc.constantFrom('OSM_INTERVAL' as const, 'DEFAULT' as const),
+      }),
+      { maxLength: MAX_CORPUS_ARRAY },
+    ),
+    excludedTransitRoutes: fc.array(
+      fc.record({
+        osmRelationId: osmIdArbitrary,
+        reason: fc.constantFrom('TOO_FEW_MAPPED_STOPS' as const, 'TOO_MANY_MAPPED_STOPS' as const),
+      }),
+      { maxLength: MAX_CORPUS_ARRAY },
+    ),
+  });
+}
 
 /** `IdMapping` documents; INHERITED entries list at least one OSM id. */
 export const idMappingArbitrary = fc.record({
@@ -2434,6 +2507,84 @@ export const featureIndexArbitrary = fc.record({
   ),
 });
 
+/** A LineString of 2 to MAX_CORPUS_ARRAY positions. */
+const lineStringArbitrary = fc.record({
+  type: fc.constant('LineString' as const),
+  coordinates: fc.array(indexPositionArbitrary, { minLength: 2, maxLength: MAX_CORPUS_ARRAY }),
+});
+/** A closed single-ring Polygon of at least 4 positions. */
+const closedPolygonArbitrary = fc
+  .array(indexPositionArbitrary, { minLength: 3, maxLength: MAX_CORPUS_ARRAY })
+  .map((ring) => ({
+    type: 'Polygon' as const,
+    coordinates: [[...ring, ring[0] as [number, number]]],
+  }));
+/** `tlsLinkIndex` and `tlsId`, both null or both set (the connection coupling rule). */
+const tlsLinkArbitrary = fc.oneof(
+  fc.constant({ tlsLinkIndex: null, tlsId: null }),
+  fc.record({ tlsLinkIndex: fc.integer({ min: 0, max: 1_023 }), tlsId: sumoIdArbitrary }),
+);
+/**
+ * `NetworkGeometry` documents: unique lane, connection and junction ids, connections with both or
+ * neither of `tlsLinkIndex` and `tlsId`, `signalized` equal to `tlsId !== null`. `counts`, lane ids
+ * and references are not contract rules, so they are free here.
+ */
+// Declared `Arbitrary<unknown>` on purpose: the inferred record type is large, and the contract-keyed
+// maps in the property tests would make ESLint's type-aware pass run out of heap.
+export const networkGeometryArbitrary: fc.Arbitrary<unknown> = fc.record({
+  schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.NetworkGeometry),
+  networkRevisionId: networkRevisionIdArbitrary,
+  sumoVersion: sumoVersionArbitrary,
+  generatedFrom: sha256ChecksumArbitrary,
+  counts: fc.record({
+    edges: fc.integer({ min: 0, max: 1_000 }),
+    lanes: fc.integer({ min: 0, max: 1_000 }),
+    connections: fc.integer({ min: 0, max: 1_000 }),
+    junctions: fc.integer({ min: 0, max: 1_000 }),
+  }),
+  bboxWgs84: fc.constant([-117.0, 32.4, -116.9, 32.5] as [number, number, number, number]),
+  lanes: fc.uniqueArray(
+    fc.record({
+      laneId: sumoIdArbitrary,
+      edgeId: sumoIdArbitrary,
+      index: fc.integer({ min: 0, max: 31 }),
+      shape: lineStringArbitrary,
+      widthMeters: fc.double({ min: 0.1, max: 50, noNaN: true }),
+      speedMps: fc.double({ min: 0.1, max: 60, noNaN: true }),
+      allow: fc.uniqueArray(fc.constantFrom(...SUMO_VEHICLE_CLASSES), { maxLength: 6 }),
+      lengthMeters: fc.double({ min: 0.1, max: 5_000, noNaN: true }),
+    }),
+    { selector: (lane) => lane.laneId, maxLength: MAX_CORPUS_ARRAY },
+  ),
+  connections: fc.uniqueArray(
+    fc
+      .record({
+        id: sumoIdArbitrary,
+        fromLaneId: sumoIdArbitrary,
+        toLaneId: sumoIdArbitrary,
+        viaLaneId: sumoIdArbitrary,
+        junctionId: sumoIdArbitrary,
+        shape: lineStringArbitrary,
+        direction: fc.constantFrom(...CONNECTION_DIRECTIONS),
+        state: fc.constantFrom(...CONNECTION_STATES),
+        tls: tlsLinkArbitrary,
+      })
+      .map(({ tls, ...rest }) => ({ ...rest, ...tls })),
+    { selector: (connection) => connection.id, maxLength: MAX_CORPUS_ARRAY },
+  ),
+  junctions: fc.uniqueArray(
+    fc
+      .record({
+        junctionId: sumoIdArbitrary,
+        type: fc.constantFrom(...NETWORK_JUNCTION_TYPES),
+        position: indexPositionArbitrary,
+        shape: fc.oneof(fc.constant(null), closedPolygonArbitrary),
+        tlsId: fc.oneof(fc.constant(null), sumoIdArbitrary),
+      })
+      .map((junction) => ({ ...junction, signalized: junction.tlsId !== null })),
+    { selector: (junction) => junction.junctionId, maxLength: MAX_CORPUS_ARRAY },
+  ),
+});
 /** `ProjectPage` pages (G-1): 0 to MAX_CORPUS_ARRAY projects and a cursor or `null`. */
 export const projectPageArbitrary = fc.record({
   items: fc.array(projectArbitrary, { maxLength: MAX_CORPUS_ARRAY }),

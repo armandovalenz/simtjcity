@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/lanes/0/shape/coordinates"
+  ],
+  "fieldCodes": {
+    "/lanes/0/shape/coordinates": "TOO_FEW_ITEMS"
+  },
+  "criteria": [
+    "28.2"
+  ],
+  "refinements": []
+}

@@ -119,6 +119,7 @@ import { ZoneSetPointerSchema } from './demand/zone-set-pointer.js';
 import { ConversionSettingsSchema } from './network/conversion-settings.js';
 import { FeatureIndexSchema } from './network/feature-index.js';
 import { IdMappingSchema } from './network/id-mapping.js';
+import { NetworkGeometrySchema } from './network/network-geometry.js';
 import { CURRENT_SCHEMA_VERSION, type SemVer } from './primitives/schema-version.js';
 
 /**
@@ -600,6 +601,12 @@ export const CONTRACTS = Object.freeze({
     schema: DemandRevisionPageSchema,
     kind: 'view',
     currentVersion: null,
+  }),
+  // contracts-network-geometry (DC-41). Appended last so earlier corpora keep their seeds.
+  NetworkGeometry: Object.freeze({
+    schema: NetworkGeometrySchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.NetworkGeometry,
   }),
 } as const satisfies Record<string, ContractEntry>);
 

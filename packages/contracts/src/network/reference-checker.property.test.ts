@@ -177,27 +177,29 @@ interface Case {
  * likewise enforced by building at most one operation per target key.
  */
 const caseArbitrary: fc.Arbitrary<Case> = indexPoolArbitrary.chain((pool) =>
-  fc.record({
-    pool: fc.constant(pool),
-    operations: fc.array(operationArbitrary(pool), { minLength: 0, maxLength: 8 }),
-    // ~20% of cases target a different revision, exercising the mismatch branch.
-    matchRevision: fc.oneof(
-      { weight: 4, arbitrary: fc.constant(true) },
-      { weight: 1, arbitrary: fc.constant(false) },
-    ),
-    otherNetId: netIdArbitrary,
-  }).map(({ operations, matchRevision, otherNetId }) => {
-    // De-duplicate opIds and target keys so the document passes PatchSet's RF-01
-    // and RF-02 refinements; the checker's behaviour does not depend on this,
-    // but it lets the parseContract sanity check pass.
-    const dedupedOps = dedupeOperations(operations);
-    const baseNetworkRevisionId = matchRevision
-      ? pool.networkRevisionId
-      : otherNetId === pool.networkRevisionId
-        ? `${otherNetId}-x`
-        : otherNetId;
-    return { pool, operations: dedupedOps, baseNetworkRevisionId, matchRevision };
-  }),
+  fc
+    .record({
+      pool: fc.constant(pool),
+      operations: fc.array(operationArbitrary(pool), { minLength: 0, maxLength: 8 }),
+      // ~20% of cases target a different revision, exercising the mismatch branch.
+      matchRevision: fc.oneof(
+        { weight: 4, arbitrary: fc.constant(true) },
+        { weight: 1, arbitrary: fc.constant(false) },
+      ),
+      otherNetId: netIdArbitrary,
+    })
+    .map(({ operations, matchRevision, otherNetId }) => {
+      // De-duplicate opIds and target keys so the document passes PatchSet's RF-01
+      // and RF-02 refinements; the checker's behaviour does not depend on this,
+      // but it lets the parseContract sanity check pass.
+      const dedupedOps = dedupeOperations(operations);
+      const baseNetworkRevisionId = matchRevision
+        ? pool.networkRevisionId
+        : otherNetId === pool.networkRevisionId
+          ? `${otherNetId}-x`
+          : otherNetId;
+      return { pool, operations: dedupedOps, baseNetworkRevisionId, matchRevision };
+    }),
 );
 
 /** The Operation_Target_Key, re-derived locally (RF-02 semantics). */

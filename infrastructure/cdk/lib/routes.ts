@@ -206,6 +206,13 @@ export const ROUTES: readonly RouteDefinition[] = [
     source: 'IR-007',
   },
 
+  // `default-demand` — IR-037 (D-15)
+  {
+    methods: ['POST'],
+    path: '/projects/{projectId}/areas/{areaId}/default-demand',
+    component: 'default-demand',
+    source: 'IR-037',
+  },
   // `version` — IR-005
   {
     methods: ['POST', 'GET'],

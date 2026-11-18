@@ -208,6 +208,7 @@ const REQUEST_FUNCTION_IDS = [
   'artifact-access',
   'zone-set',
   'demand-input',
+  'default-demand',
   'approval',
   'allowlist-admin',
   'comparison',
@@ -995,6 +996,7 @@ export class ApiStack extends SimtjStack {
       id === 'artifact-access' ||
       id === 'zone-set' ||
       id === 'demand-input' ||
+      id === 'default-demand' ||
       id === 'approval' ||
       id === 'comparison' ||
       id === 'orphan-sweeper'
@@ -1025,6 +1027,10 @@ export class ApiStack extends SimtjStack {
     if (id === 'area') {
       env['NETWORK_PREP_STATE_MACHINE_ARN'] = props.jobStateMachineArns.networkPrep;
       env['MAX_STUDY_AREA_KM2_PARAM'] = this.limitParameterName('maxStudyAreaKm2');
+    }
+    // `default-demand` (D-15) only starts DemandBuild; it reads no limit.
+    if (id === 'default-demand') {
+      env['DEMAND_BUILD_STATE_MACHINE_ARN'] = props.jobStateMachineArns.demandBuild;
     }
     if (id === 'demand-input') {
       env['DEMAND_BUILD_STATE_MACHINE_ARN'] = props.jobStateMachineArns.demandBuild;

@@ -229,6 +229,7 @@ const API_HANDLERS = [
   'approval',
   'area',
   'artifact-access',
+  'default-demand',
   'demand-input',
   'membership',
   'project-delete-api',

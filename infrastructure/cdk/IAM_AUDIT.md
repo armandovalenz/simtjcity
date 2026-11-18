@@ -98,7 +98,15 @@ The same pipeline gaps (2 and 3) hit every other `services/api` function.
 | orphan-sweeper | Query | projects ProjectItemsIndex `PROJECTITEMS#<id>` | **no** (index ARN absent) | added |
 | orphan-sweeper | BatchGetItem | projects `EVALREQ#<id>` | **no** | added, LeadingKeys `EVALREQ#*` |
 | orphan-sweeper | ListBucket, DeleteObject | prefix `projects/`, network/zone-set/version keys | yes | none |
-| network-prep-failure, demand-build-failure | UpdateItem | `PROJECT#<id>` | yes | none |
+| network-prep-failure | UpdateItem | `PROJECT#<id>` | yes | none |
+| demand-build-failure | UpdateItem | `PROJECT#<id>` (build item, study area `defaultDemand`) | yes | none |
+| demand-build-failure | GetItem | `PROJECT#<id>` (build item, zone set pointer, study area; `failDefaultDemandOfBuild`) | **no** | added, LeadingKeys `PROJECT#*` (IR-037) |
+| default-demand, default-demand-trigger | GetItem, PutItem, UpdateItem | `PROJECT#<id>` (study area, zone set pointer, demand build); no Query, no ConditionCheckItem | **no** (new) | added, LeadingKeys `PROJECT#*` (IR-037) |
+| default-demand | BatchGetItem, GetItem/PutItem/UpdateItem | projects `PROJECT#<id>`, `IDEMP#<sub>` (pipeline access, idempotency gate) | **no** (new) | added (IR-037) |
+| default-demand, default-demand-trigger | GetObject | `…/revisions/<net>/network-id-index.json`, `feature-index.json`; `…/zone-sets/<id>/…` (read-back) | **no** (new) | added (IR-037) |
+| default-demand, default-demand-trigger | PutObject | `…/zone-sets/<id>/…`, `…/demand-builds/<id>/inputs.json` | **no** (new) | added (IR-037) |
+| default-demand, default-demand-trigger | StartExecution | DemandBuild machine only | **no** (new) | added (IR-037) |
+| network-prep-machine | InvokeFunction | `default-demand-trigger` | **no** (new) | added (IR-037) |
 
 ### services/simulation
 

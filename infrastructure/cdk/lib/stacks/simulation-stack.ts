@@ -119,10 +119,19 @@ const PREP_FAILURE_FUNCTION_IDS = [
   'network-prep-failure',
   'demand-build-failure',
 ] as const satisfies readonly ComponentId[];
+/**
+ * The Default_Demand_Trigger (D-15, IR-037): ships from `services/api`, is invoked by the
+ * NetworkPrep machine after the preparation task succeeds, and starts the DemandBuild machine.
+ * It runs a whole default-demand job, so it gets a longer timeout than the 29 s route ceiling.
+ */
+const DEFAULT_DEMAND_TRIGGER_ID = 'default-demand-trigger' as const satisfies ComponentId;
+const DEFAULT_DEMAND_TRIGGER_TIMEOUT_SECONDS = 60;
 
 /** Every lifecycle `ComponentId` this stack builds, keyed by id for 14.2. */
 type SimulationFunctionId =
-  (typeof SIMULATION_FUNCTION_IDS)[number] | (typeof PREP_FAILURE_FUNCTION_IDS)[number];
+  | (typeof SIMULATION_FUNCTION_IDS)[number]
+  | (typeof PREP_FAILURE_FUNCTION_IDS)[number]
+  | typeof DEFAULT_DEMAND_TRIGGER_ID;
 
 /** The three Fargate jobs this stack builds, keyed by job id for 14.2. */
 export interface SimulationJobs {
@@ -326,11 +335,27 @@ export class SimulationStack extends SimtjStack {
       });
     }
 
+    byId[DEFAULT_DEMAND_TRIGGER_ID] = new ComponentFunction(
+      this,
+      functionConstructId(DEFAULT_DEMAND_TRIGGER_ID),
+      {
+        config,
+        arnContext,
+        componentId: DEFAULT_DEMAND_TRIGGER_ID,
+        codeDir: this.serviceDist('api', DEFAULT_DEMAND_TRIGGER_ID),
+        handler: 'index.handler',
+        runtime: 'nodejs24.x',
+        timeoutSeconds: DEFAULT_DEMAND_TRIGGER_TIMEOUT_SECONDS,
+        environment: this.functionEnvironment(DEFAULT_DEMAND_TRIGGER_ID, config, props),
+      },
+    );
     this.functionsById = byId as Record<SimulationFunctionId, ComponentFunction>;
     this.runFunctions = SIMULATION_FUNCTION_IDS.map((id) => this.functionsById[id]);
-    this.functions = [...SIMULATION_FUNCTION_IDS, ...PREP_FAILURE_FUNCTION_IDS].map(
-      (id) => this.functionsById[id],
-    );
+    this.functions = [
+      ...SIMULATION_FUNCTION_IDS,
+      ...PREP_FAILURE_FUNCTION_IDS,
+      DEFAULT_DEMAND_TRIGGER_ID,
+    ].map((id) => this.functionsById[id]);
 
     // 6. State machines -------------------------------------------------------
     //
@@ -380,6 +405,7 @@ export class SimulationStack extends SimtjStack {
         'network-prep-failure',
         config.limits.maxPreparationSeconds,
         networkConfiguration,
+        DEFAULT_DEMAND_TRIGGER_ID,
       ),
       startAt: 'PrepTask',
       // The two job machines: task timeout from the limit, machine timeout + 300.
@@ -639,6 +665,7 @@ export class SimulationStack extends SimtjStack {
     failureFunction: SimulationFunctionId,
     taskTimeoutSeconds: number,
     networkConfiguration: Record<string, unknown>,
+    successTrigger?: SimulationFunctionId,
   ): Record<string, unknown> {
     const fargate = job === 'network-prep' ? this.jobs.networkPrep : this.jobs.demandBuild;
     const taskState = job === 'network-prep' ? 'PrepTask' : 'BuildTask';
@@ -669,9 +696,46 @@ export class SimulationStack extends SimtjStack {
           },
         },
         ResultPath: '$.task',
-        Next: 'Done',
+        Next: successTrigger === undefined ? 'Done' : 'DefaultDemandTrigger',
         Catch: [{ ErrorEquals: ['States.ALL'], ResultPath: '$.error', Next: 'JobFailed' }],
       },
+      ...(successTrigger === undefined
+        ? {}
+        : {
+            // D-15 (30.1, 30.11): after the preparation task ends, start the default demand. It
+            // runs after, and outside, the Network_Preparer's READY write, so any failure here
+            // (including exhausted retries) ends the execution in Succeed and the area stays READY.
+            // The handler never throws; the Retry covers Lambda service errors only.
+            DefaultDemandTrigger: {
+              Type: 'Task',
+              Resource: 'arn:aws:states:::lambda:invoke',
+              Comment: 'simtj:writes=',
+              Parameters: {
+                FunctionName: this.functionsById[successTrigger].fn.functionArn,
+                Payload: {
+                  'projectId.$': '$.projectId',
+                  'jobId.$': '$.jobId',
+                  'correlationId.$': '$.correlationId',
+                },
+              },
+              ResultPath: null,
+              Retry: [
+                {
+                  ErrorEquals: [
+                    'Lambda.ServiceException',
+                    'Lambda.AWSLambdaException',
+                    'Lambda.SdkClientException',
+                    'Lambda.TooManyRequestsException',
+                  ],
+                  IntervalSeconds: 2,
+                  MaxAttempts: 3,
+                  BackoffRate: 2,
+                },
+              ],
+              Catch: [{ ErrorEquals: ['States.ALL'], ResultPath: null, Next: 'Done' }],
+              Next: 'Done',
+            },
+          }),
       Done: { Type: 'Succeed', Comment: 'simtj:writes=' },
       JobFailed: {
         Type: 'Task',
@@ -736,6 +800,19 @@ export class SimulationStack extends SimtjStack {
     };
     if ((PREP_FAILURE_FUNCTION_IDS as readonly string[]).includes(id)) {
       base['PROJECT_ITEMS_INDEX_NAME'] = PROJECT_ITEMS_INDEX_NAME;
+      return base;
+    }
+    if (id === DEFAULT_DEMAND_TRIGGER_ID) {
+      base['PROJECT_ITEMS_INDEX_NAME'] = PROJECT_ITEMS_INDEX_NAME;
+      base['ARTIFACT_BUCKET'] = props.artifactBucket.bucketName;
+      // By name, not by token: the NetworkPrep machine names this function, and a token to
+      // the DemandBuild machine would close a cycle through the shared failure functions.
+      base['DEMAND_BUILD_STATE_MACHINE_ARN'] = Stack.of(this).formatArn({
+        service: 'states',
+        resource: 'stateMachine',
+        resourceName: stateMachineName(config, 'demandBuild'),
+        arnFormat: ArnFormat.COLON_RESOURCE_NAME,
+      });
       return base;
     }
     base['ARTIFACTS_BUCKET'] = props.artifactBucket.bucketName;

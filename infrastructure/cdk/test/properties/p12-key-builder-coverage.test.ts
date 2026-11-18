@@ -296,6 +296,8 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
   networkIdIndex: {
     // Also read by version and approval via `networkRevision/*/network-id-index.json`.
     readers: [
+      'default-demand',
+      'default-demand-trigger',
       'artifact-access',
       'zone-set',
       'run-validator',
@@ -309,6 +311,8 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
   },
   networkFeatureIndex: {
     readers: [
+      'default-demand',
+      'default-demand-trigger',
       'artifact-access',
       'zone-set',
       'run-validator',
@@ -403,22 +407,41 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
   // Demand-build inputs: read and written by the demand pipeline.
   demandBuildInputs: {
     readers: ['demand-build-task'],
-    writers: ['demand-input'],
+    writers: ['default-demand', 'default-demand-trigger', 'demand-input'],
   },
 
   // Zone set artifacts: read by artifact-access / zone-set / demand-build-task;
   // demand-input additionally reads the manifest; written by zone-set.
   zoneSetGeojson: {
-    readers: ['artifact-access', 'zone-set', 'demand-build-task'],
-    writers: ['zone-set'],
+    readers: [
+      'artifact-access',
+      'zone-set',
+      'demand-build-task',
+      'default-demand',
+      'default-demand-trigger',
+    ],
+    writers: ['zone-set', 'default-demand', 'default-demand-trigger'],
   },
   zoneSetTaz: {
-    readers: ['artifact-access', 'zone-set', 'demand-build-task'],
-    writers: ['zone-set'],
+    readers: [
+      'artifact-access',
+      'zone-set',
+      'demand-build-task',
+      'default-demand',
+      'default-demand-trigger',
+    ],
+    writers: ['zone-set', 'default-demand', 'default-demand-trigger'],
   },
   zoneSetManifest: {
-    readers: ['artifact-access', 'zone-set', 'demand-build-task', 'demand-input'],
-    writers: ['zone-set'],
+    readers: [
+      'artifact-access',
+      'zone-set',
+      'demand-build-task',
+      'demand-input',
+      'default-demand',
+      'default-demand-trigger',
+    ],
+    writers: ['zone-set', 'default-demand', 'default-demand-trigger'],
   },
 
   // Comparison result: read by comparison and evaluation-worker; written by

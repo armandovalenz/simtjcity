@@ -22,6 +22,7 @@ import {
   evaluationReportKey,
   networkBoundaryKey,
   networkGeometryKey,
+  networkFeatureIndexKey,
   networkIdIndexKey,
   networkManifestKey,
   networkRoadsKey,
@@ -170,6 +171,20 @@ const idempotency = (t: 'Projects' | 'Simulations' = 'Projects'): Required[] => 
 /** `access/project-access.ts`: one consistent BatchGetItem of PROJECT#<id> items. */
 const projectAccess: Required = ddb('BatchGetItem', 'dynamodb:BatchGetItem', 'Projects', P);
 
+/** The Default_Demand_Service job (`domain/default-demand.ts`), shared by both components. */
+function defaultDemand(): Required[] {
+  return [
+    ddb('GetItem area, zone set pointer', 'dynamodb:GetItem', 'Projects', P),
+    ddb('PutItem zone set pointer, demand build', 'dynamodb:PutItem', 'Projects', P),
+    ddb('UpdateItem area defaultDemand', 'dynamodb:UpdateItem', 'Projects', P),
+    getObject(networkIdIndexKey(net)),
+    getObject(networkFeatureIndexKey(net)),
+    putObject(zoneSetGeojsonKey({ projectId: PRJ, areaId: AREA, zoneSetRevisionId: ZSET })),
+    getObject(zoneSetManifestKey({ projectId: PRJ, areaId: AREA, zoneSetRevisionId: ZSET })),
+    putObject(demandBuildInputsKey({ projectId: PRJ, demandBuildId: DBUILD })),
+    startExecution('demandBuild'),
+  ];
+}
 const REQUIRED: Partial<Record<ComponentId, readonly Required[]>> = {
   // --- services/api --------------------------------------------------------
   project: [
@@ -333,7 +348,12 @@ const REQUIRED: Partial<Record<ComponentId, readonly Required[]>> = {
     ),
   ],
   'network-prep-failure': [ddb('UpdateItem study area', 'dynamodb:UpdateItem', 'Projects', P)],
-  'demand-build-failure': [ddb('UpdateItem demand build', 'dynamodb:UpdateItem', 'Projects', P)],
+  'demand-build-failure': [
+    ddb('GetItem demand build, zone set pointer, area', 'dynamodb:GetItem', 'Projects', P),
+    ddb('UpdateItem demand build, area', 'dynamodb:UpdateItem', 'Projects', P),
+  ],
+  'default-demand': [...defaultDemand(), projectAccess, ...idempotency()],
+  'default-demand-trigger': defaultDemand(),
 
   // --- services/simulation -------------------------------------------------
   'run-create': [
@@ -575,11 +595,13 @@ describe('required IAM actions per function (IAM_AUDIT.md)', () => {
       'artifact-access',
       'zone-set',
       'demand-input',
+      'default-demand',
       'approval',
       'allowlist-admin',
       'orphan-sweeper',
       'network-prep-failure',
       'demand-build-failure',
+      'default-demand-trigger',
       'run-create',
       'run-read',
       'run-cancel',

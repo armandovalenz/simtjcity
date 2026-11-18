@@ -480,6 +480,64 @@ function idempotencyEntry(component: RoleId): PermissionEntry {
   };
 }
 
+/**
+ * The grants shared by the two Default_Demand_Service components (D-15, IR-037):
+ * `default-demand` (the retry route) and `default-demand-trigger` (invoked by the NetworkPrep
+ * machine). Both run `startDefaultDemand` (`domain/default-demand.ts`): GetItem, PutItem and
+ * UpdateItem on `PROJECT#<id>` items only (study area, zone set pointer, demand build); no Query,
+ * no ConditionCheckItem, no index. S3 reads the two network indexes, writes and reads the
+ * zone-set artifacts, and writes the demand-build inputs once (`If-None-Match`).
+ */
+function defaultDemandEntries(component: RoleId): PermissionEntry[] {
+  return [
+    {
+      component,
+      actions: [DDB.get, DDB.put, DDB.update],
+      resources: [table('projects')],
+      conditions: PROJECT_CONDITION,
+      requestingSpec: 'geospatial-persistence',
+      requestId: 'IR-037',
+      reason:
+        'Default demand job: GetItem area and zone set pointer, PutItem zone set pointer and demand build, UpdateItem study area `defaultDemand`.',
+    },
+    {
+      component,
+      actions: [S3A.get],
+      resources: [
+        s3('networkRevision/*/network-id-index.json'),
+        s3('networkRevision/*/feature-index.json'),
+      ],
+      requestingSpec: 'geospatial-persistence',
+      requestId: 'IR-037',
+      reason: 'Read the network id index and feature index to build the default zone set.',
+    },
+    {
+      component,
+      actions: [S3A.put, S3A.get],
+      resources: [s3('zoneSet')],
+      requestingSpec: 'geospatial-persistence',
+      requestId: 'IR-037',
+      reason: 'Write the default zone set; read it back when the conditional write finds the key.',
+    },
+    {
+      component,
+      actions: [S3A.put],
+      resources: [s3('demandBuild/*/inputs.json')],
+      requestingSpec: 'geospatial-persistence',
+      requestId: 'IR-037',
+      reason: 'Write the default demand build inputs (If-None-Match).',
+    },
+    {
+      component,
+      actions: ['states:StartExecution'],
+      resources: [{ kind: 'stateMachine', name: 'demandBuild' }],
+      requestingSpec: 'geospatial-persistence',
+      requestId: 'IR-037',
+      reason: 'Start the DemandBuild workflow.',
+    },
+  ];
+}
+
 // ---------------------------------------------------------------------------
 // The permission table
 // ---------------------------------------------------------------------------
@@ -921,13 +979,22 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     reason: 'Mark the network preparation failed on the Projects_Table.',
   },
   {
+    // IR-037: `failDefaultDemandOfBuild` (domain/default-demand.ts) reads the build item, the zone
+    // set pointer and the study area (GetItem), then moves `defaultDemand` to FAILED (UpdateItem).
+    // Every item is on `PROJECT#<id>`.
     component: 'demand-build-failure',
-    actions: [DDB.update],
+    actions: [DDB.get, DDB.update],
     resources: [table('projects')],
+    conditions: PROJECT_CONDITION,
     requestingSpec: 'synthetic-demand',
-    requestId: 'IR-010',
-    reason: 'Mark the demand build failed on the Projects_Table.',
+    requestId: 'IR-037',
+    reason:
+      'Mark the demand build failed, and its default demand FAILED, on the Projects_Table (GetItem build, zone set pointer and area; UpdateItem build and area).',
   },
+  ...defaultDemandEntries('default-demand'),
+  pipelineAccessEntry('default-demand'),
+  idempotencyEntry('default-demand'),
+  ...defaultDemandEntries('default-demand-trigger'),
 
   // Simulation --------------------------------------------------------------
   {
@@ -1732,6 +1799,14 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     requestingSpec: 'geospatial-persistence',
     requestId: 'IR-009',
     reason: 'Invoke the network-prep failure function.',
+  },
+  {
+    component: 'network-prep-machine',
+    actions: ['lambda:InvokeFunction'],
+    resources: [{ kind: 'function', id: 'default-demand-trigger' }],
+    requestingSpec: 'geospatial-persistence',
+    requestId: 'IR-037',
+    reason: 'Invoke the default demand trigger after the preparation task succeeds (D-15).',
   },
   {
     component: 'demand-build-machine',

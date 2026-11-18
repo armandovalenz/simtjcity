@@ -116,6 +116,8 @@ import {
   idMappingArbitrary,
   featureIndexArbitrary,
   networkGeometryArbitrary,
+  defaultDemandArbitrary,
+  defaultDemandInputsArbitrary,
 } from './testing/arbitraries.js';
 import {
   candidateIdMapArbitrary,
@@ -266,6 +268,9 @@ const CONTRACT_ARBITRARIES = {
   DemandRevisionPage: demandRevisionPageArbitrary,
   // contracts-network-geometry (DC-41), appended last.
   NetworkGeometry: networkGeometryArbitrary,
+  // contracts-default-demand (DC-43), appended last.
+  DefaultDemandInputs: defaultDemandInputsArbitrary,
+  DefaultDemand: defaultDemandArbitrary,
 } as const satisfies Record<ContractName, fc.Arbitrary<unknown>>;
 
 /** Escapes one reference token, matching the adapter: `~`→`~0`, then `/`→`~1`. */

@@ -13,8 +13,9 @@ import { Sha256ChecksumSchema } from '../primitives/checksum.js';
 import { ID_SCHEMAS, UuidSchema } from '../primitives/ids.js';
 import { schemaVersionField } from '../primitives/schema-version.js';
 import { UtcTimestampSchema } from '../primitives/time.js';
+import { originFields, refineOrigin } from './default-demand.js';
 
-export const ZoneSetPointerSchema = z.strictObject({
+const ZoneSetPointerBaseSchema = z.strictObject({
   schemaVersion: schemaVersionField('ZoneSetPointer'),
   projectId: ID_SCHEMAS.prj,
   areaId: ID_SCHEMAS.area,
@@ -26,6 +27,12 @@ export const ZoneSetPointerSchema = z.strictObject({
   status: z.literal('READY'),
   createdBy: UuidSchema,
   createdAt: UtcTimestampSchema,
+  ...originFields,
+});
+
+/** RF-37 (D-15): `origin` absent means `USER`; a `DEFAULT` pointer has the version and the system actor. */
+export const ZoneSetPointerSchema = ZoneSetPointerBaseSchema.superRefine((value, ctx) => {
+  refineOrigin(value, ctx, true);
 });
 
 export type ZoneSetPointer = z.infer<typeof ZoneSetPointerSchema>;

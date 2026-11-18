@@ -159,6 +159,8 @@ import {
   idMappingArbitrary,
   featureIndexArbitrary,
   networkGeometryArbitrary,
+  defaultDemandArbitrary,
+  defaultDemandInputsArbitrary,
 } from '../testing/arbitraries.js';
 import {
   candidateIdMapArbitrary,
@@ -876,6 +878,9 @@ const CORPUS_ARBITRARIES: Readonly<Partial<Record<ContractName, fc.Arbitrary<unk
   DemandRevisionPage: demandRevisionPageArbitrary,
   // contracts-network-geometry (DC-41), appended last.
   NetworkGeometry: networkGeometryArbitrary,
+  // contracts-default-demand (DC-43), appended last.
+  DefaultDemandInputs: defaultDemandInputsArbitrary,
+  DefaultDemand: defaultDemandArbitrary,
 };
 
 /** The registered Contract names that have a corpus arbitrary, in registration order. */

@@ -1214,6 +1214,135 @@ class CreateZoneSetRequest(ContractModel):
     zones: Zones
 
 
+class Failure(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    code: Literal[
+        "VALIDATION_ERROR",
+        "UNSUPPORTED_SCHEMA_VERSION",
+        "PAYLOAD_TOO_LARGE",
+        "UNAUTHENTICATED",
+        "FORBIDDEN",
+        "NOT_FOUND",
+        "VERSION_CONFLICT",
+        "IDEMPOTENCY_CONFLICT",
+        "CONFLICTING_OPERATIONS",
+        "UNKNOWN_REFERENCE",
+        "NETWORK_REVISION_MISMATCH",
+        "PATCH_SET_MISMATCH",
+        "INCOMPARABLE_RUNS",
+        "RATE_LIMITED",
+        "SERVICE_UNAVAILABLE",
+        "INTERNAL_ERROR",
+        "LAST_ADMIN",
+        "USER_NOT_ALLOWLISTED",
+        "OD_UNKNOWN_ZONE",
+        "OD_BUS_NOT_ALLOWED",
+        "OD_SURROUNDING_SELF_PAIR",
+        "ZONE_HAS_NO_SOURCE",
+        "ZONE_HAS_NO_SINK",
+        "TRAFFIC_INPUT_NOT_GATEWAY",
+        "ZONE_SET_NOT_READY",
+        "ZONE_SET_NETWORK_MISMATCH",
+        "ZONE_SET_CHECKSUM_MISMATCH",
+        "NETWORK_NOT_READY",
+        "NETWORK_CHECKSUM_MISMATCH",
+        "NETWORK_PARSE_FAILED",
+        "DEMAND_UNROUTABLE_THRESHOLD",
+        "DEMAND_EMPTY",
+        "DEMAND_TRIP_CAP_EXCEEDED",
+        "DEMAND_BUILD_TIMEOUT",
+        "DEMAND_TOOL_FAILED",
+        "DEMAND_PERSIST_FAILED",
+        "DEFAULT_DEMAND_NO_GATEWAYS",
+        "DEFAULT_ZONE_SET_INVALID",
+        "ROLE_CONFLICT",
+        "EVENT_INVALID",
+        "PUBLISH_FAILED",
+        "EVENT_SEQUENCE_STALE",
+        "TOPIC_ID_INVALID",
+        "PROJECT_HAS_ACTIVE_RUNS",
+        "PROJECT_DELETION_FAILED",
+    ]
+    retryable: bool
+
+
+class DefaultDemand(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    assumptions_version: Annotated[
+        str,
+        Field(
+            alias="assumptionsVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+        ),
+    ]
+    demand_revision_id: Annotated[
+        str | MISSING,
+        Field(alias="demandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    failure: Failure | MISSING = MISSING
+    status: Literal["PENDING", "BUILDING", "READY", "FAILED"]
+    zone_set_revision_id: Annotated[
+        str | MISSING,
+        Field(alias="zoneSetRevisionId", pattern="^zones-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+
+
+class GatewayEdge(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    direction: Literal["IN", "OUT", "BOTH"]
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    zone_id: Annotated[
+        str,
+        Field(alias="zoneId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+
+
+class DefaultDemandInputs(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    assumptions_version: Annotated[
+        str,
+        Field(
+            alias="assumptionsVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+        ),
+    ]
+    gateway_edges: Annotated[list[GatewayEdge], Field(alias="gatewayEdges", max_length=200)]
+    internal_zone_id: Annotated[
+        str,
+        Field(
+            alias="internalZoneId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    zone_set_revision_id: Annotated[
+        str, Field(alias="zoneSetRevisionId", pattern="^zones-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
 class DeltaEntry(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -1264,134 +1393,6 @@ class Details(ContractModel):
     total_trips: Annotated[int | MISSING, Field(alias="totalTrips", ge=0, le=10000000)] = MISSING
 
 
-class Failure(ContractModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    code: Literal[
-        "VALIDATION_ERROR",
-        "UNSUPPORTED_SCHEMA_VERSION",
-        "PAYLOAD_TOO_LARGE",
-        "UNAUTHENTICATED",
-        "FORBIDDEN",
-        "NOT_FOUND",
-        "VERSION_CONFLICT",
-        "IDEMPOTENCY_CONFLICT",
-        "CONFLICTING_OPERATIONS",
-        "UNKNOWN_REFERENCE",
-        "NETWORK_REVISION_MISMATCH",
-        "PATCH_SET_MISMATCH",
-        "INCOMPARABLE_RUNS",
-        "RATE_LIMITED",
-        "SERVICE_UNAVAILABLE",
-        "INTERNAL_ERROR",
-        "LAST_ADMIN",
-        "USER_NOT_ALLOWLISTED",
-        "OD_UNKNOWN_ZONE",
-        "OD_BUS_NOT_ALLOWED",
-        "OD_SURROUNDING_SELF_PAIR",
-        "ZONE_HAS_NO_SOURCE",
-        "ZONE_HAS_NO_SINK",
-        "TRAFFIC_INPUT_NOT_GATEWAY",
-        "ZONE_SET_NOT_READY",
-        "ZONE_SET_NETWORK_MISMATCH",
-        "ZONE_SET_CHECKSUM_MISMATCH",
-        "NETWORK_NOT_READY",
-        "NETWORK_CHECKSUM_MISMATCH",
-        "NETWORK_PARSE_FAILED",
-        "DEMAND_UNROUTABLE_THRESHOLD",
-        "DEMAND_EMPTY",
-        "DEMAND_TRIP_CAP_EXCEEDED",
-        "DEMAND_BUILD_TIMEOUT",
-        "DEMAND_TOOL_FAILED",
-        "DEMAND_PERSIST_FAILED",
-        "ROLE_CONFLICT",
-        "EVENT_INVALID",
-        "PUBLISH_FAILED",
-        "EVENT_SEQUENCE_STALE",
-        "TOPIC_ID_INVALID",
-        "PROJECT_HAS_ACTIVE_RUNS",
-        "PROJECT_DELETION_FAILED",
-    ]
-    details: Details | MISSING = MISSING
-    message: Annotated[str, Field(max_length=500)]
-    retryable: bool
-
-
-class DemandBuild(ContractModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    correlation_id: Annotated[
-        str,
-        Field(
-            alias="correlationId",
-            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-        ),
-    ]
-    created_at: Annotated[
-        str,
-        Field(
-            alias="createdAt",
-            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
-        ),
-    ]
-    created_by: Annotated[
-        str,
-        Field(
-            alias="createdBy",
-            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-        ),
-    ]
-    data_label: Annotated[Literal["SYNTHETIC_DEMAND"], Field(alias="dataLabel")]
-    demand_build_id: Annotated[
-        str, Field(alias="demandBuildId", pattern="^dbuild-[a-z0-9][a-z0-9-]{0,47}$")
-    ]
-    demand_revision_id: Annotated[
-        str | MISSING,
-        Field(alias="demandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$"),
-    ] = MISSING
-    failure: Failure | MISSING = MISSING
-    inputs_s3_key: Annotated[str, Field(alias="inputsS3Key", max_length=1024, min_length=1)]
-    network_revision_id: Annotated[
-        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
-    ]
-    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
-    schema_version: Annotated[
-        str,
-        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
-    ]
-    status: Literal["PENDING", "BUILDING", "READY", "FAILED"]
-    synthetic: Literal[True]
-    zone_set_revision_id: Annotated[
-        str, Field(alias="zoneSetRevisionId", pattern="^zones-[a-z0-9][a-z0-9-]{0,47}$")
-    ]
-
-
-class TimeProfile1(ContractModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    slice_seconds: Annotated[int, Field(alias="sliceSeconds", ge=1, le=86400)]
-    slice_shares: Annotated[
-        list[SliceShare], Field(alias="sliceShares", max_length=96, min_length=1)
-    ]
-    time_window: Annotated[TimeWindow, Field(alias="timeWindow")]
-
-
-class DemandOdInputs(ContractModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    od_matrix: Annotated[list[OdMatrixItem], Field(alias="odMatrix", max_length=12800)]
-    schema_version: Annotated[
-        str,
-        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
-    ]
-    time_profile: Annotated[TimeProfile1, Field(alias="timeProfile")]
-    traffic_inputs: Annotated[list[TrafficInput], Field(alias="trafficInputs", max_length=200)]
-
-
 class Failure1(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -1433,6 +1434,148 @@ class Failure1(ContractModel):
         "DEMAND_BUILD_TIMEOUT",
         "DEMAND_TOOL_FAILED",
         "DEMAND_PERSIST_FAILED",
+        "DEFAULT_DEMAND_NO_GATEWAYS",
+        "DEFAULT_ZONE_SET_INVALID",
+        "ROLE_CONFLICT",
+        "EVENT_INVALID",
+        "PUBLISH_FAILED",
+        "EVENT_SEQUENCE_STALE",
+        "TOPIC_ID_INVALID",
+        "PROJECT_HAS_ACTIVE_RUNS",
+        "PROJECT_DELETION_FAILED",
+    ]
+    details: Details | MISSING = MISSING
+    message: Annotated[str, Field(max_length=500)]
+    retryable: bool
+
+
+class DemandBuild(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    assumptions_version: Annotated[
+        str | MISSING,
+        Field(
+            alias="assumptionsVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+        ),
+    ] = MISSING
+    correlation_id: Annotated[
+        str,
+        Field(
+            alias="correlationId",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    created_at: Annotated[
+        str,
+        Field(
+            alias="createdAt",
+            pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
+        ),
+    ]
+    created_by: Annotated[
+        str,
+        Field(
+            alias="createdBy",
+            pattern="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        ),
+    ]
+    data_label: Annotated[Literal["SYNTHETIC_DEMAND"], Field(alias="dataLabel")]
+    demand_build_id: Annotated[
+        str, Field(alias="demandBuildId", pattern="^dbuild-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    demand_revision_id: Annotated[
+        str | MISSING,
+        Field(alias="demandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    failure: Failure1 | MISSING = MISSING
+    inputs_s3_key: Annotated[str, Field(alias="inputsS3Key", max_length=1024, min_length=1)]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    origin: Literal["DEFAULT", "USER"] | MISSING = MISSING
+    project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    status: Literal["PENDING", "BUILDING", "READY", "FAILED"]
+    synthetic: Literal[True]
+    zone_set_revision_id: Annotated[
+        str, Field(alias="zoneSetRevisionId", pattern="^zones-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+
+
+class TimeProfile1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    slice_seconds: Annotated[int, Field(alias="sliceSeconds", ge=1, le=86400)]
+    slice_shares: Annotated[
+        list[SliceShare], Field(alias="sliceShares", max_length=96, min_length=1)
+    ]
+    time_window: Annotated[TimeWindow, Field(alias="timeWindow")]
+
+
+class DemandOdInputs(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    od_matrix: Annotated[list[OdMatrixItem], Field(alias="odMatrix", max_length=12800)]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    time_profile: Annotated[TimeProfile1, Field(alias="timeProfile")]
+    traffic_inputs: Annotated[list[TrafficInput], Field(alias="trafficInputs", max_length=200)]
+
+
+class Failure2(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    code: Literal[
+        "VALIDATION_ERROR",
+        "UNSUPPORTED_SCHEMA_VERSION",
+        "PAYLOAD_TOO_LARGE",
+        "UNAUTHENTICATED",
+        "FORBIDDEN",
+        "NOT_FOUND",
+        "VERSION_CONFLICT",
+        "IDEMPOTENCY_CONFLICT",
+        "CONFLICTING_OPERATIONS",
+        "UNKNOWN_REFERENCE",
+        "NETWORK_REVISION_MISMATCH",
+        "PATCH_SET_MISMATCH",
+        "INCOMPARABLE_RUNS",
+        "RATE_LIMITED",
+        "SERVICE_UNAVAILABLE",
+        "INTERNAL_ERROR",
+        "LAST_ADMIN",
+        "USER_NOT_ALLOWLISTED",
+        "OD_UNKNOWN_ZONE",
+        "OD_BUS_NOT_ALLOWED",
+        "OD_SURROUNDING_SELF_PAIR",
+        "ZONE_HAS_NO_SOURCE",
+        "ZONE_HAS_NO_SINK",
+        "TRAFFIC_INPUT_NOT_GATEWAY",
+        "ZONE_SET_NOT_READY",
+        "ZONE_SET_NETWORK_MISMATCH",
+        "ZONE_SET_CHECKSUM_MISMATCH",
+        "NETWORK_NOT_READY",
+        "NETWORK_CHECKSUM_MISMATCH",
+        "NETWORK_PARSE_FAILED",
+        "DEMAND_UNROUTABLE_THRESHOLD",
+        "DEMAND_EMPTY",
+        "DEMAND_TRIP_CAP_EXCEEDED",
+        "DEMAND_BUILD_TIMEOUT",
+        "DEMAND_TOOL_FAILED",
+        "DEMAND_PERSIST_FAILED",
+        "DEFAULT_DEMAND_NO_GATEWAYS",
+        "DEFAULT_ZONE_SET_INVALID",
         "ROLE_CONFLICT",
         "EVENT_INVALID",
         "PUBLISH_FAILED",
@@ -1447,6 +1590,15 @@ class DemandPointer(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
+    assumptions_version: Annotated[
+        str | MISSING,
+        Field(
+            alias="assumptionsVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+        ),
+    ] = MISSING
     correlation_id: Annotated[
         str,
         Field(
@@ -1468,7 +1620,7 @@ class DemandPointer(ContractModel):
     demand_revision_id: Annotated[
         str, Field(alias="demandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$")
     ]
-    failure: Failure1 | MISSING = MISSING
+    failure: Failure2 | MISSING = MISSING
     input_fingerprint: Annotated[
         str, Field(alias="inputFingerprint", pattern="^sha256:[0-9a-f]{64}$")
     ]
@@ -1481,6 +1633,7 @@ class DemandPointer(ContractModel):
     network_revision_id: Annotated[
         str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
     ]
+    origin: Literal["DEFAULT", "USER"] | MISSING = MISSING
     project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
     schema_version: Annotated[
         str,
@@ -1497,6 +1650,15 @@ class DemandPointerView(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
+    assumptions_version: Annotated[
+        str | MISSING,
+        Field(
+            alias="assumptionsVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+        ),
+    ] = MISSING
     created_at: Annotated[
         str,
         Field(
@@ -1511,6 +1673,7 @@ class DemandPointerView(ContractModel):
     network_revision_id: Annotated[
         str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
     ]
+    origin: Literal["DEFAULT", "USER"] | MISSING = MISSING
     synthetic: Literal[True]
     zone_set_revision_id: Annotated[
         str, Field(alias="zoneSetRevisionId", pattern="^zones-[a-z0-9][a-z0-9-]{0,47}$")
@@ -1566,6 +1729,59 @@ class Artifact(ContractModel):
     s3_key: Annotated[str, Field(alias="s3Key", max_length=1024, min_length=1)]
 
 
+class GatewayCapacity(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    capacity_vehicles_per_hour: Annotated[
+        int, Field(alias="capacityVehiclesPerHour", ge=0, le=10000)
+    ]
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+
+
+class RatePerLaneVehiclesPerHour(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    other: Annotated[int, Field(ge=0, le=10000)]
+    primary: Annotated[int, Field(ge=0, le=10000)]
+    secondary: Annotated[int, Field(ge=0, le=10000)]
+    tertiary: Annotated[int, Field(ge=0, le=10000)]
+
+
+class VehicleClassSplit(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    passenger: Annotated[float, Field(ge=0.0, le=1.0)]
+    truck: Annotated[float, Field(ge=0.0, le=1.0)]
+
+
+class DefaultProfile(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    budget_scale: Annotated[float, Field(alias="budgetScale", gt=0.0, le=1.0)]
+    excluded_gateway_edges: Annotated[int, Field(alias="excludedGatewayEdges", ge=0, le=200)]
+    gateway_capacities: Annotated[
+        list[GatewayCapacity], Field(alias="gatewayCapacities", max_length=200)
+    ]
+    gateway_edge_cap_vehicles_per_hour: Annotated[
+        int, Field(alias="gatewayEdgeCapVehiclesPerHour", ge=0, le=10000)
+    ]
+    gateway_edge_count: Annotated[int, Field(alias="gatewayEdgeCount", ge=0, le=200)]
+    intrazonal_share: Annotated[float, Field(alias="intrazonalShare", ge=0.0, le=1.0)]
+    rate_per_lane_vehicles_per_hour: Annotated[
+        RatePerLaneVehiclesPerHour, Field(alias="ratePerLaneVehiclesPerHour")
+    ]
+    through_traffic_share: Annotated[float, Field(alias="throughTrafficShare", ge=0.0, le=1.0)]
+    trip_budget: Annotated[int, Field(alias="tripBudget", ge=1, le=10000000)]
+    vehicle_class_split: Annotated[VehicleClassSplit, Field(alias="vehicleClassSplit")]
+
+
 class TimeProfile3(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -1581,6 +1797,7 @@ class Assumptions(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
+    default_profile: Annotated[DefaultProfile | MISSING, Field(alias="defaultProfile")] = MISSING
     method: Literal["ZONES_OD2TRIPS_DUAROUTER"]
     od_totals_by_vehicle_class: Annotated[
         OdTotalsByVehicleClass, Field(alias="odTotalsByVehicleClass")
@@ -1735,6 +1952,15 @@ class DemandRevisionManifest(ContractModel):
     )
     artifacts: Annotated[list[Artifact], Field(max_length=32)]
     assumptions: Assumptions
+    assumptions_version: Annotated[
+        str | MISSING,
+        Field(
+            alias="assumptionsVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+        ),
+    ] = MISSING
     created_at: Annotated[
         str,
         Field(
@@ -1750,6 +1976,7 @@ class DemandRevisionManifest(ContractModel):
     network_revision_id: Annotated[
         str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
     ]
+    origin: Literal["DEFAULT", "USER"] | MISSING = MISSING
     provenance: Provenance
     routability: Routability
     schema_version: Annotated[
@@ -1769,6 +1996,15 @@ class Item2(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
+    assumptions_version: Annotated[
+        str | MISSING,
+        Field(
+            alias="assumptionsVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+        ),
+    ] = MISSING
     created_at: Annotated[
         str,
         Field(
@@ -1783,6 +2019,7 @@ class Item2(ContractModel):
     network_revision_id: Annotated[
         str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
     ]
+    origin: Literal["DEFAULT", "USER"] | MISSING = MISSING
     synthetic: Literal[True]
     zone_set_revision_id: Annotated[
         str, Field(alias="zoneSetRevisionId", pattern="^zones-[a-z0-9][a-z0-9-]{0,47}$")
@@ -1914,6 +2151,8 @@ class FieldError(ContractModel):
         "DEMAND_BUILD_TIMEOUT",
         "DEMAND_TOOL_FAILED",
         "DEMAND_PERSIST_FAILED",
+        "DEFAULT_DEMAND_NO_GATEWAYS",
+        "DEFAULT_ZONE_SET_INVALID",
         "ROLE_CONFLICT",
         "EVENT_INVALID",
         "PUBLISH_FAILED",
@@ -2006,6 +2245,8 @@ class ErrorEnvelope(ContractModel):
         "DEMAND_BUILD_TIMEOUT",
         "DEMAND_TOOL_FAILED",
         "DEMAND_PERSIST_FAILED",
+        "DEFAULT_DEMAND_NO_GATEWAYS",
+        "DEFAULT_ZONE_SET_INVALID",
         "ROLE_CONFLICT",
         "EVENT_INVALID",
         "PUBLISH_FAILED",
@@ -2250,7 +2491,7 @@ class EvaluationRequestAccepted(ContractModel):
 type ComparisonId = Annotated[str, Field(pattern="^cmp-[a-z0-9][a-z0-9-]{0,47}$")]
 
 
-class Failure2(ContractModel):
+class Failure3(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -2291,6 +2532,8 @@ class Failure2(ContractModel):
         "DEMAND_BUILD_TIMEOUT",
         "DEMAND_TOOL_FAILED",
         "DEMAND_PERSIST_FAILED",
+        "DEFAULT_DEMAND_NO_GATEWAYS",
+        "DEFAULT_ZONE_SET_INVALID",
         "ROLE_CONFLICT",
         "EVENT_INVALID",
         "PUBLISH_FAILED",
@@ -2475,7 +2718,7 @@ class EvaluationRequestView(ContractModel):
             pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
         ),
     ]
-    failure: Failure2 | MISSING = MISSING
+    failure: Failure3 | MISSING = MISSING
     finished_at: Annotated[
         str | MISSING,
         Field(
@@ -3628,7 +3871,7 @@ class PlanningRequestAccepted(ContractModel):
     status: Literal["QUEUED", "RUNNING", "SUCCEEDED", "FAILED"]
 
 
-class Failure3(ContractModel):
+class Failure4(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -3669,6 +3912,8 @@ class Failure3(ContractModel):
         "DEMAND_BUILD_TIMEOUT",
         "DEMAND_TOOL_FAILED",
         "DEMAND_PERSIST_FAILED",
+        "DEFAULT_DEMAND_NO_GATEWAYS",
+        "DEFAULT_ZONE_SET_INVALID",
         "ROLE_CONFLICT",
         "EVENT_INVALID",
         "PUBLISH_FAILED",
@@ -3858,7 +4103,7 @@ class PlanningRequestView(ContractModel):
             pattern="^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
         ),
     ]
-    failure: Failure3 | MISSING = MISSING
+    failure: Failure4 | MISSING = MISSING
     finished_at: Annotated[
         str | MISSING,
         Field(
@@ -3934,7 +4179,7 @@ class Project(ContractModel):
     ]
 
 
-class Failure4(ContractModel):
+class Failure5(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -3975,6 +4220,8 @@ class Failure4(ContractModel):
         "DEMAND_BUILD_TIMEOUT",
         "DEMAND_TOOL_FAILED",
         "DEMAND_PERSIST_FAILED",
+        "DEFAULT_DEMAND_NO_GATEWAYS",
+        "DEFAULT_ZONE_SET_INVALID",
         "ROLE_CONFLICT",
         "EVENT_INVALID",
         "PUBLISH_FAILED",
@@ -4004,7 +4251,7 @@ class ProjectDeletionRecord(ContractModel):
         int | MISSING, Field(alias="deletedObjectCount", ge=0, le=9007199254740991)
     ] = MISSING
     expires_at: Annotated[int | MISSING, Field(alias="expiresAt", ge=0, le=253404892799)] = MISSING
-    failure: Failure4 | MISSING = MISSING
+    failure: Failure5 | MISSING = MISSING
     finished_at: Annotated[
         str | MISSING,
         Field(
@@ -4318,7 +4565,7 @@ class ResultManifest(ContractModel):
     vehicle_counts: Annotated[VehicleCounts, Field(alias="vehicleCounts")]
 
 
-class Failure5(ContractModel):
+class Failure6(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4368,6 +4615,8 @@ class Failure5(ContractModel):
         "DEMAND_BUILD_TIMEOUT",
         "DEMAND_TOOL_FAILED",
         "DEMAND_PERSIST_FAILED",
+        "DEFAULT_DEMAND_NO_GATEWAYS",
+        "DEFAULT_ZONE_SET_INVALID",
         "ROLE_CONFLICT",
         "EVENT_INVALID",
         "PUBLISH_FAILED",
@@ -4433,7 +4682,7 @@ class Run(ContractModel):
     execution_arn: Annotated[
         str | MISSING, Field(alias="executionArn", max_length=2048, min_length=1)
     ] = MISSING
-    failure: Failure5 | MISSING = MISSING
+    failure: Failure6 | MISSING = MISSING
     idempotency_key: Annotated[
         str,
         Field(
@@ -4851,7 +5100,7 @@ class Item7(ContractModel):
     execution_arn: Annotated[
         str | MISSING, Field(alias="executionArn", max_length=2048, min_length=1)
     ] = MISSING
-    failure: Failure5 | MISSING = MISSING
+    failure: Failure6 | MISSING = MISSING
     idempotency_key: Annotated[
         str,
         Field(
@@ -5044,7 +5293,7 @@ class Run1(ContractModel):
     execution_arn: Annotated[
         str | MISSING, Field(alias="executionArn", max_length=2048, min_length=1)
     ] = MISSING
-    failure: Failure5 | MISSING = MISSING
+    failure: Failure6 | MISSING = MISSING
     idempotency_key: Annotated[
         str,
         Field(
@@ -5183,6 +5432,8 @@ class RunnerFailureReport(ContractModel):
         "DEMAND_BUILD_TIMEOUT",
         "DEMAND_TOOL_FAILED",
         "DEMAND_PERSIST_FAILED",
+        "DEFAULT_DEMAND_NO_GATEWAYS",
+        "DEFAULT_ZONE_SET_INVALID",
         "ROLE_CONFLICT",
         "EVENT_INVALID",
         "PUBLISH_FAILED",
@@ -5342,6 +5593,85 @@ class Boundary1(ContractModel):
     type: Literal["Polygon"]
 
 
+class Failure9(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    code: Literal[
+        "VALIDATION_ERROR",
+        "UNSUPPORTED_SCHEMA_VERSION",
+        "PAYLOAD_TOO_LARGE",
+        "UNAUTHENTICATED",
+        "FORBIDDEN",
+        "NOT_FOUND",
+        "VERSION_CONFLICT",
+        "IDEMPOTENCY_CONFLICT",
+        "CONFLICTING_OPERATIONS",
+        "UNKNOWN_REFERENCE",
+        "NETWORK_REVISION_MISMATCH",
+        "PATCH_SET_MISMATCH",
+        "INCOMPARABLE_RUNS",
+        "RATE_LIMITED",
+        "SERVICE_UNAVAILABLE",
+        "INTERNAL_ERROR",
+        "LAST_ADMIN",
+        "USER_NOT_ALLOWLISTED",
+        "OD_UNKNOWN_ZONE",
+        "OD_BUS_NOT_ALLOWED",
+        "OD_SURROUNDING_SELF_PAIR",
+        "ZONE_HAS_NO_SOURCE",
+        "ZONE_HAS_NO_SINK",
+        "TRAFFIC_INPUT_NOT_GATEWAY",
+        "ZONE_SET_NOT_READY",
+        "ZONE_SET_NETWORK_MISMATCH",
+        "ZONE_SET_CHECKSUM_MISMATCH",
+        "NETWORK_NOT_READY",
+        "NETWORK_CHECKSUM_MISMATCH",
+        "NETWORK_PARSE_FAILED",
+        "DEMAND_UNROUTABLE_THRESHOLD",
+        "DEMAND_EMPTY",
+        "DEMAND_TRIP_CAP_EXCEEDED",
+        "DEMAND_BUILD_TIMEOUT",
+        "DEMAND_TOOL_FAILED",
+        "DEMAND_PERSIST_FAILED",
+        "DEFAULT_DEMAND_NO_GATEWAYS",
+        "DEFAULT_ZONE_SET_INVALID",
+        "ROLE_CONFLICT",
+        "EVENT_INVALID",
+        "PUBLISH_FAILED",
+        "EVENT_SEQUENCE_STALE",
+        "TOPIC_ID_INVALID",
+        "PROJECT_HAS_ACTIVE_RUNS",
+        "PROJECT_DELETION_FAILED",
+    ]
+    retryable: bool
+
+
+class DefaultDemand1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    assumptions_version: Annotated[
+        str,
+        Field(
+            alias="assumptionsVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+        ),
+    ]
+    demand_revision_id: Annotated[
+        str | MISSING,
+        Field(alias="demandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    failure: Failure9 | MISSING = MISSING
+    status: Literal["PENDING", "BUILDING", "READY", "FAILED"]
+    zone_set_revision_id: Annotated[
+        str | MISSING,
+        Field(alias="zoneSetRevisionId", pattern="^zones-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+
+
 class Reason(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -5351,7 +5681,7 @@ class Reason(ContractModel):
     reason: Annotated[str, Field(max_length=100, min_length=1)]
 
 
-class Failure8(ContractModel):
+class Failure10(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -5367,7 +5697,8 @@ class StudyArea(ContractModel):
     bbox_wgs84: Annotated[tuple[float, float, float, float], Field(alias="bboxWgs84")]
     boundary: Boundary1
     boundary_s3_key: Annotated[str, Field(alias="boundaryS3Key", max_length=1024, min_length=1)]
-    failure: Failure8 | MISSING = MISSING
+    default_demand: Annotated[DefaultDemand1 | MISSING, Field(alias="defaultDemand")] = MISSING
+    failure: Failure10 | MISSING = MISSING
     name: Annotated[str, Field(max_length=120, min_length=1)]
     network_revision_id: Annotated[
         str | MISSING,
@@ -5403,6 +5734,85 @@ class Boundary2(ContractModel):
     type: Literal["Polygon"]
 
 
+class Failure11(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    code: Literal[
+        "VALIDATION_ERROR",
+        "UNSUPPORTED_SCHEMA_VERSION",
+        "PAYLOAD_TOO_LARGE",
+        "UNAUTHENTICATED",
+        "FORBIDDEN",
+        "NOT_FOUND",
+        "VERSION_CONFLICT",
+        "IDEMPOTENCY_CONFLICT",
+        "CONFLICTING_OPERATIONS",
+        "UNKNOWN_REFERENCE",
+        "NETWORK_REVISION_MISMATCH",
+        "PATCH_SET_MISMATCH",
+        "INCOMPARABLE_RUNS",
+        "RATE_LIMITED",
+        "SERVICE_UNAVAILABLE",
+        "INTERNAL_ERROR",
+        "LAST_ADMIN",
+        "USER_NOT_ALLOWLISTED",
+        "OD_UNKNOWN_ZONE",
+        "OD_BUS_NOT_ALLOWED",
+        "OD_SURROUNDING_SELF_PAIR",
+        "ZONE_HAS_NO_SOURCE",
+        "ZONE_HAS_NO_SINK",
+        "TRAFFIC_INPUT_NOT_GATEWAY",
+        "ZONE_SET_NOT_READY",
+        "ZONE_SET_NETWORK_MISMATCH",
+        "ZONE_SET_CHECKSUM_MISMATCH",
+        "NETWORK_NOT_READY",
+        "NETWORK_CHECKSUM_MISMATCH",
+        "NETWORK_PARSE_FAILED",
+        "DEMAND_UNROUTABLE_THRESHOLD",
+        "DEMAND_EMPTY",
+        "DEMAND_TRIP_CAP_EXCEEDED",
+        "DEMAND_BUILD_TIMEOUT",
+        "DEMAND_TOOL_FAILED",
+        "DEMAND_PERSIST_FAILED",
+        "DEFAULT_DEMAND_NO_GATEWAYS",
+        "DEFAULT_ZONE_SET_INVALID",
+        "ROLE_CONFLICT",
+        "EVENT_INVALID",
+        "PUBLISH_FAILED",
+        "EVENT_SEQUENCE_STALE",
+        "TOPIC_ID_INVALID",
+        "PROJECT_HAS_ACTIVE_RUNS",
+        "PROJECT_DELETION_FAILED",
+    ]
+    retryable: bool
+
+
+class DefaultDemand2(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    assumptions_version: Annotated[
+        str,
+        Field(
+            alias="assumptionsVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+        ),
+    ]
+    demand_revision_id: Annotated[
+        str | MISSING,
+        Field(alias="demandRevisionId", pattern="^demand-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+    failure: Failure11 | MISSING = MISSING
+    status: Literal["PENDING", "BUILDING", "READY", "FAILED"]
+    zone_set_revision_id: Annotated[
+        str | MISSING,
+        Field(alias="zoneSetRevisionId", pattern="^zones-[a-z0-9][a-z0-9-]{0,47}$"),
+    ] = MISSING
+
+
 class Reason1(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -5412,7 +5822,7 @@ class Reason1(ContractModel):
     reason: Annotated[str, Field(max_length=100, min_length=1)]
 
 
-class Failure9(ContractModel):
+class Failure12(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -5428,7 +5838,8 @@ class Item9(ContractModel):
     bbox_wgs84: Annotated[tuple[float, float, float, float], Field(alias="bboxWgs84")]
     boundary: Boundary2
     boundary_s3_key: Annotated[str, Field(alias="boundaryS3Key", max_length=1024, min_length=1)]
-    failure: Failure9 | MISSING = MISSING
+    default_demand: Annotated[DefaultDemand2 | MISSING, Field(alias="defaultDemand")] = MISSING
+    failure: Failure12 | MISSING = MISSING
     name: Annotated[str, Field(max_length=120, min_length=1)]
     network_revision_id: Annotated[
         str | MISSING,
@@ -5742,6 +6153,15 @@ class ZoneSetManifest(ContractModel):
     )
     area_id: Annotated[str, Field(alias="areaId", pattern="^area-[a-z0-9][a-z0-9-]{0,47}$")]
     artifacts: Annotated[list[Artifact3], Field(max_length=32)]
+    assumptions_version: Annotated[
+        str | MISSING,
+        Field(
+            alias="assumptionsVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+        ),
+    ] = MISSING
     created_at: Annotated[
         str,
         Field(
@@ -5760,6 +6180,7 @@ class ZoneSetManifest(ContractModel):
     network_revision_id: Annotated[
         str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
     ]
+    origin: Literal["DEFAULT", "USER"] | MISSING = MISSING
     parent_zone_set_revision_id: Annotated[
         ParentZoneSetRevisionId | None, Field(alias="parentZoneSetRevisionId")
     ]
@@ -5778,6 +6199,15 @@ class Item10(ContractModel):
         extra="forbid",
     )
     area_id: Annotated[str, Field(alias="areaId", pattern="^area-[a-z0-9][a-z0-9-]{0,47}$")]
+    assumptions_version: Annotated[
+        str | MISSING,
+        Field(
+            alias="assumptionsVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+        ),
+    ] = MISSING
     created_at: Annotated[
         str,
         Field(
@@ -5799,6 +6229,7 @@ class Item10(ContractModel):
     network_revision_id: Annotated[
         str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
     ]
+    origin: Literal["DEFAULT", "USER"] | MISSING = MISSING
     parent_zone_set_revision_id: Annotated[
         ParentZoneSetRevisionId | None, Field(alias="parentZoneSetRevisionId")
     ]
@@ -5826,6 +6257,15 @@ class ZoneSetPointer(ContractModel):
         extra="forbid",
     )
     area_id: Annotated[str, Field(alias="areaId", pattern="^area-[a-z0-9][a-z0-9-]{0,47}$")]
+    assumptions_version: Annotated[
+        str | MISSING,
+        Field(
+            alias="assumptionsVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+        ),
+    ] = MISSING
     created_at: Annotated[
         str,
         Field(
@@ -5847,6 +6287,7 @@ class ZoneSetPointer(ContractModel):
     network_revision_id: Annotated[
         str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
     ]
+    origin: Literal["DEFAULT", "USER"] | MISSING = MISSING
     parent_zone_set_revision_id: Annotated[
         ParentZoneSetRevisionId | None, Field(alias="parentZoneSetRevisionId")
     ]
@@ -5879,6 +6320,15 @@ class Manifest1(ContractModel):
     )
     area_id: Annotated[str, Field(alias="areaId", pattern="^area-[a-z0-9][a-z0-9-]{0,47}$")]
     artifacts: Annotated[list[Artifact3], Field(max_length=32)]
+    assumptions_version: Annotated[
+        str | MISSING,
+        Field(
+            alias="assumptionsVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+        ),
+    ] = MISSING
     created_at: Annotated[
         str,
         Field(
@@ -5897,6 +6347,7 @@ class Manifest1(ContractModel):
     network_revision_id: Annotated[
         str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
     ]
+    origin: Literal["DEFAULT", "USER"] | MISSING = MISSING
     parent_zone_set_revision_id: Annotated[
         ParentZoneSetRevisionId | None, Field(alias="parentZoneSetRevisionId")
     ]
@@ -5915,6 +6366,15 @@ class Pointer(ContractModel):
         extra="forbid",
     )
     area_id: Annotated[str, Field(alias="areaId", pattern="^area-[a-z0-9][a-z0-9-]{0,47}$")]
+    assumptions_version: Annotated[
+        str | MISSING,
+        Field(
+            alias="assumptionsVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+        ),
+    ] = MISSING
     created_at: Annotated[
         str,
         Field(
@@ -5936,6 +6396,7 @@ class Pointer(ContractModel):
     network_revision_id: Annotated[
         str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
     ]
+    origin: Literal["DEFAULT", "USER"] | MISSING = MISSING
     parent_zone_set_revision_id: Annotated[
         ParentZoneSetRevisionId | None, Field(alias="parentZoneSetRevisionId")
     ]

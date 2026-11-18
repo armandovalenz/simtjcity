@@ -1,0 +1,15 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/createdBy"
+  ],
+  "fieldCodes": {
+    "/createdBy": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "29.2"
+  ],
+  "refinements": [
+    "RF-37"
+  ]
+}

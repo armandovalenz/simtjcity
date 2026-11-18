@@ -465,6 +465,9 @@ const EDITOR_DEMAND_VIEW_DOCUMENT: JsonValue = {
   synthetic: true,
   dataLabel: 'SYNTHETIC_DEMAND',
   createdAt: ADDED_AT,
+  // A DEFAULT view reaches the `assumptionsVersion` bound (D-15, DC-43).
+  origin: 'DEFAULT',
+  assumptionsVersion: 'default-demand-1.0.0',
 };
 /** Distinct `s3Key` per grown manifest artifact, so RF-28 is not a second defect. */
 const editorManifestArrayItem = (
@@ -1054,7 +1057,27 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
               sliceShares: [1],
             },
             sumoVersion: '1.20.0',
+            // D-15, DC-43: a DEFAULT manifest reaches the bounds inside `defaultProfile`.
+            defaultProfile: {
+              ratePerLaneVehiclesPerHour: {
+                primary: 400,
+                secondary: 300,
+                tertiary: 200,
+                other: 100,
+              },
+              gatewayEdgeCapVehiclesPerHour: 1200,
+              vehicleClassSplit: { passenger: 0.92, truck: 0.08 },
+              throughTrafficShare: 0.3,
+              intrazonalShare: 0.15,
+              tripBudget: 5000,
+              gatewayEdgeCount: 1,
+              excludedGatewayEdges: 0,
+              budgetScale: 1,
+              gatewayCapacities: [{ edgeId: 'edge-0', capacityVehiclesPerHour: 400 }],
+            },
           },
+          origin: 'DEFAULT',
+          assumptionsVersion: 'default-demand-1.0.0',
           routability: {
             requestedTrips: 8,
             routedTrips: 8,
@@ -2244,6 +2267,38 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           synthetic: true,
           dataLabel: 'SYNTHETIC_DEMAND',
           createdAt: ADDED_AT,
+          origin: 'DEFAULT',
+          assumptionsVersion: 'default-demand-1.0.0',
+        },
+      },
+    ],
+    // D-15, DC-43. READY carries both revision IDs; a FAILED `failure` has no bound of its own.
+    DefaultDemand: [
+      {
+        document: {
+          status: 'READY',
+          assumptionsVersion: 'default-demand-1.0.0',
+          zoneSetRevisionId: 'zones-001',
+          demandRevisionId: 'demand-001',
+        },
+      },
+    ],
+    // One gateway edge reaches the array and item bounds; grown items get distinct edge IDs (RF-39).
+    DefaultDemandInputs: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          networkRevisionId: 'net-001',
+          zoneSetRevisionId: 'zones-001',
+          assumptionsVersion: 'default-demand-1.0.0',
+          internalZoneId: 'zone-internal',
+          gatewayEdges: [{ edgeId: 'edge-0', zoneId: 'zone-gw-north-1', direction: 'IN' }],
+        },
+        growth: {
+          '/gatewayEdges': {
+            rule: 'distinct-ids',
+            params: { idPointer: '/edgeId', prefix: 'edge-' },
+          },
         },
       },
     ],

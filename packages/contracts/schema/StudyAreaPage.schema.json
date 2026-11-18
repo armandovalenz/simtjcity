@@ -81,6 +81,103 @@
             "type": "string",
             "x-simtj-bound": "MAX_S3_KEY_LENGTH"
           },
+          "defaultDemand": {
+            "additionalProperties": false,
+            "properties": {
+              "assumptionsVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "pattern": "^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+                "type": "string",
+                "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+              },
+              "demandRevisionId": {
+                "pattern": "^demand-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              },
+              "failure": {
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "enum": [
+                      "VALIDATION_ERROR",
+                      "UNSUPPORTED_SCHEMA_VERSION",
+                      "PAYLOAD_TOO_LARGE",
+                      "UNAUTHENTICATED",
+                      "FORBIDDEN",
+                      "NOT_FOUND",
+                      "VERSION_CONFLICT",
+                      "IDEMPOTENCY_CONFLICT",
+                      "CONFLICTING_OPERATIONS",
+                      "UNKNOWN_REFERENCE",
+                      "NETWORK_REVISION_MISMATCH",
+                      "PATCH_SET_MISMATCH",
+                      "INCOMPARABLE_RUNS",
+                      "RATE_LIMITED",
+                      "SERVICE_UNAVAILABLE",
+                      "INTERNAL_ERROR",
+                      "LAST_ADMIN",
+                      "USER_NOT_ALLOWLISTED",
+                      "OD_UNKNOWN_ZONE",
+                      "OD_BUS_NOT_ALLOWED",
+                      "OD_SURROUNDING_SELF_PAIR",
+                      "ZONE_HAS_NO_SOURCE",
+                      "ZONE_HAS_NO_SINK",
+                      "TRAFFIC_INPUT_NOT_GATEWAY",
+                      "ZONE_SET_NOT_READY",
+                      "ZONE_SET_NETWORK_MISMATCH",
+                      "ZONE_SET_CHECKSUM_MISMATCH",
+                      "NETWORK_NOT_READY",
+                      "NETWORK_CHECKSUM_MISMATCH",
+                      "NETWORK_PARSE_FAILED",
+                      "DEMAND_UNROUTABLE_THRESHOLD",
+                      "DEMAND_EMPTY",
+                      "DEMAND_TRIP_CAP_EXCEEDED",
+                      "DEMAND_BUILD_TIMEOUT",
+                      "DEMAND_TOOL_FAILED",
+                      "DEMAND_PERSIST_FAILED",
+                      "DEFAULT_DEMAND_NO_GATEWAYS",
+                      "DEFAULT_ZONE_SET_INVALID",
+                      "ROLE_CONFLICT",
+                      "EVENT_INVALID",
+                      "PUBLISH_FAILED",
+                      "EVENT_SEQUENCE_STALE",
+                      "TOPIC_ID_INVALID",
+                      "PROJECT_HAS_ACTIVE_RUNS",
+                      "PROJECT_DELETION_FAILED"
+                    ],
+                    "type": "string"
+                  },
+                  "retryable": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "code",
+                  "retryable"
+                ],
+                "type": "object"
+              },
+              "status": {
+                "enum": [
+                  "PENDING",
+                  "BUILDING",
+                  "READY",
+                  "FAILED"
+                ],
+                "type": "string"
+              },
+              "zoneSetRevisionId": {
+                "pattern": "^zones-[a-z0-9][a-z0-9-]{0,47}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "assumptionsVersion"
+            ],
+            "type": "object"
+          },
           "failure": {
             "additionalProperties": false,
             "properties": {

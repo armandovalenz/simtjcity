@@ -8,9 +8,9 @@ import {
 } from './codes.js';
 
 describe('ERROR_CODES and ERROR_CODE_TABLE', () => {
-  it('holds 43 unique codes, each with exactly one table row', () => {
-    expect(ERROR_CODES).toHaveLength(43);
-    expect(new Set(ERROR_CODES).size).toBe(43);
+  it('holds 45 unique codes, each with exactly one table row', () => {
+    expect(ERROR_CODES).toHaveLength(45);
+    expect(new Set(ERROR_CODES).size).toBe(45);
     expect(Object.keys(ERROR_CODE_TABLE).sort()).toEqual([...ERROR_CODES].sort());
   });
 
@@ -27,6 +27,8 @@ describe('ERROR_CODES and ERROR_CODE_TABLE', () => {
     expect(ERROR_CODE_TABLE.ZONE_SET_CHECKSUM_MISMATCH).toEqual({ http: 500, retryable: false });
     expect(ERROR_CODE_TABLE.PROJECT_HAS_ACTIVE_RUNS).toEqual({ http: 409, retryable: false });
     expect(ERROR_CODE_TABLE.PROJECT_DELETION_FAILED).toEqual({ http: 503, retryable: true });
+    expect(ERROR_CODE_TABLE.DEFAULT_DEMAND_NO_GATEWAYS).toEqual({ http: 422, retryable: false });
+    expect(ERROR_CODE_TABLE.DEFAULT_ZONE_SET_INVALID).toEqual({ http: 500, retryable: false });
   });
 
   it('marks exactly the 7 retryable rows of the design table', () => {

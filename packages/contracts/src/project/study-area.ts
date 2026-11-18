@@ -21,6 +21,7 @@ import { AxisAlignedBoxSchema, BboxWgs84Schema, type Position } from '../primiti
 import { ID_SCHEMAS, SumoIdSchema } from '../primitives/ids.js';
 import { addRefinementIssue } from '../primitives/refinement.js';
 import { schemaVersionField } from '../primitives/schema-version.js';
+import { DefaultDemandSchema } from '../demand/default-demand.js';
 
 /** Study area status values, in the producer's order (DC-5). READY and FAILED are terminal. */
 export const STUDY_AREA_STATUSES = ['PENDING', 'PREPARING', 'VALIDATING', 'READY', 'FAILED'] as const;
@@ -57,6 +58,12 @@ const StudyAreaBaseSchema = z.strictObject({
   status: StudyAreaStatusSchema,
   /** Present exactly when `status` is FAILED (RF-12). */
   failure: StudyAreaFailureSchema.optional(),
+  /**
+   * The state of the default synthetic demand (D-15, DC-43). Optional: absent for a study area whose
+   * default demand job never started, including every study area that became READY before D-15.
+   * Present only when `status` is READY (RF-12).
+   */
+  defaultDemand: DefaultDemandSchema.optional(),
 });
 
 type StudyAreaValue = z.infer<typeof StudyAreaBaseSchema>;
@@ -161,6 +168,14 @@ export const StudyAreaSchema = StudyAreaBaseSchema.superRefine((value, ctx) => {
       ['failure'],
       { fieldCode: 'INVARIANT_VIOLATED' },
       'A failure is present exactly when the study area is FAILED.',
+    );
+  }
+  if (value.defaultDemand !== undefined && !isReady) {
+    addRefinementIssue(
+      ctx,
+      ['defaultDemand'],
+      { fieldCode: 'INVARIANT_VIOLATED' },
+      'A default demand is present only when the study area is READY.',
     );
   }
 });

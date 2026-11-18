@@ -253,3 +253,24 @@ MINOR or MAJOR change to a published version.
 - Constants `MAX_QUALITY_COMPONENTS`, `MAX_QUALITY_RATIO`, `MAX_ROAD_GAP_METERS`,
   `MAX_NETWORK_LENGTH_KM`. All additions are optional, so every existing revision stays valid; no
   `schemaVersion` moves (DC-25, DC-41 precedent).
+### Default synthetic demand (contracts-default-demand, requirement 29, DC-43)
+- **DefaultDemandInputs** — new document: the inputs object of a default demand build
+  (`networkRevisionId`, `zoneSetRevisionId`, `assumptionsVersion`, `internalZoneId`, and the
+  Gateway_Edge list with `edgeId`, `zoneId`, `direction` `IN`, `OUT` or `BOTH`). It holds no volume.
+  Starts at 1.0.0, no existing `schemaVersion` moves.
+- **ZoneSetManifest, ZoneSetPointer, DemandBuild, DemandPointer, DemandPointerView,
+  DemandRevisionManifest** — optional `origin` (`DEFAULT` or `USER`; absent means `USER`) and optional
+  `assumptionsVersion`, coupled by RF-37. On the three carriers with `createdBy`, a `DEFAULT` document
+  has the system actor (`SYSTEM_ACTOR_ID`, the nil UUID) as `createdBy`; `createdBy` keeps its UUID
+  type. `DemandRevisionManifest.assumptions.defaultProfile` is optional and present exactly when
+  `origin` is `DEFAULT` (RF-38).
+- **StudyArea** — optional `defaultDemand` (the new `DefaultDemand` view: `status` `PENDING`,
+  `BUILDING`, `READY` or `FAILED`, `assumptionsVersion`, `zoneSetRevisionId`, `demandRevisionId`,
+  `failure`), valid only when `status` is `READY`. `DefaultDemand` is also the response of
+  `POST /projects/{projectId}/areas/{areaId}/default-demand`.
+- Error codes `DEFAULT_DEMAND_NO_GATEWAYS` (422) and `DEFAULT_ZONE_SET_INVALID` (500), neither
+  retryable. Constants `DEFAULT_DEMAND_ASSUMPTIONS_VERSION`, `DEFAULT_DEMAND_SEED`, `DEMAND_ORIGINS`,
+  `DEFAULT_DEMAND_STATUSES`, `GATEWAY_DIRECTIONS`, `SYSTEM_ACTOR_ID`, `ASSUMPTIONS_VERSION_PATTERN`; key
+  function `defaultDemandIdempotencyKey` / `default_demand_idempotency_key`.
+  All additions are optional or new, so every existing document stays valid; no `schemaVersion`
+  moves (DC-25, DC-41, DC-42 precedent).

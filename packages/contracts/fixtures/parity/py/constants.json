@@ -27,6 +27,7 @@
     "CandidateIdMap": "1.0.0",
     "ComparisonResult": "1.0.0",
     "ConversionSettings": "1.0.0",
+    "DefaultDemandInputs": "1.0.0",
     "DemandBuild": "1.0.0",
     "DemandOdInputs": "1.0.0",
     "DemandPointer": "1.0.0",
@@ -66,6 +67,7 @@
     "throughputVehicles",
     "meanStopCount"
   ],
+  "DEFAULT_DEMAND_SEED": 42,
   "DEFAULT_RUN_DURATION_SECONDS": 3600,
   "DEFAULT_RUN_SEED": 42,
   "DEFAULT_TRAJECTORY_SAMPLE_SECONDS": 1,
@@ -128,6 +130,8 @@
     "DEMAND_BUILD_TIMEOUT",
     "DEMAND_TOOL_FAILED",
     "DEMAND_PERSIST_FAILED",
+    "DEFAULT_DEMAND_NO_GATEWAYS",
+    "DEFAULT_ZONE_SET_INVALID",
     "ROLE_CONFLICT",
     "EVENT_INVALID",
     "PUBLISH_FAILED",
@@ -139,6 +143,14 @@
   "ERROR_CODE_TABLE": {
     "CONFLICTING_OPERATIONS": {
       "http": 400,
+      "retryable": false
+    },
+    "DEFAULT_DEMAND_NO_GATEWAYS": {
+      "http": 422,
+      "retryable": false
+    },
+    "DEFAULT_ZONE_SET_INVALID": {
+      "http": 500,
       "retryable": false
     },
     "DEMAND_BUILD_TIMEOUT": {
@@ -499,6 +511,8 @@
     "DEMAND_BUILD_TIMEOUT",
     "DEMAND_TOOL_FAILED",
     "DEMAND_PERSIST_FAILED",
+    "DEFAULT_DEMAND_NO_GATEWAYS",
+    "DEFAULT_ZONE_SET_INVALID",
     "ROLE_CONFLICT",
     "EVENT_INVALID",
     "PUBLISH_FAILED",

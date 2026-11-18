@@ -29,7 +29,9 @@ from simtj_contracts._generated.constants import (
     MIN_RUN_DURATION_SECONDS,
     RUN_TRANSITIONS,
     SERVICE_REGION_BBOX_WGS84,
+    SLICE_SHARE_SUM_TOLERANCE,
     SYNTHETIC_DEMAND_LIMITATION,
+    SYSTEM_ACTOR_ID,
 )
 from simtj_contracts.helpers import (
     _epoch_millis_of_valid_timestamp,
@@ -175,6 +177,7 @@ def check_study_area(
     bbox: tuple[float, float, float, float],
     has_network_revision_id: bool,
     has_failure: bool,
+    has_default_demand: bool = False,
 ) -> list[RefinementIssue]:
     """RF-12: the StudyArea geometry and status couplings (2.5, DC-5).
 
@@ -196,7 +199,8 @@ def check_study_area(
       ``OUTSIDE_SERVICE_REGION``);
     - the bounding box equals the boundary extent (``/bboxWgs84``, ``INVARIANT_VIOLATED``);
     - ``networkRevisionId`` is present exactly when ``status`` is ``READY``;
-    - ``failure`` is present exactly when ``status`` is ``FAILED``.
+    - ``failure`` is present exactly when ``status`` is ``FAILED``;
+    - ``defaultDemand`` is present only when ``status`` is ``READY`` (D-15, DC-43).
     """
     issues: list[RefinementIssue] = []
     min_lon, min_lat, max_lon, max_lat = bbox
@@ -230,6 +234,8 @@ def check_study_area(
         issues.append(RefinementIssue(path=("networkRevisionId",), field_code="INVARIANT_VIOLATED"))
     if (status == "FAILED") != has_failure:
         issues.append(RefinementIssue(path=("failure",), field_code="INVARIANT_VIOLATED"))
+    if has_default_demand and status != "READY":
+        issues.append(RefinementIssue(path=("defaultDemand",), field_code="INVARIANT_VIOLATED"))
     return issues
 
 
@@ -1772,4 +1778,135 @@ def check_network_geometry(
                     path=("junctions", index, "signalized"), field_code="INVARIANT_VIOLATED"
                 )
             )
+    return issues
+
+
+def check_origin(
+    origin: str | None,
+    has_assumptions_version: bool,
+    created_by: str | None = None,
+) -> list[RefinementIssue]:
+    """RF-37 for every D-15 carrier (DC-43): the twin of the TS ``refineOrigin``.
+
+    ``origin`` is ``None`` when absent, which means ``USER``. A ``DEFAULT`` carrier has an
+    ``assumptionsVersion`` (``INVARIANT_VIOLATED`` at ``/assumptionsVersion`` when missing) and,
+    when ``created_by`` is given (the carrier has a ``createdBy``), ``SYSTEM_ACTOR_ID`` as
+    ``createdBy`` (``/createdBy`` otherwise). A carrier that is not ``DEFAULT`` has neither:
+    an ``assumptionsVersion`` or the system actor on it is one ``INVARIANT_VIOLATED`` at
+    ``/origin``, the field that has to change.
+    """
+    issues: list[RefinementIssue] = []
+    if origin == "DEFAULT":
+        if not has_assumptions_version:
+            issues.append(
+                RefinementIssue(path=("assumptionsVersion",), field_code="INVARIANT_VIOLATED")
+            )
+        if created_by is not None and created_by != SYSTEM_ACTOR_ID:
+            issues.append(RefinementIssue(path=("createdBy",), field_code="INVARIANT_VIOLATED"))
+    elif has_assumptions_version or (created_by is not None and created_by == SYSTEM_ACTOR_ID):
+        issues.append(RefinementIssue(path=("origin",), field_code="INVARIANT_VIOLATED"))
+    return issues
+
+
+def check_default_profile(
+    passenger_share: float,
+    truck_share: float,
+    used_gateway_edges: int,
+    excluded_gateway_edges: int,
+    gateway_edge_count: int,
+    prefix: IssuePath = (),
+) -> list[RefinementIssue]:
+    """RF-38: the twin of the TS ``DefaultProfileSchema`` ``.superRefine``, in field order.
+
+    The ``passenger`` and ``truck`` shares sum to 1 within ``SLICE_SHARE_SUM_TOLERANCE``
+    (``/vehicleClassSplit``), and ``gatewayCapacities`` length plus ``excludedGatewayEdges``
+    equals ``gatewayEdgeCount`` (``/gatewayEdgeCount``). ``prefix`` is the path of the profile
+    inside the refined model (``("assumptions", "defaultProfile")`` on a manifest).
+    """
+    issues: list[RefinementIssue] = []
+    if abs(passenger_share + truck_share - 1) > SLICE_SHARE_SUM_TOLERANCE:
+        issues.append(
+            RefinementIssue(path=(*prefix, "vehicleClassSplit"), field_code="INVARIANT_VIOLATED")
+        )
+    if used_gateway_edges + excluded_gateway_edges != gateway_edge_count:
+        issues.append(
+            RefinementIssue(path=(*prefix, "gatewayEdgeCount"), field_code="INVARIANT_VIOLATED")
+        )
+    return issues
+
+
+def check_default_demand_manifest_profile(
+    origin: str | None, has_default_profile: bool
+) -> list[RefinementIssue]:
+    """RF-38: ``assumptions.defaultProfile`` is present exactly when ``origin`` is ``DEFAULT``."""
+    if (origin == "DEFAULT") != has_default_profile:
+        return [
+            RefinementIssue(path=("assumptions", "defaultProfile"), field_code="INVARIANT_VIOLATED")
+        ]
+    return []
+
+
+def check_default_demand_inputs(
+    internal_zone_id: str,
+    gateways: Sequence[tuple[str, str]],
+) -> list[RefinementIssue]:
+    """RF-39: the twin of the TS ``DefaultDemandInputsSchema`` ``.superRefine``.
+
+    ``gateways`` is the list of ``(edgeId, zoneId)`` pairs in order. A repeated ``edgeId`` is a
+    ``DUPLICATE`` at ``/gatewayEdges/{k}/edgeId`` of the later one; a gateway whose zone is the
+    internal zone is an ``INVARIANT_VIOLATED`` at ``/gatewayEdges/{k}/zoneId``. Per item, the
+    duplicate check comes first, as in TS.
+    """
+    issues: list[RefinementIssue] = []
+    seen: set[str] = set()
+    for index, (edge_id, zone_id) in enumerate(gateways):
+        if edge_id in seen:
+            issues.append(
+                RefinementIssue(path=("gatewayEdges", index, "edgeId"), field_code="DUPLICATE")
+            )
+        else:
+            seen.add(edge_id)
+        if zone_id == internal_zone_id:
+            issues.append(
+                RefinementIssue(
+                    path=("gatewayEdges", index, "zoneId"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+    return issues
+
+
+def check_default_demand(
+    status: str,
+    has_zone_set_revision_id: bool,
+    has_demand_revision_id: bool,
+    failure_code: str | None,
+    failure_retryable: bool | None,
+    prefix: IssuePath = (),
+) -> list[RefinementIssue]:
+    """RF-40: the twin of the TS ``DefaultDemandSchema`` ``.superRefine``, in field order.
+
+    When ``status`` is ``READY`` both revision IDs are present (``/zoneSetRevisionId`` then
+    ``/demandRevisionId``); ``failure`` is present exactly when ``status`` is ``FAILED``
+    (``/failure``); and ``failure.retryable`` matches the error code table
+    (``/failure/retryable``, RF-15). ``prefix`` is the path of the object inside the refined
+    model (``("defaultDemand",)`` on a study area).
+    """
+    issues: list[RefinementIssue] = []
+    if status == "READY":
+        if not has_zone_set_revision_id:
+            issues.append(
+                RefinementIssue(
+                    path=(*prefix, "zoneSetRevisionId"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+        if not has_demand_revision_id:
+            issues.append(
+                RefinementIssue(path=(*prefix, "demandRevisionId"), field_code="INVARIANT_VIOLATED")
+            )
+    if (status == "FAILED") != (failure_code is not None):
+        issues.append(RefinementIssue(path=(*prefix, "failure"), field_code="INVARIANT_VIOLATED"))
+    if failure_code is not None and failure_retryable is not None:
+        issues.extend(
+            check_retryable(failure_code, failure_retryable, path=(*prefix, "failure", "retryable"))
+        )
     return issues

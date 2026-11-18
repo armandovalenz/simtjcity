@@ -657,6 +657,23 @@ No task starts a watch process or a dev server. Every test command is single-sho
     - `DECISIONS.md` DC-41 (bounds from the measured real network, the unenforced rules, dependents' changes) and the `CHANGELOG.md` entry.
     - _Requirements: 28.8, 28.9_
 
+- [x] 21. Default synthetic demand contracts (Requirement 29, DC-43)
+  - [x] 21.1 Add the constants, error codes and shared pieces
+    - `constants/default-demand.ts` (`DEFAULT_DEMAND_ASSUMPTIONS_VERSION`, `DEFAULT_DEMAND_SEED`, `DEMAND_ORIGINS`, `SYSTEM_ACTOR_ID`, `ASSUMPTIONS_VERSION_PATTERN`), the two error codes with their table rows, and the Python constants.
+    - _Requirements: 29.1, 29.3, 29.7_
+
+  - [x] 21.2 Add `origin`, `assumptionsVersion` and the new Contracts in both languages
+    - `demand/default-demand.ts` holds `refineOrigin` (RF-37), `DefaultProfile` (RF-38), `DefaultDemandInputs` (RF-39), `DefaultDemand` (RF-40) and `defaultDemandIdempotencyKey`; the six carriers of criterion 1 gain the optional fields; `StudyArea.defaultDemand` is optional and only valid on a READY study area. Python twins in `refinements.py` and `models.py`.
+    - _Requirements: 29.1, 29.2, 29.3, 29.4, 29.5, 29.6, 29.8_
+
+  - [x] 21.3 Add fixtures, seeds and parity artifacts
+    - Valid and invalid fixtures per criterion, bound seeds, arbitraries with the `DEFAULT` variant and the regenerated corpora.
+    - _Requirements: 29.9, 29.10_
+
+  - [x] 21.4 Record DC-43 and the changelog entry
+    - `DECISIONS.md` DC-43 (the system actor, optionality, dependents' changes) and the `CHANGELOG.md` entry.
+    - _Requirements: 29.1 to 29.10_
+
 ## Notes
 
 - No task is marked optional. `testing.md` forbids optional property tests, and the unit, size and coverage tests are the acceptance evidence for the non-`FOR ALL` criteria and the `testing.md` "three tests per requirement" rule.
@@ -729,7 +746,10 @@ No task starts a watch process or a dev server. Every test command is single-sho
     { "id": 55, "tasks": ["18.3"] },
     { "id": 56, "tasks": ["20.1"] },
     { "id": 57, "tasks": ["20.2", "20.3"] },
-    { "id": 58, "tasks": ["20.4"] }
+    { "id": 58, "tasks": ["20.4"] },
+    { "id": 59, "tasks": ["21.1"] },
+    { "id": 60, "tasks": ["21.2", "21.3"] },
+    { "id": 61, "tasks": ["21.4"] }
   ]
 }
 ```

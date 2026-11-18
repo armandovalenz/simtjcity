@@ -175,6 +175,8 @@ ERROR_CODES = (
     "DEMAND_BUILD_TIMEOUT",
     "DEMAND_TOOL_FAILED",
     "DEMAND_PERSIST_FAILED",
+    "DEFAULT_DEMAND_NO_GATEWAYS",
+    "DEFAULT_ZONE_SET_INVALID",
     "ROLE_CONFLICT",
     "EVENT_INVALID",
     "PUBLISH_FAILED",
@@ -221,6 +223,8 @@ ERROR_CODE_TABLE = MappingProxyType(
         "DEMAND_BUILD_TIMEOUT": MappingProxyType({"http": 504, "retryable": True}),
         "DEMAND_TOOL_FAILED": MappingProxyType({"http": 500, "retryable": False}),
         "DEMAND_PERSIST_FAILED": MappingProxyType({"http": 503, "retryable": True}),
+        "DEFAULT_DEMAND_NO_GATEWAYS": MappingProxyType({"http": 422, "retryable": False}),
+        "DEFAULT_ZONE_SET_INVALID": MappingProxyType({"http": 500, "retryable": False}),
         "ROLE_CONFLICT": MappingProxyType({"http": 409, "retryable": False}),
         "EVENT_INVALID": MappingProxyType({"http": 400, "retryable": False}),
         "PUBLISH_FAILED": MappingProxyType({"http": 503, "retryable": True}),
@@ -313,6 +317,8 @@ FIELD_ERROR_ENTRY_CODES = (
     "DEMAND_BUILD_TIMEOUT",
     "DEMAND_TOOL_FAILED",
     "DEMAND_PERSIST_FAILED",
+    "DEFAULT_DEMAND_NO_GATEWAYS",
+    "DEFAULT_ZONE_SET_INVALID",
     "ROLE_CONFLICT",
     "EVENT_INVALID",
     "PUBLISH_FAILED",
@@ -781,6 +787,13 @@ DEFAULT_RUN_SEED = 42
 DEFAULT_RUN_DURATION_SECONDS = 3600
 DEFAULT_TRAJECTORY_SAMPLE_SECONDS = 1
 TRANSIT_BUS_LENGTH_METERS = 12
+DEFAULT_DEMAND_ASSUMPTIONS_VERSION = "default-demand-1.0.0"
+DEFAULT_DEMAND_SEED = 42
+ASSUMPTIONS_VERSION_PATTERN = "^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$"
+DEMAND_ORIGINS = ("DEFAULT", "USER")
+SYSTEM_ACTOR_ID = "00000000-0000-0000-0000-000000000000"
+DEFAULT_DEMAND_STATUSES = ("PENDING", "BUILDING", "READY", "FAILED")
+GATEWAY_DIRECTIONS = ("IN", "OUT", "BOTH")
 VEHICLE_CLASSES = (
     "passenger",
     "taxi",
@@ -928,6 +941,7 @@ CURRENT_SCHEMA_VERSION = MappingProxyType(
         "RunnerFailureReport": "1.0.0",
         "EdgeMetrics": "1.0.0",
         "NetworkGeometry": "1.0.0",
+        "DefaultDemandInputs": "1.0.0",
     }
 )
 ID_PATTERNS = MappingProxyType(

@@ -16,7 +16,7 @@ The template segments contain no ``latest``, date or other mutable segment (22.7
 
 import re
 
-from simtj_contracts._generated.constants import ID_PATTERNS
+from simtj_contracts._generated.constants import ASSUMPTIONS_VERSION_PATTERN, ID_PATTERNS
 
 _ID_PATTERNS: dict[str, re.Pattern[str]] = {
     prefix: re.compile(pattern) for prefix, pattern in ID_PATTERNS.items()
@@ -318,3 +318,23 @@ def project_items_partition_value(*, project_id: str) -> str:
     """The Project_Items_Partition_Value ``PROJECTITEMS#<projectId>`` (26.15)."""
     pid = _assert_id("projectId", project_id, "prj")
     return f"{PROJECT_ITEMS_PK_PREFIX}{pid}"
+
+
+_ASSUMPTIONS_VERSION_RE = re.compile(ASSUMPTIONS_VERSION_PATTERN)
+
+
+def default_demand_idempotency_key(*, network_revision_id: str, assumptions_version: str) -> str:
+    """``default-demand:{networkRevisionId}:{assumptionsVersion}`` (D-15, DC-43).
+
+    The idempotency key of a Default_Demand_Job (geospatial-persistence Requirement 30
+    criterion 1). It is an internal deduplication key, not a client ``Idempotency-Key`` header
+    value: it contains ``:`` and ``.``. The twin of TS ``defaultDemandIdempotencyKey``; an
+    argument that fails its pattern raises ``KeyBuilderError`` naming the argument.
+    """
+    net = _assert_id("networkRevisionId", network_revision_id, "net")
+    if (
+        not isinstance(assumptions_version, str)
+        or _ASSUMPTIONS_VERSION_RE.fullmatch(assumptions_version) is None
+    ):
+        raise KeyBuilderError("assumptionsVersion")
+    return f"default-demand:{net}:{assumptions_version}"

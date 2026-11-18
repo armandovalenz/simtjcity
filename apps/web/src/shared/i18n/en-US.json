@@ -112,6 +112,8 @@
     "DEMAND_BUILD_TIMEOUT": "Building the demand took too long. Try again.",
     "DEMAND_TOOL_FAILED": "The demand tool failed. Try again.",
     "DEMAND_PERSIST_FAILED": "The demand could not be saved. Try again.",
+    "DEFAULT_DEMAND_NO_GATEWAYS": "The study area has no road entrances or exits to build default demand from. Choose a different area.",
+    "DEFAULT_ZONE_SET_INVALID": "The default zone set is not valid. Check the zones and try again.",
     "ROLE_CONFLICT": "This email is already on the allowlist.",
     "EVENT_INVALID": "The live update was not valid and was ignored.",
     "PUBLISH_FAILED": "The live update could not be sent. Try again.",

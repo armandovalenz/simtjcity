@@ -41,6 +41,8 @@ class QualityMetrics:
     extent_diagonal_meters: float
     reference_diagonal_meters: float
     extent_ratio: float
+    name_coverage_all: float | None = None  # share over every vehicle-permitted edge
+    length_km: float = 0.0  # total length of the normal edges
 
     def as_log_text(self) -> str:
         """Compact ``key=value`` text of the numbers, for the sanitized log."""
@@ -126,6 +128,8 @@ def compute_metrics(
         extent_diagonal_meters=diagonal,
         reference_diagonal_meters=reference_diagonal_meters,
         extent_ratio=diagonal / reference_diagonal_meters if reference_diagonal_meters > 0 else 0.0,
+        name_coverage_all=(sum(1 for e in vehicle if e.name) / len(vehicle) if vehicle else None),
+        length_km=sum(e.length_meters for e in normal) / 1000.0,
     )
     return metrics, {
         "TOO_MANY_COMPONENTS": outside_largest,
@@ -134,6 +138,24 @@ def compute_metrics(
         "SERVICE_EDGE_SHARE": service,
         "EXTENT_EXCEEDED": extreme,
     }
+
+
+def manifest_quality(metrics: QualityMetrics) -> dict[str, float | int]:
+    """``NetworkRevisionManifest.quality`` (DC-42) from the measured metrics; optional shares are
+    left out when they have no denominator."""
+    quality: dict[str, float | int] = {
+        "vehicleComponents": metrics.vehicle_components,
+        "deadEndShare": metrics.dead_end_share,
+        "serviceEdgeShare": metrics.service_edge_share,
+        "extentRatio": metrics.extent_ratio,
+        "edges": metrics.normal_edges,
+        "lengthKm": round(metrics.length_km, 3),
+    }
+    if metrics.name_coverage_all is not None:
+        quality["nameCoverageAll"] = metrics.name_coverage_all
+    if metrics.name_coverage is not None:
+        quality["nameCoverageStudy"] = metrics.name_coverage
+    return quality
 
 
 def _failure(reason: GateReason, affected: Iterable[str]) -> GateFailure:

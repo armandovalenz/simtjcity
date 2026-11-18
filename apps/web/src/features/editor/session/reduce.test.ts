@@ -609,7 +609,7 @@ describe('Feature: 2d-editor reducer, area mode (Requirement 25.1)', () => {
     ]);
     expect(done.state.load).toEqual({ kind: 'ready' });
     expect(done.state.version).toBeNull();
-    expect(done.state.readOnly).toBe(true);
+    expect(done.state.readOnly).toBe(false);
     expect(
       [...started.effects, ...done.effects].find((e) => e.kind === 'busRunGate'),
     ).toMatchObject({
@@ -617,6 +617,36 @@ describe('Feature: 2d-editor reducer, area mode (Requirement 25.1)', () => {
     });
   });
 
+  it.each([
+    [true, false],
+    [false, true],
+  ])('area mode readOnly follows availability.save=%s -> %s', (save, expected) => {
+    const env = testEnv({ availability: availabilityFor(save) });
+    const areaRoute = parseEditorRoute('areaId=area-test0001');
+    const started = drive(initialEditorState(PROJECT_ID, areaRoute), env, [
+      { type: 'loadRequested', route: areaRoute, projectId: PROJECT_ID },
+    ]);
+    const token = started.state.loadToken;
+    const roads = areaContext().roads;
+    const done = drive(started.state, env, [
+      { type: 'apiResult', tag: 'area', token, result: ok(studyArea()) },
+      { type: 'artifactResult', role: 'roads', token, outcome: { ok: true, value: roads } },
+      {
+        type: 'artifactResult',
+        role: 'networkIdIndex',
+        token,
+        outcome: { ok: true, value: indexOf(roads) },
+      },
+      {
+        type: 'artifactResult',
+        role: 'featureIndex',
+        token,
+        outcome: { ok: true, value: FEATURE_INDEX_STUB },
+      },
+    ]);
+    expect(done.state.readOnly).toBe(expected);
+    expect(done.effects.some((e) => e.kind === 'announce')).toBe(false);
+  });
   it('an area that is not READY stops with its status and no overlay', () => {
     const env = testEnv();
     const areaRoute = parseEditorRoute('areaId=area-test0001');

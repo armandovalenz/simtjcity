@@ -131,6 +131,8 @@ export type ZoneSetManifest = ContractOf<'ZoneSetManifest'>;
 export type DemandPointerView = ContractOf<'DemandPointerView'>;
 export type DemandBuild = ContractOf<'DemandBuild'>;
 export type DemandOdInputs = ContractOf<'DemandOdInputs'>;
+export type DefaultDemand = ContractOf<'DefaultDemand'>;
+export type DemandRevisionManifest = ContractOf<'DemandRevisionManifest'>;
 /** A write that the zone panel, demand panel or a dialog sent (the same shape for each). */
 export type WriteState =
   | { readonly kind: 'idle' }
@@ -230,6 +232,46 @@ export interface StudyAreaSelectorState {
   readonly area: StudyArea | null;
 }
 
+/** What the Default_Demand_Panel read for the READY default demand revision (27.4, 27.5). */
+export type DefaultDemandDetails =
+  | { readonly kind: 'idle' }
+  | {
+      readonly kind: 'loading';
+      readonly demandRevisionId: string;
+      readonly pointer: DemandPointerView | null;
+      readonly manifest: DemandRevisionManifest | null;
+      readonly odInputs: DemandOdInputs | null;
+    }
+  | {
+      readonly kind: 'ready';
+      readonly demandRevisionId: string;
+      readonly pointer: DemandPointerView;
+      readonly manifest: DemandRevisionManifest;
+      readonly odInputs: DemandOdInputs;
+    }
+  /** The revision is not a default one, or its manifest or inputs fail their Contract (27.5). */
+  | { readonly kind: 'invalid' }
+  | { readonly kind: 'failed'; readonly error: ClientError };
+/** Bounded polling while the default demand builds (27.3). */
+export type DefaultDemandPoll =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'polling'; readonly startedAt: number; readonly lastStartedAt: number }
+  /** 10 minutes passed with the status still `PENDING` or `BUILDING`: no further reads. */
+  | { readonly kind: 'exhausted' }
+  | { readonly kind: 'failed'; readonly error: ClientError };
+/** Default synthetic demand of the open study area (Requirement 27). Changes only this slice. */
+export interface DefaultDemandState {
+  /** `StudyArea.defaultDemand` as last read; `null` when absent. */
+  readonly current: DefaultDemand | null;
+  /** The `correlationId` of the read that returned `current`, shown with a `FAILED` status. */
+  readonly correlationId: string;
+  readonly poll: DefaultDemandPoll;
+  readonly details: DefaultDemandDetails;
+  /** The "Retry default demand" request (27.6). */
+  readonly retry: WriteState;
+  /** The loaded version's demand revision has `origin` `DEFAULT` (27.13). */
+  readonly versionDemandIsDefault: boolean;
+}
 export interface CreateScenarioState {
   readonly open: boolean;
   readonly name: string;
@@ -265,6 +307,7 @@ export interface EditorState {
   readonly demand: DemandState;
   readonly studyArea: StudyAreaSelectorState | null;
   readonly createScenario: CreateScenarioState | null;
+  readonly defaultDemand: DefaultDemandState;
   readonly lastRunGate: RunGate | null;
   /** Whether a `beforeunload` listener is registered (11.7, 15.8). */
   readonly beforeUnloadRegistered: boolean;
@@ -313,6 +356,16 @@ export function initialDemand(): DemandState {
   };
 }
 
+export function initialDefaultDemand(): DefaultDemandState {
+  return {
+    current: null,
+    correlationId: '',
+    poll: { kind: 'idle' },
+    details: { kind: 'idle' },
+    retry: { kind: 'idle' },
+    versionDemandIsDefault: false,
+  };
+}
 export function initialCreateScenario(): CreateScenarioState {
   return {
     open: false,
@@ -348,6 +401,7 @@ export function initialEditorState(projectId: string, route: EditorRoute): Edito
     demand: initialDemand(),
     studyArea: null,
     createScenario: null,
+    defaultDemand: initialDefaultDemand(),
     lastRunGate: null,
     beforeUnloadRegistered: false,
     canSave: false,

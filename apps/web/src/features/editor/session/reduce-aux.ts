@@ -7,7 +7,11 @@ import type { CreateScenarioRequest, FieldError } from '@simtj/contracts';
 import { validateStudyAreaBox } from '@simtj/geospatial';
 import { emptyHistory } from '@simtj/scenario-engine';
 import type { ApiResult, ClientError } from '../../../shared';
-import { createControlState, toCreateScenarioRequest } from '../area-mode/create-scenario';
+import {
+  createControlState,
+  preselectDemandRevision,
+  toCreateScenarioRequest,
+} from '../area-mode/create-scenario';
 import {
   initialDemandDraft,
   toCreateDemandBuildRequest,
@@ -52,6 +56,13 @@ import {
 import type { ArtifactOutcome, EditorEvent } from './events';
 import { nextPollDelay } from './poll';
 import type { Reduced, ReducerEnv } from './reduce';
+import {
+  onDefaultDemandPollTick,
+  reduceDefaultDemandApi,
+  reduceDefaultDemandArtifact,
+  reduceDefaultDemandEvent,
+  startDefaultDemand,
+} from './reduce-default-demand';
 
 const same = (state: EditorState): Reduced => ({ state, effects: [] });
 const withZones = (state: EditorState, patch: Partial<ZoneState>): EditorState => ({
@@ -198,8 +209,13 @@ function onDemandPointer(state: EditorState, result: ApiResult<unknown>): Reduce
   if (state.zones.kind !== 'loading') return same(state);
   // A failed read falls back to the newest `READY` pointer (A-15); it is not an error to show.
   const demandZoneSet = result.ok ? (result.data as DemandPointerView).zoneSetRevisionId : null;
+  const isDefault = result.ok && (result.data as DemandPointerView).origin === 'DEFAULT';
+  const next: EditorState = {
+    ...state,
+    defaultDemand: { ...state.defaultDemand, versionDemandIsDefault: isDefault },
+  };
   return decideActive(
-    withZones(state, { demandZoneSet, reads: { ...state.zones.reads, demand: true } }),
+    withZones(next, { demandZoneSet, reads: { ...state.zones.reads, demand: true } }),
   );
 }
 
@@ -385,6 +401,56 @@ function demandLoadFallback(state: EditorState, error: ClientError): Reduced {
   };
 }
 
+/**
+ * "Replace default demand" (27.10): starts the Demand_Draft of the Active_Zone_Set from the traffic
+ * inputs, OD_Cells, Time_Profile and seed of the default demand revision, so the user edits the
+ * default as a starting point. The default revision is never edited (27.11, A-29). When the Active_Zone_Set
+ * is not the zone set the default was built on, the draft starts without cells (`initialDemandDraft`).
+ */
+function reduceReplaceDefault(
+  state: EditorState,
+  event: EditorEvent,
+  env: ReducerEnv,
+): Reduced | null {
+  if (event.type !== 'defaultDemandReplace') return null;
+  const details = state.defaultDemand.details;
+  const zoneSetRevisionId = state.zones.activeId;
+  if (
+    state.mode !== 'area' ||
+    !env.availability['defaultDemand.replace'] ||
+    details.kind !== 'ready' ||
+    zoneSetRevisionId === null ||
+    !demandEditable(state)
+  ) {
+    return same(state);
+  }
+  const draft = initialDemandDraft({
+    zoneSetRevisionId,
+    odInputs: details.odInputs,
+    odInputsZoneSet: details.pointer.zoneSetRevisionId,
+    seed: details.manifest.seed,
+  });
+  return {
+    state: revalidate(
+      withDemand(state, {
+        odInputs: details.odInputs,
+        odInputsZoneSet: details.pointer.zoneSetRevisionId,
+        loadError: null,
+      }),
+      draft,
+    ),
+    effects: [
+      {
+        kind: 'log',
+        entry: {
+          event: 'editor.defaultDemand.replace.started',
+          projectId: state.projectId,
+          demandRevisionId: details.demandRevisionId,
+        },
+      },
+    ],
+  };
+}
 // --- Zone events -------------------------------------------------------------------------------
 
 function zonesEditable(state: EditorState): boolean {
@@ -1396,7 +1462,19 @@ function onCreateRevisions(state: EditorState, result: ApiResult<unknown>): Redu
   const revisions: RevisionList = result.ok
     ? { kind: 'ready', items: (result.data as { items: DemandPointerView[] }).items }
     : { kind: 'failed', error: result.error };
-  return { state: { ...state, createScenario: { ...cs, revisions } }, effects: [] };
+  // 27.8: the default demand revision is selected before the user acts, unless its data is invalid
+  // (27.5). The user can still choose another revision.
+  const selectedId =
+    revisions.kind === 'ready' && state.defaultDemand.details.kind !== 'invalid'
+      ? preselectDemandRevision(revisions.items, state.zones.activeId)
+      : null;
+  return {
+    state: {
+      ...state,
+      createScenario: { ...cs, revisions, selectedId: selectedId ?? cs.selectedId },
+    },
+    effects: [],
+  };
 }
 
 // --- Study area selector -----------------------------------------------------------------------
@@ -1732,6 +1810,8 @@ export function reduceAuxEvent(
   return (
     reduceZoneEvent(state, event, env) ??
     reduceDemandEvent(state, event, env) ??
+    reduceDefaultDemandEvent(state, event, env) ??
+    reduceReplaceDefault(state, event, env) ??
     reduceCreateScenarioEvent(state, event, env) ??
     reduceStudyAreaEvent(state, event, env) ??
     (event.type === 'pollTick' ? onPollTick(state, event.tag, env) : null)
@@ -1740,6 +1820,7 @@ export function reduceAuxEvent(
 
 function onPollTick(state: EditorState, tag: string, env: ReducerEnv): Reduced {
   if (tag === 'studyAreaPoll') return onStudyAreaPollTick(state, env);
+  if (tag === 'defaultDemandPoll') return onDefaultDemandPollTick(state, env);
   if (tag === 'demandBuildPoll') {
     const build = state.demand.build;
     if (build.kind !== 'polling') return same(state);
@@ -1758,6 +1839,8 @@ export function reduceAuxApi(
   result: ApiResult<unknown>,
   env: ReducerEnv,
 ): Reduced | null {
+  const defaultDemand = reduceDefaultDemandApi(state, tag, result, env);
+  if (defaultDemand !== null) return defaultDemand;
   switch (tag) {
     case 'zonePointers':
       return onZonePointers(state, result);
@@ -1799,6 +1882,8 @@ export function reduceAuxArtifact(
   role: string,
   outcome: ArtifactOutcome,
 ): Reduced | null {
+  const defaultDemand = reduceDefaultDemandArtifact(state, role, outcome);
+  if (defaultDemand !== null) return defaultDemand;
   if (role === 'zonesGeojson') return onZonesArtifact(state, outcome);
   if (role === 'odInputs') return onOdInputsArtifact(state, outcome);
   return null;
@@ -1808,8 +1893,11 @@ export function reduceAuxArtifact(
  * What a loaded session starts: the zone reads in both modes and the Area_Mode dialog state. The
  * Network_Overlay does not wait for them, and a failure stays in the zone panel (19.16).
  */
-export function afterLoad(state: EditorState): Reduced {
+export function afterLoad(state: EditorState, env: ReducerEnv): Reduced {
   const base: EditorState =
     state.mode === 'area' ? { ...state, createScenario: initialCreateScenario() } : state;
-  return startZoneReads(base);
+  const zones = startZoneReads(base);
+  // The default demand status and details do not wait for the zone reads (27.2).
+  const defaults = startDefaultDemand(zones.state, env);
+  return { state: defaults.state, effects: [...zones.effects, ...defaults.effects] };
 }

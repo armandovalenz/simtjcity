@@ -2,7 +2,7 @@
 // segments and intersections the user may edit. Arrow keys move, Enter selects and fits the map,
 // Escape (handled at the editor root) clears the selection and returns focus here.
 import { MUTED_TEXT, PANEL_HEADING, PANEL_SECTION } from '../styles';
-import { useId, useMemo, useState, type KeyboardEvent, type ReactElement } from 'react';
+import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { CONTROL_CLASS } from '../../../shared';
 import { useEditorT } from '../i18n/editor-messages';
 import type { NetworkJunction } from '../map/network-geometry';
@@ -39,6 +39,19 @@ export function FeatureList(): ReactElement | null {
           ),
     [area, query, t],
   );
+  const selectedId = state.selection?.id ?? null;
+  const selectedIndex = useMemo(
+    () =>
+      selectedId === null ? -1 : entries.slice(0, MAX_ROWS).findIndex((e) => e.id === selectedId),
+    [entries, selectedId],
+  );
+  // A selection made on the map moves the list to it, without moving focus.
+  useEffect(() => {
+    if (selectedIndex < 0) return;
+    setActive(selectedIndex);
+    const option = document.getElementById(`${FEATURE_LIST_ID}-opt-${String(selectedIndex)}`);
+    if (typeof option?.scrollIntoView === 'function') option.scrollIntoView({ block: 'nearest' });
+  }, [selectedIndex]);
   if (area === null) return null;
   const shown = entries.slice(0, MAX_ROWS);
   const activeIndex = Math.min(active, Math.max(0, shown.length - 1));

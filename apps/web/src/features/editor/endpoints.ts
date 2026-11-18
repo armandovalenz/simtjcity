@@ -117,6 +117,19 @@ export const areasCreate = defineEndpoint<
   success: [201, 202],
 });
 
+/**
+ * Retry of the default synthetic demand (geospatial-persistence Requirement 30 criterion 12). The
+ * request has no body; the response is the `defaultDemand` object (202 for a started job, 200 for
+ * an existing one). Not in the contracts route list yet: the path and response follow that criterion.
+ */
+export const areasDefaultDemand = defineEndpoint<undefined, ContractOf<'DefaultDemand'>>({
+  id: 'areas.defaultDemand',
+  method: 'POST',
+  path: `${AREA}/default-demand`,
+  params: area,
+  response: 'DefaultDemand',
+  success: [202, 200],
+});
 export const networkArtifact = defineEndpoint<undefined, ContractOf<'PresignedArtifact'>>({
   id: 'network.artifact',
   method: 'GET',
@@ -288,7 +301,11 @@ export const demandRevisionsArtifact = defineEndpoint<undefined, ContractOf<'Pre
   id: 'demandRevisions.artifact',
   method: 'GET',
   path: `${PROJECT}/demand-revisions/{demandRevisionId}/artifacts/{role}`,
-  params: { ...project, demandRevisionId: ID_SCHEMAS.demand, role: z.string().regex(/^odInputs$/) },
+  params: {
+    ...project,
+    demandRevisionId: ID_SCHEMAS.demand,
+    role: z.string().regex(/^(odInputs|manifest)$/),
+  },
   response: 'PresignedArtifact',
   success: [200],
   cache: false,
@@ -303,7 +320,12 @@ export const editorEndpoints = {
     demandSwitch: versionsDemandSwitch,
   },
   fixtureBoundary: { get: fixtureBoundaryGet },
-  areas: { get: areasGet, list: areasList, create: areasCreate },
+  areas: {
+    get: areasGet,
+    list: areasList,
+    create: areasCreate,
+    defaultDemand: areasDefaultDemand,
+  },
   network: { artifact: networkArtifact, featureIndex: networkFeatureIndex },
   zoneSets: {
     create: zoneSetsCreate,

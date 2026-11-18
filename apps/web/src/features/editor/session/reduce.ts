@@ -613,7 +613,7 @@ function settle(state: EditorState, progress: LoadProgress, env: ReducerEnv): Re
 function complete(state: EditorState, progress: LoadProgress, env: ReducerEnv): Reduced {
   const done = completeLoad(state, progress, env);
   if (done.state.load.kind !== 'ready') return done;
-  const after = afterLoad(done.state);
+  const after = afterLoad(done.state, env);
   return { state: after.state, effects: [...done.effects, ...after.effects] };
 }
 

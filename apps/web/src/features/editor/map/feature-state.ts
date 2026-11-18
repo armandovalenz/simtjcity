@@ -8,6 +8,7 @@ export interface FeatureFlags {
   readonly id: string;
   readonly selected: boolean;
   readonly issue: boolean;
+  readonly hover?: boolean;
 }
 
 /** Keyed by `${source}|${id}`. */
@@ -16,7 +17,7 @@ export type StateMap = ReadonlyMap<string, FeatureFlags>;
 export interface StateOp {
   readonly source: string;
   readonly id: string;
-  readonly key: 'selected' | 'issue';
+  readonly key: 'selected' | 'issue' | 'hover';
 }
 
 const keyOf = (source: string, id: string): string => `${source}|${id}`;
@@ -37,14 +38,15 @@ export function desiredFeatureState(
   selection: { kind: string; id: string } | null,
   highlight: readonly string[],
   geometry: GeometryIndex | null = null,
+  hoveredId: string | null = null,
 ): StateMap {
   const out = new Map<string, FeatureFlags>();
-  const put = (source: string, id: string, flag: 'selected' | 'issue'): void => {
+  const put = (source: string, id: string, flag: 'selected' | 'issue' | 'hover'): void => {
     const key = keyOf(source, id);
     const current = out.get(key) ?? { source, id, selected: false, issue: false };
     out.set(key, { ...current, [flag]: true });
   };
-  const mark = (id: string, flag: 'selected' | 'issue'): void => {
+  const mark = (id: string, flag: 'selected' | 'issue' | 'hover'): void => {
     const source = sourceOf(ctx, id);
     if (source === null) return;
     put(source, id, flag);
@@ -67,6 +69,7 @@ export function desiredFeatureState(
     if (twin !== null && twin !== undefined) mark(twin, 'selected');
   }
   for (const id of highlight) mark(id, 'issue');
+  if (hoveredId !== null && hoveredId !== selection?.id) mark(hoveredId, 'hover');
   return out;
 }
 
@@ -77,7 +80,7 @@ export function featureStateDiff(
 ): { set: StateOp[]; clear: StateOp[] } {
   const set: StateOp[] = [];
   const clear: StateOp[] = [];
-  const keys: Array<'selected' | 'issue'> = ['selected', 'issue'];
+  const keys: Array<'selected' | 'issue' | 'hover'> = ['selected', 'issue'];
   const all = new Set([...prev.keys(), ...next.keys()]);
   for (const k of all) {
     const before = prev.get(k);

@@ -53,3 +53,32 @@ export function toCreateScenarioRequest(
 ): CreateScenarioRequest {
   return { name: name.trim(), areaId, demandRevisionId };
 }
+/** What `preselectDemandRevision` reads of a listed revision; a full `DemandPointerView` fits. */
+export interface PreselectRevision {
+  readonly demandRevisionId: string;
+  /** Absent means `USER`. */
+  readonly origin?: 'DEFAULT' | 'USER' | undefined;
+  /** The server lists only `READY` revisions; a listed value other than `READY` is never chosen. */
+  readonly status?: string | undefined;
+  readonly zoneSetRevisionId?: string | undefined;
+}
+/**
+ * The demand revision the Create_Scenario_Dialog selects before the user acts (27.8, 27.16): the
+ * listed `READY` revision with `origin` `DEFAULT` built on the Active_Zone_Set, the lowest
+ * `demandRevisionId` when several qualify, and `null` otherwise. Pure.
+ */
+export function preselectDemandRevision(
+  revisions: readonly PreselectRevision[],
+  activeZoneSetRevisionId: string | null,
+): string | null {
+  if (activeZoneSetRevisionId === null) return null;
+  let best: string | null = null;
+  for (const r of revisions) {
+    if (r.origin !== 'DEFAULT') continue;
+    if (r.status !== undefined && r.status !== 'READY') continue;
+    if (r.zoneSetRevisionId !== undefined && r.zoneSetRevisionId !== activeZoneSetRevisionId)
+      continue;
+    if (best === null || r.demandRevisionId < best) best = r.demandRevisionId;
+  }
+  return best;
+}

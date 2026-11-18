@@ -93,7 +93,7 @@ describe('Feature: 2d-editor Area_Mode (Requirement 25)', () => {
     expect(
       banner.compareDocumentPosition(inspector) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Save as new version' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Apply changes' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'AI suggestions' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Change demand revision' })).toBeNull();

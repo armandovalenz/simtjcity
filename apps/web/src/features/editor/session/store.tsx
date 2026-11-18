@@ -216,7 +216,7 @@ export function EditorStoreProvider(props: EditorStoreProviderProps): ReactEleme
       return;
     }
     store.dispatch({ type: 'loadRequested', route, projectId });
-  }, [store, projectId, route.mode, route.scenarioId, route.areaId, route.versionId]);
+  }, [store, projectId, route.mode, route.scenarioId, route.areaId, route.versionId, route.view]);
 
   const first = useRef(true);
   useEffect(() => {

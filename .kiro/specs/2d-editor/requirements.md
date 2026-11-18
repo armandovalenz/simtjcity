@@ -896,3 +896,39 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 - **R-06 OD volumes read as measured counts.** Typed vehicles-per-hour values look like observations. Mitigation: the Synthetic_Demand_Banner on every demand view (Requirement 22 criterion 19) and the "not simulated or observed" legend on the desire lines (Requirement 23 criterion 5).
 - **R-07 Client and server validation drift.** The Box_Validator and the Demand_Draft_Validator mirror server rules and can fall out of step, including floating-point differences at the `maxStudyAreaKm2` cap. Mitigation: the parity tests in Requirement 18 criterion 27 and Requirement 22 criterion 35, and server errors always shown even when the client found no issue.
 - **R-08 Preselection hides a choice.** A preselected default can be accepted without reading the assumptions. Mitigation: the Synthetic_Demand_Banner and the "(synthetic, default)" label sit inside the dialog, and the Default_Demand_Panel is one Tab stop away in Area_Mode.
+
+### Requirement 28: Visual editing shell (REQ-2D-EDITOR-28, P0)
+**User Story:** As a planner, I want a SimCity-like toolbar and visual controls with sensible defaults over the baseline network exactly as converted, so that I can adjust it without typing raw numbers.
+#### Acceptance Criteria
+1. WHILE a network is loaded, THE Editor_Module SHALL render a left Tool_Rail named "Editing tools" (key `editor.shell.rail.label`) with the tools Pointer, Roads, Directions, Signals, Routes, Stops and Layers, each a button with an icon, a visible label, `aria-pressed` and `aria-keyshortcuts` (V, R, D, S, T, P, L).
+2. WHEN a bare shortcut key is pressed outside a text field, THE Editor_Module SHALL select the matching tool, and SHALL ignore the key with Ctrl, Meta or Alt held.
+3. THE Editor_Module SHALL render a top bar before the Tool_Rail with the breadcrumb (study area, then selection), a mode chip "Editing" or "Read only", the scenario name and version, "Draft" with the unsaved state, Undo, Redo and the primary "Apply changes" (key `editor.shell.apply`), which saves a new scenario version as before.
+4. THE Inspector SHALL show the selection under "SUMO baseline" (read only) and then "Modification" with the controls its Control_Permission allows; WHERE lane count or speed limit would be edited, THE Inspector SHALL render them disabled with "Coming soon", because they are not operation types of the MVP.
+5. THE Editor_Module SHALL render a "Results" area that says metrics appear after the simulation runs, and SHALL render no capacity, flow, cost or impact estimate.
+6. PENDING (phase 2): visual segmented, slider and map-click controls, hover and floating label chip, polygon drawing of zones, and numeric fields moved into an "Advanced" disclosure.
+#### Message_Catalog entries
+| Key | en-US | es-MX |
+|---|---|---|
+| `editor.shell.rail.label` | Editing tools | Herramientas de edición |
+| `editor.shell.tool.pointer` | Pointer | Puntero |
+| `editor.shell.tool.roads` | Roads | Vías |
+| `editor.shell.tool.directions` | Directions | Sentidos |
+| `editor.shell.tool.signals` | Signals | Semáforos |
+| `editor.shell.tool.routes` | Routes | Rutas |
+| `editor.shell.tool.stops` | Stops | Paradas |
+| `editor.shell.tool.layers` | Layers | Capas |
+| `editor.shell.tool.shortcut` | Shortcut {key} | Atajo {key} |
+| `editor.shell.mode.edit` | Editing | Edición |
+| `editor.shell.mode.readOnly` | Read only | Solo lectura |
+| `editor.shell.draft` | Draft | Borrador |
+| `editor.shell.draftUnsaved` | Draft: unsaved edits | Borrador: cambios sin guardar |
+| `editor.shell.apply` | Apply changes | Aplicar cambios |
+| `editor.shell.breadcrumb` | Breadcrumb | Ruta de navegación |
+| `editor.shell.baseline.heading` | SUMO baseline | Línea base SUMO |
+| `editor.shell.baseline.readOnly` | Converted network, read only | Red convertida, solo lectura |
+| `editor.shell.modification.heading` | Modification | Modificación |
+| `editor.shell.soon` | Coming soon | Próximamente |
+| `editor.shell.lanesEdit` | Change lane count | Cambiar número de carriles |
+| `editor.shell.speedEdit` | Change speed limit | Cambiar límite de velocidad |
+| `editor.shell.results.heading` | Results | Resultados |
+| `editor.shell.results.empty` | Metrics appear after you run the simulation. Nothing shown here is a forecast. | Las métricas aparecen después de ejecutar la simulación. Nada de lo que se muestra aquí es un pronóstico. |

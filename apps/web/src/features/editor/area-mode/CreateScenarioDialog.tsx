@@ -148,7 +148,9 @@ export function CreateScenarioDialog(props: {
         close();
       }}
     >
-      <h2 id={titleId} className="m-0 mb-3 font-headline text-lg font-semibold">{t('editor.createScenario.open')}</h2>
+      <h2 id={titleId} className="m-0 mb-3 font-headline text-lg font-semibold">
+        {t('editor.createScenario.open')}
+      </h2>
       <SyntheticDemandBanner sticky={false} />
       <div className={`${FIELD_ROW} mt-4`}>
         <label className="text-sm font-medium text-on-surface" htmlFor={nameId}>
@@ -211,7 +213,12 @@ export function CreateScenarioDialog(props: {
                   dispatch({ type: 'createScenarioSelect', demandRevisionId: r.demandRevisionId });
                 }}
               />
-              {t('editor.createScenario.demandOption', { demandRevisionId: r.demandRevisionId })}
+              {t(
+                r.origin === 'DEFAULT'
+                  ? 'editor.createScenario.demandOptionDefault'
+                  : 'editor.createScenario.demandOption',
+                { demandRevisionId: r.demandRevisionId },
+              )}
             </label>
           </div>
         ))}

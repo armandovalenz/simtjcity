@@ -1,9 +1,16 @@
 // Inspector (Requirements 3.6, 8.6, 15.6, 19.14): type, street name, ID and Effective_Network state
 // of the selection, then the editing controls its Control_Permission allows. Read-only roles see
 // the details only.
-import { BODY_TEXT, BULLET_LIST, MUTED_TEXT, PANEL_HEADING, PANEL_SECTION } from '../styles';
+import {
+  BODY_TEXT,
+  BULLET_LIST,
+  MUTED_TEXT,
+  PANEL_HEADING,
+  PANEL_SUBHEADING,
+  PANEL_SECTION,
+} from '../styles';
 import { useMemo, type ReactElement } from 'react';
-import { useT } from '../../../shared';
+import { buttonClass, useT } from '../../../shared';
 import { useEditorT } from '../i18n/editor-messages';
 import { connectionText, junctionTypeText, laneText } from '../map/lane-text';
 import { useGeometryIndex } from '../map/use-geometry-index';
@@ -44,7 +51,7 @@ export function Inspector(): ReactElement {
   );
   if (selection === null || ctx === undefined) {
     return (
-      <section className={PANEL_SECTION} aria-labelledby="ed-inspector-h">
+      <section className={`${PANEL_SECTION} min-h-48`} aria-labelledby="ed-inspector-h">
         {heading}
         <p className={BODY_TEXT}>{t('editor.inspector.nothingSelected')}</p>
       </section>
@@ -135,8 +142,10 @@ export function Inspector(): ReactElement {
       ? (geometry?.connectionsByJunction.get(selection.id)?.length ?? 0)
       : 0;
   return (
-    <section className={PANEL_SECTION} aria-labelledby="ed-inspector-h">
+    <section className={`${PANEL_SECTION} min-h-48`} aria-labelledby="ed-inspector-h">
       {heading}
+      <h4 className={PANEL_SUBHEADING}>{te('editor.shell.baseline.heading')}</h4>
+      <p className={MUTED_TEXT}>{te('editor.shell.baseline.readOnly')}</p>
       {details}
       {selection.kind === 'edge' && geometry === null ? (
         <p className={MUTED_TEXT}>{te('editor.inspector.noLaneDetail')}</p>
@@ -182,8 +191,23 @@ export function Inspector(): ReactElement {
       {controls.note === 'outsideStudyArea' ? (
         <p className={BODY_TEXT}>{t('editor.inspector.outsideStudyArea')}</p>
       ) : null}
+      {controls.direction || controls.signal ? (
+        <h4 className={PANEL_SUBHEADING}>{te('editor.shell.modification.heading')}</h4>
+      ) : null}
       {controls.direction && selection.kind === 'edge' ? (
-        <DirectionControls edgeId={selection.id} />
+        <>
+          <DirectionControls edgeId={selection.id} />
+          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            {(['editor.shell.lanesEdit', 'editor.shell.speedEdit'] as const).map((key) => (
+              <li key={key} className="flex items-center justify-between gap-2 text-sm text-muted">
+                <span>{te(key)}</span>
+                <button type="button" disabled className={buttonClass()}>
+                  {te('editor.shell.soon')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       ) : null}
       {controls.signal && selection.kind === 'junction' ? (
         <SignalControls junctionId={selection.id} />

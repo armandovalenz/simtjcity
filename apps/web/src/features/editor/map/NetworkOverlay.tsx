@@ -2,7 +2,7 @@
 // store. It renders nothing. Base sources are set once per load, the derived ones (changes, routes)
 // on every change of the Working_Patch_Set, and feature state follows selection and highlight.
 import { applyPatchSet } from '@simtj/scenario-engine';
-import { useEffect, useMemo, useRef, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useLogger, useMap, useT } from '../../../shared';
 import { useEditorT } from '../i18n/editor-messages';
 import { editorLog } from '../session/editor-log';
@@ -10,7 +10,7 @@ import { browserClock, perfEntry } from '../session/perf';
 import { cameraStoreKey, parseCameraEntry, type CameraView } from '../session/camera-store';
 import { useDispatch, useEditorState, useRegisterMapControls } from '../session/store';
 import { desiredFeatureState } from './feature-state';
-import { clickToEvent } from './interactions';
+import { clickToEvent, hitToleranceMeters, nearestEdge } from './interactions';
 import { SRC } from './layer-ids';
 import { useAuxLanesVisible } from './lane-visibility';
 import { LaneTooltip } from './LaneTooltip';
@@ -21,7 +21,7 @@ import {
   junctionShapeSourceData,
   laneSourceData,
 } from './network-geometry';
-import type { MapClickEvent, MapPort } from './map-port';
+import type { MapClickEvent, MapPointerEvent, MapPort } from './map-port';
 import { createOverlay, type OverlayController } from './overlay-controller';
 import {
   boundsOfFeatures,
@@ -47,6 +47,7 @@ export function NetworkOverlay(): ReactElement | null {
   const readyAt = useRef<number | null>(null);
   const clickAt = useRef<number | null>(null);
   if (state.area !== null && readyAt.current === null) readyAt.current = browserClock.now();
+  const [hovered, setHovered] = useState<string | null>(null);
   const drawingRef = useRef(false);
   drawingRef.current = state.zones.drawing;
   const area = state.area;
@@ -129,7 +130,7 @@ export function NetworkOverlay(): ReactElement | null {
     const overlay = controller.current;
     if (overlay === null || area === null) return;
     overlay.setFeatureState(
-      desiredFeatureState(area.context, state.selection, state.highlight, geometryIndex),
+      desiredFeatureState(area.context, state.selection, state.highlight, geometryIndex, hovered),
     );
     if (clickAt.current !== null) {
       logger.log(
@@ -137,7 +138,7 @@ export function NetworkOverlay(): ReactElement | null {
       );
       clickAt.current = null;
     }
-  }, [port, area, geometryIndex, state.selection, state.highlight]);
+  }, [port, area, geometryIndex, state.selection, state.highlight, hovered]);
 
   // Clicks and camera movement.
   useEffect(() => {
@@ -149,8 +150,25 @@ export function NetworkOverlay(): ReactElement | null {
         return;
       }
       clickAt.current = browserClock.now();
-      const next = clickToEvent(area.featureIndex, area.context.networkRevisionId, event.lngLat);
+      const next = clickToEvent(
+        area.featureIndex,
+        area.context.networkRevisionId,
+        event.lngLat,
+        tolerance(),
+      );
       if (next !== null) dispatch(next);
+    };
+    const tolerance = (): number => hitToleranceMeters(port.getZoom(), port.getCenter().lat);
+    const canvas = port.getCanvasContainer();
+    const onHover = (event: MapPointerEvent): void => {
+      if (drawingRef.current) return;
+      const id = nearestEdge(area.featureIndex, [event.lngLat.lng, event.lngLat.lat], tolerance());
+      canvas.style.cursor = id === null ? '' : 'pointer';
+      setHovered((prev) => (prev === id ? prev : id));
+    };
+    const onLeave = (): void => {
+      canvas.style.cursor = '';
+      setHovered(null);
     };
     const onMove = (): void => {
       const c = port.getCenter();
@@ -166,9 +184,14 @@ export function NetworkOverlay(): ReactElement | null {
     };
     port.on('click', onClick);
     port.on('move', onMove);
+    port.on('mousemove', onHover);
+    port.on('mouseout', onLeave);
     return () => {
       port.off('click', onClick);
       port.off('move', onMove);
+      port.off('mousemove', onHover);
+      port.off('mouseout', onLeave);
+      canvas.style.cursor = '';
     };
   }, [port, area, dispatch]);
 

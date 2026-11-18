@@ -8,7 +8,8 @@ export type AttemptKind =
   | 'studyArea'
   | 'demandBuild'
   | 'demandSwitch'
-  | 'createScenario';
+  | 'createScenario'
+  | 'defaultDemand';
 
 export interface Attempt {
   readonly kind: AttemptKind;

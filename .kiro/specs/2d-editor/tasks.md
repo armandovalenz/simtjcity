@@ -33,7 +33,7 @@
 - `web-shell-agent` (shared paths, serialized merge): the `editor` namespace Message_Catalog values in `en-US.json` and `es-MX.json` for every key of Requirements 1 to 25, `editor.issue.<CODE>`, `editor.proposal.mergeSummary` and `editor.createScenario.inFlight` (G-05, A-13, with `es-MX` fluent-speaker review); a data router (`createBrowserRouter`) so `useBlocker` works (G-08); `SendArgs.idempotencyKey?: string` in the Api_Client, used for every attempt and retry when present (G-07, ED-10); the `src/features/**/*.browser.test.tsx` glob in `vitest.browser.config.ts` and the editor views in the browser axe run (G-13); `@simtj/scenario-engine` and `@simtj/geospatial` (`workspace:*`) in `apps/web/package.json`; the editor entry in `src/app/features/registry.ts` if the repo-scaffold placeholder does not already register it.
 - `contracts-agent` (`packages/contracts/**`): `MIN_SIGNAL_CYCLE_SECONDS` 30 and `MAX_SIGNAL_CYCLE_SECONDS` 300; the five editor issue codes in `FIELD_ERROR_CODES` with `retryable: false`; `FeatureIndex`, the geo X-03 views including `CreateScenarioRequest`, `ScenarioPage`, `PresignedArtifact`, `FixtureBoundaryResponse`, `CreateStudyAreaRequest`, `ZoneSetPointer`, `DemandPointerView`, `DemandOdInputs`, the planning request, status and GET contracts with `risks` and `expectedDirection`, and `ApproveCandidateRequest` (G-03); `operationTargetKey` and `mergeCandidateOperations` (data-contracts 25); the `@simtj/contracts/testing` arbitraries; and the shared `demand-drafts` fixtures under `DEMAND_DRAFT_FIXTURES_DIR`, including `od-duplicate-key`, `slice-not-minute-aligned`, `slice-count-mismatch` and `od-bus` (G-06, synthetic-demand X-01).
 - `geo-agent`: `gatewayCandidateEdges(featureIndex, box, toleranceMeters)` exported from `@simtj/geospatial`, and the box parity fixture run through `checkCreateAreaBoundary` in `services/api` (G-04); `RoadsFeatureCollectionSchema` and `BaseTransitRouteSchema` with `transitRoutes` (G8, GP-25); the Zona Río reference, zone and demand fixtures under `fixtures/zona-rio/` (consumed read-only); `@simtj/geospatial` depending on no `@simtj/scenario-engine` (G-14).
-- `integration-owner`: the keyboard-only E2E tests of 7.7, 18.28, 20.20, 22.36 and 25.21 under `tests/e2e/**` (G-09).
+- `integration-owner`: the keyboard-only E2E tests of 7.7, 18.28, 20.20, 22.36, 25.21 and 27.18 under `tests/e2e/**` (G-09).
 - `simulation-agent`: how netconvert applies `SET_EDGE_DIRECTION` to a twin pair and `TWO_WAY` to a lone edge (G-11). **Resolved** by simulation-lifecycle X-14 and X-08 (A-26); the resulting rules are 10.10 and 10.11 in task 5.2. `planning-agent`: canonical edge IDs only in planning tools (G-12). The owner of the "Run simulation" control that reads `editor.runGate` (G-08, A-09).
 
 No task deploys anything, starts a watch process or a dev server. Every command is single-shot, as listed in `.kiro/steering/tech.md`.
@@ -698,36 +698,43 @@ No task deploys anything, starts a watch process or a dev server. Every command 
   - [x] 22.4 Performance rows
     - `editor.perf.parse.networkGeometry` and the test-environment rows of `PERFORMANCE.md` on the producer sample.
     - _Requirements: 26.8_
-- [ ] 23. Default synthetic demand in Area_Mode (D-15)
-  - [ ] 23.1 Add the Default_Demand_Panel and status reads
+- [x] 23. Default synthetic demand in Area_Mode (D-15)
+  - [x] 23.1 Add the Default_Demand_Panel and status reads
     - Region with heading, Synthetic_Demand_Banner, status text per `defaultDemand.status`, bounded polling every 3 s for 10 minutes with `announce()`, Error_Presenter on `FAILED`, the Message_Catalog keys of Requirement 27 in en-US and es-MX. Blocked on the `contracts-agent` PR (A-28).
     - _Requirements: 27.1, 27.2, 27.3, 27.14, 27.15_
-  - [ ] 23.2 Show the default assumptions
+  - [x] 23.2 Show the default assumptions
     - Read the demand revision and its `odInputs`, parse `DemandRevisionManifest`, render the assumptions list and feed the Desire_Line_Table with the unit label "vehicles per hour (assumed)"; invalid data state.
     - _Requirements: 27.4, 27.5_
-  - [ ] 23.3 Add retry and replace under `demand.edit`
+  - [x] 23.3 Add retry and replace under `demand.edit`
     - "Retry default demand" through the Api_Client with a per-attempt `Idempotency-Key`; "Replace default demand" initializes the Demand_Draft from the default `odInputs` and opens the OD_Table_Editor; both in the Control_Permission_Map and absent from the DOM when denied; default stays listed and uneditable; Zone_Drawing_Tool parent is the default zone set.
     - _Requirements: 27.6, 27.7, 27.10, 27.11, 27.12_
-  - [ ] 23.4 Preselect the default in the Create_Scenario_Dialog
+  - [x] 23.4 Preselect the default in the Create_Scenario_Dialog
     - Pure `preselectDemandRevision`, the "(synthetic, default)" option label, the current-demand line for default versions, and the `aria-describedby` and focus rules of Requirement 25 criteria 16 and 17 unchanged.
     - _Requirements: 27.8, 27.9, 27.13_
-  - [ ] 23.5 Write the property test for preselection
+  - [x] 23.5 Write the property test for preselection
     - fast-check over generated revision lists and zone sets.
     - **Validates: Requirements 27.16**
-  - [ ] 23.6 Write component tests and the Message_Catalog test
+  - [x] 23.6 Write component tests and the Message_Catalog test
     - One test per Role for retry and replace, one per `defaultDemand.status` and the absent case, one for the banner and assumptions on `READY`, and the Message_Catalog scan for "synthetic" and "sintética". axe over the panel.
     - _Requirements: 27.14, 27.17_
-  - [ ] 23.7 Request the keyboard-only E2E test
+  - [x] 23.7 Request the keyboard-only E2E test
     - File the `integration-owner` request (G-09) for the Requirement 27 criterion 18 flow; this spec does not write `tests/e2e/**`.
     - _Requirements: 27.18_
 
+- [ ] 24. Visual editing shell (Requirement 28)
+  - [x] 24.1 Add the Tool_Rail, top bar, baseline and modification cards, Results area and "Coming soon" controls
+    - _Requirements: 28.1, 28.2, 28.3, 28.4, 28.5_
+  - [ ] 24.2 Replace numeric primary controls by segmented, slider and map-click controls; move numeric fields to "Advanced"
+    - _Requirements: 28.6_
+  - [ ] 24.3 Hover highlight, pointer cursor and floating label chip; polygon drawing of zones
+    - _Requirements: 28.6_
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.
 - Each task references specific criteria for traceability; the copy checklist adds the per-criterion example and boundary tests of `testing.md`.
 - Tasks 9.10, 9.11, 14.4, 15.3, 16.6, 17.11, 18.18 and 19.1 all edit `session/reduce.ts`; tasks 10.2, 10.4, 16.7, 17.3 and 18.20 edit `map/sources.ts` or `map/layers.ts`. The dependency graph puts each group in separate waves. Task 9.1 declares every state slice, event and effect up front so later tasks add only reducer branches.
 - Property 9 runs in the web suite (task 17.8) because it covers `newZoneId` from the feature; the design's layer table lists it with the engine properties.
-- The E2E keyboard-only criteria (7.7, 18.28, 20.20, 22.36, 25.21) are `integration-owner` requests (G-09). The human-run measurements of 14.1 and the `es-MX` fluent-speaker review (A-13) are recorded in the PR, not automated.
+- The E2E keyboard-only criteria (7.7, 18.28, 20.20, 22.36, 25.21, 27.18) are `integration-owner` requests (G-09). The human-run measurements of 14.1 and the `es-MX` fluent-speaker review (A-13) are recorded in the PR, not automated.
 - Feature tasks that import pending contracts (†) start only after the `contracts-agent` PR merges and this branch rebases; engine tasks and pure feature logic can proceed against the published shapes in parallel (R-05).
 
 ## Task Dependency Graph

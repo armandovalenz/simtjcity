@@ -114,6 +114,9 @@ export type EditorEvent =
   | { readonly type: 'demandSwitchRetry' }
   | { readonly type: 'demandSwitchReloadConfirmed' }
   | { readonly type: 'demandSwitchDismissed' }
+  // Default synthetic demand (27): these change only `state.defaultDemand`
+  | { readonly type: 'defaultDemandRetry' }
+  | { readonly type: 'defaultDemandReplace' }
   // Misc
   | { readonly type: 'pollTick'; readonly tag: ApiTag }
   | { readonly type: 'cameraMoved'; readonly view: CameraView }

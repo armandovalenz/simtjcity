@@ -165,7 +165,7 @@ describe('Feature: 2d-editor on a real MapLibre map (Requirements 1.4, 2.6, 6.3,
   it('selecting a road segment sets feature state on a SUMO-style ID (-E) and its twin', async () => {
     const user = userEvent.setup();
     await open();
-    await user.click(screen.getByRole('option', { name: 'Road segment: Avenida Revolución' }));
+    await user.click(screen.getByRole('option', { name: /^Road segment: Avenida Revolución/ }));
     await waitFor(() => {
       expect(map().getFeatureState({ source: SRC.edges, id: '-E' })).toMatchObject({
         selected: true,
@@ -209,7 +209,7 @@ describe('Feature: 2d-editor on a real MapLibre map (Requirements 1.4, 2.6, 6.3,
   it('draws the direction change as a dashed outline source when a direction is edited', async () => {
     const user = userEvent.setup();
     await open();
-    await user.click(screen.getByRole('option', { name: 'Road segment: Avenida Revolución' }));
+    await user.click(screen.getByRole('option', { name: /^Road segment: Avenida Revolución/ }));
     await user.click(screen.getByRole('radio', { name: 'One-way (forward)' }));
     await waitFor(() => {
       const source = map().getSource(SRC.changes) as
@@ -285,7 +285,7 @@ describe('Feature: 2d-editor keyboard and screen-reader path, P0 (Requirements 7
   it('the Inspector heading and the status announcements are reachable by assistive technology', async () => {
     const user = userEvent.setup();
     await open();
-    await user.click(screen.getByRole('option', { name: 'Road segment: Calle Segunda' }));
+    await user.click(screen.getByRole('option', { name: /^Road segment: Calle Segunda/ }));
     const inspector = must(
       screen.getByRole('heading', { name: 'Selected feature' }).closest('section'),
     );

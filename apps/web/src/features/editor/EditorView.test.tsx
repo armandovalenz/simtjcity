@@ -51,6 +51,7 @@ describe('Feature: 2d-editor load (Requirements 1.1 to 1.5, 1.8, 13.3)', () => {
       'areas.get',
       'network.artifact',
       'network.artifact',
+      'network.artifact',
       'network.featureIndex',
       'scenarios.get',
       'versions.artifact',
@@ -73,7 +74,7 @@ describe('Feature: 2d-editor load (Requirements 1.1 to 1.5, 1.8, 13.3)', () => {
         .sort(),
     ).toEqual(network);
     // The only fetches are presigned artifacts: no credentials, no custom headers.
-    expect(view.fetched.urls).toHaveLength(6);
+    expect(view.fetched.urls).toHaveLength(7);
     for (const init of view.fetched.init) {
       expect(init).toEqual({ credentials: 'omit', method: 'GET' });
     }
@@ -120,7 +121,7 @@ describe('Feature: 2d-editor feature list and Inspector (Requirements 8.4 to 8.7
     await open();
     const options = within(screen.getByRole('listbox'))
       .getAllByRole('option')
-      .map((o) => o.textContent);
+      .map((o) => o.childNodes[0]?.textContent);
     expect(options).toContain('Road segment: Avenida Revolución');
     expect(options).toContain('Road segment: Calle Segunda');
     // -E is the twin side; F lies outside the study area box.
@@ -136,7 +137,7 @@ describe('Feature: 2d-editor feature list and Inspector (Requirements 8.4 to 8.7
     expect(
       within(screen.getByRole('listbox'))
         .getAllByRole('option')
-        .map((o) => o.textContent),
+        .map((o) => o.childNodes[0]?.textContent),
     ).toEqual(['Road segment: Calle Segunda']);
   });
 
@@ -176,7 +177,7 @@ describe('Feature: 2d-editor direction controls (Requirements 2.1 to 2.3)', () =
     const user = userEvent.setup();
     await open();
     // E has a twin, so its base is two-way.
-    await user.click(screen.getByRole('option', { name: 'Road segment: Avenida Revolución' }));
+    await user.click(screen.getByRole('option', { name: /^Road segment: Avenida Revolución/ }));
     expect(screen.getByRole('radio', { name: 'Two-way' }).matches(':checked')).toBe(true);
     expect(screen.getByRole('button', { name: 'Reverse direction' }).matches(':disabled')).toBe(
       true,
@@ -332,7 +333,7 @@ describe('Feature: 2d-editor per-role controls (Requirements 15.2 to 15.11, 16.6
       }).allowed;
       const user = userEvent.setup();
       const view = await open({ role });
-      await user.click(screen.getByRole('option', { name: 'Road segment: Calle Segunda' }));
+      await user.click(screen.getByRole('option', { name: /^Road segment: Calle Segunda/ }));
       const has = (name: string): boolean => screen.queryByRole('button', { name }) !== null;
       // A denied control is not in the DOM at all (15.7).
       expect(screen.queryAllByRole('radio').length > 0).toBe(canSave);

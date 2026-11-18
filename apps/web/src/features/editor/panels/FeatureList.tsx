@@ -5,6 +5,9 @@ import { MUTED_TEXT, PANEL_HEADING, PANEL_SECTION } from '../styles';
 import { useId, useMemo, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { CONTROL_CLASS } from '../../../shared';
 import { useEditorT } from '../i18n/editor-messages';
+import type { NetworkJunction } from '../map/network-geometry';
+import { junctionTypeText } from '../map/lane-text';
+import { useGeometryIndex } from '../map/use-geometry-index';
 import { featureListEntries } from '../session/editor-state';
 import { useDispatch, useEditorState } from '../session/store';
 
@@ -18,7 +21,15 @@ export function FeatureList(): ReactElement | null {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const searchId = useId();
+  const geometry = useGeometryIndex();
   const area = state.area;
+  const laneCounts = useMemo(() => {
+    const out = new Map<string, number>();
+    for (const f of state.area?.roads.features ?? []) {
+      if (f.properties.kind === 'edge') out.set(f.id, f.properties.laneCount);
+    }
+    return out;
+  }, [state.area]);
   const entries = useMemo(
     () =>
       area === null
@@ -109,6 +120,34 @@ export function FeatureList(): ReactElement | null {
                 : t('editor.featureList.intersection', { name: entry.label })}
               {entry.kind === 'edge' && area.context.edges.get(entry.id)?.name == null ? (
                 <span className="ml-2 text-xs opacity-75">{entry.id}</span>
+              ) : null}
+              {entry.kind === 'edge' ? (
+                <>
+                  {' '}
+                  <span className="ml-2 text-xs opacity-75">
+                    {t('editor.featureList.lanes', {
+                      count: String(
+                        geometry === null
+                          ? (laneCounts.get(entry.id) ?? 0)
+                          : (geometry.lanesByEdge.get(entry.id)?.length ?? 0),
+                      ),
+                    })}
+                  </span>
+                </>
+              ) : null}
+              {entry.kind === 'junction' && geometry?.junctionById.has(entry.id) === true ? (
+                <>
+                  {' '}
+                  <span className="ml-2 text-xs opacity-75">
+                    {t('editor.featureList.intersectionSummary', {
+                      type: junctionTypeText(
+                        (geometry.junctionById.get(entry.id) as NetworkJunction).type,
+                        t,
+                      ),
+                      count: String(geometry.connectionsByJunction.get(entry.id)?.length ?? 0),
+                    })}
+                  </span>
+                </>
               ) : null}
             </li>
           );

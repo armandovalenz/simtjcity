@@ -23,6 +23,7 @@ import { NetworkOverlay } from './map/NetworkOverlay';
 import { ConflictDialog } from './panels/ConflictDialog';
 import { FEATURE_LIST_ID, FeatureList } from './panels/FeatureList';
 import { Inspector } from './panels/Inspector';
+import { NetworkViewPanel } from './panels/NetworkViewPanel';
 import { IssueList } from './panels/IssueList';
 import { DisclosureLabels, ReadOnlyBanner, RunGateNotice } from './panels/Notices';
 import { ProposalReviewPanel } from './proposals/ProposalReviewPanel';
@@ -128,6 +129,7 @@ export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): Re
         <div className={SIDE_COLUMN}>
           <ReadOnlyBanner />
           <AreaModeBanner />
+          <NetworkViewPanel />
           <FeatureList />
           <Inspector />
           <TransitRouteEditor />

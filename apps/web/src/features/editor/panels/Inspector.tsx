@@ -1,9 +1,13 @@
 // Inspector (Requirements 3.6, 8.6, 15.6, 19.14): type, street name, ID and Effective_Network state
 // of the selection, then the editing controls its Control_Permission allows. Read-only roles see
 // the details only.
-import { BODY_TEXT, PANEL_HEADING, PANEL_SECTION } from '../styles';
-import type { ReactElement } from 'react';
+import { BODY_TEXT, BULLET_LIST, MUTED_TEXT, PANEL_HEADING, PANEL_SECTION } from '../styles';
+import { useMemo, type ReactElement } from 'react';
 import { useT } from '../../../shared';
+import { useEditorT } from '../i18n/editor-messages';
+import { connectionText, junctionTypeText, laneText } from '../map/lane-text';
+import { useGeometryIndex } from '../map/use-geometry-index';
+import type { NetworkLane } from '../map/network-geometry';
 import { NO_CONTROLS } from '../session/control-permissions';
 import { inspectorControls } from '../session/editor-state';
 import { useAvailability, useEditorState } from '../session/store';
@@ -11,12 +15,24 @@ import { DirectionControls } from './DirectionControls';
 import { SignalControls } from './SignalControls';
 import { useEffectiveNetwork } from './use-effective';
 
+const MAX_CONNECTION_ROWS = 40;
 const DL =
   'm-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm [&>dt]:text-muted [&>dd]:m-0 [&>dd]:break-all [&>dd]:text-on-surface';
 
 export function Inspector(): ReactElement {
   const t = useT();
+  const te = useEditorT();
+  const geometry = useGeometryIndex();
   const state = useEditorState();
+  const roads = state.area?.roads;
+  // Lane counts from the roads artifact, for revisions without the SUMO geometry.
+  const laneCounts = useMemo(() => {
+    const out = new Map<string, number>();
+    for (const f of roads?.features ?? []) {
+      if (f.properties.kind === 'edge') out.set(f.id, f.properties.laneCount);
+    }
+    return out;
+  }, [roads]);
   const availability = useAvailability();
   const eff = useEffectiveNetwork();
   const selection = state.selection;
@@ -53,6 +69,14 @@ export function Inspector(): ReactElement {
         <dd>{info?.name ?? t('editor.inspector.noName')}</dd>
         <dt>{t('editor.inspector.id')}</dt>
         <dd>{selection.id}</dd>
+        <dt>{te('editor.inspector.lanes')}</dt>
+        <dd>
+          {String(
+            geometry === null
+              ? (laneCounts.get(selection.id) ?? 0)
+              : (geometry.lanesByEdge.get(selection.id)?.length ?? 0),
+          )}
+        </dd>
         <dt>{t('editor.inspector.state')}</dt>
         <dd>
           {direction === 'ONE_WAY_FORWARD'
@@ -65,6 +89,8 @@ export function Inspector(): ReactElement {
     );
   } else if (selection.kind === 'junction') {
     const info = ctx.junctions.get(selection.id);
+    const junction = geometry?.junctionById.get(selection.id);
+    const connections = geometry?.connectionsByJunction.get(selection.id) ?? [];
     const phases = eff?.phaseDurations.get(selection.id);
     const cycle = (info?.phases ?? []).reduce(
       (sum, p) => sum + (phases?.get(p.phaseId) ?? p.durationSeconds),
@@ -76,6 +102,14 @@ export function Inspector(): ReactElement {
         <dd>{t('editor.inspector.typeIntersection')}</dd>
         <dt>{t('editor.inspector.id')}</dt>
         <dd>{selection.id}</dd>
+        {junction === undefined ? null : (
+          <>
+            <dt>{te('editor.inspector.junctionType')}</dt>
+            <dd>{junctionTypeText(junction.type, te)}</dd>
+            <dt>{te('editor.inspector.connections')}</dt>
+            <dd>{String(connections.length)}</dd>
+          </>
+        )}
         <dt>{t('editor.inspector.state')}</dt>
         <dd>
           {info?.signalized === true
@@ -85,10 +119,63 @@ export function Inspector(): ReactElement {
       </dl>
     );
   }
+  const laneGroups: Array<{ id: string; lanes: readonly NetworkLane[] }> = [];
+  if (selection.kind === 'edge' && geometry !== null) {
+    const twin = ctx.edges.get(selection.id)?.twinEdgeId ?? null;
+    for (const id of twin === null ? [selection.id] : [selection.id, twin]) {
+      laneGroups.push({ id, lanes: geometry.lanesByEdge.get(id) ?? [] });
+    }
+  }
+  const shownConnections =
+    selection.kind === 'junction'
+      ? (geometry?.connectionsByJunction.get(selection.id) ?? []).slice(0, MAX_CONNECTION_ROWS)
+      : [];
+  const connectionTotal =
+    selection.kind === 'junction'
+      ? (geometry?.connectionsByJunction.get(selection.id)?.length ?? 0)
+      : 0;
   return (
     <section className={PANEL_SECTION} aria-labelledby="ed-inspector-h">
       {heading}
       {details}
+      {selection.kind === 'edge' && geometry === null ? (
+        <p className={MUTED_TEXT}>{te('editor.inspector.noLaneDetail')}</p>
+      ) : null}
+      {laneGroups.map((group) => (
+        <div key={group.id}>
+          {laneGroups.length > 1 ? (
+            <p className={MUTED_TEXT} aria-hidden="true">
+              {te('editor.inspector.laneGroup', { id: group.id })}
+            </p>
+          ) : null}
+          <ul
+            className={BULLET_LIST}
+            aria-label={
+              laneGroups.length > 1
+                ? te('editor.inspector.laneGroup', { id: group.id })
+                : te('editor.inspector.laneList')
+            }
+          >
+            {group.lanes.map((lane) => (
+              <li key={lane.laneId}>{laneText(lane, te)}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {shownConnections.length > 0 ? (
+        <>
+          <ul className={BULLET_LIST} aria-label={te('editor.inspector.connectionList')}>
+            {shownConnections.map((connection) => (
+              <li key={connection.id}>{connectionText(connection, te)}</li>
+            ))}
+          </ul>
+          {connectionTotal > shownConnections.length ? (
+            <p className={MUTED_TEXT}>
+              {te('editor.inspector.connectionsMore', { count: String(shownConnections.length) })}
+            </p>
+          ) : null}
+        </>
+      ) : null}
       {controls.note === 'unsignalized' ? (
         <p className={BODY_TEXT}>{t('editor.signal.noSignal')}</p>
       ) : null}

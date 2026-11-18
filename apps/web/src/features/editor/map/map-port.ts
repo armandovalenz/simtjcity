@@ -16,6 +16,8 @@ export interface LayerSpec {
   readonly filter?: unknown;
   readonly layout?: Readonly<Record<string, unknown>>;
   readonly paint?: Readonly<Record<string, unknown>>;
+  readonly minzoom?: number;
+  readonly maxzoom?: number;
 }
 
 export interface ImageOptions {
@@ -27,7 +29,17 @@ export interface MapClickEvent {
   readonly lngLat: { readonly lng: number; readonly lat: number };
 }
 
-export type MapEventType = 'click' | 'move' | 'style.load' | 'mousedown' | 'mouseup';
+export interface MapPointerEvent {
+  readonly lngLat: { readonly lng: number; readonly lat: number };
+  readonly point: { readonly x: number; readonly y: number };
+}
+/** A rendered feature as `queryRenderedFeatures` returns it: layer id and GeoJSON properties. */
+export interface RenderedFeature {
+  readonly layer: { readonly id: string };
+  readonly properties: Readonly<Record<string, unknown>>;
+}
+export type MapEventType =
+  'click' | 'move' | 'style.load' | 'mousedown' | 'mouseup' | 'mousemove' | 'mouseout';
 
 export interface MapPort {
   addSource(id: string, spec: GeoJsonSourceSpec): void;
@@ -39,6 +51,12 @@ export interface MapPort {
   getStyle(): { layers: ReadonlyArray<{ id: string; type: string }> };
   setFeatureState(feature: { source: string; id: string }, state: Record<string, boolean>): void;
   removeFeatureState(feature: { source: string; id?: string }, key?: string): void;
+  setLayoutProperty(layerId: string, name: string, value: unknown): void;
+  /** Rendered features under a pixel, limited to the named layers (hover tooltip). */
+  queryRenderedFeatures?(
+    point: { x: number; y: number },
+    options: { layers: readonly string[] },
+  ): RenderedFeature[];
   hasImage(id: string): boolean;
   addImage(id: string, image: ImageData, options?: ImageOptions): void;
   on(type: MapEventType, fn: (event: never) => void): void;

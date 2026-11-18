@@ -784,6 +784,33 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 | `editor.createScenario.submit` | Create | Crear |
 | `editor.createScenario.done` | Created scenario {name}. Version v000001 is open. | Se creó el escenario {name}. La versión v000001 está abierta. |
 
+### Requirement 26: The network as SUMO understands it (REQ-2D-EDITOR-26, P0)
+**User Story:** As a planner, I want the 2D map to show the network exactly as SUMO reads it, with every lane at its real width, the shape of each intersection and its turn movements, so that what I edit is what the simulation runs.
+#### Acceptance Criteria
+1. WHEN the Editor_Session loads the network artifacts of a network revision, THE Editor_Module SHALL also request the artifact role `networkGeometry` through `GET /projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/artifacts/networkGeometry`, fetch the presigned URL with no credentials, reject a body larger than `MAX_NETWORK_GEOMETRY_BYTES` before `JSON.parse`, and parse it with `parseContract('NetworkGeometry', …)`; a document that fails the size check or the contract SHALL show the "The network data is invalid." state of Requirement 13 criterion 3, and a document whose `networkRevisionId` differs from the revision SHALL show the mismatch state of Requirement 1 criterion 3.
+2. IF the revision has no `networkGeometry` artifact (the presign or the object answers `NOT_FOUND`), THEN THE Editor_Module SHALL finish the load, draw the one-line-per-edge view from `roads.geojson`, and show the visible text "Simplified view: this network revision does not include the SUMO geometry" (key `editor.network.simplifiedNote`). Any other failure of the geometry read SHALL fail the load as for the other artifacts.
+3. WHILE the map zoom is at or above 16, THE Network_Overlay SHALL draw each lane as its own line whose width in pixels equals its `widthMeters` at the map latitude (`line-width` as an `interpolate` with `['exponential', 2]` over `zoom`), the junction polygons filled, the internal connection lanes in the lane style so that an intersection reads as continuous, lane separators and direction arrows along the lanes from zoom 17, traffic-light controlled connections as a dashed line, and bus-only lanes in their own color with the text "Bus" along the lane. Below zoom 16 it SHALL draw one line per edge with a width proportional to the lane count.
+4. THE Network_Overlay SHALL hide lanes that are closed (empty `allow`) or have no motor vehicle class by default, offer a labeled switch to show them (key `editor.network.showAuxLanes`), and show for the lane under the pointer a tooltip with its index, width, speed in km/h and allowed classes.
+5. WHEN a road segment is selected, THE Network_Overlay SHALL highlight all lanes of the edge and of its twin; WHEN an intersection is selected, it SHALL highlight its polygon and its turn movements.
+6. WHEN a road segment is selected, THE Inspector_Panel SHALL show the number of lanes and, for each lane, its index, width, speed and allowed classes; WHEN an intersection is selected, it SHALL show its control type, whether it has a signal, and the number of turn movements with each movement's direction, lanes and whether a traffic light controls it. Without the geometry it SHALL show the lane count from `roads.geojson` and say that lane details are not available.
+7. THE Feature_List and the Inspector_Panel SHALL expose the same lane and intersection information as text, so that the map is supplementary: each road segment option names its number of lanes and each intersection option its control type and number of turn movements. The tooltip SHALL be hidden from assistive technology because the same text is in the Inspector_Panel.
+8. THE Editor_Module SHALL log the Zod parse time of `network-geometry.json` as `editor.perf.parse.networkGeometry` with `durationMs` only, and `PERFORMANCE.md` SHALL record parse time and first-render time on a real sample as test-environment measurements, with no target treated as met.
+9. THE Editor_Module test suite SHALL include a parse and fallback test, a test that the lane, connection and junction-shape sources built from a sample have the counts of the document, a property test (fast-check, default budget of 100 examples) that for every latitude, zoom and lane width the width expression spans the lane meters on the ground, selection and Inspector content tests, and an axe-core run over the lane and intersection details.
+#### Message_Catalog entries
+| Key | en-US | es-MX |
+|---|---|---|
+| `editor.network.heading` | Network view | Vista de la red |
+| `editor.network.simplifiedNote` | Simplified view: this network revision does not include the SUMO geometry | Vista simplificada: esta revisión de red no incluye la geometría de SUMO |
+| `editor.network.showAuxLanes` | Show closed lanes and lanes that are not for motor vehicles | Mostrar carriles cerrados y carriles que no son para vehículos motorizados |
+| `editor.network.legend` | Arrows show the driving direction. Lanes labeled Bus are for buses only. Dashed lines inside an intersection are turns controlled by a traffic light. | Las flechas muestran el sentido de circulación. Los carriles con la etiqueta Autobús son exclusivos para autobuses. Las líneas punteadas dentro de una intersección son giros controlados por semáforo. |
+| `editor.network.summary` | {lanes} lanes, {junctions} intersections and {connections} turn movements, as SUMO reads the network. | {lanes} carriles, {junctions} intersecciones y {connections} movimientos de giro, tal como SUMO lee la red. |
+| `editor.map.busLane` | Bus | Autobús |
+| `editor.lane.description` | Lane {index}: {width} m wide, {speed} km/h, allows {allow} | Carril {index}: {width} m de ancho, {speed} km/h, permite {allow} |
+| `editor.lane.closed` | no vehicles (closed) | ningún vehículo (cerrado) |
+| `editor.inspector.lanes` | Lanes | Carriles |
+| `editor.inspector.junctionType` | Control type | Tipo de control |
+| `editor.inspector.connections` | Turn movements | Movimientos de giro |
+| `editor.featureList.lanes` | Lanes: {count} | Carriles: {count} |
 ## Assumptions and open decisions
 
 - **A-01 Study area model (D-01, refined by D-14).** The editor opens study areas that are bounded sub-portions of the curated Zona Río fixture. Under D-14 the editor provides box drawing for the study area: the user drags an Axis_Aligned_Box inside the Fixture_Boundary rectangle or enters its corners (Requirement 18). The editor still provides no free polygon drawing for study areas. Polygon drawing exists only for Zones in the Admin Zone_Drawing_Tool (Requirement 20).

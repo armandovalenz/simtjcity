@@ -339,6 +339,8 @@ export function loadedState(
     head?: string;
     versionId?: string;
     roads?: RoadsFeatureCollection;
+    /** The NetworkGeometry artifact; `null` (default) is a revision without it. */
+    geometry?: unknown;
   } = {},
 ): EditorState {
   const route = parseEditorRoute(`scenarioId=${SCENARIO_ID}`);
@@ -365,6 +367,12 @@ export function loadedState(
       role: 'networkIdIndex',
       token,
       outcome: { ok: true, value: indexOf(roads) },
+    },
+    {
+      type: 'artifactResult',
+      role: 'networkGeometry',
+      token,
+      outcome: { ok: true, value: options.geometry ?? null },
     },
     {
       type: 'artifactResult',

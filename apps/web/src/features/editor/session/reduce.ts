@@ -72,6 +72,7 @@ export interface Reduced {
 const ARTIFACT_ROLES: readonly ArtifactRole[] = [
   'roads',
   'networkIdIndex',
+  'networkGeometry',
   'featureIndex',
   'interventions',
 ];
@@ -371,6 +372,13 @@ function nextLoadRequests(state: EditorState, progress: LoadProgress): Effect[] 
         },
         {
           kind: 'api',
+          tag: 'presign.networkGeometry',
+          endpoint: 'network.artifact',
+          params: { projectId, areaId, networkRevisionId, role: 'networkGeometry' },
+          ...common,
+        },
+        {
+          kind: 'api',
           tag: 'presign.featureIndex',
           endpoint: 'network.featureIndex',
           params: { projectId, areaId, networkRevisionId },
@@ -406,6 +414,13 @@ function nextLoadRequests(state: EditorState, progress: LoadProgress): Effect[] 
         },
         {
           kind: 'api',
+          tag: 'presign.networkGeometry',
+          endpoint: 'network.artifact',
+          params: { ...params, role: 'networkGeometry' },
+          ...common,
+        },
+        {
+          kind: 'api',
           tag: 'presign.featureIndex',
           endpoint: 'network.featureIndex',
           params,
@@ -420,6 +435,7 @@ function nextLoadRequests(state: EditorState, progress: LoadProgress): Effect[] 
 const PRESIGN_TAGS: Readonly<Record<string, ArtifactRole>> = {
   'presign.roads': 'roads',
   'presign.networkIdIndex': 'networkIdIndex',
+  'presign.networkGeometry': 'networkGeometry',
   'presign.featureIndex': 'featureIndex',
   'presign.interventions': 'interventions',
 };
@@ -476,6 +492,15 @@ function onApiResultInner(
   if (tag === 'saveHead') return onSaveHeadResult(state, result);
   if (state.load.kind !== 'loading') return same(state);
   const progress = state.load.progress;
+  if (!result.ok && tag === 'presign.networkGeometry' && errorCode(result.error) === 'NOT_FOUND') {
+    // Older network revisions have no `network-geometry.json`: the editor draws the simplified
+    // roads view and says so (26.2). Any other failure still fails the load.
+    return settle(
+      state,
+      { ...progress, artifacts: { ...progress.artifacts, networkGeometry: null } },
+      env,
+    );
+  }
   if (!result.ok) return failLoad(state, result.error);
   const common = { token: state.loadToken, correlationId: state.correlationId };
 
@@ -573,9 +598,15 @@ function onArtifactResult(
   }
   const artifacts = { ...state.load.progress.artifacts, [role]: outcome.value };
   const progress: LoadProgress = { ...state.load.progress, artifacts };
+  return settle(state, progress, env);
+}
+/** Completes the load once every required artifact and the optional geometry answer are in. */
+function settle(state: EditorState, progress: LoadProgress, env: ReducerEnv): Reduced {
+  const { networkGeometry, ...required } = progress.artifacts;
   const need = state.mode === 'version' ? 4 : 3;
-  if (Object.keys(artifacts).length < need)
+  if (Object.keys(required).length < need || networkGeometry === undefined) {
     return { state: withProgress(state, progress), effects: [] };
+  }
   return complete(state, progress, env);
 }
 
@@ -587,7 +618,13 @@ function complete(state: EditorState, progress: LoadProgress, env: ReducerEnv): 
 }
 
 function completeLoad(state: EditorState, progress: LoadProgress, env: ReducerEnv): Reduced {
-  const { roads, networkIdIndex: index, featureIndex, interventions } = progress.artifacts;
+  const {
+    roads,
+    networkIdIndex: index,
+    featureIndex,
+    interventions,
+    networkGeometry: geometry,
+  } = progress.artifacts;
   const area = progress.area;
   if (roads === undefined || index === undefined || featureIndex === undefined || area === null) {
     return failInvalid(state);
@@ -605,6 +642,7 @@ function completeLoad(state: EditorState, progress: LoadProgress, env: ReducerEn
     roads.networkRevisionId,
     index.networkRevisionId,
     featureIndex.networkRevisionId,
+    ...(geometry === null || geometry === undefined ? [] : [geometry.networkRevisionId]),
     ...(interventions === undefined ? [] : [interventions.baseNetworkRevisionId]),
     ...(scenario === null ? [] : [scenario.networkRevisionId]),
   ];
@@ -616,7 +654,7 @@ function completeLoad(state: EditorState, progress: LoadProgress, env: ReducerEn
       : failInvalid(state);
   }
   const context = built.context;
-  const areaContext = { area, roads, index, featureIndex, context };
+  const areaContext = { area, roads, index, featureIndex, context, geometry: geometry ?? null };
   const readOnly = !env.availability.save;
   const effects: Effect[] = [
     {

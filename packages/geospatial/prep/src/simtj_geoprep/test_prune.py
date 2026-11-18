@@ -66,3 +66,40 @@ def test_non_vehicle_edges_are_never_pruned_for_reachability() -> None:
         [*LOOP, ("a", "path")],
     )
     assert edges_to_prune(net, unconnected_edges(net)) == frozenset()
+
+
+# --- margin islands (settings 1.3.0, Requirement 9.3a) -------------------------------------
+def _area_edge(i: str, in_area: bool) -> NetEdge:
+    return NetEdge(i, "", (NetLane(f"{i}_0", PASSENGER),), in_area)
+
+
+def test_an_island_outside_the_study_area_is_pruned_with_margin_islands_on() -> None:
+    net = _net(
+        [
+            _area_edge("a", True),
+            _area_edge("b", True),
+            _area_edge("c", False),
+            _area_edge("d", False),
+        ],
+        [*LOOP, ("c", "d"), ("d", "c")],
+    )
+    assert edges_to_prune(net, unconnected_edges(net), prune_margin_islands=True) == {"c", "d"}
+    assert edges_to_prune(net, unconnected_edges(net)) == frozenset()  # off: unchanged behaviour
+
+
+def test_an_island_that_touches_the_study_area_is_never_pruned() -> None:
+    net = _net(
+        [
+            _area_edge("a", True),
+            _area_edge("b", True),
+            _area_edge("c", True),
+            _area_edge("d", False),
+        ],
+        [*LOOP, ("c", "d"), ("d", "c")],
+    )
+    assert edges_to_prune(net, unconnected_edges(net), prune_margin_islands=True) == frozenset()
+
+
+def test_nothing_is_pruned_when_no_vehicle_edge_is_in_the_study_area() -> None:
+    net = _net([_area_edge("a", False), _area_edge("b", False)], LOOP)
+    assert edges_to_prune(net, unconnected_edges(net), prune_margin_islands=True) == frozenset()

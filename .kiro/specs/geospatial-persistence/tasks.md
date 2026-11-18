@@ -572,6 +572,19 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 - [x] 27. Gate G2 checkpoint
   - On a clean clone, run `pnpm install --frozen-lockfile`, `uv sync --locked`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `uv run pytest`, `uv run ruff check .`, then the emulator suite of task 25 including the G2 flow test. Confirm in the PR that a Zona Río study area was saved and reloaded with the same network revision, list every Request_Register row and contract gap still open, and report what actually ran. Ensure all pass, and ask the user if questions arise.
 
+- [x] 28. Network conversion quality (settings 1.3.0)
+  - [x] 28.1 Drivable network, names, bounded extract and continuous roads
+    - `settings.py` `settingsVersion` 1.3.0: `--keep-edges.by-vclass passenger,bus`, `--output.street-names true`, service parking aisles and driveways skipped, `clip_ways_to_buffer`, `road_gap_bound_meters` 60. `LEGACY_NETCONVERT_OPTIONS` and the 1.1.0 `FIXTURE_SETTINGS` keep the pinned fixture bytes.
+    - `extract.py` `clip_refs` and `is_excluded_service`; `artifacts.py` `extend_to_junctions` used by `build_roads` and `build_feature_index`.
+    - _Requirements: 2.12, 10.14_
+  - [x] 28.2 Quality gates, margin-island pruning and gate logging
+    - `quality.py` (`TOO_MANY_COMPONENTS`, `DEAD_END_SHARE`, `LOW_NAME_COVERAGE`, `SERVICE_EDGE_SHARE`, `EXTENT_EXCEEDED`), `prune.margin_islands`, `ORPHAN_EDGE` scoped to vehicle-permitted or in-study edges, `task.log_gate_failures` and the `reason`, `ids`, `metrics` log fields.
+    - Blocker: `ConversionSettings` and `NetworkRevisionManifest` are strict contracts with no field for the thresholds or the measured numbers; they are logged and fixed by `settingsVersion` until a contracts PR adds them.
+    - _Requirements: 9.3a, 9.4, 9.10, 9.11_
+  - [x] 28.3 Write property tests for clipping, extension and components
+    - `clip_refs` (bounded contiguous slice), `extend_to_junctions` (bounded extension, shape untouched), `weak_components` against a brute-force closure; real-netconvert test that drawn components equal graph components.
+    - **Validates: Requirements 2.12, 10.14, 9.10**
+
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.
@@ -623,7 +636,8 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     { "id": 36, "tasks": ["25.1"] },
     { "id": 37, "tasks": ["25.2", "25.3"] },
     { "id": 38, "tasks": ["25.4"] },
-    { "id": 39, "tasks": ["26.1", "26.2"] }
+    { "id": 39, "tasks": ["26.1", "26.2"] },
+    { "id": 40, "tasks": ["28.1", "28.2", "28.3"] }
   ]
 }
 ```

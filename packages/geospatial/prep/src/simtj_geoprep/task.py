@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import math
 import os
 import re
 import sys
 import tempfile
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -60,9 +61,10 @@ from .netconvert import (
 )
 from .projection import Projection
 from .prune import MAX_PRUNE_PASSES, edges_to_prune, unconnected_edges
+from .quality import QualityMetrics, compute_metrics, quality_failures
 from .settings import ConversionSettings
 from .store import BlobPort, DbPort, KeyExists, ParameterNotFound, ParamsPort, adapters_from_environ
-from .topology import run_gates
+from .topology import GateFailure, run_gates
 from .transit import OsmRouteRelation, derive_transit_routes
 
 DEFAULT_FIXTURE_DIR = "/opt/simtj/fixtures/zona-rio/"
@@ -127,6 +129,7 @@ class PrepOutcome:
     exit_code: int
     network_revision_id: str | None = None
     failure_code: str | None = None
+    quality: QualityMetrics | None = None  # measured numbers of the 1.3.0 quality gates
 
 
 # ---------------------------------------------------------------------------
@@ -281,6 +284,22 @@ def _read_limits(params: ParamsPort, prefix: str) -> tuple[int, int]:
     )
 
 
+MAX_LOGGED_GATE_IDS = 20
+
+
+def log_gate_failures(run: _Run, failures: Sequence[GateFailure]) -> None:
+    """One error line per failed gate: reason, full count and up to 20 IDs (IDs are not PII)."""
+    for failure in failures:
+        run.log(
+            "error",
+            "topology gate failed",
+            errorCode=TOPOLOGY_INVALID,
+            reason=failure.reason,
+            count=failure.count,
+            ids=",".join(failure.ids[:MAX_LOGGED_GATE_IDS]),
+        )
+
+
 def _timestamp(moment: datetime) -> str:
     utc = moment.astimezone(UTC)
     return utc.strftime("%Y-%m-%dT%H:%M:%S.") + f"{utc.microsecond // 1000:03d}Z"
@@ -412,6 +431,13 @@ def _prepare(
                 ({"reason": "EDGE_COUNT", "ids": [], "count": len(normal_edges)},),
             )
 
+    projection = Projection(settings.projection)
+    study_geom = shapely_box(study_box.west, study_box.south, study_box.east, study_box.north)
+
+    def in_study_area(edge: Any) -> bool:
+        coords = [projection.to_wgs84(x, y) for x, y, *_ in edge.getShape()]
+        return len(coords) >= 2 and bool(LineString(coords).intersects(study_geom))
+
     # Step 6a: prune unreachable stubs (9.3a). Each pass re-runs netconvert on the same extract
     # without the stubs, so junctions and signal programs are rebuilt consistently. Islands and
     # edges unconnected from the start are kept, and the gates below still reject them.
@@ -420,7 +446,13 @@ def _prepare(
             baseline = unconnected_edges(net_model_from_sumolib(net, lambda _edge: False))
             pruned: set[str] = set()
             for _ in range(MAX_PRUNE_PASSES):
-                extra = edges_to_prune(net_model_from_sumolib(net, lambda _edge: False), baseline)
+                extra = edges_to_prune(
+                    net_model_from_sumolib(
+                        net, in_study_area if settings.prune_margin_islands else lambda _edge: False
+                    ),
+                    baseline,
+                    settings.prune_margin_islands,
+                )
                 if not extra - pruned:
                     break
                 pruned |= extra
@@ -437,24 +469,35 @@ def _prepare(
             run.log("info", "unreachable stubs pruned", count=len(pruned))
 
     # Step 7: PREPARING -> VALIDATING, topology gates.
-    projection = Projection(settings.projection)
     with run.step("validate"):
         if not status.to_validating(ports.db, job.project_id, job.area_id):
             raise PrepFailure(PREPARATION_TASK_FAILED, "study area left PREPARING")
-        study_geom = shapely_box(study_box.west, study_box.south, study_box.east, study_box.north)
 
-        def in_study_area(edge: Any) -> bool:
-            coords = [projection.to_wgs84(x, y) for x, y, *_ in edge.getShape()]
-            return len(coords) >= 2 and bool(LineString(coords).intersects(study_geom))
+        def is_boundary_node(node: Any) -> bool:
+            """On or outside the Buffered_Boundary: a cut approach road ends here."""
+            lon, lat = projection.to_wgs84(*node.getCoord()[:2])
+            return not (
+                buffered.west < lon < buffered.east and buffered.south < lat < buffered.north
+            )
 
-        failures = run_gates(net_model_from_sumolib(net, in_study_area), settings)
+        model = net_model_from_sumolib(net, in_study_area, is_boundary_node)
+        failures = run_gates(model, settings)
+        corners = [
+            projection.to_local(buffered.west, buffered.south),
+            projection.to_local(buffered.east, buffered.north),
+        ]
+        metrics, affected = compute_metrics(
+            model, reference_diagonal_meters=math.dist(corners[0], corners[1])
+        )
+        run.log("info", "network quality metrics", metrics=metrics.as_log_text())
+        failures += quality_failures(metrics, affected, settings)
         if failures:
+            log_gate_failures(run, failures)
             raise PrepFailure(
                 TOPOLOGY_INVALID,
                 "topology gates failed",
                 tuple({"reason": f.reason, "ids": list(f.ids), "count": f.count} for f in failures),
             )
-
     # Step 8: artifacts.
     with run.step("build-artifacts"):
         stored_boundary = ports.blob.get(job.input_key)
@@ -486,6 +529,7 @@ def _prepare(
                 study_box=study_box,
                 stops=stops,
                 transit_routes=routes,
+                gap_bound_meters=settings.road_gap_bound_meters,
             ),
             "conversionSettings": settings.to_document(
                 netconvert_version=version,
@@ -495,7 +539,11 @@ def _prepare(
             "idMapping": id_mapping,
             "networkIdIndex": build_network_id_index(net, revision_id, stops, routes),
             "featureIndex": build_feature_index(
-                net, network_revision_id=revision_id, projection=projection, bbox_wgs84=bbox
+                net,
+                network_revision_id=revision_id,
+                projection=projection,
+                bbox_wgs84=bbox,
+                gap_bound_meters=settings.road_gap_bound_meters,
             ),
         }
         artifact_bytes: dict[str, bytes] = {k: document_bytes(v) for k, v in documents.items()}
@@ -548,7 +596,7 @@ def _prepare(
         if not status.to_ready(ports.db, job.project_id, job.area_id, revision_id):
             raise PrepFailure(PREPARATION_TASK_FAILED, "study area left VALIDATING")
     run.log("info", "network revision ready", outcome="READY", networkRevisionId=revision_id)
-    return PrepOutcome("READY", 0, network_revision_id=revision_id)
+    return PrepOutcome("READY", 0, network_revision_id=revision_id, quality=metrics)
 
 
 # ---------------------------------------------------------------------------

@@ -17,7 +17,18 @@ from .settings import ConversionSettings
 
 MAX_REPORTED_IDS = MAX_REASON_IDS  # the StudyArea contract's per-reason id cap
 
-GateReason = Literal["UNREACHABLE_REGION", "ORPHAN_EDGE", "LANE_DISCONTINUITY", "SIGNAL_UNRESOLVED"]
+GateReason = Literal[
+    "UNREACHABLE_REGION",
+    "ORPHAN_EDGE",
+    "LANE_DISCONTINUITY",
+    "SIGNAL_UNRESOLVED",
+    # Quality gates of settings 1.3.0 (``quality.py``).
+    "EXTENT_EXCEEDED",
+    "TOO_MANY_COMPONENTS",
+    "DEAD_END_SHARE",
+    "LOW_NAME_COVERAGE",
+    "SERVICE_EDGE_SHARE",
+]
 
 
 @dataclass(frozen=True)
@@ -109,13 +120,20 @@ def _unreachable_region(net: NetModel, settings: ConversionSettings) -> GateFail
 
 
 def _orphan_edges(net: NetModel) -> GateFailure | None:
+    """An edge with no connection. Only edges that matter are judged: vehicle-permitted ones, or
+    any edge inside the study area. Non-drivable fragments outside it (for example a footway or
+    a delivery-only service piece in the buffer) cannot sever a simulated road, so they do not
+    fail a build."""
     normal = {e.edge_id for e in net.edges if e.is_normal}
+    judged = {
+        e.edge_id for e in net.edges if e.is_normal and (e.is_vehicle_permitted or e.in_study_area)
+    }
     connected: set[str] = set()
     for c in net.connections:
         if c.from_edge_id in normal and c.to_edge_id in normal:
             connected.add(c.from_edge_id)
             connected.add(c.to_edge_id)
-    return _failure("ORPHAN_EDGE", normal - connected)
+    return _failure("ORPHAN_EDGE", judged - connected)
 
 
 def _lane_discontinuity(net: NetModel) -> GateFailure | None:

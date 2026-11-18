@@ -2,7 +2,7 @@
 // inert; focus moves to "Scenario name" on open, Tab and Shift+Tab wrap inside, Escape acts as
 // "Cancel", and focus returns to "Create scenario" on close (25.16). The disabled reason and every
 // field error are linked by `aria-describedby` and announced (25.17).
-import { BODY_TEXT, FIELD_ROW, LEGEND } from '../styles';
+import { BODY_TEXT, FIELD_ROW, FIELDSET, INLINE_ROW, LEGEND, MUTED_TEXT } from '../styles';
 import {
   useEffect,
   useId,
@@ -58,6 +58,8 @@ export function CreateScenarioDialog(props: {
   const availability = useAvailability();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+  // Where focus goes once the dialog has closed instead of the opener (the zones panel link).
+  const afterCloseFocus = useRef<HTMLElement | null>(null);
   const titleId = useId();
   const nameId = useId();
   const nameErrId = useId();
@@ -81,6 +83,12 @@ export function CreateScenarioDialog(props: {
     const dialog = dialogRef.current;
     if (dialog === null) return undefined;
     const restore = (): void => {
+      const detour = afterCloseFocus.current;
+      afterCloseFocus.current = null;
+      if (detour !== null) {
+        detour.focus();
+        return;
+      }
       const target = props.returnFocusTo.current;
       if (target !== null && target.isConnected) target.focus();
     };
@@ -115,6 +123,7 @@ export function CreateScenarioDialog(props: {
     hasReadyZoneSet: state.zones.kind !== 'none' && state.zones.activeId !== null,
     inFlight: cs.submit.kind === 'inFlight',
   });
+  const noDemand = revisions.length === 0;
   const close = (): void => {
     dispatch({ type: 'createScenarioClosed' });
   };
@@ -123,6 +132,9 @@ export function CreateScenarioDialog(props: {
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
+      // Tailwind preflight zeroes margin and padding, which removes the browser's own centering
+      // and padding of a modal <dialog>; the classes restore both and style the ::backdrop.
+      className="m-auto max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg border border-line-strong bg-raised p-6 text-on-surface shadow-xl backdrop:bg-black/70"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -136,12 +148,12 @@ export function CreateScenarioDialog(props: {
         close();
       }}
     >
-      <h2 id={titleId}>{t('editor.createScenario.open')}</h2>
+      <h2 id={titleId} className="m-0 mb-3 font-headline text-lg font-semibold">{t('editor.createScenario.open')}</h2>
       <SyntheticDemandBanner sticky={false} />
-      <div className={FIELD_ROW}>
+      <div className={`${FIELD_ROW} mt-4`}>
         <label className="text-sm font-medium text-on-surface" htmlFor={nameId}>
           {t('editor.createScenario.name')}
-        </label>{' '}
+        </label>
         <input
           className={CONTROL_CLASS}
           ref={nameRef}
@@ -161,7 +173,10 @@ export function CreateScenarioDialog(props: {
           </span>
         ) : null}
       </div>
-      <fieldset aria-describedby={groupErrors.length > 0 ? groupErrId : undefined}>
+      <fieldset
+        className={`${FIELDSET} mt-4`}
+        aria-describedby={groupErrors.length > 0 ? groupErrId : undefined}
+      >
         <legend className={LEGEND}>{t('editor.createScenario.demandRevision')}</legend>
         {cs.revisions.kind === 'loading' ? (
           <p role="status" className={BODY_TEXT}>
@@ -169,9 +184,24 @@ export function CreateScenarioDialog(props: {
           </p>
         ) : null}
         {cs.revisions.kind === 'failed' ? <ErrorMessage error={cs.revisions.error} /> : null}
+        {cs.revisions.kind === 'ready' && noDemand ? (
+          <div className="flex flex-col items-start gap-2">
+            <p className={BODY_TEXT}>{t('editor.createScenario.noDemandHint')}</p>
+            <button
+              type="button"
+              className={buttonClass()}
+              onClick={() => {
+                afterCloseFocus.current = document.getElementById('ed-zones-h');
+                close();
+              }}
+            >
+              {t('editor.createScenario.goToZones')}
+            </button>
+          </div>
+        ) : null}
         {revisions.map((r) => (
           <div key={r.demandRevisionId}>
-            <label>
+            <label className="flex min-h-9 items-center gap-2 text-sm text-on-surface">
               <input
                 type="radio"
                 name="ed-create-demand"
@@ -180,7 +210,7 @@ export function CreateScenarioDialog(props: {
                 onChange={() => {
                   dispatch({ type: 'createScenarioSelect', demandRevisionId: r.demandRevisionId });
                 }}
-              />{' '}
+              />
               {t('editor.createScenario.demandOption', { demandRevisionId: r.demandRevisionId })}
             </label>
           </div>
@@ -200,7 +230,12 @@ export function CreateScenarioDialog(props: {
           }}
         />
       ) : null}
-      <div>
+      <div className={`${INLINE_ROW} mt-5 justify-end`}>
+        {control.kind === 'disabled' ? (
+          <span id={reasonId} className={`${MUTED_TEXT} mr-auto`}>
+            {t(control.reasonKey)}
+          </span>
+        ) : null}
         <button
           type="button"
           className={buttonClass()}
@@ -208,7 +243,7 @@ export function CreateScenarioDialog(props: {
           onClick={close}
         >
           {t('editor.common.cancel')}
-        </button>{' '}
+        </button>
         <button
           type="button"
           className={buttonClass('primary')}
@@ -220,7 +255,6 @@ export function CreateScenarioDialog(props: {
         >
           {t('editor.createScenario.submit')}
         </button>
-        {control.kind === 'disabled' ? <span id={reasonId}> {t(control.reasonKey)}</span> : null}
       </div>
     </dialog>
   );

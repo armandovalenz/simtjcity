@@ -3,8 +3,9 @@
 // current one, with the comparability warning; "Switch demand" in a confirmation dialog with
 // "Cancel" focused is the only control that sends the request. Disabled while the street changes
 // are unsaved (24.7). Not rendered in Area_Mode (25.5).
+import { BODY_TEXT, FIELDSET, LEGEND, PANEL_SECTION, PANEL_SUBHEADING } from '../styles';
 import { useId, useRef, useState, type ReactElement } from 'react';
-import { ConfirmDialog, ErrorMessage } from '../../../shared';
+import { ConfirmDialog, ErrorMessage, buttonClass } from '../../../shared';
 import { useEditorT } from '../i18n/editor-messages';
 import { hasUnsavedChanges } from '../session/editor-state';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
@@ -41,21 +42,24 @@ export function DemandSwitchControl(): ReactElement | null {
   const sw = demand.switchState;
   const busy = sw.kind === 'inFlight';
   const warning = (
-    <p id={warningId}>
+    <p id={warningId} className={BODY_TEXT}>
       <span aria-hidden="true">{t('editor.common.warningMark')} </span>
       {t('editor.demandSwitch.warning')}
     </p>
   );
 
   return (
-    <section aria-labelledby="ed-demand-switch-h">
-      <h4 id="ed-demand-switch-h">{t('editor.demandSwitch.open')}</h4>
-      <p>{t('editor.demandSwitch.current', { demandRevisionId: current })}</p>
+    <section className={PANEL_SECTION} aria-labelledby="ed-demand-switch-h">
+      <h4 className={PANEL_SUBHEADING} id="ed-demand-switch-h">
+        {t('editor.demandSwitch.open')}
+      </h4>
+      <p className={BODY_TEXT}>{t('editor.demandSwitch.current', { demandRevisionId: current })}</p>
       {canSwitch ? (
         <>
           <button
             ref={openRef}
             type="button"
+            className={buttonClass()}
             disabled={dirty || busy || state.projectGone}
             aria-describedby={dirty ? reasonId : undefined}
             aria-expanded={listing}
@@ -71,16 +75,18 @@ export function DemandSwitchControl(): ReactElement | null {
             <div>
               {warning}
               {demand.revisions.kind === 'loading' ? (
-                <p role="status">{t('editor.load.loading')}</p>
+                <p role="status" className={BODY_TEXT}>
+                  {t('editor.load.loading')}
+                </p>
               ) : null}
               {demand.revisions.kind === 'failed' ? (
                 <ErrorMessage error={demand.revisions.error} />
               ) : null}
               {demand.revisions.kind === 'ready' && offered.length === 0 ? (
-                <p>{t('editor.demandSwitch.noOther')}</p>
+                <p className={BODY_TEXT}>{t('editor.demandSwitch.noOther')}</p>
               ) : null}
-              <fieldset>
-                <legend>{t('editor.createScenario.demandRevision')}</legend>
+              <fieldset className={FIELDSET}>
+                <legend className={LEGEND}>{t('editor.createScenario.demandRevision')}</legend>
                 {offered.map((r) => (
                   <div key={r.demandRevisionId}>
                     <label>
@@ -104,6 +110,7 @@ export function DemandSwitchControl(): ReactElement | null {
               </fieldset>
               <button
                 type="button"
+                className={buttonClass()}
                 disabled={target === null || busy}
                 onClick={() => {
                   setConfirming(true);
@@ -131,14 +138,20 @@ export function DemandSwitchControl(): ReactElement | null {
           >
             {warning}
           </ConfirmDialog>
-          {busy ? <p role="status">{t('editor.demandSwitch.inFlight')}</p> : null}
+          {busy ? (
+            <p role="status" className={BODY_TEXT}>
+              {t('editor.demandSwitch.inFlight')}
+            </p>
+          ) : null}
           {sw.kind === 'failed' ? (
             <div>
               {sw.error.envelope.code === 'VALIDATION_ERROR' &&
               (
                 (sw.error.envelope as { fieldErrors?: Array<{ code: string }> }).fieldErrors ?? []
               ).some((f) => f.code === 'DEMAND_REVISION_UNCHANGED') ? (
-                <p role="alert">{t('editor.demandSwitch.error.DEMAND_REVISION_UNCHANGED')}</p>
+                <p role="alert" className={BODY_TEXT}>
+                  {t('editor.demandSwitch.error.DEMAND_REVISION_UNCHANGED')}
+                </p>
               ) : null}
               <ErrorMessage
                 error={sw.error}
@@ -149,6 +162,7 @@ export function DemandSwitchControl(): ReactElement | null {
               {sw.error.envelope.code === 'VERSION_CONFLICT' ? (
                 <button
                   type="button"
+                  className={buttonClass()}
                   onClick={() => {
                     dispatch({ type: 'demandSwitchReloadConfirmed' });
                   }}
@@ -158,6 +172,7 @@ export function DemandSwitchControl(): ReactElement | null {
               ) : null}
               <button
                 type="button"
+                className={buttonClass()}
                 onClick={() => {
                   dispatch({ type: 'demandSwitchDismissed' });
                 }}

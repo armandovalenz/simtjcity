@@ -2,8 +2,18 @@
 // (18.2): no hidden or disabled control exists for other roles. The box is drawn on the map
 // (BoxLayer, BoxHandle) and edited here through four labeled corner inputs, which are the keyboard
 // and screen-reader twin of the drawing. The Box_Validator is the one `@simtj/geospatial` exports.
+import {
+  ALERT_BOX,
+  BODY_TEXT,
+  FIELDSET,
+  FIELD_ROW,
+  LEGEND,
+  LIST,
+  PANEL_HEADING,
+  PANEL_SECTION,
+} from '../styles';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
-import { ErrorMessage } from '../../../shared';
+import { ErrorMessage, buttonClass, CONTROL_CLASS } from '../../../shared';
 import { useEditorT } from '../i18n/editor-messages';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
 import { boxMessages, failureKey, prepareState, statusKey } from './area-status';
@@ -36,9 +46,12 @@ function CornerInput(props: {
     props.onCommit({ ...props.draft, [props.corner]: roundCoord(value) });
   };
   return (
-    <div>
-      <label htmlFor={id}>{t(`editor.studyArea.corner.${props.corner}`)}</label>{' '}
+    <div className={FIELD_ROW}>
+      <label className="text-sm font-medium text-on-surface" htmlFor={id}>
+        {t(`editor.studyArea.corner.${props.corner}`)}
+      </label>{' '}
       <input
+        className={CONTROL_CLASS}
         id={id}
         type="text"
         inputMode="decimal"
@@ -85,11 +98,15 @@ export function StudyAreaSelector(): ReactElement | null {
   const create = selector.create;
 
   return (
-    <section aria-labelledby="ed-study-area-h">
-      <h3 id="ed-study-area-h">{t('editor.studyArea.heading')}</h3>
-      <p>{t('editor.studyArea.instructions')}</p>
+    <section className={PANEL_SECTION} aria-labelledby="ed-study-area-h">
+      <h3 className={PANEL_HEADING} id="ed-study-area-h">
+        {t('editor.studyArea.heading')}
+      </h3>
+      <p className={BODY_TEXT}>{t('editor.studyArea.instructions')}</p>
       {fixture.kind === 'loading' ? (
-        <p role="status">{t('editor.studyArea.loadingFixture')}</p>
+        <p role="status" className={BODY_TEXT}>
+          {t('editor.studyArea.loadingFixture')}
+        </p>
       ) : null}
       {fixture.kind === 'failed' ? (
         <ErrorMessage
@@ -101,9 +118,12 @@ export function StudyAreaSelector(): ReactElement | null {
       ) : null}
       {fixture.kind === 'ready' && draft !== null ? (
         <>
-          <div>
-            <label htmlFor={nameId}>{t('editor.studyArea.name')}</label>{' '}
+          <div className={FIELD_ROW}>
+            <label className="text-sm font-medium text-on-surface" htmlFor={nameId}>
+              {t('editor.studyArea.name')}
+            </label>{' '}
             <input
+              className={CONTROL_CLASS}
               id={nameId}
               type="text"
               value={selector.name}
@@ -114,8 +134,8 @@ export function StudyAreaSelector(): ReactElement | null {
               }}
             />
           </div>
-          <fieldset>
-            <legend>{t('editor.studyArea.cornersLegend')}</legend>
+          <fieldset className={FIELDSET}>
+            <legend className={LEGEND}>{t('editor.studyArea.cornersLegend')}</legend>
             {CORNERS.map((corner) => (
               <CornerInput
                 key={corner}
@@ -128,7 +148,7 @@ export function StudyAreaSelector(): ReactElement | null {
               />
             ))}
           </fieldset>
-          <p role="status">
+          <p role="status" className={BODY_TEXT}>
             {validation?.areaKm2 === null || validation === null
               ? null
               : t('editor.studyArea.size', {
@@ -138,7 +158,7 @@ export function StudyAreaSelector(): ReactElement | null {
           </p>
           <div aria-live="polite">
             {validation?.valid === true && selector.serverCodes.length === 0 ? (
-              <p>{t('editor.studyArea.valid')}</p>
+              <p className={BODY_TEXT}>{t('editor.studyArea.valid')}</p>
             ) : (
               boxMessages([...(validation?.codes ?? []), ...selector.serverCodes]).map((key) => (
                 <p key={key}>{t(key, { maxKm2 })}</p>
@@ -147,6 +167,7 @@ export function StudyAreaSelector(): ReactElement | null {
           </div>
           <button
             type="button"
+            className={buttonClass('primary')}
             disabled={control.kind === 'disabled'}
             aria-describedby={control.kind === 'disabled' ? reasonId : undefined}
             onClick={() => {
@@ -158,17 +179,25 @@ export function StudyAreaSelector(): ReactElement | null {
           {control.kind === 'disabled' && control.reasonKey !== null ? (
             <span id={reasonId}> {t(control.reasonKey, { maxKm2 })}</span>
           ) : null}
-          <p>{t('editor.studyArea.comparability')}</p>
+          <p className={BODY_TEXT}>{t('editor.studyArea.comparability')}</p>
         </>
       ) : null}
-      {status === null ? null : <p role="status">{t(status)}</p>}
+      {status === null ? null : (
+        <p role="status" className={BODY_TEXT}>
+          {t(status)}
+        </p>
+      )}
       {area?.status === 'FAILED' && area.failure !== undefined ? (
-        <div role="alert">
-          <p>{t('editor.studyArea.failure.code', { code: area.failure.code })}</p>
+        <div role="alert" className={ALERT_BOX}>
+          <p className={BODY_TEXT}>
+            {t('editor.studyArea.failure.code', { code: area.failure.code })}
+          </p>
           {failureKey(area.failure.code) === null ? null : (
-            <p>{t(failureKey(area.failure.code) as NonNullable<ReturnType<typeof failureKey>>)}</p>
+            <p className={BODY_TEXT}>
+              {t(failureKey(area.failure.code) as NonNullable<ReturnType<typeof failureKey>>)}
+            </p>
           )}
-          <ul>
+          <ul className={LIST}>
             {area.failure.reasons.map((r, i) => (
               <li key={`${r.reason}:${String(i)}`}>
                 {t('editor.studyArea.failure.reason', { reason: r.reason, count: String(r.count) })}
@@ -189,6 +218,7 @@ export function StudyAreaSelector(): ReactElement | null {
       {area?.status === 'READY' ? (
         <button
           type="button"
+          className={buttonClass('primary')}
           onClick={() => {
             dispatch({ type: 'studyAreaOpenArea' });
           }}

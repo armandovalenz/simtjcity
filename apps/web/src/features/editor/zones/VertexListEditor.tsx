@@ -1,6 +1,8 @@
 // Vertex_List_Editor (Requirements 20.6, 20.7, 20.19): the keyboard and screen-reader twin of the
 // zone polygon on the map. One row per vertex in ring order with labeled longitude and latitude
 // inputs, "Add vertex after", "Remove vertex", "Move up" and "Move down".
+import { LIST } from '../styles';
+import { buttonClass, CONTROL_CLASS } from '../../../shared';
 import { useEffect, useId, useState, type ReactElement } from 'react';
 import { useEditorT } from '../i18n/editor-messages';
 import { useAvailability, useDispatch } from '../session/store';
@@ -25,8 +27,11 @@ function CoordInput(props: {
   };
   return (
     <span>
-      <label htmlFor={id}>{props.label}</label>{' '}
+      <label className="text-sm font-medium text-on-surface" htmlFor={id}>
+        {props.label}
+      </label>{' '}
       <input
+        className={CONTROL_CLASS}
         id={id}
         type="text"
         inputMode="decimal"
@@ -58,7 +63,7 @@ export function VertexListEditor(props: { readonly zone: ZoneDraftZone }): React
     dispatch(o);
   };
   return (
-    <ol aria-label={t('editor.zones.editVertices')}>
+    <ol className={LIST} aria-label={t('editor.zones.editVertices')}>
       {zone.vertices.map((v, i) => {
         const number = String(i + 1);
         const next = zone.vertices[(i + 1) % n] ?? v;
@@ -88,6 +93,7 @@ export function VertexListEditor(props: { readonly zone: ZoneDraftZone }): React
             />{' '}
             <button
               type="button"
+              className={buttonClass()}
               aria-label={t('editor.zones.vertex.addAfter', { n: number })}
               onClick={() => {
                 op({
@@ -105,6 +111,7 @@ export function VertexListEditor(props: { readonly zone: ZoneDraftZone }): React
             </button>{' '}
             <button
               type="button"
+              className={buttonClass()}
               aria-label={t('editor.zones.vertex.removeN', { n: number })}
               onClick={() => {
                 op({ type: 'zoneVertexOp', zoneId: zone.zoneId, op: { kind: 'remove', index: i } });
@@ -114,6 +121,7 @@ export function VertexListEditor(props: { readonly zone: ZoneDraftZone }): React
             </button>{' '}
             <button
               type="button"
+              className={buttonClass()}
               disabled={i === 0}
               aria-label={t('editor.zones.vertex.moveUpN', { n: number })}
               onClick={() => {
@@ -124,6 +132,7 @@ export function VertexListEditor(props: { readonly zone: ZoneDraftZone }): React
             </button>{' '}
             <button
               type="button"
+              className={buttonClass()}
               disabled={i === n - 1}
               aria-label={t('editor.zones.vertex.moveDownN', { n: number })}
               onClick={() => {

@@ -4,9 +4,10 @@
 // "Link gateway road segment" takes the road segment selected on the map (the Spatial_Lookup) or one
 // chosen from the list. The list holds `gatewayCandidateEdges` within the Gateway_Tolerance of the
 // study area box (the manifest's tolerance, else the default); the Zone_Set_Service still checks it.
+import { BODY_TEXT, FIELD_ROW, LEGEND, LIST, PANEL_HEADING } from '../styles';
 import { useId, useMemo, useState, type ReactElement } from 'react';
 import { DEFAULT_GATEWAY_TOLERANCE_METERS, gatewayCandidateEdges } from '@simtj/geospatial';
-import { ErrorMessage } from '../../../shared';
+import { ErrorMessage, buttonClass, CONTROL_CLASS } from '../../../shared';
 import { useEditorT } from '../i18n/editor-messages';
 import { zoneSaveBlock } from '../session/reduce-aux';
 import { zoneDraftDirty } from '../session/editor-state';
@@ -57,10 +58,13 @@ export function ZoneDrawingTool(): ReactElement | null {
         }
       }}
     >
-      <h3 id="ed-zone-tool-h">{t('editor.zones.tool.heading')}</h3>
-      {dirty ? <p>{t('editor.zones.unsaved')}</p> : null}
+      <h3 className={PANEL_HEADING} id="ed-zone-tool-h">
+        {t('editor.zones.tool.heading')}
+      </h3>
+      {dirty ? <p className={BODY_TEXT}>{t('editor.zones.unsaved')}</p> : null}
       <button
         type="button"
+        className={buttonClass()}
         aria-pressed={zones.drawing}
         disabled={saving}
         onClick={() => {
@@ -71,12 +75,13 @@ export function ZoneDrawingTool(): ReactElement | null {
       </button>
       {zones.drawing ? (
         <div>
-          <p>{t('editor.zones.tool.drawing')}</p>
-          <p role="status">
+          <p className={BODY_TEXT}>{t('editor.zones.tool.drawing')}</p>
+          <p role="status" className={BODY_TEXT}>
             {t('editor.zones.tool.pending', { count: String(zones.pending.length) })}
           </p>
           <button
             type="button"
+            className={buttonClass()}
             onClick={() => {
               dispatch({ type: 'zoneDrawFinished' });
             }}
@@ -86,9 +91,12 @@ export function ZoneDrawingTool(): ReactElement | null {
         </div>
       ) : null}
       {draft.zones.length > 0 ? (
-        <div>
-          <label htmlFor={zoneSelectId}>{t('editor.zones.tool.zoneLabel')}</label>{' '}
+        <div className={FIELD_ROW}>
+          <label className="text-sm font-medium text-on-surface" htmlFor={zoneSelectId}>
+            {t('editor.zones.tool.zoneLabel')}
+          </label>{' '}
           <select
+            className={CONTROL_CLASS}
             id={zoneSelectId}
             value={zones.selectedZoneId ?? ''}
             onChange={(e) => {
@@ -107,11 +115,16 @@ export function ZoneDrawingTool(): ReactElement | null {
       ) : null}
       {selected === null ? null : (
         <fieldset disabled={saving}>
-          <legend>{selected.name === '' ? selected.zoneId : selected.name}</legend>
+          <legend className={LEGEND}>
+            {selected.name === '' ? selected.zoneId : selected.name}
+          </legend>
           {availability['zones.name'] ? (
-            <div>
-              <label htmlFor={nameId}>{t('editor.zones.name')}</label>{' '}
+            <div className={FIELD_ROW}>
+              <label className="text-sm font-medium text-on-surface" htmlFor={nameId}>
+                {t('editor.zones.name')}
+              </label>{' '}
               <input
+                className={CONTROL_CLASS}
                 id={nameId}
                 type="text"
                 value={selected.name}
@@ -123,9 +136,12 @@ export function ZoneDrawingTool(): ReactElement | null {
             </div>
           ) : null}
           {availability['zones.kind'] ? (
-            <div>
-              <label htmlFor={kindId}>{t('editor.zones.kind')}</label>{' '}
+            <div className={FIELD_ROW}>
+              <label className="text-sm font-medium text-on-surface" htmlFor={kindId}>
+                {t('editor.zones.kind')}
+              </label>{' '}
               <select
+                className={CONTROL_CLASS}
                 id={kindId}
                 value={selected.kind}
                 onChange={(e) => {
@@ -143,9 +159,12 @@ export function ZoneDrawingTool(): ReactElement | null {
           ) : null}
           <VertexListEditor zone={selected} />
           {selected.kind === 'SURROUNDING' && availability['zones.linkGateway'] ? (
-            <div>
-              <label htmlFor={edgeSelectId}>{t('editor.zones.tool.gatewayEdge')}</label>{' '}
+            <div className={FIELD_ROW}>
+              <label className="text-sm font-medium text-on-surface" htmlFor={edgeSelectId}>
+                {t('editor.zones.tool.gatewayEdge')}
+              </label>{' '}
               <select
+                className={CONTROL_CLASS}
                 id={edgeSelectId}
                 value={edgeChoice !== '' ? edgeChoice : (mapSelectedEdge ?? '')}
                 onChange={(e) => {
@@ -161,6 +180,7 @@ export function ZoneDrawingTool(): ReactElement | null {
               </select>{' '}
               <button
                 type="button"
+                className={buttonClass()}
                 onClick={() => {
                   const edgeId = edgeChoice !== '' ? edgeChoice : mapSelectedEdge;
                   if (edgeId !== null && edgeId !== '') {
@@ -171,13 +191,14 @@ export function ZoneDrawingTool(): ReactElement | null {
               >
                 {t('editor.zones.linkGateway')}
               </button>
-              <ul>
+              <ul className={LIST}>
                 {selected.gatewayEdgeIds.map((edgeId) => (
-                  <li key={edgeId}>
+                  <li key={edgeId} className="py-0.5">
                     {edgeName(edgeId)}{' '}
                     {availability['zones.unlinkGateway'] ? (
                       <button
                         type="button"
+                        className={buttonClass()}
                         aria-label={t('editor.zones.tool.unlinkN', { edgeName: edgeName(edgeId) })}
                         onClick={() => {
                           dispatch({
@@ -198,6 +219,7 @@ export function ZoneDrawingTool(): ReactElement | null {
           {availability['zones.delete'] ? (
             <button
               type="button"
+              className={buttonClass()}
               onClick={() => {
                 dispatch({ type: 'zoneDeleted', zoneId: selected.zoneId });
               }}
@@ -211,6 +233,7 @@ export function ZoneDrawingTool(): ReactElement | null {
         <div>
           <button
             type="button"
+            className={buttonClass()}
             disabled={saving || block !== null || !dirty}
             aria-describedby={block !== null ? reasonId : undefined}
             onClick={() => {
@@ -225,7 +248,11 @@ export function ZoneDrawingTool(): ReactElement | null {
               {t(block === 'noZones' ? 'editor.zones.noZones' : 'editor.zones.nameRequired')}
             </span>
           )}
-          {saving ? <p role="status">{t('editor.zones.tool.saving')}</p> : null}
+          {saving ? (
+            <p role="status" className={BODY_TEXT}>
+              {t('editor.zones.tool.saving')}
+            </p>
+          ) : null}
         </div>
       ) : null}
       {zones.save.kind === 'failed' ? (
@@ -257,6 +284,7 @@ export function ZoneDrawingTool(): ReactElement | null {
           />
           <button
             type="button"
+            className={buttonClass()}
             onClick={() => {
               dispatch({ type: 'zoneSaveDismissed' });
             }}

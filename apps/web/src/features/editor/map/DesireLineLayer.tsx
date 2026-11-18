@@ -67,22 +67,11 @@ export function DesireLineLayer(): ReactElement | null {
 
   if (!shown) return null;
   return (
-    <div
-      style={{
-        position: 'absolute',
-        right: 8,
-        bottom: 28,
-        padding: '4px 8px',
-        background: 'var(--surface-raised)',
-        color: 'var(--on-surface)',
-        fontSize: 12,
-        maxWidth: 320,
-      }}
-    >
-      <p style={{ margin: 0 }}>
+    <div className="absolute bottom-7 max-w-80 rounded-md border border-line bg-raised px-2 py-1 text-xs text-on-surface right-2">
+      <p className="m-0">
         <strong>{t('editor.demand.syntheticLabel')}</strong> {t('editor.desireLines.notSimulated')}
       </p>
-      <p style={{ margin: 0 }}>{t('editor.desireLines.legend')}</p>
+      <p className="m-0">{t('editor.desireLines.legend')}</p>
     </div>
   );
 }

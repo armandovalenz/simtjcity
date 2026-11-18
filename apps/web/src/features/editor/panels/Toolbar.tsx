@@ -2,7 +2,7 @@
 // "Save as new version". Denied controls are not rendered at all (15.7). Keyboard shortcuts live on
 // the editor root: Ctrl+Z / Cmd+Z undo, Ctrl+Shift+Z / Cmd+Shift+Z redo, ignored inside text fields.
 import type { KeyboardEvent, ReactElement } from 'react';
-import { useT } from '../../../shared';
+import { useT, buttonClass } from '../../../shared';
 import { hasUnsavedChanges } from '../session/editor-state';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
 import { useId } from 'react';
@@ -47,10 +47,15 @@ export function Toolbar(): ReactElement | null {
   const dirty = hasUnsavedChanges(state);
   const invalid = errors > 0;
   return (
-    <div role="toolbar" aria-label={t('editor.toolbar.label')}>
+    <div
+      role="toolbar"
+      aria-label={t('editor.toolbar.label')}
+      className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-raised p-3"
+    >
       {availability.undo ? (
         <button
           type="button"
+          className={buttonClass()}
           disabled={inFlight || state.history.past.length === 0}
           onClick={() => {
             dispatch({ type: 'undo' });
@@ -62,6 +67,7 @@ export function Toolbar(): ReactElement | null {
       {availability.redo ? (
         <button
           type="button"
+          className={buttonClass()}
           disabled={inFlight || state.history.future.length === 0}
           onClick={() => {
             dispatch({ type: 'redo' });
@@ -70,11 +76,14 @@ export function Toolbar(): ReactElement | null {
           {t('editor.toolbar.redo')}
         </button>
       ) : null}
-      {dirty ? <span>{t('editor.toolbar.unsaved')}</span> : null}
+      {dirty ? (
+        <span className="text-sm text-on-surface">{t('editor.toolbar.unsaved')}</span>
+      ) : null}
       {availability.save ? (
         <>
           <button
             type="button"
+            className={buttonClass('primary')}
             disabled={inFlight || invalid || !dirty}
             aria-describedby={invalid ? noteId : undefined}
             onClick={() => {
@@ -84,7 +93,9 @@ export function Toolbar(): ReactElement | null {
             {t('editor.save.button')}
           </button>
           {invalid ? (
-            <span id={noteId}>{t('editor.save.fixErrors', { count: String(errors) })}</span>
+            <span id={noteId} className="text-xs text-danger-text">
+              {t('editor.save.fixErrors', { count: String(errors) })}
+            </span>
           ) : null}
         </>
       ) : null}

@@ -158,6 +158,7 @@ function synthApp(env: Env, outdir: string): import('aws-cdk-lib/cx-api').CloudA
     cognitoDomainUrl: auth.cognitoDomainUrl,
     apiBaseUrl: api.apiBaseUrl,
     iotEndpointAddress: realtime.iotEndpointAddress,
+    artifactBucket: storage.artifactBucket,
     ...(cost.fallbackFlag !== undefined
       ? { fallbackFlagParameterName: `/simtj/${config.env}/flags/fallbackMode` }
       : {}),

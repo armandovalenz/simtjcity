@@ -55,6 +55,7 @@ function referenceDirectives(i: CspInput): Record<string, string[]> {
       i.apiOrigin,
       i.cognitoOrigin,
       i.iotWssOrigin,
+      i.artifactOrigin,
       MAPTILER_ORIGIN,
       ...terrain,
     ]),
@@ -101,6 +102,7 @@ const cspInputArb: fc.Arbitrary<CspInput> = fc
     apiOrigin: originArb,
     cognitoOrigin: originArb,
     iotWssOrigin: originArb,
+    artifactOrigin: originArb,
     terrainOrigin: fc.option(originArb, { nil: undefined }),
     extraStyleSrc: fc.option(fc.array(originArb, { maxLength: 6 }), { nil: undefined }),
   })
@@ -109,6 +111,7 @@ const cspInputArb: fc.Arbitrary<CspInput> = fc
       apiOrigin: r.apiOrigin,
       cognitoOrigin: r.cognitoOrigin,
       iotWssOrigin: r.iotWssOrigin,
+      artifactOrigin: r.artifactOrigin,
     };
     // Add optional keys only when present — the contract uses
     // exactOptionalPropertyTypes, so an explicit `undefined` is not allowed.
@@ -147,6 +150,7 @@ describe('Feature: infrastructure-security', () => {
           input.apiOrigin,
           input.cognitoOrigin,
           input.iotWssOrigin,
+          input.artifactOrigin,
           MAPTILER_ORIGIN,
         ]) {
           expect(byName['connect-src']).toContain(origin);
@@ -162,6 +166,7 @@ describe('Feature: infrastructure-security', () => {
             apiOrigin: input.apiOrigin,
             cognitoOrigin: input.cognitoOrigin,
             iotWssOrigin: input.iotWssOrigin,
+            artifactOrigin: input.artifactOrigin,
             ...(input.extraStyleSrc !== undefined ? { extraStyleSrc: input.extraStyleSrc } : {}),
           });
           for (const name of DIRECTIVE_ORDER) {

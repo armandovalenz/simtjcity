@@ -219,6 +219,12 @@ export interface WebStackProps extends SimtjStackProps {
    */
   readonly iotEndpointAddress: string;
   /**
+   * The Artifact_Bucket (Storage_Stack `artifactBucket`). Its regional domain
+   * name is the CSP `connect-src` origin for browser fetches of presigned
+   * artifact URLs.
+   */
+  readonly artifactBucket: IBucket;
+  /**
    * The name of the `demo` Fallback_Flag SSM parameter
    * (`/simtj/<env>/flags/fallbackMode`), or `undefined` in `dev` where no such
    * parameter exists (A-40). When set, the stack resolves its value at deploy
@@ -508,6 +514,7 @@ export class WebStack extends SimtjStack {
       apiOrigin: props.apiBaseUrl,
       cognitoOrigin: props.cognitoDomainUrl,
       iotWssOrigin: `wss://${props.iotEndpointAddress}`,
+      artifactOrigin: `https://${props.artifactBucket.bucketRegionalDomainName}`,
       ...(this.config.tiles.terrainSourceUrl !== undefined
         ? { terrainOrigin: originOf(this.config.tiles.terrainSourceUrl) }
         : {}),

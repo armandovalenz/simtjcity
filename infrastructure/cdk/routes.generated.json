@@ -110,6 +110,12 @@
       "agentThrottle": false
     },
     {
+      "method": "GET",
+      "path": "/projects/{projectId}/areas",
+      "component": "area",
+      "agentThrottle": false
+    },
+    {
       "method": "POST",
       "path": "/projects/{projectId}/areas",
       "component": "area",
@@ -119,6 +125,12 @@
       "method": "GET",
       "path": "/projects/{projectId}/areas/{areaId}",
       "component": "area",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/artifacts/{role}",
+      "component": "artifact-access",
       "agentThrottle": false
     },
     {
@@ -143,6 +155,12 @@
       "method": "GET",
       "path": "/projects/{projectId}/areas/{areaId}/zone-sets/{zoneSetRevisionId}",
       "component": "zone-set",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/areas/{areaId}/zone-sets/{zoneSetRevisionId}/artifacts/{role}",
+      "component": "artifact-access",
       "agentThrottle": false
     },
     {
@@ -183,6 +201,12 @@
     },
     {
       "method": "GET",
+      "path": "/projects/{projectId}/demand-revisions/{demandRevisionId}/artifacts/{role}",
+      "component": "artifact-access",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
       "path": "/projects/{projectId}/members",
       "component": "membership",
       "agentThrottle": false
@@ -212,8 +236,20 @@
       "agentThrottle": false
     },
     {
+      "method": "GET",
+      "path": "/projects/{projectId}/scenarios",
+      "component": "version",
+      "agentThrottle": false
+    },
+    {
       "method": "POST",
       "path": "/projects/{projectId}/scenarios",
+      "component": "version",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/scenarios/{scenarioId}",
       "component": "version",
       "agentThrottle": false
     },
@@ -230,9 +266,21 @@
       "agentThrottle": false
     },
     {
+      "method": "GET",
+      "path": "/projects/{projectId}/scenarios/{scenarioId}/versions/{versionId}",
+      "component": "version",
+      "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{projectId}/scenarios/{scenarioId}/versions/{versionId}/artifacts/{role}",
+      "component": "artifact-access",
+      "agentThrottle": false
+    },
+    {
       "method": "POST",
       "path": "/projects/{projectId}/scenarios/{scenarioId}/versions/{versionId}/demand-switch",
-      "component": "demand-input",
+      "component": "version",
       "agentThrottle": false
     },
     {

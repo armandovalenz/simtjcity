@@ -211,6 +211,10 @@ export class AgentsStack extends SimtjStack {
       environmentVariables: {
         BEDROCK_MODEL_ID: config.bedrock.inferenceProfileId,
         API_BASE_URL_PARAMETER: this.apiBaseUrlParameterName(agent, env),
+        // Read by the planning runtime (`SIMTJ_ENV_NAME`) and both runtimes' SigV4
+        // signing (`AWS_REGION`).
+        SIMTJ_ENV_NAME: env,
+        AWS_REGION: config.region,
       },
     });
 

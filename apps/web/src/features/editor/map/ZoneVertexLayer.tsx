@@ -32,6 +32,8 @@ export function ZoneVertexLayer(): ReactElement | null {
   const vertices = zone?.vertices ?? null;
   const zoneId = zone?.zoneId ?? null;
   const live = useRef(vertices);
+  // The vertex handle last grabbed: Delete removes it (keyboard path: the Vertex_List_Editor).
+  const grabbed = useRef<number | null>(null);
   live.current = vertices;
   useEffect(() => {
     const g = group.current;
@@ -42,6 +44,7 @@ export function ZoneVertexLayer(): ReactElement | null {
     if (port === null || zoneId === null || port.project === undefined) return undefined;
     const project = port.project.bind(port);
     let dragging: number | null = null;
+    grabbed.current = null;
     const down = (event: PointerEvent): void => {
       const list = live.current;
       if (list === null) return;
@@ -58,6 +61,7 @@ export function ZoneVertexLayer(): ReactElement | null {
       }
       if (best < 0) return;
       dragging = best;
+      grabbed.current = best;
       port.dragPan?.disable();
     };
     const up = (event: PointerEvent): void => {
@@ -79,5 +83,20 @@ export function ZoneVertexLayer(): ReactElement | null {
       if (dragging !== null) port.dragPan?.enable();
     };
   }, [port, zoneId, dispatch]);
+  useEffect(() => {
+    if (zoneId === null) return undefined;
+    const onKey = (event: KeyboardEvent): void => {
+      const index = grabbed.current;
+      if (index === null || (event.key !== 'Delete' && event.key !== 'Backspace')) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest('input, textarea, select') !== null) return;
+      grabbed.current = null;
+      dispatch({ type: 'zoneVertexOp', zoneId, op: { kind: 'remove', index } });
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [zoneId, dispatch]);
   return null;
 }

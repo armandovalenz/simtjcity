@@ -83,6 +83,8 @@ export type EditorEvent =
   | { readonly type: 'zoneDrawToggled' }
   | { readonly type: 'zoneVertexClicked'; readonly position: readonly [number, number] }
   | { readonly type: 'zoneDrawFinished' }
+  /** Delete or the second click of a double-click while drawing: drops the last pending vertex. */
+  | { readonly type: 'zonePendingVertexRemoved' }
   | { readonly type: 'zoneRenamed'; readonly zoneId: string; readonly name: string }
   | { readonly type: 'zoneKindSet'; readonly zoneId: string; readonly kind: ZoneKind }
   | { readonly type: 'zoneVertexOp'; readonly zoneId: string; readonly op: VertexOp }

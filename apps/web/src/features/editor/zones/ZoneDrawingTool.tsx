@@ -157,7 +157,12 @@ export function ZoneDrawingTool(): ReactElement | null {
               </select>
             </div>
           ) : null}
-          <VertexListEditor zone={selected} />
+          <details>
+            <summary className="cursor-pointer text-sm font-medium text-on-surface">
+              {t('editor.v2.zones.vertices.advanced')}
+            </summary>
+            <VertexListEditor zone={selected} />
+          </details>
           {selected.kind === 'SURROUNDING' && availability['zones.linkGateway'] ? (
             <div className={FIELD_ROW}>
               <label className="text-sm font-medium text-on-surface" htmlFor={edgeSelectId}>

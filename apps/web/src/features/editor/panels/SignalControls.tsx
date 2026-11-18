@@ -1,11 +1,19 @@
-// SignalControls (Requirements 3.1, 3.3): a phase table with base and effective durations, one
-// integer input per phase, and the total cycle length. An input commits on Enter or blur, so one
-// typed number is one undo step. A value outside 1 to 300 shows the message beside the field and
-// dispatches nothing.
-import { BODY_TEXT, TABLE, TABLE_CAPTION, TD, TH } from '../styles';
-import { MAX_SIGNAL_PHASE_SECONDS, MIN_SIGNAL_PHASE_SECONDS } from '@simtj/contracts';
+// SignalControls (Requirements 3.1, 3.3, R28): one slider per phase with the live cycle total and a
+// phase strip preview, each phase saying what changes against the baseline. A slider commits when
+// the pointer is released, a key is released or focus leaves, so one gesture is one undo step. The
+// precise integer inputs (commit on Enter or blur; a value outside 1 to 300 dispatches nothing)
+// live in the collapsible "Advanced" section.
+import { BODY_TEXT, MUTED_TEXT, TABLE, TABLE_CAPTION, TD, TH } from '../styles';
+import {
+  MAX_SIGNAL_CYCLE_SECONDS,
+  MAX_SIGNAL_PHASE_SECONDS,
+  MIN_SIGNAL_CYCLE_SECONDS,
+  MIN_SIGNAL_PHASE_SECONDS,
+} from '@simtj/contracts';
 import { useId, useState, type ReactElement } from 'react';
 import { useT, CONTROL_CLASS } from '../../../shared';
+import { sliderKeyValue } from './slider-keys';
+import { useEditorT } from '../i18n/editor-messages';
 import { useDispatch, useEditorState } from '../session/store';
 import { useEffectiveNetwork } from './use-effective';
 
@@ -91,54 +99,178 @@ function PhaseRow(props: {
   );
 }
 
+function PhaseSlider(props: {
+  readonly junctionId: string;
+  readonly phaseId: string;
+  readonly base: number;
+  readonly effective: number;
+  readonly draft: number | null;
+  readonly disabled: boolean;
+  readonly onDraft: (seconds: number | null) => void;
+}): ReactElement {
+  const te = useEditorT();
+  const dispatch = useDispatch();
+  const id = useId();
+  const shown = props.draft ?? props.effective;
+  const commit = (): void => {
+    const value = props.draft;
+    props.onDraft(null);
+    if (value !== null && value !== props.effective) {
+      dispatch({
+        type: 'edit',
+        action: {
+          kind: 'setSignalPhase',
+          junctionId: props.junctionId,
+          phaseId: props.phaseId,
+          durationSeconds: value,
+        },
+      });
+    }
+  };
+  const delta = shown - props.base;
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="flex justify-between text-sm font-medium text-on-surface">
+        <span>{te('editor.v2.signal.slider', { phaseId: props.phaseId })}</span>
+        <span>{te('editor.v2.signal.sliderText', { seconds: String(shown) })}</span>
+      </label>
+      <input
+        id={id}
+        type="range"
+        min={MIN_SIGNAL_PHASE_SECONDS}
+        max={MAX_SIGNAL_PHASE_SECONDS}
+        step={1}
+        value={shown}
+        disabled={props.disabled}
+        aria-valuetext={te('editor.v2.signal.sliderText', { seconds: String(shown) })}
+        className="w-full accent-primary"
+        onChange={(event) => {
+          props.onDraft(Number(event.target.value));
+        }}
+        onKeyDown={(event) => {
+          const next = sliderKeyValue(
+            event.key,
+            shown,
+            MIN_SIGNAL_PHASE_SECONDS,
+            MAX_SIGNAL_PHASE_SECONDS,
+          );
+          if (next === null) return;
+          event.preventDefault();
+          props.onDraft(next);
+        }}
+        onPointerUp={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+      />
+      <span className={MUTED_TEXT}>
+        {delta === 0
+          ? te('editor.v2.signal.same')
+          : te('editor.v2.signal.delta', { delta: `${delta > 0 ? '+' : ''}${String(delta)}` })}
+      </span>
+    </div>
+  );
+}
 export function SignalControls(props: { readonly junctionId: string }): ReactElement | null {
   const t = useT();
+  const te = useEditorT();
   const state = useEditorState();
   const eff = useEffectiveNetwork();
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, number>>(new Map());
   const info = state.area?.context.junctions.get(props.junctionId);
   if (info === undefined || eff === null) return null;
   const effective = eff.phaseDurations.get(props.junctionId);
   const busy = state.save.kind === 'inFlight';
-  const total = info.phases.reduce(
-    (sum, phase) => sum + (effective?.get(phase.phaseId) ?? phase.durationSeconds),
-    0,
-  );
+  const durationOf = (phaseId: string, fallback: number): number =>
+    drafts.get(phaseId) ?? effective?.get(phaseId) ?? fallback;
+  const total = info.phases.reduce((sum, p) => sum + durationOf(p.phaseId, p.durationSeconds), 0);
+  const baseTotal = info.phases.reduce((sum, p) => sum + p.durationSeconds, 0);
+  const outOfRange = total < MIN_SIGNAL_CYCLE_SECONDS || total > MAX_SIGNAL_CYCLE_SECONDS;
   return (
-    <div className="flex flex-col gap-2">
-      <table className={TABLE}>
-        <caption className={TABLE_CAPTION}>{t('editor.signal.caption')}</caption>
-        <thead>
-          <tr>
-            <th scope="col" className={TH}>
-              {t('editor.signal.colPhase')}
-            </th>
-            <th scope="col" className={TH}>
-              {t('editor.signal.colBase')}
-            </th>
-            <th scope="col" className={TH}>
-              {t('editor.signal.colEffective')}
-            </th>
-            <th scope="col" className={TH}>
-              {t('editor.signal.colEdit')}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {info.phases.map((phase) => (
-            <PhaseRow
-              key={phase.phaseId}
-              junctionId={props.junctionId}
-              phaseId={phase.phaseId}
-              base={phase.durationSeconds}
-              effective={effective?.get(phase.phaseId) ?? phase.durationSeconds}
-              disabled={busy}
-            />
-          ))}
-        </tbody>
-      </table>
-      <p className={`${BODY_TEXT} font-semibold`}>
-        {t('editor.signal.cycleTotal', { seconds: String(total) })}
+    <div className="flex flex-col gap-3">
+      {info.phases.map((phase) => (
+        <PhaseSlider
+          key={phase.phaseId}
+          junctionId={props.junctionId}
+          phaseId={phase.phaseId}
+          base={phase.durationSeconds}
+          effective={effective?.get(phase.phaseId) ?? phase.durationSeconds}
+          draft={drafts.get(phase.phaseId) ?? null}
+          disabled={busy}
+          onDraft={(seconds) => {
+            setDrafts((prev) => {
+              const next = new Map(prev);
+              if (seconds === null) next.delete(phase.phaseId);
+              else next.set(phase.phaseId, seconds);
+              return next;
+            });
+          }}
+        />
+      ))}
+      <div
+        role="img"
+        aria-label={te('editor.v2.signal.strip')}
+        className="flex h-8 w-full overflow-hidden rounded-md border border-line"
+      >
+        {info.phases.map((phase, index) => (
+          <div
+            key={phase.phaseId}
+            style={{ flexGrow: durationOf(phase.phaseId, phase.durationSeconds), flexBasis: 0 }}
+            className={`flex items-center justify-center overflow-hidden text-xs font-semibold text-on-surface ${
+              index % 2 === 0 ? 'bg-sunken' : 'bg-surface'
+            } border-r border-line last:border-r-0`}
+            aria-hidden="true"
+          >
+            {phase.phaseId}
+          </div>
+        ))}
+      </div>
+      <p className={`${BODY_TEXT} font-semibold`} aria-live="polite">
+        {te('editor.v2.signal.cycle', { total: String(total), base: String(baseTotal) })}
       </p>
+      {outOfRange ? (
+        <p role="alert" className="m-0 text-sm text-danger-text">
+          {te('editor.v2.signal.cycleOut', {
+            min: String(MIN_SIGNAL_CYCLE_SECONDS),
+            max: String(MAX_SIGNAL_CYCLE_SECONDS),
+          })}
+        </p>
+      ) : null}
+      <details>
+        <summary className="cursor-pointer text-sm font-medium text-on-surface">
+          {te('editor.v2.advanced')}
+        </summary>
+        <table className={TABLE}>
+          <caption className={TABLE_CAPTION}>{t('editor.signal.caption')}</caption>
+          <thead>
+            <tr>
+              <th scope="col" className={TH}>
+                {t('editor.signal.colPhase')}
+              </th>
+              <th scope="col" className={TH}>
+                {t('editor.signal.colBase')}
+              </th>
+              <th scope="col" className={TH}>
+                {t('editor.signal.colEffective')}
+              </th>
+              <th scope="col" className={TH}>
+                {t('editor.signal.colEdit')}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {info.phases.map((phase) => (
+              <PhaseRow
+                key={phase.phaseId}
+                junctionId={props.junctionId}
+                phaseId={phase.phaseId}
+                base={phase.durationSeconds}
+                effective={effective?.get(phase.phaseId) ?? phase.durationSeconds}
+                disabled={busy}
+              />
+            ))}
+          </tbody>
+        </table>
+      </details>
     </div>
   );
 }

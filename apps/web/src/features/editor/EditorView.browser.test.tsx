@@ -113,6 +113,14 @@ async function expectNoViolations(): Promise<void> {
   expect(results.violations, message).toEqual([]);
 }
 
+/** Opens every "Advanced" section: the precise inputs live there, behind the visual controls. */
+async function expandAdvanced(): Promise<void> {
+  await waitFor(() => {
+    const all = document.querySelectorAll('details');
+    expect(all.length).toBeGreaterThan(0);
+    for (const d of all) d.open = true;
+  });
+}
 describe('Feature: 2d-editor on a real MapLibre map (Requirements 1.4, 2.6, 6.3, 8.1)', () => {
   it('adds every source with promoteId "fid" and every layer, line layers below the basemap labels', async () => {
     await open();
@@ -185,6 +193,7 @@ describe('Feature: 2d-editor on a real MapLibre map (Requirements 1.4, 2.6, 6.3,
     await open();
     await user.click(screen.getByRole('option', { name: 'Intersection: b' }));
     for (const phase of ['phase-0', 'phase-1']) {
+      await expandAdvanced();
       const input = await screen.findByLabelText(`Phase ${phase} duration (seconds)`);
       await user.clear(input);
       await user.type(input, '1{Enter}');
@@ -245,9 +254,10 @@ describe('Feature: 2d-editor keyboard and screen-reader path, P0 (Requirements 7
     screen.getByRole('listbox').focus();
     await user.keyboard('{Home}{Enter}');
     expect(label).toBeTruthy();
-    const input = await screen.findByLabelText('Phase phase-0 duration (seconds)');
-    input.focus();
-    await user.keyboard('{Control>}a{/Control}25{Enter}');
+    // The slider is keyboard-operable: arrow keys change the duration, one key press is one step.
+    const slider = await screen.findByRole('slider', { name: /Phase phase-0 duration/ });
+    slider.focus();
+    await user.keyboard('{ArrowRight}{ArrowRight}');
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
     const save = screen.getByRole('button', { name: 'Apply changes' });
     save.focus();
@@ -262,6 +272,7 @@ describe('Feature: 2d-editor keyboard and screen-reader path, P0 (Requirements 7
     const user = userEvent.setup();
     await open({ scene: { saveResponse: () => errorResult('VERSION_CONFLICT') } });
     await user.click(screen.getByRole('option', { name: 'Intersection: b' }));
+    await expandAdvanced();
     const input = await screen.findByLabelText('Phase phase-0 duration (seconds)');
     await user.clear(input);
     await user.type(input, '25{Enter}');
@@ -318,6 +329,7 @@ describe.each(['en-US', 'es-MX'] as const)('Feature: 2d-editor axe WCAG 2.2 AA, 
         name: locale === 'en-US' ? 'Intersection: b' : 'Intersección: b',
       }),
     );
+    await expandAdvanced();
     for (const phase of ['phase-0', 'phase-1']) {
       const input = await screen.findByLabelText(
         locale === 'en-US'
@@ -343,6 +355,7 @@ describe.each(['en-US', 'es-MX'] as const)('Feature: 2d-editor axe WCAG 2.2 AA, 
         name: locale === 'en-US' ? 'Intersection: b' : 'Intersección: b',
       }),
     );
+    await expandAdvanced();
     const input = await screen.findByLabelText(
       locale === 'en-US'
         ? 'Phase phase-0 duration (seconds)'

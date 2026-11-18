@@ -568,6 +568,14 @@ function reduceZoneEvent(state: EditorState, event: EditorEvent, env: ReducerEnv
         effects: [],
       };
     }
+    case 'zonePendingVertexRemoved': {
+      if (!zonesEditable(state) || !a['zones.draw'] || !state.zones.drawing) return same(state);
+      if (state.zones.pending.length === 0) return same(state);
+      return {
+        state: withZones(state, { pending: state.zones.pending.slice(0, -1) }),
+        effects: [],
+      };
+    }
     case 'zoneDrawFinished': {
       if (!zonesEditable(state) || !a['zones.draw'] || !state.zones.drawing) return same(state);
       if (distinctVertexCount(state.zones.pending) < MIN_VERTICES) return same(state);

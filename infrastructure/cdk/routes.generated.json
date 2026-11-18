@@ -128,6 +128,12 @@
       "agentThrottle": false
     },
     {
+      "method": "POST",
+      "path": "/projects/{projectId}/areas/{areaId}/default-demand",
+      "component": "default-demand",
+      "agentThrottle": false
+    },
+    {
       "method": "GET",
       "path": "/projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/artifacts/{role}",
       "component": "artifact-access",

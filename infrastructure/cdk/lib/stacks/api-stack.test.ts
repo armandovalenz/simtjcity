@@ -515,8 +515,8 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
 
   // ---- Function inventory, runtimes, architecture and timeouts (5.10, 10.4) --
 
-  it.each(ENVS)('owns seventeen ComponentFunctions (run-* stay on Simulation) in %s', (env) => {
-    expect(apiStack(env).functions).toHaveLength(17);
+  it.each(ENVS)('owns eighteen ComponentFunctions (run-* stay on Simulation) in %s', (env) => {
+    expect(apiStack(env).functions).toHaveLength(18);
   });
 
   it.each(ENVS)(
@@ -531,6 +531,7 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
         'artifact-access',
         'zone-set',
         'demand-input',
+        'default-demand',
         'approval',
         'allowlist-admin',
         'project-delete-api',

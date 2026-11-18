@@ -547,9 +547,9 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
 
   // ---- Lifecycle Lambda functions (5.9, 7.2, 19.4) -------------------------
 
-  it.each(ENVS)('creates nine arm64 lifecycle Lambda functions in %s', (env) => {
+  it.each(ENVS)('creates ten arm64 lifecycle Lambda functions in %s', (env) => {
     const template = templateFor(env);
-    template.resourceCountIs('AWS::Lambda::Function', 9);
+    template.resourceCountIs('AWS::Lambda::Function', 10);
     for (const fn of Object.values(template.findResources('AWS::Lambda::Function'))) {
       expect((fn.Properties as { Architectures: string[] }).Architectures).toEqual(['arm64']);
     }
@@ -567,6 +567,7 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
       'run-reconciler',
       'network-prep-failure',
       'demand-build-failure',
+      'default-demand-trigger',
     ].map((id) => `SimTJ-${prefixWord(env)}-${id}`);
     const actual = Object.values(template.findResources('AWS::Lambda::Function'))
       .map((fn) => (fn.Properties as { FunctionName: string }).FunctionName)
@@ -587,7 +588,7 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
     'gives every lifecycle function its own log group and JSON logging in %s',
     (env) => {
       const template = templateFor(env);
-      // One log group per function (nine), each /aws/lambda/<functionName>.
+      // One log group per function (ten), each /aws/lambda/<functionName>.
       const groups = template.findResources('AWS::Logs::LogGroup');
       const lambdaGroups = Object.values(groups).filter((g) => {
         const name = joinText(
@@ -595,7 +596,7 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
         );
         return name.startsWith(`/aws/lambda/SimTJ-${prefixWord(env)}-`);
       });
-      expect(lambdaGroups.length).toBe(9);
+      expect(lambdaGroups.length).toBe(10);
       for (const fn of Object.values(template.findResources('AWS::Lambda::Function'))) {
         const logging = (fn as { Properties: { LoggingConfig?: { LogFormat?: string } } })
           .Properties.LoggingConfig;
@@ -1060,6 +1061,51 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
     }
   });
 
+  // D-15 (IR-037): the default demand trigger runs after PrepTask; any failure of it ends in Done.
+  it.each(ENVS)('chains PrepTask to a bounded, non-failing default demand trigger in %s', (env) => {
+    const template = templateFor(env);
+    type State = {
+      Next?: string;
+      Catch?: { ErrorEquals: string[]; Next: string }[];
+      Retry?: { MaxAttempts: number }[];
+      Parameters?: { Payload: Record<string, string> };
+    };
+    const prep = machineDefinition(template, `SimTJ-${prefixWord(env)}-NetworkPrep`);
+    const states = prep.States as Record<string, State>;
+    const task = required(states['PrepTask'], 'PrepTask');
+    expect(task.Next).toBe('DefaultDemandTrigger');
+    expect(task.Catch?.[0]?.Next).toBe('JobFailed');
+    const trigger = required(states['DefaultDemandTrigger'], 'DefaultDemandTrigger');
+    expect(trigger.Parameters?.Payload).toEqual({
+      'projectId.$': '$.projectId',
+      'jobId.$': '$.jobId',
+      'correlationId.$': '$.correlationId',
+    });
+    expect(trigger.Next).toBe('Done');
+    expect(trigger.Catch).toEqual([
+      { ErrorEquals: ['States.ALL'], ResultPath: null, Next: 'Done' },
+    ]);
+    expect(trigger.Retry?.[0]?.MaxAttempts).toBe(3);
+    // The demand machine has no trigger.
+    const demand = machineDefinition(template, `SimTJ-${prefixWord(env)}-DemandBuild`);
+    expect(Object.keys(demand.States)).not.toContain('DefaultDemandTrigger');
+    const fn = Object.values(
+      template.findResources('AWS::Lambda::Function', {
+        Properties: { FunctionName: `SimTJ-${prefixWord(env)}-default-demand-trigger` },
+      }),
+    )[0];
+    const vars = (fn?.Properties as { Environment: { Variables: Record<string, unknown> } })
+      .Environment.Variables;
+    expect(Object.keys(vars).sort()).toEqual(
+      [
+        'ARTIFACT_BUCKET',
+        'DEMAND_BUILD_STATE_MACHINE_ARN',
+        'PROJECTS_TABLE',
+        'PROJECT_ITEMS_INDEX_NAME',
+        'SIMULATIONS_TABLE',
+      ].sort(),
+    );
+  });
   it.each(ENVS)(
     'grants the run machine lambda:InvokeFunction on exactly the run lifecycle functions in %s',
     (env) => {
@@ -1139,7 +1185,7 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
     expect(stack.jobs.demandBuild).toBeDefined();
     expect(stack.cluster).toBeDefined();
     expect(stack.runFunctions).toHaveLength(7);
-    expect(stack.functions).toHaveLength(9);
+    expect(stack.functions).toHaveLength(10);
     expect(stack.runStateMachine).toBeDefined();
     expect(stack.networkPrepStateMachine).toBeDefined();
     expect(stack.demandBuildStateMachine).toBeDefined();

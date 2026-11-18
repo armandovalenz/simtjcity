@@ -2,6 +2,8 @@
 // Gateway_Edge of a Surrounding_Zone, "Traffic enters (source)" and "Traffic leaves (sink)"
 // checkboxes and "Remove traffic input". Other roles see the state as text and the read-only note;
 // no control exists in their DOM (21.7).
+import { BODY_TEXT, LEGEND, LIST, PANEL_SECTION, PANEL_SUBHEADING } from '../styles';
+import { buttonClass } from '../../../shared';
 import type { ReactElement } from 'react';
 import { trafficInputState } from './logic/traffic-inputs';
 import { useEditorT } from '../i18n/editor-messages';
@@ -26,11 +28,13 @@ export function TrafficInputEditor(): ReactElement | null {
   );
 
   return (
-    <section aria-labelledby="ed-traffic-input-h">
-      <h4 id="ed-traffic-input-h">{t('editor.trafficInput.heading')}</h4>
-      {canEdit ? null : <p>{t('editor.demand.readOnly')}</p>}
-      {gateways.length === 0 ? <p>{t('editor.trafficInput.none')}</p> : null}
-      <ul>
+    <section className={PANEL_SECTION} aria-labelledby="ed-traffic-input-h">
+      <h4 className={PANEL_SUBHEADING} id="ed-traffic-input-h">
+        {t('editor.trafficInput.heading')}
+      </h4>
+      {canEdit ? null : <p className={BODY_TEXT}>{t('editor.demand.readOnly')}</p>}
+      {gateways.length === 0 ? <p className={BODY_TEXT}>{t('editor.trafficInput.none')}</p> : null}
+      <ul className={LIST}>
         {gateways.map(({ edgeId, zone }) => {
           const stateNow = trafficInputState(draft.trafficInputs, edgeId);
           const source = stateNow === 'SOURCE' || stateNow === 'BOTH';
@@ -48,7 +52,7 @@ export function TrafficInputEditor(): ReactElement | null {
               )}
               {canEdit ? (
                 <fieldset disabled={busy}>
-                  <legend>
+                  <legend className={LEGEND}>
                     {t('editor.trafficInput.gateway', { edgeName: name, zoneName: zone.name })}
                   </legend>
                   <label>
@@ -80,6 +84,7 @@ export function TrafficInputEditor(): ReactElement | null {
                   {stateNow === 'NONE' ? null : (
                     <button
                       type="button"
+                      className={buttonClass()}
                       onClick={() => {
                         set({ source: false, sink: false });
                       }}

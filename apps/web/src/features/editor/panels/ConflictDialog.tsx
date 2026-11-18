@@ -1,8 +1,9 @@
 // ConflictDialog (Requirements 11.1 to 11.3) and the save failure message. The conflict dialog is
 // the shell's ConfirmDialog: "Save as branch" confirms, "Keep editing" cancels, and "Reload latest
 // version" asks "Discard your unsaved changes?" before it loads anything.
+import { BODY_TEXT } from '../styles';
 import { useState, type ReactElement } from 'react';
-import { ConfirmDialog, ErrorMessage, useT } from '../../../shared';
+import { ConfirmDialog, ErrorMessage, useT, buttonClass } from '../../../shared';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
 
 export function ConflictDialog(): ReactElement | null {
@@ -14,16 +15,19 @@ export function ConflictDialog(): ReactElement | null {
   const save = state.save;
   if (save.kind === 'failed') {
     return (
-      <div>
+      <div className="flex flex-col gap-2">
         <ErrorMessage
           error={save.error}
           onRetry={() => {
             dispatch({ type: 'saveRetry' });
           }}
         />
-        {state.serverIssueCodes.length > 0 ? <p>{t('editor.save.serverIssues')}</p> : null}
+        {state.serverIssueCodes.length > 0 ? (
+          <p className={BODY_TEXT}>{t('editor.save.serverIssues')}</p>
+        ) : null}
         <button
           type="button"
+          className={buttonClass()}
           onClick={() => {
             dispatch({ type: 'saveErrorDismissed' });
           }}
@@ -52,6 +56,7 @@ export function ConflictDialog(): ReactElement | null {
       >
         <button
           type="button"
+          className={buttonClass()}
           onClick={() => {
             setConfirmingReload(true);
           }}

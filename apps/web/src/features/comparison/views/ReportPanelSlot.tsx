@@ -33,7 +33,7 @@ export function ReportPanelSlot({
   const frozen = useMemo(() => deepFreeze(structuredClone(result)), [result]);
   if (!canView && !canRequest) return null;
   return (
-    <aside style={{ flex: '0 0 22rem' }}>
+    <aside className="w-full shrink-0 lg:w-88">
       <Suspense fallback={<p>{t('common.loading')}</p>}>
         <ReportPanel
           key={result.comparisonId}

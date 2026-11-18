@@ -4,7 +4,14 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { EdgeMetrics } from './layers/congestion-layer';
 import { type SimulationClock, type TelemetryDot, type PlaybackViewModel } from '@simtj/playback';
-import { announce, TERRAIN_SOURCE_ID, useMap, useT, type SharedViewState } from '../../shared';
+import {
+  announce,
+  Button,
+  TERRAIN_SOURCE_ID,
+  useMap,
+  useT,
+  type SharedViewState,
+} from '../../shared';
 import { getEventBus } from '../../shared/events/use-bus';
 import type { MlMap } from '../../shared/map/maplibre';
 import type { ClientLogger } from '../../shared/logging/types';
@@ -250,15 +257,17 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
   if (!ready) return null;
   const reduced = prefersReducedMotion(p.deps.matchMedia);
   return (
-    <div style={{ position: 'absolute', top: 8, left: 8, zIndex: 2 }} data-reduced-motion={reduced}>
+    <div
+      className="absolute top-2 left-2 z-2 flex max-w-72 flex-col items-start gap-2"
+      data-reduced-motion={reduced}
+    >
       <TerrainToggle
         state={terrainState}
         onSet={(on) => {
           terrain?.setOn(on);
         }}
       />
-      <button
-        type="button"
+      <Button
         aria-pressed={p.congestionOn && p.edgeMetrics !== null}
         disabled={p.edgeMetrics === null}
         onClick={() => {
@@ -266,8 +275,12 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
         }}
       >
         {t('playback.congestion.toggle')}
-      </button>
-      {p.edgeMetrics === null ? <p>{t('playback.congestion.unavailable')}</p> : null}
+      </Button>
+      {p.edgeMetrics === null ? (
+        <p className="m-0 rounded-md bg-raised px-2 py-1 text-xs text-muted">
+          {t('playback.congestion.unavailable')}
+        </p>
+      ) : null}
       {p.congestionOn && p.edgeMetrics !== null ? <CongestionLegend /> : null}
       <TerrainAttribution html={terrainState === 'on' ? attribution : null} />
     </div>

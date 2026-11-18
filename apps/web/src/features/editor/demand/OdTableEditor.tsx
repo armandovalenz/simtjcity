@@ -3,6 +3,8 @@
 // vehicle class select without `bus` (buses come only from transit lines) and without `bicycle`
 // (P1, off), and a vehicles-per-hour input named "{origin} to {destination}, {class}, vehicles per
 // hour". Other roles get the same table as text, with the same totals and the read-only note.
+import { BODY_TEXT, LEGEND, LIST, PANEL_SECTION, PANEL_SUBHEADING, TD, TH } from '../styles';
+import { buttonClass, CONTROL_CLASS } from '../../../shared';
 import { VEHICLE_CLASSES, type OdCell, type VehicleClass } from '@simtj/contracts';
 import { useEffect, useId, useState, type ReactElement } from 'react';
 import { useEditorT, type EditorMessageKey } from '../i18n/editor-messages';
@@ -52,8 +54,11 @@ function CommitInput(props: {
   };
   return (
     <span>
-      <label htmlFor={id}>{props.label}</label>{' '}
+      <label className="text-sm font-medium text-on-surface" htmlFor={id}>
+        {props.label}
+      </label>{' '}
       <input
+        className={CONTROL_CLASS}
         id={id}
         type="text"
         inputMode={props.inputMode ?? 'numeric'}
@@ -118,17 +123,31 @@ export function OdTableEditor(): ReactElement | null {
   };
 
   return (
-    <section aria-labelledby="ed-od-h">
-      <h4 id="ed-od-h">{t('editor.od.title')}</h4>
-      {canEdit ? null : <p>{t('editor.demand.readOnly')}</p>}
+    <section className={PANEL_SECTION} aria-labelledby="ed-od-h">
+      <h4 className={PANEL_SUBHEADING} id="ed-od-h">
+        {t('editor.od.title')}
+      </h4>
+      {canEdit ? null : <p className={BODY_TEXT}>{t('editor.demand.readOnly')}</p>}
       <table aria-labelledby="ed-od-h">
         <thead>
           <tr>
-            <th scope="col">{t('editor.od.column.origin')}</th>
-            <th scope="col">{t('editor.od.column.destination')}</th>
-            <th scope="col">{t('editor.od.column.vehicleClass')}</th>
-            <th scope="col">{t('editor.od.column.vehiclesPerHour')}</th>
-            {canEdit ? <th scope="col">{t('editor.od.column.actions')}</th> : null}
+            <th scope="col" className={TH}>
+              {t('editor.od.column.origin')}
+            </th>
+            <th scope="col" className={TH}>
+              {t('editor.od.column.destination')}
+            </th>
+            <th scope="col" className={TH}>
+              {t('editor.od.column.vehicleClass')}
+            </th>
+            <th scope="col" className={TH}>
+              {t('editor.od.column.vehiclesPerHour')}
+            </th>
+            {canEdit ? (
+              <th scope="col" className={TH}>
+                {t('editor.od.column.actions')}
+              </th>
+            ) : null}
           </tr>
         </thead>
         <tbody>
@@ -143,17 +162,18 @@ export function OdTableEditor(): ReactElement | null {
             if (!canEdit) {
               return (
                 <tr key={row.rowKey}>
-                  <td>{zoneName(c.originZoneId)}</td>
-                  <td>{zoneName(c.destinationZoneId)}</td>
-                  <td>{t(classKey(c.vehicleClass))}</td>
-                  <td>{String(c.vehiclesPerHour)}</td>
+                  <td className={TD}>{zoneName(c.originZoneId)}</td>
+                  <td className={TD}>{zoneName(c.destinationZoneId)}</td>
+                  <td className={TD}>{t(classKey(c.vehicleClass))}</td>
+                  <td className={TD}>{String(c.vehiclesPerHour)}</td>
                 </tr>
               );
             }
             return (
               <tr key={row.rowKey}>
-                <td>
+                <td className={TD}>
                   <select
+                    className={CONTROL_CLASS}
                     aria-label={t('editor.od.rowOrigin', { row: rowNumber })}
                     value={c.originZoneId}
                     disabled={!editable}
@@ -168,8 +188,9 @@ export function OdTableEditor(): ReactElement | null {
                     ))}
                   </select>
                 </td>
-                <td>
+                <td className={TD}>
                   <select
+                    className={CONTROL_CLASS}
                     aria-label={t('editor.od.rowDestination', { row: rowNumber })}
                     value={c.destinationZoneId}
                     disabled={!editable}
@@ -184,8 +205,9 @@ export function OdTableEditor(): ReactElement | null {
                     ))}
                   </select>
                 </td>
-                <td>
+                <td className={TD}>
                   <select
+                    className={CONTROL_CLASS}
                     aria-label={t('editor.od.rowClass', { row: rowNumber })}
                     value={c.vehicleClass}
                     disabled={!editable}
@@ -200,7 +222,7 @@ export function OdTableEditor(): ReactElement | null {
                     ))}
                   </select>
                 </td>
-                <td>
+                <td className={TD}>
                   <CommitInput
                     label={vphName}
                     value={String(c.vehiclesPerHour)}
@@ -211,10 +233,11 @@ export function OdTableEditor(): ReactElement | null {
                     }}
                   />
                 </td>
-                <td>
+                <td className={TD}>
                   {availability['od.removeRow'] ? (
                     <button
                       type="button"
+                      className={buttonClass()}
                       disabled={!editable}
                       aria-label={t('editor.od.removeRowN', { row: rowNumber })}
                       onClick={() => {
@@ -233,6 +256,7 @@ export function OdTableEditor(): ReactElement | null {
       {canEdit && availability['od.addRow'] ? (
         <button
           type="button"
+          className={buttonClass()}
           disabled={!editable}
           onClick={() => {
             dispatch({ type: 'demandRowAdded' });
@@ -243,8 +267,8 @@ export function OdTableEditor(): ReactElement | null {
       ) : null}
 
       <fieldset disabled={!editable || !availability['od.timeProfile']}>
-        <legend>{t('editor.od.timeProfile.legend')}</legend>
-        {isDefault ? <p>{t('editor.od.timeProfile.default')}</p> : null}
+        <legend className={LEGEND}>{t('editor.od.timeProfile.legend')}</legend>
+        {isDefault ? <p className={BODY_TEXT}>{t('editor.od.timeProfile.default')}</p> : null}
         {canEdit ? (
           <>
             <CommitInput
@@ -287,7 +311,7 @@ export function OdTableEditor(): ReactElement | null {
             />
             <ol>
               {slices.map((slice, k) => (
-                <li key={slice.n}>
+                <li key={slice.n} className="py-0.5">
                   <CommitInput
                     label={t('editor.od.timeProfile.share', {
                       n: String(slice.n),
@@ -312,27 +336,27 @@ export function OdTableEditor(): ReactElement | null {
             </ol>
           </>
         ) : (
-          <ul>
-            <li>
+          <ul className={LIST}>
+            <li className="py-0.5">
               {t('editor.common.labelValue', {
                 label: t('editor.od.timeProfile.start'),
                 value: formatClock(profile.timeWindow.startSeconds),
               })}
             </li>
-            <li>
+            <li className="py-0.5">
               {t('editor.common.labelValue', {
                 label: t('editor.od.timeProfile.end'),
                 value: formatClock(profile.timeWindow.endSeconds),
               })}
             </li>
-            <li>
+            <li className="py-0.5">
               {t('editor.common.labelValue', {
                 label: t('editor.od.timeProfile.sliceMinutes'),
                 value: String(profile.sliceSeconds / 60),
               })}
             </li>
             {slices.map((slice, k) => (
-              <li key={slice.n}>
+              <li key={slice.n} className="py-0.5">
                 {t('editor.common.labelValue', {
                   label: t('editor.od.timeProfile.share', {
                     n: String(slice.n),
@@ -345,7 +369,9 @@ export function OdTableEditor(): ReactElement | null {
             ))}
           </ul>
         )}
-        <p>{t('editor.od.timeProfile.sum', { sum: String(sharesTotal(profile)) })}</p>
+        <p className={BODY_TEXT}>
+          {t('editor.od.timeProfile.sum', { sum: String(sharesTotal(profile)) })}
+        </p>
       </fieldset>
 
       {canEdit && availability['od.seed'] ? (
@@ -359,14 +385,14 @@ export function OdTableEditor(): ReactElement | null {
           }}
         />
       ) : (
-        <p>
+        <p className={BODY_TEXT}>
           {t('editor.common.labelValue', { label: t('editor.od.seed'), value: String(draft.seed) })}
         </p>
       )}
 
-      <ul aria-label={t('editor.od.totalsLabel')}>
+      <ul className={LIST} aria-label={t('editor.od.totalsLabel')}>
         {totals.map((total) => (
-          <li key={total.vehicleClass}>
+          <li key={total.vehicleClass} className="py-0.5">
             {t('editor.od.classTotal', {
               className: t(classKey(total.vehicleClass)),
               vehiclesPerHour: String(total.vehiclesPerHour),
@@ -377,7 +403,7 @@ export function OdTableEditor(): ReactElement | null {
       </ul>
 
       {issues.length > 0 ? (
-        <ul aria-label={t('editor.od.issuesLabel')}>
+        <ul className={LIST} aria-label={t('editor.od.issuesLabel')}>
           {issues.map((issue, k) => (
             <li key={`${issue.path}:${issue.code}:${String(k)}`}>
               {t('editor.common.labelValue', {

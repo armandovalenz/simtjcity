@@ -29,10 +29,14 @@ import {
   type VehicleGroups,
 } from '@simtj/playback';
 import {
+  Banner,
+  Button,
+  buttonClass,
   claimSimulatedLabel,
   ErrorMessage,
   MapProvider,
   newCorrelationId,
+  PageHeader,
   setDataModeLabel,
   useApiClient,
   useBusState,
@@ -384,11 +388,13 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
   const origin = entry.center;
 
   const reference = (id: string): ReactElement => (
-    <p>{t('errors.reference', { correlationId: id })}</p>
+    <p className="m-0 mt-1 font-mono text-xs text-muted">
+      {t('errors.reference', { correlationId: id })}
+    </p>
   );
   const failureText = (): ReactElement => {
     const inv = session.invalid;
-    if (inv === null) return <p role="alert">{t('playback.invalid')}</p>;
+    if (inv === null) return <Banner tone="danger">{t('playback.invalid')}</Banner>;
     const key =
       inv.category === 'PLAYBACK_CHECKSUM_MISMATCH'
         ? 'playback.verificationFailed'
@@ -396,21 +402,21 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
           ? 'playback.fetchFailed'
           : 'playback.invalid';
     return (
-      <div role="alert">
-        <p>{t(key)}</p>
+      <Banner tone="danger">
+        <p className="m-0">{t(key)}</p>
         {reference(inv.correlationId)}
         {inv.category === 'PLAYBACK_CHUNK_FETCH_FAILED' ? (
-          <button
-            type="button"
+          <Button
+            className="mt-2"
             onClick={() => {
               loader?.retry();
               dispatch({ type: 'openReplay' });
             }}
           >
             {t('common.tryAgain')}
-          </button>
+          </Button>
         ) : null}
-      </div>
+      </Banner>
     );
   };
 
@@ -418,14 +424,14 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
     switch (vm.status) {
       case 'forbidden':
         return (
-          <div role="alert">
-            <p>{t('errors.FORBIDDEN')}</p>
+          <Banner tone="danger">
+            <p className="m-0">{t('errors.FORBIDDEN')}</p>
             {reference(correlationId)}
-          </div>
+          </Banner>
         );
       case 'error':
         return session.error === null ? (
-          <p role="alert">{t('errors.unknown')}</p>
+          <Banner tone="danger">{t('errors.unknown')}</Banner>
         ) : (
           <ErrorMessage error={session.error} />
         );
@@ -433,31 +439,31 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
         return failureText();
       case 'failed':
         return (
-          <div role="status">
-            <p>{t('playback.runFailed')}</p>
+          <Banner tone="danger" role="status">
+            <p className="m-0 font-medium">{t('playback.runFailed')}</p>
             {run?.failure === undefined ? null : (
-              <p>{t(`playback.failure.${run.failure.category}`)}</p>
+              <p className="m-0 mt-1">{t(`playback.failure.${run.failure.category}`)}</p>
             )}
             {reference(run?.correlationId ?? correlationId)}
-          </div>
+          </Banner>
         );
       case 'cancelled':
-        return <p role="status">{t('playback.runCancelled')}</p>;
+        return <Banner>{t('playback.runCancelled')}</Banner>;
       case 'inProgressLive':
         return (
-          <div role="status">
-            <p>{t('playback.inProgressLive')}</p>
+          <Banner>
+            <p className="m-0">{t('playback.inProgressLive')}</p>
             {vm.liveNotice === 'waitingForLiveSamples' ? (
-              <p>{t('playback.waitingForLiveSamples')}</p>
+              <p className="m-0 mt-1">{t('playback.waitingForLiveSamples')}</p>
             ) : null}
-          </div>
+          </Banner>
         );
       case 'inProgressNoLive':
-        return <p role="status">{t('playback.inProgressNoLive')}</p>;
+        return <Banner>{t('playback.inProgressNoLive')}</Banner>;
       case 'loading':
-        return <p role="status">{t('playback.loading')}</p>;
+        return <Banner>{t('playback.loading')}</Banner>;
       case 'noRun':
-        return <p role="status">{t('labels.noRun')}</p>;
+        return <Banner>{t('labels.noRun')}</Banner>;
       case null:
         return null;
     }
@@ -469,34 +475,47 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
   const reduced = shownLimit !== null && shownLimit < statsRef.current.total;
 
   return (
-    <section aria-labelledby="pb-title">
-      <h1 id="pb-title">{t('playback.viewTitle')}</h1>
-      <div>{status()}</div>
+    <section aria-labelledby="pb-title" className="flex flex-col gap-3 px-6 py-4">
+      <PageHeader title={<span id="pb-title">{t('playback.viewTitle')}</span>} />
+      <div className="empty:hidden">{status()}</div>
       {vm.offerOpenReplay ? (
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          className="self-start"
           onClick={() => {
             void openReplay();
           }}
         >
           {t('playback.openReplay')}
-        </button>
+        </Button>
       ) : null}
-      {buildings === false ? <p>{t('playback.noBuildings')}</p> : null}
+      {buildings === false ? (
+        <p className="m-0 text-sm text-muted">{t('playback.noBuildings')}</p>
+      ) : null}
       {reduced ? (
-        <p role="status">
+        <p role="status" className="m-0 text-sm text-muted">
           {t('playback.showingReduced', {
             n: String(shownLimit),
             m: String(statsRef.current.total),
           })}
         </p>
       ) : null}
-      <nav>
-        {vm.links.has('open2d') ? <Link to={editorPath}>{t('playback.open2d')}</Link> : null}
-        {vm.links.has('runSimulation') ? (
-          <Link to={editorPath}>{t('playback.runSimulation')}</Link>
+      <nav className="flex flex-wrap gap-2 empty:hidden">
+        {vm.links.has('open2d') ? (
+          <Link to={editorPath} className={buttonClass('secondary')}>
+            {t('playback.open2d')}
+          </Link>
         ) : null}
-        {vm.links.has('editIn2d') ? <Link to={editorPath}>{t('playback.editIn2d')}</Link> : null}
+        {vm.links.has('runSimulation') ? (
+          <Link to={editorPath} className={buttonClass('secondary')}>
+            {t('playback.runSimulation')}
+          </Link>
+        ) : null}
+        {vm.links.has('editIn2d') ? (
+          <Link to={editorPath} className={buttonClass('secondary')}>
+            {t('playback.editIn2d')}
+          </Link>
+        ) : null}
       </nav>
       {session.contextLost ? (
         <ContextLostPanel
@@ -509,7 +528,7 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
         />
       ) : null}
       {hasMap ? (
-        <div style={{ position: 'relative', width: '100%', height: '60vh' }}>
+        <div className="relative h-[60vh] w-full overflow-hidden rounded-lg border border-line bg-sunken">
           <MapProvider key={mapKey} initialView={entry}>
             <SceneLayers
               vm={vm}

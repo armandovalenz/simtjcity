@@ -7,6 +7,7 @@ import { ERROR_CODE_TABLE, ID_PATTERNS, UUID_PATTERN, type ErrorCode } from '@si
 import { ConditionFailed, type Db } from '../ports/db.js';
 import type { Logger } from '../ports/logger.js';
 import { demandBuildUpdates, studyAreaUpdates } from '../store/queries.js';
+import { failDefaultDemandOfBuild } from './default-demand.js';
 
 export type JobKind = 'networkPrep' | 'demandBuild';
 
@@ -155,5 +156,16 @@ export async function recordJobFailure(
     return { outcome: 'ALREADY_TERMINAL', code: plan.code };
   }
   deps.logger.log('info', 'job.status_transition', { ...fields, outcome: 'FAILED_RECORDED' });
+  if (kind === 'demandBuild') {
+    // 30.11: a default build that crashed leaves `defaultDemand` FAILED, never the study area.
+    try {
+      await failDefaultDemandOfBuild(deps.db, parsed.projectId, parsed.jobId, {
+        code: plan.code as ErrorCode,
+        retryable: plan.retryable ?? false,
+      });
+    } catch {
+      // Best effort: the Demand_Build item is the source of truth and the Catch must still end.
+    }
+  }
   return { outcome: 'FAILED_RECORDED', code: plan.code };
 }

@@ -82,6 +82,8 @@ def demand_pointer_item(
     manifest_s3_key: str | None = None,
     manifest_checksum: str | None = None,
     failure_code: str | None = None,
+    origin: str = "USER",
+    assumptions_version: str | None = None,
 ) -> dict[str, Any]:
     """The Demand_Pointer item.
 
@@ -104,6 +106,10 @@ def demand_pointer_item(
         "correlationId": correlation_id,
         "createdAt": created_at,
     }
+    if origin == "DEFAULT":
+        # D-15: a default demand revision names its origin and the assumptions version (16.11).
+        document["origin"] = "DEFAULT"
+        document["assumptionsVersion"] = assumptions_version
     if status == "READY":
         document["manifestS3Key"] = manifest_s3_key
         document["manifestChecksum"] = manifest_checksum
@@ -278,6 +284,25 @@ class Boto3Store:
         params = _guarded_update(pk, sk, to, sources, set_)
         try:
             self._client.update_item(TableName=self._table, **params)
+        except ClientError as error:
+            if _error_code(error) == _CONDITIONAL_FAILED:
+                return False
+            raise
+        return True
+
+    def swap_attribute(
+        self, pk: str, sk: str, name: str, expected: dict[str, Any], new: dict[str, Any]
+    ) -> bool:
+        """Compare-and-set of one map attribute: ``SET #n = :new`` if ``#n = :expected``."""
+        try:
+            self._client.update_item(
+                TableName=self._table,
+                Key=_marshal({"PK": pk, "SK": sk}),
+                UpdateExpression="SET #n = :new",
+                ConditionExpression="#n = :expected",
+                ExpressionAttributeNames={"#n": name},
+                ExpressionAttributeValues=_marshal({":new": new, ":expected": expected}),
+            )
         except ClientError as error:
             if _error_code(error) == _CONDITIONAL_FAILED:
                 return False

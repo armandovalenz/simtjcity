@@ -125,6 +125,17 @@ class InMemoryStore:
         item["status"] = to
         return True
 
+    def swap_attribute(
+        self, pk: str, sk: str, name: str, expected: dict[str, Any], new: dict[str, Any]
+    ) -> bool:
+        self.calls.append("swap_attribute")
+        self._check_injected("swap_attribute")
+        item = self.items.get((pk, sk))
+        if item is None or item.get(name) != expected:
+            return False
+        item[name] = copy.deepcopy(new)
+        return True
+
     def put_if_absent(self, item: dict[str, Any]) -> bool:
         self.calls.append("put_if_absent")
         self._check_injected("put_if_absent")

@@ -113,7 +113,7 @@ export function ZoneList(): ReactElement | null {
 
   return (
     <section className={PANEL_SECTION} aria-labelledby="ed-zones-h">
-      <h3 className={PANEL_HEADING} id="ed-zones-h">
+      <h3 className={PANEL_HEADING} id="ed-zones-h" tabIndex={-1}>
         {t('editor.zones.heading')}
       </h3>
       {zones.activeId === null ? null : (

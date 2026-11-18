@@ -241,6 +241,75 @@ describe('Feature: 2d-editor dialogs and keyboard on a real browser (Requirement
     });
   });
 
+  it('the Create_Scenario_Dialog is a real modal: top layer, styled backdrop, centered, Escape, axe', async () => {
+    const user = userEvent.setup();
+    renderEditor(
+      {
+        config: { tileStyleUrl: STYLE_URL },
+        polyfillDialog: false,
+        mapChildren: <MapProbe />,
+        query: `areaId=${AREA_ID}`,
+        scene: { override: { 'demandRevisions.list': () => okResult(REVISIONS) } },
+      },
+      capture.spoken,
+    );
+    const open = await screen.findByRole(
+      'button',
+      { name: 'Create scenario' },
+      { timeout: 15_000 },
+    );
+    await screen.findByText('Zone set zones-test0001', {}, { timeout: 15_000 });
+    await user.click(open);
+    const dialog = await screen.findByRole('dialog');
+    expect(document.querySelector('dialog:modal')).toBe(dialog);
+    const backdrop = getComputedStyle(dialog, '::backdrop').backgroundColor;
+    expect(backdrop).not.toBe('rgba(0, 0, 0, 0)');
+    const style = getComputedStyle(dialog);
+    expect(style.position).toBe('fixed');
+    expect(parseFloat(style.paddingTop)).toBeGreaterThan(0);
+    const box = dialog.getBoundingClientRect();
+    expect(box.left).toBeGreaterThan(0);
+    expect(box.top).toBeGreaterThan(0);
+    expect(Math.abs(box.left + box.width / 2 - window.innerWidth / 2)).toBeLessThan(2);
+    await within(dialog).findByRole('radio', { name: `${DEMAND_ID} (synthetic)` });
+    await expectNoViolations(dialog);
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(document.querySelector('dialog:modal')).toBeNull();
+    });
+  });
+  it('with no demand revision the dialog explains it and the link goes to the zones panel', async () => {
+    const user = userEvent.setup();
+    renderEditor(
+      {
+        config: { tileStyleUrl: STYLE_URL },
+        polyfillDialog: false,
+        mapChildren: <MapProbe />,
+        query: `areaId=${AREA_ID}`,
+        scene: { override: { 'demandRevisions.list': () => okResult({ items: [] }) } },
+      },
+      capture.spoken,
+    );
+    const open = await screen.findByRole(
+      'button',
+      { name: 'Create scenario' },
+      { timeout: 15_000 },
+    );
+    await screen.findByText('Zone set zones-test0001', {}, { timeout: 15_000 });
+    await user.click(open);
+    const dialog = await screen.findByRole('dialog');
+    expect(document.querySelector('dialog:modal')).toBe(dialog);
+    await within(dialog).findByText(/First define the traffic zones/);
+    expect(within(dialog).queryByRole('radio')).toBeNull();
+    await expectNoViolations(dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'Go to zones and demand' }));
+    await waitFor(() => {
+      expect(document.querySelector('dialog:modal')).toBeNull();
+    });
+    await waitFor(() => {
+      expect(document.activeElement?.id).toBe('ed-zones-h');
+    });
+  });
   it('BoxHandle arrow keys move the box and never pan the map (18.6)', async () => {
     renderEditor(
       {

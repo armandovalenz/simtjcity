@@ -951,6 +951,56 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
     },
   );
 
+  // Every role a state machine may pass must exist under that exact name, and
+  // the task definition must use it. With CloudFormation-generated job role
+  // names the grant matched nothing and every RunTask failed with AccessDenied.
+  it.each(ENVS)(
+    'names each job task/execution role as the PassRole grant expects, and the task definition uses it, in %s',
+    (env) => {
+      const template = templateFor(env);
+      const cfg = configFor(env);
+      for (const [job, machine] of [
+        ['sumo', 'run'],
+        ['network-prep', 'networkPrep'],
+        ['demand-build', 'demandBuild'],
+      ] as const) {
+        const statements = statementsForRole(
+          template,
+          machineRoleLogicalId(template, env, machine),
+        );
+        const passRole = only(statements.filter((s) => actionsOf(s).includes('iam:PassRole')));
+        const taskDef = taskDefByFamily(template, `${cfg.lowerPrefix}${job}`);
+        for (const kind of ['task', 'execution'] as const) {
+          const roleName = `${cfg.envPrefix}${job}-${kind}-role`;
+          expect(resourceTexts(passRole).join(' '), `${machine} grant`).toContain(
+            `role/${roleName}`,
+          );
+          const logicalId = required(
+            roleLogicalIdByName(template, roleName),
+            `no role named ${roleName}`,
+          );
+          const arnProp = kind === 'task' ? 'TaskRoleArn' : 'ExecutionRoleArn';
+          expect(JSON.stringify(taskDef[arnProp]), `${job} ${arnProp}`).toContain(`"${logicalId}"`);
+        }
+      }
+    },
+  );
+
+  // The failure handler finds the item by `jobId`; without it the Catch
+  // payload was rejected as INVALID_PAYLOAD and the item stayed PENDING.
+  it.each(ENVS)('passes projectId, jobId and error to the job failure handler in %s', (env) => {
+    const template = templateFor(env);
+    for (const name of ['NetworkPrep', 'DemandBuild']) {
+      const def = machineDefinition(template, `SimTJ-${prefixWord(env)}-${name}`);
+      const payload = (
+        def.States['JobFailed'] as { Parameters: { Payload: Record<string, string> } }
+      ).Parameters.Payload;
+      expect(payload['projectId.$'], name).toBe('$.projectId');
+      expect(payload['jobId.$'], name).toBe('$.jobId');
+      expect(payload['error.$'], name).toBe('$.error');
+    }
+  });
+
   it.each(ENVS)(
     'grants the run machine lambda:InvokeFunction on exactly the run lifecycle functions in %s',
     (env) => {

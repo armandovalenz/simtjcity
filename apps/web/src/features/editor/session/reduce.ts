@@ -631,14 +631,14 @@ function completeLoad(state: EditorState, progress: LoadProgress, env: ReducerEn
     },
     { kind: 'cameraRestore' },
   ];
-  if (readOnly) effects.push({ kind: 'announce', key: 'editor.readOnly.announce' });
+  if (readOnly && versionMode) effects.push({ kind: 'announce', key: 'editor.readOnly.announce' });
   if (!versionMode || version === null || scenario === null || interventions === undefined) {
     return {
       state: {
         ...state,
         load: { kind: 'ready' },
         area: areaContext,
-        readOnly: true,
+        readOnly,
         canSave: env.availability.save,
       },
       effects,

@@ -3,7 +3,8 @@
 // Escape (handled at the editor root) clears the selection and returns focus here.
 import { MUTED_TEXT, PANEL_HEADING, PANEL_SECTION } from '../styles';
 import { useId, useMemo, useState, type KeyboardEvent, type ReactElement } from 'react';
-import { useT, CONTROL_CLASS } from '../../../shared';
+import { CONTROL_CLASS } from '../../../shared';
+import { useEditorT } from '../i18n/editor-messages';
 import { featureListEntries } from '../session/editor-state';
 import { useDispatch, useEditorState } from '../session/store';
 
@@ -11,7 +12,7 @@ export const FEATURE_LIST_ID = 'ed-feature-list';
 const MAX_ROWS = 200;
 
 export function FeatureList(): ReactElement | null {
-  const t = useT();
+  const t = useEditorT();
   const state = useEditorState();
   const dispatch = useDispatch();
   const [query, setQuery] = useState('');
@@ -19,8 +20,13 @@ export function FeatureList(): ReactElement | null {
   const searchId = useId();
   const area = state.area;
   const entries = useMemo(
-    () => (area === null ? [] : featureListEntries(area.roads, area.context, query)),
-    [area, query],
+    () =>
+      area === null
+        ? []
+        : featureListEntries(area.roads, area.context, query, (laneCount) =>
+            t('editor.featureList.unnamedEdge', { lanes: String(laneCount) }),
+          ),
+    [area, query, t],
   );
   if (area === null) return null;
   const shown = entries.slice(0, MAX_ROWS);
@@ -101,6 +107,9 @@ export function FeatureList(): ReactElement | null {
               {entry.kind === 'edge'
                 ? t('editor.featureList.roadSegment', { name: entry.label })
                 : t('editor.featureList.intersection', { name: entry.label })}
+              {entry.kind === 'edge' && area.context.edges.get(entry.id)?.name == null ? (
+                <span className="ml-2 text-xs opacity-75">{entry.id}</span>
+              ) : null}
             </li>
           );
         })}

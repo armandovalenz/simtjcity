@@ -70,6 +70,7 @@
   "editor.desireLines.sorted.descending": "sorted descending",
   "editor.desireLines.throughTraffic": "Through traffic",
   "editor.desireLines.title": "Desire lines",
+  "editor.featureList.unnamedEdge": "Unnamed road segment (lanes: {lanes})",
   "editor.od.addRow": "Add row",
   "editor.od.cellLabel": "{origin} to {destination}, {className}, vehicles per hour",
   "editor.od.classTotal": "Total for {className}: {vehiclesPerHour} vehicles per hour, {trips} trips in the window",

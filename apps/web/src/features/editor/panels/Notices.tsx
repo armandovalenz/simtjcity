@@ -7,7 +7,7 @@ import { useEditorState } from '../session/store';
 export function ReadOnlyBanner(): ReactElement | null {
   const t = useT();
   const state = useEditorState();
-  if (!state.readOnly || state.load.kind !== 'ready') return null;
+  if (state.mode !== 'version' || !state.readOnly || state.load.kind !== 'ready') return null;
   return (
     <Banner>
       <p className="m-0">{t('editor.readOnly.banner')}</p>

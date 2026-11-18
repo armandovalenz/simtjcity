@@ -2,7 +2,7 @@
 // only when the Role holds `evaluation.request`; the Evaluation_API still decides every request.
 import { PLANNING_GOALS, type PlanningGoal } from '@simtj/contracts';
 import { useId, useState, type ReactElement } from 'react';
-import { useT } from '../../../shared';
+import { Button, CONTROL_CLASS, useT } from '../../../shared';
 import type { Locale } from '../../../shared/i18n/locale';
 
 export interface RequestChoice {
@@ -29,10 +29,13 @@ export function RequestControls({
   const [locale, setLocale] = useState<Locale>(localeDefault);
   const [goal, setGoal] = useState<PlanningGoal | null>(null);
   return (
-    <div>
-      <label htmlFor={localeId}>{t('evaluation.localeLabel')}</label>
+    <div className="flex flex-col gap-2">
+      <label htmlFor={localeId} className="text-sm font-medium">
+        {t('evaluation.localeLabel')}
+      </label>
       <select
         id={localeId}
+        className={CONTROL_CLASS}
         value={locale}
         onChange={(e) => {
           setLocale(e.target.value === 'es-MX' ? 'es-MX' : 'en-US');
@@ -44,9 +47,12 @@ export function RequestControls({
           </option>
         ))}
       </select>
-      <label htmlFor={goalId}>{t('evaluation.goalLabel')}</label>
+      <label htmlFor={goalId} className="text-sm font-medium">
+        {t('evaluation.goalLabel')}
+      </label>
       <select
         id={goalId}
+        className={CONTROL_CLASS}
         value={goal ?? ''}
         onChange={(e) => {
           setGoal(PLANNING_GOALS.find((g) => g === e.target.value) ?? null);
@@ -59,15 +65,15 @@ export function RequestControls({
           </option>
         ))}
       </select>
-      <button
-        type="button"
+      <Button
+        variant="primary"
         disabled={busy}
         onClick={() => {
           onRequest({ locale, goal });
         }}
       >
         {t('evaluation.requestButton')}
-      </button>
+      </Button>
     </div>
   );
 }

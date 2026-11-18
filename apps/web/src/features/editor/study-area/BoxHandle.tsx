@@ -74,19 +74,10 @@ export function BoxHandle(): ReactElement | null {
       onFocus={() => {
         announce(t('editor.studyArea.keyboardHelp'));
       }}
-      style={{ ...style, outlineOffset: 2, pointerEvents: 'none' }}
-      className="ed-box-handle"
+      style={style}
+      className="ed-box-handle pointer-events-none outline-offset-2"
     >
-      <span
-        id={descriptionId}
-        style={{
-          position: 'absolute',
-          width: 1,
-          height: 1,
-          overflow: 'hidden',
-          clip: 'rect(0 0 0 0)',
-        }}
-      >
+      <span id={descriptionId} className="sr-only">
         {t('editor.studyArea.boxCorners', {
           west: formatCorner(draft.west),
           south: formatCorner(draft.south),

@@ -5,6 +5,7 @@ import type { ComparisonResult } from '@simtj/contracts';
 import { Component, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import {
+  Banner,
   ErrorMessage,
   announce,
   newIdempotencyKey,
@@ -157,10 +158,19 @@ function Panel(props: ReportPanelProps): ReactElement {
 
   const { body } = state;
   return (
-    <section aria-labelledby="evaluation-panel-heading">
-      <h3 id="evaluation-panel-heading">{t('evaluation.listHeading')}</h3>
+    <section
+      aria-labelledby="evaluation-panel-heading"
+      className="space-y-3 rounded-lg border border-line bg-raised p-5 shadow-sm"
+    >
+      <h3 id="evaluation-panel-heading" className="m-0">
+        {t('evaluation.listHeading')}
+      </h3>
       {tableVisible || body.kind === 'report' ? null : (
-        <p role="note">{t('evaluation.notComparable')}</p>
+        <Banner role={null}>
+          <p role="note" className="m-0">
+            {t('evaluation.notComparable')}
+          </p>
+        </Banner>
       )}
       <SummaryList
         summaries={state.list}
@@ -176,24 +186,36 @@ function Panel(props: ReportPanelProps): ReactElement {
           onRequest={request}
         />
       ) : null}
-      {body.kind === 'loading' ? <p>{t('common.loading')}</p> : null}
-      {body.kind === 'empty' ? <p>{t('evaluation.empty')}</p> : null}
+      {body.kind === 'loading' ? <p className="m-0">{t('common.loading')}</p> : null}
+      {body.kind === 'empty' ? <p className="m-0 text-muted">{t('evaluation.empty')}</p> : null}
       {body.kind === 'requestNotAllowed' ? (
-        <p role="note">{t('evaluation.requestNotAllowed')}</p>
+        <p role="note" className="m-0 text-muted">
+          {t('evaluation.requestNotAllowed')}
+        </p>
       ) : null}
-      {body.kind === 'inProgress' ? <p>{t('evaluation.inProgress')}</p> : null}
+      {body.kind === 'inProgress' ? <p className="m-0">{t('evaluation.inProgress')}</p> : null}
       {body.kind === 'failed' ? (
-        <div role="alert">
-          <p>{t('evaluation.failed')}</p>
-          <p>{body.message}</p>
-          <p>{t('errors.reference', { correlationId: body.correlationId })}</p>
+        <div
+          role="alert"
+          className="space-y-1 rounded-md border border-l-4 border-danger-text bg-sunken p-3 text-sm"
+        >
+          <p className="m-0 font-semibold">{t('evaluation.failed')}</p>
+          <p className="m-0">{body.message}</p>
+          <p className="m-0 font-mono text-xs text-muted">
+            {t('errors.reference', { correlationId: body.correlationId })}
+          </p>
         </div>
       ) : null}
       {body.kind === 'insufficientData' ? (
-        <div role="alert">
-          <p>{t('evaluation.insufficientData')}</p>
-          <p>{body.message}</p>
-          <p>{t('errors.reference', { correlationId: body.correlationId })}</p>
+        <div
+          role="alert"
+          className="space-y-1 rounded-md border border-l-4 border-danger-text bg-sunken p-3 text-sm"
+        >
+          <p className="m-0 font-semibold">{t('evaluation.insufficientData')}</p>
+          <p className="m-0">{body.message}</p>
+          <p className="m-0 font-mono text-xs text-muted">
+            {t('errors.reference', { correlationId: body.correlationId })}
+          </p>
         </div>
       ) : null}
       {body.kind === 'error' ? <ErrorMessage error={asClientError(body.envelope)} /> : null}

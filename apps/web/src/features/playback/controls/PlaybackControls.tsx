@@ -9,7 +9,7 @@ import {
   type ClockSnapshot,
   type SimulationClock,
 } from '@simtj/playback';
-import { announce, useT } from '../../../shared';
+import { announce, Button, CONTROL_CLASS, cx, useT } from '../../../shared';
 import { keyToAction, type KeyAction } from './keymap';
 
 export interface PlaybackControlsProps {
@@ -90,30 +90,34 @@ export function PlaybackControls({
   };
 
   return (
-    <div role="group" aria-label={t('playback.controls.label')} onKeyDown={onKeyDown}>
-      <button type="button" onClick={togglePlay}>
+    <div
+      role="group"
+      aria-label={t('playback.controls.label')}
+      onKeyDown={onKeyDown}
+      className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-raised p-3"
+    >
+      <Button variant="primary" onClick={togglePlay}>
         {s.playIntent ? t('playback.pause') : t('playback.play')}
-      </button>
-      <button
-        type="button"
+      </Button>
+      <Button
         onClick={() => {
           clock.step(-1);
         }}
       >
         {t('playback.stepBack')}
-      </button>
-      <button
-        type="button"
+      </Button>
+      <Button
         onClick={() => {
           clock.step(1);
         }}
       >
         {t('playback.stepForward')}
-      </button>
-      <label>
+      </Button>
+      <label className="flex min-w-48 flex-1 items-center gap-2 text-sm font-medium text-on-surface">
         {t('playback.simTime')}
         <input
           type="range"
+          className="min-w-0 flex-1 accent-primary"
           min={0}
           max={s.durationSeconds}
           step={sampleIntervalSeconds}
@@ -123,15 +127,16 @@ export function PlaybackControls({
           }}
         />
       </label>
-      <span>
+      <span className="font-mono text-sm tabular-nums text-on-surface">
         {t('playback.timeOf', {
           time: formatSimTime(s.timeSeconds),
           duration: formatSimTime(s.durationSeconds),
         })}
       </span>
-      <label>
+      <label className="flex items-center gap-2 text-sm font-medium text-on-surface">
         {t('playback.speed')}
         <select
+          className={cx(CONTROL_CLASS, 'w-auto')}
           value={s.speed}
           onChange={(e) => {
             changeSpeed(Number(e.currentTarget.value));
@@ -145,7 +150,9 @@ export function PlaybackControls({
         </select>
       </label>
       {waitingChunkIndex !== null ? (
-        <p role="status">{t('playback.loadingChunk', { index: String(waitingChunkIndex) })}</p>
+        <p role="status" className="m-0 w-full text-sm text-muted">
+          {t('playback.loadingChunk', { index: String(waitingChunkIndex) })}
+        </p>
       ) : null}
     </div>
   );

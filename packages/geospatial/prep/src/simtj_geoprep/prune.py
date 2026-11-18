@@ -16,6 +16,11 @@ the next netconvert pass:
 
 Separate islands and edges that were unconnected from the start are never pruned: the gates
 still reject them, so severed roads keep failing (9.3, 9.4, user story 9).
+
+Settings 1.3.0 adds one rule (``prune_margin_islands``): a vehicle-permitted island that has no
+edge inside the study area (debris of the buffer, such as a cut-off ramp) is removed, because it
+cannot affect the study area and would otherwise count against ``maxVehicleComponents``. An
+island that touches the study area is never pruned; the gates still reject it.
 """
 
 from __future__ import annotations
@@ -55,7 +60,26 @@ def _weak_component(start: Iterable[str], arcs: Iterable[tuple[str, str]]) -> se
     return seen
 
 
-def edges_to_prune(net: NetModel, baseline_unconnected: frozenset[str]) -> frozenset[str]:
+def margin_islands(net: NetModel) -> frozenset[str]:
+    """Vehicle-permitted edges whose weak component (over connections) has no study-area edge.
+
+    Empty when no vehicle-permitted edge is in the study area: the gates reject that network.
+    """
+    permitted = {e.edge_id: e for e in net.edges if e.is_normal and e.is_vehicle_permitted}
+    study = {i for i, e in permitted.items() if e.in_study_area}
+    if not study:
+        return frozenset()
+    arcs = [
+        (c.from_edge_id, c.to_edge_id)
+        for c in net.connections
+        if c.from_edge_id in permitted and c.to_edge_id in permitted
+    ]
+    return frozenset(set(permitted) - _weak_component(study, arcs))
+
+
+def edges_to_prune(
+    net: NetModel, baseline_unconnected: frozenset[str], prune_margin_islands: bool = False
+) -> frozenset[str]:
     """The edge IDs to remove in the next netconvert pass; empty when nothing is left to prune.
 
     ``baseline_unconnected`` is ``unconnected_edges`` of the first netconvert output.
@@ -70,4 +94,5 @@ def edges_to_prune(net: NetModel, baseline_unconnected: frozenset[str]) -> froze
     attached = _weak_component(core, arcs) if core else set()
     stubs = {e for e in permitted if e not in core and e in attached}
     orphaned = unconnected_edges(net) - baseline_unconnected
-    return frozenset(stubs | orphaned)
+    islands = margin_islands(net) if prune_margin_islands else frozenset()
+    return frozenset(stubs | orphaned | islands)

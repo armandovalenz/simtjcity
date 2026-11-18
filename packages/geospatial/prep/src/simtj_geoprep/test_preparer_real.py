@@ -49,7 +49,7 @@ from simtj_geoprep.topology import GateFailure, run_gates
 
 BINARY = resolve_netconvert()
 pytestmark = pytest.mark.skipif(BINARY is None, reason="netconvert binary not found")
-SETTINGS = ConversionSettings()
+SETTINGS = ConversionSettings().without_quality_gates()  # tiny synthetic networks
 
 # Signalised crossing: node 3 carries a traffic signal (synthetic).
 SIGNALISED_OSM = """<?xml version='1.0' encoding='UTF-8'?>

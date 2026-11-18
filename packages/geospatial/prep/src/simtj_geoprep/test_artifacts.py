@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from simtj_geoprep.artifacts import (
     ARTIFACT_ROLES,
@@ -18,6 +21,7 @@ from simtj_geoprep.artifacts import (
     build_network_id_index,
     build_roads,
     document_bytes,
+    extend_to_junctions,
     id_mapping_for_transit,
     read_net,
     read_pt_stops,
@@ -340,3 +344,96 @@ def test_edge_provenance_rules(edge_id: str, orig: str | None, expected: tuple[A
 def test_junction_provenance_rules(junction_id: str, expected: tuple[Any, ...]) -> None:
     entry = _junction_mapping(SimpleNamespace(getID=lambda: junction_id))
     assert (entry["provenance"], entry.get("reason"), entry["osmNodeIds"]) == expected
+
+
+# --- roads.geojson continuity (settings 1.3.0, Requirement 10.14) ---------------------------
+def _components(links: list[tuple[Any, Any]]) -> int:
+    parent: dict[Any, Any] = {}
+
+    def find(a: Any) -> Any:
+        parent.setdefault(a, a)
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    for a, b in links:
+        parent[find(a)] = find(b)
+    return len({find(n) for n in list(parent)})
+
+
+def _edge_features(roads: dict[str, Any]) -> list[dict[str, Any]]:
+    return [f for f in roads["features"] if f["properties"]["kind"] == "edge"]
+
+
+def test_rendered_components_equal_graph_components_with_the_gap_bound(
+    built: dict[str, Any],
+) -> None:
+    roads = build_roads(
+        built["net"],
+        network_revision_id=REVISION,
+        projection=built["projection"],
+        study_box=WEST_BOX,
+        gap_bound_meters=built["settings"].road_gap_bound_meters,
+    )
+    features = _edge_features(roads)
+    graph = _components(
+        [(f["properties"]["fromJunctionId"], f["properties"]["toJunctionId"]) for f in features]
+    )
+    rendered = _components(
+        [
+            (tuple(f["geometry"]["coordinates"][0]), tuple(f["geometry"]["coordinates"][-1]))
+            for f in features
+        ]
+    )
+    assert graph == 1 and rendered == graph
+    junctions = {
+        f["id"]: tuple(f["geometry"]["coordinates"])
+        for f in roads["features"]
+        if f["properties"]["kind"] == "junction"
+    }
+    for f in features:  # every edge touches its junctions; ids and vertex count order unchanged
+        line = f["geometry"]["coordinates"]
+        assert tuple(line[0]) == junctions[f["properties"]["fromJunctionId"]]
+        assert tuple(line[-1]) == junctions[f["properties"]["toJunctionId"]]
+
+
+def test_without_the_gap_bound_edges_stay_the_sumo_shape(built: dict[str, Any]) -> None:
+    legacy = _edge_features(_roads(built))
+    extended = _edge_features(
+        build_roads(
+            built["net"],
+            network_revision_id=REVISION,
+            projection=built["projection"],
+            study_box=WEST_BOX,
+            gap_bound_meters=60.0,
+        )
+    )
+    assert [f["id"] for f in legacy] == [f["id"] for f in extended]
+    assert any(
+        len(a["geometry"]["coordinates"]) < len(b["geometry"]["coordinates"])
+        for a, b in zip(legacy, extended, strict=True)
+    )
+
+
+_xy = st.tuples(st.floats(-1e5, 1e5), st.floats(-1e5, 1e5))
+
+
+@given(st.lists(_xy, min_size=2, max_size=6), _xy, _xy, st.floats(0.0, 500.0))
+def test_property_extend_to_junctions_is_bounded_and_keeps_the_shape(
+    shape: list[tuple[float, float]],
+    start: tuple[float, float],
+    end: tuple[float, float],
+    bound: float,
+) -> None:
+    """Property: the shape is a contiguous slice of the result; an end gets the junction centre
+    exactly when it is within the bound; ``None`` changes nothing."""
+    out = extend_to_junctions(shape, start, end, bound)
+    lead = len(out) - len(shape) - (1 if out[-1] != shape[-1] else 0)
+    assert lead in (0, 1)
+    assert out[lead : lead + len(shape)] == shape  # original vertices are untouched
+    if lead:
+        assert out[0] == start and math.dist(start, shape[0]) <= bound
+    if out[-1] != shape[-1]:
+        assert out[-1] == end and math.dist(end, shape[-1]) <= bound
+    assert extend_to_junctions(shape, start, end, None) == shape

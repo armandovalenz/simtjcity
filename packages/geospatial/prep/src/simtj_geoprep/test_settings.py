@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from simtj_geoprep.settings import EPSG_32611_PROJ, ConversionSettings
+from simtj_geoprep.settings import EPSG_32611_PROJ, LEGACY_NETCONVERT_OPTIONS, ConversionSettings
 
 
 def test_defaults_match_design() -> None:
@@ -49,3 +49,35 @@ def test_to_document_shape_and_determinism() -> None:
         ),
         sort_keys=True,
     )
+
+
+def test_version_1_3_0_records_drivable_only_and_street_names_in_netconvert_options() -> None:
+    s = ConversionSettings()
+    assert s.settings_version == "1.3.0"
+    assert ("--keep-edges.by-vclass", "passenger,bus") in s.netconvert_options
+    assert ("--output.street-names", "true") in s.netconvert_options
+    names = {
+        o["name"]: o["value"] for o in s.to_document(netconvert_version="1")["netconvertOptions"]
+    }
+    assert names["--keep-edges.by-vclass"] == "passenger,bus"
+    assert names["--output.street-names"] == "true"
+
+
+def test_legacy_options_stay_available_for_existing_revisions() -> None:
+    legacy = dict(LEGACY_NETCONVERT_OPTIONS)
+    assert "--keep-edges.by-vclass" not in legacy and "--output.street-names" not in legacy
+
+
+def test_quality_gate_defaults_and_rejection_of_out_of_range_values() -> None:
+    s = ConversionSettings()
+    assert (s.max_extent_ratio, s.max_vehicle_components) == (3.0, 1)
+    assert (s.max_dead_end_share, s.min_name_coverage, s.max_service_edge_share) == (0.15, 0.5, 0.1)
+    assert s.road_gap_bound_meters == 60.0
+    assert s.without_quality_gates().max_vehicle_components is None
+    for bad in (
+        {"min_name_coverage": 1.5},
+        {"max_dead_end_share": -0.1},
+        {"max_extent_ratio": 0.0},
+    ):
+        with pytest.raises(ValueError):
+            ConversionSettings(**bad)

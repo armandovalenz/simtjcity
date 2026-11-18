@@ -27,6 +27,12 @@ class NetEdge:
     function: str  # "" normal; "internal", "connector", "crossing", "walkingarea"
     lanes: tuple[NetLane, ...]
     in_study_area: bool
+    # Fields of the 1.3.0 quality gates; defaults keep older callers valid.
+    from_junction_id: str = ""
+    to_junction_id: str = ""
+    name: str = ""  # street name (--output.street-names); empty when the way has none
+    edge_type: str = ""  # SUMO edge type, e.g. "highway.service"
+    bbox: tuple[float, float, float, float] | None = None  # projected (xmin, ymin, xmax, ymax)
 
     @property
     def is_normal(self) -> bool:
@@ -52,6 +58,7 @@ class NetJunction:
     junction_id: str
     tls_id: str | None  # set when the junction is signal-controlled
     controlled_link_count: int  # links controlled by ``tls_id``; 0 when ``tls_id`` is None
+    is_boundary: bool = False  # lies on or outside the Buffered_Boundary (cut approach roads)
 
 
 @dataclass(frozen=True)
@@ -76,12 +83,15 @@ class NetModel:
 
 
 def net_model_from_sumolib(
-    net: Any, in_study_area: Callable[[Any], bool] = lambda _edge: True
+    net: Any,
+    in_study_area: Callable[[Any], bool] = lambda _edge: True,
+    is_boundary_node: Callable[[Any], bool] = lambda _node: False,
 ) -> NetModel:
     """Build a ``NetModel`` from a ``sumolib`` ``Net``.
 
     ``in_study_area`` receives a ``sumolib`` edge and says whether it intersects the study
-    area box (2.5). Output order is sorted by ID so equal networks give equal models.
+    area box (2.5); ``is_boundary_node`` receives a ``sumolib`` node and says whether it lies on or
+    outside the Buffered_Boundary. Output order is sorted by ID so equal networks give equal models.
     """
     edges: list[NetEdge] = []
     connections: list[NetConnection] = []
@@ -90,10 +100,23 @@ def net_model_from_sumolib(
             NetLane(lane.getID(), frozenset(lane.getPermissions())) for lane in edge.getLanes()
         )
         normal = edge.getFunction() == NORMAL_FUNCTION
-        edges.append(
-            NetEdge(edge.getID(), edge.getFunction(), lanes, bool(in_study_area(edge)) and normal)
-        )
-        if not normal:
+        if normal:
+            xmin, ymin, xmax, ymax = edge.getBoundingBox()
+            edges.append(
+                NetEdge(
+                    edge.getID(),
+                    edge.getFunction(),
+                    lanes,
+                    bool(in_study_area(edge)),
+                    edge.getFromNode().getID(),
+                    edge.getToNode().getID(),
+                    edge.getName() or "",
+                    edge.getType() or "",
+                    (float(xmin), float(ymin), float(xmax), float(ymax)),
+                )
+            )
+        else:
+            edges.append(NetEdge(edge.getID(), edge.getFunction(), lanes, False))
             continue
         junction_id = edge.getToNode().getID()
         for conns in edge.getOutgoing().values():
@@ -118,7 +141,9 @@ def net_model_from_sumolib(
         if tls_id is not None and tls_id in tls_by_id:
             links = tls_by_id[tls_id].getLinks()
             link_count = (max(links) + 1) if links else 0
-        junctions.append(NetJunction(node.getID(), tls_id, link_count))
+        junctions.append(
+            NetJunction(node.getID(), tls_id, link_count, bool(is_boundary_node(node)))
+        )
 
     programs = [
         NetTlsProgram(

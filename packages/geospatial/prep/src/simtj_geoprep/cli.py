@@ -24,7 +24,7 @@ from . import status
 from .boundary import box_from_polygon, buffer_box, canonical_box_bytes
 from .errors import GeoValidationError
 from .extract import extract_osm
-from .settings import ConversionSettings
+from .settings import LEGACY_NETCONVERT_OPTIONS, ConversionSettings
 from .store import ConditionFailed, KeyExists, ParameterNotFound
 from .task import (
     DEFAULT_FIXTURE_DIR,
@@ -44,8 +44,23 @@ EXIT_USAGE = 2
 # Zona Rio fixture only (approved R-01 tolerance): settings 1.1.0 allows up to 2 % of in-area
 # vehicle-permitted edges outside the largest SCC. Measured 9/665 = 0.01353 (one-way Via Rapida
 # MEX 2/1D and Av. Independencia cut by the extract clip). The default gate stays 0.0 elsewhere.
+#
+# The fixture also stays on the pre-1.3.0 conversion (its checksums are pinned): legacy netconvert
+# options, no extract clipping or service exclusion, roads drawn as SUMO shapes, no quality gates.
 FIXTURE_SETTINGS = ConversionSettings(
-    settings_version="1.1.0", max_unreachable_edge_share=0.02, prune_unreachable_stubs=False
+    settings_version="1.1.0",
+    max_unreachable_edge_share=0.02,
+    prune_unreachable_stubs=False,
+    prune_margin_islands=False,
+    netconvert_options=LEGACY_NETCONVERT_OPTIONS,
+    excluded_service_kinds=(),
+    clip_ways_to_buffer=False,
+    road_gap_bound_meters=None,
+    max_extent_ratio=None,
+    max_vehicle_components=None,
+    max_dead_end_share=None,
+    min_name_coverage=None,
+    max_service_edge_share=None,
 )
 
 
@@ -193,7 +208,7 @@ def extract_fixture_source(source: Path, outdir: Path, fixture_dir: Path) -> int
     if target.exists():
         print(f"error: {target} already exists; extracts are immutable")
         return EXIT_USAGE
-    settings = ConversionSettings()
+    settings = FIXTURE_SETTINGS
     try:
         box = box_from_polygon(json.loads(boundary_path.read_text(encoding="utf-8")))
         buffered = buffer_box(box, settings.buffer_meters)

@@ -1100,8 +1100,9 @@ export class ApiStack extends SimtjStack {
    * asynchronous work (`<AGENT>_WORKER_FUNCTION`); its `lambda:InvokeFunction`
    * grant on the worker comes from `PERMISSIONS`, resolving through the same
    * name-built ARN (`SimTJ-<Env>-<agent>-worker`). An AI worker additionally
-   * carries its runtime ARN and id (`AGENT_RUNTIME_ARN` / `AGENT_RUNTIME_ID`,
-   * from `props.agents`) and its own API-base-URL parameter PATH; the
+   * carries its runtime ARN (`<AGENT>_RUNTIME_ARN`, from `props.agents`); the
+   * evaluation functions also carry their API-base-URL parameter PATH and the
+   * worker the model id; the
    * `bedrock-agentcore:InvokeAgentRuntime` grant on exactly that runtime comes
    * from `PERMISSIONS` (13.9).
    */
@@ -1112,22 +1113,30 @@ export class ApiStack extends SimtjStack {
       ARTIFACT_BUCKET: props.artifactBucket.bucketName,
     };
 
+    const workerName = `${this.config.envPrefix}${agent}-worker`;
+    const apiBaseUrlParameter = `/simtj/${this.config.env}/${agent}/apiBaseUrl`;
     if ((AI_API_IDS as readonly ComponentId[]).includes(id)) {
-      // The worker function NAME to invoke. `ComponentFunction` sets the worker's
-      // physical name to `SimTJ-<Env>-<agent>-worker`, the exact name the
-      // `ArnContext.functionName` accessor builds for the `lambda:InvokeFunction`
-      // ARN, so the env var and the IAM grant agree on one physical name.
-      env['AI_WORKER_FUNCTION'] = `${this.config.envPrefix}${agent}-worker`;
+      // The worker function NAME to invoke, under the exact variable the Python
+      // handler reads (`PLANNING_WORKER_FUNCTION` / `EVALUATION_WORKER_FUNCTION`).
+      // `ComponentFunction` sets the worker's physical name to
+      // `SimTJ-<Env>-<agent>-worker`, the name the IAM grant is built from.
+      env[`${agent.toUpperCase()}_WORKER_FUNCTION`] = workerName;
+      if (agent === 'planning') {
+        // The planning API reads `maxAiRequestsPerUserPerDay` under this prefix.
+        env['LIMITS_PARAMETER_PREFIX'] = `/simtj/${this.config.env}/limits`;
+      } else {
+        env['API_BASE_URL_PARAMETER'] = apiBaseUrlParameter;
+      }
     } else {
-      // The worker invokes its own AgentCore runtime; it carries the runtime ARN
-      // and id (deploy-time tokens) and the SSM path of its API base URL. The
-      // `bedrock-agentcore:InvokeAgentRuntime` grant on this runtime comes from
-      // `PERMISSIONS` and resolves against the same runtime id (13.9).
-      env['AGENT_RUNTIME_ARN'] = props.agents[agent].arn;
-      env['AGENT_RUNTIME_ID'] = props.agents[agent].id;
-      env['API_BASE_URL_PARAMETER'] = `/simtj/${this.config.env}/${agent}/apiBaseUrl`;
+      // The worker invokes its own AgentCore runtime by ARN
+      // (`<AGENT>_RUNTIME_ARN`, a deploy-time token); the `InvokeAgentRuntime`
+      // grant on that runtime comes from `PERMISSIONS` (13.9).
+      env[`${agent.toUpperCase()}_RUNTIME_ARN`] = props.agents[agent].arn;
+      if (agent === 'evaluation') {
+        env['API_BASE_URL_PARAMETER'] = apiBaseUrlParameter;
+        env['BEDROCK_MODEL_ID'] = this.config.bedrock.inferenceProfileId;
+      }
     }
-
     return env;
   }
 

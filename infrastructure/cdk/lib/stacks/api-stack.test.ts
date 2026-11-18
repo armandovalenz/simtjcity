@@ -612,7 +612,9 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
           Architectures: ['arm64'],
           Timeout: 29,
           Environment: {
-            Variables: { AI_WORKER_FUNCTION: `SimTJ-${prefixWord(env)}-${agent}-worker` },
+            Variables: {
+              [`${agent.toUpperCase()}_WORKER_FUNCTION`]: `SimTJ-${prefixWord(env)}-${agent}-worker`,
+            },
           },
         });
       }
@@ -628,7 +630,10 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
         Architectures: ['arm64'],
         Timeout: 290,
         Environment: {
-          Variables: { API_BASE_URL_PARAMETER: `/simtj/${lowerWord(env)}/${agent}/apiBaseUrl` },
+          Variables:
+            agent === 'evaluation'
+              ? { API_BASE_URL_PARAMETER: `/simtj/${lowerWord(env)}/evaluation/apiBaseUrl` }
+              : { PLANNING_RUNTIME_ARN: Match.anyValue() },
         },
       });
     }

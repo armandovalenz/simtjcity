@@ -315,7 +315,7 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
   );
 
   it.each(ENVS)(
-    'passes BEDROCK_MODEL_ID = inference profile id and API_BASE_URL_PARAMETER per agent, with no table/bucket env in %s',
+    'passes BEDROCK_MODEL_ID = inference profile id, API_BASE_URL_PARAMETER, SIMTJ_ENV_NAME and AWS_REGION per agent, with no table/bucket env in %s',
     (env) => {
       const cfg = configFor(env);
       const runtimes = runtimeProps(templateFor(env));
@@ -323,8 +323,15 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
         const envVars = runtimes[agent]['EnvironmentVariables'] as Record<string, unknown>;
         expect(envVars['BEDROCK_MODEL_ID']).toBe(cfg.bedrock.inferenceProfileId);
         expect(envVars['API_BASE_URL_PARAMETER']).toBe(`/simtj/${env}/${agent}/apiBaseUrl`);
-        // Exactly these two keys — never a table or bucket name (13.1, IS-16).
-        expect(Object.keys(envVars).sort()).toEqual(['API_BASE_URL_PARAMETER', 'BEDROCK_MODEL_ID']);
+        expect(envVars['SIMTJ_ENV_NAME']).toBe(env);
+        expect(envVars['AWS_REGION']).toBe(cfg.region);
+        // Exactly these keys — never a table or bucket name (13.1, IS-16).
+        expect(Object.keys(envVars).sort()).toEqual([
+          'API_BASE_URL_PARAMETER',
+          'AWS_REGION',
+          'BEDROCK_MODEL_ID',
+          'SIMTJ_ENV_NAME',
+        ]);
         const serialized = JSON.stringify(envVars).toLowerCase();
         expect(serialized).not.toContain('table');
         expect(serialized).not.toContain('bucket');

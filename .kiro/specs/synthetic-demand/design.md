@@ -968,6 +968,35 @@ Targets `run_build` and `persist`.
 
 **Validates: Requirements 1.9, 10.5, 10.6**
 
+## Default demand (D-15, Requirement 16)
+
+A fresh study area gets a synthetic demand revision with no user input. `geospatial-persistence` Requirement 30 writes the default zone set and a `DefaultDemandInputs` object; this builder turns it into a `DemandRequest` through the one existing pipeline.
+
+**Modules** (all in `packages/demand/src/simtj_demand/`):
+
+| Module | Content |
+|---|---|
+| `default_assumptions.py` | `DEFAULT_ASSUMPTIONS`, the versioned table (`default-demand-1.0.0`), and `assumptions_hash()`. A test pins the hash to the version, so an edit without a bump fails. |
+| `default_request.py` | Pure `build_default_request(net, inputs, assumptions, project_id=...)`. No `time`, `random` or `os.environ` import. Returns the Demand_Request and the Default_Profile dict. |
+| `default_status.py` | Compare-and-set writes of `StudyArea.defaultDemand` to `READY` or `FAILED`; never writes the study area `status`. |
+| `orchestrator.py` | `JobInput.origin`; the build reads `origin` from the Demand_Build item, so the Step Functions input is unchanged. |
+| `cli.py` | `build-default --inputs --network --zone-set --out` for local runs. |
+
+**SD-15, `DefaultDemandInputs` holds no volume.** It names the network revision, the zone set revision, `assumptionsVersion`, the internal zone and the Gateway_Edges with their direction. Every volume comes from `DEFAULT_ASSUMPTIONS`, so one `assumptionsVersion` plus the network bytes fixes the whole demand. Rejected: storing volumes in the inputs object, which would let a stored document disagree with the version it names.
+
+**Bump rule.** Any change to a rate, cap, share, Time_Profile, seed or budget changes `assumptions_hash()` and requires a new `assumptionsVersion`, which is also the `DEFAULT_DEMAND_ASSUMPTIONS_VERSION` Contract constant. A new version is a new idempotency key, so existing default revisions stay untouched.
+
+**Fingerprint.** `origin` and `assumptionsVersion` enter the Input_Fingerprint only for `DEFAULT`, so every `USER` fingerprint and the existing fixture checksums are unchanged.
+
+### Property 18: A default Demand_Request is deterministic
+*For all* Default_Demand_Inputs drawn over the fixture network, calling `build_default_request` twice returns byte-identical canonical JSON. **Validates: Requirements 16.9, 16.15** (`test_property_18_default_determinism.py`; the SUMO-marked full build compares two processes).
+
+### Property 19: A default Demand_Request is valid and within budget
+*For all* generated Default_Demand_Inputs, the request passes `validate_semantics` with no issue, every Traffic_Input names an edge of its Surrounding_Zone, every `vehiclesPerHour` is an integer of at least 1, and the Cell_Trip_Total sum is at most the trip budget. **Validates: Requirements 16.4, 16.5, 16.7, 16.8, 16.16** (`test_property_19_default_valid_request.py`).
+
+### Property 20: Pair volumes are conserved and scaling never increases a cell
+*For all* generated Default_Demand_Inputs, the `passenger` and `truck` volumes of every zone pair sum to the pair volume of criterion 6 before scaling, and after `budgetScale` no cell exceeds its unscaled volume. **Validates: Requirements 16.6, 16.7, 16.17** (`test_property_20_default_conservation.py`).
+
 ## Error Handling
 
 ### Codes raised by the builder

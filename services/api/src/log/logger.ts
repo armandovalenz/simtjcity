@@ -33,12 +33,15 @@ const STRING_FIELDS = [
   'action',
   'role',
   'triggerSource',
+  'assumptionsVersion',
 ] as const;
 
 const NUMBER_FIELDS = [
   'durationMs',
   'httpStatusCode',
   'count',
+  'gatewayEdgeCount',
+  'zoneCount',
   'ageHours',
   'pass',
   'deletedObjectCount',

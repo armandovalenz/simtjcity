@@ -345,29 +345,29 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 
 - [x] 16. Gate G2 checkpoint
   - On a clean clone, run `uv sync --locked`, `uv run pytest`, `uv run pytest packages/demand -m sumo`, `uv run ruff check .` and `uv run ruff format --check .`, then `uv run simtj-demand rebuild-fixture --check`. Confirm in the PR that the seeded Zona Río demand revision was rebuilt with the identical checksum for every file in `CHECKSUMS`, and report the SUMO version of the wheel and the image, the build architecture, the fixture size, the per-build and per-property times, and the CI property seeds. List every Request_Register row and contract gap still open (X-01 to X-07, X-11) and every test not run with its blocker. Ensure all pass, and ask the user if questions arise.
-- [ ] 17. Default synthetic demand builder (D-15)
-  - [ ] 17.1 Extend the contract prerequisite test for the D-15 additions (A-15)
+- [x] 17. Default synthetic demand builder (D-15)
+  - [x] 17.1 Extend the contract prerequisite test for the D-15 additions (A-15)
     - `test_contract_prerequisites.py` fails while `simtj_contracts` lacks `origin` and `assumptionsVersion` on the demand manifest, `DefaultDemandInputs`, `DEFAULT_DEMAND_ASSUMPTIONS_VERSION`, `DEFAULT_DEMAND_SEED` and the codes `DEFAULT_DEMAND_NO_GATEWAYS` and `DEFAULT_ZONE_SET_INVALID`. Blocked until the `contracts-agent` PR (A-15) merges and this branch rebases.
     - _Requirements: 16.2, 16.10, 16.11, 16.12_
-  - [ ] 17.2 Add `default_assumptions.py` with the versioned table
+  - [x] 17.2 Add `default_assumptions.py` with the versioned table
     - Pure module with `DEFAULT_ASSUMPTIONS` (rates per lane by road class, Gateway_Edge cap, Vehicle_Class split, through-traffic share, intrazonal share, Time_Profile, seed 42, trip budget) and `assumptions_hash()`. A test pins the canonical hash to `assumptionsVersion` so an edit without a version bump fails (R-08), and a test asserts the version equals the Contract constant.
     - _Requirements: 16.2_
-  - [ ] 17.3 Implement `build_default_request`
+  - [x] 17.3 Implement `build_default_request`
     - Pure module `default_request.py`: Gateway_Edge capacity from `sumolib` lanes and edge `type`, exclusion of edges with no `passenger` lane, Traffic_Inputs by direction, pair volumes of criterion 6, largest-remainder class split, budget scaling with `budgetScale`, sorted output, `DEFAULT_DEMAND_NO_GATEWAYS`. Module checklist applies; no `time`, `random` or `os.environ` import.
     - _Requirements: 16.1, 16.3, 16.4, 16.5, 16.6, 16.7, 16.8, 16.9, 16.12_
-  - [ ] 17.4 Carry `origin`, `assumptionsVersion` and the Default_Profile through fingerprint, manifest and persist
+  - [x] 17.4 Carry `origin`, `assumptionsVersion` and the Default_Profile through fingerprint, manifest and persist
     - `fingerprint.py` adds `origin` and `assumptionsVersion` only for `DEFAULT`; `manifest.py` writes `origin`, `assumptionsVersion`, `assumptions.defaultProfile`, `synthetic` and `dataLabel`; `persist` and the `FAILED` Demand_Pointer carry `origin`. A test asserts every existing Zona_Rio_Demand_Fixture checksum and `USER` fingerprint is unchanged, and that a `DEFAULT` manifest without the Synthetic_Label is refused.
     - _Requirements: 16.10, 16.11, 16.13, 16.14_
-  - [ ] 17.5 Add the default build entry point to the job input and the CLI
+  - [x] 17.5 Add the default build entry point to the job input and the CLI
     - `JobInput` accepts a `DefaultDemandInputs` object key; `run_build` reads it, builds the Demand_Request with `build_default_request` and continues unchanged. CLI command `build-default --inputs <path> --network <path>` for local runs. Blocked: the entrypoint environment (`ARTIFACT_BUCKET`, `PROJECTS_TABLE`) is an IR-010 amendment filed to `infra-agent` with the batch before task 10.
     - _Requirements: 16.1, 16.12, 16.13_
-  - [ ] 17.6 Write property tests for the default builder
+  - [x] 17.6 Write property tests for the default builder
     - Three Hypothesis tests, each in its own `test_property_<nn>_<slug>.py`, numbered after the last existing Correctness Property: determinism of the pure function and of the full SUMO build in two processes (`@pytest.mark.sumo`), semantic validity and the trip budget, and pair-volume conservation and scaling. Each docstring starts `Feature: synthetic-demand, Property <n>: <title>`.
     - **Validates: Requirements 16.15, 16.16, 16.17**
-  - [ ] 17.7 Build and commit the default demand fixture
+  - [x] 17.7 Build and commit the default demand fixture
     - `fixtures/zona-rio/demand/default/`: the `DefaultDemandInputs` object (gateways from the `zones-default` fixture of `geospatial-persistence` Requirement 30 criterion 20, consumed read-only), the build outputs, manifest and `SHA256SUMS`, plus a rebuild test that fails on any checksum difference. Blocked on the `zones-default` fixture.
     - _Requirements: 16.9, 16.11, 16.15_
-  - [ ] 17.8 Update `design.md` and `README.md`
+  - [x] 17.8 Update `design.md` and `README.md`
     - Add "Default demand" to the design (module list, Correctness Properties 18 to 20 each naming its criterion, the SD decision for `DefaultDemandInputs`) and document the assumptions table, `assumptionsVersion` bump rule and the Synthetic_Label in the README, with every unmeasured number labelled "hypothesis".
     - _Requirements: 16.2, 16.11, 16.14_
 

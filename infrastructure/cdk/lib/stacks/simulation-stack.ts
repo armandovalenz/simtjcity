@@ -679,9 +679,14 @@ export class SimulationStack extends SimtjStack {
         Comment: 'simtj:writes=FAILED',
         Parameters: {
           FunctionName: this.functionsById[failureFunction].fn.functionArn,
+          // The failure handler (`parseCatchPayload`) requires `jobId` (the area
+          // or demand-build id) to find the item; without it every failure was
+          // dropped as INVALID_PAYLOAD and the item stayed PENDING forever.
           Payload: {
             'correlationId.$': '$.correlationId',
             'projectId.$': '$.projectId',
+            'jobId.$': '$.jobId',
+            'inputKey.$': '$.inputKey',
             'error.$': '$.error',
           },
         },

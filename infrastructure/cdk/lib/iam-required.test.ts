@@ -21,6 +21,7 @@ import {
   demandOdInputsKey,
   evaluationReportKey,
   networkBoundaryKey,
+  networkGeometryKey,
   networkIdIndexKey,
   networkManifestKey,
   networkRoadsKey,
@@ -260,6 +261,7 @@ const REQUIRED: Partial<Record<ComponentId, readonly Required[]>> = {
     projectAccess,
     getObject(networkManifestKey(net)),
     getObject(networkIdIndexKey(net)),
+    getObject(networkGeometryKey(net)),
     getObject(zoneSetGeojsonKey({ projectId: PRJ, areaId: AREA, zoneSetRevisionId: ZSET })),
     getObject(demandOdInputsKey({ projectId: PRJ, demandRevisionId: DEMAND })),
     getObject(

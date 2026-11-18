@@ -33,6 +33,7 @@ import {
   networkBoundaryKey,
   networkConversionSettingsKey,
   networkFeatureIndexKey,
+  networkGeometryKey,
   networkIdIndexKey,
   networkIdMappingKey,
   networkManifestKey,
@@ -147,6 +148,7 @@ const CASES: readonly BuilderCase[] = [
   { kind: 'networkIdIndex', arbitrary: networkRevisionArgs.map((a) => ({ key: networkIdIndexKey(a), expectedArgs: a })) },
   { kind: 'networkFeatureIndex', arbitrary: networkRevisionArgs.map((a) => ({ key: networkFeatureIndexKey(a), expectedArgs: a })) },
 
+  { kind: 'networkGeometry', arbitrary: networkRevisionArgs.map((a) => ({ key: networkGeometryKey(a), expectedArgs: a })) },
   { kind: 'scenarioInterventions', arbitrary: scenarioVersionArgs.map((a) => ({ key: scenarioInterventionsKey(a), expectedArgs: a })) },
   { kind: 'scenarioManifest', arbitrary: scenarioVersionArgs.map((a) => ({ key: scenarioManifestKey(a), expectedArgs: a })) },
 

@@ -52,6 +52,7 @@ import {
   networkBoundaryKey,
   networkConversionSettingsKey,
   networkFeatureIndexKey,
+  networkGeometryKey,
   networkIdIndexKey,
   networkIdMappingKey,
   networkManifestKey,
@@ -157,6 +158,7 @@ import {
   conversionSettingsArbitrary,
   idMappingArbitrary,
   featureIndexArbitrary,
+  networkGeometryArbitrary,
 } from '../testing/arbitraries.js';
 import {
   candidateIdMapArbitrary,
@@ -552,6 +554,7 @@ const KEY_BUILDERS: readonly KeyBuilderSpec[] = [
     args: networkArgs,
     build: (a) => networkFeatureIndexKey(a as never),
   },
+  { fn: 'networkGeometryKey', args: networkArgs, build: (a) => networkGeometryKey(a as never) },
   {
     fn: 'scenarioInterventionsKey',
     args: scenarioVersionArgs,
@@ -871,6 +874,8 @@ const CORPUS_ARBITRARIES: Readonly<Partial<Record<ContractName, fc.Arbitrary<unk
   ZoneSetPage: zoneSetPageArbitrary,
   ZoneSetWithManifest: zoneSetWithManifestArbitrary,
   DemandRevisionPage: demandRevisionPageArbitrary,
+  // contracts-network-geometry (DC-41), appended last.
+  NetworkGeometry: networkGeometryArbitrary,
 };
 
 /** The registered Contract names that have a corpus arbitrary, in registration order. */

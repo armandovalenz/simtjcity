@@ -156,6 +156,12 @@ export const MAX_PAGE_LIMIT = 100;
 export const MAX_NETCONVERT_OPTIONS = 2 * MAX_ARTIFACTS; // 64
 export const MAX_TRANSIT_ROUTE_TYPES = 1;
 export const MAX_EDGE_SHARE = 1;
+// Network quality gates and metrics (DC-42). Gate thresholds and measured values of a real network
+// stay far below these (dev network: 1 component, extent ratio 1.06, 1,590 lanes).
+export const MAX_QUALITY_COMPONENTS = 1_000;
+export const MAX_QUALITY_RATIO = 1_000;
+export const MAX_ROAD_GAP_METERS = 1_000;
+export const MAX_NETWORK_LENGTH_KM = 100_000;
 // Id_Mapping and Feature_Index (X-06).
 export const MAX_OSM_IDS_PER_FEATURE = 1_000;
 export const MAX_POLYLINE_POSITIONS = 1_000;
@@ -163,6 +169,21 @@ export const MAX_GRID_AXIS_CELLS = 2_000;
 export const MAX_FEATURE_INDEX_CELLS = 100_000;
 export const MAX_FEATURES_PER_CELL = 1_000;
 
+// NetworkGeometry (contracts-network-geometry, DC-41). All †. Sized from the real dev network
+// (net-01m7png2vjecj53f7n9jnfjv2m, measured 2026-11: 1,590 normal lanes, 3,118 connections,
+// 526 junctions, 2.0 MB of compact JSON) with an order of magnitude of headroom.
+export const MAX_NETWORK_GEOMETRY_LANES = 20_000;
+export const MAX_NETWORK_GEOMETRY_CONNECTIONS = 40_000;
+export const MAX_NETWORK_GEOMETRY_JUNCTIONS = 10_000;
+// Reader and producer ceiling for the one `network-geometry.json` artifact (32 MiB, about 16x
+// the measured 2.0 MB). Not enforceable by a schema; readers check it before JSON.parse.
+export const MAX_NETWORK_GEOMETRY_BYTES = 33_554_432;
+export const MAX_LANES_PER_EDGE = 32;
+export const MAX_LANE_WIDTH_METERS = 100;
+export const MAX_LANE_LENGTH_METERS = 100_000;
+// Number of members of the closed SUMO vClass subset (33); a test pins it to the list.
+export const MAX_SUMO_VCLASSES = 33;
+export const MAX_TLS_LINK_INDEX = 1_023;
 // WGS84 axis ranges of a GeoJSON position (2.1, 2.2). Named so that the
 // position schema carries no inline numeric bound (20.2).
 export const MIN_LONGITUDE = -180;
@@ -292,11 +313,24 @@ export const BOUNDS = Object.freeze({
   MAX_NETCONVERT_OPTIONS,
   MAX_TRANSIT_ROUTE_TYPES,
   MAX_EDGE_SHARE,
+  MAX_QUALITY_COMPONENTS,
+  MAX_QUALITY_RATIO,
+  MAX_ROAD_GAP_METERS,
+  MAX_NETWORK_LENGTH_KM,
   MAX_OSM_IDS_PER_FEATURE,
   MAX_POLYLINE_POSITIONS,
   MAX_GRID_AXIS_CELLS,
   MAX_FEATURE_INDEX_CELLS,
   MAX_FEATURES_PER_CELL,
+  MAX_NETWORK_GEOMETRY_LANES,
+  MAX_NETWORK_GEOMETRY_CONNECTIONS,
+  MAX_NETWORK_GEOMETRY_JUNCTIONS,
+  MAX_NETWORK_GEOMETRY_BYTES,
+  MAX_LANES_PER_EDGE,
+  MAX_LANE_WIDTH_METERS,
+  MAX_LANE_LENGTH_METERS,
+  MAX_SUMO_VCLASSES,
+  MAX_TLS_LINK_INDEX,
   MIN_LONGITUDE,
   MAX_LONGITUDE,
   MIN_LATITUDE,

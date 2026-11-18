@@ -15,7 +15,14 @@
 // a contract rule.
 
 import { z } from 'zod';
-import { boundedArray, boundedInt, boundedNumber, boundedSafeInt, boundedString } from '../primitives/bounded.js';
+import {
+  boundedArray,
+  boundedInt,
+  boundedNumber,
+  boundedPositiveNumber,
+  boundedSafeInt,
+  boundedString,
+} from '../primitives/bounded.js';
 import { SEMVER_PATTERN, schemaVersionField } from '../primitives/schema-version.js';
 
 export const HEADWAY_SOURCES = ['OSM_INTERVAL', 'DEFAULT'] as const;
@@ -49,6 +56,34 @@ const ExcludedTransitRouteSchema = z.strictObject({
   reason: ExcludedTransitRouteReasonSchema,
 });
 
+/**
+ * Network quality gates of settings 1.3.0 (DC-42). Each threshold is optional: an absent field
+ * means that gate is off. `maxDeadEndShare`, `minNameCoverage` and `maxServiceEdgeShare` are
+ * shares in [0, 1]; `maxExtentToBoxDiagonalRatio` is the network bbox diagonal over the buffered
+ * box diagonal; `maxVehicleComponents` is the allowed count of vehicle weak components.
+ */
+const QualityGatesSchema = z.strictObject({
+  maxVehicleComponents: boundedInt(1, 'MAX_QUALITY_COMPONENTS').optional(),
+  maxDeadEndShare: boundedNumber(0, 'MAX_EDGE_SHARE').optional(),
+  minNameCoverage: boundedNumber(0, 'MAX_EDGE_SHARE').optional(),
+  maxServiceEdgeShare: boundedNumber(0, 'MAX_EDGE_SHARE').optional(),
+  maxExtentToBoxDiagonalRatio: boundedPositiveNumber('MAX_QUALITY_RATIO').optional(),
+});
+/**
+ * Extract rules of settings 1.3.0 (DC-42). `clipWaysToBufferPlusNodes`: keep, of each way, only
+ * the nodes inside the buffer plus one node on each side. `excludedServiceValues`: `highway=service`
+ * ways with one of these `service=*` values are not extracted. `roadGapBoundMeters`: a roads.geojson
+ * edge polyline is extended to its junction when the gap is at most this many metres; absent means
+ * the SUMO shape is drawn as is.
+ */
+const ExtractRulesSchema = z.strictObject({
+  clipWaysToBufferPlusNodes: z.boolean(),
+  excludedServiceValues: boundedArray(
+    boundedString('MAX_SUMO_ID_LENGTH', { min: 1 }),
+    'MAX_ARTIFACTS',
+  ),
+  roadGapBoundMeters: boundedNumber(0, 'MAX_ROAD_GAP_METERS').optional(),
+});
 export const ConversionSettingsSchema = z.strictObject({
   schemaVersion: schemaVersionField('ConversionSettings'),
   /** The producer's own settings version (`MAJOR.MINOR.PATCH`), not the contract version. */
@@ -72,6 +107,10 @@ export const ConversionSettingsSchema = z.strictObject({
     'MAX_INDEX_TRANSIT_ROUTES',
   ),
   excludedTransitRoutes: boundedArray(ExcludedTransitRouteSchema, 'MAX_INDEX_TRANSIT_ROUTES'),
+  /** Optional (DC-42): absent on revisions built before settings 1.3.0. */
+  qualityGates: QualityGatesSchema.optional(),
+  /** Optional (DC-42): absent on revisions built before settings 1.3.0. */
+  extractRules: ExtractRulesSchema.optional(),
 });
 
 export type ConversionSettings = z.infer<typeof ConversionSettingsSchema>;

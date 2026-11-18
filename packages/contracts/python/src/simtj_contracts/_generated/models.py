@@ -528,6 +528,22 @@ class ExcludedTransitRoute(ContractModel):
     reason: Literal["TOO_FEW_MAPPED_STOPS", "TOO_MANY_MAPPED_STOPS"]
 
 
+type ExcludedServiceValue = Annotated[str, Field(max_length=128, min_length=1)]
+
+
+class ExtractRules(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    clip_ways_to_buffer_plus_nodes: Annotated[bool, Field(alias="clipWaysToBufferPlusNodes")]
+    excluded_service_values: Annotated[
+        list[ExcludedServiceValue], Field(alias="excludedServiceValues", max_length=32)
+    ]
+    road_gap_bound_meters: Annotated[
+        float | MISSING, Field(alias="roadGapBoundMeters", ge=0.0, le=1000.0)
+    ] = MISSING
+
+
 type HighwayType = Annotated[str, Field(max_length=128, min_length=1)]
 
 
@@ -537,6 +553,27 @@ class NetconvertOption(ContractModel):
     )
     name: Annotated[str, Field(max_length=120, min_length=1)]
     value: Annotated[str, Field(max_length=256)]
+
+
+class QualityGates(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    max_dead_end_share: Annotated[
+        float | MISSING, Field(alias="maxDeadEndShare", ge=0.0, le=1.0)
+    ] = MISSING
+    max_extent_to_box_diagonal_ratio: Annotated[
+        float | MISSING, Field(alias="maxExtentToBoxDiagonalRatio", gt=0.0, le=1000.0)
+    ] = MISSING
+    max_service_edge_share: Annotated[
+        float | MISSING, Field(alias="maxServiceEdgeShare", ge=0.0, le=1.0)
+    ] = MISSING
+    max_vehicle_components: Annotated[
+        int | MISSING, Field(alias="maxVehicleComponents", ge=1, le=1000)
+    ] = MISSING
+    min_name_coverage: Annotated[
+        float | MISSING, Field(alias="minNameCoverage", ge=0.0, le=1.0)
+    ] = MISSING
 
 
 class TransitRouteHeadwaySource(ContractModel):
@@ -565,6 +602,7 @@ class ConversionSettings(ContractModel):
         list[ExcludedTransitRoute],
         Field(alias="excludedTransitRoutes", max_length=1000),
     ]
+    extract_rules: Annotated[ExtractRules | MISSING, Field(alias="extractRules")] = MISSING
     highway_types: Annotated[list[HighwayType], Field(alias="highwayTypes", max_length=32)]
     include_transit: Annotated[bool, Field(alias="includeTransit")]
     max_unreachable_edge_share: Annotated[
@@ -577,6 +615,7 @@ class ConversionSettings(ContractModel):
         str, Field(alias="netconvertVersion", max_length=32, min_length=1)
     ]
     projection: Annotated[str, Field(max_length=256, min_length=1)]
+    quality_gates: Annotated[QualityGates | MISSING, Field(alias="qualityGates")] = MISSING
     schema_version: Annotated[
         str,
         Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
@@ -2737,6 +2776,246 @@ class IdMapping(ContractModel):
     transit_stops: Annotated[list[TransitStop], Field(alias="transitStops", max_length=5000)]
 
 
+type Coordinate4Item = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type Coordinate4Item1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+type Coordinate4 = Annotated[
+    tuple[Coordinate4Item, Coordinate4Item1], Field(max_length=2, min_length=2)
+]
+
+
+class Shape(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    coordinates: Annotated[list[Coordinate4], Field(max_length=1000, min_length=2)]
+    type: Literal["LineString"]
+
+
+type TlsId = Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+
+
+type TlsLinkIndex = Annotated[int, Field(ge=0, le=1023)]
+
+
+class Connection(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    direction: Literal["s", "l", "r", "t", "L", "R"]
+    from_lane_id: Annotated[
+        str,
+        Field(
+            alias="fromLaneId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    id: Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    shape: Shape
+    state: Literal["M", "m", "=", "s", "w", "Z", "-", "O", "o", "G", "g", "r", "u", "Y", "y"]
+    tls_id: Annotated[TlsId | None, Field(alias="tlsId")]
+    tls_link_index: Annotated[TlsLinkIndex | None, Field(alias="tlsLinkIndex")]
+    to_lane_id: Annotated[
+        str,
+        Field(alias="toLaneId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    via_lane_id: Annotated[
+        str,
+        Field(alias="viaLaneId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+
+
+class Counts(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    connections: Annotated[int, Field(ge=0, le=40000)]
+    edges: Annotated[int, Field(ge=0, le=50000)]
+    junctions: Annotated[int, Field(ge=0, le=10000)]
+    lanes: Annotated[int, Field(ge=0, le=20000)]
+
+
+type PositionItem2 = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type PositionItem3 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+type Coordinate5ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type Coordinate5ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+type Coordinate5Item = Annotated[
+    tuple[Coordinate5ItemItem, Coordinate5ItemItem1], Field(max_length=2, min_length=2)
+]
+
+
+type Coordinate5 = Annotated[list[Coordinate5Item], Field(max_length=1000)]
+
+
+class Shape1(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    coordinates: Annotated[list[Coordinate5], Field(max_length=16, min_length=1)]
+    type: Literal["Polygon"]
+
+
+class Junction2(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    junction_id: Annotated[
+        str,
+        Field(
+            alias="junctionId",
+            max_length=128,
+            min_length=1,
+            pattern="^[!-.0-~]{1,128}$",
+        ),
+    ]
+    position: tuple[PositionItem2, PositionItem3]
+    shape: Shape1 | None
+    signalized: bool
+    tls_id: Annotated[TlsId | None, Field(alias="tlsId")]
+    type: Literal[
+        "priority",
+        "traffic_light",
+        "right_before_left",
+        "unregulated",
+        "priority_stop",
+        "traffic_light_unregulated",
+        "allway_stop",
+        "rail_signal",
+        "zipper",
+        "traffic_light_right_on_red",
+        "rail_crossing",
+        "dead_end",
+    ]
+
+
+type Coordinate6Item = Annotated[float, Field(ge=-180.0, le=180.0)]
+
+
+type Coordinate6Item1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+
+
+type Coordinate6 = Annotated[
+    tuple[Coordinate6Item, Coordinate6Item1], Field(max_length=2, min_length=2)
+]
+
+
+class Shape2(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    coordinates: Annotated[list[Coordinate6], Field(max_length=1000, min_length=2)]
+    type: Literal["LineString"]
+
+
+class Lane(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    allow: Annotated[
+        list[
+            Literal[
+                "private",
+                "emergency",
+                "authority",
+                "army",
+                "vip",
+                "passenger",
+                "hov",
+                "taxi",
+                "bus",
+                "coach",
+                "delivery",
+                "truck",
+                "trailer",
+                "tram",
+                "rail_urban",
+                "rail",
+                "rail_electric",
+                "rail_fast",
+                "motorcycle",
+                "moped",
+                "bicycle",
+                "pedestrian",
+                "evehicle",
+                "ship",
+                "container",
+                "cable_car",
+                "subway",
+                "aircraft",
+                "wheelchair",
+                "scooter",
+                "drone",
+                "custom1",
+                "custom2",
+            ]
+        ],
+        Field(max_length=33),
+    ]
+    edge_id: Annotated[
+        str,
+        Field(alias="edgeId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    index: Annotated[int, Field(ge=0, le=32)]
+    lane_id: Annotated[
+        str,
+        Field(alias="laneId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+    length_meters: Annotated[float, Field(alias="lengthMeters", gt=0.0, le=100000.0)]
+    shape: Shape2
+    speed_mps: Annotated[float, Field(alias="speedMps", gt=0.0, le=100.0)]
+    width_meters: Annotated[float, Field(alias="widthMeters", gt=0.0, le=100.0)]
+
+
+class NetworkGeometry(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    bbox_wgs84: Annotated[tuple[float, float, float, float], Field(alias="bboxWgs84")]
+    connections: Annotated[list[Connection], Field(max_length=40000)]
+    counts: Counts
+    generated_from: Annotated[str, Field(alias="generatedFrom", pattern="^sha256:[0-9a-f]{64}$")]
+    junctions: Annotated[list[Junction2], Field(max_length=10000)]
+    lanes: Annotated[list[Lane], Field(max_length=20000)]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    sumo_version: Annotated[
+        str,
+        Field(
+            alias="sumoVersion",
+            max_length=32,
+            min_length=1,
+            pattern="^[0-9]+\\.[0-9]+\\.[0-9]+",
+        ),
+    ]
+
+
 type EdgeId = Annotated[str, Field(max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$")]
 
 
@@ -2810,6 +3089,7 @@ class Artifact1(ContractModel):
         "idMapping",
         "networkIdIndex",
         "featureIndex",
+        "networkGeometry",
     ]
     s3_key: Annotated[str, Field(alias="s3Key", max_length=1024, min_length=1)]
 
@@ -2820,6 +3100,24 @@ class ExtractionOptions(ContractModel):
     )
     highway_types: Annotated[list[HighwayType], Field(alias="highwayTypes", max_length=32)]
     include_transit: Annotated[bool, Field(alias="includeTransit")]
+
+
+class Quality(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    dead_end_share: Annotated[float, Field(alias="deadEndShare", ge=0.0, le=1.0)]
+    edges: Annotated[int, Field(ge=0, le=50000)]
+    extent_ratio: Annotated[float, Field(alias="extentRatio", ge=0.0, le=1000.0)]
+    length_km: Annotated[float, Field(alias="lengthKm", ge=0.0, le=100000.0)]
+    name_coverage_all: Annotated[
+        float | MISSING, Field(alias="nameCoverageAll", ge=0.0, le=1.0)
+    ] = MISSING
+    name_coverage_study: Annotated[
+        float | MISSING, Field(alias="nameCoverageStudy", ge=0.0, le=1.0)
+    ] = MISSING
+    service_edge_share: Annotated[float, Field(alias="serviceEdgeShare", ge=0.0, le=1.0)]
+    vehicle_components: Annotated[int, Field(alias="vehicleComponents", ge=0, le=1000)]
 
 
 class Source(ContractModel):
@@ -2870,6 +3168,7 @@ class NetworkRevisionManifest(ContractModel):
     ]
     project_id: Annotated[str, Field(alias="projectId", pattern="^prj-[a-z0-9][a-z0-9-]{0,47}$")]
     projection: Annotated[str, Field(max_length=256, min_length=1)]
+    quality: Quality | MISSING = MISSING
     schema_version: Annotated[
         str,
         Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
@@ -4361,10 +4660,10 @@ class RunEvent4(ContractModel):
     type: Literal["run.completed"]
 
 
-type PositionItem2 = Annotated[float, Field(ge=-180.0, le=180.0)]
+type PositionItem4 = Annotated[float, Field(ge=-180.0, le=180.0)]
 
 
-type PositionItem3 = Annotated[float, Field(ge=-90.0, le=90.0)]
+type PositionItem5 = Annotated[float, Field(ge=-90.0, le=90.0)]
 
 
 class Vehicle(ContractModel):
@@ -4372,7 +4671,7 @@ class Vehicle(ContractModel):
         extra="forbid",
     )
     heading_deg: Annotated[float, Field(alias="headingDeg", ge=0.0, lt=360.0)]
-    position: tuple[PositionItem2, PositionItem3]
+    position: tuple[PositionItem4, PositionItem5]
     speed_mps: Annotated[float, Field(alias="speedMps", ge=0.0, le=100.0)]
     vehicle_id: Annotated[
         str,
@@ -4822,7 +5121,7 @@ class RunResultsView(ContractModel):
     urls: Annotated[list[Url], Field(max_length=10001)]
 
 
-class Counts(ContractModel):
+class Counts1(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -4892,7 +5191,7 @@ class RunnerFailureReport(ContractModel):
         "PROJECT_HAS_ACTIVE_RUNS",
         "PROJECT_DELETION_FAILED",
     ]
-    counts: Counts | MISSING = MISSING
+    counts: Counts1 | MISSING = MISSING
     detail_code: Annotated[
         str,
         Field(alias="detailCode", max_length=64, min_length=1, pattern="^[A-Z][A-Z0-9_]*$"),
@@ -5021,25 +5320,25 @@ class ScenarioVersion1(ContractModel):
     version_id: Annotated[str, Field(alias="versionId", pattern="^v[0-9]{6}$")]
 
 
-type Coordinate4ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+type Coordinate7ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
 
 
-type Coordinate4ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+type Coordinate7ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
 
 
-type Coordinate4Item = Annotated[
-    tuple[Coordinate4ItemItem, Coordinate4ItemItem1], Field(max_length=2, min_length=2)
+type Coordinate7Item = Annotated[
+    tuple[Coordinate7ItemItem, Coordinate7ItemItem1], Field(max_length=2, min_length=2)
 ]
 
 
-type Coordinate4 = Annotated[list[Coordinate4Item], Field(max_length=1000)]
+type Coordinate7 = Annotated[list[Coordinate7Item], Field(max_length=1000)]
 
 
 class Boundary1(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    coordinates: Annotated[list[Coordinate4], Field(max_length=16, min_length=1)]
+    coordinates: Annotated[list[Coordinate7], Field(max_length=16, min_length=1)]
     type: Literal["Polygon"]
 
 
@@ -5082,25 +5381,25 @@ class StudyArea(ContractModel):
     status: Literal["PENDING", "PREPARING", "VALIDATING", "READY", "FAILED"]
 
 
-type Coordinate5ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+type Coordinate8ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
 
 
-type Coordinate5ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+type Coordinate8ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
 
 
-type Coordinate5Item = Annotated[
-    tuple[Coordinate5ItemItem, Coordinate5ItemItem1], Field(max_length=2, min_length=2)
+type Coordinate8Item = Annotated[
+    tuple[Coordinate8ItemItem, Coordinate8ItemItem1], Field(max_length=2, min_length=2)
 ]
 
 
-type Coordinate5 = Annotated[list[Coordinate5Item], Field(max_length=1000)]
+type Coordinate8 = Annotated[list[Coordinate8Item], Field(max_length=1000)]
 
 
 class Boundary2(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    coordinates: Annotated[list[Coordinate5], Field(max_length=16, min_length=1)]
+    coordinates: Annotated[list[Coordinate8], Field(max_length=16, min_length=1)]
     type: Literal["Polygon"]
 
 
@@ -5151,10 +5450,10 @@ class StudyAreaPage(ContractModel):
     next_cursor: Annotated[NextCursor | None, Field(alias="nextCursor")]
 
 
-type PositionItem4 = Annotated[float, Field(ge=-180.0, le=180.0)]
+type PositionItem6 = Annotated[float, Field(ge=-180.0, le=180.0)]
 
 
-type PositionItem5 = Annotated[float, Field(ge=-90.0, le=90.0)]
+type PositionItem7 = Annotated[float, Field(ge=-90.0, le=90.0)]
 
 
 class Vehicle1(ContractModel):
@@ -5162,7 +5461,7 @@ class Vehicle1(ContractModel):
         extra="forbid",
     )
     heading_deg: Annotated[float, Field(alias="headingDeg", ge=0.0, lt=360.0)]
-    position: tuple[PositionItem4, PositionItem5]
+    position: tuple[PositionItem6, PositionItem7]
     speed_mps: Annotated[float, Field(alias="speedMps", ge=0.0, le=100.0)]
     vehicle_id: Annotated[
         str,
@@ -5265,25 +5564,25 @@ class UnroutableTrips(ContractModel):
     ]
 
 
-type Coordinate6ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+type Coordinate9ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
 
 
-type Coordinate6ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+type Coordinate9ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
 
 
-type Coordinate6Item = Annotated[
-    tuple[Coordinate6ItemItem, Coordinate6ItemItem1], Field(max_length=2, min_length=2)
+type Coordinate9Item = Annotated[
+    tuple[Coordinate9ItemItem, Coordinate9ItemItem1], Field(max_length=2, min_length=2)
 ]
 
 
-type Coordinate6 = Annotated[list[Coordinate6Item], Field(max_length=1000)]
+type Coordinate9 = Annotated[list[Coordinate9Item], Field(max_length=1000)]
 
 
 class Geometry1(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    coordinates: Annotated[list[Coordinate6], Field(max_length=16, min_length=1)]
+    coordinates: Annotated[list[Coordinate9], Field(max_length=16, min_length=1)]
     type: Literal["Polygon"]
 
 
@@ -5317,25 +5616,26 @@ class Zone(ContractModel):
     type: Literal["Feature"]
 
 
-type Coordinate7ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+type Coordinate10ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
 
 
-type Coordinate7ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+type Coordinate10ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
 
 
-type Coordinate7Item = Annotated[
-    tuple[Coordinate7ItemItem, Coordinate7ItemItem1], Field(max_length=2, min_length=2)
+type Coordinate10Item = Annotated[
+    tuple[Coordinate10ItemItem, Coordinate10ItemItem1],
+    Field(max_length=2, min_length=2),
 ]
 
 
-type Coordinate7 = Annotated[list[Coordinate7Item], Field(max_length=1000)]
+type Coordinate10 = Annotated[list[Coordinate10Item], Field(max_length=1000)]
 
 
 class Geometry2(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    coordinates: Annotated[list[Coordinate7], Field(max_length=16, min_length=1)]
+    coordinates: Annotated[list[Coordinate10], Field(max_length=16, min_length=1)]
     type: Literal["Polygon"]
 
 
@@ -5361,25 +5661,26 @@ class ZoneInput(ContractModel):
     type: Literal["Feature"]
 
 
-type Coordinate8ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
+type Coordinate11ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]
 
 
-type Coordinate8ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
+type Coordinate11ItemItem1 = Annotated[float, Field(ge=-90.0, le=90.0)]
 
 
-type Coordinate8Item = Annotated[
-    tuple[Coordinate8ItemItem, Coordinate8ItemItem1], Field(max_length=2, min_length=2)
+type Coordinate11Item = Annotated[
+    tuple[Coordinate11ItemItem, Coordinate11ItemItem1],
+    Field(max_length=2, min_length=2),
 ]
 
 
-type Coordinate8 = Annotated[list[Coordinate8Item], Field(max_length=1000)]
+type Coordinate11 = Annotated[list[Coordinate11Item], Field(max_length=1000)]
 
 
 class Geometry3(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    coordinates: Annotated[list[Coordinate8], Field(max_length=16, min_length=1)]
+    coordinates: Annotated[list[Coordinate11], Field(max_length=16, min_length=1)]
     type: Literal["Polygon"]
 
 

@@ -1724,3 +1724,52 @@ def check_edge_metrics(edge_ids: Sequence[str]) -> list[RefinementIssue]:
         else:
             seen.add(edge_id)
     return issues
+
+
+# --- NetworkGeometry (contracts-network-geometry, DC-41) -------------------
+def check_network_geometry(
+    lane_ids: Sequence[str],
+    connections: Sequence[tuple[str, str | None, int | None]],
+    junctions: Sequence[tuple[str, bool, str | None]],
+) -> list[RefinementIssue]:
+    """Uniqueness and coupling rules of ``NetworkGeometry``.
+
+    The Python twin of the TS ``NetworkGeometrySchema`` ``.superRefine``, in the same order:
+    a repeated ``lanes[].laneId``, ``connections[].id`` or ``junctions[].junctionId`` is a
+    ``DUPLICATE`` at the later occurrence; a connection with exactly one of ``tlsId`` and
+    ``tlsLinkIndex`` is ``INVARIANT_VIOLATED`` at ``/connections/{k}/tlsId``; a junction whose
+    ``signalized`` differs from ``tlsId is not None`` is ``INVARIANT_VIOLATED`` at
+    ``/junctions/{k}/signalized``.
+
+    ``connections`` holds ``(id, tls_id, tls_link_index)``; ``junctions`` holds
+    ``(junction_id, signalized, tls_id)``.
+    """
+    issues: list[RefinementIssue] = []
+    for collection, field, ids in (
+        ("lanes", "laneId", lane_ids),
+        ("connections", "id", [c[0] for c in connections]),
+        ("junctions", "junctionId", [j[0] for j in junctions]),
+    ):
+        seen: set[str] = set()
+        for index, item_id in enumerate(ids):
+            if item_id in seen:
+                issues.append(
+                    RefinementIssue(path=(collection, index, field), field_code="DUPLICATE")
+                )
+            else:
+                seen.add(item_id)
+    for index, (_, tls_id, tls_link_index) in enumerate(connections):
+        if (tls_id is None) != (tls_link_index is None):
+            issues.append(
+                RefinementIssue(
+                    path=("connections", index, "tlsId"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+    for index, (_, signalized, tls_id) in enumerate(junctions):
+        if signalized != (tls_id is not None):
+            issues.append(
+                RefinementIssue(
+                    path=("junctions", index, "signalized"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+    return issues

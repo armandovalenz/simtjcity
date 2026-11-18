@@ -1056,6 +1056,30 @@ class EdgeMetrics(_gen.EdgeMetrics):
 
 
 # ---------------------------------------------------------------------------
+# Network geometry (contracts-network-geometry, DC-41)
+# ---------------------------------------------------------------------------
+class NetworkGeometry(_gen.NetworkGeometry):
+    """``NetworkGeometry`` with unique ids, the TLS coupling and the junction polygon rings."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        issues = refinements.check_network_geometry(
+            [lane.lane_id for lane in self.lanes],
+            [(c.id, c.tls_id, c.tls_link_index) for c in self.connections],
+            [(j.junction_id, j.signalized, j.tls_id) for j in self.junctions],
+        )
+        for index, junction in enumerate(self.junctions):
+            if junction.shape is not None:
+                issues.extend(
+                    refinements.check_polygon(
+                        junction.shape.coordinates, ("junctions", index, "shape")
+                    )
+                )
+        raise_refinement_issues(type(self).__name__, issues)
+        return self
+
+
+# ---------------------------------------------------------------------------
 # Planning (Requirement 14)
 # ---------------------------------------------------------------------------
 
@@ -1555,6 +1579,7 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "ComparisonListResponse": ComparisonListResponse,
         "EdgeMetricItem": EdgeMetricItem,
         "EdgeMetrics": EdgeMetrics,
+        "NetworkGeometry": NetworkGeometry,
         "RunPage": RunPage,
         "ScenarioPage": ScenarioPage,
         "CreateEvaluationRequest": CreateEvaluationRequest,
@@ -1671,6 +1696,7 @@ __all__: Sequence[str] = (
     "ComparisonListResponse",
     "EdgeMetricItem",
     "EdgeMetrics",
+    "NetworkGeometry",
     "ReportMismatch",
     "check_report_against_comparison",
     "is_newer_event",

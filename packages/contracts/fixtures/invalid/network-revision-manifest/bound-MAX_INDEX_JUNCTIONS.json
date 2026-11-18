@@ -28,6 +28,16 @@
   ],
   "idMappingS3Key": "projects/prj-001/areas/area-001/revisions/net-001/id-mapping.json",
   "idMappingChecksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "quality": {
+    "vehicleComponents": 1,
+    "deadEndShare": 0.012,
+    "nameCoverageAll": 0.9,
+    "nameCoverageStudy": 1,
+    "serviceEdgeShare": 0,
+    "extentRatio": 1.06,
+    "edges": 10,
+    "lengthKm": 12.5
+  },
   "artifacts": [
     {
       "role": "boundary",

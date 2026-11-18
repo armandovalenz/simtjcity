@@ -6,7 +6,7 @@
 // documents, so they carry `schemaVersion`.
 //
 // `ArtifactEntry` is an embedded shape shared by every manifest that lists S3
-// artifacts. Its `role` enum is closed per manifest: this file fixes the eight
+// artifacts. Its `role` enum is closed per manifest: this file fixes the nine
 // network roles of the design, and later manifests (`DemandRevisionManifest`,
 // `ZoneSetManifest`) declare their own role sets.
 //
@@ -18,7 +18,7 @@
 // with provenance for generated IDs (3.7, DC-11).
 
 import { z } from 'zod';
-import { boundedArray, boundedInt, boundedString } from '../primitives/bounded.js';
+import { boundedArray, boundedInt, boundedNumber, boundedString } from '../primitives/bounded.js';
 import { Sha256ChecksumSchema } from '../primitives/checksum.js';
 import { BboxWgs84Schema } from '../primitives/geo.js';
 import { ID_SCHEMAS, SumoIdSchema } from '../primitives/ids.js';
@@ -27,7 +27,7 @@ import { schemaVersionField } from '../primitives/schema-version.js';
 import { UtcTimestampSchema } from '../primitives/time.js';
 
 /**
- * The eight artifact roles of a `NetworkRevisionManifest`, as a closed enum
+ * The nine artifact roles of a `NetworkRevisionManifest`, as a closed enum
  * (design). One role per build output under the network revision prefix (DC-11).
  */
 export const NETWORK_ARTIFACT_ROLES = [
@@ -39,6 +39,7 @@ export const NETWORK_ARTIFACT_ROLES = [
   'idMapping',
   'networkIdIndex',
   'featureIndex',
+  'networkGeometry',
 ] as const;
 
 export type NetworkArtifactRole = (typeof NETWORK_ARTIFACT_ROLES)[number];
@@ -88,6 +89,23 @@ const ExtractionOptionsSchema = z.strictObject({
   includeTransit: z.boolean(),
 });
 
+/**
+ * Measured quality of the built network (DC-42), the numbers the settings 1.3.0 gates judged.
+ * `nameCoverageStudy` is absent when no vehicle-permitted edge lies in the study area;
+ * `nameCoverageAll` is the same share over every vehicle-permitted edge. `extentRatio` is the
+ * network bbox diagonal over the buffered box diagonal; `edges` counts normal edges and
+ * `lengthKm` is their total length.
+ */
+const NetworkQualitySchema = z.strictObject({
+  vehicleComponents: boundedInt(0, 'MAX_QUALITY_COMPONENTS'),
+  deadEndShare: boundedNumber(0, 'MAX_EDGE_SHARE'),
+  nameCoverageAll: boundedNumber(0, 'MAX_EDGE_SHARE').optional(),
+  nameCoverageStudy: boundedNumber(0, 'MAX_EDGE_SHARE').optional(),
+  serviceEdgeShare: boundedNumber(0, 'MAX_EDGE_SHARE'),
+  extentRatio: boundedNumber(0, 'MAX_QUALITY_RATIO'),
+  edges: boundedInt(0, 'MAX_INDEX_EDGES'),
+  lengthKm: boundedNumber(0, 'MAX_NETWORK_LENGTH_KM'),
+});
 const NetworkRevisionManifestBaseSchema = z.strictObject({
   schemaVersion: schemaVersionField('NetworkRevisionManifest'),
   networkRevisionId: ID_SCHEMAS.net,
@@ -104,6 +122,8 @@ const NetworkRevisionManifestBaseSchema = z.strictObject({
   idMappingS3Key: boundedString('MAX_S3_KEY_LENGTH', { min: 1 }),
   idMappingChecksum: Sha256ChecksumSchema,
   artifacts: boundedArray(ArtifactEntrySchema, 'MAX_ARTIFACTS'),
+  /** Optional (DC-42): absent on revisions built before settings 1.3.0. */
+  quality: NetworkQualitySchema.optional(),
   createdAt: UtcTimestampSchema,
 });
 

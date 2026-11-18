@@ -230,3 +230,26 @@ MINOR or MAJOR change to a published version.
   `fixtures/idempotency/request-hash.json`. `AI_OUTPUT_INVALID` and `INVOKE_FAILED` not added (DC-39).
 - **DC-40, no `schemaVersion` moves.** New shared fixture `fixtures/wording/winner-wording.json`
   (Winner_Wording_List, integrated-e2e R-EV-2).
+### Network geometry (contracts-network-geometry, requirement 28, DC-41)
+- **NetworkGeometry** — new document `network-geometry.json` per network revision: every lane
+  (`shape`, `widthMeters`, `speedMps`, `allow`, `lengthMeters`), every turn movement along its
+  internal lane (`direction`, `state`, `tlsId`, `tlsLinkIndex`) and every junction (`type`,
+  `position`, closed `shape` or `null`, `signalized`, `tlsId`), so the 2D editor can draw the network
+  as SUMO understands it. Starts at 1.0.0, no existing `schemaVersion` moves.
+- `NETWORK_ARTIFACT_ROLES` gains the optional role `networkGeometry` (a manifest without it stays
+  valid). `S3KeyKind` gains `networkGeometry`; key builder `networkGeometryKey` /
+  `network_geometry_key` (`.../revisions/{networkRevisionId}/network-geometry.json`).
+- Constants `MAX_NETWORK_GEOMETRY_LANES`, `MAX_NETWORK_GEOMETRY_CONNECTIONS`,
+  `MAX_NETWORK_GEOMETRY_JUNCTIONS`, `MAX_NETWORK_GEOMETRY_BYTES`, `MAX_LANES_PER_EDGE`,
+  `MAX_LANE_WIDTH_METERS`, `MAX_LANE_LENGTH_METERS`, `MAX_SUMO_VCLASSES`, `MAX_TLS_LINK_INDEX`; lists
+  `SUMO_VEHICLE_CLASSES`, `NETWORK_JUNCTION_TYPES`, `CONNECTION_DIRECTIONS`, `CONNECTION_STATES`.
+### Network quality (contracts-network-geometry, DC-42)
+- **ConversionSettings** — optional `qualityGates` (`maxVehicleComponents`, `maxDeadEndShare`,
+  `minNameCoverage`, `maxServiceEdgeShare`, `maxExtentToBoxDiagonalRatio`; an absent threshold means
+  the gate is off) and optional `extractRules` (`clipWaysToBufferPlusNodes`, `excludedServiceValues`,
+  optional `roadGapBoundMeters`). Records settings 1.3.0 of geospatial-persistence.
+- **NetworkRevisionManifest** — optional `quality` (`vehicleComponents`, `deadEndShare`,
+  `nameCoverageAll?`, `nameCoverageStudy?`, `serviceEdgeShare`, `extentRatio`, `edges`, `lengthKm`).
+- Constants `MAX_QUALITY_COMPONENTS`, `MAX_QUALITY_RATIO`, `MAX_ROAD_GAP_METERS`,
+  `MAX_NETWORK_LENGTH_KM`. All additions are optional, so every existing revision stays valid; no
+  `schemaVersion` moves (DC-25, DC-41 precedent).

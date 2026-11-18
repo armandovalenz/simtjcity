@@ -76,6 +76,7 @@ const AREA_KINDS: Record<
     'networkIdMapping',
     'networkIdIndex',
     'networkFeatureIndex',
+    'networkGeometry',
   ],
   zoneSet: ['zoneSetGeojson', 'zoneSetTaz', 'zoneSetManifest'],
   scenarioVersion: ['scenarioInterventions', 'scenarioManifest'],

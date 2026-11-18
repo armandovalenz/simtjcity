@@ -640,6 +640,23 @@ No task starts a watch process or a dev server. Every test command is single-sho
 - [x] 19. Gate G1 checkpoint
   - Run `pnpm --filter @simtj/contracts test`, `uv run pytest packages/contracts/python` and `pnpm --filter @simtj/contracts check:generated`. Ensure all three exit 0 and the G1 evidence is complete, and ask the user if questions arise.
 
+- [x] 20. Network geometry (Requirement 28, DC-41)
+  - [x] 20.1 Add the `NetworkGeometry` Contract in both languages
+    - Apply the contract-family checklist. `network/network-geometry.ts` holds the schema, `SUMO_VEHICLE_CLASSES`, `NETWORK_JUNCTION_TYPES`, `CONNECTION_DIRECTIONS` and `CONNECTION_STATES`; the refinements (unique ids, TLS coupling, `signalized`) have the Python twin `check_network_geometry`; add the nine bounds of DC-41 to `constants/bounds.ts` and the seed to `bound-fixture-seeds.ts`.
+    - _Requirements: 28.1, 28.2, 28.3, 28.4, 28.5, 28.6, 28.7, 28.8_
+
+  - [x] 20.2 Add the key builder and the manifest role
+    - `networkGeometryKey` / `network_geometry_key`, the `networkGeometry` `S3KeyKind` with its `parseKey` round trip, and the optional `networkGeometry` role in `NETWORK_ARTIFACT_ROLES`.
+    - _Requirements: 28.9_
+
+  - [x] 20.3 Add fixtures and parity artifacts
+    - Valid `empty` and `signalized-junction`, one invalid fixture per criterion 28.2 to 28.7, the generated bound fixtures and the `corpus-NetworkGeometry` parity artifact.
+    - _Requirements: 28.10_
+
+  - [x] 20.4 Record DC-41 and the changelog entry
+    - `DECISIONS.md` DC-41 (bounds from the measured real network, the unenforced rules, dependents' changes) and the `CHANGELOG.md` entry.
+    - _Requirements: 28.8, 28.9_
+
 ## Notes
 
 - No task is marked optional. `testing.md` forbids optional property tests, and the unit, size and coverage tests are the acceptance evidence for the non-`FOR ALL` criteria and the `testing.md` "three tests per requirement" rule.
@@ -709,7 +726,10 @@ No task starts a watch process or a dev server. Every test command is single-sho
     { "id": 52, "tasks": ["17.1", "17.2", "17.3", "17.4"] },
     { "id": 53, "tasks": ["18.1"] },
     { "id": 54, "tasks": ["18.2"] },
-    { "id": 55, "tasks": ["18.3"] }
+    { "id": 55, "tasks": ["18.3"] },
+    { "id": 56, "tasks": ["20.1"] },
+    { "id": 57, "tasks": ["20.2", "20.3"] },
+    { "id": 58, "tasks": ["20.4"] }
   ]
 }
 ```

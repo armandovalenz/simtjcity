@@ -33,6 +33,7 @@ export interface NetworkLayerOptions {
 }
 
 const selected = ['boolean', ['feature-state', 'selected'], false] as const;
+const hover = ['boolean', ['feature-state', 'hover'], false] as const;
 const keepJunction = [
   'any',
   ['boolean', ['get', 'signalized'], false],
@@ -91,8 +92,8 @@ export function networkLayers(labels: LayerLabels, options: NetworkLayerOptions 
         layout: { 'line-cap': 'round' },
         paint: {
           'line-color': MAP_COLOR.selected,
-          'line-width': ['case', selected, 9, 0],
-          'line-opacity': ['case', selected, 0.55, 0],
+          'line-width': ['case', selected, 9, hover, 7, 0],
+          'line-opacity': ['case', selected, 0.55, hover, 0.3, 0],
         },
       },
     },
@@ -546,8 +547,15 @@ export function zoneVertexLayers(): LayerPlan[] {
   ];
 }
 
-const GLOW_COLOR = ['case', selected, MAP_COLOR.selected, MAP_COLOR.issue] as const;
-const glowOn = ['any', selected, issue] as const;
+const GLOW_COLOR = [
+  'case',
+  selected,
+  MAP_COLOR.selected,
+  issue,
+  MAP_COLOR.issue,
+  MAP_COLOR.selected,
+] as const;
+const glowOn = ['any', selected, issue, hover] as const;
 const SHOWN_CLASS = ['in', ['get', 'laneClass'], ['literal', ['vehicle', 'bus']]] as const;
 const AUX_CLASS = ['in', ['get', 'laneClass'], ['literal', ['closed', 'nonVehicle']]] as const;
 
@@ -588,7 +596,7 @@ function geometryLayers(
       paint: {
         'line-color': GLOW_COLOR,
         'line-width': width,
-        'line-opacity': ['case', glowOn, 0.7, 0],
+        'line-opacity': ['case', ['any', selected, issue], 0.7, hover, 0.35, 0],
       },
     },
   });

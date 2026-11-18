@@ -2,7 +2,7 @@
 // read-only) with a scripted Api_Client and fetch standing in for the Version_Service and S3
 // (labeled fakes; nothing is deployed and no SUMO run happens). As a Scenario Admin: set a
 // direction, change a signal phase, create a bus route with 2 stops, see no ERROR issue, and
-// "Save as new version". The request, the key, the new version and the absent PUT/PATCH/DELETE are
+// "Apply changes". The request, the key, the new version and the absent PUT/PATCH/DELETE are
 // asserted; the parent version fake is checked unchanged.
 import { readFileSync } from 'node:fs';
 import { CURRENT_SCHEMA_VERSION, parseContract, type PatchSet } from '@simtj/contracts';
@@ -263,7 +263,7 @@ describe('Feature: 2d-editor Gate G3 flow (Requirements 2.1, 3.2, 4.1, 5.5, 5.7,
     await waitFor(() => {
       expect(screen.queryByText('Error')).toBeNull();
     });
-    const save = screen.getByRole('button', { name: 'Save as new version' });
+    const save = screen.getByRole('button', { name: 'Apply changes' });
     expect(save.matches(':disabled')).toBe(false);
     await user.click(save);
     await waitFor(() => {

@@ -28,7 +28,8 @@ export type EditorEndpointId =
   | 'demandBuilds.get'
   | 'versions.demandSwitch'
   | 'fixtureBoundary.get'
-  | 'areas.create';
+  | 'areas.create'
+  | 'areas.defaultDemand';
 
 /** Which request an `apiResult` event answers. */
 export type ApiTag =
@@ -59,7 +60,12 @@ export type ApiTag =
   | 'createScenario'
   | 'demandBuildCreate'
   | 'demandBuildPoll'
-  | 'demandSwitch';
+  | 'demandSwitch'
+  | 'defaultDemandPoll'
+  | 'defaultDemandRetry'
+  | 'defaultDemandPointer'
+  | 'defaultManifestPresign'
+  | 'defaultOdPresign';
 
 export type ArtifactSchemaId =
   | 'roads'
@@ -68,7 +74,9 @@ export type ArtifactSchemaId =
   | 'featureIndex'
   | 'interventions'
   | 'zonesGeojson'
-  | 'odInputs';
+  | 'odInputs'
+  | 'demandManifest'
+  | 'defaultOdInputs';
 
 export interface MessageEffect {
   readonly key: EditorMessageKey;

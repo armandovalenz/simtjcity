@@ -86,7 +86,7 @@ describe('Feature: 2d-editor load (Requirements 1.1 to 1.5, 1.8, 13.3)', () => {
     expect(await screen.findByText("This map does not match the scenario's network.")).toBeTruthy();
     expect(screen.getByText(/Reference:/)).toBeTruthy();
     expect(screen.queryByRole('listbox')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Save as new version' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Apply changes' })).toBeNull();
   });
 
   it('shows the error copy with Try again when an artifact request fails (1.8)', async () => {
@@ -301,9 +301,7 @@ describe('Feature: 2d-editor issues and Run_Gate (Requirements 6.1 to 6.6, 12.1 
       screen.getByText('The signal cycle at b must be between 30 and 300 seconds.'),
     ).toBeTruthy();
     expect(screen.getByText('Fix 1 errors before saving.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save as new version' }).matches(':disabled')).toBe(
-      true,
-    );
+    expect(screen.getByRole('button', { name: 'Apply changes' }).matches(':disabled')).toBe(true);
     expect(screen.getByText('Save your changes first.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Show on map' }));
     expect(view.bus.get('editor.runGate')).toMatchObject({ visible: true, enabled: false });
@@ -337,7 +335,7 @@ describe('Feature: 2d-editor per-role controls (Requirements 15.2 to 15.11, 16.6
       const has = (name: string): boolean => screen.queryByRole('button', { name }) !== null;
       // A denied control is not in the DOM at all (15.7).
       expect(screen.queryAllByRole('radio').length > 0).toBe(canSave);
-      expect(has('Save as new version')).toBe(canSave);
+      expect(has('Apply changes')).toBe(canSave);
       expect(has('Undo')).toBe(canSave);
       expect(has('Redo')).toBe(canSave);
       expect(has('New bus route')).toBe(canSave);
@@ -368,13 +366,13 @@ describe('Feature: 2d-editor per-role controls (Requirements 15.2 to 15.11, 16.6
     expect(screen.queryByText('Unsaved changes')).toBeNull();
   });
 
-  it('focus order is feature list, Inspector, issue list, save controls', async () => {
+  it('focus order is top bar (save controls), feature list, Inspector, issue list', async () => {
     await open();
     const order = [
+      screen.getByRole('toolbar'),
       screen.getByRole('listbox'),
       screen.getByRole('heading', { name: 'Selected feature' }),
       screen.getByRole('heading', { name: 'Checks' }),
-      screen.getByRole('toolbar'),
     ];
     for (let i = 1; i < order.length; i += 1) {
       expect(
@@ -400,7 +398,7 @@ describe('Feature: 2d-editor save, conflict and guard (Requirements 5.5 to 5.9, 
     const view = await open();
     await selectJunctionB(user);
     await editPhase(user, '25');
-    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     await waitFor(() => {
       expect(capture.spoken).toContain('Saved as version v000002.');
     });
@@ -451,7 +449,7 @@ describe('Feature: 2d-editor save, conflict and guard (Requirements 5.5 to 5.9, 
     });
     await selectJunctionB(user);
     await editPhase(user, '25');
-    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Someone saved a newer version',
     });
@@ -473,7 +471,7 @@ describe('Feature: 2d-editor save, conflict and guard (Requirements 5.5 to 5.9, 
     const view = await open({ scene: { saveResponse: () => errorResult('VERSION_CONFLICT') } });
     await selectJunctionB(user);
     await editPhase(user, '25');
-    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Someone saved a newer version',
     });
@@ -495,7 +493,7 @@ describe('Feature: 2d-editor save, conflict and guard (Requirements 5.5 to 5.9, 
     await open({ scene: { saveResponse: () => errorResult('VERSION_CONFLICT') } });
     await selectJunctionB(user);
     await editPhase(user, '25');
-    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Someone saved a newer version',
     });
@@ -513,7 +511,7 @@ describe('Feature: 2d-editor save, conflict and guard (Requirements 5.5 to 5.9, 
     await open({ scene: { saveResponse: () => errorResult('FORBIDDEN', { status: 403 }) } });
     await selectJunctionB(user);
     await editPhase(user, '25');
-    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     expect(await screen.findByText(/Reference:/)).toBeTruthy();
     expect(screen.queryByText('server text that must never be shown')).toBeNull();
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
@@ -532,7 +530,7 @@ describe('Feature: 2d-editor save, conflict and guard (Requirements 5.5 to 5.9, 
     });
     await selectJunctionB(user);
     await editPhase(user, '25');
-    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
     await waitFor(() => {
       expect(view.api.calls.filter((c) => c.id === 'versions.create')).toHaveLength(2);
@@ -556,7 +554,7 @@ describe('Feature: 2d-editor save, conflict and guard (Requirements 5.5 to 5.9, 
     });
     await selectJunctionB(user);
     await editPhase(user, '25');
-    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     expect(await screen.findByText(/Reference:/)).toBeTruthy();
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
   });
@@ -616,10 +614,8 @@ describe('Feature: 2d-editor save, conflict and guard (Requirements 5.5 to 5.9, 
         : original(endpoint as never, args as never);
     await selectJunctionB(user);
     await editPhase(user, '25');
-    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
-    expect(screen.getByRole('button', { name: 'Save as new version' }).matches(':disabled')).toBe(
-      true,
-    );
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
+    expect(screen.getByRole('button', { name: 'Apply changes' }).matches(':disabled')).toBe(true);
     expect(screen.getByLabelText('Phase phase-0 duration (seconds)').matches(':disabled')).toBe(
       true,
     );

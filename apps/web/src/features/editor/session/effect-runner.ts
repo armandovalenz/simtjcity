@@ -17,6 +17,7 @@ import type {
 import type { EditorMessageKey } from '../i18n/editor-messages';
 import {
   areasCreate,
+  areasDefaultDemand,
   areasGet,
   demandBuildsCreate,
   demandBuildsGet,
@@ -113,6 +114,7 @@ const ENDPOINTS = {
   'versions.demandSwitch': versionsDemandSwitch,
   'fixtureBoundary.get': fixtureBoundaryGet,
   'areas.create': areasCreate,
+  'areas.defaultDemand': areasDefaultDemand,
 } as const satisfies Record<EditorEndpointId, unknown>;
 
 function clientError(
@@ -181,8 +183,13 @@ function parseArtifact(role: ArtifactSchemaId, json: unknown): ArtifactParse {
       const parsed = parseContract('ZoneSet', json);
       return parsed.ok ? { ok: true, value: parsed.value } : { ok: false };
     }
-    case 'odInputs': {
+    case 'odInputs':
+    case 'defaultOdInputs': {
       const parsed = parseContract('DemandOdInputs', json);
+      return parsed.ok ? { ok: true, value: parsed.value } : { ok: false };
+    }
+    case 'demandManifest': {
+      const parsed = parseContract('DemandRevisionManifest', json);
       return parsed.ok ? { ok: true, value: parsed.value } : { ok: false };
     }
   }

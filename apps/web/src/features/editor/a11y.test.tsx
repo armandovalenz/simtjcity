@@ -162,3 +162,18 @@ describe('Feature: 2d-editor axe in jsdom, serious and critical (task 19.3)', ()
     await expectNoSeriousViolations();
   });
 });
+describe('picker home and mode indicator (axe)', () => {
+  it('the picker home has no serious violations', async () => {
+    renderEditor({ dataRouter: true, query: '' }, capture.spoken);
+    await screen.findByRole('heading', { name: 'Study areas' });
+    await expectNoSeriousViolations();
+  });
+  it('the mode indicator over a scenario has no serious violations', async () => {
+    renderEditor(
+      { dataRouter: true, query: 'scenarioId=scn-test0001&versionId=v000001' },
+      capture.spoken,
+    );
+    await screen.findByTestId('mode-indicator');
+    await expectNoSeriousViolations();
+  });
+});

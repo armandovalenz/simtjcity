@@ -4,9 +4,11 @@
 // parsed and agree, no overlay and no editing control exist (1.8, 13.3).
 import { ALERT_BOX, BODY_TEXT } from './styles';
 import type { KeyboardEvent, ReactElement, ReactNode } from 'react';
-import { Link } from 'react-router';
 import { ErrorMessage, MapProvider } from '../../shared';
+import { PickerHome } from './home/PickerHome';
+import { ModeIndicator } from './panels/ModeIndicator';
 import { AreaModeBanner } from './area-mode/AreaModeBanner';
+import { DefaultDemandPanel } from './demand/DefaultDemandPanel';
 import { DemandPanel } from './demand/DemandPanel';
 import { DesireFilterProvider } from './demand/desire-filter';
 import { useEditorT } from './i18n/editor-messages';
@@ -27,12 +29,18 @@ import { NetworkViewPanel } from './panels/NetworkViewPanel';
 import { IssueList } from './panels/IssueList';
 import { DisclosureLabels, ReadOnlyBanner, RunGateNotice } from './panels/Notices';
 import { ProposalReviewPanel } from './proposals/ProposalReviewPanel';
+import { ResultsPlaceholder } from './panels/ResultsPlaceholder';
 import { Toolbar, useEditorShortcuts } from './panels/Toolbar';
+import { ToolRail } from './panels/ToolRail';
+import { ToolProvider, toolForKey, useTool } from './panels/tool-context';
 import { TransitRouteEditor } from './panels/TransitRouteEditor';
-import { useAvailability, useDispatch, useEditorState } from './session/store';
+import { useDispatch, useEditorState } from './session/store';
 import { UnsavedGuard } from './session/unsaved-guard';
 
 const LAYOUT = 'grid items-start gap-4 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]';
+const EDIT_LAYOUT = 'grid items-start gap-3 lg:grid-cols-[auto_minmax(0,1fr)_minmax(320px,400px)]';
+const SIDE_SCROLL = 'lg:col-start-3 lg:row-start-1 lg:max-h-[78vh] lg:overflow-y-auto';
+const MAP_CENTER = 'lg:col-start-2 lg:row-start-1';
 const SIDE_COLUMN = 'flex min-w-0 flex-col gap-4';
 const MAP_FRAME =
   'relative h-[70vh] min-h-[480px] overflow-hidden rounded-lg border border-line bg-sunken';
@@ -42,9 +50,16 @@ const INITIAL_VIEW = { center: [-117.0, 32.53] as [number, number], zoom: 13 };
 
 /** `mapChildren` lets a test mount a probe inside the Map_Provider; production passes nothing. */
 export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): ReactElement {
+  return (
+    <ToolProvider>
+      <EditorViewBody {...props} />
+    </ToolProvider>
+  );
+}
+function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactElement {
+  const { tool, setTool } = useTool();
   const t = useEditorT();
   const state = useEditorState();
-  const availability = useAvailability();
   const dispatch = useDispatch();
   const shortcut = useEditorShortcuts();
   const load = state.load;
@@ -53,6 +68,11 @@ export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): Re
     if (event.key === 'Escape' && !event.defaultPrevented && state.selection !== null) {
       dispatch({ type: 'selectionCleared' });
       document.getElementById(FEATURE_LIST_ID)?.focus();
+      return;
+    }
+    const picked = toolForKey(event);
+    if (picked !== null && state.load.kind === 'ready' && state.mode !== 'picker') {
+      setTool(picked);
       return;
     }
     shortcut(event);
@@ -75,18 +95,7 @@ export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): Re
       </div>
     );
   } else if (state.mode === 'picker') {
-    body = (
-      <>
-        <p className={BODY_TEXT}>{t('editor.picker.body')}</p>
-        {availability['studyArea.prepare'] ? (
-          <p className={BODY_TEXT}>
-            <Link className="text-focus underline" to={{ search: 'view=studyArea' }}>
-              {t('editor.studyArea.start')}
-            </Link>
-          </p>
-        ) : null}
-      </>
-    );
+    body = <PickerHome />;
   } else if (load.kind === 'idle' || load.kind === 'loading') {
     body = (
       <p role="status" className={BODY_TEXT}>
@@ -124,38 +133,47 @@ export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): Re
       </p>
     );
   } else {
+    const showLayers = tool === 'pointer' || tool === 'layers';
+    const showTransit = tool === 'pointer' || tool === 'routes' || tool === 'stops';
     body = (
-      <div className={LAYOUT}>
-        <div className={SIDE_COLUMN}>
-          <ReadOnlyBanner />
-          <AreaModeBanner />
-          <NetworkViewPanel />
-          <FeatureList />
-          <Inspector />
-          <TransitRouteEditor />
-          <IssueList />
+      <div className="flex flex-col gap-3">
+        <header className="flex flex-col gap-2" data-testid="editor-top-bar">
+          <ModeIndicator />
           <Toolbar />
-          {state.mode === 'version' ? <ProposalReviewPanel /> : null}
-          <RunGateNotice />
-          <ConflictDialog />
-          <DisclosureLabels />
-          <ZoneList />
-          <ZoneDrawingTool />
-          <DemandPanel />
-        </div>
-        <div className={MAP_FRAME}>
-          <MapProvider initialView={INITIAL_VIEW}>
-            <NetworkOverlay />
-            <ZoneLayer />
-            <ZoneVertexLayer />
-            <DesireLineLayer />
-            {props.mapChildren}
-          </MapProvider>
+        </header>
+        <div className={EDIT_LAYOUT}>
+          <ToolRail />
+          <div className={`${SIDE_COLUMN} ${SIDE_SCROLL}`}>
+            <ReadOnlyBanner />
+            <AreaModeBanner />
+            <DefaultDemandPanel />
+            {showLayers ? <NetworkViewPanel /> : null}
+            <FeatureList />
+            <Inspector />
+            {showTransit ? <TransitRouteEditor /> : null}
+            <IssueList />
+            {state.mode === 'version' ? <ProposalReviewPanel /> : null}
+            <RunGateNotice />
+            <ConflictDialog />
+            <DisclosureLabels />
+            <ResultsPlaceholder />
+            <ZoneList />
+            <ZoneDrawingTool />
+            <DemandPanel />
+          </div>
+          <div className={`${MAP_FRAME} ${MAP_CENTER}`}>
+            <MapProvider initialView={INITIAL_VIEW}>
+              <NetworkOverlay />
+              <ZoneLayer />
+              <ZoneVertexLayer />
+              <DesireLineLayer />
+              {props.mapChildren}
+            </MapProvider>
+          </div>
         </div>
       </div>
     );
   }
-
   return (
     <DesireFilterProvider>
       <section

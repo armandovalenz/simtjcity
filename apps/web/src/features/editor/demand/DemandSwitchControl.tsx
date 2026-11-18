@@ -53,7 +53,14 @@ export function DemandSwitchControl(): ReactElement | null {
       <h4 className={PANEL_SUBHEADING} id="ed-demand-switch-h">
         {t('editor.demandSwitch.open')}
       </h4>
-      <p className={BODY_TEXT}>{t('editor.demandSwitch.current', { demandRevisionId: current })}</p>
+      <p className={BODY_TEXT}>
+        {t(
+          state.defaultDemand.versionDemandIsDefault
+            ? 'editor.demandSwitch.currentDefault'
+            : 'editor.demandSwitch.current',
+          { demandRevisionId: current },
+        )}
+      </p>
       {canSwitch ? (
         <>
           <button

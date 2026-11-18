@@ -606,3 +606,130 @@ export function loadedWithZones(
     },
   ]).state;
 }
+
+// --- Default synthetic demand (D-15, Requirement 27) ---------------------------------------------
+export const DEFAULT_DEMAND_ID = 'demand-default01';
+export const DEFAULT_ASSUMPTIONS_VERSION = 'default-demand-1.0.0';
+/** `StudyArea.defaultDemand` in one of its four states; READY and FAILED carry what RF-40 requires. */
+export function defaultDemandStatus(
+  status: ContractOf<'DefaultDemand'>['status'],
+  over: Partial<ContractOf<'DefaultDemand'>> = {},
+): ContractOf<'DefaultDemand'> {
+  const base = { status, assumptionsVersion: DEFAULT_ASSUMPTIONS_VERSION };
+  if (status === 'READY') {
+    return {
+      ...base,
+      zoneSetRevisionId: ZONE_SET_ID,
+      demandRevisionId: DEFAULT_DEMAND_ID,
+      ...over,
+    };
+  }
+  if (status === 'FAILED') {
+    return {
+      ...base,
+      failure: { code: 'DEFAULT_DEMAND_NO_GATEWAYS', retryable: false },
+      ...over,
+    };
+  }
+  return { ...base, ...over };
+}
+export function defaultPointerView(): ContractOf<'DemandPointerView'> {
+  return {
+    ...demandPointerView(DEFAULT_DEMAND_ID),
+    origin: 'DEFAULT',
+    assumptionsVersion: DEFAULT_ASSUMPTIONS_VERSION,
+  };
+}
+/** A valid `DemandRevisionManifest` with `origin` `DEFAULT` and a `defaultProfile`. */
+export function defaultManifest(): ContractOf<'DemandRevisionManifest'> {
+  const classes = [
+    'passenger',
+    'taxi',
+    'motorcycle',
+    'delivery',
+    'truck',
+    'trailer',
+    'coach',
+    'bicycle',
+  ] as const;
+  const counts = { requestedTrips: 1, routedTrips: 1, unroutableTrips: 0 };
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION.DemandRevisionManifest,
+    demandRevisionId: DEFAULT_DEMAND_ID,
+    networkRevisionId: NET_ID,
+    zoneSetRevisionId: ZONE_SET_ID,
+    generator: { name: 'od2trips+duarouter', version: '1.20.0' },
+    seed: 42,
+    timeWindow: { startSeconds: 25_200, endSeconds: 28_800 },
+    tripCount: 8,
+    assumptions: {
+      method: 'ZONES_OD2TRIPS_DUAROUTER',
+      zoneSetRevisionId: ZONE_SET_ID,
+      odTotalsByVehicleClass: Object.fromEntries(classes.map((c) => [c, 1])) as never,
+      vTypeDefaultsVersion: '1.0.0',
+      timeProfile: {
+        timeWindow: { startSeconds: 25_200, endSeconds: 28_800 },
+        sliceSeconds: 900,
+        sliceShares: [0.25, 0.25, 0.25, 0.25],
+      },
+      sumoVersion: '1.20.0',
+      defaultProfile: {
+        ratePerLaneVehiclesPerHour: { primary: 400, secondary: 300, tertiary: 200, other: 100 },
+        gatewayEdgeCapVehiclesPerHour: 1200,
+        vehicleClassSplit: { passenger: 0.92, truck: 0.08 },
+        throughTrafficShare: 0.3,
+        intrazonalShare: 0.15,
+        tripBudget: 5000,
+        gatewayEdgeCount: 3,
+        excludedGatewayEdges: 1,
+        budgetScale: 0.5,
+        gatewayCapacities: [
+          { edgeId: 'e-north-1', capacityVehiclesPerHour: 800 },
+          { edgeId: 'e-south-1', capacityVehiclesPerHour: 400 },
+        ],
+      },
+    },
+    routability: {
+      requestedTrips: 8,
+      routedTrips: 8,
+      unroutableTrips: 0,
+      byVehicleClass: Object.fromEntries(classes.map((c) => [c, counts])) as never,
+      unroutableTripIds: [],
+    },
+    dataLabel: 'SYNTHETIC_DEMAND',
+    provenance: {
+      correlationId: CORRELATION,
+      inputFingerprint: `sha256:${'0'.repeat(64)}`,
+    },
+    synthetic: true,
+    artifacts: [
+      {
+        role: 'odInputs',
+        s3Key: 'projects/prj-test0001/demand/od-inputs.json',
+        checksum: `sha256:${'0'.repeat(64)}`,
+        bytes: 1024,
+      },
+      {
+        role: 'vtypes',
+        s3Key: 'projects/prj-test0001/demand/vtypes.add.xml',
+        checksum: `sha256:${'1'.repeat(64)}`,
+        bytes: 512,
+      },
+      {
+        role: 'trips',
+        s3Key: 'projects/prj-test0001/demand/trips.trips.xml',
+        checksum: `sha256:${'2'.repeat(64)}`,
+        bytes: 2048,
+      },
+      {
+        role: 'routes',
+        s3Key: 'projects/prj-test0001/demand/routes.rou.xml',
+        checksum: `sha256:${'3'.repeat(64)}`,
+        bytes: 4096,
+      },
+    ],
+    createdAt: '2026-10-30T20:00:00.000Z',
+    origin: 'DEFAULT',
+    assumptionsVersion: DEFAULT_ASSUMPTIONS_VERSION,
+  };
+}

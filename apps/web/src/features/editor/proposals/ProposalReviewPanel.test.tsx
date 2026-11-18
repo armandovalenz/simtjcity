@@ -189,16 +189,16 @@ describe('Feature: 2d-editor Proposal_Review_Panel (Requirements 17.2 to 17.24)'
     expect(screen.getByText('This suggestion was made for a different network.')).toBeTruthy();
   });
 
-  it('no editing control and no "Save as new version" while a preview is open; closing restores them', async () => {
+  it('no editing control and no "Apply changes" while a preview is open; closing restores them', async () => {
     const user = userEvent.setup();
     await open({ scene: planningScene([ADDING]) });
-    expect(screen.queryByRole('button', { name: 'Save as new version' })).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Apply changes' })).not.toBeNull();
     await askAndPreview(user);
-    expect(screen.queryByRole('button', { name: 'Save as new version' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Apply changes' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'New bus route' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Close preview' }));
-    expect(screen.queryByRole('button', { name: 'Save as new version' })).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Apply changes' })).not.toBeNull();
   });
 
   it.each([

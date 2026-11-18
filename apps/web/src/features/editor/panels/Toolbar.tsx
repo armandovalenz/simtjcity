@@ -3,6 +3,7 @@
 // the editor root: Ctrl+Z / Cmd+Z undo, Ctrl+Shift+Z / Cmd+Shift+Z redo, ignored inside text fields.
 import type { KeyboardEvent, ReactElement } from 'react';
 import { useT, buttonClass } from '../../../shared';
+import { useEditorT } from '../i18n/editor-messages';
 import { hasUnsavedChanges } from '../session/editor-state';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
 import { useId } from 'react';
@@ -36,6 +37,7 @@ export function useEditorShortcuts(): (event: KeyboardEvent<HTMLElement>) => voi
 
 export function Toolbar(): ReactElement | null {
   const t = useT();
+  const te = useEditorT();
   const state = useEditorState();
   const dispatch = useDispatch();
   const availability = useAvailability();
@@ -90,7 +92,7 @@ export function Toolbar(): ReactElement | null {
               dispatch({ type: 'saveRequested' });
             }}
           >
-            {t('editor.save.button')}
+            {te('editor.shell.apply')}
           </button>
           {invalid ? (
             <span id={noteId} className="text-xs text-danger-text">

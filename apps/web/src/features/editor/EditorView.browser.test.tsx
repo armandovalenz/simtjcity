@@ -249,7 +249,7 @@ describe('Feature: 2d-editor keyboard and screen-reader path, P0 (Requirements 7
     input.focus();
     await user.keyboard('{Control>}a{/Control}25{Enter}');
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
-    const save = screen.getByRole('button', { name: 'Save as new version' });
+    const save = screen.getByRole('button', { name: 'Apply changes' });
     save.focus();
     await user.keyboard('{Enter}');
     await waitFor(() => {
@@ -265,7 +265,7 @@ describe('Feature: 2d-editor keyboard and screen-reader path, P0 (Requirements 7
     const input = await screen.findByLabelText('Phase phase-0 duration (seconds)');
     await user.clear(input);
     await user.type(input, '25{Enter}');
-    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Someone saved a newer version',
     });
@@ -352,7 +352,7 @@ describe.each(['en-US', 'es-MX'] as const)('Feature: 2d-editor axe WCAG 2.2 AA, 
     await user.type(input, '25{Enter}');
     await user.click(
       screen.getByRole('button', {
-        name: locale === 'en-US' ? 'Save as new version' : 'Guardar como versión nueva',
+        name: locale === 'en-US' ? 'Apply changes' : 'Aplicar cambios',
       }),
     );
     await screen.findByRole('alertdialog');

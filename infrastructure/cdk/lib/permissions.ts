@@ -363,6 +363,11 @@ function mergeConditions(
   hasBucketList: boolean,
 ): ConditionBlock | undefined {
   if (!hasBucketList) return own;
+  // IR-038: an entry that declares `Null s3:prefix = true` is the keyless
+  // ListBucket that makes S3 answer a missing-key GetObject with 404 instead of
+  // 403. The automatic `StringLike s3:prefix` would never match such a request
+  // (a GetObject carries no `s3:prefix`), so it is not added.
+  if (own?.['Null']?.['s3:prefix'] === 'true') return own;
   if (own === undefined) return S3_LIST_PREFIX_CONDITION;
   // The bucket-list prefix and an entry's own conditions never share an operator
   // in the table, so a shallow merge is exact.
@@ -518,6 +523,21 @@ function defaultDemandEntries(component: RoleId): PermissionEntry[] {
       requestingSpec: 'geospatial-persistence',
       requestId: 'IR-037',
       reason: 'Write the default zone set; read it back when the conditional write finds the key.',
+    },
+    {
+      // IR-038. The job reads zone-sets/<id>/manifest.json before it exists (a
+      // reserved zoneSetRevisionId). Without s3:ListBucket S3 answers that GET with
+      // 403, which the blob adapter does not treat as missing (INTERNAL_ERROR).
+      // A GetObject carries no `s3:prefix`, so only a keyless grant is evaluated
+      // for it; `Null s3:prefix = true` matches exactly requests without a prefix.
+      component,
+      actions: [S3A.list],
+      resources: [{ kind: 's3Bucket', bucket: 'artifact' }],
+      conditions: { Null: { 's3:prefix': 'true' } },
+      requestingSpec: 'geospatial-persistence',
+      requestId: 'IR-038',
+      reason:
+        'Missing zone-set manifest reads as 404, not 403 (keyless ListBucket, Null s3:prefix). Object reads stay limited to the GetObject grants above.',
     },
     {
       component,

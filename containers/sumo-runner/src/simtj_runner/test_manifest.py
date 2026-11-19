@@ -97,9 +97,16 @@ def _build(
     unroutable_key: str | None = None,
     trajectory_chunks: list[tuple[int, int]] | None = None,
     edge_metrics_key: str | None = None,
+    signal_windows: list[tuple[int, int]] | None = None,
+    input_summary: tuple[int, int] | None = None,
 ) -> Any:
     keys = OutputKeys(PROJECT, inputs.run_id)
     checksums = {keys.metrics: "sha256:" + "1" * 64}
+    signal_chunks = None
+    if signal_windows is not None:
+        signal_chunks = [(keys.signal(k + 1), a, b) for k, (a, b) in enumerate(signal_windows)]
+        for key, _start, _end in signal_chunks:
+            checksums[key] = "sha256:" + "5" * 64
     if edge_metrics_key is not None:
         checksums[edge_metrics_key] = "sha256:" + "4" * 64
     for index in range(1, chunks + 1):
@@ -123,6 +130,8 @@ def _build(
         timings=StageTimingsData(1.5, 2.25, 30.0, 0.5),
         trajectory_chunks=trajectory_chunks,
         edge_metrics_key=edge_metrics_key,
+        signal_chunks=signal_chunks,
+        input_summary=input_summary,
     )
 
 
@@ -340,3 +349,39 @@ def test_unroutable_trips_are_sorted_and_validated() -> None:
     assert unroutable_trips_bytes(RUN, []).endswith(b"]}\n")
     with pytest.raises(ManifestError):
         unroutable_trips_bytes(RUN, ["has a space"])
+
+
+# --- 3d-sumo-scene 7.1, 7.6, 6.8 -------------------------------------------------------------
+def test_the_manifest_lists_signal_chunks_checksums_and_the_input_summary() -> None:
+    """Requirement 7.1 and 7.6: keys and ranges aligned by position, one checksum per key."""
+    manifest = _build(_inputs(), signal_windows=[(0, 600), (600, 1200)], input_summary=(2, 12))
+    wire = json.loads(manifest_bytes(manifest))
+    keys = OutputKeys(PROJECT, RUN)
+    assert wire["signalStateKeys"] == [keys.signal(1), keys.signal(2)]
+    assert wire["signalStateChunks"] == [
+        {"chunkIndex": 1, "startSeconds": 0, "endSeconds": 600},
+        {"chunkIndex": 2, "startSeconds": 600, "endSeconds": 1200},
+    ]
+    assert wire["inputSummary"] == {"transitRouteCount": 2, "signalizedJunctionCount": 12}
+    listed = {a["s3Key"] for a in wire["artifactChecksums"]}
+    assert {keys.signal(1), keys.signal(2)} <= listed
+
+
+def test_a_network_without_signalized_junctions_records_empty_signal_keys() -> None:
+    """Requirement 6.8: ``signalStateKeys`` is ``[]`` (exported, none), not absent, and the
+    junction count is 0."""
+    wire = json.loads(manifest_bytes(_build(_inputs(), signal_windows=[], input_summary=(0, 0))))
+    assert wire["signalStateKeys"] == [] and wire["signalStateChunks"] == []
+    assert wire["inputSummary"] == {"transitRouteCount": 0, "signalizedJunctionCount": 0}
+
+
+def test_a_runner_that_records_nothing_leaves_the_signal_fields_absent() -> None:
+    wire = json.loads(manifest_bytes(_build(_inputs())))
+    assert "signalStateKeys" not in wire and "inputSummary" not in wire
+
+
+def test_signal_windows_outside_the_run_break_the_contract() -> None:
+    with pytest.raises(ManifestError, match="ResultManifest"):
+        _build(_inputs(), signal_windows=[(0, 3601)])  # past durationSeconds 3600
+    with pytest.raises(ManifestError, match="ResultManifest"):
+        _build(_inputs(), signal_windows=[(0, 600), (500, 1200)])  # overlapping

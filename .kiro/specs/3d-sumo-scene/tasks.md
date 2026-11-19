@@ -76,44 +76,44 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 - [ ] 2. Checkpoint - contracts merged
   - Ensure all tests pass, ask the user if questions arise. Dependent branches rebase on `main` after the contracts PR lands.
 
-- [ ] 3. Runner signal export (`containers/sumo-runner`)
-  - [ ] 3.1 Add the `tls-states.add.xml` input and verify SUMO output
+- [x] 3. Runner signal export (`containers/sumo-runner`)
+  - [x] 3.1 Add the `tls-states.add.xml` input and verify SUMO output
     - **Owner:** `simulation-agent`.
     - In `sumocfg.py` add `TLS_STATES_ADD_FILE` and `TLS_STATES_OUTPUT_FILE`, add the file to `INPUT_FILE_ORDER` (after `TLS_ADD_FILE`) and to the `additional-files` option only when present, and add `tls_states_additional(tls_ids)` writing canonical XML with `timedEvent type="SaveTLSStates"` (`source` omitted when `tls_ids` is `None`).
     - Add a real-binary test on the Zona Río fixture network with a signalized junction: run `sumo` 1.28 with the file and assert that `tls-states.xml` has `tlsState` rows for every signalized junction. If source-less output misses signals, switch the builder to one `timedEvent` per sorted `tlsId` with one `dest` each and document the result in `containers/sumo-runner/README.md` (A-01).
     - Update the `.sumocfg` header test: the header lists the new file with its checksum when present and not otherwise.
     - Verify: `uv run pytest containers/sumo-runner`, `uv run ruff check .`, `uv run ruff format --check .`.
     - _Requirements: 6.1, 6.2_
-  - [ ] 3.2 Implement `signals.py`: parse, decimate, chunk, write
+  - [x] 3.2 Implement `signals.py`: parse, decimate, chunk, write
     - **Owner:** `simulation-agent`.
     - `iter_tls_states(path)` (streaming `iterparse`, memory bounded), `decimate(rows, signals=...)`, `chunk_signals(...)` (chunk by `SIGNAL_CHUNK_SECONDS`, `initial` per chunk, one entry per signalized junction in every chunk, halving on bound overflow, `SIGNAL_EXPORT_TOO_LARGE` when a one-step window still exceeds the bounds) and `write_signal_chunks(...)` (canonical JSON, gzip with a fixed header, validated against `SignalStateChunk` before returning).
     - Signalized junction ids and link counts come from the candidate `net.xml` through `sumolib`.
     - Add `SIGNAL_OUTPUT_INVALID` and `SIGNAL_EXPORT_TOO_LARGE` to the Runner error catalogue with `retryable` false, and log `runId`, `correlationId`, signal count, chunk count, change count, bytes and duration.
     - Example tests: initial state kept, repeated state dropped, change at a chunk boundary, empty output with signalized junctions fails, no signalized junction writes nothing.
     - _Requirements: 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 6.12_
-  - [ ] 3.3 Write property test for decimation and chunking
+  - [x] 3.3 Write property test for decimation and chunking
     - **Owner:** `simulation-agent`.
     - **Property 4: Signal decimation and chunking reproduce SUMO's states exactly** (`test_property_04_signal_decimation.py`, Hypothesis rows over `rGgyuo`, several signals, generated `chunk_seconds`).
     - **Validates: Requirements 6.3, 6.4, 6.9, 6.10, 6.11**
-  - [ ] 3.4 Wire the export into the pipeline and the manifest
+  - [x] 3.4 Wire the export into the pipeline and the manifest
     - **Owner:** `simulation-agent`.
     - In `pipeline.py` add the file to the generated inputs when the network has signalized junctions, parse and decimate after SUMO ends, upload the chunks, and in `manifest.py` write `signalStateKeys` (empty array when no signalized junction), `signalStateChunks`, one `artifactChecksums` entry per key and `inputSummary` (`transitRouteCount` from the applied transit routes, `signalizedJunctionCount` from the network). Fail the run, not `SUCCEEDED`, on a missing or invalid signal output.
     - Bump the Runner version and keep `fcd.xml` handling unchanged. Add an end-to-end Runner test over the Zona Río fixture asserting byte-identical signal chunks for two runs and a manifest that passes the contract.
     - Produce the X-03 fixture files under a scratch path and hand them to `geo-agent` (X-03). Do not merge before X-04 is answered.
     - _Requirements: 6.1, 6.5, 6.7, 6.8, 7.1, 7.6_
 
-- [ ] 4. Simulation service validation and presign (`services/simulation`)
-  - [ ] 4.1 Validate signal artifacts in the manifest validator
+- [x] 4. Simulation service validation and presign (`services/simulation`)
+  - [x] 4.1 Validate signal artifacts in the manifest validator
     - **Owner:** `simulation-agent`.
     - Extend manifest validation: every `signalStateKeys` key has an `artifactChecksums` entry, the object exists, its SHA-256 matches, ranges are ordered, non-overlapping and within `durationSeconds`; each chunk's `runId` and `networkRevisionId` match the run and each `tlsId` is a signalized junction of the revision's NetworkGeometry. Failure gives `MANIFEST_INVALID` and a `FAILED` run.
     - Example tests with an in-memory store: missing checksum, wrong checksum, missing object, foreign `tlsId`, wrong `runId`, valid manifest with `signalStateKeys: []`, valid manifest without signal fields.
     - Verify: the service test command of `services/simulation` (`pnpm --filter` or `uv run pytest services/simulation`, as scaffolded), plus lint and typecheck.
     - _Requirements: 7.2, 7.3_
-  - [ ] 4.2 Write property test for manifest acceptance
+  - [x] 4.2 Write property test for manifest acceptance
     - **Owner:** `simulation-agent`.
     - **Property 5: A manifest with signal keys is accepted if and only if checksums and ranges are consistent**.
     - **Validates: Requirements 5.4, 7.7**
-  - [ ] 4.3 Presign signal keys in the results endpoint
+  - [x] 4.3 Presign signal keys in the results endpoint
     - **Owner:** `simulation-agent`.
     - Add every `signalStateKeys` entry to the presigned `urls` of `GET /runs/{runId}/results`, with the 900-second expiry and no change to authorization. Example tests: URLs present for each key, none for a manifest without signal fields, authorization tests unchanged.
     - _Requirements: 7.4, 7.5_

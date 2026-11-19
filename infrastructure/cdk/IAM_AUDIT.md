@@ -38,6 +38,9 @@ The same pipeline gaps (2 and 3) hit every other `services/api` function.
   `NoSuchKey` handling in comparison and the agents) therefore sees
   `AccessDenied` in AWS. Granting an unconditioned `ListBucket` would let each
   role list every project's key names. Needs a decision.
+  **Exception (IR-038):** `default-demand` and `default-demand-trigger` hold a keyless
+  `ListBucket` (`Null s3:prefix = true`) because their zone-set existence check
+  depends on a 404. The other roles remain as described above.
 * **Excess grants kept** (not used by the code today, harmless, not in the
   required set): `run-read` `ssm:GetParameter` on the fallback flag;
   `run-reconciler` `states:DescribeExecution`; `demand-input` `ssm:GetParameter`
@@ -105,6 +108,7 @@ The same pipeline gaps (2 and 3) hit every other `services/api` function.
 | default-demand | BatchGetItem, GetItem/PutItem/UpdateItem | projects `PROJECT#<id>`, `IDEMP#<sub>` (pipeline access, idempotency gate) | **no** (new) | added (IR-037) |
 | default-demand, default-demand-trigger | GetObject | `…/revisions/<net>/network-id-index.json`, `feature-index.json`; `…/zone-sets/<id>/…` (read-back) | **no** (new) | added (IR-037) |
 | default-demand, default-demand-trigger | PutObject | `…/zone-sets/<id>/…`, `…/demand-builds/<id>/inputs.json` | **no** (new) | added (IR-037) |
+| default-demand, default-demand-trigger | ListBucket | bucket, keyless (`Null s3:prefix = true`): makes a missing `zone-sets/<id>/manifest.json` read return 404, not 403 | **no** (root cause of dev `INTERNAL_ERROR`) | added (IR-038); lets the role list all key names, no prefixed listing |
 | default-demand, default-demand-trigger | StartExecution | DemandBuild machine only | **no** (new) | added (IR-037) |
 | network-prep-machine | InvokeFunction | `default-demand-trigger` | **no** (new) | added (IR-037) |
 

@@ -129,6 +129,12 @@ const listBucket = (prefix: string): Required => ({
   resource: `arn:aws:s3:::${names.artifactBucket}`,
   prefix,
 });
+/** A `GetObject` on a missing key: S3 checks `s3:ListBucket` with no `s3:prefix` in the request. */
+const missingKeyCheck: Required = {
+  command: 'GetObject (missing key, 404 vs 403 check)',
+  action: 's3:ListBucket',
+  resource: `arn:aws:s3:::${names.artifactBucket}`,
+};
 
 const ssm = (name: string): Required => ({
   command: 'GetParameter',
@@ -183,6 +189,7 @@ function defaultDemand(): Required[] {
     getObject(zoneSetManifestKey({ projectId: PRJ, areaId: AREA, zoneSetRevisionId: ZSET })),
     putObject(demandBuildInputsKey({ projectId: PRJ, demandBuildId: DBUILD })),
     startExecution('demandBuild'),
+    missingKeyCheck,
   ];
 }
 const REQUIRED: Partial<Record<ComponentId, readonly Required[]>> = {
@@ -555,6 +562,10 @@ function conditionAllows(condition: StatementJson['Condition'], request: Require
       if (operator === 'ForAllValues:StringLike' && key === 'dynamodb:LeadingKeys') {
         if (request.leadingKey === undefined) return false;
         if (!patterns.some((p) => iamGlobMatch(p, request.leadingKey as string))) return false;
+      } else if (operator === 'Null' && key === 's3:prefix') {
+        // `Null s3:prefix = true` matches only a request that carries no prefix.
+        if (patterns[0] === 'true' ? request.prefix !== undefined : request.prefix === undefined)
+          return false;
       } else if (operator === 'StringLike' && key === 's3:prefix') {
         if (request.prefix === undefined) return false;
         if (!patterns.some((p) => iamGlobMatch(p, request.prefix as string))) return false;
@@ -647,6 +658,19 @@ describe('required IAM actions per function (IAM_AUDIT.md)', () => {
       allowed(statements, ddb('GetItem other tenant', 'dynamodb:GetItem', 'Projects', 'RUN#x')),
     ).toBe(false);
   });
+
+  it.each(['default-demand', 'default-demand-trigger'] as const)(
+    '%s ListBucket is keyless only: no prefixed listing, no other role gains it (IR-038)',
+    (role) => {
+      const statements = statementsFor(role);
+      expect(allowed(statements, listBucket('projects/'))).toBe(false);
+      expect(allowed(statements, listBucket('projects/x/areas/y/zone-sets/'))).toBe(false);
+      const holders = PERMISSIONS.filter(
+        (e) => e.actions.includes('s3:ListBucket') && e.conditions?.['Null'] !== undefined,
+      ).map((e) => e.component);
+      expect([...holders].sort()).toEqual(['default-demand', 'default-demand-trigger']);
+    },
+  );
 
   it('project-delete-api cannot touch run, comparison or idempotency partitions', () => {
     const statements = statementsFor('project-delete-api');

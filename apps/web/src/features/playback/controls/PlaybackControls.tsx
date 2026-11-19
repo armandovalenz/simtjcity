@@ -9,13 +9,15 @@ import {
   type ClockSnapshot,
   type SimulationClock,
 } from '@simtj/playback';
-import { announce, Button, CONTROL_CLASS, cx, useT } from '../../../shared';
-import { keyToAction, type KeyAction } from './keymap';
+import { Button, CONTROL_CLASS, cx, useT } from '../../../shared';
+import { useReplayT } from '../replay/replay-catalog';
+import { changeSpeed, runKeyAction, toggleRepeat, togglePlay } from './actions';
+import { keyToAction } from './keymap';
 
 export interface PlaybackControlsProps {
   clock: Pick<
     SimulationClock,
-    'play' | 'pause' | 'seek' | 'setSpeed' | 'step' | 'snapshot' | 'subscribe'
+    'play' | 'pause' | 'seek' | 'setSpeed' | 'step' | 'snapshot' | 'subscribe' | 'setLoop'
   >;
   sampleIntervalSeconds: number;
   /** Chunk index the clock is waiting for (8.9), or `null`. */
@@ -50,43 +52,14 @@ export function PlaybackControls({
 
   const s = snapshotRef.current;
 
-  const togglePlay = (): void => {
-    if (clock.snapshot().playIntent) {
-      clock.pause();
-      announce(t('playback.announce.paused'));
-    } else {
-      clock.play();
-      announce(t('playback.announce.playing', { speed: String(clock.snapshot().speed) }));
-    }
-  };
-  const changeSpeed = (speed: number): void => {
-    if (clock.setSpeed(speed).ok) announce(t('playback.announce.speed', { speed: String(speed) }));
-  };
-  const run = (action: KeyAction): void => {
-    switch (action.kind) {
-      case 'togglePlay':
-        togglePlay();
-        break;
-      case 'step':
-        clock.step(action.dir);
-        break;
-      case 'seekBy':
-        clock.seek(clock.snapshot().timeSeconds + action.seconds);
-        break;
-      case 'speed': {
-        const index = PLAYBACK_SPEEDS.indexOf(clock.snapshot().speed);
-        const next = PLAYBACK_SPEEDS[index + action.dir];
-        if (next !== undefined) changeSpeed(next);
-        break;
-      }
-    }
-  };
+  const rt = useReplayT();
+  const text = { t, rt };
   const onKeyDown = (e: KeyboardEvent<HTMLElement>): void => {
     const action = keyToAction(e);
     if (action === null) return;
     // Mapped keys only; a mapped arrow replaces the native range step (10.2).
     e.preventDefault();
-    run(action);
+    runKeyAction(clock, action, text);
   };
 
   return (
@@ -96,7 +69,12 @@ export function PlaybackControls({
       onKeyDown={onKeyDown}
       className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-raised p-3"
     >
-      <Button variant="primary" onClick={togglePlay}>
+      <Button
+        variant="primary"
+        onClick={() => {
+          togglePlay(clock, text);
+        }}
+      >
         {s.playIntent ? t('playback.pause') : t('playback.play')}
       </Button>
       <Button
@@ -139,7 +117,7 @@ export function PlaybackControls({
           className={cx(CONTROL_CLASS, 'w-auto')}
           value={s.speed}
           onChange={(e) => {
-            changeSpeed(Number(e.currentTarget.value));
+            changeSpeed(clock, Number(e.currentTarget.value), text);
           }}
         >
           {PLAYBACK_SPEEDS.map((speed) => (
@@ -149,6 +127,14 @@ export function PlaybackControls({
           ))}
         </select>
       </label>
+      <Button
+        aria-pressed={s.loop}
+        onClick={() => {
+          toggleRepeat(clock, text);
+        }}
+      >
+        {rt('repeat')}
+      </Button>
       {waitingChunkIndex !== null ? (
         <p role="status" className="m-0 w-full text-sm text-muted">
           {t('playback.loadingChunk', { index: String(waitingChunkIndex) })}

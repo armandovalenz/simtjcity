@@ -475,161 +475,161 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 
 Owner of every task below is `3d-agent` unless the task names another owner. Tasks owned by another agent are requests; `3d-agent` does not edit those paths and the dependent playback tasks use a fake map until they merge. Every test sub-task is required, never optional, as in the rest of this plan (`testing.md`). A blocked end-to-end check is reported as blocked, not simulated.
 
-- [ ] 26. Clock loop (Playback_Core)
-  - [ ] 26.1 Add Loop to `src/clock.ts`
+- [x] 26. Clock loop (Playback_Core)
+  - [x] 26.1 Add Loop to `src/clock.ts`
     - Add `setLoop(on)` and `loop` in `ClockSnapshot` (default false). In `advance`, with `loop` on and `durationTicks > 0`, store `raw mod durationTicks`, keep `playIntent` and leave the remainder accumulator untouched, as in design "Simulation_Clock". `durationTicks = 0` ignores Loop. `setLoop` changes no other field. `seek`, `step`, `play` and the loop-off pause (4.4) are unchanged. No `subscribe` callback fires on a wrap.
     - _Requirements: 4.1, 4.3, 4.4, 18.2, 18.3, 18.4, 18.5, 18.6_
     - Depends on: 3.1.
 
-  - [ ] 26.2 Write loop example tests
+  - [x] 26.2 Write loop example tests
     - Loop on at 119.9 s of a 120 s run, `advance(0.25)` at speed 1: time 0.15 s, still playing. Loop off at the same point: paused at 120 s. Reaching 120 s exactly with Loop on gives 0. `setLoop(true)` while paused at 120 s then `play()` restarts at 0. Duration 0 ignores Loop. `setLoop` leaves time, play state and speed unchanged. A wrap fires no subscriber callback.
     - _Requirements: 18.2, 18.3, 18.4, 18.6_
     - Depends on: 26.1.
 
-  - [ ] 26.3 Write property test for the looping clock
+  - [x] 26.3 Write property test for the looping clock
     - **Property 21: A looping clock equals modular time and is deterministic**
     - File `src/clock.property-21.test.ts`; reference model in the test with plain integer arithmetic; sequences of up to 200 calls including `setLoop`; the frame-split case from a fresh playing clock; two fresh clocks fed the same sequence compared after every call.
     - **Validates: Requirements 18.11** (and 18.3, 18.4, 18.5, 18.6, 4.4)
     - Depends on: 26.1, 11.1.
 
-  - [ ] 26.4 Amend Property 12 and the clock arbitraries
+  - [x] 26.4 Amend Property 12 and the clock arbitraries
     - `src/clock.property-12.test.ts`: assert the generator never calls `setLoop(true)`. `src/testing/arbitraries.ts` `arbClockOps` gains an option that includes `setLoop`; the default stays off so Property 12 is unchanged.
     - _Requirements: 4.2, 4.3, 4.4, 18.11_
     - Depends on: 26.1.
 
-  - [ ] 26.5 Make `planChunks` loop-aware
+  - [x] 26.5 Make `planChunks` loop-aware
     - Add the optional fourth parameter `loop` to `planChunks` as in design "Chunk planner": with `loop` true and `t + PREFETCH_WINDOW_SECONDS > durationSeconds`, `prefetch` also holds the chunks overlapping the wrapped window, within `CHUNK_CACHE_CAPACITY`. Omitted or false returns the same plan as before. Extend `src/chunk-plan.property-14.test.ts` with the loop clause (Property 14 amended); add one example test for the wrapped prefetch.
     - _Requirements: 8.2, 8.3, 18.8_
     - Depends on: 7.1.
 
-- [ ] 27. Replay 2D models (Playback_Core)
-  - [ ] 27.1 Implement `src/icon-class.ts`
+- [x] 27. Replay 2D models (Playback_Core)
+  - [x] 27.1 Implement `src/icon-class.ts`
     - `ICON_CLASSES`, `IconClass`, `iconClassFor`, `countByIconClass`, `LegendEntry` and `legendEntries` as in design. No motorcycle member; `motorcycle`, `bicycle` and unknown types map to `generic`.
     - _Requirements: 17.1, 17.2, 17.10, 17.12, 17.13, 17.14_
     - Depends on: 6.1.
 
-  - [ ] 27.2 Write property test for icon classes and the legend
+  - [x] 27.2 Write property test for icon classes and the legend
     - **Property 22: Icon classes partition vehicle types and the legend lists only what is present**
     - File `src/icon-class.property-22.test.ts`; `vehicleType` values from `RENDERED_VEHICLE_TYPES` and random strings matching `^[a-z][a-z0-9_]{0,31}$`.
     - **Validates: Requirements 17.1, 17.13, 17.14** (and 17.2, 17.10, 17.12)
     - Depends on: 27.1, 11.1.
 
-  - [ ] 27.3 Write icon-class example tests
+  - [x] 27.3 Write icon-class example tests
     - Each `RENDERED_VEHICLE_TYPES` value maps as in 17.1; `iconClassFor('motorcycle')` is `generic`; `ICON_CLASSES` has exactly four members and no `motorcycle`; a run of only `passenger` and `truck` gives a legend of `car` and `truck`; `generic` is absent from the legend when its count is 0.
     - _Requirements: 17.1, 17.2, 17.10_
     - Depends on: 27.1.
 
-  - [ ] 27.4 Implement `src/replay-frame.ts`
+  - [x] 27.4 Implement `src/replay-frame.ts`
     - `ReplayPointFeature` and `buildReplayFeatures(states)`: one `Point` feature per `VehicleState`, in input order, `coordinates [lon, lat]`, properties `vehicleId`, `iconClass`, `headingDeg` copied from the state. No heading derived from positions.
     - _Requirements: 16.6, 16.14, 17.5, 17.6_
     - Depends on: 27.1, 4.2.
 
-  - [ ] 27.5 Write property test for the frame builder
+  - [x] 27.5 Write property test for the frame builder
     - **Property 23: The replay frame builder keeps position, heading and class**
     - File `src/replay-frame.property-23.test.ts`; states from `arbTrackWindow` through `interpolateAt` at generated times, and arbitrary `VehicleState` lists; includes the fresh-`seek` equivalence.
     - **Validates: Requirements 16.14** (and 16.4, 16.6, 17.5, 17.6)
     - Depends on: 27.4, 11.1.
 
-  - [ ] 27.6 Implement `src/view-switch.ts`
+  - [x] 27.6 Implement `src/view-switch.ts`
     - `ViewMode`, `ReplayState`, `switchViewMode(s, mode)` as in design: returns a new state with only `mode` replaced, and the same object when `mode` already equals `s.mode`.
     - _Requirements: 19.3, 19.12_
     - Depends on: 3.1.
 
-  - [ ] 27.7 Write property test for the view switch
+  - [x] 27.7 Write property test for the view switch
     - **Property 24: Switching the view changes only the mode**
     - File `src/view-switch.property-24.test.ts`; arbitrary `ReplayState` and sequences of up to 50 mode requests.
     - **Validates: Requirements 19.12** (and 19.3, 19.6)
     - Depends on: 27.6, 11.1.
 
-  - [ ] 27.8 Extend arbitraries and the public API
+  - [x] 27.8 Extend arbitraries and the public API
     - `arbVehicleStates` and `arbReplayState` in `src/testing/arbitraries.ts`; re-export `ICON_CLASSES`, `IconClass`, `iconClassFor`, `countByIconClass`, `legendEntries`, `buildReplayFeatures`, `switchViewMode`, `ReplayState`, `ViewMode` from `src/index.ts`; update the export-list test of 11.2 and `README.md`.
     - _Requirements: 12.1, 12.3_
     - Depends on: 27.1, 27.4, 27.6.
 
-- [ ] 28. Checkpoint: Replay 2D core
+- [x] 28. Checkpoint: Replay 2D core
   - Run `pnpm --filter @simtj/playback test`, `pnpm --filter @simtj/playback typecheck` and `pnpm --filter @simtj/playback lint`. Confirm Properties 21 to 24 ran at 100 runs each and Properties 12 and 14 still pass. Ensure all pass, and ask the user if questions arise.
 
-- [ ] 29. Replay_Session extraction (no behavior change)
-  - [ ] 29.1 Extract `replay/replay-session.ts` from `PlaybackView`
+- [x] 29. Replay_Session extraction (no behavior change)
+  - [x] 29.1 Extract `replay/replay-session.ts` from `PlaybackView`
     - Move the run gate, `playbackSessionReducer`, Chunk_Loader and worker, clock, track window, visible-count decision and Role_Gate result into `createReplaySession(deps)`; add `ReplaySessionProvider`, `useReplaySession` and `ReplaySessionView` as in design. `PlaybackView` becomes `PlaybackView3D` and reads the session. The session resets `loop` to off when `runId` changes (18.10). `PlaybackFeature` (default export) renders `ReplaySessionProvider` plus `PlaybackView3D`, so the current route behaves exactly as before.
     - `PlaybackView3D` keeps the PB-9 remount and PB-15 not-found handling. No 2D code in this task.
     - _Requirements: 16.1, 18.10, 19.3, 19.10_
     - Depends on: 20.3, 20.4, 26.1.
 
-  - [ ] 29.2 Confirm the 3D suite is unchanged
+  - [x] 29.2 Confirm the 3D suite is unchanged
     - Run the existing `PlaybackView.test.tsx`, `role-view.property-9.test.ts`, the 13.14 role tests and `test:browser` playback tests unmodified. If a test needed edits only for the new file layout, edit paths and imports only, and list each such edit in the PR. Add a session test: the loader and clock are created once across two mounts of the 3D view under one provider (spy on `createChunkLoader`).
     - _Requirements: 13.14, 19.3_
     - Depends on: 29.1.
 
-- [ ] 30. Vehicle_Layer_2D
-  - [ ] 30.1 Implement `layers2d/vehicle-icons.ts`
+- [x] 30. Vehicle_Layer_2D
+  - [x] 30.1 Implement `layers2d/vehicle-icons.ts`
     - `iconMask(iconClass, size)` (pure: top-down north-up silhouettes for `car`, `truck`, `bus`, `generic`, converted to a distance field in alpha with an 8 px buffer) and `registerVehicleIcons(map)` (four `addImage(..., { sdf: true, pixelRatio: 2 })` calls, `hasImage` check, no other image, no external file). The v6 `setMissingStyleImageResolver` re-registers a missing image (`maplibre-sprites-icons`, `maplibre-v6-migration`).
     - _Requirements: 17.3, 17.4, 17.9_
     - Depends on: 27.1.
 
-  - [ ] 30.2 Write icon tests
+  - [x] 30.2 Write icon tests
     - Every pair of the four masks differs (17.4). Masks have the same width and height. `registerVehicleIcons` on a fake map adds exactly four images and none twice; a second call after the fake map drops an image adds only that one. No `fetch` or `Image` use (spy).
     - _Requirements: 17.3, 17.4, 17.9_
     - Depends on: 30.1.
 
-  - [ ] 30.3 Implement `layers2d/layer-ids-2d.ts`, `constants-2d.ts` and `vehicle-layer-2d.ts`
+  - [x] 30.3 Implement `layers2d/layer-ids-2d.ts`, `constants-2d.ts` and `vehicle-layer-2d.ts`
     - IDs `simtj-pb2d-vehicles`, `simtj-pb2d-icons`, `simtj-pb2d-circles`; constants `ICON_MIN_ZOOM` 15, icon-size and circle-radius stops (A-20, comment naming `PERFORMANCE.md`). `createVehicleLayer2D` as in design: one source, the symbol layer (`icon-rotate` from `headingDeg`, rotation and pitch alignment `map`, overlap allowed, no text, `icon-color` `match`, halo), the circle layer, `update(t)` with the skip rule, `setShownLimit`, `onStats` at most 4 per second, `dispose`. Layers are added with no `beforeId`. Errors go to `onError`.
     - _Requirements: 16.2, 16.4, 16.5, 16.6, 16.13, 17.5, 17.6, 17.7, 17.8, 20.4_
     - Depends on: 30.1, 27.4, 26.1.
 
-  - [ ] 30.4 Write Vehicle_Layer_2D tests
+  - [x] 30.4 Write Vehicle_Layer_2D tests
     - Fake map: one source and two layers; `icon-rotate` reads `headingDeg`; `icon-rotation-alignment` is `map`; `minzoom` of the icon layer equals `maxzoom` of the circle layer; `update` twice with equal inputs calls `setData` once and a changed time calls it again; `setShownLimit(n)` shows `n` features with the stable subset of 10.3; mount and unmount twice leaves the fake map's source, layer and image lists as before (16.13); a `motorcycle` track gets `iconClass: generic` and no `motorcycle` image is registered (17.2); a grep test finds no `three` import under `layers2d/` and `replay/` (16.2); a fixture lint test shows the ESLint rule rejecting `three` in `layers2d/`.
     - _Requirements: 16.2, 16.4, 16.5, 16.13, 17.2, 17.5, 17.8, 20.4_
     - Depends on: 30.3.
 
-  - [ ] 30.5 Implement `layers2d/Replay2DLayer.tsx`
+  - [x] 30.5 Implement `layers2d/Replay2DLayer.tsx`
     - Component rendering `null`: reads `useMap()` and `useReplaySession()`; registers icons and creates the layer when the map is `ready` and the session `vm` allows replay vehicles; starts `startPlaybackLoop` with the `{ triggerRepaint }` adapter (design "Loop ownership"); reads `map.view` and applies `jumpTo` with `pitch: 0` (16.8); reuses `layers/highlight-layer.ts` for `selectedFeature` (19.6, 1.7); on cleanup writes `center`, `zoom`, `bearing`, `pitch` and `selectedFeature` to `map.view` (19.5), stops the loop and disposes the layer. Layer errors go through the session's `onLayerError` (11.4). Renders no DOM (A-25).
     - _Requirements: 16.1, 16.3, 16.4, 16.8, 16.9, 16.10, 19.4, 19.5, 19.6_
     - Depends on: 30.3, 29.1.
 
-  - [ ] 30.6 Write Replay2DLayer component tests
+  - [x] 30.6 Write Replay2DLayer component tests
     - On a fake `MapProvider` and fake session: mount creates the layer once; an unreplayable `vm` (failed, cancelled, non-terminal, forbidden) creates none; unmount writes `map.view` before disposal; a wrong-network `selectedFeature` announces 1.7; no network call, no `fetch` and no `localStorage` use; one rAF chain while playing, none while paused.
     - _Requirements: 16.8, 16.9, 16.10, 19.4, 19.5, 19.6_
     - Depends on: 30.5.
 
-- [ ] 31. Controls, legend, disclosure and switch
-  - [ ] 31.1 Add the Repeat_Toggle and `L` key
+- [x] 31. Controls, legend, disclosure and switch
+  - [x] 31.1 Add the Repeat_Toggle and `L` key
     - `controls/keymap.ts`: `{ kind: 'toggleRepeat' }` for `l`/`L` without Ctrl, Alt or Meta; `controls/PlaybackControls.tsx`: a `<button aria-pressed>` "Repeat" calling `clock.setLoop`, `announce` once per toggle from the handler; the wrap announces nothing; reduced motion still opens paused (18.9). The control renders in both views.
     - _Requirements: 10.1, 10.2, 18.1, 18.7, 18.9, 18.12_
     - Depends on: 19.1, 19.3, 26.1.
 
-  - [ ] 31.2 Write Repeat control tests
+  - [x] 31.2 Write Repeat control tests
     - Accessible name "Repeat" and `es-MX` "Repetir"; Tab reaches it, Space toggles; `L` toggles from the controls and from the canvas container and `preventDefault` is called; `announce` is called once per toggle with `playback.repeatOn` or `playback.repeatOff` and never on a wrap (spy and a fake clock that wraps); `keyToAction` table gains `L`, `Ctrl+L` returns `null`; reduced motion with Repeat on opens paused.
     - _Requirements: 10.2, 18.1, 18.7, 18.9_
     - Depends on: 31.1.
 
-  - [ ] 31.3 Implement `ReplayControls`, `layers2d/ReplayLegend.tsx` and `ReplayDisclosure.tsx`
+  - [x] 31.3 Implement `ReplayControls`, `layers2d/ReplayLegend.tsx` and `ReplayDisclosure.tsx`
     - `ReplayControls`: the existing `PlaybackControls` bound to the session clock (chronometer `HH:MM:SS de HH:MM:SS`). `ReplayLegend`: a list titled `playback.legend.title`, one item per `legendEntries` entry with an inline drawing of the icon (from `iconMask`), the label and the count; shows shown and total when the count is reduced (17.12). `ReplayDisclosure`: `playback.replay2dDisclosure` and the `REPLAY` text. Updates at 1 Hz, not a live region.
     - _Requirements: 7.8, 16.7, 17.10, 17.11, 17.12, 19.7_
     - Depends on: 31.1, 27.1, 30.1.
 
-  - [ ] 31.4 Implement `layers2d/ViewModeSwitch.tsx`
+  - [x] 31.4 Implement `layers2d/ViewModeSwitch.tsx`
     - Presentational labeled group "View mode" with "2D" and "3D" (`aria-pressed` buttons), the 2D option disabled with `playback.replay2dUnavailable` when `disabledReason` is `notSucceeded`, `onChange(mode)` plus one `announce` per user action (`viewAnnounce2d` or `viewAnnounce3d`). It owns no route logic.
     - _Requirements: 16.11, 19.1, 19.8, 19.9_
     - Depends on: 29.1.
 
-  - [ ] 31.5 Write legend, disclosure and switch tests
+  - [x] 31.5 Write legend, disclosure and switch tests
     - Legend: lists only present classes with counts that sum to the visible count; no `motorcycle` entry for a run of `passenger`, `truck` and `bus`; `generic` entry only when non-zero; shows "of {total}" when reduced; both locales. Disclosure: exact text in both locales, no Banned_Wording_List phrase. Switch: roles and names in both locales, disabled reason, one announcement per action, focus stays on the control after `onChange`.
     - _Requirements: 16.11, 17.10, 17.11, 17.12, 19.1, 19.7, 19.8_
     - Depends on: 31.3, 31.4.
 
-  - [ ] 31.6 Export the Replay parts and extend the catalog check
+  - [x] 31.6 Export the Replay parts and extend the catalog check
     - Add the named exports of design "Playback feature exports" to `index.tsx` (the default export is unchanged). Extend `catalog.test.ts` for the keys of design "Message_Catalog keys, Replay 2D": every key has `en-US` and `es-MX`, the 17.11 labels and the 19.7 disclosure match exactly, and no `BANNED_WORDING`. List the keys for the X-12 request.
     - _Requirements: 17.11, 18.12, 19.11_
     - Depends on: 30.5, 31.3, 31.4.
 
-- [ ] 32. Replay 2D accessibility and fixture test (feature level)
-  - [ ] 32.1 Write the 2D axe browser test
+- [x] 32. Replay 2D accessibility and fixture test (feature level)
+  - [x] 32.1 Write the 2D axe browser test
     - `layers2d/Replay2D.axe.browser.test.tsx` in `test:browser`: the `ReplayControls`, `ReplayLegend`, `ReplayDisclosure` and `ViewModeSwitch` around a blank-style `MapProvider` with `Replay2DLayer` and a stubbed session: axe-core with `color-contrast` reports zero serious or critical violations (10.11).
     - _Requirements: 10.8, 10.11_
     - Depends on: 31.3, 31.4, 30.5.
 
-  - [ ] 32.2 Write the Replay 2D fixture browser test
+  - [x] 32.2 Write the Replay 2D fixture browser test
     - `integration/replay-2d-fixture.browser.test.tsx`: real MapLibre on a blank style, `fixtures/zona-rio/run-baseline/` served through the stubbed endpoints of 23.1 (X-08, read-only). At time 0 each rendered feature coordinate equals the decoded first-frame position of that vehicle; the Label_Bar slot is `REPLAY`; the source feature count equals `interpolateAt` at several clock times; with Loop on, advancing past `durationSeconds` wraps to the carried time and playing continues, with Loop off it pauses at `durationSeconds`. Labeled: this uses a blank style, not the editor network.
     - _Requirements: 4.4, 7.8, 16.4, 16.6, 18.3, 18.4_
     - Depends on: 30.5, 29.2.
@@ -650,18 +650,18 @@ Owner of every task below is `3d-agent` unless the task names another owner. Tas
     - _Requirements: 16.1, 16.3, 18.3, 19.3_
     - Depends on: 33.2.
 
-- [ ] 34. Replay 2D benchmark and `PERFORMANCE.md`
-  - [ ] 34.1 Extend `bench/synthetic-fixture.ts` and `bench/report.ts`
+- [x] 34. Replay 2D benchmark and `PERFORMANCE.md`
+  - [x] 34.1 Extend `bench/synthetic-fixture.ts` and `bench/report.ts`
     - `generateBenchFixture({ vehicles: 100 | 300 | 1000 | 5000, seed: BENCH_SEED })`, never committed, labeled synthetic, within `MAX_VEHICLES_PER_TRAJECTORY_CHUNK`. `report.ts` adds the per-frame update time p50 and p95 and the icon-mode and circle-mode rows. Example tests as in 22.3: same seed gives byte-identical chunks; a hypothesis without a number is "not measured".
     - _Requirements: 20.2, 20.5, 20.6_
     - Depends on: 22.2, 22.3.
 
-  - [ ] 34.2 Extend `bench/playback.bench.ts` with `--view 2d`
+  - [x] 34.2 Extend `bench/playback.bench.ts` with `--view 2d`
     - Mount the Vehicle_Layer_2D on a blank-style map through the session; 60 s of wall time at speed 1 for 1,000 and 5,000 vehicles in icon mode (zoom 16) and circle mode (zoom 13); time Interpolator, `buildReplayFeatures` and `setData` with `performance.now()`; pipe to `report.ts`. The script asserts nothing about fps. A human runs it on the Benchmark_Machine; agents write and unit-test it but do not run it.
     - _Requirements: 20.1, 20.2_
     - Depends on: 34.1, 30.5.
 
-  - [ ] 34.3 Add the "Replay 2D" section to `PERFORMANCE.md`
+  - [x] 34.3 Add the "Replay 2D" section to `PERFORMANCE.md`
     - Sections: Benchmark_Machine, commit, date, command, fixture source, results table (1,000 and 5,000 vehicles × icon and circle mode, fps p50 and p5, update time p50 and p95, heap, first chunk) and hypotheses (fps p50 ≥ 30 and p5 ≥ 20 at 1,000 in icon mode; fps p50 ≥ 30 at 5,000 in circle mode) all "not measured". Extend `performance-doc.test.ts`: the section exists and no row is "met" without a number. The document and the PR state no Replay 2D vehicle capacity until a recorded number exists.
     - _Requirements: 20.3, 20.5_
     - Depends on: 34.1.

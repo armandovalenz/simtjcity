@@ -94,4 +94,24 @@ describe('Feature: 3d-playback, PERFORMANCE.md', () => {
     expect(rows).toHaveLength(1);
     expect(hasNumber(rows[0]?.evidence ?? '')).toBe(false);
   });
+  it('has the Replay 2D section with its hypotheses and no verdict without a number (20.3, 20.5)', () => {
+    const replay = section(document, '## Replay 2D');
+    expect(replay).toContain('--view 2d');
+    expect(replay).toContain('SYNTHETIC');
+    for (const name of [
+      'fps p50 ≥ 30 at 1,000 vehicles, icon mode',
+      'fps p5 ≥ 20 at 1,000 vehicles, icon mode',
+      'fps p50 ≥ 30 at 5,000 vehicles, circle mode',
+    ]) {
+      expect(replay, name).toContain(name);
+    }
+    const verdicts = replay
+      .split('\n')
+      .filter((line) => line.startsWith('|'))
+      .map((line) => line.split('|').map((cell) => cell.trim()))
+      .filter((cells) => cells[2] === 'met' || cells[2] === 'not met');
+    for (const cells of verdicts) expect(hasNumber(cells[3] ?? '')).toBe(true);
+    // No capacity claim without a recorded number.
+    if (verdicts.length === 0) expect(replay).toContain('states no vehicle capacity');
+  });
 });

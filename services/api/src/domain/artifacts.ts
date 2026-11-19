@@ -5,6 +5,7 @@
 // A presigned URL is never logged (18.5).
 import {
   FIELD_ERROR_MESSAGES,
+  demandManifestKey,
   demandOdInputsKey,
   networkBoundaryKey,
   networkConversionSettingsKey,
@@ -65,7 +66,7 @@ export const ARTIFACT_ROLES: Readonly<Record<ArtifactKind, readonly string[]>> =
     'manifest',
   ]),
   zoneSet: Object.freeze(['zonesGeojson', 'zonesTaz']),
-  demand: Object.freeze(['odInputs']),
+  demand: Object.freeze(['odInputs', 'manifest']),
   scenarioVersion: Object.freeze(['interventions']),
 });
 
@@ -91,7 +92,10 @@ const KEY_BUILDERS: Readonly<Record<ArtifactKind, Readonly<Record<string, KeyFn>
       zonesGeojson: (i: Ids) => zoneSetGeojsonKey(i as never),
       zonesTaz: (i: Ids) => zoneSetTazKey(i as never),
     }),
-    demand: Object.freeze({ odInputs: (i: Ids) => demandOdInputsKey(i as never) }),
+    demand: Object.freeze({
+      odInputs: (i: Ids) => demandOdInputsKey(i as never),
+      manifest: (i: Ids) => demandManifestKey(i as never),
+    }),
     scenarioVersion: Object.freeze({
       interventions: (i: Ids) => scenarioInterventionsKey(i as never),
     }),

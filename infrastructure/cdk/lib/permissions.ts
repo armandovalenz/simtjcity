@@ -798,12 +798,14 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
       s3('networkRevision'),
       s3('zoneSet'),
       s3('demand/*/od-inputs.json'),
+      // IR-039: the editor's default demand panel reads the demand manifest.
+      s3('demand/*/manifest.json'),
       s3('scenarioVersion'),
     ],
     requestingSpec: 'geospatial-persistence',
     requestId: 'IR-006',
     reason:
-      'HeadObject and presigned reads of network, zone-set, demand input and scenario-version artifacts.',
+      'HeadObject and presigned reads of network, zone-set, demand input, demand manifest and scenario-version artifacts.',
   },
   pipelineAccessEntry('artifact-access'),
   {

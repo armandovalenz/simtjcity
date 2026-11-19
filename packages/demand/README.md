@@ -83,15 +83,20 @@ the `assumptionsVersion` and an `assumptions.defaultProfile` that records each v
 number answers "where did this come from?" from the manifest alone. The builder refuses to write
 a `DEFAULT` manifest without the synthetic label.
 
-`DEFAULT_ASSUMPTIONS` (`default_assumptions.py`, version `default-demand-1.0.0`) holds the
-per-lane rate by road class (primary 400, secondary 300, tertiary 200, other 100 veh/h), the
-Gateway_Edge cap (1200 veh/h), the class split (passenger 0.92, truck 0.08), the through-traffic
-share (0.30), the intrazonal share (0.15), the default Time_Profile, seed 42 and a trip budget of
-half of `maxDemandTrips`. All of these are hypotheses until measured data replaces them. Buses
-come only from transit lines, never from the default.
-
-**Bump rule:** editing any value changes `assumptions_hash()`; the test that pins the hash to the
-version then fails until `assumptionsVersion` is bumped (and the Contract constant with it).
+`DEFAULT_ASSUMPTIONS` (`default_assumptions.py`) is a mapping keyed by `assumptionsVersion`, one row
+per published version, read through `assumptions_for(version)`. A build reads the row its
+`DefaultDemandInputs.assumptionsVersion` names. Both rows hold the per-lane rate by road class
+(primary 400, secondary 300, tertiary 200, other 100 veh/h), the Gateway_Edge cap (1200 veh/h), the
+through-traffic share (0.30), the intrazonal share (0.15), the default Time_Profile, seed 42 and a
+trip budget of half of `maxDemandTrips`. They differ only in the class split:
+`default-demand-1.0.0` passenger 0.92, truck 0.08 (never changes);
+`default-demand-1.1.0` passenger 0.87, motorcycle 0.05, truck 0.08 (870/50/80 per mille, split by
+`split_by_class`, largest remainder, ties to the earlier of passenger, motorcycle, truck). All of
+these are hypotheses until measured data replaces them. Buses come only from transit lines, never
+from the default. The rows are keyed by literal version strings, so moving the Contract constant
+`DEFAULT_DEMAND_ASSUMPTIONS_VERSION` changes which row new builds use, not what a version means.
+**Bump rule:** editing any value of a row changes `assumptions_hash(row)`; the test that pins each
+row's hash to its version then fails until a new row (new `assumptionsVersion`) is added instead.
 
 ```bash
 uv run python -m simtj_demand.cli build-default --inputs <default-demand-inputs.json> \

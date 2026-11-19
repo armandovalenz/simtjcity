@@ -119,13 +119,13 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - _Requirements: 7.4, 7.5_
 
 - [ ] 5. Default demand `default-demand-1.1.0` (`packages/demand`)
-  - [ ] 5.1 Add the 1.1.0 assumptions table and the class split
+  - [x] 5.1 Add the 1.1.0 assumptions table and the class split
     - **Owner:** `geo-agent`.
     - Make `DEFAULT_ASSUMPTIONS` a mapping keyed by `assumptionsVersion`; keep the `default-demand-1.0.0` row byte-for-byte; add `default-demand-1.1.0` with the split 870, 50, 80 per mille and every other value as in 1.0.0. Add `split_by_class(volume, split_permille)` to `allocation.py` (largest remainder, ties to the earlier class in the order `passenger`, `motorcycle`, `truck`).
     - Example tests: the table snapshot, `split_by_class(100, …)` gives 87, 5, 8, `split_by_class(1, …)` gives 1, 0, 0, `split_by_class(0, …)` gives 0, 0, 0.
     - Verify: `uv run pytest packages/demand`, `uv run ruff check .`, `uv run ruff format --check .`.
     - _Requirements: 14.1, 14.3, 14.4_
-  - [ ] 5.2 Write property test for the class split
+  - [x] 5.2 Write property test for the class split
     - **Owner:** `geo-agent`.
     - **Property 13: The class split is exact and within one vehicle of the share** (`test_property_13_class_split.py`).
     - **Validates: Requirements 14.4, 14.10**
@@ -134,11 +134,11 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - `build_default_request` reads the table by `assumptionsVersion`; for 1.1.0 it emits `passenger`, `motorcycle` and `truck` OD_Cells with the `VTYPE_DEFAULTS` motorcycle vType and no other class; for 1.0.0 it is unchanged. Record the class split and the motorcycle volume in `assumptions.defaultProfile`, keep `origin` `DEFAULT`, `synthetic` true and `dataLabel` `SYNTHETIC_DEMAND`.
     - Add a rebuild test: the Zona Río fixture with `default-demand-1.0.0` keeps its committed checksums; a 1.1.0 build adds a fixture under `fixtures/zona-rio/demand-1.1.0/` with checksums. Add an unroutable-motorcycle threshold example (`DEMAND_UNROUTABLE_THRESHOLD`).
     - _Requirements: 14.3, 14.5, 14.6, 14.7, 14.9_
-  - [ ] 5.4 Write property test for default request determinism
+  - [x] 5.4 Write property test for default request determinism
     - **Owner:** `geo-agent`.
     - **Property 14: The default request is deterministic under `default-demand-1.1.0`** (extends the synthetic-demand determinism test; no new fixture network).
     - **Validates: Requirements 14.5, 14.11**
-  - [ ] 5.5 Amend the `synthetic-demand` spec text and hand off the D-15 record
+  - [x] 5.5 Amend the `synthetic-demand` spec text and hand off the D-15 record
     - **Owner:** `geo-agent`.
     - In `.kiro/specs/synthetic-demand/requirements.md` amend Requirement 16 criterion 2 (the split values per version) and criterion 8 (motorcycle allowed from `default-demand-1.1.0`), in its own spec PR. Prepare the D-15 successor text for X-05 and include it in the PR description.
     - _Requirements: 14.8_

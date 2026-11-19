@@ -20,7 +20,7 @@ from hypothesis import strategies as st
 from simtj_contracts import DefaultDemandInputs
 
 from simtj_demand.conftest import FixtureNetwork
-from simtj_demand.default_assumptions import DEFAULT_ASSUMPTIONS
+from simtj_demand.default_assumptions import ASSUMPTIONS_1_0_0, ASSUMPTIONS_1_1_0, VERSION_1_1_0
 from simtj_demand.default_request import build_default_request, default_request_bytes
 from simtj_demand.errors import BuilderError
 from simtj_demand.pipeline import build_artifacts
@@ -31,7 +31,7 @@ from simtj_demand.zones import ZoneIndex, ZoneRecord, effective_zones
 PROJECT = "prj-test"
 
 
-def _outcome(net: Any, inputs: DefaultDemandInputs, assumptions: Any = DEFAULT_ASSUMPTIONS) -> Any:
+def _outcome(net: Any, inputs: DefaultDemandInputs, assumptions: Any = ASSUMPTIONS_1_0_0) -> Any:
     try:
         build = build_default_request(net, inputs, assumptions, project_id=PROJECT)
     except BuilderError as err:
@@ -58,6 +58,33 @@ def test_property_18_pure_function_returns_byte_identical_requests(
         rnd.shuffle(shuffled)
         reordered = inputs.model_copy(update={"gateway_edges": shuffled})
         assert _outcome(fixture_net, reordered) == first
+
+    check()
+
+
+def test_property_14_default_1_1_0_request_is_deterministic_with_three_classes(
+    fixture_network: FixtureNetwork, fixture_net: Any
+) -> None:
+    """Feature: 3d-sumo-scene, Property 14: The default request is deterministic under
+    ``default-demand-1.1.0``, with only passenger, motorcycle and truck OD_Cells.
+    Validates: Requirements 14.5, 14.11
+    """
+    edge_ids = sorted(e.getID() for e in fixture_net.getEdges(withInternal=False))
+
+    @given(default_inputs(edge_ids, VERSION_1_1_0), st.randoms(use_true_random=False))
+    def check(inputs: DefaultDemandInputs, rnd: Any) -> None:
+        first = _outcome(fixture_net, inputs, ASSUMPTIONS_1_1_0)
+        assert _outcome(fixture_net, inputs, ASSUMPTIONS_1_1_0) == first
+        # The table row named by the inputs is the one read when none is passed.
+        assert _outcome(fixture_net, inputs, None) == first
+        shuffled = list(inputs.gateway_edges)
+        rnd.shuffle(shuffled)
+        reordered = inputs.model_copy(update={"gateway_edges": shuffled})
+        assert _outcome(fixture_net, reordered, ASSUMPTIONS_1_1_0) == first
+        if first[0] == "ok":
+            build = build_default_request(fixture_net, inputs, project_id=PROJECT)
+            classes = {cell.vehicle_class for cell in build.request.od_matrix}
+            assert classes <= {"passenger", "motorcycle", "truck"}
 
     check()
 
@@ -94,7 +121,7 @@ def test_property_18_full_default_build_is_byte_identical(
     The trip budget is 40 (a test value; the table holds 10,000) so od2trips and duarouter stay
     fast; budget scaling is exercised by it. Validates: Requirements 16.15
     """
-    small = dataclasses.replace(DEFAULT_ASSUMPTIONS, trip_budget=40)
+    small = dataclasses.replace(ASSUMPTIONS_1_0_0, trip_budget=40)
     pool = sorted(set(fixture_network.boundary_edges))
     internal = list(fixture_network.internal_edges[:6])
 

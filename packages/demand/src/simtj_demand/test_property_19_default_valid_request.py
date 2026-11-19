@@ -14,7 +14,7 @@ from simtj_contracts import DefaultDemandInputs
 
 from simtj_demand.allocation import cell_trip_total
 from simtj_demand.conftest import FixtureNetwork
-from simtj_demand.default_assumptions import DEFAULT_ASSUMPTIONS
+from simtj_demand.default_assumptions import ASSUMPTIONS_1_0_0
 from simtj_demand.default_request import build_default_request, gateway_capacity
 from simtj_demand.errors import BuilderError
 from simtj_demand.semantics import DemandLimits, validate_semantics
@@ -56,7 +56,7 @@ def _usable(net: Any, inputs: DefaultDemandInputs) -> tuple[bool, bool]:
     """Oracle for 16.12: is there a usable SOURCE-capable and a usable SINK-capable gateway?"""
     source = sink = False
     for gateway in inputs.gateway_edges:
-        if gateway_capacity(net, gateway.edge_id, DEFAULT_ASSUMPTIONS) is None:
+        if gateway_capacity(net, gateway.edge_id, ASSUMPTIONS_1_0_0) is None:
             continue
         source |= gateway.direction in ("IN", "BOTH")
         sink |= gateway.direction in ("OUT", "BOTH")
@@ -74,7 +74,7 @@ def test_property_19_default_request_is_valid_within_budget(
 
     @given(default_inputs(edge_ids), st.sampled_from((100, 1_000, 10_000)))
     def check(inputs: DefaultDemandInputs, budget: int) -> None:
-        assumptions = dataclasses.replace(DEFAULT_ASSUMPTIONS, trip_budget=budget)
+        assumptions = dataclasses.replace(ASSUMPTIONS_1_0_0, trip_budget=budget)
         has_source, has_sink = _usable(fixture_net, inputs)
         try:
             build = build_default_request(fixture_net, inputs, assumptions, project_id="prj-test")

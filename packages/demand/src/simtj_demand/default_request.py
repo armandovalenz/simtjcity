@@ -26,13 +26,12 @@ from simtj_contracts import DefaultDemandInputs, DemandRequest
 from simtj_contracts.canonical_json import canonical_json
 from simtj_contracts.validation import to_wire
 
-from simtj_demand.allocation import cell_trip_total, slice_allocation
+from simtj_demand.allocation import cell_trip_total, slice_allocation, split_by_class
 from simtj_demand.default_assumptions import (
-    DEFAULT_ASSUMPTIONS,
-    DEFAULT_VEHICLE_CLASSES,
     OTHER_ROAD_CLASS,
     ROAD_CLASSES,
     DefaultAssumptions,
+    assumptions_for,
 )
 from simtj_demand.errors import BuilderError
 
@@ -108,7 +107,7 @@ def gateway_capacity(net: NetworkLike, edge_id: str, assumptions: DefaultAssumpt
 def build_default_request(
     net: NetworkLike,
     inputs: DefaultDemandInputs,
-    assumptions: DefaultAssumptions = DEFAULT_ASSUMPTIONS,
+    assumptions: DefaultAssumptions | None = None,
     *,
     project_id: str,
 ) -> DefaultBuild:
@@ -116,7 +115,14 @@ def build_default_request(
 
     Raises ``BuilderError("DEFAULT_DEMAND_NO_GATEWAYS")`` when no usable Gateway_Edge has a SOURCE
     direction, or none has a SINK direction (16.12).
+
+    ``assumptions`` is the table row to use. When omitted, the row named by
+    ``inputs.assumptions_version`` is read from ``DEFAULT_ASSUMPTIONS`` (an unknown version raises
+    ``INTERNAL_ERROR``). ``default-demand-1.0.0`` emits ``passenger`` and ``truck`` cells;
+    ``default-demand-1.1.0`` adds ``motorcycle`` (3d-sumo-scene Requirement 14).
     """
+    if assumptions is None:
+        assumptions = assumptions_for(inputs.assumptions_version)
     if inputs.assumptions_version != assumptions.assumptions_version:
         raise BuilderError("INTERNAL_ERROR")
     gateways = sorted(inputs.gateway_edges, key=lambda g: (g.zone_id, g.edge_id))
@@ -171,16 +177,22 @@ def build_default_request(
             )
     pairs[(internal, internal)] += total_source * intrazonal
 
-    # 16.6: integer pair volumes, split between the two classes by largest remainder.
-    shares = [assumptions.vehicle_class_split[c] for c in DEFAULT_VEHICLE_CLASSES]
+    # 16.6: integer pair volumes, split among the classes of the table by largest remainder.
+    classes = assumptions.vehicle_classes
+    with_motorcycle = "motorcycle" in classes
+    shares = [assumptions.vehicle_class_split[c] for c in classes]
+    permille = assumptions.split_permille() if with_motorcycle else ()
     cells: list[dict[str, Any]] = []
     for (origin, destination), exact in sorted(pairs.items()):
         volume = _round_half_up(exact)
         if volume <= 0:
             continue
-        for vehicle_class, count in zip(
-            DEFAULT_VEHICLE_CLASSES, slice_allocation(volume, shares), strict=True
-        ):
+        counts = (
+            split_by_class(volume, permille)
+            if with_motorcycle
+            else slice_allocation(volume, shares)
+        )
+        for vehicle_class, count in zip(classes, counts, strict=True):
             if count > 0:
                 cells.append(
                     {
@@ -190,7 +202,6 @@ def build_default_request(
                         "vehiclesPerHour": count,
                     }
                 )
-
     # 16.7: budget scaling.
     window = assumptions.time_profile["timeWindow"]
     total_trips = sum(cell_trip_total(c["vehiclesPerHour"], _Window(window)) for c in cells)
@@ -239,6 +250,11 @@ def build_default_request(
             for _zone, edge_id, _direction, capacity in capacities
         ],
     }
+    if with_motorcycle:
+        # 3d-sumo-scene 14.6: the motorcycle volume answers "where did this number come from?".
+        profile["motorcycleVehiclesPerHour"] = sum(
+            c["vehiclesPerHour"] for c in cells if c["vehicleClass"] == "motorcycle"
+        )
     return DefaultBuild(request=request, profile=profile)
 
 

@@ -15,7 +15,11 @@ from simtj_contracts import DefaultDemandInputs
 from simtj_contracts.canonical_json import canonical_json
 from simtj_contracts.validation import to_wire
 
-from simtj_demand.default_assumptions import DEFAULT_ASSUMPTIONS
+from simtj_demand.default_assumptions import (
+    ASSUMPTIONS_1_0_0,
+    ASSUMPTIONS_1_1_0,
+    VERSION_1_1_0,
+)
 from simtj_demand.default_request import (
     build_default_request,
     default_request_bytes,
@@ -72,14 +76,16 @@ def edge(kind: str, lanes: int = 1) -> FakeEdge:
     return FakeEdge(kind, tuple(CAR for _ in range(lanes)))
 
 
-def inputs(*gateways: tuple[str, str, str]) -> DefaultDemandInputs:
+def inputs(
+    *gateways: tuple[str, str, str], version: str = ASSUMPTIONS_1_0_0.assumptions_version
+) -> DefaultDemandInputs:
     """``DefaultDemandInputs`` from ``(zoneId, edgeId, direction)`` triples."""
     return DefaultDemandInputs.model_validate(
         {
             "schemaVersion": "1.0.0",
             "networkRevisionId": "net-test",
             "zoneSetRevisionId": "zones-test",
-            "assumptionsVersion": DEFAULT_ASSUMPTIONS.assumptions_version,
+            "assumptionsVersion": version,
             "internalZoneId": "zone-internal",
             "gatewayEdges": [{"zoneId": z, "edgeId": e, "direction": d} for z, e, d in gateways],
         }
@@ -151,12 +157,12 @@ def test_gateway_capacity_is_the_lesser_of_cap_and_lanes_times_rate(
     kind: str, lanes: int, capacity: int
 ) -> None:
     net = FakeNet({"e": edge(kind, lanes)})
-    assert gateway_capacity(net, "e", DEFAULT_ASSUMPTIONS) == capacity
+    assert gateway_capacity(net, "e", ASSUMPTIONS_1_0_0) == capacity
 
 
 def test_only_lanes_that_allow_passenger_count() -> None:
     mixed = FakeEdge("highway.primary", (CAR, BIKE, CAR))
-    assert gateway_capacity(FakeNet({"e": mixed}), "e", DEFAULT_ASSUMPTIONS) == 800
+    assert gateway_capacity(FakeNet({"e": mixed}), "e", ASSUMPTIONS_1_0_0) == 800
 
 
 def test_worked_example_pair_volumes_and_class_split() -> None:
@@ -201,7 +207,7 @@ def test_cells_and_inputs_are_sorted() -> None:
 
 
 def test_budget_scaling_floors_every_volume_and_records_the_scale() -> None:
-    small = dataclasses.replace(DEFAULT_ASSUMPTIONS, trip_budget=1000)
+    small = dataclasses.replace(ASSUMPTIONS_1_0_0, trip_budget=1000)
     build = build_default_request(WORKED_NET, WORKED, small, project_id=PROJECT)
     unscaled = {
         (o, d, c): v
@@ -219,7 +225,7 @@ def test_budget_scaling_floors_every_volume_and_records_the_scale() -> None:
 
 
 def test_scaling_omits_cells_that_reach_zero() -> None:
-    tiny = dataclasses.replace(DEFAULT_ASSUMPTIONS, trip_budget=60)
+    tiny = dataclasses.replace(ASSUMPTIONS_1_0_0, trip_budget=60)
     got = cells_of(
         to_wire(build_default_request(WORKED_NET, WORKED, tiny, project_id=PROJECT).request)
     )
@@ -277,7 +283,7 @@ def test_a_single_both_edge_is_enough() -> None:
 
 
 def test_an_assumptions_version_the_table_does_not_know_is_refused() -> None:
-    other = dataclasses.replace(DEFAULT_ASSUMPTIONS, assumptions_version="default-demand-9.9.9")
+    other = dataclasses.replace(ASSUMPTIONS_1_0_0, assumptions_version="default-demand-9.9.9")
     with pytest.raises(BuilderError) as caught:
         build_default_request(WORKED_NET, WORKED, other, project_id=PROJECT)
     assert caught.value.code == "INTERNAL_ERROR"
@@ -291,3 +297,107 @@ def test_same_inputs_give_byte_identical_requests_and_input_order_does_not_matte
     second = build_default_request(WORKED_NET, shuffled, project_id=PROJECT)
     assert default_request_bytes(first) == default_request_bytes(second)
     assert canonical_json(first.profile) == canonical_json(second.profile)
+
+
+# --- default-demand-1.1.0 (3d-sumo-scene Requirement 14) -----------------------------------------
+WORKED_1_1_0 = inputs(
+    ("zone-gw-a", "a1", "IN"),
+    ("zone-gw-a", "a2", "OUT"),
+    ("zone-gw-b", "b1", "BOTH"),
+    version=VERSION_1_1_0,
+)
+# The same pair volumes as WORKED_PAIRS (240, 560, ...), split 870/50/80 per mille by largest
+# remainder and worked by hand: (passenger, motorcycle, truck).
+WORKED_PAIRS_1_1_0 = {
+    ("zone-gw-a", "zone-gw-b"): (209, 12, 19),  # 240
+    ("zone-gw-a", "zone-internal"): (487, 28, 45),  # 560
+    ("zone-gw-b", "zone-gw-a"): (104, 6, 10),  # 120
+    ("zone-gw-b", "zone-internal"): (244, 14, 22),  # 280
+    ("zone-internal", "zone-gw-a"): (313, 18, 29),  # 360
+    ("zone-internal", "zone-gw-b"): (418, 24, 38),  # 480
+    ("zone-internal", "zone-internal"): (157, 9, 14),  # 180
+}
+
+
+def test_1_1_0_worked_example_splits_pair_volumes_three_ways() -> None:
+    build = build_default_request(WORKED_NET, WORKED_1_1_0, project_id=PROJECT)
+    wire = to_wire(build.request)
+    expected = {
+        (o, d, c): v
+        for (o, d), counts in WORKED_PAIRS_1_1_0.items()
+        for c, v in zip(("passenger", "motorcycle", "truck"), counts, strict=True)
+    }
+    assert cells_of(wire) == expected
+    for (origin, destination), counts in WORKED_PAIRS_1_1_0.items():
+        pair_total = sum(
+            v for (o, d, _c), v in cells_of(wire).items() if (o, d) == (origin, destination)
+        )
+        assert pair_total == sum(counts)
+    assert {c["vehicleClass"] for c in wire["odMatrix"]} == {"passenger", "motorcycle", "truck"}
+    assert build.profile["budgetScale"] == 1.0
+
+
+def test_1_1_0_profile_records_the_split_and_the_motorcycle_volume() -> None:
+    profile = build_default_request(WORKED_NET, WORKED_1_1_0, project_id=PROJECT).profile
+    assert profile["vehicleClassSplit"] == {"passenger": 0.87, "motorcycle": 0.05, "truck": 0.08}
+    assert profile["motorcycleVehiclesPerHour"] == sum(c[1] for c in WORKED_PAIRS_1_1_0.values())
+    assert profile["motorcycleVehiclesPerHour"] == 111
+    # Every other profile value is as in 1.0.0.
+    old = build_default_request(WORKED_NET, WORKED, project_id=PROJECT).profile
+    for key in old:
+        if key != "vehicleClassSplit":
+            assert profile[key] == old[key], key
+    assert "motorcycleVehiclesPerHour" not in old
+
+
+def test_1_1_0_cells_use_the_motorcycle_vtype_and_no_other_class() -> None:
+    from simtj_contracts import VTYPE_DEFAULTS
+
+    wire = to_wire(build_default_request(WORKED_NET, WORKED_1_1_0, project_id=PROJECT).request)
+    assert {c["vehicleClass"] for c in wire["odMatrix"]} <= {"passenger", "motorcycle", "truck"}
+    assert "motorcycle" in VTYPE_DEFAULTS  # the vType the build writes is the contract default
+
+
+def test_1_0_0_request_bytes_do_not_depend_on_the_1_1_0_row() -> None:
+    explicit = build_default_request(WORKED_NET, WORKED, ASSUMPTIONS_1_0_0, project_id=PROJECT)
+    by_version = build_default_request(WORKED_NET, WORKED, project_id=PROJECT)
+    assert default_request_bytes(explicit) == default_request_bytes(by_version)
+    assert "motorcycle" not in default_request_bytes(by_version).decode()
+
+
+def test_1_1_0_table_is_read_by_the_version_the_inputs_name() -> None:
+    explicit = build_default_request(
+        WORKED_NET, WORKED_1_1_0, ASSUMPTIONS_1_1_0, project_id=PROJECT
+    )
+    by_version = build_default_request(WORKED_NET, WORKED_1_1_0, project_id=PROJECT)
+    assert default_request_bytes(explicit) == default_request_bytes(by_version)
+    with pytest.raises(BuilderError) as caught:  # 1.1.0 inputs with the 1.0.0 row
+        build_default_request(WORKED_NET, WORKED_1_1_0, ASSUMPTIONS_1_0_0, project_id=PROJECT)
+    assert caught.value.code == "INTERNAL_ERROR"
+
+
+def test_1_1_0_budget_scaling_keeps_class_cells_within_their_unscaled_volume() -> None:
+    small = dataclasses.replace(ASSUMPTIONS_1_1_0, trip_budget=500)
+    full = build_default_request(WORKED_NET, WORKED_1_1_0, project_id=PROJECT)
+    scaled = build_default_request(WORKED_NET, WORKED_1_1_0, small, project_id=PROJECT)
+    assert scaled.profile["budgetScale"] < 1.0
+    unscaled = cells_of(to_wire(full.request))
+    for key, volume in cells_of(to_wire(scaled.request)).items():
+        assert 1 <= volume <= unscaled[key]
+
+
+def test_unroutable_motorcycles_alone_can_cross_the_threshold() -> None:
+    """3d-sumo-scene 14.9: motorcycle trips count against the limit as any class."""
+    from simtj_contracts import VEHICLE_CLASSES
+
+    from simtj_demand.limits import local_limits
+    from simtj_demand.outcome import decide_outcome
+    from simtj_demand.routability import ClassCounts, RoutabilityReport
+
+    counts = {c: ClassCounts(0, 0, 0) for c in VEHICLE_CLASSES}
+    counts["passenger"] = ClassCounts(900, 900, 0)
+    counts["motorcycle"] = ClassCounts(100, 70, 30)  # 3% of 1000 trips, limit 2%
+    report = RoutabilityReport(1000, 970, 30, counts, tuple(f"motorcycle_{k}" for k in range(30)))
+    error = decide_outcome(report, local_limits())
+    assert error is not None and error.code == "DEMAND_UNROUTABLE_THRESHOLD"
+    assert error.details["byVehicleClass"]["motorcycle"] == 30  # type: ignore[index]

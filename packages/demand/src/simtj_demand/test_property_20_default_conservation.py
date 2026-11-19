@@ -18,7 +18,7 @@ from simtj_contracts import DefaultDemandInputs
 
 from simtj_demand.allocation import cell_trip_total
 from simtj_demand.conftest import FixtureNetwork
-from simtj_demand.default_assumptions import DEFAULT_ASSUMPTIONS
+from simtj_demand.default_assumptions import ASSUMPTIONS_1_0_0
 from simtj_demand.default_request import build_default_request, gateway_capacity
 from simtj_demand.errors import BuilderError
 from simtj_demand.testing.default_strategies import INTERNAL_ZONE_ID, default_inputs
@@ -32,7 +32,7 @@ def oracle_pair_volumes(net: Any, inputs: DefaultDemandInputs) -> dict[tuple[str
     source: dict[str, int] = defaultdict(int)
     sink: dict[str, int] = defaultdict(int)
     for gateway in inputs.gateway_edges:
-        capacity = gateway_capacity(net, gateway.edge_id, DEFAULT_ASSUMPTIONS)
+        capacity = gateway_capacity(net, gateway.edge_id, ASSUMPTIONS_1_0_0)
         if capacity is None:
             continue
         if gateway.direction in ("IN", "BOTH"):
@@ -69,7 +69,7 @@ def test_property_20_split_conserves_pair_volumes_and_scaling_never_raises_a_cel
 
     @given(default_inputs(edge_ids), st.integers(min_value=50, max_value=10_000))
     def check(inputs: DefaultDemandInputs, budget: int) -> None:
-        unscaled_assumptions = dataclasses.replace(DEFAULT_ASSUMPTIONS, trip_budget=HUGE_BUDGET)
+        unscaled_assumptions = dataclasses.replace(ASSUMPTIONS_1_0_0, trip_budget=HUGE_BUDGET)
         try:
             unscaled = build_default_request(
                 fixture_net, inputs, unscaled_assumptions, project_id="prj-test"
@@ -88,7 +88,7 @@ def test_property_20_split_conserves_pair_volumes_and_scaling_never_raises_a_cel
         assert dict(by_pair) == oracle_pair_volumes(fixture_net, inputs)
 
         # The same inputs under a smaller budget: scaling floors, never raises a cell, fits budget.
-        small = dataclasses.replace(DEFAULT_ASSUMPTIONS, trip_budget=budget)
+        small = dataclasses.replace(ASSUMPTIONS_1_0_0, trip_budget=budget)
         scaled = build_default_request(fixture_net, inputs, small, project_id="prj-test")
         after = {
             (c.origin_zone_id, c.destination_zone_id, c.vehicle_class): c.vehicles_per_hour

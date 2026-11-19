@@ -34,10 +34,18 @@ def _sums() -> dict[str, str]:
 
 
 def test_inputs_object_equals_the_zones_default_fixture() -> None:
-    """The gateway list is consumed read-only from the zones-default fixture (R30.20)."""
-    assert (DEFAULT_DIR / "default-demand-inputs.json").read_bytes() == (
-        ZONES_DEFAULT / "default-demand-inputs.json"
-    ).read_bytes()
+    """The gateway list is consumed read-only from the zones-default fixture (R30.20).
+
+    The fixture here is a ``default-demand-1.0.0`` build and never changes. ``zones-default`` is
+    regenerated with the current Contract constant, so only ``assumptionsVersion`` may differ.
+    """
+
+    def gateways_only(raw: bytes) -> bytes:
+        return raw.replace(b"default-demand-1.0.0", b"V").replace(b"default-demand-1.1.0", b"V")
+
+    assert gateways_only((DEFAULT_DIR / "default-demand-inputs.json").read_bytes()) == (
+        gateways_only((ZONES_DEFAULT / "default-demand-inputs.json").read_bytes())
+    )
 
 
 def test_default_fixture_rebuilds_with_identical_checksums(tmp_path: Path) -> None:

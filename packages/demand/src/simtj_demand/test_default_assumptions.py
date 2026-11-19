@@ -5,43 +5,77 @@ from __future__ import annotations
 import dataclasses
 
 import pytest
-from simtj_contracts import DEFAULT_DEMAND_ASSUMPTIONS_VERSION, DEFAULT_DEMAND_SEED
-
-from simtj_demand.default_assumptions import (
-    DEFAULT_ASSUMPTIONS,
-    DEFAULT_VEHICLE_CLASSES,
-    assumptions_hash,
+from simtj_contracts import (
+    DEFAULT_DEMAND_ASSUMPTIONS_VERSION,
+    DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT,
+    DEFAULT_DEMAND_SEED,
 )
 
-# R-08: the canonical hash of the table, pinned per version. Editing any value without adding a new
-# version (and a new line here) fails ``test_table_hash_is_pinned_to_its_version``.
+from simtj_demand.default_assumptions import (
+    ASSUMPTIONS_1_0_0,
+    ASSUMPTIONS_1_1_0,
+    CLASSES_1_1_0,
+    DEFAULT_ASSUMPTIONS,
+    DEFAULT_VEHICLE_CLASSES,
+    VERSION_1_0_0,
+    VERSION_1_1_0,
+    assumptions_for,
+    assumptions_hash,
+    current_assumptions,
+)
+from simtj_demand.errors import BuilderError
+
+# R-08: the canonical hash of each row, pinned per version. Editing any value without adding a new
+# version (and a new line here) fails ``test_every_row_hash_is_pinned_to_its_version``.
 PINNED_HASHES = {
     "default-demand-1.0.0": (
         "sha256:3a5477fb0234a29daf72b0f73ed9a51c6b6a772fc308c83a1d95dc9e4aa847a0"
     ),
+    "default-demand-1.1.0": (
+        "sha256:e0b29f996402a13daec11bac18378fb65f21f6b63cfa2e0342b1116cd2ea4441"
+    ),
 }
 
 
-def test_version_equals_the_contract_constant() -> None:
-    assert DEFAULT_ASSUMPTIONS.assumptions_version == DEFAULT_DEMAND_ASSUMPTIONS_VERSION
-    assert DEFAULT_ASSUMPTIONS.seed == DEFAULT_DEMAND_SEED == 42
+def test_the_table_is_keyed_by_version_and_holds_both_published_versions() -> None:
+    assert set(DEFAULT_ASSUMPTIONS) == {VERSION_1_0_0, VERSION_1_1_0}
+    for version, row in DEFAULT_ASSUMPTIONS.items():
+        assert row.assumptions_version == version
+        assert assumptions_for(version) is row
 
 
-def test_table_hash_is_pinned_to_its_version() -> None:
-    version = DEFAULT_ASSUMPTIONS.assumptions_version
-    assert version in PINNED_HASHES, f"add the hash of {version} to PINNED_HASHES"
-    assert assumptions_hash() == PINNED_HASHES[version], (
-        "DEFAULT_ASSUMPTIONS changed without a new assumptionsVersion (R-08)"
-    )
+def test_the_literal_versions_equal_the_contract_constants() -> None:
+    assert VERSION_1_1_0 == DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT
+    # The current default is a published row (1.0.0 now, 1.1.0 after the contracts flip).
+    assert DEFAULT_DEMAND_ASSUMPTIONS_VERSION in {VERSION_1_0_0, VERSION_1_1_0}
+    assert current_assumptions().assumptions_version == DEFAULT_DEMAND_ASSUMPTIONS_VERSION
+
+
+def test_an_unpublished_version_is_refused() -> None:
+    with pytest.raises(BuilderError) as caught:
+        assumptions_for("default-demand-9.9.9")
+    assert caught.value.code == "INTERNAL_ERROR"
+
+
+def test_every_row_uses_the_default_seed() -> None:
+    assert {row.seed for row in DEFAULT_ASSUMPTIONS.values()} == {DEFAULT_DEMAND_SEED} == {42}
+
+
+def test_every_row_hash_is_pinned_to_its_version() -> None:
+    assert set(PINNED_HASHES) == set(DEFAULT_ASSUMPTIONS), "add the hash of the new version"
+    for version, row in DEFAULT_ASSUMPTIONS.items():
+        assert assumptions_hash(row) == PINNED_HASHES[version], (
+            f"{version} changed without a new assumptionsVersion (R-08)"
+        )
 
 
 def test_an_edited_table_changes_the_hash() -> None:
-    edited = dataclasses.replace(DEFAULT_ASSUMPTIONS, gateway_edge_cap=1201)
-    assert assumptions_hash(edited) != assumptions_hash()
+    edited = dataclasses.replace(ASSUMPTIONS_1_0_0, gateway_edge_cap=1201)
+    assert assumptions_hash(edited) != assumptions_hash(ASSUMPTIONS_1_0_0)
 
 
-def test_table_holds_the_approved_values() -> None:
-    table = DEFAULT_ASSUMPTIONS
+def test_1_0_0_holds_the_approved_values() -> None:
+    table = ASSUMPTIONS_1_0_0
     assert dict(table.rate_per_lane) == {
         "primary": 400,
         "secondary": 300,
@@ -59,6 +93,18 @@ def test_table_holds_the_approved_values() -> None:
     assert tuple(table.time_profile["sliceShares"]) == (0.20, 0.30, 0.30, 0.20)
 
 
-def test_only_passenger_and_truck_classes() -> None:
-    assert set(DEFAULT_ASSUMPTIONS.vehicle_class_split) == set(DEFAULT_VEHICLE_CLASSES)
-    assert sum(DEFAULT_ASSUMPTIONS.vehicle_class_split.values()) == pytest.approx(1.0)
+def test_1_1_0_differs_from_1_0_0_only_in_version_and_class_split() -> None:
+    new, old = ASSUMPTIONS_1_1_0.as_document(), ASSUMPTIONS_1_0_0.as_document()
+    differing = {key for key in new if new[key] != old[key]}
+    assert differing == {"assumptionsVersion", "vehicleClassSplit"}
+    assert new["vehicleClassSplit"] == {"passenger": 0.87, "motorcycle": 0.05, "truck": 0.08}
+    assert ASSUMPTIONS_1_1_0.split_permille() == (870, 50, 80)
+    assert ASSUMPTIONS_1_0_0.split_permille() == (920, 80)
+
+
+def test_class_sets_per_version() -> None:
+    assert ASSUMPTIONS_1_0_0.vehicle_classes == DEFAULT_VEHICLE_CLASSES
+    assert ASSUMPTIONS_1_1_0.vehicle_classes == CLASSES_1_1_0
+    for row in DEFAULT_ASSUMPTIONS.values():
+        assert sum(row.vehicle_class_split.values()) == pytest.approx(1.0)
+        assert "bus" not in row.vehicle_class_split  # buses come from transit lines (D-14)

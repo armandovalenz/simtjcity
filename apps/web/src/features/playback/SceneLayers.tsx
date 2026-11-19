@@ -277,7 +277,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
         {t('playback.congestion.toggle')}
       </Button>
       {p.edgeMetrics === null ? (
-        <p className="m-0 rounded-md bg-raised px-2 py-1 text-xs text-muted">
+        <p className="m-0 rounded-md border border-map-overlay-line bg-map-overlay px-2 py-1 text-xs text-muted shadow-overlay">
           {t('playback.congestion.unavailable')}
         </p>
       ) : null}

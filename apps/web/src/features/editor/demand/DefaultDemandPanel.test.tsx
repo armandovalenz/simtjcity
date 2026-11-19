@@ -60,7 +60,7 @@ async function openArea(
     capture.spoken,
   );
   await screen.findByRole('region', {
-    name: o.locale === 'es-MX' ? 'Demanda sintética por defecto' : 'Default synthetic demand',
+    name: o.locale === 'es-MX' ? 'Preparación del área' : 'Area preparation',
   });
   return view;
 }
@@ -70,16 +70,16 @@ const canEditDemand = (role: Role): boolean =>
 const RETRYABLE = defaultDemandStatus('FAILED', {
   failure: { code: 'SERVICE_UNAVAILABLE', retryable: true },
 });
-const panel = (): HTMLElement => screen.getByRole('region', { name: 'Default synthetic demand' });
+const panel = (): HTMLElement => screen.getByRole('region', { name: 'Area preparation' });
 describe('Feature: 2d-editor Default_Demand_Panel (Requirement 27)', () => {
   it.each(ROLES)(
-    '%s: "Retry default demand" and "Replace default demand" follow demand.edit (27.7, 27.17)',
+    '%s: "Retry" and "Replace default demand" follow demand.edit (27.7, 27.17)',
     async (role) => {
       await openArea(RETRYABLE, { role });
-      expect(within(panel()).queryByRole('button', { name: 'Retry default demand' }) !== null).toBe(
+      expect(within(panel()).queryByRole('button', { name: 'Retry' }) !== null).toBe(
         canEditDemand(role),
       );
-      expect(within(panel()).queryByRole('button', { name: 'Replace default demand' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Replace default demand' })).toBeNull();
       capture.restore();
       capture = captureAnnouncements();
     },
@@ -90,11 +90,11 @@ describe('Feature: 2d-editor Default_Demand_Panel (Requirement 27)', () => {
       await openArea(defaultDemandStatus('READY'), { role });
       await within(panel()).findByText('SYNTHETIC DEMAND');
       await waitFor(() => {
-        expect(
-          within(panel()).queryByRole('button', { name: 'Replace default demand' }) !== null,
-        ).toBe(canEditDemand(role));
+        expect(screen.queryByRole('button', { name: 'Replace default demand' }) !== null).toBe(
+          canEditDemand(role),
+        );
       });
-      expect(within(panel()).queryByRole('button', { name: 'Retry default demand' })).toBeNull();
+      expect(within(panel()).queryByRole('button', { name: 'Retry' })).toBeNull();
     },
   );
   it('shows the building text for PENDING and BUILDING (27.2)', async () => {
@@ -109,20 +109,16 @@ describe('Feature: 2d-editor Default_Demand_Panel (Requirement 27)', () => {
   });
   it('shows the failed text with the code message and the correlation id for FAILED (27.2)', async () => {
     await openArea(defaultDemandStatus('FAILED'));
-    expect(
-      within(panel()).getByText('The default synthetic demand could not be built.'),
-    ).toBeTruthy();
-    expect(within(panel()).getByText(/The study area has no road entrances or exits/)).toBeTruthy();
+    expect(within(panel()).getByText(/: Failed/)).toBeTruthy();
+    expect(within(panel()).getByText(/could not be generated/)).toBeTruthy();
     expect(within(panel()).getByText(/Reference:/)).toBeTruthy();
     // Not retryable: no retry control, whatever the role.
-    expect(within(panel()).queryByRole('button', { name: 'Retry default demand' })).toBeNull();
+    expect(within(panel()).queryByRole('button', { name: 'Retry' })).toBeNull();
   });
   it('shows the absent text, and offers retry to demand.edit (27.2, 27.6)', async () => {
     await openArea(undefined);
-    expect(
-      within(panel()).getByText('No default synthetic demand was built for this study area.'),
-    ).toBeTruthy();
-    expect(within(panel()).getByRole('button', { name: 'Retry default demand' })).toBeTruthy();
+    expect(within(panel()).getByText(/Not generated/)).toBeTruthy();
+    expect(within(panel()).getByRole('button', { name: 'Retry' })).toBeTruthy();
   });
   it('READY shows the banner, the assumptions and every volume with its unit (27.4, 27.17)', async () => {
     await openArea(defaultDemandStatus('READY'));
@@ -153,7 +149,7 @@ describe('Feature: 2d-editor Default_Demand_Panel (Requirement 27)', () => {
       scene: { override: { 'demandRevisions.get': () => okResult(demandPointerView()) } },
     });
     expect(await within(panel()).findByText('The default demand data is invalid.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Create scenario' }));
+    await user.click(screen.getByRole('button', { name: 'Options' }));
     const dialog = await screen.findByRole('dialog');
     const radio = await within(dialog).findByRole('radio', {
       name: `${DEFAULT_DEMAND_ID} (synthetic, default)`,
@@ -168,7 +164,7 @@ describe('Feature: 2d-editor Default_Demand_Panel (Requirement 27)', () => {
     expect(await within(panel()).findByText('The default demand data is invalid.')).toBeTruthy();
     expect(within(panel()).queryByText('Assumptions version')).toBeNull();
   });
-  it('"Retry default demand" sends POST default-demand with one Idempotency-Key and then polls (27.3, 27.6)', async () => {
+  it('"Retry" sends POST default-demand with one Idempotency-Key and then polls (27.3, 27.6)', async () => {
     const user = userEvent.setup();
     const view = await openArea(RETRYABLE, {
       scene: {
@@ -177,14 +173,14 @@ describe('Feature: 2d-editor Default_Demand_Panel (Requirement 27)', () => {
         },
       },
     });
-    await user.click(within(panel()).getByRole('button', { name: 'Retry default demand' }));
+    await user.click(within(panel()).getByRole('button', { name: 'Retry' }));
     const sent = view.api.calls.filter((c) => c.id === 'areas.defaultDemand');
     expect(sent).toHaveLength(1);
     expect(sent[0]?.params).toEqual({ projectId: PROJECT_ID, areaId: AREA_ID });
     expect(sent[0]?.idempotencyKey).toMatch(/.+/);
     expect(sent[0]?.body).toBeUndefined();
     expect(await within(panel()).findByText('Building the default synthetic demand…')).toBeTruthy();
-    expect(within(panel()).queryByRole('button', { name: 'Retry default demand' })).toBeNull();
+    expect(within(panel()).queryByRole('button', { name: 'Retry' })).toBeNull();
     await waitFor(() => {
       expect(capture.spoken).toContain('Building the default synthetic demand…');
     });
@@ -196,11 +192,9 @@ describe('Feature: 2d-editor Default_Demand_Panel (Requirement 27)', () => {
         override: { 'areas.defaultDemand': () => errorResult('FORBIDDEN', { status: 403 }) },
       },
     });
-    await user.click(within(panel()).getByRole('button', { name: 'Retry default demand' }));
+    await user.click(within(panel()).getByRole('button', { name: 'Retry' }));
     expect(await within(panel()).findByText("You don't have permission to do this.")).toBeTruthy();
-    expect(
-      within(panel()).getByText('The default synthetic demand could not be built.'),
-    ).toBeTruthy();
+    expect(within(panel()).getByText(/could not be generated/)).toBeTruthy();
   });
   it('re-reads the study area every 3 seconds, announces the change once, then shows READY content (27.3)', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], shouldAdvanceTime: true });
@@ -271,7 +265,7 @@ describe('Feature: 2d-editor Default_Demand_Panel (Requirement 27)', () => {
   it('"Replace default demand" starts the Demand_Draft from the default and moves focus to the OD table (27.10)', async () => {
     const user = userEvent.setup();
     const view = await openArea(defaultDemandStatus('READY'));
-    const replace = await within(panel()).findByRole('button', { name: 'Replace default demand' });
+    const replace = await screen.findByRole('button', { name: 'Replace default demand' });
     await waitFor(() => {
       expect(replace.matches(':disabled')).toBe(false);
     });
@@ -286,7 +280,7 @@ describe('Feature: 2d-editor Default_Demand_Panel (Requirement 27)', () => {
   });
   it('es-MX: the heading and status read in Spanish (27.1, 27.2)', async () => {
     await openArea(defaultDemandStatus('BUILDING'), { locale: 'es-MX' });
-    const region = screen.getByRole('region', { name: 'Demanda sintética por defecto' });
+    const region = screen.getByRole('region', { name: 'Preparación del área' });
     expect(within(region).getByText('Generando la demanda sintética por defecto…')).toBeTruthy();
   });
   it('is a Tab stop, labeled by its heading (27.1)', async () => {
@@ -322,7 +316,7 @@ describe('Feature: 2d-editor default preselection in the Create_Scenario_Dialog 
         },
       },
     });
-    await user.click(screen.getByRole('button', { name: 'Create scenario' }));
+    await user.click(screen.getByRole('button', { name: 'Options' }));
     const dialog = await screen.findByRole('dialog');
     const def = await within(dialog).findByRole('radio', {
       name: `${DEFAULT_DEMAND_ID} (synthetic, default)`,
@@ -331,8 +325,10 @@ describe('Feature: 2d-editor default preselection in the Create_Scenario_Dialog 
     const other = within(dialog).getByRole('radio', { name: 'demand-aaa00001 (synthetic)' });
     expect((other as HTMLInputElement).checked).toBe(false);
     const create = within(dialog).getByRole('button', { name: 'Create' });
+    await user.clear(within(dialog).getByLabelText('Scenario name'));
     expect(create.matches(':disabled')).toBe(true);
     expect(within(dialog).getByText('Enter a scenario name.')).toBeTruthy();
+    await user.clear(within(dialog).getByLabelText('Scenario name'));
     await user.type(within(dialog).getByLabelText('Scenario name'), 'Primer escenario');
     expect(create.matches(':disabled')).toBe(false);
     // The user can still choose another revision.
@@ -357,7 +353,7 @@ describe('Feature: 2d-editor default preselection in the Create_Scenario_Dialog 
         },
       },
     });
-    await user.click(screen.getByRole('button', { name: 'Create scenario' }));
+    await user.click(screen.getByRole('button', { name: 'Options' }));
     const dialog = await screen.findByRole('dialog');
     const radio = await within(dialog).findByRole('radio', { name: 'demand-aaa00001 (synthetic)' });
     expect((radio as HTMLInputElement).checked).toBe(false);

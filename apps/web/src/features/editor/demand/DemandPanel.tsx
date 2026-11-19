@@ -23,7 +23,7 @@ export function DemandPanel(): ReactElement | null {
       <h3 className={PANEL_HEADING} id="ed-demand-h">
         {t('editor.demand.heading')}
       </h3>
-      <SyntheticDemandBanner />
+      <SyntheticDemandBanner sticky={false} />
       {state.demand.loadError === null ? null : (
         <>
           <p>{t('editor.demand.loadFailed')}</p>

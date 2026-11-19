@@ -3,7 +3,7 @@
 // `src/shared`; this file only names the repeated layout and text patterns of the mockups
 // (design/screens/02-editor-2d-roads, 03-editor-2d-transit).
 export const PANEL_SECTION =
-  'flex flex-col gap-3 rounded-lg border border-line bg-raised p-4 shadow-sm';
+  'flex min-w-0 shrink-0 flex-col gap-3 rounded-lg border border-line bg-raised p-4 shadow-sm';
 export const PANEL_HEADING = 'm-0 font-headline text-lg font-semibold text-on-surface';
 export const PANEL_SUBHEADING = 'm-0 font-headline text-base font-semibold text-on-surface';
 export const BODY_TEXT = 'm-0 text-sm text-on-surface';

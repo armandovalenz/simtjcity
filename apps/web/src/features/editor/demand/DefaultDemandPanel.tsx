@@ -3,15 +3,17 @@
 // assumptions it was built from and its origin-destination volumes, every volume labeled "vehicles
 // per hour (assumed)". The Synthetic_Demand_Banner is always present. "Retry default demand" and
 // "Replace default demand" exist in the DOM only with `demand.edit` (27.7).
-import type { ClientError } from '../../../shared';
 import { ErrorMessage, buttonClass } from '../../../shared';
-import { useId, type ReactElement } from 'react';
+import { useId, useRef, type ReactElement } from 'react';
+import { CreateScenarioDialog } from '../area-mode/CreateScenarioDialog';
+import { revealAdvanced } from '../panels/advanced-id';
 import { useEditorT, type EditorMessageKey } from '../i18n/editor-messages';
-import type { DefaultDemand, ZoneSet } from '../session/editor-state';
+import type { ZoneSet } from '../session/editor-state';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
 import {
   BODY_TEXT,
   INLINE_ROW,
+  MUTED_TEXT,
   PANEL_HEADING,
   PANEL_SECTION,
   PANEL_SUBHEADING,
@@ -21,21 +23,6 @@ import {
 } from '../styles';
 import { formatClock } from './logic/time-profile';
 import { SyntheticDemandBanner } from './SyntheticDemandBanner';
-/** `FAILED` with a code from the server: shown through the Error_Presenter (27.2). */
-function failureError(failure: NonNullable<DefaultDemand['failure']>, correlationId: string) {
-  const error: ClientError = {
-    envelope: {
-      code: failure.code,
-      message: 'Client error.',
-      correlationId,
-      // The panel renders its own "Retry default demand"; the presenter adds none.
-      retryable: false,
-    },
-    status: null,
-    source: 'server',
-  };
-  return error;
-}
 const percent = (share: number): string => `${String(Math.round(share * 1000) / 10)}%`;
 function zoneName(zoneSet: ZoneSet | null, matches: boolean, zoneId: string): string {
   if (zoneSet === null || !matches) return zoneId;
@@ -151,112 +138,245 @@ function Assumptions(): ReactElement | null {
     </>
   );
 }
+function StepMark(props: { readonly done: boolean }): ReactElement {
+  return (
+    <span aria-hidden="true" className="w-5 shrink-0 text-center font-semibold text-on-surface">
+      {props.done ? '✓' : '○'}
+    </span>
+  );
+}
+function Step(props: {
+  readonly done: boolean;
+  readonly title: string;
+  readonly status: string;
+  readonly children?: ReactElement | null;
+}): ReactElement {
+  const statusText = [': ', props.status].join('');
+  return (
+    <li className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-w-0 items-start gap-2">
+        <StepMark done={props.done} />
+        <span className="min-w-0 break-words text-sm font-medium text-on-surface">
+          {props.title}
+          <span className="font-normal">{statusText}</span>
+        </span>
+      </div>
+      {props.children === null || props.children === undefined ? null : (
+        <div className="flex min-w-0 flex-col gap-2 pl-7">{props.children}</div>
+      )}
+    </li>
+  );
+}
+/** "Replace default demand" (27.10): lives in the advanced section, with `demand.edit` and READY. */
+export function ReplaceDefaultDemand(): ReactElement | null {
+  const t = useEditorT();
+  const state = useEditorState();
+  const dispatch = useDispatch();
+  const availability = useAvailability();
+  if (state.mode !== 'area' || !availability['defaultDemand.replace']) return null;
+  if (state.defaultDemand.current?.status !== 'READY') return null;
+  return (
+    <button
+      type="button"
+      className={buttonClass()}
+      disabled={state.defaultDemand.details.kind !== 'ready' || state.projectGone}
+      onClick={() => {
+        dispatch({ type: 'defaultDemandReplace' });
+        // The OD_Table_Editor opens with the default as its starting point (27.10).
+        revealAdvanced();
+        window.setTimeout(() => {
+          document.getElementById('ed-od-h')?.focus();
+        }, 0);
+      }}
+    >
+      {t('editor.defaultDemand.replace')}
+    </button>
+  );
+}
+/**
+ * Area preparation (Requirement 27, D-15): one card with a three-step checklist. In Area_Mode of a
+ * READY study area: network ready, default synthetic demand (building, failed, ready with a summary
+ * and its assumptions) and the base scenario (one click, or "Options" for the dialog). The
+ * Synthetic_Demand_Banner is always present. "Retry" exists in the DOM only with `demand.edit`.
+ */
 export function DefaultDemandPanel(): ReactElement | null {
   const t = useEditorT();
   const state = useEditorState();
   const dispatch = useDispatch();
   const availability = useAvailability();
   const headingId = useId();
+  const optionsRef = useRef<HTMLButtonElement>(null);
   if (state.mode !== 'area' || state.load.kind !== 'ready' || state.area === null) return null;
   if (state.area.area.status !== 'READY') return null;
   const dd = state.defaultDemand;
   const cur = dd.current;
   const details = dd.details;
-  let status: ReactElement;
-  if (dd.poll.kind === 'failed') {
-    status = <ErrorMessage error={dd.poll.error} />;
-  } else if (cur === null) {
-    status = (
-      <p role="status" className={BODY_TEXT}>
-        {t('editor.defaultDemand.absent')}
-      </p>
-    );
-  } else if (cur.status === 'PENDING' || cur.status === 'BUILDING') {
-    status = (
-      <p role="status" className={BODY_TEXT}>
-        {dd.poll.kind === 'exhausted'
-          ? t('editor.defaultDemand.stillBuilding')
-          : t('editor.defaultDemand.building')}
-      </p>
-    );
-  } else if (cur.status === 'FAILED') {
-    status = (
+  const building =
+    cur !== null &&
+    (cur.status === 'PENDING' || cur.status === 'BUILDING') &&
+    dd.poll.kind !== 'failed';
+  const failed = cur?.status === 'FAILED' || dd.poll.kind === 'failed';
+  const ready = cur?.status === 'READY' && details.kind === 'ready';
+  let demandStatus: string;
+  let demandBody: ReactElement | null = null;
+  if (ready) {
+    const od = details.odInputs.odMatrix;
+    const zones = new Set<string>();
+    let trips = 0;
+    for (const cell of od) {
+      zones.add(cell.originZoneId);
+      zones.add(cell.destinationZoneId);
+      trips += cell.vehiclesPerHour;
+    }
+    demandStatus = t('editor.prep.demand.ready');
+    demandBody = (
       <>
-        <p role="status" className={BODY_TEXT}>
-          {t('editor.defaultDemand.failed')}
+        <p className={BODY_TEXT}>
+          {t('editor.prep.demand.summary', {
+            zones: String(zones.size),
+            trips: String(trips),
+            version: details.manifest.assumptionsVersion ?? '',
+          })}
         </p>
-        {cur.failure === undefined ? null : (
-          <ErrorMessage error={failureError(cur.failure, dd.correlationId)} />
-        )}
+        <details className="min-w-0">
+          <summary className="cursor-pointer text-sm font-medium text-on-surface">
+            {t('editor.prep.assumptions.view')}
+          </summary>
+          <div className="mt-2 flex min-w-0 flex-col gap-3">
+            <Assumptions />
+          </div>
+        </details>
       </>
     );
-  } else if (details.kind === 'invalid') {
-    status = (
-      <p role="alert" className={BODY_TEXT}>
-        {t('editor.defaultDemand.invalid')}
-      </p>
-    );
-  } else if (details.kind === 'failed') {
-    status = <ErrorMessage error={details.error} />;
-  } else if (details.kind === 'ready') {
-    status = <Assumptions />;
-  } else {
-    status = (
-      <p role="status" className={BODY_TEXT}>
-        {t('editor.defaultDemand.loading')}
-      </p>
-    );
-  }
-  const canRetry =
-    availability['defaultDemand.retry'] &&
-    (cur === null || (cur.status === 'FAILED' && cur.failure?.retryable === true));
-  const canReplace = availability['defaultDemand.replace'] && cur?.status === 'READY';
-  const busy = dd.retry.kind === 'inFlight' || state.projectGone;
-  return (
-    <section
-      className={PANEL_SECTION}
-      aria-labelledby={headingId}
-      // A Tab stop, so the panel is reached by keyboard even when it has no control (27.1).
-      tabIndex={0}
-    >
-      <h3 className={PANEL_HEADING} id={headingId}>
-        {t('editor.defaultDemand.heading')}
-      </h3>
-      <SyntheticDemandBanner sticky={false} />
-      {status}
-      {dd.retry.kind === 'failed' ? <ErrorMessage error={dd.retry.error} /> : null}
-      {canRetry || canReplace ? (
-        <div className={INLINE_ROW}>
-          {canRetry ? (
+  } else if (failed) {
+    demandStatus = t('editor.prep.demand.failed');
+    const retryable =
+      availability['defaultDemand.retry'] &&
+      (cur === null || cur.status !== 'FAILED' || cur.failure?.retryable === true);
+    demandBody = (
+      <>
+        <p role="alert" className={BODY_TEXT}>
+          {t('editor.prep.demand.failedHelp')}
+        </p>
+        {dd.poll.kind === 'failed' ? <ErrorMessage error={dd.poll.error} /> : null}
+        <p className={MUTED_TEXT}>{t('errors.reference', { correlationId: dd.correlationId })}</p>
+        {retryable ? (
+          <div className={INLINE_ROW}>
             <button
               type="button"
               className={buttonClass('primary')}
-              disabled={busy}
+              disabled={dd.retry.kind === 'inFlight' || state.projectGone}
               onClick={() => {
                 dispatch({ type: 'defaultDemandRetry' });
               }}
             >
               {t('editor.defaultDemand.retry')}
             </button>
-          ) : null}
-          {canReplace ? (
-            <button
-              type="button"
-              className={buttonClass()}
-              disabled={details.kind !== 'ready' || state.projectGone}
-              onClick={() => {
-                dispatch({ type: 'defaultDemandReplace' });
-                // The OD_Table_Editor opens with the default as its starting point (27.10).
-                window.setTimeout(() => {
-                  document.getElementById('ed-od-h')?.focus();
-                }, 0);
-              }}
-            >
-              {t('editor.defaultDemand.replace')}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-    </section>
+          </div>
+        ) : null}
+      </>
+    );
+  } else if (cur === null) {
+    demandStatus = t('editor.prep.demand.absent');
+    demandBody = availability['defaultDemand.retry'] ? (
+      <div className={INLINE_ROW}>
+        <button
+          type="button"
+          className={buttonClass('primary')}
+          disabled={dd.retry.kind === 'inFlight' || state.projectGone}
+          onClick={() => {
+            dispatch({ type: 'defaultDemandRetry' });
+          }}
+        >
+          {t('editor.defaultDemand.retry')}
+        </button>
+      </div>
+    ) : null;
+  } else if (cur.status === 'READY' && details.kind === 'invalid') {
+    demandStatus = t('editor.prep.demand.failed');
+    demandBody = (
+      <p role="alert" className={BODY_TEXT}>
+        {t('editor.defaultDemand.invalid')}
+      </p>
+    );
+  } else if (cur.status === 'READY' && details.kind === 'failed') {
+    demandStatus = t('editor.prep.demand.failed');
+    demandBody = <ErrorMessage error={details.error} />;
+  } else {
+    demandStatus = t('editor.prep.demand.building');
+    demandBody = (
+      <p role="status" className={BODY_TEXT}>
+        {building
+          ? dd.poll.kind === 'exhausted'
+            ? t('editor.defaultDemand.stillBuilding')
+            : t('editor.defaultDemand.building')
+          : t('editor.defaultDemand.loading')}
+      </p>
+    );
+  }
+  const canCreate = availability['createScenario.open'];
+  const baseName = t('editor.prep.scenario.name');
+  return (
+    <>
+      <section
+        className={PANEL_SECTION}
+        aria-labelledby={headingId}
+        // A Tab stop, so the card is reached by keyboard even when it has no control (27.1).
+        tabIndex={0}
+      >
+        <h3 className={PANEL_HEADING} id={headingId}>
+          {t('editor.prep.heading')}
+        </h3>
+        <p className={BODY_TEXT}>{t('editor.areaMode.banner')}</p>
+        <SyntheticDemandBanner sticky={false} />
+        <ol className="m-0 flex list-none flex-col gap-3 p-0" aria-label={t('editor.prep.heading')}>
+          <Step
+            done
+            title={t('editor.prep.step.network')}
+            status={t('editor.prep.network.ready')}
+          />
+          <Step done={ready} title={t('editor.prep.step.demand')} status={demandStatus}>
+            {demandBody}
+          </Step>
+          <Step
+            done={false}
+            title={t('editor.prep.step.scenario')}
+            status={ready ? t('editor.prep.scenario.todo') : t('editor.prep.scenario.waiting')}
+          >
+            {canCreate ? (
+              <>
+                <div className={INLINE_ROW}>
+                  {ready ? (
+                    <button
+                      type="button"
+                      className={buttonClass('primary')}
+                      disabled={state.projectGone || state.createScenario?.quick === true}
+                      onClick={() => {
+                        dispatch({ type: 'createScenarioQuick', name: baseName });
+                      }}
+                    >
+                      {t('editor.prep.scenario.create')}
+                    </button>
+                  ) : null}
+                  <button
+                    ref={optionsRef}
+                    type="button"
+                    className={buttonClass()}
+                    disabled={state.projectGone}
+                    onClick={() => {
+                      dispatch({ type: 'createScenarioOpened', name: baseName });
+                    }}
+                  >
+                    {t('editor.prep.scenario.options')}
+                  </button>
+                </div>
+              </>
+            ) : null}
+          </Step>
+        </ol>
+        {dd.retry.kind === 'failed' ? <ErrorMessage error={dd.retry.error} /> : null}
+      </section>
+      {canCreate ? <CreateScenarioDialog returnFocusTo={optionsRef} /> : null}
+    </>
   );
 }

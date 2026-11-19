@@ -824,7 +824,7 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 3. WHILE `defaultDemand.status` is `PENDING` or `BUILDING`, THE Default_Demand_Panel SHALL re-read the study area every 3 seconds for at most 10 minutes, call `announce()` once when the status changes, and then show "Still building. Reload to check again." (key `editor.defaultDemand.stillBuilding`) without further reads.
 4. WHEN `defaultDemand.status` is `READY`, THE Default_Demand_Panel SHALL show, from the Demand_Manifest of `defaultDemand.demandRevisionId` read through `GET /projects/{projectId}/demand-revisions/{demandRevisionId}` and its `odInputs` artifact: the `assumptionsVersion`, the time window and `seed`, the Vehicle_Class split, the rate per lane by road class, the through-traffic and intrazonal shares, the number of Gateway_Edges and the number excluded, and the OD volumes in the Desire_Line_Table, each volume labeled "vehicles per hour (assumed)" (key `editor.defaultDemand.volumeUnit`), so that every number answers where it came from.
 5. IF the demand revision of criterion 4 has no `origin` `DEFAULT` or its manifest fails the `DemandRevisionManifest` Contract, THEN THE Default_Demand_Panel SHALL show "The default demand data is invalid." (key `editor.defaultDemand.invalid`) and offer no Create_Scenario_Dialog preselection.
-6. WHERE the Authorizer allows `demand.edit` for the Session_Role, THE Default_Demand_Panel SHALL render "Retry default demand" (key `editor.defaultDemand.retry`) when `defaultDemand.status` is `FAILED` with `retryable` `true` or when `defaultDemand` is absent, which sends `POST /projects/{projectId}/areas/{areaId}/default-demand` through the Api_Client with one `Idempotency-Key` per attempt, reused when the Api_Client retries that attempt.
+6. WHERE the Authorizer allows `demand.edit` for the Session_Role, THE Default_Demand_Panel SHALL render "Retry" (key `editor.defaultDemand.retry`) inside the Area_Preparation_Card of Requirement 29 when `defaultDemand.status` is `FAILED` with `retryable` `true` or when `defaultDemand` is absent, which sends `POST /projects/{projectId}/areas/{areaId}/default-demand` through the Api_Client with one `Idempotency-Key` per attempt, reused when the Api_Client retries that attempt.
 7. WHERE the Authorizer denies `demand.edit` for the Session_Role, THE Editor_Module SHALL render no "Retry default demand" and no "Replace default demand" control in the DOM, and THE Control_Permission_Map SHALL map both to `demand.edit`.
 8. WHEN the Create_Scenario_Dialog opens in Area_Mode and the Active_Zone_Set has a listed `READY` demand revision with `origin` `DEFAULT`, THE Create_Scenario_Dialog SHALL select that demand revision before the user acts, so that "Create" is enabled as soon as a scenario name is entered, and SHALL leave the selection unchanged when no such revision is listed.
 9. THE Create_Scenario_Dialog SHALL label a demand revision with `origin` `DEFAULT` "{demandRevisionId} (synthetic, default)" (key `editor.createScenario.demandOptionDefault`) and a demand revision with `origin` `USER` with the label of Requirement 25 criterion 9, and SHALL keep every listed `READY` revision selectable, so that the user can choose another demand.
@@ -835,7 +835,7 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 14. THE Editor_Module SHALL render no text that presents the default demand as observed, measured or typical traffic, and the Message_Catalog entries of this requirement SHALL contain the words "synthetic" (en-US) and "sintética" (es-MX) wherever they name the default demand, verified by a Message_Catalog test that scans these keys.
 15. THE Client_Logger SHALL receive only the `areaId`, `demandRevisionId`, `defaultDemand.status`, error codes and durations from the Default_Demand_Panel.
 16. FOR ALL generated lists of demand revisions (any `origin`, any `status`) and Active_Zone_Sets, the pure function `preselectDemandRevision` SHALL return the `demandRevisionId` of the `origin` `DEFAULT` revision that is `READY` and listed when one exists (the one with the lowest `demandRevisionId` when several do), and `null` otherwise, and SHALL never return a revision that is not listed or not `READY` (property test, fast-check, default budget of 100 examples).
-17. THE Editor_Module test suite SHALL include one component test per Role that asserts the presence or absence of "Retry default demand" and "Replace default demand", one component test per `defaultDemand.status` value and for the absent case that asserts the text of criterion 2, and one test that asserts the Synthetic_Demand_Banner and the assumptions of criterion 4 render for `READY`.
+17. THE Editor_Module test suite SHALL include one component test per Role that asserts the presence or absence of "Retry" and "Replace default demand", one component test per `defaultDemand.status` value and for the absent case that asserts the text of criterion 2, and one test that asserts the Synthetic_Demand_Banner and the assumptions of criterion 4 render for `READY`.
 18. WHEN `pnpm test:e2e` runs, THE default-demand keyboard-only test SHALL open a `READY` study area whose default demand is `READY`, open the Create_Scenario_Dialog, enter a name and create the scenario without choosing a demand revision and without pointer events, and assert that version `v000001` opens with the default demand revision (an `integration-owner` request, G-09).
 
 #### Message_Catalog entries
@@ -849,11 +849,33 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 | `editor.defaultDemand.stillBuilding` | Still building. Reload to check again. | Sigue en proceso. Recarga para volver a revisar. |
 | `editor.defaultDemand.invalid` | The default demand data is invalid. | Los datos de la demanda por defecto no son válidos. |
 | `editor.defaultDemand.volumeUnit` | vehicles per hour (assumed) | vehículos por hora (supuestos) |
-| `editor.defaultDemand.retry` | Retry default demand | Reintentar demanda por defecto |
+| `editor.defaultDemand.retry` | Retry | Reintentar |
 | `editor.defaultDemand.replace` | Replace default demand | Reemplazar demanda por defecto |
 | `editor.createScenario.demandOptionDefault` | {demandRevisionId} (synthetic, default) | {demandRevisionId} (sintética, por defecto) |
 | `editor.demandSwitch.currentDefault` | Current demand: {demandRevisionId} (synthetic, default) | Demanda actual: {demandRevisionId} (sintética, por defecto) |
 
+### Requirement 29: Area preparation, zones as advanced, and a flowing inspector (REQ-2D-EDITOR-29, P0)
+**User Story:** As a planner, I want one card that tells me what is ready and what to do next, with the default synthetic demand used unless I choose otherwise, and an inspector whose cards never overlap.
+#### Acceptance Criteria
+1. WHILE the Editor_Session is in Area_Mode of a `READY` study area, THE Editor_Module SHALL render one "Area preparation" card (key `editor.prep.heading`) with a three-step checklist: road network ready, default synthetic demand (Generating…, Ready with a summary of zones, trips per hour (assumed) and the assumptions version, and "View assumptions"), and base scenario. The Synthetic_Demand_Banner stays in the card. The card replaces the former Area_Mode banner, the Default_Demand_Panel heading and the "Create scenario" button.
+2. WHERE the Authorizer allows `scenarioVersion.save` and the default demand is `READY`, THE card SHALL render "Create base scenario", which creates the scenario named "Escenario base" or "Base scenario" with the default demand revision preselected in one click and without the dialog; "Options" opens the Create_Scenario_Dialog with the same name prefilled. WHEN the one-click request cannot start or fails, THE Editor_Module SHALL open the dialog with the reason.
+3. WHEN the default demand is `FAILED`, THE card SHALL show a plain message, the `correlationId` reference and, with `demand.edit` and `retryable` `true`, "Retry" (`POST /projects/{projectId}/areas/{areaId}/default-demand`, endpoint `areas.defaultDemand`); THE card SHALL NOT offer the zone editor as the next step.
+4. THE Editor_Module SHALL render the zone list, the Zone_Drawing_Tool, the traffic inputs and OD editors, the vertex lists and "Replace default demand" inside one collapsed section "Advanced: custom zones and demand" (key `editor.advanced.heading`) that states when to use it and lists the steps: draw a zone on the map, name it, save. The section opens by itself while a zone is drawn or a draft is unsaved.
+5. THE Inspector, THE side column and every card in it SHALL flow without overlap at widths from 1024 px to 1440 px: cards do not shrink below their content, identifiers wrap, and the turn movements of a junction are collapsed behind "View {count} movements".
+6. THE Editor_Module test suite SHALL include a browser test asserting that no two inspector-column cards have intersecting bounding boxes.
+#### Message_Catalog entries
+| Key | en-US | es-MX |
+|---|---|---|
+| `editor.prep.heading` | Area preparation | Preparación del área |
+| `editor.prep.step.network` | Road network | Red vial |
+| `editor.prep.step.demand` | Default synthetic demand | Demanda sintética por defecto |
+| `editor.prep.step.scenario` | Base scenario | Escenario base |
+| `editor.prep.demand.building` | Generating… | Generando… |
+| `editor.prep.assumptions.view` | View assumptions | Ver supuestos |
+| `editor.prep.scenario.create` | Create base scenario | Crear escenario base |
+| `editor.prep.scenario.options` | Options | Opciones |
+| `editor.advanced.heading` | Advanced: custom zones and demand | Avanzado: zonas y demanda personalizadas |
+| `editor.inspector.connectionsView` | View {count} movements | Ver {count} movimientos |
 ## Assumptions and open decisions
 
 - **A-01 Study area model (D-01, refined by D-14).** The editor opens study areas that are bounded sub-portions of the curated Zona Río fixture. Under D-14 the editor provides box drawing for the study area: the user drags an Axis_Aligned_Box inside the Fixture_Boundary rectangle or enters its corners (Requirement 18). The editor still provides no free polygon drawing for study areas. Polygon drawing exists only for Zones in the Admin Zone_Drawing_Tool (Requirement 20).

@@ -61,7 +61,8 @@ export type EditorEvent =
   | { readonly type: 'approveRetry' }
   | { readonly type: 'approveReloadConfirmed' }
   // Area_Mode and scenario creation (25)
-  | { readonly type: 'createScenarioOpened' }
+  | { readonly type: 'createScenarioOpened'; readonly name?: string }
+  | { readonly type: 'createScenarioQuick'; readonly name: string }
   | { readonly type: 'createScenarioClosed' }
   | { readonly type: 'createScenarioName'; readonly name: string }
   | { readonly type: 'createScenarioSelect'; readonly demandRevisionId: string }

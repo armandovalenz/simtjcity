@@ -73,7 +73,7 @@ const canSave = (role: Role): boolean =>
 describe('Feature: 2d-editor Area_Mode (Requirement 25)', () => {
   it.each(ROLES)('%s: "Create scenario" follows scenarioVersion.save', async (role) => {
     await openArea({ role });
-    expect(screen.queryByRole('button', { name: 'Create scenario' }) !== null).toBe(canSave(role));
+    expect(screen.queryByRole('button', { name: 'Options' }) !== null).toBe(canSave(role));
   });
 
   it.each(ROLES)(
@@ -128,7 +128,7 @@ describe('Feature: 2d-editor Area_Mode (Requirement 25)', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByRole('listbox')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Create scenario' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Options' })).toBeNull();
   });
 
   it('sends exactly { name (trimmed), areaId, demandRevisionId } with one key; 201 opens v000001 and announces (25.12, 25.13)', async () => {
@@ -141,15 +141,17 @@ describe('Feature: 2d-editor Area_Mode (Requirement 25)', () => {
         },
       },
     });
-    await user.click(screen.getByRole('button', { name: 'Create scenario' }));
+    await user.click(screen.getByRole('button', { name: 'Options' }));
     const dialog = await screen.findByRole('dialog');
     // Focus moves to "Scenario name" (25.16).
     expect(document.activeElement).toBe(within(dialog).getByLabelText('Scenario name'));
+    await user.clear(within(dialog).getByLabelText('Scenario name'));
     // "Create" is disabled with its reason until the dialog is complete (25.11, 25.17).
     const create = within(dialog).getByRole('button', { name: 'Create' });
     expect(create.matches(':disabled')).toBe(true);
     expect(create.getAttribute('aria-describedby')).not.toBeNull();
     expect(within(dialog).getByText('Enter a scenario name.')).toBeTruthy();
+    await user.clear(within(dialog).getByLabelText('Scenario name'));
     await user.type(within(dialog).getByLabelText('Scenario name'), '  Centro piloto  ');
     expect(within(dialog).getByText('Choose a demand revision.')).toBeTruthy();
     await user.click(
@@ -187,8 +189,9 @@ describe('Feature: 2d-editor Area_Mode (Requirement 25)', () => {
         },
       },
     });
-    await user.click(screen.getByRole('button', { name: 'Create scenario' }));
+    await user.click(screen.getByRole('button', { name: 'Options' }));
     const dialog = await screen.findByRole('dialog');
+    await user.clear(within(dialog).getByLabelText('Scenario name'));
     await user.type(within(dialog).getByLabelText('Scenario name'), 'Centro');
     await user.click(
       await within(dialog).findByRole('radio', { name: `${DEMAND_ID} (synthetic)` }),
@@ -221,8 +224,9 @@ describe('Feature: 2d-editor Area_Mode (Requirement 25)', () => {
       const view = await openArea({
         scene: { override: { 'scenarios.create': () => errorResult(code, { status, retryable }) } },
       });
-      await user.click(screen.getByRole('button', { name: 'Create scenario' }));
+      await user.click(screen.getByRole('button', { name: 'Options' }));
       const dialog = await screen.findByRole('dialog');
+      await user.clear(within(dialog).getByLabelText('Scenario name'));
       await user.type(within(dialog).getByLabelText('Scenario name'), 'Centro');
       await user.click(
         await within(dialog).findByRole('radio', { name: `${DEMAND_ID} (synthetic)` }),
@@ -251,7 +255,7 @@ describe('Feature: 2d-editor Area_Mode (Requirement 25)', () => {
         override: { 'demandRevisions.list': () => okResult({ items: [], nextCursor: null }) },
       },
     });
-    await user.click(screen.getByRole('button', { name: 'Create scenario' }));
+    await user.click(screen.getByRole('button', { name: 'Options' }));
     const dialog = await screen.findByRole('dialog');
     expect(
       await within(dialog).findByText(
@@ -264,12 +268,12 @@ describe('Feature: 2d-editor Area_Mode (Requirement 25)', () => {
   it('Escape cancels and focus returns to "Create scenario" (25.16)', async () => {
     const user = userEvent.setup();
     await openArea();
-    const open = screen.getByRole('button', { name: 'Create scenario' });
+    const open = screen.getByRole('button', { name: 'Options' });
     await user.click(open);
     await screen.findByRole('dialog');
     await user.keyboard('{Escape}');
     await waitFor(() => {
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Create scenario' }));
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Options' }));
     });
   });
 });

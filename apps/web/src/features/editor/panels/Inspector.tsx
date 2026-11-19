@@ -24,7 +24,7 @@ import { useEffectiveNetwork } from './use-effective';
 
 const MAX_CONNECTION_ROWS = 40;
 const DL =
-  'm-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm [&>dt]:text-muted [&>dd]:m-0 [&>dd]:break-all [&>dd]:text-on-surface';
+  'm-0 grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm [&>dt]:text-muted [&>dd]:m-0 [&>dd]:min-w-0 [&>dd]:break-words [&>dd]:[overflow-wrap:anywhere] [&>dd]:text-on-surface';
 
 export function Inspector(): ReactElement {
   const t = useT();
@@ -51,7 +51,7 @@ export function Inspector(): ReactElement {
   );
   if (selection === null || ctx === undefined) {
     return (
-      <section className={`${PANEL_SECTION} min-h-48`} aria-labelledby="ed-inspector-h">
+      <section className={PANEL_SECTION} aria-labelledby="ed-inspector-h">
         {heading}
         <p className={BODY_TEXT}>{t('editor.inspector.nothingSelected')}</p>
       </section>
@@ -142,7 +142,7 @@ export function Inspector(): ReactElement {
       ? (geometry?.connectionsByJunction.get(selection.id)?.length ?? 0)
       : 0;
   return (
-    <section className={`${PANEL_SECTION} min-h-48`} aria-labelledby="ed-inspector-h">
+    <section className={PANEL_SECTION} aria-labelledby="ed-inspector-h">
       {heading}
       <h4 className={PANEL_SUBHEADING}>{te('editor.shell.baseline.heading')}</h4>
       <p className={MUTED_TEXT}>{te('editor.shell.baseline.readOnly')}</p>
@@ -172,10 +172,15 @@ export function Inspector(): ReactElement {
         </div>
       ))}
       {shownConnections.length > 0 ? (
-        <>
-          <ul className={BULLET_LIST} aria-label={te('editor.inspector.connectionList')}>
+        <details className="min-w-0">
+          <summary className="cursor-pointer text-sm font-medium text-on-surface">
+            {te('editor.inspector.connectionsView', { count: String(connectionTotal) })}
+          </summary>
+          <ul className={`${BULLET_LIST} mt-2`} aria-label={te('editor.inspector.connectionList')}>
             {shownConnections.map((connection) => (
-              <li key={connection.id}>{connectionText(connection, te)}</li>
+              <li key={connection.id} className="break-words">
+                {connectionText(connection, te)}
+              </li>
             ))}
           </ul>
           {connectionTotal > shownConnections.length ? (
@@ -183,7 +188,7 @@ export function Inspector(): ReactElement {
               {te('editor.inspector.connectionsMore', { count: String(shownConnections.length) })}
             </p>
           ) : null}
-        </>
+        </details>
       ) : null}
       {controls.note === 'unsignalized' ? (
         <p className={BODY_TEXT}>{t('editor.signal.noSignal')}</p>

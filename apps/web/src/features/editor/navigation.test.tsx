@@ -121,7 +121,7 @@ describe('navigation without reload', () => {
     await act(async () => {
       await view.router?.navigate(`/?areaId=${AREA_ID}`);
     });
-    expect(await screen.findByRole('button', { name: 'Create scenario' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Options' })).toBeTruthy();
     expect(within(screen.getByTestId('mode-indicator')).getByText('Study area mode')).toBeTruthy();
   });
   it('creating a scenario (201) opens it in place', async () => {
@@ -150,8 +150,9 @@ describe('navigation without reload', () => {
         },
       },
     });
-    await user.click(await screen.findByRole('button', { name: 'Create scenario' }));
+    await user.click(await screen.findByRole('button', { name: 'Options' }));
     const dialog = await screen.findByRole('dialog');
+    await user.clear(within(dialog).getByLabelText('Scenario name'));
     await user.type(within(dialog).getByLabelText('Scenario name'), 'Centro');
     await user.click(
       await within(dialog).findByRole('radio', { name: `${DEMAND_ID} (synthetic)` }),

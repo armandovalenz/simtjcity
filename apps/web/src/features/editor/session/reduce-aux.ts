@@ -40,6 +40,7 @@ import {
   initialCreateScenario,
   initialDemand,
   initialZones,
+  type CreateScenarioState,
   type DemandBuild,
   type DemandPointerView,
   type DemandState,
@@ -1289,6 +1290,35 @@ function maybeLoadCreateRevisions(state: EditorState, carried: readonly Effect[]
   };
 }
 
+function submitCreateScenario(
+  state: EditorState,
+  cs: CreateScenarioState,
+  areaId: string,
+  env: ReducerEnv,
+  enabled: boolean,
+): Reduced {
+  if (!enabled || cs.selectedId === null) return same(state);
+  const attempt = newAttempt('createScenario', () => env.newAttemptKey());
+  return {
+    state: { ...state, createScenario: { ...cs, submit: { kind: 'inFlight', attempt } } },
+    effects: [
+      createScenarioEffect(
+        state,
+        toCreateScenarioRequest(cs.name, areaId, cs.selectedId),
+        attempt.key,
+      ),
+      {
+        kind: 'log',
+        entry: {
+          event: 'editor.createScenario.requested',
+          projectId: state.projectId,
+          areaId,
+          demandRevisionId: cs.selectedId,
+        },
+      },
+    ],
+  };
+}
 function reduceCreateScenarioEvent(
   state: EditorState,
   event: EditorEvent,
@@ -1297,7 +1327,8 @@ function reduceCreateScenarioEvent(
   const cs = state.createScenario;
   const a = env.availability;
   switch (event.type) {
-    case 'createScenarioOpened': {
+    case 'createScenarioOpened':
+    case 'createScenarioQuick': {
       if (
         cs === null ||
         state.mode !== 'area' ||
@@ -1310,7 +1341,13 @@ function reduceCreateScenarioEvent(
       if (cs.open) return same(state);
       const opened: EditorState = {
         ...state,
-        createScenario: { ...initialCreateScenario(), open: true, revisions: { kind: 'loading' } },
+        createScenario: {
+          ...initialCreateScenario(),
+          open: true,
+          quick: event.type === 'createScenarioQuick',
+          name: event.name ?? '',
+          revisions: { kind: 'loading' },
+        },
       };
       // A revisions read that is still waiting for the zone set is started by `decideActive`.
       return state.zones.kind === 'loading' ? same(opened) : maybeLoadCreateRevisions(opened);
@@ -1350,27 +1387,7 @@ function reduceCreateScenarioEvent(
         hasReadyZoneSet: state.zones.kind !== 'none' && state.zones.activeId !== null,
         inFlight: cs.submit.kind === 'inFlight',
       });
-      if (control.kind !== 'enabled' || cs.selectedId === null) return same(state);
-      const attempt = newAttempt('createScenario', () => env.newAttemptKey());
-      return {
-        state: { ...state, createScenario: { ...cs, submit: { kind: 'inFlight', attempt } } },
-        effects: [
-          createScenarioEffect(
-            state,
-            toCreateScenarioRequest(cs.name, areaId, cs.selectedId),
-            attempt.key,
-          ),
-          {
-            kind: 'log',
-            entry: {
-              event: 'editor.createScenario.requested',
-              projectId: state.projectId,
-              areaId,
-              demandRevisionId: cs.selectedId,
-            },
-          },
-        ],
-      };
+      return submitCreateScenario(state, cs, areaId, env, control.kind === 'enabled');
     }
     case 'createScenarioRetry': {
       const areaId = state.area?.area.areaId;
@@ -1427,6 +1444,8 @@ function onCreateScenarioResult(state: EditorState, result: ApiResult<unknown>):
         ...state,
         createScenario: {
           ...cs,
+          // A failed one-click creation falls back to the dialog, which shows the error.
+          quick: false,
           submit: { kind: 'failed', attempt: cs.submit.attempt, error: result.error },
         },
       },
@@ -1464,7 +1483,11 @@ function onCreateScenarioResult(state: EditorState, result: ApiResult<unknown>):
   };
 }
 
-function onCreateRevisions(state: EditorState, result: ApiResult<unknown>): Reduced {
+function onCreateRevisions(
+  state: EditorState,
+  result: ApiResult<unknown>,
+  env: ReducerEnv,
+): Reduced {
   const cs = state.createScenario;
   if (cs === null || cs.revisions.kind !== 'loading') return same(state);
   const revisions: RevisionList = result.ok
@@ -1476,13 +1499,26 @@ function onCreateRevisions(state: EditorState, result: ApiResult<unknown>): Redu
     revisions.kind === 'ready' && state.defaultDemand.details.kind !== 'invalid'
       ? preselectDemandRevision(revisions.items, state.zones.activeId)
       : null;
-  return {
-    state: {
-      ...state,
-      createScenario: { ...cs, revisions, selectedId: selectedId ?? cs.selectedId },
-    },
-    effects: [],
+  const next: CreateScenarioState = {
+    ...cs,
+    revisions,
+    selectedId: selectedId ?? cs.selectedId,
   };
+  const areaId = state.area?.area.areaId;
+  if (next.quick) {
+    // One-click creation: submit when the default is preselected, else show the dialog.
+    if (
+      areaId !== undefined &&
+      next.selectedId !== null &&
+      next.name.trim() !== '' &&
+      env.availability['createScenario.submit'] &&
+      !state.projectGone
+    ) {
+      return submitCreateScenario(state, next, areaId, env, true);
+    }
+    return { state: { ...state, createScenario: { ...next, quick: false } }, effects: [] };
+  }
+  return { state: { ...state, createScenario: next }, effects: [] };
 }
 
 // --- Study area selector -----------------------------------------------------------------------
@@ -1869,7 +1905,7 @@ export function reduceAuxApi(
     case 'studyAreaPoll':
       return onStudyAreaPollResult(state, result, env);
     case 'createRevisions':
-      return onCreateRevisions(state, result);
+      return onCreateRevisions(state, result, env);
     case 'switchRevisions':
       return onSwitchRevisions(state, result);
     case 'createScenario':

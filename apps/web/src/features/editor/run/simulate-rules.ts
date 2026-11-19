@@ -1,6 +1,6 @@
 // Simulate control rules (Requirement 30). Pure: no DOM, no network. The control sends
 // `POST /runs` for the open scenario version with the documented run defaults from
-// `@simtj/contracts` (seed 42, duration 3600 s; `constants/run.ts`), never a value of its own.
+// `@simtj/contracts` (seed 42, duration 3600 s; `constants/run.ts`), never a value of its own, plus `telemetry: true`.
 import { DEFAULT_RUN_DURATION_SECONDS, DEFAULT_RUN_SEED, type ContractOf } from '@simtj/contracts';
 import type { ClientError, RunGate } from '../../../shared';
 import type { LocalMessageKey } from '../i18n/editor-messages';
@@ -67,6 +67,8 @@ export function buildCreateRunRequest(i: {
     scenarioVersionId: i.scenarioVersionId,
     seed: DEFAULT_RUN_SEED,
     durationSeconds: DEFAULT_RUN_DURATION_SECONDS,
+    // Opt in to bounded telemetry samples so the live view can show vehicles (X-01).
+    telemetry: true,
   };
 }
 

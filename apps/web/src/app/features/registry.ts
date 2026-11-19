@@ -6,6 +6,7 @@
 // Once the entry exists the glob picks it up and it is its own chunk, as before (4.1).
 import type { ComponentType } from 'react';
 import type { RealtimeControllerFactory } from '../../shared/realtime-host/realtime-host';
+import type { LiveParts } from './live-parts';
 import { FeatureNotAvailable } from './FeatureNotAvailable';
 import { pickRealtimeController, type RealtimeControllerModule } from './pick-realtime-controller';
 import {
@@ -28,6 +29,7 @@ const entryPath = (name: FeatureName): string => `../../features/${name}/index.t
 export function createFeatureRegistry(loaders: FeatureLoaders): {
   readonly FEATURES: Readonly<Record<FeatureName, RetryableLazy>>;
   readonly loadRealtimeController: () => Promise<RealtimeControllerFactory>;
+  readonly loadLiveParts: () => Promise<LiveParts>;
 } {
   const load = (name: FeatureName): Promise<unknown> | undefined => loaders[entryPath(name)]?.();
   const FEATURES = Object.fromEntries(
@@ -47,6 +49,19 @@ export function createFeatureRegistry(loaders: FeatureLoaders): {
       const loaded = load('realtime');
       return pickRealtimeController(loaded === undefined ? {} : ((await loaded) as EntryModule));
     },
+    /** The editor's `SumoNetworkView` and the realtime `useLiveVehiclePoints`. Rejects if absent. */
+    loadLiveParts: async () => {
+      const [editor, realtime] = (await Promise.all([load('editor'), load('realtime')])) as [
+        { readonly SumoNetworkView?: unknown } | undefined,
+        { readonly useLiveVehiclePoints?: unknown } | undefined,
+      ];
+      const view = editor?.SumoNetworkView;
+      const hook = realtime?.useLiveVehiclePoints;
+      if (typeof view !== 'function' || typeof hook !== 'function') {
+        throw new Error('SumoNetworkView or useLiveVehiclePoints is not exported');
+      }
+      return { SumoNetworkView: view, useLiveVehiclePoints: hook } as LiveParts;
+    },
   };
 }
 
@@ -56,3 +71,5 @@ const registry = createFeatureRegistry(
 export const FEATURES = registry.FEATURES;
 /** One dynamic import, the same `realtime` chunk the route uses. Rejects without the export. */
 export const loadRealtimeController = registry.loadRealtimeController;
+/** One dynamic import per feature, the same chunks the routes use. */
+export const loadLiveParts = registry.loadLiveParts;

@@ -17,7 +17,7 @@ export function CongestionLegend({
   return (
     <section
       aria-labelledby="pb-congestion-legend-title"
-      className="mt-2 max-w-64 rounded-md border border-line bg-raised p-3 text-xs text-on-surface shadow-sm"
+      className="mt-2 max-w-64 rounded-md border border-map-overlay-line bg-map-overlay p-3 text-xs text-on-map-overlay shadow-overlay"
     >
       <h3 id="pb-congestion-legend-title" className="m-0 mb-2 text-sm font-semibold">
         {t('playback.congestion.legend', { metric: t('playback.congestion.metric'), unit })}

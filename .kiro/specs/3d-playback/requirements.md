@@ -4,9 +4,11 @@
 
 `3d-playback` replays the stored result of a finished run in 3D over real Tijuana street geometry. It renders building extrusions from the licensed vector tiles, draws vehicles with a Three.js custom layer aligned to the MapLibre scene, and drives every vehicle from one deterministic simulation clock. It loads trajectory chunks from S3 through presigned URLs, keeps the `LIVE` and `REPLAY` labels truthful, and records measured performance instead of assumed targets.
 
+**Amendment (Replay 2D).** The same stored trajectories can also be replayed top-down in 2D (Requirements 16 to 20): all vehicles drawn as oriented icons by vehicle type in a MapLibre symbol layer, with no Three.js, over the read-only SUMO network view of `2d-editor`. The 2D and 3D views share one Replay_Session (one Chunk_Loader, one Simulation_Clock), so switching keeps time, speed, repeat and selection. A Repeat toggle is added to the Playback_Controls for both views. Requirements 4.1, 4.3, 4.4, 10.1 and 10.2 are amended in place; Requirements 7.8 and 10.11 are added.
+
 - **Owner:** `3d-agent` (development agent).
 - **Owned paths (per `structure.md`):** `apps/web/src/features/playback/**`, `packages/playback/**`.
-- **Consumes read-only:** `packages/contracts` (`ResultManifest`, `RunMetrics`, `TrajectoryChunk`, `TelemetrySample`, `Run`, `ErrorEnvelope`, `VehicleClass`, `VTYPE_DEFAULTS`, the transit bus vType length constant, `MAX_FRAMES_PER_TRAJECTORY_CHUNK`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `MAX_TELEMETRY_VEHICLES`, the Authorizer and Permission_Matrix); `apps/web/src/shared/` (Map_Provider, App_Event_Bus, Api_Client, Client_Logger, Live_Region, Label_Bar slot, Message_Catalog, the Session_Role, the Realtime_Host, Runtime_Config `tileStyleUrl`, `fallbackMode` and the optional `terrainSourceUrl`); the Run_Api endpoints `GET /runs/{runId}` and `GET /runs/{runId}/results` from `simulation-lifecycle`; the App_Event_Bus events `realtime.replayReady` and `realtime.telemetrySample` from `realtime-mqtt`, emitted by the Realtime_Controller that the Realtime_Host starts.
+- **Consumes read-only:** `apps/web/src/features/editor` `SumoNetworkView` (read-only SUMO network map), reached only through the `apps/web/src/app` composition and never imported by this module (Requirement 16); `packages/contracts` (`ResultManifest`, `RunMetrics`, `TrajectoryChunk`, `TelemetrySample`, `Run`, `ErrorEnvelope`, `VehicleClass`, `VTYPE_DEFAULTS`, the transit bus vType length constant, `MAX_FRAMES_PER_TRAJECTORY_CHUNK`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `MAX_TELEMETRY_VEHICLES`, the Authorizer and Permission_Matrix); `apps/web/src/shared/` (Map_Provider, App_Event_Bus, Api_Client, Client_Logger, Live_Region, Label_Bar slot, Message_Catalog, the Session_Role, the Realtime_Host, Runtime_Config `tileStyleUrl`, `fallbackMode` and the optional `terrainSourceUrl`); the Run_Api endpoints `GET /runs/{runId}` and `GET /runs/{runId}/results` from `simulation-lifecycle`; the App_Event_Bus events `realtime.replayReady` and `realtime.telemetrySample` from `realtime-mqtt`, emitted by the Realtime_Controller that the Realtime_Host starts.
 - **Depends on:** `simulation-lifecycle` (WGS84 trajectory chunks, verified result manifest, results endpoint) and `web-shell-auth` (Map_Provider, App_Event_Bus, Label_Bar, Live_Region), and transitively `data-contracts` and `infrastructure-security`.
 - **AI-DLC wave:** Wave 4 (`docs/AIDLC_SPEC_MAP.md`). **Exit gate G4:** real trajectories replayed with the LIVE/REPLAY label and measured fps.
 - **Merge rule:** this spec changes no shared file. A change to `TrajectoryChunk`, a Contract_Constant or a new per-edge metrics contract is requested from `contracts-agent` and merges in `packages/contracts` before dependent playback code.
@@ -22,6 +24,8 @@
 - Server-side enforcement of `run.replay` on `GET /runs/{runId}` and `GET /runs/{runId}/results`, and its per-role server tests. These belong to `simulation-lifecycle`.
 - Server-side enforcement of `run.viewLive` on the MQTT connection, and its per-role tests. This belongs to `realtime-mqtt` (Iot_Authorizer).
 - Slope-aware simulation: elevation in the SUMO network, a slope-aware car-following model and `z` in `TrajectoryChunk`. Terrain in this spec is visual only (D-13, Assumptions A-12).
+- Composing the Playback_Module and the editor `SumoNetworkView` into the 2D replay page, the `view` route parameter and the registry entry for the replay parts. These belong to `web-shell-auth` (`web-shell-agent`), in `apps/web/src/app/`.
+- The additive `children` slot of `SumoNetworkView`, so that a map overlay can render inside its map. This belongs to `2d-editor` (`map-editor-agent`).
 - Resolving the role into `cognito:groups`. This belongs to `geospatial-persistence` (Pre_Token_Trigger); exposing it in the web app belongs to `web-shell-auth`.
 
 ## Glossary
@@ -60,7 +64,19 @@
 - **Results_Response**: The `GET /runs/{runId}/results` response: the verified result manifest plus presigned S3 `GET` URLs for `metricsKey` and every `trajectoryKeys` entry, each expiring after 900 seconds.
 - **Replayable_Run**: A run whose `Run.status` is `SUCCEEDED` with a `resultManifestS3Key` and whose Results_Response passes the `ResultManifest` contract.
 - **Benchmark_Machine**: The desktop reference defined in `apps/web/src/features/playback/PERFORMANCE.md`: CPU, GPU, RAM, OS, browser and version, viewport 1,920 × 1,080 CSS pixels at device pixel ratio 1.
-- **Shared_View_State**: The App_Event_Bus state `map.view` with `center` `[longitude, latitude]`, `zoom`, `bearing`, `pitch`, plus `scenarioVersionId`, `runId` and `selectedFeature` (`{ kind: "edge" | "junction", id }`).
+- **Shared_View_State**: The App_Event_Bus state `map.view` with `center` `[longitude, latitude]`, `zoom`, `bearing`, `pitch`, plus `scenarioVersionId`, `runId` and `selectedFeature` (`{ kind: "edge" | "junction", id }`). For the 2D/3D switch (Requirement 19) it is read together with the Replay_Session state: simulation time, play state, speed and Repeat.
+- **Replay_Session**: The Playback_Module object, created once per opened run and mounted above both views, that holds the run, the Chunk_Loader, the Chunk_Cache and the Simulation_Clock (including simulation time, play state, speed and Repeat). Neither view owns these.
+- **Replay_2D_View**: The top-down 2D replay: the editor `SumoNetworkView` network map with the Vehicle_Layer_2D drawn inside its map and the Playback_Module controls, legend and disclosure around it.
+- **Replay_3D_View**: The existing 3D view of Requirements 1 to 15.
+- **View_Mode_Switch**: The control that selects `2d` or `3d` for the open run. The mode is held in the Playback_Route query parameter `view`.
+- **Vehicle_Layer_2D**: The MapLibre GeoJSON source plus symbol layer and circle layer that draw vehicles in the Replay_2D_View. It uses no Three.js.
+- **Replay_Frame_Builder**: The Playback_Core pure function that turns interpolated vehicle states into one GeoJSON point feature per vehicle, with `iconClass` and `headingDeg` properties.
+- **Icon_Class**: One of `car`, `truck`, `bus`, `generic`. The Vehicle_Layer_2D draws each vehicle with the icon of its Icon_Class.
+- **Vehicle_Icon**: The SDF image registered with `map.addImage` for one Icon_Class.
+- **Icon_Legend**: The accessible list in the Replay_2D_View that names each Icon_Class present in the run, with its icon and visible vehicle count.
+- **Repeat_Toggle**: The Playback_Controls toggle with the accessible name "Repeat" that turns the Simulation_Clock loop on and off.
+- **Loop**: The Simulation_Clock mode in which time wraps from `durationSeconds` to 0 while playing.
+- **Replay_Disclosure**: The Replay_2D_View text "Simulated vehicles over synthetic demand, not observed traffic." shown next to the map.
 - **Role**, **Permission**, **Permission_Matrix**, **Authorizer**: As defined in `.kiro/specs/data-contracts/requirements.md`. The Authorizer is `authorize({ role, permission, isProjectMember, isRunCreator })`; the four Roles are Admin, Scenario Admin, Scenario Runner and 3D Player (D-06, `docs/ACCESS_CONTROL.md`).
 - **Session_Role**: The single Role the `web-shell-auth` Auth_Module reads from the validated token claim `cognito:groups`, as set by the Pre_Token_Trigger.
 - **Role_Gate**: The Playback_Module function that returns whether the Session_Role holds a Permission in the active project, by calling the Authorizer with `isProjectMember` set to `true` for a project the Web_Shell has loaded.
@@ -121,10 +137,10 @@
 
 #### Acceptance Criteria
 
-1. THE Simulation_Clock SHALL expose `play()`, `pause()`, `seek(simTimeSeconds)`, `setSpeed(multiplier)`, `step(direction)` and `advance(wallDeltaSeconds)`, and SHALL read no system time itself.
+1. THE Simulation_Clock SHALL expose `play()`, `pause()`, `seek(simTimeSeconds)`, `setSpeed(multiplier)`, `step(direction)`, `advance(wallDeltaSeconds)` and `setLoop(on)`, and SHALL read no system time itself.
 2. THE Simulation_Clock SHALL accept speed multipliers 0.25, 0.5, 1, 2, 4, 8 and 16, and IF another value is given, THEN THE Simulation_Clock SHALL reject the call with error code `PLAYBACK_INVALID_SPEED` and keep the current speed.
-3. WHILE playing, WHEN `advance(d)` is called, THE Simulation_Clock SHALL increase simulation time by `d` × speed, clamped to [`0`, run `durationSeconds`].
-4. WHEN simulation time reaches run `durationSeconds` while playing, THE Simulation_Clock SHALL pause at `durationSeconds`.
+3. WHILE playing, WHEN `advance(d)` is called, THE Simulation_Clock SHALL increase simulation time by `d` × speed, clamped to [`0`, run `durationSeconds`] while Loop is off. While Loop is on, Requirement 18 criterion 3 applies instead of the clamp.
+4. WHILE Loop is off, WHEN simulation time reaches run `durationSeconds` while playing, THE Simulation_Clock SHALL pause at `durationSeconds`. While Loop is on, the Simulation_Clock SHALL NOT pause at `durationSeconds` and Requirement 18 criterion 3 applies (amended from the earlier unconditional pause).
 5. WHEN `step(+1)` or `step(-1)` is called, THE Simulation_Clock SHALL pause and move simulation time to the next or previous multiple of `sampleIntervalSeconds`, clamped to [`0`, `durationSeconds`].
 6. WHEN `seek(t)` is called with `t` outside [`0`, `durationSeconds`], THE Simulation_Clock SHALL clamp `t` to that range.
 7. THE Interpolator SHALL compute a vehicle position at time `t` by linear interpolation between the two frames that bracket `t`, and SHALL compute heading by shortest-arc interpolation between the two frame `headingDeg` values.
@@ -175,6 +191,7 @@
 5. WHERE the Role_Gate grants `run.viewLive`, WHEN a `realtime.replayReady` event for the active `runId` is received, THE Playback_Module SHALL remove the Telemetry_Layer dots and offer "Open replay" to load the Replayable_Run.
 6. THE Playback_Module SHALL keep the `SIMULATED`, `SYNTHETIC DEMAND` and, WHERE Runtime_Config `fallbackMode` equals `precomputed`, `PRECOMPUTED` labels in the Label_Bar unchanged while the 3D view is open.
 7. WHILE the 3D view is open, THE Label_Bar slot SHALL hold exactly one of `LIVE` or `REPLAY`, or the text "No run loaded" when neither applies.
+8. WHILE the Replay_2D_View is open, criteria 1, 6 and 7 apply to it as they do to the 3D view: the Label_Bar slot SHALL hold `REPLAY` with the text "Replay of stored simulation results", and the `SIMULATED`, `SYNTHETIC DEMAND` and `PRECOMPUTED` labels SHALL stay unchanged. The Replay_2D_View SHALL show no `LIVE` value and no Telemetry_Layer.
 
 ### Requirement 8: Trajectory loading with bounded memory (REQ-3D-PLAYBACK-08, P0)
 
@@ -214,8 +231,8 @@
 
 #### Acceptance Criteria
 
-1. THE Playback_Controls SHALL be native buttons and a range input with accessible names "Play", "Pause", "Step back", "Step forward", "Simulation time" and "Playback speed".
-2. WHILE focus is inside the Playback_Controls or on the 3D canvas, THE Playback_Module SHALL map Space to play/pause, Left/Right Arrow to step, Shift+Left/Right Arrow to seek 30 seconds and `[`/`]` to the previous or next speed.
+1. THE Playback_Controls SHALL be native buttons and a range input with accessible names "Play", "Pause", "Step back", "Step forward", "Simulation time", "Playback speed" and, for the Repeat_Toggle, "Repeat" (`es-MX` "Repetir").
+2. WHILE focus is inside the Playback_Controls or on the 3D canvas, THE Playback_Module SHALL map Space to play/pause, Left/Right Arrow to step, Shift+Left/Right Arrow to seek 30 seconds, `[`/`]` to the previous or next speed and `L` to toggle Repeat.
 3. THE Playback_Controls SHALL show simulation time as text in `HH:MM:SS` of `HH:MM:SS` and the speed as text such as "2x", updated at least once per simulated second while playing.
 4. WHEN play state or speed changes, THE Playback_Module SHALL announce the new state in the Live_Region, at most once per user action and never on each clock tick.
 5. WHERE the browser reports `prefers-reduced-motion: reduce`, THE Playback_Module SHALL open the replay paused and SHALL use instant camera transitions in place of animated ones.
@@ -224,6 +241,7 @@
 8. THE Playback_Controls SHALL keep a visible focus indicator with a contrast ratio of at least 3:1 against adjacent colors.
 9. THE Scene_Summary SHALL list the visible vehicle count per Rendered_Vehicle_Type, plus an "Other vehicle" count for the Generic_Mesh group when non-zero, with the per-class counts summing to the visible vehicle count.
 10. THE Scene_Summary SHALL label each class from the Message_Catalog `playback` namespace with these `en-US` / `es-MX` values: `passenger` "Car" / "Automóvil", `taxi` "Taxi" / "Taxi", `motorcycle` "Motorcycle" / "Motocicleta", `delivery` "Delivery van" / "Camioneta de reparto", `truck` "Truck" / "Camión", `trailer` "Tractor-trailer" / "Tractocamión", `coach` "Coach" / "Autobús foráneo", `bus` "Transit bus" / "Autobús de transporte público", `bicycle` "Bicycle" / "Bicicleta", Generic_Mesh "Other vehicle" / "Otro vehículo".
+11. THE Replay_2D_View SHALL meet criteria 1 to 4, 6 and 8 of this requirement with the map canvas in place of the 3D canvas, and SHALL pass automated axe-core checks with zero serious or critical violations in a Playwright test, with the Icon_Legend and the Repeat_Toggle present.
 
 ### Requirement 11: WebGL unavailable (REQ-3D-PLAYBACK-11, P0)
 
@@ -314,6 +332,99 @@
 9. THE Playback_Module SHALL render every quoted string in this requirement from the Message_Catalog `playback` namespace, with an `es-MX` value for each `en-US` key.
 10. FOR ALL generated sequences of `realtime.telemetrySample` and `realtime.replayReady` events with generated `runId` values, `Run.status` values and Roles, THE Playback_Module SHALL draw Telemetry_Layer dots only for events whose `runId` equals the Shared_View_State `runId`, while the run is non-terminal and the Permission_Matrix grants `run.viewLive` to the Role (model-based property test with a stubbed App_Event_Bus).
 
+### Requirement 16: Replay 2D mode (REQ-3D-PLAYBACK-16, P0)
+
+**User Story:** As a planner, I want to watch every vehicle of a finished run moving top-down over the SUMO network, so that I can read flows and queues without the 3D scene.
+
+#### Acceptance Criteria
+
+1. WHEN the user selects the 2D mode with a Replayable_Run open, THE Replay_2D_View SHALL draw vehicles from the same Replay_Session as the Replay_3D_View, so that the Chunk_Loader, Chunk_Decoder, Chunk_Cache, Simulation_Clock and Interpolator exist once per run and the Playback_Module contains no second implementation of any of them.
+2. THE Vehicle_Layer_2D SHALL draw vehicles with MapLibre layers only, SHALL import neither `three` nor any module of the Vehicle_Layer (3D), and SHALL create no WebGL context other than the map's own, enforced by an ESLint `no-restricted-imports` rule that fails `pnpm lint`.
+3. THE Replay_2D_View SHALL draw the Vehicle_Layer_2D inside the map of the `2d-editor` `SumoNetworkView` for the run's study area and network revision, and THE Playback_Module SHALL import nothing from `apps/web/src/features/editor/` (Requirement 1 criterion 6 applies).
+4. WHILE the Simulation_Clock is playing, THE Vehicle_Layer_2D SHALL, on every animation frame in which simulation time changed, call the Interpolator at that time and update the vehicle source with the result, and SHALL NOT move vehicles only when a new trajectory sample time is reached.
+5. WHILE simulation time has not changed since the previous update, THE Vehicle_Layer_2D SHALL NOT update the vehicle source.
+6. THE Vehicle_Layer_2D SHALL place each vehicle at the Interpolator's WGS84 `[longitude, latitude]` and SHALL contain no SUMO x/y conversion or projection code (Requirement 3 criterion 1 applies).
+7. THE Replay_2D_View SHALL show the Playback_Controls (play, pause, step back, step forward, seek, speed, Repeat_Toggle and the chronometer `HH:MM:SS de HH:MM:SS`, in `en-US` `HH:MM:SS of HH:MM:SS`) from the same component as the Replay_3D_View.
+8. WHEN the Replay_2D_View opens, THE Playback_Module SHALL set the map pitch to 0 and keep the Shared_View_State center, zoom and bearing within the tolerances of Requirement 1 criterion 1.
+9. THE Playback_Module SHALL apply Requirements 8 and 9 unchanged to the Replay_2D_View: the same load, verification and failure states, the same copy, and no vehicles on any error path.
+10. THE Playback_Module SHALL apply Requirement 13 to the Replay_2D_View: the Role comes only from the Session_Role, every Role that holds `run.replay` sees the replay, and no control that creates, cancels or edits anything is rendered.
+11. WHERE the Role_Gate grants `run.viewLive`, WHILE `Run.status` is non-terminal, THE View_Mode_Switch SHALL keep the 2D option disabled and show "2D replay is available after the run succeeds."
+12. THE Replay_2D_View SHALL keep the tile attribution, the OSM attribution and the SUMO network view's attribution visible.
+13. WHEN the Replay_2D_View unmounts, THE Vehicle_Layer_2D SHALL remove every source, layer, listener and image it added, verified by a test that mounts and unmounts it twice and compares the style's layer, source and image lists with those before the first mount.
+14. FOR ALL lists of interpolated vehicle states, THE Replay_Frame_Builder SHALL return one point feature per state, in input order, with coordinates `[longitude, latitude]` equal to the state's, a `headingDeg` property in [0, 360) equal to the state's heading, a `vehicleId` property and an `iconClass` property equal to the Icon_Class of the state's `vehicleType` (property test).
+
+### Requirement 17: Vehicle icons and legend (REQ-3D-PLAYBACK-17, P0)
+
+**User Story:** As a planner, I want each vehicle drawn as an icon that shows its type and direction, so that I can tell cars, trucks and buses apart and see which way they go.
+
+#### Acceptance Criteria
+
+1. THE Playback_Core SHALL define Icon_Class as exactly `car`, `truck`, `bus` and `generic`, and the function `iconClassFor(vehicleType)` SHALL return `car` for `passenger` and `taxi`, `truck` for `delivery`, `truck` and `trailer`, `bus` for `bus` and `coach`, and `generic` for every other value, including `motorcycle`, `bicycle` and any unknown `vehicleType`.
+2. THE Playback_Module SHALL NOT define a motorcycle icon, and THE Icon_Legend SHALL NOT list a class that has no vehicle in the run, because the default synthetic demand (`default-demand-1.0.0`, `synthetic-demand` Requirement on default OD cells) contains no motorcycle and the product shows no vehicle class that was not simulated.
+3. THE Vehicle_Layer_2D SHALL register one Vehicle_Icon per Icon_Class with `map.addImage` as an SDF image drawn at runtime, SHALL load no sprite file or other external image, and SHALL tint it with the `icon-color` property.
+4. THE four Vehicle_Icons SHALL differ from each other in silhouette, not only in color, verified by a unit test over every pair of icon pixel masks.
+5. THE Vehicle_Layer_2D SHALL draw icons with a `symbol` layer whose `icon-rotate` reads each feature's `headingDeg` property, clockwise from north, with `icon-rotation-alignment` and `icon-pitch-alignment` set to `map`, `icon-allow-overlap` and `icon-ignore-placement` set to `true`, and no text label.
+6. THE Vehicle_Layer_2D SHALL give the icon art a north-up orientation, so that a vehicle with `headingDeg` 90 points east at map bearing 0 and rotates with the map when the bearing changes.
+7. THE Vehicle_Layer_2D SHALL set `icon-size` from the map zoom with an `interpolate` expression whose stops are module constants (Assumptions A-20), so that icons grow as the user zooms in and stay within a stated minimum and maximum size.
+8. WHILE the map zoom is below `ICON_MIN_ZOOM`, THE Vehicle_Layer_2D SHALL draw vehicles with a `circle` layer on the same source, colored by Icon_Class, and the icon layer SHALL be hidden. At or above `ICON_MIN_ZOOM` the icon layer SHALL be shown and the circle layer hidden, so that exactly one of the two is visible at any zoom.
+9. IF a Vehicle_Icon image is missing from the style (for example after a style change), THEN THE Vehicle_Layer_2D SHALL register it again before the next frame, and a vehicle SHALL never be drawn as an empty symbol.
+10. THE Icon_Legend SHALL list each Icon_Class that has at least one visible vehicle, with a drawing of its Vehicle_Icon, its text label and its visible vehicle count, as a list with text content, so that no information is conveyed by color alone.
+11. THE Icon_Legend SHALL label the classes from the Message_Catalog `playback` namespace with these `en-US` / `es-MX` values: `car` "Car or taxi" / "Automóvil o taxi", `truck` "Truck, delivery van or tractor-trailer" / "Camión, camioneta de reparto o tractocamión", `bus` "Bus or coach" / "Autobús", `generic` "Other vehicle" / "Otro vehículo", and SHALL show the `generic` entry only when its count is not zero.
+12. THE Icon_Legend counts SHALL sum to the number of visible vehicles, and WHEN the reduced vehicle count of Requirement 20 criterion 4 is active, THE Icon_Legend SHALL show shown and total counts.
+13. FOR ALL `vehicleType` strings matching the contract pattern `^[a-z][a-z0-9_]{0,31}$`, `iconClassFor` SHALL return exactly one Icon_Class, SHALL return the class stated in criterion 1 for every `RENDERED_VEHICLE_TYPES` value, and SHALL never return a value outside the four Icon_Classes (property test).
+14. FOR ALL lists of visible vehicles with generated `vehicleType` values, THE Playback_Core legend function SHALL return entries only for Icon_Classes with a count above zero, with counts that sum to the number of visible vehicles (property test).
+
+### Requirement 18: Repeat (REQ-3D-PLAYBACK-18, P1)
+
+**User Story:** As a planner, I want the replay to start again by itself when it ends, so that I can leave a run playing while I study a junction.
+
+#### Acceptance Criteria
+
+1. THE Playback_Controls SHALL include a Repeat_Toggle in the Replay_3D_View and the Replay_2D_View: a native `button` with `aria-pressed` (or a checkbox), accessible name "Repeat", visible label equal to the accessible name, reachable with the Tab key and operable with Space, in the off state when a run opens.
+2. THE Simulation_Clock SHALL expose `setLoop(on)` and report `loop` in its snapshot, and `setLoop` SHALL leave simulation time, play state and speed unchanged.
+3. WHILE Loop is on and the clock is playing, WHEN `advance(d)` would take simulation time to or past `durationSeconds`, THE Simulation_Clock SHALL set simulation time to the new time modulo `durationSeconds` in integer ticks, so that the overshoot carries into the next pass, and SHALL stay playing. Reaching `durationSeconds` exactly SHALL give time 0.
+4. WHILE Loop is off, THE Simulation_Clock SHALL pause at `durationSeconds` as in Requirement 4 criterion 4.
+5. WHILE Loop is on, THE Simulation_Clock SHALL keep simulation time inside [0, `durationSeconds`) during `advance`, and `seek` and `step` SHALL keep their behavior from Requirement 4 criteria 5 and 6.
+6. IF `durationSeconds` is 0, THEN THE Simulation_Clock SHALL ignore Loop and pause as in criterion 4.
+7. WHEN the user toggles Repeat with the pointer or with the key `L` while focus is inside the Playback_Controls or on the map canvas, THE Playback_Module SHALL announce "Repeat on" or "Repeat off" in the Live_Region once per toggle, and SHALL announce nothing when the clock wraps.
+8. WHILE Loop is on and playing, THE Chunk_Loader SHALL plan the chunks of the next pass: WHEN the remaining simulation time is at most `PREFETCH_WINDOW_SECONDS`, THE Chunk_Loader SHALL treat the chunks overlapping the start of the run, up to the wrapped end of the window, as prefetch chunks, so that a wrap does not wait for chunk 0 when it is already loadable.
+9. WHERE the browser reports `prefers-reduced-motion: reduce`, THE Playback_Module SHALL still open the replay paused when Repeat is on, and turning Repeat on SHALL NOT start playback.
+10. THE Repeat state SHALL belong to the Replay_Session, so that it survives the 2D/3D switch (Requirement 19) and resets to off when another run opens.
+11. FOR ALL durations, sample intervals, start times, speeds and sequences of `advance`, `setSpeed`, `pause`, `play`, `seek` and `setLoop` calls, a clock with Loop on SHALL have, after each call, a simulation time equal to a reference model that applies the same operations with integer ticks and modulo `durationTicks`, SHALL keep time in [0, `durationTicks`) while playing, and two fresh clocks given the same sequence SHALL return identical snapshots (property test).
+12. THE Playback_Module SHALL render every quoted string in this requirement from the Message_Catalog `playback` namespace, with an `es-MX` value for each `en-US` key ("Repeat" / "Repetir", "Repeat on" / "Repetición activada", "Repeat off" / "Repetición desactivada").
+
+### Requirement 19: 2D/3D switch and shared state (REQ-3D-PLAYBACK-19, P0)
+
+**User Story:** As a planner, I want to move between the 2D and 3D replay without losing my place, so that I can read the same moment in both views.
+
+#### Acceptance Criteria
+
+1. WHEN a Replayable_Run is open on the Playback_Route, THE View_Mode_Switch SHALL offer "2D" and "3D", as a native radio group or two buttons with `aria-pressed`, with the group's accessible name "View mode" (`es-MX` "Modo de vista"), and the mode SHALL be held in the query parameter `view` with the values `2d` and `3d`.
+2. WHEN the Playback_Route opens with no `view` parameter, THE Playback_Module SHALL open the 3D view, and WHEN it opens with `view=2d` and a Replayable_Run, THE Playback_Module SHALL open the Replay_2D_View.
+3. WHEN the user switches between the 2D and 3D views, THE Playback_Module SHALL keep the simulation time, play state, speed, Repeat state, `runId`, `scenarioVersionId` and `selectedFeature` unchanged, and SHALL keep the Chunk_Cache, so that no `GET /runs/{runId}/results` call and no chunk fetch happens because of the switch.
+4. WHEN the user switches views while the clock is playing, THE Playback_Module SHALL keep exactly one animation-frame chain, owned by the visible view, and the first frame after the switch SHALL advance simulation time by 0 (Requirement 4 criterion 13).
+5. WHEN the user switches from 3D to 2D, Requirement 1 criterion 5 applies, and WHEN the user switches from 2D to 3D, Requirement 1 criteria 1 to 4 apply, with the Replay_2D_View writing its center, zoom, bearing and `selectedFeature` to Shared_View_State before it unmounts.
+6. WHEN the user switches views, THE selected road segment or intersection SHALL be highlighted in the new view, and an ID absent from the network revision SHALL be handled as in Requirement 1 criterion 7.
+7. WHILE either view is open, THE Label_Bar slot SHALL hold `REPLAY` or "No run loaded" as in Requirement 7 criterion 7, the Label_Bar `SIMULATED` and `SYNTHETIC DEMAND` labels SHALL stay unchanged, and THE Replay_2D_View SHALL show the Replay_Disclosure "Simulated vehicles over synthetic demand, not observed traffic." (`es-MX` "Vehículos simulados con demanda sintética, no tráfico observado.") next to the map, without any Banned_Wording_List phrase.
+8. WHEN the user changes the view mode, THE Playback_Module SHALL announce "2D view" or "3D view" in the Live_Region once per user action, and focus SHALL stay on the View_Mode_Switch control.
+9. THE View_Mode_Switch SHALL render outside both views, so that it stays mounted and keeps focus while a view is replaced.
+10. IF the Replay_3D_View shows the context-lost panel (Requirement 11 criterion 3), THEN THE View_Mode_Switch SHALL keep the 2D option available, and WHEN the user selects it, THE Replay_2D_View SHALL resume at the same simulation time with no refetch.
+11. THE Playback_Module SHALL render every quoted string in this requirement from the Message_Catalog `playback` namespace, with an `es-MX` value for each `en-US` key.
+12. FOR ALL replay states (time, play state, speed, Repeat, run, selection) and all sequences of mode switches, THE Playback_Core function `switchViewMode` SHALL return a state whose mode equals the last requested mode and whose time, play state, speed, Repeat, run and selection equal the input's, and switching to the current mode SHALL return an equal state (property test).
+
+### Requirement 20: Replay 2D performance (REQ-3D-PLAYBACK-20, P0)
+
+**User Story:** As a project owner, I want measured frame rate and per-frame cost at 1,000 and 5,000 vehicles in the 2D replay, so that claims about how many vehicles it handles come from numbers.
+
+#### Acceptance Criteria
+
+1. THE Playback_Module SHALL extend the benchmark script of Requirement 6 so that it replays a fixed trajectory fixture in the Replay_2D_View for 60 seconds of wall time at 1,000 and at 5,000 visible vehicles at speed 1, in icon mode (zoom at or above `ICON_MIN_ZOOM`) and in circle mode (zoom below it).
+2. THE benchmark script SHALL record fps p50 and p5 from per-frame times, JS heap used (or "not available"), the per-frame update time (Interpolator call, Replay_Frame_Builder and source update) p50 and p95, and the time from the results request to the first decoded chunk.
+3. THE Playback_Module SHALL record the Benchmark_Machine definition, the commit SHA, the date and each measured number in a "Replay 2D" section of `apps/web/src/features/playback/PERFORMANCE.md`.
+4. IF the measured fps over the last 5 seconds of wall time is below 20, THEN THE Vehicle_Layer_2D SHALL lower the visible vehicle count with the same rule and stable subset as Requirement 6 criterion 5, and THE Playback_Module SHALL show "Showing {n} of {m} vehicles to keep playback smooth."
+5. THE `PERFORMANCE.md` Replay 2D section SHALL state its targets as hypotheses (starting values: fps p50 ≥ 30 and p5 ≥ 20 at 1,000 vehicles in icon mode, fps p50 ≥ 30 at 5,000 vehicles in circle mode) and SHALL mark each "not measured" until a number is recorded, then "met" or "not met" from that number. No document, commit message or UI text SHALL state a Replay 2D vehicle capacity that is not backed by a recorded number.
+6. THE benchmark fixture for 1,000 and 5,000 vehicles SHALL be generated with the seed and generator of Requirement 6, labeled synthetic, never committed, and within `MAX_VEHICLES_PER_TRAJECTORY_CHUNK`.
+
 ## Assumptions and open decisions
 
 - A-01: The `RunMetrics` contract holds only run-level D-02 metrics (D-02). No per-edge metrics contract exists, so Requirement 5 is P1 and blocked. Request to `contracts-agent`: an `EdgeMetrics` contract (`edgeId`, `meanSpeedMps`, `meanWaitingTimeSeconds`, `occupancyPercent`, keyed by network revision). Request to `simulation-agent`: write it from SUMO `edgeData` output, list it in the result manifest with a checksum, and presign it in the Results_Response.
@@ -334,6 +445,13 @@
 - A-16: D-14 vehicle classes. `bus` is not a Vehicle_Class, so the VType_Defaults_Table has no bus `length`. This spec assumes `packages/contracts` provides a transit bus length constant (proposed `TRANSIT_BUS_LENGTH_METERS` 12.0), the same value `simulation-lifecycle` uses for its Transit_Bus_VType (its Assumptions A-13). Mesh widths and heights are fixed per Rendered_Vehicle_Type in the design. `simulation-lifecycle` writes `vehicleType` as the Vehicle_Class or `bus`. The `TrajectoryChunk` contract types `vehicleType` as an open, bounded string matching `^[a-z][a-z0-9_]{0,31}$` and exports the known values as `RENDERED_VEHICLE_TYPES` (user decision, 2026-10-31, D-14 follow-up; `data-contracts` Requirement 12 criteria 7 to 9 and its A-24). The Chunk_Decoder therefore accepts an unknown `vehicleType` that matches the pattern and does not reject the chunk under Requirement 8 criterion 7; Requirement 2 criterion 10 then draws that vehicle with the Generic_Mesh and logs `PLAYBACK_UNKNOWN_VEHICLE_TYPE` as a warning. Only a `vehicleType` that fails the pattern makes the chunk invalid under Requirement 8 criterion 7.
 - A-17: Amended after design (2026-10-31): G3. Telemetry reaches the Playback_Module through the `web-shell-auth` Realtime_Host, which loads the `realtime-mqtt` headless Realtime_Controller whenever the active route has a `runId` and the Session_Role holds `run.viewLive`, so `LIVE` dots work on `/projects/:projectId/playback?runId=<runId>` (new Requirement 15). The `realtime-mqtt` replay link points to that route. The live route `/projects/:projectId/runs/:runId/live` is guarded by `run.replay` in the shell. The Playback_Module opens no connection of its own; Requirements 7 and 13 are unchanged.
 - A-18: Resolved A-01 (2026-11-11). `EdgeMetrics` exists (`packages/contracts`) and the simulation service presigns `manifest.edgeMetricsKey` in `RunResultsView.urls` (X-02). The values are WHOLE-RUN averages per edge, not peaks, and edges that no vehicle sampled are omitted (drawn as "No data"). Measured on the real baseline (`baseline-real`, 645 edges): `occupancyPercent` p50 0.04, p90 0.30, p95 0.86, p99 6.77, max 37.54. The first ramp hypothesis (0, 10, 25, 50, 75) put 99 % of those edges within one segment of yellow, so the breakpoints are now 0, 0.5, 2, 10, 30 (hypotheses until a second measured run). Single run, single seed, synthetic demand: the distribution is not a claim about real conditions.
+- A-19: Replay 2D composition (2026-11-12). `SumoNetworkView` creates its own `MapProvider` and accepts only `projectId`, `areaId`, `networkRevisionId` and `livePoints` today, so a Playback_Module overlay cannot reach its map. The chosen boundary is an additive `children` prop of `SumoNetworkView` (request to `map-editor-agent`, design X-11) that renders inside its `MapProvider`; the Playback_Module exports a map-context component `Replay2DLayer` that reads the map through the shared `useMap()` and draws the Vehicle_Layer_2D. `apps/web/src/app` (`web-shell-agent`) composes the two, because a feature may not import another. `livePoints` is not used: it is closed to `vehicleId`, `speedMps`, `headingDeg`, has no vehicle type, and would re-render React on every frame. Confirm with `map-editor-agent` and `web-shell-agent`.
+- A-20: Starting values to be replaced by `PERFORMANCE.md` numbers: `ICON_MIN_ZOOM` 15, `icon-size` stops (zoom 15 → 0.35, 17 → 0.6, 19 → 1.0), circle radius stops (zoom 11 → 2 px, 14.99 → 4 px). They are visual hypotheses, not capacity claims.
+- A-21: No motorcycle icon. The default demand (`default-demand-1.0.0`) emits only `passenger` and `truck` OD cells plus `bus` from transit lines (`synthetic-demand`). A vehicle with `vehicleType` `motorcycle` or `bicycle` in a run (not in the default demand) is drawn with the `generic` icon and listed as "Other vehicle" in the Icon_Legend; the Scene_Summary still names it by its class (Requirement 10 criterion 10). The 3D mesh set keeps its `motorcycle` mesh (Requirement 2), because that is an existing criterion about rendering a class if present. Confirm with the user whether the 3D `motorcycle` mesh should also be dropped.
+- A-22: Replay 2D shows stored replay only. LIVE sampled vehicles in 2D already exist on the shell live run page (`/projects/:projectId/runs/:runId/live`, `SumoNetworkView` with `livePoints`). Replay 2D adds no LIVE mode, so Requirement 7 criterion 8 forbids a `LIVE` value there.
+- A-23: The Replay_2D_View uses MapLibre and therefore still needs the map's WebGL2 context. Removing Three.js removes the custom layer and its context sharing, not the WebGL requirement. Requirement 11 is unchanged: its "Open 2D view" action still goes to the editor view.
+- A-24: Replay_Session state (time, play state, speed, Repeat) is held by the Replay_Session object, which the app mounts above both views, and not on the App_Event_Bus. The bus keeps `map.view` as before. The alternative of mirroring replay state into a new bus slot would add a shared-file change to `web-shell-auth` and is not needed for the switch.
+- A-25: The `SumoNetworkView` wrapper has `role="img"`, which makes its descendants presentational for assistive technology. The Playback_Module therefore renders no focusable or textual element inside the map slot: `Replay2DLayer` renders `null`, and the controls, legend, disclosure and View_Mode_Switch render outside it.
 
 ## Risks
 
@@ -344,3 +462,6 @@
 - R-05: Without per-edge metrics (A-01), the congestion layer does not ship in MVP.
 - R-06: A Role change takes effect only at the next token refresh (up to 1 hour). Until then the UI may show a link the server rejects; Requirement 13 criterion 12 shows the server error instead of failing silently.
 - R-07: Vehicles drawn on visual terrain over a flat simulation can look as if slope affected their speed. The Terrain_Note (Requirement 14 criterion 15) discloses that it did not. Terrain sampling also depends on loaded tile resolution, so vehicle heights can shift slightly as zoom changes.
+- R-08: Updating a GeoJSON source every frame with thousands of points serializes the whole collection to the MapLibre worker each time. At 5,000 vehicles this may be the limit. Mitigations, chosen from the measured numbers (Requirement 20): update at the display rate only when time changed, the circle fallback at low zoom, the reduced vehicle count of Requirement 20 criterion 4, and `GeoJSONSource.updateData` (feature diffs) if the pinned MapLibre version supports it.
+- R-09: Users may read icon motion at 16x speed or the loop wrap as observed traffic. The Replay_Disclosure and the `REPLAY` label stay visible in 2D (Requirement 19 criterion 7), and the loop wrap is a jump in simulated time, labeled by the chronometer returning to 00:00:00.
+- R-10: The additive `children` slot of `SumoNetworkView` and the app composition are owned by other agents. Until both merge, only the Playback_Module pieces (clock loop, icon classes, frame builder, layer against a fake map) can be built and tested; the end-to-end 2D page is blocked and must be reported as blocked, not simulated.

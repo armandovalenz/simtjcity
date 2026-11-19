@@ -446,5 +446,8 @@
   "editor.simulate.error.areaTooLarge": "El área de estudio es demasiado grande para simular.",
   "editor.simulate.error.idempotency": "Esta solicitud ya se envió con contenido distinto. Inicia la simulación de nuevo.",
   "editor.simulate.error.paused": "Las simulaciones nuevas están en pausa mientras la demostración muestra repeticiones precalculadas.",
-  "editor.simulate.error.unavailable": "El servicio de simulación no está disponible. Reintentar envía la misma solicitud otra vez."
+  "editor.simulate.error.unavailable": "El servicio de simulación no está disponible. Reintentar envía la misma solicitud otra vez.",
+  "editor.live.networkLabel": "Red de la simulación en vivo, {count} vehículos",
+  "editor.live.loading": "Cargando la red…",
+  "editor.live.failed": "No se pudo cargar la red."
 }

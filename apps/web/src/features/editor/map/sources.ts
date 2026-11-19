@@ -55,7 +55,7 @@ export function stopPositions(roads: RoadsFeatureCollection): Map<string, Positi
 /** `fid` = `edgeId`; `canonical` marks the edge a direction operation targets; `editable` = in study area. */
 export function edgeSourceData(
   roads: RoadsFeatureCollection,
-  ctx: NetworkContext,
+  ctx: Pick<NetworkContext, 'edges'>,
 ): OverlayCollection {
   const features: OverlayFeature[] = [];
   for (const f of roads.features) {

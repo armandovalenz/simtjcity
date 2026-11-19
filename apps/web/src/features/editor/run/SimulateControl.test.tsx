@@ -82,6 +82,7 @@ describe('Feature: 2d-editor Simulate control (Requirement 30)', () => {
       scenarioVersionId: 'v000001',
       seed: 42,
       durationSeconds: 3600,
+      telemetry: true,
     });
     expect(call?.idempotencyKey).toBeTruthy();
   });

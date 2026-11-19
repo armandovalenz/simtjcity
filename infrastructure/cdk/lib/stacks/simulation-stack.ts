@@ -133,13 +133,17 @@ const RUN_FAILURE_HANDLER_STATE_TIMEOUT_SECONDS = RUN_FAILURE_HANDLER_TIMEOUT_SE
  * needs far more than the 128 MB / 29 s defaults (run-01m7s8z2xazs3h6yfc0rtfae1f
  * timed out at 29 s with 127 of 128 MB used on a 32 MiB output). A run may last
  * up to `maxRunDurationSeconds` (7 200 s default), so outputs can be several
- * times larger. `run-failure-handler` only stops a task and writes DynamoDB, but
+ * times larger. First successful cloud run run-01m7sambxpwyqr9e8vaypj23m5 measured
+ * 52.3 s and 350 MB of 1024 MB on 58 outputs / 32.3 MiB. The work (streaming
+ * SHA-256, gunzip, parse of 50 trajectory chunks) is CPU-bound and Lambda CPU
+ * scales with memory (~1 vCPU at 1769 MB), so memory is 2048 MB to shorten
+ * finalization. `run-failure-handler` only stops a task and writes DynamoDB, but
  * is also not behind API Gateway and had the same 29 s cap.
  */
 const RUN_LIFECYCLE_LIMITS: Partial<
   Record<SimulationFunctionId, { readonly memoryMiB: number; readonly timeoutSeconds: number }>
 > = {
-  'run-finalizer': { memoryMiB: 1024, timeoutSeconds: RUN_FINALIZER_TIMEOUT_SECONDS },
+  'run-finalizer': { memoryMiB: 2048, timeoutSeconds: RUN_FINALIZER_TIMEOUT_SECONDS },
   'run-failure-handler': { memoryMiB: 256, timeoutSeconds: RUN_FAILURE_HANDLER_TIMEOUT_SECONDS },
 };
 

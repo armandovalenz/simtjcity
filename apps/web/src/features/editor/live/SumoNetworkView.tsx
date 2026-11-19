@@ -5,7 +5,7 @@
 // (WGS84 `[longitude, latitude]`); the map is created once and a new value only calls `setData`.
 import { parseContract, type NetworkGeometry } from '@simtj/contracts';
 import { RoadsFeatureCollectionSchema, type RoadsFeatureCollection } from '@simtj/geospatial';
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { MapProvider, useApiClient, useMap, useT } from '../../../shared';
 import { useEditorT } from '../i18n/editor-messages';
 import { networkArtifact } from '../endpoints';
@@ -29,6 +29,12 @@ export interface SumoNetworkViewProps {
   readonly networkRevisionId: string;
   /** Vehicle positions, WGS84 `[longitude, latitude]`. Properties may hold `vehicleId`, `vehicleClass`. */
   readonly livePoints?: LivePoints;
+  /**
+   * Optional layers mounted inside the map context, only after the network overlay and the live
+   * layer are installed, so their map layers stack above both. They `useMap()` as usual. Omitted:
+   * nothing changes.
+   */
+  readonly children?: ReactNode;
 }
 
 interface Network {
@@ -46,6 +52,7 @@ export function SumoNetworkView(props: SumoNetworkViewProps): ReactElement {
   const te = useEditorT();
   const { projectId, areaId, networkRevisionId } = props;
   const load = useNetwork(projectId, areaId, networkRevisionId);
+  const [installed, setInstalled] = useState(false);
   const label = te('editor.live.networkLabel', {
     count: String(countLivePoints(props.livePoints)),
   });
@@ -53,8 +60,13 @@ export function SumoNetworkView(props: SumoNetworkViewProps): ReactElement {
     <div role="img" aria-label={label} className={FRAME} data-testid="sumo-network-view">
       <MapProvider initialView={INITIAL_VIEW}>
         {load.kind === 'ready' ? (
-          <NetworkLayers network={load.network} livePoints={props.livePoints} />
+          <NetworkLayers
+            network={load.network}
+            livePoints={props.livePoints}
+            onInstalled={props.children === undefined ? undefined : setInstalled}
+          />
         ) : null}
+        {props.children !== undefined && load.kind === 'ready' && installed ? props.children : null}
       </MapProvider>
       {load.kind === 'loading' ? (
         <p role="status" className="absolute left-3 top-3 m-0 rounded bg-raised px-2 py-1 text-sm">
@@ -73,6 +85,7 @@ export function SumoNetworkView(props: SumoNetworkViewProps): ReactElement {
 function NetworkLayers(props: {
   readonly network: Network;
   readonly livePoints: LivePoints | undefined;
+  readonly onInstalled: ((installed: boolean) => void) | undefined;
 }): null {
   const { map, status } = useMap();
   const t = useT();
@@ -82,6 +95,7 @@ function NetworkLayers(props: {
   const aiSuggested = t('editor.overlay.aiSuggested');
   const busLane = te('editor.map.busLane');
   const live = useRef<LiveLayer | null>(null);
+  const { onInstalled } = props;
   const latest = useRef(props.livePoints);
   latest.current = props.livePoints;
 
@@ -111,12 +125,14 @@ function NetworkLayers(props: {
     layer.setPoints(latest.current);
     live.current = layer;
     if (bounds !== null) port.fitBounds(bounds, { padding: 32 });
+    onInstalled?.(true);
     return () => {
+      onInstalled?.(false);
       layer.dispose();
       live.current = null;
       overlay.dispose();
     };
-  }, [port, roads, geometry, bounds, aiSuggested, busLane]);
+  }, [port, roads, geometry, bounds, aiSuggested, busLane, onInstalled]);
 
   // New points: `setData` only.
   useEffect(() => {

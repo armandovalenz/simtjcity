@@ -136,7 +136,7 @@ export function CreateScenarioDialog(props: {
       aria-labelledby={titleId}
       // Tailwind preflight zeroes margin and padding, which removes the browser's own centering
       // and padding of a modal <dialog>; the classes restore both and style the ::backdrop.
-      className="m-auto max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg border border-line-strong bg-raised p-6 text-on-surface shadow-xl backdrop:bg-black/70"
+      className="m-auto max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg border border-line-strong bg-raised p-6 text-on-surface shadow-overlay backdrop:bg-black/40"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();

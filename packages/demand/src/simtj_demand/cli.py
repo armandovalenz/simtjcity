@@ -47,7 +47,6 @@ from simtj_contracts.canonical_json import canonical_json
 from simtj_contracts.validation import load_json, to_wire
 
 from simtj_demand.aws_store import area_sk, demand_build_sk, project_pk, zone_set_sk
-from simtj_demand.default_assumptions import DEFAULT_ASSUMPTIONS
 from simtj_demand.errors import BuilderError, make_issue, to_error_envelope
 from simtj_demand.limits import local_limits
 from simtj_demand.logging import JsonLogger
@@ -212,6 +211,14 @@ def _parse_manifest(model: type, name: str, raw: bytes, code: str) -> Any:
     return result.value
 
 
+def _inputs_assumptions_version(inputs_bytes: bytes) -> str:
+    """The ``assumptionsVersion`` a ``DefaultDemandInputs`` document names (it picks the table)."""
+    version = load_json(inputs_bytes).get("assumptionsVersion")
+    if not isinstance(version, str):
+        raise BuilderError("VALIDATION_ERROR")
+    return version
+
+
 def seed_local_world(
     request_bytes: bytes, network_dir: Path, zone_set_dir: Path, *, origin: str = "USER"
 ) -> tuple[InMemoryStore, dict[str, bytes], JobInput, bool]:
@@ -262,7 +269,7 @@ def seed_local_world(
         {
             "defaultDemand": {
                 "status": "PENDING",
-                "assumptionsVersion": DEFAULT_ASSUMPTIONS.assumptions_version,
+                "assumptionsVersion": _inputs_assumptions_version(request_bytes),
             }
         }
         if origin == "DEFAULT"

@@ -1,7 +1,7 @@
 import pytest
 from simtj_contracts import TimeProfile
 
-from simtj_demand.allocation import cell_trip_total, slice_allocation, slice_bounds
+from simtj_demand.allocation import cell_trip_total, slice_allocation, slice_bounds, split_by_class
 
 
 class _W:
@@ -50,3 +50,32 @@ def test_slice_bounds_are_half_open_slices() -> None:
         (28800, 30600),
         (30600, 32400),
     )
+
+
+SPLIT_1_1_0 = (870, 50, 80)  # passenger, motorcycle, truck per mille (default-demand-1.1.0)
+
+
+def test_split_by_class_examples() -> None:
+    assert split_by_class(100, SPLIT_1_1_0) == (87, 5, 8)
+    assert split_by_class(1, SPLIT_1_1_0) == (1, 0, 0)
+    assert split_by_class(0, SPLIT_1_1_0) == (0, 0, 0)
+    assert split_by_class(240, SPLIT_1_1_0) == (209, 12, 19)
+
+
+def test_split_by_class_ties_go_to_the_earlier_class() -> None:
+    # 1 vehicle over 500/500: equal remainders, the earlier class gets it.
+    assert split_by_class(1, (500, 500)) == (1, 0)
+    assert split_by_class(1, (334, 333, 333)) == (1, 0, 0)
+    # 2 over 333/333/334: floors 0,0,0; remainders 666, 666, 668 -> third, then the earlier tie.
+    assert split_by_class(2, (333, 333, 334)) == (1, 0, 1)
+
+
+@pytest.mark.parametrize("split", [(), (500, 400), (-1, 1001), (600, 600), (870, 50, 80, 1)])
+def test_split_by_class_rejects_invalid_split(split: tuple[int, ...]) -> None:
+    with pytest.raises(ValueError):
+        split_by_class(10, split)
+
+
+def test_split_by_class_rejects_negative_volume() -> None:
+    with pytest.raises(ValueError):
+        split_by_class(-1, SPLIT_1_1_0)

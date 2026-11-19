@@ -52,3 +52,24 @@ def slice_bounds(profile: TimeProfile) -> tuple[tuple[int, int], ...]:
     return tuple(
         (start + k * width, start + (k + 1) * width) for k in range(len(profile.slice_shares))
     )
+
+
+def split_by_class(volume: int, split_permille: Sequence[int]) -> tuple[int, ...]:
+    """Split a pair volume among Vehicle_Classes by the largest-remainder method.
+
+    ``split_permille`` holds one whole per-mille share per class, in the tie-break order (for
+    ``default-demand-1.1.0``: ``passenger``, ``motorcycle``, ``truck``) and sums to 1000. The
+    result has one non-negative integer per class, sums to ``volume``, and each entry differs from
+    ``volume * share`` by less than 1. Ties go to the earlier class. Exact integer arithmetic.
+    """
+    if volume < 0:
+        raise ValueError("volume must be >= 0")
+    if not split_permille or any(p < 0 for p in split_permille) or sum(split_permille) != 1000:
+        raise ValueError("split_permille must be non-negative and sum to 1000")
+    counts = [volume * p // 1000 for p in split_permille]
+    remainders = [volume * p % 1000 for p in split_permille]
+    remaining = volume - sum(counts)
+    order = sorted(range(len(counts)), key=lambda k: (-remainders[k], k))
+    for k in order[:remaining]:
+        counts[k] += 1
+    return tuple(counts)

@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from hypothesis import strategies as st
 from simtj_contracts import DefaultDemandInputs
 
-from simtj_demand.default_assumptions import DEFAULT_ASSUMPTIONS
+from simtj_demand.default_assumptions import VERSION_1_0_0
 
 INTERNAL_ZONE_ID = "zone-internal"
 GHOST_EDGES = ("ghost-edge-1", "ghost-edge-2")
@@ -22,7 +22,9 @@ _MAX_SURROUNDING = 6
 
 
 @st.composite
-def default_inputs(draw: st.DrawFn, edge_ids: Sequence[str]) -> DefaultDemandInputs:
+def default_inputs(
+    draw: st.DrawFn, edge_ids: Sequence[str], assumptions_version: str = VERSION_1_0_0
+) -> DefaultDemandInputs:
     """0 to 30 distinct Gateway_Edges over 1 to 6 Surrounding_Zones, any direction."""
     pool = [*edge_ids, *GHOST_EDGES]
     chosen = draw(st.lists(st.sampled_from(pool), max_size=_MAX_GATEWAYS, unique=True))
@@ -40,7 +42,7 @@ def default_inputs(draw: st.DrawFn, edge_ids: Sequence[str]) -> DefaultDemandInp
             "schemaVersion": "1.0.0",
             "networkRevisionId": "net-fixture-zona-rio-v1",
             "zoneSetRevisionId": "zones-test",
-            "assumptionsVersion": DEFAULT_ASSUMPTIONS.assumptions_version,
+            "assumptionsVersion": assumptions_version,
             "internalZoneId": INTERNAL_ZONE_ID,
             "gatewayEdges": gateways,
         }

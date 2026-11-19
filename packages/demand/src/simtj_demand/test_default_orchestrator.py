@@ -27,7 +27,7 @@ from simtj_demand.aws_store import (
     strip_key_attributes,
 )
 from simtj_demand.conftest import FIXTURE_DIR, NETWORK_GZ
-from simtj_demand.default_assumptions import DEFAULT_ASSUMPTIONS
+from simtj_demand.default_assumptions import ASSUMPTIONS_1_0_0, VERSION_1_1_0
 from simtj_demand.errors import BuilderError
 from simtj_demand.fingerprint import fingerprint_inputs
 from simtj_demand.manifest import build_manifest, refuse_unlabelled_default
@@ -48,7 +48,7 @@ from simtj_demand.testing.world import (
     request_dict,
 )
 
-VERSION = DEFAULT_ASSUMPTIONS.assumptions_version
+VERSION = ASSUMPTIONS_1_0_0.assumptions_version
 
 
 @pytest.fixture(scope="module")
@@ -95,12 +95,13 @@ def default_world(
     *,
     directions: tuple[str, ...] = ("IN", "OUT", "BOTH"),
     demand_revision_ids: tuple[str, ...] = (),
+    version: str = VERSION,
 ) -> World:
     inputs = {
         "schemaVersion": "1.0.0",
         "networkRevisionId": NETWORK_REVISION_ID,
         "zoneSetRevisionId": ZONE_SET_REVISION_ID,
-        "assumptionsVersion": VERSION,
+        "assumptionsVersion": version,
         "internalZoneId": "zone-rio-poniente",
         "gatewayEdges": gateway_edges(zone_set, directions),
     }
@@ -113,7 +114,7 @@ def default_world(
     )
     items_pk = world.store.items[(project_pk(PROJECT_ID), "META")]["ProjectItemsPK"]
     area = world.store.items[(project_pk(PROJECT_ID), area_sk(AREA_ID))]
-    area["defaultDemand"] = {"status": "BUILDING", "assumptionsVersion": VERSION}
+    area["defaultDemand"] = {"status": "BUILDING", "assumptionsVersion": version}
     world.store.seed(
         {
             "PK": project_pk(PROJECT_ID),
@@ -348,3 +349,78 @@ def test_the_stub_tool_runner_is_never_used_by_a_default_build(
     world.runner = runner
     assert run_build(world.job, world.deps).status == "READY"
     assert runner.calls == []  # the fake pipeline ran no tool
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "BLOCKED on contracts-agent: Contract DefaultProfile.vehicleClassSplit accepts only "
+        "passenger and truck, so a 1.1.0 manifest fails DemandRevisionManifest validation. "
+        "Remove this mark when DefaultProfile accepts motorcycle and motorcycleVehiclesPerHour."
+    ),
+)
+def test_default_1_1_0_build_publishes_motorcycles_and_records_the_version(
+    tmp_path: Path, net_bytes: bytes, fixture_zone_set: dict[str, Any], fake_pipeline: None
+) -> None:
+    """3d-sumo-scene 14.5, 14.6: motorcycle cells in the request and the profile."""
+    world = default_world(
+        tmp_path,
+        net_bytes,
+        fixture_zone_set,
+        demand_revision_ids=("demand-d2",),
+        version=VERSION_1_1_0,
+    )
+    result = run_build(world.job, world.deps)
+    assert result.status == "READY", result.error
+    wire = load_json(world.blobs.get(f"projects/{PROJECT_ID}/demand/demand-d2/manifest.json"))
+    assert wire["origin"] == "DEFAULT" and wire["assumptionsVersion"] == VERSION_1_1_0
+    assert wire["synthetic"] is True and wire["dataLabel"] == "SYNTHETIC_DEMAND"
+    totals = wire["assumptions"]["odTotalsByVehicleClass"]
+    classes = {name for name, trips in totals.items() if trips > 0}
+    assert classes == {"passenger", "motorcycle", "truck"}
+    profile = wire["assumptions"]["defaultProfile"]
+    assert profile["vehicleClassSplit"] == {"passenger": 0.87, "motorcycle": 0.05, "truck": 0.08}
+    assert profile["motorcycleVehiclesPerHour"] > 0
+    pointer = world.store.get_item(project_pk(PROJECT_ID), demand_pointer_sk("demand-d2"))
+    assert pointer is not None and pointer["assumptionsVersion"] == VERSION_1_1_0
+
+
+def test_an_unpublished_assumptions_version_fails_the_build(
+    tmp_path: Path, net_bytes: bytes, fixture_zone_set: dict[str, Any], fake_pipeline: None
+) -> None:
+    world = default_world(tmp_path, net_bytes, fixture_zone_set, version="default-demand-9.9.9")
+    result = run_build(world.job, world.deps)
+    assert result.status == "FAILED"
+    assert result.error is not None and result.error.code == "INTERNAL_ERROR"
+
+
+def test_unroutable_motorcycles_fail_a_1_1_0_build_with_the_threshold_code(
+    tmp_path: Path,
+    net_bytes: bytes,
+    fixture_zone_set: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """3d-sumo-scene 14.9: motorcycle trips count against ``maxUnroutableFraction`` as any class."""
+
+    def motorcycles_unroutable(req: Any, *args: Any, **kwargs: Any) -> Any:
+        del args, kwargs
+        all_motorcycle = sum(
+            c.vehicles_per_hour for c in req.od_matrix if c.vehicle_class == "motorcycle"
+        )
+        assert all_motorcycle > 0
+        # Every motorcycle trip is unroutable, and there are more than the 5% limit allows.
+        trips = fake_outputs(req).report.by_vehicle_class["motorcycle"].requested_trips
+        return fake_outputs(req, unroutable_by_class={"motorcycle": trips})
+
+    monkeypatch.setattr(orchestrator, "build_artifacts", motorcycles_unroutable)
+    world = default_world(
+        tmp_path,
+        net_bytes,
+        fixture_zone_set,
+        demand_revision_ids=("demand-d3",),
+        version=VERSION_1_1_0,
+    )
+    result = run_build(world.job, world.deps)
+    assert result.status == "FAILED"
+    assert result.error is not None and result.error.code == "DEMAND_UNROUTABLE_THRESHOLD"
+    assert result.demand_revision_id is None and world.pointer_items() == []

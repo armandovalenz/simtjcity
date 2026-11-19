@@ -50,7 +50,7 @@ from simtj_demand.aws_store import (
     project_pk,
     zone_set_sk,
 )
-from simtj_demand.default_assumptions import DEFAULT_ASSUMPTIONS
+from simtj_demand.default_assumptions import DefaultAssumptions, assumptions_for
 from simtj_demand.default_request import build_default_request
 from simtj_demand.default_status import record_default_failed, record_default_ready
 from simtj_demand.errors import BuilderError, to_build_failure, top_level_code
@@ -316,11 +316,12 @@ def _run(
     # DefaultDemandInputs object instead and derives its Demand_Request below (16.1).
     origin = _build_origin(deps, job)
     default_inputs: DefaultDemandInputs | None = None
+    assumptions: DefaultAssumptions | None = None
     req: DemandRequest | None = None
     if origin == "DEFAULT":
         default_inputs = load_default_inputs(raw)
-        if default_inputs.assumptions_version != DEFAULT_ASSUMPTIONS.assumptions_version:
-            raise BuilderError("INTERNAL_ERROR")
+        # The table row is the one the inputs name; an unpublished version is INTERNAL_ERROR.
+        assumptions = assumptions_for(default_inputs.assumptions_version)
         network_revision_id = default_inputs.network_revision_id
         zone_set_revision_id = default_inputs.zone_set_revision_id
     else:
@@ -355,10 +356,10 @@ def _run(
     # 4b. A default build needs the network now: its volumes come from lanes and road classes.
     net_path: Path | None = None
     default_profile: dict[str, Any] | None = None
-    if default_inputs is not None:
+    if default_inputs is not None and assumptions is not None:
         net_path = _fetch_network(deps, project_id, network_revision_id, area_id)
         built = build_default_request(
-            _read_net(net_path), default_inputs, DEFAULT_ASSUMPTIONS, project_id=project_id
+            _read_net(net_path), default_inputs, assumptions, project_id=project_id
         )
         req = apply_default_time_profile(built.request)
         default_profile = built.profile
@@ -405,9 +406,7 @@ def _run(
             sumo_version=sumo,
             vtype_defaults_version=VTYPE_DEFAULTS["version"],
             origin=origin,
-            assumptions_version=DEFAULT_ASSUMPTIONS.assumptions_version
-            if origin == "DEFAULT"
-            else None,
+            assumptions_version=assumptions.assumptions_version if assumptions else None,
         )
     )
     claim = store.get_item(build_pk, fingerprint_claim_sk(fingerprint))
@@ -458,9 +457,7 @@ def _run(
         correlation_id=correlation_id,
         sumo_version=sumo,
         origin=origin,
-        assumptions_version=DEFAULT_ASSUMPTIONS.assumptions_version
-        if origin == "DEFAULT"
-        else None,
+        assumptions_version=assumptions.assumptions_version if assumptions else None,
         default_profile=default_profile,
     )
     demand_revision_id = persist(context, outputs, deps)

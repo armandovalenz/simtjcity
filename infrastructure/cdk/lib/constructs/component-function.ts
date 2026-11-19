@@ -36,9 +36,10 @@
 //    on-failure destination (SSE, TLS-only, 14-day retention) (10.6, 5.15,
 //    22.7).
 //  - A synth-time guard: a function with a route integration must keep
-//    `timeoutSeconds` ≤ 29 (5.10), except `planning-worker` and
-//    `evaluation-worker` (5.10 exception, A-44) — neither has a route, so the
-//    guard only stops a future route on a long-timeout worker.
+//    `timeoutSeconds` ≤ 29 (5.10), except `planning-worker`,
+//    `evaluation-worker` (5.10 exception, A-44), `run-finalizer` and
+//    `run-failure-handler` (state-machine invoked) — none has a route, so the
+//    guard only stops a future route on a long-timeout function.
 //
 // The shared `TagAspect`, `LogGroupAspect` and `AwsSolutionsChecks` are applied
 // once in `bin/app.ts`, not here; this construct always gives its function an
@@ -75,6 +76,9 @@ const PYTHON_COMPONENT_IDS: ReadonlySet<ComponentId> = new Set<ComponentId>([
 const ROUTE_GUARD_EXEMPT: ReadonlySet<ComponentId> = new Set<ComponentId>([
   'planning-worker',
   'evaluation-worker',
+  // Invoked by the Run state machine, never by API Gateway (5.10 applies to routes only).
+  'run-finalizer',
+  'run-failure-handler',
 ]);
 
 /** The maximum Lambda timeout, in seconds, for a function behind API Gateway (5.10). */

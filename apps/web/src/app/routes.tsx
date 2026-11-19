@@ -28,13 +28,22 @@ export interface AppRoutesProps {
   readonly onSignOut: () => void;
 }
 
+/** Map pages that fill the viewport; see `LayoutShell fullHeight`. */
+const FULL_HEIGHT_FEATURES: ReadonlySet<string> = new Set(['editor', 'playback', 'live']);
+
 function routeTree({ fallbackMode, onSignOut }: AppRoutesProps): ReactElement {
-  const shell = (routeId: TitleRouteId, children: ReactNode, noRole = false): ReactElement => (
+  const shell = (
+    routeId: TitleRouteId,
+    children: ReactNode,
+    noRole = false,
+    fullHeight = false,
+  ): ReactElement => (
     <LayoutShell
       routeId={routeId}
       fallbackMode={fallbackMode}
       onSignOut={onSignOut}
       {...(noRole ? { noRole: true } : {})}
+      {...(fullHeight ? { fullHeight: true } : {})}
     >
       {children}
     </LayoutShell>
@@ -47,13 +56,14 @@ function routeTree({ fallbackMode, onSignOut }: AppRoutesProps): ReactElement {
     routeId: TitleRouteId,
     children: ReactNode,
     permission?: Permission,
+    fullHeight = false,
   ): ReactElement => (
     <RouteGuard
       {...(permission === undefined ? {} : { permission })}
       notFound={notFound}
       noRole={noRole}
     >
-      {shell(routeId, children)}
+      {shell(routeId, children, false, fullHeight)}
     </RouteGuard>
   );
 
@@ -75,6 +85,7 @@ function routeTree({ fallbackMode, onSignOut }: AppRoutesProps): ReactElement {
           <FeatureRoute feature={feature} />
         </ProjectScope>,
         ROUTE_PERMISSION_TABLE[routeId].permission,
+        FULL_HEIGHT_FEATURES.has(routeId),
       )}
     />
   );

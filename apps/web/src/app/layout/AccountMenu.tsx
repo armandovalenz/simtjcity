@@ -12,6 +12,15 @@ export interface AccountMenuProps {
   onSignOut: () => void;
 }
 
+function initials(source: string | undefined): string {
+  const words = (source ?? '').split(/[\s@.]+/u).filter((w) => w !== '');
+  return words
+    .slice(0, 2)
+    .map((w) => Array.from(w)[0] ?? '')
+    .join('')
+    .toUpperCase();
+}
+
 export function AccountMenu({ onSignOut }: AccountMenuProps): ReactElement {
   const t = useT();
   const claims = useSessionClaims();
@@ -43,6 +52,12 @@ export function AccountMenu({ onSignOut }: AccountMenuProps): ReactElement {
           setOpen((value) => !value);
         }}
       >
+        <span
+          aria-hidden="true"
+          className="grid size-6 place-items-center rounded-full bg-primary text-xs font-semibold text-on-primary"
+        >
+          {initials(claims?.name ?? claims?.email)}
+        </span>
         {t('nav.accountMenu')}
       </Button>
       <div

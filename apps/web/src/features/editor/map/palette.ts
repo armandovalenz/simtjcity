@@ -1,16 +1,20 @@
 // Map colors of the network overlay, all derived from the design tokens (`shared/a11y/tokens`,
 // mirrored in `tokens.css`). MapLibre needs literal colors, so they are read from `COLOR_TOKENS`,
-// which `theme.test.ts` keeps equal to the CSS custom properties. Light basemap: white roads with
-// grey casing, blue selection (design/screens/02). Marks sit on the basemap at 3:1 or better.
+// which `theme.test.ts` keeps equal to the CSS custom properties. Light basemap: dark asphalt roads
+// with grey casing, white markings, blue selection with a white halo (design/screens/02).
 import { COLOR_TOKENS } from '../../../shared/a11y/tokens';
 
 export const MAP_COLOR = Object.freeze({
-  /** Lane and junction fill: `--surface` (white road). */
-  laneFill: COLOR_TOKENS['--surface'],
+  /** Asphalt: lane, edge line, connection and junction fill: `--on-surface` (near black). */
+  asphalt: COLOR_TOKENS['--on-surface'],
+  /** Lane fill (vehicle lanes): asphalt. */
+  laneFill: COLOR_TOKENS['--on-surface'],
+  /** Selection and hover halo on asphalt: `--surface` (white). */
+  halo: COLOR_TOKENS['--surface'],
   /** Lane casing and low-zoom edge line: `--border-strong` (3:1 on white and on the basemap). */
   casing: COLOR_TOKENS['--border-strong'],
-  /** Lane separators and arrows: `--on-surface-muted`. */
-  marking: COLOR_TOKENS['--on-surface-muted'],
+  /** Lane separators, arrows and bus label ink: `--surface` (white on asphalt). */
+  marking: COLOR_TOKENS['--surface'],
   /** Map text and icon ink: `--on-surface`. */
   ink: COLOR_TOKENS['--on-surface'],
   /** Bus-only lanes: `--on-primary-container` (dark blue, never a data color). */

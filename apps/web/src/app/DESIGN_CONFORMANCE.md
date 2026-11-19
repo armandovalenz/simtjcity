@@ -69,3 +69,66 @@ All are shared props or components; features never import from `app/`.
 Project selector, tabs, table actions and the account menu are native links and buttons in DOM
 order. Tables use `<th scope>`; row actions carry a screen-reader-only target name. New strings
 are in both catalogs (`projects.*`, `nav.changeProject`). Decorative SVG is `aria-hidden`.
+
+## Theme light (Google Cloud style)
+
+Product owner decision: the chrome is light, after the palette in `design/screens/*/screen.html`. `shared/a11y/tokens.css` is the only token source; `tokens.ts` mirrors the colors and `theme/theme.test.ts` checks AA contrast for each text/background pair and UI pair.
+
+- Token names are unchanged. Values: `surface` / `surface-raised` #ffffff, `surface-sunken` #f8f9fa, `surface-overlay` / `surface-hover` #f1f3f4, `on-surface` #202124, `on-surface-muted` #5f6368, `border` #dadce0, `border-strong` #80868b (3:1 for form borders), `primary` #1a73e8, `primary-hover` #1557b0, `danger` #d93025, `danger-text` #c5221f, `focus-ring` #1a73e8.
+- New tokens: `surface-hover`, `primary-container`, `on-primary-container`, `danger-container`, `on-danger-container`, `warning-container` (#fcecb5), `on-warning-container`, `success-container`, `on-success-container`, `map-overlay-bg/fg/border`, and `--elevation-raised` / `--elevation-overlay` (Tailwind `shadow-raised`, `shadow-overlay`).
+- Chips: LIVE green, REPLAY purple, SYNTHETIC amber (#fcecb5), SIMULATED blue, each a light tint with dark text, pill-shaped, with a text label and a dot.
+- Cards are flat with a 1 px border and gain a shadow on hover. The header is white with a bottom border, and the active tab has a 3 px primary underline. Primary buttons are filled, secondary are outlined with primary text.
+- Fonts: Inter (OFL, self-hosted) for body and headings. Google Sans is proprietary, so it is not used. Links use `on-primary-container` (#174ea6) so they pass 4.5:1 on every surface.
+- Dialog backdrop is black at 40%. `color-scheme` is `light`.
+
+Feature-level hardcoded dark colors are listed in the follow-up pass section below.
+
+### Feature hardcoded colors for the follow-up pass (editor 37, playback 8, realtime 0, comparison 0)
+
+```
+features/playback/bench/playback.bench.ts:236:        layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e8e8e8' } }],
+features/playback/layers/telemetry-layer.ts:52:          'circle-color': '#FFFFFF',
+features/playback/layers/telemetry-layer.ts:54:          'circle-stroke-color': '#C2185B',
+features/playback/layers/building-layer.ts:70:        'fill-extrusion-color': '#C9CCD1',
+features/playback/layers/highlight-layer.ts:40:      paint: { 'line-width': 6, 'line-color': '#C2185B' },
+features/playback/layers/highlight-layer.ts:52:        'circle-color': '#FFFFFF',
+features/playback/layers/highlight-layer.ts:54:        'circle-stroke-color': '#C2185B',
+features/playback/testing/browser-harness.tsx:49:    layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e8e8e8' } }],
+features/editor/map/layers.ts:166:          'text-halo-color': '#ffffff',
+features/editor/map/layers.ts:183:          'circle-color': '#ffffff',
+features/editor/map/layers.ts:206:          'circle-color': 'rgba(0,0,0,0)',
+features/editor/map/layers.ts:254:          'text-halo-color': '#ffffff',
+features/editor/map/layers.ts:271:const HALO = { 'text-halo-color': 'rgba(255,255,255,0.85)', 'text-halo-width': 1.2 } as const;
+features/editor/map/layers.ts:298:        paint: { 'line-color': '#1d4ed8', 'line-width': 2 },
+features/editor/map/layers.ts:308:        paint: { 'line-color': '#7c2d12', 'line-width': 2, 'line-dasharray': [3, 2] },
+features/editor/map/layers.ts:331:        paint: { 'text-color': '#111827', ...HALO },
+features/editor/map/layers.ts:357:        paint: { 'text-color': '#7c2d12', ...HALO },
+features/editor/map/layers.ts:386:        paint: { 'text-color': '#111827', ...HALO },
+features/editor/map/layers.ts:411:          'line-color': '#6d28d9',
+features/editor/map/layers.ts:427:          'line-color': '#6d28d9',
+features/editor/map/layers.ts:483:        paint: { 'fill-color': '#111827', 'fill-opacity': 0.35 },
+features/editor/map/layers.ts:493:        paint: { 'line-color': '#111827', 'line-width': 2 },
+features/editor/map/layers.ts:504:        paint: { 'text-color': '#111827', ...HALO },
+features/editor/map/layers.ts:541:          'circle-color': '#ffffff',
+features/editor/map/SelectionChip.tsx:88:      className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-full
+features/editor/map/images.ts:16:const INK = '#111827';
+features/editor/map/images.ts:17:const ACCENT = '#7a2e0e';
+features/editor/map/images.ts:85:      ctx.fillStyle = '#ffffff';
+features/editor/map/images.ts:98:      ctx.fillStyle = '#0f6b3a';
+features/editor/map/images.ts:100:      ctx.fillStyle = '#ffffff';
+features/editor/map/palette.ts:7:  /** Lane and junction fill: `--surface-overlay`. */
+features/editor/map/palette.ts:8:  laneFill: COLOR_TOKENS['--surface-overlay'],
+features/editor/map/palette.ts:9:  /** Lane casing and low-zoom edge line: `--surface-sunken`. */
+features/editor/map/palette.ts:10:  casing: COLOR_TOKENS['--surface-sunken'],
+features/editor/map/palette.ts:15:  /** Lanes that are closed or not for motor vehicles, when shown: `--border-strong`. */
+features/editor/map/palette.ts:16:  auxLane: COLOR_TOKENS['--border-strong'],
+features/editor/map/palette.ts:17:  /** Context edges outside the study area: `--border-strong`. */
+features/editor/map/palette.ts:18:  context: COLOR_TOKENS['--border-strong'],
+features/editor/map/palette.ts:23:  /** Halo behind map text: `--surface-sunken`. */
+features/editor/map/palette.ts:24:  textHalo: COLOR_TOKENS['--surface-sunken'],
+features/editor/map/palette.ts:26:  issue: '#b42318',
+features/editor/map/palette.ts:28:  change: '#7a2e0e',
+features/editor/map/palette.ts:30:  preview: '#5b21b6',
+features/editor/map/palette.ts:32:  route: '#0f6b3a',
+features/editor/area-mode/CreateScenarioDialog.tsx:139:      className="m-auto max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg border border-line-str
+```

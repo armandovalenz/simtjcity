@@ -33,7 +33,7 @@ export function LabelBarView({ inputs }: { readonly inputs: LabelInputs }): Reac
     <div
       role="region"
       aria-label={t('labels.barLabel')}
-      className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-label-bg px-6 py-2 text-xs text-label-fg"
+      className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-sunken px-6 py-2 text-xs text-on-surface"
     >
       {labels.map((label) => {
         const kind = CHIP_KIND[label.id];

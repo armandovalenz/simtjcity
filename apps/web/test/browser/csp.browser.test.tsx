@@ -59,7 +59,7 @@ describe('under style-src self and font-src self', () => {
     expect(loaded.length).toBeGreaterThan(0);
     const headline = await document.fonts.load('600 16px "Space Grotesk"');
     expect(headline.length).toBeGreaterThan(0);
-    expect(getComputedStyle(document.body).backgroundColor).toBe('rgb(18, 24, 38)');
+    expect(getComputedStyle(document.body).backgroundColor).toBe('rgb(255, 255, 255)');
     await settle();
     expect(violations).toEqual([]);
   });

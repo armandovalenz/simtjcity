@@ -163,7 +163,7 @@ export function networkLayers(labels: LayerLabels, options: NetworkLayerOptions 
         },
         paint: {
           'text-color': MAP_COLOR.route,
-          'text-halo-color': '#ffffff',
+          'text-halo-color': MAP_COLOR.textHalo,
           'text-halo-width': 1.5,
         },
       },
@@ -180,7 +180,7 @@ export function networkLayers(labels: LayerLabels, options: NetworkLayerOptions 
             geometry === null
               ? ['step', ['zoom'], ['case', keepJunction, 3, 0], 17, ['case', keepJunction, 3, 2]]
               : ['case', keepJunction, 3, 0],
-          'circle-color': '#ffffff',
+          'circle-color': MAP_COLOR.textHalo,
           'circle-stroke-color': MAP_COLOR.casing,
           'circle-stroke-width':
             geometry === null
@@ -203,7 +203,8 @@ export function networkLayers(labels: LayerLabels, options: NetworkLayerOptions 
         source: SRC.junctions,
         paint: {
           'circle-radius': ['case', selected, 12, issue, 10, 0],
-          'circle-color': 'rgba(0,0,0,0)',
+          'circle-color': MAP_COLOR.selected,
+          'circle-opacity': 0,
           'circle-stroke-color': ['case', selected, MAP_COLOR.selected, MAP_COLOR.issue],
           'circle-stroke-width': ['case', selected, 3, issue, 3, 0],
         },
@@ -251,7 +252,7 @@ export function networkLayers(labels: LayerLabels, options: NetworkLayerOptions 
         },
         paint: {
           'text-color': MAP_COLOR.preview,
-          'text-halo-color': '#ffffff',
+          'text-halo-color': MAP_COLOR.textHalo,
           'text-halo-width': 1.5,
         },
       },
@@ -268,7 +269,7 @@ export function firstSymbolLayerId(style: {
   return style.layers.find((l) => l.type === 'symbol' && !l.id.startsWith('ed-'))?.id;
 }
 
-const HALO = { 'text-halo-color': 'rgba(255,255,255,0.85)', 'text-halo-width': 1.2 } as const;
+const HALO = { 'text-halo-color': MAP_COLOR.textHalo, 'text-halo-width': 1.2 } as const;
 
 /**
  * Zone_Layer (19.5 to 19.8, 21.5): internal zones solid, surrounding zones dashed with a hatch, so
@@ -295,7 +296,7 @@ export function zoneLayers(): LayerPlan[] {
         type: 'line',
         source: AUX_SRC.zones,
         filter: ['==', ['get', 'kind'], 'INTERNAL'],
-        paint: { 'line-color': '#1d4ed8', 'line-width': 2 },
+        paint: { 'line-color': MAP_COLOR.zone, 'line-width': 2 },
       },
     },
     {
@@ -305,7 +306,7 @@ export function zoneLayers(): LayerPlan[] {
         type: 'line',
         source: AUX_SRC.zones,
         filter: ['==', ['get', 'kind'], 'SURROUNDING'],
-        paint: { 'line-color': '#7c2d12', 'line-width': 2, 'line-dasharray': [3, 2] },
+        paint: { 'line-color': MAP_COLOR.change, 'line-width': 2, 'line-dasharray': [3, 2] },
       },
     },
     {
@@ -328,7 +329,7 @@ export function zoneLayers(): LayerPlan[] {
         type: 'symbol',
         source: AUX_SRC.zones,
         layout: { 'text-field': ['get', 'name'], 'text-size': 13 },
-        paint: { 'text-color': '#111827', ...HALO },
+        paint: { 'text-color': MAP_COLOR.ink, ...HALO },
       },
     },
     {
@@ -354,7 +355,7 @@ export function zoneLayers(): LayerPlan[] {
           'text-offset': [0, 1.2],
           'text-anchor': 'top',
         },
-        paint: { 'text-color': '#7c2d12', ...HALO },
+        paint: { 'text-color': MAP_COLOR.change, ...HALO },
       },
     },
     {
@@ -383,7 +384,7 @@ export function zoneLayers(): LayerPlan[] {
             ['literal', [2.4, 1]],
           ],
         },
-        paint: { 'text-color': '#111827', ...HALO },
+        paint: { 'text-color': MAP_COLOR.ink, ...HALO },
       },
     },
   ];
@@ -408,7 +409,7 @@ export function desireLineLayers(): LayerPlan[] {
         filter: ['all', isLine, ['==', ['get', 'through'], false]],
         layout: { 'line-cap': 'butt' },
         paint: {
-          'line-color': '#6d28d9',
+          'line-color': MAP_COLOR.preview,
           'line-width': width,
           'line-offset': offset,
           'line-opacity': 0.8,
@@ -424,7 +425,7 @@ export function desireLineLayers(): LayerPlan[] {
         filter: ['all', isLine, ['==', ['get', 'through'], true]],
         layout: { 'line-cap': 'butt' },
         paint: {
-          'line-color': '#6d28d9',
+          'line-color': MAP_COLOR.preview,
           'line-width': width,
           'line-offset': offset,
           'line-opacity': 0.8,
@@ -480,7 +481,7 @@ export function boxLayers(labels: BoxLabels): LayerPlan[] {
         type: 'fill',
         source: AUX_SRC.box,
         filter: ['==', ['get', 'kind'], 'mask'],
-        paint: { 'fill-color': '#111827', 'fill-opacity': 0.35 },
+        paint: { 'fill-color': MAP_COLOR.ink, 'fill-opacity': 0.3 },
       },
     },
     {
@@ -490,7 +491,7 @@ export function boxLayers(labels: BoxLabels): LayerPlan[] {
         type: 'line',
         source: AUX_SRC.box,
         filter: ['==', ['get', 'kind'], 'fixture'],
-        paint: { 'line-color': '#111827', 'line-width': 2 },
+        paint: { 'line-color': MAP_COLOR.ink, 'line-width': 2 },
       },
     },
     {
@@ -501,7 +502,7 @@ export function boxLayers(labels: BoxLabels): LayerPlan[] {
         source: AUX_SRC.box,
         filter: ['==', ['get', 'kind'], 'fixture'],
         layout: { 'symbol-placement': 'line', 'text-field': labels.fixture, 'text-size': 12 },
-        paint: { 'text-color': '#111827', ...HALO },
+        paint: { 'text-color': MAP_COLOR.ink, ...HALO },
       },
     },
     {
@@ -538,7 +539,7 @@ export function zoneVertexLayers(): LayerPlan[] {
         source: AUX_SRC.zoneVertices,
         paint: {
           'circle-radius': 6,
-          'circle-color': '#ffffff',
+          'circle-color': MAP_COLOR.textHalo,
           'circle-stroke-color': MAP_COLOR.selected,
           'circle-stroke-width': 2,
         },

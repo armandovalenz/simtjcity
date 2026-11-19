@@ -406,7 +406,7 @@ Declared with `defineEndpoint` inside the feature (web-shell: feature endpoints 
 | `zoneSets.artifact` | `GET …/zone-sets/{zoneSetRevisionId}/artifacts/zonesGeojson` | – | `PresignedArtifact` † | 19.1 |
 | `demandBuilds.create` / `demandBuilds.get` | `POST /projects/{projectId}/demand-builds`, `GET …/{demandBuildId}` | `CreateDemandBuildRequest` | `DemandBuild` | 22.21, 22.22 |
 | `demandRevisions.list` / `demandRevisions.get` | `GET /projects/{projectId}/demand-revisions[?zoneSetRevisionId]`, `…/{demandRevisionId}` | – | page † / `DemandPointerView` † | 24.3, 25.9, A-15 |
-| `demandRevisions.artifact` | `GET …/demand-revisions/{demandRevisionId}/artifacts/odInputs` | – | `PresignedArtifact` † | 21.2 |
+| `demandRevisions.artifact` | `GET …/demand-revisions/{demandRevisionId}/artifacts/{role}` (`odInputs`, `manifest`) | – | `PresignedArtifact` † | 21.2 |
 | `planning.create` / `planning.get` | `POST /projects/{projectId}/ai/planning-requests`, `GET …/{requestId}` | planning request contract † | `{ requestId, status, correlationId }` † / `{ requestId, status, proposal?, failure? }` † | 17.3 |
 | `proposals.approve` | `POST …/ai/proposals/{proposalId}/candidates/{candidateId}/approve` | `ApproveCandidateRequest` † | `ScenarioVersion` | 17.17 |
 

@@ -40,7 +40,7 @@ const KEY_KIND: Readonly<Record<ArtifactKind, (role: string) => string>> = {
       manifest: 'networkManifest',
     })[role] as string,
   zoneSet: (role) => (role === 'zonesGeojson' ? 'zoneSetGeojson' : 'zoneSetTaz'),
-  demand: () => 'demandOdInputs',
+  demand: (role) => (role === 'manifest' ? 'demandManifest' : 'demandOdInputs'),
   scenarioVersion: () => 'scenarioInterventions',
 };
 

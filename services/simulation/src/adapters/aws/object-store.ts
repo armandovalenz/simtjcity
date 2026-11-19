@@ -35,6 +35,21 @@ export class AwsObjectStore implements ObjectStore {
     }
   }
 
+  async getStream(key: string): Promise<AsyncIterable<Uint8Array> | undefined> {
+    try {
+      const out = await this.options.client.send(
+        new GetObjectCommand({ Bucket: this.options.bucket, Key: key }),
+      );
+      // On Node the SDK Body is an IncomingMessage (a Readable), which is async iterable.
+      return out.Body === undefined
+        ? undefined
+        : (out.Body as unknown as AsyncIterable<Uint8Array>);
+    } catch (error) {
+      if (errorName(error) === 'NoSuchKey' || statusOf(error) === 404) return undefined;
+      throw error;
+    }
+  }
+
   async putIfAbsent(
     key: string,
     body: Uint8Array,

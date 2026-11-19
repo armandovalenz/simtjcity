@@ -18,7 +18,7 @@ import {
   type RunInputManifest,
 } from '@simtj/contracts';
 import fc from 'fast-check';
-import type { ObjectReader } from '../../src/finalize/verify.js';
+import { bytesReader, type ObjectReader } from '../../src/finalize/verify.js';
 import { createdRun } from '../fakes.js';
 
 const encoder = new TextEncoder();
@@ -267,7 +267,7 @@ export function buildOutputSet(spec: OutputSetSpec): OutputSet {
 
 /** An `ObjectReader` over a map; `null` for an absent key. */
 export function mapReader(files: ReadonlyMap<string, Uint8Array>): ObjectReader {
-  return { get: (key) => Promise.resolve(files.get(key) ?? null) };
+  return bytesReader(files);
 }
 
 const extraName = fc.constantFrom('stats.xml', 'run.sumocfg', 'tls.add.xml', 'transit.add.xml');

@@ -2,6 +2,11 @@
 // @simtj/contracts Key_Builder only.
 export interface ObjectStore {
   get(key: string): Promise<Uint8Array | undefined>;
+  /**
+   * Opens the object as a byte stream without buffering it; `undefined` when absent. The caller
+   * must consume or destroy the stream.
+   */
+  getStream(key: string): Promise<AsyncIterable<Uint8Array> | undefined>;
   /** Write once. Resolves `false` when the key already exists (immutable keys). */
   putIfAbsent(
     key: string,

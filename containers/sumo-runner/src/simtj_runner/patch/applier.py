@@ -146,6 +146,8 @@ class PatchResult:
     transit_routes: Path | None
     id_map_bytes: bytes
     rebuilt: bool
+    # Transit routes the run simulates (0 when the transit files are not written).
+    transit_route_count: int = 0
 
 
 def _is_topology_op(op: Any) -> bool:
@@ -294,4 +296,5 @@ def apply_patch_set(
         transit_rou_path,
         candidate_id_map_bytes(id_map),
         rebuilt,
+        len(effective) if transit_add_path is not None else 0,
     )

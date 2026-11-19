@@ -19,7 +19,9 @@ import { BoxHandle } from './study-area/BoxHandle';
 import { StudyAreaSelector } from './study-area/StudyAreaSelector';
 import { statusKey } from './study-area/area-status';
 import { AdvancedSection } from './panels/AdvancedSection';
+import { MapChrome } from './map/MapChrome';
 import { NetworkOverlay } from './map/NetworkOverlay';
+import { StatusBar } from './panels/StatusBar';
 import { ConflictDialog } from './panels/ConflictDialog';
 import { FEATURE_LIST_ID, FeatureList } from './panels/FeatureList';
 import { Inspector } from './panels/Inspector';
@@ -157,7 +159,10 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
     const showTransit = tool === 'pointer' || tool === 'routes' || tool === 'stops';
     body = (
       <div className="flex flex-col gap-3">
-        <header className="flex flex-col gap-2" data-testid="editor-top-bar">
+        <header
+          className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line bg-raised px-3 py-2"
+          data-testid="editor-top-bar"
+        >
           <ModeIndicator />
           <Toolbar />
         </header>
@@ -181,6 +186,7 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
           <div className={`${MAP_FRAME} ${MAP_CENTER}`}>
             <MapProvider initialView={INITIAL_VIEW}>
               <NetworkOverlay />
+              <MapChrome />
               <ZoneLayer />
               <ZoneVertexLayer />
               <DesireLineLayer />
@@ -189,6 +195,7 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
             <ToolHint />
           </div>
         </div>
+        <StatusBar />
       </div>
     );
   }

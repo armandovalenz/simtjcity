@@ -7,8 +7,11 @@
 import axe from 'axe-core';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useEffect, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import '../../shared/theme/theme.css';
+import { useMap } from '../../shared';
+import { AUX_SRC } from './map/layer-ids';
 import {
   AREA_ID,
   DEFAULT_DEMAND_ID,
@@ -31,8 +34,25 @@ const STYLE = {
   ],
 };
 const STYLE_URL = `data:application/json,${encodeURIComponent(JSON.stringify(STYLE))}`;
+interface ZoneSource {
+  _data?: { geojson?: { features?: Array<{ id?: string | number }> } };
+}
+const zoneIds = (): Array<string | number | undefined> =>
+  (probed?.getSource(AUX_SRC.zones)?._data?.geojson?.features ?? []).map((f) => f.id);
+interface MapLike {
+  getSource(id: string): ZoneSource | undefined;
+}
+let probed: MapLike | null = null;
+function MapProbe(): ReactElement | null {
+  const { map, status } = useMap();
+  useEffect(() => {
+    probed = status === 'ready' ? (map as unknown as MapLike) : null;
+  }, [map, status]);
+  return null;
+}
 let capture: ReturnType<typeof captureAnnouncements>;
 beforeEach(() => {
+  probed = null;
   capture = captureAnnouncements({ stubCanvas: false, syncFrames: false });
 });
 afterEach(() => {
@@ -48,6 +68,7 @@ async function openReadyArea(): Promise<ReturnType<typeof renderEditor>> {
     {
       config: { tileStyleUrl: STYLE_URL },
       polyfillDialog: false,
+      mapChildren: <MapProbe />,
       query: `areaId=${AREA_ID}`,
       scene: {
         override: {
@@ -130,6 +151,31 @@ describe('Feature: 2d-editor default demand in a browser (Requirement 27)', () =
       areaId: AREA_ID,
       demandRevisionId: DEFAULT_DEMAND_ID,
     });
+  });
+  it('draws the default zones on the map and lets "Replace default demand" start a draft from them (24.3, 27.10)', async () => {
+    const user = userEvent.setup();
+    await openReadyArea();
+    // Task 24.3: the default zones are visible without any user action, in the zone source.
+    await waitFor(
+      () => {
+        const ids = zoneIds();
+        expect(ids.length).toBeGreaterThan(0);
+        expect(ids).toContain('zone-centro');
+      },
+      { timeout: 15_000 },
+    );
+    // They are listed, and the default stays uneditable: no delete or edit control on it.
+    expect(screen.queryByRole('button', { name: /delete zone|edit default/i })).toBeNull();
+    const replace = await screen.findByRole('button', { name: 'Replace default demand' });
+    await waitFor(() => {
+      expect(replace.matches(':disabled')).toBe(false);
+    });
+    await user.click(replace);
+    await waitFor(() => {
+      expect(document.activeElement?.id).toBe('ed-od-h');
+    });
+    // The zones are still drawn after replacing: the draft starts from the default zone set.
+    expect(zoneIds().length).toBeGreaterThan(0);
   });
   it('axe with color-contrast finds nothing in the READY panel or the dialog (AA)', async () => {
     const user = userEvent.setup();

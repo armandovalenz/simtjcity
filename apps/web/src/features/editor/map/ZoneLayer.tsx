@@ -62,7 +62,7 @@ export function ZoneLayer(): ReactElement | null {
 
   if (!shown) return null;
   return (
-    <p className="absolute bottom-7 max-w-80 rounded-md border border-line bg-raised px-2 py-1 text-xs text-on-surface m-0 left-2">
+    <p className="absolute bottom-12 max-w-80 rounded-md border border-line bg-raised px-2 py-1 text-xs text-on-surface m-0 left-2">
       {t('editor.zones.legend')}
     </p>
   );

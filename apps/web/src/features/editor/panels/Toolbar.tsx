@@ -52,7 +52,7 @@ export function Toolbar(): ReactElement | null {
     <div
       role="toolbar"
       aria-label={t('editor.toolbar.label')}
-      className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-raised p-3"
+      className="flex flex-wrap items-center gap-2"
     >
       {availability.undo ? (
         <button

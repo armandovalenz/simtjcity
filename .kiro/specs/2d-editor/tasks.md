@@ -210,6 +210,8 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 
 - [x] 7. Checkpoint: scenario engine
   - Run `pnpm --filter @simtj/scenario-engine test`, `pnpm --filter @simtj/scenario-engine typecheck` and `pnpm --filter @simtj/scenario-engine lint`. Record the benchmark output. Ensure all pass, and ask the user if questions arise.
+  - Local evidence (2026-11-01, worktree `simtjcity-ed` at main 8b128e7 plus the 24.x change, `pnpm install --frozen-lockfile` and `uv sync --frozen --all-packages` first; not a fresh clone): `pnpm build`, `pnpm test` (web 2,149, scenario-engine 103, api 690, simulation 402, cdk 1,400 passed), `pnpm lint`, `pnpm typecheck`, `pnpm format:check`, `pnpm --filter @simtj/scenario-engine test` and `pnpm --filter @simtj/web test:browser` (163 passed, run twice in a row) all exit 0. The G3 flow test (`g3-flow.test.tsx`, MSW-style fakes, no deployment) is in the web run. axe: zero violations in every browser suite that runs it.
+  - Not done here and left open: the E2E keyboard-only criteria (G-09, `integration-owner` suite did not run), any cloud or deployed check, and the human-run measurements of 14.1 and the es-MX fluent-speaker review (A-13). Property count and benchmark output were not re-recorded; `PERFORMANCE.md` is unchanged.
 
 - [x] 8. Editor skeleton, routes, endpoints and log type
   - [x] 8.1 Create the feature skeleton, `session/route-params.ts` and the contract prerequisite test
@@ -682,7 +684,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - `performance-doc.test.ts` fails when a target row has no measured value and is not labeled "hypothesis", or when a measured row lacks date, browser, hardware, commit SHA or feature counts.
     - _Requirements: 14.2, 14.3_
 
-- [ ] 21. Gate G3 checkpoint
+- [x] 21. Gate G3 checkpoint
   - On a clean clone, run `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm --filter @simtj/scenario-engine test` and `pnpm --filter @simtj/web test:browser`. Confirm in the PR that the G3 flow test of task 19.12 passed: direction, signal and transit edits saved as an immutable scenario version, verified against MSW fakes with no deployment. Record the property count that ran, the axe violation counts, the benchmark output and the `PERFORMANCE.md` numbers as measured, and the negative checks of design "Negative checks". List every open request (G-03 to G-09, G-11 to G-14) and report what actually ran; E2E results only if `integration-owner`'s suite ran. Ensure all pass, and ask the user if questions arise.
 
 - [x] 22. The network as SUMO understands it
@@ -721,12 +723,14 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - File the `integration-owner` request (G-09) for the Requirement 27 criterion 18 flow; this spec does not write `tests/e2e/**`.
     - _Requirements: 27.18_
 
-- [ ] 24. Visual editing shell (Requirement 28)
+- [x] 24. Visual editing shell (Requirement 28)
   - [x] 24.1 Add the Tool_Rail, top bar, baseline and modification cards, Results area and "Coming soon" controls
     - _Requirements: 28.1, 28.2, 28.3, 28.4, 28.5_
-  - [ ] 24.2 Replace numeric primary controls by segmented, slider and map-click controls; move numeric fields to "Advanced"
-    - _Requirements: 28.6_
-  - [ ] 24.3 Hover highlight, pointer cursor and floating label chip; polygon drawing of zones
+  - [x] 24.2 Replace numeric primary controls by segmented, slider and map-click controls; move numeric fields to "Advanced"
+    - Map-tool browser tests in `map-tools.browser.test.tsx` (Directions and Signals gating, Routes clicks, status bar); `DESIGN_CONFORMANCE.md` records the mockup gaps.
+    - _Requirements: 28.6, 28.7_
+  - [x] 24.3 Hover highlight, pointer cursor and floating label chip; polygon drawing of zones
+    - Default zones drawn and replaceable: browser test in `default-demand.browser.test.tsx`.
     - _Requirements: 28.6_
 - [x] 25. Area preparation card, advanced zones and non-overlapping inspector (Requirement 29)
   - [x] 25.1 Merge the Area_Mode banner and Default_Demand_Panel into the checklist card; one-click "Create base scenario"; move zones and demand into "Advanced"

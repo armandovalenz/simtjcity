@@ -6,10 +6,11 @@ export class FakeMap {
   static styleLayers: unknown[] = [];
   handlers = new Map<string, Array<(e: unknown) => void>>();
   sources = new Map<string, unknown>();
-  layers: Array<{ id: string; type: string }> = [];
+  layers: Array<{ id: string; type: string; spec?: unknown }> = [];
   removed = false;
   terrainCalls: unknown[] = [];
   canvas = document.createElement('canvas');
+  canvasContainer = document.createElement('div');
   center = { lng: -117.0175, lat: 32.525 };
   zoom = 14;
   bearing = 0;
@@ -55,23 +56,45 @@ export class FakeMap {
   getCanvas(): HTMLCanvasElement {
     return this.canvas;
   }
+  getCanvasContainer(): HTMLElement {
+    return this.canvasContainer;
+  }
   getStyle(): { layers: unknown[] } {
     return { layers: FakeMap.styleLayers };
   }
+  /** One stable API object per source, so a test can read the `setData` calls. */
+  sourceApis = new Map<string, { setData: ReturnType<typeof vi.fn>; attribution: undefined }>();
+  images = new Map<string, unknown>();
   getSource(id: string): unknown {
-    return this.sources.has(id) ? { setData: vi.fn(), attribution: undefined } : undefined;
+    if (!this.sources.has(id)) return undefined;
+    let api = this.sourceApis.get(id);
+    if (api === undefined) {
+      api = { setData: vi.fn(), attribution: undefined };
+      this.sourceApis.set(id, api);
+    }
+    return api;
   }
   addSource(id: string, spec: unknown): void {
     this.sources.set(id, spec);
   }
   removeSource(id: string): void {
     this.sources.delete(id);
+    this.sourceApis.delete(id);
+  }
+  hasImage(id: string): boolean {
+    return this.images.has(id);
+  }
+  addImage(id: string, image: unknown): void {
+    this.images.set(id, image);
+  }
+  removeImage(id: string): void {
+    this.images.delete(id);
   }
   getLayer(id: string): unknown {
     return this.layers.find((l) => l.id === id);
   }
   addLayer(spec: { id: string; type: string }): void {
-    this.layers.push({ id: spec.id, type: spec.type });
+    this.layers.push({ id: spec.id, type: spec.type, spec });
   }
   removeLayer(id: string): void {
     this.layers = this.layers.filter((l) => l.id !== id);

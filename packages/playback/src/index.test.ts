@@ -59,6 +59,13 @@ const EXPECTED_RUNTIME_EXPORTS = [
   'selectShownVehicles',
   'buildSceneSummary',
   'formatSimTime',
+  // Replay 2D
+  'ICON_CLASSES',
+  'iconClassFor',
+  'countByIconClass',
+  'legendEntries',
+  'buildReplayFeatures',
+  'switchViewMode',
 ].sort();
 
 describe('public API', () => {

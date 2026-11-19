@@ -17,3 +17,6 @@ export * from './live-feed.js';
 export * from './camera.js';
 export * from './detail.js';
 export * from './scene-summary.js';
+export * from './icon-class.js';
+export * from './replay-frame.js';
+export * from './view-switch.js';

@@ -198,3 +198,110 @@ export function formatReport(rows: readonly Row[], env: Environment): string {
   lines.push('');
   return lines.join('\n');
 }
+
+// ---- Replay 2D (task 34.1, requirements 20.2, 20.5, 20.6) ----------------------------------------
+export type Replay2dMode = 'icon' | 'circle';
+/** One Replay 2D run: the frame record plus the per-frame update times of the Vehicle_Layer_2D. */
+export interface Replay2dMeasurement extends Measurement {
+  readonly mode: Replay2dMode;
+  /** Per-frame time of Interpolator + `buildReplayFeatures` + `setData`, ms. */
+  readonly updateMs: readonly number[];
+}
+export interface Replay2dRow extends Row {
+  readonly mode: Replay2dMode;
+  readonly updateMsP50: number | null;
+  readonly updateMsP95: number | null;
+}
+export function summarizeReplay2d(m: Replay2dMeasurement): Replay2dRow {
+  const sorted = [...m.updateMs].sort((a, b) => a - b);
+  return {
+    ...summarize(m),
+    mode: m.mode,
+    updateMsP50: percentile(sorted, 50),
+    updateMsP95: percentile(sorted, 95),
+  };
+}
+/**
+ * The Replay 2D hypotheses (A-20): fps p50 >= 30 and p5 >= 20 at 1,000 vehicles in icon mode; fps
+ * p50 >= 30 at 5,000 vehicles in circle mode. A verdict needs a number and a GPU renderer.
+ */
+export function evaluateReplay2dHypotheses(
+  rows: readonly Replay2dRow[],
+  env: Pick<Environment, 'webglRenderer'>,
+): HypothesisResult[] {
+  const gpu = !isSoftwareRenderer(env.webglRenderer);
+  const pick = (vehicles: number, mode: Replay2dMode): Replay2dRow[] =>
+    rows.filter((r) => r.measurement.vehiclesTarget === vehicles && r.mode === mode);
+  const decide = (
+    name: string,
+    selected: readonly Replay2dRow[],
+    values: readonly (number | null)[],
+    test: () => boolean,
+  ): HypothesisResult => {
+    if (selected.length === 0 || values.some((v) => v === null)) {
+      return { name, status: 'not measured', evidence: 'no number recorded' };
+    }
+    const evidence = values.map((v) => fixed(v, 1)).join(', ');
+    if (!gpu) {
+      return {
+        name,
+        status: 'not measured',
+        evidence: `${evidence}; measured on a software WebGL renderer only, which is not a GPU result`,
+      };
+    }
+    return { name, status: meetsOrNot(test()), evidence };
+  };
+  const icon = pick(1000, 'icon');
+  const circle = pick(5000, 'circle');
+  return [
+    decide(
+      'Replay 2D fps p50 >= 30 at 1,000 vehicles, icon mode',
+      icon,
+      icon.map((r) => r.fpsP50),
+      () => icon.every((r) => (r.fpsP50 as number) >= 30),
+    ),
+    decide(
+      'Replay 2D fps p5 >= 20 at 1,000 vehicles, icon mode',
+      icon,
+      icon.map((r) => r.fpsP5),
+      () => icon.every((r) => (r.fpsP5 as number) >= 20),
+    ),
+    decide(
+      'Replay 2D fps p50 >= 30 at 5,000 vehicles, circle mode',
+      circle,
+      circle.map((r) => r.fpsP50),
+      () => circle.every((r) => (r.fpsP50 as number) >= 30),
+    ),
+  ];
+}
+/** Markdown for the "Replay 2D" section of PERFORMANCE.md. Measures, asserts nothing. */
+export function formatReplay2dReport(rows: readonly Replay2dRow[], env: Environment): string {
+  const software = isSoftwareRenderer(env.webglRenderer);
+  const lines: string[] = [
+    '## Replay 2D benchmark run',
+    '',
+    `- Machine: ${env.machine}; CPU ${env.cpu}; RAM ${env.ramGiB.toFixed(0)} GiB; OS ${env.os}`,
+    `- Browser: ${env.browser}`,
+    `- WebGL renderer: ${env.webglRenderer === '' ? 'unknown' : env.webglRenderer} (${software ? 'SOFTWARE rendering: these numbers are NOT GPU numbers' : 'hardware'})`,
+    `- Commit ${env.commit}; date ${env.date}`,
+    `- Command: \`${env.command}\``,
+    `- Fixture source: ${env.fixtureSource}`,
+    '',
+    '| Vehicles | Mode | fps p50 | fps p5 | Update p50 | Update p95 | JS heap peak | First chunk |',
+    '|---|---|---|---|---|---|---|---|',
+  ];
+  for (const r of rows) {
+    const m = r.measurement;
+    lines.push(
+      `| ${m.vehiclesTarget === null ? 'n/a' : String(m.vehiclesTarget)} | ${r.mode} | ${fixed(r.fpsP50, 1)} | ` +
+        `${fixed(r.fpsP5, 1)} | ${fixed(r.updateMsP50, 2, ' ms')} | ${fixed(r.updateMsP95, 2, ' ms')} | ` +
+        `${fixed(r.heapPeakMiB, 1, ' MiB')} | ${fixed(m.firstChunkLatencyMs, 0, ' ms')} |`,
+    );
+  }
+  lines.push('', '| Hypothesis | Status | Evidence |', '|---|---|---|');
+  for (const h of evaluateReplay2dHypotheses(rows, env)) {
+    lines.push(`| ${h.name} | ${h.status} | ${h.evidence} |`);
+  }
+  lines.push('');
+  return lines.join('\n');
+}

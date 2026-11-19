@@ -11,6 +11,12 @@ import enUS from '../../shared/i18n/en-US.json';
 import esMX from '../../shared/i18n/es-MX.json';
 import { findBannedWording } from '../../shared/i18n/banned-wording';
 import { VEHICLE_MESH_SPECS } from '@simtj/playback';
+import {
+  REPLAY_CATALOG_EN,
+  REPLAY_CATALOG_ES,
+  translateReplay,
+  type ReplayKey,
+} from './replay/replay-catalog';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -108,5 +114,44 @@ describe('playback catalog', () => {
     expect(esMX.playback.noRun).toBe('No hay una corrida cargada');
     expect(enUS.playback.waitingForLiveSamples).toBe('Waiting for live samples.');
     expect(esMX.playback.waitingForLiveSamples).toBe('Esperando muestras en vivo.');
+  });
+});
+describe('Replay 2D catalog (task 31.6)', () => {
+  const keys = Object.keys(REPLAY_CATALOG_EN) as ReplayKey[];
+  it('has every key in both locales, non-empty, with the same placeholders', () => {
+    for (const key of keys) {
+      const en = REPLAY_CATALOG_EN[key];
+      const es = REPLAY_CATALOG_ES[key];
+      expect(en.length, key).toBeGreaterThan(0);
+      expect(es.length, key).toBeGreaterThan(0);
+      expect(es.match(/\{\w+\}/g) ?? [], key).toEqual(en.match(/\{\w+\}/g) ?? []);
+    }
+    expect(Object.keys(REPLAY_CATALOG_ES).sort()).toEqual([...keys].sort());
+  });
+  it('matches the approved legend labels and the disclosure exactly (17.11, 19.7)', () => {
+    expect(REPLAY_CATALOG_EN['legend.car']).toBe('Car or taxi');
+    expect(REPLAY_CATALOG_EN['legend.truck']).toBe('Truck, delivery van or tractor-trailer');
+    expect(REPLAY_CATALOG_EN['legend.bus']).toBe('Bus or coach');
+    expect(REPLAY_CATALOG_EN['legend.generic']).toBe('Other vehicle');
+    expect(REPLAY_CATALOG_EN.replay2dDisclosure).toBe(
+      'Simulated vehicles over synthetic demand, not observed traffic.',
+    );
+    expect(REPLAY_CATALOG_ES.replay2dDisclosure).toBe(
+      'Vehículos simulados con demanda sintética, no tráfico observado.',
+    );
+    expect(REPLAY_CATALOG_ES.repeat).toBe('Repetir');
+  });
+  it('holds no banned wording and names no motorcycle class', () => {
+    for (const locale of ['en-US', 'es-MX'] as const) {
+      const catalog = locale === 'en-US' ? REPLAY_CATALOG_EN : REPLAY_CATALOG_ES;
+      for (const key of keys) {
+        expect(findBannedWording(locale, catalog[key]), key).toEqual([]);
+        expect(catalog[key].toLowerCase(), key).not.toMatch(/motorcycle|motocicleta/);
+      }
+    }
+  });
+  it('translates from this file until the shell adds the key, and the shell wins after', () => {
+    expect(translateReplay('en-US', 'repeat')).toBe('Repeat');
+    expect(translateReplay('es-MX', 'legend.count', { count: '3' })).toBe('3 vehículos');
   });
 });

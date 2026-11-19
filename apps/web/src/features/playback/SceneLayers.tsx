@@ -31,6 +31,8 @@ import { createElevationSampler } from './terrain/elevation-sampler';
 import { createTerrainController, type TerrainController } from './terrain/terrain-controller';
 import { TerrainAttribution, TerrainToggle } from './terrain/TerrainToggle';
 import { prefersReducedMotion, startPlaybackLoop } from './controls/playback-loop';
+import { bindCanvasKeys } from './controls/canvas-keys';
+import { useReplayT } from './replay/replay-catalog';
 
 export interface SceneLayersProps {
   vm: PlaybackViewModel;
@@ -63,6 +65,7 @@ export interface SceneLayersProps {
 
 export function SceneLayers(p: SceneLayersProps): ReactElement | null {
   const t = useT();
+  const rt = useReplayT();
   const { map, status, terrainSourceId } = useMap();
   const ready = status === 'ready' && map !== null;
   const latest = useRef(p);
@@ -254,6 +257,11 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     });
   }, [ready, map, p.clock, p.deps.raf, p.deps.caf]);
 
+  // Keys on the map canvas container as well as on the controls (10.2, 18.7).
+  useEffect(() => {
+    if (!ready || p.clock === null) return undefined;
+    return bindCanvasKeys(map.getCanvasContainer(), p.clock, { t, rt });
+  }, [ready, map, p.clock, t, rt]);
   if (!ready) return null;
   const reduced = prefersReducedMotion(p.deps.matchMedia);
   return (

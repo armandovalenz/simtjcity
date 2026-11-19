@@ -1,4 +1,5 @@
 # baseline-fake (LABELLED FAKE)
+
 Copied unchanged from `services/simulation/fixtures/outputs/baseline-fake` (written by the Python
 runner with `--engine fake`; `sumoVersion` ends in `-fake`). **Nothing here came from a SUMO
 simulation.** SUMO is not installed on the development machine, so no real baseline was produced.

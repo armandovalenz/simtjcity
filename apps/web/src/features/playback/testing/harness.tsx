@@ -91,6 +91,8 @@ export interface HarnessOptions {
   run?: Record<string, unknown>;
   api?: (call: FetchCall) => Response | undefined;
   chunkStatus?: number;
+  /** Replaces the default routed 3D view, for example with the Replay 2D parts. */
+  view?: (p: { projectId: string; role: Role | null; deps: PlaybackDeps }) => ReactElement;
   /** Wraps the view, for example in an error boundary. */
   boundary?: (children: ReactElement) => ReactElement;
 }
@@ -175,7 +177,11 @@ export function renderPlayback(o: HarnessOptions): Harness {
             <MemoryRouter initialEntries={[o.url ?? PLAYBACK_URL]}>
               <LiveRegion />
               {(o.boundary ?? ((c: ReactElement) => c))(
-                <PlaybackView projectId={PROJECT_ID} role={o.role} deps={deps} />,
+                (o.view ?? ((p) => <PlaybackView {...p} />))({
+                  projectId: PROJECT_ID,
+                  role: o.role,
+                  deps,
+                }),
               )}
             </MemoryRouter>
           </ApiClientProvider>

@@ -921,7 +921,7 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
       const byName = (id: string) =>
         fns.find((f) => f.FunctionName === `SimTJ-${prefixWord(env)}-${id}`);
       const finalizer = byName('run-finalizer');
-      expect(finalizer?.MemorySize).toBeGreaterThanOrEqual(1024);
+      expect(finalizer?.MemorySize).toBe(2048);
       expect(finalizer?.Timeout).toBeGreaterThan(29);
       // Route-capable lifecycle functions stay within the API Gateway cap.
       for (const id of [

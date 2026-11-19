@@ -60,7 +60,7 @@ async function openReadyArea(): Promise<ReturnType<typeof renderEditor>> {
     },
     capture.spoken,
   );
-  await screen.findByRole('region', { name: 'Default synthetic demand' }, { timeout: 15_000 });
+  await screen.findByRole('region', { name: 'Area preparation' }, { timeout: 15_000 });
   await screen.findByText('Assumptions version', {}, { timeout: 15_000 });
   return view;
 }
@@ -74,28 +74,48 @@ async function tabUntil(
   expect(done()).toBe(true);
 }
 describe('Feature: 2d-editor default demand in a browser (Requirement 27)', () => {
-  it('creates the first scenario by keyboard with the default demand preselected (27.8, 27.18 local)', async () => {
+  it('creates the base scenario in one keyboard step with the default demand (27.8, 27.18 local)', async () => {
     const user = userEvent.setup();
     const view = await openReadyArea();
-    // The panel is reached by Tab.
-    const region = screen.getByRole('region', { name: 'Default synthetic demand' });
+    // The card is reached by Tab, then "Create base scenario" by Tab and Enter: no dialog.
+    const region = screen.getByRole('region', { name: 'Area preparation' });
     await tabUntil(user, () => document.activeElement === region);
-    // "Create scenario" by Tab and Enter.
     await tabUntil(
       user,
-      () => (document.activeElement as HTMLElement | null)?.textContent === 'Create scenario',
+      () => (document.activeElement as HTMLElement | null)?.textContent === 'Create base scenario',
+    );
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(view.api.calls.filter((c) => c.id === 'scenarios.create')).toHaveLength(1);
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const sent = view.api.calls.filter((c) => c.id === 'scenarios.create')[0];
+    expect(sent?.body).toEqual({
+      name: 'Base scenario',
+      areaId: AREA_ID,
+      demandRevisionId: DEFAULT_DEMAND_ID,
+    });
+  });
+  it('"Options" opens the dialog with the name prefilled and the default demand selected', async () => {
+    const user = userEvent.setup();
+    const view = await openReadyArea();
+    const region = screen.getByRole('region', { name: 'Area preparation' });
+    await tabUntil(user, () => document.activeElement === region);
+    await tabUntil(
+      user,
+      () => (document.activeElement as HTMLElement | null)?.textContent === 'Options',
     );
     await user.keyboard('{Enter}');
     const dialog = await screen.findByRole('dialog');
     await waitFor(() => {
       expect(document.activeElement).toBe(within(dialog).getByLabelText('Scenario name'));
     });
-    await user.keyboard('Primer escenario');
+    expect((document.activeElement as HTMLInputElement).value).toBe('Base scenario');
+    await user.keyboard('{Control>}a{/Control}Primer escenario');
     const def = within(dialog).getByRole<HTMLInputElement>('radio', {
       name: `${DEFAULT_DEMAND_ID} (synthetic, default)`,
     });
     expect(def.checked).toBe(true);
-    // Tab to "Create" without choosing a revision.
     await tabUntil(
       user,
       () => (document.activeElement as HTMLElement | null)?.textContent === 'Create',
@@ -124,8 +144,8 @@ describe('Feature: 2d-editor default demand in a browser (Requirement 27)', () =
         ),
       ).toEqual([]);
     };
-    await run(screen.getByRole('region', { name: 'Default synthetic demand' }));
-    await user.click(screen.getByRole('button', { name: 'Create scenario' }));
+    await run(screen.getByRole('region', { name: 'Area preparation' }));
+    await user.click(screen.getByRole('button', { name: 'Options' }));
     await run(await screen.findByRole('dialog'));
   });
 });

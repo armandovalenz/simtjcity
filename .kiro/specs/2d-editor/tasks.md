@@ -728,6 +728,11 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - _Requirements: 28.6_
   - [ ] 24.3 Hover highlight, pointer cursor and floating label chip; polygon drawing of zones
     - _Requirements: 28.6_
+- [x] 25. Area preparation card, advanced zones and non-overlapping inspector (Requirement 29)
+  - [x] 25.1 Merge the Area_Mode banner and Default_Demand_Panel into the checklist card; one-click "Create base scenario"; move zones and demand into "Advanced"
+    - _Requirements: 29.1, 29.2, 29.3, 29.4_
+  - [x] 25.2 Stop flex shrink in the side column, wrap identifiers, collapse turn movements; add the no-overlap browser test
+    - _Requirements: 29.5, 29.6_
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.

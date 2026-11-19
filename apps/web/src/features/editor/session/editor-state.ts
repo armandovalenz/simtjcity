@@ -267,13 +267,15 @@ export interface DefaultDemandState {
   readonly correlationId: string;
   readonly poll: DefaultDemandPoll;
   readonly details: DefaultDemandDetails;
-  /** The "Retry default demand" request (27.6). */
+  /** The "Retry" request (27.6). */
   readonly retry: WriteState;
   /** The loaded version's demand revision has `origin` `DEFAULT` (27.13). */
   readonly versionDemandIsDefault: boolean;
 }
 export interface CreateScenarioState {
   readonly open: boolean;
+  /** One-click creation in progress: no dialog until it needs the user. */
+  readonly quick: boolean;
   readonly name: string;
   readonly revisions: RevisionList;
   readonly selectedId: string | null;
@@ -369,6 +371,7 @@ export function initialDefaultDemand(): DefaultDemandState {
 export function initialCreateScenario(): CreateScenarioState {
   return {
     open: false,
+    quick: false,
     name: '',
     revisions: { kind: 'idle' },
     selectedId: null,

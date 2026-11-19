@@ -12,6 +12,7 @@ import {
   type RefObject,
 } from 'react';
 import { ErrorMessage, announce, buttonClass, CONTROL_CLASS } from '../../../shared';
+import { revealAdvanced } from '../panels/advanced-id';
 import { SyntheticDemandBanner } from '../demand/SyntheticDemandBanner';
 import { useEditorT } from '../i18n/editor-messages';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
@@ -66,7 +67,8 @@ export function CreateScenarioDialog(props: {
   const groupErrId = useId();
   const reasonId = useId();
   const cs = state.createScenario;
-  const open = cs?.open === true;
+  // A one-click creation shows no dialog until it needs the user (it clears `quick` on failure).
+  const open = cs?.open === true && !cs.quick;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -193,6 +195,7 @@ export function CreateScenarioDialog(props: {
               type="button"
               className={buttonClass()}
               onClick={() => {
+                revealAdvanced();
                 afterCloseFocus.current = document.getElementById('ed-zones-h');
                 close();
               }}

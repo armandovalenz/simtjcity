@@ -7,9 +7,7 @@ import type { KeyboardEvent, ReactElement, ReactNode } from 'react';
 import { ErrorMessage, MapProvider } from '../../shared';
 import { PickerHome } from './home/PickerHome';
 import { ModeIndicator } from './panels/ModeIndicator';
-import { AreaModeBanner } from './area-mode/AreaModeBanner';
 import { DefaultDemandPanel } from './demand/DefaultDemandPanel';
-import { DemandPanel } from './demand/DemandPanel';
 import { DesireFilterProvider } from './demand/desire-filter';
 import { useEditorT } from './i18n/editor-messages';
 import { BoxLayer } from './map/BoxLayer';
@@ -20,8 +18,7 @@ import { ZoneVertexLayer } from './map/ZoneVertexLayer';
 import { BoxHandle } from './study-area/BoxHandle';
 import { StudyAreaSelector } from './study-area/StudyAreaSelector';
 import { statusKey } from './study-area/area-status';
-import { ZoneDrawingTool } from './zones/ZoneDrawingTool';
-import { ZoneList } from './zones/ZoneList';
+import { AdvancedSection } from './panels/AdvancedSection';
 import { NetworkOverlay } from './map/NetworkOverlay';
 import { ConflictDialog } from './panels/ConflictDialog';
 import { FEATURE_LIST_ID, FeatureList } from './panels/FeatureList';
@@ -42,7 +39,9 @@ const LAYOUT = 'grid items-start gap-4 lg:grid-cols-[minmax(320px,400px)_minmax(
 const EDIT_LAYOUT = 'grid items-start gap-3 lg:grid-cols-[auto_minmax(0,1fr)_minmax(320px,400px)]';
 const SIDE_SCROLL = 'lg:col-start-3 lg:row-start-1 lg:max-h-[78vh] lg:overflow-y-auto';
 const MAP_CENTER = 'lg:col-start-2 lg:row-start-1';
-const SIDE_COLUMN = 'flex min-w-0 flex-col gap-4';
+// `[&>*]:shrink-0`: in this height-limited column a card with an explicit `min-h-*` loses its
+// automatic content minimum and shrinks below its content, painting over the card below it.
+const SIDE_COLUMN = 'flex min-w-0 flex-col gap-4 [&>*]:shrink-0';
 const MAP_FRAME =
   'relative h-[70vh] min-h-[480px] overflow-hidden rounded-lg border border-line bg-sunken';
 
@@ -164,9 +163,8 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
         </header>
         <div className={EDIT_LAYOUT}>
           <ToolRail />
-          <div className={`${SIDE_COLUMN} ${SIDE_SCROLL}`}>
+          <div className={`${SIDE_COLUMN} ${SIDE_SCROLL}`} data-testid="editor-side-column">
             <ReadOnlyBanner />
-            <AreaModeBanner />
             <DefaultDemandPanel />
             {showLayers ? <NetworkViewPanel /> : null}
             <FeatureList />
@@ -178,9 +176,7 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
             <ConflictDialog />
             <DisclosureLabels />
             <ResultsPlaceholder />
-            <ZoneList />
-            <ZoneDrawingTool />
-            <DemandPanel />
+            <AdvancedSection />
           </div>
           <div className={`${MAP_FRAME} ${MAP_CENTER}`}>
             <MapProvider initialView={INITIAL_VIEW}>

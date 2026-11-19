@@ -218,11 +218,7 @@ describe('Feature: 2d-editor dialogs and keyboard on a real browser (Requirement
       },
       capture.spoken,
     );
-    const open = await screen.findByRole(
-      'button',
-      { name: 'Create scenario' },
-      { timeout: 15_000 },
-    );
+    const open = await screen.findByRole('button', { name: 'Options' }, { timeout: 15_000 });
     await screen.findByText('Zone set zones-test0001', {}, { timeout: 15_000 });
     await user.click(open);
     const dialog = await screen.findByRole('dialog');
@@ -237,7 +233,7 @@ describe('Feature: 2d-editor dialogs and keyboard on a real browser (Requirement
     await expectNoViolations(dialog);
     await user.keyboard('{Escape}');
     await waitFor(() => {
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Create scenario' }));
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Options' }));
     });
   });
 
@@ -253,11 +249,7 @@ describe('Feature: 2d-editor dialogs and keyboard on a real browser (Requirement
       },
       capture.spoken,
     );
-    const open = await screen.findByRole(
-      'button',
-      { name: 'Create scenario' },
-      { timeout: 15_000 },
-    );
+    const open = await screen.findByRole('button', { name: 'Options' }, { timeout: 15_000 });
     await screen.findByText('Zone set zones-test0001', {}, { timeout: 15_000 });
     await user.click(open);
     const dialog = await screen.findByRole('dialog');
@@ -290,11 +282,7 @@ describe('Feature: 2d-editor dialogs and keyboard on a real browser (Requirement
       },
       capture.spoken,
     );
-    const open = await screen.findByRole(
-      'button',
-      { name: 'Create scenario' },
-      { timeout: 15_000 },
-    );
+    const open = await screen.findByRole('button', { name: 'Options' }, { timeout: 15_000 });
     await screen.findByText('Zone set zones-test0001', {}, { timeout: 15_000 });
     await user.click(open);
     const dialog = await screen.findByRole('dialog');

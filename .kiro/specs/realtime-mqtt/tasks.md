@@ -429,6 +429,16 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 - Task 1.1 is a shared-file task and merges before any task that imports its dependencies. The prerequisite tests of 1.2 and 1.3 must pass before task 2 starts, and the shell prerequisite test of 1.4 before task 8.
 - Criteria 1.10, 1.11 and 1.15 and the cloud G4 run are human-run after a human-approved deploy, with the script of 12.3; the plan verifies their local equivalents only.
 
+- [x] 15. Terminal state without reload (live bug fix, Requirement 21)
+  - [x] 15.1 Reducer sets `completed` when any applied event first makes the status terminal; the controller verifies on it (Root cause: the terminal `run.stage` made `run.completed` TERMINAL_IGNORED, so no verification ran)
+    - Test: `controller-producer-sequence.test.ts` (real producer sequence)
+    - _Requirements: 21.1, 21.6_
+  - [x] 15.2 Fallback poll of `GET /runs/{runId}` with 5 s to 30 s backoff on stale, progress 100 %, offline and exhausted re-reads; log dropped events
+    - Tests: `controller-producer-sequence.test.ts` (fake clock), `controller-core.test.ts`
+    - _Requirements: 21.2, 21.3, 21.4, 21.5_
+  - [x] 15.3 Component test: replay link without reload
+    - Test: `RunStatusPanel.live-terminal.test.tsx`
+    - _Requirements: 21.6_
 ## Task Dependency Graph
 
 ```json

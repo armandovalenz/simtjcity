@@ -57,6 +57,11 @@ export const RESYNC_QUEUE_LIMIT = 64;
 export const VERIFY_REREAD_DELAYS_MS = [2_000, 4_000, 8_000] as const;
 /** The refresh starts this many seconds before the access token expires (RT-9). */
 export const REFRESH_LEAD_SECONDS = 240;
+export const POLL_FIRST_DELAY_MS = 5_000;
+export const POLL_MAX_DELAY_MS = 30_000;
+/** Bounded backoff of the authoritative fallback poll: 5 s, 10 s, 20 s, then 30 s. */
+export const pollDelayMs = (n: number): number =>
+  Math.min(POLL_MAX_DELAY_MS, POLL_FIRST_DELAY_MS * 2 ** Math.min(n, 10));
 const REFRESH_RETRY_MS = 30_000;
 const REFRESH_GIVE_UP_SECONDS = 30;
 
@@ -103,6 +108,7 @@ export function createControllerCore(
   let hasPublished = false;
   let replayEmitted = false;
   let verifying = false;
+  let polling = false;
   let cycling = false;
   let loading = false;
   let currentExp: number | null = null;
@@ -125,6 +131,8 @@ export function createControllerCore(
   const activeLink = (): Link | null => active;
   const pendingLink = (): Link | null => pending;
   const expNow = (): number | null => currentExp;
+  const isFinal = (): boolean => core.phase === 'final';
+  const isVerifying = (): boolean => verifying;
 
   function log(
     category: string,
@@ -302,6 +310,9 @@ export function createControllerCore(
       return;
     }
     core.displayed = r.state;
+    if (r.outcome === 'STALE' || r.outcome === 'TERMINAL_IGNORED') {
+      log(`EVENT_${r.outcome}`, { sequence: r.state.lastEventsSequence }, 'info');
+    }
     if (r.warningsTruncatedNow) log('REALTIME_WARNINGS_TRUNCATED');
     if (r.telemetry !== null) {
       // A false return means the bus guard dropped it and already logged.
@@ -309,6 +320,10 @@ export function createControllerCore(
     }
     refreshLive();
     if (r.completed) void verify(g);
+    else if (core.displayed.progressPercent === 100 && !isTerminalStatus(core.displayed.status)) {
+      // Progress reached 100 %: the terminal events may be lost, so confirm with a read.
+      startPoll(g);
+    }
   }
 
   // ---- load, resync, finalize --------------------------------------------------------------
@@ -459,6 +474,7 @@ export function createControllerCore(
       if (!alive(g)) return;
       core.connection = { kind: 'offline' };
       refreshLive();
+      startPoll(g);
     } finally {
       cycling = false;
     }
@@ -521,7 +537,41 @@ export function createControllerCore(
       }
     } finally {
       verifying = false;
+      // Re-reads exhausted without a terminal status: keep asking, with a longer backoff.
+      if (alive(g) && !isFinal()) startPoll(g);
     }
+  }
+
+  // ---- fallback poll of GET /runs/{runId} (Requirement 21) -------------------------------------
+
+  function startPoll(g: number): void {
+    if (polling || verifying || !alive(g) || isFinal()) return;
+    polling = true;
+    void (async () => {
+      try {
+        for (let n = 0; ; n += 1) {
+          if (!(await wait(pollDelayMs(n), g))) return;
+          if (isFinal()) return;
+          if (isVerifying()) continue;
+          const res = await fetchRun();
+          if (!alive(g) || isFinal()) return;
+          if (!res.ok) {
+            log('REALTIME_POLL_FAILED', { correlationId: res.error.envelope.correlationId });
+            continue;
+          }
+          fold(res.data, 'resync');
+          if (isTerminalStatus(res.data.status)) {
+            finalize(res.data);
+            return;
+          }
+          refreshLive();
+        }
+      } catch {
+        log('REALTIME_POLL_FAILED', {}, 'error');
+      } finally {
+        polling = false;
+      }
+    })();
   }
 
   // ---- make-before-break token refresh (RT-9, 11.2) -----------------------------------------
@@ -627,6 +677,7 @@ export function createControllerCore(
     hasPublished = false;
     replayEmitted = false;
     verifying = false;
+    polling = false;
     cycling = false;
     currentExp = null;
     topics = buildRunTopics(d.config.envName, target.projectId, target.runId);
@@ -636,8 +687,10 @@ export function createControllerCore(
       setLabel: (v) => {
         d.setLiveLabel(d.bus, v);
       },
-      onChange: () => {
+      onChange: (derived) => {
         publishSnapshot();
+        // The stale window elapsed with no event: ask the authoritative read (Requirement 21).
+        if (derived.stale) startPoll(g);
       },
     });
 

@@ -23,6 +23,7 @@ import { NoRolePage } from './pages/NoRolePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProjectOverview } from './projects/ProjectOverview';
 import { ProjectPicker } from './projects/ProjectPicker';
+import { ReplayRoute } from './replay/ReplayRoute';
 
 export interface AppRoutesProps {
   readonly fallbackMode: LabelBarProps['fallbackMode'];
@@ -91,6 +92,19 @@ function routeTree({ fallbackMode, onSignOut }: AppRoutesProps): ReactElement {
     />
   );
 
+  const replayRoute = (path: string): ReactElement => (
+    <Route
+      path={path}
+      element={guarded(
+        'playback',
+        <ProjectScope>
+          <ReplayRoute />
+        </ProjectScope>,
+        ROUTE_PERMISSION_TABLE.playback.permission,
+        FULL_HEIGHT_FEATURES.has('playback'),
+      )}
+    />
+  );
   return (
     <>
       <Route path="/sign-in" element={publicRoute('signIn', <SignInPage />)} />
@@ -109,7 +123,10 @@ function routeTree({ fallbackMode, onSignOut }: AppRoutesProps): ReactElement {
         )}
       />
       {featureRoute('editor', 'editor')}
-      {featureRoute('playback', 'playback')}
+      {/* The replay page (3D by default, `?view=2d` for Replay 2D). The realtime panel's "Open
+          replay" link and the benchmark (`/replay`) both land on it. */}
+      {replayRoute(ROUTE_PERMISSION_TABLE.playback.path)}
+      {replayRoute('/projects/:projectId/replay')}
       <Route
         path={ROUTE_PERMISSION_TABLE.live.path}
         element={guarded(

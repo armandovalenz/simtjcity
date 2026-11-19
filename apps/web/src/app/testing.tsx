@@ -262,6 +262,13 @@ export interface Screen extends RenderResult {
   requests(method: string, pathPrefix: string): FetchCall[];
 }
 
+/** `path` may carry a query string (`/a?b=1`); the router wants `pathname` and `search` apart. */
+function splitPath(path: string): { pathname: string; search: string } {
+  const at = path.indexOf('?');
+  return at < 0
+    ? { pathname: path, search: '' }
+    : { pathname: path.slice(0, at), search: path.slice(at) };
+}
 export function renderScreen(ui: ReactElement, o: ScreenOptions): Screen {
   const { reader, writer } = createSessionStore();
   installSessionReader(reader);
@@ -330,7 +337,7 @@ export function renderScreen(ui: ReactElement, o: ScreenOptions): Screen {
         ],
       },
     ],
-    { initialEntries: [{ pathname: path, state: o.state }] },
+    { initialEntries: [{ ...splitPath(path), state: o.state }] },
   );
 
   const result = render(

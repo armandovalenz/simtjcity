@@ -7,6 +7,7 @@
 import type { ComponentType } from 'react';
 import type { RealtimeControllerFactory } from '../../shared/realtime-host/realtime-host';
 import type { LiveParts } from './live-parts';
+import type { ReplayParts } from './replay-parts';
 import { FeatureNotAvailable } from './FeatureNotAvailable';
 import { pickRealtimeController, type RealtimeControllerModule } from './pick-realtime-controller';
 import {
@@ -30,6 +31,7 @@ export function createFeatureRegistry(loaders: FeatureLoaders): {
   readonly FEATURES: Readonly<Record<FeatureName, RetryableLazy>>;
   readonly loadRealtimeController: () => Promise<RealtimeControllerFactory>;
   readonly loadLiveParts: () => Promise<LiveParts>;
+  readonly loadReplayParts: () => Promise<ReplayParts>;
 } {
   const load = (name: FeatureName): Promise<unknown> | undefined => loaders[entryPath(name)]?.();
   const FEATURES = Object.fromEntries(
@@ -62,6 +64,30 @@ export function createFeatureRegistry(loaders: FeatureLoaders): {
       }
       return { SumoNetworkView: view, useLiveVehiclePoints: hook } as LiveParts;
     },
+    /** The playback Replay 2D exports plus the editor's `SumoNetworkView`. Rejects if any is absent. */
+    loadReplayParts: async () => {
+      const [playback, editor] = (await Promise.all([load('playback'), load('editor')])) as [
+        Record<string, unknown> | undefined,
+        Record<string, unknown> | undefined,
+      ];
+      const found: Record<string, unknown> = {};
+      for (const [source, name] of [
+        [playback, 'ReplaySessionProvider'],
+        [playback, 'useReplaySession'],
+        [playback, 'PlaybackView3D'],
+        [playback, 'Replay2DLayer'],
+        [playback, 'ReplayControls'],
+        [playback, 'ReplayLegend'],
+        [playback, 'ReplayDisclosure'],
+        [playback, 'ViewModeSwitch'],
+        [editor, 'SumoNetworkView'],
+      ] as const) {
+        const value = source?.[name];
+        if (typeof value !== 'function') throw new Error(`${name} is not exported`);
+        found[name] = value;
+      }
+      return found as unknown as ReplayParts;
+    },
   };
 }
 
@@ -73,3 +99,5 @@ export const FEATURES = registry.FEATURES;
 export const loadRealtimeController = registry.loadRealtimeController;
 /** One dynamic import per feature, the same chunks the routes use. */
 export const loadLiveParts = registry.loadLiveParts;
+/** One dynamic import per feature, the same chunks the routes use. */
+export const loadReplayParts = registry.loadReplayParts;

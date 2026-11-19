@@ -10,8 +10,8 @@ Sizes stay inside the Contract_Constants bounds, so a document is never rejected
 alone. IDs use a short lowercase alphanumeric suffix, so they match ``ID_PATTERNS``.
 
 Strategies: ``ids(prefix)``, ``sumo_ids()``, ``operations()``, ``patch_sets()``,
-``network_id_indexes()``, ``planning_proposals()``, ``runs()``, ``result_manifests()`` and
-``comparison_results()``.
+``network_id_indexes()``, ``planning_proposals()``, ``runs()``, ``result_manifests()``,
+``signal_state_chunks()`` and ``comparison_results()``.
 """
 
 from typing import Any
@@ -20,6 +20,7 @@ from hypothesis import strategies as st
 
 from simtj_contracts._generated.constants import (
     BETTER_DIRECTION,
+    CONNECTION_STATES,
     D02_METRICS,
     MAX_COMPARISON_RUNS,
     MAX_STOPS_PER_ROUTE,
@@ -233,7 +234,8 @@ def result_manifests(draw: st.DrawFn) -> dict[str, Any]:
     unroutable = draw(st.integers(0, requested))
     by_class = {name: _per_class_counts(0, 0) for name in VEHICLE_CLASSES if name != "bus"}
     by_class["passenger"] = _per_class_counts(requested, unroutable)
-    return {
+    duration = draw(st.integers(60, 7200))
+    wire: dict[str, Any] = {
         "schemaVersion": "1.0.0",
         "runId": run_id,
         "status": "SUCCEEDED",
@@ -242,7 +244,7 @@ def result_manifests(draw: st.DrawFn) -> dict[str, Any]:
         "networkRevisionId": draw(ids("net")),
         "demandRevisionId": draw(ids("demand")),
         "seed": draw(st.integers(0, 2_147_483_647)),
-        "durationSeconds": draw(st.integers(60, 7200)),
+        "durationSeconds": duration,
         "runFingerprint": CHECKSUM,
         "correlationId": CORRELATION_ID,
         "labels": ["SIMULATED", "SYNTHETIC_DEMAND"],
@@ -272,6 +274,71 @@ def result_manifests(draw: st.DrawFn) -> dict[str, Any]:
         },
         "candidateIdMapKey": f"{prefix}/candidate-id-map.json",
         "unroutableTripsKey": f"{prefix}/unroutable-trips.json",
+    }
+    # DC-44: the signal fields are optional. 0: absent; 1: `signalStateKeys: []` (exported, no
+    # signalized junction); 2 to 3: one or two chunks, aligned and checksummed.
+    signal_mode = draw(st.integers(0, 3))
+    if signal_mode >= 1:
+        count = signal_mode - 1
+        keys = [f"{prefix}/signal-states-{index + 1:04d}.json.gz" for index in range(count)]
+        wire["signalStateKeys"] = keys
+        if count > 0:
+            wire["signalStateChunks"] = [
+                {
+                    "chunkIndex": index + 1,
+                    "startSeconds": index * duration // count,
+                    "endSeconds": (index + 1) * duration // count,
+                }
+                for index in range(count)
+            ]
+            wire["artifactChecksums"] = [
+                *wire["artifactChecksums"],
+                *({"s3Key": key, "checksum": CHECKSUM} for key in keys),
+            ]
+    if draw(st.booleans()):
+        wire["inputSummary"] = {
+            "transitRouteCount": draw(st.integers(0, 200)),
+            "signalizedJunctionCount": draw(st.integers(0, 10_000)),
+        }
+    return wire
+
+
+@st.composite
+def _signal_change_list(draw: st.DrawFn, tls_id: str, start: int, end: int) -> dict[str, Any]:
+    link_count = draw(st.integers(1, 12))
+    state = st.text(alphabet=CONNECTION_STATES, min_size=link_count, max_size=link_count)
+    initial = draw(state)
+    times = sorted(draw(st.sets(st.integers(start + 1, end), max_size=3)))
+    changes: list[dict[str, Any]] = []
+    previous = initial
+    for t in times:
+        candidate = draw(state)
+        if candidate == previous:
+            first = CONNECTION_STATES[
+                (CONNECTION_STATES.index(candidate[0]) + 1) % len(CONNECTION_STATES)
+            ]
+            candidate = first + candidate[1:]
+        changes.append({"t": t, "state": candidate})
+        previous = candidate
+    return {"tlsId": tls_id, "linkCount": link_count, "initial": initial, "changes": changes}
+
+
+@st.composite
+def signal_state_chunks(draw: st.DrawFn) -> dict[str, Any]:
+    """A ``SignalStateChunk`` obeying Requirements 5.2 and 5.3 (DC-44): ``start < end``, distinct
+    ``tlsId``, state strings of ``linkCount`` link-state characters, no repeated state and
+    strictly increasing change times inside ``(startSeconds, endSeconds]``."""
+    start = draw(st.integers(0, 40_000))
+    end = start + draw(st.integers(1, 600))
+    count = draw(st.integers(0, 3))
+    return {
+        "schemaVersion": "1.0.0",
+        "runId": draw(ids("run")),
+        "networkRevisionId": draw(ids("net")),
+        "chunkIndex": draw(st.integers(1, 100)),
+        "startSeconds": start,
+        "endSeconds": end,
+        "signals": [draw(_signal_change_list(f"J{index}", start, end)) for index in range(count)],
     }
 
 

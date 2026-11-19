@@ -4442,6 +4442,16 @@ class ArtifactChecksum(ContractModel):
     s3_key: Annotated[str, Field(alias="s3Key", max_length=1024, min_length=1)]
 
 
+class InputSummary(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    signalized_junction_count: Annotated[
+        int, Field(alias="signalizedJunctionCount", ge=0, le=10000)
+    ]
+    transit_route_count: Annotated[int, Field(alias="transitRouteCount", ge=0, le=200)]
+
+
 class ByVehicleClass2(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -4464,6 +4474,18 @@ class Routability1(ContractModel):
     requested_trips: Annotated[int, Field(alias="requestedTrips", ge=0, le=10000000)]
     routed_trips: Annotated[int, Field(alias="routedTrips", ge=0, le=10000000)]
     unroutable_trips: Annotated[int, Field(alias="unroutableTrips", ge=0, le=10000000)]
+
+
+class SignalStateChunkRange(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    chunk_index: Annotated[int, Field(alias="chunkIndex", ge=1, le=100)]
+    end_seconds: Annotated[float, Field(alias="endSeconds", ge=0.0, le=86400.0)]
+    start_seconds: Annotated[float, Field(alias="startSeconds", ge=0.0, le=86400.0)]
+
+
+type SignalStateKey = Annotated[str, Field(max_length=1024, min_length=1)]
 
 
 class StageTimings(ContractModel):
@@ -4504,7 +4526,7 @@ class ResultManifest(ContractModel):
         extra="forbid",
     )
     artifact_checksums: Annotated[
-        list[ArtifactChecksum], Field(alias="artifactChecksums", max_length=9999)
+        list[ArtifactChecksum], Field(alias="artifactChecksums", max_length=10101)
     ]
     candidate_id_map_key: Annotated[
         str, Field(alias="candidateIdMapKey", max_length=1024, min_length=1)
@@ -4523,6 +4545,9 @@ class ResultManifest(ContractModel):
     edge_metrics_key: Annotated[
         str | MISSING, Field(alias="edgeMetricsKey", max_length=1024, min_length=1)
     ] = MISSING
+    input_summary: Annotated[
+        InputSummary | MISSING, Field(alias="inputSummary", title="InputSummary")
+    ] = MISSING
     labels: Annotated[list[Literal["SIMULATED", "SYNTHETIC_DEMAND"]], Field(max_length=2)]
     metrics_key: Annotated[
         str | MISSING, Field(alias="metricsKey", max_length=1024, min_length=1)
@@ -4539,6 +4564,13 @@ class ResultManifest(ContractModel):
         Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
     ]
     seed: Annotated[int, Field(ge=0, le=2147483647)]
+    signal_state_chunks: Annotated[
+        list[SignalStateChunkRange] | MISSING,
+        Field(alias="signalStateChunks", max_length=100),
+    ] = MISSING
+    signal_state_keys: Annotated[
+        list[SignalStateKey] | MISSING, Field(alias="signalStateKeys", max_length=100)
+    ] = MISSING
     stage_timings: Annotated[StageTimings, Field(alias="stageTimings")]
     status: Literal["SUCCEEDED", "FAILED", "CANCELLED"]
     sumo_config_checksum: Annotated[
@@ -5190,7 +5222,7 @@ class Manifest(ContractModel):
         extra="forbid",
     )
     artifact_checksums: Annotated[
-        list[ArtifactChecksum], Field(alias="artifactChecksums", max_length=9999)
+        list[ArtifactChecksum], Field(alias="artifactChecksums", max_length=10101)
     ]
     candidate_id_map_key: Annotated[
         str, Field(alias="candidateIdMapKey", max_length=1024, min_length=1)
@@ -5209,6 +5241,9 @@ class Manifest(ContractModel):
     edge_metrics_key: Annotated[
         str | MISSING, Field(alias="edgeMetricsKey", max_length=1024, min_length=1)
     ] = MISSING
+    input_summary: Annotated[
+        InputSummary | MISSING, Field(alias="inputSummary", title="InputSummary")
+    ] = MISSING
     labels: Annotated[list[Literal["SIMULATED", "SYNTHETIC_DEMAND"]], Field(max_length=2)]
     metrics_key: Annotated[
         str | MISSING, Field(alias="metricsKey", max_length=1024, min_length=1)
@@ -5225,6 +5260,13 @@ class Manifest(ContractModel):
         Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
     ]
     seed: Annotated[int, Field(ge=0, le=2147483647)]
+    signal_state_chunks: Annotated[
+        list[SignalStateChunkRange] | MISSING,
+        Field(alias="signalStateChunks", max_length=100),
+    ] = MISSING
+    signal_state_keys: Annotated[
+        list[SignalStateKey] | MISSING, Field(alias="signalStateKeys", max_length=100)
+    ] = MISSING
     stage_timings: Annotated[StageTimings, Field(alias="stageTimings")]
     status: Literal["SUCCEEDED", "FAILED", "CANCELLED"]
     sumo_config_checksum: Annotated[
@@ -5367,7 +5409,7 @@ class RunResultsView(ContractModel):
     )
     manifest: Manifest
     run: Run1
-    urls: Annotated[list[Url], Field(max_length=10001)]
+    urls: Annotated[list[Url], Field(max_length=10101)]
 
 
 class Counts1(ContractModel):
@@ -5569,6 +5611,45 @@ class ScenarioVersion1(ContractModel):
     ]
     status: Literal["READY"]
     version_id: Annotated[str, Field(alias="versionId", pattern="^v[0-9]{6}$")]
+
+
+class SignalChange(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    state: Annotated[str, Field(max_length=1024, min_length=1, pattern="^[Mm=swZ\\-OoGgruYy]+$")]
+    t: Annotated[float, Field(ge=0.0, le=86400.0)]
+
+
+class SignalChangeList(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    changes: Annotated[list[SignalChange], Field(max_length=20000)]
+    initial: Annotated[str, Field(max_length=1024, min_length=1, pattern="^[Mm=swZ\\-OoGgruYy]+$")]
+    link_count: Annotated[int, Field(alias="linkCount", ge=1, le=1024)]
+    tls_id: Annotated[
+        str,
+        Field(alias="tlsId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
+    ]
+
+
+class SignalStateChunk(ContractModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    chunk_index: Annotated[int, Field(alias="chunkIndex", ge=1, le=100)]
+    end_seconds: Annotated[float, Field(alias="endSeconds", ge=0.0, le=86400.0)]
+    network_revision_id: Annotated[
+        str, Field(alias="networkRevisionId", pattern="^net-[a-z0-9][a-z0-9-]{0,47}$")
+    ]
+    run_id: Annotated[str, Field(alias="runId", pattern="^run-[a-z0-9][a-z0-9-]{0,47}$")]
+    schema_version: Annotated[
+        str,
+        Field(alias="schemaVersion", max_length=32, pattern="^1\\.0\\.(0|[1-9][0-9]*)$"),
+    ]
+    signals: Annotated[list[SignalChangeList], Field(max_length=2000)]
+    start_seconds: Annotated[float, Field(alias="startSeconds", ge=0.0, le=86400.0)]
 
 
 type Coordinate7ItemItem = Annotated[float, Field(ge=-180.0, le=180.0)]

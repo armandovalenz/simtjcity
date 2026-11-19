@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/endSeconds"
+  ],
+  "fieldCodes": {
+    "/endSeconds": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "5.1"
+  ],
+  "refinements": []
+}

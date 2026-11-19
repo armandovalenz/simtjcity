@@ -1,0 +1,15 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/inputSummary/transitRouteCount"
+  ],
+  "fieldCodes": {
+    "/inputSummary/transitRouteCount": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "5.4"
+  ],
+  "refinements": [
+    "RF-08"
+  ]
+}

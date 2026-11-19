@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "1.0.0",
+  "runId": "run-zonario01",
+  "networkRevisionId": "net-zonario01",
+  "chunkIndex": 1,
+  "startSeconds": 0,
+  "endSeconds": 600,
+  "signals": [
+    {
+      "tlsId": "J12",
+      "linkCount": 8,
+      "initial": "GGggrrrr",
+      "changes": [
+        {
+          "t": 32,
+          "state": "yyyyrrrr"
+        },
+        {
+          "t": 35,
+          "state": "rrrrGGgg"
+        },
+        {
+          "t": 601,
+          "state": "rrrryyyy"
+        }
+      ]
+    },
+    {
+      "tlsId": "cluster_1_2",
+      "linkCount": 4,
+      "initial": "GrGr",
+      "changes": [
+        {
+          "t": 600,
+          "state": "rGrG"
+        }
+      ]
+    }
+  ]
+}

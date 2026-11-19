@@ -44,8 +44,8 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 
 ## Tasks
 
-- [ ] 1. Contracts PR (X-02, merges first)
-  - [ ] 1.1 Add the `SignalStateChunk` contract and signal constants
+- [x] 1. Contracts PR (X-02, merges first)
+  - [x] 1.1 Add the `SignalStateChunk` contract and signal constants
     - **Owner:** `contracts-agent`.
     - Add `packages/contracts/src/run/signal-state-chunk.ts` with `SignalStateChunkSchema`, `SignalChangeListSchema` and the refinements of Requirement 5.2 and 5.3 (strictly increasing `t` inside `(startSeconds, endSeconds]`, state length equals `linkCount`, no repeated state, `DUPLICATE` `tlsId`, characters in `CONNECTION_STATES`). Register it in `registry.ts` with `CURRENT_SCHEMA_VERSION.SignalStateChunk`.
     - Add `packages/contracts/src/constants/signals.ts` with `SIGNAL_CHUNK_SECONDS`, `MAX_SIGNAL_STATE_KEYS`, `MAX_SIGNALS_PER_CHUNK`, `MAX_SIGNAL_CHANGES_PER_CHUNK`, `MAX_SIGNAL_CHUNK_BYTES`, `DEFAULT_SIGNAL_HEAD_LIMIT` with the starting values of A-04, and add them to the bounds table and the Python `_generated/constants.py` with the parity test.
@@ -53,21 +53,22 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Add a `signalStateChunkKey(runId, chunkIndex)` Key_Builder function in TypeScript and Python with a parity fixture.
     - Verify: `pnpm --filter @simtj/contracts build`, `pnpm --filter @simtj/contracts test`, `uv run pytest packages/contracts/python`.
     - _Requirements: 5.1, 5.2, 5.3, 5.7, 5.8_
-  - [ ] 1.2 Extend `ResultManifest` and `RunResultsView`
+  - [x] 1.2 Extend `ResultManifest` and `RunResultsView`
     - **Owner:** `contracts-agent`.
     - Add optional `signalStateKeys`, `signalStateChunks` and `inputSummary` (`transitRouteCount`, `signalizedJunctionCount`) to `ResultManifestSchema` in `run.ts`, with the refinements: unique keys, a matching `artifactChecksums` entry per key, `signalStateChunks` aligned by position, ordered, non-overlapping and within `durationSeconds`. Keep every existing field and fixture valid.
     - Include `signalStateKeys` in the presigned `urls` rule of `RunResultsView` and raise `MAX_RESULT_URLS` (and its Python twin) so that trajectory, signal, metrics and edge-metrics keys fit.
     - Add fixtures: a manifest with signals, with `signalStateKeys: []`, without signal fields, and one invalid per refinement.
     - Verify: as task 1.1.
     - _Requirements: 5.4, 5.5, 5.6, 5.10_
-  - [ ] 1.3 Default-demand version, arbitraries and records
+  - [x] 1.3 Default-demand version, arbitraries and records
     - **Owner:** `contracts-agent`.
     - Set `DEFAULT_DEMAND_ASSUMPTIONS_VERSION` to `default-demand-1.1.0` in `constants/default-demand.ts` and the Python twin; keep `ASSUMPTIONS_VERSION_PATTERN`; keep the `default-demand-1.0.0` fixtures valid (the pattern accepts both) and add a `1.1.0` fixture of `DefaultDemandInputs`.
     - Add the `SignalStateChunk` arbitrary to `@simtj/contracts/testing` and the Hypothesis strategy to the Python testing module, and extend the `ResultManifest` arbitrary with the optional signal fields.
     - Record the starting values of A-04 and the `signalStateKeys` absent-versus-empty meaning in `packages/contracts/DECISIONS.md`, and add a `CHANGELOG.md` entry.
     - Verify: as task 1.1.
+    - _Done with two recorded deviations (`packages/contracts/DECISIONS.md` DC-44):_ `DEFAULT_DEMAND_ASSUMPTIONS_VERSION` stays `default-demand-1.0.0` and the new `DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT` is `default-demand-1.1.0`, because the producers (`packages/demand`, `services/api`, `packages/geospatial`) read the constant and have no `1.1.0` table yet; a one-line contracts PR switches it after task 5. `signalStateChunkKey` takes `{ projectId, runId, chunkIndex }`, and a state character outside `CONNECTION_STATES` is `INVALID_FORMAT` (there is no `INVALID_VALUE` field code).
     - _Requirements: 5.5, 5.7, 14.2_
-  - [ ] 1.4 Write property test for the SignalStateChunk round trip
+  - [x] 1.4 Write property test for the SignalStateChunk round trip
     - **Owner:** `contracts-agent`.
     - **Property 7: SignalStateChunk round trip and decode preservation** (contract half: TypeScript serialize, parse, serialize, Python parse, equal value; fast-check and Hypothesis).
     - **Validates: Requirements 5.9**

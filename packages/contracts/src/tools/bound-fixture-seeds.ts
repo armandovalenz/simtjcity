@@ -245,6 +245,23 @@ const RESULT_MANIFEST_CHUNKS_SEED_DOCUMENT: JsonValue = {
   trajectoryChunks: [{ chunkIndex: 1, startSimTimeSeconds: 0, endSimTimeSeconds: 600 }],
 };
 
+/**
+ * The same seed plus the DC-44 signal fields (one signal chunk, its window, a checksum for its key
+ * and an `inputSummary`), so the signal bounds are reachable. The signal fields come last, so
+ * `artifactChecksums` keeps its place and the signal keys are the first location of
+ * `MAX_SIGNAL_STATE_KEYS`.
+ */
+const SIGNAL_STATE_KEY = 'projects/prj-001/runs/run-001/outputs/signal-states-0001.json.gz';
+const RESULT_MANIFEST_SIGNALS_SEED_DOCUMENT: JsonValue = {
+  ...RESULT_MANIFEST_SEED_DOCUMENT_BASE,
+  artifactChecksums: [
+    ...RESULT_MANIFEST_SEED_DOCUMENT_BASE.artifactChecksums,
+    { s3Key: SIGNAL_STATE_KEY, checksum: `sha256:${'3'.repeat(64)}` },
+  ],
+  signalStateKeys: [SIGNAL_STATE_KEY],
+  signalStateChunks: [{ chunkIndex: 1, startSeconds: 0, endSeconds: 600 }],
+  inputSummary: { transitRouteCount: 2, signalizedJunctionCount: 12 },
+};
 const SYNTHETIC_LIMITATION =
   'Demand is synthetic: OD volumes are assumptions, not observed traffic. Do not infer measured city effects.';
 
@@ -1351,6 +1368,17 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
       },
       // Second seed: carries `trajectoryChunks` so the chunk time and index bounds are reached.
       { document: RESULT_MANIFEST_CHUNKS_SEED_DOCUMENT },
+      // Third seed: carries the signal fields so their bounds are reached (DC-44). The keys
+      // stay distinct so the bound is the only defect.
+      {
+        document: RESULT_MANIFEST_SIGNALS_SEED_DOCUMENT,
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/signalStateKeys') {
+            return `projects/prj-001/runs/run-001/outputs/signal-states-${String(index + 1).padStart(4, '0')}.json.gz`;
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+      },
     ],
     // simulation-lifecycle documents (gaps X-01, A-03, A-13; DC-30). schemaVersion ends in a
     // non-zero digit so padding keeps the reader pattern.
@@ -1479,6 +1507,26 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
               expiresAt: ADDED_AT,
             },
           ],
+        },
+      },
+      // The signal fields, one level down (DC-44).
+      {
+        document: {
+          run: RUN_SEED_DOCUMENT,
+          manifest: RESULT_MANIFEST_SIGNALS_SEED_DOCUMENT,
+          urls: [
+            {
+              s3Key: 'projects/prj-001/runs/run-001/outputs/metrics.json',
+              url: 'https://example.test/metrics',
+              expiresAt: ADDED_AT,
+            },
+          ],
+        },
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/manifest/signalStateKeys') {
+            return `projects/prj-001/runs/run-001/outputs/signal-states-${String(index + 1).padStart(4, '0')}.json.gz`;
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
         },
       },
     ],
@@ -2380,6 +2428,40 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         // each `edgeId` unique so the uniqueness refinement is not a second defect.
         growth: {
           '/items': { rule: 'distinct-ids', params: { idPointer: '/edgeId', prefix: 'edge-' } },
+        },
+      },
+    ],
+    // 3d-sumo-scene Requirement 5 (DC-44). The window is [0, MAX_SIM_TIME_SECONDS] so 20,001
+    // changes at a 1 s step stay inside it; `append-signal-changes` keeps `t` strictly
+    // increasing and every state different from the one before, and `distinct-ids` keeps each
+    // `tlsId` unique, so each bound is the only defect.
+    SignalStateChunk: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          runId: 'run-001',
+          networkRevisionId: 'net-001',
+          chunkIndex: 1,
+          startSeconds: 0,
+          endSeconds: 86_400,
+          signals: [
+            {
+              tlsId: 'J12',
+              linkCount: 8,
+              initial: 'GGggrrrr',
+              changes: [
+                { t: 32, state: 'yyyyrrrr' },
+                { t: 35, state: 'rrrrGGgg' },
+              ],
+            },
+          ],
+        },
+        growth: {
+          '/signals': { rule: 'distinct-ids', params: { idPointer: '/tlsId', prefix: 'J' } },
+          '/signals/0/changes': {
+            rule: 'append-signal-changes',
+            params: { stepSeconds: 1, states: ['GGggrrrr', 'rrrrGGgg'] },
+          },
         },
       },
     ],

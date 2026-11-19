@@ -86,6 +86,8 @@ def _assert_run_input_name(value: object) -> str:
 # their own builder (`manifest.json`, `metrics.json`, `trajectories-*`).
 _RESERVED_OUTPUT_NAMES = frozenset({"manifest.json", "metrics.json"})
 _RESERVED_OUTPUT_PREFIX = "trajectories-"
+# `signal-states-NNNN.json.gz` has its own builder (`signal_state_chunk_key`, DC-44).
+_RESERVED_SIGNAL_STATE_NAME = re.compile(r"^signal-states-[0-9]{4}\.json\.gz\Z")
 
 
 def _assert_run_output_name(value: object) -> str:
@@ -95,6 +97,7 @@ def _assert_run_output_name(value: object) -> str:
         or _RUN_INPUT_NAME_PATTERN.match(value) is None
         or value in _RESERVED_OUTPUT_NAMES
         or value.startswith(_RESERVED_OUTPUT_PREFIX)
+        or _RESERVED_SIGNAL_STATE_NAME.match(value) is not None
     ):
         raise KeyBuilderError("name")
     return value
@@ -217,6 +220,14 @@ def run_trajectory_key(*, project_id: str, run_id: str, chunk_index: int) -> str
     rid = _assert_id("runId", run_id, "run")
     chunk = _format_chunk_index(chunk_index)
     return f"projects/{pid}/runs/{rid}/outputs/trajectories-{chunk}.json.gz"
+
+
+def signal_state_chunk_key(*, project_id: str, run_id: str, chunk_index: int) -> str:
+    """``projects/{projectId}/runs/{runId}/outputs/signal-states-{NNNN}.json.gz`` (DC-44)."""
+    pid = _assert_id("projectId", project_id, "prj")
+    rid = _assert_id("runId", run_id, "run")
+    chunk = _format_chunk_index(chunk_index)
+    return f"projects/{pid}/runs/{rid}/outputs/signal-states-{chunk}.json.gz"
 
 
 def _run_output_key(project_id: str, run_id: str, leaf: str) -> str:

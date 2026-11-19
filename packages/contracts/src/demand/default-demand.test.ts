@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ASSUMPTIONS_VERSION_PATTERN,
   DEFAULT_DEMAND_ASSUMPTIONS_VERSION,
+  DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT,
   DEFAULT_DEMAND_SEED,
   DEMAND_ORIGINS,
   SYSTEM_ACTOR_ID,
@@ -52,6 +53,9 @@ function without(doc: Doc, key: string): Doc {
 describe('default demand constants (29.1, 29.3)', () => {
   it('pins the approved assumptions version, the seed, the origins and the system actor', () => {
     expect(DEFAULT_DEMAND_ASSUMPTIONS_VERSION).toBe('default-demand-1.0.0');
+    // The next table is named, valid and not yet the default (DC-44).
+    expect(DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT).toBe('default-demand-1.1.0');
+    expect(ASSUMPTIONS_VERSION_PATTERN.test(DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT)).toBe(true);
     expect(DEFAULT_DEMAND_SEED).toBe(42);
     expect([...DEMAND_ORIGINS]).toEqual(['DEFAULT', 'USER']);
     expect(SYSTEM_ACTOR_ID).toBe('00000000-0000-0000-0000-000000000000');

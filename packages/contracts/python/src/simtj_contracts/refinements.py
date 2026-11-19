@@ -25,6 +25,7 @@ from simtj_contracts._generated.constants import (
     MAX_S3_KEY_LENGTH,
     MAX_SIM_TIME_SECONDS,
     MAX_TEXT_ITEM_LENGTH,
+    MAX_TLS_LINK_COUNT,
     METRIC_UNITS,
     MIN_RUN_DURATION_SECONDS,
     RUN_TRANSITIONS,
@@ -803,9 +804,11 @@ def check_result_manifest(
     metrics_key: str | None,
     checksummed_keys: Sequence[str],
     edge_metrics_key: str | None = None,
+    signal_state_keys: Sequence[str] | None = None,
 ) -> list[RefinementIssue]:
-    """RF-08 for ``ResultManifest`` (10.8, 10.10); a present ``edgeMetricsKey`` must also
-    be checksummed on a SUCCEEDED manifest (X-02, DC-32).
+    """RF-08 for ``ResultManifest`` (10.8, 10.10); a present ``edgeMetricsKey`` and every
+    ``signalStateKeys`` entry must also be checksummed on a SUCCEEDED manifest (X-02, DC-32,
+    DC-44).
 
     The Python twin of the TS ``ResultManifestSchema`` ``.superRefine``, in field order:
 
@@ -845,6 +848,8 @@ def check_result_manifest(
         required.append(metrics_key)
     if edge_metrics_key is not None:
         required.append(edge_metrics_key)
+    if signal_state_keys is not None:
+        required.extend(signal_state_keys)
     keys_in_range = all(_valid_s3_key(k) for k in required) and all(
         _valid_s3_key(k) for k in checksummed_keys
     )
@@ -907,6 +912,66 @@ def check_trajectory_chunks(
                 RefinementIssue(
                     path=("trajectoryChunks", k, "startSimTimeSeconds"),
                     field_code="INVARIANT_VIOLATED",
+                )
+            )
+        previous_end = end
+    return issues
+
+
+def check_signal_state_keys(
+    keys: Sequence[str] | None,
+    chunks: Sequence[tuple[int, float, float]] | None,
+    duration_seconds: int,
+) -> list[RefinementIssue]:
+    """DC-44: the Python twin of the TS ``refineSignalStates``.
+
+    ``keys`` is ``signalStateKeys`` and ``chunks`` holds ``(chunkIndex, startSeconds,
+    endSeconds)`` per ``signalStateChunks`` entry; each is ``None`` when absent. In order: a
+    repeated key is ``DUPLICATE`` at ``/signalStateKeys/{k}``; ``signalStateChunks`` needs one
+    entry per key (``/signalStateChunks``); ``chunkIndex`` is the 1-based position; start is
+    before end; end is within the run duration (``OUT_OF_RANGE``); ranges are ordered and do
+    not overlap (``/signalStateChunks/{k}/startSeconds``). Values outside their own numeric
+    bound are left to the base bound (R-01).
+    """
+    issues: list[RefinementIssue] = []
+    seen: set[str] = set()
+    for index, key in enumerate(keys or ()):
+        if key in seen:
+            issues.append(RefinementIssue(path=("signalStateKeys", index), field_code="DUPLICATE"))
+        else:
+            seen.add(key)
+    if chunks is None:
+        return issues
+    if keys is None or len(chunks) != len(keys):
+        issues.append(RefinementIssue(path=("signalStateChunks",), field_code="INVARIANT_VIOLATED"))
+    duration_ok = MIN_RUN_DURATION_SECONDS <= duration_seconds <= MAX_RUN_DURATION_SECONDS
+    previous_end: float | None = None
+    for k, (chunk_index, start, end) in enumerate(chunks):
+        if chunk_index != k + 1:
+            issues.append(
+                RefinementIssue(
+                    path=("signalStateChunks", k, "chunkIndex"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+        if not all(0 <= t <= MAX_SIM_TIME_SECONDS for t in (start, end)):
+            previous_end = None
+            continue
+        if start >= end:
+            issues.append(
+                RefinementIssue(
+                    path=("signalStateChunks", k, "endSeconds"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+        elif duration_ok and end > duration_seconds:
+            issues.append(
+                RefinementIssue(
+                    path=("signalStateChunks", k, "endSeconds"), field_code="OUT_OF_RANGE"
+                )
+            )
+        if previous_end is not None and start < previous_end:
+            issues.append(
+                RefinementIssue(
+                    path=("signalStateChunks", k, "startSeconds"), field_code="INVARIANT_VIOLATED"
                 )
             )
         previous_end = end
@@ -1081,6 +1146,69 @@ def check_trajectory_chunk(
             issues.append(RefinementIssue(path=("vehicles",), field_code="DUPLICATE"))
             break
         seen.add(vehicle_id)
+    return issues
+
+
+# --- SignalStateChunk (3d-sumo-scene Requirement 5, DC-44) -----------------
+def check_signal_state_chunk(
+    start_seconds: float,
+    end_seconds: float,
+    signals: Sequence[tuple[str, int, str, Sequence[tuple[float, str]]]],
+) -> list[RefinementIssue]:
+    """Requirements 5.2 and 5.3 for ``SignalStateChunk``.
+
+    The Python twin of the TS ``SignalStateChunkSchema`` ``.superRefine``. ``signals`` holds
+    ``(tlsId, linkCount, initial, changes)`` per Signal_Change_List, each change a
+    ``(t, state)`` pair. Checks in field order: ``start < end`` (``/endSeconds``); per signal
+    a repeated ``tlsId`` is ``DUPLICATE`` at ``/signals/{i}/tlsId``; ``initial`` and each
+    change state have ``linkCount`` characters (``INVARIANT_VIOLATED``) and a change state
+    differs from the one before it; each ``t`` is inside ``(start, end]`` (``OUT_OF_RANGE``)
+    and strictly increasing (``INVARIANT_VIOLATED``). A value already outside its own bound
+    is left to the base bound (R-01).
+    """
+    issues: list[RefinementIssue] = []
+    window_bounds_ok = _sim_time_in_range(start_seconds) and _sim_time_in_range(end_seconds)
+    window_ordered = window_bounds_ok and start_seconds < end_seconds
+    if window_bounds_ok and not window_ordered:
+        issues.append(RefinementIssue(path=("endSeconds",), field_code="INVARIANT_VIOLATED"))
+    seen: set[str] = set()
+    for s, (tls_id, link_count, initial, changes) in enumerate(signals):
+        if tls_id in seen:
+            issues.append(RefinementIssue(path=("signals", s, "tlsId"), field_code="DUPLICATE"))
+        else:
+            seen.add(tls_id)
+        if not 1 <= link_count <= MAX_TLS_LINK_COUNT:
+            continue
+        if len(initial) != link_count:
+            issues.append(
+                RefinementIssue(path=("signals", s, "initial"), field_code="INVARIANT_VIOLATED")
+            )
+        previous_t: float | None = None
+        previous_state = initial
+        for c, (t, state) in enumerate(changes):
+            if len(state) != link_count or state == previous_state:
+                issues.append(
+                    RefinementIssue(
+                        path=("signals", s, "changes", c, "state"),
+                        field_code="INVARIANT_VIOLATED",
+                    )
+                )
+            previous_state = state
+            if not window_ordered or not _sim_time_in_range(t):
+                continue
+            if t <= start_seconds or t > end_seconds:
+                issues.append(
+                    RefinementIssue(
+                        path=("signals", s, "changes", c, "t"), field_code="OUT_OF_RANGE"
+                    )
+                )
+            elif previous_t is not None and t <= previous_t:
+                issues.append(
+                    RefinementIssue(
+                        path=("signals", s, "changes", c, "t"), field_code="INVARIANT_VIOLATED"
+                    )
+                )
+            previous_t = t
     return issues
 
 

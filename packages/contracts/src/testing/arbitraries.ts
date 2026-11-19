@@ -1633,34 +1633,80 @@ export const resultManifestArbitrary = fc
 /**
  * `ResultManifest` documents that also carry the DC-32 fields: `trajectoryChunks` (one
  * contiguous window per trajectory key, within `durationSeconds`, when each fits in a whole
- * second) and, on every other SUCCEEDED manifest, a checksummed `edgeMetricsKey`. Kept
+ * second) and, on every other SUCCEEDED manifest, a checksummed `edgeMetricsKey`, plus the DC-44
+ * signal fields: absent, `signalStateKeys: []`, or one or two keys with aligned `signalStateChunks`
+ * (checksummed when SUCCEEDED), and an optional `inputSummary`. Kept
  * separate from `resultManifestArbitrary` so consumers that mutate that arbitrary's
  * `durationSeconds`, `trajectoryKeys` or `artifactChecksums` keep producing valid documents.
  */
-export const resultManifestWithChunksArbitrary = resultManifestArbitrary.map((manifest) => {
-  const keys = manifest.trajectoryKeys;
-  const duration = manifest.durationSeconds;
-  const trajectoryChunks =
-    keys.length > 0 && keys.length <= duration
-      ? keys.map((_key, i) => ({
-          chunkIndex: i + 1,
-          startSimTimeSeconds: Math.floor((i * duration) / keys.length),
-          endSimTimeSeconds: Math.floor(((i + 1) * duration) / keys.length),
-        }))
-      : undefined;
-  const withChunks = trajectoryChunks === undefined ? manifest : { ...manifest, trajectoryChunks };
-  if (manifest.status !== 'SUCCEEDED' || keys.length % 2 !== 0) return withChunks;
-  const edgeMetricsKey = `projects/${manifest.runId}/edge-metrics.json`;
-  return {
-    ...withChunks,
-    edgeMetricsKey,
-    artifactChecksums: [
-      ...manifest.artifactChecksums,
-      { s3Key: edgeMetricsKey, checksum: `sha256:${'0'.repeat(64)}` },
-    ],
-  };
-});
-
+export const resultManifestWithChunksArbitrary = fc
+  .tuple(
+    resultManifestArbitrary,
+    // 0: no signal fields; 1: `signalStateKeys: []` (exported, no signalized junction);
+    // 2 and 3: one or two chunks. Plus an optional `inputSummary` (DC-44).
+    fc.integer({ min: 0, max: 3 }),
+    fc.option(
+      fc.record({
+        transitRouteCount: fc.integer({ min: 0, max: 200 }),
+        signalizedJunctionCount: fc.integer({ min: 0, max: 10_000 }),
+      }),
+      { nil: undefined },
+    ),
+  )
+  .map(([manifest, signalMode, inputSummary]) => {
+    const keys = manifest.trajectoryKeys;
+    const duration = manifest.durationSeconds;
+    const trajectoryChunks =
+      keys.length > 0 && keys.length <= duration
+        ? keys.map((_key, i) => ({
+            chunkIndex: i + 1,
+            startSimTimeSeconds: Math.floor((i * duration) / keys.length),
+            endSimTimeSeconds: Math.floor(((i + 1) * duration) / keys.length),
+          }))
+        : undefined;
+    let result: Record<string, unknown> & {
+      artifactChecksums: { s3Key: string; checksum: string }[];
+    } = trajectoryChunks === undefined ? { ...manifest } : { ...manifest, trajectoryChunks };
+    if (manifest.status === 'SUCCEEDED' && keys.length % 2 === 0) {
+      const edgeMetricsKey = `projects/${manifest.runId}/edge-metrics.json`;
+      result = {
+        ...result,
+        edgeMetricsKey,
+        artifactChecksums: [
+          ...manifest.artifactChecksums,
+          { s3Key: edgeMetricsKey, checksum: `sha256:${'0'.repeat(64)}` },
+        ],
+      };
+    }
+    if (signalMode >= 1) {
+      const count = signalMode - 1; // 0, 1 or 2 chunks
+      const signalStateKeys = Array.from(
+        { length: count },
+        (_v, i) => `projects/${manifest.runId}/signal-states-${String(i + 1)}.json.gz`,
+      );
+      result = { ...result, signalStateKeys };
+      if (count > 0) {
+        result = {
+          ...result,
+          signalStateChunks: signalStateKeys.map((_key, i) => ({
+            chunkIndex: i + 1,
+            startSeconds: Math.floor((i * duration) / count),
+            endSeconds: Math.floor(((i + 1) * duration) / count),
+          })),
+        };
+      }
+      if (manifest.status === 'SUCCEEDED') {
+        result = {
+          ...result,
+          artifactChecksums: [
+            ...result.artifactChecksums,
+            ...signalStateKeys.map((s3Key) => ({ s3Key, checksum: `sha256:${'0'.repeat(64)}` })),
+          ],
+        };
+      }
+    }
+    return inputSummary === undefined ? result : { ...result, inputSummary };
+  });
 /** `RunMetrics` documents (10.11): one non-negative finite number per D-02 metric. */
 export const runMetricsArbitrary = fc
   .tuple(
@@ -2857,3 +2903,83 @@ export const edgeMetricsArbitrary = fc
       edgeId: `e${String(index)}-${item.edgeId.slice(0, 100)}`,
     })),
   }));
+// --- SignalStateChunk (3d-sumo-scene Requirement 5, DC-44) -----------------
+/** A link-state string of exactly `length` characters from `CONNECTION_STATES`. */
+const signalStateOfLength = (length: number): fc.Arbitrary<string> =>
+  fc
+    .array(fc.constantFrom(...CONNECTION_STATES), { minLength: length, maxLength: length })
+    .map((chars) => chars.join(''));
+/** A string different from `previous` and of the same length: its first character is advanced. */
+function differentState(candidate: string, previous: string): string {
+  if (candidate !== previous) return candidate;
+  const first = candidate.charAt(0);
+  const next =
+    CONNECTION_STATES[(CONNECTION_STATES.indexOf(first as never) + 1) % CONNECTION_STATES.length];
+  return `${next ?? 'G'}${candidate.slice(1)}`;
+}
+/**
+ * One Signal_Change_List inside the window `(start, end]`: `linkCount` of 1 to 12, an `initial`
+ * state of that length, and 0 to `MAX_CORPUS_ARRAY` changes at distinct integer times, ascending,
+ * each state of that length and different from the one before it.
+ */
+const signalChangeListArbitrary = (
+  start: number,
+  end: number,
+): fc.Arbitrary<{
+  tlsId: string;
+  linkCount: number;
+  initial: string;
+  changes: { t: number; state: string }[];
+}> =>
+  fc.integer({ min: 1, max: 12 }).chain((linkCount) =>
+    fc
+      .tuple(
+        sumoIdArbitrary,
+        signalStateOfLength(linkCount),
+        fc.uniqueArray(fc.integer({ min: start + 1, max: end }), { maxLength: MAX_CORPUS_ARRAY }),
+        fc.array(signalStateOfLength(linkCount), {
+          minLength: MAX_CORPUS_ARRAY,
+          maxLength: MAX_CORPUS_ARRAY,
+        }),
+      )
+      .map(([tlsId, initial, times, states]) => {
+        let previous = initial;
+        const changes = [...times]
+          .sort((a, b) => a - b)
+          .map((t, i) => {
+            const state = differentState(states[i] ?? initial, previous);
+            previous = state;
+            return { t, state };
+          });
+        return { tlsId, linkCount, initial, changes };
+      }),
+  );
+/**
+ * A `SignalStateChunk` obeying Requirements 5.2 and 5.3: `start < end`, 0 to `MAX_CORPUS_ARRAY`
+ * signals with distinct `tlsId`, and the Signal_Change_List rules above.
+ */
+export const signalStateChunkArbitrary = fc
+  .record({
+    runId: runIdArbitrary,
+    networkRevisionId: networkRevisionIdArbitrary,
+    chunkIndex: fc.integer({ min: 1, max: 100 }),
+    start: fc.integer({ min: 0, max: 40_000 }),
+    span: fc.integer({ min: 1, max: 600 }),
+  })
+  .chain(({ runId, networkRevisionId, chunkIndex, start, span }) =>
+    fc
+      .array(signalChangeListArbitrary(start, start + span), { maxLength: MAX_CORPUS_ARRAY })
+      .map((lists) => ({
+        schemaVersion: CURRENT_SCHEMA_VERSION.SignalStateChunk,
+        runId,
+        networkRevisionId,
+        chunkIndex,
+        startSeconds: start,
+        endSeconds: start + span,
+        // Distinct tlsIds: a short unique prefix keeps the 128-character limit.
+        signals: lists.map((list, index) => ({
+          ...list,
+          tlsId: `t${String(index)}-${list.tlsId.slice(0, 100)}`,
+        })),
+      })),
+  );

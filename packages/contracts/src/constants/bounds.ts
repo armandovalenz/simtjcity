@@ -6,6 +6,12 @@
 // never drift apart.
 
 import { VEHICLE_CLASSES } from '../demand/vehicle-class.js';
+import {
+  MAX_SIGNAL_CHANGES_PER_CHUNK,
+  MAX_SIGNAL_CHUNK_BYTES,
+  MAX_SIGNAL_STATE_KEYS,
+  MAX_SIGNALS_PER_CHUNK,
+} from './signals.js';
 
 // --- Requirement-fixed bounds (20.1, 20.6, 20.7, 20.8, 24.3) ---------------
 
@@ -140,8 +146,11 @@ export const MAX_BUFFER_METERS = 5_000;
 export const MAX_RUN_RUNTIME_SECONDS = 86_400;
 // Highest exit code of the Sumo_Runner that carries a failure report (2 to 6).
 export const MAX_RUNNER_EXIT_CODE = 6;
-// `RunResultsView.urls`: the metrics file, every trajectory chunk and the edge metrics file.
-export const MAX_RESULT_URLS = MAX_TRAJECTORY_KEYS + 2; // 10,001 (DC-32)
+// `RunResultsView.urls`: the metrics file, every trajectory chunk, every signal-state chunk and
+// the edge metrics file (DC-32, DC-44).
+export const MAX_RESULT_URLS = MAX_TRAJECTORY_KEYS + MAX_SIGNAL_STATE_KEYS + 2; // 10,101
+// `ResultManifest.artifactChecksums`: one entry per listed artifact, so it equals the URL ceiling (DC-44).
+export const MAX_ARTIFACT_CHECKSUMS = MAX_RESULT_URLS;
 
 // geospatial-persistence gaps X-03, X-04 and X-06 (DC-25). All †.
 // Request body ceiling, enforced before JSON.parse (16.3, X-04). 2 MiB; the
@@ -184,6 +193,8 @@ export const MAX_LANE_LENGTH_METERS = 100_000;
 // Number of members of the closed SUMO vClass subset (33); a test pins it to the list.
 export const MAX_SUMO_VCLASSES = 33;
 export const MAX_TLS_LINK_INDEX = 1_023;
+// Links of one traffic light: link indices run 0..MAX_TLS_LINK_INDEX, so the count is one more (DC-44).
+export const MAX_TLS_LINK_COUNT = MAX_TLS_LINK_INDEX + 1;
 // WGS84 axis ranges of a GeoJSON position (2.1, 2.2). Named so that the
 // position schema carries no inline numeric bound (20.2).
 export const MIN_LONGITUDE = -180;
@@ -306,6 +317,7 @@ export const BOUNDS = Object.freeze({
   MAX_RUN_RUNTIME_SECONDS,
   MAX_RUNNER_EXIT_CODE,
   MAX_RESULT_URLS,
+  MAX_ARTIFACT_CHECKSUMS,
   MAX_REQUEST_BODY_BYTES,
   MAX_STUDY_AREA_KM2,
   MAX_PRESIGNED_URL_LENGTH,
@@ -331,6 +343,11 @@ export const BOUNDS = Object.freeze({
   MAX_LANE_LENGTH_METERS,
   MAX_SUMO_VCLASSES,
   MAX_TLS_LINK_INDEX,
+  MAX_TLS_LINK_COUNT,
+  MAX_SIGNAL_STATE_KEYS,
+  MAX_SIGNALS_PER_CHUNK,
+  MAX_SIGNAL_CHANGES_PER_CHUNK,
+  MAX_SIGNAL_CHUNK_BYTES,
   MIN_LONGITUDE,
   MAX_LONGITUDE,
   MIN_LATITUDE,

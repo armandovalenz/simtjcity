@@ -1,0 +1,15 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/signalStateKeys/1"
+  ],
+  "fieldCodes": {
+    "/signalStateKeys/1": "DUPLICATE"
+  },
+  "criteria": [
+    "5.4"
+  ],
+  "refinements": [
+    "RF-08"
+  ]
+}

@@ -48,7 +48,7 @@ export const IMAGE_SPECS: readonly ImageSpec[] = [
     size: 32,
     pixelRatio: 2,
     draw: (ctx, s) => {
-      // `--on-surface` on the lane fill: a driving-direction arrow along the lane.
+      // `--surface` (white) on the asphalt lane: a driving-direction arrow along the lane.
       ctx.fillStyle = MAP_COLOR.marking;
       poly(ctx, [
         [s * 0.2, s * 0.25],

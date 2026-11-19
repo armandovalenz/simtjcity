@@ -73,7 +73,7 @@ export function networkLayers(labels: LayerLabels, options: NetworkLayerOptions 
         filter: ['==', ['get', 'editable'], true],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': MAP_COLOR.casing,
+          'line-color': MAP_COLOR.asphalt,
           // One line per edge; with SUMO lanes the width is proportional to the lane count.
           'line-width':
             geometry === null
@@ -92,7 +92,7 @@ export function networkLayers(labels: LayerLabels, options: NetworkLayerOptions 
         layout: { 'line-cap': 'round' },
         paint: {
           'line-color': MAP_COLOR.selected,
-          'line-width': ['case', selected, 9, hover, 7, 0],
+          'line-width': ['case', selected, 11, hover, 8, 0],
           'line-opacity': ['case', selected, 0.55, hover, 0.3, 0],
         },
       },
@@ -556,6 +556,8 @@ const GLOW_COLOR = [
   MAP_COLOR.issue,
   MAP_COLOR.selected,
 ] as const;
+// A white halo under the blue glow keeps selection and hover readable on dark asphalt.
+const CASING_COLOR = ['case', ['any', selected, hover], MAP_COLOR.halo, MAP_COLOR.casing] as const;
 const glowOn = ['any', selected, issue, hover] as const;
 const SHOWN_CLASS = ['in', ['get', 'laneClass'], ['literal', ['vehicle', 'bus']]] as const;
 const AUX_CLASS = ['in', ['get', 'laneClass'], ['literal', ['closed', 'nonVehicle']]] as const;
@@ -614,7 +616,7 @@ function geometryLayers(
         ...base,
         filter: SHOWN_CLASS,
         layout: butt,
-        paint: { 'line-color': MAP_COLOR.casing, 'line-width': casingPx, 'line-opacity': dim },
+        paint: { 'line-color': CASING_COLOR, 'line-width': casingPx, 'line-opacity': dim },
       },
     },
     {
@@ -626,7 +628,7 @@ function geometryLayers(
         ...base,
         filter: SHOWN_CLASS,
         layout: butt,
-        paint: { 'line-color': MAP_COLOR.casing, 'line-width': casingPx },
+        paint: { 'line-color': CASING_COLOR, 'line-width': casingPx },
       },
     },
     {

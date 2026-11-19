@@ -955,3 +955,52 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 | `editor.shell.speedEdit` | Change speed limit | Cambiar límite de velocidad |
 | `editor.shell.results.heading` | Results | Resultados |
 | `editor.shell.results.empty` | Metrics appear after you run the simulation. Nothing shown here is a forecast. | Las métricas aparecen después de ejecutar la simulación. Nada de lo que se muestra aquí es un pronóstico. |
+
+### Requirement 30: Simulate from the editor (REQ-2D-EDITOR-30, P0)
+
+**User Story:** As a planner, I want a "Simulate" button in the editor top bar that starts a run for the scenario version I am looking at, so that I go from the study area to the base scenario to the live run and then to 3D without extra steps.
+
+#### Acceptance Criteria
+
+1. WHILE a scenario version is loaded and the Authorizer allows `run.create` for the Session_Role, THE Editor_Module SHALL render a primary "Simulate" button (key `editor.simulate.run`) in the top bar after the Toolbar. WHERE the Authorizer denies `run.create`, or in Area_Mode, THE Editor_Module SHALL render no such button.
+2. WHILE the published Run_Gate is enabled, THE button SHALL be enabled. THE Control_Permission_Map SHALL keep mapping the Run_Gate to `run.create`.
+3. WHILE the Working_Patch_Set has unsaved operations, no `ERROR` issue exists, no Proposal_Preview is open and the Authorizer allows `scenarioVersion.save`, THE button SHALL read "Apply changes and simulate" (key `editor.simulate.applyAndRun`) and, after confirmation, SHALL save the Working_Patch_Set as a new scenario version through the Save_Controller and then run that version. IF the save fails or conflicts, THEN THE Editor_Module SHALL send no run request.
+4. WHILE the button is disabled (validation errors, a Proposal_Preview, a save in flight, a request in flight, or a demand revision that is absent), THE Editor_Module SHALL show the reason as text and link it to the button with `aria-describedby`.
+5. WHEN the user activates the button, THE Editor_Module SHALL open a confirmation with Cancel focused that lists the scenario name, the scenario version (or that the changes are saved first), the network revision, the duration in minutes and seconds and the seed, together with the synthetic demand label (`editor.disclosure.syntheticDemand`) and the simulated-result label (`editor.simulate.confirm.simulated`).
+6. WHEN the user confirms, THE Editor_Module SHALL send `POST /runs` (endpoint `runs.create`, request `CreateRunRequest`, response `Run`, success statuses 202 and 200) with exactly `projectId`, `scenarioId`, `scenarioVersionId`, `seed` equal to `DEFAULT_RUN_SEED` (42) and `durationSeconds` equal to `DEFAULT_RUN_DURATION_SECONDS` (3600) from `@simtj/contracts`, one `Idempotency-Key` per attempt and a new `Correlation-Id` per send. THE Editor_Module SHALL declare no other value.
+7. WHEN the response is 202 or 200, THE Editor_Module SHALL navigate to `/projects/{projectId}/runs/{runId}/live`, the `live` route of the web shell.
+8. IF the request fails, THEN THE Editor_Module SHALL show copy for the failure and the `correlationId` and SHALL stay on the editor: `RATE_LIMITED` for the daily cap or for the concurrent cap (two messages, no retry for the daily cap), `NETWORK_REVISION_MISMATCH`, `VALIDATION_ERROR` for the duration, the study area size or a version that is not ready, `IDEMPOTENCY_CONFLICT`, a paused run service and `SERVICE_UNAVAILABLE`. Any other code uses the Error_Presenter copy. The server text SHALL NOT be shown.
+9. WHEN the user selects "Retry" (key `editor.simulate.retry`) after a retryable failure, THE Editor_Module SHALL send the same body with the same `Idempotency-Key`.
+10. FOR ALL scenario version ids, THE request body SHALL parse as `CreateRunRequest` and carry only the documented defaults.
+11. FOR ALL combinations of mode, load state, Run_Gate, permissions, preview, validation count and in-flight flags, THE button SHALL be enabled only when every precondition of criteria 1 to 4 holds.
+12. THE Editor_Module test suite SHALL include unit tests of the enable rules and the exact body, component tests of a 202 that navigates, the limit messages, the failed save and a 503 retry with the same key, and a browser test of the button in the top bar with axe.
+
+#### Message_Catalog entries
+
+| Key | en-US | es-MX |
+|---|---|---|
+| `editor.simulate.run` | Simulate | Simular |
+| `editor.simulate.applyAndRun` | Apply changes and simulate | Aplicar cambios y simular |
+| `editor.simulate.starting` | Starting simulation… | Iniciando simulación… |
+| `editor.simulate.retry` | Retry | Reintentar |
+| `editor.simulate.reason.noDemand` | This scenario has no demand yet, so it cannot be simulated. | Este escenario aún no tiene demanda, así que no se puede simular. |
+| `editor.simulate.reason.saving` | Saving your changes… | Guardando tus cambios… |
+| `editor.simulate.reason.preview` | Close the AI proposal preview to simulate. | Cierra la vista previa de la propuesta de IA para simular. |
+| `editor.simulate.reason.validation` | Fix the errors in the list before simulating. | Corrige los errores de la lista antes de simular. |
+| `editor.simulate.confirm.title` | Start a simulation? | ¿Iniciar una simulación? |
+| `editor.simulate.confirm.scenario` | Scenario: {name} | Escenario: {name} |
+| `editor.simulate.confirm.version` | Scenario version: {versionId} | Versión del escenario: {versionId} |
+| `editor.simulate.confirm.versionNew` | Your changes are saved as a new scenario version first. | Tus cambios se guardan primero como una nueva versión del escenario. |
+| `editor.simulate.confirm.network` | Network revision: {networkRevisionId} | Revisión de la red: {networkRevisionId} |
+| `editor.simulate.confirm.duration` | Duration: {minutes} min of simulated time ({seconds} s) | Duración: {minutes} min de tiempo simulado ({seconds} s) |
+| `editor.simulate.confirm.seed` | Seed: {seed} | Semilla: {seed} |
+| `editor.simulate.confirm.simulated` | Simulated result, not observed traffic | Resultado simulado, no tráfico observado |
+| `editor.simulate.error.limitDaily` | You reached the daily limit of simulations. Try again tomorrow. | Alcanzaste el límite diario de simulaciones. Inténtalo de nuevo mañana. |
+| `editor.simulate.error.limitActive` | Too many simulations are running right now. Try again in a few minutes. | Hay demasiadas simulaciones en curso. Inténtalo de nuevo en unos minutos. |
+| `editor.simulate.error.mismatch` | The demand of this scenario does not match its road network. Rebuild the demand and save a new version. | La demanda de este escenario no coincide con su red vial. Reconstruye la demanda y guarda una nueva versión. |
+| `editor.simulate.error.notReady` | This scenario version is not ready to simulate. | Esta versión del escenario no está lista para simular. |
+| `editor.simulate.error.duration` | The simulation duration is outside the allowed range. | La duración de la simulación está fuera del rango permitido. |
+| `editor.simulate.error.areaTooLarge` | The study area is too large to simulate. | El área de estudio es demasiado grande para simular. |
+| `editor.simulate.error.idempotency` | This request was already sent with different content. Start the simulation again. | Esta solicitud ya se envió con contenido distinto. Inicia la simulación de nuevo. |
+| `editor.simulate.error.paused` | New simulations are paused while the demo shows precomputed replays. | Las simulaciones nuevas están en pausa mientras la demostración muestra repeticiones precalculadas. |
+| `editor.simulate.error.unavailable` | The simulation service is unavailable. Retry sends the same request again. | El servicio de simulación no está disponible. Reintentar envía la misma solicitud otra vez. |

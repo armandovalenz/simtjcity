@@ -311,6 +311,18 @@ export const demandRevisionsArtifact = defineEndpoint<undefined, ContractOf<'Pre
   cache: false,
 });
 
+/**
+ * `POST /runs` (simulation-lifecycle `run-create`). The project is in the body, not the path. The
+ * server answers 202 for a new run and 200 for a replay of the same Idempotency-Key and body.
+ */
+export const runsCreate = defineEndpoint<ContractOf<'CreateRunRequest'>, ContractOf<'Run'>>({
+  id: 'runs.create',
+  method: 'POST',
+  path: '/runs',
+  request: 'CreateRunRequest',
+  response: 'Run',
+  success: [202, 200],
+});
 export const editorEndpoints = {
   scenarios: { get: scenariosGet, list: scenariosList, create: scenariosCreate },
   versions: {
@@ -341,4 +353,5 @@ export const editorEndpoints = {
   },
   planning: { create: planningCreate, get: planningGet },
   proposals: { approve: proposalsApprove },
+  runs: { create: runsCreate },
 } as const;

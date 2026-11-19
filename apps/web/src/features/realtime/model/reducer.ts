@@ -30,7 +30,7 @@ export interface ReduceResult {
   conflict: { displayed: RunStatus; authoritative: RunStatus } | null;
   /** Sample to emit on the bus (5.6). */
   telemetry: TelemetrySample | null;
-  /** A `run.completed` was applied: verify against the stored run (6.1). */
+  /** A `run.completed`, or the first event that made the status terminal, was applied: verify against the stored run (6.1). */
   completed: boolean;
   /** The warning list was trimmed for the first time in this run. */
   warningsTruncatedNow: boolean;
@@ -133,7 +133,13 @@ function reduceEvent(
     lastEventAt: receivedAtMs,
     lastCompletedStatus: event.type === 'run.completed' ? event.status : s.lastCompletedStatus,
   };
-  return result(next, 'APPLIED', { completed: event.type === 'run.completed' });
+  // The producers emit the terminal `run.stage` (counter 0) before `run.completed` (counter 1), so
+  // the stage event alone moves the status to terminal and the completed event is then absorbed.
+  // Either one asks for verification against the stored run (6.1, Requirement 21).
+  const reachedTerminal = isTerminalStatus(status) && !isTerminalStatus(s.status);
+  return result(next, 'APPLIED', {
+    completed: event.type === 'run.completed' || reachedTerminal,
+  });
 }
 
 function reduceAuthoritative(

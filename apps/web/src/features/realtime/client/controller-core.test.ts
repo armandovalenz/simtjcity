@@ -279,7 +279,7 @@ describe('controller core', () => {
       }
     });
 
-    it('a stored status that is not terminal is re-read at 2, 4 and 8 s, then left open', async () => {
+    it('a stored status that is not terminal is re-read at 2, 4 and 8 s, then polled with backoff until terminal', async () => {
       const h = createHarness();
       await started(h);
       const before = h.api.calls.length;
@@ -305,10 +305,14 @@ describe('controller core', () => {
       expect(h.api.calls.length - before).toBe(3);
       await h.advance(8_000);
       expect(h.api.calls.length - before).toBe(4);
+      // Fallback poll after the re-reads: 5 s, 10 s, 20 s (t = 19, 29, 49 s).
       await h.advance(60_000);
-      expect(h.api.calls.length - before).toBe(4);
+      expect(h.api.calls.length - before).toBe(7);
       expect(h.transport.connections[0]?.ended).toBe(0);
       h.api.fallback = okRun(makeRun('SUCCEEDED'));
+      await h.advance(30_000);
+      expect(last(h)?.displayedState).toMatchObject({ phase: 'final', status: 'SUCCEEDED' });
+      expect(h.transport.connections[0]?.ended).toBe(1);
     });
   });
 

@@ -1176,6 +1176,50 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
     expect(target.DeadLetterConfig).toBeDefined();
   });
 
+  // ---- ECS environment overrides must be strings ----------------------------
+
+  it.each(ENVS)('passes only string ECS Environment overrides in %s', (env) => {
+    // ECS rejects non-string Values. These paths are known to carry strings
+    // (ids, S3 keys); anything else must go through States.Format.
+    const stringPaths = new Set([
+      '$.runId',
+      '$.correlationId',
+      '$.runInputManifestKey',
+      '$.outputPrefix',
+      '$.projectId',
+      '$.jobId',
+      '$.inputKey',
+    ]);
+    const template = templateFor(env);
+    const machines = Object.values(template.findResources('AWS::StepFunctions::StateMachine'));
+    const seen = new Map<string, string>();
+    for (const machine of machines) {
+      const props = (machine as { Properties: { DefinitionString?: unknown } }).Properties;
+      const def = JSON.parse(joinText(props.DefinitionString)) as {
+        States: Record<string, { Parameters?: Record<string, unknown> }>;
+      };
+      for (const state of Object.values(def.States)) {
+        const overrides = (
+          state.Parameters?.['Overrides'] as
+            | { ContainerOverrides?: Array<{ Environment?: Array<Record<string, string>> }> }
+            | undefined
+        )?.ContainerOverrides;
+        for (const override of overrides ?? []) {
+          for (const entry of override.Environment ?? []) {
+            expect(entry['Value'], `${entry['Name']} must not be a literal`).toBeUndefined();
+            const expr = entry['Value.$'];
+            expect(expr, `${entry['Name']} needs Value.$`).toBeDefined();
+            const ok = stringPaths.has(expr ?? '') || (expr ?? '').startsWith('States.Format(');
+            expect(ok, `${entry['Name']}: ${expr} is not a known string source`).toBe(true);
+            seen.set(entry['Name'] ?? '', expr ?? '');
+          }
+        }
+      }
+    }
+    expect(seen.get('MAX_RUNTIME_SECONDS')).toBe("States.Format('{}', $.maxRuntimeSeconds)");
+    expect(seen.size).toBeGreaterThanOrEqual(8);
+  });
+
   // ---- Exposed references for downstream wiring ----------------------------
 
   it('exposes the jobs, cluster, functions, machines and resolved ARN names', () => {

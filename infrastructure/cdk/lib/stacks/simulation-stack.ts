@@ -580,7 +580,11 @@ export class SimulationStack extends SimtjStack {
                   { Name: 'CORRELATION_ID', 'Value.$': '$.correlationId' },
                   { Name: 'RUN_INPUT_MANIFEST_KEY', 'Value.$': '$.runInputManifestKey' },
                   { Name: 'OUTPUT_PREFIX', 'Value.$': '$.outputPrefix' },
-                  { Name: 'MAX_RUNTIME_SECONDS', 'Value.$': '$.maxRuntimeSeconds' },
+                  // ECS requires a string; the validator emits maxRuntimeSeconds as a number.
+                  {
+                    Name: 'MAX_RUNTIME_SECONDS',
+                    'Value.$': "States.Format('{}', $.maxRuntimeSeconds)",
+                  },
                 ],
               },
             ],

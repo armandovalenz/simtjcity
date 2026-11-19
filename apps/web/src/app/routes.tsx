@@ -17,6 +17,7 @@ import { ADMIN_ROUTE, ROUTE_PERMISSION_TABLE } from './guard/route-permissions';
 import { LayoutShell } from './layout/LayoutShell';
 import { PublicShell } from './layout/PublicShell';
 import type { TitleRouteId } from './layout/RouteFocus';
+import { LiveRunPage } from './live/LiveRunPage';
 import { MembersPage } from './members/MembersPage';
 import { NoRolePage } from './pages/NoRolePage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -74,7 +75,7 @@ function routeTree({ fallbackMode, onSignOut }: AppRoutesProps): ReactElement {
   );
 
   const featureRoute = (
-    routeId: 'editor' | 'playback' | 'live' | 'comparison',
+    routeId: 'editor' | 'playback' | 'comparison',
     feature: FeatureName,
   ): ReactElement => (
     <Route
@@ -109,7 +110,17 @@ function routeTree({ fallbackMode, onSignOut }: AppRoutesProps): ReactElement {
       />
       {featureRoute('editor', 'editor')}
       {featureRoute('playback', 'playback')}
-      {featureRoute('live', 'realtime')}
+      <Route
+        path={ROUTE_PERMISSION_TABLE.live.path}
+        element={guarded(
+          'live',
+          <ProjectScope>
+            <LiveRunPage />
+          </ProjectScope>,
+          ROUTE_PERMISSION_TABLE.live.permission,
+          FULL_HEIGHT_FEATURES.has('live'),
+        )}
+      />
       {featureRoute('comparison', 'comparison')}
       {/* G-03 interim: the feature's nested routes need the splat mount. The Compare tab still
           links to the legacy `/comparison` path, where the feature shows its list. */}

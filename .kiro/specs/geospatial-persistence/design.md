@@ -852,7 +852,7 @@ If the start fails, the build is set to `FAILED` / `SERVICE_UNAVAILABLE` with th
 export type ArtifactTarget =
   | { kind: 'network'; projectId: string; areaId: string; networkRevisionId: string; role: NetworkArtifactRole }
   | { kind: 'zoneSet'; projectId: string; areaId: string; zoneSetRevisionId: string; role: 'zonesGeojson' | 'zonesTaz' }
-  | { kind: 'demand'; projectId: string; demandRevisionId: string; role: 'odInputs' }
+  | { kind: 'demand'; projectId: string; demandRevisionId: string; role: 'odInputs' | 'manifest' }
   | { kind: 'scenarioVersion'; projectId: string; scenarioId: string; scenarioVersionId: string; role: 'interventions' };
 export const ARTIFACT_ROLES: Readonly<Record<ArtifactTarget['kind'], readonly string[]>>;
 export function resolveArtifactKey(kind: string, pathIds: Record<string, string>, role: string):

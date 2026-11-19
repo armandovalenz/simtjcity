@@ -17,8 +17,8 @@ h1,
 h2,
 h3 {
   font-family: var(--family-headline);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 h1 {
   font-size: var(--type-2xl);
@@ -30,7 +30,7 @@ h2 {
 }
 a,
 a:visited {
-  color: var(--focus-ring);
+  color: var(--on-primary-container);
   text-underline-offset: 3px;
 }
 /* WCAG 2.2 target size (2.5.8): at least 24 CSS px. */

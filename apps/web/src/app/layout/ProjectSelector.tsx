@@ -10,7 +10,7 @@ export function ProjectSelector({ name }: { readonly name: string | null }): Rea
   return (
     <Link
       to="/projects"
-      className="inline-flex min-h-9 max-w-xs items-center gap-2 rounded-md border border-line px-3 text-sm font-medium text-on-surface no-underline hover:bg-overlay"
+      className="inline-flex min-h-9 max-w-xs items-center gap-2 rounded-md border border-line px-3 text-sm font-medium text-on-surface no-underline hover:bg-hover"
     >
       <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" className="size-4 shrink-0">
         <path

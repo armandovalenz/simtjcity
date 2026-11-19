@@ -63,7 +63,7 @@ export function AccountMenu({ onSignOut }: AccountMenuProps): ReactElement {
       <div
         id={menuId}
         hidden={!open}
-        className="absolute right-0 top-full z-30 mt-2 w-72 rounded-lg border border-line-strong bg-raised p-3 shadow-xl"
+        className="absolute right-0 top-full z-30 mt-2 w-72 rounded-lg border border-line bg-raised p-3 shadow-overlay"
       >
         <ul className="m-0 flex list-none flex-col gap-1 whitespace-normal p-0 break-words">
           {claims?.name === undefined ? null : <li className="font-medium">{claims.name}</li>}

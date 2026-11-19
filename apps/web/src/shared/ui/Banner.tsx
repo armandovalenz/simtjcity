@@ -6,8 +6,8 @@ import { cx } from './cx';
 export type BannerTone = 'info' | 'danger';
 
 const TONE: Readonly<Record<BannerTone, string>> = {
-  info: 'border-line-strong bg-label-bg text-label-fg',
-  danger: 'border-danger-text bg-sunken text-on-surface',
+  info: 'border-primary bg-primary-container text-on-primary-container',
+  danger: 'border-danger-text bg-danger-container text-on-danger-container',
 };
 
 export interface BannerProps {
@@ -22,7 +22,7 @@ export function Banner({ tone = 'info', role, className, children }: BannerProps
   return (
     <div
       role={role === undefined ? (tone === 'danger' ? 'alert' : 'status') : (role ?? undefined)}
-      className={cx('rounded-md border-l-4 border px-4 py-3 text-sm', TONE[tone], className)}
+      className={cx('rounded-md border border-l-4 px-4 py-3 text-sm', TONE[tone], className)}
     >
       {children}
     </div>

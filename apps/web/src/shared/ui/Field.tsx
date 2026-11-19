@@ -11,7 +11,7 @@ import {
 import { cx } from './cx';
 
 export const CONTROL_CLASS =
-  'block min-h-9 w-full rounded-md border border-line-strong bg-sunken px-3 py-1.5 text-sm text-on-surface placeholder:text-muted aria-[invalid=true]:border-danger-text disabled:opacity-60';
+  'block min-h-9 w-full rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm text-on-surface hover:border-on-surface placeholder:text-muted aria-[invalid=true]:border-danger-text disabled:opacity-60';
 
 export interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: ReactNode;

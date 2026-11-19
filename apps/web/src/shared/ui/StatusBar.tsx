@@ -15,7 +15,7 @@ export function StatusBar({ label, className, ...rest }: StatusBarProps): ReactE
       role="group"
       aria-label={label}
       className={cx(
-        'flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-sunken px-4 py-1 text-xs text-muted',
+        'flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface px-4 py-1 text-xs text-muted',
         className,
       )}
       {...rest}

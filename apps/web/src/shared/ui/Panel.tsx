@@ -9,7 +9,7 @@ export interface PanelProps extends HTMLAttributes<HTMLElement> {
 export function Panel({ as: Tag = 'section', className, ...rest }: PanelProps): ReactElement {
   return (
     <Tag
-      className={cx('rounded-lg border border-line bg-raised p-5 shadow-sm', className)}
+      className={cx('rounded-lg border border-line bg-raised p-5 hover:shadow-raised', className)}
       {...rest}
     />
   );

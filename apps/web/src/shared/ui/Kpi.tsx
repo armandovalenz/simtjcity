@@ -12,9 +12,11 @@ export interface KpiCardProps {
 
 export function KpiCard({ label, value, note, className }: KpiCardProps): ReactElement {
   return (
-    <div className={cx('rounded-lg border border-line bg-raised p-4 shadow-sm', className)}>
+    <div
+      className={cx('rounded-lg border border-line bg-raised p-4 hover:shadow-raised', className)}
+    >
       <dt className="text-sm text-muted">{label}</dt>
-      <dd className="m-0 mt-1 font-headline text-3xl font-semibold leading-tight text-on-surface">
+      <dd className="m-0 mt-1 font-headline text-3xl font-normal leading-tight text-on-surface">
         {value}
       </dd>
       {note === undefined ? null : <dd className="m-0 mt-1 text-xs text-muted">{note}</dd>}

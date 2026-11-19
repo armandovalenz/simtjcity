@@ -115,7 +115,7 @@ export function ConfirmDialog({
       role="alertdialog"
       aria-labelledby={titleId}
       aria-describedby={bodyId}
-      className="m-auto w-full max-w-md rounded-lg border border-line-strong bg-raised p-6 text-on-surface shadow-xl backdrop:bg-black/70"
+      className="m-auto w-full max-w-md rounded-lg border border-line bg-raised p-6 text-on-surface shadow-overlay backdrop:bg-black/40"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           // Handled here so that Escape behaves the same whether the browser raises `cancel`

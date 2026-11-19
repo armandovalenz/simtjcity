@@ -33,7 +33,7 @@ export function Header({
   const t = useT();
   const showProject = variant === 'full' && projectId !== null;
   return (
-    <header className="min-w-0 whitespace-nowrap border-b border-line bg-raised text-on-surface max-[1279px]:overflow-x-auto">
+    <header className="min-w-0 whitespace-nowrap border-b border-line bg-surface text-on-surface max-[1279px]:overflow-x-auto">
       <div className="flex min-w-0 items-center gap-4 px-6 py-2">
         <Brand label={t('common.appName')} />
         {showProject ? <ProjectSelector name={projectName} /> : null}

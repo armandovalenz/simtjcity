@@ -6,12 +6,14 @@ import { cx } from './cx';
 export type ButtonVariant = 'primary' | 'secondary' | 'danger';
 
 const BASE =
-  'inline-flex min-h-9 items-center justify-center gap-2 rounded-md px-4 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-9 items-center justify-center gap-2 rounded-md px-6 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60';
 
 const VARIANT: Readonly<Record<ButtonVariant, string>> = {
-  primary: 'bg-primary text-on-primary hover:bg-primary-hover border border-transparent',
-  secondary: 'bg-overlay text-on-surface border border-line-strong hover:bg-line',
-  danger: 'bg-danger text-on-danger hover:bg-danger-hover border border-transparent',
+  primary:
+    'bg-primary text-on-primary hover:bg-primary-hover hover:shadow-raised border border-transparent',
+  secondary: 'bg-surface text-primary border border-line hover:bg-primary-container',
+  danger:
+    'bg-danger text-on-danger hover:bg-danger-hover hover:shadow-raised border border-transparent',
 };
 
 export function buttonClass(variant: ButtonVariant = 'secondary', extra?: string): string {

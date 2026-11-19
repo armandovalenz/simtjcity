@@ -440,6 +440,48 @@ describe('Feature: infrastructure-security — every workflow file', () => {
   );
 });
 
+describe('Feature: infrastructure-security — local e2e (e2e-local.yml)', () => {
+  const e2e = workflow('e2e-local.yml');
+  const jobs = asRecord(e2e.doc['jobs'], 'jobs');
+  const steps = asArray(asRecord(jobs['e2e-local'], 'e2e-local')['steps'], 'jobs.e2e-local.steps');
+  const names = steps.map(stepName);
+
+  it('is manual-only', () => {
+    expect(Object.keys(asRecord(e2e.doc['on'], 'on'))).toEqual(['workflow_dispatch']);
+  });
+  it('runs the default-demand suite after the Local_Fixture_Mode suite', () => {
+    const base = names.indexOf('E2E (Local_Fixture_Mode)');
+    const dd = names.indexOf('E2E default-demand path (Local_Fixture_Mode)');
+    expect(base).toBeGreaterThan(-1);
+    expect(dd).toBe(base + 1);
+    expect(stepRun(steps[dd]!).trim()).toBe('pnpm --filter @simtj/e2e test:default-demand');
+  });
+  it('syncs Python and installs Chromium before the default-demand suite', () => {
+    const dd = names.indexOf('E2E default-demand path (Local_Fixture_Mode)');
+    const sync = steps.findIndex(
+      (s) => stepRun(s).includes('uv sync') && stepRun(s).includes('--locked'),
+    );
+    const chromium = steps.findIndex((s) => stepRun(s).includes('playwright install'));
+    expect(sync).toBeGreaterThan(-1);
+    expect(sync).toBeLessThan(dd);
+    expect(chromium).toBeGreaterThan(-1);
+    expect(chromium).toBeLessThan(dd);
+  });
+  it('uploads e2e output even on failure', () => {
+    const upload = steps.find(
+      (s) =>
+        isRecord(s) &&
+        typeof s['uses'] === 'string' &&
+        s['uses'].startsWith('actions/upload-artifact@'),
+    );
+    expect(upload).toBeDefined();
+    expect(isRecord(upload!) ? upload['if'] : undefined).toBe('always()');
+  });
+  it('has no AWS credential or id-token configuration', () => {
+    expect(e2e.text).not.toMatch(/id-token|role-to-assume|AWS_ACCESS_KEY/);
+  });
+});
+
 // ===========================================================================
 // CI pipeline — ci.yml.
 // ===========================================================================

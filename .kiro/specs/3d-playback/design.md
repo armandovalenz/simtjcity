@@ -9,6 +9,8 @@
 
 **Post-design amendment (2026-10-31, commit d40750b).** The requirements changed after this design was first written: the Realtime_Host, Realtime_Controller and Playback_Route enter the glossary, the out-of-scope list gives the controller to `realtime-mqtt` and its start and stop to the `web-shell-auth` Realtime_Host, new Requirement 15 adds LIVE telemetry on `/projects/:projectId/playback?runId=` (G3), and new A-17 records that the live route is guarded by `run.replay`. Cross-spec rulings applied in place: playback opens no MQTT connection and reads `realtime.runState` (`RunStateSnapshot = { runId, displayedState, connection } | null`), `realtime.telemetrySample` and `realtime.replayReady` from the App_Event_Bus (G3, `web-shell-auth` G-11); a project with `deleting = true` answers 404 on every project route, which playback treats as not found (geo X-18/X-19). Already in the design and unchanged: the LIVE/REPLAY label on every path (7.7), the open `vehicleType` with `RENDERED_VEHICLE_TYPES` and the Generic_Mesh (A-16), visual-only terrain (D-13) with the v6 exaggeration divided out (PB-2), and `es-MX` values for every key. Gaps X-06 and X-09 and risk R-04 are resolved by these amendments; PB-14 and PB-15 and Property 20 are new.
 
+**Amendment (Replay 2D, Requirements 16 to 20).** The same trajectories can be replayed top-down in 2D with oriented vehicle icons, with no Three.js, over the editor's read-only `SumoNetworkView`. The design adds a Replay_Session (one Chunk_Loader and one Simulation_Clock above both views), a Vehicle_Layer_2D, an Icon_Class model, a Repeat (loop) mode in the clock and a 2D/3D switch. See "Replay 2D mode" below for the boundary decision (PB-16), the interface and the owners. Clock and chunk-planner changes are additive; Properties 12 and 14 are amended and Properties 21 to 24 are new.
+
 The design changes no shared file. Every shared shape is imported from `@simtj/contracts`. The shell pieces (Map_Provider, App_Event_Bus, Api_Client, Client_Logger, `announce`, Label_Bar slot, Message_Catalog, Error_Presenter, `useCurrentRole`) are imported from `apps/web/src/shared`. Requests to other owners are listed in "Cross-spec gaps".
 
 ### Research findings that shape the design
@@ -202,6 +204,9 @@ packages/playback/
     ├── camera.ts                deriveEntryCamera, reconcileCamera
     ├── detail.ts                decideVisibleCount, selectShownVehicles
     ├── scene-summary.ts         buildSceneSummary, formatSimTime
+    ├── icon-class.ts            ICON_CLASSES, iconClassFor, legendEntries (Requirement 17)
+    ├── replay-frame.ts          buildReplayFeatures (Requirement 16)
+    ├── view-switch.ts           ReplayState, switchViewMode (Requirement 19)
     ├── *.test.ts                colocated unit and property tests
     └── testing/arbitraries.ts   fast-check arbitraries built on @simtj/contracts/testing
 
@@ -217,9 +222,12 @@ apps/web/src/features/playback/
 │                                telemetry-layer.ts, highlight-layer.ts, congestion-layer.ts, layer-ids.ts
 ├── terrain/                     terrain-controller.ts, elevation-sampler.ts, attribution-html.ts,
 │                                TerrainToggle.tsx, TerrainNote.tsx, TerrainAttribution.tsx
-├── controls/                    PlaybackControls.tsx, keymap.ts, playback-loop.ts
+├── controls/                    PlaybackControls.tsx (incl. Repeat_Toggle), keymap.ts, playback-loop.ts
 ├── summary/                     SceneSummary.tsx
 ├── fallback/                    detect-webgl.ts, WebGLFallback.tsx, ContextLostPanel.tsx
+├── replay/                      replay-session.ts, ReplaySessionProvider.tsx, use-replay-session.ts (Requirements 16, 19)
+├── layers2d/                    vehicle-icons.ts, vehicle-layer-2d.ts, Replay2DLayer.tsx, ReplayLegend.tsx,
+│                                ReplayDisclosure.tsx, ViewModeSwitch.tsx, layer-ids-2d.ts
 ├── logging.ts                   PLAYBACK_LOG_CATEGORIES, buildPlaybackLog
 ├── bench/                       playback.bench.ts (Playwright), synthetic-fixture.ts, report.ts
 └── PERFORMANCE.md
@@ -285,7 +293,7 @@ export function encodeDecodedChunk(c: DecodedChunk, schemaVersion: string): Traj
 
 ```ts
 export type ClockResult = { ok: true } | { ok: false; code: 'PLAYBACK_INVALID_SPEED' };
-export interface ClockSnapshot { timeTicks: number; timeSeconds: number; speed: PlaybackSpeed;
+export interface ClockSnapshot { timeTicks: number; timeSeconds: number; speed: PlaybackSpeed; loop: boolean;
   playIntent: boolean; blocked: boolean; isPlaying: boolean; durationSeconds: number }
 export interface SimulationClock {
   play(): void;                           // at durationSeconds: seek(0) first (PB-8)
@@ -295,6 +303,7 @@ export interface SimulationClock {
   step(direction: 1 | -1): void;          // pause, next/previous multiple of sample interval (4.5)
   advance(wallDeltaSeconds: number): void;     // 4.3, 4.4; no-op unless isPlaying; d ≤ 0 or non-finite ignored
   setBlocked(blocked: boolean): void;     // 8.9 PlayPending
+  setLoop(on: boolean): void;             // Requirement 18; time, play state and speed unchanged
   setSampleInterval(seconds: number): void;    // from the first decoded chunk
   snapshot(): ClockSnapshot;
   subscribe(fn: (s: ClockSnapshot) => void): () => void;   // fires on state change, not per advance
@@ -306,7 +315,8 @@ export function frameDeltaTicks(prevTimestampMs: number | null, nowTimestampMs: 
 
 - **Integer time (PB-6).** Time is held as integer microseconds (`timeTicks`). `advance(d)` converts `d` to `wallTicks = Math.round(d × 1e6)`. It multiplies by the speed expressed in quarters (`q = speed × 4`, an integer from 1 to 64) and keeps the remainder of the division by 4 in an accumulator. Simulation time is therefore an exact integer function of total wall ticks, whatever the frame split. Rounding cannot drift over a long replay, and `seek(t)` from a fresh clock lands on the same tick as any operation sequence that ends at `t`.
 - `seek` rounds `t × 1e6` to the nearest tick and clamps. The remainder accumulator resets on `seek`, `step` and `setSpeed`.
-- `advance` clamps at `durationTicks`. On reaching it, `playIntent` becomes false (4.4).
+- `advance` clamps at `durationTicks` while `loop` is off. On reaching it, `playIntent` becomes false (4.4).
+- **Loop (Requirement 18, PB-17).** With `loop` on and `durationTicks > 0`, `advance` computes `raw = timeTicks + ⌊(wallTicks × q + remainder) / 4⌋` as before, then stores `timeTicks = raw mod durationTicks` and keeps `playIntent`. The remainder accumulator is untouched by the wrap, so the overshoot carries into the next pass and the result stays an exact integer function of total wall ticks: `time = (t0 + ⌊totalWallTicks × q / 4⌋) mod durationTicks` for any frame split. Reaching `durationTicks` exactly gives 0. With `durationTicks = 0`, `loop` is ignored. `setLoop` neither seeks nor changes play state, and `seek` and `step` clamp as before. `play()` at `durationSeconds` while `loop` is off restarts at 0 (PB-8, unchanged). The wrap fires no `subscribe` callback and no announcement; the 4 Hz chronometer simply shows `00:00:00`.
 - `step(+1)` sets `tick = min(duration, (⌊tick / s⌋ + 1) × s)`, and `step(-1)` sets `tick = max(0, (⌈tick / s⌉ − 1) × s)`, with `s` the sample interval in ticks. Both clear `playIntent` (4.5).
 - The clock never reads time. The Playback_Loop passes deltas from `requestAnimationFrame` timestamps through `frameDeltaTicks`. That function rounds each timestamp to integer microseconds before subtracting, so consecutive deltas telescope exactly. It caps each delta at `MAX_FRAME_DELTA_SECONDS` (4.13) and returns 0 for the first frame.
 - `subscribe` fires on play state, speed, seek, step and block changes. The controls re-render the time text from a 4 Hz throttled snapshot (10.3), not on every frame.
@@ -392,7 +402,7 @@ export interface ChunkKnowledge { chunkCount: number; durationSeconds: number;
   lastFrameTime: ReadonlyMap<number, number> }              // max frame time per decoded chunk
 export interface ChunkPlan { required: readonly number[]; seek: readonly number[];
   prefetch: readonly number[]; probes: readonly number[] }
-export function planChunks(k: ChunkKnowledge, t: number, seekTarget?: number): ChunkPlan;
+export function planChunks(k: ChunkKnowledge, t: number, seekTarget?: number, loop?: boolean): ChunkPlan;
 export function chunkDistance(r: ChunkRange, t: number): number;   // 0 inside [start, end), else gap to the nearer bound
 export function chooseEvictions(cached: readonly ChunkRange[], t: number, capacity: number,
   pinned: ReadonlySet<number>): number[];                   // farthest first, never pinned
@@ -400,6 +410,7 @@ export function chooseEvictions(cached: readonly ChunkRange[], t: number, capaci
 
 - **Chunk time ranges are not in the manifest (PB-4, gap X-01).** `ResultManifest.trajectoryKeys` lists keys only. Until `contracts-agent` adds per-chunk ranges, the planner learns them from decoded chunks. Contiguity gives two facts: chunk k's range is known after it is decoded, and chunk k+1 starts at chunk k's end. For an unknown `t`, the planner bounds the index between the nearest known ranges and probes an index interpolated by time. Each probe is a normal chunk load and enters the cache. That is at most ⌈log₂ 9,999⌉ = 14 probes for a cold seek, and usually one or two. When X-01 lands, `known` is filled from the manifest and `probes` is always empty.
 - `required` is the chunk containing `t`, plus the next chunk when `t` is past that chunk's last frame (the bridge case above). `seek` is the chunk under `seekTarget`. `prefetch` holds the chunks overlapping `(t, t + PREFETCH_WINDOW_SECONDS]`. The plan is truncated so that `|required ∪ seek ∪ prefetch| ≤ CHUNK_CACHE_CAPACITY`, keeping that priority order.
+- **Loop-aware prefetch (18.8).** With `loop` true and `t + PREFETCH_WINDOW_SECONDS > durationSeconds`, `prefetch` also holds the chunks overlapping `[0, t + PREFETCH_WINDOW_SECONDS − durationSeconds]`, after the chunks of the unwrapped window, within the same cache bound. Without it, a wrap would block the clock (8.9) until chunk 0 loads again. `loop` omitted or false leaves the plan exactly as before.
 - `chooseEvictions` returns the indexes to drop, so that the cache plus incoming chunks fits `capacity`. It sorts unpinned chunks by `chunkDistance` descending, then by `chunkIndex` descending as a tiebreak. Required and seek chunks are pinned.
 
 ### Role view model (`view-model.ts`, Requirements 7, 9, 13)
@@ -732,6 +743,164 @@ export function buildPlaybackLog(category: PlaybackLogCategory, f: PlaybackLogFi
 
 `buildPlaybackLog` copies only the listed keys. It accepts numbers only for numeric fields, and an ID only when it matches `ID_PATTERNS` or `UuidSchema`. Any other value is dropped, and the shell `sanitizeEntry` still runs in the logger. So a presigned URL, query string or token cannot reach the log (8.11).
 
+### Replay 2D mode (Requirements 16 to 20)
+
+#### Boundary decision (PB-16)
+
+The 2D replay must draw vehicles inside the map of the editor's `SumoNetworkView`, which owns its `MapProvider` and exposes only `projectId`, `areaId`, `networkRevisionId` and `livePoints`. Features cannot import each other (`structure.md`), and `apps/web/src/app` may reach a feature only through `registry.ts` with a dynamic `import()` and structural types (as `live-parts.ts` does for the live run page). Three boundaries were compared:
+
+| Option | How it works | Verdict |
+|---|---|---|
+| A. Props down | The app calls a playback hook, gets a GeoJSON collection every frame, and passes it as `livePoints` to `SumoNetworkView`. | Rejected. `livePoints` is closed to `vehicleId`, `speedMps`, `headingDeg` (no vehicle type, so no icons by type). A React render per frame for thousands of points is the wrong channel. The editor would have to change its point layer into an icon layer, which duplicates this spec. |
+| B. Playback draws its own map | Playback mounts its own `MapProvider` and re-draws the network from the roads artifact. | Rejected. It duplicates the SUMO-faithful lane rendering that `2d-editor` owns and would drift from it. |
+| C. Slot plus map-context overlay (chosen) | `SumoNetworkView` gains an additive `children?: ReactNode` rendered inside its `MapProvider`, after its overlay and live layer are installed. Playback exports a component `Replay2DLayer` that renders `null` and reads the map through the shared `useMap()`. The app composes `<SumoNetworkView …><Replay2DLayer /></SumoNetworkView>`. | Chosen. The editor learns nothing about playback. Playback learns nothing about the editor. Per-frame data never goes through React: `Replay2DLayer` pulls from the Replay_Session inside the rAF loop and calls `GeoJSONSource.setData` directly. |
+
+The change to the editor is one optional prop and is backward compatible: every existing caller (`LiveRunPage`) omits it. Because the `SumoNetworkView` wrapper has `role="img"`, nothing focusable or textual renders inside the slot (A-25): the controls, legend, disclosure and View_Mode_Switch render in the app layout around the map.
+
+```mermaid
+flowchart TB
+  subgraph app["apps/web/src/app (web-shell-agent)"]
+    route["ReplayRoute: reads ?runId= and ?view=; resolves areaId (as use-live-run-target)"]
+  end
+  subgraph editor["features/editor (map-editor-agent)"]
+    snv["SumoNetworkView (+ children slot, X-11) → MapProvider → network overlay"]
+  end
+  subgraph pb["features/playback (3d-agent)"]
+    prov["ReplaySessionProvider (Replay_Session: Chunk_Loader, Chunk_Cache, Simulation_Clock, Repeat)"]
+    v3["PlaybackView3D (existing view, now reads the session)"]
+    l2["Replay2DLayer → Vehicle_Layer_2D (symbol + circle layers)"]
+    ctl["ReplayControls (Playback_Controls + Repeat_Toggle)"]
+    leg["ReplayLegend, ReplayDisclosure"]
+    sw["ViewModeSwitch (presentational)"]
+  end
+  subgraph core["packages/playback (pure)"]
+    clk["Simulation_Clock (+ loop)"]
+    itp["Interpolator"]
+    ic["iconClassFor, legendEntries"]
+    rf["buildReplayFeatures"]
+    vs["switchViewMode"]
+  end
+  route --> prov
+  route -->|"view=3d"| v3
+  route -->|"view=2d"| snv
+  snv -->|"children"| l2
+  route --> ctl & leg & sw
+  prov --> clk
+  l2 --> itp & rf --> ic
+  sw --> vs
+  l2 -.->|"useMap()"| snv
+  v3 --> prov
+  l2 --> prov
+```
+
+#### Ownership of each piece
+
+| Piece | Path | Owner |
+|---|---|---|
+| Clock loop, Icon_Class, legend entries, Replay_Frame_Builder, `switchViewMode`, loop-aware `planChunks`, arbitraries | `packages/playback/**` | `3d-agent` |
+| Replay_Session, `ReplaySessionProvider`, `useReplaySession`, `Replay2DLayer`, Vehicle_Layer_2D, vehicle icons, `ReplayControls`, `ReplayLegend`, `ReplayDisclosure`, `ViewModeSwitch`, Repeat_Toggle, `PlaybackView` refactor, benchmark extension, `PERFORMANCE.md` | `apps/web/src/features/playback/**` | `3d-agent` |
+| `children?: ReactNode` slot on `SumoNetworkView`, rendered inside `MapProvider` after the overlay and live layer, with a test that existing callers are unchanged | `apps/web/src/features/editor/live/SumoNetworkView.tsx` | `map-editor-agent` (request X-11) |
+| `ReplayRoute` composition, `?view=` parameter, `ReplayParts` structural type, registry entry (`import()` of the named exports), catalog keys, `bench:playback` mode flag, Playwright e2e of the 2D page | `apps/web/src/app/**`, `apps/web/src/shared/**` | `web-shell-agent` (requests X-12, X-13) |
+| G4-style end-to-end for 2D (run fixture, REPLAY label, loop) | `tests/e2e/**` | `integration-owner` |
+
+#### Playback feature exports (additive, named, from `features/playback/index.tsx`)
+
+The default export (`PlaybackFeature`, the 3D route entry) is unchanged, so the current route keeps working until the app composes the new parts.
+
+```ts
+export function ReplaySessionProvider(p: { projectId: string; runId: string | null; children: ReactNode }): ReactElement;
+export function useReplaySession(): ReplaySessionView;   // coarse state only; 4 Hz at most for time
+export function PlaybackView3D(): ReactElement;           // the existing view, reading the session
+export function Replay2DLayer(): null;                    // child of SumoNetworkView; needs useMap() and the session
+export function ReplayControls(): ReactElement;           // Playback_Controls incl. Repeat_Toggle, chronometer
+export function ReplayLegend(): ReactElement;             // Icon_Legend
+export function ReplayDisclosure(): ReactElement;         // Replay_Disclosure + label text
+export function ViewModeSwitch(p: { mode: '2d' | '3d'; replayable: boolean; disabledReason: 'none' | 'notSucceeded';
+  onChange(mode: '2d' | '3d'): void }): ReactElement;     // presentational; the app owns the route
+
+export interface ReplaySessionView {
+  status: 'idle' | 'loading' | 'ready' | 'blocked' | 'error';
+  vm: PlaybackViewModel;                                  // derivePlaybackView, same as 3D
+  run: { projectId: string; scenarioId: string; scenarioVersionId: string; networkRevisionId: string } | null;
+  replayable: boolean;                                    // vm allows replay vehicles
+  errorCorrelationId: string | null;
+}
+```
+
+The app declares a structural `ReplayParts` interface for these exports (as `LiveParts`), so it never imports a feature type. `ReplayRoute` is the only place that names `SumoNetworkView` together with `Replay2DLayer`. It resolves `areaId` from the run's scenario exactly as `use-live-run-target.ts` does.
+
+#### Replay_Session (`replay/replay-session.ts`)
+
+The session extracts, without behavior change, what `PlaybackView` created per mount: the run gate (`GET /runs/{runId}`), the `playbackSessionReducer`, the Chunk_Loader and its worker, the Simulation_Clock, the track window, the visible-count decision and the Role_Gate result. `ReplaySessionProvider` creates it once per `runId` and disposes it when the run changes or the route leaves the playback feature. Both views receive it by context. Switching the view therefore re-mounts only layers and the rAF loop, never the loader, so there is no refetch (19.3) and context loss in 3D does not touch it (19.10). `PlaybackView3D` keeps the `MapProvider` remount of PB-9 for "Reload 3D view".
+
+Replay state for the switch is `{ mode, timeTicks, playIntent, speed, loop, runId, scenarioVersionId, selectedFeature }`. The clock owns the first four, the bus owns `selectedFeature` and `map.view` (A-24). `switchViewMode(state, mode)` is the pure function the route uses to compute the next state, and Property 24 states that it changes only `mode`.
+
+#### Vehicle_Layer_2D (`layers2d/vehicle-layer-2d.ts`, Requirements 16, 17, 20)
+
+```ts
+export interface Vehicle2DMap { addSource/addLayer/removeLayer/removeSource/getSource/hasImage/addImage/removeImage/
+  getZoom/on/off/…: MapPort subset }   // structural subset of the maplibre-gl Map; faked in tests
+export interface VehicleLayer2DOptions { map: Vehicle2DMap; sample: (t: number, out: VehicleState[]) => number;
+  onStats: (s: { shown: number; total: number; counts: ReadonlyMap<IconClass, number> }) => void;
+  onError: (e: unknown) => void }
+export interface VehicleLayer2D {
+  update(timeSeconds: number): void;      // skips when t, window version and limit are unchanged (16.5)
+  setShownLimit(n: number | null): void;  // 20.4, same stable-subset rule as the 3D layer
+  dispose(): void;                        // removes every source, layer, listener and image it added (16.13)
+}
+export function createVehicleLayer2D(o: VehicleLayer2DOptions): VehicleLayer2D;
+```
+
+- **One source, two layers.** A GeoJSON source `simtj-pb2d-vehicles` (`promoteId` is not needed, features carry `vehicleId`), a `symbol` layer `simtj-pb2d-icons` (`minzoom: ICON_MIN_ZOOM`) and a `circle` layer `simtj-pb2d-circles` (`maxzoom: ICON_MIN_ZOOM`). MapLibre hides a layer outside its zoom range, so exactly one is visible at any zoom (17.8) with no JS zoom listener. Both layers are added with no `beforeId`, so they sit above the network because the editor slot renders children after its overlay is installed (X-11).
+- **Icon layer.** `icon-image: ['get','iconClass']` (the image IDs are `simtj-pb2d-car`, `…-truck`, `…-bus`, `…-generic`, so the property value is `iconClass` mapped by a `concat` expression), `icon-rotate: ['get','headingDeg']`, `icon-rotation-alignment: 'map'`, `icon-pitch-alignment: 'map'`, `icon-allow-overlap: true`, `icon-ignore-placement: true`, `icon-size: ['interpolate',['linear'],['zoom'], 15, 0.35, 17, 0.6, 19, 1.0]` (A-20, hypotheses), and paint `icon-color` by `match` on `iconClass` using the Okabe-Ito colors of the 3D mesh specs for the same classes, plus a thin `icon-halo-color` for contrast against the dark lane asphalt (`maplibre-cartography`). Color is never the only cue: silhouettes differ (17.4).
+- **Circle layer.** `circle-radius` interpolated by zoom (2 px at zoom 11 to 4 px at `ICON_MIN_ZOOM`), `circle-color` by `match` on `iconClass`, a 1 px stroke.
+- **Icons (`layers2d/vehicle-icons.ts`).** `iconMask(iconClass, size)` is a pure function that rasterizes a north-up top-down silhouette (car: short rounded body; truck: long box with a cab step; bus: longest, narrow box with a window strip; generic: a plain arrowhead) into a coverage mask and converts it to a distance field in the alpha channel (Euclidean distance transform with an 8 px buffer). `registerVehicleIcons(map)` calls `map.addImage(id, { width, height, data }, { sdf: true, pixelRatio: 2 })` for the four IDs and nothing else. No sprite file and no external image (17.3, `maplibre-sprites-icons`). Following `maplibre-v6-migration`, a missing image is recovered with the v6 `setMissingStyleImageResolver` and not with the removed `styleimagemissing` flow; the same function re-registers after a style change (17.9). Because `iconMask` is pure, the pairwise-distinct-silhouette test (17.4) needs no canvas.
+- **Per-frame update.** `update(t)`: if `t`, the track-window version and the limit equal the last values, return (16.5). Otherwise call `sample(t, out)` (the Interpolator, so positions and headings are interpolated at the frame's time, 16.4), apply `selectShownVehicles` when a limit is set, call `buildReplayFeatures(states)`, and `source.setData(featureCollection)`. Counts per `IconClass` come from the same pass and go to `onStats` at most 4 times per second (legend and Scene_Summary update at 1 Hz). Scratch arrays are reused to limit garbage. If measurement shows `setData` cost dominates at 5,000 vehicles, the fallback is `GeoJSONSource.updateData` with feature diffs, chosen from numbers (R-09), not assumed.
+- **Loop ownership.** The existing `startPlaybackLoop` takes `map: { triggerRepaint() }`. In 2D the view passes `{ triggerRepaint: () => layer.update(clock.snapshot().timeSeconds) }`, so one rAF chain advances the clock and updates the source, and no change to the loop's signature is needed. At most one chain exists, owned by the visible view (19.4).
+- **Camera and selection.** On mount `Replay2DLayer` reads `bus.get('map.view')`, calls `map.jumpTo` with `{ center, zoom, bearing, pitch: 0 }` (16.8) after the `SumoNetworkView` `fitBounds`, and when `map.view` has no center keeps the `fitBounds` result. On cleanup it writes `center`, `zoom`, `bearing`, `pitch` and `selectedFeature` back to `map.view` (19.5). The existing highlight layer module (`layers/highlight-layer.ts`) is reused for `selectedFeature` (19.6, 1.7). The 2D view is read-only: it registers no click or hover handler, so selection is carried, not changed, in MVP (requirements A-22).
+- **Disposal.** `dispose()` removes the three map objects, the images it added (checking `hasImage` first), and any `map.on` handler. A test mounts and unmounts twice with a fake map and compares the object lists (16.13).
+
+#### Icon classes, legend and frame builder (Playback_Core)
+
+```ts
+export const ICON_CLASSES = ['car', 'truck', 'bus', 'generic'] as const;
+export type IconClass = (typeof ICON_CLASSES)[number];
+export function iconClassFor(vehicleType: string): IconClass;
+//   passenger, taxi → car; delivery, truck, trailer → truck; bus, coach → bus; anything else → generic
+export interface LegendEntry { iconClass: IconClass; count: number }
+export function legendEntries(counts: ReadonlyMap<IconClass, number>): LegendEntry[];   // order car, truck, bus, generic; count > 0 only
+export function countByIconClass(vehicleTypes: Iterable<string>): Map<IconClass, number>;
+
+export interface ReplayPointFeature { type: 'Feature'; id: string;
+  geometry: { type: 'Point'; coordinates: [number, number] };
+  properties: { vehicleId: string; iconClass: IconClass; headingDeg: number } }
+export function buildReplayFeatures(states: readonly VehicleState[]): ReplayPointFeature[];   // input order, [lon, lat]
+
+export type ViewMode = '2d' | '3d';
+export interface ReplayState { mode: ViewMode; timeTicks: number; playIntent: boolean; speed: PlaybackSpeed; loop: boolean;
+  runId: string | null; scenarioVersionId: string | null; selectedFeature: { kind: 'edge' | 'junction'; id: string } | null }
+export function switchViewMode(s: ReplayState, mode: ViewMode): ReplayState;
+```
+
+- **No motorcycle icon (17.1, 17.2, A-21).** `ICON_CLASSES` has no motorcycle member and `iconClassFor('motorcycle')` is `generic`. The default demand contains only `passenger`, `truck` and transit `bus`, so the legend, which lists only classes with at least one vehicle, shows only what was simulated. The 3D `motorcycle` mesh (Requirement 2) is untouched.
+- `headingDeg` is the Interpolator's value, already in [0, 360) (`interpolateHeading` normalizes it), so the builder copies it and `icon-rotate` receives it as is. The builder never derives heading from positions (3.3 applies).
+- The legend and the Scene_Summary use the same pass counts, so they cannot disagree. The Scene_Summary keeps its per-`Rendered_Vehicle_Type` list (10.9) while the legend groups by Icon_Class.
+
+#### Controls, Repeat and keyboard (Requirements 10, 18)
+
+- `PlaybackControls` gains a `<button aria-pressed>` "Repeat" next to the speed select. Its handler calls `clock.setLoop(!snapshot.loop)` and `announce(t(on ? 'playback.repeatOn' : 'playback.repeatOff'))`, once per user action (18.7).
+- `keyToAction` gains `{ kind: 'toggleRepeat' }` for the key `l` or `L` without Ctrl, Alt or Meta. The handler is attached where Space and the arrows already are (controls container and map canvas container), so it works in 2D and 3D.
+- The wrap does not call `announce`, and the 4 Hz time text simply shows `00:00:00` after the wrap. Reduced motion opens paused whether Repeat is on or off (18.9).
+- The Replay_Session resets `loop` to off when a different `runId` opens (18.10).
+
+#### Truthfulness in 2D (Requirements 7.8, 19.7)
+
+`ReplayDisclosure` renders `playback.replay2dDisclosure` next to the map and the `REPLAY` text from `playback.replayLabel`. The Label_Bar slot is set from `vm.dataMode` as in 3D; because the 2D view never calls `bindLiveFeed`, it cannot show `LIVE`. The `SIMULATED` claim and the shell-owned `SYNTHETIC_DEMAND` and `PRECOMPUTED` labels are handled as in 7.6.
+
+#### Performance and measurement (Requirement 20)
+
+The benchmark gains a `--view 2d` mode that mounts the same fixture through the Replay_Session and the Vehicle_Layer_2D on a plain MapProvider with a blank style (no network overlay), and measures: fps p50 and p5 at 1,000 and 5,000 vehicles, in icon mode (zoom 16) and circle mode (zoom 13); the per-frame update time (Interpolator, `buildReplayFeatures`, `setData` call, measured with `performance.now()` around the three calls, p50 and p95); heap; first chunk. `generateBenchFixture` accepts 1,000 and 5,000 (within `MAX_VEHICLES_PER_TRAJECTORY_CHUNK`, 20,000). The 5,000-vehicle run measures the vehicle layer alone, without the editor's network overlay, so it is an upper bound on layer cost, not on the composed page; a second row with the overlay is recorded when the app composition exists (R-10). Targets are hypotheses and are marked "not measured" until recorded (20.5).
+
 ### Message_Catalog keys (`playback` namespace)
 
 The `en-US` values are the quoted strings of the requirements, and each key has an `es-MX` value. The catalog files are shared (`web-shell-auth` WS-5), so the keys are added through the serialized shell PR (gap X-05). Key groups:
@@ -743,6 +912,7 @@ The `en-US` values are the quoted strings of the requirements, and each key has 
 - Terrain: `terrain` ("Terrain" / "Relieve"), `terrainOn`, `terrainOff`, `terrainUnavailable`, `terrainFailed`, `terrainNote` (14.15 values).
 - Congestion: `congestion.disclaimer`, `congestion.noData`, `congestion.unavailable`.
 - Fallback and navigation: `webglUnavailable`, `contextLost`, `reload3d`, `open2d`, `openReplay`, `runSimulation`, `editIn2d`.
+- Replay 2D (Requirements 16 to 19): `repeat` ("Repeat" / "Repetir"), `repeatOn` ("Repeat on" / "Repetición activada"), `repeatOff` ("Repeat off" / "Repetición desactivada"), `viewMode` ("View mode" / "Modo de vista"), `view2d` ("2D"), `view3d` ("3D"), `viewAnnounce2d` ("2D view" / "Vista 2D"), `viewAnnounce3d` ("3D view" / "Vista 3D"), `replay2dUnavailable` ("2D replay is available after the run succeeds." / "La repetición en 2D está disponible cuando la corrida termina correctamente."), `replay2dDisclosure` ("Simulated vehicles over synthetic demand, not observed traffic." / "Vehículos simulados con demanda sintética, no tráfico observado."), `legend.title` ("Vehicles on the map" / "Vehículos en el mapa"), `legend.car`, `legend.truck`, `legend.bus`, `legend.generic` (17.11 values), `legend.count` ("{count} vehicles" / "{count} vehículos").
 
 The shell's `checkCatalogs` (kinds `MISSING_KEY`, `BANNED_WORDING`) fails a missing locale value and a Banned_Wording_List phrase. A playback unit test runs it on the `playback` namespace (13.13, 14.22, 15.9).
 
@@ -856,6 +1026,7 @@ Target: `normalizeHeading`, `interpolateHeading`, `decodeChunk`. **Validates: Re
 *For any* duration in 60..7,200 s, sample interval in (0, 60] s on whole ticks, and sequence of up to 200 calls (`play`, `pause`, `seek` with any finite or non-finite number, `setSpeed` with any number, `step(±1)`, `advance` with any number, `setBlocked`), the clock's snapshot after each call equals a reference model written in the test with plain integer arithmetic. In particular:
 
 - time stays in `[0, duration]`;
+- Loop is off in every generated sequence (the generator never calls `setLoop(true)`); Property 21 covers Loop on;
 - `setSpeed` with a value outside `PLAYBACK_SPEEDS` returns `PLAYBACK_INVALID_SPEED` and keeps the speed;
 - `step` pauses and lands on a multiple of the sample interval, or on 0 or `duration`;
 - `seek` clamps;
@@ -878,9 +1049,10 @@ Target: `frameDeltaTicks`, `createSimulationClock`. **Validates: Requirements 4.
 - every fetched chunk is a required, seek, prefetch or probe chunk for its step;
 - every prefetch chunk overlaps `(t, t + PREFETCH_WINDOW_SECONDS]`;
 - when the cache is full, the evicted chunk has the largest `chunkDistance` to `t` among the unpinned chunks;
-- once all probes have resolved, `required` contains the chunk whose range contains `t`, plus the next chunk when `t` is past that chunk's last frame.
+- once all probes have resolved, `required` contains the chunk whose range contains `t`, plus the next chunk when `t` is past that chunk's last frame;
+- with `loop` true and `t + PREFETCH_WINDOW_SECONDS > durationSeconds`, `prefetch` also overlaps `[0, t + PREFETCH_WINDOW_SECONDS − durationSeconds]` within the cache bound, and with `loop` false or omitted the plan equals the plan without the parameter.
 
-Target: `planChunks`, `chooseEvictions`, `chunkDistance`. **Validates: Requirements 8.2, 8.3**
+Target: `planChunks`, `chooseEvictions`, `chunkDistance`. **Validates: Requirements 8.2, 8.3** (and 18.8)
 
 ### Property 15: Entering 3D keeps the place and raises a flat pitch
 
@@ -918,6 +1090,36 @@ Target: `buildPlaybackLog`. **Validates: Requirements 8.11**
 
 Target: `bindLiveFeed`, `reduceLiveFeed`, `liveDots`, `effectiveRunStatus`, `derivePlaybackView`. **Validates: Requirements 15.10** (and 7.2, 7.3, 7.5, 13.4, 15.5, 15.6, 15.8)
 
+### Property 21: A looping clock equals modular time and is deterministic
+
+*For any* duration in 60..7,200 s, sample interval in whole ticks, start time, speed in `PLAYBACK_SPEEDS` and sequence of up to 200 calls (`play`, `pause`, `seek`, `setSpeed`, `step(±1)`, `setLoop(true | false)`, `advance` with any finite non-negative number, `setBlocked`), the clock's snapshot after each call equals a reference model written in the test with plain integer arithmetic that applies `time = (time + ⌊wallTicks × q / 4⌋ with carried remainder) mod durationTicks` while Loop is on and playing, and the clamp-and-pause of Requirement 4 while Loop is off. In particular:
+
+- while Loop is on and the clock is playing after an `advance`, time is in `[0, durationTicks)` and `isPlaying` is still true;
+- for a fresh playing clock at `t0` with Loop on and any split of one total wall delta into frames, the final `timeTicks` equals `(t0 + ⌊totalWallTicks × q / 4⌋) mod durationTicks` (frame-rate independence with wrap);
+- `setLoop` changes no other snapshot field;
+- two fresh clocks given the same call sequence return identical snapshots after every call;
+- with `durationTicks = 0`, Loop has no effect.
+
+Target: `createSimulationClock`. **Validates: Requirements 18.3, 18.4, 18.5, 18.6, 18.11** (and 4.4)
+
+### Property 22: Icon classes partition vehicle types and the legend lists only what is present
+
+*For any* string matching `^[a-z][a-z0-9_]{0,31}$`, `iconClassFor` returns exactly one member of `ICON_CLASSES`; for every `RENDERED_VEHICLE_TYPES` value it returns the class of the mapping table; no input maps to a class outside `ICON_CLASSES`. *For any* list of visible `vehicleType` values, `legendEntries(countByIconClass(list))` has one entry per Icon_Class with a count above zero in the fixed order `car`, `truck`, `bus`, `generic`, and the counts sum to the list length.
+
+Target: `iconClassFor`, `countByIconClass`, `legendEntries`. **Validates: Requirements 17.1, 17.13, 17.14** (and 17.2, 17.10, 17.12)
+
+### Property 23: The replay frame builder keeps position, heading and class
+
+*For any* list of interpolated `VehicleState` values with finite coordinates, headings in `[0, 360)` and any `vehicleType` from `arbVehicleTypes`, `buildReplayFeatures` returns a list of the same length and order in which each feature is a `Point` with `coordinates` equal to `[lon, lat]` of the state, `properties.headingDeg` equal to the state's heading, `properties.vehicleId` equal to the state's `vehicleId` and `properties.iconClass` equal to `iconClassFor(vehicleType)`. Applied to the Interpolator's output for any track window and time, the result is the same list as applying it to the output of a fresh `seek(t)` (the 2D view depends on time only).
+
+Target: `buildReplayFeatures`. **Validates: Requirements 16.14** (and 16.4, 16.6, 17.5, 17.6)
+
+### Property 24: Switching the view changes only the mode
+
+*For any* `ReplayState` and any sequence of up to 50 requests for `2d` or `3d`, folding `switchViewMode` returns after each step a state whose `mode` equals the last requested mode and whose `timeTicks`, `playIntent`, `speed`, `loop`, `runId`, `scenarioVersionId` and `selectedFeature` equal the input's; requesting the current mode returns an equal state.
+
+Target: `switchViewMode`. **Validates: Requirements 19.12** (and 19.3, 19.6)
+
 ## Error Handling
 
 Every user-visible error renders through the shell `ErrorMessage` (Error_Presenter) or a `playback` catalog string, with `t('errors.reference', { correlationId })` where a correlation ID exists. Every error path renders no vehicles and no telemetry dots, and sets the data-mode slot to `NO_RUN`.
@@ -949,6 +1151,10 @@ Every user-visible error renders through the shell `ErrorMessage` (Error_Present
 | Terrain source absent | `terrainSourceId` null | toggle disabled + 14.6 text | none | unchanged |
 | Terrain TileJSON or tile failure | map `error` with `sourceId` | toggle off + 14.7 text | `PLAYBACK_TERRAIN_UNAVAILABLE` | unchanged (14.8) |
 | Low fps | `decideVisibleCount` | 6.5 text | none | unchanged |
+| 2D map slot not available (the `SumoNetworkView` `children` slot missing or the network failed to load) | `ReplayRoute` composition, `SumoNetworkView` `failed` state | The editor's own failure text; Replay 2D draws nothing and the switch stays on 3D | none | session unchanged |
+| Vehicle icon missing from the style | `hasImage` false before `update` | nothing; icons are registered again (17.9) | none | unchanged |
+| `GeoJSONSource.setData` throws in 2D | `try/catch` in `update` → `onError` | Feature_Boundary fallback (11.4) | `PLAYBACK_RENDER_ERROR` with `runId`, `correlationId` | paused |
+| 2D requested for a non-`SUCCEEDED` run | `vm.replayable` false | 2D option disabled with the 16.11 text | none | unchanged |
 | WebGL context lost | `webglcontextlost` | 11.3 text + "Reload 3D view" + "Open 2D view" | `PLAYBACK_CONTEXT_LOST` | paused |
 | Exception in render or prerender | layer `try/catch` → `onLayerError` → React rethrow | Feature_Boundary fallback (11.4) | `PLAYBACK_RENDER_ERROR` with `runId`, `correlationId` | unmounted |
 
@@ -967,7 +1173,7 @@ PBT applies to Playback_Core and to the placement and logging modules, because t
 
 - **Library and budget.** `fast-check` with the repo's central configuration (`fc.configureGlobal` in `vitest.setup.ts`, 100 runs, seed reported on failure). No property overrides the budget. Each of Properties 1 to 20 is one test.
 - **Naming.** Each test is named `Property N: <title>` and carries a comment `Feature: 3d-playback, Property N: <property text>` and `Validates: Requirements X.Y`.
-- **Location.** Properties 1, 3 to 18 run in `packages/playback/src/*.test.ts` under `pnpm --filter @simtj/playback test` (12.3). Property 2 runs in `apps/web/src/features/playback/layers/placement.test.ts`, Property 19 in `logging.test.ts` and Property 20 in `session/live-feed-binding.test.ts` (stubbed App_Event_Bus with `on`, `subscribe` and `get`), under `pnpm --filter @simtj/web test`. The placement test imports `MercatorCoordinate` from `maplibre-gl`. If the v6 ESM build cannot load in the Vitest `jsdom` environment, the test moves to `test:browser`, which is Vitest browser mode in the shell (WS-8).
+- **Location.** Properties 1, 3 to 18 run in `packages/playback/src/*.test.ts` under `pnpm --filter @simtj/playback test` (12.3). Properties 21 to 24 run in `packages/playback/src/*.test.ts` under `pnpm --filter @simtj/playback test` (`clock.property-21`, `icon-class.property-22`, `replay-frame.property-23`, `view-switch.property-24`). Property 2 runs in `apps/web/src/features/playback/layers/placement.test.ts`, Property 19 in `logging.test.ts` and Property 20 in `session/live-feed-binding.test.ts` (stubbed App_Event_Bus with `on`, `subscribe` and `get`), under `pnpm --filter @simtj/web test`. The placement test imports `MercatorCoordinate` from `maplibre-gl`. If the v6 ESM build cannot load in the Vitest `jsdom` environment, the test moves to `test:browser`, which is Vitest browser mode in the shell (WS-8).
 - **Generators.** `packages/playback/src/testing/arbitraries.ts` builds the track-window, clock-op, chunk-layout and ramp arbitraries. They use the `TrajectoryChunk`, `TelemetrySample` and `BboxWgs84` arbitraries from `@simtj/contracts/testing`, so generated documents are contract-valid. Generators include unknown `vehicleType` strings, headings outside `[0, 360)` before the pre-pass, and fractional sample intervals.
 - **Counterexamples.** A shrunk failure is fixed and committed as an example test, never deleted or weakened.
 
@@ -992,12 +1198,16 @@ PBT applies to Playback_Core and to the placement and logging modules, because t
 | Fallbacks | No WebGL2 shows 11.2 and "Open 2D view" keeps `map.view`. A simulated `webglcontextlost` pauses and shows 11.3. A layer throw reaches the Feature_Boundary and logs `PLAYBACK_RENDER_ERROR`. |
 | Purity and isolation | Lint fixtures: an import of `three` in `packages/playback` fails `pnpm lint` (12.1, after X-04). An import from `features/editor` fails (1.6). An import from `features/realtime` fails the `web-shell-auth` `no-restricted-imports` rule (15.4). A grep test finds no `mqtt`, `aws-iot-device-sdk`, `new WebSocket`, `EventSource` or `createRealtimeController` in `features/playback` (15.4). A grep test finds no SUMO projection code (3.1). |
 | Catalog (15.9) | `waitingForLiveSamples` and `noRun` have `en-US` and `es-MX` values. |
+| Replay 2D layer (16, 17) | Fake map: `createVehicleLayer2D` adds one source and two layers, `icon-rotate` reads `headingDeg`, `icon-rotation-alignment` is `map`, icon layer `minzoom` equals circle layer `maxzoom`, `update(t)` twice with equal `t` calls `setData` once, a changed `t` calls it again; `dispose` twice-mounted leaves the object lists as before (16.13). `registerVehicleIcons` adds exactly four SDF images and no other. `iconMask` of every pair of the four classes differs (17.4). A `motorcycle` track renders with `generic`, no `motorcycle` image exists (17.2). A grep test finds no `three` import under `layers2d/` and `replay/` (16.2). |
+| Repeat (18) | The control is a `button` with `aria-pressed` named "Repeat" in both locales. `L` toggles and announces once; the wrap announces nothing (spy on `announce`). Loop on at 119.9 s of a 120 s run with a 0.25 s frame gives time 0.15 s and still playing. Loop off at the same point pauses at 120 s (4.4 unchanged). Loop-aware `planChunks` prefetches chunk 0 inside the final window. |
+| Switch (19) | `ViewModeSwitch` is a labeled group; the app test (X-12) asserts that a switch triggers no `runsResults` call and no `fetch` (spies), that one rAF chain exists after the switch, and that focus stays on the control. |
 
 ### Browser and integration tests
 
 - **Alignment (3.5, integration).** Vitest browser mode, Zona Río fixture run (X-08): each vehicle's first-frame position is within 2.0 m of the centerline of the lane in the fixture FCD lane mapping. The distance is computed in metres with the fixture's lane geometry.
 - **Terrain surface (14.13, integration).** Browser mode with a local `raster-dem` fixture served through `page.route`, so no paid tiles are needed: every rendered vehicle base height is within 0.5 m of `queryTerrainElevation` at its position (divided by exaggeration, times `TERRAIN_EXAGGERATION`).
-- **Accessibility (10.7).** A Playwright test of the 3D view with axe-core: zero serious or critical violations, for a `SUCCEEDED` replay and for the WebGL fallback.
+- **Accessibility (10.7, 10.11).** A Playwright test of the 3D view with axe-core: zero serious or critical violations, for a `SUCCEEDED` replay and for the WebGL fallback. The same test runs on the Replay 2D controls, legend and disclosure (the map slot is `role="img"`, A-25).
+- **Replay 2D fixture test.** In `test:browser` with real MapLibre: the Vehicle_Layer_2D on a blank style replays `fixtures/zona-rio/run-baseline/` (X-08): at the first frame every vehicle feature coordinate equals the decoded frame position, the `REPLAY` label is set and no `LIVE` is possible, and Loop on wraps at the run duration and keeps playing. The composed page with the real `SumoNetworkView` is tested by `web-shell-agent` (X-12) once X-11 merges.
 - **E2E boundary.** `tests/e2e` (owned by `integration-owner`) covers the G4 path. This spec supplies the page objects.
 
 ### Performance evidence (Requirements 6, 14.19)
@@ -1012,6 +1222,7 @@ pnpm --filter @simtj/web test          # feature units + Properties 2, 19, 20
 pnpm --filter @simtj/web test:browser  # worker, alignment, terrain surface, axe
 pnpm lint && pnpm typecheck
 pnpm --filter @simtj/web bench:playback   # benchmark (X-05), never in watch mode
+pnpm --filter @simtj/web bench:playback -- --view 2d   # Replay 2D benchmark (Requirement 20; X-13)
 ```
 
 ## Decisions needing confirmation
@@ -1033,6 +1244,13 @@ pnpm --filter @simtj/web bench:playback   # benchmark (X-05), never in watch mod
 | PB-13 | Benchmark fixture | A seeded synthetic fixture generated at run time (not committed) for local runs, and a real `dev` run for G4 evidence. | A committed fixture of about 10 to 30 MB, which `.gitignore` rules discourage. |
 | PB-14 | Run from `map.view` without a query parameter | Write it into `?runId=` with a `replace` navigation, so the Realtime_Host, which reads only the route, starts the controller for the run the module shows. A terminal status on `realtime.runState` ends LIVE at once; failure copy still comes from a repeated `GET /runs/{runId}`. | Leave the URL bare. A non-terminal run opened that way would never get LIVE dots. |
 | PB-15 | 404 mid-session (project `deleting`) | End the session as not found and drop decoded chunks, so nothing from a project the server hides stays on screen. | Keep showing decoded chunks until the user leaves. Rejected: it shows data of a project that no longer resolves. |
+| PB-16 | Where the 2D vehicles are drawn | A map-context overlay `Replay2DLayer` rendered through an additive `children` slot of `SumoNetworkView`, composed by the app. See "Boundary decision". | Props-down `livePoints` (no vehicle type, a React render per frame) or a second map that redraws the network. |
+| PB-17 | Loop semantics at the end | Modular time with carried overshoot: `(t + Δ) mod duration`, integer ticks. Reaching `duration` exactly gives 0. | Hard restart at 0 and discard the overshoot. That makes time depend on the frame split near the end and breaks frame-rate independence. |
+| PB-18 | Where session state lives across the 2D/3D switch | A Replay_Session above both views, with the clock inside. The bus keeps `map.view` and `selectedFeature`. | Mirror time, speed and loop into a new bus slot: a shared-file change in `web-shell-auth` for no gain. |
+| PB-19 | Icon technology | Runtime SDF images from a pure `iconMask` through `addImage`, tinted with `icon-color`. | A committed sprite sheet, an external file to version and review. |
+| PB-20 | Low-zoom fallback | Two layers on one source with complementary `minzoom`/`maxzoom` at `ICON_MIN_ZOOM`. | A JS zoom listener toggling visibility, which can lag a frame. |
+| PB-21 | Per-frame data path | `source.setData` called from the rAF loop, outside React. Switch to `updateData` diffs only if the measured cost at 5,000 vehicles requires it. | `livePoints` through React state. |
+| PB-22 | Who runs the rAF chain | The visible view, through the existing `startPlaybackLoop` with a `{ triggerRepaint }` adapter. | A second loop implementation for 2D. |
 
 ## Cross-spec gaps
 
@@ -1048,6 +1266,9 @@ pnpm --filter @simtj/web bench:playback   # benchmark (X-05), never in watch mod
 | X-08 | `simulation-agent`, `geo-agent` | A committed Zona Río run trajectory fixture (`fixtures/zona-rio/run-baseline/chunk-*.json.gz`, manifest, FCD lane mapping per frame). | 3.5 alignment and 14.13 terrain tests (A-04). |
 | X-09 | `realtime-agent` | **Resolved (`realtime-mqtt` 6.3, 13.7).** The "Open replay" link targets `/projects/{projectId}/playback?runId={runId}`. | Keeps the 3D Player path on a `run.replay` route. |
 | X-10 | `web-shell-agent` | Confirm `useCurrentRole()` is the Session_Role accessor (A-09) and that `--focus-ring` is the focus token. | 13.1, 10.8. |
+| X-11 | `map-editor-agent` | Add an optional `children?: ReactNode` prop to `SumoNetworkView`, rendered inside its `MapProvider` after the network overlay and live layer are installed (when the network is `ready`). Existing callers unchanged; a test proves it. | PB-16, A-19. Without it the 2D page cannot be composed (R-10). |
+| X-12 | `web-shell-agent` | `ReplayRoute` in `apps/web/src/app/`: `?view=2d|3d` (default `3d`), `ReplayParts` structural type and registry `import()` of the named exports, `areaId` resolution as in `use-live-run-target`, layout that puts controls, legend, disclosure and `ViewModeSwitch` outside the `role="img"` map, the `playback` catalog keys of "Replay 2D" and an app test for 19.3, 19.4 and 19.8. | PB-16, 19. Shared paths, serialized PR (WS-5). |
+| X-13 | `web-shell-agent` | The `--view 2d` flag of `bench:playback` and the Playwright config entry for it. | 20.1. |
 
 ## Risks
 
@@ -1061,3 +1282,7 @@ pnpm --filter @simtj/web bench:playback   # benchmark (X-05), never in watch mod
 | R-06 | Linear interpolation at 1 s samples cuts corners at junctions (requirements R-03). | Visible only at high zoom. The alignment test uses frame positions, not interpolated ones. |
 | R-07 | Building coverage for Zona Río in the MapTiler style is incomplete (A-05). | Check before G4. 2.3 shows the truthful message. |
 | R-08 | Visual terrain suggests slope effects (requirements R-07). | Terrain_Note in the view and in the Scene_Summary. |
+| R-09 | `GeoJSONSource.setData` at 5,000 vehicles per frame may be the frame-time limit, with a worker serialization cost that grows with the count. | Update only when time changed, circle layer at low zoom, the reduced count of 20.4, and `updateData` diffs if the pinned MapLibre version has them. Decide from the recorded numbers (Requirement 20). |
+| R-10 | The 2D page depends on X-11 (editor slot) and X-12 (app composition). Until both merge, only the playback pieces can be built and tested, against a fake map. | Report the end-to-end 2D page as blocked, never simulated. The fake-map and blank-style fixture tests are labeled as such. |
+| R-11 | The loop wrap is a jump in simulated time that a viewer may read as a new run. | The chronometer returns to `00:00:00`, the `REPLAY` label and the disclosure stay visible, and nothing announces the wrap. |
+| R-12 | Splitting `PlaybackView` into a session plus a view can regress 3D behavior (labels, PB-9 remount, 404 handling). | The extraction is a task of its own with no behavior change, and the existing component, property and browser tests must pass before any 2D code is added. |

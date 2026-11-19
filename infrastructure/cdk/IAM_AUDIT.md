@@ -84,6 +84,7 @@ The same pipeline gaps (2 and 3) hit every other `services/api` function.
 | artifact-access | GetItem | `PROJECT#<id>`, `SCENARIO#<id>` | yes | none |
 | artifact-access | BatchGetItem | projects `PROJECT#<id>` | **no** | added |
 | artifact-access | GetObject (HeadObject, presign) | `…/scenarios/*/versions/*/interventions.json` | **no** | added `scenarioVersion` |
+| artifact-access | GetObject (HeadObject, presign) | `projects/*/demand/<id>/manifest.json` (`demandManifestKey`, `GET …/demand-revisions/{id}/artifacts/manifest`) | **no** (presign 403) | added (IR-039) |
 | zone-set | GetItem, PutItem, Query | `PROJECT#<id>` | yes | none |
 | zone-set | BatchGetItem | projects `PROJECT#<id>` | **no** | added |
 | zone-set | UpdateItem | projects `IDEMP#<sub>` (idempotency completion) | **no** | added |

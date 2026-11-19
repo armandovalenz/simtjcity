@@ -286,6 +286,7 @@ const REQUIRED: Partial<Record<ComponentId, readonly Required[]>> = {
     getObject(networkGeometryKey(net)),
     getObject(zoneSetGeojsonKey({ projectId: PRJ, areaId: AREA, zoneSetRevisionId: ZSET })),
     getObject(demandOdInputsKey({ projectId: PRJ, demandRevisionId: DEMAND })),
+    getObject(demandManifestKey({ projectId: PRJ, demandRevisionId: DEMAND })),
     getObject(
       scenarioInterventionsKey({ projectId: PRJ, scenarioId: SCN, scenarioVersionId: VERSION }),
     ),

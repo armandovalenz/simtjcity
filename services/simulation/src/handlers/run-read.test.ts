@@ -209,6 +209,69 @@ describe('GET /runs/{runId}/results', () => {
     ]);
     expect(view.urls.at(-1)?.url).toContain('expires=900');
   });
+  describe('signal chunks (3d-sumo-scene 7.4)', () => {
+    const signalManifest = (runId: string, keys: string[]): Record<string, unknown> => {
+      const prefix = PREFIX(runId);
+      return {
+        signalStateKeys: keys,
+        signalStateChunks: keys.map((_key, k) => ({
+          chunkIndex: k + 1,
+          startSeconds: k * 60,
+          endSeconds: (k + 1) * 60,
+        })),
+        inputSummary: { transitRouteCount: 0, signalizedJunctionCount: 2 },
+        artifactChecksums: [
+          { s3Key: `${prefix}metrics.json`, checksum: `sha256:${'1'.repeat(64)}` },
+          { s3Key: `${prefix}trajectories-0001.json.gz`, checksum: `sha256:${'2'.repeat(64)}` },
+          { s3Key: `${prefix}trajectories-0002.json.gz`, checksum: `sha256:${'3'.repeat(64)}` },
+          ...keys.map((s3Key) => ({ s3Key, checksum: `sha256:${'5'.repeat(64)}` })),
+        ],
+      };
+    };
+
+    it('presigns every signalStateKeys entry for 900 seconds', async () => {
+      const api = await makeApi();
+      const prefix = PREFIX('run-sig1');
+      const keys = [`${prefix}signal-states-0001.json.gz`, `${prefix}signal-states-0002.json.gz`];
+      await putSucceeded(api, 'run-sig1', { manifest: signalManifest('run-sig1', keys) });
+      const result = await results(api, 'run-sig1');
+      expect(result.statusCode).toBe(200);
+      const view = parseJson<{ urls: { s3Key: string; url: string; expiresAt: string }[] }>(result);
+      expect(view.urls.map((u) => u.s3Key)).toEqual([
+        `${prefix}metrics.json`,
+        `${prefix}trajectories-0001.json.gz`,
+        `${prefix}trajectories-0002.json.gz`,
+        ...keys,
+      ]);
+      for (const u of view.urls.slice(-2)) {
+        expect(u.url).toContain('expires=900');
+        expect(u.expiresAt).toBe(new Date(api.clock.nowMs() + 900_000).toISOString());
+      }
+    });
+
+    it('presigns no signal url for an empty or an absent signalStateKeys', async () => {
+      const api = await makeApi();
+      const prefix = PREFIX('run-sig2');
+      await putSucceeded(api, 'run-sig2', { manifest: signalManifest('run-sig2', []) });
+      const empty = parseJson<{ urls: { s3Key: string }[] }>(await results(api, 'run-sig2'));
+      expect(empty.urls.map((u) => u.s3Key)).toEqual([
+        `${prefix}metrics.json`,
+        `${prefix}trajectories-0001.json.gz`,
+        `${prefix}trajectories-0002.json.gz`,
+      ]);
+      await putSucceeded(api, 'run-sig3');
+      const absent = parseJson<{ urls: { s3Key: string }[] }>(await results(api, 'run-sig3'));
+      expect(absent.urls.some((u) => u.s3Key.includes('signal-states'))).toBe(false);
+    });
+
+    it('keeps the authorization of the endpoint: an outsider still gets 404', async () => {
+      const api = await makeApi();
+      const keys = [`${PREFIX('run-sig4')}signal-states-0001.json.gz`];
+      await putSucceeded(api, 'run-sig4', { manifest: signalManifest('run-sig4', keys) });
+      expect((await results(api, 'run-sig4', { sub: OUTSIDER_SUB })).statusCode).toBe(404);
+    });
+  });
+
   it('409 naming the status and no URL for a run that is not SUCCEEDED (14.4)', async () => {
     const api = await makeApi();
     await api.db.putItem(buildRunItem(baseRun('run-r1', { status: 'RUNNING' })));

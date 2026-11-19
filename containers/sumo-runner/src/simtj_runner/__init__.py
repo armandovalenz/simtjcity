@@ -3,4 +3,4 @@
 PACKAGE_NAME = "simtj-sumo-runner"
 # Part of the SUMO configuration header (design "SUMO configuration"): it changes the
 # ``sumoConfigChecksum`` and so the run fingerprint. Keep it equal to ``pyproject.toml``.
-RUNNER_VERSION = "0.0.0"
+RUNNER_VERSION = "0.1.0"

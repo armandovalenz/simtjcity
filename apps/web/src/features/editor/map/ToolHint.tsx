@@ -23,7 +23,7 @@ export function ToolHint(): ReactElement | null {
     <div
       role="status"
       data-testid="tool-hint"
-      className="pointer-events-none absolute left-3 top-3 z-10 max-w-[70%] rounded-md border border-line bg-raised px-3 py-1 text-xs text-on-surface shadow-md"
+      className="pointer-events-none absolute left-3 top-16 z-10 max-w-[70%] rounded-md border border-line bg-raised px-3 py-1 text-xs text-on-surface shadow-md"
     >
       {notice ?? hint}
       {hint !== null && notice !== null ? <span className="sr-only"> {hint}</span> : null}{' '}

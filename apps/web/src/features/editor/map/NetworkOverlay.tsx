@@ -12,6 +12,7 @@ import { editorLog } from '../session/editor-log';
 import { browserClock, perfEntry } from '../session/perf';
 import { cameraStoreKey, parseCameraEntry, type CameraView } from '../session/camera-store';
 import { useDispatch, useEditorState, useRegisterMapControls } from '../session/store';
+import { setCursor } from './cursor-store';
 import { desiredFeatureState } from './feature-state';
 import { JUNCTION_HIT_METERS, clickToEvent, hitToleranceMeters, nearestEdge } from './interactions';
 import { SRC } from './layer-ids';
@@ -216,6 +217,7 @@ export function NetworkOverlay(): ReactElement | null {
     const tolerance = (): number => hitToleranceMeters(port.getZoom(), port.getCenter().lat);
     const canvas = port.getCanvasContainer();
     const onHover = (event: MapPointerEvent): void => {
+      setCursor({ lng: event.lngLat.lng, lat: event.lngLat.lat });
       if (drawingRef.current) return;
       const at: [number, number] = [event.lngLat.lng, event.lngLat.lat];
       let id: string | null;
@@ -238,6 +240,7 @@ export function NetworkOverlay(): ReactElement | null {
       setHovered((prev) => (prev === id ? prev : id));
     };
     const onLeave = (): void => {
+      setCursor(null);
       canvas.style.cursor = '';
       setHovered(null);
     };
@@ -271,6 +274,7 @@ export function NetworkOverlay(): ReactElement | null {
       port.off('mousemove', onHover);
       port.off('mouseout', onLeave);
       canvas.style.cursor = '';
+      setCursor(null);
     };
   }, [port, area, dispatch]);
 

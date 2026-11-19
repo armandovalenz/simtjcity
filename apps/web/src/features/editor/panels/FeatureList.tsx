@@ -132,12 +132,12 @@ export function FeatureList(): ReactElement | null {
                 ? t('editor.featureList.roadSegment', { name: entry.label })
                 : t('editor.featureList.intersection', { name: entry.label })}
               {entry.kind === 'edge' && area.context.edges.get(entry.id)?.name == null ? (
-                <span className="ml-2 text-xs opacity-75">{entry.id}</span>
+                <span className="ml-2 text-xs">{entry.id}</span>
               ) : null}
               {entry.kind === 'edge' ? (
                 <>
                   {' '}
-                  <span className="ml-2 text-xs opacity-75">
+                  <span className="ml-2 text-xs">
                     {t('editor.featureList.lanes', {
                       count: String(
                         geometry === null
@@ -151,7 +151,7 @@ export function FeatureList(): ReactElement | null {
               {entry.kind === 'junction' && geometry?.junctionById.has(entry.id) === true ? (
                 <>
                   {' '}
-                  <span className="ml-2 text-xs opacity-75">
+                  <span className="ml-2 text-xs">
                     {t('editor.featureList.intersectionSummary', {
                       type: junctionTypeText(
                         (geometry.junctionById.get(entry.id) as NetworkJunction).type,

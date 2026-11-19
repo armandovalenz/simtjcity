@@ -19,7 +19,7 @@ export function ToolRail(): ReactElement {
   return (
     <nav
       aria-label={t('editor.shell.rail.label')}
-      className="flex flex-row gap-1 rounded-lg border border-line bg-raised p-1 lg:flex-col"
+      className="flex flex-row gap-1 rounded-lg border border-line bg-raised p-1 lg:flex-col lg:self-stretch"
     >
       {EDITOR_TOOLS.map((entry) => {
         const label = t(`editor.shell.tool.${entry.tool}`);
@@ -30,8 +30,10 @@ export function ToolRail(): ReactElement {
             aria-pressed={tool === entry.tool}
             aria-keyshortcuts={entry.key}
             data-tool={entry.tool}
-            className={`flex min-h-11 min-w-14 flex-col items-center justify-center gap-0.5 rounded-md px-2 py-1 text-xs text-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${
-              tool === entry.tool ? 'bg-sunken font-semibold ring-2 ring-focus' : 'hover:bg-sunken'
+            className={`flex min-h-11 min-w-14 flex-col items-center justify-center gap-0.5 rounded-md px-2 py-1 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${
+              tool === entry.tool
+                ? 'bg-primary font-semibold text-on-primary'
+                : 'text-on-surface hover:bg-sunken'
             }`}
             onClick={() => {
               setTool(entry.tool);

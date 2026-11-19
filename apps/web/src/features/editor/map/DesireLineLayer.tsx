@@ -67,7 +67,7 @@ export function DesireLineLayer(): ReactElement | null {
 
   if (!shown) return null;
   return (
-    <div className="absolute bottom-7 max-w-80 rounded-md border border-line bg-raised px-2 py-1 text-xs text-on-surface right-2">
+    <div className="absolute bottom-12 max-w-80 rounded-md border border-line bg-raised px-2 py-1 text-xs text-on-surface right-2">
       <p className="m-0">
         <strong>{t('editor.demand.syntheticLabel')}</strong> {t('editor.desireLines.notSimulated')}
       </p>

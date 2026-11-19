@@ -23,8 +23,9 @@ import { SignalControls } from './SignalControls';
 import { useEffectiveNetwork } from './use-effective';
 
 const MAX_CONNECTION_ROWS = 40;
+// Two-column label-over-value cards of the mockup's "baseline" block (design/screens/02).
 const DL =
-  'm-0 grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm [&>dt]:text-muted [&>dd]:m-0 [&>dd]:min-w-0 [&>dd]:break-words [&>dd]:[overflow-wrap:anywhere] [&>dd]:text-on-surface';
+  'm-0 grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 rounded-md bg-sunken p-3 text-sm [&_dt]:text-xs [&_dt]:text-muted [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:break-words [&_dd]:[overflow-wrap:anywhere] [&_dd]:font-medium [&_dd]:text-on-surface';
 
 export function Inspector(): ReactElement {
   const t = useT();
@@ -45,9 +46,14 @@ export function Inspector(): ReactElement {
   const selection = state.selection;
   const ctx = state.area?.context;
   const heading = (
-    <h3 className={PANEL_HEADING} id="ed-inspector-h">
-      {t('editor.inspector.heading')}
-    </h3>
+    <div>
+      <p className="m-0 text-[10px] font-semibold uppercase tracking-wide text-muted">
+        {te('editor.v3.inspector.eyebrow')}
+      </p>
+      <h3 className={PANEL_HEADING} id="ed-inspector-h">
+        {t('editor.inspector.heading')}
+      </h3>
+    </div>
   );
   if (selection === null || ctx === undefined) {
     return (
@@ -70,28 +76,38 @@ export function Inspector(): ReactElement {
     const direction = eff?.direction.get(selection.id) ?? info?.baseDirection;
     details = (
       <dl className={DL}>
-        <dt>{t('editor.inspector.type')}</dt>
-        <dd>{t('editor.inspector.typeRoadSegment')}</dd>
-        <dt>{t('editor.inspector.streetName')}</dt>
-        <dd>{info?.name ?? t('editor.inspector.noName')}</dd>
-        <dt>{t('editor.inspector.id')}</dt>
-        <dd>{selection.id}</dd>
-        <dt>{te('editor.inspector.lanes')}</dt>
-        <dd>
-          {String(
-            geometry === null
-              ? (laneCounts.get(selection.id) ?? 0)
-              : (geometry.lanesByEdge.get(selection.id)?.length ?? 0),
-          )}
-        </dd>
-        <dt>{t('editor.inspector.state')}</dt>
-        <dd>
-          {direction === 'ONE_WAY_FORWARD'
-            ? t('editor.direction.oneWayForward')
-            : direction === 'ONE_WAY_REVERSE'
-              ? t('editor.direction.oneWayReverse')
-              : t('editor.direction.twoWay')}
-        </dd>
+        <div>
+          <dt>{t('editor.inspector.type')}</dt>
+          <dd>{t('editor.inspector.typeRoadSegment')}</dd>
+        </div>
+        <div>
+          <dt>{t('editor.inspector.streetName')}</dt>
+          <dd>{info?.name ?? t('editor.inspector.noName')}</dd>
+        </div>
+        <div>
+          <dt>{t('editor.inspector.id')}</dt>
+          <dd className="font-mono">{selection.id}</dd>
+        </div>
+        <div>
+          <dt>{te('editor.inspector.lanes')}</dt>
+          <dd>
+            {String(
+              geometry === null
+                ? (laneCounts.get(selection.id) ?? 0)
+                : (geometry.lanesByEdge.get(selection.id)?.length ?? 0),
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>{t('editor.inspector.state')}</dt>
+          <dd>
+            {direction === 'ONE_WAY_FORWARD'
+              ? t('editor.direction.oneWayForward')
+              : direction === 'ONE_WAY_REVERSE'
+                ? t('editor.direction.oneWayReverse')
+                : t('editor.direction.twoWay')}
+          </dd>
+        </div>
       </dl>
     );
   } else if (selection.kind === 'junction') {
@@ -105,24 +121,34 @@ export function Inspector(): ReactElement {
     );
     details = (
       <dl className={DL}>
-        <dt>{t('editor.inspector.type')}</dt>
-        <dd>{t('editor.inspector.typeIntersection')}</dd>
-        <dt>{t('editor.inspector.id')}</dt>
-        <dd>{selection.id}</dd>
+        <div>
+          <dt>{t('editor.inspector.type')}</dt>
+          <dd>{t('editor.inspector.typeIntersection')}</dd>
+        </div>
+        <div>
+          <dt>{t('editor.inspector.id')}</dt>
+          <dd className="font-mono">{selection.id}</dd>
+        </div>
         {junction === undefined ? null : (
           <>
-            <dt>{te('editor.inspector.junctionType')}</dt>
-            <dd>{junctionTypeText(junction.type, te)}</dd>
-            <dt>{te('editor.inspector.connections')}</dt>
-            <dd>{String(connections.length)}</dd>
+            <div>
+              <dt>{te('editor.inspector.junctionType')}</dt>
+              <dd>{junctionTypeText(junction.type, te)}</dd>
+            </div>
+            <div>
+              <dt>{te('editor.inspector.connections')}</dt>
+              <dd>{String(connections.length)}</dd>
+            </div>
           </>
         )}
-        <dt>{t('editor.inspector.state')}</dt>
-        <dd>
-          {info?.signalized === true
-            ? t('editor.inspector.signalized', { seconds: String(cycle) })
-            : t('editor.inspector.unsignalized')}
-        </dd>
+        <div>
+          <dt>{t('editor.inspector.state')}</dt>
+          <dd>
+            {info?.signalized === true
+              ? t('editor.inspector.signalized', { seconds: String(cycle) })
+              : t('editor.inspector.unsignalized')}
+          </dd>
+        </div>
       </dl>
     );
   }

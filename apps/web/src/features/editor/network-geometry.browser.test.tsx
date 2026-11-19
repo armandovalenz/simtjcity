@@ -147,13 +147,24 @@ describe('Feature: 2d-editor lanes in a real map (Requirements 26.2 to 26.5)', (
     const e1 = must(geometry.lanes.find((l) => l.laneId === 'E_1'));
     const [a, b] = e1.shape.coordinates as [[number, number], [number, number]];
     const mid: [number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    // Root cause of the flake: the 1 s default of waitFor/findBy is shorter than SwiftShader needs
+    // to build the zoom-19 tiles. Wait for the map to render lane E_1 there (bounded, as in
+    // waitForLanes) before hovering, instead of hovering at a fixed point in time.
     map.jumpTo({ center: mid, zoom: 19 });
-    await waitFor(() => {
-      expect(map.loaded()).toBe(true);
-    });
+    await waitFor(
+      () => {
+        expect(map.loaded()).toBe(true);
+        expect(
+          map
+            .queryRenderedFeatures(undefined, { layers: [LAYER.lanesFill] })
+            .some((f) => f.properties['fid'] === 'E_1'),
+        ).toBe(true);
+      },
+      { timeout: 20_000 },
+    );
     const point = map.project(mid);
     map.fire('mousemove', { lngLat: { lng: mid[0], lat: mid[1] }, point });
-    const tip = await screen.findByTestId('lane-tooltip');
+    const tip = await screen.findByTestId('lane-tooltip', {}, { timeout: 10_000 });
     expect(tip.textContent).toMatch(/^Lane \d: [\d.]+ m wide, [\d.]+ km\/h, allows /);
     expect(tip.getAttribute('aria-hidden')).toBe('true');
   });

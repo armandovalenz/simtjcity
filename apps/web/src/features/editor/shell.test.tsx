@@ -44,7 +44,9 @@ describe('Feature: 2d-editor visual shell (Requirement 28)', () => {
     expect(screen.getByRole('button', { name: 'Apply changes' })).toBeTruthy();
     const results = screen.getByTestId('results-empty');
     expect(within(results).getByText(/appear after you run the simulation/)).toBeTruthy();
-    expect(results.textContent).not.toMatch(/capacity|flow|cost/i);
+    // The mockup's projections are placeholders, never numbers: no digit, no cost or flow figure.
+    expect(results.textContent).not.toMatch(/\d|cost|flow|veh|MXN|\$/i);
+    expect(within(results).getAllByText('Available after simulating')).toHaveLength(2);
   });
   it('shows lane and speed edits disabled with "Coming soon" for a selected road segment', async () => {
     const user = userEvent.setup();

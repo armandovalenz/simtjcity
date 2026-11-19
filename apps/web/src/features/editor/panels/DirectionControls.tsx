@@ -16,7 +16,7 @@ const SEGMENT_KEY = {
   twoWay: 'editor.v2.dir.twoWay',
 } as const;
 const SEGMENT =
-  'flex min-h-9 flex-1 cursor-pointer items-center justify-center border border-line px-3 text-sm text-on-surface first:rounded-l-md last:rounded-r-md has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-on-primary has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60';
+  'flex min-h-9 flex-1 cursor-pointer items-center justify-center rounded-md border border-transparent px-3 text-sm text-on-surface has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-on-primary has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60';
 export function opposite(direction: Direction): Direction {
   if (direction === 'ONE_WAY_FORWARD') return 'ONE_WAY_REVERSE';
   if (direction === 'ONE_WAY_REVERSE') return 'ONE_WAY_FORWARD';
@@ -71,7 +71,11 @@ export function DirectionControls(props: { readonly edgeId: string }): ReactElem
   return (
     <fieldset disabled={busy} className={FIELDSET} aria-describedby={noteId}>
       <legend className={LEGEND}>{te('editor.v2.dir.legend')}</legend>
-      <div role="radiogroup" aria-label={te('editor.v2.dir.legend')} className="flex">
+      <div
+        role="radiogroup"
+        aria-label={te('editor.v2.dir.legend')}
+        className="flex gap-1 rounded-md bg-sunken p-1"
+      >
         {options.map((option) => (
           <label key={option.direction} className={SEGMENT}>
             <input

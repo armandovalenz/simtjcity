@@ -29,7 +29,7 @@ export function ModeIndicator(): ReactElement | null {
       role="region"
       aria-label={t('editor.mode.versionLabel')}
       data-testid="mode-indicator"
-      className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-surface px-3 py-2 text-sm"
+      className="flex min-w-0 flex-1 flex-wrap items-center gap-3 text-sm"
     >
       <Link className="text-focus underline" to={{ search: '' }}>
         {t('editor.mode.back')}
@@ -58,7 +58,11 @@ export function ModeIndicator(): ReactElement | null {
               versionId: version.version.versionId,
             })}
       </strong>
-      <span role="status" data-dirty={dirty}>
+      <span
+        role="status"
+        data-dirty={dirty}
+        className="rounded-full border border-line bg-sunken px-2 py-0.5 text-xs"
+      >
         {dirty ? t('editor.shell.draftUnsaved') : t('editor.mode.saved')}
       </span>
       {version !== null && versions.length > 1 ? (

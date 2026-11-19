@@ -11,6 +11,16 @@ export function ResultsPlaceholder(): ReactElement {
         {t('editor.shell.results.heading')}
       </h3>
       <p className={BODY_TEXT}>{t('editor.shell.results.empty')}</p>
+      <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0">
+        {(['editor.v3.results.capacity', 'editor.v3.results.delay'] as const).map((key) => (
+          <li key={key} className="rounded-md bg-sunken p-3">
+            <p className="m-0 text-xs text-muted">{t(key)}</p>
+            <p className="m-0 text-sm font-medium text-on-surface">
+              {t('editor.v3.results.afterSim')}
+            </p>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

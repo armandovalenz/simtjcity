@@ -1751,6 +1751,16 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   },
   {
     component: 'run-machine',
+    actions: ['ecs:TagResource'],
+    resources: [{ kind: 'ecsTask', cluster: 'sim' }],
+    conditions: { StringEquals: { 'ecs:CreateAction': 'RunTask' } },
+    requestingSpec: 'infrastructure-security',
+    requestId: 'IR-040',
+    reason:
+      'Tag the SUMO task at RunTask time (simtj:runId, simtj:correlationId; tag-on-create only).',
+  },
+  {
+    component: 'run-machine',
     actions: ['events:PutTargets', 'events:PutRule', 'events:DescribeRule'],
     resources: [{ kind: 'sfnEcsRule' }],
     requestingSpec: 'simulation-lifecycle',

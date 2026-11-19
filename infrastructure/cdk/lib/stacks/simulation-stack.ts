@@ -115,6 +115,34 @@ const SIMULATION_FUNCTION_IDS = [
   'run-reconciler',
 ] as const satisfies readonly ComponentId[];
 
+/** Finalizer Lambda timeout. Below `RUN_FINALIZER_STATE_TIMEOUT_SECONDS`. */
+const RUN_FINALIZER_TIMEOUT_SECONDS = 300;
+/**
+ * Task `TimeoutSeconds` of the `RunFinalizer` state: the Lambda timeout plus
+ * 30 s of invoke overhead, so the Lambda times out before the state does.
+ */
+const RUN_FINALIZER_STATE_TIMEOUT_SECONDS = RUN_FINALIZER_TIMEOUT_SECONDS + 30;
+/** Failure handler Lambda timeout. Below its state's `TimeoutSeconds`. */
+const RUN_FAILURE_HANDLER_TIMEOUT_SECONDS = 60;
+const RUN_FAILURE_HANDLER_STATE_TIMEOUT_SECONDS = RUN_FAILURE_HANDLER_TIMEOUT_SECONDS + 30;
+
+/**
+ * Non-default limits for state-machine-invoked run functions. `run-finalizer`
+ * lists and checksums every object under the run outputs prefix (one
+ * `trajectories-*.json.gz` chunk per ~600 KiB plus metrics and tripinfo), so it
+ * needs far more than the 128 MB / 29 s defaults (run-01m7s8z2xazs3h6yfc0rtfae1f
+ * timed out at 29 s with 127 of 128 MB used on a 32 MiB output). A run may last
+ * up to `maxRunDurationSeconds` (7 200 s default), so outputs can be several
+ * times larger. `run-failure-handler` only stops a task and writes DynamoDB, but
+ * is also not behind API Gateway and had the same 29 s cap.
+ */
+const RUN_LIFECYCLE_LIMITS: Partial<
+  Record<SimulationFunctionId, { readonly memoryMiB: number; readonly timeoutSeconds: number }>
+> = {
+  'run-finalizer': { memoryMiB: 1024, timeoutSeconds: RUN_FINALIZER_TIMEOUT_SECONDS },
+  'run-failure-handler': { memoryMiB: 256, timeoutSeconds: RUN_FAILURE_HANDLER_TIMEOUT_SECONDS },
+};
+
 const PREP_FAILURE_FUNCTION_IDS = [
   'network-prep-failure',
   'demand-build-failure',
@@ -311,11 +339,14 @@ export class SimulationStack extends SimtjStack {
         codeDir: this.serviceDist('simulation', id),
         handler: 'index.handler',
         runtime: 'nodejs24.x',
-        // Every run lifecycle function stays within the API Gateway budget;
-        // `run-validator`/`run-finalizer`/`run-failure-handler` run inside the
-        // state machine, not behind a route, but 29 s is a safe ceiling here and
-        // the construct's route guard only fires when a route is attached.
-        timeoutSeconds: 29,
+        // Run lifecycle functions default to the API Gateway budget (29 s).
+        // `run-finalizer` and `run-failure-handler` run inside the state
+        // machine, not behind a route, and get their own limits (see
+        // RUN_LIFECYCLE_LIMITS).
+        timeoutSeconds: RUN_LIFECYCLE_LIMITS[id]?.timeoutSeconds ?? 29,
+        ...(RUN_LIFECYCLE_LIMITS[id] !== undefined
+          ? { memoryMiB: RUN_LIFECYCLE_LIMITS[id].memoryMiB }
+          : {}),
         environment: this.functionEnvironment(id, config, props),
         // `run-create` caps concurrent executions at `maxConcurrentRuns` (5.9).
         ...(id === 'run-create' ? { reservedConcurrency: config.limits.maxConcurrentRuns } : {}),
@@ -633,6 +664,9 @@ export class SimulationStack extends SimtjStack {
           FunctionName: this.functionsById['run-finalizer'].fn.functionArn,
           'Payload.$': '$',
         },
+        // Above the Lambda timeout so a slow finalizer surfaces as
+        // Sandbox.Timedout, not States.Timeout.
+        TimeoutSeconds: RUN_FINALIZER_STATE_TIMEOUT_SECONDS,
         ResultSelector: { 'status.$': '$.Payload.finalization.status' },
         ResultPath: '$.finalize',
         Retry: lambdaRetry,
@@ -648,6 +682,7 @@ export class SimulationStack extends SimtjStack {
           FunctionName: this.functionsById['run-failure-handler'].fn.functionArn,
           'Payload.$': '$',
         },
+        TimeoutSeconds: RUN_FAILURE_HANDLER_STATE_TIMEOUT_SECONDS,
         Retry: lambdaRetry,
         Next: 'Failed',
       },

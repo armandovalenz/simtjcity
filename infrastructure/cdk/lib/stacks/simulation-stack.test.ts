@@ -908,6 +908,48 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
     },
   );
 
+  it.each(ENVS)(
+    'sizes run-finalizer above the route cap and keeps the machine timeout consistent in %s',
+    (env) => {
+      const template = templateFor(env);
+      const cfg = configFor(env);
+      const fns = Object.values(template.findResources('AWS::Lambda::Function')).map(
+        (f) =>
+          (f as { Properties: { FunctionName?: string; MemorySize?: number; Timeout: number } })
+            .Properties,
+      );
+      const byName = (id: string) =>
+        fns.find((f) => f.FunctionName === `SimTJ-${prefixWord(env)}-${id}`);
+      const finalizer = byName('run-finalizer');
+      expect(finalizer?.MemorySize).toBeGreaterThanOrEqual(1024);
+      expect(finalizer?.Timeout).toBeGreaterThan(29);
+      // Route-capable lifecycle functions stay within the API Gateway cap.
+      for (const id of [
+        'run-create',
+        'run-read',
+        'run-cancel',
+        'run-validator',
+        'run-reconciler',
+      ]) {
+        expect(byName(id)?.Timeout).toBeLessThanOrEqual(29);
+      }
+
+      const def = machineDefinition(template, `SimTJ-${prefixWord(env)}-Run`);
+      const finState = def.States['RunFinalizer'] as { TimeoutSeconds?: number };
+      const failState = def.States['FailureHandler'] as { TimeoutSeconds?: number };
+      // Lambda timeout < state timeout.
+      expect(finState.TimeoutSeconds).toBeGreaterThan(finalizer?.Timeout ?? Infinity);
+      expect(failState.TimeoutSeconds).toBeGreaterThan(
+        byName('run-failure-handler')?.Timeout ?? Infinity,
+      );
+      // The machine still covers the SUMO task, validator and a finalize + failure-handler tail.
+      const sumoTimeout = cfg.compute.runTaskTimeoutSeconds;
+      expect(def.TimeoutSeconds).toBeGreaterThanOrEqual(
+        sumoTimeout + 29 + (finState.TimeoutSeconds ?? 0) + (failState.TimeoutSeconds ?? 0),
+      );
+    },
+  );
+
   it.each(ENVS)('sets the job machine timeouts to their limit + 300 (5.7) in %s', (env) => {
     const cfg = configFor(env);
     const template = templateFor(env);

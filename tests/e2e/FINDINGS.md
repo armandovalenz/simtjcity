@@ -34,3 +34,37 @@ the `NOT_LISTED` branch is unreachable for contract-valid input.
 - `pnpm trace:check` exits 1 only with `TRACE_P0_UNMAPPED` for P0 requirements that have no spec yet (expected until 15-19).
 - Verified_Run: still impossible here (no SUMO). `src/verify/real-fixture.test.ts` runs `verifyManifest` on the committed REAL
   `baseline-real` bytes; it verifies the verifier, it is not a run by this suite.
+
+## F-6 No box gives `DEFAULT_DEMAND_NO_GATEWAYS`; a box without roads gives `DEFAULT_ZONE_SET_INVALID` — geo-agent (geospatial-persistence 30), demand-agent (synthetic-demand 16.12)
+Repro: `pnpm --filter @simtj/e2e test:default-demand` (test "box without roads or gateways"). The box
+`[-117.01999,32.52635,-117.01819,32.52848]` (inside the fixture, 205 of 20,000 searched boxes have no road within the 15 m
+tolerance of their ring) prepares to READY, then `defaultDemand` is `FAILED`, `DEFAULT_ZONE_SET_INVALID`, `retryable: false`.
+Cause: `buildDefaultZoneSet` returns the Internal_Zone alone (30.4), and `validateZones` rejects it with `ZONE_HAS_NO_EDGES`
+(`packages/geospatial`, reproduced offline with the reference feature index). The builder's `DEFAULT_DEMAND_NO_GATEWAYS` (16.12)
+therefore cannot be reached from a real study-area box. The suite covers that builder path only with a labeled fault injection
+(gateway list emptied in the inputs object just before the real builder reads it). Decide which code is intended and which layer
+should reject a roadless box (ideally at study-area creation, not after a READY network).
+## F-7 Panel offers no next step after a non-retryable default-demand failure — map-editor-agent (2d-editor 27.6), product owner
+Both `DEFAULT_ZONE_SET_INVALID` and `DEFAULT_DEMAND_NO_GATEWAYS` are `retryable: false` in `ERROR_CODE_TABLE`, and 27.6 shows
+"Reintentar" only for a retryable failure, so the panel shows "Falló" and the alert but no retry and no "Crear escenario base".
+This matches the requirement but not the request "panel shows the failure + retry". The retry path is covered with a retryable
+failure (`StartExecution` denied -> `SERVICE_UNAVAILABLE`; click "Reintentar" -> Lista).
+## F-8 The `default_demand.job` failure log has no cause for validation failures — geo-agent (services/api)
+For `DEFAULT_ZONE_SET_INVALID` the Lambda log carries only `errorCode`; the validator's `ZONE_HAS_NO_EDGES` is dropped when
+`VALIDATION_ERROR` is remapped (`domain/default-demand.ts`). Same for `SERVICE_UNAVAILABLE` from a denied `StartExecution`: the
+log has no AWS error name. This is what made the dev "Algo salió mal" failures slow to diagnose. Suggest logging the zone failure
+codes and the SDK error name (`describeFailure`) for these `DomainError`s.
+## F-9 Local default-demand suite: limits of what it proves
+Not proven: real Lambda runtime and IAM (a missing `states:StartExecution` or `s3:PutObject` grant is invisible here; the suite
+only proves the handler's env var names and ASL payloads), the CloudFront CSP header (the string comes from `buildCsp`, but the
+connect-src artifact origin is MinIO's, not `https://<bucket>.s3.<region>.amazonaws.com`), S3 virtual-host presign, the deployed
+bucket CORS (only its synthesized rules are asserted), Cognito signature verification, the ARM64 container image, SSM
+`maxStudyAreaKm2` beyond the synthesized value. Not run: `docker build` of `containers/sumo-runner`.
+## Snippet for infra-agent: add the default-demand suite to `.github/workflows/e2e-local.yml`
+(`.github/**` is not owned by `integration-owner`; this file was not edited.) Insert after the "E2E (Local_Fixture_Mode)" step.
+The runner needs Docker, `openssl` and the `uv sync` environment already present in the job; confirm the pinned MinIO and
+DynamoDB Local images run on `ubuntu-24.04-arm` (not verified).
+```yaml
+      - name: E2E default-demand path (Local_Fixture_Mode)
+        run: pnpm --filter @simtj/e2e test:default-demand
+```

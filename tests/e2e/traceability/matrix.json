@@ -151,6 +151,62 @@
       "tests": []
     },
     {
+      "id": "REQ-2D-EDITOR-26",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-27",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": [
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "\"Preparación del área\" shows network and default demand ready, accessible, and \"Crear escenario base\" opens version v000001"
+        },
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "editor panel after a retryable failure: failure + Reintentar; retry (fault cleared) turns the step to Lista and enables Crear escenario base"
+        },
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "editor panel for the box without roads: shown as failed, no Reintentar (failure is not retryable), no Crear escenario base"
+        }
+      ]
+    },
+    {
+      "id": "REQ-2D-EDITOR-28",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-29",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": [
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "\"Preparación del área\" shows network and default demand ready, accessible, and \"Crear escenario base\" opens version v000001"
+        },
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "editor panel after a retryable failure: failure + Reintentar; retry (fault cleared) turns the step to Lista and enables Crear escenario base"
+        },
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "editor panel for the box without roads: shown as failed, no Reintentar (failure is not retryable), no Crear escenario base"
+        }
+      ]
+    },
+    {
+      "id": "REQ-2D-EDITOR-30",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
       "id": "REQ-3D-PLAYBACK-01",
       "priority": "P0",
       "spec": "3d-playback",
@@ -619,6 +675,18 @@
       "tests": []
     },
     {
+      "id": "REQ-DATA-CONTRACTS-28",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-29",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
       "id": "REQ-GEOSPATIAL-PERSISTENCE-01",
       "priority": "P0",
       "spec": "geospatial-persistence",
@@ -793,6 +861,37 @@
       "tests": []
     },
     {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-30",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": [
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "FAULT INJECTION (StartExecution denied for DemandBuild): defaultDemand FAILED SERVICE_UNAVAILABLE, retryable, area READY"
+        },
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "FAULT INJECTION (demand-build task cannot reach its table): Catch runs demand-build-failure, defaultDemand FAILED, area READY"
+        },
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "FAULT INJECTION (no gateways in the builder input): defaultDemand FAILED DEFAULT_DEMAND_NO_GATEWAYS, study area stays READY"
+        },
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "backend chain: area handler, network prep, default-demand-trigger and demand build leave defaultDemand READY"
+        },
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "box without roads or gateways (real input, no fault): area READY, defaultDemand FAILED DEFAULT_ZONE_SET_INVALID, no demand build started"
+        },
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "prep failure (box without roads): area FAILED with a topology code, the network-prep-failure handler ran, no default demand is started"
+        }
+      ]
+    },
+    {
       "id": "REQ-INFRASTRUCTURE-SECURITY-01",
       "priority": "P0",
       "spec": "infrastructure-security",
@@ -938,6 +1037,10 @@
           "name": "removes an executionArn field in local mode and counts it"
         },
         {
+          "file": "tests/e2e/src/local/asl.test.ts",
+          "name": "maps Parameters with JSONPath, keeps the input when ResultPath is null, and ends in Succeed"
+        },
+        {
           "file": "tests/e2e/src/local/local-stack.substitutes.test.ts",
           "name": "passes the storage self-test: second If-None-Match put is 412, ProjectItemsIndex on both tables"
         },
@@ -982,6 +1085,10 @@
         {
           "file": "tests/e2e/src/verify/manifest-verifier.property-9.test.ts",
           "name": "invalid manifest -> CONTRACT; unlisted metrics -> NOT_LISTED"
+        },
+        {
+          "file": "tests/e2e/src/verify/real-fixture.test.ts",
+          "name": "is real (not -fake) and verifies with every checksum matching"
         },
         {
           "file": "tests/e2e/src/verify/sequences.property-7.test.ts",
@@ -1659,6 +1766,21 @@
       "priority": "P0",
       "spec": "synthetic-demand",
       "tests": []
+    },
+    {
+      "id": "REQ-SYNTHETIC-DEMAND-16",
+      "priority": "P0",
+      "spec": "synthetic-demand",
+      "tests": [
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "FAULT INJECTION (no gateways in the builder input): defaultDemand FAILED DEFAULT_DEMAND_NO_GATEWAYS, study area stays READY"
+        },
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "backend chain: area handler, network prep, default-demand-trigger and demand build leave defaultDemand READY"
+        }
+      ]
     },
     {
       "id": "REQ-WEB-SHELL-AUTH-01",

@@ -1,10 +1,10 @@
 // Minimal SigV4 S3 client for MinIO (path style). No SDK dependency: the lockfile is not ours to change.
 import { createHash, createHmac } from 'node:crypto';
-export const LOCAL_ACCESS_KEY = 'simtj-e2e-local';
-export const LOCAL_SECRET_KEY = 'simtj-e2e-local-secret';
+export const LOCAL_ACCESS_KEY = 'simtje2elocal';
+export const LOCAL_SECRET_KEY = 'simtje2elocalsecret';
 const sha256 = (d: string | Buffer): string => createHash('sha256').update(d).digest('hex');
 const hmac = (k: string | Buffer, d: string): Buffer => createHmac('sha256', k).update(d).digest();
-export interface S3Response { status: number; body: string }
+export interface S3Response { status: number; body: string; bytes: Buffer }
 export async function s3Request(
   endpoint: string,
   region: string,
@@ -34,5 +34,6 @@ export async function s3Request(
     headers,
     ...(method === 'GET' || method === 'HEAD' ? {} : { body: typeof body === 'string' ? body : new Uint8Array(body) }),
   });
-  return { status: res.status, body: await res.text() };
+  const bytes = Buffer.from(await res.arrayBuffer());
+  return { status: res.status, body: bytes.toString('utf8'), bytes };
 }

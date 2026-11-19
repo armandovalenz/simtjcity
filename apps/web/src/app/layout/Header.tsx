@@ -1,5 +1,10 @@
-// Header (Requirements 10.1, 11.2, 17.15). It scrolls horizontally below 1,280 px so "Sign out"
-// stays reachable. The `noRole` variant keeps only the language switcher and the Account_Menu.
+// Header (Requirements 10.1, 11.2, 17.15; design 01/02 top bar). Two rows: the app bar (brand,
+// project selector, language, account) and the secondary navigation tabs. It scrolls horizontally
+// below 1,280 px so "Sign out" stays reachable. The `noRole` variant keeps only the language
+// switcher and the Account_Menu.
+//
+// Omitted on purpose, with no backing data or endpoint: global search, notifications, help and
+// settings buttons. See `DESIGN_CONFORMANCE.md`.
 import type { Role } from '@simtj/contracts';
 import type { ReactElement } from 'react';
 import { useT } from '../../shared/i18n/i18n';
@@ -7,24 +12,41 @@ import { Brand } from './Brand';
 import { AccountMenu } from './AccountMenu';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { PrimaryNav } from './PrimaryNav';
+import { ProjectSelector } from './ProjectSelector';
 
 export interface HeaderProps {
   variant: 'full' | 'noRole';
   role: Role | null;
   projectId: string | null;
+  /** The loaded project's name, once known. */
+  projectName?: string | null;
   onSignOut: () => void;
 }
 
-export function Header({ variant, role, projectId, onSignOut }: HeaderProps): ReactElement {
+export function Header({
+  variant,
+  role,
+  projectId,
+  projectName = null,
+  onSignOut,
+}: HeaderProps): ReactElement {
   const t = useT();
+  const showProject = variant === 'full' && projectId !== null;
   return (
-    <header className="flex min-w-0 items-center gap-6 whitespace-nowrap border-b border-line bg-raised px-6 py-2 text-on-surface max-[1279px]:overflow-x-auto">
-      <Brand label={t('common.appName')} />
-      {variant === 'full' ? <PrimaryNav role={role} projectId={projectId} /> : null}
-      <div className="ml-auto flex items-center gap-4">
-        <LanguageSwitcher />
-        <AccountMenu onSignOut={onSignOut} />
+    <header className="min-w-0 whitespace-nowrap border-b border-line bg-raised text-on-surface max-[1279px]:overflow-x-auto">
+      <div className="flex min-w-0 items-center gap-4 px-6 py-2">
+        <Brand label={t('common.appName')} />
+        {showProject ? <ProjectSelector name={projectName} /> : null}
+        <div className="ml-auto flex items-center gap-4">
+          <LanguageSwitcher />
+          <AccountMenu onSignOut={onSignOut} />
+        </div>
       </div>
+      {variant === 'full' && projectId !== null ? (
+        <div className="border-t border-line px-6">
+          <PrimaryNav role={role} projectId={projectId} />
+        </div>
+      ) : null}
     </header>
   );
 }

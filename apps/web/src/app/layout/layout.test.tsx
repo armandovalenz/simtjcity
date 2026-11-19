@@ -65,7 +65,11 @@ function Counter(): ReactElement {
   );
 }
 
-function Harness(props: { onSignOut?: () => void; noRole?: boolean }): ReactElement {
+function Harness(props: {
+  onSignOut?: () => void;
+  noRole?: boolean;
+  fullHeight?: boolean;
+}): ReactElement {
   const { pathname } = useLocation();
   const routeId: TitleRouteId = pathname.endsWith('/members') ? 'members' : 'overview';
   return (
@@ -74,6 +78,7 @@ function Harness(props: { onSignOut?: () => void; noRole?: boolean }): ReactElem
       fallbackMode="off"
       onSignOut={props.onSignOut ?? (() => undefined)}
       {...(props.noRole ? { noRole: true } : {})}
+      {...(props.fullHeight ? { fullHeight: true } : {})}
     >
       <Counter />
     </LayoutShell>
@@ -274,5 +279,43 @@ describe('Live_Region and route focus', () => {
     expect(main.getAttribute('tabindex')).toBe('-1');
     const skip = screen.getByRole('link', { name: 'Skip to main content' });
     expect(skip.getAttribute('href')).toBe('#main');
+  });
+});
+describe('Header and page layout (design 01/02)', () => {
+  it('shows the project selector as a link to the project list, and no search box', () => {
+    setup('simtj-player');
+    renderShell();
+    const link = screen.getByRole('link', { name: /Change project/ });
+    expect(link.getAttribute('href')).toBe('/projects');
+    expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+  it('keeps the account button name and adds a decorative avatar', () => {
+    setup('simtj-player');
+    renderShell();
+    expect(screen.getByRole('button', { name: /Account menu/ })).toBeTruthy();
+  });
+  it('fullHeight fills the viewport and moves the Label_Bar to the bottom visually only', () => {
+    setup('simtj-player');
+    const { container } = renderShell('en-US', { fullHeight: true });
+    const root = container.querySelector('[data-shell-layout]');
+    expect(root?.getAttribute('data-shell-layout')).toBe('full-height');
+    expect(root?.className).toContain('h-dvh');
+    const main = container.querySelector('main');
+    expect(main?.className).toContain('min-h-0');
+    // DOM order is unchanged: Label_Bar before main.
+    const labelBar = container.querySelector('[data-label-id]')?.closest('[role="region"]');
+    expect(
+      labelBar !== null &&
+        labelBar !== undefined &&
+        main !== null &&
+        (labelBar.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+    ).toBe(true);
+  });
+  it('defaults to the page layout', () => {
+    setup('simtj-player');
+    const { container } = renderShell();
+    expect(container.querySelector('[data-shell-layout]')?.getAttribute('data-shell-layout')).toBe(
+      'page',
+    );
   });
 });

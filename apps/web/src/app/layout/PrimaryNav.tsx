@@ -48,7 +48,7 @@ export function PrimaryNav({ role, projectId }: PrimaryNavProps): ReactElement |
             <NavLink
               to={tabPath(tab, projectId)}
               end={tab === 'overview'}
-              className="inline-flex min-h-9 items-center rounded-md px-3 text-sm font-medium leading-6 text-muted no-underline hover:bg-overlay hover:text-on-surface aria-[current=page]:bg-overlay aria-[current=page]:text-on-surface aria-[current=page]:shadow-[inset_0_-2px_0_var(--focus-ring)]"
+              className="inline-flex min-h-11 items-center rounded-t-md px-4 text-sm font-medium leading-6 text-muted no-underline hover:bg-overlay hover:text-on-surface aria-[current=page]:bg-overlay aria-[current=page]:text-on-surface aria-[current=page]:shadow-[inset_0_-2px_0_var(--focus-ring)]"
             >
               {t(TAB_LABEL[tab])}
             </NavLink>

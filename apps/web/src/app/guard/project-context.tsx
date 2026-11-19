@@ -16,6 +16,7 @@ import { useT } from '../../shared/i18n/i18n';
 import type { BusAdmin } from '../../shared/events/event-bus';
 import type { SessionWriter } from '../../shared/session/session-store';
 import type { ClientError } from '../../shared/api/types';
+import { useProjectChrome } from '../layout/chrome-context';
 
 type Project = ContractOf<'Project'>;
 
@@ -46,6 +47,8 @@ export function ProjectContextProvider(props: ProjectContextProviderProps): Reac
   const { projectId, session, bus } = props;
   const client = useApiClient();
   const t = useT();
+  const chrome = useProjectChrome();
+  const setProjectName = chrome?.setProjectName;
   const [state, setState] = useState<State>({ kind: 'loading' });
 
   useEffect(() => {
@@ -57,6 +60,7 @@ export function ProjectContextProvider(props: ProjectContextProviderProps): Reac
         session.addVisibleProjects([projectId]);
         session.setActiveProject(projectId);
         bus?.setProjectActive({ projectId });
+        setProjectName?.(result.data.name);
         setState({ kind: 'ready', project: result.data });
         return;
       }
@@ -71,8 +75,9 @@ export function ProjectContextProvider(props: ProjectContextProviderProps): Reac
       cancelled = true;
       session.setActiveProject(null);
       bus?.setProjectActive(null);
+      setProjectName?.(null);
     };
-  }, [client, projectId, session, bus]);
+  }, [client, projectId, session, bus, setProjectName]);
 
   if (state.kind === 'loading') return <p role="status">{t('common.loading')}</p>;
   if (state.kind === 'unavailable') return <p role="alert">{t('projects.notAvailable')}</p>;

@@ -30,6 +30,7 @@ import { IssueList } from './panels/IssueList';
 import { DisclosureLabels, ReadOnlyBanner, RunGateNotice } from './panels/Notices';
 import { ProposalReviewPanel } from './proposals/ProposalReviewPanel';
 import { ResultsPlaceholder } from './panels/ResultsPlaceholder';
+import { SimulateControl } from './run/SimulateControl';
 import { Toolbar, useEditorShortcuts } from './panels/Toolbar';
 import { ToolRail } from './panels/ToolRail';
 import { ToolProvider, toolForKey, useTool } from './panels/tool-context';
@@ -165,6 +166,7 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
         >
           <ModeIndicator />
           <Toolbar />
+          <SimulateControl />
         </header>
         <div className={EDIT_LAYOUT}>
           <ToolRail />

@@ -1269,6 +1269,14 @@ Targets `createControlState`.
 
 **Validates: Requirements 25.10, 25.11, 25.19**
 
+### Property 57: The run request carries only the documented defaults
+*For all* scenario version ids, `buildCreateRunRequest` returns a body that parses as `CreateRunRequest`, has exactly the keys `projectId`, `scenarioId`, `scenarioVersionId`, `seed` and `durationSeconds`, and sets `seed` and `durationSeconds` to `DEFAULT_RUN_SEED` and `DEFAULT_RUN_DURATION_SECONDS`.
+Targets `buildCreateRunRequest`.
+**Validates: Requirements 30.6, 30.10**
+### Property 58: The Simulate control is enabled only when every precondition holds
+*For all* modes, load states, Run_Gates, permissions, preview, validation counts and in-flight flags, `deriveSimulateControl` is `hidden` exactly when the role may not run, the mode is not a loaded version or the gate is not visible. It is `enabled` only with no preview, no save or run in flight and a demand revision; the `run` mode needs an enabled gate, and the `applyAndRun` mode needs the `UNSAVED_CHANGES` gate, zero `ERROR` issues and `scenarioVersion.save`.
+Targets `deriveSimulateControl`.
+**Validates: Requirements 30.1, 30.2, 30.3, 30.4, 30.11**
 ## Error Handling
 
 ### Rules

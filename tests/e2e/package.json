@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "playwright test --config playwright.config.ts --pass-with-no-tests",
+    "test:default-demand": "playwright test --config playwright.default-demand.config.ts",
     "test:unit": "vitest run --passWithNoTests",
     "test:substitutes": "vitest run --config vitest.substitutes.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",

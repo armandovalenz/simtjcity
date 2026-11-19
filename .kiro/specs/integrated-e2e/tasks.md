@@ -632,6 +632,14 @@ No task deploys anything, starts a watch process or a dev server, or runs Cloud_
 - Code that imports pending exports (R-RT-1, R-INF-3, R-INF-6, R-EV-2, R-3D-1) merges only after the owning PR merges and this branch rebases. Pure helpers may be written against the contracts already merged.
 - Requirement 7 criteria 15 to 17 token checks run only in Local_Fixture_Mode by decision E2E-9 until the D-03 amendment lands.
 
+## Default-demand path (added 2026-11-19, `test/e2e-default-demand-path`)
+- [x] 26. Local_Stack for the default-demand path and its spec (`tests/e2e/default-demand/default-demand.spec.ts`, command `pnpm --filter @simtj/e2e test:default-demand`). Covers REQ-GEOSPATIAL-PERSISTENCE-30, REQ-SYNTHETIC-DEMAND-16, REQ-2D-EDITOR-27 and REQ-2D-EDITOR-29.
+  - [x] 26.1 Fakes and hosts under `tests/e2e/src/local/`: `synth.ts` (Lambda env, routes, SSM, ASL and task definitions from `cdk synth`), `asl.ts` (+ `asl.test.ts`), `fakes.ts` (SSM, Step Functions), `lambda-host.ts` (real esbuild bundles), `http-hosts.ts` (API Gateway substitute, web server with the production CSP), `default-demand-stack.ts`.
+  - [x] 26.2 Backend chain with the real area handler, Network_Preparer, `default-demand-trigger` and Demand_Builder; manifests, checksums, `network-geometry.json`, correlationId, idempotent restart, artifact download.
+  - [x] 26.3 Editor panel "Preparación del área" (axe, no CSP or request failure) and "Crear escenario base" to `versionId=v000001`; failure paths (box without roads, fault-injected NO_GATEWAYS, task crash with `demand-build-failure`, denied `StartExecution` with UI retry, prep failure with `network-prep-failure`).
+  - [ ] 26.4 Add the step to `.github/workflows/e2e-local.yml` (infra-agent; snippet in `tests/e2e/FINDINGS.md`).
+  - Findings F-6 to F-9 in `tests/e2e/FINDINGS.md`.
+
 ## Task Dependency Graph
 
 ```json

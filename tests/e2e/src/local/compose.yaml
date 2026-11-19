@@ -4,8 +4,8 @@ services:
   minio:
     image: ${MINIO_IMAGE:?}
     environment:
-      MINIO_ROOT_USER: simtj-e2e-local
-      MINIO_ROOT_PASSWORD: simtj-e2e-local-secret
+      MINIO_ROOT_USER: simtje2elocal
+      MINIO_ROOT_PASSWORD: simtje2elocalsecret
     ports:
       - "127.0.0.1:${MINIO_PORT:?}:9000"
     healthcheck:

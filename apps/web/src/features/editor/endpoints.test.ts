@@ -73,4 +73,13 @@ describe('Feature: 2d-editor endpoints', () => {
         expect(endpoint.params, `${endpoint.id} ${name}`).toHaveProperty(name);
     }
   });
+
+  it('runs.create posts to /runs with the run contracts and 202 or 200 (Requirement 30.6)', () => {
+    const create = editorEndpoints.runs.create;
+    expect(create.method).toBe('POST');
+    expect(create.path).toBe('/runs');
+    expect(create.request).toBe('CreateRunRequest');
+    expect(create.response).toBe('Run');
+    expect(create.success).toEqual([202, 200]);
+  });
 });

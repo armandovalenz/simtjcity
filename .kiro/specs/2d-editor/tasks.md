@@ -774,7 +774,8 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     { "id": 20, "tasks": ["20.2"] },
     { "id": 21, "tasks": ["23.1"] },
     { "id": 22, "tasks": ["23.2", "23.4"] },
-    { "id": 23, "tasks": ["23.3", "23.5", "23.6", "23.7"] }
+    { "id": 23, "tasks": ["23.3", "23.5", "23.6", "23.7"] },
+    { "id": 24, "tasks": ["26.1", "26.2", "26.3", "26.4"] }
   ]
 }
 ```

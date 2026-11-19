@@ -9,6 +9,7 @@ import {
   CreateComparisonRequestSchema,
 } from './comparison/comparison-requests.js';
 import { EdgeMetricItemSchema, EdgeMetricsSchema } from './run/edge-metrics.js';
+import { SignalStateChunkSchema } from './run/signal-state-chunk.js';
 import type { z } from 'zod';
 import {
   AllowlistUserSchema,
@@ -618,6 +619,12 @@ export const CONTRACTS = Object.freeze({
     schema: NetworkGeometrySchema,
     kind: 'document',
     currentVersion: CURRENT_SCHEMA_VERSION.NetworkGeometry,
+  }),
+  // 3d-sumo-scene Requirement 5 (DC-44). Appended last so earlier corpora keep their seeds.
+  SignalStateChunk: Object.freeze({
+    schema: SignalStateChunkSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.SignalStateChunk,
   }),
 } as const satisfies Record<string, ContractEntry>);
 

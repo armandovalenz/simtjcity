@@ -7,6 +7,7 @@ export const PACKAGE_NAME = '@simtj/contracts' as const;
 export { canonicalJson, sha256Hex } from './canonical-json.js';
 
 export * from './constants/bounds.js';
+export * from './constants/signals.js';
 export * from './constants/labels.js';
 export * from './constants/metrics.js';
 export * from './constants/comparison.js';
@@ -55,6 +56,7 @@ export * from './run/run.js';
 export * from './run/run-routability.js';
 export * from './run/run-documents.js';
 export * from './run/edge-metrics.js';
+export * from './run/signal-state-chunk.js';
 export * from './constants/run.js';
 export * from './run/run-event.js';
 export * from './run/trajectory.js';

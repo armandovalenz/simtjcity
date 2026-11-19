@@ -66,6 +66,7 @@ import {
   runOutputKey,
   runResultManifestKey,
   runTrajectoryKey,
+  signalStateChunkKey,
   scenarioInterventionsKey,
   scenarioManifestKey,
   zoneSetGeojsonKey,
@@ -159,6 +160,7 @@ import {
   idMappingArbitrary,
   featureIndexArbitrary,
   networkGeometryArbitrary,
+  signalStateChunkArbitrary,
   defaultDemandArbitrary,
   defaultDemandInputsArbitrary,
 } from '../testing/arbitraries.js';
@@ -590,6 +592,11 @@ const KEY_BUILDERS: readonly KeyBuilderSpec[] = [
     build: (a) => runTrajectoryKey(a as never),
   },
   {
+    fn: 'signalStateChunkKey',
+    args: fc.record({ projectId: idArb('prj'), runId: idArb('run'), chunkIndex: chunkIndexArb }),
+    build: (a) => signalStateChunkKey(a as never),
+  },
+  {
     fn: 'aiResultKey',
     args: fc.record({ projectId: idArb('prj'), requestId: idArb('req') }),
     build: (a) => aiResultKey(a as never),
@@ -881,6 +888,8 @@ const CORPUS_ARBITRARIES: Readonly<Partial<Record<ContractName, fc.Arbitrary<unk
   // contracts-default-demand (DC-43), appended last.
   DefaultDemandInputs: defaultDemandInputsArbitrary,
   DefaultDemand: defaultDemandArbitrary,
+  // 3d-sumo-scene Requirement 5 (DC-44), appended last.
+  SignalStateChunk: signalStateChunkArbitrary,
 };
 
 /** The registered Contract names that have a corpus arbitrary, in registration order. */

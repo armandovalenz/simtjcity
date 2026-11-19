@@ -84,13 +84,16 @@ function assertRunInputName(value: string): void {
 // Keeps one key per object, so `parseKey` is unambiguous.
 const RESERVED_OUTPUT_NAMES: ReadonlySet<string> = new Set(['manifest.json', 'metrics.json']);
 const RESERVED_OUTPUT_PREFIX = 'trajectories-';
+// `signal-states-NNNN.json.gz` has its own builder (`signalStateChunkKey`, DC-44).
+const RESERVED_SIGNAL_STATE_NAME = /^signal-states-[0-9]{4}\.json\.gz$/;
 function isValidOutputName(value: string): boolean {
   return (
     typeof value === 'string' &&
     !hasForbiddenChars(value) &&
     RUN_INPUT_NAME_PATTERN.test(value) &&
     !RESERVED_OUTPUT_NAMES.has(value) &&
-    !value.startsWith(RESERVED_OUTPUT_PREFIX)
+    !value.startsWith(RESERVED_OUTPUT_PREFIX) &&
+    !RESERVED_SIGNAL_STATE_NAME.test(value)
   );
 }
 function assertRunOutputName(value: string): void {
@@ -202,6 +205,7 @@ export type S3KeyKind =
   | 'runMetrics'
   | 'runResultManifest'
   | 'runTrajectory'
+  | 'runSignalState'
   | 'runOutput'
   | 'aiResult'
   | 'evaluationReport'
@@ -282,6 +286,12 @@ export const KEY_TEMPLATES: Readonly<Record<S3KeyKind, readonly TemplateSegment[
   runTrajectory: [
     ...RUN_PREFIX,
     lit('outputs/trajectories-'),
+    { param: 'chunkIndex', kind: 'chunkIndex' },
+    lit('.json.gz'),
+  ],
+  runSignalState: [
+    ...RUN_PREFIX,
+    lit('outputs/signal-states-'),
     { param: 'chunkIndex', kind: 'chunkIndex' },
     lit('.json.gz'),
   ],
@@ -423,6 +433,10 @@ export function runTrajectoryKey(args: RunTrajectoryArgs): string {
   return buildKey('runTrajectory', args);
 }
 
+/** `projects/{projectId}/runs/{runId}/outputs/signal-states-{NNNN}.json.gz`, `chunkIndex` 1..9999 (DC-44). */
+export function signalStateChunkKey(args: RunTrajectoryArgs): string {
+  return buildKey('runSignalState', args);
+}
 export function aiResultKey(args: AiResultArgs): string {
   return buildKey('aiResult', args);
 }

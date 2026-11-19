@@ -859,6 +859,24 @@ def _manifest_issues(manifest: Any, prefix: tuple[str | int, ...] = ()) -> list[
                 edge_metrics_key=(
                     None if manifest.edge_metrics_key is MISSING else manifest.edge_metrics_key
                 ),
+                signal_state_keys=(
+                    None if manifest.signal_state_keys is MISSING else manifest.signal_state_keys
+                ),
+            ),
+            prefix,
+        )
+    )
+    signal_chunks = (
+        None if manifest.signal_state_chunks is MISSING else manifest.signal_state_chunks
+    )
+    issues.extend(
+        _prefixed(
+            refinements.check_signal_state_keys(
+                None if manifest.signal_state_keys is MISSING else manifest.signal_state_keys,
+                None
+                if signal_chunks is None
+                else [(c.chunk_index, c.start_seconds, c.end_seconds) for c in signal_chunks],
+                manifest.duration_seconds,
             ),
             prefix,
         )
@@ -1112,6 +1130,35 @@ class EdgeMetrics(_gen.EdgeMetrics):
         raise_refinement_issues(
             type(self).__name__,
             refinements.check_edge_metrics([item.edge_id for item in self.items]),
+        )
+        return self
+
+
+# ---------------------------------------------------------------------------
+# Signal state chunk (3d-sumo-scene Requirement 5, DC-44)
+# ---------------------------------------------------------------------------
+class SignalStateChunk(_gen.SignalStateChunk):
+    """``SignalStateChunk`` with Requirements 5.2 and 5.3: window order, unique ``tlsId``, state
+    lengths equal to ``linkCount``, no repeated state and strictly increasing change times
+    inside ``(startSeconds, endSeconds]``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_signal_state_chunk(
+                start_seconds=self.start_seconds,
+                end_seconds=self.end_seconds,
+                signals=[
+                    (
+                        signal.tls_id,
+                        signal.link_count,
+                        signal.initial,
+                        [(change.t, change.state) for change in signal.changes],
+                    )
+                    for signal in self.signals
+                ],
+            ),
         )
         return self
 
@@ -1721,6 +1768,7 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "DemandRevisionPage": DemandRevisionPage,
         "DefaultDemandInputs": DefaultDemandInputs,
         "DefaultDemand": DefaultDemand,
+        "SignalStateChunk": SignalStateChunk,
     }
 )
 __all__: Sequence[str] = (
@@ -1828,6 +1876,7 @@ __all__: Sequence[str] = (
     "NetworkGeometry",
     "DefaultDemandInputs",
     "DefaultDemand",
+    "SignalStateChunk",
     "ReportMismatch",
     "check_report_against_comparison",
     "is_newer_event",

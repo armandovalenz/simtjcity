@@ -19,6 +19,7 @@ import simtj_contracts
 from simtj_contracts import (
     ASSUMPTIONS_VERSION_PATTERN,
     DEFAULT_DEMAND_ASSUMPTIONS_VERSION,
+    DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT,
     DEFAULT_DEMAND_SEED,
     DEMAND_ORIGINS,
     ERROR_CODE_TABLE,
@@ -91,6 +92,10 @@ def _default_pointer() -> dict[str, Any]:
 
 def test_constants_are_public_and_match_the_approved_values() -> None:
     assert V == "default-demand-1.0.0"
+    assert DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT == "default-demand-1.1.0"
+    assert re.fullmatch(
+        ASSUMPTIONS_VERSION_PATTERN, "default-demand-1.0.0"
+    )  # still a valid version (DC-44)
     assert DEFAULT_DEMAND_SEED == 42
     assert tuple(DEMAND_ORIGINS) == ("DEFAULT", "USER")
     assert SYSTEM_ACTOR_ID == "00000000-0000-0000-0000-000000000000"

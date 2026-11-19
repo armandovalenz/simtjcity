@@ -9657,9 +9657,9 @@
             ],
             "type": "object"
           },
-          "maxItems": 9999,
+          "maxItems": 10101,
           "type": "array",
-          "x-simtj-bound": "MAX_TRAJECTORY_KEYS"
+          "x-simtj-bound": "MAX_ARTIFACT_CHECKSUMS"
         },
         "candidateIdMapKey": {
           "maxLength": 1024,
@@ -9686,6 +9686,29 @@
           "minLength": 1,
           "type": "string",
           "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+        },
+        "inputSummary": {
+          "additionalProperties": false,
+          "properties": {
+            "signalizedJunctionCount": {
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_NETWORK_GEOMETRY_JUNCTIONS"
+            },
+            "transitRouteCount": {
+              "maximum": 200,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_OPERATIONS_PER_PATCH_SET"
+            }
+          },
+          "required": [
+            "transitRouteCount",
+            "signalizedJunctionCount"
+          ],
+          "title": "InputSummary",
+          "type": "object"
         },
         "labels": {
           "items": {
@@ -10010,6 +10033,52 @@
           "minimum": 0,
           "type": "integer",
           "x-simtj-bound": "MAX_SEED"
+        },
+        "signalStateChunks": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "chunkIndex": {
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer",
+                "x-simtj-bound": "MAX_SIGNAL_STATE_KEYS"
+              },
+              "endSeconds": {
+                "maximum": 86400,
+                "minimum": 0,
+                "type": "number",
+                "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+              },
+              "startSeconds": {
+                "maximum": 86400,
+                "minimum": 0,
+                "type": "number",
+                "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+              }
+            },
+            "required": [
+              "chunkIndex",
+              "startSeconds",
+              "endSeconds"
+            ],
+            "title": "SignalStateChunkRange",
+            "type": "object"
+          },
+          "maxItems": 100,
+          "type": "array",
+          "x-simtj-bound": "MAX_SIGNAL_STATE_KEYS"
+        },
+        "signalStateKeys": {
+          "items": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string",
+            "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+          },
+          "maxItems": 100,
+          "type": "array",
+          "x-simtj-bound": "MAX_SIGNAL_STATE_KEYS"
         },
         "stageTimings": {
           "additionalProperties": false,
@@ -11334,9 +11403,9 @@
                 ],
                 "type": "object"
               },
-              "maxItems": 9999,
+              "maxItems": 10101,
               "type": "array",
-              "x-simtj-bound": "MAX_TRAJECTORY_KEYS"
+              "x-simtj-bound": "MAX_ARTIFACT_CHECKSUMS"
             },
             "candidateIdMapKey": {
               "maxLength": 1024,
@@ -11363,6 +11432,29 @@
               "minLength": 1,
               "type": "string",
               "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+            },
+            "inputSummary": {
+              "additionalProperties": false,
+              "properties": {
+                "signalizedJunctionCount": {
+                  "maximum": 10000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_NETWORK_GEOMETRY_JUNCTIONS"
+                },
+                "transitRouteCount": {
+                  "maximum": 200,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_OPERATIONS_PER_PATCH_SET"
+                }
+              },
+              "required": [
+                "transitRouteCount",
+                "signalizedJunctionCount"
+              ],
+              "title": "InputSummary",
+              "type": "object"
             },
             "labels": {
               "items": {
@@ -11687,6 +11779,52 @@
               "minimum": 0,
               "type": "integer",
               "x-simtj-bound": "MAX_SEED"
+            },
+            "signalStateChunks": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "chunkIndex": {
+                    "maximum": 100,
+                    "minimum": 1,
+                    "type": "integer",
+                    "x-simtj-bound": "MAX_SIGNAL_STATE_KEYS"
+                  },
+                  "endSeconds": {
+                    "maximum": 86400,
+                    "minimum": 0,
+                    "type": "number",
+                    "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+                  },
+                  "startSeconds": {
+                    "maximum": 86400,
+                    "minimum": 0,
+                    "type": "number",
+                    "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+                  }
+                },
+                "required": [
+                  "chunkIndex",
+                  "startSeconds",
+                  "endSeconds"
+                ],
+                "title": "SignalStateChunkRange",
+                "type": "object"
+              },
+              "maxItems": 100,
+              "type": "array",
+              "x-simtj-bound": "MAX_SIGNAL_STATE_KEYS"
+            },
+            "signalStateKeys": {
+              "items": {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string",
+                "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+              },
+              "maxItems": 100,
+              "type": "array",
+              "x-simtj-bound": "MAX_SIGNAL_STATE_KEYS"
             },
             "stageTimings": {
               "additionalProperties": false,
@@ -12140,7 +12278,7 @@
             ],
             "type": "object"
           },
-          "maxItems": 10001,
+          "maxItems": 10101,
           "type": "array",
           "x-simtj-bound": "MAX_RESULT_URLS"
         }
@@ -12610,6 +12748,120 @@
         "createdBy",
         "createdAt",
         "status"
+      ],
+      "type": "object"
+    },
+    "SignalStateChunk": {
+      "additionalProperties": false,
+      "properties": {
+        "chunkIndex": {
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer",
+          "x-simtj-bound": "MAX_SIGNAL_STATE_KEYS"
+        },
+        "endSeconds": {
+          "maximum": 86400,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+        },
+        "networkRevisionId": {
+          "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "runId": {
+          "pattern": "^run-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "schemaVersion": {
+          "maxLength": 32,
+          "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        },
+        "signals": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "changes": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "state": {
+                      "maxLength": 1024,
+                      "minLength": 1,
+                      "pattern": "^[Mm=swZ\\-OoGgruYy]+$",
+                      "type": "string",
+                      "x-simtj-bound": "MAX_TLS_LINK_COUNT"
+                    },
+                    "t": {
+                      "maximum": 86400,
+                      "minimum": 0,
+                      "type": "number",
+                      "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+                    }
+                  },
+                  "required": [
+                    "t",
+                    "state"
+                  ],
+                  "title": "SignalChange",
+                  "type": "object"
+                },
+                "maxItems": 20000,
+                "type": "array",
+                "x-simtj-bound": "MAX_SIGNAL_CHANGES_PER_CHUNK"
+              },
+              "initial": {
+                "maxLength": 1024,
+                "minLength": 1,
+                "pattern": "^[Mm=swZ\\-OoGgruYy]+$",
+                "type": "string",
+                "x-simtj-bound": "MAX_TLS_LINK_COUNT"
+              },
+              "linkCount": {
+                "maximum": 1024,
+                "minimum": 1,
+                "type": "integer",
+                "x-simtj-bound": "MAX_TLS_LINK_COUNT"
+              },
+              "tlsId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              }
+            },
+            "required": [
+              "tlsId",
+              "linkCount",
+              "initial",
+              "changes"
+            ],
+            "title": "SignalChangeList",
+            "type": "object"
+          },
+          "maxItems": 2000,
+          "type": "array",
+          "x-simtj-bound": "MAX_SIGNALS_PER_CHUNK"
+        },
+        "startSeconds": {
+          "maximum": 86400,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "runId",
+        "networkRevisionId",
+        "chunkIndex",
+        "startSeconds",
+        "endSeconds",
+        "signals"
       ],
       "type": "object"
     },

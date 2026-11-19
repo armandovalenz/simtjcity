@@ -274,3 +274,21 @@ MINOR or MAJOR change to a published version.
   function `defaultDemandIdempotencyKey` / `default_demand_idempotency_key`.
   All additions are optional or new, so every existing document stays valid; no `schemaVersion`
   moves (DC-25, DC-41, DC-42 precedent).
+### 3D scene gaps (3d-sumo-scene Requirements 5 and 14.2; DC-44)
+- **SignalStateChunk** — new document `signal-states-NNNN.json.gz`: the SUMO traffic-light states of one
+  simulation-time window as a change list per signalized junction (`tlsId`, `linkCount`, `initial`,
+  `changes[]`), with strictly increasing change times inside `(startSeconds, endSeconds]`, state strings of
+  `linkCount` link-state characters, no repeated state and a unique `tlsId` per chunk.
+- **ResultManifest** — optional `signalStateKeys` (absent: not recorded; empty: exported, no signalized
+  junction), `signalStateChunks` (one window per key, ordered, non-overlapping, within `durationSeconds`) and
+  `inputSummary` (`transitRouteCount`, `signalizedJunctionCount`); a SUCCEEDED manifest checksums every
+  signal key. `artifactChecksums` is now bounded by `MAX_ARTIFACT_CHECKSUMS` (10,101) instead of
+  `MAX_TRAJECTORY_KEYS`. Old manifests still parse; no version bump while 1.0.0 is unreleased.
+- **RunResultsView** — shape unchanged; `urls` may list the signal-state keys, so `MAX_RESULT_URLS` is now
+  10,101.
+- Constants `SIGNAL_CHUNK_SECONDS`, `DEFAULT_SIGNAL_HEAD_LIMIT`, `MAX_SIGNAL_STATE_KEYS`,
+  `MAX_SIGNALS_PER_CHUNK`, `MAX_SIGNAL_CHANGES_PER_CHUNK`, `MAX_SIGNAL_CHUNK_BYTES` (starting hypotheses),
+  `MAX_TLS_LINK_COUNT`, `MAX_ARTIFACT_CHECKSUMS`, and Python `CONNECTION_STATES`. Key_Builder
+  `signalStateChunkKey` / `signal_state_chunk_key`. New `DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT`
+  (`default-demand-1.1.0`); `DEFAULT_DEMAND_ASSUMPTIONS_VERSION` stays `default-demand-1.0.0` until
+  `packages/demand` has the `1.1.0` table, and both versions are valid.

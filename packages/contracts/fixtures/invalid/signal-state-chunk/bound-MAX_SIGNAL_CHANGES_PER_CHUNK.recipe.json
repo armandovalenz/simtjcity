@@ -1,0 +1,47 @@
+{
+  "recipeVersion": 1,
+  "contract": "SignalStateChunk",
+  "seed": {
+    "schemaVersion": "1.0.1",
+    "runId": "run-001",
+    "networkRevisionId": "net-001",
+    "chunkIndex": 1,
+    "startSeconds": 0,
+    "endSeconds": 86400,
+    "signals": [
+      {
+        "tlsId": "J12",
+        "linkCount": 8,
+        "initial": "GGggrrrr",
+        "changes": [
+          {
+            "t": 32,
+            "state": "yyyyrrrr"
+          },
+          {
+            "t": 35,
+            "state": "rrrrGGgg"
+          }
+        ]
+      }
+    ]
+  },
+  "pointer": "/signals/0/changes",
+  "bound": {
+    "constant": "MAX_SIGNAL_CHANGES_PER_CHUNK",
+    "keyword": "maxItems",
+    "value": 20000
+  },
+  "growth": {
+    "rule": "append-signal-changes",
+    "params": {
+      "stepSeconds": 1,
+      "states": [
+        "GGggrrrr",
+        "rrrrGGgg"
+      ]
+    }
+  },
+  "targetSize": 20001,
+  "sha256": "9e0432516f44d5bb4362823585ba2e3d044ed9af319e2047a7fcadcdd6b8276a"
+}

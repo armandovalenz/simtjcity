@@ -1,0 +1,15 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/signalStateChunks/1/endSeconds"
+  ],
+  "fieldCodes": {
+    "/signalStateChunks/1/endSeconds": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "5.4"
+  ],
+  "refinements": [
+    "RF-08"
+  ]
+}

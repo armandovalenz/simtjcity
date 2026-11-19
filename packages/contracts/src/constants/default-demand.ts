@@ -10,8 +10,20 @@
 /**
  * The version of the default-demand assumptions table. The proposed values are hypotheses the
  * product owner approved as written on 2026-11-18; they are not measurements.
+ *
+ * It stays `default-demand-1.0.0` until `packages/demand` owns the `1.1.0` table: a build labeled
+ * `1.1.0` that still carried the `1.0.0` volumes would mislabel a hypothesis (DC-44). When that
+ * task lands, a one-line contracts change sets this constant to
+ * `DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT`.
  */
 export const DEFAULT_DEMAND_ASSUMPTIONS_VERSION = 'default-demand-1.0.0';
+/**
+ * The next assumptions table, `default-demand-1.1.0` (3d-sumo-scene Requirement 14, DC-44): the
+ * default class split gains motorcycles (87/5/8 passenger/motorcycle/truck, a hypothesis, synthetic).
+ * `ASSUMPTIONS_VERSION_PATTERN` accepts both versions, so a document or fixture carrying either is
+ * valid. Nothing builds under this version until `packages/demand` has its table.
+ */
+export const DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT = 'default-demand-1.1.0';
 
 /** The `seed` of every default demand revision (D-15: "`seed` 42"). Part of the assumptions table. */
 export const DEFAULT_DEMAND_SEED = 42;

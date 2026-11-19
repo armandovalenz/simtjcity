@@ -160,6 +160,41 @@
       },
       "targetSize": 200001,
       "sha256": "7e2cd65a62ad8f6b7a32233123f12dae6b99b6848ece11800c492014073cda02"
+    },
+    {
+      "name": "append-signal-changes",
+      "seed": {
+        "signals": [
+          {
+            "tlsId": "J1",
+            "changes": [
+              {
+                "t": 5,
+                "state": "GGrr"
+              },
+              {
+                "t": 9,
+                "state": "rrGG"
+              }
+            ]
+          }
+        ]
+      },
+      "pointer": "/signals/0/changes",
+      "growth": {
+        "rule": "append-signal-changes",
+        "params": {
+          "stepSeconds": 1,
+          "states": [
+            "GGrr",
+            "rrGG",
+            "yyyy"
+          ]
+        }
+      },
+      "targetSize": 6,
+      "canonical": "{\"signals\":[{\"changes\":[{\"state\":\"GGrr\",\"t\":5},{\"state\":\"rrGG\",\"t\":9},{\"state\":\"GGrr\",\"t\":10},{\"state\":\"rrGG\",\"t\":11},{\"state\":\"GGrr\",\"t\":12},{\"state\":\"rrGG\",\"t\":13}],\"tlsId\":\"J1\"}]}",
+      "sha256": "f135510d9dfe6c699ea1b5ffa7c813c385f4dac3a44a61d150e85adaa84bd399"
     }
   ]
 }

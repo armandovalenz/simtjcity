@@ -1234,3 +1234,98 @@ precedent: 1.0.0 is unreleased).
   - **web-shell-agent / map-editor-agent** (`apps/web`): the Message_Catalog needs entries for
     `DEFAULT_DEMAND_NO_GATEWAYS` and `DEFAULT_ZONE_SET_INVALID` in en-US and es-MX (the web catalog
     parity test enumerates `ERROR_CODES`). Read an absent `origin` as `USER`.
+
+### DC-44 — 3d-sumo-scene Requirements 5 and 14.2: `SignalStateChunk`, manifest signal fields, `default-demand-1.1.0`
+Closes the contract half of `.kiro/specs/3d-sumo-scene` tasks 1.1 to 1.4 (X-02). Everything is new or
+optional, so every existing document and fixture stays valid and no existing `schemaVersion` moves
+(the DC-32 precedent). `SignalStateChunk` is a new document contract at `1.0.0`.
+
+- **`SignalStateChunk`** (`src/run/signal-state-chunk.ts`). The design shape, kept exactly:
+  `schemaVersion`, `runId`, `networkRevisionId`, `chunkIndex`, `startSeconds`, `endSeconds`,
+  `signals[]` of `{ tlsId, linkCount, initial, changes[] of { t, state } }`. A state is
+  `initial` until the first change; the state at time `t` is the last change with `change.t <= t`.
+  Refinements, TS and Python (`check_signal_state_chunk`), in field order, one issue per defect, a
+  value outside its own base bound left to that bound (R-01): `endSeconds > startSeconds`
+  (`INVARIANT_VIOLATED` at `/endSeconds`); `tlsId` unique (`DUPLICATE` at the later
+  `/signals/{i}/tlsId`); `initial` and each change `state` have `linkCount` characters
+  (`INVARIANT_VIOLATED` at `.../initial` and `.../changes/{c}/state`); a change `state` differs from the
+  state before it (same path and code); each `t` is in `(startSeconds, endSeconds]` (`OUT_OF_RANGE` at
+  `.../changes/{c}/t`) and strictly increasing (`INVARIANT_VIOLATED`, same path).
+- **Deviation from Requirement 5.3: `INVALID_FORMAT`, not `INVALID_VALUE`.** A state character outside
+  `CONNECTION_STATES` fails the state pattern `^[Mm=swZ\-OoGgruYy]+$` (built from `CONNECTION_STATES`)
+  with the generic `INVALID_FORMAT`. `INVALID_VALUE` is not in `FIELD_ERROR_ENTRY_CODES`, and adding a code
+  would change the closed vocabulary that every consumer enumerates, for no behavioral gain.
+  `CONNECTION_STATES` is now also a Python constant (`simtj_contracts._generated.constants`), so the
+  strategy and any consumer share one alphabet.
+- **`MAX_TLS_LINK_COUNT` (new, derived).** `MAX_TLS_LINK_INDEX + 1` = 1,024, the bound of `linkCount` and of a
+  state string's length. The design wrote `MAX_TLS_LINK_INDEX_PLUS_ONE`; a bound used as a maximum must be
+  a named `BOUNDS` entry, and this is the same value.
+- **Signal constants (A-04), hypotheses until measured.** `src/constants/signals.ts` (no imports, so
+  `bounds.ts` can import it): `SIGNAL_CHUNK_SECONDS` 600 and `DEFAULT_SIGNAL_HEAD_LIMIT` 4,096 (exported
+  to Python by `python-constants.ts`, parity-tested; they bound no field), and `MAX_SIGNAL_STATE_KEYS` 100,
+  `MAX_SIGNALS_PER_CHUNK` 2,000, `MAX_SIGNAL_CHANGES_PER_CHUNK` 20,000 and `MAX_SIGNAL_CHUNK_BYTES`
+  8,388,608 (8 MiB), all four in `BOUNDS`. Reasoning, not measurement: `MAX_RUN_DURATION_SECONDS /
+  SIGNAL_CHUNK_SECONDS` is 12 chunks, so 100 leaves room for a 10x smaller chunk period;
+  the Zona Río dev network has 526 junctions (DC-41) and a signalized subset, so 2,000 per chunk is
+  about 4x the whole junction count; 20,000 changes is one change every 30 ms of a 600 s chunk and far
+  above a 90 s cycle; `MAX_SIGNAL_CHUNK_BYTES` is a reader and producer ceiling that no schema can
+  enforce, like `MAX_NETWORK_GEOMETRY_BYTES`. **The final values wait for the measured size of the Zona
+  Río fixture signal output (X-03); none of these is a measured number.** `MAX_SIGNAL_CHANGES_PER_CHUNK`
+  caps each Signal_Change_List's `changes`, as the design places it; the whole chunk is bounded by
+  `MAX_SIGNALS_PER_CHUNK` times that and by `MAX_SIGNAL_CHUNK_BYTES`.
+- **`ResultManifest` additions (all optional).** `signalStateKeys`, `signalStateChunks` (items titled
+  `SignalStateChunkRange`, so the generated Pydantic class does not collide with the document) and
+  `inputSummary` (`InputSummary`: `transitRouteCount` 0 to `MAX_OPERATIONS_PER_PATCH_SET`,
+  `signalizedJunctionCount` 0 to `MAX_NETWORK_GEOMETRY_JUNCTIONS`). **Absent versus empty:** an
+  absent `signalStateKeys` means signal states were not recorded for the run (a run from before
+  `3d-sumo-scene`, or a Runner that does not export them); an empty `signalStateKeys: []` means they
+  were exported and the network has no signalized junction. A reader shows "no signals recorded" for the
+  first and draws no signal heads, without a notice, for the second. Refinements (`refineSignalStates`,
+  `check_signal_state_keys`): unique keys (`DUPLICATE` at `/signalStateKeys/{k}`); `signalStateChunks`
+  needs a key list and one entry per key (`INVARIANT_VIOLATED` at `/signalStateChunks`); `chunkIndex` is
+  position + 1; `start < end`; `end <= durationSeconds` (`OUT_OF_RANGE`); ordered and non-overlapping
+  (touching is allowed). On a SUCCEEDED manifest every signal key needs an `artifactChecksums` entry
+  (`INVARIANT_VIOLATED` at `/artifactChecksums`, the metrics, trajectory and edge-metrics rule).
+- **`artifactChecksums` bound.** It was `MAX_TRAJECTORY_KEYS` (9,999) and could not hold the trajectory
+  and signal checksums together. New derived `MAX_ARTIFACT_CHECKSUMS` = `MAX_RESULT_URLS`, one entry per
+  presignable key. Loosening a maximum is compatible. It also gives `artifactChecksums` its own bound
+  fixture (`bound-MAX_ARTIFACT_CHECKSUMS`), which the old shared bound never produced.
+- **`RunResultsView`.** Shape unchanged. Every `signalStateKeys` entry is one more `urls` entry (its
+  `s3Key` equals the key). `MAX_RESULT_URLS` rises from 10,001 to 10,101 (`MAX_TRAJECTORY_KEYS +
+  MAX_SIGNAL_STATE_KEYS + 2`: every trajectory chunk, every signal chunk, metrics, edge metrics).
+  There is no schema rule tying `urls` to the manifest, as before; `services/simulation` builds the list.
+- **Key_Builder `signalStateChunkKey` / `signal_state_chunk_key`.** Takes `{ projectId, runId,
+  chunkIndex }`, not `(runId, chunkIndex)` as the task text says, because every key lives under
+  `projects/{projectId}/runs/{runId}/outputs/`, like `runTrajectoryKey`. Result:
+  `.../outputs/signal-states-{NNNN}.json.gz`, `chunkIndex` 1 to 9,999 and 4 digits (the key range is
+  wider than the 100 the schema allows, as for trajectories). `parseKey` inverts it (kind
+  `runSignalState`). `runOutputKey` now also rejects the names `signal-states-NNNN.json.gz`, so one key
+  has one builder; no earlier valid name is a signal state name.
+- **Default demand `1.1.0`: named, not yet the default.** `DEFAULT_DEMAND_ASSUMPTIONS_VERSION` stays
+  `default-demand-1.0.0`, and the new `DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT` is `default-demand-1.1.0`
+  (TS and Python). Task 1.3 asked for the switch, but this repository's producers read the constant
+  and have no `1.1.0` table: `packages/demand` labels its single `1.0.0` table with the constant,
+  `services/api` stamps new builds with it, and `packages/geospatial` writes it into the committed
+  default-zones fixture. Switching it first would label `1.0.0` volumes as `1.1.0` (a mislabeled
+  hypothesis) and break `packages/demand` (`test_default_assumptions.py::test_table_hash_is_pinned_to_its_version`,
+  `test_default_fixture_rebuild.py::test_default_fixture_rebuilds_with_identical_checksums`),
+  `packages/geospatial` (`zona-rio-default-zones.test.ts` "regenerates the committed files
+  byte-for-byte") and `tests/e2e/default-demand/default-demand.spec.ts` (four literal `1.0.0`
+  expectations). `ASSUMPTIONS_VERSION_PATTERN` already accepts both versions, so every `1.0.0`
+  document stays valid and a `1.1.0` document is valid today (new fixture
+  `valid/default-demand-inputs/1.0.0/example-assumptions-1.1.0.json`). **Follow-up, one line:** when
+  `3d-sumo-scene` task 5 (`packages/demand` `1.1.0` table, 87/5/8) and its dependents land, a
+  contracts-only PR sets `DEFAULT_DEMAND_ASSUMPTIONS_VERSION = DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT`
+  (and drops the `_NEXT` constant or keeps it as an alias), moving the pinned hash, the rebuilt fixture
+  and the e2e literals in the same sequence.
+- **Growth rule `append-signal-changes`** (`src/tools/growth-rules.ts`, `simtj_contracts/fixtures.py`, a
+  committed vector in `fixtures/growth-rules/vectors.json`). The 20,001-change bound fixture is a
+  recipe, and no earlier rule keeps `t` strictly increasing and every state different from the one
+  before, so one rule was added to both registries in this PR (the DC-23 rule).
+- **Arbitraries.** `signalStateChunkArbitrary` and the Hypothesis strategy `signal_state_chunks()`;
+  `resultManifestWithChunksArbitrary` and `result_manifests()` now draw the signal fields (absent,
+  `[]`, one or two aligned chunks) and an optional `inputSummary`.
+- **Dependents.** `containers/sumo-runner` writes the chunks, `signalStateKeys`, `signalStateChunks` and
+  `inputSummary`; `services/simulation` validates and presigns them; `packages/demand` and
+  `services/api` take the `1.1.0` table (tasks 3 to 6 of `3d-sumo-scene`); `docs/DATA_MODEL.md` and
+  `docs/CONTRACT_EXAMPLES.md` (outside this package, no agent owner) should name the new fields.

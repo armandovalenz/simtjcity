@@ -116,6 +116,7 @@ import {
   idMappingArbitrary,
   featureIndexArbitrary,
   networkGeometryArbitrary,
+  signalStateChunkArbitrary,
   defaultDemandArbitrary,
   defaultDemandInputsArbitrary,
 } from './testing/arbitraries.js';
@@ -271,6 +272,8 @@ const CONTRACT_ARBITRARIES = {
   // contracts-default-demand (DC-43), appended last.
   DefaultDemandInputs: defaultDemandInputsArbitrary,
   DefaultDemand: defaultDemandArbitrary,
+  // 3d-sumo-scene Requirement 5 (DC-44), appended last.
+  SignalStateChunk: signalStateChunkArbitrary,
 } as const satisfies Record<ContractName, fc.Arbitrary<unknown>>;
 
 /** Escapes one reference token, matching the adapter: `~`→`~0`, then `/`→`~1`. */

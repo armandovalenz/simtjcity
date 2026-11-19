@@ -3,6 +3,9 @@ name: E2E local
 # request to main. It runs on a linux/arm64 runner so the SUMO image matches the
 # Fargate Graviton target. No AWS credential variable exists in this workflow
 # (integrated-e2e 1.4): the suite substitutes emulators and contract fakes.
+# The default-demand step needs Docker, openssl and Chromium, all preinstalled or
+# installed above on ubuntu-24.04-arm; its MinIO and DynamoDB Local digests are
+# multi-arch indexes that include linux/arm64.
 # Manual-only by owner decision. Start a run: gh workflow run e2e-local.yml --ref <branch>
 on:
   workflow_dispatch:
@@ -45,6 +48,8 @@ jobs:
         run: pnpm --filter @simtj/e2e exec playwright install --with-deps chromium
       - name: E2E (Local_Fixture_Mode)
         run: pnpm test:e2e
+      - name: E2E default-demand path (Local_Fixture_Mode)
+        run: pnpm --filter @simtj/e2e test:default-demand
       - name: Upload E2E output
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0

@@ -112,6 +112,7 @@ The same pipeline gaps (2 and 3) hit every other `services/api` function.
 | default-demand, default-demand-trigger | ListBucket | bucket, keyless (`Null s3:prefix = true`): makes a missing `zone-sets/<id>/manifest.json` read return 404, not 403 | **no** (root cause of dev `INTERNAL_ERROR`) | added (IR-038); lets the role list all key names, no prefixed listing |
 | default-demand, default-demand-trigger | StartExecution | DemandBuild machine only | **no** (new) | added (IR-037) |
 | network-prep-machine | InvokeFunction | `default-demand-trigger` | **no** (new) | added (IR-037) |
+| run-machine | TagResource | `task/<sim cluster>/*`, `ecs:CreateAction = RunTask` (`SumoTask` passes `Tags` and `PropagateTags`) | **no** (dev `ECS.AccessDeniedException`) | added (IR-040) |
 
 ### services/simulation
 

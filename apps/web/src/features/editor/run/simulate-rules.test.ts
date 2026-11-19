@@ -92,12 +92,13 @@ describe('Feature: 2d-editor Simulate control (Requirement 30)', () => {
       scenarioVersionId: 'v000002',
       seed: 42,
       durationSeconds: 3600,
+      telemetry: true,
     });
     expect(DEFAULT_RUN_SEED).toBe(42);
     expect(DEFAULT_RUN_DURATION_SECONDS).toBe(3600);
   });
 
-  it('Property 57: for all version ids the body is a valid CreateRunRequest with only the defaults', () => {
+  it('Property 57: for all version ids the body is a valid CreateRunRequest with only the defaults and telemetry', () => {
     // Validates: Requirements 30.5
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 999_999 }), (n) => {
@@ -111,7 +112,14 @@ describe('Feature: 2d-editor Simulate control (Requirement 30)', () => {
         expect(body.seed).toBe(DEFAULT_RUN_SEED);
         expect(body.durationSeconds).toBe(DEFAULT_RUN_DURATION_SECONDS);
         expect(Object.keys(body).sort()).toEqual(
-          ['durationSeconds', 'projectId', 'scenarioId', 'scenarioVersionId', 'seed'].sort(),
+          [
+            'durationSeconds',
+            'projectId',
+            'scenarioId',
+            'scenarioVersionId',
+            'seed',
+            'telemetry',
+          ].sort(),
         );
       }),
     );

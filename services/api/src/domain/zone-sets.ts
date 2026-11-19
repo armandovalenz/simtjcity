@@ -29,6 +29,7 @@ import { decodeCursor } from '../http/cursor.js';
 import { DomainError, ERROR_MESSAGE_TEMPLATES } from '../http/errors.js';
 import { asStartKey, nextCursorOf } from '../http/paging.js';
 import type { ReservedIds } from '../idempotency/gate.js';
+import { describeFailure } from '../log/failure.js';
 import { KeyExists, type Blob } from '../ports/blob.js';
 import { ConditionFailed, type Db } from '../ports/db.js';
 import type { Clock, Ids } from '../ports/services.js';
@@ -78,14 +79,17 @@ export interface CreateZoneSetInput {
 const checksumOf = (bytes: Uint8Array): `sha256:${string}` => `sha256:${sha256Hex(bytes)}`;
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
 
-async function readJson(blob: Blob, key: string): Promise<unknown> {
-  const object = await blob.get(key);
-  if (object === null) return undefined;
+function parseJsonOrUndefined(bytes: Uint8Array): unknown {
   try {
-    return JSON.parse(Buffer.from(object.bytes).toString('utf8')) as unknown;
+    return JSON.parse(Buffer.from(bytes).toString('utf8')) as unknown;
   } catch {
     return undefined;
   }
+}
+
+async function readJson(blob: Blob, key: string): Promise<unknown> {
+  const object = await blob.get(key);
+  return object === null ? undefined : parseJsonOrUndefined(object.bytes);
 }
 
 function zoneFieldError(path: string, code: FieldError['code'], message?: string): FieldError {
@@ -236,18 +240,24 @@ export async function createZoneSet(
   const tazChecksum = checksumOf(tazBytes);
 
   // A retry reuses the manifest of its own earlier attempt, so `createdAt` is stable.
+  const matchesArtifacts = (candidate: ZoneSetManifest): boolean =>
+    candidate.artifacts.some((a) => a.role === 'zonesGeojson' && a.checksum === geojsonChecksum) &&
+    candidate.artifacts.some((a) => a.role === 'zonesTaz' && a.checksum === tazChecksum);
   let manifest: ZoneSetManifest | undefined;
+  // True when the earlier-manifest read was denied. Without `s3:ListBucket`, S3 answers 403
+  // instead of 404 for a key that does not exist yet, so the read cannot tell "absent" from
+  // "forbidden". Only that one denial is tolerated; the manifest upload below then settles it.
+  let earlierUnreadable = false;
   if (reserved) {
-    const earlier = parseContract('ZoneSetManifest', await readJson(blob, manifestKey));
-    if (
-      earlier.ok &&
-      earlier.value.artifacts.some(
-        (a) => a.role === 'zonesGeojson' && a.checksum === geojsonChecksum,
-      ) &&
-      earlier.value.artifacts.some((a) => a.role === 'zonesTaz' && a.checksum === tazChecksum)
-    ) {
-      manifest = earlier.value;
+    let earlierJson: unknown;
+    try {
+      earlierJson = await readJson(blob, manifestKey);
+    } catch (error) {
+      if (describeFailure(error).failureCategory !== 'DEPENDENCY_ACCESS_DENIED') throw error;
+      earlierUnreadable = true;
     }
+    const earlier = parseContract('ZoneSetManifest', earlierJson);
+    if (earlier.ok && matchesArtifacts(earlier.value)) manifest = earlier.value;
   }
   if (manifest === undefined) {
     const manifestParsed = parseContract('ZoneSetManifest', {
@@ -274,12 +284,38 @@ export async function createZoneSet(
     if (!manifestParsed.ok) throw new DomainError('INTERNAL_ERROR');
     manifest = manifestParsed.value;
   }
-  const manifestBytes = encode(`${canonicalJson(manifest)}\n`);
+  let manifestBytes = encode(`${canonicalJson(manifest)}\n`);
 
   // 6. Three immutable uploads, in order (26.21).
   await writeObject(blob, geojsonKey, geojsonBytes, GEOJSON_TYPE);
   await writeObject(blob, tazKey, tazBytes, XML_TYPE);
-  await writeObject(blob, manifestKey, manifestBytes, JSON_TYPE);
+  if (earlierUnreadable) {
+    // The earlier attempt may have written its manifest (a crash before the pointer). A 412 on the
+    // conditional put proves it exists and reading an existing key is allowed, so adopt it when it
+    // describes exactly these artifacts; anything else is an inconsistency.
+    try {
+      await blob.putImmutable(manifestKey, manifestBytes, JSON_TYPE);
+    } catch (error) {
+      if (!(error instanceof KeyExists)) throw new DomainError('SERVICE_UNAVAILABLE');
+      let stored: Awaited<ReturnType<Blob['get']>>;
+      try {
+        stored = await blob.get(manifestKey);
+      } catch {
+        throw new DomainError('SERVICE_UNAVAILABLE');
+      }
+      const adopted = parseContract(
+        'ZoneSetManifest',
+        stored === null ? undefined : parseJsonOrUndefined(stored.bytes),
+      );
+      if (stored === null || !adopted.ok || !matchesArtifacts(adopted.value)) {
+        throw new DomainError('INTERNAL_ERROR');
+      }
+      manifest = adopted.value;
+      manifestBytes = stored.bytes;
+    }
+  } else {
+    await writeObject(blob, manifestKey, manifestBytes, JSON_TYPE);
+  }
 
   // 7. The pointer, under attribute_not_exists (26.22).
   const pointerParsed = parseContract('ZoneSetPointer', {

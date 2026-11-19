@@ -35,6 +35,7 @@ import { DomainError } from '../http/errors.js';
 import { KeyExists, type Blob } from '../ports/blob.js';
 import { ConditionFailed, type Db } from '../ports/db.js';
 import type { Logger } from '../ports/logger.js';
+import { describeFailure, type FailureFields } from '../log/failure.js';
 import { JobStartFailed, type Clock, type Ids, type Jobs } from '../ports/services.js';
 import type { Condition } from '../ports/types.js';
 import {
@@ -138,6 +139,15 @@ async function readArea(db: Db, projectId: string, areaId: string): Promise<Stud
   return fromItem('StudyArea', item);
 }
 
+/**
+ * Sanitized diagnostics for an error that is not a DomainError: the constructor name, the SDK
+ * service and operation and the HTTP status, never a message or stack (see `log/failure.ts`).
+ * A DomainError already says everything in its `errorCode`.
+ */
+function causeFields(error: unknown): FailureFields {
+  return error === undefined || error instanceof DomainError ? {} : describeFailure(error);
+}
+
 function codeOf(error: unknown): ErrorCode {
   return error instanceof DomainError ? error.code : 'INTERNAL_ERROR';
 }
@@ -179,7 +189,7 @@ export async function startDefaultDemand(
   }
   const base = { projectId, areaId, networkRevisionId, correlationId, assumptionsVersion };
   let state: DefaultDemand = claimed;
-  const fail = async (code: ErrorCode): Promise<DefaultDemandOutcome> => {
+  const fail = async (code: ErrorCode, cause?: unknown): Promise<DefaultDemandOutcome> => {
     const failed: DefaultDemand = {
       status: 'FAILED',
       assumptionsVersion,
@@ -196,6 +206,7 @@ export async function startDefaultDemand(
       correlationId,
       assumptionsVersion,
       errorCode: code,
+      ...causeFields(cause),
       outcome: 'FAILED',
       durationMs: deps.clock.now().getTime() - started,
     });
@@ -326,7 +337,7 @@ export async function startDefaultDemand(
     });
     return { kind: 'STARTED', defaultDemand: state };
   } catch (error) {
-    return fail(codeOf(error));
+    return fail(codeOf(error), error);
   }
 }
 
@@ -356,6 +367,7 @@ export async function triggerDefaultDemand(
       areaId: input.areaId,
       correlationId: input.correlationId,
       errorCode: code,
+      ...causeFields(error),
       outcome: skipped ? 'SKIPPED' : 'ERROR',
     });
     return { outcome: skipped ? 'SKIPPED' : 'ERROR', code };

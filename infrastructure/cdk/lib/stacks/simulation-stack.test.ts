@@ -612,10 +612,16 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
       const cfg = configFor(env);
       const roleId = roleLogicalIdByName(template, `${cfg.envPrefix}run-finalizer-role`);
       const statements = statementsForRole(template, required(roleId, 'no run-finalizer role'));
-      const get = only(statements.filter((s) => actionsOf(s).includes('s3:GetObject')));
-      const getText = resourceTexts(get).join(' ');
+      const gets = statements.filter((s) => actionsOf(s).includes('s3:GetObject'));
+      const getText = gets.flatMap(resourceTexts).join(' ');
       expect(getText).toContain('runs/*/outputs/*');
       expect(getText).toContain('runs/*/inputs/*');
+      // IR-042: the signal tlsId cross-check reads exactly one network revision key.
+      const geometry = only(
+        gets.filter((s) => resourceTexts(s).some((r) => r.includes('network-geometry.json'))),
+      );
+      expect(resourceTexts(geometry)).toHaveLength(1);
+      expect(resourceTexts(geometry).join(' ')).toContain('revisions/*/network-geometry.json');
       const publish = only(statements.filter((s) => actionsOf(s).includes('iot:Publish')));
       expect(resourceTexts(publish).join(' ')).toContain(
         `topic/simtj/${lowerWord(env)}/projects/*/runs/*`,

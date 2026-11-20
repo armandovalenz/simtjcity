@@ -20,6 +20,12 @@ export interface LayerSpec {
   readonly maxzoom?: number;
 }
 
+/** What `addImage` needs from an image: a real `ImageData` satisfies it, so does a computed SDF. */
+export interface ImageDataLike {
+  readonly width: number;
+  readonly height: number;
+  readonly data: Uint8Array | Uint8ClampedArray;
+}
 export interface ImageOptions {
   readonly sdf?: boolean;
   readonly pixelRatio?: number;
@@ -58,7 +64,7 @@ export interface MapPort {
     options: { layers: readonly string[] },
   ): RenderedFeature[];
   hasImage(id: string): boolean;
-  addImage(id: string, image: ImageData, options?: ImageOptions): void;
+  addImage(id: string, image: ImageDataLike, options?: ImageOptions): void;
   on(type: MapEventType, fn: (event: never) => void): void;
   off(type: MapEventType, fn: (event: never) => void): void;
   fitBounds(

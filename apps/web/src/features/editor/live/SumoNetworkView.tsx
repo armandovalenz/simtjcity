@@ -21,14 +21,21 @@ import { createOverlay } from '../map/overlay-controller';
 import { edgeSourceData, junctionSourceData, stopSourceData } from '../map/sources';
 import { browserFetch } from '../session/effect-runner';
 import { createLiveLayer, type LiveLayer } from './live-layer';
+import type { LiveTiming } from './live-interpolation';
 import { countLivePoints, type LivePoints } from './live-points';
 
 export interface SumoNetworkViewProps {
   readonly projectId: string;
   readonly areaId: string;
   readonly networkRevisionId: string;
-  /** Vehicle positions, WGS84 `[longitude, latitude]`. Properties may hold `vehicleId`, `vehicleClass`. */
+  /** Vehicle positions, WGS84 `[longitude, latitude]`. Properties may hold `vehicleId`, `vehicleType`, `speedMps`, `headingDeg`, `prevLon`, `prevLat`, `prevHeadingDeg`. */
   readonly livePoints?: LivePoints;
+  /**
+   * Timing of the newest sample. With it, points that carry `prevLon`, `prevLat` (and optionally
+   * `prevHeadingDeg`) glide from the previous to the current position over `sampleIntervalMs`.
+   * `sampleReceivedAtMs` is on the `Date.now()` clock. Omitted, or with reduced motion: no glide.
+   */
+  readonly liveTiming?: { readonly sampleReceivedAtMs: number; readonly sampleIntervalMs: number };
   /**
    * Optional layers mounted inside the map context, only after the network overlay and the live
    * layer are installed, so their map layers stack above both. They `useMap()` as usual. Omitted:
@@ -63,6 +70,7 @@ export function SumoNetworkView(props: SumoNetworkViewProps): ReactElement {
           <NetworkLayers
             network={load.network}
             livePoints={props.livePoints}
+            liveTiming={props.liveTiming}
             onInstalled={props.children === undefined ? undefined : setInstalled}
           />
         ) : null}
@@ -85,6 +93,7 @@ export function SumoNetworkView(props: SumoNetworkViewProps): ReactElement {
 function NetworkLayers(props: {
   readonly network: Network;
   readonly livePoints: LivePoints | undefined;
+  readonly liveTiming: LiveTiming | undefined;
   readonly onInstalled: ((installed: boolean) => void) | undefined;
 }): null {
   const { map, status } = useMap();
@@ -98,6 +107,17 @@ function NetworkLayers(props: {
   const { onInstalled } = props;
   const latest = useRef(props.livePoints);
   latest.current = props.livePoints;
+  const received = props.liveTiming?.sampleReceivedAtMs;
+  const interval = props.liveTiming?.sampleIntervalMs;
+  const timing = useMemo(
+    () =>
+      received === undefined || interval === undefined
+        ? undefined
+        : { sampleReceivedAtMs: received, sampleIntervalMs: interval },
+    [received, interval],
+  );
+  const latestTiming = useRef(timing);
+  latestTiming.current = timing;
 
   const bounds = useMemo(() => networkBounds(roads, geometry), [roads, geometry]);
 
@@ -122,7 +142,7 @@ function NetworkLayers(props: {
     });
     // Installed after the overlay, so it is above every road layer.
     const layer = createLiveLayer(port);
-    layer.setPoints(latest.current);
+    layer.setPoints(latest.current, latestTiming.current);
     live.current = layer;
     if (bounds !== null) port.fitBounds(bounds, { padding: 32 });
     onInstalled?.(true);
@@ -136,8 +156,8 @@ function NetworkLayers(props: {
 
   // New points: `setData` only.
   useEffect(() => {
-    live.current?.setPoints(props.livePoints);
-  }, [props.livePoints]);
+    live.current?.setPoints(props.livePoints, timing);
+  }, [props.livePoints, timing]);
   return null;
 }
 

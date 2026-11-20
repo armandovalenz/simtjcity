@@ -103,7 +103,7 @@ describe('Feature: live view points to source data', () => {
 });
 
 describe('Feature: live layer on a map', () => {
-  it('adds one source and one circle layer above the roads, then only calls setData', () => {
+  it('adds one source, an icon layer and a circle layer above the roads, then only calls setData', () => {
     const map = createFakeMap();
     const overlay = createOverlay(map, { labels: { aiSuggested: 'AI' }, geometry: null });
     const live = createLiveLayer(map);
@@ -126,7 +126,7 @@ describe('Feature: live layer on a map', () => {
   it('draws passenger blue with a white stroke and truck and bus in other colors', () => {
     const paint = livePointsLayer().paint as Record<string, unknown>;
     expect(LIVE_COLOR.passenger).toBe('#1a73e8');
-    expect(new Set(Object.values(LIVE_COLOR)).size).toBe(3);
+    expect(new Set(Object.values(LIVE_COLOR)).size).toBe(5);
     expect(JSON.stringify(paint['circle-color'])).toContain('#1a73e8');
     expect(paint['circle-stroke-color']).toBe('#ffffff');
   });

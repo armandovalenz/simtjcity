@@ -1248,11 +1248,11 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
         )?.ContainerOverrides;
         for (const override of overrides ?? []) {
           for (const entry of override.Environment ?? []) {
-            expect(entry['Value'], `${entry['Name']} must not be a literal`).toBeUndefined();
+            expect(entry['Value'], `${entry['Name'] ?? ''} must not be a literal`).toBeUndefined();
             const expr = entry['Value.$'];
-            expect(expr, `${entry['Name']} needs Value.$`).toBeDefined();
+            expect(expr, `${entry['Name'] ?? ''} needs Value.$`).toBeDefined();
             const ok = stringPaths.has(expr ?? '') || (expr ?? '').startsWith('States.Format(');
-            expect(ok, `${entry['Name']}: ${expr} is not a known string source`).toBe(true);
+            expect(ok, `${entry['Name'] ?? ''}: ${expr ?? ''} is not a known string source`).toBe(true);
             seen.set(entry['Name'] ?? '', expr ?? '');
           }
         }

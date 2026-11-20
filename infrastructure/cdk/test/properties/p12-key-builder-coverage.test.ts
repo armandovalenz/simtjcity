@@ -43,6 +43,7 @@ import {
   runMetricsKey,
   runResultManifestKey,
   runTrajectoryKey,
+  signalStateChunkKey,
   runOutputKey,
   aiResultKey,
   evaluationReportKey,
@@ -361,6 +362,11 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
     readers: ['run-read', 'run-finalizer'],
     writers: ['sumo-task'],
   },
+  // Signal-state chunks sit under the same `outputs/` pattern as trajectories.
+  runSignalState: {
+    readers: ['run-read', 'run-finalizer'],
+    writers: ['sumo-task'],
+  },
 
   // AI proposal/result artifact: read by approval; written by both AI workers.
   // Any other run output object (runOutputKey): same outputs/ pattern as the
@@ -519,6 +525,9 @@ const KEY_ARBS: Record<S3KeyKind, fc.Arbitrary<string>> = {
   runTrajectory: fc
     .tuple(runArgsArb, fc.integer({ min: 1, max: 9999 }))
     .map(([args, chunkIndex]) => runTrajectoryKey({ ...args, chunkIndex })),
+  runSignalState: fc
+    .tuple(runArgsArb, fc.integer({ min: 1, max: 9999 }))
+    .map(([args, chunkIndex]) => signalStateChunkKey({ ...args, chunkIndex })),
   runOutput: fc
     .tuple(runArgsArb, runOutputNameArb)
     .map(([args, name]) => runOutputKey({ ...args, name })),

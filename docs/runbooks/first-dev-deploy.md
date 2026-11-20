@@ -25,6 +25,24 @@ must be recorded at the first deploy.
   three foundation-model ARNs, because a cross-region profile needs
   `bedrock:InvokeModel*` on the profile and on each routed model. [verified]
 
+## Safe local deploy (built code is mandatory)
+
+`cdk deploy` fails at synth if any Lambda build output is missing: the CDK app
+requires built code by default and names each missing bundle. Placeholder code
+is allowed only with `-c allowPlaceholderCode=true`, which only the `synth`
+package script passes. Never pass it to `diff` or `deploy`: a placeholder
+handler throws at run time (this broke login once, `PreTokenGeneration` in
+`SimTJ-Dev-Auth`).
+
+```bash
+pnpm install --frozen-lockfile
+pnpm build        # builds every Lambda bundle; required before any deploy
+pnpm --filter infrastructure exec cdk deploy SimTJ-Dev-Auth --exclusively -c env=dev -c region=us-west-2
+```
+
+`scripts/deploy.sh` also sets `-c requireBuiltCode=true`. If the error says
+`has no build output at "<path>"`, run `pnpm build` and retry.
+
 ## What the first deploy needs, in one place
 Order:
 1. **Layer 0 by hand.** `SimTJ-Shared-CiAccess` creates the GitHub OIDC provider

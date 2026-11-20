@@ -143,6 +143,7 @@ confirm_env "${ENV_NAME}"
 cdk_context=(
   -c "env=${ENV_NAME}"
   -c "region=${REGION}"
+  -c "requireBuiltCode=true"
   -c "tileApiKey=${TILE_API_KEY:-}"
   -c "webHostedZoneId=${WEB_HOSTED_ZONE_ID:-}"
   -c "sumoImageDigest=${SUMO_IMAGE_DIGEST:-}"

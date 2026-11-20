@@ -1,4 +1,4 @@
-import { MAX_TELEMETRY_VEHICLES } from '@simtj/contracts';
+import { MAX_TELEMETRY_PARTS, MAX_TELEMETRY_VEHICLES_PER_PART } from '@simtj/contracts';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { RunStateSnapshot } from '../../../shared/events/run-state-snapshot';
@@ -28,7 +28,10 @@ function snap(
       warnings: [],
       lastEventsSequence: null,
       lastTelemetrySequence: seq,
-      latestTelemetry: vehicles === null ? null : { simTimeSeconds: o.simTime ?? 1, vehicles },
+      latestTelemetry:
+        vehicles === null
+          ? null
+          : { simTimeSeconds: o.simTime ?? 1, part: 1, partCount: 1, vehicles },
       lastEventAt: 0,
       phase: o.phase ?? 'live',
       stale: false,
@@ -104,14 +107,77 @@ describe('foldLivePoints', () => {
     );
   });
 
-  it('Property: one point per vehicleId, bounded by MAX_TELEMETRY_VEHICLES', () => {
+  it('Property: one point per vehicleId, and no cap on the vehicle count (ADR-013)', () => {
     fc.assert(
-      fc.property(fc.array(vehicleArb, { maxLength: MAX_TELEMETRY_VEHICLES }), (vehicles) => {
-        const s = foldLivePoints(emptyLivePoints(RUN), snap(1, vehicles));
-        const got = s.value.points.features.map((f) => f.properties.vehicleId);
-        expect(new Set(got).size).toBe(got.length);
-        expect(got.length).toBeLessThanOrEqual(MAX_TELEMETRY_VEHICLES);
-      }),
+      fc.property(
+        fc.array(vehicleArb, { maxLength: 2 * MAX_TELEMETRY_VEHICLES_PER_PART }),
+        (vehicles) => {
+          const s = foldLivePoints(emptyLivePoints(RUN), snap(1, vehicles));
+          const got = s.value.points.features.map((f) => f.properties.vehicleId);
+          expect(new Set(got).size).toBe(got.length);
+          expect(got.length).toBe(new Set(vehicles.map((v) => v.vehicleId)).size);
+        },
+      ),
+    );
+  });
+  it('keeps every vehicle of a sample larger than one part', () => {
+    const n = MAX_TELEMETRY_PARTS * MAX_TELEMETRY_VEHICLES_PER_PART;
+    const all = Array.from({ length: n }, (_, i) => veh('v' + String(i)));
+    const s = foldLivePoints(emptyLivePoints(RUN), snap(1, all));
+    expect(s.value.vehicleCount).toBe(n);
+  });
+  it('carries vehicleType only when present', () => {
+    const typed = { ...veh('a'), vehicleType: 'bus' };
+    const s = foldLivePoints(emptyLivePoints(RUN), snap(1, [typed, veh('b')]));
+    const byId = new Map(
+      s.value.points.features.map((f) => [f.properties.vehicleId, f.properties]),
+    );
+    expect(byId.get('a')?.vehicleType).toBe('bus');
+    expect(byId.get('b')).not.toHaveProperty('vehicleType');
+  });
+  it('first sample has no prev properties and default interval; timing comes from the clock', () => {
+    const s = foldLivePoints(emptyLivePoints(RUN), snap(1, [veh('a')]), 1000);
+    const p = s.value.points.features[0]?.properties;
+    expect(p).not.toHaveProperty('prevLon');
+    expect(p).not.toHaveProperty('prevLat');
+    expect(p).not.toHaveProperty('prevHeadingDeg');
+    expect(s.value.sampleReceivedAtMs).toBe(1000);
+    expect(s.value.sampleIntervalMs).toBe(2000);
+  });
+  it('measures the wall gap between the last two samples', () => {
+    let s = foldLivePoints(emptyLivePoints(RUN), snap(1, [veh('a')]), 1000);
+    s = foldLivePoints(s, snap(2, [veh('a')]), 3500);
+    expect(s.value.sampleReceivedAtMs).toBe(3500);
+    expect(s.value.sampleIntervalMs).toBe(2500);
+  });
+  it('a repeated snapshot of the same sample does not move the timing', () => {
+    let s = foldLivePoints(emptyLivePoints(RUN), snap(1, [veh('a')]), 1000);
+    const again = foldLivePoints(s, snap(1, [veh('a')]), 9000);
+    expect(again.value.sampleReceivedAtMs).toBe(1000);
+    s = again;
+  });
+  it('Property: prev properties equal the position in the previous sample; new vehicles have none', () => {
+    fc.assert(
+      fc.property(
+        fc.array(vehicleArb, { maxLength: 20 }),
+        fc.array(vehicleArb, { maxLength: 20 }),
+        (first, second) => {
+          let s = foldLivePoints(emptyLivePoints(RUN), snap(1, first), 0);
+          s = foldLivePoints(s, snap(2, second), 10);
+          const before = new Map<string, Veh>();
+          for (const v of first) before.set(v.vehicleId, v);
+          for (const f of s.value.points.features) {
+            const old = before.get(f.properties.vehicleId);
+            if (old === undefined) {
+              expect(f.properties).not.toHaveProperty('prevLon');
+            } else {
+              expect(f.properties.prevLon).toBe(old.position[0]);
+              expect(f.properties.prevLat).toBe(old.position[1]);
+              expect(f.properties.prevHeadingDeg).toBe(old.headingDeg);
+            }
+          }
+        },
+      ),
     );
   });
 });

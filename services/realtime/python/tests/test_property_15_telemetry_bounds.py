@@ -1,6 +1,11 @@
 from hypothesis import given
 from hypothesis import strategies as st
-from simtj_contracts import MAX_MQTT_PAYLOAD_BYTES, MAX_TELEMETRY_VEHICLES, parse_contract
+from simtj_contracts import (
+    MAX_MQTT_PAYLOAD_BYTES,
+    MAX_TELEMETRY_PARTS,
+    MAX_TELEMETRY_VEHICLES_PER_PART,
+    parse_contract,
+)
 from simtj_contracts.canonical_json import canonical_json
 from simtj_realtime import RawVehicleState, TelemetryCoalescer
 
@@ -9,8 +14,8 @@ SUMO_ALPHABET = st.characters(min_codepoint=0x21, max_codepoint=0x7E, exclude_ch
 
 @st.composite
 def snapshots(draw: st.DrawFn) -> list[RawVehicleState]:
-    """Up to 600 states, IDs up to 128 characters; duplicates arise from a small index space."""
-    count = draw(st.integers(min_value=0, max_value=600))
+    """Up to 700 states, IDs up to 128 characters; duplicates arise from a small index space."""
+    count = draw(st.integers(min_value=0, max_value=700))
     id_len = draw(st.integers(min_value=1, max_value=128))
     fill = draw(SUMO_ALPHABET)
     modulus = draw(st.integers(min_value=1, max_value=700))
@@ -51,17 +56,26 @@ def test_property_15_every_telemetry_event_is_bounded_and_valid() -> None:
             monotonic=lambda: 0.0,
             utc_now_iso=lambda: "2026-11-01T09:02:30Z",
         )
-        event = c.offer(sim_time, states)
-        if event is None:
+        events = c.offer(sim_time, states)
+        if not events:
             assert sequences[0] == 0
             return
-        assert parse_contract("RunEvent", event).ok
-        assert len(canonical_json(event).encode()) <= MAX_MQTT_PAYLOAD_BYTES
-        vehicles = event["sample"]["vehicles"]
-        assert len(vehicles) <= MAX_TELEMETRY_VEHICLES
-        ids = [v["vehicleId"] for v in vehicles]
+        unique = {s.vehicle_id for s in states}
+        assert 1 <= len(events) <= MAX_TELEMETRY_PARTS
+        assert sequences[0] == len(events)
+        ids: list[str] = []
+        for i, event in enumerate(events):
+            assert parse_contract("RunEvent", event).ok
+            assert len(canonical_json(event).encode()) <= MAX_MQTT_PAYLOAD_BYTES
+            sample = event["sample"]
+            assert sample["part"] == i + 1
+            assert sample["partCount"] == len(events)
+            assert sample["simTimeSeconds"] == sim_time
+            assert event["sequence"] == events[0]["sequence"] + i  # consecutive
+            assert len(sample["vehicles"]) <= MAX_TELEMETRY_VEHICLES_PER_PART
+            assert all(v["headingDeg"] < 360 for v in sample["vehicles"])
+            ids.extend(v["vehicleId"] for v in sample["vehicles"])
         assert len(set(ids)) == len(ids)
-        assert len(ids) == min(len({s.vehicle_id for s in states}), MAX_TELEMETRY_VEHICLES)
-        assert all(v["headingDeg"] < 360 for v in vehicles)
+        assert set(ids) == unique  # every vehicle is sent
 
     run()

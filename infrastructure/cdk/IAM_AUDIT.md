@@ -133,6 +133,7 @@ The same pipeline gaps (2 and 3) hit every other `services/api` function.
 | run-cancel | GetItem, UpdateItem (transaction), StopExecution, StopTask, Publish | as granted | yes | none |
 | run-validator | GetItem, UpdateItem, GetObject, Publish | as granted | yes | none |
 | run-finalizer | GetItem, UpdateItem, GetObject, GetParameter (prices), Publish | as granted | yes | none |
+| run-finalizer | GetObject | `projects/*/areas/*/revisions/*/network-geometry.json`, read by `readGeometryTlsIds` for the signal tlsId cross-check | **no** | added (IR-042); this single key pattern only, no write |
 | run-finalizer | ListBucket | bucket, keyless (`Null s3:prefix = true`): makes a missing `runner-failure.json` read return 404 so the default failure applies | **no** | added (IR-041); lets the role list all key names, no prefixed listing |
 | run-failure-handler | GetItem, UpdateItem, StopTask, GetParameter (prices), Publish | as granted | yes | none |
 | run-reconciler | GetItem, UpdateItem, Publish | as granted | yes | none |

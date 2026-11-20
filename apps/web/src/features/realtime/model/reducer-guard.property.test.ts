@@ -33,7 +33,7 @@ const routedArbitrary: fc.Arbitrary<RoutedEvent> = fc.oneof(
     topic: 'telemetry' as const,
     event: makeEvent<'run.telemetry'>(RUN, s, {
       type: 'run.telemetry',
-      sample: { simTimeSeconds: s, vehicles: [] },
+      sample: { simTimeSeconds: s, part: 1, partCount: 1, vehicles: [] },
     }),
   })),
   fc.tuple(seq, fc.boolean()).map(([s, ok]) => ({

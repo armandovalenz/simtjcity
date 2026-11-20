@@ -98,6 +98,38 @@
    "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMTExMTExMTEtMjIyMi0zMzMzLTQ0NDQtNTU1NTU1NTU1NTU1IiwiZXZlbnRJZCI6ImV2LTAwMiIsImZyb21TdGF0dXMiOiJSVU5OSU5HIiwib2NjdXJyZWRBdCI6IjIwMjYtMTEtMDFUMDk6MDI6MDVaIiwicnVuSWQiOiJydW4tem9uYXJpbzAxIiwic2NoZW1hVmVyc2lvbiI6IjEuMC4wIiwic2VxdWVuY2UiOjYsInRvU3RhdHVzIjoiRklOQUxJWklORyIsInR5cGUiOiJydW4uc3RhZ2UifQ=="
   },
   {
+   "source": "fixture:valid/run-event/1.0.0/telemetry-part-2.json",
+   "input": {
+    "schemaVersion": "1.0.0",
+    "eventId": "ev-007",
+    "runId": "run-zonario01",
+    "sequence": 11,
+    "type": "run.telemetry",
+    "occurredAt": "2026-11-01T09:02:30Z",
+    "correlationId": "11111111-2222-3333-4444-555555555555",
+    "sample": {
+     "simTimeSeconds": 1830,
+     "part": 2,
+     "partCount": 2,
+     "vehicles": [
+      {
+       "vehicleId": "veh-3",
+       "position": [
+        -117.01,
+        32.51
+       ],
+       "speedMps": 6.5,
+       "headingDeg": 45
+      }
+     ]
+    }
+   },
+   "ok": true,
+   "code": null,
+   "topic": "simtj/dev/projects/prj-parity/runs/run-zonario01/telemetry",
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMTExMTExMTEtMjIyMi0zMzMzLTQ0NDQtNTU1NTU1NTU1NTU1IiwiZXZlbnRJZCI6ImV2LTAwNyIsIm9jY3VycmVkQXQiOiIyMDI2LTExLTAxVDA5OjAyOjMwWiIsInJ1bklkIjoicnVuLXpvbmFyaW8wMSIsInNhbXBsZSI6eyJwYXJ0IjoyLCJwYXJ0Q291bnQiOjIsInNpbVRpbWVTZWNvbmRzIjoxODMwLCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6NDUsInBvc2l0aW9uIjpbLTExNy4wMSwzMi41MV0sInNwZWVkTXBzIjo2LjUsInZlaGljbGVJZCI6InZlaC0zIn1dfSwic2NoZW1hVmVyc2lvbiI6IjEuMC4wIiwic2VxdWVuY2UiOjExLCJ0eXBlIjoicnVuLnRlbGVtZXRyeSJ9"
+  },
+  {
    "source": "fixture:valid/run-event/1.0.0/telemetry.json",
    "input": {
     "schemaVersion": "1.0.0",
@@ -109,6 +141,8 @@
     "correlationId": "11111111-2222-3333-4444-555555555555",
     "sample": {
      "simTimeSeconds": 1830,
+     "part": 1,
+     "partCount": 2,
      "vehicles": [
       {
        "vehicleId": "veh-1",
@@ -117,7 +151,8 @@
         32.52
        ],
        "speedMps": 13.4,
-       "headingDeg": 275.5
+       "headingDeg": 275.5,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh-2",
@@ -126,7 +161,8 @@
         32.53
        ],
        "speedMps": 0,
-       "headingDeg": 0
+       "headingDeg": 0,
+       "vehicleType": "bus"
       }
      ]
     }
@@ -134,7 +170,7 @@
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-zonario01/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMTExMTExMTEtMjIyMi0zMzMzLTQ0NDQtNTU1NTU1NTU1NTU1IiwiZXZlbnRJZCI6ImV2LTAwNiIsIm9jY3VycmVkQXQiOiIyMDI2LTExLTAxVDA5OjAyOjMwWiIsInJ1bklkIjoicnVuLXpvbmFyaW8wMSIsInNhbXBsZSI6eyJzaW1UaW1lU2Vjb25kcyI6MTgzMCwidmVoaWNsZXMiOlt7ImhlYWRpbmdEZWciOjI3NS41LCJwb3NpdGlvbiI6Wy0xMTcuMDMsMzIuNTJdLCJzcGVlZE1wcyI6MTMuNCwidmVoaWNsZUlkIjoidmVoLTEifSx7ImhlYWRpbmdEZWciOjAsInBvc2l0aW9uIjpbLTExNy4wMiwzMi41M10sInNwZWVkTXBzIjowLCJ2ZWhpY2xlSWQiOiJ2ZWgtMiJ9XX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjoxMCwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMTExMTExMTEtMjIyMi0zMzMzLTQ0NDQtNTU1NTU1NTU1NTU1IiwiZXZlbnRJZCI6ImV2LTAwNiIsIm9jY3VycmVkQXQiOiIyMDI2LTExLTAxVDA5OjAyOjMwWiIsInJ1bklkIjoicnVuLXpvbmFyaW8wMSIsInNhbXBsZSI6eyJwYXJ0IjoxLCJwYXJ0Q291bnQiOjIsInNpbVRpbWVTZWNvbmRzIjoxODMwLCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6Mjc1LjUsInBvc2l0aW9uIjpbLTExNy4wMywzMi41Ml0sInNwZWVkTXBzIjoxMy40LCJ2ZWhpY2xlSWQiOiJ2ZWgtMSIsInZlaGljbGVUeXBlIjoicGFzc2VuZ2VyIn0seyJoZWFkaW5nRGVnIjowLCJwb3NpdGlvbiI6Wy0xMTcuMDIsMzIuNTNdLCJzcGVlZE1wcyI6MCwidmVoaWNsZUlkIjoidmVoLTIiLCJ2ZWhpY2xlVHlwZSI6ImJ1cyJ9XX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjoxMCwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
   },
   {
    "source": "fixture:valid/run-event/1.0.0/warning.json",
@@ -184,6 +220,8 @@
     "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
     "sample": {
      "simTimeSeconds": 120,
+     "part": 1,
+     "partCount": 1,
      "vehicles": [
       {
        "vehicleId": "veh1",
@@ -192,7 +230,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 360
+       "headingDeg": 360,
+       "vehicleType": "passenger"
       }
      ]
     }
@@ -214,6 +253,8 @@
     "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
     "sample": {
      "simTimeSeconds": 120,
+     "part": 1,
+     "partCount": 1,
      "vehicles": [
       {
        "vehicleId": "veh1",
@@ -222,7 +263,8 @@
         91
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       }
      ]
     }
@@ -244,6 +286,8 @@
     "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
     "sample": {
      "simTimeSeconds": 120,
+     "part": 1,
+     "partCount": 1,
      "vehicles": [
       {
        "vehicleId": "veh1",
@@ -252,7 +296,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       }
      ]
     }
@@ -348,6 +393,8 @@
     "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
     "sample": {
      "simTimeSeconds": 120,
+     "part": 1,
+     "partCount": 1,
      "vehicles": [
       {
        "vehicleId": "veh1",
@@ -356,7 +403,8 @@
         32.5
        ],
        "speedMps": 101,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       }
      ]
     }
@@ -378,6 +426,8 @@
     "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
     "sample": {
      "simTimeSeconds": 120,
+     "part": 1,
+     "partCount": 1,
      "vehicles": [
       {
        "vehicleId": "veh111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
@@ -386,7 +436,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       }
      ]
     }
@@ -397,7 +448,7 @@
    "payloadBase64": null
   },
   {
-   "source": "fixture:invalid/run-event/bound-MAX_TELEMETRY_VEHICLES.json",
+   "source": "fixture:invalid/run-event/bound-MAX_TELEMETRY_PARTS.json",
    "input": {
     "schemaVersion": "1.0.1",
     "eventId": "ev-004",
@@ -408,6 +459,8 @@
     "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
     "sample": {
      "simTimeSeconds": 120,
+     "part": 81,
+     "partCount": 1,
      "vehicles": [
       {
        "vehicleId": "veh1",
@@ -416,7 +469,41 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      }
+     ]
+    }
+   },
+   "ok": false,
+   "code": "EVENT_INVALID",
+   "topic": null,
+   "payloadBase64": null
+  },
+  {
+   "source": "fixture:invalid/run-event/bound-MAX_TELEMETRY_VEHICLES_PER_PART.json",
+   "input": {
+    "schemaVersion": "1.0.1",
+    "eventId": "ev-004",
+    "runId": "run-001",
+    "sequence": 4,
+    "type": "run.telemetry",
+    "occurredAt": "2026-01-02T03:04:05.000Z",
+    "correlationId": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+    "sample": {
+     "simTimeSeconds": 120,
+     "part": 1,
+     "partCount": 1,
+     "vehicles": [
+      {
+       "vehicleId": "veh1",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh1",
@@ -425,7 +512,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh2",
@@ -434,7 +522,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh3",
@@ -443,7 +532,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh4",
@@ -452,7 +542,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh5",
@@ -461,7 +552,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh6",
@@ -470,7 +562,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh7",
@@ -479,7 +572,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh8",
@@ -488,7 +582,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh9",
@@ -497,7 +592,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh10",
@@ -506,7 +602,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh11",
@@ -515,7 +612,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh12",
@@ -524,7 +622,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh13",
@@ -533,7 +632,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh14",
@@ -542,7 +642,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh15",
@@ -551,7 +652,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh16",
@@ -560,7 +662,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh17",
@@ -569,7 +672,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh18",
@@ -578,7 +682,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh19",
@@ -587,7 +692,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh20",
@@ -596,7 +702,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh21",
@@ -605,7 +712,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh22",
@@ -614,7 +722,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh23",
@@ -623,7 +732,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh24",
@@ -632,7 +742,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh25",
@@ -641,7 +752,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh26",
@@ -650,7 +762,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh27",
@@ -659,7 +772,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh28",
@@ -668,7 +782,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh29",
@@ -677,7 +792,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh30",
@@ -686,7 +802,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh31",
@@ -695,7 +812,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh32",
@@ -704,7 +822,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh33",
@@ -713,7 +832,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh34",
@@ -722,7 +842,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh35",
@@ -731,7 +852,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh36",
@@ -740,7 +862,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh37",
@@ -749,7 +872,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh38",
@@ -758,7 +882,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh39",
@@ -767,7 +892,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh40",
@@ -776,7 +902,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh41",
@@ -785,7 +912,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh42",
@@ -794,7 +922,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh43",
@@ -803,7 +932,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh44",
@@ -812,7 +942,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh45",
@@ -821,7 +952,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh46",
@@ -830,7 +962,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh47",
@@ -839,7 +972,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh48",
@@ -848,7 +982,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh49",
@@ -857,7 +992,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh50",
@@ -866,7 +1002,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh51",
@@ -875,7 +1012,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh52",
@@ -884,7 +1022,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh53",
@@ -893,7 +1032,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh54",
@@ -902,7 +1042,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh55",
@@ -911,7 +1052,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh56",
@@ -920,7 +1062,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh57",
@@ -929,7 +1072,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh58",
@@ -938,7 +1082,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh59",
@@ -947,7 +1092,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh60",
@@ -956,7 +1102,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh61",
@@ -965,7 +1112,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh62",
@@ -974,7 +1122,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh63",
@@ -983,7 +1132,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh64",
@@ -992,7 +1142,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh65",
@@ -1001,7 +1152,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh66",
@@ -1010,7 +1162,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh67",
@@ -1019,7 +1172,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh68",
@@ -1028,7 +1182,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh69",
@@ -1037,7 +1192,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh70",
@@ -1046,7 +1202,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh71",
@@ -1055,7 +1212,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh72",
@@ -1064,7 +1222,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh73",
@@ -1073,7 +1232,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh74",
@@ -1082,7 +1242,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh75",
@@ -1091,7 +1252,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh76",
@@ -1100,7 +1262,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh77",
@@ -1109,7 +1272,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh78",
@@ -1118,7 +1282,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh79",
@@ -1127,7 +1292,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh80",
@@ -1136,7 +1302,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh81",
@@ -1145,7 +1312,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh82",
@@ -1154,7 +1322,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh83",
@@ -1163,7 +1332,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh84",
@@ -1172,7 +1342,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh85",
@@ -1181,7 +1352,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh86",
@@ -1190,7 +1362,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh87",
@@ -1199,7 +1372,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh88",
@@ -1208,7 +1382,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh89",
@@ -1217,7 +1392,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh90",
@@ -1226,7 +1402,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh91",
@@ -1235,7 +1412,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh92",
@@ -1244,7 +1422,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh93",
@@ -1253,7 +1432,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh94",
@@ -1262,7 +1442,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh95",
@@ -1271,7 +1452,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh96",
@@ -1280,7 +1462,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh97",
@@ -1289,7 +1472,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh98",
@@ -1298,7 +1482,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh99",
@@ -1307,7 +1492,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh100",
@@ -1316,7 +1502,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh101",
@@ -1325,7 +1512,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh102",
@@ -1334,7 +1522,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh103",
@@ -1343,7 +1532,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh104",
@@ -1352,7 +1542,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh105",
@@ -1361,7 +1552,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh106",
@@ -1370,7 +1562,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh107",
@@ -1379,7 +1572,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh108",
@@ -1388,7 +1582,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh109",
@@ -1397,7 +1592,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh110",
@@ -1406,7 +1602,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh111",
@@ -1415,7 +1612,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh112",
@@ -1424,7 +1622,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh113",
@@ -1433,7 +1632,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh114",
@@ -1442,7 +1642,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh115",
@@ -1451,7 +1652,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh116",
@@ -1460,7 +1662,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh117",
@@ -1469,7 +1672,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh118",
@@ -1478,7 +1682,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh119",
@@ -1487,7 +1692,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh120",
@@ -1496,7 +1702,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh121",
@@ -1505,7 +1712,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh122",
@@ -1514,7 +1722,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh123",
@@ -1523,7 +1732,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh124",
@@ -1532,7 +1742,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh125",
@@ -1541,7 +1752,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh126",
@@ -1550,7 +1762,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh127",
@@ -1559,7 +1772,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh128",
@@ -1568,7 +1782,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh129",
@@ -1577,7 +1792,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh130",
@@ -1586,7 +1802,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh131",
@@ -1595,7 +1812,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh132",
@@ -1604,7 +1822,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh133",
@@ -1613,7 +1832,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh134",
@@ -1622,7 +1842,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh135",
@@ -1631,7 +1852,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh136",
@@ -1640,7 +1862,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh137",
@@ -1649,7 +1872,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh138",
@@ -1658,7 +1882,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh139",
@@ -1667,7 +1892,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh140",
@@ -1676,7 +1902,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh141",
@@ -1685,7 +1912,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh142",
@@ -1694,7 +1922,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh143",
@@ -1703,7 +1932,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh144",
@@ -1712,7 +1942,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh145",
@@ -1721,7 +1952,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh146",
@@ -1730,7 +1962,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh147",
@@ -1739,7 +1972,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh148",
@@ -1748,7 +1982,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh149",
@@ -1757,7 +1992,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh150",
@@ -1766,7 +2002,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh151",
@@ -1775,7 +2012,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh152",
@@ -1784,7 +2022,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh153",
@@ -1793,7 +2032,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh154",
@@ -1802,7 +2042,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh155",
@@ -1811,7 +2052,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh156",
@@ -1820,7 +2062,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh157",
@@ -1829,7 +2072,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh158",
@@ -1838,7 +2082,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh159",
@@ -1847,7 +2092,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh160",
@@ -1856,7 +2102,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh161",
@@ -1865,7 +2112,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh162",
@@ -1874,7 +2122,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh163",
@@ -1883,7 +2132,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh164",
@@ -1892,7 +2142,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh165",
@@ -1901,7 +2152,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh166",
@@ -1910,7 +2162,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh167",
@@ -1919,7 +2172,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh168",
@@ -1928,7 +2182,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh169",
@@ -1937,7 +2192,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh170",
@@ -1946,7 +2202,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh171",
@@ -1955,7 +2212,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh172",
@@ -1964,7 +2222,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh173",
@@ -1973,7 +2232,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh174",
@@ -1982,7 +2242,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh175",
@@ -1991,7 +2252,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh176",
@@ -2000,7 +2262,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh177",
@@ -2009,7 +2272,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh178",
@@ -2018,7 +2282,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh179",
@@ -2027,7 +2292,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh180",
@@ -2036,7 +2302,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh181",
@@ -2045,7 +2312,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh182",
@@ -2054,7 +2322,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh183",
@@ -2063,7 +2332,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh184",
@@ -2072,7 +2342,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh185",
@@ -2081,7 +2352,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh186",
@@ -2090,7 +2362,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh187",
@@ -2099,7 +2372,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh188",
@@ -2108,7 +2382,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh189",
@@ -2117,7 +2392,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh190",
@@ -2126,7 +2402,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh191",
@@ -2135,7 +2412,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh192",
@@ -2144,7 +2422,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh193",
@@ -2153,7 +2432,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh194",
@@ -2162,7 +2442,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh195",
@@ -2171,7 +2452,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh196",
@@ -2180,7 +2462,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh197",
@@ -2189,7 +2472,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh198",
@@ -2198,7 +2482,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh199",
@@ -2207,7 +2492,8 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       },
       {
        "vehicleId": "veh200",
@@ -2216,7 +2502,608 @@
         32.5
        ],
        "speedMps": 12.5,
-       "headingDeg": 90
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh201",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh202",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh203",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh204",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh205",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh206",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh207",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh208",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh209",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh210",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh211",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh212",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh213",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh214",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh215",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh216",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh217",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh218",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh219",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh220",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh221",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh222",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh223",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh224",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh225",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh226",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh227",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh228",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh229",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh230",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh231",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh232",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh233",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh234",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh235",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh236",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh237",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh238",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh239",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh240",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh241",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh242",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh243",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh244",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh245",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh246",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh247",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh248",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh249",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh250",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh251",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh252",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh253",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh254",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh255",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh256",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh257",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh258",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh259",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
+      },
+      {
+       "vehicleId": "veh260",
+       "position": [
+        -117,
+        32.5
+       ],
+       "speedMps": 12.5,
+       "headingDeg": 90,
+       "vehicleType": "passenger"
       }
      ]
     }
@@ -2336,6 +3223,38 @@
    "payloadBase64": null
   },
   {
+   "source": "fixture:invalid/run-event/telemetry-part-exceeds-part-count.json",
+   "input": {
+    "schemaVersion": "1.0.0",
+    "eventId": "ev-007",
+    "runId": "run-zonario01",
+    "sequence": 11,
+    "type": "run.telemetry",
+    "occurredAt": "2026-11-01T09:02:30Z",
+    "correlationId": "11111111-2222-3333-4444-555555555555",
+    "sample": {
+     "simTimeSeconds": 1830,
+     "part": 3,
+     "partCount": 2,
+     "vehicles": [
+      {
+       "vehicleId": "veh-3",
+       "position": [
+        -117.01,
+        32.51
+       ],
+       "speedMps": 6.5,
+       "headingDeg": 45
+      }
+     ]
+    }
+   },
+   "ok": false,
+   "code": "EVENT_INVALID",
+   "topic": null,
+   "payloadBase64": null
+  },
+  {
    "source": "fixture:invalid/run-event/unknown-type.json",
    "input": {
     "schemaVersion": "1.0.0",
@@ -2398,14 +3317,37 @@
     "correlationId": "00000017-57ab-2833-854b-1703ffffffea",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 6.535436199998919e-169,
-     "vehicles": []
+     "simTimeSeconds": 0,
+     "part": 20,
+     "partCount": 26,
+     "vehicles": [
+      {
+       "vehicleId": "ec2_b__1#:c",
+       "position": [
+        -116.71995,
+        32.43165
+       ],
+       "speedMps": 3.0124133144442568e-279,
+       "headingDeg": 1.187151812014171e-181,
+       "vehicleType": "v_jp_457kv"
+      },
+      {
+       "vehicleId": "e1-#:b::",
+       "position": [
+        -117.0798,
+        32.44046
+       ],
+       "speedMps": 1.356666986107803e-196,
+       "headingDeg": 8.839467574990619e-122,
+       "vehicleType": "xwd0"
+      }
+     ]
     }
    },
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-ar/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMTctNTdhYi0yODMzLTg1NGItMTcwM2ZmZmZmZmVhIiwiZXZlbnRJZCI6ImV2LXMxMDA2dmI1am0iLCJvY2N1cnJlZEF0IjoiMTk3MC0wMS0wMVQwMDowMDowMC4wNDdaIiwicnVuSWQiOiJydW4tYXIiLCJzYW1wbGUiOnsic2ltVGltZVNlY29uZHMiOjYuNTM1NDM2MTk5OTk4OTE5ZS0xNjksInZlaGljbGVzIjpbXX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjoxOCwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMTctNTdhYi0yODMzLTg1NGItMTcwM2ZmZmZmZmVhIiwiZXZlbnRJZCI6ImV2LXMxMDA2dmI1am0iLCJvY2N1cnJlZEF0IjoiMTk3MC0wMS0wMVQwMDowMDowMC4wNDdaIiwicnVuSWQiOiJydW4tYXIiLCJzYW1wbGUiOnsicGFydCI6MjAsInBhcnRDb3VudCI6MjYsInNpbVRpbWVTZWNvbmRzIjowLCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6MS4xODcxNTE4MTIwMTQxNzFlLTE4MSwicG9zaXRpb24iOlstMTE2LjcxOTk1LDMyLjQzMTY1XSwic3BlZWRNcHMiOjMuMDEyNDEzMzE0NDQ0MjU2OGUtMjc5LCJ2ZWhpY2xlSWQiOiJlYzJfYl9fMSM6YyIsInZlaGljbGVUeXBlIjoidl9qcF80NTdrdiJ9LHsiaGVhZGluZ0RlZyI6OC44Mzk0Njc1NzQ5OTA2MTllLTEyMiwicG9zaXRpb24iOlstMTE3LjA3OTgsMzIuNDQwNDZdLCJzcGVlZE1wcyI6MS4zNTY2NjY5ODYxMDc4MDNlLTE5NiwidmVoaWNsZUlkIjoiZTEtIzpiOjoiLCJ2ZWhpY2xlVHlwZSI6Inh3ZDAifV19LCJzY2hlbWFWZXJzaW9uIjoiMS4wLjAiLCJzZXF1ZW5jZSI6MTgsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
   },
   {
    "source": "corpus:valid:3",
@@ -2436,16 +3378,28 @@
     "correlationId": "980d4f08-0015-1000-8fbf-66cffffffff5",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 1.4882198888590148e-18,
+     "simTimeSeconds": 86399.99999999985,
+     "part": 5,
+     "partCount": 28,
      "vehicles": [
       {
-       "vehicleId": "ebcabca211",
+       "vehicleId": "e1",
        "position": [
-        -116.72763,
-        32.3044
+        -117.1,
+        32.3
        ],
-       "speedMps": 3.1027802638692354e-301,
-       "headingDeg": 4.292055881355415e-134
+       "speedMps": 99.99999999999983,
+       "headingDeg": 5.4e-323,
+       "vehicleType": "e__3"
+      },
+      {
+       "vehicleId": "e2bb#",
+       "position": [
+        -116.6,
+        32.37186
+       ],
+       "speedMps": 3.824918499934234e-25,
+       "headingDeg": 0
       }
      ]
     }
@@ -2453,7 +3407,7 @@
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-yye21g17yvf3/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiOTgwZDRmMDgtMDAxNS0xMDAwLThmYmYtNjZjZmZmZmZmZmY1IiwiZXZlbnRJZCI6ImV2LTM4bmQ5eDIiLCJvY2N1cnJlZEF0IjoiOTk5OS0xMi0zMVQyMzo1OTo1OS45ODFaIiwicnVuSWQiOiJydW4teXllMjFnMTd5dmYzIiwic2FtcGxlIjp7InNpbVRpbWVTZWNvbmRzIjoxLjQ4ODIxOTg4ODg1OTAxNDhlLTE4LCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6NC4yOTIwNTU4ODEzNTU0MTVlLTEzNCwicG9zaXRpb24iOlstMTE2LjcyNzYzLDMyLjMwNDRdLCJzcGVlZE1wcyI6My4xMDI3ODAyNjM4NjkyMzU0ZS0zMDEsInZlaGljbGVJZCI6ImViY2FiY2EyMTEifV19LCJzY2hlbWFWZXJzaW9uIjoiMS4wLjAiLCJzZXF1ZW5jZSI6MTUsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiOTgwZDRmMDgtMDAxNS0xMDAwLThmYmYtNjZjZmZmZmZmZmY1IiwiZXZlbnRJZCI6ImV2LTM4bmQ5eDIiLCJvY2N1cnJlZEF0IjoiOTk5OS0xMi0zMVQyMzo1OTo1OS45ODFaIiwicnVuSWQiOiJydW4teXllMjFnMTd5dmYzIiwic2FtcGxlIjp7InBhcnQiOjUsInBhcnRDb3VudCI6MjgsInNpbVRpbWVTZWNvbmRzIjo4NjM5OS45OTk5OTk5OTk4NSwidmVoaWNsZXMiOlt7ImhlYWRpbmdEZWciOjUuNGUtMzIzLCJwb3NpdGlvbiI6Wy0xMTcuMSwzMi4zXSwic3BlZWRNcHMiOjk5Ljk5OTk5OTk5OTk5OTgzLCJ2ZWhpY2xlSWQiOiJlMSIsInZlaGljbGVUeXBlIjoiZV9fMyJ9LHsiaGVhZGluZ0RlZyI6MCwicG9zaXRpb24iOlstMTE2LjYsMzIuMzcxODZdLCJzcGVlZE1wcyI6My44MjQ5MTg0OTk5MzQyMzRlLTI1LCJ2ZWhpY2xlSWQiOiJlMmJiIyJ9XX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjoxNSwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
   },
   {
    "source": "corpus:valid:5",
@@ -2466,34 +3420,29 @@
     "correlationId": "b23b55b0-d0b0-1a6e-9635-69bcfffffffb",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 4e-323,
+     "simTimeSeconds": 9.4e-323,
+     "part": 4,
+     "partCount": 7,
      "vehicles": [
       {
-       "vehicleId": "e-1ca:bb1:2ba",
+       "vehicleId": "ea:bb1:2ba",
        "position": [
-        -116.87053,
-        32.4329
+        -116.85577,
+        32.49818
        ],
-       "speedMps": 99.99999999999999,
-       "headingDeg": 6.947979477050674e-88
+       "speedMps": 1.0425157256077827e-122,
+       "headingDeg": 6.977044403771898e-258,
+       "vehicleType": "a__n__8_4cd"
       },
       {
-       "vehicleId": "e:_b:22",
+       "vehicleId": "e_bc_a12-1",
        "position": [
-        -116.89611,
-        32.34753
+        -116.80996,
+        32.3775
        ],
-       "speedMps": 5e-323,
-       "headingDeg": 5e-323
-      },
-      {
-       "vehicleId": "e_",
-       "position": [
-        -116.92791,
-        32.3
-       ],
-       "speedMps": 99.99999999999987,
-       "headingDeg": 0.04235655987393171
+       "speedMps": 0.0003228594910714559,
+       "headingDeg": 2.7444630854406304e-50,
+       "vehicleType": "wij"
       }
      ]
     }
@@ -2501,7 +3450,7 @@
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-caller/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiYjIzYjU1YjAtZDBiMC0xYTZlLTk2MzUtNjliY2ZmZmZmZmZiIiwiZXZlbnRJZCI6ImV2LWNhbGx3cHJvIiwib2NjdXJyZWRBdCI6Ijk5OTktMTItMzFUMjM6NTk6NTkuOTkzWiIsInJ1bklkIjoicnVuLWNhbGxlciIsInNhbXBsZSI6eyJzaW1UaW1lU2Vjb25kcyI6NGUtMzIzLCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6Ni45NDc5Nzk0NzcwNTA2NzRlLTg4LCJwb3NpdGlvbiI6Wy0xMTYuODcwNTMsMzIuNDMyOV0sInNwZWVkTXBzIjo5OS45OTk5OTk5OTk5OTk5OSwidmVoaWNsZUlkIjoiZS0xY2E6YmIxOjJiYSJ9LHsiaGVhZGluZ0RlZyI6NWUtMzIzLCJwb3NpdGlvbiI6Wy0xMTYuODk2MTEsMzIuMzQ3NTNdLCJzcGVlZE1wcyI6NWUtMzIzLCJ2ZWhpY2xlSWQiOiJlOl9iOjIyIn0seyJoZWFkaW5nRGVnIjowLjA0MjM1NjU1OTg3MzkzMTcxLCJwb3NpdGlvbiI6Wy0xMTYuOTI3OTEsMzIuM10sInNwZWVkTXBzIjo5OS45OTk5OTk5OTk5OTk4NywidmVoaWNsZUlkIjoiZV8ifV19LCJzY2hlbWFWZXJzaW9uIjoiMS4wLjAiLCJzZXF1ZW5jZSI6MTgsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiYjIzYjU1YjAtZDBiMC0xYTZlLTk2MzUtNjliY2ZmZmZmZmZiIiwiZXZlbnRJZCI6ImV2LWNhbGx3cHJvIiwib2NjdXJyZWRBdCI6Ijk5OTktMTItMzFUMjM6NTk6NTkuOTkzWiIsInJ1bklkIjoicnVuLWNhbGxlciIsInNhbXBsZSI6eyJwYXJ0Ijo0LCJwYXJ0Q291bnQiOjcsInNpbVRpbWVTZWNvbmRzIjo5LjRlLTMyMywidmVoaWNsZXMiOlt7ImhlYWRpbmdEZWciOjYuOTc3MDQ0NDAzNzcxODk4ZS0yNTgsInBvc2l0aW9uIjpbLTExNi44NTU3NywzMi40OTgxOF0sInNwZWVkTXBzIjoxLjA0MjUxNTcyNTYwNzc4MjdlLTEyMiwidmVoaWNsZUlkIjoiZWE6YmIxOjJiYSIsInZlaGljbGVUeXBlIjoiYV9fbl9fOF80Y2QifSx7ImhlYWRpbmdEZWciOjIuNzQ0NDYzMDg1NDQwNjMwNGUtNTAsInBvc2l0aW9uIjpbLTExNi44MDk5NiwzMi4zNzc1XSwic3BlZWRNcHMiOjAuMDAwMzIyODU5NDkxMDcxNDU1OSwidmVoaWNsZUlkIjoiZV9iY19hMTItMSIsInZlaGljbGVUeXBlIjoid2lqIn1dfSwic2NoZW1hVmVyc2lvbiI6IjEuMC4wIiwic2VxdWVuY2UiOjE4LCJ0eXBlIjoicnVuLnRlbGVtZXRyeSJ9"
   },
   {
    "source": "corpus:valid:6",
@@ -2514,42 +3463,16 @@
     "correlationId": "0000001a-38c8-81c2-8000-001a16228d6b",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 12426.439977706606,
-     "vehicles": [
-      {
-       "vehicleId": "e1",
-       "position": [
-        -116.78352,
-        32.35983
-       ],
-       "speedMps": 3.02693979921977e-137,
-       "headingDeg": 3.4607787921437964e-140
-      },
-      {
-       "vehicleId": "e:b:_-",
-       "position": [
-        -116.8222,
-        32.47812
-       ],
-       "speedMps": 9.684098073317025e-296,
-       "headingDeg": 7.443108667917781e-215
-      },
-      {
-       "vehicleId": "e#b1_",
-       "position": [
-        -116.97673,
-        32.42896
-       ],
-       "speedMps": 1.0087709866497555e-74,
-       "headingDeg": 1.5379388323272533e-281
-      }
-     ]
+     "simTimeSeconds": 1.5e-323,
+     "part": 4,
+     "partCount": 25,
+     "vehicles": []
     }
    },
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-z/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMWEtMzhjOC04MWMyLTgwMDAtMDAxYTE2MjI4ZDZiIiwiZXZlbnRJZCI6ImV2LWsiLCJvY2N1cnJlZEF0IjoiNjM3NS0wOC0xNlQwNDo0MjowOC41NzJaIiwicnVuSWQiOiJydW4teiIsInNhbXBsZSI6eyJzaW1UaW1lU2Vjb25kcyI6MTI0MjYuNDM5OTc3NzA2NjA2LCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6My40NjA3Nzg3OTIxNDM3OTY0ZS0xNDAsInBvc2l0aW9uIjpbLTExNi43ODM1MiwzMi4zNTk4M10sInNwZWVkTXBzIjozLjAyNjkzOTc5OTIxOTc3ZS0xMzcsInZlaGljbGVJZCI6ImUxIn0seyJoZWFkaW5nRGVnIjo3LjQ0MzEwODY2NzkxNzc4MWUtMjE1LCJwb3NpdGlvbiI6Wy0xMTYuODIyMiwzMi40NzgxMl0sInNwZWVkTXBzIjo5LjY4NDA5ODA3MzMxNzAyNWUtMjk2LCJ2ZWhpY2xlSWQiOiJlOmI6Xy0ifSx7ImhlYWRpbmdEZWciOjEuNTM3OTM4ODMyMzI3MjUzM2UtMjgxLCJwb3NpdGlvbiI6Wy0xMTYuOTc2NzMsMzIuNDI4OTZdLCJzcGVlZE1wcyI6MS4wMDg3NzA5ODY2NDk3NTU1ZS03NCwidmVoaWNsZUlkIjoiZSNiMV8ifV19LCJzY2hlbWFWZXJzaW9uIjoiMS4wLjAiLCJzZXF1ZW5jZSI6MTgsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMWEtMzhjOC04MWMyLTgwMDAtMDAxYTE2MjI4ZDZiIiwiZXZlbnRJZCI6ImV2LWsiLCJvY2N1cnJlZEF0IjoiNjM3NS0wOC0xNlQwNDo0MjowOC41NzJaIiwicnVuSWQiOiJydW4teiIsInNhbXBsZSI6eyJwYXJ0Ijo0LCJwYXJ0Q291bnQiOjI1LCJzaW1UaW1lU2Vjb25kcyI6MS41ZS0zMjMsInZlaGljbGVzIjpbXX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjoxOCwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
   },
   {
    "source": "corpus:valid:7",
@@ -2598,15 +3521,28 @@
     "type": "run.telemetry",
     "sample": {
      "simTimeSeconds": 6.657629697782852e-111,
+     "part": 2,
+     "partCount": 16,
      "vehicles": [
       {
-       "vehicleId": "e:-c:::b",
+       "vehicleId": "e-c:::b",
        "position": [
-        -117.04576,
-        32.32055
+        -116.99275,
+        32.31503
        ],
-       "speedMps": 6.1280810501943666e-235,
-       "headingDeg": 1.4003278562408633e-23
+       "speedMps": 3.209286558488771e-233,
+       "headingDeg": 3.4811816662793035e-133,
+       "vehicleType": "fpj0_8_x_g_"
+      },
+      {
+       "vehicleId": "e::1__#",
+       "position": [
+        -116.88018,
+        32.31562
+       ],
+       "speedMps": 9.887917003206077e-285,
+       "headingDeg": 2.0017897173670834e-283,
+       "vehicleType": "y"
       }
      ]
     }
@@ -2614,7 +3550,7 @@
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-9ie536kk3/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMTlmMTYzODUtZDk5MS0yY2Y4LThlNDQtNThkYjUxNDk5NTAxIiwiZXZlbnRJZCI6ImV2LXI5NDkiLCJvY2N1cnJlZEF0IjoiOTc1My0xMS0yOVQxMzoxNTo0NS4yMjBaIiwicnVuSWQiOiJydW4tOWllNTM2a2szIiwic2FtcGxlIjp7InNpbVRpbWVTZWNvbmRzIjo2LjY1NzYyOTY5Nzc4Mjg1MmUtMTExLCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6MS40MDAzMjc4NTYyNDA4NjMzZS0yMywicG9zaXRpb24iOlstMTE3LjA0NTc2LDMyLjMyMDU1XSwic3BlZWRNcHMiOjYuMTI4MDgxMDUwMTk0MzY2NmUtMjM1LCJ2ZWhpY2xlSWQiOiJlOi1jOjo6YiJ9XX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjo2NDgyMTIsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMTlmMTYzODUtZDk5MS0yY2Y4LThlNDQtNThkYjUxNDk5NTAxIiwiZXZlbnRJZCI6ImV2LXI5NDkiLCJvY2N1cnJlZEF0IjoiOTc1My0xMS0yOVQxMzoxNTo0NS4yMjBaIiwicnVuSWQiOiJydW4tOWllNTM2a2szIiwic2FtcGxlIjp7InBhcnQiOjIsInBhcnRDb3VudCI6MTYsInNpbVRpbWVTZWNvbmRzIjo2LjY1NzYyOTY5Nzc4Mjg1MmUtMTExLCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6My40ODExODE2NjYyNzkzMDM1ZS0xMzMsInBvc2l0aW9uIjpbLTExNi45OTI3NSwzMi4zMTUwM10sInNwZWVkTXBzIjozLjIwOTI4NjU1ODQ4ODc3MWUtMjMzLCJ2ZWhpY2xlSWQiOiJlLWM6OjpiIiwidmVoaWNsZVR5cGUiOiJmcGowXzhfeF9nXyJ9LHsiaGVhZGluZ0RlZyI6Mi4wMDE3ODk3MTczNjcwODM0ZS0yODMsInBvc2l0aW9uIjpbLTExNi44ODAxOCwzMi4zMTU2Ml0sInNwZWVkTXBzIjo5Ljg4NzkxNzAwMzIwNjA3N2UtMjg1LCJ2ZWhpY2xlSWQiOiJlOjoxX18jIiwidmVoaWNsZVR5cGUiOiJ5In1dfSwic2NoZW1hVmVyc2lvbiI6IjEuMC4wIiwic2VxdWVuY2UiOjY0ODIxMiwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
   },
   {
    "source": "corpus:valid:10",
@@ -2664,25 +3600,19 @@
     "correlationId": "f916b3fa-0002-1000-8000-00080f528fdd",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 86399.99999999994,
+     "simTimeSeconds": 86399.99999999999,
+     "part": 2,
+     "partCount": 75,
      "vehicles": [
       {
-       "vehicleId": "e2-",
+       "vehicleId": "e-_bcc:",
        "position": [
-        -116.90088,
-        32.38325
+        -116.77008,
+        32.53671
        ],
-       "speedMps": 4.029083026093379e-140,
-       "headingDeg": 3.5e-323
-      },
-      {
-       "vehicleId": "e22#b",
-       "position": [
-        -116.6,
-        32.38989
-       ],
-       "speedMps": 99.99999999999996,
-       "headingDeg": 359.99899999999985
+       "speedMps": 1.757711618412066e-261,
+       "headingDeg": 1.786664215825128e-292,
+       "vehicleType": "jw__8o_y"
       }
      ]
     }
@@ -2690,7 +3620,7 @@
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-sfz36wzjr3/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiZjkxNmIzZmEtMDAwMi0xMDAwLTgwMDAtMDAwODBmNTI4ZmRkIiwiZXZlbnRJZCI6ImV2LWkxNiIsIm9jY3VycmVkQXQiOiI5OTk5LTEyLTMxVDIzOjU5OjU5Ljk5NVoiLCJydW5JZCI6InJ1bi1zZnozNnd6anIzIiwic2FtcGxlIjp7InNpbVRpbWVTZWNvbmRzIjo4NjM5OS45OTk5OTk5OTk5NCwidmVoaWNsZXMiOlt7ImhlYWRpbmdEZWciOjMuNWUtMzIzLCJwb3NpdGlvbiI6Wy0xMTYuOTAwODgsMzIuMzgzMjVdLCJzcGVlZE1wcyI6NC4wMjkwODMwMjYwOTMzNzllLTE0MCwidmVoaWNsZUlkIjoiZTItIn0seyJoZWFkaW5nRGVnIjozNTkuOTk4OTk5OTk5OTk5ODUsInBvc2l0aW9uIjpbLTExNi42LDMyLjM4OTg5XSwic3BlZWRNcHMiOjk5Ljk5OTk5OTk5OTk5OTk2LCJ2ZWhpY2xlSWQiOiJlMjIjYiJ9XX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjo2NTU1NjAsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiZjkxNmIzZmEtMDAwMi0xMDAwLTgwMDAtMDAwODBmNTI4ZmRkIiwiZXZlbnRJZCI6ImV2LWkxNiIsIm9jY3VycmVkQXQiOiI5OTk5LTEyLTMxVDIzOjU5OjU5Ljk5NVoiLCJydW5JZCI6InJ1bi1zZnozNnd6anIzIiwic2FtcGxlIjp7InBhcnQiOjIsInBhcnRDb3VudCI6NzUsInNpbVRpbWVTZWNvbmRzIjo4NjM5OS45OTk5OTk5OTk5OSwidmVoaWNsZXMiOlt7ImhlYWRpbmdEZWciOjEuNzg2NjY0MjE1ODI1MTI4ZS0yOTIsInBvc2l0aW9uIjpbLTExNi43NzAwOCwzMi41MzY3MV0sInNwZWVkTXBzIjoxLjc1NzcxMTYxODQxMjA2NmUtMjYxLCJ2ZWhpY2xlSWQiOiJlLV9iY2M6IiwidmVoaWNsZVR5cGUiOiJqd19fOG9feSJ9XX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjo2NTU1NjAsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
   },
   {
    "source": "corpus:valid:13",
@@ -2778,16 +3708,19 @@
     "correlationId": "3accf156-000a-1000-8000-001b9ee1e9cf",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 3.833828601684564e-106,
+     "simTimeSeconds": 7.4e-323,
+     "part": 54,
+     "partCount": 55,
      "vehicles": [
       {
-       "vehicleId": "ec1c1b#-",
+       "vehicleId": "eb#--#-1",
        "position": [
-        -116.69999,
-        32.53081
+        -116.73661,
+        32.54929
        ],
-       "speedMps": 2.651469810175983e-74,
-       "headingDeg": 4.468270047814513e-37
+       "speedMps": 1.4897060163462413e-294,
+       "headingDeg": 4.769640368780149e-158,
+       "vehicleType": "cr_"
       }
      ]
     }
@@ -2795,7 +3728,7 @@
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-lr22fb53/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiM2FjY2YxNTYtMDAwYS0xMDAwLTgwMDAtMDAxYjllZTFlOWNmIiwiZXZlbnRJZCI6ImV2LWpmOXZ0cjJ2dmppYyIsIm9jY3VycmVkQXQiOiI5OTk5LTEyLTMxVDIzOjU5OjU5Ljk5NloiLCJydW5JZCI6InJ1bi1scjIyZmI1MyIsInNhbXBsZSI6eyJzaW1UaW1lU2Vjb25kcyI6My44MzM4Mjg2MDE2ODQ1NjRlLTEwNiwidmVoaWNsZXMiOlt7ImhlYWRpbmdEZWciOjQuNDY4MjcwMDQ3ODE0NTEzZS0zNywicG9zaXRpb24iOlstMTE2LjY5OTk5LDMyLjUzMDgxXSwic3BlZWRNcHMiOjIuNjUxNDY5ODEwMTc1OTgzZS03NCwidmVoaWNsZUlkIjoiZWMxYzFiIy0ifV19LCJzY2hlbWFWZXJzaW9uIjoiMS4wLjAiLCJzZXF1ZW5jZSI6Nzg3LCJ0eXBlIjoicnVuLnRlbGVtZXRyeSJ9"
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiM2FjY2YxNTYtMDAwYS0xMDAwLTgwMDAtMDAxYjllZTFlOWNmIiwiZXZlbnRJZCI6ImV2LWpmOXZ0cjJ2dmppYyIsIm9jY3VycmVkQXQiOiI5OTk5LTEyLTMxVDIzOjU5OjU5Ljk5NloiLCJydW5JZCI6InJ1bi1scjIyZmI1MyIsInNhbXBsZSI6eyJwYXJ0Ijo1NCwicGFydENvdW50Ijo1NSwic2ltVGltZVNlY29uZHMiOjcuNGUtMzIzLCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6NC43Njk2NDAzNjg3ODAxNDllLTE1OCwicG9zaXRpb24iOlstMTE2LjczNjYxLDMyLjU0OTI5XSwic3BlZWRNcHMiOjEuNDg5NzA2MDE2MzQ2MjQxM2UtMjk0LCJ2ZWhpY2xlSWQiOiJlYiMtLSMtMSIsInZlaGljbGVUeXBlIjoiY3JfIn1dfSwic2NoZW1hVmVyc2lvbiI6IjEuMC4wIiwic2VxdWVuY2UiOjc4NywidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
   },
   {
    "source": "corpus:valid:18",
@@ -2827,14 +3760,16 @@
     "correlationId": "0000001d-1832-43b1-bc46-09efc0e0690c",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 86399.99999999975,
+     "simTimeSeconds": 1.4962913784638654e-246,
+     "part": 38,
+     "partCount": 74,
      "vehicles": []
     }
    },
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-7620gus/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMWQtMTgzMi00M2IxLWJjNDYtMDllZmMwZTA2OTBjIiwiZXZlbnRJZCI6ImV2LXlxbjRiNjQxMTgiLCJvY2N1cnJlZEF0IjoiMzEwMy0xMi0xN1QwMjowMjozMi4wMDhaIiwicnVuSWQiOiJydW4tNzYyMGd1cyIsInNhbXBsZSI6eyJzaW1UaW1lU2Vjb25kcyI6ODYzOTkuOTk5OTk5OTk5NzUsInZlaGljbGVzIjpbXX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjoxNywidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMWQtMTgzMi00M2IxLWJjNDYtMDllZmMwZTA2OTBjIiwiZXZlbnRJZCI6ImV2LXlxbjRiNjQxMTgiLCJvY2N1cnJlZEF0IjoiMzEwMy0xMi0xN1QwMjowMjozMi4wMDhaIiwicnVuSWQiOiJydW4tNzYyMGd1cyIsInNhbXBsZSI6eyJwYXJ0IjozOCwicGFydENvdW50Ijo3NCwic2ltVGltZVNlY29uZHMiOjEuNDk2MjkxMzc4NDYzODY1NGUtMjQ2LCJ2ZWhpY2xlcyI6W119LCJzY2hlbWFWZXJzaW9uIjoiMS4wLjAiLCJzZXF1ZW5jZSI6MTcsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
   },
   {
    "source": "corpus:valid:20",
@@ -2865,42 +3800,16 @@
     "correlationId": "00000010-1459-4eb7-ae3d-d3bb47f12392",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 2.5e-323,
-     "vehicles": [
-      {
-       "vehicleId": "e1a:_a1a",
-       "position": [
-        -117.05265,
-        32.47772
-       ],
-       "speedMps": 9.949994858257457e-169,
-       "headingDeg": 2.5338808864856255e-80
-      },
-      {
-       "vehicleId": "e-",
-       "position": [
-        -116.64928,
-        32.4483
-       ],
-       "speedMps": 5.0607469502387637e-141,
-       "headingDeg": 2.8023339869937292e-14
-      },
-      {
-       "vehicleId": "e-_",
-       "position": [
-        -116.97949,
-        32.47733
-       ],
-       "speedMps": 1.2318796713001516e-98,
-       "headingDeg": 1.745445023973535e-279
-      }
-     ]
+     "simTimeSeconds": 2.6324282929282907e-301,
+     "part": 3,
+     "partCount": 6,
+     "vehicles": []
     }
    },
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-16739z3/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMTAtMTQ1OS00ZWI3LWFlM2QtZDNiYjQ3ZjEyMzkyIiwiZXZlbnRJZCI6ImV2LTMiLCJvY2N1cnJlZEF0IjoiMTk3MC0wMS0wMVQwMDowMDowMC4wMDlaIiwicnVuSWQiOiJydW4tMTY3Mzl6MyIsInNhbXBsZSI6eyJzaW1UaW1lU2Vjb25kcyI6Mi41ZS0zMjMsInZlaGljbGVzIjpbeyJoZWFkaW5nRGVnIjoyLjUzMzg4MDg4NjQ4NTYyNTVlLTgwLCJwb3NpdGlvbiI6Wy0xMTcuMDUyNjUsMzIuNDc3NzJdLCJzcGVlZE1wcyI6OS45NDk5OTQ4NTgyNTc0NTdlLTE2OSwidmVoaWNsZUlkIjoiZTFhOl9hMWEifSx7ImhlYWRpbmdEZWciOjIuODAyMzMzOTg2OTkzNzI5MmUtMTQsInBvc2l0aW9uIjpbLTExNi42NDkyOCwzMi40NDgzXSwic3BlZWRNcHMiOjUuMDYwNzQ2OTUwMjM4NzYzN2UtMTQxLCJ2ZWhpY2xlSWQiOiJlLSJ9LHsiaGVhZGluZ0RlZyI6MS43NDU0NDUwMjM5NzM1MzVlLTI3OSwicG9zaXRpb24iOlstMTE2Ljk3OTQ5LDMyLjQ3NzMzXSwic3BlZWRNcHMiOjEuMjMxODc5NjcxMzAwMTUxNmUtOTgsInZlaGljbGVJZCI6ImUtXyJ9XX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjo0NTY3NzEsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMTAtMTQ1OS00ZWI3LWFlM2QtZDNiYjQ3ZjEyMzkyIiwiZXZlbnRJZCI6ImV2LTMiLCJvY2N1cnJlZEF0IjoiMTk3MC0wMS0wMVQwMDowMDowMC4wMDlaIiwicnVuSWQiOiJydW4tMTY3Mzl6MyIsInNhbXBsZSI6eyJwYXJ0IjozLCJwYXJ0Q291bnQiOjYsInNpbVRpbWVTZWNvbmRzIjoyLjYzMjQyODI5MjkyODI5MDdlLTMwMSwidmVoaWNsZXMiOltdfSwic2NoZW1hVmVyc2lvbiI6IjEuMC4wIiwic2VxdWVuY2UiOjQ1Njc3MSwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
   },
   {
    "source": "corpus:valid:22",
@@ -2949,25 +3858,19 @@
     "correlationId": "c7cecaa1-fff2-8fff-8024-d9d2fffffff3",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 3.254591103728276e-27,
+     "simTimeSeconds": 5.134767760802165e-129,
+     "part": 2,
+     "partCount": 48,
      "vehicles": [
       {
-       "vehicleId": "ec#a_1:#",
+       "vehicleId": "e#c11c",
        "position": [
-        -116.68332,
-        32.33819
+        -116.7227,
+        32.51069
        ],
-       "speedMps": 8.15015346815319e-128,
-       "headingDeg": 6.145939765367057e-151
-      },
-      {
-       "vehicleId": "e:1cccbc#",
-       "position": [
-        -116.98151,
-        32.38387
-       ],
-       "speedMps": 7.723988980551803e-26,
-       "headingDeg": 1.1969911061853611e-20
+       "speedMps": 99.99999999999984,
+       "headingDeg": 1.5143109175845942e-106,
+       "vehicleType": "a_b2__"
       }
      ]
     }
@@ -2975,7 +3878,7 @@
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-y/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiYzdjZWNhYTEtZmZmMi04ZmZmLTgwMjQtZDlkMmZmZmZmZmYzIiwiZXZlbnRJZCI6ImV2LXcxaTY2anUzNGw1NyIsIm9jY3VycmVkQXQiOiI2MTMxLTA0LTMwVDEyOjE2OjM3LjI0M1oiLCJydW5JZCI6InJ1bi15Iiwic2FtcGxlIjp7InNpbVRpbWVTZWNvbmRzIjozLjI1NDU5MTEwMzcyODI3NmUtMjcsInZlaGljbGVzIjpbeyJoZWFkaW5nRGVnIjo2LjE0NTkzOTc2NTM2NzA1N2UtMTUxLCJwb3NpdGlvbiI6Wy0xMTYuNjgzMzIsMzIuMzM4MTldLCJzcGVlZE1wcyI6OC4xNTAxNTM0NjgxNTMxOWUtMTI4LCJ2ZWhpY2xlSWQiOiJlYyNhXzE6IyJ9LHsiaGVhZGluZ0RlZyI6MS4xOTY5OTExMDYxODUzNjExZS0yMCwicG9zaXRpb24iOlstMTE2Ljk4MTUxLDMyLjM4Mzg3XSwic3BlZWRNcHMiOjcuNzIzOTg4OTgwNTUxODAzZS0yNiwidmVoaWNsZUlkIjoiZToxY2NjYmMjIn1dfSwic2NoZW1hVmVyc2lvbiI6IjEuMC4wIiwic2VxdWVuY2UiOjQxMDc0MCwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiYzdjZWNhYTEtZmZmMi04ZmZmLTgwMjQtZDlkMmZmZmZmZmYzIiwiZXZlbnRJZCI6ImV2LXcxaTY2anUzNGw1NyIsIm9jY3VycmVkQXQiOiI2MTMxLTA0LTMwVDEyOjE2OjM3LjI0M1oiLCJydW5JZCI6InJ1bi15Iiwic2FtcGxlIjp7InBhcnQiOjIsInBhcnRDb3VudCI6NDgsInNpbVRpbWVTZWNvbmRzIjo1LjEzNDc2Nzc2MDgwMjE2NWUtMTI5LCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6MS41MTQzMTA5MTc1ODQ1OTQyZS0xMDYsInBvc2l0aW9uIjpbLTExNi43MjI3LDMyLjUxMDY5XSwic3BlZWRNcHMiOjk5Ljk5OTk5OTk5OTk5OTg0LCJ2ZWhpY2xlSWQiOiJlI2MxMWMiLCJ2ZWhpY2xlVHlwZSI6ImFfYjJfXyJ9XX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjo0MTA3NDAsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
   },
   {
    "source": "corpus:valid:25",
@@ -3044,34 +3947,38 @@
     "correlationId": "41d3d7c9-f506-1e59-b270-333da869a27e",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 5.4e-323,
+     "simTimeSeconds": 1.3182501156053657e-34,
+     "part": 5,
+     "partCount": 7,
      "vehicles": [
       {
-       "vehicleId": "e-#1:bcab",
+       "vehicleId": "eb12_",
        "position": [
-        -116.9624,
-        32.52515
+        -116.6,
+        32.3
        ],
-       "speedMps": 1.0806509563140477e-139,
-       "headingDeg": 1.94891285102758e-205
+       "speedMps": 8e-323,
+       "headingDeg": 5.844400093420714e-308,
+       "vehicleType": "m__ay"
       },
       {
-       "vehicleId": "e2b1_-cb",
+       "vehicleId": "e-:a_a#-b",
        "position": [
-        -116.94448,
-        32.54343
+        -116.89635,
+        32.37226
        ],
-       "speedMps": 6.800075096786506e-12,
-       "headingDeg": 2.2290032112603438e-305
+       "speedMps": 2e-323,
+       "headingDeg": 4.807938548755429e-132,
+       "vehicleType": "v9___"
       },
       {
-       "vehicleId": "e2_-:",
+       "vehicleId": "ea2#cb2aaab",
        "position": [
-        -116.80416,
-        32.32215
+        -116.98886,
+        32.52072
        ],
-       "speedMps": 1.893581709626146e-171,
-       "headingDeg": 1.4128969157540754e-69
+       "speedMps": 1e-323,
+       "headingDeg": 3.129202845486491e-268
       }
      ]
     }
@@ -3079,7 +3986,7 @@
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-u2lmw76u2h1t/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiNDFkM2Q3YzktZjUwNi0xZTU5LWIyNzAtMzMzZGE4NjlhMjdlIiwiZXZlbnRJZCI6ImV2LTV1ZW9qeHA3Iiwib2NjdXJyZWRBdCI6IjQwNTEtMDEtMDdUMTg6NDg6MjEuNDMzWiIsInJ1bklkIjoicnVuLXUybG13NzZ1MmgxdCIsInNhbXBsZSI6eyJzaW1UaW1lU2Vjb25kcyI6NS40ZS0zMjMsInZlaGljbGVzIjpbeyJoZWFkaW5nRGVnIjoxLjk0ODkxMjg1MTAyNzU4ZS0yMDUsInBvc2l0aW9uIjpbLTExNi45NjI0LDMyLjUyNTE1XSwic3BlZWRNcHMiOjEuMDgwNjUwOTU2MzE0MDQ3N2UtMTM5LCJ2ZWhpY2xlSWQiOiJlLSMxOmJjYWIifSx7ImhlYWRpbmdEZWciOjIuMjI5MDAzMjExMjYwMzQzOGUtMzA1LCJwb3NpdGlvbiI6Wy0xMTYuOTQ0NDgsMzIuNTQzNDNdLCJzcGVlZE1wcyI6Ni44MDAwNzUwOTY3ODY1MDZlLTEyLCJ2ZWhpY2xlSWQiOiJlMmIxXy1jYiJ9LHsiaGVhZGluZ0RlZyI6MS40MTI4OTY5MTU3NTQwNzU0ZS02OSwicG9zaXRpb24iOlstMTE2LjgwNDE2LDMyLjMyMjE1XSwic3BlZWRNcHMiOjEuODkzNTgxNzA5NjI2MTQ2ZS0xNzEsInZlaGljbGVJZCI6ImUyXy06In1dfSwic2NoZW1hVmVyc2lvbiI6IjEuMC4wIiwic2VxdWVuY2UiOjYsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiNDFkM2Q3YzktZjUwNi0xZTU5LWIyNzAtMzMzZGE4NjlhMjdlIiwiZXZlbnRJZCI6ImV2LTV1ZW9qeHA3Iiwib2NjdXJyZWRBdCI6IjQwNTEtMDEtMDdUMTg6NDg6MjEuNDMzWiIsInJ1bklkIjoicnVuLXUybG13NzZ1MmgxdCIsInNhbXBsZSI6eyJwYXJ0Ijo1LCJwYXJ0Q291bnQiOjcsInNpbVRpbWVTZWNvbmRzIjoxLjMxODI1MDExNTYwNTM2NTdlLTM0LCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6NS44NDQ0MDAwOTM0MjA3MTRlLTMwOCwicG9zaXRpb24iOlstMTE2LjYsMzIuM10sInNwZWVkTXBzIjo4ZS0zMjMsInZlaGljbGVJZCI6ImViMTJfIiwidmVoaWNsZVR5cGUiOiJtX19heSJ9LHsiaGVhZGluZ0RlZyI6NC44MDc5Mzg1NDg3NTU0MjllLTEzMiwicG9zaXRpb24iOlstMTE2Ljg5NjM1LDMyLjM3MjI2XSwic3BlZWRNcHMiOjJlLTMyMywidmVoaWNsZUlkIjoiZS06YV9hIy1iIiwidmVoaWNsZVR5cGUiOiJ2OV9fXyJ9LHsiaGVhZGluZ0RlZyI6My4xMjkyMDI4NDU0ODY0OTFlLTI2OCwicG9zaXRpb24iOlstMTE2Ljk4ODg2LDMyLjUyMDcyXSwic3BlZWRNcHMiOjFlLTMyMywidmVoaWNsZUlkIjoiZWEyI2NiMmFhYWIifV19LCJzY2hlbWFWZXJzaW9uIjoiMS4wLjAiLCJzZXF1ZW5jZSI6NiwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
   },
   {
    "source": "corpus:valid:29",
@@ -3147,16 +4054,37 @@
     "correlationId": "d66e1c55-3bfe-5707-bfff-fffc7e1a2bc3",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 5.174439010092714e-58,
+     "simTimeSeconds": 8.935642750185762e-123,
+     "part": 24,
+     "partCount": 49,
      "vehicles": [
       {
-       "vehicleId": "e:_#2-2:",
+       "vehicleId": "e_2-a",
        "position": [
-        -116.8256,
-        32.3462
+        -116.89978,
+        32.43369
        ],
-       "speedMps": 4.039855294823924e-64,
-       "headingDeg": 9.994346069333913e-107
+       "speedMps": 1.2556713335990201e-58,
+       "headingDeg": 2.511606231592862e-149
+      },
+      {
+       "vehicleId": "e-cab",
+       "position": [
+        -117.00099,
+        32.42935
+       ],
+       "speedMps": 5.0643699684034866e-303,
+       "headingDeg": 2.3019252006188764e-170,
+       "vehicleType": "m_61am_1_"
+      },
+      {
+       "vehicleId": "ebcc2aab",
+       "position": [
+        -116.86423,
+        32.48281
+       ],
+       "speedMps": 1.0982385611253066e-242,
+       "headingDeg": 7.302494787515e-276
       }
      ]
     }
@@ -3164,7 +4092,7 @@
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-name/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiZDY2ZTFjNTUtM2JmZS01NzA3LWJmZmYtZmZmYzdlMWEyYmMzIiwiZXZlbnRJZCI6ImV2LXV5Iiwib2NjdXJyZWRBdCI6IjE5NzAtMDEtMDFUMDA6MDA6MDAuMDA2WiIsInJ1bklkIjoicnVuLW5hbWUiLCJzYW1wbGUiOnsic2ltVGltZVNlY29uZHMiOjUuMTc0NDM5MDEwMDkyNzE0ZS01OCwidmVoaWNsZXMiOlt7ImhlYWRpbmdEZWciOjkuOTk0MzQ2MDY5MzMzOTEzZS0xMDcsInBvc2l0aW9uIjpbLTExNi44MjU2LDMyLjM0NjJdLCJzcGVlZE1wcyI6NC4wMzk4NTUyOTQ4MjM5MjRlLTY0LCJ2ZWhpY2xlSWQiOiJlOl8jMi0yOiJ9XX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjoxNTM3NDksInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiZDY2ZTFjNTUtM2JmZS01NzA3LWJmZmYtZmZmYzdlMWEyYmMzIiwiZXZlbnRJZCI6ImV2LXV5Iiwib2NjdXJyZWRBdCI6IjE5NzAtMDEtMDFUMDA6MDA6MDAuMDA2WiIsInJ1bklkIjoicnVuLW5hbWUiLCJzYW1wbGUiOnsicGFydCI6MjQsInBhcnRDb3VudCI6NDksInNpbVRpbWVTZWNvbmRzIjo4LjkzNTY0Mjc1MDE4NTc2MmUtMTIzLCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6Mi41MTE2MDYyMzE1OTI4NjJlLTE0OSwicG9zaXRpb24iOlstMTE2Ljg5OTc4LDMyLjQzMzY5XSwic3BlZWRNcHMiOjEuMjU1NjcxMzMzNTk5MDIwMWUtNTgsInZlaGljbGVJZCI6ImVfMi1hIn0seyJoZWFkaW5nRGVnIjoyLjMwMTkyNTIwMDYxODg3NjRlLTE3MCwicG9zaXRpb24iOlstMTE3LjAwMDk5LDMyLjQyOTM1XSwic3BlZWRNcHMiOjUuMDY0MzY5OTY4NDAzNDg2NmUtMzAzLCJ2ZWhpY2xlSWQiOiJlLWNhYiIsInZlaGljbGVUeXBlIjoibV82MWFtXzFfIn0seyJoZWFkaW5nRGVnIjo3LjMwMjQ5NDc4NzUxNWUtMjc2LCJwb3NpdGlvbiI6Wy0xMTYuODY0MjMsMzIuNDgyODFdLCJzcGVlZE1wcyI6MS4wOTgyMzg1NjExMjUzMDY2ZS0yNDIsInZlaGljbGVJZCI6ImViY2MyYWFiIn1dfSwic2NoZW1hVmVyc2lvbiI6IjEuMC4wIiwic2VxdWVuY2UiOjE1Mzc0OSwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
   },
   {
    "source": "corpus:valid:33",
@@ -3321,24 +4249,16 @@
     "correlationId": "6ff33fd3-000e-1000-bc24-7dfc50eee818",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 3e-323,
-     "vehicles": [
-      {
-       "vehicleId": "eab-::bca#:#",
-       "position": [
-        -116.83834,
-        32.53745
-       ],
-       "speedMps": 3.9197633874949515e-218,
-       "headingDeg": 2.044889879858351e-222
-      }
-     ]
+     "simTimeSeconds": 8.635632862087073e-185,
+     "part": 1,
+     "partCount": 4,
+     "vehicles": []
     }
    },
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-c/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiNmZmMzNmZDMtMDAwZS0xMDAwLWJjMjQtN2RmYzUwZWVlODE4IiwiZXZlbnRJZCI6ImV2LXkwZTVtIiwib2NjdXJyZWRBdCI6IjE5NzAtMDEtMDFUMDA6MDA6MDAuMDQ2WiIsInJ1bklkIjoicnVuLWMiLCJzYW1wbGUiOnsic2ltVGltZVNlY29uZHMiOjNlLTMyMywidmVoaWNsZXMiOlt7ImhlYWRpbmdEZWciOjIuMDQ0ODg5ODc5ODU4MzUxZS0yMjIsInBvc2l0aW9uIjpbLTExNi44MzgzNCwzMi41Mzc0NV0sInNwZWVkTXBzIjozLjkxOTc2MzM4NzQ5NDk1MTVlLTIxOCwidmVoaWNsZUlkIjoiZWFiLTo6YmNhIzojIn1dfSwic2NoZW1hVmVyc2lvbiI6IjEuMC4wIiwic2VxdWVuY2UiOjQ5ODQxNCwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiNmZmMzNmZDMtMDAwZS0xMDAwLWJjMjQtN2RmYzUwZWVlODE4IiwiZXZlbnRJZCI6ImV2LXkwZTVtIiwib2NjdXJyZWRBdCI6IjE5NzAtMDEtMDFUMDA6MDA6MDAuMDQ2WiIsInJ1bklkIjoicnVuLWMiLCJzYW1wbGUiOnsicGFydCI6MSwicGFydENvdW50Ijo0LCJzaW1UaW1lU2Vjb25kcyI6OC42MzU2MzI4NjIwODcwNzNlLTE4NSwidmVoaWNsZXMiOltdfSwic2NoZW1hVmVyc2lvbiI6IjEuMC4wIiwic2VxdWVuY2UiOjQ5ODQxNCwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
   },
   {
    "source": "corpus:valid:42",
@@ -3387,25 +4307,29 @@
     "correlationId": "fffffff7-5a57-715d-8a0e-c661a65a489c",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 2.7048013985273177e-269,
+     "simTimeSeconds": 2.1142164589124995e-50,
+     "part": 1,
+     "partCount": 2,
      "vehicles": [
       {
-       "vehicleId": "e:-bc2c2_-b",
+       "vehicleId": "e2_-bab_:b22-",
        "position": [
-        -116.76121,
-        32.39181
+        -116.86224,
+        32.403
        ],
-       "speedMps": 4.163922712480898e-246,
-       "headingDeg": 2.0303108810292992e-56
+       "speedMps": 0.00670893124168412,
+       "headingDeg": 6.491282796373783e-241,
+       "vehicleType": "y5___g_b5_4"
       },
       {
-       "vehicleId": "e::1",
+       "vehicleId": "ebc#-bbbb1",
        "position": [
-        -116.99245,
-        32.44862
+        -117.04399,
+        32.36472
        ],
-       "speedMps": 1.2258181425872174e-101,
-       "headingDeg": 8.426445284265679e-138
+       "speedMps": 1.3635149053125953e-143,
+       "headingDeg": 9.035477645970803e-13,
+       "vehicleType": "j"
       }
      ]
     }
@@ -3413,7 +4337,7 @@
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-caller/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiZmZmZmZmZjctNWE1Ny03MTVkLThhMGUtYzY2MWE2NWE0ODljIiwiZXZlbnRJZCI6ImV2LTFwIiwib2NjdXJyZWRBdCI6IjQ5MzctMTItMTVUMTY6NTE6MTMuNjEyWiIsInJ1bklkIjoicnVuLWNhbGxlciIsInNhbXBsZSI6eyJzaW1UaW1lU2Vjb25kcyI6Mi43MDQ4MDEzOTg1MjczMTc3ZS0yNjksInZlaGljbGVzIjpbeyJoZWFkaW5nRGVnIjoyLjAzMDMxMDg4MTAyOTI5OTJlLTU2LCJwb3NpdGlvbiI6Wy0xMTYuNzYxMjEsMzIuMzkxODFdLCJzcGVlZE1wcyI6NC4xNjM5MjI3MTI0ODA4OThlLTI0NiwidmVoaWNsZUlkIjoiZTotYmMyYzJfLWIifSx7ImhlYWRpbmdEZWciOjguNDI2NDQ1Mjg0MjY1Njc5ZS0xMzgsInBvc2l0aW9uIjpbLTExNi45OTI0NSwzMi40NDg2Ml0sInNwZWVkTXBzIjoxLjIyNTgxODE0MjU4NzIxNzRlLTEwMSwidmVoaWNsZUlkIjoiZTo6MSJ9XX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjo4MTY3MTAsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiZmZmZmZmZjctNWE1Ny03MTVkLThhMGUtYzY2MWE2NWE0ODljIiwiZXZlbnRJZCI6ImV2LTFwIiwib2NjdXJyZWRBdCI6IjQ5MzctMTItMTVUMTY6NTE6MTMuNjEyWiIsInJ1bklkIjoicnVuLWNhbGxlciIsInNhbXBsZSI6eyJwYXJ0IjoxLCJwYXJ0Q291bnQiOjIsInNpbVRpbWVTZWNvbmRzIjoyLjExNDIxNjQ1ODkxMjQ5OTVlLTUwLCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6Ni40OTEyODI3OTYzNzM3ODNlLTI0MSwicG9zaXRpb24iOlstMTE2Ljg2MjI0LDMyLjQwM10sInNwZWVkTXBzIjowLjAwNjcwODkzMTI0MTY4NDEyLCJ2ZWhpY2xlSWQiOiJlMl8tYmFiXzpiMjItIiwidmVoaWNsZVR5cGUiOiJ5NV9fX2dfYjVfNCJ9LHsiaGVhZGluZ0RlZyI6OS4wMzU0Nzc2NDU5NzA4MDNlLTEzLCJwb3NpdGlvbiI6Wy0xMTcuMDQzOTksMzIuMzY0NzJdLCJzcGVlZE1wcyI6MS4zNjM1MTQ5MDUzMTI1OTUzZS0xNDMsInZlaGljbGVJZCI6ImViYyMtYmJiYjEiLCJ2ZWhpY2xlVHlwZSI6ImoifV19LCJzY2hlbWFWZXJzaW9uIjoiMS4wLjAiLCJzZXF1ZW5jZSI6ODE2NzEwLCJ0eXBlIjoicnVuLnRlbGVtZXRyeSJ9"
   },
   {
    "source": "corpus:valid:45",
@@ -3426,42 +4350,16 @@
     "correlationId": "cd37130b-2949-777c-82fd-5813fffffff7",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 1.1579734909628528e-105,
-     "vehicles": [
-      {
-       "vehicleId": "e2",
-       "position": [
-        -116.92343,
-        32.41018
-       ],
-       "speedMps": 1.3369222840080965e-7,
-       "headingDeg": 9.328213410916734e-181
-      },
-      {
-       "vehicleId": "e#2:",
-       "position": [
-        -116.7777,
-        32.49286
-       ],
-       "speedMps": 1.0105973138955191e-281,
-       "headingDeg": 1.9369278079964522e-260
-      },
-      {
-       "vehicleId": "ea2_",
-       "position": [
-        -116.85031,
-        32.37021
-       ],
-       "speedMps": 0.000010560271241677507,
-       "headingDeg": 5.0192404134264016e-95
-      }
-     ]
+     "simTimeSeconds": 3.721299908060207e-281,
+     "part": 5,
+     "partCount": 74,
+     "vehicles": []
     }
    },
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-2981bz590b/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiY2QzNzEzMGItMjk0OS03NzdjLTgyZmQtNTgxM2ZmZmZmZmY3IiwiZXZlbnRJZCI6ImV2LTFjNmJyMTk1cjlpeCIsIm9jY3VycmVkQXQiOiIyNTkzLTA3LTAxVDAzOjA0OjU1LjQ0N1oiLCJydW5JZCI6InJ1bi0yOTgxYno1OTBiIiwic2FtcGxlIjp7InNpbVRpbWVTZWNvbmRzIjoxLjE1Nzk3MzQ5MDk2Mjg1MjhlLTEwNSwidmVoaWNsZXMiOlt7ImhlYWRpbmdEZWciOjkuMzI4MjEzNDEwOTE2NzM0ZS0xODEsInBvc2l0aW9uIjpbLTExNi45MjM0MywzMi40MTAxOF0sInNwZWVkTXBzIjoxLjMzNjkyMjI4NDAwODA5NjVlLTcsInZlaGljbGVJZCI6ImUyIn0seyJoZWFkaW5nRGVnIjoxLjkzNjkyNzgwNzk5NjQ1MjJlLTI2MCwicG9zaXRpb24iOlstMTE2Ljc3NzcsMzIuNDkyODZdLCJzcGVlZE1wcyI6MS4wMTA1OTczMTM4OTU1MTkxZS0yODEsInZlaGljbGVJZCI6ImUjMjoifSx7ImhlYWRpbmdEZWciOjUuMDE5MjQwNDEzNDI2NDAxNmUtOTUsInBvc2l0aW9uIjpbLTExNi44NTAzMSwzMi4zNzAyMV0sInNwZWVkTXBzIjowLjAwMDAxMDU2MDI3MTI0MTY3NzUwNywidmVoaWNsZUlkIjoiZWEyXyJ9XX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjo1MzU2NDMsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiY2QzNzEzMGItMjk0OS03NzdjLTgyZmQtNTgxM2ZmZmZmZmY3IiwiZXZlbnRJZCI6ImV2LTFjNmJyMTk1cjlpeCIsIm9jY3VycmVkQXQiOiIyNTkzLTA3LTAxVDAzOjA0OjU1LjQ0N1oiLCJydW5JZCI6InJ1bi0yOTgxYno1OTBiIiwic2FtcGxlIjp7InBhcnQiOjUsInBhcnRDb3VudCI6NzQsInNpbVRpbWVTZWNvbmRzIjozLjcyMTI5OTkwODA2MDIwN2UtMjgxLCJ2ZWhpY2xlcyI6W119LCJzY2hlbWFWZXJzaW9uIjoiMS4wLjAiLCJzZXF1ZW5jZSI6NTM1NjQzLCJ0eXBlIjoicnVuLnRlbGVtZXRyeSJ9"
   },
   {
    "source": "corpus:valid:46",
@@ -3474,16 +4372,28 @@
     "correlationId": "85350941-fffd-8fff-897b-8794cf2a2b2a",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 3.5e-323,
+     "simTimeSeconds": 5.319302763540269e-182,
+     "part": 1,
+     "partCount": 1,
      "vehicles": [
       {
-       "vehicleId": "ec2--c",
+       "vehicleId": "e#-b",
        "position": [
-        -116.91402,
-        32.53611
+        -117.02137,
+        32.30791
        ],
-       "speedMps": 1.5185604326099772e-227,
-       "headingDeg": 4.442075362523944e-137
+       "speedMps": 3.3884482847771017e-88,
+       "headingDeg": 2.812329764716068e-192
+      },
+      {
+       "vehicleId": "e:-a#b:_#-",
+       "position": [
+        -116.70672,
+        32.51119
+       ],
+       "speedMps": 3.9896540876240673e-25,
+       "headingDeg": 2.278861222248724,
+       "vehicleType": "pr"
       }
      ]
     }
@@ -3491,7 +4401,7 @@
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-l/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiODUzNTA5NDEtZmZmZC04ZmZmLTg5N2ItODc5NGNmMmEyYjJhIiwiZXZlbnRJZCI6ImV2LTE3Iiwib2NjdXJyZWRBdCI6Ijc3NTktMDUtMjNUMTY6Mzg6NDkuODY1WiIsInJ1bklkIjoicnVuLWwiLCJzYW1wbGUiOnsic2ltVGltZVNlY29uZHMiOjMuNWUtMzIzLCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6NC40NDIwNzUzNjI1MjM5NDRlLTEzNywicG9zaXRpb24iOlstMTE2LjkxNDAyLDMyLjUzNjExXSwic3BlZWRNcHMiOjEuNTE4NTYwNDMyNjA5OTc3MmUtMjI3LCJ2ZWhpY2xlSWQiOiJlYzItLWMifV19LCJzY2hlbWFWZXJzaW9uIjoiMS4wLjAiLCJzZXF1ZW5jZSI6NDAwMjk2LCJ0eXBlIjoicnVuLnRlbGVtZXRyeSJ9"
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiODUzNTA5NDEtZmZmZC04ZmZmLTg5N2ItODc5NGNmMmEyYjJhIiwiZXZlbnRJZCI6ImV2LTE3Iiwib2NjdXJyZWRBdCI6Ijc3NTktMDUtMjNUMTY6Mzg6NDkuODY1WiIsInJ1bklkIjoicnVuLWwiLCJzYW1wbGUiOnsicGFydCI6MSwicGFydENvdW50IjoxLCJzaW1UaW1lU2Vjb25kcyI6NS4zMTkzMDI3NjM1NDAyNjllLTE4MiwidmVoaWNsZXMiOlt7ImhlYWRpbmdEZWciOjIuODEyMzI5NzY0NzE2MDY4ZS0xOTIsInBvc2l0aW9uIjpbLTExNy4wMjEzNywzMi4zMDc5MV0sInNwZWVkTXBzIjozLjM4ODQ0ODI4NDc3NzEwMTdlLTg4LCJ2ZWhpY2xlSWQiOiJlIy1iIn0seyJoZWFkaW5nRGVnIjoyLjI3ODg2MTIyMjI0ODcyNCwicG9zaXRpb24iOlstMTE2LjcwNjcyLDMyLjUxMTE5XSwic3BlZWRNcHMiOjMuOTg5NjU0MDg3NjI0MDY3M2UtMjUsInZlaGljbGVJZCI6ImU6LWEjYjpfIy0iLCJ2ZWhpY2xlVHlwZSI6InByIn1dfSwic2NoZW1hVmVyc2lvbiI6IjEuMC4wIiwic2VxdWVuY2UiOjQwMDI5NiwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
   },
   {
    "source": "corpus:valid:47",
@@ -3738,14 +4648,27 @@
     "correlationId": "0000001d-ffed-8fff-8000-001410b7c7e8",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 3.974641196839815e-107,
-     "vehicles": []
+     "simTimeSeconds": 3.085754053268982e-267,
+     "part": 44,
+     "partCount": 72,
+     "vehicles": [
+      {
+       "vehicleId": "e_--a1cbb1",
+       "position": [
+        -116.6,
+        32.41153
+       ],
+       "speedMps": 1.8464461762873523e-24,
+       "headingDeg": 7.878531514831734e-269,
+       "vehicleType": "brf0_____b"
+      }
+     ]
     }
    },
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-5/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMWQtZmZlZC04ZmZmLTgwMDAtMDAxNDEwYjdjN2U4IiwiZXZlbnRJZCI6ImV2LTEyNmY3Iiwib2NjdXJyZWRBdCI6IjI4OTEtMTEtMjNUMDc6MTk6MDYuODEzWiIsInJ1bklkIjoicnVuLTUiLCJzYW1wbGUiOnsic2ltVGltZVNlY29uZHMiOjMuOTc0NjQxMTk2ODM5ODE1ZS0xMDcsInZlaGljbGVzIjpbXX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjoxMjczODAsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMWQtZmZlZC04ZmZmLTgwMDAtMDAxNDEwYjdjN2U4IiwiZXZlbnRJZCI6ImV2LTEyNmY3Iiwib2NjdXJyZWRBdCI6IjI4OTEtMTEtMjNUMDc6MTk6MDYuODEzWiIsInJ1bklkIjoicnVuLTUiLCJzYW1wbGUiOnsicGFydCI6NDQsInBhcnRDb3VudCI6NzIsInNpbVRpbWVTZWNvbmRzIjozLjA4NTc1NDA1MzI2ODk4MmUtMjY3LCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6Ny44Nzg1MzE1MTQ4MzE3MzRlLTI2OSwicG9zaXRpb24iOlstMTE2LjYsMzIuNDExNTNdLCJzcGVlZE1wcyI6MS44NDY0NDYxNzYyODczNTIzZS0yNCwidmVoaWNsZUlkIjoiZV8tLWExY2JiMSIsInZlaGljbGVUeXBlIjoiYnJmMF9fX19fYiJ9XX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjoxMjczODAsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
   },
   {
    "source": "corpus:valid:61",
@@ -3849,33 +4772,16 @@
     "correlationId": "0000000b-528a-4d43-839d-e1dcf8977041",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 6.4e-323,
-     "vehicles": [
-      {
-       "vehicleId": "e1ba:_2b1",
-       "position": [
-        -116.81038,
-        32.34355
-       ],
-       "speedMps": 2.7958981386307073e-217,
-       "headingDeg": 5.367589897535364e-81
-      },
-      {
-       "vehicleId": "e_1b111#b",
-       "position": [
-        -116.92971,
-        32.37675
-       ],
-       "speedMps": 3.396461080407085e-129,
-       "headingDeg": 7.961236237816098e-15
-      }
-     ]
+     "simTimeSeconds": 4.273219928348834e-111,
+     "part": 1,
+     "partCount": 1,
+     "vehicles": []
     }
    },
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-iv6ftza1e/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMGItNTI4YS00ZDQzLTgzOWQtZTFkY2Y4OTc3MDQxIiwiZXZlbnRJZCI6ImV2LWVsIiwib2NjdXJyZWRBdCI6IjQ2MDItMDUtMjZUMDM6MTU6MTYuNjY4WiIsInJ1bklkIjoicnVuLWl2NmZ0emExZSIsInNhbXBsZSI6eyJzaW1UaW1lU2Vjb25kcyI6Ni40ZS0zMjMsInZlaGljbGVzIjpbeyJoZWFkaW5nRGVnIjo1LjM2NzU4OTg5NzUzNTM2NGUtODEsInBvc2l0aW9uIjpbLTExNi44MTAzOCwzMi4zNDM1NV0sInNwZWVkTXBzIjoyLjc5NTg5ODEzODYzMDcwNzNlLTIxNywidmVoaWNsZUlkIjoiZTFiYTpfMmIxIn0seyJoZWFkaW5nRGVnIjo3Ljk2MTIzNjIzNzgxNjA5OGUtMTUsInBvc2l0aW9uIjpbLTExNi45Mjk3MSwzMi4zNzY3NV0sInNwZWVkTXBzIjozLjM5NjQ2MTA4MDQwNzA4NWUtMTI5LCJ2ZWhpY2xlSWQiOiJlXzFiMTExI2IifV19LCJzY2hlbWFWZXJzaW9uIjoiMS4wLjAiLCJzZXF1ZW5jZSI6NjUzMTUxLCJ0eXBlIjoicnVuLnRlbGVtZXRyeSJ9"
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMGItNTI4YS00ZDQzLTgzOWQtZTFkY2Y4OTc3MDQxIiwiZXZlbnRJZCI6ImV2LWVsIiwib2NjdXJyZWRBdCI6IjQ2MDItMDUtMjZUMDM6MTU6MTYuNjY4WiIsInJ1bklkIjoicnVuLWl2NmZ0emExZSIsInNhbXBsZSI6eyJwYXJ0IjoxLCJwYXJ0Q291bnQiOjEsInNpbVRpbWVTZWNvbmRzIjo0LjI3MzIxOTkyODM0ODgzNGUtMTExLCJ2ZWhpY2xlcyI6W119LCJzY2hlbWFWZXJzaW9uIjoiMS4wLjAiLCJzZXF1ZW5jZSI6NjUzMTUxLCJ0eXBlIjoicnVuLnRlbGVtZXRyeSJ9"
   },
   {
    "source": "corpus:valid:67",
@@ -3888,25 +4794,19 @@
     "correlationId": "00000003-000b-1000-8053-f1dcb0eb5a97",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 5e-323,
+     "simTimeSeconds": 1.1492949185785364e-38,
+     "part": 1,
+     "partCount": 1,
      "vehicles": [
       {
-       "vehicleId": "e:1b#1",
+       "vehicleId": "e:",
        "position": [
-        -116.61462,
-        32.31689
+        -116.87769,
+        32.35514
        ],
-       "speedMps": 1.0046908963480306e-218,
-       "headingDeg": 6.335817056214606e-29
-      },
-      {
-       "vehicleId": "e-cc1",
-       "position": [
-        -116.6815,
-        32.3426
-       ],
-       "speedMps": 4.66581792310284e-23,
-       "headingDeg": 4.492604129054004e-282
+       "speedMps": 2.4205138550060515e-70,
+       "headingDeg": 5.321882358970274e-42,
+       "vehicleType": "rw8"
       }
      ]
     }
@@ -3914,7 +4814,7 @@
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-0q/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMDMtMDAwYi0xMDAwLTgwNTMtZjFkY2IwZWI1YTk3IiwiZXZlbnRJZCI6ImV2LThjZWp4NDIiLCJvY2N1cnJlZEF0IjoiMTk3My0wMy0wNlQxODoxOToyMC4xOTBaIiwicnVuSWQiOiJydW4tMHEiLCJzYW1wbGUiOnsic2ltVGltZVNlY29uZHMiOjVlLTMyMywidmVoaWNsZXMiOlt7ImhlYWRpbmdEZWciOjYuMzM1ODE3MDU2MjE0NjA2ZS0yOSwicG9zaXRpb24iOlstMTE2LjYxNDYyLDMyLjMxNjg5XSwic3BlZWRNcHMiOjEuMDA0NjkwODk2MzQ4MDMwNmUtMjE4LCJ2ZWhpY2xlSWQiOiJlOjFiIzEifSx7ImhlYWRpbmdEZWciOjQuNDkyNjA0MTI5MDU0MDA0ZS0yODIsInBvc2l0aW9uIjpbLTExNi42ODE1LDMyLjM0MjZdLCJzcGVlZE1wcyI6NC42NjU4MTc5MjMxMDI4NGUtMjMsInZlaGljbGVJZCI6ImUtY2MxIn1dfSwic2NoZW1hVmVyc2lvbiI6IjEuMC4wIiwic2VxdWVuY2UiOjMsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMDMtMDAwYi0xMDAwLTgwNTMtZjFkY2IwZWI1YTk3IiwiZXZlbnRJZCI6ImV2LThjZWp4NDIiLCJvY2N1cnJlZEF0IjoiMTk3My0wMy0wNlQxODoxOToyMC4xOTBaIiwicnVuSWQiOiJydW4tMHEiLCJzYW1wbGUiOnsicGFydCI6MSwicGFydENvdW50IjoxLCJzaW1UaW1lU2Vjb25kcyI6MS4xNDkyOTQ5MTg1Nzg1MzY0ZS0zOCwidmVoaWNsZXMiOlt7ImhlYWRpbmdEZWciOjUuMzIxODgyMzU4OTcwMjc0ZS00MiwicG9zaXRpb24iOlstMTE2Ljg3NzY5LDMyLjM1NTE0XSwic3BlZWRNcHMiOjIuNDIwNTEzODU1MDA2MDUxNWUtNzAsInZlaGljbGVJZCI6ImU6IiwidmVoaWNsZVR5cGUiOiJydzgifV19LCJzY2hlbWFWZXJzaW9uIjoiMS4wLjAiLCJzZXF1ZW5jZSI6MywidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
   },
   {
    "source": "corpus:valid:68",
@@ -3979,24 +4879,16 @@
     "correlationId": "226905e0-0013-1000-bfff-fff5215a516f",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 1e-323,
-     "vehicles": [
-      {
-       "vehicleId": "ecb#c#2",
-       "position": [
-        -116.62507,
-        32.54867
-       ],
-       "speedMps": 1.9178628600878377e-249,
-       "headingDeg": 4.1791859103349135e-158
-      }
-     ]
+     "simTimeSeconds": 1.8029839725805025e-174,
+     "part": 1,
+     "partCount": 1,
+     "vehicles": []
     }
    },
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-1047zc/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMjI2OTA1ZTAtMDAxMy0xMDAwLWJmZmYtZmZmNTIxNWE1MTZmIiwiZXZlbnRJZCI6ImV2LTQzdm0yIiwib2NjdXJyZWRBdCI6Ijk5OTktMTItMzFUMjM6NTk6NTkuOTcyWiIsInJ1bklkIjoicnVuLTEwNDd6YyIsInNhbXBsZSI6eyJzaW1UaW1lU2Vjb25kcyI6MWUtMzIzLCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6NC4xNzkxODU5MTAzMzQ5MTM1ZS0xNTgsInBvc2l0aW9uIjpbLTExNi42MjUwNywzMi41NDg2N10sInNwZWVkTXBzIjoxLjkxNzg2Mjg2MDA4NzgzNzdlLTI0OSwidmVoaWNsZUlkIjoiZWNiI2MjMiJ9XX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjo4MTI5MzYsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMjI2OTA1ZTAtMDAxMy0xMDAwLWJmZmYtZmZmNTIxNWE1MTZmIiwiZXZlbnRJZCI6ImV2LTQzdm0yIiwib2NjdXJyZWRBdCI6Ijk5OTktMTItMzFUMjM6NTk6NTkuOTcyWiIsInJ1bklkIjoicnVuLTEwNDd6YyIsInNhbXBsZSI6eyJwYXJ0IjoxLCJwYXJ0Q291bnQiOjEsInNpbVRpbWVTZWNvbmRzIjoxLjgwMjk4Mzk3MjU4MDUwMjVlLTE3NCwidmVoaWNsZXMiOltdfSwic2NoZW1hVmVyc2lvbiI6IjEuMC4wIiwic2VxdWVuY2UiOjgxMjkzNiwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
   },
   {
    "source": "corpus:valid:72",
@@ -4044,34 +4936,27 @@
     "correlationId": "eb3b1325-b151-6163-bba0-53a700000000",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 0,
+     "simTimeSeconds": 1.8571206543992699e-249,
+     "part": 1,
+     "partCount": 1,
      "vehicles": [
       {
-       "vehicleId": "ea-b2",
+       "vehicleId": "e1",
        "position": [
-        -116.94689,
-        32.32564
+        -117.04873,
+        32.51571
        ],
        "speedMps": 4.048229032900939e-95,
        "headingDeg": 2.6045201668926876e-227
       },
       {
-       "vehicleId": "e1:bc:#2_aba",
+       "vehicleId": "e:",
        "position": [
-        -116.69193,
-        32.50464
+        -117.05592,
+        32.36078
        ],
-       "speedMps": 6.516193588184305e-186,
-       "headingDeg": 7.585949992655329e-246
-      },
-      {
-       "vehicleId": "eacb#_::",
-       "position": [
-        -116.99561,
-        32.33641
-       ],
-       "speedMps": 1.5735550308347995e-291,
-       "headingDeg": 1.2469355763299611e-262
+       "speedMps": 2.233436047545436e-189,
+       "headingDeg": 1.4717596231240847e-124
       }
      ]
     }
@@ -4079,7 +4964,7 @@
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-a3028fnr/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiZWIzYjEzMjUtYjE1MS02MTYzLWJiYTAtNTNhNzAwMDAwMDAwIiwiZXZlbnRJZCI6ImV2LXR4emJpIiwib2NjdXJyZWRBdCI6IjE5NzAtMDEtMDFUMDA6MDA6MDAuMDE5WiIsInJ1bklkIjoicnVuLWEzMDI4Zm5yIiwic2FtcGxlIjp7InNpbVRpbWVTZWNvbmRzIjowLCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6Mi42MDQ1MjAxNjY4OTI2ODc2ZS0yMjcsInBvc2l0aW9uIjpbLTExNi45NDY4OSwzMi4zMjU2NF0sInNwZWVkTXBzIjo0LjA0ODIyOTAzMjkwMDkzOWUtOTUsInZlaGljbGVJZCI6ImVhLWIyIn0seyJoZWFkaW5nRGVnIjo3LjU4NTk0OTk5MjY1NTMyOWUtMjQ2LCJwb3NpdGlvbiI6Wy0xMTYuNjkxOTMsMzIuNTA0NjRdLCJzcGVlZE1wcyI6Ni41MTYxOTM1ODgxODQzMDVlLTE4NiwidmVoaWNsZUlkIjoiZTE6YmM6IzJfYWJhIn0seyJoZWFkaW5nRGVnIjoxLjI0NjkzNTU3NjMyOTk2MTFlLTI2MiwicG9zaXRpb24iOlstMTE2Ljk5NTYxLDMyLjMzNjQxXSwic3BlZWRNcHMiOjEuNTczNTU1MDMwODM0Nzk5NWUtMjkxLCJ2ZWhpY2xlSWQiOiJlYWNiI186OiJ9XX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjoxMzAyOTQsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiZWIzYjEzMjUtYjE1MS02MTYzLWJiYTAtNTNhNzAwMDAwMDAwIiwiZXZlbnRJZCI6ImV2LXR4emJpIiwib2NjdXJyZWRBdCI6IjE5NzAtMDEtMDFUMDA6MDA6MDAuMDE5WiIsInJ1bklkIjoicnVuLWEzMDI4Zm5yIiwic2FtcGxlIjp7InBhcnQiOjEsInBhcnRDb3VudCI6MSwic2ltVGltZVNlY29uZHMiOjEuODU3MTIwNjU0Mzk5MjY5OWUtMjQ5LCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6Mi42MDQ1MjAxNjY4OTI2ODc2ZS0yMjcsInBvc2l0aW9uIjpbLTExNy4wNDg3MywzMi41MTU3MV0sInNwZWVkTXBzIjo0LjA0ODIyOTAzMjkwMDkzOWUtOTUsInZlaGljbGVJZCI6ImUxIn0seyJoZWFkaW5nRGVnIjoxLjQ3MTc1OTYyMzEyNDA4NDdlLTEyNCwicG9zaXRpb24iOlstMTE3LjA1NTkyLDMyLjM2MDc4XSwic3BlZWRNcHMiOjIuMjMzNDM2MDQ3NTQ1NDM2ZS0xODksInZlaGljbGVJZCI6ImU6In1dfSwic2NoZW1hVmVyc2lvbiI6IjEuMC4wIiwic2VxdWVuY2UiOjEzMDI5NCwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
   },
   {
    "source": "corpus:valid:75",
@@ -4092,14 +4977,27 @@
     "correlationId": "50fb3fea-badf-6067-9493-c6a401c3b97d",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 1.5015444049800772e-211,
-     "vehicles": []
+     "simTimeSeconds": 9.7695836695681e-305,
+     "part": 3,
+     "partCount": 16,
+     "vehicles": [
+      {
+       "vehicleId": "e:#1b:-1b",
+       "position": [
+        -116.64455,
+        32.31311
+       ],
+       "speedMps": 6.743408372135503e-268,
+       "headingDeg": 1.0142463855485406e-303,
+       "vehicleType": "a"
+      }
+     ]
     }
    },
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-1b0f0/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiNTBmYjNmZWEtYmFkZi02MDY3LTk0OTMtYzZhNDAxYzNiOTdkIiwiZXZlbnRJZCI6ImV2LTQ2MjMiLCJvY2N1cnJlZEF0IjoiMjAyMy0wOC0xMFQyMTowNjo1NS4wNDRaIiwicnVuSWQiOiJydW4tMWIwZjAiLCJzYW1wbGUiOnsic2ltVGltZVNlY29uZHMiOjEuNTAxNTQ0NDA0OTgwMDc3MmUtMjExLCJ2ZWhpY2xlcyI6W119LCJzY2hlbWFWZXJzaW9uIjoiMS4wLjAiLCJzZXF1ZW5jZSI6OCwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiNTBmYjNmZWEtYmFkZi02MDY3LTk0OTMtYzZhNDAxYzNiOTdkIiwiZXZlbnRJZCI6ImV2LTQ2MjMiLCJvY2N1cnJlZEF0IjoiMjAyMy0wOC0xMFQyMTowNjo1NS4wNDRaIiwicnVuSWQiOiJydW4tMWIwZjAiLCJzYW1wbGUiOnsicGFydCI6MywicGFydENvdW50IjoxNiwic2ltVGltZVNlY29uZHMiOjkuNzY5NTgzNjY5NTY4MWUtMzA1LCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6MS4wMTQyNDYzODU1NDg1NDA2ZS0zMDMsInBvc2l0aW9uIjpbLTExNi42NDQ1NSwzMi4zMTMxMV0sInNwZWVkTXBzIjo2Ljc0MzQwODM3MjEzNTUwM2UtMjY4LCJ2ZWhpY2xlSWQiOiJlOiMxYjotMWIiLCJ2ZWhpY2xlVHlwZSI6ImEifV19LCJzY2hlbWFWZXJzaW9uIjoiMS4wLjAiLCJzZXF1ZW5jZSI6OCwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
   },
   {
    "source": "corpus:valid:76",
@@ -4238,24 +5136,16 @@
     "correlationId": "43ccb73a-0004-1000-a136-90130000000d",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 0,
-     "vehicles": [
-      {
-       "vehicleId": "e_2#a_:-",
-       "position": [
-        -117.07912,
-        32.46287
-       ],
-       "speedMps": 7.66227928093605e-151,
-       "headingDeg": 4.581984031360961e-156
-      }
-     ]
+     "simTimeSeconds": 4.400054318570207e-296,
+     "part": 1,
+     "partCount": 3,
+     "vehicles": []
     }
    },
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-48u1whl6lkv/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiNDNjY2I3M2EtMDAwNC0xMDAwLWExMzYtOTAxMzAwMDAwMDBkIiwiZXZlbnRJZCI6ImV2LTQzIiwib2NjdXJyZWRBdCI6Ijc2MDEtMDMtMjBUMTc6MjQ6MzkuNjQ0WiIsInJ1bklkIjoicnVuLTQ4dTF3aGw2bGt2Iiwic2FtcGxlIjp7InNpbVRpbWVTZWNvbmRzIjowLCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6NC41ODE5ODQwMzEzNjA5NjFlLTE1NiwicG9zaXRpb24iOlstMTE3LjA3OTEyLDMyLjQ2Mjg3XSwic3BlZWRNcHMiOjcuNjYyMjc5MjgwOTM2MDVlLTE1MSwidmVoaWNsZUlkIjoiZV8yI2FfOi0ifV19LCJzY2hlbWFWZXJzaW9uIjoiMS4wLjAiLCJzZXF1ZW5jZSI6NDc1NDA5LCJ0eXBlIjoicnVuLnRlbGVtZXRyeSJ9"
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiNDNjY2I3M2EtMDAwNC0xMDAwLWExMzYtOTAxMzAwMDAwMDBkIiwiZXZlbnRJZCI6ImV2LTQzIiwib2NjdXJyZWRBdCI6Ijc2MDEtMDMtMjBUMTc6MjQ6MzkuNjQ0WiIsInJ1bklkIjoicnVuLTQ4dTF3aGw2bGt2Iiwic2FtcGxlIjp7InBhcnQiOjEsInBhcnRDb3VudCI6Mywic2ltVGltZVNlY29uZHMiOjQuNDAwMDU0MzE4NTcwMjA3ZS0yOTYsInZlaGljbGVzIjpbXX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjo0NzU0MDksInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
   },
   {
    "source": "corpus:valid:84",
@@ -4522,33 +5412,36 @@
     "type": "run.telemetry",
     "sample": {
      "simTimeSeconds": 2.7699931789091416e-182,
+     "part": 4,
+     "partCount": 56,
      "vehicles": [
       {
-       "vehicleId": "ea2ca2a1-",
+       "vehicleId": "eca2a1",
        "position": [
-        -116.79088,
-        32.50684
+        -117.0602,
+        32.49193
        ],
-       "speedMps": 2.390448678754274e-158,
-       "headingDeg": 0.0005297994252669732
+       "speedMps": 3.3996586709731867e-11,
+       "headingDeg": 2.4747858704234862e-204,
+       "vehicleType": "v430r78__6"
       },
       {
-       "vehicleId": "e#22_22:1c_12",
+       "vehicleId": "e1#::b1b",
        "position": [
-        -116.67599,
-        32.51909
+        -116.80767,
+        32.52342
        ],
-       "speedMps": 1.4799957392051186e-80,
-       "headingDeg": 1.0985178176103886e-138
+       "speedMps": 2.9699204927401984e-250,
+       "headingDeg": 1.143881248994774e-100
       },
       {
-       "vehicleId": "e1b2cc",
+       "vehicleId": "e:a:2cb22:",
        "position": [
-        -117.02241,
-        32.34247
+        -116.73331,
+        32.34291
        ],
-       "speedMps": 6.432991583003268e-174,
-       "headingDeg": 2.2759108807780673e-231
+       "speedMps": 1.1065322098021798e-126,
+       "headingDeg": 3.686459797598865e-33
       }
      ]
     }
@@ -4556,7 +5449,7 @@
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-4t5ndname1b/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMGMtZmZmOC04ZmZmLTgwMDAtMDAwOGQ2MzdlYjA3IiwiZXZlbnRJZCI6ImV2LWIwOHo0dDMxaHAiLCJvY2N1cnJlZEF0IjoiODEyOS0wNC0yNFQxMjozMzo1Ny42MDVaIiwicnVuSWQiOiJydW4tNHQ1bmRuYW1lMWIiLCJzYW1wbGUiOnsic2ltVGltZVNlY29uZHMiOjIuNzY5OTkzMTc4OTA5MTQxNmUtMTgyLCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6MC4wMDA1Mjk3OTk0MjUyNjY5NzMyLCJwb3NpdGlvbiI6Wy0xMTYuNzkwODgsMzIuNTA2ODRdLCJzcGVlZE1wcyI6Mi4zOTA0NDg2Nzg3NTQyNzRlLTE1OCwidmVoaWNsZUlkIjoiZWEyY2EyYTEtIn0seyJoZWFkaW5nRGVnIjoxLjA5ODUxNzgxNzYxMDM4ODZlLTEzOCwicG9zaXRpb24iOlstMTE2LjY3NTk5LDMyLjUxOTA5XSwic3BlZWRNcHMiOjEuNDc5OTk1NzM5MjA1MTE4NmUtODAsInZlaGljbGVJZCI6ImUjMjJfMjI6MWNfMTIifSx7ImhlYWRpbmdEZWciOjIuMjc1OTEwODgwNzc4MDY3M2UtMjMxLCJwb3NpdGlvbiI6Wy0xMTcuMDIyNDEsMzIuMzQyNDddLCJzcGVlZE1wcyI6Ni40MzI5OTE1ODMwMDMyNjhlLTE3NCwidmVoaWNsZUlkIjoiZTFiMmNjIn1dfSwic2NoZW1hVmVyc2lvbiI6IjEuMC4wIiwic2VxdWVuY2UiOjYwMTQyOSwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMGMtZmZmOC04ZmZmLTgwMDAtMDAwOGQ2MzdlYjA3IiwiZXZlbnRJZCI6ImV2LWIwOHo0dDMxaHAiLCJvY2N1cnJlZEF0IjoiODEyOS0wNC0yNFQxMjozMzo1Ny42MDVaIiwicnVuSWQiOiJydW4tNHQ1bmRuYW1lMWIiLCJzYW1wbGUiOnsicGFydCI6NCwicGFydENvdW50Ijo1Niwic2ltVGltZVNlY29uZHMiOjIuNzY5OTkzMTc4OTA5MTQxNmUtMTgyLCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6Mi40NzQ3ODU4NzA0MjM0ODYyZS0yMDQsInBvc2l0aW9uIjpbLTExNy4wNjAyLDMyLjQ5MTkzXSwic3BlZWRNcHMiOjMuMzk5NjU4NjcwOTczMTg2N2UtMTEsInZlaGljbGVJZCI6ImVjYTJhMSIsInZlaGljbGVUeXBlIjoidjQzMHI3OF9fNiJ9LHsiaGVhZGluZ0RlZyI6MS4xNDM4ODEyNDg5OTQ3NzRlLTEwMCwicG9zaXRpb24iOlstMTE2LjgwNzY3LDMyLjUyMzQyXSwic3BlZWRNcHMiOjIuOTY5OTIwNDkyNzQwMTk4NGUtMjUwLCJ2ZWhpY2xlSWQiOiJlMSM6OmIxYiJ9LHsiaGVhZGluZ0RlZyI6My42ODY0NTk3OTc1OTg4NjVlLTMzLCJwb3NpdGlvbiI6Wy0xMTYuNzMzMzEsMzIuMzQyOTFdLCJzcGVlZE1wcyI6MS4xMDY1MzIyMDk4MDIxNzk4ZS0xMjYsInZlaGljbGVJZCI6ImU6YToyY2IyMjoifV19LCJzY2hlbWFWZXJzaW9uIjoiMS4wLjAiLCJzZXF1ZW5jZSI6NjAxNDI5LCJ0eXBlIjoicnVuLnRlbGVtZXRyeSJ9"
   },
   {
    "source": "corpus:valid:99",
@@ -4606,42 +5499,16 @@
     "correlationId": "00000008-6d65-13ea-a556-60368d211dc2",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 9.98465240996188e-95,
-     "vehicles": [
-      {
-       "vehicleId": "e1a_:-:#2a2",
-       "position": [
-        -117.06226,
-        32.54397
-       ],
-       "speedMps": 3.4783051186536587e-212,
-       "headingDeg": 1.3669837126250162e-144
-      },
-      {
-       "vehicleId": "e_#acb",
-       "position": [
-        -116.76249,
-        32.51309
-       ],
-       "speedMps": 0.029918527143343587,
-       "headingDeg": 4.384033595207049e-249
-      },
-      {
-       "vehicleId": "e:",
-       "position": [
-        -116.65967,
-        32.33344
-       ],
-       "speedMps": 1.6577720377118464e-222,
-       "headingDeg": 7.271521924584574e-109
-      }
-     ]
+     "simTimeSeconds": 5.373852173962552e-87,
+     "part": 71,
+     "partCount": 76,
+     "vehicles": []
     }
    },
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-k8r0/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMDgtNmQ2NS0xM2VhLWE1NTYtNjAzNjhkMjExZGMyIiwiZXZlbnRJZCI6ImV2LWh4NWFwcGx5Iiwib2NjdXJyZWRBdCI6IjY1MDctMDUtMzBUMjI6MTk6MjguODYyWiIsInJ1bklkIjoicnVuLWs4cjAiLCJzYW1wbGUiOnsic2ltVGltZVNlY29uZHMiOjkuOTg0NjUyNDA5OTYxODhlLTk1LCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6MS4zNjY5ODM3MTI2MjUwMTYyZS0xNDQsInBvc2l0aW9uIjpbLTExNy4wNjIyNiwzMi41NDM5N10sInNwZWVkTXBzIjozLjQ3ODMwNTExODY1MzY1ODdlLTIxMiwidmVoaWNsZUlkIjoiZTFhXzotOiMyYTIifSx7ImhlYWRpbmdEZWciOjQuMzg0MDMzNTk1MjA3MDQ5ZS0yNDksInBvc2l0aW9uIjpbLTExNi43NjI0OSwzMi41MTMwOV0sInNwZWVkTXBzIjowLjAyOTkxODUyNzE0MzM0MzU4NywidmVoaWNsZUlkIjoiZV8jYWNiIn0seyJoZWFkaW5nRGVnIjo3LjI3MTUyMTkyNDU4NDU3NGUtMTA5LCJwb3NpdGlvbiI6Wy0xMTYuNjU5NjcsMzIuMzMzNDRdLCJzcGVlZE1wcyI6MS42NTc3NzIwMzc3MTE4NDY0ZS0yMjIsInZlaGljbGVJZCI6ImU6In1dfSwic2NoZW1hVmVyc2lvbiI6IjEuMC4wIiwic2VxdWVuY2UiOjg1NzU5NSwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMDgtNmQ2NS0xM2VhLWE1NTYtNjAzNjhkMjExZGMyIiwiZXZlbnRJZCI6ImV2LWh4NWFwcGx5Iiwib2NjdXJyZWRBdCI6IjY1MDctMDUtMzBUMjI6MTk6MjguODYyWiIsInJ1bklkIjoicnVuLWs4cjAiLCJzYW1wbGUiOnsicGFydCI6NzEsInBhcnRDb3VudCI6NzYsInNpbVRpbWVTZWNvbmRzIjo1LjM3Mzg1MjE3Mzk2MjU1MmUtODcsInZlaGljbGVzIjpbXX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjo4NTc1OTUsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
   },
   {
    "source": "corpus:valid:102",
@@ -4654,33 +5521,16 @@
     "correlationId": "0000000f-098a-13d2-ba1b-e6d22b1996f7",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 2.2380315427897033e-277,
-     "vehicles": [
-      {
-       "vehicleId": "eca:-",
-       "position": [
-        -117.00764,
-        32.50408
-       ],
-       "speedMps": 6.759696006411657e-63,
-       "headingDeg": 1.5162302017233555e-218
-      },
-      {
-       "vehicleId": "e2a1b-:_#c",
-       "position": [
-        -116.95361,
-        32.31989
-       ],
-       "speedMps": 1.3918551124697417e-120,
-       "headingDeg": 3.8796695466660623e-296
-      }
-     ]
+     "simTimeSeconds": 9e-323,
+     "part": 21,
+     "partCount": 27,
+     "vehicles": []
     }
    },
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-ipf8w7bh2a3l/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMGYtMDk4YS0xM2QyLWJhMWItZTZkMjJiMTk5NmY3IiwiZXZlbnRJZCI6ImV2LWQ1Y3I2NyIsIm9jY3VycmVkQXQiOiI3ODQ0LTA2LTA5VDA2OjQzOjQyLjE4MloiLCJydW5JZCI6InJ1bi1pcGY4dzdiaDJhM2wiLCJzYW1wbGUiOnsic2ltVGltZVNlY29uZHMiOjIuMjM4MDMxNTQyNzg5NzAzM2UtMjc3LCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6MS41MTYyMzAyMDE3MjMzNTU1ZS0yMTgsInBvc2l0aW9uIjpbLTExNy4wMDc2NCwzMi41MDQwOF0sInNwZWVkTXBzIjo2Ljc1OTY5NjAwNjQxMTY1N2UtNjMsInZlaGljbGVJZCI6ImVjYTotIn0seyJoZWFkaW5nRGVnIjozLjg3OTY2OTU0NjY2NjA2MjNlLTI5NiwicG9zaXRpb24iOlstMTE2Ljk1MzYxLDMyLjMxOTg5XSwic3BlZWRNcHMiOjEuMzkxODU1MTEyNDY5NzQxN2UtMTIwLCJ2ZWhpY2xlSWQiOiJlMmExYi06XyNjIn1dfSwic2NoZW1hVmVyc2lvbiI6IjEuMC4wIiwic2VxdWVuY2UiOjU4NjA4NiwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMGYtMDk4YS0xM2QyLWJhMWItZTZkMjJiMTk5NmY3IiwiZXZlbnRJZCI6ImV2LWQ1Y3I2NyIsIm9jY3VycmVkQXQiOiI3ODQ0LTA2LTA5VDA2OjQzOjQyLjE4MloiLCJydW5JZCI6InJ1bi1pcGY4dzdiaDJhM2wiLCJzYW1wbGUiOnsicGFydCI6MjEsInBhcnRDb3VudCI6MjcsInNpbVRpbWVTZWNvbmRzIjo5ZS0zMjMsInZlaGljbGVzIjpbXX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjo1ODYwODYsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
   },
   {
    "source": "corpus:valid:103",
@@ -4693,16 +5543,19 @@
     "correlationId": "c089e13a-0008-1000-bfff-fffc00000018",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 5.748082955388304e-123,
+     "simTimeSeconds": 2.9549450069179124,
+     "part": 7,
+     "partCount": 32,
      "vehicles": [
       {
-       "vehicleId": "ec_:b",
+       "vehicleId": "e2b",
        "position": [
-        -116.74885,
-        32.50626
+        -116.68748,
+        32.45739
        ],
        "speedMps": 7.280520473449852e-246,
-       "headingDeg": 5.315631844148112e-282
+       "headingDeg": 5.315631844148112e-282,
+       "vehicleType": "e__6_w__"
       }
      ]
     }
@@ -4710,7 +5563,7 @@
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-vd67/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiYzA4OWUxM2EtMDAwOC0xMDAwLWJmZmYtZmZmYzAwMDAwMDE4IiwiZXZlbnRJZCI6ImV2LWI5eDUwdyIsIm9jY3VycmVkQXQiOiI5Mjc3LTA5LTE1VDIxOjE3OjUxLjQ5OVoiLCJydW5JZCI6InJ1bi12ZDY3Iiwic2FtcGxlIjp7InNpbVRpbWVTZWNvbmRzIjo1Ljc0ODA4Mjk1NTM4ODMwNGUtMTIzLCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6NS4zMTU2MzE4NDQxNDgxMTJlLTI4MiwicG9zaXRpb24iOlstMTE2Ljc0ODg1LDMyLjUwNjI2XSwic3BlZWRNcHMiOjcuMjgwNTIwNDczNDQ5ODUyZS0yNDYsInZlaGljbGVJZCI6ImVjXzpiIn1dfSwic2NoZW1hVmVyc2lvbiI6IjEuMC4wIiwic2VxdWVuY2UiOjE0MTI4NCwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiYzA4OWUxM2EtMDAwOC0xMDAwLWJmZmYtZmZmYzAwMDAwMDE4IiwiZXZlbnRJZCI6ImV2LWI5eDUwdyIsIm9jY3VycmVkQXQiOiI5Mjc3LTA5LTE1VDIxOjE3OjUxLjQ5OVoiLCJydW5JZCI6InJ1bi12ZDY3Iiwic2FtcGxlIjp7InBhcnQiOjcsInBhcnRDb3VudCI6MzIsInNpbVRpbWVTZWNvbmRzIjoyLjk1NDk0NTAwNjkxNzkxMjQsInZlaGljbGVzIjpbeyJoZWFkaW5nRGVnIjo1LjMxNTYzMTg0NDE0ODExMmUtMjgyLCJwb3NpdGlvbiI6Wy0xMTYuNjg3NDgsMzIuNDU3MzldLCJzcGVlZE1wcyI6Ny4yODA1MjA0NzM0NDk4NTJlLTI0NiwidmVoaWNsZUlkIjoiZTJiIiwidmVoaWNsZVR5cGUiOiJlX182X3dfXyJ9XX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjoxNDEyODQsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
   },
   {
    "source": "corpus:valid:104",
@@ -4777,14 +5630,47 @@
     "correlationId": "48b66238-0014-1000-bade-218fb9bc8586",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 1.913611254324607e-23,
-     "vehicles": []
+     "simTimeSeconds": 2.957184204414332e-224,
+     "part": 13,
+     "partCount": 24,
+     "vehicles": [
+      {
+       "vehicleId": "e-a",
+       "position": [
+        -116.85625,
+        32.32255
+       ],
+       "speedMps": 3.18903051583488e-183,
+       "headingDeg": 9e-323,
+       "vehicleType": "hq_z"
+      },
+      {
+       "vehicleId": "e-",
+       "position": [
+        -116.67926,
+        32.34221
+       ],
+       "speedMps": 8.4e-323,
+       "headingDeg": 359.99899999999985,
+       "vehicleType": "c1"
+      },
+      {
+       "vehicleId": "e:",
+       "position": [
+        -116.68407,
+        32.31956
+       ],
+       "speedMps": 9.21961665765402e-21,
+       "headingDeg": 7.4e-323,
+       "vehicleType": "b_9_5t_jh_7"
+      }
+     ]
     }
    },
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-j34g0tso/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiNDhiNjYyMzgtMDAxNC0xMDAwLWJhZGUtMjE4ZmI5YmM4NTg2IiwiZXZlbnRJZCI6ImV2LXo1b2UiLCJvY2N1cnJlZEF0IjoiMzMxMy0xMC0wOVQxNTozMToxMS4wOTFaIiwicnVuSWQiOiJydW4tajM0ZzB0c28iLCJzYW1wbGUiOnsic2ltVGltZVNlY29uZHMiOjEuOTEzNjExMjU0MzI0NjA3ZS0yMywidmVoaWNsZXMiOltdfSwic2NoZW1hVmVyc2lvbiI6IjEuMC4wIiwic2VxdWVuY2UiOjk5OTk5NCwidHlwZSI6InJ1bi50ZWxlbWV0cnkifQ=="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiNDhiNjYyMzgtMDAxNC0xMDAwLWJhZGUtMjE4ZmI5YmM4NTg2IiwiZXZlbnRJZCI6ImV2LXo1b2UiLCJvY2N1cnJlZEF0IjoiMzMxMy0xMC0wOVQxNTozMToxMS4wOTFaIiwicnVuSWQiOiJydW4tajM0ZzB0c28iLCJzYW1wbGUiOnsicGFydCI6MTMsInBhcnRDb3VudCI6MjQsInNpbVRpbWVTZWNvbmRzIjoyLjk1NzE4NDIwNDQxNDMzMmUtMjI0LCJ2ZWhpY2xlcyI6W3siaGVhZGluZ0RlZyI6OWUtMzIzLCJwb3NpdGlvbiI6Wy0xMTYuODU2MjUsMzIuMzIyNTVdLCJzcGVlZE1wcyI6My4xODkwMzA1MTU4MzQ4OGUtMTgzLCJ2ZWhpY2xlSWQiOiJlLWEiLCJ2ZWhpY2xlVHlwZSI6ImhxX3oifSx7ImhlYWRpbmdEZWciOjM1OS45OTg5OTk5OTk5OTk4NSwicG9zaXRpb24iOlstMTE2LjY3OTI2LDMyLjM0MjIxXSwic3BlZWRNcHMiOjguNGUtMzIzLCJ2ZWhpY2xlSWQiOiJlLSIsInZlaGljbGVUeXBlIjoiYzEifSx7ImhlYWRpbmdEZWciOjcuNGUtMzIzLCJwb3NpdGlvbiI6Wy0xMTYuNjg0MDcsMzIuMzE5NTZdLCJzcGVlZE1wcyI6OS4yMTk2MTY2NTc2NTQwMmUtMjEsInZlaGljbGVJZCI6ImU6IiwidmVoaWNsZVR5cGUiOiJiXzlfNXRfamhfNyJ9XX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjo5OTk5OTQsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
   },
   {
    "source": "corpus:valid:108",
@@ -4889,14 +5775,36 @@
     "correlationId": "00000016-e733-35b9-81d8-537ffffc9381",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 7.4e-323,
-     "vehicles": []
+     "simTimeSeconds": 5e-323,
+     "part": 2,
+     "partCount": 5,
+     "vehicles": [
+      {
+       "vehicleId": "e_1:c:c#_2cc",
+       "position": [
+        -116.89542,
+        32.35261
+       ],
+       "speedMps": 7.150725715600909e-26,
+       "headingDeg": 9.595441561778314e-27,
+       "vehicleType": "s3"
+      },
+      {
+       "vehicleId": "eb1a1",
+       "position": [
+        -116.82441,
+        32.39029
+       ],
+       "speedMps": 7.858129418316982e-220,
+       "headingDeg": 6.382987437383819e-111
+      }
+     ]
     }
    },
    "ok": true,
    "code": null,
    "topic": "simtj/dev/projects/prj-parity/runs/run-2hylmgtb3/telemetry",
-   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMTYtZTczMy0zNWI5LTgxZDgtNTM3ZmZmZmM5MzgxIiwiZXZlbnRJZCI6ImV2LXI2NmZsIiwib2NjdXJyZWRBdCI6IjgwNjctMDMtMDVUMTc6NDc6MDMuNjc5WiIsInJ1bklkIjoicnVuLTJoeWxtZ3RiMyIsInNhbXBsZSI6eyJzaW1UaW1lU2Vjb25kcyI6Ny40ZS0zMjMsInZlaGljbGVzIjpbXX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjoxNDg4MjEsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
+   "payloadBase64": "eyJjb3JyZWxhdGlvbklkIjoiMDAwMDAwMTYtZTczMy0zNWI5LTgxZDgtNTM3ZmZmZmM5MzgxIiwiZXZlbnRJZCI6ImV2LXI2NmZsIiwib2NjdXJyZWRBdCI6IjgwNjctMDMtMDVUMTc6NDc6MDMuNjc5WiIsInJ1bklkIjoicnVuLTJoeWxtZ3RiMyIsInNhbXBsZSI6eyJwYXJ0IjoyLCJwYXJ0Q291bnQiOjUsInNpbVRpbWVTZWNvbmRzIjo1ZS0zMjMsInZlaGljbGVzIjpbeyJoZWFkaW5nRGVnIjo5LjU5NTQ0MTU2MTc3ODMxNGUtMjcsInBvc2l0aW9uIjpbLTExNi44OTU0MiwzMi4zNTI2MV0sInNwZWVkTXBzIjo3LjE1MDcyNTcxNTYwMDkwOWUtMjYsInZlaGljbGVJZCI6ImVfMTpjOmMjXzJjYyIsInZlaGljbGVUeXBlIjoiczMifSx7ImhlYWRpbmdEZWciOjYuMzgyOTg3NDM3MzgzODE5ZS0xMTEsInBvc2l0aW9uIjpbLTExNi44MjQ0MSwzMi4zOTAyOV0sInNwZWVkTXBzIjo3Ljg1ODEyOTQxODMxNjk4MmUtMjIwLCJ2ZWhpY2xlSWQiOiJlYjFhMSJ9XX0sInNjaGVtYVZlcnNpb24iOiIxLjAuMCIsInNlcXVlbmNlIjoxNDg4MjEsInR5cGUiOiJydW4udGVsZW1ldHJ5In0="
   },
   {
    "source": "corpus:valid:114",
@@ -5018,34 +5926,18 @@
     "correlationId": "ffffffe5-20f0-35eb-8000-00094bb0da8b",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 6.4e-323,
+     "simTimeSeconds": 3.650386253448897e-113,
+     "part": 1,
+     "partCount": 1,
      "vehicles": [
       {
-       "vehicleId": "e_b::1:c--c1c",
+       "vehicleId": "e--c1ca-#-b-#",
        "position": [
-        -116.61899,
-        32.32877
+        -117.00963,
+        32.43295
        ],
-       "speedMps": 1.1781365084127622e-160,
-       "headingDeg": 2.954184426859224e-101
-      },
-      {
-       "vehicleId": "e1c21c",
-       "position": [
-        -116.95209,
-        32.4994
-       ],
-       "speedMps": 2.084194880081632e-224,
-       "headingDeg": 1.2271311700248108e-9
-      },
-      {
-       "vehicleId": "eabbccc:1#a1:",
-       "position": [
-        -116.74955,
-        32.3845
-       ],
-       "speedMps": 3.255572729438812e-185,
-       "headingDeg": 6.734135936900541e-37
+       "speedMps": 2.2342519376688038e-290,
+       "headingDeg": 5.66708893362157e-291
       }
      ]
     }
@@ -5159,8 +6051,21 @@
     "correlationId": "ccd06140-c31b-6ddb-8c8e-12084be1f9b8",
     "type": "run.unknown",
     "sample": {
-     "simTimeSeconds": 5.4e-323,
-     "vehicles": []
+     "simTimeSeconds": 2.0641370110399247e-26,
+     "part": 2,
+     "partCount": 5,
+     "vehicles": [
+      {
+       "vehicleId": "ec-:2-::",
+       "position": [
+        -116.81659,
+        32.3
+       ],
+       "speedMps": 4.991936561422972e-20,
+       "headingDeg": 359.99899999999917,
+       "vehicleType": "xcall"
+      }
+     ]
     }
    },
    "ok": false,
@@ -5198,7 +6103,9 @@
     "correlationId": "ffffffe5-4554-48aa-8000-0011ffffffec",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 1.478154697546696e-142,
+     "simTimeSeconds": 6e-323,
+     "part": 6,
+     "partCount": 25,
      "vehicles": []
     }
    },
@@ -5218,25 +6125,19 @@
     "correlationId": "00000013-c961-622d-8ef0-a444c5166f1c",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 86399.99999999993,
+     "simTimeSeconds": 6.912967087062664e-72,
+     "part": 61,
+     "partCount": 80,
      "vehicles": [
       {
-       "vehicleId": "e1-c-1ba1-_21",
+       "vehicleId": "e21-#a21-1-a",
        "position": [
-        -117.00445,
-        32.41492
+        -116.6,
+        32.53805
        ],
-       "speedMps": 3.8779394252235244e-35,
-       "headingDeg": 3.690997495658908e-34
-      },
-      {
-       "vehicleId": "ec-1c22--12cc",
-       "position": [
-        -117.07624,
-        32.4541
-       ],
-       "speedMps": 4.551973731848383e-85,
-       "headingDeg": 1.2627191278390164e-179
+       "speedMps": 2.3333638006574547e-245,
+       "headingDeg": 1.0462038563370552e-49,
+       "vehicleType": "n"
       }
      ]
     }
@@ -5510,16 +6411,19 @@
     "correlationId": "4801b93c-31b1-6fe8-9662-8a3adb117423",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 86399.99999999977,
+     "simTimeSeconds": 2.932786380372251e-40,
+     "part": 56,
+     "partCount": 78,
      "vehicles": [
       {
-       "vehicleId": "eb2:a:a1#cc",
+       "vehicleId": "ea1#cc_a1_",
        "position": [
-        -116.95125,
-        32.44259
+        -116.61038,
+        32.51592
        ],
-       "speedMps": 0.005889258949033885,
-       "headingDeg": 7.4805882468829454e-124
+       "speedMps": 1.0077979901239672e-122,
+       "headingDeg": 4.378145276998022e-153,
+       "vehicleType": "jub__y3_"
       }
      ]
     }
@@ -5558,25 +6462,18 @@
     "correlationId": "cf6aa314-8761-1482-b453-f5c643f56131",
     "type": "run.unknown",
     "sample": {
-     "simTimeSeconds": 1.2264633899785113e-98,
+     "simTimeSeconds": 2.0606893804907986e-15,
+     "part": 19,
+     "partCount": 42,
      "vehicles": [
       {
-       "vehicleId": "e11a1ab111",
+       "vehicleId": "e11a2#1:",
        "position": [
-        -116.88325,
-        32.49593
+        -116.62563,
+        32.49679
        ],
-       "speedMps": 2.3607546162242616e-79,
-       "headingDeg": 5.75479045893154e-204
-      },
-      {
-       "vehicleId": "ea2abc-ba:",
-       "position": [
-        -116.92202,
-        32.4883
-       ],
-       "speedMps": 4.29849305400895e-139,
-       "headingDeg": 3.2780836787287554e-62
+       "speedMps": 1.32447179092378e-44,
+       "headingDeg": 2.700057171558333e-264
       }
      ]
     }
@@ -5777,34 +6674,19 @@
     "correlationId": "fe498790-f60f-3e03-8000-001afffffff1",
     "type": "run.telemetry",
     "sample": {
-     "simTimeSeconds": 3.34819099914798e-239,
+     "simTimeSeconds": 86399.99999999988,
+     "part": 5,
+     "partCount": 33,
      "vehicles": [
       {
-       "vehicleId": "e_2-_:-_:",
+       "vehicleId": "e:-",
        "position": [
-        -117.09066,
-        32.377
+        -116.66419,
+        32.30467
        ],
-       "speedMps": 4.6334378323093405e-118,
-       "headingDeg": 7.808683709556422e-102
-      },
-      {
-       "vehicleId": "ecabb2bac-##",
-       "position": [
-        -117.04061,
-        32.30237
-       ],
-       "speedMps": 1.9395610353613694e-209,
-       "headingDeg": 4.6053888453247535e-262
-      },
-      {
-       "vehicleId": "e##:#121",
-       "position": [
-        -116.87068,
-        32.46175
-       ],
-       "speedMps": 1.6181233878230898e-45,
-       "headingDeg": 6.682065800686286e-183
+       "speedMps": 0.00004966449945830037,
+       "headingDeg": 3.6704363911227753e-119,
+       "vehicleType": "h"
       }
      ]
     }

@@ -73,10 +73,12 @@ describe('controller core', () => {
       'telemetry',
       makeEvent<'run.telemetry'>(TEST_RUN_ID, 4_000_002, {
         type: 'run.telemetry',
-        sample: { simTimeSeconds: 3, vehicles: [] },
+        sample: { simTimeSeconds: 3, part: 1, partCount: 1, vehicles: [] },
       }),
     );
-    expect(got).toEqual([{ runId: TEST_RUN_ID, simTimeSeconds: 3, vehicles: [] }]);
+    expect(got).toEqual([
+      { runId: TEST_RUN_ID, simTimeSeconds: 3, part: 1, partCount: 1, vehicles: [] },
+    ]);
   });
 
   it('a live-access denial makes no read, no connection and no snapshot', async () => {
@@ -446,5 +448,47 @@ describe('controller core', () => {
     for (const secret of [token, url, clientId, 'SHOULD-NOT-LEAK'])
       expect(haystack).not.toContain(secret);
     expect(token.length).toBeGreaterThan(20);
+  });
+});
+
+describe('telemetry parts through the controller (ADR-013)', () => {
+  const part = (seq: number, simTimeSeconds: number, p: number, partCount: number, ids: string[]) =>
+    makeEvent<'run.telemetry'>(TEST_RUN_ID, seq, {
+      type: 'run.telemetry',
+      sample: {
+        simTimeSeconds,
+        part: p,
+        partCount,
+        vehicles: ids.map((vehicleId) => ({
+          vehicleId,
+          position: [-117, 32] as [number, number],
+          speedMps: 1,
+          headingDeg: 0,
+        })),
+      },
+    });
+  it('publishes one assembled sample once every part has arrived, in any order', async () => {
+    const h = createHarness();
+    await started(h);
+    h.emit(0, 'telemetry', part(4_000_011, 5, 2, 2, ['b']));
+    expect(h.bus.get('realtime.runState')?.displayedState.latestTelemetry).toBeNull();
+    h.emit(0, 'telemetry', part(4_000_010, 5, 1, 2, ['a']));
+    const sample = h.bus.get('realtime.runState')?.displayedState.latestTelemetry;
+    expect(sample?.vehicles.map((v) => v.vehicleId)).toEqual(['a', 'b']);
+    expect(sample?.part).toBe(2);
+    expect(sample?.partCount).toBe(2);
+  });
+  it('publishes the partial sample and logs it when the next sample starts early', async () => {
+    const h = createHarness();
+    await started(h);
+    h.emit(0, 'telemetry', part(4_000_010, 5, 1, 2, ['a']));
+    h.emit(0, 'telemetry', part(4_000_012, 7, 1, 2, ['c']));
+    const d = h.bus.get('realtime.runState')?.displayedState;
+    expect(d?.latestTelemetry?.simTimeSeconds).toBe(5);
+    expect(d?.latestTelemetry?.part).toBe(1);
+    expect(d?.latestTelemetry?.partCount).toBe(2);
+    expect(h.logger.entries.some((e) => e.failureCategory === 'TELEMETRY_PARTIAL_SAMPLE')).toBe(
+      true,
+    );
   });
 });

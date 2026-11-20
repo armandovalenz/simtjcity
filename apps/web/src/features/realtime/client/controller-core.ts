@@ -314,6 +314,9 @@ export function createControllerCore(
       log(`EVENT_${r.outcome}`, { sequence: r.state.lastEventsSequence }, 'info');
     }
     if (r.warningsTruncatedNow) log('REALTIME_WARNINGS_TRUNCATED');
+    if (r.partialSampleFlushed) {
+      log('TELEMETRY_PARTIAL_SAMPLE', { sequence: core.displayed.lastTelemetrySequence }, 'info');
+    }
     if (r.telemetry !== null) {
       // A false return means the bus guard dropped it and already logged.
       d.bus.emit('realtime.telemetrySample', { runId: ids.runId, ...r.telemetry });

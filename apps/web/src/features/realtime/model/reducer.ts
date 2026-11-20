@@ -15,6 +15,7 @@ import {
   type DisplayedState,
   type DisplayedWarning,
 } from './displayed-state';
+import { foldTelemetryPart } from './telemetry-assembly';
 import { gateMessage, type GateResult } from './gate';
 
 export type ReducerInput =
@@ -34,6 +35,8 @@ export interface ReduceResult {
   completed: boolean;
   /** The warning list was trimmed for the first time in this run. */
   warningsTruncatedNow: boolean;
+  /** An incomplete sample was published because the next sample started (ADR-013). */
+  partialSampleFlushed: boolean;
 }
 
 /** RT-7: the percentage is a function of the status and the highest progress event. */
@@ -61,6 +64,7 @@ const result = (
   telemetry: null,
   completed: false,
   warningsTruncatedNow: false,
+  partialSampleFlushed: false,
   ...extra,
 });
 
@@ -107,11 +111,26 @@ function reduceEvent(
   if (event.type === 'run.telemetry') {
     if (topic !== 'telemetry') return result(s, 'STALE');
     if (isTerminalStatus(s.status)) return result(s, 'TERMINAL_IGNORED');
-    if (!isNewerEvent(s.lastTelemetrySequence, event)) return result(s, 'STALE');
+    const folded = foldTelemetryPart(
+      {
+        publishedSequence: s.lastTelemetrySequence,
+        published: s.latestTelemetry,
+        assembly: s.telemetryAssembly,
+        partialSamples: s.partialSamples,
+      },
+      event,
+    );
+    if (!folded.accepted) return result(s, 'STALE');
     return result(
-      { ...s, lastTelemetrySequence: event.sequence, latestTelemetry: event.sample },
+      {
+        ...s,
+        lastTelemetrySequence: folded.publishedSequence,
+        latestTelemetry: folded.published,
+        telemetryAssembly: folded.assembly,
+        partialSamples: folded.partialSamples,
+      },
       'APPLIED',
-      { telemetry: event.sample },
+      { telemetry: event.sample, partialSampleFlushed: folded.partialFlushed },
     );
   }
 
@@ -206,6 +225,7 @@ export function processMessage(
       telemetry: null,
       completed: false,
       warningsTruncatedNow: false,
+      partialSampleFlushed: false,
       rejected: gated,
     };
   }

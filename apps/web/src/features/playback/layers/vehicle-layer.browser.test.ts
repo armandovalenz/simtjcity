@@ -74,8 +74,8 @@ function mount(
   });
   layer.onAdd?.({ getCanvas: () => canvas } as unknown as MlMap, gl);
   const frame = (): void => {
-    layer.prerender?.(gl, { modelViewProjectionMatrix: IDENTITY } as never);
-    layer.render(gl, { modelViewProjectionMatrix: IDENTITY } as never);
+    layer.prerender?.(gl, { defaultProjectionData: { mainMatrix: IDENTITY } } as never);
+    layer.render(gl, { defaultProjectionData: { mainMatrix: IDENTITY } } as never);
   };
   const h: Harness = {
     layer,

@@ -3,7 +3,7 @@
 // `maplibre-threejs-overlay` skill: no second canvas, `autoClear = false`, `resetState()` before each
 // render, one InstancedMesh per vehicle type, positions read from the Simulation_Clock snapshot and
 // never from frame time. The playback loop advances the clock; this layer only reads it.
-import type { CustomLayerInterface, Map as MlMap } from 'maplibre-gl';
+import type { CustomLayerInterface, CustomRenderMethodInput, Map as MlMap } from 'maplibre-gl';
 import {
   DirectionalLight,
   HemisphereLight,
@@ -274,13 +274,13 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
       }
     },
 
-    render(
-      _gl: WebGL2RenderingContext,
-      args: { modelViewProjectionMatrix: ArrayLike<number> },
-    ): void {
+    render(_gl: WebGL2RenderingContext, args: CustomRenderMethodInput): void {
       if (renderer === null || scene === null || camera === null) return;
       try {
-        mvp.fromArray(args.modelViewProjectionMatrix);
+        // maplibre-gl v6: `modelViewProjectionMatrix` takes world pixels, not Mercator units, so
+        // vehicles collapse to a point and nothing draws. `defaultProjectionData.mainMatrix` is the
+        // matrix that takes Mercator units, which is what `originMatrix` produces.
+        mvp.fromArray(args.defaultProjectionData.mainMatrix);
         camera.projectionMatrix.copy(mvp.multiply(originMatrix));
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
         renderer.resetState();

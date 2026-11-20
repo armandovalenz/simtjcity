@@ -105,7 +105,15 @@ const POINTS: LivePointsFeatureCollection = {
       type: 'Feature',
       id: 'veh1',
       geometry: { type: 'Point', coordinates: [-117.01, 32.53] },
-      properties: { vehicleId: 'veh1', speedMps: 5, headingDeg: 90 },
+      properties: {
+        vehicleId: 'veh1',
+        speedMps: 5,
+        headingDeg: 90,
+        vehicleType: 'bus',
+        prevLon: -117.011,
+        prevLat: 32.529,
+        prevHeadingDeg: 85,
+      },
     },
   ],
 };
@@ -115,6 +123,8 @@ const telemetry = (o: Partial<LiveVehiclePointsResult> = {}): LiveVehiclePointsR
   vehicleCount: 0,
   lastSampleSimTime: null,
   isLive: false,
+  sampleReceivedAtMs: null,
+  sampleIntervalMs: null,
   ...o,
 });
 
@@ -178,6 +188,43 @@ describe('LiveRunPage', () => {
     expect(props.livePoints?.features).toHaveLength(1);
   });
 
+  it('passes liveTiming and typed features through to the network view', async () => {
+    mocks.hook.mockReturnValue(
+      telemetry({
+        isLive: true,
+        vehicleCount: 1,
+        lastSampleSimTime: 10,
+        points: POINTS,
+        sampleReceivedAtMs: 5000,
+        sampleIntervalMs: 1000,
+      }),
+    );
+    show('RUNNING');
+    await screen.findByTestId('network-view');
+    const props = mocks.viewProps.mock.calls.at(-1)?.[0] as SumoNetworkViewProps;
+    expect(props.liveTiming).toEqual({ sampleReceivedAtMs: 5000, sampleIntervalMs: 1000 });
+    expect(props.livePoints?.features[0]?.properties).toMatchObject({
+      vehicleType: 'bus',
+      prevLon: -117.011,
+    });
+  });
+  it('omits liveTiming until both timing values exist', async () => {
+    mocks.hook.mockReturnValue(
+      telemetry({ lastSampleSimTime: 10, vehicleCount: 1, sampleReceivedAtMs: 5000 }),
+    );
+    show('RUNNING');
+    await screen.findByTestId('network-view');
+    const props = mocks.viewProps.mock.calls.at(-1)?.[0] as SumoNetworkViewProps;
+    expect(props.liveTiming).toBeUndefined();
+  });
+  it('shows a vehicle count above the former 200 cap', async () => {
+    mocks.hook.mockReturnValue(
+      telemetry({ isLive: true, vehicleCount: 1234, lastSampleSimTime: 10 }),
+    );
+    show('RUNNING');
+    await screen.findByTestId('network-view');
+    expect(screen.getByTestId('live-vehicles').textContent).toBe('1234 vehicles');
+  });
   it('shows the waiting state and still renders the network when there is no telemetry', async () => {
     show('RUNNING');
     expect(await screen.findByTestId('network-view')).toBeTruthy();

@@ -109,7 +109,10 @@ function LiveBody(props: {
       : t('projects.liveSummary', { count: String(live.vehicleCount), time: simTime });
   const spoken = useThrottled(summary, SUMMARY_INTERVAL_MS);
   const View = parts.SumoNetworkView;
-
+  const liveTiming =
+    live.sampleReceivedAtMs !== null && live.sampleIntervalMs !== null
+      ? { sampleReceivedAtMs: live.sampleReceivedAtMs, sampleIntervalMs: live.sampleIntervalMs }
+      : undefined;
   return (
     <>
       <div className="flex flex-wrap items-center gap-3" data-testid="live-badge-bar">
@@ -162,6 +165,7 @@ function LiveBody(props: {
           areaId={target.areaId}
           networkRevisionId={target.networkRevisionId}
           livePoints={live.points}
+          {...(liveTiming === undefined ? {} : { liveTiming })}
         />
       </div>
     </>

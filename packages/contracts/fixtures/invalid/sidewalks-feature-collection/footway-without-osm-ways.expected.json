@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/features/1/properties/osmWayIds"
+  ],
+  "fieldCodes": {
+    "/features/1/properties/osmWayIds": "TOO_FEW_ITEMS"
+  },
+  "criteria": [
+    "1.1"
+  ],
+  "refinements": []
+}

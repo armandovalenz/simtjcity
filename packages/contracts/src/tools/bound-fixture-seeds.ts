@@ -2459,4 +2459,88 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         },
       },
     ],
+    // One seed per feature shape, so every bounded field of every union member is reached.
+    SidewalksFeatureCollection: [
+      {
+        document: {
+          type: 'FeatureCollection',
+          schemaVersion: '1.0.0',
+          networkRevisionId: 'net-001',
+          visualOnly: true,
+          dataLabel: 'DECORATIVE_SIDEWALKS',
+          features: [
+            {
+              type: 'Feature',
+              id: 'sw:e1:R',
+              geometry: {
+                type: 'LineString',
+                coordinates: [
+                  [-117.0, 32.4],
+                  [-116.9, 32.5],
+                ],
+              },
+              properties: {
+                kind: 'sidewalk',
+                source: 'DERIVED_OFFSET',
+                side: 'RIGHT',
+                hostEdgeId: 'e1',
+                osmWayIds: [101],
+                offsetMeters: 5,
+                highwayClass: 'secondary',
+              },
+            },
+          ],
+        },
+      },
+      {
+        document: {
+          type: 'FeatureCollection',
+          schemaVersion: '1.0.0',
+          networkRevisionId: 'net-001',
+          visualOnly: true,
+          dataLabel: 'DECORATIVE_SIDEWALKS',
+          features: [
+            {
+              type: 'Feature',
+              id: 'fw:202:0',
+              geometry: {
+                type: 'LineString',
+                coordinates: [
+                  [-117.0, 32.4],
+                  [-116.9, 32.5],
+                ],
+              },
+              properties: {
+                kind: 'sidewalk',
+                source: 'OSM_FOOTWAY',
+                osmWayIds: [202],
+                highwayClass: 'footway',
+              },
+            },
+          ],
+        },
+      },
+      {
+        document: {
+          type: 'FeatureCollection',
+          schemaVersion: '1.0.0',
+          networkRevisionId: 'net-001',
+          visualOnly: true,
+          dataLabel: 'DECORATIVE_SIDEWALKS',
+          features: [
+            {
+              type: 'Feature',
+              id: 'cr:303',
+              geometry: { type: 'Point', coordinates: [-116.95, 32.45] },
+              properties: {
+                kind: 'crossing',
+                source: 'OSM_NODE',
+                osmNodeId: 303,
+                crossing: 'marked',
+              },
+            },
+          ],
+        },
+      },
+    ],
   });

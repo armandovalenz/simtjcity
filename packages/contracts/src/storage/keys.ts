@@ -192,6 +192,7 @@ export type S3KeyKind =
   | 'networkIdMapping'
   | 'networkIdIndex'
   | 'networkFeatureIndex'
+  | 'networkSidewalks'
   | 'scenarioInterventions'
   | 'scenarioManifest'
   | 'runInput'
@@ -268,6 +269,7 @@ export const KEY_TEMPLATES: Readonly<Record<S3KeyKind, readonly TemplateSegment[
   networkIdMapping: [...NETWORK_PREFIX, lit('id-mapping.json')],
   networkIdIndex: [...NETWORK_PREFIX, lit('network-id-index.json')],
   networkFeatureIndex: [...NETWORK_PREFIX, lit('feature-index.json')],
+  networkSidewalks: [...NETWORK_PREFIX, lit('sidewalks.geojson')],
   scenarioInterventions: [...SCENARIO_VERSION_PREFIX, lit('interventions.json')],
   scenarioManifest: [...SCENARIO_VERSION_PREFIX, lit('scenario-manifest.json')],
   runInput: [...RUN_PREFIX, lit('inputs/'), { param: 'name', kind: 'name' }],
@@ -370,6 +372,9 @@ export function networkIdIndexKey(args: NetworkRevisionArgs): string {
 }
 export function networkFeatureIndexKey(args: NetworkRevisionArgs): string {
   return buildKey('networkFeatureIndex', args);
+}
+export function networkSidewalksKey(args: NetworkRevisionArgs): string {
+  return buildKey('networkSidewalks', args);
 }
 
 export function scenarioInterventionsKey(args: ScenarioVersionArgs): string {

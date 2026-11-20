@@ -56,6 +56,7 @@ import {
   networkManifestKey,
   networkNetXmlKey,
   networkRoadsKey,
+  networkSidewalksKey,
   networkSourceOsmKey,
   projectDeletionRecordKey,
   projectItemsPartitionValue,
@@ -151,6 +152,7 @@ import {
   conversionSettingsArbitrary,
   idMappingArbitrary,
   featureIndexArbitrary,
+  sidewalksFeatureCollectionArbitrary,
 } from '../testing/arbitraries.js';
 import {
   candidateIdMapArbitrary,
@@ -546,6 +548,7 @@ const KEY_BUILDERS: readonly KeyBuilderSpec[] = [
     args: networkArgs,
     build: (a) => networkFeatureIndexKey(a as never),
   },
+  { fn: 'networkSidewalksKey', args: networkArgs, build: (a) => networkSidewalksKey(a as never) },
   {
     fn: 'scenarioInterventionsKey',
     args: scenarioVersionArgs,
@@ -854,6 +857,8 @@ const CORPUS_ARBITRARIES: Readonly<Partial<Record<ContractName, fc.Arbitrary<unk
   EvaluationRequestView: evaluationRequestViewArbitrary,
   PlanningRequestAccepted: planningRequestAcceptedArbitrary,
   PlanningRequestView: planningRequestViewArbitrary,
+  // sidewalk-geometry proposal C-1 (DC-46), appended last.
+  SidewalksFeatureCollection: sidewalksFeatureCollectionArbitrary,
 };
 
 /** The registered Contract names that have a corpus arbitrary, in registration order. */

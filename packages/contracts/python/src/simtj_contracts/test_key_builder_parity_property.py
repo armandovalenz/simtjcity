@@ -95,6 +95,7 @@ def test_keys_corpus_is_populated() -> None:
         "networkIdMappingKey",
         "networkIdIndexKey",
         "networkFeatureIndexKey",
+        "networkSidewalksKey",
         "scenarioInterventionsKey",
         "scenarioManifestKey",
         "runInputKey",

@@ -90,3 +90,12 @@ def test_matches_committed_project_deletion_key_fixture() -> None:
         pid = case["projectId"]
         assert project_deletion_record_key(project_id=pid) == case["projectDeletionRecordKey"]
         assert project_items_partition_value(project_id=pid) == case["projectItemsPartitionValue"]
+
+
+def test_network_sidewalks_key_lives_in_the_revision_prefix() -> None:
+    from simtj_contracts import network_sidewalks_key
+
+    assert (
+        network_sidewalks_key(project_id="prj-a", area_id="area-a", network_revision_id="net-a")
+        == "projects/prj-a/areas/area-a/revisions/net-a/sidewalks.geojson"
+    )

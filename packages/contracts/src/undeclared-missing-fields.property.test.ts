@@ -115,6 +115,7 @@ import {
   conversionSettingsArbitrary,
   idMappingArbitrary,
   featureIndexArbitrary,
+  sidewalksFeatureCollectionArbitrary,
 } from './testing/arbitraries.js';
 import {
   candidateIdMapArbitrary,
@@ -252,6 +253,7 @@ const CONTRACT_ARBITRARIES = {
   EvaluationRequestView: evaluationRequestViewArbitrary,
   PlanningRequestAccepted: planningRequestAcceptedArbitrary,
   PlanningRequestView: planningRequestViewArbitrary,
+  SidewalksFeatureCollection: sidewalksFeatureCollectionArbitrary,
 } as const satisfies Record<ContractName, fc.Arbitrary<unknown>>;
 
 /** Escapes one reference token, matching the adapter: `~`→`~0`, then `/`→`~1`. */

@@ -155,6 +155,10 @@ def network_feature_index_key(*, project_id: str, area_id: str, network_revision
     return _network_revision_key(project_id, area_id, network_revision_id, "feature-index.json")
 
 
+def network_sidewalks_key(*, project_id: str, area_id: str, network_revision_id: str) -> str:
+    return _network_revision_key(project_id, area_id, network_revision_id, "sidewalks.geojson")
+
+
 def _network_revision_key(
     project_id: str, area_id: str, network_revision_id: str, leaf: str
 ) -> str:

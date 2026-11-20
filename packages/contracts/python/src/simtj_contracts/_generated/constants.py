@@ -113,6 +113,10 @@ MAX_POLYLINE_POSITIONS = 1000
 MAX_GRID_AXIS_CELLS = 2000
 MAX_FEATURE_INDEX_CELLS = 100000
 MAX_FEATURES_PER_CELL = 1000
+MAX_SIDEWALK_FEATURES = 150000
+MAX_SIDEWALK_FEATURE_ID_LENGTH = 133
+MAX_SIDEWALK_OFFSET_METERS = 50
+MAX_OSM_TAG_VALUE_LENGTH = 64
 MIN_LONGITUDE = -180
 MAX_LONGITUDE = 180
 MIN_LATITUDE = -90
@@ -839,7 +843,7 @@ CURRENT_SCHEMA_VERSION = MappingProxyType(
     {
         "Project": "1.0.0",
         "StudyArea": "1.0.0",
-        "NetworkRevisionManifest": "1.0.0",
+        "NetworkRevisionManifest": "1.1.0",
         "NetworkIdIndex": "1.0.0",
         "DemandRevisionManifest": "1.0.0",
         "Scenario": "1.0.0",
@@ -870,6 +874,7 @@ CURRENT_SCHEMA_VERSION = MappingProxyType(
         "UnroutableTrips": "1.0.0",
         "RunnerFailureReport": "1.0.0",
         "EdgeMetrics": "1.0.0",
+        "SidewalksFeatureCollection": "1.0.0",
     }
 )
 ID_PATTERNS = MappingProxyType(

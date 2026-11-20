@@ -875,3 +875,83 @@ touched.
   from the scenarios route and keep `RunPage` on `GET /scenarios/{scenarioId}/runs`.
   `planning-agent`: decide whether `plnreq-` is needed and request `rejectionCounts`
   vocabulary.
+
+### DC-46 — Sidewalk geometry: `SidewalksFeatureCollection` and manifest role `sidewalks` (sidewalk-geometry proposal C-1)
+
+Source: `docs/proposals/sidewalk-geometry.md`, approved by the human, who decided that
+**contracts owns the sidewalks shape** (the proposal's open question; `geospatial` owns the
+roads shape, gap X-06, so this is a deliberate difference). Scope is the contract only.
+Producers (`geo-agent` G-2, G-3) and the consumer (`3d-agent` P-1) come later.
+
+**Chosen.**
+- **Manifest.** `NetworkArtifactRole` gains a ninth member, `sidewalks`, and
+  `NetworkRevisionManifest` moves from `1.0.0` to `1.1.0`. The reader pattern accepts
+  `1.0.x` and `1.1.x`, so a manifest written before this change still parses. A manifest with
+  no `sidewalks` entry means the revision has no sidewalk data; a reader falls back and does
+  not treat it as an error. A `1.2.0` manifest is rejected with `UNSUPPORTED_SCHEMA_VERSION`.
+  `CURRENT_SCHEMA_VERSION` takes the raised value from one override table in
+  `primitives/schema-version.ts`.
+- **Key.** `networkSidewalksKey` (Python `network_sidewalks_key`) builds
+  `projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/sidewalks.geojson`, and
+  `parseKey` returns kind `networkSidewalks`. `docs/DATA_MODEL.md` lists it.
+- **Document.** `SidewalksFeatureCollection` (kebab dir `sidewalks-feature-collection`), a
+  document contract at `1.0.0`: `{ type: "FeatureCollection", schemaVersion, networkRevisionId,
+  visualOnly, dataLabel, features }`.
+  - `visualOnly` is the literal `true`. `false` is rejected at `/visualOnly`.
+  - **`dataLabel` (the proposal's "to confirm") is the literal `DECORATIVE_SIDEWALKS`**, as the
+    proposal suggested. A UI shows it beside the geometry. The losing candidate was a free
+    enum; one literal leaves no way to label sidewalk geometry as observed.
+  - `features` is bounded by `MAX_SIDEWALK_FEATURES` = `2 * MAX_INDEX_EDGES +
+    MAX_INDEX_JUNCTIONS` = 150,000: at most one line per side per edge, plus one feature per
+    junction for crossings. **`MAX_ROADS_FEATURES` is not in contracts** (it lives in
+    `packages/geospatial`, 105,000), so the new constant stands on its own in `bounds.ts` next
+    to the other X-06 geometry bounds. It is an upper bound, not a measurement.
+  - Feature shapes, with the proposal's names:
+    - `source` is `DERIVED_OFFSET`, `OSM_SIDEWALK_TAG`, `OSM_FOOTWAY` (lines) or `OSM_NODE`
+      (crossings only).
+    - Hosted line (`DERIVED_OFFSET`, `OSM_SIDEWALK_TAG`): id `sw:<hostEdgeId>:<L|R>`, LineString,
+      requires `side` (`LEFT`|`RIGHT`), `hostEdgeId`, `osmWayIds` and `offsetMeters`; optional
+      `highwayClass`.
+    - Footway (`OSM_FOOTWAY`): id `fw:<osmWayId>:<seq>`, LineString, requires `osmWayIds` with at
+      least one entry; no `side`, `hostEdgeId` or `offsetMeters`; optional `highwayClass`.
+    - Crossing (`OSM_NODE`): id `cr:<osmNodeId>`, Point, requires `osmNodeId`; optional
+      `crossing` (the OSM tag value, any lowercase word, so an unknown value never fails a
+      build). A crossing cannot have a derived source: inventing a crossing is fabrication.
+  - Coordinates are WGS84 `[longitude, latitude]` (the shared `PositionSchema`); a swapped
+    position fails `OUT_OF_RANGE` at that position. A LineString has at least 2 positions.
+- **Deviation from the proposal, recorded.** The proposal said `offsetMeters` is "present only
+  for DERIVED_OFFSET". `OSM_SIDEWALK_TAG` also says its position is derived by offset, so the
+  contract requires `offsetMeters` for both hosted sources and forbids it on `OSM_FOOTWAY`.
+
+**Why a flat `properties` and a refinement, not a union of shapes.** A plain Zod union reports
+a bound failure inside a member at the feature path (`/features/0 INVALID_TYPE`) and Pydantic
+reports it under a member name, so TypeScript and Python disagreed and the bound fixture
+generator rejected it. A discriminator must be a top-level key of each member, and the proposal
+puts `kind` and `source` inside `properties`. So `properties` is one strict object with the
+source-dependent fields optional, `geometry` is a union discriminated on `type` (a real
+top-level key), and one refinement, `checkSidewalksFeature` (TS) and `check_sidewalks_feature`
+(Python), enforces the per-source table: `kind` agrees with `source`, then geometry type, then
+ID prefix, then each governed property is required, optional or foreign. Issues use `REQUIRED`,
+`TOO_FEW_ITEMS` and `INVARIANT_VIOLATED`, at the same paths in both languages.
+
+**Not enforced by the contract** (the reader in `@simtj/geospatial`, G-3, checks them):
+that an `sw:` ID embeds the feature's own `hostEdgeId` and `side`, that feature IDs are
+unique, and that `hostEdgeId` resolves in the revision's `NetworkIdIndex`. A `sidewalks` role
+inside a manifest whose `schemaVersion` is `1.0.x` is also not rejected.
+
+**Known parity gap, reused.** A *missing* required literal is `INVALID_ENUM` in TypeScript and
+`REQUIRED` in Python (the gap recorded in DC-33). There is no fixture for a missing
+`visualOnly`; the wrong-value fixtures cover both languages.
+
+**Fixtures and tests.** `fixtures/valid/sidewalks-feature-collection/1.0.0/` (`mixed`, `empty`),
+`fixtures/valid/network-revision-manifest/1.1.0/with-sidewalks.json` (the `1.0.0/full.json`
+stays as the old-manifest case), `fixtures/invalid/sidewalks-feature-collection/` (hand-written
+cases plus the generated bound cases) and `unknown-artifact-role` for the manifest. Properties
+S-1 to S-5 are in `src/network/sidewalks.property.test.ts` (fast-check) and
+`test_sidewalks_property.py` (hypothesis, over the TS-written corpus).
+
+**Compatibility.** `NetworkRevisionManifest` `1.0.0` to `1.1.0` is MINOR (new optional enum
+member). A reader built before this change rejects a manifest that lists `sidewalks` as
+`INVALID_ENUM` on the role, so producers must not write the role until consumers are rebuilt
+against this contract. `SidewalksFeatureCollection` is new at `1.0.0`. No existing contract
+changed shape, and no existing checksum changed.

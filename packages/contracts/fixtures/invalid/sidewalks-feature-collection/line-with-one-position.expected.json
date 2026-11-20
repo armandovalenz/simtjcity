@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/features/0/geometry/coordinates"
+  ],
+  "fieldCodes": {
+    "/features/0/geometry/coordinates": "TOO_FEW_ITEMS"
+  },
+  "criteria": [
+    "1.1"
+  ],
+  "refinements": []
+}

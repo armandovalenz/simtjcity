@@ -37,6 +37,7 @@ import {
   networkManifestKey,
   networkNetXmlKey,
   networkRoadsKey,
+  networkSidewalksKey,
   networkSourceOsmKey,
   parseKey,
   runInputKey,
@@ -145,6 +146,7 @@ const CASES: readonly BuilderCase[] = [
   { kind: 'networkIdMapping', arbitrary: networkRevisionArgs.map((a) => ({ key: networkIdMappingKey(a), expectedArgs: a })) },
   { kind: 'networkIdIndex', arbitrary: networkRevisionArgs.map((a) => ({ key: networkIdIndexKey(a), expectedArgs: a })) },
   { kind: 'networkFeatureIndex', arbitrary: networkRevisionArgs.map((a) => ({ key: networkFeatureIndexKey(a), expectedArgs: a })) },
+  { kind: 'networkSidewalks', arbitrary: networkRevisionArgs.map((a) => ({ key: networkSidewalksKey(a), expectedArgs: a })) },
 
   { kind: 'scenarioInterventions', arbitrary: scenarioVersionArgs.map((a) => ({ key: scenarioInterventionsKey(a), expectedArgs: a })) },
   { kind: 'scenarioManifest', arbitrary: scenarioVersionArgs.map((a) => ({ key: scenarioManifestKey(a), expectedArgs: a })) },

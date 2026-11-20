@@ -1756,6 +1756,7 @@ class VehicleClassSplit(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
+    motorcycle: Annotated[float | MISSING, Field(ge=0.0, le=1.0)] = MISSING
     passenger: Annotated[float, Field(ge=0.0, le=1.0)]
     truck: Annotated[float, Field(ge=0.0, le=1.0)]
 
@@ -1774,6 +1775,9 @@ class DefaultProfile(ContractModel):
     ]
     gateway_edge_count: Annotated[int, Field(alias="gatewayEdgeCount", ge=0, le=200)]
     intrazonal_share: Annotated[float, Field(alias="intrazonalShare", ge=0.0, le=1.0)]
+    motorcycle_vehicles_per_hour: Annotated[
+        int | MISSING, Field(alias="motorcycleVehiclesPerHour", ge=0, le=10000)
+    ] = MISSING
     rate_per_lane_vehicles_per_hour: Annotated[
         RatePerLaneVehiclesPerHour, Field(alias="ratePerLaneVehiclesPerHour")
     ]

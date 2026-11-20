@@ -25,6 +25,7 @@ import {
   isTerminalStatus,
   liveDots,
   type LiveFeedState,
+  type SceneSummaryCamera,
   type SimulationClock,
   type VehicleGroups,
 } from '@simtj/playback';
@@ -36,13 +37,26 @@ import {
   setDataModeLabel,
   useApiClient,
   useBusState,
+  announce,
   useLogger,
   useT,
+  type MessageKey,
 } from '../../shared';
 import { getEventBus } from '../../shared/events/use-bus';
 import type { MlMap } from '../../shared/map/maplibre';
 import { createChunkLoader, type ChunkLoader } from './chunks/chunk-loader';
+import { announceCamera } from './camera/announce-camera';
+import type { CameraController } from './camera/camera-controller';
+import { CameraKeyHelp, CAMERA_KEY_HELP_ID } from './camera/CameraKeyHelp';
+import { runCameraKey } from './camera/camera-keys';
+import { CameraPanel } from './camera/CameraPanel';
+import { FocusPanel } from './camera/FocusPanel';
+import { useReducedMotion } from './camera/use-reduced-motion';
 import { PlaybackControls } from './controls/PlaybackControls';
+import { PedestrianAutoOffNotice, PedestrianLabel } from './pedestrians/PedestrianLabel';
+import { PedestrianToggle } from './pedestrians/PedestrianToggle';
+import { usePedestrianSession } from './pedestrians/use-pedestrian-session';
+import { usePlaybackT } from './pending-catalog';
 import type { PlaybackDeps } from './deps';
 import { ContextLostPanel, WebGLFallback } from './fallback/WebGLFallback';
 import { detectWebGL2 } from './fallback/detect-webgl';
@@ -112,6 +126,7 @@ interface SessionViewProps extends PlaybackViewProps {
 
 function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps): ReactElement {
   const t = useT();
+  const tp = usePlaybackT();
   const api = useApiClient();
   const logger = useLogger();
   const mapView = useBusState('map.view');
@@ -261,6 +276,7 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
     replayReadyReceived: replayReady || session.replayReadyReceived,
     buildingsAvailable: buildings === true,
   });
+  const showControls = clock !== null && vm.layers.has('vehicles');
   const dots = useMemo(
     () => liveDots(live, { activeRunId: runId, viewLive: grants.viewLive, fetchedStatus }, nowTick),
     [live, runId, grants.viewLive, fetchedStatus, nowTick],
@@ -300,22 +316,69 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
 
   // --- Roads for the highlight, names and the 1.7 check ---
   const selected = mapView?.selectedFeature;
+  // The roads are also loaded for the camera bounds, the focus ranking and the pedestrian plan. A
+  // failure of that optional load must not end the replay: those features just stay unavailable.
+  const [congestionOn, setCongestionOn] = useState(false);
+  const roadsRequired = useRef(false);
   const onRoadsFailure = useCallback(
     (failure: Parameters<typeof dispatchFailure>[2]) => {
-      if (runId !== null) dispatchFailure(loadDeps, runId, failure, dispatch);
+      if (runId !== null && roadsRequired.current)
+        dispatchFailure(loadDeps, runId, failure, dispatch);
     },
     [loadDeps, runId, dispatch],
   );
+  roadsRequired.current = selected !== undefined || congestionOn;
   // Edge metrics (Requirement 5): validated once per results view; null keeps the toggle disabled.
   const edgeMetrics = useEdgeMetrics(session.results, run, deps.fetchFn, logger, correlationId);
-  const [congestionOn, setCongestionOn] = useState(false);
   const roads = useRoads(
     run,
-    selected !== undefined || (congestionOn && edgeMetrics !== null),
+    selected !== undefined || (congestionOn && edgeMetrics !== null) || showControls,
     deps.fetchFn,
     correlationId,
     onRoadsFailure,
   );
+
+  // --- Camera (16, 17) and ambient pedestrians (18) ---
+  const motion = useReducedMotion(deps.matchMedia);
+  const [camera, setCamera] = useState<CameraController | null>(null);
+  const [seekSignal, setSeekSignal] = useState(0);
+  const pedestrians = usePedestrianSession(runId, roads);
+  const pedestriansMounted = vm.layers.has('vehicles') && pedestrians.on;
+  const pedestriansOnSince = useRef<number | null>(null);
+  useEffect(() => {
+    pedestriansOnSince.current = pedestriansMounted ? deps.nowMs() : null;
+  }, [pedestriansMounted, deps]);
+  const onPedestriansAutoOff = useCallback(() => {
+    const since = pedestriansOnSince.current;
+    logger.log(
+      buildPlaybackLog('PLAYBACK_PEDESTRIANS_AUTO_OFF', {
+        ...(runId === null ? {} : { runId }),
+        correlationId,
+        count: pedestrians.plan?.count ?? 0,
+        durationMs: since === null ? 0 : Math.max(0, Math.round(deps.nowMs() - since)),
+      }),
+    );
+    pedestrians.autoOff();
+    announce(tp('pedestrians.autoOff'));
+  }, [logger, runId, correlationId, pedestrians, deps, tp]);
+  const onCameraAnnounce = useCallback(
+    (key: Parameters<typeof tp>[0], values?: Readonly<Record<string, string>>) => {
+      announceCamera(
+        {
+          t: tp,
+          vehicleLabel: (groupKey) => t(`playback.vehicleType.${groupKey}` as MessageKey),
+        },
+        key,
+        values,
+      );
+    },
+    [tp, t],
+  );
+  const cameraRef = useRef<CameraController | null>(null);
+  cameraRef.current = camera;
+  const onCanvasKeyDown = useCallback((e: React.KeyboardEvent<HTMLElement>) => {
+    runCameraKey(e, cameraRef.current);
+  }, []);
 
   // --- Map handle, shared-view exit (1.5) and "Reload 3D view" (PB-9) ---
   const mapRef = useRef<MlMap | null>(null);
@@ -367,9 +430,22 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
               metrics: 'unavailable',
             },
       terrainOn,
+      ambientCount: pedestriansMounted ? (pedestrians.plan?.count ?? 0) : null,
+      camera: cameraSummary(camera),
     });
     // Refreshed by the 1 Hz tick (`nowTick`), not by every frame.
-  }, [nowTick, vm.dataMode, selected, roads, terrainOn, clock, durationSeconds]);
+  }, [
+    nowTick,
+    vm.dataMode,
+    selected,
+    roads,
+    terrainOn,
+    clock,
+    durationSeconds,
+    pedestriansMounted,
+    pedestrians.plan,
+    camera,
+  ]);
 
   const entry = useMemo(() => {
     const camera = deriveEntryCamera(mapView ?? defaultView());
@@ -465,7 +541,6 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
 
   const editorPath = `/projects/${projectId}/editor`;
   const hasMap = vm.status !== 'forbidden';
-  const showControls = clock !== null && vm.layers.has('vehicles');
   const reduced = shownLimit !== null && shownLimit < statsRef.current.total;
 
   return (
@@ -509,7 +584,14 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
         />
       ) : null}
       {hasMap ? (
-        <div style={{ position: 'relative', width: '100%', height: '60vh' }}>
+        <div
+          style={{ position: 'relative', width: '100%', height: '60vh' }}
+          tabIndex={0}
+          role="application"
+          aria-label={tp('camera.sceneName')}
+          aria-describedby={CAMERA_KEY_HELP_ID}
+          onKeyDown={onCanvasKeyDown}
+        >
           <MapProvider key={mapKey} initialView={entry}>
             <SceneLayers
               vm={vm}
@@ -540,8 +622,41 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
               onShownLimit={setShownLimit}
               onLayerError={onLayerError}
               onContextLost={onContextLost}
+              reducedMotion={motion.effective}
+              onCamera={setCamera}
+              onCameraAnnounce={onCameraAnnounce}
+              seekSignal={seekSignal}
+              pedestrianPlan={pedestriansMounted ? pedestrians.plan : null}
+              onPedestriansAutoOff={onPedestriansAutoOff}
             />
           </MapProvider>
+          {pedestriansMounted ? (
+            <div style={{ position: 'absolute', bottom: 8, left: 8, zIndex: 2 }}>
+              <PedestrianLabel />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {hasMap && showControls ? <CameraKeyHelp /> : null}
+      {hasMap && showControls && camera !== null && run !== null ? (
+        <>
+          <CameraPanel controller={camera} motion={motion} />
+          <FocusPanel
+            controller={camera}
+            runId={run.runId}
+            networkRevisionId={run.networkRevisionId}
+            every={deps.every}
+          />
+        </>
+      ) : null}
+      {showControls ? (
+        <div>
+          <PedestrianToggle
+            on={pedestrians.on}
+            available={pedestrians.available}
+            onChange={pedestrians.setOn}
+          />
+          {pedestrians.autoOffShown && !pedestrians.on ? <PedestrianAutoOffNotice /> : null}
         </div>
       ) : null}
       {showControls ? (
@@ -549,9 +664,34 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
           clock={clock}
           sampleIntervalSeconds={sampleInterval}
           waitingChunkIndex={waitingChunk}
+          onSeek={() => {
+            setSeekSignal((n) => n + 1);
+          }}
         />
       ) : null}
       {vm.status === 'forbidden' ? null : <SceneSummary model={summary} />}
     </section>
   );
+}
+
+/** The Scene_Summary camera section (16.8), read from the controller at the 1 Hz summary refresh. */
+function cameraSummary(camera: CameraController | null): SceneSummaryCamera {
+  if (camera === null) return { mode: 'free' };
+  const state = camera.state();
+  if (state.mode === 'follow') {
+    const info = camera.followInfo();
+    return info === null
+      ? { mode: 'follow' }
+      : {
+          mode: 'follow',
+          followed: { key: info.vehicleKey, speedMps: info.speedMps, edgeName: null },
+        };
+  }
+  if (state.mode === 'focus') {
+    const target = camera.reason()?.target;
+    return target === undefined
+      ? { mode: 'focus' }
+      : { mode: 'focus', focus: { kind: target.kind, id: target.id, edgeName: target.edgeName } };
+  }
+  return { mode: 'free' };
 }

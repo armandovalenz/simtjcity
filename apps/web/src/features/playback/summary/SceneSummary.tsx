@@ -3,6 +3,7 @@
 import type { ReactElement } from 'react';
 import type { SceneSummaryModel } from '@simtj/playback';
 import { useT } from '../../../shared';
+import { usePlaybackT } from '../pending-catalog';
 
 const MODE_KEY = {
   LIVE: 'labels.live',
@@ -14,7 +15,8 @@ const round = (n: number): string => String(Math.round(n * 100) / 100);
 
 export function SceneSummary({ model }: { model: SceneSummaryModel }): ReactElement {
   const t = useT();
-  const { selected } = model;
+  const tp = usePlaybackT();
+  const { selected, camera } = model;
   return (
     <section aria-labelledby="pb-scene-summary-title">
       <h2 id="pb-scene-summary-title">{t('playback.sceneSummary.title')}</h2>
@@ -45,6 +47,25 @@ export function SceneSummary({ model }: { model: SceneSummaryModel }): ReactElem
             ))}
           </ul>
         </dd>
+        <dt>{tp('camera.group')}</dt>
+        <dd>
+          {camera.mode === 'follow' && camera.followed !== undefined
+            ? tp('camera.summary.mode.follow', {
+                vehicle: t(`playback.vehicleType.${camera.followed.key}`),
+                speed: round(camera.followed.speedMps),
+              })
+            : camera.mode === 'focus' && camera.focus !== undefined
+              ? tp('camera.summary.mode.focus', {
+                  target: camera.focus.edgeName ?? camera.focus.id,
+                })
+              : tp('camera.summary.mode.free')}
+        </dd>
+        {model.ambient === null ? null : (
+          <>
+            <dt>{tp('pedestrians.label')}</dt>
+            <dd>{tp('pedestrians.summary', { count: String(model.ambient.count) })}</dd>
+          </>
+        )}
         {selected === null ? null : (
           <>
             <dt>

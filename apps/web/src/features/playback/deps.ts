@@ -2,6 +2,13 @@
 // browser globals once so no module below reads `window` timers or `fetch` directly.
 import { createChunkWorkerPort, type ChunkWorkerPort } from './chunks/worker-port';
 
+/** The part of `MediaQueryList` the playback feature uses; the listener methods are optional for fakes. */
+export interface MediaQueryLike {
+  matches: boolean;
+  addEventListener?: (type: 'change', listener: () => void) => void;
+  removeEventListener?: (type: 'change', listener: () => void) => void;
+}
+
 export interface PlaybackDeps {
   fetchFn: typeof fetch;
   createWorker: () => ChunkWorkerPort;
@@ -10,7 +17,7 @@ export interface PlaybackDeps {
   nowMs: () => number;
   /** Calls `fn` every `ms`; returns the stop function. */
   every: (fn: () => void, ms: number) => () => void;
-  matchMedia: ((query: string) => { matches: boolean }) | undefined;
+  matchMedia: ((query: string) => MediaQueryLike) | undefined;
 }
 
 export function createProductionDeps(): PlaybackDeps {

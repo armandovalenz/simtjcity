@@ -2,6 +2,14 @@
 // of what the summary panel shows; the panel resolves labels through the catalog.
 import type { EdgeMetricItem } from '@simtj/contracts';
 import type { GroupKey, VehicleGroups } from './grouper.js';
+import type { FocusKind } from './focus-targets.js';
+
+/** What the Scene_Summary says about the camera (16.8). */
+export interface SceneSummaryCamera {
+  mode: 'free' | 'follow' | 'focus';
+  followed?: { key: GroupKey; speedMps: number; edgeName: string | null };
+  focus?: { kind: FocusKind; id: string; edgeName: string | null };
+}
 
 export interface SceneSummaryModel {
   mode: 'LIVE' | 'REPLAY' | 'NO_RUN';
@@ -18,6 +26,9 @@ export interface SceneSummaryModel {
     metrics: EdgeMetricItem | 'unavailable';
   } | null;
   terrainNote: boolean;
+  /** Ambient pedestrians, counted apart from every vehicle count (18.9, 18.23). */
+  ambient: { count: number } | null;
+  camera: SceneSummaryCamera;
 }
 
 /** `HH:MM:SS`, floored, from 0 up to `24:00:00`. */
@@ -35,6 +46,8 @@ export function buildSceneSummary(i: {
   mode: SceneSummaryModel['mode'];
   selected: SceneSummaryModel['selected'];
   terrainOn: boolean;
+  ambientCount?: number | null;
+  camera?: SceneSummaryCamera;
 }): SceneSummaryModel {
   const perGroup = i.groups.order
     .map((key) => ({ key, count: i.groups.counts.get(key) ?? 0 }))
@@ -48,5 +61,8 @@ export function buildSceneSummary(i: {
     perGroup,
     selected: i.selected,
     terrainNote: i.terrainOn,
+    ambient:
+      i.ambientCount === null || i.ambientCount === undefined ? null : { count: i.ambientCount },
+    camera: i.camera ?? { mode: 'free' },
   };
 }

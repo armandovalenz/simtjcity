@@ -74,16 +74,46 @@ A status is "met" or "not met" only with a recorded number from a GPU renderer. 
 hypothesis is **not measured**. The software numbers are listed as evidence of what was observed, not as
 a verdict.
 
-| Hypothesis                            | Status       | Observed (software WebGL only)                                                                         |
-| ------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------ |
-| fps p50 ≥ 30 at 300 vehicles          | not measured | 59.9 (terrain off), 15.0 (terrain on)                                                                  |
-| fps p5 ≥ 20 at 300 vehicles           | not measured | 30.0 (terrain off), 1.1 (terrain on)                                                                   |
-| First chunk ≤ 3 s                     | not measured | 133 to 1,765 ms across the six rows, from a local route stub, not a network                            |
-| Chunk decode ≤ 200 ms (A-07)          | not measured | 8.3 to 106.9 ms across the six rows                                                                    |
-| `PREFETCH_WINDOW_SECONDS` = 60 (A-06) | not measured | not measured                                                                                           |
-| `CHUNK_CACHE_CAPACITY` = 4 (A-06)     | not measured | not measured                                                                                           |
-| `ENTRY_PITCH_DEGREES` = 60 (A-06)     | not measured | not measured                                                                                           |
-| `FPS_FALLBACK_THRESHOLD` = 20 (A-06)  | not measured | the fallback engaged and restored vehicles in these runs (shown below target), no verdict on the value |
+| Hypothesis                                                          | Status       | Observed (software WebGL only)                                                                         |
+| ------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------ |
+| fps p50 ≥ 30 at 300 vehicles                                        | not measured | 59.9 (terrain off), 15.0 (terrain on)                                                                  |
+| fps p5 ≥ 20 at 300 vehicles                                         | not measured | 30.0 (terrain off), 1.1 (terrain on)                                                                   |
+| fps p50 ≥ 30 and p5 ≥ 20 at 300 vehicles with pedestrians on (A-21) | not measured | no pedestrian row has been run                                                                         |
+| First chunk ≤ 3 s                                                   | not measured | 133 to 1,765 ms across the six rows, from a local route stub, not a network                            |
+| Chunk decode ≤ 200 ms (A-07)                                        | not measured | 8.3 to 106.9 ms across the six rows                                                                    |
+| `PREFETCH_WINDOW_SECONDS` = 60 (A-06)                               | not measured | not measured                                                                                           |
+| `CHUNK_CACHE_CAPACITY` = 4 (A-06)                                   | not measured | not measured                                                                                           |
+| `ENTRY_PITCH_DEGREES` = 60 (A-06)                                   | not measured | not measured                                                                                           |
+| `FPS_FALLBACK_THRESHOLD` = 20 (A-06)                                | not measured | the fallback engaged and restored vehicles in these runs (shown below target), no verdict on the value |
+
+### Ambient pedestrians (Requirement 18, A-21): not measured
+
+The benchmark grid is now vehicles {100, 300} x terrain {off, on} x pedestrians {off, on at
+`MAX_AMBIENT_PEDESTRIANS`}, and the report has a Pedestrians column. **No pedestrian row has been run.**
+The code is written and unit-tested; the measurement is a human run on the Benchmark_Machine
+(`pnpm --filter @simtj/web bench:playback`). Until then every cell below is "not measured".
+
+| Vehicles | Terrain | Pedestrians | fps p50      | fps p5       | JS heap peak | Figures      |
+| -------- | ------- | ----------- | ------------ | ------------ | ------------ | ------------ |
+| 100      | off     | on          | not measured | not measured | not measured | not measured |
+| 100      | on      | on          | not measured | not measured | not measured | not measured |
+| 300      | off     | on          | not measured | not measured | not measured | not measured |
+| 300      | on      | on          | not measured | not measured | not measured | not measured |
+
+The smoothed vehicle heading (Requirement 16 criterion 21) is on by default. The layer has a
+`setSmoothHeading` switch. A human measures its cost by running the benchmark twice, once with
+`SIMTJ_BENCH_SMOOTH_HEADING=0` (raw heading, rows are labelled "(raw heading)") and once without. Neither
+run has been taken, so the cost is not measured. If a human run records an fps failure, switch the
+default to the raw heading.
+
+## Lighting and shadows (P2, not started)
+
+| Item                            | Status       | Evidence                                                                                            |
+| ------------------------------- | ------------ | --------------------------------------------------------------------------------------------------- |
+| Headroom exists at 300 vehicles | not measured | no number; terrain on at 300 vehicles already measured 15.0 fps p50 on software WebGL (table above) |
+
+No lighting or shadow work starts until a measured number on the Benchmark_Machine shows headroom (A-30,
+Requirement 16 criterion 23). The default stays off.
 
 ## What the numbers do and do not show
 

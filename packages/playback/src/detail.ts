@@ -10,6 +10,20 @@ const TARGET_FPS = 24;
 /** Smallest count a reduction goes down to (when that many vehicles exist). */
 const MIN_REDUCED_COUNT = 25;
 
+/**
+ * Frames per second over the last `FPS_WINDOW_SECONDS` of `frameTimesMs`, or `undefined`
+ * when the window holds fewer than two frames.
+ */
+export function fpsOverWindow(frameTimesMs: readonly number[]): number | undefined {
+  const latest = frameTimesMs[frameTimesMs.length - 1];
+  if (latest === undefined) return undefined;
+  const windowStart = latest - FPS_WINDOW_SECONDS * 1000;
+  const inWindow = frameTimesMs.filter((t) => t >= windowStart);
+  const first = inWindow[0];
+  if (first === undefined || inWindow.length < 2 || latest <= first) return undefined;
+  return ((inWindow.length - 1) * 1000) / (latest - first);
+}
+
 export function decideVisibleCount(i: {
   frameTimesMs: readonly number[];
   shown: number;
@@ -19,18 +33,14 @@ export function decideVisibleCount(i: {
   const clamp = (n: number): number => Math.min(total, Math.max(0, n));
   const shown = clamp(Math.floor(i.shown));
   const times = i.frameTimesMs;
-  const latest = times[times.length - 1];
-  if (latest === undefined) return shown;
-  const windowStart = latest - FPS_WINDOW_SECONDS * 1000;
-  const inWindow = times.filter((t) => t >= windowStart);
-  const first = inWindow[0];
-  if (first === undefined || inWindow.length < 2 || latest <= first) return shown;
-  const fps = ((inWindow.length - 1) * 1000) / (latest - first);
+  const fps = fpsOverWindow(times);
+  if (fps === undefined) return shown;
   if (fps < FPS_FALLBACK_THRESHOLD) {
     return clamp(
       Math.max(Math.min(total, MIN_REDUCED_COUNT), Math.floor((shown * fps) / TARGET_FPS)),
     );
   }
+  const windowStart = (times[times.length - 1] as number) - FPS_WINDOW_SECONDS * 1000;
   const fullWindow = (times[0] as number) <= windowStart;
   if (fps >= RECOVERY_FPS && fullWindow) return clamp(Math.ceil(shown * 1.25));
   return shown;

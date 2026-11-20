@@ -746,6 +746,267 @@ The `en-US` values are the quoted strings of the requirements, and each key has 
 
 The shell's `checkCatalogs` (kinds `MISSING_KEY`, `BANNED_WORDING`) fails a missing locale value and a Banned_Wording_List phrase. A playback unit test runs it on the `playback` namespace (13.13, 14.22, 15.9).
 
+## Camera, focus and ambient pedestrians (Requirements 16 to 18)
+
+**Amendment (2026-11).** Three requirements extend the shipped playback with a controllable camera, a data-grounded opt-in "Show busiest area" button, and decorative pedestrians. The design adds no wire shape and changes no shared file. Two optional contract requests (X-11, X-12) and one optional geospatial request (X-13) would improve it; none blocks it.
+
+```mermaid
+flowchart LR
+  subgraph core["packages/playback (pure)"]
+    rig["camera-rig: stepFollow, applyCameraOp, clampView"]
+    mode["camera-mode: reduceCameraMode"]
+    focus["focus-targets: rankFocusTargets, interpolateSpeeds, nearestByScreen"]
+    ped["pedestrians: pedestrianSeed, planPedestrians, pedestrianStateAt"]
+    pfb["pedestrian-fallback: decidePedestrians"]
+    ss["scene-summary (+ camera, ambient fields)"]
+  end
+  subgraph feature["apps/web/src/features/playback"]
+    cc["Camera_Controller"]
+    km["camera-keymap"]
+    cp["Camera_Panel + Key_Help + Reduce motion"]
+    fp["Focus_Panel"]
+    pl["Pedestrian_Layer (custom layer, own renderer)"]
+    pt["Pedestrian_Toggle + Pedestrian_Label"]
+    loop["Playback_Loop"]
+  end
+  clock["Simulation_Clock (read only)"]
+  itp["Interpolator"]
+  map["MapLibre camera (Map_Provider)"]
+  bus["App_Event_Bus map.view"]
+  km --> cc
+  cp --> cc
+  fp --> cc
+  loop -->|"dt (capped wall), after clock.advance"| cc
+  cc --> rig & mode
+  cc -->|"jumpTo, easeTo, panBy"| map
+  cc -->|"moveend, unmount"| bus
+  clock -->|"snapshot t"| cc & pl
+  itp --> cc
+  fp --> focus
+  pl --> ped
+  loop --> pfb --> pt
+  pt --> pl
+  ss --> ped
+```
+
+The Camera_Controller never calls the clock, never writes vehicle matrices, and never moves the Three.js camera. The Pedestrian_Layer never reads the Interpolator, the track window or any traffic data.
+
+### Camera_Rig (`packages/playback/src/camera-rig.ts`, Requirements 16.2, 16.3, 17.3 to 17.11, 17.23)
+
+```ts
+export interface RigView { center: LngLat; zoom: number; bearing: number; pitch: number }   // = CameraView
+export interface RigLimits { minZoom: number; maxZoom: number; pitchMin: number; pitchMax: number; bounds: BboxWgs84 }
+export type CameraOp =
+  | { kind: 'pan'; dxViewport: number; dyViewport: number }      // fractions of the viewport, screen-relative (+x right, +y down)
+  | { kind: 'rotate'; degrees: number } | { kind: 'tilt'; degrees: number }
+  | { kind: 'zoom'; delta: number } | { kind: 'reset' };
+export function clampView(v: RigView, l: RigLimits): RigView;            // pitch, zoom, center inside bounds; bearing wrapped to (-180, 180]
+export function applyCameraOp(v: RigView, op: CameraOp, l: RigLimits, viewportPx: { w: number; h: number }): RigView;
+
+export interface FollowParams { rateAt1x: number; rateAt16x: number; deadzoneMeters: number; lookAheadMaxMeters: number;
+  lookAheadFullSpeedMps: number; snapDistanceMeters: number; stoppedSpeedMps: number; maxDtSeconds: number;
+  maxRotationDegPerSecond: number; maxVerticalSpeedMps: number; maxVerticalAccelMps2: number }
+export interface FollowTargetState { position: LngLat; headingDeg: number; speedMps: number; groundHeightM: number }
+export interface FollowState { focus: LngLat | null; camera: LngLat | null;     // null before the first step
+  bearing: number | null; verticalOffsetM: number; verticalSpeedMps: number }
+export interface FollowStep { state: FollowState; center: LngLat; bearing: number; verticalOffsetM: number; cut: boolean }
+export function followRateForSpeed(speedMultiplier: number, p: Pick<FollowParams, 'rateAt1x' | 'rateAt16x'>): number;
+export function stepFollow(s: FollowState, t: FollowTargetState, wallDtSeconds: number, speedMultiplier: number,
+  p: FollowParams, l: RigLimits, reducedMotion: boolean): FollowStep;
+```
+
+- **Frame of reference.** Distances use a local east-north plane at the camera center (`metersPerDegreeLat`, `metersPerDegreeLon = … × cos(lat)`). The area is capped at 4 km², so the error against geodesic distance is far below the 8 m deadzone.
+- **Time base (16.18, 17.4, PB-16).** `wallDtSeconds` is the real frame delta, clamped inside `stepFollow` to `[0, maxDtSeconds]`. The clock's scaled delta never reaches the rig. `followRateForSpeed(s)` is `rateAt1x + (rateAt16x − rateAt1x) × clamp(log2(s) / 4, 0, 1)`, so the camera is gentle at 1x and tighter at 16x, and non-decreasing in `s`. Speeds below 1 use the 1x rate.
+- **Orientation (17.7).** The returned `bearing` eases toward `headingDeg` by the shortest arc with `α` of the same exponential, then is limited to `maxRotationDegPerSecond × dt` per step, so a junction turn is followed gradually. The first step of a follow sets bearing to the heading (behind the vehicle) as a cut. No roll exists in the type (a `RigView` has no roll). `verticalOffsetM` follows `groundHeightM` with speed and acceleration caps (semi-implicit step: clamp the acceleration, then the speed, then integrate), so a terrain step does not jerk the camera. With `reducedMotion` the bearing is returned unchanged and the vertical offset is set directly.
+- **Smoothing (17.4).** `stepFollow` works in two stages. Stage 1 is the Deadzone: `focus` moves only by the overflow of the target offset beyond `deadzoneMeters` on each axis, immediately and idempotently. Stage 2 eases the camera toward `goal = focus + lookAhead` with `α = 1 − exp(−rate × dt)` with `rate = followRateForSpeed(speed)` and `dt` the capped wall delta. The look-ahead is part of the goal, scaled by `min(1, speedMps / lookAheadFullSpeedMps)` and zero below `stoppedSpeedMps`, and it is applied along the frame `headingDeg`, never along consecutive positions (3.3). Because the stage-2 ease is a single exponential on a goal that is constant for a constant target, splitting `dt` into any parts gives the same camera (Property 21). Stage 1 then adds nothing after its first call. Chaining a separate eased look-ahead would break that equality, so it is not done.
+- **Clamps.** The goal and the result are clamped by `clampView` rules to `bounds`. `stepFollow` returns a center, a bearing and a vertical offset, never a pitch or zoom (17.7). The follow pitch (`FOLLOW_PITCH_DEGREES`, 55, inside 45 to 60) is applied once by the controller when follow starts, then belongs to the user.
+- **Cut (17.9).** If the distance from the camera to the goal exceeds `snapDistanceMeters`, the camera is set to the goal and `cut` is `true`; the controller then uses `jumpTo`. The first step (null state) is also a cut. A seek or scrub is a cut at any distance: the controller calls `resetFollow()` on `onSeek()` so that the next step sees a null state. A one-frame step is a cut only past the snap distance.
+- **Reduced motion (17.11).** With `reducedMotion`, no easing and no look-ahead: the camera stays where it is while the target is within the Deadzone around it, and otherwise is set to the target with `cut: true`. The once-per-second limit uses wall time, so the controller owns it, with an injected `nowMs`.
+- **Keyboard and button steps (16.4).** `applyCameraOp` converts a pan fraction to metres with `metersPerPixel = 156543.03392 × cos(lat) / 2^zoom` and the viewport size, rotates the offset by the bearing so that the pan is screen-relative, then clamps. `reset` returns bearing 0 and pitch `ENTRY_PITCH_DEGREES` at the current center and zoom.
+
+### Camera_Mode reducer (`camera-mode.ts`, Requirements 16.13, 17.1, 17.8, 17.10, 17.12)
+
+```ts
+export type CameraModeState =
+  | { mode: 'free'; resumeVehicleId: string | null }       // set only when a manual drag or pan ended follow
+  | { mode: 'follow'; vehicleId: string } | { mode: 'focus'; targetId: string };
+export type CameraModeEvent =
+  | { type: 'followStart'; vehicleId: string } | { type: 'followStop' } | { type: 'targetLost' }
+  | { type: 'userDrag' }                                    // pointer orbit or pointer/keyboard pan
+  | { type: 'userPan' } | { type: 'focusActivated'; targetId: string } | { type: 'userMoved' } | { type: 'reset' }
+  | { type: 'resumeFollow' } | { type: 'seekRemovedTarget' };
+export function reduceCameraMode(s: CameraModeState, e: CameraModeEvent): CameraModeState;
+```
+
+`followStart`, `resumeFollow` and `focusActivated` come only from user actions. `userDrag` and `userPan` end `follow` and keep the vehicle ID in `resumeVehicleId`, which drives the visible "Resume follow" button (16.22, 17.8). Zoom, keyboard rotate and keyboard tilt keep `follow`. `followStop` (button or Escape), `targetLost` and `seekRemovedTarget` end `follow` with `resumeVehicleId: null`, and `focusActivated` ends it too. `resumeFollow` is accepted only when `resumeVehicleId` is set. The initial state is `{ mode: 'free', resumeVehicleId: null }` and is never restored from storage or Shared_View_State (16.13).
+
+### Focus_Ranker (`focus-targets.ts`, Requirements 17.1, 17.2, 17.13 to 17.16, 17.24)
+
+```ts
+export type FocusKind = 'busiestEdge' | 'slowestEdge' | 'stoppedCluster';
+export interface RoadEdge { id: string; name: string | null; coords: readonly LngLat[] }
+export interface FocusTarget {
+  kind: FocusKind; id: string;                       // edgeId, or `cluster:<smallest vehicleId>`
+  value: number; unit: 'percent' | 'metersPerSecond' | 'vehicles';
+  extent: BboxWgs84; center: LngLat;
+  edgeId: string | null; edgeName: string | null; edgeRelation: 'is' | 'near' | 'none';
+  vehicleIds: readonly string[];                     // empty for edge targets
+  scope: 'wholeRun' | 'atSimulationTime';
+}
+export interface FocusRanking { busiestEdge: FocusTarget[]; slowestEdge: FocusTarget[]; stoppedCluster: FocusTarget[] }
+export function interpolateSpeeds(w: TrackWindow, t: number): Map<string, number>;   // linear speedMps, same bracketing as interpolateAt
+export function rankFocusTargets(i: { edgeMetrics: readonly EdgeMetricRow[] | null; roads: readonly RoadEdge[];
+  vehicles: readonly VehicleState[]; speeds: ReadonlyMap<string, number>; params: FocusParams }): FocusRanking;
+export function nearestByScreen(points: readonly { id: string; x: number; y: number }[],
+  click: { x: number; y: number }, radiusPx: number): string | null;
+```
+
+- **Inputs only (17.13).** `EdgeMetricRow` is the `EdgeMetrics` row the Congestion_Layer already validates (A-18). `vehicles` and `speeds` come from the Interpolator at the clock time. `interpolateSpeeds` is a new function beside `interpolateAt`, so `VehicleState` and Properties 3 to 6 stay as they are.
+- **Edge targets (17.14).** Whole-run averages only (A-23). Rows without a value, or whose `edgeId` is absent from `roads`, are skipped. Sort keys: busiest by `occupancyPercent` descending, slowest by `meanSpeedMps` ascending, then `edgeId` ascending. Each list is cut to `FOCUS_LIST_SIZE`.
+- **Stopped clusters (17.15, 17.16).** Vehicles with `speed < stoppedSpeedMps` are placed in a hash grid of cell size `STOPPED_CLUSTER_RADIUS_METERS` and joined by single linkage within that radius, processed in ascending `vehicleId` order so that the result does not depend on input order. Clusters smaller than `STOPPED_CLUSTER_MIN_VEHICLES` are dropped. `extent` is the member bounding box padded by `FOCUS_PADDING_METERS` (15). The nearest road edge within `CLUSTER_EDGE_SNAP_METERS` of the cluster center, by point-to-polyline distance in the local plane, gives `edgeId`, `edgeName` and `edgeRelation: 'near'`; otherwise `'none'`. Single linkage can chain a long queue into one cluster, which is what a queue is.
+- **Edge extent.** The bounding box of the edge coordinates, grown to at least `FOCUS_MIN_EXTENT_METERS` (60) on each axis so a short edge does not cause an extreme zoom.
+- **Pick (17.2).** `nearestByScreen` returns the nearest point inside the radius, ties by ascending `id`. The Camera_Controller builds the points by `map.project` for visible vehicles at click time only.
+- **"Show busiest area" (17.17 to 17.22).** `pickBusiestArea(ranking): FocusTarget | null` returns the first `stoppedCluster`, else the first `slowestEdge`, else the first `busiestEdge`, else `null`. `reasonKey(target)` returns `focus.reason.cluster`, `focus.reason.slowest` or `focus.reason.busiest` ("Most stopped vehicles at this simulation time, simulated", "Slowest average speed, simulated", "Highest occupancy, simulated"). The ranker still produces the three ordered lists (Property 23); the panel shows only the button, the reason line after activation and the provenance, not the lists. The button is disabled with the 17.21 text when `pickBusiestArea` is `null`.
+
+### Camera_Controller (`features/playback/camera/`, Requirements 16.1 to 16.15, 17)
+
+```ts
+export interface CameraControllerDeps {
+  map: CameraMapPort;                              // jumpTo, easeTo, panBy, getCenter/Zoom/Bearing/Pitch, project, cameraForBounds, setMinPitch/MaxPitch, on('moveend'|'click')
+  clock: { snapshot(): ClockSnapshot };            // read only; the controller has no other clock method in its type
+  interpolator: { sample(t: number, out: VehicleState[]): number };
+  limits: () => RigLimits;
+  reducedMotion: () => boolean;
+  nowMs: () => number;
+  writeView: (v: CameraView) => void;             // Shared_View_State write (extends 1.5)
+  announce: (key: MessageKey, values?: Record<string, string | number>) => void;
+  setSelectedFeature: (f: { kind: 'edge'; id: string } | null) => void;
+}
+export interface CameraController {
+  perform(op: CameraOp): void;                     // keys, buttons
+  applyPreset(p: 'overview' | 'streetLevel' | 'topDown'): void;   // 16.20; 'follow' is startFollowNearest()
+  centerOn(point: LngLat): void;                   // double-click (16.17), ease or cut, clamped, ends follow
+  startFollowNearest(): void; startFollow(vehicleId: string): void; stopFollow(): void; resumeFollow(): void;
+  showBusiestArea(): void;                         // 17.17 to 17.22; picks via pickBusiestArea, glide FOCUS_GLIDE_DURATION_MS
+  onSeek(): void;                                  // from the playback controls on seek or scrub; resets follow smoothing, cut (17.9)
+  onFrame(wallDtSeconds: number, speedMultiplier: number): void;  // from Playback_Loop after clock.advance (late update)
+  state(): CameraModeState;
+  dispose(): void;
+}
+```
+
+- **Late update and time base (PB-16).** The Playback_Loop calls `onFrame(wallDt, speed)` after `clock.advance` and before `map.triggerRepaint()`. `wallDt` is the raw wall delta clamped to `CAMERA_MAX_DT_SECONDS`, not the `frameDeltaTicks` value the clock gets and not the scaled simulation delta; `speed` is the clock snapshot multiplier. A paused clock still lets the camera converge, and all pointer, key, preset and follow operations stay live while paused (16.19). The controller never calls `play`, `pause` or `seek`. The seek control calls `camera.onSeek()` itself, so the controller still reads the clock through `snapshot()` only (16.15).
+- **Pointer mapping (16.17, R-12).** At mount the controller turns off MapLibre's `dragPan` and `dragRotate` handlers and `doubleClickZoom`, and installs one pointer handler on the map canvas: primary drag changes bearing (horizontal) and pitch (vertical, clamped), right-button or Shift-drag calls `panBy`, scroll and pinch keep MapLibre's `scrollZoom`. Any drag that started in `follow` dispatches `userDrag`. A double-click calls `centerOn` with the clicked ground point (`map.unproject`). All of them go through the single `apply` path, so Reduced_Motion rules hold. The handler removes its listeners and re-enables the MapLibre handlers on `dispose`. If trackpad or touch gestures conflict in the browser test, the keyboard and buttons remain the supported path and the mapping is revisited with OQ-4.
+- **Presets (16.20).** `overview` frames Study_Area_Bounds with `cameraForBounds` at bearing 0 and pitch `PRESET_OVERVIEW_PITCH_DEGREES`; `streetLevel` sets pitch `PRESET_STREET_PITCH_DEGREES` and zoom `PRESET_STREET_ZOOM` at the current center; `topDown` sets pitch 0 and bearing 0. Each calls `clampView`, ends `follow`, ease or cut via `apply`, and announces once.
+- **Resume follow (16.22).** `resumeFollow()` runs only when `state().resumeVehicleId` is set and the Interpolator still has the vehicle at the clock time; it re-enters `follow` with the 17.7 start view (behind and above, ease or cut). Otherwise it dispatches `seekRemovedTarget` and announces the 17.10 text. The Camera_Panel shows the button exactly when `mode === 'free'` and `resumeVehicleId !== null`.
+- **Show busiest area (17.18).** `showBusiestArea()` calls `pickBusiestArea`, frames `target.extent` with `cameraForBounds`, keeps bearing and pitch, and uses `easeTo` with `FOCUS_GLIDE_DURATION_MS` or `jumpTo` when reduced, dispatches `focusActivated`, sets `selectedFeature` for edge targets only (17.19), and stores the reason key for the Focus_Panel. It is invoked only by the button or G, never by a data change.
+- **Reduced motion (16.9).** One private `apply(view, { animated })` is the only function that touches the map camera. With `reducedMotion()` true it calls `jumpTo` (or `panBy(…, { animate: false })`) and never `easeTo` or `flyTo`. A unit test replaces the map port with a spy and drives every public method with reduced motion on and asserts that `easeTo` and `flyTo` are never called. MapLibre's own `essential: false` default would also skip eases for a user who prefers reduced motion; the explicit rule covers the in-module toggle as well.
+- **Reduced motion source (16.10, 16.11).** `use-reduced-motion.ts` subscribes to `matchMedia('(prefers-reduced-motion: reduce)')` `change` events, and combines it with the session toggle: `effective = system || userToggle`. This replaces the one-time read of `prefersReducedMotion(matchMedia)` in `SceneLayers.tsx`; `deps.matchMedia` gets `addEventListener` and `removeEventListener` in its type.
+- **Pointer limits.** At mount, the controller calls `map.setMinPitch(CAMERA_PITCH_MIN_DEGREES)` and `map.setMaxPitch(CAMERA_PITCH_MAX_DEGREES)`. A pointer pan that leaves Study_Area_Bounds is brought back on `moveend` by `clampView` (a `jumpTo` when reduced, an `easeTo` of at most `CAMERA_EASE_DURATION_MS` otherwise). `setMaxBounds` is not used, because it limits the whole viewport and so forbids zooming out over the study area.
+- **Study_Area_Bounds source.** The feature reads no bounding box today. The controller takes `NetworkRevision.bboxWgs84` from the same network artifact request the highlight layer uses; if that is not in the response, the extent of the roads FeatureCollection is used (PB-21).
+- **Shared_View_State (16.12 to 16.14).** `writeView` runs on `moveend` (MapLibre fires it once per gesture or animation) and in the unmount path before the layers are removed. `follow` and `focus` are component state only. Focusing an edge calls `setSelectedFeature({ kind: 'edge', id })`, which `shared-view.ts` writes to `map.view.selectedFeature`; a cluster focus leaves it unchanged (17.19). The round trip is Property 24.
+- **Provenance.** The Focus_Panel shows, under each list, the `runId` and `networkRevisionId` as plain text and the scope label of 17.20. The cluster list shows the clock time it was computed at.
+- **Frame cost.** `rankFocusTargets` for edges runs once per run (inputs do not change). The cluster pass runs on the user opening the Focus_Panel and on seek, step and pause, at most once per second while playing, over the visible vehicles, which is O(n) with the grid.
+
+### Camera keys, panel and accessibility (Requirements 16.4 to 16.8, 16.11)
+
+```ts
+export type CameraKeyAction =
+  | { type: 'op'; op: CameraOp } | { type: 'toggleFollow' } | { type: 'showBusiestArea' } | { type: 'escape' };
+export function cameraKeyToAction(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey' | 'metaKey'>): CameraKeyAction | null;
+```
+
+- Table: `w`/`a`/`s`/`d` pan by `CAMERA_PAN_STEP_VIEWPORT_FRACTION` (up, left, down, right); `q`/`e` rotate by `∓CAMERA_ROTATE_STEP_DEGREES`; `r`/`f` tilt by `±CAMERA_PITCH_STEP_DEGREES`; `+`, `=` and `-` zoom by `±CAMERA_ZOOM_STEP` (Shift is ignored, so `+` works on US layouts); `0` reset; `v` follow toggle; `g` show busiest area; `Escape` stop following. The visible Camera_Key_Help also lists the pointer mapping (drag orbit, right or Shift-drag pan, scroll zoom, double-click center), so the help text matches 16.17. Keys compare case-insensitively through `e.key.toLowerCase()`. A modifier of Ctrl, Alt or Meta returns `null`, so browser and screen-reader shortcuts pass through.
+- **No collision with 10.2.** The existing `keyToAction` uses Space, arrows and brackets. A unit test runs every key of both tables through both functions and asserts that no key maps in both.
+- **Where it listens.** One `keydown` on the 3D canvas container and on the Camera_Panel container, never on `document`. A mapped key calls `preventDefault`; unmapped keys are untouched.
+- **Container semantics.** The canvas container is `tabindex="0"`, `role="application"`, named "3D replay scene" and described by the Camera_Key_Help element id. `role="application"` makes a screen reader pass letter keys to the page instead of using them for browse-mode navigation, and it stays on the one container, not on the page (R-15). Pointer-only users keep the MapLibre handlers.
+- **Camera_Panel.** A `<fieldset>` with a `<legend>` "Camera" holds native buttons only (no `<select>`, so single letters never type into a control). The preset menu is a nested `<fieldset>` "Camera presets" with four buttons: Overview, Street level, Top-down, Follow. The "Resume follow" button appears beside "Stop following" only in the state of 16.22 and takes focus order right after it. "Show busiest area" sits with its reason line (`aria-live` off; the action is announced once through `announce`). The Reduce camera motion control is a `<button aria-pressed>`, disabled and pressed while the system setting is on, with `aria-describedby` for "Your system asks for reduced motion."
+- **Announcements (16.7).** Through `announce`, once per user action, with a `Translated` value: follow started (class label and, if known, road segment), follow stopped, target lost, focus activated (target description), view reset. Pan, rotate, tilt and zoom steps and every frame are silent, because a screen reader reading each step is noise.
+- **Scene_Summary (16.8).** `SceneSummaryModel` gains `camera: { mode; followed?: { key: GroupKey; speedMps: number; edgeName: string | null }; focus?: { kind: FocusKind; id: string; edgeName: string | null } }`. The Scene_Summary stays at 1 Hz and is not a live region.
+
+### Vehicle visual heading (`heading-smooth.ts`, Requirement 16.21, P1)
+
+```ts
+export function smoothHeading(headingsDeg: readonly number[]): number;   // circular mean along the shortest arc, input in time order
+export function sampleSmoothedHeading(w: TrackWindow, vehicleId: string, t: number, windowSeconds: number, samples: number): number | undefined;
+```
+
+- **Pure and seek-safe.** `sampleSmoothedHeading` calls the Interpolator's heading at `samples` evenly spaced times in `[t − windowSeconds, t]` (default 4 samples over `HEADING_SMOOTH_WINDOW_SECONDS` = 0.6) and returns their circular mean, so it depends only on the track window and `t`. It keeps no state, so a seek to the same time gives the same heading, and a paused clock gives a fixed heading. Times before the vehicle's first frame are clamped to it.
+- **Circular mean, no overshoot.** `smoothHeading` averages unit vectors and returns `atan2(Σ sin, Σ cos)` in degrees normalized to [0, 360). For headings within a half circle this lies between the smallest and largest; for a constant window it returns the same value (normalized). A zero-length resultant (opposing headings) falls back to the newest heading.
+- **Visual only.** The Vehicle_Layer writes the smoothed value into the instance matrix rotation. Position, the decoded `headingDeg`, the follow target heading (the rig reads the raw Interpolator heading) and the Scene_Summary are unchanged. It adds `samples − 1` extra Interpolator reads per visible vehicle per frame, so it is measured: the benchmark grid gets a column for smoothing on and off, and the layer falls back to the raw heading if the measured fps hypothesis fails (A-06 style, "not measured" until a human run).
+- **Lighting and shadows (16.23, A-30).** Not designed here. A P2 consideration: directional light and a blob or shadow-map option on the instanced meshes, gated behind a measured fps result, default off.
+
+### Pedestrian_Layer (`pedestrians.ts`, `pedestrian-fallback.ts`, `layers/pedestrian-layer.ts`, Requirement 18)
+
+```ts
+export function pedestrianSeed(runId: RunId): number;            // FNV-1a 32-bit over the UTF-8 bytes
+export function seededRandom(seed: number, index: number): () => number;   // mulberry32 over hash(seed, index); a pure closure
+export interface PedestrianPath { index: number; edgeId: string; points: readonly LngLat[]; cumulativeMeters: Float64Array;
+  lengthMeters: number; startMeters: number; walkSpeedMps: number; heightScale: number }
+export interface PedestrianPlan { seed: number; count: number; paths: readonly PedestrianPath[] }
+export function planPedestrians(i: { runId: RunId; edges: readonly RoadEdge[]; maxCount: number; perKilometer: number;
+  offsetMeters: number; walkSpeedMps: number; minEdgeMeters: number }): PedestrianPlan;
+export interface PedestrianState { index: number; lon: number; lat: number; headingDeg: number; cycle: number; heightScale: number }
+export function pedestrianStateAt(plan: PedestrianPlan, timeSeconds: number, reducedMotion: boolean, out: PedestrianState[]): number;
+
+export function advancePedestrianTime(tau: number, simDeltaSeconds: number, speedMultiplier: number, maxVisualSpeed: number): number;
+export function pedestrianOpacity(zoom: number, fadeStart: number, fadeEnd: number): number;   // 0 at or below start, 1 at or above end, linear
+
+export type PedestrianDecision = 'keep' | 'turnOff';
+export function decidePedestrians(i: { layerOn: boolean; frameTimesMs: readonly number[] }): PedestrianDecision;
+```
+
+- **Seeding (18.4).** `pedestrianSeed` is FNV-1a over the `runId` string. Figure `i` draws all its random values from `seededRandom(seed, i)`, so figure `i` is the same whatever the count `N` (18.6 subset rule, Property 25). There is no `Math.random`, `Date` or `performance` (the existing purity lint covers it).
+- **Eligible edges.** Edges of the roads artifact with at least `minEdgeMeters` (20) of length, sorted by `edgeId`. Figure `i` picks an edge by length-weighted selection from its own random stream (cumulative length, binary search), so long streets get more figures, then a start distance, a side (left or right of travel) and a `heightScale` in 0.92 to 1.08.
+- **Count (18.6).** `N = min(maxCount, floor(totalEligibleKm × perKilometer))`.
+- **Path.** The edge centerline is converted to the local plane, offset by `offsetMeters` along the averaged vertex normals (a miter clamp of 2× the offset limits the spike at sharp corners), and converted back to WGS84. `cumulativeMeters` is the polyline distance along the offset path. A path whose offset polyline collapses below `minEdgeMeters` is skipped and the next figure index is used, which keeps the sequence deterministic.
+- **State (18.3).** (`t` below is Pedestrian_Time τ, see the next bullet.) With `d = startMeters + walkSpeedMps × t` and period `2L`, the travelled distance is the triangle wave `x = d mod 2L` folded to `x ≤ L ? x : 2L − x`. Position is interpolated along `cumulativeMeters`; heading is the segment bearing, reversed on the return half. `cycle = frac(distanceWalkedTotal / PEDESTRIAN_STRIDE_METERS)` with the unfolded `d`. With `reducedMotion`, `t` is 0 (18.13). Output is written into `out`, allocating nothing per call.
+- **Pedestrian_Time and speed cap (18.25, 18.27, OQ-2).** `advancePedestrianTime(τ, simΔ, speed, cap)` returns `τ + simΔ × min(1, cap / max(speed, 1))`. The layer keeps one `τ` in its own state: it sets `τ` to the clock time on a seek, scrub or step (detected from the clock snapshot's time jump larger than one frame at the current speed, or the same `onSeek` signal the camera gets), and advances it from the clock delta otherwise. A paused clock gives `simΔ = 0`, so `τ` and the figures freeze. At 8x and 16x `τ` still advances every playing frame, so the figures keep walking at no more than `cap` times wall speed (4x). Because `τ` lags the clock between seeks at 8x and 16x, figure state is a pure function of `τ`, not of the clock time alone; the determinism claim of 18.3 is therefore "same `runId` and same `τ` give the same figures", and `τ` equals the clock time at every seek.
+- **Fade (18.26, 18.27).** `pedestrianOpacity` is applied as the material opacity of the three meshes (`transparent: true`, `depthWrite: false` only while `0 < opacity < 1`). At opacity 0 the layer sets `visible = false` and skips the draw calls and the matrix update. The value comes from `map.getZoom()` read once per `render`. It is not time-smoothed, so it needs no Reduced_Motion branch. The Pedestrian_Label and toggle state do not depend on it.
+- **Isolation (18.7, 18.8).** The module's imports are `constants`, `height` types and `RoadEdge`/`LngLat` types. An ESLint block for `packages/playback/src/pedestrian*.ts` forbids imports of `interpolator`, `track-window`, `grouper`, `view-model`, `live-feed`, `detail`, `scene-summary`; and a block for the feature forbids `layers/pedestrian-*` from importing `vehicle-layer`, `telemetry-layer` and `congestion-layer`. The lint fixtures of task 1.2 style cover both.
+- **Layer (18.1, 18.2, 18.15, 18.21).** `createPedestrianLayer(opts)` returns a `CustomLayerInterface` with `id: 'simtj-pb-pedestrians'`, `type: 'custom'`, `renderingMode: '3d'`, drawn before `simtj-pb-vehicles`. It creates its own `THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl })` with `autoClear = false` and calls `renderer.resetState()` before each render (PB-17). It uses three `InstancedMesh` objects: torso and head (one merged geometry), left leg and right leg (geometry pivoted at the hip). Each frame it writes the body matrix from `lngLatToLocal`, `headingToRotationZ`, `scaleAt` and the height; each leg matrix is the body matrix times a rotation about the local x axis of `±LEG_SWING_DEGREES × sin(2π × cycle)`, and the torso gets a vertical bob of `0.03 m × |sin(2π × cycle)|`. Draw calls are 3 for any count. Capacity is `plan.count` rounded up to a multiple of 64. Height uses `placeHeights` and `resolveBaseHeights` with a separate `last` map, and re-samples only when the clock time, terrain state or plan changed (18.15). `onRemove` disposes geometries, materials and the renderer; context loss follows the Vehicle_Layer path (PB-9).
+- **Figures.** Low-poly boxes and a sphere-like head (8 segments), a neutral grey-brown palette not used by any vehicle class, roughly 1.7 m tall. They are not pickable: no event handlers and no raycast.
+- **Label (18.9, 18.10, 18.16).** `PedestrianToggle` is a `<button aria-pressed>` named by `playback.pedestrians.toggle`. `PedestrianLabel` renders `playback.pedestrians.label` as visible text in the corner of the 3D view whenever the layer is mounted, and does not depend on hover or focus. The Scene_Summary line reads `playback.pedestrians.summary` with the count.
+- **Default (A-21, PB-18).** Off. The state is a `useState` in the session and is not persisted. The layer mounts only when `vm` includes `vehicles` (REPLAY) and the toggle is on and the plan has at least one figure; otherwise the toggle is disabled with `playback.pedestrians.unavailable` (18.11, 18.12).
+- **Fallback (18.19, 18.20).** `decidePedestrians` is `turnOff` exactly when `layerOn` and `fpsOverWindow(frameTimesMs) < FPS_FALLBACK_THRESHOLD`, else `keep`; it has no output that turns the layer on (Property 27). `fpsOverWindow` is extracted from `decideVisibleCount` in `detail.ts` and exported, with no behavior change. In the Playback_Loop's once-per-second tick, the order is: `decidePedestrians` first; on `turnOff` the loop calls `onPedestriansAutoOff()`, clears the frame-time ring buffer and skips `decideVisibleCount` for that tick, so the vehicle count is judged on frames drawn without the figures. The loop never turns the layer on. The user toggle is the only way back. If fps is still low afterwards, the existing 6.5 reduction applies.
+- **Scene_Summary (18.9, 18.23).** `buildSceneSummary` gets an optional input `ambientCount: number | null` and returns `ambient: { count: number } | null`. `perGroup`, `shownCount` and `totalCount` are computed exactly as before and never read `ambientCount`.
+- **Measurement (18.18).** The bench grid becomes vehicles {100, 300} × terrain {off, on} × pedestrians {off, on at `MAX_AMBIENT_PEDESTRIANS`}. `report.ts` prints the new column, and `PERFORMANCE.md` gets rows and hypotheses marked "not measured" until a human run records numbers.
+
+### Module layout additions
+
+```text
+packages/playback/src/
+├── camera-rig.ts          clampView, applyCameraOp, followRateForSpeed, stepFollow
+├── heading-smooth.ts      smoothHeading, sampleSmoothedHeading
+├── camera-mode.ts         reduceCameraMode
+├── focus-targets.ts       interpolateSpeeds, rankFocusTargets, nearestByScreen
+├── pedestrians.ts         pedestrianSeed, seededRandom, planPedestrians, pedestrianStateAt
+├── pedestrian-fallback.ts decidePedestrians
+├── detail.ts              (existing) exports fpsOverWindow
+└── scene-summary.ts       (existing) gains camera and ambient fields
+
+apps/web/src/features/playback/
+├── camera/                camera-controller.ts, camera-keymap.ts, CameraPanel.tsx, CameraKeyHelp.tsx,
+│                          ReduceMotionToggle.tsx, use-reduced-motion.ts, FocusPanel.tsx, vehicle-pick.ts
+├── layers/                pedestrian-layer.ts, pedestrian-mesh-factory.ts   (layer-ids.ts gains simtj-pb-pedestrians)
+├── pedestrians/           PedestrianToggle.tsx, PedestrianLabel.tsx, use-pedestrian-session.ts
+└── controls/playback-loop.ts   (existing) calls camera.onFrame(dt) and the pedestrian fallback
+```
+
+### New constants (`constants.ts`)
+
+`CAMERA_PITCH_MIN_DEGREES` 0, `CAMERA_PITCH_MAX_DEGREES` 70, `CAMERA_PAN_STEP_VIEWPORT_FRACTION` 0.2, `CAMERA_ROTATE_STEP_DEGREES` 15, `CAMERA_PITCH_STEP_DEGREES` 5, `CAMERA_ZOOM_STEP` 0.5, `CAMERA_EASE_DURATION_MS` 600, `FOCUS_GLIDE_DURATION_MS` 1500, `CAMERA_MAX_DT_SECONDS` 0.1, `FOLLOW_RATE_AT_1X` 3, `FOLLOW_RATE_AT_16X` 10, `FOLLOW_PITCH_DEGREES` 55, `FOLLOW_PITCH_MIN_DEGREES` 45, `FOLLOW_PITCH_MAX_DEGREES` 60, `FOLLOW_MAX_ROTATION_DEG_PER_SECOND` 30, `FOLLOW_MAX_VERTICAL_SPEED_MPS` 6, `FOLLOW_MAX_VERTICAL_ACCEL_MPS2` 4, `PRESET_OVERVIEW_PITCH_DEGREES` 30, `PRESET_STREET_PITCH_DEGREES` 70, `PRESET_STREET_ZOOM` 18, `HEADING_SMOOTH_WINDOW_SECONDS` 0.6, `PEDESTRIAN_MAX_VISUAL_SPEED` 4, `PEDESTRIAN_FADE_ZOOM_START` 14.5, `PEDESTRIAN_FADE_ZOOM_END` 16, `FOLLOW_DEADZONE_METERS` 8, `FOLLOW_LOOKAHEAD_MAX_METERS` 15, `FOLLOW_LOOKAHEAD_FULL_SPEED_MPS` 10, `FOLLOW_SNAP_DISTANCE_METERS` 200, `FOLLOW_REDUCED_MIN_INTERVAL_MS` 1000, `VEHICLE_PICK_RADIUS_PIXELS` 24, `STOPPED_SPEED_MPS` 0.5, `STOPPED_CLUSTER_RADIUS_METERS` 20, `STOPPED_CLUSTER_MIN_VEHICLES` 3, `CLUSTER_EDGE_SNAP_METERS` 10, `FOCUS_LIST_SIZE` 5, `FOCUS_PADDING_METERS` 15, `FOCUS_MIN_EXTENT_METERS` 60, `MAX_AMBIENT_PEDESTRIANS` 300, `PEDESTRIANS_PER_KILOMETER` 12, `PEDESTRIAN_WALK_SPEED_MPS` 1.3, `PEDESTRIAN_SIDEWALK_OFFSET_METERS` 5.0, `PEDESTRIAN_MIN_EDGE_METERS` 20, `PEDESTRIAN_STRIDE_METERS` 1.4. All are hypotheses (A-19, A-21), each with a comment naming `PERFORMANCE.md` or the usability review.
+
+### Message_Catalog keys added (`playback` namespace)
+
+The same rules as the existing key groups: `en-US` values are the quoted strings of Requirements 16 to 18, each has an `es-MX` value, and they are requested from `web-shell-agent` with X-05.
+
+- Camera: `camera.group` ("Camera" / "Cámara"), `camera.keyHelp`, `camera.sceneName` ("3D replay scene" / "Escena de reproducción 3D"), `camera.pan{Up,Down,Left,Right}`, `camera.rotate{Left,Right}`, `camera.tilt{Up,Down}`, `camera.zoom{In,Out}`, `camera.reset`, `camera.reduceMotion`, `camera.reduceMotionSystem`, `announce.camera.{followStarted,followStopped,targetLost,focused,reset}`.
+- Focus: `focus.followNearest`, `focus.stopFollowing`, `focus.resumeFollow`, `focus.showBusiest` ("Show busiest area" / "Mostrar el área más activa"), `focus.reason.{cluster,slowest,busiest}`, `focus.scope.{wholeRun,atTime}`, `focus.noEdgeMetrics`, `focus.near`, `focus.provenance`, `camera.presets.{group,overview,streetLevel,topDown,follow,noVehicle}`. The removed per-kind list keys (`focus.kind.*`, `focus.noStopped`, `focus.action`) are not added.
+- Pedestrians: `pedestrians.toggle`, `pedestrians.label` ("Ambient pedestrians, not simulated" / "Peatones ambientales, no simulados"), `pedestrians.summary`, `pedestrians.unavailable`, `pedestrians.autoOff`, `announce.pedestrians.{on,off}`.
+
+The wording avoids the Banned_Wording_List and any count that reads as demand ("pedestrian flow", "foot traffic") (16.16, 18.9).
+
 ## Data Models
 
 This spec declares no wire shape. It reads these contracts.
@@ -918,6 +1179,63 @@ Target: `buildPlaybackLog`. **Validates: Requirements 8.11**
 
 Target: `bindLiveFeed`, `reduceLiveFeed`, `liveDots`, `effectiveRunStatus`, `derivePlaybackView`. **Validates: Requirements 15.10** (and 7.2, 7.3, 7.5, 13.4, 15.5, 15.6, 15.8)
 
+### Property 21: Follow smoothing does not depend on the frame rate
+
+*For any* constant target state (position, heading, speed), any starting camera and focus, any speed multiplier in the clock's allowed set, and any two partitions of the same total wall `dt` into steps of 1 ms to `CAMERA_MAX_DT_SECONDS`, repeated `stepFollow` calls with `reducedMotion` false end at the same camera within 1e-9 metres. The result also equals the closed form `goal + (start − goal) × exp(−rate × totalDt)` within 1e-9 metres with `rate = followRateForSpeed(speed)`, after the first step has set the focus. `followRateForSpeed` is non-decreasing in speed and equals `FOLLOW_RATE_AT_1X` at 1 and `FOLLOW_RATE_AT_16X` at 16. A step larger than `CAMERA_MAX_DT_SECONDS` gives the same result as a step of exactly that cap.
+
+Target: `stepFollow`, `followRateForSpeed`. **Validates: Requirements 17.4, 17.23**
+
+### Property 22: Camera views and follow steps stay inside the limits
+
+*For any* `RigView`, `RigLimits` (pitch 0 to 70, zoom range, a bounds box inside the service region) and sequence of up to 100 `CameraOp` values and `stepFollow` calls with random targets and `dt`, every result has pitch in `[pitchMin, pitchMax]`, zoom in `[minZoom, maxZoom]`, a center inside `bounds`, and a bearing in (−180, 180]. `stepFollow` returns a center, a bearing and a vertical offset and never a pitch or zoom, so pitch and zoom are unchanged by it (bearing is covered by Property 29). After convergence on a constant target inside the bounds, the east and north offsets from the target are each at most `deadzoneMeters + lookAheadMaxMeters`, and the look-ahead is zero when `speedMps < stoppedSpeedMps`.
+
+Target: `clampView`, `applyCameraOp`, `stepFollow`. **Validates: Requirements 16.2, 16.3, 17.5, 17.6, 17.7, 17.23**
+
+### Property 23: Focus ranking is grounded, ordered and independent of input order
+
+*For any* generated edge-metric rows, roads edges, vehicle states with speeds and shuffled copies of the same inputs, `rankFocusTargets` returns equal results for every shuffle, repeated calls return equal results, each list has at most `FOCUS_LIST_SIZE` entries, and `busiestEdge` is sorted by `occupancyPercent` descending then `edgeId` ascending, `slowestEdge` by `meanSpeedMps` ascending then `edgeId` ascending, `stoppedCluster` by size descending then smallest `vehicleId` ascending. Every `value`, `edgeId` and `vehicleId` appears in the inputs. Every cluster member has `speed < stoppedSpeedMps`, every cluster has at least `STOPPED_CLUSTER_MIN_VEHICLES` members, and a cluster `extent` contains all its members.
+
+Target: `rankFocusTargets`. **Validates: Requirements 17.14, 17.15, 17.24** (and 17.13)
+
+### Property 24: The camera view survives a trip through 2D
+
+*For any* `RigView` inside the bounds and any sequence of up to 50 `CameraOp` values applied in 3D, the model "write the clamped view to Shared_View_State, switch to 2D, switch back to 3D" (`clampView`, then `deriveEntryCamera`, then `reconcileCamera` against an unclamped map) returns the last written center and zoom exactly, a bearing within 0.1 degrees, and a pitch equal to the last written pitch when that pitch is at least 45 and 60 otherwise. The restored Camera_Mode is `free` in every case.
+
+Target: `applyCameraOp`, `clampView`, `deriveEntryCamera`, `reconcileCamera`, `reduceCameraMode`. **Validates: Requirements 16.14** (and 16.12, 16.13, 1.1, 1.2)
+
+### Property 25: Pedestrian plans are deterministic, contained and cap-stable
+
+*For any* `runId`, roads edges (1 to 200 edges of 5 to 2,000 m), `maxCount` in 0..`MAX_AMBIENT_PEDESTRIANS` and `perKilometer`, `planPedestrians` called twice returns equal plans, also when the edges are given in another order. `plan.count ≤ maxCount`. For `n ≤ m`, the paths of the plan with cap `n` are the first `n` paths of the plan with cap `m`. For any time `t`, every `pedestrianStateAt` position lies within 1e-6 metres of its path polyline, `headingDeg` is in `[0, 360)` and `cycle` is in `[0, 1)`. For two different `runId` values the first path differs for at least one of 50 sampled pairs (the seed matters). With `reducedMotion` true the state at any `t` equals the state at `t = 0`.
+
+Target: `pedestrianSeed`, `planPedestrians`, `pedestrianStateAt`. **Validates: Requirements 18.3, 18.4, 18.6, 18.13, 18.22**
+
+### Property 26: Ambient pedestrians never change the vehicle summary
+
+*For any* vehicle list grouped by `groupVehicles`, any `totalCount ≥` its length and any `ambientCount` in `null` or 0..`MAX_AMBIENT_PEDESTRIANS`, `buildSceneSummary` returns the same `perGroup`, `shownCount` and `totalCount` as with `ambientCount = null`, and returns `ambient` with that count only when it is not `null`.
+
+Target: `buildSceneSummary`. **Validates: Requirements 18.23** (and 18.8, 18.9)
+
+### Property 27: The pedestrian fallback only turns the layer off, and only at low fps
+
+*For any* frame-time window and `layerOn` flag, `decidePedestrians` returns `turnOff` exactly when `layerOn` is true and `fpsOverWindow` is defined and below `FPS_FALLBACK_THRESHOLD`, and `keep` otherwise. It never returns a value that turns an off layer on, and `layerOn = false` always gives `keep`.
+
+Target: `decidePedestrians`, `fpsOverWindow`. **Validates: Requirements 18.24** (and 18.19)
+
+### Property 28: Pedestrian time is capped, never frozen while playing, and the fade is monotone
+
+*For any* sequence of up to 100 steps of `advancePedestrianTime` with `simΔ ≥ 0` and speed multipliers from the clock's allowed set (including 8 and 16), and `cap` in [1, 8], `τ` is non-decreasing; each step advances `τ` by at most `cap × wallDt` where `simΔ = speed × wallDt`; each step with `simΔ > 0` strictly increases `τ`; a step with `simΔ = 0` leaves `τ` unchanged; and `τ` after a seek equals the seek time. For any zoom values `z1 ≤ z2`, `pedestrianOpacity(z1) ≤ pedestrianOpacity(z2)`, the value is in [0, 1], is 0 at or below the fade start and 1 at or above the fade end.
+Target: `advancePedestrianTime`, `pedestrianOpacity`. **Validates: Requirements 18.25, 18.26, 18.27**
+
+### Property 29: Follow orientation changes are rate-limited
+
+*For any* sequence of up to 100 `stepFollow` calls with generated target headings (including 359 → 1 wraparound), terrain heights, wall `dt` in 1 ms to 250 ms and speeds, each bearing step is at most `FOLLOW_MAX_ROTATION_DEG_PER_SECOND × min(dt, CAMERA_MAX_DT_SECONDS)` along the shortest arc (plus 1e-9); on a constant heading the bearing converges to it; with `reducedMotion` true the bearing never changes after the first step; the vertical speed never exceeds `FOLLOW_MAX_VERTICAL_SPEED_MPS` and its change per step never exceeds `FOLLOW_MAX_VERTICAL_ACCEL_MPS2 × dt`.
+Target: `stepFollow`. **Validates: Requirements 17.7, 17.25**
+
+### Property 30: Smoothed vehicle heading does not overshoot and depends only on time
+
+*For any* generated track window, vehicle and time `t`, `sampleSmoothedHeading` returns a value on the shortest arc between the smallest and largest of the sampled window headings when those lie within a half circle, equals the raw heading for a window of constant heading, returns the same value on a repeated call and after a fresh clock `seek(t)`, and `smoothHeading` of a constant list returns that heading normalized to [0, 360).
+Target: `smoothHeading`, `sampleSmoothedHeading`. **Validates: Requirements 16.21, 17.26**
+
 ## Error Handling
 
 Every user-visible error renders through the shell `ErrorMessage` (Error_Presenter) or a `playback` catalog string, with `t('errors.reference', { correlationId })` where a correlation ID exists. Every error path renders no vehicles and no telemetry dots, and sets the data-mode slot to `NO_RUN`.
@@ -949,6 +1267,11 @@ Every user-visible error renders through the shell `ErrorMessage` (Error_Present
 | Terrain source absent | `terrainSourceId` null | toggle disabled + 14.6 text | none | unchanged |
 | Terrain TileJSON or tile failure | map `error` with `sourceId` | toggle off + 14.7 text | `PLAYBACK_TERRAIN_UNAVAILABLE` | unchanged (14.8) |
 | Low fps | `decideVisibleCount` | 6.5 text | none | unchanged |
+| Low fps with ambient pedestrians on | `decidePedestrians` returns `turnOff` | "Ambient pedestrians turned off to keep playback smooth." and one announcement (18.19); no vehicle reduction on that tick | `PLAYBACK_PEDESTRIANS_AUTO_OFF` (`runId`, `count`, `durationMs`) | unchanged |
+| Roads artifact missing or no edge long enough | plan `count` 0 | pedestrian toggle disabled with the 18.11 text | none | unchanged |
+| Follow target no longer in the scene | `interpolateAt` omits it | camera stays, mode `free`, "The followed vehicle left the scene." (17.10) | none | unchanged |
+| No per-edge metrics for the run | `edgeMetrics` null | edge lists disabled with the 5.5 text (17.21) | none | unchanged |
+| No stopped vehicles at the clock time | empty cluster list | "No stopped vehicles at this simulation time." (17.22) | none | unchanged |
 | WebGL context lost | `webglcontextlost` | 11.3 text + "Reload 3D view" + "Open 2D view" | `PLAYBACK_CONTEXT_LOST` | paused |
 | Exception in render or prerender | layer `try/catch` → `onLayerError` → React rethrow | Feature_Boundary fallback (11.4) | `PLAYBACK_RENDER_ERROR` with `runId`, `correlationId` | unmounted |
 
@@ -965,9 +1288,9 @@ PBT applies to Playback_Core and to the placement and logging modules, because t
 
 ### Property-based tests
 
-- **Library and budget.** `fast-check` with the repo's central configuration (`fc.configureGlobal` in `vitest.setup.ts`, 100 runs, seed reported on failure). No property overrides the budget. Each of Properties 1 to 20 is one test.
+- **Library and budget.** `fast-check` with the repo's central configuration (`fc.configureGlobal` in `vitest.setup.ts`, 100 runs, seed reported on failure). No property overrides the budget. Each of Properties 1 to 27 is one test.
 - **Naming.** Each test is named `Property N: <title>` and carries a comment `Feature: 3d-playback, Property N: <property text>` and `Validates: Requirements X.Y`.
-- **Location.** Properties 1, 3 to 18 run in `packages/playback/src/*.test.ts` under `pnpm --filter @simtj/playback test` (12.3). Property 2 runs in `apps/web/src/features/playback/layers/placement.test.ts`, Property 19 in `logging.test.ts` and Property 20 in `session/live-feed-binding.test.ts` (stubbed App_Event_Bus with `on`, `subscribe` and `get`), under `pnpm --filter @simtj/web test`. The placement test imports `MercatorCoordinate` from `maplibre-gl`. If the v6 ESM build cannot load in the Vitest `jsdom` environment, the test moves to `test:browser`, which is Vitest browser mode in the shell (WS-8).
+- **Location.** Properties 21 to 25 and 27 run in `packages/playback/src/*.test.ts` (`camera-rig`, `focus-targets`, `pedestrians`, `pedestrian-fallback`, and `camera-mode` for Property 24), and Property 26 in `scene-summary.property-26.test.ts`, all under `pnpm --filter @simtj/playback test`. Properties 1, 3 to 18 run in `packages/playback/src/*.test.ts` under `pnpm --filter @simtj/playback test` (12.3). Property 2 runs in `apps/web/src/features/playback/layers/placement.test.ts`, Property 19 in `logging.test.ts` and Property 20 in `session/live-feed-binding.test.ts` (stubbed App_Event_Bus with `on`, `subscribe` and `get`), under `pnpm --filter @simtj/web test`. The placement test imports `MercatorCoordinate` from `maplibre-gl`. If the v6 ESM build cannot load in the Vitest `jsdom` environment, the test moves to `test:browser`, which is Vitest browser mode in the shell (WS-8).
 - **Generators.** `packages/playback/src/testing/arbitraries.ts` builds the track-window, clock-op, chunk-layout and ramp arbitraries. They use the `TrajectoryChunk`, `TelemetrySample` and `BboxWgs84` arbitraries from `@simtj/contracts/testing`, so generated documents are contract-valid. Generators include unknown `vehicleType` strings, headings outside `[0, 360)` before the pre-pass, and fractional sample intervals.
 - **Counterexamples.** A shrunk failure is fixed and committed as an example test, never deleted or weakened.
 
@@ -992,6 +1315,15 @@ PBT applies to Playback_Core and to the placement and logging modules, because t
 | Fallbacks | No WebGL2 shows 11.2 and "Open 2D view" keeps `map.view`. A simulated `webglcontextlost` pauses and shows 11.3. A layer throw reaches the Feature_Boundary and logs `PLAYBACK_RENDER_ERROR`. |
 | Purity and isolation | Lint fixtures: an import of `three` in `packages/playback` fails `pnpm lint` (12.1, after X-04). An import from `features/editor` fails (1.6). An import from `features/realtime` fails the `web-shell-auth` `no-restricted-imports` rule (15.4). A grep test finds no `mqtt`, `aws-iot-device-sdk`, `new WebSocket`, `EventSource` or `createRealtimeController` in `features/playback` (15.4). A grep test finds no SUMO projection code (3.1). |
 | Catalog (15.9) | `waitingForLiveSamples` and `noRun` have `en-US` and `es-MX` values. |
+| Camera keys and panel (16.4 to 16.7) | `cameraKeyToAction` table including modifiers and Shift on `+`. No key is mapped by both `keyToAction` and `cameraKeyToAction`. Every key action has a Camera_Panel button with the same effect (assert the same `CameraOp`). The canvas container has `tabindex`, `role="application"`, the accessible name and `aria-describedby` to the key help. Announcements once per action, none on steps (spy on `announce`). Names in both locales. |
+| Reduced motion (16.9 to 16.11) | With reduced motion on (system or toggle), a spy map receives only `jumpTo` and `panBy` with `animate: false` for every public controller method, never `easeTo` or `flyTo`. A `matchMedia` `change` event flips the effective value without a remount. The toggle is pressed and disabled while the system setting is on. |
+| Camera and clock isolation (16.15) | The clock snapshot, the Label_Bar slot value and the vehicle instance matrices are identical before and after a scripted camera session. The `CameraControllerDeps.clock` type has `snapshot` only. |
+| Follow (17.1 to 17.12) | Nearest vehicle by ties on `vehicleId`. A click inside and outside the pick radius. Pan ends follow; rotate and zoom do not. A seek of more than 200 m cuts with `jumpTo`. The target leaving the scene returns to `free` and announces. Reduced motion re-centers at most once per second with an injected `nowMs`. Follow starts only from a user action. |
+| Focus (17.13 to 17.22) | "Show busiest area" over the `baseline-real` edge metrics fixture and the committed run chunk: the reason line and the shown value equal the document value for the picked edge. A cluster is picked at a time with stopped vehicles; at a time with none the slowest edge is picked and the reason line names the edge reason, never stopped vehicles. No edge metrics and no cluster disables the button with the 17.21 text. The glide duration is `FOCUS_GLIDE_DURATION_MS` and a spy map sees `jumpTo`, never `easeTo`, under Reduced_Motion. Nothing moves until the button is activated (17.12). Activating an edge target sets `selectedFeature`; a cluster does not. Framing stays inside the bounds. |
+| Camera controls and follow (16.17 to 16.22, 17.4 to 17.9) | A spy map: drag orbits, right and Shift drag pan, scroll zooms, double-click calls `centerOn`; `dragPan`, `dragRotate` and `doubleClickZoom` are off and restored on `dispose`. Camera operations work with the clock paused and never call `play`, `pause` or `seek`. A seek or scrub cuts (`jumpTo`), at any distance. A drag ends follow and shows "Resume follow"; zoom does not; "Resume follow" re-enters the same vehicle or hides with the 17.10 announcement. `onFrame` receives the wall delta and speed, and a test with a 16x clock and 16 ms wall frames shows a camera step equal to the 16 ms step, not 256 ms. Presets set the documented pitch, zoom and bearing, "Follow" is disabled with no visible vehicle, and each preset announces once. |
+| Pedestrians (18.1 to 18.17) | The plan for a fixture `runId` and the Zona Río roads is byte-identical across two builds and differs for another `runId`. A fake map: the layer id, `renderingMode: '3d'`, 3 `InstancedMesh` objects, `mesh.count` equal to the plan count at 10 and at 300 figures, `renderer.info.render.calls` constant. `onRemove` and two replays leave `renderer.info.memory` at its pre-mount values. Toggle default off, `aria-pressed`, label text visible while on, not shown while off, not mounted in `LIVE` or on error. No pedestrian module imports a traffic module (lint fixture). No storage API is touched by the toggle. The 18.16 and 18.19 announcements fire once. |
+| Pedestrian speed and fade (18.25 to 18.27) | At 16x for 10 s of wall time the figure positions change every frame and the `τ` advance equals 4 s, not 160 s. Paused: no change. After a seek the state equals the state at the clock time. Zoom 12 gives opacity 0 and no draw calls, zoom 17 gives opacity 1, the Pedestrian_Label stays visible at zoom 12 with the toggle on. |
+| Pedestrian fallback loop (18.19, 18.20) | With a fake `raf` and frame times at 15 fps with the layer on: the first tick turns it off, clears the ring buffer and does not change the vehicle count; the next tick with low fps and the layer off applies 6.5. The layer never turns on again without the toggle. |
 
 ### Browser and integration tests
 
@@ -1033,6 +1365,19 @@ pnpm --filter @simtj/web bench:playback   # benchmark (X-05), never in watch mod
 | PB-13 | Benchmark fixture | A seeded synthetic fixture generated at run time (not committed) for local runs, and a real `dev` run for G4 evidence. | A committed fixture of about 10 to 30 MB, which `.gitignore` rules discourage. |
 | PB-14 | Run from `map.view` without a query parameter | Write it into `?runId=` with a `replace` navigation, so the Realtime_Host, which reads only the route, starts the controller for the run the module shows. A terminal status on `realtime.runState` ends LIVE at once; failure copy still comes from a repeated `GET /runs/{runId}`. | Leave the URL bare. A non-terminal run opened that way would never get LIVE dots. |
 | PB-15 | 404 mid-session (project `deleting`) | End the session as not found and drop decoded chunks, so nothing from a project the server hides stays on screen. | Keep showing decoded chunks until the user leaves. Rejected: it shows data of a project that no longer resolves. |
+| PB-16 | Camera smoothing `dt` (resolved, OQ-1) | The real wall delta capped at `CAMERA_MAX_DT_SECONDS`, never the clock's scaled delta. The follow rate scales with playback speed (`followRateForSpeed`, gentle at 1x, tighter at 16x). The target position is the interpolated vehicle position at the clock time. Seek and scrub cut. The camera stays interactive while paused (A-20). | The scaled simulation delta, as the `game-camera-systems` adapter says. It snaps at 16x and never converges while paused. Rejected by the agreed UX decision. |
+| PB-17 | Renderer for the Pedestrian_Layer | Its own `THREE.WebGLRenderer` on the map's `gl`, with `resetState()` before each render, in a separate custom layer. | One shared Three.js host for vehicles and pedestrians. That changes the shipped Vehicle_Layer and couples their disposal. |
+| PB-18 | Pedestrian default (resolved, OQ-3) | Off for every Role, session memory only (A-21). | On by default. It adds an unmeasured frame cost and invites reading figures as data. |
+| PB-19 | Reduced motion source | System `prefers-reduced-motion` OR the in-module toggle; the toggle can only add reduction (A-25). | An in-module setting that can override the system setting. Rejected: it can undo an accessibility preference. |
+| PB-20 | Follow ends on manual drag | A pointer orbit or pan drag, or a pan key or button, returns to `free` and shows "Resume follow"; zoom, keyboard rotate and keyboard tilt keep following (agreed UX; supersedes "orbit keeps following"). | Keep following until Escape. Users then fight the camera when they try to look elsewhere. |
+| PB-25 | Follow camera orientation | Behind and above the vehicle, pitch 45 to 60, bearing eased to heading with a rotation-rate cap, no roll, vertical speed and acceleration caps; bearing fixed under Reduced_Motion (supersedes "follow never rotates the bearing"). | A fixed-bearing chase camera, which loses the vehicle at corners. Comfort is verified in the manual check (task 34). |
+| PB-26 | Pedestrian speed at 8x and 16x (resolved, OQ-2) | Keep walking with a capped visual speed (`PEDESTRIAN_MAX_VISUAL_SPEED`), never frozen; fade out at overview zoom. | Freeze above 4x. Rejected: a frozen figure reads as a broken scene. |
+| PB-27 | Focus entry point | One "Show busiest area" button with a reason line, glide 1.5 s, cut under Reduced_Motion, opt-in only (supersedes the three per-kind lists). | Ranked lists per kind. More choice, more clutter, and a list invites reading it as a leaderboard. |
+| PB-28 | Pointer mapping | Drag orbits, right or Shift-drag pans, scroll zooms, double-click centers, through one custom handler. | MapLibre defaults (left drag pans, right drag rotates). Rejected by the agreed UX decision, at the cost of a custom handler (R-12). |
+| PB-21 | Study_Area_Bounds source | `NetworkRevision.bboxWgs84` from the network artifact request, else the roads collection extent. The feature reads no bounding box today. | The study-area `boundary`, which needs another request. |
+| PB-22 | Focus targets | Whole-run edge metrics for edges, time-local stopped clusters for the current time (A-23). | A time-resolved edge ranking, which needs X-11. |
+| PB-23 | Fallback order | Turn the pedestrians off first, reset the frame window, and only then reduce vehicles. The layer never re-enables itself. | Reduce vehicles first. That removes data to keep decoration. |
+| PB-24 | Pan keys | Screen-relative "up, down, left, right" (matches MapLibre keyboard pan). | Geographic north-south-east-west, which flips meaning when the bearing is not 0. |
 
 ## Cross-spec gaps
 
@@ -1048,6 +1393,10 @@ pnpm --filter @simtj/web bench:playback   # benchmark (X-05), never in watch mod
 | X-08 | `simulation-agent`, `geo-agent` | A committed Zona Río run trajectory fixture (`fixtures/zona-rio/run-baseline/chunk-*.json.gz`, manifest, FCD lane mapping per frame). | 3.5 alignment and 14.13 terrain tests (A-04). |
 | X-09 | `realtime-agent` | **Resolved (`realtime-mqtt` 6.3, 13.7).** The "Open replay" link targets `/projects/{projectId}/playback?runId={runId}`. | Keeps the 3D Player path on a `run.replay` route. |
 | X-10 | `web-shell-agent` | Confirm `useCurrentRole()` is the Session_Role accessor (A-09) and that `--focus-ring` is the focus token. | 13.1, 10.8. |
+| X-11 | `contracts-agent` (optional, not blocking) | Time-sliced per-edge metrics: `EdgeMetrics` per interval (for example 60 s), plus a per-edge `sampleCount` or `sampledSeconds`. `simulation-agent` writes it from SUMO `edgeData` with a period. | 17.14 ranks whole-run averages (A-23). A ranking at the clock time, and a guard against an edge averaged over very few vehicles, need it. Not an edit by this spec. |
+| X-12 | `contracts-agent`, `simulation-agent` (optional, not blocking) | An `edgeId` per vehicle in `TrajectoryChunk` frames, or a vehicle-to-edge index artifact. | 17.16 attributes a stopped cluster to an edge only by nearest-edge snapping. Not an edit by this spec. |
+| X-13 | `geo-agent` (optional, not blocking) | Sidewalk geometry, or a road class property, in the roads artifact (OQ-5). | 18.5 offsets centerlines because no sidewalk geometry exists, and cannot skip motorway-class edges. |
+| X-14 | `web-shell-agent` | The new `playback` catalog keys (section "Message_Catalog keys added") with `es-MX` review, added to the X-05 request. | Shared files, serialized PRs. |
 
 ## Risks
 
@@ -1061,3 +1410,8 @@ pnpm --filter @simtj/web bench:playback   # benchmark (X-05), never in watch mod
 | R-06 | Linear interpolation at 1 s samples cuts corners at junctions (requirements R-03). | Visible only at high zoom. The alignment test uses frame positions, not interpolated ones. |
 | R-07 | Building coverage for Zona Río in the MapTiler style is incomplete (A-05). | Check before G4. 2.3 shows the truthful message. |
 | R-08 | Visual terrain suggests slope effects (requirements R-07). | Terrain_Note in the view and in the Scene_Summary. |
+| R-13 | Ambient figures are read as simulated or observed pedestrians. | Default off, the persistent Pedestrian_Label, a separate Scene_Summary line, no value in any metric, the isolation lint (18.8). |
+| R-14 | A second Three.js renderer on the shared WebGL context corrupts GL state for the Vehicle_Layer, or the reverse. | `resetState()` in both layers, a browser test that draws both and reads `gl.getError()`, the memory check of 18.21. Fall back to a shared host (PB-17 alternative) if the test fails. |
+| R-15 | Single-letter camera keys collide with screen-reader browse keys. | `role="application"` only on the focused canvas container, a button for every operation, a key review with a screen-reader user (OQ-4). |
+| R-16 | Follow and focus add camera motion that can cause discomfort. | They start only from a user action, follow turns the bearing at a capped rate with no roll and capped vertical motion, a seek cuts instead of sweeping, the camera uses capped wall time, comfort is checked with people (task 34), Reduced_Motion replaces every ease with a cut. |
+| R-17 | An edge with very low average speed over a handful of vehicles ranks as "slowest" and misleads. | The panel labels values as whole-run simulated averages; X-11 adds a sample count so low-sample edges can be filtered. |

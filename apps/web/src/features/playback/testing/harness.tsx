@@ -91,6 +91,8 @@ export interface HarnessOptions {
   run?: Record<string, unknown>;
   api?: (call: FetchCall) => Response | undefined;
   chunkStatus?: number;
+  /** Replaces `deps.matchMedia`, for the reduced-motion tests. */
+  matchMedia?: PlaybackDeps['matchMedia'];
   /** Wraps the view, for example in an error boundary. */
   boundary?: (children: ReactElement) => ReactElement;
 }
@@ -165,7 +167,7 @@ export function renderPlayback(o: HarnessOptions): Harness {
     caf: () => undefined,
     nowMs: () => now.value,
     every: timers.every,
-    matchMedia: undefined,
+    matchMedia: o.matchMedia,
   };
   const ui: ReactElement = (
     <RuntimeConfigProvider config={CONFIG}>

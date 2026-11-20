@@ -2,7 +2,7 @@
 // serious or critical violations, with `color-contrast` on, for a SUCCEEDED replay (stubbed
 // endpoints, the real SUMO baseline chunk) and for the WebGL fallback, in both Supported_Locales.
 import axe from 'axe-core';
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { installEventBus } from '../../shared/events/use-bus';
 import type { Locale } from '../../shared/i18n/locale';
@@ -62,6 +62,96 @@ describe.each(LOCALES)('Feature: 3d-playback, axe-core, %s', (locale) => {
       expect(h.bus.get('labels.dataMode').playback).toBe('NO_RUN');
     });
     expect(document.querySelector('canvas')).toBeNull();
+    const violations = await seriousViolations();
+    expect(violations, describeViolations(violations)).toEqual([]);
+  }, 60_000);
+});
+
+// Camera, focus and pedestrian states (task 32.2; Requirements 10.7, 10.8, 16.5, 16.6, 18.9): zero
+// serious or critical violations, including `color-contrast` on the pedestrian label and the focus ring
+// on every new button, in both Supported_Locales.
+const NAMES: Record<
+  Locale,
+  Record<'follow' | 'panLeft' | 'resume' | 'pedestrians' | 'busiest' | 'label', string>
+> = {
+  'en-US': {
+    follow: 'Follow nearest vehicle',
+    panLeft: 'Pan left',
+    resume: 'Resume follow',
+    pedestrians: 'Ambient pedestrians (decorative)',
+    busiest: 'Show busiest area',
+    label: 'Ambient pedestrians, not simulated',
+  },
+  'es-MX': {
+    follow: 'Seguir al vehículo más cercano',
+    panLeft: 'Desplazar a la izquierda',
+    resume: 'Reanudar seguimiento',
+    pedestrians: 'Peatones ambientales (decorativos)',
+    busiest: 'Mostrar el área más activa',
+    label: 'Peatones ambientales, no simulados',
+  },
+};
+
+async function openReplayAtBusyMinute(locale: Locale): Promise<void> {
+  const f = await loadRealFixture();
+  renderBrowserPlayback({ role: 'simtj-admin', fixture: f, locale });
+  const slider = await screen.findByRole('slider', {}, { timeout: 30_000 });
+  await waitFor(() => {
+    expect(document.querySelector('canvas.maplibregl-canvas')).not.toBeNull();
+  });
+  fireEvent.change(slider, { target: { value: '2560' } });
+}
+
+async function startFollow(locale: Locale): Promise<void> {
+  const follow = await screen.findByRole('button', { name: NAMES[locale].follow });
+  await waitFor(
+    () => {
+      fireEvent.click(follow);
+      expect(screen.queryByRole('button', { name: NAMES[locale].panLeft })).not.toBeNull();
+      // Following shows the stop button in place of the follow button.
+      expect(screen.queryByRole('button', { name: NAMES[locale].follow })).toBeNull();
+    },
+    { timeout: 30_000 },
+  );
+}
+
+describe.each(LOCALES)('Feature: 3d-playback, axe-core camera and pedestrians, %s', (locale) => {
+  it('camera panel, presets and Show busiest area open have no serious or critical violations (16.5, 16.6)', async () => {
+    await openReplayAtBusyMinute(locale);
+    await screen.findByRole('button', { name: NAMES[locale].busiest });
+    const violations = await seriousViolations();
+    expect(violations, describeViolations(violations)).toEqual([]);
+  }, 60_000);
+
+  it('follow active has no serious or critical violations', async () => {
+    await openReplayAtBusyMinute(locale);
+    await startFollow(locale);
+    const violations = await seriousViolations();
+    expect(violations, describeViolations(violations)).toEqual([]);
+  }, 60_000);
+
+  it('follow ended with Resume follow shown has no serious or critical violations (16.22)', async () => {
+    await openReplayAtBusyMinute(locale);
+    await startFollow(locale);
+    fireEvent.click(screen.getByRole('button', { name: NAMES[locale].panLeft }));
+    await screen.findByRole('button', { name: NAMES[locale].resume });
+    const violations = await seriousViolations();
+    expect(violations, describeViolations(violations)).toEqual([]);
+  }, 60_000);
+
+  it('pedestrians on with the label have no serious or critical violations (18.9)', async () => {
+    await openReplayAtBusyMinute(locale);
+    const toggle = await screen.findByRole('button', { name: NAMES[locale].pedestrians });
+    await waitFor(
+      () => {
+        expect((toggle as HTMLButtonElement).disabled).toBe(false);
+      },
+      { timeout: 30_000 },
+    );
+    fireEvent.click(toggle);
+    await waitFor(() => {
+      expect(screen.getAllByText(NAMES[locale].label).length).toBeGreaterThan(0);
+    });
     const violations = await seriousViolations();
     expect(violations, describeViolations(violations)).toEqual([]);
   }, 60_000);

@@ -2,8 +2,8 @@
 
 Runs the same steps as ``run_build`` up to the artifacts: ``build_default_request``, the default
 Time_Profile, the zone index and ``build_artifacts`` with the real ``od2trips`` and ``duarouter``.
-It stops before the manifest, because the Contract ``DefaultProfile`` still rejects a motorcycle
-class split (see ``fixtures/zona-rio/demand-1.1.0/README.md``). Volumes are synthetic assumptions.
+It stops before the manifest, which `build-default` writes (see
+``fixtures/zona-rio/demand-1.1.0/README.md``). Volumes are synthetic assumptions.
 """
 
 from __future__ import annotations

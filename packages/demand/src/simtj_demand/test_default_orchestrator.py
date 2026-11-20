@@ -351,14 +351,6 @@ def test_the_stub_tool_runner_is_never_used_by_a_default_build(
     assert runner.calls == []  # the fake pipeline ran no tool
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "BLOCKED on contracts-agent: Contract DefaultProfile.vehicleClassSplit accepts only "
-        "passenger and truck, so a 1.1.0 manifest fails DemandRevisionManifest validation. "
-        "Remove this mark when DefaultProfile accepts motorcycle and motorcycleVehiclesPerHour."
-    ),
-)
 def test_default_1_1_0_build_publishes_motorcycles_and_records_the_version(
     tmp_path: Path, net_bytes: bytes, fixture_zone_set: dict[str, Any], fake_pipeline: None
 ) -> None:

@@ -86,10 +86,20 @@ def test_1_1_0_artifacts_rebuild_with_identical_checksums(tmp_path: Path) -> Non
     outputs = build_1_1_0_artifacts(tmp_path)
     actual = artifact_checksums(outputs)
     expected = _sums(FIXTURE_DIR)
-    assert set(expected) == set(ARTIFACT_FILES)
+    assert set(expected) == {*ARTIFACT_FILES, "manifest.json"}
+    assert _sha(FIXTURE_DIR / "manifest.json") == expected["manifest.json"]
+    manifest = json.loads((FIXTURE_DIR / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["assumptionsVersion"] == "default-demand-1.1.0"
+    assert manifest["demandRevisionId"] == "demand-fixture-zona-rio-default-v1-1-0"
+    assert {a["role"]: a["checksum"] for a in manifest["artifacts"]} == {
+        "odInputs": expected["od-inputs.json"],
+        "vtypes": expected["vtypes.add.xml"],
+        "trips": expected["trips.trips.xml"],
+        "routes": expected["routes.rou.xml"],
+    }
     mismatches = [
         f"MISMATCH {name}: expected {expected[name]} actual {actual[name]}"
-        for name in expected
+        for name in ARTIFACT_FILES
         if actual[name] != expected[name]
     ]
     assert not mismatches, "\n".join(mismatches)

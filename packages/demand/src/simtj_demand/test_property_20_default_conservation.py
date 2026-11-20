@@ -12,13 +12,18 @@ from collections import defaultdict
 from fractions import Fraction
 from typing import Any
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 from simtj_contracts import DefaultDemandInputs
 
 from simtj_demand.allocation import cell_trip_total
 from simtj_demand.conftest import FixtureNetwork
-from simtj_demand.default_assumptions import ASSUMPTIONS_1_0_0
+from simtj_demand.default_assumptions import (
+    ASSUMPTIONS_1_0_0,
+    ASSUMPTIONS_1_1_0,
+    DefaultAssumptions,
+)
 from simtj_demand.default_request import build_default_request, gateway_capacity
 from simtj_demand.errors import BuilderError
 from simtj_demand.testing.default_strategies import INTERNAL_ZONE_ID, default_inputs
@@ -26,13 +31,15 @@ from simtj_demand.testing.default_strategies import INTERNAL_ZONE_ID, default_in
 HUGE_BUDGET = 10**9  # unscaled: the budget is far above any generated total
 
 
-def oracle_pair_volumes(net: Any, inputs: DefaultDemandInputs) -> dict[tuple[str, str], int]:
+def oracle_pair_volumes(
+    net: Any, inputs: DefaultDemandInputs, assumptions: DefaultAssumptions
+) -> dict[tuple[str, str], int]:
     """Requirement 16.6 (a) to (c), exact, rounded half up once per pair."""
     t, u = Fraction("0.3"), Fraction("0.15")
     source: dict[str, int] = defaultdict(int)
     sink: dict[str, int] = defaultdict(int)
     for gateway in inputs.gateway_edges:
-        capacity = gateway_capacity(net, gateway.edge_id, ASSUMPTIONS_1_0_0)
+        capacity = gateway_capacity(net, gateway.edge_id, assumptions)
         if capacity is None:
             continue
         if gateway.direction in ("IN", "BOTH"):
@@ -58,8 +65,9 @@ def oracle_pair_volumes(net: Any, inputs: DefaultDemandInputs) -> dict[tuple[str
     return {k: int(v * 2 + 1) // 2 for k, v in pairs.items() if int(v * 2 + 1) // 2 > 0}
 
 
+@pytest.mark.parametrize("base", [ASSUMPTIONS_1_0_0, ASSUMPTIONS_1_1_0], ids=["1.0.0", "1.1.0"])
 def test_property_20_split_conserves_pair_volumes_and_scaling_never_raises_a_cell(
-    fixture_network: FixtureNetwork, fixture_net: Any
+    fixture_network: FixtureNetwork, fixture_net: Any, base: DefaultAssumptions
 ) -> None:
     """Feature: synthetic-demand, Property 20: Conservation of pair volumes and scaling bound.
 
@@ -69,7 +77,7 @@ def test_property_20_split_conserves_pair_volumes_and_scaling_never_raises_a_cel
 
     @given(default_inputs(edge_ids), st.integers(min_value=50, max_value=10_000))
     def check(inputs: DefaultDemandInputs, budget: int) -> None:
-        unscaled_assumptions = dataclasses.replace(ASSUMPTIONS_1_0_0, trip_budget=HUGE_BUDGET)
+        unscaled_assumptions = dataclasses.replace(base, trip_budget=HUGE_BUDGET)
         try:
             unscaled = build_default_request(
                 fixture_net, inputs, unscaled_assumptions, project_id="prj-test"
@@ -81,14 +89,14 @@ def test_property_20_split_conserves_pair_volumes_and_scaling_never_raises_a_cel
             for c in unscaled.request.od_matrix
         }
         assert unscaled.profile["budgetScale"] == 1.0
-        # Passenger plus truck equals the pair volume of 16.6, for every pair.
+        # The classes of the split in use sum to the pair volume of 16.6, for every pair.
         by_pair: dict[tuple[str, str], int] = defaultdict(int)
         for (origin, destination, _vehicle_class), volume in before.items():
             by_pair[(origin, destination)] += volume
-        assert dict(by_pair) == oracle_pair_volumes(fixture_net, inputs)
+        assert dict(by_pair) == oracle_pair_volumes(fixture_net, inputs, base)
 
         # The same inputs under a smaller budget: scaling floors, never raises a cell, fits budget.
-        small = dataclasses.replace(ASSUMPTIONS_1_0_0, trip_budget=budget)
+        small = dataclasses.replace(base, trip_budget=budget)
         scaled = build_default_request(fixture_net, inputs, small, project_id="prj-test")
         after = {
             (c.origin_zone_id, c.destination_zone_id, c.vehicle_class): c.vehicles_per_hour

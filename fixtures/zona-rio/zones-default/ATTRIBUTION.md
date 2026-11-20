@@ -10,6 +10,6 @@ by the Default_Zone_Set_Builder (geospatial-persistence Requirement 30).
   for the study area box and Surrounding_Zones beside the box sides where vehicle edges cross
   the boundary. They are not observed catchments or administrative boundaries.
 - `default-demand-inputs.json` is the `DefaultDemandInputs` object of assumptions
-  `default-demand-1.0.0`. It holds no volume.
+  `default-demand-1.1.0`. It holds no volume.
 - Regenerate with `node packages/geospatial/dist/tools/zona-rio-default-zones.js` after
   `pnpm --filter @simtj/geospatial build`. Output is byte-identical.

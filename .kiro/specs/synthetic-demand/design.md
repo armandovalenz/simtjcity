@@ -995,7 +995,7 @@ A fresh study area gets a synthetic demand revision with no user input. `geospat
 *For all* generated Default_Demand_Inputs, the request passes `validate_semantics` with no issue, every Traffic_Input names an edge of its Surrounding_Zone, every `vehiclesPerHour` is an integer of at least 1, and the Cell_Trip_Total sum is at most the trip budget. **Validates: Requirements 16.4, 16.5, 16.7, 16.8, 16.16** (`test_property_19_default_valid_request.py`).
 
 ### Property 20: Pair volumes are conserved and scaling never increases a cell
-*For all* generated Default_Demand_Inputs, the `passenger` and `truck` volumes of every zone pair sum to the pair volume of criterion 6 before scaling, and after `budgetScale` no cell exceeds its unscaled volume. **Validates: Requirements 16.6, 16.7, 16.17** (`test_property_20_default_conservation.py`).
+*For all* generated Default_Demand_Inputs, the volumes of the Vehicle_Classes of the split in use (`passenger` and `truck` under 1.0.0, plus `motorcycle` under 1.1.0) of every zone pair sum to the pair volume of criterion 6 before scaling, and after `budgetScale` no cell exceeds its unscaled volume. **Validates: Requirements 16.6, 16.7, 16.17** (`test_property_20_default_conservation.py`).
 
 ## Error Handling
 

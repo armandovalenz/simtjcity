@@ -129,7 +129,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - **Owner:** `geo-agent`.
     - **Property 13: The class split is exact and within one vehicle of the share** (`test_property_13_class_split.py`).
     - **Validates: Requirements 14.4, 14.10**
-  - [ ] 5.3 Use the split in `build_default_request` and keep 1.0.0 stable
+  - [x] 5.3 Use the split in `build_default_request` and keep 1.0.0 stable
     - **Owner:** `geo-agent`.
     - `build_default_request` reads the table by `assumptionsVersion`; for 1.1.0 it emits `passenger`, `motorcycle` and `truck` OD_Cells with the `VTYPE_DEFAULTS` motorcycle vType and no other class; for 1.0.0 it is unchanged. Record the class split and the motorcycle volume in `assumptions.defaultProfile`, keep `origin` `DEFAULT`, `synthetic` true and `dataLabel` `SYNTHETIC_DEMAND`.
     - Add a rebuild test: the Zona Río fixture with `default-demand-1.0.0` keeps its committed checksums; a 1.1.0 build adds a fixture under `fixtures/zona-rio/demand-1.1.0/` with checksums. Add an unroutable-motorcycle threshold example (`DEMAND_UNROUTABLE_THRESHOLD`).
@@ -143,7 +143,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - In `.kiro/specs/synthetic-demand/requirements.md` amend Requirement 16 criterion 2 (the split values per version) and criterion 8 (motorcycle allowed from `default-demand-1.1.0`), in its own spec PR. Prepare the D-15 successor text for X-05 and include it in the PR description.
     - _Requirements: 14.8_
 
-- [ ] 6. Checkpoint - producers merged
+- [x] 6. Checkpoint - producers merged
   - Ensure all tests pass, ask the user if questions arise. Confirm X-03 fixture, X-04 answer and the contract prerequisites exist before task 7.1 and task 9.9.
 
 - [x] 7. Playback core (`packages/playback/src/scene/`)

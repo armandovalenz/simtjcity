@@ -46,8 +46,9 @@ def test_the_table_is_keyed_by_version_and_holds_both_published_versions() -> No
 
 def test_the_literal_versions_equal_the_contract_constants() -> None:
     assert VERSION_1_1_0 == DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT
-    # The current default is a published row (1.0.0 now, 1.1.0 after the contracts flip).
-    assert DEFAULT_DEMAND_ASSUMPTIONS_VERSION in {VERSION_1_0_0, VERSION_1_1_0}
+    # The current default is the published 1.1.0 row; 1.0.0 stays published for old builds.
+    assert DEFAULT_DEMAND_ASSUMPTIONS_VERSION == VERSION_1_1_0
+    assert VERSION_1_0_0 in DEFAULT_ASSUMPTIONS
     assert current_assumptions().assumptions_version == DEFAULT_DEMAND_ASSUMPTIONS_VERSION
 
 

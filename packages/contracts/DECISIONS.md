@@ -1351,3 +1351,84 @@ additively; every existing document and fixture stays valid and no `schemaVersio
   `profile-motorcycle-share-on-1-0-0`, `profile-motorcycle-rate-on-1-0-0`,
   `profile-split-with-motorcycle-not-one`, `profile-motorcycle-rate-negative`.
 - `DEFAULT_DEMAND_ASSUMPTIONS_VERSION` is unchanged (`default-demand-1.0.0`).
+
+### DC-45 — Live telemetry carries every vehicle (ADR-013): `part`/`partCount`, `vehicleType`, per-part cap
+
+**Chosen.** The per-sample vehicle cap of DC-3 (200) is removed as a product
+limit. One telemetry sample taken at one simulation time may be split into
+`partCount` parts. Every part is its own `run.telemetry` event carrying the same
+`simTimeSeconds`. Parts of one sample do **not** share the event `sequence`:
+`isNewerEvent` (11.9) accepts an event only when its `sequence` is strictly
+greater than the last one seen, so parts with an equal `sequence` would be
+dropped as stale. Each part gets the next `sequence`; the parts of one sample are
+consecutive, carry equal `simTimeSeconds`, and numbers `part` 1..`partCount`. A
+consumer starts a new sample when it sees `part` 1 and treats the sample as
+complete when it has seen `partCount` parts. New and changed names:
+
+- `TelemetrySample.part` (int, 1..`MAX_TELEMETRY_PARTS`) and
+  `TelemetrySample.partCount` (int, 1..`MAX_TELEMETRY_PARTS`), both required.
+  RF-41: `part` ≤ `partCount`, one `INVARIANT_VIOLATED` at `/part` (nested as
+  `/sample/part` on a `run.telemetry` event). The Python twin is
+  `check_telemetry_sample` and the refined `TelemetrySample` / `RunTelemetryEvent`.
+- `TelemetryVehicle.vehicleType`, optional, the open pattern
+  `^[a-z][a-z0-9_]{0,31}$` of `TrajectoryChunk` (`VehicleTypeSchema`), so the
+  browser can draw a type icon and falls back to a generic marker for an unknown
+  or absent type.
+- `MAX_TELEMETRY_VEHICLES` is **removed** (not aliased). An alias would have to
+  keep 200 or silently change meaning; a removal makes every consumer fail to
+  compile or import, which is the signal we want.
+- `MAX_TELEMETRY_VEHICLES_PER_PART` = **260**, `MAX_TELEMETRY_PARTS` = **80**
+  (safety ceiling: 80 × 260 = 20,800 vehicles ≥ 20,000).
+- `MAX_MQTT_PAYLOAD_BYTES` 65,536 → **131,072**, the AWS IoT Core hard limit per
+  message. Raising a bound is MINOR. DC-3 chose 65,536 only to fit 200 vehicles.
+
+**Arithmetic (worst case, UTF-8 JSON).** The bound is derived from the widest
+value each field can serialize to, not from typical data:
+
+| Field | Worst case | Bytes |
+|---|---|---|
+| `{"vehicleId":"` | fixed | 14 |
+| `vehicleId` | 128 × `"` (valid per `[!-.0-~]`), each JSON-escaped to `\"` | 256 |
+| `","position":[` | fixed | 14 |
+| longitude, latitude | `-1.2345678901234567e-100` (24 chars each) + `,` | 49 |
+| `],"speedMps":` | fixed | 13 |
+| `speedMps` | `1.2345678901234567e-100` | 23 |
+| `,"headingDeg":` | fixed | 14 |
+| `headingDeg` | same form | 23 |
+| `,"vehicleType":"` | fixed | 16 |
+| `vehicleType` | 32 chars | 32 |
+| `"}` | fixed | 2 |
+| **one vehicle** | | **456** |
+
+One part: envelope and sample header (ids at `MAX_ID_SUFFIX_LENGTH` 48,
+`sequence` 2^53−1, `part`/`partCount` 80) = 389 bytes, plus 260 × 456 plus 259
+commas = **119,208 bytes** (measured in `sizes-and-lifecycle.test.ts`, which
+builds that exact document, parses it through the contract and asserts
+≤ 120,000). That leaves about 11.9 KB under 131,072. 261 vehicles would also fit
+(119,665); 262 would not (120,122), so 260 is a round value under the ~120 KB
+budget, not an edge.
+
+**Consequence the producer must know.** 260 is the *schema* ceiling for a
+pathological part. Typical vehicles are about 150 bytes (short ids, 6-decimal
+numbers), so a producer that fills a part by serialized bytes fits roughly 800
+per part and sends far fewer messages than `ceil(n / 260)`. The contract only
+guarantees that any part with ≤ 260 vehicles fits; it does not require the
+runner to send exactly 260. A producer that splits by bytes must still never
+exceed 260 per part and 80 parts per sample, and must report a sample that would
+exceed 80 parts as a failure rather than truncate silently.
+
+**Compatibility.** Not a `schemaVersion` bump (1.0.0 is unreleased, see the
+CHANGELOG). Required `part`/`partCount` make a message from a runner built
+before DC-45 fail validation in a consumer built after it, and the reverse
+direction fails on the unknown keys (`strictObject`). Telemetry is transient (not
+persisted, one run at a time), so runner, realtime service and web are released
+together. `vehicleType` is optional, so an old document with no type still
+parses. A single-part sample is `part: 1, partCount: 1`.
+
+**Losing alternatives.** (1) Make `part`/`partCount` optional with an implied 1/1
+default: rejected because it makes "absent" and "1 of 1" two spellings of one
+state and weakens the `part ≤ partCount` check. (2) Keep `MAX_TELEMETRY_VEHICLES`
+as a deprecated alias at 200: rejected, see above. (3) Pack telemetry in a
+compact array form to fit more per message: rejected here, it changes the whole
+telemetry shape and is a separate measurable optimization once real payload
+bytes exist.

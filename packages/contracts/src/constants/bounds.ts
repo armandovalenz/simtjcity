@@ -28,8 +28,12 @@ export const MAX_COMPARISON_RUNS = 4;
 export const MAX_FINDINGS = 50;
 export const MAX_POLYGON_VERTICES = 1_000;
 export const MAX_SUMO_ID_LENGTH = 128;
-export const MAX_TELEMETRY_VEHICLES = 200; // DC-3 †
-export const MAX_MQTT_PAYLOAD_BYTES = 65_536;
+// DC-45: the AWS IoT Core hard limit is 131,072 bytes (128 KB) per message. A
+// telemetry part is sized to ~120 KB worst case, so one sample is split into
+// parts instead of capped. Arithmetic is in DECISIONS.md DC-45.
+export const MAX_TELEMETRY_VEHICLES_PER_PART = 260; // DC-45 †
+export const MAX_TELEMETRY_PARTS = 80; // DC-45 †
+export const MAX_MQTT_PAYLOAD_BYTES = 131_072; // DC-45 (was 65,536, DC-3)
 export const MAX_FRAMES_PER_TRAJECTORY_CHUNK = 200_000; // †
 export const MAX_TRAJECTORY_KEYS = 9_999;
 export const MAX_TRAJECTORY_CHUNK_INDEX = 9_999;
@@ -237,7 +241,8 @@ export const BOUNDS = Object.freeze({
   MAX_FINDINGS,
   MAX_POLYGON_VERTICES,
   MAX_SUMO_ID_LENGTH,
-  MAX_TELEMETRY_VEHICLES,
+  MAX_TELEMETRY_VEHICLES_PER_PART,
+  MAX_TELEMETRY_PARTS,
   MAX_MQTT_PAYLOAD_BYTES,
   MAX_FRAMES_PER_TRAJECTORY_CHUNK,
   MAX_TRAJECTORY_KEYS,

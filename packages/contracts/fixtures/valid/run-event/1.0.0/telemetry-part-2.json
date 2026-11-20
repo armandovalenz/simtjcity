@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "eventId": "ev-007",
+  "runId": "run-zonario01",
+  "sequence": 11,
+  "type": "run.telemetry",
+  "occurredAt": "2026-11-01T09:02:30Z",
+  "correlationId": "11111111-2222-3333-4444-555555555555",
+  "sample": {
+    "simTimeSeconds": 1830,
+    "part": 2,
+    "partCount": 2,
+    "vehicles": [
+      {
+        "vehicleId": "veh-3",
+        "position": [
+          -117.01,
+          32.51
+        ],
+        "speedMps": 6.5,
+        "headingDeg": 45
+      }
+    ]
+  }
+}

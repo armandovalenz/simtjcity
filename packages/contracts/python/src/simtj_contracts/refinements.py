@@ -1076,6 +1076,17 @@ def check_run_completed_event(
     return issues
 
 
+def check_telemetry_sample(part: int, part_count: int) -> list[RefinementIssue]:
+    """RF-41 for ``TelemetrySample`` (11.7, DC-45).
+
+    The Python twin of the TS ``TelemetrySampleSchema`` ``.superRefine``: ``part`` must
+    not exceed ``partCount``, else one ``INVARIANT_VIOLATED`` at ``/part``.
+    """
+    if part > part_count:
+        return [RefinementIssue(path=("part",), field_code="INVARIANT_VIOLATED")]
+    return []
+
+
 _MAX_SIM_TIME_SECONDS_TRAJ = MAX_SIM_TIME_SECONDS
 
 

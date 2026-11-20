@@ -4962,14 +4962,25 @@ class Vehicle(ContractModel):
         str,
         Field(alias="vehicleId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
     ]
+    vehicle_type: Annotated[
+        str | MISSING,
+        Field(
+            alias="vehicleType",
+            max_length=32,
+            min_length=1,
+            pattern="^[a-z][a-z0-9_]{0,31}$",
+        ),
+    ] = MISSING
 
 
 class Sample(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
+    part: Annotated[int, Field(ge=1, le=80)]
+    part_count: Annotated[int, Field(alias="partCount", ge=1, le=80)]
     sim_time_seconds: Annotated[float, Field(alias="simTimeSeconds", ge=0.0, le=86400.0)]
-    vehicles: Annotated[list[Vehicle], Field(max_length=200)]
+    vehicles: Annotated[list[Vehicle], Field(max_length=260)]
 
 
 class RunEvent5(ContractModel):
@@ -5963,14 +5974,25 @@ class Vehicle1(ContractModel):
         str,
         Field(alias="vehicleId", max_length=128, min_length=1, pattern="^[!-.0-~]{1,128}$"),
     ]
+    vehicle_type: Annotated[
+        str | MISSING,
+        Field(
+            alias="vehicleType",
+            max_length=32,
+            min_length=1,
+            pattern="^[a-z][a-z0-9_]{0,31}$",
+        ),
+    ] = MISSING
 
 
 class TelemetrySample(ContractModel):
     model_config = ConfigDict(
         extra="forbid",
     )
+    part: Annotated[int, Field(ge=1, le=80)]
+    part_count: Annotated[int, Field(alias="partCount", ge=1, le=80)]
     sim_time_seconds: Annotated[float, Field(alias="simTimeSeconds", ge=0.0, le=86400.0)]
-    vehicles: Annotated[list[Vehicle1], Field(max_length=200)]
+    vehicles: Annotated[list[Vehicle1], Field(max_length=260)]
 
 
 class TimeProfile4(ContractModel):

@@ -1,5 +1,7 @@
 {
   "simTimeSeconds": 120,
+  "part": 1,
+  "partCount": 1,
   "vehicles": [
     {
       "vehicleId": "veh1",
@@ -8,7 +10,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh1",
@@ -17,7 +20,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh2",
@@ -26,7 +30,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh3",
@@ -35,7 +40,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh4",
@@ -44,7 +50,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh5",
@@ -53,7 +60,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh6",
@@ -62,7 +70,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh7",
@@ -71,7 +80,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh8",
@@ -80,7 +90,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh9",
@@ -89,7 +100,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh10",
@@ -98,7 +110,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh11",
@@ -107,7 +120,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh12",
@@ -116,7 +130,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh13",
@@ -125,7 +140,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh14",
@@ -134,7 +150,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh15",
@@ -143,7 +160,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh16",
@@ -152,7 +170,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh17",
@@ -161,7 +180,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh18",
@@ -170,7 +190,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh19",
@@ -179,7 +200,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh20",
@@ -188,7 +210,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh21",
@@ -197,7 +220,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh22",
@@ -206,7 +230,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh23",
@@ -215,7 +240,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh24",
@@ -224,7 +250,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh25",
@@ -233,7 +260,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh26",
@@ -242,7 +270,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh27",
@@ -251,7 +280,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh28",
@@ -260,7 +290,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh29",
@@ -269,7 +300,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh30",
@@ -278,7 +310,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh31",
@@ -287,7 +320,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh32",
@@ -296,7 +330,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh33",
@@ -305,7 +340,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh34",
@@ -314,7 +350,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh35",
@@ -323,7 +360,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh36",
@@ -332,7 +370,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh37",
@@ -341,7 +380,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh38",
@@ -350,7 +390,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh39",
@@ -359,7 +400,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh40",
@@ -368,7 +410,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh41",
@@ -377,7 +420,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh42",
@@ -386,7 +430,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh43",
@@ -395,7 +440,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh44",
@@ -404,7 +450,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh45",
@@ -413,7 +460,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh46",
@@ -422,7 +470,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh47",
@@ -431,7 +480,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh48",
@@ -440,7 +490,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh49",
@@ -449,7 +500,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh50",
@@ -458,7 +510,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh51",
@@ -467,7 +520,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh52",
@@ -476,7 +530,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh53",
@@ -485,7 +540,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh54",
@@ -494,7 +550,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh55",
@@ -503,7 +560,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh56",
@@ -512,7 +570,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh57",
@@ -521,7 +580,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh58",
@@ -530,7 +590,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh59",
@@ -539,7 +600,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh60",
@@ -548,7 +610,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh61",
@@ -557,7 +620,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh62",
@@ -566,7 +630,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh63",
@@ -575,7 +640,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh64",
@@ -584,7 +650,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh65",
@@ -593,7 +660,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh66",
@@ -602,7 +670,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh67",
@@ -611,7 +680,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh68",
@@ -620,7 +690,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh69",
@@ -629,7 +700,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh70",
@@ -638,7 +710,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh71",
@@ -647,7 +720,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh72",
@@ -656,7 +730,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh73",
@@ -665,7 +740,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh74",
@@ -674,7 +750,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh75",
@@ -683,7 +760,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh76",
@@ -692,7 +770,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh77",
@@ -701,7 +780,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh78",
@@ -710,7 +790,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh79",
@@ -719,7 +800,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh80",
@@ -728,7 +810,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh81",
@@ -737,7 +820,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh82",
@@ -746,7 +830,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh83",
@@ -755,7 +840,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh84",
@@ -764,7 +850,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh85",
@@ -773,7 +860,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh86",
@@ -782,7 +870,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh87",
@@ -791,7 +880,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh88",
@@ -800,7 +890,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh89",
@@ -809,7 +900,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh90",
@@ -818,7 +910,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh91",
@@ -827,7 +920,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh92",
@@ -836,7 +930,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh93",
@@ -845,7 +940,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh94",
@@ -854,7 +950,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh95",
@@ -863,7 +960,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh96",
@@ -872,7 +970,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh97",
@@ -881,7 +980,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh98",
@@ -890,7 +990,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh99",
@@ -899,7 +1000,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh100",
@@ -908,7 +1010,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh101",
@@ -917,7 +1020,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh102",
@@ -926,7 +1030,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh103",
@@ -935,7 +1040,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh104",
@@ -944,7 +1050,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh105",
@@ -953,7 +1060,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh106",
@@ -962,7 +1070,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh107",
@@ -971,7 +1080,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh108",
@@ -980,7 +1090,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh109",
@@ -989,7 +1100,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh110",
@@ -998,7 +1110,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh111",
@@ -1007,7 +1120,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh112",
@@ -1016,7 +1130,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh113",
@@ -1025,7 +1140,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh114",
@@ -1034,7 +1150,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh115",
@@ -1043,7 +1160,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh116",
@@ -1052,7 +1170,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh117",
@@ -1061,7 +1180,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh118",
@@ -1070,7 +1190,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh119",
@@ -1079,7 +1200,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh120",
@@ -1088,7 +1210,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh121",
@@ -1097,7 +1220,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh122",
@@ -1106,7 +1230,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh123",
@@ -1115,7 +1240,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh124",
@@ -1124,7 +1250,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh125",
@@ -1133,7 +1260,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh126",
@@ -1142,7 +1270,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh127",
@@ -1151,7 +1280,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh128",
@@ -1160,7 +1290,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh129",
@@ -1169,7 +1300,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh130",
@@ -1178,7 +1310,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh131",
@@ -1187,7 +1320,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh132",
@@ -1196,7 +1330,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh133",
@@ -1205,7 +1340,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh134",
@@ -1214,7 +1350,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh135",
@@ -1223,7 +1360,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh136",
@@ -1232,7 +1370,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh137",
@@ -1241,7 +1380,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh138",
@@ -1250,7 +1390,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh139",
@@ -1259,7 +1400,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh140",
@@ -1268,7 +1410,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh141",
@@ -1277,7 +1420,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh142",
@@ -1286,7 +1430,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh143",
@@ -1295,7 +1440,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh144",
@@ -1304,7 +1450,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh145",
@@ -1313,7 +1460,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh146",
@@ -1322,7 +1470,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh147",
@@ -1331,7 +1480,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh148",
@@ -1340,7 +1490,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh149",
@@ -1349,7 +1500,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh150",
@@ -1358,7 +1510,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh151",
@@ -1367,7 +1520,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh152",
@@ -1376,7 +1530,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh153",
@@ -1385,7 +1540,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh154",
@@ -1394,7 +1550,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh155",
@@ -1403,7 +1560,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh156",
@@ -1412,7 +1570,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh157",
@@ -1421,7 +1580,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh158",
@@ -1430,7 +1590,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh159",
@@ -1439,7 +1600,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh160",
@@ -1448,7 +1610,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh161",
@@ -1457,7 +1620,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh162",
@@ -1466,7 +1630,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh163",
@@ -1475,7 +1640,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh164",
@@ -1484,7 +1650,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh165",
@@ -1493,7 +1660,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh166",
@@ -1502,7 +1670,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh167",
@@ -1511,7 +1680,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh168",
@@ -1520,7 +1690,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh169",
@@ -1529,7 +1700,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh170",
@@ -1538,7 +1710,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh171",
@@ -1547,7 +1720,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh172",
@@ -1556,7 +1730,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh173",
@@ -1565,7 +1740,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh174",
@@ -1574,7 +1750,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh175",
@@ -1583,7 +1760,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh176",
@@ -1592,7 +1770,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh177",
@@ -1601,7 +1780,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh178",
@@ -1610,7 +1790,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh179",
@@ -1619,7 +1800,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh180",
@@ -1628,7 +1810,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh181",
@@ -1637,7 +1820,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh182",
@@ -1646,7 +1830,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh183",
@@ -1655,7 +1840,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh184",
@@ -1664,7 +1850,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh185",
@@ -1673,7 +1860,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh186",
@@ -1682,7 +1870,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh187",
@@ -1691,7 +1880,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh188",
@@ -1700,7 +1890,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh189",
@@ -1709,7 +1900,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh190",
@@ -1718,7 +1910,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh191",
@@ -1727,7 +1920,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh192",
@@ -1736,7 +1930,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh193",
@@ -1745,7 +1940,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh194",
@@ -1754,7 +1950,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh195",
@@ -1763,7 +1960,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh196",
@@ -1772,7 +1970,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh197",
@@ -1781,7 +1980,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh198",
@@ -1790,7 +1990,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh199",
@@ -1799,7 +2000,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     },
     {
       "vehicleId": "veh200",
@@ -1808,7 +2010,608 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 90
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh201",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh202",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh203",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh204",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh205",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh206",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh207",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh208",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh209",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh210",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh211",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh212",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh213",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh214",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh215",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh216",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh217",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh218",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh219",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh220",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh221",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh222",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh223",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh224",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh225",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh226",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh227",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh228",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh229",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh230",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh231",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh232",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh233",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh234",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh235",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh236",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh237",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh238",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh239",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh240",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh241",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh242",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh243",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh244",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh245",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh246",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh247",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh248",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh249",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh250",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh251",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh252",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh253",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh254",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh255",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh256",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh257",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh258",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh259",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
+    },
+    {
+      "vehicleId": "veh260",
+      "position": [
+        -117,
+        32.5
+      ],
+      "speedMps": 12.5,
+      "headingDeg": 90,
+      "vehicleType": "passenger"
     }
   ]
 }

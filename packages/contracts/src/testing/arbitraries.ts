@@ -26,6 +26,7 @@ import { CURRENT_SCHEMA_VERSION } from '../primitives/schema-version.js';
 import { ERROR_CODES, ERROR_CODE_TABLE } from '../errors/codes.js';
 import { DATA_LABELS, SYNTHETIC_DEMAND, SYNTHETIC_DEMAND_LIMITATION } from '../constants/labels.js';
 import { D02_METRICS } from '../constants/metrics.js';
+import { MAX_TELEMETRY_PARTS } from '../constants/bounds.js';
 import { SYSTEM_ACTOR_ID } from '../constants/default-demand.js';
 import { DEFAULT_DEMAND_STATUSES, GATEWAY_DIRECTIONS } from '../demand/default-demand.js';
 import { FAILURE_CATEGORIES, RUN_TRANSITIONS } from '../run/lifecycle.js';
@@ -1748,20 +1749,33 @@ const positionArbitrary: fc.Arbitrary<[number, number]> = fc
   )
   .map(([lon, lat]) => [Math.round(lon * 1e5) / 1e5, Math.round(lat * 1e5) / 1e5]);
 
-/** A `TelemetrySample` (11.7): a sim time and up to MAX_CORPUS_ARRAY vehicles. */
-export const telemetrySampleArbitrary = fc.record({
-  simTimeSeconds: fc.double({ min: 0, max: 86_400, noNaN: true, noDefaultInfinity: true }),
-  vehicles: fc.array(
+/**
+ * A `TelemetrySample` (11.7, DC-45): a sim time, `1 <= part <= partCount <=
+ * MAX_TELEMETRY_PARTS` (RF-41) and up to MAX_CORPUS_ARRAY vehicles, each with an
+ * optional open `vehicleType`.
+ */
+export const telemetrySampleArbitrary = fc
+  .integer({ min: 1, max: MAX_TELEMETRY_PARTS })
+  .chain((partCount) =>
     fc.record({
-      vehicleId: sumoIdArbitrary,
-      position: positionArbitrary,
-      speedMps: speedArbitrary,
-      headingDeg: headingArbitrary,
+      simTimeSeconds: fc.double({ min: 0, max: 86_400, noNaN: true, noDefaultInfinity: true }),
+      part: fc.integer({ min: 1, max: partCount }),
+      partCount: fc.constant(partCount),
+      vehicles: fc.array(
+        fc.record(
+          {
+            vehicleId: sumoIdArbitrary,
+            position: positionArbitrary,
+            speedMps: speedArbitrary,
+            headingDeg: headingArbitrary,
+            vehicleType: fc.stringMatching(/^[a-z][a-z0-9_]{0,15}$/),
+          },
+          { requiredKeys: ['vehicleId', 'position', 'speedMps', 'headingDeg'] },
+        ),
+        { maxLength: MAX_CORPUS_ARRAY },
+      ),
     }),
-    { maxLength: MAX_CORPUS_ARRAY },
-  ),
-});
-
+  );
 /** The envelope fields of every `RunEvent` member (11.1, 11.2). */
 const runEventCommonArbitrary = fc.record({
   schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.RunEvent),

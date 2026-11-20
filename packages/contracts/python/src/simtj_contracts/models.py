@@ -983,8 +983,34 @@ class RunResultsView(_gen.RunResultsView):
 # the public ``RunEvent`` union is built from the refined members.
 RunProgressEvent = _gen.RunEvent1
 RunWarningEvent = _gen.RunEvent3
-RunTelemetryEvent = _gen.RunEvent5
-TelemetrySample = _gen.TelemetrySample
+
+
+class TelemetrySample(_gen.TelemetrySample):
+    """``TelemetrySample`` with RF-41 (11.7, DC-45): ``part`` does not exceed ``partCount``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_telemetry_sample(self.part, self.part_count),
+        )
+        return self
+
+
+class RunTelemetryEvent(_gen.RunEvent5):
+    """``run.telemetry`` with RF-41 on the nested sample, reported at ``/sample/part``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        issues = refinements.check_telemetry_sample(self.sample.part, self.sample.part_count)
+        raise_refinement_issues(
+            type(self).__name__,
+            [
+                RefinementIssue(path=("sample", *issue.path), field_code=issue.field_code)
+                for issue in issues
+            ],
+        )
+        return self
 
 
 class RunStageEvent(_gen.RunEvent2):

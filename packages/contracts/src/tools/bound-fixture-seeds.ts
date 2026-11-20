@@ -1593,7 +1593,7 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         },
       },
       // run.telemetry: one vehicle so the telemetry SumoId, speed, heading and
-      // position bounds and MAX_TELEMETRY_VEHICLES are reached. Grown vehicles get
+      // position bounds and MAX_TELEMETRY_VEHICLES_PER_PART are reached. Grown vehicles get
       // a distinct vehicleId so no duplicate is a second defect.
       {
         document: {
@@ -1606,8 +1606,10 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           correlationId: CORRELATION_ID,
           sample: {
             simTimeSeconds: 120,
+            part: 1,
+            partCount: 1,
             vehicles: [
-              { vehicleId: 'veh1', position: [-117.0, 32.5], speedMps: 12.5, headingDeg: 90 },
+              { vehicleId: 'veh1', position: [-117.0, 32.5], speedMps: 12.5, headingDeg: 90, vehicleType: 'passenger' },
             ],
           },
         },
@@ -1621,14 +1623,16 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
       },
     ],
     // A TelemetrySample: `vehicles` holds one vehicle so the SumoId and numeric
-    // item bounds and the MAX_TELEMETRY_VEHICLES array bound are reached; grown
+    // item bounds and the MAX_TELEMETRY_VEHICLES_PER_PART array bound are reached; grown
     // vehicles get a distinct vehicleId.
     TelemetrySample: [
       {
         document: {
           simTimeSeconds: 120,
+          part: 1,
+          partCount: 1,
           vehicles: [
-            { vehicleId: 'veh1', position: [-117.0, 32.5], speedMps: 12.5, headingDeg: 90 },
+            { vehicleId: 'veh1', position: [-117.0, 32.5], speedMps: 12.5, headingDeg: 90, vehicleType: 'passenger' },
           ],
         },
         arrayItem: (pointer, index, template) => {

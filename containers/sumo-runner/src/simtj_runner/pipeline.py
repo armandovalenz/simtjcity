@@ -52,7 +52,7 @@ from simtj_runner.events import (
     TelemetryThrottle,
     progress_event,
     publish_safely,
-    telemetry_event,
+    telemetry_parts,
     warning_event,
 )
 from simtj_runner.exit_codes import CATEGORY_BY_EXIT, REPORTED_EXITS, RunnerExit
@@ -104,7 +104,13 @@ from simtj_runner.sumocfg import (
     tls_states_additional,
 )
 from simtj_runner.tools import Tools
-from simtj_runner.trajectories import TrajectoryError, chunk_frames, iter_fcd, trajectory_object
+from simtj_runner.trajectories import (
+    TrajectoryError,
+    chunk_frames,
+    iter_fcd,
+    trajectory_object,
+    vehicle_type_for,
+)
 from simtj_runner.upload import OrderedUploader
 
 CANDIDATE_ID_MAP_NAME: Final[str] = "candidate-id-map.json"
@@ -195,17 +201,67 @@ class _EngineHooks:
             # An empty sample must not use up the 2 s throttle window.
             sample = self._telemetry_throttle.maybe_sample(now, vehicles) if vehicles else None
             if sample:
-                self._publish(telemetry_event, sim_time_seconds=sim_time, vehicles=sample)
+                self._publish_telemetry(sim_time, sample)
+
+    def _publish_telemetry(self, sim_time: float, sample: list[dict[str, Any]]) -> None:
+        """Every vehicle, in consecutive parts; one INFO line per sample, WARNING at the ceiling."""
+        try:
+            built = telemetry_parts(
+                run_id=self._ctx.run_id,
+                correlation_id=self._ctx.correlation_id,
+                occurred_at=self._ports.clock.now_iso(),
+                sim_time_seconds=sim_time,
+                vehicles=sample,
+                next_sequence=self._counter.next,
+            )
+        except EventError:
+            return
+        if built is None:
+            return
+        common = {"runId": self._ctx.run_id, "correlationId": self._ctx.correlation_id}
+        self._log.log(
+            "INFO",
+            "runner.telemetry.sample",
+            **common,
+            vehicleCount=built.vehicle_count,
+            partCount=len(built.events),
+            bytes=built.total_bytes,
+        )
+        if built.truncated:
+            self._log.log(
+                "WARNING",
+                "runner.telemetry.truncated",
+                **common,
+                vehicleCount=built.vehicle_count,
+                publishedVehicleCount=built.published_vehicles,
+                partCount=len(built.events),
+            )
+        for event in built.events:
+            publish_safely(
+                self._ports.events,
+                event,
+                project_id=self._ctx.project_id,
+                log=self._log,
+                run_id=self._ctx.run_id,
+                correlation_id=self._ctx.correlation_id,
+            )
 
     def _wgs84(self, vehicle: RawVehicle) -> dict[str, Any]:
-        vehicle_id, x, y, speed, angle = vehicle
+        vehicle_id, x, y, speed, angle, vtype_id = vehicle
         lon, lat = self._projection.to_wgs84(x, y)
-        return {
+        try:
+            vehicle_type: str | None = vehicle_type_for(vtype_id)
+        except ValueError:
+            vehicle_type = None  # unknown vType: omit the optional field rather than guess
+        wire: dict[str, Any] = {
             "vehicleId": vehicle_id,
             "position": [round(lon, 7), round(lat, 7)],
             "speedMps": min(100.0, max(0.0, round(speed, 2))),
             "headingDeg": normalize_heading(angle),
         }
+        if vehicle_type is not None:
+            wire["vehicleType"] = vehicle_type
+        return wire
 
     def on_finished(self) -> None:
         percent = self._progress.finish()

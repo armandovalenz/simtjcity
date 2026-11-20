@@ -1214,7 +1214,7 @@ requires-dist = [
 
 [[package]]
 name = "simtj-sumo-runner"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "containers/sumo-runner" }
 dependencies = [
     { name = "boto3" },

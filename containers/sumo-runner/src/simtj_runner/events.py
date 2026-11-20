@@ -10,12 +10,17 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from fractions import Fraction
 from typing import Any, Final
 
 from simtj_contracts import parse_contract
-from simtj_contracts._generated.constants import MAX_MQTT_PAYLOAD_BYTES, MAX_TELEMETRY_VEHICLES
+from simtj_contracts._generated.constants import (
+    MAX_MQTT_PAYLOAD_BYTES,
+    MAX_TELEMETRY_PARTS,
+    MAX_TELEMETRY_VEHICLES_PER_PART,
+)
 
 from simtj_runner.logging import JsonLogger
 from simtj_runner.ports import EventSink
@@ -134,13 +139,122 @@ def telemetry_event(
     sequence: int,
     sim_time_seconds: float,
     vehicles: Sequence[Mapping[str, Any]],
+    part: int = 1,
+    part_count: int = 1,
 ) -> dict[str, Any]:
-    """``vehicles``: ``{vehicleId, position: (lon, lat), speedMps, headingDeg}`` dictionaries."""
-    if len(vehicles) > MAX_TELEMETRY_VEHICLES:
-        raise EventError("too many telemetry vehicles")
+    """One telemetry part. ``vehicles``: ``{vehicleId, position: (lon, lat), speedMps,
+    headingDeg[, vehicleType]}`` dictionaries."""
+    if len(vehicles) > MAX_TELEMETRY_VEHICLES_PER_PART:
+        raise EventError("too many telemetry vehicles in one part")
     event = _base("run.telemetry", run_id, correlation_id, occurred_at, sequence)
-    event["sample"] = {"simTimeSeconds": sim_time_seconds, "vehicles": [dict(v) for v in vehicles]}
+    event["sample"] = {
+        "simTimeSeconds": sim_time_seconds,
+        "part": part,
+        "partCount": part_count,
+        "vehicles": [dict(v) for v in vehicles],
+    }
     return _finish(event)
+
+
+def _json_size(value: Any) -> int:
+    return len(json.dumps(value, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+
+
+@dataclass(frozen=True)
+class TelemetryParts:
+    """The parts of one sample. ``vehicle_count`` is the whole sample; ``published_vehicles``
+    is what the parts carry (smaller only when ``truncated``)."""
+
+    events: list[dict[str, Any]]
+    vehicle_count: int
+    published_vehicles: int
+    total_bytes: int
+    truncated: bool
+
+
+def split_telemetry_parts(vehicles: Sequence[Mapping[str, Any]]) -> list[list[Mapping[str, Any]]]:
+    """Greedy partition, in order, into parts of at most ``MAX_TELEMETRY_VEHICLES_PER_PART``
+    vehicles whose event stays within ``MAX_MQTT_PAYLOAD_BYTES``. Never drops a vehicle; the
+    caller applies the ``MAX_TELEMETRY_PARTS`` ceiling."""
+    if not vehicles:
+        return []
+    # Worst-case envelope: widest sequence, simulated time and part numbers.
+    envelope = _json_size(
+        {
+            "schemaVersion": SCHEMA_VERSION,
+            "type": "run.telemetry",
+            "eventId": "ev-" + "0" * 32,
+            "runId": "run-" + "0" * 64,
+            "correlationId": "0" * 64,
+            "occurredAt": "9999-12-31T23:59:59.999Z",
+            "sequence": 9_999_999_999,
+            "sample": {
+                "simTimeSeconds": 86400.123456789012,
+                "part": MAX_TELEMETRY_PARTS,
+                "partCount": MAX_TELEMETRY_PARTS,
+                "vehicles": [],
+            },
+        }
+    )
+    parts: list[list[Mapping[str, Any]]] = []
+    current: list[Mapping[str, Any]] = []
+    size = envelope
+    for vehicle in vehicles:
+        cost = _json_size(vehicle) + 1  # the separating comma
+        if current and (
+            len(current) >= MAX_TELEMETRY_VEHICLES_PER_PART or size + cost > MAX_MQTT_PAYLOAD_BYTES
+        ):
+            parts.append(current)
+            current, size = [], envelope
+        current.append(vehicle)
+        size += cost
+    parts.append(current)
+    return parts
+
+
+def telemetry_parts(
+    *,
+    run_id: str,
+    correlation_id: str,
+    occurred_at: str,
+    sim_time_seconds: float,
+    vehicles: Sequence[Mapping[str, Any]],
+    next_sequence: Callable[[], int | None],
+) -> TelemetryParts | None:
+    """All parts of one sample, each with the next sequence (consecutive, equal simTime).
+
+    At most ``MAX_TELEMETRY_PARTS`` parts are built; ``truncated`` tells the caller to warn.
+    Returns ``None`` when the sequence counter cannot supply every part (the sample is skipped
+    whole, never published partially)."""
+    groups = split_telemetry_parts(vehicles)
+    truncated = len(groups) > MAX_TELEMETRY_PARTS
+    groups = groups[:MAX_TELEMETRY_PARTS]
+    sequences: list[int] = []
+    for _ in groups:
+        sequence = next_sequence()
+        if sequence is None:
+            return None
+        sequences.append(sequence)
+    events = [
+        telemetry_event(
+            run_id=run_id,
+            correlation_id=correlation_id,
+            occurred_at=occurred_at,
+            sequence=sequence,
+            sim_time_seconds=sim_time_seconds,
+            vehicles=group,
+            part=index,
+            part_count=len(groups),
+        )
+        for index, (sequence, group) in enumerate(zip(sequences, groups, strict=True), start=1)
+    ]
+    return TelemetryParts(
+        events=events,
+        vehicle_count=len(vehicles),
+        published_vehicles=sum(len(g) for g in groups),
+        total_bytes=sum(_json_size(e) for e in events),
+        truncated=truncated,
+    )
 
 
 def publish_safely(
@@ -217,7 +331,7 @@ class ProgressThrottle:
 
 
 class TelemetryThrottle:
-    """At most one sample per 2 wall seconds, at most ``MAX_TELEMETRY_VEHICLES`` vehicles."""
+    """At most one sample per 2 wall seconds; the sample carries every vehicle (ADR-013)."""
 
     def __init__(self) -> None:
         self._last_emit: float | None = None
@@ -232,4 +346,4 @@ class TelemetryThrottle:
         if self._last_emit is not None and now - self._last_emit < TELEMETRY_MIN_WALL_SECONDS:
             return None
         self._last_emit = now
-        return list(vehicles[:MAX_TELEMETRY_VEHICLES])
+        return list(vehicles)

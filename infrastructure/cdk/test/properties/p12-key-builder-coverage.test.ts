@@ -35,6 +35,7 @@ import {
   networkBoundaryKey,
   networkSourceOsmKey,
   networkRoadsKey,
+  networkSidewalksKey,
   networkNetXmlKey,
   networkManifestKey,
   networkConversionSettingsKey,
@@ -176,6 +177,7 @@ const ORPHAN_SWEEPER_KINDS = new Set<S3KeyKind>([
   'networkBoundary',
   'networkSourceOsm',
   'networkRoads',
+  'networkSidewalks',
   'networkNetXml',
   'networkManifest',
   'networkConversionSettings',
@@ -238,6 +240,17 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
     writers: ['network-prep-task'],
   },
   networkRoads: {
+    readers: [
+      'artifact-access',
+      'zone-set',
+      'run-validator',
+      'sumo-task',
+      'network-prep-task',
+      'demand-build-task',
+    ],
+    writers: ['network-prep-task'],
+  },
+  networkSidewalks: {
     readers: [
       'artifact-access',
       'zone-set',
@@ -470,6 +483,7 @@ const KEY_ARBS: Record<S3KeyKind, fc.Arbitrary<string>> = {
   networkBoundary: networkArgsArb.map(networkBoundaryKey),
   networkSourceOsm: networkArgsArb.map(networkSourceOsmKey),
   networkRoads: networkArgsArb.map(networkRoadsKey),
+  networkSidewalks: networkArgsArb.map(networkSidewalksKey),
   networkNetXml: networkArgsArb.map(networkNetXmlKey),
   networkManifest: networkArgsArb.map(networkManifestKey),
   networkConversionSettings: networkArgsArb.map(networkConversionSettingsKey),

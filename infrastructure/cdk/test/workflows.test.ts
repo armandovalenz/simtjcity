@@ -454,7 +454,7 @@ describe('Feature: infrastructure-security — local e2e (e2e-local.yml)', () =>
     const dd = names.indexOf('E2E default-demand path (Local_Fixture_Mode)');
     expect(base).toBeGreaterThan(-1);
     expect(dd).toBe(base + 1);
-    expect(stepRun(steps[dd]!).trim()).toBe('pnpm --filter @simtj/e2e test:default-demand');
+    expect(stepRun(steps[dd] ?? null).trim()).toBe('pnpm --filter @simtj/e2e test:default-demand');
   });
   it('syncs Python and installs Chromium before the default-demand suite', () => {
     const dd = names.indexOf('E2E default-demand path (Local_Fixture_Mode)');
@@ -475,7 +475,7 @@ describe('Feature: infrastructure-security — local e2e (e2e-local.yml)', () =>
         s['uses'].startsWith('actions/upload-artifact@'),
     );
     expect(upload).toBeDefined();
-    expect(isRecord(upload!) ? upload['if'] : undefined).toBe('always()');
+    expect(upload !== undefined && isRecord(upload) ? upload['if'] : undefined).toBe('always()');
   });
   it('has no AWS credential or id-token configuration', () => {
     expect(e2e.text).not.toMatch(/id-token|role-to-assume|AWS_ACCESS_KEY/);

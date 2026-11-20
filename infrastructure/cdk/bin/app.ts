@@ -22,6 +22,7 @@
 
 import { App, AspectPriority, Aspects } from 'aws-cdk-lib';
 
+import { withBuiltCodePolicy } from '../lib/built-code-policy.js';
 import { loadConfig } from '../lib/config.js';
 import { applyNagChecks } from '../lib/aspects/nag.js';
 import { logGroupAspectFromConfig } from '../lib/aspects/log-groups.js';
@@ -46,7 +47,9 @@ const app = new App();
 // One `loadConfig` call (mechanism 1): reads context + env, validates every key
 // in the design table order, lints the permission table, and returns a deeply
 // frozen config. A `ConfigError` here fails synth with `SIMTJ_CONFIG_*: <key>`.
-const cfg = loadConfig(app.node, process.env);
+// `requireBuiltCode` defaults to true here (placeholders only with
+// `-c allowPlaceholderCode=true`), so a `cdk deploy` cannot ship placeholders.
+const cfg = loadConfig(withBuiltCodePolicy(app.node), process.env);
 
 /** Per-Environment stack-name helper: `SimTJ-Dev-<Name>` / `SimTJ-Demo-<Name>`. */
 const p = (name: string): string => `${cfg.envPrefix}${name}`;

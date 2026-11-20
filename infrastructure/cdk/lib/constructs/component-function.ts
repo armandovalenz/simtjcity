@@ -324,7 +324,10 @@ function resolveCode(
   if (config.requireBuiltCode) {
     scope.node.addValidation({
       validate: () => [
-        `requireBuiltCode: component "${componentId}" has no build output at "${codeDir}"; run the owning build step before synth`,
+        `requireBuiltCode: component "${componentId}" has no build output at "${codeDir}". ` +
+          `Deploying would ship a placeholder handler that fails at run time. ` +
+          `Fix: run \`pnpm build\` first (or use scripts/deploy.sh). ` +
+          `To synth without built code, pass -c allowPlaceholderCode=true (never for deploy).`,
       ],
     });
   }

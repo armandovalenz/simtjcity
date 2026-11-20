@@ -281,6 +281,7 @@
   "editor.defaultDemand.fieldWindow": "Time window",
   "editor.defaultDemand.fieldSeed": "Seed",
   "editor.defaultDemand.fieldClassSplit": "Vehicle class split",
+  "editor.defaultDemand.fieldMotorcycleVolume": "Motorcycle volume",
   "editor.defaultDemand.fieldRatePerLane": "Rate per lane by road class",
   "editor.defaultDemand.fieldThrough": "Through-traffic share",
   "editor.defaultDemand.fieldIntrazonal": "Intrazonal share",

@@ -241,7 +241,7 @@ describe('Feature: 2d-editor default demand details (Requirements 27.4, 27.5)', 
     const details = done.defaultDemand.details;
     expect(details.kind).toBe('ready');
     if (details.kind === 'ready') {
-      expect(details.manifest.assumptions.defaultProfile?.vehicleClassSplit.passenger).toBe(0.92);
+      expect(details.manifest.assumptions.defaultProfile?.vehicleClassSplit.passenger).toBe(0.87);
       expect(details.odInputs.odMatrix).toHaveLength(2);
     }
   });

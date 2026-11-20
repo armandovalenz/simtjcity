@@ -1,7 +1,12 @@
 // Test fixtures for the editor: a small hand-written network (twin pair E / -E between a and b, a
 // lone edge L from b to c, a signal with two 20-second phases at b, two stops, one base route),
 // plus scenario, version and study area records around it. Test use only.
-import { CURRENT_SCHEMA_VERSION, type ContractOf, type PatchSet } from '@simtj/contracts';
+import {
+  CURRENT_SCHEMA_VERSION,
+  DEFAULT_DEMAND_ASSUMPTIONS_VERSION,
+  type ContractOf,
+  type PatchSet,
+} from '@simtj/contracts';
 import type { FeatureIndex, RoadsFeatureCollection } from '@simtj/geospatial';
 import { buildNetworkContext, type NetworkContext } from '@simtj/scenario-engine';
 import { indexOf } from '@simtj/scenario-engine/testing';
@@ -609,7 +614,9 @@ export function loadedWithZones(
 
 // --- Default synthetic demand (D-15, Requirement 27) ---------------------------------------------
 export const DEFAULT_DEMAND_ID = 'demand-default01';
-export const DEFAULT_ASSUMPTIONS_VERSION = 'default-demand-1.0.0';
+export const DEFAULT_ASSUMPTIONS_VERSION: string = DEFAULT_DEMAND_ASSUMPTIONS_VERSION;
+/** The previous assumptions version (no motorcycle); its documents stay valid. */
+export const LEGACY_ASSUMPTIONS_VERSION = 'default-demand-1.0.0';
 /** `StudyArea.defaultDemand` in one of its four states; READY and FAILED carry what RF-40 requires. */
 export function defaultDemandStatus(
   status: ContractOf<'DefaultDemand'>['status'],
@@ -641,7 +648,9 @@ export function defaultPointerView(): ContractOf<'DemandPointerView'> {
   };
 }
 /** A valid `DemandRevisionManifest` with `origin` `DEFAULT` and a `defaultProfile`. */
-export function defaultManifest(): ContractOf<'DemandRevisionManifest'> {
+export function defaultManifest(
+  options: { readonly legacy?: boolean } = {},
+): ContractOf<'DemandRevisionManifest'> {
   const classes = [
     'passenger',
     'taxi',
@@ -676,7 +685,12 @@ export function defaultManifest(): ContractOf<'DemandRevisionManifest'> {
       defaultProfile: {
         ratePerLaneVehiclesPerHour: { primary: 400, secondary: 300, tertiary: 200, other: 100 },
         gatewayEdgeCapVehiclesPerHour: 1200,
-        vehicleClassSplit: { passenger: 0.92, truck: 0.08 },
+        ...(options.legacy === true
+          ? { vehicleClassSplit: { passenger: 0.92, truck: 0.08 } }
+          : {
+              vehicleClassSplit: { passenger: 0.87, motorcycle: 0.05, truck: 0.08 },
+              motorcycleVehiclesPerHour: 60,
+            }),
         throughTrafficShare: 0.3,
         intrazonalShare: 0.15,
         tripBudget: 5000,
@@ -730,6 +744,7 @@ export function defaultManifest(): ContractOf<'DemandRevisionManifest'> {
     ],
     createdAt: '2026-10-30T20:00:00.000Z',
     origin: 'DEFAULT',
-    assumptionsVersion: DEFAULT_ASSUMPTIONS_VERSION,
+    assumptionsVersion:
+      options.legacy === true ? LEGACY_ASSUMPTIONS_VERSION : DEFAULT_ASSUMPTIONS_VERSION,
   };
 }

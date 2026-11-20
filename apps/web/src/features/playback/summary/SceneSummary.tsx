@@ -3,6 +3,7 @@
 import type { ReactElement } from 'react';
 import type { SceneSummaryModel } from '@simtj/playback';
 import { Panel, useT } from '../../../shared';
+import { useSceneT } from '../scene/scene-catalog';
 
 const MODE_KEY = {
   LIVE: 'labels.live',
@@ -14,7 +15,8 @@ const round = (n: number): string => String(Math.round(n * 100) / 100);
 
 export function SceneSummary({ model }: { model: SceneSummaryModel }): ReactElement {
   const t = useT();
-  const { selected } = model;
+  const st = useSceneT();
+  const { selected, scene } = model;
   return (
     <Panel aria-labelledby="pb-scene-summary-title" className="mt-3">
       <h2 id="pb-scene-summary-title" className="m-0 mb-3 text-lg font-semibold">
@@ -85,6 +87,43 @@ export function SceneSummary({ model }: { model: SceneSummaryModel }): ReactElem
           </>
         )}
       </dl>
+      {scene === undefined ? null : (
+        <div className="mt-3 flex flex-col gap-1 text-sm">
+          {scene.mode === 'ABSENT' ? null : (
+            <>
+              <p className="m-0">
+                {st('scene.laneSummary', {
+                  lanes: String(scene.lanes),
+                  junctions: String(scene.junctions),
+                })}
+              </p>
+              <p className="m-0">
+                {st('scene.signalizedSummary', { count: String(scene.signalizedJunctions) })}
+              </p>
+              <p className="m-0">
+                {scene.mode === 'NO_SIGNALS'
+                  ? st('scene.noSignals')
+                  : scene.mode === 'STATES' && scene.signalCounts !== null
+                    ? st('scene.signalSummary', {
+                        red: String(scene.signalCounts.red),
+                        yellow: String(scene.signalCounts.yellow),
+                        green: String(scene.signalCounts.green),
+                        off: String(scene.signalCounts.off),
+                        unknown: String(scene.signalCounts.unknown),
+                      })
+                    : st('scene.signalsUnavailable')}
+              </p>
+              {scene.mode === 'NO_SIGNALS' ? null : (
+                <p className="m-0 text-muted">{st('scene.schematicHeads')}</p>
+              )}
+            </>
+          )}
+          {scene.transit === 'noTransitLines' ? (
+            <p className="m-0">{st('scene.noTransit')}</p>
+          ) : null}
+          <p className="m-0 text-muted">{st('scene.simulatedNote')}</p>
+        </div>
+      )}
       {model.terrainNote ? (
         <p className="mt-3 text-sm text-muted">{t('playback.terrainNote')}</p>
       ) : null}

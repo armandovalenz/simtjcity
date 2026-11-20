@@ -6,7 +6,7 @@ export class FakeMap {
   static styleLayers: unknown[] = [];
   handlers = new Map<string, Array<(e: unknown) => void>>();
   sources = new Map<string, unknown>();
-  layers: Array<{ id: string; type: string; spec?: unknown }> = [];
+  layers: Array<{ id: string; type: string; spec?: unknown; beforeId?: string }> = [];
   removed = false;
   terrainCalls: unknown[] = [];
   canvas = document.createElement('canvas');
@@ -90,11 +90,20 @@ export class FakeMap {
   removeImage(id: string): void {
     this.images.delete(id);
   }
+  featureStates: Array<{ source: string; id: string; state: unknown }> = [];
+  setFeatureState(target: { source: string; id: string }, state: unknown): void {
+    this.featureStates.push({ ...target, state });
+  }
   getLayer(id: string): unknown {
     return this.layers.find((l) => l.id === id);
   }
-  addLayer(spec: { id: string; type: string }): void {
-    this.layers.push({ id: spec.id, type: spec.type, spec });
+  addLayer(spec: { id: string; type: string }, beforeId?: string): void {
+    this.layers.push({
+      id: spec.id,
+      type: spec.type,
+      spec,
+      ...(beforeId === undefined ? {} : { beforeId }),
+    });
   }
   removeLayer(id: string): void {
     this.layers = this.layers.filter((l) => l.id !== id);

@@ -16,6 +16,7 @@ import {
   isTerminalStatus,
   liveDots,
   type LiveFeedState,
+  type SceneSummaryScene,
   type VehicleGroups,
 } from '@simtj/playback';
 import {
@@ -38,6 +39,7 @@ import { detectWebGL2 } from './fallback/detect-webgl';
 import { buildPlaybackLog } from './logging';
 import { useReplaySessionInternal } from './replay/ReplaySessionProvider';
 import { SceneLayers } from './SceneLayers';
+import { SceneModule } from './scene/SceneModule';
 import { bindLiveFeed } from './session/live-feed-binding';
 import { defaultView } from './session/route-run';
 import { roadKey } from './session/roads';
@@ -240,6 +242,8 @@ function PlaybackScene3D(): ReactElement {
     total: 0,
   });
   const [terrainOn, setTerrainOn] = useState(false);
+  // SUMO scene facts for the summary (3d-sumo-scene 17.1), published by SceneModule.
+  const [sceneFacts, setSceneFacts] = useState<SceneSummaryScene | null>(null);
   const [shownLimit, setShownLimit] = useState<number | null>(null);
   const summary = useMemo(() => {
     const feature =
@@ -260,9 +264,10 @@ function PlaybackScene3D(): ReactElement {
               metrics: 'unavailable',
             },
       terrainOn,
+      ...(sceneFacts === null ? {} : { scene: sceneFacts }),
     });
     // Refreshed by the 1 Hz tick (`nowTick`), not by every frame.
-  }, [nowTick, vm.dataMode, selected, roads, terrainOn, clock, durationSeconds]);
+  }, [nowTick, vm.dataMode, selected, roads, terrainOn, sceneFacts, clock, durationSeconds]);
 
   const entry = useMemo(() => {
     const camera = deriveEntryCamera(mapView ?? defaultView());
@@ -448,6 +453,20 @@ function PlaybackScene3D(): ReactElement {
               onShownLimit={setShownLimit}
               onLayerError={onLayerError}
               onContextLost={onContextLost}
+            />
+            <SceneModule
+              enabled={clock !== null && vm.layers.has('vehicles')}
+              run={run}
+              projectId={projectId}
+              correlationId={correlationId}
+              results={session.results}
+              clock={clock}
+              loader={loader}
+              loaderVersion={loaderVersion}
+              deps={deps}
+              logger={logger}
+              statsRef={statsRef}
+              onSummary={setSceneFacts}
             />
           </MapProvider>
         </div>

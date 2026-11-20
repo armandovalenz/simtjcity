@@ -23,6 +23,7 @@ import {
   resolveBaseHeights,
   selectShownVehicles,
   TERRAIN_EXAGGERATION,
+  VEHICLE_MESH_SPECS,
   type ElevationSampler,
   type GroupKey,
   type Interpolator,
@@ -36,6 +37,7 @@ import {
   createPlacement,
   headingToRotationZ,
   lngLatToLocal,
+  offsetToFrontBumper,
   scaleAt,
   type LngLat,
   type Placement,
@@ -212,6 +214,11 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
         const lngLat = positions[index] as LngLat;
         lngLatToLocal(placement, lngLat, heights[index] as number, scratchLocal);
         const s = scaleAt(placement, lngLat);
+        offsetToFrontBumper(
+          scratchLocal,
+          state.headingDeg,
+          VEHICLE_MESH_SPECS[key].lengthMeters * s,
+        );
         const half = headingToRotationZ(state.headingDeg) / 2;
         scratchQuaternion.set(0, 0, Math.sin(half), Math.cos(half));
         scratchPosition.set(scratchLocal[0] as number, scratchLocal[1] as number, scratchLocal[2]);

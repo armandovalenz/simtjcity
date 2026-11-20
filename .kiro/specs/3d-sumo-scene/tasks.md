@@ -146,119 +146,119 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 - [ ] 6. Checkpoint - producers merged
   - Ensure all tests pass, ask the user if questions arise. Confirm X-03 fixture, X-04 answer and the contract prerequisites exist before task 7.1 and task 9.9.
 
-- [ ] 7. Playback core (`packages/playback/src/scene/`)
-  - [ ] 7.1 Constants, local meters and the contract prerequisite test
+- [x] 7. Playback core (`packages/playback/src/scene/`)
+  - [x] 7.1 Constants, local meters and the contract prerequisite test
     - **Owner:** `3d-agent`.
     - `scene/constants.ts` per design, `scene/local-meters.ts` (`localFrame`, `toLocal`, `toLngLat`), and `scene/contract-prerequisites.test.ts` importing `NetworkGeometry`, `SignalStateChunk`, `SIGNAL_CHUNK_SECONDS`, `MAX_SIGNAL_CHANGES_PER_CHUNK`, `CONNECTION_STATES`, `ResultManifest.signalStateKeys` (through a valid fixture), and failing with the request ID (X-02) of each missing name.
     - Export `scene/` additively from `@simtj/playback`.
     - _Requirements: 1.2, 4.5_
-  - [ ] 7.2 Testing arbitraries for the scene
+  - [x] 7.2 Testing arbitraries for the scene
     - **Owner:** `3d-agent`.
     - In `@simtj/playback/testing` add arbitraries for lane shapes and widths, edges with 1 to 6 lanes, NetworkGeometry with traffic-light connections, decoded signal chunks with a reference step function, and visible vehicle lists, using `@simtj/contracts/testing` for shared shapes.
     - _Requirements: 1.7, 2.6, 8.9, 9.9, 11.8_
-  - [ ] 7.3 Implement the Lane_Surface_Builder
+  - [x] 7.3 Implement the Lane_Surface_Builder
     - **Owner:** `3d-agent`.
     - `offsetPolyline` with bounded mitre, `laneSurface`, `connectionSurface`, `junctionSurface`, `isMotorLane`. Example tests: a straight 3.2 m lane gives a 3.2 m wide rectangle; a lane with `allow` `[]` gives `motor` false; a junction with `shape` null gives `null`; a 90 degree bend does not spike beyond the mitre limit.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
-  - [ ] 7.4 Write property test for lane polygons
+  - [x] 7.4 Write property test for lane polygons
     - **Owner:** `3d-agent`.
     - **Property 1: Lane polygons are closed, have the lane width and contain the centerline** (`lane-surface.property-1.test.ts`).
     - **Validates: Requirements 1.2, 1.7, 1.8**
-  - [ ] 7.5 Implement the Marking_Builder and Arrow_Builder
+  - [x] 7.5 Implement the Marking_Builder and Arrow_Builder
     - **Owner:** `3d-agent`.
     - `edgeMarkings`, `laneArrow`, `arrowVariant` per design. Example tests: two motor lanes give 3 markings (2 solid, 1 dashed); a bus-only lane next to a car lane counts as motor; a 15 m lane puts the arrow at the midpoint; a lane with `l` and `s` connections gives `mixed`; `t` gives `left`.
     - _Requirements: 2.1, 2.3, 2.4_
-  - [ ] 7.6 Write property test for the markings count
+  - [x] 7.6 Write property test for the markings count
     - **Owner:** `3d-agent`.
     - **Property 2: Markings count matches the motor lanes**.
     - **Validates: Requirements 2.1, 2.6**
-  - [ ] 7.7 Write property test for the arrow bearing
+  - [x] 7.7 Write property test for the arrow bearing
     - **Owner:** `3d-agent`.
     - **Property 3: Arrow bearing follows the lane**.
     - **Validates: Requirements 2.3, 2.7**
-  - [ ] 7.8 Implement the Signal_Head_Builder and Signal_Color_Map
+  - [x] 7.8 Implement the Signal_Head_Builder and Signal_Color_Map
     - **Owner:** `3d-agent`.
     - `buildSignalHeads`, `appearanceOf`, `APPEARANCE_STYLES` per design (colors `#E53935`, `#FDD835`, `#43A047`, `#9E9E9E`, `#BDBDBD`; shapes square, triangle, circle, ring, diamond). Example tests: a head sits 0.8 m right of the lane edge at the stop line; two heads on one lane are 1.5 m apart along the lane; duplicate (`tlsId`, `tlsLinkIndex`) gives one head; `appearanceOf('G')` is green and `appearanceOf('?')` is unknown; contrast of the five colors against `#202124` is at least 3:1.
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 17.6_
-  - [ ] 7.9 Write property test for the color map
+  - [x] 7.9 Write property test for the color map
     - **Owner:** `3d-agent`.
     - **Property 8: The Signal_Color_Map is total and distinct**.
     - **Validates: Requirements 9.3, 9.4, 9.8**
-  - [ ] 7.10 Implement the signal decoder and Signal_Timeline
+  - [x] 7.10 Implement the signal decoder and Signal_Timeline
     - **Owner:** `3d-agent`.
     - `decodeSignalChunk` (contract, `runId`, `networkRevisionId`, known `tlsId` checks), `stateAt` (binary search on `Float64Array` times), `statesAt`, `diffHeads`. Example tests: state before the first change is `initial`; state at a change time is the new state; an unknown `tlsId` fails with `UNKNOWN_TLS`; a wrong `runId` fails with `RUN_MISMATCH`.
     - _Requirements: 8.1, 8.4, 8.6, 8.8_
-  - [ ] 7.11 Write property test for the Signal_Timeline
+  - [x] 7.11 Write property test for the Signal_Timeline
     - **Owner:** `3d-agent`.
     - **Property 6: The Signal_Timeline equals the reference step function and has no history**.
     - **Validates: Requirements 8.1, 8.9, 8.10**
-  - [ ] 7.12 Write property test for the head-to-state mapping and decoder preservation
+  - [x] 7.12 Write property test for the head-to-state mapping and decoder preservation
     - **Owner:** `3d-agent`.
     - **Property 9: A Signal_Head shows the state character at its link index** (`signal-heads.property-9.test.ts`), and the playback half of **Property 7** (decode preserves every `tlsId`, `initial`, change time and state; `signal-decoder.property-7.test.ts`).
     - **Validates: Requirements 8.11, 9.1, 9.9, 9.10**
-  - [ ] 7.13 Implement the scene mode and transit message functions
+  - [x] 7.13 Implement the scene mode and transit message functions
     - **Owner:** `3d-agent`.
     - `deriveSceneMode` and `transitMessage` per design. Example tests for each of the nine and six input combinations respectively, and the contradictory case (bus seen, count 0) giving `none`.
     - _Requirements: 10.1, 10.2, 10.4, 10.5, 13.2, 13.3, 13.4_
-  - [ ] 7.14 Write property test for the scene mode
+  - [x] 7.14 Write property test for the scene mode
     - **Owner:** `3d-agent`.
     - **Property 10: The scene mode is total and `STATES` needs every condition**.
     - **Validates: Requirements 10.1, 10.2, 10.4, 10.5, 10.6**
-  - [ ] 7.15 Write property test for the transit message
+  - [x] 7.15 Write property test for the transit message
     - **Owner:** `3d-agent`.
     - **Property 12: The transit message is total and the No_Transit_Note needs a count of zero**.
     - **Validates: Requirements 13.2, 13.3, 13.4, 13.8**
-  - [ ] 7.16 Implement the legend model
+  - [x] 7.16 Implement the legend model
     - **Owner:** `3d-agent`.
     - `buildLegend(groups)` over the 3d-playback `groupVehicles`, in `RENDERED_VEHICLE_TYPES` order with the generic group last, only non-empty groups. Add the four-class mesh test: `meshSignature` of `passenger`, `motorcycle`, `bus` and `truck` pairwise distinct, lengths from `VTYPE_DEFAULTS` and `TRANSIT_BUS_LENGTH_METERS`, widths ordered `motorcycle` < `passenger` < `truck` ≤ `bus`.
     - _Requirements: 11.1, 11.2, 11.6, 11.7_
-  - [ ] 7.17 Write property test for the legend counts
+  - [x] 7.17 Write property test for the legend counts
     - **Owner:** `3d-agent`.
     - **Property 11: Legend counts equal the Vehicle_Grouper counts**.
     - **Validates: Requirements 11.6, 11.7, 11.8**
-  - [ ] 7.18 Implement `build-scene.ts`
+  - [x] 7.18 Implement `build-scene.ts`
     - **Owner:** `3d-agent`.
     - `buildScene(geometry)` returns the four collections and counts, in document order, with `featureId` equal to the source id. Example tests: the Zona Río NetworkGeometry fixture gives the counts of the document (lanes, connections, junctions) and one head per tls link; a geometry without traffic-light connections gives an empty heads collection.
     - _Requirements: 1.1, 1.3, 2.1, 2.3, 9.1_
 
-- [ ] 8. Checkpoint - playback core
+- [x] 8. Checkpoint - playback core
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 9. Playback feature (`apps/web/src/features/playback/scene/`)
-  - [ ] 9.1 Geometry loader and worker
+  - [x] 9.1 Geometry loader and worker
     - **Owner:** `3d-agent`.
     - Add the `networkGeometry` artifact endpoint to `endpoints.ts`, `geometry-loader.ts` and `geometry.worker.ts` per design: presign through the Api_Client with `X-Correlation-Id`, fetch without credentials, size check before `JSON.parse`, `parseContract('NetworkGeometry', …)`, `networkRevisionId` check, `buildScene` in the worker, result union `ready | absent | invalid | failed`. Fallback to `roads.geojson` with the Fallback_Note; log `PLAYBACK_SCENE_GEOMETRY_INVALID` and `PLAYBACK_SCENE_GEOMETRY_FAILED`; no presigned URL in logs, storage or events.
     - Example tests: `NOT_FOUND` gives `absent`; an oversized body gives `invalid` without calling `JSON.parse`; a revision mismatch gives `invalid`; a 500 gives `failed`; `roads.geojson` unreadable gives the road-network error and the replay continues.
     - _Requirements: 3.1, 3.2, 3.4, 3.5, 3.6, 4.1, 4.2, 4.3, 4.4, 4.6, 4.7_
-  - [ ] 9.2 MapLibre scene layers
+  - [x] 9.2 MapLibre scene layers
     - **Owner:** `3d-agent`.
     - `scene-layers.ts`: sources and layers of the design table, `beforeId` search for the first building extrusion or base-map symbol layer, fallback anchor with `PLAYBACK_SCENE_LAYER_ANCHOR_MISSING`, idempotent `removeScene`, `ensureScene` after a style reload, the three visibility switches, the SDF arrow and head icons registered with `map.addImage` from the Playback_Module. Tests with a fake map recording `addSource`/`addLayer` order: bottom-to-top order, `vehicle-layer` added last, ids prefixed `scene-`, no duplicate ids after reload, anchor missing case.
     - Add the Simplified_Roads_Layer from `roads.geojson`, shown only with the Fallback_Note.
     - _Requirements: 1.6, 2.2, 2.5, 3.2, 9.6, 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 17.2_
-  - [ ] 9.3 Signals controller
+  - [x] 9.3 Signals controller
     - **Owner:** `3d-agent`.
     - `signals-controller.ts` per design: plan signal chunks with the existing `planChunks`, load through the shared chunk worker parameterized with `kind: 'signal'` (SHA-256, `DecompressionStream`, URL refresh), a separate cache of 4, `statesAt` per frame, `diffHeads`, `setFeatureState` for changed heads only, `POLES_ONLY` on checksum or contract failure, "Loading signal states" while the chunk is missing, the out-of-range link log once per run. Appearance is read only through the Signal_Timeline.
     - Tests: a seek shows the new time's states after the chunk decodes; only changed heads are updated in one frame; checksum mismatch gives `POLES_ONLY` and the clock keeps running; a run without `signalStateKeys` gives `POLES_ONLY` with no red, yellow or green; a static test asserts no module under `scene/` derives a state from vehicles, time of day or a fixed cycle.
     - _Requirements: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 9.7, 9.10, 10.1, 10.3, 10.5, 16.3_
-  - [ ] 9.4 Place vehicles by their front bumper
+  - [x] 9.4 Place vehicles by their front bumper
     - **Owner:** `3d-agent`.
     - In `placement.ts` apply `-length / 2` along the heading so that the frame position is the front face of the mesh. Keep rotation from `headingDeg`. Example tests: a heading of 0 degrees moves the mesh center `length / 2` metres south of the frame position; the offset scales with each class length (motorcycle 2.2 m, truck 7.1 m, bus 12.0 m).
     - _Requirements: 11.3_
-  - [ ] 9.5 Scene controls, notes, legend and summary
+  - [x] 9.5 Scene controls, notes, legend and summary
     - **Owner:** `3d-agent`.
     - `SceneControls.tsx` (three labeled switches, keyboard reachable, default on), `SceneNotes.tsx` (Fallback_Note, Signals_Unavailable_Note, errors, "Loading signal states"), `VehicleClassLegend.tsx` (rows, No_Transit_Note and Transit_Hint per `transitMessage`, link to the editor for the scenario version), and the extension of `scene-summary.ts`: lane count, signalized intersections, Signal_Summary_Line, legend counts, the simulated-and-synthetic sentence, the schematic-heads sentence and the No_Transit_Note. Announce notes once per user action.
     - Tests in both locales: each mode of `deriveSceneMode`, each `transitMessage`, the `es-MX` No_Transit_Note equals "No hay líneas de transporte en este escenario", the legend lists only present types, a switch changes only its layers.
     - _Requirements: 3.3, 9.5, 10.2, 10.3, 11.6, 11.7, 13.2, 13.3, 13.4, 13.5, 13.6, 16.2, 17.1, 17.2, 17.3, 17.4_
-  - [ ] 9.6 Integrate the scene into `PlaybackView`
+  - [x] 9.6 Integrate the scene into `PlaybackView`
     - **Owner:** `3d-agent`.
     - Mount the scene on a Replayable_Run after the map style loads, wire the loader, layers, controller and controls to the Replay_Session clock, keep the Label_Bar `REPLAY`, `SIMULATED` and `SYNTHETIC DEMAND` unchanged, keep attributions visible, render nothing for failed runs, remove the scene on Replay_Session end. Add no import from `features/editor`.
     - Tests: failed run renders no lanes, signals or vehicles; labels present; unmount removes sources and layers; a scenario with `inputSummary.transitRouteCount` 0 shows the No_Transit_Note.
     - _Requirements: 4.8, 12.5, 16.1, 16.4, 16.5_
-  - [ ] 9.7 Catalog key and prerequisite test
+  - [x] 9.7 Catalog key and prerequisite test
     - **Owner:** `3d-agent`.
     - Extend the playback catalog test: every `playback.scene.*` key of design exists in `en-US` and `es-MX` (failing with the X-01 request ID per missing key), uses no Banned_Wording_List phrase, and the head appearance labels exist. Extend the feature contract-prerequisite test with the `ResultManifest` signal fields and `RunResultsView` signal URLs.
     - _Requirements: 16.6, 17.4_
-  - [ ] 9.8 Browser tests
+  - [x] 9.8 Browser tests
     - **Owner:** `3d-agent`.
     - In `pnpm --filter @simtj/web test:browser`: the real MapLibre style gets `scene-*` layers below the building layer with the Vehicle_Layer last, an axe-core run over the legend, switches and notes with zero violations, and the worker parses the Zona Río NetworkGeometry off the main thread.
     - _Requirements: 4.4, 12.1, 12.2, 17.5_

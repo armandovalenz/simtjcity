@@ -1235,6 +1235,15 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     requestId: 'IR-012',
     reason: 'Read run outputs and inputs to validate the result manifest.',
   },
+  {
+    component: 'run-finalizer',
+    actions: [S3A.get],
+    resources: [s3('networkRevision/*/network-geometry.json')],
+    requestingSpec: 'simulation-lifecycle',
+    requestId: 'IR-042',
+    reason:
+      'Read the network revision display geometry to cross-check signal tlsIds (signals.ts readGeometryTlsIds). A missing object reads as 404 through the IR-041 keyless ListBucket.',
+  },
   missingKeyListEntry(
     'run-finalizer',
     'Absent runner-failure.json and absent run outputs read as 404 (expected on non-engine failures), not 403 (keyless ListBucket, Null s3:prefix).',

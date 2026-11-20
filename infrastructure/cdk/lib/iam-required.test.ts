@@ -435,6 +435,7 @@ const REQUIRED: Partial<Record<ComponentId, readonly Required[]>> = {
     ddb('UpdateItem active counter (transaction)', 'dynamodb:UpdateItem', 'Simulations', 'LIMITS'),
     getObject(runResultManifestKey({ projectId: PRJ, runId: RUN })),
     getObject(runInputKey({ projectId: PRJ, runId: RUN, name: 'manifest.json' })),
+    getObject(networkGeometryKey(net)),
     missingKeyCheck,
     limit('fargateArm64VcpuHourUsd'),
     limit('fargateArm64GbHourUsd'),

@@ -326,7 +326,7 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
 
   // DC-41 display geometry: presigned to the editor via artifact-access; written by the Fargate job.
   networkGeometry: {
-    readers: ['artifact-access', 'network-prep-task'],
+    readers: ['artifact-access', 'run-finalizer', 'network-prep-task'],
     writers: ['network-prep-task'],
   },
   // Scenario version patch set and manifest: read by version / approval /

@@ -10,6 +10,8 @@ import {
 
 const sample: TelemetrySample = {
   simTimeSeconds: 5,
+  part: 1,
+  partCount: 1,
   vehicles: [{ vehicleId: 'v1', position: [-117, 32.5], speedMps: 3, headingDeg: 10 }],
 };
 const ctx: LiveFeedContext = { activeRunId: 'run-a', viewLive: true, fetchedStatus: 'RUNNING' };
@@ -104,5 +106,43 @@ describe('terminal live status is absorbing (regression for Property 20)', () =>
         ctx,
       ),
     ).toBe(s);
+  });
+});
+
+describe('multi-part samples (DC-45, ADR-013)', () => {
+  const part = (n: number, count: number, t: number, ids: string[]): TelemetrySample => ({
+    simTimeSeconds: t,
+    part: n,
+    partCount: count,
+    vehicles: ids.map((id) => ({
+      vehicleId: id,
+      position: [-117, 32.5] as [number, number],
+      speedMps: 1,
+      headingDeg: 0,
+      vehicleType: 'bus',
+    })),
+  });
+  const feed = (samples: TelemetrySample[]) =>
+    samples.reduce(
+      (s, sm, i) =>
+        reduceLiveFeed(
+          s,
+          { kind: 'telemetrySample', runId: 'run-a', atMs: 1000 + i, sample: sm },
+          ctx,
+        ),
+      emptyLiveFeed('run-a'),
+    );
+  it('draws the vehicles of all parts once the last part arrives, with vehicleType', () => {
+    const s = feed([part(1, 3, 7, ['a', 'b']), part(2, 3, 7, ['c']), part(3, 3, 7, ['d'])]);
+    expect(liveDots(s, ctx, 1100).map((d) => d.vehicleId)).toEqual(['a', 'b', 'c', 'd']);
+    expect(liveDots(s, ctx, 1100)[0]?.vehicleType).toBe('bus');
+  });
+  it('keeps the previous complete sample while a new one is partial', () => {
+    const s = feed([part(1, 1, 6, ['old']), part(1, 2, 7, ['a'])]);
+    expect(liveDots(s, ctx, 1100).map((d) => d.vehicleId)).toEqual(['old']);
+  });
+  it('does not attach a part that skips a number or changes simTimeSeconds', () => {
+    expect(liveDots(feed([part(1, 3, 7, ['a']), part(3, 3, 7, ['c'])]), ctx, 1100)).toEqual([]);
+    expect(liveDots(feed([part(1, 2, 7, ['a']), part(2, 2, 8, ['b'])]), ctx, 1100)).toEqual([]);
   });
 });

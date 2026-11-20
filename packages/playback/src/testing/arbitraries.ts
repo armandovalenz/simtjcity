@@ -379,7 +379,7 @@ export const arbLiveEventSequence: fc.Arbitrary<{ ids: LiveRunIds; steps: LiveSt
         fc.record({
           k: fc.constant('sample' as const),
           who: arbWho,
-          sample: telemetrySampleArbitrary,
+          sample: telemetrySampleArbitrary.map((t) => ({ ...t, part: 1, partCount: 1 })),
         }),
         fc.record({
           k: fc.constant('replayReady' as const),

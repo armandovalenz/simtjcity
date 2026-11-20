@@ -221,6 +221,8 @@ describe('Feature: 3d-playback, replay over the real SUMO baseline', () => {
         live.bus.emit('realtime.telemetrySample', {
           runId: f.chunk.runId,
           simTimeSeconds: sampleTime,
+          part: 1,
+          partCount: 1,
           vehicles,
         } as never);
         expect(live.bus.get('labels.dataMode').playback).toBe('LIVE');

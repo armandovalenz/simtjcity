@@ -12,7 +12,7 @@ import { CongestionLegend } from './CongestionLegend';
 import { findBuildingSpec, mountBuildingLayer } from './building-layer';
 import { mountHighlightLayer } from './highlight-layer';
 import { LAYER_IDS } from './layer-ids';
-import { mountTelemetryLayer } from './telemetry-layer';
+import { TELEMETRY_STROKE_COLOR, mountTelemetryLayer } from './telemetry-layer';
 
 const style = (layers: unknown[]): StyleSpecification =>
   ({
@@ -87,9 +87,10 @@ describe('telemetry layer', () => {
     expect(map.layers[0]?.spec['paint']).toMatchObject({
       'circle-radius': 5,
       'circle-color': '#FFFFFF',
-      'circle-stroke-color': '#C2185B',
+      'circle-stroke-color': TELEMETRY_STROKE_COLOR,
     });
-    layer.setDots([{ vehicleId: 'v1', position: [-117.02, 32.52] }]);
+    layer.setDots([{ vehicleId: 'v1', position: [-117.02, 32.52], vehicleType: 'bus' }]);
+    expect(JSON.stringify(TELEMETRY_STROKE_COLOR)).toContain('"bus"');
     expect((map.dataOf('simtj-pb-telemetry') as { features: unknown[] }).features).toHaveLength(1);
     layer.remove();
     expect(map.layers).toHaveLength(0);

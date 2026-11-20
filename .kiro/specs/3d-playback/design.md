@@ -235,7 +235,7 @@ apps/web/src/features/playback/
 
 ## Components and Interfaces
 
-All Playback_Core signatures below are exported from `@simtj/playback`. Contract types come from `@simtj/contracts`: `TrajectoryChunk`, `ResultManifest`, `Run`, `RunStatus`, `TelemetrySample`, `ErrorEnvelope`, `Role`, `Permission`, `RunId`, `SumoId`, `parseContract`, `authorize`, `ROLES`, `PERMISSION_MATRIX`, `RENDERED_VEHICLE_TYPES`, `VEHICLE_CLASSES`, `VTYPE_DEFAULTS`, `TRANSIT_BUS_LENGTH_METERS`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `MAX_FRAMES_PER_TRAJECTORY_CHUNK`, `MAX_VEHICLES_PER_TRAJECTORY_CHUNK`, `MAX_TELEMETRY_VEHICLES`, `ID_PATTERNS`, `SIMULATED`, `SYNTHETIC_DEMAND`.
+All Playback_Core signatures below are exported from `@simtj/playback`. Contract types come from `@simtj/contracts`: `TrajectoryChunk`, `ResultManifest`, `Run`, `RunStatus`, `TelemetrySample`, `ErrorEnvelope`, `Role`, `Permission`, `RunId`, `SumoId`, `parseContract`, `authorize`, `ROLES`, `PERMISSION_MATRIX`, `RENDERED_VEHICLE_TYPES`, `VEHICLE_CLASSES`, `VTYPE_DEFAULTS`, `TRANSIT_BUS_LENGTH_METERS`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `MAX_FRAMES_PER_TRAJECTORY_CHUNK`, `MAX_VEHICLES_PER_TRAJECTORY_CHUNK`, `MAX_TELEMETRY_VEHICLES_PER_PART`, `MAX_TELEMETRY_PARTS`, `ID_PATTERNS`, `SIMULATED`, `SYNTHETIC_DEMAND`.
 
 ### Constants (`constants.ts`)
 
@@ -926,14 +926,14 @@ This spec declares no wire shape. It reads these contracts.
 | `ResultManifest` (data-contracts) | `runId`, `status`, `durationSeconds`, `labels`, `trajectoryKeys`, `artifactChecksums[{ s3Key, checksum }]`, `runFingerprint`, `correlationId`, `networkRevisionId`, `scenarioVersionId` | Chunk list, checksums, clock duration, labels check (9.6). |
 | `RunResultsView` (simulation-lifecycle view, X-01 there) | `run`, `manifest`, `urls[{ s3Key, url, expiresAt }]` | Presigned URL map, held in memory only. |
 | `Run` (data-contracts) | `status`, `resultManifestS3Key`, `failure.category`, `correlationId`, `projectId`, `scenarioId`, `networkRevisionId`, `durationSeconds` | Gate before loading (9.1 to 9.4). |
-| `TelemetrySample` + `runId` (bus event `realtime.telemetrySample`, emitted by the Realtime_Controller that the Realtime_Host starts) | `simTimeSeconds`, `vehicles[{ vehicleId, position, speedMps, headingDeg }]` ≤ `MAX_TELEMETRY_VEHICLES` (200) | Telemetry dots through `liveDots`. A-02 assumed `longitude`/`latitude`; the contract uses `position: [lon, lat]`. |
+| `TelemetrySample` + `runId` (bus event `realtime.telemetrySample`, emitted by the Realtime_Controller that the Realtime_Host starts) | `simTimeSeconds`, `part`, `partCount`, `vehicles[{ vehicleId, position, speedMps, headingDeg, vehicleType? }]` ≤ `MAX_TELEMETRY_VEHICLES_PER_PART` (260) per part, ≤ `MAX_TELEMETRY_PARTS` (80) parts per sample (DC-45, ADR-013). Parts of one sample are consecutive with equal `simTimeSeconds`; `liveDots` accumulates them and draws the fleet only once the last part arrives. The Telemetry_Layer ring color follows `vehicleType` | Telemetry dots through `liveDots`. A-02 assumed `longitude`/`latitude`; the contract uses `position: [lon, lat]`. |
 | `realtime.replayReady` (bus event) | `runId`, `projectId`, `correlationId` | 7.5, 15.7. |
 | `RunStateSnapshot` (`realtime.runState` slot; schema from `realtime-mqtt`, file in `apps/web/src/shared/events`) | `runId`, `displayedState.status` only. `connection`, warnings, progress and `latestTelemetry` are not read. | Projected to `LiveRunState` for `effectiveRunStatus`. Dots come only from `realtime.telemetrySample` (15.3). |
 | `SharedViewState` (`map.view`, shell) | `center`, `zoom`, `bearing`, `pitch`, `scenarioVersionId?`, `runId?`, `selectedFeature?` | Requirement 1. |
 | `DataModeClaims` (`labels.dataMode`, shell) | `playback: 'LIVE' \| 'REPLAY' \| 'NO_RUN' \| null` | Written through `setDataModeLabel('playback', …)`. |
 | `RoadsFeatureCollection` (geospatial-persistence) | edge `id`, geometry, `name?`; junction `id`, geometry | Highlight, edge names, 1.7 membership, congestion geometry. |
 | `Scenario` (data-contracts) | `areaId` | Builds the roads artifact path. |
-| Constants (data-contracts) | `RENDERED_VEHICLE_TYPES`, `VTYPE_DEFAULTS` (1.0.0), `TRANSIT_BUS_LENGTH_METERS` (12.0), `DEFAULT_TRAJECTORY_SAMPLE_SECONDS` (1), `MAX_FRAMES_PER_TRAJECTORY_CHUNK` (200,000), `MAX_VEHICLES_PER_TRAJECTORY_CHUNK` (20,000), `MAX_TELEMETRY_VEHICLES` (200), `MAX_SAMPLE_INTERVAL_SECONDS` (60), `MAX_TRAJECTORY_KEYS` (9,999) | Mesh lengths, generator bounds, capacities. |
+| Constants (data-contracts) | `RENDERED_VEHICLE_TYPES`, `VTYPE_DEFAULTS` (1.0.0), `TRANSIT_BUS_LENGTH_METERS` (12.0), `DEFAULT_TRAJECTORY_SAMPLE_SECONDS` (1), `MAX_FRAMES_PER_TRAJECTORY_CHUNK` (200,000), `MAX_VEHICLES_PER_TRAJECTORY_CHUNK` (20,000), `MAX_TELEMETRY_VEHICLES_PER_PART` (260), `MAX_TELEMETRY_PARTS` (80), `MAX_SAMPLE_INTERVAL_SECONDS` (60), `MAX_TRAJECTORY_KEYS` (9,999) | Mesh lengths, generator bounds, capacities. |
 | `EdgeMetrics` (A-01, resolved by A-18) | `edgeId`, `meanSpeedMps`, `meanWaitingTimeSeconds`, `occupancyPercent` | Congestion_Layer, P1. |
 
 ### In-memory models (Playback_Module)
@@ -944,7 +944,7 @@ This spec declares no wire shape. It reads these contracts.
 | Chunk_Cache | `chunkIndex → DecodedChunk` | the replay session, survives "Reload 3D view" | `CHUNK_CACHE_CAPACITY` chunks, about 8 MB each at the frame maximum (200,000 frames × 5 Float64) |
 | `ChunkKnowledge` | learned ranges and last frame times | the replay session | one entry per chunk seen |
 | Height memory `last` | `vehicleId → metres` | while terrain is on | vehicles in the current window |
-| Live feed state | `runId`, last accepted sample and its time, `replayReadyReceived`, `liveStatus` | the active `runId`; reset on change, not found and unmount | one sample (≤ `MAX_TELEMETRY_VEHICLES` vehicles), never persisted |
+| Live feed state | `runId`, last accepted sample and its time, `replayReadyReceived`, `liveStatus` | the active `runId`; reset on change, not found and unmount | one sample being assembled plus the last complete sample (≤ `MAX_TELEMETRY_PARTS` × `MAX_TELEMETRY_VEHICLES_PER_PART` vehicles each), never persisted |
 | Roads cache | `RoadsFeatureCollection` | per network revision | one revision |
 
 The decoded memory bound is about 32 MB for four chunks at the frame maximum, plus one chunk in transit from the worker. The benchmark records the measured heap.

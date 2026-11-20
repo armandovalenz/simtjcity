@@ -59,11 +59,16 @@ function Assumptions(): ReactElement | null {
   const zoneSet =
     state.zones.zoneSet !== null && !state.zones.networkMismatch ? state.zones.zoneSet : null;
   const zonesMatch = zoneSet !== null && zoneSet.zoneSetRevisionId === pointer.zoneSetRevisionId;
-  const split = (['passenger', 'truck'] as const)
+  // Motorcycle appears only when the profile carries it (`default-demand-1.1.0` and later).
+  const splitClasses =
+    profile.vehicleClassSplit.motorcycle === undefined
+      ? (['passenger', 'truck'] as const)
+      : (['passenger', 'motorcycle', 'truck'] as const);
+  const split = splitClasses
     .map((c) =>
       t('editor.common.labelValue', {
         label: t(`editor.vehicleClass.${c}`),
-        value: percent(profile.vehicleClassSplit[c]),
+        value: percent(profile.vehicleClassSplit[c] ?? 0),
       }),
     )
     .join(' · ');
@@ -79,6 +84,11 @@ function Assumptions(): ReactElement | null {
         <Field label={t('editor.defaultDemand.fieldWindow')}>{windowText}</Field>
         <Field label={t('editor.defaultDemand.fieldSeed')}>{String(manifest.seed)}</Field>
         <Field label={t('editor.defaultDemand.fieldClassSplit')}>{split}</Field>
+        {profile.motorcycleVehiclesPerHour === undefined ? null : (
+          <Field label={t('editor.defaultDemand.fieldMotorcycleVolume')}>
+            {volumeText(profile.motorcycleVehiclesPerHour)}
+          </Field>
+        )}
         <Field label={t('editor.defaultDemand.fieldRatePerLane')}>
           <ul className="m-0 list-none p-0">
             {(Object.keys(ROAD_CLASS_KEYS) as Array<keyof typeof ROAD_CLASS_KEYS>).map((k) => (

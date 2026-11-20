@@ -281,6 +281,7 @@
   "editor.defaultDemand.fieldWindow": "Ventana de tiempo",
   "editor.defaultDemand.fieldSeed": "Semilla",
   "editor.defaultDemand.fieldClassSplit": "Reparto por clase de vehículo",
+  "editor.defaultDemand.fieldMotorcycleVolume": "Volumen de motocicletas",
   "editor.defaultDemand.fieldRatePerLane": "Tasa por carril según la clase de vialidad",
   "editor.defaultDemand.fieldThrough": "Proporción de tránsito de paso",
   "editor.defaultDemand.fieldIntrazonal": "Proporción intrazonal",

@@ -327,6 +327,7 @@ export const LOCAL_EDITOR_KEYS: readonly LocalMessageKey[] = [
   'editor.defaultDemand.fieldWindow',
   'editor.defaultDemand.fieldSeed',
   'editor.defaultDemand.fieldClassSplit',
+  'editor.defaultDemand.fieldMotorcycleVolume',
   'editor.defaultDemand.fieldRatePerLane',
   'editor.defaultDemand.fieldThrough',
   'editor.defaultDemand.fieldIntrazonal',

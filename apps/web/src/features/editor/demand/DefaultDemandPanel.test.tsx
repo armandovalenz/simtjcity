@@ -1,7 +1,7 @@
 // Task 23.6: the Default_Demand_Panel and the Create_Scenario_Dialog preselection (Requirements
 // 27.1 to 27.10, 27.13, 27.14, 27.17). A scripted Api_Client stands in for the server (a labeled
 // fake); the artifacts come from a scripted `fetch`.
-import { ROLES, authorize, type Role } from '@simtj/contracts';
+import { DEFAULT_DEMAND_ASSUMPTIONS_VERSION, ROLES, authorize, type Role } from '@simtj/contracts';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AREA_ID,
   DEFAULT_DEMAND_ID,
+  LEGACY_ASSUMPTIONS_VERSION,
   PROJECT_ID,
   defaultDemandStatus,
   defaultManifest,
@@ -125,10 +126,12 @@ describe('Feature: 2d-editor Default_Demand_Panel (Requirement 27)', () => {
     const p = panel();
     expect(within(p).getByText('SYNTHETIC DEMAND')).toBeTruthy();
     expect(await within(p).findByText('Assumptions version')).toBeTruthy();
-    expect(within(p).getByText('default-demand-1.0.0')).toBeTruthy();
+    expect(within(p).getByText(DEFAULT_DEMAND_ASSUMPTIONS_VERSION)).toBeTruthy();
     expect(within(p).getByText('07:00–08:00')).toBeTruthy();
     expect(within(p).getByText('42')).toBeTruthy();
-    expect(within(p).getByText('Car: 92% · Truck: 8%')).toBeTruthy();
+    expect(within(p).getByText('Car: 87% · Motorcycle: 5% · Truck: 8%')).toBeTruthy();
+    expect(within(p).getByText('Motorcycle volume')).toBeTruthy();
+    expect(within(p).getByText('60 vehicles per hour (assumed)')).toBeTruthy();
     expect(within(p).getByText('Primary: 400 vehicles per hour (assumed)')).toBeTruthy();
     expect(within(p).getByText('Through-traffic share')).toBeTruthy();
     expect(within(p).getByText('30%')).toBeTruthy();
@@ -142,6 +145,19 @@ describe('Feature: 2d-editor Default_Demand_Panel (Requirement 27)', () => {
     expect(cells).toContain('80 vehicles per hour (assumed)');
     // Nothing presents the demand as observed, measured or typical (27.14).
     expect(p.textContent).not.toMatch(/\b(observed|measured|typical)\b(?! traffic counts)/i);
+  });
+  it('READY with a default-demand-1.0.0 profile shows no motorcycle share or volume', async () => {
+    await openArea(
+      defaultDemandStatus('READY', { assumptionsVersion: LEGACY_ASSUMPTIONS_VERSION }),
+      {
+        scene: { fetchBodies: { manifest: defaultManifest({ legacy: true }) } },
+      },
+    );
+    const p = panel();
+    expect(await within(p).findByText(LEGACY_ASSUMPTIONS_VERSION)).toBeTruthy();
+    expect(within(p).getByText('Car: 92% · Truck: 8%')).toBeTruthy();
+    expect(within(p).queryByText('Motorcycle volume')).toBeNull();
+    expect(p.textContent).not.toMatch(/Motorcycle/);
   });
   it('an invalid default (a USER revision) shows the invalid text and offers no preselection (27.5, 27.8)', async () => {
     const user = userEvent.setup();

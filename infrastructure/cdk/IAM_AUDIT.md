@@ -40,7 +40,12 @@ The same pipeline gaps (2 and 3) hit every other `services/api` function.
   role list every project's key names. Needs a decision.
   **Exception (IR-038):** `default-demand` and `default-demand-trigger` hold a keyless
   `ListBucket` (`Null s3:prefix = true`) because their zone-set existence check
-  depends on a 404. The other roles remain as described above.
+  depends on a 404. **Exception (IR-041):** `artifact-access` (a `HeadObject` on
+  an absent `network-geometry.json` of a pre-DC-41 revision must give 404
+  `NOT_FOUND`, not 500 `DEPENDENCY_ACCESS_DENIED`) and `run-finalizer` (the
+  optional `runner-failure.json`) hold the same keyless grant. The other roles
+  remain as described above: their missing-key paths are reachable only on
+  corrupt state, and `zone-set` already tolerates the 403 in code.
 * **Excess grants kept** (not used by the code today, harmless, not in the
   required set): `run-read` `ssm:GetParameter` on the fallback flag;
   `run-reconciler` `states:DescribeExecution`; `demand-input` `ssm:GetParameter`
@@ -85,6 +90,7 @@ The same pipeline gaps (2 and 3) hit every other `services/api` function.
 | artifact-access | BatchGetItem | projects `PROJECT#<id>` | **no** | added |
 | artifact-access | GetObject (HeadObject, presign) | `…/scenarios/*/versions/*/interventions.json` | **no** | added `scenarioVersion` |
 | artifact-access | GetObject (HeadObject, presign) | `projects/*/demand/<id>/manifest.json` (`demandManifestKey`, `GET …/demand-revisions/{id}/artifacts/manifest`) | **no** (presign 403) | added (IR-039) |
+| artifact-access | ListBucket | bucket, keyless (`Null s3:prefix = true`): makes `HeadObject` on a missing artifact (for example `network-geometry.json` of an older revision) return 404, not 403 | **no** (root cause of dev 500 `DEPENDENCY_ACCESS_DENIED`) | added (IR-041); lets the role list all key names, no prefixed listing |
 | zone-set | GetItem, PutItem, Query | `PROJECT#<id>` | yes | none |
 | zone-set | BatchGetItem | projects `PROJECT#<id>` | **no** | added |
 | zone-set | UpdateItem | projects `IDEMP#<sub>` (idempotency completion) | **no** | added |
@@ -127,6 +133,7 @@ The same pipeline gaps (2 and 3) hit every other `services/api` function.
 | run-cancel | GetItem, UpdateItem (transaction), StopExecution, StopTask, Publish | as granted | yes | none |
 | run-validator | GetItem, UpdateItem, GetObject, Publish | as granted | yes | none |
 | run-finalizer | GetItem, UpdateItem, GetObject, GetParameter (prices), Publish | as granted | yes | none |
+| run-finalizer | ListBucket | bucket, keyless (`Null s3:prefix = true`): makes a missing `runner-failure.json` read return 404 so the default failure applies | **no** | added (IR-041); lets the role list all key names, no prefixed listing |
 | run-failure-handler | GetItem, UpdateItem, StopTask, GetParameter (prices), Publish | as granted | yes | none |
 | run-reconciler | GetItem, UpdateItem, Publish | as granted | yes | none |
 

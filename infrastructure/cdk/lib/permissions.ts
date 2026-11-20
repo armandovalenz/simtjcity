@@ -558,6 +558,25 @@ function defaultDemandEntries(component: RoleId): PermissionEntry[] {
   ];
 }
 
+/**
+ * IR-041. A keyless `s3:ListBucket` (`Null s3:prefix = true`) so S3 answers a GetObject or
+ * HeadObject on a missing key with 404 instead of 403 (see IR-038). Added only to roles whose
+ * handler treats a missing object as an expected outcome. A GetObject carries no `s3:prefix`, so a
+ * `StringLike s3:prefix` condition would never match; this grant matches requests with no prefix
+ * and denies any prefixed listing. Object reads stay limited to the role's GetObject grants.
+ */
+function missingKeyListEntry(component: RoleId, reason: string): PermissionEntry {
+  return {
+    component,
+    actions: [S3A.list],
+    resources: [{ kind: 's3Bucket', bucket: 'artifact' }],
+    conditions: { Null: { 's3:prefix': 'true' } },
+    requestingSpec: 'infrastructure-security',
+    requestId: 'IR-041',
+    reason,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // The permission table
 // ---------------------------------------------------------------------------
@@ -807,6 +826,10 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     reason:
       'HeadObject and presigned reads of network, zone-set, demand input, demand manifest and scenario-version artifacts.',
   },
+  missingKeyListEntry(
+    'artifact-access',
+    'Missing artifact (for example network-geometry.json of an older revision) reads as 404 NOT_FOUND, not 403 (keyless ListBucket, Null s3:prefix).',
+  ),
   pipelineAccessEntry('artifact-access'),
   {
     component: 'zone-set',
@@ -1212,6 +1235,10 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     requestId: 'IR-012',
     reason: 'Read run outputs and inputs to validate the result manifest.',
   },
+  missingKeyListEntry(
+    'run-finalizer',
+    'Absent runner-failure.json and absent run outputs read as 404 (expected on non-engine failures), not 403 (keyless ListBucket, Null s3:prefix).',
+  ),
   {
     // SR-05 (17.2): the Fargate ARM64 list prices for the cost estimate.
     component: 'run-finalizer',
@@ -1755,7 +1782,7 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
     resources: [{ kind: 'ecsTask', cluster: 'sim' }],
     conditions: { StringEquals: { 'ecs:CreateAction': 'RunTask' } },
     requestingSpec: 'infrastructure-security',
-    requestId: 'IR-040',
+    requestId: 'IR-041',
     reason:
       'Tag the SUMO task at RunTask time (simtj:runId, simtj:correlationId; tag-on-create only).',
   },

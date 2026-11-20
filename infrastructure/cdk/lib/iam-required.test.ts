@@ -284,6 +284,7 @@ const REQUIRED: Partial<Record<ComponentId, readonly Required[]>> = {
     getObject(networkManifestKey(net)),
     getObject(networkIdIndexKey(net)),
     getObject(networkGeometryKey(net)),
+    missingKeyCheck,
     getObject(zoneSetGeojsonKey({ projectId: PRJ, areaId: AREA, zoneSetRevisionId: ZSET })),
     getObject(demandOdInputsKey({ projectId: PRJ, demandRevisionId: DEMAND })),
     getObject(demandManifestKey({ projectId: PRJ, demandRevisionId: DEMAND })),
@@ -434,6 +435,7 @@ const REQUIRED: Partial<Record<ComponentId, readonly Required[]>> = {
     ddb('UpdateItem active counter (transaction)', 'dynamodb:UpdateItem', 'Simulations', 'LIMITS'),
     getObject(runResultManifestKey({ projectId: PRJ, runId: RUN })),
     getObject(runInputKey({ projectId: PRJ, runId: RUN, name: 'manifest.json' })),
+    missingKeyCheck,
     limit('fargateArm64VcpuHourUsd'),
     limit('fargateArm64GbHourUsd'),
     iotPublish,
@@ -661,15 +663,31 @@ describe('required IAM actions per function (IAM_AUDIT.md)', () => {
   });
 
   it.each(['default-demand', 'default-demand-trigger'] as const)(
-    '%s ListBucket is keyless only: no prefixed listing, no other role gains it (IR-038)',
+    '%s ListBucket is keyless only: no prefixed listing (IR-038)',
     (role) => {
       const statements = statementsFor(role);
       expect(allowed(statements, listBucket('projects/'))).toBe(false);
       expect(allowed(statements, listBucket('projects/x/areas/y/zone-sets/'))).toBe(false);
-      const holders = PERMISSIONS.filter(
-        (e) => e.actions.includes('s3:ListBucket') && e.conditions?.['Null'] !== undefined,
-      ).map((e) => e.component);
-      expect([...holders].sort()).toEqual(['default-demand', 'default-demand-trigger']);
+    },
+  );
+  it('keyless ListBucket is held only by the roles whose handler relies on NotFound (IR-038, IR-041)', () => {
+    const holders = PERMISSIONS.filter(
+      (e) => e.actions.includes('s3:ListBucket') && e.conditions?.['Null'] !== undefined,
+    ).map((e) => e.component);
+    expect([...holders].sort()).toEqual([
+      'artifact-access',
+      'default-demand',
+      'default-demand-trigger',
+      'run-finalizer',
+    ]);
+  });
+  it.each(['artifact-access', 'run-finalizer'] as const)(
+    '%s ListBucket is keyless only: no prefixed listing (IR-041)',
+    (role) => {
+      const statements = statementsFor(role);
+      expect(allowed(statements, missingKeyCheck)).toBe(true);
+      expect(allowed(statements, listBucket('projects/'))).toBe(false);
+      expect(allowed(statements, listBucket('projects/x/areas/y/revisions/'))).toBe(false);
     },
   );
 

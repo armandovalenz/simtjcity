@@ -129,11 +129,27 @@ export const RatePerLaneSchema = z.strictObject({
   other: vehiclesPerHour(),
 });
 
-/** The Vehicle_Class split of a default demand: only `passenger` and `truck` (criterion 8). */
+/**
+ * The Vehicle_Class split of a default demand: `passenger` and `truck` (criterion 8), plus an optional
+ * `motorcycle` share that only an assumptions table `default-demand-1.1.0` or later uses (DC-44
+ * addendum). Absent means 0. No other class is allowed.
+ */
 export const DefaultVehicleClassSplitSchema = z.strictObject({
   passenger: share(),
   truck: share(),
+  motorcycle: share().optional(),
 });
+
+/**
+ * True when an assumptions version is `default-demand-1.1.0` or later. Compared numerically by
+ * MAJOR, MINOR, PATCH so `default-demand-1.10.0` is later than `1.9.0`.
+ */
+export function assumptionsVersionAtLeast110(version: string): boolean {
+  const match = /^default-demand-([0-9]+)\.([0-9]+)\.([0-9]+)$/.exec(version);
+  if (match === null) return false;
+  const [major, minor] = [Number(match[1]), Number(match[2])];
+  return major > 1 || (major === 1 && minor >= 1);
+}
 
 /** The capacity the Demand_Builder computed for one Gateway_Edge (criterion 3). */
 export const GatewayCapacitySchema = z.strictObject({
@@ -151,6 +167,8 @@ const DefaultProfileBaseSchema = z.strictObject({
   ratePerLaneVehiclesPerHour: RatePerLaneSchema,
   gatewayEdgeCapVehiclesPerHour: vehiclesPerHour(),
   vehicleClassSplit: DefaultVehicleClassSplitSchema,
+  // DC-44 addendum: optional, `default-demand-1.1.0` and later only (checked on the manifest).
+  motorcycleVehiclesPerHour: vehiclesPerHour().optional(),
   throughTrafficShare: share(),
   intrazonalShare: share(),
   tripBudget: boundedInt(1, 'MAX_TRIP_COUNT'),
@@ -161,13 +179,13 @@ const DefaultProfileBaseSchema = z.strictObject({
 });
 
 export const DefaultProfileSchema = DefaultProfileBaseSchema.superRefine((value, ctx) => {
-  const { passenger, truck } = value.vehicleClassSplit;
-  if (Math.abs(passenger + truck - 1) > SLICE_SHARE_SUM_TOLERANCE) {
+  const { passenger, truck, motorcycle } = value.vehicleClassSplit;
+  if (Math.abs(passenger + truck + (motorcycle ?? 0) - 1) > SLICE_SHARE_SUM_TOLERANCE) {
     addRefinementIssue(
       ctx,
       ['vehicleClassSplit'],
       { fieldCode: 'INVARIANT_VIOLATED' },
-      'The passenger and truck shares must sum to 1.',
+      'The passenger, truck and motorcycle shares must sum to 1.',
     );
   }
   if (value.gatewayCapacities.length + value.excludedGatewayEdges !== value.gatewayEdgeCount) {

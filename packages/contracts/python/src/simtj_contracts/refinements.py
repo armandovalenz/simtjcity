@@ -11,6 +11,7 @@ they land.
 """
 
 import math
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -1943,22 +1944,64 @@ def check_default_profile(
     excluded_gateway_edges: int,
     gateway_edge_count: int,
     prefix: IssuePath = (),
+    motorcycle_share: float | None = None,
 ) -> list[RefinementIssue]:
     """RF-38: the twin of the TS ``DefaultProfileSchema`` ``.superRefine``, in field order.
 
-    The ``passenger`` and ``truck`` shares sum to 1 within ``SLICE_SHARE_SUM_TOLERANCE``
+    The ``passenger``, ``truck`` and optional ``motorcycle`` (absent is 0) shares sum to 1 within
+    ``SLICE_SHARE_SUM_TOLERANCE``
     (``/vehicleClassSplit``), and ``gatewayCapacities`` length plus ``excludedGatewayEdges``
     equals ``gatewayEdgeCount`` (``/gatewayEdgeCount``). ``prefix`` is the path of the profile
     inside the refined model (``("assumptions", "defaultProfile")`` on a manifest).
     """
     issues: list[RefinementIssue] = []
-    if abs(passenger_share + truck_share - 1) > SLICE_SHARE_SUM_TOLERANCE:
+    if (
+        abs(passenger_share + truck_share + (motorcycle_share or 0.0) - 1)
+        > SLICE_SHARE_SUM_TOLERANCE
+    ):
         issues.append(
             RefinementIssue(path=(*prefix, "vehicleClassSplit"), field_code="INVARIANT_VIOLATED")
         )
     if used_gateway_edges + excluded_gateway_edges != gateway_edge_count:
         issues.append(
             RefinementIssue(path=(*prefix, "gatewayEdgeCount"), field_code="INVARIANT_VIOLATED")
+        )
+    return issues
+
+
+def assumptions_version_at_least_1_1_0(version: str) -> bool:
+    """True when ``default-demand-MAJOR.MINOR.PATCH`` is 1.1.0 or later (numeric compare)."""
+    match = re.fullmatch(r"default-demand-([0-9]+)\.([0-9]+)\.([0-9]+)", version)
+    if match is None:
+        return False
+    major, minor = int(match.group(1)), int(match.group(2))
+    return major > 1 or (major == 1 and minor >= 1)
+
+
+def check_default_profile_motorcycle_version(
+    assumptions_version: str | None,
+    has_motorcycle_share: bool,
+    has_motorcycle_rate: bool,
+) -> list[RefinementIssue]:
+    """RF-38 (DC-44 addendum): motorcycle fields need assumptions version 1.1.0 or later.
+
+    Skipped when the version is absent (``check_default_demand_origin`` reports that).
+    """
+    issues: list[RefinementIssue] = []
+    if assumptions_version is None or assumptions_version_at_least_1_1_0(assumptions_version):
+        return issues
+    base = ("assumptions", "defaultProfile")
+    if has_motorcycle_share:
+        issues.append(
+            RefinementIssue(
+                path=(*base, "vehicleClassSplit", "motorcycle"), field_code="INVARIANT_VIOLATED"
+            )
+        )
+    if has_motorcycle_rate:
+        issues.append(
+            RefinementIssue(
+                path=(*base, "motorcycleVehiclesPerHour"), field_code="INVARIANT_VIOLATED"
+            )
         )
     return issues
 

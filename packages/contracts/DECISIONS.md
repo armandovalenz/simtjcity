@@ -1329,3 +1329,25 @@ optional, so every existing document and fixture stays valid and no existing `sc
   `inputSummary`; `services/simulation` validates and presigns them; `packages/demand` and
   `services/api` take the `1.1.0` table (tasks 3 to 6 of `3d-sumo-scene`); `docs/DATA_MODEL.md` and
   `docs/CONTRACT_EXAMPLES.md` (outside this package, no agent owner) should name the new fields.
+
+#### DC-44 addendum — `DefaultProfile` motorcycle share and rate (geo-agent blocker, 3d-sumo-scene task 5.3)
+The `default-demand-1.1.0` table (87/5/8) has a motorcycle share, but `DefaultProfile.vehicleClassSplit`
+was strict `{passenger, truck}`, so a `1.1.0` `DemandRevisionManifest` could not be written. Widened
+additively; every existing document and fixture stays valid and no `schemaVersion` moves.
+- **`vehicleClassSplit.motorcycle`** (optional share in `[0, 1]`). Absent counts as 0. The RF-38 sum
+  check is now `passenger + truck + (motorcycle ?? 0) = 1` within `SLICE_SHARE_SUM_TOLERANCE` (TS
+  `DefaultProfileSchema`, Python `check_default_profile(motorcycle_share=...)`). Still no other class (`bus`
+  stays `UNDECLARED_PROPERTY`).
+- **`motorcycleVehiclesPerHour`** (optional, `0..MAX_VEHICLES_PER_HOUR_PER_CELL`, an integer like the other
+  rates).
+- **Version tie, on the manifest.** The profile does not carry the version, so the check sits in the
+  `DemandRevisionManifest` refinement (RF-38): a motorcycle share or rate with an `assumptionsVersion`
+  below `default-demand-1.1.0` is `INVARIANT_VIOLATED` at the motorcycle field's own path
+  (`/assumptions/defaultProfile/vehicleClassSplit/motorcycle` or `.../motorcycleVehiclesPerHour`). Versions
+  compare numerically (`1.10.0` > `1.9.0`). Skipped when the version is absent (`refineOrigin` already
+  reports that). TS `assumptionsVersionAtLeast110`, Python `assumptions_version_at_least_1_1_0` and
+  `check_default_profile_motorcycle_version`. A `1.1.0` manifest without motorcycle fields is still valid.
+- **Fixtures.** Valid `demand-revision-manifest/1.0.0/default-assumptions-1.1.0-motorcycle.json`. Invalid
+  `profile-motorcycle-share-on-1-0-0`, `profile-motorcycle-rate-on-1-0-0`,
+  `profile-split-with-motorcycle-not-one`, `profile-motorcycle-rate-negative`.
+- `DEFAULT_DEMAND_ASSUMPTIONS_VERSION` is unchanged (`default-demand-1.0.0`).

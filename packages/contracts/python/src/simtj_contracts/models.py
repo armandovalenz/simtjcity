@@ -681,6 +681,11 @@ class DemandRevisionManifest(_gen.DemandRevisionManifest):
                     excluded_gateway_edges=profile.excluded_gateway_edges,
                     gateway_edge_count=profile.gateway_edge_count,
                     prefix=("assumptions", "defaultProfile"),
+                    motorcycle_share=(
+                        profile.vehicle_class_split.motorcycle
+                        if _present(profile.vehicle_class_split.motorcycle)
+                        else None
+                    ),
                 )
             )
         issues.extend(
@@ -701,6 +706,16 @@ class DemandRevisionManifest(_gen.DemandRevisionManifest):
                 has_default_profile=has_profile,
             )
         )
+        if has_profile:
+            issues.extend(
+                refinements.check_default_profile_motorcycle_version(
+                    assumptions_version=(
+                        self.assumptions_version if _present(self.assumptions_version) else None
+                    ),
+                    has_motorcycle_share=_present(profile.vehicle_class_split.motorcycle),
+                    has_motorcycle_rate=_present(profile.motorcycle_vehicles_per_hour),
+                )
+            )
         raise_refinement_issues(type(self).__name__, issues)
         return self
 

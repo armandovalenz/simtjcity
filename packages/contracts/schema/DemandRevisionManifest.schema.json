@@ -108,6 +108,12 @@
               "type": "number",
               "x-simtj-bound": "MAX_SLICE_SHARE"
             },
+            "motorcycleVehiclesPerHour": {
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_VEHICLES_PER_HOUR_PER_CELL"
+            },
             "ratePerLaneVehiclesPerHour": {
               "additionalProperties": false,
               "properties": {
@@ -159,6 +165,12 @@
             "vehicleClassSplit": {
               "additionalProperties": false,
               "properties": {
+                "motorcycle": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_SLICE_SHARE"
+                },
                 "passenger": {
                   "maximum": 1,
                   "minimum": 0,

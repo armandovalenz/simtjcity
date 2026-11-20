@@ -40,8 +40,11 @@ decision is in the register in `docs/ARCHITECTURE_V2.md`.
 - API Gateway + Lambda for short request/response operations.
 - Step Functions **Standard** with `ecs:runTask.sync` for the simulation workflow.
 - ECS Fargate, Linux **ARM64** (Graviton), running the SUMO image.
-- AWS IoT Core, authenticated MQTT over WSS, for run status and bounded telemetry
-  samples. Full trajectories go to S3 — MQTT is neither database nor bulk transport.
+- AWS IoT Core, authenticated MQTT over WSS, for run status and sampled live
+  telemetry that carries every vehicle (ADR-013). One sample may be split into
+  parts so each message stays under the IoT Core 128 KB payload limit, with a
+  safety ceiling on parts. Full trajectories go to S3 — MQTT is neither database
+  nor bulk transport.
 
 **AI**
 

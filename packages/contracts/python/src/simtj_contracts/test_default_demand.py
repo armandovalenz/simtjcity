@@ -91,8 +91,8 @@ def _default_pointer() -> dict[str, Any]:
 
 
 def test_constants_are_public_and_match_the_approved_values() -> None:
-    assert V == "default-demand-1.0.0"
-    assert DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT == "default-demand-1.1.0"
+    assert V == "default-demand-1.1.0"
+    assert DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT == V  # alias (DC-44 follow-up)
     assert re.fullmatch(
         ASSUMPTIONS_VERSION_PATTERN, "default-demand-1.0.0"
     )  # still a valid version (DC-44)

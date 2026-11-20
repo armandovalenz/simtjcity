@@ -309,3 +309,7 @@ MINOR or MAJOR change to a published version.
   (the AWS IoT Core limit). The Python root exports the two new names in place of the old one.
 - Breaking for consumers of the old name and for any producer or consumer that builds a `TelemetrySample`
   without `part`/`partCount`. No `schemaVersion` change while 1.0.0 is unreleased.
+### Default demand 1.1.0 activated (DC-44 follow-up)
+- `DEFAULT_DEMAND_ASSUMPTIONS_VERSION` is now `default-demand-1.1.0` (was `1.0.0`); `DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT`
+  remains as an alias. No schema change and no `schemaVersion` bump; both versions stay valid under
+  `ASSUMPTIONS_VERSION_PATTERN`. New default builds are labeled `1.1.0`.

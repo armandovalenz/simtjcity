@@ -1432,3 +1432,14 @@ as a deprecated alias at 200: rejected, see above. (3) Pack telemetry in a
 compact array form to fit more per message: rejected here, it changes the whole
 telemetry shape and is a separate measurable optimization once real payload
 bytes exist.
+
+### DC-44 follow-up — `DEFAULT_DEMAND_ASSUMPTIONS_VERSION` is `default-demand-1.1.0`
+The user approved activating the `1.1.0` table (87/5/8 passenger/motorcycle/truck, a synthetic hypothesis).
+`DEFAULT_DEMAND_ASSUMPTIONS_VERSION` now equals `DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT` (`default-demand-1.1.0`)
+in TS and Python; `_NEXT` stays as an alias so no importer breaks. `ASSUMPTIONS_VERSION_PATTERN` is unchanged,
+so every `default-demand-1.0.0` document and fixture stays valid, and no fixture needed a new value (the
+committed contract fixtures carry literal versions, not the constant). Dependents that must move in the same
+sequence: `packages/demand` (pinned table hash, rebuilt fixture, strict xfail), `packages/geospatial`
+(`zona-rio-default-zones` fixture regeneration), `tests/e2e/default-demand` literals, and `apps/web` editor
+fixtures. Note: rebuilding on a clean checkout rewrites `fixtures/parity/py/*ProjectDeletionRecord*` gzip
+files even without this change, so they were left as committed.

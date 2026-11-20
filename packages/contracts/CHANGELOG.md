@@ -292,3 +292,9 @@ MINOR or MAJOR change to a published version.
   `signalStateChunkKey` / `signal_state_chunk_key`. New `DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT`
   (`default-demand-1.1.0`); `DEFAULT_DEMAND_ASSUMPTIONS_VERSION` stays `default-demand-1.0.0` until
   `packages/demand` has the `1.1.0` table, and both versions are valid.
+
+### Default profile motorcycle (DC-44 addendum)
+- **DemandRevisionManifest** — `assumptions.defaultProfile.vehicleClassSplit` accepts an optional
+  `motorcycle` share (the sum-to-1 check includes it) and `defaultProfile` an optional
+  `motorcycleVehiclesPerHour`. Both are valid only when `assumptionsVersion` is `default-demand-1.1.0` or
+  later. MINOR-compatible: optional fields, no `schemaVersion` change, existing fixtures unchanged.

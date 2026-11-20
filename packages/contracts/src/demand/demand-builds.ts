@@ -37,7 +37,12 @@ import { schemaVersionField } from '../primitives/schema-version.js';
 import { UtcTimestampSchema } from '../primitives/time.js';
 import { ErrorCodeSchema, refineRetryable } from '../errors/envelope.js';
 import { TimeProfileSchema, TimeWindowSchema } from './demand-inputs.js';
-import { DefaultProfileSchema, originFields, refineOrigin } from './default-demand.js';
+import {
+  DefaultProfileSchema,
+  assumptionsVersionAtLeast110,
+  originFields,
+  refineOrigin,
+} from './default-demand.js';
 import { VEHICLE_CLASSES } from './vehicle-class.js';
 
 // ---------------------------------------------------------------------------
@@ -353,7 +358,10 @@ function refineRoutabilityBalance(
 
   // Totals equal the sum of the per-class blocks, for each of the three counts.
   const sum = (field: 'requestedTrips' | 'routedTrips' | 'unroutableTrips'): number =>
-    VEHICLE_CLASSES.reduce((acc, vehicleClass) => acc + routability.byVehicleClass[vehicleClass][field], 0);
+    VEHICLE_CLASSES.reduce(
+      (acc, vehicleClass) => acc + routability.byVehicleClass[vehicleClass][field],
+      0,
+    );
   for (const field of ['requestedTrips', 'routedTrips', 'unroutableTrips'] as const) {
     if (routability[field] !== sum(field)) {
       addRefinementIssue(
@@ -409,6 +417,33 @@ export const DemandRevisionManifestSchema = DemandRevisionManifestBaseSchema.sup
         { fieldCode: 'INVARIANT_VIOLATED' },
         'A default profile is present exactly when the origin is DEFAULT.',
       );
+    }
+    // RF-38 (DC-44 addendum): motorcycle fields need assumptions version 1.1.0 or later. Checked only
+    // when the version is present; an absent one is already reported by `refineOrigin`.
+    const profile = value.assumptions.defaultProfile;
+    if (profile !== undefined && value.assumptionsVersion !== undefined) {
+      if (
+        profile.vehicleClassSplit.motorcycle !== undefined &&
+        !assumptionsVersionAtLeast110(value.assumptionsVersion)
+      ) {
+        addRefinementIssue(
+          ctx,
+          ['assumptions', 'defaultProfile', 'vehicleClassSplit', 'motorcycle'],
+          { fieldCode: 'INVARIANT_VIOLATED' },
+          'A motorcycle share needs an assumptions version of 1.1.0 or later.',
+        );
+      }
+      if (
+        profile.motorcycleVehiclesPerHour !== undefined &&
+        !assumptionsVersionAtLeast110(value.assumptionsVersion)
+      ) {
+        addRefinementIssue(
+          ctx,
+          ['assumptions', 'defaultProfile', 'motorcycleVehiclesPerHour'],
+          { fieldCode: 'INVARIANT_VIOLATED' },
+          'A motorcycle rate needs an assumptions version of 1.1.0 or later.',
+        );
+      }
     }
   },
 );

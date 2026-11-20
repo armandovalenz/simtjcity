@@ -52,8 +52,8 @@ function without(doc: Doc, key: string): Doc {
 
 describe('default demand constants (29.1, 29.3)', () => {
   it('pins the approved assumptions version, the seed, the origins and the system actor', () => {
-    expect(DEFAULT_DEMAND_ASSUMPTIONS_VERSION).toBe('default-demand-1.0.0');
-    // The next table is named, valid and not yet the default (DC-44).
+    expect(DEFAULT_DEMAND_ASSUMPTIONS_VERSION).toBe('default-demand-1.1.0');
+    // `_NEXT` is kept as an alias of the active version (DC-44 follow-up).
     expect(DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT).toBe('default-demand-1.1.0');
     expect(ASSUMPTIONS_VERSION_PATTERN.test(DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT)).toBe(true);
     expect(DEFAULT_DEMAND_SEED).toBe(42);

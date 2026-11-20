@@ -78,6 +78,7 @@ async function createProject(api: APIRequestContext, name: string): Promise<stri
 test.describe('default demand: new study area to a ready "Preparación del área" panel', () => {
   // @req REQ-GEOSPATIAL-PERSISTENCE-30
   // @req REQ-SYNTHETIC-DEMAND-16
+  // @req REQ-3D-SUMO-SCENE-14
   test('backend chain: area handler, network prep, default-demand-trigger and demand build leave defaultDemand READY', async ({
     dd,
     playwright,
@@ -171,7 +172,8 @@ test.describe('default demand: new study area to a ready "Preparación del área
       expect(area.defaultDemand.demandRevisionId).toMatch(/^demand-/);
       expect(area.defaultDemand.zoneSetRevisionId).toMatch(/^zones-def-/);
       expect(area.defaultDemand.assumptionsVersion).toBe(DEFAULT_DEMAND_ASSUMPTIONS_VERSION);
-      expect(DEFAULT_DEMAND_ASSUMPTIONS_VERSION).toBe('default-demand-1.0.0');
+      // New default builds use 1.1.0 (87/5/8 with motorcycles); 1.0.0 documents stay valid but are not built.
+      expect(DEFAULT_DEMAND_ASSUMPTIONS_VERSION).toBe('default-demand-1.1.0');
       // Observed sequence: the area is never FAILED and defaultDemand only moves forward.
       const order = ['none', 'PENDING', 'BUILDING', 'READY'];
       const seen = samples.map((x) => (x.defaultDemand === null ? 'none' : x.defaultDemand));
@@ -216,7 +218,7 @@ test.describe('default demand: new study area to a ready "Preparación del área
       expect(await verifyArtifacts(dd, manifest.value.artifacts)).toEqual([]);
     });
 
-    await test.step('demand manifest: synthetic, default-demand-1.0.0, defaultProfile, trips > 0, artifacts match checksums', async () => {
+    await test.step('demand manifest: synthetic, default assumptions version, defaultProfile, trips > 0, artifacts match checksums', async () => {
       const parsed = parseContract(
         'DemandRevisionManifest',
         await s3Json(dd, demandManifestKey({ projectId, demandRevisionId })),
@@ -225,7 +227,7 @@ test.describe('default demand: new study area to a ready "Preparación del área
       if (!parsed.ok) return;
       const m = parsed.value;
       expect(m.origin).toBe('DEFAULT');
-      expect(m.assumptionsVersion).toBe('default-demand-1.0.0');
+      expect(m.assumptionsVersion).toBe(DEFAULT_DEMAND_ASSUMPTIONS_VERSION);
       expect(m.synthetic).toBe(true);
       expect(m.assumptions.defaultProfile).toBeDefined();
       expect(m.zoneSetRevisionId).toBe(zoneSetRevisionId);
@@ -244,6 +246,16 @@ test.describe('default demand: new study area to a ready "Preparación del área
       )) as Buffer;
       const tripCount = (tripsXml.toString('utf8').match(/<trip\b/g) ?? []).length;
       expect(tripCount).toBeGreaterThan(0);
+      // REQ-3D-SUMO-SCENE-14: the default build records the 87/5/8 split and emits motorcycle trips.
+      // Buses come only from transit lines, so none appear in a default build.
+      expect(m.assumptions.defaultProfile?.vehicleClassSplit).toEqual({
+        passenger: 0.87,
+        motorcycle: 0.05,
+        truck: 0.08,
+      });
+      const tripsText = tripsXml.toString('utf8');
+      expect(tripsText).toMatch(/\btype="motorcycle"/);
+      expect(tripsText).not.toMatch(/\btype="(bus|taxi|delivery|trailer|coach|bicycle)"/);
     });
 
     await test.step('demand pointer carries the synthetic label and origin DEFAULT', async () => {
@@ -255,7 +267,7 @@ test.describe('default demand: new study area to a ready "Preparación del área
         synthetic: true,
         dataLabel: 'SYNTHETIC_DEMAND',
         origin: 'DEFAULT',
-        assumptionsVersion: 'default-demand-1.0.0',
+        assumptionsVersion: DEFAULT_DEMAND_ASSUMPTIONS_VERSION,
       });
       const buildId = (
         dd.sfn.executions.find((e) => e.machine === 'SimTJ-Dev-DemandBuild')?.input as {
@@ -440,7 +452,7 @@ test.describe('default demand: editor panel', () => {
       const trips = od.odMatrix.reduce((n, c) => n + c.vehiclesPerHour, 0);
       expect(trips).toBeGreaterThan(0);
       await expect(steps.nth(1)).toContainText(
-        `${String(zones.size)} zonas · ${String(trips)} viajes por hora (supuestos) · supuestos default-demand-1.0.0`,
+        `${String(zones.size)} zonas · ${String(trips)} viajes por hora (supuestos) · supuestos ${DEFAULT_DEMAND_ASSUMPTIONS_VERSION}`,
       );
       await expect(panel.getByRole('note')).toContainText('DEMANDA SINTÉTICA');
     });

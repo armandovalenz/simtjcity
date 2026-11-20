@@ -297,6 +297,143 @@
       "tests": []
     },
     {
+      "id": "REQ-3D-PLAYBACK-16",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-17",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-18",
+      "priority": "P1",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-19",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-20",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-01",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-02",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-03",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-04",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-05",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-06",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-07",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-08",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-09",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-10",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-11",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-12",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-13",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-14",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": [
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "backend chain: area handler, network prep, default-demand-trigger and demand build leave defaultDemand READY"
+        }
+      ]
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-15",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-16",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-17",
+      "priority": "P1",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
       "id": "REQ-AI-EVALUATION-AGENT-01",
       "priority": "P0",
       "spec": "ai-evaluation-agent",
@@ -1385,6 +1522,12 @@
     },
     {
       "id": "REQ-REALTIME-MQTT-14",
+      "priority": "P0",
+      "spec": "realtime-mqtt",
+      "tests": []
+    },
+    {
+      "id": "REQ-REALTIME-MQTT-21",
       "priority": "P0",
       "spec": "realtime-mqtt",
       "tests": []

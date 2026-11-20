@@ -1,0 +1,66 @@
+// Vehicle_Class_Legend (Requirements 11.6, 11.7, 13). A labeled list of the vehicle types present
+// at the current time with their swatch color and count, then the transit note and its hint.
+import type { ReactElement } from 'react';
+import { Link } from 'react-router';
+import type { LegendRow, TransitMessage } from '@simtj/playback';
+import { useT } from '../../../shared';
+import { useSceneT } from './scene-catalog';
+
+export interface VehicleClassLegendProps {
+  rows: readonly LegendRow[];
+  transit: TransitMessage;
+  /** Where the Transit_Hint link goes: the editor for the scenario version of the run. */
+  editorHref: string;
+}
+
+export function VehicleClassLegend({
+  rows,
+  transit,
+  editorHref,
+}: VehicleClassLegendProps): ReactElement {
+  const t = useT();
+  const st = useSceneT();
+  return (
+    <section
+      aria-labelledby="pb-scene-legend-title"
+      className="max-w-72 rounded-md border border-map-overlay-line bg-map-overlay p-2 text-xs shadow-overlay"
+    >
+      <h3 id="pb-scene-legend-title" className="m-0 mb-1 font-medium">
+        {st('scene.legendTitle')}
+      </h3>
+      <ul className="m-0 list-none p-0">
+        {rows.map((row) => (
+          <li key={row.key} className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="inline-block size-3 rounded-sm border border-line"
+              style={{ backgroundColor: row.color }}
+            />
+            <span>
+              {st('scene.legendRow', { label: t(row.labelKey), count: String(row.count) })}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {transit === 'none' ? null : (
+        <div className="mt-2 flex flex-col gap-1">
+          <p className="m-0">
+            {transit === 'noTransitLines'
+              ? st('scene.noTransit')
+              : transit === 'transitUndetermined'
+                ? st('scene.transitUndetermined')
+                : st('scene.transitNoBus')}
+          </p>
+          {transit === 'noTransitLines' ? (
+            <p className="m-0 text-muted">
+              {st('scene.transitHint')}{' '}
+              <Link to={editorHref} className="underline">
+                {st('scene.transitHintLink')}
+              </Link>
+            </p>
+          ) : null}
+        </div>
+      )}
+    </section>
+  );
+}

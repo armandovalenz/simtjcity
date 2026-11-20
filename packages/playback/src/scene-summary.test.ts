@@ -56,3 +56,27 @@ describe('buildSceneSummary', () => {
     expect(buildSceneSummary({ ...base, selected }).selected).toEqual(selected);
   });
 });
+
+describe('buildSceneSummary scene facts (3d-sumo-scene 17.1)', () => {
+  it('carries the scene facts through and leaves the model unchanged without them', () => {
+    const base = {
+      groups: groupVehicles([]),
+      totalCount: 0,
+      timeSeconds: 0,
+      durationSeconds: 60,
+      mode: 'REPLAY' as const,
+      selected: null,
+      terrainOn: false,
+    };
+    expect('scene' in buildSceneSummary(base)).toBe(false);
+    const scene = {
+      mode: 'STATES' as const,
+      lanes: 12,
+      junctions: 3,
+      signalizedJunctions: 2,
+      signalCounts: { red: 1, yellow: 0, green: 2, off: 0, unknown: 0 },
+      transit: 'noTransitLines' as const,
+    };
+    expect(buildSceneSummary({ ...base, scene }).scene).toEqual(scene);
+  });
+});

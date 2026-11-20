@@ -59,3 +59,21 @@ export function localToLngLat(p: Placement, local: ArrayLike<number>): [number, 
 export function headingToRotationZ(headingDeg: number): number {
   return (-headingDeg * Math.PI) / 180;
 }
+
+/**
+ * Front-bumper reference (3d-sumo-scene 11.3). A trajectory frame position is the front of the
+ * vehicle (the SUMO FCD convention); the mesh is centred on its own origin, so its centre sits
+ * `lengthMeters / 2` behind the position, along the heading (`-length / 2` forward). Moves
+ * `local[0]` (east) and `local[1]` (north) in place; `lengthMeters` is in origin metres, so a
+ * caller that scales the mesh by `scaleAt` passes the scaled length.
+ */
+export function offsetToFrontBumper(
+  local: Float64Array,
+  headingDeg: number,
+  lengthMeters: number,
+): void {
+  const rad = (headingDeg * Math.PI) / 180;
+  const back = lengthMeters / 2;
+  local[0] = (local[0] as number) - Math.sin(rad) * back;
+  local[1] = (local[1] as number) - Math.cos(rad) * back;
+}

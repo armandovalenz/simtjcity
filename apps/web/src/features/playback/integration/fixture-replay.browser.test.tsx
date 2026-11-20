@@ -8,7 +8,7 @@
 // DERIVED (testing/fixtures/baseline-real-lanes/README.md). The rendered position is checked against
 // that lane's centerline AND against the raw frame, in metres.
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import { groupKeyFor } from '@simtj/playback';
+import { groupKeyFor, VEHICLE_MESH_SPECS } from '@simtj/playback';
 import type { Map as MlMap } from 'maplibre-gl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VehicleLayer } from '../layers/vehicle-layer';
@@ -140,23 +140,33 @@ describe('Feature: 3d-playback, replay over the real SUMO baseline', () => {
         const frame = v.frames[0] as number[];
         const raw: LngLat = [frame[1] as number, frame[2] as number];
         const candidates = rendered.get(groupKeyFor(v.vehicleType)) ?? [];
+        // Front-bumper reference (3d-sumo-scene 11.3): the frame is the FRONT of the vehicle, so the
+        // mesh centre sits length / 2 behind it along the heading.
+        const headingRad = (((frame[4] as number) % 360) * Math.PI) / 180;
+        const half = VEHICLE_MESH_SPECS[groupKeyFor(v.vehicleType)].lengthMeters / 2;
+        const expected: [number, number] = [
+          -Math.sin(headingRad) * half,
+          -Math.cos(headingRad) * half,
+        ];
         let best: LngLat | null = null;
         let bestOffset = Number.POSITIVE_INFINITY;
         for (const c of candidates) {
           const [dx, dy] = offsetMeters(raw, c);
-          const d = Math.hypot(dx, dy);
+          const d = Math.hypot(dx - expected[0], dy - expected[1]);
           if (d < bestOffset) {
             bestOffset = d;
             best = c;
           }
         }
         expect(best, `${v.vehicleId} rendered at its first frame`).not.toBeNull();
-        // Float32 instance matrices in origin metres: a centimetre at most.
-        expect(bestOffset, `${v.vehicleId} offset from its raw frame`).toBeLessThan(0.05);
+        // Float32 instance matrices in origin metres: a centimetre at most from the expected centre.
+        expect(bestOffset, `${v.vehicleId} offset from its expected centre`).toBeLessThan(0.05);
         const laneId = laneOf.get(v.vehicleId) ?? '';
         const lane = f.lanes.lanes[laneId];
         expect(lane, `lane of ${v.vehicleId}`).toBeDefined();
-        const distance = distanceToPolylineMeters(best as LngLat, lane ?? []);
+        // The lane check is on the front-bumper reference point (the raw frame): the body extends
+        // backwards, so at a lane's first point the mesh centre lies on the previous lane.
+        const distance = distanceToPolylineMeters(raw, lane ?? []);
         expect(distance, `${v.vehicleId} from lane ${laneId}`).toBeLessThanOrEqual(2.0);
         maxFrameOffset = Math.max(maxFrameOffset, bestOffset);
         maxLaneDistance = Math.max(maxLaneDistance, distance);
@@ -168,8 +178,8 @@ describe('Feature: 3d-playback, replay over the real SUMO baseline', () => {
     // Evidence line for the G4 record.
     // eslint-disable-next-line no-console
     console.info(
-      `alignment: ${String(checked)} vehicles, max offset from raw frame ${maxFrameOffset.toFixed(4)} m, ` +
-        `max distance to lane centerline ${maxLaneDistance.toFixed(4)} m`,
+      `alignment: ${String(checked)} vehicles, max offset from the front-bumper centre ${maxFrameOffset.toFixed(4)} m, ` +
+        `max front-bumper distance to lane centerline ${maxLaneDistance.toFixed(4)} m`,
     );
     cleanup();
     installEventBus(null);

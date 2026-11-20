@@ -22,7 +22,6 @@ from pathlib import Path
 from typing import Any, Final
 
 import traci
-from simtj_contracts._generated.constants import MAX_TELEMETRY_VEHICLES
 
 from simtj_runner.errors import sumo_failure
 from simtj_runner.ports import EngineControl, RawVehicle
@@ -68,15 +67,17 @@ class SumoEngine:
 
     @staticmethod
     def _positions(conn: Any) -> list[RawVehicle]:
-        """``(vehicleId, x, y, speed, angle)`` in SUMO coordinates; the pipeline projects them."""
+        """``(vehicleId, x, y, speed, angle, vTypeId)`` in SUMO coordinates for EVERY vehicle
+        (ADR-013); the pipeline projects and maps them."""
         return [
             (
                 vehicle_id,
                 *conn.vehicle.getPosition(vehicle_id),
                 conn.vehicle.getSpeed(vehicle_id),
                 conn.vehicle.getAngle(vehicle_id),
+                conn.vehicle.getTypeID(vehicle_id),
             )
-            for vehicle_id in sorted(conn.vehicle.getIDList())[:MAX_TELEMETRY_VEHICLES]
+            for vehicle_id in sorted(conn.vehicle.getIDList())
         ]
 
     def run(

@@ -413,7 +413,12 @@ def test_telemetry_events_are_bounded_and_progress_ends_once_at_100(tmp_path: Pa
     run = run_case(tmp_path, telemetry=True)
     assert run.exit_code is RunnerExit.OK
     telemetry = [e for e in run.events() if e["type"] == "run.telemetry"]
-    assert telemetry and all(len(e["sample"]["vehicles"]) <= 200 for e in telemetry)
+    assert telemetry and all(len(e["sample"]["vehicles"]) <= 260 for e in telemetry)
+    # Every vehicle carries its class, and each part is numbered (ADR-013).
+    for event in telemetry:
+        sample = event["sample"]
+        assert 1 <= sample["part"] <= sample["partCount"]
+        assert all(v["vehicleType"] in {"passenger", "truck", "bus"} for v in sample["vehicles"])
     sequences = [e["sequence"] for e in run.events()]
     assert len(set(sequences)) == len(sequences)
 

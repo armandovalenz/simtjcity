@@ -298,3 +298,14 @@ MINOR or MAJOR change to a published version.
   `motorcycle` share (the sum-to-1 check includes it) and `defaultProfile` an optional
   `motorcycleVehiclesPerHour`. Both are valid only when `assumptionsVersion` is `default-demand-1.1.0` or
   later. MINOR-compatible: optional fields, no `schemaVersion` change, existing fixtures unchanged.
+### Live telemetry carries every vehicle (DC-45, ADR-013)
+- **TelemetrySample** — required `part` (1-based) and `partCount` so one sample can be split across several
+  `run.telemetry` events that share the sim time; RF-41 requires `part` ≤ `partCount`, reported at `/part`
+  (`/sample/part` on the event). Both are bounded by the new `MAX_TELEMETRY_PARTS` (80).
+- **TelemetryVehicle** — optional `vehicleType`, the open `^[a-z][a-z0-9_]{0,31}$` pattern of `TrajectoryChunk`;
+  optional so a message without it still parses and the browser draws a generic marker.
+- **Constants** — `MAX_TELEMETRY_VEHICLES` (200) is removed. `MAX_TELEMETRY_VEHICLES_PER_PART` (260) replaces it,
+  sized so a worst-case part serializes to 119,208 bytes. `MAX_MQTT_PAYLOAD_BYTES` rises from 65,536 to 131,072
+  (the AWS IoT Core limit). The Python root exports the two new names in place of the old one.
+- Breaking for consumers of the old name and for any producer or consumer that builds a `TelemetrySample`
+  without `part`/`partCount`. No `schemaVersion` change while 1.0.0 is unreleased.

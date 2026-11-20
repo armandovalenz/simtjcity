@@ -1,0 +1,1 @@
+{ "code": "VALIDATION_ERROR", "paths": ["/part"], "fieldCodes": { "/part": "INVARIANT_VIOLATED" }, "criteria": ["11.7"], "refinements": ["RF-41"] }

@@ -308,6 +308,18 @@
         "sample": {
           "additionalProperties": false,
           "properties": {
+            "part": {
+              "maximum": 80,
+              "minimum": 1,
+              "type": "integer",
+              "x-simtj-bound": "MAX_TELEMETRY_PARTS"
+            },
+            "partCount": {
+              "maximum": 80,
+              "minimum": 1,
+              "type": "integer",
+              "x-simtj-bound": "MAX_TELEMETRY_PARTS"
+            },
             "simTimeSeconds": {
               "maximum": 86400,
               "minimum": 0,
@@ -356,6 +368,13 @@
                     "pattern": "^[!-.0-~]{1,128}$",
                     "type": "string",
                     "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "vehicleType": {
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "pattern": "^[a-z][a-z0-9_]{0,31}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
                   }
                 },
                 "required": [
@@ -366,13 +385,15 @@
                 ],
                 "type": "object"
               },
-              "maxItems": 200,
+              "maxItems": 260,
               "type": "array",
-              "x-simtj-bound": "MAX_TELEMETRY_VEHICLES"
+              "x-simtj-bound": "MAX_TELEMETRY_VEHICLES_PER_PART"
             }
           },
           "required": [
             "simTimeSeconds",
+            "part",
+            "partCount",
             "vehicles"
           ],
           "type": "object"

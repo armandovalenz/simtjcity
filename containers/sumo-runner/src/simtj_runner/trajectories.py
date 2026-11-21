@@ -9,6 +9,7 @@ heading]`` with 7-decimal lon/lat and 2-decimal speed (12.3, 12.4).
 
 from __future__ import annotations
 
+import io
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -63,12 +64,14 @@ class FcdStep:
     vehicles: Sequence[FcdVehicle]
 
 
-def iter_fcd(fcd_path: Path, projection: SumoProjection) -> Iterator[FcdStep]:
-    """Stream ``<timestep>`` elements, converting ``x``/``y`` to WGS84. Memory stays bounded
-    by one timestep: elements are cleared as they close."""
+def _steps_from_events(
+    events: Iterable[tuple[str, Any]], projection: SumoProjection
+) -> Iterator[FcdStep]:
+    """The ``iterparse`` event loop shared by the whole-file and the tailed (segment) readers, so
+    both convert every timestep with exactly the same code."""
     vehicles: list[FcdVehicle] = []
     time = 0.0
-    for event, element in ET.iterparse(fcd_path, events=("start", "end")):  # noqa: S314
+    for event, element in events:
         if event == "start":
             if element.tag == "timestep":
                 time = float(element.attrib["time"])
@@ -89,6 +92,21 @@ def iter_fcd(fcd_path: Path, projection: SumoProjection) -> Iterator[FcdStep]:
         elif element.tag == "timestep":
             yield FcdStep(time, vehicles)
             element.clear()
+
+
+def iter_fcd(fcd_path: Path, projection: SumoProjection) -> Iterator[FcdStep]:
+    """Stream ``<timestep>`` elements, converting ``x``/``y`` to WGS84. Memory stays bounded
+    by one timestep: elements are cleared as they close."""
+    events = ET.iterparse(fcd_path, events=("start", "end"))  # noqa: S314
+    yield from _steps_from_events(events, projection)
+
+
+def steps_from_segment(segment: bytes, projection: SumoProjection) -> list[FcdStep]:
+    """Timesteps of a byte slice made only of complete ``<timestep>`` elements (a slice of
+    ``fcd.xml`` between two timestep boundaries), converted exactly as ``iter_fcd`` does."""
+    wrapped = io.BytesIO(b"<fcd-export>" + segment + b"</fcd-export>")
+    events = ET.iterparse(wrapped, events=("start", "end"))  # noqa: S314
+    return list(_steps_from_events(events, projection))
 
 
 def _time_value(value: float) -> int | float:

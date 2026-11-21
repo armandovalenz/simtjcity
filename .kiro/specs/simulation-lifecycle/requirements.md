@@ -281,6 +281,7 @@
 6. WHEN the Zona Río fixture run completes, every trajectory frame position SHALL fall inside the network revision `bboxWgs84` (integration test).
 7. THE Sumo_Runner SHALL set each trajectory vehicle `vehicleType` to the Vehicle_Class of the vehicle's vType, or to `bus` for a vehicle using the Transit_Bus_VType.
 8. FOR ALL generated sets of demand vehicles and transit vehicles, the `vehicleType` values written to trajectory chunks SHALL be members of the Vehicle_Class values plus `bus`, and each vehicle's `vehicleType` SHALL equal its source Vehicle_Class or `bus` (property test).
+9. FOR ALL generated FCD streams within Contract_Constants bounds, FOR ALL splits of the stream into the pieces SUMO exposes while it writes `fcd.xml`, and FOR ALL frame and vehicle chunk caps, the overlapped trajectory upload SHALL produce the same trajectory chunk keys, gzip bytes, `chunkIndex` values and manifest windows as the sequential path over the finished file (property test).
 
 ### Requirement 13: Result manifest and truthfulness labels (REQ-SIMULATION-LIFECYCLE-13, P0)
 

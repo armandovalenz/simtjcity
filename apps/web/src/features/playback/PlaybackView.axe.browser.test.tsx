@@ -8,7 +8,7 @@ import { installEventBus } from '../../shared/events/use-bus';
 import enUS from '../../shared/i18n/en-US.json';
 import esMX from '../../shared/i18n/es-MX.json';
 import type { Locale } from '../../shared/i18n/locale';
-import { PENDING_CATALOG, type PendingKey } from './pending-catalog';
+import type { PlaybackKey } from './playback-key';
 import { loadRealFixture, renderBrowserPlayback } from './testing/browser-harness';
 
 const webgl = vi.hoisted(() => ({ available: true }));
@@ -73,22 +73,24 @@ describe.each(LOCALES)('Feature: 3d-playback, axe-core, %s', (locale) => {
 // Camera, focus and pedestrian states (task 43.2; Requirements 10.7, 10.8, 21.5, 21.6, 23.9): zero
 // serious or critical violations, including `color-contrast` on the pedestrian label and the focus ring
 // on every new button, in both Supported_Locales.
-// Names resolve like `usePlaybackT`: the shell Message_Catalog value when it has the key (X-14),
-// else the `pending-catalog.ts` draft, so the test follows the reviewed es-MX copy once it merges.
+// Names resolve from the shell Message_Catalog, so the test follows the reviewed copy.
 const SHELL: Record<Locale, Readonly<Record<string, string>>> = {
   'en-US': enUS.playback,
   'es-MX': esMX.playback,
 };
-const label = (locale: Locale, key: PendingKey): string =>
-  SHELL[locale][key] ?? PENDING_CATALOG[locale][key];
+const label = (locale: Locale, key: PlaybackKey): string => {
+  const value = SHELL[locale][key.slice('playback.'.length)];
+  if (value === undefined) throw new Error(`missing catalog key ${key}`);
+  return value;
+};
 const NAME_KEYS = {
-  follow: 'focus.followNearest',
-  panLeft: 'camera.panLeft',
-  resume: 'focus.resumeFollow',
-  pedestrians: 'pedestrians.toggle',
-  busiest: 'focus.showBusiest',
-  label: 'pedestrians.label',
-} as const satisfies Record<string, PendingKey>;
+  follow: 'playback.focus.followNearest',
+  panLeft: 'playback.camera.panLeft',
+  resume: 'playback.focus.resumeFollow',
+  pedestrians: 'playback.pedestrians.toggle',
+  busiest: 'playback.focus.showBusiest',
+  label: 'playback.pedestrians.label',
+} as const satisfies Record<string, PlaybackKey>;
 const NAMES = Object.fromEntries(
   LOCALES.map((locale) => [
     locale,

@@ -3,7 +3,8 @@
 // follow" shows exactly when the mode is `free` and a vehicle can be resumed. Controls here need only
 // `run.replay`: the panel is rendered only with a replayable run, like the other replay controls.
 import { useSyncExternalStore, type KeyboardEvent, type ReactElement } from 'react';
-import { usePlaybackT, type PlaybackKey } from '../pending-catalog';
+import { useT } from '../../../shared';
+import type { PlaybackKey } from '../playback-key';
 import { CAMERA_OPS, type CameraOpName } from './camera-keymap';
 import { runCameraKey } from './camera-keys';
 import type { CameraController } from './camera-controller';
@@ -11,17 +12,17 @@ import { ReduceMotionToggle } from './ReduceMotionToggle';
 import type { ReducedMotion } from './use-reduced-motion';
 
 const OP_BUTTONS: readonly { op: CameraOpName; label: PlaybackKey }[] = [
-  { op: 'panUp', label: 'camera.panUp' },
-  { op: 'panDown', label: 'camera.panDown' },
-  { op: 'panLeft', label: 'camera.panLeft' },
-  { op: 'panRight', label: 'camera.panRight' },
-  { op: 'rotateLeft', label: 'camera.rotateLeft' },
-  { op: 'rotateRight', label: 'camera.rotateRight' },
-  { op: 'tiltUp', label: 'camera.tiltUp' },
-  { op: 'tiltDown', label: 'camera.tiltDown' },
-  { op: 'zoomIn', label: 'camera.zoomIn' },
-  { op: 'zoomOut', label: 'camera.zoomOut' },
-  { op: 'reset', label: 'camera.reset' },
+  { op: 'panUp', label: 'playback.camera.panUp' },
+  { op: 'panDown', label: 'playback.camera.panDown' },
+  { op: 'panLeft', label: 'playback.camera.panLeft' },
+  { op: 'panRight', label: 'playback.camera.panRight' },
+  { op: 'rotateLeft', label: 'playback.camera.rotateLeft' },
+  { op: 'rotateRight', label: 'playback.camera.rotateRight' },
+  { op: 'tiltUp', label: 'playback.camera.tiltUp' },
+  { op: 'tiltDown', label: 'playback.camera.tiltDown' },
+  { op: 'zoomIn', label: 'playback.camera.zoomIn' },
+  { op: 'zoomOut', label: 'playback.camera.zoomOut' },
+  { op: 'reset', label: 'playback.camera.reset' },
 ];
 
 export interface CameraPanelProps {
@@ -30,7 +31,7 @@ export interface CameraPanelProps {
 }
 
 export function CameraPanel({ controller, motion }: CameraPanelProps): ReactElement {
-  const t = usePlaybackT();
+  const t = useT();
   useSyncExternalStore(controller.subscribe, controller.version);
   const mode = controller.state();
   const following = mode.mode === 'follow';
@@ -41,7 +42,7 @@ export function CameraPanel({ controller, motion }: CameraPanelProps): ReactElem
   };
   return (
     <fieldset onKeyDown={onKeyDown}>
-      <legend>{t('camera.group')}</legend>
+      <legend>{t('playback.camera.group')}</legend>
       {OP_BUTTONS.map(({ op, label }) => (
         <button
           key={op}
@@ -60,7 +61,7 @@ export function CameraPanel({ controller, motion }: CameraPanelProps): ReactElem
           else controller.startFollowNearest();
         }}
       >
-        {following ? t('focus.stopFollowing') : t('focus.followNearest')}
+        {following ? t('playback.focus.stopFollowing') : t('playback.focus.followNearest')}
       </button>
       {canResume ? (
         <button
@@ -69,16 +70,16 @@ export function CameraPanel({ controller, motion }: CameraPanelProps): ReactElem
             controller.resumeFollow();
           }}
         >
-          {t('focus.resumeFollow')}
+          {t('playback.focus.resumeFollow')}
         </button>
       ) : null}
       <fieldset>
-        <legend>{t('camera.presets.group')}</legend>
+        <legend>{t('playback.camera.presets.group')}</legend>
         {(
           [
-            ['overview', 'camera.presets.overview'],
-            ['streetLevel', 'camera.presets.streetLevel'],
-            ['topDown', 'camera.presets.topDown'],
+            ['overview', 'playback.camera.presets.overview'],
+            ['streetLevel', 'playback.camera.presets.streetLevel'],
+            ['topDown', 'playback.camera.presets.topDown'],
           ] as const
         ).map(([preset, label]) => (
           <button
@@ -99,10 +100,10 @@ export function CameraPanel({ controller, motion }: CameraPanelProps): ReactElem
             controller.startFollowNearest();
           }}
         >
-          {t('camera.presets.follow')}
+          {t('playback.camera.presets.follow')}
         </button>
         {hasVehicle ? null : (
-          <span id="pb-preset-follow-note">{t('camera.presets.noVehicle')}</span>
+          <span id="pb-preset-follow-note">{t('playback.camera.presets.noVehicle')}</span>
         )}
       </fieldset>
       <ReduceMotionToggle motion={motion} />

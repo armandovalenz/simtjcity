@@ -1,11 +1,11 @@
 // "Reduce camera motion" (Requirement 21.11): a native toggle button. While the system asks for
 // reduced motion it shows pressed and disabled, with the system text as its description.
 import { useId, type ReactElement } from 'react';
-import { usePlaybackT } from '../pending-catalog';
+import { useT } from '../../../shared';
 import type { ReducedMotion } from './use-reduced-motion';
 
 export function ReduceMotionToggle({ motion }: { motion: ReducedMotion }): ReactElement {
-  const t = usePlaybackT();
+  const t = useT();
   const descriptionId = useId();
   const pressed = motion.system || motion.user;
   return (
@@ -19,9 +19,11 @@ export function ReduceMotionToggle({ motion }: { motion: ReducedMotion }): React
           motion.setUser(!motion.user);
         }}
       >
-        {t('camera.reduceMotion')}
+        {t('playback.camera.reduceMotion')}
       </button>
-      {motion.system ? <span id={descriptionId}>{t('camera.reduceMotionSystem')}</span> : null}
+      {motion.system ? (
+        <span id={descriptionId}>{t('playback.camera.reduceMotionSystem')}</span>
+      ) : null}
     </span>
   );
 }

@@ -43,7 +43,7 @@ import {
   type TrackWindow,
   type VehicleState,
 } from '@simtj/playback';
-import type { PlaybackKey } from '../pending-catalog';
+import type { PlaybackKey } from '../playback-key';
 
 type LngLat = readonly [number, number];
 
@@ -265,7 +265,7 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
     reason = null;
     dispatch({ type: 'followStart', vehicleId: s.vehicleId });
     apply({ view: { ...view, center: step.center, bearing: step.bearing } }, { animated: true });
-    deps.announce('announce.camera.followStarted', { vehicleKey: vehicleLabelKey(s) });
+    deps.announce('playback.announce.camera.followStarted', { vehicleKey: vehicleLabelKey(s) });
   }
 
   const ranking = (() => {
@@ -321,7 +321,7 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
       }
       if (op.kind === 'pan' || mode.mode !== 'follow') resetFollow();
       apply({ view: next }, { animated: true });
-      if (op.kind === 'reset') deps.announce('announce.camera.reset');
+      if (op.kind === 'reset') deps.announce('playback.announce.camera.reset');
     },
 
     applyPreset(p) {
@@ -348,7 +348,7 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
       else dispatch({ type: 'userMoved' });
       resetFollow();
       apply({ view: clampView(view, l) }, { animated: true });
-      deps.announce('announce.camera.preset', { preset: p });
+      deps.announce('playback.announce.camera.preset', { preset: p });
     },
 
     centerOn(point) {
@@ -384,7 +384,7 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
       const wasFollowing = mode.mode === 'follow';
       dispatch({ type: 'followStop' });
       resetFollow();
-      if (wasFollowing) deps.announce('announce.camera.followStopped');
+      if (wasFollowing) deps.announce('playback.announce.camera.followStopped');
     },
 
     resumeFollow() {
@@ -392,7 +392,7 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
       const s = findVehicle(mode.resumeVehicleId);
       if (s === undefined) {
         dispatch({ type: 'seekRemovedTarget' });
-        deps.announce('announce.camera.targetLost');
+        deps.announce('playback.announce.camera.targetLost');
         return;
       }
       dispatch({ type: 'resumeFollow' });
@@ -419,7 +419,7 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
       if (target.kind !== 'stoppedCluster')
         deps.setSelectedFeature({ kind: 'edge', id: target.id });
       apply({ view }, { animated: true, durationMs: FOCUS_GLIDE_DURATION_MS });
-      deps.announce('announce.camera.focused', {
+      deps.announce('playback.announce.camera.focused', {
         reasonKey: reason.key,
         name: target.edgeName ?? target.edgeId ?? '',
       });
@@ -459,7 +459,7 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
       resetFollow();
       if (mode.mode === 'follow' && findVehicle(mode.vehicleId) === undefined) {
         dispatch({ type: 'seekRemovedTarget' });
-        deps.announce('announce.camera.targetLost');
+        deps.announce('playback.announce.camera.targetLost');
       }
       ranking.invalidate();
     },
@@ -470,7 +470,7 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
       if (s === undefined) {
         dispatch({ type: 'targetLost' });
         resetFollow();
-        deps.announce('announce.camera.targetLost');
+        deps.announce('playback.announce.camera.targetLost');
         return;
       }
       if (deps.nowMs() < easeUntilMs) {

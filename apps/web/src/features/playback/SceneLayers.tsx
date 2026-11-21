@@ -40,7 +40,7 @@ import type { AnnounceValues, CameraController } from './camera/camera-controlle
 import { mountCamera } from './camera/camera-mount';
 import { studyBoundsOf } from './camera/study-bounds';
 import { createPedestrianLayer, type PedestrianLayer } from './layers/pedestrian-layer';
-import type { PlaybackKey } from './pending-catalog';
+import type { PlaybackKey } from './playback-key';
 import { bindCanvasKeys } from './controls/canvas-keys';
 import { keyToAction } from './controls/keymap';
 import { useReplayT } from './replay/replay-catalog';

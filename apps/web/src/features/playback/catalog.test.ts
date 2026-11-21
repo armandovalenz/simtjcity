@@ -17,7 +17,6 @@ import {
   translateReplay,
   type ReplayKey,
 } from './replay/replay-catalog';
-import { PENDING_CATALOG, type PendingKey } from './pending-catalog';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -157,63 +156,44 @@ describe('Replay 2D catalog (task 31.6)', () => {
   });
 });
 
-// Camera, focus and pedestrian copy (task 43.1, Requirements 21.16, 22.20, 23.9). Until the shell PR
-// of X-14 adds these keys to the Message_Catalog, `usePlaybackT` falls back to `pending-catalog.ts`.
+// Camera, focus and pedestrian copy (task 43.1, Requirements 21.16, 22.20, 23.9). The keys live in
+// the shell Message_Catalog (X-14); this suite asserts against it strictly, in both locales.
 describe('playback camera, focus and pedestrian catalog keys (X-14)', () => {
   const GROUPS =
-    /'((?:camera|focus|pedestrians|announce\.camera|announce\.pedestrians)\.[A-Za-z0-9.]+)'/g;
-  const pendingKeys = Object.keys(PENDING_CATALOG['en-US']) as PendingKey[];
+    /'playback\.((?:camera|focus|pedestrians|announce\.camera|announce\.pedestrians)\.[A-Za-z0-9.]+)'/g;
   const shell = (locale: 'en-US' | 'es-MX'): Record<string, string> =>
     (locale === 'en-US' ? enUS : esMX).playback;
-  const missingFromShell = (locale: 'en-US' | 'es-MX'): string[] =>
-    pendingKeys.filter((k) => shell(locale)[k] === undefined || shell(locale)[k] === '');
-
-  it('uses only keys that the shell catalog or the pending catalog holds', () => {
+  const usedKeys = (): string[] => {
     const used = new Set<string>();
     for (const file of sources(here)) {
-      if (!/\/(camera|pedestrians)\/|PlaybackView|SceneSummary|pending-catalog/.test(file))
-        continue;
+      if (!/\/(camera|pedestrians)\/|PlaybackView|SceneSummary/.test(file)) continue;
       for (const m of readFileSync(file, 'utf8').matchAll(GROUPS)) used.add(m[1] as string);
     }
-    expect(used.size).toBeGreaterThan(30);
-    const unknown = [...used].filter(
-      (k) => !pendingKeys.includes(k as PendingKey) && shell('en-US')[k] === undefined,
-    );
-    expect(unknown).toEqual([]);
+    // Reason keys come from `@simtj/playback` (`focus.reason.*`) and are prefixed at the call site.
+    for (const reason of ['cluster', 'slowest', 'busiest']) used.add(`focus.reason.${reason}`);
+    return [...used].sort();
+  };
+  const missing = (locale: 'en-US' | 'es-MX'): string[] =>
+    usedKeys()
+      .filter((k) => shell(locale)[k] === undefined || shell(locale)[k] === '')
+      .map((k) => `${locale}: playback.${k}`);
+  it('finds the keys the feature uses', () => {
+    expect(usedKeys().length).toBeGreaterThan(30);
   });
-
-  it('holds an en-US and an es-MX value for every pending key, with no banned wording', () => {
+  it('has every key the feature uses in the shell Message_Catalog, in both locales', () => {
+    expect([...missing('en-US'), ...missing('es-MX')]).toEqual([]);
+  });
+  it('has no banned wording in the camera, focus and pedestrian values', () => {
     for (const locale of ['en-US', 'es-MX'] as const) {
-      const values = PENDING_CATALOG[locale];
-      expect(Object.keys(values).sort()).toEqual([...pendingKeys].sort());
-      const hits = Object.entries(values).flatMap(([key, value]) => [
-        ...(value.trim() === '' ? [`${key}: empty`] : []),
-        ...findBannedWording(locale, value).map((phrase) => `${key}: ${phrase}`),
-      ]);
+      const hits = usedKeys().flatMap((key) =>
+        findBannedWording(locale, shell(locale)[key] ?? '').map((phrase) => `${key}: ${phrase}`),
+      );
       expect(hits).toEqual([]);
     }
   });
-
   it('has the exact Pedestrian_Label values of 23.9 and the Show busiest area name of 22.17', () => {
-    const value = (locale: 'en-US' | 'es-MX', key: PendingKey): string =>
-      shell(locale)[key] ?? PENDING_CATALOG[locale][key];
-    expect(value('en-US', 'pedestrians.label')).toBe('Ambient pedestrians, not simulated');
-    expect(value('es-MX', 'pedestrians.label')).toBe('Peatones ambientales, no simulados');
-    expect(value('en-US', 'focus.showBusiest')).toBe('Show busiest area');
+    expect(shell('en-US')['pedestrians.label']).toBe('Ambient pedestrians, not simulated');
+    expect(shell('es-MX')['pedestrians.label']).toBe('Peatones ambientales, no simulados');
+    expect(shell('en-US')['focus.showBusiest']).toBe('Show busiest area');
   });
-
-  it('reports every key still missing from the shell catalog', () => {
-    // Informational: the keys web-shell-agent must add (X-14) are listed in the failure of the
-    // strict test below. Here the lists only have to agree between the two locales.
-    expect(missingFromShell('en-US')).toEqual(missingFromShell('es-MX'));
-  });
-
-  // Fails naming each missing key, until the shell PR of X-14 merges. Run with
-  // PLAYBACK_REQUIRE_SHELL_CATALOG=1; skipped by default so the suite stays green while blocked.
-  it.skipIf(process.env['PLAYBACK_REQUIRE_SHELL_CATALOG'] !== '1')(
-    'has every pending key in the shell Message_Catalog, in both locales',
-    () => {
-      expect([...missingFromShell('en-US'), ...missingFromShell('es-MX')]).toEqual([]);
-    },
-  );
 });

@@ -5,7 +5,6 @@ import type { SceneSummaryModel } from '@simtj/playback';
 import { Panel, useT } from '../../../shared';
 import { PEDESTRIAN_NOTE_KEY } from '../pedestrians/PedestrianLabel';
 import type { PedestrianNote } from '../pedestrians/use-pedestrian-session';
-import { usePlaybackT } from '../pending-catalog';
 import { useSceneT } from '../scene/scene-catalog';
 
 const MODE_KEY = {
@@ -25,7 +24,6 @@ export function SceneSummary({
   ambientNote?: PedestrianNote;
 }): ReactElement {
   const t = useT();
-  const tp = usePlaybackT();
   const st = useSceneT();
   const { selected, camera, scene } = model;
   return (
@@ -62,28 +60,28 @@ export function SceneSummary({
             ))}
           </ul>
         </dd>
-        <dt className="font-medium text-muted">{tp('camera.group')}</dt>
+        <dt className="font-medium text-muted">{t('playback.camera.group')}</dt>
         <dd className="m-0">
           {camera.mode === 'follow' && camera.followed !== undefined
-            ? tp('camera.summary.mode.follow', {
+            ? t('playback.camera.summary.mode.follow', {
                 vehicle: t(`playback.vehicleType.${camera.followed.key}`),
                 speed: round(camera.followed.speedMps),
               })
             : camera.mode === 'focus' && camera.focus !== undefined
-              ? tp('camera.summary.mode.focus', {
+              ? t('playback.camera.summary.mode.focus', {
                   target: camera.focus.edgeName ?? camera.focus.id,
                 })
-              : tp('camera.summary.mode.free')}
+              : t('playback.camera.summary.mode.free')}
         </dd>
         {model.ambient === null ? null : (
           <>
-            <dt className="font-medium text-muted">{tp('pedestrians.label')}</dt>
+            <dt className="font-medium text-muted">{t('playback.pedestrians.label')}</dt>
             <dd className="m-0">
-              {tp('pedestrians.summary', { count: String(model.ambient.count) })}
+              {t('playback.pedestrians.summary', { count: String(model.ambient.count) })}
             </dd>
             {ambientNote === null ? null : (
               <dd className="m-0" data-testid="pedestrian-summary-note">
-                {tp(PEDESTRIAN_NOTE_KEY[ambientNote])}
+                {t(PEDESTRIAN_NOTE_KEY[ambientNote])}
               </dd>
             )}
           </>

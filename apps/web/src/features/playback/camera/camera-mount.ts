@@ -11,7 +11,7 @@ import {
   type VehicleState,
 } from '@simtj/playback';
 import type { MlMap } from '../../../shared/map/maplibre';
-import type { PlaybackKey } from '../pending-catalog';
+import type { PlaybackKey } from '../playback-key';
 import {
   createCameraController,
   type AnnounceValues,

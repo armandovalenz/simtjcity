@@ -5,13 +5,14 @@
 // revision). It reads the ranking through the controller and adds no fetch.
 import { useEffect, useSyncExternalStore, type ReactElement } from 'react';
 import type { FocusTarget } from '@simtj/playback';
-import { usePlaybackT, type PlaybackKey } from '../pending-catalog';
+import { useT } from '../../../shared';
+import type { PlaybackKey } from '../playback-key';
 import type { CameraController } from './camera-controller';
 
 const UNIT_KEY: Record<FocusTarget['unit'], PlaybackKey> = {
-  percent: 'focus.unit.percent',
-  metersPerSecond: 'focus.unit.metersPerSecond',
-  vehicles: 'focus.unit.vehicles',
+  percent: 'playback.focus.unit.percent',
+  metersPerSecond: 'playback.focus.unit.metersPerSecond',
+  vehicles: 'playback.focus.unit.vehicles',
 };
 
 export interface FocusPanelProps {
@@ -33,7 +34,7 @@ export function FocusPanel({
   every,
   refreshMs = 1000,
 }: FocusPanelProps): ReactElement {
-  const t = usePlaybackT();
+  const t = useT();
   useSyncExternalStore(controller.subscribe, controller.version);
   const reason = controller.reason();
   // Ranking on open and then at most once per wall second (the controller also invalidates on seek).
@@ -55,22 +56,33 @@ export function FocusPanel({
           controller.showBusiestArea();
         }}
       >
-        {t('focus.showBusiest')}
+        {t('playback.focus.showBusiest')}
       </button>
-      {available ? null : <p id="pb-focus-unavailable">{t('focus.noEdgeMetrics')}</p>}
+      {available ? null : <p id="pb-focus-unavailable">{t('playback.focus.noEdgeMetrics')}</p>}
       {reason === null || target === undefined ? null : (
-        <div role="group" aria-label={t('focus.showBusiest')}>
-          <p>{t(reason.key)}</p>
+        <div role="group" aria-label={t('playback.focus.showBusiest')}>
+          <p>{t(`playback.${reason.key}`)}</p>
           {target.edgeRelation === 'none' ? null : (
             <p>
               {target.edgeRelation === 'near'
-                ? t('focus.near', { name: target.edgeName ?? target.edgeId ?? '' })
+                ? t('playback.focus.near', { name: target.edgeName ?? target.edgeId ?? '' })
                 : (target.edgeName ?? target.edgeId ?? '')}
             </p>
           )}
-          <p>{t('focus.value', { value: round(target.value), unit: t(UNIT_KEY[target.unit]) })}</p>
-          <p>{t(target.scope === 'wholeRun' ? 'focus.scope.wholeRun' : 'focus.scope.atTime')}</p>
-          <p>{t('focus.provenance', { runId, networkRevisionId })}</p>
+          <p>
+            {t('playback.focus.value', {
+              value: round(target.value),
+              unit: t(UNIT_KEY[target.unit]),
+            })}
+          </p>
+          <p>
+            {t(
+              target.scope === 'wholeRun'
+                ? 'playback.focus.scope.wholeRun'
+                : 'playback.focus.scope.atTime',
+            )}
+          </p>
+          <p>{t('playback.focus.provenance', { runId, networkRevisionId })}</p>
         </div>
       )}
     </div>

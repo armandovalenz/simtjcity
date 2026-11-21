@@ -2,13 +2,13 @@
 // The controller passes keys and class keys, never text, so every announced string comes from the
 // catalog layer and none from the data.
 import { announce, type Translated } from '../../../shared';
-import type { PlaybackKey } from '../pending-catalog';
+import type { PlaybackKey } from '../playback-key';
 import type { AnnounceValues } from './camera-controller';
 
 const PRESET_KEYS = {
-  overview: 'camera.presets.overview',
-  streetLevel: 'camera.presets.streetLevel',
-  topDown: 'camera.presets.topDown',
+  overview: 'playback.camera.presets.overview',
+  streetLevel: 'playback.camera.presets.streetLevel',
+  topDown: 'playback.camera.presets.topDown',
 } as const satisfies Record<string, PlaybackKey>;
 
 export interface AnnounceTranslators {
@@ -31,7 +31,7 @@ export function announceCamera(
   const reasonKey = values['reasonKey'];
   if (reasonKey !== undefined) {
     const name = values['name'] ?? '';
-    const reason = tr.t(reasonKey as PlaybackKey);
+    const reason = tr.t(`playback.${reasonKey}` as PlaybackKey);
     params['target'] = name === '' ? reason : `${reason}: ${name}`;
   }
   announce(tr.t(key, params));

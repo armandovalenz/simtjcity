@@ -42,7 +42,7 @@
   - `web-shell-agent` (X-14, extends X-05): the new `playback` catalog keys with `es-MX` review; and, only if the feature ESLint config is an `apps/web/*` config file, the isolation block of task 42.6.
   - `contracts-agent` (X-15, optional): time-sliced `EdgeMetrics` plus a per-edge `sampleCount` or `sampledSeconds`. (X-16, optional): an `edgeId` per vehicle in `TrajectoryChunk` frames, or a vehicle-to-edge index artifact. Neither is edited here; the Focus_Ranker works without them (A-35).
   - `geo-agent` (X-17): sidewalk geometry is delivered (`sidewalks.geojson`, G-2 and G-3) and consumed by task 46. A road class property in the roads artifact (OQ-5, proposal C-2) is still optional and open. Pedestrian paths keep working without sidewalks (A-34 fallback).
-  - `web-shell-agent` (X-14, extended by task 46): the new `pedestrians.note.*` and `pedestrians.sidewalks.*` keys listed in `pending-catalog.ts`.
+  - `web-shell-agent` (X-14, extended by task 46): the new `pedestrians.note.*` and `pedestrians.sidewalks.*` keys, now in the shell Message_Catalog (merged).
 - `realtime-agent`: the `realtime.telemetrySample`, `realtime.replayReady` and `realtime.runState` payload types in `apps/web/src/shared/events` (A-17). `integration-owner`: the G4 path in `tests/e2e/**` using the page objects this spec exports (design, E2E boundary).
 
 No task deploys anything, starts a watch process or a dev server. Every command is single-shot, as listed in `.kiro/steering/tech.md`. The repo-scaffold Playwright config (`tests/e2e/playwright.config.ts`, `projects: []`) defines no web server, so the benchmark run (task 22.4) and the G4 fps record are human-run measurements on the Benchmark_Machine; agents write and unit-test the benchmark code but do not run it.
@@ -871,10 +871,9 @@ Owner of every task below is `3d-agent` unless the task names another owner. Tas
     - No code. Add a "Lighting and shadows (P2, not started)" row to `PERFORMANCE.md` with the hypothesis "headroom exists at 300 vehicles" marked "not measured", and do not start the work until a measured number on the Benchmark_Machine shows headroom (A-30). Note that terrain on at 300 vehicles already measured 15.0 fps p50.
     - _Requirements: 21.23_
 
-- [ ] 43. Catalog, accessibility and benchmark
-  - [ ] 43.1 Catalog keys
-    - **Blocked on `web-shell-agent` (X-14).** Done so far: the full key list with `en-US` and drafted `es-MX` values is `apps/web/src/features/playback/pending-catalog.ts`; `usePlaybackT` reads the shell catalog first and falls back to it; `catalog.test.ts` scans `camera/**` and `pedestrians/**` and asserts the `pedestrians.label` values. Not done: the strict test that fails naming each missing key runs only with `PLAYBACK_REQUIRE_SHELL_CATALOG=1`, so the default suite stays green while blocked. Close this task when the shell PR merges, then delete `pending-catalog.ts`.
-    - List every new key of design "Message_Catalog keys added" (including `focus.showBusiest`, `focus.reason.*`, `focus.resumeFollow` and `camera.presets.*`; no per-kind list keys) in the X-14 request to `web-shell-agent` with `en-US` and `es-MX` values (quoted strings from Requirements 21 to 23), and extend `catalog.test.ts` so the source scan covers `camera/**` and `pedestrians/**` and asserts the `pedestrians.label` values "Ambient pedestrians, not simulated" and "Peatones ambientales, no simulados". The feature writes no catalog values. The test fails naming each missing key until the shell PR merges.
+- [x] 43. Catalog, accessibility and benchmark
+  - [x] 43.1 Catalog keys
+    - The keys are in the shell `en-US.json` and `es-MX.json` (X-14, merged) and the feature reads them with the shared `useT` as `playback.<key>`. `catalog.test.ts` scans `camera/**` and `pedestrians/**`, asserts the `pedestrians.label` values "Ambient pedestrians, not simulated" and "Peatones ambientales, no simulados", and fails naming each key missing from either locale. The feature writes no catalog values.
     - _Requirements: 21.16, 23.9_
 
   - [x] 43.2 Extend the axe browser test
@@ -890,7 +889,7 @@ Owner of every task below is `3d-agent` unless the task names another owner. Tas
     - _Requirements: 21.15, 22.3, 22.4, 23.1, 23.8, 23.21_
 
 - [ ] 44. Checkpoint: camera, focus and ambient pedestrians
-  - **Not closed.** Run on 2026-11: `pnpm --filter @simtj/playback test/typecheck/lint`, `pnpm --filter @simtj/web typecheck/lint`, root `pnpm typecheck` and `pnpm lint`, and `test:browser` (16 files) all pass. `pnpm --filter @simtj/web test` has 2 failures in `features/editor/contract-prerequisites.test.ts` (map-editor-agent, G-03 stale expectations). Task 43.1 is blocked on X-14, and the human steps (benchmark run, screen-reader review, `es-MX` review) are open.
+  - **Not closed.** Run on 2026-11: `pnpm --filter @simtj/playback test/typecheck/lint`, `pnpm --filter @simtj/web typecheck/lint`, root `pnpm typecheck` and `pnpm lint`, and `test:browser` (16 files) all pass. `pnpm --filter @simtj/web test` has 2 failures in `features/editor/contract-prerequisites.test.ts` (map-editor-agent, G-03 stale expectations). Task 43.1 is done (X-14 merged). The human steps (benchmark run, screen-reader review, `es-MX` review) are open.
   - Run `pnpm install --frozen-lockfile`, `pnpm --filter @simtj/playback test`, `pnpm --filter @simtj/web test`, `pnpm --filter @simtj/web test:browser`, `pnpm lint` and `pnpm typecheck`. Confirm Properties 25 to 34 ran at 100 runs each. A human runs `pnpm --filter @simtj/web bench:playback` on the Benchmark_Machine and pastes the pedestrian rows into `PERFORMANCE.md`, marks each hypothesis met or not met, and decides whether the default of A-33 stays off. A human also reviews the camera keys with a screen-reader user (OQ-4, still open) and the `es-MX` strings with a fluent speaker, and runs the comfort check of task 45. Nothing is deployed. Ensure all pass, and ask the user if questions arise.
 
 - [ ] 45. Manual comfort check and first-time-user test (human, not automated)
@@ -919,7 +918,7 @@ Owner of every task below is `3d-agent` unless the task names another owner. Tas
     - Request only after the toggle turns on, once per network revision and run; hold the plan back while loading; fall back on absent or failed; log `PLAYBACK_SIDEWALKS_UNAVAILABLE`.
     - _Requirements: 23.5, 23.17, 23.28_
   - [x] 46.6 Disclosure copy
-    - `pedestrians.note.*` notes next to the Pedestrian_Label and in the Scene_Summary; keys and drafts in `pending-catalog.ts` only; the key list goes to `web-shell-agent` (X-14).
+    - `pedestrians.note.*` notes next to the Pedestrian_Label and in the Scene_Summary; keys are in the shell Message_Catalog (X-14, merged) and read with `useT` as `playback.pedestrians.note.*`.
     - _Requirements: 23.9, 23.28, 23.29_
   - [x] 46.7 Write the feature tests
     - Happy path, malformed file, missing role (404) fallback, wrong network revision, failed fetch without URL in logs, no request before the toggle, crossing features never in a plan, notes shown. 

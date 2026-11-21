@@ -52,7 +52,7 @@ import {
 } from './pedestrians/PedestrianLabel';
 import { PedestrianToggle } from './pedestrians/PedestrianToggle';
 import { usePedestrianSession } from './pedestrians/use-pedestrian-session';
-import { usePlaybackT } from './pending-catalog';
+import type { PlaybackKey } from './playback-key';
 import { ContextLostPanel, WebGLFallback } from './fallback/WebGLFallback';
 import { detectWebGL2 } from './fallback/detect-webgl';
 import { buildPlaybackLog } from './logging';
@@ -89,7 +89,6 @@ export function NoWebGL({ projectId }: { projectId: string }): ReactElement {
 
 function PlaybackScene3D(): ReactElement {
   const t = useT();
-  const tp = usePlaybackT();
   const api = useApiClient();
   const logger = useLogger();
   const mapView = useBusState('map.view');
@@ -287,20 +286,20 @@ function PlaybackScene3D(): ReactElement {
       }),
     );
     pedestrians.autoOff();
-    announce(tp('pedestrians.autoOff'));
-  }, [logger, runId, correlationId, pedestrians, deps, tp]);
+    announce(t('playback.pedestrians.autoOff'));
+  }, [logger, runId, correlationId, pedestrians, deps, t]);
   const onCameraAnnounce = useCallback(
-    (key: Parameters<typeof tp>[0], values?: Readonly<Record<string, string>>) => {
+    (key: PlaybackKey, values?: Readonly<Record<string, string>>) => {
       announceCamera(
         {
-          t: tp,
+          t,
           vehicleLabel: (groupKey) => t(`playback.vehicleType.${groupKey}` as MessageKey),
         },
         key,
         values,
       );
     },
-    [tp, t],
+    [t],
   );
   const cameraRef = useRef<CameraController | null>(null);
   cameraRef.current = camera;
@@ -535,7 +534,7 @@ function PlaybackScene3D(): ReactElement {
           className="relative h-[60vh] w-full overflow-hidden rounded-lg border border-line bg-sunken"
           tabIndex={0}
           role="application"
-          aria-label={tp('camera.sceneName')}
+          aria-label={t('playback.camera.sceneName')}
           aria-describedby={CAMERA_KEY_HELP_ID}
           onKeyDown={onCanvasKeyDown}
         >

@@ -2,8 +2,7 @@
 // the catalog, off by default, disabled with an explanation when no figure fits. One announcement
 // per user toggle.
 import type { ReactElement } from 'react';
-import { announce } from '../../../shared';
-import { usePlaybackT } from '../pending-catalog';
+import { announce, useT } from '../../../shared';
 
 export interface PedestrianToggleProps {
   on: boolean;
@@ -12,7 +11,7 @@ export interface PedestrianToggleProps {
 }
 
 export function PedestrianToggle({ on, available, onChange }: PedestrianToggleProps): ReactElement {
-  const t = usePlaybackT();
+  const t = useT();
   return (
     <span>
       <button
@@ -23,13 +22,15 @@ export function PedestrianToggle({ on, available, onChange }: PedestrianTogglePr
         onClick={() => {
           const next = !on;
           onChange(next);
-          announce(t(next ? 'announce.pedestrians.on' : 'announce.pedestrians.off'));
+          announce(
+            t(next ? 'playback.announce.pedestrians.on' : 'playback.announce.pedestrians.off'),
+          );
         }}
       >
-        {t('pedestrians.toggle')}
+        {t('playback.pedestrians.toggle')}
       </button>
       {available ? null : (
-        <span id="pb-pedestrians-unavailable">{t('pedestrians.unavailable')}</span>
+        <span id="pb-pedestrians-unavailable">{t('playback.pedestrians.unavailable')}</span>
       )}
     </span>
   );

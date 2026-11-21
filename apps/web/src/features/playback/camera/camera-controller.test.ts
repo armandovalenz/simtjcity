@@ -256,7 +256,7 @@ describe('Camera_Controller: follow (22.1 to 22.12)', () => {
     expect(h.map.view.bearing).toBeCloseTo(135, 6);
     expect(h.map.view.pitch).toBe(55);
     expect(h.map.view.zoom).toBe(15);
-    expect(h.announced).toEqual(['announce.camera.followStarted']);
+    expect(h.announced).toEqual(['playback.announce.camera.followStarted']);
   });
 
   it('a pan ends follow and shows Resume follow; zoom, rotate and tilt keep following', () => {
@@ -288,7 +288,7 @@ describe('Camera_Controller: follow (22.1 to 22.12)', () => {
     h.clock.time = 50;
     h.controller.resumeFollow();
     expect(h.controller.state()).toEqual({ mode: 'free', resumeVehicleId: null });
-    expect(h.announced).toContain('announce.camera.targetLost');
+    expect(h.announced).toContain('playback.announce.camera.targetLost');
   });
 
   it('a seek cuts with jumpTo and a seek that removes the target ends follow', () => {
@@ -303,7 +303,7 @@ describe('Camera_Controller: follow (22.1 to 22.12)', () => {
     h.clock.time = 60;
     h.controller.onSeek();
     expect(h.controller.state()).toEqual({ mode: 'free', resumeVehicleId: null });
-    expect(h.announced.filter((a) => a === 'announce.camera.targetLost')).toHaveLength(1);
+    expect(h.announced.filter((a) => a === 'playback.announce.camera.targetLost')).toHaveLength(1);
   });
 
   it('a target leaving the scene returns to free, keeps the camera and announces once', () => {
@@ -316,7 +316,7 @@ describe('Camera_Controller: follow (22.1 to 22.12)', () => {
     h.controller.onFrame(0.016, 1);
     expect(h.map.calls).toEqual([]);
     expect(h.controller.state().mode).toBe('free');
-    expect(h.announced.filter((a) => a === 'announce.camera.targetLost')).toHaveLength(1);
+    expect(h.announced.filter((a) => a === 'playback.announce.camera.targetLost')).toHaveLength(1);
   });
 
   it('under reduced motion re-centers at most once per wall second', () => {
@@ -373,9 +373,9 @@ describe('Camera_Controller: presets (21.20)', () => {
     h.controller.applyPreset('overview');
     expect(h.map.view).toMatchObject({ pitch: 30, bearing: 0 });
     expect(h.announced).toEqual([
-      'announce.camera.preset',
-      'announce.camera.preset',
-      'announce.camera.preset',
+      'playback.announce.camera.preset',
+      'playback.announce.camera.preset',
+      'playback.announce.camera.preset',
     ]);
   });
 

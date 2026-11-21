@@ -64,6 +64,7 @@ from .projection import Projection
 from .prune import MAX_PRUNE_PASSES, edges_to_prune, unconnected_edges
 from .quality import QualityMetrics, compute_metrics, manifest_quality, quality_failures
 from .settings import ConversionSettings
+from .sidewalks import build_sidewalks
 from .store import BlobPort, DbPort, KeyExists, ParameterNotFound, ParamsPort, adapters_from_environ
 from .topology import GateFailure, run_gates
 from .transit import OsmRouteRelation, derive_transit_routes
@@ -319,6 +320,44 @@ def _put_or_match(blob: BlobPort, key: str, data: bytes, content_type: str) -> N
             ) from None
 
 
+def _build_sidewalks_or_none(
+    run: _Run,
+    net: Any,
+    id_mapping: Mapping[str, Any],
+    osm_file: Path,
+    revision_id: str,
+    projection: Projection,
+    area: BoxExtent,
+) -> dict[str, Any] | None:
+    """Decorative sidewalks never fail the network (proposal section 7.5).
+
+    A build that raises or yields no feature is reported as absent in the log, and the manifest
+    simply has no ``sidewalks`` entry. Readers then use their own fallback.
+    """
+    try:
+        result = build_sidewalks(
+            net,
+            id_mapping,
+            osm_file,
+            network_revision_id=revision_id,
+            projection=projection,
+            area=area,
+        )
+    except Exception:
+        run.log("warn", "sidewalks build failed; artifact omitted", errorCode="SIDEWALKS_FAILED")
+        return None
+    if not result.document["features"]:
+        run.log("warn", "sidewalks build is empty; artifact omitted")
+        return None
+    run.log("info", "sidewalk lines built", count=result.sidewalk_count)
+    run.log("info", "mapped crossings built", count=result.crossing_count)
+    if result.dropped_features:
+        run.log(
+            "warn", "sidewalk features dropped at the feature cap", count=result.dropped_features
+        )
+    return result.document
+
+
 # ---------------------------------------------------------------------------
 # prepare_network
 # ---------------------------------------------------------------------------
@@ -558,6 +597,11 @@ def _prepare(
             ),
         }
         artifact_bytes: dict[str, bytes] = {k: document_bytes(v) for k, v in documents.items()}
+        sidewalks = _build_sidewalks_or_none(
+            run, net, id_mapping, paths.osm_file, revision_id, projection, buffered
+        )
+        if sidewalks is not None:
+            artifact_bytes["sidewalks"] = document_bytes(sidewalks)
         artifact_bytes["boundary"] = stored_boundary
         artifact_bytes["sourceOsm"] = paths.osm_file.read_bytes()
         artifact_bytes["network"] = paths.net_file.read_bytes()
@@ -592,7 +636,10 @@ def _prepare(
             "networkIdIndex",
             "featureIndex",
             "networkGeometry",
+            "sidewalks",
         ):
+            if role == "sidewalks" and role not in artifact_bytes:
+                continue  # sidewalks are optional; the manifest does not list a missing one
             _put_or_match(
                 ports.blob,
                 keys[role],

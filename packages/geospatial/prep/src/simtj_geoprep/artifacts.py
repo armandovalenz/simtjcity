@@ -33,6 +33,7 @@ from simtj_contracts import (
     network_id_mapping_key,
     network_net_xml_key,
     network_roads_key,
+    network_sidewalks_key,
     network_source_osm_key,
 )
 from simtj_contracts.canonical_json import canonical_json
@@ -48,6 +49,7 @@ from .transit import BaseTransitRoute
 
 MANIFEST_INVALID = "MANIFEST_INVALID"
 SCHEMA_VERSION = "1.0.0"
+MANIFEST_SCHEMA_VERSION = "1.1.0"  # 1.1.0 adds the optional ``sidewalks`` role (DC-46)
 CELL_SIZE_METERS = 50  # largest lookup tolerance (design, Feature_Index)
 COORDINATE_DECIMALS = 7  # about 1 cm
 OSM_LICENSE = "ODbL-1.0"
@@ -64,6 +66,9 @@ ARTIFACT_ROLES = (
     "featureIndex",
     "networkGeometry",
 )
+# Written only when a sidewalks build produced features; a manifest without it means "no sidewalk
+# data" and a reader falls back (DC-46).
+OPTIONAL_ARTIFACT_ROLES = ("sidewalks",)
 _GEOD = Geod(ellps="WGS84")
 _DIGITS = re.compile(r"^[0-9]+$")
 _STOP_ELEMENTS = frozenset({"busStop", "trainStop", "containerStop", "chargingStation"})
@@ -543,7 +548,7 @@ def build_feature_index(
 
 
 def artifact_keys(project_id: str, area_id: str, network_revision_id: str) -> dict[str, str]:
-    """S3 key of every manifest-listed role, from the contracts Key_Builder only."""
+    """S3 key of every role (``sidewalks`` is optional), from the contracts Key_Builder only."""
     ids = {"project_id": project_id, "area_id": area_id, "network_revision_id": network_revision_id}
     return {
         "boundary": network_boundary_key(**ids),
@@ -555,6 +560,7 @@ def artifact_keys(project_id: str, area_id: str, network_revision_id: str) -> di
         "networkIdIndex": network_id_index_key(**ids),
         "featureIndex": network_feature_index_key(**ids),
         "networkGeometry": network_geometry_key(**ids),
+        "sidewalks": network_sidewalks_key(**ids),
     }
 
 
@@ -581,8 +587,9 @@ def build_manifest(
     if missing:
         raise PrepFailure(MANIFEST_INVALID, f"manifest artifacts missing: {', '.join(missing)}")
     keys = artifact_keys(project_id, area_id, network_revision_id)
+    roles = [*ARTIFACT_ROLES, *(r for r in OPTIONAL_ARTIFACT_ROLES if r in artifact_bytes)]
     document = {
-        "schemaVersion": SCHEMA_VERSION,
+        "schemaVersion": MANIFEST_SCHEMA_VERSION,
         "projectId": project_id,
         "areaId": area_id,
         "networkRevisionId": network_revision_id,
@@ -612,7 +619,7 @@ def build_manifest(
                 "bytes": len(artifact_bytes[role]),
                 "checksum": sha256_checksum(artifact_bytes[role]),
             }
-            for role in ARTIFACT_ROLES
+            for role in roles
         ],
     }
     if quality is not None:

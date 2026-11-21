@@ -390,3 +390,59 @@ def test_property_limits_prefix_never_defaults_to_dev_outside_local_mode(
         assert got == "/simtj/dev/limits"
     else:
         assert got is None
+
+
+# --- sidewalks (sidewalk-geometry proposal G-2) -----------------------------------------------
+def _stored(env: Env) -> dict[str, bytes]:
+    return dict(env.blob.objects)
+
+
+def test_sidewalks_are_stored_and_listed_in_a_1_1_0_manifest(env: Env) -> None:
+    assert env.run().outcome == "READY"
+    keys = artifact_keys(PROJECT, AREA, REVISION)
+    manifest = json.loads(
+        env.blob.objects[keys["boundary"].replace("boundary.geojson", "manifest.json")]
+    )
+    assert manifest["schemaVersion"] == "1.1.0"
+    (entry,) = [a for a in manifest["artifacts"] if a["role"] == "sidewalks"]
+    assert entry["s3Key"] == keys["sidewalks"]
+    document = json.loads(env.blob.objects[keys["sidewalks"]])
+    assert document["visualOnly"] is True and document["dataLabel"] == "DECORATIVE_SIDEWALKS"
+    assert document["features"], "the synthetic crossing has tertiary roads, so lines are derived"
+    assert {f["properties"]["source"] for f in document["features"]} == {"DERIVED_OFFSET"}
+    assert not [f for f in document["features"] if f["id"].startswith("cr:")]  # none mapped
+
+
+def test_sidewalks_do_not_change_the_network_or_id_mapping_bytes(
+    env: Env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert env.run().outcome == "READY"
+    with_sidewalks = _stored(env)
+
+    def boom(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("sidewalks disabled for this comparison")
+
+    monkeypatch.setattr(task, "build_sidewalks", boom)
+    other = Env(tmp_path / "other")
+    assert other.run().outcome == "READY"
+    without = _stored(other)
+    keys = artifact_keys(PROJECT, AREA, REVISION)
+    assert keys["sidewalks"] in with_sidewalks and keys["sidewalks"] not in without
+    for role in ("network", "idMapping", "roads", "networkIdIndex", "featureIndex", "sourceOsm"):
+        assert with_sidewalks[keys[role]] == without[keys[role]], role
+
+
+def test_a_failed_sidewalks_build_leaves_the_revision_ready_without_the_role(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(task, "build_sidewalks", boom)
+    assert env.run().outcome == "READY"
+    keys = artifact_keys(PROJECT, AREA, REVISION)
+    assert keys["sidewalks"] not in env.blob.objects
+    manifest = json.loads(
+        env.blob.objects[keys["boundary"].replace("boundary.geojson", "manifest.json")]
+    )
+    assert "sidewalks" not in [a["role"] for a in manifest["artifacts"]]

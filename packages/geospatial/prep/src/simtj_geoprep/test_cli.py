@@ -26,6 +26,7 @@ EXPECTED = {
     "network-geometry.json",
     "id-mapping.json",
     "roads.geojson",
+    "sidewalks.geojson",
     "network.net.xml.gz",
 }
 

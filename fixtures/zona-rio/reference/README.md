@@ -70,3 +70,27 @@ R-11 (10 MB limit): 3.55 MiB is below the limit with both large files gzipped, s
 
 Route count 0 means no bus routes were derived from this extract. Buses come only from transit
 lines, so the baseline has no buses until a route is added.
+
+## Sidewalks (decorative, manifest 1.1.0)
+`sidewalks.geojson` is a `SidewalksFeatureCollection` (DC-46) built by `simtj_geoprep.sidewalks`
+from the network geometry and the `sidewalk*` tags of the extract. It is **visual only**:
+SUMO never reads it, and nothing in a run, metric or comparison depends on it. Sidewalk lines are
+approximate. Offsets are assumptions (lane width / 2 + 0.5 m kerb gap + 1.5 m half footpath), not
+surveyed values.
+
+| Item | Value (2026-11-20, this build) |
+|---|---|
+| Features | 1,543 (1,333 sidewalk lines, 210 crossings) |
+| `DERIVED_OFFSET` lines | 1,089 (right side of an untagged way) |
+| `OSM_SIDEWALK_TAG` lines | 244 (191 right, 53 left; a tag names the side, position still offset) |
+| `OSM_NODE` crossings | 210 (mapped `highway=crossing` nodes inside the buffered box) |
+| `OSM_FOOTWAY` | 0 (the committed extract keeps no footway ways, so step 2 is not built) |
+| `sidewalks.geojson` | 490,303 bytes raw, 48,796 bytes gzipped |
+| Committed `reference/` size | 4,115,155 bytes (3.92 MiB) |
+| `fixtures/zona-rio/` total | 4,502,588 bytes (4.29 MiB), below the R-11 10 MB limit |
+
+Adding the role changed `manifest.json` only. `network.net.xml`, `id-mapping.json`, `roads.geojson`,
+`network-id-index.json`, `feature-index.json` and `conversion-settings.json` are byte-identical to
+the build before sidewalks existed (regression tests: `test_sidewalks_do_not_change_the_network_or_id_mapping_bytes`
+and `test_reference_network_and_id_mapping_checksums_did_not_change`). Counts above come from this
+one build; the numbers in the earlier measurement table are unchanged.

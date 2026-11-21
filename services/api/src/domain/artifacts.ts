@@ -16,6 +16,7 @@ import {
   networkManifestKey,
   networkNetXmlKey,
   networkRoadsKey,
+  networkSidewalksKey,
   networkSourceOsmKey,
   scenarioInterventionsKey,
   zoneSetGeojsonKey,
@@ -49,6 +50,7 @@ export type NetworkArtifactRole =
   | 'networkIdIndex'
   | 'featureIndex'
   | 'networkGeometry'
+  | 'sidewalks'
   | 'manifest';
 
 /** The fixed role allowlist of each artifact family (15.1, 15.8). */
@@ -63,6 +65,7 @@ export const ARTIFACT_ROLES: Readonly<Record<ArtifactKind, readonly string[]>> =
     'networkIdIndex',
     'featureIndex',
     'networkGeometry',
+    'sidewalks',
     'manifest',
   ]),
   zoneSet: Object.freeze(['zonesGeojson', 'zonesTaz']),
@@ -86,6 +89,7 @@ const KEY_BUILDERS: Readonly<Record<ArtifactKind, Readonly<Record<string, KeyFn>
       networkIdIndex: (i: Ids) => networkIdIndexKey(i as never),
       featureIndex: (i: Ids) => networkFeatureIndexKey(i as never),
       networkGeometry: (i: Ids) => networkGeometryKey(i as never),
+      sidewalks: (i: Ids) => networkSidewalksKey(i as never),
       manifest: (i: Ids) => networkManifestKey(i as never),
     }),
     zoneSet: Object.freeze({

@@ -214,14 +214,20 @@ Order is fixed by `agent-coordination.md`: contracts first, as its own PR, then 
 
 ## G-1 result
 
-Date: 2026-11-20 (UTC). Status: **BLOCKED, no numbers measured.**
+Date: 2026-11-20 (UTC) first attempt, 2026-11-21 (UTC) second attempt. Status: **BLOCKED, no numbers measured.**
 
-`https://overpass-api.de/api/status` answered `502 Gateway Timeout` ("at capacity, all query workers
-busy and the request queue is full"), then timed out on three further status checks over about five
-minutes (20 to 30 s timeouts, spaced 60 to 100 s apart). `https://www.openstreetmap.org/` returned
-200 from the same machine, so the machine's network works and only the Overpass endpoint was
-unavailable. I sent no count query, I did not try other Overpass mirrors (the single mirror I probed,
-`overpass.private.coffee`, also timed out), and I did not estimate any figure.
+First attempt: `https://overpass-api.de/api/status` answered `502 Gateway Timeout` ("at capacity, all
+query workers busy and the request queue is full"), then timed out on three further checks. The
+mirror `overpass.private.coffee` also timed out.
+
+Second attempt (2026-11-21, about 17:35 to 17:41 UTC): three status checks on `overpass-api.de`, spaced
+about 60 s apart, using the one-off User-Agent. A first probe with the default curl agent returned
+`406 Not Acceptable`. Results with the proper User-Agent: check 1 timed out after 20 s, check 2
+returned an empty response within 30 s, check 3 returned `502` with the same "at capacity, request
+queue is full" text. No free slot was ever shown, so I sent no count query to the main endpoint.
+I then probed one alternative mirror once, `https://overpass.kumi.systems/api/status`, which returned
+an empty response within 30 s. I did not send the count query there and gave up, as agreed. I did not
+estimate any figure.
 
 Prepared query, not yet run. It uses the Fixture_Boundary bbox from `boundary.geojson`
 (south 32.52, west -117.025, north 32.53, east -117.01). Note this is the boundary itself. The section 2
@@ -257,6 +263,13 @@ Baseline from section 2 for comparison: 0 footway/path/pedestrian/steps ways (ex
 63 road ways with a `sidewalk*` tag, 230 crossing nodes.
 
 **Recommendation:** no-go or go cannot be decided from this attempt. Step 1 (G-2, G-3) does not
-depend on G-1 and can proceed. Hold G-4 until the query above returns. Suggested threshold to
-agree with the human beforehand, since I have no data to set it: footway ways with
-`footway=sidewalk` covering a meaningful share of the 88 km of non-service road length.
+depend on G-1 and can proceed. Hold G-4 until the query above returns.
+
+Proposed decision rule, an assumption to confirm with the human: **go for G-4 if mapped
+`footway=sidewalk` ways total at least about 30% of non-service road length** (88.0 km in the extract,
+so about 26 km). Reason for the number: tag-only coverage is 12.9%, and below roughly a third most
+roads would still need derived offsets (option b), so the OSM overlay would not justify its extra
+extraction and checksum work. The 30% figure is not derived from data. Total `footway=sidewalk`
+length is not measured, so the rule cannot be applied yet. To measure it cheaply, add
+`way["footway"="sidewalk"](bbox); out geom;` and sum segment lengths locally, or use `out count` first.
+Both bboxes (boundary, and extract 32.5173,-117.0282,32.5327,-117.0068) should be run once each.

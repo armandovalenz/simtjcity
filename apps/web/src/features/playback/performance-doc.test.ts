@@ -55,6 +55,7 @@ describe('Feature: 3d-playback, PERFORMANCE.md', () => {
     for (const name of [
       'fps p50 ≥ 30 at 300 vehicles',
       'fps p5 ≥ 20 at 300 vehicles',
+      'with pedestrians on (A-33)',
       'First chunk ≤ 3 s',
       'Chunk decode ≤ 200 ms (A-07)',
       'PREFETCH_WINDOW_SECONDS',
@@ -94,6 +95,15 @@ describe('Feature: 3d-playback, PERFORMANCE.md', () => {
     expect(rows).toHaveLength(1);
     expect(hasNumber(rows[0]?.evidence ?? '')).toBe(false);
   });
+
+  it('has a pedestrian section and a lighting row, both marked not measured (23.18, 21.23)', () => {
+    expect(document).toContain('### Ambient pedestrians (Requirement 23, A-33): not measured');
+    expect(document).toContain('## Lighting and shadows (P2, not started)');
+    const lighting = section(document, '## Lighting and shadows (P2, not started)');
+    expect(lighting).toContain('not measured');
+    expect(lighting).not.toMatch(/\| (met|not met) \|/);
+  });
+
   it('has the Replay 2D section with its hypotheses and no verdict without a number (20.3, 20.5)', () => {
     const replay = section(document, '## Replay 2D');
     expect(replay).toContain('--view 2d');

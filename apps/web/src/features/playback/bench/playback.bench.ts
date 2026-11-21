@@ -23,6 +23,7 @@ import {
   type Measurement,
   type Replay2dMode,
   type Replay2dRow,
+  type PedestrianMode,
   type TerrainMode,
 } from './report';
 import {
@@ -46,6 +47,12 @@ const CORS = {
   'access-control-allow-methods': 'GET, OPTIONS',
   'access-control-expose-headers': '*',
 };
+/**
+ * `SIMTJ_BENCH_SMOOTH_HEADING=0` runs with the raw vehicle heading, so the cost of the smoothed visual
+ * heading (Requirement 21 criterion 21) can be measured by comparing two runs. The switch is read by
+ * the test build only, through the `smoothHeading=0` query parameter.
+ */
+const SMOOTH_HEADING = process.env['SIMTJ_BENCH_SMOOTH_HEADING'] !== '0';
 const SOURCE = (process.env['SIMTJ_BENCH_SOURCE'] ?? 'synthetic') === 'real' ? 'real' : 'synthetic';
 const PLAY_SECONDS = Math.max(5, Number(process.env['SIMTJ_BENCH_PLAY_SECONDS'] ?? 60));
 const SAMPLE_EVERY_SECONDS = 5;
@@ -80,23 +87,30 @@ interface Scenario {
   readonly source: string;
   readonly vehicles: 100 | 300 | 1000 | 5000 | null;
   readonly terrain: TerrainMode;
+  readonly pedestrians: PedestrianMode;
 }
 
+const PEDESTRIAN_MODES = ['off', 'on'] as const;
 const SCENARIOS: readonly Scenario[] =
   SOURCE === 'real'
-    ? (['off', 'on'] as const).map((terrain) => ({
-        source: 'real-baseline',
-        vehicles: null,
-        terrain,
-      }))
-    : ([100, 300] as const).flatMap((vehicles) =>
-        (['off', 'on'] as const).map((terrain) => ({
-          source: `synthetic-${String(vehicles)}`,
-          vehicles,
+    ? (['off', 'on'] as const).flatMap((terrain) =>
+        PEDESTRIAN_MODES.map((pedestrians) => ({
+          source: 'real-baseline',
+          vehicles: null,
           terrain,
+          pedestrians,
         })),
+      )
+    : ([100, 300] as const).flatMap((vehicles) =>
+        (['off', 'on'] as const).flatMap((terrain) =>
+          PEDESTRIAN_MODES.map((pedestrians) => ({
+            source: `synthetic-${String(vehicles)}`,
+            vehicles,
+            terrain,
+            pedestrians,
+          })),
+        ),
       );
-
 interface ServedRun {
   readonly runId: string;
   readonly run: unknown;
@@ -141,7 +155,10 @@ function buildRun(manifest: Record<string, unknown>, chunkBuffers: readonly Buff
   return { runId, run, results, chunkBytes };
 }
 
-function prepare(scenario: Scenario, tempDir: string): ServedRun {
+function prepare(
+  scenario: Pick<Scenario, 'source' | 'vehicles' | 'terrain'>,
+  tempDir: string,
+): ServedRun {
   if (scenario.vehicles === null) {
     const dir = join(
       findRepoRoot(),
@@ -331,7 +348,7 @@ async function measure(page: Page, scenario: Scenario, served: ServedRun): Promi
   });
   const established = await page.evaluate((t) => window.__simtjSessionHook?.establish(t), tokens());
   expect(established, 'the test-build session hook accepts the bench tokens').toEqual({ ok: true });
-  const url = `/projects/${PROJECT_ID}/playback?runId=${served.runId}`;
+  const url = `/projects/${PROJECT_ID}/playback?runId=${served.runId}${SMOOTH_HEADING ? '' : '&smoothHeading=0'}`;
   await page.evaluate((target) => {
     window.history.pushState({}, '', target);
     window.dispatchEvent(new PopStateEvent('popstate'));
@@ -351,6 +368,13 @@ async function measure(page: Page, scenario: Scenario, served: ServedRun): Promi
     await page.waitForTimeout(5000); // DEM tiles and the first resample
   }
 
+  if (scenario.pedestrians === 'on') {
+    // Ambient pedestrians at the plan's figure count (MAX_AMBIENT_PEDESTRIANS or the roads' share).
+    const toggle = page.getByRole('button', { name: 'Ambient pedestrians (decorative)' });
+    await expect(toggle).toBeEnabled({ timeout: 30_000 });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  }
   if (scenario.vehicles === null) await slider.fill(String(REAL_START_SECONDS));
   await page.getByRole('button', { name: 'Play' }).click();
   await page.evaluate(() => {
@@ -380,9 +404,14 @@ async function measure(page: Page, scenario: Scenario, served: ServedRun): Promi
 
   const first = [...loaded].sort((a, b) => a.chunkIndex - b.chunkIndex)[0];
   return {
-    source: scenario.source,
+    source: SMOOTH_HEADING ? scenario.source : `${scenario.source} (raw heading)`,
     vehiclesTarget: scenario.vehicles,
     terrain: scenario.terrain,
+    pedestrians: scenario.pedestrians,
+    pedestrianCount:
+      scenario.pedestrians === 'on'
+        ? await readNumber(page, 'Ambient pedestrians, not simulated')
+        : null,
     frameTimestampsMs: frames,
     heapBytes: heap,
     firstChunkLatencyMs: first === undefined ? null : first.durationMs,
@@ -549,7 +578,10 @@ if (VIEW_2D) {
   }
 }
 for (const scenario of VIEW_2D ? [] : SCENARIOS) {
-  test(`${scenario.source}, terrain ${scenario.terrain}`, async ({ page, browser }) => {
+  test(`${scenario.source}, terrain ${scenario.terrain}, pedestrians ${scenario.pedestrians}`, async ({
+    page,
+    browser,
+  }) => {
     const served = prepare(scenario, tempDir);
     const measurement = await measure(page, scenario, served);
     if (renderer === '') {

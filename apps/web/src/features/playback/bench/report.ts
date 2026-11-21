@@ -4,6 +4,8 @@
 // llvmpipe) the numbers are printed but every hypothesis stays "not measured". It reads no clock.
 
 export type TerrainMode = 'off' | 'on';
+/** Ambient pedestrians (Requirement 23.18, A-33): off, or on at `MAX_AMBIENT_PEDESTRIANS` figures. */
+export type PedestrianMode = 'off' | 'on';
 export type HypothesisStatus = 'met' | 'not met' | 'not measured';
 
 export interface Measurement {
@@ -11,6 +13,10 @@ export interface Measurement {
   readonly source: string;
   readonly vehiclesTarget: number | null;
   readonly terrain: TerrainMode;
+  /** Absent means off (rows recorded before Requirement 23). */
+  readonly pedestrians?: PedestrianMode;
+  /** Figures drawn while `pedestrians` is on, read from the Scene_Summary; `null` when not read. */
+  readonly pedestrianCount?: number | null;
   /** rAF timestamps in ms, ascending. */
   readonly frameTimestampsMs: readonly number[];
   /** `performance.memory.usedJSHeapSize` readings in bytes; empty when the browser has none. */
@@ -126,7 +132,10 @@ export function evaluateHypotheses(
   env: Pick<Environment, 'webglRenderer'>,
 ): HypothesisResult[] {
   const gpu = !isSoftwareRenderer(env.webglRenderer);
-  const at300 = rows.filter((r) => r.measurement.vehiclesTarget === 300);
+  const at300All = rows.filter((r) => r.measurement.vehiclesTarget === 300);
+  // The Requirement 6 hypotheses are about the vehicles alone: pedestrians-off rows decide them.
+  const at300 = at300All.filter((r) => (r.measurement.pedestrians ?? 'off') === 'off');
+  const at300Pedestrians = at300All.filter((r) => r.measurement.pedestrians === 'on');
   const notGpu = 'measured on a software WebGL renderer only, which is not a GPU result';
   const guarded = (
     name: string,
@@ -142,6 +151,8 @@ export function evaluateHypotheses(
   };
   const p50s = at300.map((r) => r.fpsP50);
   const p5s = at300.map((r) => r.fpsP5);
+  const pedP50s = at300Pedestrians.map((r) => r.fpsP50);
+  const pedP5s = at300Pedestrians.map((r) => r.fpsP5);
   const latencies = rows.map((r) => r.measurement.firstChunkLatencyMs);
   const decodes = rows.map((r) => r.decodeMsMax);
   const list = (values: readonly (number | null)[], digits: number): string =>
@@ -153,6 +164,12 @@ export function evaluateHypotheses(
     guarded('fps p5 >= 20 at 300 vehicles', p5s, `fps p5 ${list(p5s, 1)}`, () =>
       p5s.every((v) => (v as number) >= 20),
     ),
+    guarded(
+      'fps p50 >= 30 and p5 >= 20 at 300 vehicles with pedestrians on (A-33)',
+      [...pedP50s, ...pedP5s],
+      `fps p50 ${list(pedP50s, 1)}; fps p5 ${list(pedP5s, 1)}`,
+      () => pedP50s.every((v) => (v as number) >= 30) && pedP5s.every((v) => (v as number) >= 20),
+    ),
     guarded('first chunk <= 3 s', latencies, `first chunk ${list(latencies, 0)} ms`, () =>
       latencies.every((v) => (v as number) <= 3000),
     ),
@@ -160,6 +177,13 @@ export function evaluateHypotheses(
       decodes.every((v) => (v as number) <= 200),
     ),
   ];
+}
+
+function pedestriansCell(m: Measurement): string {
+  if ((m.pedestrians ?? 'off') === 'off') return 'off';
+  return m.pedestrianCount === null || m.pedestrianCount === undefined
+    ? 'on'
+    : `on (${String(m.pedestrianCount)} figures)`;
 }
 
 /** Markdown for stdout, to paste into PERFORMANCE.md. */
@@ -176,8 +200,8 @@ export function formatReport(rows: readonly Row[], env: Environment): string {
     `- Command: \`${env.command}\``,
     `- Fixture source: ${env.fixtureSource}`,
     '',
-    '| Source | Vehicles (target / shown) | Terrain | fps p50 | fps p5 | Frames | JS heap peak | First chunk | Decode max |',
-    '|---|---|---|---|---|---|---|---|---|',
+    '| Source | Vehicles (target / shown) | Terrain | Pedestrians | fps p50 | fps p5 | Frames | JS heap peak | First chunk | Decode max |',
+    '|---|---|---|---|---|---|---|---|---|---|',
   ];
   for (const r of rows) {
     const m = r.measurement;
@@ -186,7 +210,7 @@ export function formatReport(rows: readonly Row[], env: Environment): string {
         ? 'not available'
         : `${String(m.vehiclesShown.min)}-${String(m.vehiclesShown.max)}`;
     lines.push(
-      `| ${m.source} | ${m.vehiclesTarget === null ? 'n/a' : String(m.vehiclesTarget)} / ${shown} | ${m.terrain} | ` +
+      `| ${m.source} | ${m.vehiclesTarget === null ? 'n/a' : String(m.vehiclesTarget)} / ${shown} | ${m.terrain} | ${pedestriansCell(m)} | ` +
         `${fixed(r.fpsP50, 1)} | ${fixed(r.fpsP5, 1)} | ${String(r.frames)} | ${fixed(r.heapPeakMiB, 1, ' MiB')} | ` +
         `${fixed(m.firstChunkLatencyMs, 0, ' ms')} | ${fixed(r.decodeMsMax, 1, ' ms')} |`,
     );

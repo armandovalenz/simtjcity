@@ -1,0 +1,226 @@
+// Ambient pedestrians beside the Vehicle_Layer over the REAL baseline, with real MapLibre and real
+// WebGL2 (task 43.4; Requirements 23.1, 23.8, 23.21, R-14): two Three.js renderers on one context draw
+// without a GL error, the vehicle instance matrices are unchanged by the pedestrians, and the renderer
+// memory returns to its pre-mount values after two replays.
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import type { Map as MlMap } from 'maplibre-gl';
+import { Matrix4, Vector3 } from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { installEventBus } from '../../../shared/events/use-bus';
+import { LAYER_IDS } from '../layers/layer-ids';
+import type { PedestrianLayer } from '../layers/pedestrian-layer';
+import type { VehicleLayer } from '../layers/vehicle-layer';
+import { loadRealFixture, renderBrowserPlayback } from '../testing/browser-harness';
+
+const captured = vi.hoisted(() => ({ maps: [] as unknown[] }));
+vi.mock('../../../shared/map/maplibre', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../shared/map/maplibre')>();
+  return {
+    ...actual,
+    createMap: (o: Parameters<typeof actual.createMap>[0]) => {
+      const map = actual.createMap(o);
+      captured.maps.push(map);
+      return map;
+    },
+  };
+});
+afterEach(() => {
+  cleanup();
+  installEventBus(null);
+  captured.maps.length = 0;
+});
+
+function implementation(map: MlMap, id: typeof LAYER_IDS.vehicles): VehicleLayer | null;
+function implementation(map: MlMap, id: typeof LAYER_IDS.pedestrians): PedestrianLayer | null;
+function implementation(map: MlMap, id: string): unknown {
+  const layer = map.getLayer(id) as unknown as { implementation?: unknown } | undefined;
+  return layer?.implementation ?? null;
+}
+const frame = (map: MlMap): Promise<void> =>
+  act(
+    () =>
+      new Promise<void>((resolve) => {
+        map.once('render', () => {
+          resolve();
+        });
+        map.triggerRepaint();
+      }),
+  );
+const vehicleMatrices = (layer: VehicleLayer): number[] => {
+  const out: number[] = [];
+  for (const mesh of layer.meshes().values()) {
+    out.push(...Array.from(mesh.instanceMatrix.array.slice(0, mesh.count * 16)));
+  }
+  return out;
+};
+
+describe('Feature: 3d-playback, ambient pedestrians with the vehicles', () => {
+  it('draws both layers without a GL error and leaves the vehicle matrices unchanged (23.1, 23.8, R-14)', async () => {
+    const f = await loadRealFixture();
+    renderBrowserPlayback({ role: 'simtj-admin', fixture: f });
+    const slider = await screen.findByRole<HTMLInputElement>('slider', {}, { timeout: 30_000 });
+    fireEvent.change(slider, { target: { value: '2560' } });
+    const toggle = await screen.findByRole('button', { name: 'Ambient pedestrians (decorative)' });
+    await waitFor(
+      () => {
+        expect((toggle as HTMLButtonElement).disabled).toBe(false);
+      },
+      { timeout: 30_000 },
+    );
+    const map = captured.maps.at(-1) as MlMap;
+    await waitFor(() => {
+      expect(implementation(map, LAYER_IDS.vehicles)).not.toBeNull();
+    });
+    await waitFor(
+      async () => {
+        await frame(map);
+        const vehicles = implementation(map, LAYER_IDS.vehicles) as VehicleLayer;
+        expect(vehicleMatrices(vehicles).length).toBeGreaterThan(0);
+      },
+      { timeout: 30_000 },
+    );
+    const vehicles = implementation(map, LAYER_IDS.vehicles) as VehicleLayer;
+    const without = vehicleMatrices(vehicles);
+
+    // Zoom in so the figures are not faded out, then turn them on.
+    act(() => {
+      map.jumpTo({ zoom: 17 });
+    });
+    fireEvent.click(toggle);
+    await waitFor(() => {
+      expect(implementation(map, LAYER_IDS.pedestrians)).not.toBeNull();
+    });
+    await frame(map);
+    await frame(map);
+    const gl = map.getCanvas().getContext('webgl2') as WebGL2RenderingContext;
+    expect(gl.getError()).toBe(gl.NO_ERROR);
+    const pedestrians = implementation(map, LAYER_IDS.pedestrians) as PedestrianLayer;
+    const meshes = pedestrians.meshes();
+    expect(meshes?.body.count).toBeGreaterThan(0);
+    // The label over the map and the Scene_Summary line both carry the text (23.9).
+    expect(screen.getAllByText('Ambient pedestrians, not simulated').length).toBeGreaterThanOrEqual(
+      2,
+    );
+    // The pedestrians read no traffic: the vehicles are drawn exactly as before.
+    expect(vehicleMatrices(vehicles)).toEqual(without);
+  }, 90_000);
+
+  it('returns renderer memory to its pre-mount values after two replays (23.21)', async () => {
+    const f = await loadRealFixture();
+    renderBrowserPlayback({ role: 'simtj-admin', fixture: f });
+    await screen.findByRole('slider', {}, { timeout: 30_000 });
+    const toggle = await screen.findByRole('button', { name: 'Ambient pedestrians (decorative)' });
+    await waitFor(
+      () => {
+        expect((toggle as HTMLButtonElement).disabled).toBe(false);
+      },
+      { timeout: 30_000 },
+    );
+    const map = captured.maps.at(-1) as MlMap;
+    // The toggle can enable before the map is ready. Zoom only once the scene is mounted: on ready,
+    // SceneLayers applies the entry camera (1.1), which would undo an earlier zoom and leave the
+    // figures faded out at the entry zoom (23.26).
+    await waitFor(
+      () => {
+        expect(implementation(map, LAYER_IDS.vehicles)).not.toBeNull();
+      },
+      { timeout: 30_000 },
+    );
+    act(() => {
+      map.jumpTo({ zoom: 17 });
+    });
+    for (let replay = 0; replay < 2; replay += 1) {
+      fireEvent.click(toggle);
+      await waitFor(() => {
+        expect(implementation(map, LAYER_IDS.pedestrians)).not.toBeNull();
+      });
+      const layer = implementation(map, LAYER_IDS.pedestrians) as PedestrianLayer;
+      // The layer mounts after the sidewalks request settles, so its first draw can come a frame or
+      // two after the toggle: draw until the meshes exist instead of assuming one frame is enough.
+      for (let n = 0; n < 10 && layer.renderer()?.info.memory.geometries !== 3; n += 1) {
+        await frame(map);
+      }
+      const renderer = layer.renderer();
+      expect(renderer?.info.memory.geometries).toBe(3);
+      fireEvent.click(toggle);
+      await waitFor(() => {
+        expect(implementation(map, LAYER_IDS.pedestrians)).toBeNull();
+      });
+      expect(renderer?.info.memory.geometries).toBe(0);
+      expect(renderer?.info.memory.textures).toBe(0);
+    }
+  }, 90_000);
+  // Sidewalk geometry (P-1; Requirements 23.5, 23.28, 23.29): the same two-renderer scene with the
+  // committed reference sidewalks, and with a revision that has none.
+  it.each([
+    [true, 'Sidewalk positions are approximate.'],
+    [false, 'No sidewalk data for this network revision.'],
+  ] as const)(
+    'sidewalks served: %s, the layer mounts and the note says "%s" (23.5, 23.28, 23.29)',
+    async (withSidewalks, note) => {
+      const f = await loadRealFixture();
+      const h = renderBrowserPlayback({ role: 'simtj-admin', fixture: f, withSidewalks });
+      await screen.findByRole('slider', {}, { timeout: 30_000 });
+      const toggle = await screen.findByRole('button', {
+        name: 'Ambient pedestrians (decorative)',
+      });
+      await waitFor(
+        () => {
+          expect((toggle as HTMLButtonElement).disabled).toBe(false);
+        },
+        { timeout: 30_000 },
+      );
+      const map = captured.maps.at(-1) as MlMap;
+      // Nothing is requested before the toggle.
+      expect(h.calls.some((c) => c.url.includes('/artifacts/sidewalks'))).toBe(false);
+      act(() => {
+        map.jumpTo({ zoom: 17 });
+      });
+      fireEvent.click(toggle);
+      await waitFor(
+        () => {
+          expect(implementation(map, LAYER_IDS.pedestrians)).not.toBeNull();
+        },
+        { timeout: 30_000 },
+      );
+      expect(h.calls.filter((c) => c.url.includes('/artifacts/sidewalks'))).toHaveLength(1);
+      expect(screen.getByTestId('pedestrian-note').textContent).toContain(note);
+      expect(screen.getByTestId('pedestrian-summary-note').textContent).toContain(note);
+      expect(screen.getAllByText('Ambient pedestrians, not simulated').length).toBeGreaterThan(0);
+      await frame(map);
+      const gl = map.getCanvas().getContext('webgl2') as WebGL2RenderingContext;
+      expect(gl.getError()).toBe(gl.NO_ERROR);
+      // At zoom 17 the figures have opacity > 0, so at least one instance must project inside the
+      // viewport through the camera the layer really uses (a wrong projection matrix collapses them).
+      if (withSidewalks) {
+        const layer = implementation(map, LAYER_IDS.pedestrians) as PedestrianLayer;
+        const renderer = layer.renderer() as NonNullable<ReturnType<PedestrianLayer['renderer']>>;
+        const original = renderer.render.bind(renderer);
+        let projection: Matrix4 | null = null;
+        renderer.render = (scene, camera) => {
+          projection = camera.projectionMatrix.clone();
+          original(scene, camera);
+        };
+        await frame(map);
+        await frame(map);
+        renderer.render = original;
+        const meshes = layer.meshes() as NonNullable<ReturnType<PedestrianLayer['meshes']>>;
+        expect((meshes.body.material as { opacity: number }).opacity).toBeGreaterThan(0);
+        expect(projection).not.toBeNull();
+        const m = new Matrix4();
+        const p = new Vector3();
+        let inside = 0;
+        for (let k = 0; k < meshes.body.count; k += 1) {
+          meshes.body.getMatrixAt(k, m);
+          p.setFromMatrixPosition(m).applyMatrix4(projection as unknown as Matrix4);
+          if (Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && p.z >= -1 && p.z <= 1) inside += 1;
+        }
+        expect(inside).toBeGreaterThan(0);
+      }
+      expect(h.logger.entries.some((e) => e.event === 'PLAYBACK_SIDEWALKS_UNAVAILABLE')).toBe(
+        !withSidewalks,
+      );
+    },
+    90_000,
+  );
+});

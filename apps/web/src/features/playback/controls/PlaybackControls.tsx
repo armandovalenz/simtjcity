@@ -24,6 +24,8 @@ export interface PlaybackControlsProps {
   waitingChunkIndex: number | null;
   /** Refresh period of the time text; 250 ms = 4 Hz. */
   refreshMs?: number;
+  /** Called after every seek, scrub or step, so the camera cuts and Pedestrian_Time resyncs (22.9, 23.25). */
+  onSeek?: () => void;
 }
 
 export function PlaybackControls({
@@ -31,6 +33,7 @@ export function PlaybackControls({
   sampleIntervalSeconds,
   waitingChunkIndex,
   refreshMs = 250,
+  onSeek,
 }: PlaybackControlsProps): ReactElement {
   const t = useT();
   const [, rerender] = useReducer((n: number) => n + 1, 0);
@@ -60,6 +63,7 @@ export function PlaybackControls({
     // Mapped keys only; a mapped arrow replaces the native range step (10.2).
     e.preventDefault();
     runKeyAction(clock, action, text);
+    if (action.kind === 'step' || action.kind === 'seekBy') onSeek?.();
   };
 
   return (
@@ -80,6 +84,7 @@ export function PlaybackControls({
       <Button
         onClick={() => {
           clock.step(-1);
+          onSeek?.();
         }}
       >
         {t('playback.stepBack')}
@@ -87,6 +92,7 @@ export function PlaybackControls({
       <Button
         onClick={() => {
           clock.step(1);
+          onSeek?.();
         }}
       >
         {t('playback.stepForward')}
@@ -102,6 +108,7 @@ export function PlaybackControls({
           value={s.timeSeconds}
           onChange={(e) => {
             clock.seek(Number(e.currentTarget.value));
+            onSeek?.();
           }}
         />
       </label>

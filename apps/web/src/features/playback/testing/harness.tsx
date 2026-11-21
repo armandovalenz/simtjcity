@@ -99,6 +99,8 @@ export interface HarnessOptions {
   run?: Record<string, unknown>;
   api?: (call: FetchCall) => Response | undefined;
   chunkStatus?: number;
+  /** Replaces `deps.matchMedia`, for the reduced-motion tests. */
+  matchMedia?: PlaybackDeps['matchMedia'];
   /** Answers a fetch of a presigned object URL other than the fake chunk (the scene geometry). */
   objectFetch?: (url: string) => Response | undefined;
   /** Extra or replaced playback dependencies, for example `createGeometryWorker`. */
@@ -180,7 +182,7 @@ export function renderPlayback(o: HarnessOptions): Harness {
     caf: () => undefined,
     nowMs: () => now.value,
     every: timers.every,
-    matchMedia: undefined,
+    matchMedia: o.matchMedia,
     ...o.deps,
   };
   const ui: ReactElement = (

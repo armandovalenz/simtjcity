@@ -3,6 +3,9 @@
 import type { ReactElement } from 'react';
 import type { SceneSummaryModel } from '@simtj/playback';
 import { Panel, useT } from '../../../shared';
+import { PEDESTRIAN_NOTE_KEY } from '../pedestrians/PedestrianLabel';
+import type { PedestrianNote } from '../pedestrians/use-pedestrian-session';
+import { usePlaybackT } from '../pending-catalog';
 import { useSceneT } from '../scene/scene-catalog';
 
 const MODE_KEY = {
@@ -13,10 +16,18 @@ const MODE_KEY = {
 
 const round = (n: number): string => String(Math.round(n * 100) / 100);
 
-export function SceneSummary({ model }: { model: SceneSummaryModel }): ReactElement {
+export function SceneSummary({
+  model,
+  ambientNote = null,
+}: {
+  model: SceneSummaryModel;
+  /** Sidewalk disclosure of 23.28 and 23.29, shown with the ambient line. */
+  ambientNote?: PedestrianNote;
+}): ReactElement {
   const t = useT();
+  const tp = usePlaybackT();
   const st = useSceneT();
-  const { selected, scene } = model;
+  const { selected, camera, scene } = model;
   return (
     <Panel aria-labelledby="pb-scene-summary-title" className="mt-3">
       <h2 id="pb-scene-summary-title" className="m-0 mb-3 text-lg font-semibold">
@@ -51,6 +62,32 @@ export function SceneSummary({ model }: { model: SceneSummaryModel }): ReactElem
             ))}
           </ul>
         </dd>
+        <dt className="font-medium text-muted">{tp('camera.group')}</dt>
+        <dd className="m-0">
+          {camera.mode === 'follow' && camera.followed !== undefined
+            ? tp('camera.summary.mode.follow', {
+                vehicle: t(`playback.vehicleType.${camera.followed.key}`),
+                speed: round(camera.followed.speedMps),
+              })
+            : camera.mode === 'focus' && camera.focus !== undefined
+              ? tp('camera.summary.mode.focus', {
+                  target: camera.focus.edgeName ?? camera.focus.id,
+                })
+              : tp('camera.summary.mode.free')}
+        </dd>
+        {model.ambient === null ? null : (
+          <>
+            <dt className="font-medium text-muted">{tp('pedestrians.label')}</dt>
+            <dd className="m-0">
+              {tp('pedestrians.summary', { count: String(model.ambient.count) })}
+            </dd>
+            {ambientNote === null ? null : (
+              <dd className="m-0" data-testid="pedestrian-summary-note">
+                {tp(PEDESTRIAN_NOTE_KEY[ambientNote])}
+              </dd>
+            )}
+          </>
+        )}
         {selected === null ? null : (
           <>
             <dt className="font-medium text-muted">

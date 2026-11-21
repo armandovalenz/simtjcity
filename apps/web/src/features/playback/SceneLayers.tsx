@@ -3,7 +3,12 @@
 // below the first symbol layer. Everything it shows is driven by the view model of its parent.
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { EdgeMetrics } from './layers/congestion-layer';
-import { type SimulationClock, type TelemetryDot, type PlaybackViewModel } from '@simtj/playback';
+import {
+  type PedestrianPlan,
+  type SimulationClock,
+  type TelemetryDot,
+  type PlaybackViewModel,
+} from '@simtj/playback';
 import {
   announce,
   Button,
@@ -25,13 +30,19 @@ import { mountHighlightLayer, type HighlightLayer } from './layers/highlight-lay
 import { LAYER_IDS } from './layers/layer-ids';
 import { mountTelemetryLayer, type TelemetryLayer } from './layers/telemetry-layer';
 import { createVehicleLayer, type FrameStats, type VehicleLayer } from './layers/vehicle-layer';
-import { enterSharedView } from './session/shared-view';
+import { enterSharedView, setSelectedEdge, writeSharedView } from './session/shared-view';
 import type { RoadsIndex } from './session/roads';
 import { createElevationSampler } from './terrain/elevation-sampler';
 import { createTerrainController, type TerrainController } from './terrain/terrain-controller';
 import { TerrainAttribution, TerrainToggle } from './terrain/TerrainToggle';
-import { prefersReducedMotion, startPlaybackLoop } from './controls/playback-loop';
+import { startPlaybackLoop } from './controls/playback-loop';
+import type { AnnounceValues, CameraController } from './camera/camera-controller';
+import { mountCamera } from './camera/camera-mount';
+import { studyBoundsOf } from './camera/study-bounds';
+import { createPedestrianLayer, type PedestrianLayer } from './layers/pedestrian-layer';
+import type { PlaybackKey } from './pending-catalog';
 import { bindCanvasKeys } from './controls/canvas-keys';
+import { keyToAction } from './controls/keymap';
 import { useReplayT } from './replay/replay-catalog';
 
 export interface SceneLayersProps {
@@ -61,6 +72,28 @@ export interface SceneLayersProps {
   onShownLimit: (limit: number | null) => void;
   onLayerError: (e: unknown) => void;
   onContextLost: () => void;
+  /** Effective Reduced_Motion (system or in-module toggle), read live (21.9, 21.10). */
+  reducedMotion: boolean;
+  /** Hands the Camera_Controller to the view for its panel and keys; `null` on unmount. */
+  onCamera: (camera: CameraController | null) => void;
+  /** Resolves and announces a camera message once per user action (21.7). */
+  onCameraAnnounce: (key: PlaybackKey, values?: AnnounceValues) => void;
+  /** Increments on every seek, scrub or step (cut the follow, reset Pedestrian_Time). */
+  seekSignal: number;
+  /** Ambient pedestrians (Requirement 23): mounted only when `pedestrianPlan` is set. */
+  pedestrianPlan: PedestrianPlan | null;
+  onPedestriansAutoOff: () => void;
+}
+
+/**
+ * The smoothed visual heading is on (21.21). Only the test build, which the benchmark runs, reads
+ * `?smoothHeading=0` to switch it off so its cost can be measured; production never reads it.
+ */
+function smoothHeadingDefault(): boolean {
+  return !(
+    import.meta.env.MODE === 'test' &&
+    new URLSearchParams(window.location.search).get('smoothHeading') === '0'
+  );
 }
 
 export function SceneLayers(p: SceneLayersProps): ReactElement | null {
@@ -113,6 +146,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
       id: LAYER_IDS.vehicles,
       origin: [p.origin[0], p.origin[1]],
       clock,
+      smoothHeading: smoothHeadingDefault(),
       elevation: () => (map.getTerrain() === null ? null : createElevationSampler(map)),
       onError: (e) => {
         latest.current.onLayerError(e);
@@ -206,6 +240,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
       const on = controller.state() === 'on';
       setTerrainState(controller.state());
       vehicleRef.current?.setTerrainOn(on);
+      pedestrianRef.current?.setTerrainOn(on);
       latest.current.onTerrainChange(on);
       const source = map.getSource(TERRAIN_SOURCE_ID) as { attribution?: string } | undefined;
       setAttribution(on ? (source?.attribution ?? null) : null);
@@ -214,6 +249,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     const onData = (e: object): void => {
       if ('sourceId' in e && e.sourceId === TERRAIN_SOURCE_ID) {
         vehicleRef.current?.invalidate();
+        pedestrianRef.current?.invalidate();
         map.triggerRepaint();
       }
     };
@@ -225,6 +261,94 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
       setTerrain(null);
     };
   }, [ready, map, terrainSourceId, p.logger]);
+
+  // Camera_Controller (Requirements 21, 22): pointer mapping, click-to-follow, keys through the view.
+  const cameraRef = useRef<CameraController | null>(null);
+  useEffect(() => {
+    if (!ready || p.clock === null) return undefined;
+    const mounted = mountCamera({
+      map,
+      clock: p.clock,
+      window: () => latest.current.loader?.window() ?? null,
+      studyBounds: () => studyBoundsOf(latest.current.roads),
+      reducedMotion: () => latest.current.reducedMotion,
+      nowMs: p.deps.nowMs,
+      writeView: (v) => {
+        writeSharedView(getEventBus(), v);
+      },
+      announce: (key, values) => {
+        latest.current.onCameraAnnounce(key, values);
+      },
+      setSelectedFeature: (f) => {
+        setSelectedEdge(getEventBus(), f === null ? null : f.id);
+      },
+      edgeMetrics: () => latest.current.edgeMetrics?.items ?? null,
+      roads: () =>
+        (latest.current.roads?.features ?? []).flatMap((f) =>
+          f.kind === 'edge' && f.geometry.type === 'LineString'
+            ? [{ id: f.id, name: f.name, coords: f.geometry.coordinates }]
+            : [],
+        ),
+      groundHeight: (pos) => {
+        if (map.getTerrain() === null) return 0;
+        return createElevationSampler(map)(pos) ?? 0;
+      },
+    });
+    cameraRef.current = mounted.controller;
+    latest.current.onCamera(mounted.controller);
+    return () => {
+      cameraRef.current = null;
+      latest.current.onCamera(null);
+      mounted.dispose();
+    };
+  }, [ready, map, p.clock, p.deps.nowMs]);
+
+  // New edge metrics, roads or chunks change what "Show busiest area" can pick: recompute the ranking.
+  useEffect(() => {
+    cameraRef.current?.refreshRanking();
+  }, [p.edgeMetrics, p.roads, p.loaderVersion, ready, p.clock]);
+
+  // Ambient pedestrians (Requirement 23): own custom layer, drawn before the vehicles.
+  const pedestrianRef = useRef<PedestrianLayer | null>(null);
+  const wantPedestrians = p.vm.layers.has('vehicles') && p.pedestrianPlan !== null;
+  useEffect(() => {
+    if (!ready || !wantPedestrians || p.clock === null) return undefined;
+    const layer = createPedestrianLayer({
+      id: LAYER_IDS.pedestrians,
+      origin: [p.origin[0], p.origin[1]],
+      clock: p.clock,
+      elevation: () => (map.getTerrain() === null ? null : createElevationSampler(map)),
+      reducedMotion: () => latest.current.reducedMotion,
+      onError: (e) => {
+        latest.current.onLayerError(e);
+      },
+    });
+    const before =
+      map.getLayer(LAYER_IDS.vehicles) !== undefined ? LAYER_IDS.vehicles : firstSymbolId(map);
+    map.addLayer(layer, before);
+    layer.setPlan(latest.current.pedestrianPlan);
+    layer.setTerrainOn(map.getTerrain() !== null);
+    pedestrianRef.current = layer;
+    map.triggerRepaint();
+    return () => {
+      pedestrianRef.current = null;
+      if (map.getLayer(LAYER_IDS.pedestrians) !== undefined) map.removeLayer(LAYER_IDS.pedestrians);
+    };
+  }, [ready, map, wantPedestrians, p.clock]);
+  useEffect(() => {
+    pedestrianRef.current?.setPlan(p.pedestrianPlan);
+    if (ready) map.triggerRepaint();
+  }, [p.pedestrianPlan, ready, map]);
+
+  // A seek, scrub or step: the camera cuts and Pedestrian_Time follows the clock (22.9, 23.25).
+  const lastSeek = useRef(p.seekSignal);
+  useEffect(() => {
+    if (lastSeek.current === p.seekSignal) return;
+    lastSeek.current = p.seekSignal;
+    cameraRef.current?.onSeek();
+    pedestrianRef.current?.onSeek();
+    if (ready) map.triggerRepaint();
+  }, [p.seekSignal, ready, map]);
 
   // Context loss (11.3): keep the browser's chance to restore, pause, report.
   useEffect(() => {
@@ -254,6 +378,18 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
         vehicleRef.current?.setShownLimit(limit);
         latest.current.onShownLimit(limit);
       },
+      camera: {
+        onFrame: (dt, speed) => {
+          cameraRef.current?.onFrame(dt, speed);
+        },
+        needsFrame: () => cameraRef.current?.needsFrame() === true,
+      },
+      pedestrians: {
+        isOn: () => pedestrianRef.current !== null,
+        onAutoOff: () => {
+          latest.current.onPedestriansAutoOff();
+        },
+      },
     });
   }, [ready, map, p.clock, p.deps.raf, p.deps.caf]);
 
@@ -262,8 +398,24 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     if (!ready || p.clock === null) return undefined;
     return bindCanvasKeys(map.getCanvasContainer(), p.clock, { t, rt });
   }, [ready, map, p.clock, t, rt]);
+  // A step or seek key on the canvas moved the clock: cut the camera and resync Pedestrian_Time,
+  // as the controls' `onSeek` does (22.9, 23.25). Declared after the binding above, so it runs after it.
+  useEffect(() => {
+    if (!ready) return undefined;
+    const container = map.getCanvasContainer();
+    const onKeyDown = (e: KeyboardEvent): void => {
+      const action = keyToAction(e);
+      if (action?.kind !== 'step' && action?.kind !== 'seekBy') return;
+      cameraRef.current?.onSeek();
+      pedestrianRef.current?.onSeek();
+    };
+    container.addEventListener('keydown', onKeyDown);
+    return () => {
+      container.removeEventListener('keydown', onKeyDown);
+    };
+  }, [ready, map]);
   if (!ready) return null;
-  const reduced = prefersReducedMotion(p.deps.matchMedia);
+  const reduced = p.reducedMotion;
   return (
     <div
       className="absolute top-2 left-2 z-2 flex max-w-72 flex-col items-start gap-2"

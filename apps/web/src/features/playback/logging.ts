@@ -17,6 +17,7 @@ export const PLAYBACK_LOG_CATEGORIES = [
   'PLAYBACK_TERRAIN_UNAVAILABLE',
   'PLAYBACK_EDGE_METRICS_UNAVAILABLE',
   'PLAYBACK_PEDESTRIANS_AUTO_OFF',
+  'PLAYBACK_SIDEWALKS_UNAVAILABLE',
 ] as const;
 export type PlaybackLogCategory = (typeof PLAYBACK_LOG_CATEGORIES)[number];
 
@@ -46,6 +47,7 @@ const LEVELS: Readonly<Record<PlaybackLogCategory, LogLevel>> = {
   PLAYBACK_TERRAIN_UNAVAILABLE: 'warn',
   PLAYBACK_EDGE_METRICS_UNAVAILABLE: 'warn',
   PLAYBACK_PEDESTRIANS_AUTO_OFF: 'info',
+  PLAYBACK_SIDEWALKS_UNAVAILABLE: 'warn',
 };
 
 const NUMERIC = ['chunkIndex', 'durationMs', 'decodeMs', 'count', 'httpStatus'] as const;

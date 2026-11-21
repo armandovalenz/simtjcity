@@ -66,6 +66,11 @@ const EN = {
   'pedestrians.summary': 'Ambient pedestrians, not simulated: {count}',
   'pedestrians.unavailable': 'Ambient pedestrians are not available for this run.',
   'pedestrians.autoOff': 'Ambient pedestrians turned off to keep playback smooth.',
+  'pedestrians.note.approximate': 'Sidewalk positions are approximate.',
+  'pedestrians.note.noSidewalks':
+    'No sidewalk data for this network revision. Figures follow road centerlines, so positions are approximate.',
+  'pedestrians.note.sidewalksFailed':
+    'Sidewalk data could not be loaded. Figures follow road centerlines, so positions are approximate.',
   'announce.pedestrians.on': 'Ambient pedestrians on, decorative and not simulated.',
   'announce.pedestrians.off': 'Ambient pedestrians off.',
 } as const;
@@ -128,6 +133,11 @@ const ES: Record<PendingKey, string> = {
   'pedestrians.unavailable': 'Los peatones ambientales no están disponibles para esta corrida.',
   'pedestrians.autoOff':
     'Se apagaron los peatones ambientales para mantener fluida la reproducción.',
+  'pedestrians.note.approximate': 'Las posiciones de las banquetas son aproximadas.',
+  'pedestrians.note.noSidewalks':
+    'No hay datos de banquetas para esta revisión de red. Las figuras siguen el eje de las calles, por lo que las posiciones son aproximadas.',
+  'pedestrians.note.sidewalksFailed':
+    'No se pudieron cargar los datos de banquetas. Las figuras siguen el eje de las calles, por lo que las posiciones son aproximadas.',
   'announce.pedestrians.on': 'Peatones ambientales activados, decorativos y no simulados.',
   'announce.pedestrians.off': 'Peatones ambientales desactivados.',
 };

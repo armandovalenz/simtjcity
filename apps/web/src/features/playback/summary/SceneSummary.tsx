@@ -3,6 +3,8 @@
 import type { ReactElement } from 'react';
 import type { SceneSummaryModel } from '@simtj/playback';
 import { useT } from '../../../shared';
+import { PEDESTRIAN_NOTE_KEY } from '../pedestrians/PedestrianLabel';
+import type { PedestrianNote } from '../pedestrians/use-pedestrian-session';
 import { usePlaybackT } from '../pending-catalog';
 
 const MODE_KEY = {
@@ -13,7 +15,14 @@ const MODE_KEY = {
 
 const round = (n: number): string => String(Math.round(n * 100) / 100);
 
-export function SceneSummary({ model }: { model: SceneSummaryModel }): ReactElement {
+export function SceneSummary({
+  model,
+  ambientNote = null,
+}: {
+  model: SceneSummaryModel;
+  /** Sidewalk disclosure of 18.28 and 18.29, shown with the ambient line. */
+  ambientNote?: PedestrianNote;
+}): ReactElement {
   const t = useT();
   const tp = usePlaybackT();
   const { selected, camera } = model;
@@ -64,6 +73,9 @@ export function SceneSummary({ model }: { model: SceneSummaryModel }): ReactElem
           <>
             <dt>{tp('pedestrians.label')}</dt>
             <dd>{tp('pedestrians.summary', { count: String(model.ambient.count) })}</dd>
+            {ambientNote === null ? null : (
+              <dd data-testid="pedestrian-summary-note">{tp(PEDESTRIAN_NOTE_KEY[ambientNote])}</dd>
+            )}
           </>
         )}
         {selected === null ? null : (

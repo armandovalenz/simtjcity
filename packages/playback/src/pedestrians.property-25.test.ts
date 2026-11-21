@@ -7,7 +7,7 @@ import {
   type PedestrianPath,
   type PedestrianState,
 } from './pedestrians.js';
-import { arbPedestrianEdges, arbRunId } from './testing/arbitraries.js';
+import { arbPedestrianEdges, arbPedestrianSidewalks, arbRunId } from './testing/arbitraries.js';
 
 /** Distance in metres from a lon/lat point to a path polyline, in the path's local plane. */
 function distanceToPath(path: PedestrianPath, lon: number, lat: number): number {
@@ -32,6 +32,10 @@ function distanceToPath(path: PedestrianPath, lon: number, lat: number): number 
   return best;
 }
 
+const withoutRepeats = (
+  coords: readonly (readonly [number, number])[],
+): (readonly [number, number])[] =>
+  coords.filter((c, i) => i === 0 || c[0] !== coords[i - 1]?.[0] || c[1] !== coords[i - 1]?.[1]);
 describe('Feature: 3d-playback', () => {
   // Feature: 3d-playback, Property 25: Pedestrian plans are deterministic, contained and cap-stable
   it('Property 25: Pedestrian plans are deterministic, contained and cap-stable (Validates: Requirements 18.3, 18.4, 18.6, 18.13, 18.22)', () => {
@@ -39,6 +43,7 @@ describe('Feature: 3d-playback', () => {
       fc.property(
         arbRunId,
         arbPedestrianEdges,
+        arbPedestrianSidewalks,
         fc.integer({ min: 0, max: MAX_AMBIENT_PEDESTRIANS }),
         fc.integer({ min: 0, max: MAX_AMBIENT_PEDESTRIANS }),
         fc.integer({ min: 1, max: 60 }),
@@ -47,16 +52,33 @@ describe('Feature: 3d-playback', () => {
           maxLength: 4,
         }),
         fc.uniqueArray(arbRunId, { minLength: 50, maxLength: 50 }),
-        (runId, edges, capA, capB, perKilometer, times, otherRuns) => {
+        (runId, edges, sidewalks, capA, capB, perKilometer, times, otherRuns) => {
           const m = Math.max(capA, capB);
           const n = Math.min(capA, capB);
-          const base = { runId, edges, perKilometer };
+          const base = { runId, edges, sidewalks, perKilometer };
           const big = planPedestrians({ ...base, maxCount: m });
           // Deterministic, also for another edge order.
           expect(planPedestrians({ ...base, maxCount: m })).toEqual(big);
           expect(planPedestrians({ ...base, edges: [...edges].reverse(), maxCount: m })).toEqual(
             big,
           );
+          expect(
+            planPedestrians({ ...base, sidewalks: [...sidewalks].reverse(), maxCount: m }),
+          ).toEqual(big);
+          // Sidewalks are used when a usable one exists, and the paths then walk those lines
+          // exactly (no offset). Otherwise the A-22 fallback is named in the plan.
+          if (sidewalks.length === 0) expect(big.basis).toBe('CENTERLINE_FALLBACK');
+          if (big.basis === 'SIDEWALKS') {
+            for (const p of big.paths) {
+              const line = sidewalks.find((w) => w.id === p.featureId);
+              expect(line).toBeDefined();
+              expect(p.source).toBe(line?.source);
+              expect(p.points).toEqual(withoutRepeats(line?.coords ?? []));
+            }
+          } else {
+            expect(big.approximate).toBe(true);
+            expect(big.paths.every((p) => p.source === 'CENTERLINE_OFFSET')).toBe(true);
+          }
           expect(big.count).toBeLessThanOrEqual(Math.min(m, MAX_AMBIENT_PEDESTRIANS));
           expect(big.count).toBe(big.paths.length);
           // A lower cap is a prefix of a higher cap.
@@ -91,7 +113,7 @@ describe('Feature: 3d-playback', () => {
           // The seed matters: with figures, another run id changes the first path.
           if (big.count > 0) {
             const first = (plan: ReturnType<typeof planPedestrians>): string =>
-              JSON.stringify([plan.paths[0]?.edgeId, plan.paths[0]?.startMeters]);
+              JSON.stringify([plan.paths[0]?.featureId, plan.paths[0]?.startMeters]);
             const differs = otherRuns.some((id) => {
               if (id === runId) return false;
               return first(planPedestrians({ ...base, runId: id, maxCount: m })) !== first(big);

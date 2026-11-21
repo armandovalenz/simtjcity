@@ -656,3 +656,33 @@ export const arbPedestrianEdges: fc.Arbitrary<{ id: string; coords: [number, num
       return { id: `edge${String(i)}`, coords };
     }),
   );
+
+const SIDEWALK_LINE_SOURCES = ['OSM_FOOTWAY', 'OSM_SIDEWALK_TAG', 'DERIVED_OFFSET'] as const;
+
+/**
+ * Zero to 200 sidewalk lines with unique ids: none (the A-22 fallback case) about a third of the
+ * time, otherwise the same geometry family as `arbPedestrianEdges` with a source drawn per line.
+ */
+export interface ArbPedestrianSidewalk {
+  id: string;
+  coords: [number, number][];
+  source: (typeof SIDEWALK_LINE_SOURCES)[number];
+}
+export const arbPedestrianSidewalks: fc.Arbitrary<ArbPedestrianSidewalk[]> = fc.oneof(
+  { arbitrary: fc.constant<ArbPedestrianSidewalk[]>([]), weight: 1 },
+  {
+    arbitrary: fc
+      .tuple(
+        arbPedestrianEdges,
+        fc.array(fc.constantFrom(...SIDEWALK_LINE_SOURCES), { minLength: 200, maxLength: 200 }),
+      )
+      .map(([edges, sources]) =>
+        edges.map((e, i) => ({
+          id: `sw:${e.id}:${i % 2 === 0 ? 'R' : 'L'}`,
+          coords: e.coords,
+          source: sources[i] as (typeof SIDEWALK_LINE_SOURCES)[number],
+        })),
+      ),
+    weight: 2,
+  },
+);

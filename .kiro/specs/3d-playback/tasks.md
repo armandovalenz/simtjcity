@@ -37,7 +37,8 @@
 - Amendment (tasks 26 to 33), all optional or additive, none blocks a task:
   - `web-shell-agent` (X-14, extends X-05): the new `playback` catalog keys with `es-MX` review; and, only if the feature ESLint config is an `apps/web/*` config file, the isolation block of task 31.6.
   - `contracts-agent` (X-11, optional): time-sliced `EdgeMetrics` plus a per-edge `sampleCount` or `sampledSeconds`. (X-12, optional): an `edgeId` per vehicle in `TrajectoryChunk` frames, or a vehicle-to-edge index artifact. Neither is edited here; the Focus_Ranker works without them (A-23).
-  - `geo-agent` (X-13, optional): sidewalk geometry or a road class property in the roads artifact (OQ-5, still open). Pedestrian paths work without it (A-22).
+  - `geo-agent` (X-13): sidewalk geometry is delivered (`sidewalks.geojson`, G-2 and G-3) and consumed by task 35. A road class property in the roads artifact (OQ-5, proposal C-2) is still optional and open. Pedestrian paths keep working without sidewalks (A-22 fallback).
+  - `web-shell-agent` (X-14, extended by task 35): the new `pedestrians.note.*` and `pedestrians.sidewalks.*` keys listed in `pending-catalog.ts`.
 - `realtime-agent`: the `realtime.telemetrySample`, `realtime.replayReady` and `realtime.runState` payload types in `apps/web/src/shared/events` (A-17). `integration-owner`: the G4 path in `tests/e2e/**` using the page objects this spec exports (design, E2E boundary).
 
 No task deploys anything, starts a watch process or a dev server. Every command is single-shot, as listed in `.kiro/steering/tech.md`. The repo-scaffold Playwright config (`tests/e2e/playwright.config.ts`, `projects: []`) defines no web server, so the benchmark run (task 22.4) and the G4 fps record are human-run measurements on the Benchmark_Machine; agents write and unit-test the benchmark code but do not run it.
@@ -691,6 +692,34 @@ Tasks 26 to 34 below are new and all open (`[ ]`). They implement Requirements 1
     - One person who has not used the 3D view completes, unprompted and with the screen shared or observed: find the busiest area, follow a vehicle, stop following by dragging and get it back with "Resume follow", and switch to a preset. Record what they tried first, where they hesitated, whether the pointer mapping (drag orbits, right or Shift-drag pans, double-click centers) surprised them, whether the "Ambient pedestrians, not simulated" label was understood, and whether the reason line was understood. Add findings to `COMFORT_CHECK.md` and open follow-up items rather than changing requirements silently.
     - _Requirements: 16.17, 16.22, 17.17, 17.20, 18.9_
 
+- [ ] 35. Sidewalk geometry for ambient pedestrians (proposal `docs/proposals/sidewalk-geometry.md` P-1; Requirements 18.5, 18.17, 18.22, 18.28 to 18.30)
+  - [x] 35.1 Update the spec first
+    - Requirement 18.5, 18.17 and 18.22 amended, criteria 18.28 to 18.30 added, A-22 amended, OQ-5 partly resolved, X-13 status, the "Out of scope" bullet, design "Path" notes and Property 25 text.
+    - _Requirements: 18.5, 18.17, 18.22, 18.28, 18.29, 18.30_
+  - [x] 35.2 Extend `src/pedestrians.ts` with sidewalk lines and the fallback record
+    - `planPedestrians` gains `sidewalks`, paths gain `featureId` (renamed from `edgeId`) and `source`, the plan gains `basis` and `approximate`. Seeded pick over IDs sorted ascending; no crossing input; the isolation lint stays unchanged and green.
+    - _Requirements: 18.5, 18.6, 18.30_
+  - [x] 35.3 Write the core tests and update Property 25
+    - Example tests over the committed `fixtures/zona-rio/reference/sidewalks.geojson` (read only): paths are sidewalk lines, deterministic across input order, prefix rule on the real document, no crossing in any path, fallback for undefined, empty and too-short input, `approximate` false only for `OSM_FOOTWAY`. Property 25 now quantifies over sidewalk sets, including the empty set. `arbPedestrianSidewalks` is added to `src/testing/arbitraries.ts`.
+    - _Requirements: 18.5, 18.6, 18.22, 18.30_
+  - [x] 35.4 Implement `session/sidewalks.ts`
+    - `loadSidewalks` (presigned URL through the existing `networkArtifact` endpoint with role `sidewalks`, then the document) and `sidewalksToPedestrianLines` (kind `sidewalk` only). Validation with `readSidewalks`. 404 is absent, anything else failed, no URL in any result or log.
+    - _Requirements: 18.28, 18.30_
+  - [x] 35.5 Load on toggle in `pedestrians/use-pedestrian-session.ts`
+    - Request only after the toggle turns on, once per network revision and run; hold the plan back while loading; fall back on absent or failed; log `PLAYBACK_SIDEWALKS_UNAVAILABLE`.
+    - _Requirements: 18.5, 18.17, 18.28_
+  - [x] 35.6 Disclosure copy
+    - `pedestrians.note.*` notes next to the Pedestrian_Label and in the Scene_Summary; keys and drafts in `pending-catalog.ts` only; the key list goes to `web-shell-agent` (X-14).
+    - _Requirements: 18.9, 18.28, 18.29_
+  - [x] 35.7 Write the feature tests
+    - Happy path, malformed file, missing role (404) fallback, wrong network revision, failed fetch without URL in logs, no request before the toggle, crossing features never in a plan, notes shown. 
+    - _Requirements: 18.5, 18.17, 18.28, 18.29, 18.30_
+  - [x] 35.8 Re-label the benchmark rows
+    - `PERFORMANCE.md` states that the sidewalk case is "not measured" for every pedestrian row; the benchmark was not run for this task.
+    - _Requirements: 18.18_
+  - [ ] 35.9 Re-measure the pedestrian rows (human)
+    - A human runs `pnpm --filter @simtj/web bench:playback` with the sidewalk plan on the Benchmark_Machine and records the numbers. An agent must not mark this complete or invent numbers.
+    - _Requirements: 18.18_
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.
@@ -734,7 +763,12 @@ Tasks 26 to 34 below are new and all open (`[ ]`). They implement Requirements 1
     { "id": 22, "tasks": ["30.3", "30.5", "31.2", "31.4", "31.6"] },
     { "id": 23, "tasks": ["30.4", "30.6", "30.7", "30.8", "31.3"] },
     { "id": 24, "tasks": ["30.9", "31.5", "32.1", "32.2", "32.3"] },
-    { "id": 25, "tasks": ["32.4"] }
+    { "id": 25, "tasks": ["32.4"] },
+    { "id": 26, "tasks": ["35.1"] },
+    { "id": 27, "tasks": ["35.2", "35.4"] },
+    { "id": 28, "tasks": ["35.3", "35.5", "35.6"] },
+    { "id": 29, "tasks": ["35.7", "35.8"] },
+    { "id": 30, "tasks": ["35.9"] }
   ]
 }
 ```

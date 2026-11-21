@@ -14,6 +14,7 @@ import {
   planPedestrians,
   seededRandom,
   type PedestrianEdge,
+  type PedestrianSidewalk,
   type PedestrianState,
 } from './pedestrians.js';
 
@@ -49,8 +50,8 @@ describe('planPedestrians', () => {
     const c = planPedestrians({ runId: 'run-fixture-2', edges: zonaRioEdges });
     expect(a.count).toBeGreaterThan(0);
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
-    expect(JSON.stringify(c.paths.map((p) => [p.edgeId, p.startMeters]))).not.toBe(
-      JSON.stringify(a.paths.map((p) => [p.edgeId, p.startMeters])),
+    expect(JSON.stringify(c.paths.map((p) => [p.featureId, p.startMeters]))).not.toBe(
+      JSON.stringify(a.paths.map((p) => [p.featureId, p.startMeters])),
     );
   });
 
@@ -156,3 +157,123 @@ describe('pedestrianOpacity', () => {
     expect(o(Number.NaN)).toBe(0);
   });
 });
+
+// Sidewalk geometry (P-1; Requirements 18.5, 18.6, 18.22). The committed reference document is read-only input.
+const sidewalksDoc = JSON.parse(
+  readFileSync(
+    fileURLToPath(
+      new URL('../../../fixtures/zona-rio/reference/sidewalks.geojson', import.meta.url),
+    ),
+    'utf8',
+  ),
+) as {
+  features: {
+    id: string;
+    geometry: { type: string; coordinates: unknown };
+    properties: { kind: string; source: string };
+  }[];
+};
+const zonaRioSidewalks: PedestrianSidewalk[] = sidewalksDoc.features.flatMap((f) =>
+  f.properties.kind === 'sidewalk' && f.geometry.type === 'LineString'
+    ? [
+        {
+          id: f.id,
+          coords: f.geometry.coordinates as [number, number][],
+          source: f.properties.source as PedestrianSidewalk['source'],
+        },
+      ]
+    : [],
+);
+const zonaRioCrossings = sidewalksDoc.features.filter((f) => f.properties.kind === 'crossing');
+
+describe('planPedestrians with sidewalks', () => {
+  it('walks the reference sidewalk lines exactly, flags them approximate, and is deterministic', () => {
+    expect(zonaRioSidewalks.length).toBeGreaterThan(1000);
+    const a = planPedestrians({
+      runId: 'run-fixture-1',
+      edges: zonaRioEdges,
+      sidewalks: zonaRioSidewalks,
+    });
+    const b = planPedestrians({
+      runId: 'run-fixture-1',
+      edges: zonaRioEdges,
+      sidewalks: [...zonaRioSidewalks].reverse(),
+    });
+    expect(a.basis).toBe('SIDEWALKS');
+    expect(a.count).toBeGreaterThan(0);
+    // The reference has no OSM_FOOTWAY line, so every figure is on an approximate position.
+    expect(a.approximate).toBe(true);
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+    const byId = new Map(zonaRioSidewalks.map((w) => [w.id, w]));
+    for (const p of a.paths) {
+      const line = byId.get(p.featureId);
+      expect(line).toBeDefined();
+      expect(p.source).toBe(line?.source);
+      // No offset is applied: the path is the sidewalk line.
+      expect(p.points[0]).toEqual(line?.coords[0]);
+    }
+  });
+
+  it('has no crossing in its paths: every path is a sidewalk line, ends on its own vertices (18.5)', () => {
+    expect(zonaRioCrossings.length).toBeGreaterThan(0);
+    const plan = planPedestrians({
+      runId: 'run-fixture-1',
+      edges: zonaRioEdges,
+      sidewalks: zonaRioSidewalks,
+    });
+    for (const p of plan.paths) {
+      expect(p.featureId.startsWith('sw:')).toBe(true);
+      const own = byFeature(p.featureId);
+      for (const pt of [p.points[0], p.points[p.points.length - 1]]) {
+        expect(own.some((c) => c[0] === pt?.[0] && c[1] === pt[1])).toBe(true);
+      }
+    }
+  });
+
+  it('keeps the subset rule on the real document: a lower cap is a prefix of a higher cap (18.6)', () => {
+    const base = { runId: 'run-fixture-9', edges: zonaRioEdges, sidewalks: zonaRioSidewalks };
+    const big = planPedestrians({ ...base, maxCount: 200 });
+    const small = planPedestrians({ ...base, maxCount: 40 });
+    expect(small.paths).toEqual(big.paths.slice(0, small.count));
+  });
+
+  it('falls back to the offset centerlines when there is no usable sidewalk, and says so', () => {
+    for (const sidewalks of [undefined, [], [{ ...straightSidewalk(5) }]]) {
+      const plan = planPedestrians({
+        runId: 'run-fixture-1',
+        edges: zonaRioEdges,
+        ...(sidewalks === undefined ? {} : { sidewalks }),
+      });
+      const legacy = planPedestrians({ runId: 'run-fixture-1', edges: zonaRioEdges });
+      expect(plan.basis).toBe('CENTERLINE_FALLBACK');
+      expect(plan.approximate).toBe(true);
+      expect(plan.paths.every((p) => p.source === 'CENTERLINE_OFFSET')).toBe(true);
+      expect(JSON.stringify(plan)).toBe(JSON.stringify(legacy));
+    }
+  });
+
+  it('does not flag a plan approximate when every figure walks an OSM_FOOTWAY line', () => {
+    const plan = planPedestrians({
+      runId: 'run-x',
+      edges: [],
+      sidewalks: [{ ...straightSidewalk(500), source: 'OSM_FOOTWAY' }],
+    });
+    expect(plan.basis).toBe('SIDEWALKS');
+    expect(plan.count).toBeGreaterThan(0);
+    expect(plan.approximate).toBe(false);
+  });
+});
+
+function straightSidewalk(meters: number): PedestrianSidewalk {
+  return {
+    id: 'sw:e1:R',
+    coords: [
+      [-117.02, 32.52],
+      [-117.02, 32.52 + meters / 111_320],
+    ],
+    source: 'DERIVED_OFFSET',
+  };
+}
+function byFeature(id: string): readonly (readonly [number, number])[] {
+  return zonaRioSidewalks.find((w) => w.id === id)?.coords ?? [];
+}

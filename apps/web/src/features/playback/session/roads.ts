@@ -19,6 +19,8 @@ export interface RoadFeature {
 }
 
 export interface RoadsIndex {
+  /** Set by `useRoads` from the scenario; the sidewalks request needs it (18.28). */
+  areaId?: string;
   features: readonly RoadFeature[];
   byKey: ReadonlyMap<string, RoadFeature>;
 }

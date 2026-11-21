@@ -100,6 +100,23 @@ The code is written and unit-tested; the measurement is a human run on the Bench
 | 300      | off     | on          | not measured | not measured | not measured | not measured |
 | 300      | on      | on          | not measured | not measured | not measured | not measured |
 
+#### Sidewalk plan (P-1, Requirements 18.5, 18.18): not measured
+
+Figures now walk the lines of `sidewalks.geojson` when the network revision has them, and the offset
+roads centerlines (A-22) otherwise. The benchmark above still builds its plan from the roads fixture, so
+it exercises only the centerline fallback, and even that row has not been run. **No row has been run
+with the sidewalk plan**, and the benchmark was not run for this change. The sidewalk lines are
+longer-tailed than the road edges (1,333 lines in the Zona Río reference, 1,089 of them derived offsets),
+so the frame cost is not inferred from the fallback rows. A human re-measures on the Benchmark_Machine
+(task 35.9).
+
+| Vehicles | Terrain | Plan      | Pedestrians | fps p50      | fps p5       | JS heap peak | Figures      |
+| -------- | ------- | --------- | ----------- | ------------ | ------------ | ------------ | ------------ |
+| 100      | off     | sidewalks | on          | not measured | not measured | not measured | not measured |
+| 100      | on      | sidewalks | on          | not measured | not measured | not measured | not measured |
+| 300      | off     | sidewalks | on          | not measured | not measured | not measured | not measured |
+| 300      | on      | sidewalks | on          | not measured | not measured | not measured | not measured |
+
 The smoothed vehicle heading (Requirement 16 criterion 21) is on by default. The layer has a
 `setSmoothHeading` switch. A human measures its cost by running the benchmark twice, once with
 `SIMTJ_BENCH_SMOOTH_HEADING=0` (raw heading, rows are labelled "(raw heading)") and once without. Neither

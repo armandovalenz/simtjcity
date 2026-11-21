@@ -124,8 +124,12 @@ describe('Feature: 3d-playback, ambient pedestrians with the vehicles', () => {
       await waitFor(() => {
         expect(implementation(map, LAYER_IDS.pedestrians)).not.toBeNull();
       });
-      await frame(map);
       const layer = implementation(map, LAYER_IDS.pedestrians) as PedestrianLayer;
+      // The layer mounts after the sidewalks request settles, so its first draw can come a frame or
+      // two after the toggle: draw until the meshes exist instead of assuming one frame is enough.
+      for (let n = 0; n < 10 && layer.renderer()?.info.memory.geometries !== 3; n += 1) {
+        await frame(map);
+      }
       const renderer = layer.renderer();
       expect(renderer?.info.memory.geometries).toBe(3);
       fireEvent.click(toggle);
@@ -136,4 +140,50 @@ describe('Feature: 3d-playback, ambient pedestrians with the vehicles', () => {
       expect(renderer?.info.memory.textures).toBe(0);
     }
   }, 90_000);
+  // Sidewalk geometry (P-1; Requirements 18.5, 18.28, 18.29): the same two-renderer scene with the
+  // committed reference sidewalks, and with a revision that has none.
+  it.each([
+    [true, 'Sidewalk positions are approximate.'],
+    [false, 'No sidewalk data for this network revision.'],
+  ] as const)(
+    'sidewalks served: %s, the layer mounts and the note says "%s" (18.5, 18.28, 18.29)',
+    async (withSidewalks, note) => {
+      const f = await loadRealFixture();
+      const h = renderBrowserPlayback({ role: 'simtj-admin', fixture: f, withSidewalks });
+      await screen.findByRole('slider', {}, { timeout: 30_000 });
+      const toggle = await screen.findByRole('button', {
+        name: 'Ambient pedestrians (decorative)',
+      });
+      await waitFor(
+        () => {
+          expect((toggle as HTMLButtonElement).disabled).toBe(false);
+        },
+        { timeout: 30_000 },
+      );
+      const map = captured.maps.at(-1) as MlMap;
+      // Nothing is requested before the toggle.
+      expect(h.calls.some((c) => c.url.includes('/artifacts/sidewalks'))).toBe(false);
+      act(() => {
+        map.jumpTo({ zoom: 17 });
+      });
+      fireEvent.click(toggle);
+      await waitFor(
+        () => {
+          expect(implementation(map, LAYER_IDS.pedestrians)).not.toBeNull();
+        },
+        { timeout: 30_000 },
+      );
+      expect(h.calls.filter((c) => c.url.includes('/artifacts/sidewalks'))).toHaveLength(1);
+      expect(screen.getByTestId('pedestrian-note').textContent).toContain(note);
+      expect(screen.getByTestId('pedestrian-summary-note').textContent).toContain(note);
+      expect(screen.getAllByText('Ambient pedestrians, not simulated').length).toBeGreaterThan(0);
+      await frame(map);
+      const gl = map.getCanvas().getContext('webgl2') as WebGL2RenderingContext;
+      expect(gl.getError()).toBe(gl.NO_ERROR);
+      expect(h.logger.entries.some((e) => e.event === 'PLAYBACK_SIDEWALKS_UNAVAILABLE')).toBe(
+        !withSidewalks,
+      );
+    },
+    90_000,
+  );
 });

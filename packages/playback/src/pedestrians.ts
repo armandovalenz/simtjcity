@@ -1,5 +1,5 @@
-// Ambient pedestrians (Requirement 18). Decorative figures walking along the roads
-// artifact. They are a pure function of the `runId`, the roads geometry and the
+// Ambient pedestrians (Requirement 18). Decorative figures walking along the sidewalks artifact
+// when the network revision has one (18.5), else along the roads artifact (A-22). They are a pure function of the `runId`, the roads geometry and the
 // Pedestrian_Time, and read no traffic data of any kind (18.7, 18.8): this module imports
 // no vehicle, clock or summary module, enforced by the isolation lint of `eslint.config.js`.
 import {
@@ -18,11 +18,28 @@ export interface PedestrianEdge {
   coords: readonly LngLat[];
 }
 
+/**
+ * A sidewalk line of the sidewalks artifact (features of kind `sidewalk` only). Crossings are not
+ * an input: figures never walk across a road, so nothing here can invent a crossing (18.5).
+ */
+export interface PedestrianSidewalk {
+  id: string;
+  coords: readonly LngLat[];
+  source: SidewalkLineSource;
+}
+/** Where a sidewalk line comes from (`SidewalkSource` of the contract, copied to keep this module free of imports). */
+export type SidewalkLineSource = 'OSM_FOOTWAY' | 'OSM_SIDEWALK_TAG' | 'DERIVED_OFFSET';
+/** What a path was built from. `CENTERLINE_OFFSET` is the A-22 fallback. */
+export type PedestrianPathSource = SidewalkLineSource | 'CENTERLINE_OFFSET';
+/** Whether the plan walks sidewalk lines or the A-22 centerline fallback. */
+export type PedestrianBasis = 'SIDEWALKS' | 'CENTERLINE_FALLBACK';
 export interface PedestrianPath {
   /** Index of the seeded figure stream that produced the path. */
   index: number;
-  edgeId: string;
-  /** The offset polyline, `[longitude, latitude]`. */
+  /** The road edge (fallback) or the sidewalk feature the path follows. */
+  featureId: string;
+  source: PedestrianPathSource;
+  /** The walked polyline, `[longitude, latitude]`. */
   points: readonly LngLat[];
   cumulativeMeters: Float64Array;
   lengthMeters: number;
@@ -34,6 +51,13 @@ export interface PedestrianPath {
 export interface PedestrianPlan {
   seed: number;
   count: number;
+  /** `SIDEWALKS` when a usable sidewalk set was given, else the A-22 fallback. */
+  basis: PedestrianBasis;
+  /**
+   * True when any figure walks a line whose position is not a mapped footway: the fallback, or a
+   * `DERIVED_OFFSET` or `OSM_SIDEWALK_TAG` sidewalk. The view then says positions are approximate.
+   */
+  approximate: boolean;
   paths: readonly PedestrianPath[];
 }
 
@@ -84,6 +108,14 @@ function planeFactors(lat: number): { mLon: number; mLat: number } {
   return { mLon: M_PER_DEG_LAT * Math.cos((lat * Math.PI) / 180), mLat: M_PER_DEG_LAT };
 }
 
+function dedupe(coords: readonly LngLat[]): LngLat[] {
+  const pts: LngLat[] = [];
+  for (const c of coords) {
+    const last = pts[pts.length - 1];
+    if (last === undefined || last[0] !== c[0] || last[1] !== c[1]) pts.push(c);
+  }
+  return pts;
+}
 function polylineLength(coords: readonly LngLat[]): number {
   if (coords.length < 2) return 0;
   const { mLon, mLat } = planeFactors((coords[0] as LngLat)[1]);
@@ -101,11 +133,7 @@ function polylineLength(coords: readonly LngLat[]): number {
  * averaged vertex normals, with the miter length clamped to twice the offset.
  */
 function offsetPolyline(coords: readonly LngLat[], offsetMeters: number): LngLat[] {
-  const pts: LngLat[] = [];
-  for (const c of coords) {
-    const last = pts[pts.length - 1];
-    if (last === undefined || last[0] !== c[0] || last[1] !== c[1]) pts.push(c);
-  }
+  const pts = dedupe(coords);
   if (pts.length < 2) return pts;
   const { mLon, mLat } = planeFactors((pts[0] as LngLat)[1]);
   const x = pts.map((p) => p[0] * mLon);
@@ -160,10 +188,16 @@ function cumulative(points: readonly LngLat[]): Float64Array {
  * Builds the figures of a run (18.3 to 18.6). Figure `i` draws everything from its own
  * seeded stream, so it is the same whatever the cap: a lower cap gives a prefix of the
  * paths of a higher cap.
+ *
+ * With `sidewalks` holding at least one line long enough, figures walk those lines as given
+ * (no offset: the artifact already holds the sidewalk position). Otherwise, because the
+ * argument is absent, empty or has no line long enough, they walk the road `edges` shifted
+ * sideways by `offsetMeters` (A-22) and the plan says so in `basis`.
  */
 export function planPedestrians(i: {
   runId: string;
   edges: readonly PedestrianEdge[];
+  sidewalks?: readonly PedestrianSidewalk[];
   maxCount?: number;
   perKilometer?: number;
   offsetMeters?: number;
@@ -179,20 +213,36 @@ export function planPedestrians(i: {
   const walkSpeedMps = i.walkSpeedMps ?? PEDESTRIAN_WALK_SPEED_MPS;
   const minEdgeMeters = i.minEdgeMeters ?? PEDESTRIAN_MIN_EDGE_METERS;
   const seed = pedestrianSeed(i.runId);
-
-  const sorted = [...i.edges].sort(
-    (a, b) =>
-      cmp(a.id, b.id) ||
-      a.coords.length - b.coords.length ||
-      (a.coords[0]?.[0] ?? 0) - (b.coords[0]?.[0] ?? 0),
-  );
-  const eligible: { edge: PedestrianEdge; length: number }[] = [];
-  const seenIds = new Set<string>();
-  for (const edge of sorted) {
-    if (seenIds.has(edge.id)) continue;
-    seenIds.add(edge.id);
-    const length = polylineLength(edge.coords);
-    if (Number.isFinite(length) && length >= minEdgeMeters) eligible.push({ edge, length });
+  interface Line {
+    id: string;
+    coords: readonly LngLat[];
+    source: PedestrianPathSource;
+  }
+  const eligibleOf = (lines: readonly Line[]): { line: Line; length: number }[] => {
+    // Sorted over the feature IDs, so the pick never depends on the input order.
+    const sorted = [...lines].sort(
+      (a, b) =>
+        cmp(a.id, b.id) ||
+        a.coords.length - b.coords.length ||
+        (a.coords[0]?.[0] ?? 0) - (b.coords[0]?.[0] ?? 0),
+    );
+    const out: { line: Line; length: number }[] = [];
+    const seenIds = new Set<string>();
+    for (const line of sorted) {
+      if (seenIds.has(line.id)) continue;
+      seenIds.add(line.id);
+      const length = polylineLength(line.coords);
+      if (Number.isFinite(length) && length >= minEdgeMeters) out.push({ line, length });
+    }
+    return out;
+  };
+  let basis: PedestrianBasis = 'SIDEWALKS';
+  let eligible = eligibleOf(i.sidewalks ?? []);
+  if (eligible.length === 0) {
+    basis = 'CENTERLINE_FALLBACK';
+    eligible = eligibleOf(
+      i.edges.map((e) => ({ id: e.id, coords: e.coords, source: 'CENTERLINE_OFFSET' as const })),
+    );
   }
   const cumulativeLengths: number[] = [];
   let total = 0;
@@ -202,12 +252,18 @@ export function planPedestrians(i: {
   }
   const target = Math.min(maxCount, Math.floor((total / 1000) * perKilometer));
   const paths: PedestrianPath[] = [];
-  if (target <= 0 || eligible.length === 0) return { seed, count: 0, paths };
-
+  const done = (): PedestrianPlan => ({
+    seed,
+    count: paths.length,
+    basis,
+    approximate: basis === 'CENTERLINE_FALLBACK' || paths.some((p) => p.source !== 'OSM_FOOTWAY'),
+    paths,
+  });
+  if (target <= 0 || eligible.length === 0) return done();
   const attemptLimit = target * 4 + 16;
   for (let index = 0; index < attemptLimit && paths.length < target; index += 1) {
     const rng = seededRandom(seed, index);
-    // Length-weighted edge pick by binary search over the cumulative length.
+    // Length-weighted pick by binary search over the cumulative length.
     const pickAt = rng() * total;
     let lo = 0;
     let hi = cumulativeLengths.length - 1;
@@ -216,18 +272,23 @@ export function planPedestrians(i: {
       if ((cumulativeLengths[mid] as number) > pickAt) hi = mid;
       else lo = mid + 1;
     }
-    const chosen = (eligible[lo] as (typeof eligible)[number]).edge;
+    const chosen = (eligible[lo] as (typeof eligible)[number]).line;
+    // The side stream is drawn in both modes, so the other draws keep their place.
     const side = rng() < 0.5 ? 1 : -1;
     const startFraction = rng();
     const heightScale = 0.92 + 0.16 * rng();
-    const points = offsetPolyline(chosen.coords, side * offsetMeters);
+    const points =
+      basis === 'SIDEWALKS'
+        ? dedupe(chosen.coords)
+        : offsetPolyline(chosen.coords, side * offsetMeters);
     const cumulativeMeters = cumulative(points);
     const lengthMeters = cumulativeMeters[cumulativeMeters.length - 1] ?? 0;
     // A path that collapsed below the minimum is skipped; the next stream takes its place.
     if (points.length < 2 || !(lengthMeters >= minEdgeMeters)) continue;
     paths.push({
       index,
-      edgeId: chosen.id,
+      featureId: chosen.id,
+      source: chosen.source,
       points,
       cumulativeMeters,
       lengthMeters,
@@ -236,9 +297,8 @@ export function planPedestrians(i: {
       heightScale,
     });
   }
-  return { seed, count: paths.length, paths };
+  return done();
 }
-
 /**
  * Writes the state of every figure at Pedestrian_Time `timeSeconds` into `out` (reusing
  * its objects) and returns the count. The figure walks its path forward and back (a

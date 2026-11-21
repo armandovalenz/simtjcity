@@ -53,7 +53,11 @@ import { CameraPanel } from './camera/CameraPanel';
 import { FocusPanel } from './camera/FocusPanel';
 import { useReducedMotion } from './camera/use-reduced-motion';
 import { PlaybackControls } from './controls/PlaybackControls';
-import { PedestrianAutoOffNotice, PedestrianLabel } from './pedestrians/PedestrianLabel';
+import {
+  PedestrianAutoOffNotice,
+  PedestrianLabel,
+  PedestrianNoteText,
+} from './pedestrians/PedestrianLabel';
 import { PedestrianToggle } from './pedestrians/PedestrianToggle';
 import { usePedestrianSession } from './pedestrians/use-pedestrian-session';
 import { usePlaybackT } from './pending-catalog';
@@ -342,8 +346,35 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
   const motion = useReducedMotion(deps.matchMedia);
   const [camera, setCamera] = useState<CameraController | null>(null);
   const [seekSignal, setSeekSignal] = useState(0);
-  const pedestrians = usePedestrianSession(runId, roads);
-  const pedestriansMounted = vm.layers.has('vehicles') && pedestrians.on;
+  const onSidewalksUnavailable = useCallback(
+    (outcome: { httpStatus?: number }) => {
+      logger.log(
+        buildPlaybackLog('PLAYBACK_SIDEWALKS_UNAVAILABLE', {
+          ...(runId === null ? {} : { runId }),
+          correlationId,
+          ...(outcome.httpStatus === undefined ? {} : { httpStatus: outcome.httpStatus }),
+        }),
+      );
+    },
+    [logger, runId, correlationId],
+  );
+  const sidewalksSource = useMemo(
+    () =>
+      run === null
+        ? undefined
+        : {
+            api,
+            fetchFn: deps.fetchFn,
+            correlationId,
+            projectId: run.projectId,
+            networkRevisionId: run.networkRevisionId,
+            onUnavailable: onSidewalksUnavailable,
+          },
+    [api, deps.fetchFn, correlationId, run, onSidewalksUnavailable],
+  );
+  const pedestrians = usePedestrianSession(runId, roads, sidewalksSource);
+  const pedestriansMounted =
+    vm.layers.has('vehicles') && pedestrians.on && pedestrians.plan !== null;
   const pedestriansOnSince = useRef<number | null>(null);
   useEffect(() => {
     pedestriansOnSince.current = pedestriansMounted ? deps.nowMs() : null;
@@ -633,6 +664,7 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
           {pedestriansMounted ? (
             <div style={{ position: 'absolute', bottom: 8, left: 8, zIndex: 2 }}>
               <PedestrianLabel />
+              <PedestrianNoteText note={pedestrians.note} />
             </div>
           ) : null}
         </div>
@@ -669,7 +701,9 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
           }}
         />
       ) : null}
-      {vm.status === 'forbidden' ? null : <SceneSummary model={summary} />}
+      {vm.status === 'forbidden' ? null : (
+        <SceneSummary model={summary} ambientNote={pedestriansMounted ? pedestrians.note : null} />
+      )}
     </section>
   );
 }

@@ -139,6 +139,8 @@ export interface CameraController {
   dispose(): void;
 }
 
+/** Extra wall time past an ease's duration before the controller stops waiting for `moveend`. */
+const EASE_END_GRACE_MS = 2000;
 const EAST_METERS_PER_DEG_LAT = 111_320;
 
 function planeDistance(a: LngLat, b: LngLat): number {
@@ -153,7 +155,14 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
   let reason: FocusReason | null = null;
   let lastReducedRecenterAt: number | null = null;
   let converged = false;
-  /** While an `easeTo` runs, per-frame follow steps wait: a `jumpTo` would cancel the ease. */
+  /**
+   * While an `easeTo` runs, per-frame follow steps wait: a `jumpTo` would cancel the ease and
+   * freeze pitch and zoom at their mid-ease values. The ease is over when the map fires `moveend`
+   * (`easeActive` clears); `easeUntilMs` is only a safety deadline, longer than the ease, for an
+   * ease that never reports its end. Wall time alone is not enough: the map eases on its own frame
+   * callback, so the controller's frame can pass the nominal end before the map's last ease frame.
+   */
+  let easeActive = false;
   let easeUntilMs = 0;
   let resetAfterEase = false;
   let disposed = false;
@@ -207,8 +216,10 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
       return;
     }
     const duration = Math.min(o.durationMs ?? CAMERA_EASE_DURATION_MS, FOCUS_GLIDE_DURATION_MS);
-    easeUntilMs = deps.nowMs() + duration;
     map.easeTo({ ...target, duration });
+    // After the call: starting an ease stops a running one, which fires its `moveend` synchronously.
+    easeActive = true;
+    easeUntilMs = deps.nowMs() + duration + EASE_END_GRACE_MS;
   }
 
   const nowStates = (): VehicleState[] => {
@@ -293,6 +304,7 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
 
   const onMoveEnd = (): void => {
     if (disposed) return;
+    easeActive = false;
     const view = currentView();
     const clamped = clampView(view, limitsNow());
     const off =
@@ -455,6 +467,7 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
     },
 
     onSeek() {
+      easeActive = false;
       easeUntilMs = 0;
       resetFollow();
       if (mode.mode === 'follow' && findVehicle(mode.vehicleId) === undefined) {
@@ -473,7 +486,7 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
         deps.announce('playback.announce.camera.targetLost');
         return;
       }
-      if (deps.nowMs() < easeUntilMs) {
+      if (easeActive && deps.nowMs() < easeUntilMs) {
         // The start view is still easing; the first step after it is a cut onto the target.
         resetAfterEase = true;
         return;

@@ -5,13 +5,16 @@
 // What it does: reads the fixture boundary once (`fixtureBoundary.get`), runs the box interaction
 // reducer, validates every box with the same check "Prepare area" uses, sends `areas.create` with
 // `{ name, boundary }` under one idempotency key per attempt, then reads the study area every 2 s
-// until `READY` or `FAILED`. It adds no field to the request (scenario-setup-ux R13.19).
+// until `READY` or `FAILED`. A read that cannot succeed (403, 404, validation), or
+// `MAX_FAILED_POLL_READS` failed reads in a row, stops the poll and shows the error. FAILED and a
+// stopped poll end the attempt: the box and name unlock, and any change to them drops the old key.
+// It adds no field to the request (scenario-setup-ux R13.19).
 import type { ContractOf } from '@simtj/contracts';
 import type { ApiResult, ClientError, MessageKey } from '../../../shared';
 import { newAttempt, type Attempt } from '../session/attempts';
 import type { Effect } from '../session/effects';
 import type { EditorState } from '../session/editor-state';
-import { POLL_INTERVAL_MS, nextPollDelay } from '../session/poll';
+import { POLL_INTERVAL_MS, nextPollDelay, pollReadOutcome } from '../session/poll';
 import type { ReducerEnv } from '../session/reduce';
 import {
   boundsFrom,
@@ -51,7 +54,12 @@ export type PrepareState =
       readonly kind: 'tracking';
       readonly area: StudyAreaRecord;
       readonly pollStartedAt: number;
+      /** The last failed status read, shown to the user; null after a read succeeds. */
       readonly pollError: ClientError | null;
+      /** Failed status reads in a row (bounded by `MAX_FAILED_POLL_READS`). */
+      readonly failedReads: number;
+      /** True once the poll stopped on a read error: the status is unknown, editing is open. */
+      readonly pollStopped: boolean;
     };
 export interface StudyAreaSelectorState {
   readonly box: BoxState;
@@ -75,6 +83,8 @@ export type StudyAreaEvent =
   | { readonly type: 'studyAreaPrepare' }
   | { readonly type: 'studyAreaRetry' }
   | { readonly type: 'studyAreaPollDue' }
+  /** "Try again" after the poll stopped on a retryable read error: read the status again. */
+  | { readonly type: 'studyAreaPollRetry' }
   | { readonly type: 'studyAreaOpenRequested' };
 export const STUDY_AREA_EVENT_TYPES: readonly StudyAreaEvent['type'][] = [
   'studyAreaOpened',
@@ -84,6 +94,7 @@ export const STUDY_AREA_EVENT_TYPES: readonly StudyAreaEvent['type'][] = [
   'studyAreaPrepare',
   'studyAreaRetry',
   'studyAreaPollDue',
+  'studyAreaPollRetry',
   'studyAreaOpenRequested',
 ];
 export interface StudyAreaReduced {
@@ -104,8 +115,22 @@ export function selectorValidity(s: StudyAreaSelectorState): BoxValidity | null 
 }
 /** Why "Prepare area" is disabled, or null when it is enabled. Order follows 2d-editor 18.14. */
 export type PrepareBlock = 'noBounds' | 'noBox' | 'invalid' | 'nameRequired' | 'inFlight';
+/**
+ * True while an attempt is running: the request is out, or the server is still preparing (or the
+ * area is READY and waits to be opened). A FAILED area, or a poll that stopped on a read error,
+ * ends the attempt: the box and name unlock and "Prepare area" starts a new one with a new key.
+ */
+export function prepareBusy(p: PrepareState): boolean {
+  if (p.kind === 'inFlight') return true;
+  if (p.kind !== 'tracking') return false;
+  return !p.pollStopped && p.area.status !== 'FAILED';
+}
+/** An ended attempt whose result is still on screen: a request error, FAILED, or a stopped poll. */
+function attemptEnded(p: PrepareState): boolean {
+  return p.kind === 'failed' || (p.kind === 'tracking' && !prepareBusy(p));
+}
 export function prepareBlock(s: StudyAreaSelectorState): PrepareBlock | null {
-  if (s.prepare.kind === 'inFlight' || s.prepare.kind === 'tracking') return 'inFlight';
+  if (prepareBusy(s.prepare)) return 'inFlight';
   if (s.bounds.kind !== 'ready') return 'noBounds';
   if (s.box.box === null) return 'noBox';
   if (!(selectorValidity(s)?.valid ?? false)) return 'invalid';
@@ -177,18 +202,19 @@ export function reduceStudyArea(
       };
     }
     case 'studyAreaBox': {
-      if (!can || s.bounds.kind !== 'ready' || s.prepare.kind === 'inFlight') return keep(state);
-      if (s.prepare.kind === 'tracking') return keep(state);
+      if (!can || s.bounds.kind !== 'ready' || prepareBusy(s.prepare)) return keep(state);
       const box = reduceBox(s.box, event.event, s.bounds.bounds);
       if (box === s.box) return keep(state);
-      // A new box starts a new attempt: a failed request of the old box is not shown for it.
-      const prepare: PrepareState = s.prepare.kind === 'failed' ? { kind: 'idle' } : s.prepare;
+      // A changed request starts a new attempt: the ended one (and its key) is dropped, so "Try
+      // again" can never resend the old key with a different body.
+      const prepare: PrepareState = attemptEnded(s.prepare) ? { kind: 'idle' } : s.prepare;
       return keep(withSelector(state, { ...s, box, prepare }));
     }
     case 'studyAreaName': {
-      if (!can || s.prepare.kind === 'inFlight' || s.prepare.kind === 'tracking')
-        return keep(state);
-      return keep(withSelector(state, { ...s, name: event.name }));
+      if (!can || prepareBusy(s.prepare)) return keep(state);
+      if (event.name === s.name) return keep(state);
+      const prepare: PrepareState = attemptEnded(s.prepare) ? { kind: 'idle' } : s.prepare;
+      return keep(withSelector(state, { ...s, name: event.name, prepare }));
     }
     case 'studyAreaTool': {
       if (!can) return keep(state);
@@ -233,27 +259,43 @@ export function reduceStudyArea(
         effects: [{ kind: 'navigate', search: `areaId=${s.prepare.area.areaId}` }],
       };
     }
+    case 'studyAreaPollRetry': {
+      const p = s.prepare;
+      if (p.kind !== 'tracking' || !p.pollStopped || p.pollError === null) return keep(state);
+      if (!p.pollError.envelope.retryable) return keep(state);
+      return {
+        state: withSelector(state, {
+          ...s,
+          prepare: { ...p, pollStopped: false, failedReads: 0, pollStartedAt: env.now() },
+        }),
+        effects: [areaRead(state, p.area.areaId)],
+      };
+    }
     case 'studyAreaPollDue': {
-      if (s.prepare.kind !== 'tracking') return keep(state);
+      if (s.prepare.kind !== 'tracking' || s.prepare.pollStopped) return keep(state);
+      if (s.prepare.area.status === 'READY' || s.prepare.area.status === 'FAILED') {
+        return keep(state);
+      }
       const area = s.prepare.area;
       return {
         state: withSelector(state, {
           ...s,
           prepare: { ...s.prepare, pollStartedAt: env.now() },
         }),
-        effects: [
-          {
-            kind: 'api',
-            tag: 'areaPoll',
-            endpoint: 'areas.get',
-            params: { projectId: state.projectId, areaId: area.areaId },
-            token: state.loadToken,
-            correlationId: state.correlationId,
-          },
-        ],
+        effects: [areaRead(state, area.areaId)],
       };
     }
   }
+}
+function areaRead(state: EditorState, areaId: string): Effect {
+  return {
+    kind: 'api',
+    tag: 'areaPoll',
+    endpoint: 'areas.get',
+    params: { projectId: state.projectId, areaId },
+    token: state.loadToken,
+    correlationId: state.correlationId,
+  };
 }
 function trackingEffects(
   state: EditorState,
@@ -275,8 +317,9 @@ function trackingEffects(
       },
     });
   }
-  if (area.status === 'READY' || area.status === 'FAILED') out.push({ kind: 'pollStop' });
-  else {
+  if (area.status === 'READY' || area.status === 'FAILED') {
+    out.push({ kind: 'pollStop', tag: 'areaPoll' });
+  } else {
     out.push({
       kind: 'pollSchedule',
       tag: 'areaPoll',
@@ -330,20 +373,52 @@ export function reduceStudyAreaApi(
     return {
       state: withSelector(state, {
         ...s,
-        prepare: { kind: 'tracking', area, pollStartedAt: now, pollError: null },
+        prepare: {
+          kind: 'tracking',
+          area,
+          pollStartedAt: now,
+          pollError: null,
+          failedReads: 0,
+          pollStopped: false,
+        },
       }),
       effects: trackingEffects(state, area, now, now, true),
     };
   }
   // areaPoll
-  if (s.prepare.kind !== 'tracking') return keep(state);
+  if (s.prepare.kind !== 'tracking' || !prepareBusy(s.prepare)) return keep(state);
   const tracking = s.prepare;
   if (!result.ok) {
-    // A failed read does not end the preparation: keep the last status and read again.
+    const failedReads = tracking.failedReads + 1;
+    if (pollReadOutcome(result.error, failedReads) === 'stop') {
+      // A read that cannot succeed (403, 404, validation), or too many failed reads in a row: stop
+      // polling, show the error, and unlock the box so the user can try again (2d-editor ED-17).
+      return {
+        state: withSelector(state, {
+          ...s,
+          prepare: { ...tracking, pollError: result.error, failedReads, pollStopped: true },
+        }),
+        effects: [
+          { kind: 'pollStop', tag: 'areaPoll' },
+          {
+            kind: 'log',
+            entry: {
+              level: 'warn',
+              event: 'editor.studyArea.poll.stopped',
+              projectId: state.projectId,
+              areaId: tracking.area.areaId,
+              correlationId: result.error.envelope.correlationId,
+              failureCategory: result.error.envelope.code,
+            },
+          },
+        ],
+      };
+    }
+    // A retryable failed read: keep the last status, say so, and read again.
     return {
       state: withSelector(state, {
         ...s,
-        prepare: { ...tracking, pollError: result.error },
+        prepare: { ...tracking, pollError: result.error, failedReads },
       }),
       effects: [
         {
@@ -359,7 +434,7 @@ export function reduceStudyAreaApi(
   return {
     state: withSelector(state, {
       ...s,
-      prepare: { ...tracking, area, pollError: null },
+      prepare: { ...tracking, area, pollError: null, failedReads: 0 },
     }),
     effects: trackingEffects(state, area, tracking.pollStartedAt, env.now(), changed),
   };

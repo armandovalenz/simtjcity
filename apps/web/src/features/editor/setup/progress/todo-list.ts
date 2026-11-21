@@ -111,7 +111,12 @@ function itemsFor(step: StepId, inputs: SetupInputs): TodoItem[] {
           id: 'create',
           step,
           field: 'createName',
-          textKey: 'editor.setup.todo.create',
+          // While `scenarios.create` cannot be sent from here (G-03), the item does not tell the
+          // user to create the scenario; it says that creating is not available yet.
+          textKey:
+            inputs.createAvailable === true
+              ? 'editor.setup.todo.create'
+              : 'editor.setup.todo.createUnavailable',
           textParams: {},
         },
       ];
@@ -131,6 +136,13 @@ export function deriveTodoList(progress: SetupProgress, inputs: SetupInputs): re
     }
   }
   return out;
+}
+/**
+ * The `data-setup-field` target the item's button focuses (R10.1). Items about one place name its
+ * row: `entrance:{zoneId}` and `exit:{zoneId}`.
+ */
+export function todoTarget(item: TodoItem): string {
+  return item.zoneId === undefined ? item.field : `${item.field}:${item.zoneId}`;
 }
 /** The sentence shown when the list is empty (R10.3). */
 export function todoEmptyKey(mode: 'area' | 'edit'): MessageKey {

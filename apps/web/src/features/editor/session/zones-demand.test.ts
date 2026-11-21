@@ -17,6 +17,9 @@ import {
 } from '../testing/fixtures';
 import { NO_CONTROLS } from '../testing/fixtures';
 import { demandIssues, buildBlock } from '../demand/demand-state';
+import { SESSION_ANNOUNCED } from '../setup/SetupPanel';
+import { MAX_FAILED_POLL_READS } from './poll';
+import { guardsUnsavedWork, hasUnsavedAreaWork } from './unsaved-work';
 
 const square = (x: number, y: number, d = 0.0005): readonly [number, number][] => [
   [x - d, y - d],
@@ -443,5 +446,314 @@ describe('demand slice', () => {
     ]);
     expect(out.state).toBe(state);
     expect(out.effects).toEqual([]);
+  });
+});
+
+// --- PR #162 review fixes: request lifecycle of the demand build (findings 1, 2, 7, 8, 14) ---
+
+const BUILD_RECORD = (status: string, extra: object = {}): unknown => ({
+  schemaVersion: '1.0.0',
+  demandBuildId: 'dbuild-0001',
+  projectId: PROJECT_ID,
+  zoneSetRevisionId: 'zones-0001',
+  networkRevisionId: 'net-unit-0001',
+  inputsS3Key: 'k',
+  status,
+  synthetic: true,
+  dataLabel: 'SYNTHETIC DEMAND',
+  createdBy: '11111111-1111-4111-8111-111111111111',
+  correlationId: CORRELATION,
+  createdAt: '2026-10-30T20:00:00Z',
+  ...extra,
+});
+
+const retryable503 = {
+  ok: false as const,
+  error: {
+    envelope: {
+      code: 'SERVICE_UNAVAILABLE' as const,
+      message: 'x',
+      correlationId: CORRELATION,
+      retryable: true,
+    },
+    status: 503,
+    source: 'server' as const,
+  },
+};
+
+describe('demand build lifecycle (review of PR #162)', () => {
+  /** Saved places, one marked road, one trip cell: ready to build. */
+  function buildable(): { env: ReturnType<typeof testEnv>; state: EditorState } {
+    const env = testEnv();
+    let s = areaLoadedState(env);
+    s = drive(s, env, twoPlaces()).state;
+    const zones = s.zones.kind === 'ready' ? s.zones.draft.zones : [];
+    const inside = zones[0]?.zoneId ?? '';
+    const west = zones[1]?.zoneId ?? '';
+    s = drive(s, env, [{ type: 'zoneLinkGateway', zoneId: west, edgeId: 'L' }]).state;
+    s = drive(s, env, [{ type: 'zoneSave' }]).state;
+    s = drive(s, env, [
+      { type: 'apiResult', tag: 'zoneSetCreate', token: s.loadToken, result: ok(POINTER, 201) },
+      { type: 'demandTrafficInput', edgeId: 'L', zoneId: west, source: true, sink: true },
+      {
+        type: 'demandCells',
+        odMatrix: [
+          {
+            originZoneId: west,
+            destinationZoneId: inside,
+            vehicleClass: 'passenger',
+            vehiclesPerHour: 100,
+          },
+        ],
+        edited: [],
+      },
+    ]).state;
+    expect(buildBlock(s)).toBeNull();
+    return { env, state: s };
+  }
+
+  /** A build the server accepted (PENDING), with one status read out. */
+  function polling(): { env: ReturnType<typeof testEnv>; state: EditorState } {
+    const { env, state } = buildable();
+    const s = drive(state, env, [
+      { type: 'demandBuild' },
+      {
+        type: 'apiResult',
+        tag: 'demandBuildCreate',
+        token: state.loadToken,
+        result: ok(BUILD_RECORD('PENDING'), 202),
+      },
+      { type: 'demandBuildPollDue' },
+    ]).state;
+    return { env, state: s };
+  }
+
+  const pollResult = (state: EditorState, result: unknown): EditorEvent => ({
+    type: 'apiResult',
+    tag: 'demandBuildPoll',
+    token: state.loadToken,
+    result: result as never,
+  });
+
+  it.each([
+    ['404 NOT_FOUND', fail('NOT_FOUND', {}, 404)],
+    ['403 FORBIDDEN', fail('FORBIDDEN', {}, 403)],
+    ['400 VALIDATION_ERROR', fail('VALIDATION_ERROR', {}, 400)],
+  ])(
+    'a non-retryable status read (%s) stops the poll, shows the error and unlocks editing',
+    (_name, result) => {
+      const { env, state } = polling();
+      const out = drive(state, env, [pollResult(state, result)]);
+      expect(out.effects).toContainEqual({ kind: 'pollStop', tag: 'demandBuildPoll' });
+      expect(out.effects.some((e) => e.kind === 'pollSchedule')).toBe(false);
+      const d = out.state.demand;
+      if (d.kind !== 'ready' || d.build.kind !== 'failed') throw new Error('not failed');
+      expect(d.build.error.envelope.correlationId).toBe(CORRELATION);
+      // Editing is open again and a new build is possible, under a new key.
+      expect(buildBlock(out.state)).toBeNull();
+      const again = drive(out.state, env, [{ type: 'demandBuild' }]);
+      expect(api(again.effects, 'demandBuilds.create').idempotencyKey).not.toBe('key-1');
+      const edited = drive(out.state, env, [{ type: 'demandSeed', seed: 7 }]).state;
+      expect(edited.demand.kind === 'ready' && edited.demand.draft.seed).toBe(7);
+      // The Setup view shows it as failed through the Error_Presenter, never as building.
+      expect(out.state.demand.kind === 'ready' && out.state.demand.build.kind === 'failed').toBe(
+        true,
+      );
+    },
+  );
+
+  it('retryable status reads keep polling with the error visible, bounded by MAX_FAILED_POLL_READS', () => {
+    const start = polling();
+    const env = start.env;
+    let state = start.state;
+    for (let i = 1; i < MAX_FAILED_POLL_READS; i += 1) {
+      const out = drive(state, env, [pollResult(state, retryable503)]);
+      const d = out.state.demand;
+      if (d.kind !== 'ready' || d.build.kind !== 'inFlight') throw new Error(`read ${String(i)}`);
+      expect(d.build.readError?.envelope.code).toBe('SERVICE_UNAVAILABLE');
+      expect(d.build.failedReads).toBe(i);
+      expect(out.effects.some((e) => e.kind === 'pollSchedule')).toBe(true);
+      state = drive(out.state, env, [{ type: 'demandBuildPollDue' }]).state;
+    }
+    const last = drive(state, env, [pollResult(state, retryable503)]);
+    expect(last.effects).toContainEqual({ kind: 'pollStop', tag: 'demandBuildPoll' });
+    const d = last.state.demand;
+    if (d.kind !== 'ready' || d.build.kind !== 'failed') throw new Error('not failed');
+    // "Try again" reads the same build again: no new create request, no new key.
+    const resumed = drive(last.state, env, [{ type: 'demandBuildRetry' }]);
+    expect(
+      resumed.effects.some((e) => e.kind === 'api' && e.endpoint === 'demandBuilds.create'),
+    ).toBe(false);
+    expect(api(resumed.effects, 'demandBuilds.get').params['demandBuildId']).toBe('dbuild-0001');
+  });
+
+  it('a good read after a failed one clears the shown read error', () => {
+    const { env, state } = polling();
+    const failedOnce = drive(state, env, [pollResult(state, retryable503)]).state;
+    const good = drive(failedOnce, env, [
+      { type: 'demandBuildPollDue' },
+      pollResult(failedOnce, ok(BUILD_RECORD('BUILDING'))),
+    ]).state;
+    const d = good.demand;
+    expect(d.kind === 'ready' && d.build.kind === 'inFlight' && d.build.readError).toBeNull();
+    expect(d.kind === 'ready' && d.build.kind === 'inFlight' && d.build.failedReads).toBe(0);
+  });
+
+  it('READY without demandRevisionId is a failure, not a build that polls forever', () => {
+    const { env, state } = polling();
+    const out = drive(state, env, [pollResult(state, ok(BUILD_RECORD('READY')))]);
+    expect(out.effects).toContainEqual({ kind: 'pollStop', tag: 'demandBuildPoll' });
+    expect(out.effects.some((e) => e.kind === 'pollSchedule')).toBe(false);
+    expect(out.effects.some((e) => e.kind === 'api')).toBe(false);
+    const d = out.state.demand;
+    expect(d.kind === 'ready' && d.build.kind).toBe('failed');
+    expect(d.kind === 'ready' && d.revisions).toEqual([]);
+  });
+
+  it('an edit after a retryable create failure drops the attempt: no retry with the old key', () => {
+    const { env, state } = buildable();
+    const started = drive(state, env, [{ type: 'demandBuild' }]);
+    const key = api(started.effects, 'demandBuilds.create').idempotencyKey;
+    const failed = drive(started.state, env, [
+      { type: 'apiResult', tag: 'demandBuildCreate', token: state.loadToken, result: retryable503 },
+    ]).state;
+    // Without an edit, "Try again" reuses the key and the same body.
+    const same = drive(failed, env, [{ type: 'demandBuildRetry' }]);
+    const resent = api(same.effects, 'demandBuilds.create');
+    expect(resent.idempotencyKey).toBe(key);
+    expect(resent.body).toEqual(api(started.effects, 'demandBuilds.create').body);
+    // Each kind of edit resets `failed` to `idle`; "Try again" then sends nothing.
+    const edits: readonly EditorEvent[] = [
+      { type: 'demandSeed', seed: 42 },
+      {
+        type: 'demandTimeProfile',
+        timeProfile: {
+          timeWindow: { startSeconds: 25_200, endSeconds: 32_400 },
+          sliceSeconds: 3600,
+          sliceShares: [0.5, 0.5],
+        },
+      },
+      { type: 'demandCells', odMatrix: [], edited: [] },
+      { type: 'demandTrafficInput', edgeId: 'L', zoneId: 'x', source: false, sink: false },
+    ];
+    for (const edit of edits) {
+      const after = drive(failed, env, [edit]);
+      const d = after.state.demand;
+      expect(d.kind === 'ready' && d.build.kind, edit.type).toBe('idle');
+      expect(drive(after.state, env, [{ type: 'demandBuildRetry' }]).effects, edit.type).toEqual(
+        [],
+      );
+    }
+    // A zone set change (an edited place) drops it too; the next build gets a new key.
+    const zoneId = failed.zones.kind === 'ready' ? (failed.zones.draft.zones[0]?.zoneId ?? '') : '';
+    const renamed = drive(failed, env, [{ type: 'zoneRename', zoneId, name: 'Centro' }]).state;
+    expect(renamed.demand.kind === 'ready' && renamed.demand.build.kind).toBe('idle');
+    const seeded = drive(failed, env, [{ type: 'demandSeed', seed: 42 }]).state;
+    const rebuilt = drive(seeded, env, [{ type: 'demandBuild' }]);
+    expect(api(rebuilt.effects, 'demandBuilds.create').idempotencyKey).not.toBe(key);
+  });
+
+  it('places are locked while a build is in flight (R7.3); selecting a place still works', () => {
+    const { env, state } = polling();
+    const z = state.zones;
+    if (z.kind !== 'ready') throw new Error('zones');
+    const zoneId = z.draft.zones[0]?.zoneId ?? '';
+    const blocked: readonly EditorEvent[] = [
+      { type: 'zoneRename', zoneId, name: 'Otro' },
+      { type: 'zoneDelete', zoneId },
+      { type: 'zoneAdd', name: 'N', kind: 'SURROUNDING', vertices: square(-117.02, 32.5) },
+      { type: 'zoneDrawStart' },
+      { type: 'zoneSave' },
+    ];
+    for (const event of blocked) {
+      const out = drive(state, env, [event]);
+      expect(out.state, event.type).toBe(state);
+      expect(out.effects, event.type).toEqual([]);
+    }
+    const selected = drive(state, env, [{ type: 'zoneSelect', zoneId }]).state;
+    expect(selected.zones.kind === 'ready' && selected.zones.selectedZoneId).toBe(zoneId);
+  });
+
+  it('build ready is announced once, by the session (the panel skips "Build: done")', () => {
+    const { env, state } = polling();
+    const ready = drive(state, env, [
+      pollResult(state, ok(BUILD_RECORD('READY', { demandRevisionId: 'demand-0001' }))),
+    ]).state;
+    const done = drive(ready, env, [
+      {
+        type: 'apiResult',
+        tag: 'demandRevision',
+        token: ready.loadToken,
+        result: ok({
+          demandRevisionId: 'demand-0001',
+          networkRevisionId: 'net-unit-0001',
+          zoneSetRevisionId: 'zones-0001',
+          synthetic: true,
+          dataLabel: 'SYNTHETIC DEMAND',
+          createdAt: '2026-10-30T20:01:00Z',
+        }),
+      },
+    ]);
+    expect(done.effects.filter((e) => e.kind === 'announce')).toEqual([
+      { kind: 'announce', key: 'editor.setup.build.announce.ready' },
+    ]);
+    expect(SESSION_ANNOUNCED.has('build:done')).toBe(true);
+    expect(SESSION_ANNOUNCED.has('places:done')).toBe(true);
+  });
+});
+
+describe('Area_Mode unsaved-work guard (review of PR #162, finding 8)', () => {
+  it('an unsaved zone draft, an OD draft and built revisions are guarded; an empty session is not', () => {
+    const { env, state } = setup();
+    expect(guardsUnsavedWork(state)).toBe(false);
+    const placed = drive(state, env, twoPlaces());
+    expect(hasUnsavedAreaWork(placed.state)).toBe(true);
+    expect(guardsUnsavedWork(placed.state)).toBe(true);
+    expect(placed.state.beforeUnloadRegistered).toBe(true);
+    // Saved places alone are not lost on leaving (they are on the server)...
+    const saved = drive(placed.state, env, [{ type: 'zoneSave' }]).state;
+    const afterSave = drive(saved, env, [
+      { type: 'apiResult', tag: 'zoneSetCreate', token: saved.loadToken, result: ok(POINTER, 201) },
+    ]);
+    expect(guardsUnsavedWork(afterSave.state)).toBe(false);
+    expect(afterSave.effects).toContainEqual({ kind: 'beforeUnload', register: false });
+    // ...but a trip draft cannot be read back, so it is guarded.
+    const zones = afterSave.state.zones.kind === 'ready' ? afterSave.state.zones.draft.zones : [];
+    const withTrips = drive(afterSave.state, env, [
+      {
+        type: 'demandCells',
+        odMatrix: [
+          {
+            originZoneId: zones[1]?.zoneId ?? '',
+            destinationZoneId: zones[0]?.zoneId ?? '',
+            vehicleClass: 'passenger',
+            vehiclesPerHour: 60,
+          },
+        ],
+        edited: [],
+      },
+    ]);
+    expect(guardsUnsavedWork(withTrips.state)).toBe(true);
+    expect(withTrips.effects).toContainEqual({ kind: 'beforeUnload', register: true });
+  });
+
+  it('built revisions alone are guarded', () => {
+    const { state } = setup();
+    if (state.demand.kind !== 'ready') throw new Error('demand');
+    const built: EditorState = {
+      ...state,
+      demand: {
+        ...state.demand,
+        revisions: [
+          {
+            demandRevisionId: 'demand-0001',
+            createdAt: '2026-10-30T20:01:00Z',
+            zoneSetRevisionId: 'zones-0001',
+            requestedTrips: 10,
+          },
+        ],
+      },
+    };
+    expect(hasUnsavedAreaWork(built)).toBe(true);
   });
 });

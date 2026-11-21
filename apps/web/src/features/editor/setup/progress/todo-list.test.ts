@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { setupInputs } from './arbitraries';
 import { EMPTY_SETUP_INPUTS, deriveSetupProgress, type SetupInputs } from './derive-setup-progress';
-import { MAX_TODO_ITEMS, deriveTodoList, todoEmptyKey } from './todo-list';
+import { MAX_TODO_ITEMS, deriveTodoList, todoEmptyKey, todoTarget } from './todo-list';
 const todo = (i: SetupInputs) => deriveTodoList(deriveSetupProgress(i), i);
 const out = (id: string) => ({
   zoneId: id,
@@ -53,7 +53,19 @@ describe('deriveTodoList', () => {
     const stale = { ...trips, build: builtFrom('zones-b', 'fp-1') };
     expect(todo(stale).map((t) => t.textKey)).toEqual(['editor.setup.todo.buildStale']);
     const built = { ...trips, build: builtFrom('zones-a', 'fp-1') };
-    expect(todo(built).map((t) => t.textKey)).toEqual(['editor.setup.todo.create']);
+    // Creating cannot be sent from the browser yet (G-03): the item says so instead of "create it".
+    expect(todo(built).map((t) => t.textKey)).toEqual(['editor.setup.todo.createUnavailable']);
+    expect(todo({ ...built, createAvailable: true }).map((t) => t.textKey)).toEqual([
+      'editor.setup.todo.create',
+    ]);
+  });
+  it('items about one place target that place by zone ID; others target their field', () => {
+    const items = todo({ ...base, surrounding: [out('a')] });
+    expect(items.map(todoTarget).slice(0, 2)).toEqual(['entrance:a', 'exit:a']);
+    expect(todo(EMPTY_SETUP_INPUTS).map(todoTarget)).toEqual(['box']);
+    const errors = { ...base, draftCellCount: 1, draftHasErrors: true };
+    expect(todo(errors).map(todoTarget)).toEqual(['tripErrors']);
+    expect(todo({ ...base, draftCellCount: 1 }).map(todoTarget)).toEqual(['tripVolume']);
   });
   it('is empty when everything is done, with the area or edit sentence', () => {
     const done = {

@@ -4,7 +4,7 @@
 import type { Role } from '@simtj/contracts';
 import { render, type RenderResult } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 import { registerLiveRegion } from '../../../shared/a11y/announce';
 import type { ApiClient } from '../../../shared/api/api-client';
@@ -220,6 +220,11 @@ export interface RenderOptions {
   readonly scene?: Partial<Scenery>;
   /** Renders this inside the store instead of the whole EditorView (component tests of one panel). */
   readonly view?: ReactNode;
+  /**
+   * Mount under a data router (`createMemoryRouter`) instead of `MemoryRouter`, so `useBlocker`
+   * and the in-app UnsavedGuard work. The shell itself still mounts `BrowserRouter` (G-08).
+   */
+  readonly dataRouter?: boolean;
 }
 
 export function captureAnnouncements(
@@ -294,6 +299,19 @@ export function renderEditor(o: RenderOptions = {}, spoken: string[] = []): Edit
   const api = scriptedApi(scene);
   const fetched = stubArtifactFetch(scene);
   const route = parseEditorRoute(o.query ?? `scenarioId=${SCENARIO_ID}`);
+  const editor = (
+    <EditorStoreProvider projectId={PROJECT_ID} route={route}>
+      {o.view ?? (
+        <EditorView {...(o.mapChildren === undefined ? {} : { mapChildren: o.mapChildren })} />
+      )}
+    </EditorStoreProvider>
+  );
+  const routed =
+    o.dataRouter === true ? (
+      <RouterProvider router={createMemoryRouter([{ path: '*', element: editor }])} />
+    ) : (
+      <MemoryRouter>{editor}</MemoryRouter>
+    );
   const result = render(
     <I18nProvider
       environment={{ storage: null, languages: [locale], document }}
@@ -301,17 +319,7 @@ export function renderEditor(o: RenderOptions = {}, spoken: string[] = []): Edit
     >
       <RuntimeConfigProvider config={{ ...RUNTIME_CONFIG, ...o.config }}>
         <LoggerProvider logger={logger}>
-          <ApiClientProvider client={api}>
-            <MemoryRouter>
-              <EditorStoreProvider projectId={PROJECT_ID} route={route}>
-                {o.view ?? (
-                  <EditorView
-                    {...(o.mapChildren === undefined ? {} : { mapChildren: o.mapChildren })}
-                  />
-                )}
-              </EditorStoreProvider>
-            </MemoryRouter>
-          </ApiClientProvider>
+          <ApiClientProvider client={api}>{routed}</ApiClientProvider>
         </LoggerProvider>
       </RuntimeConfigProvider>
     </I18nProvider>,

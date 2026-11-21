@@ -134,7 +134,8 @@ export function ZoneLayer(): ReactElement | null {
     };
   }, [port, zones, draft, selectedEdge, t]);
 
-  // Map_Focus: dim what the current step does not look at (never removed).
+  // Map_Focus: dim what the current step does not look at, and draw at 0 the cells the design
+  // table sets to 0 percent (layers are never removed, so the Layers menu can bring them back).
   useEffect(() => {
     const c = controller.current;
     if (c === null) return;

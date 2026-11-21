@@ -135,6 +135,11 @@ export function hasUnsavedZoneChanges(z: ZoneState): boolean {
   return z.kind === 'ready' && !zoneDraftEquals(z.draft, z.saved);
 }
 
+/** True while a demand build is in flight: places are read-only until it ends (R7.3). */
+export function zonesLockedByBuild(state: EditorState): boolean {
+  return state.demand.kind === 'ready' && state.demand.build.kind === 'inFlight';
+}
+
 function setZones(state: EditorState, zones: ZonesReady): EditorState {
   return { ...state, zones };
 }
@@ -156,8 +161,10 @@ export function reduceZones(state: EditorState, event: ZoneEvent, env: ReducerEn
   const z = state.zones;
   if (z.kind !== 'ready') return keep(state);
   const a = env.availability;
-  // Events are ignored while a zone save is in flight (20.16).
+  // Events are ignored while a zone save is in flight (20.16), and while a demand build is in
+  // flight, which reads the saved zone set (scenario-setup-ux R7.3). Selecting a place still works.
   if (z.save.kind === 'inFlight') return keep(state);
+  if (zonesLockedByBuild(state) && event.type !== 'zoneSelect') return keep(state);
   const edit = (draft: ZoneDraft, extra: Partial<ZonesReady> = {}): ZoneReduced =>
     keep(
       setZones(state, {
@@ -321,6 +328,7 @@ export function reduceZonesApi(state: EditorState, result: ApiResult<unknown>): 
       errors: [],
     }),
     effects: [
+      // Announced here only: the Setup_Panel does not repeat "Places: done" (SESSION_ANNOUNCED).
       { kind: 'announce', key: 'editor.setup.zones.saved' },
       {
         kind: 'log',

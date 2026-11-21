@@ -8,6 +8,7 @@ import { squareAround } from '../../zones/zone-draft';
 import type { EditorState } from '../../session/editor-state';
 import { useDispatch, useEditorState, useGetState } from '../../session/store';
 import { buildSetupModel } from './build-model';
+import { useSetupNav } from '../setup-nav';
 import type { SetupActions, SetupModel } from './setup-model';
 import { roadName, type NamedStreet } from '../plain-terms/road-name';
 import type { LonLat } from '@simtj/geospatial';
@@ -63,6 +64,8 @@ export function useSetupModel(): { model: SetupModel; actions: SetupActions } {
   const state = useEditorState();
   const dispatch = useDispatch();
   const getState = useGetState();
+  // The Setup_Panel's own step navigation, so "Go to {step}" inside a step works (R7.5).
+  const goTo = useSetupNav();
   const area = state.area;
   const streets = useMemo(() => (area === null ? null : streetsOf(area)), [area]);
   const bbox = area?.area.bboxWgs84;
@@ -248,9 +251,16 @@ export function useSetupModel(): { model: SetupModel; actions: SetupActions } {
       chooseDemandRevision: (demandRevisionId) => {
         dispatch({ type: 'demandRevisionChosen', demandRevisionId });
       },
+      ...(goTo === null
+        ? {}
+        : {
+            goToStep: (step: 'places' | 'entrances' | 'trips') => {
+              goTo(step, null);
+            },
+          }),
       // `create` stays undefined: `scenarios.create` has no registered response contract (G-03).
     };
-  }, [dispatch, getState, t, model.available]);
+  }, [dispatch, getState, t, model.available, goTo]);
 
   return { model, actions };
 }

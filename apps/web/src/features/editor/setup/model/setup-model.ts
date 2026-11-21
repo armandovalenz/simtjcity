@@ -13,7 +13,12 @@ import { EMPTY_DRAFT } from './types';
 
 export type BuildVM =
   | { readonly kind: 'none' }
-  | { readonly kind: 'inFlight'; readonly status: string }
+  | {
+      readonly kind: 'inFlight';
+      readonly status: string;
+      /** The last failed status read while the poll tries again, or null. */
+      readonly readError?: ClientError | null;
+    }
   | {
       readonly kind: 'succeeded';
       readonly demandRevisionId: string;

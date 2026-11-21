@@ -150,7 +150,9 @@ describe('Setup steps over the real session', () => {
 
   it('Places: a role without zones.manage sees no editing control and the earlier-visits note', async () => {
     show('simtj-player');
-    expect(await screen.findByText(/An admin has not added places yet/)).toBeTruthy();
+    // The browser cannot read zone sets back, so the empty list says only what this visit shows.
+    expect(await screen.findByText(/^No places are shown\./)).toBeTruthy();
+    expect(screen.queryByText(/An admin has not added places yet/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add your first place' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Save places' })).toBeNull();
   });
@@ -227,6 +229,16 @@ describe('Setup steps over the real session', () => {
       await screen.findByText('Example assumptions, synthetic. Change them to fit your case.'),
     ).toBeTruthy();
     expect(screen.getByText(/About \d+ trips over 1 hours/)).toBeTruthy();
+    // The label is read from the session (starter cells not typed by the user), so it is still
+    // there after leaving the step and coming back (R6.5).
+    await user.click(screen.getByRole('button', { name: /3\. Entrances and exits/ }));
+    expect(
+      screen.queryByText('Example assumptions, synthetic. Change them to fit your case.'),
+    ).toBeNull();
+    await user.click(screen.getByRole('button', { name: /4\. Trips/ }));
+    expect(
+      await screen.findByText('Example assumptions, synthetic. Change them to fit your case.'),
+    ).toBeTruthy();
 
     // Step 5: build. The request holds the five fields; the result is in plain words.
     await user.click(await screen.findByRole('button', { name: /5\. Build traffic/ }));
@@ -253,7 +265,12 @@ describe('Setup steps over the real session', () => {
     await user.type(await screen.findByLabelText('Scenario name'), 'Mi escenario');
     const create = await screen.findByRole('button', { name: 'Create scenario' });
     expect((create as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(/not available in this build yet/)).toBeTruthy();
+    // The reason beside the button, and the To do item, both say creating is not available.
+    expect(screen.getByText(/answer format for it is not defined/)).toBeTruthy();
+    expect(
+      screen.getByText('Creating a scenario from here is not available in this build yet.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('Name your scenario and create it.')).toBeNull();
     // The traffic setup is labeled synthetic wherever it is named (R2.8, R9.9).
     expect(screen.getAllByText(/SYNTHETIC DEMAND/).length).toBeGreaterThan(0);
 
@@ -318,6 +335,136 @@ describe('Setup steps over the real session', () => {
     await user.click(await screen.findByRole('button', { name: 'Build traffic' }));
     expect(await screen.findByText('Traffic could not be built.')).toBeTruthy();
     expect(screen.queryByText('Traffic ready')).toBeNull();
-    expect(screen.getByRole('button', { name: /Go to Trips/ })).toBeTruthy();
+    // "Go to Trips" is wired through the real useSetupModel and SetupPanel (R7.5): it is enabled,
+    // opens the Trips step and moves focus to its heading.
+    const goTo = screen.getByRole<HTMLButtonElement>('button', { name: /Go to Trips/ });
+    expect(goTo.disabled).toBe(false);
+    await user.click(goTo);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /4\. Trips/ }).getAttribute('aria-expanded')).toBe(
+        'true',
+      );
+    });
+    expect(document.activeElement?.id).toBe('ed-setup-step-trips');
+  });
+});
+
+// --- PR #162 review fixes over the real session (findings 1, 7, 8) ---
+
+/** Places saved, the outside road marked both ways, starter trips: the Build step is next. */
+async function readyToBuild(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await user.click(await screen.findByRole('button', { name: 'Add your first place' }));
+  await user.click(screen.getByRole('button', { name: /Add place|Add a place at the center/ }));
+  await user.click(screen.getByRole('button', { name: 'test: select L' }));
+  const second = placeCards()[1] as HTMLElement;
+  await waitFor(() => {
+    expect(
+      within(second).getByRole<HTMLButtonElement>('button', {
+        name: 'Use the selected road for Place 2',
+      }).disabled,
+    ).toBe(false);
+  });
+  await user.click(
+    within(second).getByRole('button', { name: 'Use the selected road for Place 2' }),
+  );
+  await user.click(screen.getByRole('button', { name: 'Save places' }));
+  await user.click(await screen.findByRole('button', { name: /3\. Entrances and exits/ }));
+  await user.click(
+    within(await screen.findByRole('region', { name: 'Place 2' })).getByRole('radio', {
+      name: 'Both',
+    }),
+  );
+  await user.click(await screen.findByRole('button', { name: /4\. Trips/ }));
+  await user.click(
+    await screen.findByRole('button', { name: 'Start from typical weekday morning' }),
+  );
+  await user.click(await screen.findByRole('button', { name: /5\. Build traffic/ }));
+}
+
+describe('Setup review fixes over the real session', () => {
+  it('Places are read-only while a build is in flight (R7.3)', async () => {
+    const user = userEvent.setup();
+    // The build stays PENDING: its next status read is 2 s away, after this test ends.
+    show('simtj-admin', {
+      'demandBuilds.create': () =>
+        okResult({ ...BUILD, status: 'PENDING', demandRevisionId: undefined }, 202),
+    });
+    await readyToBuild(user);
+    await user.click(await screen.findByRole('button', { name: 'Build traffic' }));
+    expect((await screen.findAllByText(/Building traffic/)).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: /2\. Places/ }));
+    expect(
+      await screen.findByText('Places cannot change while traffic is being built.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save places' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete Place 1' })).toBeNull();
+    expect(screen.queryByLabelText('Place name')).toBeNull();
+    // Showing a place on the map is still possible.
+    expect(screen.getByRole('button', { name: 'Show Place 1 on the map' })).toBeTruthy();
+  });
+
+  it('To do "Go" focuses the named field: the exit of one place, and the trip numbers (R10.1)', async () => {
+    const user = userEvent.setup();
+    show('simtj-admin');
+    await user.click(await screen.findByRole('button', { name: 'Add your first place' }));
+    await user.click(screen.getByRole('button', { name: /Add place|Add a place at the center/ }));
+    await user.click(screen.getByRole('button', { name: 'test: select L' }));
+    const second = placeCards()[1] as HTMLElement;
+    await waitFor(() => {
+      expect(
+        within(second).getByRole<HTMLButtonElement>('button', {
+          name: 'Use the selected road for Place 2',
+        }).disabled,
+      ).toBe(false);
+    });
+    await user.click(
+      within(second).getByRole('button', { name: 'Use the selected road for Place 2' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save places' }));
+    // Cars only enter at Place 2; the Trips step is next.
+    await user.click(await screen.findByRole('button', { name: /3\. Entrances and exits/ }));
+    const group = await screen.findByRole('region', { name: 'Place 2' });
+    for (const radio of within(group).getAllByRole('radio', { name: 'Cars enter here' })) {
+      await user.click(radio);
+    }
+    // "Enter trips" points at the trip numbers: the starter choice while the draft is empty.
+    const todo = screen.getByRole('group', { name: 'To do' });
+    const tripsItem = within(todo).getByText('Enter how many vehicles travel between places.');
+    await user.click(
+      within(tripsItem.closest('li') as HTMLElement).getByRole('button', { name: 'Go' }),
+    );
+    await waitFor(() => {
+      expect(document.activeElement?.getAttribute('data-setup-field')).toBe('tripVolume');
+    });
+    await user.click(screen.getByRole('button', { name: 'Start from typical weekday morning' }));
+    // Starter trips go both ways, so Place 2 now lacks an exit: its item focuses its row heading.
+    const exitItem = await within(todo).findByText(
+      'No cars can go to Place 2 yet. Mark at least one exit.',
+    );
+    await user.click(
+      within(exitItem.closest('li') as HTMLElement).getByRole('button', { name: 'Go' }),
+    );
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe('Place 2');
+    });
+    expect(document.activeElement?.getAttribute('data-setup-field')).toMatch(/(^| )exit:\S+/);
+  });
+
+  it('READY without a demand revision reads as failed with its reference, never as built', async () => {
+    const user = userEvent.setup();
+    const { api } = show('simtj-admin', {
+      'demandBuilds.create': () =>
+        okResult({ ...BUILD, status: 'READY', demandRevisionId: undefined }, 202),
+    });
+    await readyToBuild(user);
+    await user.click(await screen.findByRole('button', { name: 'Build traffic' }));
+    expect(await screen.findByText('Traffic could not be built.')).toBeTruthy();
+    expect(screen.getByText(new RegExp(CORRELATION))).toBeTruthy();
+    expect(screen.queryByText('Traffic ready')).toBeNull();
+    expect(calls(api, 'demandRevisions.get')).toHaveLength(0);
+    // Editing is unlocked and a new build can start.
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Build traffic' }).disabled).toBe(
+      false,
+    );
   });
 });

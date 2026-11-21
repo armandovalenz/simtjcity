@@ -258,7 +258,7 @@ describe('Feature: 2d-editor keyboard and screen-reader path, P0 (Requirements 7
     expect(view.api.calls.some((c) => c.id === 'versions.create')).toBe(true);
   });
 
-  it('the conflict dialog traps focus and Escape keeps the draft', async () => {
+  it('the conflict dialog traps focus, switches in place by keyboard, and Escape keeps the draft', async () => {
     const user = userEvent.setup();
     await open({ scene: { saveResponse: () => errorResult('VERSION_CONFLICT') } });
     await user.click(screen.getByRole('option', { name: 'Intersection: b' }));
@@ -273,6 +273,31 @@ describe('Feature: 2d-editor keyboard and screen-reader path, P0 (Requirements 7
       await user.tab();
       expect(dialog.contains(document.activeElement), `tab ${String(i)}`).toBe(true);
     }
+    // "Reload latest version" by keyboard switches the same dialog to the discard question: the
+    // pressed button unmounts, so focus moves to its Cancel and the new title is announced.
+    // (Same map instance as above: one more map here would add a WebGL context to the suite.)
+    const reload = within(dialog).getByRole('button', { name: 'Reload latest version' });
+    for (let i = 0; i < 6 && document.activeElement !== reload; i += 1) await user.tab();
+    expect(document.activeElement).toBe(reload);
+    await user.keyboard('{Enter}');
+    await screen.findByRole('alertdialog', { name: 'Reload latest version' });
+    expect(document.querySelectorAll('dialog[open]')).toHaveLength(1);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        within(dialog).getByRole('button', { name: 'Keep editing' }),
+      );
+    });
+    await waitFor(() => {
+      expect(capture.spoken).toContain('Reload latest version. Discard your unsaved changes?');
+    });
+    for (let i = 0; i < 4; i += 1) {
+      await user.tab();
+      expect(dialog.contains(document.activeElement), `switched tab ${String(i)}`).toBe(true);
+    }
+    // Escape returns to the first question with focus still inside; a second Escape closes it.
+    await user.keyboard('{Escape}');
+    await screen.findByRole('alertdialog', { name: 'Someone saved a newer version' });
+    expect(dialog.contains(document.activeElement)).toBe(true);
     await user.keyboard('{Escape}');
     await waitFor(() => {
       expect(

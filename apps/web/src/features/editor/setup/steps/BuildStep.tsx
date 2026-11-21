@@ -6,7 +6,7 @@
 import { useState, type ReactElement } from 'react';
 import { ConfirmDialog, ErrorMessage, useT, type MessageKey } from '../../../../shared';
 import { countChoices } from '../entrances/choice';
-import { fixStepFor } from '../build/error-step';
+import { fixStepFor } from '../build-fix/error-step';
 import type { SetupActions, SetupModel } from '../model/setup-model';
 import { useModalSlot } from '../modal-slot';
 import { TechnicalDetails } from '../TechnicalDetails';
@@ -66,6 +66,9 @@ export function BuildStep(props: BuildStepProps): ReactElement {
   };
   const failureCode = build.kind === 'failed' ? build.error.envelope.code : null;
   const fix = failureCode === null ? null : fixStepFor(failureCode);
+  const retry =
+    build.kind === 'failed' && build.retryable === true ? actions.retryBuild : actions.build;
+  const retryProps = retry === undefined ? {} : { onRetry: retry };
   return (
     <div>
       <p>{t('editor.setup.build.lead')}</p>
@@ -113,6 +116,12 @@ export function BuildStep(props: BuildStepProps): ReactElement {
           })}
         </p>
       ) : null}
+      {build.kind === 'inFlight' && build.readError !== undefined && build.readError !== null ? (
+        <p role="note">
+          {t('editor.setup.build.pollError')}{' '}
+          {t('errors.reference', { correlationId: build.readError.envelope.correlationId })}
+        </p>
+      ) : null}
       {build.kind === 'succeeded' ? (
         <div role="status">
           <p>{t('editor.setup.build.ready')}</p>
@@ -139,14 +148,11 @@ export function BuildStep(props: BuildStepProps): ReactElement {
       {build.kind === 'failed' ? (
         <div role="alert">
           <p>{t('editor.setup.build.failed')}</p>
-          <ErrorMessage error={build.error} />
+          {/* The Error_Presenter shows "Try again" for a retryable error: it retries the same
+              attempt (same key) or reads the build again; otherwise it starts a new build. */}
+          <ErrorMessage error={build.error} {...retryProps} />
           {failureCode === 'DEMAND_UNROUTABLE_THRESHOLD' ? (
             <p>{t('editor.setup.build.fixUnroutable')}</p>
-          ) : null}
-          {build.retryable === true && actions.retryBuild !== undefined ? (
-            <button type="button" onClick={actions.retryBuild}>
-              {t('editor.setup.build.retry')}
-            </button>
           ) : null}
           {fix !== null && fix !== 'area' ? (
             <button

@@ -1,10 +1,11 @@
 // Cross-cutting checks of the Setup_Flow (scenario-setup-ux tasks 4.3, 9.2, 9.3): per-role controls
 // of every new step against the Permission_Matrix, sanitized logging, and the truthfulness labels.
 import { ROLES, authorize, type Role } from '@simtj/contracts';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { ApiResult } from '../../../shared/api/types';
 import { SHIPPED_CATALOGS } from '../../../shared/i18n/i18n';
 import { CONTROL_PERMISSION_MAP } from '../session/control-permissions';
 import { studyArea } from '../testing/fixtures';
@@ -261,4 +262,71 @@ describe('truthfulness labels (R2.8, R7.6, R9.9)', () => {
     });
     expect(screen.queryByRole('button', { name: 'Draw area on the map' })).toBeNull();
   });
+});
+describe('Area step after an ended attempt (review of PR #162, findings 1 and 3)', () => {
+  const areaScene = (override: Record<string, () => ApiResult<unknown>>) =>
+    renderEditor({
+      role: 'simtj-admin',
+      query: 'view=studyArea',
+      scene: {
+        override: {
+          'fixtureBoundary.get': () => okResult(BOUNDARY),
+          ...override,
+        },
+      },
+    });
+  const prepare = async (user: ReturnType<typeof userEvent.setup>): Promise<void> => {
+    await user.click(await screen.findByRole('button', { name: 'Use the whole Zona Río area' }));
+    await user.type(screen.getByLabelText('Study area name'), 'Centro');
+    await user.click(screen.getByRole('button', { name: 'Prepare area' }));
+  };
+  it('FAILED unlocks the name and the box, and Prepare area sends a new attempt with a new key', async () => {
+    const user = userEvent.setup();
+    const view = areaScene({
+      'areas.create': () =>
+        okResult(
+          studyArea({
+            status: 'FAILED',
+            failure: { code: 'NETWORK_TOO_LARGE', correlationId: 'c', reasons: [] },
+          } as never),
+          202,
+        ),
+    });
+    await prepare(user);
+    expect(await screen.findByText(/choose Prepare area to try again/)).toBeTruthy();
+    const name = screen.getByLabelText<HTMLInputElement>('Study area name');
+    expect(name.disabled).toBe(false);
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Use the whole Zona Río area' })
+        .disabled,
+    ).toBe(false);
+    await user.type(name, ' 2');
+    await user.click(screen.getByRole('button', { name: 'Prepare area' }));
+    await waitFor(() => {
+      expect(view.api.calls.filter((c) => c.id === 'areas.create')).toHaveLength(2);
+    });
+    const [first, second] = view.api.calls.filter((c) => c.id === 'areas.create');
+    expect(second?.idempotencyKey).not.toBe(first?.idempotencyKey);
+    expect((second?.body as { name: string }).name).toBe('Centro 2');
+  });
+  it('a 404 status read stops the poll and shows the error with its reference; editing unlocks', async () => {
+    const user = userEvent.setup();
+    const view = areaScene({
+      'areas.create': () => okResult(studyArea({ status: 'PREPARING' }), 202),
+      'areas.get': () => errorResult('NOT_FOUND', { status: 404 }),
+    });
+    await prepare(user);
+    // The first status read is 2 s after the accepted request (real timer of the runner).
+    expect(
+      await screen.findByText(/The preparation status could not be read/, {}, { timeout: 5000 }),
+    ).toBeTruthy();
+    expect(screen.getAllByText(/3f1c8a52-7d0e-4b6a-9c1f-0a2b3c4d5e6f/).length).toBeGreaterThan(0);
+    expect(screen.getByLabelText<HTMLInputElement>('Study area name').disabled).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Prepare area' }).disabled).toBe(
+      false,
+    );
+    // NOT_FOUND is not retryable: one read, no "Try again".
+    expect(view.api.calls.filter((c) => c.id === 'areas.get')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  }, 15_000);
 });

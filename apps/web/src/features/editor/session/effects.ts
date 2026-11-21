@@ -39,6 +39,9 @@ export type ApiTag =
   | 'demandBuildPoll'
   | 'demandRevision';
 
+/** The status polls the editor runs. Each has its own timer and its own due event. */
+export type PollTag = Extract<ApiTag, 'areaPoll' | 'demandBuildPoll'>;
+
 export type ArtifactSchemaId = 'roads' | 'networkIdIndex' | 'featureIndex' | 'interventions';
 
 export interface MessageEffect {
@@ -77,7 +80,7 @@ export type Effect =
   | { readonly kind: 'cameraWrite'; readonly view: CameraView }
   | { readonly kind: 'cameraRestore' }
   | { readonly kind: 'fitFeatures'; readonly ids: readonly string[] }
-  | { readonly kind: 'pollSchedule'; readonly tag: ApiTag; readonly delayMs: number }
-  | { readonly kind: 'pollStop'; readonly tag?: ApiTag }
+  | { readonly kind: 'pollSchedule'; readonly tag: PollTag; readonly delayMs: number }
+  | { readonly kind: 'pollStop'; readonly tag: PollTag }
   | { readonly kind: 'navigate'; readonly search: string }
   | { readonly kind: 'beforeUnload'; readonly register: boolean };

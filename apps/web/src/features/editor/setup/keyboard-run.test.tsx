@@ -168,7 +168,12 @@ describe('keyboard-only run (recorded, reachability asserted)', () => {
       name: 'Create scenario',
     });
     expect(create.disabled).toBe(true);
-    expect(screen.getByText(/not available in this build yet/)).toBeTruthy();
+    // The reason beside the button, and the To do item, both say creating is not available.
+    expect(screen.getByText(/answer format for it is not defined/)).toBeTruthy();
+    expect(
+      screen.getByText('Creating a scenario from here is not available in this build yet.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('Name your scenario and create it.')).toBeNull();
 
     await annotate(
       `MEASURED keyboard-only (Tab, Enter, arrows, typing; no pointer): ${String(keys)} key presses from an ` +

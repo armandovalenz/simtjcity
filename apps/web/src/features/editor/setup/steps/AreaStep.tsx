@@ -14,9 +14,9 @@ import {
   type KeyboardEvent,
   type ReactElement,
 } from 'react';
-import { announce, useT, type MessageKey, type Translated } from '../../../../shared';
+import { ErrorMessage, announce, useT, type MessageKey, type Translated } from '../../../../shared';
 import { useAvailability, useDispatch, useEditorState } from '../../session/store';
-import { STATUS_KEY, INITIAL_SELECTOR } from '../../study-area/study-area-state';
+import { STATUS_KEY, INITIAL_SELECTOR, prepareBusy } from '../../study-area/study-area-state';
 import { formatCorner, type BoxDraft, type Dir } from '../../study-area/box-draft';
 import { ANNOUNCE_INTERVAL_MS, createThrottle } from '../announce-throttle';
 import { deriveAreaView, boundaryText, type TextRef } from './area-view';
@@ -105,7 +105,8 @@ export function AreaStep(): ReactElement {
       </div>
     );
   }
-  const busy = selector.prepare.kind === 'inFlight' || selector.prepare.kind === 'tracking';
+  // A FAILED area or a stopped poll ends the attempt: the box and the name unlock (prepareBusy).
+  const busy = prepareBusy(selector.prepare);
   const box = selector.box.box;
   const onBoxKey = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key === 'Enter') {
@@ -365,12 +366,33 @@ function PrepareStatus(): ReactElement | null {
     );
   }
   const area = p.area;
+  if (p.pollStopped && p.pollError !== null) {
+    // The status could not be read and will not be read again: the last known status is not
+    // shown as current. The Error_Presenter gives the reason and the correlation ID.
+    return (
+      <div id={STATUS_ID} role="alert">
+        <p>{t('editor.setup.area.pollStopped')}</p>
+        <ErrorMessage
+          error={p.pollError}
+          onRetry={() => {
+            dispatch({ type: 'studyAreaPollRetry' });
+          }}
+        />
+        <p>{t('editor.setup.area.tryAgainNote')}</p>
+      </div>
+    );
+  }
   return (
     <div>
       <p id={STATUS_ID} role="status">
         {t(STATUS_KEY[area.status])}
       </p>
-      {p.pollError === null ? null : <p>{t('editor.setup.area.pollError')}</p>}
+      {p.pollError === null ? null : (
+        <p>
+          {t('editor.setup.area.pollError')}{' '}
+          {t('errors.reference', { correlationId: p.pollError.envelope.correlationId })}
+        </p>
+      )}
       {area.status === 'FAILED' ? (
         <div role="alert">
           {area.failure === undefined ? null : (
@@ -390,6 +412,7 @@ function PrepareStatus(): ReactElement | null {
             </>
           )}
           <p>{t('errors.reference', { correlationId: state.correlationId })}</p>
+          <p>{t('editor.setup.area.tryAgainNote')}</p>
         </div>
       ) : null}
       {area.status === 'READY' ? (

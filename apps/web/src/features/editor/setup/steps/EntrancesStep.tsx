@@ -57,7 +57,10 @@ export function EntrancesStep(props: EntrancesStepProps): ReactElement {
         const { enters, leaves } = countChoices(place);
         return (
           <section key={place.zoneId} aria-label={place.name}>
-            <h5>{place.name}</h5>
+            {/* The To do items "mark an entrance / an exit" for this place focus this heading. */}
+            <h5 tabIndex={-1} data-setup-field={`entrance:${place.zoneId} exit:${place.zoneId}`}>
+              {place.name}
+            </h5>
             <p>
               {t('editor.setup.entrances.groupCount', {
                 enters: String(enters),

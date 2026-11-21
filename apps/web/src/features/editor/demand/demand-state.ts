@@ -5,7 +5,11 @@
 //
 // Build: `demandBuilds.create` under one Idempotency-Key per attempt, then `demandBuilds.get` every
 // 2 s until `READY` or `FAILED`. A `READY` build is confirmed with `demandRevisions.get` before it
-// counts as built (exit code zero is not success). Counts of routed and unroutable trips are in the
+// counts as built (exit code zero is not success); `READY` without `demandRevisionId` is a failure.
+// A status read that cannot succeed (403, 404 `NOT_FOUND`, validation), or `MAX_FAILED_POLL_READS`
+// failed reads in a row, ends the build as failed with that error, so editing unlocks and a new
+// build can start. Any edit while `failed` resets it to `idle`, so a retry never sends an old key
+// with a new body (the zones slice does the same). Counts of routed and unroutable trips are in the
 // demand manifest, which no registered read endpoint returns, so the slice carries only the trips
 // the draft asked for.
 import type { ContractOf, OdCell, TimeProfile } from '@simtj/contracts';
@@ -13,7 +17,7 @@ import type { ApiResult, ClientError } from '../../../shared';
 import { newAttempt, type Attempt } from '../session/attempts';
 import type { Effect } from '../session/effects';
 import type { EditorState } from '../session/editor-state';
-import { POLL_INTERVAL_MS, nextPollDelay } from '../session/poll';
+import { POLL_INTERVAL_MS, nextPollDelay, pollReadOutcome } from '../session/poll';
 import type { ReducerEnv } from '../session/reduce';
 import { hasUnsavedZoneChanges } from '../zones/zone-state';
 import {
@@ -52,12 +56,21 @@ export type BuildState =
       readonly zoneSetRevisionId: string;
       readonly fingerprint: string;
       readonly requestedTrips: number;
+      /** Failed status reads in a row (bounded by `MAX_FAILED_POLL_READS`). */
+      readonly failedReads: number;
+      /** The last failed status read, shown while the poll tries again; null after a good read. */
+      readonly readError: ClientError | null;
     }
   | {
       readonly kind: 'failed';
       readonly error: ClientError;
       /** Set only when the create call failed and a retry may reuse its key. */
       readonly attempt: Attempt | null;
+      /**
+       * Set only when a status read stopped the poll: the build exists on the server and "Try
+       * again" reads it again (no new request, no key).
+       */
+      readonly resume: BuildResume | null;
     }
   | {
       readonly kind: 'succeeded';
@@ -65,6 +78,15 @@ export type BuildState =
       readonly revision: BuiltRevision;
       readonly fingerprint: string;
     };
+
+/** What a build whose status read failed needs to be read again. */
+export interface BuildResume {
+  readonly attempt: Attempt;
+  readonly demandBuildId: string;
+  readonly zoneSetRevisionId: string;
+  readonly fingerprint: string;
+  readonly requestedTrips: number;
+}
 
 export interface DemandReady {
   readonly kind: 'ready';
@@ -220,16 +242,7 @@ export function reduceDemand(
       if (d.build.kind !== 'inFlight' || d.build.demandBuildId === null) return keep(state);
       return {
         state: setDemand(state, { ...d, build: { ...d.build, pollStartedAt: env.now() } }),
-        effects: [
-          {
-            kind: 'api',
-            tag: 'demandBuildPoll',
-            endpoint: 'demandBuilds.get',
-            params: { projectId: state.projectId, demandBuildId: d.build.demandBuildId },
-            token: state.loadToken,
-            correlationId: state.correlationId,
-          },
-        ],
+        effects: [pollRead(state, d.build.demandBuildId)],
       };
     }
     case 'demandBuild': {
@@ -250,6 +263,8 @@ export function reduceDemand(
             zoneSetRevisionId: revision,
             fingerprint: draftFingerprint(draft, revision),
             requestedTrips: requestedTrips(draft),
+            failedReads: 0,
+            readError: null,
           },
         }),
         effects: [
@@ -268,8 +283,33 @@ export function reduceDemand(
     }
     case 'demandBuildRetry': {
       if (!a['demand.build'] || d.build.kind !== 'failed') return keep(state);
+      if (!d.build.error.envelope.retryable) return keep(state);
+      const resume = d.build.resume;
+      if (resume !== null) {
+        // The build exists; only reading its status failed. Read it again, no new request.
+        return {
+          state: setDemand(state, {
+            ...d,
+            build: {
+              kind: 'inFlight',
+              attempt: resume.attempt,
+              status: 'PENDING',
+              demandBuildId: resume.demandBuildId,
+              pollStartedAt: env.now(),
+              zoneSetRevisionId: resume.zoneSetRevisionId,
+              fingerprint: resume.fingerprint,
+              requestedTrips: resume.requestedTrips,
+              failedReads: 0,
+              readError: null,
+            },
+          }),
+          effects: [pollRead(state, resume.demandBuildId)],
+        };
+      }
       const attempt = d.build.attempt;
-      if (attempt === null || !d.build.error.envelope.retryable) return keep(state);
+      if (attempt === null) return keep(state);
+      // Any edit since the failure reset `failed` to `idle` (see below), so the body rebuilt here
+      // is the body the failed attempt sent, and the reused Idempotency-Key matches it (ED-10).
       const draft = effectiveDraft(state);
       const revision = state.zones.kind === 'ready' ? state.zones.activeZoneSetRevisionId : null;
       if (draft === null || revision === null) return keep(state);
@@ -285,6 +325,8 @@ export function reduceDemand(
             zoneSetRevisionId: revision,
             fingerprint: draftFingerprint(draft, revision),
             requestedTrips: requestedTrips(draft),
+            failedReads: 0,
+            readError: null,
           },
         }),
         effects: [sendCreate(state, revision, draft, attempt)],
@@ -295,6 +337,17 @@ export function reduceDemand(
   }
   // Edits: ignored while a build is in flight (scenario-setup-ux R7.3).
   if (d.build.kind === 'inFlight') return keep(state);
+  // An edit changes the request body, so a failed attempt can no longer be retried with its key:
+  // `failed` becomes `idle` (as the zones slice does) and the next build gets a new key.
+  const edit = (draft: SessionDemandDraft, extra: Partial<DemandReady> = {}): DemandReduced =>
+    keep(
+      setDemand(state, {
+        ...d,
+        draft,
+        build: d.build.kind === 'failed' ? { kind: 'idle' } : d.build,
+        ...extra,
+      }),
+    );
   switch (event.type) {
     case 'demandTrafficInput': {
       if (!a['trafficInput.source'] || !a['trafficInput.sink']) return keep(state);
@@ -304,28 +357,45 @@ export function reduceDemand(
         event.zoneId,
         { source: event.source, sink: event.sink },
       );
-      return keep(setDemand(state, { ...d, draft: { ...d.draft, trafficInputs } }));
+      return edit({ ...d.draft, trafficInputs });
     }
     case 'demandCells':
       if (!a['od.cells']) return keep(state);
-      return keep(
-        setDemand(state, {
-          ...d,
-          draft: { ...d.draft, odMatrix: event.odMatrix },
-          edited: event.edited,
-        }),
-      );
+      return edit({ ...d.draft, odMatrix: event.odMatrix }, { edited: event.edited });
     case 'demandTimeProfile':
       if (!a['od.timeProfile']) return keep(state);
-      return keep(
-        setDemand(state, { ...d, draft: { ...d.draft, timeProfile: event.timeProfile } }),
-      );
+      return edit({ ...d.draft, timeProfile: event.timeProfile });
     case 'demandSeed':
       if (!a['od.seed']) return keep(state);
-      return keep(setDemand(state, { ...d, draft: { ...d.draft, seed: event.seed } }));
+      return edit({ ...d.draft, seed: event.seed });
     default:
       return keep(state);
   }
+}
+
+/**
+ * Zone set changes (an edited place, a new saved revision) change the build body too: they drop a
+ * failed build attempt the same way a demand edit does. Called by the reducer after zone events.
+ */
+export function dropFailedBuildOnZoneChange(prev: EditorState, next: EditorState): EditorState {
+  const d = next.demand;
+  if (d.kind !== 'ready' || d.build.kind !== 'failed') return next;
+  const a = prev.zones;
+  const b = next.zones;
+  if (a === b || a.kind !== 'ready' || b.kind !== 'ready') return next;
+  if (a.draft === b.draft && a.activeZoneSetRevisionId === b.activeZoneSetRevisionId) return next;
+  return setDemand(next, { ...d, build: { kind: 'idle' } });
+}
+
+function pollRead(state: EditorState, demandBuildId: string): Effect {
+  return {
+    kind: 'api',
+    tag: 'demandBuildPoll',
+    endpoint: 'demandBuilds.get',
+    params: { projectId: state.projectId, demandBuildId },
+    token: state.loadToken,
+    correlationId: state.correlationId,
+  };
 }
 
 function failureError(build: DemandBuildRecord): ClientError {
@@ -350,14 +420,40 @@ function pollEffect(startedAt: number, now: number): Effect {
   };
 }
 
+/** A `READY` record without `demandRevisionId` breaks the build contract: a failure, not success. */
+function readyWithoutRevision(record: DemandBuildRecord, fallback: string): ClientError {
+  return {
+    envelope: {
+      code: 'INTERNAL_ERROR',
+      message: 'The demand build is READY without a demand revision.',
+      correlationId: record.correlationId === '' ? fallback : record.correlationId,
+      retryable: false,
+    },
+    status: null,
+    source: 'client',
+  };
+}
+
+function resumeOf(build: Extract<BuildState, { kind: 'inFlight' }>): BuildResume | null {
+  if (build.demandBuildId === null) return null;
+  return {
+    attempt: build.attempt,
+    demandBuildId: build.demandBuildId,
+    zoneSetRevisionId: build.zoneSetRevisionId,
+    fingerprint: build.fingerprint,
+    requestedTrips: build.requestedTrips,
+  };
+}
+
 function failedBuild(
   state: EditorState,
   d: DemandReady,
   error: ClientError,
   attempt: Attempt | null,
+  resume: BuildResume | null = null,
 ): DemandReduced {
   return {
-    state: setDemand(state, { ...d, build: { kind: 'failed', error, attempt } }),
+    state: setDemand(state, { ...d, build: { kind: 'failed', error, attempt, resume } }),
     effects: [
       { kind: 'pollStop', tag: 'demandBuildPoll' },
       {
@@ -385,7 +481,7 @@ export function reduceDemandApi(
   if (d.kind !== 'ready' || d.build.kind !== 'inFlight') return keep(state);
   const build = d.build;
   if (tag === 'demandRevision') {
-    if (!result.ok) return failedBuild(state, d, result.error, null);
+    if (!result.ok) return failedBuild(state, d, result.error, null, resumeOf(build));
     const pointer = result.data as ContractOf<'DemandPointerView'>;
     const revision: BuiltRevision = {
       demandRevisionId: pointer.demandRevisionId,
@@ -410,6 +506,7 @@ export function reduceDemandApi(
       }),
       effects: [
         { kind: 'pollStop', tag: 'demandBuildPoll' },
+        // Announced here only: the Setup_Panel does not repeat "Build: done" (SESSION_ANNOUNCED).
         { kind: 'announce', key: 'editor.setup.build.announce.ready' },
         {
           kind: 'log',
@@ -425,19 +522,35 @@ export function reduceDemandApi(
   }
   if (!result.ok) {
     if (tag === 'demandBuildCreate') return failedBuild(state, d, result.error, build.attempt);
-    // A failed status read does not end the build: read again.
+    const failedReads = build.failedReads + 1;
+    if (pollReadOutcome(result.error, failedReads) === 'stop' || build.demandBuildId === null) {
+      // 403, 404 `NOT_FOUND`, validation, or too many failed reads in a row: the poll ends, the
+      // error is shown with its correlation ID, editing unlocks and a new build can start.
+      return failedBuild(state, d, result.error, null, resumeOf(build));
+    }
+    // A retryable failed read: keep the build, show that the status could not be read, read again.
     return {
-      state,
+      state: setDemand(state, { ...d, build: { ...build, failedReads, readError: result.error } }),
       effects: [pollEffect(build.pollStartedAt, env.now())],
     };
   }
   const record = result.data as DemandBuildRecord;
   if (record.status === 'FAILED') return failedBuild(state, d, failureError(record), null);
+  if (record.status === 'READY' && record.demandRevisionId === undefined) {
+    // READY without a revision is not a finished build: never wait on it, never call it built.
+    return failedBuild(state, d, readyWithoutRevision(record, state.correlationId), null);
+  }
   if (record.status === 'READY' && record.demandRevisionId !== undefined) {
     return {
       state: setDemand(state, {
         ...d,
-        build: { ...build, status: 'CHECKING', demandBuildId: record.demandBuildId },
+        build: {
+          ...build,
+          status: 'CHECKING',
+          demandBuildId: record.demandBuildId,
+          failedReads: 0,
+          readError: null,
+        },
       }),
       effects: [
         { kind: 'pollStop', tag: 'demandBuildPoll' },
@@ -460,7 +573,13 @@ export function reduceDemandApi(
   return {
     state: setDemand(state, {
       ...d,
-      build: { ...build, status, demandBuildId: record.demandBuildId },
+      build: {
+        ...build,
+        status,
+        demandBuildId: record.demandBuildId,
+        failedReads: 0,
+        readError: null,
+      },
     }),
     effects,
   };

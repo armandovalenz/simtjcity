@@ -17,7 +17,14 @@ import { TripsStep } from './TripsStep';
 function Places(): ReactElement {
   const { model, actions } = useSetupModel();
   const a = useAvailability();
-  return <PlacesStep model={model} actions={actions} canManage={a['zones.draw']} />;
+  return (
+    <PlacesStep
+      model={model}
+      actions={actions}
+      canManage={a['zones.draw']}
+      locked={model.build.kind === 'inFlight'}
+    />
+  );
 }
 function Entrances(): ReactElement {
   const { model, actions } = useSetupModel();

@@ -37,7 +37,7 @@ import {
   type CameraView,
 } from './camera-store';
 import { editorLog } from './editor-log';
-import type { ArtifactSchemaId, Effect, EditorEndpointId } from './effects';
+import type { ArtifactSchemaId, Effect, EditorEndpointId, PollTag } from './effects';
 import type { EditorEvent } from './events';
 
 export interface RunnerDeps {
@@ -82,6 +82,12 @@ const ENDPOINTS = {
   'demandBuilds.get': demandBuildsGet,
   'demandRevisions.get': demandRevisionsGet,
 } as const satisfies Record<EditorEndpointId, unknown>;
+
+/** The event each poll timer dispatches when it is due. A new poll tag must add its row here. */
+export const POLL_DUE_EVENT: Readonly<Record<PollTag, EditorEvent>> = {
+  areaPoll: { type: 'studyAreaPollDue' },
+  demandBuildPoll: { type: 'demandBuildPollDue' },
+};
 
 function clientError(
   code: 'VALIDATION_ERROR' | 'SERVICE_UNAVAILABLE',
@@ -235,26 +241,22 @@ export function createEffectRunner(deps: RunnerDeps): EffectRunner {
       case 'fitFeatures':
         deps.fitFeatures(effect.ids);
         return;
-      case 'pollSchedule':
+      case 'pollSchedule': {
+        const due = POLL_DUE_EVENT[effect.tag];
         polls.get(effect.tag)?.();
         polls.set(
           effect.tag,
           deps.schedule(() => {
             polls.delete(effect.tag);
             if (disposed) return;
-            if (effect.tag === 'demandBuildPoll') dispatch({ type: 'demandBuildPollDue' });
-            else dispatch({ type: 'studyAreaPollDue' });
+            dispatch(due);
           }, effect.delayMs),
         );
         return;
+      }
       case 'pollStop':
-        if (effect.tag === undefined) {
-          for (const cancel of polls.values()) cancel();
-          polls.clear();
-        } else {
-          polls.get(effect.tag)?.();
-          polls.delete(effect.tag);
-        }
+        polls.get(effect.tag)?.();
+        polls.delete(effect.tag);
         return;
       case 'navigate':
         deps.navigate(effect.search);

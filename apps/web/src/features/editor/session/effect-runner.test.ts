@@ -3,7 +3,7 @@
 import { must } from '../testing/fixtures';
 import { describe, expect, it, vi } from 'vitest';
 import { smallRoads } from '../testing/fixtures';
-import { createEffectRunner, type RunnerDeps } from './effect-runner';
+import { POLL_DUE_EVENT, createEffectRunner, type RunnerDeps } from './effect-runner';
 import type { EditorEvent } from './events';
 
 const CORRELATION = '3f1c8a52-7d0e-4b6a-9c1f-0a2b3c4d5e6f';
@@ -321,5 +321,38 @@ describe('Effect_Runner polls (scenario-setup-ux)', () => {
     expect(cancelled).toEqual(['3']);
     runner.run([{ kind: 'pollStop', tag: 'demandBuildPoll' }], dispatch);
     expect(cancelled).toEqual(['3', '4']);
+  });
+
+  it('maps each poll tag to its due event explicitly; study area polls stop by their own tag', () => {
+    expect(POLL_DUE_EVENT).toEqual({
+      areaPoll: { type: 'studyAreaPollDue' },
+      demandBuildPoll: { type: 'demandBuildPollDue' },
+    });
+    const timers: Array<{ fn: () => void; cancelled: boolean }> = [];
+    const d = deps({
+      schedule: (fn) => {
+        const t = { fn, cancelled: false };
+        timers.push(t);
+        return () => {
+          t.cancelled = true;
+        };
+      },
+    });
+    const runner = createEffectRunner(d);
+    const fired: EditorEvent[] = [];
+    const dispatch = (e: EditorEvent): void => {
+      fired.push(e);
+    };
+    runner.run(
+      [
+        { kind: 'pollSchedule', tag: 'areaPoll', delayMs: 2000 },
+        { kind: 'pollSchedule', tag: 'demandBuildPoll', delayMs: 2000 },
+        { kind: 'pollStop', tag: 'areaPoll' },
+      ],
+      dispatch,
+    );
+    expect(timers.map((t) => t.cancelled)).toEqual([true, false]);
+    for (const t of timers) if (!t.cancelled) t.fn();
+    expect(fired).toEqual([{ type: 'demandBuildPollDue' }]);
   });
 });

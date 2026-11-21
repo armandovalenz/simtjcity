@@ -473,6 +473,35 @@ describe('Feature: 2d-editor save, conflict and guard (Requirements 5.5 to 5.9, 
     });
   });
 
+  it('keyboard: after the in-place switch to the discard question, focus stays in the dialog and the new title is announced', async () => {
+    const user = userEvent.setup();
+    await open({ scene: { saveResponse: () => errorResult('VERSION_CONFLICT') } });
+    await selectJunctionB(user);
+    await editPhase(user, '25');
+    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Someone saved a newer version',
+    });
+    within(dialog).getByRole('button', { name: 'Reload latest version' }).focus();
+    await user.keyboard('{Enter}');
+    const confirm = await screen.findByRole('alertdialog', { name: 'Reload latest version' });
+    expect(confirm).toBe(dialog);
+    expect(document.querySelectorAll('dialog[open]')).toHaveLength(1);
+    // The pressed button is gone; focus is on the dialog's Cancel ("Keep editing"), not on body.
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        within(confirm).getByRole('button', { name: 'Keep editing' }),
+      );
+    });
+    expect(capture.spoken).toContain('Reload latest version. Discard your unsaved changes?');
+    // Escape goes back to the first question, focus still inside, that title announced.
+    await user.keyboard('{Escape}');
+    await screen.findByRole('alertdialog', { name: 'Someone saved a newer version' });
+    expect(confirm.contains(document.activeElement)).toBe(true);
+    expect(capture.spoken.at(-1)).toMatch(/^Someone saved a newer version\. /);
+    expect(screen.getByText('Unsaved changes')).toBeTruthy();
+  });
+
   it('"Keep editing" closes the dialog and keeps the draft', async () => {
     const user = userEvent.setup();
     await open({ scene: { saveResponse: () => errorResult('VERSION_CONFLICT') } });

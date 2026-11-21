@@ -47,6 +47,11 @@ export interface SetupInputs {
   readonly draftFingerprint: string;
   readonly build: BuildInput;
   readonly scenarioExists: boolean;
+  /**
+   * "Create scenario" can be sent from the browser. False (or absent) while `scenarios.create` has
+   * no registered response contract (G-03). Read by the To do list wording only.
+   */
+  readonly createAvailable?: boolean;
 }
 export interface StepView {
   readonly id: StepId;

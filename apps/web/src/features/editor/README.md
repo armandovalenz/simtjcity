@@ -31,7 +31,7 @@ Never imports a sibling feature, `src/app` or `maplibre-gl`.
 
 ## scenario-setup-ux (presentation layer, `setup/`, `study-area/`, `zones/`, `demand/`, `map/Zone*`)
 
-Spec: `.kiro/specs/scenario-setup-ux`. Presentation only: no contract, endpoint or service changed.
+Spec: `.kiro/specs/scenario-setup-ux`. No contract, endpoint, service or infra change; the browser-side session flows of `2d-editor` tasks 16 to 18 are implemented in part here (see `2d-editor` `tasks.md`).
 Built and tested:
 
 - `setup/progress/` pure step status, To do list, and the session-to-inputs adapter.

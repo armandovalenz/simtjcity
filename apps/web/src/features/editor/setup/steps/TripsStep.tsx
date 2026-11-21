@@ -253,6 +253,8 @@ function Field(props: {
   readonly max: number;
   readonly disabled: boolean;
   readonly onCommit: (vph: number) => void;
+  /** A `data-setup-field` target, for the To do item that names this field. */
+  readonly setupField?: string;
 }): ReactElement {
   const t = useT();
   const id = useId();
@@ -267,6 +269,7 @@ function Field(props: {
         id={id}
         type="text"
         inputMode="numeric"
+        data-setup-field={props.setupField}
         value={shown}
         disabled={props.disabled}
         aria-invalid={error !== null}
@@ -300,7 +303,6 @@ export function TripsStep(props: TripsStepProps): ReactElement {
   };
   const [from, setFrom] = useState<string | null>(null);
   const [otherTypes, setOtherTypes] = useState(false);
-  const [starterNote, setStarterNote] = useState(false);
   const [startedEmpty, setStartedEmpty] = useState(false);
   const max = props.maxVehiclesPerHour ?? DEFAULT_MAX_VPH;
   const editable = props.canEdit && props.locked !== true && actions.changeDraft !== undefined;
@@ -325,8 +327,12 @@ export function TripsStep(props: TripsStepProps): ReactElement {
       hours: model.hours,
     });
     change({ ...draft, odMatrix: cells });
-    setStarterNote(true);
   };
+  // Derived from the session, not kept here, so the label survives a step switch (R6.5): a cell the
+  // user never typed is a starter value.
+  const editedKeys = new Set(model.edited);
+  const hasStarterValues = draft.odMatrix.some((c) => !editedKeys.has(odKey(c)));
+  const firstVolume = 'tripVolume';
   return (
     <div>
       <p>{t('editor.setup.trips.lead')}</p>
@@ -334,7 +340,11 @@ export function TripsStep(props: TripsStepProps): ReactElement {
       {model.available ? null : <p role="note">{t('editor.setup.stub.dataNotLoaded')}</p>}
       {places.length === 0 ? <p>{t('editor.setup.trips.noPlaces')}</p> : null}
       {model.issues.length === 0 ? null : (
-        <ul aria-label={t('editor.setup.trips.issuesLabel')}>
+        <ul
+          aria-label={t('editor.setup.trips.issuesLabel')}
+          tabIndex={-1}
+          data-setup-field="tripErrors"
+        >
           {model.issues.map((issue, i) => {
             const text = issueText(
               issue,
@@ -377,7 +387,12 @@ export function TripsStep(props: TripsStepProps): ReactElement {
       </div>
       {draft.odMatrix.length === 0 && places.length > 0 && props.canEdit && !startedEmpty ? (
         <div>
-          <button type="button" disabled={!editable} onClick={startStarter}>
+          <button
+            type="button"
+            disabled={!editable}
+            data-setup-field="tripVolume"
+            onClick={startStarter}
+          >
             {t('editor.setup.trips.startStarter')}
           </button>{' '}
           <button
@@ -391,7 +406,7 @@ export function TripsStep(props: TripsStepProps): ReactElement {
           </button>
         </div>
       ) : null}
-      {starterNote ? <p role="note">{t('editor.setup.trips.starterLabel')}</p> : null}
+      {hasStarterValues ? <p role="note">{t('editor.setup.trips.starterLabel')}</p> : null}
       {view === 'simple' && fromId !== null ? (
         <div>
           <label>
@@ -415,7 +430,7 @@ export function TripsStep(props: TripsStepProps): ReactElement {
             })}
           </h5>
           <ul>
-            {simpleRows(draft, fromId, places).map((row) => (
+            {simpleRows(draft, fromId, places).map((row, rowIndex) => (
               <li key={row.destinationZoneId}>
                 {row.kind === 'editedInAdvanced' ? (
                   <>
@@ -440,6 +455,7 @@ export function TripsStep(props: TripsStepProps): ReactElement {
                       value={row.vehiclesPerHour}
                       max={max}
                       disabled={!editable}
+                      {...(rowIndex === 0 ? { setupField: firstVolume } : {})}
                       onCommit={(v) => {
                         edit(fromId, row.destinationZoneId, 'passenger', v);
                       }}
@@ -519,7 +535,7 @@ export function TripsStep(props: TripsStepProps): ReactElement {
             </tr>
           </thead>
           <tbody>
-            {draft.odMatrix.map((c) => {
+            {draft.odMatrix.map((c, cellIndex) => {
               const name = (id: string): string => places.find((p) => p.zoneId === id)?.name ?? id;
               return (
                 <tr key={odKey(c)}>
@@ -536,6 +552,7 @@ export function TripsStep(props: TripsStepProps): ReactElement {
                       value={c.vehiclesPerHour}
                       max={max}
                       disabled={!editable}
+                      {...(cellIndex === 0 ? { setupField: firstVolume } : {})}
                       onCommit={(v) => {
                         edit(c.originZoneId, c.destinationZoneId, c.vehicleClass, v);
                       }}

@@ -17,7 +17,8 @@ import {
 
 function areaStatusOf(state: EditorState): AreaStatus {
   const prepare = state.studyArea?.prepare;
-  if (prepare?.kind === 'tracking') return prepare.area.status;
+  // A poll that stopped on a read error leaves the status unknown: never report it as working.
+  if (prepare?.kind === 'tracking') return prepare.pollStopped ? 'NONE' : prepare.area.status;
   if (prepare?.kind === 'inFlight') return 'PENDING';
   if (state.area !== null) return state.area.area.status;
   if (state.load.kind === 'areaNotReady') {

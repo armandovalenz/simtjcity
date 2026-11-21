@@ -5,7 +5,7 @@
 
 ## Overview
 
-Presentation-only change over the `2d-editor` session, endpoints and contracts. No capability is removed, no contract or API changes. Tasks run in dependency order. Every verify command is single-shot, never watch mode.
+No contract, API, service or infra change over the `2d-editor` session, endpoints and contracts; the browser-side session flows of `2d-editor` tasks 16 to 18 are implemented in part here (listed in `2d-editor` `tasks.md`). No capability is removed. Tasks run in dependency order. Every verify command is single-shot, never watch mode.
 
 Verify commands used below:
 

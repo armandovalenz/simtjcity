@@ -49,12 +49,13 @@ function buildVm(build: BuildState): BuildVM {
     case 'idle':
       return { kind: 'none' };
     case 'inFlight':
-      return { kind: 'inFlight', status: build.status };
+      return { kind: 'inFlight', status: build.status, readError: build.readError };
     case 'failed':
       return {
         kind: 'failed',
         error: build.error,
-        retryable: build.attempt !== null && build.error.envelope.retryable,
+        retryable:
+          (build.attempt !== null || build.resume !== null) && build.error.envelope.retryable,
       };
     case 'succeeded':
       return {

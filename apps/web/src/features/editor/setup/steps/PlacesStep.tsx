@@ -18,6 +18,8 @@ export interface PlacesStepProps {
   /** The user holds `zones.manage`. */
   readonly canManage: boolean;
   readonly selectedZoneId?: string | null;
+  /** True while a demand build is in flight: the places are read-only until it ends (R7.3). */
+  readonly locked?: boolean;
 }
 
 /** One corner coordinate: committed on blur or Enter, so one typed value is one edit. */
@@ -334,7 +336,10 @@ export function PlacesStep(props: PlacesStepProps): ReactElement {
   }, [errorIds, model.zoneErrors]);
   const drawing = model.zones.drawing;
   const selectedId = props.selectedZoneId ?? model.zones.selectedZoneId;
-  const canEdit = props.canManage && model.available;
+  const locked = props.locked === true;
+  // A build in flight reads the saved places, so they are shown read-only until it ends (R7.3).
+  const canManage = props.canManage && !locked;
+  const canEdit = canManage && model.available;
   return (
     <div>
       <p>{t('editor.setup.places.lead')}</p>
@@ -342,10 +347,11 @@ export function PlacesStep(props: PlacesStepProps): ReactElement {
       {model.available && !model.zones.loadable ? (
         <p role="note">{t('editor.setup.places.notLoadable')}</p>
       ) : null}
-      {drawing === null ? null : <DrawingControls corners={drawing} actions={actions} />}
+      {locked && props.canManage ? <p role="note">{t('editor.setup.places.lockedBuild')}</p> : null}
+      {drawing === null || locked ? null : <DrawingControls corners={drawing} actions={actions} />}
       {model.places.length === 0 ? (
         <div>
-          {props.canManage ? (
+          {canManage ? (
             <>
               <button
                 type="button"
@@ -360,8 +366,16 @@ export function PlacesStep(props: PlacesStepProps): ReactElement {
                 <span id="ed-places-add-reason">{t('editor.setup.stub.drawing')}</span>
               ) : null}
             </>
-          ) : (
-            <p>{t('editor.setup.places.emptyReadOnly')}</p>
+          ) : locked ? null : (
+            // The browser cannot read zone sets back (`loadable: false`), so an empty list says
+            // only what this visit shows, never that nobody added places.
+            <p>
+              {t(
+                model.zones.loadable
+                  ? 'editor.setup.places.emptyReadOnly'
+                  : 'editor.setup.places.emptyReadOnlyNotLoadable',
+              )}
+            </p>
           )}
         </div>
       ) : (
@@ -423,7 +437,7 @@ export function PlacesStep(props: PlacesStepProps): ReactElement {
           })}
         </ul>
       )}
-      {props.canManage && model.places.length > 0 && drawing === null ? (
+      {canManage && model.places.length > 0 && drawing === null ? (
         <div>
           <button
             type="button"

@@ -440,6 +440,12 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - _Requirements: 25.2, 25.3, 25.5, 25.12, 25.13, 25.14, 25.15, 25.20_
 
 - [ ] 16. Study_Area_Selector
+  > **Partly implemented on `feat/scenario-setup-ux-setup-panel` (PR #162, scenario-setup-ux). Do not build these again; finish or adapt them.** Not ticked, because none is complete against this task list.
+  > - 16.1: `study-area/box-draft.ts` (Box_Draft, nudge, resize, `boxDraftToPolygon`, `polygonToBoxDraft`, `formatCorner`).
+  > - 16.6: `study-area/study-area-state.ts` (the study area slice: `fixtureBoundary.get` once, box validation, `areas.create` under an attempt key, `areas.get` polls with announcements, `FAILED`, `/boundary` field errors, "Open study area"). There is no `area-status.ts`.
+  > - 16.7: `map/BoxLayer.tsx`, `study-area/box-layers.ts`, `box-interaction.ts` and `box-map-controller.ts`; the selector and the keyboard box group live in `setup/steps/AreaStep.tsx` instead of `StudyAreaSelector.tsx` and `BoxHandle.tsx`.
+  > - 16.8: component and reducer tests in `setup/SetupPanel.test.tsx`, `setup/setup-ux.test.tsx` and `study-area/study-area-state.test.ts`; no `__fixtures__/boundaries.json` parity file yet.
+
   - [ ] 16.1 Implement `study-area/box-draft.ts`
     - `BoxDraft`, `NUDGE_STEP`, `NUDGE_STEP_LARGE`, `COORD_DECIMALS`, `boxFromCorners`, `nudgeBox`, `resizeBox` (east and north edges, keeping at least one step), `boxDraftToPolygon` (counterclockwise from the south-west corner), `polygonToBoxDraft` (through `isAxisAlignedBox` and `boxExtent` from `@simtj/geospatial`), `roundCoord` and `formatCorner` (6 decimals).
     - _Requirements: 18.4, 18.5, 18.6, 18.7, 18.26_
@@ -474,6 +480,14 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - _Requirements: 18.2, 18.19, 18.20, 18.22, 18.27_
 
 - [ ] 17. Zones
+  > **Partly implemented on `feat/scenario-setup-ux-setup-panel` (PR #162, scenario-setup-ux). Do not build these again; finish or adapt them.** Not ticked, because none is complete against this task list.
+  > - 17.1 and 17.2: `zones/active-zone-set.ts` and Property 39 in `zones/zones.property.test.ts`.
+  > - 17.3: `map/ZoneLayer.tsx`, `map/zone-sources.ts`, `map/zone-layers.ts` and `map/zone-controller.ts` (not in `map/sources.ts` and `map/layers.ts`).
+  > - 17.5 to 17.8: `zones/zone-draft.ts` and Properties 41, 42 and 9 (zone IDs only) in `zones/zones.property.test.ts`.
+  > - 17.9: `zones/zone-errors.ts` (no Property 43 test yet).
+  > - 17.11: `zones/zone-state.ts`, Area_Mode only: the Zone_Draft events, `zoneSets.create` under an attempt key, 201 and 400 handling. Version-mode zone reads are not built (no zone set read endpoint, G-03).
+  > - 17.12: the Places step (`setup/steps/PlacesStep.tsx`) instead of `ZoneList.tsx`, `ZoneDrawingTool.tsx` and `VertexListEditor.tsx`.
+
   - [ ] 17.1 Implement `zones/active-zone-set.ts`
     - `chooseActiveZoneSet({ userChoice, versionDemandZoneSet, readyPointers })`: user choice, else the demand revision's zone set, else the newest `READY` pointer by `createdAt`, else `null`.
     - _Requirements: 19.1_
@@ -528,6 +542,14 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - _Requirements: 19.4, 19.15, 19.16, 19.17, 20.2, 20.21_
 
 - [ ] 18. Demand
+  > **Partly implemented on `feat/scenario-setup-ux-setup-panel` (PR #162, scenario-setup-ux). Do not build these again; finish or adapt them.** Not ticked, because none is complete against this task list.
+  > - 18.1: `demand/logic/demand-draft.ts`, `time-profile.ts` and `traffic-inputs.ts`.
+  > - 18.3, 18.6 and 18.10: Properties 45, 47 and 49 in `demand/logic/demand-logic.property.test.ts`.
+  > - 18.4 and 18.7: `demand/logic/validate-demand-draft.ts` and `validate-demand-draft.fixtures.test.ts`.
+  > - 18.11 to 18.15: `demand/logic/desire-lines.ts` and Properties 50 to 53 in `desire-lines.property.test.ts` (no `sortDesireRows` or table rows yet).
+  > - 18.18: `demand/demand-state.ts`, Area_Mode only: the demand draft, "Build traffic" with `demandBuilds.create`, `demandBuilds.get` polls and `demandRevisions.get`. The demand switch (`versions.demandSwitch`) is not built.
+  > - 18.19 to 18.21: the Entrances and exits, Trips and Build traffic steps (`setup/steps/EntrancesStep.tsx`, `TripsStep.tsx`, `BuildStep.tsx`) and the desire line layer in `map/ZoneLayer.tsx`, instead of the listed components. `DemandSwitchControl.tsx` is not built.
+
   - [ ] 18.1 Implement `demand/logic/demand-draft.ts`, `time-profile.ts` and `traffic-inputs.ts`
     - `OdRow`, `DemandDraft`, `DEFAULT_TIME_PROFILE` (25200, 28800, 900, [0.2, 0.3, 0.3, 0.2]), `initialDemandDraft`, `toCreateDemandBuildRequest` (the five fields only, no `rowKey`, row order); `cellTripTotal` and `sliceLabels` (HH:MM of simulation time); `setTrafficInputFlags` and `trafficInputState`.
     - _Requirements: 21.2, 21.4, 22.6, 22.7, 22.8, 22.21_

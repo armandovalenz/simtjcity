@@ -4,10 +4,10 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { captureAnnouncements, renderEditor } from '../../testing/render';
 import { UNAVAILABLE_MODEL, type SetupModel } from '../model/setup-model';
-import { EMPTY_DRAFT, type DemandDraft, type PlaceVM } from '../model/types';
+import { EMPTY_DRAFT, odKey, type DemandDraft, type PlaceVM } from '../model/types';
 import { BuildStep } from './BuildStep';
 import { CreateScenarioStep } from './CreateScenarioStep';
 import { EntrancesStep } from './EntrancesStep';
@@ -231,16 +231,55 @@ describe('TripsStep (R6)', () => {
   });
   it('offers starter values only when empty, labeled as example assumptions', async () => {
     const change = vi.fn();
-    show(<TripsStep model={model()} actions={{ changeDraft: change }} canEdit />);
+    const label = 'Example assumptions, synthetic. Change them to fit your case.';
+    // The label is derived from the model (starter cells not in `edited`), so the harness feeds
+    // the changed draft back as the session would.
+    function Harness(): ReactElement {
+      const [m, setM] = useState(model());
+      return (
+        <TripsStep
+          model={m}
+          actions={{
+            changeDraft: (next, edited) => {
+              change(next, edited);
+              setM(model({ draft: next, edited }));
+            },
+          }}
+          canEdit
+        />
+      );
+    }
+    show(<Harness />);
+    expect(screen.queryByText(label)).toBeNull();
     await userEvent
       .setup()
       .click(screen.getByRole('button', { name: 'Start from typical weekday morning' }));
     const next = (change.mock.calls[0] as [DemandDraft])[0];
     expect(next.odMatrix.length).toBeGreaterThan(0);
     expect(next.odMatrix.every((c) => c.vehicleClass === 'passenger')).toBe(true);
-    expect(
-      screen.getByText('Example assumptions, synthetic. Change them to fit your case.'),
-    ).toBeTruthy();
+    expect(screen.getByText(label)).toBeTruthy();
+  });
+  it('labels starter values from the model alone: shown with unedited cells, gone once all are typed', () => {
+    const label = 'Example assumptions, synthetic. Change them to fit your case.';
+    const cell = {
+      originZoneId: 'z-in',
+      destinationZoneId: 'z-west',
+      vehicleClass: 'passenger' as const,
+      vehiclesPerHour: 60,
+    };
+    const first = show(
+      <TripsStep model={model({ draft: draft([cell]), edited: [] })} actions={{}} canEdit />,
+    );
+    expect(screen.getByText(label)).toBeTruthy();
+    first.unmount();
+    show(
+      <TripsStep
+        model={model({ draft: draft([cell]), edited: [odKey(cell)] })}
+        actions={{}}
+        canEdit
+      />,
+    );
+    expect(screen.queryByText(label)).toBeNull();
   });
   it('does not offer starter values when cells exist, and shows the running total', () => {
     show(
@@ -380,6 +419,53 @@ describe('BuildStep (R7)', () => {
       .setup()
       .click(screen.getByRole('button', { name: 'Go to Entrances and exits' }));
     expect(go).toHaveBeenCalledWith('entrances');
+  });
+  it('a failed status read while building is shown with its reference, not hidden behind "Building"', () => {
+    const readError = {
+      envelope: {
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'x',
+        correlationId: '3f1c8a52-7d0e-4b6a-9c1f-0a2b3c4d5e6f',
+        retryable: true,
+      },
+      status: 503,
+      source: 'server',
+    } as never;
+    show(
+      <BuildStep
+        model={model({ build: { kind: 'inFlight', status: 'PENDING', readError } })}
+        actions={{}}
+        canBuild
+        ready
+      />,
+    );
+    expect(screen.getByText(/The build status could not be read\. Trying again\./)).toBeTruthy();
+    expect(document.body.textContent).toContain('3f1c8a52-7d0e-4b6a-9c1f-0a2b3c4d5e6f');
+  });
+  it('a retryable failure has one working "Try again", the Error_Presenter\'s, wired to the retry', async () => {
+    const retryBuild = vi.fn();
+    const error = {
+      envelope: {
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'x',
+        correlationId: '3f1c8a52-7d0e-4b6a-9c1f-0a2b3c4d5e6f',
+        retryable: true,
+      },
+      status: 503,
+      source: 'server',
+    } as never;
+    show(
+      <BuildStep
+        model={model({ build: { kind: 'failed', error, retryable: true } })}
+        actions={{ retryBuild }}
+        canBuild
+        ready
+      />,
+    );
+    const buttons = screen.getAllByRole('button', { name: 'Try again' });
+    expect(buttons).toHaveLength(1);
+    await userEvent.setup().click(buttons[0] as HTMLElement);
+    expect(retryBuild).toHaveBeenCalledTimes(1);
   });
   it('replacing an existing traffic setup asks first, in one modal', async () => {
     const build = vi.fn();

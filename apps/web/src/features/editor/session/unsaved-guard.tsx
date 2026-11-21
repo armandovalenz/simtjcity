@@ -6,7 +6,7 @@
 import { useContext, useEffect, useRef, type ReactElement } from 'react';
 import { UNSAFE_DataRouterContext, useBlocker } from 'react-router';
 import { ConfirmDialog, useT } from '../../../shared';
-import { hasUnsavedChanges } from './editor-state';
+import { guardsUnsavedWork } from './unsaved-work';
 import { useModalSlot } from '../setup/modal-slot';
 import { useEditorState } from './store';
 export { setBeforeUnloadListener } from './before-unload';
@@ -14,7 +14,8 @@ export { setBeforeUnloadListener } from './before-unload';
 function BlockerDialog(): ReactElement {
   const t = useT();
   const state = useEditorState();
-  const dirty = hasUnsavedChanges(state) && !state.readOnly;
+  // The same rule as `beforeunload`: in Area_Mode, the zone draft, trip draft and built revisions.
+  const dirty = guardsUnsavedWork(state);
   const blocker = useBlocker(dirty);
   const granted = useModalSlot('guard', blocker.state === 'blocked');
   const stayRef = useRef<HTMLButtonElement>(null);

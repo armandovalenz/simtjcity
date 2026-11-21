@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { fixStepFor, isZoneValidationCode } from '../build/error-step';
+import { fixStepFor, isZoneValidationCode } from '../build-fix/error-step';
 import { validateVolume } from '../trips/validate-volume';
 import { createControlState } from './create-state';
 describe('createControlState (R8.2)', () => {

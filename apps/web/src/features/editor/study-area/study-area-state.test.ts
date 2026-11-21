@@ -13,7 +13,8 @@ import { initialEditorState } from '../session/editor-state';
 import { parseEditorRoute } from '../session/route-params';
 import type { EditorEvent } from '../session/events';
 import { boxDraftToPolygon } from './box-draft';
-import { INITIAL_SELECTOR, prepareBlock, selectorValidity } from './study-area-state';
+import { MAX_FAILED_POLL_READS } from '../session/poll';
+import { INITIAL_SELECTOR, prepareBlock, prepareBusy, selectorValidity } from './study-area-state';
 import { testBounds, zonaRioBoundary } from './testing';
 const route = parseEditorRoute('view=studyArea');
 const fresh = () => initialEditorState(PROJECT_ID, route);
@@ -157,7 +158,7 @@ describe('study area slice', () => {
       kind: 'announce',
       key: 'editor.studyArea.status.READY',
     });
-    expect(polled.effects).toContainEqual({ kind: 'pollStop' });
+    expect(polled.effects).toContainEqual({ kind: 'pollStop', tag: 'areaPoll' });
     expect(polled.effects.some((e) => e.kind === 'api' && e.tag === 'areaPoll')).toBe(true);
     const tracking = polled.state.studyArea?.prepare;
     expect(tracking?.kind === 'tracking' && tracking.area.status).toBe('READY');
@@ -244,8 +245,132 @@ describe('study area slice', () => {
         ),
       },
     ]);
-    expect(out.effects).toContainEqual({ kind: 'pollStop' });
+    expect(out.effects).toContainEqual({ kind: 'pollStop', tag: 'areaPoll' });
     expect(out.state.studyArea?.box.box).not.toBeNull();
+  });
+  // --- PR #162 review fixes (findings 1, 2, 3, 12) ---
+  const accepted = (env = testEnv()) =>
+    drive(fresh(), env, [
+      ...named,
+      { type: 'studyAreaPrepare' },
+      {
+        type: 'apiResult',
+        tag: 'areaCreate',
+        token: 0,
+        result: ok(studyArea({ status: 'PREPARING' }), 202),
+      },
+      { type: 'studyAreaPollDue' },
+    ]);
+  const pollResult = (result: unknown): EditorEvent => ({
+    type: 'apiResult',
+    tag: 'areaPoll',
+    token: 0,
+    result: result as never,
+  });
+  it.each([
+    ['404 NOT_FOUND', fail('NOT_FOUND', {}, 404)],
+    ['403 FORBIDDEN', fail('FORBIDDEN', {}, 403)],
+    ['400 VALIDATION_ERROR', fail('VALIDATION_ERROR', {}, 400)],
+  ])(
+    'a non-retryable status read (%s) stops the poll, keeps the error and unlocks the box',
+    (_name, result) => {
+      const env = testEnv();
+      const out = drive(accepted(env).state, env, [pollResult(result)]);
+      expect(out.effects).toContainEqual({ kind: 'pollStop', tag: 'areaPoll' });
+      expect(out.effects.some((e) => e.kind === 'pollSchedule')).toBe(false);
+      const p = out.state.studyArea?.prepare;
+      if (p?.kind !== 'tracking') throw new Error('not tracking');
+      expect(p.pollStopped).toBe(true);
+      expect(p.pollError?.envelope.correlationId).toBe(CORRELATION);
+      expect(prepareBusy(p)).toBe(false);
+      // A due timer after the stop reads nothing.
+      expect(drive(out.state, env, [{ type: 'studyAreaPollDue' }]).effects).toEqual([]);
+      // Not retryable: "Try again" does not read again.
+      expect(drive(out.state, env, [{ type: 'studyAreaPollRetry' }]).effects).toEqual([]);
+      // The box and the name unlock; Prepare starts a new attempt with a new key.
+      const s = out.state.studyArea ?? INITIAL_SELECTOR;
+      expect(prepareBlock(s)).toBeNull();
+      const again = drive(out.state, env, [{ type: 'studyAreaPrepare' }]);
+      const req = again.effects.find((e) => e.kind === 'api' && e.tag === 'areaCreate');
+      expect(req?.kind === 'api' && req.idempotencyKey).toBe('key-2');
+    },
+  );
+  it('retryable status reads keep polling with the error shown, then stop at MAX_FAILED_POLL_READS', () => {
+    const env = testEnv();
+    let state = accepted(env).state;
+    for (let i = 1; i < MAX_FAILED_POLL_READS; i += 1) {
+      const out = drive(state, env, [
+        pollResult(fail('SERVICE_UNAVAILABLE', { retryable: true }, 503)),
+      ]);
+      const p = out.state.studyArea?.prepare;
+      expect(p?.kind === 'tracking' && p.pollError?.envelope.code).toBe('SERVICE_UNAVAILABLE');
+      expect(p?.kind === 'tracking' && p.pollStopped).toBe(false);
+      expect(out.effects).toContainEqual({ kind: 'pollSchedule', tag: 'areaPoll', delayMs: 2000 });
+      state = drive(out.state, env, [{ type: 'studyAreaPollDue' }]).state;
+    }
+    const last = drive(state, env, [
+      pollResult(fail('SERVICE_UNAVAILABLE', { retryable: true }, 503)),
+    ]);
+    expect(last.effects).toContainEqual({ kind: 'pollStop', tag: 'areaPoll' });
+    const p = last.state.studyArea?.prepare;
+    expect(p?.kind === 'tracking' && p.pollStopped).toBe(true);
+    // Retryable: "Try again" reads the status again, it does not create another study area.
+    const resumed = drive(last.state, env, [{ type: 'studyAreaPollRetry' }]);
+    const reads = resumed.effects.flatMap((e) => (e.kind === 'api' ? [e.endpoint] : []));
+    expect(reads).toEqual(['areas.get']);
+    const q = resumed.state.studyArea?.prepare;
+    expect(q?.kind === 'tracking' && q.pollStopped).toBe(false);
+  });
+  it('FAILED unlocks the box and the name; a new attempt uses a new key', () => {
+    const env = testEnv();
+    const failedArea = drive(fresh(), env, [
+      ...named,
+      { type: 'studyAreaPrepare' },
+      {
+        type: 'apiResult',
+        tag: 'areaCreate',
+        token: 0,
+        result: ok(
+          studyArea({
+            status: 'FAILED',
+            failure: { code: 'NETWORK_TOO_LARGE', correlationId: CORRELATION, reasons: [] },
+          } as never),
+          202,
+        ),
+      },
+    ]).state;
+    const s = failedArea.studyArea ?? INITIAL_SELECTOR;
+    expect(prepareBusy(s.prepare)).toBe(false);
+    expect(prepareBlock(s)).toBeNull();
+    // The name and the box accept edits again, and an edit drops the ended attempt.
+    const renamed = drive(failedArea, env, [{ type: 'studyAreaName', name: 'Centro 2' }]).state;
+    expect(renamed.studyArea?.name).toBe('Centro 2');
+    expect(renamed.studyArea?.prepare.kind).toBe('idle');
+    const moved = drive(failedArea, env, boxEvents([{ type: 'nudge', dir: 'left', large: false }]));
+    expect(moved.state.studyArea?.box.box).not.toEqual(s.box.box);
+    const retry = drive(renamed, env, [{ type: 'studyAreaPrepare' }]);
+    const req = retry.effects.find((e) => e.kind === 'api' && e.tag === 'areaCreate');
+    expect(req?.kind === 'api' && req.idempotencyKey).toBe('key-2');
+    expect(req?.kind === 'api' && (req.body as { name: string }).name).toBe('Centro 2');
+  });
+  it('a name edit after a retryable failure drops the attempt, so Retry cannot resend the old key', () => {
+    const env = testEnv();
+    const failed = drive(fresh(), env, [
+      ...named,
+      { type: 'studyAreaPrepare' },
+      {
+        type: 'apiResult',
+        tag: 'areaCreate',
+        token: 0,
+        result: fail('SERVICE_UNAVAILABLE', { retryable: true }, 503),
+      },
+    ]).state;
+    const renamed = drive(failed, env, [{ type: 'studyAreaName', name: 'Otro nombre' }]).state;
+    expect(renamed.studyArea?.prepare.kind).toBe('idle');
+    expect(drive(renamed, env, [{ type: 'studyAreaRetry' }]).effects).toEqual([]);
+    const fresh2 = drive(renamed, env, [{ type: 'studyAreaPrepare' }]);
+    const req = fresh2.effects.find((e) => e.kind === 'api' && e.tag === 'areaCreate');
+    expect(req?.kind === 'api' && req.idempotencyKey).toBe('key-2');
   });
   it('a result under another load token is dropped', () => {
     const out = drive(fresh(), testEnv(), [

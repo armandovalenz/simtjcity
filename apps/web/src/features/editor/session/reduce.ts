@@ -36,6 +36,7 @@ import {
 } from './editor-state';
 import type { ArtifactOutcome, EditorEvent } from './events';
 import { deriveRunGate } from './run-gate';
+import { guardsUnsavedWork } from './unsaved-work';
 import {
   STUDY_AREA_EVENT_TYPES,
   reduceStudyArea,
@@ -44,6 +45,7 @@ import {
 } from '../study-area/study-area-state';
 import {
   DEMAND_EVENT_TYPES,
+  dropFailedBuildOnZoneChange,
   initialDemand,
   reduceDemand,
   reduceDemandApi,
@@ -51,7 +53,6 @@ import {
 } from '../demand/demand-state';
 import {
   ZONE_EVENT_TYPES,
-  hasUnsavedZoneChanges,
   initialZones,
   reduceZones,
   reduceZonesApi,
@@ -124,9 +125,9 @@ function finalize(
     out.push({ kind: 'busRunGate', gate });
     state = { ...state, lastRunGate: gate };
   }
-  // In Area_Mode there is no Working_Patch_Set: only an unsaved zone draft is guarded (25.4).
-  const wantUnload =
-    (hasUnsavedChanges(state) && !state.readOnly) || hasUnsavedZoneChanges(state.zones);
+  // In Area_Mode there is no Working_Patch_Set: the zone draft, the trip draft and the built
+  // revisions are guarded instead, because nothing reads them back (25.4, unsaved-work.ts).
+  const wantUnload = guardsUnsavedWork(state);
   if (wantUnload !== state.beforeUnloadRegistered) {
     out.push({ kind: 'beforeUnload', register: wantUnload });
     state = { ...state, beforeUnloadRegistered: wantUnload };
@@ -151,7 +152,10 @@ function isDemandEvent(event: EditorEvent): event is DemandEvent {
 }
 function reduceInner(state: EditorState, event: EditorEvent, env: ReducerEnv): Reduced {
   if (isStudyAreaEvent(event)) return reduceStudyArea(state, event, env);
-  if (isZoneEvent(event)) return reduceZones(state, event, env);
+  if (isZoneEvent(event)) {
+    const out = reduceZones(state, event, env);
+    return { state: dropFailedBuildOnZoneChange(state, out.state), effects: out.effects };
+  }
   if (isDemandEvent(event)) return reduceDemand(state, event, env);
   switch (event.type) {
     case 'loadRequested':
@@ -401,7 +405,10 @@ function onApiResult(
   if (tag === 'fixtureBoundary' || tag === 'areaCreate' || tag === 'areaPoll') {
     return reduceStudyAreaApi(state, tag, result, env);
   }
-  if (tag === 'zoneSetCreate') return reduceZonesApi(state, result);
+  if (tag === 'zoneSetCreate') {
+    const out = reduceZonesApi(state, result);
+    return { state: dropFailedBuildOnZoneChange(state, out.state), effects: out.effects };
+  }
   if (tag === 'demandBuildCreate' || tag === 'demandBuildPoll' || tag === 'demandRevision') {
     return reduceDemandApi(state, tag, result, env);
   }

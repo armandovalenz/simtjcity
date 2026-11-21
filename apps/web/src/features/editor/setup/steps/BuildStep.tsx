@@ -4,7 +4,7 @@
 // touched by anything here. The build request itself needs 2d-editor task 18; until then
 // `actions.build` is undefined and the button shows a visible reason.
 import { useState, type ReactElement } from 'react';
-import { ConfirmDialog, ErrorMessage, useT } from '../../../../shared';
+import { ConfirmDialog, ErrorMessage, useT, type MessageKey } from '../../../../shared';
 import { countChoices } from '../entrances/choice';
 import { fixStepFor } from '../build/error-step';
 import type { SetupActions, SetupModel } from '../model/setup-model';
@@ -21,6 +21,21 @@ export interface BuildStepProps {
   /** The scenario already has a traffic setup, so building replaces it and needs a confirmation. */
   readonly replacesTrafficSetup?: boolean;
 }
+const STATUS_KEY: Readonly<Record<string, MessageKey>> = {
+  SENDING: 'editor.setup.build.status.SENDING',
+  PENDING: 'editor.setup.build.status.PENDING',
+  BUILDING: 'editor.setup.build.status.BUILDING',
+  CHECKING: 'editor.setup.build.status.CHECKING',
+};
+
+const BLOCK_KEY: Readonly<Record<string, MessageKey>> = {
+  noPlaces: 'editor.setup.build.block.noPlaces',
+  unsavedPlaces: 'editor.setup.build.block.unsavedPlaces',
+  hasErrors: 'editor.setup.build.block.hasErrors',
+  noTrips: 'editor.setup.build.block.noTrips',
+  inFlight: 'editor.setup.build.block.inFlight',
+};
+
 const STEP_TITLE = {
   area: 'editor.setup.step.area.title',
   places: 'editor.setup.step.places.title',
@@ -41,7 +56,9 @@ export function BuildStep(props: BuildStepProps): ReactElement {
       ? t('editor.setup.build.notReady')
       : actions.build === undefined
         ? t('editor.setup.stub.action')
-        : null;
+        : model.buildBlock !== null
+          ? t(BLOCK_KEY[model.buildBlock] ?? 'editor.setup.build.notReady')
+          : null;
   const disabled = build.kind === 'inFlight' || reason !== null;
   const run = (): void => {
     if (props.replacesTrafficSetup === true) setConfirming(true);
@@ -87,17 +104,33 @@ export function BuildStep(props: BuildStepProps): ReactElement {
       )}
       {build.kind === 'none' ? <p>{t('editor.setup.build.noResult')}</p> : null}
       {build.kind === 'inFlight' ? (
-        <p role="status">{t('editor.setup.build.inFlight', { status: build.status })}</p>
+        <p role="status">
+          {t('editor.setup.build.inFlight', {
+            status: (() => {
+              const key = STATUS_KEY[build.status];
+              return key === undefined ? build.status : t(key);
+            })(),
+          })}
+        </p>
       ) : null}
       {build.kind === 'succeeded' ? (
         <div role="status">
           <p>{t('editor.setup.build.ready')}</p>
-          <p>
-            {t('editor.setup.build.counts', {
-              routed: String(build.routedTrips),
-              unroutable: String(build.unroutableTrips),
-            })}
-          </p>
+          {build.routedTrips === null || build.unroutableTrips === null ? (
+            <>
+              {build.requestedTrips === undefined ? null : (
+                <p>{t('editor.setup.build.requested', { trips: String(build.requestedTrips) })}</p>
+              )}
+              <p role="note">{t('editor.setup.build.routingUnknown')}</p>
+            </>
+          ) : (
+            <p>
+              {t('editor.setup.build.counts', {
+                routed: String(build.routedTrips),
+                unroutable: String(build.unroutableTrips),
+              })}
+            </p>
+          )}
           <TechnicalDetails>
             <p>{t('editor.setup.build.technical', { id: build.demandRevisionId })}</p>
           </TechnicalDetails>
@@ -109,6 +142,11 @@ export function BuildStep(props: BuildStepProps): ReactElement {
           <ErrorMessage error={build.error} />
           {failureCode === 'DEMAND_UNROUTABLE_THRESHOLD' ? (
             <p>{t('editor.setup.build.fixUnroutable')}</p>
+          ) : null}
+          {build.retryable === true && actions.retryBuild !== undefined ? (
+            <button type="button" onClick={actions.retryBuild}>
+              {t('editor.setup.build.retry')}
+            </button>
           ) : null}
           {fix !== null && fix !== 'area' ? (
             <button

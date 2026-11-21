@@ -14,6 +14,8 @@ import type { Attempt } from './attempts';
 import type { StudyAreaSelectorState } from '../study-area/study-area-state';
 import type { EditorRoute } from './route-params';
 import { emptyHistory } from '@simtj/scenario-engine';
+import { NOT_LOADED_ZONES, type ZoneState } from '../zones/zone-state';
+import { NOT_LOADED_DEMAND, type DemandState } from '../demand/demand-state';
 
 export type StudyArea = ContractOf<'StudyArea'>;
 export type Scenario = ContractOf<'Scenario'>;
@@ -87,8 +89,8 @@ export interface RouteDraft {
 export interface ProposalPreviewState {
   readonly kind: 'notBuilt';
 }
-export type ZoneState = { readonly kind: 'notLoaded' };
-export type DemandState = { readonly kind: 'notLoaded' };
+export type { ZoneState } from '../zones/zone-state';
+export type { DemandState } from '../demand/demand-state';
 export type { StudyAreaSelectorState };
 export interface CreateScenarioState {
   readonly kind: 'notBuilt';
@@ -151,8 +153,8 @@ export function initialEditorState(projectId: string, route: EditorRoute): Edito
     preview: null,
     save: { kind: 'idle' },
     routeDraft: null,
-    zones: { kind: 'notLoaded' },
-    demand: { kind: 'notLoaded' },
+    zones: NOT_LOADED_ZONES,
+    demand: NOT_LOADED_DEMAND,
     studyArea: null,
     createScenario: null,
     lastRunGate: null,

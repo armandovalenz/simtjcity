@@ -1,9 +1,11 @@
 // The step bodies the Setup_Panel shows by default: each reads the model and the permissions and
 // renders its step view. Replace `useSetupModel` (model/setup-model.ts) when the zones and demand
 // slices exist; nothing here changes.
-import { useState, type ReactElement } from 'react';
-import { useAvailability } from '../../session/store';
-import { useSetupModel } from '../model/setup-model';
+import { useMemo, useState, type ReactElement } from 'react';
+import { useAvailability, useEditorState } from '../../session/store';
+import { deriveSetupProgress } from '../progress/derive-setup-progress';
+import { setupInputsFromState } from '../progress/setup-inputs';
+import { useSetupModel } from '../model/use-setup-model';
 import type { StepBodies } from '../SetupPanel';
 import type { TripsView } from '../trips/simple-view';
 import { AreaStep } from './AreaStep';
@@ -47,7 +49,15 @@ function Trips(): ReactElement {
 function Build(): ReactElement {
   const { model, actions } = useSetupModel();
   const a = useAvailability();
-  return <BuildStep model={model} actions={actions} canBuild={a['demand.build']} ready={false} />;
+  const state = useEditorState();
+  // Building needs the three steps before it done (the Build step is not blocked).
+  const ready = useMemo(
+    () =>
+      deriveSetupProgress(setupInputsFromState(state)).steps.find((s) => s.id === 'build')
+        ?.status !== 'blocked',
+    [state],
+  );
+  return <BuildStep model={model} actions={actions} canBuild={a['demand.build']} ready={ready} />;
 }
 function Create(): ReactElement {
   const { model, actions } = useSetupModel();

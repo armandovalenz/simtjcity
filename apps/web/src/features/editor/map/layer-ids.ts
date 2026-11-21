@@ -37,6 +37,7 @@ export const IMAGE = Object.freeze({
   forward: 'ed-forward',
   back: 'ed-back',
   hatch: 'ed-hatch',
+  both: 'ed-both',
 } as const);
 
 /** The property that feature IDs are promoted from, so SUMO IDs such as `-123#1` work (1.4). */

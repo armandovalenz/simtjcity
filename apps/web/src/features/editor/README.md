@@ -29,30 +29,58 @@ Never imports a sibling feature, `src/app` or `maplibre-gl`.
 - **The map column has an explicit height** (`70vh`, min 480 px); with only `min-height` the
   Map_Provider's `height: 100%` resolved to 0 and the map never loaded.
 
-## scenario-setup-ux (presentation layer, `setup/`, `study-area/`, `map/BoxLayer.tsx`)
+## scenario-setup-ux (presentation layer, `setup/`, `study-area/`, `zones/`, `demand/`, `map/Zone*`)
 
 Spec: `.kiro/specs/scenario-setup-ux`. Presentation only: no contract, endpoint or service changed.
-
 Built and tested:
 
 - `setup/progress/` pure step status, To do list, and the session-to-inputs adapter.
 - `study-area/` box interaction reducer, cursor, hit test, whole-area, layers, pointer controller and
-  the selector slice (`study-area-state.ts`, wired into `session/reduce.ts` and the effect runner).
-  This is 2d-editor Requirement 18 (task 16) built early, because it did not exist.
-- `setup/SetupPanel.tsx` shell, `modal-guard.ts` (one modal at a time), `DetailsRegion.tsx`,
-  `MapKey.tsx` and the Layers menu, `label-budget`, `map-focus`, `starter-values`, entrance choice,
-  Simple trips view helpers, `createControlState`, error-to-step map.
-- Step views for Places, Entrances, Trips, Build and Create over an injected `SetupModel`.
+  the selector slice (2d-editor Requirement 18, task 16, built early because it did not exist).
+- `zones/` and `demand/` (2d-editor tasks 17 and 18, Requirements 19 to 22): `zones/zone-draft.ts`,
+  `zone-errors.ts`, `active-zone-set.ts`, the `zones` slice (`zone-state.ts`: draw, rename, kind,
+  corners, delete, link a gateway road, save with `zoneSets.create`); `demand/logic/` (draft, time
+  profile, Traffic_Input flags, `validateDemandDraft` over the shared demand-draft fixtures,
+  desire lines) and the `demand` slice (`demand-state.ts`: flags, cells, time profile, seed, build
+  with `demandBuilds.create`, a 2 s poll of `demandBuilds.get`, then `demandRevisions.get`). Both
+  slices are wired into `session/reduce.ts`, `effects.ts` and the effect runner (one pending poll per
+  tag).
+- `setup/model/` `build-model.ts` (pure session to `SetupModel`) and `use-setup-model.ts` (the hook
+  and its actions). Steps 2 to 6 now read real session state.
+- Step views: Places (cards, add, draw on the map, rename, kind, delete, link road, corners, save,
+  server errors by place name), Entrances (flags, two-way map and list selection), Trips (Simple and
+  Advanced over one draft, starter values, editable time of day and seed, row errors in words, total),
+  Build (request, progress, plain result, retry, error-to-step button), Create (name, choice).
+- Map: `map/zone-sources.ts`, `zone-layers.ts`, `zone-controller.ts`, `ZoneLayer.tsx`. Places as
+  outlines (solid inside, dashed and hatched outside), one label per place under the 12-label budget,
+  gateway icons with no text, the place being drawn, desire lines (width by volume, dashed for through
+  traffic), per-step Map_Focus dimming to 30 percent (places, gateways, desire lines and the road
+  network, never removed, Layers menu override), and `setup/MapPopover.tsx` (hover, focus, selection).
+- "Continue to {step}" button once a step is done. The panel follows the current step only until the
+  user works inside a step; it never jumps away from a control in use.
 
-Stubbed, because 2d-editor tasks 15 to 18 and contract G-03 are not done:
+Still stubbed or limited, and why:
 
-- `setup/model/setup-model.ts` `useSetupModel()` returns `UNAVAILABLE_MODEL` and no actions. Steps 2
-  to 6 therefore show a labeled "not loaded in this build yet" notice and disabled controls with a
-  reason. Their behavior is proven by component tests over a fixture model, not over session data.
-- No `zones` or `demand` session slice, no zone drawing tool, no demand draft persistence, no demand
-  build effect and poll, no `scenarios.create` call (its response contract is not registered).
-- Advanced trips view is a basic table of cells (edit volume, remove). Time profile is read-only.
-- No per-gateway text label layer exists on this branch, so there was none to replace: icons, zone
-  badges and popovers (R9.2, R9.3, R9.10) are not built. Map_Focus is a table plus a Layers menu; no
-  layer is dimmed yet, because the layers it names (zones, gateways, desire lines) do not exist.
-- Plain_Term catalog keys were added directly to the shared i18n files (shared-file change).
+- **Create scenario is disabled** with a visible reason. `scenarios.create` needs
+  `CreateScenarioResponse`, which `@simtj/contracts` does not register (G-03). Request to
+  contracts-agent. Everything before it works.
+- **Zone sets cannot be read back.** `zoneSets.list`, `zoneSets.get`, the zones artifact route and
+  `demandRevisions.list` have no registered contract (G-03). A zone set saved in an earlier visit does
+  not load, and the Places step says so. The slice holds only what this session saved. The list of
+  traffic setups in the Create step holds only the ones built in this session.
+- **Routed and unroutable trip counts are not shown.** They live in the demand manifest, which no
+  registered read returns. The Build result shows the trips requested and says the routing counts are
+  not available yet.
+- **Server-derived source and sink roads of inside places are unknown** to the browser, so
+  `validateDemandDraft` skips checks 12 and 13 for them; the server still reports them.
+- **`maxDemandTrips` is a server limit**, not a contract constant. Starter values use a fixed budget
+  of 20,000 trips (`STARTER_TRIP_BUDGET`); the cap hint "{n} of {cap} allowed" is not shown.
+- Two-way roads: linking a road also links its twin (the other direction), because the map selects
+  the canonical edge only. Each direction is marked separately in "Entrances and exits"; the row name
+  says "toward" or "away from the study area".
+- `gatewayCandidateEdges` (G-04) is not exported by `@simtj/geospatial`, so there is no candidate list
+  for linking roads; the user selects a road on the map or in the road list.
+- Plain_Term catalog keys were added directly to the shared i18n files (additive, shared-file change,
+  needs web-shell-agent review): about 85 `editor.setup.*` keys in both locales.
+- `contract-prerequisites.test.ts` still has two failures that exist on `main` (the `ScenarioPage` and
+  `PlanningRequestAccepted` gap tests; both contracts are now registered). Not touched.

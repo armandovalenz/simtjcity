@@ -80,6 +80,11 @@ export function SetupPanel(props: SetupPanelProps = {}): ReactElement {
     }
     headings.current.get(open)?.focus();
   }, [open, focusTick]);
+  // A new load (another study area or scenario) starts over: the panel follows the current step.
+  const loadToken = state.loadToken;
+  useEffect(() => {
+    setChosen(null);
+  }, [loadToken]);
   // One polite announcement per status change or new To do item (R10.5). Not on first render.
   const previous = useRef<{ statuses: string; todo: readonly string[] } | null>(null);
   useEffect(() => {
@@ -107,7 +112,15 @@ export function SetupPanel(props: SetupPanelProps = {}): ReactElement {
   }, [progress, todo, t]);
   const headingId = 'ed-setup-heading';
   return (
-    <section aria-labelledby={headingId}>
+    <section
+      aria-labelledby={headingId}
+      onFocusCapture={(event) => {
+        // Once the user works inside a step, the panel stays on it. It never jumps away while a
+        // control is in use (a second entrance road, say); "Continue" moves on when they choose.
+        const body = event.target.closest('[id^="ed-setup-body-"]');
+        if (body !== null) setChosen(body.id.replace('ed-setup-body-', '') as StepId);
+      }}
+    >
       <h3 id={headingId}>{t('editor.setup.region.setup')}</h3>
       <TodoList
         items={todo}
@@ -169,6 +182,21 @@ export function SetupPanel(props: SetupPanelProps = {}): ReactElement {
                     </p>
                   )}
                   {step.status === 'blocked' ? null : (bodies[step.id]?.() ?? <StubBody />)}
+                  {step.status === 'done' && index < progress.steps.length - 1 ? (
+                    <p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = progress.steps[index + 1];
+                          if (next !== undefined) go(next.id, null);
+                        }}
+                      >
+                        {t('editor.setup.step.continue', {
+                          step: t(TITLE[(progress.steps[index + 1] as { id: StepId }).id]),
+                        })}
+                      </button>
+                    </p>
+                  ) : null}
                   <details>
                     <summary style={SUMMARY_STYLE}>{t('editor.setup.help.summary')}</summary>
                     <p>{t(HELP[step.id])}</p>

@@ -42,6 +42,21 @@ import {
   reduceStudyAreaApi,
   type StudyAreaEvent,
 } from '../study-area/study-area-state';
+import {
+  DEMAND_EVENT_TYPES,
+  initialDemand,
+  reduceDemand,
+  reduceDemandApi,
+  type DemandEvent,
+} from '../demand/demand-state';
+import {
+  ZONE_EVENT_TYPES,
+  hasUnsavedZoneChanges,
+  initialZones,
+  reduceZones,
+  reduceZonesApi,
+  type ZoneEvent,
+} from '../zones/zone-state';
 
 export interface ReducerEnv {
   newAttemptKey(): string;
@@ -109,7 +124,9 @@ function finalize(
     out.push({ kind: 'busRunGate', gate });
     state = { ...state, lastRunGate: gate };
   }
-  const wantUnload = hasUnsavedChanges(state) && !state.readOnly;
+  // In Area_Mode there is no Working_Patch_Set: only an unsaved zone draft is guarded (25.4).
+  const wantUnload =
+    (hasUnsavedChanges(state) && !state.readOnly) || hasUnsavedZoneChanges(state.zones);
   if (wantUnload !== state.beforeUnloadRegistered) {
     out.push({ kind: 'beforeUnload', register: wantUnload });
     state = { ...state, beforeUnloadRegistered: wantUnload };
@@ -126,8 +143,16 @@ export function reduce(prev: EditorState, event: EditorEvent, env: ReducerEnv): 
 function isStudyAreaEvent(event: EditorEvent): event is StudyAreaEvent {
   return (STUDY_AREA_EVENT_TYPES as readonly string[]).includes(event.type);
 }
+function isZoneEvent(event: EditorEvent): event is ZoneEvent {
+  return (ZONE_EVENT_TYPES as readonly string[]).includes(event.type);
+}
+function isDemandEvent(event: EditorEvent): event is DemandEvent {
+  return (DEMAND_EVENT_TYPES as readonly string[]).includes(event.type);
+}
 function reduceInner(state: EditorState, event: EditorEvent, env: ReducerEnv): Reduced {
   if (isStudyAreaEvent(event)) return reduceStudyArea(state, event, env);
+  if (isZoneEvent(event)) return reduceZones(state, event, env);
+  if (isDemandEvent(event)) return reduceDemand(state, event, env);
   switch (event.type) {
     case 'loadRequested':
       return startLoad(state, event.route, event.projectId, env);
@@ -376,6 +401,10 @@ function onApiResult(
   if (tag === 'fixtureBoundary' || tag === 'areaCreate' || tag === 'areaPoll') {
     return reduceStudyAreaApi(state, tag, result, env);
   }
+  if (tag === 'zoneSetCreate') return reduceZonesApi(state, result);
+  if (tag === 'demandBuildCreate' || tag === 'demandBuildPoll' || tag === 'demandRevision') {
+    return reduceDemandApi(state, tag, result, env);
+  }
   if (tag === 'save') return onSaveResult(state, result);
   if (tag === 'saveHead') return onSaveHeadResult(state, result);
   if (state.load.kind !== 'loading') return same(state);
@@ -533,6 +562,8 @@ function complete(state: EditorState, progress: LoadProgress, env: ReducerEnv): 
         area: areaContext,
         readOnly: true,
         canSave: env.availability.save,
+        zones: initialZones(area.areaId, area.networkRevisionId ?? ''),
+        demand: initialDemand(),
       },
       effects,
     };

@@ -5,7 +5,7 @@ import { applyPatchSet } from '@simtj/scenario-engine';
 import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 import { useMap, useT } from '../../../shared';
 import { cameraStoreKey, parseCameraEntry, type CameraView } from '../session/camera-store';
-import { useDispatch, useEditorState, useRegisterMapControls } from '../session/store';
+import { useDispatch, useEditorState, useGetState, useRegisterMapControls } from '../session/store';
 import { desiredFeatureState } from './feature-state';
 import { clickToEvent } from './interactions';
 import { SRC } from './layer-ids';
@@ -26,6 +26,7 @@ export function NetworkOverlay(): ReactElement | null {
   const t = useT();
   const state = useEditorState();
   const dispatch = useDispatch();
+  const getState = useGetState();
   const register = useRegisterMapControls();
   const controller = useRef<OverlayController | null>(null);
   const area = state.area;
@@ -74,6 +75,9 @@ export function NetworkOverlay(): ReactElement | null {
   useEffect(() => {
     if (port === null || area === null) return undefined;
     const onClick = (event: MapClickEvent): void => {
+      // While a place is being drawn, a click places a corner and selects nothing.
+      const zones = getState().zones;
+      if (zones.kind === 'ready' && zones.drawing !== null) return;
       const next = clickToEvent(area.featureIndex, area.context.networkRevisionId, event.lngLat);
       if (next !== null) dispatch(next);
     };
@@ -95,7 +99,7 @@ export function NetworkOverlay(): ReactElement | null {
       port.off('click', onClick);
       port.off('move', onMove);
     };
-  }, [port, area, dispatch]);
+  }, [port, area, dispatch, getState]);
 
   // "Show on map" and the first camera (1.6, 1.7).
   useEffect(() => {

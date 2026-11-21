@@ -7,6 +7,7 @@ import { useT, type MessageKey } from '../../../../shared';
 import { useEditorState } from '../../session/store';
 import { ENTRANCE_CHOICES, choiceOf, countChoices, type EntranceChoice } from '../entrances/choice';
 import type { SetupActions, SetupModel } from '../model/setup-model';
+import { useMapFocusOptional } from '../focus/map-focus-context';
 import { scrollIntoViewIfAble } from '../scroll';
 import { TechnicalDetails } from '../TechnicalDetails';
 const CHOICE_KEY: Readonly<Record<EntranceChoice, MessageKey>> = {
@@ -26,17 +27,27 @@ export interface EntrancesStepProps {
 export function EntrancesStep(props: EntrancesStepProps): ReactElement {
   const t = useT();
   const { model, actions } = props;
-  const selection = useEditorState().selection;
+  const session = useEditorState();
+  const selection = session.selection;
+  const edges = session.area?.context.edges;
   const rows = useRef(new Map<string, HTMLElement | null>());
+  const hover = useMapFocusOptional();
   const outside = model.places.filter((p) => p.kind === 'SURROUNDING');
   // Map to list: a selected road scrolls its row into view and focuses it (R5.6).
+  // Only a selection that changes while this step is open moves focus; opening the step with a
+  // road already selected leaves focus on the step heading (R11.2).
+  const seenSelection = useRef(selection);
   useEffect(() => {
+    if (seenSelection.current === selection) return;
+    seenSelection.current = selection;
     if (selection?.kind !== 'edge') return;
-    const row = rows.current.get(selection.id);
+    // The map selects the canonical edge; its twin may be the one that is linked.
+    const twin = edges?.get(selection.id)?.twinEdgeId ?? null;
+    const row = rows.current.get(selection.id) ?? (twin === null ? null : rows.current.get(twin));
     if (row === undefined || row === null) return;
     scrollIntoViewIfAble(row);
     row.focus();
-  }, [selection]);
+  }, [selection, edges]);
   const editable = props.canEdit && props.locked !== true;
   return (
     <div>
@@ -69,6 +80,18 @@ export function EntrancesStep(props: EntrancesStepProps): ReactElement {
                   <li
                     key={g.edgeId}
                     tabIndex={-1}
+                    onFocus={() => {
+                      hover?.setHover({ kind: 'gateway', edgeId: g.edgeId });
+                    }}
+                    onBlur={(event) => {
+                      if (!event.currentTarget.contains(event.relatedTarget)) hover?.setHover(null);
+                    }}
+                    onMouseEnter={() => {
+                      hover?.setHover({ kind: 'gateway', edgeId: g.edgeId });
+                    }}
+                    onMouseLeave={() => {
+                      hover?.setHover(null);
+                    }}
                     ref={(el) => {
                       rows.current.set(g.edgeId, el);
                     }}

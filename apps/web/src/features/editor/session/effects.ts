@@ -14,7 +14,11 @@ export type EditorEndpointId =
   | 'areas.create'
   | 'fixtureBoundary.get'
   | 'network.artifact'
-  | 'network.featureIndex';
+  | 'network.featureIndex'
+  | 'zoneSets.create'
+  | 'demandBuilds.create'
+  | 'demandBuilds.get'
+  | 'demandRevisions.get';
 
 /** Which request an `apiResult` event answers. */
 export type ApiTag =
@@ -29,7 +33,11 @@ export type ApiTag =
   | 'saveHead'
   | 'fixtureBoundary'
   | 'areaCreate'
-  | 'areaPoll';
+  | 'areaPoll'
+  | 'zoneSetCreate'
+  | 'demandBuildCreate'
+  | 'demandBuildPoll'
+  | 'demandRevision';
 
 export type ArtifactSchemaId = 'roads' | 'networkIdIndex' | 'featureIndex' | 'interventions';
 
@@ -70,6 +78,6 @@ export type Effect =
   | { readonly kind: 'cameraRestore' }
   | { readonly kind: 'fitFeatures'; readonly ids: readonly string[] }
   | { readonly kind: 'pollSchedule'; readonly tag: ApiTag; readonly delayMs: number }
-  | { readonly kind: 'pollStop' }
+  | { readonly kind: 'pollStop'; readonly tag?: ApiTag }
   | { readonly kind: 'navigate'; readonly search: string }
   | { readonly kind: 'beforeUnload'; readonly register: boolean };

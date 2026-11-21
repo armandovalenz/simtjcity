@@ -391,3 +391,32 @@ export function must<T>(value: T | null | undefined, what = 'value'): T {
   if (value === null || value === undefined) throw new Error(`expected ${what}`);
   return value;
 }
+
+/** A state that finished loading a READY study area in Area_Mode (no scenario, no patch set). */
+export function areaLoadedState(
+  env: ReducerEnv,
+  roads: RoadsFeatureCollection = smallRoads(),
+): EditorState {
+  const route = parseEditorRoute(`areaId=${AREA_ID}`);
+  const started = drive(initialEditorState(PROJECT_ID, route), env, [
+    { type: 'loadRequested', route, projectId: PROJECT_ID },
+  ]);
+  const token = started.state.loadToken;
+  const net = roads.networkRevisionId;
+  return drive(started.state, env, [
+    { type: 'apiResult', tag: 'area', token, result: ok(studyArea({ networkRevisionId: net })) },
+    { type: 'artifactResult', role: 'roads', token, outcome: { ok: true, value: roads } },
+    {
+      type: 'artifactResult',
+      role: 'networkIdIndex',
+      token,
+      outcome: { ok: true, value: indexOf(roads) },
+    },
+    {
+      type: 'artifactResult',
+      role: 'featureIndex',
+      token,
+      outcome: { ok: true, value: { ...FEATURE_INDEX_STUB, networkRevisionId: net } },
+    },
+  ]).state;
+}

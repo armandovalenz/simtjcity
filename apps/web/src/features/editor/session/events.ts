@@ -7,6 +7,8 @@ import type { RouteDraft, Selection } from './editor-state';
 import type { EditorRoute } from './route-params';
 import type { ClientError } from '../../../shared';
 import type { StudyAreaEvent } from '../study-area/study-area-state';
+import type { ZoneEvent } from '../zones/zone-state';
+import type { DemandEvent } from '../demand/demand-state';
 
 export type ArtifactOutcome =
   | { readonly ok: true; readonly value: unknown }
@@ -49,4 +51,7 @@ export type EditorEvent =
   | { readonly type: 'showOnMap'; readonly ids: readonly string[] }
   | { readonly type: 'loadRetry' }
   // Study area selector (scenario-setup-ux Step 1, 2d-editor Requirement 18)
-  | StudyAreaEvent;
+  | StudyAreaEvent
+  // Zones and demand (2d-editor Requirements 19 to 22, scenario-setup-ux steps 2 to 6)
+  | ZoneEvent
+  | DemandEvent;

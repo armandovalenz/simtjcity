@@ -35,7 +35,7 @@ export function CreateScenarioStep(props: CreateScenarioStepProps): ReactElement
     state !== 'enabled'
       ? t(REASON_KEY[state])
       : actions.create === undefined
-        ? t('editor.setup.stub.action')
+        ? t('editor.setup.create.unavailable')
         : null;
   const chosen = model.demandRevisions.find(
     (d) => d.demandRevisionId === model.selectedDemandRevisionId,

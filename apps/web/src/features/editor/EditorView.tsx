@@ -16,6 +16,8 @@ import { TransitRouteEditor } from './panels/TransitRouteEditor';
 import { useDispatch, useEditorState } from './session/store';
 import { UnsavedGuard } from './session/unsaved-guard';
 import { DetailsRegion } from './setup/DetailsRegion';
+import { ZoneLayer } from './map/ZoneLayer';
+import { MapFocusProvider } from './setup/focus/map-focus-context';
 import { MapDecor } from './setup/MapDecor';
 import { ModalGuardProvider } from './setup/modal-slot';
 import { SetupPanel } from './setup/SetupPanel';
@@ -111,6 +113,7 @@ export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): Re
         <div style={{ height: '70vh', minHeight: 480, position: 'relative' }}>
           <MapProvider initialView={INITIAL_VIEW}>
             <NetworkOverlay />
+            {areaMode ? <ZoneLayer /> : null}
             {props.mapChildren}
           </MapProvider>
           {areaMode ? <MapDecor /> : null}
@@ -123,7 +126,7 @@ export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): Re
     <section aria-labelledby="ed-title" onKeyDown={onKeyDown}>
       <h2 id="ed-title">{t('editor.title')}</h2>
       <ModalGuardProvider>
-        {body}
+        <MapFocusProvider>{body}</MapFocusProvider>
         <UnsavedGuard />
       </ModalGuardProvider>
     </section>

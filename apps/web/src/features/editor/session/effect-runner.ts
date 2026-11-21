@@ -25,6 +25,10 @@ import {
   versionsArtifact,
   versionsCreate,
   versionsGet,
+  demandBuildsCreate,
+  demandBuildsGet,
+  demandRevisionsGet,
+  zoneSetsCreate,
 } from '../endpoints';
 import {
   CAMERA_WRITE_INTERVAL_MS,
@@ -73,6 +77,10 @@ const ENDPOINTS = {
   'fixtureBoundary.get': fixtureBoundaryGet,
   'network.artifact': networkArtifact,
   'network.featureIndex': networkFeatureIndex,
+  'zoneSets.create': zoneSetsCreate,
+  'demandBuilds.create': demandBuildsCreate,
+  'demandBuilds.get': demandBuildsGet,
+  'demandRevisions.get': demandRevisionsGet,
 } as const satisfies Record<EditorEndpointId, unknown>;
 
 function clientError(
@@ -117,7 +125,8 @@ function parseArtifact(role: ArtifactSchemaId, json: unknown): ArtifactParse {
 export function createEffectRunner(deps: RunnerDeps): EffectRunner {
   const writer = cameraWriter(deps.now);
   let cancelFlush: (() => void) | null = null;
-  let cancelPoll: (() => void) | null = null;
+  // One pending poll per tag, so a study area poll and a demand build poll never cancel each other.
+  const polls = new Map<string, () => void>();
   let lastCamera: CameraView | null = null;
   let meta: {
     scenarioVersionId: string | null;
@@ -227,16 +236,25 @@ export function createEffectRunner(deps: RunnerDeps): EffectRunner {
         deps.fitFeatures(effect.ids);
         return;
       case 'pollSchedule':
-        // Only the study area poll exists so far; proposal and demand polls come with tasks 14, 18.
-        cancelPoll?.();
-        cancelPoll = deps.schedule(() => {
-          cancelPoll = null;
-          if (!disposed) dispatch({ type: 'studyAreaPollDue' });
-        }, effect.delayMs);
+        polls.get(effect.tag)?.();
+        polls.set(
+          effect.tag,
+          deps.schedule(() => {
+            polls.delete(effect.tag);
+            if (disposed) return;
+            if (effect.tag === 'demandBuildPoll') dispatch({ type: 'demandBuildPollDue' });
+            else dispatch({ type: 'studyAreaPollDue' });
+          }, effect.delayMs),
+        );
         return;
       case 'pollStop':
-        cancelPoll?.();
-        cancelPoll = null;
+        if (effect.tag === undefined) {
+          for (const cancel of polls.values()) cancel();
+          polls.clear();
+        } else {
+          polls.get(effect.tag)?.();
+          polls.delete(effect.tag);
+        }
         return;
       case 'navigate':
         deps.navigate(effect.search);
@@ -255,8 +273,8 @@ export function createEffectRunner(deps: RunnerDeps): EffectRunner {
       disposed = true;
       cancelFlush?.();
       cancelFlush = null;
-      cancelPoll?.();
-      cancelPoll = null;
+      for (const cancel of polls.values()) cancel();
+      polls.clear();
     },
   };
 }

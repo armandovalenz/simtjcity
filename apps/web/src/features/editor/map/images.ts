@@ -127,6 +127,25 @@ export const IMAGE_SPECS: readonly ImageSpec[] = [
     },
   },
   {
+    id: IMAGE.both,
+    size: 32,
+    pixelRatio: 2,
+    draw: (ctx, s) => {
+      ctx.fillStyle = INK;
+      // Two triangles pointing away from each other: cars enter and leave here.
+      poly(ctx, [
+        [s * 0.5, s * 0.2],
+        [s * 0.9, s * 0.5],
+        [s * 0.5, s * 0.8],
+      ]);
+      poly(ctx, [
+        [s * 0.5, s * 0.2],
+        [s * 0.1, s * 0.5],
+        [s * 0.5, s * 0.8],
+      ]);
+    },
+  },
+  {
     id: IMAGE.hatch,
     size: 16,
     pixelRatio: 1,

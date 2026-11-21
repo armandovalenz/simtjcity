@@ -1,12 +1,20 @@
-// Adapter from the editor session to `SetupInputs` (see the STUB BOUNDARY in
-// derive-setup-progress.ts). Reads only what the session holds today:
-//  - the study area: the selector slice while one is being prepared, else the loaded area;
-//  - whether a scenario version is open.
-// STUBBED until 2d-editor tasks 15 to 18 land their slices: the `zones` and `demand` slices are
-// `{ kind: 'notLoaded' }` placeholders, so places, entrances, trips and build read as empty. This
-// never reports an unknown value as done.
+// Adapter from the editor session to `SetupInputs` (see derive-setup-progress.ts). Reads the study
+// area (selector slice while one is being prepared, else the loaded area), whether a scenario
+// version is open, and, in Area mode, the `zones` and `demand` slices. Where a slice is not loaded
+// it reads as empty: an unknown value is never reported as done.
+import { demandIssues, effectiveDraft, requestedTrips } from '../../demand/demand-state';
+import { draftFingerprint } from '../../demand/logic/demand-draft';
 import type { EditorState } from '../../session/editor-state';
-import { EMPTY_SETUP_INPUTS, type AreaStatus, type SetupInputs } from './derive-setup-progress';
+import { hasUnsavedZoneChanges } from '../../zones/zone-state';
+import { surroundingInputs } from '../entrances/choice';
+import { placesOf } from '../model/build-model';
+import {
+  EMPTY_SETUP_INPUTS,
+  type AreaStatus,
+  type BuildInput,
+  type SetupInputs,
+} from './derive-setup-progress';
+
 function areaStatusOf(state: EditorState): AreaStatus {
   const prepare = state.studyArea?.prepare;
   if (prepare?.kind === 'tracking') return prepare.area.status;
@@ -20,10 +28,43 @@ function areaStatusOf(state: EditorState): AreaStatus {
   }
   return 'NONE';
 }
+
 export function setupInputsFromState(state: EditorState): SetupInputs {
-  return {
+  const base: SetupInputs = {
     ...EMPTY_SETUP_INPUTS,
     areaStatus: areaStatusOf(state),
     scenarioExists: state.mode === 'version' && state.version !== null,
+  };
+  const z = state.zones;
+  const d = state.demand;
+  const draft = effectiveDraft(state);
+  if (z.kind !== 'ready' || d.kind !== 'ready' || draft === null) return base;
+  const places = placesOf(state, { nameOf: (edgeId) => edgeId });
+  const revision = z.activeZoneSetRevisionId;
+  const build: BuildInput =
+    d.build.kind === 'idle'
+      ? { kind: 'none' }
+      : d.build.kind === 'inFlight'
+        ? { kind: 'inFlight' }
+        : d.build.kind === 'failed'
+          ? { kind: 'failed' }
+          : {
+              kind: 'succeeded',
+              zoneSetRevisionId: d.build.revision.zoneSetRevisionId,
+              draftFingerprint: d.build.fingerprint,
+            };
+  return {
+    ...base,
+    zoneSetReady: revision !== null && !hasUnsavedZoneChanges(z) && z.draft.zones.length > 0,
+    zoneSetRevisionId: revision,
+    internalZoneCount: places.filter((p) => p.kind === 'INTERNAL').length,
+    totalZoneCount: places.length,
+    surrounding: surroundingInputs(places, draft.odMatrix),
+    positiveCellCount: draft.odMatrix.filter((c) => c.vehiclesPerHour > 0).length,
+    draftCellCount: draft.odMatrix.length,
+    draftHasErrors: demandIssues(state).length > 0,
+    totalTrips: requestedTrips(draft),
+    draftFingerprint: revision === null ? '' : draftFingerprint(draft, revision),
+    build,
   };
 }

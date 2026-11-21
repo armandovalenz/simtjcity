@@ -285,3 +285,41 @@ describe('Feature: 2d-editor Effect_Runner (Requirements 1.6, 6.5, 13.1 to 13.3,
     expect(JSON.parse(must(d.stored[1])[1])).toMatchObject({ zoom: 11 });
   });
 });
+
+describe('Effect_Runner polls (scenario-setup-ux)', () => {
+  it('keeps one pending poll per tag, so a demand build poll never cancels a study area poll', () => {
+    const cancelled: string[] = [];
+    const fired: EditorEvent[] = [];
+    const timers: Array<{ fn: () => void; ms: number; id: number }> = [];
+    let next = 0;
+    const d = deps({
+      schedule: (fn, ms) => {
+        const id = (next += 1);
+        timers.push({ fn, ms, id });
+        return () => {
+          cancelled.push(String(id));
+        };
+      },
+    });
+    const runner = createEffectRunner(d);
+    const dispatch = (e: EditorEvent): void => {
+      fired.push(e);
+    };
+    runner.run(
+      [
+        { kind: 'pollSchedule', tag: 'areaPoll', delayMs: 2000 },
+        { kind: 'pollSchedule', tag: 'demandBuildPoll', delayMs: 1500 },
+      ],
+      dispatch,
+    );
+    expect(cancelled).toEqual([]);
+    for (const timer of timers) timer.fn();
+    expect(fired.map((e) => e.type)).toEqual(['studyAreaPollDue', 'demandBuildPollDue']);
+    // Rescheduling one tag cancels only that tag; pollStop with a tag stops only it.
+    runner.run([{ kind: 'pollSchedule', tag: 'demandBuildPoll', delayMs: 2000 }], dispatch);
+    runner.run([{ kind: 'pollSchedule', tag: 'demandBuildPoll', delayMs: 2000 }], dispatch);
+    expect(cancelled).toEqual(['3']);
+    runner.run([{ kind: 'pollStop', tag: 'demandBuildPoll' }], dispatch);
+    expect(cancelled).toEqual(['3', '4']);
+  });
+});

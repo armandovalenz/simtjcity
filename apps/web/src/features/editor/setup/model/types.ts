@@ -9,6 +9,8 @@ export interface PlaceVM {
   readonly kind: ZoneKind;
   /** Gateway_Edges linked to this zone, with the user's current mark on each. */
   readonly gateways: readonly GatewayVM[];
+  /** Corners as an open ring, `[longitude, latitude]`. Absent in view-only fixtures. */
+  readonly vertices?: readonly (readonly [number, number])[];
 }
 export interface GatewayVM {
   readonly edgeId: string;

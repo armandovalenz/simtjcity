@@ -59,8 +59,9 @@ class EventSink(Protocol):
     def publish(self, event: Mapping[str, Any], *, project_id: str) -> None: ...
 
 
-# (vehicleId, x, y, speedMps, angle) in SUMO local coordinates.
-RawVehicle = tuple[str, float, float, float, float]
+# (vehicleId, x, y, speedMps, angle, vTypeId) in SUMO local coordinates; ``vTypeId`` is SUMO's
+# vType ID, mapped to a vehicle class by the pipeline.
+RawVehicle = tuple[str, float, float, float, float, str]
 
 
 class EngineControl(Protocol):

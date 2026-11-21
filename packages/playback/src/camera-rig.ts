@@ -1,10 +1,10 @@
-// Camera_Rig (Requirements 16.2, 16.3, 16.4, 16.18, 17.4 to 17.7, 17.9, 17.11). Pure view
+// Camera_Rig (Requirements 21.2, 21.3, 21.4, 21.18, 22.4 to 22.7, 22.9, 22.11). Pure view
 // and follow math: no map, no DOM, no clock. The follow smoothing runs on the real
-// (wall-clock) frame delta, never on the clock's scaled delta (16.18, PB-16).
+// (wall-clock) frame delta, never on the clock's scaled delta (21.18, PB-29).
 //
 // Internally the follow state is kept in a local east-north plane (metres) around a fixed
 // origin, so that splitting one total `dt` into different steps gives the same camera to
-// far better than the 1e-9 m of Property 21; longitude and latitude are derived from it.
+// far better than the 1e-9 m of Property 25; longitude and latitude are derived from it.
 import type { BboxWgs84 } from '@simtj/contracts';
 import {
   CAMERA_MAX_DT_SECONDS,
@@ -75,7 +75,7 @@ function shortestDelta(from: number, to: number): number {
   return d === -180 ? 180 : d;
 }
 
-/** Pitch, zoom and center inside their limits; bearing wrapped to (-180, 180] (16.2, 16.3). */
+/** Pitch, zoom and center inside their limits; bearing wrapped to (-180, 180] (21.2, 21.3). */
 export function clampView(v: RigView, l: RigLimits): RigView {
   const [minLon, minLat, maxLon, maxLat] = l.bounds;
   return {
@@ -90,7 +90,7 @@ export function clampView(v: RigView, l: RigLimits): RigView {
 }
 
 /**
- * One keyboard or button step (16.4). A pan is a fraction of the viewport and is
+ * One keyboard or button step (21.4). A pan is a fraction of the viewport and is
  * screen-relative: "up" is toward the current bearing. The result is clamped.
  */
 export function applyCameraOp(
@@ -213,7 +213,7 @@ export function initialFollowState(): FollowState {
 
 /**
  * Follow rate per second: `rateAt1x` at speed 1 up to `rateAt16x` at speed 16,
- * linear on `log2(speed)`, and the 1x rate below 1 (17.4). Non-decreasing in speed.
+ * linear on `log2(speed)`, and the 1x rate below 1 (22.4). Non-decreasing in speed.
  */
 export function followRateForSpeed(
   speedMultiplier: number,
@@ -246,7 +246,7 @@ function clampPlane(origin: LngLat, m: Plane, bounds: BboxWgs84): Plane {
   return [clamp(m[0], lo[0], hi[0]), clamp(m[1], lo[1], hi[1])];
 }
 
-/** Moves `focus` only by the part of the offset that exceeds the Deadzone (17.5). */
+/** Moves `focus` only by the part of the offset that exceeds the Deadzone (22.5). */
 function deadzone(focus: number, target: number, half: number): number {
   const offset = target - focus;
   if (Math.abs(offset) <= half) return focus;
@@ -254,7 +254,7 @@ function deadzone(focus: number, target: number, half: number): number {
 }
 
 /**
- * One follow step (17.4 to 17.7, 17.9, 17.11). `wallDtSeconds` is the real frame
+ * One follow step (22.4 to 22.7, 22.9, 22.11). `wallDtSeconds` is the real frame
  * delta, clamped here to `[0, maxDtSeconds]`; the clock's scaled delta never reaches
  * the rig. Returns a center, a bearing and a vertical offset, never a pitch or zoom.
  */
@@ -285,7 +285,7 @@ export function stepFollow(
   ): FollowStep => {
     const [minLon, minLat, maxLon, maxLat] = l.bounds;
     const raw = fromPlane(origin, cameraM);
-    // Rounding in the plane round trip must never put the center outside the bounds (16.3).
+    // Rounding in the plane round trip must never put the center outside the bounds (21.3).
     const camera: LngLat = [clamp(raw[0], minLon, maxLon), clamp(raw[1], minLat, maxLat)];
     return {
       state: {
@@ -347,7 +347,7 @@ export function stepFollow(
   ];
   const goal = clampPlane(origin, [focusM[0] + lookAhead[0], focusM[1] + lookAhead[1]], l.bounds);
 
-  // A far target is a cut (17.9).
+  // A far target is a cut (22.9).
   const distance = Math.hypot(goal[0] - s.cameraM[0], goal[1] - s.cameraM[1]);
   if (distance > p.snapDistanceMeters) {
     return finish(focusM, goal, s.bearing as number, s.verticalOffsetM, s.verticalSpeedMps, true);
@@ -361,7 +361,7 @@ export function stepFollow(
     s.cameraM[1] + (goal[1] - s.cameraM[1]) * alpha,
   ];
 
-  // Bearing: ease by the shortest arc, then cap the turn per second (17.7).
+  // Bearing: ease by the shortest arc, then cap the turn per second (22.7).
   const current = s.bearing as number;
   const maxTurn = p.maxRotationDegPerSecond * dt;
   const eased = shortestDelta(current, heading) * alpha;

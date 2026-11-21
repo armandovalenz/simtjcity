@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -39,7 +40,7 @@ export default defineConfig({
       },
     ],
   },
-  plugins: [react(), devRuntimeConfig()],
+  plugins: [react(), tailwindcss(), devRuntimeConfig()],
   define: {
     __SIMTJ_TEST_BUILD__: JSON.stringify(testBuild),
     __SIMTJ_E2E_CLIENT_ID__: JSON.stringify(process.env['SIMTJ_E2E_CLIENT_ID'] ?? ''),

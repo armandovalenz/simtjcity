@@ -20,3 +20,5 @@ export default function RealtimeFeature(props: {
 }
 
 export { createRealtimeController } from './client/controller';
+export { useLiveVehiclePoints } from './live-points/useLiveVehiclePoints';
+export type { LiveVehicleProperties, LiveVehiclePoints } from './live-points/live-points';

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.1",
+  "runId": "run-001",
+  "networkRevisionId": "net-001",
+  "chunkIndex": 101,
+  "startSeconds": 0,
+  "endSeconds": 86400,
+  "signals": [
+    {
+      "tlsId": "J12",
+      "linkCount": 8,
+      "initial": "GGggrrrr",
+      "changes": [
+        {
+          "t": 32,
+          "state": "yyyyrrrr"
+        },
+        {
+          "t": 35,
+          "state": "rrrrGGgg"
+        }
+      ]
+    }
+  ]
+}

@@ -64,6 +64,16 @@ class Store(Protocol):
 
     def put_if_absent(self, item: dict[str, Any]) -> bool: ...
 
+    def swap_attribute(
+        self, pk: str, sk: str, name: str, expected: dict[str, Any], new: dict[str, Any]
+    ) -> bool:
+        """``SET name = new`` when the map attribute ``name`` equals ``expected`` (one writer wins).
+
+        Used only for ``StudyArea.defaultDemand`` (D-15, requirement 30). ``False`` when the
+        comparison fails or the item does not exist.
+        """
+        ...
+
 
 class Blobs(Protocol):
     """Artifact_Bucket."""

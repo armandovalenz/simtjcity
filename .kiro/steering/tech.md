@@ -14,6 +14,7 @@ decision is in the register in `docs/ARCHITECTURE_V2.md`.
 - React 18+ with TypeScript, strict mode.
 - MapLibre GL JS for 2D editing and 3D building extrusions.
 - Three.js for vehicle overlays on top of the MapLibre scene.
+- Tailwind CSS v4 via `@tailwindcss/vite` (pinned exactly, ADR-012) with a CSS-variable theme from `design/DESIGN.md` tokens, single source in `apps/web/src/shared`. No runtime CSS-in-JS, no inline `<style>` or `style={}`. Fonts self-hosted as WOFF2, no Google Fonts.
 - Licensed vector tiles from a provider. Never copy or cache tiles into S3 or git.
 
 **Geospatial**
@@ -39,8 +40,11 @@ decision is in the register in `docs/ARCHITECTURE_V2.md`.
 - API Gateway + Lambda for short request/response operations.
 - Step Functions **Standard** with `ecs:runTask.sync` for the simulation workflow.
 - ECS Fargate, Linux **ARM64** (Graviton), running the SUMO image.
-- AWS IoT Core, authenticated MQTT over WSS, for run status and bounded telemetry
-  samples. Full trajectories go to S3 — MQTT is neither database nor bulk transport.
+- AWS IoT Core, authenticated MQTT over WSS, for run status and sampled live
+  telemetry that carries every vehicle (ADR-013). One sample may be split into
+  parts so each message stays under the IoT Core 128 KB payload limit, with a
+  safety ceiling on parts. Full trajectories go to S3 — MQTT is neither database
+  nor bulk transport.
 
 **AI**
 
@@ -70,6 +74,7 @@ decision is in the register in `docs/ARCHITECTURE_V2.md`.
 | E2E | Playwright | — |
 | TS lint/format | ESLint 9 flat config + Prettier | — |
 | Python lint/format | ruff | — |
+| Styling | Tailwind CSS 4.3.5 + `@tailwindcss/vite` 4.3.5 | ADR-012; build-time CSS keeps the CSP free of `'unsafe-inline'` for styles |
 | IaC | AWS CDK v2 | ADR-008 |
 
 Target region: **`us-west-2`** (Oregon). It carries AgentCore Runtime, Bedrock,

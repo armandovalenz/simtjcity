@@ -1,3 +1,4 @@
+import { tagAwsErrors } from '../../log/failure.js';
 import { SFNClient, StartExecutionCommand } from '@aws-sdk/client-sfn';
 import { JobStartFailed, type Jobs } from '../../ports/services.js';
 import type { JobInput } from '../../ports/types.js';
@@ -18,6 +19,7 @@ export class AwsJobs implements Jobs {
 
   constructor(options: AwsJobsOptions) {
     this.client = options.client;
+    tagAwsErrors(options.client);
     this.arns = options.stateMachineArns;
   }
 

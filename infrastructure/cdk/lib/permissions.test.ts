@@ -150,6 +150,23 @@ describe('toPolicyStatements', () => {
   });
 });
 
+describe('run machine ecs:TagResource (IR-040)', () => {
+  const tag = PERMISSIONS.filter((e) => e.actions.includes('ecs:TagResource'));
+
+  it('is granted to the run machine only, on sim-cluster tasks, tag-on-create only', () => {
+    expect(tag.map((e) => e.component)).toEqual(['run-machine']);
+    const [rendered] = toPolicyStatements(tag, fixtureCtx('dev'));
+    const json = rendered?.toStatementJson() as {
+      Action: string;
+      Resource: string | string[];
+      Condition?: { StringEquals?: Record<string, string> };
+    };
+    expect(json.Action).toBe('ecs:TagResource');
+    expect(json.Resource).toBe('arn:aws:ecs:us-west-2:111111111111:task/simtj-dev-sim/*');
+    expect(json.Condition).toEqual({ StringEquals: { 'ecs:CreateAction': 'RunTask' } });
+  });
+});
+
 describe('lintPermissions', () => {
   /**
    * Replace the first entry matching `find` with `patch` applied. `find`

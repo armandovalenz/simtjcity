@@ -10,7 +10,7 @@ const key = (k: string, mods: Partial<Record<'ctrlKey' | 'altKey' | 'metaKey', b
   ...mods,
 });
 
-describe('cameraKeyToAction (16.4)', () => {
+describe('cameraKeyToAction (21.4)', () => {
   it('maps every key of the table', () => {
     expect(cameraKeyToAction(key('w'))).toEqual({ type: 'op', op: CAMERA_OPS.panUp });
     expect(cameraKeyToAction(key('A'))).toEqual({ type: 'op', op: CAMERA_OPS.panLeft });

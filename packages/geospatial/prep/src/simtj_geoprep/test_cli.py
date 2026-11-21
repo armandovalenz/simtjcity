@@ -23,6 +23,7 @@ EXPECTED = {
     "conversion-settings.json",
     "network-id-index.json",
     "feature-index.json",
+    "network-geometry.json",
     "id-mapping.json",
     "roads.geojson",
     "sidewalks.geojson",

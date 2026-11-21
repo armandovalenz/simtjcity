@@ -53,7 +53,7 @@ describe('Feature: 3d-playback purity lint (Validates: Requirements 12.1, 14.21)
     expect(await lintFixture('clean.ts')).toEqual([]);
   });
 
-  it('rejects a pedestrian module importing the interpolator (18.7, 18.8)', async () => {
+  it('rejects a pedestrian module importing the interpolator (23.7, 23.8)', async () => {
     expect(await lintPedestrianFixture('pedestrian-imports-interpolator.ts')).toEqual([
       'no-restricted-imports',
     ]);
@@ -61,7 +61,7 @@ describe('Feature: 3d-playback purity lint (Validates: Requirements 12.1, 14.21)
       await lintPedestrianFixture('pedestrian-imports-interpolator.ts', ['interpolator']),
     ).toEqual([]);
   });
-  it('accepts a clean pedestrian file with zero messages (18.8)', async () => {
+  it('accepts a clean pedestrian file with zero messages (23.8)', async () => {
     expect(await lintPedestrianFixture('pedestrian-clean.ts')).toEqual([]);
   });
 });

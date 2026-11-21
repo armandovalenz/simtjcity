@@ -1,4 +1,4 @@
-// Pointer mapping (Requirements 16.1, 16.17, 17.8; PB-28, R-12). One pointer handler on the map
+// Pointer mapping (Requirements 21.1, 21.17, 22.8; PB-28, R-23). One pointer handler on the map
 // canvas: primary drag orbits (bearing and pitch), right-button or Shift-drag pans, scroll and
 // pinch keep MapLibre's `scrollZoom`, double-click or double-tap centers on the ground point.
 // MapLibre's own `dragPan`, `dragRotate` and `doubleClickZoom` are turned off at install and

@@ -3,11 +3,13 @@ export type AttemptKind =
   | 'save'
   | 'saveBranch'
   | 'approve'
+  | 'planning'
   | 'zoneSet'
   | 'studyArea'
   | 'demandBuild'
   | 'demandSwitch'
-  | 'createScenario';
+  | 'createScenario'
+  | 'defaultDemand';
 
 export interface Attempt {
   readonly kind: AttemptKind;

@@ -80,7 +80,12 @@ function locate(k: ChunkKnowledge, time: number): { index: number } | { probe: n
   return { probe: Math.min(upperBound, Math.max(lowerBound, guess)) };
 }
 
-export function planChunks(k: ChunkKnowledge, t: number, seekTarget?: number): ChunkPlan {
+export function planChunks(
+  k: ChunkKnowledge,
+  t: number,
+  seekTarget?: number,
+  loop?: boolean,
+): ChunkPlan {
   const required: number[] = [];
   const seek: number[] = [];
   const prefetch: number[] = [];
@@ -134,6 +139,21 @@ export function planChunks(k: ChunkKnowledge, t: number, seekTarget?: number): C
       if (prev === undefined || prev.endSimTimeSeconds > windowEnd) break;
     }
     add(prefetch, i);
+  }
+
+  // Loop-aware prefetch (18.8): the window past the end wraps to the start of the run.
+  if (loop === true && windowEnd > k.durationSeconds && k.durationSeconds > 0) {
+    const wrappedEnd = windowEnd - k.durationSeconds;
+    for (let i = 1; i <= k.chunkCount && seen.size < CHUNK_CACHE_CAPACITY; i += 1) {
+      const r = k.known.get(i);
+      if (r !== undefined) {
+        if (r.startSimTimeSeconds > wrappedEnd) break;
+      } else if (i > 1) {
+        const prev = k.known.get(i - 1);
+        if (prev === undefined || prev.endSimTimeSeconds > wrappedEnd) break;
+      }
+      add(prefetch, i);
+    }
   }
   return { required, seek, prefetch, probes };
 }

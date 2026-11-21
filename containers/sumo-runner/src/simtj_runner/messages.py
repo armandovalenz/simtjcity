@@ -83,6 +83,8 @@ TEMPLATES: Final[dict[str, str]] = {
     "SUMO_FAILED": "The simulation stopped with an error.",
     "NO_ARRIVALS": "No vehicle reached its destination before the run ended.",
     "OUTPUT_INCONSISTENT": "The simulation outputs disagree with each other.",
+    "SIGNAL_OUTPUT_INVALID": "The traffic signal output is missing or not valid.",
+    "SIGNAL_EXPORT_TOO_LARGE": "The traffic signal output is too large to store.",
     "WALL_CLOCK_LIMIT": "The run reached its wall-clock limit.",
     "UPLOAD_FAILED": "A run output could not be stored.",
     "DEMAND_DEPART_OUTSIDE_WINDOW": (

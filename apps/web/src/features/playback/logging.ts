@@ -16,6 +16,15 @@ export const PLAYBACK_LOG_CATEGORIES = [
   'PLAYBACK_FORBIDDEN',
   'PLAYBACK_TERRAIN_UNAVAILABLE',
   'PLAYBACK_EDGE_METRICS_UNAVAILABLE',
+  // 3d-sumo-scene (Requirements 3.5, 4.2, 4.7, 8.3, 8.4, 9.10, 12.4, 13.3)
+  'PLAYBACK_SCENE_GEOMETRY_LOADED',
+  'PLAYBACK_SCENE_GEOMETRY_INVALID',
+  'PLAYBACK_SCENE_GEOMETRY_FAILED',
+  'PLAYBACK_SCENE_LAYER_ANCHOR_MISSING',
+  'PLAYBACK_SIGNAL_CHECKSUM_MISMATCH',
+  'PLAYBACK_SIGNAL_CHUNK_INVALID',
+  'PLAYBACK_SIGNAL_LINK_OUT_OF_RANGE',
+  'PLAYBACK_TRANSIT_INCONSISTENT',
   'PLAYBACK_PEDESTRIANS_AUTO_OFF',
   'PLAYBACK_SIDEWALKS_UNAVAILABLE',
 ] as const;
@@ -32,6 +41,14 @@ export interface PlaybackLogFields {
   decodeMs?: number;
   count?: number;
   httpStatus?: number;
+  /** 3d-sumo-scene: the network revision and the counts and durations of the geometry load (4.7). */
+  networkRevisionId?: string;
+  tlsId?: string;
+  laneCount?: number;
+  connectionCount?: number;
+  junctionCount?: number;
+  parseMs?: number;
+  buildMs?: number;
 }
 
 const LEVELS: Readonly<Record<PlaybackLogCategory, LogLevel>> = {
@@ -46,11 +63,32 @@ const LEVELS: Readonly<Record<PlaybackLogCategory, LogLevel>> = {
   PLAYBACK_FORBIDDEN: 'warn',
   PLAYBACK_TERRAIN_UNAVAILABLE: 'warn',
   PLAYBACK_EDGE_METRICS_UNAVAILABLE: 'warn',
+  PLAYBACK_SCENE_GEOMETRY_LOADED: 'info',
+  PLAYBACK_SCENE_GEOMETRY_INVALID: 'error',
+  PLAYBACK_SCENE_GEOMETRY_FAILED: 'error',
+  PLAYBACK_SCENE_LAYER_ANCHOR_MISSING: 'warn',
+  PLAYBACK_SIGNAL_CHECKSUM_MISMATCH: 'error',
+  PLAYBACK_SIGNAL_CHUNK_INVALID: 'error',
+  PLAYBACK_SIGNAL_LINK_OUT_OF_RANGE: 'warn',
+  PLAYBACK_TRANSIT_INCONSISTENT: 'warn',
   PLAYBACK_PEDESTRIANS_AUTO_OFF: 'info',
   PLAYBACK_SIDEWALKS_UNAVAILABLE: 'warn',
 };
 
-const NUMERIC = ['chunkIndex', 'durationMs', 'decodeMs', 'count', 'httpStatus'] as const;
+const NUMERIC = [
+  'chunkIndex',
+  'durationMs',
+  'decodeMs',
+  'count',
+  'httpStatus',
+  'laneCount',
+  'connectionCount',
+  'junctionCount',
+  'parseMs',
+  'buildMs',
+] as const;
+/** A SUMO id: letters, digits and `_ : . # - ` only, so a URL (`/`, `?`, `=`) never passes. */
+const SUMO_ID = /^[A-Za-z0-9_:.#-]{1,128}$/;
 const VERSION_ID = /^v[0-9]{6}$/;
 
 function isId(value: unknown, pattern: RegExp): value is string {
@@ -70,6 +108,10 @@ export function buildPlaybackLog(category: PlaybackLogCategory, f: PlaybackLogFi
   if (isId(source['scenarioVersionId'], VERSION_ID)) {
     entry.scenarioVersionId = source['scenarioVersionId'];
   }
+  if (isId(source['networkRevisionId'], ID_PATTERNS.net)) {
+    entry.networkRevisionId = source['networkRevisionId'];
+  }
+  if (isId(source['tlsId'], SUMO_ID)) entry.tlsId = source['tlsId'];
   const correlation = source['correlationId'];
   if (typeof correlation === 'string' && UuidSchema.safeParse(correlation).success) {
     entry.correlationId = correlation;

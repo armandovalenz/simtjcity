@@ -1,4 +1,4 @@
-// Sidewalks artifact reader (sidewalk-geometry P-1; Requirements 18.5, 18.28, 18.30).
+// Sidewalks artifact reader (sidewalk-geometry P-1; Requirements 23.5, 23.28, 23.30).
 // `sidewalks.geojson` is decorative and optional: a revision built before manifest 1.1.0 has none
 // (the artifact endpoint answers 404), and a document that fails validation is used for nothing.
 // The caller then falls back to offset centerlines and says so. No result and no log field carries
@@ -28,7 +28,7 @@ export function roadEdgeIds(roads: RoadsIndex): string[] {
 }
 /**
  * The sidewalk lines of a validated document. Only features of kind `sidewalk` with a LineString
- * qualify: a `crossing` is never turned into a path (18.30).
+ * qualify: a `crossing` is never turned into a path (23.30).
  */
 export function sidewalksToPedestrianLines(
   collection: SidewalksFeatureCollection,

@@ -67,7 +67,7 @@ describe.each(LOCALES)('Feature: 3d-playback, axe-core, %s', (locale) => {
   }, 60_000);
 });
 
-// Camera, focus and pedestrian states (task 32.2; Requirements 10.7, 10.8, 16.5, 16.6, 18.9): zero
+// Camera, focus and pedestrian states (task 43.2; Requirements 10.7, 10.8, 21.5, 21.6, 23.9): zero
 // serious or critical violations, including `color-contrast` on the pedestrian label and the focus ring
 // on every new button, in both Supported_Locales.
 const NAMES: Record<
@@ -116,7 +116,7 @@ async function startFollow(locale: Locale): Promise<void> {
 }
 
 describe.each(LOCALES)('Feature: 3d-playback, axe-core camera and pedestrians, %s', (locale) => {
-  it('camera panel, presets and Show busiest area open have no serious or critical violations (16.5, 16.6)', async () => {
+  it('camera panel, presets and Show busiest area open have no serious or critical violations (21.5, 21.6)', async () => {
     await openReplayAtBusyMinute(locale);
     await screen.findByRole('button', { name: NAMES[locale].busiest });
     const violations = await seriousViolations();
@@ -130,7 +130,7 @@ describe.each(LOCALES)('Feature: 3d-playback, axe-core camera and pedestrians, %
     expect(violations, describeViolations(violations)).toEqual([]);
   }, 60_000);
 
-  it('follow ended with Resume follow shown has no serious or critical violations (16.22)', async () => {
+  it('follow ended with Resume follow shown has no serious or critical violations (21.22)', async () => {
     await openReplayAtBusyMinute(locale);
     await startFollow(locale);
     fireEvent.click(screen.getByRole('button', { name: NAMES[locale].panLeft }));
@@ -139,7 +139,7 @@ describe.each(LOCALES)('Feature: 3d-playback, axe-core camera and pedestrians, %
     expect(violations, describeViolations(violations)).toEqual([]);
   }, 60_000);
 
-  it('pedestrians on with the label have no serious or critical violations (18.9)', async () => {
+  it('pedestrians on with the label have no serious or critical violations (23.9)', async () => {
     await openReplayAtBusyMinute(locale);
     const toggle = await screen.findByRole('button', { name: NAMES[locale].pedestrians });
     await waitFor(

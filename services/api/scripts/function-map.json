@@ -5,6 +5,8 @@
   "version",
   "zone-set",
   "demand-input",
+  "default-demand",
+  "default-demand-trigger",
   "approval",
   "artifact-access",
   "allowlist-admin",

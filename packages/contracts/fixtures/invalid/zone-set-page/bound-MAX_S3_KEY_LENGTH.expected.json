@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/items/0/manifestS3Key"
+  ],
+  "fieldCodes": {
+    "/items/0/manifestS3Key": "TOO_LONG"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

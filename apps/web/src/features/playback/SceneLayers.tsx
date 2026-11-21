@@ -9,7 +9,14 @@ import {
   type TelemetryDot,
   type PlaybackViewModel,
 } from '@simtj/playback';
-import { announce, TERRAIN_SOURCE_ID, useMap, useT, type SharedViewState } from '../../shared';
+import {
+  announce,
+  Button,
+  TERRAIN_SOURCE_ID,
+  useMap,
+  useT,
+  type SharedViewState,
+} from '../../shared';
 import { getEventBus } from '../../shared/events/use-bus';
 import type { MlMap } from '../../shared/map/maplibre';
 import type { ClientLogger } from '../../shared/logging/types';
@@ -34,6 +41,9 @@ import { mountCamera } from './camera/camera-mount';
 import { studyBoundsOf } from './camera/study-bounds';
 import { createPedestrianLayer, type PedestrianLayer } from './layers/pedestrian-layer';
 import type { PlaybackKey } from './pending-catalog';
+import { bindCanvasKeys } from './controls/canvas-keys';
+import { keyToAction } from './controls/keymap';
+import { useReplayT } from './replay/replay-catalog';
 
 export interface SceneLayersProps {
   vm: PlaybackViewModel;
@@ -62,21 +72,21 @@ export interface SceneLayersProps {
   onShownLimit: (limit: number | null) => void;
   onLayerError: (e: unknown) => void;
   onContextLost: () => void;
-  /** Effective Reduced_Motion (system or in-module toggle), read live (16.9, 16.10). */
+  /** Effective Reduced_Motion (system or in-module toggle), read live (21.9, 21.10). */
   reducedMotion: boolean;
   /** Hands the Camera_Controller to the view for its panel and keys; `null` on unmount. */
   onCamera: (camera: CameraController | null) => void;
-  /** Resolves and announces a camera message once per user action (16.7). */
+  /** Resolves and announces a camera message once per user action (21.7). */
   onCameraAnnounce: (key: PlaybackKey, values?: AnnounceValues) => void;
   /** Increments on every seek, scrub or step (cut the follow, reset Pedestrian_Time). */
   seekSignal: number;
-  /** Ambient pedestrians (Requirement 18): mounted only when `pedestrianPlan` is set. */
+  /** Ambient pedestrians (Requirement 23): mounted only when `pedestrianPlan` is set. */
   pedestrianPlan: PedestrianPlan | null;
   onPedestriansAutoOff: () => void;
 }
 
 /**
- * The smoothed visual heading is on (16.21). Only the test build, which the benchmark runs, reads
+ * The smoothed visual heading is on (21.21). Only the test build, which the benchmark runs, reads
  * `?smoothHeading=0` to switch it off so its cost can be measured; production never reads it.
  */
 function smoothHeadingDefault(): boolean {
@@ -88,6 +98,7 @@ function smoothHeadingDefault(): boolean {
 
 export function SceneLayers(p: SceneLayersProps): ReactElement | null {
   const t = useT();
+  const rt = useReplayT();
   const { map, status, terrainSourceId } = useMap();
   const ready = status === 'ready' && map !== null;
   const latest = useRef(p);
@@ -251,7 +262,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     };
   }, [ready, map, terrainSourceId, p.logger]);
 
-  // Camera_Controller (Requirements 16, 17): pointer mapping, click-to-follow, keys through the view.
+  // Camera_Controller (Requirements 21, 22): pointer mapping, click-to-follow, keys through the view.
   const cameraRef = useRef<CameraController | null>(null);
   useEffect(() => {
     if (!ready || p.clock === null) return undefined;
@@ -297,7 +308,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     cameraRef.current?.refreshRanking();
   }, [p.edgeMetrics, p.roads, p.loaderVersion, ready, p.clock]);
 
-  // Ambient pedestrians (Requirement 18): own custom layer, drawn before the vehicles.
+  // Ambient pedestrians (Requirement 23): own custom layer, drawn before the vehicles.
   const pedestrianRef = useRef<PedestrianLayer | null>(null);
   const wantPedestrians = p.vm.layers.has('vehicles') && p.pedestrianPlan !== null;
   useEffect(() => {
@@ -329,7 +340,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     if (ready) map.triggerRepaint();
   }, [p.pedestrianPlan, ready, map]);
 
-  // A seek, scrub or step: the camera cuts and Pedestrian_Time follows the clock (17.9, 18.25).
+  // A seek, scrub or step: the camera cuts and Pedestrian_Time follows the clock (22.9, 23.25).
   const lastSeek = useRef(p.seekSignal);
   useEffect(() => {
     if (lastSeek.current === p.seekSignal) return;
@@ -382,18 +393,41 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     });
   }, [ready, map, p.clock, p.deps.raf, p.deps.caf]);
 
+  // Keys on the map canvas container as well as on the controls (10.2, 18.7).
+  useEffect(() => {
+    if (!ready || p.clock === null) return undefined;
+    return bindCanvasKeys(map.getCanvasContainer(), p.clock, { t, rt });
+  }, [ready, map, p.clock, t, rt]);
+  // A step or seek key on the canvas moved the clock: cut the camera and resync Pedestrian_Time,
+  // as the controls' `onSeek` does (22.9, 23.25). Declared after the binding above, so it runs after it.
+  useEffect(() => {
+    if (!ready) return undefined;
+    const container = map.getCanvasContainer();
+    const onKeyDown = (e: KeyboardEvent): void => {
+      const action = keyToAction(e);
+      if (action?.kind !== 'step' && action?.kind !== 'seekBy') return;
+      cameraRef.current?.onSeek();
+      pedestrianRef.current?.onSeek();
+    };
+    container.addEventListener('keydown', onKeyDown);
+    return () => {
+      container.removeEventListener('keydown', onKeyDown);
+    };
+  }, [ready, map]);
   if (!ready) return null;
   const reduced = p.reducedMotion;
   return (
-    <div style={{ position: 'absolute', top: 8, left: 8, zIndex: 2 }} data-reduced-motion={reduced}>
+    <div
+      className="absolute top-2 left-2 z-2 flex max-w-72 flex-col items-start gap-2"
+      data-reduced-motion={reduced}
+    >
       <TerrainToggle
         state={terrainState}
         onSet={(on) => {
           terrain?.setOn(on);
         }}
       />
-      <button
-        type="button"
+      <Button
         aria-pressed={p.congestionOn && p.edgeMetrics !== null}
         disabled={p.edgeMetrics === null}
         onClick={() => {
@@ -401,8 +435,12 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
         }}
       >
         {t('playback.congestion.toggle')}
-      </button>
-      {p.edgeMetrics === null ? <p>{t('playback.congestion.unavailable')}</p> : null}
+      </Button>
+      {p.edgeMetrics === null ? (
+        <p className="m-0 rounded-md border border-map-overlay-line bg-map-overlay px-2 py-1 text-xs text-muted shadow-overlay">
+          {t('playback.congestion.unavailable')}
+        </p>
+      ) : null}
       {p.congestionOn && p.edgeMetrics !== null ? <CongestionLegend /> : null}
       <TerrainAttribution html={terrainState === 'on' ? attribution : null} />
     </div>

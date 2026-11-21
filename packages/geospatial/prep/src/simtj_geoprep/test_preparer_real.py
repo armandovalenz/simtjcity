@@ -33,13 +33,23 @@ from simtj_geoprep.netconvert import (
     run_netconvert,
 )
 from simtj_geoprep.settings import ConversionSettings
+from simtj_geoprep.task import PrepJob, PrepPorts, prepare_network
+from simtj_geoprep.test_task import (
+    AREA,
+    INPUT_KEY,
+    LIMITS,
+    PROJECT,
+    Env,
+    StepClock,
+    assert_failed,
+    write_fixture,
+)
 from simtj_geoprep.test_task import OSM as TASK_OSM
-from simtj_geoprep.test_task import Env, assert_failed, write_fixture
 from simtj_geoprep.topology import GateFailure, run_gates
 
 BINARY = resolve_netconvert()
 pytestmark = pytest.mark.skipif(BINARY is None, reason="netconvert binary not found")
-SETTINGS = ConversionSettings()
+SETTINGS = ConversionSettings().without_quality_gates()  # tiny synthetic networks
 
 # Signalised crossing: node 3 carries a traffic signal (synthetic).
 SIGNALISED_OSM = """<?xml version='1.0' encoding='UTF-8'?>
@@ -342,3 +352,51 @@ def test_island_road_in_the_study_area_fails_the_preparer_with_topology_invalid(
     ]
     assert env.blob.puts == []  # no artifact, so no manifest and no revision
     assert env.db.history == ["PREPARING", "VALIDATING", "FAILED"]
+
+
+# --- unreachable-stub pruning through the whole preparer (9.3a) ------------------------------
+
+# A one-way road from node 1 into a dead end inside the study area (synthetic). It can be
+# entered from the network but never left, so it lies outside the largest SCC.
+STUB_NODE = '  <node id="15" lat="32.5305" lon="-117.0223"/>\n'
+STUB_WAY = (
+    '  <way id="15"><nd ref="1"/><nd ref="15"/><tag k="highway" v="residential"/>'
+    '<tag k="oneway" v="yes"/></way>\n'
+)
+
+
+def _stub_env(tmp_path: Path) -> Env:
+    env = Env(tmp_path)
+    osm = TASK_OSM.replace('  <way id="10">', STUB_NODE + '  <way id="10">', 1)
+    osm = osm.replace("  <relation", STUB_WAY + "  <relation", 1)
+    write_fixture(env.fixture, osm)
+    return env
+
+
+def test_one_way_stub_fails_the_gate_when_pruning_is_off(tmp_path: Path) -> None:
+    env = _stub_env(tmp_path)
+    outcome = prepare_network(
+        PrepJob(PROJECT, AREA, "corr-1", INPUT_KEY, env.fixture, env.work),
+        PrepPorts(env.blob, env.db, env.params),
+        replace(SETTINGS, prune_unreachable_stubs=False),
+        StepClock(),
+        limits_prefix=LIMITS,
+    )
+    assert_failed(env, outcome, "TOPOLOGY_INVALID")
+    assert env.item["failure"]["reasons"] == [
+        {"reason": "UNREACHABLE_REGION", "ids": ["15"], "count": 1}
+    ]
+
+
+def test_one_way_stub_is_pruned_and_the_area_becomes_ready(tmp_path: Path) -> None:
+    env = _stub_env(tmp_path)
+    outcome = env.run()  # default settings: pruning on
+    assert outcome.outcome == "READY"
+    assert env.db.history == ["PREPARING", "VALIDATING", "READY"]
+    net = next(v for k, v in env.blob.objects.items() if k.endswith("network.net.xml"))
+    assert b'<edge id="15"' not in net
+    settings_doc = next(
+        v for k, v in env.blob.objects.items() if k.endswith("conversion-settings.json")
+    )
+    assert b'"--remove-edges.input-file"' in settings_doc
+    assert (env.work / "pruned-edges.txt").read_text() == "15\n"

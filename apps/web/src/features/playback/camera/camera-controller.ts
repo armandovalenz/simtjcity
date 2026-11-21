@@ -1,8 +1,8 @@
-// Camera_Controller (Requirements 16.1 to 16.15, 16.17 to 16.22, 17.1 to 17.12, 17.17 to 17.22).
+// Camera_Controller (Requirements 21.1 to 21.15, 21.17 to 21.22, 22.1 to 22.12, 22.17 to 22.22).
 // The only module that moves the MapLibre camera. It reads the clock through `snapshot()` only
-// (16.15), never writes an instance matrix or the Label_Bar slot, and starts `follow` and `focus`
-// only from a user action (17.12). Every camera change goes through the one private `apply`, so
-// Reduced_Motion (16.9) and the limits (16.2, 16.3) hold for every path.
+// (21.15), never writes an instance matrix or the Label_Bar slot, and starts `follow` and `focus`
+// only from a user action (22.12). Every camera change goes through the one private `apply`, so
+// Reduced_Motion (21.9) and the limits (21.2, 21.3) hold for every path.
 import type { BboxWgs84 } from '@simtj/contracts';
 import {
   CAMERA_EASE_DURATION_MS,
@@ -47,7 +47,7 @@ import type { PlaybackKey } from '../pending-catalog';
 
 type LngLat = readonly [number, number];
 
-/** The part of the MapLibre map the controller uses; a spy in tests (16.9). */
+/** The part of the MapLibre map the controller uses; a spy in tests (21.9). */
 export interface CameraMapPort {
   jumpTo(o: { center?: LngLat; zoom?: number; bearing?: number; pitch?: number }): void;
   easeTo(o: {
@@ -78,10 +78,10 @@ export type AnnounceValues = Readonly<Record<string, string>>;
 
 export interface CameraControllerDeps {
   map: CameraMapPort;
-  /** Read only: the controller has no other clock method in its type (16.15). */
+  /** Read only: the controller has no other clock method in its type (21.15). */
   clock: { snapshot(): ClockSnapshot };
   interpolator: { sample(t: number, out: VehicleState[]): number };
-  /** The decoded track window, for speeds (17.15). */
+  /** The decoded track window, for speeds (22.15). */
   window: () => TrackWindow | null;
   limits: () => RigLimits;
   viewport: () => { w: number; h: number };
@@ -98,7 +98,7 @@ export interface CameraControllerDeps {
   groundHeight?: (p: LngLat) => number;
 }
 
-/** What the Focus_Panel shows after "Show busiest area" (17.20). */
+/** What the Focus_Panel shows after "Show busiest area" (22.20). */
 export interface FocusReason {
   target: FocusTarget;
   key: FocusReasonKey;
@@ -113,11 +113,11 @@ export interface CameraController {
   stopFollow(): void;
   resumeFollow(): void;
   showBusiestArea(): void;
-  /** Pointer orbit: horizontal pixels change the bearing, vertical pixels the pitch (16.17). */
+  /** Pointer orbit: horizontal pixels change the bearing, vertical pixels the pitch (21.17). */
   orbitBy(dxPx: number, dyPx: number): void;
-  /** Pointer pan by a pixel offset (16.17). */
+  /** Pointer pan by a pixel offset (21.17). */
   panByPixels(dxPx: number, dyPx: number): void;
-  /** A pointer drag started while following (17.8). */
+  /** A pointer drag started while following (22.8). */
   notifyDragStart(): void;
   onSeek(): void;
   /** True while a follow still needs frames (the camera has not converged on the target). */
@@ -125,7 +125,7 @@ export interface CameraController {
   onFrame(wallDtSeconds: number, speedMultiplier: number): void;
   state: () => CameraModeState;
   reason: () => FocusReason | null;
-  /** The followed vehicle's class key and current speed, for the Scene_Summary (16.8). */
+  /** The followed vehicle's class key and current speed, for the Scene_Summary (21.8). */
   followInfo(): { vehicleKey: GroupKey; speedMps: number } | null;
   /** True when at least one vehicle is visible at the clock time. */
   hasVisibleVehicle(): boolean;
@@ -190,7 +190,7 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
     };
   };
 
-  /** The only code that moves the map camera (16.9). */
+  /** The only code that moves the map camera (21.9). */
   function apply(
     change: { view: CameraView } | { panBy: readonly [number, number] },
     o: { animated: boolean; durationMs?: number },
@@ -241,7 +241,7 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
   }
 
   function beginFollow(s: VehicleState): void {
-    // Behind and above the target (17.7): bearing = heading, follow pitch, zoom unchanged.
+    // Behind and above the target (22.7): bearing = heading, follow pitch, zoom unchanged.
     const view = clampView(
       {
         center: [s.lon, s.lat],
@@ -299,7 +299,7 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
       Math.abs(clamped.center[0] - view.center[0]) > 1e-12 ||
       Math.abs(clamped.center[1] - view.center[1]) > 1e-12;
     if (off) {
-      // A pointer pan left the study area: bring it back (16.3). The next moveend writes it.
+      // A pointer pan left the study area: bring it back (21.3). The next moveend writes it.
       apply({ view: clamped }, { animated: true });
       return;
     }
@@ -316,7 +316,7 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
       if (op.kind === 'pan') dispatch({ type: 'userPan' });
       else dispatch({ type: op.kind === 'reset' ? 'reset' : 'userMoved' });
       if (mode.mode === 'follow' && op.kind === 'rotate' && follow.bearing !== null) {
-        // The user's bearing is the new value the follow eases from (17.7).
+        // The user's bearing is the new value the follow eases from (22.7).
         follow = { ...follow, bearing: next.bearing };
       }
       if (op.kind === 'pan' || mode.mode !== 'follow') resetFollow();
@@ -494,7 +494,7 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
         reduced,
       );
       if (reduced && step.cut && lastReducedRecenterAt !== null) {
-        // At most one re-center per wall second under Reduced_Motion (17.11).
+        // At most one re-center per wall second under Reduced_Motion (22.11).
         if (deps.nowMs() - lastReducedRecenterAt < FOLLOW_REDUCED_MIN_INTERVAL_MS) return;
       }
       if (reduced && step.cut) lastReducedRecenterAt = deps.nowMs();
@@ -507,7 +507,7 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
         dt > 0 && follow.camera !== null && Math.hypot(moveE, moveN) < 1e-3 && turned < 1e-3;
       follow = step.state;
       const cur = currentView();
-      // Only the center and bearing follow the target; pitch and zoom belong to the user (17.7).
+      // Only the center and bearing follow the target; pitch and zoom belong to the user (22.7).
       apply({ view: { ...cur, center: step.center, bearing: step.bearing } }, { animated: false });
     },
 

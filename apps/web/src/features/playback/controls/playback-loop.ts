@@ -23,7 +23,7 @@ export interface LoopOptions {
   /** Called with the new shown limit (`null` = all) when the count changes. */
   onShownLimit: (limit: number | null, counts: { shown: number; total: number }) => void;
   /**
-   * The camera (Requirements 16.18, 17.4): called after `clock.advance` with the real wall delta in
+   * The camera (Requirements 21.18, 22.4): called after `clock.advance` with the real wall delta in
    * seconds, capped, and the clock speed, never with the scaled simulation delta. The loop keeps
    * running while `needsFrame()` is true, so a paused clock still lets a follow converge.
    */
@@ -31,7 +31,7 @@ export interface LoopOptions {
     onFrame(wallDtSeconds: number, speedMultiplier: number): void;
     needsFrame(): boolean;
   };
-  /** The pedestrian fallback (18.19, 18.20): judged before the vehicle count, never turns the layer on. */
+  /** The pedestrian fallback (23.19, 23.20): judged before the vehicle count, never turns the layer on. */
   pedestrians?: { isOn(): boolean; onAutoOff(): void };
 }
 
@@ -68,7 +68,7 @@ export function startPlaybackLoop(o: LoopOptions): () => void {
         o.pedestrians?.isOn() === true &&
         decidePedestrians({ layerOn: true, frameTimesMs: frames }) === 'turnOff'
       ) {
-        // The decoration goes first; the vehicle count is judged on frames drawn without it (18.19, 18.20).
+        // The decoration goes first; the vehicle count is judged on frames drawn without it (23.19, 23.20).
         o.pedestrians.onAutoOff();
         frames = [];
       } else {

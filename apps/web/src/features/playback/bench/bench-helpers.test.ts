@@ -9,6 +9,10 @@ import { describe, expect, it } from 'vitest';
 import { encodeTerrainRgb, syntheticElevation, tileToLngLat } from '../testing/synthetic-elevation';
 import { demTileJson, demTilePng, BENCH_DEM_TILE_SIZE } from './dem-tiles';
 import {
+  evaluateReplay2dHypotheses,
+  formatReplay2dReport,
+  summarizeReplay2d,
+  type Replay2dMeasurement,
   evaluateHypotheses,
   formatReport,
   frameStats,
@@ -27,7 +31,7 @@ import {
 
 const roads = loadZonaRioRoads();
 const template = loadTemplateManifest();
-const make = (vehicles: 100 | 300, seed = BENCH_SEED) =>
+const make = (vehicles: 100 | 300 | 1000 | 5000, seed = BENCH_SEED) =>
   generateBenchFixture({ vehicles, seed, roads, templateManifest: template });
 
 describe('Feature: 3d-playback, benchmark fixture', () => {
@@ -229,7 +233,7 @@ describe('Feature: 3d-playback, benchmark report', () => {
     expect(slowByName['decode <= 200 ms per chunk (A-07)']).toBe('not met');
   });
 
-  it('adds the pedestrian column and a separate hypothesis for pedestrians on (18.18, A-21)', () => {
+  it('adds the pedestrian column and a separate hypothesis for pedestrians on (23.18, A-33)', () => {
     const off = summarize(measurement());
     const on = summarize(measurement({ pedestrians: 'on', pedestrianCount: 300 }));
     const text = formatReport([off, on], ENV);
@@ -238,14 +242,14 @@ describe('Feature: 3d-playback, benchmark report', () => {
     expect(text).toContain('on (300 figures)');
     const names = evaluateHypotheses([off, on], ENV).map((r) => r.name);
     expect(names).toContain(
-      'fps p50 >= 30 and p5 >= 20 at 300 vehicles with pedestrians on (A-21)',
+      'fps p50 >= 30 and p5 >= 20 at 300 vehicles with pedestrians on (A-33)',
     );
   });
-  it('without a pedestrians-on row the A-21 hypothesis stays "not measured", never met (6.4)', () => {
+  it('without a pedestrians-on row the A-33 hypothesis stays "not measured", never met (6.4)', () => {
     const byName = Object.fromEntries(
       evaluateHypotheses([summarize(measurement())], ENV).map((r) => [r.name, r.status]),
     );
-    expect(byName['fps p50 >= 30 and p5 >= 20 at 300 vehicles with pedestrians on (A-21)']).toBe(
+    expect(byName['fps p50 >= 30 and p5 >= 20 at 300 vehicles with pedestrians on (A-33)']).toBe(
       'not measured',
     );
     // The vehicle-only hypotheses are decided by the pedestrians-off rows alone.
@@ -259,8 +263,79 @@ describe('Feature: 3d-playback, benchmark report', () => {
       evaluateHypotheses([summarize(measurement()), slowOn], ENV).map((r) => [r.name, r.status]),
     );
     expect(mixed['fps p50 >= 30 at 300 vehicles']).toBe('met');
-    expect(mixed['fps p50 >= 30 and p5 >= 20 at 300 vehicles with pedestrians on (A-21)']).toBe(
+    expect(mixed['fps p50 >= 30 and p5 >= 20 at 300 vehicles with pedestrians on (A-33)']).toBe(
       'not met',
     );
+  });
+});
+
+describe('Feature: 3d-playback, Replay 2D benchmark helpers (task 34.1)', () => {
+  it.each([1000, 5000] as const)(
+    '%i vehicles: the same seed gives byte-identical chunks (20.6)',
+    (n) => {
+      const a = make(n);
+      const b = make(n);
+      expect(a.label).toContain('SYNTHETIC');
+      expect(a.chunks.map((c) => c.checksum)).toEqual(b.chunks.map((c) => c.checksum));
+      expect(a.chunks[0]?.document.vehicles).toHaveLength(n);
+    },
+    60_000,
+  );
+  const m2d = (
+    vehicles: number,
+    mode: 'icon' | 'circle',
+    frameMs: number,
+    updateMs: readonly number[],
+  ): Replay2dMeasurement => ({
+    source: `synthetic-${String(vehicles)}`,
+    vehiclesTarget: vehicles,
+    terrain: 'off',
+    mode,
+    frameTimestampsMs: Array.from({ length: 50 }, (_, i) => i * frameMs),
+    heapBytes: [],
+    firstChunkLatencyMs: 100,
+    decodeMs: [],
+    vehiclesShown: null,
+    updateMs,
+  });
+  it('computes the update time p50 and p95 and keeps the mode', () => {
+    const row = summarizeReplay2d(m2d(1000, 'icon', 16, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]));
+    expect(row.mode).toBe('icon');
+    expect(row.updateMsP50).toBeCloseTo(5.5, 5);
+    expect(row.updateMsP95).toBeCloseTo(9.55, 5);
+  });
+  it('no update times give no number instead of a made-up one', () => {
+    expect(summarizeReplay2d(m2d(1000, 'icon', 16, [])).updateMsP50).toBeNull();
+  });
+  it('a hypothesis without a number is "not measured" (20.5)', () => {
+    for (const h of evaluateReplay2dHypotheses([], { webglRenderer: 'NVIDIA GeForce' })) {
+      expect(h.status).toBe('not measured');
+    }
+  });
+  it('on a software renderer every Replay 2D hypothesis stays "not measured"', () => {
+    const rows = [
+      summarizeReplay2d(m2d(1000, 'icon', 16, [1])),
+      summarizeReplay2d(m2d(5000, 'circle', 16, [1])),
+    ];
+    for (const h of evaluateReplay2dHypotheses(rows, { webglRenderer: 'SwiftShader' })) {
+      expect(h.status).toBe('not measured');
+    }
+  });
+  it('on a GPU renderer a recorded number decides met or not met', () => {
+    const rows = [
+      summarizeReplay2d(m2d(1000, 'icon', 16, [1])),
+      summarizeReplay2d(m2d(5000, 'circle', 100, [1])),
+    ];
+    const result = evaluateReplay2dHypotheses(rows, { webglRenderer: 'Apple M5' });
+    expect(result.map((h) => h.status)).toEqual(['met', 'met', 'not met']);
+  });
+  it('the report prints both modes and the update columns', () => {
+    const text = formatReplay2dReport([summarizeReplay2d(m2d(1000, 'icon', 16, [2]))], {
+      ...ENV,
+      webglRenderer: 'SwiftShader',
+    });
+    expect(text).toContain('| 1000 | icon |');
+    expect(text).toContain('Update p95');
+    expect(text).toContain('NOT GPU numbers');
   });
 });

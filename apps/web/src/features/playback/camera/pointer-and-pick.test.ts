@@ -1,4 +1,4 @@
-// Pointer mapping and click-to-follow (16.17, 17.2, 17.8), over spy maps.
+// Pointer mapping and click-to-follow (21.17, 22.2, 22.8), over spy maps.
 import { describe, expect, it, vi } from 'vitest';
 import type { CameraModeState, VehicleState } from '@simtj/playback';
 import {
@@ -64,7 +64,7 @@ function pointerSetup() {
   return { map, c, controller, dispose };
 }
 
-describe('pointer controls (16.17)', () => {
+describe('pointer controls (21.17)', () => {
   it('turns the MapLibre handlers off and restores them on dispose', () => {
     const { map, dispose } = pointerSetup();
     expect(map.dragPan.disable).toHaveBeenCalled();
@@ -146,7 +146,7 @@ const v = (id: string, lon: number): VehicleState => ({
   trackIndex: 0,
 });
 
-describe('vehicle pick (17.2)', () => {
+describe('vehicle pick (22.2)', () => {
   function pickSetup(mode: CameraModeState['mode'] = 'free') {
     let handler: ((e: { point: { x: number; y: number } }) => void) | null = null;
     const map: PickMapPort = {

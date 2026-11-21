@@ -1,4 +1,4 @@
-// Camera keys (Requirement 16.4). Letters compare case-insensitively; Shift is ignored on `+`;
+// Camera keys (Requirement 21.4). Letters compare case-insensitively; Shift is ignored on `+`;
 // any chord with Ctrl, Alt or Meta returns `null`, so browser and screen-reader shortcuts pass
 // through. No key here is also in the playback keymap of `controls/keymap.ts` (10.2).
 import {
@@ -24,7 +24,7 @@ export interface CameraKeyLike {
 
 const PAN = CAMERA_PAN_STEP_VIEWPORT_FRACTION;
 
-/** The map from a key to a camera operation, shared with the Camera_Panel buttons (16.5). */
+/** The map from a key to a camera operation, shared with the Camera_Panel buttons (21.5). */
 export const CAMERA_OPS = {
   panUp: { kind: 'pan', dxViewport: 0, dyViewport: -PAN },
   panDown: { kind: 'pan', dxViewport: 0, dyViewport: PAN },

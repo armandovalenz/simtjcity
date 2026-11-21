@@ -31,6 +31,7 @@ import { UtcTimestampSchema } from '../primitives/time.js';
 import { PositionSchema } from '../primitives/geo.js';
 import { isAllowedTransition } from './lifecycle.js';
 import { FailureCategorySchema, RunStatusSchema } from './run.js';
+import { VehicleTypeSchema } from './trajectory.js';
 
 // ---------------------------------------------------------------------------
 // TelemetrySample (11.7)
@@ -38,27 +39,44 @@ import { FailureCategorySchema, RunStatusSchema } from './run.js';
 
 /**
  * One telemetry vehicle (11.7): a SUMO-native `vehicleId`, a `[lon, lat]`
- * position, a speed in [0, MAX_SPEED_MPS] and a heading in [0, 360).
+ * position, a speed in [0, MAX_SPEED_MPS], a heading in [0, 360) and an optional
+ * open `vehicleType` (the same `^[a-z][a-z0-9_]{0,31}$` pattern as
+ * `TrajectoryChunk`, DC-45). `vehicleType` is optional so a message published by
+ * a runner built before DC-45 still parses and the browser falls back to a
+ * generic marker; the runner that emits it always sets it.
  */
 export const TelemetryVehicleSchema = z.strictObject({
   vehicleId: SumoIdSchema,
   position: PositionSchema,
   speedMps: boundedNumber(0, 'MAX_SPEED_MPS'),
   headingDeg: boundedNumberExclusiveMax(0, 'MAX_HEADING_DEGREES'),
+  vehicleType: VehicleTypeSchema.optional(),
 });
-
 export type TelemetryVehicle = z.infer<typeof TelemetryVehicleSchema>;
-
 /**
- * A `TelemetrySample` (11.7): the simulation time and at most
- * MAX_TELEMETRY_VEHICLES vehicles. The vehicle cap (DC-3) keeps a
- * `run.telemetry` event inside MAX_MQTT_PAYLOAD_BYTES (11.8).
+ * A `TelemetrySample` (11.7, DC-45): the simulation time and at most
+ * MAX_TELEMETRY_VEHICLES_PER_PART vehicles. One sample taken at a simulation
+ * time may be split into `partCount` parts that share the event `sequence` and
+ * `simTimeSeconds`; `part` is 1-based. RF-41: `part` <= `partCount`, reported at
+ * `/part`. The per-part cap keeps a `run.telemetry` event inside
+ * MAX_MQTT_PAYLOAD_BYTES (11.8); MAX_TELEMETRY_PARTS is a safety ceiling.
  */
-export const TelemetrySampleSchema = z.strictObject({
+const TelemetrySampleBaseSchema = z.strictObject({
   simTimeSeconds: boundedNumber(0, 'MAX_SIM_TIME_SECONDS'),
-  vehicles: boundedArray(TelemetryVehicleSchema, 'MAX_TELEMETRY_VEHICLES'),
+  part: boundedInt(1, 'MAX_TELEMETRY_PARTS'),
+  partCount: boundedInt(1, 'MAX_TELEMETRY_PARTS'),
+  vehicles: boundedArray(TelemetryVehicleSchema, 'MAX_TELEMETRY_VEHICLES_PER_PART'),
 });
-
+export const TelemetrySampleSchema = TelemetrySampleBaseSchema.superRefine((value, ctx) => {
+  if (value.part > value.partCount) {
+    addRefinementIssue(
+      ctx,
+      ['part'],
+      { fieldCode: 'INVARIANT_VIOLATED' },
+      'The telemetry part number must not exceed the part count.',
+    );
+  }
+});
 export type TelemetrySample = z.infer<typeof TelemetrySampleSchema>;
 
 // ---------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-// Pedestrian toggle, label and session tests (task 31.5; Requirements 18.9 to 18.12, 18.16, 18.19).
+// Pedestrian toggle, label and session tests (task 42.5; Requirements 23.9 to 23.12, 23.16, 23.19).
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as announceModule from '../../../shared/a11y/announce';
@@ -41,7 +41,7 @@ const roads = parseRoads({
   ],
 });
 
-describe('Pedestrian_Toggle (18.10, 18.11, 18.16)', () => {
+describe('Pedestrian_Toggle (23.10, 23.11, 23.16)', () => {
   it('is a pressed-state button, announces once per user toggle, and calls onChange', () => {
     const spy = vi.spyOn(announceModule, 'announce');
     const onChange = vi.fn();
@@ -77,7 +77,7 @@ describe('Pedestrian_Toggle (18.10, 18.11, 18.16)', () => {
   });
 });
 
-describe('Pedestrian_Label (18.9, 18.19)', () => {
+describe('Pedestrian_Label (23.9, 23.19)', () => {
   it('shows the exact label text in both locales', () => {
     render(<PedestrianLabel />, { wrapper: withLocale('en-US') });
     expect(screen.getByText('Ambient pedestrians, not simulated')).toBeTruthy();
@@ -94,7 +94,7 @@ describe('Pedestrian_Label (18.9, 18.19)', () => {
   });
 });
 
-describe('usePedestrianSession (18.10, 18.11, 18.20)', () => {
+describe('usePedestrianSession (23.10, 23.11, 23.20)', () => {
   it('is off by default and unavailable without roads', () => {
     const { result } = renderHook(() => usePedestrianSession('run-local-42-d6864ce0', null));
     expect(result.current).toMatchObject({ on: false, available: false, plan: null });

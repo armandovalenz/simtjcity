@@ -35,6 +35,7 @@ vi.mock('./registry', async () => {
       comparison: entry('feature-comparison'),
     },
     loadRealtimeController: () => Promise.reject(new Error('not used in these tests')),
+    loadLiveParts: () => Promise.reject(new Error('not used in these tests')),
   };
 });
 

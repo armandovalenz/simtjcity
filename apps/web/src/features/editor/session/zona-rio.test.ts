@@ -54,6 +54,12 @@ function loadZonaRio() {
     },
     {
       type: 'artifactResult',
+      role: 'networkGeometry',
+      token,
+      outcome: { ok: true, value: null },
+    },
+    {
+      type: 'artifactResult',
       role: 'featureIndex',
       token,
       outcome: { ok: true, value: featureIndexParsed.value },

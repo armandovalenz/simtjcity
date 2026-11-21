@@ -32,10 +32,10 @@
 //    repository, `ssm:GetParameter` on its own API-base-URL parameter (IS-16).
 //    The own-log-group write is a separate `iam.Policy` scoped to the runtime's
 //    log group by name, which avoids a role ↔ runtime dependency cycle (13.4).
-//  - A `PutRetentionPolicy` custom resource that sets the Environment retention
-//    on the AgentCore-created runtime log group
-//    (`/aws/bedrock-agentcore/runtimes/<runtimeId>-DEFAULT`), which the service
-//    creates without one (5.12).
+//  - An explicit `AWS::Logs::LogGroup`
+//    `/aws/bedrock-agentcore/runtimes/<runtimeId>-DEFAULT` per runtime with the
+//    Environment retention (5.12). AgentCore creates that group lazily on first
+//    log write, so a retention custom resource right after creation would fail.
 //
 // The Agents_Stack takes no Api_Stack reference: the API base URL travels
 // through the SSM parameter the Api_Stack writes, and each role reads only its
@@ -44,18 +44,14 @@
 // Stack checklist (tasks.md "Stack task checklist"): `SimtjStack` subclass,
 // physical stack name `SimTJ-<Env>-Agents` via the `p()` helper in `bin/app.ts`,
 // typed props only, every IAM statement from `PERMISSIONS` through
-// `toPolicyStatements`. The ECR repositories are stateful artifacts and follow
-// `cfg.removal`: `RETAIN` in `demo`, `DESTROY` (emptied on delete) in `dev`.
+// `toPolicyStatements`. The ECR repositories are owned by the Images_Stack
+// (IS-6) and arrive as the typed `repositories` prop.
 
-import { ArnFormat, Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
+import { ArnFormat, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import { CfnRuntime } from 'aws-cdk-lib/aws-bedrockagentcore';
-import { Repository, TagMutability, TagStatus, type IRepository } from 'aws-cdk-lib/aws-ecr';
+import type { IRepository } from 'aws-cdk-lib/aws-ecr';
 import * as iam from 'aws-cdk-lib/aws-iam';
-import {
-  AwsCustomResource,
-  AwsCustomResourcePolicy,
-  PhysicalResourceId,
-} from 'aws-cdk-lib/custom-resources';
+import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import type { Construct } from 'constructs';
 
 import type { EnvName, InfraConfig } from '../config.js';
@@ -68,6 +64,7 @@ import {
   type RoleId,
   toPolicyStatements,
 } from '../permissions.js';
+import { ecrAuthTokenStatement } from '../constructs/ecr-auth-token.js';
 import { SimtjStack, type SimtjStackProps, type StackName } from '../constructs/simtj-stack.js';
 
 /** The two product agents this stack hosts. */
@@ -85,9 +82,6 @@ export const ACCESS_TOKEN_HEADER =
 
 /** The AgentCore runtime network mode: public egress, no customer VPC (design). */
 const NETWORK_MODE_PUBLIC = 'PUBLIC' as const;
-
-/** The number of most-recent images each agent ECR repository keeps (5.13, 13.1). */
-const KEEP_IMAGE_COUNT = 10;
 
 /**
  * A typed reference to one AgentCore runtime, exposed for the Api_Stack. The
@@ -115,7 +109,10 @@ export interface AgentRuntimes {
 }
 
 /** Props for the Agents_Stack: only the shared frozen config (design). */
-export type AgentsStackProps = SimtjStackProps;
+export interface AgentsStackProps extends SimtjStackProps {
+  /** The two agent image repositories (Images_Stack, IS-6). */
+  readonly repositories: Readonly<Record<Agent, IRepository>>;
+}
 
 /**
  * The two product-agent AgentCore runtimes and their image repositories
@@ -134,39 +131,35 @@ export class AgentsStack extends SimtjStack {
     const { config } = props;
 
     this.runtimes = {
-      planning: this.buildAgent('planning', 'planning-runtime', config),
-      evaluation: this.buildAgent('evaluation', 'evaluation-runtime', config),
+      planning: this.buildAgent(
+        'planning',
+        'planning-runtime',
+        config,
+        props.repositories.planning,
+      ),
+      evaluation: this.buildAgent(
+        'evaluation',
+        'evaluation-runtime',
+        config,
+        props.repositories.evaluation,
+      ),
     };
   }
 
   /** Create the ECR repository, execution role and `CfnRuntime` for one agent. */
-  private buildAgent(agent: Agent, roleId: RoleId, config: InfraConfig): AgentRuntimeRef {
+  private buildAgent(
+    agent: Agent,
+    roleId: RoleId,
+    config: InfraConfig,
+    repository: IRepository,
+  ): AgentRuntimeRef {
     const { env } = config;
-    const retain = config.removal.stateful === 'RETAIN';
 
     // 1. ECR repository ------------------------------------------------------
     //
-    // `simtj-<env>-<agent>`: lowercase prefix (ECR requires it, and the runtime
-    // underscore exception does not extend to the repository — 13.1), immutable
-    // tags so a digest can never be re-pointed, scan on push, and a lifecycle
-    // rule that keeps only the 10 most recent images (5.13).
-    const repositoryName = checkPhysicalName('lowercase', `${config.lowerPrefix}${agent}`, env);
-    const repository = new Repository(this, `${titleCase(agent)}Repository`, {
-      repositoryName,
-      imageTagMutability: TagMutability.IMMUTABLE,
-      imageScanOnPush: true,
-      lifecycleRules: [
-        {
-          description: `Keep the ${String(KEEP_IMAGE_COUNT)} most recent ${agent} images (5.13).`,
-          tagStatus: TagStatus.ANY,
-          maxImageCount: KEEP_IMAGE_COUNT,
-        },
-      ],
-      // Stateful artifact: RETAIN in demo so a teardown never drops pushed
-      // images; DESTROY (emptied first) in dev for a clean ephemeral environment.
-      removalPolicy: retain ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
-      emptyOnDelete: !retain,
-    });
+    // Owned by the Images_Stack (IS-6) and passed in as a typed prop, so the
+    // repository and its pushed image exist before this stack is deployed and
+    // survive its rollback.
 
     // 2. Execution role ------------------------------------------------------
     //
@@ -186,6 +179,10 @@ export class AgentsStack extends SimtjStack {
     for (const statement of toPolicyStatements(entries, arnContext)) {
       executionRole.addToPolicy(statement);
     }
+    // `ecr:GetAuthorizationToken` has no resource form; AgentCore requires it
+    // alongside the repository-scoped pull actions at runtime creation. It goes
+    // in the same DefaultPolicy the runtime depends on (below).
+    executionRole.addToPolicy(ecrAuthTokenStatement());
 
     // 3. AgentCore runtime ---------------------------------------------------
     //
@@ -214,16 +211,32 @@ export class AgentsStack extends SimtjStack {
       environmentVariables: {
         BEDROCK_MODEL_ID: config.bedrock.inferenceProfileId,
         API_BASE_URL_PARAMETER: this.apiBaseUrlParameterName(agent, env),
+        // Read by the planning runtime (`SIMTJ_ENV_NAME`) and both runtimes' SigV4
+        // signing (`AWS_REGION`).
+        SIMTJ_ENV_NAME: env,
+        AWS_REGION: config.region,
       },
     });
 
-    // 4. Runtime log-group retention -----------------------------------------
+    // AgentCore validates the ECR pull grants (and the rest of the role's
+    // statements) when the runtime is created. `addToPolicy` puts them in the
+    // role's `DefaultPolicy`, a separate resource; without this dependency
+    // CloudFormation creates the runtime first and the create fails with
+    // "Access denied while validating ECR URI". The log-group policy below
+    // cannot be a dependency: it references the runtime's id.
+    const defaultPolicy = executionRole.node.tryFindChild('DefaultPolicy');
+    if (defaultPolicy === undefined) {
+      throw new Error(`${agent} runtime role has no DefaultPolicy to depend on`);
+    }
+    runtime.node.addDependency(defaultPolicy);
+
+    // 4. Runtime log group ---------------------------------------------------
     //
-    // AgentCore names the runtime log group
-    // `/aws/bedrock-agentcore/runtimes/<runtimeId>-DEFAULT` and creates it
-    // without a retention policy. A `PutRetentionPolicy` custom resource sets
-    // the Environment retention (30 d dev / 90 d demo) after the runtime exists.
-    this.setRuntimeLogRetention(agent, runtime, config);
+    // AgentCore only creates `/aws/bedrock-agentcore/runtimes/<runtimeId>-DEFAULT`
+    // on the runtime's first log write, so the group is declared explicitly with
+    // the Environment retention (30 d dev / 90 d demo); AgentCore then writes
+    // into it.
+    this.createRuntimeLogGroup(agent, runtime, config);
 
     // The role's own-log-group write is a SEPARATE `iam.Policy` scoped to that
     // log group by name (13.4). Keeping it off the role's inline policy and
@@ -322,48 +335,24 @@ export class AgentsStack extends SimtjStack {
   }
 
   /**
-   * Set the Environment retention on the AgentCore-created runtime log group
-   * with a `PutRetentionPolicy` custom resource (5.12). The custom resource's
-   * own provider policy is scoped to exactly this log group ARN — no wildcard —
-   * so it needs no `iam-exceptions` entry; it does carry the CDK framework
-   * `AWSLambdaBasicExecutionRole`, suppressed once under the `Agents` key in
-   * `nag-suppressions.ts`.
+   * Create the runtime log group explicitly (5.12). AgentCore creates
+   * `/aws/bedrock-agentcore/runtimes/<runtimeId>-DEFAULT` lazily on the
+   * runtime's first log write, so nothing exists right after runtime creation
+   * for a retention custom resource to act on. Declaring the group here, named
+   * from the runtime id token (which orders it after the runtime), lets
+   * AgentCore write into the existing group with the Environment retention
+   * (30 d dev / 90 d demo). Removal follows the stateful policy.
    */
-  private setRuntimeLogRetention(agent: Agent, runtime: CfnRuntime, config: InfraConfig): void {
-    const logGroupArn = this.runtimeLogGroupArn(runtime);
-    const logGroupName = `/aws/bedrock-agentcore/runtimes/${runtime.attrAgentRuntimeId}-DEFAULT`;
-    const retentionDays = config.observability.retentionDays;
-
-    const resource = new AwsCustomResource(this, `${titleCase(agent)}RuntimeLogRetention`, {
-      resourceType: 'Custom::SimtjRuntimeLogRetention',
-      onCreate: {
-        service: 'CloudWatchLogs',
-        action: 'putRetentionPolicy',
-        parameters: { logGroupName, retentionInDays: retentionDays },
-        physicalResourceId: PhysicalResourceId.of(`simtj-${config.env}-${agent}-runtime-retention`),
-      },
-      onUpdate: {
-        service: 'CloudWatchLogs',
-        action: 'putRetentionPolicy',
-        parameters: { logGroupName, retentionInDays: retentionDays },
-        physicalResourceId: PhysicalResourceId.of(`simtj-${config.env}-${agent}-runtime-retention`),
-      },
-      policy: AwsCustomResourcePolicy.fromStatements([
-        // Scoped to exactly this runtime's log group — no `*` resource, so no
-        // `iam-exceptions` entry is needed.
-        new iam.PolicyStatement({
-          actions: ['logs:PutRetentionPolicy'],
-          // The `:*` log-stream suffix is the resource form `PutRetentionPolicy`
-          // matches for a single group; it is scoped to exactly this group.
-          resources: [`${logGroupArn}:*`],
-        }),
-      ]),
-      timeout: Duration.minutes(2),
+  private createRuntimeLogGroup(agent: Agent, runtime: CfnRuntime, config: InfraConfig): LogGroup {
+    return new LogGroup(this, `${titleCase(agent)}RuntimeLogGroup`, {
+      logGroupName: `/aws/bedrock-agentcore/runtimes/${runtime.attrAgentRuntimeId}-DEFAULT`,
+      retention:
+        config.observability.retentionDays === 90
+          ? RetentionDays.THREE_MONTHS
+          : RetentionDays.ONE_MONTH,
+      removalPolicy:
+        config.removal.stateful === 'RETAIN' ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
     });
-
-    // The retention must be applied only after AgentCore has created the group,
-    // i.e. after the runtime exists.
-    resource.node.addDependency(runtime);
   }
 }
 

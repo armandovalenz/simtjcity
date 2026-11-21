@@ -23,6 +23,7 @@ import { describe, expect, it } from 'vitest';
 import {
   KeyBuilderError,
   aiResultKey,
+  evaluationReportKey,
   comparisonResultKey,
   demandBuildInputsKey,
   demandManifestKey,
@@ -33,6 +34,7 @@ import {
   networkBoundaryKey,
   networkConversionSettingsKey,
   networkFeatureIndexKey,
+  networkGeometryKey,
   networkIdIndexKey,
   networkIdMappingKey,
   networkManifestKey,
@@ -205,6 +207,7 @@ const builders: readonly BuilderEntry[] = [
       ['networkIdIndexKey', networkIdIndexKey],
       ['networkFeatureIndexKey', networkFeatureIndexKey],
       ['networkSidewalksKey', networkSidewalksKey],
+      ['networkGeometryKey', networkGeometryKey],
     ] as const
   ).map(([label, fn]): BuilderEntry => ({
     label,
@@ -324,6 +327,15 @@ const builders: readonly BuilderEntry[] = [
     },
   })),
 
+  // Evaluation report: projectId, reportId.
+  {
+    label: 'evaluationReportKey',
+    build: (args) => evaluationReportKey(args as never),
+    params: {
+      projectId: { kind: 'id', prefix: 'prj' },
+      reportId: { kind: 'id', prefix: 'rep' },
+    },
+  },
   // Comparison result: projectId, comparisonId.
   {
     label: 'comparisonResultKey',

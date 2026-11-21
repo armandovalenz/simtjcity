@@ -94,6 +94,7 @@ const SCRIPTS_DIR = join(TEST_DIR, '..', '..', '..', 'scripts');
 const SCRIPT = {
   deploy: join(SCRIPTS_DIR, 'deploy.sh'),
   deployGates: join(SCRIPTS_DIR, 'deploy-gates.sh'),
+  resolveStacks: join(SCRIPTS_DIR, 'resolve-stacks.sh'),
   teardown: join(SCRIPTS_DIR, 'teardown.sh'),
   createFirstAdmin: join(SCRIPTS_DIR, 'create-first-admin.sh'),
   setAuthSecrets: join(SCRIPTS_DIR, 'set-auth-secrets.sh'),
@@ -677,5 +678,104 @@ describe('confirm_env typed-name mismatch (exit 4) — structural', () => {
       expect(ri).toBeGreaterThanOrEqual(0);
       expect(ce).toBeGreaterThan(ri);
     }
+  });
+});
+
+describe('resolve-stacks.sh validates the deploy `stacks` input against an allowlist', () => {
+  const run = (targetEnv: string, input: string): SpawnSyncReturns<string> =>
+    spawnSync('bash', [SCRIPT.resolveStacks], {
+      encoding: 'utf8',
+      env: { PATH: process.env['PATH'] ?? '', TARGET_ENV: targetEnv, STACKS_INPUT: input },
+    });
+
+  it.each(['', 'all', '  all  '])('maps %j to --all', (input) => {
+    const r = run('dev', input);
+    expect(r.status).toBe(0);
+    expect(r.stdout.trim()).toBe('STACK_SELECTOR=--all');
+  });
+
+  it('maps a list of real stacks to --exclusively, normalizing whitespace', () => {
+    const r = run('dev', 'SimTJ-Dev-Network   SimTJ-Dev-WebCert');
+    expect(r.status).toBe(0);
+    expect(r.stdout.trim()).toBe(
+      'STACK_SELECTOR=--exclusively SimTJ-Dev-Network SimTJ-Dev-WebCert',
+    );
+  });
+
+  it.each([
+    'SimTJ-Shared-CiAccess',
+    'SimTJ-Demo-Network',
+    'SimTJ-Dev-Nope',
+    'SimTJ-Dev-Network; echo pwned',
+    '--all',
+  ])('rejects %j with exit 6 and does not echo it', (input) => {
+    const r = run('dev', input);
+    expect(r.status).toBe(6);
+    expect(r.stdout).toBe('');
+    expect(r.stderr).not.toContain(input);
+  });
+
+  it('rejects a bad environment with exit 2', () => {
+    expect(run('prod', 'all').status).toBe(2);
+  });
+  it('allowlists the Images stack in both Environments', () => {
+    expect(run('dev', 'SimTJ-Dev-Images').stdout.trim()).toBe(
+      'STACK_SELECTOR=--exclusively SimTJ-Dev-Images',
+    );
+    expect(run('demo', 'SimTJ-Demo-Images').status).toBe(0);
+  });
+});
+
+// deploy-gates.sh requires an image digest only for the stacks being deployed
+// (IS-6): Simulation → SUMO; Agents → planning + evaluation; others → none.
+describe('deploy-gates.sh digest gating follows the stacks input', () => {
+  const NO_DIGESTS = {
+    SUMO_IMAGE_DIGEST: 'UNSET',
+    PLANNING_IMAGE_DIGEST: 'UNSET',
+    EVALUATION_IMAGE_DIGEST: 'UNSET',
+    TILE_API_KEY: 'tile-key-value',
+    WEB_HOSTED_ZONE_ID: 'Z0123456789ABCDEFGHIJ',
+  };
+  const gates = (stacks: string | undefined): SpawnSyncReturns<string> =>
+    spawnSync('bash', [SCRIPT.deployGates, '--env', 'dev'], {
+      encoding: 'utf8',
+      env: {
+        PATH: process.env['PATH'] ?? '',
+        ...NO_DIGESTS,
+        ...(stacks === undefined ? {} : { STACKS_INPUT: stacks }),
+      },
+    });
+  it.each([undefined, 'all', ''])('requires the SUMO digest for %j (all stacks)', (input) => {
+    const r = gates(input);
+    expect(r.status).toBe(5);
+    expect(r.stderr).toMatch(/sumoImageDigest/);
+  });
+  it.each([
+    'SimTJ-Dev-Images',
+    'SimTJ-Dev-Network SimTJ-Dev-Storage SimTJ-Dev-Metadata SimTJ-Dev-Cost',
+    'SimTJ-Dev-Auth SimTJ-Dev-Realtime SimTJ-Dev-Api SimTJ-Dev-Web SimTJ-Dev-Observability',
+  ])('needs no digest for %j', (input) => {
+    expect(gates(input).status).toBe(0);
+  });
+  it('needs the SUMO digest for Simulation only', () => {
+    const r = gates('SimTJ-Dev-Simulation');
+    expect(r.status).toBe(5);
+    expect(r.stderr).toMatch(/sumoImageDigest/);
+  });
+  it('needs the planning digest, then the evaluation digest, for Agents only', () => {
+    const planning = gates('SimTJ-Dev-Agents');
+    expect(planning.status).toBe(5);
+    expect(planning.stderr).toMatch(/planningImageDigest/);
+    const r = spawnSync('bash', [SCRIPT.deployGates, '--env', 'dev'], {
+      encoding: 'utf8',
+      env: {
+        PATH: process.env['PATH'] ?? '',
+        ...NO_DIGESTS,
+        PLANNING_IMAGE_DIGEST: 'sha256:' + '0'.repeat(64),
+        STACKS_INPUT: 'SimTJ-Dev-Agents',
+      },
+    });
+    expect(r.status).toBe(5);
+    expect(r.stderr).toMatch(/evaluationImageDigest/);
   });
 });

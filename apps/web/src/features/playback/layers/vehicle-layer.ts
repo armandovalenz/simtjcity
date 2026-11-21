@@ -3,7 +3,7 @@
 // `maplibre-threejs-overlay` skill: no second canvas, `autoClear = false`, `resetState()` before each
 // render, one InstancedMesh per vehicle type, positions read from the Simulation_Clock snapshot and
 // never from frame time. The playback loop advances the clock; this layer only reads it.
-import type { CustomLayerInterface, Map as MlMap } from 'maplibre-gl';
+import type { CustomLayerInterface, CustomRenderMethodInput, Map as MlMap } from 'maplibre-gl';
 import {
   DirectionalLight,
   HemisphereLight,
@@ -25,6 +25,7 @@ import {
   sampleSmoothedHeadingOfTrack,
   selectShownVehicles,
   TERRAIN_EXAGGERATION,
+  VEHICLE_MESH_SPECS,
   type DecodedTrack,
   type ElevationSampler,
   type GroupKey,
@@ -39,17 +40,18 @@ import {
   createPlacement,
   headingToRotationZ,
   lngLatToLocal,
+  offsetToFrontBumper,
   scaleAt,
   type LngLat,
   type Placement,
 } from './placement';
 import { LAYER_IDS } from './layer-ids';
 
-/** Samples of the smoothed visual heading over `HEADING_SMOOTH_WINDOW_SECONDS` (16.21). */
+/** Samples of the smoothed visual heading over `HEADING_SMOOTH_WINDOW_SECONDS` (21.21). */
 const HEADING_SMOOTH_SAMPLES = 4;
 
 /**
- * The heading an instance is drawn with (16.21): the circular mean of the Interpolator headings over
+ * The heading an instance is drawn with (21.21): the circular mean of the Interpolator headings over
  * the preceding window, spread over a corner instead of stepping. Visual only: the raw `headingDeg`
  * stays the source of truth for position, the follow target and the Scene_Summary. With smoothing off,
  * or a track that is not found, it is the raw heading.
@@ -84,7 +86,7 @@ export interface VehicleLayerOptions {
   onFrameStats: (s: FrameStats) => void;
   /** Injected so tests need no wall clock; used only to throttle `onFrameStats`. */
   nowMs?: () => number;
-  /** Smoothed visual heading (16.21, P1); on by default, switchable so the benchmark can measure it. */
+  /** Smoothed visual heading (21.21, P1); on by default, switchable so the benchmark can measure it. */
   smoothHeading?: boolean;
 }
 
@@ -241,6 +243,11 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
         const lngLat = positions[index] as LngLat;
         lngLatToLocal(placement, lngLat, heights[index] as number, scratchLocal);
         const s = scaleAt(placement, lngLat);
+        offsetToFrontBumper(
+          scratchLocal,
+          state.headingDeg,
+          VEHICLE_MESH_SPECS[key].lengthMeters * s,
+        );
         const half =
           headingToRotationZ(
             visualHeading(
@@ -304,13 +311,13 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
       }
     },
 
-    render(
-      _gl: WebGL2RenderingContext,
-      args: { modelViewProjectionMatrix: ArrayLike<number> },
-    ): void {
+    render(_gl: WebGL2RenderingContext, args: CustomRenderMethodInput): void {
       if (renderer === null || scene === null || camera === null) return;
       try {
-        mvp.fromArray(args.modelViewProjectionMatrix);
+        // maplibre-gl v6: `modelViewProjectionMatrix` takes world pixels, not Mercator units, so
+        // vehicles collapse to a point and nothing draws. `defaultProjectionData.mainMatrix` is the
+        // matrix that takes Mercator units, which is what `originMatrix` produces.
+        mvp.fromArray(args.defaultProjectionData.mainMatrix);
         camera.projectionMatrix.copy(mvp.multiply(originMatrix));
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
         renderer.resetState();

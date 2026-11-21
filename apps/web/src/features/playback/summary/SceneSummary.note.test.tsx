@@ -1,4 +1,4 @@
-// The sidewalk disclosure in the Scene_Summary (Requirements 18.9, 18.28, 18.29).
+// The sidewalk disclosure in the Scene_Summary (Requirements 23.9, 23.28, 23.29).
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SceneSummaryModel } from '@simtj/playback';

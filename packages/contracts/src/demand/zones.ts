@@ -35,6 +35,7 @@ import { ID_SCHEMAS, SumoIdSchema, UuidSchema } from '../primitives/ids.js';
 import { addRefinementIssue } from '../primitives/refinement.js';
 import { schemaVersionField } from '../primitives/schema-version.js';
 import { UtcTimestampSchema } from '../primitives/time.js';
+import { originFields, refineOrigin } from './default-demand.js';
 
 /** A Zone `kind`: INTERNAL (inside the study area) or SURROUNDING (outside it) (24.5). */
 export const ZONE_KINDS = ['INTERNAL', 'SURROUNDING'] as const;
@@ -283,6 +284,7 @@ const ZoneSetManifestBaseSchema = z.strictObject({
   artifacts: boundedArray(ZoneSetArtifactEntrySchema, 'MAX_ARTIFACTS'),
   createdBy: UuidSchema,
   createdAt: UtcTimestampSchema,
+  ...originFields,
 });
 
 /** Reports one issue at `/artifacts` for each role not present exactly once (RF-18). */
@@ -340,6 +342,8 @@ export const ZoneSetManifestSchema = ZoneSetManifestBaseSchema.superRefine((valu
   }
   refineZoneSetArtifactRoles(value.artifacts, ctx);
   refineUniqueArtifactS3Keys(value.artifacts, ctx);
+  // RF-37 (D-15): `assumptionsVersion` and the system actor follow `origin`.
+  refineOrigin(value, ctx, true);
 });
 
 export type ZoneSetManifest = z.infer<typeof ZoneSetManifestSchema>;

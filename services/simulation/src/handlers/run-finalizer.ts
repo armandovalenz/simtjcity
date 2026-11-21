@@ -200,6 +200,7 @@ export async function runFinalizer(
   );
   const reader: ObjectReader = {
     get: async (key) => (await deps.objects.get(key)) ?? null,
+    open: async (key) => (await deps.objects.getStream(key)) ?? null,
   };
   const verified = await verifyRunOutputs({
     run,

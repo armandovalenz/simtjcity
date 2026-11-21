@@ -8,9 +8,29 @@
   "correlationId": "11111111-2222-3333-4444-555555555555",
   "sample": {
     "simTimeSeconds": 1830,
+    "part": 1,
+    "partCount": 2,
     "vehicles": [
-      { "vehicleId": "veh-1", "position": [-117.03, 32.52], "speedMps": 13.4, "headingDeg": 275.5 },
-      { "vehicleId": "veh-2", "position": [-117.02, 32.53], "speedMps": 0, "headingDeg": 0 }
+      {
+        "vehicleId": "veh-1",
+        "position": [
+          -117.03,
+          32.52
+        ],
+        "speedMps": 13.4,
+        "headingDeg": 275.5,
+        "vehicleType": "passenger"
+      },
+      {
+        "vehicleId": "veh-2",
+        "position": [
+          -117.02,
+          32.53
+        ],
+        "speedMps": 0,
+        "headingDeg": 0,
+        "vehicleType": "bus"
+      }
     ]
   }
 }

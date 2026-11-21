@@ -1,0 +1,18 @@
+{
+  "caseId": "insufficient-data",
+  "expect": {
+    "insufficientReasons": [
+      "RUN_NOT_SUCCEEDED"
+    ],
+    "kind": "insufficient",
+    "noRecording": true,
+    "status": "INSUFFICIENT_DATA"
+  },
+  "fixture": "insufficient",
+  "label": "AUTHORED CASE over FIXTURE data: scripted model turns, not a live model",
+  "request": {
+    "goal": null,
+    "locale": "en-US"
+  },
+  "turns": []
+}

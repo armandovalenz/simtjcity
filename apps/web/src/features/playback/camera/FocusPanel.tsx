@@ -1,4 +1,4 @@
-// Focus_Panel (Requirements 17.12, 17.17 to 17.22): one native "Show busiest area" button with a
+// Focus_Panel (Requirements 22.12, 22.17 to 22.22): one native "Show busiest area" button with a
 // reason line. It is opt-in: nothing here moves the camera until the user activates it. After
 // activation the reason line shows the reason in the words of the target kind, then the road
 // segment name or ID, the value with its unit, the scope and the provenance (run and network

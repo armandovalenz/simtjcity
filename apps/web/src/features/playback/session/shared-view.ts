@@ -77,12 +77,12 @@ export function enterSharedView(bus: ViewBus, map: ViewMap): CameraView {
 export function exitSharedView(bus: ViewBus, map: ViewMap): void {
   bus.set('map.view', toView(readCamera(map), bus.get('map.view')));
 }
-/** Writes a given camera view (16.12): on `moveend` and before unmount, never on every frame. */
+/** Writes a given camera view (21.12): on `moveend` and before unmount, never on every frame. */
 export function writeSharedView(bus: ViewBus, camera: CameraView): void {
   bus.set('map.view', toView(camera, bus.get('map.view')));
 }
 /**
- * Sets the selected road segment from "Show busiest area" (17.19), so the highlight, the
+ * Sets the selected road segment from "Show busiest area" (22.19), so the highlight, the
  * Scene_Summary and the 2D view show the same segment. Other view fields are kept.
  */
 export function setSelectedEdge(bus: ViewBus, edgeId: string | null): void {

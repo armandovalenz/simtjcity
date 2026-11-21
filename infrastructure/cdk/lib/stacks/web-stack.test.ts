@@ -35,14 +35,18 @@
 //     (21.8);
 //   - the Runtime_Config `config.json` key is deployed (21.16, 21.22).
 
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 
 import cdkJson from '../../cdk.json' with { type: 'json' };
 import { buildCsp } from '../csp.js';
 import { type ContextReader, type InfraConfig, loadConfig } from '../config.js';
 import { AgentsStack } from './agents-stack.js';
+import { ImagesStack } from './images-stack.js';
 import { ApiStack } from './api-stack.js';
 import { AuthStack } from './auth-stack.js';
 import { CostStack } from './cost-stack.js';
@@ -52,7 +56,7 @@ import { RealtimeStack } from './realtime-stack.js';
 import { SimulationStack } from './simulation-stack.js';
 import { StorageStack } from './storage-stack.js';
 import { WebCertStack } from './web-cert-stack.js';
-import { WebStack } from './web-stack.js';
+import { ASSET_CONTENT_TYPES, WebStack } from './web-stack.js';
 
 const S3_BUCKET = 'AWS::S3::Bucket';
 const S3_BUCKET_POLICY = 'AWS::S3::BucketPolicy';
@@ -93,11 +97,13 @@ const prefixWord = (env: Env): string => (env === 'dev' ? 'Dev' : 'Demo');
  */
 interface WebSystem {
   web: WebStack;
+  api: ApiStack;
   template: Template;
   cspInputs: {
     apiOrigin: string;
     cognitoOrigin: string;
     iotWssOrigin: string;
+    artifactOrigin: string;
     terrainOrigin?: string;
   };
 }
@@ -118,13 +124,18 @@ function webSystem(env: Env, top: Record<string, unknown> = {}): WebSystem {
     crossRegionReferences: true,
   });
   const auth = new AuthStack(app, `${prefix}Auth`, { config, crossRegionReferences: true });
-  const agents = new AgentsStack(app, `${prefix}Agents`, { config });
+  const images = new ImagesStack(app, `${prefix}Images`, { config });
+  const agents = new AgentsStack(app, `${prefix}Agents`, {
+    config,
+    repositories: { planning: images.planningRepository, evaluation: images.evaluationRepository },
+  });
   const network = new NetworkStack(app, `${prefix}Network`, { config });
   const storage = new StorageStack(app, `${prefix}Storage`, { config });
   const metadata = new MetadataStack(app, `${prefix}Metadata`, { config });
   const cost = new CostStack(app, `${prefix}Cost`, { config });
   const simulation = new SimulationStack(app, `${prefix}Simulation`, {
     config,
+    sumoRepository: images.sumoRepository,
     ownerSpec: 'simulation-lifecycle',
     vpc: network.vpc,
     taskSecurityGroup: network.taskSecurityGroup,
@@ -170,6 +181,7 @@ function webSystem(env: Env, top: Record<string, unknown> = {}): WebSystem {
     cognitoDomainUrl: auth.cognitoDomainUrl,
     apiBaseUrl: api.apiBaseUrl,
     iotEndpointAddress: realtime.iotEndpointAddress,
+    artifactBucket: storage.artifactBucket,
     ...(cost.fallbackFlag !== undefined
       ? { fallbackFlagParameterName: `/simtj/${config.env}/flags/fallbackMode` }
       : {}),
@@ -177,11 +189,13 @@ function webSystem(env: Env, top: Record<string, unknown> = {}): WebSystem {
 
   return {
     web,
+    api,
     template: Template.fromStack(web),
     cspInputs: {
       apiOrigin: api.apiBaseUrl,
       cognitoOrigin: auth.cognitoDomainUrl,
       iotWssOrigin: `wss://${realtime.iotEndpointAddress}`,
+      artifactOrigin: `https://${storage.artifactBucket.bucketRegionalDomainName}`,
       ...(config.tiles.terrainSourceUrl !== undefined
         ? { terrainOrigin: new URL(config.tiles.terrainSourceUrl).origin }
         : {}),
@@ -494,6 +508,39 @@ describe('Feature: infrastructure-security — Web_Stack response headers (R21.1
     },
   );
 
+  it.each(ENVS)(
+    "serves self-hosted fonts: exact style-src 'self' and font-src 'self', no Google Fonts (ADR-012) in %s",
+    (env) => {
+      const csp = JSON.stringify(cspHeaderValue(templateFor(env)));
+      expect(csp).toContain("style-src 'self'; font-src 'self'; img-src");
+      expect(csp).not.toContain('fonts.googleapis.com');
+      expect(csp).not.toContain('fonts.gstatic.com');
+      expect(csp).not.toContain("'unsafe-inline'");
+      expect(csp).toContain("worker-src 'self' blob:; child-src blob:");
+    },
+  );
+  it.each(ENVS)(
+    'allows exactly the Artifact_Bucket regional origin in connect-src, no wildcard S3 host, in %s',
+    (env) => {
+      const system = webSystem(env);
+      const actual = JSON.stringify(resolveToken(system.web, cspHeaderValue(system.template)));
+      const origin = JSON.stringify(resolveToken(system.web, system.cspInputs.artifactOrigin));
+      // The origin is `https://` + the Storage_Stack bucket's RegionalDomainName
+      // (`<bucket>.s3.<region>.amazonaws.com`), not a literal or wildcard.
+      expect(origin).toContain('RegionalDomainName');
+      expect(origin).toContain('https://');
+      const importName = /"Fn::ImportValue":"([^"]*RegionalDomainName[^"]*)"/.exec(origin)?.[1];
+      expect(importName).toBeDefined();
+      // `https://` immediately followed by that import, inside connect-src.
+      expect(actual).toContain(` https://",{"Fn::ImportValue":"${importName ?? ''}"},"`);
+      expect(actual).toContain('RegionalDomainName');
+      expect(actual).not.toMatch(/\*\.amazonaws\.com/);
+      expect(actual).not.toContain('https://s3.amazonaws.com');
+      expect(actual).not.toMatch(/https:\/\/\*/);
+      // Widening is confined to connect-src: the artifact token appears once.
+      expect(actual.match(/RegionalDomainName/g)).toHaveLength(1);
+    },
+  );
   it('widens connect-src and img-src with the terrain origin when terrainSourceUrl is set (A-39)', () => {
     const terrainSourceUrl = 'https://terrain.example.com/tiles/{z}/{x}/{y}.png';
     const system = webSystem('dev', { terrainSourceUrl });
@@ -505,9 +552,58 @@ describe('Feature: infrastructure-security — Web_Stack response headers (R21.1
 });
 
 describe('Feature: infrastructure-security — Web_Stack bucket deployments (R21.15, R21.17)', () => {
-  it.each(ENVS)('creates two bucket deployments (assets + shell) in %s', (env) => {
-    templateFor(env).resourceCountIs(CUSTOM_BUCKET_DEPLOYMENT, 2);
-  });
+  it.each(ENVS)(
+    'creates the assets deployments (catch-all + one per typed extension) and the shell in %s',
+    (env) => {
+      templateFor(env).resourceCountIs(
+        CUSTOM_BUCKET_DEPLOYMENT,
+        1 + Object.keys(ASSET_CONTENT_TYPES).length + 1,
+      );
+    },
+  );
+  it.each(ENVS)(
+    'serves each typed asset extension with its correct Content-Type, fonts included, in %s',
+    (env) => {
+      const deployments = Object.values(templateFor(env).findResources(CUSTOM_BUCKET_DEPLOYMENT));
+      const assets = deployments.filter(
+        (d) =>
+          (d.Properties as { DestinationBucketKeyPrefix?: string }).DestinationBucketKeyPrefix ===
+          'assets',
+      );
+      type Props = {
+        SystemMetadata?: Record<string, string>;
+        Exclude?: string[];
+        Include?: string[];
+      };
+      const byInclude = new Map<string, Props>();
+      for (const d of assets) {
+        const props = d.Properties as Props;
+        for (const include of props.Include ?? []) byInclude.set(include, props);
+      }
+      expect(ASSET_CONTENT_TYPES['woff2']).toBe('font/woff2');
+      expect(ASSET_CONTENT_TYPES['woff']).toBe('font/woff');
+      for (const [ext, contentType] of Object.entries(ASSET_CONTENT_TYPES)) {
+        const props = byInclude.get(`*.${ext}`);
+        expect(props, `a deployment includes *.${ext}`).toBeDefined();
+        expect(props?.Exclude).toEqual(['*']);
+        expect(props?.SystemMetadata?.['content-type']).toBe(contentType);
+      }
+      // The catch-all excludes exactly the typed extensions and pins no content type.
+      const catchAll = assets.filter((d) => (d.Properties as Props).Include === undefined);
+      expect(catchAll).toHaveLength(1);
+      const catchAllProps = catchAll[0]?.Properties as Props;
+      expect([...(catchAllProps.Exclude ?? [])].sort()).toEqual(
+        Object.keys(ASSET_CONTENT_TYPES)
+          .map((ext) => `*.${ext}`)
+          .sort(),
+      );
+      expect(catchAllProps.SystemMetadata?.['content-type']).toBeUndefined();
+      // No typed deployment ever falls back to octet-stream.
+      for (const d of assets) {
+        expect(JSON.stringify(d.Properties)).not.toContain('octet-stream');
+      }
+    },
+  );
 
   it.each(ENVS)(
     'gives the assets deployment immutable, one-year, public cache headers (21.17) in %s',
@@ -517,13 +613,15 @@ describe('Feature: infrastructure-security — Web_Stack bucket deployments (R21
         const props = d.Properties as { DestinationBucketKeyPrefix?: string };
         return props.DestinationBucketKeyPrefix === 'assets';
       });
-      expect(assets).toHaveLength(1);
-      const cacheControl = deploymentSystemMetadata(
-        assets[0] as { Properties: { SystemMetadata?: Record<string, string> } },
-      )['cache-control'];
-      expect(cacheControl).toContain('public');
-      expect(cacheControl).toContain('max-age=31536000');
-      expect(cacheControl).toContain('immutable');
+      expect(assets).toHaveLength(1 + Object.keys(ASSET_CONTENT_TYPES).length);
+      for (const asset of assets) {
+        const cacheControl = deploymentSystemMetadata(
+          asset as { Properties: { SystemMetadata?: Record<string, string> } },
+        )['cache-control'];
+        expect(cacheControl).toContain('public');
+        expect(cacheControl).toContain('max-age=31536000');
+        expect(cacheControl).toContain('immutable');
+      }
     },
   );
 
@@ -605,4 +703,172 @@ describe('Feature: infrastructure-security — Web_Stack Route 53 aliases (R21.8
       expect(new Set(types)).toEqual(new Set(['A', 'AAAA']));
     },
   );
+});
+
+// ---------------------------------------------------------------------------
+// webDistPath: real SPA sources vs the inline placeholder.
+// ---------------------------------------------------------------------------
+
+/** Every file under `dir`, as `/`-joined paths relative to it. */
+function listFiles(dir: string, rel = ''): string[] {
+  return readdirSync(join(dir, rel), { withFileTypes: true }).flatMap((entry) => {
+    const next = rel === '' ? entry.name : `${rel}/${entry.name}`;
+    return entry.isDirectory() ? listFiles(dir, next) : [next];
+  });
+}
+
+/** File lists of every staged asset directory in the synthesized assembly. */
+function stagedAssets(system: WebSystem): string[][] {
+  const assembly = (system.web.node.root as App).synth();
+  return readdirSync(assembly.directory, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && e.name.startsWith('asset.'))
+    .map((e) => listFiles(join(assembly.directory, e.name)).sort());
+}
+
+describe('Feature: infrastructure-security — Web_Stack webDistPath sources', () => {
+  const dist = mkdtempSync(join(tmpdir(), 'simtj-web-dist-'));
+  mkdirSync(join(dist, 'assets'));
+  mkdirSync(join(dist, '.vite'));
+  writeFileSync(join(dist, 'index.html'), '<!doctype html><title>real</title>');
+  writeFileSync(join(dist, 'config.json'), '{"stale":true}');
+  writeFileSync(join(dist, 'favicon.svg'), '<svg/>');
+  writeFileSync(join(dist, 'assets', 'x.js'), 'export {};');
+  writeFileSync(join(dist, '.vite', 'manifest.json'), '{}');
+  afterAll(() => {
+    rmSync(dist, { recursive: true, force: true });
+  });
+
+  it.each(ENVS)('deploys the real build with asset and shell cache headers in %s', (env) => {
+    const system = webSystem(env, { webDistPath: dist });
+    const files = stagedAssets(system);
+    // Assets: only the hashed bundle.
+    expect(files).toContainEqual(['x.js']);
+    // Shell: real index.html and root files; no assets/, .vite/ or dist config.json.
+    expect(files).toContainEqual(['favicon.svg', 'index.html']);
+    // Generated Runtime_Config, never the stale file from dist.
+    expect(files).toContainEqual(['config.json']);
+    const shellDir = (system.web.node.root as App).synth().directory;
+    const configs = readdirSync(shellDir)
+      .filter((n) => n.startsWith('asset.'))
+      .map((n) => join(shellDir, n, 'config.json'))
+      .filter((f) => {
+        try {
+          return readFileSync(f, 'utf8').length > 0;
+        } catch {
+          return false;
+        }
+      });
+    expect(configs).toHaveLength(1);
+    expect(readFileSync(configs[0] as string, 'utf8')).not.toContain('stale');
+
+    const deployments = Object.values(system.template.findResources(CUSTOM_BUCKET_DEPLOYMENT));
+    const cache = (d: unknown): string =>
+      deploymentSystemMetadata(d as { Properties: { SystemMetadata?: Record<string, string> } })[
+        'cache-control'
+      ] ?? '';
+    const assets = deployments.filter(
+      (d) =>
+        (d.Properties as { DestinationBucketKeyPrefix?: string }).DestinationBucketKeyPrefix ===
+        'assets',
+    );
+    const shell = deployments.filter((d) =>
+      Array.isArray((d.Properties as { DistributionPaths?: string[] }).DistributionPaths),
+    );
+    expect(cache(assets[0])).toContain('immutable');
+    expect(cache(shell[0])).toContain('no-cache');
+    // Neither deployment prunes the other's keys.
+    for (const d of deployments) {
+      expect((d.Properties as { Prune?: boolean }).Prune).toBe(false);
+    }
+  });
+
+  it.each(ENVS)('keeps the inline placeholders when webDistPath is unset in %s', (env) => {
+    const files = stagedAssets(webSystem(env));
+    expect(files).toContainEqual(['placeholder.txt']);
+    expect(files).toContainEqual(['index.html']);
+    expect(files).not.toContainEqual(['x.js']);
+  });
+});
+
+// ---- Runtime_Config apiBaseUrl regression (no trailing slash) ----------------
+
+/** Resolve a token string to a literal, replacing every non-literal part with a stand-in. */
+function flattenResolved(value: unknown): string {
+  if (typeof value === 'string') return value;
+  const join = (value as { 'Fn::Join'?: [string, unknown[]] })['Fn::Join'];
+  if (join !== undefined) {
+    const [sep, parts] = join;
+    return parts.map(flattenResolved).join(sep);
+  }
+  const getAtt = (value as { 'Fn::GetAtt'?: [string, string] })['Fn::GetAtt'];
+  // `AWS::ApiGatewayV2::Api.ApiEndpoint` is `https://<id>.execute-api.<region>.<suffix>`, no trailing slash.
+  if (getAtt?.[1] === 'ApiEndpoint')
+    return 'https://abcdef1234.execute-api.us-west-2.amazonaws.com';
+  if ((value as { Ref?: string }).Ref === 'AWS::Region') return 'us-west-2';
+  if ((value as { Ref?: string }).Ref === 'AWS::URLSuffix') return 'amazonaws.com';
+  return 'abcdef1234';
+}
+
+describe.each(ENVS)('Runtime_Config apiBaseUrl is a valid web apiBaseUrl in %s', (env) => {
+  it('has no trailing slash, query or fragment and passes the real web RuntimeConfigSchema', async () => {
+    const { api, web, cspInputs } = webSystem(env);
+    const resolved = api.resolve(api.apiBaseUrl) as unknown;
+    const parts = (resolved as { 'Fn::Join'?: [string, unknown[]] })['Fn::Join']?.[1];
+    if (parts !== undefined) {
+      const last = parts[parts.length - 1];
+      expect(typeof last === 'string' ? last.endsWith('/') : false).toBe(false);
+    }
+    const apiBaseUrl = flattenResolved(resolved);
+    expect(apiBaseUrl).toMatch(/^https:\/\/[^/?#]+$/);
+    expect(JSON.stringify(web.resolve(api.apiBaseUrl))).toContain('ApiEndpoint');
+
+    // cognitoDomain: same shape rules (https, no trailing slash, query or fragment).
+    const cognitoResolved = web.resolve(cspInputs.cognitoOrigin) as unknown;
+    const cognitoParts = (cognitoResolved as { 'Fn::Join'?: [string, unknown[]] })['Fn::Join']?.[1];
+    if (cognitoParts !== undefined) {
+      const last = cognitoParts[cognitoParts.length - 1];
+      expect(typeof last === 'string' ? last.endsWith('/') : false).toBe(false);
+    }
+    expect(flattenResolved(cognitoResolved)).toMatch(/^https:\/\/[^/?#]+$/);
+
+    const { buildRuntimeConfig } = await import('../runtime-config.js');
+    const built = buildRuntimeConfig(configFor(env), {
+      cognitoUserPoolId: 'us-west-2_AbCdEf123',
+      cognitoClientId: 'abcdef1234567890',
+      iotEndpoint: 'abc123-ats.iot.us-west-2.amazonaws.com',
+      executeApiBaseUrl: apiBaseUrl,
+      fallbackMode: 'off',
+    } as never) as unknown as Record<string, unknown>;
+    const webSchemaPath = join(
+      import.meta.dirname,
+      '../../../../apps/web/src/shared/config/runtime-config.ts',
+    );
+    const mod = (await import(/* @vite-ignore */ webSchemaPath)) as {
+      RuntimeConfigSchema: {
+        safeParse: (v: unknown) => { success: boolean; error?: { issues: { path: unknown[] }[] } };
+      };
+    };
+    const result = mod.RuntimeConfigSchema.safeParse({
+      ...built,
+      tileApiKey: 'abcdefgh12345678',
+    });
+    const apiIssues = (result.error?.issues ?? []).filter((i) => i.path[0] === 'apiBaseUrl');
+    expect(apiIssues).toEqual([]);
+  });
+
+  it('rejects the old stage-url form with a trailing slash (schema guard is live)', async () => {
+    const webSchemaPath = join(
+      import.meta.dirname,
+      '../../../../apps/web/src/shared/config/runtime-config.ts',
+    );
+    const mod = (await import(/* @vite-ignore */ webSchemaPath)) as {
+      RuntimeConfigSchema: {
+        safeParse: (v: unknown) => { error?: { issues: { path: unknown[] }[] } };
+      };
+    };
+    const r = mod.RuntimeConfigSchema.safeParse({
+      apiBaseUrl: 'https://x.execute-api.us-west-2.amazonaws.com/',
+    });
+    expect((r.error?.issues ?? []).some((i) => i.path[0] === 'apiBaseUrl')).toBe(true);
+  });
 });

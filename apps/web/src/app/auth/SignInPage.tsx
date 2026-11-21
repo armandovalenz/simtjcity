@@ -3,6 +3,7 @@
 import type { ReactElement } from 'react';
 import { useLocation } from 'react-router';
 import { useT } from '../../shared/i18n/i18n';
+import { Banner, Button, PageHeader, Panel } from '../../shared/ui';
 import { useAppServices } from '../app-context';
 import { DEFAULT_RETURN_TARGET } from '../guard/return-target';
 import { RETURN_TO_KEY } from './auth-module';
@@ -41,17 +42,21 @@ export function SignInPage({ storage }: SignInPageProps): ReactElement {
     void auth.signIn(returnTo ?? DEFAULT_RETURN_TARGET);
   };
   return (
-    <>
-      <h1>{t('titles.signIn')}</h1>
+    <Panel>
+      <PageHeader title={t('titles.signIn')} />
       {failure === null ? null : (
-        <div role="alert">
-          <p>{t(failure.kind === 'accessDenied' ? 'auth.accessDenied' : 'auth.callbackFailed')}</p>
-          <p>{t('errors.reference', { correlationId: failure.correlationId })}</p>
-        </div>
+        <Banner tone="danger" className="mb-4">
+          <p className="m-0 font-medium">
+            {t(failure.kind === 'accessDenied' ? 'auth.accessDenied' : 'auth.callbackFailed')}
+          </p>
+          <p className="m-0 mt-2 font-mono text-xs text-muted">
+            {t('errors.reference', { correlationId: failure.correlationId })}
+          </p>
+        </Banner>
       )}
-      <button type="button" onClick={onSignIn}>
+      <Button variant="primary" className="w-full" onClick={onSignIn}>
         {t('auth.signInButton')}
-      </button>
-    </>
+      </Button>
+    </Panel>
   );
 }

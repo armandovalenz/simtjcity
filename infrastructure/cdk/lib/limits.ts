@@ -35,6 +35,7 @@ export type ComponentId =
   | 'artifact-access'
   | 'zone-set'
   | 'demand-input'
+  | 'default-demand'
   | 'approval'
   | 'allowlist-admin'
   | 'orphan-sweeper'
@@ -46,6 +47,7 @@ export type ComponentId =
   // Simulation
   | 'network-prep-failure'
   | 'demand-build-failure'
+  | 'default-demand-trigger'
   | 'run-create'
   | 'run-read'
   | 'run-cancel'

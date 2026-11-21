@@ -5,7 +5,9 @@ import { parseContract, type ComparisonResult } from '@simtj/contracts';
 import { useEffect, useMemo, type ReactElement } from 'react';
 import { useLocation, useParams } from 'react-router';
 import {
+  Banner,
   ErrorMessage,
+  Panel,
   announce,
   formatDateTime,
   useApiClient,
@@ -20,8 +22,10 @@ import { runSourceDetails } from '../model/source-details';
 import { buildComparisonTable } from '../model/table-model';
 import { ComparisonTable } from './ComparisonTable';
 import { DemandTotalsTable } from './DemandTotalsTable';
+import { ReportPanelSlot } from './ReportPanelSlot';
 import { LineagePanel, type LineagePanelProps } from './LineagePanel';
 import { SourceDisclosure } from './SourceDisclosure';
+import { H2_CLASS, H3_CLASS, LIST_CLASS } from './styles';
 import { useLoad } from './use-load';
 import { useSimulatedLabel } from './use-simulated-label';
 
@@ -87,49 +91,68 @@ function Loaded(props: {
     (n) => n.kind === 'UNROUTABLE' || n.kind === 'SAME_VERSION',
   );
   return (
-    <article aria-labelledby="comparison-detail-heading">
-      <h2 id="comparison-detail-heading">
+    <article aria-labelledby="comparison-detail-heading" className="space-y-4">
+      <h2 id="comparison-detail-heading" className={H2_CLASS}>
         {t('comparison.detailHeading', { comparisonId: result.comparisonId })}
       </h2>
-      <p>{t('comparison.createdAt', { createdAt: formatDateTime(locale, result.createdAt) })}</p>
-      <p>{t('comparison.simulatedNote')}</p>
+      <p className="m-0 text-muted">
+        {t('comparison.createdAt', { createdAt: formatDateTime(locale, result.createdAt) })}
+      </p>
+      <p className="m-0 border-l-4 border-simulated-fg bg-simulated-bg px-3 py-2 text-sm text-simulated-fg">
+        {t('comparison.simulatedNote')}
+      </p>
       {headerNotices.map((n) => (
-        <p key={n.kind} role="note">
-          {t(n.key, n.params)}
-        </p>
+        <Banner key={n.kind} role={null}>
+          <p role="note" className="m-0">
+            {t(n.key, n.params)}
+          </p>
+        </Banner>
       ))}
-      {model === null ? (
-        <section aria-labelledby="not-compared-heading">
-          <h3 id="not-compared-heading">{t('comparison.notCompared')}</h3>
-          <ul>
-            {buildMismatchLines(result, t).map((line, i) => (
-              <li key={`${line.runId}-${String(i)}`}>
-                <strong>{t('comparison.mismatchRun', { runId: line.runId })}</strong>
-                <span>{t(line.key, line.params)}</span>
-              </li>
-            ))}
-          </ul>
-          {candidateNotices.map((n, i) => (
-            <p key={`${n.kind}-${String(i)}`} role="note">
-              {t(n.key, n.params)}
-            </p>
-          ))}
-        </section>
-      ) : (
-        <ComparisonTable result={result} model={model} candidateNotices={candidateNotices} />
-      )}
+      <div className="flex flex-col items-start gap-4 lg:flex-row">
+        <div className="min-w-0 w-full flex-1">
+          {model === null ? (
+            <Panel aria-labelledby="not-compared-heading" className="border-l-4 border-danger-text">
+              <h3 id="not-compared-heading" className="mt-0">
+                {t('comparison.notCompared')}
+              </h3>
+              <ul className={LIST_CLASS}>
+                {buildMismatchLines(result, t).map((line, i) => (
+                  <li key={`${line.runId}-${String(i)}`} className="flex flex-wrap gap-2">
+                    <strong>{t('comparison.mismatchRun', { runId: line.runId })}</strong>
+                    <span>{t(line.key, line.params)}</span>
+                  </li>
+                ))}
+              </ul>
+              {candidateNotices.map((n, i) => (
+                <p key={`${n.kind}-${String(i)}`} role="note" className="mb-0 mt-3 text-muted">
+                  {t(n.key, n.params)}
+                </p>
+              ))}
+            </Panel>
+          ) : (
+            <ComparisonTable result={result} model={model} candidateNotices={candidateNotices} />
+          )}
+        </div>
+        <ReportPanelSlot
+          projectId={props.projectId}
+          result={result}
+          tableVisible={model !== null}
+        />
+      </div>
       <DemandTotalsTable result={result} />
-      <section aria-labelledby="provenance-heading">
-        <h3 id="provenance-heading">{t('comparison.source.provenanceHeading')}</h3>
-        <ul>
+      <Panel aria-labelledby="provenance-heading">
+        <h3 id="provenance-heading" className={`${H3_CLASS} mt-0`}>
+          {t('comparison.source.provenanceHeading')}
+        </h3>
+        <ul className={LIST_CLASS}>
           {result.provenance.map((p) => (
-            <li key={p.runId}>
+            <li key={p.runId} className="font-mono text-sm">
               {p.runId}
               <SourceDisclosure groups={[runSourceDetails(result, p.runId)]} />
             </li>
           ))}
         </ul>
-      </section>
+      </Panel>
       <LineagePanel
         result={result}
         {...(props.lineageReader === undefined ? {} : { reader: props.lineageReader })}

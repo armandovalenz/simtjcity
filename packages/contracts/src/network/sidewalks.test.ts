@@ -26,8 +26,8 @@ describe('sidewalks contract (DC-46)', () => {
     expect(MAX_SIDEWALK_FEATURES).toBe(150_000);
   });
 
-  it('keeps the eight original roles and adds sidewalks last', () => {
-    expect(NETWORK_ARTIFACT_ROLES).toHaveLength(9);
+  it('keeps the nine original roles and adds sidewalks last', () => {
+    expect(NETWORK_ARTIFACT_ROLES).toHaveLength(10);
     expect(NETWORK_ARTIFACT_ROLES.at(-1)).toBe('sidewalks');
   });
 

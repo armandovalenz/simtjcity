@@ -1,0 +1,15 @@
+{
+  "manifestVersion": 1,
+  "substitutes": [
+    { "name": "minio", "kind": "emulator", "replaces": "S3", "version": "bitnamilegacy/minio@sha256:50cec18ac418", "image": "bitnamilegacy/minio@sha256:50cec18ac4184af4671a78aedd5554942c8ae105d51a465fa82037949046da01" },
+    { "name": "dynamodb-local", "kind": "emulator", "replaces": "DynamoDB", "version": "amazon/dynamodb-local@sha256:7ef4a2c45b58", "image": "amazon/dynamodb-local@sha256:7ef4a2c45b58c2901e70a4f28e0953a422c2c631baaaf5e2c15e0805740c7752" },
+    { "name": "sfn-fake", "kind": "contract-fake", "replaces": "Step Functions", "version": "1.0.0", "source": "tests/e2e/src/substitutes/sfn-fake" },
+    { "name": "runner-bridge", "kind": "contract-fake", "replaces": "ECS Fargate", "version": "1.0.0", "source": "tests/e2e/src/substitutes/runner-bridge" },
+    { "name": "iot-fake", "kind": "contract-fake", "replaces": "IoT Core", "version": "1.0.0", "source": "tests/e2e/src/substitutes/iot-fake", "dependsOn": [{ "package": "aedes", "version": "1.2.0" }] },
+    { "name": "identity-fake", "kind": "contract-fake", "replaces": "Cognito", "version": "1.0.0", "source": "tests/e2e/src/substitutes/identity-fake" },
+    { "name": "agentcore-fake", "kind": "contract-fake", "replaces": "Bedrock AgentCore", "version": "1.0.0", "source": "tests/e2e/src/substitutes/agentcore-fake", "model": "Recorded_Model" },
+    { "name": "lambda-host", "kind": "contract-fake", "replaces": "Lambda", "version": "1.0.0", "source": "tests/e2e/src/substitutes/lambda-host" },
+    { "name": "apigw-fake", "kind": "contract-fake", "replaces": "API Gateway", "version": "1.0.0", "source": "tests/e2e/src/substitutes/apigw-fake" },
+    { "name": "ssm-fake", "kind": "contract-fake", "replaces": "SSM Parameter Store", "version": "1.0.0", "source": "tests/e2e/src/substitutes/ssm-fake" }
+  ]
+}

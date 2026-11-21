@@ -1,4 +1,4 @@
-// Smoothed visual heading in the Vehicle_Layer (task 31.7; Requirement 16.21). `visualHeading` is the
+// Smoothed visual heading in the Vehicle_Layer (task 42.7; Requirement 21.21). `visualHeading` is the
 // only function that decides the drawn heading; the layer uses it for the instance rotation only.
 import type { DecodedTrack } from '@simtj/playback';
 import { describe, expect, it } from 'vitest';

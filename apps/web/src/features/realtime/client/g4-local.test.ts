@@ -173,6 +173,8 @@ describe('local G4: authorized progress is displayed, stale and replayed sequenc
           type: 'run.telemetry',
           sample: {
             simTimeSeconds: 12,
+            part: 1,
+            partCount: 1,
             vehicles: [
               { vehicleId: 'veh0', position: [-117.02, 32.53], speedMps: 8, headingDeg: 90 },
             ],

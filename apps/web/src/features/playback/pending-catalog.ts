@@ -1,10 +1,10 @@
-// PENDING catalog values for the camera, focus and pedestrian copy (Requirements 16 to 18, task 32.1).
+// PENDING catalog values for the camera, focus and pedestrian copy (Requirements 21 to 23, task 43.1).
 //
 // The Message_Catalog files belong to `web-shell-agent` (X-14, a serialized shell PR), so this
 // feature cannot add `playback.camera.*`, `playback.focus.*` or `playback.pedestrians.*` to
 // `en-US.json` and `es-MX.json`. Until that PR merges, `usePlaybackT` (below) reads the shell
 // catalog FIRST and falls back to the values in this file only for a key the shell lacks. The
-// values are the quoted strings of Requirements 16 to 18; the `es-MX` values are drafts that need
+// values are the quoted strings of Requirements 21 to 23; the `es-MX` values are drafts that need
 // review by a fluent speaker. Once every key is in the shell catalog this file is dead weight:
 // delete it and replace `usePlaybackT` with `useT`. `catalog.test.ts` lists each key still
 // missing from the shell catalog, and fails when `PLAYBACK_REQUIRE_SHELL_CATALOG=1`.

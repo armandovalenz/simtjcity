@@ -4,7 +4,7 @@ import { INITIAL_CAMERA_MODE, reduceCameraMode, type CameraModeState } from './c
 const following: CameraModeState = { mode: 'follow', vehicleId: 'veh1' };
 
 describe('reduceCameraMode', () => {
-  it('starts free with nothing to resume (16.13)', () => {
+  it('starts free with nothing to resume (21.13)', () => {
     expect(INITIAL_CAMERA_MODE).toEqual({ mode: 'free', resumeVehicleId: null });
   });
 
@@ -18,7 +18,7 @@ describe('reduceCameraMode', () => {
     },
   );
 
-  it('resumes the same vehicle, and ignores resume with nothing to resume (16.22)', () => {
+  it('resumes the same vehicle, and ignores resume with nothing to resume (21.22)', () => {
     const dragged = reduceCameraMode(following, { type: 'userDrag' });
     expect(reduceCameraMode(dragged, { type: 'resumeFollow' })).toEqual(following);
     expect(reduceCameraMode(INITIAL_CAMERA_MODE, { type: 'resumeFollow' })).toBe(
@@ -68,7 +68,7 @@ describe('reduceCameraMode', () => {
     }
   });
 
-  it('enters follow only through an explicit followStart event (17.12)', () => {
+  it('enters follow only through an explicit followStart event (22.12)', () => {
     for (const type of ['userDrag', 'userMoved', 'targetLost', 'reset', 'followStop'] as const) {
       expect(reduceCameraMode(INITIAL_CAMERA_MODE, { type }).mode).toBe('free');
     }

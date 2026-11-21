@@ -11,6 +11,7 @@ they land.
 """
 
 import math
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
@@ -25,11 +26,14 @@ from simtj_contracts._generated.constants import (
     MAX_S3_KEY_LENGTH,
     MAX_SIM_TIME_SECONDS,
     MAX_TEXT_ITEM_LENGTH,
+    MAX_TLS_LINK_COUNT,
     METRIC_UNITS,
     MIN_RUN_DURATION_SECONDS,
     RUN_TRANSITIONS,
     SERVICE_REGION_BBOX_WGS84,
+    SLICE_SHARE_SUM_TOLERANCE,
     SYNTHETIC_DEMAND_LIMITATION,
+    SYSTEM_ACTOR_ID,
 )
 from simtj_contracts.helpers import (
     _epoch_millis_of_valid_timestamp,
@@ -175,6 +179,7 @@ def check_study_area(
     bbox: tuple[float, float, float, float],
     has_network_revision_id: bool,
     has_failure: bool,
+    has_default_demand: bool = False,
 ) -> list[RefinementIssue]:
     """RF-12: the StudyArea geometry and status couplings (2.5, DC-5).
 
@@ -196,7 +201,8 @@ def check_study_area(
       ``OUTSIDE_SERVICE_REGION``);
     - the bounding box equals the boundary extent (``/bboxWgs84``, ``INVARIANT_VIOLATED``);
     - ``networkRevisionId`` is present exactly when ``status`` is ``READY``;
-    - ``failure`` is present exactly when ``status`` is ``FAILED``.
+    - ``failure`` is present exactly when ``status`` is ``FAILED``;
+    - ``defaultDemand`` is present only when ``status`` is ``READY`` (D-15, DC-43).
     """
     issues: list[RefinementIssue] = []
     min_lon, min_lat, max_lon, max_lat = bbox
@@ -230,6 +236,8 @@ def check_study_area(
         issues.append(RefinementIssue(path=("networkRevisionId",), field_code="INVARIANT_VIOLATED"))
     if (status == "FAILED") != has_failure:
         issues.append(RefinementIssue(path=("failure",), field_code="INVARIANT_VIOLATED"))
+    if has_default_demand and status != "READY":
+        issues.append(RefinementIssue(path=("defaultDemand",), field_code="INVARIANT_VIOLATED"))
     return issues
 
 
@@ -797,9 +805,11 @@ def check_result_manifest(
     metrics_key: str | None,
     checksummed_keys: Sequence[str],
     edge_metrics_key: str | None = None,
+    signal_state_keys: Sequence[str] | None = None,
 ) -> list[RefinementIssue]:
-    """RF-08 for ``ResultManifest`` (10.8, 10.10); a present ``edgeMetricsKey`` must also
-    be checksummed on a SUCCEEDED manifest (X-02, DC-32).
+    """RF-08 for ``ResultManifest`` (10.8, 10.10); a present ``edgeMetricsKey`` and every
+    ``signalStateKeys`` entry must also be checksummed on a SUCCEEDED manifest (X-02, DC-32,
+    DC-44).
 
     The Python twin of the TS ``ResultManifestSchema`` ``.superRefine``, in field order:
 
@@ -839,6 +849,8 @@ def check_result_manifest(
         required.append(metrics_key)
     if edge_metrics_key is not None:
         required.append(edge_metrics_key)
+    if signal_state_keys is not None:
+        required.extend(signal_state_keys)
     keys_in_range = all(_valid_s3_key(k) for k in required) and all(
         _valid_s3_key(k) for k in checksummed_keys
     )
@@ -901,6 +913,66 @@ def check_trajectory_chunks(
                 RefinementIssue(
                     path=("trajectoryChunks", k, "startSimTimeSeconds"),
                     field_code="INVARIANT_VIOLATED",
+                )
+            )
+        previous_end = end
+    return issues
+
+
+def check_signal_state_keys(
+    keys: Sequence[str] | None,
+    chunks: Sequence[tuple[int, float, float]] | None,
+    duration_seconds: int,
+) -> list[RefinementIssue]:
+    """DC-44: the Python twin of the TS ``refineSignalStates``.
+
+    ``keys`` is ``signalStateKeys`` and ``chunks`` holds ``(chunkIndex, startSeconds,
+    endSeconds)`` per ``signalStateChunks`` entry; each is ``None`` when absent. In order: a
+    repeated key is ``DUPLICATE`` at ``/signalStateKeys/{k}``; ``signalStateChunks`` needs one
+    entry per key (``/signalStateChunks``); ``chunkIndex`` is the 1-based position; start is
+    before end; end is within the run duration (``OUT_OF_RANGE``); ranges are ordered and do
+    not overlap (``/signalStateChunks/{k}/startSeconds``). Values outside their own numeric
+    bound are left to the base bound (R-01).
+    """
+    issues: list[RefinementIssue] = []
+    seen: set[str] = set()
+    for index, key in enumerate(keys or ()):
+        if key in seen:
+            issues.append(RefinementIssue(path=("signalStateKeys", index), field_code="DUPLICATE"))
+        else:
+            seen.add(key)
+    if chunks is None:
+        return issues
+    if keys is None or len(chunks) != len(keys):
+        issues.append(RefinementIssue(path=("signalStateChunks",), field_code="INVARIANT_VIOLATED"))
+    duration_ok = MIN_RUN_DURATION_SECONDS <= duration_seconds <= MAX_RUN_DURATION_SECONDS
+    previous_end: float | None = None
+    for k, (chunk_index, start, end) in enumerate(chunks):
+        if chunk_index != k + 1:
+            issues.append(
+                RefinementIssue(
+                    path=("signalStateChunks", k, "chunkIndex"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+        if not all(0 <= t <= MAX_SIM_TIME_SECONDS for t in (start, end)):
+            previous_end = None
+            continue
+        if start >= end:
+            issues.append(
+                RefinementIssue(
+                    path=("signalStateChunks", k, "endSeconds"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+        elif duration_ok and end > duration_seconds:
+            issues.append(
+                RefinementIssue(
+                    path=("signalStateChunks", k, "endSeconds"), field_code="OUT_OF_RANGE"
+                )
+            )
+        if previous_end is not None and start < previous_end:
+            issues.append(
+                RefinementIssue(
+                    path=("signalStateChunks", k, "startSeconds"), field_code="INVARIANT_VIOLATED"
                 )
             )
         previous_end = end
@@ -1004,6 +1076,17 @@ def check_run_completed_event(
     return issues
 
 
+def check_telemetry_sample(part: int, part_count: int) -> list[RefinementIssue]:
+    """RF-41 for ``TelemetrySample`` (11.7, DC-45).
+
+    The Python twin of the TS ``TelemetrySampleSchema`` ``.superRefine``: ``part`` must
+    not exceed ``partCount``, else one ``INVARIANT_VIOLATED`` at ``/part``.
+    """
+    if part > part_count:
+        return [RefinementIssue(path=("part",), field_code="INVARIANT_VIOLATED")]
+    return []
+
+
 _MAX_SIM_TIME_SECONDS_TRAJ = MAX_SIM_TIME_SECONDS
 
 
@@ -1075,6 +1158,69 @@ def check_trajectory_chunk(
             issues.append(RefinementIssue(path=("vehicles",), field_code="DUPLICATE"))
             break
         seen.add(vehicle_id)
+    return issues
+
+
+# --- SignalStateChunk (3d-sumo-scene Requirement 5, DC-44) -----------------
+def check_signal_state_chunk(
+    start_seconds: float,
+    end_seconds: float,
+    signals: Sequence[tuple[str, int, str, Sequence[tuple[float, str]]]],
+) -> list[RefinementIssue]:
+    """Requirements 5.2 and 5.3 for ``SignalStateChunk``.
+
+    The Python twin of the TS ``SignalStateChunkSchema`` ``.superRefine``. ``signals`` holds
+    ``(tlsId, linkCount, initial, changes)`` per Signal_Change_List, each change a
+    ``(t, state)`` pair. Checks in field order: ``start < end`` (``/endSeconds``); per signal
+    a repeated ``tlsId`` is ``DUPLICATE`` at ``/signals/{i}/tlsId``; ``initial`` and each
+    change state have ``linkCount`` characters (``INVARIANT_VIOLATED``) and a change state
+    differs from the one before it; each ``t`` is inside ``(start, end]`` (``OUT_OF_RANGE``)
+    and strictly increasing (``INVARIANT_VIOLATED``). A value already outside its own bound
+    is left to the base bound (R-01).
+    """
+    issues: list[RefinementIssue] = []
+    window_bounds_ok = _sim_time_in_range(start_seconds) and _sim_time_in_range(end_seconds)
+    window_ordered = window_bounds_ok and start_seconds < end_seconds
+    if window_bounds_ok and not window_ordered:
+        issues.append(RefinementIssue(path=("endSeconds",), field_code="INVARIANT_VIOLATED"))
+    seen: set[str] = set()
+    for s, (tls_id, link_count, initial, changes) in enumerate(signals):
+        if tls_id in seen:
+            issues.append(RefinementIssue(path=("signals", s, "tlsId"), field_code="DUPLICATE"))
+        else:
+            seen.add(tls_id)
+        if not 1 <= link_count <= MAX_TLS_LINK_COUNT:
+            continue
+        if len(initial) != link_count:
+            issues.append(
+                RefinementIssue(path=("signals", s, "initial"), field_code="INVARIANT_VIOLATED")
+            )
+        previous_t: float | None = None
+        previous_state = initial
+        for c, (t, state) in enumerate(changes):
+            if len(state) != link_count or state == previous_state:
+                issues.append(
+                    RefinementIssue(
+                        path=("signals", s, "changes", c, "state"),
+                        field_code="INVARIANT_VIOLATED",
+                    )
+                )
+            previous_state = state
+            if not window_ordered or not _sim_time_in_range(t):
+                continue
+            if t <= start_seconds or t > end_seconds:
+                issues.append(
+                    RefinementIssue(
+                        path=("signals", s, "changes", c, "t"), field_code="OUT_OF_RANGE"
+                    )
+                )
+            elif previous_t is not None and t <= previous_t:
+                issues.append(
+                    RefinementIssue(
+                        path=("signals", s, "changes", c, "t"), field_code="INVARIANT_VIOLATED"
+                    )
+                )
+            previous_t = t
     return issues
 
 
@@ -1723,6 +1869,228 @@ def check_edge_metrics(edge_ids: Sequence[str]) -> list[RefinementIssue]:
             issues.append(RefinementIssue(path=("items", index, "edgeId"), field_code="DUPLICATE"))
         else:
             seen.add(edge_id)
+    return issues
+
+
+# --- NetworkGeometry (contracts-network-geometry, DC-41) -------------------
+def check_network_geometry(
+    lane_ids: Sequence[str],
+    connections: Sequence[tuple[str, str | None, int | None]],
+    junctions: Sequence[tuple[str, bool, str | None]],
+) -> list[RefinementIssue]:
+    """Uniqueness and coupling rules of ``NetworkGeometry``.
+
+    The Python twin of the TS ``NetworkGeometrySchema`` ``.superRefine``, in the same order:
+    a repeated ``lanes[].laneId``, ``connections[].id`` or ``junctions[].junctionId`` is a
+    ``DUPLICATE`` at the later occurrence; a connection with exactly one of ``tlsId`` and
+    ``tlsLinkIndex`` is ``INVARIANT_VIOLATED`` at ``/connections/{k}/tlsId``; a junction whose
+    ``signalized`` differs from ``tlsId is not None`` is ``INVARIANT_VIOLATED`` at
+    ``/junctions/{k}/signalized``.
+
+    ``connections`` holds ``(id, tls_id, tls_link_index)``; ``junctions`` holds
+    ``(junction_id, signalized, tls_id)``.
+    """
+    issues: list[RefinementIssue] = []
+    for collection, field, ids in (
+        ("lanes", "laneId", lane_ids),
+        ("connections", "id", [c[0] for c in connections]),
+        ("junctions", "junctionId", [j[0] for j in junctions]),
+    ):
+        seen: set[str] = set()
+        for index, item_id in enumerate(ids):
+            if item_id in seen:
+                issues.append(
+                    RefinementIssue(path=(collection, index, field), field_code="DUPLICATE")
+                )
+            else:
+                seen.add(item_id)
+    for index, (_, tls_id, tls_link_index) in enumerate(connections):
+        if (tls_id is None) != (tls_link_index is None):
+            issues.append(
+                RefinementIssue(
+                    path=("connections", index, "tlsId"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+    for index, (_, signalized, tls_id) in enumerate(junctions):
+        if signalized != (tls_id is not None):
+            issues.append(
+                RefinementIssue(
+                    path=("junctions", index, "signalized"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+    return issues
+
+
+def check_origin(
+    origin: str | None,
+    has_assumptions_version: bool,
+    created_by: str | None = None,
+) -> list[RefinementIssue]:
+    """RF-37 for every D-15 carrier (DC-43): the twin of the TS ``refineOrigin``.
+
+    ``origin`` is ``None`` when absent, which means ``USER``. A ``DEFAULT`` carrier has an
+    ``assumptionsVersion`` (``INVARIANT_VIOLATED`` at ``/assumptionsVersion`` when missing) and,
+    when ``created_by`` is given (the carrier has a ``createdBy``), ``SYSTEM_ACTOR_ID`` as
+    ``createdBy`` (``/createdBy`` otherwise). A carrier that is not ``DEFAULT`` has neither:
+    an ``assumptionsVersion`` or the system actor on it is one ``INVARIANT_VIOLATED`` at
+    ``/origin``, the field that has to change.
+    """
+    issues: list[RefinementIssue] = []
+    if origin == "DEFAULT":
+        if not has_assumptions_version:
+            issues.append(
+                RefinementIssue(path=("assumptionsVersion",), field_code="INVARIANT_VIOLATED")
+            )
+        if created_by is not None and created_by != SYSTEM_ACTOR_ID:
+            issues.append(RefinementIssue(path=("createdBy",), field_code="INVARIANT_VIOLATED"))
+    elif has_assumptions_version or (created_by is not None and created_by == SYSTEM_ACTOR_ID):
+        issues.append(RefinementIssue(path=("origin",), field_code="INVARIANT_VIOLATED"))
+    return issues
+
+
+def check_default_profile(
+    passenger_share: float,
+    truck_share: float,
+    used_gateway_edges: int,
+    excluded_gateway_edges: int,
+    gateway_edge_count: int,
+    prefix: IssuePath = (),
+    motorcycle_share: float | None = None,
+) -> list[RefinementIssue]:
+    """RF-38: the twin of the TS ``DefaultProfileSchema`` ``.superRefine``, in field order.
+
+    The ``passenger``, ``truck`` and optional ``motorcycle`` (absent is 0) shares sum to 1 within
+    ``SLICE_SHARE_SUM_TOLERANCE``
+    (``/vehicleClassSplit``), and ``gatewayCapacities`` length plus ``excludedGatewayEdges``
+    equals ``gatewayEdgeCount`` (``/gatewayEdgeCount``). ``prefix`` is the path of the profile
+    inside the refined model (``("assumptions", "defaultProfile")`` on a manifest).
+    """
+    issues: list[RefinementIssue] = []
+    if (
+        abs(passenger_share + truck_share + (motorcycle_share or 0.0) - 1)
+        > SLICE_SHARE_SUM_TOLERANCE
+    ):
+        issues.append(
+            RefinementIssue(path=(*prefix, "vehicleClassSplit"), field_code="INVARIANT_VIOLATED")
+        )
+    if used_gateway_edges + excluded_gateway_edges != gateway_edge_count:
+        issues.append(
+            RefinementIssue(path=(*prefix, "gatewayEdgeCount"), field_code="INVARIANT_VIOLATED")
+        )
+    return issues
+
+
+def assumptions_version_at_least_1_1_0(version: str) -> bool:
+    """True when ``default-demand-MAJOR.MINOR.PATCH`` is 1.1.0 or later (numeric compare)."""
+    match = re.fullmatch(r"default-demand-([0-9]+)\.([0-9]+)\.([0-9]+)", version)
+    if match is None:
+        return False
+    major, minor = int(match.group(1)), int(match.group(2))
+    return major > 1 or (major == 1 and minor >= 1)
+
+
+def check_default_profile_motorcycle_version(
+    assumptions_version: str | None,
+    has_motorcycle_share: bool,
+    has_motorcycle_rate: bool,
+) -> list[RefinementIssue]:
+    """RF-38 (DC-44 addendum): motorcycle fields need assumptions version 1.1.0 or later.
+
+    Skipped when the version is absent (``check_default_demand_origin`` reports that).
+    """
+    issues: list[RefinementIssue] = []
+    if assumptions_version is None or assumptions_version_at_least_1_1_0(assumptions_version):
+        return issues
+    base = ("assumptions", "defaultProfile")
+    if has_motorcycle_share:
+        issues.append(
+            RefinementIssue(
+                path=(*base, "vehicleClassSplit", "motorcycle"), field_code="INVARIANT_VIOLATED"
+            )
+        )
+    if has_motorcycle_rate:
+        issues.append(
+            RefinementIssue(
+                path=(*base, "motorcycleVehiclesPerHour"), field_code="INVARIANT_VIOLATED"
+            )
+        )
+    return issues
+
+
+def check_default_demand_manifest_profile(
+    origin: str | None, has_default_profile: bool
+) -> list[RefinementIssue]:
+    """RF-38: ``assumptions.defaultProfile`` is present exactly when ``origin`` is ``DEFAULT``."""
+    if (origin == "DEFAULT") != has_default_profile:
+        return [
+            RefinementIssue(path=("assumptions", "defaultProfile"), field_code="INVARIANT_VIOLATED")
+        ]
+    return []
+
+
+def check_default_demand_inputs(
+    internal_zone_id: str,
+    gateways: Sequence[tuple[str, str]],
+) -> list[RefinementIssue]:
+    """RF-39: the twin of the TS ``DefaultDemandInputsSchema`` ``.superRefine``.
+
+    ``gateways`` is the list of ``(edgeId, zoneId)`` pairs in order. A repeated ``edgeId`` is a
+    ``DUPLICATE`` at ``/gatewayEdges/{k}/edgeId`` of the later one; a gateway whose zone is the
+    internal zone is an ``INVARIANT_VIOLATED`` at ``/gatewayEdges/{k}/zoneId``. Per item, the
+    duplicate check comes first, as in TS.
+    """
+    issues: list[RefinementIssue] = []
+    seen: set[str] = set()
+    for index, (edge_id, zone_id) in enumerate(gateways):
+        if edge_id in seen:
+            issues.append(
+                RefinementIssue(path=("gatewayEdges", index, "edgeId"), field_code="DUPLICATE")
+            )
+        else:
+            seen.add(edge_id)
+        if zone_id == internal_zone_id:
+            issues.append(
+                RefinementIssue(
+                    path=("gatewayEdges", index, "zoneId"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+    return issues
+
+
+def check_default_demand(
+    status: str,
+    has_zone_set_revision_id: bool,
+    has_demand_revision_id: bool,
+    failure_code: str | None,
+    failure_retryable: bool | None,
+    prefix: IssuePath = (),
+) -> list[RefinementIssue]:
+    """RF-40: the twin of the TS ``DefaultDemandSchema`` ``.superRefine``, in field order.
+
+    When ``status`` is ``READY`` both revision IDs are present (``/zoneSetRevisionId`` then
+    ``/demandRevisionId``); ``failure`` is present exactly when ``status`` is ``FAILED``
+    (``/failure``); and ``failure.retryable`` matches the error code table
+    (``/failure/retryable``, RF-15). ``prefix`` is the path of the object inside the refined
+    model (``("defaultDemand",)`` on a study area).
+    """
+    issues: list[RefinementIssue] = []
+    if status == "READY":
+        if not has_zone_set_revision_id:
+            issues.append(
+                RefinementIssue(
+                    path=(*prefix, "zoneSetRevisionId"), field_code="INVARIANT_VIOLATED"
+                )
+            )
+        if not has_demand_revision_id:
+            issues.append(
+                RefinementIssue(path=(*prefix, "demandRevisionId"), field_code="INVARIANT_VIOLATED")
+            )
+    if (status == "FAILED") != (failure_code is not None):
+        issues.append(RefinementIssue(path=(*prefix, "failure"), field_code="INVARIANT_VIOLATED"))
+    if failure_code is not None and failure_retryable is not None:
+        issues.extend(
+            check_retryable(failure_code, failure_retryable, path=(*prefix, "failure", "retryable"))
+        )
     return issues
 
 

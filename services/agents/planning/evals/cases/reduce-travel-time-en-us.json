@@ -1,0 +1,33 @@
+{
+  "caseId": "reduce-travel-time-en-us",
+  "kind": "goal",
+  "request": {
+    "goal": "reduce_travel_time",
+    "locale": "en-US"
+  },
+  "expect": {
+    "status": "SUCCEEDED",
+    "kept": 2,
+    "rejectionReasons": []
+  },
+  "turns": [
+    {
+      "tool": "get_network_summary",
+      "id": "tu-1",
+      "input": {}
+    },
+    {
+      "tool": "get_signal_programs",
+      "id": "tu-2",
+      "input": {}
+    },
+    {
+      "tool": "get_baseline_run_metrics",
+      "id": "tu-3",
+      "input": {}
+    },
+    {
+      "text": "{\"requiresUserApproval\": true, \"candidates\": [{\"candidateId\": \"cand-a\", \"operations\": [{\"opId\": \"op-a1\", \"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"14073401563\", \"phaseId\": \"phase-0\", \"durationSeconds\": 45}], \"rationale\": \"The verified baseline run reports a mean travel time of 212.4 seconds on synthetic demand. Consider giving the main approach of this crossing 45 seconds of green in its first phase.\", \"assumptions\": [\"Demand is synthetic, not observed. (demand-fixture-zona-rio-v1)\", \"Signal timing elsewhere stays as in the source scenario version.\"], \"risks\": [\"Cross traffic may queue longer at busy times.\"], \"expectedDirection\": {\"metric\": \"meanTravelTimeSeconds\", \"direction\": \"DECREASE\"}, \"validated\": false}, {\"candidateId\": \"cand-b\", \"operations\": [{\"opId\": \"op-b1\", \"type\": \"REVERSE_DIRECTION\", \"edgeId\": \"26103809\"}], \"rationale\": \"Consider reversing this one-way segment so through traffic has a second route.\", \"assumptions\": [\"Demand is synthetic, not observed. (demand-fixture-zona-rio-v1)\", \"Signal timing elsewhere stays as in the source scenario version.\"], \"risks\": [\"Cross traffic may queue longer at busy times.\"], \"expectedDirection\": {\"metric\": \"meanTravelTimeSeconds\", \"direction\": \"DECREASE\"}, \"validated\": false}]}"
+    }
+  ]
+}

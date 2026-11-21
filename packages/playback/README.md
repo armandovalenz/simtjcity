@@ -9,13 +9,16 @@ clock: time and I/O are injected by the feature in `apps/web/src/features/playba
 | ------------------------------------- | -------------------------------------------------------------------------------------- |
 | `constants`                           | Speeds, tick rate, cache and camera constants (A-06 values are hypotheses)             |
 | `decoder`                             | Chunk_Decoder: heading pre-pass, `TrajectoryChunk` contract check, typed-array columns |
-| `clock`                               | Simulation_Clock on integer microsecond ticks, `frameDeltaTicks`                       |
+| `clock`                               | Simulation_Clock on integer microsecond ticks, `frameDeltaTicks`, Repeat (`setLoop`)   |
 | `track-window`                        | Merges contiguous chunks so boundary-crossing vehicles keep their frames               |
 | `interpolator`                        | Linear position, shortest-arc heading, exact frame reproduction                        |
 | `height`                              | Height_Placement: terrain exaggeration applied once, last-height memory                |
 | `grouper`, `vehicle-meshes`           | Partition by rendered type; renderer-free mesh specs, Generic_Mesh                     |
 | `chunk-plan`                          | Which chunks to hold for the playhead, which to evict                                  |
 | `congestion-ramp`                     | Viridis ramp for the Congestion_Layer (P1; breakpoints measured, requirements A-18) |
+| `icon-class`                          | Replay 2D icon classes (no motorcycle), `iconClassFor`, `legendEntries`                |
+| `replay-frame`                        | `buildReplayFeatures`: one point feature per vehicle state                             |
+| `view-switch`                         | `switchViewMode`: changes only the 2D/3D mode                                          |
 | `view-model`                          | `derivePlaybackView`: the role-based view model                                        |
 | `live-feed`                           | Pure fold of the three bus inputs for LIVE telemetry                                   |
 | `camera`, `detail`, `scene-summary`   | Entry camera, reduced vehicle count, summary panel model                               |

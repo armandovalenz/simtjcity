@@ -1,3 +1,4 @@
+import { tagAwsErrors } from '../../log/failure.js';
 import { InvokeCommand, type LambdaClient } from '@aws-sdk/client-lambda';
 import type { Invoker } from '../../ports/services.js';
 
@@ -14,6 +15,7 @@ export class AwsInvoker implements Invoker {
 
   constructor(options: AwsInvokerOptions) {
     this.client = options.client;
+    tagAwsErrors(options.client);
     this.functionName = options.deletionWorkerFunction;
   }
 

@@ -1,4 +1,4 @@
-// Pedestrian fallback (Requirements 18.19, 18.20, 18.24). The decorative layer goes first
+// Pedestrian fallback (Requirements 23.19, 23.20, 23.24). The decorative layer goes first
 // when the frame rate is low: it is turned off, never on. It reads only the frame rate.
 import { FPS_FALLBACK_THRESHOLD } from './constants.js';
 import { fpsOverWindow } from './detail.js';

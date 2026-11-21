@@ -78,7 +78,7 @@ a verdict.
 | ------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------ |
 | fps p50 ≥ 30 at 300 vehicles                                        | not measured | 59.9 (terrain off), 15.0 (terrain on)                                                                  |
 | fps p5 ≥ 20 at 300 vehicles                                         | not measured | 30.0 (terrain off), 1.1 (terrain on)                                                                   |
-| fps p50 ≥ 30 and p5 ≥ 20 at 300 vehicles with pedestrians on (A-21) | not measured | no pedestrian row has been run                                                                         |
+| fps p50 ≥ 30 and p5 ≥ 20 at 300 vehicles with pedestrians on (A-33) | not measured | no pedestrian row has been run                                                                         |
 | First chunk ≤ 3 s                                                   | not measured | 133 to 1,765 ms across the six rows, from a local route stub, not a network                            |
 | Chunk decode ≤ 200 ms (A-07)                                        | not measured | 8.3 to 106.9 ms across the six rows                                                                    |
 | `PREFETCH_WINDOW_SECONDS` = 60 (A-06)                               | not measured | not measured                                                                                           |
@@ -86,7 +86,7 @@ a verdict.
 | `ENTRY_PITCH_DEGREES` = 60 (A-06)                                   | not measured | not measured                                                                                           |
 | `FPS_FALLBACK_THRESHOLD` = 20 (A-06)                                | not measured | the fallback engaged and restored vehicles in these runs (shown below target), no verdict on the value |
 
-### Ambient pedestrians (Requirement 18, A-21): not measured
+### Ambient pedestrians (Requirement 23, A-33): not measured
 
 The benchmark grid is now vehicles {100, 300} x terrain {off, on} x pedestrians {off, on at
 `MAX_AMBIENT_PEDESTRIANS`}, and the report has a Pedestrians column. **No pedestrian row has been run.**
@@ -100,15 +100,15 @@ The code is written and unit-tested; the measurement is a human run on the Bench
 | 300      | off     | on          | not measured | not measured | not measured | not measured |
 | 300      | on      | on          | not measured | not measured | not measured | not measured |
 
-#### Sidewalk plan (P-1, Requirements 18.5, 18.18): not measured
+#### Sidewalk plan (P-1, Requirements 23.5, 23.18): not measured
 
 Figures now walk the lines of `sidewalks.geojson` when the network revision has them, and the offset
-roads centerlines (A-22) otherwise. The benchmark above still builds its plan from the roads fixture, so
+roads centerlines (A-34) otherwise. The benchmark above still builds its plan from the roads fixture, so
 it exercises only the centerline fallback, and even that row has not been run. **No row has been run
 with the sidewalk plan**, and the benchmark was not run for this change. The sidewalk lines are
 longer-tailed than the road edges (1,333 lines in the Zona Río reference, 1,089 of them derived offsets),
 so the frame cost is not inferred from the fallback rows. A human re-measures on the Benchmark_Machine
-(task 35.9).
+(task 46.9).
 
 | Vehicles | Terrain | Plan      | Pedestrians | fps p50      | fps p5       | JS heap peak | Figures      |
 | -------- | ------- | --------- | ----------- | ------------ | ------------ | ------------ | ------------ |
@@ -117,7 +117,7 @@ so the frame cost is not inferred from the fallback rows. A human re-measures on
 | 300      | off     | sidewalks | on          | not measured | not measured | not measured | not measured |
 | 300      | on      | sidewalks | on          | not measured | not measured | not measured | not measured |
 
-The smoothed vehicle heading (Requirement 16 criterion 21) is on by default. The layer has a
+The smoothed vehicle heading (Requirement 21 criterion 21) is on by default. The layer has a
 `setSmoothHeading` switch. A human measures its cost by running the benchmark twice, once with
 `SIMTJ_BENCH_SMOOTH_HEADING=0` (raw heading, rows are labelled "(raw heading)") and once without. Neither
 run has been taken, so the cost is not measured. If a human run records an fps failure, switch the
@@ -130,7 +130,7 @@ default to the raw heading.
 | Headroom exists at 300 vehicles | not measured | no number; terrain on at 300 vehicles already measured 15.0 fps p50 on software WebGL (table above) |
 
 No lighting or shadow work starts until a measured number on the Benchmark_Machine shows headroom (A-30,
-Requirement 16 criterion 23). The default stays off.
+Requirement 21 criterion 23). The default stays off.
 
 ## What the numbers do and do not show
 
@@ -149,3 +149,33 @@ Requirement 16 criterion 23). The default stays off.
   exactly the 5 s window, so the detail model never saw a full window. Fixed by keeping one extra second
   of history (`controls/playback-loop.ts`), covered by a test in `controls/controls.test.tsx`. The
   results above are from after the fix.
+
+## Replay 2D
+
+**Not measured.** No Replay 2D benchmark has been run. This section states no vehicle capacity for
+Replay 2D; the icon sizes, the icon-to-circle zoom (`ICON_MIN_ZOOM` 15) and the circle radii in
+`layers2d/constants-2d.ts` are hypotheses (A-20), not results.
+
+- Benchmark_Machine: not recorded (CPU, GPU, RAM, OS, browser, WebGL renderer and viewport are filled in from the report).
+- Commit: not recorded.
+- Date: not recorded.
+- Command (a human runs it on the Benchmark_Machine with a real GPU; agents write and unit-test it but do not run it):
+  `pnpm --filter @simtj/web bench:playback -- --view 2d`
+  (needs the shell's replay route, X-12 and X-13; `SIMTJ_BENCH_REPLAY_URL` overrides the path).
+- Fixture source: SYNTHETIC generator (`bench/synthetic-fixture.ts`, seed 20261031), 1,000 or 5,000
+  vehicles, never committed. Not SUMO output and not observed traffic. Blank base map.
+- Each row plays 60 s of wall time at speed 1. Icon mode runs at zoom 16, circle mode at zoom 13.
+  "Update" is the per-frame time of the Interpolator, `buildReplayFeatures` and `setData`.
+
+| Vehicles | Mode   | fps p50      | fps p5       | Update p50   | Update p95   | JS heap peak | First chunk  |
+| -------- | ------ | ------------ | ------------ | ------------ | ------------ | ------------ | ------------ |
+| 1,000    | icon   | not measured | not measured | not measured | not measured | not measured | not measured |
+| 1,000    | circle | not measured | not measured | not measured | not measured | not measured | not measured |
+| 5,000    | icon   | not measured | not measured | not measured | not measured | not measured | not measured |
+| 5,000    | circle | not measured | not measured | not measured | not measured | not measured | not measured |
+
+| Replay 2D hypothesis                        | Status       | Evidence     |
+| ------------------------------------------- | ------------ | ------------ |
+| fps p50 ≥ 30 at 1,000 vehicles, icon mode   | not measured | not measured |
+| fps p5 ≥ 20 at 1,000 vehicles, icon mode    | not measured | not measured |
+| fps p50 ≥ 30 at 5,000 vehicles, circle mode | not measured | not measured |

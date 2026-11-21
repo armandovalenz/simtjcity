@@ -1,4 +1,4 @@
-// Sidewalks reader (sidewalk-geometry P-1; Requirements 18.5, 18.28, 18.30). The committed reference
+// Sidewalks reader (sidewalk-geometry P-1; Requirements 23.5, 23.28, 23.30). The committed reference
 // documents are read-only input; the API and the fetch are fakes, labelled as such.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

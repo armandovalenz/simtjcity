@@ -1,6 +1,6 @@
-// Ambient pedestrians (Requirement 18). Decorative figures walking along the sidewalks artifact
-// when the network revision has one (18.5), else along the roads artifact (A-22). They are a pure function of the `runId`, the roads geometry and the
-// Pedestrian_Time, and read no traffic data of any kind (18.7, 18.8): this module imports
+// Ambient pedestrians (Requirement 23). Decorative figures walking along the sidewalks artifact
+// when the network revision has one (23.5), else along the roads artifact (A-34). They are a pure function of the `runId`, the roads geometry and the
+// Pedestrian_Time, and read no traffic data of any kind (23.7, 23.8): this module imports
 // no vehicle, clock or summary module, enforced by the isolation lint of `eslint.config.js`.
 import {
   MAX_AMBIENT_PEDESTRIANS,
@@ -20,7 +20,7 @@ export interface PedestrianEdge {
 
 /**
  * A sidewalk line of the sidewalks artifact (features of kind `sidewalk` only). Crossings are not
- * an input: figures never walk across a road, so nothing here can invent a crossing (18.5).
+ * an input: figures never walk across a road, so nothing here can invent a crossing (23.5).
  */
 export interface PedestrianSidewalk {
   id: string;
@@ -29,9 +29,9 @@ export interface PedestrianSidewalk {
 }
 /** Where a sidewalk line comes from (`SidewalkSource` of the contract, copied to keep this module free of imports). */
 export type SidewalkLineSource = 'OSM_FOOTWAY' | 'OSM_SIDEWALK_TAG' | 'DERIVED_OFFSET';
-/** What a path was built from. `CENTERLINE_OFFSET` is the A-22 fallback. */
+/** What a path was built from. `CENTERLINE_OFFSET` is the A-34 fallback. */
 export type PedestrianPathSource = SidewalkLineSource | 'CENTERLINE_OFFSET';
-/** Whether the plan walks sidewalk lines or the A-22 centerline fallback. */
+/** Whether the plan walks sidewalk lines or the A-34 centerline fallback. */
 export type PedestrianBasis = 'SIDEWALKS' | 'CENTERLINE_FALLBACK';
 export interface PedestrianPath {
   /** Index of the seeded figure stream that produced the path. */
@@ -51,7 +51,7 @@ export interface PedestrianPath {
 export interface PedestrianPlan {
   seed: number;
   count: number;
-  /** `SIDEWALKS` when a usable sidewalk set was given, else the A-22 fallback. */
+  /** `SIDEWALKS` when a usable sidewalk set was given, else the A-34 fallback. */
   basis: PedestrianBasis;
   /**
    * True when any figure walks a line whose position is not a mapped footway: the fallback, or a
@@ -185,14 +185,14 @@ function cumulative(points: readonly LngLat[]): Float64Array {
 }
 
 /**
- * Builds the figures of a run (18.3 to 18.6). Figure `i` draws everything from its own
+ * Builds the figures of a run (23.3 to 23.6). Figure `i` draws everything from its own
  * seeded stream, so it is the same whatever the cap: a lower cap gives a prefix of the
  * paths of a higher cap.
  *
  * With `sidewalks` holding at least one line long enough, figures walk those lines as given
  * (no offset: the artifact already holds the sidewalk position). Otherwise, because the
  * argument is absent, empty or has no line long enough, they walk the road `edges` shifted
- * sideways by `offsetMeters` (A-22) and the plan says so in `basis`.
+ * sideways by `offsetMeters` (A-34) and the plan says so in `basis`.
  */
 export function planPedestrians(i: {
   runId: string;
@@ -302,7 +302,7 @@ export function planPedestrians(i: {
 /**
  * Writes the state of every figure at Pedestrian_Time `timeSeconds` into `out` (reusing
  * its objects) and returns the count. The figure walks its path forward and back (a
- * triangle wave over twice the path length). With `reducedMotion` the time is 0 (18.13).
+ * triangle wave over twice the path length). With `reducedMotion` the time is 0 (23.13).
  */
 export function pedestrianStateAt(
   plan: PedestrianPlan,
@@ -352,7 +352,7 @@ export function pedestrianStateAt(
 }
 
 /**
- * Pedestrian_Time after a playing step (18.25): the simulation delta scaled so figures
+ * Pedestrian_Time after a playing step (23.25): the simulation delta scaled so figures
  * never walk faster than `maxVisualSpeed` times the wall rate, and never freeze while the
  * clock plays. A paused clock has a delta of 0 and leaves it unchanged.
  */
@@ -366,7 +366,7 @@ export function advancePedestrianTime(
   return tau + simDeltaSeconds * Math.min(1, maxVisualSpeed / Math.max(speedMultiplier, 1));
 }
 
-/** 0 at or below `fadeStart`, 1 at or above `fadeEnd`, linear between (18.26). */
+/** 0 at or below `fadeStart`, 1 at or above `fadeEnd`, linear between (23.26). */
 export function pedestrianOpacity(zoom: number, fadeStart: number, fadeEnd: number): number {
   if (!Number.isFinite(zoom)) return zoom === Infinity ? 1 : 0;
   if (zoom <= fadeStart) return 0;

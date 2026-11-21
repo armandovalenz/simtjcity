@@ -160,6 +160,11 @@ export const FIELD_ERROR_MESSAGES: Readonly<
   RUN_NOT_SUCCEEDED: 'This run has not succeeded.',
   DEMAND_REVISION_NOT_DIFFERENT: 'A demand comparison needs runs with different demand revisions.',
   COMPARABILITY_MISMATCH: 'These runs are not comparable.',
+  SIGNAL_CYCLE_OUT_OF_RANGE: 'The total signal cycle time is outside the allowed range.',
+  TRANSIT_ROUTE_UNROUTABLE: 'The transit stops cannot be reached in order on the permitted road segments.',
+  TOPOLOGY_DEAD_END: 'This change leaves a road segment with no way out or no way in.',
+  INVALID_OPERATION_TARGET: 'This change cannot be applied to the selected road segment or intersection.',
+  TRIPS_MAY_REROUTE: 'Trips that use this road segment may take another route.',
   UNSUPPORTED_SCHEMA_VERSION: 'This schemaVersion is not supported by this reader.',
 });
 
@@ -246,7 +251,10 @@ function mapIssue(issue: z.core.$ZodIssue, base: readonly PropertyKey[], out: Ma
       out.push({ path, code: input === undefined ? 'REQUIRED' : 'INVALID_TYPE', input });
       return;
     case 'invalid_value':
-      out.push({ path, code: 'INVALID_ENUM', input });
+      // Parsed with `reportInput: true`, a missing key is the only undefined input: an absent
+      // enum is REQUIRED, like every other absent field, and an unknown value is INVALID_ENUM
+      // (DC-35; Pydantic's `missing` already maps to REQUIRED).
+      out.push({ path, code: input === undefined ? 'REQUIRED' : 'INVALID_ENUM', input });
       return;
     case 'invalid_union': {
       if (issue.discriminator !== undefined) {

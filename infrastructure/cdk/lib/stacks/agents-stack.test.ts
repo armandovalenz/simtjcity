@@ -37,6 +37,7 @@ import { describe, expect, it } from 'vitest';
 import cdkJson from '../../cdk.json' with { type: 'json' };
 import { type ContextReader, type InfraConfig, loadConfig } from '../config.js';
 import { ACCESS_TOKEN_HEADER, AgentsStack } from './agents-stack.js';
+import { ImagesStack } from './images-stack.js';
 
 type Env = 'dev' | 'demo';
 type Agent = 'planning' | 'evaluation';
@@ -62,7 +63,13 @@ function stackNameFor(env: Env): `SimTJ-${string}` {
 }
 
 function agentsStack(env: Env): AgentsStack {
-  return new AgentsStack(new App(), stackNameFor(env), { config: configFor(env) });
+  const app = new App();
+  const config = configFor(env);
+  const images = new ImagesStack(app, `${config.envPrefix}Images`, { config });
+  return new AgentsStack(app, stackNameFor(env), {
+    config,
+    repositories: { planning: images.planningRepository, evaluation: images.evaluationRepository },
+  });
 }
 
 function templateFor(env: Env): Template {
@@ -163,21 +170,6 @@ function runtimeProps(
   return out as Record<Agent, Record<string, unknown> & { AgentRuntimeName?: string }>;
 }
 
-/** The ECR repositories keyed by agent name. */
-function repoProps(template: Template): Record<Agent, Record<string, unknown>> {
-  const repos = template.findResources('AWS::ECR::Repository');
-  const out: Partial<Record<Agent, Record<string, unknown>>> = {};
-  for (const [logicalId, repo] of Object.entries(repos)) {
-    const props = (repo as { Properties: Record<string, unknown> }).Properties;
-    if (logicalId.startsWith('Planning')) out.planning = props;
-    else if (logicalId.startsWith('Evaluation')) out.evaluation = props;
-  }
-  if (out.planning === undefined || out.evaluation === undefined) {
-    throw new Error('expected both planning and evaluation repositories');
-  }
-  return out as Record<Agent, Record<string, unknown>>;
-}
-
 const ENVS = ['dev', 'demo'] as const;
 const AGENTS = ['planning', 'evaluation'] as const;
 
@@ -214,6 +206,69 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
     },
   );
 
+  // AgentCore validates the ECR pull grants at create time, so each runtime must
+  // be created after the policy that carries them.
+  it.each(ENVS)('orders each runtime after the policy holding its ECR pull grants in %s', (env) => {
+    const template = templateFor(env);
+    const runtimes = template.findResources('AWS::BedrockAgentCore::Runtime');
+    const policies = template.findResources('AWS::IAM::Policy');
+    for (const agent of AGENTS) {
+      const roleId = runtimeRoleLogicalId(template, env, agent);
+      const ecrPolicyIds = Object.entries(policies)
+        .filter(([, policy]) => {
+          const props = (policy as PolicyResource).Properties;
+          const attached = (props.Roles ?? []).some((ref) => ref.Ref === roleId);
+          return (
+            attached &&
+            props.PolicyDocument.Statement.some((s) => actionsOf(s).includes('ecr:BatchGetImage'))
+          );
+        })
+        .map(([id]) => id);
+      expect(ecrPolicyIds).toHaveLength(1);
+      const runtime = Object.values(runtimes).find((r) =>
+        String(
+          (r as { Properties: { AgentRuntimeName?: string } }).Properties.AgentRuntimeName,
+        ).endsWith(`_${agent}`),
+      ) as { DependsOn?: string[] | string } | undefined;
+      const dependsOn = [runtime?.DependsOn ?? []].flat();
+      expect(dependsOn).toContain(ecrPolicyIds[0]);
+    }
+  });
+
+  // AgentCore requires all three ECR actions at create time; the runtime must
+  // depend on the policy that holds them, GetAuthorizationToken on "*" and the
+  // pull actions on exactly its own repository.
+  it.each(ENVS)('gives each runtime a DependsOn policy with all three ECR actions in %s', (env) => {
+    const template = templateFor(env);
+    const runtimes = template.findResources('AWS::BedrockAgentCore::Runtime');
+    const policies = template.findResources('AWS::IAM::Policy');
+    for (const agent of AGENTS) {
+      const runtime = Object.values(runtimes).find((r) =>
+        String(
+          (r as { Properties: { AgentRuntimeName?: string } }).Properties.AgentRuntimeName,
+        ).endsWith(`_${agent}`),
+      ) as { DependsOn?: string[] | string } | undefined;
+      const dependsOn = [runtime?.DependsOn ?? []].flat();
+      const roleId = runtimeRoleLogicalId(template, env, agent);
+      const policyId = only(
+        dependsOn.filter((id) =>
+          ((policies[id] as PolicyResource | undefined)?.Properties.Roles ?? []).some(
+            (ref) => ref.Ref === roleId,
+          ),
+        ),
+      );
+      const statements = (policies[policyId] as PolicyResource).Properties.PolicyDocument.Statement;
+      const auth = only(
+        statements.filter((st) => actionsOf(st).includes('ecr:GetAuthorizationToken')),
+      );
+      expect(actionsOf(auth)).toEqual(['ecr:GetAuthorizationToken']);
+      expect(resourceTexts(auth)).toEqual(['*']);
+      const pull = only(statements.filter((st) => actionsOf(st).includes('ecr:BatchGetImage')));
+      expect(actionsOf(pull).sort()).toEqual(['ecr:BatchGetImage', 'ecr:GetDownloadUrlForLayer']);
+      expect(resourceTexts(pull)).toHaveLength(1);
+      expect(resourceTexts(pull)[0]).toMatch(new RegExp(`:repository/simtj-${env}-${agent}$`));
+    }
+  });
   it.each(ENVS)(
     'references the container image by <repo>@<digest> (UNSET placeholder) in %s',
     (env) => {
@@ -260,7 +315,7 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
   );
 
   it.each(ENVS)(
-    'passes BEDROCK_MODEL_ID = inference profile id and API_BASE_URL_PARAMETER per agent, with no table/bucket env in %s',
+    'passes BEDROCK_MODEL_ID = inference profile id, API_BASE_URL_PARAMETER, SIMTJ_ENV_NAME and AWS_REGION per agent, with no table/bucket env in %s',
     (env) => {
       const cfg = configFor(env);
       const runtimes = runtimeProps(templateFor(env));
@@ -268,8 +323,15 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
         const envVars = runtimes[agent]['EnvironmentVariables'] as Record<string, unknown>;
         expect(envVars['BEDROCK_MODEL_ID']).toBe(cfg.bedrock.inferenceProfileId);
         expect(envVars['API_BASE_URL_PARAMETER']).toBe(`/simtj/${env}/${agent}/apiBaseUrl`);
-        // Exactly these two keys — never a table or bucket name (13.1, IS-16).
-        expect(Object.keys(envVars).sort()).toEqual(['API_BASE_URL_PARAMETER', 'BEDROCK_MODEL_ID']);
+        expect(envVars['SIMTJ_ENV_NAME']).toBe(env);
+        expect(envVars['AWS_REGION']).toBe(cfg.region);
+        // Exactly these keys — never a table or bucket name (13.1, IS-16).
+        expect(Object.keys(envVars).sort()).toEqual([
+          'API_BASE_URL_PARAMETER',
+          'AWS_REGION',
+          'BEDROCK_MODEL_ID',
+          'SIMTJ_ENV_NAME',
+        ]);
         const serialized = JSON.stringify(envVars).toLowerCase();
         expect(serialized).not.toContain('table');
         expect(serialized).not.toContain('bucket');
@@ -277,58 +339,10 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
     },
   );
 
-  // ---- ECR repositories ----------------------------------------------------
-
-  it.each(ENVS)('creates exactly two ECR repositories in %s', (env) => {
-    templateFor(env).resourceCountIs('AWS::ECR::Repository', 2);
+  // ---- ECR repositories: owned by the Images_Stack (IS-6) --------------------
+  it.each(ENVS)('creates no ECR repository in %s (the Images_Stack owns them)', (env) => {
+    templateFor(env).resourceCountIs('AWS::ECR::Repository', 0);
   });
-
-  it.each(ENVS)('names the repositories simtj-<env>-planning / -evaluation in %s', (env) => {
-    const repos = repoProps(templateFor(env));
-    expect(repos.planning['RepositoryName']).toBe(`simtj-${env}-planning`);
-    expect(repos.evaluation['RepositoryName']).toBe(`simtj-${env}-evaluation`);
-  });
-
-  it.each(ENVS)(
-    'makes both repositories IMMUTABLE, scan on push, keeping 10 images in %s',
-    (env) => {
-      const repos = repoProps(templateFor(env));
-      for (const agent of AGENTS) {
-        const props = repos[agent];
-        expect(props['ImageTagMutability']).toBe('IMMUTABLE');
-        expect((props['ImageScanningConfiguration'] as { ScanOnPush?: boolean }).ScanOnPush).toBe(
-          true,
-        );
-        const lifecycle = props['LifecyclePolicy'] as { LifecyclePolicyText?: string };
-        expect(lifecycle.LifecyclePolicyText).toContain('"countNumber":10');
-        expect(lifecycle.LifecyclePolicyText).toContain('"countType":"imageCountMoreThan"');
-      }
-    },
-  );
-
-  it('retains the repositories and does not empty them on delete in demo (IS-6)', () => {
-    const template = templateFor('demo');
-    const repos = template.findResources('AWS::ECR::Repository');
-    expect(Object.keys(repos)).toHaveLength(2);
-    for (const repo of Object.values(repos)) {
-      const r = repo as { DeletionPolicy?: string; Properties: { EmptyOnDelete?: boolean } };
-      expect(r.DeletionPolicy).toBe('Retain');
-      // RETAIN must never carry empty-on-delete.
-      expect(r.Properties.EmptyOnDelete).not.toBe(true);
-    }
-  });
-
-  it('destroys and empties the repositories on delete in dev', () => {
-    const template = templateFor('dev');
-    const repos = template.findResources('AWS::ECR::Repository');
-    expect(Object.keys(repos)).toHaveLength(2);
-    for (const repo of Object.values(repos)) {
-      const r = repo as { DeletionPolicy?: string; Properties: { EmptyOnDelete?: boolean } };
-      expect(r.DeletionPolicy).toBe('Delete');
-      expect(r.Properties.EmptyOnDelete).toBe(true);
-    }
-  });
-
   // ---- Runtime execution roles (rendered from PERMISSIONS) -----------------
 
   it.each(ENVS)(
@@ -355,11 +369,9 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
     (env) => {
       for (const agent of AGENTS) {
         const statements = runtimeRoleStatements(templateFor(env), env, agent);
-        const ecr = only(statements.filter((s) => actionsOf(s).some((a) => a.startsWith('ecr:'))));
+        const ecr = only(statements.filter((s) => actionsOf(s).includes('ecr:BatchGetImage')));
         const actions = actionsOf(ecr);
-        expect(actions).toContain('ecr:BatchGetImage');
-        expect(actions).toContain('ecr:GetDownloadUrlForLayer');
-        // No GetAuthorizationToken in the runtime-role entry (none present).
+        expect(actions.sort()).toEqual(['ecr:BatchGetImage', 'ecr:GetDownloadUrlForLayer']);
         const resource = resourceTexts(ecr).join(' ');
         expect(resource).toContain(`repository/simtj-${env}-${agent}`);
       }
@@ -398,7 +410,7 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
     },
   );
 
-  // ---- Own-log-group write and retention custom resource -------------------
+  // ---- Own-log-group write and explicit runtime log group -------------------
 
   it.each(ENVS)(
     'scopes each role own-log-group write to /aws/bedrock-agentcore/runtimes/<id>-DEFAULT:* (13.4) in %s',
@@ -420,54 +432,59 @@ describe('Feature: infrastructure-security — Agents_Stack', () => {
   );
 
   it.each(ENVS)(
-    'creates two PutRetentionPolicy custom resources scoped to the runtime log groups in %s',
+    'creates one explicit LogGroup per runtime named from the runtime id, no retention custom resource in %s',
     (env) => {
       const template = templateFor(env);
-      const resources = template.findResources('Custom::SimtjRuntimeLogRetention');
-      expect(Object.keys(resources)).toHaveLength(2);
-      for (const resource of Object.values(resources)) {
-        const create = joinText(
-          (resource as { Properties: { Create: unknown } }).Properties.Create,
-        );
-        expect(create).toContain('"action":"putRetentionPolicy"');
-        expect(create).toContain('/aws/bedrock-agentcore/runtimes/');
-        expect(create).toContain('-DEFAULT');
-      }
-      // The provider policy grants only logs:PutRetentionPolicy, scoped to the
-      // runtime log group (no wildcard resource) — one per agent.
-      const policies = template.findResources('AWS::IAM::Policy');
-      const retentionPolicies = Object.values(policies).filter((policy) =>
-        (policy as PolicyResource).Properties.PolicyDocument.Statement.some((s) =>
-          actionsOf(s).includes('logs:PutRetentionPolicy'),
-        ),
+      const groups = Object.values(template.findResources('AWS::Logs::LogGroup'));
+      expect(groups).toHaveLength(2);
+      const names = groups.map((g) =>
+        JSON.stringify((g as { Properties: { LogGroupName: unknown } }).Properties.LogGroupName),
       );
-      expect(retentionPolicies).toHaveLength(2);
-      for (const policy of retentionPolicies) {
-        for (const statement of (policy as PolicyResource).Properties.PolicyDocument.Statement) {
-          // Only the one scoped action — never a wildcard resource.
-          expect(actionsOf(statement)).toEqual(['logs:PutRetentionPolicy']);
-          const resource = resourceTexts(statement).join(' ');
-          expect(resource).toContain('/aws/bedrock-agentcore/runtimes/');
-          expect(resource).toContain('-DEFAULT:*');
-          expect(resource).not.toBe('*');
-        }
+      for (const agent of ['Planning', 'Evaluation']) {
+        const expected = JSON.stringify({
+          'Fn::Join': [
+            '',
+            [
+              '/aws/bedrock-agentcore/runtimes/',
+              {
+                'Fn::GetAtt': [
+                  Object.keys(template.findResources('AWS::BedrockAgentCore::Runtime')).find((k) =>
+                    k.startsWith(`${agent}Runtime`),
+                  ),
+                  'AgentRuntimeId',
+                ],
+              },
+              '-DEFAULT',
+            ],
+          ],
+        });
+        expect(names).toContain(expected);
       }
+      expect(Object.keys(template.findResources('Custom::LogRetention'))).toHaveLength(0);
+      expect(Object.keys(template.findResources('Custom::SimtjRuntimeLogRetention'))).toHaveLength(
+        0,
+      );
+      expect(Object.keys(template.findResources('AWS::Lambda::Function'))).toHaveLength(0);
     },
   );
 
-  it('sets the runtime-log retention to 30 days in dev', () => {
-    const resources = templateFor('dev').findResources('Custom::SimtjRuntimeLogRetention');
-    for (const resource of Object.values(resources)) {
-      const create = joinText((resource as { Properties: { Create: unknown } }).Properties.Create);
-      expect(create).toContain('"retentionInDays":30');
+  it('sets runtime log group retention to 30 days and DESTROY removal in dev', () => {
+    const groups = templateFor('dev').findResources('AWS::Logs::LogGroup');
+    for (const group of Object.values(groups)) {
+      expect(
+        (group as { Properties: { RetentionInDays: number } }).Properties.RetentionInDays,
+      ).toBe(30);
+      expect((group as { DeletionPolicy?: string }).DeletionPolicy).toBe('Delete');
     }
   });
 
-  it('sets the runtime-log retention to 90 days in demo', () => {
-    const resources = templateFor('demo').findResources('Custom::SimtjRuntimeLogRetention');
-    for (const resource of Object.values(resources)) {
-      const create = joinText((resource as { Properties: { Create: unknown } }).Properties.Create);
-      expect(create).toContain('"retentionInDays":90');
+  it('sets runtime log group retention to 90 days in demo', () => {
+    const groups = templateFor('demo').findResources('AWS::Logs::LogGroup');
+    expect(Object.keys(groups)).toHaveLength(2);
+    for (const group of Object.values(groups)) {
+      expect(
+        (group as { Properties: { RetentionInDays: number } }).Properties.RetentionInDays,
+      ).toBe(90);
     }
   });
 

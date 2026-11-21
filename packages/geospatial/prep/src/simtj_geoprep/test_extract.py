@@ -7,10 +7,12 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from simtj_geoprep.boundary import BoxExtent
 from simtj_geoprep.errors import GeoValidationError
-from simtj_geoprep.extract import extract_osm
+from simtj_geoprep.extract import clip_refs, extract_osm, is_excluded_service
 from simtj_geoprep.settings import ConversionSettings
 
 META = 'version="3" timestamp="2020-01-01T00:00:00Z" uid="5" user="bob" changeset="9"'
@@ -142,3 +144,100 @@ def test_way_with_node_absent_from_source_fails_and_leaves_no_file(tmp_path: Pat
         extract_osm(broken, out, BOX, ConversionSettings())
     assert info.value.path == "source"
     assert not out.exists()
+
+
+# --- 1.3.0: clipping to the buffer and service exclusion --------------------------------------
+def _long_source(tmp_path: Path, extra_tags: str = "") -> Path:
+    """A 6-node way with two nodes inside the box and a far tail on each side."""
+    nodes = "".join(
+        _node(i, lon, 32.505)
+        for i, lon in [
+            (1, -117.5),  # far west
+            (2, -117.2),  # outside
+            (3, -116.995),  # inside
+            (4, -116.993),  # inside
+            (5, -116.9),  # outside, one beyond
+            (6, -116.4),  # far east
+        ]
+    )
+    way = (
+        f'<way id="30" {META}>'
+        + "".join(f'<nd ref="{r}"/>' for r in range(1, 7))
+        + '<tag k="highway" v="secondary"/>'
+        + extra_tags
+        + "</way>"
+    )
+    path = tmp_path / "long.osm"
+    path.write_text(
+        f"<?xml version='1.0'?><osm version=\"0.6\">{nodes}{way}</osm>", encoding="utf-8"
+    )
+    return path
+
+
+def test_a_long_way_is_clipped_to_the_buffer_plus_one_node_and_keeps_its_id(tmp_path: Path) -> None:
+    out = tmp_path / "out.osm.xml"
+    extract_osm(_long_source(tmp_path), out, BOX, ConversionSettings())
+    text = out.read_text(encoding="utf-8")
+    assert _ids(text, "way") == ["30"]
+    assert _ids(text, "node") == ["2", "3", "4", "5"]  # nodes 1 and 6 are cut away
+
+
+def test_clipping_can_be_switched_off_for_legacy_settings(tmp_path: Path) -> None:
+    out = tmp_path / "out.osm.xml"
+    extract_osm(
+        _long_source(tmp_path), out, BOX, replace(ConversionSettings(), clip_ways_to_buffer=False)
+    )
+    assert _ids(out.read_text(encoding="utf-8"), "node") == ["1", "2", "3", "4", "5", "6"]
+
+
+def test_parking_aisles_and_driveways_are_skipped_but_other_service_ways_stay(
+    tmp_path: Path,
+) -> None:
+    nodes = _node(1, -116.995, 32.505) + _node(2, -116.994, 32.506)
+    ways = "".join(
+        f'<way id="{i}" {META}><nd ref="1"/><nd ref="2"/><tag k="highway" v="service"/>'
+        + (f'<tag k="service" v="{kind}"/>' if kind else "")
+        + "</way>"
+        for i, kind in [(40, "parking_aisle"), (41, "driveway"), (42, "alley"), (43, "")]
+    )
+    path = tmp_path / "service.osm"
+    path.write_text(
+        f"<?xml version='1.0'?><osm version=\"0.6\">{nodes}{ways}</osm>", encoding="utf-8"
+    )
+    out = tmp_path / "out.osm.xml"
+    extract_osm(path, out, BOX, ConversionSettings())
+    assert _ids(out.read_text(encoding="utf-8"), "way") == ["42", "43"]
+    legacy = tmp_path / "legacy.osm.xml"
+    extract_osm(path, legacy, BOX, replace(ConversionSettings(), excluded_service_kinds=()))
+    assert _ids(legacy.read_text(encoding="utf-8"), "way") == ["40", "41", "42", "43"]
+
+
+def test_is_excluded_service_only_matches_service_ways() -> None:
+    assert is_excluded_service({"highway": "service", "service": "driveway"}, {"driveway"})
+    assert not is_excluded_service({"highway": "residential", "service": "driveway"}, {"driveway"})
+    assert not is_excluded_service({"highway": "service"}, {"driveway"})
+
+
+# Property: clip_refs returns a contiguous slice of the way that contains every inside node, at
+# most one extra node on each side, and never grows the way (Validates: Requirement 2.12).
+@given(
+    st.lists(st.integers(0, 40), min_size=2, max_size=30, unique=True),
+    st.sets(st.integers(0, 40), max_size=12),
+)
+def test_property_clip_refs_is_a_bounded_contiguous_slice(
+    refs: list[int], inside: set[int]
+) -> None:
+    clipped = clip_refs(refs, inside)
+    hits = [i for i, r in enumerate(refs) if r in inside]
+    if not hits:
+        assert clipped == refs
+        return
+    start = refs.index(clipped[0])
+    assert refs[start : start + len(clipped)] == clipped
+    assert set(hits) <= set(range(start, start + len(clipped)))
+    assert hits[0] - start in (0, 1) and (start + len(clipped) - 1) - hits[-1] in (0, 1)
+
+
+def test_closed_ways_are_never_clipped() -> None:
+    ring = [1, 2, 3, 4, 1]
+    assert clip_refs(ring, {2}) == ring

@@ -2,6 +2,7 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { formatNumber } from '../../shared/i18n/format';
 import { useLocale, useT } from '../../shared/i18n/i18n';
+import { Banner } from '../../shared/ui';
 
 export const MIN_WIDTH_PX = 1280;
 const QUERY = `(min-width: ${String(MIN_WIDTH_PX)}px)`;
@@ -30,5 +31,9 @@ export function NarrowNotice(): ReactElement | null {
   const [locale] = useLocale();
   const wide = useWideEnough();
   if (wide) return null;
-  return <p>{t('common.narrowNotice', { width: formatNumber(locale, MIN_WIDTH_PX) })}</p>;
+  return (
+    <Banner role={null} className="m-3">
+      {t('common.narrowNotice', { width: formatNumber(locale, MIN_WIDTH_PX) })}
+    </Banner>
+  );
 }

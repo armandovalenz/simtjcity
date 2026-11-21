@@ -30,7 +30,7 @@ describe('constants', () => {
     expect(TICKS_PER_SECOND).toBe(1_000_000);
   });
 
-  it('keeps the camera pitch range around the entry and follow pitches (16.2, 17.7)', () => {
+  it('keeps the camera pitch range around the entry and follow pitches (21.2, 22.7)', () => {
     for (const p of [
       ENTRY_PITCH_DEGREES,
       ENTRY_PITCH_MIN_DEGREES,
@@ -48,7 +48,7 @@ describe('constants', () => {
     expect(PRESET_STREET_PITCH_DEGREES).toBeLessThanOrEqual(CAMERA_PITCH_MAX_DEGREES);
   });
 
-  it('orders the follow, fade and deadzone values (17.4, 17.5, 18.26)', () => {
+  it('orders the follow, fade and deadzone values (22.4, 22.5, 23.26)', () => {
     expect(FOLLOW_RATE_AT_1X).toBeLessThan(FOLLOW_RATE_AT_16X);
     expect(PEDESTRIAN_FADE_ZOOM_START).toBeLessThan(PEDESTRIAN_FADE_ZOOM_END);
     expect(FOLLOW_DEADZONE_METERS).toBeLessThan(FOLLOW_SNAP_DISTANCE_METERS);

@@ -1,0 +1,33 @@
+{
+  "caseId": "reduce-total-delay-en-us",
+  "kind": "goal",
+  "request": {
+    "goal": "reduce_total_delay",
+    "locale": "en-US"
+  },
+  "expect": {
+    "status": "SUCCEEDED",
+    "kept": 1,
+    "rejectionReasons": []
+  },
+  "turns": [
+    {
+      "tool": "get_network_summary",
+      "id": "tu-1",
+      "input": {}
+    },
+    {
+      "tool": "get_signal_programs",
+      "id": "tu-2",
+      "input": {}
+    },
+    {
+      "tool": "get_baseline_run_metrics",
+      "id": "tu-3",
+      "input": {}
+    },
+    {
+      "text": "{\"requiresUserApproval\": true, \"candidates\": [{\"candidateId\": \"cand-a\", \"operations\": [{\"opId\": \"op-a1\", \"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"285734961\", \"phaseId\": \"phase-2\", \"durationSeconds\": 45}], \"rationale\": \"Total delay in the baseline is 15320 seconds. Consider balancing this signal by giving its third phase 45 seconds.\", \"assumptions\": [\"Demand is synthetic, not observed. (demand-fixture-zona-rio-v1)\", \"Signal timing elsewhere stays as in the source scenario version.\"], \"risks\": [\"Cross traffic may queue longer at busy times.\"], \"expectedDirection\": {\"metric\": \"totalDelaySeconds\", \"direction\": \"DECREASE\"}, \"validated\": false}]}"
+    }
+  ]
+}

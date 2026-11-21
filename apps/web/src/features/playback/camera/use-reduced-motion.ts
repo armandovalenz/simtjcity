@@ -1,4 +1,4 @@
-// Reduced_Motion source (Requirements 16.9 to 16.11, PB-19). `effective = system || user`: the
+// Reduced_Motion source (Requirements 21.9 to 21.11, PB-32). `effective = system || user`: the
 // in-module toggle can only add reduction, never undo the system setting. The hook subscribes to
 // `change` events, so a flipped system preference applies without a remount.
 import { useCallback, useEffect, useState } from 'react';

@@ -15,10 +15,14 @@ import { parseContract, PERMISSION_MATRIX, ROLES } from '@simtj/contracts';
 import { expect, test, type Page, type Route } from 'playwright/test';
 import { demTileJson, demTilePng } from './dem-tiles';
 import {
+  formatReplay2dReport,
   formatReport,
   summarize,
+  summarizeReplay2d,
   type Environment,
   type Measurement,
+  type Replay2dMode,
+  type Replay2dRow,
   type PedestrianMode,
   type TerrainMode,
 } from './report';
@@ -45,13 +49,34 @@ const CORS = {
 };
 /**
  * `SIMTJ_BENCH_SMOOTH_HEADING=0` runs with the raw vehicle heading, so the cost of the smoothed visual
- * heading (Requirement 16 criterion 21) can be measured by comparing two runs. The switch is read by
+ * heading (Requirement 21 criterion 21) can be measured by comparing two runs. The switch is read by
  * the test build only, through the `smoothHeading=0` query parameter.
  */
 const SMOOTH_HEADING = process.env['SIMTJ_BENCH_SMOOTH_HEADING'] !== '0';
 const SOURCE = (process.env['SIMTJ_BENCH_SOURCE'] ?? 'synthetic') === 'real' ? 'real' : 'synthetic';
 const PLAY_SECONDS = Math.max(5, Number(process.env['SIMTJ_BENCH_PLAY_SECONDS'] ?? 60));
 const SAMPLE_EVERY_SECONDS = 5;
+/**
+ * `--view 2d` (or SIMTJ_BENCH_VIEW=2d) benchmarks Replay 2D (task 34.2, requirements 20.1, 20.2). It
+ * needs the shell's replay route (X-12, X-13): SIMTJ_BENCH_REPLAY_URL overrides the default path.
+ * A human runs it on the Benchmark_Machine; it asserts nothing about fps.
+ */
+const VIEW_2D =
+  process.argv.some((a, i, all) => a === '--view' && all[i + 1] === '2d') ||
+  process.env['SIMTJ_BENCH_VIEW'] === '2d';
+const ICON_MODE_ZOOM = 16;
+const CIRCLE_MODE_ZOOM = 13;
+interface Scenario2d {
+  readonly vehicles: 1000 | 5000;
+  readonly mode: Replay2dMode;
+  readonly zoom: number;
+}
+const SCENARIOS_2D: readonly Scenario2d[] = [
+  { vehicles: 1000, mode: 'icon', zoom: ICON_MODE_ZOOM },
+  { vehicles: 5000, mode: 'icon', zoom: ICON_MODE_ZOOM },
+  { vehicles: 1000, mode: 'circle', zoom: CIRCLE_MODE_ZOOM },
+  { vehicles: 5000, mode: 'circle', zoom: CIRCLE_MODE_ZOOM },
+];
 /**
  * The committed REAL run holds at most 60 concurrent vehicles (measured from its chunk), far below
  * 100 or 300. The busiest minute starts at 2550 s (56 to 59 vehicles), so the real source plays that.
@@ -60,7 +85,7 @@ const REAL_START_SECONDS = 2550;
 
 interface Scenario {
   readonly source: string;
-  readonly vehicles: 100 | 300 | null;
+  readonly vehicles: 100 | 300 | 1000 | 5000 | null;
   readonly terrain: TerrainMode;
   readonly pedestrians: PedestrianMode;
 }
@@ -130,7 +155,10 @@ function buildRun(manifest: Record<string, unknown>, chunkBuffers: readonly Buff
   return { runId, run, results, chunkBytes };
 }
 
-function prepare(scenario: Scenario, tempDir: string): ServedRun {
+function prepare(
+  scenario: Pick<Scenario, 'source' | 'vehicles' | 'terrain'>,
+  tempDir: string,
+): ServedRun {
   if (scenario.vehicles === null) {
     const dir = join(
       findRepoRoot(),
@@ -393,6 +421,7 @@ async function measure(page: Page, scenario: Scenario, served: ServedRun): Promi
 }
 
 const rows: ReturnType<typeof summarize>[] = [];
+const rows2d: Replay2dRow[] = [];
 let tempDir = '';
 let renderer = '';
 let browserInfo = '';
@@ -403,7 +432,7 @@ test.beforeAll(() => {
 
 test.afterAll(() => {
   rmSync(tempDir, { recursive: true, force: true });
-  if (rows.length === 0) return;
+  if (rows.length === 0 && rows2d.length === 0) return;
   const git = (...args: string[]): string => {
     try {
       return execFileSync('git', args, { cwd: findRepoRoot(), encoding: 'utf8' }).trim();
@@ -431,10 +460,124 @@ test.afterAll(() => {
   };
   // The report on stdout is this script's deliverable.
   // eslint-disable-next-line no-console
-  console.log(`\n${formatReport(rows, env)}`);
+  if (rows.length > 0) console.log(`\n${formatReport(rows, env)}`);
+  // eslint-disable-next-line no-console
+  if (rows2d.length > 0) console.log(`\n${formatReplay2dReport(rows2d, env)}`);
 });
 
-for (const scenario of SCENARIOS) {
+/** Replay 2D: the layer on a blank-style map through the session; 60 s of wall time at speed 1. */
+async function measure2d(page: Page, scenario: Scenario2d, served: ServedRun) {
+  const loaded: ChunkLog[] = [];
+  page.on('console', (message) => {
+    try {
+      const entry = JSON.parse(message.text()) as { event?: string } & Partial<ChunkLog>;
+      if (entry.event === 'PLAYBACK_CHUNK_LOADED' && typeof entry.durationMs === 'number') {
+        loaded.push(entry as ChunkLog);
+      }
+    } catch {
+      // not a JSON log line
+    }
+  });
+  await page.addInitScript(() => {
+    const w = window as unknown as BenchWindow & { __simtjReplay2dUpdateMs: number[] };
+    const state = { frames: [] as number[], running: false };
+    w.__bench = state;
+    w.__simtjReplay2dUpdateMs = [];
+    const loop = (timestamp: number): void => {
+      if (state.running) state.frames.push(timestamp);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  });
+  await installRoutes(page, served);
+  await page.goto('/');
+  await page.waitForFunction(() => window.__simtjSessionHook !== undefined, undefined, {
+    timeout: 30_000,
+  });
+  const established = await page.evaluate((t) => window.__simtjSessionHook?.establish(t), tokens());
+  expect(established, 'the test-build session hook accepts the bench tokens').toEqual({ ok: true });
+  const url =
+    process.env['SIMTJ_BENCH_REPLAY_URL'] ??
+    `/projects/${PROJECT_ID}/replay?runId=${served.runId}&view=2d`;
+  await page.evaluate((target) => {
+    window.history.pushState({}, '', target);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, url);
+  await page.getByRole('button', { name: 'Play' }).waitFor({ state: 'visible', timeout: 90_000 });
+  await expect.poll(() => loaded.length, { timeout: 60_000 }).toBeGreaterThan(0);
+  await page.waitForFunction(
+    () => (window as unknown as { __simtjReplay2dMap?: unknown }).__simtjReplay2dMap !== undefined,
+    undefined,
+    { timeout: 30_000 },
+  );
+  await page.evaluate((zoom) => {
+    const map = (window as unknown as { __simtjReplay2dMap: { jumpTo(o: unknown): void } })
+      .__simtjReplay2dMap;
+    map.jumpTo({ zoom, pitch: 0 });
+  }, scenario.zoom);
+  await page.getByRole('button', { name: 'Play' }).click();
+  await page.evaluate(() => {
+    const w = window as unknown as BenchWindow & { __simtjReplay2dUpdateMs: number[] };
+    w.__bench.frames.length = 0;
+    w.__simtjReplay2dUpdateMs.length = 0;
+    w.__bench.running = true;
+  });
+  const heap: number[] = [];
+  for (let elapsed = 0; elapsed < PLAY_SECONDS; elapsed += SAMPLE_EVERY_SECONDS) {
+    await page.waitForTimeout(Math.min(SAMPLE_EVERY_SECONDS, PLAY_SECONDS - elapsed) * 1000);
+    const bytes = await page.evaluate(
+      () =>
+        (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory
+          ?.usedJSHeapSize ?? null,
+    );
+    if (bytes !== null) heap.push(bytes);
+  }
+  const { frames, updateMs } = await page.evaluate(() => {
+    const w = window as unknown as BenchWindow & { __simtjReplay2dUpdateMs: number[] };
+    w.__bench.running = false;
+    return { frames: w.__bench.frames, updateMs: w.__simtjReplay2dUpdateMs };
+  });
+  const first = [...loaded].sort((a, b) => a.chunkIndex - b.chunkIndex)[0];
+  return {
+    source: `synthetic-${String(scenario.vehicles)}`,
+    vehiclesTarget: scenario.vehicles,
+    terrain: 'off' as const,
+    mode: scenario.mode,
+    frameTimestampsMs: frames,
+    heapBytes: heap,
+    firstChunkLatencyMs: first === undefined ? null : first.durationMs,
+    decodeMs: loaded.flatMap((l) => (typeof l.decodeMs === 'number' ? [l.decodeMs] : [])),
+    vehiclesShown: null,
+    updateMs,
+  };
+}
+async function readRenderer(page: Page, browserName: string): Promise<void> {
+  if (renderer !== '') return;
+  renderer = await page.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    const info = gl?.getExtension('WEBGL_debug_renderer_info');
+    return gl !== null && info != null ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+  });
+  browserInfo = browserName;
+}
+if (VIEW_2D) {
+  for (const scenario of SCENARIOS_2D) {
+    test(`replay 2d, ${String(scenario.vehicles)} vehicles, ${scenario.mode} mode`, async ({
+      page,
+      browser,
+    }) => {
+      test.setTimeout((PLAY_SECONDS + 180) * 1000);
+      const served = prepare(
+        { source: 'synthetic', vehicles: scenario.vehicles, terrain: 'off' },
+        tempDir,
+      );
+      const measurement = await measure2d(page, scenario, served);
+      await readRenderer(page, `${browser.browserType().name()} ${browser.version()} (headless)`);
+      rows2d.push(summarizeReplay2d(measurement));
+    });
+  }
+}
+for (const scenario of VIEW_2D ? [] : SCENARIOS) {
   test(`${scenario.source}, terrain ${scenario.terrain}, pedestrians ${scenario.pedestrians}`, async ({
     page,
     browser,

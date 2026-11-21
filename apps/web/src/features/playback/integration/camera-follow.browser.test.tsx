@@ -1,5 +1,5 @@
-// Camera follow over the REAL SUMO baseline, with real MapLibre and real WebGL2 (task 32.4;
-// Requirements 16.15, 17.3, 17.4). Starts a follow, plays and pauses the clock, and checks that the map
+// Camera follow over the REAL SUMO baseline, with real MapLibre and real WebGL2 (task 43.4;
+// Requirements 21.15, 22.3, 22.4). Starts a follow, plays and pauses the clock, and checks that the map
 // center converges on a vehicle inside the Deadzone plus Look_Ahead bounds, and that the camera never
 // changed the clock. Only the API and the presigned URLs are stubbed.
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
@@ -53,7 +53,7 @@ const wait = (ms: number): Promise<void> =>
   });
 
 describe('Feature: 3d-playback, camera follow over the real baseline', () => {
-  it('converges on a vehicle within the Deadzone and Look_Ahead bounds and leaves the clock alone (17.3, 17.4, 16.15)', async () => {
+  it('converges on a vehicle within the Deadzone and Look_Ahead bounds and leaves the clock alone (22.3, 22.4, 21.15)', async () => {
     const f = await loadRealFixture();
     renderBrowserPlayback({ role: 'simtj-admin', fixture: f });
     const slider = await screen.findByRole<HTMLInputElement>('slider', {}, { timeout: 30_000 });

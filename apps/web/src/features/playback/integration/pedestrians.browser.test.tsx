@@ -1,5 +1,5 @@
 // Ambient pedestrians beside the Vehicle_Layer over the REAL baseline, with real MapLibre and real
-// WebGL2 (task 32.4; Requirements 18.1, 18.8, 18.21, R-14): two Three.js renderers on one context draw
+// WebGL2 (task 43.4; Requirements 23.1, 23.8, 23.21, R-14): two Three.js renderers on one context draw
 // without a GL error, the vehicle instance matrices are unchanged by the pedestrians, and the renderer
 // memory returns to its pre-mount values after two replays.
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
@@ -54,7 +54,7 @@ const vehicleMatrices = (layer: VehicleLayer): number[] => {
 };
 
 describe('Feature: 3d-playback, ambient pedestrians with the vehicles', () => {
-  it('draws both layers without a GL error and leaves the vehicle matrices unchanged (18.1, 18.8, R-14)', async () => {
+  it('draws both layers without a GL error and leaves the vehicle matrices unchanged (23.1, 23.8, R-14)', async () => {
     const f = await loadRealFixture();
     renderBrowserPlayback({ role: 'simtj-admin', fixture: f });
     const slider = await screen.findByRole<HTMLInputElement>('slider', {}, { timeout: 30_000 });
@@ -96,7 +96,7 @@ describe('Feature: 3d-playback, ambient pedestrians with the vehicles', () => {
     const pedestrians = implementation(map, LAYER_IDS.pedestrians) as PedestrianLayer;
     const meshes = pedestrians.meshes();
     expect(meshes?.body.count).toBeGreaterThan(0);
-    // The label over the map and the Scene_Summary line both carry the text (18.9).
+    // The label over the map and the Scene_Summary line both carry the text (23.9).
     expect(screen.getAllByText('Ambient pedestrians, not simulated').length).toBeGreaterThanOrEqual(
       2,
     );
@@ -104,7 +104,7 @@ describe('Feature: 3d-playback, ambient pedestrians with the vehicles', () => {
     expect(vehicleMatrices(vehicles)).toEqual(without);
   }, 90_000);
 
-  it('returns renderer memory to its pre-mount values after two replays (18.21)', async () => {
+  it('returns renderer memory to its pre-mount values after two replays (23.21)', async () => {
     const f = await loadRealFixture();
     renderBrowserPlayback({ role: 'simtj-admin', fixture: f });
     await screen.findByRole('slider', {}, { timeout: 30_000 });
@@ -140,13 +140,13 @@ describe('Feature: 3d-playback, ambient pedestrians with the vehicles', () => {
       expect(renderer?.info.memory.textures).toBe(0);
     }
   }, 90_000);
-  // Sidewalk geometry (P-1; Requirements 18.5, 18.28, 18.29): the same two-renderer scene with the
+  // Sidewalk geometry (P-1; Requirements 23.5, 23.28, 23.29): the same two-renderer scene with the
   // committed reference sidewalks, and with a revision that has none.
   it.each([
     [true, 'Sidewalk positions are approximate.'],
     [false, 'No sidewalk data for this network revision.'],
   ] as const)(
-    'sidewalks served: %s, the layer mounts and the note says "%s" (18.5, 18.28, 18.29)',
+    'sidewalks served: %s, the layer mounts and the note says "%s" (23.5, 23.28, 23.29)',
     async (withSidewalks, note) => {
       const f = await loadRealFixture();
       const h = renderBrowserPlayback({ role: 'simtj-admin', fixture: f, withSidewalks });

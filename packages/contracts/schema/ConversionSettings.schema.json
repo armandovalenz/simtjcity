@@ -41,6 +41,36 @@
       "type": "array",
       "x-simtj-bound": "MAX_INDEX_TRANSIT_ROUTES"
     },
+    "extractRules": {
+      "additionalProperties": false,
+      "properties": {
+        "clipWaysToBufferPlusNodes": {
+          "type": "boolean"
+        },
+        "excludedServiceValues": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "maxItems": 32,
+          "type": "array",
+          "x-simtj-bound": "MAX_ARTIFACTS"
+        },
+        "roadGapBoundMeters": {
+          "maximum": 1000,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_ROAD_GAP_METERS"
+        }
+      },
+      "required": [
+        "clipWaysToBufferPlusNodes",
+        "excludedServiceValues"
+      ],
+      "type": "object"
+    },
     "highwayTypes": {
       "items": {
         "maxLength": 128,
@@ -98,6 +128,42 @@
       "minLength": 1,
       "type": "string",
       "x-simtj-bound": "MAX_PROJECTION_LENGTH"
+    },
+    "qualityGates": {
+      "additionalProperties": false,
+      "properties": {
+        "maxDeadEndShare": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_EDGE_SHARE"
+        },
+        "maxExtentToBoxDiagonalRatio": {
+          "exclusiveMinimum": 0,
+          "maximum": 1000,
+          "type": "number",
+          "x-simtj-bound": "MAX_QUALITY_RATIO"
+        },
+        "maxServiceEdgeShare": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_EDGE_SHARE"
+        },
+        "maxVehicleComponents": {
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer",
+          "x-simtj-bound": "MAX_QUALITY_COMPONENTS"
+        },
+        "minNameCoverage": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_EDGE_SHARE"
+        }
+      },
+      "type": "object"
     },
     "schemaVersion": {
       "maxLength": 32,

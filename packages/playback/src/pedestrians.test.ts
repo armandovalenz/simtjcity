@@ -158,7 +158,7 @@ describe('pedestrianOpacity', () => {
   });
 });
 
-// Sidewalk geometry (P-1; Requirements 18.5, 18.6, 18.22). The committed reference document is read-only input.
+// Sidewalk geometry (P-1; Requirements 23.5, 23.6, 23.22). The committed reference document is read-only input.
 const sidewalksDoc = JSON.parse(
   readFileSync(
     fileURLToPath(
@@ -214,7 +214,7 @@ describe('planPedestrians with sidewalks', () => {
     }
   });
 
-  it('has no crossing in its paths: every path is a sidewalk line, ends on its own vertices (18.5)', () => {
+  it('has no crossing in its paths: every path is a sidewalk line, ends on its own vertices (23.5)', () => {
     expect(zonaRioCrossings.length).toBeGreaterThan(0);
     const plan = planPedestrians({
       runId: 'run-fixture-1',
@@ -230,7 +230,7 @@ describe('planPedestrians with sidewalks', () => {
     }
   });
 
-  it('keeps the subset rule on the real document: a lower cap is a prefix of a higher cap (18.6)', () => {
+  it('keeps the subset rule on the real document: a lower cap is a prefix of a higher cap (23.6)', () => {
     const base = { runId: 'run-fixture-9', edges: zonaRioEdges, sidewalks: zonaRioSidewalks };
     const big = planPedestrians({ ...base, maxCount: 200 });
     const small = planPedestrians({ ...base, maxCount: 40 });

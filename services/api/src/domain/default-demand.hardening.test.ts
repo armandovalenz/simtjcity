@@ -123,7 +123,6 @@ describe('reserved zone set with a 403 on the manifest read (D-15)', () => {
           expect(result.defaultDemand.status).toBe(tolerated ? 'BUILDING' : 'FAILED');
         },
       ),
-      { numRuns: 24 },
     );
   });
 });

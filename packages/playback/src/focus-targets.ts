@@ -1,4 +1,4 @@
-// Focus_Ranker (Requirements 17.2, 17.13 to 17.16, 17.18, 17.20, 17.22). Ranks places worth
+// Focus_Ranker (Requirements 22.2, 22.13 to 22.16, 22.18, 22.20, 22.22). Ranks places worth
 // looking at from three inputs only: the validated `EdgeMetrics` rows, the roads geometry
 // and the vehicles at the clock time. It reads no clock and no network, computes no new
 // metric, and returns the same result for any order of its inputs.
@@ -362,7 +362,7 @@ export function nearestByScreen(
   return best === null ? null : best.id;
 }
 
-/** First stopped cluster, else the first slowest edge, else the first busiest edge, else `null` (17.18). */
+/** First stopped cluster, else the first slowest edge, else the first busiest edge, else `null` (22.18). */
 export function pickBusiestArea(r: FocusRanking): FocusTarget | null {
   return r.stoppedCluster[0] ?? r.slowestEdge[0] ?? r.busiestEdge[0] ?? null;
 }
@@ -370,7 +370,7 @@ export function pickBusiestArea(r: FocusRanking): FocusTarget | null {
 export type FocusReasonKey =
   'focus.reason.cluster' | 'focus.reason.slowest' | 'focus.reason.busiest';
 
-/** The catalog key of the reason line (17.20). */
+/** The catalog key of the reason line (22.20). */
 export function reasonKey(t: Pick<FocusTarget, 'kind'>): FocusReasonKey {
   return t.kind === 'stoppedCluster'
     ? 'focus.reason.cluster'

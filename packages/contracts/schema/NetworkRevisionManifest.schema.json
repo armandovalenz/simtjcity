@@ -30,6 +30,7 @@
               "idMapping",
               "networkIdIndex",
               "featureIndex",
+              "networkGeometry",
               "sidewalks"
             ],
             "type": "string"
@@ -148,6 +149,68 @@
       "minLength": 1,
       "type": "string",
       "x-simtj-bound": "MAX_PROJECTION_LENGTH"
+    },
+    "quality": {
+      "additionalProperties": false,
+      "properties": {
+        "deadEndShare": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_EDGE_SHARE"
+        },
+        "edges": {
+          "maximum": 50000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_INDEX_EDGES"
+        },
+        "extentRatio": {
+          "maximum": 1000,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_QUALITY_RATIO"
+        },
+        "lengthKm": {
+          "maximum": 100000,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_NETWORK_LENGTH_KM"
+        },
+        "nameCoverageAll": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_EDGE_SHARE"
+        },
+        "nameCoverageStudy": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_EDGE_SHARE"
+        },
+        "serviceEdgeShare": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number",
+          "x-simtj-bound": "MAX_EDGE_SHARE"
+        },
+        "vehicleComponents": {
+          "maximum": 1000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_QUALITY_COMPONENTS"
+        }
+      },
+      "required": [
+        "vehicleComponents",
+        "deadEndShare",
+        "serviceEdgeShare",
+        "extentRatio",
+        "edges",
+        "lengthKm"
+      ],
+      "type": "object"
     },
     "schemaVersion": {
       "maxLength": 32,

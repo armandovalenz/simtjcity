@@ -1,6 +1,6 @@
-// Camera_Mode reducer (Requirements 16.13, 16.22, 17.1, 17.8, 17.10, 17.12). A pure state
+// Camera_Mode reducer (Requirements 21.13, 21.22, 22.1, 22.8, 22.10, 22.12). A pure state
 // machine: `followStart`, `resumeFollow` and `focusActivated` exist only as explicit
-// events, so nothing derived from data can move the camera on its own (17.12).
+// events, so nothing derived from data can move the camera on its own (22.12).
 
 export type CameraModeState =
   | { mode: 'free'; resumeVehicleId: string | null }
@@ -19,7 +19,7 @@ export type CameraModeEvent =
   | { type: 'resumeFollow' }
   | { type: 'seekRemovedTarget' };
 
-/** Never restored from storage or Shared_View_State (16.13). */
+/** Never restored from storage or Shared_View_State (21.13). */
 export const INITIAL_CAMERA_MODE: CameraModeState = Object.freeze({
   mode: 'free',
   resumeVehicleId: null,

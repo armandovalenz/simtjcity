@@ -22,6 +22,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   aiResultKey,
+  evaluationReportKey,
   comparisonResultKey,
   demandBuildInputsKey,
   demandManifestKey,
@@ -32,6 +33,7 @@ import {
   networkBoundaryKey,
   networkConversionSettingsKey,
   networkFeatureIndexKey,
+  networkGeometryKey,
   networkIdIndexKey,
   networkIdMappingKey,
   networkManifestKey,
@@ -148,6 +150,7 @@ const CASES: readonly BuilderCase[] = [
   { kind: 'networkFeatureIndex', arbitrary: networkRevisionArgs.map((a) => ({ key: networkFeatureIndexKey(a), expectedArgs: a })) },
   { kind: 'networkSidewalks', arbitrary: networkRevisionArgs.map((a) => ({ key: networkSidewalksKey(a), expectedArgs: a })) },
 
+  { kind: 'networkGeometry', arbitrary: networkRevisionArgs.map((a) => ({ key: networkGeometryKey(a), expectedArgs: a })) },
   { kind: 'scenarioInterventions', arbitrary: scenarioVersionArgs.map((a) => ({ key: scenarioInterventionsKey(a), expectedArgs: a })) },
   { kind: 'scenarioManifest', arbitrary: scenarioVersionArgs.map((a) => ({ key: scenarioManifestKey(a), expectedArgs: a })) },
 
@@ -177,6 +180,12 @@ const CASES: readonly BuilderCase[] = [
       .map((a) => ({ key: aiResultKey(a), expectedArgs: a })),
   },
 
+  {
+    kind: 'evaluationReport',
+    arbitrary: fc
+      .record({ projectId: idArbitrary('prj'), reportId: idArbitrary('rep') })
+      .map((a) => ({ key: evaluationReportKey(a), expectedArgs: a })),
+  },
   { kind: 'demandManifest', arbitrary: demandRevisionArgs.map((a) => ({ key: demandManifestKey(a), expectedArgs: a })) },
   { kind: 'demandOdInputs', arbitrary: demandRevisionArgs.map((a) => ({ key: demandOdInputsKey(a), expectedArgs: a })) },
   { kind: 'demandVtypes', arbitrary: demandRevisionArgs.map((a) => ({ key: demandVtypesKey(a), expectedArgs: a })) },

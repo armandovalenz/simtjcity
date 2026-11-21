@@ -1,4 +1,4 @@
-// Camera_Panel (Requirements 16.5, 16.11, 16.20, 16.22). A fieldset of native buttons, one for every
+// Camera_Panel (Requirements 21.5, 21.11, 21.20, 21.22). A fieldset of native buttons, one for every
 // operation of the camera keys, so no camera operation needs a pointer or a letter key. "Resume
 // follow" shows exactly when the mode is `free` and a vehicle can be resumed. Controls here need only
 // `run.replay`: the panel is rendered only with a replayable run, like the other replay controls.

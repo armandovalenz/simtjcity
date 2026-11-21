@@ -11,6 +11,8 @@ import { useRuntimeConfig } from '../../shared/config/runtime-config';
 import { ErrorMessage } from '../../shared/errors/ErrorMessage';
 import { useT } from '../../shared/i18n/i18n';
 import { newIdempotencyKey } from '../../shared/ids';
+import { Button } from '../../shared/ui/Button';
+import { CONTROL_CLASS } from '../../shared/ui/Field';
 import { useAppServices } from '../app-context';
 import {
   RECOVERY_WINDOW_DAYS,
@@ -104,20 +106,22 @@ export function DeleteProjectDialog({ project, onClose }: DeleteProjectDialogPro
       title={t('projects.deleteAction')}
       body={t('projects.deleteBody', { name: project.name })}
       confirmLabel={t('projects.deleteAction')}
+      confirmVariant="danger"
       confirmDisabled={phase.kind !== 'confirming' || !confirmEnabled(typed, project.name)}
       cancelDisabled={deleting}
       initialFocusRef={inputRef}
       onConfirm={onConfirm}
       onCancel={onCancel}
     >
-      <p>
+      <p className="text-muted">
         {t('projects.deleteRecoveryNote', { days: String(RECOVERY_WINDOW_DAYS[config.envName]) })}
       </p>
-      <label>
+      <label className="mt-3 flex flex-col gap-1 font-medium">
         {t('projects.deleteConfirmLabel')}
         <input
           ref={inputRef}
           type="text"
+          className={CONTROL_CLASS}
           value={typed}
           autoComplete="off"
           disabled={phase.kind !== 'confirming'}
@@ -136,14 +140,13 @@ export function DeleteProjectDialog({ project, onClose }: DeleteProjectDialogPro
             }}
           />
           {phase.error.envelope.retryable ? null : (
-            <button
-              type="button"
+            <Button
               onClick={() => {
                 dispatch({ kind: 'retry' });
               }}
             >
               {t('common.tryAgain')}
-            </button>
+            </Button>
           )}
         </>
       ) : null}

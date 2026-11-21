@@ -15,6 +15,8 @@ export interface ClockSnapshot {
   readonly timeTicks: number;
   readonly timeSeconds: number;
   readonly speed: PlaybackSpeed;
+  /** Repeat (Requirement 18): with it on, time wraps at the duration instead of pausing. */
+  readonly loop: boolean;
   /** The user wants playback (Playing or PlayPending). */
   readonly playIntent: boolean;
   /** The chunk for the current time is not decoded yet (8.9). */
@@ -37,6 +39,8 @@ export interface SimulationClock {
   /** No-op unless `isPlaying`; ignores a delta that is not finite and positive (4.3, 4.4). */
   advance(wallDeltaSeconds: number): void;
   setBlocked(blocked: boolean): void;
+  /** Requirement 18. Changes no other field and fires only when the value changes. */
+  setLoop(on: boolean): void;
   setSampleInterval(seconds: number): void;
   snapshot(): ClockSnapshot;
   /** Fires on play state, speed, seek, step and block changes, not on each `advance`. */
@@ -62,6 +66,7 @@ export function createSimulationClock(o: {
   let sampleTicks = Math.max(1, toTicks(o.sampleIntervalSeconds ?? 1));
   let speed: PlaybackSpeed = o.speed ?? 1;
   let timeTicks = 0;
+  let loop = false;
   /** Remainder, in quarter-ticks, of the speed multiplication. Reset on seek, step, setSpeed. */
   let remainder = 0;
   let playIntent = false;
@@ -72,6 +77,7 @@ export function createSimulationClock(o: {
     timeTicks,
     timeSeconds: timeTicks / TICKS_PER_SECOND,
     speed,
+    loop,
     playIntent,
     blocked,
     isPlaying: playIntent && !blocked,
@@ -130,7 +136,14 @@ export function createSimulationClock(o: {
       const total = toTicks(wallDeltaSeconds) * (speed * QUARTERS) + remainder;
       const simTicks = Math.floor(total / QUARTERS);
       remainder = total - simTicks * QUARTERS;
-      timeTicks = Math.min(durationTicks, timeTicks + simTicks);
+      const raw = timeTicks + simTicks;
+      if (loop && durationTicks > 0) {
+        // The wrap keeps playIntent and the remainder, so time stays an exact integer
+        // function of total wall ticks (18.3, 18.5). It fires no callback (18.6).
+        timeTicks = raw % durationTicks;
+        return;
+      }
+      timeTicks = Math.min(durationTicks, raw);
       if (timeTicks >= durationTicks) {
         playIntent = false;
         remainder = 0;
@@ -140,6 +153,11 @@ export function createSimulationClock(o: {
     setBlocked(next) {
       if (blocked === next) return;
       blocked = next;
+      notify();
+    },
+    setLoop(on) {
+      if (loop === on) return;
+      loop = on;
       notify();
     },
     setSampleInterval(seconds) {

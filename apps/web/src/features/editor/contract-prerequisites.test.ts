@@ -1,14 +1,13 @@
 // Task 8.1: every name the editor consumes from other packages. A name that is not there yet is a
-// gap owned by someone else. Each gap is its own `it.fails`: green while the gap is open, red the
-// moment it closes (the cue to turn it into a plain `it`). Gap IDs are those of design.md
-// "Cross-spec gaps found".
+// gap owned by someone else. A closed gap is a plain presence test; an open one asserts the
+// absence, so it goes red the moment it closes. Gap IDs are those of design.md
+// "Cross-spec gaps found". G-03 closed in the wave 6 contracts PR (DC-36).
 import * as contracts from '@simtj/contracts';
 import * as geospatial from '@simtj/geospatial';
 import * as engine from '@simtj/scenario-engine';
 import { describe, expect, it } from 'vitest';
 import * as shared from '../../shared';
 import en from '../../shared/i18n/en-US.json';
-import { PENDING_ENDPOINTS } from './endpoints';
 
 const has = (module: object, name: string): boolean => name in module;
 
@@ -48,22 +47,19 @@ const PRESENT_CONTRACT_NAMES = [
   'CreateZoneSetRequest',
   'CreateDemandBuildRequest',
   'DemandBuild',
+  'ScenarioPage',
+  'CreatePlanningRequest',
+  'PlanningRequestAccepted',
+  'PlanningRequestView',
+  'CreateScenarioResponse',
+  'StudyAreaPage',
+  'ZoneSetPage',
+  'ZoneSetWithManifest',
+  'DemandRevisionPage',
 ] as const;
 
-/** Contract shapes the design asks for that `CONTRACT_NAMES` does not register yet. */
-const MISSING_CONTRACT_NAMES: ReadonlyArray<readonly [string, string]> = [
-  ['ScenarioPage', 'G-03'],
-  ['CreateScenarioResponse', 'G-03'],
-  ['StudyAreaPage', 'G-03'],
-  ['ZoneSetPage', 'G-03'],
-  ['ZoneSetWithManifest', 'G-03'],
-  ['DemandRevisionPage', 'G-03'],
-  ['PlanningRequestAccepted', 'G-03'],
-  ['PlanningRequestStatus', 'G-03'],
-];
-
-/** The five editor issue codes that belong in FIELD_ERROR_CODES (G-03). */
-const MISSING_FIELD_ERROR_CODES = [
+/** The five editor issue codes that live in FIELD_ERROR_CODES (G-03, closed by DC-36). */
+const PRESENT_FIELD_ERROR_CODES = [
   'SIGNAL_CYCLE_OUT_OF_RANGE',
   'TRANSIT_ROUTE_UNROUTABLE',
   'TOPOLOGY_DEAD_END',
@@ -80,30 +76,10 @@ describe('Feature: 2d-editor contract prerequisites', () => {
     expect(contracts.CONTRACT_NAMES as readonly string[]).toContain(name);
   });
 
-  it.each(MISSING_CONTRACT_NAMES)(
-    'GAP %s is not registered yet in @simtj/contracts (gap %s, owner contracts-agent)',
-    (name, gap) => {
-      // it.fails would hide the reason; assert the absence so the gap ID is in the test name.
-      expect(
-        (contracts.CONTRACT_NAMES as readonly string[]).includes(name),
-        `${name} is now registered (${gap}): declare its endpoint in endpoints.ts and make this a plain presence test`,
-      ).toBe(false);
-    },
-  );
-
-  it.each(MISSING_FIELD_ERROR_CODES)(
-    'GAP %s is not in FIELD_ERROR_CODES yet (gap G-03, owner contracts-agent)',
-    (code) => {
-      expect(
-        code in contracts.FIELD_ERROR_CODES,
-        `${code} is now in FIELD_ERROR_CODES (G-03): make this a plain presence test`,
-      ).toBe(false);
-    },
-  );
-
-  it('every pending endpoint row names a gap', () => {
-    expect(PENDING_ENDPOINTS.length).toBeGreaterThan(0);
-    for (const row of PENDING_ENDPOINTS) expect(row.gap).toBe('G-03');
+  it.each(PRESENT_FIELD_ERROR_CODES)('FIELD_ERROR_CODES holds %s (gap G-03)', (code) => {
+    expect(code in contracts.FIELD_ERROR_CODES, `missing FIELD_ERROR_CODES.${code} (G-03)`).toBe(
+      true,
+    );
   });
 
   it.each([
@@ -113,15 +89,10 @@ describe('Feature: 2d-editor contract prerequisites', () => {
     ['validateStudyAreaBox', 'G-04'],
     ['isAxisAlignedBox', 'G-04'],
     ['boxExtent', 'G-04'],
+    ['gatewayCandidateEdges', 'G-04'],
+    ['DEFAULT_GATEWAY_TOLERANCE_METERS', 'G-04'],
   ])('@simtj/geospatial exports %s (gap %s)', (name, gap) => {
     expect(has(geospatial, name), `missing @simtj/geospatial export ${name} (${gap})`).toBe(true);
-  });
-
-  it('@simtj/geospatial does not yet export gatewayCandidateEdges (gap G-04, owner geo-agent)', () => {
-    expect(
-      has(geospatial, 'gatewayCandidateEdges'),
-      'gatewayCandidateEdges is now exported (G-04): use it in task 17',
-    ).toBe(false);
   });
 
   it.each([
@@ -167,13 +138,11 @@ describe('Feature: 2d-editor contract prerequisites', () => {
   });
 });
 
-describe('Feature: 2d-editor shell gaps that stay open', () => {
-  it('G-08: the shell mounts BrowserRouter, so useBlocker is unavailable (owner web-shell-agent)', async () => {
+describe('Feature: 2d-editor shell prerequisites', () => {
+  it('G-08 closed: the shell mounts a data router (createBrowserRouter), so useBlocker works', async () => {
     const { readFileSync } = await import('node:fs');
     const source = readFileSync(`${process.cwd()}/src/app/App.tsx`, 'utf8');
-    expect(
-      source.includes('createBrowserRouter'),
-      'the shell now mounts a data router (G-08): UnsavedGuard works, add the prompt test',
-    ).toBe(false);
+    expect(source.includes('createBrowserRouter')).toBe(true);
+    expect(source.includes('<BrowserRouter')).toBe(false);
   });
 });

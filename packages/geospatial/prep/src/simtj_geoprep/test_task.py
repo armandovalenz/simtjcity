@@ -108,7 +108,7 @@ class Env:
         return prepare_network(
             job,
             PrepPorts(self.blob, self.db, self.params),
-            ConversionSettings(),
+            ConversionSettings().without_quality_gates(),  # tiny synthetic OSM
             clock or StepClock(),
             limits_prefix=LIMITS,
         )
@@ -258,7 +258,48 @@ def test_every_log_line_has_correlation_id_and_steps_have_duration(
     assert all(isinstance(s["durationMs"], int) for s in steps)
 
 
-def test_main_reads_the_environment_and_returns_the_exit_code(env: Env) -> None:
+def test_failed_quality_gates_are_logged_at_error_with_reason_count_and_ids(
+    env: Env, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Requirement 9.10/18: the failing gate is in the log, not only in the DynamoDB item."""
+    outcome = prepare_network(
+        PrepJob(PROJECT, AREA, "corr-1", INPUT_KEY, env.fixture, env.work),
+        PrepPorts(env.blob, env.db, env.params),
+        ConversionSettings(),  # production gates; the tiny synthetic OSM has no street names
+        StepClock(),
+        limits_prefix=LIMITS,
+    )
+    assert_failed(env, outcome, "TOPOLOGY_INVALID")
+    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    errors = [x for x in lines if x["level"] == "error" and "reason" in x]
+    stored = env.item["failure"]["reasons"]
+    assert [(x["reason"], x["count"], x["ids"]) for x in errors] == [
+        (r["reason"], r["count"], ",".join(r["ids"][:20])) for r in stored
+    ]
+    assert "LOW_NAME_COVERAGE" in {x["reason"] for x in errors}
+    metrics = [x for x in lines if x["message"] == "network quality metrics"]
+    assert len(metrics) == 1 and "name_coverage=0.0000" in metrics[0]["metrics"]
+    assert env.blob.puts == []
+
+
+def test_gate_failure_log_lists_at_most_twenty_ids_and_the_full_count(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = task._Run(PrepJob(PROJECT, AREA, "corr-1", INPUT_KEY, Path("."), Path(".")), StepClock())
+    ids = tuple(f"e{i:03d}" for i in range(50))
+    task.log_gate_failures(run, [task.GateFailure("ORPHAN_EDGE", ids, 120)])
+    line = json.loads(capsys.readouterr().out)
+    assert (line["level"], line["reason"], line["count"]) == ("error", "ORPHAN_EDGE", 120)
+    assert line["ids"].split(",") == list(ids[:20])
+
+
+def test_main_reads_the_environment_and_returns_the_exit_code(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # main() builds production settings; the synthetic OSM here is too small for the 1.3.0 gates.
+    monkeypatch.setattr(
+        task, "ConversionSettings", lambda: ConversionSettings().without_quality_gates()
+    )
     environ = {
         "PROJECT_ID": PROJECT,
         "CORRELATION_ID": "corr-1",

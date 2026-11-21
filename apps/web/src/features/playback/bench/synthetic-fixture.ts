@@ -186,7 +186,7 @@ const round = (value: number, digits: number): number => {
 };
 
 export interface GenerateOptions {
-  vehicles: 100 | 300;
+  vehicles: 100 | 300 | 1000 | 5000;
   seed: number;
   roads?: readonly RoadLine[];
   templateManifest?: Record<string, unknown>;

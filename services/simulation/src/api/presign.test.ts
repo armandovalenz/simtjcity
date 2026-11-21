@@ -42,6 +42,41 @@ describe('presignableKeys', () => {
       ),
     ).toEqual([]);
   });
+  it('presigns every signal chunk key after the edge metrics key (3d-sumo-scene 7.4)', () => {
+    const signals = [`${prefix}signal-states-0001.json.gz`, `${prefix}signal-states-0002.json.gz`];
+    expect(
+      presignableKeys(
+        {
+          metricsKey: `${prefix}metrics.json`,
+          trajectoryKeys: [`${prefix}trajectories-0001.json.gz`],
+          edgeMetricsKey: `${prefix}edge-metrics.json`,
+          signalStateKeys: signals,
+        },
+        prefix,
+      ),
+    ).toEqual([
+      `${prefix}metrics.json`,
+      `${prefix}trajectories-0001.json.gz`,
+      `${prefix}edge-metrics.json`,
+      ...signals,
+    ]);
+  });
+  it('adds no URL for absent or empty signalStateKeys, and drops a foreign signal key', () => {
+    const base = { metricsKey: `${prefix}metrics.json`, trajectoryKeys: [] };
+    expect(presignableKeys(base, prefix)).toEqual([`${prefix}metrics.json`]);
+    expect(presignableKeys({ ...base, signalStateKeys: [] }, prefix)).toEqual([
+      `${prefix}metrics.json`,
+    ]);
+    expect(
+      presignableKeys(
+        {
+          ...base,
+          signalStateKeys: ['projects/prj-a/runs/run-2/outputs/signal-states-0001.json.gz'],
+        },
+        prefix,
+      ),
+    ).toEqual([`${prefix}metrics.json`]);
+  });
   it('drops keys of other runs and projects (14.5)', () => {
     expect(
       presignableKeys(
@@ -73,18 +108,21 @@ describe('Feature: simulation-lifecycle', () => {
         fc.option(key, { nil: undefined }),
         fc.uniqueArray(key, { maxLength: 15 }),
         fc.option(key, { nil: undefined }),
-        (metricsKey, trajectoryKeys, edgeMetricsKey) => {
+        fc.option(fc.uniqueArray(key, { maxLength: 6 }), { nil: undefined }),
+        (metricsKey, trajectoryKeys, edgeMetricsKey, signalStateKeys) => {
           const outputPrefix = prefixes[0] as string;
           const manifest = {
             ...(metricsKey === undefined ? {} : { metricsKey }),
             trajectoryKeys,
             ...(edgeMetricsKey === undefined ? {} : { edgeMetricsKey }),
+            ...(signalStateKeys === undefined ? {} : { signalStateKeys }),
           };
           const result = presignableKeys(manifest, outputPrefix);
           const listed = new Set([
             ...(metricsKey === undefined ? [] : [metricsKey]),
             ...trajectoryKeys,
             ...(edgeMetricsKey === undefined ? [] : [edgeMetricsKey]),
+            ...(signalStateKeys ?? []),
           ]);
           const expected = [...listed].filter((k) => k.startsWith(outputPrefix));
           // Exactly the listed keys under the prefix, each once; nothing that was not listed.

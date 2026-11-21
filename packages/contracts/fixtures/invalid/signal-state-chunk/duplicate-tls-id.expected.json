@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/signals/1/tlsId"
+  ],
+  "fieldCodes": {
+    "/signals/1/tlsId": "DUPLICATE"
+  },
+  "criteria": [
+    "5.3"
+  ],
+  "refinements": []
+}

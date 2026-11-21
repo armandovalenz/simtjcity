@@ -218,6 +218,30 @@ export type TrajectoryChunkRange = z.infer<typeof TrajectoryChunkRangeSchema>;
 function chunkTimeInRange(n: number): boolean {
   return Number.isFinite(n) && n >= 0 && n <= MAX_SIM_TIME_SECONDS;
 }
+/**
+ * One `signalStateChunks` entry (DC-44): the simulation-time window of one signal-state chunk.
+ * The entry at position `k` describes `signalStateKeys[k]`; its `chunkIndex` is `k + 1`. The values
+ * equal the chunk's own `startSeconds` and `endSeconds`.
+ */
+export const SignalStateChunkRangeSchema = z
+  .strictObject({
+    chunkIndex: boundedInt(1, 'MAX_SIGNAL_STATE_KEYS'),
+    startSeconds: boundedNumber(0, 'MAX_SIM_TIME_SECONDS'),
+    endSeconds: boundedNumber(0, 'MAX_SIM_TIME_SECONDS'),
+  })
+  .meta({ title: 'SignalStateChunkRange' }); // distinct from the SignalStateChunk document
+export type SignalStateChunkRange = z.infer<typeof SignalStateChunkRangeSchema>;
+/**
+ * Counts of what the run's inputs contained, written by the Runner (DC-44): transit routes applied
+ * and signalized junctions, so the replay can say "no transit lines" without re-reading the inputs.
+ */
+export const InputSummarySchema = z
+  .strictObject({
+    transitRouteCount: boundedInt(0, 'MAX_OPERATIONS_PER_PATCH_SET'),
+    signalizedJunctionCount: boundedInt(0, 'MAX_NETWORK_GEOMETRY_JUNCTIONS'),
+  })
+  .meta({ title: 'InputSummary' });
+export type InputSummary = z.infer<typeof InputSummarySchema>;
 const ResultManifestBaseSchema = z.strictObject({
   schemaVersion: schemaVersionField('ResultManifest'),
   runId: ID_SCHEMAS.run,
@@ -242,7 +266,20 @@ const ResultManifestBaseSchema = z.strictObject({
    * Optional so a manifest written before it existed still parses.
    */
   trajectoryChunks: boundedArray(TrajectoryChunkRangeSchema, 'MAX_TRAJECTORY_KEYS').optional(),
-  artifactChecksums: boundedArray(ArtifactChecksumEntrySchema, 'MAX_TRAJECTORY_KEYS'),
+  /**
+   * Keys of the signal-state chunks, in chunk order (DC-44). Optional: absent means signal states
+   * were not recorded for this run; present and empty means they were exported and the network has
+   * no signalized junction.
+   */
+  signalStateKeys: boundedArray(
+    boundedString('MAX_S3_KEY_LENGTH', { min: 1 }),
+    'MAX_SIGNAL_STATE_KEYS',
+  ).optional(),
+  /** Time window of each signal-state chunk, aligned by position with `signalStateKeys` (DC-44). */
+  signalStateChunks: boundedArray(SignalStateChunkRangeSchema, 'MAX_SIGNAL_STATE_KEYS').optional(),
+  /** What the run's inputs contained (DC-44). Optional so a manifest written before it still parses. */
+  inputSummary: InputSummarySchema.optional(),
+  artifactChecksums: boundedArray(ArtifactChecksumEntrySchema, 'MAX_ARTIFACT_CHECKSUMS'),
   /** SHA-256 of the `.sumocfg`, which covers every simulated input (A-03, 10.3). */
   sumoConfigChecksum: Sha256ChecksumSchema,
   /** Routable and unroutable trips per Vehicle_Class (A-13); no `bus` key. */
@@ -347,6 +384,85 @@ function refineTrajectoryChunks(value: ManifestBase, ctx: z.RefinementCtx): void
     previousEnd = end;
   });
 }
+/**
+ * DC-44 refinement on `signalStateKeys` and `signalStateChunks`, when present, in order:
+ * - `signalStateKeys` has no duplicate (DUPLICATE at the second occurrence);
+ * - `signalStateChunks` needs `signalStateKeys` and has one entry per key (INVARIANT_VIOLATED at
+ *   `/signalStateChunks`);
+ * - `chunkIndex` is the 1-based position; `start < end`; `end <= durationSeconds` (OUT_OF_RANGE);
+ *   ordered and non-overlapping. Paths and codes mirror `refineTrajectoryChunks`.
+ */
+function refineSignalStates(value: ManifestBase, ctx: z.RefinementCtx): void {
+  const keys = value.signalStateKeys;
+  const seen = new Set<string>();
+  keys?.forEach((key, index) => {
+    if (seen.has(key)) {
+      addRefinementIssue(
+        ctx,
+        ['signalStateKeys', index],
+        { fieldCode: 'DUPLICATE' },
+        'Each signal state key must be distinct.',
+      );
+    } else {
+      seen.add(key);
+    }
+  });
+  const chunks = value.signalStateChunks;
+  if (chunks === undefined) return;
+  if (keys === undefined || chunks.length !== keys.length) {
+    addRefinementIssue(
+      ctx,
+      ['signalStateChunks'],
+      { fieldCode: 'INVARIANT_VIOLATED' },
+      'There must be one signal state chunk range for each signal state key.',
+    );
+  }
+  const durationOk =
+    Number.isInteger(value.durationSeconds) &&
+    value.durationSeconds >= MIN_RUN_DURATION_SECONDS &&
+    value.durationSeconds <= MAX_RUN_DURATION_SECONDS;
+  let previousEnd: number | null = null;
+  chunks.forEach((chunk, k) => {
+    if (chunk.chunkIndex !== k + 1) {
+      addRefinementIssue(
+        ctx,
+        ['signalStateChunks', k, 'chunkIndex'],
+        { fieldCode: 'INVARIANT_VIOLATED' },
+        'The chunk index must be the 1-based position of its signal state key.',
+      );
+    }
+    const start = chunk.startSeconds;
+    const end = chunk.endSeconds;
+    if (!chunkTimeInRange(start) || !chunkTimeInRange(end)) {
+      previousEnd = null;
+      return;
+    }
+    if (start >= end) {
+      addRefinementIssue(
+        ctx,
+        ['signalStateChunks', k, 'endSeconds'],
+        { fieldCode: 'INVARIANT_VIOLATED' },
+        'The chunk end time must be after its start time.',
+      );
+    } else if (durationOk && end > value.durationSeconds) {
+      addRefinementIssue(
+        ctx,
+        ['signalStateChunks', k, 'endSeconds'],
+        { fieldCode: 'OUT_OF_RANGE' },
+        'The chunk end time must not exceed the run duration.',
+      );
+    }
+    if (previousEnd !== null && start < previousEnd) {
+      addRefinementIssue(
+        ctx,
+        ['signalStateChunks', k, 'startSeconds'],
+        { fieldCode: 'INVARIANT_VIOLATED' },
+        'Chunk time ranges must be ordered and must not overlap.',
+      );
+    }
+    previousEnd = end;
+  });
+}
 export const ResultManifestSchema = ResultManifestBaseSchema.superRefine((value, ctx) => {
   // routability balance (RF-25 rules, A-13).
   refineRunRoutability(value.routability, ['routability'], ctx);
@@ -377,6 +493,7 @@ export const ResultManifestSchema = ResultManifestBaseSchema.superRefine((value,
   });
 
   refineTrajectoryChunks(value, ctx);
+  refineSignalStates(value, ctx);
   if (value.status !== 'SUCCEEDED') return;
 
   // SUCCEEDED: metricsKey present.
@@ -405,6 +522,7 @@ export const ResultManifestSchema = ResultManifestBaseSchema.superRefine((value,
   const required: string[] = [...value.trajectoryKeys];
   if (value.metricsKey !== undefined) required.push(value.metricsKey);
   if (value.edgeMetricsKey !== undefined) required.push(value.edgeMetricsKey);
+  if (value.signalStateKeys !== undefined) required.push(...value.signalStateKeys);
   const validKey = (key: string): boolean => key.length >= 1 && key.length <= MAX_S3_KEY_LENGTH;
   const keysInRange =
     required.every(validKey) && value.artifactChecksums.every((entry) => validKey(entry.s3Key));
@@ -416,7 +534,7 @@ export const ResultManifestSchema = ResultManifestBaseSchema.superRefine((value,
         ctx,
         ['artifactChecksums'],
         { fieldCode: 'INVARIANT_VIOLATED' },
-        'A succeeded manifest must have a checksum for the metrics key and each trajectory key.',
+        'A succeeded manifest must have a checksum for the metrics key and each trajectory and signal state key.',
       );
     }
   }

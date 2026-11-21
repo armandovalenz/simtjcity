@@ -15,42 +15,39 @@ export function CongestionLegend({
   const t = useT();
   const unit = isEdgeMetricName(ramp.metric) ? EDGE_METRIC_UNITS[ramp.metric] : '';
   return (
-    <section aria-labelledby="pb-congestion-legend-title">
-      <h3 id="pb-congestion-legend-title">
+    <section
+      aria-labelledby="pb-congestion-legend-title"
+      className="mt-2 max-w-64 rounded-md border border-map-overlay-line bg-map-overlay p-3 text-xs text-on-map-overlay shadow-overlay"
+    >
+      <h3 id="pb-congestion-legend-title" className="m-0 mb-2 text-sm font-semibold">
         {t('playback.congestion.legend', { metric: t('playback.congestion.metric'), unit })}
       </h3>
-      <ul>
+      <ul className="m-0 list-none space-y-1 p-0">
         {ramp.stops.map((stop) => (
           <li key={stop.value}>
+            {/* Inline style kept: the swatch color is the runtime ramp stop. */}
             <span
               aria-hidden="true"
-              style={{
-                display: 'inline-block',
-                width: 12,
-                height: 12,
-                background: stop.color,
-                marginInlineEnd: 6,
-              }}
+              className="me-1.5 inline-block size-3 rounded-sm border border-line-strong align-middle"
+              style={{ background: stop.color }}
             />
             {t('playback.congestion.breakpoint', { value: String(stop.value), unit })}
           </li>
         ))}
         <li>
+          {/* Inline style kept: the swatch color is the runtime ramp no-data color. */}
           <span
             aria-hidden="true"
-            style={{
-              display: 'inline-block',
-              width: 12,
-              height: 12,
-              background: ramp.noDataColor,
-              marginInlineEnd: 6,
-            }}
+            className="me-1.5 inline-block size-3 rounded-sm border border-line-strong align-middle"
+            style={{ background: ramp.noDataColor }}
           />
           {t('playback.congestion.noData')}
         </li>
       </ul>
-      <p>{t('playback.congestion.wholeRun')}</p>
-      <p>{t('playback.congestion.disclaimer')}</p>
+      <p className="mt-2 text-muted">{t('playback.congestion.wholeRun')}</p>
+      <p className="mt-1 rounded-sm bg-simulated-bg px-2 py-1 font-medium text-simulated-fg">
+        {t('playback.congestion.disclaimer')}
+      </p>
     </section>
   );
 }

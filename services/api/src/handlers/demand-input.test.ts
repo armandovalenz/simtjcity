@@ -291,6 +291,46 @@ describe('GET demand builds and revisions', () => {
     expect(json(one)).toMatchObject({ demandRevisionId: DEMAND, zoneSetRevisionId: ZONES });
   });
 
+  it('carries origin and assumptionsVersion of a DEFAULT demand, and omits them for a legacy item', async () => {
+    const h = await fixture();
+    const DEFAULT_DEMAND = 'demand-01dddd';
+    await h.ports.db.put({
+      ...demandPointer(PROJECT, DEFAULT_DEMAND, NET, ZONES),
+      origin: 'DEFAULT',
+      assumptionsVersion: 'default-demand-1.0.0',
+    });
+    const list = await listDemandRevisionsRoute(
+      asAdmin({ path: { projectId: PROJECT }, query: { zoneSetRevisionId: ZONES } }),
+      h.deps,
+    );
+    expect(list.statusCode).toBe(200);
+    const byId = new Map(
+      (json(list)['items'] as Record<string, unknown>[]).map((i) => [i['demandRevisionId'], i]),
+    );
+    expect(byId.get(DEFAULT_DEMAND)).toMatchObject({
+      origin: 'DEFAULT',
+      assumptionsVersion: 'default-demand-1.0.0',
+    });
+    const legacyList = byId.get(DEMAND) as Record<string, unknown>;
+    expect(legacyList).not.toHaveProperty('origin');
+    expect(legacyList).not.toHaveProperty('assumptionsVersion');
+
+    const get = async (id: string) =>
+      json(
+        await getDemandRevisionRoute(
+          asAdmin({ path: { projectId: PROJECT, demandRevisionId: id } }),
+          h.deps,
+        ),
+      );
+    expect(await get(DEFAULT_DEMAND)).toMatchObject({
+      origin: 'DEFAULT',
+      assumptionsVersion: 'default-demand-1.0.0',
+    });
+    const legacy = await get(DEMAND);
+    expect(legacy).not.toHaveProperty('origin');
+    expect(legacy).not.toHaveProperty('assumptionsVersion');
+  });
+
   it('an absent and a foreign demand revision give the same 404 (27.21)', async () => {
     const h = await fixture();
     await h.ports.db.put(demandPointer(OTHER_PROJECT, 'demand-01eeee', NET, ZONES));

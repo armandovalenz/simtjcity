@@ -1,5 +1,5 @@
-// Sidewalk loading in the pedestrian session (sidewalk-geometry P-1; Requirements 18.5, 18.17, 18.28,
-// 18.29). FAKE API and fetch over the committed reference documents (read only).
+// Sidewalk loading in the pedestrian session (sidewalk-geometry P-1; Requirements 23.5, 23.17, 23.28,
+// 23.29). FAKE API and fetch over the committed reference documents (read only).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
@@ -74,7 +74,7 @@ describe('usePedestrianSession with the sidewalks artifact', () => {
     });
     expect(src.send).toHaveBeenCalledTimes(1);
     expect(src.send.mock.calls[0]?.[1]).toMatchObject({ params: { role: 'sidewalks' } });
-    // The reference holds no OSM_FOOTWAY line, so the note of 18.29 shows.
+    // The reference holds no OSM_FOOTWAY line, so the note of 23.29 shows.
     expect(result.current.note).toBe('approximate');
     expect(result.current.plan?.paths.every((p) => p.featureId.startsWith('sw:'))).toBe(true);
     expect(src.onUnavailable).not.toHaveBeenCalled();

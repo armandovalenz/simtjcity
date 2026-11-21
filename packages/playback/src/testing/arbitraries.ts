@@ -17,13 +17,14 @@ import { runIdArbitrary, telemetrySampleArbitrary } from '@simtj/contracts/testi
 import type { CameraView } from '../camera.js';
 import type { CameraOp, FollowTargetState, RigLimits } from '../camera-rig.js';
 import type { EdgeMetricRow, RoadEdge } from '../focus-targets.js';
-import type { VehicleState } from '../interpolator.js';
 import { PLAYBACK_SPEEDS } from '../constants.js';
 import { normalizeHeading, type DecodedChunk, type DecodedTrack } from '../decoder.js';
 import type { ChunkKnowledge, ChunkRange } from '../chunk-plan.js';
 import type { ColorRamp } from '../congestion-ramp.js';
 import type { LiveEvent, LiveRunState } from '../live-feed.js';
 import { buildTrackWindow, type TrackWindow } from '../track-window.js';
+import type { VehicleState } from '../interpolator.js';
+import type { ReplaySwitchState } from '../view-switch.js';
 
 const [MIN_LON, MIN_LAT, MAX_LON, MAX_LAT] = SERVICE_REGION_BBOX_WGS84;
 
@@ -160,7 +161,8 @@ export type ClockOp =
   | { op: 'setSpeed'; value: number }
   | { op: 'step'; direction: 1 | -1 }
   | { op: 'advance'; value: number }
-  | { op: 'setBlocked'; value: boolean };
+  | { op: 'setBlocked'; value: boolean }
+  | { op: 'setLoop'; value: boolean };
 
 const arbWeirdNumber = fc.oneof(
   fc.constant(Number.NaN),
@@ -169,47 +171,62 @@ const arbWeirdNumber = fc.oneof(
   fc.constant(-0),
 );
 
-/** Up to 200 clock calls, including non-finite arguments and invalid speeds. */
-export const arbClockOps: fc.Arbitrary<ClockOp[]> = fc.array(
-  fc.oneof(
-    { weight: 2, arbitrary: fc.constant<ClockOp>({ op: 'play' }) },
-    { weight: 1, arbitrary: fc.constant<ClockOp>({ op: 'pause' }) },
-    {
-      weight: 2,
-      arbitrary: fc
-        .oneof(fc.double({ min: -50, max: 400, noNaN: true }), arbWeirdNumber)
-        .map((value): ClockOp => ({ op: 'seek', value })),
-    },
-    {
-      weight: 2,
-      arbitrary: fc
-        .oneof(
-          fc.constantFrom<number>(...PLAYBACK_SPEEDS),
-          fc.double({ min: -4, max: 40 }),
-          arbWeirdNumber,
-        )
-        .map((value): ClockOp => ({ op: 'setSpeed', value })),
-    },
-    {
-      weight: 2,
-      arbitrary: fc
-        .constantFrom<1 | -1>(1, -1)
-        .map((direction): ClockOp => ({ op: 'step', direction })),
-    },
-    {
-      weight: 6,
-      arbitrary: fc
-        .oneof(
-          fc.double({ min: 0, max: 0.5, noNaN: true }),
-          fc.double({ min: -1, max: 5 }),
-          arbWeirdNumber,
-        )
-        .map((value): ClockOp => ({ op: 'advance', value })),
-    },
-    { weight: 1, arbitrary: fc.boolean().map((value): ClockOp => ({ op: 'setBlocked', value })) },
-  ),
-  { maxLength: 200 },
-);
+function buildClockOps(includeLoop: boolean): fc.Arbitrary<ClockOp[]> {
+  return fc.array(
+    fc.oneof(
+      { weight: 2, arbitrary: fc.constant<ClockOp>({ op: 'play' }) },
+      { weight: 1, arbitrary: fc.constant<ClockOp>({ op: 'pause' }) },
+      {
+        weight: 2,
+        arbitrary: fc
+          .oneof(fc.double({ min: -50, max: 400, noNaN: true }), arbWeirdNumber)
+          .map((value): ClockOp => ({ op: 'seek', value })),
+      },
+      {
+        weight: 2,
+        arbitrary: fc
+          .oneof(
+            fc.constantFrom<number>(...PLAYBACK_SPEEDS),
+            fc.double({ min: -4, max: 40 }),
+            arbWeirdNumber,
+          )
+          .map((value): ClockOp => ({ op: 'setSpeed', value })),
+      },
+      {
+        weight: 2,
+        arbitrary: fc
+          .constantFrom<1 | -1>(1, -1)
+          .map((direction): ClockOp => ({ op: 'step', direction })),
+      },
+      {
+        weight: 6,
+        arbitrary: fc
+          .oneof(
+            fc.double({ min: 0, max: 0.5, noNaN: true }),
+            fc.double({ min: -1, max: 5 }),
+            arbWeirdNumber,
+          )
+          .map((value): ClockOp => ({ op: 'advance', value })),
+      },
+      { weight: 1, arbitrary: fc.boolean().map((value): ClockOp => ({ op: 'setBlocked', value })) },
+      ...(includeLoop
+        ? [
+            {
+              weight: 2,
+              arbitrary: fc.boolean().map((value): ClockOp => ({ op: 'setLoop', value })),
+            },
+          ]
+        : []),
+    ),
+    { maxLength: 200 },
+  );
+}
+
+/** Up to 200 clock calls, including non-finite arguments and invalid speeds. Never `setLoop`. */
+export const arbClockOps: fc.Arbitrary<ClockOp[]> = buildClockOps(false);
+
+/** As `arbClockOps`, with `setLoop` calls mixed in (Requirement 18, Property 21). */
+export const arbClockOpsWithLoop: fc.Arbitrary<ClockOp[]> = buildClockOps(true);
 
 /** Ascending frame timestamps in milliseconds, each gap at most `maxGapMs`. */
 export function arbFrameTimestamps(maxGapMs = 250): fc.Arbitrary<number[]> {
@@ -364,7 +381,7 @@ export const arbLiveEventSequence: fc.Arbitrary<{ ids: LiveRunIds; steps: LiveSt
         fc.record({
           k: fc.constant('sample' as const),
           who: arbWho,
-          sample: telemetrySampleArbitrary,
+          sample: telemetrySampleArbitrary.map((t) => ({ ...t, part: 1, partCount: 1 })),
         }),
         fc.record({
           k: fc.constant('replayReady' as const),
@@ -409,6 +426,47 @@ export const arbLiveEventSequence: fc.Arbitrary<{ ids: LiveRunIds; steps: LiveSt
     }
     return { ids, steps };
   });
+
+// --- Replay 2D ---------------------------------------------------------------------
+
+/** 0 to 100 vehicle states with unique ids, any vehicle type and a normalized heading. */
+export const arbVehicleStates: fc.Arbitrary<VehicleState[]> = fc
+  .uniqueArray(fc.stringMatching(/^veh[0-9]{1,6}$/), { maxLength: 100 })
+  .chain((ids) =>
+    fc.tuple(
+      ...ids.map((vehicleId, trackIndex) =>
+        fc.record({
+          vehicleId: fc.constant(vehicleId),
+          vehicleType: arbVehicleTypes,
+          lon: arbLon,
+          lat: arbLat,
+          headingDeg: arbHeading,
+          trackIndex: fc.constant(trackIndex),
+        }),
+      ),
+    ),
+  );
+
+/** A Replay_State for the view switch (Requirement 19), within Contract_Constants. */
+export const arbReplaySwitchState: fc.Arbitrary<ReplaySwitchState> = fc.record({
+  mode: fc.constantFrom<'2d' | '3d'>('2d', '3d'),
+  timeTicks: fc.integer({ min: 0, max: 86_400 * 1_000_000 }),
+  playIntent: fc.boolean(),
+  speed: fc.constantFrom(...PLAYBACK_SPEEDS),
+  loop: fc.boolean(),
+  runId: fc.option(runIdArbitrary, { nil: null }),
+  scenarioVersionId: fc.option(
+    fc.integer({ min: 1, max: 999_999 }).map((n) => `v${String(n).padStart(6, '0')}`),
+    { nil: null },
+  ),
+  selectedFeature: fc.option(
+    fc.record({
+      kind: fc.constantFrom<'edge' | 'junction'>('edge', 'junction'),
+      id: fc.stringMatching(/^[A-Za-z0-9_:#-]{1,40}$/),
+    }),
+    { nil: null },
+  ),
+});
 
 // --- Camera rig, follow and focus ------------------------------------------------
 
@@ -660,7 +718,7 @@ export const arbPedestrianEdges: fc.Arbitrary<{ id: string; coords: [number, num
 const SIDEWALK_LINE_SOURCES = ['OSM_FOOTWAY', 'OSM_SIDEWALK_TAG', 'DERIVED_OFFSET'] as const;
 
 /**
- * Zero to 200 sidewalk lines with unique ids: none (the A-22 fallback case) about a third of the
+ * Zero to 200 sidewalk lines with unique ids: none (the A-34 fallback case) about a third of the
  * time, otherwise the same geometry family as `arbPedestrianEdges` with a source drawn per line.
  */
 export interface ArbPedestrianSidewalk {

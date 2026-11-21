@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/junctions/1/junctionId"
+  ],
+  "fieldCodes": {
+    "/junctions/1/junctionId": "DUPLICATE"
+  },
+  "criteria": [
+    "28.5"
+  ],
+  "refinements": []
+}

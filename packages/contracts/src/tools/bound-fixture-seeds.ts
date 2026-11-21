@@ -245,6 +245,23 @@ const RESULT_MANIFEST_CHUNKS_SEED_DOCUMENT: JsonValue = {
   trajectoryChunks: [{ chunkIndex: 1, startSimTimeSeconds: 0, endSimTimeSeconds: 600 }],
 };
 
+/**
+ * The same seed plus the DC-44 signal fields (one signal chunk, its window, a checksum for its key
+ * and an `inputSummary`), so the signal bounds are reachable. The signal fields come last, so
+ * `artifactChecksums` keeps its place and the signal keys are the first location of
+ * `MAX_SIGNAL_STATE_KEYS`.
+ */
+const SIGNAL_STATE_KEY = 'projects/prj-001/runs/run-001/outputs/signal-states-0001.json.gz';
+const RESULT_MANIFEST_SIGNALS_SEED_DOCUMENT: JsonValue = {
+  ...RESULT_MANIFEST_SEED_DOCUMENT_BASE,
+  artifactChecksums: [
+    ...RESULT_MANIFEST_SEED_DOCUMENT_BASE.artifactChecksums,
+    { s3Key: SIGNAL_STATE_KEY, checksum: `sha256:${'3'.repeat(64)}` },
+  ],
+  signalStateKeys: [SIGNAL_STATE_KEY],
+  signalStateChunks: [{ chunkIndex: 1, startSeconds: 0, endSeconds: 600 }],
+  inputSummary: { transitRouteCount: 2, signalizedJunctionCount: 12 },
+};
 const SYNTHETIC_LIMITATION =
   'Demand is synthetic: OD volumes are assumptions, not observed traffic. Do not infer measured city effects.';
 
@@ -375,6 +392,112 @@ const FAILURE_ENVELOPE_DOCUMENT: JsonValue = {
   correlationId: CORRELATION_ID,
   retryable: false,
   fieldErrors: [{ path: '/name', code: 'REQUIRED', message: 'This field is required.' }],
+};
+
+// 2d-editor G-03 (DC-36) seeds: the documents the list and create views wrap. Each is the seed
+// document of the contract of the same name (above), so a bound reached inside an item stays
+// the only defect.
+const EDITOR_STUDY_AREA_DOCUMENT: JsonValue = {
+  schemaVersion: '1.0.1',
+  areaId: 'area-001',
+  projectId: 'prj-001',
+  name: 'Zona Rio study',
+  boundary: { type: 'Polygon', coordinates: [STUDY_AREA_RING] },
+  bboxWgs84: STUDY_AREA_BBOX,
+  boundaryS3Key: 'projects/prj-001/areas/area-001/boundary.geojson',
+  status: 'FAILED',
+  failure: {
+    code: 'NETWORK_PARSE_FAILED',
+    reasons: [{ reason: 'netconvert could not parse the extract', ids: ['e1'], count: 1 }],
+  },
+};
+const EDITOR_SCENARIO_DOCUMENT: JsonValue = {
+  schemaVersion: '1.0.1',
+  scenarioId: 'scn-001',
+  projectId: 'prj-001',
+  areaId: 'area-001',
+  networkRevisionId: 'net-001',
+  name: 'Zona Rio scenario',
+  headVersionId: 'v000001',
+  createdBy: USER_SUB,
+  createdAt: ADDED_AT,
+};
+const EDITOR_VERSION_DOCUMENT: JsonValue = {
+  schemaVersion: '1.0.1',
+  versionId: 'v000002',
+  scenarioId: 'scn-001',
+  projectId: 'prj-001',
+  parentVersionId: 'v000001',
+  networkRevisionId: 'net-001',
+  demandRevisionId: 'demand-001',
+  interventionsS3Key: 'projects/prj-001/scenarios/scn-001/versions/v000002/interventions.json',
+  interventionsChecksum: `sha256:${'0'.repeat(64)}`,
+  operationCount: 1,
+  createdBy: { kind: 'USER', userId: USER_SUB },
+  createdAt: ADDED_AT,
+  status: 'READY',
+};
+const EDITOR_ZONE_SET_POINTER_DOCUMENT: JsonValue = {
+  schemaVersion: '1.0.1',
+  projectId: 'prj-001',
+  areaId: 'area-001',
+  zoneSetRevisionId: 'zones-001',
+  parentZoneSetRevisionId: 'zones-000',
+  networkRevisionId: 'net-001',
+  manifestS3Key: 'projects/prj-001/areas/area-001/zone-sets/zones-001/manifest.json',
+  manifestChecksum: `sha256:${'0'.repeat(64)}`,
+  status: 'READY',
+  createdBy: USER_SUB,
+  createdAt: ADDED_AT,
+};
+const EDITOR_ZONE_SET_MANIFEST_DOCUMENT: JsonValue = {
+  schemaVersion: '1.0.1',
+  zoneSetRevisionId: 'zones-001',
+  parentZoneSetRevisionId: null,
+  networkRevisionId: 'net-001',
+  areaId: 'area-001',
+  zoneCount: 2,
+  gatewayToleranceMeters: 20,
+  artifacts: [
+    {
+      role: 'zonesGeojson',
+      s3Key: 'projects/prj-001/zones/zones-001/zones.geojson',
+      checksum: `sha256:${'0'.repeat(64)}`,
+      bytes: 2048,
+    },
+    {
+      role: 'zonesTaz',
+      s3Key: 'projects/prj-001/zones/zones-001/zones.taz.xml',
+      checksum: `sha256:${'1'.repeat(64)}`,
+      bytes: 1024,
+    },
+  ],
+  createdBy: USER_SUB,
+  createdAt: ADDED_AT,
+};
+const EDITOR_DEMAND_VIEW_DOCUMENT: JsonValue = {
+  demandRevisionId: 'demand-001',
+  networkRevisionId: 'net-001',
+  zoneSetRevisionId: 'zones-001',
+  synthetic: true,
+  dataLabel: 'SYNTHETIC_DEMAND',
+  createdAt: ADDED_AT,
+  // A DEFAULT view reaches the `assumptionsVersion` bound (D-15, DC-43).
+  origin: 'DEFAULT',
+  assumptionsVersion: 'default-demand-1.0.0',
+};
+/** Distinct `s3Key` per grown manifest artifact, so RF-28 is not a second defect. */
+const editorManifestArrayItem = (
+  pointer: string,
+  index: number,
+  template: JsonValue,
+): JsonValue => {
+  if (pointer.endsWith('/artifacts')) {
+    const base = template as Record<string, JsonValue>;
+    const s3Key = typeof base['s3Key'] === 'string' ? base['s3Key'] : '';
+    return { ...base, s3Key: `${s3Key}#${String(index)}` };
+  }
+  return JSON.parse(JSON.stringify(template)) as JsonValue;
 };
 
 export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureSeed[]>> =
@@ -528,6 +651,16 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           bboxWgs84: STUDY_AREA_BBOX,
           idMappingS3Key: 'projects/prj-001/areas/area-001/revisions/net-001/id-mapping.json',
           idMappingChecksum: `sha256:${'0'.repeat(64)}`,
+          quality: {
+            vehicleComponents: 1,
+            deadEndShare: 0.012,
+            nameCoverageAll: 0.9,
+            nameCoverageStudy: 1,
+            serviceEdgeShare: 0,
+            extentRatio: 1.06,
+            edges: 10,
+            lengthKm: 12.5,
+          },
           artifacts: [
             {
               role: 'boundary',
@@ -941,7 +1074,27 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
               sliceShares: [1],
             },
             sumoVersion: '1.20.0',
+            // D-15, DC-43: a DEFAULT manifest reaches the bounds inside `defaultProfile`.
+            defaultProfile: {
+              ratePerLaneVehiclesPerHour: {
+                primary: 400,
+                secondary: 300,
+                tertiary: 200,
+                other: 100,
+              },
+              gatewayEdgeCapVehiclesPerHour: 1200,
+              vehicleClassSplit: { passenger: 0.92, truck: 0.08 },
+              throughTrafficShare: 0.3,
+              intrazonalShare: 0.15,
+              tripBudget: 5000,
+              gatewayEdgeCount: 1,
+              excludedGatewayEdges: 0,
+              budgetScale: 1,
+              gatewayCapacities: [{ edgeId: 'edge-0', capacityVehiclesPerHour: 400 }],
+            },
           },
+          origin: 'DEFAULT',
+          assumptionsVersion: 'default-demand-1.0.0',
           routability: {
             requestedTrips: 8,
             routedTrips: 8,
@@ -1215,6 +1368,17 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
       },
       // Second seed: carries `trajectoryChunks` so the chunk time and index bounds are reached.
       { document: RESULT_MANIFEST_CHUNKS_SEED_DOCUMENT },
+      // Third seed: carries the signal fields so their bounds are reached (DC-44). The keys
+      // stay distinct so the bound is the only defect.
+      {
+        document: RESULT_MANIFEST_SIGNALS_SEED_DOCUMENT,
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/signalStateKeys') {
+            return `projects/prj-001/runs/run-001/outputs/signal-states-${String(index + 1).padStart(4, '0')}.json.gz`;
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+      },
     ],
     // simulation-lifecycle documents (gaps X-01, A-03, A-13; DC-30). schemaVersion ends in a
     // non-zero digit so padding keeps the reader pattern.
@@ -1345,6 +1509,26 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           ],
         },
       },
+      // The signal fields, one level down (DC-44).
+      {
+        document: {
+          run: RUN_SEED_DOCUMENT,
+          manifest: RESULT_MANIFEST_SIGNALS_SEED_DOCUMENT,
+          urls: [
+            {
+              s3Key: 'projects/prj-001/runs/run-001/outputs/metrics.json',
+              url: 'https://example.test/metrics',
+              expiresAt: ADDED_AT,
+            },
+          ],
+        },
+        arrayItem: (pointer, index, template) => {
+          if (pointer === '/manifest/signalStateKeys') {
+            return `projects/prj-001/runs/run-001/outputs/signal-states-${String(index + 1).padStart(4, '0')}.json.gz`;
+          }
+          return JSON.parse(JSON.stringify(template)) as JsonValue;
+        },
+      },
     ],
     RunMetrics: [
       {
@@ -1409,7 +1593,7 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         },
       },
       // run.telemetry: one vehicle so the telemetry SumoId, speed, heading and
-      // position bounds and MAX_TELEMETRY_VEHICLES are reached. Grown vehicles get
+      // position bounds and MAX_TELEMETRY_VEHICLES_PER_PART are reached. Grown vehicles get
       // a distinct vehicleId so no duplicate is a second defect.
       {
         document: {
@@ -1422,8 +1606,10 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           correlationId: CORRELATION_ID,
           sample: {
             simTimeSeconds: 120,
+            part: 1,
+            partCount: 1,
             vehicles: [
-              { vehicleId: 'veh1', position: [-117.0, 32.5], speedMps: 12.5, headingDeg: 90 },
+              { vehicleId: 'veh1', position: [-117.0, 32.5], speedMps: 12.5, headingDeg: 90, vehicleType: 'passenger' },
             ],
           },
         },
@@ -1437,14 +1623,16 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
       },
     ],
     // A TelemetrySample: `vehicles` holds one vehicle so the SumoId and numeric
-    // item bounds and the MAX_TELEMETRY_VEHICLES array bound are reached; grown
+    // item bounds and the MAX_TELEMETRY_VEHICLES_PER_PART array bound are reached; grown
     // vehicles get a distinct vehicleId.
     TelemetrySample: [
       {
         document: {
           simTimeSeconds: 120,
+          part: 1,
+          partCount: 1,
           vehicles: [
-            { vehicleId: 'veh1', position: [-117.0, 32.5], speedMps: 12.5, headingDeg: 90 },
+            { vehicleId: 'veh1', position: [-117.0, 32.5], speedMps: 12.5, headingDeg: 90, vehicleType: 'passenger' },
           ],
         },
         arrayItem: (pointer, index, template) => {
@@ -2131,6 +2319,38 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           synthetic: true,
           dataLabel: 'SYNTHETIC_DEMAND',
           createdAt: ADDED_AT,
+          origin: 'DEFAULT',
+          assumptionsVersion: 'default-demand-1.0.0',
+        },
+      },
+    ],
+    // D-15, DC-43. READY carries both revision IDs; a FAILED `failure` has no bound of its own.
+    DefaultDemand: [
+      {
+        document: {
+          status: 'READY',
+          assumptionsVersion: 'default-demand-1.0.0',
+          zoneSetRevisionId: 'zones-001',
+          demandRevisionId: 'demand-001',
+        },
+      },
+    ],
+    // One gateway edge reaches the array and item bounds; grown items get distinct edge IDs (RF-39).
+    DefaultDemandInputs: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          networkRevisionId: 'net-001',
+          zoneSetRevisionId: 'zones-001',
+          assumptionsVersion: 'default-demand-1.0.0',
+          internalZoneId: 'zone-internal',
+          gatewayEdges: [{ edgeId: 'edge-0', zoneId: 'zone-gw-north-1', direction: 'IN' }],
+        },
+        growth: {
+          '/gatewayEdges': {
+            rule: 'distinct-ids',
+            params: { idPointer: '/edgeId', prefix: 'edge-' },
+          },
         },
       },
     ],
@@ -2215,6 +2435,124 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         },
       },
     ],
+    // 3d-sumo-scene Requirement 5 (DC-44). The window is [0, MAX_SIM_TIME_SECONDS] so 20,001
+    // changes at a 1 s step stay inside it; `append-signal-changes` keeps `t` strictly
+    // increasing and every state different from the one before, and `distinct-ids` keeps each
+    // `tlsId` unique, so each bound is the only defect.
+    SignalStateChunk: [
+      {
+        document: {
+          schemaVersion: '1.0.1',
+          runId: 'run-001',
+          networkRevisionId: 'net-001',
+          chunkIndex: 1,
+          startSeconds: 0,
+          endSeconds: 86_400,
+          signals: [
+            {
+              tlsId: 'J12',
+              linkCount: 8,
+              initial: 'GGggrrrr',
+              changes: [
+                { t: 32, state: 'yyyyrrrr' },
+                { t: 35, state: 'rrrrGGgg' },
+              ],
+            },
+          ],
+        },
+        growth: {
+          '/signals': { rule: 'distinct-ids', params: { idPointer: '/tlsId', prefix: 'J' } },
+          '/signals/0/changes': {
+            rule: 'append-signal-changes',
+            params: { stepSeconds: 1, states: ['GGggrrrr', 'rrrrGGgg'] },
+          },
+        },
+      },
+    ],
+    // One seed per feature shape, so every bounded field of every union member is reached.
+    SidewalksFeatureCollection: [
+      {
+        document: {
+          type: 'FeatureCollection',
+          schemaVersion: '1.0.0',
+          networkRevisionId: 'net-001',
+          visualOnly: true,
+          dataLabel: 'DECORATIVE_SIDEWALKS',
+          features: [
+            {
+              type: 'Feature',
+              id: 'sw:e1:R',
+              geometry: {
+                type: 'LineString',
+                coordinates: [
+                  [-117.0, 32.4],
+                  [-116.9, 32.5],
+                ],
+              },
+              properties: {
+                kind: 'sidewalk',
+                source: 'DERIVED_OFFSET',
+                side: 'RIGHT',
+                hostEdgeId: 'e1',
+                osmWayIds: [101],
+                offsetMeters: 5,
+                highwayClass: 'secondary',
+              },
+            },
+          ],
+        },
+      },
+      {
+        document: {
+          type: 'FeatureCollection',
+          schemaVersion: '1.0.0',
+          networkRevisionId: 'net-001',
+          visualOnly: true,
+          dataLabel: 'DECORATIVE_SIDEWALKS',
+          features: [
+            {
+              type: 'Feature',
+              id: 'fw:202:0',
+              geometry: {
+                type: 'LineString',
+                coordinates: [
+                  [-117.0, 32.4],
+                  [-116.9, 32.5],
+                ],
+              },
+              properties: {
+                kind: 'sidewalk',
+                source: 'OSM_FOOTWAY',
+                osmWayIds: [202],
+                highwayClass: 'footway',
+              },
+            },
+          ],
+        },
+      },
+      {
+        document: {
+          type: 'FeatureCollection',
+          schemaVersion: '1.0.0',
+          networkRevisionId: 'net-001',
+          visualOnly: true,
+          dataLabel: 'DECORATIVE_SIDEWALKS',
+          features: [
+            {
+              type: 'Feature',
+              id: 'cr:303',
+              geometry: { type: 'Point', coordinates: [-116.95, 32.45] },
+              properties: {
+                kind: 'crossing',
+                source: 'OSM_NODE',
+                osmNodeId: 303,
+                crossing: 'marked',
+              },
+            },
+          ],
+        },
+      },
+    ],
     PageQuery: [{ document: { limit: 20, cursor: 'cursor-0' } }],
     ZoneSetQuery: [{ document: { limit: 20, cursor: 'cursor-0', zoneSetRevisionId: 'zones-001' } }],
     ConversionSettings: [
@@ -2234,6 +2572,18 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
           defaultHeadwayMinutes: 15,
           transitRouteHeadwaySources: [{ routeId: 'osm-route-1', source: 'DEFAULT' }],
           excludedTransitRoutes: [{ osmRelationId: 2, reason: 'TOO_FEW_MAPPED_STOPS' }],
+          qualityGates: {
+            maxVehicleComponents: 1,
+            maxDeadEndShare: 0.15,
+            minNameCoverage: 0.5,
+            maxServiceEdgeShare: 0.1,
+            maxExtentToBoxDiagonalRatio: 3,
+          },
+          extractRules: {
+            clipWaysToBufferPlusNodes: true,
+            excludedServiceValues: ['driveway'],
+            roadGapBoundMeters: 60,
+          },
         },
       },
     ],
@@ -2459,88 +2809,108 @@ export const BOUND_FIXTURE_SEEDS: Readonly<Record<string, readonly BoundFixtureS
         },
       },
     ],
-    // One seed per feature shape, so every bounded field of every union member is reached.
-    SidewalksFeatureCollection: [
+    // contracts-network-geometry (DC-41). One of each item so a seed reaches every bound; every
+    // grown array uses `distinct-ids`, so the uniqueness refinement is never a second defect.
+    NetworkGeometry: [
       {
         document: {
-          type: 'FeatureCollection',
-          schemaVersion: '1.0.0',
+          schemaVersion: '1.0.1',
           networkRevisionId: 'net-001',
-          visualOnly: true,
-          dataLabel: 'DECORATIVE_SIDEWALKS',
-          features: [
+          sumoVersion: '1.20.0',
+          generatedFrom: `sha256:${'0'.repeat(64)}`,
+          bboxWgs84: STUDY_AREA_BBOX,
+          lanes: [
             {
-              type: 'Feature',
-              id: 'sw:e1:R',
-              geometry: {
+              laneId: 'e1_0',
+              edgeId: 'e1',
+              index: 0,
+              shape: {
                 type: 'LineString',
                 coordinates: [
                   [-117.0, 32.4],
                   [-116.9, 32.5],
                 ],
               },
-              properties: {
-                kind: 'sidewalk',
-                source: 'DERIVED_OFFSET',
-                side: 'RIGHT',
-                hostEdgeId: 'e1',
-                osmWayIds: [101],
-                offsetMeters: 5,
-                highwayClass: 'secondary',
-              },
+              widthMeters: 3.2,
+              speedMps: 13.89,
+              allow: ['passenger'],
+              lengthMeters: 100,
             },
           ],
-        },
-      },
-      {
-        document: {
-          type: 'FeatureCollection',
-          schemaVersion: '1.0.0',
-          networkRevisionId: 'net-001',
-          visualOnly: true,
-          dataLabel: 'DECORATIVE_SIDEWALKS',
-          features: [
+          connections: [
             {
-              type: 'Feature',
-              id: 'fw:202:0',
-              geometry: {
+              id: ':j1_0_0',
+              fromLaneId: 'e1_0',
+              toLaneId: 'e2_0',
+              viaLaneId: ':j1_0_0',
+              junctionId: 'j1',
+              shape: {
                 type: 'LineString',
                 coordinates: [
                   [-117.0, 32.4],
                   [-116.9, 32.5],
                 ],
               },
-              properties: {
-                kind: 'sidewalk',
-                source: 'OSM_FOOTWAY',
-                osmWayIds: [202],
-                highwayClass: 'footway',
-              },
+              direction: 's',
+              state: 'O',
+              tlsLinkIndex: 0,
+              tlsId: 'j1',
             },
           ],
+          junctions: [
+            {
+              junctionId: 'j1',
+              type: 'traffic_light',
+              position: [-116.95, 32.45],
+              shape: {
+                type: 'Polygon',
+                coordinates: [
+                  [
+                    [-117.0, 32.4],
+                    [-116.9, 32.4],
+                    [-116.9, 32.5],
+                    [-117.0, 32.4],
+                  ],
+                ],
+              },
+              signalized: true,
+              tlsId: 'j1',
+            },
+          ],
+          // Last on purpose: the generator grows the first field that carries a bound, so the
+          // arrays (not `counts`) take the MAX_NETWORK_GEOMETRY_* bounds.
+          counts: { edges: 1, lanes: 1, connections: 1, junctions: 1 },
+        },
+        growth: {
+          '/lanes': { rule: 'distinct-ids', params: { idPointer: '/laneId', prefix: 'lane-' } },
+          '/connections': { rule: 'distinct-ids', params: { idPointer: '/id', prefix: 'conn-' } },
+          '/junctions': {
+            rule: 'distinct-ids',
+            params: { idPointer: '/junctionId', prefix: 'j-' },
+          },
         },
       },
+    ],
+    // 2d-editor G-03 (DC-36): one item per page so a seed reaches the item bounds.
+    CreateScenarioResponse: [
+      {
+        document: { scenario: EDITOR_SCENARIO_DOCUMENT, version: EDITOR_VERSION_DOCUMENT },
+      },
+    ],
+    StudyAreaPage: [{ document: { items: [EDITOR_STUDY_AREA_DOCUMENT], nextCursor: 'cursor-0' } }],
+    ZoneSetPage: [
+      { document: { items: [EDITOR_ZONE_SET_POINTER_DOCUMENT], nextCursor: 'cursor-0' } },
+    ],
+    ZoneSetWithManifest: [
       {
         document: {
-          type: 'FeatureCollection',
-          schemaVersion: '1.0.0',
-          networkRevisionId: 'net-001',
-          visualOnly: true,
-          dataLabel: 'DECORATIVE_SIDEWALKS',
-          features: [
-            {
-              type: 'Feature',
-              id: 'cr:303',
-              geometry: { type: 'Point', coordinates: [-116.95, 32.45] },
-              properties: {
-                kind: 'crossing',
-                source: 'OSM_NODE',
-                osmNodeId: 303,
-                crossing: 'marked',
-              },
-            },
-          ],
+          pointer: EDITOR_ZONE_SET_POINTER_DOCUMENT,
+          manifest: EDITOR_ZONE_SET_MANIFEST_DOCUMENT,
         },
+        arrayItem: editorManifestArrayItem,
       },
+    ],
+    DemandRevisionPage: [
+      { document: { items: [EDITOR_DEMAND_VIEW_DOCUMENT], nextCursor: 'cursor-0' } },
     ],
   });

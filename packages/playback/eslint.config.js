@@ -8,7 +8,7 @@ export default defineConfig(
   globalIgnores(['eslint-fixtures/']),
   ...root,
   purityRules(['src/**/*.ts'], TEST_FILES),
-  // Ambient pedestrians read no traffic data (18.7, 18.8). The fallback decision only needs
+  // Ambient pedestrians read no traffic data (23.7, 23.8). The fallback decision only needs
   // the frame-rate helper of `detail`, which is not traffic data.
   pedestrianIsolationRules(['src/pedestrians.ts'], TEST_FILES),
   pedestrianIsolationRules(['src/pedestrian-fallback.ts'], TEST_FILES, ['detail']),

@@ -1,4 +1,4 @@
-// Focus_Panel tests (task 30.9; Requirements 17.17, 17.20, 17.21, 17.22): the reason line after
+// Focus_Panel tests (task 41.9; Requirements 22.17, 22.20, 22.21, 22.22): the reason line after
 // activation, the provenance, and the disabled state. The controller is a stub.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -88,7 +88,7 @@ const view = (c: CameraController, locale: Locale = 'en-US') =>
   );
 
 describe('FocusPanel', () => {
-  it('shows one native button and no reason line before activation (17.17)', () => {
+  it('shows one native button and no reason line before activation (22.17)', () => {
     const s = stub({ available: true, reason: null });
     view(s.controller);
     const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Show busiest area' });
@@ -98,7 +98,7 @@ describe('FocusPanel', () => {
     expect(s.showBusiestArea).toHaveBeenCalledTimes(1);
   });
 
-  it('after an edge activation shows the reason, name, value with unit, scope and provenance (17.20)', () => {
+  it('after an edge activation shows the reason, name, value with unit, scope and provenance (22.20)', () => {
     const s = stub({ available: true, reason: null });
     view(s.controller);
     s.update({ reason: { target: edgeTarget, key: 'focus.reason.slowest' } });
@@ -109,7 +109,7 @@ describe('FocusPanel', () => {
     expect(screen.getByText('Run run-local-42-d6864ce0, network revision net-abc')).toBeTruthy();
   });
 
-  it('for a cluster says it is the stopped-vehicle reason, near a road segment, at this time (17.20, 17.22)', () => {
+  it('for a cluster says it is the stopped-vehicle reason, near a road segment, at this time (22.20, 22.22)', () => {
     const s = stub({
       available: true,
       reason: { target: clusterTarget, key: 'focus.reason.cluster' },
@@ -123,7 +123,7 @@ describe('FocusPanel', () => {
     expect(screen.getByText('At this simulation time')).toBeTruthy();
   });
 
-  it('is disabled with the 17.21 text when nothing can be shown', () => {
+  it('is disabled with the 22.21 text when nothing can be shown', () => {
     const s = stub({ available: false, reason: null });
     view(s.controller);
     expect(

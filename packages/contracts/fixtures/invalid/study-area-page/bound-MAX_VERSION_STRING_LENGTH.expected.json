@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/items/0/schemaVersion"
+  ],
+  "fieldCodes": {
+    "/items/0/schemaVersion": "TOO_LONG"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

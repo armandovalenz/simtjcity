@@ -1,4 +1,4 @@
-// Pedestrian_Toggle (Requirements 18.10, 18.11, 18.16): a native button with `aria-pressed`, named by
+// Pedestrian_Toggle (Requirements 23.10, 23.11, 23.16): a native button with `aria-pressed`, named by
 // the catalog, off by default, disabled with an explanation when no figure fits. One announcement
 // per user toggle.
 import type { ReactElement } from 'react';

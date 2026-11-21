@@ -28,6 +28,7 @@ vite.config.*.timestamp-*
 test-results/
 playwright-report/
 blob-report/
+tests/e2e/.output/
 playwright/.cache/
 
 # ---------- Python ----------

@@ -13,7 +13,9 @@
 1. Build `@simtj/playback`: package setup with the purity lint, the constants, the Chunk_Decoder with its heading pre-pass, the Simulation_Clock on integer microsecond ticks, the track window and Interpolator, Height_Placement, the Vehicle_Grouper and the mesh specs including the Generic_Mesh, the chunk planner and evictions, the congestion ramp (P1), the role view model, the live-feed reducer, the camera, detail and Scene_Summary models, and the `./testing` arbitraries. Close with the core checkpoint.
 2. Build the feature: the `endpoints.ts` table, the closed log builder, the Role_Gate, the session reducer and `route-run.ts` with the `?runId=` write-back, the Chunk_Loader and its worker (SHA-256 verify, `DecompressionStream`, transferables, presigned URL refresh), the Vehicle_Layer (Three.js custom layer in the map's WebGL2 context, one `InstancedMesh` per group, Mercator placement, disposal, context loss), the Building_Layer, the Telemetry_Layer with the live-feed binding (bus only, no MQTT), the highlight and Congestion_Layer (P1), the terrain controller with the Elevation_Sampler, toggle, note and attribution, the Playback_Controls with keymap and loop, the Scene_Summary, the WebGL fallback, the mid-session 404 for a deleting project, the LIVE/REPLAY label and the `en-US`/`es-MX` catalog key check. Close with the feature checkpoint.
 3. Finish with the axe browser test, the benchmark (Playwright script, seeded synthetic fixture, report) and `PERFORMANCE.md`, the replay integration tests over the committed Local_Runner_Mode run fixture, and the gate G4 checkpoint.
-4. Tasks 26 to 33 (amendment) add the camera, the focus ranker and the ambient pedestrians (Requirements 16 to 18): the pure core first (camera rig and mode reducer, focus ranker, pedestrian plan and fallback, Properties 21 to 27), then the feature (Camera_Controller, keys, panel, Focus_Panel, Pedestrian_Layer, toggle and label), then catalog, axe and benchmark rows, then a checkpoint. They touch only `packages/playback/**` and `apps/web/src/features/playback/**`.
+4. Tasks 37 to 44 (amendment) add the camera, the focus ranker and the ambient pedestrians (Requirements 21 to 23): the pure core first (camera rig and mode reducer, focus ranker, pedestrian plan and fallback, Properties 25 to 31), then the feature (Camera_Controller, keys, panel, Focus_Panel, Pedestrian_Layer, toggle and label), then catalog, axe and benchmark rows, then a checkpoint. They touch only `packages/playback/**` and `apps/web/src/features/playback/**`.
+
+4. Replay 2D (tasks 26 to 36, Requirements 16 to 20): the clock loop and the pure Replay 2D models in `@simtj/playback`, the hoisted Replay_Session, the Vehicle_Layer_2D with SDF icons, the legend, Repeat and the 2D/3D switch in the feature, the two requests to `map-editor-agent` and `web-shell-agent` that make the composed page possible, the 2D benchmark and the 2D checkpoint. The tasks are in the `Replay 2D` block after task 25.
 
 **Copy checklist.** Every task that renders user-visible text applies these steps, and the task text does not repeat them:
 
@@ -24,7 +26,7 @@
 - Write example tests per criterion (`testing.md`): one happy path with explicit input and output, one invalid input asserting the documented code or message, and, where they apply, missing field, unauthorized caller, malformed payload and timeout. Render each view in both Supported_Locales at least once.
 - Verify: `pnpm --filter @simtj/web test`, `pnpm --filter @simtj/web typecheck` and `pnpm --filter @simtj/web lint` exit 0 for feature tasks; `pnpm --filter @simtj/playback test`, `pnpm --filter @simtj/playback typecheck` and `pnpm --filter @simtj/playback lint` for core tasks.
 
-**Property tests.** All 27 Correctness Properties are required, never optional (`testing.md`). Properties 1 to 20 shipped with tasks 1 to 25; Properties 21 to 27 belong to tasks 26 to 28 and run in `pnpm --filter @simtj/playback test` (task 28.6 is a core test too, in `scene-summary.property-26.test.ts`). Each has exactly one test, in TypeScript with fast-check under Vitest, in its own file named `<module>.property-<N>.test.ts` beside the unit under test. Properties 1, 3 to 8 and 10 to 18 run in `pnpm --filter @simtj/playback test` (12.3); Properties 2, 9, 19 and 20 run in the jsdom suite of `pnpm --filter @simtj/web test`. Property 9 sits in the feature because it drives `derivePlaybackView` (core) with grants from `createRoleGate` and `grantsFor` (feature), and only the feature can import both; the design's location list puts it with the core properties. Property 2 moves to `pnpm --filter @simtj/web test:browser` only if the v6 ESM build of `maplibre-gl` cannot load under jsdom (design, Testing Strategy). Tests sit in `describe('Feature: 3d-playback')` with the title `Property N: <title> (Validates: Requirements X.Y)` and the tag comment `// Feature: 3d-playback, Property N: <property text>`. The budget of 100 runs and the deterministic CI seed come only from repo-scaffold's root `vitest.setup.ts` (`PBT_NUM_RUNS`, `PBT_CI_SEED`, `fc.configureGlobal`). No test passes `numRuns` or `seed`, which the WS-PBT check enforces. Generators for shared shapes (`TrajectoryChunk`, `TelemetrySample`, `BboxWgs84`, IDs) come from `@simtj/contracts/testing`; track windows, clock operations, chunk layouts, ramps, camera views, frame-time windows and live-event sequences come from `@simtj/playback/testing` (task 11.1). Clocks, `requestAnimationFrame`, `fetch`, the worker, the App_Event_Bus and the Api_Client are injected; no test reads wall-clock time or the network. A shrunk counterexample becomes a committed example test once fixed. Browser-only checks (real `DecompressionStream` and `crypto.subtle`, real MapLibre and WebGL2, axe) run in `pnpm --filter @simtj/web test:browser`, never in the jsdom suite.
+**Property tests.** All 34 Correctness Properties are required, never optional (`testing.md`). Properties 1 to 20 shipped with tasks 1 to 25 and Properties 21 to 24 with the Replay 2D tasks 26 to 36; Properties 25 to 34 belong to tasks 37 to 39 and run in `pnpm --filter @simtj/playback test` (task 39.6 is a core test too, in `scene-summary.property-30.test.ts`). Each has exactly one test, in TypeScript with fast-check under Vitest, in its own file named `<module>.property-<N>.test.ts` beside the unit under test. Properties 1, 3 to 8, 10 to 18 and 21 to 24 run in `pnpm --filter @simtj/playback test` (12.3); Properties 2, 9, 19 and 20 run in the jsdom suite of `pnpm --filter @simtj/web test`. Property 9 sits in the feature because it drives `derivePlaybackView` (core) with grants from `createRoleGate` and `grantsFor` (feature), and only the feature can import both; the design's location list puts it with the core properties. Property 2 moves to `pnpm --filter @simtj/web test:browser` only if the v6 ESM build of `maplibre-gl` cannot load under jsdom (design, Testing Strategy). Tests sit in `describe('Feature: 3d-playback')` with the title `Property N: <title> (Validates: Requirements X.Y)` and the tag comment `// Feature: 3d-playback, Property N: <property text>`. The budget of 100 runs and the deterministic CI seed come only from repo-scaffold's root `vitest.setup.ts` (`PBT_NUM_RUNS`, `PBT_CI_SEED`, `fc.configureGlobal`). No test passes `numRuns` or `seed`, which the WS-PBT check enforces. Generators for shared shapes (`TrajectoryChunk`, `TelemetrySample`, `BboxWgs84`, IDs) come from `@simtj/contracts/testing`; track windows, clock operations, chunk layouts, ramps, camera views, frame-time windows and live-event sequences come from `@simtj/playback/testing` (task 11.1). Clocks, `requestAnimationFrame`, `fetch`, the worker, the App_Event_Bus and the Api_Client are injected; no test reads wall-clock time or the network. A shrunk counterexample becomes a committed example test once fixed. Browser-only checks (real `DecompressionStream` and `crypto.subtle`, real MapLibre and WebGL2, axe) run in `pnpm --filter @simtj/web test:browser`, never in the jsdom suite.
 
 **Path ownership.** `3d-agent` edits only `packages/playback/**` and `apps/web/src/features/playback/**`. It edits nothing under `apps/web/src/shared/**`, `apps/web/src/app/**`, the `apps/web/*` config files (including `package.json`, `vitest.browser.config.ts` and any Playwright config), `packages/contracts/**`, `fixtures/**`, `tests/e2e/**`, the root workspace manifests or `eslint.config.js`; those needs are requests below. `packages/playback/**` is not a serialized shared file. Follow the `agent-coordination` steering for branch naming (`feat/3d-playback-<task>`).
 
@@ -34,11 +36,13 @@
 - `contracts-agent` (`packages/contracts/**`): `RENDERED_VEHICLE_TYPES` and the open `vehicleType` pattern (A-16), `TRANSIT_BUS_LENGTH_METERS` 12.0, `RunResultsView` in the contract registry (X-07), the `TrajectoryChunk`, `TelemetrySample` and `BboxWgs84` arbitraries in `@simtj/contracts/testing`; `ResultManifest.trajectoryChunks` time ranges (X-01, optional: the planner works without it through probes); the `EdgeMetrics` contract (X-02, A-01, blocks Requirement 5); the A-02 wording record (X-03).
 - `infra-agent`: the root `eslint.config.js` block for `packages/playback/**` (X-04) if `pnpm lint` does not load the package-local config of task 1.1.
 - `simulation-agent` and `geo-agent`: the committed Zona Río Local_Runner_Mode run fixture `fixtures/zona-rio/run-baseline/` with `chunk-*.json.gz` produced by `chunk_frames`, its result manifest with `artifactChecksums`, the FCD lane mapping per first frame and the lane geometry (X-08, A-04); confirmation that chunks are stored with `ContentType: application/gzip` and no `ContentEncoding` (X-07, A-03). Consumed read-only.
-- Amendment (tasks 26 to 33), all optional or additive, none blocks a task:
-  - `web-shell-agent` (X-14, extends X-05): the new `playback` catalog keys with `es-MX` review; and, only if the feature ESLint config is an `apps/web/*` config file, the isolation block of task 31.6.
-  - `contracts-agent` (X-11, optional): time-sliced `EdgeMetrics` plus a per-edge `sampleCount` or `sampledSeconds`. (X-12, optional): an `edgeId` per vehicle in `TrajectoryChunk` frames, or a vehicle-to-edge index artifact. Neither is edited here; the Focus_Ranker works without them (A-23).
-  - `geo-agent` (X-13): sidewalk geometry is delivered (`sidewalks.geojson`, G-2 and G-3) and consumed by task 35. A road class property in the roads artifact (OQ-5, proposal C-2) is still optional and open. Pedestrian paths keep working without sidewalks (A-22 fallback).
-  - `web-shell-agent` (X-14, extended by task 35): the new `pedestrians.note.*` and `pedestrians.sidewalks.*` keys listed in `pending-catalog.ts`.
+- `map-editor-agent` (Replay 2D, X-11): the optional `children?: ReactNode` prop of `SumoNetworkView`, rendered inside its `MapProvider` after the overlay and live layer are installed. Task 33.1 below, tracked here as a request and not edited by `3d-agent`.
+- `web-shell-agent` (Replay 2D, X-12, X-13): `ReplayRoute`, the `view` parameter, `ReplayParts` and the registry entry, the Replay 2D catalog keys, and the `--view 2d` benchmark flag. Task 33.2 below.
+- Amendment (tasks 37 to 44), all optional or additive, none blocks a task:
+  - `web-shell-agent` (X-14, extends X-05): the new `playback` catalog keys with `es-MX` review; and, only if the feature ESLint config is an `apps/web/*` config file, the isolation block of task 42.6.
+  - `contracts-agent` (X-15, optional): time-sliced `EdgeMetrics` plus a per-edge `sampleCount` or `sampledSeconds`. (X-16, optional): an `edgeId` per vehicle in `TrajectoryChunk` frames, or a vehicle-to-edge index artifact. Neither is edited here; the Focus_Ranker works without them (A-35).
+  - `geo-agent` (X-17): sidewalk geometry is delivered (`sidewalks.geojson`, G-2 and G-3) and consumed by task 46. A road class property in the roads artifact (OQ-5, proposal C-2) is still optional and open. Pedestrian paths keep working without sidewalks (A-34 fallback).
+  - `web-shell-agent` (X-14, extended by task 46): the new `pedestrians.note.*` and `pedestrians.sidewalks.*` keys listed in `pending-catalog.ts`.
 - `realtime-agent`: the `realtime.telemetrySample`, `realtime.replayReady` and `realtime.runState` payload types in `apps/web/src/shared/events` (A-17). `integration-owner`: the G4 path in `tests/e2e/**` using the page objects this spec exports (design, E2E boundary).
 
 No task deploys anything, starts a watch process or a dev server. Every command is single-shot, as listed in `.kiro/steering/tech.md`. The repo-scaffold Playwright config (`tests/e2e/playwright.config.ts`, `projects: []`) defines no web server, so the benchmark run (task 22.4) and the G4 fps record are human-run measurements on the Benchmark_Machine; agents write and unit-test the benchmark code but do not run it.
@@ -54,16 +58,16 @@ Tasks 1 to 25 are all marked `[x]`. This section was written by reading the chec
 | `VEHICLE_MESH_SPECS` for ten keys (`passenger`, `taxi`, `motorcycle`, `delivery`, `truck`, `trailer`, `coach`, `bus`, `bicycle`, `__generic`), lengths from `VTYPE_DEFAULTS` and `TRANSIT_BUS_LENGTH_METERS` | 6.2 | `[x]` | `packages/playback/src/vehicle-meshes.ts` (112 lines, one `spec(...)` entry per key) |
 | `groupVehicles` and the Generic_Mesh group | 6.1 | `[x]` | `packages/playback/src/grouper.ts` |
 | Mesh signature distinctness and length tests | 6.3 | `[x]` | `packages/playback/src/vehicle-meshes.test.ts` |
-| One merged `BufferGeometry` and `InstancedMesh` per group | 16.3 | `[x]` | `apps/web/src/features/playback/layers/mesh-factory.ts` (51 lines) |
-| `VehicleLayer` custom layer drawing the groups | 16.4 | `[x]` | `apps/web/src/features/playback/layers/vehicle-layer.ts` (333 lines) |
-| Vehicle_Layer tests | 16.5 | `[x]` | `layers/vehicle-layer.browser.test.ts`, `layers/layers.test.tsx` |
+| One merged `BufferGeometry` and `InstancedMesh` per group | 21.3 | `[x]` | `apps/web/src/features/playback/layers/mesh-factory.ts` (51 lines) |
+| `VehicleLayer` custom layer drawing the groups | 21.4 | `[x]` | `apps/web/src/features/playback/layers/vehicle-layer.ts` (333 lines) |
+| Vehicle_Layer tests | 21.5 | `[x]` | `layers/vehicle-layer.browser.test.ts`, `layers/layers.test.tsx` |
 | Replay of the committed run fixture with real WebGL2 | 23.1 | `[x]` | `integration/` |
 
-Not verified by this update: whether those tests pass today, and whether the meshes look right on screen. The meshes are boxes by design (the `maplibre-threejs-overlay` skill says no GLB models for MVP); there is no walking-figure geometry yet, which is what tasks 31.1 and 31.2 add.
+Not verified by this update: whether those tests pass today, and whether the meshes look right on screen. The meshes are boxes by design (the `maplibre-threejs-overlay` skill says no GLB models for MVP); there is no walking-figure geometry yet, which is what tasks 42.1 and 42.2 add.
 
-`PERFORMANCE.md` exists and holds recorded rows (for example fps p50 59.9 with terrain off and 15.0 with terrain on at 300 vehicles) with the hypotheses still marked "not measured". It has no pedestrian column; task 32.3 adds it. I did not audit those numbers or the machine they came from.
+`PERFORMANCE.md` exists and holds recorded rows (for example fps p50 59.9 with terrain off and 15.0 with terrain on at 300 vehicles) with the hypotheses still marked "not measured". It has no pedestrian column; task 43.3 adds it. I did not audit those numbers or the machine they came from.
 
-Tasks 26 to 34 below are new and all open (`[ ]`). They implement Requirements 16 to 18 as amended by the agreed UX decisions (2026-11): wall-clock camera time with a speed-scaled follow rate, a behind-and-above follow camera with a "Resume follow" button, one "Show busiest area" button, the pointer mapping and presets, capped-speed and fading pedestrians, smoothed vehicle heading, and a manual comfort check (task 34). Open questions OQ-1 to OQ-3 are resolved; OQ-4 (key bindings with a screen-reader user) and OQ-5 (sidewalk geometry) stay open.
+Tasks 37 to 45 below are new and all open (`[ ]`). They implement Requirements 21 to 23 as amended by the agreed UX decisions (2026-11): wall-clock camera time with a speed-scaled follow rate, a behind-and-above follow camera with a "Resume follow" button, one "Show busiest area" button, the pointer mapping and presets, capped-speed and fading pedestrians, smoothed vehicle heading, and a manual comfort check (task 45). Open questions OQ-1 to OQ-3 are resolved; OQ-4 (key bindings with a screen-reader user) and OQ-5 (sidewalk geometry) stay open.
 
 ## Tasks
 
@@ -71,7 +75,7 @@ Tasks 26 to 34 below are new and all open (`[ ]`). They implement Requirements 1
   - [x] 1.1 Configure `packages/playback`
     - Extend the repo-scaffold member: `package.json` named `@simtj/playback` with `exports` for `.` and `./testing`, dependency `@simtj/contracts` (`workspace:*`), dev dependency `fast-check` (`catalog:`); `vitest.config.ts` with the root `vitest.setup.ts` in `setupFiles`, `environment: node`, `watch: false`.
     - `eslint.config.js`: root config plus, for `src/**` except `*.test.ts` and `testing/**`, `no-restricted-imports` for `maplibre-gl`, `three`, `react`, `react-dom`, `@simtj/web/**` and `node:*`, and `no-restricted-globals` for `window`, `document`, `navigator`, `performance`, `requestAnimationFrame`, `fetch`, `setTimeout`, `setInterval` and `Date` (X-04). Ignore `eslint-fixtures/` in the normal lint run.
-    - `src/contract-prerequisites.test.ts` imports `TrajectoryChunk`, `ResultManifest`, `Run`, `RunStatus`, `TelemetrySample`, `Role`, `Permission`, `parseContract`, `authorize`, `ROLES`, `PERMISSION_MATRIX`, `RENDERED_VEHICLE_TYPES`, `VEHICLE_CLASSES`, `VTYPE_DEFAULTS`, `TRANSIT_BUS_LENGTH_METERS`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `MAX_FRAMES_PER_TRAJECTORY_CHUNK`, `MAX_VEHICLES_PER_TRAJECTORY_CHUNK`, `MAX_TELEMETRY_VEHICLES`, `ID_PATTERNS`, `SIMULATED` and `SYNTHETIC_DEMAND` from `@simtj/contracts`, failing with the gap ID (A-16, X-07) of each missing name.
+    - `src/contract-prerequisites.test.ts` imports `TrajectoryChunk`, `ResultManifest`, `Run`, `RunStatus`, `TelemetrySample`, `Role`, `Permission`, `parseContract`, `authorize`, `ROLES`, `PERMISSION_MATRIX`, `RENDERED_VEHICLE_TYPES`, `VEHICLE_CLASSES`, `VTYPE_DEFAULTS`, `TRANSIT_BUS_LENGTH_METERS`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `MAX_FRAMES_PER_TRAJECTORY_CHUNK`, `MAX_VEHICLES_PER_TRAJECTORY_CHUNK`, `MAX_TELEMETRY_VEHICLES_PER_PART`, `MAX_TELEMETRY_PARTS`, `ID_PATTERNS`, `SIMULATED` and `SYNTHETIC_DEMAND` from `@simtj/contracts`, failing with the gap ID (A-16, X-07) of each missing name.
     - Verify: `pnpm install --frozen-lockfile` and `pnpm --filter @simtj/playback test` exit 0.
     - _Requirements: 12.1, 12.2, 12.3_
 
@@ -495,231 +499,438 @@ Tasks 26 to 34 below are new and all open (`[ ]`). They implement Requirements 1
   - [x] 25.2 Re-measure the ramp on `baseline-real` (645 edges, max 37.54 %) and set breakpoints 0, 0.5, 2, 10, 30 (A-18); legend and `playback.congestion.wholeRun` label the values as whole-run averages (5.2, 5.3).
   - [x] 25.3 `integration/congestion.browser.test.tsx`: the layer mounts with 3,027 features (645 with data), the legend shows; a flipped byte or a missing URL keeps the toggle disabled.
   - [x] 25.4 Re-checked the playback references to `baseline-real` after the regeneration: the trajectory chunk is byte-identical and `first-frame-lanes.json` re-derives to identical data.
-- [x] 26. Playback_Core: camera constants, rig and mode reducer (Requirements 16, 17)
-  - [x] 26.1 Add the camera, focus and pedestrian constants to `src/constants.ts`
-    - Every constant of design "New constants" with the A-19, A-21 and A-24 values (including `CAMERA_MAX_DT_SECONDS`, `FOLLOW_RATE_AT_1X`, `FOLLOW_RATE_AT_16X`, the follow pitch, rotation and vertical caps, `FOCUS_GLIDE_DURATION_MS`, the preset values, `HEADING_SMOOTH_WINDOW_SECONDS`, `PEDESTRIAN_MAX_VISUAL_SPEED` and the fade zooms). Each carries a comment that names it a hypothesis and where it is tuned (comfort check of task 34, or `PERFORMANCE.md`). `src/constants.test.ts` asserts the pitch range contains `ENTRY_PITCH_DEGREES`, `ENTRY_PITCH_MIN_DEGREES` and the 45 to 60 follow pitch range, `PRESET_STREET_PITCH_DEGREES ≤ CAMERA_PITCH_MAX_DEGREES`, `FOLLOW_RATE_AT_1X < FOLLOW_RATE_AT_16X`, `PEDESTRIAN_FADE_ZOOM_START < PEDESTRIAN_FADE_ZOOM_END`, and that `FOLLOW_DEADZONE_METERS < FOLLOW_SNAP_DISTANCE_METERS`.
-    - _Requirements: 16.2, 16.18, 16.20, 17.5, 17.6, 17.7, 17.9, 18.5, 18.6, 18.25, 18.26_
+## Replay 2D (Requirements 16 to 20)
 
-  - [x] 26.2 Implement `src/camera-rig.ts`
+Owner of every task below is `3d-agent` unless the task names another owner. Tasks owned by another agent are requests; `3d-agent` does not edit those paths and the dependent playback tasks use a fake map until they merge. Every test sub-task is required, never optional, as in the rest of this plan (`testing.md`). A blocked end-to-end check is reported as blocked, not simulated.
+
+- [x] 26. Clock loop (Playback_Core)
+  - [x] 26.1 Add Loop to `src/clock.ts`
+    - Add `setLoop(on)` and `loop` in `ClockSnapshot` (default false). In `advance`, with `loop` on and `durationTicks > 0`, store `raw mod durationTicks`, keep `playIntent` and leave the remainder accumulator untouched, as in design "Simulation_Clock". `durationTicks = 0` ignores Loop. `setLoop` changes no other field. `seek`, `step`, `play` and the loop-off pause (4.4) are unchanged. No `subscribe` callback fires on a wrap.
+    - _Requirements: 4.1, 4.3, 4.4, 18.2, 18.3, 18.4, 18.5, 18.6_
+    - Depends on: 3.1.
+
+  - [x] 26.2 Write loop example tests
+    - Loop on at 119.9 s of a 120 s run, `advance(0.25)` at speed 1: time 0.15 s, still playing. Loop off at the same point: paused at 120 s. Reaching 120 s exactly with Loop on gives 0. `setLoop(true)` while paused at 120 s then `play()` restarts at 0. Duration 0 ignores Loop. `setLoop` leaves time, play state and speed unchanged. A wrap fires no subscriber callback.
+    - _Requirements: 18.2, 18.3, 18.4, 18.6_
+    - Depends on: 26.1.
+
+  - [x] 26.3 Write property test for the looping clock
+    - **Property 21: A looping clock equals modular time and is deterministic**
+    - File `src/clock.property-21.test.ts`; reference model in the test with plain integer arithmetic; sequences of up to 200 calls including `setLoop`; the frame-split case from a fresh playing clock; two fresh clocks fed the same sequence compared after every call.
+    - **Validates: Requirements 18.11** (and 18.3, 18.4, 18.5, 18.6, 4.4)
+    - Depends on: 26.1, 11.1.
+
+  - [x] 26.4 Amend Property 12 and the clock arbitraries
+    - `src/clock.property-12.test.ts`: assert the generator never calls `setLoop(true)`. `src/testing/arbitraries.ts` `arbClockOps` gains an option that includes `setLoop`; the default stays off so Property 12 is unchanged.
+    - _Requirements: 4.2, 4.3, 4.4, 18.11_
+    - Depends on: 26.1.
+
+  - [x] 26.5 Make `planChunks` loop-aware
+    - Add the optional fourth parameter `loop` to `planChunks` as in design "Chunk planner": with `loop` true and `t + PREFETCH_WINDOW_SECONDS > durationSeconds`, `prefetch` also holds the chunks overlapping the wrapped window, within `CHUNK_CACHE_CAPACITY`. Omitted or false returns the same plan as before. Extend `src/chunk-plan.property-14.test.ts` with the loop clause (Property 14 amended); add one example test for the wrapped prefetch.
+    - _Requirements: 8.2, 8.3, 18.8_
+    - Depends on: 7.1.
+
+- [x] 27. Replay 2D models (Playback_Core)
+  - [x] 27.1 Implement `src/icon-class.ts`
+    - `ICON_CLASSES`, `IconClass`, `iconClassFor`, `countByIconClass`, `LegendEntry` and `legendEntries` as in design. No motorcycle member; `motorcycle`, `bicycle` and unknown types map to `generic`.
+    - _Requirements: 17.1, 17.2, 17.10, 17.12, 17.13, 17.14_
+    - Depends on: 6.1.
+
+  - [x] 27.2 Write property test for icon classes and the legend
+    - **Property 22: Icon classes partition vehicle types and the legend lists only what is present**
+    - File `src/icon-class.property-22.test.ts`; `vehicleType` values from `RENDERED_VEHICLE_TYPES` and random strings matching `^[a-z][a-z0-9_]{0,31}$`.
+    - **Validates: Requirements 17.1, 17.13, 17.14** (and 17.2, 17.10, 17.12)
+    - Depends on: 27.1, 11.1.
+
+  - [x] 27.3 Write icon-class example tests
+    - Each `RENDERED_VEHICLE_TYPES` value maps as in 17.1; `iconClassFor('motorcycle')` is `generic`; `ICON_CLASSES` has exactly four members and no `motorcycle`; a run of only `passenger` and `truck` gives a legend of `car` and `truck`; `generic` is absent from the legend when its count is 0.
+    - _Requirements: 17.1, 17.2, 17.10_
+    - Depends on: 27.1.
+
+  - [x] 27.4 Implement `src/replay-frame.ts`
+    - `ReplayPointFeature` and `buildReplayFeatures(states)`: one `Point` feature per `VehicleState`, in input order, `coordinates [lon, lat]`, properties `vehicleId`, `iconClass`, `headingDeg` copied from the state. No heading derived from positions.
+    - _Requirements: 16.6, 16.14, 17.5, 17.6_
+    - Depends on: 27.1, 4.2.
+
+  - [x] 27.5 Write property test for the frame builder
+    - **Property 23: The replay frame builder keeps position, heading and class**
+    - File `src/replay-frame.property-23.test.ts`; states from `arbTrackWindow` through `interpolateAt` at generated times, and arbitrary `VehicleState` lists; includes the fresh-`seek` equivalence.
+    - **Validates: Requirements 16.14** (and 16.4, 16.6, 17.5, 17.6)
+    - Depends on: 27.4, 11.1.
+
+  - [x] 27.6 Implement `src/view-switch.ts`
+    - `ViewMode`, `ReplayState`, `switchViewMode(s, mode)` as in design: returns a new state with only `mode` replaced, and the same object when `mode` already equals `s.mode`.
+    - _Requirements: 19.3, 19.12_
+    - Depends on: 3.1.
+
+  - [x] 27.7 Write property test for the view switch
+    - **Property 24: Switching the view changes only the mode**
+    - File `src/view-switch.property-24.test.ts`; arbitrary `ReplayState` and sequences of up to 50 mode requests.
+    - **Validates: Requirements 19.12** (and 19.3, 19.6)
+    - Depends on: 27.6, 11.1.
+
+  - [x] 27.8 Extend arbitraries and the public API
+    - `arbVehicleStates` and `arbReplayState` in `src/testing/arbitraries.ts`; re-export `ICON_CLASSES`, `IconClass`, `iconClassFor`, `countByIconClass`, `legendEntries`, `buildReplayFeatures`, `switchViewMode`, `ReplayState`, `ViewMode` from `src/index.ts`; update the export-list test of 11.2 and `README.md`.
+    - _Requirements: 12.1, 12.3_
+    - Depends on: 27.1, 27.4, 27.6.
+
+- [x] 28. Checkpoint: Replay 2D core
+  - Run `pnpm --filter @simtj/playback test`, `pnpm --filter @simtj/playback typecheck` and `pnpm --filter @simtj/playback lint`. Confirm Properties 21 to 24 ran at 100 runs each and Properties 12 and 14 still pass. Ensure all pass, and ask the user if questions arise.
+
+- [x] 29. Replay_Session extraction (no behavior change)
+  - [x] 29.1 Extract `replay/replay-session.ts` from `PlaybackView`
+    - Move the run gate, `playbackSessionReducer`, Chunk_Loader and worker, clock, track window, visible-count decision and Role_Gate result into `createReplaySession(deps)`; add `ReplaySessionProvider`, `useReplaySession` and `ReplaySessionView` as in design. `PlaybackView` becomes `PlaybackView3D` and reads the session. The session resets `loop` to off when `runId` changes (18.10). `PlaybackFeature` (default export) renders `ReplaySessionProvider` plus `PlaybackView3D`, so the current route behaves exactly as before.
+    - `PlaybackView3D` keeps the PB-9 remount and PB-15 not-found handling. No 2D code in this task.
+    - _Requirements: 16.1, 18.10, 19.3, 19.10_
+    - Depends on: 20.3, 20.4, 26.1.
+
+  - [x] 29.2 Confirm the 3D suite is unchanged
+    - Run the existing `PlaybackView.test.tsx`, `role-view.property-9.test.ts`, the 13.14 role tests and `test:browser` playback tests unmodified. If a test needed edits only for the new file layout, edit paths and imports only, and list each such edit in the PR. Add a session test: the loader and clock are created once across two mounts of the 3D view under one provider (spy on `createChunkLoader`).
+    - _Requirements: 13.14, 19.3_
+    - Depends on: 29.1.
+
+- [x] 30. Vehicle_Layer_2D
+  - [x] 30.1 Implement `layers2d/vehicle-icons.ts`
+    - `iconMask(iconClass, size)` (pure: top-down north-up silhouettes for `car`, `truck`, `bus`, `generic`, converted to a distance field in alpha with an 8 px buffer) and `registerVehicleIcons(map)` (four `addImage(..., { sdf: true, pixelRatio: 2 })` calls, `hasImage` check, no other image, no external file). The v6 `setMissingStyleImageResolver` re-registers a missing image (`maplibre-sprites-icons`, `maplibre-v6-migration`).
+    - _Requirements: 17.3, 17.4, 17.9_
+    - Depends on: 27.1.
+
+  - [x] 30.2 Write icon tests
+    - Every pair of the four masks differs (17.4). Masks have the same width and height. `registerVehicleIcons` on a fake map adds exactly four images and none twice; a second call after the fake map drops an image adds only that one. No `fetch` or `Image` use (spy).
+    - _Requirements: 17.3, 17.4, 17.9_
+    - Depends on: 30.1.
+
+  - [x] 30.3 Implement `layers2d/layer-ids-2d.ts`, `constants-2d.ts` and `vehicle-layer-2d.ts`
+    - IDs `simtj-pb2d-vehicles`, `simtj-pb2d-icons`, `simtj-pb2d-circles`; constants `ICON_MIN_ZOOM` 15, icon-size and circle-radius stops (A-20, comment naming `PERFORMANCE.md`). `createVehicleLayer2D` as in design: one source, the symbol layer (`icon-rotate` from `headingDeg`, rotation and pitch alignment `map`, overlap allowed, no text, `icon-color` `match`, halo), the circle layer, `update(t)` with the skip rule, `setShownLimit`, `onStats` at most 4 per second, `dispose`. Layers are added with no `beforeId`. Errors go to `onError`.
+    - _Requirements: 16.2, 16.4, 16.5, 16.6, 16.13, 17.5, 17.6, 17.7, 17.8, 20.4_
+    - Depends on: 30.1, 27.4, 26.1.
+
+  - [x] 30.4 Write Vehicle_Layer_2D tests
+    - Fake map: one source and two layers; `icon-rotate` reads `headingDeg`; `icon-rotation-alignment` is `map`; `minzoom` of the icon layer equals `maxzoom` of the circle layer; `update` twice with equal inputs calls `setData` once and a changed time calls it again; `setShownLimit(n)` shows `n` features with the stable subset of 10.3; mount and unmount twice leaves the fake map's source, layer and image lists as before (16.13); a `motorcycle` track gets `iconClass: generic` and no `motorcycle` image is registered (17.2); a grep test finds no `three` import under `layers2d/` and `replay/` (16.2); a fixture lint test shows the ESLint rule rejecting `three` in `layers2d/`.
+    - _Requirements: 16.2, 16.4, 16.5, 16.13, 17.2, 17.5, 17.8, 20.4_
+    - Depends on: 30.3.
+
+  - [x] 30.5 Implement `layers2d/Replay2DLayer.tsx`
+    - Component rendering `null`: reads `useMap()` and `useReplaySession()`; registers icons and creates the layer when the map is `ready` and the session `vm` allows replay vehicles; starts `startPlaybackLoop` with the `{ triggerRepaint }` adapter (design "Loop ownership"); reads `map.view` and applies `jumpTo` with `pitch: 0` (16.8); reuses `layers/highlight-layer.ts` for `selectedFeature` (19.6, 1.7); on cleanup writes `center`, `zoom`, `bearing`, `pitch` and `selectedFeature` to `map.view` (19.5), stops the loop and disposes the layer. Layer errors go through the session's `onLayerError` (11.4). Renders no DOM (A-25).
+    - _Requirements: 16.1, 16.3, 16.4, 16.8, 16.9, 16.10, 19.4, 19.5, 19.6_
+    - Depends on: 30.3, 29.1.
+
+  - [x] 30.6 Write Replay2DLayer component tests
+    - On a fake `MapProvider` and fake session: mount creates the layer once; an unreplayable `vm` (failed, cancelled, non-terminal, forbidden) creates none; unmount writes `map.view` before disposal; a wrong-network `selectedFeature` announces 1.7; no network call, no `fetch` and no `localStorage` use; one rAF chain while playing, none while paused.
+    - _Requirements: 16.8, 16.9, 16.10, 19.4, 19.5, 19.6_
+    - Depends on: 30.5.
+
+- [x] 31. Controls, legend, disclosure and switch
+  - [x] 31.1 Add the Repeat_Toggle and `L` key
+    - `controls/keymap.ts`: `{ kind: 'toggleRepeat' }` for `l`/`L` without Ctrl, Alt or Meta; `controls/PlaybackControls.tsx`: a `<button aria-pressed>` "Repeat" calling `clock.setLoop`, `announce` once per toggle from the handler; the wrap announces nothing; reduced motion still opens paused (18.9). The control renders in both views.
+    - _Requirements: 10.1, 10.2, 18.1, 18.7, 18.9, 18.12_
+    - Depends on: 19.1, 19.3, 26.1.
+
+  - [x] 31.2 Write Repeat control tests
+    - Accessible name "Repeat" and `es-MX` "Repetir"; Tab reaches it, Space toggles; `L` toggles from the controls and from the canvas container and `preventDefault` is called; `announce` is called once per toggle with `playback.repeatOn` or `playback.repeatOff` and never on a wrap (spy and a fake clock that wraps); `keyToAction` table gains `L`, `Ctrl+L` returns `null`; reduced motion with Repeat on opens paused.
+    - _Requirements: 10.2, 18.1, 18.7, 18.9_
+    - Depends on: 31.1.
+
+  - [x] 31.3 Implement `ReplayControls`, `layers2d/ReplayLegend.tsx` and `ReplayDisclosure.tsx`
+    - `ReplayControls`: the existing `PlaybackControls` bound to the session clock (chronometer `HH:MM:SS de HH:MM:SS`). `ReplayLegend`: a list titled `playback.legend.title`, one item per `legendEntries` entry with an inline drawing of the icon (from `iconMask`), the label and the count; shows shown and total when the count is reduced (17.12). `ReplayDisclosure`: `playback.replay2dDisclosure` and the `REPLAY` text. Updates at 1 Hz, not a live region.
+    - _Requirements: 7.8, 16.7, 17.10, 17.11, 17.12, 19.7_
+    - Depends on: 31.1, 27.1, 30.1.
+
+  - [x] 31.4 Implement `layers2d/ViewModeSwitch.tsx`
+    - Presentational labeled group "View mode" with "2D" and "3D" (`aria-pressed` buttons), the 2D option disabled with `playback.replay2dUnavailable` when `disabledReason` is `notSucceeded`, `onChange(mode)` plus one `announce` per user action (`viewAnnounce2d` or `viewAnnounce3d`). It owns no route logic.
+    - _Requirements: 16.11, 19.1, 19.8, 19.9_
+    - Depends on: 29.1.
+
+  - [x] 31.5 Write legend, disclosure and switch tests
+    - Legend: lists only present classes with counts that sum to the visible count; no `motorcycle` entry for a run of `passenger`, `truck` and `bus`; `generic` entry only when non-zero; shows "of {total}" when reduced; both locales. Disclosure: exact text in both locales, no Banned_Wording_List phrase. Switch: roles and names in both locales, disabled reason, one announcement per action, focus stays on the control after `onChange`.
+    - _Requirements: 16.11, 17.10, 17.11, 17.12, 19.1, 19.7, 19.8_
+    - Depends on: 31.3, 31.4.
+
+  - [x] 31.6 Export the Replay parts and extend the catalog check
+    - Add the named exports of design "Playback feature exports" to `index.tsx` (the default export is unchanged). Extend `catalog.test.ts` for the keys of design "Message_Catalog keys, Replay 2D": every key has `en-US` and `es-MX`, the 17.11 labels and the 19.7 disclosure match exactly, and no `BANNED_WORDING`. List the keys for the X-12 request.
+    - _Requirements: 17.11, 18.12, 19.11_
+    - Depends on: 30.5, 31.3, 31.4.
+
+- [x] 32. Replay 2D accessibility and fixture test (feature level)
+  - [x] 32.1 Write the 2D axe browser test
+    - `layers2d/Replay2D.axe.browser.test.tsx` in `test:browser`: the `ReplayControls`, `ReplayLegend`, `ReplayDisclosure` and `ViewModeSwitch` around a blank-style `MapProvider` with `Replay2DLayer` and a stubbed session: axe-core with `color-contrast` reports zero serious or critical violations (10.11).
+    - _Requirements: 10.8, 10.11_
+    - Depends on: 31.3, 31.4, 30.5.
+
+  - [x] 32.2 Write the Replay 2D fixture browser test
+    - `integration/replay-2d-fixture.browser.test.tsx`: real MapLibre on a blank style, `fixtures/zona-rio/run-baseline/` served through the stubbed endpoints of 23.1 (X-08, read-only). At time 0 each rendered feature coordinate equals the decoded first-frame position of that vehicle; the Label_Bar slot is `REPLAY`; the source feature count equals `interpolateAt` at several clock times; with Loop on, advancing past `durationSeconds` wraps to the carried time and playing continues, with Loop off it pauses at `durationSeconds`. Labeled: this uses a blank style, not the editor network.
+    - _Requirements: 4.4, 7.8, 16.4, 16.6, 18.3, 18.4_
+    - Depends on: 30.5, 29.2.
+
+- [ ] 33. Requests to other owners (not edited by `3d-agent`)
+  - [ ] 33.1 `SumoNetworkView` children slot (X-11)
+    - **Owner: `map-editor-agent`** (`apps/web/src/features/editor/live/SumoNetworkView.tsx`, spec `2d-editor`). Add `children?: ReactNode` to `SumoNetworkViewProps`; render it inside the `MapProvider`, after `NetworkLayers` has installed the overlay and live layer (when `load.kind === 'ready'`). A test shows that omitting it changes nothing for `LiveRunPage` and that a child's effects run after the overlay layers exist.
+    - _Requirements: 16.3_ (design PB-16, X-11)
+    - Depends on: none.
+
+  - [ ] 33.2 App composition, route and catalog (X-12, X-13)
+    - **Owner: `web-shell-agent`** (`apps/web/src/app/**`, `apps/web/src/shared/**`). `ReplayRoute` with `?view=2d|3d` (default `3d`), `ReplayParts` structural type and registry `import()`, `areaId` as in `use-live-run-target`, layout with controls, legend, disclosure and `ViewModeSwitch` outside the `role="img"` map; the Replay 2D catalog keys; the `--view 2d` benchmark flag. App tests for 19.2, 19.3 (no `runsResults` call and no `fetch` on a switch, spies), 19.4 (one rAF chain) and 19.8. Serialized shared-file PR.
+    - _Requirements: 16.3, 19.1, 19.2, 19.3, 19.4, 19.8, 20.1_ (design PB-16, X-12, X-13)
+    - Depends on: 33.1, 31.6.
+
+  - [ ] 33.3 Composed page end to end
+    - **Owner: `integration-owner`** (`tests/e2e/**`). Open a `SUCCEEDED` run in 2D with the real `SumoNetworkView`: `REPLAY` label, disclosure, icons by type, Repeat wrap, switch to 3D and back with time, speed, Repeat and selection unchanged. Reported as blocked until 33.1 and 33.2 merge; no simulated result stands in for it.
+    - _Requirements: 16.1, 16.3, 18.3, 19.3_
+    - Depends on: 33.2.
+
+- [x] 34. Replay 2D benchmark and `PERFORMANCE.md`
+  - [x] 34.1 Extend `bench/synthetic-fixture.ts` and `bench/report.ts`
+    - `generateBenchFixture({ vehicles: 100 | 300 | 1000 | 5000, seed: BENCH_SEED })`, never committed, labeled synthetic, within `MAX_VEHICLES_PER_TRAJECTORY_CHUNK`. `report.ts` adds the per-frame update time p50 and p95 and the icon-mode and circle-mode rows. Example tests as in 22.3: same seed gives byte-identical chunks; a hypothesis without a number is "not measured".
+    - _Requirements: 20.2, 20.5, 20.6_
+    - Depends on: 22.2, 22.3.
+
+  - [x] 34.2 Extend `bench/playback.bench.ts` with `--view 2d`
+    - Mount the Vehicle_Layer_2D on a blank-style map through the session; 60 s of wall time at speed 1 for 1,000 and 5,000 vehicles in icon mode (zoom 16) and circle mode (zoom 13); time Interpolator, `buildReplayFeatures` and `setData` with `performance.now()`; pipe to `report.ts`. The script asserts nothing about fps. A human runs it on the Benchmark_Machine; agents write and unit-test it but do not run it.
+    - _Requirements: 20.1, 20.2_
+    - Depends on: 34.1, 30.5.
+
+  - [x] 34.3 Add the "Replay 2D" section to `PERFORMANCE.md`
+    - Sections: Benchmark_Machine, commit, date, command, fixture source, results table (1,000 and 5,000 vehicles × icon and circle mode, fps p50 and p5, update time p50 and p95, heap, first chunk) and hypotheses (fps p50 ≥ 30 and p5 ≥ 20 at 1,000 in icon mode; fps p50 ≥ 30 at 5,000 in circle mode) all "not measured". Extend `performance-doc.test.ts`: the section exists and no row is "met" without a number. The document and the PR state no Replay 2D vehicle capacity until a recorded number exists.
+    - _Requirements: 20.3, 20.5_
+    - Depends on: 34.1.
+
+- [ ] 35. Replay 2D integration in the feature (after X-11 and X-12 merge)
+  - [ ] 35.1 Add a composed-page smoke test where the shell allows it
+    - If `apps/web` has a browser test harness that can render the app route (`web-shell-agent`), add a Playwright check of the 2D page over the committed fixture with the real `SumoNetworkView`: layer order (vehicles above the network), `REPLAY` label, Repeat wrap. If not available, record the blocker in the PR and skip, with the reason.
+    - _Requirements: 16.3, 16.12, 18.3_
+    - Depends on: 33.2.
+
+- [ ] 36. Checkpoint: Replay 2D
+  - Run `pnpm --filter @simtj/playback test`, `pnpm --filter @simtj/web test`, `pnpm --filter @simtj/web typecheck`, `pnpm --filter @simtj/web lint`, `pnpm --filter @simtj/web test:browser` and `pnpm lint`. Confirm Properties 21 to 24 ran at 100 runs each, and that Properties 2, 9, 19 and 20 and the whole 3D suite pass unchanged after task 29. Report which of tasks 33.1 to 33.3 and 35.1 are merged or blocked. A human runs `pnpm --filter @simtj/web bench:playback -- --view 2d` on the Benchmark_Machine and pastes the numbers into `PERFORMANCE.md`, marking each hypothesis met or not met. Nothing is deployed. Ensure all pass, and ask the user if questions arise.
+
+## Camera, focus and ambient pedestrians (Requirements 21 to 23)
+
+- [x] 37. Playback_Core: camera constants, rig and mode reducer (Requirements 21, 22)
+  - [x] 37.1 Add the camera, focus and pedestrian constants to `src/constants.ts`
+    - Every constant of design "New constants" with the A-31, A-33 and A-36 values (including `CAMERA_MAX_DT_SECONDS`, `FOLLOW_RATE_AT_1X`, `FOLLOW_RATE_AT_16X`, the follow pitch, rotation and vertical caps, `FOCUS_GLIDE_DURATION_MS`, the preset values, `HEADING_SMOOTH_WINDOW_SECONDS`, `PEDESTRIAN_MAX_VISUAL_SPEED` and the fade zooms). Each carries a comment that names it a hypothesis and where it is tuned (comfort check of task 45, or `PERFORMANCE.md`). `src/constants.test.ts` asserts the pitch range contains `ENTRY_PITCH_DEGREES`, `ENTRY_PITCH_MIN_DEGREES` and the 45 to 60 follow pitch range, `PRESET_STREET_PITCH_DEGREES ≤ CAMERA_PITCH_MAX_DEGREES`, `FOLLOW_RATE_AT_1X < FOLLOW_RATE_AT_16X`, `PEDESTRIAN_FADE_ZOOM_START < PEDESTRIAN_FADE_ZOOM_END`, and that `FOLLOW_DEADZONE_METERS < FOLLOW_SNAP_DISTANCE_METERS`.
+    - _Requirements: 21.2, 21.18, 21.20, 22.5, 22.6, 22.7, 22.9, 23.5, 23.6, 23.25, 23.26_
+
+  - [x] 37.2 Implement `src/camera-rig.ts`
     - `RigView`, `RigLimits`, `CameraOp`, `clampView`, `applyCameraOp`, `FollowParams`, `FollowTargetState`, `FollowState`, `FollowStep`, `followRateForSpeed` and `stepFollow` as in design. Local east-north plane helpers are private to the module. `stepFollow(s, t, wallDt, speed, …)`: clamp `wallDt` to `maxDtSeconds` (the clock's scaled delta never reaches it), Deadzone stage on the focus, single exponential `1 − exp(−followRateForSpeed(speed) × dt)` toward `focus + lookAhead`, look-ahead along the frame `headingDeg` scaled by speed and zero below `stoppedSpeedMps`, bearing eased toward the heading by the shortest arc and limited to `maxRotationDegPerSecond × dt`, a vertical offset with speed and acceleration caps, clamp to bounds, `cut` when the first step or the distance exceeds `snapDistanceMeters`, and the reduced-motion branch with no easing, no look-ahead and an unchanged bearing. It returns a center, a bearing and a vertical offset, never a pitch or zoom, and has no roll. No import of `maplibre-gl`, `three` or a DOM global (purity lint of task 1.1).
-    - _Requirements: 16.2, 16.3, 16.4, 16.18, 17.4, 17.5, 17.6, 17.7, 17.9, 17.11_
+    - _Requirements: 21.2, 21.3, 21.4, 21.18, 22.4, 22.5, 22.6, 22.7, 22.9, 22.11_
 
-  - [x] 26.3 Implement `src/camera-mode.ts`
+  - [x] 37.3 Implement `src/camera-mode.ts`
     - `CameraModeState` (with `resumeVehicleId`), `CameraModeEvent` and `reduceCameraMode` as in design. `src/camera-mode.test.ts`: `followStart` then `userDrag` or `userPan` gives `free` with `resumeVehicleId` set; `resumeFollow` returns to `follow` on that vehicle and is ignored when `resumeVehicleId` is `null`; `followStop`, `targetLost`, `seekRemovedTarget` and `focusActivated` clear `resumeVehicleId`; `userMoved` for zoom, keyboard rotate or tilt keeps `follow`; the initial state is `free` with `null`; `followStart`, `resumeFollow` and `focusActivated` are accepted only as explicit events (no event derives them from data).
-    - _Requirements: 16.13, 16.22, 17.1, 17.8, 17.10, 17.12_
+    - _Requirements: 21.13, 21.22, 22.1, 22.8, 22.10, 22.12_
 
-  - [x] 26.4 Write camera-rig example tests
+  - [x] 37.4 Write camera-rig example tests
     - `applyCameraOp` pan by a viewport fraction at bearing 0 and at bearing 90 moves the center along different map axes (screen-relative). `reset` gives bearing 0 and pitch 60. A pitch request of 90 clamps to 70. A center outside the bounds clamps to the bounds. `stepFollow`: first step is a cut; a target inside the Deadzone leaves the focus unchanged; a speed of 0 gives zero look-ahead; a target 300 m away cuts; with `reducedMotion` and a target inside the Deadzone nothing moves. `followRateForSpeed` returns the 1x rate at 1, the 16x rate at 16, an intermediate rate at 4, and the 1x rate below 1. The same 16 ms wall step gives the same camera at speed 1 and 16 except for the rate, never a 16x larger step. A 359 to 1 degree heading change turns 2 degrees, not 358. A turn of 90 degrees at 30 degrees per second needs at least 3 s of steps. Under `reducedMotion` the bearing stays fixed.
-    - _Requirements: 16.2, 16.3, 16.4, 16.18, 17.4, 17.5, 17.6, 17.7, 17.9, 17.11_
+    - _Requirements: 21.2, 21.3, 21.4, 21.18, 22.4, 22.5, 22.6, 22.7, 22.9, 22.11_
 
-  - [x] 26.5 Write property test for follow smoothing
-    - **Property 21: Follow smoothing does not depend on the frame rate**
-    - File `src/camera-rig.property-21.test.ts`; constant targets inside the service region, any allowed speed multiplier, two random partitions of one total wall `dt` (each step at most `CAMERA_MAX_DT_SECONDS`), tolerance 1e-9 m, the closed-form check with `followRateForSpeed`, the monotone rate check, and the over-cap step equals a cap step check.
-    - **Validates: Requirements 17.4, 17.23**
+  - [x] 37.5 Write property test for follow smoothing
+    - **Property 25: Follow smoothing does not depend on the frame rate**
+    - File `src/camera-rig.property-25.test.ts`; constant targets inside the service region, any allowed speed multiplier, two random partitions of one total wall `dt` (each step at most `CAMERA_MAX_DT_SECONDS`), tolerance 1e-9 m, the closed-form check with `followRateForSpeed`, the monotone rate check, and the over-cap step equals a cap step check.
+    - **Validates: Requirements 22.4, 22.23**
 
-  - [x] 26.6 Write property test for camera limits
-    - **Property 22: Camera views and follow steps stay inside the limits**
-    - File `src/camera-rig.property-22.test.ts`; sequences of up to 100 `CameraOp` and `stepFollow` calls; the converged-offset assertion uses a target far from the bounds so no clamp applies.
-    - **Validates: Requirements 16.2, 16.3, 17.5, 17.6, 17.7, 17.23**
+  - [x] 37.6 Write property test for camera limits
+    - **Property 26: Camera views and follow steps stay inside the limits**
+    - File `src/camera-rig.property-26.test.ts`; sequences of up to 100 `CameraOp` and `stepFollow` calls; the converged-offset assertion uses a target far from the bounds so no clamp applies.
+    - **Validates: Requirements 21.2, 21.3, 22.5, 22.6, 22.7, 22.23**
 
-  - [x] 26.7 Write property test for the Shared_View_State round trip
-    - **Property 24: The camera view survives a trip through 2D**
-    - File `src/camera-rig.property-24.test.ts`; composes `applyCameraOp`, `clampView`, `deriveEntryCamera`, `reconcileCamera` and `reduceCameraMode` as the model in design.
-    - **Validates: Requirements 16.14** (and 16.12, 16.13)
+  - [x] 37.7 Write property test for the Shared_View_State round trip
+    - **Property 28: The camera view survives a trip through 2D**
+    - File `src/camera-rig.property-28.test.ts`; composes `applyCameraOp`, `clampView`, `deriveEntryCamera`, `reconcileCamera` and `reduceCameraMode` as the model in design.
+    - **Validates: Requirements 21.14** (and 21.12, 21.13)
 
-  - [x] 26.8 Write property test for follow orientation limits
-    - **Property 29: Follow orientation changes are rate-limited**
-    - File `src/camera-rig.property-29.test.ts`; heading sequences with 359 to 1 wraparound, terrain heights, wall `dt` of 1 to 250 ms and allowed speeds; rotation, vertical speed and vertical acceleration caps; bearing fixed under `reducedMotion`; convergence on a constant heading.
-    - **Validates: Requirements 17.7, 17.25**
+  - [x] 37.8 Write property test for follow orientation limits
+    - **Property 33: Follow orientation changes are rate-limited**
+    - File `src/camera-rig.property-33.test.ts`; heading sequences with 359 to 1 wraparound, terrain heights, wall `dt` of 1 to 250 ms and allowed speeds; rotation, vertical speed and vertical acceleration caps; bearing fixed under `reducedMotion`; convergence on a constant heading.
+    - **Validates: Requirements 22.7, 22.25**
 
-  - [x] 26.9 Implement `src/heading-smooth.ts` and its tests
-    - `smoothHeading` (circular mean by unit vectors, normalized to [0, 360), newest heading when the resultant is zero) and `sampleSmoothedHeading(w, vehicleId, t, windowSeconds, samples)` over the Interpolator headings, clamped to the vehicle's first frame, stateless. Example tests: 350 and 10 average to 0, not 180; a constant window returns the raw heading; a 90 degree corner over 0.6 s gives a heading strictly between the two sides; a repeat call and a fresh clock `seek(t)` agree. Position and decoded `headingDeg` are untouched. Property test file `src/heading-smooth.property-30.test.ts` for **Property 30: Smoothed vehicle heading does not overshoot and depends only on time**.
-    - **Validates: Requirements 16.21, 17.26**
+  - [x] 37.9 Implement `src/heading-smooth.ts` and its tests
+    - `smoothHeading` (circular mean by unit vectors, normalized to [0, 360), newest heading when the resultant is zero) and `sampleSmoothedHeading(w, vehicleId, t, windowSeconds, samples)` over the Interpolator headings, clamped to the vehicle's first frame, stateless. Example tests: 350 and 10 average to 0, not 180; a constant window returns the raw heading; a 90 degree corner over 0.6 s gives a heading strictly between the two sides; a repeat call and a fresh clock `seek(t)` agree. Position and decoded `headingDeg` are untouched. Property test file `src/heading-smooth.property-34.test.ts` for **Property 34: Smoothed vehicle heading does not overshoot and depends only on time**.
+    - **Validates: Requirements 21.21, 22.26**
 
-- [x] 27. Playback_Core: focus ranker (Requirement 17)
-  - [x] 27.1 Implement `interpolateSpeeds` and `rankFocusTargets` in `src/focus-targets.ts`
+- [x] 38. Playback_Core: focus ranker (Requirement 22)
+  - [x] 38.1 Implement `interpolateSpeeds` and `rankFocusTargets` in `src/focus-targets.ts`
     - `FocusKind`, `RoadEdge`, `FocusTarget`, `FocusRanking`, `interpolateSpeeds(w, t)` (linear `speedMps` with the same bracketing and omission rules as `interpolateAt`; `VehicleState` and `interpolateAt` stay unchanged), `rankFocusTargets` (edge lists from the validated `EdgeMetrics` rows, hash-grid single-linkage clusters in ascending `vehicleId` order, nearest-edge snap within `CLUSTER_EDGE_SNAP_METERS`, extent padding and minimum extent) and `nearestByScreen`.
     - Also `pickBusiestArea(ranking)` (first `stoppedCluster`, else first `slowestEdge`, else first `busiestEdge`, else `null`) and `reasonKey(target)` (`focus.reason.cluster`, `focus.reason.slowest`, `focus.reason.busiest`).
     - The module reads only its arguments: no clock, no network, no contract fetch. The `EdgeMetrics` shape is imported from `@simtj/contracts`; this task changes no contract.
-    - _Requirements: 17.2, 17.13, 17.14, 17.15, 17.16, 17.18, 17.20, 17.22_
+    - _Requirements: 22.2, 22.13, 22.14, 22.15, 22.16, 22.18, 22.20, 22.22_
 
-  - [x] 27.2 Write focus-ranker example tests
+  - [x] 38.2 Write focus-ranker example tests
     - Edge metrics from the `baseline-real` fixture (`edge-metrics.json`, 645 edges): the top busiest edge is the document's maximum `occupancyPercent`, the top slowest the minimum `meanSpeedMps`, ties by `edgeId`. A hand-built vehicle set gives one cluster of 3, one of 2 (dropped) and a chain of 5 that forms one cluster. A cluster 6 m from an edge gets `edgeRelation: 'near'`; one 40 m away gets `'none'`. `edgeMetrics: null` gives empty edge lists. A road edge missing from `roads` is skipped. `nearestByScreen` returns `null` outside the radius and the lower `id` on a tie. `pickBusiestArea` picks a cluster when one exists, the slowest edge when only edge metrics exist (reason `focus.reason.slowest`), the busiest edge when only occupancy exists, and `null` with neither.
-    - _Requirements: 17.13, 17.14, 17.15, 17.16, 17.2, 17.18, 17.22_
+    - _Requirements: 22.13, 22.14, 22.15, 22.16, 22.2, 22.18, 22.22_
 
-  - [x] 27.3 Write property test for focus ranking
-    - **Property 23: Focus ranking is grounded, ordered and independent of input order**
-    - File `src/focus-targets.property-23.test.ts`.
-    - **Validates: Requirements 17.14, 17.15, 17.24** (and 17.13)
+  - [x] 38.3 Write property test for focus ranking
+    - **Property 27: Focus ranking is grounded, ordered and independent of input order**
+    - File `src/focus-targets.property-27.test.ts`.
+    - **Validates: Requirements 22.14, 22.15, 22.24** (and 22.13)
 
-- [x] 28. Playback_Core: ambient pedestrians, fallback, summary fields (Requirement 18)
-  - [x] 28.1 Implement `src/pedestrians.ts`
+- [x] 39. Playback_Core: ambient pedestrians, fallback, summary fields (Requirement 23)
+  - [x] 39.1 Implement `src/pedestrians.ts`
     - `pedestrianSeed` (FNV-1a over UTF-8), `seededRandom(seed, index)` (mulberry32 over a hash of both), `PedestrianPath`, `PedestrianPlan`, `planPedestrians` (eligible edges sorted by `edgeId`, length-weighted pick per figure from its own stream, side, start distance, `heightScale`, offset polyline with a miter clamp, `N = min(maxCount, floor(km × perKilometer))`) and `pedestrianStateAt` (triangle-wave fold, heading from the segment, `cycle`, `reducedMotion` gives `t = 0`, writes into `out`; `t` is Pedestrian_Time). Also `advancePedestrianTime(τ, simΔ, speed, cap)` (`τ + simΔ × min(1, cap / max(speed, 1))`) and `pedestrianOpacity(zoom, start, end)` (0 at or below start, 1 at or above end, linear). No `Math.random`, `Date` or `performance`.
-    - _Requirements: 18.3, 18.4, 18.5, 18.6, 18.13, 18.25, 18.26_
+    - _Requirements: 23.3, 23.4, 23.5, 23.6, 23.13, 23.25, 23.26_
 
-  - [x] 28.2 Implement `src/pedestrian-fallback.ts` and export `fpsOverWindow` from `src/detail.ts`
+  - [x] 39.2 Implement `src/pedestrian-fallback.ts` and export `fpsOverWindow` from `src/detail.ts`
     - Extract the fps computation of `decideVisibleCount` into an exported `fpsOverWindow(frameTimesMs): number | undefined` with no behavior change (the existing `detail.test.ts` and Property 17 pass unchanged). `decidePedestrians({ layerOn, frameTimesMs })` returns `turnOff` exactly when `layerOn` and the fps is defined and below `FPS_FALLBACK_THRESHOLD`, else `keep`.
-    - _Requirements: 18.19, 18.20, 6.5_
+    - _Requirements: 23.19, 23.20, 6.5_
 
-  - [x] 28.3 Extend `src/scene-summary.ts` with the camera and ambient fields
+  - [x] 39.3 Extend `src/scene-summary.ts` with the camera and ambient fields
     - `buildSceneSummary` gains optional `ambientCount: number | null` and `camera` inputs and returns `ambient: { count } | null` and `camera`. `perGroup`, `shownCount` and `totalCount` never read `ambientCount`. Existing tests and Property 18 pass unchanged.
-    - _Requirements: 16.8, 18.9, 18.23_
+    - _Requirements: 21.8, 23.9, 23.23_
 
-  - [x] 28.4 Add the isolation lint and fixtures to `packages/playback/eslint.config.js`
+  - [x] 39.4 Add the isolation lint and fixtures to `packages/playback/eslint.config.js`
     - A block for `src/pedestrian*.ts` with `no-restricted-imports` for `./interpolator`, `./track-window`, `./grouper`, `./view-model`, `./live-feed`, `./detail`, `./scene-summary`, `./focus-targets` and `./camera-rig`. Fixtures `eslint-fixtures/pedestrian-imports-interpolator.ts` and one clean fixture; `src/purity-lint.test.ts` asserts the rule ID and zero messages.
-    - _Requirements: 18.7, 18.8_
+    - _Requirements: 23.7, 23.8_
 
-  - [x] 28.5 Write pedestrian example tests
+  - [x] 39.5 Write pedestrian example tests
     - A fixture `runId` and the Zona Río roads give the same plan twice and a different plan for another `runId`. Plan count with a 100-figure cap and with 5 km of roads at 12 per km is 60. `pedestrianStateAt` at `t` and at `t + 2L / speed` returns the same position. `reducedMotion` equals `t = 0`. An edge shorter than 20 m has no figure. Zero eligible edges give `count` 0. At speed 16 and cap 4, 10 s of wall time (160 s of simulation) advances `τ` by 40 s; at speed 1 it advances by 10 s; a paused step advances nothing; every playing step at 8x and 16x is strictly positive. `pedestrianOpacity` is 0 at zoom 14.5 and below, 1 at 16 and above, 0.5 at 15.25.
-    - _Requirements: 18.3, 18.5, 18.6, 18.13, 18.25, 18.26_
+    - _Requirements: 23.3, 23.5, 23.6, 23.13, 23.25, 23.26_
 
-  - [x] 28.6 Write property tests for pedestrians
-    - **Property 25: Pedestrian plans are deterministic, contained and cap-stable**, file `src/pedestrians.property-25.test.ts`. **Validates: Requirements 18.3, 18.4, 18.6, 18.13, 18.22**
-    - **Property 26: Ambient pedestrians never change the vehicle summary**, file `src/scene-summary.property-26.test.ts`. **Validates: Requirements 18.23** (and 18.8, 18.9)
-    - **Property 27: The pedestrian fallback only turns the layer off, and only at low fps**, file `src/pedestrian-fallback.property-27.test.ts`. **Validates: Requirements 18.24** (and 18.19)
-    - **Property 28: Pedestrian time is capped, never frozen while playing, and the fade is monotone**, file `src/pedestrians.property-28.test.ts`. **Validates: Requirements 18.25, 18.26, 18.27**
+  - [x] 39.6 Write property tests for pedestrians
+    - **Property 29: Pedestrian plans are deterministic, contained and cap-stable**, file `src/pedestrians.property-29.test.ts`. **Validates: Requirements 23.3, 23.4, 23.6, 23.13, 23.22**
+    - **Property 30: Ambient pedestrians never change the vehicle summary**, file `src/scene-summary.property-30.test.ts`. **Validates: Requirements 23.23** (and 23.8, 23.9)
+    - **Property 31: The pedestrian fallback only turns the layer off, and only at low fps**, file `src/pedestrian-fallback.property-31.test.ts`. **Validates: Requirements 23.24** (and 23.19)
+    - **Property 32: Pedestrian time is capped, never frozen while playing, and the fade is monotone**, file `src/pedestrians.property-32.test.ts`. **Validates: Requirements 23.25, 23.26, 23.27**
 
-  - [x] 28.7 Extend `src/testing/arbitraries.ts` and the public API
+  - [x] 39.7 Extend `src/testing/arbitraries.ts` and the public API
     - Add `arbCameraOps`, `arbRigLimits`, `arbFollowTarget`, `arbFocusInputs` (edge rows, roads, vehicles with speeds, shuffles), `arbRoadEdges`, `arbRunId` and a frame-time window with a controllable fps. Export every new symbol from `src/index.ts`; `src/index.test.ts` asserts the new names. Stay inside Contract_Constants bounds.
     - _Requirements: 12.3_
 
-- [x] 29. Checkpoint: Playback_Core camera, focus and pedestrians
-  - Run `pnpm --filter @simtj/playback test`, `pnpm --filter @simtj/playback typecheck` and `pnpm --filter @simtj/playback lint`. Confirm Properties 21 to 30 ran at 100 runs each and that Properties 1, 3 to 8, 10 to 18 still pass. Ensure all pass, and ask the user if questions arise.
+- [x] 40. Checkpoint: Playback_Core camera, focus and pedestrians
+  - Run `pnpm --filter @simtj/playback test`, `pnpm --filter @simtj/playback typecheck` and `pnpm --filter @simtj/playback lint`. Confirm Properties 25 to 34 ran at 100 runs each and that Properties 1, 3 to 8, 10 to 18 still pass. Ensure all pass, and ask the user if questions arise.
 
-- [x] 30. Playback_Module: camera controller, keys, panel and Focus_Panel (Requirements 16, 17)
-  - [x] 30.1 Implement `camera/use-reduced-motion.ts` and `camera/ReduceMotionToggle.tsx`
-    - Extend `deps.matchMedia` in `deps.ts` with `addEventListener` and `removeEventListener` on the returned object. The hook returns `{ system, user, effective, setUser }`, subscribes to `change` and unsubscribes on unmount. `ReduceMotionToggle` is a `<button aria-pressed>`, pressed and disabled while `system` is true, with the `camera.reduceMotionSystem` text as its description (16.11). Replace the one-time `prefersReducedMotion(deps.matchMedia)` read in `SceneLayers.tsx` and in the loop with the hook value; the open-paused rule of 10.5 keeps using the value at mount.
-    - _Requirements: 16.9, 16.10, 16.11, 10.5_
+- [x] 41. Playback_Module: camera controller, keys, panel and Focus_Panel (Requirements 21, 22)
+  - [x] 41.1 Implement `camera/use-reduced-motion.ts` and `camera/ReduceMotionToggle.tsx`
+    - Extend `deps.matchMedia` in `deps.ts` with `addEventListener` and `removeEventListener` on the returned object. The hook returns `{ system, user, effective, setUser }`, subscribes to `change` and unsubscribes on unmount. `ReduceMotionToggle` is a `<button aria-pressed>`, pressed and disabled while `system` is true, with the `camera.reduceMotionSystem` text as its description (21.11). Replace the one-time `prefersReducedMotion(deps.matchMedia)` read in `SceneLayers.tsx` and in the loop with the hook value; the open-paused rule of 10.5 keeps using the value at mount.
+    - _Requirements: 21.9, 21.10, 21.11, 10.5_
 
-  - [x] 30.2 Implement `camera/camera-keymap.ts`
+  - [x] 41.2 Implement `camera/camera-keymap.ts`
     - `cameraKeyToAction` as in design, with the key table, case-insensitive letters, Shift ignored on `+`, and `null` with Ctrl, Alt or Meta. A test runs every key of `keyToAction` and `cameraKeyToAction` and asserts that no key has an action in both.
-    - _Requirements: 16.4_
+    - _Requirements: 21.4_
 
-  - [x] 30.3 Implement `camera/camera-controller.ts`
-    - `CameraControllerDeps`, `CameraController` and `createCameraController` as in design, including `applyPreset`, `centerOn`, `resumeFollow`, `showBusiestArea`, `onSeek` and `onFrame(wallDt, speed)`. One private `apply(view, { animated, durationMs })` is the only code that touches the map camera: `jumpTo` or `panBy(…, { animate: false })` when reduced, else `easeTo` of at most `CAMERA_EASE_DURATION_MS` (`FOCUS_GLIDE_DURATION_MS` for "Show busiest area"). Camera operations stay live while the clock is paused and never call `play`, `pause` or `seek`. Follow start places the camera behind and above the target at `FOLLOW_PITCH_DEGREES` (cut under reduced motion). `setMinPitch` and `setMaxPitch` at mount. `moveend` clamps a pointer pan that left the bounds and then calls `writeView`; `dispose` writes the view once more before removal (extends 1.5). `startFollowNearest` and `startFollow` take positions from the Interpolator at the clock time; `onFrame(dt)` runs `stepFollow`, applies `jumpTo` on `cut`, ends follow on a missing target with the 17.10 announcement and honors `FOLLOW_REDUCED_MIN_INTERVAL_MS` with the injected `nowMs`. `showBusiestArea()` picks with `pickBusiestArea`, frames the extent with `cameraForBounds`, keeps bearing and pitch, clamps, ends follow, and sets `selectedFeature` for edge targets only; it runs only from the button or G. The controller type has no method of the Simulation_Clock except `snapshot`, and writes no instance matrix and no Label_Bar slot (16.15). Study_Area_Bounds come from the network artifact `bboxWgs84`, else the roads extent (PB-21).
-    - _Requirements: 16.1, 16.2, 16.3, 16.9, 16.12, 16.13, 16.15, 16.18, 16.19, 16.20, 16.22, 17.1, 17.3, 17.7, 17.8, 17.9, 17.10, 17.11, 17.12, 17.17, 17.18, 17.19_
+  - [x] 41.3 Implement `camera/camera-controller.ts`
+    - `CameraControllerDeps`, `CameraController` and `createCameraController` as in design, including `applyPreset`, `centerOn`, `resumeFollow`, `showBusiestArea`, `onSeek` and `onFrame(wallDt, speed)`. One private `apply(view, { animated, durationMs })` is the only code that touches the map camera: `jumpTo` or `panBy(…, { animate: false })` when reduced, else `easeTo` of at most `CAMERA_EASE_DURATION_MS` (`FOCUS_GLIDE_DURATION_MS` for "Show busiest area"). Camera operations stay live while the clock is paused and never call `play`, `pause` or `seek`. Follow start places the camera behind and above the target at `FOLLOW_PITCH_DEGREES` (cut under reduced motion). `setMinPitch` and `setMaxPitch` at mount. `moveend` clamps a pointer pan that left the bounds and then calls `writeView`; `dispose` writes the view once more before removal (extends 1.5). `startFollowNearest` and `startFollow` take positions from the Interpolator at the clock time; `onFrame(dt)` runs `stepFollow`, applies `jumpTo` on `cut`, ends follow on a missing target with the 22.10 announcement and honors `FOLLOW_REDUCED_MIN_INTERVAL_MS` with the injected `nowMs`. `showBusiestArea()` picks with `pickBusiestArea`, frames the extent with `cameraForBounds`, keeps bearing and pitch, clamps, ends follow, and sets `selectedFeature` for edge targets only; it runs only from the button or G. The controller type has no method of the Simulation_Clock except `snapshot`, and writes no instance matrix and no Label_Bar slot (21.15). Study_Area_Bounds come from the network artifact `bboxWgs84`, else the roads extent (PB-34).
+    - _Requirements: 21.1, 21.2, 21.3, 21.9, 21.12, 21.13, 21.15, 21.18, 21.19, 21.20, 21.22, 22.1, 22.3, 22.7, 22.8, 22.9, 22.10, 22.11, 22.12, 22.17, 22.18, 22.19_
 
-  - [x] 30.4 Hook the controller into `controls/playback-loop.ts`
-    - After `clock.advance(...)` and before `map.triggerRepaint()`, call `camera.onFrame(wallDt, speed)` with the raw wall delta in seconds clamped to `CAMERA_MAX_DT_SECONDS` and the clock snapshot speed, never the scaled simulation delta (A-20, PB-16). The loop keeps running while `follow` is active so a paused clock still lets the camera converge, and stops when the camera has converged and nothing else is pending. The seek and scrub controls call `camera.onSeek()` (cut, reset smoothing). Test: with a 16x clock and 16 ms wall frames the camera step equals the 16 ms step.
-    - _Requirements: 4.13, 16.18, 17.4, 17.9_
+  - [x] 41.4 Hook the controller into `controls/playback-loop.ts`
+    - After `clock.advance(...)` and before `map.triggerRepaint()`, call `camera.onFrame(wallDt, speed)` with the raw wall delta in seconds clamped to `CAMERA_MAX_DT_SECONDS` and the clock snapshot speed, never the scaled simulation delta (A-32, PB-29). The loop keeps running while `follow` is active so a paused clock still lets the camera converge, and stops when the camera has converged and nothing else is pending. The seek and scrub controls call `camera.onSeek()` (cut, reset smoothing). Test: with a 16x clock and 16 ms wall frames the camera step equals the 16 ms step.
+    - _Requirements: 4.13, 21.18, 22.4, 22.9_
 
-  - [x] 30.5 Implement `camera/vehicle-pick.ts`
+  - [x] 41.5 Implement `camera/vehicle-pick.ts`
     - On a MapLibre `click` in `free` mode, project the visible vehicles with `map.project`, call `nearestByScreen` with `VEHICLE_PICK_RADIUS_PIXELS` and start follow on a hit. A drag does not produce a `click`, so a pan never starts a follow.
-    - _Requirements: 17.2_
+    - _Requirements: 22.2_
 
-  - [x] 30.6 Implement `camera/CameraPanel.tsx` and `camera/CameraKeyHelp.tsx`, and wire the canvas container
-    - A `<fieldset>` with a `<legend>`, native buttons for every operation with the names of 16.5 (the follow button switches to "Stop following"; "Resume follow" appears exactly when `mode === 'free'` and `resumeVehicleId` is set), a nested "Camera presets" `<fieldset>` with Overview, Street level, Top-down and Follow (16.20; "Follow" disabled with "No vehicle to follow at this simulation time."), and the Reduce camera motion toggle. `CameraKeyHelp` also lists the pointer mapping of 16.17. `CameraKeyHelp` renders the key list as visible text with a stable id. The canvas container gets `tabindex="0"`, `role="application"`, the name "3D replay scene" and `aria-describedby` (16.6). `keydown` listeners only on the container and the panel; mapped keys call `preventDefault`. Announcements through `announce()`, once per action, none on steps (16.7). Controls the Role_Gate denies stay out of the DOM as before; the camera controls need only `run.replay`.
-    - _Requirements: 16.4, 16.5, 16.6, 16.7, 16.17, 16.20, 16.22_
+  - [x] 41.6 Implement `camera/CameraPanel.tsx` and `camera/CameraKeyHelp.tsx`, and wire the canvas container
+    - A `<fieldset>` with a `<legend>`, native buttons for every operation with the names of 21.5 (the follow button switches to "Stop following"; "Resume follow" appears exactly when `mode === 'free'` and `resumeVehicleId` is set), a nested "Camera presets" `<fieldset>` with Overview, Street level, Top-down and Follow (21.20; "Follow" disabled with "No vehicle to follow at this simulation time."), and the Reduce camera motion toggle. `CameraKeyHelp` also lists the pointer mapping of 21.17. `CameraKeyHelp` renders the key list as visible text with a stable id. The canvas container gets `tabindex="0"`, `role="application"`, the name "3D replay scene" and `aria-describedby` (21.6). `keydown` listeners only on the container and the panel; mapped keys call `preventDefault`. Announcements through `announce()`, once per action, none on steps (21.7). Controls the Role_Gate denies stay out of the DOM as before; the camera controls need only `run.replay`.
+    - _Requirements: 21.4, 21.5, 21.6, 21.7, 21.17, 21.20, 21.22_
 
-  - [x] 30.7 Implement `camera/FocusPanel.tsx`
-    - One native "Show busiest area" `<button>` (also G) with a reason line, no per-kind lists, opt-in only. After activation the reason line shows the `reasonKey` text ("Slowest average speed, simulated" and the cluster and busiest equivalents) with the road segment name or ID, value with unit, scope label (17.20), and `runId` and network revision as provenance text; the 17.21 disabled text when `pickBusiestArea` is `null`; the edge reason, never a stopped-vehicle claim, when only edge metrics exist (17.22). Glide of `FOCUS_GLIDE_DURATION_MS`, cut under reduced motion. Edge ranking is computed once per loaded edge-metrics document; the cluster ranking on panel open, on seek, step and pause, and at most once per wall second while playing. It reads the edge metrics document that `session/edge-metrics.ts` already validates and adds no fetch.
-    - _Requirements: 17.12, 17.13, 17.17, 17.18, 17.19, 17.20, 17.21, 17.22_
+  - [x] 41.7 Implement `camera/FocusPanel.tsx`
+    - One native "Show busiest area" `<button>` (also G) with a reason line, no per-kind lists, opt-in only. After activation the reason line shows the `reasonKey` text ("Slowest average speed, simulated" and the cluster and busiest equivalents) with the road segment name or ID, value with unit, scope label (22.20), and `runId` and network revision as provenance text; the 22.21 disabled text when `pickBusiestArea` is `null`; the edge reason, never a stopped-vehicle claim, when only edge metrics exist (22.22). Glide of `FOCUS_GLIDE_DURATION_MS`, cut under reduced motion. Edge ranking is computed once per loaded edge-metrics document; the cluster ranking on panel open, on seek, step and pause, and at most once per wall second while playing. It reads the edge metrics document that `session/edge-metrics.ts` already validates and adds no fetch.
+    - _Requirements: 22.12, 22.13, 22.17, 22.18, 22.19, 22.20, 22.21, 22.22_
 
-  - [x] 30.10 Implement `camera/pointer-controls.ts`
-    - One pointer handler on the map canvas (design "Pointer mapping", R-12): turn off MapLibre `dragPan`, `dragRotate` and `doubleClickZoom` at mount and restore them on `dispose`; primary drag changes bearing and pitch (clamped), right-button or Shift-drag pans with `panBy`, scroll and pinch keep `scrollZoom`, double-click or double-tap calls `centerOn` with `map.unproject`. A drag started in `follow` dispatches `userDrag` (shows "Resume follow"). Everything goes through `apply`, so Reduced_Motion and the limits hold. No pointer operation is the only way to do anything (buttons and keys exist for each).
-    - Tests with a spy map: each gesture maps to the documented call; the handlers are restored on `dispose`; a drag never starts a follow; a click without drag still picks a vehicle (30.5).
-    - _Requirements: 16.1, 16.17, 17.8_
+  - [x] 41.10 Implement `camera/pointer-controls.ts`
+    - One pointer handler on the map canvas (design "Pointer mapping", R-23): turn off MapLibre `dragPan`, `dragRotate` and `doubleClickZoom` at mount and restore them on `dispose`; primary drag changes bearing and pitch (clamped), right-button or Shift-drag pans with `panBy`, scroll and pinch keep `scrollZoom`, double-click or double-tap calls `centerOn` with `map.unproject`. A drag started in `follow` dispatches `userDrag` (shows "Resume follow"). Everything goes through `apply`, so Reduced_Motion and the limits hold. No pointer operation is the only way to do anything (buttons and keys exist for each).
+    - Tests with a spy map: each gesture maps to the documented call; the handlers are restored on `dispose`; a drag never starts a follow; a click without drag still picks a vehicle (41.5).
+    - _Requirements: 21.1, 21.17, 22.8_
 
-  - [x] 30.8 Extend `summary/SceneSummary.tsx` with the camera section
+  - [x] 41.8 Extend `summary/SceneSummary.tsx` with the camera section
     - Show the Camera_Mode, the followed vehicle class label, speed and road segment name when known, and the focus target description, from `buildSceneSummary`. Still not a live region, still 1 Hz.
-    - _Requirements: 16.8_
+    - _Requirements: 21.8_
 
-  - [x] 30.9 Write camera and focus component tests
+  - [x] 41.9 Write camera and focus component tests
     - Per the design test table rows "Camera keys and panel", "Reduced motion", "Camera and clock isolation", "Follow", "Focus" and "Camera controls and follow" (resume follow, seek cut, camera live while paused, presets, wall-dt time base). Include a `matchMedia` `change` event without remount, a spy map that must never receive `easeTo` or `flyTo` while reduced, the clock snapshot, Label_Bar slot and instance matrices unchanged across a scripted camera session, and `en-US` and `es-MX` renders.
-    - _Requirements: 16.1 to 16.15, 17.1 to 17.22_
+    - _Requirements: 21.1 to 21.15, 22.1 to 22.22_
 
-- [x] 31. Playback_Module: Pedestrian_Layer, toggle, label and fallback (Requirement 18)
-  - [x] 31.1 Extend `layers/layer-ids.ts` and implement `layers/pedestrian-mesh-factory.ts`
+- [x] 42. Playback_Module: Pedestrian_Layer, toggle, label and fallback (Requirement 23)
+  - [x] 42.1 Extend `layers/layer-ids.ts` and implement `layers/pedestrian-mesh-factory.ts`
     - Add `simtj-pb-pedestrians` to the layer ID table and to the bottom-to-top order between `simtj-pb-buildings` and `simtj-pb-vehicles`. Three geometries: torso and head merged, left leg and right leg pivoted at the hip, about 1.7 m tall, low-poly, one neutral palette not used by a vehicle class. `createPedestrianMeshes(capacity)` returns three `InstancedMesh` objects with `DynamicDrawUsage` and `frustumCulled = false`.
-    - _Requirements: 18.1, 18.2_
+    - _Requirements: 23.1, 23.2_
 
-  - [x] 31.2 Implement `layers/pedestrian-layer.ts`
-    - Follow `.kiro/skills/maplibre-threejs-overlay/SKILL.md`. `createPedestrianLayer(opts)`: `type: 'custom'`, `renderingMode: '3d'`, its own `THREE.WebGLRenderer({ canvas, context: gl })` with `autoClear = false` and `resetState()` before each render (PB-17), `render` in `try/catch` to `onError`. `prerender` keeps its own Pedestrian_Time `τ` (set to the clock time on a seek, scrub or step, else advanced with `advancePedestrianTime` from the clock delta and speed, so figures keep walking at 8x and 16x at the capped visual speed and freeze while paused), reads `map.getZoom()` once and applies `pedestrianOpacity` to the three materials (opacity 0: `visible = false`, no draw calls, no matrix update), skips when `τ`, plan, terrain state, opacity and reduced-motion are unchanged, calls `pedestrianStateAt`, `placeHeights` and `resolveBaseHeights` (own `last` map), and composes body and leg matrices with `lngLatToLocal`, `headingToRotationZ`, `scaleAt`, the leg swing of `±LEG_SWING_DEGREES × sin(2π × cycle)` and the bob. No event handler, no raycast. `onRemove` disposes geometries, materials and the renderer; the context-loss path matches the Vehicle_Layer. The module imports nothing from `vehicle-layer`, `telemetry-layer`, `congestion-layer` or any traffic module (lint rule added in task 28.4's feature counterpart, see 31.6).
-    - _Requirements: 18.1, 18.2, 18.3, 18.7, 18.13, 18.14, 18.15, 18.21, 18.25, 18.26_
+  - [x] 42.2 Implement `layers/pedestrian-layer.ts`
+    - Follow `.kiro/skills/maplibre-threejs-overlay/SKILL.md`. `createPedestrianLayer(opts)`: `type: 'custom'`, `renderingMode: '3d'`, its own `THREE.WebGLRenderer({ canvas, context: gl })` with `autoClear = false` and `resetState()` before each render (PB-30), `render` in `try/catch` to `onError`. `prerender` keeps its own Pedestrian_Time `τ` (set to the clock time on a seek, scrub or step, else advanced with `advancePedestrianTime` from the clock delta and speed, so figures keep walking at 8x and 16x at the capped visual speed and freeze while paused), reads `map.getZoom()` once and applies `pedestrianOpacity` to the three materials (opacity 0: `visible = false`, no draw calls, no matrix update), skips when `τ`, plan, terrain state, opacity and reduced-motion are unchanged, calls `pedestrianStateAt`, `placeHeights` and `resolveBaseHeights` (own `last` map), and composes body and leg matrices with `lngLatToLocal`, `headingToRotationZ`, `scaleAt`, the leg swing of `±LEG_SWING_DEGREES × sin(2π × cycle)` and the bob. No event handler, no raycast. `onRemove` disposes geometries, materials and the renderer; the context-loss path matches the Vehicle_Layer. The module imports nothing from `vehicle-layer`, `telemetry-layer`, `congestion-layer` or any traffic module (lint rule added in task 39.4's feature counterpart, see 42.6).
+    - _Requirements: 23.1, 23.2, 23.3, 23.7, 23.13, 23.14, 23.15, 23.21, 23.25, 23.26_
 
-  - [x] 31.3 Implement `pedestrians/PedestrianToggle.tsx`, `PedestrianLabel.tsx` and `use-pedestrian-session.ts`
+  - [x] 42.3 Implement `pedestrians/PedestrianToggle.tsx`, `PedestrianLabel.tsx` and `use-pedestrian-session.ts`
     - Session state default `off`, in memory only. The toggle is a native `<button aria-pressed>` named by `playback.pedestrians.toggle`, disabled with `playback.pedestrians.unavailable` when the plan count is 0 or the roads artifact is missing. The layer mounts only while the view model includes `vehicles` (REPLAY), the toggle is on and the plan is non-empty; it unmounts in `LIVE`, on a non-replayable run and on error. `PedestrianLabel` shows `playback.pedestrians.label` as persistent visible text while mounted. One announcement per user toggle. The label stays visible while the toggle is on, even when the figures have faded out at overview zoom. The plan is built once per `runId` and roads artifact, from the roads collection the highlight layer already fetches (no extra request).
-    - _Requirements: 18.9, 18.10, 18.11, 18.12, 18.16, 18.26_
+    - _Requirements: 23.9, 23.10, 23.11, 23.12, 23.16, 23.26_
 
-  - [x] 31.4 Extend `controls/playback-loop.ts` and `logging.ts` for the fallback
+  - [x] 42.4 Extend `controls/playback-loop.ts` and `logging.ts` for the fallback
     - In the once-per-second tick: call `decidePedestrians` first; on `turnOff`, call `onPedestriansAutoOff()` (layer off, `playback.pedestrians.autoOff` text, one announcement, log), clear the frame-time ring buffer and skip `decideVisibleCount` for that tick. The loop never turns the layer on. Add `PLAYBACK_PEDESTRIANS_AUTO_OFF` to `PLAYBACK_LOG_CATEGORIES` (level info) and allow `count` and `durationMs` (already allowed fields); `logging.test.ts` and Property 19 run unchanged over the longer list.
-    - _Requirements: 18.17, 18.19, 18.20_
+    - _Requirements: 23.17, 23.19, 23.20_
 
-  - [x] 31.5 Write pedestrian layer and fallback tests
+  - [x] 42.5 Write pedestrian layer and fallback tests
     - Per the design test table rows "Pedestrians" and "Pedestrian fallback loop": fake map and stubbed `gl`, 3 meshes and constant draw calls at 10 and 300 figures, disposal across two replays, label visible while on and absent while off, default off, no mount in `LIVE`, no storage writes, the fallback order, no automatic re-enable, `en-US` and `es-MX`.
-    - _Requirements: 18.1, 18.2, 18.9 to 18.12, 18.16, 18.17, 18.19, 18.20, 18.21_
+    - _Requirements: 23.1, 23.2, 23.9 to 23.12, 23.16, 23.17, 23.19, 23.20, 23.21_
 
-  - [x] 31.6 Add the feature-side isolation lint
+  - [x] 42.6 Add the feature-side isolation lint
     - In the feature's ESLint config, `no-restricted-imports` for `layers/pedestrian-*` and `pedestrians/**` against `layers/vehicle-layer`, `layers/telemetry-layer`, `layers/congestion-layer`, `session/edge-metrics`, `session/live-feed-binding` and `chunks/**`. Lint fixtures for one failing and one clean import. If the feature lint config is an `apps/web/*` config file owned by `web-shell-agent`, request the block (X-05 style) and keep a grep test in `isolation.test.ts` meanwhile.
-    - _Requirements: 18.7, 18.8_
+    - _Requirements: 23.7, 23.8_
 
-  - [x] 31.7 Use the smoothed heading in the Vehicle_Layer (P1)
+  - [x] 42.7 Use the smoothed heading in the Vehicle_Layer (P1)
     - In the existing `layers/vehicle-layer.ts` matrix update, call `sampleSmoothedHeading` for each visible vehicle and use it only for the instance rotation (`headingToRotationZ`). Position, the raw decoded heading, the follow target heading and the Scene_Summary stay unchanged. Add a `smoothHeading` on/off switch in the benchmark options so the cost is measured, and fall back to the raw heading if a human run records an fps failure (not measured until then). Unit test: the instance rotation for a 90 degree corner changes in steps smaller than the raw jump, and positions equal those with smoothing off.
-    - _Requirements: 16.21, 6.1_
+    - _Requirements: 21.21, 6.1_
 
-  - [x] 31.8 Record lighting and shadows as a P2 consideration only
+  - [x] 42.8 Record lighting and shadows as a P2 consideration only
     - No code. Add a "Lighting and shadows (P2, not started)" row to `PERFORMANCE.md` with the hypothesis "headroom exists at 300 vehicles" marked "not measured", and do not start the work until a measured number on the Benchmark_Machine shows headroom (A-30). Note that terrain on at 300 vehicles already measured 15.0 fps p50.
-    - _Requirements: 16.23_
+    - _Requirements: 21.23_
 
-- [ ] 32. Catalog, accessibility and benchmark
-  - [ ] 32.1 Catalog keys
+- [ ] 43. Catalog, accessibility and benchmark
+  - [ ] 43.1 Catalog keys
     - **Blocked on `web-shell-agent` (X-14).** Done so far: the full key list with `en-US` and drafted `es-MX` values is `apps/web/src/features/playback/pending-catalog.ts`; `usePlaybackT` reads the shell catalog first and falls back to it; `catalog.test.ts` scans `camera/**` and `pedestrians/**` and asserts the `pedestrians.label` values. Not done: the strict test that fails naming each missing key runs only with `PLAYBACK_REQUIRE_SHELL_CATALOG=1`, so the default suite stays green while blocked. Close this task when the shell PR merges, then delete `pending-catalog.ts`.
-    - List every new key of design "Message_Catalog keys added" (including `focus.showBusiest`, `focus.reason.*`, `focus.resumeFollow` and `camera.presets.*`; no per-kind list keys) in the X-14 request to `web-shell-agent` with `en-US` and `es-MX` values (quoted strings from Requirements 16 to 18), and extend `catalog.test.ts` so the source scan covers `camera/**` and `pedestrians/**` and asserts the `pedestrians.label` values "Ambient pedestrians, not simulated" and "Peatones ambientales, no simulados". The feature writes no catalog values. The test fails naming each missing key until the shell PR merges.
-    - _Requirements: 16.16, 18.9_
+    - List every new key of design "Message_Catalog keys added" (including `focus.showBusiest`, `focus.reason.*`, `focus.resumeFollow` and `camera.presets.*`; no per-kind list keys) in the X-14 request to `web-shell-agent` with `en-US` and `es-MX` values (quoted strings from Requirements 21 to 23), and extend `catalog.test.ts` so the source scan covers `camera/**` and `pedestrians/**` and asserts the `pedestrians.label` values "Ambient pedestrians, not simulated" and "Peatones ambientales, no simulados". The feature writes no catalog values. The test fails naming each missing key until the shell PR merges.
+    - _Requirements: 21.16, 23.9_
 
-  - [x] 32.2 Extend the axe browser test
+  - [x] 43.2 Extend the axe browser test
     - `PlaybackView.axe.browser.test.tsx`: add the states "camera panel, presets and Show busiest area open", "follow active", "follow ended with Resume follow shown" and "pedestrians on with label". Zero serious or critical violations, including `color-contrast` on the label and the focus ring on every new button.
-    - _Requirements: 10.7, 10.8, 16.5, 16.6, 18.9_
+    - _Requirements: 10.7, 10.8, 21.5, 21.6, 23.9_
 
-  - [x] 32.3 Extend the benchmark and `PERFORMANCE.md`
-    - `bench/playback.bench.ts` grid: vehicles {100, 300} × terrain {off, on} × pedestrians {off, on at `MAX_AMBIENT_PEDESTRIANS`}; the pedestrian plan comes from the Zona Río roads fixture. `report.ts` adds the pedestrian column and the hypothesis "fps p50 ≥ 30 and p5 ≥ 20 at 300 vehicles with pedestrians on" (A-21). `PERFORMANCE.md` gets the new rows and the hypothesis marked "not measured" until a human run records numbers; `performance-doc.test.ts` asserts no row is "met" without a number. Agents write and unit-test this code; they do not run the benchmark.
-    - _Requirements: 6.1, 6.2, 6.4, 18.18_
+  - [x] 43.3 Extend the benchmark and `PERFORMANCE.md`
+    - `bench/playback.bench.ts` grid: vehicles {100, 300} × terrain {off, on} × pedestrians {off, on at `MAX_AMBIENT_PEDESTRIANS`}; the pedestrian plan comes from the Zona Río roads fixture. `report.ts` adds the pedestrian column and the hypothesis "fps p50 ≥ 30 and p5 ≥ 20 at 300 vehicles with pedestrians on" (A-33). `PERFORMANCE.md` gets the new rows and the hypothesis marked "not measured" until a human run records numbers; `performance-doc.test.ts` asserts no row is "met" without a number. Agents write and unit-test this code; they do not run the benchmark.
+    - _Requirements: 6.1, 6.2, 6.4, 23.18_
 
-  - [x] 32.4 Write the camera and two-renderer browser tests
+  - [x] 43.4 Write the camera and two-renderer browser tests
     - `integration/camera-follow.browser.test.tsx`: with real MapLibre and WebGL2 over the committed run fixture, start follow, advance the clock, assert the map center converges toward the vehicle within the Deadzone and Look_Ahead bounds and that the clock snapshot was never changed by the camera. `integration/pedestrians.browser.test.tsx`: draw the Vehicle_Layer and the Pedestrian_Layer together, assert `gl.getError()` is `NO_ERROR`, tiles still draw, the vehicle instance matrices equal those with the pedestrians off, and `renderer.info.memory` returns to its pre-mount values after two replays (R-14).
-    - _Requirements: 16.15, 17.3, 17.4, 18.1, 18.8, 18.21_
+    - _Requirements: 21.15, 22.3, 22.4, 23.1, 23.8, 23.21_
 
-- [ ] 33. Checkpoint: camera, focus and ambient pedestrians
-  - **Not closed.** Run on 2026-11: `pnpm --filter @simtj/playback test/typecheck/lint`, `pnpm --filter @simtj/web typecheck/lint`, root `pnpm typecheck` and `pnpm lint`, and `test:browser` (16 files) all pass. `pnpm --filter @simtj/web test` has 2 failures in `features/editor/contract-prerequisites.test.ts` (map-editor-agent, G-03 stale expectations). Task 32.1 is blocked on X-14, and the human steps (benchmark run, screen-reader review, `es-MX` review) are open.
-  - Run `pnpm install --frozen-lockfile`, `pnpm --filter @simtj/playback test`, `pnpm --filter @simtj/web test`, `pnpm --filter @simtj/web test:browser`, `pnpm lint` and `pnpm typecheck`. Confirm Properties 21 to 30 ran at 100 runs each. A human runs `pnpm --filter @simtj/web bench:playback` on the Benchmark_Machine and pastes the pedestrian rows into `PERFORMANCE.md`, marks each hypothesis met or not met, and decides whether the default of A-21 stays off. A human also reviews the camera keys with a screen-reader user (OQ-4, still open) and the `es-MX` strings with a fluent speaker, and runs the comfort check of task 34. Nothing is deployed. Ensure all pass, and ask the user if questions arise.
+- [ ] 44. Checkpoint: camera, focus and ambient pedestrians
+  - **Not closed.** Run on 2026-11: `pnpm --filter @simtj/playback test/typecheck/lint`, `pnpm --filter @simtj/web typecheck/lint`, root `pnpm typecheck` and `pnpm lint`, and `test:browser` (16 files) all pass. `pnpm --filter @simtj/web test` has 2 failures in `features/editor/contract-prerequisites.test.ts` (map-editor-agent, G-03 stale expectations). Task 43.1 is blocked on X-14, and the human steps (benchmark run, screen-reader review, `es-MX` review) are open.
+  - Run `pnpm install --frozen-lockfile`, `pnpm --filter @simtj/playback test`, `pnpm --filter @simtj/web test`, `pnpm --filter @simtj/web test:browser`, `pnpm lint` and `pnpm typecheck`. Confirm Properties 25 to 34 ran at 100 runs each. A human runs `pnpm --filter @simtj/web bench:playback` on the Benchmark_Machine and pastes the pedestrian rows into `PERFORMANCE.md`, marks each hypothesis met or not met, and decides whether the default of A-33 stays off. A human also reviews the camera keys with a screen-reader user (OQ-4, still open) and the `es-MX` strings with a fluent speaker, and runs the comfort check of task 45. Nothing is deployed. Ensure all pass, and ask the user if questions arise.
 
-- [ ] 34. Manual comfort check and first-time-user test (human, not automated)
-  - [ ] 34.1 Comfort check at 1x, 4x and 16x, with and without reduced motion
-    - A human replays the committed run fixture on the Benchmark_Machine (or a stated equivalent) at 1x, 4x and 16x, each with `prefers-reduced-motion` off and on, and for each combination does: follow a vehicle through a junction turn, scrub the time slider, pause and orbit while paused, "Show busiest area", each preset, and pedestrians on at overview and street zoom. Record in the PR, per combination: any discomfort, any camera snap or lag, whether the bearing rotation cap (30 degrees per second), follow rates (3 and 10 per second), Deadzone and glide (1.5 s) feel right, and the fps at that moment from the app's own telemetry. Tune the A-19 constants only from these notes and record each changed value with its reason. An agent writes the checklist template (`apps/web/src/features/playback/COMFORT_CHECK.md`); it does not fill in results and does not mark the check done.
-    - _Requirements: 16.9, 16.18, 17.4, 17.7, 17.9, 18.25, 18.26_
+- [ ] 45. Manual comfort check and first-time-user test (human, not automated)
+  - [ ] 45.1 Comfort check at 1x, 4x and 16x, with and without reduced motion
+    - A human replays the committed run fixture on the Benchmark_Machine (or a stated equivalent) at 1x, 4x and 16x, each with `prefers-reduced-motion` off and on, and for each combination does: follow a vehicle through a junction turn, scrub the time slider, pause and orbit while paused, "Show busiest area", each preset, and pedestrians on at overview and street zoom. Record in the PR, per combination: any discomfort, any camera snap or lag, whether the bearing rotation cap (30 degrees per second), follow rates (3 and 10 per second), Deadzone and glide (1.5 s) feel right, and the fps at that moment from the app's own telemetry. Tune the A-31 constants only from these notes and record each changed value with its reason. An agent writes the checklist template (`apps/web/src/features/playback/COMFORT_CHECK.md`); it does not fill in results and does not mark the check done.
+    - _Requirements: 21.9, 21.18, 22.4, 22.7, 22.9, 23.25, 23.26_
 
-  - [ ] 34.2 Short test with a first-time user
+  - [ ] 45.2 Short test with a first-time user
     - One person who has not used the 3D view completes, unprompted and with the screen shared or observed: find the busiest area, follow a vehicle, stop following by dragging and get it back with "Resume follow", and switch to a preset. Record what they tried first, where they hesitated, whether the pointer mapping (drag orbits, right or Shift-drag pans, double-click centers) surprised them, whether the "Ambient pedestrians, not simulated" label was understood, and whether the reason line was understood. Add findings to `COMFORT_CHECK.md` and open follow-up items rather than changing requirements silently.
-    - _Requirements: 16.17, 16.22, 17.17, 17.20, 18.9_
+    - _Requirements: 21.17, 21.22, 22.17, 22.20, 23.9_
 
-- [ ] 35. Sidewalk geometry for ambient pedestrians (proposal `docs/proposals/sidewalk-geometry.md` P-1; Requirements 18.5, 18.17, 18.22, 18.28 to 18.30)
-  - [x] 35.1 Update the spec first
-    - Requirement 18.5, 18.17 and 18.22 amended, criteria 18.28 to 18.30 added, A-22 amended, OQ-5 partly resolved, X-13 status, the "Out of scope" bullet, design "Path" notes and Property 25 text.
-    - _Requirements: 18.5, 18.17, 18.22, 18.28, 18.29, 18.30_
-  - [x] 35.2 Extend `src/pedestrians.ts` with sidewalk lines and the fallback record
+- [ ] 46. Sidewalk geometry for ambient pedestrians (proposal `docs/proposals/sidewalk-geometry.md` P-1; Requirements 23.5, 23.17, 23.22, 23.28 to 23.30)
+  - [x] 46.1 Update the spec first
+    - Requirement 23.5, 23.17 and 23.22 amended, criteria 23.28 to 23.30 added, A-34 amended, OQ-5 partly resolved, X-17 status, the "Out of scope" bullet, design "Path" notes and Property 29 text.
+    - _Requirements: 23.5, 23.17, 23.22, 23.28, 23.29, 23.30_
+  - [x] 46.2 Extend `src/pedestrians.ts` with sidewalk lines and the fallback record
     - `planPedestrians` gains `sidewalks`, paths gain `featureId` (renamed from `edgeId`) and `source`, the plan gains `basis` and `approximate`. Seeded pick over IDs sorted ascending; no crossing input; the isolation lint stays unchanged and green.
-    - _Requirements: 18.5, 18.6, 18.30_
-  - [x] 35.3 Write the core tests and update Property 25
-    - Example tests over the committed `fixtures/zona-rio/reference/sidewalks.geojson` (read only): paths are sidewalk lines, deterministic across input order, prefix rule on the real document, no crossing in any path, fallback for undefined, empty and too-short input, `approximate` false only for `OSM_FOOTWAY`. Property 25 now quantifies over sidewalk sets, including the empty set. `arbPedestrianSidewalks` is added to `src/testing/arbitraries.ts`.
-    - _Requirements: 18.5, 18.6, 18.22, 18.30_
-  - [x] 35.4 Implement `session/sidewalks.ts`
+    - _Requirements: 23.5, 23.6, 23.30_
+  - [x] 46.3 Write the core tests and update Property 29
+    - Example tests over the committed `fixtures/zona-rio/reference/sidewalks.geojson` (read only): paths are sidewalk lines, deterministic across input order, prefix rule on the real document, no crossing in any path, fallback for undefined, empty and too-short input, `approximate` false only for `OSM_FOOTWAY`. Property 29 now quantifies over sidewalk sets, including the empty set. `arbPedestrianSidewalks` is added to `src/testing/arbitraries.ts`.
+    - _Requirements: 23.5, 23.6, 23.22, 23.30_
+  - [x] 46.4 Implement `session/sidewalks.ts`
     - `loadSidewalks` (presigned URL through the existing `networkArtifact` endpoint with role `sidewalks`, then the document) and `sidewalksToPedestrianLines` (kind `sidewalk` only). Validation with `readSidewalks`. 404 is absent, anything else failed, no URL in any result or log.
-    - _Requirements: 18.28, 18.30_
-  - [x] 35.5 Load on toggle in `pedestrians/use-pedestrian-session.ts`
+    - _Requirements: 23.28, 23.30_
+  - [x] 46.5 Load on toggle in `pedestrians/use-pedestrian-session.ts`
     - Request only after the toggle turns on, once per network revision and run; hold the plan back while loading; fall back on absent or failed; log `PLAYBACK_SIDEWALKS_UNAVAILABLE`.
-    - _Requirements: 18.5, 18.17, 18.28_
-  - [x] 35.6 Disclosure copy
+    - _Requirements: 23.5, 23.17, 23.28_
+  - [x] 46.6 Disclosure copy
     - `pedestrians.note.*` notes next to the Pedestrian_Label and in the Scene_Summary; keys and drafts in `pending-catalog.ts` only; the key list goes to `web-shell-agent` (X-14).
-    - _Requirements: 18.9, 18.28, 18.29_
-  - [x] 35.7 Write the feature tests
+    - _Requirements: 23.9, 23.28, 23.29_
+  - [x] 46.7 Write the feature tests
     - Happy path, malformed file, missing role (404) fallback, wrong network revision, failed fetch without URL in logs, no request before the toggle, crossing features never in a plan, notes shown. 
-    - _Requirements: 18.5, 18.17, 18.28, 18.29, 18.30_
-  - [x] 35.8 Re-label the benchmark rows
+    - _Requirements: 23.5, 23.17, 23.28, 23.29, 23.30_
+  - [x] 46.8 Re-label the benchmark rows
     - `PERFORMANCE.md` states that the sidewalk case is "not measured" for every pedestrian row; the benchmark was not run for this task.
-    - _Requirements: 18.18_
-  - [ ] 35.9 Re-measure the pedestrian rows (human)
+    - _Requirements: 23.18_
+  - [ ] 46.9 Re-measure the pedestrian rows (human)
     - A human runs `pnpm --filter @simtj/web bench:playback` with the sidewalk plan on the Benchmark_Machine and records the numbers. An agent must not mark this complete or invent numbers.
-    - _Requirements: 18.18_
+    - _Requirements: 23.18_
+
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.
@@ -728,10 +939,11 @@ Tasks 26 to 34 below are new and all open (`[ ]`). They implement Requirements 1
 - Property 9 runs in the web suite (task 13.6) because it needs `createRoleGate` from the feature; the design's location list puts it with the core properties.
 - The G4 fps record comes from the committed Local_Runner_Mode run fixture (X-08), not a deployed `dev` run as the design's benchmark section describes, because this plan deploys nothing. The benchmark run and the `es-MX` fluent-speaker review are human steps recorded in the PR, not automated.
 - Requirement 5 (P1) is wired end to end (task 25): the view fetches, checksums and validates `edge-metrics.json` from the results view; see A-18 for the measured ramp. `bicycle` is P1 and needs no separate task: its mesh spec is in task 6.2.
+- Replay 2D (tasks 26 to 36) amends Requirements 4.1, 4.3, 4.4, 10.1 and 10.2 and Properties 12 and 14 in place; all earlier tasks stay checked because their behavior is unchanged when Loop is off and `loop` is omitted. Tasks 33.1 to 33.3 belong to other agents and are requests, not work for `3d-agent`. Task 29 must land, with the 3D suite green, before any task that mounts a 2D layer.
 - Feature tasks that import pending contracts or shell surfaces start only after the owning PR merges and this branch rebases; the core can proceed against the published shapes in parallel.
 
-- Tasks 26 to 34 implement the amendment (Requirements 16 to 18). Task 34 is a human check; an agent must not mark it complete or invent its results. Their property tests are required like the rest. The camera never calls the Simulation_Clock and the pedestrian modules import no traffic module; both rules are lint- and test-enforced, not conventions.
-- The pedestrian default stays off until a recorded benchmark number supports changing it (A-21). Tasks 32.3 and 33 are where that number comes from; an agent must not mark the hypothesis met without it.
+- Tasks 37 to 45 implement the amendment (Requirements 21 to 23). Task 45 is a human check; an agent must not mark it complete or invent its results. Their property tests are required like the rest. The camera never calls the Simulation_Clock and the pedestrian modules import no traffic module; both rules are lint- and test-enforced, not conventions.
+- The pedestrian default stays off until a recorded benchmark number supports changing it (A-33). Tasks 43.3 and 44 are where that number comes from; an agent must not mark the hypothesis met without it.
 
 ## Task Dependency Graph
 
@@ -755,20 +967,28 @@ Tasks 26 to 34 below are new and all open (`[ ]`). They implement Requirements 1
     { "id": 14, "tasks": ["20.5", "20.6", "22.1", "22.2"] },
     { "id": 15, "tasks": ["22.3", "22.4", "22.5"] },
     { "id": 16, "tasks": ["23.1", "23.2"] },
-    { "id": 17, "tasks": ["26.1"] },
-    { "id": 18, "tasks": ["26.2", "26.3", "27.1", "28.1", "28.2", "28.3"] },
-    { "id": 19, "tasks": ["28.4", "28.7"] },
-    { "id": 20, "tasks": ["26.4", "26.5", "26.6", "26.7", "27.2", "27.3", "28.5", "28.6"] },
-    { "id": 21, "tasks": ["30.1", "30.2", "31.1"] },
-    { "id": 22, "tasks": ["30.3", "30.5", "31.2", "31.4", "31.6"] },
-    { "id": 23, "tasks": ["30.4", "30.6", "30.7", "30.8", "31.3"] },
-    { "id": 24, "tasks": ["30.9", "31.5", "32.1", "32.2", "32.3"] },
-    { "id": 25, "tasks": ["32.4"] },
-    { "id": 26, "tasks": ["35.1"] },
-    { "id": 27, "tasks": ["35.2", "35.4"] },
-    { "id": 28, "tasks": ["35.3", "35.5", "35.6"] },
-    { "id": 29, "tasks": ["35.7", "35.8"] },
-    { "id": 30, "tasks": ["35.9"] }
+    { "id": 17, "tasks": ["26.1", "27.1", "27.6", "33.1"] },
+    { "id": 18, "tasks": ["26.2", "26.3", "26.4", "26.5", "27.2", "27.3", "27.4", "27.7", "29.1", "30.1"] },
+    { "id": 19, "tasks": ["27.5", "27.8", "29.2", "30.2", "30.3", "31.1", "31.4"] },
+    { "id": 20, "tasks": ["28", "30.4", "30.5", "31.2", "31.3", "34.1"] },
+    { "id": 21, "tasks": ["30.6", "31.5", "31.6", "32.1", "34.2", "34.3"] },
+    { "id": 22, "tasks": ["32.2", "33.2"] },
+    { "id": 23, "tasks": ["33.3", "35.1"] },
+    { "id": 24, "tasks": ["36"] },
+    { "id": 25, "tasks": ["37.1"] },
+    { "id": 26, "tasks": ["37.2", "37.3", "38.1", "39.1", "39.2", "39.3"] },
+    { "id": 27, "tasks": ["39.4", "39.7"] },
+    { "id": 28, "tasks": ["37.4", "37.5", "37.6", "37.7", "38.2", "38.3", "39.5", "39.6"] },
+    { "id": 29, "tasks": ["41.1", "41.2", "42.1"] },
+    { "id": 30, "tasks": ["41.3", "41.5", "42.2", "42.4", "42.6"] },
+    { "id": 31, "tasks": ["41.4", "41.6", "41.7", "41.8", "42.3"] },
+    { "id": 32, "tasks": ["41.9", "42.5", "43.1", "43.2", "43.3"] },
+    { "id": 33, "tasks": ["43.4"] },
+    { "id": 34, "tasks": ["46.1"] },
+    { "id": 35, "tasks": ["46.2", "46.4"] },
+    { "id": 36, "tasks": ["46.3", "46.5", "46.6"] },
+    { "id": 37, "tasks": ["46.7", "46.8"] },
+    { "id": 38, "tasks": ["46.9"] }
   ]
 }
 ```

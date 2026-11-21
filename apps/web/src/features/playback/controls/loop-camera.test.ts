@@ -1,5 +1,5 @@
-// Playback_Loop with the camera and the pedestrian fallback (tasks 30.4, 31.4; Requirements 16.18,
-// 17.4, 17.9, 18.19, 18.20). The camera gets the real wall delta, never the scaled simulation delta.
+// Playback_Loop with the camera and the pedestrian fallback (tasks 41.4, 42.4; Requirements 21.18,
+// 22.4, 22.9, 23.19, 23.20). The camera gets the real wall delta, never the scaled simulation delta.
 import { createSimulationClock } from '@simtj/playback';
 import { describe, expect, it, vi } from 'vitest';
 import { startPlaybackLoop } from './playback-loop';
@@ -27,7 +27,7 @@ function rafHarness() {
 }
 
 describe('camera in the loop', () => {
-  it('passes the 16 ms wall delta and the speed at 16x, not the scaled 256 ms (16.18)', () => {
+  it('passes the 16 ms wall delta and the speed at 16x, not the scaled 256 ms (21.18)', () => {
     const h = rafHarness();
     const clock = createSimulationClock({ durationSeconds: 7200 });
     clock.setSpeed(16);
@@ -81,7 +81,7 @@ describe('camera in the loop', () => {
   });
 });
 
-describe('pedestrian fallback in the loop (18.19, 18.20)', () => {
+describe('pedestrian fallback in the loop (23.19, 23.20)', () => {
   function lowFps(on: { value: boolean }, counts: { shown: number; total: number }) {
     const h = rafHarness();
     const clock = createSimulationClock({ durationSeconds: 7200 });
@@ -132,7 +132,7 @@ describe('pedestrian fallback in the loop (18.19, 18.20)', () => {
   it('does nothing about pedestrians at 60 fps or when the layer is off', () => {
     const on = { value: true };
     const fast = lowFps(on, { shown: 10, total: 10 });
-    for (let i = 0; i < 200; i += 1) fast.h.tick(i * 16.7);
+    for (let i = 0; i < 200; i += 1) fast.h.tick(i * 21.7);
     expect(fast.onAutoOff).not.toHaveBeenCalled();
     const off = { value: false };
     const slow = lowFps(off, { shown: 10, total: 10 });

@@ -1,0 +1,226 @@
+{
+  "pointer": {
+    "schemaVersion": "1.0.1",
+    "projectId": "prj-001",
+    "areaId": "area-001",
+    "zoneSetRevisionId": "zones-001",
+    "parentZoneSetRevisionId": "zones-000",
+    "networkRevisionId": "net-001",
+    "manifestS3Key": "projects/prj-001/areas/area-001/zone-sets/zones-001/manifest.json",
+    "manifestChecksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "status": "READY",
+    "createdBy": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+    "createdAt": "2026-01-02T03:04:05.000Z"
+  },
+  "manifest": {
+    "schemaVersion": "1.0.1",
+    "zoneSetRevisionId": "zones-001",
+    "parentZoneSetRevisionId": null,
+    "networkRevisionId": "net-001",
+    "areaId": "area-001",
+    "zoneCount": 2,
+    "gatewayToleranceMeters": 20,
+    "artifacts": [
+      {
+        "role": "zonesGeojson",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.geojson",
+        "checksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "bytes": 2048
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#2",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#3",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#4",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#5",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#6",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#7",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#8",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#9",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#10",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#11",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#12",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#13",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#14",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#15",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#16",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#17",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#18",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#19",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#20",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#21",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#22",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#23",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#24",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#25",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#26",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#27",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#28",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#29",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#30",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#31",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      },
+      {
+        "role": "zonesTaz",
+        "s3Key": "projects/prj-001/zones/zones-001/zones.taz.xml#32",
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 1024
+      }
+    ],
+    "createdBy": "0b6f1c3e-6a4e-4d2b-9f1a-2c3d4e5f6a7b",
+    "createdAt": "2026-01-02T03:04:05.000Z"
+  }
+}

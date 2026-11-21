@@ -144,12 +144,12 @@
   "bound": {
     "constant": "MAX_RESULT_URLS",
     "keyword": "maxItems",
-    "value": 10001
+    "value": 10101
   },
   "growth": {
     "rule": "repeat-last-item",
     "params": {}
   },
-  "targetSize": 10002,
-  "sha256": "f5299415858a21cbd6f2027754de14e6c46e9fd365ece66f1c6a33ef5aa202b5"
+  "targetSize": 10102,
+  "sha256": "bcedc32f0bdd9d3ad68ece09227cdc542310b8a31270a6ce6dddac78d2aaa048"
 }

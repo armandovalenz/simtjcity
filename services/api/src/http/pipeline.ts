@@ -33,6 +33,7 @@ import type {
   Logger,
   Params,
 } from '../ports/index.js';
+import { describeFailure, type FailureFields } from '../log/failure.js';
 import type { LogFields } from '../ports/logger.js';
 import { parseJsonBody, readIdempotencyKey, readRawBody } from './body.js';
 import { resolveCaller, type Caller } from './caller.js';
@@ -182,20 +183,34 @@ export function route<B = unknown, Q = unknown, P = Record<string, never>>(
     const log: LogFields & { projectId?: string } = {};
     let result: ApiResult;
     let errorCode: string | undefined;
+    let failure: FailureFields | undefined;
     try {
       const outcome = await run(spec, handler, event, deps, correlationId, requestId, log);
       result = outcome.result;
       errorCode = outcome.errorCode;
+      failure = outcome.failure;
     } catch (error) {
       if (error instanceof DomainError) {
         errorCode = error.code;
         result = errorResponse(error.issues, correlationId, error.message);
+        if (error.code === 'INTERNAL_ERROR') failure = describeFailure(error);
       } else {
         errorCode = 'INTERNAL_ERROR';
         result = errorResponse('INTERNAL_ERROR', correlationId);
+        failure = describeFailure(error);
       }
     }
-    writeLog(deps, spec.routeKey, requestId, correlationId, log, result, errorCode, startedAt);
+    writeLog(
+      deps,
+      spec.routeKey,
+      requestId,
+      correlationId,
+      log,
+      result,
+      errorCode,
+      startedAt,
+      failure,
+    );
     return result;
   };
   ROUTE_SPECS.set(entry, spec);
@@ -215,6 +230,7 @@ export function routeSpecOf(entry: object): RouteSpec<unknown> | undefined {
 interface Outcome {
   readonly result: ApiResult;
   readonly errorCode?: string;
+  readonly failure?: FailureFields;
 }
 
 async function run<B, Q, P>(
@@ -320,9 +336,11 @@ async function run<B, Q, P>(
       // The record stays IN_PROGRESS and its lock expires; a retry takes it over.
     }
   }
-  return settled.errorCode === undefined
-    ? { result: settled.result }
-    : { result: settled.result, errorCode: settled.errorCode };
+  return {
+    result: settled.result,
+    ...(settled.errorCode === undefined ? {} : { errorCode: settled.errorCode }),
+    ...(settled.failure === undefined ? {} : { failure: settled.failure }),
+  };
 }
 
 function parsePath<P>(
@@ -475,6 +493,7 @@ interface Settled {
   readonly result: ApiResult;
   readonly retryable: boolean;
   readonly errorCode?: string;
+  readonly failure?: FailureFields;
 }
 
 async function runHandler<B, Q, P>(
@@ -493,20 +512,27 @@ async function runHandler<B, Q, P>(
     retryable,
     errorCode: code,
   });
+  const failInternal = (failure: FailureFields): Settled => ({
+    ...fail('INTERNAL_ERROR', true),
+    failure,
+  });
   let outcome: HandlerResult;
   try {
     outcome = await handler(ctx);
   } catch (error) {
     if (error instanceof DomainError) {
-      return fail(
+      const settled = fail(
         error.code,
         ERROR_CODE_TABLE[error.code].retryable,
         error.fieldErrors,
         error.message,
       );
+      return error.code === 'INTERNAL_ERROR'
+        ? { ...settled, failure: describeFailure(error) }
+        : settled;
     }
     // An unexpected failure may have left a partial write: let a retry converge.
-    return fail('INTERNAL_ERROR', true);
+    return failInternal(describeFailure(error));
   }
   if (outcome.status < 200 || outcome.status > 299) {
     ctx.deps.logger.log('error', 'response_contract.invalid', {
@@ -514,7 +540,7 @@ async function runHandler<B, Q, P>(
       routeKey: spec.routeKey,
       errorCode: 'RESPONSE_CONTRACT',
     });
-    return fail('INTERNAL_ERROR', true);
+    return failInternal({ failureCategory: 'VALIDATION_INTERNAL' });
   }
   if (typeof spec.response !== 'string') {
     if ('schema' in spec.response) {
@@ -538,13 +564,14 @@ function contractFailure<B, Q, P>(
   spec: RouteSpec<P>,
   fail: (code: ErrorCode, retryable: boolean) => Settled,
 ): Settled {
+  const settled = fail('INTERNAL_ERROR', true);
   ctx.deps.logger.log('error', 'response_contract.invalid', {
     requestId: ctx.requestId,
     correlationId: ctx.correlationId,
     routeKey: spec.routeKey,
     errorCode: 'RESPONSE_CONTRACT',
   });
-  return fail('INTERNAL_ERROR', true);
+  return { ...settled, failure: { failureCategory: 'VALIDATION_INTERNAL' } };
 }
 
 function writeLog(
@@ -556,6 +583,7 @@ function writeLog(
   result: ApiResult,
   errorCode: string | undefined,
   startedAt: number,
+  failure?: FailureFields,
 ): void {
   const status = result.statusCode;
   const fields: LogFields = {
@@ -566,6 +594,7 @@ function writeLog(
     durationMs: Math.max(0, deps.clock.now().getTime() - startedAt),
     outcome: String(status),
     ...(errorCode === undefined ? {} : { errorCode }),
+    ...(failure === undefined ? {} : failure),
   };
   const level = status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info';
   deps.logger.log(level, status >= 400 ? 'request.rejected' : 'request.completed', fields);

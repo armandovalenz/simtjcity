@@ -1,4 +1,4 @@
-// Runs a camera key on the controller (Requirement 16.4). Mapped keys call `preventDefault`;
+// Runs a camera key on the controller (Requirement 21.4). Mapped keys call `preventDefault`;
 // unmapped keys are left alone. Used by the canvas container and the Camera_Panel only, never
 // by a `document` listener.
 import { cameraKeyToAction, type CameraKeyLike } from './camera-keymap';

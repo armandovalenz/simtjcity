@@ -1,6 +1,6 @@
-// Camera, focus and pedestrian component tests (task 30.9, 31.5): real providers, a fake map, a fake
+// Camera, focus and pedestrian component tests (task 41.9, 42.5): real providers, a fake map, a fake
 // chunk worker, stubbed Vehicle and Pedestrian layers (their real-WebGL tests are browser tests).
-// Requirements 16.4 to 16.11, 16.15, 16.22, 17.1, 17.12, 17.21, 18.9 to 18.12, 18.16.
+// Requirements 21.4 to 21.11, 21.15, 21.22, 22.1, 22.12, 22.21, 23.9 to 23.12, 23.16.
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as announceModule from '../../shared/a11y/announce';
@@ -103,7 +103,7 @@ async function open(extra: Partial<Parameters<typeof renderPlayback>[0]> = {}): 
   return h;
 }
 
-describe('Camera panel and canvas container (16.4 to 16.6)', () => {
+describe('Camera panel and canvas container (21.4 to 21.6)', () => {
   it('names every operation with its accessible name, in en-US', async () => {
     await open();
     const group = screen.getByRole('group', { name: 'Camera' });
@@ -128,7 +128,7 @@ describe('Camera panel and canvas container (16.4 to 16.6)', () => {
     for (const name of ['Overview', 'Street level', 'Top-down', 'Follow']) {
       expect(within(presets).getByRole('button', { name })).toBeTruthy();
     }
-    // Resume follow only appears after a drag or pan ended a follow (16.22).
+    // Resume follow only appears after a drag or pan ended a follow (21.22).
     expect(screen.queryByRole('button', { name: 'Resume follow' })).toBeNull();
   });
 
@@ -170,7 +170,7 @@ describe('Camera panel and canvas container (16.4 to 16.6)', () => {
     expect(map().bearing).toBe(bearing + 15);
   });
 
-  it('announces once for a reset and not for pan, rotate, tilt or zoom steps (16.7)', async () => {
+  it('announces once for a reset and not for pan, rotate, tilt or zoom steps (21.7)', async () => {
     await open();
     const spy = vi.spyOn(announceModule, 'announce');
     for (const key of ['w', 'a', 'q', 'r', '+']) fireEvent.keyDown(container(), { key });
@@ -180,7 +180,7 @@ describe('Camera panel and canvas container (16.4 to 16.6)', () => {
     expect(spy.mock.calls[0]?.[0]).toBe('View reset.');
   });
 
-  it('camera operations leave the clock and the Label_Bar slot alone (16.15, 16.19)', async () => {
+  it('camera operations leave the clock and the Label_Bar slot alone (21.15, 21.19)', async () => {
     const h = await open();
     const play = screen.getByRole('button', { name: 'Play' });
     const modeBefore = h.bus.get('labels.dataMode').playback;
@@ -202,7 +202,7 @@ describe('Camera panel and canvas container (16.4 to 16.6)', () => {
   });
 });
 
-describe('Reduced motion (16.9 to 16.11)', () => {
+describe('Reduced motion (21.9 to 21.11)', () => {
   it('uses jumpTo only, never easeTo, when the system asks for reduced motion', async () => {
     const q = reducedMotionQuery(true);
     await open({ matchMedia: q.matchMedia });
@@ -250,7 +250,7 @@ describe('Reduced motion (16.9 to 16.11)', () => {
   });
 });
 
-describe('Presets, follow and focus (16.20, 17.1, 17.12, 17.21)', () => {
+describe('Presets, follow and focus (21.20, 22.1, 22.12, 22.21)', () => {
   it('applies the street level preset and announces it once', async () => {
     await open();
     const spy = vi.spyOn(announceModule, 'announce');
@@ -261,7 +261,7 @@ describe('Presets, follow and focus (16.20, 17.1, 17.12, 17.21)', () => {
     expect(spy.mock.calls[0]?.[0]).toBe('Camera view: Street level.');
   });
 
-  it('disables Show busiest area with the 17.21 text when there are no metrics and no cluster', async () => {
+  it('disables Show busiest area with the 22.21 text when there are no metrics and no cluster', async () => {
     await open();
     const button = screen.getByRole('button', { name: 'Show busiest area' });
     expect((button as HTMLButtonElement).disabled).toBe(true);
@@ -272,7 +272,7 @@ describe('Presets, follow and focus (16.20, 17.1, 17.12, 17.21)', () => {
     expect(map().cameraCalls.filter((c) => c === 'easeTo')).toEqual([]);
   });
 
-  it('moves nothing on its own: mounting and settling leave the camera calls empty (17.12)', async () => {
+  it('moves nothing on its own: mounting and settling leave the camera calls empty (22.12)', async () => {
     await open();
     const center = { ...map().center };
     expect(map().cameraCalls.filter((c) => c === 'easeTo')).toEqual([]);
@@ -286,7 +286,7 @@ describe('Presets, follow and focus (16.20, 17.1, 17.12, 17.21)', () => {
     });
   };
 
-  it('follows the nearest vehicle from the button, V and Escape, announcing each once (17.1)', async () => {
+  it('follows the nearest vehicle from the button, V and Escape, announcing each once (22.1)', async () => {
     await open();
     // The fake chunk has one vehicle, which exists from 25 s to 107 s.
     seekTo(30);
@@ -305,7 +305,7 @@ describe('Presets, follow and focus (16.20, 17.1, 17.12, 17.21)', () => {
     expect(screen.queryByRole('button', { name: 'Stop following' })).toBeNull();
   });
 
-  it('a pan ends follow and shows Resume follow; zoom keeps following; resume re-enters (16.22, 17.8)', async () => {
+  it('a pan ends follow and shows Resume follow; zoom keeps following; resume re-enters (21.22, 22.8)', async () => {
     await open();
     seekTo(30);
     fireEvent.click(screen.getByRole('button', { name: 'Follow nearest vehicle' }));
@@ -319,7 +319,7 @@ describe('Presets, follow and focus (16.20, 17.1, 17.12, 17.21)', () => {
     expect(screen.queryByRole('button', { name: 'Resume follow' })).toBeNull();
   });
 
-  it('a seek that removes the target ends follow and announces that it left the scene (17.10)', async () => {
+  it('a seek that removes the target ends follow and announces that it left the scene (22.10)', async () => {
     await open();
     seekTo(30);
     fireEvent.click(screen.getByRole('button', { name: 'Follow nearest vehicle' }));
@@ -329,7 +329,7 @@ describe('Presets, follow and focus (16.20, 17.1, 17.12, 17.21)', () => {
     expect(spy.mock.calls.map((c) => c[0])).toContain('The followed vehicle left the scene.');
   });
 
-  it('disables the Follow preset with its text while no vehicle is visible (16.20)', async () => {
+  it('disables the Follow preset with its text while no vehicle is visible (21.20)', async () => {
     await open();
     const presets = screen.getByRole('group', { name: 'Camera presets' });
     expect(
@@ -339,7 +339,7 @@ describe('Presets, follow and focus (16.20, 17.1, 17.12, 17.21)', () => {
   });
 });
 
-describe('Ambient pedestrians (18.9 to 18.12)', () => {
+describe('Ambient pedestrians (23.9 to 23.12)', () => {
   it('is off by default, disabled with its explanation while the roads are not loaded, and has no label', async () => {
     await open();
     const toggle = screen.getByRole('button', { name: 'Ambient pedestrians (decorative)' });
@@ -350,7 +350,7 @@ describe('Ambient pedestrians (18.9 to 18.12)', () => {
     expect(map().hasLayer('simtj-pb-pedestrians')).toBe(false);
   });
 
-  it('is not shown while the run is not replayable (18.12)', async () => {
+  it('is not shown while the run is not replayable (23.12)', async () => {
     await open({
       run: { status: 'RUNNING', resultManifestS3Key: undefined, runFingerprint: undefined },
     });

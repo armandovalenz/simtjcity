@@ -74,7 +74,6 @@
 // `cognitoDomainUrl` is `domain.baseUrl()`, whose `.auth.<region>.amazoncognito`
 // host is assembled inside `aws-cdk-lib`, not written here.
 
-import { fileURLToPath } from 'node:url';
 import * as path from 'node:path';
 
 import { Arn, ArnFormat, CfnOutput, Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
@@ -106,6 +105,7 @@ import {
   EmailIdentity,
   type DkimRecord,
 } from 'aws-cdk-lib/aws-ses';
+import { RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { ARecord, CnameRecord, RecordTarget } from 'aws-cdk-lib/aws-route53';
 import { UserPoolDomainTarget } from 'aws-cdk-lib/aws-route53-targets';
 import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
@@ -115,6 +115,7 @@ import { ROLES, ROLE_RANK, type Role } from '@simtj/contracts';
 import type { Construct } from 'constructs';
 
 import { deriveAuthUrls } from '../auth-urls.js';
+import { repoRoot } from '../repo-root.js';
 import { planDnsRecords } from '../dns-plan.js';
 import { importHostedZone } from '../external-references.js';
 import { checkPhysicalName } from '../naming.js';
@@ -155,10 +156,7 @@ const PRE_TOKEN_HANDLER = 'index.handler' as const;
  * synth stays clean (A-12). The path is resolved from this module up to the
  * repo root so it is stable regardless of the synth working directory.
  */
-const PRE_TOKEN_CODE_DIR = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../../../../services/api/dist/pre-token',
-);
+const PRE_TOKEN_CODE_DIR = path.join(repoRoot(import.meta.url), 'services/api/dist/pre-token');
 
 /** Props for the Auth_Stack: the shared frozen config, plus the P1 cert (18.3). */
 export interface AuthStackProps extends SimtjStackProps {
@@ -461,11 +459,18 @@ export class AuthStack extends SimtjStack {
         zoneName: ses.mode.domain,
       });
       const planned = planDnsRecords(config, dkimRecords);
+      // The record name is a deploy-time token, so the construct id is positional.
+      let dkimIndex = 0;
       for (const record of planned) {
         if (record.type !== 'CNAME' || record.purpose !== 'DKIM') continue;
-        new CnameRecord(this, `DkimRecord-${record.name}`, {
+        dkimIndex += 1;
+        // `record.name` is a GetAtt token that already resolves to the FQDN
+        // (`<token>._domainkey.<domain>`). CDK cannot suffix-check a token, so it
+        // would append the zone again (`...forkork.com.forkork.com.`). The trailing
+        // dot marks it fully qualified, so CDK leaves it unchanged.
+        new CnameRecord(this, `DkimRecord${String(dkimIndex)}`, {
           zone,
-          recordName: record.name,
+          recordName: `${record.name}.`,
           domainName: record.value,
         });
       }
@@ -480,6 +485,11 @@ export class AuthStack extends SimtjStack {
       sesVerificationWaiter = new SesVerificationWaiter(this, 'SesVerificationWaiter', {
         identity: ses.mode.domain,
         identityArn: this.sesIdentityArn,
+        logRetention:
+          config.observability.retentionDays === 90
+            ? RetentionDays.THREE_MONTHS
+            : RetentionDays.ONE_MONTH,
+        logRemovalPolicy: retain ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
       });
     }
 

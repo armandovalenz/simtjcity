@@ -1,4 +1,4 @@
-// Turns a controller announcement (a key plus plain values) into one Live_Region message (16.7).
+// Turns a controller announcement (a key plus plain values) into one Live_Region message (21.7).
 // The controller passes keys and class keys, never text, so every announced string comes from the
 // catalog layer and none from the data.
 import { announce, type Translated } from '../../../shared';

@@ -1,4 +1,4 @@
-// Pedestrian session state (Requirements 18.10 to 18.12, 18.16, 18.20, 18.28). Default off for every
+// Pedestrian session state (Requirements 23.10 to 23.12, 23.16, 23.20, 23.28). Default off for every
 // Role, in memory only: no storage API is touched. The fallback plan is built once per run and roads
 // artifact from the roads collection the highlight layer already fetches (no extra request). The
 // sidewalks artifact is requested only after the user turns the toggle on, once per network revision;
@@ -15,20 +15,20 @@ export interface SidewalksSource {
   correlationId: string;
   projectId: string;
   networkRevisionId: string;
-  /** Called once per failed or absent load, for the sanitized log (18.17). */
+  /** Called once per failed or absent load, for the sanitized log (23.17). */
   onUnavailable: (outcome: Exclude<SidewalksOutcome, { kind: 'ready' }>) => void;
 }
-/** Which disclosure the view shows beside the Pedestrian_Label (18.28, 18.29). */
+/** Which disclosure the view shows beside the Pedestrian_Label (23.28, 23.29). */
 export type PedestrianNote = 'approximate' | 'noSidewalks' | 'sidewalksFailed' | null;
 export interface PedestrianSession {
   /** The user's choice; the layer mounts only while this is on and the view allows it. */
   on: boolean;
   /** Null while the sidewalks request runs, so nothing is drawn until the plan is final. */
   plan: PedestrianPlan | null;
-  /** The toggle is enabled: the roads are loaded and at least one figure fits (18.11). */
+  /** The toggle is enabled: the roads are loaded and at least one figure fits (23.11). */
   available: boolean;
   setOn: (on: boolean) => void;
-  /** The fallback turned the layer off; only the user can turn it on again (18.20). */
+  /** The fallback turned the layer off; only the user can turn it on again (23.20). */
   autoOff: () => void;
   /** True after the fallback turned the layer off, until the user toggles again. */
   autoOffShown: boolean;
@@ -57,7 +57,7 @@ export function usePedestrianSession(
           ),
     [roads],
   );
-  // The A-22 plan: also the answer to "is any figure possible" before the sidewalks are known.
+  // The A-34 plan: also the answer to "is any figure possible" before the sidewalks are known.
   const fallbackPlan = useMemo<PedestrianPlan | null>(
     () => (runId === null || edges === null ? null : planPedestrians({ runId, edges })),
     [runId, edges],

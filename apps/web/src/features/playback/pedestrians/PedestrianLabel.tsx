@@ -1,5 +1,5 @@
-// Pedestrian_Label (Requirement 18.9): persistent visible text while the layer is mounted. It does not
-// depend on hover or focus, and it stays even when the figures have faded out at overview zoom (18.26).
+// Pedestrian_Label (Requirement 23.9): persistent visible text while the layer is mounted. It does not
+// depend on hover or focus, and it stays even when the figures have faded out at overview zoom (23.26).
 import type { ReactElement } from 'react';
 import { usePlaybackT, type PendingKey } from '../pending-catalog';
 import type { PedestrianNote } from './use-pedestrian-session';
@@ -13,7 +13,7 @@ export function PedestrianLabel(): ReactElement {
   );
 }
 
-/** The "turned off to keep playback smooth" notice of the fallback (18.19). */
+/** The "turned off to keep playback smooth" notice of the fallback (23.19). */
 export function PedestrianAutoOffNotice(): ReactElement {
   const t = usePlaybackT();
   return <p role="status">{t('pedestrians.autoOff')}</p>;
@@ -24,7 +24,7 @@ export const PEDESTRIAN_NOTE_KEY: Readonly<Record<NonNullable<PedestrianNote>, P
   noSidewalks: 'pedestrians.note.noSidewalks',
   sidewalksFailed: 'pedestrians.note.sidewalksFailed',
 };
-/** The disclosure of 18.28 and 18.29: where the figures walk when it is not a mapped footway. */
+/** The disclosure of 23.28 and 23.29: where the figures walk when it is not a mapped footway. */
 export function PedestrianNoteText({ note }: { note: PedestrianNote }): ReactElement | null {
   const t = usePlaybackT();
   if (note === null) return null;

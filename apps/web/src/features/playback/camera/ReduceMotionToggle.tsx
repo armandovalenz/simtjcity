@@ -1,4 +1,4 @@
-// "Reduce camera motion" (Requirement 16.11): a native toggle button. While the system asks for
+// "Reduce camera motion" (Requirement 21.11): a native toggle button. While the system asks for
 // reduced motion it shows pressed and disabled, with the system text as its description.
 import { useId, type ReactElement } from 'react';
 import { usePlaybackT } from '../pending-catalog';

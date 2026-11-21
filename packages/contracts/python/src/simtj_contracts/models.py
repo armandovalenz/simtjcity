@@ -187,8 +187,6 @@ class FixtureBoundaryResponse(_gen.FixtureBoundaryResponse):
 
 CreateScenarioRequest = _gen.CreateScenarioRequest
 ApproveCandidateRequest = _gen.ApproveCandidateRequest
-ZoneSetPointer = _gen.ZoneSetPointer
-DemandPointerView = _gen.DemandPointerView
 PresignedArtifact = _gen.PresignedArtifact
 PageQuery = _gen.PageQuery
 ZoneSetQuery = _gen.ZoneSetQuery
@@ -241,17 +239,7 @@ class StudyArea(_gen.StudyArea):
 
     @model_validator(mode="after")
     def _refine(self) -> Self:
-        ring = [tuple(position) for position in self.boundary.coordinates[0]]
-        raise_refinement_issues(
-            type(self).__name__,
-            refinements.check_study_area(
-                status=self.status,
-                boundary_ring=ring,
-                bbox=self.bbox_wgs84,
-                has_network_revision_id=self.network_revision_id is not MISSING,
-                has_failure=self.failure is not MISSING,
-            ),
-        )
+        raise_refinement_issues(type(self).__name__, _study_area_issues(self, ()))
         return self
 
 
@@ -387,19 +375,64 @@ class CreateZoneSetRequest(_gen.CreateZoneSetRequest):
         return self
 
 
+def _origin_issues(
+    model: Any, *, with_created_by: bool, prefix: tuple[str | int, ...] = ()
+) -> list[RefinementIssue]:
+    """RF-37 for a generated D-15 carrier (DC-43), under ``prefix``."""
+    origin = model.origin
+    return _prefixed(
+        refinements.check_origin(
+            origin=origin if _present(origin) else None,
+            has_assumptions_version=_present(model.assumptions_version),
+            created_by=model.created_by if with_created_by else None,
+        ),
+        prefix,
+    )
+
+
+def _zone_set_manifest_issues(
+    manifest: Any, prefix: tuple[str | int, ...] = ()
+) -> list[RefinementIssue]:
+    """RF-18, RF-28 and RF-37 for a generated zone set manifest, under ``prefix``."""
+    return [
+        *_prefixed(
+            refinements.check_zone_set_manifest(
+                zone_count=manifest.zone_count,
+                artifact_roles=[a.role for a in manifest.artifacts],
+                s3_keys=[a.s3_key for a in manifest.artifacts],
+            ),
+            prefix,
+        ),
+        *_origin_issues(manifest, with_created_by=True, prefix=prefix),
+    ]
+
+
 class ZoneSetManifest(_gen.ZoneSetManifest):
-    """``ZoneSetManifest`` with RF-18 (one artifact per role, ``zoneCount`` floor) and RF-28."""
+    """``ZoneSetManifest`` with RF-18 (one artifact per role, ``zoneCount`` floor), RF-28 and
+    RF-37 (``origin``, ``assumptionsVersion`` and the system ``createdBy``, D-15)."""
 
     @model_validator(mode="after")
     def _refine(self) -> Self:
-        raise_refinement_issues(
-            type(self).__name__,
-            refinements.check_zone_set_manifest(
-                zone_count=self.zone_count,
-                artifact_roles=[a.role for a in self.artifacts],
-                s3_keys=[a.s3_key for a in self.artifacts],
-            ),
-        )
+        raise_refinement_issues(type(self).__name__, _zone_set_manifest_issues(self))
+        return self
+
+
+class ZoneSetPointer(_gen.ZoneSetPointer):
+    """``ZoneSetPointer`` with RF-37 (``origin``, ``assumptionsVersion`` and the system
+    ``createdBy``, D-15)."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(type(self).__name__, _origin_issues(self, with_created_by=True))
+        return self
+
+
+class DemandPointerView(_gen.DemandPointerView):
+    """``DemandPointerView`` with RF-37 (``assumptionsVersion`` follows ``origin``, D-15)."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(type(self).__name__, _origin_issues(self, with_created_by=False))
         return self
 
 
@@ -565,13 +598,16 @@ class DemandBuild(_gen.DemandBuild):
         has_failure = failure is not MISSING and failure is not None
         raise_refinement_issues(
             type(self).__name__,
-            refinements.check_demand_build(
-                status=self.status,
-                has_demand_revision_id=self.demand_revision_id is not MISSING
-                and self.demand_revision_id is not None,
-                failure_code=failure.code if has_failure else None,
-                failure_retryable=failure.retryable if has_failure else None,
-            ),
+            [
+                *refinements.check_demand_build(
+                    status=self.status,
+                    has_demand_revision_id=self.demand_revision_id is not MISSING
+                    and self.demand_revision_id is not None,
+                    failure_code=failure.code if has_failure else None,
+                    failure_retryable=failure.retryable if has_failure else None,
+                ),
+                *_origin_issues(self, with_created_by=True),
+            ],
         )
         return self
 
@@ -598,12 +634,15 @@ class DemandPointer(_gen.DemandPointer):
     def _refine(self) -> Self:
         raise_refinement_issues(
             type(self).__name__,
-            refinements.check_demand_pointer(
-                status=self.status,
-                has_manifest_s3_key=_present(self.manifest_s3_key),
-                has_manifest_checksum=_present(self.manifest_checksum),
-                has_failure=_present(self.failure),
-            ),
+            [
+                *refinements.check_demand_pointer(
+                    status=self.status,
+                    has_manifest_s3_key=_present(self.manifest_s3_key),
+                    has_manifest_checksum=_present(self.manifest_checksum),
+                    has_failure=_present(self.failure),
+                ),
+                *_origin_issues(self, with_created_by=False),
+            ],
         )
         return self
 
@@ -629,8 +668,27 @@ class DemandRevisionManifest(_gen.DemandRevisionManifest):
                     (counts.requested_trips, counts.routed_trips, counts.unroutable_trips),
                 )
             )
-        raise_refinement_issues(
-            type(self).__name__,
+        profile = self.assumptions.default_profile
+        has_profile = _present(profile)
+        issues: list[RefinementIssue] = []
+        if has_profile:
+            # The nested TS ``.superRefine`` of ``defaultProfile`` runs before the manifest one.
+            issues.extend(
+                refinements.check_default_profile(
+                    passenger_share=profile.vehicle_class_split.passenger,
+                    truck_share=profile.vehicle_class_split.truck,
+                    used_gateway_edges=len(profile.gateway_capacities),
+                    excluded_gateway_edges=profile.excluded_gateway_edges,
+                    gateway_edge_count=profile.gateway_edge_count,
+                    prefix=("assumptions", "defaultProfile"),
+                    motorcycle_share=(
+                        profile.vehicle_class_split.motorcycle
+                        if _present(profile.vehicle_class_split.motorcycle)
+                        else None
+                    ),
+                )
+            )
+        issues.extend(
             refinements.check_demand_revision_manifest(
                 trip_count=self.trip_count,
                 zone_set_revision_id=self.zone_set_revision_id,
@@ -639,8 +697,26 @@ class DemandRevisionManifest(_gen.DemandRevisionManifest):
                 by_vehicle_class=by_class,
                 artifact_roles=[a.role for a in self.artifacts],
                 s3_keys=[a.s3_key for a in self.artifacts],
-            ),
+            )
         )
+        issues.extend(_origin_issues(self, with_created_by=False))
+        issues.extend(
+            refinements.check_default_demand_manifest_profile(
+                origin=self.origin if _present(self.origin) else None,
+                has_default_profile=has_profile,
+            )
+        )
+        if has_profile:
+            issues.extend(
+                refinements.check_default_profile_motorcycle_version(
+                    assumptions_version=(
+                        self.assumptions_version if _present(self.assumptions_version) else None
+                    ),
+                    has_motorcycle_share=_present(profile.vehicle_class_split.motorcycle),
+                    has_motorcycle_rate=_present(profile.motorcycle_vehicles_per_hour),
+                )
+            )
+        raise_refinement_issues(type(self).__name__, issues)
         return self
 
 
@@ -798,6 +874,24 @@ def _manifest_issues(manifest: Any, prefix: tuple[str | int, ...] = ()) -> list[
                 edge_metrics_key=(
                     None if manifest.edge_metrics_key is MISSING else manifest.edge_metrics_key
                 ),
+                signal_state_keys=(
+                    None if manifest.signal_state_keys is MISSING else manifest.signal_state_keys
+                ),
+            ),
+            prefix,
+        )
+    )
+    signal_chunks = (
+        None if manifest.signal_state_chunks is MISSING else manifest.signal_state_chunks
+    )
+    issues.extend(
+        _prefixed(
+            refinements.check_signal_state_keys(
+                None if manifest.signal_state_keys is MISSING else manifest.signal_state_keys,
+                None
+                if signal_chunks is None
+                else [(c.chunk_index, c.start_seconds, c.end_seconds) for c in signal_chunks],
+                manifest.duration_seconds,
             ),
             prefix,
         )
@@ -889,8 +983,34 @@ class RunResultsView(_gen.RunResultsView):
 # the public ``RunEvent`` union is built from the refined members.
 RunProgressEvent = _gen.RunEvent1
 RunWarningEvent = _gen.RunEvent3
-RunTelemetryEvent = _gen.RunEvent5
-TelemetrySample = _gen.TelemetrySample
+
+
+class TelemetrySample(_gen.TelemetrySample):
+    """``TelemetrySample`` with RF-41 (11.7, DC-45): ``part`` does not exceed ``partCount``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_telemetry_sample(self.part, self.part_count),
+        )
+        return self
+
+
+class RunTelemetryEvent(_gen.RunEvent5):
+    """``run.telemetry`` with RF-41 on the nested sample, reported at ``/sample/part``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        issues = refinements.check_telemetry_sample(self.sample.part, self.sample.part_count)
+        raise_refinement_issues(
+            type(self).__name__,
+            [
+                RefinementIssue(path=("sample", *issue.path), field_code=issue.field_code)
+                for issue in issues
+            ],
+        )
+        return self
 
 
 class RunStageEvent(_gen.RunEvent2):
@@ -1052,6 +1172,59 @@ class EdgeMetrics(_gen.EdgeMetrics):
             type(self).__name__,
             refinements.check_edge_metrics([item.edge_id for item in self.items]),
         )
+        return self
+
+
+# ---------------------------------------------------------------------------
+# Signal state chunk (3d-sumo-scene Requirement 5, DC-44)
+# ---------------------------------------------------------------------------
+class SignalStateChunk(_gen.SignalStateChunk):
+    """``SignalStateChunk`` with Requirements 5.2 and 5.3: window order, unique ``tlsId``, state
+    lengths equal to ``linkCount``, no repeated state and strictly increasing change times
+    inside ``(startSeconds, endSeconds]``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_signal_state_chunk(
+                start_seconds=self.start_seconds,
+                end_seconds=self.end_seconds,
+                signals=[
+                    (
+                        signal.tls_id,
+                        signal.link_count,
+                        signal.initial,
+                        [(change.t, change.state) for change in signal.changes],
+                    )
+                    for signal in self.signals
+                ],
+            ),
+        )
+        return self
+
+
+# ---------------------------------------------------------------------------
+# Network geometry (contracts-network-geometry, DC-41)
+# ---------------------------------------------------------------------------
+class NetworkGeometry(_gen.NetworkGeometry):
+    """``NetworkGeometry`` with unique ids, the TLS coupling and the junction polygon rings."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        issues = refinements.check_network_geometry(
+            [lane.lane_id for lane in self.lanes],
+            [(c.id, c.tls_id, c.tls_link_index) for c in self.connections],
+            [(j.junction_id, j.signalized, j.tls_id) for j in self.junctions],
+        )
+        for index, junction in enumerate(self.junctions):
+            if junction.shape is not None:
+                issues.extend(
+                    refinements.check_polygon(
+                        junction.shape.coordinates, ("junctions", index, "shape")
+                    )
+                )
+        raise_refinement_issues(type(self).__name__, issues)
         return self
 
 
@@ -1416,6 +1589,152 @@ class RunPage(_gen.RunPage):
         return self
 
 
+# ---------------------------------------------------------------------------
+# 2d-editor list and create views (G-03, DC-36)
+# ---------------------------------------------------------------------------
+class ZoneSetPage(_gen.ZoneSetPage):
+    """``ZoneSetPage``: every item keeps ``ZoneSetPointer`` RF-37, reported under ``/items/{k}``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        issues: list[RefinementIssue] = []
+        for index, item in enumerate(self.items):
+            issues.extend(_origin_issues(item, with_created_by=True, prefix=("items", index)))
+        raise_refinement_issues(type(self).__name__, issues)
+        return self
+
+
+class DemandRevisionPage(_gen.DemandRevisionPage):
+    """``DemandRevisionPage``: each item keeps ``DemandPointerView`` RF-37 under ``/items/{k}``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        issues: list[RefinementIssue] = []
+        for index, item in enumerate(self.items):
+            issues.extend(_origin_issues(item, with_created_by=False, prefix=("items", index)))
+        raise_refinement_issues(type(self).__name__, issues)
+        return self
+
+
+def _default_demand_issues(
+    default_demand: Any, prefix: tuple[str | int, ...]
+) -> list[RefinementIssue]:
+    """RF-40 for a generated ``defaultDemand`` object, under ``prefix`` (relative to the model)."""
+    failure = default_demand.failure
+    has_failure = _present(failure)
+    return refinements.check_default_demand(
+        status=default_demand.status,
+        has_zone_set_revision_id=_present(default_demand.zone_set_revision_id),
+        has_demand_revision_id=_present(default_demand.demand_revision_id),
+        failure_code=failure.code if has_failure else None,
+        failure_retryable=failure.retryable if has_failure else None,
+        prefix=prefix,
+    )
+
+
+def _study_area_issues(area: Any, prefix: tuple[str | int, ...]) -> list[RefinementIssue]:
+    """RF-12 and RF-40 for a generated study area, under ``prefix``.
+
+    The nested ``defaultDemand`` issues come first, as the TS nested ``.superRefine`` runs
+    before the study area one.
+    """
+    ring = [tuple(position) for position in area.boundary.coordinates[0]]
+    has_default_demand = _present(area.default_demand)
+    issues: list[RefinementIssue] = []
+    if has_default_demand:
+        issues.extend(_default_demand_issues(area.default_demand, (*prefix, "defaultDemand")))
+    issues.extend(
+        _prefixed(
+            refinements.check_study_area(
+                status=area.status,
+                boundary_ring=ring,
+                bbox=area.bbox_wgs84,
+                has_network_revision_id=area.network_revision_id is not MISSING,
+                has_failure=area.failure is not MISSING,
+                has_default_demand=has_default_demand,
+            ),
+            prefix,
+        )
+    )
+    return issues
+
+
+class StudyAreaPage(_gen.StudyAreaPage):
+    """``StudyAreaPage``: every item keeps ``StudyArea`` RF-12, reported under ``/items/{k}``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        issues: list[RefinementIssue] = []
+        for index, area in enumerate(self.items):
+            issues.extend(_study_area_issues(area, ("items", index)))
+        raise_refinement_issues(type(self).__name__, issues)
+        return self
+
+
+class CreateScenarioResponse(_gen.CreateScenarioResponse):
+    """``CreateScenarioResponse``: the new version keeps ``ScenarioVersion`` RF-04 and RF-24,
+    reported under ``/version``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        switch = self.version.demand_switch
+        has_switch = switch is not MISSING and switch is not None
+        raise_refinement_issues(
+            type(self).__name__,
+            _prefixed(
+                refinements.check_scenario_version(
+                    version_id=self.version.version_id,
+                    parent_version_id=self.version.parent_version_id,
+                    demand_revision_id=self.version.demand_revision_id,
+                    demand_switch_to=switch.to_demand_revision_id if has_switch else None,
+                ),
+                ("version",),
+            ),
+        )
+        return self
+
+
+class ZoneSetWithManifest(_gen.ZoneSetWithManifest):
+    """``ZoneSetWithManifest``: the pointer keeps ``ZoneSetPointer`` RF-37 under ``/pointer`` and
+    the manifest keeps ``ZoneSetManifest`` RF-18, RF-28 and RF-37 under ``/manifest``."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            [
+                *_origin_issues(self.pointer, with_created_by=True, prefix=("pointer",)),
+                *_zone_set_manifest_issues(self.manifest, ("manifest",)),
+            ],
+        )
+        return self
+
+
+class DefaultDemand(_gen.DefaultDemand):
+    """``DefaultDemand`` (``StudyArea.defaultDemand``, D-15) with RF-40: both revision IDs when
+    READY, ``failure`` exactly when FAILED, and ``failure.retryable`` from the code table."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(type(self).__name__, _default_demand_issues(self, ()))
+        return self
+
+
+class DefaultDemandInputs(_gen.DefaultDemandInputs):
+    """``DefaultDemandInputs`` (D-15) with RF-39: unique edges, none in the internal zone."""
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        raise_refinement_issues(
+            type(self).__name__,
+            refinements.check_default_demand_inputs(
+                internal_zone_id=self.internal_zone_id,
+                gateways=[(g.edge_id, g.zone_id) for g in self.gateway_edges],
+            ),
+        )
+        return self
+
+
 def is_newer_event(last_sequence: int | None, event: object) -> bool:
     """Whether ``event`` is newer than the last sequence seen (11.9).
 
@@ -1515,7 +1834,7 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "ComparisonListResponse": ComparisonListResponse,
         "EdgeMetricItem": EdgeMetricItem,
         "EdgeMetrics": EdgeMetrics,
-        "SidewalksFeatureCollection": SidewalksFeatureCollection,
+        "NetworkGeometry": NetworkGeometry,
         "RunPage": RunPage,
         "ScenarioPage": ScenarioPage,
         "CreateEvaluationRequest": CreateEvaluationRequest,
@@ -1523,6 +1842,15 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "EvaluationRequestView": EvaluationRequestView,
         "PlanningRequestAccepted": PlanningRequestAccepted,
         "PlanningRequestView": PlanningRequestView,
+        "CreateScenarioResponse": CreateScenarioResponse,
+        "StudyAreaPage": StudyAreaPage,
+        "ZoneSetPage": ZoneSetPage,
+        "ZoneSetWithManifest": ZoneSetWithManifest,
+        "DemandRevisionPage": DemandRevisionPage,
+        "DefaultDemandInputs": DefaultDemandInputs,
+        "DefaultDemand": DefaultDemand,
+        "SignalStateChunk": SignalStateChunk,
+        "SidewalksFeatureCollection": SidewalksFeatureCollection,
     }
 )
 __all__: Sequence[str] = (
@@ -1612,6 +1940,11 @@ __all__: Sequence[str] = (
     "EvaluationRequestView",
     "PlanningRequestAccepted",
     "PlanningRequestView",
+    "CreateScenarioResponse",
+    "StudyAreaPage",
+    "ZoneSetPage",
+    "ZoneSetWithManifest",
+    "DemandRevisionPage",
     "RunInputManifest",
     "CandidateIdMap",
     "UnroutableTrips",
@@ -1622,6 +1955,10 @@ __all__: Sequence[str] = (
     "ComparisonListResponse",
     "EdgeMetricItem",
     "EdgeMetrics",
+    "NetworkGeometry",
+    "DefaultDemandInputs",
+    "DefaultDemand",
+    "SignalStateChunk",
     "SidewalksFeatureCollection",
     "ReportMismatch",
     "check_report_against_comparison",

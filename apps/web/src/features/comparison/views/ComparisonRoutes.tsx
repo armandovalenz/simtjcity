@@ -19,10 +19,10 @@ export function ComparisonRoutes({ projectId, runSource }: ComparisonRoutesProps
       <Route
         index
         element={
-          <>
+          <div className="space-y-6">
             <RunPicker projectId={projectId} source={runSource} />
             <ComparisonList projectId={projectId} />
-          </>
+          </div>
         }
       />
       <Route path=":comparisonId" element={<ComparisonDetail projectId={projectId} />} />

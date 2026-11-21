@@ -4,6 +4,7 @@
 // The glyphs are drawn in their final dark color rather than as SDF masks (see README, deviations).
 import { IMAGE } from './layer-ids';
 import type { MapPort } from './map-port';
+import { MAP_COLOR } from './palette';
 
 export interface ImageSpec {
   readonly id: string;
@@ -12,8 +13,8 @@ export interface ImageSpec {
   readonly draw: (ctx: CanvasRenderingContext2D, size: number) => void;
 }
 
-const INK = '#111827';
-const ACCENT = '#7a2e0e';
+const INK = MAP_COLOR.ink;
+const ACCENT = MAP_COLOR.change;
 
 function poly(
   ctx: CanvasRenderingContext2D,
@@ -35,6 +36,20 @@ export const IMAGE_SPECS: readonly ImageSpec[] = [
     pixelRatio: 2,
     draw: (ctx, s) => {
       ctx.fillStyle = ACCENT;
+      poly(ctx, [
+        [s * 0.2, s * 0.25],
+        [s * 0.85, s * 0.5],
+        [s * 0.2, s * 0.75],
+      ]);
+    },
+  },
+  {
+    id: IMAGE.laneArrow,
+    size: 32,
+    pixelRatio: 2,
+    draw: (ctx, s) => {
+      // `--surface` (white) on the asphalt lane: a driving-direction arrow along the lane.
+      ctx.fillStyle = MAP_COLOR.marking;
       poly(ctx, [
         [s * 0.2, s * 0.25],
         [s * 0.85, s * 0.5],
@@ -67,7 +82,7 @@ export const IMAGE_SPECS: readonly ImageSpec[] = [
     draw: (ctx, s) => {
       ctx.fillStyle = INK;
       ctx.fillRect(s * 0.35, s * 0.1, s * 0.3, s * 0.8);
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = MAP_COLOR.textHalo;
       for (const y of [0.25, 0.5, 0.75]) {
         ctx.beginPath();
         ctx.arc(s * 0.5, s * y, s * 0.07, 0, Math.PI * 2);
@@ -80,9 +95,9 @@ export const IMAGE_SPECS: readonly ImageSpec[] = [
     size: 32,
     pixelRatio: 2,
     draw: (ctx, s) => {
-      ctx.fillStyle = '#0f6b3a';
+      ctx.fillStyle = MAP_COLOR.route;
       ctx.fillRect(s * 0.15, s * 0.15, s * 0.7, s * 0.7);
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = MAP_COLOR.textHalo;
       ctx.fillRect(s * 0.3, s * 0.3, s * 0.4, s * 0.25);
     },
   },

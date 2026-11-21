@@ -9,8 +9,8 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import '../../shared/a11y/base.css';
-import '../../shared/a11y/tokens.css';
+// The Tailwind theme (ADR-012) includes the tokens and base styles and sizes the map frame.
+import '../../shared/theme/theme.css';
 import { useMap } from '../../shared';
 import { IMAGE_SPECS } from './map/images';
 import { LAYER, SRC } from './map/layer-ids';
@@ -113,6 +113,14 @@ async function expectNoViolations(): Promise<void> {
   expect(results.violations, message).toEqual([]);
 }
 
+/** Opens every "Advanced" section: the precise inputs live there, behind the visual controls. */
+async function expandAdvanced(): Promise<void> {
+  await waitFor(() => {
+    const all = document.querySelectorAll('details');
+    expect(all.length).toBeGreaterThan(0);
+    for (const d of all) d.open = true;
+  });
+}
 describe('Feature: 2d-editor on a real MapLibre map (Requirements 1.4, 2.6, 6.3, 8.1)', () => {
   it('adds every source with promoteId "fid" and every layer, line layers below the basemap labels', async () => {
     await open();
@@ -165,7 +173,7 @@ describe('Feature: 2d-editor on a real MapLibre map (Requirements 1.4, 2.6, 6.3,
   it('selecting a road segment sets feature state on a SUMO-style ID (-E) and its twin', async () => {
     const user = userEvent.setup();
     await open();
-    await user.click(screen.getByRole('option', { name: 'Road segment: Avenida Revolución' }));
+    await user.click(screen.getByRole('option', { name: /^Road segment: Avenida Revolución/ }));
     await waitFor(() => {
       expect(map().getFeatureState({ source: SRC.edges, id: '-E' })).toMatchObject({
         selected: true,
@@ -185,6 +193,7 @@ describe('Feature: 2d-editor on a real MapLibre map (Requirements 1.4, 2.6, 6.3,
     await open();
     await user.click(screen.getByRole('option', { name: 'Intersection: b' }));
     for (const phase of ['phase-0', 'phase-1']) {
+      await expandAdvanced();
       const input = await screen.findByLabelText(`Phase ${phase} duration (seconds)`);
       await user.clear(input);
       await user.type(input, '1{Enter}');
@@ -209,7 +218,7 @@ describe('Feature: 2d-editor on a real MapLibre map (Requirements 1.4, 2.6, 6.3,
   it('draws the direction change as a dashed outline source when a direction is edited', async () => {
     const user = userEvent.setup();
     await open();
-    await user.click(screen.getByRole('option', { name: 'Road segment: Avenida Revolución' }));
+    await user.click(screen.getByRole('option', { name: /^Road segment: Avenida Revolución/ }));
     await user.click(screen.getByRole('radio', { name: 'One-way (forward)' }));
     await waitFor(() => {
       const source = map().getSource(SRC.changes) as
@@ -245,11 +254,12 @@ describe('Feature: 2d-editor keyboard and screen-reader path, P0 (Requirements 7
     screen.getByRole('listbox').focus();
     await user.keyboard('{Home}{Enter}');
     expect(label).toBeTruthy();
-    const input = await screen.findByLabelText('Phase phase-0 duration (seconds)');
-    input.focus();
-    await user.keyboard('{Control>}a{/Control}25{Enter}');
+    // The slider is keyboard-operable: arrow keys change the duration, one key press is one step.
+    const slider = await screen.findByRole('slider', { name: /Phase phase-0 duration/ });
+    slider.focus();
+    await user.keyboard('{ArrowRight}{ArrowRight}');
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
-    const save = screen.getByRole('button', { name: 'Save as new version' });
+    const save = screen.getByRole('button', { name: 'Apply changes' });
     save.focus();
     await user.keyboard('{Enter}');
     await waitFor(() => {
@@ -262,10 +272,11 @@ describe('Feature: 2d-editor keyboard and screen-reader path, P0 (Requirements 7
     const user = userEvent.setup();
     await open({ scene: { saveResponse: () => errorResult('VERSION_CONFLICT') } });
     await user.click(screen.getByRole('option', { name: 'Intersection: b' }));
+    await expandAdvanced();
     const input = await screen.findByLabelText('Phase phase-0 duration (seconds)');
     await user.clear(input);
     await user.type(input, '25{Enter}');
-    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Someone saved a newer version',
     });
@@ -285,7 +296,7 @@ describe('Feature: 2d-editor keyboard and screen-reader path, P0 (Requirements 7
   it('the Inspector heading and the status announcements are reachable by assistive technology', async () => {
     const user = userEvent.setup();
     await open();
-    await user.click(screen.getByRole('option', { name: 'Road segment: Calle Segunda' }));
+    await user.click(screen.getByRole('option', { name: /^Road segment: Calle Segunda/ }));
     const inspector = must(
       screen.getByRole('heading', { name: 'Selected feature' }).closest('section'),
     );
@@ -318,6 +329,7 @@ describe.each(['en-US', 'es-MX'] as const)('Feature: 2d-editor axe WCAG 2.2 AA, 
         name: locale === 'en-US' ? 'Intersection: b' : 'Intersección: b',
       }),
     );
+    await expandAdvanced();
     for (const phase of ['phase-0', 'phase-1']) {
       const input = await screen.findByLabelText(
         locale === 'en-US'
@@ -343,6 +355,7 @@ describe.each(['en-US', 'es-MX'] as const)('Feature: 2d-editor axe WCAG 2.2 AA, 
         name: locale === 'en-US' ? 'Intersection: b' : 'Intersección: b',
       }),
     );
+    await expandAdvanced();
     const input = await screen.findByLabelText(
       locale === 'en-US'
         ? 'Phase phase-0 duration (seconds)'
@@ -352,7 +365,7 @@ describe.each(['en-US', 'es-MX'] as const)('Feature: 2d-editor axe WCAG 2.2 AA, 
     await user.type(input, '25{Enter}');
     await user.click(
       screen.getByRole('button', {
-        name: locale === 'en-US' ? 'Save as new version' : 'Guardar como versión nueva',
+        name: locale === 'en-US' ? 'Apply changes' : 'Aplicar cambios',
       }),
     );
     await screen.findByRole('alertdialog');

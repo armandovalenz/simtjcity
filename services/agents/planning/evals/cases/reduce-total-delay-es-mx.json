@@ -1,0 +1,33 @@
+{
+  "caseId": "reduce-total-delay-es-mx",
+  "kind": "goal",
+  "request": {
+    "goal": "reduce_total_delay",
+    "locale": "es-MX"
+  },
+  "expect": {
+    "status": "SUCCEEDED",
+    "kept": 1,
+    "rejectionReasons": []
+  },
+  "turns": [
+    {
+      "tool": "get_network_summary",
+      "id": "tu-1",
+      "input": {}
+    },
+    {
+      "tool": "get_signal_programs",
+      "id": "tu-2",
+      "input": {}
+    },
+    {
+      "tool": "get_baseline_run_metrics",
+      "id": "tu-3",
+      "input": {}
+    },
+    {
+      "text": "{\"requiresUserApproval\": true, \"candidates\": [{\"candidateId\": \"cand-a\", \"operations\": [{\"opId\": \"op-a1\", \"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"285734961\", \"phaseId\": \"phase-2\", \"durationSeconds\": 45}], \"rationale\": \"La demora total en la corrida base es de 15320 segundos. Considera equilibrar este semáforo dando 45 segundos a su tercera fase.\", \"assumptions\": [\"La demanda es sintética, no observada. (demand-fixture-zona-rio-v1)\", \"Los demás semáforos siguen como en la versión de escenario de origen.\"], \"risks\": [\"El tránsito transversal puede formar filas más largas en horas pico.\"], \"expectedDirection\": {\"metric\": \"totalDelaySeconds\", \"direction\": \"DECREASE\"}, \"validated\": false}]}"
+    }
+  ]
+}

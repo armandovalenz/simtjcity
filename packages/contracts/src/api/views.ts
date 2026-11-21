@@ -16,6 +16,7 @@ import { boundedPositiveNumber, boundedString } from '../primitives/bounded.js';
 import { AxisAlignedBoxSchema } from '../primitives/geo.js';
 import { ID_SCHEMAS } from '../primitives/ids.js';
 import { UtcTimestampSchema } from '../primitives/time.js';
+import { originFields, refineOrigin } from '../demand/default-demand.js';
 
 /** The only area method: geodesic area on the WGS84 ellipsoid. */
 export const AREA_METHOD_WGS84 = 'WGS84_ELLIPSOID_GEODESIC' as const;
@@ -28,14 +29,21 @@ export const FixtureBoundaryResponseSchema = z.strictObject({
 
 export type FixtureBoundaryResponse = z.infer<typeof FixtureBoundaryResponseSchema>;
 
-export const DemandPointerViewSchema = z.strictObject({
-  demandRevisionId: ID_SCHEMAS.demand,
-  networkRevisionId: ID_SCHEMAS.net,
-  zoneSetRevisionId: ID_SCHEMAS.zones,
-  synthetic: z.literal(true),
-  dataLabel: z.literal(SYNTHETIC_DEMAND),
-  createdAt: UtcTimestampSchema,
-});
+// `origin` is optional, absent means `USER`, and `assumptionsVersion` is present exactly when `origin`
+// is `DEFAULT` (D-15, DC-43, RF-37).
+export const DemandPointerViewSchema = z
+  .strictObject({
+    demandRevisionId: ID_SCHEMAS.demand,
+    networkRevisionId: ID_SCHEMAS.net,
+    zoneSetRevisionId: ID_SCHEMAS.zones,
+    synthetic: z.literal(true),
+    dataLabel: z.literal(SYNTHETIC_DEMAND),
+    createdAt: UtcTimestampSchema,
+    ...originFields,
+  })
+  .superRefine((value, ctx) => {
+    refineOrigin(value, ctx, false);
+  });
 
 export type DemandPointerView = z.infer<typeof DemandPointerViewSchema>;
 

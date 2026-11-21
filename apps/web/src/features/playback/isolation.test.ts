@@ -70,9 +70,9 @@ describe('playback isolation', () => {
     expect(hits.map((f) => relative(here, f))).toEqual([]);
   });
 
-  // Task 31.6. The lint block belongs in apps/web/eslint.config.js (a web-shell-agent file, requested
-  // as X-14); until it merges this source scan holds the same rule (18.7, 18.8).
-  it('keeps the pedestrian modules from importing any traffic module (18.7, 18.8)', () => {
+  // Task 42.6. The lint block belongs in apps/web/eslint.config.js (a web-shell-agent file, requested
+  // as X-14); until it merges this source scan holds the same rule (23.7, 23.8).
+  it('keeps the pedestrian modules from importing any traffic module (23.7, 23.8)', () => {
     const traffic =
       /from\s+['"][^'"]*(vehicle-layer|telemetry-layer|congestion-layer|session\/edge-metrics|session\/live-feed-binding|\/chunks\/|camera-controller)[^'"]*['"]/;
     const pedestrianFiles = FILES.filter((f) => /layers\/pedestrian-|\/pedestrians\//.test(f));

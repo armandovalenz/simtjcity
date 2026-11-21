@@ -18,6 +18,8 @@ export interface EditorLogEntry {
   readonly zoneSetRevisionId?: string;
   readonly demandRevisionId?: string;
   readonly odCellCount?: number;
+  /** `StudyArea.defaultDemand.status` (27.15). */
+  readonly defaultDemandStatus?: string;
 }
 
 const KEYS = [
@@ -35,6 +37,7 @@ const KEYS = [
   'zoneSetRevisionId',
   'demandRevisionId',
   'odCellCount',
+  'defaultDemandStatus',
 ] as const;
 
 /** Copies only the closed key set; anything else passed through a cast is dropped. */

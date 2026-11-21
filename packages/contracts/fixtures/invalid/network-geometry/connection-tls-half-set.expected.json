@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/connections/0/tlsId"
+  ],
+  "fieldCodes": {
+    "/connections/0/tlsId": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "28.6"
+  ],
+  "refinements": []
+}

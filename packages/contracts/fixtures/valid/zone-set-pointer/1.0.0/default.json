@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0.0",
+  "projectId": "prj-tijuana",
+  "areaId": "area-zona-rio",
+  "zoneSetRevisionId": "zones-001",
+  "parentZoneSetRevisionId": null,
+  "networkRevisionId": "net-osm001",
+  "manifestS3Key": "projects/prj-tijuana/areas/area-zona-rio/zone-sets/zones-001/manifest.json",
+  "manifestChecksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "status": "READY",
+  "createdBy": "00000000-0000-0000-0000-000000000000",
+  "createdAt": "2026-10-31T12:00:00Z",
+  "origin": "DEFAULT",
+  "assumptionsVersion": "default-demand-1.0.0"
+}

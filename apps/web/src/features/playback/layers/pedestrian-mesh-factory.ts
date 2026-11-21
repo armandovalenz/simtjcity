@@ -1,4 +1,4 @@
-// Pedestrian meshes (Requirements 18.1, 18.2). Three low-poly geometries, one InstancedMesh each, so
+// Pedestrian meshes (Requirements 23.1, 23.2). Three low-poly geometries, one InstancedMesh each, so
 // the layer is three draw calls for any figure count: torso and head merged, and a left and a right
 // leg pivoted at the hip. About 1.7 m tall, nose along +y, base at z = 0. A neutral grey-brown
 // palette that no vehicle class uses (the vehicle colors are Okabe-Ito).

@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/manifest/gatewayToleranceMeters"
+  ],
+  "fieldCodes": {
+    "/manifest/gatewayToleranceMeters": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

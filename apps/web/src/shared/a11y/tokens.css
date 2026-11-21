@@ -1,14 +1,88 @@
+/* The one token source for the SimTJ City design system (ADR-012; light theme after the design/screens palette).
+   Plain CSS custom properties with no Tailwind directives, so browser tests and features can
+   import this file alone. `theme/theme.css` maps these names into Tailwind v4 with `@theme inline`.
+   `a11y/tokens.ts` mirrors the color values, and `theme/theme.test.ts` keeps the two in step and
+   checks the WCAG AA contrast of every text/background pair.
+   Red, amber and green stay reserved for status and data; chrome uses blue and neutral greys. */
 :root {
-  --surface: #121826;
-  --surface-raised: #1b2335;
-  --primary: #4f46e5;
-  --on-surface: #e6e9f2;
-  --focus-ring: #a5b4fc;
-  --label-fg: #e0e7ff;
-  --label-bg: #1e1b4b;
+  color-scheme: light;
+
+  /* Surfaces and text (Google Cloud console style) */
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-sunken: #f8f9fa;
+  --surface-overlay: #f1f3f4;
+  --surface-hover: #f1f3f4;
+  --on-surface: #202124;
+  --on-surface-muted: #5f6368;
+  --border: #dadce0;
+  --border-strong: #80868b;
+  /* Primary action and its tonal container */
+  --primary: #1a73e8;
+  --primary-hover: #1557b0;
+  --on-primary: #ffffff;
+  --primary-container: #e8f0fe;
+  --on-primary-container: #174ea6;
+  /* Destructive action, error text, and status containers */
+  --danger: #d93025;
+  --danger-hover: #b31412;
+  --on-danger: #ffffff;
+  --danger-text: #c5221f;
+  --danger-container: #fce8e6;
+  --on-danger-container: #a50e0e;
+  --warning-container: #fcecb5;
+  --on-warning-container: #5c3c00;
+  --success-container: #e6f4ea;
+  --on-success-container: #137333;
+  /* Focus ring: 2 px outline, 2 px offset, at least 3:1 on every surface */
+  --focus-ring: #1a73e8;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  /* Label bar */
+  --label-fg: #174ea6;
+  --label-bg: #e8f0fe;
+  /* Truthfulness chips. Each is also spelled out in text, so color is never the only cue. */
+  --live-fg: #0d652d;
+  --live-bg: #e6f4ea;
+  --replay-fg: #5b2a9e;
+  --replay-bg: #f3e8fd;
+  --synthetic-fg: #5c3c00;
+  --synthetic-bg: #fcecb5;
+  --simulated-fg: #174ea6;
+  --simulated-bg: #e8f0fe;
+  /* Floating map overlays (legend, scale, info cards) */
+  --map-overlay-bg: #ffffff;
+  --map-overlay-fg: #202124;
+  --map-overlay-border: #dadce0;
+  /* Elevation: flat cards with a 1 px border, a subtle shadow when raised or hovered */
+  --elevation-raised: 0 1px 2px rgb(60 64 67 / 30%), 0 1px 3px 1px rgb(60 64 67 / 15%);
+  --elevation-overlay: 0 1px 3px rgb(60 64 67 / 30%), 0 4px 8px 3px rgb(60 64 67 / 15%);
+  /* Spacing (4 px base), radii (ROUND_EIGHT) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-8: 3rem;
+  --corner-sm: 0.25rem;
+  --corner-md: 0.5rem;
+  --corner-lg: 0.75rem;
+
+  /* Type */
+  --family-headline: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --family-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --family-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --type-xs: 0.75rem;
+  --type-sm: 0.875rem;
+  --type-base: 1rem;
+  --type-lg: 1.125rem;
+  --type-xl: 1.25rem;
+  --type-2xl: 1.5rem;
+  --type-3xl: 1.875rem;
 }
 
 :focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }

@@ -1,4 +1,4 @@
-// Pedestrian_Layer tests (task 31.5; Requirements 18.1, 18.2, 18.13, 18.21, 18.25, 18.26). The Three.js
+// Pedestrian_Layer tests (task 42.5; Requirements 23.1, 23.2, 23.13, 23.21, 23.25, 23.26). The Three.js
 // renderer is replaced by a recording stub because jsdom has no WebGL2; the real-WebGL check of the two
 // renderers together is `integration/pedestrians.browser.test.tsx`.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -84,7 +84,7 @@ function setup(plan = planOf('run-local-42-d6864ce0', 10)): Setup {
   return { layer, clock, zoom, reduced, errors, mount, frame };
 }
 
-describe('layer order (18.1)', () => {
+describe('layer order (23.1)', () => {
   it('draws the pedestrians between the buildings and the vehicles', () => {
     const order = [...LAYER_ORDER] as string[];
     expect(order.indexOf(LAYER_IDS.pedestrians)).toBe(order.indexOf(LAYER_IDS.buildings) + 1);
@@ -123,7 +123,7 @@ describe('Pedestrian_Layer', () => {
     },
   );
 
-  it('skips matrix updates and draw calls when the figures have faded out at overview zoom (18.26)', () => {
+  it('skips matrix updates and draw calls when the figures have faded out at overview zoom (23.26)', () => {
     const s = setup();
     s.mount();
     s.zoom.value = 12;
@@ -141,7 +141,7 @@ describe('Pedestrian_Layer', () => {
     expect((m.body.material as MeshLambertMaterial).opacity).toBeCloseTo(0.5, 12);
   });
 
-  it('advances Pedestrian_Time at the capped visual speed at 16x, freezes it when paused, and resyncs on a seek (18.25)', () => {
+  it('advances Pedestrian_Time at the capped visual speed at 16x, freezes it when paused, and resyncs on a seek (23.25)', () => {
     const s = setup();
     s.mount();
     s.frame();
@@ -162,7 +162,7 @@ describe('Pedestrian_Layer', () => {
     expect(s.layer.time()).toBe(33);
   });
 
-  it('draws the time-zero state under reduced motion (18.13)', () => {
+  it('draws the time-zero state under reduced motion (23.13)', () => {
     const s = setup();
     s.mount();
     s.reduced.value = true;
@@ -176,7 +176,7 @@ describe('Pedestrian_Layer', () => {
     expect(Array.from(m.body.instanceMatrix.array as Float32Array)).toEqual(at0);
   });
 
-  it('disposes geometries, materials and the renderer across two replays (18.21)', () => {
+  it('disposes geometries, materials and the renderer across two replays (23.21)', () => {
     const geometryDispose: number[] = [];
     for (let replay = 0; replay < 2; replay += 1) {
       const s = setup();

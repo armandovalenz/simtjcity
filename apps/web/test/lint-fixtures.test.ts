@@ -128,7 +128,7 @@ describe('i18n literal rules cover restricted attributes without jsx-no-literals
   });
 });
 
-describe('pedestrian isolation (task 31.6)', () => {
+describe('pedestrian isolation (task 42.6)', () => {
   const PEDESTRIAN_PATHS = [
     'src/features/playback/layers/pedestrian-layer.ts',
     'src/features/playback/layers/pedestrian-mesh-factory.ts',

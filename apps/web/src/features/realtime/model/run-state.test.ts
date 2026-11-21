@@ -30,7 +30,7 @@ describe('toRunStateSnapshot', () => {
       lastEventAt: 10,
       lastEventsSequence: 4_000_100,
       lastTelemetrySequence: 4_000_101,
-      latestTelemetry: { simTimeSeconds: 12.5, vehicles },
+      latestTelemetry: { simTimeSeconds: 12.5, part: 1, partCount: 1, vehicles },
       warnings: Array.from({ length: 100 }, (_, i) => ({
         sequence: 4_000_000 + i,
         code: 'W',

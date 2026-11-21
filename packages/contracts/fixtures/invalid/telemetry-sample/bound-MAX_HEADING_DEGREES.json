@@ -1,5 +1,7 @@
 {
   "simTimeSeconds": 120,
+  "part": 1,
+  "partCount": 1,
   "vehicles": [
     {
       "vehicleId": "veh1",
@@ -8,7 +10,8 @@
         32.5
       ],
       "speedMps": 12.5,
-      "headingDeg": 360
+      "headingDeg": 360,
+      "vehicleType": "passenger"
     }
   ]
 }

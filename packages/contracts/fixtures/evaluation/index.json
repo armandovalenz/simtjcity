@@ -314,6 +314,26 @@
       "fieldCodes": {
         "/candidates/0/expectedDirection/direction": "INVALID_ENUM"
       }
+    },
+    {
+      "file": "invalid/planning-create-missing-locale.json",
+      "contract": "CreatePlanningRequest",
+      "paths": [
+        "/locale"
+      ],
+      "fieldCodes": {
+        "/locale": "REQUIRED"
+      }
+    },
+    {
+      "file": "invalid/planning-create-missing-goal.json",
+      "contract": "CreatePlanningRequest",
+      "paths": [
+        "/goal"
+      ],
+      "fieldCodes": {
+        "/goal": "REQUIRED"
+      }
     }
   ]
 }

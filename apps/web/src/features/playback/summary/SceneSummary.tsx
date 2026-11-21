@@ -2,10 +2,11 @@
 // region, so it never interrupts a screen reader on a tick. The caller refreshes the model at 1 Hz.
 import type { ReactElement } from 'react';
 import type { SceneSummaryModel } from '@simtj/playback';
-import { useT } from '../../../shared';
+import { Panel, useT } from '../../../shared';
 import { PEDESTRIAN_NOTE_KEY } from '../pedestrians/PedestrianLabel';
 import type { PedestrianNote } from '../pedestrians/use-pedestrian-session';
 import { usePlaybackT } from '../pending-catalog';
+import { useSceneT } from '../scene/scene-catalog';
 
 const MODE_KEY = {
   LIVE: 'labels.live',
@@ -20,22 +21,27 @@ export function SceneSummary({
   ambientNote = null,
 }: {
   model: SceneSummaryModel;
-  /** Sidewalk disclosure of 18.28 and 18.29, shown with the ambient line. */
+  /** Sidewalk disclosure of 23.28 and 23.29, shown with the ambient line. */
   ambientNote?: PedestrianNote;
 }): ReactElement {
   const t = useT();
   const tp = usePlaybackT();
-  const { selected, camera } = model;
+  const st = useSceneT();
+  const { selected, camera, scene } = model;
   return (
-    <section aria-labelledby="pb-scene-summary-title">
-      <h2 id="pb-scene-summary-title">{t('playback.sceneSummary.title')}</h2>
-      <dl>
-        <dt>{t('playback.sceneSummary.mode')}</dt>
-        <dd>{t(MODE_KEY[model.mode])}</dd>
-        <dt>{t('playback.sceneSummary.time')}</dt>
-        <dd>{t('playback.timeOf', { time: model.timeText, duration: model.durationText })}</dd>
-        <dt>{t('playback.sceneSummary.shown')}</dt>
-        <dd>
+    <Panel aria-labelledby="pb-scene-summary-title" className="mt-3">
+      <h2 id="pb-scene-summary-title" className="m-0 mb-3 text-lg font-semibold">
+        {t('playback.sceneSummary.title')}
+      </h2>
+      <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+        <dt className="font-medium text-muted">{t('playback.sceneSummary.mode')}</dt>
+        <dd className="m-0">{t(MODE_KEY[model.mode])}</dd>
+        <dt className="font-medium text-muted">{t('playback.sceneSummary.time')}</dt>
+        <dd className="m-0">
+          {t('playback.timeOf', { time: model.timeText, duration: model.durationText })}
+        </dd>
+        <dt className="font-medium text-muted">{t('playback.sceneSummary.shown')}</dt>
+        <dd className="m-0">
           {model.shownCount === model.totalCount
             ? String(model.shownCount)
             : t('playback.sceneSummary.shownOf', {
@@ -43,9 +49,9 @@ export function SceneSummary({
                 total: String(model.totalCount),
               })}
         </dd>
-        <dt>{t('playback.sceneSummary.byClass')}</dt>
-        <dd>
-          <ul>
+        <dt className="font-medium text-muted">{t('playback.sceneSummary.byClass')}</dt>
+        <dd className="m-0">
+          <ul className="m-0 list-none p-0">
             {model.perGroup.map((g) => (
               <li key={g.key}>
                 {t('playback.sceneSummary.classCount', {
@@ -56,8 +62,8 @@ export function SceneSummary({
             ))}
           </ul>
         </dd>
-        <dt>{tp('camera.group')}</dt>
-        <dd>
+        <dt className="font-medium text-muted">{tp('camera.group')}</dt>
+        <dd className="m-0">
           {camera.mode === 'follow' && camera.followed !== undefined
             ? tp('camera.summary.mode.follow', {
                 vehicle: t(`playback.vehicleType.${camera.followed.key}`),
@@ -71,28 +77,32 @@ export function SceneSummary({
         </dd>
         {model.ambient === null ? null : (
           <>
-            <dt>{tp('pedestrians.label')}</dt>
-            <dd>{tp('pedestrians.summary', { count: String(model.ambient.count) })}</dd>
+            <dt className="font-medium text-muted">{tp('pedestrians.label')}</dt>
+            <dd className="m-0">
+              {tp('pedestrians.summary', { count: String(model.ambient.count) })}
+            </dd>
             {ambientNote === null ? null : (
-              <dd data-testid="pedestrian-summary-note">{tp(PEDESTRIAN_NOTE_KEY[ambientNote])}</dd>
+              <dd className="m-0" data-testid="pedestrian-summary-note">
+                {tp(PEDESTRIAN_NOTE_KEY[ambientNote])}
+              </dd>
             )}
           </>
         )}
         {selected === null ? null : (
           <>
-            <dt>
+            <dt className="font-medium text-muted">
               {t(
                 selected.kind === 'edge'
                   ? 'playback.sceneSummary.selected'
                   : 'playback.sceneSummary.selectedJunction',
               )}
             </dt>
-            <dd>
+            <dd className="m-0">
               <p>{selected.name ?? selected.id}</p>
               {selected.metrics === 'unavailable' ? (
                 <p>{t('playback.sceneSummary.metricsUnavailable')}</p>
               ) : (
-                <ul>
+                <ul className="m-0 list-none p-0">
                   <li>
                     {t('playback.sceneSummary.meanSpeed', {
                       value: round(selected.metrics.meanSpeedMps),
@@ -114,8 +124,49 @@ export function SceneSummary({
           </>
         )}
       </dl>
-      {model.terrainNote ? <p>{t('playback.terrainNote')}</p> : null}
-      <p>{t('playback.simulatedNote')}</p>
-    </section>
+      {scene === undefined ? null : (
+        <div className="mt-3 flex flex-col gap-1 text-sm">
+          {scene.mode === 'ABSENT' ? null : (
+            <>
+              <p className="m-0">
+                {st('scene.laneSummary', {
+                  lanes: String(scene.lanes),
+                  junctions: String(scene.junctions),
+                })}
+              </p>
+              <p className="m-0">
+                {st('scene.signalizedSummary', { count: String(scene.signalizedJunctions) })}
+              </p>
+              <p className="m-0">
+                {scene.mode === 'NO_SIGNALS'
+                  ? st('scene.noSignals')
+                  : scene.mode === 'STATES' && scene.signalCounts !== null
+                    ? st('scene.signalSummary', {
+                        red: String(scene.signalCounts.red),
+                        yellow: String(scene.signalCounts.yellow),
+                        green: String(scene.signalCounts.green),
+                        off: String(scene.signalCounts.off),
+                        unknown: String(scene.signalCounts.unknown),
+                      })
+                    : st('scene.signalsUnavailable')}
+              </p>
+              {scene.mode === 'NO_SIGNALS' ? null : (
+                <p className="m-0 text-muted">{st('scene.schematicHeads')}</p>
+              )}
+            </>
+          )}
+          {scene.transit === 'noTransitLines' ? (
+            <p className="m-0">{st('scene.noTransit')}</p>
+          ) : null}
+          <p className="m-0 text-muted">{st('scene.simulatedNote')}</p>
+        </div>
+      )}
+      {model.terrainNote ? (
+        <p className="mt-3 text-sm text-muted">{t('playback.terrainNote')}</p>
+      ) : null}
+      <p className="mt-3 inline-block rounded-md bg-simulated-bg px-3 py-1 text-sm font-medium text-simulated-fg">
+        {t('playback.simulatedNote')}
+      </p>
+    </Panel>
   );
 }

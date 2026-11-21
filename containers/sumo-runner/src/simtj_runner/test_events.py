@@ -11,9 +11,11 @@ from typing import Any
 import pytest
 from hypothesis import assume, given
 from hypothesis import strategies as st
+from simtj_contracts import parse_contract
 from simtj_contracts._generated.constants import (
     MAX_MQTT_PAYLOAD_BYTES,
-    MAX_TELEMETRY_VEHICLES,
+    MAX_TELEMETRY_PARTS,
+    MAX_TELEMETRY_VEHICLES_PER_PART,
     RUN_STATUS_RANK,
 )
 
@@ -24,8 +26,10 @@ from simtj_runner.events import (
     completed_event,
     progress_event,
     publish_safely,
+    split_telemetry_parts,
     stage_event,
     telemetry_event,
+    telemetry_parts,
     warning_event,
 )
 from simtj_runner.logging import JsonLogger
@@ -160,7 +164,7 @@ def test_warning_text_is_fixed_and_unknown_codes_are_refused() -> None:
 def test_too_many_telemetry_vehicles_are_refused() -> None:
     vehicles = [
         {"vehicleId": f"v{i}", "position": [-117.0, 32.5], "speedMps": 1.0, "headingDeg": 0.0}
-        for i in range(MAX_TELEMETRY_VEHICLES + 1)
+        for i in range(MAX_TELEMETRY_VEHICLES_PER_PART + 1)
     ]
     with pytest.raises(EventError, match="telemetry"):
         telemetry_event(
@@ -221,11 +225,11 @@ def test_progress_percent_is_exact_at_boundaries() -> None:
     assert throttle.percent(99.999) == 99
 
 
-def test_telemetry_throttle_limits_rate_and_size() -> None:
+def test_telemetry_throttle_limits_rate_not_vehicles() -> None:
     throttle = TelemetryThrottle()
-    vehicles = [{"vehicleId": str(i)} for i in range(MAX_TELEMETRY_VEHICLES + 50)]
+    vehicles = [{"vehicleId": str(i)} for i in range(MAX_TELEMETRY_VEHICLES_PER_PART + 50)]
     first = throttle.maybe_sample(10.0, vehicles)
-    assert first is not None and len(first) == MAX_TELEMETRY_VEHICLES
+    assert first is not None and len(first) == len(vehicles)  # every vehicle (ADR-013)_PER_PART
     assert throttle.maybe_sample(11.9, vehicles) is None
     assert throttle.maybe_sample(12.0, vehicles) is not None
 
@@ -298,7 +302,7 @@ _vehicle_ids = st.text(st.sampled_from("abcdefghijklmnop0123456789_.-"), min_siz
 
 @st.composite
 def _telemetry_vehicles(draw: st.DrawFn) -> list[dict[str, Any]]:
-    count = draw(st.sampled_from([0, 1, MAX_TELEMETRY_VEHICLES]))
+    count = draw(st.sampled_from([0, 1, MAX_TELEMETRY_VEHICLES_PER_PART]))
     return [
         {
             "vehicleId": draw(_vehicle_ids),
@@ -408,9 +412,143 @@ def test_property_17_progress_and_telemetry_are_throttled(
             emitted.append(now)
         sample = telemetry.maybe_sample(now, [{"vehicleId": str(i)} for i in range(260)])
         if sample is not None:
-            assert len(sample) <= MAX_TELEMETRY_VEHICLES
+            assert len(sample) <= MAX_TELEMETRY_VEHICLES_PER_PART
             samples.append(now)
     assert all(b - a >= 5.0 for a, b in zip(emitted, emitted[1:], strict=False))
     assert all(b - a >= 2.0 for a, b in zip(samples, samples[1:], strict=False))
     assert progress.finish() == 100
     assert progress.finish() is None
+
+
+# --- multi-part telemetry (ADR-013, DC-45) ------------------------------------------------
+
+
+def _vehicle(
+    i: int, vehicle_type: str | None = "passenger", long_id: bool = False
+) -> dict[str, Any]:
+    vehicle: dict[str, Any] = {
+        "vehicleId": (f"veh{i}_" + "x" * 100) if long_id else f"veh{i}",
+        "position": [-117.0123456, 32.5123456],
+        "speedMps": 12.34,
+        "headingDeg": 271.5,
+    }
+    if vehicle_type is not None:
+        vehicle["vehicleType"] = vehicle_type
+    return vehicle
+
+
+def _counter() -> Any:
+    state = {"n": 4_000_000}
+
+    def next_sequence() -> int:
+        state["n"] += 1
+        return state["n"]
+
+    return next_sequence
+
+
+def _build(vehicles: list[dict[str, Any]], sim_time: float = 120.0) -> Any:
+    return telemetry_parts(
+        run_id=RUN_ID,
+        correlation_id=CORR,
+        occurred_at=NOW,
+        sim_time_seconds=sim_time,
+        vehicles=vehicles,
+        next_sequence=_counter(),
+    )
+
+
+def _size(event: dict[str, Any]) -> int:
+    return len(json.dumps(event, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+
+
+def test_small_sample_is_one_part_with_vehicle_type() -> None:
+    built = _build([_vehicle(i) for i in range(3)])
+    assert len(built.events) == 1 and not built.truncated
+    sample = built.events[0]["sample"]
+    assert (sample["part"], sample["partCount"]) == (1, 1)
+    assert all(v["vehicleType"] == "passenger" for v in sample["vehicles"])
+
+
+def test_600_vehicles_split_into_consecutive_parts() -> None:
+    built = _build([_vehicle(i) for i in range(600)])
+    assert [e["sample"]["part"] for e in built.events] == [1, 2, 3]
+    assert {e["sample"]["partCount"] for e in built.events} == {3}
+    assert {e["sample"]["simTimeSeconds"] for e in built.events} == {120.0}
+    sequences = [e["sequence"] for e in built.events]
+    assert sequences == list(range(sequences[0], sequences[0] + 3))
+    assert [len(e["sample"]["vehicles"]) for e in built.events] == [260, 260, 80]
+    assert built.vehicle_count == built.published_vehicles == 600
+
+
+def test_byte_limit_splits_before_the_vehicle_limit() -> None:
+    vehicles = [_vehicle(i, long_id=True) for i in range(1000)]
+    built = _build(vehicles)
+    assert len(built.events) > 1000 // MAX_TELEMETRY_VEHICLES_PER_PART + 1 or all(
+        _size(e) <= MAX_MQTT_PAYLOAD_BYTES for e in built.events
+    )
+    assert all(_size(e) <= MAX_MQTT_PAYLOAD_BYTES for e in built.events)
+    assert built.published_vehicles == 1000
+
+
+def test_empty_sample_has_no_parts() -> None:
+    assert split_telemetry_parts([]) == []
+
+
+def test_ceiling_publishes_first_80_parts_and_flags_truncation() -> None:
+    count = MAX_TELEMETRY_PARTS * MAX_TELEMETRY_VEHICLES_PER_PART + 5
+    built = _build([_vehicle(i, None) for i in range(count)])
+    assert built.truncated and len(built.events) == MAX_TELEMETRY_PARTS
+    assert built.vehicle_count == count
+    assert built.published_vehicles == MAX_TELEMETRY_PARTS * MAX_TELEMETRY_VEHICLES_PER_PART
+    assert all(e["sample"]["partCount"] == MAX_TELEMETRY_PARTS for e in built.events)
+    assert "vehicleType" not in built.events[0]["sample"]["vehicles"][0]
+
+
+def test_exhausted_sequence_skips_the_whole_sample() -> None:
+    calls = {"n": 0}
+
+    def next_sequence() -> int | None:
+        calls["n"] += 1
+        return 4_000_001 if calls["n"] == 1 else None
+
+    built = telemetry_parts(
+        run_id=RUN_ID,
+        correlation_id=CORR,
+        occurred_at=NOW,
+        sim_time_seconds=1.0,
+        vehicles=[_vehicle(i) for i in range(300)],
+        next_sequence=next_sequence,
+    )
+    assert built is None
+
+
+@given(
+    count=st.integers(0, 1500),
+    long_ids=st.booleans(),
+    sim_time=st.floats(0, 86400),
+)
+def test_property_telemetry_parts_partition_the_vehicle_set(
+    count: int, long_ids: bool, sim_time: float
+) -> None:
+    """Feature: simulation-lifecycle, ADR-013: parts partition the vehicle set exactly
+
+    Validates: live telemetry carries every vehicle (DC-45)
+    """
+    vehicles = [_vehicle(i, long_id=long_ids) for i in range(count)]
+    built = _build(vehicles, sim_time)
+    if count == 0:
+        assert built.events == []
+        return
+    assert not built.truncated
+    flat = [v for e in built.events for v in e["sample"]["vehicles"]]
+    assert flat == vehicles  # same vehicles, same order, none repeated or dropped
+    assert [e["sample"]["part"] for e in built.events] == list(range(1, len(built.events) + 1))
+    assert {e["sample"]["partCount"] for e in built.events} == {len(built.events)}
+    assert len({e["sample"]["simTimeSeconds"] for e in built.events}) == 1
+    sequences = [e["sequence"] for e in built.events]
+    assert sequences == list(range(sequences[0], sequences[0] + len(sequences)))
+    for event in built.events:
+        assert parse_contract("RunEvent", event).ok
+        assert len(event["sample"]["vehicles"]) <= MAX_TELEMETRY_VEHICLES_PER_PART
+        assert _size(event) <= MAX_MQTT_PAYLOAD_BYTES

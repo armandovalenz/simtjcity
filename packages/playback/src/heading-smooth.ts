@@ -1,4 +1,4 @@
-// Smoothed visual heading (Requirement 16.21, P1). The circular mean of the Interpolator
+// Smoothed visual heading (Requirement 21.21, P1). The circular mean of the Interpolator
 // headings over the preceding window of simulation time, so a corner turn is spread over
 // the window instead of stepping. Visual only: it changes no position, no decoded
 // `headingDeg` and no Scene_Summary value, and it keeps no state, so it depends only on

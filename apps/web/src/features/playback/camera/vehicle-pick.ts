@@ -1,4 +1,4 @@
-// Click-to-follow (Requirement 17.2). On a MapLibre `click` in `free` mode, projects the visible
+// Click-to-follow (Requirement 22.2). On a MapLibre `click` in `free` mode, projects the visible
 // vehicles at click time only and follows the nearest one inside the pick radius. A drag does not
 // produce a `click`, so a pan never starts a follow.
 import {

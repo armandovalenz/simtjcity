@@ -26,9 +26,9 @@
             ],
             "type": "object"
           },
-          "maxItems": 9999,
+          "maxItems": 10101,
           "type": "array",
-          "x-simtj-bound": "MAX_TRAJECTORY_KEYS"
+          "x-simtj-bound": "MAX_ARTIFACT_CHECKSUMS"
         },
         "candidateIdMapKey": {
           "maxLength": 1024,
@@ -55,6 +55,29 @@
           "minLength": 1,
           "type": "string",
           "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+        },
+        "inputSummary": {
+          "additionalProperties": false,
+          "properties": {
+            "signalizedJunctionCount": {
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_NETWORK_GEOMETRY_JUNCTIONS"
+            },
+            "transitRouteCount": {
+              "maximum": 200,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_OPERATIONS_PER_PATCH_SET"
+            }
+          },
+          "required": [
+            "transitRouteCount",
+            "signalizedJunctionCount"
+          ],
+          "title": "InputSummary",
+          "type": "object"
         },
         "labels": {
           "items": {
@@ -380,6 +403,52 @@
           "type": "integer",
           "x-simtj-bound": "MAX_SEED"
         },
+        "signalStateChunks": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "chunkIndex": {
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer",
+                "x-simtj-bound": "MAX_SIGNAL_STATE_KEYS"
+              },
+              "endSeconds": {
+                "maximum": 86400,
+                "minimum": 0,
+                "type": "number",
+                "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+              },
+              "startSeconds": {
+                "maximum": 86400,
+                "minimum": 0,
+                "type": "number",
+                "x-simtj-bound": "MAX_SIM_TIME_SECONDS"
+              }
+            },
+            "required": [
+              "chunkIndex",
+              "startSeconds",
+              "endSeconds"
+            ],
+            "title": "SignalStateChunkRange",
+            "type": "object"
+          },
+          "maxItems": 100,
+          "type": "array",
+          "x-simtj-bound": "MAX_SIGNAL_STATE_KEYS"
+        },
+        "signalStateKeys": {
+          "items": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string",
+            "x-simtj-bound": "MAX_S3_KEY_LENGTH"
+          },
+          "maxItems": 100,
+          "type": "array",
+          "x-simtj-bound": "MAX_SIGNAL_STATE_KEYS"
+        },
         "stageTimings": {
           "additionalProperties": false,
           "properties": {
@@ -655,6 +724,8 @@
                 "DEMAND_BUILD_TIMEOUT",
                 "DEMAND_TOOL_FAILED",
                 "DEMAND_PERSIST_FAILED",
+                "DEFAULT_DEMAND_NO_GATEWAYS",
+                "DEFAULT_ZONE_SET_INVALID",
                 "ROLE_CONFLICT",
                 "EVENT_INVALID",
                 "PUBLISH_FAILED",
@@ -830,7 +901,7 @@
         ],
         "type": "object"
       },
-      "maxItems": 10001,
+      "maxItems": 10101,
       "type": "array",
       "x-simtj-bound": "MAX_RESULT_URLS"
     }

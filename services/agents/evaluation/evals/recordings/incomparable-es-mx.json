@@ -1,0 +1,154 @@
+{
+  "caseId": "incomparable-es-mx",
+  "modelId": "scripted",
+  "promptVersion": "evaluation-system@1+4275ce7300a0",
+  "recordedAt": "2026-11-12T06:49:22.000Z",
+  "toolSetVersion": "6ae891405cf4cf22",
+  "turns": [
+    {
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "name": "get_comparison_result",
+                "toolUseId": "tool-0"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "name": "get_run_manifests",
+                "toolUseId": "tool-1"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "contentBlockStart": {
+            "start": {
+              "toolUse": {
+                "name": "get_patch_set_diff",
+                "toolUseId": "tool-2"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "toolUse": {
+                "input": "{}"
+              }
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "tool_use"
+          }
+        },
+        {
+          "metadata": {
+            "metrics": {
+              "latencyMs": 1
+            },
+            "usage": {
+              "inputTokens": 100,
+              "outputTokens": 20,
+              "totalTokens": 120
+            }
+          }
+        }
+      ],
+      "requestHash": "f1de3163c2ecdc40f982e1cb7bcd3382a18e5728c970b79978f4c710812925d2",
+      "usage": {
+        "inputTokens": 100,
+        "outputTokens": 20,
+        "totalTokens": 120
+      }
+    },
+    {
+      "events": [
+        {
+          "messageStart": {
+            "role": "assistant"
+          }
+        },
+        {
+          "contentBlockStart": {
+            "start": {}
+          }
+        },
+        {
+          "contentBlockDelta": {
+            "delta": {
+              "text": "{\"caveats\":[\"Demand is synthetic, so every result here is simulated.\"],\"findings\":[],\"narrative\":\"Estos resultados son simulados con demanda sint\u00e9tica, no tr\u00e1fico observado. Estas corridas no son comparables, por lo que ning\u00fan candidato se clasifica frente a la l\u00ednea base.\",\"recommendation\":\"Siguiente paso a probar: rerun with more seeds and watch the compared metrics.\"}"
+            }
+          }
+        },
+        {
+          "contentBlockStop": {}
+        },
+        {
+          "messageStop": {
+            "stopReason": "end_turn"
+          }
+        },
+        {
+          "metadata": {
+            "metrics": {
+              "latencyMs": 1
+            },
+            "usage": {
+              "inputTokens": 100,
+              "outputTokens": 50,
+              "totalTokens": 150
+            }
+          }
+        }
+      ],
+      "requestHash": "5a0f70bf3261bb82178f0315c5103ed8ba4bfdb165a536383f6bdc52ce5edebe",
+      "usage": {
+        "inputTokens": 100,
+        "outputTokens": 50,
+        "totalTokens": 150
+      }
+    }
+  ]
+}

@@ -1,0 +1,2055 @@
+{
+  "requirements": [
+    {
+      "id": "REQ-2D-EDITOR-01",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-02",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-03",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-04",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-05",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-06",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-07",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-08",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-09",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-10",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-11",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-12",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-13",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-14",
+      "priority": "P1",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-15",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-16",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-17",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-18",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-19",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-20",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-21",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-22",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-23",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-24",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-25",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-26",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-27",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": [
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "\"Preparación del área\" shows network and default demand ready, accessible, and \"Crear escenario base\" opens version v000001"
+        },
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "editor panel after a retryable failure: failure + Reintentar; retry (fault cleared) turns the step to Lista and enables Crear escenario base"
+        },
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "editor panel for the box without roads: shown as failed, no Reintentar (failure is not retryable), no Crear escenario base"
+        }
+      ]
+    },
+    {
+      "id": "REQ-2D-EDITOR-28",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-2D-EDITOR-29",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": [
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "\"Preparación del área\" shows network and default demand ready, accessible, and \"Crear escenario base\" opens version v000001"
+        },
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "editor panel after a retryable failure: failure + Reintentar; retry (fault cleared) turns the step to Lista and enables Crear escenario base"
+        },
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "editor panel for the box without roads: shown as failed, no Reintentar (failure is not retryable), no Crear escenario base"
+        }
+      ]
+    },
+    {
+      "id": "REQ-2D-EDITOR-30",
+      "priority": "P0",
+      "spec": "2d-editor",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-01",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-02",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-03",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-04",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-05",
+      "priority": "P1",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-06",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-07",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-08",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-09",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-10",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-11",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-12",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-13",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-14",
+      "priority": "P1",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-15",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-16",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-17",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-18",
+      "priority": "P1",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-19",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-PLAYBACK-20",
+      "priority": "P0",
+      "spec": "3d-playback",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-01",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-02",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-03",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-04",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-05",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-06",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-07",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-08",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-09",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-10",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-11",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-12",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-13",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-14",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": [
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "backend chain: area handler, network prep, default-demand-trigger and demand build leave defaultDemand READY"
+        }
+      ]
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-15",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-16",
+      "priority": "P0",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-3D-SUMO-SCENE-17",
+      "priority": "P1",
+      "spec": "3d-sumo-scene",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-EVALUATION-AGENT-01",
+      "priority": "P0",
+      "spec": "ai-evaluation-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-EVALUATION-AGENT-02",
+      "priority": "P0",
+      "spec": "ai-evaluation-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-EVALUATION-AGENT-03",
+      "priority": "P0",
+      "spec": "ai-evaluation-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-EVALUATION-AGENT-04",
+      "priority": "P0",
+      "spec": "ai-evaluation-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-EVALUATION-AGENT-05",
+      "priority": "P0",
+      "spec": "ai-evaluation-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-EVALUATION-AGENT-06",
+      "priority": "P0",
+      "spec": "ai-evaluation-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-EVALUATION-AGENT-07",
+      "priority": "P0",
+      "spec": "ai-evaluation-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-EVALUATION-AGENT-08",
+      "priority": "P0",
+      "spec": "ai-evaluation-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-EVALUATION-AGENT-09",
+      "priority": "P0",
+      "spec": "ai-evaluation-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-EVALUATION-AGENT-10",
+      "priority": "P0",
+      "spec": "ai-evaluation-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-EVALUATION-AGENT-11",
+      "priority": "P0",
+      "spec": "ai-evaluation-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-EVALUATION-AGENT-12",
+      "priority": "P0",
+      "spec": "ai-evaluation-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-EVALUATION-AGENT-13",
+      "priority": "P0",
+      "spec": "ai-evaluation-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-EVALUATION-AGENT-14",
+      "priority": "P0",
+      "spec": "ai-evaluation-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-EVALUATION-AGENT-15",
+      "priority": "P0",
+      "spec": "ai-evaluation-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-EVALUATION-AGENT-16",
+      "priority": "P0",
+      "spec": "ai-evaluation-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-EVALUATION-AGENT-17",
+      "priority": "P0",
+      "spec": "ai-evaluation-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-EVALUATION-AGENT-18",
+      "priority": "P0",
+      "spec": "ai-evaluation-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-EVALUATION-AGENT-19",
+      "priority": "P0",
+      "spec": "ai-evaluation-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-EVALUATION-AGENT-20",
+      "priority": "P0",
+      "spec": "ai-evaluation-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-PLANNING-AGENT-01",
+      "priority": "P0",
+      "spec": "ai-planning-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-PLANNING-AGENT-02",
+      "priority": "P0",
+      "spec": "ai-planning-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-PLANNING-AGENT-03",
+      "priority": "P0",
+      "spec": "ai-planning-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-PLANNING-AGENT-04",
+      "priority": "P0",
+      "spec": "ai-planning-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-PLANNING-AGENT-05",
+      "priority": "P0",
+      "spec": "ai-planning-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-PLANNING-AGENT-06",
+      "priority": "P0",
+      "spec": "ai-planning-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-PLANNING-AGENT-07",
+      "priority": "P0",
+      "spec": "ai-planning-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-PLANNING-AGENT-08",
+      "priority": "P0",
+      "spec": "ai-planning-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-PLANNING-AGENT-09",
+      "priority": "P0",
+      "spec": "ai-planning-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-PLANNING-AGENT-10",
+      "priority": "P0",
+      "spec": "ai-planning-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-PLANNING-AGENT-11",
+      "priority": "P0",
+      "spec": "ai-planning-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-PLANNING-AGENT-12",
+      "priority": "P0",
+      "spec": "ai-planning-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-PLANNING-AGENT-13",
+      "priority": "P0",
+      "spec": "ai-planning-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-PLANNING-AGENT-14",
+      "priority": "P0",
+      "spec": "ai-planning-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-PLANNING-AGENT-15",
+      "priority": "P0",
+      "spec": "ai-planning-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-AI-PLANNING-AGENT-16",
+      "priority": "P0",
+      "spec": "ai-planning-agent",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-01",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-02",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-03",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-04",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-05",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-06",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-07",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-08",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-09",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-10",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-11",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-12",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-13",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-14",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-15",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-16",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-17",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-18",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-19",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-20",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-21",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-22",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-23",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-24",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-25",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-26",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-27",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-28",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-DATA-CONTRACTS-29",
+      "priority": "P0",
+      "spec": "data-contracts",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-01",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-02",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-03",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-04",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-05",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-06",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-07",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-08",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-09",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-10",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-11",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-12",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-13",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-14",
+      "priority": "P1",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-15",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-16",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-17",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-18",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-19",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-20",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-21",
+      "priority": "P1",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-22",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-23",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-24",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-25",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-26",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-27",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-28",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-29",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": []
+    },
+    {
+      "id": "REQ-GEOSPATIAL-PERSISTENCE-30",
+      "priority": "P0",
+      "spec": "geospatial-persistence",
+      "tests": [
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "FAULT INJECTION (StartExecution denied for DemandBuild): defaultDemand FAILED SERVICE_UNAVAILABLE, retryable, area READY"
+        },
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "FAULT INJECTION (demand-build task cannot reach its table): Catch runs demand-build-failure, defaultDemand FAILED, area READY"
+        },
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "FAULT INJECTION (no gateways in the builder input): defaultDemand FAILED DEFAULT_DEMAND_NO_GATEWAYS, study area stays READY"
+        },
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "backend chain: area handler, network prep, default-demand-trigger and demand build leave defaultDemand READY"
+        },
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "box without roads or gateways (real input, no fault): area READY, defaultDemand FAILED DEFAULT_ZONE_SET_INVALID, no demand build started"
+        },
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "prep failure (box without roads): area FAILED with a topology code, the network-prep-failure handler ran, no default demand is started"
+        }
+      ]
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-01",
+      "priority": "P0",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-02",
+      "priority": "P0",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-03",
+      "priority": "P0",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-04",
+      "priority": "P0",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-05",
+      "priority": "P0",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-06",
+      "priority": "P0",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-07",
+      "priority": "P1",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-08",
+      "priority": "P0",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-09",
+      "priority": "P0",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-10",
+      "priority": "P0",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-11",
+      "priority": "P0",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-12",
+      "priority": "P0",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-13",
+      "priority": "P0",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-14",
+      "priority": "P0",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-15",
+      "priority": "P0",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-16",
+      "priority": "P1",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-17",
+      "priority": "P1",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-18",
+      "priority": "P1",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-19",
+      "priority": "P1",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-20",
+      "priority": "P0",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-21",
+      "priority": "P0",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INFRASTRUCTURE-SECURITY-22",
+      "priority": "P0",
+      "spec": "infrastructure-security",
+      "tests": []
+    },
+    {
+      "id": "REQ-INTEGRATED-E2E-01",
+      "priority": "P0",
+      "spec": "integrated-e2e",
+      "tests": [
+        {
+          "file": "tests/e2e/src/cloud/cloud.test.ts",
+          "name": "parses a complete output set"
+        },
+        {
+          "file": "tests/e2e/src/evidence/sanitize.property-3.test.ts",
+          "name": "removes an executionArn field in local mode and counts it"
+        },
+        {
+          "file": "tests/e2e/src/local/asl.test.ts",
+          "name": "maps Parameters with JSONPath, keeps the input when ResultPath is null, and ends in Succeed"
+        },
+        {
+          "file": "tests/e2e/src/local/local-stack.substitutes.test.ts",
+          "name": "passes the storage self-test: second If-None-Match put is 412, ProjectItemsIndex on both tables"
+        },
+        {
+          "file": "tests/e2e/src/local/model.test.ts",
+          "name": "parses the committed config files"
+        },
+        {
+          "file": "tests/e2e/src/mode/egress-guard.property-2.test.ts",
+          "name": "rejects lookalikes, accepts real hosts"
+        },
+        {
+          "file": "tests/e2e/src/mode/egress-log.test.ts",
+          "name": "preload and Python shim use the same suffix list as isCloudHost"
+        },
+        {
+          "file": "tests/e2e/src/mode/resolve-mode.property-1.test.ts",
+          "name": "local with AWS_PROFILE aborts; whitespace approver skips"
+        }
+      ]
+    },
+    {
+      "id": "REQ-INTEGRATED-E2E-02",
+      "priority": "P0",
+      "spec": "integrated-e2e",
+      "tests": [
+        {
+          "file": "tests/e2e/src/verify/session-hook-scan.property-6.test.ts",
+          "name": null
+        }
+      ]
+    },
+    {
+      "id": "REQ-INTEGRATED-E2E-03",
+      "priority": "P0",
+      "spec": "integrated-e2e",
+      "tests": [
+        {
+          "file": "tests/e2e/src/verify/lifecycle.property-8.test.ts",
+          "name": null
+        },
+        {
+          "file": "tests/e2e/src/verify/manifest-verifier.property-9.test.ts",
+          "name": "invalid manifest -> CONTRACT; unlisted metrics -> NOT_LISTED"
+        },
+        {
+          "file": "tests/e2e/src/verify/real-fixture.test.ts",
+          "name": "is real (not -fake) and verifies with every checksum matching"
+        },
+        {
+          "file": "tests/e2e/src/verify/sequences.property-7.test.ts",
+          "name": null
+        }
+      ]
+    },
+    {
+      "id": "REQ-INTEGRATED-E2E-04",
+      "priority": "P0",
+      "spec": "integrated-e2e",
+      "tests": [
+        {
+          "file": "tests/e2e/src/verify/delta-oracle.property-10.test.ts",
+          "name": null
+        },
+        {
+          "file": "tests/e2e/src/verify/display-check.property-11.test.ts",
+          "name": "examples"
+        },
+        {
+          "file": "tests/e2e/src/verify/findings-check.property-12.test.ts",
+          "name": null
+        },
+        {
+          "file": "tests/e2e/src/verify/wording.property-13.test.ts",
+          "name": "normalizes accents"
+        },
+        {
+          "file": "tests/e2e/src/verify/wording.test.ts",
+          "name": "loads both committed lists and finds a banned and a winner phrase"
+        }
+      ]
+    },
+    {
+      "id": "REQ-INTEGRATED-E2E-05",
+      "priority": "P0",
+      "spec": "integrated-e2e",
+      "tests": []
+    },
+    {
+      "id": "REQ-INTEGRATED-E2E-06",
+      "priority": "P0",
+      "spec": "integrated-e2e",
+      "tests": []
+    },
+    {
+      "id": "REQ-INTEGRATED-E2E-07",
+      "priority": "P0",
+      "spec": "integrated-e2e",
+      "tests": [
+        {
+          "file": "tests/e2e/src/verify/snapshot.property-14.test.ts",
+          "name": "containsAnyValue finds a value and ignores empty strings"
+        }
+      ]
+    },
+    {
+      "id": "REQ-INTEGRATED-E2E-08",
+      "priority": "P0",
+      "spec": "integrated-e2e",
+      "tests": []
+    },
+    {
+      "id": "REQ-INTEGRATED-E2E-09",
+      "priority": "P0",
+      "spec": "integrated-e2e",
+      "tests": [
+        {
+          "file": "tests/e2e/src/verify/axe.property-15.test.ts",
+          "name": null
+        }
+      ]
+    },
+    {
+      "id": "REQ-INTEGRATED-E2E-10",
+      "priority": "P0",
+      "spec": "integrated-e2e",
+      "tests": [
+        {
+          "file": "tests/e2e/src/trace/cli.test.ts",
+          "name": "two runs over the same tree are byte-identical"
+        },
+        {
+          "file": "tests/e2e/src/trace/discovery.test.ts",
+          "name": "keeps test files and drops excluded trees"
+        },
+        {
+          "file": "tests/e2e/src/trace/matrix.property-18.test.ts",
+          "name": null
+        },
+        {
+          "file": "tests/e2e/src/trace/matrix.property-19.test.ts",
+          "name": null
+        },
+        {
+          "file": "tests/e2e/src/trace/render.property-20.test.ts",
+          "name": null
+        },
+        {
+          "file": "tests/e2e/src/trace/requirements.property-16.test.ts",
+          "name": null
+        },
+        {
+          "file": "tests/e2e/src/trace/tags.property-17.test.ts",
+          "name": "${name} @req ${id}"
+        }
+      ]
+    },
+    {
+      "id": "REQ-INTEGRATED-E2E-11",
+      "priority": "P0",
+      "spec": "integrated-e2e",
+      "tests": [
+        {
+          "file": "tests/e2e/src/evidence/evidence.property-21.test.ts",
+          "name": "rejects an invalid run ID"
+        },
+        {
+          "file": "tests/e2e/src/evidence/gate.property-4.test.ts",
+          "name": null
+        },
+        {
+          "file": "tests/e2e/src/evidence/measurements.property-23.test.ts",
+          "name": null
+        },
+        {
+          "file": "tests/e2e/src/evidence/records.test.ts",
+          "name": "maps attempts, quarantine and skip reasons to statuses"
+        }
+      ]
+    },
+    {
+      "id": "REQ-INTEGRATED-E2E-12",
+      "priority": "P0",
+      "spec": "integrated-e2e",
+      "tests": [
+        {
+          "file": "tests/e2e/src/evidence/statuses.property-22.test.ts",
+          "name": null
+        },
+        {
+          "file": "tests/e2e/src/lint/fixtures.test.ts",
+          "name": "pointer rule applies only to keyboard-only files"
+        },
+        {
+          "file": "tests/e2e/src/lint/quarantine-lint.property-25.test.ts",
+          "name": null
+        },
+        {
+          "file": "tests/e2e/src/lint/source-lint.property-24.test.ts",
+          "name": null
+        }
+      ]
+    },
+    {
+      "id": "REQ-INTEGRATED-E2E-13",
+      "priority": "P0",
+      "spec": "integrated-e2e",
+      "tests": [
+        {
+          "file": "tests/e2e/src/rbac/call-plan.property-27.test.ts",
+          "name": null
+        },
+        {
+          "file": "tests/e2e/src/rbac/expected-outcome.property-28.test.ts",
+          "name": "examples"
+        },
+        {
+          "file": "tests/e2e/src/rbac/iot-matrix.property-30.test.ts",
+          "name": null
+        },
+        {
+          "file": "tests/e2e/src/rbac/matrix-runner.test.ts",
+          "name": "returns the rbacMatrix numbers when every call matches"
+        },
+        {
+          "file": "tests/e2e/src/rbac/mismatch.property-29.test.ts",
+          "name": null
+        },
+        {
+          "file": "tests/e2e/src/rbac/route-catalog.test.ts",
+          "name": "flags an unknown permission and keeps the known ones"
+        },
+        {
+          "file": "tests/e2e/src/rbac/route-drift.property-26.test.ts",
+          "name": null
+        }
+      ]
+    },
+    {
+      "id": "REQ-INTEGRATED-E2E-14",
+      "priority": "P0",
+      "spec": "integrated-e2e",
+      "tests": [
+        {
+          "file": "tests/e2e/src/demand/demand-guard.property-33.test.ts",
+          "name": "a project is registered once"
+        }
+      ]
+    },
+    {
+      "id": "REQ-INTEGRATED-E2E-15",
+      "priority": "P0",
+      "spec": "integrated-e2e",
+      "tests": [
+        {
+          "file": "tests/e2e/src/cleanup/deletion.property-31.test.ts",
+          "name": "examples: timeout, 409 stranded, 503 then resend once"
+        },
+        {
+          "file": "tests/e2e/src/cleanup/residue.property-32.test.ts",
+          "name": null
+        }
+      ]
+    },
+    {
+      "id": "REQ-REALTIME-MQTT-01",
+      "priority": "P0",
+      "spec": "realtime-mqtt",
+      "tests": []
+    },
+    {
+      "id": "REQ-REALTIME-MQTT-02",
+      "priority": "P0",
+      "spec": "realtime-mqtt",
+      "tests": []
+    },
+    {
+      "id": "REQ-REALTIME-MQTT-03",
+      "priority": "P0",
+      "spec": "realtime-mqtt",
+      "tests": []
+    },
+    {
+      "id": "REQ-REALTIME-MQTT-04",
+      "priority": "P0",
+      "spec": "realtime-mqtt",
+      "tests": []
+    },
+    {
+      "id": "REQ-REALTIME-MQTT-05",
+      "priority": "P0",
+      "spec": "realtime-mqtt",
+      "tests": []
+    },
+    {
+      "id": "REQ-REALTIME-MQTT-06",
+      "priority": "P0",
+      "spec": "realtime-mqtt",
+      "tests": []
+    },
+    {
+      "id": "REQ-REALTIME-MQTT-07",
+      "priority": "P0",
+      "spec": "realtime-mqtt",
+      "tests": []
+    },
+    {
+      "id": "REQ-REALTIME-MQTT-08",
+      "priority": "P0",
+      "spec": "realtime-mqtt",
+      "tests": []
+    },
+    {
+      "id": "REQ-REALTIME-MQTT-09",
+      "priority": "P0",
+      "spec": "realtime-mqtt",
+      "tests": []
+    },
+    {
+      "id": "REQ-REALTIME-MQTT-10",
+      "priority": "P1",
+      "spec": "realtime-mqtt",
+      "tests": []
+    },
+    {
+      "id": "REQ-REALTIME-MQTT-11",
+      "priority": "P0",
+      "spec": "realtime-mqtt",
+      "tests": []
+    },
+    {
+      "id": "REQ-REALTIME-MQTT-12",
+      "priority": "P0",
+      "spec": "realtime-mqtt",
+      "tests": []
+    },
+    {
+      "id": "REQ-REALTIME-MQTT-13",
+      "priority": "P0",
+      "spec": "realtime-mqtt",
+      "tests": []
+    },
+    {
+      "id": "REQ-REALTIME-MQTT-14",
+      "priority": "P0",
+      "spec": "realtime-mqtt",
+      "tests": []
+    },
+    {
+      "id": "REQ-REALTIME-MQTT-21",
+      "priority": "P0",
+      "spec": "realtime-mqtt",
+      "tests": []
+    },
+    {
+      "id": "REQ-REPO-SCAFFOLD-01",
+      "priority": "P0",
+      "spec": "repo-scaffold",
+      "tests": []
+    },
+    {
+      "id": "REQ-REPO-SCAFFOLD-02",
+      "priority": "P0",
+      "spec": "repo-scaffold",
+      "tests": []
+    },
+    {
+      "id": "REQ-REPO-SCAFFOLD-03",
+      "priority": "P0",
+      "spec": "repo-scaffold",
+      "tests": []
+    },
+    {
+      "id": "REQ-REPO-SCAFFOLD-04",
+      "priority": "P0",
+      "spec": "repo-scaffold",
+      "tests": []
+    },
+    {
+      "id": "REQ-REPO-SCAFFOLD-05",
+      "priority": "P0",
+      "spec": "repo-scaffold",
+      "tests": []
+    },
+    {
+      "id": "REQ-REPO-SCAFFOLD-06",
+      "priority": "P0",
+      "spec": "repo-scaffold",
+      "tests": []
+    },
+    {
+      "id": "REQ-REPO-SCAFFOLD-07",
+      "priority": "P0",
+      "spec": "repo-scaffold",
+      "tests": []
+    },
+    {
+      "id": "REQ-REPO-SCAFFOLD-08",
+      "priority": "P0",
+      "spec": "repo-scaffold",
+      "tests": []
+    },
+    {
+      "id": "REQ-REPO-SCAFFOLD-09",
+      "priority": "P1",
+      "spec": "repo-scaffold",
+      "tests": []
+    },
+    {
+      "id": "REQ-REPO-SCAFFOLD-10",
+      "priority": "P1",
+      "spec": "repo-scaffold",
+      "tests": []
+    },
+    {
+      "id": "REQ-REPO-SCAFFOLD-11",
+      "priority": "P0",
+      "spec": "repo-scaffold",
+      "tests": []
+    },
+    {
+      "id": "REQ-REPO-SCAFFOLD-12",
+      "priority": "P0",
+      "spec": "repo-scaffold",
+      "tests": []
+    },
+    {
+      "id": "REQ-REPO-SCAFFOLD-13",
+      "priority": "P0",
+      "spec": "repo-scaffold",
+      "tests": []
+    },
+    {
+      "id": "REQ-SCENARIO-COMPARISON-01",
+      "priority": "P0",
+      "spec": "scenario-comparison",
+      "tests": []
+    },
+    {
+      "id": "REQ-SCENARIO-COMPARISON-02",
+      "priority": "P0",
+      "spec": "scenario-comparison",
+      "tests": []
+    },
+    {
+      "id": "REQ-SCENARIO-COMPARISON-03",
+      "priority": "P0",
+      "spec": "scenario-comparison",
+      "tests": []
+    },
+    {
+      "id": "REQ-SCENARIO-COMPARISON-04",
+      "priority": "P0",
+      "spec": "scenario-comparison",
+      "tests": []
+    },
+    {
+      "id": "REQ-SCENARIO-COMPARISON-05",
+      "priority": "P0",
+      "spec": "scenario-comparison",
+      "tests": []
+    },
+    {
+      "id": "REQ-SCENARIO-COMPARISON-06",
+      "priority": "P0",
+      "spec": "scenario-comparison",
+      "tests": []
+    },
+    {
+      "id": "REQ-SCENARIO-COMPARISON-07",
+      "priority": "P0",
+      "spec": "scenario-comparison",
+      "tests": []
+    },
+    {
+      "id": "REQ-SCENARIO-COMPARISON-08",
+      "priority": "P0",
+      "spec": "scenario-comparison",
+      "tests": []
+    },
+    {
+      "id": "REQ-SCENARIO-COMPARISON-09",
+      "priority": "P0",
+      "spec": "scenario-comparison",
+      "tests": []
+    },
+    {
+      "id": "REQ-SCENARIO-COMPARISON-10",
+      "priority": "P1",
+      "spec": "scenario-comparison",
+      "tests": []
+    },
+    {
+      "id": "REQ-SCENARIO-COMPARISON-11",
+      "priority": "P0",
+      "spec": "scenario-comparison",
+      "tests": []
+    },
+    {
+      "id": "REQ-SCENARIO-COMPARISON-12",
+      "priority": "P0",
+      "spec": "scenario-comparison",
+      "tests": []
+    },
+    {
+      "id": "REQ-SCENARIO-COMPARISON-13",
+      "priority": "P0",
+      "spec": "scenario-comparison",
+      "tests": []
+    },
+    {
+      "id": "REQ-SCENARIO-COMPARISON-14",
+      "priority": "P0",
+      "spec": "scenario-comparison",
+      "tests": []
+    },
+    {
+      "id": "REQ-SCENARIO-COMPARISON-15",
+      "priority": "P0",
+      "spec": "scenario-comparison",
+      "tests": []
+    },
+    {
+      "id": "REQ-SCENARIO-COMPARISON-16",
+      "priority": "P1",
+      "spec": "scenario-comparison",
+      "tests": []
+    },
+    {
+      "id": "REQ-SCENARIO-COMPARISON-17",
+      "priority": "P0",
+      "spec": "scenario-comparison",
+      "tests": []
+    },
+    {
+      "id": "REQ-SIMULATION-LIFECYCLE-01",
+      "priority": "P0",
+      "spec": "simulation-lifecycle",
+      "tests": []
+    },
+    {
+      "id": "REQ-SIMULATION-LIFECYCLE-02",
+      "priority": "P0",
+      "spec": "simulation-lifecycle",
+      "tests": []
+    },
+    {
+      "id": "REQ-SIMULATION-LIFECYCLE-03",
+      "priority": "P0",
+      "spec": "simulation-lifecycle",
+      "tests": []
+    },
+    {
+      "id": "REQ-SIMULATION-LIFECYCLE-04",
+      "priority": "P0",
+      "spec": "simulation-lifecycle",
+      "tests": []
+    },
+    {
+      "id": "REQ-SIMULATION-LIFECYCLE-05",
+      "priority": "P0",
+      "spec": "simulation-lifecycle",
+      "tests": []
+    },
+    {
+      "id": "REQ-SIMULATION-LIFECYCLE-06",
+      "priority": "P0",
+      "spec": "simulation-lifecycle",
+      "tests": []
+    },
+    {
+      "id": "REQ-SIMULATION-LIFECYCLE-07",
+      "priority": "P0",
+      "spec": "simulation-lifecycle",
+      "tests": []
+    },
+    {
+      "id": "REQ-SIMULATION-LIFECYCLE-08",
+      "priority": "P0",
+      "spec": "simulation-lifecycle",
+      "tests": []
+    },
+    {
+      "id": "REQ-SIMULATION-LIFECYCLE-09",
+      "priority": "P0",
+      "spec": "simulation-lifecycle",
+      "tests": []
+    },
+    {
+      "id": "REQ-SIMULATION-LIFECYCLE-10",
+      "priority": "P0",
+      "spec": "simulation-lifecycle",
+      "tests": []
+    },
+    {
+      "id": "REQ-SIMULATION-LIFECYCLE-11",
+      "priority": "P0",
+      "spec": "simulation-lifecycle",
+      "tests": []
+    },
+    {
+      "id": "REQ-SIMULATION-LIFECYCLE-12",
+      "priority": "P0",
+      "spec": "simulation-lifecycle",
+      "tests": []
+    },
+    {
+      "id": "REQ-SIMULATION-LIFECYCLE-13",
+      "priority": "P0",
+      "spec": "simulation-lifecycle",
+      "tests": []
+    },
+    {
+      "id": "REQ-SIMULATION-LIFECYCLE-14",
+      "priority": "P0",
+      "spec": "simulation-lifecycle",
+      "tests": []
+    },
+    {
+      "id": "REQ-SIMULATION-LIFECYCLE-15",
+      "priority": "P0",
+      "spec": "simulation-lifecycle",
+      "tests": []
+    },
+    {
+      "id": "REQ-SIMULATION-LIFECYCLE-16",
+      "priority": "P0",
+      "spec": "simulation-lifecycle",
+      "tests": []
+    },
+    {
+      "id": "REQ-SIMULATION-LIFECYCLE-17",
+      "priority": "P1",
+      "spec": "simulation-lifecycle",
+      "tests": []
+    },
+    {
+      "id": "REQ-SIMULATION-LIFECYCLE-18",
+      "priority": "P0",
+      "spec": "simulation-lifecycle",
+      "tests": []
+    },
+    {
+      "id": "REQ-SYNTHETIC-DEMAND-01",
+      "priority": "P0",
+      "spec": "synthetic-demand",
+      "tests": []
+    },
+    {
+      "id": "REQ-SYNTHETIC-DEMAND-02",
+      "priority": "P0",
+      "spec": "synthetic-demand",
+      "tests": []
+    },
+    {
+      "id": "REQ-SYNTHETIC-DEMAND-03",
+      "priority": "P0",
+      "spec": "synthetic-demand",
+      "tests": []
+    },
+    {
+      "id": "REQ-SYNTHETIC-DEMAND-04",
+      "priority": "P0",
+      "spec": "synthetic-demand",
+      "tests": []
+    },
+    {
+      "id": "REQ-SYNTHETIC-DEMAND-05",
+      "priority": "P0",
+      "spec": "synthetic-demand",
+      "tests": []
+    },
+    {
+      "id": "REQ-SYNTHETIC-DEMAND-06",
+      "priority": "P0",
+      "spec": "synthetic-demand",
+      "tests": []
+    },
+    {
+      "id": "REQ-SYNTHETIC-DEMAND-07",
+      "priority": "P0",
+      "spec": "synthetic-demand",
+      "tests": []
+    },
+    {
+      "id": "REQ-SYNTHETIC-DEMAND-08",
+      "priority": "P0",
+      "spec": "synthetic-demand",
+      "tests": []
+    },
+    {
+      "id": "REQ-SYNTHETIC-DEMAND-09",
+      "priority": "P0",
+      "spec": "synthetic-demand",
+      "tests": []
+    },
+    {
+      "id": "REQ-SYNTHETIC-DEMAND-10",
+      "priority": "P1",
+      "spec": "synthetic-demand",
+      "tests": []
+    },
+    {
+      "id": "REQ-SYNTHETIC-DEMAND-11",
+      "priority": "P0",
+      "spec": "synthetic-demand",
+      "tests": []
+    },
+    {
+      "id": "REQ-SYNTHETIC-DEMAND-12",
+      "priority": "P0",
+      "spec": "synthetic-demand",
+      "tests": []
+    },
+    {
+      "id": "REQ-SYNTHETIC-DEMAND-13",
+      "priority": "P0",
+      "spec": "synthetic-demand",
+      "tests": []
+    },
+    {
+      "id": "REQ-SYNTHETIC-DEMAND-14",
+      "priority": "P0",
+      "spec": "synthetic-demand",
+      "tests": []
+    },
+    {
+      "id": "REQ-SYNTHETIC-DEMAND-15",
+      "priority": "P0",
+      "spec": "synthetic-demand",
+      "tests": []
+    },
+    {
+      "id": "REQ-SYNTHETIC-DEMAND-16",
+      "priority": "P0",
+      "spec": "synthetic-demand",
+      "tests": [
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "FAULT INJECTION (no gateways in the builder input): defaultDemand FAILED DEFAULT_DEMAND_NO_GATEWAYS, study area stays READY"
+        },
+        {
+          "file": "tests/e2e/default-demand/default-demand.spec.ts",
+          "name": "backend chain: area handler, network prep, default-demand-trigger and demand build leave defaultDemand READY"
+        }
+      ]
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-01",
+      "priority": "P0",
+      "spec": "web-shell-auth",
+      "tests": []
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-02",
+      "priority": "P0",
+      "spec": "web-shell-auth",
+      "tests": []
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-03",
+      "priority": "P0",
+      "spec": "web-shell-auth",
+      "tests": []
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-04",
+      "priority": "P0",
+      "spec": "web-shell-auth",
+      "tests": []
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-05",
+      "priority": "P0",
+      "spec": "web-shell-auth",
+      "tests": []
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-06",
+      "priority": "P0",
+      "spec": "web-shell-auth",
+      "tests": []
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-07",
+      "priority": "P0",
+      "spec": "web-shell-auth",
+      "tests": []
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-08",
+      "priority": "P0",
+      "spec": "web-shell-auth",
+      "tests": []
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-09",
+      "priority": "P0",
+      "spec": "web-shell-auth",
+      "tests": []
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-10",
+      "priority": "P0",
+      "spec": "web-shell-auth",
+      "tests": []
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-11",
+      "priority": "P1",
+      "spec": "web-shell-auth",
+      "tests": []
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-12",
+      "priority": "P0",
+      "spec": "web-shell-auth",
+      "tests": []
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-13",
+      "priority": "P0",
+      "spec": "web-shell-auth",
+      "tests": []
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-14",
+      "priority": "P1",
+      "spec": "web-shell-auth",
+      "tests": []
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-15",
+      "priority": "P0",
+      "spec": "web-shell-auth",
+      "tests": []
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-16",
+      "priority": "P0",
+      "spec": "web-shell-auth",
+      "tests": []
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-17",
+      "priority": "P0",
+      "spec": "web-shell-auth",
+      "tests": []
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-18",
+      "priority": "P0",
+      "spec": "web-shell-auth",
+      "tests": []
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-19",
+      "priority": "P0",
+      "spec": "web-shell-auth",
+      "tests": []
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-20",
+      "priority": "P0",
+      "spec": "web-shell-auth",
+      "tests": []
+    },
+    {
+      "id": "REQ-WEB-SHELL-AUTH-21",
+      "priority": "P0",
+      "spec": "web-shell-auth",
+      "tests": []
+    }
+  ]
+}

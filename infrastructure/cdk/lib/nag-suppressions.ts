@@ -309,6 +309,69 @@ export const AUTH_STACK_PATH_SUPPRESSIONS: readonly PathScopedSuppression[] = [
       'P1 custom-domain alias target (18.3, 21.25): the framework-owned Custom::UserPoolCloudFrontDomainName AwsCustomResource runs one cognito-idp:DescribeUserPoolDomain call to resolve the Cognito custom domain CloudFront endpoint for the Route 53 alias. AWS defines DescribeUserPoolDomain with no resource ARN, so CDK renders Resource::*; it is the sanctioned unscoped read, not a cross-resource wildcard, and the resource holds no other or data action.',
     appliesTo: ['Resource::*'],
   },
+  // SesVerificationWaiter (only synthesized on the SES DOMAIN_CREATE path with a
+  // known `sesHostedZoneId`, IS-3). Every role is authored in
+  // `ses-verification-waiter.ts` with an inline log-write statement instead of
+  // `AWSLambdaBasicExecutionRole`, so there is no IAM4 finding. The remaining
+  // findings are listed by exact path; each `appliesTo` regex matches only the
+  // one wildcard shape named in its reason.
+  {
+    path: 'SesVerificationWaiter/OnEventRole/DefaultPolicy/Resource',
+    id: 'AwsSolutions-IAM5',
+    reason:
+      'SesVerificationWaiter OnEvent handler role: logs:CreateLogStream / logs:PutLogEvents on its own explicit log group, expressed as <log group ARN>:* (the log-stream wildcard under one group). No other action on the role.',
+    appliesTo: [
+      { regex: '/^Resource::<SesVerificationWaiterOnEventLogGroup[0-9A-F]{8}\\.Arn>:\\*$/' },
+    ],
+  },
+  {
+    path: 'SesVerificationWaiter/IsCompleteRole/DefaultPolicy/Resource',
+    id: 'AwsSolutions-IAM5',
+    reason:
+      'SesVerificationWaiter IsComplete handler role: logs:CreateLogStream / logs:PutLogEvents on its own explicit log group, expressed as <log group ARN>:* (the log-stream wildcard under one group). Its only other statement is ses:GetEmailIdentity on the identity ARN, which is not a wildcard.',
+    appliesTo: [
+      { regex: '/^Resource::<SesVerificationWaiterIsCompleteLogGroup[0-9A-F]{8}\\.Arn>:\\*$/' },
+    ],
+  },
+  {
+    path: 'SesVerificationWaiter/FrameworkOnEventRole/DefaultPolicy/Resource',
+    id: 'AwsSolutions-IAM5',
+    reason:
+      'Provider framework onEvent role (aws-cdk-lib custom-resources Provider): (1) logs write on the waiter framework log group as <log group ARN>:*, the log-stream wildcard under one group; (2) lambda:InvokeFunction on the waiter OnEvent and IsComplete functions, which the framework renders as <function ARN>:* to cover function versions and aliases. Both resources are fixed by the construct; no other wildcard.',
+    appliesTo: [
+      { regex: '/^Resource::<SesVerificationWaiterFrameworkLogGroup[0-9A-F]{8}\\.Arn>:\\*$/' },
+      { regex: '/^Resource::<SesVerificationWaiter(OnEvent|IsComplete)[0-9A-F]{8}\\.Arn>:\\*$/' },
+    ],
+  },
+  {
+    path: 'SesVerificationWaiter/FrameworkCompleteAndTimeoutRole/DefaultPolicy/Resource',
+    id: 'AwsSolutions-IAM5',
+    reason:
+      'Provider framework isComplete/onTimeout role (aws-cdk-lib custom-resources Provider): (1) logs write on the waiter framework log group as <log group ARN>:*, the log-stream wildcard under one group; (2) lambda:InvokeFunction on the waiter OnEvent and IsComplete functions, which the framework renders as <function ARN>:* to cover function versions and aliases. Both resources are fixed by the construct; no other wildcard.',
+    appliesTo: [
+      { regex: '/^Resource::<SesVerificationWaiterFrameworkLogGroup[0-9A-F]{8}\\.Arn>:\\*$/' },
+      { regex: '/^Resource::<SesVerificationWaiter(OnEvent|IsComplete)[0-9A-F]{8}\\.Arn>:\\*$/' },
+    ],
+  },
+  {
+    path: 'SesVerificationWaiter/Provider/waiter-state-machine/Role/DefaultPolicy/Resource',
+    id: 'AwsSolutions-IAM5',
+    reason:
+      'Provider framework waiter state machine role (aws-cdk-lib, not authored here): (1) lambda:InvokeFunction on the framework isComplete and onTimeout functions as <function ARN>:*, covering versions and aliases; (2) the CloudWatch Logs delivery actions Step Functions requires for state machine logging, which AWS defines without resource-level scoping, so CDK renders Resource::*.',
+    appliesTo: [
+      'Resource::*',
+      {
+        regex:
+          '/^Resource::<SesVerificationWaiterProviderframework(isComplete|onTimeout)[0-9A-F]{8}\\.Arn>:\\*$/',
+      },
+    ],
+  },
+  {
+    path: 'SesVerificationWaiter/Provider/waiter-state-machine/Resource',
+    id: 'AwsSolutions-SF2',
+    reason:
+      'The waiter state machine is created inside the aws-cdk-lib custom-resources Provider, which exposes no tracing option. It only loops isComplete with a wait and has no downstream call graph for X-Ray to trace. Execution logging (SF1) is enabled instead.',
+  },
 ] as const;
 
 /**
@@ -322,49 +385,20 @@ export const AUTH_STACK_PATH_SUPPRESSIONS: readonly PathScopedSuppression[] = [
  * synthesized; the shape above is built so those are additive.
  */
 /**
- * The Agents_Stack path-scoped suppressions (Requirement 13, task 13.1). The
- * runtime log-group retention is set by a `PutRetentionPolicy` `AwsCustomResource`,
- * whose SDK-call provider Lambda CDK synthesizes as the shared
- * `AWS679f53fac002430cb0da5b7982bd2287` singleton. Two `AwsSolutions` findings on
- * that framework-owned role are deliberate, each scoped to exactly the provider
- * role so the rule stays active everywhere else in the stack:
- *
- * - `IAM4` (AWS-managed policy): CDK gives the framework provider role
- *   `AWSLambdaBasicExecutionRole` for its own CloudWatch Logs access. The role is
- *   framework-owned (we do not author it) and that managed policy grants only the
- *   standard Lambda log-write actions on the provider function's own log group.
- *   `appliesTo` pins the suppression to that one managed policy.
- * - `IAM5` (wildcard resource): the custom resource's own inline policy grants
- *   `logs:PutRetentionPolicy` on exactly the one runtime log group, expressed as
- *   `<group-arn>:*` and `<group-arn>` — the `:*` is the log-stream wildcard under
- *   one specific group, not a cross-resource wildcard, and the action never
- *   touches S3 or DynamoDB (AGENT_NO_DATA is about the runtime *roles*; this is
- *   the retention provider).
- *
- * The two AgentCore runtime *execution* roles themselves need no suppression:
- * they are rendered from `PERMISSIONS` with fully-scoped ARNs (Bedrock model
- * list, own ECR repository, own SSM parameter) and the own-log-group policy is a
- * separate, log-group-scoped statement.
+ * The Agents_Stack path-scoped suppressions (Requirement 13). None remain: the
+ * runtime log groups are explicit `AWS::Logs::LogGroup` resources, so the stack
+ * has no `AwsCustomResource` provider role. The two AgentCore runtime
+ * *execution* roles need no path suppression: they are rendered from
+ * `PERMISSIONS` with fully-scoped ARNs.
  */
-export const AGENTS_STACK_PATH_SUPPRESSIONS: readonly PathScopedSuppression[] = [
-  {
-    path: 'AWS679f53fac002430cb0da5b7982bd2287/ServiceRole/Resource',
-    id: 'AwsSolutions-IAM4',
-    reason:
-      'CDK framework-owned AwsCustomResource provider role for the runtime log-group retention (PutRetentionPolicy, 5.12). AWSLambdaBasicExecutionRole grants only standard Lambda log writes to the provider function; the custom resource itself holds only logs:PutRetentionPolicy scoped to the one runtime log group.',
-    appliesTo: [
-      'Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole',
-    ],
-  },
-] as const;
+export const AGENTS_STACK_PATH_SUPPRESSIONS: readonly PathScopedSuppression[] = [] as const;
 
 /**
- * The stack-level Agents_Stack suppression for the runtime log-retention custom
- * resources. Each agent's `CustomResourcePolicy` grants `logs:PutRetentionPolicy`
- * on exactly its own runtime log group, expressed as `<group-arn>:*` — the `:*`
- * is the log-stream wildcard under one specific group, not a cross-resource
- * wildcard. `appliesTo` pins the suppression to those two exact resource
- * findings, so any other IAM5 finding in the Agents_Stack still fails synth. The
+ * The stack-level Agents_Stack IAM5 suppressions. Each runtime role's own-log
+ * write is `logs:CreateLogStream` / `PutLogEvents` on exactly its own runtime
+ * log group, expressed as `<group-arn>:*` — the log-stream wildcard under one
+ * group, not a cross-resource wildcard. `appliesTo` pins it to those two exact
+ * resources so any other IAM5 finding in the Agents_Stack still fails synth. The
  * token placeholders (`<PlanningRuntime.AgentRuntimeId>` etc.) are the forms
  * cdk-nag renders for the unresolved runtime-id tokens in the ARN.
  */
@@ -372,17 +406,26 @@ export const AGENTS_STACK_IAM5_SUPPRESSIONS: readonly NagSuppression[] = [
   {
     id: 'AwsSolutions-IAM5',
     reason:
-      'Runtime log-retention custom resources: logs:PutRetentionPolicy scoped to exactly one AgentCore runtime log group each (<group-arn>:* is the log-stream wildcard under a single group, not a cross-resource wildcard). Neither provider touches S3 or DynamoDB (13.1, 13.4).',
+      'ecr:GetAuthorizationToken on both runtime execution roles: ECR defines no resource for the registry authorization token, so Resource "*" is the only form AWS supports (sanctioned in iam-exceptions.ts). AgentCore requires it, with the repository-scoped BatchGetImage and GetDownloadUrlForLayer, to validate the container image at runtime creation. appliesTo pins this to Resource::* only.',
+    appliesTo: ['Resource::*'],
+  },
+  {
+    id: 'AwsSolutions-IAM5',
+    reason:
+      'Runtime role own-log write: logs:CreateLogStream / logs:PutLogEvents scoped to exactly one AgentCore runtime log group each (<group-arn>:* is the log-stream wildcard under a single group, not a cross-resource wildcard). No S3 or DynamoDB access (13.1, 13.4).',
     appliesTo: [
       // cdk-nag `{ regex: '/.../' }` form: any region segment, but the account,
-      // the log-group path and the runtime-id token stay pinned (anchored).
+      // the log-group path and the runtime-id token stay pinned (anchored). The
+      // account renders as `<AWS::AccountId>` when unresolved (credential-free
+      // synth) and as the literal 12-digit id when the CLI resolves it (CI/OIDC
+      // or an operator session), so both forms are accepted.
       {
         regex:
-          '/^Resource::arn:<AWS::Partition>:logs:[a-z0-9-]+:<AWS::AccountId>:log-group:\\/aws\\/bedrock-agentcore\\/runtimes\\/<PlanningRuntime\\.AgentRuntimeId>-DEFAULT:\\*$/',
+          '/^Resource::arn:<AWS::Partition>:logs:[a-z0-9-]+:(?:<AWS::AccountId>|[0-9]{12}):log-group:\\/aws\\/bedrock-agentcore\\/runtimes\\/<PlanningRuntime\\.AgentRuntimeId>-DEFAULT:\\*$/',
       },
       {
         regex:
-          '/^Resource::arn:<AWS::Partition>:logs:[a-z0-9-]+:<AWS::AccountId>:log-group:\\/aws\\/bedrock-agentcore\\/runtimes\\/<EvaluationRuntime\\.AgentRuntimeId>-DEFAULT:\\*$/',
+          '/^Resource::arn:<AWS::Partition>:logs:[a-z0-9-]+:(?:<AWS::AccountId>|[0-9]{12}):log-group:\\/aws\\/bedrock-agentcore\\/runtimes\\/<EvaluationRuntime\\.AgentRuntimeId>-DEFAULT:\\*$/',
       },
     ],
   },

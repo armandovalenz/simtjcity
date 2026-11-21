@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/junctions/0/signalized"
+  ],
+  "fieldCodes": {
+    "/junctions/0/signalized": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "28.7"
+  ],
+  "refinements": []
+}

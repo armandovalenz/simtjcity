@@ -41,6 +41,9 @@ export const DOCUMENT_CONTRACT_NAMES = [
   'RunnerFailureReport',
   'EdgeMetrics',
   'SidewalksFeatureCollection',
+  'NetworkGeometry',
+  'DefaultDemandInputs',
+  'SignalStateChunk',
 ] as const;
 
 export type DocumentContractName = (typeof DOCUMENT_CONTRACT_NAMES)[number];

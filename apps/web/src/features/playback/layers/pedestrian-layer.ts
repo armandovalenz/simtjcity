@@ -1,9 +1,9 @@
-// Pedestrian_Layer (Requirements 18.1 to 18.3, 18.7, 18.13 to 18.15, 18.21, 18.25, 18.26). A MapLibre
-// custom layer with its OWN Three.js renderer on the map's WebGL2 context (PB-17), following the
+// Pedestrian_Layer (Requirements 23.1 to 23.3, 23.7, 23.13 to 23.15, 23.21, 23.25, 23.26). A MapLibre
+// custom layer with its OWN Three.js renderer on the map's WebGL2 context (PB-30), following the
 // `maplibre-threejs-overlay` skill: `autoClear = false`, `resetState()` before each render, three
 // InstancedMesh objects, disposal in `onRemove`. It reads only the plan (built from the run ID and the
 // roads), the Pedestrian_Time, the zoom, the terrain heights and Reduced_Motion. It imports nothing from
-// the Vehicle_Layer, the Telemetry_Layer or the Congestion_Layer and reads no traffic data (18.7, 18.8).
+// the Vehicle_Layer, the Telemetry_Layer or the Congestion_Layer and reads no traffic data (23.7, 23.8).
 import type { CustomLayerInterface, Map as MlMap } from 'maplibre-gl';
 import {
   Camera,
@@ -46,7 +46,7 @@ import {
   type LngLat,
 } from './placement';
 
-/** Leg swing amplitude in degrees and torso bob in metres (18.2). */
+/** Leg swing amplitude in degrees and torso bob in metres (23.2). */
 const LEG_SWING_DEGREES = 28;
 const BOB_METERS = 0.03;
 
@@ -64,7 +64,7 @@ export interface PedestrianLayerOptions {
 export interface PedestrianLayer extends CustomLayerInterface {
   setPlan(plan: PedestrianPlan | null): void;
   setTerrainOn(on: boolean): void;
-  /** A seek, scrub or step: Pedestrian_Time becomes the clock time (18.25). */
+  /** A seek, scrub or step: Pedestrian_Time becomes the clock time (23.25). */
   onSeek(): void;
   invalidate(): void;
   /** Test hook: the three meshes, once added. */
@@ -215,7 +215,7 @@ export function createPedestrianLayer(o: PedestrianLayerOptions): PedestrianLaye
           material.opacity = opacity;
           material.depthWrite = opacity >= 1;
         }
-        // Fully faded: no matrix update and no draw call (18.26).
+        // Fully faded: no matrix update and no draw call (23.26).
         if (!visible) return;
         const key = `${String(tau)}|${String(planVersion)}|${String(terrainOn)}|${String(o.reducedMotion())}`;
         if (!dirty && key === lastKey) return;

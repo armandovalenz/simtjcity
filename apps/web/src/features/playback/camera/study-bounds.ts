@@ -1,4 +1,4 @@
-// Study_Area_Bounds (Requirement 16.3, PB-21). The feature reads no bounding box today, so the bounds
+// Study_Area_Bounds (Requirement 21.3, PB-34). The feature reads no bounding box today, so the bounds
 // are the extent of the roads collection; until the roads are loaded, the service region (the
 // widest box that can hold any study area).
 import { SERVICE_REGION_BBOX_WGS84, type BboxWgs84 } from '@simtj/contracts';

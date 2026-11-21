@@ -1,5 +1,5 @@
-// Camera_Controller tests over a spy map (16.9, 16.12, 16.15, 16.17 to 16.22, 17.1 to 17.12, 17.17
-// to 17.22). The clock is a read-only stub, so a test that touches anything else would not compile.
+// Camera_Controller tests over a spy map (21.9, 21.12, 21.15, 21.17 to 21.22, 22.1 to 22.12, 22.17
+// to 22.22). The clock is a read-only stub, so a test that touches anything else would not compile.
 import { describe, expect, it, vi } from 'vitest';
 import {
   createInterpolator,
@@ -170,7 +170,7 @@ const ROW: EdgeMetricRow = {
 };
 
 describe('Camera_Controller: mount and dispose', () => {
-  it('sets the pitch limits at mount and writes the view on moveend and on dispose (16.12)', () => {
+  it('sets the pitch limits at mount and writes the view on moveend and on dispose (21.12)', () => {
     const h = harness([NEAR]);
     expect(h.map.setMinPitch).toHaveBeenCalledWith(0);
     expect(h.map.setMaxPitch).toHaveBeenCalledWith(70);
@@ -181,7 +181,7 @@ describe('Camera_Controller: mount and dispose', () => {
     expect(h.map.moveend).toBeNull();
   });
 
-  it('brings a pointer pan that left the bounds back to them on moveend (16.3)', () => {
+  it('brings a pointer pan that left the bounds back to them on moveend (21.3)', () => {
     const h = harness([NEAR]);
     h.map.view.center = [-116.5, 33];
     h.map.moveend?.();
@@ -189,12 +189,12 @@ describe('Camera_Controller: mount and dispose', () => {
     expect(h.written).toHaveLength(0);
   });
 
-  it('starts free with nothing to resume (16.13)', () => {
+  it('starts free with nothing to resume (21.13)', () => {
     expect(harness([NEAR]).controller.state()).toEqual({ mode: 'free', resumeVehicleId: null });
   });
 });
 
-describe('Camera_Controller: reduced motion (16.9)', () => {
+describe('Camera_Controller: reduced motion (21.9)', () => {
   it('never calls easeTo for any public method, and calls only jumpTo or panBy', () => {
     const h = harness([NEAR, FAR], { reduced: true, edgeMetrics: [ROW], roads: [ROAD] });
     const c = h.controller;
@@ -226,7 +226,7 @@ describe('Camera_Controller: reduced motion (16.9)', () => {
   });
 });
 
-describe('Camera_Controller: clock and label isolation (16.15)', () => {
+describe('Camera_Controller: clock and label isolation (21.15)', () => {
   it('only ever calls snapshot on the clock across a scripted session', () => {
     const h = harness([NEAR, FAR], { edgeMetrics: [ROW], roads: [ROAD] });
     const c = h.controller;
@@ -241,7 +241,7 @@ describe('Camera_Controller: clock and label isolation (16.15)', () => {
   });
 });
 
-describe('Camera_Controller: follow (17.1 to 17.12)', () => {
+describe('Camera_Controller: follow (22.1 to 22.12)', () => {
   it('follows the nearest vehicle to the map center, ties by ascending vehicleId', () => {
     const a = track('veh-b', -117.02, 32.5205);
     const b = track('veh-a', -117.02, 32.5205);
@@ -339,7 +339,7 @@ describe('Camera_Controller: follow (17.1 to 17.12)', () => {
     expect(h.map.calls.every((c) => c === 'jumpTo')).toBe(true);
   });
 
-  it('starts follow only from an explicit user call: frames alone move nothing (17.12)', () => {
+  it('starts follow only from an explicit user call: frames alone move nothing (22.12)', () => {
     const h = harness([NEAR]);
     h.controller.onFrame(0.016, 1);
     h.controller.onSeek();
@@ -348,7 +348,7 @@ describe('Camera_Controller: follow (17.1 to 17.12)', () => {
     expect(h.controller.state().mode).toBe('free');
   });
 
-  it('takes the same wall step at 16x as at 1x: the speed only picks the rate (16.18)', () => {
+  it('takes the same wall step at 16x as at 1x: the speed only picks the rate (21.18)', () => {
     const moving = track('veh-m', -117.02, 32.52, { speed: 12 });
     const run = (speed: number): [number, number] => {
       const h = harness([moving]);
@@ -363,7 +363,7 @@ describe('Camera_Controller: follow (17.1 to 17.12)', () => {
   });
 });
 
-describe('Camera_Controller: presets (16.20)', () => {
+describe('Camera_Controller: presets (21.20)', () => {
   it('sets the documented pitch, zoom and bearing and announces once per preset', () => {
     const h = harness([NEAR]);
     h.controller.applyPreset('topDown');
@@ -387,7 +387,7 @@ describe('Camera_Controller: presets (16.20)', () => {
   });
 });
 
-describe('Camera_Controller: show busiest area (17.17 to 17.22)', () => {
+describe('Camera_Controller: show busiest area (22.17 to 22.22)', () => {
   const stoppedTrio = ['s1', 's2', 's3'].map((id, i) =>
     track(id, -117.019 + i * 0.00002, 32.5215, { speed: 0 }),
   );
@@ -428,7 +428,7 @@ describe('Camera_Controller: show busiest area (17.17 to 17.22)', () => {
     expect(h.controller.reason()).toBeNull();
   });
 
-  it('moves nothing until the button is used (17.12)', () => {
+  it('moves nothing until the button is used (22.12)', () => {
     const h = harness(stoppedTrio, { edgeMetrics: [ROW], roads: [ROAD] });
     h.controller.refreshRanking();
     expect(h.controller.canShowBusiest()).toBe(true);
@@ -436,7 +436,7 @@ describe('Camera_Controller: show busiest area (17.17 to 17.22)', () => {
   });
 });
 
-describe('Camera_Controller: pointer helpers (16.17)', () => {
+describe('Camera_Controller: pointer helpers (21.17)', () => {
   it('orbit changes bearing and pitch within the limits; pan uses panBy without animation', () => {
     const h = harness([NEAR]);
     h.controller.orbitBy(20, 10);

@@ -1,0 +1,154 @@
+{
+  "description": "ED-1 twin pairs (2d-editor ED-1, ai-planning-agent G-12/PA-22). Edge E (a to b) pairs with edge T (b to a) when T's ID is '-' + E's ID; the ID without the leading '-' is the canonical edge and its base direction is TWO_WAY; a lone edge is ONE_WAY_FORWARD. Edges with fewer leading dashes pair first. 'expected' is what buildNetworkContext (TypeScript) and canonical_edge_id (Python) must return for every edge.",
+  "networkIdIndex": {
+    "schemaVersion": "1.0.0",
+    "networkRevisionId": "net-twin01",
+    "edgeIds": [
+      "100",
+      "-100",
+      "200#1",
+      "-200#1",
+      "300",
+      "-400",
+      "500",
+      "-500",
+      "600",
+      "-600",
+      "--600"
+    ],
+    "junctionIds": [
+      "j1",
+      "j2",
+      "j3",
+      "j4"
+    ],
+    "signalizedJunctionIds": [],
+    "transitStopIds": [],
+    "transitRouteIds": []
+  },
+  "edges": [
+    {
+      "edgeId": "100",
+      "fromJunctionId": "j1",
+      "toJunctionId": "j2"
+    },
+    {
+      "edgeId": "-100",
+      "fromJunctionId": "j2",
+      "toJunctionId": "j1"
+    },
+    {
+      "edgeId": "200#1",
+      "fromJunctionId": "j2",
+      "toJunctionId": "j3"
+    },
+    {
+      "edgeId": "-200#1",
+      "fromJunctionId": "j3",
+      "toJunctionId": "j2"
+    },
+    {
+      "edgeId": "300",
+      "fromJunctionId": "j3",
+      "toJunctionId": "j4"
+    },
+    {
+      "edgeId": "-400",
+      "fromJunctionId": "j4",
+      "toJunctionId": "j3"
+    },
+    {
+      "edgeId": "500",
+      "fromJunctionId": "j1",
+      "toJunctionId": "j3"
+    },
+    {
+      "edgeId": "-500",
+      "fromJunctionId": "j1",
+      "toJunctionId": "j3"
+    },
+    {
+      "edgeId": "600",
+      "fromJunctionId": "j2",
+      "toJunctionId": "j4"
+    },
+    {
+      "edgeId": "-600",
+      "fromJunctionId": "j4",
+      "toJunctionId": "j2"
+    },
+    {
+      "edgeId": "--600",
+      "fromJunctionId": "j2",
+      "toJunctionId": "j4"
+    }
+  ],
+  "expected": [
+    {
+      "edgeId": "100",
+      "canonicalEdgeId": "100",
+      "twinEdgeId": "-100",
+      "baseDirection": "TWO_WAY"
+    },
+    {
+      "edgeId": "-100",
+      "canonicalEdgeId": "100",
+      "twinEdgeId": "100",
+      "baseDirection": "TWO_WAY"
+    },
+    {
+      "edgeId": "200#1",
+      "canonicalEdgeId": "200#1",
+      "twinEdgeId": "-200#1",
+      "baseDirection": "TWO_WAY"
+    },
+    {
+      "edgeId": "-200#1",
+      "canonicalEdgeId": "200#1",
+      "twinEdgeId": "200#1",
+      "baseDirection": "TWO_WAY"
+    },
+    {
+      "edgeId": "300",
+      "canonicalEdgeId": "300",
+      "twinEdgeId": null,
+      "baseDirection": "ONE_WAY_FORWARD"
+    },
+    {
+      "edgeId": "-400",
+      "canonicalEdgeId": "-400",
+      "twinEdgeId": null,
+      "baseDirection": "ONE_WAY_FORWARD"
+    },
+    {
+      "edgeId": "500",
+      "canonicalEdgeId": "500",
+      "twinEdgeId": null,
+      "baseDirection": "ONE_WAY_FORWARD"
+    },
+    {
+      "edgeId": "-500",
+      "canonicalEdgeId": "-500",
+      "twinEdgeId": null,
+      "baseDirection": "ONE_WAY_FORWARD"
+    },
+    {
+      "edgeId": "600",
+      "canonicalEdgeId": "600",
+      "twinEdgeId": "-600",
+      "baseDirection": "TWO_WAY"
+    },
+    {
+      "edgeId": "-600",
+      "canonicalEdgeId": "600",
+      "twinEdgeId": "600",
+      "baseDirection": "TWO_WAY"
+    },
+    {
+      "edgeId": "--600",
+      "canonicalEdgeId": "--600",
+      "twinEdgeId": null,
+      "baseDirection": "ONE_WAY_FORWARD"
+    }
+  ]
+}

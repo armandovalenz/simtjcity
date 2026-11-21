@@ -1,0 +1,8 @@
+{
+  "status": "FAILED",
+  "assumptionsVersion": "default-demand-1.0.0",
+  "failure": {
+    "code": "DEFAULT_ZONE_SET_INVALID",
+    "retryable": false
+  }
+}

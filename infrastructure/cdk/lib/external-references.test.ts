@@ -49,13 +49,13 @@ describe('credential-free ARN composers', () => {
     );
   });
 
-  it('builds all three bootstrap role ARNs', () => {
+  it('builds the bootstrap role ARNs', () => {
     const arns = cdkBootstrapRoleArns(stack(), '123456789012', 'us-east-1');
     expect(arns).toHaveLength(CDK_BOOTSTRAP_ROLE_FUNCTIONS.length);
     expect(
       arns.some((a) =>
         a.includes(
-          ':iam::123456789012:role/cdk-hnb659fds-image-publishing-role-123456789012-us-east-1',
+          ':iam::123456789012:role/cdk-hnb659fds-file-publishing-role-123456789012-us-east-1',
         ),
       ),
     ).toBe(true);

@@ -31,7 +31,11 @@ import type { PatchSet } from '../scenario/patch-set.js';
  * wrong network revision, or one operation names an ID absent from the index.
  */
 export type ReferenceError =
-  | { readonly code: 'NETWORK_REVISION_MISMATCH'; readonly expected: string; readonly actual: string }
+  | {
+      readonly code: 'NETWORK_REVISION_MISMATCH';
+      readonly expected: string;
+      readonly actual: string;
+    }
   | {
       readonly code: 'UNKNOWN_REFERENCE';
       readonly opId: string;
@@ -151,7 +155,10 @@ function checkOperation(
  *
  * Pure: no I/O, no clock, no environment.
  */
-export function checkPatchSetReferences(patchSet: PatchSet, index: NetworkIdIndex): ReferenceError[] {
+export function checkPatchSetReferences(
+  patchSet: PatchSet,
+  index: NetworkIdIndex,
+): ReferenceError[] {
   if (patchSet.baseNetworkRevisionId !== index.networkRevisionId) {
     return [
       {

@@ -1,0 +1,74 @@
+{
+  "items": [
+    {
+      "schemaVersion": "1.0.1",
+      "areaId": "area-001",
+      "projectId": "prj-001",
+      "name": "Zona Rio study",
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -117,
+              32.4
+            ],
+            [
+              -116.9,
+              32.4
+            ],
+            [
+              -116.9,
+              32.5
+            ],
+            [
+              -117,
+              32.5
+            ],
+            [
+              -117,
+              32.4
+            ]
+          ]
+        ]
+      },
+      "bboxWgs84": [
+        -117,
+        32.4,
+        -116.9,
+        32.5
+      ],
+      "boundaryS3Key": "projects/prj-001/areas/area-001/boundary.geojson",
+      "status": "FAILED",
+      "failure": {
+        "code": "NETWORK_PARSE_FAILED",
+        "reasons": [
+          {
+            "reason": "netconvert could not parse the extract",
+            "ids": [
+              "e1",
+              "e1",
+              "e1",
+              "e1",
+              "e1",
+              "e1",
+              "e1",
+              "e1",
+              "e1",
+              "e1",
+              "e1",
+              "e1",
+              "e1",
+              "e1",
+              "e1",
+              "e1",
+              "e1"
+            ],
+            "count": 1
+          }
+        ]
+      }
+    }
+  ],
+  "nextCursor": "cursor-0"
+}

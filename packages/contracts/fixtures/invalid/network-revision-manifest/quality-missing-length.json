@@ -1,0 +1,93 @@
+{
+  "schemaVersion": "1.0.0",
+  "networkRevisionId": "net-0001",
+  "projectId": "prj-zona-rio",
+  "areaId": "area-zona-rio",
+  "source": {
+    "provider": "Geofabrik",
+    "extractDate": "2026-01-02",
+    "license": "ODbL-1.0",
+    "attribution": "OpenStreetMap contributors"
+  },
+  "extractionOptions": {
+    "highwayTypes": [
+      "primary",
+      "secondary",
+      "residential"
+    ],
+    "includeTransit": true
+  },
+  "bufferMeters": 300,
+  "projection": "+proj=utm +zone=11 +datum=WGS84 +units=m +no_defs",
+  "netconvertVersion": "1.20.0",
+  "edgeCount": 1280,
+  "junctionCount": 640,
+  "bboxWgs84": [
+    -117.03,
+    32.52,
+    -117.01,
+    32.53
+  ],
+  "idMappingS3Key": "projects/prj-zona-rio/areas/area-zona-rio/revisions/net-0001/id-mapping.json",
+  "idMappingChecksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "artifacts": [
+    {
+      "role": "boundary",
+      "s3Key": "projects/prj-zona-rio/areas/area-zona-rio/revisions/net-0001/boundary.geojson",
+      "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "bytes": 2048
+    },
+    {
+      "role": "sourceOsm",
+      "s3Key": "projects/prj-zona-rio/areas/area-zona-rio/revisions/net-0001/source.osm.xml",
+      "checksum": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "bytes": 1048576
+    },
+    {
+      "role": "roads",
+      "s3Key": "projects/prj-zona-rio/areas/area-zona-rio/revisions/net-0001/roads.geojson",
+      "checksum": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+      "bytes": 65536
+    },
+    {
+      "role": "network",
+      "s3Key": "projects/prj-zona-rio/areas/area-zona-rio/revisions/net-0001/network.net.xml",
+      "checksum": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+      "bytes": 524288
+    },
+    {
+      "role": "conversionSettings",
+      "s3Key": "projects/prj-zona-rio/areas/area-zona-rio/revisions/net-0001/conversion-settings.json",
+      "checksum": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+      "bytes": 512
+    },
+    {
+      "role": "idMapping",
+      "s3Key": "projects/prj-zona-rio/areas/area-zona-rio/revisions/net-0001/id-mapping.json",
+      "checksum": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+      "bytes": 8192
+    },
+    {
+      "role": "networkIdIndex",
+      "s3Key": "projects/prj-zona-rio/areas/area-zona-rio/revisions/net-0001/network-id-index.json",
+      "checksum": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+      "bytes": 4096
+    },
+    {
+      "role": "featureIndex",
+      "s3Key": "projects/prj-zona-rio/areas/area-zona-rio/revisions/net-0001/feature-index.json",
+      "checksum": "sha256:8888888888888888888888888888888888888888888888888888888888888888",
+      "bytes": 16384
+    }
+  ],
+  "createdAt": "2026-01-02T03:04:05.000Z",
+  "quality": {
+    "vehicleComponents": 1,
+    "deadEndShare": 0.012,
+    "nameCoverageAll": 0.93,
+    "nameCoverageStudy": 1,
+    "serviceEdgeShare": 0,
+    "extentRatio": 1.06,
+    "edges": 1590
+  }
+}

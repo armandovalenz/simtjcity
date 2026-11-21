@@ -50,6 +50,9 @@ export const ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = Object.freeze
   DEMAND_BUILD_TIMEOUT: 'The demand build took too long.',
   DEMAND_TOOL_FAILED: 'The demand build tool failed.',
   DEMAND_PERSIST_FAILED: 'The demand build result could not be saved. Try again.',
+  DEFAULT_DEMAND_NO_GATEWAYS:
+    'The study area has no road segments that connect to the surrounding network, so default demand cannot be built.',
+  DEFAULT_ZONE_SET_INVALID: 'The default zone set could not be used.',
   ROLE_CONFLICT: 'The user already holds a different role.',
   EVENT_INVALID: 'The event is invalid.',
   PUBLISH_FAILED: 'The event could not be published. Try again.',

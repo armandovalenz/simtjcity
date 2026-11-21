@@ -11,6 +11,7 @@ import {
   type RefObject,
 } from 'react';
 import { useT } from '../i18n/i18n';
+import { Button, type ButtonVariant } from '../ui/Button';
 
 export interface ConfirmDialogProps {
   readonly open: boolean;
@@ -24,6 +25,8 @@ export interface ConfirmDialogProps {
   readonly onCancel: () => void;
   /** Initial focus; defaults to the Cancel button (21.10 lets a caller name a field). */
   readonly initialFocusRef?: RefObject<HTMLElement | null>;
+  /** Styling of the confirm button; use `danger` for destructive actions. Defaults to `primary`. */
+  readonly confirmVariant?: ButtonVariant;
   readonly confirmDisabled?: boolean;
   /** Disables the Cancel button, for a dialog that must not close mid-operation (21.6). */
   readonly cancelDisabled?: boolean;
@@ -59,6 +62,7 @@ export function ConfirmDialog({
   title,
   body,
   confirmLabel,
+  confirmVariant = 'primary',
   cancelLabel,
   onConfirm,
   onCancel,
@@ -111,6 +115,7 @@ export function ConfirmDialog({
       role="alertdialog"
       aria-labelledby={titleId}
       aria-describedby={bodyId}
+      className="m-auto w-full max-w-md rounded-lg border border-line bg-raised p-6 text-on-surface shadow-overlay backdrop:bg-black/40"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           // Handled here so that Escape behaves the same whether the browser raises `cancel`
@@ -127,16 +132,20 @@ export function ConfirmDialog({
         onCancel();
       }}
     >
-      <h2 id={titleId}>{title}</h2>
-      <p id={bodyId}>{body}</p>
+      <h2 id={titleId} className="m-0 mb-2">
+        {title}
+      </h2>
+      <p id={bodyId} className="mt-0 text-muted">
+        {body}
+      </p>
       {children}
-      <div>
-        <button type="button" ref={cancelRef} disabled={cancelDisabled} onClick={onCancel}>
+      <div className="mt-5 flex justify-end gap-2">
+        <Button ref={cancelRef} disabled={cancelDisabled} onClick={onCancel}>
           {cancelLabel ?? t('common.cancel')}
-        </button>
-        <button type="button" disabled={confirmDisabled} onClick={onConfirm}>
+        </Button>
+        <Button variant={confirmVariant} disabled={confirmDisabled} onClick={onConfirm}>
           {confirmLabel}
-        </button>
+        </Button>
       </div>
     </dialog>
   );

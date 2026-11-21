@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/signals/0/initial"
+  ],
+  "fieldCodes": {
+    "/signals/0/initial": "INVALID_FORMAT"
+  },
+  "criteria": [
+    "5.3"
+  ],
+  "refinements": []
+}

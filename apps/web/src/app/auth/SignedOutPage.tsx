@@ -2,14 +2,17 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 import { useT } from '../../shared/i18n/i18n';
+import { buttonClass, PageHeader, Panel } from '../../shared/ui';
 
 export function SignedOutPage(): ReactElement {
   const t = useT();
   return (
-    <>
-      <h1>{t('titles.signedOut')}</h1>
-      <p>{t('auth.signedOut')}</p>
-      <Link to="/sign-in">{t('titles.signIn')}</Link>
-    </>
+    <Panel>
+      <PageHeader title={t('titles.signedOut')} />
+      <p className="mt-0 text-muted">{t('auth.signedOut')}</p>
+      <Link to="/sign-in" className={buttonClass('primary', 'no-underline')}>
+        {t('titles.signIn')}
+      </Link>
+    </Panel>
   );
 }

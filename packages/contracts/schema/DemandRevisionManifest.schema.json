@@ -47,6 +47,164 @@
     "assumptions": {
       "additionalProperties": false,
       "properties": {
+        "defaultProfile": {
+          "additionalProperties": false,
+          "properties": {
+            "budgetScale": {
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "type": "number",
+              "x-simtj-bound": "MAX_SLICE_SHARE"
+            },
+            "excludedGatewayEdges": {
+              "maximum": 200,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_TRAFFIC_INPUTS"
+            },
+            "gatewayCapacities": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "capacityVehiclesPerHour": {
+                    "maximum": 10000,
+                    "minimum": 0,
+                    "type": "integer",
+                    "x-simtj-bound": "MAX_VEHICLES_PER_HOUR_PER_CELL"
+                  },
+                  "edgeId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  }
+                },
+                "required": [
+                  "edgeId",
+                  "capacityVehiclesPerHour"
+                ],
+                "type": "object"
+              },
+              "maxItems": 200,
+              "type": "array",
+              "x-simtj-bound": "MAX_TRAFFIC_INPUTS"
+            },
+            "gatewayEdgeCapVehiclesPerHour": {
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_VEHICLES_PER_HOUR_PER_CELL"
+            },
+            "gatewayEdgeCount": {
+              "maximum": 200,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_TRAFFIC_INPUTS"
+            },
+            "intrazonalShare": {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number",
+              "x-simtj-bound": "MAX_SLICE_SHARE"
+            },
+            "motorcycleVehiclesPerHour": {
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer",
+              "x-simtj-bound": "MAX_VEHICLES_PER_HOUR_PER_CELL"
+            },
+            "ratePerLaneVehiclesPerHour": {
+              "additionalProperties": false,
+              "properties": {
+                "other": {
+                  "maximum": 10000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_VEHICLES_PER_HOUR_PER_CELL"
+                },
+                "primary": {
+                  "maximum": 10000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_VEHICLES_PER_HOUR_PER_CELL"
+                },
+                "secondary": {
+                  "maximum": 10000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_VEHICLES_PER_HOUR_PER_CELL"
+                },
+                "tertiary": {
+                  "maximum": 10000,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-simtj-bound": "MAX_VEHICLES_PER_HOUR_PER_CELL"
+                }
+              },
+              "required": [
+                "primary",
+                "secondary",
+                "tertiary",
+                "other"
+              ],
+              "type": "object"
+            },
+            "throughTrafficShare": {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number",
+              "x-simtj-bound": "MAX_SLICE_SHARE"
+            },
+            "tripBudget": {
+              "maximum": 10000000,
+              "minimum": 1,
+              "type": "integer",
+              "x-simtj-bound": "MAX_TRIP_COUNT"
+            },
+            "vehicleClassSplit": {
+              "additionalProperties": false,
+              "properties": {
+                "motorcycle": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_SLICE_SHARE"
+                },
+                "passenger": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_SLICE_SHARE"
+                },
+                "truck": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number",
+                  "x-simtj-bound": "MAX_SLICE_SHARE"
+                }
+              },
+              "required": [
+                "passenger",
+                "truck"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ratePerLaneVehiclesPerHour",
+            "gatewayEdgeCapVehiclesPerHour",
+            "vehicleClassSplit",
+            "throughTrafficShare",
+            "intrazonalShare",
+            "tripBudget",
+            "gatewayEdgeCount",
+            "excludedGatewayEdges",
+            "budgetScale",
+            "gatewayCapacities"
+          ],
+          "type": "object"
+        },
         "method": {
           "const": "ZONES_OD2TRIPS_DUAROUTER",
           "type": "string"
@@ -194,6 +352,13 @@
       ],
       "type": "object"
     },
+    "assumptionsVersion": {
+      "maxLength": 32,
+      "minLength": 1,
+      "pattern": "^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "type": "string",
+      "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+    },
     "createdAt": {
       "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{3})?Z$",
       "type": "string"
@@ -230,6 +395,13 @@
     },
     "networkRevisionId": {
       "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "origin": {
+      "enum": [
+        "DEFAULT",
+        "USER"
+      ],
       "type": "string"
     },
     "provenance": {

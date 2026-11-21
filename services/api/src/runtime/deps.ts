@@ -214,3 +214,14 @@ export function createDemandInputComponentDeps(
     params: unavailable('params') as Params,
   };
 }
+
+/**
+ * `default-demand` and `default-demand-trigger` components (Requirement 30): `PROJECTS_TABLE`,
+ * `SIMULATIONS_TABLE`, `PROJECT_ITEMS_INDEX_NAME`, `ARTIFACT_BUCKET` and
+ * `DEMAND_BUILD_STATE_MACHINE_ARN`. They only start `demandBuild`.
+ */
+export function createDefaultDemandComponentDeps(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Deps {
+  return createDemandInputComponentDeps(env);
+}

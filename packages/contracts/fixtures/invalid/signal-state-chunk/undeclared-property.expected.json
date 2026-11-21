@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/signals/0/x"
+  ],
+  "fieldCodes": {
+    "/signals/0/x": "UNDECLARED_PROPERTY"
+  },
+  "criteria": [
+    "5.1"
+  ],
+  "refinements": []
+}

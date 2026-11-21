@@ -15,13 +15,13 @@
 //     id `sts.amazonaws.com` (16.1).
 //   - `SimTJ-Shared-Deploy-dev` and `SimTJ-Shared-Deploy-demo`: one deploy role
 //     per Environment, trusting `sts:AssumeRoleWithWebIdentity` with `aud` =
-//     `sts.amazonaws.com` and `sub` = `repo:<githubRepo>:environment:<env>`
+//     `sts.amazonaws.com` and `sub` = `repo:<owner>@<ownerId>/<repo>@<repoId>:environment:<env>`
 //     (16.2). Permission: `sts:AssumeRole` ONLY on the CDK bootstrap roles in
 //     BOTH the resolved region and `us-east-1` (the Web_Cert_Stack cross-region
 //     deploy also needs the `us-east-1` bootstrap roles), plus `ses:GetAccount`
 //     for the 14.29 sandbox gate. Max session 3,600 s (16.4).
 //   - `SimTJ-Shared-Diff`: one read-only diff role trusting `sub` =
-//     `repo:<githubRepo>:environment:<env>-plan` for BOTH Environments.
+//     `repo:<owner>@<ownerId>/<repo>@<repoId>:environment:<env>-plan` for BOTH Environments.
 //     Permission: CloudFormation describe/get-template/list only, read on the
 //     bootstrap version SSM parameter and read on the bootstrap asset buckets in
 //     both regions. No mutating action (16.3). Max session 3,600 s (16.4).
@@ -93,6 +93,21 @@ const MAX_SESSION = Duration.hours(1);
 const DEPLOY_ENVS = ['dev', 'demo'] as const;
 
 /**
+ * The GitHub immutable OIDC subject prefix for a repository:
+ * `repo:<owner>@<ownerId>/<repo>@<repoId>`. The repository enables immutable
+ * subjects (`use_immutable_subject`), so GitHub's token `sub` carries the numeric
+ * owner and repository ids; the plain `repo:<owner>/<repo>` form never matches.
+ */
+export function oidcSubjectPrefix(
+  githubRepo: string,
+  githubOwnerId: number,
+  githubRepoId: number,
+): string {
+  const [owner, repo] = githubRepo.split('/') as [string, string];
+  return `repo:${owner}@${String(githubOwnerId)}/${repo}@${String(githubRepoId)}`;
+}
+
+/**
  * Props for the CI_Access_Stack. In addition to the shared frozen config, it
  * takes the resolved GitHub repo slug (`<owner>/<repo>`) as a REQUIRED prop:
  * `bin/app.ts` constructs the stack only when `cfg.githubRepo` is defined and
@@ -102,6 +117,10 @@ const DEPLOY_ENVS = ['dev', 'demo'] as const;
 export interface CiAccessStackProps extends SimtjStackProps {
   /** The `<owner>/<repo>` slug from `cfg.githubRepo`, validated by `loadConfig`. */
   readonly githubRepo: string;
+  /** GitHub numeric owner id from `cfg.githubOwnerId` (immutable OIDC subject). */
+  readonly githubOwnerId: number;
+  /** GitHub numeric repository id from `cfg.githubRepoId` (immutable OIDC subject). */
+  readonly githubRepoId: number;
 }
 
 /**
@@ -129,7 +148,8 @@ export class CiAccessStack extends SimtjStack {
     // the account-scoped stack is the sanctioned exception the `StackName`
     // template type anticipates.
     super(scope, name as StackName, props);
-    const { config, githubRepo } = props;
+    const { config, githubRepo, githubOwnerId, githubRepoId } = props;
+    const subjectPrefix = oidcSubjectPrefix(githubRepo, githubOwnerId, githubRepoId);
 
     const deployRegion = config.region;
 
@@ -144,7 +164,7 @@ export class CiAccessStack extends SimtjStack {
 
     // `sts:AssumeRole` on exactly the CDK bootstrap roles in BOTH the resolved
     // region and `us-east-1`. A `cdk deploy` assumes the deploy /
-    // file-publishing / image-publishing bootstrap roles (external reference
+    // lookup / file-publishing bootstrap roles (external reference
     // `cdk-bootstrap-roles`, 16.2); the Web_Cert_Stack is deployed in `us-east-1`
     // (design R-04), so its deploy needs the same bootstrap roles there. The ARNs
     // are composed from the account token and the two regions by
@@ -159,17 +179,17 @@ export class CiAccessStack extends SimtjStack {
     // One deploy role per Environment, trusting the repo's `environment:<env>`
     // GitHub environment through the OIDC provider (16.2).
     this.deployRoles = Object.fromEntries(
-      DEPLOY_ENVS.map((env) => [env, this.createDeployRole(env, githubRepo, bootstrapRoleArns)]),
+      DEPLOY_ENVS.map((env) => [env, this.createDeployRole(env, subjectPrefix, bootstrapRoleArns)]),
     ) as Record<(typeof DEPLOY_ENVS)[number], Role>;
 
     // The single read-only diff role, trusting both `<env>-plan` GitHub
     // environments (16.3).
-    this.diffRole = this.createDiffRole(githubRepo, deployRegion);
+    this.diffRole = this.createDiffRole(subjectPrefix, deployRegion);
   }
 
   /**
    * One deploy role for `env`: federated on the OIDC provider with the exact
-   * `sub` = `repo:<githubRepo>:environment:<env>` and `aud` = `sts.amazonaws.com`
+   * `sub` = `repo:<owner>@<ownerId>/<repo>@<repoId>:environment:<env>` and `aud` = `sts.amazonaws.com`
    * conditions (16.2), allowed only `sts:AssumeRole` on the bootstrap roles in
    * both regions and `ses:GetAccount` for the 14.29 gate, capped at 3,600 s
    * (16.4). `ses:GetAccount` is the one SES read the deploy gate uses to check
@@ -179,7 +199,7 @@ export class CiAccessStack extends SimtjStack {
    */
   private createDeployRole(
     env: (typeof DEPLOY_ENVS)[number],
-    githubRepo: string,
+    subjectPrefix: string,
     bootstrapRoleArns: readonly string[],
   ): Role {
     const role = new Role(this, `Deploy${env === 'dev' ? 'Dev' : 'Demo'}Role`, {
@@ -187,7 +207,7 @@ export class CiAccessStack extends SimtjStack {
       maxSessionDuration: MAX_SESSION,
       assumedBy: new WebIdentityPrincipal(this.oidcProvider.openIdConnectProviderArn, {
         StringEquals: {
-          [SUB_CLAIM]: `repo:${githubRepo}:environment:${env}`,
+          [SUB_CLAIM]: `${subjectPrefix}:environment:${env}`,
           [AUD_CLAIM]: GITHUB_OIDC_AUDIENCE,
         },
       }),
@@ -225,8 +245,8 @@ export class CiAccessStack extends SimtjStack {
    * bootstrap asset buckets in both regions (16.3). No mutating action. Capped at
    * 3,600 s (16.4).
    */
-  private createDiffRole(githubRepo: string, deployRegion: string): Role {
-    const planSubjects = DEPLOY_ENVS.map((env) => `repo:${githubRepo}:environment:${env}-plan`);
+  private createDiffRole(subjectPrefix: string, deployRegion: string): Role {
+    const planSubjects = DEPLOY_ENVS.map((env) => `${subjectPrefix}:environment:${env}-plan`);
 
     const role = new Role(this, 'DiffRole', {
       roleName: 'SimTJ-Shared-Diff',

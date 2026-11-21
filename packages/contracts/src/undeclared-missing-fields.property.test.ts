@@ -116,6 +116,10 @@ import {
   idMappingArbitrary,
   featureIndexArbitrary,
   sidewalksFeatureCollectionArbitrary,
+  networkGeometryArbitrary,
+  signalStateChunkArbitrary,
+  defaultDemandArbitrary,
+  defaultDemandInputsArbitrary,
 } from './testing/arbitraries.js';
 import {
   candidateIdMapArbitrary,
@@ -134,6 +138,11 @@ import {
   planningRequestViewArbitrary,
   runPageArbitrary,
   scenarioPageArbitrary,
+  createScenarioResponseArbitrary,
+  demandRevisionPageArbitrary,
+  studyAreaPageArbitrary,
+  zoneSetPageArbitrary,
+  zoneSetWithManifestArbitrary,
 } from './testing/ai-arbitraries.js';
 /** A record shape the walker reads from. */
 type Doc = Record<string, unknown>;
@@ -253,6 +262,20 @@ const CONTRACT_ARBITRARIES = {
   EvaluationRequestView: evaluationRequestViewArbitrary,
   PlanningRequestAccepted: planningRequestAcceptedArbitrary,
   PlanningRequestView: planningRequestViewArbitrary,
+  // 2d-editor G-03 (DC-36), appended last.
+  CreateScenarioResponse: createScenarioResponseArbitrary,
+  StudyAreaPage: studyAreaPageArbitrary,
+  ZoneSetPage: zoneSetPageArbitrary,
+  ZoneSetWithManifest: zoneSetWithManifestArbitrary,
+  DemandRevisionPage: demandRevisionPageArbitrary,
+  // contracts-network-geometry (DC-41), appended last.
+  NetworkGeometry: networkGeometryArbitrary,
+  // contracts-default-demand (DC-43), appended last.
+  DefaultDemandInputs: defaultDemandInputsArbitrary,
+  DefaultDemand: defaultDemandArbitrary,
+  // 3d-sumo-scene Requirement 5 (DC-44), appended last.
+  SignalStateChunk: signalStateChunkArbitrary,
+  // sidewalk-geometry proposal C-1 (DC-46), appended last.
   SidewalksFeatureCollection: sidewalksFeatureCollectionArbitrary,
 } as const satisfies Record<ContractName, fc.Arbitrary<unknown>>;
 

@@ -8,16 +8,21 @@
         "webOrigins": ["https://dev.simtjcity.forkork.com", "http://localhost:5173"],
         "sesSenderDomain": "forkork.com",
         "sesSenderLocalPart": "noreply",
-        "sesExistingIdentity": true,
+        "sesExistingIdentity": false,
         "monthlyBudgetUsd": 100,
         "alertEmails": ["alerts@forkork.com"],
         "bedrockModelArns": [
-          "arn:aws:bedrock:us-west-2:000000000000:inference-profile/PLACEHOLDER_SET_BEFORE_DEPLOY"
+          "arn:aws:bedrock:us-west-2:925307898120:inference-profile/us.anthropic.claude-sonnet-5-5",
+          "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-5-5",
+          "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-sonnet-5-5",
+          "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-sonnet-5-5"
         ],
         "tileStyleUrl": "https://api.maptiler.com/maps/streets-v2/style.json",
         "tileAttribution": "© MapTiler © OpenStreetMap contributors",
         "iotLoggingOwner": "demo",
-        "githubRepo": "forkork/simtjcity"
+        "githubRepo": "armandovalenz/simtjcity",
+        "githubOwnerId": 60020693,
+        "githubRepoId": 1440599644
       },
       "demo": {
         "webDomainName": "simtjcity.forkork.com",
@@ -34,7 +39,9 @@
         "tileStyleUrl": "https://api.maptiler.com/maps/streets-v2/style.json",
         "tileAttribution": "© MapTiler © OpenStreetMap contributors",
         "iotLoggingOwner": "demo",
-        "githubRepo": "forkork/simtjcity"
+        "githubRepo": "armandovalenz/simtjcity",
+        "githubOwnerId": 60020693,
+        "githubRepoId": 1440599644
       }
     }
   }

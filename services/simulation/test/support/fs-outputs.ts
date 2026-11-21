@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parseContract, type Run, type RunInputManifest } from '@simtj/contracts';
-import type { ObjectReader } from '../../src/finalize/verify.js';
+import { bytesReader, type ObjectReader } from '../../src/finalize/verify.js';
 
 /** Every file under `<dir>/projects/`, keyed by its S3 key. */
 export function loadKeyTree(dir: string): Map<string, Uint8Array> {
@@ -20,7 +20,7 @@ export function loadKeyTree(dir: string): Map<string, Uint8Array> {
 }
 
 export function fsReader(files: ReadonlyMap<string, Uint8Array>): ObjectReader {
-  return { get: (key) => Promise.resolve(files.get(key) ?? null) };
+  return bytesReader(files);
 }
 
 export interface LocalRunInfo {

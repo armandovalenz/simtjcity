@@ -25,6 +25,7 @@ export const GROWTH_RULE_NAMES = Object.freeze([
   'repeat-last-item',
   'distinct-ids',
   'append-frames',
+  'append-signal-changes',
 ] as const);
 export type GrowthRuleName = (typeof GROWTH_RULE_NAMES)[number];
 
@@ -196,8 +197,39 @@ const RULES: Readonly<Record<GrowthRuleName, Rule>> = Object.freeze({
     }
     return items;
   },
+  /**
+   * Appends signal changes (`{ t, state }`): each new change has `t` increased by
+   * `params.stepSeconds` over the previous one and the first of `params.states` (at least two
+   * strings) that differs from the previous change's `state`, so `t` strictly increases and no
+   * state repeats (SignalStateChunk, DC-44).
+   */
+  'append-signal-changes': (value, params, targetSize) => {
+    const items = requireArray(value, 'append-signal-changes', targetSize);
+    const step = params['stepSeconds'];
+    if (typeof step !== 'number' || !(step > 0)) {
+      throw new GrowthError('append-signal-changes needs a positive params.stepSeconds');
+    }
+    const states = params['states'];
+    if (
+      !Array.isArray(states) ||
+      states.length < 2 ||
+      !states.every((x) => typeof x === 'string')
+    ) {
+      throw new GrowthError('append-signal-changes needs params.states of at least two strings');
+    }
+    while (items.length < targetSize) {
+      const prev = items[items.length - 1];
+      if (!isObject(prev) || typeof prev['t'] !== 'number' || typeof prev['state'] !== 'string') {
+        throw new GrowthError('append-signal-changes needs changes of { t, state }');
+      }
+      const next = copy(prev) as Record<string, Mutable>;
+      next['t'] = prev['t'] + step;
+      next['state'] = states.find((x) => x !== prev['state']) as Mutable;
+      items.push(next);
+    }
+    return items;
+  },
 });
-
 export function isGrowthRuleName(name: string): name is GrowthRuleName {
   return Object.hasOwn(RULES, name);
 }

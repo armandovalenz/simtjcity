@@ -73,3 +73,36 @@ uv run pytest packages/demand -m sumo
 A suite-wide autouse fixture captures stdout, stderr and logger output and fails a test on
 `X-Amz-Signature`, the `Eclipse SUMO` tool marker, OD structure (`odMatrix`, `vehiclesPerHour`,
 zone-pair keys) or a log field outside the closed set.
+
+## Default demand (D-15)
+
+`build-default` and `build_default_request` build a default synthetic demand revision from a
+`DefaultDemandInputs` object, with no user input. **Every volume is a synthetic assumption** and
+every default manifest carries `synthetic: true`, `dataLabel: SYNTHETIC_DEMAND`, `origin: DEFAULT`,
+the `assumptionsVersion` and an `assumptions.defaultProfile` that records each value used, so a
+number answers "where did this come from?" from the manifest alone. The builder refuses to write
+a `DEFAULT` manifest without the synthetic label.
+
+`DEFAULT_ASSUMPTIONS` (`default_assumptions.py`) is a mapping keyed by `assumptionsVersion`, one row
+per published version, read through `assumptions_for(version)`. A build reads the row its
+`DefaultDemandInputs.assumptionsVersion` names. Both rows hold the per-lane rate by road class
+(primary 400, secondary 300, tertiary 200, other 100 veh/h), the Gateway_Edge cap (1200 veh/h), the
+through-traffic share (0.30), the intrazonal share (0.15), the default Time_Profile, seed 42 and a
+trip budget of half of `maxDemandTrips`. They differ only in the class split:
+`default-demand-1.0.0` passenger 0.92, truck 0.08 (never changes);
+`default-demand-1.1.0` passenger 0.87, motorcycle 0.05, truck 0.08 (870/50/80 per mille, split by
+`split_by_class`, largest remainder, ties to the earlier of passenger, motorcycle, truck). All of
+these are hypotheses until measured data replaces them. Buses come only from transit lines, never
+from the default. The rows are keyed by literal version strings, so moving the Contract constant
+`DEFAULT_DEMAND_ASSUMPTIONS_VERSION` changes which row new builds use, not what a version means.
+**Bump rule:** editing any value of a row changes `assumptions_hash(row)`; the test that pins each
+row's hash to its version then fails until a new row (new `assumptionsVersion`) is added instead.
+
+```bash
+uv run python -m simtj_demand.cli build-default --inputs <default-demand-inputs.json> \
+  --network <network dir> --zone-set <zone set dir> --out <dir>
+```
+
+The committed fixture is `fixtures/zona-rio/demand/default/`. `trips.trips.xml` and
+`routes.rou.xml` (6.5 MB) are not committed; `SHA256SUMS` records all five checksums and
+`test_default_fixture_rebuild.py` (SUMO-marked) fails on any difference.

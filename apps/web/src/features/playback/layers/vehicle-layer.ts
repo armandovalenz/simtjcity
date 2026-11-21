@@ -3,7 +3,7 @@
 // `maplibre-threejs-overlay` skill: no second canvas, `autoClear = false`, `resetState()` before each
 // render, one InstancedMesh per vehicle type, positions read from the Simulation_Clock snapshot and
 // never from frame time. The playback loop advances the clock; this layer only reads it.
-import type { CustomLayerInterface, Map as MlMap } from 'maplibre-gl';
+import type { CustomLayerInterface, CustomRenderMethodInput, Map as MlMap } from 'maplibre-gl';
 import {
   DirectionalLight,
   HemisphereLight,
@@ -23,6 +23,7 @@ import {
   resolveBaseHeights,
   selectShownVehicles,
   TERRAIN_EXAGGERATION,
+  VEHICLE_MESH_SPECS,
   type ElevationSampler,
   type GroupKey,
   type Interpolator,
@@ -36,6 +37,7 @@ import {
   createPlacement,
   headingToRotationZ,
   lngLatToLocal,
+  offsetToFrontBumper,
   scaleAt,
   type LngLat,
   type Placement,
@@ -212,6 +214,11 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
         const lngLat = positions[index] as LngLat;
         lngLatToLocal(placement, lngLat, heights[index] as number, scratchLocal);
         const s = scaleAt(placement, lngLat);
+        offsetToFrontBumper(
+          scratchLocal,
+          state.headingDeg,
+          VEHICLE_MESH_SPECS[key].lengthMeters * s,
+        );
         const half = headingToRotationZ(state.headingDeg) / 2;
         scratchQuaternion.set(0, 0, Math.sin(half), Math.cos(half));
         scratchPosition.set(scratchLocal[0] as number, scratchLocal[1] as number, scratchLocal[2]);
@@ -267,13 +274,13 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
       }
     },
 
-    render(
-      _gl: WebGL2RenderingContext,
-      args: { modelViewProjectionMatrix: ArrayLike<number> },
-    ): void {
+    render(_gl: WebGL2RenderingContext, args: CustomRenderMethodInput): void {
       if (renderer === null || scene === null || camera === null) return;
       try {
-        mvp.fromArray(args.modelViewProjectionMatrix);
+        // maplibre-gl v6: `modelViewProjectionMatrix` takes world pixels, not Mercator units, so
+        // vehicles collapse to a point and nothing draws. `defaultProjectionData.mainMatrix` is the
+        // matrix that takes Mercator units, which is what `originMatrix` produces.
+        mvp.fromArray(args.defaultProjectionData.mainMatrix);
         camera.projectionMatrix.copy(mvp.multiply(originMatrix));
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
         renderer.resetState();

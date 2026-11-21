@@ -95,3 +95,11 @@ def fixture_network(tmp_path_factory: pytest.TempPathFactory) -> FixtureNetwork:
         internal_edges=tuple(internal),
         boundary_edges=tuple(boundary),
     )
+
+
+@pytest.fixture(scope="session")
+def fixture_net(fixture_network: FixtureNetwork) -> Any:
+    """The Zona Río fixture network parsed by sumolib once per session (read-only)."""
+    return sumolib.net.readNet(
+        str(fixture_network.net_path), withInternal=False, withPrograms=False
+    )

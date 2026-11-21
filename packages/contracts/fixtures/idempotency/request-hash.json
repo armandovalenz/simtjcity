@@ -1,0 +1,83 @@
+{
+  "description": "Idempotency request-hash parity (planning api/idempotency.py vs services/api/src/idempotency/gate.ts). requestHash = SHA-256 hex over JSON.stringify([routeKey, params sorted by name in UTF-16 code-unit order as [name,value] pairs]), one \"\\n\", then the raw body bytes. bodyBase64 is the raw body.",
+  "cases": [
+    {
+      "name": "simple-post-no-params",
+      "routeKey": "POST /projects/{projectId}/ai/planning-requests",
+      "pathParams": {},
+      "bodyBase64": "eyJnb2FsIjoicmVkdWNlX3RyYXZlbF90aW1lIn0=",
+      "expectedRequestHash": "2f3944d3b2c21e4355299cd32e088be447b699eecf7bf6558eee69fd3f362137"
+    },
+    {
+      "name": "one-path-param",
+      "routeKey": "POST /projects/{projectId}/ai/planning-requests",
+      "pathParams": {
+        "projectId": "prj-demo"
+      },
+      "bodyBase64": "eyJzY2VuYXJpb0lkIjoic2NuLTAwMSIsImdvYWwiOiJyZWR1Y2Vfd2FpdGluZ190aW1lIiwibG9jYWxlIjoiZW4tVVMifQ==",
+      "expectedRequestHash": "e3b0222d99ae87d8de63ae26ddf36a34d333f853adca9e03e0c22de065dc3687"
+    },
+    {
+      "name": "params-declared-out-of-order",
+      "routeKey": "POST /projects/{projectId}/scenarios/{scenarioId}/versions",
+      "pathParams": {
+        "scenarioId": "scn-001",
+        "projectId": "prj-demo"
+      },
+      "bodyBase64": "e30=",
+      "expectedRequestHash": "624492108c8d004ae2a73bb49d415e7b0f2bb4924bc9bb582bf1aa9f176428f1"
+    },
+    {
+      "name": "empty-body",
+      "routeKey": "POST /projects/{projectId}/runs",
+      "pathParams": {
+        "projectId": "prj-demo"
+      },
+      "bodyBase64": "",
+      "expectedRequestHash": "06186c01ce1ec9f21992ff49d5c42089d3c12138b46de8da278e908f78aabf52"
+    },
+    {
+      "name": "body-whitespace-is-significant",
+      "routeKey": "POST /projects/{projectId}/runs",
+      "pathParams": {
+        "projectId": "prj-demo"
+      },
+      "bodyBase64": "eyAiYSIgOiAxIH0K",
+      "expectedRequestHash": "47f3fd20ff8282d72ec891831aa44acc4059e6d5eccd1ab278d7d9a780796529"
+    },
+    {
+      "name": "non-ascii-body",
+      "routeKey": "POST /projects",
+      "pathParams": {},
+      "bodyBase64": "eyJuYW1lIjoiWm9uYSBSw61vIOKAkyBzZcOxYWwg4pyTIn0=",
+      "expectedRequestHash": "8153fed0cdbb17dfc358cf7eecdb917647435ca5006a8cfb2eb59d39f9c980d4"
+    },
+    {
+      "name": "non-utf8-body-bytes",
+      "routeKey": "POST /projects",
+      "pathParams": {},
+      "bodyBase64": "//4AgAp7",
+      "expectedRequestHash": "a440391d5616f98578baea29e7a090e5ae5760ecda3fd2921a54439785660f55"
+    },
+    {
+      "name": "utf16-vs-code-point-param-order",
+      "routeKey": "POST /x/{a}",
+      "pathParams": {
+        "～": "bmp-high",
+        "😀": "astral"
+      },
+      "bodyBase64": "e30=",
+      "expectedRequestHash": "c1d34933e0ccde6b332b72c293d47c12fe45d7e9c79669540987c2585815c8f7"
+    },
+    {
+      "name": "escaped-characters-in-values",
+      "routeKey": "POST /x",
+      "pathParams": {
+        "a\"b": "line1\nline2\u0001\\",
+        "k": "café  "
+      },
+      "bodyBase64": "eA==",
+      "expectedRequestHash": "adab0a2810b2482182a115b2b4e4291a8d1bdaaf52c7f481252367eff2f52765"
+    }
+  ]
+}

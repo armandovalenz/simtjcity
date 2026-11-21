@@ -28,6 +28,7 @@ from simtj_contracts import (
     network_boundary_key,
     network_conversion_settings_key,
     network_feature_index_key,
+    network_geometry_key,
     network_id_index_key,
     network_id_mapping_key,
     network_net_xml_key,
@@ -61,6 +62,7 @@ ARTIFACT_ROLES = (
     "idMapping",
     "networkIdIndex",
     "featureIndex",
+    "networkGeometry",
 )
 _GEOD = Geod(ellps="WGS84")
 _DIGITS = re.compile(r"^[0-9]+$")
@@ -304,8 +306,40 @@ def _round_pos(pos: tuple[float, float]) -> Position:
     return (round(pos[0], COORDINATE_DECIMALS), round(pos[1], COORDINATE_DECIMALS))
 
 
-def _edge_coordinates(edge: Any, projection: Projection) -> list[Position]:
-    coords = [_round_pos(projection.to_wgs84(x, y)) for x, y, *_ in edge.getShape()]
+def extend_to_junctions(
+    shape: Sequence[tuple[float, float]],
+    from_xy: tuple[float, float],
+    to_xy: tuple[float, float],
+    bound_meters: float | None,
+) -> list[tuple[float, float]]:
+    """Projected ``shape`` with the from/to junction centre added at its ends.
+    SUMO cuts an edge shape back to the junction polygon, so a drawn edge stops short of the
+    junction (median 5 m, max 40 m on the dev network). A junction centre is added only when it
+    is at most ``bound_meters`` from the shape end, so no line jumps across the map; vertices in
+    between are untouched. ``None`` returns the shape unchanged.
+    """
+    points = [(float(x), float(y)) for x, y in shape]
+    if bound_meters is None or not points:
+        return points
+    if 0.0 < math.dist(points[0], from_xy) <= bound_meters:
+        points.insert(0, (float(from_xy[0]), float(from_xy[1])))
+    if 0.0 < math.dist(points[-1], to_xy) <= bound_meters:
+        points.append((float(to_xy[0]), float(to_xy[1])))
+    return points
+
+
+def _edge_coordinates(
+    edge: Any, projection: Projection, gap_bound_meters: float | None = None
+) -> list[Position]:
+    shape = [(x, y) for x, y, *_ in edge.getShape()]
+    if gap_bound_meters is not None:
+        shape = extend_to_junctions(
+            shape,
+            tuple(edge.getFromNode().getCoord()[:2]),  # type: ignore[arg-type]
+            tuple(edge.getToNode().getCoord()[:2]),  # type: ignore[arg-type]
+            gap_bound_meters,
+        )
+    coords = [_round_pos(projection.to_wgs84(x, y)) for x, y in shape]
     if len(coords) < 2:  # a degenerate shape still needs two positions
         coords = [coords[0], coords[0]] if coords else []
     return coords
@@ -335,8 +369,11 @@ def build_roads(
     study_box: BoxExtent,
     stops: Sequence[PtStop] = (),
     transit_routes: Sequence[BaseTransitRoute] = (),
+    gap_bound_meters: float | None = None,
 ) -> dict[str, Any]:
     """``roads.geojson``: WGS84 ``[lon, lat]`` features through ``Projection``.
+    With ``gap_bound_meters`` each edge polyline is extended to its junction centres
+    (``extend_to_junctions``), so adjacent edges share the junction coordinate exactly.
 
     ``inStudyArea`` is true when the edge polyline intersects the Sub_Portion box, so buffer
     edges are false (2.5). Validated with ``roads_model`` (GP-25).
@@ -344,7 +381,7 @@ def build_roads(
     box_geom = shapely_box(study_box.west, study_box.south, study_box.east, study_box.north)
     features: list[dict[str, Any]] = []
     for edge in _normal_edges(net):
-        coords = _edge_coordinates(edge, projection)
+        coords = _edge_coordinates(edge, projection, gap_bound_meters)
         lanes = edge.getLanes()
         properties: dict[str, Any] = {
             "kind": "edge",
@@ -457,6 +494,7 @@ def build_feature_index(
     network_revision_id: str,
     projection: Projection,
     bbox_wgs84: tuple[float, float, float, float],
+    gap_bound_meters: float | None = None,
 ) -> dict[str, Any]:
     """``feature-index.json``: 50 m grid; an edge is listed in every cell its segment bounding
     boxes overlap (one box per consecutive vertex pair, not one for the whole polyline)."""
@@ -464,7 +502,7 @@ def build_feature_index(
     edges: list[dict[str, Any]] = []
     cells: dict[tuple[int, int], tuple[set[int], set[int]]] = {}
     for index, edge in enumerate(_normal_edges(net)):
-        coords = _edge_coordinates(edge, projection)
+        coords = _edge_coordinates(edge, projection, gap_bound_meters)
         lons, lats = [c[0] for c in coords], [c[1] for c in coords]
         edges.append(
             {
@@ -516,6 +554,7 @@ def artifact_keys(project_id: str, area_id: str, network_revision_id: str) -> di
         "idMapping": network_id_mapping_key(**ids),
         "networkIdIndex": network_id_index_key(**ids),
         "featureIndex": network_feature_index_key(**ids),
+        "networkGeometry": network_geometry_key(**ids),
     }
 
 
@@ -533,6 +572,7 @@ def build_manifest(
     edge_count: int,
     junction_count: int,
     provider: str = OSM_PROVIDER,
+    quality: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """``NetworkRevisionManifest``: one ``artifacts`` entry per role with the ``sha256:`` of the
     uncompressed bytes. The manifest does not list itself; it is written last. ``bbox_wgs84`` is
@@ -575,5 +615,7 @@ def build_manifest(
             for role in ARTIFACT_ROLES
         ],
     }
+    if quality is not None:
+        document["quality"] = dict(quality)
     _validate_contract("NetworkRevisionManifest", document)
     return document

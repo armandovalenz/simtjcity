@@ -102,3 +102,33 @@ a verdict.
   exactly the 5 s window, so the detail model never saw a full window. Fixed by keeping one extra second
   of history (`controls/playback-loop.ts`), covered by a test in `controls/controls.test.tsx`. The
   results above are from after the fix.
+
+## Replay 2D
+
+**Not measured.** No Replay 2D benchmark has been run. This section states no vehicle capacity for
+Replay 2D; the icon sizes, the icon-to-circle zoom (`ICON_MIN_ZOOM` 15) and the circle radii in
+`layers2d/constants-2d.ts` are hypotheses (A-20), not results.
+
+- Benchmark_Machine: not recorded (CPU, GPU, RAM, OS, browser, WebGL renderer and viewport are filled in from the report).
+- Commit: not recorded.
+- Date: not recorded.
+- Command (a human runs it on the Benchmark_Machine with a real GPU; agents write and unit-test it but do not run it):
+  `pnpm --filter @simtj/web bench:playback -- --view 2d`
+  (needs the shell's replay route, X-12 and X-13; `SIMTJ_BENCH_REPLAY_URL` overrides the path).
+- Fixture source: SYNTHETIC generator (`bench/synthetic-fixture.ts`, seed 20261031), 1,000 or 5,000
+  vehicles, never committed. Not SUMO output and not observed traffic. Blank base map.
+- Each row plays 60 s of wall time at speed 1. Icon mode runs at zoom 16, circle mode at zoom 13.
+  "Update" is the per-frame time of the Interpolator, `buildReplayFeatures` and `setData`.
+
+| Vehicles | Mode   | fps p50      | fps p5       | Update p50   | Update p95   | JS heap peak | First chunk  |
+| -------- | ------ | ------------ | ------------ | ------------ | ------------ | ------------ | ------------ |
+| 1,000    | icon   | not measured | not measured | not measured | not measured | not measured | not measured |
+| 1,000    | circle | not measured | not measured | not measured | not measured | not measured | not measured |
+| 5,000    | icon   | not measured | not measured | not measured | not measured | not measured | not measured |
+| 5,000    | circle | not measured | not measured | not measured | not measured | not measured | not measured |
+
+| Replay 2D hypothesis                        | Status       | Evidence     |
+| ------------------------------------------- | ------------ | ------------ |
+| fps p50 ≥ 30 at 1,000 vehicles, icon mode   | not measured | not measured |
+| fps p5 ≥ 20 at 1,000 vehicles, icon mode    | not measured | not measured |
+| fps p50 ≥ 30 at 5,000 vehicles, circle mode | not measured | not measured |

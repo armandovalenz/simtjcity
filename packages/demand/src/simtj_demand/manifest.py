@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 from simtj_contracts import (
     VEHICLE_CLASSES,
@@ -98,8 +98,15 @@ def build_manifest(
     correlation_id: str,
     created_at: str,
     generator_version: str = __version__,
+    origin: str = "USER",
+    assumptions_version: str | None = None,
+    default_profile: dict[str, Any] | None = None,
 ) -> DemandRevisionManifest:
-    """Build the manifest and validate its wire form; a failure raises ``INTERNAL_ERROR``."""
+    """Build the manifest and validate its wire form; a failure raises ``INTERNAL_ERROR``.
+
+    ``origin`` ``DEFAULT`` adds ``origin``, ``assumptionsVersion``, ``assumptions.defaultProfile``
+    (16.11). A ``USER`` manifest is byte-for-byte what it was before D-15.
+    """
     profile = to_wire(apply_default_time_profile(req).time_profile)  # type: ignore[arg-type]
     artifacts = [
         ("odInputs", keys.od_inputs, outputs.od_inputs),
@@ -152,6 +159,13 @@ def build_manifest(
         "provenance": {"correlationId": correlation_id, "inputFingerprint": fingerprint},
         "createdAt": created_at,
     }
+    if origin == "DEFAULT":
+        if assumptions_version is None or default_profile is None:
+            raise BuilderError("INTERNAL_ERROR")
+        wire["origin"] = "DEFAULT"
+        wire["assumptionsVersion"] = assumptions_version
+        wire["assumptions"]["defaultProfile"] = default_profile  # type: ignore[index]
+        refuse_unlabelled_default(wire)
     try:
         result = parse_contract("DemandRevisionManifest", wire)
     except (TypeError, ValueError) as exc:
@@ -159,6 +173,14 @@ def build_manifest(
     if not result.ok or not isinstance(result.value, DemandRevisionManifest):
         raise BuilderError("INTERNAL_ERROR")
     return result.value
+
+
+def refuse_unlabelled_default(wire: dict[str, Any]) -> None:
+    """16.14: a ``DEFAULT`` manifest is synthetic and labelled, or it is not written at all."""
+    if wire.get("origin") == "DEFAULT" and (
+        wire.get("synthetic") is not True or wire.get("dataLabel") != "SYNTHETIC_DEMAND"
+    ):
+        raise BuilderError("INTERNAL_ERROR")
 
 
 def manifest_bytes(manifest: DemandRevisionManifest) -> bytes:

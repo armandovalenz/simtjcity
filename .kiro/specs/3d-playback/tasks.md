@@ -14,6 +14,8 @@
 2. Build the feature: the `endpoints.ts` table, the closed log builder, the Role_Gate, the session reducer and `route-run.ts` with the `?runId=` write-back, the Chunk_Loader and its worker (SHA-256 verify, `DecompressionStream`, transferables, presigned URL refresh), the Vehicle_Layer (Three.js custom layer in the map's WebGL2 context, one `InstancedMesh` per group, Mercator placement, disposal, context loss), the Building_Layer, the Telemetry_Layer with the live-feed binding (bus only, no MQTT), the highlight and Congestion_Layer (P1), the terrain controller with the Elevation_Sampler, toggle, note and attribution, the Playback_Controls with keymap and loop, the Scene_Summary, the WebGL fallback, the mid-session 404 for a deleting project, the LIVE/REPLAY label and the `en-US`/`es-MX` catalog key check. Close with the feature checkpoint.
 3. Finish with the axe browser test, the benchmark (Playwright script, seeded synthetic fixture, report) and `PERFORMANCE.md`, the replay integration tests over the committed Local_Runner_Mode run fixture, and the gate G4 checkpoint.
 
+4. Replay 2D (tasks 26 to 36, Requirements 16 to 20): the clock loop and the pure Replay 2D models in `@simtj/playback`, the hoisted Replay_Session, the Vehicle_Layer_2D with SDF icons, the legend, Repeat and the 2D/3D switch in the feature, the two requests to `map-editor-agent` and `web-shell-agent` that make the composed page possible, the 2D benchmark and the 2D checkpoint. The tasks are in the `Replay 2D` block after task 25.
+
 **Copy checklist.** Every task that renders user-visible text applies these steps, and the task text does not repeat them:
 
 - Take every string from the Message_Catalog through `useT()` or `t()`, in the `playback` namespace. The feature never writes catalog values; every key goes into the X-05 request to `web-shell-agent` (see "Requests to other owners") and task 20.6 checks the key list.
@@ -23,7 +25,7 @@
 - Write example tests per criterion (`testing.md`): one happy path with explicit input and output, one invalid input asserting the documented code or message, and, where they apply, missing field, unauthorized caller, malformed payload and timeout. Render each view in both Supported_Locales at least once.
 - Verify: `pnpm --filter @simtj/web test`, `pnpm --filter @simtj/web typecheck` and `pnpm --filter @simtj/web lint` exit 0 for feature tasks; `pnpm --filter @simtj/playback test`, `pnpm --filter @simtj/playback typecheck` and `pnpm --filter @simtj/playback lint` for core tasks.
 
-**Property tests.** All 20 Correctness Properties are required, never optional (`testing.md`). Each has exactly one test, in TypeScript with fast-check under Vitest, in its own file named `<module>.property-<N>.test.ts` beside the unit under test. Properties 1, 3 to 8 and 10 to 18 run in `pnpm --filter @simtj/playback test` (12.3); Properties 2, 9, 19 and 20 run in the jsdom suite of `pnpm --filter @simtj/web test`. Property 9 sits in the feature because it drives `derivePlaybackView` (core) with grants from `createRoleGate` and `grantsFor` (feature), and only the feature can import both; the design's location list puts it with the core properties. Property 2 moves to `pnpm --filter @simtj/web test:browser` only if the v6 ESM build of `maplibre-gl` cannot load under jsdom (design, Testing Strategy). Tests sit in `describe('Feature: 3d-playback')` with the title `Property N: <title> (Validates: Requirements X.Y)` and the tag comment `// Feature: 3d-playback, Property N: <property text>`. The budget of 100 runs and the deterministic CI seed come only from repo-scaffold's root `vitest.setup.ts` (`PBT_NUM_RUNS`, `PBT_CI_SEED`, `fc.configureGlobal`). No test passes `numRuns` or `seed`, which the WS-PBT check enforces. Generators for shared shapes (`TrajectoryChunk`, `TelemetrySample`, `BboxWgs84`, IDs) come from `@simtj/contracts/testing`; track windows, clock operations, chunk layouts, ramps, camera views, frame-time windows and live-event sequences come from `@simtj/playback/testing` (task 11.1). Clocks, `requestAnimationFrame`, `fetch`, the worker, the App_Event_Bus and the Api_Client are injected; no test reads wall-clock time or the network. A shrunk counterexample becomes a committed example test once fixed. Browser-only checks (real `DecompressionStream` and `crypto.subtle`, real MapLibre and WebGL2, axe) run in `pnpm --filter @simtj/web test:browser`, never in the jsdom suite.
+**Property tests.** All 24 Correctness Properties are required, never optional (`testing.md`). Each has exactly one test, in TypeScript with fast-check under Vitest, in its own file named `<module>.property-<N>.test.ts` beside the unit under test. Properties 1, 3 to 8, 10 to 18 and 21 to 24 run in `pnpm --filter @simtj/playback test` (12.3); Properties 2, 9, 19 and 20 run in the jsdom suite of `pnpm --filter @simtj/web test`. Property 9 sits in the feature because it drives `derivePlaybackView` (core) with grants from `createRoleGate` and `grantsFor` (feature), and only the feature can import both; the design's location list puts it with the core properties. Property 2 moves to `pnpm --filter @simtj/web test:browser` only if the v6 ESM build of `maplibre-gl` cannot load under jsdom (design, Testing Strategy). Tests sit in `describe('Feature: 3d-playback')` with the title `Property N: <title> (Validates: Requirements X.Y)` and the tag comment `// Feature: 3d-playback, Property N: <property text>`. The budget of 100 runs and the deterministic CI seed come only from repo-scaffold's root `vitest.setup.ts` (`PBT_NUM_RUNS`, `PBT_CI_SEED`, `fc.configureGlobal`). No test passes `numRuns` or `seed`, which the WS-PBT check enforces. Generators for shared shapes (`TrajectoryChunk`, `TelemetrySample`, `BboxWgs84`, IDs) come from `@simtj/contracts/testing`; track windows, clock operations, chunk layouts, ramps, camera views, frame-time windows and live-event sequences come from `@simtj/playback/testing` (task 11.1). Clocks, `requestAnimationFrame`, `fetch`, the worker, the App_Event_Bus and the Api_Client are injected; no test reads wall-clock time or the network. A shrunk counterexample becomes a committed example test once fixed. Browser-only checks (real `DecompressionStream` and `crypto.subtle`, real MapLibre and WebGL2, axe) run in `pnpm --filter @simtj/web test:browser`, never in the jsdom suite.
 
 **Path ownership.** `3d-agent` edits only `packages/playback/**` and `apps/web/src/features/playback/**`. It edits nothing under `apps/web/src/shared/**`, `apps/web/src/app/**`, the `apps/web/*` config files (including `package.json`, `vitest.browser.config.ts` and any Playwright config), `packages/contracts/**`, `fixtures/**`, `tests/e2e/**`, the root workspace manifests or `eslint.config.js`; those needs are requests below. `packages/playback/**` is not a serialized shared file. Follow the `agent-coordination` steering for branch naming (`feat/3d-playback-<task>`).
 
@@ -33,6 +35,8 @@
 - `contracts-agent` (`packages/contracts/**`): `RENDERED_VEHICLE_TYPES` and the open `vehicleType` pattern (A-16), `TRANSIT_BUS_LENGTH_METERS` 12.0, `RunResultsView` in the contract registry (X-07), the `TrajectoryChunk`, `TelemetrySample` and `BboxWgs84` arbitraries in `@simtj/contracts/testing`; `ResultManifest.trajectoryChunks` time ranges (X-01, optional: the planner works without it through probes); the `EdgeMetrics` contract (X-02, A-01, blocks Requirement 5); the A-02 wording record (X-03).
 - `infra-agent`: the root `eslint.config.js` block for `packages/playback/**` (X-04) if `pnpm lint` does not load the package-local config of task 1.1.
 - `simulation-agent` and `geo-agent`: the committed Zona Río Local_Runner_Mode run fixture `fixtures/zona-rio/run-baseline/` with `chunk-*.json.gz` produced by `chunk_frames`, its result manifest with `artifactChecksums`, the FCD lane mapping per first frame and the lane geometry (X-08, A-04); confirmation that chunks are stored with `ContentType: application/gzip` and no `ContentEncoding` (X-07, A-03). Consumed read-only.
+- `map-editor-agent` (Replay 2D, X-11): the optional `children?: ReactNode` prop of `SumoNetworkView`, rendered inside its `MapProvider` after the overlay and live layer are installed. Task 33.1 below, tracked here as a request and not edited by `3d-agent`.
+- `web-shell-agent` (Replay 2D, X-12, X-13): `ReplayRoute`, the `view` parameter, `ReplayParts` and the registry entry, the Replay 2D catalog keys, and the `--view 2d` benchmark flag. Task 33.2 below.
 - `realtime-agent`: the `realtime.telemetrySample`, `realtime.replayReady` and `realtime.runState` payload types in `apps/web/src/shared/events` (A-17). `integration-owner`: the G4 path in `tests/e2e/**` using the page objects this spec exports (design, E2E boundary).
 
 No task deploys anything, starts a watch process or a dev server. Every command is single-shot, as listed in `.kiro/steering/tech.md`. The repo-scaffold Playwright config (`tests/e2e/playwright.config.ts`, `projects: []`) defines no web server, so the benchmark run (task 22.4) and the G4 fps record are human-run measurements on the Benchmark_Machine; agents write and unit-test the benchmark code but do not run it.
@@ -43,7 +47,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
   - [x] 1.1 Configure `packages/playback`
     - Extend the repo-scaffold member: `package.json` named `@simtj/playback` with `exports` for `.` and `./testing`, dependency `@simtj/contracts` (`workspace:*`), dev dependency `fast-check` (`catalog:`); `vitest.config.ts` with the root `vitest.setup.ts` in `setupFiles`, `environment: node`, `watch: false`.
     - `eslint.config.js`: root config plus, for `src/**` except `*.test.ts` and `testing/**`, `no-restricted-imports` for `maplibre-gl`, `three`, `react`, `react-dom`, `@simtj/web/**` and `node:*`, and `no-restricted-globals` for `window`, `document`, `navigator`, `performance`, `requestAnimationFrame`, `fetch`, `setTimeout`, `setInterval` and `Date` (X-04). Ignore `eslint-fixtures/` in the normal lint run.
-    - `src/contract-prerequisites.test.ts` imports `TrajectoryChunk`, `ResultManifest`, `Run`, `RunStatus`, `TelemetrySample`, `Role`, `Permission`, `parseContract`, `authorize`, `ROLES`, `PERMISSION_MATRIX`, `RENDERED_VEHICLE_TYPES`, `VEHICLE_CLASSES`, `VTYPE_DEFAULTS`, `TRANSIT_BUS_LENGTH_METERS`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `MAX_FRAMES_PER_TRAJECTORY_CHUNK`, `MAX_VEHICLES_PER_TRAJECTORY_CHUNK`, `MAX_TELEMETRY_VEHICLES`, `ID_PATTERNS`, `SIMULATED` and `SYNTHETIC_DEMAND` from `@simtj/contracts`, failing with the gap ID (A-16, X-07) of each missing name.
+    - `src/contract-prerequisites.test.ts` imports `TrajectoryChunk`, `ResultManifest`, `Run`, `RunStatus`, `TelemetrySample`, `Role`, `Permission`, `parseContract`, `authorize`, `ROLES`, `PERMISSION_MATRIX`, `RENDERED_VEHICLE_TYPES`, `VEHICLE_CLASSES`, `VTYPE_DEFAULTS`, `TRANSIT_BUS_LENGTH_METERS`, `DEFAULT_TRAJECTORY_SAMPLE_SECONDS`, `MAX_FRAMES_PER_TRAJECTORY_CHUNK`, `MAX_VEHICLES_PER_TRAJECTORY_CHUNK`, `MAX_TELEMETRY_VEHICLES_PER_PART`, `MAX_TELEMETRY_PARTS`, `ID_PATTERNS`, `SIMULATED` and `SYNTHETIC_DEMAND` from `@simtj/contracts`, failing with the gap ID (A-16, X-07) of each missing name.
     - Verify: `pnpm install --frozen-lockfile` and `pnpm --filter @simtj/playback test` exit 0.
     - _Requirements: 12.1, 12.2, 12.3_
 
@@ -467,6 +471,210 @@ No task deploys anything, starts a watch process or a dev server. Every command 
   - [x] 25.2 Re-measure the ramp on `baseline-real` (645 edges, max 37.54 %) and set breakpoints 0, 0.5, 2, 10, 30 (A-18); legend and `playback.congestion.wholeRun` label the values as whole-run averages (5.2, 5.3).
   - [x] 25.3 `integration/congestion.browser.test.tsx`: the layer mounts with 3,027 features (645 with data), the legend shows; a flipped byte or a missing URL keeps the toggle disabled.
   - [x] 25.4 Re-checked the playback references to `baseline-real` after the regeneration: the trajectory chunk is byte-identical and `first-frame-lanes.json` re-derives to identical data.
+## Replay 2D (Requirements 16 to 20)
+
+Owner of every task below is `3d-agent` unless the task names another owner. Tasks owned by another agent are requests; `3d-agent` does not edit those paths and the dependent playback tasks use a fake map until they merge. Every test sub-task is required, never optional, as in the rest of this plan (`testing.md`). A blocked end-to-end check is reported as blocked, not simulated.
+
+- [x] 26. Clock loop (Playback_Core)
+  - [x] 26.1 Add Loop to `src/clock.ts`
+    - Add `setLoop(on)` and `loop` in `ClockSnapshot` (default false). In `advance`, with `loop` on and `durationTicks > 0`, store `raw mod durationTicks`, keep `playIntent` and leave the remainder accumulator untouched, as in design "Simulation_Clock". `durationTicks = 0` ignores Loop. `setLoop` changes no other field. `seek`, `step`, `play` and the loop-off pause (4.4) are unchanged. No `subscribe` callback fires on a wrap.
+    - _Requirements: 4.1, 4.3, 4.4, 18.2, 18.3, 18.4, 18.5, 18.6_
+    - Depends on: 3.1.
+
+  - [x] 26.2 Write loop example tests
+    - Loop on at 119.9 s of a 120 s run, `advance(0.25)` at speed 1: time 0.15 s, still playing. Loop off at the same point: paused at 120 s. Reaching 120 s exactly with Loop on gives 0. `setLoop(true)` while paused at 120 s then `play()` restarts at 0. Duration 0 ignores Loop. `setLoop` leaves time, play state and speed unchanged. A wrap fires no subscriber callback.
+    - _Requirements: 18.2, 18.3, 18.4, 18.6_
+    - Depends on: 26.1.
+
+  - [x] 26.3 Write property test for the looping clock
+    - **Property 21: A looping clock equals modular time and is deterministic**
+    - File `src/clock.property-21.test.ts`; reference model in the test with plain integer arithmetic; sequences of up to 200 calls including `setLoop`; the frame-split case from a fresh playing clock; two fresh clocks fed the same sequence compared after every call.
+    - **Validates: Requirements 18.11** (and 18.3, 18.4, 18.5, 18.6, 4.4)
+    - Depends on: 26.1, 11.1.
+
+  - [x] 26.4 Amend Property 12 and the clock arbitraries
+    - `src/clock.property-12.test.ts`: assert the generator never calls `setLoop(true)`. `src/testing/arbitraries.ts` `arbClockOps` gains an option that includes `setLoop`; the default stays off so Property 12 is unchanged.
+    - _Requirements: 4.2, 4.3, 4.4, 18.11_
+    - Depends on: 26.1.
+
+  - [x] 26.5 Make `planChunks` loop-aware
+    - Add the optional fourth parameter `loop` to `planChunks` as in design "Chunk planner": with `loop` true and `t + PREFETCH_WINDOW_SECONDS > durationSeconds`, `prefetch` also holds the chunks overlapping the wrapped window, within `CHUNK_CACHE_CAPACITY`. Omitted or false returns the same plan as before. Extend `src/chunk-plan.property-14.test.ts` with the loop clause (Property 14 amended); add one example test for the wrapped prefetch.
+    - _Requirements: 8.2, 8.3, 18.8_
+    - Depends on: 7.1.
+
+- [x] 27. Replay 2D models (Playback_Core)
+  - [x] 27.1 Implement `src/icon-class.ts`
+    - `ICON_CLASSES`, `IconClass`, `iconClassFor`, `countByIconClass`, `LegendEntry` and `legendEntries` as in design. No motorcycle member; `motorcycle`, `bicycle` and unknown types map to `generic`.
+    - _Requirements: 17.1, 17.2, 17.10, 17.12, 17.13, 17.14_
+    - Depends on: 6.1.
+
+  - [x] 27.2 Write property test for icon classes and the legend
+    - **Property 22: Icon classes partition vehicle types and the legend lists only what is present**
+    - File `src/icon-class.property-22.test.ts`; `vehicleType` values from `RENDERED_VEHICLE_TYPES` and random strings matching `^[a-z][a-z0-9_]{0,31}$`.
+    - **Validates: Requirements 17.1, 17.13, 17.14** (and 17.2, 17.10, 17.12)
+    - Depends on: 27.1, 11.1.
+
+  - [x] 27.3 Write icon-class example tests
+    - Each `RENDERED_VEHICLE_TYPES` value maps as in 17.1; `iconClassFor('motorcycle')` is `generic`; `ICON_CLASSES` has exactly four members and no `motorcycle`; a run of only `passenger` and `truck` gives a legend of `car` and `truck`; `generic` is absent from the legend when its count is 0.
+    - _Requirements: 17.1, 17.2, 17.10_
+    - Depends on: 27.1.
+
+  - [x] 27.4 Implement `src/replay-frame.ts`
+    - `ReplayPointFeature` and `buildReplayFeatures(states)`: one `Point` feature per `VehicleState`, in input order, `coordinates [lon, lat]`, properties `vehicleId`, `iconClass`, `headingDeg` copied from the state. No heading derived from positions.
+    - _Requirements: 16.6, 16.14, 17.5, 17.6_
+    - Depends on: 27.1, 4.2.
+
+  - [x] 27.5 Write property test for the frame builder
+    - **Property 23: The replay frame builder keeps position, heading and class**
+    - File `src/replay-frame.property-23.test.ts`; states from `arbTrackWindow` through `interpolateAt` at generated times, and arbitrary `VehicleState` lists; includes the fresh-`seek` equivalence.
+    - **Validates: Requirements 16.14** (and 16.4, 16.6, 17.5, 17.6)
+    - Depends on: 27.4, 11.1.
+
+  - [x] 27.6 Implement `src/view-switch.ts`
+    - `ViewMode`, `ReplayState`, `switchViewMode(s, mode)` as in design: returns a new state with only `mode` replaced, and the same object when `mode` already equals `s.mode`.
+    - _Requirements: 19.3, 19.12_
+    - Depends on: 3.1.
+
+  - [x] 27.7 Write property test for the view switch
+    - **Property 24: Switching the view changes only the mode**
+    - File `src/view-switch.property-24.test.ts`; arbitrary `ReplayState` and sequences of up to 50 mode requests.
+    - **Validates: Requirements 19.12** (and 19.3, 19.6)
+    - Depends on: 27.6, 11.1.
+
+  - [x] 27.8 Extend arbitraries and the public API
+    - `arbVehicleStates` and `arbReplayState` in `src/testing/arbitraries.ts`; re-export `ICON_CLASSES`, `IconClass`, `iconClassFor`, `countByIconClass`, `legendEntries`, `buildReplayFeatures`, `switchViewMode`, `ReplayState`, `ViewMode` from `src/index.ts`; update the export-list test of 11.2 and `README.md`.
+    - _Requirements: 12.1, 12.3_
+    - Depends on: 27.1, 27.4, 27.6.
+
+- [x] 28. Checkpoint: Replay 2D core
+  - Run `pnpm --filter @simtj/playback test`, `pnpm --filter @simtj/playback typecheck` and `pnpm --filter @simtj/playback lint`. Confirm Properties 21 to 24 ran at 100 runs each and Properties 12 and 14 still pass. Ensure all pass, and ask the user if questions arise.
+
+- [x] 29. Replay_Session extraction (no behavior change)
+  - [x] 29.1 Extract `replay/replay-session.ts` from `PlaybackView`
+    - Move the run gate, `playbackSessionReducer`, Chunk_Loader and worker, clock, track window, visible-count decision and Role_Gate result into `createReplaySession(deps)`; add `ReplaySessionProvider`, `useReplaySession` and `ReplaySessionView` as in design. `PlaybackView` becomes `PlaybackView3D` and reads the session. The session resets `loop` to off when `runId` changes (18.10). `PlaybackFeature` (default export) renders `ReplaySessionProvider` plus `PlaybackView3D`, so the current route behaves exactly as before.
+    - `PlaybackView3D` keeps the PB-9 remount and PB-15 not-found handling. No 2D code in this task.
+    - _Requirements: 16.1, 18.10, 19.3, 19.10_
+    - Depends on: 20.3, 20.4, 26.1.
+
+  - [x] 29.2 Confirm the 3D suite is unchanged
+    - Run the existing `PlaybackView.test.tsx`, `role-view.property-9.test.ts`, the 13.14 role tests and `test:browser` playback tests unmodified. If a test needed edits only for the new file layout, edit paths and imports only, and list each such edit in the PR. Add a session test: the loader and clock are created once across two mounts of the 3D view under one provider (spy on `createChunkLoader`).
+    - _Requirements: 13.14, 19.3_
+    - Depends on: 29.1.
+
+- [x] 30. Vehicle_Layer_2D
+  - [x] 30.1 Implement `layers2d/vehicle-icons.ts`
+    - `iconMask(iconClass, size)` (pure: top-down north-up silhouettes for `car`, `truck`, `bus`, `generic`, converted to a distance field in alpha with an 8 px buffer) and `registerVehicleIcons(map)` (four `addImage(..., { sdf: true, pixelRatio: 2 })` calls, `hasImage` check, no other image, no external file). The v6 `setMissingStyleImageResolver` re-registers a missing image (`maplibre-sprites-icons`, `maplibre-v6-migration`).
+    - _Requirements: 17.3, 17.4, 17.9_
+    - Depends on: 27.1.
+
+  - [x] 30.2 Write icon tests
+    - Every pair of the four masks differs (17.4). Masks have the same width and height. `registerVehicleIcons` on a fake map adds exactly four images and none twice; a second call after the fake map drops an image adds only that one. No `fetch` or `Image` use (spy).
+    - _Requirements: 17.3, 17.4, 17.9_
+    - Depends on: 30.1.
+
+  - [x] 30.3 Implement `layers2d/layer-ids-2d.ts`, `constants-2d.ts` and `vehicle-layer-2d.ts`
+    - IDs `simtj-pb2d-vehicles`, `simtj-pb2d-icons`, `simtj-pb2d-circles`; constants `ICON_MIN_ZOOM` 15, icon-size and circle-radius stops (A-20, comment naming `PERFORMANCE.md`). `createVehicleLayer2D` as in design: one source, the symbol layer (`icon-rotate` from `headingDeg`, rotation and pitch alignment `map`, overlap allowed, no text, `icon-color` `match`, halo), the circle layer, `update(t)` with the skip rule, `setShownLimit`, `onStats` at most 4 per second, `dispose`. Layers are added with no `beforeId`. Errors go to `onError`.
+    - _Requirements: 16.2, 16.4, 16.5, 16.6, 16.13, 17.5, 17.6, 17.7, 17.8, 20.4_
+    - Depends on: 30.1, 27.4, 26.1.
+
+  - [x] 30.4 Write Vehicle_Layer_2D tests
+    - Fake map: one source and two layers; `icon-rotate` reads `headingDeg`; `icon-rotation-alignment` is `map`; `minzoom` of the icon layer equals `maxzoom` of the circle layer; `update` twice with equal inputs calls `setData` once and a changed time calls it again; `setShownLimit(n)` shows `n` features with the stable subset of 10.3; mount and unmount twice leaves the fake map's source, layer and image lists as before (16.13); a `motorcycle` track gets `iconClass: generic` and no `motorcycle` image is registered (17.2); a grep test finds no `three` import under `layers2d/` and `replay/` (16.2); a fixture lint test shows the ESLint rule rejecting `three` in `layers2d/`.
+    - _Requirements: 16.2, 16.4, 16.5, 16.13, 17.2, 17.5, 17.8, 20.4_
+    - Depends on: 30.3.
+
+  - [x] 30.5 Implement `layers2d/Replay2DLayer.tsx`
+    - Component rendering `null`: reads `useMap()` and `useReplaySession()`; registers icons and creates the layer when the map is `ready` and the session `vm` allows replay vehicles; starts `startPlaybackLoop` with the `{ triggerRepaint }` adapter (design "Loop ownership"); reads `map.view` and applies `jumpTo` with `pitch: 0` (16.8); reuses `layers/highlight-layer.ts` for `selectedFeature` (19.6, 1.7); on cleanup writes `center`, `zoom`, `bearing`, `pitch` and `selectedFeature` to `map.view` (19.5), stops the loop and disposes the layer. Layer errors go through the session's `onLayerError` (11.4). Renders no DOM (A-25).
+    - _Requirements: 16.1, 16.3, 16.4, 16.8, 16.9, 16.10, 19.4, 19.5, 19.6_
+    - Depends on: 30.3, 29.1.
+
+  - [x] 30.6 Write Replay2DLayer component tests
+    - On a fake `MapProvider` and fake session: mount creates the layer once; an unreplayable `vm` (failed, cancelled, non-terminal, forbidden) creates none; unmount writes `map.view` before disposal; a wrong-network `selectedFeature` announces 1.7; no network call, no `fetch` and no `localStorage` use; one rAF chain while playing, none while paused.
+    - _Requirements: 16.8, 16.9, 16.10, 19.4, 19.5, 19.6_
+    - Depends on: 30.5.
+
+- [x] 31. Controls, legend, disclosure and switch
+  - [x] 31.1 Add the Repeat_Toggle and `L` key
+    - `controls/keymap.ts`: `{ kind: 'toggleRepeat' }` for `l`/`L` without Ctrl, Alt or Meta; `controls/PlaybackControls.tsx`: a `<button aria-pressed>` "Repeat" calling `clock.setLoop`, `announce` once per toggle from the handler; the wrap announces nothing; reduced motion still opens paused (18.9). The control renders in both views.
+    - _Requirements: 10.1, 10.2, 18.1, 18.7, 18.9, 18.12_
+    - Depends on: 19.1, 19.3, 26.1.
+
+  - [x] 31.2 Write Repeat control tests
+    - Accessible name "Repeat" and `es-MX` "Repetir"; Tab reaches it, Space toggles; `L` toggles from the controls and from the canvas container and `preventDefault` is called; `announce` is called once per toggle with `playback.repeatOn` or `playback.repeatOff` and never on a wrap (spy and a fake clock that wraps); `keyToAction` table gains `L`, `Ctrl+L` returns `null`; reduced motion with Repeat on opens paused.
+    - _Requirements: 10.2, 18.1, 18.7, 18.9_
+    - Depends on: 31.1.
+
+  - [x] 31.3 Implement `ReplayControls`, `layers2d/ReplayLegend.tsx` and `ReplayDisclosure.tsx`
+    - `ReplayControls`: the existing `PlaybackControls` bound to the session clock (chronometer `HH:MM:SS de HH:MM:SS`). `ReplayLegend`: a list titled `playback.legend.title`, one item per `legendEntries` entry with an inline drawing of the icon (from `iconMask`), the label and the count; shows shown and total when the count is reduced (17.12). `ReplayDisclosure`: `playback.replay2dDisclosure` and the `REPLAY` text. Updates at 1 Hz, not a live region.
+    - _Requirements: 7.8, 16.7, 17.10, 17.11, 17.12, 19.7_
+    - Depends on: 31.1, 27.1, 30.1.
+
+  - [x] 31.4 Implement `layers2d/ViewModeSwitch.tsx`
+    - Presentational labeled group "View mode" with "2D" and "3D" (`aria-pressed` buttons), the 2D option disabled with `playback.replay2dUnavailable` when `disabledReason` is `notSucceeded`, `onChange(mode)` plus one `announce` per user action (`viewAnnounce2d` or `viewAnnounce3d`). It owns no route logic.
+    - _Requirements: 16.11, 19.1, 19.8, 19.9_
+    - Depends on: 29.1.
+
+  - [x] 31.5 Write legend, disclosure and switch tests
+    - Legend: lists only present classes with counts that sum to the visible count; no `motorcycle` entry for a run of `passenger`, `truck` and `bus`; `generic` entry only when non-zero; shows "of {total}" when reduced; both locales. Disclosure: exact text in both locales, no Banned_Wording_List phrase. Switch: roles and names in both locales, disabled reason, one announcement per action, focus stays on the control after `onChange`.
+    - _Requirements: 16.11, 17.10, 17.11, 17.12, 19.1, 19.7, 19.8_
+    - Depends on: 31.3, 31.4.
+
+  - [x] 31.6 Export the Replay parts and extend the catalog check
+    - Add the named exports of design "Playback feature exports" to `index.tsx` (the default export is unchanged). Extend `catalog.test.ts` for the keys of design "Message_Catalog keys, Replay 2D": every key has `en-US` and `es-MX`, the 17.11 labels and the 19.7 disclosure match exactly, and no `BANNED_WORDING`. List the keys for the X-12 request.
+    - _Requirements: 17.11, 18.12, 19.11_
+    - Depends on: 30.5, 31.3, 31.4.
+
+- [x] 32. Replay 2D accessibility and fixture test (feature level)
+  - [x] 32.1 Write the 2D axe browser test
+    - `layers2d/Replay2D.axe.browser.test.tsx` in `test:browser`: the `ReplayControls`, `ReplayLegend`, `ReplayDisclosure` and `ViewModeSwitch` around a blank-style `MapProvider` with `Replay2DLayer` and a stubbed session: axe-core with `color-contrast` reports zero serious or critical violations (10.11).
+    - _Requirements: 10.8, 10.11_
+    - Depends on: 31.3, 31.4, 30.5.
+
+  - [x] 32.2 Write the Replay 2D fixture browser test
+    - `integration/replay-2d-fixture.browser.test.tsx`: real MapLibre on a blank style, `fixtures/zona-rio/run-baseline/` served through the stubbed endpoints of 23.1 (X-08, read-only). At time 0 each rendered feature coordinate equals the decoded first-frame position of that vehicle; the Label_Bar slot is `REPLAY`; the source feature count equals `interpolateAt` at several clock times; with Loop on, advancing past `durationSeconds` wraps to the carried time and playing continues, with Loop off it pauses at `durationSeconds`. Labeled: this uses a blank style, not the editor network.
+    - _Requirements: 4.4, 7.8, 16.4, 16.6, 18.3, 18.4_
+    - Depends on: 30.5, 29.2.
+
+- [ ] 33. Requests to other owners (not edited by `3d-agent`)
+  - [ ] 33.1 `SumoNetworkView` children slot (X-11)
+    - **Owner: `map-editor-agent`** (`apps/web/src/features/editor/live/SumoNetworkView.tsx`, spec `2d-editor`). Add `children?: ReactNode` to `SumoNetworkViewProps`; render it inside the `MapProvider`, after `NetworkLayers` has installed the overlay and live layer (when `load.kind === 'ready'`). A test shows that omitting it changes nothing for `LiveRunPage` and that a child's effects run after the overlay layers exist.
+    - _Requirements: 16.3_ (design PB-16, X-11)
+    - Depends on: none.
+
+  - [ ] 33.2 App composition, route and catalog (X-12, X-13)
+    - **Owner: `web-shell-agent`** (`apps/web/src/app/**`, `apps/web/src/shared/**`). `ReplayRoute` with `?view=2d|3d` (default `3d`), `ReplayParts` structural type and registry `import()`, `areaId` as in `use-live-run-target`, layout with controls, legend, disclosure and `ViewModeSwitch` outside the `role="img"` map; the Replay 2D catalog keys; the `--view 2d` benchmark flag. App tests for 19.2, 19.3 (no `runsResults` call and no `fetch` on a switch, spies), 19.4 (one rAF chain) and 19.8. Serialized shared-file PR.
+    - _Requirements: 16.3, 19.1, 19.2, 19.3, 19.4, 19.8, 20.1_ (design PB-16, X-12, X-13)
+    - Depends on: 33.1, 31.6.
+
+  - [ ] 33.3 Composed page end to end
+    - **Owner: `integration-owner`** (`tests/e2e/**`). Open a `SUCCEEDED` run in 2D with the real `SumoNetworkView`: `REPLAY` label, disclosure, icons by type, Repeat wrap, switch to 3D and back with time, speed, Repeat and selection unchanged. Reported as blocked until 33.1 and 33.2 merge; no simulated result stands in for it.
+    - _Requirements: 16.1, 16.3, 18.3, 19.3_
+    - Depends on: 33.2.
+
+- [x] 34. Replay 2D benchmark and `PERFORMANCE.md`
+  - [x] 34.1 Extend `bench/synthetic-fixture.ts` and `bench/report.ts`
+    - `generateBenchFixture({ vehicles: 100 | 300 | 1000 | 5000, seed: BENCH_SEED })`, never committed, labeled synthetic, within `MAX_VEHICLES_PER_TRAJECTORY_CHUNK`. `report.ts` adds the per-frame update time p50 and p95 and the icon-mode and circle-mode rows. Example tests as in 22.3: same seed gives byte-identical chunks; a hypothesis without a number is "not measured".
+    - _Requirements: 20.2, 20.5, 20.6_
+    - Depends on: 22.2, 22.3.
+
+  - [x] 34.2 Extend `bench/playback.bench.ts` with `--view 2d`
+    - Mount the Vehicle_Layer_2D on a blank-style map through the session; 60 s of wall time at speed 1 for 1,000 and 5,000 vehicles in icon mode (zoom 16) and circle mode (zoom 13); time Interpolator, `buildReplayFeatures` and `setData` with `performance.now()`; pipe to `report.ts`. The script asserts nothing about fps. A human runs it on the Benchmark_Machine; agents write and unit-test it but do not run it.
+    - _Requirements: 20.1, 20.2_
+    - Depends on: 34.1, 30.5.
+
+  - [x] 34.3 Add the "Replay 2D" section to `PERFORMANCE.md`
+    - Sections: Benchmark_Machine, commit, date, command, fixture source, results table (1,000 and 5,000 vehicles × icon and circle mode, fps p50 and p5, update time p50 and p95, heap, first chunk) and hypotheses (fps p50 ≥ 30 and p5 ≥ 20 at 1,000 in icon mode; fps p50 ≥ 30 at 5,000 in circle mode) all "not measured". Extend `performance-doc.test.ts`: the section exists and no row is "met" without a number. The document and the PR state no Replay 2D vehicle capacity until a recorded number exists.
+    - _Requirements: 20.3, 20.5_
+    - Depends on: 34.1.
+
+- [ ] 35. Replay 2D integration in the feature (after X-11 and X-12 merge)
+  - [ ] 35.1 Add a composed-page smoke test where the shell allows it
+    - If `apps/web` has a browser test harness that can render the app route (`web-shell-agent`), add a Playwright check of the 2D page over the committed fixture with the real `SumoNetworkView`: layer order (vehicles above the network), `REPLAY` label, Repeat wrap. If not available, record the blocker in the PR and skip, with the reason.
+    - _Requirements: 16.3, 16.12, 18.3_
+    - Depends on: 33.2.
+
+- [ ] 36. Checkpoint: Replay 2D
+  - Run `pnpm --filter @simtj/playback test`, `pnpm --filter @simtj/web test`, `pnpm --filter @simtj/web typecheck`, `pnpm --filter @simtj/web lint`, `pnpm --filter @simtj/web test:browser` and `pnpm lint`. Confirm Properties 21 to 24 ran at 100 runs each, and that Properties 2, 9, 19 and 20 and the whole 3D suite pass unchanged after task 29. Report which of tasks 33.1 to 33.3 and 35.1 are merged or blocked. A human runs `pnpm --filter @simtj/web bench:playback -- --view 2d` on the Benchmark_Machine and pastes the numbers into `PERFORMANCE.md`, marking each hypothesis met or not met. Nothing is deployed. Ensure all pass, and ask the user if questions arise.
+
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.
@@ -475,6 +683,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 - Property 9 runs in the web suite (task 13.6) because it needs `createRoleGate` from the feature; the design's location list puts it with the core properties.
 - The G4 fps record comes from the committed Local_Runner_Mode run fixture (X-08), not a deployed `dev` run as the design's benchmark section describes, because this plan deploys nothing. The benchmark run and the `es-MX` fluent-speaker review are human steps recorded in the PR, not automated.
 - Requirement 5 (P1) is wired end to end (task 25): the view fetches, checksums and validates `edge-metrics.json` from the results view; see A-18 for the measured ramp. `bicycle` is P1 and needs no separate task: its mesh spec is in task 6.2.
+- Replay 2D (tasks 26 to 36) amends Requirements 4.1, 4.3, 4.4, 10.1 and 10.2 and Properties 12 and 14 in place; all earlier tasks stay checked because their behavior is unchanged when Loop is off and `loop` is omitted. Tasks 33.1 to 33.3 belong to other agents and are requests, not work for `3d-agent`. Task 29 must land, with the 3D suite green, before any task that mounts a 2D layer.
 - Feature tasks that import pending contracts or shell surfaces start only after the owning PR merges and this branch rebases; the core can proceed against the published shapes in parallel.
 
 ## Task Dependency Graph
@@ -498,7 +707,15 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     { "id": 13, "tasks": ["20.4"] },
     { "id": 14, "tasks": ["20.5", "20.6", "22.1", "22.2"] },
     { "id": 15, "tasks": ["22.3", "22.4", "22.5"] },
-    { "id": 16, "tasks": ["23.1", "23.2"] }
+    { "id": 16, "tasks": ["23.1", "23.2"] },
+    { "id": 17, "tasks": ["26.1", "27.1", "27.6", "33.1"] },
+    { "id": 18, "tasks": ["26.2", "26.3", "26.4", "26.5", "27.2", "27.3", "27.4", "27.7", "29.1", "30.1"] },
+    { "id": 19, "tasks": ["27.5", "27.8", "29.2", "30.2", "30.3", "31.1", "31.4"] },
+    { "id": 20, "tasks": ["28", "30.4", "30.5", "31.2", "31.3", "34.1"] },
+    { "id": 21, "tasks": ["30.6", "31.5", "31.6", "32.1", "34.2", "34.3"] },
+    { "id": 22, "tasks": ["32.2", "33.2"] },
+    { "id": 23, "tasks": ["33.3", "35.1"] },
+    { "id": 24, "tasks": ["36"] }
   ]
 }
 ```

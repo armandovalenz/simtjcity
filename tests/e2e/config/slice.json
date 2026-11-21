@@ -1,0 +1,158 @@
+{
+  "studyArea": {
+    "name": "e2e Zona Río slice",
+    "box": [
+      [
+        -117.025,
+        32.52
+      ],
+      [
+        -117.01,
+        32.52
+      ],
+      [
+        -117.01,
+        32.53
+      ],
+      [
+        -117.025,
+        32.53
+      ],
+      [
+        -117.025,
+        32.52
+      ]
+    ]
+  },
+  "operation": {
+    "type": "REVERSE_DIRECTION",
+    "edgeId": "758441589#1"
+  },
+  "seed": 42,
+  "alternateSeed": 43,
+  "durationSeconds": 1800,
+  "checkSimTimeSeconds": 600,
+  "demand": {
+    "zoneSetFile": "fixtures/zona-rio/zones/zones.geojson",
+    "inputs": {
+      "trafficInputs": [
+        {
+          "direction": "SOURCE",
+          "edgeId": "-29511761#7",
+          "zoneId": "zone-centro"
+        },
+        {
+          "direction": "SOURCE",
+          "edgeId": "-31575147#0",
+          "zoneId": "zone-centro"
+        },
+        {
+          "direction": "SOURCE",
+          "edgeId": "-31575160#1",
+          "zoneId": "zone-centro"
+        },
+        {
+          "direction": "SINK",
+          "edgeId": "-32468211",
+          "zoneId": "zone-otay"
+        },
+        {
+          "direction": "SINK",
+          "edgeId": "-32468613#1",
+          "zoneId": "zone-otay"
+        },
+        {
+          "direction": "SINK",
+          "edgeId": "-42372151#2",
+          "zoneId": "zone-san-ysidro-el-chaparral"
+        },
+        {
+          "direction": "SINK",
+          "edgeId": "-551892241#1",
+          "zoneId": "zone-san-ysidro-el-chaparral"
+        },
+        {
+          "direction": "SINK",
+          "edgeId": "-761528587#7",
+          "zoneId": "zone-otay"
+        },
+        {
+          "direction": "SOURCE",
+          "edgeId": "-773900350",
+          "zoneId": "zone-otay"
+        },
+        {
+          "direction": "SINK",
+          "edgeId": "1080665177#1",
+          "zoneId": "zone-san-ysidro-el-chaparral"
+        },
+        {
+          "direction": "SOURCE",
+          "edgeId": "173711779",
+          "zoneId": "zone-otay"
+        },
+        {
+          "direction": "SOURCE",
+          "edgeId": "31572860#0",
+          "zoneId": "zone-otay"
+        }
+      ],
+      "odMatrix": [
+        {
+          "destinationZoneId": "zone-rio-poniente",
+          "originZoneId": "zone-centro",
+          "vehicleClass": "passenger",
+          "vehiclesPerHour": 60
+        },
+        {
+          "destinationZoneId": "zone-san-ysidro-el-chaparral",
+          "originZoneId": "zone-otay",
+          "vehicleClass": "passenger",
+          "vehiclesPerHour": 40
+        },
+        {
+          "destinationZoneId": "zone-san-ysidro-el-chaparral",
+          "originZoneId": "zone-otay",
+          "vehicleClass": "truck",
+          "vehiclesPerHour": 20
+        },
+        {
+          "destinationZoneId": "zone-rio-poniente",
+          "originZoneId": "zone-rio-oriente",
+          "vehicleClass": "passenger",
+          "vehiclesPerHour": 60
+        },
+        {
+          "destinationZoneId": "zone-otay",
+          "originZoneId": "zone-rio-poniente",
+          "vehicleClass": "truck",
+          "vehiclesPerHour": 30
+        },
+        {
+          "destinationZoneId": "zone-rio-oriente",
+          "originZoneId": "zone-rio-poniente",
+          "vehicleClass": "passenger",
+          "vehiclesPerHour": 90
+        }
+      ],
+      "timeProfile": {
+        "sliceSeconds": 900,
+        "sliceShares": [
+          0.2,
+          0.3,
+          0.3,
+          0.2
+        ],
+        "timeWindow": {
+          "endSeconds": 28800,
+          "startSeconds": 25200
+        }
+      },
+      "seed": 42
+    }
+  },
+  "failedRun": null,
+  "expected": {
+    "networkRevisionIdSource": "api"
+  }
+}

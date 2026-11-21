@@ -3,10 +3,12 @@
 // text, and never sets `LIVE`.
 import type { ReactElement } from 'react';
 import { useEffect, useRef } from 'react';
-import { ErrorMessage, getEventBus, useT } from '../../../shared';
+import { Banner, ErrorMessage, Panel, getEventBus, useT } from '../../../shared';
 import { isTerminalStatus } from '../model/displayed-state';
 import { OutcomeCopy } from './OutcomeCopy';
 import { ReplayLink } from './ReplayLink';
+import { RunStepper } from './RunStepper';
+import { DT_CLASS, H1_CLASS, NOTE_CLASS, PAGE_CLASS } from './styles';
 import { useStoredRun } from './useStoredRun';
 
 export interface StoredRunViewProps {
@@ -38,24 +40,30 @@ export function StoredRunView({ runId, reason }: StoredRunViewProps): ReactEleme
   }, [reason, run, replayReady]);
 
   return (
-    <div>
-      <h1 tabIndex={-1}>{t('realtime.title')}</h1>
-      {state.kind === 'loading' ? <p role="status">{t('common.loading')}</p> : null}
+    <div className={PAGE_CLASS}>
+      <h1 tabIndex={-1} className={H1_CLASS}>
+        {t('realtime.title')}
+      </h1>
+      {state.kind === 'loading' ? <Banner role="status">{t('common.loading')}</Banner> : null}
       {state.kind === 'error' ? <ErrorMessage error={state.error} onRetry={retry} /> : null}
       {run !== null ? (
         <>
-          <dl>
-            <dt>{t('realtime.storedStatus')}</dt>
-            <dd>{t(`realtime.status.${run.status}`)}</dd>
-          </dl>
+          <Panel as="div">
+            <dl className="m-0 grid gap-2">
+              <dt className={DT_CLASS}>{t('realtime.storedStatus')}</dt>
+              <dd className="m-0">
+                <RunStepper status={run.status} />
+              </dd>
+            </dl>
+          </Panel>
           {!isTerminalStatus(run.status) && reason === 'role' ? (
-            <>
-              <p>{t('realtime.liveUnavailableForRole')}</p>
-              <p>{t('realtime.replayOpensWhenFinished')}</p>
-            </>
+            <Banner role={null} className="grid gap-1">
+              <p className="m-0">{t('realtime.liveUnavailableForRole')}</p>
+              <p className="m-0">{t('realtime.replayOpensWhenFinished')}</p>
+            </Banner>
           ) : null}
           {!isTerminalStatus(run.status) && reason === 'notConnected' ? (
-            <p>{t('realtime.liveNotConnected')}</p>
+            <Banner role={null}>{t('realtime.liveNotConnected')}</Banner>
           ) : null}
           {run.status === 'FAILED' ? (
             <OutcomeCopy
@@ -68,7 +76,7 @@ export function StoredRunView({ runId, reason }: StoredRunViewProps): ReactEleme
           {replayReady ? <ReplayLink projectId={run.projectId} runId={run.runId} /> : null}
         </>
       ) : null}
-      <p>{t('realtime.simulationOutputNote')}</p>
+      <p className={NOTE_CLASS}>{t('realtime.simulationOutputNote')}</p>
     </div>
   );
 }

@@ -1,10 +1,10 @@
 // Endpoints the comparison Feature_Module owns (shell `defineEndpoint`, no shared-file PR). Only
 // GET and POST (Requirement 14.4). Request and response contracts come from `@simtj/contracts`.
 //
-// BLOCKED (reported, not faked): `GET /projects/{projectId}/scenarios` and
-// `GET /scenarios/{scenarioId}/runs` return `{ items, nextCursor }` pages built with
-// `pageResponseSchema(...)`, and the Api_Client accepts only a registered contract name. Neither
-// page has one (G-08). `RunPicker` therefore takes a `RunSource` port; see `run-source.ts`.
+// `GET /projects/{projectId}/scenarios` (services/api) and `GET /scenarios/{scenarioId}/runs`
+// (services/simulation) both answer `{ items, nextCursor }` pages; the contracts register them as
+// `ScenarioPage` and `RunPage` (G-08, DC-33), so the Api_Client parses them. `run-source.ts` builds
+// the production `RunSource` on these two endpoints.
 import { ID_SCHEMAS, VersionIdSchema, type ContractOf } from '@simtj/contracts';
 import { defineEndpoint } from '../../../shared/api/define-endpoint';
 
@@ -12,6 +12,8 @@ type CreateComparisonRequest = ContractOf<'CreateComparisonRequest'>;
 type ComparisonResult = ContractOf<'ComparisonResult'>;
 type ComparisonListResponse = ContractOf<'ComparisonListResponse'>;
 type ScenarioVersion = ContractOf<'ScenarioVersion'>;
+type ScenarioPage = ContractOf<'ScenarioPage'>;
+type RunPage = ContractOf<'RunPage'>;
 
 /** `POST /comparisons`: 201 for a new comparison, 200 for a repeat of the same Input_Set. */
 export const comparisonsCreate = defineEndpoint<CreateComparisonRequest, ComparisonResult>({
@@ -54,5 +56,25 @@ export const versionsGet = defineEndpoint<undefined, ScenarioVersion>({
     versionId: VersionIdSchema,
   },
   response: 'ScenarioVersion',
+  success: [200],
+});
+
+/** `GET /projects/{projectId}/scenarios?limit&cursor`: a page of scenarios, `nextCursor` or null. */
+export const scenariosList = defineEndpoint<undefined, ScenarioPage>({
+  id: 'scenarios.list',
+  method: 'GET',
+  path: '/projects/{projectId}/scenarios',
+  params: { projectId: ID_SCHEMAS.prj },
+  response: 'ScenarioPage',
+  success: [200],
+});
+
+/** `GET /scenarios/{scenarioId}/runs?limit&cursor`: a page of runs, newest first. */
+export const runsListByScenario = defineEndpoint<undefined, RunPage>({
+  id: 'runs.listByScenario',
+  method: 'GET',
+  path: '/scenarios/{scenarioId}/runs',
+  params: { scenarioId: ID_SCHEMAS.scn },
+  response: 'RunPage',
   success: [200],
 });

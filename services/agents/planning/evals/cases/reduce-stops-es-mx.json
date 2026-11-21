@@ -1,0 +1,33 @@
+{
+  "caseId": "reduce-stops-es-mx",
+  "kind": "goal",
+  "request": {
+    "goal": "reduce_stops",
+    "locale": "es-MX"
+  },
+  "expect": {
+    "status": "SUCCEEDED",
+    "kept": 1,
+    "rejectionReasons": []
+  },
+  "turns": [
+    {
+      "tool": "get_network_summary",
+      "id": "tu-1",
+      "input": {}
+    },
+    {
+      "tool": "get_signal_programs",
+      "id": "tu-2",
+      "input": {}
+    },
+    {
+      "tool": "get_baseline_run_metrics",
+      "id": "tu-3",
+      "input": {}
+    },
+    {
+      "text": "{\"requiresUserApproval\": true, \"candidates\": [{\"candidateId\": \"cand-a\", \"operations\": [{\"opId\": \"op-a1\", \"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"285738150\", \"phaseId\": \"phase-0\", \"durationSeconds\": 30}], \"rationale\": \"El número medio de paradas base es 2.1. Una primera fase más larga, de 30 segundos, podría dejar pasar más vehículos en un solo verde en este semáforo de seis fases.\", \"assumptions\": [\"La demanda es sintética, no observada. (demand-fixture-zona-rio-v1)\", \"Los demás semáforos siguen como en la versión de escenario de origen.\"], \"risks\": [\"El tránsito transversal puede formar filas más largas en horas pico.\"], \"expectedDirection\": {\"metric\": \"meanStopCount\", \"direction\": \"DECREASE\"}, \"validated\": false}]}"
+    }
+  ]
+}

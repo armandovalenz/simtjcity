@@ -59,6 +59,14 @@ export function fakeWorkerPort(): ChunkWorkerPort {
         decodeMs: 1,
       });
     }),
+    decodeSignal: vi.fn(() =>
+      Promise.resolve({
+        id: 1,
+        kind: 'signal' as const,
+        ok: false as const,
+        category: 'PLAYBACK_SIGNAL_CHUNK_INVALID' as const,
+      }),
+    ),
     terminate: vi.fn(),
   };
 }
@@ -91,6 +99,12 @@ export interface HarnessOptions {
   run?: Record<string, unknown>;
   api?: (call: FetchCall) => Response | undefined;
   chunkStatus?: number;
+  /** Answers a fetch of a presigned object URL other than the fake chunk (the scene geometry). */
+  objectFetch?: (url: string) => Response | undefined;
+  /** Extra or replaced playback dependencies, for example `createGeometryWorker`. */
+  deps?: Partial<PlaybackDeps>;
+  /** Replaces the default routed 3D view, for example with the Replay 2D parts. */
+  view?: (p: { projectId: string; role: Role | null; deps: PlaybackDeps }) => ReactElement;
   /** Wraps the view, for example in an error boundary. */
   boundary?: (children: ReactElement) => ReactElement;
 }
@@ -145,14 +159,15 @@ export function renderPlayback(o: HarnessOptions): Harness {
   });
   const chunkFetch = vi.fn((url: string) =>
     Promise.resolve(
-      url === PRESIGNED_URL
-        ? new Response(
-            o.chunkStatus === undefined || o.chunkStatus === 200 ? fakeChunkBytes() : null,
-            {
-              status: o.chunkStatus ?? 200,
-            },
-          )
-        : new Response(null, { status: 404 }),
+      o.objectFetch?.(url) ??
+        (url === PRESIGNED_URL
+          ? new Response(
+              o.chunkStatus === undefined || o.chunkStatus === 200 ? fakeChunkBytes() : null,
+              {
+                status: o.chunkStatus ?? 200,
+              },
+            )
+          : new Response(null, { status: 404 })),
     ),
   );
   const timers = manualTimers();
@@ -166,6 +181,7 @@ export function renderPlayback(o: HarnessOptions): Harness {
     nowMs: () => now.value,
     every: timers.every,
     matchMedia: undefined,
+    ...o.deps,
   };
   const ui: ReactElement = (
     <RuntimeConfigProvider config={CONFIG}>
@@ -175,7 +191,11 @@ export function renderPlayback(o: HarnessOptions): Harness {
             <MemoryRouter initialEntries={[o.url ?? PLAYBACK_URL]}>
               <LiveRegion />
               {(o.boundary ?? ((c: ReactElement) => c))(
-                <PlaybackView projectId={PROJECT_ID} role={o.role} deps={deps} />,
+                (o.view ?? ((p) => <PlaybackView {...p} />))({
+                  projectId: PROJECT_ID,
+                  role: o.role,
+                  deps,
+                }),
               )}
             </MemoryRouter>
           </ApiClientProvider>

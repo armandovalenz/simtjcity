@@ -17,6 +17,7 @@ const FILE_OF: Readonly<Record<string, string>> = {
   idMapping: 'id-mapping.json',
   networkIdIndex: 'network-id-index.json',
   featureIndex: 'feature-index.json',
+  networkGeometry: 'network-geometry.json',
   manifest: 'manifest.json',
   zonesGeojson: 'zones.geojson',
   zonesTaz: 'zones.taz.xml',
@@ -35,10 +36,11 @@ const KEY_KIND: Readonly<Record<ArtifactKind, (role: string) => string>> = {
       idMapping: 'networkIdMapping',
       networkIdIndex: 'networkIdIndex',
       featureIndex: 'networkFeatureIndex',
+      networkGeometry: 'networkGeometry',
       manifest: 'networkManifest',
     })[role] as string,
   zoneSet: (role) => (role === 'zonesGeojson' ? 'zoneSetGeojson' : 'zoneSetTaz'),
-  demand: () => 'demandOdInputs',
+  demand: (role) => (role === 'manifest' ? 'demandManifest' : 'demandOdInputs'),
   scenarioVersion: () => 'scenarioInterventions',
 };
 

@@ -10,9 +10,19 @@
 #   plan    — runs in the GitHub environment "<env>-plan" (no required
 #             reviewers) and assumes SimTJ-Shared-Diff. It runs the deploy gates
 #             and prints `cdk diff` to the job summary for a reviewer to read.
-#   deploy  — needs: plan, runs in the GitHub environment "<env>" (required
-#             reviewers, A-07) and assumes SimTJ-Shared-Deploy-<env>. It re-runs
-#             the gates, prints `cdk diff`, then `cdk deploy --all`.
+#   deploy  — needs: plan, runs in the GitHub environment "<env>" and assumes
+#             SimTJ-Shared-Deploy-<env>. It re-runs the gates, prints `cdk diff`,
+#             then `cdk deploy` for the selected stacks (`--all`, or
+#             `--exclusively <names>` from the `stacks` input).
+#
+# Human gate: required reviewers are NOT available on a private repository on
+# the GitHub Pro plan, so the "<env>" environment does not pause for approval
+# there. The controls that remain are (1) workflow_dispatch only, (2) a
+# deployment-branch rule on each environment that allows `main` only, so the
+# OIDC subject can be issued only for runs of main, and (3) the OIDC trust
+# policies in CI_Access_Stack, which accept only those environment subjects.
+# Where required reviewers are available (public repo, GitHub Team/Enterprise),
+# enable them on "<env>" and the workflow pauses with no change.
 #
 # The GitHub environment names ("<env>-plan" and "<env>") MUST line up exactly
 # with the OIDC trust subjects the CI_Access_Stack set:
@@ -37,6 +47,11 @@ on:
       sesHostedZoneId:
         description: Route 53 hosted zone id for SES DKIM (domain-create path only)
         type: string
+        required: false
+      stacks:
+        description: 'all, or space-separated full stack names (for example SimTJ-Dev-Network SimTJ-Dev-Storage); validated against an allowlist, deployed with --exclusively'
+        type: string
+        default: all
         required: false
 
 # Workflow-level permissions are read-only; only the jobs that assume a role
@@ -105,44 +120,81 @@ jobs:
       # IR-014: the comparison Lambda is tsc-built with bare imports; bundle it for the zip.
       - name: Bundle comparison Lambda
         run: node scripts/bundle-comparison.mjs
+      # The realtime service builds with tsc (bare imports); bundle the authorizer.
+      - name: Bundle iot-authorizer Lambda
+        run: node scripts/bundle-iot-authorizer.mjs
+      # The four AI Lambdas are Linux arm64 python3.12 zips (dist/<component>.zip).
+      - name: Build planning agent Lambda zips
+        run: uv run python services/agents/planning/build.py
+      - name: Build evaluation agent Lambda zips
+        run: uv run python services/agents/evaluation/build.py
+      # Safety net: import every Node Lambda bundle in a child Node process, so a bundle
+      # that builds but crashes at cold start (e.g. a dynamic require in an ESM bundle)
+      # fails here and not after deploy.
+      - name: Check Lambda bundles load
+        run: node scripts/check-lambda-bundles.mjs --env "${{ inputs.environment }}" --region "${{ vars.AWS_REGION }}"
 
+      - name: Require AWS_ACCOUNT_ID variable
+        env:
+          AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+        run: |
+          if ! [[ "$AWS_ACCOUNT_ID" =~ ^[0-9]{12}$ ]]; then
+            echo "::error::Repository variable AWS_ACCOUNT_ID is empty or not a 12-digit account ID. Set it under Settings > Secrets and variables > Actions > Variables."
+            exit 1
+          fi
       - name: Configure AWS credentials (OIDC, diff role)
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
-          role-to-assume: SimTJ-Shared-Diff
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/SimTJ-Shared-Diff
           aws-region: ${{ vars.AWS_REGION }}
 
+      - name: Resolve stack selection
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+          STACKS_INPUT: ${{ inputs.stacks }}
+        run: ./scripts/resolve-stacks.sh
       - name: Deploy gates
+        env:
+          STACKS_INPUT: ${{ inputs.stacks }}
         run: ./scripts/deploy-gates.sh --env "${{ inputs.environment }}"
 
       - name: CDK diff to job summary
         run: |
+          # The diff is piped through tee; without pipefail a failing cdk diff
+          # would be masked by tee's exit status and the plan job would pass.
+          set -o pipefail
           {
             echo "## cdk diff — ${{ inputs.environment }}"
             echo ''
             echo '```'
           } >>"$GITHUB_STEP_SUMMARY"
-          pnpm --filter infrastructure diff \
+          # STACK_SELECTOR is `--all` or `--exclusively <allowlisted names>`
+          # (scripts/resolve-stacks.sh), so it is intentionally unquoted.
+          # shellcheck disable=SC2086
+          pnpm --filter infrastructure diff ${STACK_SELECTOR} \
             -c env="${{ inputs.environment }}" \
             -c region="${{ vars.AWS_REGION }}" \
-            -c tileApiKey="${{ secrets.TILE_API_KEY }}" \
-            -c webHostedZoneId="${{ vars.WEB_HOSTED_ZONE_ID }}" \
-            -c sumoImageDigest="${{ vars.SUMO_IMAGE_DIGEST }}" \
-            -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST }}" \
-            -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST }}" \
-            -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID }}" \
+            -c tileApiKey="${{ secrets.TILE_API_KEY || 'UNSET' }}" \
+            -c webHostedZoneId="${{ vars.WEB_HOSTED_ZONE_ID || 'UNSET' }}" \
+            -c sumoImageDigest="${{ vars.SUMO_IMAGE_DIGEST || 'UNSET' }}" \
+            -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST || 'UNSET' }}" \
+            -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST || 'UNSET' }}" \
+            -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID || 'UNSET' }}" \
+            -c requireBuiltCode=true \
+            -c webDistPath="$GITHUB_WORKSPACE/apps/web/dist" \
             2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
           echo '```' >>"$GITHUB_STEP_SUMMARY"
 
   # ---------------------------------------------------------------------------
-  # deploy — gated behind the "<env>" GitHub environment's required reviewers.
+  # deploy — runs in the "<env>" GitHub environment (see the human-gate note).
   # ---------------------------------------------------------------------------
   deploy:
     needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    # GitHub environment "<env>" with required reviewers (A-07) — matches the
-    # SimTJ-Shared-Deploy-<env> trust sub.
+    # GitHub environment "<env>" — matches the SimTJ-Shared-Deploy-<env> trust
+    # sub. Restrict it to the `main` deployment branch (required reviewers are
+    # unavailable on a private Pro repository).
     environment: ${{ inputs.environment }}
     permissions:
       contents: read
@@ -193,36 +245,70 @@ jobs:
       # IR-014: the comparison Lambda is tsc-built with bare imports; bundle it for the zip.
       - name: Bundle comparison Lambda
         run: node scripts/bundle-comparison.mjs
+      # The realtime service builds with tsc (bare imports); bundle the authorizer.
+      - name: Bundle iot-authorizer Lambda
+        run: node scripts/bundle-iot-authorizer.mjs
+      # The four AI Lambdas are Linux arm64 python3.12 zips (dist/<component>.zip).
+      - name: Build planning agent Lambda zips
+        run: uv run python services/agents/planning/build.py
+      - name: Build evaluation agent Lambda zips
+        run: uv run python services/agents/evaluation/build.py
+      # Safety net: import every Node Lambda bundle in a child Node process, so a bundle
+      # that builds but crashes at cold start (e.g. a dynamic require in an ESM bundle)
+      # fails here and not after deploy.
+      - name: Check Lambda bundles load
+        run: node scripts/check-lambda-bundles.mjs --env "${{ inputs.environment }}" --region "${{ vars.AWS_REGION }}"
 
+      - name: Require AWS_ACCOUNT_ID variable
+        env:
+          AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+        run: |
+          if ! [[ "$AWS_ACCOUNT_ID" =~ ^[0-9]{12}$ ]]; then
+            echo "::error::Repository variable AWS_ACCOUNT_ID is empty or not a 12-digit account ID. Set it under Settings > Secrets and variables > Actions > Variables."
+            exit 1
+          fi
       - name: Configure AWS credentials (OIDC, deploy role)
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
-          role-to-assume: SimTJ-Shared-Deploy-${{ inputs.environment }}
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/SimTJ-Shared-Deploy-${{ inputs.environment }}
           aws-region: ${{ vars.AWS_REGION }}
 
+      - name: Resolve stack selection
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+          STACKS_INPUT: ${{ inputs.stacks }}
+        run: ./scripts/resolve-stacks.sh
       - name: Deploy gates
+        env:
+          STACKS_INPUT: ${{ inputs.stacks }}
         run: ./scripts/deploy-gates.sh --env "${{ inputs.environment }}"
 
       - name: CDK diff
         run: |
-          pnpm --filter infrastructure diff \
+          # shellcheck disable=SC2086
+          pnpm --filter infrastructure diff ${STACK_SELECTOR} \
             -c env="${{ inputs.environment }}" \
             -c region="${{ vars.AWS_REGION }}" \
-            -c tileApiKey="${{ secrets.TILE_API_KEY }}" \
-            -c webHostedZoneId="${{ vars.WEB_HOSTED_ZONE_ID }}" \
-            -c sumoImageDigest="${{ vars.SUMO_IMAGE_DIGEST }}" \
-            -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST }}" \
-            -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST }}" \
-            -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID }}"
+            -c tileApiKey="${{ secrets.TILE_API_KEY || 'UNSET' }}" \
+            -c webHostedZoneId="${{ vars.WEB_HOSTED_ZONE_ID || 'UNSET' }}" \
+            -c sumoImageDigest="${{ vars.SUMO_IMAGE_DIGEST || 'UNSET' }}" \
+            -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST || 'UNSET' }}" \
+            -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST || 'UNSET' }}" \
+            -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID || 'UNSET' }}" \
+            -c requireBuiltCode=true \
+            -c webDistPath="$GITHUB_WORKSPACE/apps/web/dist"
 
       - name: CDK deploy
         run: |
-          pnpm --filter infrastructure exec cdk deploy --all --require-approval never \
+          # shellcheck disable=SC2086
+          pnpm --filter infrastructure exec cdk deploy ${STACK_SELECTOR} --require-approval never \
             -c env="${{ inputs.environment }}" \
             -c region="${{ vars.AWS_REGION }}" \
-            -c tileApiKey="${{ secrets.TILE_API_KEY }}" \
-            -c webHostedZoneId="${{ vars.WEB_HOSTED_ZONE_ID }}" \
-            -c sumoImageDigest="${{ vars.SUMO_IMAGE_DIGEST }}" \
-            -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST }}" \
-            -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST }}" \
-            -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID }}"
+            -c tileApiKey="${{ secrets.TILE_API_KEY || 'UNSET' }}" \
+            -c webHostedZoneId="${{ vars.WEB_HOSTED_ZONE_ID || 'UNSET' }}" \
+            -c sumoImageDigest="${{ vars.SUMO_IMAGE_DIGEST || 'UNSET' }}" \
+            -c planningImageDigest="${{ vars.PLANNING_IMAGE_DIGEST || 'UNSET' }}" \
+            -c evaluationImageDigest="${{ vars.EVALUATION_IMAGE_DIGEST || 'UNSET' }}" \
+            -c sesHostedZoneId="${{ inputs.sesHostedZoneId || vars.SES_HOSTED_ZONE_ID || 'UNSET' }}" \
+            -c requireBuiltCode=true \
+            -c webDistPath="$GITHUB_WORKSPACE/apps/web/dist"

@@ -3,6 +3,7 @@ packages:
   - packages/*
   - services/*
   - infrastructure/cdk
+  - tests/e2e
   - '!packages/demand'
   - '!services/agents/**'
 
@@ -25,6 +26,8 @@ catalog:
   globals: 17.13.0
   prettier: 3.9.10
   '@playwright/test': 1.64.1
+  '@axe-core/playwright': 4.14.0 # same minor as axe-core
+  mqtt-packet: 9.0.2 # MQTT frame decoding in @simtj/e2e (same major as mqtt 5.16.1)
   '@types/node': 24.19.2
   vite: 8.3.5
   '@vitejs/plugin-react': 6.1.2
@@ -72,6 +75,8 @@ catalog:
   '@testing-library/react': 16.3.3
   '@testing-library/user-event': 14.6.8
   eslint-plugin-react: 7.37.5
+  tailwindcss: 4.3.5
+  '@tailwindcss/vite': 4.3.5
 
 minimumReleaseAgeExclude:
   - '@aws-sdk/checksums@3.1002.3'

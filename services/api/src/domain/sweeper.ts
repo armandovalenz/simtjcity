@@ -2,12 +2,17 @@
 // classification plus the bounded sweep loop over the ports. The sweeper only
 // reads DynamoDB with `GetItem` and only deletes S3 objects it has classified
 // `DELETE`; every doubt resolves to a keep.
-import { parseKey, type S3KeyKind } from '@simtj/contracts';
+import {
+  evaluationReportKey,
+  parseKey,
+  projectItemsPartitionValue,
+  type S3KeyKind,
+} from '@simtj/contracts';
 import type { Blob } from '../ports/blob.js';
 import type { Db } from '../ports/db.js';
 import type { Logger } from '../ports/logger.js';
 import type { Clock } from '../ports/services.js';
-import { studyAreaKey, scenarioVersionKey, zoneSetPointerKey } from '../store/items.js';
+import { projectKey, studyAreaKey, scenarioVersionKey, zoneSetPointerKey } from '../store/items.js';
 
 export type SweepDecision = 'KEEP_REFERENCED' | 'KEEP_YOUNG' | 'KEEP_UNPARSED' | 'DELETE';
 
@@ -39,10 +44,59 @@ const VERSION_KINDS: ReadonlySet<S3KeyKind> = new Set<S3KeyKind>([
   'scenarioManifest',
 ]);
 
-/** True for the key kinds the sweeper considers (14.1). */
+/**
+ * Planning Proposal_Artifacts, `projects/{p}/ai/{requestId}/result.json` (IR-023, ai-planning-agent
+ * X-07). Swept only when their Planning_Request is `FAILED`: the worker that lost the
+ * `RUNNING → SUCCEEDED` race left the object behind.
+ */
+const AI_KINDS: ReadonlySet<S3KeyKind> = new Set<S3KeyKind>([
+  'aiResult',
+  // An S3KeyKind since DC-37; swept only when no EvaluationRequest references the report.
+  'evaluationReport',
+]);
+/**
+ * Demand artifacts are never swept (IR-023): a Demand_Revision is immutable and published by the
+ * `synthetic-demand` builder, whose pointer the sweeper cannot resolve from a key alone.
+ */
+const DEMAND_KINDS: ReadonlySet<S3KeyKind> = new Set<S3KeyKind>([
+  'demandManifest',
+  'demandOdInputs',
+  'demandVtypes',
+  'demandTrips',
+  'demandRoutes',
+  'demandBuildInputs',
+]);
+/** True for the key kinds the sweeper considers (14.1, IR-023). Demand kinds are always refused. */
 export function isSweepableKind(kind: S3KeyKind): boolean {
-  return NETWORK_KINDS.has(kind) || ZONE_SET_KINDS.has(kind) || VERSION_KINDS.has(kind);
+  if (DEMAND_KINDS.has(kind)) return false;
+  return (
+    NETWORK_KINDS.has(kind) ||
+    ZONE_SET_KINDS.has(kind) ||
+    VERSION_KINDS.has(kind) ||
+    AI_KINDS.has(kind)
+  );
 }
+const EVALUATION_REPORT_KEY_PATTERN = /^projects\/([^/]+)\/ai\/evaluations\/([^/]+)\/report\.json$/;
+/**
+ * The Report_Artifact key of one evaluation (`ai/evaluations/{reportId}/report.json`). It is not an
+ * `S3KeyKind` yet, so `parseKey` returns null for it; this reads it through the contracts builder
+ * and accepts the key only when the builder reproduces it exactly.
+ */
+export function parseEvaluationReportKey(
+  key: string,
+): { projectId: string; reportId: string } | null {
+  const match = EVALUATION_REPORT_KEY_PATTERN.exec(key);
+  if (match === null) return null;
+  const projectId = match[1] ?? '';
+  const reportId = match[2] ?? '';
+  try {
+    return evaluationReportKey({ projectId, reportId }) === key ? { projectId, reportId } : null;
+  } catch {
+    return null;
+  }
+}
+/** Project state for the A-47 safeguard. `DELETING` is `deleting = true` on the Project item. */
+export type ProjectState = 'ACTIVE' | 'DELETING' | 'MISSING';
 
 /** What the sweeper needs to know about a StudyArea item. */
 export interface AreaReference {
@@ -56,6 +110,21 @@ export interface ReferenceLookup {
   area(projectId: string, areaId: string): Promise<AreaReference | null>;
   zoneSetExists(projectId: string, zoneSetRevisionId: string): Promise<boolean>;
   versionExists(scenarioId: string, versionId: string): Promise<boolean>;
+  /**
+   * IR-023 lookups. Optional so a lookup without them keeps every AI artifact: the sweeper never
+   * deletes what it cannot resolve.
+   */
+  projectState?(projectId: string): Promise<ProjectState>;
+  /** The Planning_Request, `null` when absent or when it belongs to another project. */
+  planningRequest?(
+    projectId: string,
+    requestId: string,
+  ): Promise<{ status: string | undefined } | null>;
+  /**
+   * Whether a stored Evaluation_Request names `reportId`. `null` means "could not tell" (the
+   * project is too large to enumerate within the cap) and keeps the object.
+   */
+  evaluationReportReferenced?(projectId: string, reportId: string): Promise<boolean | null>;
 }
 
 /**
@@ -68,9 +137,15 @@ export async function classifyObject(
   refs: ReferenceLookup,
 ): Promise<SweepDecision> {
   if (!(obj.ageHours >= MIN_ORPHAN_AGE_HOURS)) return 'KEEP_YOUNG';
+  const report = parseEvaluationReportKey(obj.key);
+  if (report !== null) return classifyEvaluationReport(report, refs);
   const parsed = parseKey(obj.key);
   if (parsed === null) return 'KEEP_UNPARSED';
+  if (DEMAND_KINDS.has(parsed.kind)) return 'KEEP_REFERENCED';
   const args = parsed.args;
+  if (AI_KINDS.has(parsed.kind)) {
+    return classifyPlanningResult(args['projectId'] ?? '', args['requestId'] ?? '', refs);
+  }
 
   if (NETWORK_KINDS.has(parsed.kind)) {
     const area = await refs.area(args['projectId'] ?? '', args['areaId'] ?? '');
@@ -94,6 +169,55 @@ export async function classifyObject(
   return 'KEEP_REFERENCED';
 }
 
+/**
+ * The A-47 safeguard for AI artifacts: a project being deleted belongs to the Project_Delete_Worker
+ * (it holds the whole-prefix delete), so the sweeper keeps everything under it. Without the lookup
+ * the answer is also keep.
+ */
+async function aiProjectState(
+  projectId: string,
+  refs: ReferenceLookup,
+): Promise<ProjectState | null> {
+  if (refs.projectState === undefined) return null;
+  return refs.projectState(projectId);
+}
+
+async function classifyPlanningResult(
+  projectId: string,
+  requestId: string,
+  refs: ReferenceLookup,
+): Promise<SweepDecision> {
+  const state = await aiProjectState(projectId, refs);
+  if (state === null || state === 'DELETING' || refs.planningRequest === undefined) {
+    return 'KEEP_REFERENCED';
+  }
+  const request = await refs.planningRequest(projectId, requestId);
+  if (request === null) {
+    // No request to read it back through. Only a project that is gone entirely proves it stranded.
+    return state === 'MISSING' ? 'DELETE' : 'KEEP_REFERENCED';
+  }
+  // SUCCEEDED is the artifact itself; QUEUED and RUNNING may still persist it; unknown is doubt.
+  return request.status === 'FAILED' ? 'DELETE' : 'KEEP_REFERENCED';
+}
+
+async function classifyEvaluationReport(
+  report: { projectId: string; reportId: string },
+  refs: ReferenceLookup,
+): Promise<SweepDecision> {
+  const state = await aiProjectState(report.projectId, refs);
+  if (state === null || state === 'DELETING' || refs.evaluationReportReferenced === undefined) {
+    return 'KEEP_REFERENCED';
+  }
+  if (state === 'MISSING') return 'DELETE';
+  const referenced = await refs.evaluationReportReferenced(report.projectId, report.reportId);
+  return referenced === false ? 'DELETE' : 'KEEP_REFERENCED';
+}
+
+/** At most this many `ProjectItemsIndex` entries are read to enumerate one project's evaluation requests. */
+export const MAX_PROJECT_ITEMS_ENUMERATED = 5000;
+const EVALREQ_PREFIX = 'EVALREQ#';
+const BATCH_GET_SIZE = 100;
+
 function stringOrUndefined(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
@@ -109,7 +233,64 @@ export function createReferenceLookup(db: Db): ReferenceLookup {
     }
     return hit as Promise<T>;
   };
+  const reportIdsOf = (projectId: string): Promise<ReadonlySet<string> | null> =>
+    once(`evalreports\u0000${projectId}`, async () => {
+      const pk = projectItemsPartitionValue({ projectId });
+      const keys: { PK: string; SK: string }[] = [];
+      let seen = 0;
+      let startKey: { PK: string; SK: string } | undefined;
+      do {
+        const page = await db.query({
+          index: 'ProjectItemsIndex',
+          pk,
+          forward: true,
+          limit: 1000,
+          ...(startKey === undefined ? {} : { startKey }),
+        });
+        for (const item of page.items) {
+          seen += 1;
+          const itemPk = item['PK'];
+          if (
+            typeof itemPk === 'string' &&
+            itemPk.startsWith(EVALREQ_PREFIX) &&
+            item['SK'] === 'META'
+          ) {
+            keys.push({ PK: itemPk, SK: 'META' });
+          }
+        }
+        // Too large to enumerate within the cap: doubt, keep.
+        if (seen > MAX_PROJECT_ITEMS_ENUMERATED) return null;
+        startKey = page.lastKey;
+      } while (startKey !== undefined);
+      const reportIds = new Set<string>();
+      for (let at = 0; at < keys.length; at += BATCH_GET_SIZE) {
+        const items = await db.batchGet(keys.slice(at, at + BATCH_GET_SIZE), { consistent: true });
+        for (const item of items) {
+          // A request that cannot be read back is doubt as well.
+          if (item === null) return null;
+          const reportId = item['reportId'];
+          if (typeof reportId === 'string') reportIds.add(reportId);
+        }
+      }
+      return reportIds;
+    });
   return {
+    projectState: (projectId) =>
+      once(`project\u0000${projectId}`, async (): Promise<ProjectState> => {
+        const item = await db.get(projectKey(projectId), { consistent: true });
+        if (item === null) return 'MISSING';
+        return item['deleting'] === true ? 'DELETING' : 'ACTIVE';
+      }),
+    planningRequest: (projectId, requestId) =>
+      once(`planreq\u0000${projectId}\u0000${requestId}`, async () => {
+        const item = await db.get({ PK: `PLANREQ#${requestId}`, SK: 'META' }, { consistent: true });
+        if (item === null || item['projectId'] !== projectId) return null;
+        return { status: stringOrUndefined(item['status']) };
+      }),
+    evaluationReportReferenced: async (projectId, reportId) => {
+      const ids = await reportIdsOf(projectId);
+      return ids === null ? null : ids.has(reportId);
+    },
     area: (projectId, areaId) =>
       once(`area\u0000${projectId}\u0000${areaId}`, async () => {
         const item = await db.get(studyAreaKey(projectId, areaId), { consistent: true });
@@ -189,6 +370,8 @@ export async function runSweep(
       }
       const parsed = parseKey(object.key);
       if (parsed !== null && !isSweepableKind(parsed.kind)) continue;
+      // An evaluation report key is not an S3KeyKind: `parsed` is null for it, and it must not
+      // be counted as unparsed.
       scanned += 1;
       const ageHours = Math.max(
         0,

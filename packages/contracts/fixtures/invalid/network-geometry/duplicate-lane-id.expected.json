@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/lanes/1/laneId"
+  ],
+  "fieldCodes": {
+    "/lanes/1/laneId": "DUPLICATE"
+  },
+  "criteria": [
+    "28.5"
+  ],
+  "refinements": []
+}

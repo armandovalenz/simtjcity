@@ -1,0 +1,8 @@
+{
+  "schemaVersion": "1.0.0",
+  "networkRevisionId": "net-0001",
+  "zoneSetRevisionId": "zones-0001",
+  "assumptionsVersion": "default-demand-1.0.0",
+  "internalZoneId": "zone-internal",
+  "gatewayEdges": []
+}

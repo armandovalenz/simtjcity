@@ -189,6 +189,8 @@ export interface BrowserHarnessOptions {
   edgeMetricsBytes?: ArrayBuffer;
   /** Leave the edge metrics entry out of the Results_Response `urls` (the manifest keeps its key). */
   withoutEdgeMetricsUrl?: boolean;
+  /** Replaces the routed 3D view, for example with the Replay 2D parts. */
+  view?: (p: { projectId: string; role: Role | null; deps: PlaybackDeps }) => ReactElement;
 }
 
 export interface BrowserHarness extends RenderResult {
@@ -271,7 +273,11 @@ export function renderBrowserPlayback(o: BrowserHarnessOptions): BrowserHarness 
             <MemoryRouter initialEntries={[o.url ?? PLAYBACK_URL]}>
               <LiveRegion />
               <main>
-                <PlaybackView projectId={PROJECT_ID} role={o.role} deps={deps} />
+                {(o.view ?? ((p) => <PlaybackView {...p} />))({
+                  projectId: PROJECT_ID,
+                  role: o.role,
+                  deps,
+                })}
               </main>
             </MemoryRouter>
           </ApiClientProvider>

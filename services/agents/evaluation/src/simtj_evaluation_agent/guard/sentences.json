@@ -1,0 +1,16 @@
+{
+  "en-US": {
+    "not_comparable": "These runs are not comparable, so no candidate is ranked against the baseline.",
+    "synthetic": "These results are simulated with synthetic demand, not observed traffic.",
+    "recommendation_prefix": "Next step to test: ",
+    "demand_kind": "Demand comparison: the two runs use different synthetic demand. Differences come from the demand assumptions, not from street changes.",
+    "trade_off_term": "trade-off"
+  },
+  "es-MX": {
+    "not_comparable": "Estas corridas no son comparables, por lo que ningún candidato se clasifica frente a la línea base.",
+    "synthetic": "Estos resultados son simulados con demanda sintética, no tráfico observado.",
+    "recommendation_prefix": "Siguiente paso a probar: ",
+    "demand_kind": "Comparación de demanda: las dos corridas usan demanda sintética distinta. Las diferencias vienen de los supuestos de demanda, no de cambios viales.",
+    "trade_off_term": "compensación"
+  }
+}

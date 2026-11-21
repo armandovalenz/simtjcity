@@ -1,0 +1,33 @@
+{
+  "caseId": "increase-throughput-en-us",
+  "kind": "goal",
+  "request": {
+    "goal": "increase_throughput",
+    "locale": "en-US"
+  },
+  "expect": {
+    "status": "SUCCEEDED",
+    "kept": 1,
+    "rejectionReasons": []
+  },
+  "turns": [
+    {
+      "tool": "get_network_summary",
+      "id": "tu-1",
+      "input": {}
+    },
+    {
+      "tool": "get_signal_programs",
+      "id": "tu-2",
+      "input": {}
+    },
+    {
+      "tool": "get_baseline_run_metrics",
+      "id": "tu-3",
+      "input": {}
+    },
+    {
+      "text": "{\"requiresUserApproval\": true, \"candidates\": [{\"candidateId\": \"cand-a\", \"operations\": [{\"opId\": \"op-a1\", \"type\": \"REVERSE_DIRECTION\", \"edgeId\": \"173711779\"}], \"rationale\": \"The baseline throughput is 2875 vehicles. Reversing this one-way segment may open a second path toward the main avenue; the effect is uncertain until it is simulated.\", \"assumptions\": [\"Demand is synthetic, not observed. (demand-fixture-zona-rio-v1)\", \"Signal timing elsewhere stays as in the source scenario version.\"], \"risks\": [\"Cross traffic may queue longer at busy times.\"], \"expectedDirection\": {\"metric\": \"throughputVehicles\", \"direction\": \"UNCERTAIN\"}, \"validated\": false}]}"
+    }
+  ]
+}

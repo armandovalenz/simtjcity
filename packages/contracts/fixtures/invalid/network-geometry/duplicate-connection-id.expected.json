@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/connections/1/id"
+  ],
+  "fieldCodes": {
+    "/connections/1/id": "DUPLICATE"
+  },
+  "criteria": [
+    "28.5"
+  ],
+  "refinements": []
+}

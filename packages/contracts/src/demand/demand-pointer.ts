@@ -11,6 +11,8 @@
 // - `status` FAILED ⇔ `failure` present. A FAILED pointer is written only for a
 //   failure after the `demandRevisionId` was assigned (design SD-4), so it has no
 //   manifest and carries only the stable error code.
+// - `origin` is optional and absent means `USER`; `assumptionsVersion` is present exactly when `origin`
+//   is `DEFAULT` (D-15, DC-43, RF-37).
 // - `synthetic` is the literal `true` and `dataLabel` the literal
 //   `SYNTHETIC_DEMAND`, so no pointer can describe demand as observed.
 //
@@ -26,6 +28,7 @@ import { ID_SCHEMAS, UuidSchema } from '../primitives/ids.js';
 import { addRefinementIssue } from '../primitives/refinement.js';
 import { schemaVersionField } from '../primitives/schema-version.js';
 import { UtcTimestampSchema } from '../primitives/time.js';
+import { originFields, refineOrigin } from './default-demand.js';
 
 /** The two `DemandPointer` states: a published revision, or a failure after the ID was assigned. */
 export const DEMAND_POINTER_STATUSES = ['READY', 'FAILED'] as const;
@@ -57,6 +60,7 @@ const DemandPointerBaseSchema = z.strictObject({
   manifestS3Key: boundedString('MAX_S3_KEY_LENGTH', { min: 1 }).optional(),
   manifestChecksum: Sha256ChecksumSchema.optional(),
   failure: DemandPointerFailureSchema.optional(),
+  ...originFields,
 });
 
 export const DemandPointerSchema = DemandPointerBaseSchema.superRefine((value, ctx) => {
@@ -85,6 +89,8 @@ export const DemandPointerSchema = DemandPointerBaseSchema.superRefine((value, c
       'A failure is present exactly when the demand revision failed.',
     );
   }
+  // RF-37 (D-15): `assumptionsVersion` follows `origin`.
+  refineOrigin(value, ctx, false);
 });
 
 export type DemandPointer = z.infer<typeof DemandPointerSchema>;

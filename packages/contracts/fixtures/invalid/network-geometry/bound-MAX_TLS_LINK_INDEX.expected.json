@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/connections/0/tlsLinkIndex"
+  ],
+  "fieldCodes": {
+    "/connections/0/tlsLinkIndex": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

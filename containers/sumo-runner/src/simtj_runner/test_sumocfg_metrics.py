@@ -37,17 +37,25 @@ from simtj_runner.sumocfg import (
     NET_FILE,
     ROUTES_FILE,
     TLS_ADD_FILE,
+    TLS_STATES_ADD_FILE,
     TRANSIT_ADD_FILE,
     TRANSIT_ROUTES_FILE,
     VTYPES_FILE,
     GeneratedFiles,
     build_sumocfg,
+    tls_states_additional,
 )
 from simtj_runner.testing.tiny_run import run_tiny_sumo
 
 # --- Property 27 ---------------------------------------------------------------------------
 
-_OPTIONAL = (EDGEDATA_ADD_FILE, TRANSIT_ADD_FILE, TLS_ADD_FILE, TRANSIT_ROUTES_FILE)
+_OPTIONAL = (
+    EDGEDATA_ADD_FILE,
+    TRANSIT_ADD_FILE,
+    TLS_ADD_FILE,
+    TLS_STATES_ADD_FILE,
+    TRANSIT_ROUTES_FILE,
+)
 
 
 @st.composite
@@ -128,6 +136,40 @@ def test_seed_duration_and_runner_version_change_the_checksum() -> None:
         files=GeneratedFiles({n: sha256_checksum(b) for n, b in files.items()}),
     )  # fmt: skip
     assert base != sha256_checksum(other)
+
+
+def test_the_header_lists_the_signal_states_file_with_its_checksum_only_when_present() -> None:
+    """Feature: 3d-sumo-scene, Requirement 6.1: the header covers ``tls-states.add.xml``."""
+    base = {NET_FILE: b"n", VTYPES_FILE: b"v", ROUTES_FILE: b"r", TLS_ADD_FILE: b"t"}
+    states = tls_states_additional()
+    with_file = _config({**base, TLS_STATES_ADD_FILE: states}, 42, 3600)
+    without = _config(base, 42, 3600)
+    header = re.search(rb"<!-- (.*?) -->", with_file, re.DOTALL)
+    assert header is not None
+    lines = header.group(1).decode().splitlines()
+    assert f"{TLS_STATES_ADD_FILE} {sha256_checksum(states)}" in lines
+    assert lines.index(f"{TLS_STATES_ADD_FILE} {sha256_checksum(states)}") == (
+        lines.index(f"{TLS_ADD_FILE} {sha256_checksum(b't')}") + 1
+    )  # after the signal programs file
+    assert _options(with_file)["additional-files"].split(",") == [
+        VTYPES_FILE,
+        TLS_ADD_FILE,
+        TLS_STATES_ADD_FILE,
+    ]
+    assert TLS_STATES_ADD_FILE.encode() not in without
+    assert sha256_checksum(with_file) != sha256_checksum(without)
+
+
+def test_tls_states_additional_is_canonical_with_and_without_a_source() -> None:
+    assert tls_states_additional() == tls_states_additional(None)
+    root = ET.fromstring(tls_states_additional())  # noqa: S314 - bytes built above
+    (event,) = list(root)
+    assert event.attrib == {"type": "SaveTLSStates", "dest": "tls-states.xml"}
+    per_signal = ET.fromstring(tls_states_additional(["b", "a"]))  # noqa: S314
+    assert [e.attrib for e in per_signal] == [
+        {"type": "SaveTLSStates", "source": "a", "dest": "tls-states-0.xml"},
+        {"type": "SaveTLSStates", "source": "b", "dest": "tls-states-1.xml"},
+    ]
 
 
 def test_the_file_set_must_hold_the_required_files_and_no_stranger() -> None:

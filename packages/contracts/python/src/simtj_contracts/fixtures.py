@@ -156,12 +156,41 @@ def _append_frames(value: Any, params: Mapping[str, Any], target_size: int) -> A
     return items
 
 
+def _append_signal_changes(value: Any, params: Mapping[str, Any], target_size: int) -> Any:
+    """Appends signal changes: ``t`` up by ``stepSeconds``, the first differing ``states`` entry."""
+    items = _require_array(value, "append-signal-changes", target_size)
+    step = params.get("stepSeconds")
+    if not _is_number(step) or not step > 0:
+        raise GrowthError("append-signal-changes needs a positive params.stepSeconds")
+    states = params.get("states")
+    if (
+        not isinstance(states, list)
+        or len(states) < 2
+        or not all(isinstance(x, str) for x in states)
+    ):
+        raise GrowthError("append-signal-changes needs params.states of at least two strings")
+    while len(items) < target_size:
+        prev = items[-1]
+        if (
+            not isinstance(prev, dict)
+            or not _is_number(prev.get("t"))
+            or not isinstance(prev.get("state"), str)
+        ):
+            raise GrowthError("append-signal-changes needs changes of { t, state }")
+        nxt = _copy(prev)
+        nxt["t"] = prev["t"] + step
+        nxt["state"] = next(x for x in states if x != prev["state"])
+        items.append(nxt)
+    return items
+
+
 GROWTH_RULES: Final[Mapping[str, GrowthRule]] = MappingProxyType(
     {
         "pad-ascii": _pad_ascii,
         "repeat-last-item": _repeat_last_item,
         "distinct-ids": _distinct_ids,
         "append-frames": _append_frames,
+        "append-signal-changes": _append_signal_changes,
     }
 )
 

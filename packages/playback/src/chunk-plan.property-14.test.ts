@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { chooseEvictions, planChunks, type ChunkRange } from './chunk-plan.js';
-import { CHUNK_CACHE_CAPACITY } from './constants.js';
+import { CHUNK_CACHE_CAPACITY, PREFETCH_WINDOW_SECONDS } from './constants.js';
 import { arbChunkLayout } from './testing/arbitraries.js';
 
 describe('Feature: 3d-playback', () => {
@@ -66,6 +66,30 @@ describe('Feature: 3d-playback', () => {
           }
         },
       ),
+    );
+    // The loop clause (18.8): loop omitted or false changes nothing; loop true keeps the bound,
+    // keeps the required and seek chunks, and covers the wrapped window.
+    fc.assert(
+      fc.property(arbChunkLayout, ({ knowledge, t, seekTarget }) => {
+        const base = planChunks(knowledge, t, seekTarget);
+        expect(planChunks(knowledge, t, seekTarget, false)).toEqual(base);
+        expect(planChunks(knowledge, t, seekTarget, undefined)).toEqual(base);
+        const looped = planChunks(knowledge, t, seekTarget, true);
+        const union = new Set([...looped.required, ...looped.seek, ...looped.prefetch]);
+        expect(union.size).toBeLessThanOrEqual(CHUNK_CACHE_CAPACITY);
+        expect(looped.required).toEqual(base.required);
+        expect(looped.seek).toEqual(base.seek);
+        expect(looped.probes).toEqual(base.probes);
+        // Everything the unlooped plan prefetched stays, in order, as a prefix.
+        expect(looped.prefetch.slice(0, base.prefetch.length)).toEqual(base.prefetch);
+        const baseUnion = new Set([...base.required, ...base.seek, ...base.prefetch]);
+        if (
+          t + PREFETCH_WINDOW_SECONDS > knowledge.durationSeconds &&
+          baseUnion.size < CHUNK_CACHE_CAPACITY
+        ) {
+          expect(union.has(1)).toBe(true);
+        }
+      }),
     );
   });
 });

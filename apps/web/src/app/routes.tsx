@@ -3,7 +3,7 @@
 // The four feature routes (task 16.1) go through RouteGuard and FeatureBoundary.
 import type { Permission } from '@simtj/contracts';
 import type { ReactElement, ReactNode } from 'react';
-import { Navigate, Route, Routes } from 'react-router';
+import { Navigate, Route, Routes, createRoutesFromElements, type RouteObject } from 'react-router';
 import type { LabelBarProps } from '../shared/labels/LabelBar';
 import { FeatureRoute } from './features/FeatureRoute';
 import type { FeatureName } from './features/retryable-lazy';
@@ -17,24 +17,35 @@ import { ADMIN_ROUTE, ROUTE_PERMISSION_TABLE } from './guard/route-permissions';
 import { LayoutShell } from './layout/LayoutShell';
 import { PublicShell } from './layout/PublicShell';
 import type { TitleRouteId } from './layout/RouteFocus';
+import { LiveRunPage } from './live/LiveRunPage';
 import { MembersPage } from './members/MembersPage';
 import { NoRolePage } from './pages/NoRolePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProjectOverview } from './projects/ProjectOverview';
 import { ProjectPicker } from './projects/ProjectPicker';
+import { ReplayRoute } from './replay/ReplayRoute';
 
 export interface AppRoutesProps {
   readonly fallbackMode: LabelBarProps['fallbackMode'];
   readonly onSignOut: () => void;
 }
 
-export function AppRoutes({ fallbackMode, onSignOut }: AppRoutesProps): ReactElement {
-  const shell = (routeId: TitleRouteId, children: ReactNode, noRole = false): ReactElement => (
+/** Map pages that fill the viewport; see `LayoutShell fullHeight`. */
+const FULL_HEIGHT_FEATURES: ReadonlySet<string> = new Set(['editor', 'playback', 'live']);
+
+function routeTree({ fallbackMode, onSignOut }: AppRoutesProps): ReactElement {
+  const shell = (
+    routeId: TitleRouteId,
+    children: ReactNode,
+    noRole = false,
+    fullHeight = false,
+  ): ReactElement => (
     <LayoutShell
       routeId={routeId}
       fallbackMode={fallbackMode}
       onSignOut={onSignOut}
       {...(noRole ? { noRole: true } : {})}
+      {...(fullHeight ? { fullHeight: true } : {})}
     >
       {children}
     </LayoutShell>
@@ -47,13 +58,14 @@ export function AppRoutes({ fallbackMode, onSignOut }: AppRoutesProps): ReactEle
     routeId: TitleRouteId,
     children: ReactNode,
     permission?: Permission,
+    fullHeight = false,
   ): ReactElement => (
     <RouteGuard
       {...(permission === undefined ? {} : { permission })}
       notFound={notFound}
       noRole={noRole}
     >
-      {shell(routeId, children)}
+      {shell(routeId, children, false, fullHeight)}
     </RouteGuard>
   );
 
@@ -64,7 +76,7 @@ export function AppRoutes({ fallbackMode, onSignOut }: AppRoutesProps): ReactEle
   );
 
   const featureRoute = (
-    routeId: 'editor' | 'playback' | 'live' | 'comparison',
+    routeId: 'editor' | 'playback' | 'comparison',
     feature: FeatureName,
   ): ReactElement => (
     <Route
@@ -75,12 +87,26 @@ export function AppRoutes({ fallbackMode, onSignOut }: AppRoutesProps): ReactEle
           <FeatureRoute feature={feature} />
         </ProjectScope>,
         ROUTE_PERMISSION_TABLE[routeId].permission,
+        FULL_HEIGHT_FEATURES.has(routeId),
       )}
     />
   );
 
+  const replayRoute = (path: string): ReactElement => (
+    <Route
+      path={path}
+      element={guarded(
+        'playback',
+        <ProjectScope>
+          <ReplayRoute />
+        </ProjectScope>,
+        ROUTE_PERMISSION_TABLE.playback.permission,
+        FULL_HEIGHT_FEATURES.has('playback'),
+      )}
+    />
+  );
   return (
-    <Routes>
+    <>
       <Route path="/sign-in" element={publicRoute('signIn', <SignInPage />)} />
       <Route path="/auth/callback" element={publicRoute('callback', <CallbackPage />)} />
       <Route path="/signed-out" element={publicRoute('signedOut', <SignedOutPage />)} />
@@ -97,8 +123,21 @@ export function AppRoutes({ fallbackMode, onSignOut }: AppRoutesProps): ReactEle
         )}
       />
       {featureRoute('editor', 'editor')}
-      {featureRoute('playback', 'playback')}
-      {featureRoute('live', 'realtime')}
+      {/* The replay page (3D by default, `?view=2d` for Replay 2D). The realtime panel's "Open
+          replay" link and the benchmark (`/replay`) both land on it. */}
+      {replayRoute(ROUTE_PERMISSION_TABLE.playback.path)}
+      {replayRoute('/projects/:projectId/replay')}
+      <Route
+        path={ROUTE_PERMISSION_TABLE.live.path}
+        element={guarded(
+          'live',
+          <ProjectScope>
+            <LiveRunPage />
+          </ProjectScope>,
+          ROUTE_PERMISSION_TABLE.live.permission,
+          FULL_HEIGHT_FEATURES.has('live'),
+        )}
+      />
       {featureRoute('comparison', 'comparison')}
       {/* G-03 interim: the feature's nested routes need the splat mount. The Compare tab still
           links to the legacy `/comparison` path, where the feature shows its list. */}
@@ -127,6 +166,16 @@ export function AppRoutes({ fallbackMode, onSignOut }: AppRoutesProps): ReactEle
         element={guarded('adminUsers', <UsersPage />, ADMIN_ROUTE.permission)}
       />
       <Route path="*" element={guarded('notFound', <NotFoundPage />)} />
-    </Routes>
+    </>
   );
+}
+
+/** Route objects for a data router (`createBrowserRouter`), so features can use `useBlocker`. */
+export function createAppRoutes(props: AppRoutesProps): RouteObject[] {
+  return createRoutesFromElements(routeTree(props));
+}
+
+/** The same tree as descendant `<Routes>`; kept for `renderScreen` and tests. */
+export function AppRoutes(props: AppRoutesProps): ReactElement {
+  return <Routes>{routeTree(props)}</Routes>;
 }

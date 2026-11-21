@@ -115,3 +115,12 @@ def test_run_output_key_reserves_the_signal_state_names() -> None:
     assert run_output_key(**_TRAJECTORY_ARGS, name="signal-states.json").endswith(
         "/outputs/signal-states.json"
     )
+
+
+def test_network_sidewalks_key_lives_in_the_revision_prefix() -> None:
+    from simtj_contracts import network_sidewalks_key
+
+    assert (
+        network_sidewalks_key(project_id="prj-a", area_id="area-a", network_revision_id="net-a")
+        == "projects/prj-a/areas/area-a/revisions/net-a/sidewalks.geojson"
+    )

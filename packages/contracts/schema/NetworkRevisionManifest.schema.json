@@ -30,7 +30,8 @@
               "idMapping",
               "networkIdIndex",
               "featureIndex",
-              "networkGeometry"
+              "networkGeometry",
+              "sidewalks"
             ],
             "type": "string"
           },
@@ -213,7 +214,7 @@
     },
     "schemaVersion": {
       "maxLength": 32,
-      "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+      "pattern": "^1\\.(0|1)\\.(0|[1-9][0-9]*)$",
       "type": "string",
       "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
     },

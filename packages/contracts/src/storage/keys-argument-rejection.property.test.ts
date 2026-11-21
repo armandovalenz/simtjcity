@@ -40,6 +40,7 @@ import {
   networkManifestKey,
   networkNetXmlKey,
   networkRoadsKey,
+  networkSidewalksKey,
   networkSourceOsmKey,
   projectDeletionRecordKey,
   projectItemsPartitionValue,
@@ -205,6 +206,7 @@ const builders: readonly BuilderEntry[] = [
       ['networkIdMappingKey', networkIdMappingKey],
       ['networkIdIndexKey', networkIdIndexKey],
       ['networkFeatureIndexKey', networkFeatureIndexKey],
+      ['networkSidewalksKey', networkSidewalksKey],
       ['networkGeometryKey', networkGeometryKey],
     ] as const
   ).map(([label, fn]): BuilderEntry => ({

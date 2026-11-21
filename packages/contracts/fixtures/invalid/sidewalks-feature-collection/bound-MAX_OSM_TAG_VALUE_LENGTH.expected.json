@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/features/0/properties/highwayClass"
+  ],
+  "fieldCodes": {
+    "/features/0/properties/highwayClass": "TOO_LONG"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

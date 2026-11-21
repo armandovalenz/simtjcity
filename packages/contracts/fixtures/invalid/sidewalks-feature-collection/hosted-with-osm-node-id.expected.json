@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/features/0/properties/osmNodeId"
+  ],
+  "fieldCodes": {
+    "/features/0/properties/osmNodeId": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "1.1"
+  ],
+  "refinements": []
+}

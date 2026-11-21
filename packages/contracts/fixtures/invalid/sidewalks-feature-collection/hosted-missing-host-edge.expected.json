@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/features/0/properties/hostEdgeId"
+  ],
+  "fieldCodes": {
+    "/features/0/properties/hostEdgeId": "REQUIRED"
+  },
+  "criteria": [
+    "1.1"
+  ],
+  "refinements": []
+}

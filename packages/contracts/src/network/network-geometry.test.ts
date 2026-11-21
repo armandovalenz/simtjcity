@@ -58,7 +58,8 @@ describe('Feature: data-contracts, NetworkGeometry (Requirement 28)', () => {
 
   it('adds the optional networkGeometry manifest role without requiring it (28.9)', () => {
     expect(NETWORK_ARTIFACT_ROLES).toContain('networkGeometry');
-    expect(NETWORK_ARTIFACT_ROLES).toHaveLength(9);
+    // Nine roles through networkGeometry; `sidewalks` (DC-46) is the tenth.
+    expect(NETWORK_ARTIFACT_ROLES).toHaveLength(10);
   });
 
   it('accepts an empty document and rejects an unknown schema major (28.1)', () => {

@@ -58,6 +58,7 @@ import {
   networkManifestKey,
   networkNetXmlKey,
   networkRoadsKey,
+  networkSidewalksKey,
   networkSourceOsmKey,
   projectDeletionRecordKey,
   projectItemsPartitionValue,
@@ -159,6 +160,7 @@ import {
   conversionSettingsArbitrary,
   idMappingArbitrary,
   featureIndexArbitrary,
+  sidewalksFeatureCollectionArbitrary,
   networkGeometryArbitrary,
   signalStateChunkArbitrary,
   defaultDemandArbitrary,
@@ -558,6 +560,7 @@ const KEY_BUILDERS: readonly KeyBuilderSpec[] = [
     args: networkArgs,
     build: (a) => networkFeatureIndexKey(a as never),
   },
+  { fn: 'networkSidewalksKey', args: networkArgs, build: (a) => networkSidewalksKey(a as never) },
   { fn: 'networkGeometryKey', args: networkArgs, build: (a) => networkGeometryKey(a as never) },
   {
     fn: 'scenarioInterventionsKey',
@@ -890,6 +893,8 @@ const CORPUS_ARBITRARIES: Readonly<Partial<Record<ContractName, fc.Arbitrary<unk
   DefaultDemand: defaultDemandArbitrary,
   // 3d-sumo-scene Requirement 5 (DC-44), appended last.
   SignalStateChunk: signalStateChunkArbitrary,
+  // sidewalk-geometry proposal C-1 (DC-46), appended last.
+  SidewalksFeatureCollection: sidewalksFeatureCollectionArbitrary,
 };
 
 /** The registered Contract names that have a corpus arbitrary, in registration order. */

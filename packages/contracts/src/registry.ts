@@ -120,6 +120,7 @@ import {
 import { ZoneSetPointerSchema } from './demand/zone-set-pointer.js';
 import { ConversionSettingsSchema } from './network/conversion-settings.js';
 import { FeatureIndexSchema } from './network/feature-index.js';
+import { SidewalksFeatureCollectionSchema } from './network/sidewalks.js';
 import { IdMappingSchema } from './network/id-mapping.js';
 import { NetworkGeometrySchema } from './network/network-geometry.js';
 import { CURRENT_SCHEMA_VERSION, type SemVer } from './primitives/schema-version.js';
@@ -625,6 +626,12 @@ export const CONTRACTS = Object.freeze({
     schema: SignalStateChunkSchema,
     kind: 'document',
     currentVersion: CURRENT_SCHEMA_VERSION.SignalStateChunk,
+  }),
+  // sidewalk-geometry proposal C-1 (DC-46). Appended last so earlier corpora keep their seeds.
+  SidewalksFeatureCollection: Object.freeze({
+    schema: SidewalksFeatureCollectionSchema,
+    kind: 'document',
+    currentVersion: CURRENT_SCHEMA_VERSION.SidewalksFeatureCollection,
   }),
 } as const satisfies Record<string, ContractEntry>);
 

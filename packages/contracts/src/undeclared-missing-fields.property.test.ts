@@ -115,6 +115,7 @@ import {
   conversionSettingsArbitrary,
   idMappingArbitrary,
   featureIndexArbitrary,
+  sidewalksFeatureCollectionArbitrary,
   networkGeometryArbitrary,
   signalStateChunkArbitrary,
   defaultDemandArbitrary,
@@ -274,6 +275,8 @@ const CONTRACT_ARBITRARIES = {
   DefaultDemand: defaultDemandArbitrary,
   // 3d-sumo-scene Requirement 5 (DC-44), appended last.
   SignalStateChunk: signalStateChunkArbitrary,
+  // sidewalk-geometry proposal C-1 (DC-46), appended last.
+  SidewalksFeatureCollection: sidewalksFeatureCollectionArbitrary,
 } as const satisfies Record<ContractName, fc.Arbitrary<unknown>>;
 
 /** Escapes one reference token, matching the adapter: `~`→`~0`, then `/`→`~1`. */

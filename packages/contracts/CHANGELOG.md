@@ -313,3 +313,20 @@ MINOR or MAJOR change to a published version.
 - `DEFAULT_DEMAND_ASSUMPTIONS_VERSION` is now `default-demand-1.1.0` (was `1.0.0`); `DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT`
   remains as an alias. No schema change and no `schemaVersion` bump; both versions stay valid under
   `ASSUMPTIONS_VERSION_PATTERN`. New default builds are labeled `1.1.0`.
+
+
+### Sidewalk geometry (sidewalk-geometry proposal C-1; DC-46)
+- **SidewalksFeatureCollection** — the `sidewalks.geojson` document of one network revision:
+  decorative sidewalk lines and mapped crossings for the 3D pedestrian layer. `visualOnly` is
+  the literal `true` and `dataLabel` the literal `DECORATIVE_SIDEWALKS`. A feature's `source` is
+  `DERIVED_OFFSET`, `OSM_SIDEWALK_TAG`, `OSM_FOOTWAY` or (crossings only) `OSM_NODE`, and the
+  source decides the kind, geometry type, ID prefix (`sw:`, `fw:`, `cr:`) and properties.
+- Constants `MAX_SIDEWALK_FEATURES`, `MAX_SIDEWALK_FEATURE_ID_LENGTH`,
+  `MAX_SIDEWALK_OFFSET_METERS`, `MAX_OSM_TAG_VALUE_LENGTH`; key builder `networkSidewalksKey`
+  (`network_sidewalks_key` in Python); arbitrary `sidewalksFeatureCollectionArbitrary`.
+
+## 1.1.0
+- **NetworkRevisionManifest** — new optional artifact role `sidewalks` (the
+  `sidewalks.geojson` of the revision, DC-46). MINOR: 1.0.x manifests, which never list the
+  role, still parse, and a manifest without it means the revision has no sidewalk data. A
+  reader must not treat that as an error. The other nine roles (including `networkGeometry`, DC-41) are unchanged.

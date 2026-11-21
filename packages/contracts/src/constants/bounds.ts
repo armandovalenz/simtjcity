@@ -181,6 +181,19 @@ export const MAX_POLYLINE_POSITIONS = 1_000;
 export const MAX_GRID_AXIS_CELLS = 2_000;
 export const MAX_FEATURE_INDEX_CELLS = 100_000;
 export const MAX_FEATURES_PER_CELL = 1_000;
+// Sidewalks_Document (sidewalk-geometry proposal, DC-46). The roads artifact caps at
+// MAX_INDEX_EDGES + MAX_INDEX_JUNCTIONS + MAX_INDEX_TRANSIT_STOPS (105,000, owned by
+// `packages/geospatial`). Sidewalk lines are at most one per side of each edge, and
+// crossings sit on junction-adjacent OSM nodes, so the cap is two sides per edge plus
+// one feature per junction: 150,000.
+export const MAX_SIDEWALK_FEATURES = 2 * MAX_INDEX_EDGES + MAX_INDEX_JUNCTIONS;
+// `sw:` (3) + a SUMO edge id (<= MAX_SUMO_ID_LENGTH) + `:L` or `:R` (2).
+export const MAX_SIDEWALK_FEATURE_ID_LENGTH = 3 + MAX_SUMO_ID_LENGTH + 2; // 133
+// Assumed lateral offset of a derived sidewalk from its host edge centerline. An assumption
+// ceiling, not a surveyed value: the deriver (geo-agent) records the real offsets it uses.
+export const MAX_SIDEWALK_OFFSET_METERS = 50;
+// `highway=*` and `crossing=*` OSM values: lowercase letters and underscores.
+export const MAX_OSM_TAG_VALUE_LENGTH = 64;
 
 // NetworkGeometry (contracts-network-geometry, DC-41). All †. Sized from the real dev network
 // (net-01m7png2vjecj53f7n9jnfjv2m, measured 2026-11: 1,590 normal lanes, 3,118 connections,
@@ -339,6 +352,10 @@ export const BOUNDS = Object.freeze({
   MAX_GRID_AXIS_CELLS,
   MAX_FEATURE_INDEX_CELLS,
   MAX_FEATURES_PER_CELL,
+  MAX_SIDEWALK_FEATURES,
+  MAX_SIDEWALK_FEATURE_ID_LENGTH,
+  MAX_SIDEWALK_OFFSET_METERS,
+  MAX_OSM_TAG_VALUE_LENGTH,
   MAX_NETWORK_GEOMETRY_LANES,
   MAX_NETWORK_GEOMETRY_CONNECTIONS,
   MAX_NETWORK_GEOMETRY_JUNCTIONS,

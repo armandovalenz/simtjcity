@@ -7209,7 +7209,8 @@
                   "idMapping",
                   "networkIdIndex",
                   "featureIndex",
-                  "networkGeometry"
+                  "networkGeometry",
+                  "sidewalks"
                 ],
                 "type": "string"
               },
@@ -7392,7 +7393,7 @@
         },
         "schemaVersion": {
           "maxLength": 32,
-          "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+          "pattern": "^1\\.(0|1)\\.(0|[1-9][0-9]*)$",
           "type": "string",
           "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
         },
@@ -12781,6 +12782,226 @@
         "createdBy",
         "createdAt",
         "status"
+      ],
+      "type": "object"
+    },
+    "SidewalksFeatureCollection": {
+      "additionalProperties": false,
+      "properties": {
+        "dataLabel": {
+          "const": "DECORATIVE_SIDEWALKS",
+          "type": "string"
+        },
+        "features": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "geometry": {
+                "discriminator": {
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "coordinates": {
+                        "items": {
+                          "items": false,
+                          "maxItems": 2,
+                          "minItems": 2,
+                          "prefixItems": [
+                            {
+                              "maximum": 180,
+                              "minimum": -180,
+                              "type": "number",
+                              "x-simtj-bound": "MAX_LONGITUDE"
+                            },
+                            {
+                              "maximum": 90,
+                              "minimum": -90,
+                              "type": "number",
+                              "x-simtj-bound": "MAX_LATITUDE"
+                            }
+                          ],
+                          "type": "array"
+                        },
+                        "maxItems": 1000,
+                        "minItems": 2,
+                        "type": "array",
+                        "x-simtj-bound": "MAX_POLYLINE_POSITIONS"
+                      },
+                      "type": {
+                        "const": "LineString",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "coordinates"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "coordinates": {
+                        "items": false,
+                        "maxItems": 2,
+                        "minItems": 2,
+                        "prefixItems": [
+                          {
+                            "maximum": 180,
+                            "minimum": -180,
+                            "type": "number",
+                            "x-simtj-bound": "MAX_LONGITUDE"
+                          },
+                          {
+                            "maximum": 90,
+                            "minimum": -90,
+                            "type": "number",
+                            "x-simtj-bound": "MAX_LATITUDE"
+                          }
+                        ],
+                        "type": "array"
+                      },
+                      "type": {
+                        "const": "Point",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "coordinates"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "id": {
+                "maxLength": 133,
+                "minLength": 1,
+                "pattern": "^(sw:[!-.0-~]{1,128}:[LR]|fw:[0-9]{1,19}:[0-9]{1,6}|cr:[0-9]{1,19})$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SIDEWALK_FEATURE_ID_LENGTH"
+              },
+              "properties": {
+                "additionalProperties": false,
+                "properties": {
+                  "crossing": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-z][a-z_]*$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_OSM_TAG_VALUE_LENGTH"
+                  },
+                  "highwayClass": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-z][a-z_]*$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_OSM_TAG_VALUE_LENGTH"
+                  },
+                  "hostEdgeId": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[!-.0-~]{1,128}$",
+                    "type": "string",
+                    "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+                  },
+                  "kind": {
+                    "enum": [
+                      "sidewalk",
+                      "crossing"
+                    ],
+                    "type": "string"
+                  },
+                  "offsetMeters": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 50,
+                    "type": "number",
+                    "x-simtj-bound": "MAX_SIDEWALK_OFFSET_METERS"
+                  },
+                  "osmNodeId": {
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "osmWayIds": {
+                    "items": {
+                      "maximum": 9007199254740991,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "maxItems": 1000,
+                    "type": "array",
+                    "x-simtj-bound": "MAX_OSM_IDS_PER_FEATURE"
+                  },
+                  "side": {
+                    "enum": [
+                      "LEFT",
+                      "RIGHT"
+                    ],
+                    "type": "string"
+                  },
+                  "source": {
+                    "enum": [
+                      "OSM_FOOTWAY",
+                      "OSM_SIDEWALK_TAG",
+                      "DERIVED_OFFSET",
+                      "OSM_NODE"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "source"
+                ],
+                "type": "object"
+              },
+              "type": {
+                "const": "Feature",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "geometry",
+              "properties"
+            ],
+            "type": "object"
+          },
+          "maxItems": 150000,
+          "type": "array",
+          "x-simtj-bound": "MAX_SIDEWALK_FEATURES"
+        },
+        "networkRevisionId": {
+          "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+          "type": "string"
+        },
+        "schemaVersion": {
+          "maxLength": 32,
+          "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+          "type": "string",
+          "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+        },
+        "type": {
+          "const": "FeatureCollection",
+          "type": "string"
+        },
+        "visualOnly": {
+          "const": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "schemaVersion",
+        "networkRevisionId",
+        "visualOnly",
+        "dataLabel",
+        "features"
       ],
       "type": "object"
     },

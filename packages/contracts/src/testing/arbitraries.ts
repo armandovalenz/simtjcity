@@ -434,7 +434,7 @@ const extractDateArbitrary: fc.Arbitrary<string> = fc
   )
   .map(([y, m, d]) => `${String(y)}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
 
-/** The nine network artifact roles, in design order (RF-28). */
+/** The ten network artifact roles, in design order (RF-28); `sidewalks` is the optional 1.1.0 role (DC-46). */
 const NETWORK_ARTIFACT_ROLE_VALUES = [
   'boundary',
   'sourceOsm',
@@ -445,6 +445,7 @@ const NETWORK_ARTIFACT_ROLE_VALUES = [
   'networkIdIndex',
   'featureIndex',
   'networkGeometry',
+  'sidewalks',
 ] as const;
 
 /** An optional `quality` block of a `NetworkRevisionManifest` (DC-42); `undefined` when absent. */
@@ -499,7 +500,7 @@ export const networkRevisionManifestArbitrary = fc
     }),
     serviceRegionBboxArbitrary,
     networkQualityArbitrary,
-    // A unique, non-empty subset of the eight roles, in design order.
+    // A unique, non-empty subset of the ten roles, in design order.
     fc
       .subarray([...NETWORK_ARTIFACT_ROLE_VALUES], { minLength: 1, maxLength: MAX_CORPUS_ARRAY })
       .map((roles) =>
@@ -2745,6 +2746,84 @@ export const featureIndexArbitrary = fc.record({
       edges: fc.array(fc.integer({ min: 0, max: 2 }), { maxLength: MAX_CORPUS_ARRAY }),
       junctions: fc.array(fc.integer({ min: 0, max: 2 }), { maxLength: MAX_CORPUS_ARRAY }),
     }),
+    { maxLength: MAX_CORPUS_ARRAY },
+  ),
+});
+/** OSM element IDs are positive; `osmIdArbitrary` above also draws 0. */
+const positiveOsmIdArbitrary: fc.Arbitrary<number> = fc.integer({ min: 1, max: 2_000_000_000 });
+const sidewalkLineArbitrary = fc.record({
+  type: fc.constant('LineString' as const),
+  coordinates: fc.array(indexPositionArbitrary, { minLength: 2, maxLength: MAX_CORPUS_ARRAY }),
+});
+const osmTagValueArbitrary = fc.stringMatching(/^[a-z][a-z_]{0,15}$/);
+/** A sidewalk line offset from a host edge; the ID embeds the host edge and the side. */
+const hostedSidewalkArbitrary = fc
+  .record({
+    hostEdgeId: sumoIdArbitrary,
+    side: fc.constantFrom('LEFT' as const, 'RIGHT' as const),
+    source: fc.constantFrom('DERIVED_OFFSET' as const, 'OSM_SIDEWALK_TAG' as const),
+    osmWayIds: fc.array(positiveOsmIdArbitrary, { maxLength: MAX_CORPUS_ARRAY }),
+    offsetMeters: fc.double({ min: 0.5, max: 20, noNaN: true }),
+    highwayClass: fc.option(osmTagValueArbitrary, { nil: undefined }),
+    geometry: sidewalkLineArbitrary,
+  })
+  .map(({ geometry, highwayClass, hostEdgeId, side, ...rest }) => ({
+    type: 'Feature' as const,
+    id: `sw:${hostEdgeId}:${side === 'LEFT' ? 'L' : 'R'}`,
+    geometry,
+    properties: {
+      kind: 'sidewalk' as const,
+      side,
+      hostEdgeId,
+      ...rest,
+      ...(highwayClass === undefined ? {} : { highwayClass }),
+    },
+  }));
+const footwaySidewalkArbitrary = fc
+  .record({
+    wayId: positiveOsmIdArbitrary,
+    seq: fc.nat(999_999),
+    osmWayIds: fc.array(positiveOsmIdArbitrary, { minLength: 1, maxLength: MAX_CORPUS_ARRAY }),
+    highwayClass: fc.option(osmTagValueArbitrary, { nil: undefined }),
+    geometry: sidewalkLineArbitrary,
+  })
+  .map(({ geometry, highwayClass, osmWayIds, seq, wayId }) => ({
+    type: 'Feature' as const,
+    id: `fw:${String(wayId)}:${String(seq)}`,
+    geometry,
+    properties: {
+      kind: 'sidewalk' as const,
+      source: 'OSM_FOOTWAY' as const,
+      osmWayIds,
+      ...(highwayClass === undefined ? {} : { highwayClass }),
+    },
+  }));
+const crossingFeatureArbitrary = fc
+  .record({
+    osmNodeId: positiveOsmIdArbitrary,
+    crossing: fc.option(osmTagValueArbitrary, { nil: undefined }),
+    position: indexPositionArbitrary,
+  })
+  .map(({ crossing, osmNodeId, position }) => ({
+    type: 'Feature' as const,
+    id: `cr:${String(osmNodeId)}`,
+    geometry: { type: 'Point' as const, coordinates: position },
+    properties: {
+      kind: 'crossing' as const,
+      source: 'OSM_NODE' as const,
+      osmNodeId,
+      ...(crossing === undefined ? {} : { crossing }),
+    },
+  }));
+/** `SidewalksFeatureCollection` documents (DC-46). Feature ID uniqueness is not a contract rule. */
+export const sidewalksFeatureCollectionArbitrary = fc.record({
+  type: fc.constant('FeatureCollection' as const),
+  schemaVersion: fc.constant(CURRENT_SCHEMA_VERSION.SidewalksFeatureCollection),
+  networkRevisionId: networkRevisionIdArbitrary,
+  visualOnly: fc.constant(true as const),
+  dataLabel: fc.constant('DECORATIVE_SIDEWALKS' as const),
+  features: fc.array(
+    fc.oneof(hostedSidewalkArbitrary, footwaySidewalkArbitrary, crossingFeatureArbitrary),
     { maxLength: MAX_CORPUS_ARRAY },
   ),
 });

@@ -7,7 +7,7 @@
 //
 // `ArtifactEntry` is an embedded shape shared by every manifest that lists S3
 // artifacts. Its `role` enum is closed per manifest: this file fixes the nine
-// network roles of the design, and later manifests (`DemandRevisionManifest`,
+// network roles of the design (plus the optional `sidewalks` of 1.1.0), and later manifests (`DemandRevisionManifest`,
 // `ZoneSetManifest`) declare their own role sets.
 //
 // RF-28 (3.2, 9.4): `artifacts[].s3Key` is unique, so one role never points at
@@ -27,8 +27,12 @@ import { schemaVersionField } from '../primitives/schema-version.js';
 import { UtcTimestampSchema } from '../primitives/time.js';
 
 /**
- * The nine artifact roles of a `NetworkRevisionManifest`, as a closed enum
- * (design). One role per build output under the network revision prefix (DC-11).
+ * The artifact roles of a `NetworkRevisionManifest`, as a closed enum (design).
+ * One role per build output under the network revision prefix (DC-11).
+ *
+ * `sidewalks` is optional (manifest 1.1.0, DC-46): a 1.0.x manifest never lists it,
+ * and a revision whose manifest has no `sidewalks` entry has no sidewalk data. The
+ * other nine roles are the original set.
  */
 export const NETWORK_ARTIFACT_ROLES = [
   'boundary',
@@ -40,6 +44,7 @@ export const NETWORK_ARTIFACT_ROLES = [
   'networkIdIndex',
   'featureIndex',
   'networkGeometry',
+  'sidewalks',
 ] as const;
 
 export type NetworkArtifactRole = (typeof NETWORK_ARTIFACT_ROLES)[number];

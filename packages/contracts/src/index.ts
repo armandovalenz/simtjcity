@@ -33,6 +33,7 @@ export * from './network/reference-checker.js';
 export * from './network/conversion-settings.js';
 export * from './network/id-mapping.js';
 export * from './network/feature-index.js';
+export * from './network/sidewalks.js';
 export * from './network/network-geometry.js';
 export * from './demand/zones.js';
 export * from './demand/demand-inputs.js';

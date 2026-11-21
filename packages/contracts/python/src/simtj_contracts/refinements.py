@@ -12,7 +12,7 @@ they land.
 
 import math
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from simtj_contracts._generated.constants import (
@@ -2091,4 +2091,84 @@ def check_default_demand(
         issues.extend(
             check_retryable(failure_code, failure_retryable, path=(*prefix, "failure", "retryable"))
         )
+    return issues
+
+
+# --- SidewalksFeatureCollection (sidewalk-geometry proposal C-1, DC-46) ---------------
+
+_HOSTED_RULE = (
+    "sidewalk",
+    "LineString",
+    "sw:",
+    ("side", "hostEdgeId", "osmWayIds", "offsetMeters"),
+    ("highwayClass",),
+)
+# source -> (kind, geometry type, id prefix, required properties, optional properties).
+# The twin of the TS ``SIDEWALK_SOURCE_RULES`` table.
+_SIDEWALK_SOURCE_RULES: dict[str, tuple[str, str, str, tuple[str, ...], tuple[str, ...]]] = {
+    "DERIVED_OFFSET": _HOSTED_RULE,
+    "OSM_SIDEWALK_TAG": _HOSTED_RULE,
+    "OSM_FOOTWAY": ("sidewalk", "LineString", "fw:", ("osmWayIds",), ("highwayClass",)),
+    "OSM_NODE": ("crossing", "Point", "cr:", ("osmNodeId",), ("crossing",)),
+}
+# The properties the table governs, in the order issues are reported (wire names).
+_GOVERNED_SIDEWALK_PROPERTIES = (
+    "side",
+    "hostEdgeId",
+    "osmWayIds",
+    "offsetMeters",
+    "highwayClass",
+    "osmNodeId",
+    "crossing",
+)
+
+
+def check_sidewalks_feature(
+    *,
+    feature_id: str,
+    geometry_type: str,
+    kind: str,
+    source: str,
+    present: Mapping[str, bool],
+    osm_way_ids_length: int,
+    prefix: IssuePath = (),
+) -> list[RefinementIssue]:
+    """what each ``source`` of a sidewalk feature requires and forbids.
+
+    The Python twin of the TS ``checkSidewalksFeature``. ``present`` maps each governed wire
+    property name to whether the feature sets it. ``prefix`` is the path of the feature, for
+    example ``("features", k)``. Checks, in TS order:
+
+    - ``kind`` agrees with ``source`` (a crossing comes only from ``OSM_NODE``), else one
+      ``INVARIANT_VIOLATED`` at ``properties/source`` and nothing more for this feature;
+    - the geometry type, then the ``id`` prefix, agree with the source (``INVARIANT_VIOLATED``);
+    - per governed property: a required one that is absent is ``REQUIRED`` (a footway whose
+      ``osmWayIds`` is empty is ``TOO_FEW_ITEMS``), and a present one the source does not list
+      is ``INVARIANT_VIOLATED``.
+    """
+    rule = _SIDEWALK_SOURCE_RULES.get(source)
+    if rule is None:
+        return []
+    rule_kind, rule_geometry, rule_prefix, required, optional = rule
+    if rule_kind != kind:
+        return [
+            RefinementIssue(path=(*prefix, "properties", "source"), field_code="INVARIANT_VIOLATED")
+        ]
+    issues: list[RefinementIssue] = []
+    if geometry_type != rule_geometry:
+        issues.append(
+            RefinementIssue(path=(*prefix, "geometry", "type"), field_code="INVARIANT_VIOLATED")
+        )
+    if not feature_id.startswith(rule_prefix):
+        issues.append(RefinementIssue(path=(*prefix, "id"), field_code="INVARIANT_VIOLATED"))
+    for name in _GOVERNED_SIDEWALK_PROPERTIES:
+        is_present = present.get(name, False)
+        path = (*prefix, "properties", name)
+        if name in required:
+            if not is_present:
+                issues.append(RefinementIssue(path=path, field_code="REQUIRED"))
+            elif source == "OSM_FOOTWAY" and name == "osmWayIds" and osm_way_ids_length == 0:
+                issues.append(RefinementIssue(path=path, field_code="TOO_FEW_ITEMS"))
+        elif is_present and name not in optional:
+            issues.append(RefinementIssue(path=path, field_code="INVARIANT_VIOLATED"))
     return issues

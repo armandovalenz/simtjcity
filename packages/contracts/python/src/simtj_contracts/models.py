@@ -1229,6 +1229,46 @@ class NetworkGeometry(_gen.NetworkGeometry):
 
 
 # ---------------------------------------------------------------------------
+# Sidewalks (sidewalk-geometry proposal C-1, DC-46)
+# ---------------------------------------------------------------------------
+
+
+class SidewalksFeatureCollection(_gen.SidewalksFeatureCollection):
+    """``SidewalksFeatureCollection`` with the per-feature source rules (DC-46).
+
+    Kind, geometry type, ID prefix and properties must agree with ``source``.
+    ``visualOnly`` and ``dataLabel`` are generated ``Literal`` fields.
+    """
+
+    @model_validator(mode="after")
+    def _refine(self) -> Self:
+        issues: list[RefinementIssue] = []
+        for index, feature in enumerate(self.features):
+            p = feature.properties
+            issues.extend(
+                refinements.check_sidewalks_feature(
+                    feature_id=feature.id,
+                    geometry_type=feature.geometry.type,
+                    kind=p.kind,
+                    source=p.source,
+                    present={
+                        "side": _present(p.side),
+                        "hostEdgeId": _present(p.host_edge_id),
+                        "osmWayIds": _present(p.osm_way_ids),
+                        "offsetMeters": _present(p.offset_meters),
+                        "highwayClass": _present(p.highway_class),
+                        "osmNodeId": _present(p.osm_node_id),
+                        "crossing": _present(p.crossing),
+                    },
+                    osm_way_ids_length=len(p.osm_way_ids) if _present(p.osm_way_ids) else 0,
+                    prefix=("features", index),
+                )
+            )
+        raise_refinement_issues(type(self).__name__, issues)
+        return self
+
+
+# ---------------------------------------------------------------------------
 # Planning (Requirement 14)
 # ---------------------------------------------------------------------------
 
@@ -1810,6 +1850,7 @@ CONTRACT_MODELS: Mapping[str, type[BaseModel]] = MappingProxyType(
         "DefaultDemandInputs": DefaultDemandInputs,
         "DefaultDemand": DefaultDemand,
         "SignalStateChunk": SignalStateChunk,
+        "SidewalksFeatureCollection": SidewalksFeatureCollection,
     }
 )
 __all__: Sequence[str] = (
@@ -1918,6 +1959,7 @@ __all__: Sequence[str] = (
     "DefaultDemandInputs",
     "DefaultDemand",
     "SignalStateChunk",
+    "SidewalksFeatureCollection",
     "ReportMismatch",
     "check_report_against_comparison",
     "is_newer_event",

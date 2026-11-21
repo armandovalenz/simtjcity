@@ -6,11 +6,38 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   resolve: {
+    // One React copy: a late re-optimization otherwise loads a second one ("useMemo of null").
+    dedupe: ['react', 'react-dom'],
     alias: [
       {
         find: 'node:crypto',
         replacement: fileURLToPath(new URL('./browser-shims/node-crypto.ts', import.meta.url)),
       },
+    ],
+  },
+  // Pre-bundle everything the browser tests import. Vite otherwise discovers deps late, reloads a
+  // running test ("optimized dependencies changed") and that test runs against a second React copy.
+  optimizeDeps: {
+    include: [
+      'react',
+      'react/jsx-runtime',
+      'react/jsx-dev-runtime',
+      'react-dom',
+      'react-dom/client',
+      'react-router',
+      '@testing-library/react',
+      '@testing-library/user-event',
+      'axe-core',
+      'canonicalize',
+      'fast-check',
+      'fast-xml-parser',
+      'geographiclib-geodesic',
+      'maplibre-gl',
+      'proj4',
+      'three',
+      'three/addons/utils/BufferGeometryUtils.js',
+      'tinybench',
+      'zod',
     ],
   },
   plugins: [react(), tailwindcss()],

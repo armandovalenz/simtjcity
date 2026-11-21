@@ -4,6 +4,7 @@
 // memory returns to its pre-mount values after two replays.
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { Map as MlMap } from 'maplibre-gl';
+import { Matrix4, Vector3 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { installEventBus } from '../../../shared/events/use-bus';
 import { LAYER_IDS } from '../layers/layer-ids';
@@ -189,6 +190,33 @@ describe('Feature: 3d-playback, ambient pedestrians with the vehicles', () => {
       await frame(map);
       const gl = map.getCanvas().getContext('webgl2') as WebGL2RenderingContext;
       expect(gl.getError()).toBe(gl.NO_ERROR);
+      // At zoom 17 the figures have opacity > 0, so at least one instance must project inside the
+      // viewport through the camera the layer really uses (a wrong projection matrix collapses them).
+      if (withSidewalks) {
+        const layer = implementation(map, LAYER_IDS.pedestrians) as PedestrianLayer;
+        const renderer = layer.renderer() as NonNullable<ReturnType<PedestrianLayer['renderer']>>;
+        const original = renderer.render.bind(renderer);
+        let projection: Matrix4 | null = null;
+        renderer.render = (scene, camera) => {
+          projection = camera.projectionMatrix.clone();
+          original(scene, camera);
+        };
+        await frame(map);
+        await frame(map);
+        renderer.render = original;
+        const meshes = layer.meshes() as NonNullable<ReturnType<PedestrianLayer['meshes']>>;
+        expect((meshes.body.material as { opacity: number }).opacity).toBeGreaterThan(0);
+        expect(projection).not.toBeNull();
+        const m = new Matrix4();
+        const p = new Vector3();
+        let inside = 0;
+        for (let k = 0; k < meshes.body.count; k += 1) {
+          meshes.body.getMatrixAt(k, m);
+          p.setFromMatrixPosition(m).applyMatrix4(projection as unknown as Matrix4);
+          if (Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && p.z >= -1 && p.z <= 1) inside += 1;
+        }
+        expect(inside).toBeGreaterThan(0);
+      }
       expect(h.logger.entries.some((e) => e.event === 'PLAYBACK_SIDEWALKS_UNAVAILABLE')).toBe(
         !withSidewalks,
       );

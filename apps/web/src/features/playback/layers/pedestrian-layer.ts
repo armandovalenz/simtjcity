@@ -4,7 +4,7 @@
 // InstancedMesh objects, disposal in `onRemove`. It reads only the plan (built from the run ID and the
 // roads), the Pedestrian_Time, the zoom, the terrain heights and Reduced_Motion. It imports nothing from
 // the Vehicle_Layer, the Telemetry_Layer or the Congestion_Layer and reads no traffic data (23.7, 23.8).
-import type { CustomLayerInterface, Map as MlMap } from 'maplibre-gl';
+import type { CustomLayerInterface, CustomRenderMethodInput, Map as MlMap } from 'maplibre-gl';
 import {
   Camera,
   DirectionalLight,
@@ -226,14 +226,14 @@ export function createPedestrianLayer(o: PedestrianLayerOptions): PedestrianLaye
         report(e);
       }
     },
-    render(
-      _gl: WebGL2RenderingContext,
-      args: { modelViewProjectionMatrix: ArrayLike<number> },
-    ): void {
+    render(_gl: WebGL2RenderingContext, args: CustomRenderMethodInput): void {
       if (renderer === null || scene === null || camera === null || meshes === null) return;
       if (opacity <= 0) return;
       try {
-        mvp.fromArray(args.modelViewProjectionMatrix);
+        // maplibre-gl v6: `modelViewProjectionMatrix` takes world pixels, not Mercator units, so the
+        // figures collapse to a point. `defaultProjectionData.mainMatrix` takes Mercator units, which is
+        // what `originMatrix` produces (same fix as the Vehicle_Layer, PR #155).
+        mvp.fromArray(args.defaultProjectionData.mainMatrix);
         camera.projectionMatrix.copy(mvp.multiply(originMatrix));
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
         renderer.resetState();

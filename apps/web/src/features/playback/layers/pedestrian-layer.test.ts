@@ -2,9 +2,10 @@
 // renderer is replaced by a recording stub because jsdom has no WebGL2; the real-WebGL check of the two
 // renderers together is `integration/pedestrians.browser.test.tsx`.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MeshLambertMaterial } from 'three';
+import { Matrix4, type MeshLambertMaterial } from 'three';
 import { planPedestrians } from '@simtj/playback';
 import { LAYER_IDS, LAYER_ORDER } from './layer-ids';
+import { createPlacement } from './placement';
 import { createPedestrianLayer, type PedestrianLayer } from './pedestrian-layer';
 
 const renderers = vi.hoisted(
@@ -45,6 +46,9 @@ function planOf(runId: string, figures: number) {
   return planPedestrians({ runId, edges, maxCount: figures, perKilometer: 12 });
 }
 
+const MAIN_MATRIX = [2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 5, 0, 0.25, 0.5, 0, 1];
+const WORLD_PIXEL_MATRIX = [100, 0, 0, 0, 0, 100, 0, 0, 0, 0, 100, 0, 7, 7, 0, 1];
+
 interface Setup {
   layer: PedestrianLayer;
   clock: { t: number; speed: number };
@@ -53,6 +57,8 @@ interface Setup {
   errors: unknown[];
   mount: () => void;
   frame: () => void;
+  /** Cameras the renderer was given, with the projection matrix copied at that moment. */
+  cameras: Matrix4[];
 }
 function setup(plan = planOf('run-local-42-d6864ce0', 10)): Setup {
   const clock = { t: 0, speed: 1 };
@@ -72,17 +78,44 @@ function setup(plan = planOf('run-local-42-d6864ce0', 10)): Setup {
     layer.onAdd?.(map as never, {} as WebGL2RenderingContext);
     layer.setPlan(plan);
   };
+  const cameras: Matrix4[] = [];
   const frame = (): void => {
     layer.prerender?.({} as never, {} as never);
     layer.render(
       {} as never,
       {
-        modelViewProjectionMatrix: new Array(16).fill(0).map((_, i) => (i % 5 === 0 ? 1 : 0)),
+        defaultProjectionData: { mainMatrix: MAIN_MATRIX },
+        // The v6 world-pixel matrix: the layer must not read it.
+        modelViewProjectionMatrix: WORLD_PIXEL_MATRIX,
       } as never,
     );
+    const r = renderers.at(-1);
+    const call = r?.render.mock.calls.at(-1) as [unknown, { projectionMatrix: Matrix4 }] | undefined;
+    if (call !== undefined) cameras.push(call[1].projectionMatrix.clone());
   };
-  return { layer, clock, zoom, reduced, errors, mount, frame };
+  return { layer, clock, zoom, reduced, errors, mount, frame, cameras };
 }
+
+describe('projection matrix (maplibre-gl v6)', () => {
+  it('draws with defaultProjectionData.mainMatrix times the origin matrix, not modelViewProjectionMatrix', () => {
+    const s = setup();
+    s.mount();
+    s.frame();
+    expect(s.errors).toEqual([]);
+    const camera = s.cameras.at(-1) as Matrix4;
+    const placement = createPlacement([-117.02, 32.51]);
+    const expected = new Matrix4()
+      .fromArray(MAIN_MATRIX)
+      .multiply(new Matrix4().fromArray(placement.originMatrix));
+    expect(camera.elements.map((v) => Math.fround(v))).toEqual(
+      expected.elements.map((v) => Math.fround(v)),
+    );
+    const wrong = new Matrix4()
+      .fromArray(WORLD_PIXEL_MATRIX)
+      .multiply(new Matrix4().fromArray(placement.originMatrix));
+    expect(camera.elements).not.toEqual(wrong.elements);
+  });
+});
 
 describe('layer order (23.1)', () => {
   it('draws the pedestrians between the buildings and the vehicles', () => {

@@ -173,9 +173,19 @@ describe('Feature: 3d-playback, ambient pedestrians with the vehicles', () => {
       const map = captured.maps.at(-1) as MlMap;
       // Nothing is requested before the toggle.
       expect(h.calls.some((c) => c.url.includes('/artifacts/sidewalks'))).toBe(false);
+      // The toggle can enable before the map is ready. On ready, SceneLayers applies the entry camera
+      // (1.1), which would undo an earlier zoom and leave the figures faded out (23.26). The vehicle
+      // layer exists only after that effect, so zoom once it is mounted.
+      await waitFor(
+        () => {
+          expect(implementation(map, LAYER_IDS.vehicles)).not.toBeNull();
+        },
+        { timeout: 30_000 },
+      );
       act(() => {
         map.jumpTo({ zoom: 17 });
       });
+      expect(map.getZoom()).toBe(17);
       fireEvent.click(toggle);
       await waitFor(
         () => {

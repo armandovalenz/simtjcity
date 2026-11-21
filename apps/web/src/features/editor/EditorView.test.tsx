@@ -461,6 +461,8 @@ describe('Feature: 2d-editor save, conflict and guard (Requirements 5.5 to 5.9, 
     await user.click(within(dialog).getByRole('button', { name: 'Reload latest version' }));
     const confirm = await screen.findByRole('alertdialog', { name: 'Reload latest version' });
     expect(within(confirm).getByText('Discard your unsaved changes?')).toBeTruthy();
+    // One modal at a time: the discard question replaces the conflict dialog's content (R3.1).
+    expect(document.querySelectorAll('dialog[open]')).toHaveLength(1);
     const before = view.api.calls.filter((c) => c.id === 'scenarios.get').length;
     await user.click(within(confirm).getByRole('button', { name: 'Reload latest version' }));
     await waitFor(() => {

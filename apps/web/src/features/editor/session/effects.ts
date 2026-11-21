@@ -11,6 +11,8 @@ export type EditorEndpointId =
   | 'versions.artifact'
   | 'versions.create'
   | 'areas.get'
+  | 'areas.create'
+  | 'fixtureBoundary.get'
   | 'network.artifact'
   | 'network.featureIndex';
 
@@ -24,7 +26,10 @@ export type ApiTag =
   | 'presign.featureIndex'
   | 'presign.interventions'
   | 'save'
-  | 'saveHead';
+  | 'saveHead'
+  | 'fixtureBoundary'
+  | 'areaCreate'
+  | 'areaPoll';
 
 export type ArtifactSchemaId = 'roads' | 'networkIdIndex' | 'featureIndex' | 'interventions';
 

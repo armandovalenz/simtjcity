@@ -61,6 +61,10 @@ export function useEditorState(): EditorState {
   return useSyncExternalStore(store.subscribe, store.getState, store.getState);
 }
 
+/** Reads the state at call time, for code that must see a dispatch before React re-renders. */
+export function useGetState(): () => EditorState {
+  return useStore().getState;
+}
 export function useDispatch(): (event: EditorEvent) => void {
   return useStore().dispatch;
 }

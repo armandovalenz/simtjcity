@@ -7,6 +7,7 @@ import { useContext, useEffect, useRef, type ReactElement } from 'react';
 import { UNSAFE_DataRouterContext, useBlocker } from 'react-router';
 import { ConfirmDialog, useT } from '../../../shared';
 import { hasUnsavedChanges } from './editor-state';
+import { useModalSlot } from '../setup/modal-slot';
 import { useEditorState } from './store';
 export { setBeforeUnloadListener } from './before-unload';
 
@@ -15,13 +16,14 @@ function BlockerDialog(): ReactElement {
   const state = useEditorState();
   const dirty = hasUnsavedChanges(state) && !state.readOnly;
   const blocker = useBlocker(dirty);
+  const granted = useModalSlot('guard', blocker.state === 'blocked');
   const stayRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (blocker.state === 'blocked') stayRef.current?.focus();
   }, [blocker.state]);
   return (
     <ConfirmDialog
-      open={blocker.state === 'blocked'}
+      open={granted}
       title={t('editor.guard.title')}
       body={t('editor.guard.body')}
       confirmLabel={t('editor.guard.leave')}

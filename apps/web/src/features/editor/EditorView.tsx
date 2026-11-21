@@ -4,6 +4,7 @@
 // parsed and agree, no overlay and no editing control exist (1.8, 13.3).
 import type { KeyboardEvent, ReactElement, ReactNode } from 'react';
 import { ErrorMessage, MapProvider, useT } from '../../shared';
+import { BoxLayer } from './map/BoxLayer';
 import { NetworkOverlay } from './map/NetworkOverlay';
 import { ConflictDialog } from './panels/ConflictDialog';
 import { FEATURE_LIST_ID, FeatureList } from './panels/FeatureList';
@@ -14,6 +15,11 @@ import { Toolbar, useEditorShortcuts } from './panels/Toolbar';
 import { TransitRouteEditor } from './panels/TransitRouteEditor';
 import { useDispatch, useEditorState } from './session/store';
 import { UnsavedGuard } from './session/unsaved-guard';
+import { DetailsRegion } from './setup/DetailsRegion';
+import { MapDecor } from './setup/MapDecor';
+import { ModalGuardProvider } from './setup/modal-slot';
+import { SetupPanel } from './setup/SetupPanel';
+import { TrafficSetupSummary } from './setup/TrafficSetupSummary';
 
 /** Zona Río; the overlay replaces it with the study area bounds or the stored camera. */
 const INITIAL_VIEW = { center: [-117.0, 32.53] as [number, number], zoom: 13 };
@@ -35,8 +41,24 @@ export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): Re
     shortcut(event);
   };
 
+  const areaMode = state.mode === 'area';
   let body: ReactElement;
-  if (state.mode === 'picker') {
+  if (state.mode === 'picker' && state.route.view === 'studyArea') {
+    body = (
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 400px) 1fr', gap: 16 }}>
+        <div>
+          <SetupPanel mode="area" />
+        </div>
+        <div style={{ height: '70vh', minHeight: 480, position: 'relative' }}>
+          <MapProvider initialView={INITIAL_VIEW}>
+            <BoxLayer />
+            {props.mapChildren}
+          </MapProvider>
+          <MapDecor />
+        </div>
+      </div>
+    );
+  } else if (state.mode === 'picker') {
     body = <p>{t('editor.picker.body')}</p>;
   } else if (load.kind === 'idle' || load.kind === 'loading') {
     body = <p role="status">{t('editor.load.loading')}</p>;
@@ -69,11 +91,18 @@ export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): Re
     body = (
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 400px) 1fr', gap: 16 }}>
         <div>
+          {areaMode ? <SetupPanel mode="area" /> : <TrafficSetupSummary />}
+          {areaMode ? (
+            <DetailsRegion defaultOpen={false}>
+              <FeatureList />
+              <IssueList />
+            </DetailsRegion>
+          ) : null}
           <ReadOnlyBanner />
-          <FeatureList />
+          {areaMode ? null : <FeatureList />}
           <Inspector />
           <TransitRouteEditor />
-          <IssueList />
+          {areaMode ? null : <IssueList />}
           <Toolbar />
           <RunGateNotice />
           <ConflictDialog />
@@ -84,6 +113,7 @@ export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): Re
             <NetworkOverlay />
             {props.mapChildren}
           </MapProvider>
+          {areaMode ? <MapDecor /> : null}
         </div>
       </div>
     );
@@ -92,8 +122,10 @@ export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): Re
   return (
     <section aria-labelledby="ed-title" onKeyDown={onKeyDown}>
       <h2 id="ed-title">{t('editor.title')}</h2>
-      {body}
-      <UnsavedGuard />
+      <ModalGuardProvider>
+        {body}
+        <UnsavedGuard />
+      </ModalGuardProvider>
     </section>
   );
 }

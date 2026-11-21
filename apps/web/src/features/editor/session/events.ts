@@ -6,6 +6,7 @@ import type { ApiTag, ArtifactSchemaId } from './effects';
 import type { RouteDraft, Selection } from './editor-state';
 import type { EditorRoute } from './route-params';
 import type { ClientError } from '../../../shared';
+import type { StudyAreaEvent } from '../study-area/study-area-state';
 
 export type ArtifactOutcome =
   | { readonly ok: true; readonly value: unknown }
@@ -46,4 +47,6 @@ export type EditorEvent =
   // Misc
   | { readonly type: 'cameraMoved'; readonly view: CameraView }
   | { readonly type: 'showOnMap'; readonly ids: readonly string[] }
-  | { readonly type: 'loadRetry' };
+  | { readonly type: 'loadRetry' }
+  // Study area selector (scenario-setup-ux Step 1, 2d-editor Requirement 18)
+  | StudyAreaEvent;

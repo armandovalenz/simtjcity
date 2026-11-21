@@ -218,6 +218,8 @@ export interface RenderOptions {
   readonly locale?: Locale;
   readonly query?: string;
   readonly scene?: Partial<Scenery>;
+  /** Renders this inside the store instead of the whole EditorView (component tests of one panel). */
+  readonly view?: ReactNode;
 }
 
 export function captureAnnouncements(
@@ -302,9 +304,11 @@ export function renderEditor(o: RenderOptions = {}, spoken: string[] = []): Edit
           <ApiClientProvider client={api}>
             <MemoryRouter>
               <EditorStoreProvider projectId={PROJECT_ID} route={route}>
-                <EditorView
-                  {...(o.mapChildren === undefined ? {} : { mapChildren: o.mapChildren })}
-                />
+                {o.view ?? (
+                  <EditorView
+                    {...(o.mapChildren === undefined ? {} : { mapChildren: o.mapChildren })}
+                  />
+                )}
               </EditorStoreProvider>
             </MemoryRouter>
           </ApiClientProvider>

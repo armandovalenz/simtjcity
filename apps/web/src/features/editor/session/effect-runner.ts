@@ -16,7 +16,9 @@ import type {
   Translated,
 } from '../../../shared';
 import {
+  areasCreate,
   areasGet,
+  fixtureBoundaryGet,
   networkArtifact,
   networkFeatureIndex,
   scenariosGet,
@@ -67,6 +69,8 @@ const ENDPOINTS = {
   'versions.artifact': versionsArtifact,
   'versions.create': versionsCreate,
   'areas.get': areasGet,
+  'areas.create': areasCreate,
+  'fixtureBoundary.get': fixtureBoundaryGet,
   'network.artifact': networkArtifact,
   'network.featureIndex': networkFeatureIndex,
 } as const satisfies Record<EditorEndpointId, unknown>;
@@ -113,6 +117,7 @@ function parseArtifact(role: ArtifactSchemaId, json: unknown): ArtifactParse {
 export function createEffectRunner(deps: RunnerDeps): EffectRunner {
   const writer = cameraWriter(deps.now);
   let cancelFlush: (() => void) | null = null;
+  let cancelPoll: (() => void) | null = null;
   let lastCamera: CameraView | null = null;
   let meta: {
     scenarioVersionId: string | null;
@@ -222,8 +227,16 @@ export function createEffectRunner(deps: RunnerDeps): EffectRunner {
         deps.fitFeatures(effect.ids);
         return;
       case 'pollSchedule':
+        // Only the study area poll exists so far; proposal and demand polls come with tasks 14, 18.
+        cancelPoll?.();
+        cancelPoll = deps.schedule(() => {
+          cancelPoll = null;
+          if (!disposed) dispatch({ type: 'studyAreaPollDue' });
+        }, effect.delayMs);
+        return;
       case 'pollStop':
-        // Polling starts with the proposal, study area and demand tasks (14, 16, 18).
+        cancelPoll?.();
+        cancelPoll = null;
         return;
       case 'navigate':
         deps.navigate(effect.search);
@@ -242,6 +255,8 @@ export function createEffectRunner(deps: RunnerDeps): EffectRunner {
       disposed = true;
       cancelFlush?.();
       cancelFlush = null;
+      cancelPoll?.();
+      cancelPoll = null;
     },
   };
 }

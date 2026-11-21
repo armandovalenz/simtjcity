@@ -11,6 +11,7 @@ import {
 } from '@simtj/scenario-engine';
 import type { ClientError, RunGate } from '../../../shared';
 import type { Attempt } from './attempts';
+import type { StudyAreaSelectorState } from '../study-area/study-area-state';
 import type { EditorRoute } from './route-params';
 import { emptyHistory } from '@simtj/scenario-engine';
 
@@ -88,9 +89,7 @@ export interface ProposalPreviewState {
 }
 export type ZoneState = { readonly kind: 'notLoaded' };
 export type DemandState = { readonly kind: 'notLoaded' };
-export interface StudyAreaSelectorState {
-  readonly kind: 'notBuilt';
-}
+export type { StudyAreaSelectorState };
 export interface CreateScenarioState {
   readonly kind: 'notBuilt';
 }

@@ -36,6 +36,12 @@ import {
 } from './editor-state';
 import type { ArtifactOutcome, EditorEvent } from './events';
 import { deriveRunGate } from './run-gate';
+import {
+  STUDY_AREA_EVENT_TYPES,
+  reduceStudyArea,
+  reduceStudyAreaApi,
+  type StudyAreaEvent,
+} from '../study-area/study-area-state';
 
 export interface ReducerEnv {
   newAttemptKey(): string;
@@ -117,14 +123,18 @@ export function reduce(prev: EditorState, event: EditorEvent, env: ReducerEnv): 
   return finalize(prev, step.state, step.effects, env);
 }
 
+function isStudyAreaEvent(event: EditorEvent): event is StudyAreaEvent {
+  return (STUDY_AREA_EVENT_TYPES as readonly string[]).includes(event.type);
+}
 function reduceInner(state: EditorState, event: EditorEvent, env: ReducerEnv): Reduced {
+  if (isStudyAreaEvent(event)) return reduceStudyArea(state, event, env);
   switch (event.type) {
     case 'loadRequested':
       return startLoad(state, event.route, event.projectId, env);
     case 'loadRetry':
       return startLoad(state, state.route, state.projectId, env);
     case 'apiResult':
-      return onApiResult(state, event.tag, event.token, event.result);
+      return onApiResult(state, event.tag, event.token, event.result, env);
     case 'artifactResult':
       return onArtifactResult(state, event.role, event.token, event.outcome, env);
     case 'availabilityChanged':
@@ -205,7 +215,11 @@ function startLoad(
     lastRunGate: prev.lastRunGate,
     beforeUnloadRegistered: prev.beforeUnloadRegistered,
   };
-  if (route.mode === 'picker') return { state: base, effects: [] };
+  if (route.mode === 'picker') {
+    // `?view=studyArea` opens the Study_Area_Selector: read the Zona Río rectangle under this load.
+    if (route.view === 'studyArea') return reduceStudyArea(base, { type: 'studyAreaOpened' }, env);
+    return { state: base, effects: [] };
+  }
   const loading: EditorState = { ...base, load: { kind: 'loading', progress: EMPTY_PROGRESS } };
   const log: Effect = { kind: 'log', entry: { event: 'editor.load.started', projectId } };
   if (route.mode === 'area' && route.areaId !== undefined) {
@@ -356,8 +370,12 @@ function onApiResult(
   tag: import('./effects').ApiTag,
   token: number,
   result: ApiResult<unknown>,
+  env: ReducerEnv,
 ): Reduced {
   if (token !== state.loadToken) return same(state);
+  if (tag === 'fixtureBoundary' || tag === 'areaCreate' || tag === 'areaPoll') {
+    return reduceStudyAreaApi(state, tag, result, env);
+  }
   if (tag === 'save') return onSaveResult(state, result);
   if (tag === 'saveHead') return onSaveHeadResult(state, result);
   if (state.load.kind !== 'loading') return same(state);

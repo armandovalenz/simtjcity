@@ -42,3 +42,52 @@ export function purityRules(files, ignores = []) {
     },
   };
 }
+
+/** Modules that carry traffic data or traffic-derived state (Requirement 18.7, 18.8). */
+const TRAFFIC_MODULES = [
+  'interpolator',
+  'track-window',
+  'grouper',
+  'view-model',
+  'live-feed',
+  'detail',
+  'scene-summary',
+  'focus-targets',
+  'camera-rig',
+];
+
+/**
+ * The pedestrian modules must not import any traffic module (Requirements 18.7, 18.8). The
+ * purity rules are repeated here because a later `no-restricted-imports` block replaces an
+ * earlier one for the same files.
+ *
+ * @param {string[]} files
+ * @param {string[]} [ignores]
+ * @param {string[]} [allowed] traffic modules this file may still import
+ */
+export function pedestrianIsolationRules(files, ignores = [], allowed = []) {
+  const base = purityRules(files, ignores);
+  const forbidden = TRAFFIC_MODULES.filter((m) => !allowed.includes(m));
+  const message =
+    'Ambient pedestrians read no traffic data: do not import traffic modules (Requirement 18.8).';
+  const options = /** @type {any} */ (base.rules?.['no-restricted-imports'])?.[1] ?? {};
+  return {
+    ...base,
+    rules: {
+      ...base.rules,
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: options.paths ?? [],
+          patterns: [
+            ...(options.patterns ?? []),
+            {
+              group: forbidden.flatMap((m) => [`**/${m}`, `**/${m}.js`, `**/${m}.ts`]),
+              message,
+            },
+          ],
+        },
+      ],
+    },
+  };
+}

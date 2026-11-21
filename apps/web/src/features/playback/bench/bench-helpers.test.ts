@@ -228,4 +228,39 @@ describe('Feature: 3d-playback, benchmark report', () => {
     expect(slowByName['first chunk <= 3 s']).toBe('not met');
     expect(slowByName['decode <= 200 ms per chunk (A-07)']).toBe('not met');
   });
+
+  it('adds the pedestrian column and a separate hypothesis for pedestrians on (18.18, A-21)', () => {
+    const off = summarize(measurement());
+    const on = summarize(measurement({ pedestrians: 'on', pedestrianCount: 300 }));
+    const text = formatReport([off, on], ENV);
+    expect(text).toContain('| Pedestrians |');
+    expect(text).toContain('| off |');
+    expect(text).toContain('on (300 figures)');
+    const names = evaluateHypotheses([off, on], ENV).map((r) => r.name);
+    expect(names).toContain(
+      'fps p50 >= 30 and p5 >= 20 at 300 vehicles with pedestrians on (A-21)',
+    );
+  });
+  it('without a pedestrians-on row the A-21 hypothesis stays "not measured", never met (6.4)', () => {
+    const byName = Object.fromEntries(
+      evaluateHypotheses([summarize(measurement())], ENV).map((r) => [r.name, r.status]),
+    );
+    expect(byName['fps p50 >= 30 and p5 >= 20 at 300 vehicles with pedestrians on (A-21)']).toBe(
+      'not measured',
+    );
+    // The vehicle-only hypotheses are decided by the pedestrians-off rows alone.
+    const slowOn = summarize(
+      measurement({
+        pedestrians: 'on',
+        frameTimestampsMs: [0, 100, 200, 300],
+      }),
+    );
+    const mixed = Object.fromEntries(
+      evaluateHypotheses([summarize(measurement()), slowOn], ENV).map((r) => [r.name, r.status]),
+    );
+    expect(mixed['fps p50 >= 30 at 300 vehicles']).toBe('met');
+    expect(mixed['fps p50 >= 30 and p5 >= 20 at 300 vehicles with pedestrians on (A-21)']).toBe(
+      'not met',
+    );
+  });
 });

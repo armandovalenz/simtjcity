@@ -31,3 +31,96 @@ export const FPS_WINDOW_SECONDS = 5;
 export const CAMERA_CENTER_TOLERANCE_DEG = 1e-7;
 /** Camera bearing difference, in degrees, treated as equal (1.1). */
 export const CAMERA_BEARING_TOLERANCE_DEG = 0.1;
+
+// Camera, focus and ambient pedestrians (Requirements 16 to 18, design "New constants").
+// Every value below is a hypothesis (A-19, A-21, A-24). The camera values are tuned only
+// from the manual comfort check (task 34, apps/web/src/features/playback/COMFORT_CHECK.md);
+// the pedestrian values and the fade zooms are confirmed or replaced by the numbers in
+// apps/web/src/features/playback/PERFORMANCE.md.
+
+/** Lowest camera pitch (16.2). Hypothesis: comfort check of task 34. */
+export const CAMERA_PITCH_MIN_DEGREES = 0;
+/** Highest camera pitch (16.2). Hypothesis: comfort check of task 34. */
+export const CAMERA_PITCH_MAX_DEGREES = 70;
+/** Pan key and button step as a fraction of the viewport (16.4). Hypothesis: comfort check. */
+export const CAMERA_PAN_STEP_VIEWPORT_FRACTION = 0.2;
+/** Rotate key and button step (16.4). Hypothesis: comfort check. */
+export const CAMERA_ROTATE_STEP_DEGREES = 15;
+/** Tilt key and button step (16.4). Hypothesis: comfort check. */
+export const CAMERA_PITCH_STEP_DEGREES = 5;
+/** Zoom key and button step (16.4). Hypothesis: comfort check. */
+export const CAMERA_ZOOM_STEP = 0.5;
+/** Longest ease of a camera operation (16.17, 16.20). Hypothesis: comfort check. */
+export const CAMERA_EASE_DURATION_MS = 600;
+/** Glide of "Show busiest area" (17.18). Hypothesis: comfort check. */
+export const FOCUS_GLIDE_DURATION_MS = 1500;
+/** Cap on the wall-clock delta that drives camera smoothing (16.18). Hypothesis: comfort check. */
+export const CAMERA_MAX_DT_SECONDS = 0.1;
+/** Follow rate at playback speed 1 (17.4), per second. Hypothesis: comfort check. */
+export const FOLLOW_RATE_AT_1X = 3;
+/** Follow rate at playback speed 16 (17.4), per second. Hypothesis: comfort check. */
+export const FOLLOW_RATE_AT_16X = 10;
+/** Pitch applied when follow starts (17.7). Hypothesis: comfort check. */
+export const FOLLOW_PITCH_DEGREES = 55;
+/** Lower end of the follow pitch range (17.7). Hypothesis: comfort check. */
+export const FOLLOW_PITCH_MIN_DEGREES = 45;
+/** Upper end of the follow pitch range (17.7). Hypothesis: comfort check. */
+export const FOLLOW_PITCH_MAX_DEGREES = 60;
+/** Cap on how fast follow turns the bearing (17.7). Hypothesis: comfort check. */
+export const FOLLOW_MAX_ROTATION_DEG_PER_SECOND = 30;
+/** Cap on the vertical (terrain height) camera speed (17.7). Hypothesis: comfort check. */
+export const FOLLOW_MAX_VERTICAL_SPEED_MPS = 6;
+/** Cap on the vertical camera acceleration (17.7). Hypothesis: comfort check. */
+export const FOLLOW_MAX_VERTICAL_ACCEL_MPS2 = 4;
+/** Overview preset pitch (16.20). Hypothesis: comfort check. */
+export const PRESET_OVERVIEW_PITCH_DEGREES = 30;
+/** Street level preset pitch (16.20); must not exceed `CAMERA_PITCH_MAX_DEGREES`. Hypothesis: comfort check. */
+export const PRESET_STREET_PITCH_DEGREES = 70;
+/** Street level preset zoom (16.20). Hypothesis: comfort check. */
+export const PRESET_STREET_ZOOM = 18;
+/** Window of the smoothed visual heading (16.21), in simulation seconds. Hypothesis: comfort check. */
+export const HEADING_SMOOTH_WINDOW_SECONDS = 0.6;
+/** Highest speed multiplier at which pedestrians still walk in step (18.25). Hypothesis: PERFORMANCE.md review. */
+export const PEDESTRIAN_MAX_VISUAL_SPEED = 4;
+/** Zoom at or below which pedestrians are fully faded out (18.26). Hypothesis: PERFORMANCE.md review. */
+export const PEDESTRIAN_FADE_ZOOM_START = 14.5;
+/** Zoom at or above which pedestrians are fully visible (18.26). Hypothesis: PERFORMANCE.md review. */
+export const PEDESTRIAN_FADE_ZOOM_END = 16;
+/** Half-extent of the follow Deadzone on each axis (17.5). Hypothesis: comfort check. */
+export const FOLLOW_DEADZONE_METERS = 8;
+/** Largest look-ahead offset (17.6). Hypothesis: comfort check. */
+export const FOLLOW_LOOKAHEAD_MAX_METERS = 15;
+/** Target speed at which the look-ahead reaches its maximum (17.6). Hypothesis: comfort check. */
+export const FOLLOW_LOOKAHEAD_FULL_SPEED_MPS = 10;
+/** Distance from the camera focus above which follow cuts instead of gliding (17.9). Hypothesis: comfort check. */
+export const FOLLOW_SNAP_DISTANCE_METERS = 200;
+/** Shortest wall time between re-centers under Reduced_Motion (17.11). */
+export const FOLLOW_REDUCED_MIN_INTERVAL_MS = 1000;
+/** Click radius for picking a vehicle to follow (17.2). Hypothesis: comfort check. */
+export const VEHICLE_PICK_RADIUS_PIXELS = 24;
+/** Speed below which a vehicle is stopped (17.6, 17.15). Hypothesis: comfort check. */
+export const STOPPED_SPEED_MPS = 0.5;
+/** Distance within which stopped vehicles join a cluster (17.15). Hypothesis: comfort check. */
+export const STOPPED_CLUSTER_RADIUS_METERS = 20;
+/** Fewest stopped vehicles that make a cluster (17.15). Hypothesis: comfort check. */
+export const STOPPED_CLUSTER_MIN_VEHICLES = 3;
+/** Distance within which a cluster is named "near" a road segment (17.16). Hypothesis: comfort check. */
+export const CLUSTER_EDGE_SNAP_METERS = 10;
+/** Entries kept per ranked focus list (17.14). */
+export const FOCUS_LIST_SIZE = 5;
+/** Padding around a cluster extent (17.18). Hypothesis: comfort check. */
+export const FOCUS_PADDING_METERS = 15;
+/** Smallest extent on each axis of a framed target (17.18). Hypothesis: comfort check. */
+export const FOCUS_MIN_EXTENT_METERS = 60;
+/** Most ambient pedestrians (18.6). Hypothesis: confirmed or replaced by PERFORMANCE.md. */
+export const MAX_AMBIENT_PEDESTRIANS = 300;
+/** Most ambient pedestrians per kilometre of road (18.6). Hypothesis: PERFORMANCE.md review. */
+export const PEDESTRIANS_PER_KILOMETER = 12;
+/** Walking speed of an ambient pedestrian (18.5). Hypothesis: PERFORMANCE.md review. */
+export const PEDESTRIAN_WALK_SPEED_MPS = 1.3;
+/** Sideways offset of a pedestrian path from the road centerline (18.5). Hypothesis: PERFORMANCE.md review. */
+export const PEDESTRIAN_SIDEWALK_OFFSET_METERS = 5.0;
+/** Shortest road segment that gets a pedestrian path (18.3). Hypothesis: PERFORMANCE.md review. */
+export const PEDESTRIAN_MIN_EDGE_METERS = 20;
+/** Distance of one walking stride, used for the walk-cycle phase (18.3). Hypothesis: PERFORMANCE.md review. */
+export const PEDESTRIAN_STRIDE_METERS = 1.4;

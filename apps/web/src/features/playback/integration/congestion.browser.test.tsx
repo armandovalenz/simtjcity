@@ -55,9 +55,12 @@ describe('Feature: 3d-playback, congestion over the real SUMO baseline', () => {
     await waitFor(() => {
       expect((button as HTMLButtonElement).disabled).toBe(false);
     });
-    expect(
-      screen.queryByText('Per-road-segment metrics are not available for this run.'),
-    ).toBeNull();
+    // The Focus_Panel shows the same text until the roads it ranks on have loaded, so wait for both.
+    await waitFor(() => {
+      expect(
+        screen.queryByText('Per-road-segment metrics are not available for this run.'),
+      ).toBeNull();
+    });
     fireEvent.click(button);
     await waitFor(
       () => {
@@ -105,7 +108,7 @@ describe('Feature: 3d-playback, congestion over the real SUMO baseline', () => {
     });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(
-      screen.getByText('Per-road-segment metrics are not available for this run.'),
+      screen.getAllByText('Per-road-segment metrics are not available for this run.')[0],
     ).toBeTruthy();
     expect(captured.geojson).toHaveLength(0);
   });
@@ -125,7 +128,7 @@ describe('Feature: 3d-playback, congestion over the real SUMO baseline', () => {
     });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(
-      screen.getByText('Per-road-segment metrics are not available for this run.'),
+      screen.getAllByText('Per-road-segment metrics are not available for this run.')[0],
     ).toBeTruthy();
   });
 });

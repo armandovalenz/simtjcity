@@ -69,4 +69,20 @@ describe('playback isolation', () => {
     const hits = FILES.filter((f) => pattern.test(readFileSync(f, 'utf8')));
     expect(hits.map((f) => relative(here, f))).toEqual([]);
   });
+
+  // Task 31.6. The lint block belongs in apps/web/eslint.config.js (a web-shell-agent file, requested
+  // as X-14); until it merges this source scan holds the same rule (18.7, 18.8).
+  it('keeps the pedestrian modules from importing any traffic module (18.7, 18.8)', () => {
+    const traffic =
+      /from\s+['"][^'"]*(vehicle-layer|telemetry-layer|congestion-layer|session\/edge-metrics|session\/live-feed-binding|\/chunks\/|camera-controller)[^'"]*['"]/;
+    const pedestrianFiles = FILES.filter((f) => /layers\/pedestrian-|\/pedestrians\//.test(f));
+    expect(pedestrianFiles.length).toBeGreaterThanOrEqual(5);
+    const hits = pedestrianFiles.filter((f) => traffic.test(readFileSync(f, 'utf8')));
+    expect(hits.map((f) => relative(here, f))).toEqual([]);
+    // And they read no traffic value from the playback package either.
+    const forbidden =
+      /\b(interpolateAt|createInterpolator|groupVehicles|buildTrackWindow|decideVisibleCount)\b/;
+    const reads = pedestrianFiles.filter((f) => forbidden.test(readFileSync(f, 'utf8')));
+    expect(reads.map((f) => relative(here, f))).toEqual([]);
+  });
 });

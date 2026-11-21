@@ -116,6 +116,15 @@ describe('Feature: 3d-playback, ambient pedestrians with the vehicles', () => {
       { timeout: 30_000 },
     );
     const map = captured.maps.at(-1) as MlMap;
+    // The toggle can enable before the map is ready. Zoom only once the scene is mounted: on ready,
+    // SceneLayers applies the entry camera (1.1), which would undo an earlier zoom and leave the
+    // figures faded out at the entry zoom (23.26).
+    await waitFor(
+      () => {
+        expect(implementation(map, LAYER_IDS.vehicles)).not.toBeNull();
+      },
+      { timeout: 30_000 },
+    );
     act(() => {
       map.jumpTo({ zoom: 17 });
     });

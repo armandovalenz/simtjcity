@@ -5,7 +5,10 @@ import axe from 'axe-core';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { installEventBus } from '../../shared/events/use-bus';
+import enUS from '../../shared/i18n/en-US.json';
+import esMX from '../../shared/i18n/es-MX.json';
 import type { Locale } from '../../shared/i18n/locale';
+import { PENDING_CATALOG, type PendingKey } from './pending-catalog';
 import { loadRealFixture, renderBrowserPlayback } from './testing/browser-harness';
 
 const webgl = vi.hoisted(() => ({ available: true }));
@@ -70,28 +73,30 @@ describe.each(LOCALES)('Feature: 3d-playback, axe-core, %s', (locale) => {
 // Camera, focus and pedestrian states (task 43.2; Requirements 10.7, 10.8, 21.5, 21.6, 23.9): zero
 // serious or critical violations, including `color-contrast` on the pedestrian label and the focus ring
 // on every new button, in both Supported_Locales.
-const NAMES: Record<
-  Locale,
-  Record<'follow' | 'panLeft' | 'resume' | 'pedestrians' | 'busiest' | 'label', string>
-> = {
-  'en-US': {
-    follow: 'Follow nearest vehicle',
-    panLeft: 'Pan left',
-    resume: 'Resume follow',
-    pedestrians: 'Ambient pedestrians (decorative)',
-    busiest: 'Show busiest area',
-    label: 'Ambient pedestrians, not simulated',
-  },
-  'es-MX': {
-    follow: 'Seguir al vehículo más cercano',
-    panLeft: 'Desplazar a la izquierda',
-    resume: 'Reanudar seguimiento',
-    pedestrians: 'Peatones ambientales (decorativos)',
-    busiest: 'Mostrar el área más activa',
-    label: 'Peatones ambientales, no simulados',
-  },
+// Names resolve like `usePlaybackT`: the shell Message_Catalog value when it has the key (X-14),
+// else the `pending-catalog.ts` draft, so the test follows the reviewed es-MX copy once it merges.
+const SHELL: Record<Locale, Readonly<Record<string, string>>> = {
+  'en-US': enUS.playback,
+  'es-MX': esMX.playback,
 };
-
+const label = (locale: Locale, key: PendingKey): string =>
+  SHELL[locale][key] ?? PENDING_CATALOG[locale][key];
+const NAME_KEYS = {
+  follow: 'focus.followNearest',
+  panLeft: 'camera.panLeft',
+  resume: 'focus.resumeFollow',
+  pedestrians: 'pedestrians.toggle',
+  busiest: 'focus.showBusiest',
+  label: 'pedestrians.label',
+} as const satisfies Record<string, PendingKey>;
+const NAMES = Object.fromEntries(
+  LOCALES.map((locale) => [
+    locale,
+    Object.fromEntries(
+      Object.entries(NAME_KEYS).map(([name, key]) => [name, label(locale, key)]),
+    ) as Record<keyof typeof NAME_KEYS, string>,
+  ]),
+) as Record<Locale, Record<keyof typeof NAME_KEYS, string>>;
 async function openReplayAtBusyMinute(locale: Locale): Promise<void> {
   const f = await loadRealFixture();
   renderBrowserPlayback({ role: 'simtj-admin', fixture: f, locale });

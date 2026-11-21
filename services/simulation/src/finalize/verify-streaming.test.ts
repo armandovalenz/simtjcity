@@ -132,7 +132,6 @@ describe('verifyRunOutputs streaming', () => {
         expect((await run(set, reader)).ok).toBe(true);
         expect(stats.maxOpen).toBeLessThanOrEqual(CHUNK_VERIFY_CONCURRENCY);
       }),
-      { numRuns: 20 },
     );
   });
 });

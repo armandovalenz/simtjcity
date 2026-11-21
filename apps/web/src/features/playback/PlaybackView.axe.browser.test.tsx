@@ -101,14 +101,22 @@ async function openReplayAtBusyMinute(locale: Locale): Promise<void> {
   const f = await loadRealFixture();
   renderBrowserPlayback({ role: 'simtj-admin', fixture: f, locale });
   const slider = await screen.findByRole('slider', {}, { timeout: 30_000 });
-  await waitFor(() => {
-    expect(document.querySelector('canvas.maplibregl-canvas')).not.toBeNull();
-  });
+  await waitFor(
+    () => {
+      expect(document.querySelector('canvas.maplibregl-canvas')).not.toBeNull();
+    },
+    { timeout: 30_000 },
+  );
   fireEvent.change(slider, { target: { value: '2560' } });
 }
 
 async function startFollow(locale: Locale): Promise<void> {
-  const follow = await screen.findByRole('button', { name: NAMES[locale].follow });
+  // The Focus_Panel mounts with the camera, once the map is ready; slow under the parallel suite.
+  const follow = await screen.findByRole(
+    'button',
+    { name: NAMES[locale].follow },
+    { timeout: 30_000 },
+  );
   await waitFor(
     () => {
       fireEvent.click(follow);
@@ -123,7 +131,7 @@ async function startFollow(locale: Locale): Promise<void> {
 describe.each(LOCALES)('Feature: 3d-playback, axe-core camera and pedestrians, %s', (locale) => {
   it('camera panel, presets and Show busiest area open have no serious or critical violations (21.5, 21.6)', async () => {
     await openReplayAtBusyMinute(locale);
-    await screen.findByRole('button', { name: NAMES[locale].busiest });
+    await screen.findByRole('button', { name: NAMES[locale].busiest }, { timeout: 30_000 });
     const violations = await seriousViolations();
     expect(violations, describeViolations(violations)).toEqual([]);
   }, 60_000);

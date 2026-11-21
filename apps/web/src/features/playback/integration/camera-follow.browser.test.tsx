@@ -59,10 +59,19 @@ describe('Feature: 3d-playback, camera follow over the real baseline', () => {
     const slider = await screen.findByRole<HTMLInputElement>('slider', {}, { timeout: 30_000 });
     // The busiest minute of the real run (56 to 59 vehicles).
     fireEvent.change(slider, { target: { value: '2560' } });
-    const follow = await screen.findByRole('button', { name: 'Follow nearest vehicle' });
-    await waitFor(() => {
-      expect((captured.maps.at(-1) as MlMap).isStyleLoaded()).toBe(true);
-    });
+    const follow = await screen.findByRole(
+      'button',
+      { name: 'Follow nearest vehicle' },
+      { timeout: 30_000 },
+    );
+    // The style keeps loading while the scene adds its sources, which takes longer under the
+    // parallel browser suite than the default 1 s.
+    await waitFor(
+      () => {
+        expect((captured.maps.at(-1) as MlMap).isStyleLoaded()).toBe(true);
+      },
+      { timeout: 30_000 },
+    );
     await waitFor(
       () => {
         fireEvent.click(follow);

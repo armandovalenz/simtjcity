@@ -15,8 +15,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
-    "synth": "tsc -p tsconfig.build.json && cdk synth",
-    "diff": "tsc -p tsconfig.build.json && cdk diff"
+    "synth": "tsc -p tsconfig.build.json && cdk synth -c allowPlaceholderCode=true",
+    "diff": "tsc -p tsconfig.build.json && cdk diff",
+    "routes:export": "tsc -p tsconfig.build.json && node dist/bin/export-routes.js"
   },
   "dependencies": {
     "@simtj/contracts": "workspace:*",

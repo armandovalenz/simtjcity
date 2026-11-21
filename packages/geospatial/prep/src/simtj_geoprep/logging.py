@@ -25,6 +25,9 @@ LOG_FIELDS: frozenset[str] = frozenset(
         "outcome",
         "errorCode",
         "count",
+        "reason",  # failing gate code
+        "ids",  # up to 20 comma-joined SUMO IDs (not PII)
+        "metrics",  # compact key=value quality numbers
     }
 )
 LOG_LEVELS: frozenset[str] = frozenset({"debug", "info", "warn", "error"})

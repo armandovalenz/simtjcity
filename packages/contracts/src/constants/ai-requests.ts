@@ -63,3 +63,47 @@ export const GOAL_METRIC: Readonly<Record<PlanningGoal, D02Metric>> = Object.fre
   increase_throughput: 'throughputVehicles',
   reduce_stops: 'meanStopCount',
 });
+
+/**
+ * Failure categories of a planning request (ai-planning-agent design "Error Handling",
+ * A-06, DC-34). A category is the `failureCategory` of the worker's one structured log line
+ * and of the request item; it is not an `ErrorEnvelope` code and no wire shape embeds it, so
+ * it is a vocabulary only. `STRANDED_ARTIFACT` appears in logs only: the request item never
+ * carries it.
+ */
+export const PLANNING_FAILURE_CATEGORIES = Object.freeze([
+  'ATTEMPT_TIMEOUT',
+  'THROTTLED',
+  'MODEL_ERROR',
+  'TOOL_LIMIT',
+  'TOKEN_LIMIT',
+  'OUTPUT_REJECTED',
+  'INDEX_UNAVAILABLE',
+  'PERSIST_FAILED',
+  'REQUEST_TIMEOUT',
+  'STRANDED_ARTIFACT',
+] as const);
+export type PlanningFailureCategory = (typeof PLANNING_FAILURE_CATEGORIES)[number];
+
+/**
+ * Failure categories of an evaluation request (ai-evaluation-agent design, A-02, DC-34).
+ * `STRANDED_ARTIFACT`, `DUPLICATE_EVENT` and `PROJECT_DELETING` appear in logs only.
+ */
+export const EVALUATION_FAILURE_CATEGORIES = Object.freeze([
+  'ATTEMPT_TIMEOUT',
+  'THROTTLED',
+  'MODEL_ERROR',
+  'TOOL_LIMIT',
+  'TOKEN_LIMIT',
+  'OUTPUT_REJECTED',
+  'EVIDENCE_UNAVAILABLE',
+  'EVIDENCE_MISMATCH',
+  'COMPARISON_TOO_LARGE',
+  'VERSION_SKEW',
+  'PERSIST_FAILED',
+  'REQUEST_TIMEOUT',
+  'STRANDED_ARTIFACT',
+  'DUPLICATE_EVENT',
+  'PROJECT_DELETING',
+] as const);
+export type EvaluationFailureCategory = (typeof EVALUATION_FAILURE_CATEGORIES)[number];

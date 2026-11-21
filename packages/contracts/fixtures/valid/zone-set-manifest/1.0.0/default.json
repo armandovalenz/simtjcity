@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "1.0.0",
+  "zoneSetRevisionId": "zones-0001",
+  "parentZoneSetRevisionId": null,
+  "networkRevisionId": "net-0001",
+  "areaId": "area-zona-rio",
+  "zoneCount": 2,
+  "gatewayToleranceMeters": 20,
+  "artifacts": [
+    {
+      "role": "zonesGeojson",
+      "s3Key": "projects/prj-zona-rio/zones/zones-0001/zones.geojson",
+      "checksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "bytes": 4096
+    },
+    {
+      "role": "zonesTaz",
+      "s3Key": "projects/prj-zona-rio/zones/zones-0001/zones.taz.xml",
+      "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "bytes": 2048
+    }
+  ],
+  "createdBy": "00000000-0000-0000-0000-000000000000",
+  "createdAt": "2026-01-02T03:04:05.000Z",
+  "origin": "DEFAULT",
+  "assumptionsVersion": "default-demand-1.0.0"
+}

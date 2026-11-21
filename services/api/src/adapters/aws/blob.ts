@@ -1,3 +1,4 @@
+import { tagAwsErrors } from '../../log/failure.js';
 import {
   DeleteObjectCommand,
   DeleteObjectsCommand,
@@ -46,6 +47,7 @@ export class AwsBlob implements Blob {
 
   constructor(options: AwsBlobOptions) {
     this.client = options.client;
+    tagAwsErrors(options.client);
     this.bucket = options.bucket;
   }
 

@@ -17,7 +17,12 @@
 // as an invalid index.
 
 import { z } from 'zod';
-import { boundedArray, boundedInt, boundedNumber, boundedPositiveNumber } from '../primitives/bounded.js';
+import {
+  boundedArray,
+  boundedInt,
+  boundedNumber,
+  boundedPositiveNumber,
+} from '../primitives/bounded.js';
 import { PositionSchema } from '../primitives/geo.js';
 import { ID_SCHEMAS, SumoIdSchema } from '../primitives/ids.js';
 import { schemaVersionField } from '../primitives/schema-version.js';

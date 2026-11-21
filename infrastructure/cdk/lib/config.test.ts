@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import cdkJson from '../cdk.json' with { type: 'json' };
@@ -51,9 +54,33 @@ function validBlock(env: EnvName): Record<string, unknown> {
     tileAttribution: '© MapTiler © OpenStreetMap contributors',
     iotLoggingOwner: 'demo',
     githubRepo: 'forkork/simtjcity',
+    githubOwnerId: 60020693,
+    githubRepoId: 1440599644,
   };
 }
 
+describe('loadConfig — UNSET placeholders from the deploy workflow', () => {
+  it('accepts UNSET for digests, tileApiKey and both hosted zone ids', () => {
+    const cfg = loadConfig(
+      reader(
+        {
+          env: 'dev',
+          region: 'us-west-2',
+          sumoImageDigest: 'UNSET',
+          planningImageDigest: 'UNSET',
+          evaluationImageDigest: 'UNSET',
+          tileApiKey: 'UNSET',
+          webHostedZoneId: 'UNSET',
+          sesHostedZoneId: 'UNSET',
+        },
+        COMMITTED,
+      ),
+      {},
+    );
+    expect(cfg.web.hostedZoneId).toBe('UNSET');
+    expect(cfg.tiles.apiKey).toBe('UNSET');
+  });
+});
 describe('loadConfig — happy path', () => {
   it('loads the committed cdk.json for dev with region via -c and UNSET zones/tileApiKey', () => {
     const cfg = loadConfig(reader({ env: 'dev', region: 'us-west-2' }, COMMITTED), {});
@@ -70,10 +97,13 @@ describe('loadConfig — happy path', () => {
     expect(cfg.observability.retentionDays).toBe(30);
     expect(cfg.observability.logLevel).toBe('DEBUG');
     expect(cfg.removal).toEqual({ stateful: 'DESTROY', deletionProtection: false });
+    // dev creates the forkork.com domain identity; the zone id stays UNSET until
+    // the deploy workflow passes sesHostedZoneId.
     expect(cfg.ses.mode).toEqual({
-      kind: 'DOMAIN_EXISTING',
+      kind: 'DOMAIN_CREATE',
       domain: 'forkork.com',
       localPart: 'noreply',
+      hostedZoneId: 'UNSET',
     });
     expect(cfg.ses.senderAddress).toBe('noreply@forkork.com');
   });
@@ -297,3 +327,27 @@ function catchError(fn: () => unknown): ConfigError {
   }
   throw new Error('expected the call to throw');
 }
+
+describe('loadConfig — webDistPath', () => {
+  const load = (value: unknown): ReturnType<typeof loadConfig> =>
+    loadConfig(reader({ env: 'dev', region: 'us-west-2', webDistPath: value }, COMMITTED), {});
+
+  it('is undefined when unset or the UNSET placeholder', () => {
+    expect(load(undefined).web.distPath).toBeUndefined();
+    expect(load('UNSET').web.distPath).toBeUndefined();
+  });
+
+  it('accepts a directory holding index.html and rejects anything else', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'simtj-dist-cfg-'));
+    try {
+      expect(() => load(dir)).toThrow('SIMTJ_CONFIG_INVALID: webDistPath');
+      writeFileSync(join(dir, 'index.html'), '<!doctype html>');
+      expect(load(dir).web.distPath).toBe(dir);
+      expect(() => load(join(dir, 'index.html'))).toThrow('SIMTJ_CONFIG_INVALID: webDistPath');
+      expect(() => load(join(dir, 'missing'))).toThrow('SIMTJ_CONFIG_INVALID: webDistPath');
+      expect(() => load('')).toThrow('SIMTJ_CONFIG_INVALID: webDistPath');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

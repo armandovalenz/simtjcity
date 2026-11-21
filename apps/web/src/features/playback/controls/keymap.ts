@@ -6,7 +6,8 @@ export type KeyAction =
   | { kind: 'togglePlay' }
   | { kind: 'step'; dir: 1 | -1 }
   | { kind: 'seekBy'; seconds: number }
-  | { kind: 'speed'; dir: 1 | -1 };
+  | { kind: 'speed'; dir: 1 | -1 }
+  | { kind: 'toggleRepeat' };
 
 export interface KeyLike {
   key: string;
@@ -32,6 +33,9 @@ export function keyToAction(e: KeyLike): KeyAction | null {
       return { kind: 'speed', dir: -1 };
     case ']':
       return { kind: 'speed', dir: 1 };
+    case 'l':
+    case 'L':
+      return { kind: 'toggleRepeat' };
     default:
       return null;
   }

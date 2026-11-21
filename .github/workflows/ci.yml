@@ -2,11 +2,9 @@ name: CI
 
 # Requirement 6 (REQ-INFRASTRUCTURE-SECURITY-06): every pull request to main and
 # every push to main runs the same gates development agents run locally.
+# Manual-only by owner decision. Start a run: gh workflow run ci.yml --ref <branch>
 on:
-  pull_request:
-    branches: [main]
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 # 6.9: least privilege at the workflow level. Read-only contents, and the
 # workflow requests no OIDC token permission — CI never assumes an AWS role.

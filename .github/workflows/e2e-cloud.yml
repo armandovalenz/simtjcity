@@ -1,0 +1,90 @@
+name: E2E cloud
+# R-INF-1 (integrated-e2e A-02, A-04): the Cloud_Mode suite against `dev`.
+# Manual only: workflow_dispatch, never a pull_request, push or schedule trigger,
+# and this workflow deploys nothing. The `e2e-cloud` environment must be
+# configured with required reviewers in the repository settings. AWS access is
+# GitHub OIDC only (no stored key); the role's trust policy must accept only
+# `environment:e2e-cloud` (R-INF-4, not yet created by the CDK).
+on:
+  workflow_dispatch:
+    inputs:
+      approvedBy:
+        description: GitHub handle of the human approving this cloud run
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: e2e-cloud
+  cancel-in-progress: false
+jobs:
+  e2e-cloud:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    environment: e2e-cloud
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+    env:
+      SIMTJ_E2E_MODE: cloud
+      SIMTJ_E2E_ENV: dev
+      SIMTJ_E2E_CI_ENVIRONMENT: e2e-cloud
+      SIMTJ_E2E_APPROVED_BY: ${{ inputs.approvedBy }}
+      SIMTJ_E2E_PRIOR_EVIDENCE_DIR: tests/e2e/.output/prior-evidence
+      AWS_REGION: ${{ vars.AWS_REGION }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@7088e561eb65bb68695d245aa206f005ef30921d # v4.1.0
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm build
+      # Read-only role (R-INF-4) via OIDC. E2E_CLOUD_ROLE is a repository
+      # variable naming that role; the job fails here until it exists.
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.E2E_CLOUD_ROLE }}
+          aws-region: ${{ vars.AWS_REGION }}
+      # 15.11: evidence.json artifacts of this workflow's own runs of the last 7 days.
+      - name: Download prior evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$SIMTJ_E2E_PRIOR_EVIDENCE_DIR"
+          since="$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)"
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=e2e-cloud-evidence&per_page=100" \
+            --jq ".artifacts[] | select(.expired == false and .created_at >= \"${since}\") | .id" |
+          while read -r id; do
+            gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}/zip" > "/tmp/evidence-${id}.zip"
+            unzip -o -j "/tmp/evidence-${id}.zip" evidence.json -d "$SIMTJ_E2E_PRIOR_EVIDENCE_DIR/${id}" || true
+          done
+      - name: Install Chromium
+        run: pnpm --filter @simtj/e2e exec playwright install --with-deps chromium
+      - name: E2E (Cloud_Mode)
+        run: pnpm test:e2e
+      - name: Upload E2E output
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: e2e-cloud-output
+          path: tests/e2e/.output/**
+          if-no-files-found: ignore
+          retention-days: 14
+      # Own artifact so later runs can find it; retention of 14 days covers 15.11's 7.
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: e2e-cloud-evidence
+          path: tests/e2e/.output/evidence.json
+          if-no-files-found: ignore
+          retention-days: 14

@@ -2,6 +2,7 @@
 import { useId, type ChangeEvent, type ReactElement } from 'react';
 import { useLocale, useT } from '../../shared/i18n/i18n';
 import { isSupportedLocale } from '../../shared/i18n/locale';
+import { SelectField } from '../../shared/ui';
 
 export function LanguageSwitcher(): ReactElement {
   const t = useT();
@@ -12,12 +13,9 @@ export function LanguageSwitcher(): ReactElement {
     if (isSupportedLocale(next)) setLocale(next);
   };
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-      <label htmlFor={id}>{t('nav.language')}</label>
-      <select id={id} value={locale} onChange={onChange}>
-        <option value="es-MX">{t('locale.esMX')}</option>
-        <option value="en-US">{t('locale.enUS')}</option>
-      </select>
-    </div>
+    <SelectField inline label={t('nav.language')} id={id} value={locale} onChange={onChange}>
+      <option value="es-MX">{t('locale.esMX')}</option>
+      <option value="en-US">{t('locale.enUS')}</option>
+    </SelectField>
   );
 }

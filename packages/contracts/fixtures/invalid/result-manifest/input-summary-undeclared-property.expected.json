@@ -1,0 +1,15 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/inputSummary/x"
+  ],
+  "fieldCodes": {
+    "/inputSummary/x": "UNDECLARED_PROPERTY"
+  },
+  "criteria": [
+    "5.4"
+  ],
+  "refinements": [
+    "RF-08"
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "schemaVersion": "1.0.1",
+  "settingsVersion": "1.0.0",
+  "projection": "+proj=utm +zone=11 +datum=WGS84 +units=m +no_defs",
+  "bufferMeters": 300,
+  "highwayTypes": [
+    "primary"
+  ],
+  "includeTransit": true,
+  "maxUnreachableEdgeShare": 0,
+  "vehiclePermittedClass": "passenger",
+  "netconvertVersion": "1.20.0",
+  "netconvertOptions": [
+    {
+      "name": "--junctions.join",
+      "value": "true"
+    }
+  ],
+  "transitRouteTypes": [
+    "bus"
+  ],
+  "defaultHeadwayMinutes": 15,
+  "transitRouteHeadwaySources": [
+    {
+      "routeId": "osm-route-1",
+      "source": "DEFAULT"
+    }
+  ],
+  "excludedTransitRoutes": [
+    {
+      "osmRelationId": 2,
+      "reason": "TOO_FEW_MAPPED_STOPS"
+    }
+  ],
+  "qualityGates": {
+    "maxVehicleComponents": 1,
+    "maxDeadEndShare": 0.15,
+    "minNameCoverage": 0.5,
+    "maxServiceEdgeShare": 0.1,
+    "maxExtentToBoxDiagonalRatio": 1001
+  },
+  "extractRules": {
+    "clipWaysToBufferPlusNodes": true,
+    "excludedServiceValues": [
+      "driveway"
+    ],
+    "roadGapBoundMeters": 60
+  }
+}

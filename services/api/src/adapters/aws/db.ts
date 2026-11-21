@@ -1,3 +1,4 @@
+import { tagAwsErrors } from '../../log/failure.js';
 import {
   BatchGetCommand,
   BatchWriteCommand,
@@ -59,6 +60,7 @@ export class AwsDb implements Db {
 
   constructor(options: AwsDbOptions) {
     this.client = options.client;
+    tagAwsErrors(options.client);
     this.clock = options.clock;
     this.tableNames = { projects: options.projectsTable, simulations: options.simulationsTable };
     this.indexNames = {

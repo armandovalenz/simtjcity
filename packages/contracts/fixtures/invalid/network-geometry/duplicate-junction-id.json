@@ -1,0 +1,278 @@
+{
+  "schemaVersion": "1.0.0",
+  "networkRevisionId": "net-zonario01",
+  "sumoVersion": "1.28.0",
+  "generatedFrom": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "counts": {
+    "edges": 3,
+    "lanes": 4,
+    "connections": 2,
+    "junctions": 2
+  },
+  "bboxWgs84": [
+    -117.0004,
+    32.44998,
+    -116.9988,
+    32.4505
+  ],
+  "lanes": [
+    {
+      "laneId": "-100#0_0",
+      "edgeId": "-100#0",
+      "index": 0,
+      "shape": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -117.0004,
+            32.4500112
+          ],
+          [
+            -116.9996,
+            32.4500112
+          ]
+        ]
+      },
+      "widthMeters": 3.2,
+      "speedMps": 13.89,
+      "allow": [
+        "private",
+        "emergency",
+        "authority",
+        "army",
+        "vip",
+        "passenger",
+        "hov",
+        "taxi",
+        "bus",
+        "coach",
+        "delivery",
+        "truck",
+        "trailer",
+        "motorcycle",
+        "moped",
+        "evehicle",
+        "custom1",
+        "custom2",
+        "bicycle"
+      ],
+      "lengthMeters": 40.0
+    },
+    {
+      "laneId": "-100#0_1",
+      "edgeId": "-100#0",
+      "index": 1,
+      "shape": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -117.0004,
+            32.45004
+          ],
+          [
+            -116.9996,
+            32.45004
+          ]
+        ]
+      },
+      "widthMeters": 3.2,
+      "speedMps": 13.89,
+      "allow": [
+        "private",
+        "emergency",
+        "authority",
+        "army",
+        "vip",
+        "passenger",
+        "hov",
+        "taxi",
+        "bus",
+        "coach",
+        "delivery",
+        "truck",
+        "trailer",
+        "motorcycle",
+        "moped",
+        "evehicle",
+        "custom1",
+        "custom2"
+      ],
+      "lengthMeters": 40.0
+    },
+    {
+      "laneId": "101#0_0",
+      "edgeId": "101#0",
+      "index": 0,
+      "shape": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -116.9996,
+            32.4500112
+          ],
+          [
+            -116.9988,
+            32.4500112
+          ]
+        ]
+      },
+      "widthMeters": 3.2,
+      "speedMps": 13.89,
+      "allow": [
+        "private",
+        "emergency",
+        "authority",
+        "army",
+        "vip",
+        "passenger",
+        "hov",
+        "taxi",
+        "bus",
+        "coach",
+        "delivery",
+        "truck",
+        "trailer",
+        "motorcycle",
+        "moped",
+        "evehicle",
+        "custom1",
+        "custom2",
+        "bicycle"
+      ],
+      "lengthMeters": 40.0
+    },
+    {
+      "laneId": "102#0_0",
+      "edgeId": "102#0",
+      "index": 0,
+      "shape": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -116.9998,
+            32.45007
+          ],
+          [
+            -116.9998,
+            32.4505
+          ]
+        ]
+      },
+      "widthMeters": 2.0,
+      "speedMps": 3.65,
+      "allow": [
+        "pedestrian",
+        "bicycle"
+      ],
+      "lengthMeters": 48.0
+    }
+  ],
+  "connections": [
+    {
+      "id": ":j1_0_0",
+      "fromLaneId": "-100#0_0",
+      "toLaneId": "101#0_0",
+      "viaLaneId": ":j1_0_0",
+      "junctionId": "j1",
+      "shape": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -116.9996,
+            32.4500112
+          ],
+          [
+            -116.99958,
+            32.4500112
+          ],
+          [
+            -116.99956,
+            32.4500112
+          ]
+        ]
+      },
+      "direction": "s",
+      "state": "O",
+      "tlsLinkIndex": 0,
+      "tlsId": "j1"
+    },
+    {
+      "id": ":j1_1_0",
+      "fromLaneId": "-100#0_1",
+      "toLaneId": "101#0_0",
+      "viaLaneId": ":j1_1_0",
+      "junctionId": "j1",
+      "shape": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -116.9996,
+            32.45004
+          ],
+          [
+            -116.99958,
+            32.45003
+          ],
+          [
+            -116.99956,
+            32.4500112
+          ]
+        ]
+      },
+      "direction": "r",
+      "state": "O",
+      "tlsLinkIndex": 1,
+      "tlsId": "j1"
+    }
+  ],
+  "junctions": [
+    {
+      "junctionId": "j1",
+      "type": "traffic_light",
+      "position": [
+        -116.99958,
+        32.45003
+      ],
+      "shape": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -116.99962,
+              32.44998
+            ],
+            [
+              -116.99954,
+              32.44998
+            ],
+            [
+              -116.99954,
+              32.45008
+            ],
+            [
+              -116.99962,
+              32.45008
+            ],
+            [
+              -116.99962,
+              32.44998
+            ]
+          ]
+        ]
+      },
+      "signalized": true,
+      "tlsId": "j1"
+    },
+    {
+      "junctionId": "j1",
+      "type": "dead_end",
+      "position": [
+        -116.9988,
+        32.4500112
+      ],
+      "shape": null,
+      "signalized": false,
+      "tlsId": null
+    }
+  ]
+}

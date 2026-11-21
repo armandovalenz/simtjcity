@@ -1,1 +1,83 @@
-{"artifactChecksums":[{"checksum":"sha256:4c2b77278a29b36e5a63f105829d0fb437688c9c87f1b72ba6c1840318da258d","s3Key":"projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/candidate-id-map.json"},{"checksum":"sha256:1d72ee76f893270f657747c2117d1ef2dbadbbfe3d3e78e705f89de153d2d426","s3Key":"projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/candidate-routes.rou.xml.gz"},{"checksum":"sha256:463964ce350377f6286b099e30efa54f381f7033ab74115e0b913bab4c0b138d","s3Key":"projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/metrics.json"},{"checksum":"sha256:1ec640fd77bdf6366bd06319b0f92e325f4a412aa3085ca2402598f898b86301","s3Key":"projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/run.sumocfg"},{"checksum":"sha256:5b81b76650c6df893f4454a427cb1260dc65901323775563e2477be3be926b21","s3Key":"projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/stats.xml"},{"checksum":"sha256:15fd08dab2d115367a2ecf61ee6194481033d87e2dd292b4ada7c3054faacf73","s3Key":"projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/summary.xml.gz"},{"checksum":"sha256:4a2ec81a2f4ef92d0a8d159cf6dc6a8897d5e11a1d641bc98c1e8836a15d2160","s3Key":"projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/trajectories-0001.json.gz"},{"checksum":"sha256:2af4ff8f66722931774078cb4e01ed66e6c3383e034d9d7f8ce8fc6c0b7c27fc","s3Key":"projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/tripinfo.xml.gz"}],"candidateIdMapKey":"projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/candidate-id-map.json","correlationId":"50a4ef84-8744-584e-95cf-f1a044695e5d","demandRevisionId":"demand-fixture-zona-rio-v1","durationSeconds":120,"labels":["SIMULATED","SYNTHETIC_DEMAND"],"metricsKey":"projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/metrics.json","networkRevisionId":"net-fixture-zona-rio-v1","routability":{"byVehicleClass":{"bicycle":{"requestedTrips":0,"routedTrips":0,"unroutableTrips":0},"coach":{"requestedTrips":0,"routedTrips":0,"unroutableTrips":0},"delivery":{"requestedTrips":0,"routedTrips":0,"unroutableTrips":0},"motorcycle":{"requestedTrips":0,"routedTrips":0,"unroutableTrips":0},"passenger":{"requestedTrips":250,"routedTrips":250,"unroutableTrips":0},"taxi":{"requestedTrips":0,"routedTrips":0,"unroutableTrips":0},"trailer":{"requestedTrips":0,"routedTrips":0,"unroutableTrips":0},"truck":{"requestedTrips":50,"routedTrips":50,"unroutableTrips":0}},"requestedTrips":300,"routedTrips":300,"unroutableTrips":0},"runFingerprint":"sha256:39a3e30f66b632be7b527a9bb5bdf5373336fb7c17cf8fed4fc21c092f1c1090","runId":"run-local-42-d6864ce0","scenarioVersionId":"v000001","schemaVersion":"1.0.0","seed":42,"stageTimings":{"patchApplySeconds":0.007,"rerouteSeconds":0.63,"simulationSeconds":0.002,"uploadSeconds":0.003},"status":"SUCCEEDED","sumoConfigChecksum":"sha256:1ec640fd77bdf6366bd06319b0f92e325f4a412aa3085ca2402598f898b86301","sumoVersion":"1.28.0-fake","teleportCount":0,"trajectoryKeys":["projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/trajectories-0001.json.gz"],"vehicleCounts":{"arrived":1,"arrivedTransitBuses":0,"inserted":9,"running":8,"waiting":0}}
+{
+  "artifactChecksums": [
+    {
+      "checksum": "sha256:4c2b77278a29b36e5a63f105829d0fb437688c9c87f1b72ba6c1840318da258d",
+      "s3Key": "projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/candidate-id-map.json"
+    },
+    {
+      "checksum": "sha256:1d72ee76f893270f657747c2117d1ef2dbadbbfe3d3e78e705f89de153d2d426",
+      "s3Key": "projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/candidate-routes.rou.xml.gz"
+    },
+    {
+      "checksum": "sha256:463964ce350377f6286b099e30efa54f381f7033ab74115e0b913bab4c0b138d",
+      "s3Key": "projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/metrics.json"
+    },
+    {
+      "checksum": "sha256:1ec640fd77bdf6366bd06319b0f92e325f4a412aa3085ca2402598f898b86301",
+      "s3Key": "projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/run.sumocfg"
+    },
+    {
+      "checksum": "sha256:5b81b76650c6df893f4454a427cb1260dc65901323775563e2477be3be926b21",
+      "s3Key": "projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/stats.xml"
+    },
+    {
+      "checksum": "sha256:15fd08dab2d115367a2ecf61ee6194481033d87e2dd292b4ada7c3054faacf73",
+      "s3Key": "projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/summary.xml.gz"
+    },
+    {
+      "checksum": "sha256:4a2ec81a2f4ef92d0a8d159cf6dc6a8897d5e11a1d641bc98c1e8836a15d2160",
+      "s3Key": "projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/trajectories-0001.json.gz"
+    },
+    {
+      "checksum": "sha256:2af4ff8f66722931774078cb4e01ed66e6c3383e034d9d7f8ce8fc6c0b7c27fc",
+      "s3Key": "projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/tripinfo.xml.gz"
+    }
+  ],
+  "candidateIdMapKey": "projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/candidate-id-map.json",
+  "correlationId": "50a4ef84-8744-584e-95cf-f1a044695e5d",
+  "demandRevisionId": "demand-fixture-zona-rio-v1",
+  "durationSeconds": 120,
+  "labels": ["SIMULATED", "SYNTHETIC_DEMAND"],
+  "metricsKey": "projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/metrics.json",
+  "networkRevisionId": "net-fixture-zona-rio-v1",
+  "routability": {
+    "byVehicleClass": {
+      "bicycle": { "requestedTrips": 0, "routedTrips": 0, "unroutableTrips": 0 },
+      "coach": { "requestedTrips": 0, "routedTrips": 0, "unroutableTrips": 0 },
+      "delivery": { "requestedTrips": 0, "routedTrips": 0, "unroutableTrips": 0 },
+      "motorcycle": { "requestedTrips": 0, "routedTrips": 0, "unroutableTrips": 0 },
+      "passenger": { "requestedTrips": 250, "routedTrips": 250, "unroutableTrips": 0 },
+      "taxi": { "requestedTrips": 0, "routedTrips": 0, "unroutableTrips": 0 },
+      "trailer": { "requestedTrips": 0, "routedTrips": 0, "unroutableTrips": 0 },
+      "truck": { "requestedTrips": 50, "routedTrips": 50, "unroutableTrips": 0 }
+    },
+    "requestedTrips": 300,
+    "routedTrips": 300,
+    "unroutableTrips": 0
+  },
+  "runFingerprint": "sha256:39a3e30f66b632be7b527a9bb5bdf5373336fb7c17cf8fed4fc21c092f1c1090",
+  "runId": "run-local-42-d6864ce0",
+  "scenarioVersionId": "v000001",
+  "schemaVersion": "1.0.0",
+  "seed": 42,
+  "stageTimings": {
+    "patchApplySeconds": 0.007,
+    "rerouteSeconds": 0.63,
+    "simulationSeconds": 0.002,
+    "uploadSeconds": 0.003
+  },
+  "status": "SUCCEEDED",
+  "sumoConfigChecksum": "sha256:1ec640fd77bdf6366bd06319b0f92e325f4a412aa3085ca2402598f898b86301",
+  "sumoVersion": "1.28.0-fake",
+  "teleportCount": 0,
+  "trajectoryKeys": [
+    "projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs/trajectories-0001.json.gz"
+  ],
+  "vehicleCounts": {
+    "arrived": 1,
+    "arrivedTransitBuses": 0,
+    "inserted": 9,
+    "running": 8,
+    "waiting": 0
+  }
+}

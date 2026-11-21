@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/items/0/boundary/coordinates/0/0/0"
+  ],
+  "fieldCodes": {
+    "/items/0/boundary/coordinates/0/0/0": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

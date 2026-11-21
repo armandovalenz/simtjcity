@@ -194,4 +194,33 @@ describe('SesVerificationWaiter', () => {
       IdentityArn: IDENTITY_ARN,
     });
   });
+
+  it('uses no AWS-managed policy and enables waiter state machine logging', () => {
+    const s = stack();
+    new SesVerificationWaiter(s, 'Waiter', { identity: IDENTITY, identityArn: IDENTITY_ARN });
+    const template = Template.fromStack(s);
+
+    // Every role is authored with inline log permissions: no managed policy.
+    const roles = Object.values(template.findResources('AWS::IAM::Role')) as {
+      Properties: { ManagedPolicyArns?: unknown };
+    }[];
+    expect(roles.length).toBeGreaterThanOrEqual(5);
+    expect(JSON.stringify(roles)).not.toContain('AWSLambdaBasicExecutionRole');
+    for (const role of roles) {
+      expect(role.Properties.ManagedPolicyArns).toBeUndefined();
+    }
+
+    // The waiter state machine logs ALL events without execution data.
+    template.hasResourceProperties('AWS::StepFunctions::StateMachine', {
+      LoggingConfiguration: { Level: 'ALL', IncludeExecutionData: false },
+    });
+
+    // Every Lambda function writes to an explicit log group.
+    const fns = Object.values(template.findResources('AWS::Lambda::Function')) as {
+      Properties: { LoggingConfig?: { LogGroup?: unknown } };
+    }[];
+    for (const fn of fns) {
+      expect(fn.Properties.LoggingConfig?.LogGroup).toBeDefined();
+    }
+  });
 });

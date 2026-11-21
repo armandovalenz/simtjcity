@@ -5,7 +5,7 @@
 // literal name `SimTJ-Shared-CiAccess` and the validated `githubRepo` slug — not
 // per-Environment. The config and the `githubRepo` prop are both derived from
 // the committed `cdk.json` through the same `loadConfig(reader, {})` pattern the
-// sibling stack tests use (the committed slug is `forkork/simtjcity`), so these
+// sibling stack tests use (the committed slug is `armandovalenz/simtjcity`), so these
 // assertions pin exactly the GitHub OIDC trust surface Requirement 16 promises:
 //
 //   - one GitHub Actions OIDC provider (`Custom::AWSCDKOpenIdConnectProvider`)
@@ -15,7 +15,7 @@
 //     `SimTJ-Shared-Deploy-demo`, `SimTJ-Shared-Diff` — each federated on that
 //     provider and capped at a 3,600 s (`MaxSessionDuration`) session (16.4);
 //   - each deploy role's trust `StringEquals` pins `:sub` =
-//     `repo:forkork/simtjcity:environment:<env>` and `:aud` =
+//     `repo:armandovalenz@60020693/simtjcity@1440599644:environment:<env>` and `:aud` =
 //     `sts.amazonaws.com` (16.2); the diff role's trust `StringLike` pins `:sub`
 //     over BOTH `<env>-plan` subjects and `StringEquals` pins `:aud` (16.3);
 //   - each deploy role grants exactly `sts:AssumeRole` on the bootstrap roles in
@@ -50,7 +50,8 @@ const SUB_CLAIM = 'token.actions.githubusercontent.com:sub';
 const AUD_CLAIM = 'token.actions.githubusercontent.com:aud';
 
 /** The committed slug in `cdk.json`; read from config, asserted here for clarity. */
-const COMMITTED_REPO = 'forkork/simtjcity';
+const COMMITTED_REPO = 'armandovalenz/simtjcity';
+const SUBJECT_PREFIX = 'repo:armandovalenz@60020693/simtjcity@1440599644';
 
 const COMMITTED = (cdkJson as { context: { environments: Record<string, unknown> } }).context
   .environments;
@@ -79,6 +80,8 @@ function ciAccessStack(top: Record<string, unknown> = {}): CiAccessStack {
   return new CiAccessStack(new App(), CI_ACCESS_STACK_NAME, {
     config: cfg,
     githubRepo: cfg.githubRepo as string,
+    githubOwnerId: cfg.githubOwnerId as number,
+    githubRepoId: cfg.githubRepoId as number,
   });
 }
 
@@ -194,7 +197,7 @@ describe('Feature: infrastructure-security — CI_Access_Stack (R16)', () => {
               Principal: { Federated: Match.anyValue() },
               Condition: {
                 StringEquals: {
-                  [SUB_CLAIM]: `repo:${COMMITTED_REPO}:environment:${env}`,
+                  [SUB_CLAIM]: `${SUBJECT_PREFIX}:environment:${env}`,
                   [AUD_CLAIM]: GITHUB_OIDC_AUDIENCE,
                 },
               },
@@ -217,8 +220,8 @@ describe('Feature: infrastructure-security — CI_Access_Stack (R16)', () => {
             Condition: {
               StringLike: {
                 [SUB_CLAIM]: [
-                  `repo:${COMMITTED_REPO}:environment:dev-plan`,
-                  `repo:${COMMITTED_REPO}:environment:demo-plan`,
+                  `${SUBJECT_PREFIX}:environment:dev-plan`,
+                  `${SUBJECT_PREFIX}:environment:demo-plan`,
                 ],
               },
               StringEquals: { [AUD_CLAIM]: GITHUB_OIDC_AUDIENCE },
@@ -263,15 +266,21 @@ describe('Feature: infrastructure-security — CI_Access_Stack (R16)', () => {
       const statement = statementWithSid(templateFor(), IAM_POLICY, 'AssumeCdkBootstrapRoles');
       expect(statement.Action).toBe('sts:AssumeRole');
       expect(statement.Effect).toBe('Allow');
-      // Three bootstrap role functions in each of the two regions = six ARNs.
+      // Exactly deploy, lookup and file-publishing in each of two regions = six
+      // ARNs. image-publishing is absent: no stack has a Docker image asset.
       const resources = statement.Resource as unknown[];
       expect(resources).toHaveLength(6);
-      const joined = JSON.stringify(resources);
-      for (const fn of ['deploy', 'file-publishing', 'image-publishing']) {
-        expect(joined).toContain(`cdk-hnb659fds-${fn}-role-`);
-      }
-      expect(joined).toContain('-us-west-2');
-      expect(joined).toContain('-us-east-1');
+      const expected = ['deploy', 'lookup', 'file-publishing'].flatMap((fn) =>
+        ['us-west-2', 'us-east-1'].map((region) => `${fn}@${region}`),
+      );
+      const seen = resources.map((r) => {
+        const flat = JSON.stringify(r);
+        const fn = /cdk-hnb659fds-([a-z-]+)-role-/.exec(flat)?.[1] ?? '';
+        const regions = flat.match(/us-west-2|us-east-1/g) ?? [];
+        return `${fn}@${regions[regions.length - 1] ?? ''}`;
+      });
+      expect(seen.sort()).toEqual(expected.sort());
+      expect(JSON.stringify(resources)).not.toContain('image-publishing');
       // The fragment identifies which role the test is scoped to; the shared Sid
       // appears once per deploy role, so re-assert the role exists.
       expect(allActions(templateFor(), fragment)).toContain('sts:AssumeRole');
@@ -411,5 +420,31 @@ describe('Feature: infrastructure-security — CI_Access_Stack (R16)', () => {
   it('accepts the committed valid slug without throwing (gate passes)', () => {
     expect(() => config()).not.toThrow();
     expect(config().githubRepo).toBe(COMMITTED_REPO);
+  });
+  it('rejects a missing or non-positive githubOwnerId / githubRepoId', () => {
+    for (const key of ['githubOwnerId', 'githubRepoId']) {
+      for (const bad of [0, -1, 1.5, 'abc']) {
+        expect(() =>
+          loadConfig(reader({ env: 'dev', region: 'us-west-2', [key]: bad }), {}),
+        ).toThrow(`SIMTJ_CONFIG_INVALID: ${key}`);
+      }
+    }
+  });
+  it('requires both ids when githubRepo is set (MISSING)', () => {
+    for (const key of ['githubOwnerId', 'githubRepoId']) {
+      const stripped = Object.fromEntries(
+        Object.entries(COMMITTED).map(([name, value]) => {
+          const rest = Object.fromEntries(
+            Object.entries(value as Record<string, unknown>).filter(([k]) => k !== key),
+          );
+          return [name, rest];
+        }),
+      );
+      const r: ContextReader = {
+        tryGetContext: (k: string): unknown =>
+          k === 'environments' ? stripped : { env: 'dev', region: 'us-west-2' }[k],
+      };
+      expect(() => loadConfig(r, {})).toThrow(`SIMTJ_CONFIG_MISSING: ${key}`);
+    }
   });
 });

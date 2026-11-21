@@ -190,7 +190,10 @@ export type RunResultUrl = z.infer<typeof RunResultUrlSchema>;
 export const RunResultsViewSchema = z.strictObject({
   run: RunSchema,
   manifest: ResultManifestSchema,
-  /** The metrics key, each trajectory key and, when listed, the edge metrics key (X-02, DC-32). */
+  /**
+   * The metrics key, each trajectory key, each signal state key and, when listed, the edge metrics key
+   * (X-02, DC-32, DC-44).
+   */
   urls: boundedArray(RunResultUrlSchema, 'MAX_RESULT_URLS'),
 });
 export type RunResultsView = z.infer<typeof RunResultsViewSchema>;

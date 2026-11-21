@@ -81,6 +81,8 @@ const map = (): FakeMap => {
 const SAMPLE = {
   runId: FAKE_RUN_ID,
   simTimeSeconds: 10,
+  part: 1,
+  partCount: 1,
   vehicles: [
     { vehicleId: 'v1', position: [-117.02, 32.52], speedMps: 5, headingDeg: 90 },
     { vehicleId: 'v2', position: [-117.019, 32.521], speedMps: 6, headingDeg: 90 },

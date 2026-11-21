@@ -1,0 +1,26 @@
+{
+  "caseId": "e2e-slice",
+  "expect": {
+    "comparable": true,
+    "kind": "comparable",
+    "status": "SUCCEEDED"
+  },
+  "fixture": "comparable",
+  "label": "AUTHORED CASE over FIXTURE data for integrated-e2e R-EV-1: scripted model turns, not a live model",
+  "request": {
+    "goal": "reduce_travel_time",
+    "locale": "en-US"
+  },
+  "turns": [
+    {
+      "tools": [
+        "get_comparison_result",
+        "get_run_manifests",
+        "get_patch_set_diff"
+      ]
+    },
+    {
+      "final": "accepted"
+    }
+  ]
+}

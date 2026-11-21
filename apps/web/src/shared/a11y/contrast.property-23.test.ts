@@ -34,7 +34,6 @@ describe('shipped color tokens', () => {
       contrastRatio(COLOR_TOKENS['--label-fg'], COLOR_TOKENS['--label-bg']),
     ).toBeGreaterThanOrEqual(4.5);
   });
-
   it('keeps --focus-ring on each surface at 3:1 or more', () => {
     for (const surface of ['--surface', '--surface-raised'] as const) {
       expect(
@@ -42,13 +41,13 @@ describe('shipped color tokens', () => {
       ).toBeGreaterThanOrEqual(3);
     }
   });
-
   it('keeps tokens.css in step with tokens.ts and declares the 2 px focus outline', () => {
     const css = readFileSync(join(import.meta.dirname, 'tokens.css'), 'utf8');
     for (const [name, value] of Object.entries(COLOR_TOKENS)) {
       expect(css).toContain(`${name}: ${value};`);
     }
-    expect(css).toMatch(/outline:\s*2px solid var\(--focus-ring\)/);
-    expect(css).toMatch(/outline-offset:\s*2px/);
+    expect(css).toMatch(/outline:\s*var\(--focus-ring-width\) solid var\(--focus-ring\)/);
+    expect(css).toMatch(/--focus-ring-width:\s*2px/);
+    expect(css).toMatch(/--focus-ring-offset:\s*2px/);
   });
 });

@@ -78,7 +78,7 @@ modify source data.
 
 ## Product decisions
 
-Resolved on 2026-10-31. The full register, D-01 to D-12, is in
+Resolved on 2026-10-31. The full register, D-01 to D-15, is in
 `docs/AIDLC_SPEC_MAP.md`.
 
 - **Study-area selection (D-01, refined by D-14):** a fixed Zona Río
@@ -88,6 +88,9 @@ Resolved on 2026-10-31. The full register, D-01 to D-12, is in
   Admin-drawn zones, including surrounding zones outside the study area, per
   vehicle class and time slice. Buses come only from transit lines. Every
   volume is an assumption and is labeled synthetic.
+- **Default synthetic demand (D-15):** a `READY` study area gets a default zone
+  set and demand revision automatically, built from documented assumptions and
+  labeled synthetic. An Admin can replace it.
 - **Comparison metric set (D-02):** `meanTravelTimeSeconds`,
   `meanWaitingTimeSeconds`, `totalDelaySeconds`, `throughputVehicles`,
   `meanStopCount`.

@@ -39,6 +39,14 @@ function fakeWorker(fail?: WorkerFailureCategory): ChunkWorkerPort & { calls: nu
         decodeMs: 1,
       });
     }),
+    decodeSignal: vi.fn(() =>
+      Promise.resolve({
+        id: 1,
+        kind: 'signal' as const,
+        ok: false as const,
+        category: 'PLAYBACK_SIGNAL_CHUNK_INVALID' as const,
+      }),
+    ),
     terminate: vi.fn(),
   };
   return port;

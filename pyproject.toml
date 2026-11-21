@@ -60,6 +60,7 @@ addopts = ["--import-mode=importlib", "--strict-markers"]
 markers = [
   "sumo: runs od2trips/duarouter",
   "ddb: needs DynamoDB Local (amazon/dynamodb-local)",
+  "live: needs a deployed Environment and live Bedrock (SIMTJ_LIVE_AGENT_TESTS=1)",
 ]
 
 [tool.ruff]

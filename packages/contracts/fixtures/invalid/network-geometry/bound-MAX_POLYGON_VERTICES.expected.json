@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/junctions/0/shape/coordinates/0"
+  ],
+  "fieldCodes": {
+    "/junctions/0/shape/coordinates/0": "TOO_MANY_ITEMS"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

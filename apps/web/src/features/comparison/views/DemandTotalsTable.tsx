@@ -5,7 +5,16 @@ import type { ReactElement } from 'react';
 import { useLocale, useT } from '../../../shared';
 import { buildDemandTotalsTable } from '../model/demand-totals';
 import { SourceDisclosure } from './SourceDisclosure';
-import { CELL_CLASS } from './styles';
+import {
+  CAPTION_CLASS,
+  CELL_CLASS,
+  ROW_CLASS,
+  ROW_HEADER_CLASS,
+  TABLE_CLASS,
+  TABLE_WRAP_CLASS,
+  TH_CLASS,
+  TH_NUM_CLASS,
+} from './styles';
 
 export function DemandTotalsTable({
   result,
@@ -17,49 +26,58 @@ export function DemandTotalsTable({
   const model = buildDemandTotalsTable(result, t, locale);
   if (model === null) return null;
   return (
-    <table>
-      <caption>{t('comparison.demandTotals.caption')}</caption>
-      <thead>
-        <tr>
-          <th scope="col">{t('comparison.demandTotals.vehicleClass')}</th>
-          {model.columns.map((c) => (
-            <th key={c.runId} scope="col">
-              {c.demandRevisionId}
-              <SourceDisclosure
-                groups={[
-                  [
-                    {
-                      labelKey: 'comparison.source.demandRevisionId',
-                      value: c.source.demandRevisionId,
-                    },
-                    {
-                      labelKey: 'comparison.source.zoneSetRevisionId',
-                      value: c.source.zoneSetRevisionId,
-                    },
-                    { labelKey: 'comparison.source.manifestS3Key', value: c.source.manifestS3Key },
-                    {
-                      labelKey: 'comparison.source.manifestChecksum',
-                      value: c.source.manifestChecksum,
-                    },
-                  ],
-                ]}
-              />
+    <div className={`${TABLE_WRAP_CLASS} mt-6`}>
+      <table className={TABLE_CLASS}>
+        <caption className={CAPTION_CLASS}>{t('comparison.demandTotals.caption')}</caption>
+        <thead>
+          <tr>
+            <th scope="col" className={TH_CLASS}>
+              {t('comparison.demandTotals.vehicleClass')}
             </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {model.rows.map((row) => (
-          <tr key={row.vehicleClass}>
-            <th scope="row">{t(`comparison.vehicleClass.${row.vehicleClass}`)}</th>
-            {row.cells.map((cell, i) => (
-              <td key={model.columns[i]?.runId ?? i} className={CELL_CLASS}>
-                {cell}
-              </td>
+            {model.columns.map((c) => (
+              <th key={c.runId} scope="col" className={TH_NUM_CLASS}>
+                {c.demandRevisionId}
+                <SourceDisclosure
+                  groups={[
+                    [
+                      {
+                        labelKey: 'comparison.source.demandRevisionId',
+                        value: c.source.demandRevisionId,
+                      },
+                      {
+                        labelKey: 'comparison.source.zoneSetRevisionId',
+                        value: c.source.zoneSetRevisionId,
+                      },
+                      {
+                        labelKey: 'comparison.source.manifestS3Key',
+                        value: c.source.manifestS3Key,
+                      },
+                      {
+                        labelKey: 'comparison.source.manifestChecksum',
+                        value: c.source.manifestChecksum,
+                      },
+                    ],
+                  ]}
+                />
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {model.rows.map((row) => (
+            <tr key={row.vehicleClass} className={ROW_CLASS}>
+              <th scope="row" className={ROW_HEADER_CLASS}>
+                {t(`comparison.vehicleClass.${row.vehicleClass}`)}
+              </th>
+              {row.cells.map((cell, i) => (
+                <td key={model.columns[i]?.runId ?? i} className={CELL_CLASS}>
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

@@ -1,7 +1,8 @@
 // IssueList (Requirements 6.1 to 6.3, 7.4): one row per Validation_Issue with a severity word and an
 // icon shape (so severity is never color alone), the catalog message and "Show on map".
+import { BODY_TEXT, LIST, LIST_ITEM, MUTED_TEXT, PANEL_HEADING, PANEL_SECTION } from '../styles';
 import type { ReactElement } from 'react';
-import { useT } from '../../../shared';
+import { useT, buttonClass } from '../../../shared';
 import { useDispatch, useEditorState } from '../session/store';
 import { issueText } from './issue-text';
 
@@ -24,19 +25,24 @@ export function IssueList(): ReactElement | null {
   const state = useEditorState();
   const dispatch = useDispatch();
   const ctx = state.area?.context;
-  const issues = state.validation?.issues ?? [];
-  if (ctx === undefined || state.validation === null) return null;
+  // While a Proposal_Preview is open the list shows the merged version's checks (17.8).
+  const validation = state.preview?.validation ?? state.validation;
+  const issues = validation?.issues ?? [];
+  if (ctx === undefined || validation === null) return null;
   return (
-    <section aria-labelledby="ed-issues-h">
-      <h3 id="ed-issues-h">{t('editor.validation.heading')}</h3>
+    <section className={PANEL_SECTION} aria-labelledby="ed-issues-h">
+      <h3 className={PANEL_HEADING} id="ed-issues-h">
+        {state.preview === null ? t('editor.validation.heading') : t('editor.proposal.checks')}
+      </h3>
       {issues.length === 0 ? (
-        <p>{t('editor.validation.none')}</p>
+        <p className={BODY_TEXT}>{t('editor.validation.none')}</p>
       ) : (
-        <ul>
+        <ul className={LIST}>
           {issues.map((issue, index) => {
             const text = issueText(issue, ctx);
             return (
               <li
+                className={`${LIST_ITEM} flex flex-wrap items-center gap-2`}
                 key={`${issue.code}:${issue.opId ?? ''}:${issue.affectedIds.join(',')}:${String(index)}`}
               >
                 <SeverityIcon severity={issue.severity} />{' '}
@@ -49,6 +55,7 @@ export function IssueList(): ReactElement | null {
                 {issue.affectedIds.length > 0 ? (
                   <button
                     type="button"
+                    className={buttonClass()}
                     onClick={() => {
                       dispatch({ type: 'showOnMap', ids: issue.affectedIds });
                     }}
@@ -61,7 +68,9 @@ export function IssueList(): ReactElement | null {
           })}
         </ul>
       )}
-      {state.validation.truncated ? <p>{t('editor.validation.truncated')}</p> : null}
+      {validation.truncated ? (
+        <p className={MUTED_TEXT}>{t('editor.validation.truncated')}</p>
+      ) : null}
     </section>
   );
 }

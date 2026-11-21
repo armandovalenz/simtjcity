@@ -54,10 +54,10 @@
 // artifact and follows `cfg.removal`: `RETAIN` in `demo`, `DESTROY` (emptied) in
 // `dev`.
 
-import { ArnFormat, Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
+import { ArnFormat, Duration, Stack } from 'aws-cdk-lib';
 import type { ITableV2 } from 'aws-cdk-lib/aws-dynamodb';
 import { SubnetType, type ISecurityGroup, type IVpc } from 'aws-cdk-lib/aws-ec2';
-import { Repository, TagMutability, TagStatus, type IRepository } from 'aws-cdk-lib/aws-ecr';
+import type { IRepository } from 'aws-cdk-lib/aws-ecr';
 import { Cluster, type ICluster } from 'aws-cdk-lib/aws-ecs';
 import { Rule } from 'aws-cdk-lib/aws-events';
 import { LambdaFunction } from 'aws-cdk-lib/aws-events-targets';
@@ -87,9 +87,6 @@ import { SimtjStack, type SimtjStackProps, type StackName } from '../constructs/
 import type { ComponentId } from '../limits.js';
 import { PROJECT_ITEMS_INDEX_NAME } from '../table-schema.js';
 
-/** The number of most-recent images the SUMO ECR repository keeps (11.8, 5.13). */
-const KEEP_IMAGE_COUNT = 10;
-
 /** SUMO container `stopTimeout`: time between SIGTERM and SIGKILL (SR-07, 6.8). */
 const SUMO_STOP_TIMEOUT_SECONDS = 30;
 
@@ -118,14 +115,55 @@ const SIMULATION_FUNCTION_IDS = [
   'run-reconciler',
 ] as const satisfies readonly ComponentId[];
 
+/** Finalizer Lambda timeout. Below `RUN_FINALIZER_STATE_TIMEOUT_SECONDS`. */
+const RUN_FINALIZER_TIMEOUT_SECONDS = 300;
+/**
+ * Task `TimeoutSeconds` of the `RunFinalizer` state: the Lambda timeout plus
+ * 30 s of invoke overhead, so the Lambda times out before the state does.
+ */
+const RUN_FINALIZER_STATE_TIMEOUT_SECONDS = RUN_FINALIZER_TIMEOUT_SECONDS + 30;
+/** Failure handler Lambda timeout. Below its state's `TimeoutSeconds`. */
+const RUN_FAILURE_HANDLER_TIMEOUT_SECONDS = 60;
+const RUN_FAILURE_HANDLER_STATE_TIMEOUT_SECONDS = RUN_FAILURE_HANDLER_TIMEOUT_SECONDS + 30;
+
+/**
+ * Non-default limits for state-machine-invoked run functions. `run-finalizer`
+ * lists and checksums every object under the run outputs prefix (one
+ * `trajectories-*.json.gz` chunk per ~600 KiB plus metrics and tripinfo), so it
+ * needs far more than the 128 MB / 29 s defaults (run-01m7s8z2xazs3h6yfc0rtfae1f
+ * timed out at 29 s with 127 of 128 MB used on a 32 MiB output). A run may last
+ * up to `maxRunDurationSeconds` (7 200 s default), so outputs can be several
+ * times larger. First successful cloud run run-01m7sambxpwyqr9e8vaypj23m5 measured
+ * 52.3 s and 350 MB of 1024 MB on 58 outputs / 32.3 MiB. The work (streaming
+ * SHA-256, gunzip, parse of 50 trajectory chunks) is CPU-bound and Lambda CPU
+ * scales with memory (~1 vCPU at 1769 MB), so memory is 2048 MB to shorten
+ * finalization. `run-failure-handler` only stops a task and writes DynamoDB, but
+ * is also not behind API Gateway and had the same 29 s cap.
+ */
+const RUN_LIFECYCLE_LIMITS: Partial<
+  Record<SimulationFunctionId, { readonly memoryMiB: number; readonly timeoutSeconds: number }>
+> = {
+  'run-finalizer': { memoryMiB: 2048, timeoutSeconds: RUN_FINALIZER_TIMEOUT_SECONDS },
+  'run-failure-handler': { memoryMiB: 256, timeoutSeconds: RUN_FAILURE_HANDLER_TIMEOUT_SECONDS },
+};
+
 const PREP_FAILURE_FUNCTION_IDS = [
   'network-prep-failure',
   'demand-build-failure',
 ] as const satisfies readonly ComponentId[];
+/**
+ * The Default_Demand_Trigger (D-15, IR-037): ships from `services/api`, is invoked by the
+ * NetworkPrep machine after the preparation task succeeds, and starts the DemandBuild machine.
+ * It runs a whole default-demand job, so it gets a longer timeout than the 29 s route ceiling.
+ */
+const DEFAULT_DEMAND_TRIGGER_ID = 'default-demand-trigger' as const satisfies ComponentId;
+const DEFAULT_DEMAND_TRIGGER_TIMEOUT_SECONDS = 60;
 
 /** Every lifecycle `ComponentId` this stack builds, keyed by id for 14.2. */
 type SimulationFunctionId =
-  (typeof SIMULATION_FUNCTION_IDS)[number] | (typeof PREP_FAILURE_FUNCTION_IDS)[number];
+  | (typeof SIMULATION_FUNCTION_IDS)[number]
+  | (typeof PREP_FAILURE_FUNCTION_IDS)[number]
+  | typeof DEFAULT_DEMAND_TRIGGER_ID;
 
 /** The three Fargate jobs this stack builds, keyed by job id for 14.2. */
 export interface SimulationJobs {
@@ -155,6 +193,8 @@ export interface SimulationStackProps extends SimtjStackProps {
   readonly simulationsTable: ITableV2;
   /** The Limits_Parameter handle (Cost_Stack); passed through for 14.2 wiring. */
   readonly limits: LimitsHandle;
+  /** The SUMO image repository `simtj-<env>-sumo-runner` (Images_Stack, IS-6). */
+  readonly sumoRepository: IRepository;
   /**
    * The account's IoT Core `iot:Data-ATS` endpoint address (Realtime_Stack
    * `iotEndpointAddress`, a deploy-time token). It becomes `IOT_DATA_ENDPOINT`
@@ -212,33 +252,12 @@ export class SimulationStack extends SimtjStack {
     // `SimtjStack` sets it as the stack name and asserts the `SimTJ-` prefix.
     super(scope, name as StackName, props);
     const { config } = props;
-    const retain = config.removal.stateful === 'RETAIN';
 
     // 1. SUMO ECR repository --------------------------------------------------
     //
-    // `simtj-<env>-sumo-runner`: lowercase prefix (ECR requires it), immutable
-    // tags so a digest can never be re-pointed, scan on push, and a lifecycle
-    // rule that keeps only the 10 most recent images (11.8, 5.13). Stateful: it
-    // follows `cfg.removal` like the agent repositories.
-    const sumoRepositoryName = checkPhysicalName(
-      'lowercase',
-      `${config.lowerPrefix}${SUMO_REPO_SUFFIX}`,
-      config.env,
-    );
-    this.sumoRepository = new Repository(this, 'SumoRepository', {
-      repositoryName: sumoRepositoryName,
-      imageTagMutability: TagMutability.IMMUTABLE,
-      imageScanOnPush: true,
-      lifecycleRules: [
-        {
-          description: `Keep the ${String(KEEP_IMAGE_COUNT)} most recent SUMO images (5.13, 11.8).`,
-          tagStatus: TagStatus.ANY,
-          maxImageCount: KEEP_IMAGE_COUNT,
-        },
-      ],
-      removalPolicy: retain ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
-      emptyOnDelete: !retain,
-    });
+    // Owned by the Images_Stack (IS-6) and passed in as a typed prop; this stack
+    // only reads it (pull grants are rendered from `PERMISSIONS` by name).
+    this.sumoRepository = props.sumoRepository;
 
     // 2. ECS cluster ----------------------------------------------------------
     //
@@ -294,6 +313,8 @@ export class SimulationStack extends SimtjStack {
         environment: {
           ARTIFACT_BUCKET: props.artifactBucket.bucketName,
           PROJECTS_TABLE: props.projectsTable.tableName,
+          // IR-009: simtj_geoprep reads maxNetworkEdges and maxPreparationSeconds under this prefix.
+          LIMITS_PARAMETER_PREFIX: this.limitsPrefix(),
         },
       }),
       demandBuild: this.buildJob('demand-build', arnContext, config, {
@@ -322,11 +343,14 @@ export class SimulationStack extends SimtjStack {
         codeDir: this.serviceDist('simulation', id),
         handler: 'index.handler',
         runtime: 'nodejs24.x',
-        // Every run lifecycle function stays within the API Gateway budget;
-        // `run-validator`/`run-finalizer`/`run-failure-handler` run inside the
-        // state machine, not behind a route, but 29 s is a safe ceiling here and
-        // the construct's route guard only fires when a route is attached.
-        timeoutSeconds: 29,
+        // Run lifecycle functions default to the API Gateway budget (29 s).
+        // `run-finalizer` and `run-failure-handler` run inside the state
+        // machine, not behind a route, and get their own limits (see
+        // RUN_LIFECYCLE_LIMITS).
+        timeoutSeconds: RUN_LIFECYCLE_LIMITS[id]?.timeoutSeconds ?? 29,
+        ...(RUN_LIFECYCLE_LIMITS[id] !== undefined
+          ? { memoryMiB: RUN_LIFECYCLE_LIMITS[id].memoryMiB }
+          : {}),
         environment: this.functionEnvironment(id, config, props),
         // `run-create` caps concurrent executions at `maxConcurrentRuns` (5.9).
         ...(id === 'run-create' ? { reservedConcurrency: config.limits.maxConcurrentRuns } : {}),
@@ -346,11 +370,27 @@ export class SimulationStack extends SimtjStack {
       });
     }
 
+    byId[DEFAULT_DEMAND_TRIGGER_ID] = new ComponentFunction(
+      this,
+      functionConstructId(DEFAULT_DEMAND_TRIGGER_ID),
+      {
+        config,
+        arnContext,
+        componentId: DEFAULT_DEMAND_TRIGGER_ID,
+        codeDir: this.serviceDist('api', DEFAULT_DEMAND_TRIGGER_ID),
+        handler: 'index.handler',
+        runtime: 'nodejs24.x',
+        timeoutSeconds: DEFAULT_DEMAND_TRIGGER_TIMEOUT_SECONDS,
+        environment: this.functionEnvironment(DEFAULT_DEMAND_TRIGGER_ID, config, props),
+      },
+    );
     this.functionsById = byId as Record<SimulationFunctionId, ComponentFunction>;
     this.runFunctions = SIMULATION_FUNCTION_IDS.map((id) => this.functionsById[id]);
-    this.functions = [...SIMULATION_FUNCTION_IDS, ...PREP_FAILURE_FUNCTION_IDS].map(
-      (id) => this.functionsById[id],
-    );
+    this.functions = [
+      ...SIMULATION_FUNCTION_IDS,
+      ...PREP_FAILURE_FUNCTION_IDS,
+      DEFAULT_DEMAND_TRIGGER_ID,
+    ].map((id) => this.functionsById[id]);
 
     // 6. State machines -------------------------------------------------------
     //
@@ -400,6 +440,7 @@ export class SimulationStack extends SimtjStack {
         'network-prep-failure',
         config.limits.maxPreparationSeconds,
         networkConfiguration,
+        DEFAULT_DEMAND_TRIGGER_ID,
       ),
       startAt: 'PrepTask',
       // The two job machines: task timeout from the limit, machine timeout + 300.
@@ -574,7 +615,11 @@ export class SimulationStack extends SimtjStack {
                   { Name: 'CORRELATION_ID', 'Value.$': '$.correlationId' },
                   { Name: 'RUN_INPUT_MANIFEST_KEY', 'Value.$': '$.runInputManifestKey' },
                   { Name: 'OUTPUT_PREFIX', 'Value.$': '$.outputPrefix' },
-                  { Name: 'MAX_RUNTIME_SECONDS', 'Value.$': '$.maxRuntimeSeconds' },
+                  // ECS requires a string; the validator emits maxRuntimeSeconds as a number.
+                  {
+                    Name: 'MAX_RUNTIME_SECONDS',
+                    'Value.$': "States.Format('{}', $.maxRuntimeSeconds)",
+                  },
                 ],
               },
             ],
@@ -623,6 +668,9 @@ export class SimulationStack extends SimtjStack {
           FunctionName: this.functionsById['run-finalizer'].fn.functionArn,
           'Payload.$': '$',
         },
+        // Above the Lambda timeout so a slow finalizer surfaces as
+        // Sandbox.Timedout, not States.Timeout.
+        TimeoutSeconds: RUN_FINALIZER_STATE_TIMEOUT_SECONDS,
         ResultSelector: { 'status.$': '$.Payload.finalization.status' },
         ResultPath: '$.finalize',
         Retry: lambdaRetry,
@@ -638,6 +686,7 @@ export class SimulationStack extends SimtjStack {
           FunctionName: this.functionsById['run-failure-handler'].fn.functionArn,
           'Payload.$': '$',
         },
+        TimeoutSeconds: RUN_FAILURE_HANDLER_STATE_TIMEOUT_SECONDS,
         Retry: lambdaRetry,
         Next: 'Failed',
       },
@@ -659,6 +708,7 @@ export class SimulationStack extends SimtjStack {
     failureFunction: SimulationFunctionId,
     taskTimeoutSeconds: number,
     networkConfiguration: Record<string, unknown>,
+    successTrigger?: SimulationFunctionId,
   ): Record<string, unknown> {
     const fargate = job === 'network-prep' ? this.jobs.networkPrep : this.jobs.demandBuild;
     const taskState = job === 'network-prep' ? 'PrepTask' : 'BuildTask';
@@ -689,9 +739,46 @@ export class SimulationStack extends SimtjStack {
           },
         },
         ResultPath: '$.task',
-        Next: 'Done',
+        Next: successTrigger === undefined ? 'Done' : 'DefaultDemandTrigger',
         Catch: [{ ErrorEquals: ['States.ALL'], ResultPath: '$.error', Next: 'JobFailed' }],
       },
+      ...(successTrigger === undefined
+        ? {}
+        : {
+            // D-15 (30.1, 30.11): after the preparation task ends, start the default demand. It
+            // runs after, and outside, the Network_Preparer's READY write, so any failure here
+            // (including exhausted retries) ends the execution in Succeed and the area stays READY.
+            // The handler never throws; the Retry covers Lambda service errors only.
+            DefaultDemandTrigger: {
+              Type: 'Task',
+              Resource: 'arn:aws:states:::lambda:invoke',
+              Comment: 'simtj:writes=',
+              Parameters: {
+                FunctionName: this.functionsById[successTrigger].fn.functionArn,
+                Payload: {
+                  'projectId.$': '$.projectId',
+                  'jobId.$': '$.jobId',
+                  'correlationId.$': '$.correlationId',
+                },
+              },
+              ResultPath: null,
+              Retry: [
+                {
+                  ErrorEquals: [
+                    'Lambda.ServiceException',
+                    'Lambda.AWSLambdaException',
+                    'Lambda.SdkClientException',
+                    'Lambda.TooManyRequestsException',
+                  ],
+                  IntervalSeconds: 2,
+                  MaxAttempts: 3,
+                  BackoffRate: 2,
+                },
+              ],
+              Catch: [{ ErrorEquals: ['States.ALL'], ResultPath: null, Next: 'Done' }],
+              Next: 'Done',
+            },
+          }),
       Done: { Type: 'Succeed', Comment: 'simtj:writes=' },
       JobFailed: {
         Type: 'Task',
@@ -699,9 +786,14 @@ export class SimulationStack extends SimtjStack {
         Comment: 'simtj:writes=FAILED',
         Parameters: {
           FunctionName: this.functionsById[failureFunction].fn.functionArn,
+          // The failure handler (`parseCatchPayload`) requires `jobId` (the area
+          // or demand-build id) to find the item; without it every failure was
+          // dropped as INVALID_PAYLOAD and the item stayed PENDING forever.
           Payload: {
             'correlationId.$': '$.correlationId',
             'projectId.$': '$.projectId',
+            'jobId.$': '$.jobId',
+            'inputKey.$': '$.inputKey',
             'error.$': '$.error',
           },
         },
@@ -751,6 +843,19 @@ export class SimulationStack extends SimtjStack {
     };
     if ((PREP_FAILURE_FUNCTION_IDS as readonly string[]).includes(id)) {
       base['PROJECT_ITEMS_INDEX_NAME'] = PROJECT_ITEMS_INDEX_NAME;
+      return base;
+    }
+    if (id === DEFAULT_DEMAND_TRIGGER_ID) {
+      base['PROJECT_ITEMS_INDEX_NAME'] = PROJECT_ITEMS_INDEX_NAME;
+      base['ARTIFACT_BUCKET'] = props.artifactBucket.bucketName;
+      // By name, not by token: the NetworkPrep machine names this function, and a token to
+      // the DemandBuild machine would close a cycle through the shared failure functions.
+      base['DEMAND_BUILD_STATE_MACHINE_ARN'] = Stack.of(this).formatArn({
+        service: 'states',
+        resource: 'stateMachine',
+        resourceName: stateMachineName(config, 'demandBuild'),
+        arnFormat: ArnFormat.COLON_RESOURCE_NAME,
+      });
       return base;
     }
     base['ARTIFACTS_BUCKET'] = props.artifactBucket.bucketName;

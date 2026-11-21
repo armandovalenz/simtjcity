@@ -84,13 +84,16 @@ function assertRunInputName(value: string): void {
 // Keeps one key per object, so `parseKey` is unambiguous.
 const RESERVED_OUTPUT_NAMES: ReadonlySet<string> = new Set(['manifest.json', 'metrics.json']);
 const RESERVED_OUTPUT_PREFIX = 'trajectories-';
+// `signal-states-NNNN.json.gz` has its own builder (`signalStateChunkKey`, DC-44).
+const RESERVED_SIGNAL_STATE_NAME = /^signal-states-[0-9]{4}\.json\.gz$/;
 function isValidOutputName(value: string): boolean {
   return (
     typeof value === 'string' &&
     !hasForbiddenChars(value) &&
     RUN_INPUT_NAME_PATTERN.test(value) &&
     !RESERVED_OUTPUT_NAMES.has(value) &&
-    !value.startsWith(RESERVED_OUTPUT_PREFIX)
+    !value.startsWith(RESERVED_OUTPUT_PREFIX) &&
+    !RESERVED_SIGNAL_STATE_NAME.test(value)
   );
 }
 function assertRunOutputName(value: string): void {
@@ -137,6 +140,9 @@ export interface RunTrajectoryArgs extends RunArgs {
 }
 export interface AiResultArgs extends ProjectArgs {
   requestId: string;
+}
+export interface EvaluationReportArgs extends ProjectArgs {
+  reportId: string;
 }
 export interface DemandRevisionArgs extends ProjectArgs {
   demandRevisionId: string;
@@ -193,14 +199,17 @@ export type S3KeyKind =
   | 'networkIdIndex'
   | 'networkFeatureIndex'
   | 'networkSidewalks'
+  | 'networkGeometry'
   | 'scenarioInterventions'
   | 'scenarioManifest'
   | 'runInput'
   | 'runMetrics'
   | 'runResultManifest'
   | 'runTrajectory'
+  | 'runSignalState'
   | 'runOutput'
   | 'aiResult'
+  | 'evaluationReport'
   | 'demandManifest'
   | 'demandOdInputs'
   | 'demandVtypes'
@@ -270,6 +279,7 @@ export const KEY_TEMPLATES: Readonly<Record<S3KeyKind, readonly TemplateSegment[
   networkIdIndex: [...NETWORK_PREFIX, lit('network-id-index.json')],
   networkFeatureIndex: [...NETWORK_PREFIX, lit('feature-index.json')],
   networkSidewalks: [...NETWORK_PREFIX, lit('sidewalks.geojson')],
+  networkGeometry: [...NETWORK_PREFIX, lit('network-geometry.json')],
   scenarioInterventions: [...SCENARIO_VERSION_PREFIX, lit('interventions.json')],
   scenarioManifest: [...SCENARIO_VERSION_PREFIX, lit('scenario-manifest.json')],
   runInput: [...RUN_PREFIX, lit('inputs/'), { param: 'name', kind: 'name' }],
@@ -281,10 +291,24 @@ export const KEY_TEMPLATES: Readonly<Record<S3KeyKind, readonly TemplateSegment[
     { param: 'chunkIndex', kind: 'chunkIndex' },
     lit('.json.gz'),
   ],
+  runSignalState: [
+    ...RUN_PREFIX,
+    lit('outputs/signal-states-'),
+    { param: 'chunkIndex', kind: 'chunkIndex' },
+    lit('.json.gz'),
+  ],
   // After the three fixed-name output kinds: `parseKey` tries templates in order, and
   // `outputName` rejects their names, so the match is unambiguous.
   runOutput: [...RUN_PREFIX, lit('outputs/'), { param: 'name', kind: 'outputName' }],
   aiResult: [PROJECT, id('projectId', 'prj'), lit('/ai/'), id('requestId', 'req'), lit('/result.json')],
+  // `evaluations` is not a `req-` ID, so this key can never match `aiResult` (DC-37).
+  evaluationReport: [
+    PROJECT,
+    id('projectId', 'prj'),
+    lit('/ai/evaluations/'),
+    id('reportId', 'rep'),
+    lit('/report.json'),
+  ],
   demandManifest: [...DEMAND_PREFIX, lit('manifest.json')],
   demandOdInputs: [...DEMAND_PREFIX, lit('od-inputs.json')],
   demandVtypes: [...DEMAND_PREFIX, lit('vtypes.add.xml')],
@@ -309,11 +333,21 @@ export const KEY_TEMPLATES: Readonly<Record<S3KeyKind, readonly TemplateSegment[
   ],
 });
 
+/**
+ * The Report_Artifact of one evaluation (DC-34, DC-37): `projects/{projectId}/ai/evaluations/{reportId}/report.json`.
+ * An `S3KeyKind` since DC-37; this export is kept as an alias of `KEY_TEMPLATES.evaluationReport`.
+ */
+export const EVALUATION_REPORT_KEY_TEMPLATE: readonly TemplateSegment[] =
+  KEY_TEMPLATES.evaluationReport;
 /** Build a key from its template, validating and substituting each parameter from `args`. */
 function buildKey(kind: S3KeyKind, args: object): string {
+  return buildFromTemplate(KEY_TEMPLATES[kind], args);
+}
+
+function buildFromTemplate(template: readonly TemplateSegment[], args: object): string {
   const record = args as Record<string, unknown>;
   let key = '';
-  for (const segment of KEY_TEMPLATES[kind]) {
+  for (const segment of template) {
     if ('literal' in segment) {
       key += segment.literal;
       continue;
@@ -377,6 +411,9 @@ export function networkSidewalksKey(args: NetworkRevisionArgs): string {
   return buildKey('networkSidewalks', args);
 }
 
+export function networkGeometryKey(args: NetworkRevisionArgs): string {
+  return buildKey('networkGeometry', args);
+}
 export function scenarioInterventionsKey(args: ScenarioVersionArgs): string {
   return buildKey('scenarioInterventions', args);
 }
@@ -401,8 +438,16 @@ export function runTrajectoryKey(args: RunTrajectoryArgs): string {
   return buildKey('runTrajectory', args);
 }
 
+/** `projects/{projectId}/runs/{runId}/outputs/signal-states-{NNNN}.json.gz`, `chunkIndex` 1..9999 (DC-44). */
+export function signalStateChunkKey(args: RunTrajectoryArgs): string {
+  return buildKey('runSignalState', args);
+}
 export function aiResultKey(args: AiResultArgs): string {
   return buildKey('aiResult', args);
+}
+
+export function evaluationReportKey(args: EvaluationReportArgs): string {
+  return buildKey('evaluationReport', args);
 }
 
 export function demandManifestKey(args: DemandRevisionArgs): string {

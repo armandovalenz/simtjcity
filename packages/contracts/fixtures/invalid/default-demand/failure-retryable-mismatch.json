@@ -1,0 +1,8 @@
+{
+  "status": "FAILED",
+  "assumptionsVersion": "default-demand-1.0.0",
+  "failure": {
+    "code": "DEMAND_BUILD_TIMEOUT",
+    "retryable": false
+  }
+}

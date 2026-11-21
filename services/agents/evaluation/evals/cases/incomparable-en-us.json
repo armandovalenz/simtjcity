@@ -1,0 +1,26 @@
+{
+  "caseId": "incomparable-en-us",
+  "expect": {
+    "comparable": false,
+    "kind": "incomparable",
+    "status": "SUCCEEDED"
+  },
+  "fixture": "incomparable",
+  "label": "AUTHORED CASE over FIXTURE data: scripted model turns, not a live model",
+  "request": {
+    "goal": null,
+    "locale": "en-US"
+  },
+  "turns": [
+    {
+      "tools": [
+        "get_comparison_result",
+        "get_run_manifests",
+        "get_patch_set_diff"
+      ]
+    },
+    {
+      "final": "accepted"
+    }
+  ]
+}

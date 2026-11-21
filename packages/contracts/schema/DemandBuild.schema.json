@@ -2,6 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "assumptionsVersion": {
+      "maxLength": 32,
+      "minLength": 1,
+      "pattern": "^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "type": "string",
+      "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+    },
     "correlationId": {
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
       "type": "string"
@@ -67,6 +74,8 @@
             "DEMAND_BUILD_TIMEOUT",
             "DEMAND_TOOL_FAILED",
             "DEMAND_PERSIST_FAILED",
+            "DEFAULT_DEMAND_NO_GATEWAYS",
+            "DEFAULT_ZONE_SET_INVALID",
             "ROLE_CONFLICT",
             "EVENT_INVALID",
             "PUBLISH_FAILED",
@@ -183,6 +192,13 @@
     },
     "networkRevisionId": {
       "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "origin": {
+      "enum": [
+        "DEFAULT",
+        "USER"
+      ],
       "type": "string"
     },
     "projectId": {

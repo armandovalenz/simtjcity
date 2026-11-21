@@ -25,6 +25,7 @@ NETCONVERT_FAILED = "NETCONVERT_FAILED"
 MANIFEST_INVALID = "MANIFEST_INVALID"
 STDERR_TAIL_LINES = 20
 EXPECTED_NET_OFFSET = "0.00,0.00"
+PRUNED_EDGES_FILE = "pruned-edges.txt"  # fixed work-directory name of the 9.3a removal list
 
 _PT_OUTPUTS = frozenset({"--ptstop-output", "--ptline-output"})
 _VERSION_RE = re.compile(r"netconvert\s+(\d+\.\d+\.\d+\S*)")
@@ -61,6 +62,8 @@ def build_command(
         "--ptstop-output": paths.stops_file,
         "--ptline-output": paths.lines_file,
         "--output-file": paths.net_file,
+        # Prune passes (9.3a): the removal list sits next to the extract in the work directory.
+        "--remove-edges.input-file": paths.osm_file.parent / PRUNED_EDGES_FILE,
     }
     command = [binary]
     for name, value in settings.netconvert_options:

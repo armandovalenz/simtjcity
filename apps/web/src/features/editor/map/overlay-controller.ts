@@ -16,17 +16,25 @@ export interface OverlayController {
   /** Replaces the data of the named sources (base sources once per load, derived on every change). */
   setData(data: SourceData): void;
   setFeatureState(next: StateMap): void;
+  /** Shows or hides the closed and non-vehicle lanes (hidden by default, Requirement 26). */
+  setAuxLanesVisible(visible: boolean): void;
   dispose(): void;
 }
 
 export function createOverlay(
   map: MapPort,
-  options: { labels: LayerLabels; imageFactory?: ImageFactory },
+  options: {
+    labels: LayerLabels;
+    imageFactory?: ImageFactory;
+    /** Set when the network has a `NetworkGeometry`; the latitude sizes the lane widths. */
+    geometry?: { latitude: number } | null;
+  },
 ): OverlayController {
   const data = new Map<string, OverlayCollection>();
   let applied: StateMap = new Map();
   let wanted: StateMap = new Map();
   let disposed = false;
+  let auxVisible = false;
 
   function install(): void {
     registerImages(map, options.imageFactory ?? canvasImageFactory);
@@ -37,13 +45,21 @@ export function createOverlay(
       }
     }
     const beforeId = firstSymbolLayerId(map.getStyle());
-    for (const plan of networkLayers(options.labels)) {
+    for (const plan of networkLayers(options.labels, { geometry: options.geometry ?? null })) {
       if (map.getLayer(plan.spec.id) !== undefined) continue;
       map.addLayer(plan.spec, plan.placement === 'belowLabels' ? beforeId : undefined);
     }
     // A new style has no feature state; replay what the user is looking at.
     applied = new Map();
     applyFeatureState();
+    applyAuxVisibility();
+  }
+  function applyAuxVisibility(): void {
+    for (const id of [LAYER.lanesAux, LAYER.connectionsAux]) {
+      if (map.getLayer(id) !== undefined) {
+        map.setLayoutProperty(id, 'visibility', auxVisible ? 'visible' : 'none');
+      }
+    }
   }
 
   function applyFeatureState(): void {
@@ -69,6 +85,10 @@ export function createOverlay(
     setFeatureState(next) {
       wanted = next;
       applyFeatureState();
+    },
+    setAuxLanesVisible(visible) {
+      auxVisible = visible;
+      applyAuxVisibility();
     },
     dispose() {
       disposed = true;

@@ -2,6 +2,20 @@
 // of what the summary panel shows; the panel resolves labels through the catalog.
 import type { EdgeMetricItem } from '@simtj/contracts';
 import type { GroupKey, VehicleGroups } from './grouper.js';
+import type { SceneMode, TransitMessage } from './scene/scene-mode.js';
+import type { Appearance } from './scene/signal-color.js';
+
+/** The SUMO scene facts of the summary (3d-sumo-scene Requirements 9.5, 13.6, 16.2, 17.1). */
+export interface SceneSummaryScene {
+  /** `ABSENT` means the Simplified_Roads_Layer is shown instead of the SUMO geometry. */
+  mode: SceneMode;
+  lanes: number;
+  junctions: number;
+  signalizedJunctions: number;
+  /** Heads per appearance at the current time; `null` unless `mode` is `STATES`. */
+  signalCounts: Readonly<Record<Appearance, number>> | null;
+  transit: TransitMessage;
+}
 
 export interface SceneSummaryModel {
   mode: 'LIVE' | 'REPLAY' | 'NO_RUN';
@@ -18,6 +32,8 @@ export interface SceneSummaryModel {
     metrics: EdgeMetricItem | 'unavailable';
   } | null;
   terrainNote: boolean;
+  /** Present while the SUMO scene (or its fallback) is shown. */
+  scene?: SceneSummaryScene;
 }
 
 /** `HH:MM:SS`, floored, from 0 up to `24:00:00`. */
@@ -35,6 +51,7 @@ export function buildSceneSummary(i: {
   mode: SceneSummaryModel['mode'];
   selected: SceneSummaryModel['selected'];
   terrainOn: boolean;
+  scene?: SceneSummaryScene;
 }): SceneSummaryModel {
   const perGroup = i.groups.order
     .map((key) => ({ key, count: i.groups.counts.get(key) ?? 0 }))
@@ -48,5 +65,6 @@ export function buildSceneSummary(i: {
     perGroup,
     selected: i.selected,
     terrainNote: i.terrainOn,
+    ...(i.scene === undefined ? {} : { scene: i.scene }),
   };
 }

@@ -9,7 +9,16 @@ import { cellSourceGroups } from '../model/source-details';
 import type { Notice } from '../model/notices';
 import type { TableModel } from '../model/table-model';
 import { SourceDisclosure } from './SourceDisclosure';
-import { CELL_CLASS, VISUALLY_HIDDEN } from './styles';
+import {
+  CAPTION_CLASS,
+  CELL_CLASS,
+  ROW_CLASS,
+  ROW_HEADER_CLASS,
+  TABLE_CLASS,
+  TABLE_WRAP_CLASS,
+  TH_CLASS,
+  TH_NUM_CLASS,
+} from './styles';
 
 export interface ComparisonTableProps {
   readonly result: ComparisonResult;
@@ -27,81 +36,104 @@ export function ComparisonTable({
   const [locale] = useLocale();
   const idBase = useId();
   return (
-    <table>
-      <caption>{t(model.captionKey, model.captionParams)}</caption>
-      <thead>
-        <tr>
-          <th scope="col" rowSpan={2}>
-            {t('comparison.table.metric')}
-          </th>
-          <th scope="col" id={`run-${model.baselineRunId}`} tabIndex={-1}>
-            {t('comparison.table.baseline', { runId: model.baselineRunId })}
-          </th>
-          {model.columns.map((c) => (
-            <th
-              key={c.candidateRunId}
-              scope="colgroup"
-              colSpan={4}
-              id={`run-${c.candidateRunId}`}
-              tabIndex={-1}
-            >
-              {t('comparison.table.candidate', { runId: c.candidateRunId })}
-              {candidateNotices
-                .filter((n) => n.runId === c.candidateRunId)
-                .map((n, i) => (
-                  <p key={`${n.kind}-${String(i)}`}>{t(n.key, n.params)}</p>
-                ))}
+    <div className={TABLE_WRAP_CLASS}>
+      <table className={TABLE_CLASS}>
+        <caption className={CAPTION_CLASS}>{t(model.captionKey, model.captionParams)}</caption>
+        <thead>
+          <tr>
+            <th scope="col" rowSpan={2} className={TH_CLASS}>
+              {t('comparison.table.metric')}
             </th>
-          ))}
-        </tr>
-        <tr>
-          <th scope="col">{t('comparison.table.value')}</th>
-          {model.columns.map((c) =>
-            c.headers.map((h) => (
-              <th key={`${c.candidateRunId}-${h}`} scope="col">
-                {t(`comparison.table.${h}`)}
+            <th
+              scope="col"
+              id={`run-${model.baselineRunId}`}
+              tabIndex={-1}
+              className={TH_NUM_CLASS}
+            >
+              {t('comparison.table.baseline', { runId: model.baselineRunId })}
+            </th>
+            {model.columns.map((c) => (
+              <th
+                key={c.candidateRunId}
+                scope="colgroup"
+                colSpan={4}
+                className={`${TH_CLASS} border-l border-line-strong`}
+                id={`run-${c.candidateRunId}`}
+                tabIndex={-1}
+              >
+                {t('comparison.table.candidate', { runId: c.candidateRunId })}
+                {candidateNotices
+                  .filter((n) => n.runId === c.candidateRunId)
+                  .map((n, i) => (
+                    <p
+                      key={`${n.kind}-${String(i)}`}
+                      className="mb-0 mt-1 text-xs font-normal text-muted"
+                    >
+                      {t(n.key, n.params)}
+                    </p>
+                  ))}
               </th>
-            )),
-          )}
-        </tr>
-      </thead>
-      <tbody>
-        {model.rows.map((row) => (
-          <tr key={row.metric}>
-            <th scope="row">{row.header}</th>
-            <td className={CELL_CLASS}>
-              {row.baseline.text}
-              <SourceDisclosure
-                groups={cellSourceGroups(result, row.baseline.sourceRunIds, row.baseline.unrounded)}
-              />
-            </td>
-            {row.perCandidate.map((cand) => {
-              const sentence = differenceSentence(cand.entry, t, locale);
-              const sentenceId = `${idBase}-${row.metric}-${cand.candidateRunId}`;
-              return cand.cells.map((cell, i) => {
-                const isOutcome = i === 3;
-                return (
-                  <td
-                    key={`${cand.candidateRunId}-${String(i)}`}
-                    className={CELL_CLASS}
-                    {...(isOutcome && sentence !== null ? { 'aria-describedby': sentenceId } : {})}
-                  >
-                    {cell.text}
-                    {isOutcome && sentence !== null ? (
-                      <span id={sentenceId} style={VISUALLY_HIDDEN}>
-                        {sentence}
-                      </span>
-                    ) : null}
-                    <SourceDisclosure
-                      groups={cellSourceGroups(result, cell.sourceRunIds, cell.unrounded)}
-                    />
-                  </td>
-                );
-              });
-            })}
+            ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+          <tr>
+            <th scope="col" className={TH_NUM_CLASS}>
+              {t('comparison.table.value')}
+            </th>
+            {model.columns.map((c) =>
+              c.headers.map((h) => (
+                <th key={`${c.candidateRunId}-${h}`} scope="col" className={TH_NUM_CLASS}>
+                  {t(`comparison.table.${h}`)}
+                </th>
+              )),
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {model.rows.map((row) => (
+            <tr key={row.metric} className={ROW_CLASS}>
+              <th scope="row" className={ROW_HEADER_CLASS}>
+                {row.header}
+              </th>
+              <td className={CELL_CLASS}>
+                {row.baseline.text}
+                <SourceDisclosure
+                  groups={cellSourceGroups(
+                    result,
+                    row.baseline.sourceRunIds,
+                    row.baseline.unrounded,
+                  )}
+                />
+              </td>
+              {row.perCandidate.map((cand) => {
+                const sentence = differenceSentence(cand.entry, t, locale);
+                const sentenceId = `${idBase}-${row.metric}-${cand.candidateRunId}`;
+                return cand.cells.map((cell, i) => {
+                  const isOutcome = i === 3;
+                  return (
+                    <td
+                      key={`${cand.candidateRunId}-${String(i)}`}
+                      className={CELL_CLASS}
+                      {...(isOutcome && sentence !== null
+                        ? { 'aria-describedby': sentenceId }
+                        : {})}
+                    >
+                      {cell.text}
+                      {isOutcome && sentence !== null ? (
+                        <span id={sentenceId} className="sr-only">
+                          {sentence}
+                        </span>
+                      ) : null}
+                      <SourceDisclosure
+                        groups={cellSourceGroups(result, cell.sourceRunIds, cell.unrounded)}
+                      />
+                    </td>
+                  );
+                });
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

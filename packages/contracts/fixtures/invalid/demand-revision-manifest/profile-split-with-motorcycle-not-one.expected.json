@@ -1,0 +1,15 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/assumptions/defaultProfile/vehicleClassSplit"
+  ],
+  "fieldCodes": {
+    "/assumptions/defaultProfile/vehicleClassSplit": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "29.4"
+  ],
+  "refinements": [
+    "RF-38"
+  ]
+}

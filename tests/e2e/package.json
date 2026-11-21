@@ -1,0 +1,33 @@
+{
+  "name": "@simtj/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test --config playwright.config.ts --pass-with-no-tests",
+    "test:default-demand": "playwright test --config playwright.default-demand.config.ts",
+    "test:unit": "vitest run --passWithNoTests",
+    "test:substitutes": "vitest run --config vitest.substitutes.config.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint:e2e": "eslint . --max-warnings 0 && pnpm run lint:rules",
+    "trace": "node --import ./scripts/register-ts.mjs scripts/trace-matrix.ts",
+    "trace:check": "node --import ./scripts/register-ts.mjs scripts/trace-matrix.ts --check",
+    "lint:rules": "node --import ./scripts/register-ts.mjs scripts/lint-e2e.ts",
+    "lint": "pnpm run lint:e2e"
+  },
+  "dependencies": {
+    "@simtj/contracts": "workspace:*",
+    "@simtj/realtime": "workspace:*"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "catalog:",
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "fast-check": "catalog:",
+    "mqtt-packet": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "zod": "catalog:"
+  }
+}

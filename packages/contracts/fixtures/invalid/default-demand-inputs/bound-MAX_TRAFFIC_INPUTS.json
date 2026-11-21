@@ -1,0 +1,1014 @@
+{
+  "schemaVersion": "1.0.1",
+  "networkRevisionId": "net-001",
+  "zoneSetRevisionId": "zones-001",
+  "assumptionsVersion": "default-demand-1.0.0",
+  "internalZoneId": "zone-internal",
+  "gatewayEdges": [
+    {
+      "edgeId": "edge-0",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-001",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-002",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-003",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-004",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-005",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-006",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-007",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-008",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-009",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-010",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-011",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-012",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-013",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-014",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-015",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-016",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-017",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-018",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-019",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-020",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-021",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-022",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-023",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-024",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-025",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-026",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-027",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-028",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-029",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-030",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-031",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-032",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-033",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-034",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-035",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-036",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-037",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-038",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-039",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-040",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-041",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-042",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-043",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-044",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-045",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-046",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-047",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-048",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-049",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-050",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-051",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-052",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-053",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-054",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-055",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-056",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-057",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-058",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-059",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-060",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-061",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-062",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-063",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-064",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-065",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-066",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-067",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-068",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-069",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-070",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-071",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-072",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-073",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-074",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-075",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-076",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-077",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-078",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-079",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-080",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-081",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-082",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-083",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-084",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-085",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-086",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-087",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-088",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-089",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-090",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-091",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-092",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-093",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-094",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-095",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-096",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-097",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-098",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-099",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-100",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-101",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-102",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-103",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-104",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-105",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-106",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-107",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-108",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-109",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-110",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-111",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-112",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-113",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-114",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-115",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-116",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-117",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-118",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-119",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-120",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-121",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-122",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-123",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-124",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-125",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-126",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-127",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-128",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-129",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-130",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-131",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-132",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-133",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-134",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-135",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-136",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-137",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-138",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-139",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-140",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-141",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-142",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-143",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-144",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-145",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-146",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-147",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-148",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-149",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-150",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-151",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-152",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-153",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-154",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-155",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-156",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-157",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-158",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-159",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-160",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-161",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-162",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-163",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-164",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-165",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-166",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-167",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-168",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-169",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-170",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-171",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-172",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-173",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-174",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-175",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-176",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-177",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-178",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-179",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-180",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-181",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-182",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-183",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-184",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-185",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-186",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-187",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-188",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-189",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-190",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-191",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-192",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-193",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-194",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-195",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-196",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-197",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-198",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-199",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    },
+    {
+      "edgeId": "edge-200",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    }
+  ]
+}

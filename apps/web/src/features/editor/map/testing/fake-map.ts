@@ -13,6 +13,7 @@ export interface FakeMap extends MapPort {
   readonly fits: Array<readonly [LngLat, LngLat]>;
   readonly eases: Array<{ center: LngLat }>;
   readonly jumps: Array<{ center: LngLat; zoom: number }>;
+  readonly dragPanEnabled: { value: boolean };
   emit(type: string, event?: unknown): void;
 }
 
@@ -31,6 +32,7 @@ export function createFakeMap(
   const fits: Array<readonly [LngLat, LngLat]> = [];
   const eases: Array<{ center: LngLat }> = [];
   const jumps: Array<{ center: LngLat; zoom: number }> = [];
+  const dragPanEnabled = { value: true };
   const container = document.createElement('div');
   let camera = { lng: -117, lat: 32.5, zoom: 12, bearing: 0, pitch: 0 };
   const base = basemapLayers.map((l) => ({ id: l.id, type: l.type }));
@@ -96,6 +98,15 @@ export function createFakeMap(
         );
       }
     },
+    setLayoutProperty(layerId, name, value) {
+      const at = layers.findIndex((l) => l.spec.id === layerId);
+      const entry = layers[at];
+      if (entry === undefined) throw new Error(`Layer "${layerId}" not found.`);
+      layers[at] = {
+        ...entry,
+        spec: { ...entry.spec, layout: { ...entry.spec.layout, [name]: value } },
+      };
+    },
     hasImage: (id) => images.has(id),
     addImage(id, _image, options) {
       if (images.has(id)) throw new Error(`An image named "${id}" already exists.`);
@@ -131,6 +142,19 @@ export function createFakeMap(
     getBearing: () => camera.bearing,
     getPitch: () => camera.pitch,
     getCanvasContainer: () => container,
+    // 100000 px per degree, so tests place a pointer a known pixel distance from a vertex.
+    project(lngLat) {
+      return { x: lngLat[0] * 100000, y: -lngLat[1] * 100000 };
+    },
+    dragPan: {
+      enable() {
+        dragPanEnabled.value = true;
+      },
+      disable() {
+        dragPanEnabled.value = false;
+      },
+    },
+    dragPanEnabled,
     emit(type, event) {
       for (const fn of handlers.get(type) ?? []) (fn as (e: unknown) => void)(event);
     },

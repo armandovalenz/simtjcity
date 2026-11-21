@@ -1,0 +1,15 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/signalStateChunks/1/endSeconds"
+  ],
+  "fieldCodes": {
+    "/signalStateChunks/1/endSeconds": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "5.4"
+  ],
+  "refinements": [
+    "RF-08"
+  ]
+}

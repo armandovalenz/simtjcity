@@ -48,6 +48,7 @@ function deps(over: Partial<RunnerDeps> = {}): RunnerDeps & {
     navigate: vi.fn(),
     setBeforeUnload: (r) => unload.push(r),
     fitFeatures: vi.fn(),
+    fitBounds: vi.fn(),
     restoreCamera: vi.fn(),
     schedule: (fn) => {
       timers.push(fn);
@@ -283,5 +284,36 @@ describe('Feature: 2d-editor Effect_Runner (Requirements 1.6, 6.5, 13.1 to 13.3,
     d.timers.at(-1)?.();
     expect(d.stored).toHaveLength(2);
     expect(JSON.parse(must(d.stored[1])[1])).toMatchObject({ zoom: 11 });
+  });
+});
+describe('Feature: 2d-editor Effect_Runner planning poll (Requirement 17.3)', () => {
+  it('turns a pollSchedule into one planningPollTick and cancels a pending one on pollStop', () => {
+    const cancelled: number[] = [];
+    const pending: Array<() => void> = [];
+    const delays: number[] = [];
+    const d = deps({
+      schedule: (fn, ms) => {
+        pending.push(fn);
+        delays.push(ms);
+        const id = pending.length;
+        return () => {
+          cancelled.push(id);
+        };
+      },
+    });
+    const events: EditorEvent[] = [];
+    const runner = createEffectRunner(d);
+    runner.run([{ kind: 'pollSchedule', tag: 'planningPoll', delayMs: 1_400 }], (e) =>
+      events.push(e),
+    );
+    expect(delays).toEqual([1_400]);
+    must(pending[0])();
+    expect(events).toEqual([{ type: 'planningPollTick' }]);
+    runner.run([{ kind: 'pollSchedule', tag: 'planningPoll', delayMs: 2_000 }], (e) =>
+      events.push(e),
+    );
+    runner.run([{ kind: 'pollStop' }], (e) => events.push(e));
+    expect(cancelled).toEqual([2]);
+    runner.dispose();
   });
 });

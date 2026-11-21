@@ -1,0 +1,50 @@
+{
+  "schemaVersion": "1.0.1",
+  "networkRevisionId": "net-001",
+  "projectId": "prj-001",
+  "areaId": "area-001",
+  "source": {
+    "provider": "Geofabrik",
+    "extractDate": "2026-01-02",
+    "license": "ODbL-1.0",
+    "attribution": "OpenStreetMap contributors"
+  },
+  "extractionOptions": {
+    "highwayTypes": [
+      "primary"
+    ],
+    "includeTransit": true
+  },
+  "bufferMeters": 300,
+  "projection": "+proj=utm +zone=11 +datum=WGS84",
+  "netconvertVersion": "1.20.0",
+  "edgeCount": 10,
+  "junctionCount": 8,
+  "bboxWgs84": [
+    -117,
+    32.4,
+    -116.9,
+    32.5
+  ],
+  "idMappingS3Key": "projects/prj-001/areas/area-001/revisions/net-001/id-mapping.json",
+  "idMappingChecksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "quality": {
+    "vehicleComponents": 1001,
+    "deadEndShare": 0.012,
+    "nameCoverageAll": 0.9,
+    "nameCoverageStudy": 1,
+    "serviceEdgeShare": 0,
+    "extentRatio": 1.06,
+    "edges": 10,
+    "lengthKm": 12.5
+  },
+  "artifacts": [
+    {
+      "role": "boundary",
+      "s3Key": "projects/prj-001/areas/area-001/revisions/net-001/boundary.geojson",
+      "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "bytes": 1024
+    }
+  ],
+  "createdAt": "2026-01-02T03:04:05.000Z"
+}

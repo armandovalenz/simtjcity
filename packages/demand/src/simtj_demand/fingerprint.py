@@ -38,10 +38,16 @@ def fingerprint_inputs(
     generator_version: str,
     sumo_version: str,
     vtype_defaults_version: str,
+    origin: str = "USER",
+    assumptions_version: str | None = None,
 ) -> dict[str, Any]:
-    """Every input that decides the output bytes, in a form that ignores request ordering."""
+    """Every input that decides the output bytes, in a form that ignores request ordering.
+
+    ``origin`` and ``assumptions_version`` enter the fingerprint only for ``DEFAULT`` (16.10), so
+    the fingerprint of every ``USER`` request, and every committed fixture checksum, is unchanged.
+    """
     body = _sorted_body(req)
-    return {
+    fingerprint = {
         "networkRevisionId": req.network_revision_id,
         "zoneSetRevisionId": req.zone_set_revision_id,
         "trafficInputs": body["trafficInputs"],
@@ -52,6 +58,10 @@ def fingerprint_inputs(
         "sumoVersion": sumo_version,
         "vTypeDefaultsVersion": vtype_defaults_version,
     }
+    if origin == "DEFAULT":
+        fingerprint["origin"] = "DEFAULT"
+        fingerprint["assumptionsVersion"] = assumptions_version
+    return fingerprint
 
 
 def input_fingerprint(inputs: Mapping[str, Any]) -> str:

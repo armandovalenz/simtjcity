@@ -211,3 +211,38 @@ def test_demand_draft_fixture_case_exists(case: str) -> None:
     assert (Path(DEMAND_DRAFT_FIXTURES_DIR) / case).is_dir(), (
         f"demand draft fixture case {case} is missing ({X01})"
     )
+
+
+# --- D-15 additions (task 17.1, gap A-15) -------------------------------------------------------
+A15 = "A-15"
+
+
+def test_default_demand_contracts_exist() -> None:
+    for name in ("DefaultDemandInputs", "DefaultDemand"):
+        assert _find(name) is not _MISSING, f"missing contract {name} ({A15})"
+
+
+def test_default_demand_constants_exist() -> None:
+    for name in (
+        "DEFAULT_DEMAND_ASSUMPTIONS_VERSION",
+        "DEFAULT_DEMAND_SEED",
+        "SYSTEM_ACTOR_ID",
+    ):
+        assert _find(name) is not _MISSING, f"missing constant {name} ({A15})"
+
+
+def test_default_demand_error_codes_in_table() -> None:
+    for code in ("DEFAULT_DEMAND_NO_GATEWAYS", "DEFAULT_ZONE_SET_INVALID"):
+        assert code in gen_constants.ERROR_CODE_TABLE, f"ERROR_CODE_TABLE lacks {code} ({A15})"
+
+
+def test_manifest_and_carriers_have_origin_and_assumptions_version() -> None:
+    for model in (
+        contract_models.DemandRevisionManifest,
+        contract_models.DemandBuild,
+        contract_models.DemandPointer,
+        contract_models.ZoneSetManifest,
+    ):
+        fields = set(model.model_fields)
+        missing = sorted({"origin", "assumptions_version"} - fields)
+        assert not missing, f"{model.__name__} lacks {missing} ({A15})"

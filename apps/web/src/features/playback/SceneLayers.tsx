@@ -4,7 +4,14 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { EdgeMetrics } from './layers/congestion-layer';
 import { type SimulationClock, type TelemetryDot, type PlaybackViewModel } from '@simtj/playback';
-import { announce, TERRAIN_SOURCE_ID, useMap, useT, type SharedViewState } from '../../shared';
+import {
+  announce,
+  Button,
+  TERRAIN_SOURCE_ID,
+  useMap,
+  useT,
+  type SharedViewState,
+} from '../../shared';
 import { getEventBus } from '../../shared/events/use-bus';
 import type { MlMap } from '../../shared/map/maplibre';
 import type { ClientLogger } from '../../shared/logging/types';
@@ -24,6 +31,8 @@ import { createElevationSampler } from './terrain/elevation-sampler';
 import { createTerrainController, type TerrainController } from './terrain/terrain-controller';
 import { TerrainAttribution, TerrainToggle } from './terrain/TerrainToggle';
 import { prefersReducedMotion, startPlaybackLoop } from './controls/playback-loop';
+import { bindCanvasKeys } from './controls/canvas-keys';
+import { useReplayT } from './replay/replay-catalog';
 
 export interface SceneLayersProps {
   vm: PlaybackViewModel;
@@ -56,6 +65,7 @@ export interface SceneLayersProps {
 
 export function SceneLayers(p: SceneLayersProps): ReactElement | null {
   const t = useT();
+  const rt = useReplayT();
   const { map, status, terrainSourceId } = useMap();
   const ready = status === 'ready' && map !== null;
   const latest = useRef(p);
@@ -247,18 +257,25 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     });
   }, [ready, map, p.clock, p.deps.raf, p.deps.caf]);
 
+  // Keys on the map canvas container as well as on the controls (10.2, 18.7).
+  useEffect(() => {
+    if (!ready || p.clock === null) return undefined;
+    return bindCanvasKeys(map.getCanvasContainer(), p.clock, { t, rt });
+  }, [ready, map, p.clock, t, rt]);
   if (!ready) return null;
   const reduced = prefersReducedMotion(p.deps.matchMedia);
   return (
-    <div style={{ position: 'absolute', top: 8, left: 8, zIndex: 2 }} data-reduced-motion={reduced}>
+    <div
+      className="absolute top-2 left-2 z-2 flex max-w-72 flex-col items-start gap-2"
+      data-reduced-motion={reduced}
+    >
       <TerrainToggle
         state={terrainState}
         onSet={(on) => {
           terrain?.setOn(on);
         }}
       />
-      <button
-        type="button"
+      <Button
         aria-pressed={p.congestionOn && p.edgeMetrics !== null}
         disabled={p.edgeMetrics === null}
         onClick={() => {
@@ -266,8 +283,12 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
         }}
       >
         {t('playback.congestion.toggle')}
-      </button>
-      {p.edgeMetrics === null ? <p>{t('playback.congestion.unavailable')}</p> : null}
+      </Button>
+      {p.edgeMetrics === null ? (
+        <p className="m-0 rounded-md border border-map-overlay-line bg-map-overlay px-2 py-1 text-xs text-muted shadow-overlay">
+          {t('playback.congestion.unavailable')}
+        </p>
+      ) : null}
       {p.congestionOn && p.edgeMetrics !== null ? <CongestionLegend /> : null}
       <TerrainAttribution html={terrainState === 'on' ? attribution : null} />
     </div>

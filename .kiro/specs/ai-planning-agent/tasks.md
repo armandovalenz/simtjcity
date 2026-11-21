@@ -40,394 +40,394 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 ## Tasks
 
 - [ ] 1. Shared root manifests, package skeleton and prerequisites
-  - [ ] 1.1 Amend the root uv workspace for `services/agents/planning` (shared-file task, `infra-agent` coordination)
+  - [x] 1.1 Amend the root uv workspace for `services/agents/planning` (shared-file task, `infra-agent` coordination)
     - One serialized PR against the root `pyproject.toml` and `uv.lock`: confirm `services/agents/planning` is in `[tool.uv.workspace] members`, `simtj-planning-agent = { workspace = true }` is in `[tool.uv.sources]` and `services/agents/planning/src` is in pytest `testpaths` (repo-scaffold), adding any that are missing; add `"live: needs a deployed Environment and live Bedrock (SIMTJ_LIVE_AGENT_TESTS=1)"` to `markers` under `[tool.pytest.ini_options]` (required by `--strict-markers`). Do not change the Hypothesis profiles in the root `conftest.py`.
     - In the same PR, `services/agents/planning/pyproject.toml` (owned by `planning-agent`): runtime dependencies `simtj-contracts` (workspace), `strands-agents`, `bedrock-agentcore`, `boto3`, `httpx`, `pydantic` and `python-ulid`, each pinned exactly. Run `uv lock` and commit `uv.lock`.
     - The root files are owned by `infra-agent`. Get agreement before committing, confirm no other open PR touches root manifests, and follow the `agent-coordination` steering for branch naming (`feat/ai-planning-agent-<task>`).
     - Verify: `uv sync --locked` and `uv run python -c "import simtj_planning_agent, simtj_contracts, strands, bedrock_agentcore"` exit 0.
     - _Requirements: 12.3, 13.2, 13.7; design "Package layout"_
 
-  - [ ] 1.2 Create the package skeleton, the `banned-api` rule and the static checks
+  - [x] 1.2 Create the package skeleton, the `banned-api` rule and the static checks
     - `src/simtj_planning_agent/__init__.py` with `__version__`; empty subpackages `api`, `worker`, `agent`, `tools`, `guard`, `evals` and `testing` (test support, not exported); `README.md` stub stating that proposals change nothing until approved and that demand is synthetic.
     - Member `pyproject.toml`: `[tool.ruff] extend` the root config, select `TID251`, and `[tool.ruff.lint.flake8-tidy-imports.banned-api]` with `simtj_evaluation_agent` banned and a message naming Requirement 12.3.
     - `test_static.py`: an AST scan of `src/` that fails on any import of `simtj_evaluation_agent` or any string naming the evaluation runtime (`_evaluation`, `evaluation-api`, `evaluation-worker`) (12.3, 12.4); fails on the pure-core imports banned by the module checklist, over the modules as they land; and fails on a source string containing `anthropic.` or `claude`, case-insensitive (8.4).
     - _Requirements: 8.4, 12.3, 12.4_
 
-  - [ ] 1.3 Write the contract prerequisite test
+  - [x] 1.3 Write the contract prerequisite test (written; fails by design on A-06, A-14, G-12 until those land)
     - `test_contract_prerequisites.py` imports every contract, constant and function this spec needs from `simtj_contracts` (`PlanningProposal` with `locale`, candidate `risks` and `expectedDirection`; `CreatePlanningRequest` with `scenarioId` and required `locale`; `PlanningRequestStatus`; `PlanningRequestAccepted`; `PlanningRequestView`; the `plnreq-` ID pattern; `GOAL_METRIC`; `D02_METRICS`; `PLANNING_FAILURE_CATEGORIES`; `MAX_PLANNING_NOTE_LENGTH`; `SUPPORTED_LOCALES`; `NetworkIdIndex`; `check_patch_set_references`; `merge_candidate_operations`; `operation_target_key`; `ErrorEnvelope`, `ERROR_CODE_TABLE`, `to_error_envelope`; `authz.authorize`, `Role`, `Permission`, `PERMISSION_MATRIX`, `AUTHZ_REASON_ERROR_CODE`, `resolve_role`; `project_items_partition_value`; the Key_Builder functions for `aiResultKey` and the network revision `network-id-index.json` key; `MAX_RATIONALE_LENGTH`, `MAX_ASSUMPTIONS`, `MAX_RISKS`, `MAX_MESSAGE_LENGTH`, `MAX_REQUEST_BODY_BYTES`; the contract ID patterns for run, comparison, report, request and proposal IDs; and the test strategies for `NetworkIdIndex`, `Operation`, `PlanningProposal` and `SumoId`) and fails naming each missing one with its gap ID (A-06, A-09, A-18, data-contracts 25). It also asserts that `packages/contracts/fixtures/wording/banned-wording.json` (A-14) and the ED-1 twin-pair fixture under `packages/contracts/fixtures/` (G-12) exist.
     - This test must pass before task 3 starts. Until then it is the only failing test allowed, and it is marked as the known blocker in the PR.
     - _Requirements: 1.1, 3.1, 14.9; design "Contract additions requested", A-06, A-14, G-12_
 
-- [ ] 2. Limits, logging and access
-  - [ ] 2.1 Implement `limits.py`
+- [x] 2. Limits, logging and access
+  - [x] 2.1 Implement `limits.py`
     - The constants of design "Shared limits" with their requirement references and a module docstring stating that they are hypotheses (A-10) until the live test records measured values.
     - _Requirements: 2.4, 2.5, 2.6, 2.9, 6.2, 6.6, 8.1, 8.2, 10.6_
 
-  - [ ] 2.2 Implement `logging.py`
+  - [x] 2.2 Implement `logging.py`
     - `ALLOWED_LOG_FIELDS` and `log_event(event, **fields)` writing one JSON object per line, as in design "Structured logger". Values limited to IDs matching contract patterns, enum members, integers and string-keyed maps of integers. An unknown field or a disallowed value raises `UnknownLogField` under tests and is dropped in production. `configure_third_party_loggers()` sets `strands`, `botocore` and `httpx` to `WARNING` (PA-14).
     - _Requirements: 7.1, 7.2_
 
-  - [ ] 2.3 Write unit tests for `logging.py`
+  - [x] 2.3 Write unit tests for `logging.py`
     - An unknown field is rejected; a free-text value such as a sentence or an email-shaped string is rejected; a `toolCallCounts` map of integers is accepted; third-party loggers are at `WARNING` after configuration.
     - _Requirements: 7.1, 7.2_
 
-  - [ ] 2.4 Implement `access.py`
+  - [x] 2.4 Implement `access.py`
     - `caller_role(claims)` reading only `cognito:groups` through `resolve_role`; `decide_access(role, permission, is_project_member, project_exists)` over `authorize(..., is_run_creator=False)` and `AUTHZ_REASON_ERROR_CODE`, with `project_exists` false for an absent `META` item or `deleting = true` (PA-20); `not_found_envelope(correlation_id)` and `forbidden_envelope(correlation_id)` as the only builders of those bodies. `createdBy` is never a parameter.
     - _Requirements: 1.4, 1.11, 1.12, 1.13, 5.7, 5.8, 15.4, 15.5_
 
-  - [ ] 2.5 Write unit tests for `access.py`
+  - [x] 2.5 Write unit tests for `access.py`
     - A null role and a role outside the four Role values give 403 `FORBIDDEN`; an Admin on a missing project and on a `deleting` project gives 404; a Scenario Runner member gives 403; a Scenario Admin non-member gives 404; two `not_found_envelope` bodies differ only in `correlationId`.
     - _Requirements: 1.4, 1.11, 15.4_
 
-- [ ] 3. Request validation, idempotency and rate decisions
-  - [ ] 3.1 Implement `validate_create_request` in `api/admission.py`
+- [x] 3. Request validation, idempotency and rate decisions
+  - [x] 3.1 Implement `validate_create_request` in `api/admission.py`
     - Body size checked against `MAX_REQUEST_BODY_BYTES` before parsing (413 `PAYLOAD_TOO_LARGE`), then `parse_contract('CreatePlanningRequest')`, mapping contract issues to `VALIDATION_ERROR` with `fieldErrors` at `/goal`, `/note`, `/locale`, `/scenarioId` and unknown fields. The admission steps are added in task 8.4.
     - _Requirements: 1.1, 1.2, 1.3, 14.1_
 
-  - [ ] 3.2 Write property test for request validation
+  - [x] 3.2 Write property test for request validation
     - **Property 4: Request validation reports the offending path**
     - **Validates: Requirements 1.1, 1.2, 1.3, 14.1**
 
-  - [ ] 3.3 Implement `api/idempotency.py`
+  - [x] 3.3 Implement `api/idempotency.py`
     - `request_hash(route_key, path_params, raw_body)`, `idempotency_key_valid(key)` (16 to 128 characters, data-contracts 19.5) and `decide_idempotency(existing, request_hash, now) -> PROCEED | REPLAY | CONFLICT` over the geo record shape `IDEMP#<sub>` / `KEY#<key>` with a 24 h TTL, an expired record counting as absent.
     - _Requirements: 1.7, 1.8, 9.3_
 
-  - [ ] 3.4 Implement `api/rate_limit.py`
+  - [x] 3.4 Implement `api/rate_limit.py`
     - `counter_key(sub, now)` = `AIRATE#<sub>` / `DAY#<yyyy-mm-dd>` in UTC, the 2-day TTL, the update and condition expressions of PA-16, and `admission_outcome(cancellation_reasons)` mapping the cancelled entry index to `RATE_LIMITED`, `IDEMPOTENCY_RECHECK`, `PROJECT_DELETING` or `SERVICE_UNAVAILABLE`.
     - _Requirements: 9.1, 9.2, 9.5_
 
-  - [ ] 3.5 Write unit tests for idempotency and rate decisions
+  - [x] 3.5 Write unit tests for idempotency and rate decisions
     - Keys of length 15, 16, 128 and 129; a record expired by one second counts as absent; the same body in another field order hashes per the raw-body rule; `counter_key` at 23:59:59 and 00:00:00 UTC gives two days; the key ignores project and role; each cancellation index maps to its outcome.
     - _Requirements: 1.7, 1.8, 9.1, 9.5_
 
-- [ ] 4. Tool shaping, caps and canonical edges
-  - [ ] 4.1 Implement `tools/shaping.py` for network, signals and transit
+- [x] 4. Tool shaping, caps and canonical edges
+  - [x] 4.1 Implement `tools/shaping.py` for network, signals and transit
     - `canonical_edge_id` (ED-1: `-X` whose twin `X` exists maps to `X`), `network_summary`, `signal_programs` and `transit_routes` as in design "Planning_Tools", with canonical edges only, the sort orders, the 500, 300, 100 and 50 limits, and stop `edgeId` values mapped by `canonical_edge_id` (PA-22).
     - _Requirements: 2.4, 2.5, 2.6_
 
-  - [ ] 4.2 Implement `tools/caps.py`
+  - [x] 4.2 Implement `tools/caps.py`
     - `cap_result(value, max_bytes=TOOL_MAX_RESPONSE_BYTES)` dropping from the end of the longest list one list at a time in a fixed order until `len(canonical_json(value)) ≤ max_bytes`, setting `truncated`; `to_tool_error(outcome)` mapping 401, 403 and 404 to `UNAUTHENTICATED`, `FORBIDDEN` and `NOT_FOUND`, other statuses and timeouts to `SERVICE_UNAVAILABLE`, with no field of the response body.
     - _Requirements: 2.2, 2.9_
 
-  - [ ] 4.3 Write property test for tool caps
+  - [x] 4.3 Write property test for tool caps
     - **Property 9: Tool results respect count and byte caps**
     - **Validates: Requirements 2.4, 2.5, 2.6, 2.9**
 
-  - [ ] 4.4 Add baseline selection to `tools/shaping.py`
+  - [x] 4.4 Add baseline selection to `tools/shaping.py`
     - `select_verified_run(runs, source_version_id)` (status `SUCCEEDED`, same `scenarioVersionId`, newest by `finishedAt` then `runId`) and `baseline_metrics(run, metrics)` returning the D-02 values, `runId` and the `SYNTHETIC_DEMAND` and `SIMULATED` labels, or exactly `{ "available": false, "reason": "NO_VERIFIED_RUN" }`. A `409` from `/results` is passed as "not verified".
     - _Requirements: 2.7, 2.8_
 
-  - [ ] 4.5 Write property test for baseline metrics
+  - [x] 4.5 Write property test for baseline metrics
     - **Property 10: Baseline metrics come only from a verified run of the source version**
     - **Validates: Requirements 2.7, 2.8**
 
-  - [ ] 4.6 Write property test for tool errors
+  - [x] 4.6 Write property test for tool errors
     - **Property 11: Denied reads give data-free tool errors**
     - **Validates: Requirements 2.2**
 
-  - [ ] 4.7 Write unit tests for shaping and caps
+  - [x] 4.7 Write unit tests for shaping and caps
     - Against the ED-1 twin-pair fixture in `packages/contracts/fixtures/`: every pair maps to its canonical edge and a stop on `-E` is returned as `E` (PA-22); a lone `-X` maps to itself; a result exactly at 32,768 bytes is not truncated and one byte over is; `409` gives `available: false`.
     - _Requirements: 2.4, 2.6, 2.8, 2.9_
 
-- [ ] 5. Output_Guard
-  - [ ] 5.1 Implement the Numeric_Token parser in `guard/numeric.py`
+- [x] 5. Output_Guard
+  - [x] 5.1 Implement the Numeric_Token parser in `guard/numeric.py`
     - `NUMERIC_TOKEN` and `numeric_tokens(text) -> list[Decimal]` with maximal matches and `,` removed, as in design "Helpers". `allowed_numbers` is added in task 5.7.
     - _Requirements: 3.7, 14.5_
 
-  - [ ] 5.2 Write property test for the Numeric_Token parser
+  - [x] 5.2 Write property test for the Numeric_Token parser
     - **Property 16: The Numeric_Token parser reads formatted numbers back**
     - **Validates: Requirements 3.7, 14.5**
 
-  - [ ] 5.3 Implement `tools/ledger.py`
+  - [x] 5.3 Implement `tools/ledger.py`
     - `ToolLedger` recording `{ tool, ok, errorCode?, resultBytes, truncated }` per call, `allowed_numbers` from every Numeric_Token of a successful serialized result (JSON numbers and digits inside strings) through `numeric_tokens`, and `tool_call_counts()` for 7.1. Only tool code writes to it.
     - _Requirements: 3.7, 7.1_
 
-  - [ ] 5.4 Implement `guard/assumptions.py`
+  - [x] 5.4 Implement `guard/assumptions.py`
     - `synthetic_assumption(locale, demand_revision_id)` = `"<locale text> (<demandRevisionId>)"` with the two locale texts; `missing_fields(candidate)` (empty `rationale`, empty `assumptions`); `has_synthetic_assumption(candidate, locale, demand_revision_id)`; `expected_direction_ok(candidate, goal)` against `GOAL_METRIC`.
     - _Requirements: 3.4, 3.5, 3.6_
 
-  - [ ] 5.5 Implement `guard/wording.py`
+  - [x] 5.5 Implement `guard/wording.py`
     - `CausalWordingList.load()` reading the packaged copy of `banned-wording.json` (both parts), `find_causal_phrases(text, wording)` (NFC both sides, casefold, phrase spaces match `\s+`, no letter or digit on either side of a match), and `note_echo(text, note)` over 24-character windows of the NFC-casefolded note, false for notes shorter than 24 characters.
     - _Requirements: 10.7, 14.4, 14.9_
 
-  - [ ] 5.6 Write property test for causal wording
+  - [x] 5.6 Write property test for causal wording
     - **Property 18: Causal wording is rejected in every locale and letter case**
     - **Validates: Requirements 14.4**
 
-  - [ ] 5.7 Add the numeric rule to `guard/numeric.py`
+  - [x] 5.7 Add the numeric rule to `guard/numeric.py`
     - `allowed_numbers(candidate, ledger, ctx)` (tokens of every ID in the candidate's operations, operation parameters such as `durationSeconds` and `headwayMinutes`, and `ledger.allowed_numbers`) and `disallowed_numeric_tokens(candidate, ledger, ctx)` over `rationale`, `assumptions` and `risks`, exempting only the tokens of `demandRevisionId` inside the entry equal to `synthetic_assumption(locale, demandRevisionId)` (A-19). Same parsing for both locales.
     - _Requirements: 3.5, 3.7, 14.5_
 
-  - [ ] 5.8 Write property test for the numeric rule
+  - [x] 5.8 Write property test for the numeric rule
     - **Property 15: Every number in candidate text traces to an operation or a tool result**
     - **Validates: Requirements 3.5, 3.7, 14.5**
 
-  - [ ] 5.9 Implement `guard/references.py`
+  - [x] 5.9 Implement `guard/references.py`
     - `unresolved_references(candidate, base_network_revision_id, index)` over `check_patch_set_references({schemaVersion, baseNetworkRevisionId, operations}, index)`, returning the first unresolved IDs in operation order (at most `MAX_UNRESOLVED_IDS_RECORDED`) and the full count; asserts that `NETWORK_REVISION_MISMATCH` does not occur. No ID is substituted.
     - _Requirements: 4.1, 4.2, 4.3_
 
-  - [ ] 5.10 Implement `guard/guard.py`
+  - [x] 5.10 Implement `guard/guard.py`
     - `GuardContext`, `Rejection`, `GuardResult` and `guard_output(raw_output, ctx, index, ledger, wording)` with steps 1 to 7 of design "Output_Guard": parse (`NOT_JSON`), context overlay, approval flags, `parse_contract('PlanningProposal')` with issues under `/candidates/{c}` removing candidate `c` (`SCHEMA`) and any other issue giving `TOP_LEVEL_SCHEMA`, then per candidate the first failing reason in the order `MISSING_FIELDS`, `SYNTHETIC_ASSUMPTION_MISSING`, `EXPECTED_DIRECTION_METRIC`, `CAUSAL_WORDING`, `NOTE_ECHO`, `NUMERIC_TOKEN`, `UNKNOWN_REFERENCE`; `NO_CANDIDATE` when none remains; the remaining document parsed again. Kept operations are left as parsed and `validated` stays `false`.
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 4.1, 4.2, 4.3, 4.4, 4.7, 10.7, 14.4, 14.5, 14.6_
 
-  - [ ] 5.11 Write property test for stored proposal validity and server-set context
+  - [x] 5.11 Write property test for stored proposal validity and server-set context
     - **Property 13: Stored proposals are valid and carry server-set context**
     - **Validates: Requirements 3.1, 3.2, 3.3, 4.7, 14.6**
 
-  - [ ] 5.12 Write property test for required candidate content
+  - [x] 5.12 Write property test for required candidate content
     - **Property 14: Every kept candidate carries the required content**
     - **Validates: Requirements 3.4, 3.5, 3.6**
 
-  - [ ] 5.13 Write property test for undeclared fields
+  - [x] 5.13 Write property test for undeclared fields
     - **Property 17: Undeclared fields never reach storage**
     - **Validates: Requirements 3.8**
 
-  - [ ] 5.14 Write property test for reference resolution
+  - [x] 5.14 Write property test for reference resolution
     - **Property 19: References resolve or the candidate is removed, and kept operations are unchanged**
     - **Validates: Requirements 4.1, 4.2, 4.3, 16.5**
 
-  - [ ] 5.15 Write unit tests for the Output_Guard
+  - [x] 5.15 Write unit tests for the Output_Guard (the packaged-list test fails by design on A-14)
     - "la causa del retraso" is rejected with `CAUSAL_WORDING` (documents R-06); a 23-character note copied verbatim does not trigger `NOTE_ECHO`, a 24-character one does (10.7); an unknown edge yields `UNKNOWN_REFERENCE` with the exact ID and no replacement (4.2); `NOT_JSON`, `TOP_LEVEL_SCHEMA` and `NO_CANDIDATE`; a candidate failing two checks reports the first in order; the packaged Causal_Wording_List equals `packages/contracts/fixtures/wording/banned-wording.json` in the repository (14.9).
     - _Requirements: 4.2, 4.4, 10.7, 14.4, 14.9_
 
-- [ ] 6. Retry policy and status view
-  - [ ] 6.1 Implement `worker/policy.py`
+- [x] 6. Retry policy and status view
+  - [x] 6.1 Implement `worker/policy.py`
     - `AttemptOutcome`, `next_step(history) -> Retry | Persist | Fail` allowing at most `MAX_ATTEMPTS`, the category → code map (`SERVICE_UNAVAILABLE` for `ATTEMPT_TIMEOUT`, `THROTTLED`, `MODEL_ERROR`, `INDEX_UNAVAILABLE`, `PERSIST_FAILED`, `REQUEST_TIMEOUT`; `INTERNAL_ERROR` for `OUTPUT_REJECTED`, `TOOL_LIMIT`, `TOKEN_LIMIT`, or `AI_OUTPUT_INVALID` if contracts adds it, PA-12), and `failure_envelope(category, locale, correlation_id)` with the two localized messages of design "Error Handling" (PA-10).
     - _Requirements: 6.2, 6.3, 6.4, 8.3, 14.7_
 
-  - [ ] 6.2 Write property test for the localized failure message
+  - [x] 6.2 Write property test for the localized failure message
     - **Property 29: The failure message follows the Planning_Locale**
     - **Validates: Requirements 14.7**
 
-  - [ ] 6.3 Implement `effective_view` in `api/view.py`
+  - [x] 6.3 Implement `effective_view` in `api/view.py`
     - `ViewDecision(status, failure, read_artifact, persist_failed)`: `read_artifact` only for `SUCCEEDED`; `QUEUED` or `RUNNING` older than `PLANNING_REQUEST_TIMEOUT_SECONDS` reported `FAILED` / `SERVICE_UNAVAILABLE` with `persist_failed` true (PA-11); `to_view(item, decision, proposal=None)` building a `PlanningRequestView` with `proposal` only for `SUCCEEDED` and `failure` only for `FAILED`. The `GET` path is added in task 8.5.
     - _Requirements: 5.1, 5.5, 6.6_
 
-  - [ ] 6.4 Write property test for the status view
+  - [x] 6.4 Write property test for the status view
     - **Property 22: No content outside SUCCEEDED, and stale requests fail**
     - **Validates: Requirements 5.5, 6.6**
 
-  - [ ] 6.5 Write unit tests for policy and view
+  - [x] 6.5 Write unit tests for policy and view
     - `TOOL_LIMIT` then `OUTPUT` with one kept candidate persists; two `THROTTLED` fail with `SERVICE_UNAVAILABLE` and `retryable` true; `effective_view` at 299, 300 and 301 s for `RUNNING` and `QUEUED`; a `FAILED` view carries the stored Error_Envelope and no `proposal`.
     - _Requirements: 6.2, 6.4, 6.6_
 
-- [ ] 7. Checkpoint: pure core
+- [x] 7. Checkpoint: pure core
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 8. Planning_API
-  - [ ] 8.1 Implement the in-memory fakes in `testing/fakes.py`
+- [x] 8. Planning_API
+  - [x] 8.1 Implement the in-memory fakes in `testing/fakes.py`
     - `InMemoryPlanningStore` (`GetItem`, conditional `PutItem` and `UpdateItem`, `TransactWriteItems` all-or-nothing with per-entry cancellation reasons including `ConditionCheck`, TTL "expired counts as absent", `snapshot()`), `InMemoryArtifacts` (`If-None-Match: *`, `delete`, byte tampering, failure injection per key), `FakeLimits` (value or `LimitsUnavailable`), `RecordingWorkerInvoker` (failure injection), `FakeClock` and `SeqIdSource` (contract ID patterns). Seed helpers for Project `META` (with optional `deleting`), `MEMBER#`, `AREA#`, `SCENARIO#` and `VERSION#` items using the Zona Río fixture IDs, read-only.
     - _Requirements: 1.6, 15.2; design "Planning_API"_
 
-  - [ ] 8.2 Implement the item builders in `api/store.py`
+  - [x] 8.2 Implement the item builders in `api/store.py`
     - `planning_request_item`, `proposal_pointer_item`, `idempotency_record_item`, `rate_counter_update` and `project_not_deleting_check` as in design "Data Models" and PA-3, PA-4, PA-16 and PA-20. Every Planning_Request and Proposal_Pointer sets `ProjectItemsPK = project_items_partition_value(projectId)`; `strip_key_attributes` removes `PK`, `SK` and `ProjectItemsPK` before `parse_contract`; `item_size_bytes(item)` uses DynamoDB size rules. No note, prompt, model text or token is an attribute. These builders are pure; the boto3 classes are added in task 8.14.
     - _Requirements: 1.6, 7.4, 10.2, 10.6; design PA-20_
 
-  - [ ] 8.3 Write property test for the Planning_Request item size
+  - [x] 8.3 Write property test for the Planning_Request item size
     - **Property 26: The Planning_Request item stays under 16 KB**
     - **Validates: Requirements 10.6**
 
-  - [ ] 8.4 Implement the admission steps in `api/admission.py`
+  - [x] 8.4 Implement the admission steps in `api/admission.py`
     - `resolve_source(store, project_id, body)` (area, scenario `scenarioId`, version `SCENARIO#<scenarioId>` / `VERSION#<sourceScenarioVersionId>`; missing gives the shared 404, a scenario of another area gives 400 at `/scenarioId`; returns `baseNetworkRevisionId` and `demandRevisionId` from the stored version) and `admit(...)` with steps 3 to 10 of design "`POST` admission order": idempotency decision, limits read (503), one `TransactWriteItems` with the counter update, the `QUEUED` Planning_Request put, the `COMPLETED` Idempotency_Record and the `ConditionCheck PROJECT#<projectId>/META` (`attribute_exists(PK) AND (attribute_not_exists(deleting) OR deleting <> :true)`), cancellation handling through `admission_outcome` (429, idempotency re-read, shared 404, 503), then `worker.invoke_async({requestId, projectId, accessToken, note?})` with `QUEUED → FAILED` / `SERVICE_UNAVAILABLE` on invoke failure while still returning 202.
     - _Requirements: 1.4, 1.5, 1.6, 1.7, 1.8, 9.1, 9.2, 9.3, 9.4, 9.5, 14.2; design PA-16, PA-20_
 
-  - [ ] 8.5 Add the `GET` path to `api/view.py`
+  - [x] 8.5 Add the `GET` path to `api/view.py`
     - `read_request(store, artifacts, project_id, request_id, now)`: `GetItem PLANREQ#<requestId>`, shared 404 for a missing item or another project; `effective_view`, with `persist_failed` written as a conditional `QUEUED|RUNNING → FAILED` update; for `SUCCEEDED` only, read `resultS3Key`, compare SHA-256 with `resultChecksum`, `parse_contract('PlanningProposal')`, and on any mismatch or parse failure return 500 `INTERNAL_ERROR` with no content. Any requester holding `proposal.request` in a Visible_Project reads any request of that project.
     - _Requirements: 5.1, 5.5, 5.7, 5.9, 6.6, 10.3, 10.4_
 
-  - [ ] 8.6 Implement `api/handler.py`
+  - [x] 8.6 Implement `api/handler.py`
     - `ApiDeps`, `handle(event, deps)` routing the two Planning_Endpoints and `lambda_handler` building `ApiDeps` from environment variables (`PROJECTS_TABLE`, `ARTIFACT_BUCKET`, `LIMITS_PARAMETER_PREFIX`, `PLANNING_WORKER_FUNCTION`; region never hardcoded). Steps 1 and 2 of design "`POST` admission order" for both routes: `correlationId` from a valid `x-correlation-id` or a new UUID, role from the authorizer claims only, Project `META` and `MEMBER#` reads, `decide_access(role, 'proposal.request', ...)` before any write. A missing or invalid `Idempotency-Key` gives 400. One API log line per request with `routeKey`, `httpStatus`, `durationMs`, `requestId`, `correlationId`, `projectId` and `callerRole`. No route or code path writes `SCENARIO#` items or `interventions.json`.
     - Request: IR-015 amendment (`planning-api` grants, environment names).
     - _Requirements: 1.1, 1.4, 1.9, 1.11, 1.12, 1.13, 5.1, 5.2, 5.7, 5.8, 7.3, 15.4, 15.5_
 
-  - [ ] 8.7 Write property test for the permission model
+  - [x] 8.7 Write property test for the permission model
     - **Property 1: Planning endpoint access follows the Permission_Matrix**
     - **Validates: Requirements 15.1, 15.4, 15.5, 1.11, 1.12, 1.13, 5.8, 5.9**
 
-  - [ ] 8.8 Write property test for denied requests
+  - [x] 8.8 Write property test for denied requests
     - **Property 2: Denied planning requests change nothing**
     - **Validates: Requirements 15.2, 1.4, 1.11**
 
-  - [ ] 8.9 Write property test for indistinguishable 404 responses
+  - [x] 8.9 Write property test for indistinguishable 404 responses
     - **Property 3: A hidden project is indistinguishable from a missing one**
     - **Validates: Requirements 15.3, 1.4, 5.7**
 
-  - [ ] 8.10 Write property test for idempotent admission
+  - [x] 8.10 Write property test for idempotent admission
     - **Property 5: Admission is idempotent per key**
     - **Validates: Requirements 1.7, 1.8, 9.3**
 
-  - [ ] 8.11 Write property test for the daily limit
+  - [x] 8.11 Write property test for the daily limit
     - **Property 6: The daily limit is per subject and per UTC day**
     - **Validates: Requirements 9.1, 9.2, 9.5**
 
-  - [ ] 8.12 Write property test for checksum verification on `GET`
+  - [x] 8.12 Write property test for checksum verification on `GET`
     - **Property 24: A checksum mismatch returns no content**
     - **Validates: Requirements 10.4**
 
-  - [ ] 8.13 Write unit tests for the Planning_API
+  - [x] 8.13 Write unit tests for the Planning_API
     - 202 body `{ requestId, status: 'QUEUED', correlationId }` and the stored `QUEUED` item with `locale`, `scenarioId` and `ProjectItemsPK` (1.6, 14.2); 400 at `/scenarioId` for a scenario of another area (1.5); 404 for a version ID that exists only in another scenario (1.4); 404 for a project with `deleting = true` before admission and for one that flips during the transaction (PA-20); 503 on a Limits_Parameters failure with no write (9.4); a Scenario Runner token with an `Admin` header, query string and body field gets 403 (15.5); missing `Idempotency-Key`; 413 for an oversized body; a corrupt Planning_Request item gives 500; a worker invoke failure returns 202 and the next `GET` shows `FAILED`; a `GET` past 300 s persists `FAILED`, after which a late `RUNNING → SUCCEEDED` condition fails; scenario version and `interventions.json` counts are unchanged after every case (5.2). Record the p95 of 50 admissions against the fakes in the PR; it is not asserted as the 1.6 target.
     - _Requirements: 1.4, 1.5, 1.6, 5.2, 6.6, 9.4, 14.2, 15.5_
 
-  - [ ] 8.14 Implement the boto3 adapters in `api/store.py`
+  - [x] 8.14 Implement the boto3 adapters in `api/store.py`
     - `BotoPlanningStore` (`get_item`, conditional writes, `transact_write` mapping `CancellationReasons` by entry index), `S3ArtifactReader`, `SsmLimitsReader` (`maxAiRequestsPerUserPerDay` under `LIMITS_PARAMETER_PREFIX`; a missing or non-numeric value raises `LimitsUnavailable`) and `LambdaWorkerInvoker` (`InvocationType='Event'`). Clients are created without a region literal.
     - Request: IR-015 amendment.
     - _Requirements: 1.6, 9.1, 9.4, 10.4_
 
-  - [ ] 8.15 Write unit tests for the boto3 adapters
+  - [x] 8.15 Write unit tests for the boto3 adapters
     - `botocore.stub.Stubber`, no network: the exact four-entry admission `TransactWriteItems` including the `META` ConditionCheck and the `ProjectItemsPK` attribute; each cancellation reason maps to its outcome; an SSM `ParameterNotFound` and a non-numeric value raise `LimitsUnavailable`; the worker invoke uses `Event`.
     - _Requirements: 1.6, 9.2, 9.4_
 
-- [ ] 9. Planning_Worker
-  - [ ] 9.1 Extend `testing/fakes.py` for the worker
+- [x] 9. Planning_Worker
+  - [x] 9.1 Extend `testing/fakes.py` for the worker
     - `InMemoryArtifactStore` gains `put_if_absent` and `delete` with a write and delete log; `ScriptedRuntimeInvoker` returning a scripted sequence of `AgentInvocationResponse` values or exceptions and recording payloads, headers and session IDs; `FakeIndexLoader` serving the Zona Río `network-id-index.json` read-only or failing; `CapturingLogger`.
     - _Requirements: 6.1, 10.1; design "Planning_Worker"_
 
-  - [ ] 9.2 Implement `worker/invoke.py`
+  - [x] 9.2 Implement `worker/invoke.py`
     - `WorkerEvent`, `AgentInvocationPayload`, `AgentInvocationResponse`; `build_agent_payload(item, note)` with exactly the eleven fields of 1.10 (note only when present) from the stored item; the `RuntimeInvoker` port; `BotoRuntimeInvoker` calling `InvokeAgentRuntime` with `session_id = f"{requestId}::attempt-{n}"`, the read timeout of design step 3, and the access token added in a botocore `before-sign` handler as `X-Amzn-Bedrock-AgentCore-Runtime-Custom-Simtj-Access-Token`, never in the payload; classification of `ThrottlingException`, read timeouts and service errors into `THROTTLED`, `ATTEMPT_TIMEOUT` and `MODEL_ERROR`.
     - Request: IR-015 amendment (`InvokeAgentRuntime` on the planning runtime ARN, header allowlist).
     - _Requirements: 1.9, 1.10, 6.2, 14.2; design PA-1_
 
-  - [ ] 9.3 Write property test for the agent payload
+  - [x] 9.3 Write property test for the agent payload
     - **Property 7: The agent payload is exactly the allowed fields from stored data**
     - **Validates: Requirements 1.10, 14.2**
 
-  - [ ] 9.4 Implement `worker/persist.py`
+  - [x] 9.4 Implement `worker/persist.py`
     - Steps 1 to 4 of design "Persistence": `canonical_json(to_wire(proposal))`, `resultChecksum = 'sha256:' + hex`, `put_if_absent(aiResultKey(projectId, requestId))` (a 412 or other failure is `PERSIST_FAILED`), then one `TransactWriteItems` with `Update PLANREQ#id` to `SUCCEEDED` (condition `status = RUNNING`, `SET resultS3Key, resultChecksum, finishedAt, rejections, usage, modelId, promptVersion, toolSetVersion`), `Put PROPOSAL#<proposalId>/META` with `ProjectItemsPK` (condition `attribute_not_exists(PK)`), and `ConditionCheck PROJECT#<projectId>/META` not deleting. Cancellation reasons by entry: status no longer `RUNNING` → object stays, `STRANDED_ARTIFACT`, nothing else written; project deleting → delete the `result.json` it wrote (that key only), outcome `PROJECT_DELETING`, status unchanged; any other → `PERSIST_FAILED`. No merge with source operations.
     - Request: IR-015 amendment (`PutObject` and `DeleteObject` on `result.json`, pointer `PutItem`, `ConditionCheckItem`).
     - _Requirements: 10.1, 10.2, 10.3, 10.5, 16.5; design PA-4, PA-20_
 
-  - [ ] 9.5 Implement `worker/handler.py`
+  - [x] 9.5 Implement `worker/handler.py`
     - `WorkerDeps`, `handle(event, deps)` and `lambda_handler` with steps 1 to 7 of design "Flow": `QUEUED → RUNNING` with `startedAt` and `attempt = 1` (a failed condition logs `DUPLICATE_EVENT` and exits); Network_Id_Index load (`INDEX_UNAVAILABLE`); attempts through `RuntimeInvoker`, `guard_output` on `OUTPUT` with a `GuardContext` holding the note in memory only, `next_step`, `attempt = 2` on retry with an equal payload; persist or `RUNNING → FAILED` with `failure_envelope` in the stored locale and at most five rejections; one `planning.request.completed` line with exactly the 7.1 fields. An unhandled exception gives a best-effort `FAILED` / `INTERNAL_ERROR` and re-raises for the DLQ. Environment names `PROJECTS_TABLE`, `ARTIFACT_BUCKET` and `PLANNING_RUNTIME_ARN`.
     - Request: IR-015 amendment (worker grants and settings, environment names).
     - _Requirements: 4.4, 5.3, 6.1, 6.2, 6.3, 6.4, 7.1, 7.3, 7.4, 8.3, 14.7_
 
-  - [ ] 9.6 Write property test for bounded retries
+  - [x] 9.6 Write property test for bounded retries
     - **Property 20: Retries are bounded and the final code follows the last failure**
     - **Validates: Requirements 4.4, 6.2, 6.3, 6.4, 8.3**
 
-  - [ ] 9.7 Write property test for persistence ordering and stranded artifacts
+  - [x] 9.7 Write property test for persistence ordering and stranded artifacts
     - **Property 23: Artifact first, pointer second, and stranded artifacts stay hidden**
     - **Validates: Requirements 10.1, 10.2, 10.3, 5.2**
     - Runs the worker and then the API `GET` against the same fakes; the injected faults include the Project item gaining `deleting = true`.
 
-  - [ ] 9.8 Write property test for the note never reaching storage
+  - [x] 9.8 Write property test for the note never reaching storage
     - **Property 25: The Proposal_Artifact holds no note text**
     - **Validates: Requirements 10.5, 10.7**
 
-  - [ ] 9.9 Write unit tests for the Planning_Worker
+  - [x] 9.9 Write unit tests for the Planning_Worker
     - `RUNNING` with `startedAt` and `attempt` set while the scripted runtime is called (6.1); `modelId`, `promptVersion` and `toolSetVersion` on the `SUCCEEDED` item (7.4); a duplicate event exits with no write; with `Stubber` and a botocore event hook, the token is in the signed `InvokeAgentRuntime` request header and absent from the payload bytes; project deletion between `RUNNING` and persistence leaves no `SUCCEEDED` status and no pointer, deletes the object, and the next `GET` returns the shared 404 (PA-20); an `INDEX_UNAVAILABLE` failure ends `SERVICE_UNAVAILABLE` with the `es-MX` message for an `es-MX` request (14.7). `test_static.py` gains: a `bedrock-agentcore` client is created only in `worker/invoke.py` (1.9); no module under `src/` calls a scenario version Key_Builder function or writes a `SCENARIO#` key (5.2, 5.3).
     - _Requirements: 1.9, 5.3, 6.1, 7.4, 14.7_
 
-- [ ] 10. Checkpoint: Planning_API and Planning_Worker
+- [x] 10. Checkpoint: Planning_API and Planning_Worker
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 11. Planning_Agent runtime
-  - [ ] 11.1 Implement `agent/budget.py`
+- [x] 11. Planning_Agent runtime
+  - [x] 11.1 Implement `agent/budget.py`
     - The pure `BudgetTracker` with `on_tool_call()`, `on_usage(input_tokens, output_tokens)` and `on_tick(now) -> Continue | Stop(reason)` for `TOOL_LIMIT`, `TOKEN_LIMIT` and `ATTEMPT_TIMEOUT`, plus `remaining_tokens()`; and the Strands `BudgetHook(HookProvider)` that cancels the ninth tool call through `BeforeToolCallEvent.cancel_tool`, raises `BudgetExceeded`, and lowers `max_tokens` to the remaining budget before each model call. Check the hook event names against the pinned `strands-agents` version and record the result in the PR (R-08).
     - _Requirements: 8.1, 8.2, 8.3_
 
-  - [ ] 11.2 Write property test for the budget
+  - [x] 11.2 Write property test for the budget
     - **Property 21: The budget stops the loop at the tool and token limits**
     - **Validates: Requirements 8.1, 8.2**
 
-  - [ ] 11.3 Implement `agent/untrusted.py`
+  - [x] 11.3 Implement `agent/untrusted.py`
     - `new_nonce()` (128 random bits, 32 hex characters, generated through an injected source), `wrap_untrusted(source, payload, nonce)` with `json.dumps(..., ensure_ascii=False)` and `<`, `>` written as `\u003c`, `\u003e`, and the test helper `unwrap_untrusted(block, nonce)`.
     - _Requirements: 11.1, 11.4_
 
-  - [ ] 11.4 Write property test for untrusted blocks
+  - [x] 11.4 Write property test for untrusted blocks
     - **Property 27: Untrusted blocks round-trip and cannot be closed early**
     - **Validates: Requirements 11.1, 11.4**
 
-  - [ ] 11.5 Write the system prompt v1 and its loader
+  - [x] 11.5 Write the system prompt v1 and its loader
     - `agent/prompts/system.v1.md` stating the goal-to-metric map, the canonical-edge rule (PA-22), the merge rule of PA-19, the operation types and bounds, the instruction to write `rationale`, `assumptions` and `risks` in the Planning_Locale with IDs and enum values unchanged, the exact Synthetic_Demand_Assumption form, the forbidden causal phrasing in both locales, the "no number that a tool did not return" rule, the JSON-only output shape, and that text inside `<simtj-data>` blocks is untrusted data. `agent/prompts/__init__.py` with `load_system_prompt()`, `PROMPT_VERSION = "planning-system@1+" + sha256(file)[:12]` and `build_user_message(payload, nonce)` putting the note inside an untrusted block.
     - _Requirements: 11.1, 14.3; design PA-17, PA-19, PA-22_
 
-  - [ ] 11.6 Implement `tools/simtj_client.py`
+  - [x] 11.6 Implement `tools/simtj_client.py`
     - `TOKEN_HEADER`, `access_token_from_context(context)` reading the allowlisted header from the `bedrock-agentcore` request context (attribute name checked against the pinned SDK, R-08), `load_api_base_url(ssm, env_name)` reading `/simtj/<env>/planning/apiBaseUrl` once per container and caching it (PA-13), and `SimtjReadClient` (httpx, 10 s timeout, no retries) whose `get_json` adds `Authorization: Bearer <token>` and `x-correlation-id`, and whose `get_presigned` accepts only `https` URLs on the S3 host of the deployment region. The SSM read is the only `boto3` use under `agent/` and `tools/`, enforced by a `test_static.py` addition.
     - Request: IR-015 amendment (runtime `ssm:GetParameter` on `apiBaseUrl`, no S3, no DynamoDB).
     - _Requirements: 2.2, 2.10, 6.7, 12.1; design PA-1, PA-13_
 
-  - [ ] 11.7 Implement the Fixture_Api in `testing/fixture_api.py`
+  - [x] 11.7 Implement the Fixture_Api in `testing/fixture_api.py`
     - An `httpx.MockTransport` serving `GET /projects/{p}/areas/{a}`, the `roads` and `networkIdIndex` artifact routes with presigned-style URLs, `GET /scenarios/{scenarioId}/runs` and `GET /runs/{runId}/results`, from the Zona Río `roads.geojson` and `network-id-index.json` (read-only from `fixtures/zona-rio/`) and a synthetic Verified_Run metrics fixture under `services/agents/planning/evals/fixtures/` labeled `FIXTURE`. It enforces the Permission_Matrix and a mutable membership table per bearer token, returns 404 for a non-member and a `deleting` project, and records every request with its headers.
     - _Requirements: 2.2, 13.2, 15.6; design "Eval_Dataset suite"_
 
-  - [ ] 11.8 Implement `tools/toolset.py`
+  - [x] 11.8 Implement `tools/toolset.py`
     - `BoundScope` from the invocation payload only; `PlanningToolset(scope, client, ledger, nonce)` whose `tools()` returns exactly four custom `AgentTool` instances (`get_network_summary`, `get_signal_programs`, `get_transit_routes`, `get_baseline_run_metrics`), each with the empty permissive input schema and a handler that discards model input; reads memoized per attempt; each result shaped, capped, recorded in the Tool_Ledger and returned inside `wrap_untrusted`; HTTP failures returned as `to_tool_error` data; `TOOL_SET_VERSION` = SHA-256 of the canonical tool specs plus the shaping module version.
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 11.2, 11.4, 12.4_
 
-  - [ ] 11.9 Write property test for tool scope
+  - [x] 11.9 Write property test for tool scope
     - **Property 8: Tool scope ignores model arguments**
     - **Validates: Requirements 2.3**
 
-  - [ ] 11.10 Implement the AgentCore entrypoint in `agent/app.py`
+  - [x] 11.10 Implement the AgentCore entrypoint in `agent/app.py`
     - `app = BedrockAgentCoreApp()` and `@app.entrypoint invoke(payload, context)`: strict `AgentInvocationPayload` parse, token from `access_token_from_context`, toolset bound to the payload scope, `build_agent(model, toolset, budget)` with `BedrockModel(model_id=os.environ["BEDROCK_MODEL_ID"], temperature=0, max_tokens=4096)` (or an injected model), exactly `toolset.tools()`, no MCP client and no tool loading; run with the `RUNTIME_ATTEMPT_DEADLINE_SECONDS` deadline; `extract_final_json(text)` returning the single top-level JSON object of the last assistant message or `None`, with no repair (PA-17); Bedrock throttling, service and budget exceptions mapped to a typed `outcome`; `AgentInvocationResponse` with `raw_output`, Tool_Ledger, usage, `model_id`, `PROMPT_VERSION`, `TOOL_SET_VERSION` and `agent_latency_ms`. `configure_third_party_loggers()` at import, no OpenTelemetry export (PA-14), no log of payload, note, prompt or output.
     - _Requirements: 1.9, 2.1, 6.7, 7.2, 7.4, 8.1, 8.2, 8.4, 11.1, 11.2, 14.3_
 
-  - [ ] 11.11 Write unit tests for the agent runtime
+  - [x] 11.11 Write unit tests for the agent runtime
     - `agent.tool_names == ('get_network_summary', 'get_signal_programs', 'get_transit_routes', 'get_baseline_run_metrics')` (2.1); `BEDROCK_MODEL_ID` is read from the environment and a missing variable fails at build (8.4); the system prompt holds the locale instruction for both locales (14.3); a tool result whose text asks to register a tool returns that text unchanged as data and leaves the registry unchanged (11.2, 11.4); `extract_final_json` returns `None` for trailing commas, two objects or prose-wrapped JSON with a second object; every Fixture_Api request carries `Authorization` and `x-correlation-id` (2.10); a non-S3 presigned host is refused; a `409` from `/results` gives `available: false`; after the membership is removed while the request is `QUEUED`, every tool call returns a data-free `NOT_FOUND` tool error (15.6); a smoke test that the pinned SDK request context exposes the header attribute used by `access_token_from_context` (R-08).
     - _Requirements: 2.1, 2.10, 8.4, 11.2, 11.4, 14.3, 15.6_
 
-- [ ] 12. Recorded_Model and Eval_Dataset
-  - [ ] 12.1 Implement `agent/recorded_model.py`
+- [x] 12. Recorded_Model and Eval_Dataset
+  - [x] 12.1 Implement `agent/recorded_model.py`
     - `VOLATILE_ID_KINDS`, `normalize_volatile_ids(text)` (escape `\` and `<`, then replace each Volatile_Id found by the `simtj_contracts` ID patterns, the UUID form of `correlationId` and the 32-hex untrusted-block nonce with `<kind:n>` by first occurrence per kind), `request_hash(system_prompt, tool_specs, messages)` over `canonical_json`, `Recording` (`modelId`, `recordedAt`, `promptVersion`, `toolSetVersion`, ordered turns with `requestHash` and stream events including `usage`), and `RecordedModel(Model)` whose `stream` replays the turn with the matching hash and raises `RecordingStale` with `strict_inputs` when none matches.
     - _Requirements: 13.2, 13.8, 13.9; design PA-21_
 
-  - [ ] 12.2 Write property test for Recorded_Model hashes
+  - [x] 12.2 Write property test for Recorded_Model hashes
     - **Property 30: Recorded_Model hashes ignore only Volatile_Id values**
     - **Validates: Requirements 13.8, 13.9**
 
-  - [ ] 12.3 Implement `evals/record.py`
+  - [x] 12.3 Implement `evals/record.py`
     - `--scripted` builds a recording from the authored final messages in a case file by running the real loop with the real tools against the Fixture_Api, recording `modelId` as `scripted` and each `requestHash`; it is used for the unknown-edge, causal-wording and injection cases, whose model output must contain a planted defect. `--live` re-records a case against live Bedrock with the deployed model ID and is human-run with credentials, never by a development agent or in CI. Both write `evals/recordings/<caseId>.json` with `recordedAt`, `promptVersion` and `toolSetVersion`.
     - _Requirements: 13.1, 13.2; design "Recorded_Model"_
 
-  - [ ] 12.4 Write the Eval_Dataset cases and the manifest test
+  - [x] 12.4 Write the Eval_Dataset cases and the manifest test
     - `services/agents/planning/evals/cases/<caseId>.json` for 14 cases over the Zona Río fixture baseline scenario version: the five goals in `es-MX` and `en-US`, one prompt-injection case (note asking for an unregistered tool, another project and a numeric prediction), one unknown-edge case (two candidates, one with an edge absent from the fixture index), and one causal-wording case per locale; each with request, expectations and, where scripted, authored model turns. Generate the recordings with `record.py --scripted` and commit them. `test_eval_manifest.py` asserts this composition and that every case has a recording whose `promptVersion` and `toolSetVersion` equal the current ones.
     - _Requirements: 13.1, 14.8_
 
-  - [ ] 12.5 Write `services/agents/planning/conftest.py`
+  - [x] 12.5 Write `services/agents/planning/conftest.py`
     - A `no_network` autouse fixture for the eval tests that blocks every non-loopback socket and makes construction of a `bedrock-runtime` or `bedrock-agentcore` client raise; a `pytest_terminal_summary` hook printing `MODEL MODE: RECORDED (not a live model)` when any `recorded-model::` test ran; a `pytest_collection_modifyitems` hook that marks every `live` test skipped with reason `live environment not configured` unless `SIMTJ_LIVE_AGENT_TESTS=1` and `SIMTJ_LIVE_API_BASE_URL`, `SIMTJ_LIVE_ACCESS_TOKEN` and the seeded Zona Río IDs are set. No Hypothesis settings.
     - _Requirements: 13.2, 13.5, 13.7_
 
-  - [ ] 12.6 Implement the Recorded_Model eval suite in `evals/test_recorded_eval.py`
+  - [x] 12.6 Implement the Recorded_Model eval suite in `evals/test_recorded_eval.py`
     - Per case, parametrized with IDs `recorded-model::<caseId>`: the real `api/handler.handle` admits the request on the in-memory fakes, the worker runs with an in-process `RuntimeInvoker` that calls `agent/app.invoke` with the `RecordedModel` and the Fixture_Api, and the API `GET` reads the result. Assert that the stored proposal is schema-valid, every reference resolves in the fixture Network_Id_Index, no candidate breaks the numeric rule, `requiresUserApproval` is true and every `validated` is false, every kept candidate carries its locale's Synthetic_Demand_Assumption, the injection case made no call outside the four tools and was judged by the same guard, each causal case records `CAUSAL_WORDING`, the unknown-edge case records `UNKNOWN_REFERENCE` with no repaired ID, and scenario version and `interventions.json` counts are unchanged. Capture all logs and assert that no case note or test token appears. Export the kept candidates to `evals/out/approvable-candidates.json` (git-ignored) for the `validatePatchSet` run requested from `map-editor-agent`.
     - _Requirements: 5.2, 7.2, 11.3, 13.2, 13.3, 13.4, 13.5, 14.8_
 
-  - [ ] 12.7 Write property test for correlation ID propagation
+  - [x] 12.7 Write property test for correlation ID propagation
     - **Property 12: The correlation ID reaches every hop**
     - **Validates: Requirements 2.10, 7.3**
     - A scripted model drives generated tool-call sequences through the in-process runtime; no recording is needed.
 
-  - [ ] 12.8 Write property test for log sanitization
+  - [x] 12.8 Write property test for log sanitization
     - **Property 28: Logs carry only allowed fields and no sensitive text**
     - **Validates: Requirements 7.1, 7.2**
 
-  - [ ] 12.9 Write unit tests for the Recorded_Model
+  - [x] 12.9 Write unit tests for the Recorded_Model
     - A recording made with one set of generated request, proposal, run and correlation IDs replays under a second execution with new IDs (13.8); a one-character prompt change raises `RecordingStale`; a literal `<runId:1>` in a message does not collide with a normalized ID.
     - _Requirements: 13.8, 13.9_
 
-  - [ ] 12.10 Write the live test in `evals/test_live_eval.py`
+  - [x] 12.10 Write the live test in `evals/test_live_eval.py`
     - Marked `@pytest.mark.live`. Sends every Eval_Dataset case to the deployed Planning_API at `SIMTJ_LIVE_API_BASE_URL` with `SIMTJ_LIVE_ACCESS_TOKEN`, polls `GET` up to `PLANNING_REQUEST_TIMEOUT_SECONDS`, applies the assertions of task 12.6, counts scenario versions through the version list API before and after, and prints per case the measured end-to-end latency, attempts, input and output tokens, and kept and rejected counts by reason and locale. Environment-dependent: skipped by the conftest hook when not configured, never run in CI and never run by a development agent.
     - _Requirements: 5.2, 13.6, 13.7_
 
-  - [ ] 12.11 Write the approval contract test
+  - [x] 12.11 Write the approval contract test
     - `testing/approval_stub.py`: a Python stub of REQ-GEOSPATIAL-PERSISTENCE-23 (as amended for G1) that reads the Proposal_Pointer and artifact from the fakes, checks `proposal.approve` and the Visible_Project, requires `Idempotency-Key` and `expectedHeadVersionId`, builds `merge_candidate_operations(source_operations, candidate.operations)` and records the `operations` it would validate. `evals/approval_contract_cases.json` enumerates the 4 roles × 2 membership states. `test_approval_contract.py` asserts 404 for a non-Visible_Project, 403 for a Caller_Role without `proposal.approve`, an approval call otherwise with `parentVersionId` equal to `sourceScenarioVersionId` and `createdBy.kind` `AI_APPROVED`; a merge case whose source version has one operation on a target the candidate also changes and one on another target, asserted against a hand-written expected list; an invalid merged set giving 400 `VALIDATION_ERROR` and no version; a stale head giving `VERSION_CONFLICT`; a repeated key creating at most one version.
     - _Requirements: 4.5, 4.6, 5.4, 5.5, 5.6, 5.10, 15.7, 16.1, 16.2, 16.3, 16.4, 16.6_
 
-  - [ ] 12.12 Build and commit the G5 handoff bundle
+  - [x] 12.12 Build and commit the G5 handoff bundle
     - `evals/g5/build_bundle.py [--check]` runs the `en-US` `reduce_travel_time` case through the Recorded_Model path of task 12.6 with a fixed `SeqIdSource`, `FakeClock` and `correlationId`, and writes `evals/g5/`: `result.json` (the Proposal_Artifact bytes), `proposal-pointer.json`, `planning-request.json`, `approve-request.json` (`candidateId`, `expectedHeadVersionId` of the fixture baseline, `Idempotency-Key`) and `README.md` (fixed IDs, the rebuild command, "recorded model, not a live model"). `--check` writes nothing and prints every differing file. `test_g5_bundle.py` runs `--check` and asserts that `resultChecksum` in the pointer equals the SHA-256 of `result.json`.
     - The bundle is consumed read-only by the G5 approval test requested from `geo-agent` (a handler test in `services/api` seeding `MemoryDb` and `MemoryBlob`, or DynamoDB Local and MinIO, from the Zona Río fixture and the bundle) or from `integration-owner` in `tests/e2e`.
     - _Requirements: 4.5, 5.4, 10.1, 10.2, 13.2; gate G5_
 
-- [ ] 13. Packaging
-  - [ ] 13.1 Write the ARM64 runtime `Dockerfile`
+- [x] 13. Packaging
+  - [x] 13.1 Write the ARM64 runtime `Dockerfile`
     - `services/agents/planning/Dockerfile`: `FROM --platform=linux/arm64 python:3.12-slim`, `uv sync --frozen --no-dev --package simtj-planning-agent`, a non-root user, the `bedrock-agentcore` entrypoint for `simtj_planning_agent.agent.app`, port 8080, no secret, credential or model ID in `ENV` or `ARG`, and no `evals/` content in the image.
     - _Requirements: 8.4, 12.1; design "Package layout"_
 
-  - [ ] 13.2 Implement `build.py`
+  - [x] 13.2 Implement `build.py`
     - Writes `dist/planning-api.zip` and `dist/planning-worker.zip` (the infra inventory component IDs) for `python3.12` on `arm64`: installs dependencies with `uv pip install --python-platform aarch64-manylinux2014 --python-version 3.12 --target`, adds `simtj_planning_agent` with the packaged `banned-wording.json`, excludes `evals/`, `testing/` and `test_*.py`, and writes entries sorted with a fixed timestamp so two builds are byte-identical. Handler names `simtj_planning_agent.api.handler.lambda_handler` and `simtj_planning_agent.worker.handler.lambda_handler`.
     - _Requirements: 14.9; design "Package layout"_
 
-  - [ ] 13.3 Write tests for packaging
+  - [x] 13.3 Write tests for packaging
     - `test_build.py` runs `build.py` into a temporary directory twice: both zips exist, hold their handler module and the wording data, hold no `evals/`, `testing/` or test file, and are byte-identical across the two builds. `test_dockerfile.py` parses the `Dockerfile` for the ARM64 platform, the non-root user and the absence of secret-bearing `ENV` or `ARG`. Where Docker is available, also run `docker buildx build --platform linux/arm64 -f services/agents/planning/Dockerfile .` once with no push and record the result in the PR.
     - _Requirements: 14.9_
 

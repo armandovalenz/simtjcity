@@ -244,3 +244,50 @@ describe('artifact access: authorization (15.2, 15.3) and logging (18.5)', () =>
     expect(ADMIN_SUB).toBeTruthy();
   });
 });
+
+describe('artifact access: sidewalks role (sidewalk-geometry G-3)', () => {
+  it('returns a presigned URL for the sidewalks key of the READY revision', async () => {
+    const h = await setup();
+    await put(h, netKey('sidewalks.geojson'));
+    const res = await getNetworkArtifactRoute(asAdmin({ path: netPath('sidewalks') }), h.deps);
+    expect(res.statusCode).toBe(200);
+    const body = json(res);
+    expect(body['role']).toBe('sidewalks');
+    expect(String(body['url'])).toContain(encodeURIComponent(netKey('sidewalks.geojson')));
+  });
+
+  it('an older revision with no sidewalks object gives 404 so the reader can fall back', async () => {
+    const h = await setup();
+    await put(h, netKey('roads.geojson'));
+    const res = await getNetworkArtifactRoute(asAdmin({ path: netPath('sidewalks') }), h.deps);
+    expect(res.statusCode).toBe(404);
+    expect(json(res)['code']).toBe('NOT_FOUND');
+  });
+
+  it('uses the roads authorization: a non-member gets 404 and no presign, a member gets 200', async () => {
+    const h = await setup();
+    await put(h, netKey('sidewalks.geojson'));
+    const presign = vi.spyOn(h.ports.blob, 'presignGet');
+    const denied = await getNetworkArtifactRoute(
+      asRole('simtj-scenario-admin', USER_B_SUB, { path: netPath('sidewalks') }),
+      h.deps,
+    );
+    expect(denied.statusCode).toBe(404);
+    expect(presign).not.toHaveBeenCalled();
+    await seedMember(h, P1, T1, USER_A_SUB);
+    const allowed = await getNetworkArtifactRoute(
+      asRole('simtj-player', USER_A_SUB, { path: netPath('sidewalks') }),
+      h.deps,
+    );
+    expect(allowed.statusCode).toBe(200);
+  });
+
+  it('a raw key or a near-miss role is still rejected', async () => {
+    const h = await setup();
+    await put(h, netKey('sidewalks.geojson'));
+    for (const role of ['sidewalks.geojson', 'Sidewalks', netKey('sidewalks.geojson')]) {
+      const res = await getNetworkArtifactRoute(asAdmin({ path: netPath(role) }), h.deps);
+      expect(res.statusCode).toBe(400);
+    }
+  });
+});

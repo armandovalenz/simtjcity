@@ -52,6 +52,14 @@ export {
   type SignalPhase,
 } from './roads.js';
 export {
+  MAX_REPORTED_IDS,
+  readSidewalks,
+  type SidewalksCounts,
+  type SidewalksFailureCode,
+  type SidewalksReadContext,
+  type SidewalksReadResult,
+} from './sidewalks.js';
+export {
   AREA_EPSILON_DEG2,
   clipToBox,
   pointInPolygon,

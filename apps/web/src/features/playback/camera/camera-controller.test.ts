@@ -436,6 +436,32 @@ describe('Camera_Controller: show busiest area (22.17 to 22.22)', () => {
   });
 });
 
+describe('Camera_Controller: follow waits for the start ease to end (22.7)', () => {
+  it('does not jumpTo over a running ease after its nominal duration, and follows once moveend fires', () => {
+    const h = harness([NEAR]);
+    h.controller.startFollow('veh-near');
+    expect(h.map.calls).toEqual(['easeTo']);
+    // Past the nominal ease duration, but the map has not reported the end of the ease yet.
+    h.now.value = 1600;
+    h.controller.onFrame(0.016, 1);
+    expect(h.map.calls).toEqual(['easeTo']);
+    h.map.moveend?.();
+    h.now.value = 1700;
+    h.controller.onFrame(0.016, 1);
+    h.controller.onFrame(0.016, 1);
+    expect(h.map.calls).toContain('jumpTo');
+  });
+
+  it('stops waiting after the safety deadline when moveend never arrives', () => {
+    const h = harness([NEAR]);
+    h.controller.startFollow('veh-near');
+    h.now.value = 10_000;
+    h.controller.onFrame(0.016, 1);
+    h.controller.onFrame(0.016, 1);
+    expect(h.map.calls).toContain('jumpTo');
+  });
+});
+
 describe('Camera_Controller: pointer helpers (21.17)', () => {
   it('orbit changes bearing and pitch within the limits; pan uses panBy without animation', () => {
     const h = harness([NEAR]);

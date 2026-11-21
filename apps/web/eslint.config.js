@@ -39,6 +39,34 @@ const sameLevelFeature = (feature) => ({
   },
 });
 
+/**
+ * Task 31.6: the ambient-pedestrian modules stay independent of the traffic modules (Requirements
+ * 18.7, 18.8). ESLint replaces, not merges, `no-restricted-imports` per matching block, so this
+ * block repeats the playback sibling-feature and src/app patterns.
+ */
+const PEDESTRIAN_TRAFFIC_IMPORT =
+  '(^|/)(layers/(vehicle|telemetry|congestion)-layer|session/(edge-metrics|live-feed-binding)|chunks)(/|$)|^\\./(vehicle|telemetry|congestion)-layer$';
+const pedestrianIsolation = {
+  files: [
+    'src/features/playback/layers/pedestrian-*.{ts,tsx}',
+    'src/features/playback/pedestrians/**/*.{ts,tsx}',
+  ],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          ...sameLevelFeature('playback').rules['no-restricted-imports'][1].patterns,
+          {
+            regex: PEDESTRIAN_TRAFFIC_IMPORT,
+            message:
+              'Ambient pedestrian modules must not import the vehicle, telemetry or congestion layers, edge metrics, the live feed binding or chunks (18.7, 18.8).',
+          },
+        ],
+      },
+    ],
+  },
+};
 const sharedBoundary = {
   files: ['src/shared/**/*.{ts,tsx}'],
   rules: {
@@ -120,6 +148,7 @@ const TEST_FILES = ['**/*.test.{ts,tsx}', '**/*.browser.test.{ts,tsx}'];
 
 export const webRuleBlocks = [
   ...FEATURES.map(sameLevelFeature),
+  pedestrianIsolation,
   sharedBoundary,
   appBoundary,
   {

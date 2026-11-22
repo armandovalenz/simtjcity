@@ -80,6 +80,7 @@ function zonaRio(o: RenderOptions = {}): RenderOptions {
   };
 }
 
+import { expandPlace, openPlaces } from './testing/places';
 describe('Feature: 2d-editor text twins (Requirements 7.2 to 7.4, 15.12, 20.19, 21.11, 22.29)', () => {
   it('every map view has a text twin in the DOM', async () => {
     renderEditor({}, capture.spoken);
@@ -89,12 +90,12 @@ describe('Feature: 2d-editor text twins (Requirements 7.2 to 7.4, 15.12, 20.19, 
     ).toBeTruthy();
     expect(await screen.findByRole('list', { name: 'Places in the active set' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Edit trips between places' })).toBeTruthy();
-    expect(screen.getByRole('table', { name: 'Desire lines' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'See all trips on the map' })).toBeTruthy();
     // State is carried by text, not color: zone kinds, traffic input states, desire line rows.
     expect(
       screen.getAllByText(/^Place inside the study area\.|^Place outside, nearby\./).length,
     ).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Cars enter and leave here/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\d+ of \d+ roads marked/).length).toBeGreaterThan(0);
   });
 });
 
@@ -148,11 +149,13 @@ describe('Feature: 2d-editor axe in jsdom, serious and critical (task 19.3)', ()
   it('the Zone_Drawing_Tool with the Vertex_List_Editor, the OD table and the Desire_Line_Table', async () => {
     const user = userEvent.setup();
     renderEditor({ role: 'simtj-admin' }, capture.spoken);
-    await user.selectOptions(await screen.findByLabelText('Zone to edit'), 'zone-otay');
-    const vertices = screen.getByRole('list', { name: 'Edit vertices' });
+    await screen.findByRole('button', { name: 'Edit places' });
+    const dialog = await openPlaces(user);
+    await expandPlace(user, dialog, 'zone-otay');
+    const vertices = within(dialog).getByRole('list', { name: 'Edit vertices' });
     expect(within(vertices).getByLabelText('Vertex 1 longitude (degrees)')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Edit trips between places' })).toBeTruthy();
-    expect(screen.getByRole('table', { name: 'Desire lines' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'See all trips on the map' })).toBeTruthy();
     await expectNoSeriousViolations();
   });
 

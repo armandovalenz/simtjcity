@@ -11,6 +11,7 @@ import { DemandPanel } from '../../demand/DemandPanel';
 import { SyntheticDemandBanner } from '../../demand/SyntheticDemandBanner';
 import { formatClock } from '../../demand/logic/time-profile';
 import { useEditorT } from '../../i18n/editor-messages';
+import { EditorDialog, useDialogHost } from '../../shared-ui/EditorDialog';
 import { useAvailability, useDispatch, useEditorState } from '../../session/store';
 import {
   ALERT_BOX,
@@ -78,12 +79,18 @@ function VolumeField(props: {
     </span>
   );
 }
+const INLINE_DESTINATIONS = 3;
 function SimpleView(): ReactElement {
   const t = useEditorT();
   const state = useEditorState();
   const dispatch = useDispatch();
   const availability = useAvailability();
   const { setTripsView, reveal } = useSetupFocus();
+  const host = useDialogHost<{ readonly rowKey: string | null }>(
+    'trips-simple',
+    t('editor.setup.trips.simpleBack'),
+    (rowKey) => ({ rowKey }),
+  );
   const places = placesOf(state);
   const draft = state.demand.draft;
   const [from, setFrom] = useState<string | null>(null);
@@ -103,6 +110,61 @@ function SimpleView(): ReactElement {
   const list = fromId === null ? [] : simpleRows(rows, fromId, places);
   const issues = state.demand.issues;
   const idPrefix = useId();
+  const listEl = (
+    <ul className={LIST} aria-label={t('editor.setup.trips.listLabel', { zoneName: fromName })}>
+      {list.map((row, i) => (
+        <li key={row.destinationZoneId} className={INLINE_ROW}>
+          <span className="min-w-24 text-sm text-on-surface">
+            {t('editor.setup.trips.to', { zoneName: row.name })}
+          </span>
+          {row.kind === 'editedInAdvanced' ? (
+            <>
+              <span className={BODY_TEXT}>{t('editor.setup.trips.editedInAdvanced')}</span>
+              <button
+                type="button"
+                className={buttonClass()}
+                onClick={() => {
+                  reveal({
+                    step: 'trips',
+                    tripsView: 'advanced',
+                    focus: fieldTarget('tripVolume'),
+                  });
+                }}
+              >
+                {t('editor.setup.trips.openAdvanced')}
+              </button>
+            </>
+          ) : editable ? (
+            <VolumeField
+              label={t('editor.setup.trips.volumeLabel', {
+                from: fromName,
+                to: row.name,
+              })}
+              value={row.vehiclesPerHour}
+              first={i === 0}
+              disabled={false}
+              onCommit={(vehiclesPerHour) => {
+                if (fromId === null) return;
+                const edit = simpleEdit(rows, fromId, row.destinationZoneId, vehiclesPerHour);
+                if (edit.kind === 'edit') {
+                  dispatch({
+                    type: 'demandCellEdited',
+                    rowKey: edit.rowKey,
+                    patch: { vehiclesPerHour: edit.vehiclesPerHour },
+                  });
+                } else if (edit.kind === 'add' && canAdd) {
+                  dispatch({ type: 'demandRowAdded', cell: edit.cell });
+                }
+              }}
+            />
+          ) : (
+            <span className={BODY_TEXT}>{String(row.vehiclesPerHour)}</span>
+          )}
+          <span className={MUTED_TEXT}>{t('editor.setup.trips.unit')}</span>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <>
       {places.length < 2 ? <p className={BODY_TEXT}>{t('editor.setup.trips.noPlaces')}</p> : null}
@@ -158,59 +220,50 @@ function SimpleView(): ReactElement {
           </select>
         </div>
       )}
-      <ul className={LIST} aria-label={t('editor.setup.trips.listLabel', { zoneName: fromName })}>
-        {list.map((row, i) => (
-          <li key={row.destinationZoneId} className={INLINE_ROW}>
-            <span className="min-w-24 text-sm text-on-surface">
-              {t('editor.setup.trips.to', { zoneName: row.name })}
-            </span>
-            {row.kind === 'editedInAdvanced' ? (
-              <>
-                <span className={BODY_TEXT}>{t('editor.setup.trips.editedInAdvanced')}</span>
-                <button
-                  type="button"
-                  className={buttonClass()}
-                  onClick={() => {
-                    reveal({
-                      step: 'trips',
-                      tripsView: 'advanced',
-                      focus: fieldTarget('tripVolume'),
-                    });
-                  }}
-                >
-                  {t('editor.setup.trips.openAdvanced')}
-                </button>
-              </>
-            ) : editable ? (
-              <VolumeField
-                label={t('editor.setup.trips.volumeLabel', {
-                  from: fromName,
-                  to: row.name,
-                })}
-                value={row.vehiclesPerHour}
-                first={i === 0}
-                disabled={false}
-                onCommit={(vehiclesPerHour) => {
-                  if (fromId === null) return;
-                  const edit = simpleEdit(rows, fromId, row.destinationZoneId, vehiclesPerHour);
-                  if (edit.kind === 'edit') {
-                    dispatch({
-                      type: 'demandCellEdited',
-                      rowKey: edit.rowKey,
-                      patch: { vehiclesPerHour: edit.vehiclesPerHour },
-                    });
-                  } else if (edit.kind === 'add' && canAdd) {
-                    dispatch({ type: 'demandRowAdded', cell: edit.cell });
-                  }
-                }}
-              />
-            ) : (
-              <span className={BODY_TEXT}>{String(row.vehiclesPerHour)}</span>
-            )}
-            <span className={MUTED_TEXT}>{t('editor.setup.trips.unit')}</span>
-          </li>
-        ))}
-      </ul>
+      {list.length <= INLINE_DESTINATIONS ? (
+        listEl
+      ) : (
+        <div className="flex flex-col gap-2">
+          <p
+            className={BODY_TEXT}
+            tabIndex={-1}
+            data-testid="simple-summary"
+            data-setup-field="tripVolume"
+          >
+            {t('editor.setup.trips.simpleSummary', {
+              zoneName: fromName,
+              count: String(list.length),
+            })}
+          </p>
+          <div>
+            <button
+              ref={host.openerRef}
+              type="button"
+              className={buttonClass(editable ? 'primary' : 'secondary')}
+              onClick={() => {
+                host.tryOpen({ rowKey: null });
+              }}
+            >
+              {t(editable ? 'editor.setup.trips.simpleEdit' : 'editor.setup.trips.simpleView', {
+                zoneName: fromName,
+              })}
+            </button>
+          </div>
+          {host.open === null ? null : (
+            <EditorDialog
+              name="trips-simple"
+              title={t('editor.setup.trips.simpleDialogTitle', { zoneName: fromName })}
+              note={<SyntheticDemandBanner sticky={false} />}
+              onClose={host.close}
+              pickFocus={(body) =>
+                body.querySelector<HTMLElement>('input:not([disabled]), button:not([disabled])')
+              }
+            >
+              {listEl}
+            </EditorDialog>
+          )}
+        </div>
+      )}
       {issues.length === 0 ? null : (
         <div role="alert" className={ALERT_BOX} tabIndex={-1} data-setup-field="tripErrors">
           <ul className={LIST}>

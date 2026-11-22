@@ -4,13 +4,14 @@
 // that never pan the map. Real: MapLibre (WebGL2 through SwiftShader), native <dialog>, axe-core.
 // Scripted: the Api_Client and the presigned artifact fetch (labeled fakes in testing/render.tsx).
 import axe from 'axe-core';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 // The Tailwind theme (ADR-012) includes the tokens and base styles and sizes the map frame.
 import '../../shared/theme/theme.css';
 import { useMap } from '../../shared';
+import { setFocusedGateway } from './map/gateway-focus';
 import { AUX_LAYER, AUX_SRC } from './map/layer-ids';
 import { AREA_ID, DEMAND_ID, NET_ID, must } from './testing/fixtures';
 import {
@@ -215,21 +216,21 @@ describe('Feature: 2d-editor zone and desire line overlays on a real map (Requir
       ).toBe(true);
     });
   });
-  it('focusing a gateway row in the Places list shows the popover with street, state and place (R9.3)', async () => {
-    const user = userEvent.setup();
+  it('a focused gateway road shows the popover with street, state and place (R9.3)', async () => {
     await open();
-    const list = screen.getByRole('list', { name: /Places in the active set/ });
-    const rows = within(list).getAllByText(/^Entrance or exit road of /);
-    expect(rows.length).toBeGreaterThan(0);
-    const row = must(rows[0], 'row').closest('li');
-    expect(row).not.toBeNull();
-    (row as HTMLElement).focus();
+    // The gateway rows moved into the Places and Entrances dialogs (a modal hides the map), so the
+    // focused-gateway store is driven directly here; the popover is what is under test.
+    act(() => {
+      setFocusedGateway({ edgeId: 'F', zoneId: 'zone-otay' });
+    });
     const popover = await screen.findByTestId('gateway-popover');
     expect(popover.textContent).toMatch(
       /^.+: (Cars enter here|Cars leave here|Cars enter and leave here|No traffic input)\. .+$/,
     );
     expect(popover.textContent).not.toMatch(/-?\d{6,}#?\d*/);
-    await user.tab();
+    act(() => {
+      setFocusedGateway(null);
+    });
     await waitFor(() => {
       expect(screen.queryByTestId('gateway-popover')).toBeNull();
     });
@@ -237,7 +238,7 @@ describe('Feature: 2d-editor zone and desire line overlays on a real map (Requir
   it('highlighting a zone sets its feature state by zoneId', async () => {
     const user = userEvent.setup();
     await open();
-    await user.click(screen.getByRole('button', { name: 'Otay' }));
+    await user.click(screen.getByRole('button', { name: 'Show Otay on the map' }));
     await waitFor(() => {
       expect(map().getFeatureState({ source: AUX_SRC.zones, id: 'zone-otay' })).toMatchObject({
         selected: true,

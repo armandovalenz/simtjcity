@@ -12,6 +12,7 @@ import {
 import { useMemo, type ReactElement } from 'react';
 import { buttonClass, useT } from '../../../shared';
 import { useEditorT } from '../i18n/editor-messages';
+import { EditorDialog, useDialogHost } from '../shared-ui/EditorDialog';
 import { connectionText, junctionTypeText, laneText } from '../map/lane-text';
 import { useGeometryIndex } from '../map/use-geometry-index';
 import type { NetworkLane } from '../map/network-geometry';
@@ -27,6 +28,75 @@ const MAX_CONNECTION_ROWS = 40;
 const DL =
   'm-0 grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 rounded-md bg-sunken p-3 text-sm [&_dt]:text-xs [&_dt]:text-muted [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:break-words [&_dd]:[overflow-wrap:anywhere] [&_dd]:font-medium [&_dd]:text-on-surface';
 
+const INLINE_LANES = 3;
+/** The lanes of the selected road segment: inline when there are up to three, else in a dialog. */
+function LaneLists(props: {
+  readonly groups: ReadonlyArray<{ id: string; lanes: readonly NetworkLane[] }>;
+}): ReactElement | null {
+  const te = useEditorT();
+  const host = useDialogHost<{ readonly rowKey: string | null }>(
+    'lanes',
+    te('editor.inspector.lanesDialogTitle'),
+    (rowKey) => ({ rowKey }),
+  );
+  const laneGroups = props.groups;
+  const total = laneGroups.reduce((n, g) => n + g.lanes.length, 0);
+  if (total === 0) return null;
+  const lists = (
+    <>
+      {laneGroups.map((group) => (
+        <div key={group.id}>
+          {laneGroups.length > 1 ? (
+            <p className={MUTED_TEXT} aria-hidden="true">
+              {te('editor.inspector.laneGroup', { id: group.id })}
+            </p>
+          ) : null}
+          <ul
+            className={BULLET_LIST}
+            aria-label={
+              laneGroups.length > 1
+                ? te('editor.inspector.laneGroup', { id: group.id })
+                : te('editor.inspector.laneList')
+            }
+          >
+            {group.lanes.map((lane) => (
+              <li key={lane.laneId}>{laneText(lane, te)}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </>
+  );
+  if (total <= INLINE_LANES) return lists;
+  return (
+    <div className="flex flex-col gap-2">
+      <p className={BODY_TEXT} data-testid="lanes-summary">
+        {te('editor.inspector.lanesSummary', { count: String(total) })}
+      </p>
+      <div>
+        <button
+          ref={host.openerRef}
+          type="button"
+          className={buttonClass()}
+          onClick={() => {
+            host.tryOpen({ rowKey: null });
+          }}
+        >
+          {te('editor.inspector.viewAllLanes')}
+        </button>
+      </div>
+      {host.open === null ? null : (
+        <EditorDialog
+          name="lanes"
+          title={te('editor.inspector.lanesDialogTitle')}
+          onClose={host.close}
+        >
+          {lists}
+        </EditorDialog>
+      )}
+    </div>
+  );
+}
 export function Inspector(): ReactElement {
   const t = useT();
   const te = useEditorT();
@@ -176,27 +246,7 @@ export function Inspector(): ReactElement {
       {selection.kind === 'edge' && geometry === null ? (
         <p className={MUTED_TEXT}>{te('editor.inspector.noLaneDetail')}</p>
       ) : null}
-      {laneGroups.map((group) => (
-        <div key={group.id}>
-          {laneGroups.length > 1 ? (
-            <p className={MUTED_TEXT} aria-hidden="true">
-              {te('editor.inspector.laneGroup', { id: group.id })}
-            </p>
-          ) : null}
-          <ul
-            className={BULLET_LIST}
-            aria-label={
-              laneGroups.length > 1
-                ? te('editor.inspector.laneGroup', { id: group.id })
-                : te('editor.inspector.laneList')
-            }
-          >
-            {group.lanes.map((lane) => (
-              <li key={lane.laneId}>{laneText(lane, te)}</li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      <LaneLists groups={laneGroups} />
       {shownConnections.length > 0 ? (
         <details className="min-w-0">
           <summary className="cursor-pointer text-sm font-medium text-on-surface">

@@ -6,62 +6,37 @@
 // does not open over another open modal.
 import { BODY_TEXT, LIST, MUTED_TEXT, PANEL_SECTION, PANEL_SUBHEADING } from '../styles';
 import { buttonClass } from '../../../shared';
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, type ReactElement } from 'react';
 import { useEditorT } from '../i18n/editor-messages';
 import { useAvailability, useEditorState } from '../session/store';
-import type { EditorState } from '../session/editor-state';
 import { useSetupFocus } from '../setup/focus/setup-focus';
-import { dialogFocusFor, type DialogFocus } from './logic/od-open-target';
+import { useDialogHost } from '../shared-ui/EditorDialog';
+import { dialogTargetFor } from './logic/od-open-target';
 import { summarizeOd } from './logic/od-summary';
-import { OdTripsDialog } from './OdTripsDialog';
+import { OdTripsDialog, type TripsFocus } from './OdTripsDialog';
 
 export { OFFERED_CLASSES } from './OdTripsDialog';
-
-/** True while another modal owns the screen: the create dialog, a save conflict or any open <dialog>. */
-function anotherModalOpen(state: EditorState): boolean {
-  const create = state.createScenario;
-  if (create?.open === true && !create.quick) return true;
-  if (state.save.kind === 'conflict') return true;
-  return document.querySelector('dialog[open]') !== null;
-}
 
 export function OdTableEditor(): ReactElement | null {
   const t = useEditorT();
   const state = useEditorState();
   const availability = useAvailability();
   const { pendingFocus } = useSetupFocus();
-  const openerRef = useRef<HTMLButtonElement>(null);
-  const wasOpen = useRef(false);
-  const [open, setOpen] = useState<DialogFocus | null>(null);
+  const host = useDialogHost<TripsFocus>('trips', t('editor.od.title'), (rowKey) =>
+    rowKey === null ? 'first' : { rowKey },
+  );
+  const { open, openerRef, tryOpen } = host;
   const zoneSet = state.zones.networkMismatch ? null : state.zones.zoneSet;
   const draft = state.demand.draft;
   const present = zoneSet !== null && draft !== null;
 
-  const tryOpen = (focus: DialogFocus): void => {
-    if (open !== null || anotherModalOpen(state)) return;
-    setOpen(focus);
-  };
-
   // A To do item or "Go to" button aimed at a trips field opens the dialog and focuses the field.
-  const wanted = dialogFocusFor(pendingFocus);
+  const target = dialogTargetFor(pendingFocus);
+  const wanted = target?.dialog === 'trips' ? target.focus : null;
   useEffect(() => {
     if (present && wanted !== null) tryOpen(wanted);
     // `tryOpen` reads the latest state on each render this effect runs.
   }, [present, wanted]);
-
-  // Focus returns to the opening button once the dialog has closed.
-  useEffect(() => {
-    if (wasOpen.current && open === null) openerRef.current?.focus();
-    wasOpen.current = open !== null;
-  }, [open]);
-
-  // Never stack: if the create dialog or a save conflict appears while this is open, step aside.
-  const blocked =
-    (state.createScenario?.open === true && !state.createScenario.quick) ||
-    state.save.kind === 'conflict';
-  useEffect(() => {
-    if (blocked) setOpen(null);
-  }, [blocked]);
 
   if (!present) return null;
   const canEdit = availability['od.cells'] && !state.projectGone;
@@ -124,12 +99,7 @@ export function OdTableEditor(): ReactElement | null {
         </button>
       </div>
       {open === null ? null : (
-        <OdTripsDialog
-          initialFocus={open}
-          onClose={() => {
-            setOpen(null);
-          }}
-        />
+        <OdTripsDialog initialFocus={open} onClose={host.close} onLeaveForMap={host.leaveForMap} />
       )}
     </section>
   );

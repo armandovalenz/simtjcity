@@ -28,12 +28,17 @@ import {
   type RenderOptions,
 } from '../testing/render';
 
+import { markOnlyRoad } from '../testing/entrances';
+import { resetDialogBridge } from '../shared-ui/dialog-bridge';
 let capture: ReturnType<typeof captureAnnouncements>;
 beforeEach(() => {
   capture = captureAnnouncements();
 });
 afterEach(() => {
   capture.restore();
+  act(() => {
+    resetDialogBridge();
+  });
 });
 
 const EDIT = 'Edit trips between places';
@@ -90,7 +95,7 @@ describe('inline summary', () => {
   it('states the problem count and the first problem in words', async () => {
     const user = userEvent.setup();
     await open();
-    await user.click(screen.getByRole('button', { name: 'Remove traffic input' }));
+    await markOnlyRoad(user, 'Not used');
     expect(
       await screen.findByText(
         /^Problems to fix: 2\. First: .*Otay has no road segment where traffic enters\./,
@@ -414,6 +419,39 @@ describe('axe in both locales', () => {
   });
 });
 
+describe('place names as map links', () => {
+  it('each row has a "show on map" link per place; it closes the dialog, announces the place and the Back chip reopens on the same row', async () => {
+    const user = userEvent.setup();
+    await open();
+    await user.click(screen.getByRole('button', { name: EDIT }));
+    const rows = Array.from(dialog().querySelectorAll<HTMLElement>('tbody tr[data-row-key]'));
+    expect(rows).toHaveLength(2);
+    const second = rows[1] as HTMLElement;
+    const rowKey = second.getAttribute('data-row-key');
+    // Row 2 is Otay to Centro: both names are links, next to the selects.
+    expect(within(second).getByRole('button', { name: 'Show Otay on the map' })).toBeTruthy();
+    await user.click(within(second).getByRole('button', { name: 'Show Centro on the map' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(capture.spoken.some((s) => s.includes('Centro'))).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Back to Trips between places' }));
+    const again = await screen.findByRole('dialog', { name: 'Trips between places' });
+    expect(document.activeElement?.closest('tr')?.getAttribute('data-row-key')).toBe(rowKey);
+    expect(again.contains(document.activeElement)).toBe(true);
+    // Edits still reach the same draft after the round trip.
+    const vph = within(again).getAllByLabelText<HTMLInputElement>(/vehicles per hour$/)[1];
+    expect(vph?.value).toBe('80');
+  });
+  it('a read-only role gets the same links in its table', async () => {
+    const user = userEvent.setup();
+    await open({ role: 'simtj-player' });
+    await user.click(screen.getByRole('button', { name: 'View trips' }));
+    expect(
+      within(dialog()).getAllByRole('button', { name: /^Show (Centro|Otay) on the map$/ }),
+    ).toHaveLength(4);
+  });
+});
 describe('where the dialog puts focus (pure parts)', () => {
   it('only the trips To do and "Go to" targets open the dialog; an error target focuses a problem', () => {
     expect(dialogFocusFor('field:tripVolume')).toBe('first');

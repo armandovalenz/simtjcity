@@ -13,6 +13,7 @@ import {
   type EditorRender,
   type RenderOptions,
 } from '../testing/render';
+import { closeDialog, openEntrances } from '../testing/entrances';
 let capture: ReturnType<typeof captureAnnouncements>;
 beforeEach(() => {
   capture = captureAnnouncements();
@@ -230,25 +231,45 @@ describe('Trips step (R6)', () => {
   });
 });
 describe('Entrances step (R5)', () => {
-  it('maps the three choices to the Traffic_Input flags the checkbox editor uses', async () => {
+  it('shows a summary and opens the dialog; the choices map to the Traffic_Input flags', async () => {
     const user = userEvent.setup();
     await openArea();
-    const enter = await screen.findByRole('radio', { name: 'Cars enter here' });
+    expect((await screen.findByTestId('entrances-summary')).textContent).toBe(
+      '0 of 1 roads marked · 0 entrances, 0 exits',
+    );
+    // No road list in the side column: the choices are in the dialog.
+    expect(screen.queryByRole('radio', { name: 'Enter' })).toBeNull();
+    const dialog = await openEntrances(user);
+    const enter = within(dialog).getByRole('radio', { name: 'Enter' });
     expect((enter as HTMLInputElement).checked).toBe(false);
     await user.click(enter);
     await until(() => {
-      expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Cars enter here' }).checked).toBe(
+      expect(within(dialog).getByRole<HTMLInputElement>('radio', { name: 'Enter' }).checked).toBe(
         true,
       );
     });
-    await user.click(screen.getByRole('radio', { name: 'Both' }));
+    await user.click(within(dialog).getByRole('radio', { name: 'Both' }));
     await until(() => {
-      expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Both' }).checked).toBe(true);
+      expect(within(dialog).getByRole<HTMLInputElement>('radio', { name: 'Both' }).checked).toBe(
+        true,
+      );
     });
-    await user.click(screen.getByRole('radio', { name: 'Not used' }));
+    await user.click(within(dialog).getByRole('radio', { name: 'Not used' }));
     await until(() => {
-      expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Not used' }).checked).toBe(true);
+      expect(
+        within(dialog).getByRole<HTMLInputElement>('radio', { name: 'Not used' }).checked,
+      ).toBe(true);
     });
+    await user.click(within(dialog).getByRole('radio', { name: 'Both' }));
+    await closeDialog(user, dialog);
+    await until(() => {
+      expect(screen.getByTestId('entrances-summary').textContent).toBe(
+        '1 of 1 roads marked · 1 entrances, 1 exits',
+      );
+    });
+    expect(document.activeElement).toBe(
+      screen.getAllByRole('button', { name: 'Edit entrances and exits' })[0],
+    );
   });
 });
 describe('permissions of the new controls per role (R3.8, R11.5)', () => {
@@ -256,10 +277,16 @@ describe('permissions of the new controls per role (R3.8, R11.5)', () => {
     const user = userEvent.setup();
     await openArea({ role });
     await until(() => {
-      expect(screen.queryAllByRole('radio', { name: 'Cars enter here' }).length > 0).toBe(
+      expect(screen.queryAllByRole('button', { name: 'Edit entrances and exits' }).length > 0).toBe(
         can(role, 'demand.edit'),
       );
+      expect(screen.queryAllByRole('button', { name: 'View entrances and exits' }).length > 0).toBe(
+        !can(role, 'demand.edit'),
+      );
     });
+    const dialog = await openEntrances(user, !can(role, 'demand.edit'));
+    expect(within(dialog).queryAllByRole('radio').length > 0).toBe(can(role, 'demand.edit'));
+    await closeDialog(user, dialog);
     await user.click(header(4));
     await until(() => {
       expect(
@@ -323,7 +350,13 @@ describe('custom path: entrances, trips, build, create (R5 to R8)', () => {
         },
       },
     });
+    await click(
+      (
+        await screen.findAllByRole('button', { name: 'Edit entrances and exits' })
+      )[0] as HTMLElement,
+    );
     await click(await screen.findByRole('radio', { name: 'Both' }));
+    await click(screen.getByRole('button', { name: 'Done' }));
     await click(header(4));
     await click(await screen.findByRole('button', { name: 'Start from typical weekday morning' }));
     await until(() => {
@@ -385,7 +418,13 @@ describe('custom path: entrances, trips, build, create (R5 to R8)', () => {
         },
       },
     });
+    await user.click(
+      (
+        await screen.findAllByRole('button', { name: 'Edit entrances and exits' })
+      )[0] as HTMLElement,
+    );
     await user.click(await screen.findByRole('radio', { name: 'Both' }));
+    await user.click(screen.getByRole('button', { name: 'Done' }));
     await user.click(header(4));
     await user.click(
       await screen.findByRole('button', { name: 'Start from typical weekday morning' }),
@@ -411,7 +450,13 @@ describe('wording and logs (R2, R11.6)', () => {
       await screen.findByRole('button', { name: 'Start from typical weekday morning' }),
     );
     await user.click(header(3));
-    await user.click(await screen.findByRole('radio', { name: 'Cars enter here' }));
+    await user.click(
+      (
+        await screen.findAllByRole('button', { name: 'Edit entrances and exits' })
+      )[0] as HTMLElement,
+    );
+    await user.click(await screen.findByRole('radio', { name: 'Enter' }));
+    await user.click(screen.getByRole('button', { name: 'Done' }));
     const panel = screen.getByRole('heading', { name: 'Set up traffic' }).closest('section');
     const text = (panel?.textContent ?? '').replace(
       /Technical details \(this step\)[^]*?(?=\d\. |$)/g,

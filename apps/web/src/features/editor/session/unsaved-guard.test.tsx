@@ -3,7 +3,7 @@
 // `createMemoryRouter`, the same `useBlocker` contract `createBrowserRouter` gives, so the prompt is
 // verified before the shell switches. Scripted Api_Client and fetch (labeled fakes).
 import type { Role } from '@simtj/contracts';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, RouterProvider, createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -113,6 +113,7 @@ async function editPhase(): Promise<void> {
   expect(screen.getByText('Cycle total: 45 s (baseline 40 s)')).toBeTruthy();
 }
 
+import { closePlaces, openPlaces, placeRow } from '../testing/places';
 describe('Feature: 2d-editor unsaved-changes guard under a data router (11.6, 20.17)', () => {
   it('a route change with unsaved changes asks to leave, with "Stay" focused; Stay keeps the draft', async () => {
     const user = userEvent.setup();
@@ -156,8 +157,10 @@ describe('Feature: 2d-editor unsaved-changes guard under a data router (11.6, 20
     const user = userEvent.setup();
     mount('simtj-admin', `scenarioId=${SCENARIO_ID}`);
     await screen.findByText('Places zones-test0001');
-    await user.selectOptions(await screen.findByLabelText('Zone to edit'), 'zone-centro');
-    await user.type(screen.getByLabelText('Zone name'), ' Norte');
+    await screen.findByRole('button', { name: 'Edit places' });
+    const dialog = await openPlaces(user);
+    await user.type(within(placeRow(dialog, 'zone-centro')).getByRole('textbox'), ' Norte');
+    await closePlaces(user, dialog);
     expect(screen.getByText('Unsaved zone changes')).toBeTruthy();
     await user.click(screen.getByRole('link', { name: 'Leave the editor' }));
     expect(await screen.findByRole('alertdialog', { name: 'Unsaved changes' })).toBeTruthy();

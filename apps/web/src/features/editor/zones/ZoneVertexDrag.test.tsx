@@ -3,7 +3,7 @@
 // keyboard twin and shows the moved coordinate.
 import { readFileSync } from 'node:fs';
 import { parseContract, type ZoneSet } from '@simtj/contracts';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUX_LAYER, AUX_SRC } from '../map/layer-ids';
@@ -71,11 +71,12 @@ const at = (p: readonly number[] | undefined): { lngLat: { lng: number; lat: num
   lngLat: { lng: p?.[0] ?? 0, lat: p?.[1] ?? 0 },
 });
 
+import { expandPlace, openPlaces } from '../testing/places';
 describe('Feature: 2d-editor zone vertex drag (Requirements 20.5, 20.7)', () => {
   it('dragging a vertex handle moves that vertex in the draft and pans nothing meanwhile', async () => {
     await open('simtj-admin');
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByLabelText('Zone to edit'), zone?.zoneId ?? '');
+    await user.click(screen.getByRole('button', { name: `Show ${zone?.name ?? ''} on the map` }));
     await waitFor(() => {
       expect(fake.layers.some((l) => l.spec.id === AUX_LAYER.zoneVertices)).toBe(true);
     });
@@ -88,20 +89,23 @@ describe('Feature: 2d-editor zone vertex drag (Requirements 20.5, 20.7)', () => 
     expect(fake.dragPanEnabled.value).toBe(false);
     fake.emit('mouseup', at([-117.0201, 32.5301]));
     expect(fake.dragPanEnabled.value).toBe(true);
+    // The corner coordinates are text in the Places dialog, under the place's details.
+    const dialog = await openPlaces(user);
+    await expandPlace(user, dialog, zone?.zoneId ?? '');
     await waitFor(() => {
-      expect(screen.getByLabelText<HTMLInputElement>('Vertex 2 longitude (degrees)').value).toBe(
-        '-117.020100',
-      );
+      expect(
+        within(dialog).getByLabelText<HTMLInputElement>('Vertex 2 longitude (degrees)').value,
+      ).toBe('-117.020100');
     });
-    expect(screen.getByLabelText<HTMLInputElement>('Vertex 2 latitude (degrees)').value).toBe(
-      '32.530100',
-    );
-    expect(screen.getByText('Unsaved zone changes')).toBeTruthy();
+    expect(
+      within(dialog).getByLabelText<HTMLInputElement>('Vertex 2 latitude (degrees)').value,
+    ).toBe('32.530100');
+    expect(within(dialog).getByText('Unsaved zone changes')).toBeTruthy();
   });
   it('a pointer far from every vertex does not start a drag', async () => {
     await open('simtj-admin');
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByLabelText('Zone to edit'), zone?.zoneId ?? '');
+    await user.click(screen.getByRole('button', { name: `Show ${zone?.name ?? ''} on the map` }));
     await waitFor(() => {
       expect(fake.layers.some((l) => l.spec.id === AUX_LAYER.zoneVertices)).toBe(true);
     });

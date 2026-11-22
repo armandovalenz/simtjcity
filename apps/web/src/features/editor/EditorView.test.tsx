@@ -301,7 +301,7 @@ describe('Feature: 2d-editor issues and Run_Gate (Requirements 6.1 to 6.6, 12.1 
     expect(screen.getByText('Fix 1 errors before saving.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Apply changes' }).matches(':disabled')).toBe(true);
     expect(screen.getByText('Save your changes first.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Show on map' }));
+    await user.click(screen.getByRole('button', { name: 'Show b on the map' }));
     expect(view.bus.get('editor.runGate')).toMatchObject({ visible: true, enabled: false });
   });
 

@@ -234,6 +234,53 @@ describe('Feature: 2d-editor default demand in a browser (Requirement 27)', () =
     });
     expect(document.activeElement).toBe(opener);
   });
+  it('the entrances dialog fits a 1024x520 window: each road name and its choice share one row', async () => {
+    const user = userEvent.setup();
+    await openReadyArea();
+    await page.viewport(1024, 520);
+    await waitFor(() => {
+      expect(window.innerHeight).toBe(520);
+    });
+    const step = await screen.findByRole('button', { name: /^3\. / });
+    if (step.getAttribute('aria-expanded') !== 'true') await user.click(step);
+    const [opener] = await screen.findAllByRole('button', {
+      name: /^(Edit|View) entrances and exits$/,
+    });
+    // The side column shows the summary line, never a stack of radios.
+    expect(screen.queryAllByRole('radio', { name: 'Enter' })).toHaveLength(0);
+    await user.click(opener as HTMLElement);
+    const dialog = await screen.findByRole('dialog', { name: 'Entrances and exits' });
+    expect(dialog.matches(':modal')).toBe(true);
+    const box = dialog.getBoundingClientRect();
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+    expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+    expect(box.height).toBeLessThanOrEqual(window.innerHeight * 0.9 + 1);
+    const done = within(dialog).getByRole('button', { name: 'Done' });
+    expect(done.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.bottom);
+    const groups = within(dialog).getAllByRole('radiogroup');
+    expect(groups.length).toBeGreaterThan(0);
+    const group = groups[0] as HTMLElement;
+    const row = group.closest('tr');
+    const link = row?.querySelector('button') ?? null;
+    expect(link).not.toBeNull();
+    const g = group.getBoundingClientRect();
+    const l = (link as HTMLElement).getBoundingClientRect();
+    // One line: the road name overlaps the choice vertically, and the four segments sit side by side.
+    expect(l.top).toBeLessThan(g.bottom);
+    expect(l.bottom).toBeGreaterThan(g.top);
+    expect(l.right).toBeLessThanOrEqual(g.left + 1);
+    const tops = Array.from(group.querySelectorAll('label')).map(
+      (el) => el.getBoundingClientRect().top,
+    );
+    expect(tops).toHaveLength(4);
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Entrances and exits' })).toBeNull();
+    });
+    expect(document.activeElement).toBe(opener);
+  });
   it('axe with color-contrast finds nothing in the READY panel or the dialog (AA)', async () => {
     const user = userEvent.setup();
     await openReadyArea();

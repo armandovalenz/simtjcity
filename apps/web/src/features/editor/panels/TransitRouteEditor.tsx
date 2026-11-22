@@ -1,7 +1,9 @@
 // TransitRouteEditor (Requirements 4.1 to 4.7, 4.10): bus routes over existing stops only. A new
 // route stays a local draft until it has 2 stops, then it becomes an UPSERT_TRANSIT_ROUTE operation.
 // There is no control that creates a stop.
-import { LIST, LIST_ITEM, MUTED_TEXT, PANEL_HEADING, PANEL_SECTION } from '../styles';
+import { BODY_TEXT, LIST, LIST_ITEM, MUTED_TEXT, PANEL_HEADING, PANEL_SECTION } from '../styles';
+import { EditorDialog, useDialogHost } from '../shared-ui/EditorDialog';
+import { MapLink } from '../shared-ui/MapLink';
 import { MAX_HEADWAY_MINUTES } from '@simtj/contracts';
 import { useId, useMemo, useState, type ReactElement } from 'react';
 import { useEditorT } from '../i18n/editor-messages';
@@ -12,6 +14,7 @@ import { useT, buttonClass, CONTROL_CLASS } from '../../../shared';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
 import { useEffectiveNetwork } from './use-effective';
 
+const INLINE_STOPS = 3;
 export function parseHeadway(text: string): number | null {
   if (!/^\d+$/.test(text.trim())) return null;
   const value = Number(text.trim());
@@ -27,6 +30,11 @@ export function TransitRouteEditor(): ReactElement | null {
   const te = useEditorT();
   const { tool, setActiveRouteId: setSelectedId } = useTool();
   const actions = useRouteActions();
+  const host = useDialogHost<{ readonly rowKey: string | null }>(
+    'stops',
+    te('editor.transit.heading'),
+    (rowKey) => ({ rowKey }),
+  );
   const [headwayLive, setHeadwayLive] = useState<number | null>(null);
   const [stopChoice, setStopChoice] = useState('');
   const [duplicate, setDuplicate] = useState(false);
@@ -159,46 +167,140 @@ export function TransitRouteEditor(): ReactElement | null {
       {selectedRoute === null ? null : (
         <div className="flex flex-col gap-3">
           {isDraft ? <p className={MUTED_TEXT}>{t('editor.transit.draftNote')}</p> : null}
-          <ol aria-label={t('editor.transit.stopsLabel')} className={LIST}>
-            {selectedRoute.stopIds.map((stopId, index) => (
-              <li key={stopId} className={`${LIST_ITEM} flex flex-wrap items-center gap-2`}>
-                <span className="mr-auto font-mono">{stopId}</span>
+          {selectedRoute.stopIds.length <= INLINE_STOPS ? (
+            <ol aria-label={t('editor.transit.stopsLabel')} className={LIST}>
+              {selectedRoute.stopIds.map((stopId, index) => (
+                <li key={stopId} className={`${LIST_ITEM} flex flex-wrap items-center gap-2`}>
+                  <span className="mr-auto">
+                    <MapLink target={{ kind: 'stop', id: stopId }} label={stopId} rowKey={stopId} />
+                  </span>
+                  <button
+                    type="button"
+                    className={buttonClass()}
+                    disabled={busy || index === 0}
+                    aria-label={t('editor.transit.moveUpStop', { stop: stopId })}
+                    onClick={() => {
+                      move(index, -1);
+                    }}
+                  >
+                    {t('editor.transit.moveUp')}
+                  </button>
+                  <button
+                    type="button"
+                    className={buttonClass()}
+                    disabled={busy || index === selectedRoute.stopIds.length - 1}
+                    aria-label={t('editor.transit.moveDownStop', { stop: stopId })}
+                    onClick={() => {
+                      move(index, 1);
+                    }}
+                  >
+                    {t('editor.transit.moveDown')}
+                  </button>
+                  <button
+                    type="button"
+                    className={buttonClass()}
+                    disabled={busy}
+                    aria-label={t('editor.transit.removeStop', { stop: stopId })}
+                    onClick={() => {
+                      removeStop(index);
+                    }}
+                  >
+                    {t('editor.transit.remove')}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <p className={BODY_TEXT} data-testid="stops-summary">
+                {te('editor.transit.stopsSummary', {
+                  count: String(selectedRoute.stopIds.length),
+                })}
+              </p>
+              <ol aria-label={t('editor.transit.stopsLabel')} className={LIST}>
+                {selectedRoute.stopIds.slice(0, INLINE_STOPS).map((stopId) => (
+                  <li key={stopId}>
+                    <MapLink target={{ kind: 'stop', id: stopId }} label={stopId} />
+                  </li>
+                ))}
+              </ol>
+              <p className={MUTED_TEXT}>
+                {te('editor.transit.stopsMore', {
+                  count: String(selectedRoute.stopIds.length - INLINE_STOPS),
+                })}
+              </p>
+              <div>
                 <button
+                  ref={host.openerRef}
                   type="button"
-                  className={buttonClass()}
-                  disabled={busy || index === 0}
-                  aria-label={t('editor.transit.moveUpStop', { stop: stopId })}
+                  className={buttonClass('primary')}
                   onClick={() => {
-                    move(index, -1);
+                    host.tryOpen({ rowKey: null });
                   }}
                 >
-                  {t('editor.transit.moveUp')}
+                  {te('editor.transit.editStops')}
                 </button>
-                <button
-                  type="button"
-                  className={buttonClass()}
-                  disabled={busy || index === selectedRoute.stopIds.length - 1}
-                  aria-label={t('editor.transit.moveDownStop', { stop: stopId })}
-                  onClick={() => {
-                    move(index, 1);
-                  }}
+              </div>
+              {host.open === null ? null : (
+                <EditorDialog
+                  name="stops"
+                  title={te('editor.transit.stopsDialogTitle', {
+                    route: selectedRoute.name ?? selectedRoute.routeId,
+                  })}
+                  onClose={host.close}
+                  onLeaveForMap={host.leaveForMap}
+                  pickFocus={(body) => body.querySelector<HTMLElement>('button:not([disabled])')}
                 >
-                  {t('editor.transit.moveDown')}
-                </button>
-                <button
-                  type="button"
-                  className={buttonClass()}
-                  disabled={busy}
-                  aria-label={t('editor.transit.removeStop', { stop: stopId })}
-                  onClick={() => {
-                    removeStop(index);
-                  }}
-                >
-                  {t('editor.transit.remove')}
-                </button>
-              </li>
-            ))}
-          </ol>
+                  <ol aria-label={t('editor.transit.stopsLabel')} className={LIST}>
+                    {selectedRoute.stopIds.map((stopId, index) => (
+                      <li key={stopId} className={`${LIST_ITEM} flex flex-wrap items-center gap-2`}>
+                        <span className="mr-auto">
+                          <MapLink
+                            target={{ kind: 'stop', id: stopId }}
+                            label={stopId}
+                            rowKey={stopId}
+                          />
+                        </span>
+                        <button
+                          type="button"
+                          className={buttonClass()}
+                          disabled={busy || index === 0}
+                          aria-label={t('editor.transit.moveUpStop', { stop: stopId })}
+                          onClick={() => {
+                            move(index, -1);
+                          }}
+                        >
+                          {t('editor.transit.moveUp')}
+                        </button>
+                        <button
+                          type="button"
+                          className={buttonClass()}
+                          disabled={busy || index === selectedRoute.stopIds.length - 1}
+                          aria-label={t('editor.transit.moveDownStop', { stop: stopId })}
+                          onClick={() => {
+                            move(index, 1);
+                          }}
+                        >
+                          {t('editor.transit.moveDown')}
+                        </button>
+                        <button
+                          type="button"
+                          className={buttonClass()}
+                          disabled={busy}
+                          aria-label={t('editor.transit.removeStop', { stop: stopId })}
+                          onClick={() => {
+                            removeStop(index);
+                          }}
+                        >
+                          {t('editor.transit.remove')}
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                </EditorDialog>
+              )}
+            </div>
+          )}
           <div className="flex flex-col gap-1">
             <label htmlFor={sliderId} className="text-sm font-medium text-on-surface">
               {te('editor.v2.transit.headwaySlider', { minutes: String(shownHeadway) })}

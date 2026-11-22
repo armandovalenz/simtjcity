@@ -49,12 +49,14 @@
 // `AWS::Lambda::Function` lacks `LoggingConfig.LogGroup`, catching any function
 // a future CDK construct adds that this aspect somehow misses.
 
+import { createHash } from 'node:crypto';
 import { CfnResource, RemovalPolicy, Stack, type IAspect } from 'aws-cdk-lib';
 import { CfnFunction } from 'aws-cdk-lib/aws-lambda';
 import { CfnLogGroup } from 'aws-cdk-lib/aws-logs';
 import type { IConstruct } from 'constructs';
 
 import type { InfraConfig } from '../config.js';
+import { LEGACY_LOG_GROUPS } from './log-group-legacy-ids.js';
 
 /** Props for the `LogGroupAspect`. */
 export interface LogGroupAspectProps {
@@ -90,8 +92,6 @@ export function logGroupAspectFromConfig(config: InfraConfig): LogGroupAspect {
 export class LogGroupAspect implements IAspect {
   private readonly retentionDays: number;
   private readonly removalPolicy: RemovalPolicy;
-  /** Counter for unique child ids when a stack has several unmanaged functions. */
-  private seq = 0;
   /**
    * Raw `CfnResource` Lambda functions this aspect has already managed. Unlike a
    * typed `CfnFunction` (whose `loggingConfig` is read back via
@@ -105,6 +105,8 @@ export class LogGroupAspect implements IAspect {
    * visit of the same `Stack` does not attach the sweep more than once.
    */
   private readonly sweptStacks = new WeakSet<Stack>();
+  /** Log group names already issued per stack, to keep every name unique. */
+  private readonly usedNames = new WeakMap<Stack, Set<string>>();
 
   constructor(props: LogGroupAspectProps) {
     this.retentionDays = props.retentionDays;
@@ -119,7 +121,7 @@ export class LogGroupAspect implements IAspect {
       if (hasExplicitLogGroup(node)) return;
 
       const stack = Stack.of(node);
-      const logGroup = this.createLogGroup(stack, node.node.id);
+      const logGroup = this.createLogGroup(stack, node);
 
       // Point the function at the managed group and standardize the log format,
       // matching `ComponentFunction`'s JSON logging. The function references the
@@ -173,7 +175,7 @@ export class LogGroupAspect implements IAspect {
     if (this.managedRawFunctions.has(node)) return;
 
     const stack = Stack.of(node);
-    const logGroup = this.createLogGroup(stack, node.node.id);
+    const logGroup = this.createLogGroup(stack, node);
 
     node.addPropertyOverride('LoggingConfig.LogGroup', logGroup.ref);
     node.addPropertyOverride('LoggingConfig.LogFormat', 'JSON');
@@ -201,25 +203,34 @@ export class LogGroupAspect implements IAspect {
 
   /**
    * Create a retention-bounded `/aws/lambda/...` log group for a function. The
-   * name is the synth-time construct path (stack name + the function's construct
-   * id), never the function's CloudFormation `Ref`: referencing the `Ref` here
-   * while the function also depends on this group would form a dependency cycle.
-   * A path-derived name keeps the group explicit and retention-bounded without
-   * that cycle. The shared `seq` counter keeps construct ids unique across both
-   * the typed and raw branches.
+   * name is the synth-time stack name + the function's construct id, never the
+   * function's `Ref` (that would form a dependency cycle).
+   *
+   * The logical ID derives from the function's construct PATH (a short hash), not
+   * from visit order, so adding or removing an unrelated function never renames
+   * an existing group. Already-deployed groups keep their deployed ID and name
+   * through `LEGACY_LOG_GROUPS`. Two framework handlers in one stack can share a
+   * construct id (`Handler`); the later one gets the path hash appended to its
+   * name so `CreateLogGroup` does not collide.
    */
-  private createLogGroup(stack: Stack, functionId: string): CfnLogGroup {
-    const index = String(this.seq);
-    this.seq += 1;
-    const logGroup = new CfnLogGroup(stack, `LogGroupAspect-LogGroup-${index}`, {
-      logGroupName: `/aws/lambda/${stack.stackName}-${functionId}`,
+  private createLogGroup(stack: Stack, fn: CfnResource): CfnLogGroup {
+    const path = fn.node.path;
+    const hash = createHash('sha256').update(path).digest('hex').slice(0, 8);
+    const legacy = LEGACY_LOG_GROUPS[path];
+    const used = this.usedNames.get(stack) ?? new Set<string>();
+    this.usedNames.set(stack, used);
+    const base = `/aws/lambda/${stack.stackName}-${fn.node.id}`;
+    const logGroupName = legacy?.logGroupName ?? (used.has(base) ? `${base}-${hash}` : base);
+    used.add(logGroupName);
+    const logGroup = new CfnLogGroup(stack, `LogGroupAspect-LogGroup-${hash}`, {
+      logGroupName,
       retentionInDays: this.retentionDays,
     });
+    if (legacy) logGroup.overrideLogicalId(legacy.logicalId);
     logGroup.applyRemovalPolicy(this.removalPolicy);
     return logGroup;
   }
 }
-
 /**
  * Does the function already declare `LoggingConfig.LogGroup`? Reads the L1
  * `loggingConfig` property defensively: it may be unset, a plain object, or a

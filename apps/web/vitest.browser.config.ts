@@ -1,10 +1,13 @@
 import { fileURLToPath } from 'node:url';
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   resolve: {
+    // One React copy: a late re-optimization otherwise loads a second one ("useMemo of null").
+    dedupe: ['react', 'react-dom'],
     alias: [
       {
         find: 'node:crypto',
@@ -12,7 +15,32 @@ export default defineConfig({
       },
     ],
   },
-  plugins: [react()],
+  // Pre-bundle everything the browser tests import. Vite otherwise discovers deps late, reloads a
+  // running test ("optimized dependencies changed") and that test runs against a second React copy.
+  optimizeDeps: {
+    include: [
+      'react',
+      'react/jsx-runtime',
+      'react/jsx-dev-runtime',
+      'react-dom',
+      'react-dom/client',
+      'react-router',
+      '@testing-library/react',
+      '@testing-library/user-event',
+      'axe-core',
+      'canonicalize',
+      'fast-check',
+      'fast-xml-parser',
+      'geographiclib-geodesic',
+      'maplibre-gl',
+      'proj4',
+      'three',
+      'three/addons/utils/BufferGeometryUtils.js',
+      'tinybench',
+      'zod',
+    ],
+  },
+  plugins: [react(), tailwindcss()],
   define: {
     __SIMTJ_TEST_BUILD__: true,
     __SIMTJ_E2E_CLIENT_ID__: JSON.stringify(''),

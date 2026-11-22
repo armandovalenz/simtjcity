@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/junctions/0/shape/coordinates/0"
+  ],
+  "fieldCodes": {
+    "/junctions/0/shape/coordinates/0": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "28.4"
+  ],
+  "refinements": []
+}

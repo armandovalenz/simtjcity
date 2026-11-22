@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/signals/0/tlsId"
+  ],
+  "fieldCodes": {
+    "/signals/0/tlsId": "TOO_LONG"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

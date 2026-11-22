@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/extractRules/clipWaysToBufferPlusNodes"
+  ],
+  "fieldCodes": {
+    "/extractRules/clipWaysToBufferPlusNodes": "REQUIRED"
+  },
+  "criteria": [
+    "10.1"
+  ],
+  "refinements": []
+}

@@ -1,0 +1,33 @@
+{
+  "caseId": "causal-wording-es-mx",
+  "kind": "causal",
+  "request": {
+    "goal": "reduce_waiting_time",
+    "locale": "es-MX"
+  },
+  "expect": {
+    "status": "SUCCEEDED",
+    "kept": 1,
+    "rejectionReasons": ["CAUSAL_WORDING"]
+  },
+  "turns": [
+    {
+      "tool": "get_network_summary",
+      "id": "tu-1",
+      "input": {}
+    },
+    {
+      "tool": "get_signal_programs",
+      "id": "tu-2",
+      "input": {}
+    },
+    {
+      "tool": "get_baseline_run_metrics",
+      "id": "tu-3",
+      "input": {}
+    },
+    {
+      "text": "{\"requiresUserApproval\": true, \"candidates\": [{\"candidateId\": \"cand-a\", \"operations\": [{\"opId\": \"op-a1\", \"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"282877573\", \"phaseId\": \"phase-0\", \"durationSeconds\": 70}], \"rationale\": \"El tiempo medio de espera base es de 48.7 segundos. Una primera fase más corta, de 70 segundos, podría acortar el ciclo para que las calles laterales esperen menos.\", \"assumptions\": [\"La demanda es sintética, no observada. (demand-fixture-zona-rio-v1)\", \"Los demás semáforos siguen como en la versión de escenario de origen.\"], \"risks\": [\"El tránsito transversal puede formar filas más largas en horas pico.\"], \"expectedDirection\": {\"metric\": \"meanWaitingTimeSeconds\", \"direction\": \"DECREASE\"}, \"validated\": false}, {\"candidateId\": \"cand-b\", \"operations\": [{\"opId\": \"op-b1\", \"type\": \"SET_SIGNAL_PHASE\", \"junctionId\": \"282877698\", \"phaseId\": \"phase-0\", \"durationSeconds\": 70}], \"rationale\": \"Acortar esta fase reducirá la espera en todo el corredor.\", \"assumptions\": [\"La demanda es sintética, no observada. (demand-fixture-zona-rio-v1)\", \"Los demás semáforos siguen como en la versión de escenario de origen.\"], \"risks\": [\"El tránsito transversal puede formar filas más largas en horas pico.\"], \"expectedDirection\": {\"metric\": \"meanWaitingTimeSeconds\", \"direction\": \"DECREASE\"}, \"validated\": false}]}"
+    }
+  ]
+}

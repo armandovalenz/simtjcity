@@ -5,15 +5,18 @@
 // A presigned URL is never logged (18.5).
 import {
   FIELD_ERROR_MESSAGES,
+  demandManifestKey,
   demandOdInputsKey,
   networkBoundaryKey,
   networkConversionSettingsKey,
   networkFeatureIndexKey,
+  networkGeometryKey,
   networkIdIndexKey,
   networkIdMappingKey,
   networkManifestKey,
   networkNetXmlKey,
   networkRoadsKey,
+  networkSidewalksKey,
   networkSourceOsmKey,
   scenarioInterventionsKey,
   zoneSetGeojsonKey,
@@ -46,6 +49,8 @@ export type NetworkArtifactRole =
   | 'idMapping'
   | 'networkIdIndex'
   | 'featureIndex'
+  | 'networkGeometry'
+  | 'sidewalks'
   | 'manifest';
 
 /** The fixed role allowlist of each artifact family (15.1, 15.8). */
@@ -59,10 +64,12 @@ export const ARTIFACT_ROLES: Readonly<Record<ArtifactKind, readonly string[]>> =
     'idMapping',
     'networkIdIndex',
     'featureIndex',
+    'networkGeometry',
+    'sidewalks',
     'manifest',
   ]),
   zoneSet: Object.freeze(['zonesGeojson', 'zonesTaz']),
-  demand: Object.freeze(['odInputs']),
+  demand: Object.freeze(['odInputs', 'manifest']),
   scenarioVersion: Object.freeze(['interventions']),
 });
 
@@ -81,13 +88,18 @@ const KEY_BUILDERS: Readonly<Record<ArtifactKind, Readonly<Record<string, KeyFn>
       idMapping: (i: Ids) => networkIdMappingKey(i as never),
       networkIdIndex: (i: Ids) => networkIdIndexKey(i as never),
       featureIndex: (i: Ids) => networkFeatureIndexKey(i as never),
+      networkGeometry: (i: Ids) => networkGeometryKey(i as never),
+      sidewalks: (i: Ids) => networkSidewalksKey(i as never),
       manifest: (i: Ids) => networkManifestKey(i as never),
     }),
     zoneSet: Object.freeze({
       zonesGeojson: (i: Ids) => zoneSetGeojsonKey(i as never),
       zonesTaz: (i: Ids) => zoneSetTazKey(i as never),
     }),
-    demand: Object.freeze({ odInputs: (i: Ids) => demandOdInputsKey(i as never) }),
+    demand: Object.freeze({
+      odInputs: (i: Ids) => demandOdInputsKey(i as never),
+      manifest: (i: Ids) => demandManifestKey(i as never),
+    }),
     scenarioVersion: Object.freeze({
       interventions: (i: Ids) => scenarioInterventionsKey(i as never),
     }),

@@ -1,0 +1,261 @@
+{
+  "description": "Shared Box_Validator parity cases (2d-editor 18.27, G-04). `codes` is what validateStudyAreaBox returns; geo-agent runs the same file through checkCreateAreaBoundary, which also reports `serverAlsoReports`.",
+  "fixtureBoundary": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [-117.025, 32.52],
+        [-117.01, 32.52],
+        [-117.01, 32.53],
+        [-117.025, 32.53],
+        [-117.025, 32.52]
+      ]
+    ]
+  },
+  "cases": [
+    {
+      "name": "fixture-boundary-itself",
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-117.025, 32.52],
+            [-117.01, 32.52],
+            [-117.01, 32.53],
+            [-117.025, 32.53],
+            [-117.025, 32.52]
+          ]
+        ]
+      },
+      "maxStudyAreaKm2": 4,
+      "codes": []
+    },
+    {
+      "name": "small-box-inside",
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-117.02, 32.522],
+            [-117.015, 32.522],
+            [-117.015, 32.526],
+            [-117.02, 32.526],
+            [-117.02, 32.522]
+          ]
+        ]
+      },
+      "maxStudyAreaKm2": 4,
+      "codes": []
+    },
+    {
+      "name": "small-box-inside-clockwise",
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-117.02, 32.522],
+            [-117.02, 32.526],
+            [-117.015, 32.526],
+            [-117.015, 32.522],
+            [-117.02, 32.522]
+          ]
+        ]
+      },
+      "maxStudyAreaKm2": 4,
+      "codes": []
+    },
+    {
+      "name": "small-box-over-tiny-cap",
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-117.02, 32.522],
+            [-117.015, 32.522],
+            [-117.015, 32.526],
+            [-117.02, 32.526],
+            [-117.02, 32.522]
+          ]
+        ]
+      },
+      "maxStudyAreaKm2": 0.1,
+      "codes": ["AREA_TOO_LARGE"]
+    },
+    {
+      "name": "fixture-over-cap-of-1",
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-117.025, 32.52],
+            [-117.01, 32.52],
+            [-117.01, 32.53],
+            [-117.025, 32.53],
+            [-117.025, 32.52]
+          ]
+        ]
+      },
+      "maxStudyAreaKm2": 1,
+      "codes": ["AREA_TOO_LARGE"]
+    },
+    {
+      "name": "crosses-west-side",
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-117.03, 32.522],
+            [-117.015, 32.522],
+            [-117.015, 32.526],
+            [-117.03, 32.526],
+            [-117.03, 32.522]
+          ]
+        ]
+      },
+      "maxStudyAreaKm2": 4,
+      "codes": ["OUTSIDE_FIXTURE_BOUNDARY"]
+    },
+    {
+      "name": "north-of-fixture",
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-117.02, 32.531],
+            [-117.015, 32.531],
+            [-117.015, 32.535],
+            [-117.02, 32.535],
+            [-117.02, 32.531]
+          ]
+        ]
+      },
+      "maxStudyAreaKm2": 4,
+      "codes": ["OUTSIDE_FIXTURE_BOUNDARY"]
+    },
+    {
+      "name": "triangle-inside",
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-117.02, 32.522],
+            [-117.015, 32.522],
+            [-117.015, 32.526],
+            [-117.02, 32.522]
+          ]
+        ]
+      },
+      "maxStudyAreaKm2": 4,
+      "codes": ["NOT_A_BOX"]
+    },
+    {
+      "name": "diamond-inside",
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-117.0175, 32.522],
+            [-117.015, 32.524],
+            [-117.0175, 32.526],
+            [-117.02, 32.524],
+            [-117.0175, 32.522]
+          ]
+        ]
+      },
+      "maxStudyAreaKm2": 4,
+      "codes": ["NOT_A_BOX"]
+    },
+    {
+      "name": "unclosed-ring-inside",
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-117.02, 32.522],
+            [-117.015, 32.522],
+            [-117.015, 32.526],
+            [-117.02, 32.526]
+          ]
+        ]
+      },
+      "maxStudyAreaKm2": 4,
+      "codes": ["NOT_A_BOX"]
+    },
+    {
+      "name": "bowtie-inside",
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-117.02, 32.522],
+            [-117.015, 32.526],
+            [-117.015, 32.522],
+            [-117.02, 32.526],
+            [-117.02, 32.522]
+          ]
+        ]
+      },
+      "maxStudyAreaKm2": 4,
+      "codes": ["NOT_A_BOX"],
+      "serverAlsoReports": ["SELF_INTERSECTING"]
+    },
+    {
+      "name": "large-box-over-everything",
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-117.05, 32.5],
+            [-116.99, 32.5],
+            [-116.99, 32.55],
+            [-117.05, 32.55],
+            [-117.05, 32.5]
+          ]
+        ]
+      },
+      "maxStudyAreaKm2": 4,
+      "codes": ["AREA_TOO_LARGE", "OUTSIDE_FIXTURE_BOUNDARY"]
+    },
+    {
+      "name": "zero-width-inside",
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-117.02, 32.522],
+            [-117.02, 32.522],
+            [-117.02, 32.526],
+            [-117.02, 32.526],
+            [-117.02, 32.522]
+          ]
+        ]
+      },
+      "maxStudyAreaKm2": 4,
+      "codes": ["NOT_A_BOX"]
+    },
+    {
+      "name": "box-with-hole",
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-117.02, 32.522],
+            [-117.015, 32.522],
+            [-117.015, 32.526],
+            [-117.02, 32.526],
+            [-117.02, 32.522]
+          ],
+          [
+            [-117.019, 32.523],
+            [-117.019, 32.525],
+            [-117.016, 32.525],
+            [-117.016, 32.523],
+            [-117.019, 32.523]
+          ]
+        ]
+      },
+      "maxStudyAreaKm2": 4,
+      "codes": ["NOT_A_BOX"]
+    }
+  ]
+}

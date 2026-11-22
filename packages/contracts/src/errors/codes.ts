@@ -43,6 +43,8 @@ export const ERROR_CODES = Object.freeze([
   'DEMAND_BUILD_TIMEOUT',
   'DEMAND_TOOL_FAILED',
   'DEMAND_PERSIST_FAILED',
+  'DEFAULT_DEMAND_NO_GATEWAYS',
+  'DEFAULT_ZONE_SET_INVALID',
   // Rows 37–41: access and realtime codes (6.2, 6.8).
   'ROLE_CONFLICT',
   'EVENT_INVALID',
@@ -101,6 +103,8 @@ export const ERROR_CODE_TABLE: Readonly<Record<ErrorCode, ErrorCodeRow>> = Objec
   DEMAND_BUILD_TIMEOUT: row(504, true),
   DEMAND_TOOL_FAILED: row(500, false),
   DEMAND_PERSIST_FAILED: row(503, true),
+  DEFAULT_DEMAND_NO_GATEWAYS: row(422, false),
+  DEFAULT_ZONE_SET_INVALID: row(500, false),
   ROLE_CONFLICT: row(409, false),
   EVENT_INVALID: row(400, false),
   PUBLISH_FAILED: row(503, true),
@@ -138,6 +142,13 @@ export const FIELD_ERROR_CODES = Object.freeze({
   RUN_NOT_SUCCEEDED: Object.freeze({ retryable: false }),
   DEMAND_REVISION_NOT_DIFFERENT: Object.freeze({ retryable: false }),
   COMPARABILITY_MISMATCH: Object.freeze({ retryable: false }),
+  // 2d-editor G-03 (DC-36): the patch-set validator's issue codes that are not generic schema
+  // codes. They reach a `fieldErrors[]` entry when a save is rejected for the same reason.
+  SIGNAL_CYCLE_OUT_OF_RANGE: Object.freeze({ retryable: false }),
+  TRANSIT_ROUTE_UNROUTABLE: Object.freeze({ retryable: false }),
+  TOPOLOGY_DEAD_END: Object.freeze({ retryable: false }),
+  INVALID_OPERATION_TARGET: Object.freeze({ retryable: false }),
+  TRIPS_MAY_REROUTE: Object.freeze({ retryable: false }),
 } as const);
 
 export type FieldErrorCode = keyof typeof FIELD_ERROR_CODES;

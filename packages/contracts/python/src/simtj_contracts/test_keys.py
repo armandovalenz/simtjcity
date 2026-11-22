@@ -22,7 +22,9 @@ from simtj_contracts.keys import (
     network_manifest_key,
     project_deletion_record_key,
     project_items_partition_value,
+    run_output_key,
     run_trajectory_key,
+    signal_state_chunk_key,
 )
 from simtj_contracts.validation import load_json
 
@@ -90,3 +92,35 @@ def test_matches_committed_project_deletion_key_fixture() -> None:
         pid = case["projectId"]
         assert project_deletion_record_key(project_id=pid) == case["projectDeletionRecordKey"]
         assert project_items_partition_value(project_id=pid) == case["projectItemsPartitionValue"]
+
+
+def test_signal_state_chunk_key_format_and_rejection() -> None:
+    """Key_Builder ``signal_state_chunk_key`` (3d-sumo-scene DC-44), TS ``signalStateChunkKey``."""
+    assert (
+        signal_state_chunk_key(**_TRAJECTORY_ARGS, chunk_index=1)
+        == "projects/prj-zonario/runs/run-zonario01/outputs/signal-states-0001.json.gz"
+    )
+    assert signal_state_chunk_key(**_TRAJECTORY_ARGS, chunk_index=9999).endswith(
+        "signal-states-9999.json.gz"
+    )
+    for bad in (0, 10000, True):
+        with pytest.raises(KeyBuilderError) as info:
+            signal_state_chunk_key(**_TRAJECTORY_ARGS, chunk_index=bad)
+        assert info.value.argument == "chunk_index"
+
+
+def test_run_output_key_reserves_the_signal_state_names() -> None:
+    with pytest.raises(KeyBuilderError):
+        run_output_key(**{**_TRAJECTORY_ARGS}, name="signal-states-0012.json.gz")
+    assert run_output_key(**_TRAJECTORY_ARGS, name="signal-states.json").endswith(
+        "/outputs/signal-states.json"
+    )
+
+
+def test_network_sidewalks_key_lives_in_the_revision_prefix() -> None:
+    from simtj_contracts import network_sidewalks_key
+
+    assert (
+        network_sidewalks_key(project_id="prj-a", area_id="area-a", network_revision_id="net-a")
+        == "projects/prj-a/areas/area-a/revisions/net-a/sidewalks.geojson"
+    )

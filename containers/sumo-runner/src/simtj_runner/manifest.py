@@ -22,6 +22,7 @@ from simtj_contracts import (
     run_output_key,
     run_result_manifest_key,
     run_trajectory_key,
+    signal_state_chunk_key,
 )
 from simtj_contracts._generated.constants import MAX_REASON_IDS
 from simtj_contracts.canonical_json import canonical_json
@@ -62,6 +63,11 @@ class OutputKeys:
 
     def trajectory(self, chunk_index: int) -> str:
         return run_trajectory_key(
+            project_id=self.project_id, run_id=self.run_id, chunk_index=chunk_index
+        )
+
+    def signal(self, chunk_index: int) -> str:
+        return signal_state_chunk_key(
             project_id=self.project_id, run_id=self.run_id, chunk_index=chunk_index
         )
 
@@ -142,6 +148,8 @@ def build_result_manifest(
     timings: StageTimingsData,
     trajectory_chunks: Sequence[tuple[int | float, int | float]] | None = None,
     edge_metrics_key: str | None = None,
+    signal_chunks: Sequence[tuple[str, int | float, int | float]] | None = None,
+    input_summary: tuple[int, int] | None = None,
 ) -> Any:
     """The ``ResultManifest`` of a run that reached ``SUCCEEDED`` as far as the runner knows.
 
@@ -191,6 +199,18 @@ def build_result_manifest(
             {"chunkIndex": k + 1, "startSimTimeSeconds": start, "endSimTimeSeconds": end}
             for k, (start, end) in enumerate(trajectory_chunks)
         ]
+    if signal_chunks is not None:
+        # ``[]`` means exported with no signalized junction; absent means not recorded (DC-44).
+        document["signalStateKeys"] = [key for key, _start, _end in signal_chunks]
+        document["signalStateChunks"] = [
+            {"chunkIndex": k + 1, "startSeconds": start, "endSeconds": end}
+            for k, (_key, start, end) in enumerate(signal_chunks)
+        ]
+    if input_summary is not None:
+        document["inputSummary"] = {
+            "transitRouteCount": input_summary[0],
+            "signalizedJunctionCount": input_summary[1],
+        }
     if edge_metrics_key is not None:
         document["edgeMetricsKey"] = edge_metrics_key
     if unroutable_trips_key is not None:

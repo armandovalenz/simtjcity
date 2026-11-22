@@ -1,0 +1,1 @@
+expect(elapsedSeconds).toBeLessThan(900);

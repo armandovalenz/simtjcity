@@ -1,0 +1,525 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bboxWgs84": {
+      "items": false,
+      "maxItems": 4,
+      "minItems": 4,
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "type": "array"
+    },
+    "connections": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "direction": {
+            "enum": [
+              "s",
+              "l",
+              "r",
+              "t",
+              "L",
+              "R"
+            ],
+            "type": "string"
+          },
+          "fromLaneId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "junctionId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "shape": {
+            "additionalProperties": false,
+            "properties": {
+              "coordinates": {
+                "items": {
+                  "items": false,
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "maximum": 180,
+                      "minimum": -180,
+                      "type": "number",
+                      "x-simtj-bound": "MAX_LONGITUDE"
+                    },
+                    {
+                      "maximum": 90,
+                      "minimum": -90,
+                      "type": "number",
+                      "x-simtj-bound": "MAX_LATITUDE"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "maxItems": 1000,
+                "minItems": 2,
+                "type": "array",
+                "x-simtj-bound": "MAX_POLYLINE_POSITIONS"
+              },
+              "type": {
+                "const": "LineString",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "coordinates"
+            ],
+            "type": "object"
+          },
+          "state": {
+            "enum": [
+              "M",
+              "m",
+              "=",
+              "s",
+              "w",
+              "Z",
+              "-",
+              "O",
+              "o",
+              "G",
+              "g",
+              "r",
+              "u",
+              "Y",
+              "y"
+            ],
+            "type": "string"
+          },
+          "tlsId": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tlsLinkIndex": {
+            "anyOf": [
+              {
+                "maximum": 1023,
+                "minimum": 0,
+                "type": "integer",
+                "x-simtj-bound": "MAX_TLS_LINK_INDEX"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "toLaneId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "viaLaneId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          }
+        },
+        "required": [
+          "id",
+          "fromLaneId",
+          "toLaneId",
+          "viaLaneId",
+          "junctionId",
+          "shape",
+          "direction",
+          "state",
+          "tlsLinkIndex",
+          "tlsId"
+        ],
+        "type": "object"
+      },
+      "maxItems": 40000,
+      "type": "array",
+      "x-simtj-bound": "MAX_NETWORK_GEOMETRY_CONNECTIONS"
+    },
+    "counts": {
+      "additionalProperties": false,
+      "properties": {
+        "connections": {
+          "maximum": 40000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_NETWORK_GEOMETRY_CONNECTIONS"
+        },
+        "edges": {
+          "maximum": 50000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_INDEX_EDGES"
+        },
+        "junctions": {
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_NETWORK_GEOMETRY_JUNCTIONS"
+        },
+        "lanes": {
+          "maximum": 20000,
+          "minimum": 0,
+          "type": "integer",
+          "x-simtj-bound": "MAX_NETWORK_GEOMETRY_LANES"
+        }
+      },
+      "required": [
+        "edges",
+        "lanes",
+        "connections",
+        "junctions"
+      ],
+      "type": "object"
+    },
+    "generatedFrom": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "junctions": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "junctionId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "position": {
+            "items": false,
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number",
+                "x-simtj-bound": "MAX_LONGITUDE"
+              },
+              {
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number",
+                "x-simtj-bound": "MAX_LATITUDE"
+              }
+            ],
+            "type": "array"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "coordinates": {
+                    "items": {
+                      "items": {
+                        "items": false,
+                        "maxItems": 2,
+                        "minItems": 2,
+                        "prefixItems": [
+                          {
+                            "maximum": 180,
+                            "minimum": -180,
+                            "type": "number",
+                            "x-simtj-bound": "MAX_LONGITUDE"
+                          },
+                          {
+                            "maximum": 90,
+                            "minimum": -90,
+                            "type": "number",
+                            "x-simtj-bound": "MAX_LATITUDE"
+                          }
+                        ],
+                        "type": "array"
+                      },
+                      "maxItems": 1000,
+                      "type": "array",
+                      "x-simtj-bound": "MAX_POLYGON_VERTICES"
+                    },
+                    "maxItems": 16,
+                    "minItems": 1,
+                    "type": "array",
+                    "x-simtj-bound": "MAX_POLYGON_RINGS"
+                  },
+                  "type": {
+                    "const": "Polygon",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "coordinates"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "signalized": {
+            "type": "boolean"
+          },
+          "tlsId": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[!-.0-~]{1,128}$",
+                "type": "string",
+                "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": {
+            "enum": [
+              "priority",
+              "traffic_light",
+              "right_before_left",
+              "unregulated",
+              "priority_stop",
+              "traffic_light_unregulated",
+              "allway_stop",
+              "rail_signal",
+              "zipper",
+              "traffic_light_right_on_red",
+              "rail_crossing",
+              "dead_end"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "junctionId",
+          "type",
+          "position",
+          "shape",
+          "signalized",
+          "tlsId"
+        ],
+        "type": "object"
+      },
+      "maxItems": 10000,
+      "type": "array",
+      "x-simtj-bound": "MAX_NETWORK_GEOMETRY_JUNCTIONS"
+    },
+    "lanes": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "allow": {
+            "items": {
+              "enum": [
+                "private",
+                "emergency",
+                "authority",
+                "army",
+                "vip",
+                "passenger",
+                "hov",
+                "taxi",
+                "bus",
+                "coach",
+                "delivery",
+                "truck",
+                "trailer",
+                "tram",
+                "rail_urban",
+                "rail",
+                "rail_electric",
+                "rail_fast",
+                "motorcycle",
+                "moped",
+                "bicycle",
+                "pedestrian",
+                "evehicle",
+                "ship",
+                "container",
+                "cable_car",
+                "subway",
+                "aircraft",
+                "wheelchair",
+                "scooter",
+                "drone",
+                "custom1",
+                "custom2"
+              ],
+              "type": "string"
+            },
+            "maxItems": 33,
+            "type": "array",
+            "x-simtj-bound": "MAX_SUMO_VCLASSES"
+          },
+          "edgeId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "index": {
+            "maximum": 32,
+            "minimum": 0,
+            "type": "integer",
+            "x-simtj-bound": "MAX_LANES_PER_EDGE"
+          },
+          "laneId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[!-.0-~]{1,128}$",
+            "type": "string",
+            "x-simtj-bound": "MAX_SUMO_ID_LENGTH"
+          },
+          "lengthMeters": {
+            "exclusiveMinimum": 0,
+            "maximum": 100000,
+            "type": "number",
+            "x-simtj-bound": "MAX_LANE_LENGTH_METERS"
+          },
+          "shape": {
+            "additionalProperties": false,
+            "properties": {
+              "coordinates": {
+                "items": {
+                  "items": false,
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "maximum": 180,
+                      "minimum": -180,
+                      "type": "number",
+                      "x-simtj-bound": "MAX_LONGITUDE"
+                    },
+                    {
+                      "maximum": 90,
+                      "minimum": -90,
+                      "type": "number",
+                      "x-simtj-bound": "MAX_LATITUDE"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "maxItems": 1000,
+                "minItems": 2,
+                "type": "array",
+                "x-simtj-bound": "MAX_POLYLINE_POSITIONS"
+              },
+              "type": {
+                "const": "LineString",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "coordinates"
+            ],
+            "type": "object"
+          },
+          "speedMps": {
+            "exclusiveMinimum": 0,
+            "maximum": 100,
+            "type": "number",
+            "x-simtj-bound": "MAX_SPEED_MPS"
+          },
+          "widthMeters": {
+            "exclusiveMinimum": 0,
+            "maximum": 100,
+            "type": "number",
+            "x-simtj-bound": "MAX_LANE_WIDTH_METERS"
+          }
+        },
+        "required": [
+          "laneId",
+          "edgeId",
+          "index",
+          "shape",
+          "widthMeters",
+          "speedMps",
+          "allow",
+          "lengthMeters"
+        ],
+        "type": "object"
+      },
+      "maxItems": 20000,
+      "type": "array",
+      "x-simtj-bound": "MAX_NETWORK_GEOMETRY_LANES"
+    },
+    "networkRevisionId": {
+      "pattern": "^net-[a-z0-9][a-z0-9-]{0,47}$",
+      "type": "string"
+    },
+    "schemaVersion": {
+      "maxLength": 32,
+      "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+      "type": "string",
+      "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+    },
+    "sumoVersion": {
+      "maxLength": 32,
+      "minLength": 1,
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+",
+      "type": "string",
+      "x-simtj-bound": "MAX_VERSION_STRING_LENGTH"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "networkRevisionId",
+    "sumoVersion",
+    "generatedFrom",
+    "counts",
+    "bboxWgs84",
+    "lanes",
+    "connections",
+    "junctions"
+  ],
+  "type": "object"
+}

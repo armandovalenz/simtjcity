@@ -5,6 +5,7 @@
 import { Component, Suspense, type ReactElement, type ReactNode } from 'react';
 import { useT } from '../../shared/i18n/i18n';
 import { newCorrelationId } from '../../shared/ids';
+import { Banner, Button } from '../../shared/ui';
 import { useLogger } from '../../shared/logging/use-logger';
 import type { ClientLogger } from '../../shared/logging/types';
 import {
@@ -92,23 +93,25 @@ export function FeatureBoundary({
         // Read at render time: `reset()` replaces the lazy component object.
         const FeatureComponent = entry.Component;
         return (
-          <Suspense fallback={<p>{t('common.loading')}</p>}>
+          <Suspense fallback={<p className="p-6 text-muted">{t('common.loading')}</p>}>
             <FeatureComponent {...entryProps} />
           </Suspense>
         );
       }}
       renderFailure={(failure, act) => (
-        <div role="alert">
-          <p>
+        <Banner tone="danger" className="m-6">
+          <p className="m-0 font-medium">
             {failure.category === 'CHUNK_LOAD_FAILED'
               ? t('common.viewFailedToLoad')
               : t('common.viewFailed')}
           </p>
-          <p>{t('errors.reference', { correlationId: failure.correlationId })}</p>
-          <button type="button" onClick={act}>
+          <p className="m-0 mt-2 font-mono text-xs text-muted">
+            {t('errors.reference', { correlationId: failure.correlationId })}
+          </p>
+          <Button className="mt-3" onClick={act}>
             {failure.category === 'CHUNK_LOAD_FAILED' ? t('common.retry') : t('common.reloadView')}
-          </button>
-        </div>
+          </Button>
+        </Banner>
       )}
     />
   );

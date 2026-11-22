@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/features/2/geometry/type"
+  ],
+  "fieldCodes": {
+    "/features/2/geometry/type": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "1.1"
+  ],
+  "refinements": []
+}

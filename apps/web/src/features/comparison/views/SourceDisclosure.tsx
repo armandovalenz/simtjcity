@@ -2,7 +2,7 @@
 // region. Enter and Space toggle (native button), Escape closes and returns focus to the button.
 // It is a disclosure, not a popover, so it needs no focus trap.
 import { useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
-import { useT, type MessageKey } from '../../../shared';
+import { buttonClass, useT, type MessageKey } from '../../../shared';
 
 export interface SourceDetail {
   readonly labelKey: MessageKey;
@@ -26,10 +26,11 @@ export function SourceDisclosure({ groups }: SourceDisclosureProps): ReactElemen
     button.current?.focus();
   };
   return (
-    <span onKeyDown={onKeyDown}>
+    <span onKeyDown={onKeyDown} className="mt-1 block text-left font-normal">
       <button
         ref={button}
         type="button"
+        className={buttonClass('secondary', 'min-h-0 px-2 py-0.5 text-xs')}
         aria-expanded={open}
         aria-controls={regionId}
         onClick={() => {
@@ -38,14 +39,18 @@ export function SourceDisclosure({ groups }: SourceDisclosureProps): ReactElemen
       >
         {t('comparison.source.button')}
       </button>
-      <div id={regionId} hidden={!open}>
+      <div
+        id={regionId}
+        hidden={!open}
+        className={open ? 'mt-2 rounded-md border border-line bg-sunken p-2 text-xs' : undefined}
+      >
         {open
           ? groups.map((details, i) => (
-              <dl key={i}>
+              <dl key={i} className="m-0">
                 {details.map((d) => (
-                  <div key={d.labelKey}>
-                    <dt>{t(d.labelKey)}</dt>
-                    <dd>{d.value}</dd>
+                  <div key={d.labelKey} className="mb-1">
+                    <dt className="font-semibold text-muted">{t(d.labelKey)}</dt>
+                    <dd className="m-0 break-all font-mono">{d.value}</dd>
                   </div>
                 ))}
               </dl>

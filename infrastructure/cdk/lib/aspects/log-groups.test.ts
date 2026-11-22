@@ -11,11 +11,12 @@ import { Template } from 'aws-cdk-lib/assertions';
 import { CfnFunction } from 'aws-cdk-lib/aws-lambda';
 import { BucketDeployment, Source } from 'aws-cdk-lib/aws-s3-deployment';
 import { Bucket, type IBucket } from 'aws-cdk-lib/aws-s3';
+import { Construct } from 'constructs';
 import { describe, expect, it } from 'vitest';
 
 import { LogGroupAspect, hasExplicitLogGroup, logGroupAspectFromConfig } from './log-groups.js';
 
-function unmanagedFunction(scope: Stack, id: string): CfnFunction {
+function unmanagedFunction(scope: Construct, id: string): CfnFunction {
   return new CfnFunction(scope, id, {
     code: { zipFile: 'exports.handler = async () => {};' },
     role: 'arn:aws:iam::123456789012:role/fake',
@@ -137,6 +138,54 @@ describe('LogGroupAspect', () => {
   });
 });
 
+describe('LogGroupAspect name uniqueness', () => {
+  it('gives two same-id functions in one stack distinct log group names', () => {
+    const app = new App();
+    const stack = new Stack(app, 'SimTJ-Dev-Dup');
+    // Two framework handlers can share a construct id (`Handler`) under
+    // different parents; their derived log group names must still differ.
+    unmanagedFunction(new Construct(stack, 'A'), 'Handler');
+    unmanagedFunction(new Construct(stack, 'B'), 'Handler');
+    Aspects.of(app).add(
+      new LogGroupAspect({ retentionDays: 30, removalPolicy: RemovalPolicy.DESTROY }),
+    );
+    const groups = Object.values(Template.fromStack(stack).findResources('AWS::Logs::LogGroup'));
+    const names = groups.map((g) => (g.Properties as { LogGroupName: string }).LogGroupName);
+    expect(names).toHaveLength(2);
+    expect(new Set(names).size).toBe(2);
+    expect(names[0]).toBe('/aws/lambda/SimTJ-Dev-Dup-Handler');
+  });
+});
+describe('LogGroupAspect logical-ID stability', () => {
+  function synthIds(withExtra: boolean): Record<string, string> {
+    const app = new App();
+    const stack = new Stack(app, 'SimTJ-Dev-Stable');
+    if (withExtra) {
+      // Unrelated function in another stack, visited BEFORE this stack's.
+      unmanagedFunction(new Stack(app, 'SimTJ-Dev-Earlier'), 'Extra');
+      unmanagedFunction(new Construct(stack, 'Z'), 'Extra');
+    }
+    unmanagedFunction(new Construct(stack, 'A'), 'Handler');
+    unmanagedFunction(new Construct(stack, 'B'), 'Handler');
+    Aspects.of(app).add(
+      new LogGroupAspect({ retentionDays: 30, removalPolicy: RemovalPolicy.DESTROY }),
+    );
+    const groups = Template.fromStack(stack).findResources('AWS::Logs::LogGroup');
+    const ids: Record<string, string> = {};
+    for (const [id, g] of Object.entries(groups)) {
+      ids[(g.Properties as { LogGroupName: string }).LogGroupName] = id;
+    }
+    return ids;
+  }
+  it('does not change existing log group logical IDs when an unrelated function is added', () => {
+    const before = synthIds(false);
+    const after = synthIds(true);
+    expect(Object.keys(before)).toHaveLength(2);
+    for (const [name, id] of Object.entries(before)) {
+      expect(after[name]).toBe(id);
+    }
+  });
+});
 describe('logGroupAspectFromConfig', () => {
   it('builds a dev aspect that destroys its groups with 30-day retention', () => {
     const app = new App();

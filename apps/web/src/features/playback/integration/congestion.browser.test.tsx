@@ -52,12 +52,22 @@ describe('Feature: 3d-playback, congestion over the real SUMO baseline', () => {
     const h = renderBrowserPlayback({ role: 'simtj-admin', fixture: f });
     const button = await toggle();
     // The metrics validate (checksum, contract, network revision), so the toggle becomes enabled.
-    await waitFor(() => {
-      expect((button as HTMLButtonElement).disabled).toBe(false);
-    });
-    expect(
-      screen.queryByText('Per-road-segment metrics are not available for this run.'),
-    ).toBeNull();
+    // Under the parallel browser suite the validation takes longer than the default 1 s.
+    await waitFor(
+      () => {
+        expect((button as HTMLButtonElement).disabled).toBe(false);
+      },
+      { timeout: 30_000 },
+    );
+    // The Focus_Panel shows the same text until the roads it ranks on have loaded, so wait for both.
+    await waitFor(
+      () => {
+        expect(
+          screen.queryByText('Per-road-segment metrics are not available for this run.'),
+        ).toBeNull();
+      },
+      { timeout: 30_000 },
+    );
     fireEvent.click(button);
     await waitFor(
       () => {
@@ -87,7 +97,7 @@ describe('Feature: 3d-playback, congestion over the real SUMO baseline', () => {
     await waitFor(() => {
       expect((captured.maps.at(-1) as MlMap).getLayer(LAYER_IDS.congestion)).toBeUndefined();
     });
-  });
+  }, 60_000);
 
   it('keeps the toggle disabled with the existing copy when the checksum fails (5.5)', async () => {
     const f = await loadRealFixture();
@@ -105,7 +115,7 @@ describe('Feature: 3d-playback, congestion over the real SUMO baseline', () => {
     });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(
-      screen.getByText('Per-road-segment metrics are not available for this run.'),
+      screen.getAllByText('Per-road-segment metrics are not available for this run.')[0],
     ).toBeTruthy();
     expect(captured.geojson).toHaveLength(0);
   });
@@ -125,7 +135,7 @@ describe('Feature: 3d-playback, congestion over the real SUMO baseline', () => {
     });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(
-      screen.getByText('Per-road-segment metrics are not available for this run.'),
+      screen.getAllByText('Per-road-segment metrics are not available for this run.')[0],
     ).toBeTruthy();
   });
 });

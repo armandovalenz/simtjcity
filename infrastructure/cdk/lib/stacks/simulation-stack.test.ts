@@ -46,6 +46,7 @@ interface FullAslDefinition extends AslDefinition {
   StartAt: string;
   TimeoutSeconds: number;
 }
+import { ImagesStack } from './images-stack.js';
 import { MetadataStack } from './metadata-stack.js';
 import { NetworkStack } from './network-stack.js';
 import { StorageStack } from './storage-stack.js';
@@ -78,8 +79,10 @@ function simulationStack(env: Env, config: InfraConfig = configFor(env)): Simula
   const storage = new StorageStack(app, `${prefix}Storage`, { config });
   const metadata = new MetadataStack(app, `${prefix}Metadata`, { config });
   const cost = new CostStack(app, `${prefix}Cost`, { config });
+  const images = new ImagesStack(app, `${prefix}Images`, { config });
   return new SimulationStack(app, `${prefix}Simulation`, {
     config,
+    sumoRepository: images.sumoRepository,
     ownerSpec: 'simulation-lifecycle',
     vpc: network.vpc,
     taskSecurityGroup: network.taskSecurityGroup,
@@ -246,44 +249,10 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
     expect(simulationStack(env).ownerSpec).toBe('simulation-lifecycle');
   });
 
-  // ---- SUMO ECR repository (11.8, 5.13, 8.7) -------------------------------
-
-  it.each(ENVS)('creates exactly one SUMO ECR repository in %s', (env) => {
-    templateFor(env).resourceCountIs('AWS::ECR::Repository', 1);
+  // ---- SUMO ECR repository: owned by the Images_Stack (IS-6) ----------------
+  it.each(ENVS)('creates no ECR repository in %s (the Images_Stack owns it)', (env) => {
+    templateFor(env).resourceCountIs('AWS::ECR::Repository', 0);
   });
-
-  it.each(ENVS)(
-    'names it simtj-<env>-sumo-runner, IMMUTABLE tags, scan on push, keep 10 in %s',
-    (env) => {
-      const template = templateFor(env);
-      template.hasResourceProperties('AWS::ECR::Repository', {
-        RepositoryName: `simtj-${lowerWord(env)}-sumo-runner`,
-        ImageTagMutability: 'IMMUTABLE',
-        ImageScanningConfiguration: { ScanOnPush: true },
-      });
-      const repo = only(Object.values(template.findResources('AWS::ECR::Repository')));
-      const lifecycle = (
-        repo as { Properties: { LifecyclePolicy?: { LifecyclePolicyText?: string } } }
-      ).Properties.LifecyclePolicy;
-      expect(lifecycle?.LifecyclePolicyText).toContain('"countNumber":10');
-      expect(lifecycle?.LifecyclePolicyText).toContain('"countType":"imageCountMoreThan"');
-    },
-  );
-
-  it('retains the SUMO repository and does not empty it on delete in demo (8.7)', () => {
-    const repo = only(Object.values(templateFor('demo').findResources('AWS::ECR::Repository')));
-    const r = repo as { DeletionPolicy?: string; Properties: { EmptyOnDelete?: boolean } };
-    expect(r.DeletionPolicy).toBe('Retain');
-    expect(r.Properties.EmptyOnDelete).not.toBe(true);
-  });
-
-  it('destroys and empties the SUMO repository on delete in dev (8.7)', () => {
-    const repo = only(Object.values(templateFor('dev').findResources('AWS::ECR::Repository')));
-    const r = repo as { DeletionPolicy?: string; Properties: { EmptyOnDelete?: boolean } };
-    expect(r.DeletionPolicy).toBe('Delete');
-    expect(r.Properties.EmptyOnDelete).toBe(true);
-  });
-
   // ---- ECS cluster (11.6) --------------------------------------------------
 
   it.each(ENVS)('creates exactly one Fargate cluster named SimTJ-<Env>-Sim in %s', (env) => {
@@ -390,8 +359,15 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
       );
       expect(sumoEnv['SIMTJ_ENV']).toBe(lowerWord(env));
       expect(envOf(container(`simtj-${lowerWord(env)}-network-prep`))).toEqual(
-        ['ARTIFACT_BUCKET', 'PROJECTS_TABLE'].sort(),
+        ['ARTIFACT_BUCKET', 'LIMITS_PARAMETER_PREFIX', 'PROJECTS_TABLE'].sort(),
       );
+      const prepPrefix = (
+        container(`simtj-${lowerWord(env)}-network-prep`)['Environment'] as Array<{
+          Name: string;
+          Value: unknown;
+        }>
+      ).find((e) => e.Name === 'LIMITS_PARAMETER_PREFIX');
+      expect(prepPrefix?.Value).toBe(`/simtj/${lowerWord(env)}/limits`);
       const demand = container(`simtj-${lowerWord(env)}-demand-build`);
       expect(envOf(demand)).toEqual(
         ['ARTIFACT_BUCKET', 'LIMITS_PARAMETER_PREFIX', 'PROJECTS_TABLE'].sort(),
@@ -505,8 +481,13 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
       expect(execRoleIds.length).toBe(3);
       for (const roleId of execRoleIds) {
         const statements = statementsForRole(template, roleId);
-        const ecr = only(statements.filter((s) => actionsOf(s).some((a) => a.startsWith('ecr:'))));
+        const ecr = only(statements.filter((s) => actionsOf(s).includes('ecr:BatchGetImage')));
         expect(actionsOf(ecr).sort()).toEqual(['ecr:BatchGetImage', 'ecr:GetDownloadUrlForLayer']);
+        const auth = only(
+          statements.filter((s) => actionsOf(s).includes('ecr:GetAuthorizationToken')),
+        );
+        expect(actionsOf(auth)).toEqual(['ecr:GetAuthorizationToken']);
+        expect(resourceTexts(auth)).toEqual(['*']);
         expect(resourceTexts(ecr).join(' ')).toContain(
           `repository/simtj-${lowerWord(env)}-sumo-runner`,
         );
@@ -566,9 +547,9 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
 
   // ---- Lifecycle Lambda functions (5.9, 7.2, 19.4) -------------------------
 
-  it.each(ENVS)('creates nine arm64 lifecycle Lambda functions in %s', (env) => {
+  it.each(ENVS)('creates ten arm64 lifecycle Lambda functions in %s', (env) => {
     const template = templateFor(env);
-    template.resourceCountIs('AWS::Lambda::Function', 9);
+    template.resourceCountIs('AWS::Lambda::Function', 10);
     for (const fn of Object.values(template.findResources('AWS::Lambda::Function'))) {
       expect((fn.Properties as { Architectures: string[] }).Architectures).toEqual(['arm64']);
     }
@@ -586,6 +567,7 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
       'run-reconciler',
       'network-prep-failure',
       'demand-build-failure',
+      'default-demand-trigger',
     ].map((id) => `SimTJ-${prefixWord(env)}-${id}`);
     const actual = Object.values(template.findResources('AWS::Lambda::Function'))
       .map((fn) => (fn.Properties as { FunctionName: string }).FunctionName)
@@ -606,7 +588,7 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
     'gives every lifecycle function its own log group and JSON logging in %s',
     (env) => {
       const template = templateFor(env);
-      // One log group per function (nine), each /aws/lambda/<functionName>.
+      // One log group per function (ten), each /aws/lambda/<functionName>.
       const groups = template.findResources('AWS::Logs::LogGroup');
       const lambdaGroups = Object.values(groups).filter((g) => {
         const name = joinText(
@@ -614,7 +596,7 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
         );
         return name.startsWith(`/aws/lambda/SimTJ-${prefixWord(env)}-`);
       });
-      expect(lambdaGroups.length).toBe(9);
+      expect(lambdaGroups.length).toBe(10);
       for (const fn of Object.values(template.findResources('AWS::Lambda::Function'))) {
         const logging = (fn as { Properties: { LoggingConfig?: { LogFormat?: string } } })
           .Properties.LoggingConfig;
@@ -630,10 +612,16 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
       const cfg = configFor(env);
       const roleId = roleLogicalIdByName(template, `${cfg.envPrefix}run-finalizer-role`);
       const statements = statementsForRole(template, required(roleId, 'no run-finalizer role'));
-      const get = only(statements.filter((s) => actionsOf(s).includes('s3:GetObject')));
-      const getText = resourceTexts(get).join(' ');
+      const gets = statements.filter((s) => actionsOf(s).includes('s3:GetObject'));
+      const getText = gets.flatMap(resourceTexts).join(' ');
       expect(getText).toContain('runs/*/outputs/*');
       expect(getText).toContain('runs/*/inputs/*');
+      // IR-042: the signal tlsId cross-check reads exactly one network revision key.
+      const geometry = only(
+        gets.filter((s) => resourceTexts(s).some((r) => r.includes('network-geometry.json'))),
+      );
+      expect(resourceTexts(geometry)).toHaveLength(1);
+      expect(resourceTexts(geometry).join(' ')).toContain('revisions/*/network-geometry.json');
       const publish = only(statements.filter((s) => actionsOf(s).includes('iot:Publish')));
       expect(resourceTexts(publish).join(' ')).toContain(
         `topic/simtj/${lowerWord(env)}/projects/*/runs/*`,
@@ -926,6 +914,48 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
     },
   );
 
+  it.each(ENVS)(
+    'sizes run-finalizer above the route cap and keeps the machine timeout consistent in %s',
+    (env) => {
+      const template = templateFor(env);
+      const cfg = configFor(env);
+      const fns = Object.values(template.findResources('AWS::Lambda::Function')).map(
+        (f) =>
+          (f as { Properties: { FunctionName?: string; MemorySize?: number; Timeout: number } })
+            .Properties,
+      );
+      const byName = (id: string) =>
+        fns.find((f) => f.FunctionName === `SimTJ-${prefixWord(env)}-${id}`);
+      const finalizer = byName('run-finalizer');
+      expect(finalizer?.MemorySize).toBe(2048);
+      expect(finalizer?.Timeout).toBeGreaterThan(29);
+      // Route-capable lifecycle functions stay within the API Gateway cap.
+      for (const id of [
+        'run-create',
+        'run-read',
+        'run-cancel',
+        'run-validator',
+        'run-reconciler',
+      ]) {
+        expect(byName(id)?.Timeout).toBeLessThanOrEqual(29);
+      }
+
+      const def = machineDefinition(template, `SimTJ-${prefixWord(env)}-Run`);
+      const finState = def.States['RunFinalizer'] as { TimeoutSeconds?: number };
+      const failState = def.States['FailureHandler'] as { TimeoutSeconds?: number };
+      // Lambda timeout < state timeout.
+      expect(finState.TimeoutSeconds).toBeGreaterThan(finalizer?.Timeout ?? Infinity);
+      expect(failState.TimeoutSeconds).toBeGreaterThan(
+        byName('run-failure-handler')?.Timeout ?? Infinity,
+      );
+      // The machine still covers the SUMO task, validator and a finalize + failure-handler tail.
+      const sumoTimeout = cfg.compute.runTaskTimeoutSeconds;
+      expect(def.TimeoutSeconds).toBeGreaterThanOrEqual(
+        sumoTimeout + 29 + (finState.TimeoutSeconds ?? 0) + (failState.TimeoutSeconds ?? 0),
+      );
+    },
+  );
+
   it.each(ENVS)('sets the job machine timeouts to their limit + 300 (5.7) in %s', (env) => {
     const cfg = configFor(env);
     const template = templateFor(env);
@@ -970,6 +1000,160 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
     },
   );
 
+  // Every role a state machine may pass must exist under that exact name, and
+  // the task definition must use it. With CloudFormation-generated job role
+  // names the grant matched nothing and every RunTask failed with AccessDenied.
+  it.each(ENVS)(
+    'names each job task/execution role as the PassRole grant expects, and the task definition uses it, in %s',
+    (env) => {
+      const template = templateFor(env);
+      const cfg = configFor(env);
+      for (const [job, machine] of [
+        ['sumo', 'run'],
+        ['network-prep', 'networkPrep'],
+        ['demand-build', 'demandBuild'],
+      ] as const) {
+        const statements = statementsForRole(
+          template,
+          machineRoleLogicalId(template, env, machine),
+        );
+        const passRole = only(statements.filter((s) => actionsOf(s).includes('iam:PassRole')));
+        const taskDef = taskDefByFamily(template, `${cfg.lowerPrefix}${job}`);
+        for (const kind of ['task', 'execution'] as const) {
+          const roleName = `${cfg.envPrefix}${job}-${kind}-role`;
+          expect(resourceTexts(passRole).join(' '), `${machine} grant`).toContain(
+            `role/${roleName}`,
+          );
+          const logicalId = required(
+            roleLogicalIdByName(template, roleName),
+            `no role named ${roleName}`,
+          );
+          const arnProp = kind === 'task' ? 'TaskRoleArn' : 'ExecutionRoleArn';
+          expect(JSON.stringify(taskDef[arnProp]), `${job} ${arnProp}`).toContain(`"${logicalId}"`);
+        }
+      }
+    },
+  );
+
+  // A RunTask `.sync` machine needs PassRole on exactly the task definition's
+  // task and execution roles, plus the managed-rule grants Step Functions uses
+  // to wait for the task. Missing either fails the state with AccessDenied.
+  it.each(ENVS)(
+    'grants each job machine PassRole on exactly its task definition roles and the managed ECS event rule in %s',
+    (env) => {
+      const template = templateFor(env);
+      const cfg = configFor(env);
+      for (const [job, machine] of [
+        ['sumo', 'run'],
+        ['network-prep', 'networkPrep'],
+        ['demand-build', 'demandBuild'],
+      ] as const) {
+        const statements = statementsForRole(
+          template,
+          machineRoleLogicalId(template, env, machine),
+        );
+        const taskDef = taskDefByFamily(template, `${cfg.lowerPrefix}${job}`);
+        const passRoles = statements.filter((s) => actionsOf(s).includes('iam:PassRole'));
+        const passRole = only(passRoles);
+        expect(passRole.Effect, machine).toBe('Allow');
+        expect(actionsOf(passRole), machine).toEqual(['iam:PassRole']);
+        expect(passRole.Condition?.['StringEquals']?.['iam:PassedToService'], machine).toBe(
+          'ecs-tasks.amazonaws.com',
+        );
+        const granted = resourceTexts(passRole)
+          .map((r) => r.replace(/^arn:.*?:iam::[^:]*:/, ''))
+          .sort();
+        const expected = [
+          `role/${cfg.envPrefix}${job}-task-role`,
+          `role/${cfg.envPrefix}${job}-execution-role`,
+        ].sort();
+        expect(granted, `${machine} PassRole resources`).toEqual(expected);
+        // The task definition references those same two roles.
+        for (const [prop, name] of [
+          ['TaskRoleArn', `${cfg.envPrefix}${job}-task-role`],
+          ['ExecutionRoleArn', `${cfg.envPrefix}${job}-execution-role`],
+        ] as const) {
+          const logicalId = required(roleLogicalIdByName(template, name), `no role ${name}`);
+          expect(JSON.stringify(taskDef[prop]), `${job} ${prop}`).toContain(`"${logicalId}"`);
+        }
+        const events = only(statements.filter((s) => actionsOf(s).includes('events:PutTargets')));
+        expect(actionsOf(events).sort(), machine).toEqual([
+          'events:DescribeRule',
+          'events:PutRule',
+          'events:PutTargets',
+        ]);
+        expect(resourceTexts(events).join(' '), machine).toContain(
+          'rule/StepFunctionsGetEventsForECSTaskRule',
+        );
+        const stop = only(statements.filter((s) => actionsOf(s).includes('ecs:StopTask')));
+        expect(actionsOf(stop).sort(), machine).toEqual(['ecs:DescribeTasks', 'ecs:StopTask']);
+        const run = only(statements.filter((s) => actionsOf(s).includes('ecs:RunTask')));
+        expect(resourceTexts(run).join(' '), machine).toContain(
+          `task-definition/${cfg.lowerPrefix}${job}:`,
+        );
+      }
+    },
+  );
+  // The failure handler finds the item by `jobId`; without it the Catch
+  // payload was rejected as INVALID_PAYLOAD and the item stayed PENDING.
+  it.each(ENVS)('passes projectId, jobId and error to the job failure handler in %s', (env) => {
+    const template = templateFor(env);
+    for (const name of ['NetworkPrep', 'DemandBuild']) {
+      const def = machineDefinition(template, `SimTJ-${prefixWord(env)}-${name}`);
+      const payload = (
+        def.States['JobFailed'] as { Parameters: { Payload: Record<string, string> } }
+      ).Parameters.Payload;
+      expect(payload['projectId.$'], name).toBe('$.projectId');
+      expect(payload['jobId.$'], name).toBe('$.jobId');
+      expect(payload['error.$'], name).toBe('$.error');
+    }
+  });
+
+  // D-15 (IR-037): the default demand trigger runs after PrepTask; any failure of it ends in Done.
+  it.each(ENVS)('chains PrepTask to a bounded, non-failing default demand trigger in %s', (env) => {
+    const template = templateFor(env);
+    type State = {
+      Next?: string;
+      Catch?: { ErrorEquals: string[]; Next: string }[];
+      Retry?: { MaxAttempts: number }[];
+      Parameters?: { Payload: Record<string, string> };
+    };
+    const prep = machineDefinition(template, `SimTJ-${prefixWord(env)}-NetworkPrep`);
+    const states = prep.States as Record<string, State>;
+    const task = required(states['PrepTask'], 'PrepTask');
+    expect(task.Next).toBe('DefaultDemandTrigger');
+    expect(task.Catch?.[0]?.Next).toBe('JobFailed');
+    const trigger = required(states['DefaultDemandTrigger'], 'DefaultDemandTrigger');
+    expect(trigger.Parameters?.Payload).toEqual({
+      'projectId.$': '$.projectId',
+      'jobId.$': '$.jobId',
+      'correlationId.$': '$.correlationId',
+    });
+    expect(trigger.Next).toBe('Done');
+    expect(trigger.Catch).toEqual([
+      { ErrorEquals: ['States.ALL'], ResultPath: null, Next: 'Done' },
+    ]);
+    expect(trigger.Retry?.[0]?.MaxAttempts).toBe(3);
+    // The demand machine has no trigger.
+    const demand = machineDefinition(template, `SimTJ-${prefixWord(env)}-DemandBuild`);
+    expect(Object.keys(demand.States)).not.toContain('DefaultDemandTrigger');
+    const fn = Object.values(
+      template.findResources('AWS::Lambda::Function', {
+        Properties: { FunctionName: `SimTJ-${prefixWord(env)}-default-demand-trigger` },
+      }),
+    )[0];
+    const vars = (fn?.Properties as { Environment: { Variables: Record<string, unknown> } })
+      .Environment.Variables;
+    expect(Object.keys(vars).sort()).toEqual(
+      [
+        'ARTIFACT_BUCKET',
+        'DEMAND_BUILD_STATE_MACHINE_ARN',
+        'PROJECTS_TABLE',
+        'PROJECT_ITEMS_INDEX_NAME',
+        'SIMULATIONS_TABLE',
+      ].sort(),
+    );
+  });
   it.each(ENVS)(
     'grants the run machine lambda:InvokeFunction on exactly the run lifecycle functions in %s',
     (env) => {
@@ -1040,6 +1224,52 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
     expect(target.DeadLetterConfig).toBeDefined();
   });
 
+  // ---- ECS environment overrides must be strings ----------------------------
+
+  it.each(ENVS)('passes only string ECS Environment overrides in %s', (env) => {
+    // ECS rejects non-string Values. These paths are known to carry strings
+    // (ids, S3 keys); anything else must go through States.Format.
+    const stringPaths = new Set([
+      '$.runId',
+      '$.correlationId',
+      '$.runInputManifestKey',
+      '$.outputPrefix',
+      '$.projectId',
+      '$.jobId',
+      '$.inputKey',
+    ]);
+    const template = templateFor(env);
+    const machines = Object.values(template.findResources('AWS::StepFunctions::StateMachine'));
+    const seen = new Map<string, string>();
+    for (const machine of machines) {
+      const props = (machine as { Properties: { DefinitionString?: unknown } }).Properties;
+      const def = JSON.parse(joinText(props.DefinitionString)) as {
+        States: Record<string, { Parameters?: Record<string, unknown> }>;
+      };
+      for (const state of Object.values(def.States)) {
+        const overrides = (
+          state.Parameters?.['Overrides'] as
+            | { ContainerOverrides?: Array<{ Environment?: Array<Record<string, string>> }> }
+            | undefined
+        )?.ContainerOverrides;
+        for (const override of overrides ?? []) {
+          for (const entry of override.Environment ?? []) {
+            expect(entry['Value'], `${entry['Name'] ?? ''} must not be a literal`).toBeUndefined();
+            const expr = entry['Value.$'];
+            expect(expr, `${entry['Name'] ?? ''} needs Value.$`).toBeDefined();
+            const ok = stringPaths.has(expr ?? '') || (expr ?? '').startsWith('States.Format(');
+            expect(ok, `${entry['Name'] ?? ''}: ${expr ?? ''} is not a known string source`).toBe(
+              true,
+            );
+            seen.set(entry['Name'] ?? '', expr ?? '');
+          }
+        }
+      }
+    }
+    expect(seen.get('MAX_RUNTIME_SECONDS')).toBe("States.Format('{}', $.maxRuntimeSeconds)");
+    expect(seen.size).toBeGreaterThanOrEqual(8);
+  });
+
   // ---- Exposed references for downstream wiring ----------------------------
 
   it('exposes the jobs, cluster, functions, machines and resolved ARN names', () => {
@@ -1049,7 +1279,7 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
     expect(stack.jobs.demandBuild).toBeDefined();
     expect(stack.cluster).toBeDefined();
     expect(stack.runFunctions).toHaveLength(7);
-    expect(stack.functions).toHaveLength(9);
+    expect(stack.functions).toHaveLength(10);
     expect(stack.runStateMachine).toBeDefined();
     expect(stack.networkPrepStateMachine).toBeDefined();
     expect(stack.demandBuildStateMachine).toBeDefined();

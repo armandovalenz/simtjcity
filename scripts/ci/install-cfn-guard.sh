@@ -5,8 +5,8 @@
 #
 # Requirement 6.6: the CI_Workflow runs the Guard_Check against cdk.out/ after
 # synth. This installer provides the cfn-guard binary that CI invokes as
-#   cfn-guard validate -r infrastructure/cdk/guard -d cdk.out --show-summary fail
-#   cfn-guard test    -d infrastructure/cdk/guard
+#   cfn-guard validate -r infrastructure/cdk/guard/rules -d cdk.out --show-summary fail
+#   scripts/ci/guard-rule-tests.sh   (runs cfn-guard test per rule file)
 #
 # Security conventions (these are download scripts — treat the artifact as
 # untrusted until its checksum is verified):

@@ -1,9 +1,11 @@
 """OSM extraction with the complete-ways strategy (Requirements 2.2, 2.3).
 
 Keeps every way of a configured highway type that has a node inside the Buffered_Boundary,
-together with all of that way's nodes (so approach roads are not severed), plus the bus
-route relations of kept ways when ``include_transit`` is set. Output is deterministic OSM XML
-without ``user``, ``uid``, ``changeset``, ``timestamp`` or ``version``.
+together with that way's nodes (so approach roads are not severed), plus the bus
+route relations of kept ways when ``include_transit`` is set. Since settings 1.3.0 a kept way is
+clipped to the buffer plus one node on each side (``clip_ways_to_buffer``, so one 10 km way cannot
+set the network extent) and parking-aisle and driveway service ways are skipped. Output is
+deterministic OSM XML without ``user``, ``uid``, ``changeset``, ``timestamp`` or ``version``.
 
 Source order is preserved, which is id order for any standard OSM file, so equal inputs give
 equal bytes. Upstream OSM is only read, never modified.
@@ -11,6 +13,7 @@ equal bytes. Upstream OSM is only read, never modified.
 
 from __future__ import annotations
 
+from collections.abc import Container, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -38,6 +41,23 @@ def _tags(obj: object) -> dict[str, str]:
     return {t.k: t.v for t in obj.tags}  # type: ignore[attr-defined]
 
 
+def clip_refs(refs: Sequence[int], inside: Container[int]) -> list[int]:
+    """The contiguous slice of ``refs`` from one node before the first node inside the buffer to
+    one node after the last. Closed ways (rings such as roundabouts) are returned whole. A way
+    with no node inside is returned whole too; callers only pass ways that have one.
+    """
+    refs = list(refs)
+    positions = [i for i, ref in enumerate(refs) if ref in inside]
+    if not positions or (len(refs) > 1 and refs[0] == refs[-1]):
+        return refs
+    return refs[max(0, positions[0] - 1) : positions[-1] + 2]
+
+
+def is_excluded_service(tags: Mapping[str, str], excluded_kinds: Container[str]) -> bool:
+    """``highway=service`` with ``service=<excluded kind>`` (parking aisle, driveway, ...)."""
+    return tags.get("highway") == "service" and tags.get("service") in excluded_kinds
+
+
 def extract_osm(
     source: Path,
     destination: Path,
@@ -54,6 +74,7 @@ def extract_osm(
         raise GeoValidationError("destination already exists", "destination")
 
     highway_types = frozenset(settings.highway_types)
+    excluded_service = frozenset(settings.excluded_service_kinds)
     route_types = frozenset(settings.transit_route_types)
 
     # Pass 1: nodes inside the Buffered_Boundary.
@@ -65,13 +86,18 @@ def extract_osm(
 
     # Pass 2: complete ways, i.e. every way of a kept type with a node inside, whole.
     kept_ways: set[int] = set()
+    way_refs: dict[int, list[int]] = {}
     way_nodes: set[int] = set()
     needed_nodes: set[int] = set()
     for way in osmium.FileProcessor(str(source), osmium.osm.WAY):
-        if _tags(way).get("highway") not in highway_types:
+        tags = _tags(way)
+        if tags.get("highway") not in highway_types or is_excluded_service(tags, excluded_service):
             continue
         refs = [n.ref for n in way.nodes]
         if any(ref in inside for ref in refs):
+            if settings.clip_ways_to_buffer:
+                refs = clip_refs(refs, inside)
+            way_refs[way.id] = refs
             kept_ways.add(way.id)
             way_nodes.update(refs)
             needed_nodes.update(refs)
@@ -106,7 +132,7 @@ def extract_osm(
                     written_nodes.add(obj.id)
             elif obj.is_way():
                 if obj.id in kept_ways:
-                    refs = [n.ref for n in obj.nodes]
+                    refs = way_refs[obj.id]
                     writer.add_way(mutable.Way(id=obj.id, nodes=refs, tags=_tags(obj)))
                     written_ways.add(obj.id)
             elif obj.is_relation() and obj.id in kept_relations:

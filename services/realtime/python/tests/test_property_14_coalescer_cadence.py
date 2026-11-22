@@ -17,7 +17,7 @@ vehicles = st.builds(
 )
 snapshot = st.tuples(
     st.floats(min_value=0, max_value=86_000, allow_nan=False),
-    st.lists(vehicles, min_size=1, max_size=300),
+    st.lists(vehicles, min_size=1, max_size=600),
 )
 action = st.one_of(
     st.tuples(st.just("offer"), snapshot),
@@ -27,15 +27,15 @@ action = st.one_of(
 
 
 def reference_ids(states: list[RawVehicleState]) -> list[str]:
-    """Independent reference: dedupe (last wins), order by SHA-256 hex then id, first 200."""
+    """Independent reference: dedupe (last wins), order by SHA-256 hex then id. No cap."""
     unique = {s.vehicle_id: s for s in states}
     order = sorted(unique, key=lambda i: (hashlib.sha256(i.encode()).hexdigest(), i))
-    return order[:200]
+    return order
 
 
 def test_property_14_coalescer_cadence_and_selection() -> None:
     """Feature: realtime-mqtt, Property 14: The coalescer emits at most once per second with the
-    lowest-hash vehicles of the latest snapshot.
+    every vehicle of the latest snapshot, in parts.
 
     Validates: Requirements 5.1, 5.2
     """
@@ -61,31 +61,31 @@ def test_property_14_coalescer_cadence_and_selection() -> None:
         last_emit: float | None = None
         emitted = 0
         for kind, arg in actions:
-            event = None
+            events: list[dict[str, Any]] = []
             if kind == "tick":
                 now[0] += arg
                 continue
             if kind == "offer":
                 pending = (arg[0], list(arg[1]))
-                event = c.offer(arg[0], arg[1])
+                events = c.offer(arg[0], arg[1])
             else:
-                event = c.poll()
+                events = c.poll()
             due = pending is not None and (last_emit is None or now[0] - last_emit >= 1.0)
             if not due:
-                assert event is None
+                assert events == []
                 continue
             assert pending is not None
-            assert event is not None
-            assert event["sample"]["simTimeSeconds"] == pending[0]
-            assert [v["vehicleId"] for v in event["sample"]["vehicles"]] == reference_ids(
-                pending[1]
+            assert events
+            assert {e["sample"]["simTimeSeconds"] for e in events} == {pending[0]}
+            assert [v["vehicleId"] for e in events for v in e["sample"]["vehicles"]] == (
+                reference_ids(pending[1])
             )
             if last_emit is not None:
                 assert now[0] - last_emit >= 1.0
             last_emit = now[0]
             pending = None
-            emitted += 1
-            assert event["sequence"] == emitted
+            emitted += len(events)
+            assert events[-1]["sequence"] == emitted
         assert sequences[0] == emitted  # no counter value is burned
 
     run()

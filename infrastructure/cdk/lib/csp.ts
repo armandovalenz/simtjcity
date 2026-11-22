@@ -24,6 +24,13 @@ export interface CspInput {
   /** `wss://` origin of the account's AWS IoT Core endpoint. */
   iotWssOrigin: string;
   /**
+   * HTTPS virtual-hosted regional origin of the Artifact_Bucket
+   * (`https://<bucket>.s3.<region>.amazonaws.com`). Presigned artifact URLs are
+   * fetched by the browser, so it is added to `connect-src` only. Never a
+   * wildcard S3 host.
+   */
+  artifactOrigin: string;
+  /**
    * Extra sources that widen `style-src` only (A-39). Appended after the fixed
    * `style-src` values, de-duplicated, in input order.
    */
@@ -64,7 +71,7 @@ function dedupe(values: readonly string[]): string[] {
  * stays exactly `'self'`.
  */
 export function buildCsp(i: CspInput): string {
-  const styleSrc = dedupe(["'self'", 'https://fonts.googleapis.com', ...(i.extraStyleSrc ?? [])]);
+  const styleSrc = dedupe(["'self'", ...(i.extraStyleSrc ?? [])]);
 
   const imgSrc = dedupe([
     "'self'",
@@ -79,6 +86,7 @@ export function buildCsp(i: CspInput): string {
     i.apiOrigin,
     i.cognitoOrigin,
     i.iotWssOrigin,
+    i.artifactOrigin,
     MAPTILER_ORIGIN,
     ...(i.terrainOrigin ? [i.terrainOrigin] : []),
   ]);
@@ -91,7 +99,7 @@ export function buildCsp(i: CspInput): string {
     ['worker-src', ["'self'", 'blob:']],
     ['child-src', ['blob:']],
     ['style-src', styleSrc],
-    ['font-src', ["'self'", 'https://fonts.gstatic.com']],
+    ['font-src', ["'self'"]],
     ['img-src', imgSrc],
     ['connect-src', connectSrc],
     ['frame-ancestors', ["'none'"]],

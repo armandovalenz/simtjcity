@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/lanes/0/allow/0"
+  ],
+  "fieldCodes": {
+    "/lanes/0/allow/0": "INVALID_ENUM"
+  },
+  "criteria": [
+    "28.2"
+  ],
+  "refinements": []
+}

@@ -2,8 +2,28 @@
 name = "simtj-evaluation-agent"
 version = "0.0.0"
 requires-python = ">=3.12,<3.13"
-dependencies = []
-
+dependencies = [
+  "bedrock-agentcore==1.25.0",
+  "boto3==1.43.126",
+  "httpx==0.28.1",
+  "pydantic==2.14.2",
+  "python-ulid==4.1.0",
+  "simtj-contracts",
+  "strands-agents==1.64.0",
+]
 [build-system]
 requires = ["uv_build>=0.10.11,<0.11.0"]
 build-backend = "uv_build"
+[tool.uv.sources]
+simtj-contracts = { workspace = true }
+# Standalone ruff config (mirrors the root one). `extend` cannot be used: the root
+# per-file-ignores turn TID251 off for every path outside packages/contracts, which would
+# silently disable the banned-api rule below (13.3).
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "TID251"]
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"simtj_planning_agent".msg = "The evaluation product agent must not import the planning agent (ai-evaluation-agent 13.3)."
+"json.loads".msg = "Use simtj_contracts.load_json (JS number semantics, data-contracts R-11)."

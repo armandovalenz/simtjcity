@@ -47,14 +47,15 @@ function referenceDirectives(i: CspInput): Record<string, string[]> {
     'script-src': ["'self'"],
     'worker-src': ["'self'", 'blob:'],
     'child-src': ['blob:'],
-    'style-src': dedupe(["'self'", 'https://fonts.googleapis.com', ...(i.extraStyleSrc ?? [])]),
-    'font-src': ["'self'", 'https://fonts.gstatic.com'],
+    'style-src': dedupe(["'self'", ...(i.extraStyleSrc ?? [])]),
+    'font-src': ["'self'"],
     'img-src': dedupe(["'self'", 'data:', 'blob:', MAPTILER_ORIGIN, ...terrain]),
     'connect-src': dedupe([
       "'self'",
       i.apiOrigin,
       i.cognitoOrigin,
       i.iotWssOrigin,
+      i.artifactOrigin,
       MAPTILER_ORIGIN,
       ...terrain,
     ]),
@@ -87,7 +88,6 @@ const originArb = fc.oneof(
     'wss://iot.example.com',
     MAPTILER_ORIGIN,
     "'self'",
-    'https://fonts.googleapis.com',
     'data:',
     'blob:',
   ),
@@ -102,6 +102,7 @@ const cspInputArb: fc.Arbitrary<CspInput> = fc
     apiOrigin: originArb,
     cognitoOrigin: originArb,
     iotWssOrigin: originArb,
+    artifactOrigin: originArb,
     terrainOrigin: fc.option(originArb, { nil: undefined }),
     extraStyleSrc: fc.option(fc.array(originArb, { maxLength: 6 }), { nil: undefined }),
   })
@@ -110,6 +111,7 @@ const cspInputArb: fc.Arbitrary<CspInput> = fc
       apiOrigin: r.apiOrigin,
       cognitoOrigin: r.cognitoOrigin,
       iotWssOrigin: r.iotWssOrigin,
+      artifactOrigin: r.artifactOrigin,
     };
     // Add optional keys only when present — the contract uses
     // exactOptionalPropertyTypes, so an explicit `undefined` is not allowed.
@@ -148,6 +150,7 @@ describe('Feature: infrastructure-security', () => {
           input.apiOrigin,
           input.cognitoOrigin,
           input.iotWssOrigin,
+          input.artifactOrigin,
           MAPTILER_ORIGIN,
         ]) {
           expect(byName['connect-src']).toContain(origin);
@@ -163,6 +166,7 @@ describe('Feature: infrastructure-security', () => {
             apiOrigin: input.apiOrigin,
             cognitoOrigin: input.cognitoOrigin,
             iotWssOrigin: input.iotWssOrigin,
+            artifactOrigin: input.artifactOrigin,
             ...(input.extraStyleSrc !== undefined ? { extraStyleSrc: input.extraStyleSrc } : {}),
           });
           for (const name of DIRECTIVE_ORDER) {

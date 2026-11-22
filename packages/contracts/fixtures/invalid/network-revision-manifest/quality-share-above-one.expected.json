@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/quality/deadEndShare"
+  ],
+  "fieldCodes": {
+    "/quality/deadEndShare": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "9.3"
+  ],
+  "refinements": []
+}

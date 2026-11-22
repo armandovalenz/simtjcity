@@ -3,7 +3,7 @@
 // `maplibre-threejs-overlay` skill: no second canvas, `autoClear = false`, `resetState()` before each
 // render, one InstancedMesh per vehicle type, positions read from the Simulation_Clock snapshot and
 // never from frame time. The playback loop advances the clock; this layer only reads it.
-import type { CustomLayerInterface, Map as MlMap } from 'maplibre-gl';
+import type { CustomLayerInterface, CustomRenderMethodInput, Map as MlMap } from 'maplibre-gl';
 import {
   DirectionalLight,
   HemisphereLight,
@@ -19,10 +19,14 @@ import {
   createInterpolator,
   groupKeyFor,
   groupVehicles,
+  HEADING_SMOOTH_WINDOW_SECONDS,
   placeHeights,
   resolveBaseHeights,
+  sampleSmoothedHeadingOfTrack,
   selectShownVehicles,
   TERRAIN_EXAGGERATION,
+  VEHICLE_MESH_SPECS,
+  type DecodedTrack,
   type ElevationSampler,
   type GroupKey,
   type Interpolator,
@@ -36,11 +40,34 @@ import {
   createPlacement,
   headingToRotationZ,
   lngLatToLocal,
+  offsetToFrontBumper,
   scaleAt,
   type LngLat,
   type Placement,
 } from './placement';
 import { LAYER_IDS } from './layer-ids';
+
+/** Samples of the smoothed visual heading over `HEADING_SMOOTH_WINDOW_SECONDS` (21.21). */
+const HEADING_SMOOTH_SAMPLES = 4;
+
+/**
+ * The heading an instance is drawn with (21.21): the circular mean of the Interpolator headings over
+ * the preceding window, spread over a corner instead of stepping. Visual only: the raw `headingDeg`
+ * stays the source of truth for position, the follow target and the Scene_Summary. With smoothing off,
+ * or a track that is not found, it is the raw heading.
+ */
+export function visualHeading(
+  track: DecodedTrack | undefined,
+  t: number,
+  rawHeadingDeg: number,
+  smooth: boolean,
+): number {
+  if (!smooth || track === undefined) return rawHeadingDeg;
+  return (
+    sampleSmoothedHeadingOfTrack(track, t, HEADING_SMOOTH_WINDOW_SECONDS, HEADING_SMOOTH_SAMPLES) ??
+    rawHeadingDeg
+  );
+}
 
 export interface FrameStats {
   shownCount: number;
@@ -59,12 +86,15 @@ export interface VehicleLayerOptions {
   onFrameStats: (s: FrameStats) => void;
   /** Injected so tests need no wall clock; used only to throttle `onFrameStats`. */
   nowMs?: () => number;
+  /** Smoothed visual heading (21.21, P1); on by default, switchable so the benchmark can measure it. */
+  smoothHeading?: boolean;
 }
 
 export interface VehicleLayer extends CustomLayerInterface {
   setTrackWindow(w: TrackWindow | null): void;
   setShownLimit(n: number | null): void;
   setTerrainOn(on: boolean): void;
+  setSmoothHeading(on: boolean): void;
   /** Forces the next prerender to resample (for example when terrain tiles finish loading, 14.12). */
   invalidate(): void;
   /** Test and benchmark hook: the live InstancedMesh per group key. */
@@ -127,6 +157,7 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
   let interpolator: Interpolator | null = null;
   let shownLimit: number | null = null;
   let terrainOn = false;
+  let smoothHeadingOn = o.smoothHeading ?? true;
   let dirty = true;
   let windowVersion = 0;
   let lastKey = '';
@@ -212,7 +243,20 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
         const lngLat = positions[index] as LngLat;
         lngLatToLocal(placement, lngLat, heights[index] as number, scratchLocal);
         const s = scaleAt(placement, lngLat);
-        const half = headingToRotationZ(state.headingDeg) / 2;
+        offsetToFrontBumper(
+          scratchLocal,
+          state.headingDeg,
+          VEHICLE_MESH_SPECS[key].lengthMeters * s,
+        );
+        const half =
+          headingToRotationZ(
+            visualHeading(
+              trackWindow?.tracks[state.trackIndex],
+              t,
+              state.headingDeg,
+              smoothHeadingOn,
+            ),
+          ) / 2;
         scratchQuaternion.set(0, 0, Math.sin(half), Math.cos(half));
         scratchPosition.set(scratchLocal[0] as number, scratchLocal[1] as number, scratchLocal[2]);
         scratchScale.set(s, s, s);
@@ -257,7 +301,7 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
     prerender(): void {
       try {
         const t = o.clock.snapshot().timeSeconds;
-        const key = `${String(t)}|${String(windowVersion)}|${String(terrainOn)}|${String(shownLimit)}`;
+        const key = `${String(t)}|${String(windowVersion)}|${String(terrainOn)}|${String(shownLimit)}|${String(smoothHeadingOn)}`;
         if (!dirty && key === lastKey) return;
         lastKey = key;
         dirty = false;
@@ -267,13 +311,13 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
       }
     },
 
-    render(
-      _gl: WebGL2RenderingContext,
-      args: { modelViewProjectionMatrix: ArrayLike<number> },
-    ): void {
+    render(_gl: WebGL2RenderingContext, args: CustomRenderMethodInput): void {
       if (renderer === null || scene === null || camera === null) return;
       try {
-        mvp.fromArray(args.modelViewProjectionMatrix);
+        // maplibre-gl v6: `modelViewProjectionMatrix` takes world pixels, not Mercator units, so
+        // vehicles collapse to a point and nothing draws. `defaultProjectionData.mainMatrix` is the
+        // matrix that takes Mercator units, which is what `originMatrix` produces.
+        mvp.fromArray(args.defaultProjectionData.mainMatrix);
         camera.projectionMatrix.copy(mvp.multiply(originMatrix));
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
         renderer.resetState();
@@ -318,7 +362,10 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
       if (!on) lastHeights.clear();
       dirty = true;
     },
-
+    setSmoothHeading(on: boolean): void {
+      smoothHeadingOn = on;
+      dirty = true;
+    },
     invalidate(): void {
       dirty = true;
     },

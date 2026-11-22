@@ -1,0 +1,9 @@
+{
+  "status": "FAILED",
+  "assumptionsVersion": "default-demand-1.0.0",
+  "zoneSetRevisionId": "zones-0001",
+  "failure": {
+    "code": "DEMAND_BUILD_TIMEOUT",
+    "retryable": true
+  }
+}

@@ -42,10 +42,14 @@ export function PrimaryNav({ role, projectId }: PrimaryNavProps): ReactElement |
   if (tabs.length === 0) return null;
   return (
     <nav aria-label={t('nav.primary')}>
-      <ul style={{ display: 'flex', gap: '16px', margin: 0, padding: 0, listStyle: 'none' }}>
+      <ul className="m-0 flex list-none gap-1 p-0">
         {tabs.map((tab) => (
           <li key={tab}>
-            <NavLink to={tabPath(tab, projectId)} end={tab === 'overview'}>
+            <NavLink
+              to={tabPath(tab, projectId)}
+              end={tab === 'overview'}
+              className="inline-flex min-h-11 items-center rounded-t-md px-4 text-sm font-medium leading-6 text-muted no-underline hover:bg-hover hover:text-on-surface aria-[current=page]:text-primary aria-[current=page]:shadow-[inset_0_-3px_0_var(--primary)]"
+            >
               {t(TAB_LABEL[tab])}
             </NavLink>
           </li>

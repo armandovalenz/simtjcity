@@ -8,9 +8,9 @@ import {
 } from './codes.js';
 
 describe('ERROR_CODES and ERROR_CODE_TABLE', () => {
-  it('holds 43 unique codes, each with exactly one table row', () => {
-    expect(ERROR_CODES).toHaveLength(43);
-    expect(new Set(ERROR_CODES).size).toBe(43);
+  it('holds 45 unique codes, each with exactly one table row', () => {
+    expect(ERROR_CODES).toHaveLength(45);
+    expect(new Set(ERROR_CODES).size).toBe(45);
     expect(Object.keys(ERROR_CODE_TABLE).sort()).toEqual([...ERROR_CODES].sort());
   });
 
@@ -27,6 +27,8 @@ describe('ERROR_CODES and ERROR_CODE_TABLE', () => {
     expect(ERROR_CODE_TABLE.ZONE_SET_CHECKSUM_MISMATCH).toEqual({ http: 500, retryable: false });
     expect(ERROR_CODE_TABLE.PROJECT_HAS_ACTIVE_RUNS).toEqual({ http: 409, retryable: false });
     expect(ERROR_CODE_TABLE.PROJECT_DELETION_FAILED).toEqual({ http: 503, retryable: true });
+    expect(ERROR_CODE_TABLE.DEFAULT_DEMAND_NO_GATEWAYS).toEqual({ http: 422, retryable: false });
+    expect(ERROR_CODE_TABLE.DEFAULT_ZONE_SET_INVALID).toEqual({ http: 500, retryable: false });
   });
 
   it('marks exactly the 7 retryable rows of the design table', () => {
@@ -46,10 +48,10 @@ describe('ERROR_CODES and ERROR_CODE_TABLE', () => {
 });
 
 describe('FIELD_ERROR_CODES and SCHEMA_ISSUE_CODES', () => {
-  it('holds 23 field codes, all non-retryable (24.47, X-01, AMBIGUOUS_EMAIL)', () => {
+  it('holds 28 field codes, all non-retryable (24.47, X-01, AMBIGUOUS_EMAIL)', () => {
     const entries = Object.entries(FIELD_ERROR_CODES);
-    // 15 from 24.47 plus the three geospatial-persistence codes of gap X-01, plus AMBIGUOUS_EMAIL, plus the four comparison codes of CR-07 (DC-31).
-    expect(entries).toHaveLength(23);
+    // 15 from 24.47 plus the three geospatial-persistence codes of gap X-01, plus AMBIGUOUS_EMAIL, plus the four comparison codes of CR-07 (DC-31), plus the five editor codes of G-03 (DC-36).
+    expect(entries).toHaveLength(28);
     expect(Object.keys(FIELD_ERROR_CODES)).toEqual(
       expect.arrayContaining([
         'ZONE_TOO_MANY_EDGES',
@@ -60,6 +62,11 @@ describe('FIELD_ERROR_CODES and SCHEMA_ISSUE_CODES', () => {
         'RUN_NOT_SUCCEEDED',
         'DEMAND_REVISION_NOT_DIFFERENT',
         'COMPARABILITY_MISMATCH',
+        'SIGNAL_CYCLE_OUT_OF_RANGE',
+        'TRANSIT_ROUTE_UNROUTABLE',
+        'TOPOLOGY_DEAD_END',
+        'INVALID_OPERATION_TARGET',
+        'TRIPS_MAY_REROUTE',
       ]),
     );
     for (const [, value] of entries) expect(value).toEqual({ retryable: false });

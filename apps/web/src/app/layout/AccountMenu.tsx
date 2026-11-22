@@ -4,11 +4,21 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactElement } from '
 import { Link } from 'react-router';
 import { useT } from '../../shared/i18n/i18n';
 import { useCurrentRole, useSessionClaims } from '../../shared/session/permission-check';
+import { Button } from '../../shared/ui';
 import { decideRoute } from '../guard/route-decision';
 import { ADMIN_ROUTE } from '../guard/route-permissions';
 
 export interface AccountMenuProps {
   onSignOut: () => void;
+}
+
+function initials(source: string | undefined): string {
+  const words = (source ?? '').split(/[\s@.]+/u).filter((w) => w !== '');
+  return words
+    .slice(0, 2)
+    .map((w) => Array.from(w)[0] ?? '')
+    .join('')
+    .toUpperCase();
 }
 
 export function AccountMenu({ onSignOut }: AccountMenuProps): ReactElement {
@@ -33,24 +43,35 @@ export function AccountMenu({ onSignOut }: AccountMenuProps): ReactElement {
   const canManageUsers = decideRoute(role, ADMIN_ROUTE.permission) === 'render';
 
   return (
-    <div onKeyDown={onKeyDown} style={{ position: 'relative' }}>
-      <button
+    <div onKeyDown={onKeyDown} className="relative">
+      <Button
         ref={button}
-        type="button"
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => {
           setOpen((value) => !value);
         }}
       >
+        <span
+          aria-hidden="true"
+          className="grid size-6 place-items-center rounded-full bg-primary text-xs font-semibold text-on-primary"
+        >
+          {initials(claims?.name ?? claims?.email)}
+        </span>
         {t('nav.accountMenu')}
-      </button>
-      <div id={menuId} hidden={!open}>
-        <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-          {claims?.name === undefined ? null : <li>{claims.name}</li>}
-          {claims?.email === undefined ? null : <li>{claims.email}</li>}
-          <li>{t(role === null ? 'roles.none' : `roles.${role}`)}</li>
-          {claims?.origin === 'managedLogin' ? <li>{t('auth.signedInWithEmailCode')}</li> : null}
+      </Button>
+      <div
+        id={menuId}
+        hidden={!open}
+        className="absolute right-0 top-full z-30 mt-2 w-72 rounded-lg border border-line bg-raised p-3 shadow-overlay"
+      >
+        <ul className="m-0 flex list-none flex-col gap-1 whitespace-normal p-0 break-words">
+          {claims?.name === undefined ? null : <li className="font-medium">{claims.name}</li>}
+          {claims?.email === undefined ? null : <li className="text-muted">{claims.email}</li>}
+          <li className="text-muted">{t(role === null ? 'roles.none' : `roles.${role}`)}</li>
+          {claims?.origin === 'managedLogin' ? (
+            <li className="text-muted">{t('auth.signedInWithEmailCode')}</li>
+          ) : null}
           {canManageUsers ? (
             <li>
               <Link
@@ -63,10 +84,10 @@ export function AccountMenu({ onSignOut }: AccountMenuProps): ReactElement {
               </Link>
             </li>
           ) : null}
-          <li>
-            <button type="button" onClick={onSignOut}>
+          <li className="mt-2">
+            <Button className="w-full" onClick={onSignOut}>
               {t('common.signOut')}
-            </button>
+            </Button>
           </li>
         </ul>
       </div>

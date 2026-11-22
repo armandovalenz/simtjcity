@@ -74,7 +74,7 @@ async function openDialog(user: ReturnType<typeof userEvent.setup> | null = null
 }
 
 describe('ProjectOverview', () => {
-  it('shows the name and the creation date, and nothing else about scenarios (WS-7)', async () => {
+  it('shows the name and the creation date, and no scenario-creation control (WS-7)', async () => {
     show({});
     expect(await screen.findByRole('heading', { name: NAME })).toBeTruthy();
     expect(screen.getByText(/Created /)).toBeTruthy();

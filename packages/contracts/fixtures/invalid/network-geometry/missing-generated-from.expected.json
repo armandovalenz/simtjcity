@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/generatedFrom"
+  ],
+  "fieldCodes": {
+    "/generatedFrom": "REQUIRED"
+  },
+  "criteria": [
+    "28.1"
+  ],
+  "refinements": []
+}

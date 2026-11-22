@@ -1,0 +1,50 @@
+{
+  "schemaVersion": "1.0.0",
+  "areaId": "area-zona-rio",
+  "projectId": "prj-zona-rio",
+  "name": "Zona Rio",
+  "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          -117.03,
+          32.52
+        ],
+        [
+          -117.01,
+          32.52
+        ],
+        [
+          -117.01,
+          32.53
+        ],
+        [
+          -117.03,
+          32.53
+        ],
+        [
+          -117.03,
+          32.52
+        ]
+      ]
+    ]
+  },
+  "bboxWgs84": [
+    -117.03,
+    32.52,
+    -117.01,
+    32.53
+  ],
+  "networkRevisionId": "net-0001",
+  "boundaryS3Key": "projects/prj-zona-rio/areas/area-zona-rio/boundary.geojson",
+  "status": "READY",
+  "defaultDemand": {
+    "status": "FAILED",
+    "assumptionsVersion": "default-demand-1.0.0",
+    "failure": {
+      "code": "DEFAULT_DEMAND_NO_GATEWAYS",
+      "retryable": false
+    }
+  }
+}

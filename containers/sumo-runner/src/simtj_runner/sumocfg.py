@@ -8,7 +8,7 @@ constants (10.3). SUMO ignores comments.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 from xml.etree.ElementTree import Element
@@ -19,6 +19,10 @@ NET_FILE: Final[str] = "candidate.net.xml"
 VTYPES_FILE: Final[str] = "demand-vtypes.add.xml"
 TRANSIT_ADD_FILE: Final[str] = "transit.add.xml"
 TLS_ADD_FILE: Final[str] = "tls.add.xml"
+# The signal-state export (3d-sumo-scene A-01): one constant additional file with the SUMO
+# ``SaveTLSStates`` timed event, present only when the network has a signalized junction.
+TLS_STATES_ADD_FILE: Final[str] = "tls-states.add.xml"
+TLS_STATES_OUTPUT_FILE: Final[str] = "tls-states.xml"
 ROUTES_FILE: Final[str] = "candidate-routes.rou.xml"
 # The edgeData definition (X-02): a constant additional file, listed (with its checksum) in the
 # header like every other input so the configuration checksum covers it.
@@ -34,6 +38,7 @@ INPUT_FILE_ORDER: Final[tuple[str, ...]] = (
     EDGEDATA_ADD_FILE,
     TRANSIT_ADD_FILE,
     TLS_ADD_FILE,
+    TLS_STATES_ADD_FILE,
     ROUTES_FILE,
     TRANSIT_ROUTES_FILE,
 )
@@ -80,6 +85,28 @@ def edgedata_additional() -> bytes:
     return canonical_xml(root)
 
 
+def tls_states_additional(tls_ids: Sequence[str] | None = None) -> bytes:
+    """``tls-states.add.xml``: the ``SaveTLSStates`` timed event, writing every step.
+    With ``tls_ids`` ``None`` it is one event without ``source``, which SUMO 1.28.0 writes for
+    every traffic light (checked against the Zona Río network, see README "Signal states").
+    With a list it is one event per sorted id, ``source`` set and ``dest`` ``tls-states-<n>.xml``
+    (n from 0 by sorted id); kept as the fallback of A-01 and not used by the pipeline."""
+    root = Element("additional")
+    if tls_ids is None:
+        event = Element("timedEvent")
+        event.set("type", "SaveTLSStates")
+        event.set("dest", TLS_STATES_OUTPUT_FILE)
+        root.append(event)
+    else:
+        for n, tls_id in enumerate(sorted(tls_ids)):
+            event = Element("timedEvent")
+            event.set("type", "SaveTLSStates")
+            event.set("source", tls_id)
+            event.set("dest", f"tls-states-{n}.xml")
+            root.append(event)
+    return canonical_xml(root)
+
+
 def _option(section: Element, name: str, value: object) -> None:
     option = Element(name)
     option.set("value", str(value))
@@ -106,7 +133,15 @@ def build_sumocfg(
     inputs = Element("input")
     _option(inputs, "net-file", NET_FILE)
     additional = [
-        n for n in (VTYPES_FILE, EDGEDATA_ADD_FILE, TRANSIT_ADD_FILE, TLS_ADD_FILE) if n in present
+        n
+        for n in (
+            VTYPES_FILE,
+            EDGEDATA_ADD_FILE,
+            TRANSIT_ADD_FILE,
+            TLS_ADD_FILE,
+            TLS_STATES_ADD_FILE,
+        )
+        if n in present
     ]
     _option(inputs, "additional-files", ",".join(additional))
     _option(

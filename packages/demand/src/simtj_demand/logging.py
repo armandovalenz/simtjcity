@@ -20,6 +20,7 @@ MESSAGES: Final[frozenset[str]] = frozenset(
         "demand.build.failed",
         "demand.tool.finished",
         "demand.cleanup.failed",
+        "demand.default.status_not_recorded",
     }
 )
 

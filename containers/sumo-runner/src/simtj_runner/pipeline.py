@@ -20,7 +20,7 @@ import json
 import shutil
 import sys
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import ExitStack
 from dataclasses import dataclass
 from typing import Any, Final
@@ -53,7 +53,7 @@ from simtj_runner.events import (
     TelemetryThrottle,
     progress_event,
     publish_safely,
-    telemetry_event,
+    telemetry_parts,
     warning_event,
 )
 from simtj_runner.exit_codes import CATEGORY_BY_EXIT, REPORTED_EXITS, RunnerExit
@@ -81,21 +81,31 @@ from simtj_runner.patch.transit import parse_base_routes
 from simtj_runner.ports import ObjectExists, RawVehicle, RunnerPorts
 from simtj_runner.projection import SumoProjection, normalize_heading, parse_net_offset
 from simtj_runner.sequence import StageCounter
+from simtj_runner.signals import (
+    SignalArtifact,
+    SignalExportTooLarge,
+    SignalOutputError,
+    export_signals,
+    signalized_links,
+)
 from simtj_runner.sumocfg import (
     EDGEDATA_ADD_FILE,
     EDGEDATA_OUTPUT_FILE,
     NET_FILE,
     ROUTES_FILE,
     TLS_ADD_FILE,
+    TLS_STATES_ADD_FILE,
+    TLS_STATES_OUTPUT_FILE,
     TRANSIT_ADD_FILE,
     TRANSIT_ROUTES_FILE,
     VTYPES_FILE,
     GeneratedFiles,
     build_sumocfg,
     edgedata_additional,
+    tls_states_additional,
 )
 from simtj_runner.tools import Tools
-from simtj_runner.trajectories import TrajectoryError
+from simtj_runner.trajectories import TrajectoryError, vehicle_type_for
 from simtj_runner.trajectory_upload import (
     OverlappedTrajectoryUpload,
     TrajectoryUpload,
@@ -191,17 +201,67 @@ class _EngineHooks:
             # An empty sample must not use up the 2 s throttle window.
             sample = self._telemetry_throttle.maybe_sample(now, vehicles) if vehicles else None
             if sample:
-                self._publish(telemetry_event, sim_time_seconds=sim_time, vehicles=sample)
+                self._publish_telemetry(sim_time, sample)
+
+    def _publish_telemetry(self, sim_time: float, sample: list[dict[str, Any]]) -> None:
+        """Every vehicle, in consecutive parts; one INFO line per sample, WARNING at the ceiling."""
+        try:
+            built = telemetry_parts(
+                run_id=self._ctx.run_id,
+                correlation_id=self._ctx.correlation_id,
+                occurred_at=self._ports.clock.now_iso(),
+                sim_time_seconds=sim_time,
+                vehicles=sample,
+                next_sequence=self._counter.next,
+            )
+        except EventError:
+            return
+        if built is None:
+            return
+        common = {"runId": self._ctx.run_id, "correlationId": self._ctx.correlation_id}
+        self._log.log(
+            "INFO",
+            "runner.telemetry.sample",
+            **common,
+            vehicleCount=built.vehicle_count,
+            partCount=len(built.events),
+            bytes=built.total_bytes,
+        )
+        if built.truncated:
+            self._log.log(
+                "WARNING",
+                "runner.telemetry.truncated",
+                **common,
+                vehicleCount=built.vehicle_count,
+                publishedVehicleCount=built.published_vehicles,
+                partCount=len(built.events),
+            )
+        for event in built.events:
+            publish_safely(
+                self._ports.events,
+                event,
+                project_id=self._ctx.project_id,
+                log=self._log,
+                run_id=self._ctx.run_id,
+                correlation_id=self._ctx.correlation_id,
+            )
 
     def _wgs84(self, vehicle: RawVehicle) -> dict[str, Any]:
-        vehicle_id, x, y, speed, angle = vehicle
+        vehicle_id, x, y, speed, angle, vtype_id = vehicle
         lon, lat = self._projection.to_wgs84(x, y)
-        return {
+        try:
+            vehicle_type: str | None = vehicle_type_for(vtype_id)
+        except ValueError:
+            vehicle_type = None  # unknown vType: omit the optional field rather than guess
+        wire: dict[str, Any] = {
             "vehicleId": vehicle_id,
             "position": [round(lon, 7), round(lat, 7)],
             "speedMps": min(100.0, max(0.0, round(speed, 2))),
             "headingDeg": normalize_heading(angle),
         }
+        if vehicle_type is not None:
+            wire["vehicleType"] = vehicle_type
+        return wire
 
     def on_finished(self) -> None:
         percent = self._progress.finish()
@@ -489,6 +549,15 @@ def _execute(  # noqa: C901, PLR0915 - the design's steps 0 to 10 read best in o
     # Step 6: the SUMO configuration (10.1 to 10.4).
     edgedata_definition = edgedata_additional()
     (work / EDGEDATA_ADD_FILE).write_bytes(edgedata_definition)
+    # Signal states (3d-sumo-scene 6.1, 6.8): the file exists only for a network with traffic
+    # lights, read from the candidate network (a patch set can rebuild it).
+    try:
+        signalized = signalized_links(patch.candidate_net)
+    except SignalOutputError:
+        raise sumo_failure("SIGNAL_OUTPUT_INVALID") from None
+    tls_states_definition = tls_states_additional() if signalized else None
+    if tls_states_definition is not None:
+        (work / TLS_STATES_ADD_FILE).write_bytes(tls_states_definition)
     checksums = {
         EDGEDATA_ADD_FILE: sha256_checksum(edgedata_definition),
         NET_FILE: sha256_checksum(patch.candidate_net.read_bytes()),
@@ -502,6 +571,8 @@ def _execute(  # noqa: C901, PLR0915 - the design's steps 0 to 10 read best in o
     ):
         if path is not None:
             checksums[name] = sha256_checksum(path.read_bytes())
+    if tls_states_definition is not None:
+        checksums[TLS_STATES_ADD_FILE] = sha256_checksum(tls_states_definition)
     config = build_sumocfg(
         seed=manifest.seed,
         duration_seconds=manifest.duration_seconds,
@@ -565,6 +636,7 @@ def _execute(  # noqa: C901, PLR0915 - the design's steps 0 to 10 read best in o
         manifest.network_revision_id,
         parse_edgedata(strip_generated_comment((work / EDGEDATA_OUTPUT_FILE).read_bytes())),
     )
+    signal_artifacts = _export_signals(ctx, ports, log, signalized, manifest)
     counts = VehicleCountsData(
         last_step.inserted,
         last_step.arrived,
@@ -609,6 +681,8 @@ def _execute(  # noqa: C901, PLR0915 - the design's steps 0 to 10 read best in o
     if chunk_count == 0:
         raise sumo_failure("OUTPUT_INCONSISTENT")
     _log_trajectory_phases(timer, trajectories)
+    for artifact in signal_artifacts:
+        uploader.put(artifact.key, artifact.body, GZIP)
     edge_metrics_key = keys.output(EDGE_METRICS_NAME)
     small_started = clock.monotonic()
     control.check()
@@ -654,6 +728,8 @@ def _execute(  # noqa: C901, PLR0915 - the design's steps 0 to 10 read best in o
         chunk_count=chunk_count,
         trajectory_chunks=chunk_windows,
         edge_metrics_key=edge_metrics_key,
+        signal_chunks=[(a.key, a.start_seconds, a.end_seconds) for a in signal_artifacts],
+        input_summary=(patch.transit_route_count, len(signalized)),
         candidate_id_map_key=keys.output(CANDIDATE_ID_MAP_NAME),
         unroutable_trips_key=keys.output(UNROUTABLE_NAME) if unroutable_bytes else None,
         artifact_checksums=uploader.checksums,
@@ -684,6 +760,60 @@ def _execute(  # noqa: C901, PLR0915 - the design's steps 0 to 10 read best in o
     # Step 10.
     log.log("INFO", "runner.completed", runId=ctx.run_id, correlationId=ctx.correlation_id)
     return RunnerExit.OK
+
+
+def _export_signals(
+    ctx: RunContext,
+    ports: RunnerPorts,
+    log: JsonLogger,
+    signalized: Mapping[str, int],
+    manifest: Any,
+) -> list[SignalArtifact]:
+    """Requirement 6.3 to 6.9: the signal chunks of a finished SUMO run, or ``[]`` when the
+    network has no signalized junction. An exit code of zero from SUMO is not enough: a missing,
+    empty or inconsistent output fails the run."""
+    if not signalized:
+        return []
+    started = ports.clock.monotonic()
+    try:
+        artifacts = export_signals(
+            ctx.work_dir / TLS_STATES_OUTPUT_FILE,
+            signals=signalized,
+            run_id=ctx.run_id,
+            network_revision_id=manifest.network_revision_id,
+            project_id=ctx.project_id,
+            duration_seconds=manifest.duration_seconds,
+        )
+    except SignalOutputError:
+        raise sumo_failure("SIGNAL_OUTPUT_INVALID") from None
+    except SignalExportTooLarge:
+        raise sumo_failure("SIGNAL_EXPORT_TOO_LARGE") from None
+    # The log field set is closed and shared with the TypeScript logger, so each figure of
+    # requirement 6.12 is one ``count`` under its own ``step`` name.
+    figures = {
+        "signal_signals": len(signalized),
+        "signal_chunks": len(artifacts),
+        "signal_changes": sum(a.change_count for a in artifacts),
+        "signal_bytes": sum(len(a.body) for a in artifacts),
+    }
+    for step, count in figures.items():
+        log.log(
+            "INFO",
+            "runner.step.finished",
+            runId=ctx.run_id,
+            correlationId=ctx.correlation_id,
+            step=step,
+            count=count,
+        )
+    log.log(
+        "INFO",
+        "runner.step.finished",
+        runId=ctx.run_id,
+        correlationId=ctx.correlation_id,
+        step="signal_export",
+        durationMs=max(0, round((ports.clock.monotonic() - started) * 1000)),
+    )
+    return artifacts
 
 
 def _publish_unroutable_warning(

@@ -29,6 +29,8 @@ MESSAGES: Final[frozenset[str]] = frozenset(
         "runner.cancelled",
         "runner.sequence.exhausted",
         "runner.tool.stderr",
+        "runner.telemetry.sample",
+        "runner.telemetry.truncated",
     }
 )
 
@@ -51,6 +53,10 @@ ALLOWED_FIELDS: Final[frozenset[str]] = frozenset(
         "permission",
         "httpStatus",
         "step",
+        "vehicleCount",
+        "publishedVehicleCount",
+        "partCount",
+        "bytes",
     }
 )
 
@@ -119,6 +125,10 @@ _VALIDATORS: Final[dict[str, Callable[[Any], bool]]] = {
     "role": lambda v: isinstance(v, str) and _ROLE.fullmatch(v) is not None,
     "permission": lambda v: isinstance(v, str) and _PERMISSION.fullmatch(v) is not None,
     "httpStatus": lambda v: _is_int(v) and 100 <= v <= 599,
+    "vehicleCount": lambda v: _is_int(v) and 0 <= v <= _MAX_COUNT,
+    "publishedVehicleCount": lambda v: _is_int(v) and 0 <= v <= _MAX_COUNT,
+    "partCount": lambda v: _is_int(v) and 0 <= v <= _MAX_COUNT,
+    "bytes": lambda v: _is_int(v) and 0 <= v <= _MAX_COUNT,
     "step": lambda v: isinstance(v, str) and _STEP.fullmatch(v) is not None,
 }
 

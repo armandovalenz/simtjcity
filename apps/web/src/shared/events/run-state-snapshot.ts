@@ -9,14 +9,28 @@ import {
   MAX_CODE_LENGTH,
   MAX_EVENT_SEQUENCE,
   MAX_MESSAGE_LENGTH,
+  MAX_SIM_TIME_SECONDS,
+  MAX_TELEMETRY_PARTS,
+  MAX_TELEMETRY_VEHICLES_PER_PART,
   RunStatusSchema,
-  TelemetrySampleSchema,
+  TelemetryVehicleSchema,
   UuidSchema,
 } from '@simtj/contracts';
 import { z } from 'zod';
 
 export const MAX_DISPLAYED_WARNINGS = 100;
 
+// The assembled live sample (ADR-013, DC-45): every vehicle of one simulation time, merged from
+// `part` of `partCount` event parts. `part` is the number of parts merged, so `part < partCount`
+// marks a partial sample. The per-part vehicle cap does not apply to the merged list.
+const AssembledTelemetrySampleSchema = z.strictObject({
+  simTimeSeconds: z.number().min(0).max(MAX_SIM_TIME_SECONDS),
+  part: z.number().int().min(1).max(MAX_TELEMETRY_PARTS),
+  partCount: z.number().int().min(1).max(MAX_TELEMETRY_PARTS),
+  vehicles: z
+    .array(TelemetryVehicleSchema)
+    .max(MAX_TELEMETRY_PARTS * MAX_TELEMETRY_VEHICLES_PER_PART),
+});
 const SequenceSchema = z.number().int().min(0).max(MAX_EVENT_SEQUENCE);
 
 export const DisplayedStateWireSchema = z.strictObject({
@@ -33,7 +47,7 @@ export const DisplayedStateWireSchema = z.strictObject({
     .max(MAX_DISPLAYED_WARNINGS),
   lastEventsSequence: SequenceSchema.nullable(),
   lastTelemetrySequence: SequenceSchema.nullable(),
-  latestTelemetry: TelemetrySampleSchema.nullable(),
+  latestTelemetry: AssembledTelemetrySampleSchema.nullable(),
   /** Monotonic milliseconds in this page. */
   lastEventAt: z.number().nonnegative().nullable(),
   phase: z.enum(['loading', 'loadFailed', 'connecting', 'live', 'verifying', 'final']),

@@ -1,0 +1,25 @@
+# Allow-list: the build context is the repository root.
+*
+!pyproject.toml
+!uv.lock
+!packages/contracts/python
+!services/agents/evaluation
+!services/agents/planning/pyproject.toml
+!packages/demand/pyproject.toml
+!containers/sumo-runner/pyproject.toml
+!packages/geospatial/prep/pyproject.toml
+!services/realtime/python/pyproject.toml
+# Nothing of the dataset, the tests or the fakes goes into the image.
+services/agents/evaluation/evals
+services/agents/evaluation/conftest.py
+services/agents/evaluation/Dockerfile
+services/agents/evaluation/Dockerfile.dockerignore
+services/agents/evaluation/build.py
+services/agents/evaluation/dist
+services/agents/evaluation/src/simtj_evaluation_agent/evals
+services/agents/evaluation/src/simtj_evaluation_agent/testing
+**/test_*.py
+**/__pycache__
+**/.pytest_cache
+**/.hypothesis
+**/*.pyc

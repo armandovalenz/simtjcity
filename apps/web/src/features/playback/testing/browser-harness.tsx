@@ -31,6 +31,7 @@ import PlaybackView from '../PlaybackView';
 const RUN_DIR =
   '../../services/simulation/fixtures/outputs/baseline-real/projects/prj-fixture-zona-rio/runs/run-local-42-d6864ce0/outputs';
 const ROADS_PATH = '../../fixtures/zona-rio/reference/roads.geojson';
+const SIDEWALKS_PATH = '../../fixtures/zona-rio/reference/sidewalks.geojson';
 const LANES_PATH =
   'src/features/playback/testing/fixtures/baseline-real-lanes/first-frame-lanes.json';
 
@@ -41,6 +42,8 @@ export const CHUNK_URL =
   'https://fixture.invalid/baseline-real/chunk-1.json.gz?X-Amz-Signature=fake';
 export const EDGE_METRICS_URL =
   'https://fixture.invalid/baseline-real/edge-metrics.json?X-Amz-Signature=fake';
+export const SIDEWALKS_URL =
+  'https://fixture.invalid/zona-rio/sidewalks.geojson?X-Amz-Signature=fake';
 export const ROADS_URL = 'https://fixture.invalid/zona-rio/roads.geojson?X-Amz-Signature=fake';
 export const EMPTY_STYLE_URL = `data:application/json,${encodeURIComponent(
   JSON.stringify({
@@ -81,6 +84,8 @@ export interface RealFixture {
   edgeMetricsBytes: ArrayBuffer;
   /** The committed Zona Río `roads.geojson` the edge ids of the baseline belong to. */
   roadsJson: string;
+  /** The committed Zona Río `sidewalks.geojson` (read only). Served only when a test asks for it. */
+  sidewalksJson: string;
 }
 
 // The dev server would add Content-Encoding: gzip to a .gz URL and the browser would hand over
@@ -105,7 +110,8 @@ export function loadRealFixture(): Promise<RealFixture> {
     const chunk = (await new Response(stream).json()) as RawFrameChunk;
     const edgeMetricsBytes = await readBase64(`${RUN_DIR}/edge-metrics.json`);
     const roadsJson = await commands.readFile(ROADS_PATH, 'utf-8');
-    return { manifest, chunkBytes, chunk, lanes, edgeMetricsBytes, roadsJson };
+    const sidewalksJson = await commands.readFile(SIDEWALKS_PATH, 'utf-8');
+    return { manifest, chunkBytes, chunk, lanes, edgeMetricsBytes, roadsJson, sidewalksJson };
   })();
   return cached;
 }
@@ -189,6 +195,10 @@ export interface BrowserHarnessOptions {
   edgeMetricsBytes?: ArrayBuffer;
   /** Leave the edge metrics entry out of the Results_Response `urls` (the manifest keeps its key). */
   withoutEdgeMetricsUrl?: boolean;
+  /** Replaces the routed 3D view, for example with the Replay 2D parts. */
+  view?: (p: { projectId: string; role: Role | null; deps: PlaybackDeps }) => ReactElement;
+  /** Serve `sidewalks.geojson` for the `sidewalks` role. Default: the role answers 404 (a 1.0.x revision). */
+  withSidewalks?: boolean;
 }
 
 export interface BrowserHarness extends RenderResult {
@@ -232,6 +242,13 @@ export function renderBrowserPlayback(o: BrowserHarnessOptions): BrowserHarness 
         expiresAt: '2099-01-01T00:00:00Z',
       });
     }
+    if (o.withSidewalks === true && call.url.includes('/artifacts/sidewalks')) {
+      return jsonResponse(200, {
+        role: 'sidewalks',
+        url: SIDEWALKS_URL,
+        expiresAt: '2099-01-01T00:00:00Z',
+      });
+    }
     return jsonResponse(404, {
       code: 'NOT_FOUND',
       message: 'x',
@@ -260,6 +277,8 @@ export function renderBrowserPlayback(o: BrowserHarnessOptions): BrowserHarness 
     }
     if (url === ROADS_URL)
       return Promise.resolve(new Response(o.fixture.roadsJson, { status: 200 }));
+    if (url === SIDEWALKS_URL)
+      return Promise.resolve(new Response(o.fixture.sidewalksJson, { status: 200 }));
     return Promise.resolve(new Response(null, { status: 404 }));
   }) as typeof fetch;
   const deps: PlaybackDeps = { ...createProductionDeps(), fetchFn: chunkFetch, ...o.deps };
@@ -271,7 +290,11 @@ export function renderBrowserPlayback(o: BrowserHarnessOptions): BrowserHarness 
             <MemoryRouter initialEntries={[o.url ?? PLAYBACK_URL]}>
               <LiveRegion />
               <main>
-                <PlaybackView projectId={PROJECT_ID} role={o.role} deps={deps} />
+                {(o.view ?? ((p) => <PlaybackView {...p} />))({
+                  projectId: PROJECT_ID,
+                  role: o.role,
+                  deps,
+                })}
               </main>
             </MemoryRouter>
           </ApiClientProvider>

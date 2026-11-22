@@ -4,13 +4,16 @@ use the Fake_Engine say so and assert its label."""
 
 from __future__ import annotations
 
+import bisect
 import gzip
 import json
+import shutil
 import tempfile
 import time
 import xml.etree.ElementTree as ET  # noqa: S405 - the repo's own fixture
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -23,9 +26,11 @@ from simtj_runner.checksums import sha256_checksum
 from simtj_runner.cli import build_inputs, run_local
 from simtj_runner.clock import SystemClock
 from simtj_runner.control import RunControl
+from simtj_runner.engine import SumoEngine
 from simtj_runner.exit_codes import RunnerExit
 from simtj_runner.logging import JsonLogger
 from simtj_runner.ports import EngineControl
+from simtj_runner.signals import signalized_links
 from simtj_runner.testing.zona_rio import (
     FIXTURE,
     REFERENCE,
@@ -204,6 +209,121 @@ def test_the_manifest_lists_trajectory_windows_and_the_edge_metrics_file(
     assert any(i["meanSpeedMps"] > 0 and i["occupancyPercent"] > 0 for i in items)
 
 
+@dataclass(frozen=True)
+class SignalRun:
+    """A second real run of the baseline inputs and SUMO's own ``tls-states.xml`` of that run."""
+
+    run: LocalRun
+    tls_states: Path
+
+
+@pytest.fixture(scope="session")
+def signal_run(tmp_path_factory: pytest.TempPathFactory) -> SignalRun:
+    """The baseline inputs run again, keeping the ``tls-states.xml`` the runner would delete."""
+    root = tmp_path_factory.mktemp("signal-run")
+    kept = root / "tls-states.copy.xml"
+    original = SumoEngine.run
+
+    def run_and_keep(self: SumoEngine, sumocfg_path: Path, **kwargs: Any) -> None:
+        original(self, sumocfg_path, **kwargs)
+        shutil.copy(sumocfg_path.parent / "tls-states.xml", kept)
+
+    with mock.patch.object(SumoEngine, "run", run_and_keep):
+        run = run_case(root)
+    return SignalRun(run, kept)
+
+
+def _network_signals() -> dict[str, int]:
+    with tempfile.TemporaryDirectory() as directory:
+        net = Path(directory) / "base.net.xml"
+        net.write_bytes(base_network_bytes())
+        return signalized_links(net)
+
+
+def test_the_manifest_lists_the_signal_chunks_of_every_signalized_junction(
+    baseline: LocalRun,
+) -> None:
+    """3d-sumo-scene 6.4, 6.5, 6.9, 7.1, 7.6 with real SUMO: ``signalStateKeys`` and
+    ``signalStateChunks`` are aligned and ordered inside the run, each chunk file is a valid
+    ``SignalStateChunk`` of this run with one entry per signalized junction, its checksum is in
+    ``artifactChecksums``, and ``inputSummary`` counts the junctions and transit routes."""
+    manifest = baseline.manifest()
+    signals = _network_signals()
+    assert len(signals) > 0
+    keys, windows = manifest["signalStateKeys"], manifest["signalStateChunks"]
+    assert keys and len(keys) == len(windows)
+    assert manifest["inputSummary"] == {
+        "transitRouteCount": 0,
+        "signalizedJunctionCount": len(signals),
+    }
+    checksums = {e["s3Key"]: e["checksum"] for e in manifest["artifactChecksums"]}
+    previous_end = 0
+    for k, (key, window) in enumerate(zip(keys, windows, strict=True)):
+        body = (baseline.out / key).read_bytes()
+        assert checksums[key] == sha256_checksum(body)
+        chunk = json.loads(gzip.decompress(body))
+        assert parse_contract("SignalStateChunk", chunk).ok
+        assert key.endswith(f"/signal-states-{k + 1:04d}.json.gz")
+        assert chunk["runId"] == manifest["runId"]
+        assert chunk["networkRevisionId"] == manifest["networkRevisionId"]
+        assert (chunk["chunkIndex"], chunk["startSeconds"], chunk["endSeconds"]) == (
+            window["chunkIndex"],
+            window["startSeconds"],
+            window["endSeconds"],
+        )
+        assert window["startSeconds"] >= previous_end
+        previous_end = window["endSeconds"]
+        assert {s["tlsId"]: s["linkCount"] for s in chunk["signals"]} == signals
+    assert 0 < previous_end <= manifest["durationSeconds"]
+    assert not (baseline.outputs / "tls-states.xml").exists()  # the raw output is not uploaded
+
+
+def test_the_signal_chunks_replay_the_states_sumo_wrote(signal_run: SignalRun) -> None:
+    """3d-sumo-scene 6.3, 6.10 with real SUMO: at every second and for every traffic light, the
+    state from the chunk covering that second equals the row of SUMO's own ``tls-states.xml``;
+    a state never appears for a second SUMO did not write."""
+    from simtj_runner.signals import iter_tls_states
+
+    manifest = signal_run.run.manifest()
+    chunks = [
+        json.loads(gzip.decompress((signal_run.run.out / key).read_bytes()))
+        for key in manifest["signalStateKeys"]
+    ]
+    index = {
+        (chunk["chunkIndex"], s["tlsId"]): (
+            [c["t"] for c in s["changes"]],
+            [s["initial"], *(c["state"] for c in s["changes"])],
+        )
+        for chunk in chunks
+        for s in chunk["signals"]
+    }
+    rows = 0
+    last_time = 0.0
+    for row in iter_tls_states(signal_run.tls_states):
+        rows += 1
+        last_time = max(last_time, row.time)
+        chunk = next(c for c in chunks if c["startSeconds"] <= row.time < c["endSeconds"])
+        times, states = index[(chunk["chunkIndex"], row.tls_id)]
+        assert states[bisect.bisect_right(times, row.time)] == row.state
+    assert rows >= len(_network_signals()) * 100
+    assert chunks[-1]["endSeconds"] == int(last_time) + 1
+
+
+def test_two_runs_of_the_same_inputs_write_byte_identical_signal_chunks(
+    baseline: LocalRun, signal_run: SignalRun
+) -> None:
+    """3d-sumo-scene 6.5: same SUMO output, same compressed bytes, same checksums and the same
+    manifest signal fields."""
+    first, second = baseline.manifest(), signal_run.run.manifest()
+    assert first["signalStateKeys"] == second["signalStateKeys"]
+    assert first["signalStateChunks"] == second["signalStateChunks"]
+    for key_a, key_b in zip(first["signalStateKeys"], second["signalStateKeys"], strict=True):
+        assert (baseline.out / key_a).read_bytes() == (signal_run.run.out / key_b).read_bytes()
+    assert first["sumoConfigChecksum"] == second["sumoConfigChecksum"]
+    run_sumocfg = baseline.text("run.sumocfg")
+    assert "tls-states.add.xml sha256:" in run_sumocfg  # listed in the header with its checksum
+
+
 def test_the_demand_objects_are_not_modified(baseline: LocalRun) -> None:
     """3.10: the demand revision is only read."""
     demand = FIXTURE / "demand"
@@ -260,6 +380,7 @@ def test_the_same_inputs_run_twice_give_identical_metrics_and_fingerprint(
     sums_second = {e["s3Key"].rsplit("/", 1)[1]: e["checksum"] for e in second["artifactChecksums"]}
     for name in (
         "metrics.json",
+        "signal-states-0001.json.gz",
         "trajectories-0001.json.gz",
         "tripinfo.xml.gz",
         "run.sumocfg",
@@ -292,7 +413,12 @@ def test_telemetry_events_are_bounded_and_progress_ends_once_at_100(tmp_path: Pa
     run = run_case(tmp_path, telemetry=True)
     assert run.exit_code is RunnerExit.OK
     telemetry = [e for e in run.events() if e["type"] == "run.telemetry"]
-    assert telemetry and all(len(e["sample"]["vehicles"]) <= 200 for e in telemetry)
+    assert telemetry and all(len(e["sample"]["vehicles"]) <= 260 for e in telemetry)
+    # Every vehicle carries its class, and each part is numbered (ADR-013).
+    for event in telemetry:
+        sample = event["sample"]
+        assert 1 <= sample["part"] <= sample["partCount"]
+        assert all(v["vehicleType"] in {"passenger", "truck", "bus"} for v in sample["vehicles"])
     sequences = [e["sequence"] for e in run.events()]
     assert len(set(sequences)) == len(sequences)
 
@@ -581,3 +707,59 @@ def test_the_fake_engine_runs_the_same_pipeline_and_is_labelled_fake(
     assert run.manifest()["sumoVersion"] == "1.28.0-fake"
     assert "generated by FakeEngine, not SUMO" in run.text("tripinfo.xml.gz")
     assert run.manifest()["edgeMetricsKey"].endswith("/outputs/edge-metrics.json")  # fake figures
+
+
+def test_a_missing_or_empty_signal_output_fails_the_run_and_writes_no_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """3d-sumo-scene 6.7 (LABELLED FAKE engine): the network has traffic lights and the signal
+    output is empty, so the run exits 4 with ``SIGNAL_OUTPUT_INVALID`` and is not SUCCEEDED, as
+    an exit code of zero from SUMO is not success."""
+    from simtj_runner.engine import FakeEngine
+
+    monkeypatch.setenv("SIMTJ_ALLOW_FAKE_ENGINE", "1")
+
+    def write_empty(directory: Path, net: Path, duration: int, seed: int) -> None:
+        (directory / "tls-states.xml").write_text("<tlsStates/>\n", encoding="utf-8")
+
+    monkeypatch.setattr(FakeEngine, "_write_tls_states", staticmethod(write_empty))
+    run = run_case(tmp_path, engine="fake")
+    assert run.exit_code is RunnerExit.SUMO_ERROR
+    assert run.report()["detailCode"] == "SIGNAL_OUTPUT_INVALID"
+    assert run.report()["code"] == "INTERNAL_ERROR"  # not retryable
+    assert not (run.outputs / "manifest.json").exists()
+    assert "resultManifestChecksum" not in run.item()
+
+
+def test_a_signal_output_that_cannot_be_chunked_within_the_bounds_fails_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """3d-sumo-scene 6.6 (LABELLED FAKE engine): a window of one second over the bounds exits 4
+    with ``SIGNAL_EXPORT_TOO_LARGE``."""
+    from simtj_runner import pipeline, signals
+
+    monkeypatch.setenv("SIMTJ_ALLOW_FAKE_ENGINE", "1")
+    monkeypatch.setattr(
+        pipeline,
+        "export_signals",
+        partial(signals.export_signals, bounds=signals.SignalBounds(max_changes=0)),
+    )
+    run = run_case(tmp_path, engine="fake")
+    assert run.exit_code is RunnerExit.SUMO_ERROR
+    assert run.report()["detailCode"] == "SIGNAL_EXPORT_TOO_LARGE"
+    assert not (run.outputs / "manifest.json").exists()
+
+
+def test_the_fake_engine_run_lists_labelled_fake_signal_chunks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LABELLED FAKE: the same pipeline exports the fake engine's signal states, so the manifest
+    of a ``-fake`` run still passes the contract."""
+    monkeypatch.setenv("SIMTJ_ALLOW_FAKE_ENGINE", "1")
+    run = run_case(tmp_path, engine="fake")
+    manifest = run.manifest()
+    assert manifest["sumoVersion"].endswith("-fake")
+    assert manifest["signalStateKeys"] and len(manifest["signalStateKeys"]) == len(
+        manifest["signalStateChunks"]
+    )
+    assert manifest["inputSummary"]["signalizedJunctionCount"] == len(_network_signals())

@@ -1,9 +1,10 @@
-// The port the Run_Picker reads scenarios and runs through. BLOCKED, not faked: the two list
-// routes return pages with no registered contract name (G-08), so the Api_Client cannot parse them
-// and no production source exists yet. `ComparisonRoutes` receives `null` in production, and the
-// picker then says run selection is unavailable instead of inventing data.
+// The port the Run_Picker reads scenarios and runs through, and its production implementation on
+// the two list routes: `GET /projects/{projectId}/scenarios` (services/api) and
+// `GET /scenarios/{scenarioId}/runs` (services/simulation). Both answer `{ items, nextCursor }`
+// pages that the Api_Client parses with the registered `ScenarioPage` and `RunPage` contracts.
 import type { Run, Scenario } from '@simtj/contracts';
-import type { ApiResult } from '../../../shared';
+import type { ApiClient, ApiResult } from '../../../shared';
+import { runsListByScenario, scenariosList } from './endpoints';
 
 export interface Page<T> {
   readonly items: readonly T[];
@@ -16,4 +17,17 @@ export interface RunSource {
     scenarioId: Scenario['scenarioId'],
     cursor: string | null,
   ): Promise<ApiResult<Page<Run>>>;
+}
+
+const withCursor = (cursor: string | null): Record<string, string> =>
+  cursor === null ? {} : { cursor };
+
+/** The production source: every call goes through the Api_Client, which validates the page. */
+export function createApiRunSource(api: ApiClient, projectId: string): RunSource {
+  return {
+    listScenarios: (cursor) =>
+      api.send(scenariosList, { params: { projectId }, query: withCursor(cursor) }),
+    listRuns: (scenarioId, cursor) =>
+      api.send(runsListByScenario, { params: { scenarioId }, query: withCursor(cursor) }),
+  };
 }

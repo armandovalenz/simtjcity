@@ -45,7 +45,7 @@ export function useRoads(
         controller.signal,
       );
       if (isAborted()) return;
-      if (result.ok) setRoads({ key, index: result.roads });
+      if (result.ok) setRoads({ key, index: { ...result.roads, areaId: scenario.data.areaId } });
       else onFailure(result.failure);
     })();
     return () => {

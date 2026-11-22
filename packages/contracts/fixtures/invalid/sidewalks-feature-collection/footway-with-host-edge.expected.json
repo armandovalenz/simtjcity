@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/features/1/properties/hostEdgeId"
+  ],
+  "fieldCodes": {
+    "/features/1/properties/hostEdgeId": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "1.1"
+  ],
+  "refinements": []
+}

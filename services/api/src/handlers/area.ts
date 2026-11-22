@@ -3,8 +3,7 @@
 import {
   CreateStudyAreaRequestSchema,
   ID_SCHEMAS,
-  StudyAreaSchema,
-  pageResponseSchema,
+  StudyAreaPageSchema,
   type CreateStudyAreaRequest,
 } from '@simtj/contracts';
 import { createArea, getArea, getFixtureBoundary, listAreas } from '../domain/areas.js';
@@ -83,7 +82,7 @@ export const listAreasRoute = route<
     idempotent: false,
     query: 'PageQuery',
     path: { projectId: ID_SCHEMAS.prj },
-    response: { schema: pageResponseSchema(StudyAreaSchema) },
+    response: { schema: StudyAreaPageSchema },
   },
   async ({ path, query, caller, deps }) => {
     const page = await listAreas(deps.db, {

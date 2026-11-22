@@ -71,21 +71,29 @@ describe('Feature: 2d-editor demand panels per role (Requirements 21.7, 22.28, 2
       expect(screen.queryByRole('button', { name: 'Change traffic setup' }) !== null).toBe(allowed);
       // Traffic_Input_Editor (21.3, 21.7).
       expect(screen.queryByRole('checkbox', { name: 'Cars enter here' }) !== null).toBe(allowed);
-      // OD_Table_Editor (22.28): inputs only with demand.edit, text cells otherwise, same totals.
-      const vph = screen.queryByLabelText('Centro to Otay, Car, vehicles per hour');
-      expect(vph !== null).toBe(allowed);
-      expect(screen.queryByRole('button', { name: 'Add row' }) !== null).toBe(allowed);
+      // OD_Table_Editor (22.28): the summary is inline for every role; the table is in the dialog,
+      // with inputs only with demand.edit and text cells otherwise.
+      const opener = screen.getByRole('button', {
+        name: allowed ? 'Edit trips between places' : 'View trips',
+      });
+      expect(screen.getByText('Trip rows: 2')).toBeTruthy();
+      expect(screen.queryByRole('table', { name: 'Trips between places' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Build demand' }) !== null).toBe(allowed);
+      await userEvent.setup().click(opener);
+      const dialog = await screen.findByRole('dialog', { name: 'Trips between places' });
+      const vph = within(dialog).queryByLabelText('Centro to Otay, Car, vehicles per hour');
+      expect(vph !== null).toBe(allowed);
+      expect(within(dialog).queryByRole('button', { name: 'Add row' }) !== null).toBe(allowed);
       if (!allowed) {
         expect(
           screen.getAllByText("View only. Your role can't edit traffic demand.").length,
         ).toBeGreaterThan(0);
-        const table = screen.getByRole('table', { name: 'Trips between places' });
+        const table = within(dialog).getByRole('table', { name: 'Trips between places' });
         expect(within(table).getByText('120')).toBeTruthy();
         expect(screen.getAllByText(/Cars enter and leave here/).length).toBeGreaterThan(0);
       }
       expect(
-        screen.getByText('Total for Car: 200 vehicles per hour, 200 trips in the window'),
+        within(dialog).getByText('Total for Car: 200 vehicles per hour, 200 trips in the window'),
       ).toBeTruthy();
     },
   );
@@ -178,6 +186,8 @@ describe('Feature: 2d-editor demand build (Requirements 22.20 to 22.26)', () => 
       } else {
         expect(screen.getByText('The zones are not ready yet.')).toBeTruthy();
       }
+      // The draft is kept: the trips dialog still shows the volume.
+      await user.click(screen.getByRole('button', { name: 'Edit trips between places' }));
       expect(
         screen.getByLabelText<HTMLInputElement>('Centro to Otay, Car, vehicles per hour').value,
       ).toBe('120');
@@ -362,8 +372,11 @@ describe('Feature: 2d-editor desire lines and OD table on the Zona Río demand f
         f.properties.name,
       ]),
     );
-    const od = screen.getByRole('table', { name: 'Trips between places' });
+    expect(screen.getByText(`Trip rows: ${String(odInputs.odMatrix.length)}`)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'View trips' }));
+    const od = await screen.findByRole('table', { name: 'Trips between places' });
     expect(within(od).getAllByRole('row')).toHaveLength(odInputs.odMatrix.length + 1);
+    await user.click(screen.getByRole('button', { name: 'Done' }));
     const desire = screen.getByRole('table', { name: 'Desire lines' });
     // One row per ordered pair: the fixture's truck and passenger cells on one pair sum (23.1).
     const pairs = new Map<string, number>();

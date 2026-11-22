@@ -159,6 +159,10 @@ describe('Feature: 2d-editor performance marks (Requirement 14.1)', () => {
       { role: 'simtj-admin', config: { tileStyleUrl: STYLE_URL }, polyfillDialog: false },
       capture.spoken,
     );
+    // The trips table is edited in a dialog now: open it first.
+    await user.click(
+      await screen.findByRole('button', { name: 'Edit trips between places' }, { timeout: 15_000 }),
+    );
     const vph = await screen.findByLabelText(
       'Centro to Otay, Car, vehicles per hour',
       {},

@@ -7,6 +7,7 @@
 import axe from 'axe-core';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { page } from 'vitest/browser';
 import { useEffect, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import '../../shared/theme/theme.css';
@@ -55,9 +56,10 @@ beforeEach(() => {
   probed = null;
   capture = captureAnnouncements({ stubCanvas: false, syncFrames: false });
 });
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   capture.restore();
+  await page.viewport(1280, 800);
 });
 const REVISIONS = {
   items: [demandPointerView('demand-aaa00001'), defaultPointerView()],
@@ -176,6 +178,61 @@ describe('Feature: 2d-editor default demand in a browser (Requirement 27)', () =
     });
     // The zones are still drawn after replacing: the draft starts from the default zone set.
     expect(zoneIds().length).toBeGreaterThan(0);
+  });
+  it('the trips dialog fits a 1024x520 window: title, first row and Done visible, readable selects', async () => {
+    const user = userEvent.setup();
+    await openReadyArea();
+    await page.viewport(1024, 520);
+    await waitFor(() => {
+      expect(window.innerHeight).toBe(520);
+    });
+    const replace = await screen.findByRole('button', { name: 'Replace default demand' });
+    await waitFor(() => {
+      expect(replace.matches(':disabled')).toBe(false);
+    });
+    await user.click(replace);
+    const opener = await screen.findByRole('button', { name: 'Edit trips between places' });
+    // The side column shows a summary, never the squeezed table.
+    expect(screen.queryByRole('table', { name: 'Trips between places' })).toBeNull();
+    await user.click(opener);
+    const dialog = await screen.findByRole('dialog', { name: 'Trips between places' });
+    // A real modal: in the top layer, and the page behind is inert.
+    expect(dialog.matches(':modal')).toBe(true);
+    const title = within(dialog).getByRole('heading', { name: 'Trips between places' });
+    const done = within(dialog).getByRole('button', { name: 'Done' });
+    const firstSelect = within(dialog).getByLabelText('Row 1 origin zone');
+    const box = dialog.getBoundingClientRect();
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+    expect(box.width).toBeLessThanOrEqual(Math.min(1100, window.innerWidth * 0.95) + 1);
+    expect(box.height).toBeLessThanOrEqual(window.innerHeight * 0.9 + 1);
+    const t = title.getBoundingClientRect();
+    const d = done.getBoundingClientRect();
+    const f = firstSelect.getBoundingClientRect();
+    expect(t.top).toBeGreaterThanOrEqual(box.top);
+    expect(d.bottom).toBeLessThanOrEqual(window.innerHeight);
+    expect(d.bottom).toBeLessThanOrEqual(box.bottom);
+    // The first row sits between the header and the footer, not under either.
+    expect(f.top).toBeGreaterThanOrEqual(t.bottom);
+    expect(f.bottom).toBeLessThanOrEqual(d.top);
+    // Rows are readable: the select shows a full place name, not a squeezed box.
+    expect(f.width).toBeGreaterThanOrEqual(160);
+    expect(
+      within(dialog).getByLabelText('Row 1 destination zone').getBoundingClientRect().width,
+    ).toBeGreaterThanOrEqual(160);
+    // Real focus rules: focus is inside, Tab stays inside, Escape closes and returns to the opener.
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    for (let i = 0; i < 60; i += 1) {
+      await user.tab();
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Trips between places' })).toBeNull();
+    });
+    expect(document.activeElement).toBe(opener);
   });
   it('axe with color-contrast finds nothing in the READY panel or the dialog (AA)', async () => {
     const user = userEvent.setup();

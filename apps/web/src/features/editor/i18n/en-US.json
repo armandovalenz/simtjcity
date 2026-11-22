@@ -647,5 +647,19 @@
   "editor.working.state.failed": "failed",
   "editor.working.elapsed": "Elapsed {time}",
   "editor.studyArea.readyHelp": "The road network is ready. You can open the study area now.",
-  "editor.studyArea.panHelp.summary": "How do I move the map?"
+  "editor.studyArea.panHelp.summary": "How do I move the map?",
+  "editor.od.edit": "Edit trips between places",
+  "editor.od.view": "View trips",
+  "editor.od.remove": "Remove",
+  "editor.od.summary.label": "Trips summary",
+  "editor.od.summary.empty": "No trips yet. Open the editor to add the first one.",
+  "editor.od.summary.rows": "Trip rows: {count}",
+  "editor.od.summary.rate": "Total: {vehiclesPerHour} vehicles per hour",
+  "editor.od.summary.trips": "About {trips} trips in a {hours}-hour window (assumed)",
+  "editor.od.summary.noIssues": "No problems in these trips.",
+  "editor.od.summary.issues": "Problems to fix: {count}. First: {message}",
+  "editor.od.dialog.done": "Done",
+  "editor.od.dialog.issuesHeading": "Fix these before building the traffic ({count})",
+  "editor.od.dialog.locked": "The traffic is being built, so trips can't be changed right now. You can still read them.",
+  "editor.od.dialog.noRows": "No trips yet. Use Add row to start."
 }

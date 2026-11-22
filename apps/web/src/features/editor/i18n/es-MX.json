@@ -647,5 +647,19 @@
   "editor.working.state.failed": "falló",
   "editor.working.elapsed": "Transcurrido {time}",
   "editor.studyArea.readyHelp": "La red vial está lista. Ya puedes abrir el área de estudio.",
-  "editor.studyArea.panHelp.summary": "¿Cómo muevo el mapa?"
+  "editor.studyArea.panHelp.summary": "¿Cómo muevo el mapa?",
+  "editor.od.edit": "Editar viajes entre lugares",
+  "editor.od.view": "Ver viajes",
+  "editor.od.remove": "Quitar",
+  "editor.od.summary.label": "Resumen de viajes",
+  "editor.od.summary.empty": "Aún no hay viajes. Abre el editor para agregar el primero.",
+  "editor.od.summary.rows": "Filas de viajes: {count}",
+  "editor.od.summary.rate": "Total: {vehiclesPerHour} vehículos por hora",
+  "editor.od.summary.trips": "Cerca de {trips} viajes en una ventana de {hours} h (supuesto)",
+  "editor.od.summary.noIssues": "No hay problemas en estos viajes.",
+  "editor.od.summary.issues": "Problemas por corregir: {count}. El primero: {message}",
+  "editor.od.dialog.done": "Listo",
+  "editor.od.dialog.issuesHeading": "Corrige esto antes de generar el tránsito ({count})",
+  "editor.od.dialog.locked": "Se está generando el tránsito, así que ahora no se pueden cambiar los viajes. Aún puedes leerlos.",
+  "editor.od.dialog.noRows": "Aún no hay viajes. Usa Agregar fila para empezar."
 }

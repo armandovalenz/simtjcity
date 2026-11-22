@@ -6,6 +6,8 @@
 export type TerrainMode = 'off' | 'on';
 /** Ambient pedestrians (Requirement 23.18, A-33): off, or on at `MAX_AMBIENT_PEDESTRIANS` figures. */
 export type PedestrianMode = 'off' | 'on';
+/** Vehicles and figures drawn from the ADR-014 models, or the box meshes (Requirements 24, 25). */
+export type ModelsMode = 'models' | 'boxes';
 export type HypothesisStatus = 'met' | 'not met' | 'not measured';
 
 export interface Measurement {
@@ -17,6 +19,8 @@ export interface Measurement {
   readonly pedestrians?: PedestrianMode;
   /** Figures drawn while `pedestrians` is on, read from the Scene_Summary; `null` when not read. */
   readonly pedestrianCount?: number | null;
+  /** Absent means boxes (rows recorded before Requirements 24 and 25). */
+  readonly models?: ModelsMode;
   /** rAF timestamps in ms, ascending. */
   readonly frameTimestampsMs: readonly number[];
   /** `performance.memory.usedJSHeapSize` readings in bytes; empty when the browser has none. */
@@ -200,8 +204,8 @@ export function formatReport(rows: readonly Row[], env: Environment): string {
     `- Command: \`${env.command}\``,
     `- Fixture source: ${env.fixtureSource}`,
     '',
-    '| Source | Vehicles (target / shown) | Terrain | Pedestrians | fps p50 | fps p5 | Frames | JS heap peak | First chunk | Decode max |',
-    '|---|---|---|---|---|---|---|---|---|---|',
+    '| Source | Vehicles (target / shown) | Terrain | Pedestrians | Models | fps p50 | fps p5 | Frames | JS heap peak | First chunk | Decode max |',
+    '|---|---|---|---|---|---|---|---|---|---|---|',
   ];
   for (const r of rows) {
     const m = r.measurement;
@@ -210,7 +214,7 @@ export function formatReport(rows: readonly Row[], env: Environment): string {
         ? 'not available'
         : `${String(m.vehiclesShown.min)}-${String(m.vehiclesShown.max)}`;
     lines.push(
-      `| ${m.source} | ${m.vehiclesTarget === null ? 'n/a' : String(m.vehiclesTarget)} / ${shown} | ${m.terrain} | ${pedestriansCell(m)} | ` +
+      `| ${m.source} | ${m.vehiclesTarget === null ? 'n/a' : String(m.vehiclesTarget)} / ${shown} | ${m.terrain} | ${pedestriansCell(m)} | ${m.models ?? 'boxes'} | ` +
         `${fixed(r.fpsP50, 1)} | ${fixed(r.fpsP5, 1)} | ${String(r.frames)} | ${fixed(r.heapPeakMiB, 1, ' MiB')} | ` +
         `${fixed(m.firstChunkLatencyMs, 0, ' ms')} | ${fixed(r.decodeMsMax, 1, ' ms')} |`,
     );

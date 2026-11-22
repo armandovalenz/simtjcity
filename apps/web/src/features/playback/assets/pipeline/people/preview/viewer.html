@@ -1,0 +1,415 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #cfd8e3;
+        overflow: hidden;
+        font:
+          14px/1.2 system-ui,
+          sans-serif;
+      }
+      canvas {
+        display: block;
+      }
+      #lbl div {
+        position: absolute;
+        transform: translate(-50%, 0);
+        color: #111;
+        font-size: 12px;
+        text-align: center;
+        white-space: nowrap;
+        text-shadow:
+          0 0 3px #fff,
+          0 0 3px #fff;
+      }
+      #title {
+        position: absolute;
+        left: 14px;
+        top: 10px;
+        font-size: 20px;
+        font-weight: 600;
+        color: #10213a;
+        text-shadow: 0 0 4px #fff;
+      }
+      #sub {
+        position: absolute;
+        left: 14px;
+        top: 38px;
+        font-size: 13px;
+        color: #10213a;
+        text-shadow: 0 0 4px #fff;
+        max-width: 1300px;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/nm/three/build/three.module.js",
+          "three/addons/": "/nm/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="title"></div>
+    <div id="sub"></div>
+    <div id="lbl"></div>
+    <script type="module">
+      import * as THREE from 'three';
+      import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+      import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+      const cfg = await (await fetch(new URLSearchParams(location.search).get('cfg'))).json();
+      const W = cfg.width ?? 1600,
+        H = cfg.height ?? 900;
+      const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.setSize(W, H);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      document.body.appendChild(renderer.domElement);
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(cfg.bg ?? 0xcfd8e3);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f98, 1.5));
+      const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+      sun.position.set(-4, 8, 6);
+      scene.add(sun);
+      document.getElementById('title').textContent = cfg.title ?? '';
+      document.getElementById('sub').textContent = cfg.subtitle ?? '';
+
+      const loader = new GLTFLoader();
+      const cache = {};
+      const load = (u) => (cache[u] ??= loader.loadAsync(u));
+      const placed = [];
+
+      function findBone(root, name) {
+        let f = null;
+        root.traverse((o) => {
+          if (!f && o.name === name) f = o;
+        });
+        return f;
+      }
+      const tmpV = new THREE.Vector3();
+
+      async function place(m) {
+        const g = await load(m.url);
+        const obj = SkeletonUtils.clone(g.scene);
+        const holder = new THREE.Group();
+        holder.add(obj);
+        scene.add(holder);
+        if (m.tint) {
+          // per-instance colour by material slot name: {top:'#rrggbb', hair:..}
+          const cloned = new Map();
+          obj.traverse((o) => {
+            if (!o.isMesh) return;
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            const out = mats.map((mt) => {
+              const t = m.tint[mt.name];
+              if (!t) return mt;
+              if (!cloned.has(mt)) {
+                const c = mt.clone();
+                c.color.multiply(new THREE.Color(t));
+                cloned.set(mt, c);
+              }
+              return cloned.get(mt);
+            });
+            o.material = Array.isArray(o.material) ? out : out[0];
+          });
+        }
+        let mixer = null,
+          clip = null;
+        if (m.clip !== null && g.animations.length) {
+          mixer = new THREE.AnimationMixer(obj);
+          clip =
+            g.animations.find((c) => new RegExp(m.clip ?? '^Walk$', 'i').test(c.name)) ??
+            g.animations[0];
+          mixer.clipAction(clip).play();
+          mixer.setTime(m.time ?? ((m.phase ?? 0) % 1) * clip.duration);
+        }
+        holder.position.set(m.x ?? 0, m.y ?? 0, m.z ?? 0);
+        holder.rotation.y = m.ry ?? 0;
+        if (m.length || m.height) {
+          // size to a requested length (cars) or height (dog) from the bind-pose bounding box
+          const box = new THREE.Box3().setFromObject(obj, true);
+          const s = m.length
+            ? m.length / (box.max.z - box.min.z)
+            : m.height / (box.max.y - box.min.y);
+          obj.scale.setScalar(s);
+          obj.position.y = -box.min.y * s;
+        }
+        holder.scale.setScalar(m.scale ?? 1);
+        holder.updateMatrixWorld(true);
+        const rec = { m, obj, holder, mixer, clip };
+        placed.push(rec);
+        return rec;
+      }
+
+      for (const p of cfg.planes ?? []) {
+        const mesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(p.w, p.d),
+          new THREE.MeshStandardMaterial({ color: p.color, roughness: 1 }),
+        );
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.set(p.x, p.y ?? 0, p.z);
+        scene.add(mesh);
+      }
+      for (const b of cfg.boxes ?? []) {
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(b.w, b.h, b.d),
+          new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.9 }),
+        );
+        mesh.position.set(b.x, b.y, b.z);
+        scene.add(mesh);
+      }
+      for (const m of cfg.models) await place(m);
+
+      // soft contact shadows under people and dogs
+      if (cfg.blobShadows) {
+        const c = document.createElement('canvas');
+        c.width = c.height = 64;
+        const g2 = c.getContext('2d');
+        const gr = g2.createRadialGradient(32, 32, 2, 32, 32, 32);
+        gr.addColorStop(0, 'rgba(0,0,0,0.45)');
+        gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g2.fillStyle = gr;
+        g2.fillRect(0, 0, 64, 64);
+        const tex = new THREE.CanvasTexture(c);
+        for (const r of placed) {
+          if (!r.m.shadow) continue;
+          const s = new THREE.Mesh(
+            new THREE.PlaneGeometry(r.m.shadow, r.m.shadow),
+            new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
+          );
+          s.rotation.x = -Math.PI / 2;
+          s.position.set(r.holder.position.x, 0.012, r.holder.position.z);
+          scene.add(s);
+        }
+      }
+
+      // leash: sagging tube from a person's hand bone to the dog's collar
+      function addLeash(l) {
+        const person = placed[l.person],
+          dog = placed[l.dog];
+        scene.updateMatrixWorld(true);
+        const hand = findBone(person.obj, l.bone);
+        const a = hand.getWorldPosition(new THREE.Vector3());
+        // dog collar: world position of the highest bone (head) pulled slightly down
+        let top = null,
+          topY = -1e9;
+        dog.obj.traverse((o) => {
+          if (o.isBone) {
+            o.getWorldPosition(tmpV);
+            if (tmpV.y > topY) {
+              topY = tmpV.y;
+              top = tmpV.clone();
+            }
+          }
+        });
+        const b = top.add(new THREE.Vector3(0, -0.06, 0));
+        const mid = a.clone().lerp(b, 0.5);
+        mid.y -= l.sag ?? 0.18;
+        const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+        const tube = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 24, l.radius ?? 0.012, 6, false),
+          new THREE.MeshBasicMaterial({ color: l.color ?? 0xd0021b }),
+        );
+        scene.add(tube);
+        const ball = new THREE.Mesh(
+          new THREE.SphereGeometry(0.03, 10, 8),
+          new THREE.MeshBasicMaterial({ color: l.color ?? 0xd0021b }),
+        );
+        ball.position.copy(b);
+        scene.add(ball);
+        window.__leash = {
+          handWorld: a.toArray(),
+          collarWorld: b.toArray(),
+          length: curve.getLength(),
+        };
+      }
+      for (const l of cfg.leashes ?? []) addLeash(l);
+
+      // foot-plant evidence: for each stance foot draw the ideal planted position (constant
+      // ground speed from the stance start) and the actual ball-of-foot position
+      const plantReport = [];
+      function samplePos(r, t, bone) {
+        r.mixer.setTime(t);
+        r.holder.updateMatrixWorld(true);
+        return r.holder.worldToLocal(findBone(r.obj, bone).getWorldPosition(new THREE.Vector3()));
+      }
+      if (cfg.plant) {
+        const N = 32;
+        if (cfg.stripAuto) {
+          // choose n times spread evenly over the first model's stance window of the given foot
+          const r0 = placed[0],
+            dt0 = r0.clip.duration / N,
+            thr0 = 0.016 * (r0.m.heightM / 1.75);
+          const pts0 = Array.from({ length: N }, (_, i) =>
+            samplePos(r0, i * dt0, 'ball_' + cfg.stripAuto.side),
+          );
+          const zmin0 = Math.min(...pts0.map((p) => p.y));
+          const low0 = pts0.map((p) => p.y <= zmin0 + thr0);
+          let start = low0.findIndex((v, i) => v && !low0[(i - 1 + N) % N]);
+          let len = 0;
+          while (low0[(start + len) % N] && len < N) len++;
+          placed.forEach((r, k) => {
+            const fr = start + Math.round((k * (len - 1)) / (placed.length - 1));
+            r.m.time = (fr % N) * dt0;
+            r.mixer.setTime(r.m.time);
+            r.holder.updateMatrixWorld(true);
+          });
+          window.__strip = {
+            stanceStartFrame: start,
+            stanceFrames: len,
+            fps: N / r0.clip.duration,
+          };
+        }
+        for (const r of placed) {
+          if (r.m.time === undefined || !r.clip) continue;
+          const speed = r.m.speed,
+            T = r.clip.duration,
+            dt = T / N;
+          const thr = 0.016 * (r.m.heightM / 1.75);
+          for (const side of ['l', 'r']) {
+            const bone = 'ball_' + side;
+            const pts = Array.from({ length: N }, (_, i) => samplePos(r, i * dt, bone));
+            const zmin = Math.min(...pts.map((p) => p.y));
+            const low = pts.map((p) => p.y <= zmin + thr);
+            const f = Math.round(r.m.time / dt) % N;
+            r.mixer.setTime(r.m.time);
+            if (!low[f]) continue;
+            let j0 = f;
+            while (low[(j0 - 1 + N) % N] && (f - j0 + N) % N < N - 1) j0 = (j0 - 1 + N) % N;
+            const elapsed = ((f - j0 + N) % N) * dt;
+            const ref = pts[j0].clone();
+            ref.z -= speed * elapsed; // ground moves backwards under the body
+            const actual = pts[f];
+            const dev = Math.hypot(actual.x - ref.x, actual.z - ref.z);
+            const wRef = r.holder.localToWorld(ref.clone());
+            const wAct = r.holder.localToWorld(actual.clone());
+            const mk = new THREE.Mesh(
+              new THREE.BoxGeometry(0.012, 0.35, 0.012),
+              new THREE.MeshBasicMaterial({ color: 0x00a86b }),
+            );
+            mk.position.set(wRef.x, 0.175, wRef.z);
+            scene.add(mk);
+            const dot = new THREE.Mesh(
+              new THREE.SphereGeometry(0.022, 10, 8),
+              new THREE.MeshBasicMaterial({ color: 0xffc400 }),
+            );
+            dot.position.copy(wAct);
+            scene.add(dot);
+            plantReport.push({
+              model: placed.indexOf(r),
+              side,
+              frame: f,
+              stanceElapsedS: +elapsed.toFixed(3),
+              driftCm: +(dev * 100).toFixed(2),
+            });
+          }
+          r.mixer.setTime(r.m.time);
+          r.holder.updateMatrixWorld(true);
+        }
+      }
+      window.__plant = plantReport;
+
+      const lbl = document.getElementById('lbl');
+      function makeCamera(c) {
+        const cam = new THREE.PerspectiveCamera(c.fov ?? 36.87, c.aspect ?? W / H, 0.1, 500);
+        cam.position.set(...c.pos);
+        cam.lookAt(...c.target);
+        cam.updateMatrixWorld();
+        cam.updateProjectionMatrix();
+        return cam;
+      }
+      function proj(cam, x, y, z, ox = 0, oy = 0, w = W, h = H) {
+        const v = new THREE.Vector3(x, y, z).project(cam);
+        return [ox + ((v.x + 1) / 2) * w, oy + ((1 - v.y) / 2) * h];
+      }
+      function label(px, py, text, style = {}) {
+        const d = document.createElement('div');
+        d.style.left = px + 'px';
+        d.style.top = py + 'px';
+        d.innerHTML = text;
+        Object.assign(d.style, style);
+        lbl.appendChild(d);
+      }
+
+      if (cfg.cells) {
+        // face close-ups: one camera per cell, framed on the head bone
+        renderer.setScissorTest(true);
+        const cols = cfg.cols,
+          cw = W / cols,
+          ch = (H - (cfg.topMargin ?? 0)) / Math.ceil(cfg.cells.length / cols);
+        cfg.cells.forEach((cell, i) => {
+          const r = placed[cell.model];
+          r.holder.updateMatrixWorld(true);
+          const head = findBone(r.obj, 'head').getWorldPosition(new THREE.Vector3());
+          const aspect = cw / ch;
+          const cam = makeCamera({
+            fov: 24,
+            aspect,
+            pos: [head.x, head.y + 0.04, head.z + (cell.dist ?? 1.9)],
+            target: [head.x, head.y - 0.14, head.z],
+          });
+          const cx = (i % cols) * cw,
+            cy = H - (Math.floor(i / cols) + 1) * ch - 0;
+          renderer.setViewport(
+            cx,
+            H - (cfg.topMargin ?? 0) - (Math.floor(i / cols) + 1) * ch,
+            cw,
+            ch,
+          );
+          renderer.setScissor(
+            cx,
+            H - (cfg.topMargin ?? 0) - (Math.floor(i / cols) + 1) * ch,
+            cw,
+            ch,
+          );
+          renderer.render(scene, cam);
+          label(
+            cx + cw / 2,
+            (cfg.topMargin ?? 0) + Math.floor(i / cols) * ch + ch - 22,
+            cell.label,
+          );
+        });
+        renderer.setScissorTest(false);
+      } else {
+        const camera = makeCamera(cfg.camera);
+        renderer.render(scene, camera);
+        for (const l of cfg.labels ?? []) {
+          const [px, py] = proj(camera, ...l.at);
+          label(px, py + (l.dy ?? 0), l.text);
+        }
+        if (cfg.scaleBar) {
+          const sb = cfg.scaleBar;
+          const red = new THREE.MeshBasicMaterial({ color: 0xd0021b });
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.03, 2, 0.03), red);
+          bar.position.set(sb.x, 1, sb.z);
+          scene.add(bar);
+          for (let i = 0; i <= 4; i++) {
+            const t = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.025, 0.03), red);
+            t.position.set(sb.x + 0.12, i * 0.5, sb.z);
+            scene.add(t);
+          }
+          renderer.render(scene, camera);
+          for (let i = 0; i <= 4; i++) {
+            const [px, py] = proj(camera, sb.x + 0.45, i * 0.5, sb.z);
+            label(px, py - 8, (i * 0.5).toFixed(1) + ' m', { color: '#d0021b', fontWeight: '600' });
+          }
+        }
+      }
+      window.__info = placed.map((r) => {
+        const box = new THREE.Box3().setFromObject(r.obj, true);
+        return {
+          url: r.m.url,
+          clip: r.clip?.name,
+          clipDuration: r.clip?.duration,
+          heightUnits: box.max.y - box.min.y,
+        };
+      });
+      window.__done = true;
+    </script>
+  </body>
+</html>

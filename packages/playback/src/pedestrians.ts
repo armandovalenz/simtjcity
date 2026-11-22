@@ -11,6 +11,13 @@ import {
   PEDESTRIAN_WALK_SPEED_MPS,
 } from './constants.js';
 import type { LngLat } from './height.js';
+import {
+  appearanceFor,
+  awaySideOf,
+  pickPeopleSubset,
+  type PedestrianAppearance,
+  type PersonData,
+} from './pedestrian-appearance.js';
 
 /** The part of a road edge a pedestrian path needs. */
 export interface PedestrianEdge {
@@ -46,6 +53,12 @@ export interface PedestrianPath {
   startMeters: number;
   walkSpeedMps: number;
   heightScale: number;
+  /** Distance of one walk cycle in metres: the phase follows the distance walked (25.5). */
+  strideMeters: number;
+  /** Which side of the forward direction faces away from the road: +1 right, -1 left (25.8). */
+  awaySide: 1 | -1;
+  /** The people model, tints and dog flag of the figure (25.4, 25.7). */
+  appearance: PedestrianAppearance | null;
 }
 
 export interface PedestrianPlan {
@@ -59,6 +72,10 @@ export interface PedestrianPlan {
    */
   approximate: boolean;
   paths: readonly PedestrianPath[];
+  /** The people models this run uses (25.4): load these and no others. */
+  people: readonly PersonData[];
+  /** Figures that walk a dog, counted apart from the people (25.7). */
+  dogCount: number;
 }
 
 export interface PedestrianState {
@@ -69,6 +86,10 @@ export interface PedestrianState {
   /** Walk-cycle phase in [0, 1). */
   cycle: number;
   heightScale: number;
+  /** True while the figure walks the path forward, false on the way back (25.8). */
+  forward: boolean;
+  /** Distance walked since time 0 in metres, for the gait phase of a dog (25.9). */
+  distanceMeters: number;
 }
 
 const M_PER_DEG_LAT = 111_320;
@@ -210,9 +231,10 @@ export function planPedestrians(i: {
   );
   const perKilometer = i.perKilometer ?? PEDESTRIANS_PER_KILOMETER;
   const offsetMeters = i.offsetMeters ?? PEDESTRIAN_SIDEWALK_OFFSET_METERS;
-  const walkSpeedMps = i.walkSpeedMps ?? PEDESTRIAN_WALK_SPEED_MPS;
+  const explicitSpeed = i.walkSpeedMps;
   const minEdgeMeters = i.minEdgeMeters ?? PEDESTRIAN_MIN_EDGE_METERS;
   const seed = pedestrianSeed(i.runId);
+  const people = pickPeopleSubset(seed);
   interface Line {
     id: string;
     coords: readonly LngLat[];
@@ -255,6 +277,8 @@ export function planPedestrians(i: {
   const done = (): PedestrianPlan => ({
     seed,
     count: paths.length,
+    people,
+    dogCount: paths.filter((p) => p.appearance?.dogWalker === true).length,
     basis,
     approximate: basis === 'CENTERLINE_FALLBACK' || paths.some((p) => p.source !== 'OSM_FOOTWAY'),
     paths,
@@ -285,6 +309,7 @@ export function planPedestrians(i: {
     const lengthMeters = cumulativeMeters[cumulativeMeters.length - 1] ?? 0;
     // A path that collapsed below the minimum is skipped; the next stream takes its place.
     if (points.length < 2 || !(lengthMeters >= minEdgeMeters)) continue;
+    const appearance = appearanceFor(seed, index, people, heightScale);
     paths.push({
       index,
       featureId: chosen.id,
@@ -293,8 +318,14 @@ export function planPedestrians(i: {
       cumulativeMeters,
       lengthMeters,
       startMeters: startFraction * lengthMeters,
-      walkSpeedMps,
+      walkSpeedMps: explicitSpeed ?? appearance?.speedMps ?? PEDESTRIAN_WALK_SPEED_MPS,
       heightScale,
+      strideMeters:
+        explicitSpeed === undefined
+          ? (appearance?.strideMeters ?? PEDESTRIAN_STRIDE_METERS)
+          : PEDESTRIAN_STRIDE_METERS,
+      awaySide: awaySideOf(chosen.id, chosen.source, side),
+      appearance,
     });
   }
   return done();
@@ -337,16 +368,27 @@ export function pedestrianStateAt(
     const heading = (((forward ? bearing : bearing + 180) % 360) + 360) % 360;
     let slot = out[k];
     if (slot === undefined) {
-      slot = { index: 0, lon: 0, lat: 0, headingDeg: 0, cycle: 0, heightScale: 1 };
+      slot = {
+        index: 0,
+        lon: 0,
+        lat: 0,
+        headingDeg: 0,
+        cycle: 0,
+        heightScale: 1,
+        forward: true,
+        distanceMeters: 0,
+      };
       out[k] = slot;
     }
     slot.index = path.index;
     slot.lon = a[0] + f * (b[0] - a[0]);
     slot.lat = a[1] + f * (b[1] - a[1]);
     slot.headingDeg = heading >= 360 ? 0 : heading;
-    const cycle = (d / PEDESTRIAN_STRIDE_METERS) % 1;
+    const cycle = (d / path.strideMeters) % 1;
     slot.cycle = cycle < 0 ? cycle + 1 : cycle;
     slot.heightScale = path.heightScale;
+    slot.forward = forward;
+    slot.distanceMeters = d;
   }
   return plan.paths.length;
 }

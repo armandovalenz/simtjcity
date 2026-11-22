@@ -72,8 +72,16 @@ function setup(plan = planOf('run-local-42-d6864ce0', 10)): Setup {
     elevation: () => null,
     reducedMotion: () => reduced.value,
     onError: (e) => errors.push(e),
+    // These tests are about the plain figures (the no-model fallback); the models have their own file.
+    useModels: false,
   });
-  const map = { getCanvas: () => document.createElement('canvas'), getZoom: () => zoom.value };
+  const map = {
+    getCanvas: () => document.createElement('canvas'),
+    getZoom: () => zoom.value,
+    getCenter: () => ({ lng: 0, lat: 0 }),
+    getBearing: () => 0,
+    getPitch: () => 0,
+  };
   const mount = (): void => {
     layer.onAdd?.(map as never, {} as WebGL2RenderingContext);
     layer.setPlan(plan);
@@ -90,7 +98,8 @@ function setup(plan = planOf('run-local-42-d6864ce0', 10)): Setup {
       } as never,
     );
     const r = renderers.at(-1);
-    const call = r?.render.mock.calls.at(-1) as [unknown, { projectionMatrix: Matrix4 }] | undefined;
+    const call = r?.render.mock.calls.at(-1) as
+      [unknown, { projectionMatrix: Matrix4 }] | undefined;
     if (call !== undefined) cameras.push(call[1].projectionMatrix.clone());
   };
   return { layer, clock, zoom, reduced, errors, mount, frame, cameras };

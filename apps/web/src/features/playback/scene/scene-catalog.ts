@@ -45,6 +45,9 @@ export const SCENE_CATALOG_EN = {
   'scene.legendRow': '{label}: {count}',
   'scene.signalsLayerDescription':
     'Signal colors are simulated signal states over synthetic demand, not observed signals.',
+  // ADR-014 models (Requirements 24.11, 25.9, 25.11), until the shell catalog adds them.
+  'scene.modelsLoading': 'Loading 3D models…',
+  'scene.ambientPets': 'Ambient pets, not simulated: {count}',
 } as const;
 
 export type SceneKey = keyof typeof SCENE_CATALOG_EN;
@@ -88,6 +91,8 @@ export const SCENE_CATALOG_ES: Readonly<Record<SceneKey, string>> = {
   'scene.legendRow': '{label}: {count}',
   'scene.signalsLayerDescription':
     'Los colores son estados simulados de semáforos sobre demanda sintética, no semáforos observados.',
+  'scene.modelsLoading': 'Cargando modelos 3D…',
+  'scene.ambientPets': 'Mascotas ambientales, no simuladas: {count}',
 };
 
 const LOCAL: Readonly<Record<Locale, Record<string, Record<string, string>>>> = {

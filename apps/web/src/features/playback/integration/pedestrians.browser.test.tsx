@@ -11,6 +11,7 @@ import { LAYER_IDS } from '../layers/layer-ids';
 import type { PedestrianLayer } from '../layers/pedestrian-layer';
 import type { VehicleLayer } from '../layers/vehicle-layer';
 import { loadRealFixture, renderBrowserPlayback } from '../testing/browser-harness';
+import { drawnMatrices } from '../testing/vehicle-instances';
 
 const captured = vi.hoisted(() => ({ maps: [] as unknown[] }));
 vi.mock('../../../shared/map/maplibre', async (importOriginal) => {
@@ -46,10 +47,17 @@ const frame = (map: MlMap): Promise<void> =>
         map.triggerRepaint();
       }),
   );
+/** Draws frames until the people models have loaded and figures are drawn (the load is async). */
+const untilFiguresDrawn = async (layer: PedestrianLayer, map: MlMap): Promise<void> => {
+  for (let n = 0; n < 200 && layer.drawStats().people === 0; n += 1) {
+    await frame(map);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+};
 const vehicleMatrices = (layer: VehicleLayer): number[] => {
   const out: number[] = [];
-  for (const mesh of layer.meshes().values()) {
-    out.push(...Array.from(mesh.instanceMatrix.array.slice(0, mesh.count * 16)));
+  for (const key of layer.meshes().keys()) {
+    for (const m of drawnMatrices(layer, key)) out.push(...m);
   }
   return out;
 };
@@ -90,13 +98,13 @@ describe('Feature: 3d-playback, ambient pedestrians with the vehicles', () => {
     await waitFor(() => {
       expect(implementation(map, LAYER_IDS.pedestrians)).not.toBeNull();
     });
-    await frame(map);
-    await frame(map);
+    const pedestrians = implementation(map, LAYER_IDS.pedestrians) as PedestrianLayer;
+    await untilFiguresDrawn(pedestrians, map);
     const gl = map.getCanvas().getContext('webgl2') as WebGL2RenderingContext;
     expect(gl.getError()).toBe(gl.NO_ERROR);
-    const pedestrians = implementation(map, LAYER_IDS.pedestrians) as PedestrianLayer;
-    const meshes = pedestrians.meshes();
-    expect(meshes?.body.count).toBeGreaterThan(0);
+    expect(pedestrians.modelsState().status).toBe('ready');
+    expect(pedestrians.drawStats().mode).toBe('models');
+    expect(pedestrians.drawStats().people).toBeGreaterThan(0);
     // The label over the map and the Scene_Summary line both carry the text (23.9).
     expect(screen.getAllByText('Ambient pedestrians, not simulated').length).toBeGreaterThanOrEqual(
       2,
@@ -135,13 +143,12 @@ describe('Feature: 3d-playback, ambient pedestrians with the vehicles', () => {
         expect(implementation(map, LAYER_IDS.pedestrians)).not.toBeNull();
       });
       const layer = implementation(map, LAYER_IDS.pedestrians) as PedestrianLayer;
-      // The layer mounts after the sidewalks request settles, so its first draw can come a frame or
-      // two after the toggle: draw until the meshes exist instead of assuming one frame is enough.
-      for (let n = 0; n < 10 && layer.renderer()?.info.memory.geometries !== 3; n += 1) {
-        await frame(map);
-      }
+      // The layer mounts after the sidewalks request settles and loads its models, so the first
+      // draw can come later: draw until figures exist instead of assuming one frame is enough.
+      await untilFiguresDrawn(layer, map);
       const renderer = layer.renderer();
-      expect(renderer?.info.memory.geometries).toBe(3);
+      expect(renderer?.info.memory.geometries).toBeGreaterThan(0);
+      expect(renderer?.info.memory.textures).toBeGreaterThan(0);
       fireEvent.click(toggle);
       await waitFor(() => {
         expect(implementation(map, LAYER_IDS.pedestrians)).toBeNull();
@@ -197,7 +204,8 @@ describe('Feature: 3d-playback, ambient pedestrians with the vehicles', () => {
       expect(screen.getByTestId('pedestrian-note').textContent).toContain(note);
       expect(screen.getByTestId('pedestrian-summary-note').textContent).toContain(note);
       expect(screen.getAllByText('Ambient pedestrians, not simulated').length).toBeGreaterThan(0);
-      await frame(map);
+      const mounted = implementation(map, LAYER_IDS.pedestrians) as PedestrianLayer;
+      await untilFiguresDrawn(mounted, map);
       const gl = map.getCanvas().getContext('webgl2') as WebGL2RenderingContext;
       expect(gl.getError()).toBe(gl.NO_ERROR);
       // At zoom 17 the figures have opacity > 0, so at least one instance must project inside the
@@ -214,14 +222,15 @@ describe('Feature: 3d-playback, ambient pedestrians with the vehicles', () => {
         await frame(map);
         await frame(map);
         renderer.render = original;
-        const meshes = layer.meshes() as NonNullable<ReturnType<PedestrianLayer['meshes']>>;
-        expect((meshes.body.material as { opacity: number }).opacity).toBeGreaterThan(0);
+        expect(layer.opacity()).toBeGreaterThan(0);
         expect(projection).not.toBeNull();
         const m = new Matrix4();
         const p = new Vector3();
         let inside = 0;
-        for (let k = 0; k < meshes.body.count; k += 1) {
-          meshes.body.getMatrixAt(k, m);
+        const drawn = layer.personMatrices();
+        expect(drawn.length).toBeGreaterThan(0);
+        for (const elements of drawn) {
+          m.fromArray(elements);
           p.setFromMatrixPosition(m).applyMatrix4(projection as unknown as Matrix4);
           if (Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && p.z >= -1 && p.z <= 1) inside += 1;
         }

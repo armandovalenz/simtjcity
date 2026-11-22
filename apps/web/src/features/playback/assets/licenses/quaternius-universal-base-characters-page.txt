@@ -1,0 +1,8 @@
+Quaternius Universal Base Characters, page evidence (retrieved 2026-11-21)
+https://quaternius.itch.io/universal-base-characters
+  "Free to use in personal, educational and commercial projects. (CC0 License)"   Asset license: Creative Commons Zero v1.0 Universal
+  "The Universal Base Characters Kit includes 6 game-ready character models in Superhero, Regular, and Teen proportions (male and female)."
+  Files: 'Universal Base Characters[Standard].zip' 122 MB (free); '[Source].zip' 600 MB 'if you pay $19.99 USD or more'.
+The free Standard zip's own License_Standard.txt (copied verbatim next to this file) says:
+  "This is the standard FREE version of the Universal Base Characters Kit, which only contains a portion of the models."
+Actual contents of the free zip: Superhero_Male_FullBody and Superhero_Female_FullBody only, plus 8 hairstyle/eyebrow files. No Regular or Teen bodies, no clothing.

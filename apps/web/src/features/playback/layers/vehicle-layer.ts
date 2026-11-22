@@ -5,15 +5,18 @@
 // never from frame time. The playback loop advances the clock; this layer only reads it.
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MlMap } from 'maplibre-gl';
 import {
-  DirectionalLight,
-  HemisphereLight,
   Camera,
+  Color,
+  DirectionalLight,
+  DynamicDrawUsage,
+  HemisphereLight,
+  InstancedBufferAttribute,
+  InstancedMesh,
   Matrix4,
   Quaternion,
   Scene,
   Vector3,
   WebGLRenderer,
-  type InstancedMesh,
 } from 'three';
 import {
   createInterpolator,
@@ -26,6 +29,9 @@ import {
   selectShownVehicles,
   TERRAIN_EXAGGERATION,
   VEHICLE_MESH_SPECS,
+  bodyColourFor,
+  variantIndexFor,
+  isModelClass,
   type DecodedTrack,
   type ElevationSampler,
   type GroupKey,
@@ -36,6 +42,11 @@ import {
   type VehicleState,
 } from '@simtj/playback';
 import { createGroupMesh, disposeGroupMesh, roundCapacity } from './mesh-factory';
+import {
+  loadVehicleModelLibrary,
+  type PreparedVehicle,
+  type VehicleModelLibrary,
+} from '../models/vehicle-model-library';
 import {
   createPlacement,
   headingToRotationZ,
@@ -75,6 +86,14 @@ export interface FrameStats {
   groups: VehicleGroups;
 }
 
+/** Where the model load stands (24.11, 24.12). `fallback`: no model loaded, every class is a box. */
+export interface ModelsState {
+  status: 'loading' | 'ready' | 'fallback';
+  loaded: number;
+  failed: number;
+  durationMs: number;
+}
+
 export interface VehicleLayerOptions {
   id: typeof LAYER_IDS.vehicles;
   /** Study area bounding box centre. */
@@ -88,6 +107,12 @@ export interface VehicleLayerOptions {
   nowMs?: () => number;
   /** Smoothed visual heading (21.21, P1); on by default, switchable so the benchmark can measure it. */
   smoothHeading?: boolean;
+  /** Draw vehicles from the glTF models of ADR-014 (default true); false keeps the box meshes. */
+  useModels?: boolean;
+  /** Loads the model library; injected by tests, which force a failure or count the calls. */
+  loadModels?: () => Promise<VehicleModelLibrary>;
+  /** Called on every change of the model load state. */
+  onModelsState?: (state: ModelsState) => void;
 }
 
 export interface VehicleLayer extends CustomLayerInterface {
@@ -97,17 +122,71 @@ export interface VehicleLayer extends CustomLayerInterface {
   setSmoothHeading(on: boolean): void;
   /** Forces the next prerender to resample (for example when terrain tiles finish loading, 14.12). */
   invalidate(): void;
-  /** Test and benchmark hook: the live InstancedMesh per group key. */
-  meshes(): ReadonlyMap<GroupKey, InstancedMesh>;
+  /** Test and benchmark hook: the live InstancedMeshes per group key (several per model variant). */
+  meshes(): ReadonlyMap<GroupKey, readonly InstancedMesh[]>;
+  /** Test and benchmark hook: what the last frame drew. */
+  drawStats(): DrawStats;
+  /** Test hook: the model load state. */
+  modelsState(): ModelsState;
   /** Test hook: three.js renderer, once the layer is added. */
   renderer(): WebGLRenderer | null;
 }
 
 const STATS_INTERVAL_MS = 250;
 
+export interface DrawStats {
+  /** Meshes with at least one instance: the draw calls the last frame issued. */
+  drawCalls: number;
+  instances: number;
+  /** Model variants that drew at least one instance. */
+  variantsDrawn: number;
+  mode: 'models' | 'boxes' | 'mixed';
+}
+
+/** One model variant (or the box): its meshes share one instance matrix and one colour attribute. */
+interface Draw {
+  meshes: InstancedMesh[];
+  matrix: InstancedBufferAttribute;
+  colour: InstancedBufferAttribute | null;
+  /** The box mesh owns its geometry and material; a model's belong to the library. */
+  box: boolean;
+  used: number;
+}
+
 interface Slot {
-  mesh: InstancedMesh;
   capacity: number;
+  draws: Draw[];
+}
+
+function createBoxDraw(key: GroupKey, capacity: number): Draw {
+  const mesh = createGroupMesh(key, capacity);
+  return { meshes: [mesh], matrix: mesh.instanceMatrix, colour: null, box: true, used: 0 };
+}
+
+function createModelDraw(prepared: PreparedVehicle, capacity: number): Draw {
+  const matrix = new InstancedBufferAttribute(new Float32Array(capacity * 16), 16);
+  matrix.setUsage(DynamicDrawUsage);
+  const paints = prepared.parts.some((part) => part.paint);
+  const colour = paints ? new InstancedBufferAttribute(new Float32Array(capacity * 3), 3) : null;
+  colour?.setUsage(DynamicDrawUsage);
+  const meshes = prepared.parts.map((part, index) => {
+    const mesh = new InstancedMesh(part.geometry, part.material, capacity);
+    mesh.instanceMatrix = matrix;
+    if (part.paint && colour !== null) mesh.instanceColor = colour;
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    mesh.visible = false;
+    mesh.name = `simtj-pb-${prepared.model.id}-${String(index)}`;
+    return mesh;
+  });
+  return { meshes, matrix, colour, box: false, used: 0 };
+}
+
+function disposeDraw(draw: Draw): void {
+  for (const mesh of draw.meshes) {
+    if (draw.box) disposeGroupMesh(mesh);
+    else mesh.dispose();
+  }
 }
 
 /** Largest number of concurrently active vehicles per group key in the window. */
@@ -149,7 +228,19 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
   const scratchQuaternion = new Quaternion();
   const scratchLocal = new Float64Array(3);
   const states: VehicleState[] = [];
+  const paintColours = new Map<string, Color>();
+  const useModels = o.useModels ?? true;
 
+  let library: VehicleModelLibrary | null = null;
+  let removed = false;
+  let modelsState: ModelsState = {
+    status: useModels ? 'loading' : 'fallback',
+    loaded: 0,
+    failed: 0,
+    durationMs: 0,
+  };
+  let stats: DrawStats = { drawCalls: 0, instances: 0, variantsDrawn: 0, mode: 'boxes' };
+  let mapRef: MlMap | null = null;
   let renderer: WebGLRenderer | null = null;
   let scene: Scene | null = null;
   let camera: Camera | null = null;
@@ -171,27 +262,38 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
     }
   };
 
-  function syncMeshes(): void {
+  function buildSlot(key: GroupKey, peak: number): Slot {
+    const capacity = roundCapacity(peak);
+    const variants = library?.variants(key) ?? [];
+    const draws =
+      variants.length > 0
+        ? variants.map((v) => createModelDraw(v, capacity))
+        : [createBoxDraw(key, capacity)];
+    for (const draw of draws) for (const mesh of draw.meshes) scene?.add(mesh);
+    return { capacity, draws };
+  }
+
+  function removeSlot(slot: Slot): void {
+    for (const draw of slot.draws) {
+      for (const mesh of draw.meshes) scene?.remove(mesh);
+      disposeDraw(draw);
+    }
+  }
+
+  function syncMeshes(rebuildAll = false): void {
     if (scene === null) return;
     const peaks = trackWindow === null ? new Map<GroupKey, number>() : peakConcurrency(trackWindow);
     for (const [key, slot] of [...slots]) {
-      if (!peaks.has(key)) {
-        scene.remove(slot.mesh);
-        disposeGroupMesh(slot.mesh);
+      if (rebuildAll || !peaks.has(key)) {
+        removeSlot(slot);
         slots.delete(key);
       }
     }
     for (const [key, peak] of peaks) {
       const existing = slots.get(key);
       if (existing !== undefined && existing.capacity >= peak) continue;
-      if (existing !== undefined) {
-        scene.remove(existing.mesh);
-        disposeGroupMesh(existing.mesh);
-      }
-      const capacity = roundCapacity(peak);
-      const mesh = createGroupMesh(key, capacity);
-      scene.add(mesh);
-      slots.set(key, { mesh, capacity });
+      if (existing !== undefined) removeSlot(existing);
+      slots.set(key, buildSlot(key, peak));
     }
   }
 
@@ -206,10 +308,97 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
     if (unknown.size > 0) o.onUnknownTypes(unknown);
   }
 
+  /** Publishes the counts of a frame to the meshes. With `keep` the `used` counters stay as written. */
+  function resetDraws(slot: Slot, keep = false): void {
+    for (const draw of slot.draws) {
+      if (!keep) draw.used = 0;
+      for (const mesh of draw.meshes) {
+        mesh.count = draw.used;
+        mesh.visible = draw.used > 0;
+      }
+      draw.matrix.needsUpdate = true;
+      if (draw.colour !== null) draw.colour.needsUpdate = true;
+    }
+  }
+
+  function measureDraws(): void {
+    let drawCalls = 0;
+    let instances = 0;
+    let variantsDrawn = 0;
+    let models = 0;
+    let boxes = 0;
+    for (const slot of slots.values()) {
+      for (const draw of slot.draws) {
+        if (draw.used === 0) continue;
+        drawCalls += draw.meshes.length;
+        instances += draw.used;
+        if (draw.box) boxes += 1;
+        else {
+          models += 1;
+          variantsDrawn += 1;
+        }
+      }
+    }
+    stats = {
+      drawCalls,
+      instances,
+      variantsDrawn,
+      mode: models > 0 && boxes > 0 ? 'mixed' : models > 0 ? 'models' : 'boxes',
+    };
+  }
+
+  function setModelsState(next: ModelsState): void {
+    modelsState = next;
+    try {
+      o.onModelsState?.(next);
+    } catch {
+      // A throwing observer must not break the map's render loop.
+    }
+  }
+
+  function startModelLoad(): void {
+    if (!useModels) {
+      setModelsState(modelsState);
+      return;
+    }
+    const startedAt = nowMs();
+    setModelsState({ status: 'loading', loaded: 0, failed: 0, durationMs: 0 });
+    const load = o.loadModels ?? (() => loadVehicleModelLibrary());
+    load().then(
+      (lib) => {
+        if (removed) {
+          lib.dispose();
+          return;
+        }
+        library = lib;
+        syncMeshes(true);
+        dirty = true;
+        setModelsState({
+          status: lib.loadedCount > 0 ? 'ready' : 'fallback',
+          loaded: lib.loadedCount,
+          failed: lib.failedCount,
+          durationMs: Math.round(nowMs() - startedAt),
+        });
+        mapRef?.triggerRepaint();
+      },
+      () => {
+        // A rejected load keeps the boxes; the cause is not logged, only the state (24.12).
+        if (removed) return;
+        setModelsState({
+          status: 'fallback',
+          loaded: 0,
+          failed: -1,
+          durationMs: Math.round(nowMs() - startedAt),
+        });
+      },
+    );
+  }
+
   function update(t: number): void {
     states.length = 0;
     if (interpolator === null) {
-      for (const slot of slots.values()) slot.mesh.count = 0;
+      for (const slot of slots.values()) resetDraws(slot);
+      measureDraws();
       return;
     }
     const total = interpolator.sample(t, states);
@@ -231,23 +420,25 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
       visible.map((s) => s.vehicleId),
       lastHeights,
     );
+    for (const slot of slots.values()) for (const draw of slot.draws) draw.used = 0;
     for (const key of groups.order) {
       const members = groups.members.get(key) ?? [];
       const slot = slots.get(key);
       if (slot === undefined) continue;
-      const count = Math.min(members.length, slot.capacity);
-      slot.mesh.count = count;
-      for (let k = 0; k < count; k += 1) {
-        const index = members[k] as number;
+      const lengthMeters = VEHICLE_MESH_SPECS[key].lengthMeters;
+      const modelClass = isModelClass(key) ? key : null;
+      const lastDraw = slot.draws.length;
+      for (const index of members) {
         const state = visible[index] as VehicleState;
+        // A variant is a function of the vehicle ID only, so a vehicle keeps its model over its life (24.6).
+        const draw = slot.draws[variantIndexFor(state.vehicleId, lastDraw)] as Draw;
+        if (draw.used >= slot.capacity) continue;
+        const k = draw.used;
+        draw.used += 1;
         const lngLat = positions[index] as LngLat;
         lngLatToLocal(placement, lngLat, heights[index] as number, scratchLocal);
         const s = scaleAt(placement, lngLat);
-        offsetToFrontBumper(
-          scratchLocal,
-          state.headingDeg,
-          VEHICLE_MESH_SPECS[key].lengthMeters * s,
-        );
+        offsetToFrontBumper(scratchLocal, state.headingDeg, lengthMeters * s);
         const half =
           headingToRotationZ(
             visualHeading(
@@ -260,14 +451,24 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
         scratchQuaternion.set(0, 0, Math.sin(half), Math.cos(half));
         scratchPosition.set(scratchLocal[0] as number, scratchLocal[1] as number, scratchLocal[2]);
         scratchScale.set(s, s, s);
-        slot.mesh.setMatrixAt(
-          k,
-          scratchMatrix.compose(scratchPosition, scratchQuaternion, scratchScale),
-        );
+        scratchMatrix
+          .compose(scratchPosition, scratchQuaternion, scratchScale)
+          .toArray(draw.matrix.array, k * 16);
+        if (draw.colour !== null && modelClass !== null) {
+          const hex = bodyColourFor(state.vehicleId, modelClass);
+          if (hex !== null) {
+            let colour = paintColours.get(hex);
+            if (colour === undefined) {
+              colour = new Color(hex);
+              paintColours.set(hex, colour);
+            }
+            draw.colour.setXYZ(k, colour.r, colour.g, colour.b);
+          }
+        }
       }
-      slot.mesh.instanceMatrix.needsUpdate = true;
     }
-    for (const [key, slot] of slots) if (!groups.members.has(key)) slot.mesh.count = 0;
+    for (const slot of slots.values()) resetDraws(slot, true);
+    measureDraws();
     const now = nowMs();
     if (now - lastStatsAt >= STATS_INTERVAL_MS) {
       lastStatsAt = now;
@@ -281,6 +482,8 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
     renderingMode: '3d',
 
     onAdd(map: MlMap, gl: WebGL2RenderingContext): void {
+      mapRef = map;
+      removed = false;
       try {
         renderer = new WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true });
         renderer.autoClear = false;
@@ -296,6 +499,7 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
       } catch (e) {
         report(e);
       }
+      startModelLoad();
     },
 
     prerender(): void {
@@ -328,11 +532,13 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
     },
 
     onRemove(): void {
-      for (const slot of slots.values()) {
-        scene?.remove(slot.mesh);
-        disposeGroupMesh(slot.mesh);
-      }
+      removed = true;
+      for (const slot of slots.values()) removeSlot(slot);
       slots.clear();
+      library?.dispose();
+      library = null;
+      mapRef = null;
+      paintColours.clear();
       scene?.clear();
       renderer?.dispose();
       renderer = null;
@@ -371,8 +577,10 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
     },
 
     meshes() {
-      return new Map([...slots].map(([key, slot]) => [key, slot.mesh]));
+      return new Map([...slots].map(([key, slot]) => [key, slot.draws.flatMap((d) => d.meshes)]));
     },
+    drawStats: () => stats,
+    modelsState: () => modelsState,
 
     renderer: () => renderer,
   };

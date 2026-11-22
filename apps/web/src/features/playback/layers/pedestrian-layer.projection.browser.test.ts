@@ -60,6 +60,8 @@ function mountLayer(map: MlMap): PedestrianLayer {
     onError: (e) => {
       throw e instanceof Error ? e : new Error(String(e));
     },
+    // The projection fix is the same for both paths; the plain figures keep this test model-free.
+    useModels: false,
   });
   map.addLayer(layer);
   return layer;

@@ -930,6 +930,44 @@ Owner of every task below is `3d-agent` unless the task names another owner. Tas
     - A human runs `pnpm --filter @simtj/web bench:playback` with the sidewalk plan on the Benchmark_Machine and records the numbers. An agent must not mark this complete or invent numbers.
     - _Requirements: 23.18_
 
+- [ ] 47. 3D models for vehicles, people and pets (ADR-014; Requirements 24, 25)
+  - [x] 47.1 Update the spec first
+    - Requirements 24 and 25, glossary terms (Model_Asset, Model_Catalogue, Model_Variant, Body_Paint, Bone_Texture, Dog_Walker, Box_Fallback), A-38 to A-46, R-24 to R-26, design section "3D models for vehicles, people and pets", Properties 35 to 38, testing strategy rows and cross-spec rows X-20 to X-22.
+    - _Requirements: 24, 25_
+  - [x] 47.2 Final asset folders and licences
+    - Approved files moved to `assets/vehicles/`, `assets/people/`, `assets/animals/`; unapproved round-two vehicles and the chibi people removed; evidence in `assets/licenses/`; one `assets/LICENSES.md` row per shipped file with source, author, licence, URL, original file, modifications, evidence, bytes and SHA-256, plus credits; selection records in `assets/pipeline/vehicles/`. `pipeline/people/catalog.mjs` generates `models.manifest.json` and the Playback_Core catalogue data from the files.
+    - _Requirements: 24.10, 25.10_
+  - [x] 47.3 Playback_Core: vehicle model rules and pedestrian appearance
+    - `vehicle-models.ts` (`VEHICLE_MODELS`, `modelScale`, `scaledSize`, `forwardBasis`, `variantIndexFor`, `bodyColourFor`, `classSizeSignature`) and `pedestrian-appearance.ts` (`PEOPLE`, `pickPeopleSubset`, `appearanceFor`, `dogOffsetMeters`, `awaySideOf`, `tintHex`); `planPedestrians` gains `people`, `dogCount`, per path `appearance`, `strideMeters`, `awaySide`, and walks at the clip speed; `MAX_AMBIENT_PEDESTRIANS` 600; Scene_Summary gains the dog count. Isolation lint unchanged and green.
+    - _Requirements: 24.3, 24.6, 24.8, 24.9, 25.3 to 25.9_
+  - [x] 47.4 Property tests 35 to 38
+    - `vehicle-models.properties-35-37.test.ts` (Properties 35, 36, 37) and `pedestrian-appearance.property-38.test.ts` (Property 38), default budget, no seed or run overrides.
+    - _Requirements: 24.6, 24.8, 24.9, 25.8_
+  - [x] 47.5 Vehicle_Layer from models
+    - `models/vehicle-model-library.ts` (load, bake, merge per texture, Body_Paint mask or paint key), `paint-material.ts`, `gltf-scene.ts` (CSP-safe loader), `model-urls.ts`; the layer draws one InstancedMesh per variant, boxes while loading and on failure, logs `PLAYBACK_MODELS_LOADED` / `PLAYBACK_MODELS_UNAVAILABLE`, and frees everything in `onRemove`.
+    - _Requirements: 24.1 to 24.5, 24.11 to 24.15_
+  - [x] 47.6 Pedestrian_Layer from models
+    - `models/skinned-asset.ts` (Bone_Texture bake), `skinned-material.ts` (instanced skinning, tint lerp), `people-library.ts`; the layer draws one InstancedMesh per variant and primitive, dogs and leashes, culls to the viewport, keeps fade, auto-off and disposal, and falls back to stand-ins or the plain figures.
+    - _Requirements: 25.1, 25.2, 25.6, 25.7, 25.11 to 25.13_
+  - [x] 47.7 Loading state and summary
+    - `ModelsLoadingNote` shows "Loading 3D models…" after 400 ms; the Scene_Summary shows the pets line; strings held in `scene/scene-catalog.ts` until X-20.
+    - _Requirements: 24.11, 25.7, 25.11_
+  - [x] 47.8 Unit and browser tests
+    - Unit: `vehicle-models.test.ts`, `pedestrian-appearance.test.ts`, `models/vehicle-model-library.test.ts`, `assets-licences.test.ts`. Browser (real WebGL2): `layers/vehicle-layer.models.browser.test.ts`, `models/people-library.browser.test.ts`, `models/gltf-csp.browser.test.ts`, `integration/vehicle-models.browser.test.tsx` (models at the replay fixture, forced failure falls back to boxes), `integration/pedestrians.browser.test.tsx` updated (models at zoom 17 project in the viewport, memory back to zero after two toggles). Existing box tests run with `useModels: false`.
+    - _Requirements: 24.1 to 24.15, 25.1 to 25.13_
+  - [x] 47.9 Real-app screenshots (supporting material)
+    - `integration/app-shots.browser.test.tsx`, opt-in with `VITE_SIMTJ_APP_SHOTS=1`: traffic at the entry pitch and a street-level view with people and a dog walker, 1600 × 900, over the committed fixture.
+    - _Requirements: 24.1, 25.1_
+  - [x] 47.10 Benchmark grid and `PERFORMANCE.md` rows
+    - The benchmark records a `models` column; `PERFORMANCE.md` gains model rows marked "not measured", the load-time and draw-call numbers observed in the browser tests (software WebGL, not a benchmark), and the asset bytes. The benchmark was not run.
+    - _Requirements: 6, 23.18_
+  - [ ] 47.11 Requests to other owners (not edited by `3d-agent`)
+    - X-20 (`web-shell-agent`): catalog keys and the new Pedestrian_Label value. X-21 (`web-shell-agent`): `optimizeDeps.include` gains `three/addons/loaders/GLTFLoader.js` in `vitest.browser.config.ts`. X-22 (`infra-agent`, optional): `blob:` in `connect-src`.
+    - _Requirements: 24.11, 24.15, 25.7, 25.11_
+  - [ ] 47.12 Measure the model rows (human)
+    - A human runs `pnpm --filter @simtj/web bench:playback` on the Benchmark_Machine with models on, pedestrians off and on at 600 figures, and records fps p50, p5, heap, model load time and draw calls. An agent must not mark this complete or invent numbers.
+    - _Requirements: 6, 23.18, 24.4, 25.2_
+
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.
@@ -942,6 +980,7 @@ Owner of every task below is `3d-agent` unless the task names another owner. Tas
 - Feature tasks that import pending contracts or shell surfaces start only after the owning PR merges and this branch rebases; the core can proceed against the published shapes in parallel.
 
 - Tasks 37 to 45 implement the amendment (Requirements 21 to 23). Task 45 is a human check; an agent must not mark it complete or invent its results. Their property tests are required like the rest. The camera never calls the Simulation_Clock and the pedestrian modules import no traffic module; both rules are lint- and test-enforced, not conventions.
+- Task 47 implements ADR-014 (Requirements 24, 25). Task 47.12 is a human measurement; an agent must not mark it complete. Task 47.11 lists requests to other owners; the code works without them (A-45, A-46).
 - The pedestrian default stays off until a recorded benchmark number supports changing it (A-33). Tasks 43.3 and 44 are where that number comes from; an agent must not mark the hypothesis met without it.
 
 ## Task Dependency Graph
@@ -987,7 +1026,14 @@ Owner of every task below is `3d-agent` unless the task names another owner. Tas
     { "id": 35, "tasks": ["46.2", "46.4"] },
     { "id": 36, "tasks": ["46.3", "46.5", "46.6"] },
     { "id": 37, "tasks": ["46.7", "46.8"] },
-    { "id": 38, "tasks": ["46.9"] }
+    { "id": 38, "tasks": ["46.9"] },
+    { "id": 39, "tasks": ["47.1"] },
+    { "id": 40, "tasks": ["47.2", "47.11"] },
+    { "id": 41, "tasks": ["47.3"] },
+    { "id": 42, "tasks": ["47.4", "47.5", "47.6"] },
+    { "id": 43, "tasks": ["47.7", "47.8"] },
+    { "id": 44, "tasks": ["47.9", "47.10"] },
+    { "id": 45, "tasks": ["47.12"] }
   ]
 }
 ```

@@ -20,6 +20,7 @@ import {
   renderBrowserPlayback,
 } from '../testing/browser-harness';
 import { installEventBus } from '../../../shared/events/use-bus';
+import { drawnMatrices, drawnTotal } from '../testing/vehicle-instances';
 
 const captured = vi.hoisted(() => ({
   maps: [] as unknown[],
@@ -69,13 +70,13 @@ function renderedPositions(
 ): Map<string, LngLat[]> {
   const placement = createPlacement([origin[0], origin[1]]);
   const out = new Map<string, LngLat[]>();
-  for (const [key, mesh] of layer.meshes()) {
-    const list: LngLat[] = [];
-    for (let k = 0; k < mesh.count; k += 1) {
-      const m = mesh.instanceMatrix.array;
-      list.push(localToLngLat(placement, [m[k * 16 + 12] as number, m[k * 16 + 13] as number]));
-    }
-    out.set(key, list);
+  for (const key of layer.meshes().keys()) {
+    out.set(
+      key,
+      drawnMatrices(layer, key).map((m) =>
+        localToLngLat(placement, [m[12] as number, m[13] as number]),
+      ),
+    );
   }
   return out;
 }
@@ -98,7 +99,7 @@ describe('Feature: 3d-playback, replay over the real SUMO baseline', () => {
         const { layer } = lastLayer();
         fireEvent.change(slider, { target: { value: '100' } });
         layer.prerender?.(layer.renderer()?.getContext() as WebGL2RenderingContext, {} as never);
-        const total = [...layer.meshes().values()].reduce((a, m) => a + m.count, 0);
+        const total = drawnTotal(layer);
         expect(total).toBeGreaterThan(0);
       },
       { timeout: 30_000, interval: 200 },

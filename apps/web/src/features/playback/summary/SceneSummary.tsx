@@ -79,6 +79,11 @@ export function SceneSummary({
             <dd className="m-0">
               {t('playback.pedestrians.summary', { count: String(model.ambient.count) })}
             </dd>
+            {model.ambient.dogs === undefined || model.ambient.dogs === 0 ? null : (
+              <dd className="m-0" data-testid="pedestrian-summary-pets">
+                {st('scene.ambientPets', { count: String(model.ambient.dogs) })}
+              </dd>
+            )}
             {ambientNote === null ? null : (
               <dd className="m-0" data-testid="pedestrian-summary-note">
                 {t(PEDESTRIAN_NOTE_KEY[ambientNote])}

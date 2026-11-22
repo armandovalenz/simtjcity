@@ -51,6 +51,9 @@ import {
   PedestrianNoteText,
 } from './pedestrians/PedestrianLabel';
 import { PedestrianToggle } from './pedestrians/PedestrianToggle';
+import { ModelsLoadingNote } from './models/ModelsLoadingNote';
+import type { ModelsState } from './layers/vehicle-layer';
+import type { PedestrianModelsState } from './layers/pedestrian-layer';
 import { usePedestrianSession } from './pedestrians/use-pedestrian-session';
 import type { PlaybackKey } from './playback-key';
 import { ContextLostPanel, WebGLFallback } from './fallback/WebGLFallback';
@@ -288,6 +291,46 @@ function PlaybackScene3D(): ReactElement {
     pedestrians.autoOff();
     announce(t('playback.pedestrians.autoOff'));
   }, [logger, runId, correlationId, pedestrians, deps, t]);
+  // --- 3D models (ADR-014; Requirements 24.11, 24.12, 25.11, 25.12) ---
+  const [vehicleModels, setVehicleModels] = useState<ModelsState | null>(null);
+  const [pedestrianModels, setPedestrianModels] = useState<PedestrianModelsState | null>(null);
+  const onModelsDone = useCallback(
+    (state: ModelsState | PedestrianModelsState) => {
+      if (state.status === 'loading') return;
+      const failed = Math.max(0, state.failed);
+      logger.log(
+        buildPlaybackLog(
+          state.status === 'ready' && failed === 0
+            ? 'PLAYBACK_MODELS_LOADED'
+            : 'PLAYBACK_MODELS_UNAVAILABLE',
+          {
+            ...(runId === null ? {} : { runId }),
+            correlationId,
+            count: state.status === 'ready' && failed === 0 ? state.loaded : failed,
+            durationMs: state.durationMs,
+          },
+        ),
+      );
+    },
+    [logger, runId, correlationId],
+  );
+  const onVehicleModels = useCallback(
+    (state: ModelsState) => {
+      setVehicleModels(state);
+      onModelsDone(state);
+    },
+    [onModelsDone],
+  );
+  const onPedestrianModels = useCallback(
+    (state: PedestrianModelsState) => {
+      setPedestrianModels(state);
+      onModelsDone(state);
+    },
+    [onModelsDone],
+  );
+  useEffect(() => {
+    if (!pedestriansMounted) setPedestrianModels(null);
+  }, [pedestriansMounted]);
   const onCameraAnnounce = useCallback(
     (key: PlaybackKey, values?: Readonly<Record<string, string>>) => {
       announceCamera(
@@ -360,6 +403,7 @@ function PlaybackScene3D(): ReactElement {
             },
       terrainOn,
       ambientCount: pedestriansMounted ? (pedestrians.plan?.count ?? 0) : null,
+      ambientDogCount: pedestriansMounted ? (pedestrians.plan?.dogCount ?? 0) : null,
       camera: cameraSummary(camera),
       ...(sceneFacts === null ? {} : { scene: sceneFacts }),
     });
@@ -574,6 +618,8 @@ function PlaybackScene3D(): ReactElement {
               seekSignal={seekSignal}
               pedestrianPlan={pedestriansMounted ? pedestrians.plan : null}
               onPedestriansAutoOff={onPedestriansAutoOff}
+              onVehicleModels={onVehicleModels}
+              onPedestrianModels={onPedestrianModels}
             />
             <SceneModule
               enabled={clock !== null && vm.layers.has('vehicles')}
@@ -590,6 +636,9 @@ function PlaybackScene3D(): ReactElement {
               onSummary={setSceneFacts}
             />
           </MapProvider>
+          <ModelsLoadingNote
+            loading={vehicleModels?.status === 'loading' || pedestrianModels?.status === 'loading'}
+          />
           {pedestriansMounted ? (
             <div style={{ position: 'absolute', bottom: 8, left: 8, zIndex: 2 }}>
               <PedestrianLabel />

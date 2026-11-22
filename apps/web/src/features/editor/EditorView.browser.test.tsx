@@ -198,7 +198,7 @@ describe('Feature: 2d-editor on a real MapLibre map (Requirements 1.4, 2.6, 6.3,
       await user.clear(input);
       await user.type(input, '1{Enter}');
     }
-    await user.click(await screen.findByRole('button', { name: 'Show on map' }));
+    await user.click(await screen.findByRole('button', { name: 'Show b on the map' }));
     await waitFor(() => {
       expect(map().getFeatureState({ source: SRC.junctions, id: 'b' })).toMatchObject({
         issue: true,

@@ -23,6 +23,7 @@ import {
   type RenderOptions,
 } from '../testing/render';
 
+import { closeDialog, markOnlyRoad, openEntrances } from '../testing/entrances';
 let capture: ReturnType<typeof captureAnnouncements>;
 beforeEach(() => {
   capture = captureAnnouncements();
@@ -70,7 +71,11 @@ describe('Feature: 2d-editor demand panels per role (Requirements 21.7, 22.28, 2
       // Demand_Switch_Control (24.3, 24.4).
       expect(screen.queryByRole('button', { name: 'Change traffic setup' }) !== null).toBe(allowed);
       // Traffic_Input_Editor (21.3, 21.7).
-      expect(screen.queryByRole('checkbox', { name: 'Cars enter here' }) !== null).toBe(allowed);
+      // The entrances and exits summary is inline; the choices are in its dialog (radios only with demand.edit).
+      const entrances = await openEntrances(userEvent.setup(), !allowed);
+      expect(within(entrances).queryByRole('radio', { name: 'Enter' }) !== null).toBe(allowed);
+      if (!allowed) expect(within(entrances).getByText(/Cars enter and leave here/)).toBeTruthy();
+      await closeDialog(userEvent.setup(), entrances);
       // OD_Table_Editor (22.28): the summary is inline for every role; the table is in the dialog,
       // with inputs only with demand.edit and text cells otherwise.
       const opener = screen.getByRole('button', {
@@ -90,7 +95,6 @@ describe('Feature: 2d-editor demand panels per role (Requirements 21.7, 22.28, 2
         ).toBeGreaterThan(0);
         const table = within(dialog).getByRole('table', { name: 'Trips between places' });
         expect(within(table).getByText('120')).toBeTruthy();
-        expect(screen.getAllByText(/Cars enter and leave here/).length).toBeGreaterThan(0);
       }
       expect(
         within(dialog).getByText('Total for Car: 200 vehicles per hour, 200 trips in the window'),
@@ -103,7 +107,7 @@ describe('Feature: 2d-editor demand build (Requirements 22.20 to 22.26)', () => 
   it('"Build demand" is disabled with the error count while the draft has errors (22.20)', async () => {
     const user = userEvent.setup();
     await open();
-    await user.click(screen.getByRole('button', { name: 'Remove traffic input' }));
+    await markOnlyRoad(user, 'Not used');
     const button = screen.getByRole('button', { name: 'Build demand' });
     await waitFor(() => {
       expect(button.matches(':disabled')).toBe(true);
@@ -377,7 +381,11 @@ describe('Feature: 2d-editor desire lines and OD table on the Zona Río demand f
     const od = await screen.findByRole('table', { name: 'Trips between places' });
     expect(within(od).getAllByRole('row')).toHaveLength(odInputs.odMatrix.length + 1);
     await user.click(screen.getByRole('button', { name: 'Done' }));
-    const desire = screen.getByRole('table', { name: 'Desire lines' });
+    // The side column is a summary with the busiest pairs; the sortable table is in a dialog.
+    expect(screen.queryByRole('table', { name: 'Desire lines' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'See all trips on the map' }));
+    const desireDialog = await screen.findByRole('dialog', { name: 'Trips on the map' });
+    const desire = within(desireDialog).getByRole('table', { name: 'Desire lines' });
     // One row per ordered pair: the fixture's truck and passenger cells on one pair sum (23.1).
     const pairs = new Map<string, number>();
     for (const c of odInputs.odMatrix) {
@@ -400,12 +408,14 @@ describe('Feature: 2d-editor desire lines and OD table on the Zona Río demand f
       .slice(1)
       .map((r) => Number(within(r).getAllByRole('cell')[2]?.textContent));
     expect(after).toEqual([...volumes].reverse().sort((a, b) => a - b));
-    // Enter on a row highlights its line and announces it (23.11).
+    // The pair's name is a map link: it highlights the line, announces it (23.11) and closes the dialog.
     const first = within(desire).getAllByRole('row')[1];
-    first?.focus();
-    await user.keyboard('{Enter}');
-    expect(first?.getAttribute('aria-selected')).toBe('true');
+    await user.click(within(first as HTMLElement).getAllByRole('button')[0] as HTMLElement);
     expect(capture.spoken.some((s) => s.startsWith('Desire line '))).toBe(true);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Trips on the map' })).toBeNull();
+    });
+    expect(screen.getByRole('button', { name: 'Back to Trips on the map' })).toBeTruthy();
     // Read-only for every role, and labeled as assumed volumes (23.5).
     expect(
       screen.getAllByText(
@@ -417,17 +427,21 @@ describe('Feature: 2d-editor desire lines and OD table on the Zona Río demand f
   it('the "Vehicle classes shown" filter removes the truck volume from the table (23.10)', async () => {
     const user = userEvent.setup();
     await open(zoneScene);
-    const desire = screen.getByRole('table', { name: 'Desire lines' });
-    const total = (): number =>
-      within(desire)
+    const total = async (): Promise<number> => {
+      await user.click(screen.getByRole('button', { name: 'See all trips on the map' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Trips on the map' });
+      const sum = within(within(dialog).getByRole('table', { name: 'Desire lines' }))
         .getAllByRole('row')
         .slice(1)
         .reduce((s, r) => s + Number(within(r).getAllByRole('cell')[2]?.textContent), 0);
-    const before = total();
+      await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+      return sum;
+    };
+    const before = await total();
     const trucks = odInputs.odMatrix.filter(
       (c) => c.vehicleClass === 'truck' && c.originZoneId !== c.destinationZoneId,
     );
     await user.click(screen.getByRole('checkbox', { name: 'Truck' }));
-    expect(total()).toBe(before - trucks.reduce((s, c) => s + c.vehiclesPerHour, 0));
+    expect(await total()).toBe(before - trucks.reduce((s, c) => s + c.vehiclesPerHour, 0));
   });
 });

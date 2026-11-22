@@ -11,7 +11,8 @@ import {
   MIN_SIGNAL_PHASE_SECONDS,
 } from '@simtj/contracts';
 import { useId, useState, type ReactElement } from 'react';
-import { useT, CONTROL_CLASS } from '../../../shared';
+import { useT, buttonClass, CONTROL_CLASS } from '../../../shared';
+import { EditorDialog, useDialogHost } from '../shared-ui/EditorDialog';
 import { sliderKeyValue } from './slider-keys';
 import { useEditorT } from '../i18n/editor-messages';
 import { useDispatch, useEditorState } from '../session/store';
@@ -170,12 +171,18 @@ function PhaseSlider(props: {
     </div>
   );
 }
+const INLINE_PHASES = 3;
 export function SignalControls(props: { readonly junctionId: string }): ReactElement | null {
   const t = useT();
   const te = useEditorT();
   const state = useEditorState();
   const eff = useEffectiveNetwork();
   const [drafts, setDrafts] = useState<ReadonlyMap<string, number>>(new Map());
+  const host = useDialogHost<{ readonly rowKey: string | null }>(
+    'phases',
+    te('editor.v2.signal.phasesDialogTitle'),
+    (rowKey) => ({ rowKey }),
+  );
   const info = state.area?.context.junctions.get(props.junctionId);
   if (info === undefined || eff === null) return null;
   const effective = eff.phaseDurations.get(props.junctionId);
@@ -185,8 +192,16 @@ export function SignalControls(props: { readonly junctionId: string }): ReactEle
   const total = info.phases.reduce((sum, p) => sum + durationOf(p.phaseId, p.durationSeconds), 0);
   const baseTotal = info.phases.reduce((sum, p) => sum + p.durationSeconds, 0);
   const outOfRange = total < MIN_SIGNAL_CYCLE_SECONDS || total > MAX_SIGNAL_CYCLE_SECONDS;
-  return (
-    <div className="flex flex-col gap-3">
+  const cycleAlert = outOfRange ? (
+    <p role="alert" className="m-0 text-sm text-danger-text">
+      {te('editor.v2.signal.cycleOut', {
+        min: String(MIN_SIGNAL_CYCLE_SECONDS),
+        max: String(MAX_SIGNAL_CYCLE_SECONDS),
+      })}
+    </p>
+  ) : null;
+  const sliders = (
+    <>
       {info.phases.map((phase) => (
         <PhaseSlider
           key={phase.phaseId}
@@ -206,6 +221,46 @@ export function SignalControls(props: { readonly junctionId: string }): ReactEle
           }}
         />
       ))}
+    </>
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      {info.phases.length <= INLINE_PHASES ? (
+        sliders
+      ) : (
+        <div className="flex flex-col gap-2">
+          <p className={BODY_TEXT} data-testid="phases-summary">
+            {te('editor.v2.signal.phaseCount', { count: String(info.phases.length) })}
+          </p>
+          <div>
+            <button
+              ref={host.openerRef}
+              type="button"
+              className={buttonClass('primary')}
+              onClick={() => {
+                host.tryOpen({ rowKey: null });
+              }}
+            >
+              {te('editor.v2.signal.editPhases')}
+            </button>
+          </div>
+          {host.open === null ? null : (
+            <EditorDialog
+              name="phases"
+              title={te('editor.v2.signal.phasesDialogTitle')}
+              onClose={host.close}
+              onLeaveForMap={host.leaveForMap}
+              pickFocus={(body) => body.querySelector<HTMLElement>('input, button')}
+            >
+              <div className="flex flex-col gap-3">{sliders}</div>
+              <p className={`${BODY_TEXT} font-semibold`} aria-live="polite">
+                {te('editor.v2.signal.cycle', { total: String(total), base: String(baseTotal) })}
+              </p>
+              {cycleAlert}
+            </EditorDialog>
+          )}
+        </div>
+      )}
       <div
         role="img"
         aria-label={te('editor.v2.signal.strip')}
@@ -227,14 +282,7 @@ export function SignalControls(props: { readonly junctionId: string }): ReactEle
       <p className={`${BODY_TEXT} font-semibold`} aria-live="polite">
         {te('editor.v2.signal.cycle', { total: String(total), base: String(baseTotal) })}
       </p>
-      {outOfRange ? (
-        <p role="alert" className="m-0 text-sm text-danger-text">
-          {te('editor.v2.signal.cycleOut', {
-            min: String(MIN_SIGNAL_CYCLE_SECONDS),
-            max: String(MAX_SIGNAL_CYCLE_SECONDS),
-          })}
-        </p>
-      ) : null}
+      {cycleAlert}
       <details>
         <summary className="cursor-pointer text-sm font-medium text-on-surface">
           {te('editor.v2.advanced')}

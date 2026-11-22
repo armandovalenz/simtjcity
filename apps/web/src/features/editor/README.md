@@ -91,6 +91,40 @@ steps are thin views over main's zones, demand, default demand and create-scenar
   its own name field (7.1, 7.2); a step-name log (9.2); the people walkthrough (10.3). Details are in
   `.kiro/specs/scenario-setup-ux/tasks.md`.
 
+## Side column lists: summary card inline, long lists in a dialog
+
+The side column never lays out a list of more than three items or an editable table. Each such list is
+a summary card (title, one status line, at most three short items, one primary button "Edit ..." or
+"View ..." for read-only roles and locked states) and the list itself is in a modal dialog.
+
+- **`shared-ui/EditorDialog.tsx`**: the one dialog shell (native `<dialog>` + `showModal()`, title as the
+  accessible name, sticky header with an optional note such as SYNTHETIC DEMAND, scrolling body, sticky
+  footer with Done, Escape and Done close, `wrapTab` focus trap, `min(1100px, 95vw)` by at most `90vh`).
+  `useModalOpen()` is the one-modal-at-a-time guard (the create dialog and a save conflict keep priority);
+  `useDialogHost()` adds open state, focus return to the opener, and the Back chip reopen.
+- **`shared-ui/MapLink.tsx`**: every road, place, stop, intersection or trip pair name is a link-styled button
+  named "Show {name} on the map". It uses the existing events (`select` + `showOnMap`, `zoneHighlighted`,
+  `desireLineHighlighted`). Inside a dialog it also closes the dialog and `shared-ui/BackChip.tsx` (over the
+  map, polite status, focused, Escape dismisses) reopens it on the same row (`dialog-bridge.ts`).
+- **`demand/logic/od-open-target.ts`**: `dialogTargetFor` maps To do and "Go to" tokens to a dialog and a row:
+  `field:tripVolume`/`tripErrors` open trips, `field:entrance:{id}`/`exit:{id}` open entrances and exits,
+  `field:place:{id}` opens places.
+
+| Card (side column)                     | Dialog                                            | Where                                                            |
+| -------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
+| Entrances and exits (step 3, Advanced) | table by place, radio group per road, filter      | `setup/entrances/EntrancesCard`, `EntrancesDialog`, `summary.ts` |
+| Places (step 2, Advanced)              | table, rename, type, delete, roads, corners, Save | `zones/ZoneList`, `PlacesDialog`, `place-summary.ts`             |
+| Trips between places                   | the trips table                                   | `demand/OdTableEditor`, `OdTripsDialog`                          |
+| Trips Simple view (more than 3 places) | the per-place list                                | `setup/steps/TripsStep`                                          |
+| Desire lines                           | sortable table of every pair                      | `demand/DesireLineTable`                                         |
+| Issues (more than 3)                   | all issues                                        | `panels/IssueList`                                               |
+| Transit stops (more than 3)            | ordered stops with reorder and remove             | `panels/TransitRouteEditor`                                      |
+| Signal phases (more than 3)            | phase sliders and the cycle total                 | `panels/SignalControls`                                          |
+| Lanes (more than 3)                    | read-only lane list                               | `panels/Inspector`                                               |
+
+The Feature list (search) stays inline: it is navigation. The "Draw zone" button, the unsaved note and
+"Save places" stay inline in `zones/ZoneDrawingTool`; drawing happens on the map.
+
 ## Deviations recorded here
 
 - **Overlay icons are drawn in their final color, not as SDF masks.** Each glyph has one fixed
@@ -104,5 +138,13 @@ steps are thin views over main's zones, demand, default demand and create-scenar
 - **Wording:** the feature-local i18n says "study area edge" for the gateway boundary error
   (`editor.zones.error.GATEWAY_EDGE_NOT_ON_BOUNDARY`), following Requirement 20's table. In code
   `edge` means a network edge, so this is the box side, not a SUMO edge. Revisit in the G-05 catalog PR.
+- **The gateway popover has no inline producer now.** The rows that focused a gateway road
+  (`map/gateway-focus.ts`) moved into modal dialogs, which cover the map. The popover component and its
+  store are unchanged and tested by driving the store; nothing in the dialogs calls it.
+- **Entrances dialog columns.** The place is a group header row (with its counts and warning), not a
+  repeated column, and there is no "toward or away" column: the network data the editor holds does not say
+  which way a road runs relative to the study area, so none is shown rather than guessed.
+- **Trips Simple view (more than 3 places)** opens its own dialog ("Trips from {place}") instead of a
+  "Simple" tab inside the trips table dialog, so the trips dialog and the setup step stay independent.
 - **The map column has an explicit height** (`70vh`, min 480 px); with only `min-height` the
   Map_Provider's `height: 100%` resolved to 0 and the map never loaded.

@@ -181,7 +181,7 @@ describe('Feature: 2d-editor map tools on a real map (Requirement 28.6, task 24.
         ? []
         : within(list)
             .queryAllByRole('listitem')
-            .map((li) => li.querySelector('.font-mono')?.textContent ?? '');
+            .map((li) => (li.querySelector('button')?.textContent ?? '').replace(/\s*↗$/, ''));
     };
     click(MID_E);
     await screen.findByText('Added stop stop-a.');

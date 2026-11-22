@@ -5,11 +5,12 @@
 // are unsaved (24.7). Not rendered in Area_Mode (25.5).
 import { BODY_TEXT, FIELDSET, LEGEND, PANEL_SECTION, PANEL_SUBHEADING } from '../styles';
 import { useId, useRef, useState, type ReactElement } from 'react';
-import { ConfirmDialog, ErrorMessage, buttonClass } from '../../../shared';
+import { CONTROL_CLASS, ConfirmDialog, ErrorMessage, buttonClass } from '../../../shared';
 import { useEditorT } from '../i18n/editor-messages';
 import { hasUnsavedChanges } from '../session/editor-state';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
 
+const MAX_INLINE_REVISIONS = 3;
 export function DemandSwitchControl(): ReactElement | null {
   const t = useEditorT();
   const state = useEditorState();
@@ -17,6 +18,7 @@ export function DemandSwitchControl(): ReactElement | null {
   const availability = useAvailability();
   const openRef = useRef<HTMLButtonElement>(null);
   const reasonId = useId();
+  const selectId = useId();
   const warningId = useId();
   const [listing, setListing] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -92,29 +94,59 @@ export function DemandSwitchControl(): ReactElement | null {
               {demand.revisions.kind === 'ready' && offered.length === 0 ? (
                 <p className={BODY_TEXT}>{t('editor.demandSwitch.noOther')}</p>
               ) : null}
-              <fieldset className={FIELDSET}>
-                <legend className={LEGEND}>{t('editor.createScenario.demandRevision')}</legend>
-                {offered.map((r) => (
-                  <div key={r.demandRevisionId}>
-                    <label>
-                      <input
-                        type="radio"
-                        name="ed-demand-switch"
-                        checked={target === r.demandRevisionId}
-                        onChange={() => {
-                          dispatch({
-                            type: 'demandSwitchTarget',
-                            demandRevisionId: r.demandRevisionId,
-                          });
-                        }}
-                      />{' '}
-                      {t('editor.createScenario.demandOption', {
-                        demandRevisionId: r.demandRevisionId,
-                      })}
-                    </label>
-                  </div>
-                ))}
-              </fieldset>
+              {offered.length > MAX_INLINE_REVISIONS ? (
+                // Many revisions: one select, not a stacked radio list in the side column.
+                <div className="flex flex-col gap-1">
+                  <label htmlFor={selectId} className="text-sm font-medium text-on-surface">
+                    {t('editor.createScenario.demandRevision')}
+                  </label>
+                  <select
+                    id={selectId}
+                    className={CONTROL_CLASS}
+                    value={target ?? ''}
+                    onChange={(event) => {
+                      if (event.target.value === '') return;
+                      dispatch({
+                        type: 'demandSwitchTarget',
+                        demandRevisionId: event.target.value,
+                      });
+                    }}
+                  >
+                    <option value="">{t('editor.demandSwitch.choose')}</option>
+                    {offered.map((r) => (
+                      <option key={r.demandRevisionId} value={r.demandRevisionId}>
+                        {t('editor.createScenario.demandOption', {
+                          demandRevisionId: r.demandRevisionId,
+                        })}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <fieldset className={FIELDSET}>
+                  <legend className={LEGEND}>{t('editor.createScenario.demandRevision')}</legend>
+                  {offered.map((r) => (
+                    <div key={r.demandRevisionId}>
+                      <label>
+                        <input
+                          type="radio"
+                          name="ed-demand-switch"
+                          checked={target === r.demandRevisionId}
+                          onChange={() => {
+                            dispatch({
+                              type: 'demandSwitchTarget',
+                              demandRevisionId: r.demandRevisionId,
+                            });
+                          }}
+                        />{' '}
+                        {t('editor.createScenario.demandOption', {
+                          demandRevisionId: r.demandRevisionId,
+                        })}
+                      </label>
+                    </div>
+                  ))}
+                </fieldset>
+              )}
               <button
                 type="button"
                 className={buttonClass()}

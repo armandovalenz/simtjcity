@@ -13,6 +13,7 @@ import { BoxLayer } from './map/BoxLayer';
 import { DesireLineLayer } from './map/DesireLineLayer';
 import { ZoneLayer } from './map/ZoneLayer';
 import { ToolHint } from './map/ToolHint';
+import { BackChip } from './shared-ui/BackChip';
 import { ZoneVertexLayer } from './map/ZoneVertexLayer';
 import { BoxHandle } from './study-area/BoxHandle';
 import { BoxSessionProvider } from './study-area/box-session';
@@ -212,6 +213,7 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
               {props.mapChildren}
             </MapProvider>
             <ToolHint />
+            <BackChip />
           </div>
         </div>
         <StatusBar />

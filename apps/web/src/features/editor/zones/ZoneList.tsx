@@ -1,15 +1,20 @@
 // Zone_List (Requirements 19.3, 19.9 to 19.12, 19.16, 21.6): the text twin of the Zone_Layer, for every
-// role. Each zone with its kind as text, its source and sink road segment counts, and each gateway
-// road segment with its Traffic_Input state. Enter or a click highlights the zone, fits the camera to
+// role, as a summary card. It states how many places there are (inside and outside the area), the
+// first problems in words, the first three places as map links, and one button that opens the Places
+// dialog ("Edit places", or "View places" when the role cannot draw). The table of every place, with
+// its entrance and exit roads, is in PlacesDialog. A map link highlights the place, fits the camera to
 // it and announces its name and kind.
-import { ALERT_BOX, BODY_TEXT, LIST, PANEL_HEADING, PANEL_SECTION } from '../styles';
-import { useState, type ReactElement } from 'react';
+import { ALERT_BOX, BODY_TEXT, LIST, MUTED_TEXT, PANEL_HEADING, PANEL_SECTION } from '../styles';
+import { useEffect, useState, type ReactElement } from 'react';
 import { ErrorMessage, buttonClass } from '../../../shared';
-import { trafficInputState } from '../demand/logic/traffic-inputs';
-import { useEdgeName } from '../map/edge-name';
-import { setFocusedGateway } from '../map/gateway-focus';
+import { dialogTargetFor } from '../demand/logic/od-open-target';
 import { useEditorT } from '../i18n/editor-messages';
 import { useDispatch, useEditorState } from '../session/store';
+import { useDialogHost } from '../shared-ui/EditorDialog';
+import { MapLink } from '../shared-ui/MapLink';
+import { useSetupFocus } from '../setup/focus/setup-focus';
+import { PlacesDialog, useCanEditPlaces } from './PlacesDialog';
+import { placeProblems, summarizePlaces } from './place-summary';
 import { zoneCounts } from './zone-counts';
 
 export const ZONE_LIST_ID = 'ed-zone-list';
@@ -19,8 +24,21 @@ export function ZoneList(): ReactElement | null {
   const state = useEditorState();
   const dispatch = useDispatch();
   const [choosing, setChoosing] = useState(false);
-  const edgeName = useEdgeName();
   const zones = state.zones;
+  const canEdit = useCanEditPlaces();
+  const { pendingFocus } = useSetupFocus();
+  const host = useDialogHost<{ readonly rowKey: string | null }>(
+    'places',
+    t('editor.zones.heading'),
+    (rowKey) => ({ rowKey }),
+  );
+  const target = dialogTargetFor(pendingFocus);
+  const wantedRow = target?.dialog === 'places' ? (target.rowKey ?? '') : null;
+  const { tryOpen } = host;
+  useEffect(() => {
+    if (wantedRow !== null) tryOpen({ rowKey: wantedRow === '' ? null : wantedRow });
+    // `tryOpen` reads the latest state on each render this effect runs.
+  }, [wantedRow]);
   if (state.load.kind !== 'ready') return null;
 
   const inputs = state.demand.draft?.trafficInputs ?? [];
@@ -57,72 +75,103 @@ export function ZoneList(): ReactElement | null {
       </p>
     );
   } else {
+    const summary = summarizePlaces(zones.draft);
+    const problems = placeProblems(zones.draft);
+    const shown = zones.draft.zones.slice(0, 3);
+    const selected = zones.draft.zones.find((z) => z.zoneId === zones.selectedZoneId) ?? null;
     body = (
-      <ul className={LIST} id={ZONE_LIST_ID} aria-label={t('editor.zones.listLabel')}>
-        {zones.zoneSet.features.map((zone) => {
-          const p = zone.properties;
-          const { entrances: sources, exits: sinks } = zoneCounts(p, inputs);
-          const selected = zones.selectedZoneId === p.zoneId;
-          return (
-            <li key={p.zoneId} className="py-0.5">
-              <button
-                type="button"
-                className={buttonClass()}
-                aria-pressed={selected}
-                onClick={() => {
-                  dispatch({ type: 'zoneHighlighted', zoneId: p.zoneId });
-                }}
-              >
-                {p.name}
-              </button>{' '}
-              <span>
-                {t('editor.zones.listEntry', {
-                  kind: t(`editor.zones.kind.${p.kind}`),
-                  counts: t('editor.zones.edgeCounts', {
-                    sources: String(sources),
-                    sinks: String(sinks),
-                  }),
-                })}
-              </span>
-              {p.kind === 'SURROUNDING' && p.gatewayEdgeIds.length > 0 ? (
-                <ul
-                  className={LIST}
-                  aria-label={t('editor.zones.gatewaysOf', { zoneName: p.name })}
-                >
-                  {p.gatewayEdgeIds.map((edgeId) => (
-                    <li
-                      key={edgeId}
-                      className="py-0.5"
-                      tabIndex={0}
-                      onFocus={() => {
-                        setFocusedGateway({ edgeId, zoneId: p.zoneId });
-                      }}
-                      onBlur={() => {
-                        setFocusedGateway(null);
-                      }}
-                      onMouseEnter={() => {
-                        setFocusedGateway({ edgeId, zoneId: p.zoneId });
-                      }}
-                      onMouseLeave={() => {
-                        setFocusedGateway(null);
-                      }}
-                    >
-                      {t('editor.zones.gatewayEntry', {
-                        gateway: t('editor.zones.gatewayLabel', { zoneName: p.name }),
-                        edgeName: edgeName(edgeId),
-                        state: t(`editor.trafficInput.state.${trafficInputState(inputs, edgeId)}`),
-                      })}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
+      <div className="flex min-w-0 flex-col gap-2">
+        <p className={BODY_TEXT} data-testid="places-summary">
+          {t('editor.places.summary.count', {
+            count: String(summary.count),
+            inside: String(summary.inside),
+            outside: String(summary.outside),
+          })}
+        </p>
+        {problems.slice(0, 2).map((problem) => (
+          <p key={`${problem.kind}:${problem.zoneId}`} role="note" className={BODY_TEXT}>
+            <span aria-hidden="true">{t('editor.common.warningMark')}</span>{' '}
+            {problem.kind === 'noName'
+              ? t('editor.zones.nameRequired')
+              : t('editor.setup.entrances.noRoads', { zoneName: problem.name })}
+          </p>
+        ))}
+        {problems.length > 2 ? (
+          <p className={MUTED_TEXT}>
+            {t('editor.places.moreProblems', { count: String(problems.length - 2) })}
+          </p>
+        ) : null}
+        <ul className={LIST} id={ZONE_LIST_ID} aria-label={t('editor.zones.listLabel')}>
+          {shown.map((zone) => {
+            const saved = zones.zoneSet?.features.find((f) => f.properties.zoneId === zone.zoneId);
+            const counts = zoneCounts(
+              {
+                zoneId: zone.zoneId,
+                kind: zone.kind,
+                sourceEdgeIds: saved?.properties.sourceEdgeIds ?? [],
+                sinkEdgeIds: saved?.properties.sinkEdgeIds ?? [],
+              },
+              inputs,
+            );
+            return (
+              <li key={zone.zoneId} className="py-0.5">
+                <MapLink
+                  target={{ kind: 'place', id: zone.zoneId }}
+                  label={zone.name === '' ? zone.zoneId : zone.name}
+                />{' '}
+                <span>
+                  {t('editor.zones.listEntry', {
+                    kind: t(`editor.zones.kind.${zone.kind}`),
+                    counts: t('editor.zones.edgeCounts', {
+                      sources: String(counts.entrances),
+                      sinks: String(counts.exits),
+                    }),
+                  })}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        {summary.count > shown.length ? (
+          <p className={MUTED_TEXT}>
+            {t('editor.places.moreItems', { count: String(summary.count - shown.length) })}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <button
+            ref={host.openerRef}
+            type="button"
+            className={buttonClass(canEdit ? 'primary' : 'secondary')}
+            onClick={() => {
+              host.tryOpen({ rowKey: null });
+            }}
+          >
+            {t(canEdit ? 'editor.places.edit' : 'editor.places.view')}
+          </button>
+          {selected === null ? null : (
+            <button
+              type="button"
+              className={buttonClass()}
+              onClick={() => {
+                host.tryOpen({ rowKey: selected.zoneId });
+              }}
+            >
+              {t(canEdit ? 'editor.places.editOne' : 'editor.places.viewOne', {
+                name: selected.name === '' ? selected.zoneId : selected.name,
+              })}
+            </button>
+          )}
+        </div>
+        {host.open === null ? null : (
+          <PlacesDialog
+            rowKey={host.open.rowKey}
+            onClose={host.close}
+            onLeaveForMap={host.leaveForMap}
+          />
+        )}
+      </div>
     );
   }
-
   return (
     <section className={PANEL_SECTION} aria-labelledby="ed-zones-h">
       <h3 className={PANEL_HEADING} id="ed-zones-h" tabIndex={-1}>

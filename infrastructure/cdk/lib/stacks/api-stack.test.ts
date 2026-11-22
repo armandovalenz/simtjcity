@@ -81,8 +81,27 @@ function configFor(env: Env, top: Record<string, unknown> = {}): InfraConfig {
   return loadConfig(reader({ env, region: 'us-west-2', ...top }), {});
 }
 
-/** Build the Api_Stack with its real upstream stacks as typed props, as bin/app.ts does. */
+/**
+ * Build the Api_Stack with its real upstream stacks as typed props, as bin/app.ts does.
+ *
+ * Memoized per (env, context): every `new App()` synthesizes into its own
+ * `cdk.out` and stages every Lambda dist as an asset (about 200 MB with built
+ * code), and nothing removes it until the run ends. Rebuilding the same
+ * configuration per test filled the CI runner disk. The stacks are only read by
+ * the tests (never mutated), so sharing one synthesis per configuration keeps
+ * every assertion unchanged.
+ */
+const stackCache = new Map<string, ApiStack>();
 function apiStack(env: Env, top: Record<string, unknown> = {}): ApiStack {
+  const key = JSON.stringify([env, top]);
+  let stack = stackCache.get(key);
+  if (stack === undefined) {
+    stack = buildApiStack(env, top);
+    stackCache.set(key, stack);
+  }
+  return stack;
+}
+function buildApiStack(env: Env, top: Record<string, unknown>): ApiStack {
   const config = configFor(env, top);
   const prefix = config.envPrefix;
   const app = new App();
@@ -128,8 +147,15 @@ function apiStack(env: Env, top: Record<string, unknown> = {}): ApiStack {
   });
 }
 
+const templateCache = new Map<string, Template>();
 function templateFor(env: Env, top: Record<string, unknown> = {}): Template {
-  return Template.fromStack(apiStack(env, top));
+  const key = JSON.stringify([env, top]);
+  let template = templateCache.get(key);
+  if (template === undefined) {
+    template = Template.fromStack(apiStack(env, top));
+    templateCache.set(key, template);
+  }
+  return template;
 }
 
 const prefixWord = (env: Env): string => (env === 'dev' ? 'Dev' : 'Demo');

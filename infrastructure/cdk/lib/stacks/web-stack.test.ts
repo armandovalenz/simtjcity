@@ -109,14 +109,45 @@ interface WebSystem {
 }
 
 /**
+ * An App that stages assets. `test/global-tmpdir.ts` disables staging suite-wide
+ * through `CDK_CONTEXT_JSON` (which outranks the App's own `context` prop), and
+ * `stagedAssets` below asserts on the staged files, so this App is built with
+ * that variable removed. The web assets are small.
+ */
+function appWithAssetStaging(): App {
+  const saved = process.env['CDK_CONTEXT_JSON'];
+  delete process.env['CDK_CONTEXT_JSON'];
+  try {
+    return new App();
+  } finally {
+    if (saved !== undefined) process.env['CDK_CONTEXT_JSON'] = saved;
+  }
+}
+/**
  * Build the Web_Stack with its real upstream stacks as typed props, exactly as
  * `bin/app.ts` does: the `us-east-1` Web_Cert_Stack for the cross-region viewer
  * certificate, and the Auth/Api/Realtime outputs for the Runtime_Config + CSP.
  */
+const systemCache = new Map<string, WebSystem>();
+/**
+ * Memoized per (env, context). The upstream Auth/Api/Simulation stacks stage
+ * every Lambda dist (about 250 MB per App with built code), and each App's
+ * `cdk.out` lives until the run ends, so rebuilding the same system per test
+ * filled the CI runner disk. The tests only read the system.
+ */
 function webSystem(env: Env, top: Record<string, unknown> = {}): WebSystem {
+  const key = JSON.stringify([env, top]);
+  let system = systemCache.get(key);
+  if (system === undefined) {
+    system = buildWebSystem(env, top);
+    systemCache.set(key, system);
+  }
+  return system;
+}
+function buildWebSystem(env: Env, top: Record<string, unknown>): WebSystem {
   const config = configFor(env, top);
   const prefix = config.envPrefix;
-  const app = new App();
+  const app = appWithAssetStaging();
 
   const webCert = new WebCertStack(app, `${prefix}WebCert`, {
     config,

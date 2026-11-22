@@ -11,6 +11,7 @@ import { createPlacement, localToLngLat, scaleAt, type LngLat } from '../layers/
 import { DEM_TILEJSON_URL, registerDemProtocol, syntheticElevation } from '../testing/dem-protocol';
 import { loadRealFixture, renderBrowserPlayback } from '../testing/browser-harness';
 import { installEventBus } from '../../../shared/events/use-bus';
+import { drawnMatrices } from '../testing/vehicle-instances';
 
 const captured = vi.hoisted(() => ({
   maps: [] as unknown[],
@@ -63,11 +64,10 @@ interface Rendered {
 function renderedVehicles(layer: VehicleLayer, origin: readonly [number, number]): Rendered[] {
   const placement = createPlacement([origin[0], origin[1]]);
   const out: Rendered[] = [];
-  for (const mesh of layer.meshes().values()) {
-    const m = mesh.instanceMatrix.array;
-    for (let k = 0; k < mesh.count; k += 1) {
-      const lngLat = localToLngLat(placement, [m[k * 16 + 12] as number, m[k * 16 + 13] as number]);
-      out.push({ lngLat, heightMeters: (m[k * 16 + 14] as number) / scaleAt(placement, lngLat) });
+  for (const key of layer.meshes().keys()) {
+    for (const m of drawnMatrices(layer, key)) {
+      const lngLat = localToLngLat(placement, [m[12] as number, m[13] as number]);
+      out.push({ lngLat, heightMeters: (m[14] as number) / scaleAt(placement, lngLat) });
     }
   }
   return out;

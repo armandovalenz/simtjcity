@@ -1,0 +1,6 @@
+Pack: Quaternius 'Animated Animales Low Poly' = 'Animal Pack Vol.2 by @Quaternius.zip' (2,069,972 bytes)
+Retrieved: 2026-11-21 from https://opengameart.org/sites/default/files/Animal%20Pack%20Vol.2%20by%20%40Quaternius.zip
+Evidence is the OpenGameArt page, because the downloaded zip contains no licence or readme file (verified by listing the archive).
+OGA page https://opengameart.org/content/animated-animales-low-poly : licence badge 'CC0'; uploader 'quaternius'.
+quaternius.com has no page for this exact pack (its 'Ultimate Animated Animal Pack' is a different pack and was not obtainable, see report).
+Note: pack ships without colours; the dog colour is baked by this project.

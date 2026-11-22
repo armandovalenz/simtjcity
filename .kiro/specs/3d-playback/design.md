@@ -1211,6 +1211,56 @@ This spec declares no wire shape. It reads these contracts.
 
 The decoded memory bound is about 32 MB for four chunks at the frame maximum, plus one chunk in transit from the worker. The benchmark records the measured heap.
 
+## 3D models for vehicles, people and pets (Requirements 24, 25; ADR-014)
+
+### Files and data
+
+```
+apps/web/src/features/playback/
+  assets/
+    vehicles/*.glb, people/*.glb, animals/quaternius-dog.glb   approved Model_Assets (A-38)
+    licenses/                       licence evidence per pack
+    LICENSES.md                     one row per shipped file (24.10)
+    models.manifest.json            bytes + SHA-256 per file, written by catalog.mjs
+    pipeline/people/                MakeHuman generator (unchanged) + catalog.mjs
+    pipeline/vehicles/              candidates.json, vehicles2.json (selection record)
+  models/
+    model-urls.ts                   import.meta.glob('…/*.glb', { query: '?url', eager: true }): URLs only
+    gltf-scene.ts                   CSP-safe GLTFLoader (24.15), disposeScene
+    paint-material.ts               Lambert copies; Body_Paint key shader for textured paint (24.5)
+    vehicle-model-library.ts        loadVehicleModelLibrary, prepareVehicle (24.1 to 24.5, 24.12)
+    skinned-asset.ts                bakeSkinnedAsset: clips → Bone_Texture (25.2)
+    skinned-material.ts             installSkinning: instanced bone-texture skinning + tint lerp (25.2, 25.6)
+    people-library.ts               loadPeopleLibrary for a plan's subset and the dog (25.1, 25.12)
+    ModelsLoadingNote.tsx           "Loading 3D models…" after 400 ms (24.11, 25.11)
+packages/playback/src/
+  vehicle-models.ts (+ vehicle-models-data.ts, generated)      VEHICLE_MODELS, modelScale, forwardBasis,
+                                                               variantIndexFor, bodyColourFor
+  pedestrian-appearance.ts (+ pedestrian-people-data.ts)       PEOPLE, pickPeopleSubset, appearanceFor,
+                                                               dogOffsetMeters, awaySideOf
+```
+
+The pure rules live in Playback_Core so they can be property-tested without WebGL. The catalogue data is generated from the shipped files (`catalog.mjs` reads bounds, forward axes and paint texels with glTF-Transform), so no size is typed by hand.
+
+### Vehicle_Layer with models
+
+- `onAdd` starts `loadVehicleModelLibrary()`; until it resolves, every class draws its box (24.11). Each model is fetched once (a file shared by two variants is fetched once), baked into the scene frame (metres, nose `+y`, base `z = 0`, centred) at the class length with `modelScale`, and its glTF materials are copied to Lambert. The loaded glTF scenes are freed; the baked geometry, materials and textures belong to the library and are freed in `onRemove`.
+- A group key's slot holds one `Draw` per variant: `parts.length` InstancedMeshes sharing one `InstancedBufferAttribute` of matrices and, for Body_Paint parts, one of colours. `update(t)` puts each visible vehicle into `draws[variantIndexFor(vehicleId, n)]`, writes the same matrix as before (position, front-bumper offset, smoothed heading, latitude scale) and the body colour. Draw calls per frame = Σ over drawn variants of their primitives (24.4).
+- Body_Paint: a flat paint material is set to white so the instance colour is the paint; a textured atlas (Kenney, Kay Lousberg) gets a fragment patch that replaces only texels within a hue and saturation window of the model's authored paint texel, scaled by the texel's brightness (24.5, R-26).
+- Failure: a model that fails to load or bake is skipped; a class with no model keeps its box draw. `modelsState()` and `drawStats()` are test hooks; the view logs `PLAYBACK_MODELS_LOADED` or `PLAYBACK_MODELS_UNAVAILABLE` (24.12).
+
+### Pedestrian_Layer with models
+
+- Method (A-41): `bakeSkinnedAsset` plays each catalogue clip with an `AnimationMixer` once at load, and writes, per frame and bone, the matrix `A · meshWorld · bindInverse · boneWorld · boneInverse · bindMatrix` into a float texture (`A` = forward basis and anchor). The patched Lambert vertex shader reads four bone matrices per vertex at two neighbouring rows (`texelFetch`) and blends them by the instance's phase. Per instance: the matrix (position, heading, height scale) and `aAnim = (first row, rows, phase)`.
+- Appearance (25.3 to 25.7): `planPedestrians` now also picks the run's `people` subset and, per path, `appearanceFor(seed, index, subset, heightScale)` from a separate stream: person, clip, tints and Dog_Walker. The path's walk speed is the clip's `nativeSpeedMps × heightScale` and its phase advances by distance over stride.
+- Dogs (25.7, 25.8): `dogOffsetMeters(heading, awaySide, forward)` places the dog 0.75 m to the away side and 0.45 m ahead. `awaySideOf` reads the `L`/`R` of an `sw:` sidewalk ID and otherwise keeps the seeded side. The leash is one `LineSegments` for all dogs, from the baked hand position on the dog's side to the baked neck position.
+- Culling: figures are drawn only when they project within the canvas plus 96 px, so off-screen figures cost no instance.
+- Fallback (25.12): a failed person borrows a loaded one (neutral tints); with nothing loaded the plain figures of Requirement 23 are built.
+
+### Content-Security-Policy (24.15, A-45)
+
+The GLBs are same-origin (`connect-src 'self'`). Embedded images are decoded with TextureLoader through a GLTFLoader plugin, because the default ImageBitmapLoader `fetch()`es the `blob:` URL and the deployed `connect-src` has no `blob:`; `img-src` has `blob:` and `data:`. `gltf-csp.browser.test.ts` shows the default loader's violation and the plugin's clean load. No Draco, meshopt or KTX2 extension is used (`assets-licences.test.ts`).
+
 ## Correctness Properties
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
@@ -1439,6 +1489,18 @@ Target: `stepFollow`. **Validates: Requirements 22.7, 22.25**
 *For any* generated track window, vehicle and time `t`, `sampleSmoothedHeading` returns a value on the shortest arc between the smallest and largest of the sampled window headings when those lie within a half circle, equals the raw heading for a window of constant heading, returns the same value on a repeated call and after a fresh clock `seek(t)`, and `smoothHeading` of a constant list returns that heading normalized to [0, 360).
 Target: `smoothHeading`, `sampleSmoothedHeading`. **Validates: Requirements 21.21, 22.26**
 
+### Property 35: Model variant and body colour depend only on the vehicle ID
+*For any* `vehicleId` string of up to 24 characters, variant count in [1, 40] and model class, `variantIndexFor` returns the same integer on every call, in [0, count), and `bodyColourFor` returns the same value on every call: `null` for a class with an empty palette (taxi), otherwise a colour of that class's palette.
+Target: `variantIndexFor`, `bodyColourFor`. **Validates: Requirements 24.6**
+### Property 36: A scaled model measures the SUMO length and a plausible height
+*For any* Model_Variant of the catalogue and length in [0.5, 30] m, `scaledSize` returns that length (within 1e-6) and a height inside the class range of `VEHICLE_HEIGHT_RANGE_METERS`, and every scale factor is positive.
+Target: `modelScale`, `scaledSize`. **Validates: Requirements 24.8**
+### Property 37: The forward basis is a rotation that puts the nose on +y
+*For any* forward axis in `+x`, `-x`, `+z`, `-z` and vector with components in [-10, 10], `applyForwardBasis` keeps the vector's length (within 1e-6) and maps the unit forward axis to `(·, 1, ·)`.
+Target: `forwardBasis`, `applyForwardBasis`. **Validates: Requirements 24.9**
+### Property 38: A dog stays beside its walker on the side away from the road
+*For any* path bearing in [0, 360), away side ±1 and walking direction, the walker's heading being the bearing (forward) or the bearing + 180 (back), `dogOffsetMeters` is at most 1 m from the walker and its component along the path's away normal (the right normal times the away side, built independently in the test) equals `DOG_LATERAL_METERS`.
+Target: `dogOffsetMeters`. **Validates: Requirements 25.8**
 ## Error Handling
 
 Every user-visible error renders through the shell `ErrorMessage` (Error_Presenter) or a `playback` catalog string, with `t('errors.reference', { correlationId })` where a correlation ID exists. Every error path renders no vehicles and no telemetry dots, and sets the data-mode slot to `NO_RUN`.
@@ -1495,9 +1557,9 @@ PBT applies to Playback_Core and to the placement and logging modules, because t
 
 ### Property-based tests
 
-- **Library and budget.** `fast-check` with the repo's central configuration (`fc.configureGlobal` in `vitest.setup.ts`, 100 runs, seed reported on failure). No property overrides the budget. Each of Properties 1 to 34 is one test.
+- **Library and budget.** `fast-check` with the repo's central configuration (`fc.configureGlobal` in `vitest.setup.ts`, 100 runs, seed reported on failure). No property overrides the budget. Each of Properties 1 to 38 is one test.
 - **Naming.** Each test is named `Property N: <title>` and carries a comment `Feature: 3d-playback, Property N: <property text>` and `Validates: Requirements X.Y`.
-- **Location.** Properties 1, 3 to 18 run in `packages/playback/src/*.test.ts` under `pnpm --filter @simtj/playback test` (12.3). Properties 21 to 24 run in `packages/playback/src/*.test.ts` under `pnpm --filter @simtj/playback test` (`clock.property-21`, `icon-class.property-22`, `replay-frame.property-23`, `view-switch.property-24`). Properties 25 to 29 and 31 to 34 run in `packages/playback/src/*.test.ts` (`camera-rig`, `focus-targets`, `pedestrians`, `pedestrian-fallback`, `heading-smooth`, and `camera-mode` for Property 28), and Property 30 in `scene-summary.property-30.test.ts`, all under `pnpm --filter @simtj/playback test`. Property 2 runs in `apps/web/src/features/playback/layers/placement.test.ts`, Property 19 in `logging.test.ts` and Property 20 in `session/live-feed-binding.test.ts` (stubbed App_Event_Bus with `on`, `subscribe` and `get`), under `pnpm --filter @simtj/web test`. The placement test imports `MercatorCoordinate` from `maplibre-gl`. If the v6 ESM build cannot load in the Vitest `jsdom` environment, the test moves to `test:browser`, which is Vitest browser mode in the shell (WS-8).
+- **Location.** Properties 1, 3 to 18 run in `packages/playback/src/*.test.ts` under `pnpm --filter @simtj/playback test` (12.3). Properties 21 to 24 run in `packages/playback/src/*.test.ts` under `pnpm --filter @simtj/playback test` (`clock.property-21`, `icon-class.property-22`, `replay-frame.property-23`, `view-switch.property-24`). Properties 25 to 29 and 31 to 34 run in `packages/playback/src/*.test.ts` (`camera-rig`, `focus-targets`, `pedestrians`, `pedestrian-fallback`, `heading-smooth`, and `camera-mode` for Property 28), and Property 30 in `scene-summary.property-30.test.ts`, all under `pnpm --filter @simtj/playback test`. Properties 35 to 37 run in `vehicle-models.properties-35-37.test.ts` and Property 38 in `pedestrian-appearance.property-38.test.ts`, under the same command. Property 2 runs in `apps/web/src/features/playback/layers/placement.test.ts`, Property 19 in `logging.test.ts` and Property 20 in `session/live-feed-binding.test.ts` (stubbed App_Event_Bus with `on`, `subscribe` and `get`), under `pnpm --filter @simtj/web test`. The placement test imports `MercatorCoordinate` from `maplibre-gl`. If the v6 ESM build cannot load in the Vitest `jsdom` environment, the test moves to `test:browser`, which is Vitest browser mode in the shell (WS-8).
 - **Generators.** `packages/playback/src/testing/arbitraries.ts` builds the track-window, clock-op, chunk-layout and ramp arbitraries. They use the `TrajectoryChunk`, `TelemetrySample` and `BboxWgs84` arbitraries from `@simtj/contracts/testing`, so generated documents are contract-valid. Generators include unknown `vehicleType` strings, headings outside `[0, 360)` before the pre-pass, and fractional sample intervals.
 - **Counterexamples.** A shrunk failure is fixed and committed as an example test, never deleted or weakened.
 
@@ -1533,6 +1595,9 @@ PBT applies to Playback_Core and to the placement and logging modules, because t
 | Camera controls and follow (21.17 to 21.22, 22.4 to 22.9) | A spy map: drag orbits, right and Shift drag pan, scroll zooms, double-click calls `centerOn`; `dragPan`, `dragRotate` and `doubleClickZoom` are off and restored on `dispose`. Camera operations work with the clock paused and never call `play`, `pause` or `seek`. A seek or scrub cuts (`jumpTo`), at any distance. A drag ends follow and shows "Resume follow"; zoom does not; "Resume follow" re-enters the same vehicle or hides with the 22.10 announcement. `onFrame` receives the wall delta and speed, and a test with a 16x clock and 16 ms wall frames shows a camera step equal to the 16 ms step, not 256 ms. Presets set the documented pitch, zoom and bearing, "Follow" is disabled with no visible vehicle, and each preset announces once. |
 | Pedestrians (23.1 to 23.17) | The plan for a fixture `runId` and the Zona Río roads is byte-identical across two builds and differs for another `runId`. A fake map: the layer id, `renderingMode: '3d'`, 3 `InstancedMesh` objects, `mesh.count` equal to the plan count at 10 and at 300 figures, `renderer.info.render.calls` constant. `onRemove` and two replays leave `renderer.info.memory` at its pre-mount values. Toggle default off, `aria-pressed`, label text visible while on, not shown while off, not mounted in `LIVE` or on error. No pedestrian module imports a traffic module (lint fixture). No storage API is touched by the toggle. The 23.16 and 23.19 announcements fire once. |
 | Pedestrian speed and fade (23.25 to 23.27) | At 16x for 10 s of wall time the figure positions change every frame and the `τ` advance equals 4 s, not 160 s. Paused: no change. After a seek the state equals the state at the clock time. Zoom 12 gives opacity 0 and no draw calls, zoom 17 gives opacity 1, the Pedestrian_Label stays visible at zoom 12 with the toggle on. |
+| Vehicle models (24) | `vehicle-models.test.ts`: every class has a model and the generic group none; the coach and second city bus share one file; taxis keep their paint; every model draws at its SUMO length with a passenger width in 1.7 to 2.1 m; each class has a distinct size signature (24.7); 1,000 IDs cover every variant. `vehicle-model-library.test.ts` (jsdom): `prepareVehicle` on an in-memory scene for each forward axis puts the nose on `+y`, the base on `z = 0` and the length on the SUMO length; only paint is marked paint and turned white; a rejecting loader is counted as failed and never throws; a shared file is fetched once. `vehicle-layer.models.browser.test.ts` (real WebGL2, injected library): draw calls equal drawn variants × primitives at 10 and 300 vehicles and equal `renderer.info.render.calls`; each vehicle sits in the variant its ID picks; only the paint mesh has an instance colour and all meshes of a variant share one matrix attribute; an unknown type keeps its box; `onRemove` returns memory to zero. |
+| Model files (24.10, 25.10, 24.15) | `assets-licences.test.ts`: every shipped GLB has one CC0 row in `LICENSES.md` with an existing evidence file; `models.manifest.json` matches the bytes and SHA-256 on disk; only drawn files are shipped; no Draco, meshopt or KTX2 extension. |
+| People and pets (25) | `pedestrian-appearance.test.ts`: 28 people with a Walk clip; a run's subset has 12 people and an adult; appearance is deterministic with speed and stride from the clip; tints are in the palettes, elders grey; about 8% of adults walk a dog and no child does; `awaySideOf` reads `L`/`R`; the plan caps at 600 and counts dogs. `people-library.browser.test.ts` (real WebGL2): a person and the dog load and bake; a red tint on the garments shows red pixels; all 28 people bake; a rejecting loader is counted. |
 | Pedestrian fallback loop (23.19, 23.20) | With a fake `raf` and frame times at 15 fps with the layer on: the first tick turns it off, clears the ring buffer and does not change the vehicle count; the next tick with low fps and the layer off applies 6.5. The layer never turns on again without the toggle. |
 
 ### Browser and integration tests
@@ -1541,6 +1606,10 @@ PBT applies to Playback_Core and to the placement and logging modules, because t
 - **Terrain surface (14.13, integration).** Browser mode with a local `raster-dem` fixture served through `page.route`, so no paid tiles are needed: every rendered vehicle base height is within 0.5 m of `queryTerrainElevation` at its position (divided by exaggeration, times `TERRAIN_EXAGGERATION`).
 - **Accessibility (10.7, 10.11).** A Playwright test of the 3D view with axe-core: zero serious or critical violations, for a `SUCCEEDED` replay and for the WebGL fallback. The same test runs on the Replay 2D controls, legend and disclosure (the map slot is `role="img"`, A-25).
 - **Replay 2D fixture test.** In `test:browser` with real MapLibre: the Vehicle_Layer_2D on a blank style replays `fixtures/zona-rio/run-baseline/` (X-08): at the first frame every vehicle feature coordinate equals the decoded frame position, the `REPLAY` label is set and no `LIVE` is possible, and Loop on wraps at the run duration and keeps playing. The composed page with the real `SumoNetworkView` is tested by `web-shell-agent` (X-12) once X-11 merges.
+- **Vehicle models over the replay fixture (24.1, 24.4, 24.12).** `integration/vehicle-models.browser.test.tsx`, real MapLibre and WebGL2 over the committed baseline: the models load, every drawn instance is a vehicle of the frame and draw calls stay within the variant meshes; with the loader forced to fail, the boxes draw (one mesh per key) and `PLAYBACK_MODELS_UNAVAILABLE` is logged.
+- **People and dogs over the replay fixture (25.1, 25.2, 23.21).** `integration/pedestrians.browser.test.tsx`: at zoom 17 the models are drawn (`drawStats().mode === 'models'`) with no GL error and at least one figure projects inside the viewport through the layer's own camera; renderer memory returns to zero after two toggles; the vehicle matrices are unchanged by the figures.
+- **CSP (24.15).** `models/gltf-csp.browser.test.ts`: under a meta CSP with the deployed `connect-src` and `img-src`, the CSP-safe loader loads textured vehicles and people with no violation, and the default loader produces the `connect-src` `blob:` violation that motivates it.
+- **Screenshots (supporting material only).** `integration/app-shots.browser.test.tsx`, opt-in with `VITE_SIMTJ_APP_SHOTS=1`, captures two 1600 × 900 views of the real PlaybackView over the fixture to `apps/web/test-results/app-shots/`.
 - **E2E boundary.** `tests/e2e` (owned by `integration-owner`) covers the G4 path. This spec supplies the page objects.
 
 ### Performance evidence (Requirements 6, 14.19)
@@ -1619,6 +1688,9 @@ pnpm --filter @simtj/web bench:playback -- --view 2d   # Replay 2D benchmark (Re
 | X-16 | `contracts-agent`, `simulation-agent` (optional, not blocking) | An `edgeId` per vehicle in `TrajectoryChunk` frames, or a vehicle-to-edge index artifact. | 22.16 attributes a stopped cluster to an edge only by nearest-edge snapping. Not an edit by this spec. |
 | X-17 | `geo-agent` (resolved for sidewalks, P-1; road class still open) | Sidewalk geometry per network revision (`sidewalks.geojson`, manifest role `sidewalks`, DC-46, G-2 and G-3 merged on `feat/3d-playback-sidewalks`). A road class property in the roads artifact (OQ-5, proposal C-2) is still open. | 23.5 walks the sidewalk lines when the revision has them and falls back to offset centerlines otherwise (23.28). The fallback still cannot skip motorway-class edges. |
 | X-14 | `web-shell-agent` | The new `playback` catalog keys (section "Message_Catalog keys added") with `es-MX` review, added to the X-05 request. | Shared files, serialized PRs. |
+| X-20 | `web-shell-agent` | Shell catalog keys (`es-MX`, `en-US`): `playback.scene.modelsLoading` "Loading 3D models…" / "Cargando modelos 3D…", `playback.scene.ambientPets` "Ambient pets, not simulated: {count}" / "Mascotas ambientales, no simuladas: {count}", and a new value for `playback.pedestrians.label` "Ambient pedestrians and pets, not simulated" / "Peatones y mascotas ambientales, no simulados" (also used by `playback.pedestrians.summary` as its prefix). Until then the first two are held in `scene/scene-catalog.ts` and the label keeps its current text. | 24.11, 25.7, 25.11, A-46 |
+| X-21 | `web-shell-agent` | `apps/web/vitest.browser.config.ts` `optimizeDeps.include`: add `three/addons/loaders/GLTFLoader.js`, so a browser test that loads a model never triggers a late dependency re-optimization. The tests pass today without it. | 24, 25 tests |
+| X-22 | `infra-agent` (optional, not blocking) | `connect-src` may gain `blob:` (only `blob:`, no host) in `infrastructure/cdk/lib/csp.ts` so GLTFLoader can decode embedded textures with ImageBitmap off the main thread. Not required: the TextureLoader plugin works under today's policy (A-45). | 24.15 |
 
 ## Risks
 

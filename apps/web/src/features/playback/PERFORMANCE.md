@@ -123,6 +123,43 @@ The smoothed vehicle heading (Requirement 21 criterion 21) is on by default. The
 run has been taken, so the cost is not measured. If a human run records an fps failure, switch the
 default to the raw heading.
 
+## 3D models (ADR-014, Requirements 24 and 25): not measured
+
+Vehicles, people and the dog are drawn from glTF models (task 47). **No benchmark row has been run
+with the models**, and the benchmark was not run for this change. The grid gains a `Models` column
+(`models`, or `boxes` with `SIMTJ_BENCH_MODELS=0`, read by the test build through `?models=0`), so a
+human can measure the models' cost by comparing two runs (task 47.12).
+
+| Vehicles | Terrain | Pedestrians  | Models | fps p50      | fps p5       | JS heap peak | Model load   |
+| -------- | ------- | ------------ | ------ | ------------ | ------------ | ------------ | ------------ |
+| 100      | off     | off          | models | not measured | not measured | not measured | not measured |
+| 300      | off     | off          | models | not measured | not measured | not measured | not measured |
+| 300      | on      | off          | models | not measured | not measured | not measured | not measured |
+| 100      | off     | on (600 cap) | models | not measured | not measured | not measured | not measured |
+| 300      | off     | on (600 cap) | models | not measured | not measured | not measured | not measured |
+| 300      | on      | on (600 cap) | models | not measured | not measured | not measured | not measured |
+
+Observed in the browser tests, not benchmark numbers (Chromium headless, SwiftShader software WebGL,
+Apple M-series laptop, local Vite server, committed `baseline-real` fixture at 2,600 s, 2026-11-22):
+
+| What                                               | Before (boxes, plain figures) | With models                                   |
+| -------------------------------------------------- | ----------------------------- | --------------------------------------------- |
+| Vehicle draw calls, 59 vehicles in 2 classes       | 2 (one per class)             | 17 (one per drawn variant)                    |
+| Pedestrian draw calls, street view, 3 people 1 dog | 3                             | 23 (variants × material slots + leash)        |
+| Vehicle model load (30 variants, 29 files)         | n/a                           | 682 to 708 ms                                 |
+| People and dog load (12 people + dog, 13 files)    | n/a                           | 75 to 77 ms (files cached by the test server) |
+
+Draw calls are bounded by the variants, not the counts: at most 30 vehicle calls (one per variant), and
+at most about 7 per person variant (one per textured slot) × 12 + 1 dog + 1 leash for the figures.
+Bone textures (computed, not measured): 151,671 bytes per person on average, about 1.8 MB for a run's
+12, 76,800 bytes for the dog.
+
+Bytes (production `vite build`, measured 2026-11-22): the `playback` JavaScript chunk grows from
+683,625 to 826,321 bytes (179,704 to 218,261 gzip), for GLTFLoader and the generated catalogues. The
+models are separate hashed files fetched on demand: vehicles 3,349,036 bytes (29 files, loaded when 3D
+playback opens), people 16,182,936 bytes (28 files, a run loads its 12 when the pedestrian toggle
+turns on), dog 117,280 bytes. None of them is fetched at app start.
+
 ## Lighting and shadows (P2, not started)
 
 | Item                            | Status       | Evidence                                                                                            |

@@ -1,0 +1,10 @@
+poly.pizza model pages, retrieved 2026-11-22. Each page shows the line '... format • Public Domain (CC0)' (text extracted from page HTML) and links https://creativecommons.org/publicdomain/zero/1.0/.
+
+q-car-a: https://poly.pizza/m/Cz6yDaUcM9  author=Quaternius  licence line='Public Domain (CC0)'  glb=https://static.poly.pizza/59a67a6c-490e-472e-bae6-5a4d2541f1c7.glb
+q-suv: https://poly.pizza/m/xsMtZhBkxL  author=Quaternius  licence line='Public Domain (CC0)'  glb=https://static.poly.pizza/e5fbf2ee-5c9e-47d5-8ab6-80cacd463baa.glb
+q-sports-b: https://poly.pizza/m/OyqKvX9xNh  author=Quaternius  licence line='Public Domain (CC0)'  glb=https://static.poly.pizza/e6410e19-a88f-4158-bc91-c19fccf85028.glb
+q-taxi: https://poly.pizza/m/x43lOScTpN  author=Quaternius  licence line='Public Domain (CC0)'  glb=https://static.poly.pizza/3622a7bf-f213-44c8-8949-c1bdd1e961a9.glb
+kay-hatchback: https://poly.pizza/m/BG0KAhmGDt  author=Kay Lousberg  licence line='Public Domain (CC0)'  glb=https://static.poly.pizza/7dc33135-12c6-4de4-b5f9-cf445fd35994.glb
+kay-stationwagon: https://poly.pizza/m/vTTTjDoxhV  author=Kay Lousberg  licence line='Public Domain (CC0)'  glb=https://static.poly.pizza/840253f1-676f-4d91-bd5c-9c6e3647ba73.glb
+kay-taxi: https://poly.pizza/m/u5PhZQ35XG  author=Kay Lousberg  licence line='Public Domain (CC0)'  glb=https://static.poly.pizza/f3892479-91f2-4407-939e-f169c51467a3.glb
+alice-motorcycle: https://poly.pizza/m/j20srJUjpB  author=AliceCassie  licence line='Public Domain (CC0)'  glb=https://static.poly.pizza/3ff04d85-dfe6-487c-b01d-5ce92103cf30.glb

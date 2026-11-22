@@ -1,0 +1,5 @@
+https://kaylousberg.itch.io/city-builder-bits (retrieved 2026-11-22)
+Quoted: "Free for personal and commercial use, no attribution required. (CC0 Licensed)"
+Quoted: "These assets are CC0 so you can use them freely"
+Quoted: "Asset license: Creative Commons Zero v1.0 Universal"
+Note: the three Kay Lousberg cars (hatchback, stationwagon, taxi) were taken from poly.pizza (Kay Lousberg, 'Public Domain (CC0)'), not from the itch zip; the itch zip download was not fetched (itch.io returned 403 to scripted requests).

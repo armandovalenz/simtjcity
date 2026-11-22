@@ -29,7 +29,12 @@ import { CongestionLegend } from './layers/CongestionLegend';
 import { mountHighlightLayer, type HighlightLayer } from './layers/highlight-layer';
 import { LAYER_IDS } from './layers/layer-ids';
 import { mountTelemetryLayer, type TelemetryLayer } from './layers/telemetry-layer';
-import { createVehicleLayer, type FrameStats, type VehicleLayer } from './layers/vehicle-layer';
+import {
+  createVehicleLayer,
+  type FrameStats,
+  type ModelsState,
+  type VehicleLayer,
+} from './layers/vehicle-layer';
 import { enterSharedView, setSelectedEdge, writeSharedView } from './session/shared-view';
 import type { RoadsIndex } from './session/roads';
 import { createElevationSampler } from './terrain/elevation-sampler';
@@ -39,7 +44,11 @@ import { startPlaybackLoop } from './controls/playback-loop';
 import type { AnnounceValues, CameraController } from './camera/camera-controller';
 import { mountCamera } from './camera/camera-mount';
 import { studyBoundsOf } from './camera/study-bounds';
-import { createPedestrianLayer, type PedestrianLayer } from './layers/pedestrian-layer';
+import {
+  createPedestrianLayer,
+  type PedestrianLayer,
+  type PedestrianModelsState,
+} from './layers/pedestrian-layer';
 import type { PlaybackKey } from './playback-key';
 import { bindCanvasKeys } from './controls/canvas-keys';
 import { keyToAction } from './controls/keymap';
@@ -83,6 +92,10 @@ export interface SceneLayersProps {
   /** Ambient pedestrians (Requirement 23): mounted only when `pedestrianPlan` is set. */
   pedestrianPlan: PedestrianPlan | null;
   onPedestriansAutoOff: () => void;
+  /** Where the vehicle model load stands (24.11, 24.12). */
+  onVehicleModels?: (state: ModelsState) => void;
+  /** Where the people and dog model load stands (25.11, 25.12). */
+  onPedestrianModels?: (state: PedestrianModelsState) => void;
 }
 
 /**
@@ -93,6 +106,17 @@ function smoothHeadingDefault(): boolean {
   return !(
     import.meta.env.MODE === 'test' &&
     new URLSearchParams(window.location.search).get('smoothHeading') === '0'
+  );
+}
+
+/**
+ * The ADR-014 models are on. Only the test build, which the benchmark runs, reads `?models=0` to draw
+ * the boxes and plain figures instead, so the models' cost can be measured; production never reads it.
+ */
+function modelsDefault(): boolean {
+  return !(
+    import.meta.env.MODE === 'test' &&
+    new URLSearchParams(window.location.search).get('models') === '0'
   );
 }
 
@@ -147,6 +171,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
       origin: [p.origin[0], p.origin[1]],
       clock,
       smoothHeading: smoothHeadingDefault(),
+      useModels: modelsDefault(),
       elevation: () => (map.getTerrain() === null ? null : createElevationSampler(map)),
       onError: (e) => {
         latest.current.onLayerError(e);
@@ -164,6 +189,9 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
       onFrameStats: (s) => {
         statsRef.current = { shown: s.shownCount, total: s.totalCount };
         latest.current.onFrameStats(s);
+      },
+      onModelsState: (state) => {
+        latest.current.onVehicleModels?.(state);
       },
     });
     map.addLayer(layer, firstSymbolId(map));
@@ -319,8 +347,12 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
       clock: p.clock,
       elevation: () => (map.getTerrain() === null ? null : createElevationSampler(map)),
       reducedMotion: () => latest.current.reducedMotion,
+      useModels: modelsDefault(),
       onError: (e) => {
         latest.current.onLayerError(e);
+      },
+      onModelsState: (state) => {
+        latest.current.onPedestrianModels?.(state);
       },
     });
     const before =

@@ -1,0 +1,10 @@
+Licence evidence: RG Poly 'Cartoon City Massive Pack - Characters' (City Character Pack), FREE version
+Page: https://rg-poly.itch.io/cartoon-city-massive-pack-characters   Retrieved 2026-11-21
+The downloaded 'Characters Free.zip' (14 MB, 90 entries) contains no licence file (FBX, glTF, one PNG atlas only).
+The licence evidence is therefore the itch.io page. Verbatim lines from the page:
+  "Free Version Include 17 Characters with all animations in FBX and gLTF"
+  "CC0 Licensed. Free for personal and commercial use, no attribution required."
+  Asset license field: "Creative Commons Zero v1.0 Universal"
+  Download section: "Characters Free.zip 14 MB" (listed under 'Download demo'); the full pack needs a $9 purchase.
+Note: the zip holds 16 characters, the page says 17. File names Character_Z_* suggest zombie variants (not checked visually).
+Page-vs-pack gap: a CC0 statement on a web page, not a signed file inside the pack. Re-check the page before shipping.

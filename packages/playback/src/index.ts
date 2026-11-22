@@ -26,4 +26,6 @@ export * from './camera-mode.js';
 export * from './heading-smooth.js';
 export * from './focus-targets.js';
 export * from './pedestrians.js';
+export * from './pedestrian-appearance.js';
+export * from './vehicle-models.js';
 export * from './pedestrian-fallback.js';

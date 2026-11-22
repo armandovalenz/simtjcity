@@ -112,8 +112,8 @@ export const FOCUS_LIST_SIZE = 5;
 export const FOCUS_PADDING_METERS = 15;
 /** Smallest extent on each axis of a framed target (22.18). Hypothesis: comfort check. */
 export const FOCUS_MIN_EXTENT_METERS = 60;
-/** Most ambient pedestrians (23.6). Hypothesis: confirmed or replaced by PERFORMANCE.md. */
-export const MAX_AMBIENT_PEDESTRIANS = 300;
+/** Most ambient pedestrians (23.6, raised from 300 by 25.9). Hypothesis: confirmed or replaced by PERFORMANCE.md. */
+export const MAX_AMBIENT_PEDESTRIANS = 600;
 /** Most ambient pedestrians per kilometre of road (23.6). Hypothesis: PERFORMANCE.md review. */
 export const PEDESTRIANS_PER_KILOMETER = 12;
 /** Walking speed of an ambient pedestrian (23.5). Hypothesis: PERFORMANCE.md review. */
@@ -124,3 +124,7 @@ export const PEDESTRIAN_SIDEWALK_OFFSET_METERS = 5.0;
 export const PEDESTRIAN_MIN_EDGE_METERS = 20;
 /** Distance of one walking stride, used for the walk-cycle phase (23.3). Hypothesis: PERFORMANCE.md review. */
 export const PEDESTRIAN_STRIDE_METERS = 1.4;
+/** Different people models one run uses, so draw calls and downloaded bytes stay bounded (25.4). */
+export const PEDESTRIAN_VARIANTS_PER_RUN = 12;
+/** Share of adult figures that walk a dog (25.7). */
+export const PEDESTRIAN_DOG_WALKER_FRACTION = 0.08;

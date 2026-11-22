@@ -1,0 +1,6 @@
+Pack: Quaternius 'LowPoly Public Transport' (zip: Public Transport_0.zip, 1,411,819 bytes)
+Retrieved: 2026-11-21 from https://opengameart.org/sites/default/files/Public%20Transport_0.zip
+Evidence is the OpenGameArt page, because the downloaded zip contains no licence or readme file (verified by listing the archive).
+OGA page https://opengameart.org/content/lowpoly-public-transport : licence badge 'CC0' linking https://creativecommons.org/publicdomain/zero/1.0/ ; uploader 'quaternius'.
+Author site https://quaternius.com/packs/publictransport.html : 'Public Transport Pack ... License CC0'.
+Note: the pack ships without material colours (all materials default grey); colours in candidates are a palette baked by this project, see candidates.json bakedPalette.

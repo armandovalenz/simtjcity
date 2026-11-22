@@ -27,6 +27,9 @@ export const PLAYBACK_LOG_CATEGORIES = [
   'PLAYBACK_TRANSIT_INCONSISTENT',
   'PLAYBACK_PEDESTRIANS_AUTO_OFF',
   'PLAYBACK_SIDEWALKS_UNAVAILABLE',
+  // ADR-014 models (Requirements 24.12, 25.12): a load that fell back to boxes or to no figures
+  'PLAYBACK_MODELS_LOADED',
+  'PLAYBACK_MODELS_UNAVAILABLE',
 ] as const;
 export type PlaybackLogCategory = (typeof PLAYBACK_LOG_CATEGORIES)[number];
 
@@ -73,6 +76,8 @@ const LEVELS: Readonly<Record<PlaybackLogCategory, LogLevel>> = {
   PLAYBACK_TRANSIT_INCONSISTENT: 'warn',
   PLAYBACK_PEDESTRIANS_AUTO_OFF: 'info',
   PLAYBACK_SIDEWALKS_UNAVAILABLE: 'warn',
+  PLAYBACK_MODELS_LOADED: 'info',
+  PLAYBACK_MODELS_UNAVAILABLE: 'warn',
 };
 
 const NUMERIC = [

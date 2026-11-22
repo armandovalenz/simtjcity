@@ -53,6 +53,11 @@ const CORS = {
  * the test build only, through the `smoothHeading=0` query parameter.
  */
 const SMOOTH_HEADING = process.env['SIMTJ_BENCH_SMOOTH_HEADING'] !== '0';
+/**
+ * `SIMTJ_BENCH_MODELS=0` draws the box meshes and plain figures instead of the ADR-014 models, so the
+ * cost of the models can be measured by comparing two runs (task 47.12). Read through `models=0`.
+ */
+const MODELS = process.env['SIMTJ_BENCH_MODELS'] !== '0';
 const SOURCE = (process.env['SIMTJ_BENCH_SOURCE'] ?? 'synthetic') === 'real' ? 'real' : 'synthetic';
 const PLAY_SECONDS = Math.max(5, Number(process.env['SIMTJ_BENCH_PLAY_SECONDS'] ?? 60));
 const SAMPLE_EVERY_SECONDS = 5;
@@ -348,7 +353,7 @@ async function measure(page: Page, scenario: Scenario, served: ServedRun): Promi
   });
   const established = await page.evaluate((t) => window.__simtjSessionHook?.establish(t), tokens());
   expect(established, 'the test-build session hook accepts the bench tokens').toEqual({ ok: true });
-  const url = `/projects/${PROJECT_ID}/playback?runId=${served.runId}${SMOOTH_HEADING ? '' : '&smoothHeading=0'}`;
+  const url = `/projects/${PROJECT_ID}/playback?runId=${served.runId}${SMOOTH_HEADING ? '' : '&smoothHeading=0'}${MODELS ? '' : '&models=0'}`;
   await page.evaluate((target) => {
     window.history.pushState({}, '', target);
     window.dispatchEvent(new PopStateEvent('popstate'));
@@ -408,6 +413,7 @@ async function measure(page: Page, scenario: Scenario, served: ServedRun): Promi
     vehiclesTarget: scenario.vehicles,
     terrain: scenario.terrain,
     pedestrians: scenario.pedestrians,
+    models: MODELS ? 'models' : 'boxes',
     pedestrianCount:
       scenario.pedestrians === 'on'
         ? await readNumber(page, 'Ambient pedestrians, not simulated')

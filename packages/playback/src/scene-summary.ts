@@ -43,7 +43,10 @@ export interface SceneSummaryModel {
   /** Present while the SUMO scene (or its fallback) is shown. */
   scene?: SceneSummaryScene;
   /** Ambient pedestrians, counted apart from every vehicle count (23.9, 23.23). */
-  ambient: { count: number } | null;
+  ambient: {
+    count: number;
+    /** Dogs walked by some figures, counted apart from the people (25.7). */ dogs?: number;
+  } | null;
   camera: SceneSummaryCamera;
 }
 
@@ -64,6 +67,7 @@ export function buildSceneSummary(i: {
   terrainOn: boolean;
   scene?: SceneSummaryScene;
   ambientCount?: number | null;
+  ambientDogCount?: number | null;
   camera?: SceneSummaryCamera;
 }): SceneSummaryModel {
   const perGroup = i.groups.order
@@ -80,7 +84,14 @@ export function buildSceneSummary(i: {
     terrainNote: i.terrainOn,
     ...(i.scene === undefined ? {} : { scene: i.scene }),
     ambient:
-      i.ambientCount === null || i.ambientCount === undefined ? null : { count: i.ambientCount },
+      i.ambientCount === null || i.ambientCount === undefined
+        ? null
+        : {
+            count: i.ambientCount,
+            ...(i.ambientDogCount === null || i.ambientDogCount === undefined
+              ? {}
+              : { dogs: i.ambientDogCount }),
+          },
     camera: i.camera ?? { mode: 'free' },
   };
 }

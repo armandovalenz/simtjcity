@@ -245,6 +245,16 @@ describe('Feature: 3d-playback, benchmark report', () => {
       'fps p50 >= 30 and p5 >= 20 at 300 vehicles with pedestrians on (A-33)',
     );
   });
+  it('adds a Models column: boxes for older rows, models when recorded (24, 25)', () => {
+    const older = summarize(measurement());
+    const withModels = summarize(
+      measurement({ models: 'models', pedestrians: 'on', pedestrianCount: 600 }),
+    );
+    const text = formatReport([older, withModels], ENV);
+    expect(text).toContain('| Models |');
+    expect(text).toMatch(/\| boxes \|/);
+    expect(text).toMatch(/on \(600 figures\) \| models \|/);
+  });
   it('without a pedestrians-on row the A-33 hypothesis stays "not measured", never met (6.4)', () => {
     const byName = Object.fromEntries(
       evaluateHypotheses([summarize(measurement())], ENV).map((r) => [r.name, r.status]),

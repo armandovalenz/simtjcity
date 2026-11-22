@@ -7,6 +7,7 @@ import { ErrorMessage, buttonClass } from '../../../shared';
 import { useId, useRef, type ReactElement } from 'react';
 import { CreateScenarioDialog } from '../area-mode/CreateScenarioDialog';
 import { useEditorT, type EditorMessageKey } from '../i18n/editor-messages';
+import { WorkingIndicator } from '../shared-ui/WorkingIndicator';
 import { useSetupFocus } from '../setup/focus/setup-focus';
 import type { ZoneSet } from '../session/editor-state';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
@@ -316,15 +317,18 @@ export function DefaultDemandPanel(): ReactElement | null {
     demandBody = <ErrorMessage error={details.error} />;
   } else {
     demandStatus = t('editor.prep.demand.building');
-    demandBody = (
-      <p role="status" className={BODY_TEXT}>
-        {building
-          ? dd.poll.kind === 'exhausted'
-            ? t('editor.defaultDemand.stillBuilding')
-            : t('editor.defaultDemand.building')
-          : t('editor.defaultDemand.loading')}
-      </p>
-    );
+    demandBody =
+      building && dd.poll.kind === 'exhausted' ? (
+        <p role="status" className={BODY_TEXT}>
+          {t('editor.defaultDemand.stillBuilding')}
+        </p>
+      ) : (
+        <WorkingIndicator
+          variant="inline"
+          label={building ? t('editor.defaultDemand.building') : t('editor.defaultDemand.loading')}
+          showElapsed={building}
+        />
+      );
   }
   const canCreate = availability['createScenario.open'];
   const baseName = t('editor.prep.scenario.name');

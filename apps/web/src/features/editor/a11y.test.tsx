@@ -87,12 +87,14 @@ describe('Feature: 2d-editor text twins (Requirements 7.2 to 7.4, 15.12, 20.19, 
     expect(
       await screen.findByRole('listbox', { name: 'Road segments and intersections you can edit' }),
     ).toBeTruthy();
-    expect(await screen.findByRole('list', { name: 'Zones of the active zone set' })).toBeTruthy();
-    expect(screen.getByRole('table', { name: 'Trips between zones (OD table)' })).toBeTruthy();
+    expect(await screen.findByRole('list', { name: 'Places in the active set' })).toBeTruthy();
+    expect(screen.getByRole('table', { name: 'Trips between places' })).toBeTruthy();
     expect(screen.getByRole('table', { name: 'Desire lines' })).toBeTruthy();
     // State is carried by text, not color: zone kinds, traffic input states, desire line rows.
-    expect(screen.getAllByText(/^Internal zone\.|^Surrounding zone\./).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Enters and leaves/).length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(/^Place inside the study area\.|^Place outside, nearby\./).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Cars enter and leave here/).length).toBeGreaterThan(0);
   });
 });
 
@@ -100,7 +102,7 @@ describe('Feature: 2d-editor axe in jsdom, serious and critical (task 19.3)', ()
   it('the editor over the Zona Río reference network', async () => {
     renderEditor(zonaRio(), capture.spoken);
     await screen.findByRole('listbox', { name: 'Road segments and intersections you can edit' });
-    await screen.findByText('This study area has no zone set yet.');
+    await screen.findByText('This study area has no places yet.');
     await expectNoSeriousViolations();
   });
 
@@ -149,7 +151,7 @@ describe('Feature: 2d-editor axe in jsdom, serious and critical (task 19.3)', ()
     await user.selectOptions(await screen.findByLabelText('Zone to edit'), 'zone-otay');
     const vertices = screen.getByRole('list', { name: 'Edit vertices' });
     expect(within(vertices).getByLabelText('Vertex 1 longitude (degrees)')).toBeTruthy();
-    expect(screen.getByRole('table', { name: 'Trips between zones (OD table)' })).toBeTruthy();
+    expect(screen.getByRole('table', { name: 'Trips between places' })).toBeTruthy();
     expect(screen.getByRole('table', { name: 'Desire lines' })).toBeTruthy();
     await expectNoSeriousViolations();
   });

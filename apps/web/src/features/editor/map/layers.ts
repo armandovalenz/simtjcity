@@ -273,8 +273,9 @@ const HALO = { 'text-halo-color': MAP_COLOR.textHalo, 'text-halo-width': 1.2 } a
 
 /**
  * Zone_Layer (19.5 to 19.8, 21.5): internal zones solid, surrounding zones dashed with a hatch, so
- * the kind reads without color; gateway diamonds with "Gateway to {zoneName}" and the ▶/◀ input
- * markers with their text.
+ * the kind reads without color. Gateway diamonds and the ▶/◀ input markers are icons without text
+ * (scenario-setup-ux R9.1, R9.2): one label per zone carries its name and its entrance and exit
+ * counts, and a popover (hover or focus) names the street, the state and the zone.
  */
 export function zoneLayers(): LayerPlan[] {
   const isPolygon = ['==', ['geometry-type'], 'Polygon'];
@@ -328,7 +329,8 @@ export function zoneLayers(): LayerPlan[] {
         id: AUX_LAYER.zonesLabel,
         type: 'symbol',
         source: AUX_SRC.zones,
-        layout: { 'text-field': ['get', 'name'], 'text-size': 13 },
+        filter: ['==', ['get', 'labeled'], true],
+        layout: { 'text-field': ['get', 'text'], 'text-size': 13 },
         paint: { 'text-color': MAP_COLOR.ink, ...HALO },
       },
     },
@@ -340,22 +342,6 @@ export function zoneLayers(): LayerPlan[] {
         source: AUX_SRC.gateways,
         filter: ['==', ['get', 'kind'], 'gateway'],
         layout: { 'icon-image': IMAGE.diamond, 'icon-allow-overlap': true },
-      },
-    },
-    {
-      placement: 'top',
-      spec: {
-        id: AUX_LAYER.gatewayLabel,
-        type: 'symbol',
-        source: AUX_SRC.gateways,
-        filter: ['==', ['get', 'kind'], 'gateway'],
-        layout: {
-          'text-field': ['get', 'label'],
-          'text-size': 12,
-          'text-offset': [0, 1.2],
-          'text-anchor': 'top',
-        },
-        paint: { 'text-color': MAP_COLOR.change, ...HALO },
       },
     },
     {
@@ -374,17 +360,7 @@ export function zoneLayers(): LayerPlan[] {
             ['literal', [16, -12]],
             ['literal', [16, 12]],
           ],
-          'text-field': ['get', 'label'],
-          'text-size': 12,
-          'text-anchor': 'left',
-          'text-offset': [
-            'case',
-            ['==', ['get', 'slot'], 0],
-            ['literal', [2.4, -1]],
-            ['literal', [2.4, 1]],
-          ],
         },
-        paint: { 'text-color': MAP_COLOR.ink, ...HALO },
       },
     },
   ];
@@ -491,7 +467,7 @@ export function boxLayers(labels: BoxLabels): LayerPlan[] {
         type: 'line',
         source: AUX_SRC.box,
         filter: ['==', ['get', 'kind'], 'fixture'],
-        paint: { 'line-color': MAP_COLOR.ink, 'line-width': 2 },
+        paint: { 'line-color': MAP_COLOR.ink, 'line-width': 1.25 },
       },
     },
     {
@@ -503,6 +479,24 @@ export function boxLayers(labels: BoxLabels): LayerPlan[] {
         filter: ['==', ['get', 'kind'], 'fixture'],
         layout: { 'symbol-placement': 'line', 'text-field': labels.fixture, 'text-size': 12 },
         paint: { 'text-color': MAP_COLOR.ink, ...HALO },
+      },
+    },
+    {
+      placement: 'belowLabels',
+      spec: {
+        id: AUX_LAYER.boxFill,
+        type: 'fill',
+        source: AUX_SRC.box,
+        filter: ['==', ['get', 'kind'], 'boxFill'],
+        paint: {
+          'fill-color': [
+            'case',
+            ['==', ['get', 'valid'], true],
+            MAP_COLOR.selected,
+            MAP_COLOR.issue,
+          ],
+          'fill-opacity': 0.18,
+        },
       },
     },
     {
@@ -523,6 +517,38 @@ export function boxLayers(labels: BoxLabels): LayerPlan[] {
         source: AUX_SRC.box,
         filter: ['all', ['==', ['get', 'kind'], 'box'], ['==', ['get', 'valid'], false]],
         paint: { 'line-color': MAP_COLOR.issue, 'line-width': 3, 'line-dasharray': [2, 1.5] },
+      },
+    },
+    {
+      placement: 'top',
+      spec: {
+        id: AUX_LAYER.boxHandles,
+        type: 'circle',
+        source: AUX_SRC.box,
+        filter: ['==', ['get', 'kind'], 'handle'],
+        paint: {
+          'circle-radius': 6,
+          'circle-color': '#ffffff',
+          'circle-stroke-color': MAP_COLOR.ink,
+          'circle-stroke-width': 2,
+        },
+      },
+    },
+    {
+      placement: 'top',
+      spec: {
+        id: AUX_LAYER.boxSize,
+        type: 'symbol',
+        source: AUX_SRC.box,
+        filter: ['==', ['get', 'kind'], 'size'],
+        layout: {
+          'text-field': ['get', 'text'],
+          'text-size': 13,
+          'text-anchor': 'bottom-right',
+          'text-offset': [-0.4, -0.4],
+          'text-allow-overlap': true,
+        },
+        paint: { 'text-color': MAP_COLOR.ink, ...HALO },
       },
     },
   ];

@@ -46,7 +46,7 @@ describe('Feature: 2d-editor load (Requirements 1.1 to 1.5, 1.8, 13.3)', () => {
   it('loads the scenario head, the area and four artifacts through the Api_Client and one fetch each', async () => {
     const view = await open();
     // The zone reads (19.1) follow the network load and never hold up the overlay.
-    await screen.findByText('Zone set zones-test0001');
+    await screen.findByText('Places zones-test0001');
     const network = [
       'areas.get',
       'network.artifact',

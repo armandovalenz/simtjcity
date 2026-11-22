@@ -76,7 +76,6 @@ export const AUX_LAYER = Object.freeze({
   zonesSelected: 'ed-zones-selected',
   zonesLabel: 'ed-zones-label',
   gatewayDiamond: 'ed-gateway-diamond',
-  gatewayLabel: 'ed-gateway-label',
   trafficInput: 'ed-traffic-input',
   desireSolid: 'ed-desire-solid',
   desireDashed: 'ed-desire-dashed',
@@ -85,7 +84,10 @@ export const AUX_LAYER = Object.freeze({
   fixtureDim: 'ed-fixture-dim',
   fixtureOutline: 'ed-fixture-outline',
   fixtureLabel: 'ed-fixture-label',
+  boxFill: 'ed-box-fill',
   boxValid: 'ed-box-valid',
   boxInvalid: 'ed-box-invalid',
+  boxHandles: 'ed-box-handles',
+  boxSize: 'ed-box-size',
   zoneVertices: 'ed-zone-vertices',
 } as const);

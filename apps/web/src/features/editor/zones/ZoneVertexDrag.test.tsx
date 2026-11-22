@@ -63,7 +63,7 @@ async function open(role: NonNullable<RenderOptions['role']>): Promise<void> {
     },
     capture.spoken,
   );
-  await screen.findByRole('list', { name: 'Zones of the active zone set' });
+  await screen.findByRole('list', { name: 'Places in the active set' });
 }
 const zone = ZONES.features[2]?.properties;
 const ring = ZONES.features[2]?.geometry.coordinates[0] ?? [];

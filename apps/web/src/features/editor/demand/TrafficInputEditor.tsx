@@ -6,6 +6,7 @@ import { BODY_TEXT, LEGEND, LIST, PANEL_SECTION, PANEL_SUBHEADING } from '../sty
 import { buttonClass } from '../../../shared';
 import type { ReactElement } from 'react';
 import { trafficInputState } from './logic/traffic-inputs';
+import { useEdgeName } from '../map/edge-name';
 import { useEditorT } from '../i18n/editor-messages';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
 
@@ -14,13 +15,13 @@ export function TrafficInputEditor(): ReactElement | null {
   const state = useEditorState();
   const dispatch = useDispatch();
   const availability = useAvailability();
+  const edgeName = useEdgeName();
   const zoneSet = state.zones.networkMismatch ? null : state.zones.zoneSet;
   const draft = state.demand.draft;
   if (zoneSet === null || draft === null) return null;
   const canEdit =
     availability['trafficInput.source'] && availability['trafficInput.sink'] && !state.projectGone;
   const busy = state.demand.build.kind === 'inFlight' || state.demand.build.kind === 'polling';
-  const edgeName = (id: string): string => state.area?.context.edges.get(id)?.name ?? id;
   const gateways = zoneSet.features.flatMap((zone) =>
     zone.properties.kind === 'SURROUNDING'
       ? zone.properties.gatewayEdgeIds.map((edgeId) => ({ edgeId, zone: zone.properties }))

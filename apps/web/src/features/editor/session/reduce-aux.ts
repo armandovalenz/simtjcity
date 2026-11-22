@@ -1639,10 +1639,12 @@ function reduceStudyAreaEvent(
         return same(state);
       const attempt = newAttempt('studyArea', () => env.newAttemptKey());
       return {
+        // A new attempt after a FAILED one starts clean: the old failure no longer describes it.
         state: withSelector(state, {
           ...sel,
           create: { kind: 'inFlight', attempt },
           serverCodes: [],
+          area: sel.area?.status === 'FAILED' ? null : sel.area,
         }),
         effects: [
           studyAreaCreateEffect(state, sel, attempt.key),

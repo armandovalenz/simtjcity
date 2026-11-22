@@ -2,7 +2,8 @@
 // 1e-7 degree grid and all arithmetic runs on integers of that grid, so repeated nudges do not
 // accumulate floating-point drift (design "Study area selection").
 import type { Polygon, Position } from '@simtj/contracts';
-import { boxExtent, isAxisAlignedBox } from '@simtj/geospatial';
+import type { AxisAlignedBox } from '@simtj/contracts';
+import { boxExtent, geodesicAreaKm2, isAxisAlignedBox } from '@simtj/geospatial';
 
 export interface BoxDraft {
   readonly west: number;
@@ -15,6 +16,8 @@ export const NUDGE_STEP = 0.0001;
 export const NUDGE_STEP_LARGE = 0.001;
 export const COORD_DECIMALS = 7;
 export type BoxDirection = 'left' | 'right' | 'up' | 'down';
+/** Short alias used by the box interaction reducer. */
+export type Dir = BoxDirection;
 
 const GRID = 10 ** COORD_DECIMALS;
 const toUnits = (v: number): number => Math.round(v * GRID);
@@ -85,4 +88,27 @@ export function polygonToBoxDraft(p: Polygon): BoxDraft | null {
   if (!isAxisAlignedBox(p)) return null;
   const { west, south, east, north } = boxExtent(p);
   return { west, south, east, north };
+}
+
+/** The Zona Río rectangle and the size cap as the selector state holds them (`fixture.boundary`, `fixture.maxKm2`). */
+export interface BoxBounds {
+  readonly fixtureBoundary: AxisAlignedBox;
+  readonly fixture: BoxDraft;
+  readonly maxKm2: number;
+}
+
+export function boundsFrom(fixture: {
+  readonly boundary: AxisAlignedBox;
+  readonly maxKm2: number;
+}): BoxBounds {
+  return {
+    fixtureBoundary: fixture.boundary,
+    fixture: boxExtent(fixture.boundary),
+    maxKm2: fixture.maxKm2,
+  };
+}
+
+/** Geodesic area of a box, the same measure the Box_Validator uses. */
+export function boxAreaKm2(box: BoxDraft): number {
+  return geodesicAreaKm2(boxDraftToPolygon(box));
 }

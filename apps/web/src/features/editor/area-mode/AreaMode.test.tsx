@@ -96,7 +96,7 @@ describe('Feature: 2d-editor Area_Mode (Requirement 25)', () => {
     expect(screen.queryByRole('button', { name: 'Apply changes' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'AI suggestions' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Change demand revision' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Change traffic setup' })).toBeNull();
     // Selecting an intersection shows details only: no signal controls in Area_Mode.
     const user = userEvent.setup();
     await user.click(await screen.findByRole('option', { name: 'Intersection: b' }));
@@ -105,7 +105,7 @@ describe('Feature: 2d-editor Area_Mode (Requirement 25)', () => {
     // The Run_Gate is published hidden.
     expect(view.bus.get('editor.runGate')).toMatchObject({ visible: false, enabled: false });
     // The zone list and the demand panel render for the area too (25.4).
-    expect(await screen.findByText('Zone set zones-test0001')).toBeTruthy();
+    expect(await screen.findByText('Places zones-test0001')).toBeTruthy();
     expect(screen.getAllByText('SYNTHETIC DEMAND').length).toBeGreaterThan(0);
   });
 
@@ -153,7 +153,7 @@ describe('Feature: 2d-editor Area_Mode (Requirement 25)', () => {
     expect(within(dialog).getByText('Enter a scenario name.')).toBeTruthy();
     await user.clear(within(dialog).getByLabelText('Scenario name'));
     await user.type(within(dialog).getByLabelText('Scenario name'), '  Centro piloto  ');
-    expect(within(dialog).getByText('Choose a demand revision.')).toBeTruthy();
+    expect(within(dialog).getByText('Choose a traffic setup.')).toBeTruthy();
     await user.click(
       await within(dialog).findByRole('radio', { name: `${DEMAND_ID} (synthetic)` }),
     );

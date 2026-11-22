@@ -155,7 +155,7 @@ describe('Feature: 2d-editor unsaved-changes guard under a data router (11.6, 20
   it('an unsaved Zone_Draft also asks, for a role that may save zones (20.17)', async () => {
     const user = userEvent.setup();
     mount('simtj-admin', `scenarioId=${SCENARIO_ID}`);
-    await screen.findByText('Zone set zones-test0001');
+    await screen.findByText('Places zones-test0001');
     await user.selectOptions(await screen.findByLabelText('Zone to edit'), 'zone-centro');
     await user.type(screen.getByLabelText('Zone name'), ' Norte');
     expect(screen.getByText('Unsaved zone changes')).toBeTruthy();

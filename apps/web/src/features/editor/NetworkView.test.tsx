@@ -66,8 +66,12 @@ describe('Feature: 2d-editor network with the SUMO geometry (Requirements 26.4 t
     await open(WITH_GEOMETRY);
     expect(screen.queryByText(/Simplified view/)).toBeNull();
     expect(screen.getByRole('heading', { name: 'Network view' })).toBeTruthy();
+    // Copy changed (scenario-setup-ux R2.5): the default summary counts intersections and road
+    // segments; the SUMO lane and turn counts moved into the collapsed "Technical details" line.
+    expect(screen.getByText(/^4 intersections and \d+ road segments in this area$/)).toBeTruthy();
+    expect(screen.getByText('Technical details').closest('details')?.open).toBe(false);
     expect(
-      screen.getByText('6 lanes, 4 intersections and 2 turn movements, as SUMO reads the network.'),
+      screen.getByText('6 lanes and 2 turn movements, as SUMO reads the network.'),
     ).toBeTruthy();
   });
 

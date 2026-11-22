@@ -81,7 +81,8 @@ describe('Feature: 2d-editor Study_Area_Selector (Requirement 18)', () => {
     openSelector();
     const west = await screen.findByLabelText<HTMLInputElement>('West longitude (degrees)');
     expect(west.value).toMatch(/^-117\.\d{6}$/);
-    expect(screen.getByText(/^Size: \d+\.\d{2} km² of 4 km² maximum$/)).toBeTruthy();
+    // Copy changed (scenario-setup-ux R13.11): "{size} km² of {max} km² allowed".
+    expect(screen.getByText(/^\d+\.\d{2} km² of 4 km² allowed$/)).toBeTruthy();
     expect(screen.getByText('Box is valid.')).toBeTruthy();
     expect(
       screen.getByText(
@@ -108,17 +109,20 @@ describe('Feature: 2d-editor Study_Area_Selector (Requirement 18)', () => {
     expect(screen.getByRole('button', { name: 'Prepare network' }).matches(':disabled')).toBe(true);
   });
 
-  it('arrow keys on the box handle nudge, Shift resizes, and the key never reaches the map (18.6 to 18.8)', async () => {
+  it('arrow keys on the box handle move, Shift or Ctrl use the large step, Alt resizes, and the key never reaches the map (18.6 to 18.8, R13.16)', async () => {
     openSelector();
     const handle = await screen.findByRole('group', { name: 'Study area box' });
     const west = screen.getByLabelText<HTMLInputElement>('West longitude (degrees)');
     const east = screen.getByLabelText<HTMLInputElement>('East longitude (degrees)');
+    const north = screen.getByLabelText<HTMLInputElement>('North latitude (degrees)');
     const before = Number(west.value);
     const beforeEast = Number(east.value);
+    const beforeNorth = Number(north.value);
     handle.focus();
     fireEvent.focus(handle);
+    // Copy changed (R13.16): Shift, Ctrl or Cmd is the large step, Alt resizes.
     expect(capture.spoken).toContain(
-      'Arrow keys move the box. Shift plus arrow keys resize it. Hold Ctrl or Cmd for larger steps.',
+      'Arrow keys move the box. Shift, Ctrl or Cmd plus arrow keys move it in larger steps. Alt plus arrow keys resize it.',
     );
     const right = new KeyboardEvent('keydown', {
       key: 'ArrowRight',
@@ -128,15 +132,132 @@ describe('Feature: 2d-editor Study_Area_Selector (Requirement 18)', () => {
     handle.dispatchEvent(right);
     expect(right.defaultPrevented).toBe(true);
     await waitFor(() => {
-      expect(Number(west.value)).toBeCloseTo(before + 0.0001, 7);
+      expect(Number(west.value)).toBeCloseTo(before + 0.0001, 6);
     });
-    fireEvent.keyDown(handle, { key: 'ArrowRight', shiftKey: true, ctrlKey: true });
+    fireEvent.keyDown(handle, { key: 'ArrowRight', shiftKey: true });
     await waitFor(() => {
-      expect(Number(east.value)).toBeCloseTo(beforeEast + 0.0001 + 0.001, 7);
+      expect(Number(west.value)).toBeCloseTo(before + 0.0001 + 0.001, 6);
     });
-    expect(Number(west.value)).toBeCloseTo(before + 0.0001, 7);
+    expect(Number(east.value)).toBeCloseTo(beforeEast + 0.0001 + 0.001, 6);
+    // Alt resizes the east edge only; Alt + Ctrl is the large resize step.
+    fireEvent.keyDown(handle, { key: 'ArrowRight', altKey: true });
+    await waitFor(() => {
+      expect(Number(east.value)).toBeCloseTo(beforeEast + 0.0011 + 0.0001, 6);
+    });
+    expect(Number(west.value)).toBeCloseTo(before + 0.0011, 6);
+    fireEvent.keyDown(handle, { key: 'ArrowUp', altKey: true, ctrlKey: true });
+    await waitFor(() => {
+      expect(Number(north.value)).toBeCloseTo(beforeNorth + 0.001, 6);
+    });
   });
-
+  it('Enter on the box handle prepares only when the name is filled and the box is valid (R13.16)', async () => {
+    const user = userEvent.setup();
+    const view = openSelector({ override: { 'areas.create': () => okResult(pending, 202) } });
+    const handle = await screen.findByRole('group', { name: 'Study area box' });
+    handle.focus();
+    await user.keyboard('{Enter}');
+    expect(view.api.calls.filter((c) => c.id === 'areas.create')).toHaveLength(0);
+    await user.type(screen.getByLabelText('Study area name'), 'Centro');
+    handle.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(view.api.calls.filter((c) => c.id === 'areas.create')).toHaveLength(1);
+    });
+  });
+  it('the name comes first, then the Draw area and whole-area choices, then size and validity; the corners are collapsed under "Type exact corners" (R13.12)', async () => {
+    openSelector();
+    const name = await screen.findByLabelText('Study area name');
+    const draw = screen.getByRole('button', { name: 'Draw area' });
+    const whole = screen.getByRole('button', { name: 'Use the whole Zona Río area' });
+    const size = screen.getByText(/^\d+\.\d{2} km² of 4 km² allowed$/);
+    const follows = (a: Node, b: Node): boolean =>
+      (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(follows(name, draw)).toBe(true);
+    expect(follows(draw, whole)).toBe(true);
+    expect(follows(whole, size)).toBe(true);
+    const summary = screen.getByText('Type exact corners');
+    const details = summary.closest('details');
+    expect(details?.open).toBe(false);
+    expect(details?.contains(screen.getByLabelText('West longitude (degrees)'))).toBe(true);
+    expect(screen.getByRole('meter', { name: 'Study area size' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Prepare network' })).toBeTruthy();
+    expect(screen.getByText('Click and drag on the map to draw your study area.')).toBeTruthy();
+  });
+  it('"Use the whole Zona Río area" sets the full rectangle and says so (R13.7, R13.8, R13.19)', async () => {
+    const user = userEvent.setup();
+    const view = openSelector();
+    await user.type(await screen.findByLabelText('Study area name'), 'Centro');
+    await user.click(screen.getByRole('button', { name: 'Use the whole Zona Río area' }));
+    expect(screen.getByLabelText<HTMLInputElement>('West longitude (degrees)').value).toBe(
+      '-117.025000',
+    );
+    expect(screen.getByLabelText<HTMLInputElement>('East longitude (degrees)').value).toBe(
+      '-117.010000',
+    );
+    expect(screen.getByLabelText<HTMLInputElement>('South latitude (degrees)').value).toBe(
+      '32.520000',
+    );
+    expect(screen.getByLabelText<HTMLInputElement>('North latitude (degrees)').value).toBe(
+      '32.530000',
+    );
+    expect(screen.getByText(/^Using the whole Zona Río area, \d+\.\d{2} km²\.$/)).toBeTruthy();
+    expect(screen.getByText('Box is valid.')).toBeTruthy();
+    // The same request body as a typed or drawn box: { name, boundary } and nothing else (R13.19).
+    await user.click(screen.getByRole('button', { name: 'Prepare network' }));
+    const create = view.api.calls.filter((c) => c.id === 'areas.create');
+    expect(Object.keys(create[0]?.body as object).sort()).toEqual(['boundary', 'name']);
+  });
+  it('a rectangle larger than the cap gives the largest box that fits, with the explanation (R13.9)', async () => {
+    const user = userEvent.setup();
+    openSelector({
+      override: { 'fixtureBoundary.get': () => okResult({ ...FIXTURE, maxStudyAreaKm2: 1 }) },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Use the whole Zona Río area' }));
+    expect(
+      screen.getByText(
+        'The whole area is larger than 1 km². We selected the largest box that fits. Move or resize it if you want another part.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Box is valid.')).toBeTruthy();
+    expect(screen.getByText(/^(0\.9\d|1\.00) km² of 1 km² allowed$/)).toBeTruthy();
+  });
+  it('Undo box change returns to the box before the last change (R13.6)', async () => {
+    const user = userEvent.setup();
+    openSelector();
+    const west = await screen.findByLabelText<HTMLInputElement>('West longitude (degrees)');
+    const initial = west.value;
+    const undo = screen.getByRole('button', { name: 'Undo box change' });
+    expect(undo.matches(':disabled')).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Use the whole Zona Río area' }));
+    expect(west.value).toBe('-117.025000');
+    await user.click(undo);
+    expect(west.value).toBe(initial);
+  });
+  it('typed corners and the box stay in sync, with the same six-decimal values (R13.13)', async () => {
+    const user = userEvent.setup();
+    openSelector();
+    const west = await screen.findByLabelText<HTMLInputElement>('West longitude (degrees)');
+    await user.clear(west);
+    await user.type(west, '-117.02{Enter}');
+    expect(west.value).toBe('-117.020000');
+    const handle = screen.getByRole('group', { name: 'Study area box' });
+    expect(handle.getAttribute('aria-describedby')).not.toBeNull();
+    expect(
+      document.getElementById(handle.getAttribute('aria-describedby') ?? '')?.textContent,
+    ).toContain('West -117.020000');
+  });
+  it('the Pan map tool is a toggle and the right-click, two-finger and scroll hint is shown (R13)', async () => {
+    const user = userEvent.setup();
+    openSelector();
+    const pan = await screen.findByRole('button', { name: 'Pan map' });
+    const draw = screen.getByRole('button', { name: 'Draw area' });
+    expect(draw.getAttribute('aria-pressed')).toBe('true');
+    expect(pan.getAttribute('aria-pressed')).toBe('false');
+    await user.click(pan);
+    expect(pan.getAttribute('aria-pressed')).toBe('true');
+    expect(draw.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByText(/right-click and drag, use two fingers, or scroll/)).toBeTruthy();
+  });
   it('202 then a poll to READY announces each status and offers "Open study area" (18.16 to 18.18, 18.22)', async () => {
     const user = userEvent.setup();
     const view = openSelector({

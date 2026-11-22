@@ -6,8 +6,11 @@ import { ALERT_BOX, BODY_TEXT, LIST, PANEL_HEADING, PANEL_SECTION } from '../sty
 import { useState, type ReactElement } from 'react';
 import { ErrorMessage, buttonClass } from '../../../shared';
 import { trafficInputState } from '../demand/logic/traffic-inputs';
+import { useEdgeName } from '../map/edge-name';
+import { setFocusedGateway } from '../map/gateway-focus';
 import { useEditorT } from '../i18n/editor-messages';
 import { useDispatch, useEditorState } from '../session/store';
+import { zoneCounts } from './zone-counts';
 
 export const ZONE_LIST_ID = 'ed-zone-list';
 
@@ -16,10 +19,10 @@ export function ZoneList(): ReactElement | null {
   const state = useEditorState();
   const dispatch = useDispatch();
   const [choosing, setChoosing] = useState(false);
+  const edgeName = useEdgeName();
   const zones = state.zones;
   if (state.load.kind !== 'ready') return null;
 
-  const edgeName = (id: string): string => state.area?.context.edges.get(id)?.name ?? id;
   const inputs = state.demand.draft?.trafficInputs ?? [];
 
   let body: ReactElement;
@@ -58,14 +61,7 @@ export function ZoneList(): ReactElement | null {
       <ul className={LIST} id={ZONE_LIST_ID} aria-label={t('editor.zones.listLabel')}>
         {zones.zoneSet.features.map((zone) => {
           const p = zone.properties;
-          const sources =
-            p.kind === 'INTERNAL'
-              ? p.sourceEdgeIds.length
-              : inputs.filter((i) => i.zoneId === p.zoneId && i.direction !== 'SINK').length;
-          const sinks =
-            p.kind === 'INTERNAL'
-              ? p.sinkEdgeIds.length
-              : inputs.filter((i) => i.zoneId === p.zoneId && i.direction !== 'SOURCE').length;
+          const { entrances: sources, exits: sinks } = zoneCounts(p, inputs);
           const selected = zones.selectedZoneId === p.zoneId;
           return (
             <li key={p.zoneId} className="py-0.5">
@@ -94,7 +90,23 @@ export function ZoneList(): ReactElement | null {
                   aria-label={t('editor.zones.gatewaysOf', { zoneName: p.name })}
                 >
                   {p.gatewayEdgeIds.map((edgeId) => (
-                    <li key={edgeId} className="py-0.5">
+                    <li
+                      key={edgeId}
+                      className="py-0.5"
+                      tabIndex={0}
+                      onFocus={() => {
+                        setFocusedGateway({ edgeId, zoneId: p.zoneId });
+                      }}
+                      onBlur={() => {
+                        setFocusedGateway(null);
+                      }}
+                      onMouseEnter={() => {
+                        setFocusedGateway({ edgeId, zoneId: p.zoneId });
+                      }}
+                      onMouseLeave={() => {
+                        setFocusedGateway(null);
+                      }}
+                    >
                       {t('editor.zones.gatewayEntry', {
                         gateway: t('editor.zones.gatewayLabel', { zoneName: p.name }),
                         edgeName: edgeName(edgeId),

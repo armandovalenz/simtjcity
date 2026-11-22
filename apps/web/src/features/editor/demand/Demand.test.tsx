@@ -36,7 +36,7 @@ const can = (role: Role, permission: 'demand.edit'): boolean =>
 
 async function open(o: RenderOptions = {}): Promise<EditorRender> {
   const view = renderEditor(o, capture.spoken);
-  await screen.findByRole('heading', { name: 'Trips between zones (OD table)' });
+  await screen.findByRole('heading', { name: 'Trips between places' });
   return view;
 }
 
@@ -68,13 +68,9 @@ describe('Feature: 2d-editor demand panels per role (Requirements 21.7, 22.28, 2
       expect(screen.getAllByText('SYNTHETIC DEMAND').length).toBeGreaterThan(0);
       expect(screen.getByText(`Current demand: ${DEMAND_ID} (synthetic)`)).toBeTruthy();
       // Demand_Switch_Control (24.3, 24.4).
-      expect(screen.queryByRole('button', { name: 'Change demand revision' }) !== null).toBe(
-        allowed,
-      );
+      expect(screen.queryByRole('button', { name: 'Change traffic setup' }) !== null).toBe(allowed);
       // Traffic_Input_Editor (21.3, 21.7).
-      expect(screen.queryByRole('checkbox', { name: 'Traffic enters (source)' }) !== null).toBe(
-        allowed,
-      );
+      expect(screen.queryByRole('checkbox', { name: 'Cars enter here' }) !== null).toBe(allowed);
       // OD_Table_Editor (22.28): inputs only with demand.edit, text cells otherwise, same totals.
       const vph = screen.queryByLabelText('Centro to Otay, Car, vehicles per hour');
       expect(vph !== null).toBe(allowed);
@@ -84,9 +80,9 @@ describe('Feature: 2d-editor demand panels per role (Requirements 21.7, 22.28, 2
         expect(
           screen.getAllByText("View only. Your role can't edit traffic demand.").length,
         ).toBeGreaterThan(0);
-        const table = screen.getByRole('table', { name: 'Trips between zones (OD table)' });
+        const table = screen.getByRole('table', { name: 'Trips between places' });
         expect(within(table).getByText('120')).toBeTruthy();
-        expect(screen.getAllByText(/Enters and leaves/).length).toBeGreaterThan(0);
+        expect(screen.getAllByText(/Cars enter and leave here/).length).toBeGreaterThan(0);
       }
       expect(
         screen.getByText('Total for Car: 200 vehicles per hour, 200 trips in the window'),
@@ -132,12 +128,12 @@ describe('Feature: 2d-editor demand build (Requirements 22.20 to 22.26)', () => 
     ]);
     expect(parseContract('CreateDemandBuildRequest', sent[0]?.body).ok).toBe(true);
     expect(
-      await screen.findByText('Demand revision demand-test0002 ready', {}, { timeout: 5000 }),
+      await screen.findByText('Traffic setup demand-test0002 ready', {}, { timeout: 5000 }),
     ).toBeTruthy();
     expect(capture.spoken).toEqual(
-      expect.arrayContaining(['Demand build queued', 'Demand revision demand-test0002 ready']),
+      expect.arrayContaining(['Demand build queued', 'Traffic setup demand-test0002 ready']),
     );
-    await user.click(screen.getByRole('button', { name: 'Change demand revision' }));
+    await user.click(screen.getByRole('button', { name: 'Change traffic setup' }));
     expect(await screen.findByRole('radio', { name: 'demand-test0002 (synthetic)' })).toBeTruthy();
   });
 
@@ -214,14 +210,14 @@ describe('Feature: 2d-editor demand switch (Requirement 24)', () => {
 
   async function confirmSwitch(view: EditorRender): Promise<void> {
     const user = userEvent.setup();
-    const opener = screen.getByRole('button', { name: 'Change demand revision' });
+    const opener = screen.getByRole('button', { name: 'Change traffic setup' });
     await user.click(opener);
     // The current revision is not offered (24.3); the warning is shown before anything is sent (24.5).
     expect(await screen.findByRole('radio', { name: 'demand-test0002 (synthetic)' })).toBeTruthy();
     expect(screen.queryByRole('radio', { name: `${DEMAND_ID} (synthetic)` })).toBeNull();
     expect(
       screen.getAllByText(
-        'Runs with different demand revisions are not comparable as street-change results.',
+        'Runs with different traffic setups are not comparable as street-change results.',
       ).length,
     ).toBeGreaterThan(0);
     await user.click(screen.getByRole('radio', { name: 'demand-test0002 (synthetic)' }));
@@ -258,7 +254,7 @@ describe('Feature: 2d-editor demand switch (Requirement 24)', () => {
     expect(sent[0]?.idempotencyKey).toMatch(/.+/);
     await waitFor(() => {
       expect(capture.spoken).toContain(
-        'Switched to demand revision demand-test0002 in version v000002.',
+        'Switched to traffic setup demand-test0002 in version v000002.',
       );
     });
     expect(await screen.findByText('Current demand: demand-test0002 (synthetic)')).toBeTruthy();
@@ -301,12 +297,12 @@ describe('Feature: 2d-editor demand switch (Requirement 24)', () => {
     expect(screen.getByText(/Reference:/)).toBeTruthy();
   });
 
-  it('"Change demand revision" is disabled while street changes are unsaved (24.7)', async () => {
+  it('"Change traffic setup" is disabled while street changes are unsaved (24.7)', async () => {
     const user = userEvent.setup();
     await open();
     await user.click(screen.getByRole('option', { name: /^Road segment: Avenida Revolución/ }));
     await user.click(screen.getByRole('radio', { name: 'One-way (forward)' }));
-    const opener = screen.getByRole('button', { name: 'Change demand revision' });
+    const opener = screen.getByRole('button', { name: 'Change traffic setup' });
     expect(opener.matches(':disabled')).toBe(true);
     expect(
       document.getElementById(opener.getAttribute('aria-describedby') ?? '')?.textContent,
@@ -366,7 +362,7 @@ describe('Feature: 2d-editor desire lines and OD table on the Zona Río demand f
         f.properties.name,
       ]),
     );
-    const od = screen.getByRole('table', { name: 'Trips between zones (OD table)' });
+    const od = screen.getByRole('table', { name: 'Trips between places' });
     expect(within(od).getAllByRole('row')).toHaveLength(odInputs.odMatrix.length + 1);
     const desire = screen.getByRole('table', { name: 'Desire lines' });
     // One row per ordered pair: the fixture's truck and passenger cells on one pair sum (23.1).
@@ -399,7 +395,9 @@ describe('Feature: 2d-editor desire lines and OD table on the Zona Río demand f
     expect(capture.spoken.some((s) => s.startsWith('Desire line '))).toBe(true);
     // Read-only for every role, and labeled as assumed volumes (23.5).
     expect(
-      screen.getAllByText('Assumed volumes from the OD table, not simulated or observed.').length,
+      screen.getAllByText(
+        'Assumed volumes from the trips between places, not simulated or observed.',
+      ).length,
     ).toBeGreaterThan(0);
   });
 

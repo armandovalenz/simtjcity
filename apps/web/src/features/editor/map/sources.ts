@@ -220,7 +220,17 @@ export interface BoxExtentLike {
 }
 
 /** `fid` = `zoneId`; `kind` and `name` drive the hatch, the dash and the label (19.5, 19.6). */
-export function zoneSourceData(zs: ZoneSet): OverlayCollection {
+export interface ZoneLabelPlan {
+  /** The text drawn at the zone: its name, and the "{n} entrances, {m} exits" badge on a second line. */
+  readonly text: string;
+  /** False when the Label_Budget dropped this zone's label (R9.4). */
+  readonly labeled: boolean;
+}
+
+export function zoneSourceData(
+  zs: ZoneSet,
+  labels: ReadonlyMap<string, ZoneLabelPlan> = new Map(),
+): OverlayCollection {
   return collection(
     zs.features.map((zone) => ({
       type: 'Feature' as const,
@@ -233,6 +243,8 @@ export function zoneSourceData(zs: ZoneSet): OverlayCollection {
         fid: zone.properties.zoneId,
         kind: zone.properties.kind,
         name: zone.properties.name,
+        text: labels.get(zone.properties.zoneId)?.text ?? zone.properties.name,
+        labeled: labels.get(zone.properties.zoneId)?.labeled ?? true,
       },
     })),
   );
@@ -257,15 +269,16 @@ export function gatewayEnd(line: readonly Position[], box: BoxExtentLike): Posit
 }
 
 export interface GatewayLabels {
-  /** "Gateway to {zoneName}" with the name filled. */
+  /** "Entrance or exit road of {zoneName}" with the name filled; read by the popover only. */
   readonly gateway: (zoneName: string) => string;
   readonly enters: string;
   readonly leaves: string;
 }
 
 /**
- * One diamond per Gateway_Edge of a Surrounding_Zone, labeled "Gateway to {zoneName}" (19.8), and
- * one ▶ or ◀ marker per Traffic_Input direction with its text (21.5). `fid` is unique per feature.
+ * One diamond per Gateway_Edge of a Surrounding_Zone and one ▶ or ◀ marker per Traffic_Input
+ * direction (19.8, 21.5). The markers are icons only: `label` and `zoneName` feed the hover and
+ * focus popover and no text layer (scenario-setup-ux R9.1, R9.3). `fid` is unique per feature.
  */
 export function gatewaySourceData(
   zs: ZoneSet,
@@ -290,6 +303,7 @@ export function gatewaySourceData(
           kind: 'gateway',
           edgeId,
           zoneId: zone.properties.zoneId,
+          zoneName: zone.properties.name,
           label: labels.gateway(zone.properties.name),
         },
       });
@@ -310,6 +324,8 @@ export function gatewaySourceData(
             fid: `input:${edgeId}:${mark}`,
             kind: 'input',
             edgeId,
+            zoneId: zone.properties.zoneId,
+            zoneName: zone.properties.name,
             direction: mark === 'source' ? 'SOURCE' : 'SINK',
             label: mark === 'source' ? labels.enters : labels.leaves,
             slot,
@@ -400,10 +416,18 @@ const ring = (b: BoxExtentLike): Position[] => [
  * fixture as a hole), and the Box_Draft drawn `valid` (solid) or invalid (dashed) (18.3, 18.10 to
  * 18.13). Without a draft only the fixture is drawn.
  */
+export interface BoxSourceOptions {
+  /** "0.58 km² of 4 km² allowed", already translated; drawn at the box's north-east corner (R13.2). */
+  readonly sizeText?: string | undefined;
+  /** The eight resize handles are drawn only for a user who can edit the box (R13.4, R13.18). */
+  readonly handles?: readonly (readonly [string, Position])[];
+}
+
 export function boxSourceData(
   draft: BoxExtentLike | null,
   fixture: BoxExtentLike,
   valid: boolean,
+  options: BoxSourceOptions = {},
 ): OverlayCollection {
   const world: Position[] = [
     [-180, -85],
@@ -429,10 +453,32 @@ export function boxSourceData(
   if (draft !== null) {
     features.push({
       type: 'Feature',
+      id: 'box-fill',
+      geometry: { type: 'Polygon', coordinates: [ring(draft)] },
+      properties: { fid: 'box-fill', kind: 'boxFill', valid },
+    });
+    features.push({
+      type: 'Feature',
       id: 'box',
       geometry: { type: 'LineString', coordinates: ring(draft) },
       properties: { fid: 'box', kind: 'box', valid },
     });
+    if (options.sizeText !== undefined) {
+      features.push({
+        type: 'Feature',
+        id: 'box-size',
+        geometry: { type: 'Point', coordinates: [draft.east, draft.north] },
+        properties: { fid: 'box-size', kind: 'size', text: options.sizeText },
+      });
+    }
+    for (const [handle, at] of options.handles ?? []) {
+      features.push({
+        type: 'Feature',
+        id: `handle:${handle}`,
+        geometry: { type: 'Point', coordinates: [at[0], at[1]] },
+        properties: { fid: `handle:${handle}`, kind: 'handle', handle },
+      });
+    }
   }
   return collection(features);
 }

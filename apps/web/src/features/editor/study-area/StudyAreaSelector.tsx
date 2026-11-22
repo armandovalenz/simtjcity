@@ -1,7 +1,9 @@
-// Study_Area_Selector panel (Requirements 18.2 to 18.22). Rendered only with `studyArea.prepare`
-// (18.2): no hidden or disabled control exists for other roles. The box is drawn on the map
-// (BoxLayer, BoxHandle) and edited here through four labeled corner inputs, which are the keyboard
-// and screen-reader twin of the drawing. The Box_Validator is the one `@simtj/geospatial` exports.
+// Study_Area_Selector panel (2d-editor 18.2 to 18.22; layout of scenario-setup-ux R13.11 to R13.17).
+// Rendered only with `studyArea.prepare` (18.2): no hidden or disabled control exists for other
+// roles. The box is drawn on the map (BoxLayer, BoxHandle). Here: the name, the Draw area / Pan map
+// tool and "Use the whole Zona Río area", the size bar and validity text, and the four corner
+// fields in a collapsed "Type exact corners" section, the keyboard and screen-reader twin of the
+// drawing. The Box_Validator is the one `@simtj/geospatial` exports.
 import {
   ALERT_BOX,
   BODY_TEXT,
@@ -9,15 +11,18 @@ import {
   FIELD_ROW,
   LEGEND,
   LIST,
+  MUTED_TEXT,
   PANEL_HEADING,
   PANEL_SECTION,
 } from '../styles';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
-import { ErrorMessage, buttonClass, CONTROL_CLASS } from '../../../shared';
+import { ErrorMessage, announce, buttonClass, CONTROL_CLASS } from '../../../shared';
 import { useEditorT } from '../i18n/editor-messages';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
 import { boxMessages, failureKey, prepareState, statusKey } from './area-status';
 import { formatCorner, roundCoord, type BoxDraft } from './box-draft';
+import { useBoxSession } from './box-session';
+import { createSpeechThrottle, type SpeechThrottle } from './speech-throttle';
 
 type Corner = keyof BoxDraft;
 const CORNERS: readonly Corner[] = ['west', 'south', 'east', 'north'];
@@ -73,13 +78,57 @@ function CornerInput(props: {
   );
 }
 
+/** Speaks the newest text through the Live_Region, at most once per interval (R13.17). */
+function useThrottledSpeech(text: string | null, speak: (text: string) => void): void {
+  const speakRef = useRef(speak);
+  speakRef.current = speak;
+  const throttle = useRef<SpeechThrottle | null>(null);
+  useEffect(() => {
+    const made = createSpeechThrottle((value) => {
+      speakRef.current(value);
+    });
+    throttle.current = made;
+    return () => {
+      made.dispose();
+      throttle.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    if (text !== null) throttle.current?.push(text);
+  }, [text]);
+}
+
 export function StudyAreaSelector(): ReactElement | null {
   const t = useEditorT();
   const dispatch = useDispatch();
   const availability = useAvailability();
   const selector = useEditorState().studyArea;
+  const session = useBoxSession();
   const nameId = useId();
   const reasonId = useId();
+  const sizeId = useId();
+  const sizeText =
+    selector?.validation?.areaKm2 == null || selector.fixture.kind !== 'ready'
+      ? null
+      : t('editor.studyArea.size', {
+          areaKm2: selector.validation.areaKm2.toFixed(2),
+          maxKm2: String(selector.fixture.maxKm2),
+        });
+  const speech =
+    sizeText === null || selector === null
+      ? null
+      : t('editor.studyArea.announce', {
+          size: sizeText,
+          validity:
+            selector.validation?.valid === true && selector.serverCodes.length === 0
+              ? t('editor.studyArea.valid')
+              : t(boxMessages(selector.validation?.codes ?? [])[0] ?? 'editor.studyArea.valid', {
+                  maxKm2: selector.fixture.kind === 'ready' ? String(selector.fixture.maxKm2) : '',
+                }),
+        });
+  useThrottledSpeech(speech, (text) => {
+    announce(text as ReturnType<typeof t>);
+  });
   if (!availability['studyArea.prepare'] || selector === null) return null;
 
   const fixture = selector.fixture;
@@ -87,6 +136,26 @@ export function StudyAreaSelector(): ReactElement | null {
   const validation = selector.validation;
   const draft = selector.draft;
   const maxKm2 = fixture.kind === 'ready' ? String(fixture.maxKm2) : '';
+  const commitCorners = (next: BoxDraft): void => {
+    // An ordered box goes through the box session (Undo, clamp-free typed value); anything else
+    // goes straight to the reducer, whose validator names the problem ("not a rectangle").
+    if (session !== null && next.west < next.east && next.south < next.north) {
+      session.send({ type: 'typed', corners: next });
+    } else {
+      dispatch({ type: 'studyAreaBox', draft: next });
+    }
+  };
+  const note = session?.state.note ?? null;
+  const noteText =
+    note === 'wholeArea' && validation?.areaKm2 != null
+      ? t('editor.studyArea.wholeArea.note', { areaKm2: validation.areaKm2.toFixed(2) })
+      : note === 'wholeAreaTooLarge'
+        ? t('editor.studyArea.wholeArea.tooLarge', { maxKm2 })
+        : note === 'clampedToArea'
+          ? t('editor.studyArea.note.clampedToArea')
+          : note === 'cappedAtMax'
+            ? t('editor.studyArea.note.cappedAtMax', { maxKm2 })
+            : null;
   const control = prepareState({
     valid: validation?.valid ?? false,
     codes: validation?.codes ?? [],
@@ -134,28 +203,71 @@ export function StudyAreaSelector(): ReactElement | null {
               }}
             />
           </div>
-          <fieldset className={FIELDSET}>
-            <legend className={LEGEND}>{t('editor.studyArea.cornersLegend')}</legend>
-            {CORNERS.map((corner) => (
-              <CornerInput
-                key={corner}
-                corner={corner}
-                draft={draft}
+          <div role="group" aria-label={t('editor.studyArea.tool.legend')} className={FIELD_ROW}>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={buttonClass(session?.tool === 'pan' ? 'secondary' : 'primary')}
+                aria-pressed={session?.tool !== 'pan'}
                 disabled={busy}
-                onCommit={(next) => {
-                  dispatch({ type: 'studyAreaBox', draft: next });
+                onClick={() => {
+                  session?.setTool('draw');
                 }}
-              />
-            ))}
-          </fieldset>
+              >
+                {t('editor.studyArea.tool.draw')}
+              </button>
+              <button
+                type="button"
+                className={buttonClass(session?.tool === 'pan' ? 'primary' : 'secondary')}
+                aria-pressed={session?.tool === 'pan'}
+                disabled={busy}
+                onClick={() => {
+                  session?.setTool('pan');
+                }}
+              >
+                {t('editor.studyArea.tool.pan')}
+              </button>
+              <button
+                type="button"
+                className={buttonClass()}
+                disabled={busy}
+                onClick={() => {
+                  session?.send({ type: 'useWholeArea' });
+                }}
+              >
+                {t('editor.studyArea.wholeArea')}
+              </button>
+              <button
+                type="button"
+                className={buttonClass()}
+                disabled={busy || session === null || session.state.undo.length === 0}
+                onClick={() => {
+                  session?.send({ type: 'undo' });
+                }}
+              >
+                {t('editor.studyArea.undo')}
+              </button>
+            </div>
+            <p className={MUTED_TEXT}>{t('editor.studyArea.panHelp')}</p>
+          </div>
           <p role="status" className={BODY_TEXT}>
-            {validation?.areaKm2 === null || validation === null
-              ? null
-              : t('editor.studyArea.size', {
-                  areaKm2: validation.areaKm2.toFixed(2),
-                  maxKm2,
-                })}
+            {noteText}
           </p>
+          <div>
+            <p className={BODY_TEXT} id={sizeId}>
+              {sizeText}
+            </p>
+            {validation?.areaKm2 == null ? null : (
+              <meter
+                aria-label={t('editor.studyArea.sizeMeter')}
+                aria-describedby={sizeId}
+                min={0}
+                max={fixture.maxKm2}
+                value={Math.min(validation.areaKm2, fixture.maxKm2)}
+                className="h-2 w-full"
+              />
+            )}
+          </div>
           <div aria-live="polite">
             {validation?.valid === true && selector.serverCodes.length === 0 ? (
               <p className={BODY_TEXT}>{t('editor.studyArea.valid')}</p>
@@ -165,6 +277,23 @@ export function StudyAreaSelector(): ReactElement | null {
               ))
             )}
           </div>
+          <details>
+            <summary className="cursor-pointer text-sm font-medium text-on-surface">
+              {t('editor.studyArea.exactCorners')}
+            </summary>
+            <fieldset className={FIELDSET}>
+              <legend className={LEGEND}>{t('editor.studyArea.cornersLegend')}</legend>
+              {CORNERS.map((corner) => (
+                <CornerInput
+                  key={corner}
+                  corner={corner}
+                  draft={draft}
+                  disabled={busy}
+                  onCommit={commitCorners}
+                />
+              ))}
+            </fieldset>
+          </details>
           <button
             type="button"
             className={buttonClass('primary')}
@@ -187,6 +316,9 @@ export function StudyAreaSelector(): ReactElement | null {
           {t(status)}
         </p>
       )}
+      {area?.status === 'FAILED' ? (
+        <p className={BODY_TEXT}>{t('editor.studyArea.retryNote')}</p>
+      ) : null}
       {area?.status === 'FAILED' && area.failure !== undefined ? (
         <div role="alert" className={ALERT_BOX}>
           <p className={BODY_TEXT}>

@@ -11,6 +11,7 @@ import { useEditorState } from '../session/store';
 import type { MapPort } from './map-port';
 import { MAP_COLOR } from './palette';
 import { scaleBar } from './cursor-store';
+import { MapKey } from './MapKey';
 
 const BUTTON =
   'flex size-9 items-center justify-center bg-raised text-on-surface hover:bg-sunken focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
@@ -132,6 +133,7 @@ export function MapChrome(): ReactElement | null {
           </button>
         ))}
       </div>
+      <MapKey />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute bottom-2 left-2 z-10 flex items-end gap-3 text-[11px] text-on-surface"

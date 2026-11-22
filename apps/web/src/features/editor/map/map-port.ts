@@ -45,7 +45,18 @@ export interface RenderedFeature {
   readonly properties: Readonly<Record<string, unknown>>;
 }
 export type MapEventType =
-  'click' | 'dblclick' | 'move' | 'style.load' | 'mousedown' | 'mouseup' | 'mousemove' | 'mouseout';
+  | 'click'
+  | 'dblclick'
+  | 'move'
+  | 'style.load'
+  | 'mousedown'
+  | 'mouseup'
+  | 'mousemove'
+  | 'mouseout'
+  | 'touchstart'
+  | 'touchmove'
+  | 'touchend'
+  | 'contextmenu';
 
 export interface MapPort {
   addSource(id: string, spec: GeoJsonSourceSpec): void;
@@ -80,6 +91,8 @@ export interface MapPort {
   getCanvasContainer(): HTMLElement;
   /** Screen position of a coordinate, for the Box_Draft keyboard handle (18.6). */
   project?(lngLat: LngLat): { x: number; y: number };
+  /** Pans the map by a pixel offset: the right-button pan while the Draw area tool owns the left button (R13). */
+  panBy?(offset: readonly [number, number], options?: { animate?: boolean }): void;
   /** Turned off while the user drags a box, so the drag sets corners instead of panning (18.4). */
   readonly dragPan?: { enable(): void; disable(): void };
 }

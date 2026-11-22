@@ -16,6 +16,7 @@ import { ZoneLayer } from './map/ZoneLayer';
 import { ToolHint } from './map/ToolHint';
 import { ZoneVertexLayer } from './map/ZoneVertexLayer';
 import { BoxHandle } from './study-area/BoxHandle';
+import { BoxSessionProvider } from './study-area/box-session';
 import { StudyAreaSelector } from './study-area/StudyAreaSelector';
 import { statusKey } from './study-area/area-status';
 import { AdvancedSection } from './panels/AdvancedSection';
@@ -104,18 +105,20 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
   let body: ReactElement;
   if (state.mode === 'picker' && state.studyArea !== null) {
     body = (
-      <div className={LAYOUT}>
-        <div className={SIDE_COLUMN}>
-          <StudyAreaSelector />
+      <BoxSessionProvider>
+        <div className={LAYOUT}>
+          <div className={SIDE_COLUMN}>
+            <StudyAreaSelector />
+          </div>
+          <div className={MAP_FRAME}>
+            <MapProvider initialView={INITIAL_VIEW}>
+              <BoxLayer />
+              <BoxHandle />
+              {props.mapChildren}
+            </MapProvider>
+          </div>
         </div>
-        <div className={MAP_FRAME}>
-          <MapProvider initialView={INITIAL_VIEW}>
-            <BoxLayer />
-            <BoxHandle />
-            {props.mapChildren}
-          </MapProvider>
-        </div>
-      </div>
+      </BoxSessionProvider>
     );
   } else if (state.mode === 'picker') {
     body = <PickerHome />;

@@ -41,6 +41,10 @@ interface MapLike {
   getFeatureState(f: { source: string; id: string }): Record<string, boolean>;
   getCenter(): { lng: number; lat: number };
   getPaintProperty(layer: string, name: string): unknown;
+  querySourceFeatures(
+    source: string,
+    options: { filter?: unknown },
+  ): Array<{ properties: Record<string, unknown> }>;
 }
 let probed: MapLike | null = null;
 function MapProbe(): ReactElement | null {
@@ -110,7 +114,7 @@ async function open(o: RenderOptions = {}): Promise<EditorRender> {
   await screen.findByRole('listbox', {}, { timeout: 15_000 });
   await screen.findByRole(
     'list',
-    { name: /Zones of the active zone set|Zonas del conjunto/ },
+    { name: /Places in the active set|Lugares del conjunto/ },
     { timeout: 15_000 },
   );
   await waitForMap();
@@ -170,6 +174,66 @@ describe('Feature: 2d-editor zone and desire line overlays on a real map (Requir
     expect(map().getPaintProperty(AUX_LAYER.desireSolid, 'line-width')).toEqual(['get', 'widthPx']);
   });
 
+  it('declutters the map (R9.1, R9.2, R9.7, R9.9)', async () => {
+    localStorage.removeItem('simtj.editor.mapKeySeen');
+    await open();
+    const layers = map().getStyle().layers;
+    expect(layers.some((l) => l.id === 'ed-gateway-label')).toBe(false);
+    expect(layers.some((l) => l.id === AUX_LAYER.zonesLabel)).toBe(true);
+    // The two always-on legends are gone; the Map key replaces them and is open on the first visit.
+    expect(screen.queryByText(/^Solid outline: internal zone/)).toBeNull();
+    expect(screen.queryByText(/^Line width shows vehicles per hour/)).toBeNull();
+    const key = screen.getByRole('button', { name: 'Map key' });
+    expect(key.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText(/^Solid outline: a place inside the study area\./)).toBeTruthy();
+    // The truthfulness line stays whenever desire lines are drawn, with the key closed too.
+    const short = screen.getAllByText('Synthetic demand: assumed volumes, not observed.');
+    expect(short.length).toBeGreaterThan(0);
+    const user = userEvent.setup();
+    await user.click(key);
+    expect(key.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getAllByText('Synthetic demand: assumed volumes, not observed.').length).toBe(
+      short.length,
+    );
+    // Every zone feature carries its label text and a budget flag; the plan settles after the first
+    // projection, so wait for it.
+    await waitFor(() => {
+      const features = map().querySourceFeatures(AUX_SRC.zones, {});
+      expect(features.length).toBeGreaterThan(0);
+      for (const f of features) {
+        expect(typeof f.properties['text']).toBe('string');
+        expect(typeof f.properties['labeled']).toBe('boolean');
+      }
+      // At most 12 labels are on (R9.4); a zone shows its name over its entrance and exit counts.
+      const on = new Set(
+        features.filter((f) => f.properties['labeled'] === true).map((f) => f.properties['fid']),
+      );
+      expect(on.size).toBeGreaterThan(0);
+      expect(on.size).toBeLessThanOrEqual(12);
+      expect(
+        features.some((f) => /\n\d+ entrances, \d+ exits$/.test(String(f.properties['text']))),
+      ).toBe(true);
+    });
+  });
+  it('focusing a gateway row in the Places list shows the popover with street, state and place (R9.3)', async () => {
+    const user = userEvent.setup();
+    await open();
+    const list = screen.getByRole('list', { name: /Places in the active set/ });
+    const rows = within(list).getAllByText(/^Entrance or exit road of /);
+    expect(rows.length).toBeGreaterThan(0);
+    const row = must(rows[0], 'row').closest('li');
+    expect(row).not.toBeNull();
+    (row as HTMLElement).focus();
+    const popover = await screen.findByTestId('gateway-popover');
+    expect(popover.textContent).toMatch(
+      /^.+: (Cars enter here|Cars leave here|Cars enter and leave here|No traffic input)\. .+$/,
+    );
+    expect(popover.textContent).not.toMatch(/-?\d{6,}#?\d*/);
+    await user.tab();
+    await waitFor(() => {
+      expect(screen.queryByTestId('gateway-popover')).toBeNull();
+    });
+  });
   it('highlighting a zone sets its feature state by zoneId', async () => {
     const user = userEvent.setup();
     await open();
@@ -183,10 +247,10 @@ describe('Feature: 2d-editor zone and desire line overlays on a real map (Requir
 });
 
 describe('Feature: 2d-editor dialogs and keyboard on a real browser (Requirements 24.15, 25.16, 18.6)', () => {
-  it('the demand switch dialog traps focus, Cancel is focused and focus returns to "Change demand revision"', async () => {
+  it('the demand switch dialog traps focus, Cancel is focused and focus returns to "Change traffic setup"', async () => {
     const user = userEvent.setup();
     await open();
-    const opener = screen.getByRole('button', { name: 'Change demand revision' });
+    const opener = screen.getByRole('button', { name: 'Change traffic setup' });
     await user.click(opener);
     await user.click(await screen.findByRole('radio', { name: 'demand-test0002 (synthetic)' }));
     await user.click(screen.getByRole('button', { name: 'Switch demand' }));
@@ -202,7 +266,7 @@ describe('Feature: 2d-editor dialogs and keyboard on a real browser (Requirement
       expect(screen.queryByRole('alertdialog')).toBeNull();
     });
     await waitFor(() => {
-      expect(document.activeElement?.textContent).toMatch(/Change demand revision|Switch demand/);
+      expect(document.activeElement?.textContent).toMatch(/Change traffic setup|Switch demand/);
     });
   });
 
@@ -219,7 +283,7 @@ describe('Feature: 2d-editor dialogs and keyboard on a real browser (Requirement
       capture.spoken,
     );
     const open = await screen.findByRole('button', { name: 'Options' }, { timeout: 15_000 });
-    await screen.findByText('Zone set zones-test0001', {}, { timeout: 15_000 });
+    await screen.findByText('Places zones-test0001', {}, { timeout: 15_000 });
     await user.click(open);
     const dialog = await screen.findByRole('dialog');
     expect(document.activeElement).toBe(within(dialog).getByLabelText('Scenario name'));
@@ -250,7 +314,7 @@ describe('Feature: 2d-editor dialogs and keyboard on a real browser (Requirement
       capture.spoken,
     );
     const open = await screen.findByRole('button', { name: 'Options' }, { timeout: 15_000 });
-    await screen.findByText('Zone set zones-test0001', {}, { timeout: 15_000 });
+    await screen.findByText('Places zones-test0001', {}, { timeout: 15_000 });
     await user.click(open);
     const dialog = await screen.findByRole('dialog');
     expect(document.querySelector('dialog:modal')).toBe(dialog);
@@ -283,7 +347,7 @@ describe('Feature: 2d-editor dialogs and keyboard on a real browser (Requirement
       capture.spoken,
     );
     const open = await screen.findByRole('button', { name: 'Options' }, { timeout: 15_000 });
-    await screen.findByText('Zone set zones-test0001', {}, { timeout: 15_000 });
+    await screen.findByText('Places zones-test0001', {}, { timeout: 15_000 });
     await user.click(open);
     const dialog = await screen.findByRole('dialog');
     expect(document.querySelector('dialog:modal')).toBe(dialog);
@@ -353,7 +417,9 @@ describe('Feature: 2d-editor dialogs and keyboard on a real browser (Requirement
     const before = map().getCenter();
     const westBefore = Number(west.value);
     handle.focus();
-    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowUp}{Shift>}{ArrowRight}{/Shift}');
+    // Alt resizes the east and north edges (scenario-setup-ux R13.16), so the west edge only moves
+    // with the two plain arrows.
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowUp}{Alt>}{ArrowRight}{/Alt}');
     await waitFor(() => {
       expect(Number(west.value)).toBeCloseTo(westBefore + 0.0002, 7);
     });
@@ -391,7 +457,7 @@ describe.each(['en-US', 'es-MX'] as const)(
       );
       await screen.findByRole(
         'list',
-        { name: /Zones of the active zone set|Zonas del conjunto/ },
+        { name: /Places in the active set|Lugares del conjunto/ },
         { timeout: 15_000 },
       );
       await waitForMap();

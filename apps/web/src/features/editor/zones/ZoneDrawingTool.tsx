@@ -8,6 +8,7 @@ import { BODY_TEXT, FIELD_ROW, LEGEND, LIST, PANEL_HEADING } from '../styles';
 import { useId, useMemo, useState, type ReactElement } from 'react';
 import { DEFAULT_GATEWAY_TOLERANCE_METERS, gatewayCandidateEdges } from '@simtj/geospatial';
 import { ErrorMessage, buttonClass, CONTROL_CLASS } from '../../../shared';
+import { useEdgeName } from '../map/edge-name';
 import { useEditorT } from '../i18n/editor-messages';
 import { zoneSaveBlock } from '../session/reduce-aux';
 import { zoneDraftDirty } from '../session/editor-state';
@@ -26,15 +27,19 @@ export function ZoneDrawingTool(): ReactElement | null {
   const edgeSelectId = useId();
   const reasonId = useId();
   const [edgeChoice, setEdgeChoice] = useState('');
+  const edgeName = useEdgeName();
   const zones = state.zones;
   const area = state.area;
   const edges = useMemo(() => {
     if (area === null) return [];
     const tolerance = zones.manifest?.gatewayToleranceMeters ?? DEFAULT_GATEWAY_TOLERANCE_METERS;
-    return gatewayCandidateEdges(area.featureIndex, area.area.boundary, tolerance)
-      .map((e) => ({ id: e.edgeId, label: area.context.edges.get(e.edgeId)?.name ?? e.edgeId }))
-      .sort((a, b) => a.label.localeCompare(b.label, 'en') || a.id.localeCompare(b.id, 'en'));
+    return gatewayCandidateEdges(area.featureIndex, area.area.boundary, tolerance).map(
+      (e) => e.edgeId,
+    );
   }, [area, zones.manifest]);
+  const edgeOptions = edges
+    .map((id) => ({ id, label: edgeName(id) }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'en') || a.id.localeCompare(b.id, 'en'));
   if (!availability['zones.draw'] || state.load.kind !== 'ready' || area === null) return null;
   if (zones.kind !== 'ready' && zones.kind !== 'none') return null;
   if (zones.networkMismatch) return null;
@@ -45,7 +50,6 @@ export function ZoneDrawingTool(): ReactElement | null {
   const block = zoneSaveBlock(draft);
   const dirty = zoneDraftDirty(state);
   const mapSelectedEdge = state.selection?.kind === 'edge' ? state.selection.id : null;
-  const edgeName = (id: string): string => area.context.edges.get(id)?.name ?? id;
   const rows = zones.save.kind === 'failed' ? zoneSetErrorRows(zones.saveFieldErrors, draft) : [];
 
   return (
@@ -177,9 +181,9 @@ export function ZoneDrawingTool(): ReactElement | null {
                 }}
               >
                 <option value="">{t('editor.zones.tool.chooseEdge')}</option>
-                {edges.map((e) => (
+                {edgeOptions.map((e) => (
                   <option key={e.id} value={e.id}>
-                    {e.label === e.id ? e.id : `${e.label} (${e.id})`}
+                    {e.label} {t('editor.common.parenthetical', { text: e.id })}
                   </option>
                 ))}
               </select>{' '}

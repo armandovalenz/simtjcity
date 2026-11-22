@@ -384,8 +384,8 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 4. WHEN the user presses the pointer at one point and releases it at another, THE Study_Area_Selector SHALL set the Box_Draft `west` and `east` to the smaller and larger longitude and `south` and `north` to the smaller and larger latitude of the two points.
 5. THE Study_Area_Selector SHALL provide four labeled numeric inputs "West longitude (degrees)", "South latitude (degrees)", "East longitude (degrees)" and "North latitude (degrees)" (keys `editor.studyArea.corner.west`, `.south`, `.east`, `.north`) that show the Box_Draft with 6 decimal places and update the Box_Draft when the user commits a value with Enter or by moving focus.
 6. WHILE the Box_Draft drawn on the map has keyboard focus, WHEN the user presses an arrow key, THE Study_Area_Selector SHALL move the whole Box_Draft by one Nudge_Step in the arrow direction.
-7. WHILE the Box_Draft drawn on the map has keyboard focus, WHEN the user presses Shift with an arrow key, THE Study_Area_Selector SHALL move the `east` edge (Left, Right) or the `north` edge (Up, Down) by one Nudge_Step, keeping `east` minus `west` and `north` minus `south` at least one Nudge_Step.
-8. WHEN the Box_Draft drawn on the map receives keyboard focus, THE Study_Area_Selector SHALL call `announce()` with "Arrow keys move the box. Shift plus arrow keys resize it. Hold Ctrl or Cmd for larger steps." (key `editor.studyArea.keyboardHelp`).
+7. WHILE the Box_Draft drawn on the map has keyboard focus, WHEN the user presses Alt with an arrow key, THE Study_Area_Selector SHALL move the `east` edge (Left, Right) or the `north` edge (Up, Down) by one Nudge_Step, keeping `east` minus `west` and `north` minus `south` at least one Nudge_Step. Shift, Ctrl or Cmd with an arrow uses the large step instead of the small one, for a move and for an Alt resize (amended by `scenario-setup-ux` R13.16, which replaces the earlier Shift-resize mapping).
+8. WHEN the Box_Draft drawn on the map receives keyboard focus, THE Study_Area_Selector SHALL call `announce()` with "Arrow keys move the box. Shift, Ctrl or Cmd plus arrow keys move it in larger steps. Alt plus arrow keys resize it." (key `editor.studyArea.keyboardHelp`).
 9. WHEN the Box_Draft changes, THE Study_Area_Selector SHALL call the Box_Validator with the Box_Polygon, the Fixture_Boundary and the `maxStudyAreaKm2` value, and show "Size: {areaKm2} km² of {maxKm2} km² maximum" (key `editor.studyArea.size`) with `areaKm2` rounded to 2 decimal places, within 100 ms of the change (hypothesis until measured under Requirement 14).
 10. IF the Box_Validator returns `OUTSIDE_FIXTURE_BOUNDARY`, THEN THE Study_Area_Selector SHALL draw the Box_Draft with a dashed red outline and show "The box must be inside the Zona Río rectangle." (key `editor.studyArea.invalid.outside`).
 11. IF the Box_Validator returns `AREA_TOO_LARGE`, THEN THE Study_Area_Selector SHALL draw the Box_Draft with a dashed red outline and show "The box is larger than {maxKm2} km². Make it smaller." (key `editor.studyArea.invalid.tooLarge`).
@@ -411,14 +411,14 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 
 | Key | en-US | es-MX |
 |---|---|---|
-| `editor.studyArea.fixtureLabel` | Zona Río curated area | Área curada de Zona Río |
-| `editor.studyArea.instructions` | Drag a box inside the Zona Río rectangle, or enter its corners. | Arrastra un rectángulo dentro del rectángulo de Zona Río o escribe sus esquinas. |
+| `editor.studyArea.fixtureLabel` | Available area (Zona Río) | Área disponible (Zona Río) |
+| `editor.studyArea.instructions` | Click and drag on the map to draw your study area. | Haz clic y arrastra en el mapa para dibujar tu área de estudio. |
 | `editor.studyArea.corner.west` | West longitude (degrees) | Longitud oeste (grados) |
 | `editor.studyArea.corner.south` | South latitude (degrees) | Latitud sur (grados) |
 | `editor.studyArea.corner.east` | East longitude (degrees) | Longitud este (grados) |
 | `editor.studyArea.corner.north` | North latitude (degrees) | Latitud norte (grados) |
-| `editor.studyArea.keyboardHelp` | Arrow keys move the box. Shift plus arrow keys resize it. Hold Ctrl or Cmd for larger steps. | Las flechas mueven el rectángulo. Mayús más las flechas cambian su tamaño. Mantén Ctrl o Cmd para pasos más grandes. |
-| `editor.studyArea.size` | Size: {areaKm2} km² of {maxKm2} km² maximum | Tamaño: {areaKm2} km² de {maxKm2} km² como máximo |
+| `editor.studyArea.keyboardHelp` | Arrow keys move the box. Shift, Ctrl or Cmd plus arrow keys move it in larger steps. Alt plus arrow keys resize it. | Las flechas mueven el cuadro. Mayús, Ctrl o Cmd con las flechas lo mueven en pasos más grandes. Alt con las flechas cambia su tamaño. |
+| `editor.studyArea.size` | {areaKm2} km² of {maxKm2} km² allowed | {areaKm2} km² de {maxKm2} km² permitidos |
 | `editor.studyArea.invalid.outside` | The box must be inside the Zona Río rectangle. | El rectángulo debe estar dentro del rectángulo de Zona Río. |
 | `editor.studyArea.invalid.tooLarge` | The box is larger than {maxKm2} km². Make it smaller. | El rectángulo mide más de {maxKm2} km². Hazlo más pequeño. |
 | `editor.studyArea.invalid.notABox` | The study area must be a rectangle aligned north–south and east–west. | El área de estudio debe ser un rectángulo alineado de norte a sur y de este a oeste. |
@@ -468,13 +468,13 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 | Key | en-US | es-MX |
 |---|---|---|
 | `editor.zones.networkMismatch` | These zones belong to a different network. | Estas zonas pertenecen a una red distinta. |
-| `editor.zones.none` | This study area has no zone set yet. | Esta área de estudio aún no tiene un conjunto de zonas. |
+| `editor.zones.none` | This study area has no places yet. | Esta área de estudio aún no tiene lugares. |
 | `editor.zones.legend` | Solid outline: internal zone. Dashed outline with hatching: surrounding zone. | Contorno continuo: zona interna. Contorno discontinuo con rayado: zona circundante. |
-| `editor.zones.gatewayLabel` | Gateway to {zoneName} | Acceso a {zoneName} |
-| `editor.zones.kind.INTERNAL` | Internal zone | Zona interna |
-| `editor.zones.kind.SURROUNDING` | Surrounding zone | Zona circundante |
-| `editor.zones.revision` | Zone set {zoneSetRevisionId} | Conjunto de zonas {zoneSetRevisionId} |
-| `editor.zones.choose` | Choose zone set | Elegir conjunto de zonas |
+| `editor.zones.gatewayLabel` | Entrance or exit road of {zoneName} | Camino de entrada o salida de {zoneName} |
+| `editor.zones.kind.INTERNAL` | Place inside the study area | Lugar dentro del área de estudio |
+| `editor.zones.kind.SURROUNDING` | Place outside, nearby | Lugar fuera, cercano |
+| `editor.zones.revision` | Places {zoneSetRevisionId} | Lugares {zoneSetRevisionId} |
+| `editor.zones.choose` | Choose places | Elegir lugares |
 | `editor.outsideStudyArea` | Outside the study area. View only. | Fuera del área de estudio. Solo lectura. |
 
 ### Requirement 20: Admin zone drawing tool (REQ-2D-EDITOR-20, P0)
@@ -521,11 +521,11 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 | `editor.zones.vertex.minimum` | A zone needs at least 3 corners. | Una zona necesita al menos 3 esquinas. |
 | `editor.zones.name` | Zone name | Nombre de la zona |
 | `editor.zones.kind` | Zone kind | Tipo de zona |
-| `editor.zones.linkGateway` | Link gateway road segment | Vincular segmento de acceso |
+| `editor.zones.linkGateway` | Link entrance or exit road | Vincular camino de entrada o salida |
 | `editor.zones.unlinkGateway` | Unlink | Desvincular |
-| `editor.zones.gatewaysCleared` | Gateway links removed from {zoneName}. | Se quitaron los accesos de {zoneName}. |
-| `editor.zones.save` | Save zone set | Guardar conjunto de zonas |
-| `editor.zones.saved` | Saved as zone set {zoneSetRevisionId}. | Guardado como conjunto de zonas {zoneSetRevisionId}. |
+| `editor.zones.gatewaysCleared` | Entrance and exit links removed from {zoneName}. | Se quitaron los vínculos de entrada y salida de {zoneName}. |
+| `editor.zones.save` | Save places | Guardar lugares |
+| `editor.zones.saved` | Saved as places {zoneSetRevisionId}. | Guardados como lugares {zoneSetRevisionId}. |
 | `editor.zones.unsaved` | Unsaved zone changes | Cambios de zonas sin guardar |
 | `editor.zones.error.INVALID_POLYGON` | {zoneName}: the outline is not a valid polygon. | {zoneName}: el contorno no es un polígono válido. |
 | `editor.zones.error.SELF_INTERSECTING` | {zoneName}: the outline crosses itself. | {zoneName}: el contorno se cruza consigo mismo. |
@@ -562,15 +562,15 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 
 | Key | en-US | es-MX |
 |---|---|---|
-| `editor.trafficInput.source` | Traffic enters (source) | Entra tránsito (origen) |
-| `editor.trafficInput.sink` | Traffic leaves (sink) | Sale tránsito (destino) |
+| `editor.trafficInput.source` | Cars enter here | Los autos entran aquí |
+| `editor.trafficInput.sink` | Cars leave here | Los autos salen aquí |
 | `editor.trafficInput.zone` | Linked zone | Zona vinculada |
 | `editor.trafficInput.remove` | Remove traffic input | Quitar entrada de tránsito |
 | `editor.trafficInput.marker.source` | ▶ enters | ▶ entra |
 | `editor.trafficInput.marker.sink` | ◀ leaves | ◀ sale |
-| `editor.trafficInput.state.SOURCE` | Enters | Entra |
-| `editor.trafficInput.state.SINK` | Leaves | Sale |
-| `editor.trafficInput.state.BOTH` | Enters and leaves | Entra y sale |
+| `editor.trafficInput.state.SOURCE` | Cars enter here | Los autos entran aquí |
+| `editor.trafficInput.state.SINK` | Cars leave here | Los autos salen aquí |
+| `editor.trafficInput.state.BOTH` | Cars enter and leave here | Los autos entran y salen aquí |
 | `editor.trafficInput.state.NONE` | No traffic input | Sin entrada de tránsito |
 | `editor.demand.readOnly` | View only. Your role can't edit traffic demand. | Solo lectura. Tu rol no puede editar la demanda de tránsito. |
 | `editor.demand.error.TRAFFIC_INPUT_NOT_GATEWAY` | Road segment {edgeName} is not a gateway of {zoneName}. | El segmento vial {edgeName} no es un acceso de {zoneName}. |
@@ -623,7 +623,7 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 
 | Key | en-US | es-MX |
 |---|---|---|
-| `editor.od.title` | Trips between zones (OD table) | Viajes entre zonas (tabla OD) |
+| `editor.od.title` | Trips between places | Viajes entre lugares |
 | `editor.od.column.origin` | Origin zone | Zona de origen |
 | `editor.od.column.destination` | Destination zone | Zona de destino |
 | `editor.od.column.vehicleClass` | Vehicle class | Clase de vehículo |
@@ -652,7 +652,7 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 | `editor.demand.fixErrors` | Fix {count} errors before building demand. | Corrige {count} errores antes de generar la demanda. |
 | `editor.demand.buildStatus.PENDING` | Demand build queued | Generación de demanda en cola |
 | `editor.demand.buildStatus.BUILDING` | Building demand | Generando demanda |
-| `editor.demand.buildStatus.READY` | Demand revision {demandRevisionId} ready | Revisión de demanda {demandRevisionId} lista |
+| `editor.demand.buildStatus.READY` | Traffic setup {demandRevisionId} ready | Configuración de tráfico {demandRevisionId} lista |
 | `editor.demand.buildStatus.FAILED` | Demand build failed: {code} | Falló la generación de demanda: {code} |
 | `editor.demand.error.OD_UNKNOWN_ZONE` | Row {row}: the zone does not exist in this zone set. | Fila {row}: la zona no existe en este conjunto de zonas. |
 | `editor.demand.error.vehiclesPerHour` | Row {row}: vehicles per hour must be a whole number of 0 or more. | Fila {row}: los vehículos por hora deben ser un número entero de 0 o más. |
@@ -697,7 +697,7 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 |---|---|---|
 | `editor.desireLines.title` | Desire lines | Líneas de deseo |
 | `editor.desireLines.legend` | Line width shows vehicles per hour. Arrowheads point to the destination. Dashed lines are through traffic. | El grosor de la línea indica vehículos por hora. Las puntas de flecha señalan el destino. Las líneas discontinuas son tránsito de paso. |
-| `editor.desireLines.notSimulated` | Assumed volumes from the OD table, not simulated or observed. | Volúmenes supuestos de la tabla OD, no simulados ni observados. |
+| `editor.desireLines.notSimulated` | Assumed volumes from the trips between places, not simulated or observed. | Volúmenes supuestos de los viajes entre lugares, no simulados ni observados. |
 | `editor.desireLines.filter` | Vehicle classes shown | Clases de vehículo mostradas |
 | `editor.desireLines.throughTraffic` | Through traffic | Tránsito de paso |
 | `editor.desireLines.sameZone` | Trips within one zone (not drawn on the map) | Viajes dentro de una misma zona (no se dibujan en el mapa) |
@@ -732,16 +732,15 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 | Key | en-US | es-MX |
 |---|---|---|
 | `editor.demandSwitch.current` | Current demand: {demandRevisionId} (synthetic) | Demanda actual: {demandRevisionId} (sintética) |
-| `editor.demandSwitch.open` | Change demand revision | Cambiar revisión de demanda |
-| `editor.demandSwitch.warning` | Runs with different demand revisions are not comparable as street-change results. | Las corridas con revisiones de demanda distintas no son comparables como resultados de cambios viales. |
-| `editor.demandSwitch.confirm` | Create a new version that uses demand revision {demandRevisionId}? Your planned street changes stay the same. | ¿Crear una versión nueva que use la revisión de demanda {demandRevisionId}? Tus cambios viales planeados se mantienen iguales. |
+| `editor.demandSwitch.open` | Change traffic setup | Cambiar configuración de tráfico |
+| `editor.demandSwitch.warning` | Runs with different traffic setups are not comparable as street-change results. | Las corridas con configuraciones de tráfico distintas no son comparables como resultados de cambios viales. |
+| `editor.demandSwitch.confirm` | Create a new version that uses traffic setup {demandRevisionId}? Your planned street changes stay the same. | ¿Crear una versión nueva que use la configuración de tráfico {demandRevisionId}? Tus cambios viales planeados se mantienen iguales. |
 | `editor.common.cancel` | Cancel | Cancelar |
 | `editor.demandSwitch.submit` | Switch demand | Cambiar demanda |
 | `editor.demandSwitch.unsaved` | Save your street changes before changing demand. | Guarda tus cambios viales antes de cambiar la demanda. |
-| `editor.demandSwitch.done` | Switched to demand revision {demandRevisionId} in version {versionId}. | Se cambió a la revisión de demanda {demandRevisionId} en la versión {versionId}. |
+| `editor.demandSwitch.done` | Switched to traffic setup {demandRevisionId} in version {versionId}. | Se cambió a la configuración de tráfico {demandRevisionId} en la versión {versionId}. |
 | `editor.demandSwitch.error.DEMAND_REVISION_UNCHANGED` | This version already uses that demand revision. | Esta versión ya usa esa revisión de demanda. |
-| `editor.demandSwitch.error.DEMAND_SWITCH_REQUIRED` | Demand can change only through Change demand revision. | La demanda solo puede cambiar con Cambiar revisión de demanda. |
-
+| `editor.demandSwitch.error.DEMAND_SWITCH_REQUIRED` | Demand can change only through Change traffic setup. | La demanda solo puede cambiar con Cambiar configuración de tráfico. |
 ### Requirement 25: Area mode and scenario creation (REQ-2D-EDITOR-25, P0)
 
 **User Story:** As an Admin or Scenario Admin, I want to open a study area that has no scenario yet, prepare its zones and synthetic demand, and create a scenario on it with a name and a ready demand revision, so that a new study area gets its first scenario version through the UI (G2, design ED-9).
@@ -777,11 +776,11 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 | `editor.areaMode.banner` | No scenario yet. Create a scenario to plan street changes. | Aún no hay escenario. Crea un escenario para planear cambios viales. |
 | `editor.createScenario.open` | Create scenario | Crear escenario |
 | `editor.createScenario.name` | Scenario name | Nombre del escenario |
-| `editor.createScenario.demandRevision` | Demand revision | Revisión de demanda |
+| `editor.createScenario.demandRevision` | Traffic setup | Configuración de tráfico |
 | `editor.createScenario.demandOption` | {demandRevisionId} (synthetic) | {demandRevisionId} (sintética) |
 | `editor.createScenario.noDemand` | Build demand for this study area before creating a scenario. | Genera la demanda de esta área de estudio antes de crear un escenario. |
 | `editor.createScenario.nameRequired` | Enter a scenario name. | Escribe un nombre para el escenario. |
-| `editor.createScenario.demandRequired` | Choose a demand revision. | Elige una revisión de demanda. |
+| `editor.createScenario.demandRequired` | Choose a traffic setup. | Elige una configuración de tráfico. |
 | `editor.createScenario.submit` | Create | Crear |
 | `editor.createScenario.done` | Created scenario {name}. Version v000001 is open. | Se creó el escenario {name}. La versión v000001 está abierta. |
 
@@ -804,7 +803,7 @@ Decision D-14 (2026-10-31) adds the traffic demand inputs to the editor: a study
 | `editor.network.simplifiedNote` | Simplified view: this network revision does not include the SUMO geometry | Vista simplificada: esta revisión de red no incluye la geometría de SUMO |
 | `editor.network.showAuxLanes` | Show closed lanes and lanes that are not for motor vehicles | Mostrar carriles cerrados y carriles que no son para vehículos motorizados |
 | `editor.network.legend` | Arrows show the driving direction. Lanes labeled Bus are for buses only. Dashed lines inside an intersection are turns controlled by a traffic light. | Las flechas muestran el sentido de circulación. Los carriles con la etiqueta Autobús son exclusivos para autobuses. Las líneas punteadas dentro de una intersección son giros controlados por semáforo. |
-| `editor.network.summary` | {lanes} lanes, {junctions} intersections and {connections} turn movements, as SUMO reads the network. | {lanes} carriles, {junctions} intersecciones y {connections} movimientos de giro, tal como SUMO lee la red. |
+| `editor.network.summary` | {junctions} intersections and {edges} road segments in this area | {junctions} intersecciones y {edges} segmentos viales en esta área |
 | `editor.map.busLane` | Bus | Autobús |
 | `editor.lane.description` | Lane {index}: {width} m wide, {speed} km/h, allows {allow} | Carril {index}: {width} m de ancho, {speed} km/h, permite {allow} |
 | `editor.lane.closed` | no vehicles (closed) | ningún vehículo (cerrado) |

@@ -1,6 +1,7 @@
 // Desire_Line_Layer (Requirements 23.2 to 23.6): read-only for every role. One line per ordered zone
 // pair with traffic, width by volume, an arrowhead at the destination, dashed for through traffic.
-// The legend says these are assumed synthetic volumes; the Desire_Line_Table is the text twin.
+// The map says in one short line that these are assumed synthetic volumes (the rest of the legend is
+// in the Map key); the Desire_Line_Table is the text twin.
 import { useEffect, useMemo, type ReactElement } from 'react';
 import { deriveDesireLines, desireLineWidth, zoneCentroid } from '../demand/logic/desire-lines';
 import { toCreateDemandBuildRequest } from '../demand/logic/demand-draft';
@@ -69,9 +70,9 @@ export function DesireLineLayer(): ReactElement | null {
   return (
     <div className="absolute bottom-12 max-w-80 rounded-md border border-line bg-raised px-2 py-1 text-xs text-on-surface right-2">
       <p className="m-0">
-        <strong>{t('editor.demand.syntheticLabel')}</strong> {t('editor.desireLines.notSimulated')}
+        <strong>{t('editor.demand.syntheticLabel')}</strong>
       </p>
-      <p className="m-0">{t('editor.desireLines.legend')}</p>
+      <p className="m-0">{t('editor.mapKey.syntheticLine')}</p>
     </div>
   );
 }

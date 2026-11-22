@@ -61,8 +61,8 @@ function zoneScene(o: RenderOptions = {}): RenderOptions {
 
 async function open(o: RenderOptions = {}): Promise<EditorRender> {
   const view = renderEditor(zoneScene(o), capture.spoken);
-  await screen.findByText(`Zone set ${ZONE_SET_ID}`);
-  await screen.findByRole('list', { name: 'Zones of the active zone set' });
+  await screen.findByText(`Places ${ZONE_SET_ID}`);
+  await screen.findByRole('list', { name: 'Places in the active set' });
   return view;
 }
 
@@ -75,23 +75,27 @@ describe('Feature: 2d-editor zones on the Zona Río fixture (Requirements 19, 20
     '%s sees every zone, its kind and every gateway; the drawing tool follows zones.manage',
     async (role) => {
       await open({ role });
-      const list = screen.getByRole('list', { name: 'Zones of the active zone set' });
+      const list = screen.getByRole('list', { name: 'Places in the active set' });
       for (const zone of ZONES.features) {
         expect(within(list).getByRole('button', { name: zone.properties.name })).toBeTruthy();
-        const kind = zone.properties.kind === 'INTERNAL' ? 'Internal zone' : 'Surrounding zone';
+        const kind =
+          zone.properties.kind === 'INTERNAL'
+            ? 'Place inside the study area'
+            : 'Place outside, nearby';
         expect(within(list).getAllByText(new RegExp(`^${kind}\\.`)).length).toBeGreaterThan(0);
         for (const edgeId of zone.properties.gatewayEdgeIds) {
+          // The row names the road segment in words: its street, "Unnamed road near {street}" or
+          // "Unnamed road segment", never the raw edge ID (scenario-setup-ux R2.4).
           expect(
             within(list).getAllByText(
-              new RegExp(`^Gateway to ${zone.properties.name}: ${edgeId.replace(/[#]/g, '\\#')},`),
+              new RegExp(`^Entrance or exit road of ${zone.properties.name}: [^,]+,`),
             ).length,
           ).toBeGreaterThan(0);
+          expect(list.textContent).not.toContain(`: ${edgeId},`);
         }
       }
       expect(screen.queryByRole('button', { name: 'Draw zone' }) !== null).toBe(canManage(role));
-      expect(screen.queryByRole('button', { name: 'Save zone set' }) !== null).toBe(
-        canManage(role),
-      );
+      expect(screen.queryByRole('button', { name: 'Save places' }) !== null).toBe(canManage(role));
       // No editing control for a road segment outside the study area box (19.13): F is outside.
       expect(screen.queryByRole('option', { name: 'Road segment: F' })).toBeNull();
     },
@@ -143,7 +147,7 @@ describe('Feature: 2d-editor zones on the Zona Río fixture (Requirements 19, 20
     expect(
       screen.getByRole('listbox', { name: 'Road segments and intersections you can edit' }),
     ).toBeTruthy();
-    expect(screen.queryByRole('list', { name: 'Zones of the active zone set' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Places in the active set' })).toBeNull();
   });
 
   it('a zone set of another network shows the mismatch and no zone list (19.2)', async () => {
@@ -162,18 +166,18 @@ describe('Feature: 2d-editor zones on the Zona Río fixture (Requirements 19, 20
       capture.spoken,
     );
     expect(await screen.findByText('These zones belong to a different network.')).toBeTruthy();
-    expect(screen.queryByRole('list', { name: 'Zones of the active zone set' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Places in the active set' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Draw zone' })).toBeNull();
   });
 
-  it('no READY zone set shows "This study area has no zone set yet." (19.3)', async () => {
+  it('no READY zone set shows "This study area has no places yet." (19.3)', async () => {
     renderEditor(
       zoneScene({
         scene: { override: { 'zoneSets.list': () => okResult({ items: [], nextCursor: null }) } },
       }),
       capture.spoken,
     );
-    expect(await screen.findByText('This study area has no zone set yet.')).toBeTruthy();
+    expect(await screen.findByText('This study area has no places yet.')).toBeTruthy();
   });
 });
 
@@ -198,7 +202,7 @@ async function renameFirstAndSave(): Promise<void> {
   const name = screen.getByLabelText('Zone name');
   await user.type(name, ' Norte');
   expect(screen.getByText('Unsaved zone changes')).toBeTruthy();
-  await user.click(screen.getByRole('button', { name: 'Save zone set' }));
+  await user.click(screen.getByRole('button', { name: 'Save places' }));
 }
 
 describe('Feature: 2d-editor zone set save (Requirements 20.11 to 20.17)', () => {
@@ -264,7 +268,7 @@ describe('Feature: 2d-editor zone set save (Requirements 20.11 to 20.17)', () =>
     });
     await renameFirstAndSave();
     await waitFor(() => {
-      expect(capture.spoken).toContain('Saved as zone set zones-test0002.');
+      expect(capture.spoken).toContain('Saved as places zones-test0002.');
     });
     const sent = view.api.calls.filter((c) => c.id === 'zoneSets.create');
     expect(sent).toHaveLength(1);
@@ -292,7 +296,7 @@ describe('Feature: 2d-editor zone set save (Requirements 20.11 to 20.17)', () =>
       ]);
     }
     expect(parseContract('CreateZoneSetRequest', body).ok).toBe(true);
-    expect(await screen.findByText('Zone set zones-test0002')).toBeTruthy();
+    expect(await screen.findByText('Places zones-test0002')).toBeTruthy();
     expect(screen.queryByText('Unsaved zone changes')).toBeNull();
     // No update or delete route exists for zone sets (20.15).
     expect(view.api.calls.every((c) => !c.id.includes('update') && !c.id.includes('delete'))).toBe(
@@ -302,13 +306,13 @@ describe('Feature: 2d-editor zone set save (Requirements 20.11 to 20.17)', () =>
 });
 
 describe('Feature: 2d-editor gateway candidates (Requirements 20.8, G-04)', () => {
-  it('Link gateway road segment lists only gatewayCandidateEdges within the Gateway_Tolerance', async () => {
+  it('Link entrance or exit road lists only gatewayCandidateEdges within the Gateway_Tolerance', async () => {
     await open({ role: 'simtj-admin' });
     const user = userEvent.setup();
     const otay = ZONES.features.find((f) => f.properties.kind === 'SURROUNDING')?.properties;
     if (otay === undefined) throw new Error('fixture has a surrounding zone');
     await user.selectOptions(screen.getByLabelText('Zone to edit'), otay.zoneId);
-    const select = screen.getByLabelText<HTMLSelectElement>('Gateway road segment');
+    const select = screen.getByLabelText<HTMLSelectElement>('Entrance or exit road segment');
     const listed = [...select.options].map((o) => o.value).filter((v) => v !== '');
     const tolerance = Number(rawManifest['gatewayToleranceMeters']);
     const expected = gatewayCandidateEdges(FEATURE_INDEX_STUB, studyArea().boundary, tolerance).map(

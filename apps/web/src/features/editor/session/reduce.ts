@@ -36,6 +36,7 @@ import type { Effect } from './effects';
 import {
   hasUnsavedChanges,
   initialEditorState,
+  demandDraftDirty,
   zoneDraftDirty,
   type ArtifactRole,
   type EditorState,
@@ -126,7 +127,8 @@ function finalize(
   // role may save zones (11.7, 15.8, 20.17). In Area_Mode only the Zone_Draft counts.
   const wantUnload =
     (hasUnsavedChanges(state) && !state.readOnly) ||
-    (zoneDraftDirty(state) && env.availability['zones.save']);
+    (zoneDraftDirty(state) && env.availability['zones.save']) ||
+    (demandDraftDirty(state) && env.availability['od.cells']);
   if (wantUnload !== state.beforeUnloadRegistered) {
     out.push({ kind: 'beforeUnload', register: wantUnload });
     state = { ...state, beforeUnloadRegistered: wantUnload };

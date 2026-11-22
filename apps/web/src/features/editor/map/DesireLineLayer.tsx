@@ -6,11 +6,13 @@ import { useEffect, useMemo, type ReactElement } from 'react';
 import { deriveDesireLines, desireLineWidth, zoneCentroid } from '../demand/logic/desire-lines';
 import { toCreateDemandBuildRequest } from '../demand/logic/demand-draft';
 import { useEditorT } from '../i18n/editor-messages';
+import { useMapFocusOpacity } from '../setup/focus/setup-focus';
 import { useEditorState } from '../session/store';
 import { useDesireFilter } from '../demand/desire-filter';
 import { AUX_SRC } from './layer-ids';
 import { desireLineLayers } from './layers';
 import { desireLineSourceData } from './sources';
+import { useFocusOpacity } from './use-focus-opacity';
 import { useLayerGroup, useMapPort } from './use-layer-group';
 
 const SOURCES = [AUX_SRC.desire] as const;
@@ -25,6 +27,8 @@ export function DesireLineLayer(): ReactElement | null {
   const shown = zoneSet !== null && draft !== null;
   const plans = useMemo(() => desireLineLayers(), []);
   const group = useLayerGroup(port, shown, SOURCES, plans);
+  const focus = useMapFocusOpacity();
+  useFocusOpacity(port, shown, plans, focus.desireLines);
   const derived = useMemo(
     () =>
       zoneSet === null || draft === null

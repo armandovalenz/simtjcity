@@ -103,7 +103,10 @@ export type EditorEvent =
       readonly source: boolean;
       readonly sink: boolean;
     }
-  | { readonly type: 'demandRowAdded' }
+  /** `cell` is the Simple trips view's way to add one passenger cell in a single step (R6.3). */
+  | { readonly type: 'demandRowAdded'; readonly cell?: OdCell }
+  /** "Start from typical weekday morning": adds cells for keys with no row; edited rows are kept. */
+  | { readonly type: 'demandStarterApplied'; readonly cells: readonly OdCell[] }
   | { readonly type: 'demandRowRemoved'; readonly rowKey: string }
   | { readonly type: 'demandCellEdited'; readonly rowKey: string; readonly patch: Partial<OdCell> }
   | { readonly type: 'demandTimeProfile'; readonly timeProfile: TimeProfile }

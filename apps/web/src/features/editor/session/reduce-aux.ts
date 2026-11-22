@@ -3,7 +3,7 @@
 // randomness, no network. `reduce.ts` routes events and API results here and finishes every
 // transition; this module never touches the Working_Patch_Set, the Edit_History or the save state,
 // so zone and demand editing stay in their own slices (Property 31).
-import type { CreateScenarioRequest, FieldError } from '@simtj/contracts';
+import type { CreateScenarioRequest, FieldError, OdCell } from '@simtj/contracts';
 import { validateStudyAreaBox } from '@simtj/geospatial';
 import { emptyHistory } from '@simtj/scenario-engine';
 import type { ApiResult, ClientError } from '../../../shared';
@@ -830,6 +830,9 @@ function editDraft(state: EditorState, update: (draft: DemandDraft) => DemandDra
   return { state: revalidate(cleared, next), effects: [] };
 }
 
+function odRowId(c: OdCell): string {
+  return `${c.originZoneId}\u0000${c.destinationZoneId}\u0000${c.vehicleClass}`;
+}
 let rowCounter = 0;
 function newRowKey(draft: DemandDraft): string {
   const taken = new Set(draft.rows.map((r) => r.rowKey));
@@ -876,9 +879,39 @@ function reduceDemandEvent(
         ],
       };
     }
+    case 'demandStarterApplied': {
+      if (!demandEditable(state) || !a['od.addRow'] || !a['od.cells']) return same(state);
+      const known = new Set((state.zones.zoneSet?.features ?? []).map((f) => f.properties.zoneId));
+      return editDraft(state, (d) => {
+        const taken = new Set(d.rows.map((r) => odRowId(r.cell)));
+        const added: OdRow[] = [];
+        for (const cell of event.cells) {
+          // Only cells the user has no row for, and only between zones of the open zone set.
+          if (!known.has(cell.originZoneId) || !known.has(cell.destinationZoneId)) continue;
+          if (taken.has(odRowId(cell))) continue;
+          taken.add(odRowId(cell));
+          added.push({
+            rowKey: newRowKey({ ...d, rows: [...d.rows, ...added] }),
+            cell: { ...cell },
+          });
+        }
+        return added.length === 0 ? d : { ...d, rows: [...d.rows, ...added] };
+      });
+    }
     case 'demandRowAdded': {
       if (!demandEditable(state) || !a['od.addRow']) return same(state);
       const zones = state.zones.zoneSet?.features ?? [];
+      if (event.cell !== undefined) {
+        const cell = event.cell;
+        const known = new Set(zones.map((f) => f.properties.zoneId));
+        if (!known.has(cell.originZoneId) || !known.has(cell.destinationZoneId)) return same(state);
+        return editDraft(state, (d) => {
+          const exists = d.rows.some((r) => odRowId(r.cell) === odRowId(cell));
+          return exists
+            ? d
+            : { ...d, rows: [...d.rows, { rowKey: newRowKey(d), cell: { ...cell } }] };
+        });
+      }
       const first = zones[0]?.properties.zoneId;
       if (first === undefined) return same(state);
       return editDraft(state, (d) => {
@@ -1356,16 +1389,35 @@ function reduceCreateScenarioEvent(
       if (cs === null || cs.submit.kind === 'inFlight') return same(state);
       return { state: { ...state, createScenario: initialCreateScenario() }, effects: [] };
     case 'createScenarioName':
+      // An edit after a failed attempt is a different request: the attempt, and its Idempotency-Key,
+      // are dropped so a retry cannot send a new body under the old key.
       return cs === null || !cs.open || cs.submit.kind === 'inFlight'
         ? same(state)
-        : { state: { ...state, createScenario: { ...cs, name: event.name } }, effects: [] };
+        : {
+            state: {
+              ...state,
+              createScenario: {
+                ...cs,
+                name: event.name,
+                submit: cs.submit.kind === 'failed' ? { kind: 'idle' } : cs.submit,
+              },
+            },
+            effects: [],
+          };
     case 'createScenarioSelect': {
       if (cs === null || !cs.open || cs.submit.kind === 'inFlight' || cs.revisions.kind !== 'ready')
         return same(state);
       if (!cs.revisions.items.some((r) => r.demandRevisionId === event.demandRevisionId))
         return same(state);
       return {
-        state: { ...state, createScenario: { ...cs, selectedId: event.demandRevisionId } },
+        state: {
+          ...state,
+          createScenario: {
+            ...cs,
+            selectedId: event.demandRevisionId,
+            submit: cs.submit.kind === 'failed' ? { kind: 'idle' } : cs.submit,
+          },
+        },
         effects: [],
       };
     }

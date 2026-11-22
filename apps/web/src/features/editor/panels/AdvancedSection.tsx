@@ -7,6 +7,7 @@ import { zoneDraftDirty } from '../session/editor-state';
 import { useEditorState } from '../session/store';
 import { BODY_TEXT, PANEL_HEADING } from '../styles';
 import { DemandPanel } from '../demand/DemandPanel';
+import { TrafficInputEditor } from '../demand/TrafficInputEditor';
 import { ReplaceDefaultDemand } from '../demand/DefaultDemandPanel';
 import { ZoneDrawingTool } from '../zones/ZoneDrawingTool';
 import { ZoneList } from '../zones/ZoneList';
@@ -16,7 +17,11 @@ export function AdvancedSection(): ReactElement | null {
   const t = useEditorT();
   const state = useEditorState();
   if (state.load.kind !== 'ready') return null;
-  const forced = state.zones.drawing || zoneDraftDirty(state) || state.demand.draft !== null;
+  // In Area_Mode the zones and the demand draft live in the Setup_Panel steps (Places, Trips), so
+  // only a version forces this section open; here it keeps the checkbox form of the entrances.
+  const areaMode = state.mode === 'area';
+  const forced =
+    !areaMode && (state.zones.drawing || zoneDraftDirty(state) || state.demand.draft !== null);
   return (
     <details
       id={ADVANCED_ID}
@@ -35,9 +40,15 @@ export function AdvancedSection(): ReactElement | null {
           <li>{t('editor.advanced.step3')}</li>
         </ol>
         <ReplaceDefaultDemand />
-        <ZoneList />
-        <ZoneDrawingTool />
-        <DemandPanel />
+        {areaMode ? (
+          <TrafficInputEditor />
+        ) : (
+          <>
+            <ZoneList />
+            <ZoneDrawingTool />
+            <DemandPanel />
+          </>
+        )}
       </div>
     </details>
   );

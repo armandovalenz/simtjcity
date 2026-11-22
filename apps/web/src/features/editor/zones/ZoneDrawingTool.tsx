@@ -70,6 +70,7 @@ export function ZoneDrawingTool(): ReactElement | null {
         type="button"
         className={buttonClass()}
         aria-pressed={zones.drawing}
+        data-setup-field="addPlace"
         disabled={saving}
         onClick={() => {
           dispatch({ type: 'zoneDrawToggled' });

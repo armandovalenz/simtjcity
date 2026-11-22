@@ -124,7 +124,12 @@ export function OdTableEditor(): ReactElement | null {
 
   return (
     <section className={PANEL_SECTION} aria-labelledby="ed-od-h">
-      <h4 className={PANEL_SUBHEADING} id="ed-od-h" tabIndex={-1}>
+      <h4
+        className={PANEL_SUBHEADING}
+        id="ed-od-h"
+        tabIndex={-1}
+        data-setup-field="tripVolume tripErrors"
+      >
         {t('editor.od.title')}
       </h4>
       {canEdit ? null : <p className={BODY_TEXT}>{t('editor.demand.readOnly')}</p>}

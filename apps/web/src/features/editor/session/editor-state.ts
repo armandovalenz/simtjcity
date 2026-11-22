@@ -17,7 +17,7 @@ import {
   type ValidationResult,
 } from '@simtj/scenario-engine';
 import type { ClientError, RunGate } from '../../../shared';
-import type { DemandDraft } from '../demand/logic/demand-draft';
+import { initialDemandDraft, type DemandDraft } from '../demand/logic/demand-draft';
 import type { DemandIssue } from '../demand/logic/validate-demand-draft';
 import type { MergeSummary } from '../proposals/merge-summary';
 import type { BoxDraft } from '../study-area/box-draft';
@@ -530,4 +530,40 @@ export function inspectorControls(
 /** The Zone_Draft differs from the zone set it started from (20.17). */
 export function zoneDraftDirty(state: EditorState): boolean {
   return !zoneDraftEquals(state.zones.draft, state.zones.baseline);
+}
+
+function sameDraftContent(a: DemandDraft, b: DemandDraft): boolean {
+  const cells = (d: DemandDraft): string => JSON.stringify(d.rows.map((r) => r.cell));
+  return (
+    JSON.stringify(a.trafficInputs) === JSON.stringify(b.trafficInputs) &&
+    cells(a) === cells(b) &&
+    JSON.stringify(a.timeProfile) === JSON.stringify(b.timeProfile)
+  );
+}
+/**
+ * Area_Mode work that is only in the browser: the Demand_Draft differs from what the server
+ * stored (the demand revision's inputs, or the default demand it started from) and no finished
+ * build holds it. Leaving would lose the trips, entrances and starter values the user entered.
+ */
+export function demandDraftDirty(state: EditorState): boolean {
+  const d = state.demand.draft;
+  if (state.mode !== 'area' || d === null || state.demand.build.kind === 'ready') return false;
+  const stored = initialDemandDraft({
+    zoneSetRevisionId: d.zoneSetRevisionId,
+    odInputs: state.demand.odInputs,
+    odInputsZoneSet: state.demand.odInputsZoneSet,
+    seed: d.seed,
+  });
+  if (sameDraftContent(d, stored)) return false;
+  const details = state.defaultDemand.details;
+  if (details.kind === 'ready') {
+    const fromDefault = initialDemandDraft({
+      zoneSetRevisionId: d.zoneSetRevisionId,
+      odInputs: details.odInputs,
+      odInputsZoneSet: d.zoneSetRevisionId,
+      seed: d.seed,
+    });
+    if (sameDraftContent(d, fromDefault)) return false;
+  }
+  return true;
 }

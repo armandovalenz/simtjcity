@@ -107,6 +107,15 @@ export function createFakeMap(
         spec: { ...entry.spec, layout: { ...entry.spec.layout, [name]: value } },
       };
     },
+    setPaintProperty(layerId, name, value) {
+      const at = layers.findIndex((l) => l.spec.id === layerId);
+      const entry = layers[at];
+      if (entry === undefined) throw new Error(`Layer "${layerId}" not found.`);
+      layers[at] = {
+        ...entry,
+        spec: { ...entry.spec, paint: { ...entry.spec.paint, [name]: value } },
+      };
+    },
     hasImage: (id) => images.has(id),
     addImage(id, _image, options) {
       if (images.has(id)) throw new Error(`An image named "${id}" already exists.`);

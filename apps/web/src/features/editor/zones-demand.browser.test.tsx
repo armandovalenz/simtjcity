@@ -455,6 +455,9 @@ describe.each(['en-US', 'es-MX'] as const)(
         },
         capture.spoken,
       );
+      // The zone list is the body of step 2 of the Setup_Panel: open it.
+      const places = await screen.findByRole('button', { name: /^2\./ }, { timeout: 15_000 });
+      await userEvent.setup().click(places);
       await screen.findByRole(
         'list',
         { name: /Places in the active set|Lugares del conjunto/ },

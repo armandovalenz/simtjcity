@@ -33,6 +33,7 @@ export function DemandBuildPanel(): ReactElement | null {
         type="button"
         className={buttonClass()}
         disabled={disabled}
+        data-setup-field="buildButton"
         aria-describedby={errors > 0 ? reasonId : undefined}
         onClick={() => {
           dispatch({ type: 'demandBuildRequested' });

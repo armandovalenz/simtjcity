@@ -69,6 +69,8 @@ export interface MapPort {
   setFeatureState(feature: { source: string; id: string }, state: Record<string, boolean>): void;
   removeFeatureState(feature: { source: string; id?: string }, key?: string): void;
   setLayoutProperty(layerId: string, name: string, value: unknown): void;
+  /** Map_Focus dims a layer through its opacity paint properties (scenario-setup-ux R9.5). */
+  setPaintProperty?(layerId: string, name: string, value: unknown): void;
   /** Rendered features under a pixel, limited to the named layers (hover tooltip). */
   queryRenderedFeatures?(
     point: { x: number; y: number },

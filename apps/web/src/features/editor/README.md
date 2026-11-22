@@ -41,14 +41,55 @@ Never imports a sibling feature, `src/app` or `maplibre-gl`.
   labels, collisions dropped, `map/zone-label-plan.ts`), and a popover (`ZoneLayer`) on hover or on
   focus of a Places list row. One collapsible `MapKey` replaces the two legends; `DesireLineLayer`
   keeps `SYNTHETIC DEMAND` and "Synthetic demand: assumed volumes, not observed." while desire lines
-  are drawn. `map/map-focus.ts` is ported and tested but not wired: there is no stepper on main yet.
+  are drawn. `map/map-focus.ts` is the per-step table (wired in part B, below).
 - **Plain copy (R2).** Catalog values changed in both locales (places, "Cars enter here / Cars leave
   here", entrance or exit road, trips between places, traffic setup). Road segments without a name
   read "Unnamed road near {street}" or "Unnamed road segment" (`map/road-name.ts`, `map/edge-name.ts`).
   The network summary is "{n} intersections and {m} road segments in this area"; SUMO lane and turn
   counts sit in a collapsed "Technical details" line. `SYNTHETIC`, `SIMULATED`, `LIVE`, `REPLAY` are
   unchanged.
-- **Not in PR A:** the six-step Setup_Panel, Trips Simple view, starter values, Build and Create steps.
+
+## scenario-setup-ux, PR B (Setup_Panel in Area_Mode)
+
+Presentation only: no contract, endpoint, service or infrastructure change, and no new session slice. The
+steps are thin views over main's zones, demand, default demand and create-scenario state.
+
+- **`setup/`.** `progress/derive-setup-progress.ts` (pure, six steps, `blockedBy`, `current`; Places
+  needs Area, Entrances and Trips need Places, Build needs both and is also blocked while a non-zero
+  volume uses a direction with no marked road, Create needs Build), `progress/setup-inputs.ts` (adapter from
+  `EditorState`), `progress/todo-list.ts` (at most three items, each with a `data-setup-field` target),
+  `plain-terms/term-keys.ts`, `starter-values.ts`, `trips/` (Simple view helpers), `entrances/choice.ts`.
+- **`SetupPanel` (Area_Mode only).** The "Area preparation" card (default demand, one-click "Create base
+  scenario", "Options") stays on top and mounted, so the quick path is first. Below it the To do list and six
+  steps, one body open at a time (the step the user opened, else the current one; working inside a body
+  pins it). The current step carries `aria-current="step"`. A blocked step shows why and a "Go to {step}"
+  button; a done step offers "Continue to {step}". One live region announces a step becoming done or stale,
+  never while the zones and the draft are still loading.
+- **Steps reuse main's components.** Places mounts `ZoneList` and `ZoneDrawingTool`; Entrances is a
+  three-way presentation (Cars enter here, Cars leave here, Both, Not used) that sends the same
+  `trafficInputSet` event; Trips Simple view sends `demandCellEdited` or `demandRowAdded`, and its Advanced view
+  is `DemandPanel` with `parts` (`OdTableEditor`, `DesireLineTable`); Build mounts `DemandBuildPanel`; Create
+  opens the existing `CreateScenarioDialog` with the built traffic setup preselected. Each component exists once:
+  in Area_Mode the Advanced section keeps the "Replace default demand" button and the checkbox form of the
+  entrances, and the zone and demand components live in their steps. A version keeps the Advanced
+  section as it was, and adds only the collapsed `TrafficSetupSummary`.
+- **Reducer additions (editor session, not contracts).** `demandRowAdded` takes an optional `cell`,
+  `demandStarterApplied` adds starter cells for pairs with no row (an edited row is never touched),
+  `demandDraftDirty` makes an unbuilt Demand_Draft count for the `beforeunload` and in-app leave guards, and a
+  create-scenario name or selection edit after a failed attempt drops that attempt, so a retry cannot reuse the
+  Idempotency-Key with a different body.
+- **Starter values** are example assumptions. The "Example assumptions, synthetic" label is derived from the
+  draft (a row that still equals its starter value), not stored.
+- **Map_Focus** (`map/focus-opacity.ts`, `map/use-focus-opacity.ts`, `setup/focus/setup-focus.tsx`): the open step
+  sets the opacity of places, entrances and exits, and trip lines through the existing layer group's paint and
+  layout properties (dimmed to at most 30 percent, 0 percent is `visibility: none`, nothing is removed).
+  `MapFocusMenu` is the Layers override for the session. Outside Area_Mode every layer is at 100 percent.
+- **Not done in part B:** the right-column Setup, Edit and Details regions and moving the network summary
+  into Details (3.1, 3.2); a single-modal guard (3.3); the in-panel Area step with drawing controls (4.1, the
+  picker keeps them); zone cards and warning chips in Places (4.2); map-to-list selection of entrances (5.1);
+  desire line link and an editable time profile in the Simple view (6.3); a Build review and a Create step with
+  its own name field (7.1, 7.2); a step-name log (9.2); the people walkthrough (10.3). Details are in
+  `.kiro/specs/scenario-setup-ux/tasks.md`.
 
 ## Deviations recorded here
 

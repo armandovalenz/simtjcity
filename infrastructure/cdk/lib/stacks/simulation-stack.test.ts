@@ -1258,7 +1258,9 @@ describe('Feature: infrastructure-security — Simulation_Stack', () => {
             const expr = entry['Value.$'];
             expect(expr, `${entry['Name'] ?? ''} needs Value.$`).toBeDefined();
             const ok = stringPaths.has(expr ?? '') || (expr ?? '').startsWith('States.Format(');
-            expect(ok, `${entry['Name'] ?? ''}: ${expr ?? ''} is not a known string source`).toBe(true);
+            expect(ok, `${entry['Name'] ?? ''}: ${expr ?? ''} is not a known string source`).toBe(
+              true,
+            );
             seen.set(entry['Name'] ?? '', expr ?? '');
           }
         }

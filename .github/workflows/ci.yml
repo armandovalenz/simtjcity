@@ -138,12 +138,12 @@ jobs:
         run: pnpm --filter @simtj/infrastructure synth -c env=demo -c region=${{ vars.AWS_REGION }} --output ${{ github.workspace }}/cdk.out/demo
 
       # 6.6: run the Guard rules against the synthesized templates, then run the
-      # rule unit tests. --show-summary fail surfaces only failing rules.
+      # rule unit tests (one cfn-guard test per rule file, see the script). --show-summary fail surfaces only failing rules.
       - name: Guard check (synthesized templates)
         run: cfn-guard validate -r infrastructure/cdk/guard/rules -d cdk.out --show-summary fail
 
       - name: Guard rule tests
-        run: cfn-guard test -r infrastructure/cdk/guard/rules -t infrastructure/cdk/guard/tests
+        run: scripts/ci/guard-rule-tests.sh
 
       # 6.7: scan the PR diff range and the synthesized output. fetch-depth: 0
       # above makes the origin/main..HEAD range resolvable.

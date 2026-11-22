@@ -3,8 +3,10 @@
 Reads ``RUN_ID``, ``CORRELATION_ID``, ``RUN_INPUT_MANIFEST_KEY``, ``OUTPUT_PREFIX`` and
 ``MAX_RUNTIME_SECONDS`` (set per run by the Run_Api) and ``ARTIFACT_BUCKET``,
 ``SIMULATIONS_TABLE``, ``SIMTJ_ENV`` and ``SIMTJ_PINNED_SUMO_VERSION`` (task definition and
-image). Installs the ``SIGTERM`` handler, calls ``execute_run`` and exits with the
-Runner_Exit_Code.
+image). Optional ``SIMTJ_OVERLAP_UPLOAD`` (``1``/``true`` default, ``0``/``false``,
+case-insensitive; anything else is a configuration error, exit ``INPUT_MISSING``) switches the
+overlapped trajectory upload. Installs the ``SIGTERM`` handler, calls ``execute_run`` and exits
+with the Runner_Exit_Code.
 
 Events go through ``simtj_realtime.RunEventPublisher`` over ``IotDataTransport`` (endpoint from
 ``IOT_DATA_ENDPOINT``). When the endpoint is unset the task falls back to ``UnavailableEventSink``:
@@ -28,7 +30,7 @@ from simtj_runner.adapters.aws import DynamoRunStatusStore, S3BlobStore, ecs_tas
 from simtj_runner.adapters.local import UnavailableEventSink
 from simtj_runner.adapters.realtime import RealtimeEventSink
 from simtj_runner.clock import SystemClock
-from simtj_runner.context import RunContext
+from simtj_runner.context import RunContext, overlap_upload_from_env
 from simtj_runner.control import RunControl
 from simtj_runner.engine import SumoEngine
 from simtj_runner.errors import RunnerFailure
@@ -62,6 +64,9 @@ def context_from_env(env: Mapping[str, str], started_monotonic: float) -> RunCon
     match = _PREFIX.fullmatch(env["OUTPUT_PREFIX"])
     if match is None or match.group(2) != env["RUN_ID"] or not env["MAX_RUNTIME_SECONDS"].isdigit():
         return None
+    overlap = overlap_upload_from_env(env)
+    if overlap is None:
+        return None
     return RunContext(
         run_id=env["RUN_ID"],
         correlation_id=env["CORRELATION_ID"],
@@ -73,6 +78,7 @@ def context_from_env(env: Mapping[str, str], started_monotonic: float) -> RunCon
         project_id=match.group(1),
         work_dir=Path(env.get("SIMTJ_WORK_DIR", DEFAULT_WORK_DIR)) / env["RUN_ID"],
         pinned_sumo_version=env["SIMTJ_PINNED_SUMO_VERSION"],
+        overlap_upload=overlap,
     )
 
 

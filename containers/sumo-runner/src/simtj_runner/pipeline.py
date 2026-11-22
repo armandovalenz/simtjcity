@@ -20,7 +20,8 @@ import json
 import shutil
 import sys
 import traceback
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from contextlib import ExitStack
 from dataclasses import dataclass
 from typing import Any, Final
 
@@ -104,12 +105,11 @@ from simtj_runner.sumocfg import (
     tls_states_additional,
 )
 from simtj_runner.tools import Tools
-from simtj_runner.trajectories import (
-    TrajectoryError,
-    chunk_frames,
-    iter_fcd,
-    trajectory_object,
-    vehicle_type_for,
+from simtj_runner.trajectories import TrajectoryError, vehicle_type_for
+from simtj_runner.trajectory_upload import (
+    OverlappedTrajectoryUpload,
+    TrajectoryUpload,
+    upload_trajectories_sequential,
 )
 from simtj_runner.upload import OrderedUploader
 
@@ -290,6 +290,44 @@ class _Timer:
         return now
 
 
+def _log_phase(
+    timer: _Timer,
+    step: str,
+    milliseconds: int,
+    count: int | None = None,
+    extra: dict[str, Any] | None = None,
+) -> None:
+    """One ``runner.step.finished`` line for a sub-phase; ``count`` is an index or total."""
+    fields: dict[str, Any] = {"step": step, "durationMs": max(0, milliseconds), **(extra or {})}
+    if count is not None:
+        fields["count"] = count
+    timer.log.log(
+        "INFO",
+        "runner.step.finished",
+        runId=timer.ctx.run_id,
+        correlationId=timer.ctx.correlation_id,
+        **fields,
+    )
+
+
+def _log_trajectory_phases(timer: _Timer, upload: TrajectoryUpload) -> None:
+    """Per-chunk and total parse/convert, JSON+gzip and PUT milliseconds, so a run shows whether
+    it is CPU bound or S3 bound. In the overlapped path parse and encode ran in the worker process
+    during the simulation; ``traj_drain`` is the wait left after SUMO exited."""
+    for t in upload.timings:
+        _log_phase(timer, "traj_parse", t.parse_ms, t.chunk_index)
+        _log_phase(timer, "traj_encode", t.encode_ms, t.chunk_index)
+        _log_phase(timer, "traj_put", t.put_ms, t.chunk_index)
+    _log_phase(
+        timer, "traj_parse_total", sum(t.parse_ms for t in upload.timings), len(upload.timings)
+    )
+    _log_phase(
+        timer, "traj_encode_total", sum(t.encode_ms for t in upload.timings), len(upload.timings)
+    )
+    _log_phase(timer, "traj_put_total", sum(t.put_ms for t in upload.timings), len(upload.timings))
+    _log_phase(timer, "traj_drain" if upload.overlapped else "traj_sequential", upload.drain_ms)
+
+
 def _write_failure_report(
     ports: RunnerPorts, keys: OutputKeys, ctx: RunContext, failure: RunnerFailure
 ) -> None:
@@ -322,7 +360,8 @@ def execute_run(
     log.log("INFO", "runner.started", runId=ctx.run_id, correlationId=ctx.correlation_id)
     try:
         ctx.work_dir.mkdir(parents=True, exist_ok=True)
-        return _execute(ctx, ports, tools or Tools.from_path(log), log, control, keys)
+        with ExitStack() as cleanup:  # stops the trajectory worker on every way out
+            return _execute(ctx, ports, tools or Tools.from_path(log), log, control, keys, cleanup)
     except RunTerminated:
         log.log("INFO", "runner.cancelled", runId=ctx.run_id, correlationId=ctx.correlation_id)
         return RunnerExit.TERMINATED
@@ -373,6 +412,7 @@ def _execute(  # noqa: C901, PLR0915 - the design's steps 0 to 10 read best in o
     log: JsonLogger,
     control: RunControl,
     keys: OutputKeys,
+    cleanup: ExitStack,
 ) -> RunnerExit:
     clock = ports.clock
     timer = _Timer(ports, log, ctx)
@@ -560,6 +600,21 @@ def _execute(  # noqa: C901, PLR0915 - the design's steps 0 to 10 read best in o
         telemetry=manifest.telemetry,
         projection=projection,
     )
+    uploader = OrderedUploader(ports.blobs, keys, ctx.correlation_id, lambda: control.terminated)
+    overlap: OverlappedTrajectoryUpload | None = None
+    if ctx.overlap_upload:
+        overlap = OverlappedTrajectoryUpload(
+            fcd_path=work / "fcd.xml",
+            projection_string=projection_string,
+            net_offset=candidate_offset,
+            uploader=uploader,
+            run_id=ctx.run_id,
+            project_id=ctx.project_id,
+            sample_seconds=DEFAULT_TRAJECTORY_SAMPLE_SECONDS,
+            duration_seconds=manifest.duration_seconds,
+        )
+        cleanup.callback(overlap.abort)
+        overlap.start()  # a start failure is absorbed: the upload then runs sequentially
     simulation_started = clock.monotonic()
     ports.engine.run(
         sumocfg_path, seed=manifest.seed, duration_seconds=manifest.duration_seconds, control=hooks
@@ -567,6 +622,8 @@ def _execute(  # noqa: C901, PLR0915 - the design's steps 0 to 10 read best in o
     simulation_seconds = clock.monotonic() - simulation_started
     mark = timer.step("simulation", mark)
     control.check()
+    if overlap is not None:
+        overlap.signal_done()  # the worker drains the tail of fcd.xml while the metrics run
 
     # Step 8: metrics from the outputs; no arrival fails the run (11.8).
     tripinfo = strip_generated_comment((work / "tripinfo.xml").read_bytes())
@@ -591,55 +648,76 @@ def _execute(  # noqa: C901, PLR0915 - the design's steps 0 to 10 read best in o
 
     # Step 9: ordered upload, manifest last, then the checksum pointer (5.11, SL-9).
     upload_started = clock.monotonic()
-    uploader = OrderedUploader(ports.blobs, keys, ctx.correlation_id, lambda: control.terminated)
-    uploader.put("metrics.json", metrics_json(ctx.run_id, values), JSON)
-    chunk_count = 0
-    chunk_windows: list[tuple[int | float, int | float]] = []
-    try:
-        steps = iter_fcd(work / "fcd.xml", projection)
-        for chunk in chunk_frames(
-            steps,
-            run_id=ctx.run_id,
-            sample_seconds=DEFAULT_TRAJECTORY_SAMPLE_SECONDS,
-            duration_seconds=manifest.duration_seconds,
-        ):
-            control.check()
-            key, body = trajectory_object(chunk, ctx.project_id)
-            uploader.put(key, body, GZIP)
-            chunk_count += 1
-            # The chunk's own end may pass durationSeconds (its last frame needs a window); the
-            # manifest range is clamped to the run (DC-32 OUT_OF_RANGE).
-            start = chunk["startSimTimeSeconds"]
-            end = min(chunk["endSimTimeSeconds"], manifest.duration_seconds)
-            if end <= start:
-                raise TrajectoryError("chunk window is empty after the clamp")
-            chunk_windows.append((start, end))
-    except TrajectoryError:
-        raise sumo_failure("OUTPUT_INCONSISTENT") from None
+    trajectories = overlap.finish(control) if overlap is not None else None
+    if trajectories is None:
+        if overlap is not None:
+            # The overlapped result is not trusted: say why (the fixed reason code upper-cased as
+            # ``outcome``, the worker's exit code as ``count``; the log field set is closed, 15.5),
+            # then redo it in order. Chunks already put are skipped in memory when equal.
+            exit_code = overlap.worker_exit_code
+            _log_phase(
+                timer,
+                "traj_fallback",
+                0,
+                count=exit_code if exit_code is not None and exit_code >= 0 else None,
+                extra={"outcome": (overlap.fallback_reason or "tail_incomplete").upper()},
+            )
+        try:
+            trajectories = upload_trajectories_sequential(
+                fcd_path=work / "fcd.xml",
+                projection=projection,
+                uploader=uploader,
+                control=control,
+                run_id=ctx.run_id,
+                project_id=ctx.project_id,
+                sample_seconds=DEFAULT_TRAJECTORY_SAMPLE_SECONDS,
+                duration_seconds=manifest.duration_seconds,
+            )
+        except TrajectoryError:
+            raise sumo_failure("OUTPUT_INCONSISTENT") from None
+        trajectories.drain_ms = round((clock.monotonic() - upload_started) * 1000)
+    chunk_windows = trajectories.windows
+    chunk_count = len(chunk_windows)
     if chunk_count == 0:
         raise sumo_failure("OUTPUT_INCONSISTENT")
+    _log_trajectory_phases(timer, trajectories)
     for artifact in signal_artifacts:
         uploader.put(artifact.key, artifact.body, GZIP)
     edge_metrics_key = keys.output(EDGE_METRICS_NAME)
-    uploader.put(EDGE_METRICS_NAME, edge_metrics, JSON)
-    uploader.put(CANDIDATE_ID_MAP_NAME, patch.id_map_bytes, JSON)
+    small_started = clock.monotonic()
+    control.check()
+    small: list[tuple[str, Callable[[], bytes], str]] = [
+        ("metrics.json", lambda: metrics_json(ctx.run_id, values), JSON),
+        (EDGE_METRICS_NAME, lambda: edge_metrics, JSON),
+        (CANDIDATE_ID_MAP_NAME, lambda: patch.id_map_bytes, JSON),
+        (SUMOCFG_NAME, lambda: config, XML),
+    ]
     if unroutable_bytes is not None:
-        uploader.put(UNROUTABLE_NAME, unroutable_bytes, JSON)
-    uploader.put(SUMOCFG_NAME, config, XML)
+        small.append((UNROUTABLE_NAME, lambda: unroutable_bytes, JSON))
     if patch.rebuilt:
-        candidate_gz = deterministic_gzip(patch.candidate_net.read_bytes())
-        uploader.put("candidate.net.xml.gz", candidate_gz, GZIP)
+        small.append(
+            (
+                "candidate.net.xml.gz",
+                lambda: deterministic_gzip(patch.candidate_net.read_bytes()),
+                GZIP,
+            )
+        )
     for name, path in (
         (TLS_ADD_FILE, patch.tls_additional),
         (TRANSIT_ADD_FILE, patch.transit_additional),
         (TRANSIT_ROUTES_FILE, patch.transit_routes),
     ):
         if path is not None:
-            uploader.put(name, path.read_bytes(), XML)
-    uploader.put("candidate-routes.rou.xml.gz", deterministic_gzip(candidate_routes), GZIP)
-    uploader.put("tripinfo.xml.gz", deterministic_gzip(tripinfo), GZIP)
-    uploader.put("summary.xml.gz", deterministic_gzip(summary), GZIP)
-    uploader.put("stats.xml", stats, XML)
+            small.append((name, path.read_bytes, XML))
+    small += [
+        ("candidate-routes.rou.xml.gz", lambda: deterministic_gzip(candidate_routes), GZIP),
+        ("tripinfo.xml.gz", lambda: deterministic_gzip(tripinfo), GZIP),
+        ("summary.xml.gz", lambda: deterministic_gzip(summary), GZIP),
+        ("stats.xml", lambda: stats, XML),
+    ]
+    small_timings = uploader.put_concurrent(small)
+    _log_phase(timer, "upload_small", round((clock.monotonic() - small_started) * 1000), len(small))
+    _log_phase(timer, "upload_small_sum", round(sum(small_timings.values()) * 1000), len(small))
     upload_seconds = clock.monotonic() - upload_started
 
     result_manifest = build_result_manifest(

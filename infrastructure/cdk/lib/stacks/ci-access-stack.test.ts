@@ -32,11 +32,12 @@
 // `ConfigError` whose message is exactly `SIMTJ_CONFIG_INVALID: githubRepo`,
 // carrying the key but never the rejected value.
 
-import { App } from 'aws-cdk-lib';
+import { App, Aspects } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 
 import cdkJson from '../../cdk.json' with { type: 'json' };
+import { logGroupAspectFromConfig } from '../aspects/log-groups.js';
 import { type ContextReader, ConfigError, type InfraConfig, loadConfig } from '../config.js';
 import { CI_ACCESS_STACK_NAME, CiAccessStack } from './ci-access-stack.js';
 
@@ -446,5 +447,38 @@ describe('Feature: infrastructure-security — CI_Access_Stack (R16)', () => {
       };
       expect(() => loadConfig(r, {})).toThrow(`SIMTJ_CONFIG_MISSING: ${key}`);
     }
+  });
+});
+
+describe('CI_Access_Stack OIDC provider handler log group (legacy logical ID)', () => {
+  it('keeps the deployed log group logical ID LogGroupAspectLogGroup6 and wires the handler to it', () => {
+    const cfg = config();
+    const app = new App();
+    Aspects.of(app).add(logGroupAspectFromConfig(cfg));
+    const stack = new CiAccessStack(app, CI_ACCESS_STACK_NAME, {
+      config: cfg,
+      githubRepo: cfg.githubRepo as string,
+      githubOwnerId: cfg.githubOwnerId as number,
+      githubRepoId: cfg.githubRepoId as number,
+    });
+    const template = Template.fromStack(stack);
+
+    const groups = template.findResources('AWS::Logs::LogGroup');
+    expect(Object.keys(groups)).toEqual(['LogGroupAspectLogGroup6']);
+    expect(groups.LogGroupAspectLogGroup6?.Properties).toMatchObject({
+      LogGroupName: '/aws/lambda/SimTJ-Shared-CiAccess-Handler',
+    });
+
+    const functions = Object.values(template.findResources('AWS::Lambda::Function'));
+    expect(functions).toHaveLength(1);
+    const handler = functions[0] as {
+      Properties: { LoggingConfig?: { LogGroup?: unknown; LogFormat?: string } };
+      DependsOn?: string[];
+    };
+    expect(handler.Properties.LoggingConfig?.LogGroup).toEqual({
+      Ref: 'LogGroupAspectLogGroup6',
+    });
+    expect(handler.Properties.LoggingConfig?.LogFormat).toBe('JSON');
+    expect(handler.DependsOn).toContain('LogGroupAspectLogGroup6');
   });
 });

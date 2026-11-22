@@ -8,11 +8,21 @@
 # This config EXTENDS the gitleaks default rule set — it does not replace it —
 # so every built-in secret detector stays active.
 #
-# IMPORTANT (Requirement 16.7): this config adds NO allowlist for anything under
-# cdk.out/. Scanning the synth output for leaked secrets is the entire point of
-# the cdk.out scan; exempting it would defeat the gate. Do not add a path,
-# regex, or commit allowlist that covers cdk.out/ here.
-
+# POLICY (Requirement 16.7, amended 2026-11-22 by human decision, PR #174):
+# the cdk.out scan stays in force for everything that can carry a leaked secret:
+# CloudFormation templates (*.template.json) and Lambda bundles (asset.*/).
+# Three narrow exemptions exist, all limited to the generic-api-key rule (every
+# other rule still runs on these files) and all for CDK-generated asset hashes
+# that generic-api-key flags as false positives:
+#   1. By path only: cdk.out/**/*.assets.json and cdk.out/**/tree.json.
+#   2. Path AND secret value (condition = "AND"): cdk.out/**/*.template.json,
+#      only when the matched secret is exactly <64 lowercase hex>.zip (a CDK
+#      asset S3Key hash).
+#   3. Path AND secret value (condition = "AND"): cdk.out/**/asset.*/index.mjs,
+#      only when the matched secret is exactly boundaryS3Key (an identifier
+#      in bundled code, not a credential).
+# Templates and bundles are otherwise scanned in full. Do not widen these
+# without a new human decision.
 title = "SimTJ City gitleaks config"
 
 [extend]
@@ -20,24 +30,34 @@ title = "SimTJ City gitleaks config"
 # added below under [[rules]]; none are needed today.
 useDefault = true
 
-# Narrow false-positive exemptions, scoped to the generic-api-key rule and to the
-# matched SECRET value (regexTarget = "secret"), never to a path:
-#   - a 64-character lowercase hex string, optionally followed by .zip: the
-#     SHA-256 content hash CDK uses as the asset file name and S3 object key in
-#     *.template.json, *.assets.json and tree.json (220 findings on a clean synth);
-#   - the identifier boundaryS3Key, which the bundled Lambda code in
-#     cdk.out/asset.*/index.mjs reads as `inputKey: boundaryS3Key`.
-# A real secret that is not exactly one of these values is still reported, and
-# every other built-in rule stays fully active.
 [[allowlists]]
-description = "CDK asset content hashes and one source identifier flagged by generic-api-key"
+description = "CDK generated metadata files in cdk.out (asset hashes), generic-api-key only"
 targetRules = ["generic-api-key"]
+paths = [
+  '''(^|/)cdk\.out/(.*/)?[^/]+\.assets\.json$''',
+  '''(^|/)cdk\.out/(.*/)?tree\.json$''',
+]
+
+[[allowlists]]
+description = "CDK asset S3Key hashes in synthesized templates, generic-api-key only"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = [
+  '''(^|/)cdk\.out/(.*/)?[^/]+\.template\.json$''',
+]
 regexTarget = "secret"
 regexes = [
-  '''^[0-9a-f]{64}(\.zip)?$''',
+  '''^[0-9a-f]{64}\.zip$''',
+]
+
+[[allowlists]]
+description = "boundaryS3Key identifier in bundled Lambda code, generic-api-key only"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = [
+  '''(^|/)cdk\.out/(.*/)?asset\.[^/]+/index\.mjs$''',
+]
+regexTarget = "secret"
+regexes = [
   '''^boundaryS3Key$''',
 ]
-#
-# NOTHING under cdk.out/ is allowlisted by path. If a future, narrowly
-# justified allowlist entry becomes strictly necessary, document the reason
-# inline and keep it as tight as possible — but it must never exempt cdk.out/.

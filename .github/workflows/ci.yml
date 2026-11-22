@@ -116,7 +116,9 @@ jobs:
       # variables and CDK_DEFAULT_ACCOUNT are unset for the step, the region
       # comes from the AWS_REGION repository variable, and every other context
       # value is read from the committed cdk.json. Each environment writes to its
-      # own output directory so the Guard_Check and Secrets_Scan see both.
+      # own output directory under the repo-root cdk.out (absolute path, because
+      # pnpm --filter runs synth inside infrastructure/cdk) so the Guard_Check and
+      # Secrets_Scan see both.
       - name: Synth dev
         env:
           AWS_ACCESS_KEY_ID: ''
@@ -124,7 +126,7 @@ jobs:
           AWS_SESSION_TOKEN: ''
           AWS_PROFILE: ''
           CDK_DEFAULT_ACCOUNT: ''
-        run: pnpm --filter @simtj/infrastructure synth -c env=dev -c region=${{ vars.AWS_REGION }} --output cdk.out/dev
+        run: pnpm --filter @simtj/infrastructure synth -c env=dev -c region=${{ vars.AWS_REGION }} --output ${{ github.workspace }}/cdk.out/dev
 
       - name: Synth demo
         env:
@@ -133,7 +135,7 @@ jobs:
           AWS_SESSION_TOKEN: ''
           AWS_PROFILE: ''
           CDK_DEFAULT_ACCOUNT: ''
-        run: pnpm --filter @simtj/infrastructure synth -c env=demo -c region=${{ vars.AWS_REGION }} --output cdk.out/demo
+        run: pnpm --filter @simtj/infrastructure synth -c env=demo -c region=${{ vars.AWS_REGION }} --output ${{ github.workspace }}/cdk.out/demo
 
       # 6.6: run the Guard rules against the synthesized templates, then run the
       # rule unit tests. --show-summary fail surfaces only failing rules.

@@ -23,6 +23,9 @@ export const LEGACY_LOG_GROUPS: Readonly<Record<string, LegacyLogGroup>> = {
   'SimTJ-Dev-Realtime/AWS679f53fac002430cb0da5b7982bd2287/Resource': {
     logicalId: 'LogGroupAspectLogGroup3',
   },
+  'SimTJ-Shared-CiAccess/Custom::AWSCDKOpenIdConnectProviderCustomResourceProvider/Handler': {
+    logicalId: 'LogGroupAspectLogGroup6',
+  },
   'SimTJ-Dev-Storage/Custom::S3AutoDeleteObjectsCustomResourceProvider/Handler': {
     logicalId: 'LogGroupAspectLogGroup0',
   },

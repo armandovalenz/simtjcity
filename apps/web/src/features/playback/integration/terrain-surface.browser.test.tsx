@@ -117,9 +117,14 @@ describe('Feature: 3d-playback, terrain surface over the real SUMO baseline', ()
     };
 
     // Terrain off (default): every base height is 0 (14.11).
-    await waitFor(() => {
-      expect(seekAndRender(1000).length).toBeGreaterThan(20);
-    });
+    // Bounded wait on the observable condition (the baseline chunk decoded and instances written);
+    // the 1 s default is too short on a loaded CI runner.
+    await waitFor(
+      () => {
+        expect(seekAndRender(1000).length).toBeGreaterThan(20);
+      },
+      { timeout: 30_000, interval: 250 },
+    );
     expect(seekAndRender(1000).every((v) => v.heightMeters === 0)).toBe(true);
 
     // Terrain on.

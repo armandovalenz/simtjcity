@@ -30,7 +30,7 @@
 // also mixes in `/` and `~`, so the expected pointer exercises the `~1`/`~0`
 // escaping of RFC 6901.
 //
-// The contract-to-arbitrary table is `satisfies Record<ContractName, ...>`, so
+// The contract-to-arbitrary table is annotated `Record<ContractName, ...>`, so
 // the "every name in CONTRACTS" quantifier is checked by the compiler: a new
 // registered Contract without an arbitrary here fails typecheck.
 //
@@ -167,11 +167,11 @@ const errorEnvelopeArbitrary: fc.Arbitrary<Doc> = fc
   }));
 
 /**
- * One arbitrary per registered Contract. `satisfies Record<ContractName, …>`
+ * One arbitrary per registered Contract. The `Record<ContractName, …>` annotation
  * makes the compiler enforce that every name in `CONTRACTS` is present, so this
  * test quantifies over the whole registry.
  */
-const CONTRACT_ARBITRARIES = {
+const CONTRACT_ARBITRARIES: Record<ContractName, fc.Arbitrary<unknown>> = {
   ErrorEnvelope: errorEnvelopeArbitrary,
   ProjectMembership: projectMembershipArbitrary,
   AllowlistUser: allowlistUserArbitrary,
@@ -277,7 +277,7 @@ const CONTRACT_ARBITRARIES = {
   SignalStateChunk: signalStateChunkArbitrary,
   // sidewalk-geometry proposal C-1 (DC-46), appended last.
   SidewalksFeatureCollection: sidewalksFeatureCollectionArbitrary,
-} as const satisfies Record<ContractName, fc.Arbitrary<unknown>>;
+};
 
 /** Escapes one reference token, matching the adapter: `~`→`~0`, then `/`→`~1`. */
 function escapeToken(token: string): string {
@@ -355,7 +355,7 @@ function undeclaredKeyArbitrary(existing: readonly string[]): fc.Arbitrary<strin
 describe('Feature: data-contracts', () => {
   it('Property 1: Undeclared and missing fields are rejected at their path (TypeScript) (Validates: Requirements 1.3, 1.4, 6.5)', () => {
     for (const name of CONTRACT_NAMES) {
-      const arbitrary = CONTRACT_ARBITRARIES[name] as fc.Arbitrary<unknown>;
+      const arbitrary = CONTRACT_ARBITRARIES[name];
 
       // --- Injecting an undeclared property is rejected at its pointer (1.3) ---
       fc.assert(
@@ -369,7 +369,7 @@ describe('Feature: data-contracts', () => {
             // undeclared-property behavior Property 1 tests, so such a draw is
             // discarded here; the "every registered Contract" quantifier is
             // untouched — every name is still walked, and the compiler-checked
-            // `satisfies Record<ContractName, …>` still proves full coverage.
+            // the `Record<ContractName, …>` annotation still proves full coverage.
             .filter((document) => parseContract(name, document).ok)
             .map((document) => {
               const nodes: ObjectNode[] = [];

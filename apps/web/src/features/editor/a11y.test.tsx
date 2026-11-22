@@ -1,7 +1,7 @@
 // Task 19.3: the accessibility text twins and axe-core in jsdom (every rule except color-contrast,
 // which needs layout and runs in the browser suite). Fails on any `serious` or `critical`
 // violation. Views: the editor over the Zona Río reference network, Read_Only_Mode, the
-// Study_Area_Selector, the Zone_Drawing_Tool with the Vertex_List_Editor, the OD table, the
+// Study_Area_Selector, the Zone_Drawing_Tool with the Vertex_List_Editor, the trips summary, the
 // Desire_Line_Table and the Proposal_Review_Panel. Scripted Api_Client and fetch (labeled fakes).
 import { readFileSync } from 'node:fs';
 import { parseContract } from '@simtj/contracts';
@@ -88,7 +88,7 @@ describe('Feature: 2d-editor text twins (Requirements 7.2 to 7.4, 15.12, 20.19, 
       await screen.findByRole('listbox', { name: 'Road segments and intersections you can edit' }),
     ).toBeTruthy();
     expect(await screen.findByRole('list', { name: 'Places in the active set' })).toBeTruthy();
-    expect(screen.getByRole('table', { name: 'Trips between places' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Edit trips between places' })).toBeTruthy();
     expect(screen.getByRole('table', { name: 'Desire lines' })).toBeTruthy();
     // State is carried by text, not color: zone kinds, traffic input states, desire line rows.
     expect(
@@ -151,7 +151,7 @@ describe('Feature: 2d-editor axe in jsdom, serious and critical (task 19.3)', ()
     await user.selectOptions(await screen.findByLabelText('Zone to edit'), 'zone-otay');
     const vertices = screen.getByRole('list', { name: 'Edit vertices' });
     expect(within(vertices).getByLabelText('Vertex 1 longitude (degrees)')).toBeTruthy();
-    expect(screen.getByRole('table', { name: 'Trips between places' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Edit trips between places' })).toBeTruthy();
     expect(screen.getByRole('table', { name: 'Desire lines' })).toBeTruthy();
     await expectNoSeriousViolations();
   });

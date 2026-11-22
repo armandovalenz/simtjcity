@@ -3,45 +3,14 @@
 // "Cancel", and focus returns to "Create scenario" on close (25.16). The disabled reason and every
 // field error are linked by `aria-describedby` and announced (25.17).
 import { BODY_TEXT, FIELD_ROW, FIELDSET, INLINE_ROW, LEGEND, MUTED_TEXT } from '../styles';
-import {
-  useEffect,
-  useId,
-  useRef,
-  type KeyboardEvent,
-  type ReactElement,
-  type RefObject,
-} from 'react';
+import { useEffect, useId, useRef, type ReactElement, type RefObject } from 'react';
 import { ErrorMessage, announce, buttonClass, CONTROL_CLASS } from '../../../shared';
 import { SyntheticDemandBanner } from '../demand/SyntheticDemandBanner';
 import { useEditorT } from '../i18n/editor-messages';
+import { wrapTab } from '../shared-ui/dialog-focus';
 import { useSetupFocus } from '../setup/focus/setup-focus';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
 import { createControlState } from './create-scenario';
-
-const FOCUSABLE =
-  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-function wrapTab(event: KeyboardEvent<HTMLDialogElement>, dialog: HTMLDialogElement): void {
-  if (event.key !== 'Tab') return;
-  // A radio group is one tab stop: only the checked radio (or the first) counts.
-  const items = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-    (el) =>
-      !(el instanceof HTMLInputElement && el.type === 'radio') ||
-      el.checked ||
-      dialog.querySelector(`input[type="radio"][name="${el.name}"]:checked`) === null,
-  );
-  const first = items.at(0);
-  const last = items.at(-1);
-  if (first === undefined || last === undefined) return;
-  const active = document.activeElement;
-  if (event.shiftKey && (active === first || active === dialog)) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && active === last) {
-    event.preventDefault();
-    first.focus();
-  }
-}
 
 /** Field errors by input: `/name` beside the name, `/demandRevisionId` beside the radio group. */
 function fieldErrors(envelope: unknown, path: string): readonly string[] {

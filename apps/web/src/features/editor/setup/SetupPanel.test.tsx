@@ -216,8 +216,12 @@ describe('Trips step (R6)', () => {
     );
     await screen.findAllByRole('textbox', { name: /Cars per hour from/ });
     await user.click(screen.getByRole('radio', { name: 'Advanced' }));
+    // The table now lives in the trips dialog; the side column shows a summary and its opener.
+    expect(await screen.findByText(/^Trip rows: \d+$/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Edit trips between places' }));
     const table = await screen.findByRole('table', { name: 'Trips between places' });
     expect(within(table).getAllByRole('row').length).toBeGreaterThan(1);
+    await user.click(screen.getByRole('button', { name: 'Done' }));
     expect(document.getElementById('ed-demand-h')).not.toBeNull();
     await user.click(screen.getByRole('radio', { name: 'Simple' }));
     expect(await screen.findAllByRole('textbox', { name: /Cars per hour from/ })).not.toHaveLength(

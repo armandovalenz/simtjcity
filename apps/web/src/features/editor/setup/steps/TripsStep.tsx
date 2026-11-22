@@ -21,7 +21,7 @@ import {
   MUTED_TEXT,
   RADIO_LABEL,
 } from '../../styles';
-import { idTarget } from '../focus-field';
+import { fieldTarget } from '../focus-field';
 import { useSetupFocus } from '../focus/setup-focus';
 import { placesOf } from '../model/places';
 import { TechnicalDetails } from '../TechnicalDetails';
@@ -171,7 +171,11 @@ function SimpleView(): ReactElement {
                   type="button"
                   className={buttonClass()}
                   onClick={() => {
-                    reveal({ step: 'trips', tripsView: 'advanced', focus: idTarget('ed-od-h') });
+                    reveal({
+                      step: 'trips',
+                      tripsView: 'advanced',
+                      focus: fieldTarget('tripVolume'),
+                    });
                   }}
                 >
                   {t('editor.setup.trips.openAdvanced')}
@@ -227,7 +231,7 @@ function SimpleView(): ReactElement {
           type="button"
           className={buttonClass()}
           onClick={() => {
-            reveal({ step: 'trips', tripsView: 'advanced', focus: idTarget('ed-od-h') });
+            reveal({ step: 'trips', tripsView: 'advanced', focus: fieldTarget('tripVolume') });
           }}
         >
           {t('editor.setup.trips.addOther')}

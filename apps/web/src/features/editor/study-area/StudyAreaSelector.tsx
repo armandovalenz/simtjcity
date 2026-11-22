@@ -4,22 +4,14 @@
 // tool and "Use the whole Zona Río area", the size bar and validity text, and the four corner
 // fields in a collapsed "Type exact corners" section, the keyboard and screen-reader twin of the
 // drawing. The Box_Validator is the one `@simtj/geospatial` exports.
-import {
-  ALERT_BOX,
-  BODY_TEXT,
-  FIELDSET,
-  FIELD_ROW,
-  LEGEND,
-  LIST,
-  MUTED_TEXT,
-  PANEL_HEADING,
-  PANEL_SECTION,
-} from '../styles';
+import { BODY_TEXT, FIELDSET, FIELD_ROW, LEGEND, MUTED_TEXT, PANEL_HEADING } from '../styles';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { ErrorMessage, announce, buttonClass, CONTROL_CLASS } from '../../../shared';
 import { useEditorT } from '../i18n/editor-messages';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
-import { boxMessages, failureKey, prepareState, statusKey } from './area-status';
+import { AreaProgressBlock } from './AreaProgressBlock';
+import { areaProgress } from './area-progress';
+import { boxMessages, prepareState } from './area-status';
 import { formatCorner, roundCoord, type BoxDraft } from './box-draft';
 import { useBoxSession } from './box-session';
 import { createSpeechThrottle, type SpeechThrottle } from './speech-throttle';
@@ -163,200 +155,201 @@ export function StudyAreaSelector(): ReactElement | null {
     busy,
   });
   const area = selector.area;
-  const status = area === null ? null : statusKey(area.status);
   const create = selector.create;
+  const progress = areaProgress(create, area?.status ?? null);
+  const attemptKey =
+    create.kind === 'inFlight' || create.kind === 'polling' ? create.attempt.key : null;
+  const tool = 'min-h-8! px-2.5! py-1! text-xs!';
 
   return (
-    <section className={PANEL_SECTION} aria-labelledby="ed-study-area-h">
-      <h3 className={PANEL_HEADING} id="ed-study-area-h">
-        {t('editor.studyArea.heading')}
-      </h3>
-      <p className={BODY_TEXT}>{t('editor.studyArea.instructions')}</p>
-      {fixture.kind === 'loading' ? (
-        <p role="status" className={BODY_TEXT}>
-          {t('editor.studyArea.loadingFixture')}
-        </p>
-      ) : null}
-      {fixture.kind === 'failed' ? (
-        <ErrorMessage
-          error={fixture.error}
-          onRetry={() => {
-            dispatch({ type: 'studyAreaFixtureRetry' });
-          }}
-        />
-      ) : null}
+    <section
+      className="flex min-h-0 min-w-0 flex-1 flex-col rounded-lg border border-line bg-raised shadow-sm"
+      aria-labelledby="ed-study-area-h"
+      data-testid="study-area-panel"
+    >
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">
+        <h3 className={PANEL_HEADING} id="ed-study-area-h">
+          {t('editor.studyArea.heading')}
+        </h3>
+        <p className={MUTED_TEXT}>{t('editor.studyArea.instructions')}</p>
+        {fixture.kind === 'loading' ? (
+          <p role="status" className={BODY_TEXT}>
+            {t('editor.studyArea.loadingFixture')}
+          </p>
+        ) : null}
+        {fixture.kind === 'failed' ? (
+          <ErrorMessage
+            error={fixture.error}
+            onRetry={() => {
+              dispatch({ type: 'studyAreaFixtureRetry' });
+            }}
+          />
+        ) : null}
+        {fixture.kind === 'ready' && draft !== null ? (
+          <>
+            <div className="flex items-center gap-2 text-sm text-on-surface">
+              <label className="shrink-0 text-sm font-medium text-on-surface" htmlFor={nameId}>
+                {t('editor.studyArea.name')}
+              </label>
+              <input
+                className={`${CONTROL_CLASS} min-w-0 flex-1`}
+                id={nameId}
+                type="text"
+                value={selector.name}
+                maxLength={120}
+                disabled={busy}
+                onChange={(e) => {
+                  dispatch({ type: 'studyAreaName', name: e.target.value });
+                }}
+              />
+            </div>
+            <div
+              role="group"
+              aria-label={t('editor.studyArea.tool.legend')}
+              className="flex flex-col gap-1"
+            >
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  className={buttonClass(session?.tool === 'pan' ? 'secondary' : 'primary', tool)}
+                  aria-pressed={session?.tool !== 'pan'}
+                  disabled={busy}
+                  onClick={() => {
+                    session?.setTool('draw');
+                  }}
+                >
+                  {t('editor.studyArea.tool.draw')}
+                </button>
+                <button
+                  type="button"
+                  className={buttonClass(session?.tool === 'pan' ? 'primary' : 'secondary', tool)}
+                  aria-pressed={session?.tool === 'pan'}
+                  disabled={busy}
+                  onClick={() => {
+                    session?.setTool('pan');
+                  }}
+                >
+                  {t('editor.studyArea.tool.pan')}
+                </button>
+                <button
+                  type="button"
+                  className={buttonClass('secondary', tool)}
+                  disabled={busy}
+                  onClick={() => {
+                    session?.send({ type: 'useWholeArea' });
+                  }}
+                >
+                  {t('editor.studyArea.wholeArea')}
+                </button>
+                <button
+                  type="button"
+                  className={buttonClass('secondary', tool)}
+                  disabled={busy || session === null || session.state.undo.length === 0}
+                  onClick={() => {
+                    session?.send({ type: 'undo' });
+                  }}
+                >
+                  {t('editor.studyArea.undo')}
+                </button>
+              </div>
+              <details>
+                <summary className="cursor-pointer text-xs text-muted">
+                  {t('editor.studyArea.panHelp.summary')}
+                </summary>
+                <p className={MUTED_TEXT}>{t('editor.studyArea.panHelp')}</p>
+              </details>
+            </div>
+            <p role="status" className={`${BODY_TEXT} empty:hidden`}>
+              {noteText}
+            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p className={BODY_TEXT} id={sizeId}>
+                {sizeText}
+              </p>
+              {validation?.areaKm2 == null ? null : (
+                <meter
+                  aria-label={t('editor.studyArea.sizeMeter')}
+                  aria-describedby={sizeId}
+                  min={0}
+                  max={fixture.maxKm2}
+                  value={Math.min(validation.areaKm2, fixture.maxKm2)}
+                  className="h-2 min-w-16 flex-1"
+                />
+              )}
+            </div>
+            <div aria-live="polite" className="text-sm empty:hidden">
+              {validation?.valid === true && selector.serverCodes.length === 0 ? (
+                <p className={BODY_TEXT}>{t('editor.studyArea.valid')}</p>
+              ) : (
+                boxMessages([...(validation?.codes ?? []), ...selector.serverCodes]).map((key) => (
+                  <p key={key}>{t(key, { maxKm2 })}</p>
+                ))
+              )}
+            </div>
+            <details>
+              <summary className="cursor-pointer text-sm font-medium text-on-surface">
+                {t('editor.studyArea.exactCorners')}
+              </summary>
+              <fieldset className={FIELDSET}>
+                <legend className={LEGEND}>{t('editor.studyArea.cornersLegend')}</legend>
+                {CORNERS.map((corner) => (
+                  <CornerInput
+                    key={corner}
+                    corner={corner}
+                    draft={draft}
+                    disabled={busy}
+                    onCommit={commitCorners}
+                  />
+                ))}
+              </fieldset>
+            </details>
+            <p className={MUTED_TEXT}>{t('editor.studyArea.comparability')}</p>
+          </>
+        ) : null}
+      </div>
       {fixture.kind === 'ready' && draft !== null ? (
-        <>
-          <div className={FIELD_ROW}>
-            <label className="text-sm font-medium text-on-surface" htmlFor={nameId}>
-              {t('editor.studyArea.name')}
-            </label>{' '}
-            <input
-              className={CONTROL_CLASS}
-              id={nameId}
-              type="text"
-              value={selector.name}
-              maxLength={120}
-              disabled={busy}
-              onChange={(e) => {
-                dispatch({ type: 'studyAreaName', name: e.target.value });
+        <div
+          className="flex max-h-[65%] shrink-0 flex-col gap-2 overflow-y-auto border-t border-line bg-raised p-3"
+          data-testid="study-area-actions"
+        >
+          {progress === null ? null : (
+            <AreaProgressBlock
+              progress={progress}
+              attemptKey={attemptKey}
+              area={area}
+              onOpen={() => {
+                dispatch({ type: 'studyAreaOpenArea' });
               }}
             />
-          </div>
-          <div role="group" aria-label={t('editor.studyArea.tool.legend')} className={FIELD_ROW}>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className={buttonClass(session?.tool === 'pan' ? 'secondary' : 'primary')}
-                aria-pressed={session?.tool !== 'pan'}
-                disabled={busy}
-                onClick={() => {
-                  session?.setTool('draw');
-                }}
-              >
-                {t('editor.studyArea.tool.draw')}
-              </button>
-              <button
-                type="button"
-                className={buttonClass(session?.tool === 'pan' ? 'primary' : 'secondary')}
-                aria-pressed={session?.tool === 'pan'}
-                disabled={busy}
-                onClick={() => {
-                  session?.setTool('pan');
-                }}
-              >
-                {t('editor.studyArea.tool.pan')}
-              </button>
-              <button
-                type="button"
-                className={buttonClass()}
-                disabled={busy}
-                onClick={() => {
-                  session?.send({ type: 'useWholeArea' });
-                }}
-              >
-                {t('editor.studyArea.wholeArea')}
-              </button>
-              <button
-                type="button"
-                className={buttonClass()}
-                disabled={busy || session === null || session.state.undo.length === 0}
-                onClick={() => {
-                  session?.send({ type: 'undo' });
-                }}
-              >
-                {t('editor.studyArea.undo')}
-              </button>
-            </div>
-            <p className={MUTED_TEXT}>{t('editor.studyArea.panHelp')}</p>
-          </div>
-          <p role="status" className={BODY_TEXT}>
-            {noteText}
-          </p>
-          <div>
-            <p className={BODY_TEXT} id={sizeId}>
-              {sizeText}
-            </p>
-            {validation?.areaKm2 == null ? null : (
-              <meter
-                aria-label={t('editor.studyArea.sizeMeter')}
-                aria-describedby={sizeId}
-                min={0}
-                max={fixture.maxKm2}
-                value={Math.min(validation.areaKm2, fixture.maxKm2)}
-                className="h-2 w-full"
-              />
-            )}
-          </div>
-          <div aria-live="polite">
-            {validation?.valid === true && selector.serverCodes.length === 0 ? (
-              <p className={BODY_TEXT}>{t('editor.studyArea.valid')}</p>
-            ) : (
-              boxMessages([...(validation?.codes ?? []), ...selector.serverCodes]).map((key) => (
-                <p key={key}>{t(key, { maxKm2 })}</p>
-              ))
-            )}
-          </div>
-          <details>
-            <summary className="cursor-pointer text-sm font-medium text-on-surface">
-              {t('editor.studyArea.exactCorners')}
-            </summary>
-            <fieldset className={FIELDSET}>
-              <legend className={LEGEND}>{t('editor.studyArea.cornersLegend')}</legend>
-              {CORNERS.map((corner) => (
-                <CornerInput
-                  key={corner}
-                  corner={corner}
-                  draft={draft}
-                  disabled={busy}
-                  onCommit={commitCorners}
-                />
-              ))}
-            </fieldset>
-          </details>
-          <button
-            type="button"
-            className={buttonClass('primary')}
-            disabled={control.kind === 'disabled'}
-            aria-describedby={control.kind === 'disabled' ? reasonId : undefined}
-            onClick={() => {
-              dispatch({ type: 'studyAreaPrepare' });
-            }}
-          >
-            {t('editor.studyArea.prepare')}
-          </button>
-          {control.kind === 'disabled' && control.reasonKey !== null ? (
-            <span id={reasonId}> {t(control.reasonKey, { maxKm2 })}</span>
-          ) : null}
-          <p className={BODY_TEXT}>{t('editor.studyArea.comparability')}</p>
-        </>
-      ) : null}
-      {status === null ? null : (
-        <p role="status" className={BODY_TEXT}>
-          {t(status)}
-        </p>
-      )}
-      {area?.status === 'FAILED' ? (
-        <p className={BODY_TEXT}>{t('editor.studyArea.retryNote')}</p>
-      ) : null}
-      {area?.status === 'FAILED' && area.failure !== undefined ? (
-        <div role="alert" className={ALERT_BOX}>
-          <p className={BODY_TEXT}>
-            {t('editor.studyArea.failure.code', { code: area.failure.code })}
-          </p>
-          {failureKey(area.failure.code) === null ? null : (
-            <p className={BODY_TEXT}>
-              {t(failureKey(area.failure.code) as NonNullable<ReturnType<typeof failureKey>>)}
-            </p>
           )}
-          <ul className={LIST}>
-            {area.failure.reasons.map((r, i) => (
-              <li key={`${r.reason}:${String(i)}`}>
-                {t('editor.studyArea.failure.reason', { reason: r.reason, count: String(r.count) })}
-              </li>
-            ))}
-          </ul>
+          {create.kind === 'failed' ? (
+            <ErrorMessage
+              error={create.error}
+              knownFieldPaths={new Set(['/boundary'])}
+              onRetry={() => {
+                dispatch({ type: 'studyAreaRetry' });
+              }}
+            />
+          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className={buttonClass('primary')}
+              disabled={control.kind === 'disabled'}
+              aria-describedby={control.kind === 'disabled' ? reasonId : undefined}
+              onClick={() => {
+                dispatch({ type: 'studyAreaPrepare' });
+              }}
+            >
+              {t('editor.studyArea.prepare')}
+            </button>
+            {control.kind === 'disabled' && control.reasonKey !== null ? (
+              <span id={reasonId} className="text-xs text-on-surface">
+                {t(control.reasonKey, { maxKm2 })}
+              </span>
+            ) : null}
+          </div>
         </div>
-      ) : null}
-      {create.kind === 'failed' ? (
-        <ErrorMessage
-          error={create.error}
-          knownFieldPaths={new Set(['/boundary'])}
-          onRetry={() => {
-            dispatch({ type: 'studyAreaRetry' });
-          }}
-        />
-      ) : null}
-      {area?.status === 'READY' ? (
-        <button
-          type="button"
-          className={buttonClass('primary')}
-          onClick={() => {
-            dispatch({ type: 'studyAreaOpenArea' });
-          }}
-        >
-          {t('editor.studyArea.open')}
-        </button>
       ) : null}
     </section>
   );

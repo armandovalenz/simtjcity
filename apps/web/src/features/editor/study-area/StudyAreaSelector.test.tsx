@@ -2,7 +2,7 @@
 // 18.22). A scripted Api_Client stands in for the Area_Service (a labeled fake). Status polls run on
 // the real 2-second schedule, so each polling test waits one interval.
 import { ROLES, authorize, type Role } from '@simtj/contracts';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { studyArea } from '../testing/fixtures';
@@ -341,4 +341,106 @@ describe('Feature: 2d-editor Study_Area_Selector (Requirement 18)', () => {
     expect(screen.queryByText('Box is valid.')).toBeNull();
     expect(screen.getByText(/Reference:/)).toBeTruthy();
   });
+
+  it('the progress block names each server stage, keeps a screen reader to one announcement per stage, and offers "Open study area" only after READY (progress block)', async () => {
+    const user = userEvent.setup();
+    let reads = 0;
+    openSelector({
+      override: {
+        'areas.create': () => okResult(pending, 202),
+        'areas.get': () => {
+          reads += 1;
+          return okResult(
+            studyArea(
+              reads === 1
+                ? ({
+                    areaId: NEW_AREA,
+                    status: 'PREPARING',
+                    networkRevisionId: undefined,
+                  } as never)
+                : { areaId: NEW_AREA },
+            ),
+          );
+        },
+      },
+    });
+    await user.type(await screen.findByLabelText('Study area name'), 'Centro');
+    await user.click(screen.getByRole('button', { name: 'Prepare network' }));
+    const block = await screen.findByTestId('study-area-progress');
+    // PENDING, from the 202 answer.
+    expect(within(block).getByRole('status').textContent).toBe('Waiting to start');
+    expect(block.getAttribute('data-tone')).toBe('working');
+    expect(within(block).queryByRole('button', { name: 'Open study area' })).toBeNull();
+    expect(
+      within(block)
+        .getAllByRole('listitem')
+        .map((li) => li.getAttribute('data-state')),
+    ).toEqual(['done', 'current', 'pending', 'pending', 'pending']);
+    // The same stage as a chip over the map, hidden from assistive technology.
+    expect(screen.getByTestId('study-area-chip').getAttribute('aria-hidden')).toBe('true');
+    expect(screen.getByTestId('study-area-chip').textContent).toContain('Waiting…');
+    // PREPARING, then READY.
+    await waitFor(
+      () => {
+        expect(within(block).getByRole('status').textContent).toBe('Preparing the road network');
+      },
+      { timeout: 5000 },
+    );
+    expect(block.getAttribute('data-tone')).toBe('working');
+    expect(within(block).queryByRole('button', { name: 'Open study area' })).toBeNull();
+    const open = await within(block).findByRole(
+      'button',
+      { name: 'Open study area' },
+      { timeout: 5000 },
+    );
+    expect(block.getAttribute('data-tone')).toBe('success');
+    expect(within(block).getByRole('status').textContent).toBe('Network ready');
+    expect(document.activeElement).toBe(open);
+    // Each stage was spoken exactly once.
+    for (const stage of ['Waiting to start', 'Preparing the road network', 'Network ready']) {
+      expect(capture.spoken.filter((s) => s === stage)).toHaveLength(1);
+    }
+  }, 20_000);
+
+  it('a FAILED study area shows the failure, its reasons and the try-again path inside the progress block', async () => {
+    const user = userEvent.setup();
+    openSelector({
+      override: {
+        'areas.create': () => okResult(pending, 202),
+        'areas.get': () =>
+          okResult(
+            studyArea({
+              areaId: NEW_AREA,
+              status: 'FAILED',
+              networkRevisionId: undefined,
+              failure: {
+                code: 'PREPARATION_TASK_FAILED',
+                reasons: [{ reason: 'TASK_EXIT', ids: [], count: 1 }],
+              },
+            } as never),
+          ),
+      },
+    });
+    await user.type(await screen.findByLabelText('Study area name'), 'Centro');
+    await user.click(screen.getByRole('button', { name: 'Prepare network' }));
+    const block = await screen.findByTestId('study-area-progress');
+    await waitFor(
+      () => {
+        expect(block.getAttribute('data-tone')).toBe('failed');
+      },
+      { timeout: 5000 },
+    );
+    expect(within(block).getByRole('status').textContent).toBe('Network preparation failed');
+    expect(within(block).getByText('Failure code: PREPARATION_TASK_FAILED')).toBeTruthy();
+    expect(within(block).getByText('TASK_EXIT: 1')).toBeTruthy();
+    expect(
+      within(block).getByText(/You can change the box or the name and try again/),
+    ).toBeTruthy();
+    expect(within(block).queryByRole('button', { name: 'Open study area' })).toBeNull();
+    // The way to try again is the same button, enabled and right below the block.
+    expect(screen.getByRole('button', { name: 'Prepare network' }).matches(':disabled')).toBe(
+      false,
+    );
+    expect(screen.getByTestId('study-area-actions').contains(block)).toBe(true);
+  }, 20_000);
 });

@@ -6,6 +6,7 @@ import { ALERT_BOX, BODY_TEXT } from '../styles';
 import { useId, type ReactElement } from 'react';
 import { ErrorMessage, buttonClass } from '../../../shared';
 import { useEditorT, type EditorMessageKey } from '../i18n/editor-messages';
+import { WorkingIndicator } from '../shared-ui/WorkingIndicator';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
 
 const FAILURE_KEYS: Readonly<Record<string, EditorMessageKey>> = {
@@ -45,17 +46,21 @@ export function DemandBuildPanel(): ReactElement | null {
         <span id={reasonId}> {t('editor.demand.fixErrors', { count: String(errors) })}</span>
       ) : null}
       {build.kind === 'inFlight' ? (
-        <p role="status" className={BODY_TEXT}>
-          {t('editor.demand.buildStatus.PENDING')}
-        </p>
+        <WorkingIndicator
+          variant="inline"
+          label={t('editor.demand.buildStatus.PENDING')}
+          showElapsed
+        />
       ) : null}
       {build.kind === 'polling' ? (
-        <p role="status" className={BODY_TEXT}>
-          {t(`editor.demand.buildStatus.${build.build.status}` as EditorMessageKey, {
+        <WorkingIndicator
+          variant="inline"
+          label={t(`editor.demand.buildStatus.${build.build.status}` as EditorMessageKey, {
             demandRevisionId: '',
             code: '',
           })}
-        </p>
+          showElapsed
+        />
       ) : null}
       {build.kind === 'ready' ? (
         <p role="status" className={BODY_TEXT}>

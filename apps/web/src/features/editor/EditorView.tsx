@@ -16,6 +16,7 @@ import { ToolHint } from './map/ToolHint';
 import { ZoneVertexLayer } from './map/ZoneVertexLayer';
 import { BoxHandle } from './study-area/BoxHandle';
 import { BoxSessionProvider } from './study-area/box-session';
+import { WorkingChip } from './study-area/WorkingChip';
 import { StudyAreaSelector } from './study-area/StudyAreaSelector';
 import { statusKey } from './study-area/area-status';
 import { AdvancedSection } from './panels/AdvancedSection';
@@ -42,13 +43,20 @@ import { MapFocusMenu } from './setup/MapFocusMenu';
 import { SetupPanel } from './setup/SetupPanel';
 import { TrafficSetupSummary } from './setup/TrafficSetupSummary';
 
-const LAYOUT = 'grid items-start gap-4 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]';
 const EDIT_LAYOUT = 'grid items-start gap-3 lg:grid-cols-[auto_minmax(0,1fr)_minmax(320px,400px)]';
 const SIDE_SCROLL = 'lg:col-start-3 lg:row-start-1 lg:max-h-[78vh] lg:overflow-y-auto';
 const MAP_CENTER = 'lg:col-start-2 lg:row-start-1';
 // `[&>*]:shrink-0`: in this height-limited column a card with an explicit `min-h-*` loses its
 // automatic content minimum and shrinks below its content, painting over the card below it.
 const SIDE_COLUMN = 'flex min-w-0 flex-col gap-4 [&>*]:shrink-0';
+// Picker (study area selector): the shell gives `<main>` the height left under its header and above
+// the Label_Bar, so from `lg` the section fills it (`h-full`), the side column scrolls inside itself
+// and the map takes the rest. Nothing sits under the Label_Bar, and the page itself never scrolls.
+const PICKER_LAYOUT =
+  'grid min-h-0 gap-3 lg:flex-1 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]';
+const PICKER_SIDE = 'flex min-h-0 min-w-0 flex-col lg:h-full';
+const PICKER_MAP =
+  'relative h-[60vh] min-h-[280px] overflow-hidden rounded-lg border border-line bg-sunken lg:h-full lg:min-h-[240px]';
 const MAP_FRAME =
   'relative h-[70vh] min-h-[480px] overflow-hidden rounded-lg border border-line bg-sunken';
 
@@ -109,16 +117,17 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
   if (state.mode === 'picker' && state.studyArea !== null) {
     body = (
       <BoxSessionProvider>
-        <div className={LAYOUT}>
-          <div className={SIDE_COLUMN}>
+        <div className={PICKER_LAYOUT}>
+          <div className={PICKER_SIDE} data-testid="study-area-side">
             <StudyAreaSelector />
           </div>
-          <div className={MAP_FRAME}>
+          <div className={PICKER_MAP} data-testid="study-area-map">
             <MapProvider initialView={INITIAL_VIEW}>
               <BoxLayer />
               <BoxHandle />
               {props.mapChildren}
             </MapProvider>
+            <WorkingChip />
           </div>
         </div>
       </BoxSessionProvider>
@@ -209,15 +218,23 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
       </div>
     );
   }
+  const pickerFill = state.mode === 'picker' && state.studyArea !== null;
   return (
     <DesireFilterProvider>
       <SetupFocusProvider>
         <section
           aria-labelledby="ed-title"
           onKeyDown={onKeyDown}
-          className="flex flex-col gap-4 px-4 py-4"
+          className={
+            pickerFill
+              ? 'flex flex-col gap-2 px-4 py-2 lg:h-full lg:min-h-[240px]'
+              : 'flex flex-col gap-4 px-4 py-4'
+          }
         >
-          <h2 id="ed-title" className="m-0 font-headline text-2xl font-semibold text-on-surface">
+          <h2
+            id="ed-title"
+            className={`m-0 font-headline font-semibold text-on-surface ${pickerFill ? 'text-lg' : 'text-2xl'}`}
+          >
             {t('editor.title')}
           </h2>
           {body}

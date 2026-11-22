@@ -5,12 +5,13 @@
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, type ReactElement } from 'react';
+import { page } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import '../../../shared/theme/theme.css';
 import { useMap } from '../../../shared';
 import { AUX_SRC } from '../map/layer-ids';
-import { must } from '../testing/fixtures';
-import { captureAnnouncements, okResult, renderEditor } from '../testing/render';
+import { must, studyArea } from '../testing/fixtures';
+import { captureAnnouncements, okResult, renderEditor, type Responder } from '../testing/render';
 import { ZONA_RIO_BOUNDARY_COPY } from './zona-rio-boundary';
 
 const STYLE = {
@@ -49,12 +50,42 @@ beforeEach(() => {
   probed = null;
   capture = captureAnnouncements({ stubCanvas: false, syncFrames: false });
 });
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   capture.restore();
+  await page.viewport(1280, 800);
 });
 
-async function openSelector(): Promise<void> {
+/**
+ * The shell's full-height page, rebuilt from its documented shape (`LayoutShell fullHeight`): a
+ * `h-dvh` column with a header and tabs, `<main>` as `min-h-0 flex-1 overflow-auto`, and the sticky
+ * Label_Bar moved to the bottom. The editor is moved into `<main>`; the shell itself belongs to
+ * web-shell-agent, so this is a labeled stand-in for it.
+ */
+function mountInShell(): { main: HTMLElement; labelBar: HTMLElement } {
+  const container = must(document.body.firstElementChild as HTMLElement | null, 'editor container');
+  const bar = (height: number, text: string): HTMLElement => {
+    const el = document.createElement('div');
+    el.textContent = text;
+    el.style.cssText = `flex:none;height:${String(height)}px;background:#ddd;`;
+    return el;
+  };
+  const shell = document.createElement('div');
+  shell.style.cssText = 'display:flex;flex-direction:column;height:100dvh;';
+  const main = document.createElement('main');
+  main.style.cssText = 'min-height:0;flex:1 1 0%;overflow:auto;';
+  const labelBar = bar(44, 'SYNTHETIC DEMAND');
+  labelBar.style.cssText += 'order:99;position:sticky;bottom:0;z-index:30;';
+  shell.append(bar(56, 'header'), bar(40, 'tabs'), labelBar, main);
+  document.body.append(shell);
+  container.style.height = '100%';
+  main.append(container);
+  return { main, labelBar };
+}
+
+async function openSelector(
+  extra: Record<string, Responder> = {},
+): Promise<{ main: HTMLElement; labelBar: HTMLElement }> {
   renderEditor(
     {
       role: 'simtj-admin',
@@ -64,6 +95,7 @@ async function openSelector(): Promise<void> {
       query: 'view=studyArea',
       scene: {
         override: {
+          ...extra,
           'fixtureBoundary.get': () =>
             okResult({
               fixtureBoundary: ZONA_RIO_BOUNDARY_COPY,
@@ -75,6 +107,7 @@ async function openSelector(): Promise<void> {
     },
     capture.spoken,
   );
+  const shell = mountInShell();
   await waitFor(
     () => {
       expect(probed).not.toBeNull();
@@ -94,6 +127,7 @@ async function openSelector(): Promise<void> {
     },
     { timeout: 8000, interval: 50 },
   );
+  return shell;
 }
 
 const corner = (name: string): number =>
@@ -109,6 +143,75 @@ function at(lng: number, lat: number): { clientX: number; clientY: number } {
   const r = map().getCanvas().getBoundingClientRect();
   return { clientX: r.left + p.x, clientY: r.top + p.y };
 }
+
+const VIEWPORTS = [
+  [1024, 520],
+  [1280, 720],
+  [1440, 900],
+] as const;
+
+describe('Feature: study area selector layout inside the full-height shell (R13, ui-quick-wins)', () => {
+  it('the whole selector is usable without page scroll at 1024x520, 1280x720 and 1440x900, and nothing sits under the label bar', async () => {
+    const user = userEvent.setup();
+    const { main, labelBar } = await openSelector({
+      'areas.create': () =>
+        okResult(studyArea({ areaId: 'area-new00001', status: 'PENDING' } as never), 202),
+      'areas.get': () =>
+        okResult(studyArea({ areaId: 'area-new00001', status: 'PREPARING' } as never)),
+    });
+    await page.viewport(1024, 520);
+    await user.type(screen.getByLabelText('Study area name'), 'Centro');
+    await user.click(screen.getByRole('button', { name: 'Prepare network' }));
+    const block = await screen.findByTestId('study-area-progress');
+    const prepare = screen.getByRole('button', { name: 'Prepare network' });
+    const heading = screen.getByRole('heading', { name: 'New study area' });
+    const panel = screen.getByTestId('study-area-panel');
+    for (const [width, height] of VIEWPORTS) {
+      await page.viewport(width, height);
+      await waitFor(() => {
+        expect(window.innerHeight).toBe(height);
+      });
+      // Let the layout settle after the resize.
+      await new Promise((r) =>
+        requestAnimationFrame(() => {
+          r(null);
+        }),
+      );
+      const barTop = labelBar.getBoundingClientRect().top;
+      const mainTop = main.getBoundingClientRect().top;
+      // No page scroll: the shell's <main> holds the section without overflowing it, and the
+      // document itself does not scroll.
+      expect(main.scrollHeight).toBeLessThanOrEqual(main.clientHeight + 1);
+      expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(window.innerHeight + 1);
+      for (const [name, el] of [
+        ['heading', heading],
+        ['prepare button', prepare],
+        ['progress block', block],
+      ] as const) {
+        const r = el.getBoundingClientRect();
+        expect(
+          r.height,
+          `${name} has a size at ${String(width)}x${String(height)}`,
+        ).toBeGreaterThan(0);
+        expect(r.top, `${name} top at ${String(width)}x${String(height)}`).toBeGreaterThanOrEqual(
+          mainTop - 0.5,
+        );
+        expect(
+          r.bottom,
+          `${name} bottom at ${String(width)}x${String(height)}`,
+        ).toBeLessThanOrEqual(barTop + 0.5);
+      }
+      // Not covered: the element at the center of each is the element or one of its descendants.
+      for (const el of [prepare, block]) {
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        expect(hit !== null && el.contains(hit)).toBe(true);
+      }
+      // The panel keeps inside the column: it scrolls internally instead of growing.
+      expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(barTop + 0.5);
+    }
+  }, 30_000);
+});
 
 describe('Feature: scenario-setup-ux study area rectangle tool on a real map (R13)', () => {
   it('shows a crosshair outside the box, `move` inside it and never a grab cursor (R13.1, R13.3, R13.4)', async () => {

@@ -1930,6 +1930,40 @@ function onPollTick(state: EditorState, tag: string, env: ReducerEnv): Reduced {
   return same(state);
 }
 
+/**
+ * The default demand turned `READY` after the load: the zone reads of that load found no zone set
+ * (it did not exist yet), so they run again, once, with the current token. The default revision
+ * details are started by `applyDefaultDemand`; the create-scenario revisions follow the zone reads.
+ * Nothing the user changed is overwritten: only a zone state that was never filled is read.
+ */
+function readZonesWhenDefaultReady(before: EditorState, reduced: Reduced): Reduced {
+  const next = reduced.state;
+  const wasReady = before.defaultDemand.current?.status === 'READY';
+  const isReady =
+    next.defaultDemand.current?.status === 'READY' &&
+    next.defaultDemand.current.demandRevisionId !== undefined;
+  const z = next.zones;
+  if (
+    wasReady ||
+    !isReady ||
+    next.mode !== 'area' ||
+    !ready(next) ||
+    (z.kind !== 'none' && z.kind !== 'notLoaded') ||
+    z.draft.zones.length > 0 ||
+    z.drawing ||
+    z.pending.length > 0 ||
+    next.demand.draft !== null
+  ) {
+    return reduced;
+  }
+  const reads = startZoneReads(next, true);
+  const cs = reads.state.createScenario;
+  const state =
+    cs !== null && cs.open && cs.revisions.kind === 'ready' && cs.revisions.items.length === 0
+      ? { ...reads.state, createScenario: { ...cs, revisions: { kind: 'loading' as const } } }
+      : reads.state;
+  return { state, effects: [...reduced.effects, ...reads.effects] };
+}
 /** API results of this module, by tag. `null` means the tag is not one of ours. */
 export function reduceAuxApi(
   state: EditorState,
@@ -1938,7 +1972,7 @@ export function reduceAuxApi(
   env: ReducerEnv,
 ): Reduced | null {
   const defaultDemand = reduceDefaultDemandApi(state, tag, result, env);
-  if (defaultDemand !== null) return defaultDemand;
+  if (defaultDemand !== null) return readZonesWhenDefaultReady(state, defaultDemand);
   switch (tag) {
     case 'zonePointers':
       return onZonePointers(state, result);

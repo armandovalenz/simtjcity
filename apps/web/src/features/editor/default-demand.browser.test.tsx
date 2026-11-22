@@ -22,6 +22,7 @@ import {
   scenario,
   scenarioVersion,
   studyArea,
+  zonePointer,
 } from './testing/fixtures';
 import { captureAnnouncements, okResult, renderEditor } from './testing/render';
 const STYLE = {
@@ -297,5 +298,71 @@ describe('Feature: 2d-editor default demand in a browser (Requirement 27)', () =
     await run(screen.getByRole('region', { name: 'Area preparation' }));
     await user.click(screen.getByRole('button', { name: 'Options' }));
     await run(await screen.findByRole('dialog'));
+  });
+  it('a poll that turns the default demand READY fills the zones and enables creation without a reload', async () => {
+    const user = userEvent.setup();
+    let areaReads = 0;
+    const view = renderEditor(
+      {
+        config: { tileStyleUrl: STYLE_URL },
+        polyfillDialog: false,
+        mapChildren: <MapProbe />,
+        query: `areaId=${AREA_ID}`,
+        scene: {
+          override: {
+            'areas.get': () => {
+              areaReads += 1;
+              return okResult(
+                studyArea({
+                  defaultDemand: defaultDemandStatus(areaReads === 1 ? 'BUILDING' : 'READY'),
+                }),
+              );
+            },
+            // The zone set does not exist while the default demand builds.
+            'zoneSets.list': () =>
+              okResult({ items: areaReads >= 2 ? [zonePointer()] : [], nextCursor: null }),
+            'demandRevisions.list': () => okResult(REVISIONS),
+            'scenarios.create': () =>
+              okResult({ scenario: scenario('v000001'), version: scenarioVersion('v000001') }, 201),
+          },
+        },
+      },
+      capture.spoken,
+    );
+    await screen.findByRole('region', { name: 'Area preparation' }, { timeout: 15_000 });
+    await waitFor(
+      () => {
+        expect(probed).not.toBeNull();
+      },
+      { timeout: 15_000 },
+    );
+    const mapBefore = probed;
+    expect(zoneIds()).toEqual([]);
+    await screen.findByText('Assumptions version', {}, { timeout: 20_000 });
+    await waitFor(
+      () => {
+        expect(zoneIds().length).toBeGreaterThan(0);
+      },
+      { timeout: 15_000 },
+    );
+    expect(probed).toBe(mapBefore);
+    const button = await screen.findByRole('button', { name: 'Create base scenario' });
+    await waitFor(
+      () => {
+        expect((button as HTMLButtonElement).disabled).toBe(false);
+      },
+      {
+        timeout: 15_000,
+      },
+    );
+    await user.click(button);
+    await waitFor(() => {
+      expect(view.api.calls.filter((c) => c.id === 'scenarios.create')).toHaveLength(1);
+    });
+    expect(view.api.calls.filter((c) => c.id === 'scenarios.create')[0]?.body).toEqual({
+      name: 'Base scenario',
+      areaId: AREA_ID,
+      demandRevisionId: DEFAULT_DEMAND_ID,
+    });
   });
 });

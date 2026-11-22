@@ -510,3 +510,97 @@ describe('Feature: 2d-editor current demand of a default version (Requirement 27
     expect(read(demandPointerView())).toBe(false);
   });
 });
+describe('Feature: 2d-editor default demand READY after the load (refresh-free)', () => {
+  const noZones = { type: 'apiResult', tag: 'zonePointers', ok: true } as const;
+  const readyPoll = (token: number): Parameters<typeof drive>[2] => [
+    { type: 'pollTick', tag: 'defaultDemandPoll' },
+    {
+      type: 'apiResult',
+      tag: 'defaultDemandPoll',
+      token,
+      result: ok(studyArea({ defaultDemand: defaultDemandStatus('READY') })),
+    },
+  ];
+  function buildingWithNoZones(env: ReducerEnv): EditorState {
+    const first = loadedArea(env, defaultDemandStatus('BUILDING'));
+    const token = first.state.loadToken;
+    const out = drive(first.state, env, [
+      { type: noZones.type, tag: noZones.tag, token, result: ok({ items: [], nextCursor: null }) },
+    ]);
+    expect(out.state.zones.kind).toBe('none');
+    return out.state;
+  }
+  it('BUILDING to READY reads the zone sets and the default revision once, with the load token', () => {
+    const env = testEnv();
+    const building = buildingWithNoZones(env);
+    const out = drive(building, env, readyPoll(building.loadToken));
+    const list = must(apiOf(out.effects, 'zonePointers'));
+    expect(list.endpoint).toBe('zoneSets.list');
+    expect(list.params).toEqual({ projectId: PROJECT_ID, areaId: AREA_ID });
+    expect(list.token).toBe(building.loadToken);
+    expect(list.correlationId).toBe(building.correlationId);
+    expect(out.effects.filter((e) => e.kind === 'api' && e.tag === 'zonePointers')).toHaveLength(1);
+    expect(apiOf(out.effects, 'defaultDemandPointer')?.params).toEqual({
+      projectId: PROJECT_ID,
+      demandRevisionId: DEFAULT_DEMAND_ID,
+    });
+    expect(out.state.zones.kind).toBe('loading');
+  });
+  it('a second READY result does not read again', () => {
+    const env = testEnv();
+    const building = buildingWithNoZones(env);
+    const first = drive(building, env, readyPoll(building.loadToken));
+    const again = drive(first.state, env, [
+      {
+        type: 'apiResult',
+        tag: 'defaultDemandPoll',
+        token: building.loadToken,
+        result: ok(studyArea({ defaultDemand: defaultDemandStatus('READY') })),
+      },
+    ]);
+    expect(apiOf(again.effects, 'zonePointers')).toBeUndefined();
+    expect(apiOf(again.effects, 'defaultDemandPointer')).toBeUndefined();
+  });
+  it('fills the zone set, then the create-scenario revisions of an open dialog', () => {
+    const env = testEnv();
+    const building = buildingWithNoZones(env);
+    const token = building.loadToken;
+    const opened = drive(building, env, [{ type: 'createScenarioOpened', name: 'Base' }]).state;
+    expect(opened.createScenario?.revisions).toEqual({ kind: 'ready', items: [] });
+    const ready = drive(opened, env, readyPoll(token)).state;
+    expect(ready.createScenario?.revisions.kind).toBe('loading');
+    const done = drive(ready, env, [
+      {
+        type: 'apiResult',
+        tag: 'zonePointers',
+        token,
+        result: ok({ items: [zonePointer()], nextCursor: null }),
+      },
+      {
+        type: 'apiResult',
+        tag: 'zoneSet',
+        token,
+        result: ok({ pointer: zonePointer(), manifest: zoneManifest() }),
+      },
+      { type: 'apiResult', tag: 'zonePresign', token, result: ok(presign('zonesGeojson')) },
+      {
+        type: 'artifactResult',
+        role: 'zonesGeojson',
+        token,
+        outcome: { ok: true, value: smallZoneSet() },
+      },
+    ]);
+    expect(done.state.zones.kind).toBe('ready');
+    expect(apiOf(done.effects, 'createRevisions')?.query).toEqual({
+      zoneSetRevisionId: ZONE_SET_ID,
+    });
+  });
+  it('leaves a user zone draft alone', () => {
+    const env = testEnv();
+    const building = buildingWithNoZones(env);
+    const drawing = { ...building, zones: { ...building.zones, drawing: true } };
+    const out = drive(drawing, env, readyPoll(building.loadToken));
+    expect(apiOf(out.effects, 'zonePointers')).toBeUndefined();
+    expect(out.state.zones.drawing).toBe(true);
+  });
+});

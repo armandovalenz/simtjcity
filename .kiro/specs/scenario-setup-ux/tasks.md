@@ -21,25 +21,25 @@ Verify commands used below:
     - Done in PR A: 2d-editor criteria 18.7 and 18.8 amended to the R13.16 mapping, and the 2d-editor message tables updated for the changed copy. Re-pointing tasks 15 to 18 to the Setup_Panel steps waits for PR B.
     - Amend criterion 18.7 to the keyboard mapping of `scenario-setup-ux` R13.16 (Shift or Ctrl/Cmd for the large step, Alt for resize). Add a note that layout, grouping and copy follow `scenario-setup-ux`; behavior stays. Re-point tasks 15 to 18 UI sub-tasks to the Setup_Panel steps.
     - _Requirements: Introduction (relationship to 2d-editor)_
-  - [ ] 1.3 Add Plain_Term catalog keys (`en-US`, `es-MX`) through `web-shell-agent`
+  - [x] 1.3 Add Plain_Term catalog keys (`en-US`, `es-MX`) through `web-shell-agent`
     - Keys for the Plain_Term table, step titles, Status_Summaries, lead sentences, blocked and stale sentences, Map key text. Catalog test fails on a one-locale key and on a Plain_Term equal to its Technical_Term.
     - _Requirements: 2.1, 2.7, 2.9_
 
 - [ ] 2. Setup progress model (pure)
-  - [ ] 2.1 Implement `setup/progress/derive-setup-progress.ts`
+  - [x] 2.1 Implement `setup/progress/derive-setup-progress.ts`
     - Six steps, status rules from design, `current` step, `blockedBy`, `reasonKey`. Table tests per rule.
     - _Requirements: 1.3, 1.4, 1.5, 4.9, 5.8, 6.11_
-  - [ ] 2.2 Property test: step invariants
+  - [x] 2.2 Property test: step invariants
     - `fast-check` over generated session states: six steps, predecessor not done implies blocked, exactly one current.
     - **Property: setup progress invariants**
     - **Validates: Requirements 1.4, 11.7**
-  - [ ] 2.3 Implement `setup/progress/todo-list.ts`
+  - [x] 2.3 Implement `setup/progress/todo-list.ts`
     - Up to three items in fixed order, each with target step and field. Table tests.
     - _Requirements: 10.1, 10.2, 10.3_
   - [x] 2.4a Implement the road name fallback `map/road-name.ts` (PR A)
     - Street name, "Unnamed road near {street}" within 100 m, "Unnamed road segment". Unit tests. Used by `map/edge-name.ts` in the Places list, the Traffic_Input list and the gateway popover. Measured lookup time not recorded.
     - _Requirements: 2.1, 2.4_
-  - [ ] 2.4b Implement `setup/plain-terms/term-keys.ts` (PR B, not started)
+  - [x] 2.4b Implement `setup/plain-terms/term-keys.ts` (PR B)
     - Typed key map for the Plain_Term table.
     - _Requirements: 2.1_
 
@@ -83,7 +83,7 @@ Verify commands used below:
   - [ ] 4.2 Implement `PlacesStep.tsx`
     - Zone cards, badges, Status_Summary, warning chip, empty state, read-only variant, per-card server errors with scroll-into-view, drawing actions for `zones.manage`. Reuse the existing zone editing effects.
     - _Requirements: 4.1 to 4.9_
-  - [ ] 4.3 Extend the Control_Permission_Map test to the new controls
+  - [x] 4.3 Extend the Control_Permission_Map test to the new controls
     - Exhaustive role by permission test still passes.
     - _Requirements: 3.8, 11.5_
 
@@ -93,7 +93,7 @@ Verify commands used below:
     - _Requirements: 5.1 to 5.8_
 
 - [ ] 6. Step 4: Trips
-  - [ ] 6.1 Implement `starter-values.ts`
+  - [x] 6.1 Implement `starter-values.ts`
     - Deterministic, touches only unedited cells, total under 50 percent of `maxDemandTrips`. Document the rules in the file. Unit tests.
     - _Requirements: 6.5, 6.6_
   - [ ] 6.2 Property tests: starter values and view round trip
@@ -124,7 +124,7 @@ Verify commands used below:
     - PR A: gateway markers are icon-only (the `ed-gateway-label` layer and the marker text are gone), one label per zone with "{n} entrances, {m} exits" under the 12-label budget, popover on hover (map) and on focus or hover of the Places list row (`map/gateway-focus.ts`). Selection of a gateway is not a map interaction on main, so the popover has no separate selection path.
     - Edit `map/layers.ts`, `map/sources.ts` and `map/interactions.ts`. Popover on hover, focus and selection. No marker text below zoom 15.
     - _Requirements: 9.1 to 9.3, 9.10_
-  - [ ] 8.4 Implement `focus/map-focus.ts` and wire it to the overlay controller
+  - [x] 8.4 Implement `focus/map-focus.ts` and wire it to the overlay controller
     - PR A ported `map/map-focus.ts` (table and opacity function, tested). It is not wired: main has no step stepper, so there is no current step to focus. PR B wires it. No per-step dimming or hiding was added.
     - Per-step opacity table, Layers menu override for the session, dimmed not removed.
     - _Requirements: 9.5, 9.6_
@@ -143,7 +143,7 @@ Verify commands used below:
   - [ ] 9.2 Logging
     - Log step name, status counts, issue codes and durations only. Test scanning captured logs for zone names, street names, volumes and URLs.
     - _Requirements: 11.6_
-  - [ ] 9.3 Truthfulness regression
+  - [x] 9.3 Truthfulness regression
     - Tests that `SYNTHETIC DEMAND`, `SIMULATED`, `LIVE`, `REPLAY` labels are unchanged and that a failed or partial build never reads as success.
     - _Requirements: 2.8, 7.6, 9.9_
 
@@ -172,3 +172,20 @@ PR A covers the study area rectangle selection (R13), the map declutter (R9) and
 Not started (PR B): the six-step Setup_Panel and stepper (3.1 to 3.4), `deriveSetupProgress` and the To do list (2.1 to 2.3), `term-keys.ts` (2.4b), `AreaStep`, `PlacesStep`, `EntrancesStep`, Trips Simple view and starter values (4.2, 5.1, 6.x), the Build and Create steps (7.x), wiring Map_Focus (8.4), the cross-cutting checks (9.x) and the evidence tasks (10.x). 1.1 (structure.md row) and 1.3 (catalog keys for step titles and sentences) are also open.
 
 Removed as obsolete on `main`: the earlier plan to build the `zones` and `demand` session slices and a study area session slice inside this feature. `main` already has them (`studyArea*` events in `session/reduce-aux.ts`, `zones/`, `demand/`, `DefaultDemandPanel`, `area-mode/CreateScenarioDialog`, the endpoints `scenarios.create`, `zoneSets.list/get`, `demandRevisions.list`, `areas.defaultDemand`), and the catalog is feature-local (`i18n/{en-US,es-MX}.json`), so no shared-i18n request to `web-shell-agent` is needed. The old 7.1 and 7.2 contract blockers (no manifest read, no `CreateScenarioResponse`) need to be re-checked against `main` in PR B before they are repeated.
+
+## Implementation status (map-editor-agent, PR B, branch `feat/scenario-setup-ux-part-b`, stacked on PR A)
+Presentation layer only. No change to `packages/contracts`, endpoints, services or infrastructure, and no new session slice. Ticked above: only what is done and tested.
+Done in PR B: 1.3 (the keys are feature-local in `editor/i18n/{en-US,es-MX}.json`, so no `web-shell-agent` request; `catalog-keys.test.ts` enforces both locales and `setup/plain-terms/term-keys.test.ts` enforces that no Plain_Term equals its Technical_Term), 2.1 to 2.3, 2.4b, 4.3 (no new Control_Permission_Map entry: the new controls reuse `trafficInput.*`, `od.*`, `createScenario.open`; `SetupPanel.test.tsx` checks them per role), 6.1, 8.4 (`map/focus-opacity.ts`, `map/use-focus-opacity.ts`, `setup/focus/setup-focus.tsx`, `setup/MapFocusMenu.tsx`), 9.3.
+Partly done, left unticked on purpose:
+- 3.1: `SetupPanel` with one open body, status text, `aria-current="step"`, To do list, live region, Technical details per step and the collapsed Edit-mode "Traffic setup" summary exist. The three right-column regions (Setup, Edit, Details) and the collapsed Details region do not.
+- 3.2 and 3.3 not started. There is no single-modal guard: main's four dialogs (`CreateScenarioDialog`, `ConflictDialog`, the demand switch and leave-prompt `ConfirmDialog`s) were not changed, and the Create step opens the existing dialog.
+- 4.1: the Area step reports the READY study area in words; the drawing and prepare controls stay in the area picker (`StudyAreaSelector`, PR A). 4.2: Places mounts the existing `ZoneList` and `ZoneDrawingTool` under a plain lead sentence; zone cards, warning chips and per-card scroll-into-view are not built. 4.1e not run.
+- 5.1: three-way choice, counts, warnings, hover popover and "Show on map" exist; selecting an entrance on the map is not an interaction on main, so there is no map-to-list selection.
+- 6.2: the starter-values property and a "simple edits keep one cell per OD key" property exist, and a reducer property checks that applying the starter again changes nothing. The Simple, Advanced, Simple round trip holds by construction (the view is local state and both views read the one `DemandDraft`) and has one example test, not a property.
+- 6.3: Simple and Advanced views, "Edited in Advanced", starter buttons, running total and cap hint, row validation text and the bus note exist. The time profile and seed are shown read-only in the collapsed section with a button to the Advanced view; there is no desire line selection link.
+- 7.1: the Build step mounts `DemandBuildPanel` (progress, result, failure code and reference), adds "Go to {step}" for the failures `build-fix/error-step.ts` maps, and a way to build again. There is no review block. 7.2: the Create step opens the existing dialog with the built traffic setup preselected; it has no name field or summary of its own.
+- 9.1: axe finds nothing in any step in `en-US` and `es-MX`, including the Trips Advanced view (`setup/SetupFlow.browser.test.tsx`). The keyboard-only run covers the opened READY area to a created base scenario, and To do, step headers and the Simple view; it does not run a blank area to a custom scenario by keyboard. 9.2: logs are scanned for names, volumes and URLs, but no step name, status counts or durations are logged.
+- 10.1 and 10.2: scripted counts only (see `PERFORMANCE.md`). Label counts, overlaps and frame time were not run. 10.3 did not run (no people). 10.4 not run as a whole: `pnpm build` was not run.
+- 1.1 (the `structure.md` row) is a shared steering file and belongs to its own PR.
+Changes to main that PR B needed, all in the editor session: `demandRowAdded` accepts an optional `cell`; new event `demandStarterApplied`; `demandDraftDirty` joins the `beforeunload` and in-app leave guards (an unbuilt Demand_Draft was lost without a prompt); a create-scenario name or selection edit after a failed attempt now drops that attempt, so a retry cannot reuse the Idempotency-Key with a different body (the defect of closed PR #162; main had it). Checked on main and fine: the default demand poll stops on a read error, a FAILED default demand has a Retry button, a draft edit drops a finished build, and a failed demand build can be built again.
+Existing tests changed because the zone list and OD table moved into Setup steps: `area-mode/AreaMode.test.tsx` and the Area_Mode axe test in `zones-demand.browser.test.tsx` open the Places step first. Test ids, region names and ids (`Area preparation`, `ed-zones-h`, `ed-demand-h`, `ed-od-h`, `ed-advanced`) are unchanged.

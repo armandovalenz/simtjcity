@@ -104,7 +104,9 @@ describe('Feature: 2d-editor Area_Mode (Requirement 25)', () => {
     expect(screen.queryByRole('radio', { name: 'Two-way' })).toBeNull();
     // The Run_Gate is published hidden.
     expect(view.bus.get('editor.runGate')).toMatchObject({ visible: false, enabled: false });
-    // The zone list and the demand panel render for the area too (25.4).
+    // The zone list and the demand panel render for the area too (25.4): the zone list is the body
+    // of the Places step of the Setup_Panel, one body open at a time.
+    await user.click(await screen.findByRole('button', { name: /^2\. Places/ }));
     expect(await screen.findByText('Places zones-test0001')).toBeTruthy();
     expect(screen.getAllByText('SYNTHETIC DEMAND').length).toBeGreaterThan(0);
   });

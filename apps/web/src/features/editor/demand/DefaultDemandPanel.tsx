@@ -6,8 +6,8 @@
 import { ErrorMessage, buttonClass } from '../../../shared';
 import { useId, useRef, type ReactElement } from 'react';
 import { CreateScenarioDialog } from '../area-mode/CreateScenarioDialog';
-import { revealAdvanced } from '../panels/advanced-id';
 import { useEditorT, type EditorMessageKey } from '../i18n/editor-messages';
+import { useSetupFocus } from '../setup/focus/setup-focus';
 import type { ZoneSet } from '../session/editor-state';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
 import {
@@ -180,6 +180,7 @@ function Step(props: {
 /** "Replace default demand" (27.10): lives in the advanced section, with `demand.edit` and READY. */
 export function ReplaceDefaultDemand(): ReactElement | null {
   const t = useEditorT();
+  const { reveal } = useSetupFocus();
   const state = useEditorState();
   const dispatch = useDispatch();
   const availability = useAvailability();
@@ -193,7 +194,8 @@ export function ReplaceDefaultDemand(): ReactElement | null {
       onClick={() => {
         dispatch({ type: 'defaultDemandReplace' });
         // The OD_Table_Editor opens with the default as its starting point (27.10).
-        revealAdvanced();
+        // The draft lives in the Trips step, Advanced view: open it, then focus its heading.
+        reveal({ step: 'trips', tripsView: 'advanced', focus: 'id:ed-od-h' });
         window.setTimeout(() => {
           document.getElementById('ed-od-h')?.focus();
         }, 0);
@@ -331,6 +333,7 @@ export function DefaultDemandPanel(): ReactElement | null {
       <section
         className={PANEL_SECTION}
         aria-labelledby={headingId}
+        id="ed-prep-region"
         // A Tab stop, so the card is reached by keyboard even when it has no control (27.1).
         tabIndex={0}
       >

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactElement } from 're
 import { zoneCentroid } from '../demand/logic/desire-lines';
 import { trafficInputState } from '../demand/logic/traffic-inputs';
 import { useEditorT } from '../i18n/editor-messages';
+import { useMapFocusOpacity } from '../setup/focus/setup-focus';
 import { useEditorState } from '../session/store';
 import { zoneCounts } from '../zones/zone-counts';
 import { useEdgeName } from './edge-name';
@@ -16,11 +17,19 @@ import { useFocusedGateway } from './gateway-focus';
 import { AUX_LAYER, AUX_SRC } from './layer-ids';
 import { zoneLayers } from './layers';
 import { edgeGeometries, gatewaySourceData, zoneSourceData, type ZoneLabelPlan } from './sources';
+import { useFocusOpacity } from './use-focus-opacity';
 import { useLayerGroup, useMapPort } from './use-layer-group';
 import { planZoneLabels, polygonSize, type ZoneLabelInput } from './zone-label-plan';
 
 const SOURCES = [AUX_SRC.zones, AUX_SRC.gateways] as const;
 const GATEWAY_LAYERS = [AUX_LAYER.gatewayDiamond, AUX_LAYER.trafficInput] as const;
+// The layers Map_Focus dims or hides per step: places (outline, hatch, label) and entrances.
+const PLACE_LAYER_IDS: ReadonlySet<string> = new Set([
+  AUX_LAYER.zonesHatch,
+  AUX_LAYER.zonesInternalOutline,
+  AUX_LAYER.zonesSurroundingOutline,
+  AUX_LAYER.zonesLabel,
+]);
 
 interface Hovered {
   readonly edgeId: string;
@@ -42,6 +51,14 @@ export function ZoneLayer(): ReactElement | null {
   const shown = zones.kind === 'ready' && zones.zoneSet !== null && !zones.networkMismatch;
   const plans = useMemo(() => zoneLayers(), []);
   const group = useLayerGroup(port, shown, SOURCES, plans);
+  const focus = useMapFocusOpacity();
+  const placePlans = useMemo(() => plans.filter((p) => PLACE_LAYER_IDS.has(p.spec.id)), [plans]);
+  const gatewayPlans = useMemo(
+    () => plans.filter((p) => (GATEWAY_LAYERS as readonly string[]).includes(p.spec.id)),
+    [plans],
+  );
+  useFocusOpacity(port, shown, placePlans, focus.zones);
+  useFocusOpacity(port, shown, gatewayPlans, focus.gateways);
   const area = state.area;
   const geometries = useMemo(() => (area === null ? null : edgeGeometries(area.roads)), [area]);
   const inputs = useMemo(

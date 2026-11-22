@@ -4,11 +4,11 @@
 // The shell mounts `createBrowserRouter` (G-08 closed). Without a data router (a plain
 // `MemoryRouter` in a unit test) this component renders nothing and only `beforeunload` protects.
 // Unsaved work is the Working_Patch_Set (not in Read_Only_Mode) and the Zone_Draft (for a role that
-// may save zones). In Area_Mode there is no patch set, so only the Zone_Draft counts.
+// may save zones). In Area_Mode there is no patch set, so the Zone_Draft and an unbuilt Demand_Draft count.
 import { useContext, useEffect, useRef, type ReactElement } from 'react';
 import { UNSAFE_DataRouterContext, useBlocker } from 'react-router';
 import { ConfirmDialog, useT } from '../../../shared';
-import { hasUnsavedChanges, zoneDraftDirty } from './editor-state';
+import { demandDraftDirty, hasUnsavedChanges, zoneDraftDirty } from './editor-state';
 import { useAvailability, useEditorState } from './store';
 export { setBeforeUnloadListener } from './before-unload';
 
@@ -16,7 +16,7 @@ function BlockerDialog(): ReactElement {
   const t = useT();
   const state = useEditorState();
   const availability = useAvailability();
-  const dirty = guardDirty(state, availability['zones.save']);
+  const dirty = guardDirty(state, availability['zones.save'], availability['od.cells']);
   const blocker = useBlocker(dirty);
   const stayRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -43,8 +43,13 @@ function BlockerDialog(): ReactElement {
 export function guardDirty(
   state: Parameters<typeof hasUnsavedChanges>[0],
   canSaveZones: boolean,
+  canEditDemand = false,
 ): boolean {
-  return (hasUnsavedChanges(state) && !state.readOnly) || (zoneDraftDirty(state) && canSaveZones);
+  return (
+    (hasUnsavedChanges(state) && !state.readOnly) ||
+    (zoneDraftDirty(state) && canSaveZones) ||
+    (demandDraftDirty(state) && canEditDemand)
+  );
 }
 
 /** True when the app runs under a data router, which `useBlocker` requires. */

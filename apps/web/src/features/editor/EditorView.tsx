@@ -7,7 +7,6 @@ import type { KeyboardEvent, ReactElement, ReactNode } from 'react';
 import { ErrorMessage, MapProvider } from '../../shared';
 import { PickerHome } from './home/PickerHome';
 import { ModeIndicator } from './panels/ModeIndicator';
-import { DefaultDemandPanel } from './demand/DefaultDemandPanel';
 import { DesireFilterProvider } from './demand/desire-filter';
 import { useEditorT } from './i18n/editor-messages';
 import { BoxLayer } from './map/BoxLayer';
@@ -38,6 +37,10 @@ import { ToolProvider, toolForKey, useTool } from './panels/tool-context';
 import { TransitRouteEditor } from './panels/TransitRouteEditor';
 import { useDispatch, useEditorState } from './session/store';
 import { UnsavedGuard } from './session/unsaved-guard';
+import { SetupFocusProvider } from './setup/focus/setup-focus';
+import { MapFocusMenu } from './setup/MapFocusMenu';
+import { SetupPanel } from './setup/SetupPanel';
+import { TrafficSetupSummary } from './setup/TrafficSetupSummary';
 
 const LAYOUT = 'grid items-start gap-4 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]';
 const EDIT_LAYOUT = 'grid items-start gap-3 lg:grid-cols-[auto_minmax(0,1fr)_minmax(320px,400px)]';
@@ -175,8 +178,9 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
           <ToolRail />
           <div className={`${SIDE_COLUMN} ${SIDE_SCROLL}`} data-testid="editor-side-column">
             <ReadOnlyBanner />
-            <DefaultDemandPanel />
+            <SetupPanel />
             {showLayers ? <NetworkViewPanel /> : null}
+            {showLayers ? <MapFocusMenu /> : null}
             <FeatureList />
             <Inspector />
             {showTransit ? <TransitRouteEditor /> : null}
@@ -186,6 +190,7 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
             <ConflictDialog />
             <DisclosureLabels />
             <ResultsPlaceholder />
+            <TrafficSetupSummary />
             <AdvancedSection />
           </div>
           <div className={`${MAP_FRAME} ${MAP_CENTER}`}>
@@ -206,17 +211,19 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
   }
   return (
     <DesireFilterProvider>
-      <section
-        aria-labelledby="ed-title"
-        onKeyDown={onKeyDown}
-        className="flex flex-col gap-4 px-4 py-4"
-      >
-        <h2 id="ed-title" className="m-0 font-headline text-2xl font-semibold text-on-surface">
-          {t('editor.title')}
-        </h2>
-        {body}
-        <UnsavedGuard />
-      </section>
+      <SetupFocusProvider>
+        <section
+          aria-labelledby="ed-title"
+          onKeyDown={onKeyDown}
+          className="flex flex-col gap-4 px-4 py-4"
+        >
+          <h2 id="ed-title" className="m-0 font-headline text-2xl font-semibold text-on-surface">
+            {t('editor.title')}
+          </h2>
+          {body}
+          <UnsavedGuard />
+        </section>
+      </SetupFocusProvider>
     </DesireFilterProvider>
   );
 }

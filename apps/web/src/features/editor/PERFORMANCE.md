@@ -40,3 +40,16 @@ values are the three observations); the validator row comes from the scenario-en
   each with median and p95, on a human-run browser. Record them in the Targets table.
 - The demand validator on a realistic OD table (the measured row uses 2 cells).
 - The geometry rows above come from a 390-lane sample, not from a full study area at the 4 km² cap; re-measure on a capped area, and in a production build, before treating any target as met.
+
+## Setup panel: scripted action counts (scenario-setup-ux, part B)
+
+Counted as the scripted tests ran, not a walkthrough with people (task 10.3 did not run). They say how many
+actions the script needs, not how long a user takes. Commit base 271baee plus the uncommitted part B working tree.
+
+| Path                                                                                 | Count                                                                                                                  | Date       | Environment                                                                                                                              |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Base scenario, keyboard only, from the opened READY area (default demand READY)      | 11 Tab presses and 1 Enter                                                                                             | 2026-11-21 | `setup/SetupFlow.browser.test.tsx`, Chromium headless shell (Playwright), Vitest browser mode, dev build, fixture network (not Zona Río) |
+| Custom path: mark an entrance, starter values, build, create with a renamed scenario | 8 clicks, 1 field clear and 4 typed characters (the build poll answers READY in the script)                            | 2026-11-21 | `setup/SetupPanel.test.tsx`, jsdom, scripted Api_Client (labeled fake), fixture network                                                  |
+| Step bodies open at once                                                             | 1 step body (asserted in `SetupPanel.test.tsx`); the Area preparation card and the To do list stay on screen beside it | 2026-11-21 | same                                                                                                                                     |
+
+Not measured: label counts and overlaps on the Zona Río fixture, frame time, the redraw time of the study area box (task 4.1e).

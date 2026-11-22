@@ -12,9 +12,9 @@ import {
   type RefObject,
 } from 'react';
 import { ErrorMessage, announce, buttonClass, CONTROL_CLASS } from '../../../shared';
-import { revealAdvanced } from '../panels/advanced-id';
 import { SyntheticDemandBanner } from '../demand/SyntheticDemandBanner';
 import { useEditorT } from '../i18n/editor-messages';
+import { useSetupFocus } from '../setup/focus/setup-focus';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
 import { createControlState } from './create-scenario';
 
@@ -60,7 +60,8 @@ export function CreateScenarioDialog(props: {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   // Where focus goes once the dialog has closed instead of the opener (the zones panel link).
-  const afterCloseFocus = useRef<HTMLElement | null>(null);
+  const afterCloseFocus = useRef<string | null>(null);
+  const { reveal } = useSetupFocus();
   const titleId = useId();
   const nameId = useId();
   const nameErrId = useId();
@@ -88,8 +89,12 @@ export function CreateScenarioDialog(props: {
       const detour = afterCloseFocus.current;
       afterCloseFocus.current = null;
       if (detour !== null) {
-        detour.focus();
-        return;
+        // The element is looked up now: the Places step it lives in has just been opened.
+        const el = document.getElementById(detour);
+        if (el !== null) {
+          el.focus();
+          return;
+        }
       }
       const target = props.returnFocusTo.current;
       if (target !== null && target.isConnected) target.focus();
@@ -195,8 +200,8 @@ export function CreateScenarioDialog(props: {
               type="button"
               className={buttonClass()}
               onClick={() => {
-                revealAdvanced();
-                afterCloseFocus.current = document.getElementById('ed-zones-h');
+                reveal({ step: 'places', focus: 'id:ed-zones-h' });
+                afterCloseFocus.current = 'ed-zones-h';
                 close();
               }}
             >

@@ -31,6 +31,7 @@ import {
   type VehicleModelData,
 } from '@simtj/playback';
 import { disposeScene, loadSceneWithGltfLoader, type LoadScene } from './gltf-scene';
+import { createByteTracker, modelBytes, type ModelBytes } from './model-bytes';
 import { vehicleModelUrl } from './model-urls';
 import { installPaintMask, paintKeyOf, toLambert, type StandardLike } from './paint-material';
 
@@ -228,6 +229,10 @@ export interface LoadVehicleModelsOptions {
   models?: readonly VehicleModelData[];
   loadScene?: LoadScene;
   urlOf?: (file: string) => string | undefined;
+  /** Bytes received and expected so far, for the Loading_Overlay (26.4). */
+  onProgress?: (bytes: ModelBytes) => void;
+  /** Size of a model file; defaults to the manifest. Tests inject their own. */
+  bytesOf?: (file: string) => number | null;
 }
 
 /**
@@ -240,13 +245,27 @@ export async function loadVehicleModelLibrary(
   const models = options.models ?? VEHICLE_MODELS;
   const loadScene = options.loadScene ?? loadSceneWithGltfLoader;
   const urlOf = options.urlOf ?? vehicleModelUrl;
+  const bytesOf = options.bytesOf ?? ((file: string) => modelBytes('vehicles', file));
+  const bytes = createByteTracker((b) => options.onProgress?.(b));
+  for (const file of new Set(models.map((m) => m.file))) bytes.start(file, bytesOf(file));
   // A file shared by two models (the city bus and the coach) is fetched once.
   const sceneByFile = new Map<string, Promise<Awaited<ReturnType<LoadScene>> | null>>();
   const sceneOf = (file: string): Promise<Awaited<ReturnType<LoadScene>> | null> => {
     const known = sceneByFile.get(file);
     if (known !== undefined) return known;
     const url = urlOf(file);
-    const promise = url === undefined ? Promise.resolve(null) : loadScene(url).catch(() => null);
+    const promise =
+      url === undefined
+        ? Promise.resolve(null)
+        : loadScene(url, (loaded) => {
+            bytes.update(file, loaded);
+          }).then(
+            (scene) => {
+              bytes.finish(file);
+              return scene;
+            },
+            () => null,
+          );
     sceneByFile.set(file, promise);
     return promise;
   };

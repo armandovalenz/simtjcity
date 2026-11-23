@@ -968,6 +968,18 @@ Owner of every task below is `3d-agent` unless the task names another owner. Tas
     - A human runs `pnpm --filter @simtj/web bench:playback` on the Benchmark_Machine with models on, pedestrians off and on at 600 figures, and records fps p50, p5, heap, model load time and draw calls. An agent must not mark this complete or invent numbers.
     - _Requirements: 6, 23.18, 24.4, 25.2_
 
+- [x] 48. Loading overlay (Requirement 26)
+  - [x] 48.1 Update the spec first: Requirement 26, amend 24.11 and 25.11, Properties 39 and 40, design section.
+  - [x] 48.2 Playback_Core: `loading-progress.ts`, `Simulation_Clock.setHeld`, Properties 39 and 40 (`loading-progress.property-39.test.ts`), clock hold tests.
+    - _Requirements: 26.1, 26.4 to 26.6, 26.10_
+  - [x] 48.3 Real byte progress: chunk loader stream counter, `LoadScene` progress, `model-bytes.ts`, layer states.
+    - _Requirements: 26.4, 26.5_
+  - [x] 48.4 `LoadingOverlay`, `PlaybackLoadingGate`, `loading-catalog.ts`, wiring in `PlaybackView3D`; remove `ModelsLoadingNote`.
+    - _Requirements: 26.1 to 26.3, 26.7 to 26.12_
+  - [x] 48.5 Example tests (`loading/*.test.ts(x)`, chunk loader and model library progress).
+  - [x] 48.6 Browser tests (`integration/loading-overlay.browser.test.tsx`, axe in both locales) and opt-in screenshot `c-loading-dialog.png` in `app-shots.browser.test.tsx`.
+  - [ ] 48.7 Requests to `web-shell-agent` (X-23): catalog keys of `loading-catalog.ts` and the three pending X-20 values; (the failure line already uses the replay Snackbar of `ui/Snackbar.tsx`). `infra-agent` (optional): S3 CORS `ExposeHeaders: Content-Length` so the replay-data total is known cross-origin.
+
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.
@@ -1033,7 +1045,10 @@ Owner of every task below is `3d-agent` unless the task names another owner. Tas
     { "id": 42, "tasks": ["47.4", "47.5", "47.6"] },
     { "id": 43, "tasks": ["47.7", "47.8"] },
     { "id": 44, "tasks": ["47.9", "47.10"] },
-    { "id": 45, "tasks": ["47.12"] }
+    { "id": 45, "tasks": ["47.12"] },
+    { "id": 46, "tasks": ["48.1"] },
+    { "id": 47, "tasks": ["48.2", "48.3"] },
+    { "id": 48, "tasks": ["48.4", "48.5", "48.6", "48.7"] }
   ]
 }
 ```

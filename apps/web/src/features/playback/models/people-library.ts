@@ -10,6 +10,7 @@ import {
   type PersonData,
 } from '@simtj/playback';
 import { disposeScene, loadSceneWithGltfLoader, type LoadScene } from './gltf-scene';
+import { createByteTracker, modelBytes, type ModelBytes } from './model-bytes';
 import { DOG_MODEL_FILE, dogModelUrl, personModelUrl } from './model-urls';
 import { toLambert, type StandardLike } from './paint-material';
 import { bakeSkinnedAsset, releaseSourceScene, type SkinnedAsset } from './skinned-asset';
@@ -48,6 +49,10 @@ export interface LoadPeopleOptions {
   loadScene?: LoadScene;
   personUrl?: (file: string) => string | undefined;
   dogUrl?: () => string | undefined;
+  /** Bytes received and expected so far, for the Loading_Overlay (26.4). */
+  onProgress?: (bytes: ModelBytes) => void;
+  /** Size of a people or dog file; defaults to the manifest. Tests inject their own. */
+  bytesOf?: (folder: 'people' | 'animals', file: string) => number | null;
 }
 
 function bakePerson(loaded: Awaited<ReturnType<LoadScene>>, person: PersonData): SkinnedAsset {
@@ -103,13 +108,21 @@ export async function loadPeopleLibrary(o: LoadPeopleOptions): Promise<PeopleLib
   const dogUrl = o.dogUrl ?? dogModelUrl;
   const people = new Map<string, SkinnedAsset>();
   let failed = 0;
+  const bytesOf = o.bytesOf ?? modelBytes;
+  const bytes = createByteTracker((b) => o.onProgress?.(b));
+  for (const person of o.subset) bytes.start(person.id, bytesOf('people', person.file));
+  if (o.withDog) bytes.start('dog', bytesOf('animals', DOG_MODEL_FILE));
   const one = async (
+    key: string,
     url: string | undefined,
     bake: (loaded: Awaited<ReturnType<LoadScene>>) => SkinnedAsset,
   ): Promise<SkinnedAsset | null> => {
     if (url === undefined) return null;
     try {
-      const loaded = await loadScene(url);
+      const loaded = await loadScene(url, (n) => {
+        bytes.update(key, n);
+      });
+      bytes.finish(key);
       try {
         const asset = bake(loaded);
         releaseSourceScene(loaded.scene);
@@ -125,11 +138,11 @@ export async function loadPeopleLibrary(o: LoadPeopleOptions): Promise<PeopleLib
   const results = await Promise.all([
     ...o.subset.map(async (person) => ({
       id: person.id,
-      asset: await one(personUrl(person.file), (loaded) => bakePerson(loaded, person)),
+      asset: await one(person.id, personUrl(person.file), (loaded) => bakePerson(loaded, person)),
     })),
     (async () => ({
       id: 'dog',
-      asset: o.withDog ? await one(dogUrl(), bakeDog) : null,
+      asset: o.withDog ? await one('dog', dogUrl(), bakeDog) : null,
     }))(),
   ]);
   let dog: SkinnedAsset | null = null;

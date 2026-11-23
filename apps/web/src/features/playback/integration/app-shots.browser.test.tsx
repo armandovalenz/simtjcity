@@ -9,10 +9,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { pedestrianStateAt, type PedestrianState } from '@simtj/playback';
 import { installEventBus } from '../../../shared/events/use-bus';
+// The real stylesheet: the Loading_Overlay is styled with Tailwind utilities, which the harness does not load.
+import '../../../shared/theme/theme.css';
 import { LAYER_IDS } from '../layers/layer-ids';
 import type { PedestrianLayer } from '../layers/pedestrian-layer';
 import type { VehicleLayer } from '../layers/vehicle-layer';
 import { loadRealFixture, renderBrowserPlayback } from '../testing/browser-harness';
+import { holdModelFetches } from '../testing/hold-model-fetches';
 
 // Relative to this file and git-ignored (`test-results/`); Vite may not write outside the project, so
 // the run copies the files to /tmp/simtj-models/app-shots/ afterwards.
@@ -133,4 +136,38 @@ describe.runIf(enabled)('app screenshots of the 3D models (supporting material)'
       element: container,
     });
   }, 180_000);
+
+  it('captures the Loading_Overlay mid-load, with the model downloads held part way', async () => {
+    await page.viewport(1600, 900);
+    const hold = holdModelFetches({ passFraction: 0.55 });
+    try {
+      const f = await loadRealFixture();
+      renderBrowserPlayback({ role: 'simtj-admin', fixture: f });
+      const dialog = await screen.findByRole('dialog', {}, { timeout: 30_000 });
+      await waitFor(
+        () => {
+          const step = (id: string): Element | null => dialog.querySelector(`[data-step="${id}"]`);
+          expect(step('replay')?.getAttribute('data-status')).toBe('done');
+          expect(step('vehicles')?.getAttribute('data-status')).toBe('active');
+          expect(step('vehicles')?.textContent).toMatch(/[1-9]\d*\.\d of \d+\.\d MB/);
+        },
+        { timeout: 60_000 },
+      );
+      const map = captured.maps.at(-1) as MlMap;
+      const region = dialog.closest('[role="application"]') as HTMLElement;
+      Object.assign(region.style, {
+        position: 'fixed',
+        inset: '0',
+        width: '1600px',
+        height: '900px',
+        zIndex: '10',
+      });
+      map.resize();
+      await settle(map, 2);
+      await page.screenshot({ path: `${OUT}/c-loading-dialog.png`, element: region });
+    } finally {
+      hold.release();
+      hold.restore();
+    }
+  }, 120_000);
 });

@@ -29,3 +29,4 @@ export * from './pedestrians.js';
 export * from './pedestrian-appearance.js';
 export * from './vehicle-models.js';
 export * from './pedestrian-fallback.js';
+export * from './loading-progress.js';

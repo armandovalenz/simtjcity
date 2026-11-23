@@ -7,7 +7,11 @@ export interface LoadedScene {
   scene: Object3D;
   animations: readonly AnimationClip[];
 }
-export type LoadScene = (url: string) => Promise<LoadedScene>;
+/** `onProgress` receives the bytes received so far (the Loading_Overlay's byte counter, 26.4). */
+export type LoadScene = (
+  url: string,
+  onProgress?: (loadedBytes: number) => void,
+) => Promise<LoadedScene>;
 
 /**
  * A GLTFLoader that fits the deployed Content-Security-Policy (`infrastructure/cdk/lib/csp.ts`):
@@ -32,8 +36,15 @@ export function createCspSafeGltfLoader(): GLTFLoader {
 }
 
 /** The default loader: same-origin fetch, embedded images through <img> (see above). */
-export const loadSceneWithGltfLoader: LoadScene = async (url) => {
-  const gltf = await createCspSafeGltfLoader().loadAsync(url);
+export const loadSceneWithGltfLoader: LoadScene = async (url, onProgress) => {
+  const gltf = await createCspSafeGltfLoader().loadAsync(
+    url,
+    onProgress === undefined
+      ? undefined
+      : (event) => {
+          onProgress(event.loaded);
+        },
+  );
   return { scene: gltf.scene, animations: gltf.animations };
 };
 

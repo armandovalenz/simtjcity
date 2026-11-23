@@ -1232,7 +1232,7 @@ apps/web/src/features/playback/
     skinned-asset.ts                bakeSkinnedAsset: clips → Bone_Texture (25.2)
     skinned-material.ts             installSkinning: instanced bone-texture skinning + tint lerp (25.2, 25.6)
     people-library.ts               loadPeopleLibrary for a plan's subset and the dog (25.1, 25.12)
-    ModelsLoadingNote.tsx           "Loading 3D models…" after 400 ms (24.11, 25.11)
+    model-bytes.ts                  manifest sizes and byte tracker (26.4)
 packages/playback/src/
   vehicle-models.ts (+ vehicle-models-data.ts, generated)      VEHICLE_MODELS, modelScale, forwardBasis,
                                                                variantIndexFor, bodyColourFor
@@ -1260,6 +1260,13 @@ The pure rules live in Playback_Core so they can be property-tested without WebG
 ### Content-Security-Policy (24.15, A-45)
 
 The GLBs are same-origin (`connect-src 'self'`). Embedded images are decoded with TextureLoader through a GLTFLoader plugin, because the default ImageBitmapLoader `fetch()`es the `blob:` URL and the deployed `connect-src` has no `blob:`; `img-src` has `blob:` and `data:`. `gltf-csp.browser.test.ts` shows the default loader's violation and the plugin's clean load. No Draco, meshopt or KTX2 extension is used (`assets-licences.test.ts`).
+
+## Loading overlay (Requirement 26)
+
+- Pure rules in `packages/playback/src/loading-progress.ts`: `LoadStep`, `advanceProgress(previous, steps)` (byte-weighted, capped at 0.99 until every step is finished, indeterminate when an unfinished step has no total, never below `previous`), `isGateOpen`, `megabytes`, `flavourOrder(seed, count)` (FNV-1a + mulberry32 Fisher-Yates) and `flavourIndexAt`. `SimulationClock.setHeld` holds time without touching the loader's `setBlocked`.
+- Real bytes: `ChunkLoader.progress()/onProgress()` read the chunk body stream (`Content-Length` total, none when `Content-Encoding` is set); `LoadScene` takes `onProgress(loadedBytes)` fed by GLTFLoader; `models/model-bytes.ts` reads `models.manifest.json` for totals; the layers publish `loadedBytes/totalBytes` in `ModelsState`.
+- `loading/PlaybackLoadingGate.tsx` derives the steps (replay latched), runs `useOverlaySession` (skip timer 8 s, flavour tick 2.5 s, progress ref) for the main and the compact dialog, holds the clock, announces start/end, and hands the failure line to the replay Snackbar (`onModelsFailed`, `silent`, so it is announced once by the gate). The overlay is the top layer of the map frame (z-40): it covers the floating panels, status chips and player bar while up, the clock is held, and they are untouched when it closes. `LoadingOverlay.tsx` is presentational (native `<progress>` when determinate, `role="progressbar"` div otherwise). Strings: `loading/loading-catalog.ts` until X-23.
+- `ModelsLoadingNote` and `use-slow-flag` are removed.
 
 ## Correctness Properties
 
@@ -1501,6 +1508,14 @@ Target: `forwardBasis`, `applyForwardBasis`. **Validates: Requirements 24.9**
 ### Property 38: A dog stays beside its walker on the side away from the road
 *For any* path bearing in [0, 360), away side ±1 and walking direction, the walker's heading being the bearing (forward) or the bearing + 180 (back), `dogOffsetMeters` is at most 1 m from the walker and its component along the path's away normal (the right normal times the away side, built independently in the test) equals `DOG_LATERAL_METERS`.
 Target: `dogOffsetMeters`. **Validates: Requirements 25.8**
+### Property 39: Loading progress never decreases and reaches 1 only when every step is finished
+
+*For any* steps whose statuses and byte counts only advance, `advanceProgress` returns a non-decreasing fraction in [0, 1], at most 0.99 while a step is unfinished, and exactly 1 when every step is `done` or `failed`. **Validates: Requirements 26.4, 26.5, 26.6**
+
+### Property 40: The flavour order is a seeded permutation
+
+*For any* seed and count, `flavourOrder` is a permutation of `0 … count - 1`, equal for equal seeds, and `flavourIndexAt` cycles it. **Validates: Requirements 26.10**
+
 ## Error Handling
 
 Every user-visible error renders through the shell `ErrorMessage` (Error_Presenter) or a `playback` catalog string, with `t('errors.reference', { correlationId })` where a correlation ID exists. Every error path renders no vehicles and no telemetry dots, and sets the data-mode slot to `NO_RUN`.

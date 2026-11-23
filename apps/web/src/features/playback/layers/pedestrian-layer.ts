@@ -73,6 +73,7 @@ import {
   loadPeopleLibrary,
   type PeopleLibrary,
 } from '../models/people-library';
+import type { ModelBytes } from '../models/model-bytes';
 import type { SkinnedAsset } from '../models/skinned-asset';
 
 /** Leg swing amplitude in degrees and torso bob in metres of the plain figures (23.2). */
@@ -88,6 +89,9 @@ export interface PedestrianModelsState {
   loaded: number;
   failed: number;
   durationMs: number;
+  /** Bytes received while loading, and the bytes expected (`null` when unknown): the overlay's bar (26.4). */
+  loadedBytes?: number;
+  totalBytes?: number | null;
 }
 
 export interface PedestrianDrawStats {
@@ -112,7 +116,10 @@ export interface PedestrianLayerOptions {
   /** Draw the models of ADR-014 (default true); false keeps the plain figures. */
   useModels?: boolean;
   /** Loads the models of a plan; injected by tests. */
-  loadModels?: (plan: PedestrianPlan) => Promise<PeopleLibrary>;
+  loadModels?: (
+    plan: PedestrianPlan,
+    onProgress: (bytes: ModelBytes) => void,
+  ) => Promise<PeopleLibrary>;
   onModelsState?: (state: PedestrianModelsState) => void;
   nowMs?: () => number;
 }
@@ -342,7 +349,21 @@ export function createPedestrianLayer(o: PedestrianLayerOptions): PedestrianLaye
 
   /** Starts the model load for the current plan; the figures appear when it ends, never half-loaded. */
   function startLoad(): void {
-    if (!useModels || plan === null || plan.count === 0) return;
+    // Nothing to load: say so, so the Loading_Overlay never waits for a load that will not start (26.2).
+    if (!useModels || (plan !== null && plan.count === 0)) {
+      if (modelsState.status === 'loading') {
+        setModelsState({
+          status: useModels ? 'ready' : 'fallback',
+          loaded: 0,
+          failed: 0,
+          durationMs: 0,
+        });
+      } else {
+        setModelsState(modelsState);
+      }
+      return;
+    }
+    if (plan === null) return;
     const key = plan.people.map((p) => p.id).join(',') + `|${String(plan.dogCount > 0)}`;
     if (library !== null && loadingPlanKey === key) return;
     if (library === null && loadingPlanKey === key) return;
@@ -354,8 +375,19 @@ export function createPedestrianLayer(o: PedestrianLayerOptions): PedestrianLaye
     setModelsState({ status: 'loading', loaded: 0, failed: 0, durationMs: 0 });
     const load =
       o.loadModels ??
-      ((p: PedestrianPlan) => loadPeopleLibrary({ subset: p.people, withDog: p.dogCount > 0 }));
-    load(target).then(
+      ((p: PedestrianPlan, onProgress: (bytes: ModelBytes) => void) =>
+        loadPeopleLibrary({ subset: p.people, withDog: p.dogCount > 0, onProgress }));
+    load(target, (bytes) => {
+      if (removed || loadingPlanKey !== key || modelsState.status !== 'loading') return;
+      setModelsState({
+        status: 'loading',
+        loaded: 0,
+        failed: 0,
+        durationMs: 0,
+        loadedBytes: bytes.loadedBytes,
+        totalBytes: bytes.totalBytes,
+      });
+    }).then(
       (lib) => {
         if (removed || loadingPlanKey !== key) {
           lib.dispose();

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic test data authored for this repository. Not derived from any real map. -->
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Synthetic Transit Map</name>
+    <Folder>
+      <name>Azul y Blanco </name>
+      <Placemark>
+        <name>A1: Demo Uno</name>
+        <description><![CDATA[<img src="https://example.invalid/pic.png" height="200" /><br>Horario: 5am-10pm Tarifa: $10.00 M.N Estudiantes: $5.00<br>Destinos: Alfa, Beta &amp; Gamma]]></description>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            -117.0100,32.5000,0
+            -117.0100,32.5000,0
+            -117.0100,32.5100,0
+            -117.0000,32.5100,12.5
+          </coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <name>A2: Demo Dos</name>
+        <description>Tarifa normal: $12.00 &#160;Estudiantes: $6.00</description>
+        <LineString><coordinates>-117.02,32.50,0 -117.02,32.52,0</coordinates></LineString>
+      </Placemark>
+      <Placemark>
+        <name>A3: Entity escaped</name>
+        <description>&lt;b&gt;Horario:&lt;/b&gt; 6am-9pm&lt;br&gt;&lt;img src="https://example.invalid/x.png"&gt;</description>
+        <LineString><coordinates>-117.03,32.50,0 -117.03,32.53,0</coordinates></LineString>
+      </Placemark>
+    </Folder>
+    <Folder>
+      <name>Taxis </name>
+      <Placemark>
+        <name>T1: Taxi Demo</name>
+        <LineString><coordinates>-117.04,32.50,0 -117.04,32.51,0</coordinates></LineString>
+      </Placemark>
+    </Folder>
+    <Folder>
+      <name>Calafias Rojas</name>
+      <Placemark>
+        <name>C1: Calafia Demo</name>
+        <LineString><coordinates>-117.05,32.50,0 -117.05,32.51,0</coordinates></LineString>
+      </Placemark>
+    </Folder>
+    <Folder>
+      <name>Otros</name>
+      <Placemark>
+        <name>Sitio Demo</name>
+        <Polygon>
+          <outerBoundaryIs><LinearRing><coordinates>
+            -117.000,32.500,0 -117.000,32.502,0 -116.998,32.502,0 -116.998,32.500,0 -117.000,32.500,0
+          </coordinates></LinearRing></outerBoundaryIs>
+        </Polygon>
+      </Placemark>
+      <Placemark>
+        <name>Base Abierta</name>
+        <Polygon>
+          <outerBoundaryIs><LinearRing><coordinates>
+            -117.010,32.500 -117.010,32.502 -117.008,32.502 -117.008,32.500
+          </coordinates></LinearRing></outerBoundaryIs>
+        </Polygon>
+      </Placemark>
+      <Placemark>
+        <name>Far Away</name>
+        <LineString><coordinates>-110.0,32.5,0 -110.0,32.6,0</coordinates></LineString>
+      </Placemark>
+      <Placemark>
+        <name>Bad Coordinate</name>
+        <LineString><coordinates>-117.0,32.5,0 abc,32.6,0</coordinates></LineString>
+      </Placemark>
+      <Placemark>
+        <name>One Point Line</name>
+        <LineString><coordinates>-117.0,32.5,0 -117.0,32.5,0</coordinates></LineString>
+      </Placemark>
+      <Placemark>
+        <name>A Pin</name>
+        <Point><coordinates>-117.0,32.5,0</coordinates></Point>
+      </Placemark>
+    </Folder>
+  </Document>
+</kml>

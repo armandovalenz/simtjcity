@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import type { EdgeMetrics } from './layers/congestion-layer';
 import {
   type PedestrianPlan,
+  type RoadEdge,
   type SimulationClock,
   type TelemetryDot,
   type PlaybackViewModel,
@@ -42,7 +43,7 @@ import { createElevationSampler } from './terrain/elevation-sampler';
 import { createTerrainController, type TerrainController } from './terrain/terrain-controller';
 import { TerrainAttribution, TerrainToggle } from './terrain/TerrainToggle';
 import { startPlaybackLoop } from './controls/playback-loop';
-import type { AnnounceValues, CameraController } from './camera/camera-controller';
+import type { AnnounceValues, CameraController, SelectionNotice } from './camera/camera-controller';
 import { mountCamera } from './camera/camera-mount';
 import { studyBoundsOf } from './camera/study-bounds';
 import {
@@ -88,6 +89,8 @@ export interface SceneLayersProps {
   onCamera: (camera: CameraController | null) => void;
   /** Resolves and announces a camera message once per user action (21.7). */
   onCameraAnnounce: (key: PlaybackKey, values?: AnnounceValues) => void;
+  /** Selection facts that are not camera announcements (27.14). */
+  onSelectionNotice?: (n: SelectionNotice) => void;
   /** Increments on every seek, scrub or step (cut the follow, reset Pedestrian_Time). */
   seekSignal: number;
   /** Ambient pedestrians (Requirement 23): mounted only when `pedestrianPlan` is set. */
@@ -165,6 +168,18 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     return mountBuildingLayer(map, buildingSpec);
   }, [ready, map, buildingSpec, wantBuildings]);
 
+  // The selection ring follows the controller's selection (27.2). A function, not a hook, so the
+  // vehicle layer effect and the camera effect can both call it.
+  function pushSelection(camera: CameraController | null, layer: VehicleLayer | null): void {
+    if (layer === null) return;
+    const s = camera?.selection() ?? null;
+    layer.setSelection(
+      s === null || s.vehicleId === null || !s.present
+        ? null
+        : { vehicleId: s.vehicleId, following: camera?.state().mode === 'follow' },
+    );
+  }
+
   // Vehicles (Three.js custom layer in the map's WebGL2 context).
   const wantVehicles = p.vm.layers.has('vehicles');
   useEffect(() => {
@@ -197,9 +212,11 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
       onModelsState: (state) => {
         latest.current.onVehicleModels?.(state);
       },
+      reducedMotion: () => latest.current.reducedMotion,
     });
     map.addLayer(layer, firstSymbolId(map));
     vehicleRef.current = layer;
+    pushSelection(cameraRef.current, layer);
     layer.setTrackWindow(p.loader?.window() ?? null);
     layer.setTerrainOn(map.getTerrain() !== null);
     map.triggerRepaint();
@@ -296,6 +313,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
 
   // Camera_Controller (Requirements 21, 22): pointer mapping, click-to-follow, keys through the view.
   const cameraRef = useRef<CameraController | null>(null);
+  const cameraRoads = useRef<{ source: RoadsIndex | null; edges: RoadEdge[] } | null>(null);
   useEffect(() => {
     if (!ready || p.clock === null) return undefined;
     const mounted = mountCamera({
@@ -311,16 +329,28 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
       announce: (key, values) => {
         latest.current.onCameraAnnounce(key, values);
       },
+      notify: (n) => {
+        latest.current.onSelectionNotice?.(n);
+      },
       setSelectedFeature: (f) => {
         setSelectedEdge(getEventBus(), f === null ? null : f.id);
       },
       edgeMetrics: () => latest.current.edgeMetrics?.items ?? null,
-      roads: () =>
-        (latest.current.roads?.features ?? []).flatMap((f) =>
-          f.kind === 'edge' && f.geometry.type === 'LineString'
-            ? [{ id: f.id, name: f.name, coords: f.geometry.coordinates }]
-            : [],
-        ),
+      // The same array for the same roads index, so the controller's edge index is built once.
+      roads: () => {
+        const source = latest.current.roads;
+        if (cameraRoads.current?.source !== source) {
+          cameraRoads.current = {
+            source,
+            edges: (source?.features ?? []).flatMap((f) =>
+              f.kind === 'edge' && f.geometry.type === 'LineString'
+                ? [{ id: f.id, name: f.name, coords: f.geometry.coordinates }]
+                : [],
+            ),
+          };
+        }
+        return cameraRoads.current.edges;
+      },
       groundHeight: (pos) => {
         if (map.getTerrain() === null) return 0;
         return createElevationSampler(map)(pos) ?? 0;
@@ -328,7 +358,12 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     });
     cameraRef.current = mounted.controller;
     latest.current.onCamera(mounted.controller);
+    pushSelection(mounted.controller, vehicleRef.current);
+    const offSelection = mounted.controller.subscribe(() => {
+      pushSelection(mounted.controller, vehicleRef.current);
+    });
     return () => {
+      offSelection();
       cameraRef.current = null;
       latest.current.onCamera(null);
       mounted.dispose();

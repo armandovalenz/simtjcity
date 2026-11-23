@@ -30,3 +30,7 @@ export * from './pedestrian-appearance.js';
 export * from './vehicle-models.js';
 export * from './pedestrian-fallback.js';
 export * from './loading-progress.js';
+export * from './vehicle-selection.js';
+export * from './nearest-edge.js';
+export * from './card-anchor.js';
+export * from './selection-ring.js';

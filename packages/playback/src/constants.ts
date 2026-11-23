@@ -66,6 +66,10 @@ export const FOLLOW_PITCH_DEGREES = 55;
 export const FOLLOW_PITCH_MIN_DEGREES = 45;
 /** Upper end of the follow pitch range (22.7). Hypothesis: comfort check. */
 export const FOLLOW_PITCH_MAX_DEGREES = 60;
+/** Zoom below which starting a follow zooms in (27.12). Hypothesis: comfort check. */
+export const FOLLOW_ENTRY_ZOOM_THRESHOLD = 16.5;
+/** Zoom a follow starts at when the view was wider than the threshold (27.12). Hypothesis: comfort check. */
+export const FOLLOW_ENTRY_ZOOM = 17.5;
 /** Cap on how fast follow turns the bearing (22.7). Hypothesis: comfort check. */
 export const FOLLOW_MAX_ROTATION_DEG_PER_SECOND = 30;
 /** Cap on the vertical (terrain height) camera speed (22.7). Hypothesis: comfort check. */

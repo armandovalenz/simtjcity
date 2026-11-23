@@ -23,7 +23,8 @@ export function runCameraKey(e: KeyEventLike, controller: CameraController | nul
       controller.showBusiestArea();
       break;
     case 'escape':
-      controller.stopFollow();
+      // Ends a follow and closes the selection (27.4); with nothing to close it does nothing.
+      controller.clearSelection();
       break;
   }
   return true;

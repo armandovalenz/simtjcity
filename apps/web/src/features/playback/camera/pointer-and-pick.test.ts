@@ -1,6 +1,6 @@
 // Pointer mapping and click-to-follow (21.17, 22.2, 22.8), over spy maps.
 import { describe, expect, it, vi } from 'vitest';
-import type { CameraModeState, VehicleState } from '@simtj/playback';
+import type { VehicleState } from '@simtj/playback';
 import {
   installPointerControls,
   type PointerLike,
@@ -146,8 +146,8 @@ const v = (id: string, lon: number): VehicleState => ({
   trackIndex: 0,
 });
 
-describe('vehicle pick (22.2)', () => {
-  function pickSetup(mode: CameraModeState['mode'] = 'free') {
+describe('vehicle pick (22.2, 27.3)', () => {
+  function pickSetup() {
     let handler: ((e: { point: { x: number; y: number } }) => void) | null = null;
     const map: PickMapPort = {
       project: ([lon]) => ({ x: lon, y: 0 }),
@@ -158,39 +158,32 @@ describe('vehicle pick (22.2)', () => {
         handler = null;
       },
     };
-    const startFollow = vi.fn();
-    const state: CameraModeState =
-      mode === 'free'
-        ? { mode: 'free', resumeVehicleId: null }
-        : mode === 'follow'
-          ? { mode: 'follow', vehicleId: 'x' }
-          : { mode: 'focus', targetId: 'y' };
+    const pick = vi.fn();
     const off = installVehiclePick({
       map,
       visible: () => [v('a', 100), v('b', 200)],
-      mode: () => state,
-      startFollow,
+      pick,
     });
     return {
       click: (x: number) => handler?.({ point: { x, y: 0 } }),
-      startFollow,
+      pick,
       off,
       isOn: () => handler !== null,
     };
   }
-
-  it('follows the nearest vehicle inside the radius and ignores a click outside it', () => {
+  it('picks the nearest vehicle inside the radius and ignores a click outside it (empty map)', () => {
     const p = pickSetup();
     p.click(110);
-    expect(p.startFollow).toHaveBeenCalledWith('a');
+    expect(p.pick).toHaveBeenCalledWith('a');
     p.click(160);
-    expect(p.startFollow).toHaveBeenCalledTimes(1);
+    expect(p.pick).toHaveBeenCalledTimes(1);
   });
-
-  it('only picks in free mode and unsubscribes on cleanup', () => {
-    const p = pickSetup('follow');
-    p.click(100);
-    expect(p.startFollow).not.toHaveBeenCalled();
+  it('picks whatever the camera mode, because the pick has no mode check, and unsubscribes on cleanup', () => {
+    // The old pick acted only in `free` mode. Now the controller decides what a pick means, so a
+    // pick while following still reaches it (and switches the target; see the controller tests).
+    const p = pickSetup();
+    p.click(200);
+    expect(p.pick).toHaveBeenCalledWith('b');
     p.off();
     expect(p.isOn()).toBe(false);
   });

@@ -10,6 +10,7 @@ import { setSelectedEdge } from '../session/shared-view';
 import { FakeMap, STYLE_WITH_BUILDINGS, renderPlayback, type Harness } from '../testing/harness';
 
 const webgl = vi.hoisted(() => ({ available: true }));
+const created = vi.hoisted(() => ({ vehicleLayers: [] as Array<{ setSelection: Mock }> }));
 vi.mock('../../../shared/map/maplibre', async () => {
   const { FakeMap: Fake } = await import('../testing/fake-map');
   return {
@@ -19,18 +20,23 @@ vi.mock('../../../shared/map/maplibre', async () => {
 });
 vi.mock('../fallback/detect-webgl', () => ({ detectWebGL2: () => webgl.available }));
 vi.mock('../layers/vehicle-layer', () => ({
-  createVehicleLayer: (o: { id: string }) => ({
-    id: o.id,
-    type: 'custom',
-    renderingMode: '3d',
-    render: () => undefined,
-    setTrackWindow: vi.fn(),
-    setShownLimit: vi.fn(),
-    setTerrainOn: vi.fn(),
-    invalidate: vi.fn(),
-    meshes: () => new Map(),
-    renderer: () => null,
-  }),
+  createVehicleLayer: (o: { id: string }) => {
+    const layer = {
+      id: o.id,
+      type: 'custom',
+      renderingMode: '3d',
+      render: () => undefined,
+      setTrackWindow: vi.fn(),
+      setShownLimit: vi.fn(),
+      setTerrainOn: vi.fn(),
+      setSelection: vi.fn(),
+      invalidate: vi.fn(),
+      meshes: () => new Map(),
+      renderer: () => null,
+    };
+    created.vehicleLayers.push(layer);
+    return layer;
+  },
 }));
 vi.mock('../layers/pedestrian-layer', () => ({
   createPedestrianLayer: (o: { id: string }) => ({
@@ -40,6 +46,7 @@ vi.mock('../layers/pedestrian-layer', () => ({
     render: () => undefined,
     setPlan: vi.fn(),
     setTerrainOn: vi.fn(),
+    setSelection: vi.fn(),
     onSeek: vi.fn(),
     invalidate: vi.fn(),
   }),
@@ -47,6 +54,7 @@ vi.mock('../layers/pedestrian-layer', () => ({
 
 beforeEach(() => {
   FakeMap.instances = [];
+  created.vehicleLayers = [];
   FakeMap.styleLayers = STYLE_WITH_BUILDINGS;
   webgl.available = true;
   window.sessionStorage.clear();
@@ -249,7 +257,7 @@ describe('snackbars wired to the replay events', () => {
     await open();
     seekTo(30);
     fireEvent.click(screen.getByRole('button', { name: 'Follow nearest vehicle' }));
-    expect(within(host()).getByText(/Following Car\./)).toBeTruthy();
+    expect(within(host()).getByText(/^Following Car #\S+\.$/)).toBeTruthy();
   });
   it('says the same in es-MX', async () => {
     await open({ locale: 'es-MX' });
@@ -280,18 +288,21 @@ describe('selection card', () => {
     await open();
     expect(screen.queryByTestId('selection-card')).toBeNull();
   });
-  it('shows the followed vehicle with its id, class and speed, and closes with the follow', async () => {
+  it('shows the followed vehicle with its id, class, speed in m/s and km/h, and closes with the follow', async () => {
     await open();
     seekTo(30);
     fireEvent.click(screen.getByRole('button', { name: 'Follow nearest vehicle' }));
-    const card = within(screen.getByTestId('selection-card'));
-    expect(card.getByText(/^Vehicle /)).toBeTruthy();
+    const card = within(screen.getByRole('dialog', { name: 'Selected vehicle' }));
+    expect(card.getByText(/^#\S+$/)).toBeTruthy();
     expect(card.getByText('Car')).toBeTruthy();
-    expect(card.getByText(/^Speed: [\d.]+ m\/s$/)).toBeTruthy();
+    expect(card.getByText(/^[\d.]+ m\/s \([\d.]+ km\/h\)$/)).toBeTruthy();
+    expect(card.getByTestId('vehicle-card-following').textContent).toBe('Following');
     // No field the data does not have.
-    expect(screen.getByTestId('selection-card').textContent).not.toMatch(/destination|destino/i);
-    fireEvent.click(card.getByRole('button', { name: 'Dismiss selection' }));
-    expect(screen.queryByTestId('selection-card')).toBeNull();
+    expect(screen.getByTestId('vehicle-card').textContent).not.toMatch(/destination|destino/i);
+    fireEvent.click(card.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByTestId('vehicle-card')).toBeNull();
+    // Close ended the follow too: the Camera panel is back to "Follow nearest vehicle".
+    expect(screen.getByRole('button', { name: 'Follow nearest vehicle' })).toBeTruthy();
   });
   it('shows a selected road segment with Follow vehicle, and Dismiss clears the selection', async () => {
     const h = await open();
@@ -303,6 +314,121 @@ describe('selection card', () => {
     expect(card.getByRole('button', { name: 'Follow vehicle' })).toBeTruthy();
     fireEvent.click(card.getByRole('button', { name: 'Dismiss selection' }));
     expect(screen.queryByTestId('selection-card')).toBeNull();
+  });
+});
+
+describe('select a vehicle on the map without following it (27)', () => {
+  /** The vehicle's position, read from what the card asks the map to project. */
+  async function selectedByFollowThenClose(): Promise<{ lng: number; lat: number }> {
+    await open();
+    seekTo(30);
+    fireEvent.click(screen.getByRole('button', { name: 'Follow nearest vehicle' }));
+    const project = vi.spyOn(map(), 'project');
+    act(() => {
+      map().emit('render');
+    });
+    const at = project.mock.calls.at(-1)?.[0];
+    if (at === undefined) throw new Error('the card did not project the vehicle');
+    project.mockRestore();
+    fireEvent.click(
+      within(screen.getByTestId('vehicle-card')).getByRole('button', { name: 'Close' }),
+    );
+    return { lng: at[0], lat: at[1] };
+  }
+  const clickAt = (p: { lng: number; lat: number }): void => {
+    const point = map().project([p.lng, p.lat]);
+    act(() => {
+      map().emit('click', { point });
+    });
+  };
+
+  it('a click on a car selects it without following: the card shows, the camera and clock do not move', async () => {
+    const at = await selectedByFollowThenClose();
+    expect(screen.queryByTestId('vehicle-card')).toBeNull();
+    const camera = [...map().cameraCalls];
+    const time = slider().value;
+    clickAt(at);
+    const card = within(screen.getByRole('dialog', { name: 'Selected vehicle' }));
+    expect(card.getByRole('button', { name: 'Follow vehicle' })).toBeTruthy();
+    expect(card.queryByTestId('vehicle-card-following')).toBeNull();
+    expect(screen.queryAllByRole('button', { name: 'Stop following' })).toHaveLength(0);
+    expect(map().cameraCalls).toEqual(camera);
+    expect(slider().value).toBe(time);
+    // The ring is drawn for a selected vehicle that is not followed.
+    const layer = created.vehicleLayers.at(-1);
+    expect(layer?.setSelection.mock.calls.at(-1)?.[0]).toMatchObject({ following: false });
+  });
+
+  it('Follow vehicle on the card follows, shows the stronger ring state, and Stop following keeps it selected', async () => {
+    const at = await selectedByFollowThenClose();
+    clickAt(at);
+    fireEvent.click(screen.getByRole('button', { name: 'Follow vehicle' }));
+    const layer = created.vehicleLayers.at(-1);
+    expect(layer?.setSelection.mock.calls.at(-1)?.[0]).toMatchObject({ following: true });
+    // The card and the Camera panel agree (27.9).
+    expect(screen.getAllByRole('button', { name: 'Stop following' })).toHaveLength(2);
+    expect(screen.getByTestId('vehicle-card-following')).toBeTruthy();
+    fireEvent.click(
+      within(screen.getByTestId('vehicle-card')).getByRole('button', { name: 'Stop following' }),
+    );
+    expect(screen.queryAllByRole('button', { name: 'Stop following' })).toHaveLength(0);
+    expect(screen.getByTestId('vehicle-card')).toBeTruthy();
+    expect(layer?.setSelection.mock.calls.at(-1)?.[0]).toMatchObject({ following: false });
+  });
+
+  it('a click on empty map keeps the selection; Escape on the card clears it', async () => {
+    const at = await selectedByFollowThenClose();
+    clickAt(at);
+    act(() => {
+      map().emit('click', { point: { x: 9e8, y: 9e8 } });
+    });
+    expect(screen.getByTestId('vehicle-card')).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Focus' }), { key: 'Escape' });
+    expect(screen.queryByTestId('vehicle-card')).toBeNull();
+    const layer = created.vehicleLayers.at(-1);
+    expect(layer?.setSelection.mock.calls.at(-1)?.[0]).toBeNull();
+  });
+
+  it('Escape on the map closes the selection and ends the follow in one step (27.4)', async () => {
+    await open();
+    seekTo(30);
+    fireEvent.click(screen.getByRole('button', { name: 'Follow nearest vehicle' }));
+    expect(screen.getByTestId('vehicle-card')).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('application', { name: '3D replay scene' }), {
+      key: 'Escape',
+    });
+    expect(screen.queryByTestId('vehicle-card')).toBeNull();
+    expect(screen.queryAllByRole('button', { name: 'Stop following' })).toHaveLength(0);
+  });
+
+  it('announces a plain selection once and shows no snackbar for it', async () => {
+    const at = await selectedByFollowThenClose();
+    const spy = vi.spyOn(announceModule, 'announce');
+    clickAt(at);
+    expect(spy.mock.calls.map((c) => c[0])).toEqual([
+      expect.stringMatching(/^Selected Car #\S+\.$/),
+    ]);
+    // The earlier follow snackbars may still show; the selection itself adds none.
+    expect(
+      within(screen.getByRole('region', { name: 'Notifications' })).queryByText(/Selected Car/),
+    ).toBeNull();
+  });
+
+  it('seeking away from a followed vehicle keeps it selected as "Not in the scene", and the follow ends (27.13)', async () => {
+    await open();
+    seekTo(30);
+    fireEvent.click(screen.getByRole('button', { name: 'Follow nearest vehicle' }));
+    seekTo(5);
+    expect(screen.queryAllByRole('button', { name: 'Stop following' })).toHaveLength(0);
+    expect(screen.getByTestId('vehicle-card-absent').textContent).toBe(
+      'Not in the scene at this time',
+    );
+    // It exists again at 30 s: a snackbar offers to resume.
+    seekTo(30);
+    const host = screen.getByRole('region', { name: 'Notifications' });
+    expect(within(host).getByText(/is back in the scene\.$/)).toBeTruthy();
+    fireEvent.click(within(host).getByRole('button', { name: 'Resume follow' }));
+    expect(screen.getAllByRole('button', { name: 'Stop following' })).toHaveLength(2);
   });
 });
 

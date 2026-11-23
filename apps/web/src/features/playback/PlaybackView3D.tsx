@@ -40,7 +40,7 @@ import {
 import { getEventBus } from '../../shared/events/use-bus';
 import type { MlMap } from '../../shared/map/maplibre';
 import { announceCamera } from './camera/announce-camera';
-import type { CameraController } from './camera/camera-controller';
+import type { CameraController, SelectionNotice } from './camera/camera-controller';
 import { CAMERA_KEY_HELP_ID } from './camera/CameraKeyHelp';
 import { cameraKeyToAction } from './camera/camera-keymap';
 import { runCameraKey } from './camera/camera-keys';
@@ -79,6 +79,8 @@ import { cameraKeyNotice, type CameraNotice } from './ui/camera-feedback';
 import { SURFACE } from './ui/classes';
 import { FloatingPanel } from './ui/FloatingPanel';
 import { useOverlayT } from './ui/overlay-catalog';
+import { createCardAnchorHost } from './ui/card-anchor-host';
+import { selectionNoticeEffect } from './ui/selection-notices';
 import { SelectionCard } from './ui/SelectionCard';
 import { ShortcutsCard } from './ui/ShortcutsCard';
 import { SnackbarHost, useSnackbars } from './ui/Snackbar';
@@ -274,6 +276,8 @@ function PlaybackScene3D(): ReactElement {
 
   // --- Camera (16, 17) and ambient pedestrians (18) ---
   const motion = useReducedMotion(deps.matchMedia);
+  const reducedMotionRef = useRef(motion.effective);
+  reducedMotionRef.current = motion.effective;
   const [camera, setCamera] = useState<CameraController | null>(null);
   const [seekSignal, setSeekSignal] = useState(0);
   const onSidewalksUnavailable = useCallback(
@@ -425,11 +429,18 @@ function PlaybackScene3D(): ReactElement {
         case 'playback.announce.camera.followStarted':
           showSnack({
             kind: 'info',
-            text: ot('ui.snack.following', {
-              vehicle: vehicleLabel(values?.['vehicleKey'] ?? '__generic'),
-            }),
+            text: ot(
+              values?.['switched'] === 'true' ? 'ui.snack.followSwitched' : 'ui.snack.following',
+              {
+                vehicle: vehicleLabel(values?.['vehicleKey'] ?? '__generic'),
+                id: values?.['vehicleId'] ?? '',
+              },
+            ),
             silent: true,
           });
+          break;
+        case 'playback.announce.camera.followStopped':
+          showSnack({ kind: 'info', text: ot('ui.snack.followStopped'), silent: true });
           break;
         case 'playback.announce.camera.focused':
           showSnack({ kind: 'info', text: ot('ui.snack.focused'), silent: true });
@@ -445,6 +456,34 @@ function PlaybackScene3D(): ReactElement {
   );
   const cameraRef = useRef<CameraController | null>(null);
   cameraRef.current = camera;
+  // Selection facts that are not camera announcements (27.14). Camera announcements keep their one
+  // path above (Live_Region plus a silent snackbar); these show a snackbar, or only speak.
+  const onSelectionNotice = useCallback(
+    (n: SelectionNotice) => {
+      const effect = selectionNoticeEffect(n, {
+        t: (key) => t(key),
+        ot: (key, params) => ot(key, params),
+      });
+      if (effect.announce !== undefined) announce(effect.announce);
+      if (effect.snack !== undefined) {
+        showSnack({
+          kind: 'info',
+          text: effect.snack.text,
+          ...(effect.snack.resume
+            ? {
+                action: {
+                  label: t('playback.focus.resumeFollow'),
+                  onAction: () => {
+                    cameraRef.current?.resumeFollow();
+                  },
+                },
+              }
+            : {}),
+        });
+      }
+    },
+    [t, ot, showSnack],
+  );
   const onCanvasKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLElement>) => {
       const notice = cameraKeyNotice(cameraKeyToAction(e), cameraRef.current);
@@ -455,6 +494,14 @@ function PlaybackScene3D(): ReactElement {
   );
   // --- Map handle, shared-view exit (1.5) and "Reload 3D view" (PB-9) ---
   const mapRef = useRef<MlMap | null>(null);
+  const [mapHandle, setMapHandle] = useState<MlMap | null>(null);
+  const anchorHost = useMemo(
+    () =>
+      mapHandle === null
+        ? null
+        : createCardAnchorHost(mapHandle, deps.nowMs, () => reducedMotionRef.current),
+    [mapHandle, deps],
+  );
   const writeExit = useCallback(() => {
     const map = mapRef.current;
     if (map === null) return;
@@ -808,6 +855,7 @@ function PlaybackScene3D(): ReactElement {
                 waitingChunkIndex={waitingChunk}
                 onMap={(m) => {
                   mapRef.current = m;
+                  setMapHandle(m);
                 }}
                 onBuildingsAvailable={setBuildings}
                 onTerrainChange={setTerrainOn}
@@ -820,6 +868,7 @@ function PlaybackScene3D(): ReactElement {
                 reducedMotion={motion.effective}
                 onCamera={setCamera}
                 onCameraAnnounce={onCameraAnnounce}
+                onSelectionNotice={onSelectionNotice}
                 seekSignal={seekSignal}
                 pedestrianPlan={pedestriansMounted ? pedestrians.plan : null}
                 onPedestriansAutoOff={onPedestriansAutoOff}
@@ -882,6 +931,10 @@ function PlaybackScene3D(): ReactElement {
                   setSelectedEdge(getEventBus(), null);
                 }}
                 onNotice={cameraNotice}
+                anchorHost={anchorHost}
+                onVehicleClosed={() => {
+                  mapContainerRef.current?.focus();
+                }}
               />
             ) : null}
             {pedestriansMounted ? (

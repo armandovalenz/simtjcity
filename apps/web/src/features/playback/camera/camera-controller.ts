@@ -14,24 +14,34 @@ import {
   FOLLOW_PITCH_DEGREES,
   FOLLOW_REDUCED_MIN_INTERVAL_MS,
   INITIAL_CAMERA_MODE,
+  NEAREST_EDGE_MAX_METERS,
+  NO_SELECTION,
   PRESET_OVERVIEW_PITCH_DEGREES,
   PRESET_STREET_PITCH_DEGREES,
   PRESET_STREET_ZOOM,
   applyCameraOp,
   clampView,
+  createEdgeIndex,
+  followEntryZoom,
   groupKeyFor,
   initialFollowState,
   interpolateSpeeds,
+  isSelectableVehicleType,
   pickBusiestArea,
   rankFocusTargets,
   reasonKey,
   reduceCameraMode,
+  reduceSelection,
+  selectionCardState,
+  shouldOfferResume,
   stepFollow,
+  syncSelection,
   type CameraModeEvent,
   type CameraModeState,
   type CameraOp,
   type CameraView,
   type ClockSnapshot,
+  type EdgeIndex,
   type EdgeMetricRow,
   type FocusRanking,
   type GroupKey,
@@ -40,6 +50,8 @@ import {
   type FollowState,
   type RigLimits,
   type RoadEdge,
+  type SelectionCardState,
+  type SelectionState,
   type TrackWindow,
   type VehicleState,
 } from '@simtj/playback';
@@ -75,6 +87,14 @@ export interface CameraMapPort {
 }
 
 export type AnnounceValues = Readonly<Record<string, string>>;
+/**
+ * What the controller tells the view about a selection that is not a camera announcement (27.14).
+ * Follow started, switched, stopped and lost keep going through `announce`; these are the rest.
+ */
+export type SelectionNotice =
+  | { kind: 'notSelectable'; vehicleKey: GroupKey }
+  | { kind: 'selected'; vehicleKey: GroupKey; vehicleId: string }
+  | { kind: 'vehicleBack'; vehicleKey: GroupKey; vehicleId: string };
 
 export interface CameraControllerDeps {
   map: CameraMapPort;
@@ -91,11 +111,34 @@ export interface CameraControllerDeps {
   writeView: (v: CameraView) => void;
   /** Called once per user action with a catalog key; the caller resolves and announces it. */
   announce: (key: PlaybackKey, values?: AnnounceValues) => void;
+  /** Selection notices that are not camera announcements; optional so a host may ignore them. */
+  notify?: (n: SelectionNotice) => void;
   setSelectedFeature: (f: { kind: 'edge'; id: string } | null) => void;
   edgeMetrics: () => readonly EdgeMetricRow[] | null;
   roads: () => readonly RoadEdge[];
   /** Ground height in metres at a position when terrain is on, else 0. */
   groundHeight?: (p: LngLat) => number;
+}
+
+/** The road under a selected vehicle (27.8): the nearest edge within the maximum, else off-network. */
+export type SelectedRoad =
+  | { kind: 'edge'; id: string; name: string | null; distanceMeters: number }
+  | { kind: 'offNetwork' }
+  | { kind: 'unavailable' };
+
+/** What the selection card shows about the selected vehicle (27.7). */
+export interface SelectedVehicleInfo {
+  vehicleId: string;
+  vehicleKey: GroupKey;
+  vehicleType: string;
+  cardState: SelectionCardState;
+  /** Last known position; the vehicle's current one while it is present. */
+  speedMps: number;
+  position: LngLat | null;
+  headingDeg: number | null;
+  road: SelectedRoad | null;
+  /** True when the vehicle is followed. */
+  following: boolean;
 }
 
 /** What the Focus_Panel shows after "Show busiest area" (22.20). */
@@ -110,6 +153,21 @@ export interface CameraController {
   centerOn(point: LngLat): void;
   startFollowNearest(): void;
   startFollow: (vehicleId: string) => void;
+  /**
+   * A click on a vehicle (27.1 to 27.3): selects an eligible vehicle without following it, or, while
+   * following, switches the follow target with the usual glide. A vehicle that is not a car or a
+   * motorcycle only produces a `notSelectable` notice. Never touches the clock.
+   */
+  selectVehicle: (vehicleId: string) => void;
+  /** Close and Escape (27.4): ends a follow, then clears the selection. */
+  clearSelection(): void;
+  /** One-shot glide to the selected vehicle without following it (27.9). */
+  focusSelected(): void;
+  selection(): SelectionState;
+  /** The selected vehicle's live values, or `null` with nothing selected. Cheap enough for 4 Hz. */
+  selectedInfo(): SelectedVehicleInfo | null;
+  /** The selected vehicle's current position and heading, for the card anchor; `null` if absent. */
+  selectedPosition(): { position: LngLat; headingDeg: number; vehicleType: string } | null;
   stopFollow(): void;
   resumeFollow(): void;
   showBusiestArea(): void;
@@ -166,6 +224,8 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
   let easeUntilMs = 0;
   let resetAfterEase = false;
   let disposed = false;
+  let selection: SelectionState = NO_SELECTION;
+  let selectedType: string | null = null;
   const listeners = new Set<() => void>();
   const scratch: VehicleState[] = [];
   let version = 0;
@@ -178,6 +238,15 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
     if (next === mode) return;
     mode = next;
     if (mode.mode !== 'focus') reason = null;
+    // Following implies selected (27.5); the reverse never holds.
+    selection = syncSelection(selection, mode);
+    notify();
+  };
+  const dispatchSelection = (e: Parameters<typeof reduceSelection>[1]): void => {
+    const next = reduceSelection(selection, e);
+    if (next === selection) return;
+    selection = next;
+    if (selection.vehicleId === null) selectedType = null;
     notify();
   };
 
@@ -228,8 +297,39 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
     // Copy: `scratch` objects are reused by the interpolator on the next call.
     return scratch.slice(0, n).map((s) => ({ ...s }));
   };
-  const findVehicle = (id: string): VehicleState | undefined =>
-    nowStates().find((s) => s.vehicleId === id);
+  /** One vehicle at the clock time; the sample is cached per clock time and track window. */
+  let oneCache: {
+    t: number;
+    w: TrackWindow | null;
+    id: string;
+    v: VehicleState | undefined;
+  } | null = null;
+  const findVehicle = (id: string): VehicleState | undefined => {
+    const t = deps.clock.snapshot().timeSeconds;
+    const w = deps.window();
+    if (oneCache !== null && oneCache.t === t && oneCache.w === w && oneCache.id === id) {
+      return oneCache.v === undefined ? undefined : { ...oneCache.v };
+    }
+    const n = deps.interpolator.sample(t, scratch);
+    let found: VehicleState | undefined;
+    for (let i = 0; i < n; i += 1) {
+      const s = scratch[i] as VehicleState;
+      if (s.vehicleId === id) {
+        found = { ...s };
+        break;
+      }
+    }
+    oneCache = { t, w, id, v: found };
+    return found === undefined ? undefined : { ...found };
+  };
+  let edgeIndex: { roads: readonly RoadEdge[]; index: EdgeIndex } | null = null;
+  const edgeIndexNow = (): EdgeIndex => {
+    const roads = deps.roads();
+    if (edgeIndex === null || edgeIndex.roads !== roads) {
+      edgeIndex = { roads, index: createEdgeIndex(roads) };
+    }
+    return edgeIndex.index;
+  };
 
   const vehicleLabelKey = (s: VehicleState): GroupKey => groupKeyFor(s.vehicleType);
 
@@ -252,13 +352,16 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
   }
 
   function beginFollow(s: VehicleState): void {
-    // Behind and above the target (22.7): bearing = heading, follow pitch, zoom unchanged.
+    // Switching the target of a running follow keeps the user's zoom and pitch (27.3); starting one
+    // glides to the three-quarter view behind the vehicle (27.12): bearing = heading, follow pitch,
+    // and a closer zoom only when the view was wide.
+    const switching = mode.mode === 'follow';
     const view = clampView(
       {
         center: [s.lon, s.lat],
-        zoom: map.getZoom(),
+        zoom: switching ? map.getZoom() : followEntryZoom(map.getZoom()),
         bearing: s.headingDeg,
-        pitch: FOLLOW_PITCH_DEGREES,
+        pitch: switching ? map.getPitch() : FOLLOW_PITCH_DEGREES,
       },
       limitsNow(),
     );
@@ -276,7 +379,27 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
     reason = null;
     dispatch({ type: 'followStart', vehicleId: s.vehicleId });
     apply({ view: { ...view, center: step.center, bearing: step.bearing } }, { animated: true });
-    deps.announce('playback.announce.camera.followStarted', { vehicleKey: vehicleLabelKey(s) });
+    selectedType = s.vehicleType;
+    deps.announce('playback.announce.camera.followStarted', {
+      vehicleKey: vehicleLabelKey(s),
+      vehicleId: s.vehicleId,
+      ...(switching ? { switched: 'true' } : {}),
+    });
+  }
+  /** Updates presence of the selected vehicle; tells the view when a followed one is back (27.13). */
+  function refreshPresence(): void {
+    if (selection.vehicleId === null) return;
+    const present = findVehicle(selection.vehicleId) !== undefined;
+    dispatchSelection({ type: 'presence', present, following: mode.mode === 'follow' });
+    if (shouldOfferResume(selection)) {
+      const id = selection.vehicleId;
+      dispatchSelection({ type: 'returnAcknowledged' });
+      deps.notify?.({
+        kind: 'vehicleBack',
+        vehicleKey: groupKeyFor(selectedType ?? ''),
+        vehicleId: id,
+      });
+    }
   }
 
   const ranking = (() => {
@@ -377,7 +500,9 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
       const center: LngLat = [c.lng, c.lat];
       let best: VehicleState | null = null;
       let bestD = Infinity;
+      // Following implies selected, and only cars and motorcycles are selectable (27.1, 27.5).
       for (const s of states) {
+        if (!isSelectableVehicleType(s.vehicleType)) continue;
         const d = planeDistance([s.lon, s.lat], center);
         if (d < bestD || (d === bestD && best !== null && s.vehicleId < best.vehicleId)) {
           best = s;
@@ -389,7 +514,81 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
 
     startFollow(vehicleId) {
       const s = findVehicle(vehicleId);
-      if (s !== undefined) beginFollow(s);
+      if (s === undefined) return;
+      if (!isSelectableVehicleType(s.vehicleType)) {
+        deps.notify?.({ kind: 'notSelectable', vehicleKey: vehicleLabelKey(s) });
+        return;
+      }
+      beginFollow(s);
+    },
+    selectVehicle(vehicleId) {
+      const s = findVehicle(vehicleId);
+      if (s === undefined) return;
+      if (!isSelectableVehicleType(s.vehicleType)) {
+        deps.notify?.({ kind: 'notSelectable', vehicleKey: vehicleLabelKey(s) });
+        return;
+      }
+      if (mode.mode === 'follow') {
+        // Switch the target with the usual glide; the clock is never touched (27.3).
+        if (mode.vehicleId !== vehicleId) beginFollow(s);
+        return;
+      }
+      if (selection.vehicleId === vehicleId && selection.present) return;
+      selectedType = s.vehicleType;
+      dispatchSelection({ type: 'select', vehicleId });
+      deps.notify?.({ kind: 'selected', vehicleKey: vehicleLabelKey(s), vehicleId });
+    },
+    clearSelection() {
+      if (mode.mode === 'follow') controller.stopFollow();
+      dispatchSelection({ type: 'clear' });
+    },
+    focusSelected() {
+      if (selection.vehicleId === null || mode.mode === 'follow') return;
+      const s = findVehicle(selection.vehicleId);
+      if (s === undefined) return;
+      // Same ease as every other one-shot move; a focus view of the busiest area ends (21.22).
+      dispatch({ type: 'userMoved' });
+      resetFollow();
+      apply(
+        { view: clampView({ ...currentView(), center: [s.lon, s.lat] }, limitsNow()) },
+        { animated: true },
+      );
+    },
+    selection: () => selection,
+    selectedPosition() {
+      if (selection.vehicleId === null) return null;
+      const s = findVehicle(selection.vehicleId);
+      return s === undefined
+        ? null
+        : { position: [s.lon, s.lat], headingDeg: s.headingDeg, vehicleType: s.vehicleType };
+    },
+    selectedInfo() {
+      if (selection.vehicleId === null) return null;
+      const s = selection.present ? findVehicle(selection.vehicleId) : undefined;
+      const type = s?.vehicleType ?? selectedType ?? '';
+      let road: SelectedRoad | null = null;
+      if (s !== undefined) {
+        const index = edgeIndexNow();
+        const hit =
+          index.size === 0 ? null : index.nearest([s.lon, s.lat], NEAREST_EDGE_MAX_METERS);
+        road =
+          index.size === 0
+            ? { kind: 'unavailable' }
+            : hit === null
+              ? { kind: 'offNetwork' }
+              : { kind: 'edge', id: hit.id, name: hit.name, distanceMeters: hit.distanceMeters };
+      }
+      return {
+        vehicleId: selection.vehicleId,
+        vehicleKey: groupKeyFor(type),
+        vehicleType: type,
+        cardState: selectionCardState(selection, mode),
+        speedMps: s === undefined ? 0 : speedOf(s.vehicleId),
+        position: s === undefined ? null : [s.lon, s.lat],
+        headingDeg: s?.headingDeg ?? null,
+        road,
+        following: mode.mode === 'follow' && mode.vehicleId === selection.vehicleId,
+      };
     },
 
     stopFollow() {
@@ -400,8 +599,12 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
     },
 
     resumeFollow() {
-      if (mode.mode !== 'free' || mode.resumeVehicleId === null) return;
-      const s = findVehicle(mode.resumeVehicleId);
+      if (mode.mode !== 'free') return;
+      // After a seek removed the followed vehicle there is no pending resume in the mode, but the
+      // selection is kept (27.13): resuming follows the selected vehicle again.
+      const id = mode.resumeVehicleId ?? (selection.present ? selection.vehicleId : null);
+      if (id === null) return;
+      const s = findVehicle(id);
       if (s === undefined) {
         dispatch({ type: 'seekRemovedTarget' });
         deps.announce('playback.announce.camera.targetLost');
@@ -471,16 +674,25 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
       easeUntilMs = 0;
       resetFollow();
       if (mode.mode === 'follow' && findVehicle(mode.vehicleId) === undefined) {
+        // The selection stays, marked absent while it was followed, so "Resume" can be offered.
+        dispatchSelection({ type: 'presence', present: false, following: true });
         dispatch({ type: 'seekRemovedTarget' });
         deps.announce('playback.announce.camera.targetLost');
+      } else {
+        refreshPresence();
       }
       ranking.invalidate();
     },
 
     onFrame(wallDtSeconds, speedMultiplier) {
-      if (mode.mode !== 'follow' || disposed) return;
+      if (disposed) return;
+      if (mode.mode !== 'follow') {
+        refreshPresence();
+        return;
+      }
       const s = findVehicle(mode.vehicleId);
       if (s === undefined) {
+        dispatchSelection({ type: 'presence', present: false, following: true });
         dispatch({ type: 'targetLost' });
         resetFollow();
         deps.announce('playback.announce.camera.targetLost');
@@ -535,8 +747,14 @@ export function createCameraController(deps: CameraControllerDeps): CameraContro
         : { vehicleKey: groupKeyFor(s.vehicleType), speedMps: speedOf(s.vehicleId) };
     },
     reason: () => reason,
-    hasVisibleVehicle: () =>
-      deps.interpolator.sample(deps.clock.snapshot().timeSeconds, scratch) > 0,
+    hasVisibleVehicle() {
+      // A vehicle that can be followed: a car or a motorcycle (27.1).
+      const n = deps.interpolator.sample(deps.clock.snapshot().timeSeconds, scratch);
+      for (let i = 0; i < n; i += 1) {
+        if (isSelectableVehicleType((scratch[i] as VehicleState).vehicleType)) return true;
+      }
+      return false;
+    },
     canShowBusiest() {
       const r = ranking.cached() ?? ranking.compute();
       return pickBusiestArea(r) !== null;

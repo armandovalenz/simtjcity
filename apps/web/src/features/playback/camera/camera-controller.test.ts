@@ -15,6 +15,7 @@ import {
   type CameraController,
   type CameraControllerDeps,
   type CameraMapPort,
+  type SelectionNotice,
 } from './camera-controller';
 
 const BOUNDS: RigLimits['bounds'] = [-117.03, 32.51, -117.01, 32.53];
@@ -90,6 +91,8 @@ interface Harness {
   map: Spy;
   clock: { time: number; speed: number; calls: string[] };
   announced: string[];
+  announcedValues: (Readonly<Record<string, string>> | undefined)[];
+  notices: SelectionNotice[];
   written: unknown[];
   selected: unknown[];
   reduced: { value: boolean };
@@ -110,6 +113,8 @@ function harness(
   const reduced = { value: o.reduced ?? false };
   const now = { value: 0 };
   const announced: string[] = [];
+  const announcedValues: (Readonly<Record<string, string>> | undefined)[] = [];
+  const notices: SelectionNotice[] = [];
   const written: unknown[] = [];
   const selected: unknown[] = [];
   const deps: CameraControllerDeps = {
@@ -135,7 +140,11 @@ function harness(
     reducedMotion: () => reduced.value,
     nowMs: () => now.value,
     writeView: (v) => written.push(v),
-    announce: (key) => announced.push(key),
+    announce: (key, values) => {
+      announced.push(key);
+      announcedValues.push(values);
+    },
+    notify: (n) => notices.push(n),
     setSelectedFeature: (f) => selected.push(f),
     edgeMetrics: () => o.edgeMetrics ?? null,
     roads: () => o.roads ?? [],
@@ -145,6 +154,8 @@ function harness(
     map,
     clock,
     announced,
+    announcedValues,
+    notices,
     written,
     selected,
     reduced,
@@ -250,13 +261,21 @@ describe('Camera_Controller: follow (22.1 to 22.12)', () => {
     expect(h.controller.state()).toEqual({ mode: 'follow', vehicleId: 'veh-a' });
   });
 
-  it('places the camera behind and above: bearing = heading, follow pitch, zoom unchanged', () => {
+  it('places the camera behind and above: bearing = heading, follow pitch, and a wide view zooms in (27.12)', () => {
     const h = harness([track('v1', -117.02, 32.52, { heading: 135 })]);
     h.controller.startFollow('v1');
     expect(h.map.view.bearing).toBeCloseTo(135, 6);
     expect(h.map.view.pitch).toBe(55);
-    expect(h.map.view.zoom).toBe(15);
+    // The spy map starts at zoom 15, wider than 16.5.
+    expect(h.map.view.zoom).toBe(17.5);
     expect(h.announced).toEqual(['playback.announce.camera.followStarted']);
+  });
+  it('keeps the user zoom when the view is already close (27.12)', () => {
+    const h = harness([track('v1', -117.02, 32.52, { heading: 135 })]);
+    h.map.view.zoom = 18.25;
+    h.controller.startFollow('v1');
+    expect(h.map.view.zoom).toBe(18.25);
+    expect(h.map.view.pitch).toBe(55);
   });
 
   it('a pan ends follow and shows Resume follow; zoom, rotate and tilt keep following', () => {
@@ -472,5 +491,233 @@ describe('Camera_Controller: pointer helpers (21.17)', () => {
     expect(h.map.view.pitch).toBe(70);
     h.controller.panByPixels(5, 5);
     expect(h.map.calls).toEqual(['jumpTo', 'jumpTo', 'panBy']);
+  });
+});
+
+describe('Camera_Controller: selection and follow (27)', () => {
+  const CAR = track('car-1', -117.0201, 32.5201, { type: 'passenger', speed: 5 });
+  const CAR2 = track('car-2', -117.0202, 32.5202, { type: 'taxi' });
+  const BIKE = track('bike-1', -117.0203, 32.5203, { type: 'motorcycle' });
+  const BUS = track('bus-1', -117.0204, 32.5204, { type: 'bus' });
+  const GONE = track('gone-1', -117.0205, 32.5205, { type: 'passenger', from: 50, to: 90 });
+
+  it('selects a car without following it, and the camera does not move (27.1, 27.5)', () => {
+    const h = harness([CAR, BUS]);
+    h.controller.selectVehicle('car-1');
+    expect(h.controller.selection()).toMatchObject({ vehicleId: 'car-1', present: true });
+    expect(h.controller.state().mode).toBe('free');
+    expect(h.map.calls).toEqual([]);
+    expect(h.notices).toEqual([{ kind: 'selected', vehicleKey: 'passenger', vehicleId: 'car-1' }]);
+    expect(h.controller.selectedInfo()).toMatchObject({
+      vehicleId: 'car-1',
+      vehicleKey: 'passenger',
+      cardState: 'selected',
+      following: false,
+      speedMps: 5,
+    });
+  });
+
+  it('selects motorcycles and taxis too, and refuses a bus with one notice and no other change (27.1, 27.2)', () => {
+    const h = harness([CAR, BIKE, CAR2, BUS]);
+    h.controller.selectVehicle('bike-1');
+    expect(h.controller.selection().vehicleId).toBe('bike-1');
+    h.controller.selectVehicle('car-2');
+    expect(h.controller.selection().vehicleId).toBe('car-2');
+    const before = h.notices.length;
+    const calls = h.map.calls.length;
+    h.controller.selectVehicle('bus-1');
+    expect(h.notices.slice(before)).toEqual([{ kind: 'notSelectable', vehicleKey: 'bus' }]);
+    expect(h.controller.selection().vehicleId).toBe('car-2');
+    expect(h.map.calls).toHaveLength(calls);
+    expect(h.controller.state().mode).toBe('free');
+  });
+
+  it('startFollow of a bus is refused the same way, and "follow nearest" skips buses (27.1, 27.5)', () => {
+    const h = harness([BUS, track('far-car', -117.025, 32.525)]);
+    h.controller.startFollow('bus-1');
+    expect(h.controller.state().mode).toBe('free');
+    expect(h.notices).toEqual([{ kind: 'notSelectable', vehicleKey: 'bus' }]);
+    // The bus is nearer to the map centre, the car is the only selectable vehicle.
+    h.controller.startFollowNearest();
+    expect(h.controller.state()).toEqual({ mode: 'follow', vehicleId: 'far-car' });
+    expect(h.controller.hasVisibleVehicle()).toBe(true);
+  });
+
+  it('reports no followable vehicle when only buses are visible', () => {
+    expect(harness([BUS]).controller.hasVisibleVehicle()).toBe(false);
+  });
+
+  it('following implies selected, and stopping the follow keeps the selection (27.5)', () => {
+    const h = harness([CAR]);
+    h.controller.startFollow('car-1');
+    expect(h.controller.selection().vehicleId).toBe('car-1');
+    expect(h.controller.selectedInfo()?.following).toBe(true);
+    h.controller.stopFollow();
+    expect(h.controller.state().mode).toBe('free');
+    expect(h.controller.selection().vehicleId).toBe('car-1');
+    expect(h.controller.selectedInfo()).toMatchObject({ following: false, cardState: 'selected' });
+  });
+
+  it('a pan or drag ends the follow and keeps the selection (22.8, 27.5)', () => {
+    const h = harness([CAR]);
+    h.controller.startFollow('car-1');
+    h.controller.perform({ kind: 'pan', dxViewport: 0.1, dyViewport: 0 });
+    expect(h.controller.state().mode).toBe('free');
+    expect(h.controller.selection().vehicleId).toBe('car-1');
+  });
+
+  it('picking another car while following switches the follow target with a glide, and never touches the clock (27.3)', () => {
+    const h = harness([CAR, CAR2]);
+    h.controller.startFollow('car-1');
+    h.map.view.zoom = 18;
+    h.map.view.pitch = 40;
+    h.clock.calls.length = 0;
+    h.map.calls.length = 0;
+    h.controller.selectVehicle('car-2');
+    expect(h.controller.state()).toEqual({ mode: 'follow', vehicleId: 'car-2' });
+    expect(h.controller.selection().vehicleId).toBe('car-2');
+    expect(h.map.calls).toEqual(['easeTo']);
+    // A switch keeps the user's zoom and pitch.
+    expect(h.map.view.zoom).toBe(18);
+    expect(h.map.view.pitch).toBe(40);
+    expect(h.announcedValues.at(-1)).toMatchObject({ vehicleId: 'car-2', switched: 'true' });
+    // Only reads of the clock; there is no other method on its type to call (21.15).
+    expect(new Set(h.clock.calls)).toEqual(new Set(['snapshot']));
+  });
+
+  it('picking the followed vehicle again, or a bus while following, changes nothing', () => {
+    const h = harness([CAR, BUS]);
+    h.controller.startFollow('car-1');
+    const calls = h.map.calls.length;
+    h.controller.selectVehicle('car-1');
+    h.controller.selectVehicle('bus-1');
+    expect(h.controller.state()).toEqual({ mode: 'follow', vehicleId: 'car-1' });
+    expect(h.map.calls).toHaveLength(calls);
+    expect(h.notices.at(-1)).toEqual({ kind: 'notSelectable', vehicleKey: 'bus' });
+  });
+
+  it('picking works in focus mode and keeps the focus view (27.3)', () => {
+    const h = harness([CAR, CAR2], { edgeMetrics: [ROW], roads: [ROAD] });
+    h.controller.showBusiestArea();
+    expect(h.controller.state().mode).toBe('focus');
+    h.controller.selectVehicle('car-1');
+    expect(h.controller.state().mode).toBe('focus');
+    expect(h.controller.selection().vehicleId).toBe('car-1');
+  });
+
+  it('clearSelection (Close, Escape) stops a follow once and clears the selection (27.4)', () => {
+    const h = harness([CAR]);
+    h.controller.startFollow('car-1');
+    h.announced.length = 0;
+    h.controller.clearSelection();
+    expect(h.controller.state().mode).toBe('free');
+    expect(h.controller.selection().vehicleId).toBeNull();
+    expect(h.announced).toEqual(['playback.announce.camera.followStopped']);
+    h.controller.clearSelection();
+    expect(h.announced).toHaveLength(1);
+  });
+
+  it('Focus centres on the vehicle once without following, and leaves a pan-free free mode (27.9)', () => {
+    const h = harness([CAR]);
+    h.controller.selectVehicle('car-1');
+    h.controller.focusSelected();
+    expect(h.map.calls).toEqual(['easeTo']);
+    expect(h.map.view.center[0]).toBeCloseTo(-117.0201, 6);
+    expect(h.controller.state().mode).toBe('free');
+    expect(h.controller.selection().vehicleId).toBe('car-1');
+    // Following already centres the camera: Focus is a no-op then.
+    h.controller.startFollow('car-1');
+    h.map.calls.length = 0;
+    h.controller.focusSelected();
+    expect(h.map.calls).toEqual([]);
+  });
+
+  it('Focus under Reduced_Motion jumps instead of easing (21.9)', () => {
+    const h = harness([CAR], { reduced: true });
+    h.controller.selectVehicle('car-1');
+    h.controller.focusSelected();
+    expect(h.map.calls).toEqual(['jumpTo']);
+  });
+
+  it('names the nearest road within 15 m, else off the network (27.8)', () => {
+    // The road runs north from (-117.02, 32.52); the car is 0.0001 degrees east of it, about 9 m.
+    const near = harness([CAR], { roads: [ROAD] });
+    near.controller.selectVehicle('car-1');
+    const road = near.controller.selectedInfo()?.road;
+    expect(road).toMatchObject({ kind: 'edge', id: 'road1', name: 'Avenida Test' });
+    const far = harness([track('car-far', -117.0215, 32.5201)], { roads: [ROAD] });
+    far.controller.selectVehicle('car-far');
+    expect(far.controller.selectedInfo()?.road).toEqual({ kind: 'offNetwork' });
+    const none = harness([CAR]);
+    none.controller.selectVehicle('car-1');
+    expect(none.controller.selectedInfo()?.road).toEqual({ kind: 'unavailable' });
+  });
+
+  it('a seek that removes the followed vehicle keeps the selection, stops following and says so (27.13)', () => {
+    const h = harness([GONE], {});
+    h.clock.time = 60;
+    h.controller.startFollow('gone-1');
+    h.clock.time = 10;
+    h.controller.onSeek();
+    expect(h.controller.state()).toEqual({ mode: 'free', resumeVehicleId: null });
+    expect(h.controller.selection()).toMatchObject({ vehicleId: 'gone-1', present: false });
+    expect(h.controller.selectedInfo()).toMatchObject({ cardState: 'absent', position: null });
+    expect(h.announced.at(-1)).toBe('playback.announce.camera.targetLost');
+    // Not back yet: no notice, and Resume does nothing.
+    h.controller.onFrame(0.016, 1);
+    expect(h.notices.filter((n) => n.kind === 'vehicleBack')).toEqual([]);
+  });
+
+  it('tells the view once when the followed vehicle is back, and Resume follows it again (27.13)', () => {
+    const h = harness([GONE], {});
+    h.clock.time = 60;
+    h.controller.startFollow('gone-1');
+    h.clock.time = 10;
+    h.controller.onSeek();
+    h.clock.time = 70;
+    h.controller.onSeek();
+    expect(h.notices.filter((n) => n.kind === 'vehicleBack')).toEqual([
+      { kind: 'vehicleBack', vehicleKey: 'passenger', vehicleId: 'gone-1' },
+    ]);
+    // Once per absence.
+    h.controller.onFrame(0.016, 1);
+    h.controller.onSeek();
+    expect(h.notices.filter((n) => n.kind === 'vehicleBack')).toHaveLength(1);
+    h.controller.resumeFollow();
+    expect(h.controller.state()).toEqual({ mode: 'follow', vehicleId: 'gone-1' });
+    expect(h.controller.selection()).toMatchObject({ vehicleId: 'gone-1', present: true });
+  });
+
+  it('does not offer a resume for a vehicle that was only selected when it left (27.13)', () => {
+    const h = harness([GONE], {});
+    h.clock.time = 60;
+    h.controller.selectVehicle('gone-1');
+    h.clock.time = 10;
+    h.controller.onSeek();
+    expect(h.controller.selectedInfo()?.cardState).toBe('absent');
+    h.clock.time = 70;
+    h.controller.onSeek();
+    expect(h.controller.selectedInfo()?.cardState).toBe('selected');
+    expect(h.notices.filter((n) => n.kind === 'vehicleBack')).toEqual([]);
+  });
+
+  it('a vehicle that finishes its route during playback is handled like a seek (27.13)', () => {
+    const h = harness([GONE], {});
+    h.clock.time = 60;
+    h.controller.startFollow('gone-1');
+    h.clock.time = 95;
+    h.controller.onFrame(0.016, 1);
+    expect(h.controller.state().mode).toBe('free');
+    expect(h.controller.selection()).toMatchObject({ vehicleId: 'gone-1', present: false });
+    expect(h.announced.at(-1)).toBe('playback.announce.camera.targetLost');
+  });
+
+  it('a seek that keeps the vehicle re-snaps the follow with a cut, with the clock only read (27.13)', () => {
+    const h = harness([CAR], {});
+    h.controller.startFollow('car-1');
+    h.clock.time = 40;
+    h.controller.onSeek();
+    expect(h.controller.state()).toEqual({ mode: 'follow', vehicleId: 'car-1' });
+    expect(h.controller.needsFrame()).toBe(true);
   });
 });

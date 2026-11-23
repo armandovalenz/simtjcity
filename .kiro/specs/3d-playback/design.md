@@ -1268,6 +1268,16 @@ The GLBs are same-origin (`connect-src 'self'`). Embedded images are decoded wit
 - `loading/PlaybackLoadingGate.tsx` derives the steps (replay latched), runs `useOverlaySession` (skip timer 8 s, flavour tick 2.5 s, progress ref) for the main and the compact dialog, holds the clock, announces start/end, and hands the failure line to the replay Snackbar (`onModelsFailed`, `silent`, so it is announced once by the gate). The overlay sits at z-40 over the floating panels, player bar and snackbars (the status chips stay above it at z-50 so LIVE / REPLAY is always visible); while it is up the covered controls take no pointer input, the clock is held, and they are untouched when it closes. `LoadingOverlay.tsx` is presentational (native `<progress>` when determinate, `role="progressbar"` div otherwise). Strings: `loading/loading-catalog.ts` until X-23.
 - `ModelsLoadingNote` and `use-slow-flag` are removed.
 
+## Vehicle selection, card and follow entry (Requirement 27)
+- **Selection is outside the Camera_Mode reducer.** `reduceCameraMode` (Properties 21 and 22 family) says what starts and ends a follow; a selection is a second fact that must survive a drag, a pan, a focus view and a seek that removes the vehicle. Folding it into the reducer would make each of those transitions answer two questions and risk the existing properties. `packages/playback/src/vehicle-selection.ts` holds a small separate reducer (`select`, `clear`, `presence`, `returnAcknowledged`) and `syncSelection(selection, mode)`, the only link: following implies selected. The controller calls it after every mode dispatch. Property 42 runs random sequences of both event kinds against the real mode reducer.
+- **One decision point for a pick.** `vehicle-pick.ts` only finds the nearest vehicle inside `VEHICLE_PICK_RADIUS_PIXELS` in any mode and calls `CameraController.selectVehicle`. That method decides: not selectable (`isSelectableVehicleType`, Property 41) gives a `notSelectable` notice; following gives a switch of the target (`beginFollow` with the user's zoom and pitch); otherwise a plain selection with a `selected` notice. `startFollow` and `startFollowNearest` apply the same eligibility, so a bus can never be followed or selected through another path.
+- **Presence.** `refreshPresence` runs on every controller frame and seek: an absent selected vehicle sets `present: false` (and `lostWhileFollowing` when it was followed). The selection stays, the card shows "Not in the scene at this time", and when the vehicle returns after a followed absence one `vehicleBack` notice is emitted (once per absence) with a "Resume follow" action. `resumeFollow` falls back to the selected vehicle when the mode has no pending resume id, because `seekRemovedTarget` clears it by design.
+- **Follow entry.** `followEntryZoom` (Property 47): zoom `FOLLOW_ENTRY_ZOOM` (17.5) below `FOLLOW_ENTRY_ZOOM_THRESHOLD` (16.5), else the user's zoom. Pitch stays `FOLLOW_PITCH_DEGREES`. A switch of target keeps the current zoom and pitch. The constants are hypotheses until the comfort check (task 45).
+- **Nearest road.** `nearest-edge.ts`: `createEdgeIndex(roads)` projects to a local metric plane at the mean latitude of the edges and buckets every segment into 50 m grid cells, so a query visits the cells around the point (a very large radius scans all segments once). `nearest(point, 15)` returns the edge, its name and the distance, or `null`. It is exact against a brute-force scan on the same plane (Property 43). `SceneLayers` hands the controller the same edge array for the same `RoadsIndex`, so the index is built once per roads load.
+- **Selection ring.** `selection-ring.ts` holds the math (Property 46). `vehicle-layer.ts` owns two unit meshes (a `RingGeometry` and a `CircleGeometry`, `MeshBasicMaterial`, transparent, `depthWrite` off, small polygon offset) created in `onAdd` and disposed in `onRemove`. `update()` sets their position from the same local coordinates as the selected instance's matrix (the vehicle centre, scaled by `scaleAt`), and `render()` sets pulse, opacity and scale from the wall clock (`nowMs`) before `renderer.render`, so a paused replay shows a still ring and no loop is kept alive for the pulse. The pulse is decoration on wall time, not simulation time; it never touches an instance matrix. `setSelection` marks the layer dirty and repaints.
+- **Vehicle_Card.** `ui/VehicleCard.tsx` renders inside the map notices slot. While the vehicle is on screen the card gets `data-docked="false"` and becomes absolutely positioned with `transform: translate3d(var(--card-x), var(--card-y), 0)`; the two custom properties are written with `style.setProperty` from the map's `render` event (`card-anchor-host.ts`). `render` fires for the playback loop's repaint and for every camera move, so a paused replay still tracks a pan or zoom. `anchorCard` (Property 44) picks right, left, above or below; `smoothCardPosition` (Property 45) applies the follow camera's exponential form on the wall `dt`. Text refreshes through a card-local state tick gated by `textUpdateDue` (250 ms, Property 48), so the view does not re-render per frame. CSSOM writes are allowed by `style-src 'self'`; there is no inline `<style>` and no `style` attribute in the markup the card renders.
+- **One source for snackbars and announcements.** Camera announcements keep `onCameraAnnounce` (Live_Region once, silent snackbar): follow started ("Following Car #id."), switched, stopped, left. Everything else goes through `selectionNoticeEffect` (`ui/selection-notices.ts`): `notSelectable` is a snackbar, `selected` is a Live_Region message only, `vehicleBack` is a snackbar with Resume. No message takes both paths.
+- **No destination.** The trajectory contract (`vehicleId`, `vehicleType`, position, heading, speed) has no destination, route, lane or edge, so the card has no such row and a code comment in `VehicleCard.tsx` says why.
 ## Correctness Properties
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
@@ -1515,6 +1525,38 @@ Target: `dogOffsetMeters`. **Validates: Requirements 25.8**
 ### Property 40: The flavour order is a seeded permutation
 
 *For any* seed and count, `flavourOrder` is a permutation of `0 … count - 1`, equal for equal seeds, and `flavourIndexAt` cycles it. **Validates: Requirements 26.10**
+
+### Property 41: Only cars and motorcycles are selectable
+
+*For any* vehicle type string, `isSelectableVehicleType` is true exactly when `groupKeyFor` gives `passenger`, `taxi` or `motorcycle`, so every other rendered type and every unknown type is not selectable, and `selectionIconFor` gives the motorbike only for `motorcycle`. **Validates: Requirements 27.1**
+
+### Property 42: Following implies selected, and selected never implies following
+
+*For any* sequence of Camera_Mode events and selection events, with `syncSelection` applied after each, whenever the mode is `follow` the selected vehicle is the follow target; a camera event never clears or changes a selection except to select the follow target; a selection event never changes the mode; and `selectionCardState` is `none`, `absent`, `following` or `selected` consistently with both. **Validates: Requirements 27.5, 27.13**
+
+### Property 43: The nearest road is never farther than any other road
+
+*For any* set of edges, point and maximum distance, `EdgeIndex.nearest` returns `null` exactly when every edge is farther than the maximum, and otherwise an edge whose distance is not greater than any other edge's (within a micrometre), whose reported distance is its true distance. **Validates: Requirements 27.8**
+
+### Property 44: The card is placed beside the vehicle, inside the viewport, or docked
+
+*For any* vehicle position, card size and viewport, `anchorCard` is docked when the vehicle is outside the viewport, and otherwise is docked or gives a rectangle inside the viewport margins that does not overlap the clearance box around the vehicle. **Validates: Requirements 27.10**
+
+### Property 45: Card smoothing stays between the old and the new position and is frame-rate independent
+
+*For any* previous and target positions and `dt`, `smoothCardPosition` stays on the segment between them, returns the previous position for `dt = 0`, the target under Reduced_Motion or without a previous position, and gives the same position when `dt` is split into equal parts. **Validates: Requirements 27.10**
+
+### Property 46: The selection ring is sized from the vehicle and does not pulse under Reduced_Motion
+
+*For any* lengths and times, `ringRadiusMeters` is at least the minimum and non-decreasing in the length, `pulseFactor` is in [0, 1], the ring opacity never exceeds `SELECTION_RING_OPACITY`, the inner disc is non-zero exactly while following, and under Reduced_Motion the appearance is equal at every time with scale 1. **Validates: Requirements 27.6**
+
+### Property 47: A follow never zooms out, and only zooms in from a wide view
+
+*For any* zoom, `followEntryZoom` is at least the zoom, equals `FOLLOW_ENTRY_ZOOM` below `FOLLOW_ENTRY_ZOOM_THRESHOLD`, and equals the zoom otherwise. **Validates: Requirements 27.12**
+
+### Property 48: The card shows consistent speeds in m/s and km/h, and its text is throttled
+
+*For any* speed, `speedDisplay` is non-negative, its km/h is 3.6 times its m/s within the rounding of one decimal on each, and a negative or non-finite speed shows as 0; *for any* last and current times, `textUpdateDue` is true for the first update and otherwise exactly when at least `SELECTION_TEXT_INTERVAL_MS` has passed. **Validates: Requirements 27.7, 27.10**
 
 ## Error Handling
 

@@ -32,6 +32,12 @@ export function SceneSummary({ model }: { model: SceneSummaryModel }): ReactElem
                 total: String(model.totalCount),
               })}
         </dd>
+        {model.hiddenByRoadGuard === null ? null : (
+          <>
+            <dt>{t('playback.sceneSummary.hiddenByRoadGuard')}</dt>
+            <dd>{String(model.hiddenByRoadGuard)}</dd>
+          </>
+        )}
         <dt>{t('playback.sceneSummary.byClass')}</dt>
         <dd>
           <ul>
@@ -81,6 +87,9 @@ export function SceneSummary({ model }: { model: SceneSummaryModel }): ReactElem
           </>
         )}
       </dl>
+      {model.hiddenByRoadGuard !== null && model.hiddenByRoadGuard > 0 ? (
+        <p>{t('playback.sceneSummary.hiddenNote')}</p>
+      ) : null}
       {model.terrainNote ? <p>{t('playback.terrainNote')}</p> : null}
       <p>{t('playback.simulatedNote')}</p>
     </section>

@@ -51,6 +51,7 @@ import { createRoleGate, grantsFor } from './role-gate';
 import { SceneLayers } from './SceneLayers';
 import { bindLiveFeed } from './session/live-feed-binding';
 import { applyRouteRun, defaultView, resolveRunId } from './session/route-run';
+import { buildRoadGuardIndex } from './session/road-guard-index';
 import { roadKey } from './session/roads';
 import { exitSharedView } from './session/shared-view';
 import { dispatchFailure, useRunSession } from './session/use-run-session';
@@ -309,13 +310,29 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
   // Edge metrics (Requirement 5): validated once per results view; null keeps the toggle disabled.
   const edgeMetrics = useEdgeMetrics(session.results, run, deps.fetchFn, logger, correlationId);
   const [congestionOn, setCongestionOn] = useState(false);
+  // The Road_Guard (Requirement 16) needs the roads for every replay, not only for a selection.
   const roads = useRoads(
     run,
-    selected !== undefined || (congestionOn && edgeMetrics !== null),
+    selected !== undefined || (congestionOn && edgeMetrics !== null) || (wantsReplay && replayable),
     deps.fetchFn,
     correlationId,
     onRoadsFailure,
   );
+
+  // Road_Guard index: built once per roads document. Until it exists no vehicle is drawn, and a
+  // build that fails ends the replay visibly, never an unguarded one (16.8).
+  const guardBuild = useMemo(() => (roads === null ? null : buildRoadGuardIndex(roads)), [roads]);
+  const roadIndex = guardBuild?.ok === true ? guardBuild.index : null;
+  const guardBuildFailed = guardBuild?.ok === false;
+  useEffect(() => {
+    if (guardBuildFailed) {
+      onRoadsFailure({
+        kind: 'replay',
+        category: 'PLAYBACK_CHUNK_FETCH_FAILED',
+        correlationId,
+      });
+    }
+  }, [guardBuildFailed, onRoadsFailure, correlationId]);
 
   // --- Map handle, shared-view exit (1.5) and "Reload 3D view" (PB-9) ---
   const mapRef = useRef<MlMap | null>(null);
@@ -342,9 +359,10 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
   }, [logger, runId, correlationId, dispatch]);
 
   // --- Summary (1 Hz) ---
-  const statsRef = useRef<{ groups: VehicleGroups; total: number }>({
+  const statsRef = useRef<{ groups: VehicleGroups; total: number; hidden: number }>({
     groups: groupVehicles([]),
     total: 0,
+    hidden: 0,
   });
   const [terrainOn, setTerrainOn] = useState(false);
   const [shownLimit, setShownLimit] = useState<number | null>(null);
@@ -367,9 +385,10 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
               metrics: 'unavailable',
             },
       terrainOn,
+      hiddenByRoadGuard: roadIndex === null ? null : statsRef.current.hidden,
     });
     // Refreshed by the 1 Hz tick (`nowTick`), not by every frame.
-  }, [nowTick, vm.dataMode, selected, roads, terrainOn, clock, durationSeconds]);
+  }, [nowTick, vm.dataMode, selected, roads, roadIndex, terrainOn, clock, durationSeconds]);
 
   const entry = useMemo(() => {
     const camera = deriveEntryCamera(mapView ?? defaultView());
@@ -482,6 +501,9 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
           {t('playback.openReplay')}
         </button>
       ) : null}
+      {vm.layers.has('vehicles') && roadIndex === null && !guardBuildFailed ? (
+        <p role="status">{t('playback.roadGuardLoading')}</p>
+      ) : null}
       {buildings === false ? <p>{t('playback.noBuildings')}</p> : null}
       {reduced ? (
         <p role="status">
@@ -519,6 +541,7 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
               dots={dots}
               selected={selected}
               roads={roads}
+              roadIndex={roadIndex}
               origin={origin}
               edgeMetrics={edgeMetrics}
               congestionOn={congestionOn}
@@ -535,7 +558,11 @@ function PlaybackSessionView({ projectId, role, deps, runId }: SessionViewProps)
               onBuildingsAvailable={setBuildings}
               onTerrainChange={setTerrainOn}
               onFrameStats={(s) => {
-                statsRef.current = { groups: s.groups, total: s.totalCount };
+                statsRef.current = {
+                  groups: s.groups,
+                  total: s.totalCount,
+                  hidden: s.hiddenByRoadGuard,
+                };
               }}
               onShownLimit={setShownLimit}
               onLayerError={onLayerError}

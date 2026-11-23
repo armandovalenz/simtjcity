@@ -68,6 +68,22 @@ so it cannot give the 100 or 300 vehicle rows. The run plays its busiest minute 
 | n/a / 25-59               | off     | 59.9    | 20.0   | 40.2 MiB     | 1765 ms     | 106.9 ms   |
 | n/a / 25-58               | on      | 20.0    | 8.6    | 52.4 MiB     | 185 ms      | 78.0 ms    |
 
+## Road_Guard precompute (Requirement 16)
+Observed in `packages/playback/src/road-guard.test.ts` on the Zona Río `roads.geojson` (3,027 edges, 1,464
+drivable, 2,865 indexed segments, 870 junction areas, 14,928 grid-cell entries), Node v24.22.2,
+darwin/arm64 (Apple M5), three runs, `performance.now()`:
+
+| Step | Observed |
+|---|---|
+| Build the index, once per roads document | 2.7 to 3.5 ms |
+| Guard flags for 200 synthetic tracks of 400 frames (80,000 frames, driving along drivable edges) | 7.7 to 7.8 ms |
+
+The 200 by 400 tracks are a synthetic workload, not a recorded run, and this is Node, not a browser. The
+committed `baseline-real` chunk (300 vehicles, 141,214 frames) had 54 off-road frames (0.04 %) and 115
+hidden segments (0.08 %) in `road-guard.real-run.test.ts`. Not measured: the cost inside a browser tab,
+the extra frame time of the guard (there is none per frame, the flags are read), and memory of the flags
+(two bytes per frame).
+
 ## Hypotheses
 
 A status is "met" or "not met" only with a recorded number from a GPU renderer. None exists, so every

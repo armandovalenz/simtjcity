@@ -3,7 +3,13 @@
 // below the first symbol layer. Everything it shows is driven by the view model of its parent.
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { EdgeMetrics } from './layers/congestion-layer';
-import { type SimulationClock, type TelemetryDot, type PlaybackViewModel } from '@simtj/playback';
+import {
+  type RoadIndex,
+  type SimulationClock,
+  type TrackWindow,
+  type TelemetryDot,
+  type PlaybackViewModel,
+} from '@simtj/playback';
 import { announce, TERRAIN_SOURCE_ID, useMap, useT, type SharedViewState } from '../../shared';
 import { getEventBus } from '../../shared/events/use-bus';
 import type { MlMap } from '../../shared/map/maplibre';
@@ -33,6 +39,11 @@ export interface SceneLayersProps {
   dots: readonly TelemetryDot[];
   selected: SharedViewState['selectedFeature'] | undefined;
   roads: RoadsIndex | null;
+  /**
+   * Road_Guard index (Requirement 16). Until it exists no vehicle is drawn: the golden rule is
+   * never traded for an earlier first frame.
+   */
+  roadIndex: RoadIndex | null;
   /** Origin of the placement: the study area bounding box centre. */
   origin: readonly [number, number];
   edgeMetrics: EdgeMetrics | null;
@@ -52,6 +63,15 @@ export interface SceneLayersProps {
   onShownLimit: (limit: number | null) => void;
   onLayerError: (e: unknown) => void;
   onContextLost: () => void;
+}
+
+/** The track window with Road_Guard flags, or null (draw nothing) while there is no road index. */
+function guardedWindow(
+  loader: ChunkLoader | null,
+  roadIndex: RoadIndex | null,
+): TrackWindow | null {
+  if (loader === null || roadIndex === null) return null;
+  return loader.window(roadIndex);
 }
 
 export function SceneLayers(p: SceneLayersProps): ReactElement | null {
@@ -124,7 +144,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     });
     map.addLayer(layer, firstSymbolId(map));
     vehicleRef.current = layer;
-    layer.setTrackWindow(p.loader?.window() ?? null);
+    layer.setTrackWindow(guardedWindow(p.loader, p.roadIndex));
     layer.setTerrainOn(map.getTerrain() !== null);
     map.triggerRepaint();
     return () => {
@@ -136,9 +156,9 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
 
   // New decoded chunks: swap the track window (the layer rebuilds meshes as needed).
   useEffect(() => {
-    vehicleRef.current?.setTrackWindow(p.loader?.window() ?? null);
+    vehicleRef.current?.setTrackWindow(guardedWindow(p.loader, p.roadIndex));
     if (ready) map.triggerRepaint();
-  }, [p.loader, p.loaderVersion, ready, map]);
+  }, [p.loader, p.loaderVersion, p.roadIndex, ready, map]);
 
   // Telemetry dots (LIVE only).
   const wantTelemetry = p.vm.layers.has('telemetry');

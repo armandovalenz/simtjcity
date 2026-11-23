@@ -91,6 +91,8 @@ export interface HarnessOptions {
   run?: Record<string, unknown>;
   api?: (call: FetchCall) => Response | undefined;
   chunkStatus?: number;
+  /** `'missing'`: the roads document answers 404 (Road_Guard failure path). */
+  roads?: 'tiny' | 'missing';
   /** Wraps the view, for example in an error boundary. */
   boundary?: (children: ReactElement) => ReactElement;
 }
@@ -114,6 +116,25 @@ const env = (language: Locale): LocaleEnvironment => ({
 export { FakeMap, STYLE_WITH_BUILDINGS } from './fake-map';
 
 export const PROJECT_ID = 'prj-fixture-zona-rio';
+/** Replay needs the roads artifact for the Road_Guard (Requirement 16); this tiny one is a stand-in. */
+export const ROADS_URL = 'https://fixture.invalid/roads.geojson?X-Amz-Signature=fake0000';
+const TINY_ROADS = JSON.stringify({
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      id: 'e1',
+      properties: { kind: 'edge', laneCount: 2, allowsVehicles: true, allowsBus: true },
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [-117.03, 32.52],
+          [-117.01, 32.52],
+        ],
+      },
+    },
+  ],
+});
 export const PLAYBACK_URL = `/projects/${PROJECT_ID}/playback?runId=${FAKE_RUN_ID}`;
 
 /** Renders the playback view in the real providers. */
@@ -126,6 +147,26 @@ export function renderPlayback(o: HarnessOptions): Harness {
     const custom = o.api?.(call);
     if (custom !== undefined) return custom;
     if (call.url.includes('/results')) return jsonResponse(200, fakeResultsView());
+    if (call.url.includes('/scenarios/')) {
+      return jsonResponse(200, {
+        schemaVersion: '1.0.0',
+        scenarioId: 'scn-fixture-zona-rio',
+        projectId: PROJECT_ID,
+        areaId: 'area-fixture-zona-rio',
+        networkRevisionId: run.networkRevisionId,
+        name: 'Baseline',
+        headVersionId: 'v000001',
+        createdBy: '11111111-2222-3333-4444-555555555555',
+        createdAt: '2026-11-11T09:00:00Z',
+      });
+    }
+    if (call.url.includes('/artifacts/roads')) {
+      return jsonResponse(200, {
+        role: 'roads',
+        url: ROADS_URL,
+        expiresAt: '2099-01-01T00:00:00Z',
+      });
+    }
     if (call.url.includes('/runs/')) return jsonResponse(200, run);
     return jsonResponse(404, {
       code: 'NOT_FOUND',
@@ -152,7 +193,9 @@ export function renderPlayback(o: HarnessOptions): Harness {
               status: o.chunkStatus ?? 200,
             },
           )
-        : new Response(null, { status: 404 }),
+        : url === ROADS_URL && o.roads !== 'missing'
+          ? new Response(TINY_ROADS, { status: 200 })
+          : new Response(null, { status: 404 }),
     ),
   );
   const timers = manualTimers();

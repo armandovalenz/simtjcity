@@ -19,7 +19,12 @@ import {
 } from './testing/harness';
 
 const webgl = vi.hoisted(() => ({ available: true }));
-const captured = vi.hoisted(() => ({ options: [] as Array<{ onError: (e: unknown) => void }> }));
+const captured = vi.hoisted(() => ({
+  options: [] as Array<{
+    onError: (e: unknown) => void;
+    onFrameStats: (s: Record<string, unknown>) => void;
+  }>,
+}));
 
 vi.mock('../../shared/map/maplibre', async () => {
   const { FakeMap: Fake } = await import('./testing/fake-map');
@@ -30,7 +35,11 @@ vi.mock('../../shared/map/maplibre', async () => {
 });
 vi.mock('./fallback/detect-webgl', () => ({ detectWebGL2: () => webgl.available }));
 vi.mock('./layers/vehicle-layer', () => ({
-  createVehicleLayer: (o: { id: string; onError: (e: unknown) => void }) => {
+  createVehicleLayer: (o: {
+    id: string;
+    onError: (e: unknown) => void;
+    onFrameStats: (s: Record<string, unknown>) => void;
+  }) => {
     captured.options.push(o);
     return {
       id: o.id,
@@ -435,5 +444,44 @@ describe('locales', () => {
 
   it('keeps the plain URL route working (PLAYBACK_URL is used by the harness)', () => {
     expect(PLAYBACK_URL).toContain(FAKE_RUN_ID);
+  });
+});
+
+describe('Road_Guard (Requirement 16)', () => {
+  it('fetches the roads artifact for a replay, with no selection and no congestion layer (16.8)', async () => {
+    const h = renderPlayback({ role: 'simtj-admin' });
+    await settle();
+    expect(h.calls.some((c) => c.url.includes('/artifacts/roads'))).toBe(true);
+    expect(map().hasLayer('simtj-pb-vehicles')).toBe(true);
+  });
+
+  it('fails visibly and draws no vehicles when the roads cannot be loaded (16.8)', async () => {
+    renderPlayback({ role: 'simtj-admin', roads: 'missing' });
+    await settle();
+    expect(screen.getByText('Replay data could not be loaded.')).toBeTruthy();
+    expect(map().hasLayer('simtj-pb-vehicles')).toBe(false);
+  });
+
+  it('discloses the number of vehicles hidden by the guard in the Scene_Summary (16.9)', async () => {
+    const h = renderPlayback({ role: 'simtj-admin' });
+    await settle();
+    const options = captured.options.at(-1);
+    expect(options).toBeDefined();
+    act(() => {
+      options?.onFrameStats({
+        shownCount: 0,
+        totalCount: 0,
+        groups: { order: [], counts: new Map(), members: new Map() },
+        hiddenByRoadGuard: 3,
+      });
+    });
+    h.now.value += 1_000;
+    act(() => {
+      h.timers.tick();
+    });
+    await settle();
+    expect(screen.getByText('Vehicles hidden: off-road or broken trajectory')).toBeTruthy();
+    expect(screen.getByText('3')).toBeTruthy();
+    expect(screen.getByText(/Hidden vehicles are part of the simulation/)).toBeTruthy();
   });
 });

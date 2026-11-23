@@ -4,6 +4,7 @@
 // the logger or the bus (8.12).
 import {
   buildTrackWindow,
+  type RoadIndex,
   CHUNK_CACHE_CAPACITY,
   chooseEvictions,
   planChunks,
@@ -35,8 +36,11 @@ export interface ChunkLoader {
   open(): Promise<{ ok: true; view: RunResultsView } | { ok: false; failure: PlaybackFailure }>;
   /** Plans, evicts and fetches for the playhead `t` (and an optional seek target). */
   ensure(t: number, seekTarget?: number): void;
-  /** Contiguous window around the last `ensure` time. */
-  window(): TrackWindow | null;
+  /**
+   * Contiguous window around the last `ensure` time. With a road index the window carries the
+   * precomputed Road_Guard flags (Requirement 16); the guard cost is paid here, once per window.
+   */
+  window(roadIndex?: RoadIndex): TrackWindow | null;
   status(): { requiredReady: boolean; waitingChunkIndex: number | null };
   /** The failure that stopped playback, if any. */
   failure(): PlaybackFailure | null;
@@ -73,7 +77,11 @@ export function createChunkLoader(d: ChunkLoaderDeps): ChunkLoader {
   let unknownTypeCount = 0;
   let unknownLogged = false;
   let sampleInterval: number | null = null;
-  let windowCache: { key: string; value: TrackWindow | null } = { key: '', value: null };
+  let windowCache: { key: string; index: RoadIndex | undefined; value: TrackWindow | null } = {
+    key: '',
+    index: undefined,
+    value: null,
+  };
 
   const log = (category: PlaybackLogCategory, fields: Parameters<typeof buildPlaybackLog>[1]) => {
     d.logger.log(buildPlaybackLog(category, { runId, correlationId: d.correlationId, ...fields }));
@@ -188,7 +196,7 @@ export function createChunkLoader(d: ChunkLoaderDeps): ChunkLoader {
       unknownLogged = true;
       log('PLAYBACK_UNKNOWN_VEHICLE_TYPE', { count: unknownTypeCount });
     }
-    windowCache = { key: '', value: null };
+    windowCache = { key: '', index: undefined, value: null };
   };
 
   const download = async (
@@ -312,10 +320,12 @@ export function createChunkLoader(d: ChunkLoaderDeps): ChunkLoader {
       return { ok: true, view: first };
     },
     ensure,
-    window() {
+    window(roadIndex) {
       const indexes = [...cache.keys()].sort((a, b) => a - b);
       const key = indexes.join(',');
-      if (windowCache.key === key && key !== '') return windowCache.value;
+      if (windowCache.key === key && windowCache.index === roadIndex && key !== '') {
+        return windowCache.value;
+      }
       if (indexes.length === 0) return null;
       const required = currentPlan().required[0] ?? indexes[0] ?? 1;
       const anchor = cache.has(required)
@@ -332,7 +342,11 @@ export function createChunkLoader(d: ChunkLoaderDeps): ChunkLoader {
         const chunk = cache.get(i);
         if (chunk !== undefined) chunks.push(chunk);
       }
-      windowCache = { key, value: buildTrackWindow(chunks) };
+      windowCache = {
+        key,
+        index: roadIndex,
+        value: buildTrackWindow(chunks, roadIndex === undefined ? {} : { roadIndex }),
+      };
       return windowCache.value;
     },
     status,
@@ -361,7 +375,7 @@ export function createChunkLoader(d: ChunkLoaderDeps): ChunkLoader {
       urls = new Map();
       view = null;
       listeners.clear();
-      windowCache = { key: '', value: null };
+      windowCache = { key: '', index: undefined, value: null };
     },
   };
 }

@@ -16,11 +16,12 @@ export function StatusChips({ mode, simulated, congestionOn }: StatusChipsProps)
   const t = useT();
   const ot = useOverlayT();
   return (
+    // z-50: above the Loading_Overlay (z-40), so LIVE / REPLAY stays visible while it is up.
     <div
       role="group"
       aria-label={ot('ui.chips.label')}
       data-testid="status-chips"
-      className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex flex-wrap items-center gap-2"
+      className="pointer-events-none absolute top-3 right-3 left-3 z-50 flex flex-wrap items-center gap-2"
     >
       {mode === 'NO_RUN' ? null : (
         <span title={t(mode === 'LIVE' ? 'labels.liveText' : 'labels.replayText')}>

@@ -1,7 +1,7 @@
 // Real-app screenshots of the ADR-014 models (task 52.4). Opt-in: runs only with
 // `VITE_SIMTJ_APP_SHOTS=1`, because it writes PNG files outside the repository. It renders the real
 // PlaybackView over the committed baseline replay fixture (no AWS, blank base map) in Chromium with
-// WebGL2 and captures two 1600 x 900 views to apps/web/test-results/app-shots/. The images are
+// WebGL2 and captures 1600 x 900 views to apps/web/test-results/app-shots/. The images are
 // supporting material, not evidence: the assertions of the other browser tests are the evidence.
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { Map as MlMap } from 'maplibre-gl';
@@ -137,7 +137,7 @@ describe.runIf(enabled)('app screenshots of the 3D models (supporting material)'
     });
   }, 180_000);
 
-  it('captures the Loading_Overlay mid-load, with the model downloads held part way', async () => {
+  it('captures the Loading_Overlay mid-load, with the model downloads held part way, then the scene right after it closes', async () => {
     await page.viewport(1600, 900);
     const hold = holdModelFetches({ passFraction: 0.55 });
     try {
@@ -154,7 +154,8 @@ describe.runIf(enabled)('app screenshots of the 3D models (supporting material)'
         { timeout: 60_000 },
       );
       const map = captured.maps.at(-1) as MlMap;
-      const region = dialog.closest('[role="application"]') as HTMLElement;
+      // The whole replay frame: the dialog covers the map and the floating controls (PR #185).
+      const region = dialog.closest('[data-testid="playback-frame"]') as HTMLElement;
       Object.assign(region.style, {
         position: 'fixed',
         inset: '0',
@@ -165,6 +166,30 @@ describe.runIf(enabled)('app screenshots of the 3D models (supporting material)'
       map.resize();
       await settle(map, 2);
       await page.screenshot({ path: `${OUT}/c-loading-dialog.png`, element: region });
+      // Right after it closes: the same frame with the floating panels, chips and player bar.
+      hold.release();
+      await waitFor(
+        () => {
+          expect(screen.queryByTestId('loading-overlay')).toBeNull();
+        },
+        { timeout: 60_000 },
+      );
+      // The busiest minute of the run, as in the other Loading_Overlay browser test.
+      const slider = await screen.findByRole<HTMLInputElement>('slider');
+      fireEvent.change(slider, { target: { value: '2560' } });
+      const layer = layerOf(map, LAYER_IDS.vehicles) as VehicleLayer;
+      await waitFor(
+        async () => {
+          await settle(map, 1);
+          expect(layer.modelsState().status).toBe('ready');
+          expect(layer.drawStats().mode).not.toBe('boxes');
+          expect(layer.drawStats().instances).toBeGreaterThan(0);
+        },
+        { timeout: 60_000 },
+      );
+      expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
+      await settle(map, 4);
+      await page.screenshot({ path: `${OUT}/d-after-load.png`, element: region });
     } finally {
       hold.release();
       hold.restore();

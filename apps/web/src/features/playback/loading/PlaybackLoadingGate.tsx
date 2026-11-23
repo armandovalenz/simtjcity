@@ -9,10 +9,11 @@
 // Failure (26.7): the dialog closes, the boxes or plain figures stay, and one non-blocking line says
 // so, through the replay Snackbar (`onModelsFailed`, shown silent) and one Live_Region announcement.
 //
-// Z-order (decision): the overlay is the top layer of the map frame (z-40, above the floating
-// panels, status chips, player bar and snackbars). While it is up it covers those controls and
-// blocks pointer input to them; the clock is held, so nothing they do can move the replay. When it
-// closes they are exactly as the user left them: the gate keeps no state of their own.
+// Z-order (decision): the overlay sits above the floating panels, player bar and snackbars (z-40).
+// Only the status chips (z-50, pointer-events none) stay above it, so LIVE / REPLAY stays visible.
+// While it is up it covers the controls and blocks pointer input to them; the clock is held, so
+// nothing they do can move the replay. When it closes they are exactly as the user left them: the
+// gate keeps no state of theirs.
 import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 import type { LoadStep, SimulationClock } from '@simtj/playback';
 import { announce } from '../../../shared';

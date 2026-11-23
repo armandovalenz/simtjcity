@@ -86,8 +86,8 @@ describe('Feature: 3d-playback, Loading_Overlay (Requirement 26)', () => {
   it('covers the map mid-load with real byte progress, then uncovers it and the vehicles render (26.1, 26.2)', async () => {
     hold = holdModelFetches({ passFraction: 0.4 });
     const { dialog, map } = await openMidLoad();
-    // The dialog is inside the map region, not modal, and the region is marked busy.
-    const region = dialog.closest('[role="application"]') as HTMLElement;
+    // The dialog is inside the replay frame (above the map), not modal, and the frame is busy.
+    const region = dialog.closest('[data-testid="playback-frame"]') as HTMLElement;
     expect(region.contains(map.getContainer())).toBe(true);
     expect(dialog.getAttribute('aria-modal')).toBe('false');
     expect(region.getAttribute('aria-busy')).toBe('true');
@@ -106,6 +106,14 @@ describe('Feature: 3d-playback, Loading_Overlay (Requirement 26)', () => {
     // Inside the 1 px border of the region on every side.
     expect(Math.abs(box.width - mapBox.width)).toBeLessThanOrEqual(2);
     expect(Math.abs(box.height - mapBox.height)).toBeLessThanOrEqual(2);
+    // LIVE / REPLAY stays visible above the scrim (product.md): the chip row is what is drawn on top.
+    const chips = screen.getByTestId('status-chips');
+    expect(chips.textContent).toMatch(/REPLAY/);
+    const c = (chips.firstElementChild as HTMLElement).getBoundingClientRect();
+    chips.style.pointerEvents = 'auto';
+    const top = document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2);
+    chips.style.pointerEvents = '';
+    expect(chips.contains(top)).toBe(true);
     // The progress never shows 100% while the models are held.
     expect(Number(screen.getByRole('progressbar').getAttribute('aria-valuenow'))).toBeLessThan(100);
 

@@ -57,6 +57,11 @@ from simtj_demand.ports import Blobs, Clock, IdSource, Logger, PublishResult, St
 from simtj_demand.request import apply_default_time_profile, load_request
 from simtj_demand.semantics import DemandLimits, validate_semantics
 from simtj_demand.sumo_tools import ToolRunner
+from simtj_demand.transit_overlay import (
+    TransitOverlay,
+    TransitOverlayError,
+    check_overlay_matches,
+)
 from simtj_demand.zones import ZoneIndex, effective_zones
 
 # The 30 s reserve lets the builder record a timeout before the state machine's task timeout (5.4).
@@ -93,6 +98,9 @@ class Deps:
     # Local mode: the network is stored as ``network.net.xml.gz``; the manifest checksum covers the
     # uncompressed bytes (design step 8).
     network_gzip: bool = False
+    # Optional transit lines (D-14). Verified against the request's network revision; never part
+    # of the fingerprint, the manifest or the published keys. ``None`` leaves the build unchanged.
+    transit: TransitOverlay | None = None
 
 
 @dataclass(frozen=True)
@@ -336,6 +344,11 @@ def _run(
 
     # 8. The network, verified against the manifest checksum (1.4, 1.5).
     net_path = _fetch_network(deps, req, area_id)
+    if deps.transit is not None:
+        try:
+            check_overlay_matches(deps.transit, req.network_revision_id)
+        except TransitOverlayError:
+            raise BuilderError("NETWORK_NOT_READY") from None
 
     # 9. Empty demand stops before any tool runs; otherwise build under a deadline.
     if _total_trips(req) == 0:

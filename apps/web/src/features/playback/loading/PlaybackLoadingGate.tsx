@@ -16,11 +16,10 @@
 // gate keeps no state of theirs.
 import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 import type { LoadStep, SimulationClock } from '@simtj/playback';
-import { announce } from '../../../shared';
+import { announce, useT } from '../../../shared';
 import type { ChunkProgress } from '../chunks/chunk-loader';
 import { peopleLibraryBytes, vehicleLibraryBytes } from '../models/model-bytes';
 import { LoadingOverlay } from './LoadingOverlay';
-import { useLoadingT } from './loading-catalog';
 import {
   modelsFailed,
   modelsStep,
@@ -52,7 +51,7 @@ export interface PlaybackLoadingGateProps {
 }
 
 export function PlaybackLoadingGate(p: PlaybackLoadingGateProps): ReactElement | null {
-  const t = useLoadingT();
+  const t = useT();
   const seed = p.runId ?? '';
 
   // The chunk step is latched: a seek that needs another chunk never reopens the dialog (26.1).
@@ -93,37 +92,40 @@ export function PlaybackLoadingGate(p: PlaybackLoadingGateProps): ReactElement |
   const failed = modelsFailed(p.vehicleModels) || modelsFailed(p.pedestrianModels);
   const failureAnnounced = useRef(false);
   const focusInside = useRef(false);
-  const close = (done: 'loading.announce.done' | 'loading.announce.peopleDone', s: typeof main) => {
+  const close = (
+    done: 'playback.loading.announce.done' | 'playback.loading.announce.peopleDone',
+    s: typeof main,
+  ) => {
     if (focusInside.current) {
       focusInside.current = false;
       p.restoreFocus();
     }
-    if (s.skipped) announce(t('loading.skipHint'));
+    if (s.skipped) announce(t('playback.loading.skipHint'));
     else if (s.finishedNow) {
       if (failed) {
         failureAnnounced.current = true;
-        announce(t('loading.modelsFailed'));
+        announce(t('playback.loading.modelsFailed'));
       } else announce(t(done));
     }
   };
   useTransition(main.visible, (visible) => {
-    if (visible) announce(t('loading.announce.start'));
-    else close('loading.announce.done', main);
+    if (visible) announce(t('playback.loading.announce.start'));
+    else close('playback.loading.announce.done', main);
   });
   useTransition(people.visible, (visible) => {
-    if (visible) announce(t('loading.announce.peopleStart'));
-    else close('loading.announce.peopleDone', people);
+    if (visible) announce(t('playback.loading.announce.peopleStart'));
+    else close('playback.loading.announce.peopleDone', people);
   });
   // A failure that arrives after the dialog is gone (for example after "Show now") is said once.
   useEffect(() => {
     if (!failed || main.visible || people.visible || failureAnnounced.current) return;
     failureAnnounced.current = true;
-    announce(t('loading.modelsFailed'));
+    announce(t('playback.loading.modelsFailed'));
   }, [failed, main.visible, people.visible, t]);
 
   const failureShown = useRef(false);
   const { onModelsFailed } = p;
-  const failedText = t('loading.modelsFailed');
+  const failedText = t('playback.loading.modelsFailed');
   useEffect(() => {
     if (!failed || failureShown.current) return;
     failureShown.current = true;

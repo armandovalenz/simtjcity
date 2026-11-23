@@ -16,7 +16,14 @@ import {
   type TransitMessage,
   type VehicleGroups,
 } from '@simtj/playback';
-import { announce, useApiClient, useMap, type Translated } from '../../../shared';
+import {
+  announce,
+  useApiClient,
+  useMap,
+  useT,
+  type MessageKey,
+  type Translated,
+} from '../../../shared';
 import type { ClientLogger } from '../../../shared/logging/types';
 import type { MlMap } from '../../../shared/map/maplibre';
 import type { ChunkLoader } from '../chunks/chunk-loader';
@@ -26,7 +33,6 @@ import { scenariosGet } from '../endpoints';
 import { buildPlaybackLog } from '../logging';
 import { loadRoads, type RoadsIndex } from '../session/roads';
 import { loadSceneGeometry, type GeometryResult, type LoadedGeometry } from './geometry-loader';
-import { useSceneT, type SceneKey } from './scene-catalog';
 import {
   mountScene,
   mountSimplifiedRoads,
@@ -75,10 +81,10 @@ type GeometryState =
 
 type RoadsState = { kind: 'idle' } | { kind: 'ready'; roads: RoadsIndex } | { kind: 'unavailable' };
 
-const SWITCH_LABEL: Readonly<Record<SceneGroup, SceneKey>> = {
-  lanes: 'scene.switchLanes',
-  arrows: 'scene.switchArrows',
-  signals: 'scene.switchSignals',
+const SWITCH_LABEL: Readonly<Record<SceneGroup, MessageKey>> = {
+  lanes: 'playback.scene.switchLanes',
+  arrows: 'playback.scene.switchArrows',
+  signals: 'playback.scene.switchSignals',
 };
 
 const roadLines = (roads: RoadsIndex): RoadLine[] =>
@@ -94,7 +100,7 @@ const roadLines = (roads: RoadsIndex): RoadLine[] =>
   );
 
 export function SceneModule(p: SceneModuleProps): ReactElement | null {
-  const st = useSceneT();
+  const t = useT();
   const api = useApiClient();
   const { map, status } = useMap();
   const ready = status === 'ready' && map !== null;
@@ -349,10 +355,13 @@ export function SceneModule(p: SceneModuleProps): ReactElement | null {
     announce(text);
   };
   useEffect(() => {
-    if (notes.fallback) announceOnce('fallback', st('scene.fallbackNote'));
-    if (notes.signalsUnavailable) announceOnce('unavailable', st('scene.signalsUnavailable'));
-    if (notes.signalFailure === 'checksum') announceOnce('checksum', st('scene.signalChecksum'));
-    if (notes.signalFailure === 'invalid') announceOnce('invalid', st('scene.signalInvalid'));
+    if (notes.fallback) announceOnce('fallback', t('playback.scene.fallbackNote'));
+    if (notes.signalsUnavailable)
+      announceOnce('unavailable', t('playback.scene.signalsUnavailable'));
+    if (notes.signalFailure === 'checksum')
+      announceOnce('checksum', t('playback.scene.signalChecksum'));
+    if (notes.signalFailure === 'invalid')
+      announceOnce('invalid', t('playback.scene.signalInvalid'));
   });
 
   // The summary facts for `SceneSummary` (17.1).
@@ -375,7 +384,11 @@ export function SceneModule(p: SceneModuleProps): ReactElement | null {
   const onSwitch = (group: SceneGroup, on: boolean): void => {
     setSwitches((s) => ({ ...s, [group]: on }));
     handle?.setGroupVisible(group, on);
-    announce(st(on ? 'scene.layerShown' : 'scene.layerHidden', { layer: st(SWITCH_LABEL[group]) }));
+    announce(
+      t(on ? 'playback.scene.layerShown' : 'playback.scene.layerHidden', {
+        layer: t(SWITCH_LABEL[group]),
+      }),
+    );
   };
 
   if (!p.enabled || run === null || !ready) return null;

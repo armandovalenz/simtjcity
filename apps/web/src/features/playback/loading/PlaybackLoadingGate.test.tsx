@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as announceModule from '../../../shared/a11y/announce';
 import { I18nProvider } from '../../../shared/i18n/i18n';
 import type { Locale } from '../../../shared/i18n/locale';
-import { FLAVOUR_KEYS, LOADING_CATALOG_EN, LOADING_CATALOG_ES } from './loading-catalog';
+import enUS from '../../../shared/i18n/en-US.json';
+import esMX from '../../../shared/i18n/es-MX.json';
+import { FLAVOUR_KEYS } from './flavour-keys';
 import { PlaybackLoadingGate, type PlaybackLoadingGateProps } from './PlaybackLoadingGate';
 
 beforeEach(() => {
@@ -240,15 +242,16 @@ describe('"Show now" (26.8)', () => {
   });
 });
 
+const shellText = (c: { playback: object }, key: string): string =>
+  (c.playback as Record<string, string>)[key.slice('playback.'.length)] as string;
+
 describe('flavour lines (26.3)', () => {
   it('rotates every 2.5 s in the order seeded by the run id, without announcing', () => {
     const spy = vi.spyOn(announceModule, 'announce').mockImplementation(() => undefined);
     renderGate(baseProps());
     const order = flavourOrder('run-0001', FLAVOUR_KEYS.length);
     const text = (tick: number): string =>
-      LOADING_CATALOG_EN[
-        FLAVOUR_KEYS[flavourIndexAt(order, tick)] as keyof typeof LOADING_CATALOG_EN
-      ];
+      shellText(enUS, FLAVOUR_KEYS[flavourIndexAt(order, tick)] as string);
     expect(screen.getByTestId('loading-flavour').textContent).toBe(text(0));
     act(() => {
       vi.advanceTimersByTime(2499);
@@ -271,7 +274,7 @@ describe('flavour lines (26.3)', () => {
     expect(FLAVOUR_KEYS.length).toBeGreaterThanOrEqual(12);
     expect(FLAVOUR_KEYS.length).toBeLessThanOrEqual(16);
     for (const key of FLAVOUR_KEYS) {
-      for (const text of [LOADING_CATALOG_EN[key], LOADING_CATALOG_ES[key]]) {
+      for (const text of [shellText(enUS, key), shellText(esMX, key)]) {
         expect(text, key).not.toMatch(
           /\b(real|observed|actual|live|traffic data|datos|reales|observad)/i,
         );

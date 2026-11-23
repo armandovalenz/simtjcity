@@ -1,17 +1,17 @@
 // The three layer switches (Requirement 17.2): labeled, keyboard reachable, on by default. A switch
 // changes only the visibility of its own layers.
 import type { ReactElement } from 'react';
+import { useT, type MessageKey } from '../../../shared';
 import type { SceneGroup } from './scene-layers';
-import { useSceneT, type SceneKey } from './scene-catalog';
 
 export type SceneSwitches = Readonly<Record<SceneGroup, boolean>>;
 
 export const DEFAULT_SWITCHES: SceneSwitches = { lanes: true, arrows: true, signals: true };
 
-const LABEL: Readonly<Record<SceneGroup, SceneKey>> = {
-  lanes: 'scene.switchLanes',
-  arrows: 'scene.switchArrows',
-  signals: 'scene.switchSignals',
+const LABEL: Readonly<Record<SceneGroup, MessageKey>> = {
+  lanes: 'playback.scene.switchLanes',
+  arrows: 'playback.scene.switchArrows',
+  signals: 'playback.scene.switchSignals',
 };
 
 export interface SceneControlsProps {
@@ -29,7 +29,7 @@ export function SceneControls({
   onChange,
   embedded = false,
 }: SceneControlsProps): ReactElement {
-  const st = useSceneT();
+  const t = useT();
   return (
     <fieldset
       className={
@@ -39,7 +39,7 @@ export function SceneControls({
       }
     >
       <legend className={embedded ? 'mb-1 p-0 font-medium' : 'px-1 font-medium'}>
-        {st('scene.switchesTitle')}
+        {t('playback.scene.switchesTitle')}
       </legend>
       {(Object.keys(LABEL) as SceneGroup[]).map((group) => (
         <label key={group} className="flex items-center gap-2">
@@ -52,7 +52,7 @@ export function SceneControls({
               onChange(group, e.target.checked);
             }}
           />
-          <span>{st(LABEL[group])}</span>
+          <span>{t(LABEL[group])}</span>
         </label>
       ))}
     </fieldset>

@@ -987,6 +987,11 @@ export class ApiStack extends SimtjStack {
     ) {
       env['ARTIFACT_BUCKET'] = props.artifactBucket.bucketName;
     }
+    // The transit catalog version is deployment config, never hardcoded in the
+    // handler (DC-34, IR-024). Absent for an environment with no published catalog.
+    if (id === 'artifact-access' && this.config.transitCatalogVersion !== undefined) {
+      env['TRANSIT_CATALOG_VERSION'] = this.config.transitCatalogVersion;
+    }
     // The comparison service reads `ARTIFACTS_BUCKET` (`buildPortsFromEnv`).
     if (id === 'comparison') {
       env['ARTIFACTS_BUCKET'] = props.artifactBucket.bucketName;

@@ -63,7 +63,15 @@ function areaPattern(patterns: readonly string[]): string {
 
 /** The exported key kinds whose keys fall under each logical S3 area. */
 const AREA_KINDS: Record<
-  Exclude<S3PatternName, 'project' | 'comparisonResult' | 'planningResult' | 'evaluationReport'>,
+  Exclude<
+    S3PatternName,
+    | 'project'
+    | 'comparisonResult'
+    | 'planningResult'
+    | 'evaluationReport'
+    | 'transitCatalogDisplay'
+    | 'transitCatalogManifest'
+  >,
   readonly S3KeyKind[]
 > = {
   networkRevision: [
@@ -87,6 +95,12 @@ const AREA_KINDS: Record<
   comparison: ['comparisonResult'],
 };
 
+/** Citywide (not project-scoped) transit catalog key kinds (DC-34). */
+const TRANSIT_KINDS: readonly S3KeyKind[] = [
+  'transitCatalogManifest',
+  'transitCatalogRoutesDisplay',
+  'transitCatalogTerminalsDisplay',
+];
 describe('toIamPattern', () => {
   it('replaces each placeholder with a single *', () => {
     expect(toIamPattern('projects/{projectId}/runs/{runId}/outputs/metrics.json')).toBe(
@@ -132,7 +146,9 @@ describe('S3_PATTERNS area prefixes (derived from @simtj/contracts KEY_TEMPLATES
   });
 
   it('project equals the common prefix of every template, cut to the project wildcard', () => {
-    const allKinds = Object.keys(KEY_TEMPLATES) as S3KeyKind[];
+    const allKinds = (Object.keys(KEY_TEMPLATES) as S3KeyKind[]).filter(
+      (kind) => !TRANSIT_KINDS.includes(kind),
+    );
     expect(S3_PATTERNS.project).toBe(areaPattern(allKinds.map((kind) => IAM[kind])));
     expect(S3_PATTERNS.project).toBe('projects/*');
   });
@@ -183,5 +199,18 @@ describe('S3_PATTERNS Self_Cleanup patterns (3.16)', () => {
     expect(S3_PATTERNS.planningResult.startsWith(`${S3_PATTERNS.ai}/`)).toBe(true);
     expect(S3_PATTERNS.evaluationReport.startsWith('projects/*/ai/')).toBe(true);
     expect(S3_PATTERNS.evaluationReport.startsWith(`${S3_PATTERNS.ai}/`)).toBe(false);
+  });
+});
+
+describe('S3_PATTERNS transit catalog (DC-34)', () => {
+  it('transitCatalogDisplay equals toIamPattern of the display templates', () => {
+    expect(S3_PATTERNS.transitCatalogDisplay).toBe('transit/catalogs/*/display/*');
+    for (const kind of ['transitCatalogRoutesDisplay', 'transitCatalogTerminalsDisplay'] as const) {
+      expect(IAM[kind].startsWith('transit/catalogs/*/display/')).toBe(true);
+    }
+  });
+  it('transitCatalogManifest equals toIamPattern of the manifest template', () => {
+    expect(S3_PATTERNS.transitCatalogManifest).toBe(IAM.transitCatalogManifest);
+    expect(S3_PATTERNS.transitCatalogManifest).toBe('transit/catalogs/*/manifest.json');
   });
 });

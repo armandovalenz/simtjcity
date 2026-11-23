@@ -17,7 +17,8 @@
         "tileStyleUrl": "https://api.maptiler.com/maps/streets-v2/style.json",
         "tileAttribution": "© MapTiler © OpenStreetMap contributors",
         "iotLoggingOwner": "demo",
-        "githubRepo": "forkork/simtjcity"
+        "githubRepo": "forkork/simtjcity",
+        "transitCatalogVersion": "transit-catalog-ac6d0fd7286b"
       },
       "demo": {
         "webDomainName": "simtjcity.forkork.com",

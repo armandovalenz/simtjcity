@@ -13,7 +13,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { EMAIL_PATTERN, MAX_RUN_DURATION_SECONDS } from '@simtj/contracts';
+import {
+  EMAIL_PATTERN,
+  MAX_RUN_DURATION_SECONDS,
+  TRANSIT_CATALOG_VERSION_PATTERN,
+} from '@simtj/contracts';
 
 import type { LimitName } from './limits.js';
 import { resolveLimits } from './limits.js';
@@ -157,6 +161,8 @@ export interface InfraConfig {
     readonly deletionProtection: boolean;
   };
   readonly githubRepo: string | undefined;
+  /** Published citywide transit catalog version (DC-34); undefined until one is published. */
+  readonly transitCatalogVersion: string | undefined;
   readonly iotLoggingOwner: EnvName | 'none';
 }
 
@@ -215,6 +221,7 @@ export const CONTEXT_KEYS = [
   'tileAttribution',
   'terrainSourceUrl',
   'githubRepo',
+  'transitCatalogVersion',
   'iotLoggingOwner',
 ] as const;
 
@@ -521,6 +528,16 @@ export function loadConfig(
     githubRepo = value;
   }
 
+  // transitCatalogVersion: optional; a malformed value fails synth.
+  const transitCatalogVersionRaw = get('transitCatalogVersion');
+  let transitCatalogVersion: string | undefined;
+  if (transitCatalogVersionRaw !== undefined) {
+    const value = asString(transitCatalogVersionRaw, 'transitCatalogVersion');
+    if (!TRANSIT_CATALOG_VERSION_PATTERN.test(value)) {
+      throw new ConfigError('INVALID', 'transitCatalogVersion');
+    }
+    transitCatalogVersion = value;
+  }
   // iotLoggingOwner.
   const iotLoggingOwnerRaw = get('iotLoggingOwner') ?? 'demo';
   if (
@@ -588,6 +605,7 @@ export function loadConfig(
     observability: { tracing, logLevel, retentionDays },
     removal,
     githubRepo,
+    transitCatalogVersion,
     iotLoggingOwner,
   };
 

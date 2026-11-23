@@ -299,20 +299,29 @@ const arbHexColor = fc
       `#${[r, g, b].map((n) => n.toString(16).padStart(2, '0').toUpperCase()).join('')}` as const,
   );
 
-/** 2 to 8 stops with strictly increasing finite values and random hex colors. */
+/** 2 to 8 levels with strictly increasing finite lower bounds, random hex colors and opacities in (0, 1). */
 export const arbColorRamp: fc.Arbitrary<ColorRamp> = fc
   .tuple(
     fc.uniqueArray(fc.integer({ min: -1000, max: 1000 }), { minLength: 2, maxLength: 8 }),
     fc.array(arbHexColor, { minLength: 8, maxLength: 8 }),
+    fc.array(fc.double({ min: 0.05, max: 0.95, noNaN: true, noDefaultInfinity: true }), {
+      minLength: 8,
+      maxLength: 8,
+    }),
   )
-  .map(([values, colors]) => ({
+  .map(([values, colors, opacities]) => ({
     metric: 'occupancyPercent',
-    stops: [...values]
+    levels: [...values]
       .sort((a, b) => a - b)
-      .map((value, i) => ({ value, color: colors[i] as `#${string}` })),
+      .map((from, i) => ({
+        id: `level-${String(i)}`,
+        from,
+        color: colors[i] as `#${string}`,
+        opacity: opacities[i] as number,
+      })),
     noDataColor: '#9E9E9E' as const,
+    noDataOpacity: 0.25,
   }));
-
 // --- Camera ----------------------------------------------------------------------
 
 /** A camera view with its center inside the service region. */

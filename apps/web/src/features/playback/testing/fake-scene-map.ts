@@ -40,6 +40,14 @@ export class FakeSceneMap implements SceneMapLike {
     if (at < 0) this.layers.push(entry);
     else this.layers.splice(at, 0, entry);
   }
+  moveLayer(id: string, beforeId?: string): void {
+    const entry = this.layers.find((l) => l.id === id);
+    if (entry === undefined) return;
+    this.layers = this.layers.filter((l) => l.id !== id);
+    const at = beforeId === undefined ? -1 : this.layers.findIndex((l) => l.id === beforeId);
+    if (at < 0) this.layers.push(entry);
+    else this.layers.splice(at, 0, entry);
+  }
   getLayer(id: string): unknown {
     return this.layers.find((l) => l.id === id);
   }

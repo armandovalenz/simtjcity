@@ -42,8 +42,10 @@ const EXPECTED_RUNTIME_EXPORTS = [
   'chunkDistance',
   'chooseEvictions',
   'DEFAULT_CONGESTION_RAMP',
-  'rampPosition',
+  'levelForValue',
   'colorForValue',
+  'opacityForValue',
+  'relativeLuminance',
   // view model and live feed
   'derivePlaybackView',
   'isTelemetryFresh',

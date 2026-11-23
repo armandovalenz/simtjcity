@@ -11,14 +11,7 @@ import {
   type TelemetryDot,
   type PlaybackViewModel,
 } from '@simtj/playback';
-import {
-  announce,
-  Button,
-  TERRAIN_SOURCE_ID,
-  useMap,
-  useT,
-  type SharedViewState,
-} from '../../shared';
+import { announce, TERRAIN_SOURCE_ID, useMap, useT, type SharedViewState } from '../../shared';
 import { getEventBus } from '../../shared/events/use-bus';
 import type { MlMap } from '../../shared/map/maplibre';
 import type { ClientLogger } from '../../shared/logging/types';
@@ -28,6 +21,7 @@ import { buildPlaybackLog } from './logging';
 import { findBuildingSpec, mountBuildingLayer, type BuildingSpec } from './layers/building-layer';
 import { buildCongestionGeoJson, mountCongestionLayer } from './layers/congestion-layer';
 import { CongestionLegend } from './layers/CongestionLegend';
+import { CongestionSwitch } from './layers/CongestionSwitch';
 import { mountHighlightLayer, type HighlightLayer } from './layers/highlight-layer';
 import { LAYER_IDS } from './layers/layer-ids';
 import { mountTelemetryLayer, type TelemetryLayer } from './layers/telemetry-layer';
@@ -272,11 +266,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
   // Congestion (P1): mounted only with contract-validated per-edge metrics (X-02).
   useEffect(() => {
     if (!ready || !p.congestionOn || p.edgeMetrics === null || p.roads === null) return undefined;
-    return mountCongestionLayer(
-      map,
-      buildCongestionGeoJson(p.roads, p.edgeMetrics),
-      LAYER_IDS.highlight,
-    );
+    return mountCongestionLayer(map, buildCongestionGeoJson(p.roads, p.edgeMetrics));
   }, [ready, map, p.congestionOn, p.edgeMetrics, p.roads]);
 
   // Terrain (14).
@@ -503,15 +493,11 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
           terrain?.setOn(on);
         }}
       />
-      <Button
-        aria-pressed={p.congestionOn && p.edgeMetrics !== null}
+      <CongestionSwitch
+        checked={p.congestionOn}
         disabled={p.edgeMetrics === null}
-        onClick={() => {
-          p.onCongestionChange(!p.congestionOn);
-        }}
-      >
-        {t('playback.congestion.toggle')}
-      </Button>
+        onChange={p.onCongestionChange}
+      />
       {p.edgeMetrics === null ? (
         <p
           className={

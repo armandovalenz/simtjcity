@@ -4,7 +4,7 @@
 
 `3d-playback` replays the stored result of a finished run in 3D. It has two parts:
 
-1. **Playback_Core** (`packages/playback`, `@simtj/playback`). Pure TypeScript with no DOM, WebGL, network or timer. It holds the Chunk_Decoder, the Simulation_Clock, the Interpolator with shortest-arc heading, Height_Placement, the Vehicle_Grouper, the vehicle mesh specs, the chunk planner, the congestion color ramp (P1), the role view model and the Scene_Summary model. Every `FOR ALL` criterion of the requirements targets a function in this package, except the Mercator round trip, which targets the placement module of the feature because Requirement 3.2 names `MercatorCoordinate`.
+1. **Playback_Core** (`packages/playback`, `@simtj/playback`). Pure TypeScript with no DOM, WebGL, network or timer. It holds the Chunk_Decoder, the Simulation_Clock, the Interpolator with shortest-arc heading, Height_Placement, the Vehicle_Grouper, the vehicle mesh specs, the chunk planner, the congestion level scale (P1), the role view model and the Scene_Summary model. Every `FOR ALL` criterion of the requirements targets a function in this package, except the Mercator round trip, which targets the placement module of the feature because Requirement 3.2 names `MercatorCoordinate`.
 2. **Playback_Module** (`apps/web/src/features/playback`). The React feature. It owns the Vehicle_Layer (a Three.js MapLibre custom layer in the map's WebGL2 context), the Building_Layer, the Telemetry_Layer, the highlight and Congestion_Layer, the Chunk_Loader with its Web Worker, the Terrain_Toggle, the Playback_Controls, the Scene_Summary panel, the WebGL fallback, the role-based view and the benchmark with `PERFORMANCE.md`.
 
 **Post-design amendment (2026-10-31, commit d40750b).** The requirements changed after this design was first written: the Realtime_Host, Realtime_Controller and Playback_Route enter the glossary, the out-of-scope list gives the controller to `realtime-mqtt` and its start and stop to the `web-shell-auth` Realtime_Host, new Requirement 15 adds LIVE telemetry on `/projects/:projectId/playback?runId=` (G3), and new A-17 records that the live route is guarded by `run.replay`. Cross-spec rulings applied in place: playback opens no MQTT connection and reads `realtime.runState` (`RunStateSnapshot = { runId, displayedState, connection } | null`), `realtime.telemetrySample` and `realtime.replayReady` from the App_Event_Bus (G3, `web-shell-auth` G-11); a project with `deleting = true` answers 404 on every project route, which playback treats as not found (geo X-18/X-19). Already in the design and unchanged: the LIVE/REPLAY label on every path (7.7), the open `vehicleType` with `RENDERED_VEHICLE_TYPES` and the Generic_Mesh (A-16), visual-only terrain (D-13) with the v6 exaggeration divided out (PB-2), and `es-MX` values for every key. Gaps X-06 and X-09 and risk R-04 are resolved by these amendments; PB-14 and PB-15 and Property 20 are new.
@@ -198,7 +198,7 @@ packages/playback/
     ├── grouper.ts               groupVehicles, GENERIC_GROUP
     ├── vehicle-meshes.ts        VEHICLE_MESH_SPECS, meshSignature
     ├── chunk-plan.ts            planChunks, chooseEvictions, chunkDistance
-    ├── congestion-ramp.ts       DEFAULT_CONGESTION_RAMP, rampPosition, colorForValue (P1)
+    ├── congestion-ramp.ts       DEFAULT_CONGESTION_RAMP, levelForValue, colorForValue, opacityForValue, relativeLuminance (P1)
     ├── view-model.ts            derivePlaybackView, isTelemetryFresh
     ├── live-feed.ts             reduceLiveFeed, liveDots, effectiveRunStatus (Requirement 15)
     ├── camera.ts                deriveEntryCamera, reconcileCamera
@@ -499,19 +499,22 @@ export function formatSimTime(seconds: number): string;                  // HH:M
 - `selectShownVehicles` picks the `n` vehicle IDs with the smallest FNV-1a hash. The shown subset is stable from frame to frame, so a reduced scene does not flicker.
 - `buildSceneSummary` lists `perGroup` in `VehicleGroups.order`, with Other last and only when non-zero. Labels resolve through `playback.vehicleType.<key>` (10.10). `shownCount` is the sum of `perGroup` (10.9). `totalCount` differs from it only while the reduced count is active (6.6).
 
-### Congestion ramp (`congestion-ramp.ts`, Requirement 5, P1; A-01 resolved by A-18)
-
+### Congestion levels (`congestion-ramp.ts`, Requirements 5 and 28, P1; A-01 resolved by A-18)
 ```ts
-export interface ColorStop { value: number; color: `#${string}` }    // values strictly increasing, ≥ 2 stops
-export interface ColorRamp { metric: string; stops: readonly ColorStop[]; noDataColor: '#9E9E9E' }
-export const DEFAULT_CONGESTION_RAMP: ColorRamp;   // occupancyPercent: 0 #FDE725, 0.5 #5EC962, 2 #21918C, 10 #3B528B, 30 #440154 (A-18)
-export function rampPosition(r: ColorRamp, value: number): number;   // clamp to [0, n−1], linear inside each segment
+export interface CongestionLevel { id: string; from: number; color: `#${string}`; opacity: number }   // from strictly increasing, ≥ 2 levels
+export interface ColorRamp { metric: string; levels: readonly CongestionLevel[]; noDataColor: '#9E9E9E'; noDataOpacity: number }
+export const DEFAULT_CONGESTION_RAMP: ColorRamp;   // occupancyPercent: free 0 #84D89E, moderate 2 #E8B84A, heavy 10 #EE8F45, congested 25 #D94A4F; opacity 0.55 / 0.62 / 0.68 / 0.70; no data #9E9E9E at 0.25 (A-18)
+export function levelForValue(r: ColorRamp, value: number | undefined): number | undefined;   // last level with from ≤ value, 0 below the first, undefined for missing or non-finite
 export function colorForValue(r: ColorRamp, value: number | undefined): `#${string}`;
+export function opacityForValue(r: ColorRamp, value: number | undefined): number;
+export function relativeLuminance(hex: string): number;   // WCAG, for the lightness-order check
 ```
-
-- `colorForValue` returns `noDataColor` for `undefined` or a non-finite value (5.4). Otherwise it interpolates each sRGB channel between the two stops around `rampPosition`. A breakpoint value returns its stop color exactly (5.7).
-- The ramp is the viridis sequential scale, which is readable under the common color-vision deficiencies. Dark means more congested, which reads well on a light basemap. The breakpoints are hypotheses (A-18): the metrics are whole-run averages and the measured baseline tops out at 37.54 %, so the first 0 to 75 % ramp could not tell 0.04 % from 6.8 %. The loader (`session/edge-metrics.ts`) checks the SHA-256 against `artifactChecksums`, parses with the `EdgeMetrics` contract and requires the run's `networkRevisionId`; any failure keeps the toggle disabled and logs `PLAYBACK_CHECKSUM_MISMATCH` or `PLAYBACK_EDGE_METRICS_UNAVAILABLE`.
-- The Congestion_Layer computes one color per edge with `colorForValue` and writes it into a `color` property of the roads GeoJSON. The paint uses `['get', 'color']`, so the tested function is the function that draws, and no other input reaches the color (5.6).
+- The type keeps the name `ColorRamp` and the constant `DEFAULT_CONGESTION_RAMP` so that consumers and the spec IDs stay stable, but the scale is discrete: `rampPosition` and the per-channel interpolation are gone. `colorForValue` and `opacityForValue` return the color and opacity of `levelForValue`, or `noDataColor` and `noDataOpacity` for `undefined` or a non-finite value (5.4). A breakpoint value belongs to the level that starts there (5.7, 28.1).
+- Four levels on the same metric, `occupancyPercent`, a whole-run mean per edge (A-18). Free-flowing is green, Moderate yellow, Heavy orange and Congested red, in muted navigation-app tones. WCAG relative luminance falls strictly with the level (0.565, 0.519, 0.383, 0.202), so the order reads under red/green deficiencies, and the legend names every level and its range in text; color is never the only carrier (28.3). The breakpoints (2, 10, 25 %) are hypotheses (A-18): with whole-run averages, 628 of the 645 measured edges are Free-flowing, so a mostly green map is the expected result.
+- **Paint (28.2).** `line-width` is `['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 4]`, `line-color` is `['get', 'color']`, `line-opacity` is `['get', 'opacity']` (0.55 to 0.7 per level, 0.25 for No data), `line-blur` is 0.4, `line-cap` and `line-join` are `round`. No casing, no glow, no animation, no per-frame work.
+- **Layer order (28.4).** Bottom to top: base map, scene lane and junction surfaces, **congestion**, scene markings (solid, dashed), arrows, signal heads, highlight, buildings, pedestrians, vehicles, telemetry, base-map symbols. `chooseCongestionAnchor` inserts the overlay before the first of `scene-marking-solid`, `scene-marking-dashed`, `scene-arrows` and the playback layers that exists. `mountScene` calls `moveLayer(congestion, scene-marking-solid)` after it adds layers below an already mounted overlay (the scene anchors below the lowest playback layer, which is the overlay).
+- **Controls (28.6, 28.7).** `CongestionSwitch` is a `Button` with `role="switch"`, `aria-checked`, `aria-labelledby` the "Congestion overlay" label and a visible On or Off pill; it is disabled, Off and `aria-checked="false"` without per-edge metrics. `CongestionLegend` lists one row per level (line swatch in the level color and opacity, name, range), No data, the whole-run note and the disclaimer. Strings are `ui.congestion.*` in `ui/overlay-catalog.ts`. No second legend chip is added: the existing `StatusChips` badge "Congestion layer on" already shows on the map.
+- The Congestion_Layer computes one color and one opacity per edge with `colorForValue` and `opacityForValue` and writes them into `color` and `opacity` properties of the roads GeoJSON. The paint uses `['get', 'color']`, so the tested function is the function that draws, and no other input reaches the color (5.6).
 
 ### Playback_Module components
 
@@ -1320,11 +1323,17 @@ Target: `createSimulationClock`, `interpolateAt`. **Validates: Requirements 4.11
 
 Target: `interpolateAt`, `createInterpolator`. **Validates: Requirements 4.12**
 
-### Property 7: The congestion ramp is monotonic and exact at breakpoints
+### Property 7: The congestion level scale is monotonic and exact at breakpoints
 
-*For any* generated ramp (2 to 8 stops, strictly increasing finite values, random hex colors) and any two finite values `a ≤ b`, `rampPosition(r, a) ≤ rampPosition(r, b)`, and both lie in `[0, stops.length − 1]`. *For any* stop `k`, `colorForValue(r, stops[k].value)` equals `stops[k].color`. *For any* `undefined` or non-finite value, `colorForValue` returns `noDataColor`.
+*For any* generated scale (2 to 8 levels, strictly increasing finite lower bounds, random hex colors and opacities) and any two finite values `a ≤ b`, `levelForValue(r, a) ≤ levelForValue(r, b)`, and both lie in `[0, levels.length − 1]`. *For any* level `k`, the value `levels[k].from` maps to level `k` with exactly `levels[k].color` and `levels[k].opacity`, and the largest double below it maps to level `max(0, k − 1)`. *For any* value, `colorForValue` returns one of the level colors (no blend). *For any* `undefined` or non-finite value, `levelForValue` is `undefined` and `colorForValue` and `opacityForValue` return `noDataColor` and `noDataOpacity`.
 
-Target: `rampPosition`, `colorForValue`. **Validates: Requirements 5.7** (and 5.1, 5.4)
+Target: `levelForValue`, `colorForValue`, `opacityForValue`. **Validates: Requirements 5.7** (and 5.1, 5.4, 28.5). Amended in place from the interpolated ramp version; the properties it asserted (monotonic, exact at breakpoints, no data) all still hold and are checked on discrete levels, plus the "just under" and "no blend" checks.
+
+### Property 49: The default traffic levels are ordered, exact at their boundaries and semi-transparent
+
+*For any* two finite values `a ≤ b`, the default scale puts `a` on a level not above `b`'s, paints `b` with its level's color and opacity, never paints the higher value lighter (WCAG relative luminance does not increase with the value), draws every level below opacity 1, and draws No data fainter than every level; and 1.999, 2, 9.999, 10, 24.999 and 25 fall on levels 0, 1, 1, 2, 2 and 3.
+
+Target: `levelForValue`, `colorForValue`, `opacityForValue`, `relativeLuminance` with `DEFAULT_CONGESTION_RAMP`. **Validates: Requirements 28.1, 28.3, 28.5**
 
 ### Property 8: Decoding preserves every vehicle and frame value
 
@@ -1697,7 +1706,7 @@ pnpm --filter @simtj/web bench:playback -- --view 2d   # Replay 2D benchmark (Re
 | PB-7 | Low-fps fallback | Reduce the vehicle count with a stable hash subset. No lower-detail mesh. | A second mesh level. Little gain for 1 to 3 box meshes. |
 | PB-8 | Autoplay and end | Replays open paused for everyone. `play()` at the end restarts from 0. | Autoplay when reduced motion is off. |
 | PB-9 | Context restore | "Reload 3D view" remounts the map subtree and keeps chunks and clock. | Rebuild the renderer in place on `webglcontextrestored`. |
-| PB-10 | Congestion colors | Precomputed per edge with `colorForValue` into a GeoJSON property. | A MapLibre `interpolate` expression, which would leave the drawn color untested. |
+| PB-10 | Congestion colors | Precomputed per edge with `colorForValue` (and `opacityForValue`) into GeoJSON properties; the paint reads `['get', 'color']` and `['get', 'opacity']`. The level scale is discrete (Requirement 28). | A MapLibre `interpolate` or `step` expression, which would leave the drawn color untested. Zoom-dependent width stays a MapLibre `interpolate` because it is geometry, not data. |
 | PB-11 | Telemetry source | Listen to bus events and the `realtime.runState` slot only, emitted by the Realtime_Controller that the shell Realtime_Host starts (A-17, 15.3, 15.4). Show LIVE only when samples arrive. | Playback opens its own MQTT client or starts the controller. Rejected: it duplicates `realtime-mqtt` and breaks 15.4. |
 | PB-12 | Label while loading | `REPLAY` from the moment a Replayable_Run is opened, with "Loading replay data" status. | `NO_RUN` until the first chunk decodes. |
 | PB-13 | Benchmark fixture | A seeded synthetic fixture generated at run time (not committed) for local runs, and a real `dev` run for G4 evidence. | A committed fixture of about 10 to 30 MB, which `.gitignore` rules discourage. |

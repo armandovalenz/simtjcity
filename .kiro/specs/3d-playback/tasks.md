@@ -205,7 +205,7 @@ Tasks 37 to 45 below are new and all open (`[ ]`). They implement Requirements 2
     - **Validates: Requirements 8.2, 8.3**
 
 - [x] 8. Congestion ramp (P1; A-01 resolved by A-18, breakpoints re-measured)
-  - [x] 8.1 Implement `src/congestion-ramp.ts`
+  - [x] 8.1 Implement `src/congestion-ramp.ts` (superseded by task 50: four discrete levels)
     - `ColorStop`, `ColorRamp`, `DEFAULT_CONGESTION_RAMP` (viridis stops on `occupancyPercent` as in design, `noDataColor '#9E9E9E'`), `rampPosition` (clamped, linear inside each segment) and `colorForValue` (`noDataColor` for `undefined` or non-finite; per-channel sRGB interpolation; exact stop color at a breakpoint).
     - _Requirements: 5.1, 5.4, 5.6, 5.7_
 
@@ -992,6 +992,15 @@ Owner of every task below is `3d-agent` unless the task names another owner. Tas
     - _Requirements: 27.2 to 27.4, 27.7 to 27.11, 27.13, 27.14_
   - [x] 49.6 Browser test `layers/vehicle-layer.selection.browser.test.ts` (ring placement, pulse, Reduced_Motion, disposal). **Written, not run**: no browser in the authoring session; run it with `pnpm --filter @simtj/web test:browser`.
   - [ ] 49.7 Human checks, not automated: the comfort check of the follow entry constants (zoom 17.5, threshold 16.5), the visual check of the ring and card on the benchmark machine, and the fps cost of the ring (record in `PERFORMANCE.md`; no number is claimed here).
+- [x] 50. Subtle traffic-level congestion overlay (Requirement 28, amends Requirement 5)
+  - [x] 50.1 Update the spec first: Requirement 28, amend 5.1, 5.2, 5.4 and 5.7, A-18, the design "Congestion levels" section, Property 7 (in place) and Property 49, PB-10.
+  - [x] 50.2 Playback_Core: `congestion-ramp.ts` becomes four discrete levels (`levelForValue`, `colorForValue`, `opacityForValue`, `relativeLuminance`, `DEFAULT_CONGESTION_RAMP` with breakpoints 0, 2, 10, 25); `arbColorRamp` generates levels; Property 7 updated in place (`congestion-ramp.property-7.test.ts`); Property 49 in `congestion-levels.property-49.test.ts`.
+    - _Requirements: 5.1, 5.4, 5.7, 28.1, 28.3, 28.5_
+  - [x] 50.3 Layers and controls: thin zoom-width, semi-transparent, low-blur paint with `color` and `opacity` from the GeoJSON, `chooseCongestionAnchor` (below markings), `moveLayer` in `mountScene`, `CongestionSwitch`, `CongestionLegend` with level rows, `ui.congestion.*` catalog keys in en-US and es-MX.
+    - _Requirements: 5.2, 5.5, 28.2, 28.4, 28.6, 28.7, 28.8_
+  - [x] 50.4 Tests: `layers.test.tsx` (paint, order, legend rows, switch), `scene-layers.test.ts` (overlay moved under markings), `replay-overlays.test.tsx` and `congestion.browser.test.tsx` updated to the switch and the levels. **The browser test was updated but not run** (no browser in this session).
+  - [ ] 50.5 Human check, not automated: the look of the overlay over the roads, the lane markings and the 3D buildings at zoom 13 to 18 (width, opacity, color on the real basemap), the tint of the colors under a color-vision-deficiency simulator, and whether 2 %, 10 % and 25 % read well on a second measured run (A-18).
+
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.
@@ -1064,7 +1073,8 @@ Owner of every task below is `3d-agent` unless the task names another owner. Tas
     { "id": 49, "tasks": ["49.1"] },
     { "id": 50, "tasks": ["49.2"] },
     { "id": 51, "tasks": ["49.3", "49.4"] },
-    { "id": 52, "tasks": ["49.5", "49.6", "49.7"] }
+    { "id": 52, "tasks": ["49.5", "49.6", "49.7"] },
+    { "id": 53, "tasks": ["50.1", "50.2", "50.3", "50.4", "50.5"] }
   ]
 }
 ```

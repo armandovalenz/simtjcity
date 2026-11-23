@@ -252,7 +252,10 @@ describe('the scene in PlaybackView', () => {
     expect(sceneLayers()).toEqual([]);
     expect(sceneSources()).toEqual([]);
     expect(map().hasLayer('simtj-pb-vehicles')).toBe(false);
-    expect(screen.queryByRole('switch')).toBeNull();
+    // No scene switches; the congestion overlay switch is a separate control.
+    expect(screen.queryByRole('switch', { name: 'Lanes and markings' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Direction arrows' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Traffic signals' })).toBeNull();
   });
 
   it('removes its sources and layers when the view unmounts (12.5)', async () => {

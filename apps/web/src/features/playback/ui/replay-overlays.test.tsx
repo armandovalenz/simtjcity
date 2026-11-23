@@ -135,7 +135,7 @@ describe('layout: everything lives inside one map frame, in tab order', () => {
   it('puts the left panel content where it belongs: congestion, terrain, layers, pedestrians', async () => {
     await open();
     const left = within(screen.getByRole('complementary', { name: 'Analysis and scene' }));
-    expect(left.getByRole('button', { name: 'Congestion' })).toBeTruthy();
+    expect(left.getByRole('switch', { name: 'Congestion overlay' })).toBeTruthy();
     expect(left.getByRole('button', { name: 'Terrain' })).toBeTruthy();
     expect(left.getByRole('button', { name: 'Ambient pedestrians (decorative)' })).toBeTruthy();
     expect(left.getByRole('button', { name: 'Show busiest area' })).toBeTruthy();
@@ -145,9 +145,9 @@ describe('layout: everything lives inside one map frame, in tab order', () => {
     const toggle = screen.getByRole('button', { name: 'Analysis and scene' });
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByRole('button', { name: 'Congestion' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Congestion overlay' })).toBeNull();
     fireEvent.click(toggle);
-    expect(screen.getByRole('button', { name: 'Congestion' })).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'Congestion overlay' })).toBeTruthy();
     const camera = screen.getByRole('button', { name: 'Camera', expanded: true });
     fireEvent.click(camera);
     expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();

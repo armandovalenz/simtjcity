@@ -15,7 +15,7 @@ clock: time and I/O are injected by the feature in `apps/web/src/features/playba
 | `height`                              | Height_Placement: terrain exaggeration applied once, last-height memory                |
 | `grouper`, `vehicle-meshes`           | Partition by rendered type; renderer-free mesh specs, Generic_Mesh                     |
 | `chunk-plan`                          | Which chunks to hold for the playhead, which to evict                                  |
-| `congestion-ramp`                     | Viridis ramp for the Congestion_Layer (P1; breakpoints measured, requirements A-18) |
+| `congestion-ramp`                     | Four discrete traffic levels for the Congestion_Layer (P1; breakpoints 2, 10, 25 % on whole-run `occupancyPercent`, requirements A-18, Requirement 28) |
 | `icon-class`                          | Replay 2D icon classes (no motorcycle), `iconClassFor`, `legendEntries`                |
 | `replay-frame`                        | `buildReplayFeatures`: one point feature per vehicle state                             |
 | `view-switch`                         | `switchViewMode`: changes only the 2D/3D mode                                          |

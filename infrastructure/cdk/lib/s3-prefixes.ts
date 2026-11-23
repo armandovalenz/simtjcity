@@ -65,6 +65,10 @@ export const S3_PATTERNS = {
   runOutputs: 'projects/*/runs/*/outputs/*',
   ai: 'projects/*/ai/*',
   comparison: 'projects/*/comparisons/*',
+  // Citywide transit catalog (DC-34): not project-scoped. Display artifacts and the manifest
+  // only; the publisher is offline, so no role is granted any write.
+  transitCatalogDisplay: 'transit/catalogs/*/display/*',
+  transitCatalogManifest: 'transit/catalogs/*/manifest.json',
   // Whole-project pattern; only the Project_Delete_Worker may delete on it (22.4, 22.6).
   project: 'projects/*',
   // Self_Cleanup patterns (3.16): each equals `toIamPattern` of its single Key_Builder template.

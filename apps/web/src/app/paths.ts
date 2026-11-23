@@ -5,6 +5,8 @@
 // list does not, and every signed-in role (and the no-role page) can reach it. `/` redirects to it.
 import { ADMIN_ROUTE, ROUTE_PERMISSION_TABLE, type TabId } from './guard/route-permissions';
 export const HOME_PATH = '/projects';
+/** The About page. Public, so the sign-in screen can link to it. */
+export const ABOUT_PATH = '/about';
 const TAB_ROUTE = {
   overview: 'overview',
   plan: 'editor',

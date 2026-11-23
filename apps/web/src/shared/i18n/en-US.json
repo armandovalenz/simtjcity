@@ -47,7 +47,8 @@
     "languageCurrent": "Language: {name}",
     "home": "Home",
     "homeLink": "SimTJ City, home",
-    "changeProject": "Change project"
+    "changeProject": "Change project",
+    "about": "About"
   },
   "titles": {
     "signIn": "Sign in",
@@ -64,7 +65,8 @@
     "notFound": "Page not found",
     "noRole": "No role assigned",
     "configError": "Not configured",
-    "runs": "Runs"
+    "runs": "Runs",
+    "about": "About SimTJCity"
   },
   "labels": {
     "syntheticDemand": "SYNTHETIC DEMAND",
@@ -918,5 +920,42 @@
     "baselineVersion": "Baseline {runId}: scenario version {scenarioVersionId}",
     "candidateVersion": "Candidate {runId}: scenario version {scenarioVersionId}",
     "summaryLabel": "{goal}, {locale}, {createdAt}"
+  },
+  "about": {
+    "description": "SimTJCity is a traffic intervention sandbox over Tijuana street geometry. It explores the potential effects of street changes and does not predict outcomes.",
+    "disclaimer": "Traffic demand is synthetic and every result is simulated. Neither shows observed city conditions.",
+    "creator": "Created by Armando Valenzuela.",
+    "creditsHeading": "Software and data credits",
+    "creditsIntro": "SimTJCity builds on the projects below. Names and licenses are shown as published.",
+    "groupSoftware": "Software",
+    "groupData": "Map data",
+    "groupServices": "Cloud services and AI",
+    "groupAssets": "3D models",
+    "assetsNote": "Every 3D model is released under CC0 1.0, which asks for no credit. It is given here with thanks.",
+    "opensInNewTab": ", opens in a new tab",
+    "backLink": "Back to the app",
+    "role_sumo": "Traffic microsimulation engine",
+    "role_openStreetMap": "Street geometry and map data",
+    "role_mapTiler": "Base map tiles and terrain",
+    "role_mapLibre": "Map rendering",
+    "role_threeJs": "3D vehicle rendering",
+    "role_react": "User interface",
+    "role_lucide": "Interface icons",
+    "role_inter": "Body typeface",
+    "role_spaceGrotesk": "Headline typeface",
+    "role_pyproj": "Coordinate projection",
+    "role_shapely": "Geometry operations",
+    "role_pyosmium": "Reading OpenStreetMap files",
+    "role_strands": "Framework for the planning and evaluation agents",
+    "role_agentCore": "Runtime for the planning and evaluation agents",
+    "role_aws": "Cloud hosting: Lambda, Step Functions, ECS Fargate, IoT Core, Cognito, S3, DynamoDB, CloudFront",
+    "role_kenney": "3D vehicle models",
+    "role_quaternius": "3D vehicle and animal models and walking animations",
+    "role_rgsdev": "3D vehicle models",
+    "role_eracoon": "3D vehicle models",
+    "role_kayLousberg": "3D models",
+    "role_aliceCassie": "3D motorcycle model",
+    "role_makeHuman": "3D ambient pedestrian models",
+    "licenseLine": "License: {license}"
   }
 }

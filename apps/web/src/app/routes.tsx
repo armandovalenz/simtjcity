@@ -19,6 +19,7 @@ import { PublicShell } from './layout/PublicShell';
 import type { TitleRouteId } from './layout/RouteFocus';
 import { LiveRunPage } from './live/LiveRunPage';
 import { MembersPage } from './members/MembersPage';
+import { AboutPage } from './pages/AboutPage';
 import { NoRolePage } from './pages/NoRolePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProjectOverview } from './projects/ProjectOverview';
@@ -70,9 +71,11 @@ function routeTree({ fallbackMode, onSignOut }: AppRoutesProps): ReactElement {
     </RouteGuard>
   );
 
-  const publicRoute = (routeId: TitleRouteId, children: ReactNode): ReactElement => (
+  const publicRoute = (routeId: TitleRouteId, children: ReactNode, wide = false): ReactElement => (
     <RouteGuard notFound={notFound} noRole={noRole}>
-      <PublicShell routeId={routeId}>{children}</PublicShell>
+      <PublicShell routeId={routeId} {...(wide ? { wide: true } : {})}>
+        {children}
+      </PublicShell>
     </RouteGuard>
   );
 
@@ -111,6 +114,7 @@ function routeTree({ fallbackMode, onSignOut }: AppRoutesProps): ReactElement {
       <Route path="/sign-in" element={publicRoute('signIn', <SignInPage />)} />
       <Route path="/auth/callback" element={publicRoute('callback', <CallbackPage />)} />
       <Route path="/signed-out" element={publicRoute('signedOut', <SignedOutPage />)} />
+      <Route path="/about" element={publicRoute('about', <AboutPage />, true)} />
       <Route path="/" element={<Navigate to="/projects" replace />} />
       <Route path="/projects" element={guarded('projects', <ProjectPicker />)} />
       <Route

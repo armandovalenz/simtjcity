@@ -4,7 +4,6 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 import type { LegendRow, TransitMessage } from '@simtj/playback';
 import { Icon, useT, type IconName } from '../../../shared';
-import { useSceneT } from './scene-catalog';
 
 // Shape plus color: the icon names the class, the swatch repeats the layer color.
 function iconFor(key: string): IconName {
@@ -29,7 +28,6 @@ export function VehicleClassLegend({
   embedded = false,
 }: VehicleClassLegendProps): ReactElement {
   const t = useT();
-  const st = useSceneT();
   return (
     <section
       aria-labelledby="pb-scene-legend-title"
@@ -41,7 +39,7 @@ export function VehicleClassLegend({
     >
       <h3 id="pb-scene-legend-title" className="m-0 mb-1 font-medium">
         <Icon name="layers" size={14} className="me-1 inline align-text-bottom" />
-        {st('scene.legendTitle')}
+        {t('playback.scene.legendTitle')}
       </h3>
       <ul className="m-0 list-none p-0">
         {rows.map((row) => (
@@ -53,7 +51,7 @@ export function VehicleClassLegend({
               style={{ backgroundColor: row.color }}
             />
             <span>
-              {st('scene.legendRow', { label: t(row.labelKey), count: String(row.count) })}
+              {t('playback.scene.legendRow', { label: t(row.labelKey), count: String(row.count) })}
             </span>
           </li>
         ))}
@@ -62,16 +60,16 @@ export function VehicleClassLegend({
         <div className="mt-2 flex flex-col gap-1">
           <p className="m-0">
             {transit === 'noTransitLines'
-              ? st('scene.noTransit')
+              ? t('playback.scene.noTransit')
               : transit === 'transitUndetermined'
-                ? st('scene.transitUndetermined')
-                : st('scene.transitNoBus')}
+                ? t('playback.scene.transitUndetermined')
+                : t('playback.scene.transitNoBus')}
           </p>
           {transit === 'noTransitLines' ? (
             <p className="m-0 text-muted">
-              {st('scene.transitHint')}{' '}
+              {t('playback.scene.transitHint')}{' '}
               <Link to={editorHref} className="underline">
-                {st('scene.transitHintLink')}
+                {t('playback.scene.transitHintLink')}
               </Link>
             </p>
           ) : null}

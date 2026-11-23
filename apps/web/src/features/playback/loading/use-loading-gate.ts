@@ -15,7 +15,7 @@ import {
   type LoadStepId,
 } from '@simtj/playback';
 import type { ChunkProgress } from '../chunks/chunk-loader';
-import { FLAVOUR_KEYS } from './loading-catalog';
+import { FLAVOUR_KEYS } from './flavour-keys';
 
 /** The subset of `ModelsState` and `PedestrianModelsState` the dialog reads. */
 export interface ModelsLoadView {

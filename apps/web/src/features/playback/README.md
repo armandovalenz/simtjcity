@@ -23,6 +23,5 @@ inside the map for a replayable run only.
 - Signals: the only source of a head color is the Signal_Timeline at the Simulation_Clock time. A run
   without `signalStateKeys` (or a chunk that fails its checksum or contract) is Poles_Only_Mode with
   the unavailable note; nothing is ever derived from vehicles or a fixed cycle.
-- Strings: `scene-catalog.ts` holds the `playback.scene.*` strings until the shell catalog has them
-  (request X-01); the shell value wins once it exists.
+- Strings: `playback.scene.*` and `playback.loading.*` live in the shell catalog (`src/shared/i18n/*.json`); the feature has no local catalog.
 - The areaId for the artifact endpoint comes from the run's scenario (`scenariosGet`), as in `use-roads`.

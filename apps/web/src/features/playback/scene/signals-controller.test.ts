@@ -275,7 +275,6 @@ describe('no fabricated signal state (16.3)', () => {
     const banned =
       /\b(speedMps|headingDeg|getHours|Date\.now|new Date|phaseCycle|cycleSeconds|setTimeout)\b/;
     for (const [file, text] of sources) {
-      if (file === 'scene-catalog.ts') continue;
       expect(banned.test(text), file).toBe(false);
     }
   });

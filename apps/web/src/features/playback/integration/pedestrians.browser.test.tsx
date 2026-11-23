@@ -7,11 +7,15 @@ import type { Map as MlMap } from 'maplibre-gl';
 import { Matrix4, Vector3 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { installEventBus } from '../../../shared/events/use-bus';
+import enUS from '../../../shared/i18n/en-US.json';
 import { LAYER_IDS } from '../layers/layer-ids';
 import type { PedestrianLayer } from '../layers/pedestrian-layer';
 import type { VehicleLayer } from '../layers/vehicle-layer';
 import { loadRealFixture, renderBrowserPlayback } from '../testing/browser-harness';
 import { drawnMatrices } from '../testing/vehicle-instances';
+
+// Read from the shared catalog so the test follows copy changes.
+const PEDESTRIAN_LABEL = (enUS.playback as Record<string, string>)['pedestrians.label'] as string;
 
 const captured = vi.hoisted(() => ({ maps: [] as unknown[] }));
 vi.mock('../../../shared/map/maplibre', async (importOriginal) => {
@@ -106,9 +110,7 @@ describe('Feature: 3d-playback, ambient pedestrians with the vehicles', () => {
     expect(pedestrians.drawStats().mode).toBe('models');
     expect(pedestrians.drawStats().people).toBeGreaterThan(0);
     // The label over the map and the Scene_Summary line both carry the text (23.9).
-    expect(screen.getAllByText('Ambient pedestrians, not simulated').length).toBeGreaterThanOrEqual(
-      2,
-    );
+    expect(screen.getAllByText(PEDESTRIAN_LABEL).length).toBeGreaterThanOrEqual(2);
     // The pedestrians read no traffic: the vehicles are drawn exactly as before.
     expect(vehicleMatrices(vehicles)).toEqual(without);
   }, 90_000);
@@ -202,7 +204,7 @@ describe('Feature: 3d-playback, ambient pedestrians with the vehicles', () => {
       expect(h.calls.filter((c) => c.url.includes('/artifacts/sidewalks'))).toHaveLength(1);
       expect(screen.getByTestId('pedestrian-note').textContent).toContain(note);
       expect(screen.getByTestId('pedestrian-summary-note').textContent).toContain(note);
-      expect(screen.getAllByText('Ambient pedestrians, not simulated').length).toBeGreaterThan(0);
+      expect(screen.getAllByText(PEDESTRIAN_LABEL).length).toBeGreaterThan(0);
       const mounted = implementation(map, LAYER_IDS.pedestrians) as PedestrianLayer;
       await untilFiguresDrawn(mounted, map);
       const gl = map.getCanvas().getContext('webgl2') as WebGL2RenderingContext;

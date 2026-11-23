@@ -5,7 +5,6 @@ import type { SceneSummaryModel } from '@simtj/playback';
 import { Panel, useT } from '../../../shared';
 import { PEDESTRIAN_NOTE_KEY } from '../pedestrians/PedestrianLabel';
 import type { PedestrianNote } from '../pedestrians/use-pedestrian-session';
-import { useSceneT } from '../scene/scene-catalog';
 
 /** The summary section without the card chrome, for the floating panel. */
 function PlainSection(props: ComponentProps<'section'>): ReactElement {
@@ -34,7 +33,6 @@ export function SceneSummary({
   ambientNote?: PedestrianNote;
 }): ReactElement {
   const t = useT();
-  const st = useSceneT();
   const { selected, camera, scene } = model;
   const Shell = embedded ? PlainSection : Panel;
   return (
@@ -95,7 +93,7 @@ export function SceneSummary({
             </dd>
             {model.ambient.dogs === undefined || model.ambient.dogs === 0 ? null : (
               <dd className="m-0" data-testid="pedestrian-summary-pets">
-                {st('scene.ambientPets', { count: String(model.ambient.dogs) })}
+                {t('playback.scene.ambientPets', { count: String(model.ambient.dogs) })}
               </dd>
             )}
             {ambientNote === null ? null : (
@@ -146,36 +144,38 @@ export function SceneSummary({
           {scene.mode === 'ABSENT' ? null : (
             <>
               <p className="m-0">
-                {st('scene.laneSummary', {
+                {t('playback.scene.laneSummary', {
                   lanes: String(scene.lanes),
-                  junctions: String(scene.junctions),
+                  intersections: String(scene.junctions),
                 })}
               </p>
               <p className="m-0">
-                {st('scene.signalizedSummary', { count: String(scene.signalizedJunctions) })}
+                {t('playback.scene.signalizedSummary', {
+                  count: String(scene.signalizedJunctions),
+                })}
               </p>
               <p className="m-0">
                 {scene.mode === 'NO_SIGNALS'
-                  ? st('scene.noSignals')
+                  ? t('playback.scene.noSignals')
                   : scene.mode === 'STATES' && scene.signalCounts !== null
-                    ? st('scene.signalSummary', {
+                    ? t('playback.scene.signalSummary', {
                         red: String(scene.signalCounts.red),
                         yellow: String(scene.signalCounts.yellow),
                         green: String(scene.signalCounts.green),
                         off: String(scene.signalCounts.off),
                         unknown: String(scene.signalCounts.unknown),
                       })
-                    : st('scene.signalsUnavailable')}
+                    : t('playback.scene.signalsUnavailable')}
               </p>
               {scene.mode === 'NO_SIGNALS' ? null : (
-                <p className="m-0 text-muted">{st('scene.schematicHeads')}</p>
+                <p className="m-0 text-muted">{t('playback.scene.schematicHeads')}</p>
               )}
             </>
           )}
           {scene.transit === 'noTransitLines' ? (
-            <p className="m-0">{st('scene.noTransit')}</p>
+            <p className="m-0">{t('playback.scene.noTransit')}</p>
           ) : null}
-          <p className="m-0 text-muted">{st('scene.simulatedNote')}</p>
+          <p className="m-0 text-muted">{t('playback.scene.simulatedNote')}</p>
         </div>
       )}
       {model.terrainNote ? (

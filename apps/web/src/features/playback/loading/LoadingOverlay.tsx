@@ -3,9 +3,9 @@
 // classes, no inline styles). It is not modal: no focus trap, the rest of the page stays usable.
 import { useId, type ReactElement } from 'react';
 import { megabytes, type LoadProgress, type LoadStep, type LoadStepStatus } from '@simtj/playback';
-import { Button, Icon } from '../../../shared';
+import { Button, Icon, useT, type MessageKey } from '../../../shared';
 import { cx } from '../../../shared/ui/cx';
-import { FLAVOUR_KEYS, useLoadingT, type LoadingKey } from './loading-catalog';
+import { FLAVOUR_KEYS } from './flavour-keys';
 
 export interface LoadingOverlayProps {
   steps: readonly LoadStep[];
@@ -22,16 +22,16 @@ export interface LoadingOverlayProps {
   onFocusInside?: (inside: boolean) => void;
 }
 
-const STEP_KEY: Readonly<Record<LoadStep['id'], LoadingKey>> = {
-  replay: 'loading.step.replay',
-  vehicles: 'loading.step.vehicles',
-  people: 'loading.step.people',
+const STEP_KEY: Readonly<Record<LoadStep['id'], MessageKey>> = {
+  replay: 'playback.loading.step.replay',
+  vehicles: 'playback.loading.step.vehicles',
+  people: 'playback.loading.step.people',
 };
-const STATE_KEY: Readonly<Record<LoadStepStatus, LoadingKey>> = {
-  pending: 'loading.state.pending',
-  active: 'loading.state.active',
-  done: 'loading.state.done',
-  failed: 'loading.state.failed',
+const STATE_KEY: Readonly<Record<LoadStepStatus, MessageKey>> = {
+  pending: 'playback.loading.state.pending',
+  active: 'playback.loading.state.active',
+  done: 'playback.loading.state.done',
+  failed: 'playback.loading.state.failed',
 };
 
 function Spinner({ reducedMotion }: { reducedMotion: boolean }): ReactElement {
@@ -95,21 +95,21 @@ function StepIcon({
 }
 
 export function LoadingOverlay(p: LoadingOverlayProps): ReactElement {
-  const t = useLoadingT();
+  const t = useT();
   const headingId = useId();
   const compact = p.compact === true;
   const percent = Math.round(p.progress.fraction * 100);
   const valueText = p.progress.determinate
-    ? t('loading.progressValue', { percent: String(percent) })
-    : t('loading.progressUnknown');
+    ? t('playback.loading.progressValue', { percent: String(percent) })
+    : t('playback.loading.progressUnknown');
   const flavour = FLAVOUR_KEYS[p.flavourIndex % FLAVOUR_KEYS.length] ?? FLAVOUR_KEYS[0];
   const bytesText = (s: LoadStep): string | null => {
     if (s.totalBytes === null) {
       return s.loadedBytes > 0
-        ? t('loading.bytesUnknown', { loaded: megabytes(s.loadedBytes) })
+        ? t('playback.loading.bytesUnknown', { loaded: megabytes(s.loadedBytes) })
         : null;
     }
-    return t('loading.bytes', {
+    return t('playback.loading.bytes', {
       loaded: megabytes(Math.min(s.loadedBytes, s.totalBytes)),
       total: megabytes(s.totalBytes),
     });
@@ -139,21 +139,21 @@ export function LoadingOverlay(p: LoadingOverlayProps): ReactElement {
         {compact ? null : (
           <div className="mb-4">
             <p className="m-0 font-headline text-xl font-semibold tracking-tight">
-              {t('loading.title')}
+              {t('playback.loading.title')}
             </p>
             <p className="m-0 text-sm" data-testid="loading-subline">
-              {t('loading.subline')}
+              {t('playback.loading.subline')}
             </p>
           </div>
         )}
         <h2 id={headingId} className="m-0 mb-3 text-base font-medium">
-          {t(compact ? 'loading.headingCompact' : 'loading.heading')}
+          {t(compact ? 'playback.loading.headingCompact' : 'playback.loading.heading')}
         </h2>
         {p.progress.determinate ? (
           <progress
             max={100}
             value={percent}
-            aria-label={t('loading.progressLabel')}
+            aria-label={t('playback.loading.progressLabel')}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percent}
@@ -166,7 +166,7 @@ export function LoadingOverlay(p: LoadingOverlayProps): ReactElement {
         ) : (
           <div
             role="progressbar"
-            aria-label={t('loading.progressLabel')}
+            aria-label={t('playback.loading.progressLabel')}
             aria-valuetext={valueText}
             className="h-2.5 w-full overflow-hidden rounded-full border border-line-strong bg-line"
           >
@@ -202,9 +202,9 @@ export function LoadingOverlay(p: LoadingOverlayProps): ReactElement {
         {p.canSkip ? (
           <div className="mt-4 flex flex-col items-start gap-1">
             <Button onClick={p.onSkip} data-testid="loading-skip">
-              {t('loading.skip')}
+              {t('playback.loading.skip')}
             </Button>
-            <p className="m-0 text-xs">{t('loading.skipHint')}</p>
+            <p className="m-0 text-xs">{t('playback.loading.skipHint')}</p>
           </div>
         ) : null}
       </div>

@@ -16,12 +16,13 @@ The template segments contain no ``latest``, date or other mutable segment (22.7
 
 import re
 
-from simtj_contracts._generated.constants import ID_PATTERNS
+from simtj_contracts._generated.constants import ID_PATTERNS, TRANSIT_CATALOG_VERSION_PATTERN
 
 _ID_PATTERNS: dict[str, re.Pattern[str]] = {
     prefix: re.compile(pattern) for prefix, pattern in ID_PATTERNS.items()
 }
 
+_TRANSIT_CATALOG_VERSION_RE = re.compile(TRANSIT_CATALOG_VERSION_PATTERN)
 # `v` followed by exactly 6 digits, never `v000000` (19.2, RF-27).
 _SCENARIO_VERSION_ID_PATTERN = re.compile(r"^v[0-9]{6}$")
 _FIRST_VERSION_ID_FLOOR = "v000000"
@@ -67,6 +68,16 @@ def _assert_scenario_version_id(argument: str, value: object) -> str:
         or _has_forbidden_chars(value)
         or _SCENARIO_VERSION_ID_PATTERN.match(value) is None
         or value == _FIRST_VERSION_ID_FLOOR
+    ):
+        raise KeyBuilderError(argument)
+    return value
+
+
+def _assert_catalog_version(argument: str, value: object) -> str:
+    if (
+        not isinstance(value, str)
+        or _has_forbidden_chars(value)
+        or _TRANSIT_CATALOG_VERSION_RE.match(value) is None
     ):
         raise KeyBuilderError(argument)
     return value
@@ -282,6 +293,24 @@ def comparison_result_key(*, project_id: str, comparison_id: str) -> str:
     pid = _assert_id("projectId", project_id, "prj")
     cid = _assert_id("comparisonId", comparison_id, "cmp")
     return f"projects/{pid}/comparisons/{cid}/result.json"
+
+
+# --- Transit catalog keys: citywide, not project-scoped (DC-34) ---------------
+def _transit_catalog_key(catalog_version: str, leaf: str) -> str:
+    cv = _assert_catalog_version("catalogVersion", catalog_version)
+    return f"transit/catalogs/{cv}/{leaf}"
+
+
+def transit_catalog_manifest_key(*, catalog_version: str) -> str:
+    return _transit_catalog_key(catalog_version, "manifest.json")
+
+
+def transit_catalog_routes_display_key(*, catalog_version: str) -> str:
+    return _transit_catalog_key(catalog_version, "display/routes.geojson")
+
+
+def transit_catalog_terminals_display_key(*, catalog_version: str) -> str:
+    return _transit_catalog_key(catalog_version, "display/terminals.geojson")
 
 
 # --- DynamoDB key values (Requirement 26, DC-19) ----------------------------

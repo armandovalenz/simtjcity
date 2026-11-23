@@ -835,6 +835,7 @@ SIMULATED = "SIMULATED"
 PRECOMPUTED = "PRECOMPUTED"
 SYNTHETIC_DEMAND_LIMITATION = "Demand is synthetic: OD volumes are assumptions, not observed traffic. Do not infer measured city effects."
 SERVICE_REGION_BBOX_WGS84 = (-117.13, 32.27, -116.55, 32.58)
+TRANSIT_CATALOG_VERSION_PATTERN = "^transit-catalog-[0-9a-f]{12}$"
 CURRENT_SCHEMA_VERSION = MappingProxyType(
     {
         "Project": "1.0.0",

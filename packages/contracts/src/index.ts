@@ -11,6 +11,7 @@ export * from './constants/labels.js';
 export * from './constants/metrics.js';
 export * from './constants/comparison.js';
 export * from './constants/service-region.js';
+export * from './constants/transit-catalog.js';
 export * from './demand/vehicle-class.js';
 
 export * from './errors/codes.js';

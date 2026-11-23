@@ -875,3 +875,39 @@ touched.
   from the scenarios route and keep `RunPage` on `GET /scenarios/{scenarioId}/runs`.
   `planning-agent`: decide whether `plnreq-` is needed and request `rejectionCounts`
   vocabulary.
+
+### DC-34 — Citywide transit catalog S3 keys (`catalogVersion`, three display keys)
+Additive. Adds the first S3 keys that are not project-scoped, for the read-only "transit
+routes" map layer. No `schemaVersion` moves and no existing key changes.
+- **Version id.** `catalogVersion` matches `TRANSIT_CATALOG_VERSION_PATTERN`
+  (`^transit-catalog-[0-9a-f]{12}$`, `src/constants/transit-catalog.ts`, mirrored to Python
+  through the generated constants). It is a content-hash prefix: no `latest`, no date. It is a
+  new template segment kind (`catalogVersion`), not an `ID_PATTERNS` prefix, because it is
+  not a generated `prefix-<slug>` id.
+- **Keys.** `transit/catalogs/{catalogVersion}/manifest.json` (`transitCatalogManifest`),
+  `.../display/routes.geojson` (`transitCatalogRoutesDisplay`) and
+  `.../display/terminals.geojson` (`transitCatalogTerminalsDisplay`). Display files only, fixed
+  names. Builders: `transitCatalogManifestKey`, `transitCatalogRoutesDisplayKey`,
+  `transitCatalogTerminalsDisplayKey` and the kind-driven `transitCatalogKey(kind, { catalogVersion })`
+  (Python: `transit_catalog_*_key(catalog_version=...)`). All derive from `KEY_TEMPLATES`, so
+  `parseKey` inverts them. `parseKey` stays unambiguous because every project template starts
+  with `projects/` and every catalog template with `transit/catalogs/`, and the segment
+  pattern rejects anything but the hash form.
+- **Why global keys.** The catalog is one citywide dataset shared by every project. Copying it
+  under `projects/{projectId}/` would duplicate third-party data per project and make a
+  catalog update a per-project migration. The version is content-addressed and immutable, so a
+  project can cite one exactly. It is third-party data (Ruta 664, no stated license) plus
+  ODbL-derived data, kept only in the private artifact bucket and served by presigned URL.
+- **Why display GeoJSON is separate from the catalog's `routes.json`.** `routes.json` is the
+  catalog's analytical record. The display files are simplified, bounded renderings for the map
+  layer. Keeping them as separate fixed-name keys lets the web app load only what it draws,
+  and lets the display format change without touching the catalog's record.
+- **Access is role-only.** Any authenticated role may read these keys, like
+  `GET /fixture-boundary`. There is no project membership check because the data belongs to no
+  project. The license status is recorded in the catalog manifest, not enforced per request.
+- **`PresignedArtifact`: no change.** `role` is a free `ARTIFACT_ROLE_PATTERN` string
+  (`^[a-z][A-Za-z0-9]{0,63}$`), not an enum, so `transitRoutes` and `transitTerminals` already
+  validate. The role names are a convention for the API handler and the web client.
+- **Parity corpus not regenerated.** The committed `keys.jsonl.gz` is unchanged, so the
+  Python parity test does not cover the new builders. Property 59 to 61 (TS and Python) cover them
+  instead. Adding them to the corpus is a follow-up.

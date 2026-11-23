@@ -208,6 +208,14 @@ describe.each(VIEWPORTS)('Feature: 3d-playback, map-first layout at %i x %i', (w
       },
       { timeout: 30_000 },
     );
+    // The Loading_Overlay (Requirement 26) covers the frame until the replay data and the models
+    // are ready; the floating controls are measured, and must be reachable, once it has closed.
+    await waitFor(
+      () => {
+        expect(screen.queryByTestId('loading-overlay')).toBeNull();
+      },
+      { timeout: 60_000 },
+    );
     // Short viewports start with the panels collapsed; open both to measure the worst case.
     for (const name of ['Analysis and scene', 'Camera']) {
       const toggle = await screen.findByRole('button', { name });

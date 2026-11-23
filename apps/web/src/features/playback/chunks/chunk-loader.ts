@@ -45,7 +45,20 @@ export interface ChunkLoader {
   /** Largest `sampleIntervalSeconds` seen, for the clock. */
   sampleIntervalSeconds(): number | null;
   onChange(fn: () => void): () => void;
+  /**
+   * Bytes of the chunks the playhead needs right now: received so far, and expected when every one
+   * of them has a trustworthy size (the Content-Length of a response without a content encoding),
+   * else `null` (26.4). Counts only real bytes read from the response body.
+   */
+  progress(): ChunkProgress;
+  /** Fires when bytes arrive; separate from `onChange` so a download does not re-plan chunks. */
+  onProgress(fn: () => void): () => void;
   dispose(): void;
+}
+
+export interface ChunkProgress {
+  loadedBytes: number;
+  totalBytes: number | null;
 }
 
 interface UrlEntry {
@@ -64,6 +77,8 @@ export function createChunkLoader(d: ChunkLoaderDeps): ChunkLoader {
   const inflight = new Map<number, AbortController>();
   const refreshed = new Set<number>();
   const listeners = new Set<() => void>();
+  const progressListeners = new Set<() => void>();
+  const sizes = new Map<number, { loaded: number; total: number | null }>();
   let refreshing: Promise<RunResultsView | PlaybackFailure> | null = null;
   let failure: PlaybackFailure | null = null;
   let lastT = 0;
@@ -191,6 +206,49 @@ export function createChunkLoader(d: ChunkLoaderDeps): ChunkLoader {
     windowCache = { key: '', value: null };
   };
 
+  const notifyProgress = (): void => {
+    if (disposed) return;
+    for (const fn of [...progressListeners]) fn();
+  };
+
+  /** Reads the body chunk by chunk so the received bytes are real; falls back to one read. */
+  const readBody = async (response: Response, index: number): Promise<ArrayBuffer> => {
+    const header = response.headers.get('content-length') ?? null;
+    const encoded = (response.headers.get('content-encoding') ?? 'identity') !== 'identity';
+    const parsed = header === null ? Number.NaN : Number(header);
+    const entry = {
+      loaded: 0,
+      total: !encoded && Number.isFinite(parsed) && parsed > 0 ? parsed : null,
+    };
+    sizes.set(index, entry);
+    notifyProgress();
+    const reader = response.body?.getReader();
+    if (reader === undefined) {
+      const whole = await response.arrayBuffer();
+      entry.loaded = whole.byteLength;
+      entry.total = whole.byteLength;
+      notifyProgress();
+      return whole;
+    }
+    const parts: Uint8Array[] = [];
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      entry.loaded += value.byteLength;
+      notifyProgress();
+    }
+    const out = new Uint8Array(entry.loaded);
+    let offset = 0;
+    for (const part of parts) {
+      out.set(part, offset);
+      offset += part.byteLength;
+    }
+    entry.total = entry.loaded;
+    notifyProgress();
+    return out.buffer;
+  };
+
   const download = async (
     index: number,
     key: string,
@@ -214,7 +272,7 @@ export function createChunkLoader(d: ChunkLoaderDeps): ChunkLoader {
         if (!signal.aborted) replayFailure('PLAYBACK_CHUNK_FETCH_FAILED');
         return null;
       }
-      if (response.ok) return response.arrayBuffer();
+      if (response.ok) return readBody(response, index);
       if (response.status === 403 && !refreshed.has(index)) {
         refreshed.add(index);
         const next = await refreshUrls();
@@ -351,6 +409,27 @@ export function createChunkLoader(d: ChunkLoaderDeps): ChunkLoader {
         listeners.delete(fn);
       };
     },
+    onProgress(fn) {
+      progressListeners.add(fn);
+      return () => {
+        progressListeners.delete(fn);
+      };
+    },
+    progress() {
+      let loaded = 0;
+      let total: number | null = 0;
+      const required = currentPlan().required;
+      for (const index of required) {
+        const entry = sizes.get(index);
+        if (entry === undefined) {
+          total = null;
+          continue;
+        }
+        loaded += entry.loaded;
+        total = total === null || entry.total === null ? null : total + entry.total;
+      }
+      return { loadedBytes: loaded, totalBytes: required.length === 0 ? null : total };
+    },
     dispose() {
       disposed = true;
       for (const controller of inflight.values()) controller.abort();
@@ -361,6 +440,8 @@ export function createChunkLoader(d: ChunkLoaderDeps): ChunkLoader {
       urls = new Map();
       view = null;
       listeners.clear();
+      progressListeners.clear();
+      sizes.clear();
       windowCache = { key: '', value: null };
     },
   };

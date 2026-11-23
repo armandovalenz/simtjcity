@@ -576,7 +576,7 @@ Governed by ADR-014 (`docs/ARCHITECTURE_V2.md`) and the `maplibre-threejs-overla
 8. FOR ALL Model_Variants and positive lengths, THE scaled model SHALL measure exactly that length along the heading and a height inside its class range (property test).
 9. FOR ALL forward axes of the Model_Catalogue (`+x`, `-x`, `+z`, `-z` in glTF Y-up), THE forward basis SHALL be a proper rotation that maps the declared nose to scene `+y`, so that `headingDeg` turns the nose as it turns the box meshes (3.3 unchanged) (property test).
 10. THE Playback_Module SHALL ship only Model_Assets approved under ADR-014 (CC0 1.0) and listed in `assets/LICENSES.md` with source, author, licence, URL, original file, modifications and an existing licence evidence file, and SHALL ship no model that no Model_Variant draws, verified by a unit test over the files on disk.
-11. WHILE the models load, THE Vehicle_Layer SHALL draw the Box_Fallback, and WHEN the load takes longer than 400 ms THE Playback_Module SHALL show the status text "Loading 3D models…" until it ends.
+11. WHILE the models load, THE Vehicle_Layer SHALL draw the Box_Fallback. (Amended by 26: the Loading_Overlay covers the map instead of the 400 ms status text.)
 12. IF a model fails to load or to bake, THEN THE Vehicle_Layer SHALL draw the other variants of that class, or the Box_Fallback for a class with none, and THE Playback_Module SHALL log category `PLAYBACK_MODELS_UNAVAILABLE` with `runId`, `correlationId`, the failed `count` and `durationMs`; a complete load SHALL log `PLAYBACK_MODELS_LOADED` with the loaded `count` and `durationMs`. No URL or error text is logged.
 13. THE Vehicle_Layer SHALL keep the Generic_Mesh box for a `vehicleType` that is not a Rendered_Vehicle_Type (2.10 unchanged), the terrain base height of Height_Placement (14.10 to 14.12 unchanged) and the smoothed visual heading (21.21 unchanged).
 14. THE Vehicle_Layer SHALL dispose every geometry, material and texture of the models in `onRemove`, including on context loss, and SHALL return `renderer.info.memory` to zero geometries and textures after removal.
@@ -600,9 +600,30 @@ Requirement 23 stays in force except where a criterion below says it amends it.
 8. FOR ALL path bearings, away sides and walking directions, THE dog of a Dog_Walker SHALL stand within 1 m of the walker, on the side of the path away from the road (the `L`/`R` side of a derived sidewalk, the seeded side otherwise), and keep that physical side when the walker turns round, with a leash drawn from the walker's hand bone on that side to the dog's neck bone (property test).
 9. (Amends A-33.) `MAX_AMBIENT_PEDESTRIANS` SHALL be 600; the per-kilometre cap of 23.6 still applies.
 10. THE Playback_Module SHALL ship the people and the dog under the same licence rule as 24.10.
-11. WHILE the people and dog load, THE Pedestrian_Layer SHALL draw no figure, and WHEN the load takes longer than 400 ms THE Playback_Module SHALL show "Loading 3D models…" (24.11); the Pedestrian_Label stays visible while the layer is on.
+11. WHILE the people and dog load, THE Pedestrian_Layer SHALL draw no figure, and THE Loading_Overlay of 26.2 covers the map meanwhile (amends 24.11); the Pedestrian_Label stays visible while the layer is on.
 12. IF a person fails to load, THEN THE Pedestrian_Layer SHALL draw its figures with another loaded person in neutral tints; IF no model loads, THEN it SHALL draw the plain figures of Requirement 23; both log as in 24.12.
 13. THE Pedestrian_Layer SHALL keep the zoom fade (23.26), the fps auto-off (23.19, 23.20), determinism from the `runId` (23.4), the isolation lint (23.8), the Pedestrian_Label text (23.9), disposal and memory return (23.21), and SHALL draw only figures that project within the viewport plus a margin.
+
+### Requirement 26: Loading overlay while the replay and the 3D models load (REQ-3D-PLAYBACK-26, P1)
+
+**User Story:** As a planner opening a replay, I want a clear loading dialog over the map until the replay data and the 3D models are ready, so that I never watch boxes turn into vehicles or figures pop in, and I can see that the wait is real.
+
+Amends 24.11 and 25.11: the status text "Loading 3D models…" after 400 ms is replaced by the Loading_Overlay below. Truthfulness: the dialog says "Simulated traffic · Replay" and its flavour lines claim nothing about real data.
+
+#### Acceptance Criteria
+
+1. WHEN 3D playback opens a replay, THE Loading_Overlay SHALL cover the map until (a) the chunk for the current time is decoded and (b) the vehicle model library finished, loaded or failed, and THE Simulation_Clock SHALL not advance while it covers the map (`setHeld`, independent of the chunk loader's `setBlocked`). LIVE mode SHALL NOT be gated by vehicle models. A seek SHALL NOT show the dialog: the replay-data step is latched once done and the existing "Loading replay data" state stays.
+2. WHEN the Pedestrian_Toggle turns the layer on, THE Loading_Overlay SHALL cover the map in compact form until the run's people subset and the dog (when the plan has a Dog_Walker) finished loading or failed.
+3. THE Loading_Overlay SHALL list the steps "Replay data", "Vehicles" and, when toggled, "People and pets", each `pending`, `in progress`, `done` or `failed`, with the bytes as "x.x of y.y MB" (decimal MB), or "x.x MB" when the total is unknown.
+4. THE displayed progress SHALL be a determinate bar driven by bytes actually read (the response body stream of the chunk, GLTFLoader's progress events), with totals from `models.manifest.json` and the chunk `Content-Length` (unknown when absent or encoded). It SHALL never show 100% before every step is done or failed and SHALL never be driven by a timer.
+5. IF an unfinished step has no known total, THEN THE bar SHALL be indeterminate (no `aria-valuenow`) and keep its last value.
+6. FOR ALL histories in which steps only advance, THE displayed progress SHALL be non-decreasing and SHALL equal 1 exactly when every step is `done` or `failed` (property test).
+7. IF the vehicle or people models fail, THEN THE dialog SHALL stop waiting for them, the boxes or plain figures SHALL be drawn, and THE Playback_Module SHALL show "3D models could not be loaded. Showing simple shapes." as a non-blocking line and one announcement. IF the replay data fails, THEN the existing error behaviour applies and the dialog closes.
+8. AFTER 8 s THE dialog SHALL offer "Show now", which closes it (focus returns to the map region) while loading continues.
+9. THE dialog SHALL be `role="dialog"` with `aria-modal="false"`, SHALL set `aria-busy` on the map region, SHALL not trap focus, SHALL give its progress bar `role="progressbar"` with `aria-valuemin`, `aria-valuemax`, `aria-valuenow` (when determinate) and `aria-valuetext`, SHALL make one announcement at its start and one at its end and none per flavour line, SHALL show a visible focus ring on "Show now", and SHALL have zero serious or critical axe violations in en-US and es-MX.
+10. THE dialog SHALL show a SimTJ City title, the subline "Simulated traffic · Replay", and one of 12 to 16 flavour lines that changes every 2.5 s in an order that is a pure function of the `runId` (property test).
+11. WHILE Reduced_Motion is effective, THE dialog SHALL show a static indicator, no spin or pulse and no transition, and SHALL change the flavour text without animation.
+12. THE dialog SHALL use a light, semi-transparent surface (`bg-map-overlay` at 85% and 90%, with a small blur) from the shared Tailwind tokens, no inline style, and all its strings SHALL come from the playback catalog in en-US and es-MX.
 
 ## Assumptions and open decisions
 

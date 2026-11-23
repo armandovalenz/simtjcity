@@ -168,3 +168,30 @@ describe('Simulation_Clock loop (Requirement 18)', () => {
     expect(c.snapshot().timeTicks).toBe(1);
   });
 });
+
+describe('Simulation_Clock hold (26.1)', () => {
+  it('does not advance while held, resumes when released, and is independent of the chunk block', () => {
+    const c = createSimulationClock({ durationSeconds: 100 });
+    c.setHeld(true);
+    c.play();
+    c.advance(1);
+    expect(c.snapshot()).toMatchObject({ timeSeconds: 0, blocked: true, isPlaying: false });
+    c.setBlocked(true);
+    c.setHeld(false);
+    c.advance(1);
+    expect(c.snapshot().timeSeconds).toBe(0);
+    c.setBlocked(false);
+    c.advance(1);
+    expect(c.snapshot()).toMatchObject({ timeSeconds: 1, blocked: false, isPlaying: true });
+  });
+  it('notifies only when the hold changes', () => {
+    const c = createSimulationClock({ durationSeconds: 10 });
+    const fn = vi.fn();
+    c.subscribe(fn);
+    c.setHeld(false);
+    expect(fn).not.toHaveBeenCalled();
+    c.setHeld(true);
+    c.setHeld(true);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+});

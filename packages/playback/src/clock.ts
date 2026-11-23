@@ -39,6 +39,12 @@ export interface SimulationClock {
   /** No-op unless `isPlaying`; ignores a delta that is not finite and positive (4.3, 4.4). */
   advance(wallDeltaSeconds: number): void;
   setBlocked(blocked: boolean): void;
+  /**
+   * Holds time while the Loading_Overlay covers the map (26.1): like `setBlocked` no time advances
+   * and `isPlaying` is false, but the chunk loader does not own it, so neither undoes the other.
+   * `snapshot().blocked` is true while either is set.
+   */
+  setHeld(held: boolean): void;
   /** Requirement 18. Changes no other field and fires only when the value changes. */
   setLoop(on: boolean): void;
   setSampleInterval(seconds: number): void;
@@ -71,6 +77,7 @@ export function createSimulationClock(o: {
   let remainder = 0;
   let playIntent = false;
   let blocked = false;
+  let held = false;
   const listeners = new Set<(s: ClockSnapshot) => void>();
 
   const snapshot = (): ClockSnapshot => ({
@@ -79,8 +86,8 @@ export function createSimulationClock(o: {
     speed,
     loop,
     playIntent,
-    blocked,
-    isPlaying: playIntent && !blocked,
+    blocked: blocked || held,
+    isPlaying: playIntent && !blocked && !held,
     durationSeconds: durationTicks / TICKS_PER_SECOND,
   });
   const notify = (): void => {
@@ -131,7 +138,7 @@ export function createSimulationClock(o: {
       notify();
     },
     advance(wallDeltaSeconds) {
-      if (!(playIntent && !blocked)) return;
+      if (!(playIntent && !blocked && !held)) return;
       if (!Number.isFinite(wallDeltaSeconds) || wallDeltaSeconds <= 0) return;
       const total = toTicks(wallDeltaSeconds) * (speed * QUARTERS) + remainder;
       const simTicks = Math.floor(total / QUARTERS);
@@ -153,6 +160,11 @@ export function createSimulationClock(o: {
     setBlocked(next) {
       if (blocked === next) return;
       blocked = next;
+      notify();
+    },
+    setHeld(next) {
+      if (held === next) return;
+      held = next;
       notify();
     },
     setLoop(on) {

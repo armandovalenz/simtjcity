@@ -72,6 +72,14 @@ describe('Feature: 3d-playback, camera follow over the real baseline', () => {
       },
       { timeout: 30_000 },
     );
+    // The Loading_Overlay (Requirement 26) holds the clock until the replay data and the vehicle
+    // models are ready; follow starts once it has closed, as a user would.
+    await waitFor(
+      () => {
+        expect(screen.queryByTestId('loading-overlay')).toBeNull();
+      },
+      { timeout: 60_000 },
+    );
     await waitFor(
       () => {
         fireEvent.click(follow);

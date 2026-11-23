@@ -47,6 +47,7 @@ import {
   type PreparedVehicle,
   type VehicleModelLibrary,
 } from '../models/vehicle-model-library';
+import type { ModelBytes } from '../models/model-bytes';
 import {
   createPlacement,
   headingToRotationZ,
@@ -92,6 +93,9 @@ export interface ModelsState {
   loaded: number;
   failed: number;
   durationMs: number;
+  /** Bytes received while loading, and the bytes expected (`null` when unknown): the overlay's bar (26.4). */
+  loadedBytes?: number;
+  totalBytes?: number | null;
 }
 
 export interface VehicleLayerOptions {
@@ -110,7 +114,7 @@ export interface VehicleLayerOptions {
   /** Draw vehicles from the glTF models of ADR-014 (default true); false keeps the box meshes. */
   useModels?: boolean;
   /** Loads the model library; injected by tests, which force a failure or count the calls. */
-  loadModels?: () => Promise<VehicleModelLibrary>;
+  loadModels?: (onProgress: (bytes: ModelBytes) => void) => Promise<VehicleModelLibrary>;
   /** Called on every change of the model load state. */
   onModelsState?: (state: ModelsState) => void;
 }
@@ -363,8 +367,20 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
     }
     const startedAt = nowMs();
     setModelsState({ status: 'loading', loaded: 0, failed: 0, durationMs: 0 });
-    const load = o.loadModels ?? (() => loadVehicleModelLibrary());
-    load().then(
+    const load =
+      o.loadModels ??
+      ((onProgress: (bytes: ModelBytes) => void) => loadVehicleModelLibrary({ onProgress }));
+    load((bytes) => {
+      if (removed || modelsState.status !== 'loading') return;
+      setModelsState({
+        status: 'loading',
+        loaded: 0,
+        failed: 0,
+        durationMs: 0,
+        loadedBytes: bytes.loadedBytes,
+        totalBytes: bytes.totalBytes,
+      });
+    }).then(
       (lib) => {
         if (removed) {
           lib.dispose();

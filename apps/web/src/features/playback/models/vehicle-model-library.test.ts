@@ -127,3 +127,39 @@ describe('loadVehicleModelLibrary', () => {
     lib.dispose();
   });
 });
+
+describe('loadVehicleModelLibrary byte progress (26.2)', () => {
+  it('reports the manifest total up front, grows with the bytes read, and never exceeds the total', async () => {
+    const files = [...new Set(VEHICLE_MODELS.map((m) => m.file))];
+    const sizes = new Map(files.map((f, i) => [f, 1000 * (i + 1)]));
+    const total = [...sizes.values()].reduce((a, b) => a + b, 0);
+    const seen: Array<{ loadedBytes: number; totalBytes: number | null }> = [];
+    await loadVehicleModelLibrary({
+      urlOf: (file) => file,
+      bytesOf: (file) => sizes.get(file) ?? null,
+      onProgress: (b) => seen.push({ ...b }),
+      loadScene: (url, onProgress) => {
+        onProgress?.((sizes.get(url) as number) / 2);
+        onProgress?.((sizes.get(url) as number) * 10); // over-reporting is clamped
+        return Promise.resolve({ scene: toyScene(1), animations: [] });
+      },
+    });
+    expect(seen.at(-1)).toEqual({ loadedBytes: total, totalBytes: total });
+    expect(seen.every((b) => b.totalBytes === null || b.loadedBytes <= b.totalBytes)).toBe(true);
+    const loaded = seen.map((b) => b.loadedBytes);
+    expect(loaded).toEqual([...loaded].sort((a, b) => a - b));
+    // Every file is registered before the first byte, so a total is only ever the complete one.
+    expect(seen.filter((b) => b.loadedBytes > 0).every((b) => b.totalBytes === total)).toBe(true);
+  });
+
+  it('has an unknown total when a file has no known size', async () => {
+    const seen: Array<number | null> = [];
+    await loadVehicleModelLibrary({
+      urlOf: (file) => file,
+      bytesOf: () => null,
+      onProgress: (b) => seen.push(b.totalBytes),
+      loadScene: () => Promise.resolve({ scene: toyScene(1), animations: [] }),
+    });
+    expect(seen.every((t) => t === null)).toBe(true);
+  });
+});

@@ -52,7 +52,8 @@ import {
   PedestrianNoteText,
 } from './pedestrians/PedestrianLabel';
 import { PedestrianToggle } from './pedestrians/PedestrianToggle';
-import { ModelsLoadingNote } from './models/ModelsLoadingNote';
+import { PlaybackLoadingGate } from './loading/PlaybackLoadingGate';
+import type { ChunkProgress } from './chunks/chunk-loader';
 import type { ModelsState } from './layers/vehicle-layer';
 import type { PedestrianModelsState } from './layers/pedestrian-layer';
 import { usePedestrianSession } from './pedestrians/use-pedestrian-session';
@@ -362,6 +363,45 @@ function PlaybackScene3D(): ReactElement {
     },
     [showSnack, ot, t],
   );
+
+  // --- Loading_Overlay (Requirement 26): real bytes of the chunk the playhead needs, and the gate ---
+  const [chunkBytes, setChunkBytes] = useState<ChunkProgress | null>(null);
+  useEffect(() => {
+    if (loader === null) {
+      setChunkBytes(null);
+      return undefined;
+    }
+    return loader.onProgress(() => {
+      setChunkBytes(loader.progress());
+    });
+  }, [loader]);
+  useEffect(() => {
+    if (loader !== null) setChunkBytes(loader.progress());
+  }, [loader, loaderVersion]);
+  const chunkReady =
+    loader !== null &&
+    session.replay === 'ready' &&
+    waitingChunk === null &&
+    loader.status().requiredReady;
+  const gateBlocked =
+    vm.status === 'forbidden' ||
+    vm.status === 'error' ||
+    vm.status === 'invalid' ||
+    vm.status === 'failed' ||
+    vm.status === 'cancelled';
+  // Only a replay is gated: LIVE has no vehicle models, only telemetry dots (26.1).
+  const replayActive =
+    !gateBlocked &&
+    !vm.layers.has('telemetry') &&
+    (session.replay === 'loading' || (session.replay === 'ready' && vm.layers.has('vehicles')));
+  const peopleInput = useMemo(
+    () =>
+      pedestriansMounted && pedestrians.plan !== null && pedestrians.plan.count > 0
+        ? { files: pedestrians.plan.people, withDog: pedestrians.plan.dogCount > 0 }
+        : null,
+    [pedestriansMounted, pedestrians.plan],
+  );
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const onCameraAnnounce = useCallback(
     (key: PlaybackKey, values?: Readonly<Record<string, string>>) => {
       const vehicleLabel = (groupKey: string): string =>
@@ -672,6 +712,10 @@ function PlaybackScene3D(): ReactElement {
           ref={frameRef}
           role="region"
           aria-label={ot('ui.frame.label')}
+          aria-busy={
+            replayActive &&
+            (!chunkReady || vehicleModels === null || vehicleModels.status === 'loading')
+          }
           data-testid="playback-frame"
           data-fullscreen={fullscreen.active}
           className="relative min-h-[240px] min-w-0 flex-1 overflow-hidden rounded-lg border border-line bg-sunken"
@@ -725,6 +769,7 @@ function PlaybackScene3D(): ReactElement {
             </details>
           </FloatingPanel>
           <div
+            ref={mapContainerRef}
             tabIndex={0}
             role="application"
             aria-label={t('playback.camera.sceneName')}
@@ -829,11 +874,6 @@ function PlaybackScene3D(): ReactElement {
                 onNotice={cameraNotice}
               />
             ) : null}
-            <ModelsLoadingNote
-              loading={
-                vehicleModels?.status === 'loading' || pedestrianModels?.status === 'loading'
-              }
-            />
             {pedestriansMounted ? (
               <div className={cx(SURFACE, 'pointer-events-auto px-3 py-2 text-sm')}>
                 <PedestrianLabel />
@@ -878,6 +918,24 @@ function PlaybackScene3D(): ReactElement {
               }
             />
           ) : null}
+          <PlaybackLoadingGate
+            runId={runId}
+            replayActive={replayActive}
+            loaderStarted={loader !== null}
+            chunkReady={chunkReady}
+            chunkBytes={chunkBytes}
+            vehicleModels={vehicleModels}
+            people={peopleInput}
+            pedestrianModels={pedestrianModels}
+            reducedMotion={motion.effective}
+            clock={clock}
+            restoreFocus={() => {
+              mapContainerRef.current?.focus();
+            }}
+            onModelsFailed={(text) => {
+              showSnack({ kind: 'warning', text, silent: true });
+            }}
+          />
           <SnackbarHost api={snackbars} reducedMotion={motion.effective} />
         </div>
       ) : null}

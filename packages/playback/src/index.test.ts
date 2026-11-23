@@ -187,6 +187,17 @@ const EXPECTED_RUNTIME_EXPORTS = [
   'smoothHeading',
   'stepFollow',
   'wrapBearing',
+  // Loading_Overlay rules (Requirement 26)
+  'LOADING_FLAVOUR_INTERVAL_MS',
+  'LOADING_PROGRESS_CAP',
+  'LOADING_SKIP_AFTER_MS',
+  'advanceProgress',
+  'allStepsFinished',
+  'flavourIndexAt',
+  'flavourOrder',
+  'isGateOpen',
+  'isStepFinished',
+  'megabytes',
   // vehicle models and pedestrian appearance (ADR-014)
   'DOG_AHEAD_METERS',
   'DOG_LATERAL_METERS',

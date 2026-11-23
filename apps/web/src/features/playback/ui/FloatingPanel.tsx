@@ -37,6 +37,7 @@ export function FloatingPanel({
       aria-label={title}
       data-testid={testId}
       data-open={open}
+      data-card-avoid={side}
       className={cx(
         'pointer-events-none absolute top-12 bottom-28 z-10 flex min-h-0 max-w-[calc(50%-1rem)] flex-col gap-2',
         left ? 'left-3 items-start' : 'right-3 items-end',

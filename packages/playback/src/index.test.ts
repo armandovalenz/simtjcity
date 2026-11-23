@@ -269,6 +269,18 @@ const EXPECTED_RUNTIME_EXPORTS = [
   'FOLLOW_ENTRY_ZOOM',
   'FOLLOW_ENTRY_ZOOM_THRESHOLD',
   'followEntryZoom',
+  // quick wins: vehicle data status, hover, card insets (Requirement 29)
+  'HOVER_BRIGHTEN_LIGHTNESS',
+  'HOVER_RING_INNER_RATIO',
+  'HOVER_RING_OPACITY',
+  'NO_INSETS',
+  'brightenRgb',
+  'cursorFor',
+  'effectiveHoverId',
+  'hoverHitFor',
+  'lightnessOf',
+  'vehicleDataStatus',
+  'windowCoversTime',
 ].sort();
 
 describe('public API', () => {

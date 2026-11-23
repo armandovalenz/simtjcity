@@ -1001,6 +1001,23 @@ Owner of every task below is `3d-agent` unless the task names another owner. Tas
   - [x] 50.4 Tests: `layers.test.tsx` (paint, order, legend rows, switch), `scene-layers.test.ts` (overlay moved under markings), `replay-overlays.test.tsx` and `congestion.browser.test.tsx` updated to the switch and the levels. **The browser test was updated but not run** (no browser in this session).
   - [ ] 50.5 Human check, not automated: the look of the overlay over the roads, the lane markings and the 3D buildings at zoom 13 to 18 (width, opacity, color on the real basemap), the tint of the colors under a color-vision-deficiency simulator, and whether 2 %, 10 % and 25 % read well on a second measured run (A-18).
 
+- [x] 51. Vehicle data status, map cards, card insets and hover (Requirement 29, amends Requirement 27.10)
+  - [x] 51.1 Update the spec first: Requirement 29, the design bullets and Properties 50 to 52, Property 44 amended for insets.
+    - _Requirements: 29.1 to 29.5_
+  - [x] 51.2 Playback_Core: `vehicle-data-status.ts` (`vehicleDataStatus`, `windowCoversTime`), `vehicle-hover.ts` (`hoverHitFor`, `cursorFor`, `effectiveHoverId`, `brightenRgb`, hover constants), `anchorCard` `insets`; property tests 50, 51, 52 and the amended 44; `index.test.ts` export list.
+    - _Requirements: 27.10, 29.1, 29.3, 29.4, 29.5_
+  - [x] 51.3 Loading pill: `ui/VehicleDataIndicator.tsx`, `use-delayed-flag.ts`, `PlaybackLoadingGate` `onVisibleChange`, `StatusChips` children, catalog `ui.vehicles.*` (en-US and es-MX), `loadingOverlayVisible` in the view.
+    - _Requirements: 29.1_
+  - [x] 51.4 `MAP_CARD` and the reduced-transparency fallback; applied to the Vehicle_Card, selection card, focus card and ambient-people label card; contrast test.
+    - _Requirements: 29.2_
+  - [x] 51.5 Card insets: `data-card-avoid` and `data-card-frame` markers, `measureInsets`, `CardAnchorHost.insets`, `VehicleCard` passes them to `anchorCard`.
+    - _Requirements: 27.10, 29.3_
+  - [x] 51.6 Hover: `camera/vehicle-hover.ts`, `mountCamera` `hover` option, `SceneLayers` wiring, `VehicleLayer.setHover` and `hoverState`, hover ring and paint brightening.
+    - _Requirements: 29.4_
+  - [x] 51.7 Tests: `VehicleDataIndicator.test.tsx`, `vehicle-data-view.test.tsx`, `vehicle-hover.test.ts`, `vehicle-hover.mount.test.ts`, `classes.test.ts`, `card-anchor-host.test.ts`, the VehicleCard inset tests. `vehicle-layer.hover.browser.test.ts` is written and **not run** (no browser in the authoring session).
+    - _Requirements: 29.1 to 29.5_
+  - [ ] 51.8 Human check, not automated: the look of the translucent cards over light and dark basemaps, the hover brightness on dark cars, the pill placement beside the chips, and fps with hover active. An agent must not mark this complete.
+
 ## Notes
 
 - Property-test sub-tasks are required, never optional. No sub-task in this plan is optional.
@@ -1074,7 +1091,11 @@ Owner of every task below is `3d-agent` unless the task names another owner. Tas
     { "id": 50, "tasks": ["49.2"] },
     { "id": 51, "tasks": ["49.3", "49.4"] },
     { "id": 52, "tasks": ["49.5", "49.6", "49.7"] },
-    { "id": 53, "tasks": ["50.1", "50.2", "50.3", "50.4", "50.5"] }
+    { "id": 53, "tasks": ["50.1", "50.2", "50.3", "50.4", "50.5"] },
+    { "id": 54, "tasks": ["51.1"] },
+    { "id": 55, "tasks": ["51.2"] },
+    { "id": 56, "tasks": ["51.3", "51.4", "51.5", "51.6"] },
+    { "id": 57, "tasks": ["51.7", "51.8"] }
   ]
 }
 ```

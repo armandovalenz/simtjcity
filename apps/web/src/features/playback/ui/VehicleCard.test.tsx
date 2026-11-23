@@ -82,7 +82,14 @@ function fakeController(initial: SelectedVehicleInfo | null) {
   return { controller: controller as unknown as CameraController, calls, set, raw: controller };
 }
 
-function fakeHost(over: { x?: number; y?: number; reduced?: boolean } = {}) {
+function fakeHost(
+  over: {
+    x?: number;
+    y?: number;
+    reduced?: boolean;
+    insets?: { left: number; top: number; right: number; bottom: number };
+  } = {},
+) {
   const frame = { fn: null as null | (() => void) };
   let now = 1000;
   const project = vi.fn((p: LngLat) => ({ x: over.x ?? 300, y: over.y ?? 200, p }));
@@ -95,6 +102,7 @@ function fakeHost(over: { x?: number; y?: number; reduced?: boolean } = {}) {
       };
     },
     rect: () => ({ left: 0, top: 0, w: 1000, h: 700 }),
+    ...(over.insets === undefined ? {} : { insets: () => over.insets as never }),
     nowMs: () => now,
     reducedMotion: () => over.reduced ?? false,
   };
@@ -282,6 +290,27 @@ describe('VehicleCard: focus (27.11)', () => {
   });
 });
 
+describe('VehicleCard: keeps clear of the player bar and open panels (29.3)', () => {
+  it('stays above a bottom bar that covers the vehicle row, and beside open side panels', () => {
+    const f = fakeController(info());
+    const open = fakeHost({ x: 300, y: 650 });
+    const { unmount } = mount(f.controller, open.host);
+    const free = Number.parseFloat(card().style.getPropertyValue('--card-y'));
+    expect(free).toBeGreaterThan(592);
+    unmount();
+    const bar = fakeHost({ x: 300, y: 650, insets: { left: 0, top: 0, right: 0, bottom: 100 } });
+    mount(f.controller, bar.host);
+    expect(card().dataset['docked']).toBe('false');
+    // The jsdom card has no height: its bottom edge is at most the top of the bar minus the margin.
+    expect(Number.parseFloat(card().style.getPropertyValue('--card-y'))).toBeLessThanOrEqual(592);
+  });
+  it('docks when the insets leave no room for the card', () => {
+    const f = fakeController(info());
+    const h = fakeHost({ x: 300, y: 200, insets: { left: 0, top: 0, right: 0, bottom: 800 } });
+    mount(f.controller, h.host);
+    expect(card().dataset['docked']).toBe('true');
+  });
+});
 describe('VehicleCard: placement and CSP (27.10)', () => {
   it('floats beside the vehicle with CSS custom properties, not a style attribute or a <style>', () => {
     const f = fakeController(info());

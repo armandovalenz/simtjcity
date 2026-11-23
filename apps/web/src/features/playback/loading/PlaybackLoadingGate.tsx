@@ -48,6 +48,8 @@ export interface PlaybackLoadingGateProps {
   restoreFocus: () => void;
   /** Shows the non-blocking "simple shapes" line; the gate has already announced it once. */
   onModelsFailed: (text: string) => void;
+  /** Tells the view whether any loading dialog is up, so the vehicle pill stays out of its way (29.1). */
+  onVisibleChange?: (visible: boolean) => void;
 }
 
 export function PlaybackLoadingGate(p: PlaybackLoadingGateProps): ReactElement | null {
@@ -79,6 +81,11 @@ export function PlaybackLoadingGate(p: PlaybackLoadingGateProps): ReactElement |
     seed: `${seed}|people`,
   });
 
+  const anyVisible = main.visible || people.visible;
+  const { onVisibleChange } = p;
+  useEffect(() => {
+    onVisibleChange?.(anyVisible);
+  }, [anyVisible, onVisibleChange]);
   // The clock does not start before the gate opens (26.1).
   const { clock } = p;
   useEffect(() => {

@@ -7,7 +7,7 @@
 import { useEffect, useSyncExternalStore, type ReactElement } from 'react';
 import type { FocusTarget } from '@simtj/playback';
 import { useT } from '../../../shared';
-import { SURFACE, TEXT_BUTTON } from '../ui/classes';
+import { MAP_CARD, TEXT_BUTTON } from '../ui/classes';
 import type { PlaybackKey } from '../playback-key';
 import type { CameraController } from './camera-controller';
 
@@ -89,7 +89,7 @@ export function FocusCard({
       role="group"
       aria-label={t('playback.focus.showBusiest')}
       data-testid="focus-card"
-      className={`${SURFACE} pointer-events-auto flex max-w-80 flex-col gap-0.5 px-3 py-2 text-sm`}
+      className={`${MAP_CARD} pointer-events-auto flex max-w-80 flex-col gap-0.5 px-3 py-2 text-sm`}
     >
       <p className="m-0 font-medium">{t(`playback.${reason.key}`)}</p>
       {target.edgeRelation === 'none' ? null : (

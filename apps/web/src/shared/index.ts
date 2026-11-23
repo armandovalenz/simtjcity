@@ -80,6 +80,8 @@ export type { ClientLogger, LogEntry, LogLevel } from './logging/types';
 // shared lazy chunk.
 export { MapProvider, useMap, type MapProviderProps } from './map/MapProvider';
 export { TERRAIN_SOURCE_ID } from './map/terrain';
+// Transit reference catalog layer (citywide, reference data only).
+export * from './transit';
 
 // Realtime_Host types (Requirement 20; the `realtime` entry implements `RealtimeControllerFactory`).
 export type {

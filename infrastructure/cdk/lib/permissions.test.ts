@@ -266,3 +266,17 @@ describe('lintPermissions', () => {
     expect(lintPermissions(mutated).some((v) => v.rule === 'PRETOKEN_LOGS_ONLY')).toBe(true);
   });
 });
+
+describe('IR-043 transit catalog grant', () => {
+  const entries = PERMISSIONS.filter((e) => e.requestId === 'IR-043');
+  it('gives artifact-access s3:GetObject only, on the catalog display and manifest patterns', () => {
+    expect(entries).toHaveLength(1);
+    const [entry] = entries;
+    expect(entry?.component).toBe('artifact-access');
+    expect(entry?.actions).toEqual(['s3:GetObject']);
+    expect(entry?.resources).toEqual([
+      { kind: 's3', bucket: 'artifact', pattern: 'transitCatalogDisplay' },
+      { kind: 's3', bucket: 'artifact', pattern: 'transitCatalogManifest' },
+    ]);
+  });
+});

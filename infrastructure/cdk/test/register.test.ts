@@ -2,7 +2,7 @@
 // permission grant (infrastructure-security task 26.2).
 //
 // The committed `REQUESTS.md` is the single Request_Register table (23 rows,
-// `IR-001`..`IR-023`; IR-001..IR-020 were written in task 26.1, IR-021..IR-023 in wave 4). This suite reads it from disk,
+// `IR-001`..`IR-024`; IR-001..IR-020 were written in task 26.1, IR-021..IR-024 in wave 4). This suite reads it from disk,
 // parses it with `parseRegister`, and proves the two promises the design and
 // Requirements 19.1 / 19.5 make about it:
 //
@@ -58,14 +58,14 @@ describe('REQUESTS.md parses as a well-formed register (19.1)', () => {
     expect(() => parseRegister(REQUESTS_MD)).not.toThrow();
   });
 
-  it('is the gap-free IR-001..IR-042 sequence', () => {
+  it('is the gap-free IR-001..IR-043 sequence', () => {
     // parseRegister already enforces the gap-free IR-NNN order; pin the shape so
     // a dropped or added row is caught here too.
-    expect(ROWS).toHaveLength(42);
+    expect(ROWS).toHaveLength(43);
     expect(ROWS[0]?.requestId).toBe('IR-001');
-    expect(ROWS.at(-1)?.requestId).toBe('IR-042');
+    expect(ROWS.at(-1)?.requestId).toBe('IR-043');
     expect(ROWS.map((r) => r.requestId)).toEqual(
-      Array.from({ length: 42 }, (_, i) => `IR-${String(i + 1).padStart(3, '0')}`),
+      Array.from({ length: 43 }, (_, i) => `IR-${String(i + 1).padStart(3, '0')}`),
     );
   });
 });

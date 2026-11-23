@@ -3,11 +3,13 @@ import type { ReactElement } from 'react';
 import { useRuntimeConfig } from '../config/runtime-config';
 import { useT } from '../i18n/i18n';
 import { composeAttribution } from './attribution';
+import { useExtraAttribution } from './extra-attribution';
 
 export function MapAttribution(): ReactElement {
   const t = useT();
   const { tileAttribution } = useRuntimeConfig();
   const segments = composeAttribution(tileAttribution);
+  const extra = useExtraAttribution();
   return (
     <div
       role="group"
@@ -37,6 +39,9 @@ export function MapAttribution(): ReactElement {
           <span key={segment.text}>{segment.text}</span>
         ),
       )}
+      {extra.map((text) => (
+        <span key={`extra:${text}`}>{text}</span>
+      ))}
     </div>
   );
 }

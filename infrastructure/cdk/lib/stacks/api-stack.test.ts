@@ -594,6 +594,41 @@ describe('Feature: infrastructure-security — Api_Stack', () => {
   );
 
   it.each(ENVS)(
+    'routes GET /transit/catalog/artifacts/{role} to artifact-access under the JWT authorizer in %s (IR-043)',
+    (env) => {
+      const template = templateFor(env);
+      const routes = template.findResources('AWS::ApiGatewayV2::Route', {
+        Properties: { RouteKey: 'GET /transit/catalog/artifacts/{role}' },
+      });
+      const [route] = Object.values(routes);
+      expect(Object.keys(routes)).toHaveLength(1);
+      expect(route?.Properties).toMatchObject({ AuthorizationType: 'JWT' });
+    },
+  );
+  it.each(ENVS)(
+    'sets TRANSIT_CATALOG_VERSION on artifact-access only, from context, in %s (IR-043)',
+    (env) => {
+      const template = templateFor(env);
+      const fns = template.findResources('AWS::Lambda::Function');
+      for (const fn of Object.values(fns)) {
+        const props = fn.Properties as {
+          FunctionName?: string;
+          Environment?: { Variables?: Record<string, unknown> };
+        };
+        const vars = props.Environment?.Variables ?? {};
+        if (props.FunctionName === `SimTJ-${prefixWord(env)}-artifact-access`) {
+          if (env === 'dev') {
+            expect(vars['TRANSIT_CATALOG_VERSION']).toBe('transit-catalog-ac6d0fd7286b');
+          } else {
+            expect(vars).not.toHaveProperty('TRANSIT_CATALOG_VERSION');
+          }
+        } else {
+          expect(vars).not.toHaveProperty('TRANSIT_CATALOG_VERSION');
+        }
+      }
+    },
+  );
+  it.each(ENVS)(
     'injects the job state-machine ARNs and the project-items index into the API functions in %s (IR-009, IR-007)',
     (env) => {
       const template = templateFor(env);

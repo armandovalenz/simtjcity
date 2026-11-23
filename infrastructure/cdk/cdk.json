@@ -22,7 +22,8 @@
         "iotLoggingOwner": "demo",
         "githubRepo": "armandovalenz/simtjcity",
         "githubOwnerId": 60020693,
-        "githubRepoId": 1440599644
+        "githubRepoId": 1440599644,
+        "transitCatalogVersion": "transit-catalog-ac6d0fd7286b"
       },
       "demo": {
         "webDomainName": "simtjcity.forkork.com",

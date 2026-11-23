@@ -160,6 +160,13 @@ export const ROUTES: readonly RouteDefinition[] = [
     source: 'IR-005',
   },
 
+  // `artifact-access` — IR-043 (citywide transit catalog, DC-47)
+  {
+    methods: ['GET'],
+    path: '/transit/catalog/artifacts/{role}',
+    component: 'artifact-access',
+    source: 'IR-043',
+  },
   // `zone-set` — IR-006 (D-14)
   {
     methods: ['POST'],

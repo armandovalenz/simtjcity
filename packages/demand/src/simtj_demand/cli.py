@@ -57,6 +57,12 @@ from simtj_demand.routability import RoutabilityReport, check_route_file
 from simtj_demand.sumo_tools import SubprocessToolRunner, sumo_version
 from simtj_demand.task import SystemClock, UlidIdSource
 from simtj_demand.testing.fakes import InMemoryStore
+from simtj_demand.transit_overlay import (
+    OVERLAY_FILES,
+    TransitOverlay,
+    TransitOverlayError,
+    load_transit_overlay,
+)
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[4]
 DEFAULT_FIXTURE_DIR: Final = REPO_ROOT / "fixtures" / "zona-rio" / "demand"
@@ -325,14 +331,22 @@ def local_build(
     created_at: str | None,
     correlation_id: str | None,
     io: IO,
+    transit_dir: Path | None = None,
     origin: str = "USER",
 ) -> tuple[int, str]:
     """Run one local build; returns ``(exit code, correlationId)``. Writes the five files.
-
+    With ``transit_dir`` (a ``simtj_geoprep.transit_catalog`` application directory) the three
+    transit overlay files are also copied to ``out_dir``; without it the build is unchanged.
     ``origin`` ``DEFAULT`` makes ``request_bytes`` a ``DefaultDemandInputs`` object (D-15).
     """
     ids = LocalIds(demand_revision_id, correlation_id)
     correlation = correlation_id or ids.new_correlation_id()
+    overlay: TransitOverlay | None = None
+    if transit_dir is not None:
+        try:
+            overlay = load_transit_overlay(transit_dir)
+        except TransitOverlayError:
+            return _emit_error(BuilderError("VALIDATION_ERROR"), correlation, io), correlation
     workdir = Path(tempfile.mkdtemp())
     try:
         store, objects, job, gzipped = seed_local_world(
@@ -349,6 +363,7 @@ def local_build(
             workdir=workdir,
             sumo_version=lambda: sumo_version(dict(os.environ)),
             network_gzip=gzipped,
+            transit=overlay,
         )
         result = run_build(
             JobInput(
@@ -369,6 +384,9 @@ def local_build(
     if result.status != "READY" or result.demand_revision_id is None:
         error = result.error or BuilderError("INTERNAL_ERROR")
         return _emit_error(error, result.correlation_id, io), correlation
+    if overlay is not None:
+        for name, body in overlay.files().items():
+            (out_dir / name).write_bytes(body)
     return 0, result.correlation_id
 
 
@@ -392,6 +410,12 @@ def _configure_build_local(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--network", type=Path, required=True, help="network revision directory")
     parser.add_argument("--zone-set", type=Path, required=True, help="zone set directory")
     parser.add_argument("--out", type=Path, required=True, help="output directory (five files)")
+    parser.add_argument(
+        "--transit-dir",
+        type=Path,
+        default=None,
+        help="optional transit overlay directory (SYNTHETIC headways); copied beside the demand",
+    )
     _add_identity_options(parser)
 
 
@@ -424,6 +448,7 @@ def _run_build_local(args: argparse.Namespace, io: IO) -> int:
         created_at=args.created_at,
         correlation_id=correlation,
         io=io,
+        transit_dir=args.transit_dir,
     )
     if code == 0:
         manifest = load_json((args.out / "manifest.json").read_bytes())
@@ -434,6 +459,11 @@ def _run_build_local(args: argparse.Namespace, io: IO) -> int:
                 "dataLabel": "SYNTHETIC_DEMAND",
                 "out": str(args.out),
                 "checksums": _checksums_of(args.out),
+                **(
+                    {"transit": {"syntheticHeadway": True, "files": list(OVERLAY_FILES)}}
+                    if args.transit_dir is not None
+                    else {}
+                ),
             },
             io.out,
         )

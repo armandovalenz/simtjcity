@@ -32,6 +32,7 @@ import {
   SYNTHETIC_DEMAND_LIMITATION,
 } from '../constants/labels.js';
 import { SERVICE_REGION_BBOX_WGS84 } from '../constants/service-region.js';
+import { TRANSIT_CATALOG_VERSION_PATTERN } from '../constants/transit-catalog.js';
 import {
   RENDERED_VEHICLE_TYPES,
   VEHICLE_CLASSES,
@@ -194,6 +195,7 @@ export const PYTHON_CONSTANTS: readonly PythonConstant[] = Object.freeze([
   { name: 'PRECOMPUTED', value: PRECOMPUTED },
   { name: 'SYNTHETIC_DEMAND_LIMITATION', value: SYNTHETIC_DEMAND_LIMITATION },
   { name: 'SERVICE_REGION_BBOX_WGS84', value: SERVICE_REGION_BBOX_WGS84 },
+  { name: 'TRANSIT_CATALOG_VERSION_PATTERN', value: TRANSIT_CATALOG_VERSION_PATTERN },
   { name: 'CURRENT_SCHEMA_VERSION', value: CURRENT_SCHEMA_VERSION },
   { name: 'ID_PATTERNS', value: ID_PATTERNS },
 ]);

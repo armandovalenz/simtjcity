@@ -832,6 +832,14 @@ export const PERMISSIONS: readonly PermissionEntry[] = [
   ),
   pipelineAccessEntry('artifact-access'),
   {
+    component: 'artifact-access',
+    actions: [S3A.get],
+    resources: [s3('transitCatalogDisplay'), s3('transitCatalogManifest')],
+    requestingSpec: 'geospatial-persistence',
+    requestId: 'IR-043',
+    reason: 'Presign reads of the citywide transit catalog manifest and display artifacts.',
+  },
+  {
     component: 'zone-set',
     actions: [DDB.get, DDB.query, DDB.put, DDB.conditionCheck],
     resources: [table('projects')],

@@ -58,6 +58,9 @@ import {
   zoneSetTazKey,
   zoneSetManifestKey,
   comparisonResultKey,
+  transitCatalogManifestKey,
+  transitCatalogRoutesDisplayKey,
+  transitCatalogTerminalsDisplayKey,
 } from '@simtj/contracts';
 import {
   areaIdArbitrary,
@@ -469,10 +472,22 @@ const OWNERSHIP: Record<S3KeyKind, Ownership> = {
     readers: ['comparison', 'evaluation-worker'],
     writers: ['comparison'],
   },
+  // Citywide transit catalog (DC-47, IR-043): read-only presign by artifact-access;
+  // published offline, so no role writes it, and it is not under `projects/`.
+  transitCatalogManifest: { readers: ['artifact-access'], writers: [] },
+  transitCatalogRoutesDisplay: { readers: ['artifact-access'], writers: [] },
+  transitCatalogTerminalsDisplay: { readers: ['artifact-access'], writers: [] },
 };
+const TRANSIT_KINDS = new Set<S3KeyKind>([
+  'transitCatalogManifest',
+  'transitCatalogRoutesDisplay',
+  'transitCatalogTerminalsDisplay',
+]);
 
 /** The expected delete-owner set for a key kind (Property 12 delete rule). */
 function expectedDeleters(kind: S3KeyKind): RoleId[] {
+  // Transit catalog keys are outside `projects/*`: no role may delete them.
+  if (TRANSIT_KINDS.has(kind)) return [];
   const roles = new Set<RoleId>([PROJECT_DELETE_WORKER]);
   if (ORPHAN_SWEEPER_KINDS.has(kind)) roles.add('orphan-sweeper');
   for (const role of SELF_CLEANUP_DELETER[kind] ?? []) roles.add(role);
@@ -517,6 +532,9 @@ const runOutputNameArb = runInputNameArb.filter(
   (name) =>
     name !== 'manifest.json' && name !== 'metrics.json' && !name.startsWith('trajectories-'),
 );
+const catalogArgsArb = fc.record({
+  catalogVersion: fc.stringMatching(/^[0-9a-f]{12}$/).map((hex) => `transit-catalog-${hex}`),
+});
 const KEY_ARBS: Record<S3KeyKind, fc.Arbitrary<string>> = {
   networkBoundary: networkArgsArb.map(networkBoundaryKey),
   networkSourceOsm: networkArgsArb.map(networkSourceOsmKey),
@@ -565,6 +583,9 @@ const KEY_ARBS: Record<S3KeyKind, fc.Arbitrary<string>> = {
   comparisonResult: fc
     .record({ projectId: projectIdArbitrary, comparisonId: comparisonIdArbitrary })
     .map(comparisonResultKey),
+  transitCatalogManifest: catalogArgsArb.map(transitCatalogManifestKey),
+  transitCatalogRoutesDisplay: catalogArgsArb.map(transitCatalogRoutesDisplayKey),
+  transitCatalogTerminalsDisplay: catalogArgsArb.map(transitCatalogTerminalsDisplayKey),
 };
 
 /**

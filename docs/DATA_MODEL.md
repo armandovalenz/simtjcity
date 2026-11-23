@@ -49,7 +49,11 @@ projects/{projectId}/runs/{runId}/outputs/trajectories-0001.json.gz
 projects/{projectId}/runs/{runId}/outputs/manifest.json
 projects/{projectId}/comparisons/{comparisonId}/result.json
 projects/{projectId}/ai/{requestId}/result.json
+transit/catalogs/{catalogVersion}/manifest.json
+transit/catalogs/{catalogVersion}/display/routes.geojson
+transit/catalogs/{catalogVersion}/display/terminals.geojson
 ```
+The `transit/catalogs/` keys are citywide reference data, not project data: they are read-only for any authenticated user, and the license status of the third-party source is recorded in the catalog manifest. `catalogVersion` is `transit-catalog-` plus 12 lowercase hex digits (a content-hash prefix).
 All versioned keys immutable; S3 Versioning is recovery, **not** scenario branching. Keys hold no `latest`, date or other mutable segment, and are built and parsed by the Key_Builder in `packages/contracts`.
 
 ## ID prefixes

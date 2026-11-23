@@ -4,7 +4,8 @@
 // parsed and agree, no overlay and no editing control exist (1.8, 13.3).
 import { ALERT_BOX, BODY_TEXT } from './styles';
 import { useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
-import { ErrorMessage, MapProvider } from '../../shared';
+import { ErrorMessage, MapProvider, TransitRoutesControl } from '../../shared';
+import { LAYER } from './map/layer-ids';
 import { PickerHome } from './home/PickerHome';
 import { ModeIndicator } from './panels/ModeIndicator';
 import { DesireFilterProvider } from './demand/desire-filter';
@@ -215,6 +216,11 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
           <div className={`${MAP_FRAME} ${MAP_CENTER}`}>
             <MapProvider initialView={INITIAL_VIEW}>
               <NetworkOverlay />
+              {/* Transit reference routes: left of the top-right map controls, below every
+                  editor layer (`beforeId` is the lowest editor layer), off by default. */}
+              <div className="absolute right-16 top-3 z-10 max-h-[calc(100%-48px)] max-w-[280px] overflow-y-auto rounded-md border border-line bg-raised px-2 py-1 text-on-surface shadow-md">
+                <TransitRoutesControl beforeId={LAYER.edgesContext} />
+              </div>
               <MapChrome />
               <ZoneLayer />
               <ZoneVertexLayer />

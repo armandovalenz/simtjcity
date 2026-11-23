@@ -318,6 +318,12 @@
       "path": "/scenarios/{scenarioId}/runs",
       "component": "run-read",
       "agentThrottle": false
+    },
+    {
+      "method": "GET",
+      "path": "/transit/catalog/artifacts/{role}",
+      "component": "artifact-access",
+      "agentThrottle": false
     }
   ]
 }

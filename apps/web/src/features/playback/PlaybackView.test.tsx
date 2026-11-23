@@ -40,6 +40,7 @@ vi.mock('./layers/vehicle-layer', () => ({
       setTrackWindow: vi.fn(),
       setShownLimit: vi.fn(),
       setTerrainOn: vi.fn(),
+      setSelection: vi.fn(),
       invalidate: vi.fn(),
       meshes: () => new Map(),
       renderer: () => null,

@@ -1,22 +1,32 @@
-// Congestion legend (Requirements 5.2 to 5.4): the metric, its unit and each breakpoint, "No data"
-// for the neutral gray, and the simulated-not-observed disclaimer next to it.
+// Congestion legend (Requirements 5.2 to 5.4, 28.7): the metric and its unit, four traffic levels
+// each with a line-shaped swatch, its name and its range in text (color is never the only carrier
+// of a level), "No data", the whole-run note and the simulated-not-observed disclaimer.
 import type { ReactElement } from 'react';
 import { DEFAULT_CONGESTION_RAMP, type ColorRamp } from '@simtj/playback';
 import { useT } from '../../../shared';
+import { useOverlayT, type OverlayKey } from '../ui/overlay-catalog';
 import { EDGE_METRIC_UNITS, isEdgeMetricName } from './congestion-layer';
-
 export interface CongestionLegendProps {
   ramp?: ColorRamp;
   /** Inside a floating panel: no card chrome of its own. */
   embedded?: boolean;
 }
-
+const SWATCH = 'me-2 inline-block h-1.5 w-6 shrink-0 rounded-full align-middle';
 export function CongestionLegend({
   ramp = DEFAULT_CONGESTION_RAMP,
   embedded = false,
 }: CongestionLegendProps): ReactElement {
   const t = useT();
+  const ot = useOverlayT();
   const unit = isEdgeMetricName(ramp.metric) ? EDGE_METRIC_UNITS[ramp.metric] : '';
+  const rangeOf = (i: number): string => {
+    const from = ramp.levels[i]?.from;
+    const to = ramp.levels[i + 1]?.from;
+    if (i === 0 && to !== undefined)
+      return ot('ui.congestion.range.below', { to: String(to), unit });
+    if (to === undefined) return ot('ui.congestion.range.from', { from: String(from), unit });
+    return ot('ui.congestion.range.between', { from: String(from), to: String(to), unit });
+  };
   return (
     <section
       aria-labelledby="pb-congestion-legend-title"
@@ -30,23 +40,26 @@ export function CongestionLegend({
         {t('playback.congestion.legend', { metric: t('playback.congestion.metric'), unit })}
       </h3>
       <ul className="m-0 list-none space-y-1 p-0">
-        {ramp.stops.map((stop) => (
-          <li key={stop.value}>
-            {/* Inline style kept: the swatch color is the runtime ramp stop. */}
+        {ramp.levels.map((level, i) => (
+          <li key={level.id} className="flex items-center" data-level={level.id}>
+            {/* Inline style kept: the swatch color and opacity are the runtime level values. */}
             <span
               aria-hidden="true"
-              className="me-1.5 inline-block size-3 rounded-sm border border-line-strong align-middle"
-              style={{ background: stop.color }}
+              className={SWATCH}
+              style={{ background: level.color, opacity: level.opacity }}
             />
-            {t('playback.congestion.breakpoint', { value: String(stop.value), unit })}
+            <span className="font-medium">
+              {ot(`ui.congestion.level.${level.id}` as OverlayKey)}
+            </span>
+            <span className="ms-1 text-muted">{rangeOf(i)}</span>
           </li>
         ))}
-        <li>
-          {/* Inline style kept: the swatch color is the runtime ramp no-data color. */}
+        <li className="flex items-center" data-level="no-data">
+          {/* Inline style kept: the swatch color is the runtime no-data color. */}
           <span
             aria-hidden="true"
-            className="me-1.5 inline-block size-3 rounded-sm border border-line-strong align-middle"
-            style={{ background: ramp.noDataColor }}
+            className={SWATCH}
+            style={{ background: ramp.noDataColor, opacity: ramp.noDataOpacity }}
           />
           {t('playback.congestion.noData')}
         </li>

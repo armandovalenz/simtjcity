@@ -10,6 +10,8 @@ import {
   CAMERA_MAX_DT_SECONDS,
   ENTRY_PITCH_DEGREES,
   FOLLOW_DEADZONE_METERS,
+  FOLLOW_ENTRY_ZOOM,
+  FOLLOW_ENTRY_ZOOM_THRESHOLD,
   FOLLOW_LOOKAHEAD_FULL_SPEED_MPS,
   FOLLOW_LOOKAHEAD_MAX_METERS,
   FOLLOW_MAX_ROTATION_DEG_PER_SECOND,
@@ -59,6 +61,15 @@ function clamp(v: number, lo: number, hi: number): number {
 /** Finite value, else `fallback`. */
 function finiteOr(v: number, fallback: number): number {
   return Number.isFinite(v) ? v : fallback;
+}
+
+/**
+ * The zoom a follow starts at (27.12): a view wider than `FOLLOW_ENTRY_ZOOM_THRESHOLD` goes in to
+ * `FOLLOW_ENTRY_ZOOM`; a closer view keeps the user's zoom. Never zooms out.
+ */
+export function followEntryZoom(currentZoom: number): number {
+  if (!Number.isFinite(currentZoom)) return FOLLOW_ENTRY_ZOOM;
+  return currentZoom < FOLLOW_ENTRY_ZOOM_THRESHOLD ? FOLLOW_ENTRY_ZOOM : currentZoom;
 }
 
 /** Wraps a bearing to (-180, 180]. */

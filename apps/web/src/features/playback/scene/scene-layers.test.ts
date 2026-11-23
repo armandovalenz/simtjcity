@@ -63,6 +63,18 @@ describe('scene layers', () => {
     expect(ids.indexOf('simtj-pb-vehicles')).toBeGreaterThan(ids.indexOf(HEAD_LAYER_IDS.unknown));
   });
 
+  it('puts an already mounted congestion overlay back under the markings (28.4)', () => {
+    const style = [
+      ...BASE_STYLE.slice(0, 3),
+      { id: 'simtj-pb-congestion', type: 'line' },
+      BASE_STYLE[3] as (typeof BASE_STYLE)[number],
+    ];
+    const map = new FakeSceneMap(style);
+    mountScene(map, data, options());
+    const ids = map.ids();
+    expect(ids.indexOf('simtj-pb-congestion')).toBeGreaterThan(ids.indexOf('scene-surface-lane'));
+    expect(ids.indexOf('simtj-pb-congestion')).toBeLessThan(ids.indexOf('scene-marking-solid'));
+  });
   it('inserts above the last layer and logs once when there is no anchor (12.4)', () => {
     const onAnchorMissing = vi.fn();
     const map = new FakeSceneMap([{ id: 'water', type: 'fill' }]);

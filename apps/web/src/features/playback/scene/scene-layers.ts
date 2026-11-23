@@ -31,6 +31,8 @@ export interface SceneMapLike {
   addLayer(layer: unknown, beforeId?: string): unknown;
   getLayer(id: string): unknown;
   removeLayer(id: string): unknown;
+  /** Present on a real map; lets the scene put an already mounted congestion overlay under the markings (28.4). */
+  moveLayer?(id: string, beforeId?: string): unknown;
   setLayoutProperty(id: string, name: string, value: unknown): unknown;
   hasImage(id: string): boolean;
   addImage(id: string, image: SdfIcon, options: { sdf: boolean; pixelRatio?: number }): unknown;
@@ -269,6 +271,15 @@ export function mountScene(map: SceneMapLike, data: SceneData, o: SceneOptions):
         o.onAnchorMissing();
       }
       for (const spec of missingLayers) map.addLayer(spec, anchor.beforeId);
+      // The scene was anchored below an already mounted congestion overlay, which would cover the
+      // markings: put the overlay back just under them (28.4).
+      if (
+        map.moveLayer !== undefined &&
+        map.getLayer(LAYER_IDS.congestion) !== undefined &&
+        map.getLayer(SCENE_LAYER_IDS.markingSolid) !== undefined
+      ) {
+        map.moveLayer(LAYER_IDS.congestion, SCENE_LAYER_IDS.markingSolid);
+      }
       added = true;
     }
     if (added) {

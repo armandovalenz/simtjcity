@@ -10,10 +10,15 @@ import {
   DirectionalLight,
   DynamicDrawUsage,
   HemisphereLight,
+  CircleGeometry,
+  DoubleSide,
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
+  Mesh,
+  MeshBasicMaterial,
   Quaternion,
+  RingGeometry,
   Scene,
   Vector3,
   WebGLRenderer,
@@ -25,6 +30,10 @@ import {
   HEADING_SMOOTH_WINDOW_SECONDS,
   placeHeights,
   resolveBaseHeights,
+  ringAppearance,
+  ringRadiusMeters,
+  SELECTION_RING_COLOR,
+  SELECTION_RING_INNER_RATIO,
   sampleSmoothedHeadingOfTrack,
   selectShownVehicles,
   TERRAIN_EXAGGERATION,
@@ -117,6 +126,14 @@ export interface VehicleLayerOptions {
   loadModels?: (onProgress: (bytes: ModelBytes) => void) => Promise<VehicleModelLibrary>;
   /** Called on every change of the model load state. */
   onModelsState?: (state: ModelsState) => void;
+  /** Reduced_Motion, read on every frame: the selection ring does not pulse (27.6). */
+  reducedMotion?: () => boolean;
+}
+
+/** The vehicle the user selected, and whether the camera follows it (27.2). */
+export interface LayerSelection {
+  vehicleId: string;
+  following: boolean;
 }
 
 export interface VehicleLayer extends CustomLayerInterface {
@@ -124,6 +141,17 @@ export interface VehicleLayer extends CustomLayerInterface {
   setShownLimit(n: number | null): void;
   setTerrainOn(on: boolean): void;
   setSmoothHeading(on: boolean): void;
+  /** The selection ring under a vehicle; `null` removes it (27.2). */
+  setSelection(selection: LayerSelection | null): void;
+  /** Test hook: the ring's state after the last frame. */
+  ringState(): {
+    visible: boolean;
+    position: readonly [number, number, number];
+    radius: number;
+    discVisible: boolean;
+    ringOpacity: number;
+    discOpacity: number;
+  };
   /** Forces the next prerender to resample (for example when terrain tiles finish loading, 14.12). */
   invalidate(): void;
   /** Test and benchmark hook: the live InstancedMeshes per group key (several per model variant). */
@@ -254,6 +282,12 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
   let terrainOn = false;
   let smoothHeadingOn = o.smoothHeading ?? true;
   let dirty = true;
+  let selection: LayerSelection | null = null;
+  // Ring and inner disc: unit-radius meshes, scaled to the vehicle each frame. Built in onAdd.
+  let ring: Mesh | null = null;
+  let disc: Mesh | null = null;
+  let ringRadiusScene = 0;
+  let ringShown = false;
   let windowVersion = 0;
   let lastKey = '';
   let lastStatsAt = Number.NEGATIVE_INFINITY;
@@ -412,6 +446,7 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
 
   function update(t: number): void {
     states.length = 0;
+    ringShown = false;
     if (interpolator === null) {
       for (const slot of slots.values()) resetDraws(slot);
       measureDraws();
@@ -437,6 +472,7 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
       lastHeights,
     );
     for (const slot of slots.values()) for (const draw of slot.draws) draw.used = 0;
+    ringShown = false;
     for (const key of groups.order) {
       const members = groups.members.get(key) ?? [];
       const slot = slots.get(key);
@@ -467,6 +503,15 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
         scratchQuaternion.set(0, 0, Math.sin(half), Math.cos(half));
         scratchPosition.set(scratchLocal[0] as number, scratchLocal[1] as number, scratchLocal[2]);
         scratchScale.set(s, s, s);
+        if (selection !== null && state.vehicleId === selection.vehicleId) {
+          placeRing(
+            scratchLocal[0] as number,
+            scratchLocal[1] as number,
+            scratchLocal[2] as number,
+            s,
+            lengthMeters,
+          );
+        }
         scratchMatrix
           .compose(scratchPosition, scratchQuaternion, scratchScale)
           .toArray(draw.matrix.array, k * 16);
@@ -492,6 +537,69 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
     }
   }
 
+  function buildRing(): void {
+    const material = (opacity: number): MeshBasicMaterial =>
+      new MeshBasicMaterial({
+        color: SELECTION_RING_COLOR,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        side: DoubleSide,
+        // Lifted off the road surface so it does not z-fight with the ground.
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      });
+    ring = new Mesh(new RingGeometry(SELECTION_RING_INNER_RATIO, 1, 48), material(0));
+    disc = new Mesh(new CircleGeometry(SELECTION_RING_INNER_RATIO, 48), material(0));
+    for (const m of [ring, disc]) {
+      m.visible = false;
+      m.frustumCulled = false;
+      m.renderOrder = 2;
+      m.name = 'simtj-pb-selection';
+      scene?.add(m);
+    }
+  }
+
+  function disposeRing(): void {
+    for (const m of [ring, disc]) {
+      if (m === null) continue;
+      scene?.remove(m);
+      m.geometry.dispose();
+      (m.material as MeshBasicMaterial).dispose();
+    }
+    ring = null;
+    disc = null;
+  }
+
+  /** Places the ring under the selected vehicle in the same update as its instance (27.2). */
+  function placeRing(x: number, y: number, z: number, s: number, lengthMeters: number): void {
+    if (ring === null || disc === null) return;
+    ringRadiusScene = ringRadiusMeters(lengthMeters) * s;
+    // The vehicle's centre on the ground, a hair above it.
+    const lift = 0.05 * s;
+    for (const m of [ring, disc]) m.position.set(x, y, z + lift);
+    ringShown = true;
+  }
+
+  /** Pulse, opacity and scale for this frame: wall time, not simulation time, and none when reduced. */
+  function styleRing(): void {
+    if (ring === null || disc === null) return;
+    const on = selection !== null && ringShown;
+    ring.visible = on;
+    disc.visible = on && selection?.following === true;
+    if (!on) return;
+    const look = ringAppearance(
+      selection?.following === true,
+      nowMs() / 1000,
+      o.reducedMotion?.() === true,
+    );
+    ring.scale.setScalar(ringRadiusScene * look.scale);
+    disc.scale.setScalar(ringRadiusScene * look.scale);
+    (ring.material as MeshBasicMaterial).opacity = look.ringOpacity;
+    (disc.material as MeshBasicMaterial).opacity = look.discOpacity;
+  }
+
   const layer: VehicleLayer = {
     id: o.id,
     type: 'custom',
@@ -510,6 +618,7 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
         scene.add(sun);
         camera = new Camera();
         camera.matrixAutoUpdate = false;
+        buildRing();
         syncMeshes();
         dirty = true;
       } catch (e) {
@@ -540,6 +649,7 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
         mvp.fromArray(args.defaultProjectionData.mainMatrix);
         camera.projectionMatrix.copy(mvp.multiply(originMatrix));
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+        styleRing();
         renderer.resetState();
         renderer.render(scene, camera);
       } catch (e) {
@@ -551,6 +661,7 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
       removed = true;
       for (const slot of slots.values()) removeSlot(slot);
       slots.clear();
+      disposeRing();
       library?.dispose();
       library = null;
       mapRef = null;
@@ -590,6 +701,23 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
     },
     invalidate(): void {
       dirty = true;
+    },
+    setSelection(next: LayerSelection | null): void {
+      selection = next;
+      if (next === null) ringShown = false;
+      // The ring moves with the instance in `update`: resample now, and repaint.
+      dirty = true;
+      mapRef?.triggerRepaint();
+    },
+    ringState() {
+      return {
+        visible: ring?.visible === true,
+        position: [ring?.position.x ?? 0, ring?.position.y ?? 0, ring?.position.z ?? 0] as const,
+        radius: ring?.scale.x ?? 0,
+        discVisible: disc?.visible === true,
+        ringOpacity: (ring?.material as MeshBasicMaterial | undefined)?.opacity ?? 0,
+        discOpacity: (disc?.material as MeshBasicMaterial | undefined)?.opacity ?? 0,
+      };
     },
 
     meshes() {

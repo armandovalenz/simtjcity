@@ -26,6 +26,7 @@ vi.mock('./layers/vehicle-layer', () => ({
     setTrackWindow: vi.fn(),
     setShownLimit: vi.fn(),
     setTerrainOn: vi.fn(),
+    setSelection: vi.fn(),
     invalidate: vi.fn(),
     meshes: () => new Map(),
     renderer: () => null,
@@ -39,6 +40,7 @@ vi.mock('./layers/pedestrian-layer', () => ({
     render: () => undefined,
     setPlan: vi.fn(),
     setTerrainOn: vi.fn(),
+    setSelection: vi.fn(),
     onSeek: vi.fn(),
     invalidate: vi.fn(),
   }),
@@ -250,6 +252,12 @@ describe('Reduced motion (21.9 to 21.11)', () => {
   });
 });
 
+/**
+ * "Stop following" exists twice while following: in the Camera panel and on the vehicle card (27.9).
+ * Both must appear and disappear together, so the tests count them.
+ */
+const stopButtons = (): HTMLElement[] =>
+  screen.queryAllByRole('button', { name: 'Stop following' });
 describe('Presets, follow and focus (21.20, 22.1, 22.12, 22.21)', () => {
   it('applies the street level preset and announces it once', async () => {
     await open();
@@ -277,7 +285,7 @@ describe('Presets, follow and focus (21.20, 22.1, 22.12, 22.21)', () => {
     const center = { ...map().center };
     expect(map().cameraCalls.filter((c) => c === 'easeTo')).toEqual([]);
     expect(map().center).toEqual(center);
-    expect(screen.queryByRole('button', { name: 'Stop following' })).toBeNull();
+    expect(stopButtons()).toHaveLength(0);
   });
 
   const seekTo = (seconds: number): void => {
@@ -292,17 +300,17 @@ describe('Presets, follow and focus (21.20, 22.1, 22.12, 22.21)', () => {
     seekTo(30);
     const spy = vi.spyOn(announceModule, 'announce');
     fireEvent.click(screen.getByRole('button', { name: 'Follow nearest vehicle' }));
-    expect(screen.getByRole('button', { name: 'Stop following' })).toBeTruthy();
+    expect(stopButtons()).toHaveLength(2);
     expect(map().pitch).toBe(55);
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spy.mock.calls[0]?.[0]).toBe('Following Car.');
     fireEvent.keyDown(container(), { key: 'Escape' });
-    expect(screen.queryByRole('button', { name: 'Stop following' })).toBeNull();
+    expect(stopButtons()).toHaveLength(0);
     expect(spy.mock.calls.at(-1)?.[0]).toBe('Stopped following.');
     fireEvent.keyDown(container(), { key: 'v' });
-    expect(screen.getByRole('button', { name: 'Stop following' })).toBeTruthy();
+    expect(stopButtons()).toHaveLength(2);
     fireEvent.keyDown(container(), { key: 'v' });
-    expect(screen.queryByRole('button', { name: 'Stop following' })).toBeNull();
+    expect(stopButtons()).toHaveLength(0);
   });
 
   it('a pan ends follow and shows Resume follow; zoom keeps following; resume re-enters (21.22, 22.8)', async () => {
@@ -310,12 +318,12 @@ describe('Presets, follow and focus (21.20, 22.1, 22.12, 22.21)', () => {
     seekTo(30);
     fireEvent.click(screen.getByRole('button', { name: 'Follow nearest vehicle' }));
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
-    expect(screen.getByRole('button', { name: 'Stop following' })).toBeTruthy();
+    expect(stopButtons()).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Resume follow' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Pan left' }));
-    expect(screen.queryByRole('button', { name: 'Stop following' })).toBeNull();
+    expect(stopButtons()).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Resume follow' }));
-    expect(screen.getByRole('button', { name: 'Stop following' })).toBeTruthy();
+    expect(stopButtons()).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Resume follow' })).toBeNull();
   });
 
@@ -325,7 +333,7 @@ describe('Presets, follow and focus (21.20, 22.1, 22.12, 22.21)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Follow nearest vehicle' }));
     const spy = vi.spyOn(announceModule, 'announce');
     seekTo(5);
-    expect(screen.queryByRole('button', { name: 'Stop following' })).toBeNull();
+    expect(stopButtons()).toHaveLength(0);
     expect(spy.mock.calls.map((c) => c[0])).toContain('The followed vehicle left the scene.');
   });
 

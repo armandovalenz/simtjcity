@@ -17,6 +17,7 @@ import {
   type AnnounceValues,
   type CameraController,
   type CameraMapPort,
+  type SelectionNotice,
 } from './camera-controller';
 import { installPointerControls, type PointerLike, type PointerTarget } from './pointer-controls';
 import { installVehiclePick } from './vehicle-pick';
@@ -30,6 +31,7 @@ export interface MountCameraOptions {
   nowMs: () => number;
   writeView: (v: CameraView) => void;
   announce: (key: PlaybackKey, values?: AnnounceValues) => void;
+  notify?: (n: SelectionNotice) => void;
   setSelectedFeature: (f: { kind: 'edge'; id: string } | null) => void;
   edgeMetrics: () => readonly EdgeMetricRow[] | null;
   roads: () => readonly RoadEdge[];
@@ -162,6 +164,7 @@ export function mountCamera(o: MountCameraOptions): MountedCamera {
     nowMs: o.nowMs,
     writeView: o.writeView,
     announce: o.announce,
+    ...(o.notify === undefined ? {} : { notify: o.notify }),
     setSelectedFeature: o.setSelectedFeature,
     edgeMetrics: o.edgeMetrics,
     roads: o.roads,
@@ -182,8 +185,7 @@ export function mountCamera(o: MountCameraOptions): MountedCamera {
       const n = currentInterpolator().sample(o.clock.snapshot().timeSeconds, scratch);
       return scratch.slice(0, n).map((s) => ({ ...s }));
     },
-    mode: controller.state,
-    startFollow: controller.startFollow,
+    pick: controller.selectVehicle,
   });
   const canvas = o.map.getCanvas();
   const offPointer = installPointerControls({

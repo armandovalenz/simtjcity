@@ -1,13 +1,15 @@
 // Selection card: shown only while something is selected, and built only from data the app already
-// has. A followed vehicle shows its id, class and speed; a selected road segment shows its name or
-// id and, when the run has them, its whole-run edge metrics. Nothing else is invented: there is no
-// destination or road name for a vehicle because the trajectories do not carry them.
+// has. A selected vehicle gets the floating `VehicleCard` (27.7); a selected road segment shows its
+// name or id and, when the run has them, its whole-run edge metrics. Nothing else is invented: there
+// is no destination for a vehicle because the trajectories do not carry one.
 import { useId, useSyncExternalStore, type ReactElement } from 'react';
 import type { EdgeMetrics } from '../session/edge-metrics';
 import { Icon, IconButton, cx, useT } from '../../../shared';
 import type { CameraController } from '../camera/camera-controller';
 import { SURFACE, TEXT_BUTTON } from './classes';
 import { useOverlayT } from './overlay-catalog';
+import { useInputModality } from './use-input-modality';
+import { VehicleCard, type CardAnchorHost } from './VehicleCard';
 
 const round = (n: number): string => String(Math.round(n * 100) / 100);
 
@@ -23,6 +25,10 @@ export interface SelectionCardProps {
   edgeMetrics: EdgeMetrics | null;
   onClearRoad: () => void;
   onNotice: (notice: 'noVehicle') => void;
+  /** The map side of the vehicle card's placement; `null` until the map is ready (card stays docked). */
+  anchorHost?: CardAnchorHost | null;
+  /** Called after the vehicle card was closed, to return focus to the map. */
+  onVehicleClosed?: () => void;
 }
 
 export function SelectionCard({
@@ -31,19 +37,29 @@ export function SelectionCard({
   edgeMetrics,
   onClearRoad,
   onNotice,
+  anchorHost = null,
+  onVehicleClosed,
 }: SelectionCardProps): ReactElement | null {
   const t = useT();
   const ot = useOverlayT();
   const titleId = useId();
+  const modality = useInputModality();
   useSyncExternalStore(controller.subscribe, controller.version);
-  const mode = controller.state();
-  const following = mode.mode === 'follow';
-  // A selected vehicle is the one the camera follows (a click on a vehicle starts the follow).
-  const vehicleId = mode.mode === 'follow' ? mode.vehicleId : null;
-  if (vehicleId === null && road === null) return null;
-  const info = following ? controller.followInfo() : null;
+  const hasVehicle = controller.selection().vehicleId !== null;
+  const vehicleCard = (
+    <VehicleCard
+      controller={controller}
+      host={anchorHost}
+      modality={modality}
+      onClosed={() => {
+        onVehicleClosed?.();
+      }}
+    />
+  );
+  // A selected vehicle takes the card; the road card shows when no vehicle is selected.
+  if (hasVehicle || road === null) return vehicleCard;
   const metrics =
-    road?.kind === 'edge' ? edgeMetrics?.items.find((i) => i.edgeId === road.id) : undefined;
+    road.kind === 'edge' ? edgeMetrics?.items.find((i) => i.edgeId === road.id) : undefined;
   return (
     <section
       aria-labelledby={titleId}
@@ -52,13 +68,11 @@ export function SelectionCard({
     >
       <div className="flex items-center justify-between gap-2">
         <h3 id={titleId} className="m-0 text-sm font-medium">
-          {vehicleId !== null
-            ? ot('ui.selection.title')
-            : t(
-                road?.kind === 'junction'
-                  ? 'playback.sceneSummary.selectedJunction'
-                  : 'playback.sceneSummary.selected',
-              )}
+          {t(
+            road.kind === 'junction'
+              ? 'playback.sceneSummary.selectedJunction'
+              : 'playback.sceneSummary.selected',
+          )}
         </h3>
         <IconButton
           icon="x"
@@ -66,54 +80,37 @@ export function SelectionCard({
           label={ot('ui.selection.dismiss')}
           variant="secondary"
           className="size-7"
-          onClick={() => {
-            if (vehicleId !== null) controller.stopFollow();
-            else onClearRoad();
-          }}
+          onClick={onClearRoad}
         />
       </div>
-      {vehicleId !== null ? (
+      <p className="m-0 font-medium">{road.name ?? road.id}</p>
+      {metrics === undefined ? null : (
         <>
-          <p className="m-0 font-medium">{ot('ui.selection.vehicle', { id: vehicleId })}</p>
-          {info === null ? null : (
-            <>
-              <p className="m-0">{t(`playback.vehicleType.${info.vehicleKey}`)}</p>
-              <p className="m-0">{ot('ui.selection.speed', { value: round(info.speedMps) })}</p>
-            </>
-          )}
-        </>
-      ) : road === null ? null : (
-        <>
-          <p className="m-0 font-medium">{road.name ?? road.id}</p>
-          {metrics === undefined ? null : (
-            <>
-              <p className="m-0">
-                {t('playback.sceneSummary.meanSpeed', { value: round(metrics.meanSpeedMps) })}
-              </p>
-              <p className="m-0">
-                {t('playback.sceneSummary.meanWaiting', {
-                  value: round(metrics.meanWaitingTimeSeconds),
-                })}
-              </p>
-              <p className="m-0">
-                {t('playback.sceneSummary.occupancy', { value: round(metrics.occupancyPercent) })}
-              </p>
-              <p className="m-0 text-xs text-muted">{ot('ui.selection.wholeRun')}</p>
-            </>
-          )}
-          <button
-            type="button"
-            className={cx(TEXT_BUTTON, 'mt-1')}
-            onClick={() => {
-              if (controller.hasVisibleVehicle()) controller.startFollowNearest();
-              else onNotice('noVehicle');
-            }}
-          >
-            <Icon name="car" />
-            {ot('ui.selection.follow')}
-          </button>
+          <p className="m-0">
+            {t('playback.sceneSummary.meanSpeed', { value: round(metrics.meanSpeedMps) })}
+          </p>
+          <p className="m-0">
+            {t('playback.sceneSummary.meanWaiting', {
+              value: round(metrics.meanWaitingTimeSeconds),
+            })}
+          </p>
+          <p className="m-0">
+            {t('playback.sceneSummary.occupancy', { value: round(metrics.occupancyPercent) })}
+          </p>
+          <p className="m-0 text-xs text-muted">{ot('ui.selection.wholeRun')}</p>
         </>
       )}
+      <button
+        type="button"
+        className={cx(TEXT_BUTTON, 'mt-1')}
+        onClick={() => {
+          if (controller.hasVisibleVehicle()) controller.startFollowNearest();
+          else onNotice('noVehicle');
+        }}
+      >
+        <Icon name="car" />
+        {ot('ui.selection.follow')}
+      </button>
     </section>
   );
 }

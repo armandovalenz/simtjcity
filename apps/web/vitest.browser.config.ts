@@ -35,6 +35,7 @@ export default defineConfig({
       'maplibre-gl',
       'proj4',
       'three',
+      'three/addons/loaders/GLTFLoader.js',
       'three/addons/utils/BufferGeometryUtils.js',
       'tinybench',
       'zod',

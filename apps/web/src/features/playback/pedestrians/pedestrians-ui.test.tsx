@@ -80,10 +80,10 @@ describe('Pedestrian_Toggle (23.10, 23.11, 23.16)', () => {
 describe('Pedestrian_Label (23.9, 23.19)', () => {
   it('shows the exact label text in both locales', () => {
     render(<PedestrianLabel />, { wrapper: withLocale('en-US') });
-    expect(screen.getByText('Ambient pedestrians, not simulated')).toBeTruthy();
+    expect(screen.getByText('Ambient pedestrians and pets, not simulated')).toBeTruthy();
     cleanup();
     render(<PedestrianLabel />, { wrapper: withLocale('es-MX') });
-    expect(screen.getByText('Peatones ambientales, no simulados')).toBeTruthy();
+    expect(screen.getByText('Peatones y mascotas ambientales, no simulados')).toBeTruthy();
   });
 
   it('shows the auto-off notice text', () => {

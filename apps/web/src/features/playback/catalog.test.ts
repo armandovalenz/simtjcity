@@ -192,8 +192,10 @@ describe('playback camera, focus and pedestrian catalog keys (X-14)', () => {
     }
   });
   it('has the exact Pedestrian_Label values of 23.9 and the Show busiest area name of 22.17', () => {
-    expect(shell('en-US')['pedestrians.label']).toBe('Ambient pedestrians, not simulated');
-    expect(shell('es-MX')['pedestrians.label']).toBe('Peatones ambientales, no simulados');
+    expect(shell('en-US')['pedestrians.label']).toBe('Ambient pedestrians and pets, not simulated');
+    expect(shell('es-MX')['pedestrians.label']).toBe(
+      'Peatones y mascotas ambientales, no simulados',
+    );
     expect(shell('en-US')['focus.showBusiest']).toBe('Show busiest area');
   });
 });

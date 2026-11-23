@@ -4,7 +4,6 @@
 import type { ReactElement } from 'react';
 import { ErrorMessage, useT } from '../../../shared';
 import type { ClientError } from '../../../shared/api/types';
-import { useSceneT } from './scene-catalog';
 import type { SignalFailure } from './signals-controller';
 
 export interface SceneNotesModel {
@@ -24,7 +23,6 @@ export interface SceneNotesModel {
 }
 
 export function SceneNotes({ model }: { model: SceneNotesModel }): ReactElement | null {
-  const st = useSceneT();
   const t = useT();
   const items: ReactElement[] = [];
   const reference = (
@@ -47,16 +45,16 @@ export function SceneNotes({ model }: { model: SceneNotesModel }): ReactElement 
   if (model.geometryInvalid) {
     items.push(
       <li key="invalid">
-        {st('scene.geometryInvalid')}
+        {t('playback.scene.geometryInvalid')}
         {reference}
       </li>,
     );
   }
-  if (model.fallback) items.push(<li key="fallback">{st('scene.fallbackNote')}</li>);
+  if (model.fallback) items.push(<li key="fallback">{t('playback.scene.fallbackNote')}</li>);
   if (model.roadsUnavailable) {
     items.push(
       <li key="roads">
-        {st('scene.roadsUnavailable')}
+        {t('playback.scene.roadsUnavailable')}
         {reference}
       </li>,
     );
@@ -64,21 +62,22 @@ export function SceneNotes({ model }: { model: SceneNotesModel }): ReactElement 
   if (model.signalFailure === 'checksum') {
     items.push(
       <li key="sig-checksum">
-        {st('scene.signalChecksum')}
+        {t('playback.scene.signalChecksum')}
         {reference}
       </li>,
     );
   } else if (model.signalFailure === 'invalid') {
     items.push(
       <li key="sig-invalid">
-        {st('scene.signalInvalid')}
+        {t('playback.scene.signalInvalid')}
         {reference}
       </li>,
     );
   }
   if (model.signalsUnavailable)
-    items.push(<li key="sig-unavailable">{st('scene.signalsUnavailable')}</li>);
-  if (model.signalsLoading) items.push(<li key="sig-loading">{st('scene.signalsLoading')}</li>);
+    items.push(<li key="sig-unavailable">{t('playback.scene.signalsUnavailable')}</li>);
+  if (model.signalsLoading)
+    items.push(<li key="sig-loading">{t('playback.scene.signalsLoading')}</li>);
   if (items.length === 0) return null;
   return (
     <ul className="m-0 flex max-w-72 list-none flex-col gap-1 rounded-md border border-map-overlay-line bg-map-overlay p-2 text-xs text-muted shadow-overlay">

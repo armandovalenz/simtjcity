@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../../shared/i18n/i18n';
 import type { Locale } from '../../../shared/i18n/locale';
 import { SceneSummary } from '../summary/SceneSummary';
-import { SCENE_CATALOG_ES } from './scene-catalog';
+import esMX from '../../../shared/i18n/es-MX.json';
 import { DEFAULT_SWITCHES, SceneControls } from './SceneControls';
 import { SceneNotes, type SceneNotesModel } from './SceneNotes';
 import { VehicleClassLegend } from './VehicleClassLegend';
@@ -176,7 +176,7 @@ describe('VehicleClassLegend', () => {
   });
 
   it('the es-MX No_Transit_Note equals the approved text (17.4)', () => {
-    expect(SCENE_CATALOG_ES['scene.noTransit']).toBe(
+    expect((esMX.playback as Record<string, string>)['scene.noTransit']).toBe(
       'No hay líneas de transporte en este escenario',
     );
   });

@@ -20,6 +20,7 @@ import {
   type SelectionNotice,
 } from './camera-controller';
 import { installPointerControls, type PointerLike, type PointerTarget } from './pointer-controls';
+import { installVehicleHover, type HoverPointer } from './vehicle-hover';
 import { installVehiclePick } from './vehicle-pick';
 
 export interface MountCameraOptions {
@@ -36,6 +37,13 @@ export interface MountCameraOptions {
   edgeMetrics: () => readonly EdgeMetricRow[] | null;
   roads: () => readonly RoadEdge[];
   groundHeight: (p: readonly [number, number]) => number;
+  /** Hover feedback (Requirement 29.4). Omitted: no hover cursor and no hover highlight. */
+  hover?: {
+    raf: (fn: () => void) => number;
+    caf: (id: number) => void;
+    /** The hovered vehicle id for the layer, or `null`. */
+    setHover: (id: string | null) => void;
+  };
 }
 
 export interface MountedCamera {
@@ -125,6 +133,29 @@ function canvasTarget(canvas: HTMLCanvasElement): PointerTarget {
   };
 }
 
+function hoverTarget(
+  canvas: HTMLCanvasElement,
+): Parameters<typeof installVehicleHover>[0]['canvas'] {
+  type Listener = (e: HoverPointer) => void;
+  // Keyed by type and listener: one listener may serve two event types.
+  const wrapped = new Map<string, Map<Listener, EventListener>>();
+  return {
+    addEventListener: (type, fn) => {
+      const l: EventListener = (e) => {
+        fn(e as unknown as HoverPointer);
+      };
+      const byType = wrapped.get(type) ?? new Map<Listener, EventListener>();
+      byType.set(fn, l);
+      wrapped.set(type, byType);
+      canvas.addEventListener(type, l);
+    },
+    removeEventListener: (type, fn) => {
+      const l = wrapped.get(type)?.get(fn);
+      if (l !== undefined) canvas.removeEventListener(type, l);
+      wrapped.get(type)?.delete(fn);
+    },
+  };
+}
 export function mountCamera(o: MountCameraOptions): MountedCamera {
   const port = toMapPort(o.map);
   let interpolator = createInterpolator({
@@ -202,9 +233,39 @@ export function mountCamera(o: MountCameraOptions): MountedCamera {
     },
     controller,
   });
+  const hover = o.hover;
+  const offHover =
+    hover === undefined
+      ? null
+      : installVehicleHover({
+          canvas: hoverTarget(canvas),
+          toCanvas: (x, y) => {
+            const r = canvas.getBoundingClientRect();
+            return { x: x - r.left, y: y - r.top };
+          },
+          project: (p) => o.map.project([p[0], p[1]]),
+          visible: () => {
+            const n = currentInterpolator().sample(o.clock.snapshot().timeSeconds, scratch);
+            return scratch.slice(0, n);
+          },
+          selectedId: () => controller.selection().vehicleId,
+          raf: hover.raf,
+          caf: hover.caf,
+          setCursor: (cursor) => {
+            canvas.style.cursor = cursor;
+          },
+          setHover: hover.setHover,
+          onFrame: (fn) => {
+            o.map.on('render', fn);
+            return () => {
+              o.map.off('render', fn);
+            };
+          },
+        });
   return {
     controller,
     dispose: () => {
+      offHover?.();
       offPointer();
       offPick();
       controller.dispose();

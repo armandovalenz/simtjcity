@@ -76,7 +76,7 @@ import { useRoads } from './session/use-roads';
 import { SceneSummary } from './summary/SceneSummary';
 import { PlaybackControls } from './controls/PlaybackControls';
 import { cameraKeyNotice, type CameraNotice } from './ui/camera-feedback';
-import { SURFACE } from './ui/classes';
+import { MAP_CARD } from './ui/classes';
 import { FloatingPanel } from './ui/FloatingPanel';
 import { useOverlayT } from './ui/overlay-catalog';
 import { createCardAnchorHost } from './ui/card-anchor-host';
@@ -85,6 +85,7 @@ import { SelectionCard } from './ui/SelectionCard';
 import { ShortcutsCard } from './ui/ShortcutsCard';
 import { SnackbarHost, useSnackbars } from './ui/Snackbar';
 import { StatusChips } from './ui/StatusChips';
+import { VehicleDataIndicator } from './ui/VehicleDataIndicator';
 import { useFullscreen } from './ui/use-fullscreen';
 
 /** The 3D view. WebGL2 first (11.1); without it no Map_Provider is mounted (11.2). */
@@ -379,6 +380,8 @@ function PlaybackScene3D(): ReactElement {
 
   // --- Loading_Overlay (Requirement 26): real bytes of the chunk the playhead needs, and the gate ---
   const [chunkBytes, setChunkBytes] = useState<ChunkProgress | null>(null);
+  // Whether the Loading_Overlay is up; the vehicle data pill stays hidden while it is (29.1).
+  const [loadingOverlayVisible, setLoadingOverlayVisible] = useState(false);
   useEffect(() => {
     if (loader === null) {
       setChunkBytes(null);
@@ -774,6 +777,7 @@ function PlaybackScene3D(): ReactElement {
             (!chunkReady || vehicleModels === null || vehicleModels.status === 'loading')
           }
           data-testid="playback-frame"
+          data-card-frame=""
           data-fullscreen={fullscreen.active}
           className="relative min-h-[240px] min-w-0 flex-1 overflow-hidden rounded-lg border border-line bg-sunken"
         >
@@ -781,7 +785,17 @@ function PlaybackScene3D(): ReactElement {
             mode={vm.dataMode}
             simulated={showsRun}
             congestionOn={congestionOn && edgeMetrics !== null}
-          />
+          >
+            <VehicleDataIndicator
+              loader={loader}
+              loaderVersion={loaderVersion}
+              chunkCount={session.results?.manifest.trajectoryKeys.length ?? 0}
+              clock={clock}
+              active={replayActive && session.replay === 'ready'}
+              overlayVisible={loadingOverlayVisible}
+              reducedMotion={motion.effective}
+            />
+          </StatusChips>
           <FloatingPanel
             side="left"
             title={ot('ui.analysis.title')}
@@ -938,7 +952,7 @@ function PlaybackScene3D(): ReactElement {
               />
             ) : null}
             {pedestriansMounted ? (
-              <div className={cx(SURFACE, 'pointer-events-auto px-3 py-2 text-sm')}>
+              <div className={cx(MAP_CARD, 'pointer-events-auto px-3 py-2 text-sm')}>
                 <PedestrianLabel />
                 <PedestrianNoteText note={pedestrians.note} />
               </div>
@@ -993,6 +1007,7 @@ function PlaybackScene3D(): ReactElement {
             restoreFocus={() => {
               mapContainerRef.current?.focus();
             }}
+            onVisibleChange={setLoadingOverlayVisible}
             onModelsFailed={(text) => {
               showSnack({ kind: 'warning', text, silent: true });
             }}

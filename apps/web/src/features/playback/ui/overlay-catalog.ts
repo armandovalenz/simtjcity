@@ -86,6 +86,8 @@ export const OVERLAY_CATALOG_EN = {
   'ui.vehicle.focus': 'Focus',
   'ui.vehicle.close': 'Close',
   'ui.vehicle.selectedAnnounce': 'Selected {vehicle} #{id}.',
+  'ui.vehicles.loading': 'Loading vehicles…',
+  'ui.vehicles.empty': 'No vehicles at this time',
 } as const;
 
 export type OverlayKey = keyof typeof OVERLAY_CATALOG_EN;
@@ -167,6 +169,8 @@ export const OVERLAY_CATALOG_ES: Readonly<Record<OverlayKey, string>> = {
   'ui.vehicle.focus': 'Enfocar',
   'ui.vehicle.close': 'Cerrar',
   'ui.vehicle.selectedAnnounce': 'Seleccionado: {vehicle} #{id}.',
+  'ui.vehicles.loading': 'Cargando vehículos…',
+  'ui.vehicles.empty': 'No hay vehículos en este momento',
 };
 
 const LOCAL: Readonly<Record<Locale, Record<string, Record<string, string>>>> = {

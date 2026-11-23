@@ -19,3 +19,11 @@
     animation: none;
   }
 }
+/* Map cards go opaque for users who ask for less transparency (Requirement 29.2). */
+@media (prefers-reduced-transparency: reduce) {
+  .simtj-map-card {
+    background-color: var(--color-map-overlay);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

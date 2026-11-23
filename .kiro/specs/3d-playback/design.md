@@ -1280,6 +1280,14 @@ The GLBs are same-origin (`connect-src 'self'`). Embedded images are decoded wit
 - **Selection ring.** `selection-ring.ts` holds the math (Property 46). `vehicle-layer.ts` owns two unit meshes (a `RingGeometry` and a `CircleGeometry`, `MeshBasicMaterial`, transparent, `depthWrite` off, small polygon offset) created in `onAdd` and disposed in `onRemove`. `update()` sets their position from the same local coordinates as the selected instance's matrix (the vehicle centre, scaled by `scaleAt`), and `render()` sets pulse, opacity and scale from the wall clock (`nowMs`) before `renderer.render`, so a paused replay shows a still ring and no loop is kept alive for the pulse. The pulse is decoration on wall time, not simulation time; it never touches an instance matrix. `setSelection` marks the layer dirty and repaints.
 - **Vehicle_Card.** `ui/VehicleCard.tsx` renders inside the map notices slot. While the vehicle is on screen the card gets `data-docked="false"` and becomes absolutely positioned with `transform: translate3d(var(--card-x), var(--card-y), 0)`; the two custom properties are written with `style.setProperty` from the map's `render` event (`card-anchor-host.ts`). `render` fires for the playback loop's repaint and for every camera move, so a paused replay still tracks a pan or zoom. `anchorCard` (Property 44) picks right, left, above or below; `smoothCardPosition` (Property 45) applies the follow camera's exponential form on the wall `dt`. Text refreshes through a card-local state tick gated by `textUpdateDue` (250 ms, Property 48), so the view does not re-render per frame. CSSOM writes are allowed by `style-src 'self'`; there is no inline `<style>` and no `style` attribute in the markup the card renders.
 - **One source for snackbars and announcements.** Camera announcements keep `onCameraAnnounce` (Live_Region once, silent snackbar): follow started ("Following Car #id."), switched, stopped, left. Everything else goes through `selectionNoticeEffect` (`ui/selection-notices.ts`): `notSelectable` is a snackbar, `selected` is a Live_Region message only, `vehicleBack` is a snackbar with Resume. No message takes both paths.
+- **Vehicle data status (Requirement 29.1).** `vehicle-data-status.ts` (Property 50) is fed by `ui/VehicleDataIndicator.tsx` from `ChunkLoader.status().requiredReady`, `window()`, `failure()`, the manifest's chunk count and the interpolator's count at the clock time. It re-reads on a clock event (a seek, a step, a block change), on a loader change and every 250 ms. The pill shows after 300 ms of `loading` (`useDelayedFlag`), lives inside the status chip row (`StatusChips` children) as a `role="status"` region that is always mounted, is suppressed while `PlaybackLoadingGate` reports its overlay visible (`onVisibleChange`), and shows nothing on `failed`, where the replay failure path already acts. A window covers a time before its start only when it holds chunk 1, because a run's first chunk may start at its first departure.
+
+- **Map cards (Requirement 29.2).** `ui/classes.ts` has `MAP_CARD` next to `SURFACE`. Changed: the Vehicle_Card, the selection card, the focus card and the ambient-people label card. Unchanged: the floating panels and the player bar (`SURFACE`). Worst case for the strong text token (#202124) over 75 % white on a black map is above 7:1 (`classes.test.ts`); `text-muted` inside a card is raised to the strong token because muted grey falls below 4.5:1 there. `overlay.css` makes `.simtj-map-card` opaque under `prefers-reduced-transparency`.
+
+- **Card insets (Requirement 29.3).** Elements marked `data-card-avoid="left|right|top|bottom"` (the floating panels, the player bar, the status chips) inside the `data-card-frame` map frame are measured by `measureInsets` on each map frame, and `anchorCard` takes them as `insets`. Property 44 is amended in place to "inside the viewport minus the insets".
+
+- **Hover (Requirement 29.4).** `camera/vehicle-hover.ts` runs the click's pick once per animation frame from `pointermove` on the canvas, skips presses and touch, re-picks on the map's frames only while something is hovered, and calls `setCursor` and `setHover` only on a change. `mountCamera` wires the cursor to `canvas.style.cursor` and the id to `VehicleLayer.setHover`. The layer draws a second thin ring (`HOVER_RING_INNER_RATIO`, `HOVER_RING_OPACITY`) and, for glTF models with a paint colour attribute, writes the brightened paint (`brightenRgb`, cached per colour) into that vehicle's instance colour. Box meshes have no per-instance colour and show the ring only; this avoids a shader rebuild.
+
 - **No destination.** The trajectory contract (`vehicleId`, `vehicleType`, position, heading, speed) has no destination, route, lane or edge, so the card has no such row and a code comment in `VehicleCard.tsx` says why.
 ## Correctness Properties
 
@@ -1547,9 +1555,9 @@ Target: `dogOffsetMeters`. **Validates: Requirements 25.8**
 
 *For any* set of edges, point and maximum distance, `EdgeIndex.nearest` returns `null` exactly when every edge is farther than the maximum, and otherwise an edge whose distance is not greater than any other edge's (within a micrometre), whose reported distance is its true distance. **Validates: Requirements 27.8**
 
-### Property 44: The card is placed beside the vehicle, inside the viewport, or docked
+### Property 44: The card is placed beside the vehicle, inside the viewport minus the insets, or docked
 
-*For any* vehicle position, card size and viewport, `anchorCard` is docked when the vehicle is outside the viewport, and otherwise is docked or gives a rectangle inside the viewport margins that does not overlap the clearance box around the vehicle. **Validates: Requirements 27.10**
+*For any* vehicle position, card size, viewport and insets (the player bar and the open panels), `anchorCard` is docked when the vehicle is outside the viewport, and otherwise is docked or gives a rectangle inside the viewport minus the insets and the margins that does not overlap the clearance box around the vehicle. **Validates: Requirements 27.10, 29.3**
 
 ### Property 45: Card smoothing stays between the old and the new position and is frame-rate independent
 
@@ -1566,6 +1574,18 @@ Target: `dogOffsetMeters`. **Validates: Requirements 25.8**
 ### Property 48: The card shows consistent speeds in m/s and km/h, and its text is throttled
 
 *For any* speed, `speedDisplay` is non-negative, its km/h is 3.6 times its m/s within the rounding of one decimal on each, and a negative or non-finite speed shows as 0; *for any* last and current times, `textUpdateDue` is true for the first update and otherwise exactly when at least `SELECTION_TEXT_INTERVAL_MS` has passed. **Validates: Requirements 27.7, 27.10**
+
+### Property 50: The vehicle data status never says ready or empty before the data is there
+
+*For any* loader failure flag, time, decoded window (or none), required-chunks-ready flag, chunk count and vehicle count, `vehicleDataStatus` is `failed` exactly when the failure flag is set; otherwise it is `loading` unless the required chunks are decoded and the window covers the time (inside its span, before it only with chunk 1, after it only with the last chunk), and then it is `empty` exactly when the count is 0 and `ready` otherwise. **Validates: Requirements 29.1, 29.5**
+
+### Property 51: The cursor and the hovered vehicle follow what a click would do
+
+*For any* vehicle type, `hoverHitFor` is `selectable` exactly when `isSelectableVehicleType` is true and `none` for no pick; *for any* hit and interaction state `cursorFor` is the empty string (the map's own cursor) while interacting or over nothing, `pointer` over a selectable vehicle and `default` over another; *for any* hit, picked id and selected id, `effectiveHoverId` is the picked id only for a selectable pick that is not the selected vehicle, else `null`. **Validates: Requirements 29.4, 29.5**
+
+### Property 52: Hover brightens a colour without darkening it or leaving the range
+
+*For any* colour with channels in 0 to 1, `brightenRgb` returns channels in 0 to 1 whose HSL lightness is at least the input's and equals the smaller of 1 and the input's plus `HOVER_BRIGHTEN_LIGHTNESS`. The hover ring is fainter (`HOVER_RING_OPACITY` below `SELECTION_RING_OPACITY`) and thinner (`HOVER_RING_INNER_RATIO` above `SELECTION_RING_INNER_RATIO`) than the selection ring. **Validates: Requirements 29.4, 29.5**
 
 ## Error Handling
 

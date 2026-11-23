@@ -97,6 +97,7 @@ export function PlaybackControls({
       role="group"
       aria-label={t('playback.controls.label')}
       data-variant={variant}
+      data-card-avoid={overlay ? 'bottom' : undefined}
       onKeyDown={onKeyDown}
       className={cx(
         overlay

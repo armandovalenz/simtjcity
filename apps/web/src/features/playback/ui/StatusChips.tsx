@@ -1,7 +1,7 @@
 // The truthfulness chips over the map: LIVE or REPLAY, SIMULATED and SYNTHETIC DEMAND, plus the
 // congestion layer badge when it is on. They sit inside the map frame so they stay visible in
 // fullscreen, where the shell's label bar is not on screen. Each chip spells its label as text.
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { DataChip, useT } from '../../../shared';
 import { useOverlayT } from './overlay-catalog';
 
@@ -10,9 +10,16 @@ export interface StatusChipsProps {
   /** A run view is on screen, so its output is simulated over synthetic demand. */
   simulated: boolean;
   congestionOn: boolean;
+  /** Extra items on the chip row, such as the vehicle data indicator (Requirement 29.1). */
+  children?: ReactNode;
 }
 
-export function StatusChips({ mode, simulated, congestionOn }: StatusChipsProps): ReactElement {
+export function StatusChips({
+  mode,
+  simulated,
+  congestionOn,
+  children,
+}: StatusChipsProps): ReactElement {
   const t = useT();
   const ot = useOverlayT();
   return (
@@ -21,6 +28,7 @@ export function StatusChips({ mode, simulated, congestionOn }: StatusChipsProps)
       role="group"
       aria-label={ot('ui.chips.label')}
       data-testid="status-chips"
+      data-card-avoid="top"
       className="pointer-events-none absolute top-3 right-3 left-3 z-50 flex flex-wrap items-center gap-2"
     >
       {mode === 'NO_RUN' ? null : (
@@ -49,6 +57,7 @@ export function StatusChips({ mode, simulated, congestionOn }: StatusChipsProps)
           {ot('ui.chips.congestionOn')}
         </span>
       ) : null}
+      {children}
     </div>
   );
 }

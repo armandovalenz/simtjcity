@@ -6,7 +6,7 @@ import { useId, useSyncExternalStore, type ReactElement } from 'react';
 import type { EdgeMetrics } from '../session/edge-metrics';
 import { Icon, IconButton, cx, useT } from '../../../shared';
 import type { CameraController } from '../camera/camera-controller';
-import { SURFACE, TEXT_BUTTON } from './classes';
+import { MAP_CARD, TEXT_BUTTON } from './classes';
 import { useOverlayT } from './overlay-catalog';
 import { useInputModality } from './use-input-modality';
 import { VehicleCard, type CardAnchorHost } from './VehicleCard';
@@ -64,7 +64,10 @@ export function SelectionCard({
     <section
       aria-labelledby={titleId}
       data-testid="selection-card"
-      className={cx(SURFACE, 'pointer-events-auto flex w-72 max-w-full flex-col gap-1 p-3 text-sm')}
+      className={cx(
+        MAP_CARD,
+        'pointer-events-auto flex w-72 max-w-full flex-col gap-1 p-3 text-sm',
+      )}
     >
       <div className="flex items-center justify-between gap-2">
         <h3 id={titleId} className="m-0 text-sm font-medium">

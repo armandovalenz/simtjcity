@@ -348,6 +348,17 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
         if (map.getTerrain() === null) return 0;
         return createElevationSampler(map)(pos) ?? 0;
       },
+      // Hover feedback: cursor and the layer's hover id, one pick per animation frame (29.4).
+      hover: {
+        raf: (fn) =>
+          p.deps.raf(() => {
+            fn();
+          }),
+        caf: p.deps.caf,
+        setHover: (id) => {
+          vehicleRef.current?.setHover(id);
+        },
+      },
     });
     cameraRef.current = mounted.controller;
     latest.current.onCamera(mounted.controller);

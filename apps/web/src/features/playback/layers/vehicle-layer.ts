@@ -30,6 +30,9 @@ import {
   HEADING_SMOOTH_WINDOW_SECONDS,
   placeHeights,
   resolveBaseHeights,
+  brightenRgb,
+  HOVER_RING_INNER_RATIO,
+  HOVER_RING_OPACITY,
   ringAppearance,
   ringRadiusMeters,
   SELECTION_RING_COLOR,
@@ -143,6 +146,13 @@ export interface VehicleLayer extends CustomLayerInterface {
   setSmoothHeading(on: boolean): void;
   /** The selection ring under a vehicle; `null` removes it (27.2). */
   setSelection(selection: LayerSelection | null): void;
+  /**
+   * The vehicle drawn as hovered (Requirement 29.4): a brighter paint where the model has one, and a
+   * faint thin ring. `null` clears it. The selected vehicle never shows hover, its ring is stronger.
+   */
+  setHover(vehicleId: string | null): void;
+  /** Test hook: the hover ring's state after the last frame. */
+  hoverState(): { id: string | null; visible: boolean; opacity: number; brightened: number };
   /** Test hook: the ring's state after the last frame. */
   ringState(): {
     visible: boolean;
@@ -288,6 +298,12 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
   let disc: Mesh | null = null;
   let ringRadiusScene = 0;
   let ringShown = false;
+  // Hover (29.4): one id, set by the pick; a faint ring and a brighter paint, no animation.
+  let hoverId: string | null = null;
+  let hoverRing: Mesh | null = null;
+  let hoverShown = false;
+  let brightened = 0;
+  const hoverColours = new Map<string, Color>();
   let windowVersion = 0;
   let lastKey = '';
   let lastStatsAt = Number.NEGATIVE_INFINITY;
@@ -447,6 +463,8 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
   function update(t: number): void {
     states.length = 0;
     ringShown = false;
+    hoverShown = false;
+    brightened = 0;
     if (interpolator === null) {
       for (const slot of slots.values()) resetDraws(slot);
       measureDraws();
@@ -503,6 +521,11 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
         scratchQuaternion.set(0, 0, Math.sin(half), Math.cos(half));
         scratchPosition.set(scratchLocal[0] as number, scratchLocal[1] as number, scratchLocal[2]);
         scratchScale.set(s, s, s);
+        const hovered =
+          hoverId !== null &&
+          state.vehicleId === hoverId &&
+          state.vehicleId !== selection?.vehicleId;
+        if (hovered) placeHoverRing(scratchLocal, s, lengthMeters);
         if (selection !== null && state.vehicleId === selection.vehicleId) {
           placeRing(
             scratchLocal[0] as number,
@@ -522,6 +545,16 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
             if (colour === undefined) {
               colour = new Color(hex);
               paintColours.set(hex, colour);
+            }
+            if (hovered) {
+              let lit = hoverColours.get(hex);
+              if (lit === undefined) {
+                const [r, g, b] = brightenRgb([colour.r, colour.g, colour.b]);
+                lit = new Color(r, g, b);
+                hoverColours.set(hex, lit);
+              }
+              colour = lit;
+              brightened += 1;
             }
             draw.colour.setXYZ(k, colour.r, colour.g, colour.b);
           }
@@ -552,17 +585,22 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
       });
     ring = new Mesh(new RingGeometry(SELECTION_RING_INNER_RATIO, 1, 48), material(0));
     disc = new Mesh(new CircleGeometry(SELECTION_RING_INNER_RATIO, 48), material(0));
-    for (const m of [ring, disc]) {
+    // The hover ring reuses the ring look: thinner and fainter, lifted just under the selection ring.
+    hoverRing = new Mesh(
+      new RingGeometry(HOVER_RING_INNER_RATIO, 1, 48),
+      material(HOVER_RING_OPACITY),
+    );
+    for (const m of [ring, disc, hoverRing]) {
       m.visible = false;
       m.frustumCulled = false;
       m.renderOrder = 2;
-      m.name = 'simtj-pb-selection';
+      m.name = m === hoverRing ? 'simtj-pb-hover' : 'simtj-pb-selection';
       scene?.add(m);
     }
   }
 
   function disposeRing(): void {
-    for (const m of [ring, disc]) {
+    for (const m of [ring, disc, hoverRing]) {
       if (m === null) continue;
       scene?.remove(m);
       m.geometry.dispose();
@@ -570,6 +608,7 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
     }
     ring = null;
     disc = null;
+    hoverRing = null;
   }
 
   /** Places the ring under the selected vehicle in the same update as its instance (27.2). */
@@ -582,8 +621,16 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
     ringShown = true;
   }
 
+  /** Places the hover ring under the hovered vehicle, in the same update as its instance. */
+  function placeHoverRing(local: Float64Array, s: number, lengthMeters: number): void {
+    if (hoverRing === null) return;
+    hoverRing.position.set(local[0] as number, local[1] as number, (local[2] as number) + 0.04 * s);
+    hoverRing.scale.setScalar(ringRadiusMeters(lengthMeters) * s);
+    hoverShown = true;
+  }
   /** Pulse, opacity and scale for this frame: wall time, not simulation time, and none when reduced. */
   function styleRing(): void {
+    if (hoverRing !== null) hoverRing.visible = hoverShown;
     if (ring === null || disc === null) return;
     const on = selection !== null && ringShown;
     ring.visible = on;
@@ -666,6 +713,7 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
       library = null;
       mapRef = null;
       paintColours.clear();
+      hoverColours.clear();
       scene?.clear();
       renderer?.dispose();
       renderer = null;
@@ -701,6 +749,20 @@ export function createVehicleLayer(o: VehicleLayerOptions): VehicleLayer {
     },
     invalidate(): void {
       dirty = true;
+    },
+    setHover(next: string | null): void {
+      if (next === hoverId) return;
+      hoverId = next;
+      dirty = true;
+      mapRef?.triggerRepaint();
+    },
+    hoverState() {
+      return {
+        id: hoverId,
+        visible: hoverRing?.visible === true,
+        opacity: (hoverRing?.material as MeshBasicMaterial | undefined)?.opacity ?? 0,
+        brightened,
+      };
     },
     setSelection(next: LayerSelection | null): void {
       selection = next;

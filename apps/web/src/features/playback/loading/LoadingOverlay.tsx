@@ -34,7 +34,13 @@ const STATE_KEY: Readonly<Record<LoadStepStatus, MessageKey>> = {
   failed: 'playback.loading.state.failed',
 };
 
-function Spinner({ reducedMotion }: { reducedMotion: boolean }): ReactElement {
+export function Spinner({
+  reducedMotion,
+  testId = 'loading-spinner',
+}: {
+  reducedMotion: boolean;
+  testId?: string;
+}): ReactElement {
   // Reduced motion shows a static indicator: the same ring, not turning.
   return (
     <svg
@@ -44,7 +50,7 @@ function Spinner({ reducedMotion }: { reducedMotion: boolean }): ReactElement {
         'size-5 shrink-0 text-primary',
         reducedMotion ? 'animate-none' : 'motion-safe:animate-spin',
       )}
-      data-testid="loading-spinner"
+      data-testid={testId}
       data-animated={!reducedMotion}
     >
       <circle

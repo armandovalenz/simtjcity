@@ -1,6 +1,7 @@
 // Placement of the floating vehicle card (Requirement 27.10). Pure screen-space math in pixels
 // relative to the map viewport: the card sits beside the vehicle's projected position, never over
-// the vehicle, always inside the viewport, and docks when the vehicle is not on screen.
+// the vehicle, always inside the viewport minus the insets (player bar, open panels), and docks when the vehicle is
+// not on screen or the usable area is too small.
 
 export interface Size {
   w: number;
@@ -32,10 +33,21 @@ export const CARD_SMOOTH_RATE = 14;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
+/** Space inside the viewport the card must not use: the player bar and any open floating panel. */
+export interface Insets {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+export const NO_INSETS: Insets = { left: 0, top: 0, right: 0, bottom: 0 };
+const inset = (n: number): number => (Number.isFinite(n) && n > 0 ? n : 0);
 export interface AnchorInput {
   vehicle: Point;
   card: Size;
   viewport: Size;
+  /** Rectangles to keep clear, in viewport pixels (Requirement 29.3). Default none. */
+  insets?: Insets;
   margin?: number;
   gap?: number;
   clearance?: number;
@@ -49,7 +61,8 @@ export function overlapsClearance(x: number, y: number, card: Size, c: Point, r:
 /**
  * Where to put the card. Tries right, left, above, below of the vehicle in that order and takes the
  * first whose clamped rectangle does not cover the vehicle's clearance box. A vehicle outside the
- * viewport (or an input that is not finite), or a viewport too small for any side, docks the card.
+ * viewport (or an input that is not finite), or a usable area (viewport minus insets) too small for
+ * any side, docks the card.
  */
 export function anchorCard(i: AnchorInput): CardPlacement {
   const margin = i.margin ?? CARD_VIEWPORT_MARGIN_PIXELS;
@@ -60,10 +73,11 @@ export function anchorCard(i: AnchorInput): CardPlacement {
   const finite = [v.x, v.y, card.w, card.h, viewport.w, viewport.h].every(Number.isFinite);
   if (!finite || viewport.w <= 0 || viewport.h <= 0) return dock;
   if (v.x < 0 || v.y < 0 || v.x > viewport.w || v.y > viewport.h) return dock;
-  const minX = margin;
-  const minY = margin;
-  const maxX = viewport.w - margin - card.w;
-  const maxY = viewport.h - margin - card.h;
+  const ins = i.insets ?? NO_INSETS;
+  const minX = inset(ins.left) + margin;
+  const minY = inset(ins.top) + margin;
+  const maxX = viewport.w - inset(ins.right) - margin - card.w;
+  const maxY = viewport.h - inset(ins.bottom) - margin - card.h;
   if (maxX < minX || maxY < minY) return dock;
   const candidates: [CardSide, number, number][] = [
     ['right', v.x + r + gap, v.y - card.h / 2],

@@ -23,6 +23,7 @@ import {
 } from 'react';
 import {
   anchorCard,
+  type Insets,
   CAMERA_MAX_DT_SECONDS,
   smoothCardPosition,
   speedDisplay,
@@ -33,7 +34,7 @@ import {
 } from '@simtj/playback';
 import { Icon, IconButton, cx, useT } from '../../../shared';
 import type { CameraController, SelectedVehicleInfo } from '../camera/camera-controller';
-import { SURFACE } from './classes';
+import { MAP_CARD } from './classes';
 import type { InputModality } from './use-input-modality';
 import { useOverlayT } from './overlay-catalog';
 
@@ -44,6 +45,8 @@ export interface CardAnchorHost {
   onFrame(fn: () => void): () => void;
   /** The map canvas rectangle in client pixels. */
   rect(): { left: number; top: number; w: number; h: number };
+  /** What the card must keep clear of: the player bar and open floating panels (29.3). Default none. */
+  insets?(): Insets;
   nowMs(): number;
   reducedMotion(): boolean;
 }
@@ -105,6 +108,7 @@ export function VehicleCard({
         vehicle: host.project(where.position),
         card: { w: el.offsetWidth, h: el.offsetHeight },
         viewport: { w: canvas.w, h: canvas.h },
+        ...(host.insets === undefined ? {} : { insets: host.insets() }),
       });
       if (placement.docked) {
         dock();
@@ -177,7 +181,7 @@ export function VehicleCard({
       aria-labelledby={titleId}
       data-testid="vehicle-card"
       data-state={info.cardState}
-      className={cx(SURFACE, CARD_CLASS)}
+      className={cx(MAP_CARD, CARD_CLASS)}
       onKeyDown={onKeyDown}
     >
       <div className="flex items-center gap-2">

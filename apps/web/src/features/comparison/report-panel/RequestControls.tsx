@@ -67,6 +67,7 @@ export function RequestControls({
       </select>
       <Button
         variant="primary"
+        icon="activity"
         disabled={busy}
         onClick={() => {
           onRequest({ locale, goal });

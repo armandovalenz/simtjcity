@@ -8,6 +8,7 @@ import {
   Banner,
   ConfirmDialog,
   DataChip,
+  Icon,
   ErrorMessage,
   announce,
   buttonClass,
@@ -150,6 +151,7 @@ export function SimulateControl(): ReactElement | null {
           setFlow({ kind: 'confirming' });
         }}
       >
+        <Icon name="play-circle" />
         {label}
       </button>
       {control.kind === 'disabled' ? (

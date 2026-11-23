@@ -5,7 +5,7 @@
 import { VersionIdSchema } from '@simtj/contracts';
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
-import { buttonClass } from '../../../shared';
+import { Icon, buttonClass } from '../../../shared';
 import { useEditorT } from '../i18n/editor-messages';
 import { guardDirty } from '../session/unsaved-guard';
 import { useAvailability, useEditorState } from '../session/store';
@@ -15,6 +15,13 @@ export function versionIdsUpTo(head: string): string[] {
   const last = Number(head.slice(1));
   return Array.from({ length: last }, (_, i) => `v${String(i + 1).padStart(6, '0')}`);
 }
+/** Pure: the search string of a link that opens one version of a scenario in the editor. */
+export function versionSearch(scenarioId: string, versionId: string, areaId?: string): string {
+  const params = new URLSearchParams({ scenarioId, versionId });
+  if (areaId !== undefined) params.set('areaId', areaId);
+  return `?${params.toString()}`;
+}
+
 export function ModeIndicator(): ReactElement | null {
   const t = useEditorT();
   const state = useEditorState();
@@ -31,7 +38,8 @@ export function ModeIndicator(): ReactElement | null {
       data-testid="mode-indicator"
       className="flex min-w-0 flex-1 flex-wrap items-center gap-3 text-sm"
     >
-      <Link className="text-focus underline" to={{ search: '' }}>
+      <Link className="inline-flex items-center gap-1 text-focus underline" to={{ search: '' }}>
+        <Icon name="chevron-left" size={14} />
         {t('editor.mode.back')}
       </Link>
       <nav aria-label={t('editor.shell.breadcrumb')}>
@@ -72,11 +80,7 @@ export function ModeIndicator(): ReactElement | null {
               key={id}
               className={buttonClass('secondary')}
               aria-current={id === version.version.versionId ? 'page' : undefined}
-              to={{
-                search: `scenarioId=${version.scenario.scenarioId}&versionId=${id}${
-                  areaId === undefined ? '' : `&areaId=${areaId}`
-                }`,
-              }}
+              to={{ search: versionSearch(version.scenario.scenarioId, id, areaId) }}
             >
               {id}
             </Link>

@@ -10,8 +10,7 @@ import { useLocale, useT, type MessageKey } from '../../shared/i18n/i18n';
 import { Breadcrumb, Button, KpiCard, Panel, StatusPill, buttonClass, cx } from '../../shared/ui';
 import { useCan } from '../../shared/session/permission-check';
 import { useProject } from '../guard/project-context';
-import { ROUTE_PERMISSION_TABLE } from '../guard/route-permissions';
-import { tabPath } from '../layout/PrimaryNav';
+import { livePath, tabPath } from '../paths';
 import { DeleteProjectDialog } from './DeleteProjectDialog';
 import {
   OVERVIEW_RUN_SCENARIO_CAP,
@@ -33,12 +32,6 @@ const ACTIVE: ReadonlySet<Run['status']> = new Set([
 const TH = 'px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-muted';
 const TD = 'px-3 py-2 align-top';
 const MONO = 'font-mono text-xs break-all';
-
-function livePath(projectId: string, runId: string): string {
-  return ROUTE_PERMISSION_TABLE.live.path
-    .replace(':projectId', encodeURIComponent(projectId))
-    .replace(':runId', encodeURIComponent(runId));
-}
 
 export function ProjectOverview(): ReactElement {
   const t = useT();

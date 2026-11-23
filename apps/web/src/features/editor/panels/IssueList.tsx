@@ -4,7 +4,7 @@
 // in a dialog.
 import { BODY_TEXT, LIST, LIST_ITEM, MUTED_TEXT, PANEL_HEADING, PANEL_SECTION } from '../styles';
 import type { ReactElement } from 'react';
-import { useT, buttonClass } from '../../../shared';
+import { Icon, useT, buttonClass } from '../../../shared';
 import { EditorDialog, useDialogHost } from '../shared-ui/EditorDialog';
 import { MapLink } from '../shared-ui/MapLink';
 import { useEditorT } from '../i18n/editor-messages';
@@ -12,17 +12,7 @@ import { useEditorState } from '../session/store';
 import { featureName, issueText } from './issue-text';
 
 function SeverityIcon(props: { readonly severity: 'ERROR' | 'WARNING' }): ReactElement {
-  return props.severity === 'ERROR' ? (
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
-      <path d="M5 5l6 6M11 5l-6 6" stroke="currentColor" strokeWidth="2" />
-    </svg>
-  ) : (
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <path d="M8 2L15 14H1Z" fill="none" stroke="currentColor" strokeWidth="2" />
-      <path d="M8 6v4" stroke="currentColor" strokeWidth="2" />
-    </svg>
-  );
+  return <Icon name={props.severity === 'ERROR' ? 'alert-circle' : 'alert-triangle'} />;
 }
 
 const INLINE_MAX = 3;

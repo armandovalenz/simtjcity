@@ -6,8 +6,7 @@
 // timer. A message the app already announced through the Live_Region is `silent`: its element keeps
 // the role but is not a second live announcement.
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import { cx } from '../../../shared';
-import { Icon } from './icons';
+import { Icon, IconButton, cx, type IconName } from '../../../shared';
 import './overlay.css';
 import { useOverlayT } from './overlay-catalog';
 import { TEXT_BUTTON } from './classes';
@@ -148,6 +147,12 @@ const KIND_CLASS: Readonly<Record<SnackbarKind, string>> = {
   error: 'border-danger bg-danger-container text-on-danger-container',
 };
 
+const KIND_ICON: Readonly<Record<SnackbarKind, IconName>> = {
+  info: 'info',
+  success: 'check-circle',
+  warning: 'alert-triangle',
+  error: 'alert-circle',
+};
 export interface SnackbarHostProps {
   api: SnackbarApi;
   /** Effective Reduced_Motion: the entrance animation is left out. */
@@ -189,7 +194,7 @@ export function SnackbarHost({ api, reducedMotion }: SnackbarHostProps): ReactEl
           }}
         >
           <span className="mt-0.5 shrink-0">
-            <Icon name={item.kind} />
+            <Icon name={KIND_ICON[item.kind]} />
           </span>
           <p className="m-0 min-w-0 flex-1">
             <span className="sr-only">{typeWord(item.kind)}</span>
@@ -207,17 +212,16 @@ export function SnackbarHost({ api, reducedMotion }: SnackbarHostProps): ReactEl
               {item.action.label}
             </button>
           )}
-          <button
-            type="button"
-            aria-label={ot('ui.snack.dismiss')}
-            title={ot('ui.snack.dismiss')}
-            className="inline-flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-black/10"
+          <IconButton
+            icon="x"
+            iconSize={14}
+            label={ot('ui.snack.dismiss')}
+            side="top"
+            className="size-6 hover:bg-black/10"
             onClick={() => {
               api.dismiss(item.id);
             }}
-          >
-            <Icon name="close" size={14} />
-          </button>
+          />
         </div>
       ))}
     </div>

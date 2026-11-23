@@ -4,10 +4,9 @@
 // destination or road name for a vehicle because the trajectories do not carry them.
 import { useId, useSyncExternalStore, type ReactElement } from 'react';
 import type { EdgeMetrics } from '../session/edge-metrics';
-import { cx, useT } from '../../../shared';
+import { Icon, IconButton, cx, useT } from '../../../shared';
 import type { CameraController } from '../camera/camera-controller';
 import { SURFACE, TEXT_BUTTON } from './classes';
-import { Icon } from './icons';
 import { useOverlayT } from './overlay-catalog';
 
 const round = (n: number): string => String(Math.round(n * 100) / 100);
@@ -61,18 +60,17 @@ export function SelectionCard({
                   : 'playback.sceneSummary.selected',
               )}
         </h3>
-        <button
-          type="button"
-          aria-label={ot('ui.selection.dismiss')}
-          title={ot('ui.selection.dismiss')}
-          className="inline-flex size-7 items-center justify-center rounded-md border border-line bg-surface text-primary hover:bg-primary-container"
+        <IconButton
+          icon="x"
+          iconSize={14}
+          label={ot('ui.selection.dismiss')}
+          variant="secondary"
+          className="size-7"
           onClick={() => {
             if (vehicleId !== null) controller.stopFollow();
             else onClearRoad();
           }}
-        >
-          <Icon name="close" size={14} />
-        </button>
+        />
       </div>
       {vehicleId !== null ? (
         <>
@@ -111,6 +109,7 @@ export function SelectionCard({
               else onNotice('noVehicle');
             }}
           >
+            <Icon name="car" />
             {ot('ui.selection.follow')}
           </button>
         </>

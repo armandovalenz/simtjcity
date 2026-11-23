@@ -3,11 +3,9 @@
 // button drops it. Focus moves to it when it appears so the keyboard path is one key, and it is
 // announced once, politely, through its status region.
 import { useEffect, useRef, type ReactElement } from 'react';
-import { buttonClass } from '../../../shared';
+import { Button, IconButton } from '../../../shared';
 import { useEditorT } from '../i18n/editor-messages';
 import { clearBackTarget, requestReopen, useBackTarget } from './dialog-bridge';
-
-const CLOSE = '×';
 
 export function BackChip(): ReactElement | null {
   const t = useEditorT();
@@ -33,22 +31,16 @@ export function BackChip(): ReactElement | null {
       data-testid="dialog-back-chip"
       className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-line-strong bg-raised px-2 py-1 shadow-md"
     >
-      <button
-        ref={buttonRef}
-        type="button"
-        className={buttonClass('primary')}
-        onClick={requestReopen}
-      >
+      <Button ref={buttonRef} variant="primary" icon="chevron-left" onClick={requestReopen}>
         {t('editor.dialog.back', { name: target.label })}
-      </button>
-      <button
-        type="button"
-        className={buttonClass()}
-        aria-label={t('editor.dialog.backDismiss')}
+      </Button>
+      <IconButton
+        icon="x"
+        variant="secondary"
+        label={t('editor.dialog.backDismiss')}
+        side="top"
         onClick={clearBackTarget}
-      >
-        <span aria-hidden="true">{CLOSE}</span>
-      </button>
+      />
     </div>
   );
 }

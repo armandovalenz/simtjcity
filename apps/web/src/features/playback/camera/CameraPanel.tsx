@@ -4,9 +4,8 @@
 // follow" shows exactly when the mode is `free` and a vehicle can be resumed. Controls here need only
 // `run.replay`: the panel is rendered only with a replayable run, like the other replay controls.
 import { useSyncExternalStore, type KeyboardEvent, type ReactElement } from 'react';
-import { useT } from '../../../shared';
-import { ICON_BUTTON, TEXT_BUTTON } from '../ui/classes';
-import { Icon, type IconName } from '../ui/icons';
+import { Icon, IconButton, useT, type IconName } from '../../../shared';
+import { TEXT_BUTTON } from '../ui/classes';
 import { useOverlayT } from '../ui/overlay-catalog';
 import type { PlaybackKey } from '../playback-key';
 import { CAMERA_OPS, type CameraOpName } from './camera-keymap';
@@ -18,21 +17,21 @@ import type { ReducedMotion } from './use-reduced-motion';
 type OpGroup = readonly { op: CameraOpName; label: PlaybackKey; icon: IconName }[];
 
 const PAN_BUTTONS: OpGroup = [
-  { op: 'panUp', label: 'playback.camera.panUp', icon: 'arrowUp' },
-  { op: 'panLeft', label: 'playback.camera.panLeft', icon: 'arrowLeft' },
-  { op: 'panDown', label: 'playback.camera.panDown', icon: 'arrowDown' },
-  { op: 'panRight', label: 'playback.camera.panRight', icon: 'arrowRight' },
+  { op: 'panUp', label: 'playback.camera.panUp', icon: 'arrow-up' },
+  { op: 'panLeft', label: 'playback.camera.panLeft', icon: 'arrow-left' },
+  { op: 'panDown', label: 'playback.camera.panDown', icon: 'arrow-down' },
+  { op: 'panRight', label: 'playback.camera.panRight', icon: 'arrow-right' },
 ];
 const ORBIT_BUTTONS: OpGroup = [
-  { op: 'rotateLeft', label: 'playback.camera.rotateLeft', icon: 'rotateLeft' },
-  { op: 'rotateRight', label: 'playback.camera.rotateRight', icon: 'rotateRight' },
-  { op: 'tiltUp', label: 'playback.camera.tiltUp', icon: 'tiltUp' },
-  { op: 'tiltDown', label: 'playback.camera.tiltDown', icon: 'tiltDown' },
+  { op: 'rotateLeft', label: 'playback.camera.rotateLeft', icon: 'rotate-ccw' },
+  { op: 'rotateRight', label: 'playback.camera.rotateRight', icon: 'rotate-cw' },
+  { op: 'tiltUp', label: 'playback.camera.tiltUp', icon: 'chevron-up' },
+  { op: 'tiltDown', label: 'playback.camera.tiltDown', icon: 'chevron-down' },
 ];
 const ZOOM_BUTTONS: OpGroup = [
-  { op: 'zoomIn', label: 'playback.camera.zoomIn', icon: 'zoomIn' },
-  { op: 'zoomOut', label: 'playback.camera.zoomOut', icon: 'zoomOut' },
-  { op: 'reset', label: 'playback.camera.reset', icon: 'reset' },
+  { op: 'zoomIn', label: 'playback.camera.zoomIn', icon: 'zoom-in' },
+  { op: 'zoomOut', label: 'playback.camera.zoomOut', icon: 'zoom-out' },
+  { op: 'reset', label: 'playback.camera.reset', icon: 'locate' },
 ];
 
 export interface CameraPanelProps {
@@ -58,18 +57,15 @@ export function CameraPanel({ controller, motion, onNotice }: CameraPanelProps):
       <span className="text-xs font-medium text-muted">{label}</span>
       <div role="group" aria-label={label} className="flex flex-wrap gap-1">
         {buttons.map(({ op, label: name, icon }) => (
-          <button
+          <IconButton
             key={op}
-            type="button"
-            aria-label={t(name)}
-            title={t(name)}
-            className={ICON_BUTTON}
+            icon={icon}
+            label={t(name)}
+            variant="secondary"
             onClick={() => {
               controller.perform(CAMERA_OPS[op]);
             }}
-          >
-            <Icon name={icon} />
-          </button>
+          />
         ))}
       </div>
     </div>
@@ -91,6 +87,7 @@ export function CameraPanel({ controller, motion, onNotice }: CameraPanelProps):
             else controller.startFollowNearest();
           }}
         >
+          <Icon name="car" />
           {following ? t('playback.focus.stopFollowing') : t('playback.focus.followNearest')}
         </button>
         {canResume ? (
@@ -101,12 +98,14 @@ export function CameraPanel({ controller, motion, onNotice }: CameraPanelProps):
               controller.resumeFollow();
             }}
           >
+            <Icon name="locate" />
             {t('playback.focus.resumeFollow')}
           </button>
         ) : null}
       </div>
       <fieldset className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0">
         <legend className="mb-1 p-0 text-xs font-medium text-muted">
+          <Icon name="camera" size={14} className="me-1 inline align-text-bottom" />
           {t('playback.camera.presets.group')}
         </legend>
         <div className="flex flex-wrap gap-1">
@@ -137,6 +136,7 @@ export function CameraPanel({ controller, motion, onNotice }: CameraPanelProps):
               controller.startFollowNearest();
             }}
           >
+            <Icon name="car" />
             {t('playback.camera.presets.follow')}
           </button>
         </div>

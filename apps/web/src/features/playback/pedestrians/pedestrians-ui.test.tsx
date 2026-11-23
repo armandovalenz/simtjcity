@@ -95,22 +95,33 @@ describe('Pedestrian_Label (23.9, 23.19)', () => {
 });
 
 describe('usePedestrianSession (23.10, 23.11, 23.20)', () => {
-  it('is off by default and unavailable without roads', () => {
+  it('a fresh session is off and unavailable without roads', () => {
     const { result } = renderHook(() => usePedestrianSession('run-local-42-d6864ce0', null));
     expect(result.current).toMatchObject({ on: false, available: false, plan: null });
   });
-
-  it('builds a plan from the roads and stays off until the user turns it on', () => {
+  it('a fresh session starts on when roads give at least one figure, and keeps the user choice', () => {
     const { result } = renderHook(() => usePedestrianSession('run-local-42-d6864ce0', roads));
     expect(result.current.available).toBe(true);
     expect(result.current.plan?.count).toBeGreaterThan(0);
+    expect(result.current.on).toBe(true);
+    act(() => {
+      result.current.setOn(false);
+    });
     expect(result.current.on).toBe(false);
     act(() => {
       result.current.setOn(true);
     });
     expect(result.current.on).toBe(true);
   });
-
+  it('turns on by itself once the roads arrive', () => {
+    const { result, rerender } = renderHook(
+      ({ r }: { r: typeof roads | null }) => usePedestrianSession('run-local-42-d6864ce0', r),
+      { initialProps: { r: null as typeof roads | null } },
+    );
+    expect(result.current.on).toBe(false);
+    rerender({ r: roads });
+    expect(result.current.on).toBe(true);
+  });
   it('after the fallback turns it off it stays off until the user toggles again, with no storage write', () => {
     const set = vi.spyOn(Storage.prototype, 'setItem');
     const { result } = renderHook(() => usePedestrianSession('run-local-42-d6864ce0', roads));

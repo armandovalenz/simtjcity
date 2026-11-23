@@ -3,7 +3,7 @@
 // classes, no inline styles). It is not modal: no focus trap, the rest of the page stays usable.
 import { useId, type ReactElement } from 'react';
 import { megabytes, type LoadProgress, type LoadStep, type LoadStepStatus } from '@simtj/playback';
-import { Button } from '../../../shared';
+import { Button, Icon } from '../../../shared';
 import { cx } from '../../../shared/ui/cx';
 import { FLAVOUR_KEYS, useLoadingT, type LoadingKey } from './loading-catalog';
 
@@ -75,16 +75,21 @@ function StepIcon({
   reducedMotion: boolean;
 }): ReactElement {
   if (status === 'active') return <Spinner reducedMotion={reducedMotion} />;
-  const glyph = status === 'done' ? '✓' : status === 'failed' ? '✕' : '○';
   return (
     <span
       aria-hidden="true"
       className={cx(
-        'inline-flex size-5 shrink-0 items-center justify-center text-sm font-semibold',
+        'inline-flex size-5 shrink-0 items-center justify-center',
         status === 'failed' ? 'text-danger-text' : 'text-on-map-overlay',
       )}
     >
-      {glyph}
+      {status === 'done' ? (
+        <Icon name="check" />
+      ) : status === 'failed' ? (
+        <Icon name="x" />
+      ) : (
+        <span className="size-3 rounded-full border-2 border-current opacity-50" />
+      )}
     </span>
   );
 }

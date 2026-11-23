@@ -116,6 +116,7 @@ export function ComparisonList({ projectId }: { readonly projectId: string }): R
       ) : null}
       {next === null ? null : (
         <Button
+          icon="chevron-down"
           onClick={() => {
             void fetchPage(next);
           }}

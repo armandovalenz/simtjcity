@@ -14,6 +14,7 @@ import { newIdempotencyKey } from '../../shared/ids';
 import { Button } from '../../shared/ui/Button';
 import { CONTROL_CLASS } from '../../shared/ui/Field';
 import { useAppServices } from '../app-context';
+import { HOME_PATH } from '../paths';
 import {
   RECOVERY_WINDOW_DAYS,
   confirmEnabled,
@@ -75,7 +76,7 @@ export function DeleteProjectDialog({ project, onClose }: DeleteProjectDialogPro
         // The writer can only clear the whole Visible_Project set; the picker reloads and re-adds.
         session.clearVisibleProjects();
         client.invalidate('/projects');
-        void navigate('/projects');
+        void navigate(HOME_PATH);
         announce(t('projects.deleted'));
         return;
       case 'none':

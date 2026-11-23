@@ -1,8 +1,8 @@
 // Pedestrian_Toggle (Requirements 23.10, 23.11, 23.16): a native button with `aria-pressed`, named by
-// the catalog, off by default, disabled with an explanation when no figure fits. One announcement
+// the catalog, on by default when available, disabled with an explanation when no figure fits. One announcement
 // per user toggle.
 import type { ReactElement } from 'react';
-import { announce, useT } from '../../../shared';
+import { Icon, announce, useT } from '../../../shared';
 import { TEXT_BUTTON } from '../ui/classes';
 
 export interface PedestrianToggleProps {
@@ -29,6 +29,7 @@ export function PedestrianToggle({ on, available, onChange }: PedestrianTogglePr
           );
         }}
       >
+        <Icon name="footprints" />
         {t('playback.pedestrians.toggle')}
       </button>
       {available ? null : (

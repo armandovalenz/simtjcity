@@ -2,7 +2,7 @@
 // "Save as new version". Denied controls are not rendered at all (15.7). Keyboard shortcuts live on
 // the editor root: Ctrl+Z / Cmd+Z undo, Ctrl+Shift+Z / Cmd+Shift+Z redo, ignored inside text fields.
 import type { KeyboardEvent, ReactElement } from 'react';
-import { useT, buttonClass } from '../../../shared';
+import { Icon, useT, buttonClass } from '../../../shared';
 import { useEditorT } from '../i18n/editor-messages';
 import { hasUnsavedChanges } from '../session/editor-state';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
@@ -63,6 +63,7 @@ export function Toolbar(): ReactElement | null {
             dispatch({ type: 'undo' });
           }}
         >
+          <Icon name="undo-2" />
           {t('editor.toolbar.undo')}
         </button>
       ) : null}
@@ -75,6 +76,7 @@ export function Toolbar(): ReactElement | null {
             dispatch({ type: 'redo' });
           }}
         >
+          <Icon name="redo-2" />
           {t('editor.toolbar.redo')}
         </button>
       ) : null}
@@ -92,6 +94,7 @@ export function Toolbar(): ReactElement | null {
               dispatch({ type: 'saveRequested' });
             }}
           >
+            <Icon name="save" />
             {te('editor.shell.apply')}
           </button>
           {invalid ? (

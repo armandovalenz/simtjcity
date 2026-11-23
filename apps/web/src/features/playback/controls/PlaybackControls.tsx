@@ -21,10 +21,9 @@ import {
   type ClockSnapshot,
   type SimulationClock,
 } from '@simtj/playback';
-import { CONTROL_CLASS, cx, useT } from '../../../shared';
+import { CONTROL_CLASS, Icon, IconButton, cx, useT } from '../../../shared';
 import { useReplayT } from '../replay/replay-catalog';
-import { ICON_BUTTON, PRIMARY_ICON_BUTTON, SURFACE, TEXT_BUTTON } from '../ui/classes';
-import { Icon } from '../ui/icons';
+import { SURFACE, TEXT_BUTTON } from '../ui/classes';
 import { useOverlayT } from '../ui/overlay-catalog';
 import { changeSpeed, runKeyAction, toggleRepeat, togglePlay } from './actions';
 import { keyToAction } from './keymap';
@@ -111,53 +110,47 @@ export function PlaybackControls({
         aria-label={ot('ui.player.groupMain')}
         className="flex shrink-0 items-center gap-1.5"
       >
-        <button
-          type="button"
-          className={PRIMARY_ICON_BUTTON}
-          aria-label={playLabel}
-          title={playLabel}
+        <IconButton
+          icon={s.playIntent ? 'pause' : 'play'}
+          iconSize={20}
+          label={playLabel}
+          variant="primary"
+          side="top"
+          className="size-11 rounded-full"
           onClick={() => {
             togglePlay(clock, text);
           }}
-        >
-          <Icon name={s.playIntent ? 'pause' : 'play'} size={22} />
-        </button>
-        <button
-          type="button"
-          className={ICON_BUTTON}
-          aria-label={t('playback.stepBack')}
-          title={t('playback.stepBack')}
+        />
+        <IconButton
+          icon="step-back"
+          label={t('playback.stepBack')}
+          variant="secondary"
+          side="top"
           onClick={() => {
             clock.step(-1);
             onSeek?.();
           }}
-        >
-          <Icon name="stepBack" />
-        </button>
-        <button
-          type="button"
-          className={ICON_BUTTON}
-          aria-label={t('playback.stepForward')}
-          title={t('playback.stepForward')}
+        />
+        <IconButton
+          icon="step-forward"
+          label={t('playback.stepForward')}
+          variant="secondary"
+          side="top"
           onClick={() => {
             clock.step(1);
             onSeek?.();
           }}
-        >
-          <Icon name="stepForward" />
-        </button>
-        <button
-          type="button"
-          className={ICON_BUTTON}
-          aria-label={ot('ui.player.restart')}
-          title={ot('ui.player.restart')}
+        />
+        <IconButton
+          icon="rotate-ccw"
+          label={ot('ui.player.restart')}
+          variant="secondary"
+          side="top"
           onClick={() => {
             clock.seek(0);
             onSeek?.();
           }}
-        >
-          <Icon name="restart" />
-        </button>
+        />
       </div>
       <div
         role="group"

@@ -3,7 +3,7 @@
 // assumptions it was built from and its origin-destination volumes, every volume labeled "vehicles
 // per hour (assumed)". The Synthetic_Demand_Banner is always present. "Retry default demand" and
 // "Replace default demand" exist in the DOM only with `demand.edit` (27.7).
-import { ErrorMessage, buttonClass } from '../../../shared';
+import { ErrorMessage, Icon, buttonClass } from '../../../shared';
 import { useId, useRef, type ReactElement } from 'react';
 import { CreateScenarioDialog } from '../area-mode/CreateScenarioDialog';
 import { useEditorT, type EditorMessageKey } from '../i18n/editor-messages';
@@ -151,8 +151,11 @@ function Assumptions(): ReactElement | null {
 }
 function StepMark(props: { readonly done: boolean }): ReactElement {
   return (
-    <span aria-hidden="true" className="w-5 shrink-0 text-center font-semibold text-on-surface">
-      {props.done ? '✓' : '○'}
+    <span
+      aria-hidden="true"
+      className="flex w-5 shrink-0 items-center justify-center font-semibold text-on-surface"
+    >
+      {props.done ? <Icon name="check" /> : '○'}
     </span>
   );
 }

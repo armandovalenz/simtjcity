@@ -1,9 +1,10 @@
 // MapLink: a road, place, intersection or stop name that is also a way to see it on the map. It is
-// a button styled as a link ("Calle Paseo de los Héroes ↗") named "Show {name} on the map". It
+// a button styled as a link ("Calle Paseo de los Héroes" plus an external-link icon) named "Show {name} on the map". It
 // selects and highlights the feature and moves the camera with the existing events (`select`,
 // `showOnMap`, `zoneHighlighted`). Inside an EditorDialog it also closes the dialog, because the map
 // is behind the backdrop, and leaves a "Back to ..." chip that reopens the dialog on the same row.
 import type { ReactElement } from 'react';
+import { Icon } from '../../../shared';
 import { useEditorT } from '../i18n/editor-messages';
 import { useDispatch } from '../session/store';
 import { useDialogContext } from './EditorDialog';
@@ -13,8 +14,6 @@ export type MapTarget =
   | { readonly kind: 'place'; readonly id: string }
   | { readonly kind: 'ids'; readonly ids: readonly string[] }
   | { readonly kind: 'desireLine'; readonly id: string; readonly lineLabel: string };
-
-const ARROW = ' ↗';
 
 export const MAP_LINK_CLASS =
   'm-0 inline cursor-pointer border-0 bg-transparent p-0 text-left text-sm font-medium text-focus underline underline-offset-2 hover:no-underline';
@@ -52,7 +51,7 @@ export function MapLink(props: {
       onClick={activate}
     >
       {props.label}
-      <span aria-hidden="true">{ARROW}</span>
+      <Icon name="external-link" size={14} className="ml-1 inline align-[-2px]" />
     </button>
   );
 }

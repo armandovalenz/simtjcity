@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { I18nProvider, type LocaleEnvironment } from '../../../shared/i18n/i18n';
 import { FloatingPanel } from './FloatingPanel';
@@ -28,7 +28,10 @@ describe('FloatingPanel', () => {
     expect(screen.getByRole('complementary', { name: 'Analysis' })).toBeTruthy();
     const toggle = screen.getByRole('button', { name: 'Analysis' });
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(toggle.getAttribute('title')).toBe('Hide panel: Analysis');
+    act(() => {
+      toggle.focus();
+    });
+    expect(screen.getByRole('tooltip').textContent).toBe('Hide panel: Analysis');
     expect(screen.getByRole('button', { name: 'Inside' })).toBeTruthy();
   });
   it('collapses and expands, keeping the body mounted while collapsed', () => {
@@ -36,7 +39,11 @@ describe('FloatingPanel', () => {
     const toggle = screen.getByRole('button', { name: 'Analysis' });
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(toggle.getAttribute('title')).toBe('Show panel: Analysis');
+    act(() => {
+      toggle.blur();
+      toggle.focus();
+    });
+    expect(screen.getByRole('tooltip').textContent).toBe('Show panel: Analysis');
     // Hidden from sight and from the accessibility tree, still in the DOM.
     expect(screen.queryByRole('button', { name: 'Inside' })).toBeNull();
     expect(screen.getByTestId('panel').querySelector('[hidden]')).not.toBeNull();

@@ -1,5 +1,5 @@
-// Pedestrian session state (Requirements 23.10 to 23.12, 23.16, 23.20, 23.28). Default off for every
-// Role, in memory only: no storage API is touched. The fallback plan is built once per run and roads
+// Pedestrian session state (Requirements 23.10 to 23.12, 23.16, 23.20, 23.28). On by default for every
+// Role (while available), in memory only: no storage API is touched. The fallback plan is built once per run and roads
 // artifact from the roads collection the highlight layer already fetches (no extra request). The
 // sidewalks artifact is requested only after the user turns the toggle on, once per network revision;
 // the plan is held back while that request runs so the figures never change under the viewer.
@@ -43,7 +43,7 @@ export function usePedestrianSession(
   roads: RoadsIndex | null,
   sidewalks?: SidewalksSource,
 ): PedestrianSession {
-  const [on, setOnState] = useState(false);
+  const [on, setOnState] = useState(true);
   const [autoOffShown, setAutoOffShown] = useState(false);
   const [load, setLoad] = useState<Load | null>(null);
   const edges = useMemo(

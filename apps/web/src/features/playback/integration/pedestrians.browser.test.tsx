@@ -90,11 +90,11 @@ describe('Feature: 3d-playback, ambient pedestrians with the vehicles', () => {
     const vehicles = implementation(map, LAYER_IDS.vehicles) as VehicleLayer;
     const without = vehicleMatrices(vehicles);
 
-    // Zoom in so the figures are not faded out, then turn them on.
+    // They are on by default once the roads are in; zoom in so the figures are not faded out.
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
     act(() => {
       map.jumpTo({ zoom: 17 });
     });
-    fireEvent.click(toggle);
     await waitFor(() => {
       expect(implementation(map, LAYER_IDS.pedestrians)).not.toBeNull();
     });
@@ -138,7 +138,8 @@ describe('Feature: 3d-playback, ambient pedestrians with the vehicles', () => {
       map.jumpTo({ zoom: 17 });
     });
     for (let replay = 0; replay < 2; replay += 1) {
-      fireEvent.click(toggle);
+      // The first pass starts with the default (on); later passes turn them on again.
+      if (replay > 0) fireEvent.click(toggle);
       await waitFor(() => {
         expect(implementation(map, LAYER_IDS.pedestrians)).not.toBeNull();
       });
@@ -178,8 +179,6 @@ describe('Feature: 3d-playback, ambient pedestrians with the vehicles', () => {
         { timeout: 30_000 },
       );
       const map = captured.maps.at(-1) as MlMap;
-      // Nothing is requested before the toggle.
-      expect(h.calls.some((c) => c.url.includes('/artifacts/sidewalks'))).toBe(false);
       // The toggle can enable before the map is ready. On ready, SceneLayers applies the entry camera
       // (1.1), which would undo an earlier zoom and leave the figures faded out (23.26). The vehicle
       // layer exists only after that effect, so zoom once it is mounted.
@@ -193,7 +192,7 @@ describe('Feature: 3d-playback, ambient pedestrians with the vehicles', () => {
         map.jumpTo({ zoom: 17 });
       });
       expect(map.getZoom()).toBe(17);
-      fireEvent.click(toggle);
+      expect(toggle.getAttribute('aria-pressed')).toBe('true');
       await waitFor(
         () => {
           expect(implementation(map, LAYER_IDS.pedestrians)).not.toBeNull();

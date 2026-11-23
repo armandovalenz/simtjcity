@@ -3,9 +3,8 @@
 // mounted while collapsed, only hidden, so what lives inside (portal targets, timers, rankings)
 // keeps running. Open or closed is remembered for the browser session.
 import { useId, type ReactElement, type ReactNode } from 'react';
-import { cx } from '../../../shared';
+import { Icon, Tooltip, cx, type IconName } from '../../../shared';
 import { SURFACE } from './classes';
-import { Icon, type IconName } from './icons';
 import { useOverlayT } from './overlay-catalog';
 import { panelsOpenByDefault, useSessionFlag } from './use-session-flag';
 
@@ -31,7 +30,7 @@ export function FloatingPanel({
   const bodyId = useId();
   const [open, setOpen] = useSessionFlag(storageKey, panelsOpenByDefault);
   const left = side === 'left';
-  const chevron: IconName = open ? (left ? 'chevronLeft' : 'chevronRight') : icon;
+  const chevron: IconName = open ? (left ? 'chevron-left' : 'chevron-right') : icon;
   const hint = open ? ot('ui.panel.hide', { panel: title }) : ot('ui.panel.show', { panel: title });
   return (
     <aside
@@ -43,23 +42,24 @@ export function FloatingPanel({
         left ? 'left-3 items-start' : 'right-3 items-end',
       )}
     >
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={bodyId}
-        title={hint}
-        onClick={() => {
-          setOpen(!open);
-        }}
-        className={cx(
-          SURFACE,
-          'pointer-events-auto inline-flex min-h-9 shrink-0 items-center gap-2 px-3 py-1 text-sm font-medium hover:bg-primary-container',
-          !left && 'flex-row-reverse',
-        )}
-      >
-        <Icon name={chevron} />
-        <span>{title}</span>
-      </button>
+      <Tooltip label={hint} side="bottom">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={() => {
+            setOpen(!open);
+          }}
+          className={cx(
+            SURFACE,
+            'pointer-events-auto inline-flex min-h-9 shrink-0 items-center gap-2 px-3 py-1 text-sm font-medium hover:bg-primary-container',
+            !left && 'flex-row-reverse',
+          )}
+        >
+          <Icon name={chevron} />
+          <span>{title}</span>
+        </button>
+      </Tooltip>
       <div
         id={bodyId}
         hidden={!open}

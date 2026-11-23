@@ -1,6 +1,7 @@
 // The three layer switches (Requirement 17.2): labeled, keyboard reachable, on by default. A switch
 // changes only the visibility of its own layers.
 import type { ReactElement } from 'react';
+import { Icon, type IconName } from '../../../shared';
 import type { SceneGroup } from './scene-layers';
 import { useSceneT, type SceneKey } from './scene-catalog';
 
@@ -14,6 +15,11 @@ const LABEL: Readonly<Record<SceneGroup, SceneKey>> = {
   signals: 'scene.switchSignals',
 };
 
+const ICON: Readonly<Record<SceneGroup, IconName>> = {
+  lanes: 'layers',
+  arrows: 'arrow-right',
+  signals: 'traffic-light',
+};
 export interface SceneControlsProps {
   switches: SceneSwitches;
   /** A group with nothing to show (no signals, no geometry) is disabled. */
@@ -52,6 +58,7 @@ export function SceneControls({
               onChange(group, e.target.checked);
             }}
           />
+          <Icon name={ICON[group]} size={14} />
           <span>{st(LABEL[group])}</span>
         </label>
       ))}

@@ -86,11 +86,10 @@ describe('1,280 px layout with the longest catalog', () => {
         </PublicShell>,
         { locale, userSub: null, path: '/sign-in', catalogs: CATALOGS },
       );
-      await screen.findByRole('button');
+      await screen.findAllByRole('button');
       const boxes = [
         ...measureAll('sign-in', 'main button'),
-        ...measureAll('language-label', 'label'),
-        ...measureAll('language', 'select'),
+        ...measureAll('language', 'button[aria-haspopup="listbox"]'),
       ];
       expect(boxes.length).toBeGreaterThan(1);
       expect(findLayoutDefects(boxes)).toEqual([]);
@@ -104,14 +103,14 @@ describe('1,280 px layout with the longest catalog', () => {
       });
       await screen.findByText('Zona Rio');
       // Open the Account_Menu so Sign out is measured too.
-      await userEvent.click(document.querySelector('button[aria-controls]') as HTMLElement);
+      await userEvent.click(document.querySelector('header button[aria-controls]:not([aria-haspopup])') as HTMLElement);
       const boxes = [
         measure(
           'sign-out',
           screen.getByRole('button', { name: LONGEST['common']?.['signOut'] ?? '' }),
         ),
-        ...measureAll('account-menu', 'header button[aria-controls]'),
-        ...measureAll('language', 'header select'),
+        ...measureAll('account-menu', 'header button[aria-controls]:not([aria-haspopup])'),
+        ...measureAll('language', 'header button[aria-haspopup="listbox"]'),
         ...measureAll('nav', 'nav a'),
         ...measureAll('picker-entry', 'main li button'),
         ...measureAll('label', '[role="region"] > *'),

@@ -3,9 +3,16 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 import type { LegendRow, TransitMessage } from '@simtj/playback';
-import { useT } from '../../../shared';
+import { Icon, useT, type IconName } from '../../../shared';
 import { useSceneT } from './scene-catalog';
 
+// Shape plus color: the icon names the class, the swatch repeats the layer color.
+function iconFor(key: string): IconName {
+  if (key.includes('bus')) return 'bus';
+  if (key.includes('truck') || key.includes('trailer') || key.includes('delivery')) return 'truck';
+  if (key.includes('bike') || key.includes('bicycle') || key.includes('motorcycle')) return 'bike';
+  return 'car';
+}
 export interface VehicleClassLegendProps {
   rows: readonly LegendRow[];
   transit: TransitMessage;
@@ -33,11 +40,13 @@ export function VehicleClassLegend({
       }
     >
       <h3 id="pb-scene-legend-title" className="m-0 mb-1 font-medium">
+        <Icon name="layers" size={14} className="me-1 inline align-text-bottom" />
         {st('scene.legendTitle')}
       </h3>
       <ul className="m-0 list-none p-0">
         {rows.map((row) => (
           <li key={row.key} className="flex items-center gap-2">
+            <Icon name={iconFor(row.key)} size={14} />
             <span
               aria-hidden="true"
               className="inline-block size-3 rounded-sm border border-line"

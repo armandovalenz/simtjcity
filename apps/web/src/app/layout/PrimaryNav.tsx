@@ -4,15 +4,9 @@ import type { ReactElement } from 'react';
 import { NavLink } from 'react-router';
 import { useT, type MessageKey } from '../../shared/i18n/i18n';
 import { visibleTabs } from '../guard/route-decision';
-import { ROUTE_PERMISSION_TABLE, type ShellRouteId, type TabId } from '../guard/route-permissions';
-
-const TAB_ROUTE: Readonly<Record<TabId, ShellRouteId>> = {
-  overview: 'overview',
-  plan: 'editor',
-  simulate: 'playback',
-  compare: 'comparison',
-  members: 'members',
-};
+import type { TabId } from '../guard/route-permissions';
+import { Icon, type IconName } from '../../shared/icons';
+import { tabPath } from '../paths';
 
 const TAB_LABEL: Readonly<Record<TabId, MessageKey>> = {
   overview: 'nav.overview',
@@ -22,32 +16,14 @@ const TAB_LABEL: Readonly<Record<TabId, MessageKey>> = {
   members: 'nav.members',
 };
 
-/** Decorative gear; the tab's accessible name stays the text label. */
-function GearIcon(): ReactElement {
-  return (
-    <svg
-      aria-hidden="true"
-      focusable="false"
-      viewBox="0 0 24 24"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-    </svg>
-  );
-}
-export function tabPath(tab: TabId, projectId: string): string {
-  return ROUTE_PERMISSION_TABLE[TAB_ROUTE[tab]].path.replace(
-    ':projectId',
-    encodeURIComponent(projectId),
-  );
-}
+const TAB_ICON: Readonly<Record<TabId, IconName>> = {
+  overview: 'layout-dashboard',
+  plan: 'map',
+  simulate: 'box',
+  compare: 'git-compare',
+  members: 'users',
+};
+export { tabPath };
 
 export interface PrimaryNavProps {
   role: Role | null;
@@ -70,7 +46,7 @@ export function PrimaryNav({ role, projectId }: PrimaryNavProps): ReactElement |
               end={tab === 'overview'}
               className="inline-flex min-h-11 items-center gap-1.5 rounded-t-md px-4 text-sm font-medium leading-6 text-muted no-underline hover:bg-hover hover:text-on-surface aria-[current=page]:text-primary aria-[current=page]:shadow-[inset_0_-3px_0_var(--primary)]"
             >
-              {tab === 'members' ? <GearIcon /> : null}
+              <Icon name={TAB_ICON[tab]} />
               {t(TAB_LABEL[tab])}
             </NavLink>
           </li>

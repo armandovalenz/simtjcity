@@ -331,6 +331,7 @@
   "editor.shell.tool.routes": "Routes",
   "editor.shell.tool.stops": "Stops",
   "editor.shell.tool.layers": "Layers",
+  "editor.shell.tool.tip": "{name} ({key})",
   "editor.shell.tool.shortcut": "Shortcut {key}",
   "editor.shell.mode.edit": "Editing",
   "editor.shell.mode.readOnly": "Read only",

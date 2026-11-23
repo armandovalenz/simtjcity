@@ -15,6 +15,7 @@ import { demandPointerKey } from '../domain/artifacts.js';
 import {
   getDemandArtifactRoute,
   getFeatureIndexRoute,
+  getTransitCatalogArtifactRoute,
   getNetworkArtifactRoute,
   getVersionArtifactRoute,
   getZoneSetArtifactRoute,
@@ -242,5 +243,98 @@ describe('artifact access: authorization (15.2, 15.3) and logging (18.5)', () =>
     const url = String(json(res)['url']);
     expect(JSON.stringify(h.logger)).not.toContain(url);
     expect(ADMIN_SUB).toBeTruthy();
+  });
+});
+
+describe('GET /transit/catalog/artifacts/{role} (DC-34)', () => {
+  const VERSION = 'transit-catalog-ac6d0fd7286b';
+  const KEY = (file: string) => `transit/catalogs/${VERSION}/display/${file}`;
+  const run = async (
+    h: Harness,
+    role: string,
+    event = asRole('simtj-player', USER_A_SUB, { path: { role } }),
+  ) => getTransitCatalogArtifactRoute(event, h.deps);
+
+  it('returns a 900 s presigned url for routes and terminals, reading no project item', async () => {
+    vi.stubEnv('TRANSIT_CATALOG_VERSION', VERSION);
+    try {
+      const h = harness();
+      await put(h, KEY('routes.geojson'));
+      await put(h, KEY('terminals.geojson'));
+      const routes = await run(h, 'transitRoutes');
+      expect(routes.statusCode).toBe(200);
+      const body = json(routes);
+      expect(body['role']).toBe('transitRoutes');
+      expect(String(body['url'])).toContain(encodeURIComponent(KEY('routes.geojson')));
+      expect(body['expiresAt']).toBe(
+        new Date(h.ports.clock.now().getTime() + 900_000).toISOString(),
+      );
+      const terminals = await run(h, 'transitTerminals');
+      expect(terminals.statusCode).toBe(200);
+      expect(String(json(terminals)['url'])).toContain(
+        encodeURIComponent(KEY('terminals.geojson')),
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('rejects an unknown role with VALIDATION_ERROR (400)', async () => {
+    vi.stubEnv('TRANSIT_CATALOG_VERSION', VERSION);
+    try {
+      const res = await run(harness(), 'manifest');
+      expect(res.statusCode).toBe(400);
+      expect(json(res)['code']).toBe('VALIDATION_ERROR');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('answers SERVICE_UNAVAILABLE (503) without echoing the value when the version is missing or invalid', async () => {
+    for (const value of [undefined, 'latest', '../x']) {
+      if (value === undefined) vi.stubEnv('TRANSIT_CATALOG_VERSION', '');
+      else vi.stubEnv('TRANSIT_CATALOG_VERSION', value);
+      const res = await run(harness(), 'transitRoutes');
+      expect(res.statusCode).toBe(503);
+      expect(json(res)['code']).toBe('SERVICE_UNAVAILABLE');
+      expect(res.body).not.toContain('latest');
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('answers NOT_FOUND (404) when the object is missing', async () => {
+    vi.stubEnv('TRANSIT_CATALOG_VERSION', VERSION);
+    try {
+      const res = await run(harness(), 'transitRoutes');
+      expect(res.statusCode).toBe(404);
+      expect(json(res)['code']).toBe('NOT_FOUND');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('gives 401 without a subject and 403 for an unmapped group', async () => {
+    vi.stubEnv('TRANSIT_CATALOG_VERSION', VERSION);
+    try {
+      const h = harness();
+      await put(h, KEY('routes.geojson'));
+      const anonymous = await getTransitCatalogArtifactRoute(
+        {
+          headers: {},
+          pathParameters: { role: 'transitRoutes' },
+          requestContext: { requestId: 'r', authorizer: { jwt: { claims: {} } } },
+        },
+        h.deps,
+      );
+      expect(anonymous.statusCode).toBe(401);
+      const noRole = await run(
+        h,
+        'transitRoutes',
+        asRole('not-a-role' as never, USER_A_SUB, { path: { role: 'transitRoutes' } }),
+      );
+      expect(noRole.statusCode).toBe(403);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

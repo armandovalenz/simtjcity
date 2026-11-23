@@ -51,6 +51,7 @@ const ROUTE_TABLE: readonly Expected[] = [
   row('area', `GET ${A}`, 'project.view'),
   row('artifact-access', `GET ${A}/revisions/{networkRevisionId}/feature-index`, 'project.view'),
   row('artifact-access', `GET ${A}/revisions/{networkRevisionId}/artifacts/{role}`, 'project.view'),
+  row('artifact-access', 'GET /transit/catalog/artifacts/{role}', 'ROLE_ONLY'),
   row('zone-set', `POST ${A}/zone-sets`, 'zones.manage', true),
   row('zone-set', `GET ${A}/zone-sets`, 'project.view'),
   row('zone-set', `GET ${A}/zone-sets/{zoneSetRevisionId}`, 'project.view'),

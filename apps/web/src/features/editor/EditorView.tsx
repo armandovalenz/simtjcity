@@ -3,7 +3,7 @@
 // returns focus to the feature list (8.7). Network artifacts gate everything: until all of them
 // parsed and agree, no overlay and no editing control exist (1.8, 13.3).
 import { ALERT_BOX, BODY_TEXT } from './styles';
-import type { KeyboardEvent, ReactElement, ReactNode } from 'react';
+import { useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import { ErrorMessage, MapProvider } from '../../shared';
 import { PickerHome } from './home/PickerHome';
 import { ModeIndicator } from './panels/ModeIndicator';
@@ -32,6 +32,7 @@ import { IssueList } from './panels/IssueList';
 import { DisclosureLabels, ReadOnlyBanner, RunGateNotice } from './panels/Notices';
 import { ProposalReviewPanel } from './proposals/ProposalReviewPanel';
 import { ResultsPlaceholder } from './panels/ResultsPlaceholder';
+import { LatestRunChip } from './run/LatestRunChip';
 import { SimulateControl } from './run/SimulateControl';
 import { Toolbar, useEditorShortcuts } from './panels/Toolbar';
 import { ToolRail } from './panels/ToolRail';
@@ -84,6 +85,7 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
   const { tool, setTool } = useTool();
   const t = useEditorT();
   const state = useEditorState();
+  const [startedRunId, setStartedRunId] = useState<string | null>(null);
   const dispatch = useDispatch();
   const shortcut = useEditorShortcuts();
   const load = state.load;
@@ -182,7 +184,14 @@ function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactEleme
         >
           <ModeIndicator />
           <Toolbar />
-          <SimulateControl />
+          <SimulateControl onStarted={setStartedRunId} />
+          {state.mode === 'version' && state.version !== null ? (
+            <LatestRunChip
+              projectId={state.projectId}
+              scenarioId={state.version.scenario.scenarioId}
+              startedRunId={startedRunId}
+            />
+          ) : null}
         </header>
         <div className={EDIT_LAYOUT}>
           <ToolRail />

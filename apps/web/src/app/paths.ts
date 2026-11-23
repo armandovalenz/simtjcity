@@ -23,6 +23,10 @@ export function livePath(projectId: string, runId: string): string {
     .replace(':projectId', encodeURIComponent(projectId))
     .replace(':runId', encodeURIComponent(runId));
 }
+export function runsPath(projectId: string): string {
+  return ROUTE_PERMISSION_TABLE.runs.path.replace(':projectId', encodeURIComponent(projectId));
+}
+
 export function projectPath(projectId: string): string {
   return tabPath('overview', projectId);
 }

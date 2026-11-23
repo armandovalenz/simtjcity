@@ -13,6 +13,7 @@ export type TitleRouteId =
   | 'editor'
   | 'playback'
   | 'live'
+  | 'runs'
   | 'comparison'
   | 'members'
   | 'adminUsers'

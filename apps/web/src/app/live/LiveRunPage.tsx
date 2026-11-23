@@ -4,14 +4,16 @@
 // page composes them. Nothing here is invented: the badge, vehicle count and simulated time come
 // from `useLiveVehiclePoints` and the run, and the demand is always labeled synthetic.
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { ErrorMessage } from '../../shared/errors/ErrorMessage';
 import { useBusState } from '../../shared/events/use-bus';
 import { useT } from '../../shared/i18n/i18n';
+import { Icon } from '../../shared/icons/Icon';
 import { Banner, cx } from '../../shared/ui';
 import { FeatureRoute } from '../features/FeatureRoute';
 import type { LiveParts } from '../features/live-parts';
 import { loadLiveParts } from '../features/registry';
+import { runsPath } from '../paths';
 import {
   BADGE_KEY,
   SUMMARY_INTERVAL_MS,
@@ -56,6 +58,12 @@ export function LiveRunPage(): ReactElement {
         aria-label={t('projects.liveMapLabel')}
         className="flex min-h-[420px] min-w-0 flex-1 flex-col gap-3 p-4"
       >
+        <nav aria-label={t('projects.runsNavLabel')}>
+          <Link to={runsPath(projectId)} className="inline-flex items-center gap-1 text-sm">
+            <Icon name="list" />
+            {t('projects.runsAllRuns')}
+          </Link>
+        </nav>
         {state.kind === 'loading' ? (
           <p role="status" className="m-0 text-sm text-muted">
             {t('projects.liveLoadingRun')}

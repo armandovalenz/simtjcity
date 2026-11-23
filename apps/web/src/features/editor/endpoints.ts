@@ -323,6 +323,16 @@ export const runsCreate = defineEndpoint<ContractOf<'CreateRunRequest'>, Contrac
   response: 'Run',
   success: [202, 200],
 });
+/** Existing read route `GET /scenarios/{scenarioId}/runs` (the shell's overview reads the same one). */
+export const runsList = defineEndpoint<undefined, ContractOf<'RunPage'>>({
+  id: 'runs.list',
+  method: 'GET',
+  path: `/scenarios/{scenarioId}/runs`,
+  params: { scenarioId: ID_SCHEMAS.scn },
+  response: 'RunPage',
+  success: [200],
+  cache: false,
+});
 export const editorEndpoints = {
   scenarios: { get: scenariosGet, list: scenariosList, create: scenariosCreate },
   versions: {
@@ -353,5 +363,5 @@ export const editorEndpoints = {
   },
   planning: { create: planningCreate, get: planningGet },
   proposals: { approve: proposalsApprove },
-  runs: { create: runsCreate },
+  runs: { create: runsCreate, list: runsList },
 } as const;

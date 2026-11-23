@@ -2,7 +2,15 @@
 import { matchRoutes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { ROUTE_PERMISSION_TABLE, PRIMARY_TABS } from './guard/route-permissions';
-import { ADMIN_USERS_PATH, HOME_PATH, livePath, projectPath, runsPath, tabPath } from './paths';
+import {
+  ABOUT_PATH,
+  ADMIN_USERS_PATH,
+  HOME_PATH,
+  livePath,
+  projectPath,
+  runsPath,
+  tabPath,
+} from './paths';
 import { createAppRoutes } from './routes';
 const routes = createAppRoutes({ fallbackMode: 'off', onSignOut: () => undefined });
 function declared(path: string): boolean {
@@ -15,6 +23,9 @@ describe('shell link helpers match declared routes', () => {
     expect(declared(HOME_PATH)).toBe(true);
     expect(declared(ADMIN_USERS_PATH)).toBe(true);
     expect(declared(projectPath('prj-1'))).toBe(true);
+  });
+  it('about page', () => {
+    expect(declared(ABOUT_PATH)).toBe(true);
   });
   it.each(PRIMARY_TABS)('tab %s', (tab) => {
     expect(declared(tabPath(tab, 'prj-1'))).toBe(true);

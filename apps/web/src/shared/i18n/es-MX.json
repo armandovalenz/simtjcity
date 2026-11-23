@@ -47,7 +47,8 @@
     "languageCurrent": "Idioma: {name}",
     "home": "Inicio",
     "homeLink": "SimTJ City, inicio",
-    "changeProject": "Cambiar de proyecto"
+    "changeProject": "Cambiar de proyecto",
+    "about": "Acerca de"
   },
   "titles": {
     "signIn": "Iniciar sesión",
@@ -64,7 +65,8 @@
     "notFound": "Página no encontrada",
     "noRole": "Sin rol asignado",
     "configError": "Sin configurar",
-    "runs": "Corridas"
+    "runs": "Corridas",
+    "about": "Acerca de SimTJCity"
   },
   "labels": {
     "syntheticDemand": "DEMANDA SINTÉTICA",
@@ -918,5 +920,42 @@
     "baselineVersion": "Línea base {runId}: versión de escenario {scenarioVersionId}",
     "candidateVersion": "Candidata {runId}: versión de escenario {scenarioVersionId}",
     "summaryLabel": "{goal}, {locale}, {createdAt}"
+  },
+  "about": {
+    "description": "SimTJCity es un entorno de pruebas de intervenciones de tráfico sobre la geometría de las calles de Tijuana. Explora los efectos posibles de cambios en las calles y no pronostica resultados.",
+    "disclaimer": "La demanda de tráfico es sintética y todo resultado es simulado. Ninguno muestra las condiciones observadas de la ciudad.",
+    "creator": "Creado por Armando Valenzuela.",
+    "creditsHeading": "Créditos de software y datos",
+    "creditsIntro": "SimTJCity se apoya en los proyectos de esta lista. Los nombres y las licencias se muestran como las publican sus autores.",
+    "groupSoftware": "Software",
+    "groupData": "Datos del mapa",
+    "groupServices": "Servicios en la nube e IA",
+    "groupAssets": "Modelos 3D",
+    "assetsNote": "Todos los modelos 3D se publican bajo CC0 1.0, que no pide crédito. Se incluye aquí como agradecimiento.",
+    "opensInNewTab": ", se abre en una pestaña nueva",
+    "backLink": "Volver a la aplicación",
+    "role_sumo": "Motor de microsimulación de tráfico",
+    "role_openStreetMap": "Geometría de calles y datos del mapa",
+    "role_mapTiler": "Teselas del mapa base y terreno",
+    "role_mapLibre": "Renderizado del mapa",
+    "role_threeJs": "Renderizado 3D de vehículos",
+    "role_react": "Interfaz de usuario",
+    "role_lucide": "Iconos de la interfaz",
+    "role_inter": "Tipografía del texto",
+    "role_spaceGrotesk": "Tipografía de los títulos",
+    "role_pyproj": "Proyección de coordenadas",
+    "role_shapely": "Operaciones geométricas",
+    "role_pyosmium": "Lectura de archivos de OpenStreetMap",
+    "role_strands": "Marco de los agentes de planeación y evaluación",
+    "role_agentCore": "Entorno de ejecución de los agentes de planeación y evaluación",
+    "role_aws": "Alojamiento en la nube: Lambda, Step Functions, ECS Fargate, IoT Core, Cognito, S3, DynamoDB, CloudFront",
+    "role_kenney": "Modelos 3D de vehículos",
+    "role_quaternius": "Modelos 3D de vehículos y animales, y animaciones de caminata",
+    "role_rgsdev": "Modelos 3D de vehículos",
+    "role_eracoon": "Modelos 3D de vehículos",
+    "role_kayLousberg": "Modelos 3D",
+    "role_aliceCassie": "Modelo 3D de motocicleta",
+    "role_makeHuman": "Modelos 3D de peatones de ambiente",
+    "licenseLine": "Licencia: {license}"
   }
 }

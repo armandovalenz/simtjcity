@@ -8,6 +8,7 @@ export type TitleRouteId =
   | 'signIn'
   | 'callback'
   | 'signedOut'
+  | 'about'
   | 'projects'
   | 'overview'
   | 'editor'

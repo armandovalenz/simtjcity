@@ -8,6 +8,7 @@ import { Icon } from '../../shared/icons';
 import { Button } from '../../shared/ui';
 import { decideRoute } from '../guard/route-decision';
 import { ADMIN_ROUTE } from '../guard/route-permissions';
+import { ABOUT_PATH } from '../paths';
 
 export interface AccountMenuProps {
   onSignOut: () => void;
@@ -89,6 +90,19 @@ export function AccountMenu({ onSignOut }: AccountMenuProps): ReactElement {
               </Link>
             </li>
           ) : null}
+          <li>
+            <Link
+              to={ABOUT_PATH}
+              onClick={() => {
+                setOpen(false);
+              }}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Icon name="info" />
+                {t('nav.about')}
+              </span>
+            </Link>
+          </li>
           <li className="mt-2">
             <Button className="w-full" icon="log-out" onClick={onSignOut}>
               {t('common.signOut')}

@@ -18,13 +18,23 @@ uv run python -m simtj_geoprep.transit_catalog.run build \
   --input-dir packages/geospatial/.local/transit-import \
   --out-root  packages/geospatial/.local/transit-catalog
 
-# 2. apply it to a network revision (Zona Río reference shown)
+# 2. (optional, recommended) add the map terminals: a NEW catalog version, schema 1.1.0
+uv run python -m simtj_geoprep.transit_catalog.run associate \
+  --catalog packages/geospatial/.local/transit-catalog/transit-catalog-<hex> \
+  --input-dir packages/geospatial/.local/transit-import \
+  [--radius-m 150] [--cross-operator-radius-m 50]
+
+# 3. apply it to a network revision (Zona Río reference shown)
 uv run python -m simtj_geoprep.transit_catalog.run apply \
   --catalog packages/geospatial/.local/transit-catalog/transit-catalog-<hex> \
   --network-dir fixtures/zona-rio/reference \
   --out-root packages/geospatial/.local/transit-catalog/applied \
   [--min-piece-m 300] [--max-bridge-m 150] \
-  [--bus-headway-min 15] [--share-taxi-headway-min 10] [--end-seconds 3600]
+  [--bus-headway-min 15] [--share-taxi-headway-min 10] [--end-seconds 3600] \
+  [--no-stops] [--run-seed 42] [--base-dwell-s 60 120] [--candidate-dwell-s 10 30] \
+  [--bus-mean-spacing-m 350] [--share-taxi-mean-spacing-m 250] \
+  [--bus-visit-probability 0.3] [--share-taxi-visit-probability 0.5] \
+  [--min-spacing-m 100] [--junction-margin-m 20] [--base-exclusion-m 60] [--max-snap-m 150]
 ```
 
 Inputs read from `--input-dir`: `routes.matched.geojson`, `routes.geojson` (fare, schedule text),
@@ -46,6 +56,26 @@ transit-catalog-<12 hex>/
 
 All tiers (`good`, `review`) are kept as-is; the tier is recorded per route.
 
+## Terminals (catalog schema 1.1.0)
+
+`associate` reads `terminals.geojson` (the "Sitio"/"Base" polygons of the same Ruta 664 map) and
+`osm-roads.raw-0.json` (way geometry), and writes a child catalog: `routes.json` byte-identical to
+the parent, `sources.json` extended with the terminal inputs, plus `terminals.json`. The parent
+directory is never touched. `manifest.json` records `parentCatalogVersion`.
+
+* Office polygons are excluded with `exclusionReason: ADMIN_OFFICE` (names with "Oficina",
+  "Dirección", "S.A. de C.V", ...); names not starting with "Sitio"/"Base" get `NOT_A_STOP_NAME`.
+* A terminal is associated to a route when its polygon is within `radiusM` (150) of a matched way
+  of the route. A terminal of another operator folder needs `crossOperatorRadiusM` (50) and is
+  flagged `crossOperator: true`. Downtown has a dozen operators' terminals within 150 m of most
+  routes, so the tighter cross-operator radius keeps base stops meaningful.
+* Per association: `wayId`, `direction`, `offsetM` along the way in travel direction,
+  `alongRouteM`, `distanceM`, plus up to 12 `hits` (other ways within reach, closest first),
+  because the closest way may be clipped from a given network revision. Ordered along the route.
+* Routes with no terminal have `hasTerminals: false`; unused terminals are listed.
+
+This is not an operator stop list; it is hand-drawn and possibly outdated.
+
 ## Applying a catalog to a network revision
 
 For each route: way -> SUMO edges through `id-mapping.json` (travel direction respected; a split way
@@ -60,15 +90,36 @@ reasons, bridges, assumptions, checksums).
 
 **Synthetic assumptions.** The source has no headway, stops or vehicle counts. Headway per mode is a
 configurable default labeled `SYNTHETIC`; departure offsets are `sha256(flowId) mod period`, also
-synthetic. No stops are emitted, so vehicles do not dwell. The runner's own transit path requires
-stops, so these files are a separate, labeled mode. Buses use the runner's `simtj_bus` vType;
+synthetic.
+
+**Stops mode (default).** Per kept piece, one `<vehicle>` per headway slot (not a `<flow>`):
+
+* BASE stops (`BASE_TERMINAL`): the route's terminals, snapped onto the lowest-index lane that
+  allows the vClass and connects to the next piece edge, on the associated way's edges, else on
+  the nearest permitted lane of the piece; capped by `--max-snap-m`. Every vehicle stops at every
+  base stop. Dwell drawn from `--base-dwell-s` (SYNTHETIC).
+* CANDIDATE stops (`SYNTHETIC_ON_DEMAND`): positions along the piece spaced by
+  `min + Exp(mean - min)`; kept at `--junction-margin-m` from both edge ends,
+  `--min-spacing-m` from each other and `--base-exclusion-m` from base stops, never on bridge
+  edges or repeated edges. Each vehicle stops at each candidate with the mode's visit
+  probability, dwell from `--candidate-dwell-s`.
+* SUMO `busStop` for both modes (SUMO allows any vClass to stop at a `busStop` whose lane permits
+  it; share taxis are vClass `taxi`). Each `busStop` carries `<param key="label">`.
+* All draws are `sha256("catalogVersion|networkRevisionId|routeId|purpose|piece|index|key|runSeed")`
+  so the same inputs and seed are byte-identical; the seed and every parameter are recorded under
+  `stops` in `transit-manifest.json`, with the projection used to snap terminals.
+* Every stop sequence is checked against the live network (edge on the piece, lane allows the
+  vClass, strictly in route order) before writing.
+
+`--no-stops` gives the earlier stop-less `<flow>` files. Buses use the runner's `simtj_bus` vType;
 share taxis use `simtj_share_taxi` (vClass `taxi`, the contract's `taxi` vType numbers), so
 `simtj_bus` stays the only vClass `bus` vType.
 
 ## Demand integration
 
 `simtj_demand.transit_overlay` verifies an applied directory (checksums, SYNTHETIC label, vType and
-ID rules) and `build-local --transit-dir <dir>` copies it beside the demand files. Transit never goes
+ID rules; in stops mode also unique labeled `busStop`s, every `<stop>` referencing a declared
+`busStop`, and a SYNTHETIC dwell label) and `build-local --transit-dir <dir>` copies it beside the demand files. Transit never goes
 into `vtypes.add.xml` or `routes.rou.xml`: the runner rejects buses in demand (`DEMAND_BUS_VTYPE`).
 Without `--transit-dir` nothing changes.
 

@@ -28,6 +28,9 @@ VERSION_HEX_LENGTH: Final = 12
 ROUTES_FILE: Final = "routes.json"
 SOURCES_FILE: Final = "sources.json"
 MANIFEST_FILE: Final = "manifest.json"
+TERMINALS_FILE: Final = "terminals.json"
+TERMINALS_SCHEMA_VERSION: Final = "1.1.0"
+SUPPORTED_SCHEMA_VERSIONS: Final = (CATALOG_SCHEMA_VERSION, TERMINALS_SCHEMA_VERSION)
 MODES: Final = ("bus", "share_taxi")
 TIERS: Final = ("good", "review", "failed")
 DIRECTIONS: Final = ("forward", "backward")
@@ -81,6 +84,8 @@ class Catalog:
     directory: Path
     manifest: Mapping[str, Any]
     routes: tuple[CatalogRoute, ...]
+    # terminals.json (schema 1.1.0 and later); None for a 1.0.0 catalog
+    terminals: Mapping[str, Any] | None = None
 
 
 def sha256_of(data: bytes) -> str:
@@ -164,6 +169,7 @@ class CatalogDocs:
     sources_bytes: bytes
     manifest_bytes: bytes
     version: str
+    terminals_bytes: bytes | None = None
 
 
 def build_catalog_docs(
@@ -282,6 +288,8 @@ def write_catalog(docs: CatalogDocs, root: Path) -> tuple[Path, bool]:
         SOURCES_FILE: docs.sources_bytes,
         MANIFEST_FILE: docs.manifest_bytes,
     }
+    if docs.terminals_bytes is not None:
+        wanted[TERMINALS_FILE] = docs.terminals_bytes
     if final.exists():
         for name, data in wanted.items():
             path = final / name
@@ -328,8 +336,8 @@ def load_catalog(directory: Path) -> Catalog:
         manifest = json.loads((directory / MANIFEST_FILE).read_bytes())
     except (OSError, ValueError) as exc:
         raise _fail("CATALOG_INVALID", "the catalog manifest is missing or not JSON") from exc
-    if manifest.get("kind") != CATALOG_KIND or manifest.get("schemaVersion") != (
-        CATALOG_SCHEMA_VERSION
+    if manifest.get("kind") != CATALOG_KIND or manifest.get("schemaVersion") not in (
+        SUPPORTED_SCHEMA_VERSIONS
     ):
         raise _fail("CATALOG_UNSUPPORTED_SCHEMA", "unsupported catalog kind or schemaVersion")
     for entry in manifest.get("files", []):
@@ -343,7 +351,13 @@ def load_catalog(directory: Path) -> Catalog:
         routes = tuple(_route(r) for r in doc["routes"])
     except (KeyError, TypeError, ValueError) as exc:
         raise _fail("CATALOG_INVALID", "routes.json is malformed") from exc
-    return Catalog(manifest["catalogVersion"], directory, manifest, routes)
+    terminals = None
+    if any(e["name"] == TERMINALS_FILE for e in manifest.get("files", [])):
+        try:
+            terminals = json.loads((directory / TERMINALS_FILE).read_bytes())
+        except ValueError as exc:
+            raise _fail("CATALOG_INVALID", "terminals.json is malformed") from exc
+    return Catalog(manifest["catalogVersion"], directory, manifest, routes, terminals)
 
 
 def _route(raw: Mapping[str, Any]) -> CatalogRoute:

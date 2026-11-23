@@ -36,9 +36,12 @@ def setup(tmp_path: Path):
     return grid, net_path, map_path, manifest, catalog
 
 
+LEGACY = ApplyParams(stops=None)  # the stop-less flows mode (CLI --no-stops)
+
+
 def test_apply_emits_flows_with_lines_synthetic_headway_and_no_stops(setup, tmp_path: Path) -> None:
     grid, net_path, map_path, manifest, catalog = setup
-    out = apply_catalog(catalog, net_path, map_path, manifest)
+    out = apply_catalog(catalog, net_path, map_path, manifest, LEGACY)
     add = ElementTree.fromstring(out.add_xml)
     rou = ElementTree.fromstring(out.rou_xml)
     vtypes = {v.attrib["id"]: v.attrib for v in add.iter("vType")}
@@ -70,15 +73,17 @@ def test_apply_emits_flows_with_lines_synthetic_headway_and_no_stops(setup, tmp_
 
 def test_apply_is_deterministic_and_parameters_change_the_output(setup) -> None:
     _, net_path, map_path, manifest, catalog = setup
-    a = apply_catalog(catalog, net_path, map_path, manifest)
-    b = apply_catalog(catalog, net_path, map_path, manifest)
+    a = apply_catalog(catalog, net_path, map_path, manifest, LEGACY)
+    b = apply_catalog(catalog, net_path, map_path, manifest, LEGACY)
     assert a.manifest_bytes == b.manifest_bytes and a.rou_xml == b.rou_xml
     c = apply_catalog(
         catalog,
         net_path,
         map_path,
         manifest,
-        ApplyParams(MappingParams(min_piece_m=100.0), {"bus": 30, "share_taxi": 5}, 1800),
+        ApplyParams(
+            MappingParams(min_piece_m=100.0), {"bus": 30, "share_taxi": 5}, 1800, stops=None
+        ),
     )
     assert c.manifest_bytes != a.manifest_bytes and c.flow_count == 3
 

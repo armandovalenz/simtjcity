@@ -70,12 +70,18 @@ def load_transit_overlay(directory: Path) -> TransitOverlay:
         raise TransitOverlayError("transit XML is not well formed") from exc
     if vtypes & set(VEHICLE_CLASSES):
         raise TransitOverlayError("transit vTypes must not reuse a demand vehicle class ID")
-    for tag in ("route", "flow"):  # routes and vehicles have separate ID namespaces in SUMO
+    for tag in (
+        "route",
+        "flow",
+        "vehicle",
+    ):  # routes and vehicles have separate ID namespaces in SUMO
         ids = [e.attrib.get("id") for e in routes if e.tag == tag]
         if len(set(ids)) != len(ids) or any(not (i or "").startswith("transit_") for i in ids):
             raise TransitOverlayError(f"transit {tag} IDs must be unique and start with transit_")
-    if any(e.attrib.get("type") not in vtypes for e in routes if e.tag == "flow"):
-        raise TransitOverlayError("a transit flow uses an undeclared vType")
+    vehicle_tags = ("flow", "vehicle")
+    if any(e.attrib.get("type") not in vtypes for e in routes if e.tag in vehicle_tags):
+        raise TransitOverlayError("a transit vehicle uses an undeclared vType")
+    _check_stops(manifest, parse_xml(raw[ADD_FILE]), routes)
     return TransitOverlay(
         raw[ADD_FILE],
         raw[ROU_FILE],
@@ -83,6 +89,37 @@ def load_transit_overlay(directory: Path) -> TransitOverlay:
         str(manifest["networkRevisionId"]),
         str(manifest["catalogVersion"]),
     )
+
+
+_STOP_LABELS: Final = frozenset({"BASE_TERMINAL", "SYNTHETIC_ON_DEMAND"})
+
+
+def _check_stops(manifest: dict, additional, routes) -> None:  # noqa: ANN001 - ElementTree
+    """busStop IDs unique and labeled; every ``<stop>`` names a declared busStop; the manifest
+    labels synthetic dwell. A stop-less overlay (``stops.emitted`` false) has no stop elements."""
+    bus_stops = [e for e in additional.iter("busStop")]
+    stop_refs = [s for e in routes for s in e.iter("stop")]
+    emitted = bool((manifest.get("stops") or {}).get("emitted"))
+    if not emitted:
+        if bus_stops or stop_refs:
+            raise TransitOverlayError("stops are present but the manifest says none are emitted")
+        return
+    if (manifest.get("stops") or {}).get("dwellLabel") != "SYNTHETIC":
+        raise TransitOverlayError("transit stop dwell times must be labeled SYNTHETIC")
+    ids = [b.attrib.get("id") for b in bus_stops]
+    if len(set(ids)) != len(ids) or any(not (i or "").startswith("transit_") for i in ids):
+        raise TransitOverlayError("transit busStop IDs must be unique and start with transit_")
+    for b in bus_stops:
+        labels = {p.attrib.get("value") for p in b.iter("param") if p.attrib.get("key") == "label"}
+        if len(labels) != 1 or not labels <= _STOP_LABELS:
+            raise TransitOverlayError(f"busStop {b.attrib.get('id')} has no valid label")
+    known = set(ids)
+    for stop in stop_refs:
+        ref = stop.attrib.get("busStop")
+        if ref not in known:
+            raise TransitOverlayError("a transit stop references an undeclared busStop")
+        if not (stop.attrib.get("duration") or "").isdigit():
+            raise TransitOverlayError("a transit stop has no integer duration")
 
 
 def check_overlay_matches(overlay: TransitOverlay, network_revision_id: str) -> None:

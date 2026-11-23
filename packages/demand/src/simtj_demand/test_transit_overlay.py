@@ -156,3 +156,88 @@ def test_build_local_rejects_an_overlay_for_another_network_revision(tmp_path: P
     assert code != 0
     assert "NETWORK_NOT_READY" in err
     assert not (out_dir / "transit.rou.xml").exists()
+
+
+# --- stops mode: busStop / <stop> validation -------------------------------------------------
+
+STOP_ADD = (
+    '<?xml version="1.0"?>\n<!-- SYNTHETIC test -->\n<additional>\n'
+    '  <vType id="simtj_bus" vClass="bus" length="12.00"/>\n'
+    '  <busStop id="transit_base_t0-1__a_0" name="Sitio X" lane="a_0" startPos="10" endPos="40">\n'
+    '    <param key="label" value="BASE_TERMINAL"/>\n  </busStop>\n'
+    '  <busStop id="transit_cand_r1_p1_1" name="SYNTHETIC_ON_DEMAND" lane="b_0" startPos="20" '
+    'endPos="35">\n    <param key="label" value="SYNTHETIC_ON_DEMAND"/>\n  </busStop>\n'
+    "</additional>\n"
+)
+STOP_ROU = (
+    '<?xml version="1.0"?>\n<routes>\n  <route id="transit_r1_p1" edges="a b"/>\n'
+    '  <vehicle id="transit_r1_p1_v0" type="simtj_bus" route="transit_r1_p1" line="r1" '
+    'depart="0">\n'
+    '    <stop busStop="transit_base_t0-1__a_0" duration="90"/>\n'
+    '    <stop busStop="transit_cand_r1_p1_1" duration="12"/>\n  </vehicle>\n</routes>\n'
+)
+
+
+def make_stop_overlay(
+    directory: Path, *, add: str = STOP_ADD, rou: str = STOP_ROU, dwell_label: str = "SYNTHETIC"
+) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    manifest = {
+        "kind": "TRANSIT_APPLICATION",
+        "catalogVersion": "transit-catalog-000000000000",
+        "networkRevisionId": NETWORK_REVISION_ID,
+        "headway": {"label": "SYNTHETIC"},
+        "stops": {"emitted": True, "dwellLabel": dwell_label},
+        "files": [
+            {"name": "transit.add.xml", "checksum": sha(add)},
+            {"name": "transit.rou.xml", "checksum": sha(rou)},
+        ],
+    }
+    (directory / "transit.add.xml").write_text(add)
+    (directory / "transit.rou.xml").write_text(rou)
+    (directory / "transit-manifest.json").write_text(json.dumps(manifest))
+    return directory
+
+
+def test_stop_overlay_with_vehicles_and_labeled_bus_stops_loads(tmp_path: Path) -> None:
+    overlay = load_transit_overlay(make_stop_overlay(tmp_path / "t"))
+    assert b"SYNTHETIC_ON_DEMAND" in overlay.add_xml
+
+
+def test_stop_referencing_an_undeclared_bus_stop_is_rejected(tmp_path: Path) -> None:
+    rou = STOP_ROU.replace('busStop="transit_cand_r1_p1_1"', 'busStop="transit_cand_missing"')
+    with pytest.raises(TransitOverlayError, match="undeclared busStop"):
+        load_transit_overlay(make_stop_overlay(tmp_path / "t", rou=rou))
+
+
+def test_bus_stop_without_label_is_rejected(tmp_path: Path) -> None:
+    add = STOP_ADD.replace('<param key="label" value="SYNTHETIC_ON_DEMAND"/>', "")
+    with pytest.raises(TransitOverlayError, match="no valid label"):
+        load_transit_overlay(make_stop_overlay(tmp_path / "t", add=add))
+
+
+def test_bus_stop_with_an_unknown_label_is_rejected(tmp_path: Path) -> None:
+    add = STOP_ADD.replace('value="SYNTHETIC_ON_DEMAND"', 'value="OBSERVED"')
+    with pytest.raises(TransitOverlayError, match="no valid label"):
+        load_transit_overlay(make_stop_overlay(tmp_path / "t", add=add))
+
+
+def test_stop_dwell_must_be_labeled_synthetic(tmp_path: Path) -> None:
+    with pytest.raises(TransitOverlayError, match="dwell"):
+        load_transit_overlay(make_stop_overlay(tmp_path / "t", dwell_label="OBSERVED"))
+
+
+def test_stops_present_but_not_declared_in_manifest_are_rejected(tmp_path: Path) -> None:
+    directory = make_stop_overlay(tmp_path / "t")
+    manifest = json.loads((directory / "transit-manifest.json").read_text())
+    manifest["stops"] = {"emitted": False}
+    (directory / "transit-manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(TransitOverlayError, match="none are emitted"):
+        load_transit_overlay(directory)
+
+
+def test_duplicate_vehicle_ids_are_rejected(tmp_path: Path) -> None:
+    vehicle = STOP_ROU.split("<vehicle", 1)[1].split("</vehicle>", 1)[0]
+    rou = STOP_ROU.replace("</routes>", f"  <vehicle{vehicle}</vehicle>\n</routes>")
+    with pytest.raises(TransitOverlayError, match="vehicle IDs"):
+        load_transit_overlay(make_stop_overlay(tmp_path / "t", rou=rou))

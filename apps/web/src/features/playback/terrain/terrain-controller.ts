@@ -4,6 +4,7 @@
 import { TERRAIN_EXAGGERATION } from '@simtj/playback';
 import { TERRAIN_SOURCE_ID } from '../../../shared';
 import type { ClientLogger } from '../../../shared/logging/types';
+import { tolerateRemovedMap } from '../layers/map-removed';
 import { buildPlaybackLog } from '../logging';
 
 export type TerrainState = 'unavailable' | 'off' | 'on' | 'failed';
@@ -85,7 +86,11 @@ export function createTerrainController(
     dispose() {
       map.off('error', onError);
       map.off('sourcedata', onSourceData);
-      if (state === 'on') map.setTerrain(null);
+      if (state === 'on') {
+        tolerateRemovedMap(() => {
+          map.setTerrain(null);
+        });
+      }
       listeners.clear();
     },
   };

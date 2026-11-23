@@ -4,6 +4,7 @@
 import type { TelemetryDot } from '@simtj/playback';
 import { RENDERED_VEHICLE_TYPES } from '@simtj/contracts';
 import { LAYER_IDS } from './layer-ids';
+import { tolerateRemovedMap } from './map-removed';
 
 export const TELEMETRY_SOURCE_ID = 'simtj-pb-telemetry';
 
@@ -75,9 +76,13 @@ export function mountTelemetryLayer(map: TelemetryMap, beforeId?: string): Telem
       source()?.setData(dotsToGeoJson(dots));
     },
     remove() {
-      source()?.setData(dotsToGeoJson([]));
-      if (map.getLayer(LAYER_IDS.telemetry) !== undefined) map.removeLayer(LAYER_IDS.telemetry);
-      if (map.getSource(TELEMETRY_SOURCE_ID) !== undefined) map.removeSource(TELEMETRY_SOURCE_ID);
+      tolerateRemovedMap(() => {
+        source()?.setData(dotsToGeoJson([]));
+        if (map.getLayer(LAYER_IDS.telemetry) !== undefined) map.removeLayer(LAYER_IDS.telemetry);
+        if (map.getSource(TELEMETRY_SOURCE_ID) !== undefined) {
+          map.removeSource(TELEMETRY_SOURCE_ID);
+        }
+      });
     },
   };
 }

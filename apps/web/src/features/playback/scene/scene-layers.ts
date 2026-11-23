@@ -16,6 +16,7 @@ import {
   type Appearance,
 } from '@simtj/playback';
 import { LAYER_IDS } from '../layers/layer-ids';
+import { tolerateRemovedMap } from '../layers/map-removed';
 import { buildSceneIcons, type SdfIcon } from './sdf-icons';
 
 export interface SceneStyleLayer {
@@ -303,7 +304,9 @@ export function mountScene(map: SceneMapLike, data: SceneData, o: SceneOptions):
     remove() {
       if (removed) return;
       removed = true;
-      map.off('styledata', onStyleData);
+      tolerateRemovedMap(() => {
+        map.off('styledata', onStyleData);
+      });
       removeSceneLayers(map);
     },
     setGroupVisible(group, on) {
@@ -338,15 +341,19 @@ function buildSceneIconsOnce(): ReadonlyMap<string, SdfIcon> {
 
 /** Removes layers, sources and images in reverse order; safe to call twice (12.5). */
 export function removeSceneLayers(map: SceneMapLike): void {
-  for (const id of [...ALL_SCENE_LAYER_IDS].reverse()) {
-    if (map.getLayer(id) !== undefined) map.removeLayer(id);
-  }
-  for (const id of Object.values(SCENE_SOURCE_IDS)) {
-    if (map.getSource(id) !== undefined) map.removeSource(id);
-  }
-  for (const id of buildSceneIconsOnce().keys()) {
-    if (map.hasImage(id)) map.removeImage(id);
-  }
+  // A map already removed by its provider has no style: its lookups throw and there is nothing
+  // left to remove.
+  tolerateRemovedMap(() => {
+    for (const id of [...ALL_SCENE_LAYER_IDS].reverse()) {
+      if (map.getLayer(id) !== undefined) map.removeLayer(id);
+    }
+    for (const id of Object.values(SCENE_SOURCE_IDS)) {
+      if (map.getSource(id) !== undefined) map.removeSource(id);
+    }
+    for (const id of buildSceneIconsOnce().keys()) {
+      if (map.hasImage(id)) map.removeImage(id);
+    }
+  });
 }
 
 export interface RoadLine {
@@ -390,9 +397,11 @@ export function mountSimplifiedRoads(
     );
   }
   return () => {
-    if (map.getLayer(SCENE_LAYER_IDS.roads) !== undefined) map.removeLayer(SCENE_LAYER_IDS.roads);
-    if (map.getSource(SCENE_SOURCE_IDS.roads) !== undefined) {
-      map.removeSource(SCENE_SOURCE_IDS.roads);
-    }
+    tolerateRemovedMap(() => {
+      if (map.getLayer(SCENE_LAYER_IDS.roads) !== undefined) map.removeLayer(SCENE_LAYER_IDS.roads);
+      if (map.getSource(SCENE_SOURCE_IDS.roads) !== undefined) {
+        map.removeSource(SCENE_SOURCE_IDS.roads);
+      }
+    });
   };
 }

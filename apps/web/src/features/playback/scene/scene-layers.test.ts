@@ -191,3 +191,55 @@ describe('scene layers', () => {
     expect(w22 / w17).toBeCloseTo(32, 6);
   });
 });
+
+describe('removal after the map was removed by its provider', () => {
+  const gone = (): never => {
+    throw new TypeError("Cannot read properties of undefined (reading 'getImage')");
+  };
+  const removedMap = (): FakeSceneMap => {
+    const map = new FakeSceneMap(BASE_STYLE);
+    mountScene(map, data, options()).remove();
+    return Object.assign(map, { hasImage: gone, getLayer: gone, getSource: gone });
+  };
+
+  it('remove() does not throw and stays idempotent when hasImage/getLayer/getSource throw', () => {
+    const map = new FakeSceneMap(BASE_STYLE);
+    const handle = mountScene(map, data, options());
+    Object.assign(map, { hasImage: gone, getLayer: gone, getSource: gone });
+    expect(() => {
+      handle.remove();
+    }).not.toThrow();
+    expect(() => {
+      handle.remove();
+    }).not.toThrow();
+  });
+
+  it('removeSceneLayers and the roads remover tolerate a removed map and repeat safely', () => {
+    const map = new FakeSceneMap(BASE_STYLE);
+    const removeRoads = mountSimplifiedRoads(map, [], { onAnchorMissing: vi.fn() });
+    Object.assign(map, { hasImage: gone, getLayer: gone, getSource: gone });
+    expect(() => {
+      removeSceneLayers(map);
+    }).not.toThrow();
+    expect(() => {
+      removeRoads();
+    }).not.toThrow();
+    expect(() => {
+      removeRoads();
+    }).not.toThrow();
+    expect(() => {
+      removeSceneLayers(removedMap());
+    }).not.toThrow();
+  });
+
+  it('still surfaces an error that is not a removed-map TypeError', () => {
+    const map = new FakeSceneMap(BASE_STYLE);
+    mountScene(map, data, options());
+    map.getLayer = (): never => {
+      throw new Error('boom');
+    };
+    expect(() => {
+      removeSceneLayers(map);
+    }).toThrow('boom');
+  });
+});

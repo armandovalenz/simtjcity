@@ -24,6 +24,7 @@ import { CongestionLegend } from './layers/CongestionLegend';
 import { CongestionSwitch } from './layers/CongestionSwitch';
 import { mountHighlightLayer, type HighlightLayer } from './layers/highlight-layer';
 import { LAYER_IDS } from './layers/layer-ids';
+import { tolerateRemovedMap } from './layers/map-removed';
 import { mountTelemetryLayer, type TelemetryLayer } from './layers/telemetry-layer';
 import {
   createVehicleLayer,
@@ -216,7 +217,9 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     map.triggerRepaint();
     return () => {
       vehicleRef.current = null;
-      if (map.getLayer(LAYER_IDS.vehicles) !== undefined) map.removeLayer(LAYER_IDS.vehicles);
+      tolerateRemovedMap(() => {
+        if (map.getLayer(LAYER_IDS.vehicles) !== undefined) map.removeLayer(LAYER_IDS.vehicles);
+      });
     };
     // The loader window is pushed by the effect below.
   }, [ready, map, wantVehicles, p.clock]);
@@ -393,7 +396,11 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     map.triggerRepaint();
     return () => {
       pedestrianRef.current = null;
-      if (map.getLayer(LAYER_IDS.pedestrians) !== undefined) map.removeLayer(LAYER_IDS.pedestrians);
+      tolerateRemovedMap(() => {
+        if (map.getLayer(LAYER_IDS.pedestrians) !== undefined) {
+          map.removeLayer(LAYER_IDS.pedestrians);
+        }
+      });
     };
   }, [ready, map, wantPedestrians, p.clock]);
   useEffect(() => {

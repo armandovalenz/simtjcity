@@ -15,6 +15,7 @@ import {
 } from '@simtj/playback';
 import type { RoadsIndex } from '../session/roads';
 import { LAYER_IDS, LAYER_ORDER } from './layer-ids';
+import { tolerateRemovedMap } from './map-removed';
 
 export type EdgeMetrics = ContractOf<'EdgeMetrics'>;
 export type EdgeMetricName = 'meanSpeedMps' | 'meanWaitingTimeSeconds' | 'occupancyPercent';
@@ -114,7 +115,11 @@ export function mountCongestionLayer(
       : chooseCongestionAnchor(map),
   );
   return () => {
-    if (map.getLayer(LAYER_IDS.congestion) !== undefined) map.removeLayer(LAYER_IDS.congestion);
-    if (map.getSource(CONGESTION_SOURCE_ID) !== undefined) map.removeSource(CONGESTION_SOURCE_ID);
+    tolerateRemovedMap(() => {
+      if (map.getLayer(LAYER_IDS.congestion) !== undefined) map.removeLayer(LAYER_IDS.congestion);
+      if (map.getSource(CONGESTION_SOURCE_ID) !== undefined) {
+        map.removeSource(CONGESTION_SOURCE_ID);
+      }
+    });
   };
 }

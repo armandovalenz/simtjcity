@@ -4,6 +4,9 @@
 import {
   Map as MlMap,
   setWorkerUrl,
+  type FilterSpecification,
+  type GeoJSONSourceSpecification,
+  type LayerSpecification,
   type MapOptions,
   type RequestParameters,
   type ResourceType,
@@ -13,7 +16,15 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 
 setWorkerUrl(workerUrl);
 
-export type { MlMap, MapOptions, RequestParameters, ResourceType };
+export type {
+  MlMap,
+  MapOptions,
+  RequestParameters,
+  ResourceType,
+  FilterSpecification,
+  GeoJSONSourceSpecification,
+  LayerSpecification,
+};
 
 export function createMap(options: MapOptions): MlMap {
   return new MlMap(options);

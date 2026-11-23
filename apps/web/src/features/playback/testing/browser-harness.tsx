@@ -199,6 +199,12 @@ export interface BrowserHarnessOptions {
   view?: (p: { projectId: string; role: Role | null; deps: PlaybackDeps }) => ReactElement;
   /** Serve `sidewalks.geojson` for the `sidewalks` role. Default: the role answers 404 (a 1.0.x revision). */
   withSidewalks?: boolean;
+  /**
+   * Lay the view out like the shell's full-height map pages: `100dvh`, a 56 px header, a 32 px
+   * label bar, `<main>` taking the rest, and the replay page's padding and view-switch row around
+   * the view. Needs `theme.css` imported by the test (Tailwind). Layout tests only.
+   */
+  shell?: boolean;
 }
 
 export interface BrowserHarness extends RenderResult {
@@ -282,6 +288,11 @@ export function renderBrowserPlayback(o: BrowserHarnessOptions): BrowserHarness 
     return Promise.resolve(new Response(null, { status: 404 }));
   }) as typeof fetch;
   const deps: PlaybackDeps = { ...createProductionDeps(), fetchFn: chunkFetch, ...o.deps };
+  const view = (o.view ?? ((p) => <PlaybackView {...p} />))({
+    projectId: PROJECT_ID,
+    role: o.role,
+    deps,
+  });
   const ui: ReactElement = (
     <RuntimeConfigProvider config={{ ...BROWSER_CONFIG, ...o.config }}>
       <I18nProvider environment={environmentFor(o.locale ?? 'en-US')}>
@@ -289,13 +300,20 @@ export function renderBrowserPlayback(o: BrowserHarnessOptions): BrowserHarness 
           <ApiClientProvider client={client}>
             <MemoryRouter initialEntries={[o.url ?? PLAYBACK_URL]}>
               <LiveRegion />
-              <main>
-                {(o.view ?? ((p) => <PlaybackView {...p} />))({
-                  projectId: PROJECT_ID,
-                  role: o.role,
-                  deps,
-                })}
-              </main>
+              {o.shell === true ? (
+                <div className="flex h-dvh flex-col" data-testid="fake-shell">
+                  <div className="h-14 shrink-0 border-b border-line" />
+                  <main className="min-h-0 flex-1 overflow-auto" data-testid="fake-main">
+                    <div className="flex h-full min-h-0 flex-col gap-3 p-4">
+                      <div className="h-9 shrink-0" />
+                      <div className="min-h-0 min-w-0 flex-1">{view}</div>
+                    </div>
+                  </main>
+                  <div className="h-8 shrink-0 border-t border-line" />
+                </div>
+              ) : (
+                <main>{view}</main>
+              )}
             </MemoryRouter>
           </ApiClientProvider>
         </LoggerProvider>

@@ -19,13 +19,28 @@ export interface SceneControlsProps {
   /** A group with nothing to show (no signals, no geometry) is disabled. */
   disabled?: Partial<Record<SceneGroup, boolean>>;
   onChange: (group: SceneGroup, on: boolean) => void;
+  /** Inside a floating panel: no card chrome of its own. */
+  embedded?: boolean;
 }
 
-export function SceneControls({ switches, disabled, onChange }: SceneControlsProps): ReactElement {
+export function SceneControls({
+  switches,
+  disabled,
+  onChange,
+  embedded = false,
+}: SceneControlsProps): ReactElement {
   const st = useSceneT();
   return (
-    <fieldset className="m-0 flex flex-col gap-1 rounded-md border border-map-overlay-line bg-map-overlay px-2 py-1 text-xs shadow-overlay">
-      <legend className="px-1 font-medium">{st('scene.switchesTitle')}</legend>
+    <fieldset
+      className={
+        embedded
+          ? 'm-0 flex min-w-0 flex-col gap-1 border-0 p-0 text-xs'
+          : 'm-0 flex flex-col gap-1 rounded-md border border-map-overlay-line bg-map-overlay px-2 py-1 text-xs shadow-overlay'
+      }
+    >
+      <legend className={embedded ? 'mb-1 p-0 font-medium' : 'px-1 font-medium'}>
+        {st('scene.switchesTitle')}
+      </legend>
       {(Object.keys(LABEL) as SceneGroup[]).map((group) => (
         <label key={group} className="flex items-center gap-2">
           <input

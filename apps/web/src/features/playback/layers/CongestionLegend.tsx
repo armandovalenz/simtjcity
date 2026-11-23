@@ -7,17 +7,24 @@ import { EDGE_METRIC_UNITS, isEdgeMetricName } from './congestion-layer';
 
 export interface CongestionLegendProps {
   ramp?: ColorRamp;
+  /** Inside a floating panel: no card chrome of its own. */
+  embedded?: boolean;
 }
 
 export function CongestionLegend({
   ramp = DEFAULT_CONGESTION_RAMP,
+  embedded = false,
 }: CongestionLegendProps): ReactElement {
   const t = useT();
   const unit = isEdgeMetricName(ramp.metric) ? EDGE_METRIC_UNITS[ramp.metric] : '';
   return (
     <section
       aria-labelledby="pb-congestion-legend-title"
-      className="mt-2 max-w-64 rounded-md border border-map-overlay-line bg-map-overlay p-3 text-xs text-on-map-overlay shadow-overlay"
+      className={
+        embedded
+          ? 'text-xs text-on-map-overlay'
+          : 'mt-2 max-w-64 rounded-md border border-map-overlay-line bg-map-overlay p-3 text-xs text-on-map-overlay shadow-overlay'
+      }
     >
       <h3 id="pb-congestion-legend-title" className="m-0 mb-2 text-sm font-semibold">
         {t('playback.congestion.legend', { metric: t('playback.congestion.metric'), unit })}

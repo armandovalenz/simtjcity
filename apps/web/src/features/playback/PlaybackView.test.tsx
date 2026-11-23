@@ -2,7 +2,7 @@
 // that decodes the FAKE baseline chunk (testing/fixtures/baseline-fake/README.md), a manual timer.
 // The Three.js vehicle layer is replaced by a recording stub: its own tests run in real WebGL2
 // (layers/vehicle-layer.browser.test.ts).
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { PERMISSION_MATRIX, ROLES, type Role } from '@simtj/contracts';
 import { Component, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -259,7 +259,9 @@ describe('PlaybackView states', () => {
     renderPlayback({ role: 'simtj-admin' });
     await settle();
     expect(screen.getByRole('heading', { name: 'Scene summary' })).toBeTruthy();
-    expect(screen.getByText('REPLAY')).toBeTruthy();
+    // The summary and the map chip both say REPLAY; the summary is the one asserted here.
+    const summary = screen.getByRole('region', { name: 'Scene summary' });
+    expect(within(summary).getByText('REPLAY')).toBeTruthy();
   });
 
   it('a forbidden role (no grants) shows the FORBIDDEN copy and mounts no map (13.11)', async () => {

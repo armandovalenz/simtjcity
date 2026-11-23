@@ -1,9 +1,13 @@
-// Camera_Panel (Requirements 21.5, 21.11, 21.20, 21.22). A fieldset of native buttons, one for every
+// Camera_Panel, grouped for the floating right panel: Pan, Orbit (rotate and tilt), Zoom and reset,
+// quick actions, quick views and the Reduce camera motion preference. (Requirements 21.5, 21.11, 21.20, 21.22). A fieldset of native buttons, one for every
 // operation of the camera keys, so no camera operation needs a pointer or a letter key. "Resume
 // follow" shows exactly when the mode is `free` and a vehicle can be resumed. Controls here need only
 // `run.replay`: the panel is rendered only with a replayable run, like the other replay controls.
 import { useSyncExternalStore, type KeyboardEvent, type ReactElement } from 'react';
 import { useT } from '../../../shared';
+import { ICON_BUTTON, TEXT_BUTTON } from '../ui/classes';
+import { Icon, type IconName } from '../ui/icons';
+import { useOverlayT } from '../ui/overlay-catalog';
 import type { PlaybackKey } from '../playback-key';
 import { CAMERA_OPS, type CameraOpName } from './camera-keymap';
 import { runCameraKey } from './camera-keys';
@@ -11,27 +15,36 @@ import type { CameraController } from './camera-controller';
 import { ReduceMotionToggle } from './ReduceMotionToggle';
 import type { ReducedMotion } from './use-reduced-motion';
 
-const OP_BUTTONS: readonly { op: CameraOpName; label: PlaybackKey }[] = [
-  { op: 'panUp', label: 'playback.camera.panUp' },
-  { op: 'panDown', label: 'playback.camera.panDown' },
-  { op: 'panLeft', label: 'playback.camera.panLeft' },
-  { op: 'panRight', label: 'playback.camera.panRight' },
-  { op: 'rotateLeft', label: 'playback.camera.rotateLeft' },
-  { op: 'rotateRight', label: 'playback.camera.rotateRight' },
-  { op: 'tiltUp', label: 'playback.camera.tiltUp' },
-  { op: 'tiltDown', label: 'playback.camera.tiltDown' },
-  { op: 'zoomIn', label: 'playback.camera.zoomIn' },
-  { op: 'zoomOut', label: 'playback.camera.zoomOut' },
-  { op: 'reset', label: 'playback.camera.reset' },
+type OpGroup = readonly { op: CameraOpName; label: PlaybackKey; icon: IconName }[];
+
+const PAN_BUTTONS: OpGroup = [
+  { op: 'panUp', label: 'playback.camera.panUp', icon: 'arrowUp' },
+  { op: 'panLeft', label: 'playback.camera.panLeft', icon: 'arrowLeft' },
+  { op: 'panDown', label: 'playback.camera.panDown', icon: 'arrowDown' },
+  { op: 'panRight', label: 'playback.camera.panRight', icon: 'arrowRight' },
+];
+const ORBIT_BUTTONS: OpGroup = [
+  { op: 'rotateLeft', label: 'playback.camera.rotateLeft', icon: 'rotateLeft' },
+  { op: 'rotateRight', label: 'playback.camera.rotateRight', icon: 'rotateRight' },
+  { op: 'tiltUp', label: 'playback.camera.tiltUp', icon: 'tiltUp' },
+  { op: 'tiltDown', label: 'playback.camera.tiltDown', icon: 'tiltDown' },
+];
+const ZOOM_BUTTONS: OpGroup = [
+  { op: 'zoomIn', label: 'playback.camera.zoomIn', icon: 'zoomIn' },
+  { op: 'zoomOut', label: 'playback.camera.zoomOut', icon: 'zoomOut' },
+  { op: 'reset', label: 'playback.camera.reset', icon: 'reset' },
 ];
 
 export interface CameraPanelProps {
   controller: CameraController;
   motion: ReducedMotion;
+  /** Called when a button had nothing to act on (no vehicle to follow), for a snackbar. */
+  onNotice?: (notice: 'noVehicle') => void;
 }
 
-export function CameraPanel({ controller, motion }: CameraPanelProps): ReactElement {
+export function CameraPanel({ controller, motion, onNotice }: CameraPanelProps): ReactElement {
   const t = useT();
+  const ot = useOverlayT();
   useSyncExternalStore(controller.subscribe, controller.version);
   const mode = controller.state();
   const following = mode.mode === 'follow';
@@ -40,70 +53,97 @@ export function CameraPanel({ controller, motion }: CameraPanelProps): ReactElem
   const onKeyDown = (e: KeyboardEvent<HTMLElement>): void => {
     runCameraKey(e, controller);
   };
-  return (
-    <fieldset onKeyDown={onKeyDown}>
-      <legend>{t('playback.camera.group')}</legend>
-      {OP_BUTTONS.map(({ op, label }) => (
-        <button
-          key={op}
-          type="button"
-          onClick={() => {
-            controller.perform(CAMERA_OPS[op]);
-          }}
-        >
-          {t(label)}
-        </button>
-      ))}
-      <button
-        type="button"
-        onClick={() => {
-          if (following) controller.stopFollow();
-          else controller.startFollowNearest();
-        }}
-      >
-        {following ? t('playback.focus.stopFollowing') : t('playback.focus.followNearest')}
-      </button>
-      {canResume ? (
-        <button
-          type="button"
-          onClick={() => {
-            controller.resumeFollow();
-          }}
-        >
-          {t('playback.focus.resumeFollow')}
-        </button>
-      ) : null}
-      <fieldset>
-        <legend>{t('playback.camera.presets.group')}</legend>
-        {(
-          [
-            ['overview', 'playback.camera.presets.overview'],
-            ['streetLevel', 'playback.camera.presets.streetLevel'],
-            ['topDown', 'playback.camera.presets.topDown'],
-          ] as const
-        ).map(([preset, label]) => (
+  const opGroup = (label: string, buttons: OpGroup): ReactElement => (
+    <div className="flex flex-col gap-1">
+      <span className="text-xs font-medium text-muted">{label}</span>
+      <div role="group" aria-label={label} className="flex flex-wrap gap-1">
+        {buttons.map(({ op, label: name, icon }) => (
           <button
-            key={preset}
+            key={op}
             type="button"
+            aria-label={t(name)}
+            title={t(name)}
+            className={ICON_BUTTON}
             onClick={() => {
-              controller.applyPreset(preset);
+              controller.perform(CAMERA_OPS[op]);
             }}
           >
-            {t(label)}
+            <Icon name={icon} />
           </button>
         ))}
+      </div>
+    </div>
+  );
+  return (
+    <fieldset onKeyDown={onKeyDown} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
+      <legend className="sr-only">{t('playback.camera.group')}</legend>
+      {opGroup(ot('ui.camera.pan'), PAN_BUTTONS)}
+      {opGroup(ot('ui.camera.orbit'), ORBIT_BUTTONS)}
+      {opGroup(ot('ui.camera.zoom'), ZOOM_BUTTONS)}
+      <div className="flex flex-col gap-1">
+        <span className="text-xs font-medium text-muted">{ot('ui.camera.quick')}</span>
         <button
           type="button"
-          disabled={!hasVehicle}
-          aria-describedby={hasVehicle ? undefined : 'pb-preset-follow-note'}
+          className={TEXT_BUTTON}
           onClick={() => {
-            controller.startFollowNearest();
+            if (following) controller.stopFollow();
+            else if (!controller.hasVisibleVehicle()) onNotice?.('noVehicle');
+            else controller.startFollowNearest();
           }}
         >
-          {t('playback.camera.presets.follow')}
+          {following ? t('playback.focus.stopFollowing') : t('playback.focus.followNearest')}
         </button>
+        {canResume ? (
+          <button
+            type="button"
+            className={TEXT_BUTTON}
+            onClick={() => {
+              controller.resumeFollow();
+            }}
+          >
+            {t('playback.focus.resumeFollow')}
+          </button>
+        ) : null}
+      </div>
+      <fieldset className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0">
+        <legend className="mb-1 p-0 text-xs font-medium text-muted">
+          {t('playback.camera.presets.group')}
+        </legend>
+        <div className="flex flex-wrap gap-1">
+          {(
+            [
+              ['overview', 'playback.camera.presets.overview'],
+              ['streetLevel', 'playback.camera.presets.streetLevel'],
+              ['topDown', 'playback.camera.presets.topDown'],
+            ] as const
+          ).map(([preset, label]) => (
+            <button
+              key={preset}
+              type="button"
+              className={TEXT_BUTTON}
+              onClick={() => {
+                controller.applyPreset(preset);
+              }}
+            >
+              {t(label)}
+            </button>
+          ))}
+          <button
+            type="button"
+            className={TEXT_BUTTON}
+            disabled={!hasVehicle}
+            aria-describedby={hasVehicle ? undefined : 'pb-preset-follow-note'}
+            onClick={() => {
+              controller.startFollowNearest();
+            }}
+          >
+            {t('playback.camera.presets.follow')}
+          </button>
+        </div>
         {hasVehicle ? null : (
-          <span id="pb-preset-follow-note">{t('playback.camera.presets.noVehicle')}</span>
+          <span id="pb-preset-follow-note" className="text-xs text-muted">
+            {t('playback.camera.presets.noVehicle')}
+          </span>
         )}
       </fieldset>
       <ReduceMotionToggle motion={motion} />

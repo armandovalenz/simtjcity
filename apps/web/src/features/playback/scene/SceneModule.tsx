@@ -4,6 +4,7 @@
 // Vehicle_Layer stays on top), feeds the signal heads from the Signal_Timeline, and shows the
 // switches, notes and legend. The areaId comes from the run's scenario, as `use-roads` does (A-14).
 import { useEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import {
   buildLegend,
   deriveSceneMode,
@@ -54,6 +55,16 @@ export interface SceneModuleProps {
   statsRef: RefObject<{ groups: VehicleGroups; total: number }>;
   /** Called at about 1 Hz and on changes with the summary facts, `null` when there is no scene. */
   onSummary: (scene: SceneSummaryScene | null) => void;
+  /** Floating-panel slots (`null` until mounted). All three `undefined` keeps the original block at
+   *  the top right of the map. */
+  slots?: {
+    /** The three layer switches, in the left panel. */
+    switches: HTMLElement | null;
+    /** The vehicle counts legend, in the left panel. */
+    legend: HTMLElement | null;
+    /** The scene notes, in the always-visible column over the map. */
+    notices: HTMLElement | null;
+  };
 }
 
 type GeometryState =
@@ -371,15 +382,43 @@ export function SceneModule(p: SceneModuleProps): ReactElement | null {
   if (geometry.kind === 'idle' || geometry.kind === 'loading') return null;
   const noSignals = mode === 'NO_SIGNALS' || mode === 'ABSENT';
   const editorHref = `/projects/${p.projectId}/editor?scenarioId=${run.scenarioId}&versionId=${run.scenarioVersionId}`;
+  const slots = p.slots;
+  if (slots === undefined) {
+    return (
+      <div className="absolute top-2 right-2 z-2 flex max-w-72 flex-col items-stretch gap-2">
+        {hasScene ? (
+          <SceneControls
+            switches={switches}
+            disabled={{ signals: noSignals }}
+            onChange={onSwitch}
+          />
+        ) : null}
+        <SceneNotes model={notes} />
+        <VehicleClassLegend rows={legend} transit={transit} editorHref={editorHref} />
+      </div>
+    );
+  }
   return (
-    <div className="absolute top-2 right-2 z-2 flex max-w-72 flex-col items-stretch gap-2">
-      {hasScene ? (
-        <SceneControls switches={switches} disabled={{ signals: noSignals }} onChange={onSwitch} />
-      ) : null}
-      <SceneNotes model={notes} />
-      <VehicleClassLegend rows={legend} transit={transit} editorHref={editorHref} />
-    </div>
+    <>
+      {slots.switches !== null && hasScene
+        ? createPortal(
+            <SceneControls
+              embedded
+              switches={switches}
+              disabled={{ signals: noSignals }}
+              onChange={onSwitch}
+            />,
+            slots.switches,
+          )
+        : null}
+      {slots.notices === null ? null : createPortal(<SceneNotes model={notes} />, slots.notices)}
+      {slots.legend === null
+        ? null
+        : createPortal(
+            <VehicleClassLegend embedded rows={legend} transit={transit} editorHref={editorHref} />,
+            slots.legend,
+          )}
+    </>
   );
 }
-
 export type { MlMap };

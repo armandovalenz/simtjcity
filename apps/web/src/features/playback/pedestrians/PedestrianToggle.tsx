@@ -3,6 +3,7 @@
 // per user toggle.
 import type { ReactElement } from 'react';
 import { announce, useT } from '../../../shared';
+import { TEXT_BUTTON } from '../ui/classes';
 
 export interface PedestrianToggleProps {
   on: boolean;
@@ -13,9 +14,10 @@ export interface PedestrianToggleProps {
 export function PedestrianToggle({ on, available, onChange }: PedestrianToggleProps): ReactElement {
   const t = useT();
   return (
-    <span>
+    <span className="flex flex-col gap-1">
       <button
         type="button"
+        className={TEXT_BUTTON}
         aria-pressed={on}
         disabled={!available}
         aria-describedby={available ? undefined : 'pb-pedestrians-unavailable'}
@@ -30,7 +32,9 @@ export function PedestrianToggle({ on, available, onChange }: PedestrianTogglePr
         {t('playback.pedestrians.toggle')}
       </button>
       {available ? null : (
-        <span id="pb-pedestrians-unavailable">{t('playback.pedestrians.unavailable')}</span>
+        <span id="pb-pedestrians-unavailable" className="text-xs text-muted">
+          {t('playback.pedestrians.unavailable')}
+        </span>
       )}
     </span>
   );

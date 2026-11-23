@@ -1,12 +1,16 @@
 // Scene_Summary (Requirements 6.6, 10.6, 10.9, 10.10, 14.16). A labelled section, not a live
 // region, so it never interrupts a screen reader on a tick. The caller refreshes the model at 1 Hz.
-import type { ReactElement } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 import type { SceneSummaryModel } from '@simtj/playback';
 import { Panel, useT } from '../../../shared';
 import { PEDESTRIAN_NOTE_KEY } from '../pedestrians/PedestrianLabel';
 import type { PedestrianNote } from '../pedestrians/use-pedestrian-session';
 import { useSceneT } from '../scene/scene-catalog';
 
+/** The summary section without the card chrome, for the floating panel. */
+function PlainSection(props: ComponentProps<'section'>): ReactElement {
+  return <section {...props} />;
+}
 const MODE_KEY = {
   LIVE: 'labels.live',
   REPLAY: 'labels.replay',
@@ -18,17 +22,27 @@ const round = (n: number): string => String(Math.round(n * 100) / 100);
 export function SceneSummary({
   model,
   ambientNote = null,
+  hideTitle = false,
+  embedded = false,
 }: {
   model: SceneSummaryModel;
+  /** The title is already the disclosure's own label: keep it for screen readers only. */
+  hideTitle?: boolean;
+  /** Inside a floating panel: no card of its own. */
+  embedded?: boolean;
   /** Sidewalk disclosure of 23.28 and 23.29, shown with the ambient line. */
   ambientNote?: PedestrianNote;
 }): ReactElement {
   const t = useT();
   const st = useSceneT();
   const { selected, camera, scene } = model;
+  const Shell = embedded ? PlainSection : Panel;
   return (
-    <Panel aria-labelledby="pb-scene-summary-title" className="mt-3">
-      <h2 id="pb-scene-summary-title" className="m-0 mb-3 text-lg font-semibold">
+    <Shell aria-labelledby="pb-scene-summary-title" className={embedded ? 'text-sm' : 'mt-3'}>
+      <h2
+        id="pb-scene-summary-title"
+        className={hideTitle ? 'sr-only' : 'm-0 mb-3 text-lg font-semibold'}
+      >
         {t('playback.sceneSummary.title')}
       </h2>
       <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
@@ -170,6 +184,6 @@ export function SceneSummary({
       <p className="mt-3 inline-block rounded-md bg-simulated-bg px-3 py-1 text-sm font-medium text-simulated-fg">
         {t('playback.simulatedNote')}
       </p>
-    </Panel>
+    </Shell>
   );
 }

@@ -45,8 +45,17 @@ const LAMBDA_PERMISSION = 'AWS::Lambda::Permission';
 const IAM_POLICY = 'AWS::IAM::Policy';
 const SES_IDENTITY_POLICY_CR = 'Custom::SimtjSesIdentityPolicy';
 
-const COMMITTED = (cdkJson as { context: { environments: Record<string, unknown> } }).context
+const COMMITTED_RAW = (cdkJson as { context: { environments: Record<string, unknown> } }).context
   .environments;
+// The committed `dev` now creates its own SES domain identity
+// (`sesExistingIdentity: false`) while `demo` still references an existing one.
+// This suite covers the existing-identity (DOMAIN_EXISTING) plane for both
+// Environments, so it pins `dev` back to `true` here; the domain-create path is
+// covered by the dedicated DOMAIN_CREATE suites and `lib/config.test.ts`.
+const COMMITTED: Record<string, unknown> = {
+  ...COMMITTED_RAW,
+  dev: { ...(COMMITTED_RAW['dev'] as Record<string, unknown>), sesExistingIdentity: true },
+};
 
 type Env = 'dev' | 'demo';
 

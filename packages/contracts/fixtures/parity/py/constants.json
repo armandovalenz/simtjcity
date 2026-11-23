@@ -23,10 +23,28 @@
     "STREET_CHANGE",
     "DEMAND"
   ],
+  "CONNECTION_STATES": [
+    "M",
+    "m",
+    "=",
+    "s",
+    "w",
+    "Z",
+    "-",
+    "O",
+    "o",
+    "G",
+    "g",
+    "r",
+    "u",
+    "Y",
+    "y"
+  ],
   "CURRENT_SCHEMA_VERSION": {
     "CandidateIdMap": "1.0.0",
     "ComparisonResult": "1.0.0",
     "ConversionSettings": "1.0.0",
+    "DefaultDemandInputs": "1.0.0",
     "DemandBuild": "1.0.0",
     "DemandOdInputs": "1.0.0",
     "DemandPointer": "1.0.0",
@@ -36,8 +54,9 @@
     "EvaluationReport": "1.0.0",
     "FeatureIndex": "1.0.0",
     "IdMapping": "1.0.0",
+    "NetworkGeometry": "1.0.0",
     "NetworkIdIndex": "1.0.0",
-    "NetworkRevisionManifest": "1.0.0",
+    "NetworkRevisionManifest": "1.1.0",
     "PatchSet": "1.0.0",
     "PlanningProposal": "1.0.0",
     "Project": "1.0.0",
@@ -51,6 +70,8 @@
     "RunnerFailureReport": "1.0.0",
     "Scenario": "1.0.0",
     "ScenarioVersion": "1.0.0",
+    "SidewalksFeatureCollection": "1.0.0",
+    "SignalStateChunk": "1.0.0",
     "StudyArea": "1.0.0",
     "TrajectoryChunk": "1.0.0",
     "UnroutableTrips": "1.0.0",
@@ -65,8 +86,10 @@
     "throughputVehicles",
     "meanStopCount"
   ],
+  "DEFAULT_DEMAND_SEED": 42,
   "DEFAULT_RUN_DURATION_SECONDS": 3600,
   "DEFAULT_RUN_SEED": 42,
+  "DEFAULT_SIGNAL_HEAD_LIMIT": 4096,
   "DEFAULT_TRAJECTORY_SAMPLE_SECONDS": 1,
   "DELTA_OUTCOMES": [
     "IMPROVED",
@@ -127,6 +150,8 @@
     "DEMAND_BUILD_TIMEOUT",
     "DEMAND_TOOL_FAILED",
     "DEMAND_PERSIST_FAILED",
+    "DEFAULT_DEMAND_NO_GATEWAYS",
+    "DEFAULT_ZONE_SET_INVALID",
     "ROLE_CONFLICT",
     "EVENT_INVALID",
     "PUBLISH_FAILED",
@@ -138,6 +163,14 @@
   "ERROR_CODE_TABLE": {
     "CONFLICTING_OPERATIONS": {
       "http": 400,
+      "retryable": false
+    },
+    "DEFAULT_DEMAND_NO_GATEWAYS": {
+      "http": 422,
+      "retryable": false
+    },
+    "DEFAULT_ZONE_SET_INVALID": {
+      "http": 500,
       "retryable": false
     },
     "DEMAND_BUILD_TIMEOUT": {
@@ -309,6 +342,23 @@
       "retryable": false
     }
   },
+  "EVALUATION_FAILURE_CATEGORIES": [
+    "ATTEMPT_TIMEOUT",
+    "THROTTLED",
+    "MODEL_ERROR",
+    "TOOL_LIMIT",
+    "TOKEN_LIMIT",
+    "OUTPUT_REJECTED",
+    "EVIDENCE_UNAVAILABLE",
+    "EVIDENCE_MISMATCH",
+    "COMPARISON_TOO_LARGE",
+    "VERSION_SKEW",
+    "PERSIST_FAILED",
+    "REQUEST_TIMEOUT",
+    "STRANDED_ARTIFACT",
+    "DUPLICATE_EVENT",
+    "PROJECT_DELETING"
+  ],
   "EVALUATION_REQUEST_STATUSES": [
     "QUEUED",
     "RUNNING",
@@ -392,6 +442,9 @@
     "INTERNAL_ZONE_OUTSIDE_STUDY_AREA": {
       "retryable": false
     },
+    "INVALID_OPERATION_TARGET": {
+      "retryable": false
+    },
     "INVALID_POLYGON": {
       "retryable": false
     },
@@ -416,10 +469,22 @@
     "SELF_INTERSECTING": {
       "retryable": false
     },
+    "SIGNAL_CYCLE_OUT_OF_RANGE": {
+      "retryable": false
+    },
     "SURROUNDING_ZONE_INSIDE_STUDY_AREA": {
       "retryable": false
     },
     "TOO_MANY_ZONES": {
+      "retryable": false
+    },
+    "TOPOLOGY_DEAD_END": {
+      "retryable": false
+    },
+    "TRANSIT_ROUTE_UNROUTABLE": {
+      "retryable": false
+    },
+    "TRIPS_MAY_REROUTE": {
       "retryable": false
     },
     "ZONE_HAS_NO_EDGES": {
@@ -466,6 +531,8 @@
     "DEMAND_BUILD_TIMEOUT",
     "DEMAND_TOOL_FAILED",
     "DEMAND_PERSIST_FAILED",
+    "DEFAULT_DEMAND_NO_GATEWAYS",
+    "DEFAULT_ZONE_SET_INVALID",
     "ROLE_CONFLICT",
     "EVENT_INVALID",
     "PUBLISH_FAILED",
@@ -495,6 +562,11 @@
     "RUN_NOT_SUCCEEDED",
     "DEMAND_REVISION_NOT_DIFFERENT",
     "COMPARABILITY_MISMATCH",
+    "SIGNAL_CYCLE_OUT_OF_RANGE",
+    "TRANSIT_ROUTE_UNROUTABLE",
+    "TOPOLOGY_DEAD_END",
+    "INVALID_OPERATION_TARGET",
+    "TRIPS_MAY_REROUTE",
     "REQUIRED",
     "UNDECLARED_PROPERTY",
     "INVALID_TYPE",
@@ -547,6 +619,7 @@
   "MAX_ARN_LENGTH": 2048,
   "MAX_ARTIFACTS": 32,
   "MAX_ARTIFACT_BYTES": 5497558138880,
+  "MAX_ARTIFACT_CHECKSUMS": 10101,
   "MAX_ASSUMPTIONS": 10,
   "MAX_BUFFER_METERS": 5000,
   "MAX_CANDIDATES_PER_PROPOSAL": 5,
@@ -589,6 +662,9 @@
   "MAX_INDEX_TRANSIT_STOPS": 5000,
   "MAX_INSUFFICIENT_RUNS": 25,
   "MAX_JSON_POINTER_LENGTH": 512,
+  "MAX_LANES_PER_EDGE": 32,
+  "MAX_LANE_LENGTH_METERS": 100000,
+  "MAX_LANE_WIDTH_METERS": 100,
   "MAX_LATITUDE": 90,
   "MAX_LIMITATIONS": 10,
   "MAX_LINEAGE_DEPTH": 50,
@@ -598,14 +674,20 @@
   "MAX_METADATA_ITEM_BYTES": 32768,
   "MAX_METRIC_VALUE": 1000000000000,
   "MAX_MISMATCHES": 20,
-  "MAX_MQTT_PAYLOAD_BYTES": 65536,
+  "MAX_MQTT_PAYLOAD_BYTES": 131072,
   "MAX_NAME_LENGTH": 120,
   "MAX_NARRATIVE_LENGTH": 8000,
   "MAX_NETCONVERT_OPTIONS": 64,
+  "MAX_NETWORK_GEOMETRY_BYTES": 33554432,
+  "MAX_NETWORK_GEOMETRY_CONNECTIONS": 40000,
+  "MAX_NETWORK_GEOMETRY_JUNCTIONS": 10000,
+  "MAX_NETWORK_GEOMETRY_LANES": 20000,
+  "MAX_NETWORK_LENGTH_KM": 100000,
   "MAX_OCCUPANCY_PERCENT": 100,
   "MAX_OD_CELLS": 12800,
   "MAX_OPERATIONS_PER_PATCH_SET": 200,
   "MAX_OSM_IDS_PER_FEATURE": 1000,
+  "MAX_OSM_TAG_VALUE_LENGTH": 64,
   "MAX_PAGE_LIMIT": 100,
   "MAX_PHASES_PER_SIGNAL": 32,
   "MAX_PLANNING_NOTE_LENGTH": 500,
@@ -615,29 +697,43 @@
   "MAX_PRESIGNED_URL_LENGTH": 4096,
   "MAX_PROGRESS_PERCENT": 100,
   "MAX_PROJECTION_LENGTH": 256,
+  "MAX_QUALITY_COMPONENTS": 1000,
+  "MAX_QUALITY_RATIO": 1000,
   "MAX_RATIONALE_LENGTH": 2000,
   "MAX_REASON_IDS": 16,
   "MAX_REPORT_TEXT_LENGTH": 1000,
   "MAX_REQUEST_BODY_BYTES": 2097152,
-  "MAX_RESULT_URLS": 10001,
+  "MAX_RESULT_URLS": 10101,
   "MAX_RISKS": 10,
+  "MAX_ROAD_GAP_METERS": 1000,
   "MAX_RUNNER_EXIT_CODE": 6,
   "MAX_RUN_DURATION_SECONDS": 7200,
   "MAX_RUN_RUNTIME_SECONDS": 86400,
   "MAX_S3_KEY_LENGTH": 1024,
   "MAX_SAMPLE_INTERVAL_SECONDS": 60,
   "MAX_SEED": 2147483647,
+  "MAX_SIDEWALK_FEATURES": 150000,
+  "MAX_SIDEWALK_FEATURE_ID_LENGTH": 133,
+  "MAX_SIDEWALK_OFFSET_METERS": 50,
+  "MAX_SIGNALS_PER_CHUNK": 2000,
+  "MAX_SIGNAL_CHANGES_PER_CHUNK": 20000,
+  "MAX_SIGNAL_CHUNK_BYTES": 8388608,
   "MAX_SIGNAL_CYCLE_SECONDS": 300,
   "MAX_SIGNAL_PHASE_SECONDS": 300,
+  "MAX_SIGNAL_STATE_KEYS": 100,
   "MAX_SIM_TIME_SECONDS": 86400,
   "MAX_SLICE_SHARE": 1,
   "MAX_SPEED_MPS": 100,
   "MAX_STOPS_PER_ROUTE": 100,
   "MAX_STUDY_AREA_KM2": 10,
   "MAX_SUMO_ID_LENGTH": 128,
-  "MAX_TELEMETRY_VEHICLES": 200,
+  "MAX_SUMO_VCLASSES": 33,
+  "MAX_TELEMETRY_PARTS": 80,
+  "MAX_TELEMETRY_VEHICLES_PER_PART": 260,
   "MAX_TEXT_ITEM_LENGTH": 500,
   "MAX_TIME_SLICES": 96,
+  "MAX_TLS_LINK_COUNT": 1024,
+  "MAX_TLS_LINK_INDEX": 1023,
   "MAX_TRAFFIC_INPUTS": 200,
   "MAX_TRAJECTORY_CHUNK_INDEX": 9999,
   "MAX_TRAJECTORY_KEYS": 9999,
@@ -808,6 +904,18 @@
       "zones.manage": "DENY"
     }
   },
+  "PLANNING_FAILURE_CATEGORIES": [
+    "ATTEMPT_TIMEOUT",
+    "THROTTLED",
+    "MODEL_ERROR",
+    "TOOL_LIMIT",
+    "TOKEN_LIMIT",
+    "OUTPUT_REJECTED",
+    "INDEX_UNAVAILABLE",
+    "PERSIST_FAILED",
+    "REQUEST_TIMEOUT",
+    "STRANDED_ARTIFACT"
+  ],
   "PLANNING_GOALS": [
     "reduce_travel_time",
     "reduce_waiting_time",
@@ -964,6 +1072,7 @@
     -116.55,
     32.58
   ],
+  "SIGNAL_CHUNK_SECONDS": 600,
   "SIMULATED": "SIMULATED",
   "SLICE_SHARE_SUM_TOLERANCE": 0.0001,
   "SYNTHETIC_DEMAND": "SYNTHETIC_DEMAND",

@@ -1,15 +1,33 @@
 // A recording fake of the part of the MapLibre map the playback view touches (test use only).
 import { vi } from 'vitest';
 
+function toggleHandler(): { enable(): void; disable(): void; isEnabled(): boolean; on: boolean } {
+  const h = {
+    on: true,
+    enable() {
+      h.on = true;
+    },
+    disable() {
+      h.on = false;
+    },
+    isEnabled: () => h.on,
+  };
+  return h;
+}
+
 export class FakeMap {
   static instances: FakeMap[] = [];
   static styleLayers: unknown[] = [];
   handlers = new Map<string, Array<(e: unknown) => void>>();
   sources = new Map<string, unknown>();
-  layers: Array<{ id: string; type: string }> = [];
+  layers: Array<{ id: string; type: string; spec?: unknown; beforeId?: string }> = [];
   removed = false;
   terrainCalls: unknown[] = [];
+  /** Camera calls in order (`jumpTo`, `easeTo`, `panBy`), for the reduced-motion tests. */
+  cameraCalls: string[] = [];
+  pitchLimits: { min?: number; max?: number } = {};
   canvas = document.createElement('canvas');
+  canvasContainer = document.createElement('div');
   center = { lng: -117.0175, lat: 32.525 };
   zoom = 14;
   bearing = 0;
@@ -55,23 +73,54 @@ export class FakeMap {
   getCanvas(): HTMLCanvasElement {
     return this.canvas;
   }
+  getCanvasContainer(): HTMLElement {
+    return this.canvasContainer;
+  }
   getStyle(): { layers: unknown[] } {
     return { layers: FakeMap.styleLayers };
   }
+  /** One stable API object per source, so a test can read the `setData` calls. */
+  sourceApis = new Map<string, { setData: ReturnType<typeof vi.fn>; attribution: undefined }>();
+  images = new Map<string, unknown>();
   getSource(id: string): unknown {
-    return this.sources.has(id) ? { setData: vi.fn(), attribution: undefined } : undefined;
+    if (!this.sources.has(id)) return undefined;
+    let api = this.sourceApis.get(id);
+    if (api === undefined) {
+      api = { setData: vi.fn(), attribution: undefined };
+      this.sourceApis.set(id, api);
+    }
+    return api;
   }
   addSource(id: string, spec: unknown): void {
     this.sources.set(id, spec);
   }
   removeSource(id: string): void {
     this.sources.delete(id);
+    this.sourceApis.delete(id);
+  }
+  hasImage(id: string): boolean {
+    return this.images.has(id);
+  }
+  addImage(id: string, image: unknown): void {
+    this.images.set(id, image);
+  }
+  removeImage(id: string): void {
+    this.images.delete(id);
+  }
+  featureStates: Array<{ source: string; id: string; state: unknown }> = [];
+  setFeatureState(target: { source: string; id: string }, state: unknown): void {
+    this.featureStates.push({ ...target, state });
   }
   getLayer(id: string): unknown {
     return this.layers.find((l) => l.id === id);
   }
-  addLayer(spec: { id: string; type: string }): void {
-    this.layers.push({ id: spec.id, type: spec.type });
+  addLayer(spec: { id: string; type: string }, beforeId?: string): void {
+    this.layers.push({
+      id: spec.id,
+      type: spec.type,
+      spec,
+      ...(beforeId === undefined ? {} : { beforeId }),
+    });
   }
   removeLayer(id: string): void {
     this.layers = this.layers.filter((l) => l.id !== id);
@@ -82,12 +131,61 @@ export class FakeMap {
   setLayoutProperty(): void {
     /* not needed */
   }
-  jumpTo(o: { center: [number, number]; zoom: number; bearing: number; pitch: number }): void {
-    this.center = { lng: o.center[0], lat: o.center[1] };
-    this.zoom = o.zoom;
-    this.bearing = o.bearing;
-    this.pitch = o.pitch;
+  jumpTo(o: { center?: [number, number]; zoom?: number; bearing?: number; pitch?: number }): void {
+    this.cameraCalls.push('jumpTo');
+    this.apply(o);
   }
+  easeTo(o: {
+    center?: [number, number];
+    zoom?: number;
+    bearing?: number;
+    pitch?: number;
+    duration?: number;
+  }): void {
+    this.cameraCalls.push('easeTo');
+    this.apply(o);
+  }
+  panBy(): void {
+    this.cameraCalls.push('panBy');
+  }
+  private apply(o: {
+    center?: [number, number];
+    zoom?: number;
+    bearing?: number;
+    pitch?: number;
+  }): void {
+    if (o.center !== undefined) this.center = { lng: o.center[0], lat: o.center[1] };
+    this.zoom = o.zoom ?? this.zoom;
+    this.bearing = o.bearing ?? this.bearing;
+    this.pitch = o.pitch ?? this.pitch;
+  }
+  setMinPitch(n: number): void {
+    this.pitchLimits.min = n;
+  }
+  setMaxPitch(n: number): void {
+    this.pitchLimits.max = n;
+  }
+  getMinZoom(): number {
+    return 0;
+  }
+  getMaxZoom(): number {
+    return 22;
+  }
+  project(p: [number, number]): { x: number; y: number } {
+    return { x: (p[0] - this.center.lng) * 1e6, y: (this.center.lat - p[1]) * 1e6 };
+  }
+  unproject(p: [number, number]): { lng: number; lat: number } {
+    return { lng: this.center.lng + p[0] / 1e6, lat: this.center.lat - p[1] / 1e6 };
+  }
+  cameraForBounds(b: [[number, number], [number, number]]): {
+    center: [number, number];
+    zoom: number;
+  } {
+    return { center: [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2], zoom: 16 };
+  }
+  dragPan = toggleHandler();
+  dragRotate = toggleHandler();
+  doubleClickZoom = toggleHandler();
   getCenter(): { lng: number; lat: number } {
     return this.center;
   }

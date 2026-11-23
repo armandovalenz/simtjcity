@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/lanes/0/shape/coordinates/0/1"
+  ],
+  "fieldCodes": {
+    "/lanes/0/shape/coordinates/0/1": "OUT_OF_RANGE"
+  },
+  "criteria": [
+    "28.2"
+  ],
+  "refinements": []
+}

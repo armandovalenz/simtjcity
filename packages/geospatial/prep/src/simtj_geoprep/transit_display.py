@@ -1,4 +1,4 @@
-"""Slim display GeoJSON for a citywide transit catalog (DC-34).
+"""Slim display GeoJSON for a citywide transit catalog (DC-47).
 
 ``python -m simtj_geoprep.transit_display --import-dir <transit-import> --catalog-dir <catalog>``
 reads ``routes.matched.geojson``, ``routes.geojson`` and ``terminals.geojson`` from the import

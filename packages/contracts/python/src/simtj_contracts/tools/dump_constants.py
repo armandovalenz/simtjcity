@@ -97,11 +97,15 @@ _CONSTANT_NAMES: Final[tuple[str, ...]] = (
     "PLANNING_GOALS",
     "PLANNING_LOCALES",
     "GOAL_METRIC",
+    "PLANNING_FAILURE_CATEGORIES",
+    "EVALUATION_FAILURE_CATEGORIES",
     "EVALUATION_REQUEST_STATUSES",
     "PLANNING_REQUEST_STATUSES",
     "INSUFFICIENT_RUN_REASONS",
     "EVALUATION_SUGGESTED_ACTIONS",
     "EXPECTED_DIRECTIONS",
+    # Signal state characters (3d-sumo-scene Requirement 5, DC-44).
+    "CONNECTION_STATES",
     # Project deletion status set (the key prefixes and separators are dumped below from the
     # package exports, because they live in ``keys.py`` / ``operation_target.py``, not in the
     # generated constants module).

@@ -46,7 +46,13 @@ def run() -> int:
             work_dir=Path(directory),
         )
         outcome = prepare_network(
-            job, PrepPorts(blob, db, NoSsmParams()), FIXTURE_SETTINGS, SystemClock()
+            job,
+            PrepPorts(blob, db, NoSsmParams()),
+            FIXTURE_SETTINGS,
+            SystemClock(),
+            # Emulator harness only: SSM is not emulated, so the dev limits default is intended.
+            # The production task entry point never passes local=True.
+            local=True,
         )
     return outcome.exit_code
 

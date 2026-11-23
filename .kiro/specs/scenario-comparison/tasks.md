@@ -324,17 +324,17 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 - [x] 11. Checkpoint: comparison service
   - Run `pnpm --filter @simtj/comparison test`, `typecheck` and `lint`. Confirm Properties 1 to 26 and 42 ran. Ensure all tests pass, ask the user if questions arise.
 
-- [-] 12. Feature skeleton and endpoints
+- [x] 12. Feature skeleton and endpoints
   - [x] 12.1 Create the feature skeleton and the contract prerequisite test
     - Replace the repo-scaffold placeholder in `apps/web/src/features/comparison/` with `index.tsx` (default export `ComparisonFeature(props: FeatureEntryProps)`; `entry: 'scenarios'` renders the shell Not_Found_Page, SC-7), `views/ComparisonRoutes.tsx` with empty nested routes `comparisons` and `comparisons/:comparisonId`, and a README naming `comparison-agent`. Create the directories of design "Web feature".
     - `contract-prerequisites.test.ts` imports every contract name of task 1.1 plus `EvaluationReportSummary`, `EvaluationReportList`, `EvaluationRequestView`, `EvaluationRequestAccepted`, `CreateEvaluationRequest`, `EvaluationReport`, `MAX_EVALUATION_REPORTS_PAGE`, and the shell names `useCurrentRole`, `useCan`, `claimSimulatedLabel`, `announce`, `useT`, `defineEndpoint`, `ErrorMessage`, `formatNumber`, `formatDateTime`, `BANNED_WORDING`, failing with the gap ID of each missing one (G-01, G-03, G-05, G-12, CR-13).
     - _Requirements: 9.2, 13.7, 17.2_
 
-  - [-] 12.2 Implement `api/endpoints.ts`
+  - [x] 12.2 Implement `api/endpoints.ts`
     - `defineEndpoint` for `comparisons.create` (`POST /comparisons`), `comparisons.get`, `comparisons.list` (with `nextToken`), `runs.listByScenario` (`GET /scenarios/{scenarioId}/runs`), `scenarios.list` and `versions.get`, each with request and response contracts. Only `GET` and `POST`.
     - _Requirements: 6.8, 9.1, 9.2, 10.1, 13.7_
 
-  - [ ] 12.3 Implement `report-panel/endpoints.ts`
+  - [x] 12.3 Implement `report-panel/endpoints.ts`
     - `evaluation.list` (`?comparisonId=` → `EvaluationReportList`), `evaluation.get` (`EvaluationRequestView`), `evaluation.create` (`CreateEvaluationRequest` → `EvaluationRequestAccepted`, `Idempotency-Key` header). `requestId` parsed with the contract `req-` pattern.
     - _Requirements: 17.2, 17.3, 17.4, 17.13_
 
@@ -423,40 +423,40 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - **Property 30: Banned phrases are always found**
     - **Validates: Requirements 11.8**
 
-- [ ] 14. Report_Panel pure models
-  - [ ] 14.1 Implement `report-panel/panel-state.ts`
+- [x] 14. Report_Panel pure models
+  - [x] 14.1 Implement `report-panel/panel-state.ts`
     - `PanelInput`, `ReportPanelState`, `REPORT_POLL_INTERVAL_MS = 2000` and `deriveReportPanelState` with the five ordered rules of design "State": controls from `canRequest` only, `FORBIDDEN` `POST` → `requestNotAllowed`, loading and empty lists, displayed `requestId` (selection, first summary or the `POST` result), status mapping (`QUEUED`/`RUNNING` → `inProgress`, `FAILED`, `INSUFFICIENT_DATA`, `SUCCEEDED` → `report` via `buildReportView`). Also `panelReducer` and `shouldPoll(state)`. Never reads `comparison` beyond `comparisonId`.
     - _Requirements: 17.1, 17.3, 17.4, 17.10, 17.11, 17.12, 17.14, 17.15, 17.16, 17.17_
 
-  - [ ] 14.2 Write property test for Report_Panel controls
+  - [x] 14.2 Write property test for Report_Panel controls
     - **Property 37: Report_Panel controls follow evaluation.request**
     - **Validates: Requirements 17.12, 17.14, 17.15, 17.16, 17.17, 17.20**
 
-  - [ ] 14.3 Write property test for panel state by status
+  - [x] 14.3 Write property test for panel state by status
     - **Property 38: Panel state follows the displayed request status**
     - **Validates: Requirements 17.1, 17.10, 17.11**
 
-  - [ ] 14.4 Implement `report-panel/report-view.ts`
+  - [x] 14.4 Implement `report-panel/report-view.ts`
     - `buildReportView` (Findings in report order in one list through `model/format.ts` and `outcomeLabelKey`, evidence links `#run-<runId>` for each `evidenceRunIds` entry, candidates with `scenarioVersionIds`, `limitations`, `caveats`, `recommendation`, `demandKind`; `comparable: false` → no Findings and every `comparabilityNotes` entry) and `buildSummaryRows` (returned order, goal label or "No goal", locale name, `formatDateTime` in `America/Tijuana`).
     - _Requirements: 17.3, 17.5, 17.6, 17.7, 17.8, 17.9, 17.18_
 
-  - [ ] 14.5 Write property test for summary rows
+  - [x] 14.5 Write property test for summary rows
     - **Property 39: Summaries keep their order and select the first**
     - **Validates: Requirements 17.3, 17.4**
 
-  - [ ] 14.6 Write property test for the report view
+  - [x] 14.6 Write property test for the report view
     - **Property 40: The report view copies Finding values and report fields**
     - **Validates: Requirements 17.5, 17.7, 17.8, 17.9, 17.18**
 
-  - [ ] 14.7 Implement `report-panel/request-body.ts`
+  - [x] 14.7 Implement `report-panel/request-body.ts`
     - `buildEvaluationRequest` (`comparisonId`, `locale`, `goal` only when non-null, parsed with `CreateEvaluationRequest`) and `createActivation(newKey)` returning one `Idempotency-Key` per activation (`crypto.randomUUID()` injected) that every Api_Client retry of that activation reuses.
     - _Requirements: 17.13_
 
-  - [ ] 14.8 Write property test for evaluation request bodies
+  - [x] 14.8 Write property test for evaluation request bodies
     - **Property 41: Evaluation request bodies hold only the chosen fields**
     - **Validates: Requirements 17.13**
 
-- [-] 15. Comparison_View and Report_Panel views
+- [x] 15. Comparison_View and Report_Panel views
   - [x] 15.1 Implement `views/SourceDisclosure.tsx`
     - A `button` "Source" with `aria-expanded` and `aria-controls` toggling a details region with `runId`, `scenarioVersionId`, `resultManifestS3Key`, `metricsChecksum` and the unrounded value per source run; Enter and Space toggle, Escape closes and returns focus. Reused for demand column sources.
     - Tests: keyboard toggle, Escape focus return, details content from provenance.
@@ -467,7 +467,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Tests: caption text, scope attributes, "312.4 seconds" style text, no filter control, "Better" and "Worse" with the same class.
     - _Requirements: 4.4, 7.3, 9.3, 9.6, 9.7, 11.1, 11.2, 11.3, 11.7, 16.17_
 
-  - [-] 15.3 Implement `views/RunPicker.tsx`
+  - [x] 15.3 Implement `views/RunPicker.tsx`
     - Scenario `select` from `scenarios.list`, run table from `runs.listByScenario` with "Load more", baseline radio group and candidate checkboxes enabled only for `SUCCEEDED` rows, rendered only when `deriveComparisonControls(useCan('comparison.create'))` allows, otherwise the role notice. "Compare" sends `STREET_CHANGE`, "Compare demand revisions" sends `DEMAND`; on 200 or 201 navigate to `/projects/{projectId}/comparisons/{comparisonId}` with the result in router state; on an error `ErrorMessage` with `correlationId`, `INCOMPARABLE_RUNS` field errors as lines from `FIELD_LABEL_KEYS`.
     - Tests: `POST` body for both buttons, navigation, `FORBIDDEN` shows no result, `INCOMPARABLE_RUNS` lines.
     - _Requirements: 3.9, 9.1, 9.2, 9.8, 14.1, 14.2, 14.5, 16.22_
@@ -486,18 +486,18 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - Tests: AI mark, incomplete chain keeps the table rendered.
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 11.4_
 
-  - [ ] 15.7 Implement the Report_Panel views
+  - [x] 15.7 Implement the Report_Panel views
     - `report-panel/ReportPanel.tsx` (lazy export with `ReportPanelProps`, a local error boundary, `panelReducer` over the three endpoints, polling of `evaluation.get` every `REPORT_POLL_INTERVAL_MS` while `shouldPoll`, stopped on terminal status, unmount and selection change, one summary refetch on `SUCCEEDED`, `announce(t('evaluation.inProgress'))` once per transition into `inProgress`), `SummaryList.tsx` (buttons with `aria-pressed`), `ReportView.tsx` (`evaluation.label` above the narrative, Findings in one list with one class, evidence `a` links to `#run-<runId>` that move focus to the column header, comparability notes, limitations, caveats, recommendation), `RequestControls.tsx` (native `button` disabled while in flight, labeled locale and goal `select`s, rendered only with `evaluation.request`).
     - Tests: list URL, `POST` body and `Idempotency-Key`, polling with fake timers stops on `SUCCEEDED`, one `announce` call, `FAILED` and `INSUFFICIENT_DATA` message and `correlationId`, `FORBIDDEN` shows `evaluation.requestNotAllowed`, evidence link focus.
     - _Requirements: 17.2, 17.3, 17.4, 17.6, 17.7, 17.8, 17.9, 17.10, 17.11, 17.12, 17.13, 17.14, 17.15, 17.16, 17.18_
 
-  - [-] 15.8 Implement `views/ComparisonDetail.tsx` and `views/ReportPanelSlot.tsx`
+  - [x] 15.8 Implement `views/ComparisonDetail.tsx` and `views/ReportPanelSlot.tsx`
     - Detail: result from router state or `comparisons.get`; header with `comparisonId` and `createdAt` (`formatDateTime`, `America/Tijuana`); `claimSimulatedLabel('comparison')` on mount and release on unmount; notices from `buildNotices` above the table; either `ComparisonTable` and `DemandTotalsTable` or the "Not compared" heading with `buildMismatchLines` and no table, delta or per-run metric value; Source details (IDs only) and `LineagePanel` in both states; `announce(loadedAnnouncement(...))` once on load; `ErrorMessage` for `NOT_FOUND`. Slot: `ReportPanel` beside the displayed comparison with `tableVisible`, the displayed `comparisonId` and a deep-frozen `comparison`.
     - Tests: Label_Bar shows "Simulated" and "Synthetic demand", header fields, "Not compared" renders no table, panel present in both states, comparison still rendered after a panel 403 and a panel render exception.
     - _Requirements: 7.4, 8.3, 8.4, 8.5, 8.6, 11.5, 16.16, 17.1, 17.11, 17.16_
 
-- [-] 16. Catalog keys, copy check, wiring and accessibility
-  - [-] 16.1 Write `catalog-keys.ts` and the catalog key test
+- [x] 16. Catalog keys, copy check, wiring and accessibility
+  - [x] 16.1 Write `catalog-keys.ts` and the catalog key test
     - `COMPARISON_MESSAGE_KEYS` and `EVALUATION_MESSAGE_KEYS` typed as `MessageKey[]`, listing every key the feature uses. `catalog-keys.test.ts` asserts each key exists with a non-empty value in both `en-US.json` and `es-MX.json`, equal placeholder sets per key, the `en-US` values of every quoted requirement string, and the fixed `es-MX` values of `roleNotice`, `demandBanner`, the sentence form and `evaluation.requestNotAllowed`. Missing keys and values go into the catalog request to `web-shell-agent`; this task writes no catalog value.
     - _Requirements: 4.4, 11.9, 14.2, 16.16, 16.23, 17.6, 17.15_
 
@@ -509,7 +509,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - `comparisons` renders `ComparisonList` and, when allowed, `RunPicker`; `comparisons/:comparisonId` renders `ComparisonDetail`. Routes assume the G-03 shell mount `/projects/:projectId/comparisons/*`.
     - _Requirements: 9.2, 13.7, 14.3_
 
-  - [-] 16.4 Write the per-Role render tests
+  - [x] 16.4 Write the per-Role render tests
     - `roles.test.tsx` renders the Comparison_View and the Report_Panel once per Role from `PERMISSION_MATRIX`: fails if run selection, "Compare" or "Compare demand revisions" is present without `comparison.create` or absent with it, and if "Request evaluation" is present without `evaluation.request` or absent with it. Compares the read-only DOM of a 3D Player and a Scenario Runner on the same result (list, table, Source, lineage, notices) for equality, and asserts no edit, delete or re-run control for any Role.
     - _Requirements: 14.1, 14.3, 14.4, 14.8, 17.14, 17.20_
 
@@ -517,7 +517,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - `static.test.ts` under `features/comparison/` fails on: `fetch(` anywhere in the feature; a role read from route params, storage or a response body; a local grant table or `PERMISSION_MATRIX` copy; a declared banned phrase array; arithmetic operators applied to delta, metric, Finding or demand total values outside `model/format.ts`; a sibling feature import.
     - _Requirements: 9.4, 14.6, 16.20, 17.5, 17.17_
 
-  - [-] 16.6 Write the browser accessibility and keyboard tests
+  - [x] 16.6 Write the browser accessibility and keyboard tests
     - `*.browser.test.tsx` under the feature: axe-core with WCAG 2.2 AA rules including `color-contrast` on run selection, comparable, not-compared and error states; the 3D Player read-only state and the Comparison_List in both locales; a `DEMAND` result in both locales; the six Report_Panel states (report, in-progress, failed, insufficient-data, not-comparable, request-not-allowed) in both locales with `EvaluationRequestView` fixtures. Keyboard-only paths with visible focus for run selection, "Compare", every Source control, the Lineage_Panel, the summary list, "Request evaluation", the selectors and evidence links. Zero violations.
     - Verify: `pnpm --filter @simtj/web test:browser` exits 0.
     - _Requirements: 11.4, 11.6, 14.7, 16.24, 17.18, 17.19_
@@ -540,7 +540,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
     - `g4-flow.test.tsx` with `msw` fakes serving the 18.1 response fixtures: the comparable result shows the Comparison_Table with deltas and Source controls; the incomparable result shows "Not compared" with the "random seed differs" line and no table, delta or metric value; the Label_Bar shows "Simulated" and "Synthetic demand" in both.
     - _Requirements: 8.3, 8.5, 8.6, 9.3_
 
-- [ ] 19. Gate G4 checkpoint
+- [-] 19. Gate G4 checkpoint
   - On a clean clone, run `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm --filter @simtj/comparison test` and `pnpm --filter @simtj/web test:browser`. Confirm in the PR that the G4 tests of tasks 18.1 and 18.2 passed against committed run fixtures and in-memory stores, with no deployment: two comparable runs show deltas, and incomparable runs are disclosed, not compared. Record the property count that ran (42), the axe violation counts and the `EVIDENCE.md` numbers as measured, and report the integration suite as run or skipped with its stated reason. List every open request (G-01 to G-05, G-08 to G-12, the steering ownership row) and report only what actually ran. Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
@@ -550,7 +550,7 @@ No task deploys anything, starts a watch process or a dev server. Every command 
 - `http/pipeline.ts` is edited by tasks 2.2 and 8.2, and `views/ComparisonRoutes.tsx` and `index.tsx` by tasks 12.1 and 16.3; the dependency graph puts each pair in separate waves.
 - Lineage_Panel (Requirement 10) and the Demand_Totals_Table and demand path (Requirement 16) are P1; their tasks are marked (P1) but kept in the plan, because Properties 8, 9, 13, 18, 33 and 34 depend on them.
 - Code that imports pending contracts (CR-01 to CR-13) merges only after the `contracts-agent` PR merges and this branch rebases (R-03). Pure engine code may be written against the open PR's arbitraries in parallel.
-- **Open blockers recorded while executing tasks 12 to 18 (not faked).** (1) The Report_Panel (12.3, 14.1 to 14.8, 15.7, the `ReportPanelSlot` of 15.8, the panel parts of 16.1, 16.4 and 16.6) waits for `contracts-agent` CR-13: `EvaluationRequestView`, `EvaluationRequestAccepted`, `CreateEvaluationRequest`, an `EvaluationReport` with Finding `outcome`, `scenarioVersionIds`, `caveats`, `recommendation` and `comparabilityNotes`, and the `EvaluationRequestView` fixtures (X-02). (2) `scenarios.list` and `runs.listByScenario` (12.2, 15.3) wait for registered page contracts (G-08), so `RunPicker` reads a `RunSource` port and the entry passes `null`. (3) The nested routes are `index` and `:comparisonId`, because the G-03 shell mount is `/projects/:projectId/comparisons/*`. (4) The Gate G4 checkpoint (19) stays open until (1) and (2) land.
+- **Status of the former blockers.** (1) The Report_Panel (12.3, 14.x, 15.7, `ReportPanelSlot`, panel parts of 16.1, 16.4, 16.6) is built on the CR-13 contracts now on `main`. The Evaluation_API (`ai-evaluation-agent`) is not built yet, so every panel test uses a scripted fake served from `packages/contracts/fixtures/evaluation/valid`, labelled as such; no real evaluation has run. (2) `RunSource` is now the production `createApiRunSource` over `GET /projects/{projectId}/scenarios` (`services/api`) and `GET /scenarios/{scenarioId}/runs` (`services/simulation`), both answering `ScenarioPage` and `RunPage`; neither route is missing. (3) The nested routes stay `index` and `:comparisonId` (G-03 shell mount). (4) Gate G4 (19) stays open: `pnpm test` at the root exits 1 only because `apps/web/src/features/editor/contract-prerequisites.test.ts` (owner `map-editor-agent`) still asserts that `ScenarioPage` and `PlanningRequestAccepted` are unregistered, and both are now registered. Everything else of the gate passed (see the PR report). The `evaluation` namespace gained 13 additive keys (es-MX unreviewed). The cloud and `dev` latency rows of `EVIDENCE.md` stay hypotheses.
 
 ## Task Dependency Graph
 

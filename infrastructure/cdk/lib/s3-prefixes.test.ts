@@ -1,4 +1,4 @@
-import { KEY_TEMPLATES, type S3KeyKind } from '@simtj/contracts';
+import { EVALUATION_REPORT_KEY_TEMPLATE, KEY_TEMPLATES, type S3KeyKind } from '@simtj/contracts';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -84,6 +84,7 @@ const AREA_KINDS: Record<
     'networkIdMapping',
     'networkIdIndex',
     'networkFeatureIndex',
+    'networkGeometry',
   ],
   zoneSet: ['zoneSetGeojson', 'zoneSetTaz', 'zoneSetManifest'],
   scenarioVersion: ['scenarioInterventions', 'scenarioManifest'],
@@ -91,11 +92,11 @@ const AREA_KINDS: Record<
   demandBuild: ['demandBuildInputs'],
   runInputs: ['runInput'],
   runOutputs: ['runMetrics', 'runResultManifest', 'runTrajectory'],
-  ai: ['aiResult'],
+  ai: ['aiResult', 'evaluationReport'],
   comparison: ['comparisonResult'],
 };
 
-/** Citywide (not project-scoped) transit catalog key kinds (DC-34). */
+/** Citywide (not project-scoped) transit catalog key kinds (DC-47). */
 const TRANSIT_KINDS: readonly S3KeyKind[] = [
   'transitCatalogManifest',
   'transitCatalogRoutesDisplay',
@@ -132,7 +133,12 @@ describe('S3_PATTERNS area prefixes (derived from @simtj/contracts KEY_TEMPLATES
   ][]) {
     if (name === 'runOutputs') continue;
     it(`${name} equals the common prefix of its Key_Builder templates`, () => {
-      expect(S3_PATTERNS[name]).toBe(areaPattern(kinds.map((kind) => IAM[kind])));
+      const patterns = kinds.map((kind) => IAM[kind]);
+      // `ai` holds two templates (result.json, evaluations/*/report.json) whose
+      // common prefix is the literal `projects/*/ai/`; the area pattern is that
+      // prefix plus one wildcard.
+      const expected = name === 'ai' ? `${commonPrefix(patterns)}*` : areaPattern(patterns);
+      expect(S3_PATTERNS[name]).toBe(expected);
     });
   }
 
@@ -184,7 +190,9 @@ describe('S3_PATTERNS Self_Cleanup patterns (3.16)', () => {
     expect(S3_PATTERNS.planningResult).toBe('projects/*/ai/*/result.json');
   });
 
-  it('evaluationReport equals toIamPattern of its single template (G-01)', () => {
+  it('evaluationReport equals toIamPattern of its single template', () => {
+    // The flat template tracks the contracts' exported segment template (IR-020).
+    expect(EVALUATION_REPORT_TEMPLATE).toBe(renderTemplate(EVALUATION_REPORT_KEY_TEMPLATE));
     expect(S3_PATTERNS.evaluationReport).toBe(toIamPattern(EVALUATION_REPORT_TEMPLATE));
     expect(S3_PATTERNS.evaluationReport).toBe('projects/*/ai/evaluations/*/report.json');
   });
@@ -202,7 +210,7 @@ describe('S3_PATTERNS Self_Cleanup patterns (3.16)', () => {
   });
 });
 
-describe('S3_PATTERNS transit catalog (DC-34)', () => {
+describe('S3_PATTERNS transit catalog (DC-47)', () => {
   it('transitCatalogDisplay equals toIamPattern of the display templates', () => {
     expect(S3_PATTERNS.transitCatalogDisplay).toBe('transit/catalogs/*/display/*');
     for (const kind of ['transitCatalogRoutesDisplay', 'transitCatalogTerminalsDisplay'] as const) {

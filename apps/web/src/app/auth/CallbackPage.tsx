@@ -4,6 +4,7 @@
 import { useEffect, useRef, type ReactElement } from 'react';
 import { useNavigate } from 'react-router';
 import { useT } from '../../shared/i18n/i18n';
+import { PageHeader, Panel } from '../../shared/ui';
 import { useAppServices } from '../app-context';
 import type { SignInFailure } from './SignInPage';
 
@@ -28,9 +29,11 @@ export function CallbackPage(): ReactElement {
   }, [auth, navigate]);
 
   return (
-    <>
-      <h1>{t('titles.callback')}</h1>
-      <p role="status">{t('auth.signingIn')}</p>
-    </>
+    <Panel>
+      <PageHeader title={t('titles.callback')} />
+      <p role="status" className="m-0 text-muted">
+        {t('auth.signingIn')}
+      </p>
+    </Panel>
   );
 }

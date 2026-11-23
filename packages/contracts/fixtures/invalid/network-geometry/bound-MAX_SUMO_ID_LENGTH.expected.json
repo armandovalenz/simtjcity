@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/lanes/0/laneId"
+  ],
+  "fieldCodes": {
+    "/lanes/0/laneId": "TOO_LONG"
+  },
+  "criteria": [
+    "20.5"
+  ],
+  "refinements": []
+}

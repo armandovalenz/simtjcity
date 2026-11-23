@@ -1,12 +1,14 @@
 // Feature-state for selection and issue highlight (Requirements 6.3, 8.1). Pure.
 import type { NetworkContext } from '@simtj/scenario-engine';
 import { SRC } from './layer-ids';
+import type { GeometryIndex } from './network-geometry';
 
 export interface FeatureFlags {
   readonly source: string;
   readonly id: string;
   readonly selected: boolean;
   readonly issue: boolean;
+  readonly hover?: boolean;
 }
 
 /** Keyed by `${source}|${id}`. */
@@ -15,7 +17,7 @@ export type StateMap = ReadonlyMap<string, FeatureFlags>;
 export interface StateOp {
   readonly source: string;
   readonly id: string;
-  readonly key: 'selected' | 'issue';
+  readonly key: 'selected' | 'issue' | 'hover';
 }
 
 const keyOf = (source: string, id: string): string => `${source}|${id}`;
@@ -35,14 +37,28 @@ export function desiredFeatureState(
   ctx: NetworkContext,
   selection: { kind: string; id: string } | null,
   highlight: readonly string[],
+  geometry: GeometryIndex | null = null,
+  hoveredId: string | null = null,
 ): StateMap {
   const out = new Map<string, FeatureFlags>();
-  const mark = (id: string, flag: 'selected' | 'issue'): void => {
-    const source = sourceOf(ctx, id);
-    if (source === null) return;
+  const put = (source: string, id: string, flag: 'selected' | 'issue' | 'hover'): void => {
     const key = keyOf(source, id);
     const current = out.get(key) ?? { source, id, selected: false, issue: false };
     out.set(key, { ...current, [flag]: true });
+  };
+  const mark = (id: string, flag: 'selected' | 'issue' | 'hover'): void => {
+    const source = sourceOf(ctx, id);
+    if (source === null) return;
+    put(source, id, flag);
+    if (geometry === null) return;
+    // An edge marks all its lanes; a junction marks its polygon and its connections (26.5).
+    if (source === SRC.edges) {
+      for (const lane of geometry.lanesByEdge.get(id) ?? []) put(SRC.lanes, lane.laneId, flag);
+    } else if (source === SRC.junctions) {
+      if (geometry.junctionById.get(id)?.shape != null) put(SRC.junctionShapes, id, flag);
+      for (const c of geometry.connectionsByJunction.get(id) ?? [])
+        put(SRC.connections, c.id, flag);
+    }
   };
   if (
     selection !== null &&
@@ -53,6 +69,7 @@ export function desiredFeatureState(
     if (twin !== null && twin !== undefined) mark(twin, 'selected');
   }
   for (const id of highlight) mark(id, 'issue');
+  if (hoveredId !== null && hoveredId !== selection?.id) mark(hoveredId, 'hover');
   return out;
 }
 
@@ -63,7 +80,7 @@ export function featureStateDiff(
 ): { set: StateOp[]; clear: StateOp[] } {
   const set: StateOp[] = [];
   const clear: StateOp[] = [];
-  const keys: Array<'selected' | 'issue'> = ['selected', 'issue'];
+  const keys: Array<'selected' | 'issue' | 'hover'> = ['selected', 'issue', 'hover'];
   const all = new Set([...prev.keys(), ...next.keys()]);
   for (const k of all) {
     const before = prev.get(k);

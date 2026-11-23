@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/artifacts/8/role"
+  ],
+  "fieldCodes": {
+    "/artifacts/8/role": "INVALID_ENUM"
+  },
+  "criteria": [
+    "3.2"
+  ],
+  "refinements": []
+}

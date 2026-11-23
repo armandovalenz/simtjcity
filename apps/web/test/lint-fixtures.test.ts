@@ -40,6 +40,11 @@ const FAILING: ReadonlyArray<readonly [string, string, string]> = [
   ['feature-imports-app.ts', 'src/features/playback/uses-app.ts', 'no-restricted-imports'],
   ['app-imports-realtime-model.ts', 'src/app/runs/uses-model.ts', 'no-restricted-imports'],
   ['shared-imports-feature.ts', 'src/shared/uses-feature.ts', 'no-restricted-imports'],
+  [
+    'pedestrian-imports-traffic.ts',
+    'src/features/playback/layers/pedestrian-layer.ts',
+    'no-restricted-imports',
+  ],
   ['jsx-text-literal.tsx', 'src/shared/Greeting.tsx', 'react/jsx-no-literals'],
   ['aria-label-literal.tsx', 'src/app/IconButton.tsx', 'no-restricted-syntax'],
   ['document-title.ts', 'src/app/title.ts', 'no-restricted-syntax'],
@@ -116,5 +121,43 @@ describe('i18n literal rules cover restricted attributes without jsx-no-literals
       await lintCode(`declare function t(k: string): string;\n${code}`, 'src/shared/f.ts')
     ).map((m) => m.ruleId);
     expect(ids).toContain('no-restricted-syntax');
+  });
+  it('lints a pedestrian module that imports a neutral module with zero messages', async () => {
+    const path = 'src/features/playback/pedestrians/use-pedestrian-session.ts';
+    expect(await lintFixture('pedestrian-clean.ts', path)).toEqual([]);
+  });
+});
+
+describe('pedestrian isolation (task 42.6)', () => {
+  const PEDESTRIAN_PATHS = [
+    'src/features/playback/layers/pedestrian-layer.ts',
+    'src/features/playback/layers/pedestrian-mesh-factory.ts',
+    'src/features/playback/pedestrians/use-pedestrian-session.ts',
+    'src/features/playback/pedestrians/deep/nested.ts',
+  ];
+  const FORBIDDEN = [
+    '../layers/vehicle-layer',
+    '../layers/telemetry-layer',
+    '../layers/congestion-layer',
+    './vehicle-layer',
+    '../session/edge-metrics',
+    '../session/live-feed-binding',
+    '../chunks',
+    '../chunks/decoder',
+  ];
+  const cases = PEDESTRIAN_PATHS.flatMap((path) => FORBIDDEN.map((src) => [path, src] as const));
+  it.each(cases)('%s may not import %s', async (path, src) => {
+    const messages = await lintCode(`import * as x from '${src}';\nexport const y = x;\n`, path);
+    expect(messages.map((m) => m.ruleId)).toContain('no-restricted-imports');
+  });
+  it('still rejects a sibling feature import from a pedestrian module', async () => {
+    const code = "import { v } from '../../editor/v';\nexport const y = v;\n";
+    const messages = await lintCode(code, 'src/features/playback/pedestrians/x.ts');
+    expect(messages.map((m) => m.ruleId)).toContain('no-restricted-imports');
+  });
+  it('lets other playback modules import the traffic modules', async () => {
+    const code = "import * as x from './vehicle-layer';\nexport const y = x;\n";
+    const messages = await lintCode(code, 'src/features/playback/layers/layers-index.ts');
+    expect(messages.map((m) => m.ruleId)).not.toContain('no-restricted-imports');
   });
 });

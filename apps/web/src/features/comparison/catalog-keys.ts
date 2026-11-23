@@ -131,8 +131,42 @@ export const COMPARISON_MESSAGE_KEYS: readonly MessageKey[] = [
 ];
 
 /**
- * Report_Panel keys of the shell-owned `evaluation` namespace. Empty until the Report_Panel is
- * built: it is blocked on `EvaluationRequestView` and the other CR-13 contracts (see
- * contract-prerequisites.test.ts).
+ * Report_Panel keys of the shell-owned `evaluation` namespace (SC-13). The shell catalog carries the
+ * first twenty (G-12); the rest are the additive keys this feature's panel needs, listed in the
+ * catalog request to `web-shell-agent`. The es-MX values are unreviewed.
  */
-export const EVALUATION_MESSAGE_KEYS: readonly MessageKey[] = [];
+export const EVALUATION_MESSAGE_KEYS: readonly MessageKey[] = [
+  'evaluation.label',
+  'evaluation.inProgress',
+  'evaluation.requestNotAllowed',
+  'evaluation.requestButton',
+  'evaluation.listHeading',
+  'evaluation.noGoal',
+  'evaluation.localeLabel',
+  'evaluation.goalLabel',
+  'evaluation.goals.reduce_travel_time',
+  'evaluation.goals.reduce_waiting_time',
+  'evaluation.goals.reduce_total_delay',
+  'evaluation.goals.increase_throughput',
+  'evaluation.goals.reduce_stops',
+  'evaluation.locales.es-MX',
+  'evaluation.locales.en-US',
+  'evaluation.comparabilityNotesHeading',
+  'evaluation.limitationsHeading',
+  'evaluation.caveatsHeading',
+  'evaluation.recommendationHeading',
+  'evaluation.demandKind',
+  'evaluation.notComparable',
+  'evaluation.empty',
+  'evaluation.failed',
+  'evaluation.insufficientData',
+  'evaluation.withheld',
+  'evaluation.narrativeHeading',
+  'evaluation.findingsHeading',
+  'evaluation.finding',
+  'evaluation.evidenceLabel',
+  'evaluation.versionsHeading',
+  'evaluation.baselineVersion',
+  'evaluation.candidateVersion',
+  'evaluation.summaryLabel',
+];

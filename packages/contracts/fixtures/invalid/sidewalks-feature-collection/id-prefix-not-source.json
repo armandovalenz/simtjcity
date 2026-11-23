@@ -1,0 +1,78 @@
+{
+  "type": "FeatureCollection",
+  "schemaVersion": "1.0.0",
+  "networkRevisionId": "net-0001",
+  "visualOnly": true,
+  "dataLabel": "DECORATIVE_SIDEWALKS",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "sw:e105:R",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -117.0245,
+            32.5262
+          ],
+          [
+            -117.0231,
+            32.5268
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "sidewalk",
+        "source": "DERIVED_OFFSET",
+        "side": "RIGHT",
+        "hostEdgeId": "e105",
+        "osmWayIds": [
+          1001
+        ],
+        "offsetMeters": 5.0
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "sw:e105:R",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -117.0231,
+            32.5268
+          ],
+          [
+            -117.022,
+            32.5271
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "sidewalk",
+        "source": "OSM_FOOTWAY",
+        "osmWayIds": [
+          2001
+        ],
+        "highwayClass": "footway"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "cr:3001",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -117.0231,
+          32.5268
+        ]
+      },
+      "properties": {
+        "kind": "crossing",
+        "source": "OSM_NODE",
+        "osmNodeId": 3001,
+        "crossing": "marked"
+      }
+    }
+  ]
+}

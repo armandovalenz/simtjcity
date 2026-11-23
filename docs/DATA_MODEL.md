@@ -31,6 +31,7 @@ projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/conversion-set
 projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/id-mapping.json
 projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/network-id-index.json
 projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/feature-index.json
+projects/{projectId}/areas/{areaId}/revisions/{networkRevisionId}/sidewalks.geojson
 projects/{projectId}/areas/{areaId}/zone-sets/{zoneSetRevisionId}/zones.geojson
 projects/{projectId}/areas/{areaId}/zone-sets/{zoneSetRevisionId}/zones.taz.xml
 projects/{projectId}/areas/{areaId}/zone-sets/{zoneSetRevisionId}/manifest.json

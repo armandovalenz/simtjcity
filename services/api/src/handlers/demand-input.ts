@@ -2,9 +2,8 @@
 // The demand-switch route is served by the `version` component (GP-6).
 import {
   DemandBuildSchema,
-  DemandPointerViewSchema,
+  DemandRevisionPageSchema,
   ID_SCHEMAS,
-  pageResponseSchema,
   type CreateDemandBuildRequest,
 } from '@simtj/contracts';
 import {
@@ -88,7 +87,7 @@ export const listDemandRevisionsRoute = route<
     idempotent: false,
     query: 'ZoneSetQuery',
     path: projectPath,
-    response: { schema: pageResponseSchema(DemandPointerViewSchema) },
+    response: { schema: DemandRevisionPageSchema },
   },
   async ({ query, caller, deps, path }) => ({
     status: 200,

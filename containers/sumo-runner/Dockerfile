@@ -15,6 +15,7 @@ COPY pyproject.toml uv.lock ./
 COPY packages/contracts/python packages/contracts/python
 COPY packages/geospatial/prep packages/geospatial/prep
 COPY packages/demand packages/demand
+COPY services/realtime/python services/realtime/python
 # Workspace members that are not installed still have to exist for `uv sync --frozen`.
 COPY services/agents/planning/pyproject.toml services/agents/planning/pyproject.toml
 COPY services/agents/evaluation/pyproject.toml services/agents/evaluation/pyproject.toml

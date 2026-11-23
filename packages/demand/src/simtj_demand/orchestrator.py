@@ -20,8 +20,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final, Literal
 
+import sumolib
 from simtj_contracts import (
     VTYPE_DEFAULTS,
+    DefaultDemandInputs,
     DemandRequest,
     NetworkRevisionManifest,
     ZoneSet,
@@ -48,6 +50,9 @@ from simtj_demand.aws_store import (
     project_pk,
     zone_set_sk,
 )
+from simtj_demand.default_assumptions import DefaultAssumptions, assumptions_for
+from simtj_demand.default_request import build_default_request
+from simtj_demand.default_status import record_default_failed, record_default_ready
 from simtj_demand.errors import BuilderError, to_build_failure, top_level_code
 from simtj_demand.fingerprint import fingerprint_inputs, input_fingerprint
 from simtj_demand.manifest import DemandKeys, build_manifest, manifest_bytes, sha256_checksum
@@ -79,6 +84,9 @@ class JobInput:
     demand_build_id: str  # JOB_ID
     input_key: str  # INPUT_KEY
     correlation_id: str | None = None  # CORRELATION_ID; generated once when missing (10.3)
+    # ``DEFAULT`` makes ``input_key`` a DefaultDemandInputs object (16.1). ``None`` reads the
+    # ``origin`` of the Demand_Build item, which is how the Fargate task finds it.
+    origin: str | None = None
 
 
 @dataclass(frozen=True)
@@ -111,6 +119,9 @@ class PersistContext:
     fingerprint: str
     correlation_id: str
     sumo_version: str
+    origin: str = "USER"
+    assumptions_version: str | None = None
+    default_profile: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -200,7 +211,7 @@ def run_build(job: JobInput, deps: Deps) -> BuildResult:
         return round((deps.clock.monotonic() - t0) * 1000)
 
     try:
-        return _run(job, deps, correlation_id, t0, base, duration_ms)
+        result = _run(job, deps, correlation_id, t0, base, duration_ms)
     except PersistError as err:
         deps.logger.log(
             "ERROR",
@@ -210,15 +221,68 @@ def run_build(job: JobInput, deps: Deps) -> BuildResult:
             errorCode=err.code,
             durationMs=duration_ms(),
         )
-        return BuildResult(
+        result = BuildResult(
             "FAILED", correlation_id, demand_revision_id=err.demand_revision_id, error=err
         )
     except BuilderError as err:
-        return _failed(deps, job, correlation_id, base, err, duration_ms())
+        result = _failed(deps, job, correlation_id, base, err, duration_ms())
     except Exception as exc:  # noqa: BLE001 - every unexpected failure is INTERNAL_ERROR
-        return _failed(
+        result = _failed(
             deps, job, correlation_id, base, BuilderError("INTERNAL_ERROR"), duration_ms(), exc
         )
+    _record_default_outcome(job, deps, result, base)
+    return result
+
+
+def _build_origin(deps: Deps, job: JobInput) -> str:
+    """``DEFAULT`` or ``USER``: the job override, else the Demand_Build item (absent: ``USER``)."""
+    if job.origin is not None:
+        return job.origin
+    item = deps.store.get_item(project_pk(job.project_id), demand_build_sk(job.demand_build_id))
+    return "DEFAULT" if item is not None and item.get("origin") == "DEFAULT" else "USER"
+
+
+def _record_default_outcome(
+    job: JobInput, deps: Deps, result: BuildResult, base: dict[str, Any]
+) -> None:
+    """Move ``StudyArea.defaultDemand`` to the outcome of a ``DEFAULT`` build (R30.10, R30.11).
+
+    Never raises and never changes ``result``: the Demand_Build item stays the source of truth, and
+    a status that cannot be written is logged once. A ``SKIPPED`` build did nothing.
+    """
+    if result.status == "SKIPPED":
+        return
+    try:
+        if _build_origin(deps, job) != "DEFAULT":
+            return
+        build = deps.store.get_item(
+            project_pk(job.project_id), demand_build_sk(job.demand_build_id)
+        )
+        if build is None:
+            return
+        zone_set_id = str(build["zoneSetRevisionId"])
+        pointer = deps.store.get_item(project_pk(job.project_id), zone_set_sk(zone_set_id))
+        if pointer is None:
+            return
+        ids = {
+            "project_id": job.project_id,
+            "area_id": str(pointer["areaId"]),
+            "network_revision_id": str(build["networkRevisionId"]),
+        }
+        if result.status == "READY" and result.demand_revision_id is not None:
+            recorded = record_default_ready(
+                deps.store,
+                **ids,
+                zone_set_revision_id=zone_set_id,
+                demand_revision_id=result.demand_revision_id,
+            )
+        else:
+            code = result.error.code if result.error is not None else "INTERNAL_ERROR"
+            recorded = record_default_failed(deps.store, **ids, code=code)
+        if not recorded:
+            deps.logger.log("WARNING", "demand.default.status_not_recorded", **base)
+    except Exception:  # noqa: BLE001 - the status is best effort; the build outcome stands
+        deps.logger.log("WARNING", "demand.default.status_not_recorded", **base)
 
 
 def _failed(
@@ -256,27 +320,35 @@ def _run(
     if not store.update_status(build_pk, build_sk, "BUILDING", ("PENDING",), {}):
         return BuildResult("SKIPPED", correlation_id)
 
-    # 2. Schema layer, before any zone set or network read (1.1).
-    req = load_request(raw)
-    if req.project_id != project_id:
-        raise BuilderError("INTERNAL_ERROR")
-    req = apply_default_time_profile(req)
-    ctx_fields = {
-        **base,
-        "networkRevisionId": req.network_revision_id,
-        "zoneSetRevisionId": req.zone_set_revision_id,
-        "seed": req.seed,
-    }
+    # 2. Schema layer, before any zone set or network read (1.1). A default build reads a
+    # DefaultDemandInputs object instead and derives its Demand_Request below (16.1).
+    origin = _build_origin(deps, job)
+    default_inputs: DefaultDemandInputs | None = None
+    assumptions: DefaultAssumptions | None = None
+    req: DemandRequest | None = None
+    if origin == "DEFAULT":
+        default_inputs = load_default_inputs(raw)
+        # The table row is the one the inputs name; an unpublished version is INTERNAL_ERROR.
+        assumptions = assumptions_for(default_inputs.assumptions_version)
+        network_revision_id = default_inputs.network_revision_id
+        zone_set_revision_id = default_inputs.zone_set_revision_id
+    else:
+        req = load_request(raw)
+        if req.project_id != project_id:
+            raise BuilderError("INTERNAL_ERROR")
+        req = apply_default_time_profile(req)
+        network_revision_id = req.network_revision_id
+        zone_set_revision_id = req.zone_set_revision_id
 
     # 3. Zone set pointer. One answer for absent, not READY and foreign (1.6).
-    pointer = store.get_item(build_pk, zone_set_sk(req.zone_set_revision_id))
+    pointer = store.get_item(build_pk, zone_set_sk(zone_set_revision_id))
     if (
         pointer is None
         or pointer.get("status") != "READY"
         or pointer.get("projectId") != project_id
     ):
         raise BuilderError("ZONE_SET_NOT_READY")
-    if pointer.get("networkRevisionId") != req.network_revision_id:
+    if pointer.get("networkRevisionId") != network_revision_id:
         raise BuilderError("ZONE_SET_NETWORK_MISMATCH")
 
     # 4. The study area must be READY on the requested network revision (1.3).
@@ -285,9 +357,27 @@ def _run(
     if (
         area is None
         or area.get("status") != "READY"
-        or area.get("networkRevisionId") != req.network_revision_id
+        or area.get("networkRevisionId") != network_revision_id
     ):
         raise BuilderError("NETWORK_NOT_READY")
+
+    # 4b. A default build needs the network now: its volumes come from lanes and road classes.
+    net_path: Path | None = None
+    default_profile: dict[str, Any] | None = None
+    if default_inputs is not None and assumptions is not None:
+        net_path = _fetch_network(deps, project_id, network_revision_id, area_id)
+        built = build_default_request(
+            _read_net(net_path), default_inputs, assumptions, project_id=project_id
+        )
+        req = apply_default_time_profile(built.request)
+        default_profile = built.profile
+    assert req is not None
+    ctx_fields = {
+        **base,
+        "networkRevisionId": req.network_revision_id,
+        "zoneSetRevisionId": req.zone_set_revision_id,
+        "seed": req.seed,
+    }
 
     # 5. Zone set artifacts, each verified against its recorded SHA-256 (1.8).
     zone_ids = {
@@ -323,6 +413,8 @@ def _run(
             generator_version=__version__,
             sumo_version=sumo,
             vtype_defaults_version=VTYPE_DEFAULTS["version"],
+            origin=origin,
+            assumptions_version=assumptions.assumptions_version if assumptions else None,
         )
     )
     claim = store.get_item(build_pk, fingerprint_claim_sk(fingerprint))
@@ -343,10 +435,11 @@ def _run(
         return BuildResult("READY", correlation_id, demand_revision_id=existing_id, reused=True)
 
     # 8. The network, verified against the manifest checksum (1.4, 1.5).
-    net_path = _fetch_network(deps, req, area_id)
+    if net_path is None:
+        net_path = _fetch_network(deps, project_id, network_revision_id, area_id)
     if deps.transit is not None:
         try:
-            check_overlay_matches(deps.transit, req.network_revision_id)
+            check_overlay_matches(deps.transit, network_revision_id)
         except TransitOverlayError:
             raise BuilderError("NETWORK_NOT_READY") from None
 
@@ -376,6 +469,9 @@ def _run(
         fingerprint=fingerprint,
         correlation_id=correlation_id,
         sumo_version=sumo,
+        origin=origin,
+        assumptions_version=assumptions.assumptions_version if assumptions else None,
+        default_profile=default_profile,
     )
     demand_revision_id = persist(context, outputs, deps)
 
@@ -404,17 +500,36 @@ def _parse(model: type, name: str, raw: bytes, failure_code: str) -> Any:
     return result.value
 
 
-def _fetch_network(deps: Deps, req: DemandRequest, area_id: str) -> Path:
+def load_default_inputs(raw: bytes) -> DefaultDemandInputs:
+    """Parse ``raw`` as ``DefaultDemandInputs`` (the schema layer of a default build, 16.1)."""
+    try:
+        result = parse_contract("DefaultDemandInputs", load_json(raw))
+    except (TypeError, ValueError, json.JSONDecodeError):
+        raise BuilderError("VALIDATION_ERROR") from None
+    if not result.ok or not isinstance(result.value, DefaultDemandInputs):
+        raise BuilderError("VALIDATION_ERROR")
+    return result.value
+
+
+def _read_net(net_path: Path) -> Any:
+    """The parsed network of a default build; any read failure is ``NETWORK_PARSE_FAILED``."""
+    try:
+        return sumolib.net.readNet(str(net_path), withInternal=False, withPrograms=False)
+    except Exception as exc:  # noqa: BLE001 - any parser failure is the same catalogue error
+        raise BuilderError("NETWORK_PARSE_FAILED") from exc
+
+
+def _fetch_network(deps: Deps, project_id: str, network_revision_id: str, area_id: str) -> Path:
     ids = {
-        "project_id": req.project_id,
+        "project_id": project_id,
         "area_id": area_id,
-        "network_revision_id": req.network_revision_id,
+        "network_revision_id": network_revision_id,
     }
     manifest_raw = _read(deps, network_manifest_key(**ids), "NETWORK_NOT_READY")
     manifest = _parse(
         NetworkRevisionManifest, "NetworkRevisionManifest", manifest_raw, "NETWORK_PARSE_FAILED"
     )
-    if manifest.network_revision_id != req.network_revision_id:
+    if manifest.network_revision_id != network_revision_id:
         raise BuilderError("NETWORK_NOT_READY")
     expected = next((a.checksum for a in manifest.artifacts if a.role == "network"), None)
     net_key = network_net_xml_key(**ids)
@@ -459,6 +574,9 @@ def persist(ctx: PersistContext, outputs: BuildOutputs, deps: Deps) -> str:
             fingerprint=ctx.fingerprint,
             correlation_id=ctx.correlation_id,
             created_at=created_at,
+            origin=ctx.origin,
+            assumptions_version=ctx.assumptions_version,
+            default_profile=ctx.default_profile,
         )
         manifest_body = manifest_bytes(manifest)
         for key, body, content_type in (
@@ -482,6 +600,8 @@ def persist(ctx: PersistContext, outputs: BuildOutputs, deps: Deps) -> str:
             created_at=created_at,
             manifest_s3_key=keys.manifest,
             manifest_checksum=sha256_checksum(manifest_body),
+            origin=ctx.origin,
+            assumptions_version=ctx.assumptions_version,
         )
         claim = fingerprint_claim_item(
             project_id=ctx.project_id,
@@ -545,6 +665,8 @@ def _put_failed_pointer(
             correlation_id=ctx.correlation_id,
             created_at=created_at,
             failure_code=code,
+            origin=ctx.origin,
+            assumptions_version=ctx.assumptions_version,
         )
     )
 

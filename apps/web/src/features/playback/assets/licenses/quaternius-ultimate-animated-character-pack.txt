@@ -1,0 +1,6 @@
+Pack: Quaternius 'Ultimate Animated Character Pack - Nov 2019' (ultimate_animated_character_pack_by_quaternius.zip, 48,430,012 bytes)
+Retrieved: 2026-11-21 from https://opengameart.org/sites/default/files/ultimate_animated_character_pack_by_quaternius.zip
+Evidence is the OpenGameArt page, because the downloaded zip contains no licence or readme file (verified by listing the archive).
+OGA page https://opengameart.org/content/animated-characters-pack : licence badge 'CC0'; uploader 'quaternius'.
+Author site https://quaternius.com/packs/ultimatedanimatedcharacter.html : 'Ultimate Animated Character Pack ... License CC0'.
+This is NOT the 'Ultimate Modular Men/Women' packs that were requested: those are only distributed through Google Drive, which returned 'Quota exceeded' on every download attempt.

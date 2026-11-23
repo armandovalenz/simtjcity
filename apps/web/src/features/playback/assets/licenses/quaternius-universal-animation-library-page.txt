@@ -1,0 +1,5 @@
+Quaternius Universal Animation Library, page evidence (retrieved 2026-11-21)
+https://quaternius.itch.io/universal-animation-library
+  "120+ Animations ready to use in any project."   "Free to use in personal, educational and commercial projects. (CC0 License)"
+  Files: '[Standard].zip' 15 MB free; '[Pro].zip' $9.99+; '[Source].zip' $14.99+.
+Actual contents of the free Standard zip: 43 clips (UAL1_Standard.glb), License.txt copied verbatim next to this file.

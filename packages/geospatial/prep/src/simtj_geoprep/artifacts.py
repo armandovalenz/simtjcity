@@ -28,10 +28,12 @@ from simtj_contracts import (
     network_boundary_key,
     network_conversion_settings_key,
     network_feature_index_key,
+    network_geometry_key,
     network_id_index_key,
     network_id_mapping_key,
     network_net_xml_key,
     network_roads_key,
+    network_sidewalks_key,
     network_source_osm_key,
 )
 from simtj_contracts.canonical_json import canonical_json
@@ -47,6 +49,7 @@ from .transit import BaseTransitRoute
 
 MANIFEST_INVALID = "MANIFEST_INVALID"
 SCHEMA_VERSION = "1.0.0"
+MANIFEST_SCHEMA_VERSION = "1.1.0"  # 1.1.0 adds the optional ``sidewalks`` role (DC-46)
 CELL_SIZE_METERS = 50  # largest lookup tolerance (design, Feature_Index)
 COORDINATE_DECIMALS = 7  # about 1 cm
 OSM_LICENSE = "ODbL-1.0"
@@ -61,7 +64,11 @@ ARTIFACT_ROLES = (
     "idMapping",
     "networkIdIndex",
     "featureIndex",
+    "networkGeometry",
 )
+# Written only when a sidewalks build produced features; a manifest without it means "no sidewalk
+# data" and a reader falls back (DC-46).
+OPTIONAL_ARTIFACT_ROLES = ("sidewalks",)
 _GEOD = Geod(ellps="WGS84")
 _DIGITS = re.compile(r"^[0-9]+$")
 _STOP_ELEMENTS = frozenset({"busStop", "trainStop", "containerStop", "chargingStation"})
@@ -304,8 +311,40 @@ def _round_pos(pos: tuple[float, float]) -> Position:
     return (round(pos[0], COORDINATE_DECIMALS), round(pos[1], COORDINATE_DECIMALS))
 
 
-def _edge_coordinates(edge: Any, projection: Projection) -> list[Position]:
-    coords = [_round_pos(projection.to_wgs84(x, y)) for x, y, *_ in edge.getShape()]
+def extend_to_junctions(
+    shape: Sequence[tuple[float, float]],
+    from_xy: tuple[float, float],
+    to_xy: tuple[float, float],
+    bound_meters: float | None,
+) -> list[tuple[float, float]]:
+    """Projected ``shape`` with the from/to junction centre added at its ends.
+    SUMO cuts an edge shape back to the junction polygon, so a drawn edge stops short of the
+    junction (median 5 m, max 40 m on the dev network). A junction centre is added only when it
+    is at most ``bound_meters`` from the shape end, so no line jumps across the map; vertices in
+    between are untouched. ``None`` returns the shape unchanged.
+    """
+    points = [(float(x), float(y)) for x, y in shape]
+    if bound_meters is None or not points:
+        return points
+    if 0.0 < math.dist(points[0], from_xy) <= bound_meters:
+        points.insert(0, (float(from_xy[0]), float(from_xy[1])))
+    if 0.0 < math.dist(points[-1], to_xy) <= bound_meters:
+        points.append((float(to_xy[0]), float(to_xy[1])))
+    return points
+
+
+def _edge_coordinates(
+    edge: Any, projection: Projection, gap_bound_meters: float | None = None
+) -> list[Position]:
+    shape = [(x, y) for x, y, *_ in edge.getShape()]
+    if gap_bound_meters is not None:
+        shape = extend_to_junctions(
+            shape,
+            tuple(edge.getFromNode().getCoord()[:2]),  # type: ignore[arg-type]
+            tuple(edge.getToNode().getCoord()[:2]),  # type: ignore[arg-type]
+            gap_bound_meters,
+        )
+    coords = [_round_pos(projection.to_wgs84(x, y)) for x, y in shape]
     if len(coords) < 2:  # a degenerate shape still needs two positions
         coords = [coords[0], coords[0]] if coords else []
     return coords
@@ -335,8 +374,11 @@ def build_roads(
     study_box: BoxExtent,
     stops: Sequence[PtStop] = (),
     transit_routes: Sequence[BaseTransitRoute] = (),
+    gap_bound_meters: float | None = None,
 ) -> dict[str, Any]:
     """``roads.geojson``: WGS84 ``[lon, lat]`` features through ``Projection``.
+    With ``gap_bound_meters`` each edge polyline is extended to its junction centres
+    (``extend_to_junctions``), so adjacent edges share the junction coordinate exactly.
 
     ``inStudyArea`` is true when the edge polyline intersects the Sub_Portion box, so buffer
     edges are false (2.5). Validated with ``roads_model`` (GP-25).
@@ -344,7 +386,7 @@ def build_roads(
     box_geom = shapely_box(study_box.west, study_box.south, study_box.east, study_box.north)
     features: list[dict[str, Any]] = []
     for edge in _normal_edges(net):
-        coords = _edge_coordinates(edge, projection)
+        coords = _edge_coordinates(edge, projection, gap_bound_meters)
         lanes = edge.getLanes()
         properties: dict[str, Any] = {
             "kind": "edge",
@@ -457,6 +499,7 @@ def build_feature_index(
     network_revision_id: str,
     projection: Projection,
     bbox_wgs84: tuple[float, float, float, float],
+    gap_bound_meters: float | None = None,
 ) -> dict[str, Any]:
     """``feature-index.json``: 50 m grid; an edge is listed in every cell its segment bounding
     boxes overlap (one box per consecutive vertex pair, not one for the whole polyline)."""
@@ -464,7 +507,7 @@ def build_feature_index(
     edges: list[dict[str, Any]] = []
     cells: dict[tuple[int, int], tuple[set[int], set[int]]] = {}
     for index, edge in enumerate(_normal_edges(net)):
-        coords = _edge_coordinates(edge, projection)
+        coords = _edge_coordinates(edge, projection, gap_bound_meters)
         lons, lats = [c[0] for c in coords], [c[1] for c in coords]
         edges.append(
             {
@@ -505,7 +548,7 @@ def build_feature_index(
 
 
 def artifact_keys(project_id: str, area_id: str, network_revision_id: str) -> dict[str, str]:
-    """S3 key of every manifest-listed role, from the contracts Key_Builder only."""
+    """S3 key of every role (``sidewalks`` is optional), from the contracts Key_Builder only."""
     ids = {"project_id": project_id, "area_id": area_id, "network_revision_id": network_revision_id}
     return {
         "boundary": network_boundary_key(**ids),
@@ -516,6 +559,8 @@ def artifact_keys(project_id: str, area_id: str, network_revision_id: str) -> di
         "idMapping": network_id_mapping_key(**ids),
         "networkIdIndex": network_id_index_key(**ids),
         "featureIndex": network_feature_index_key(**ids),
+        "networkGeometry": network_geometry_key(**ids),
+        "sidewalks": network_sidewalks_key(**ids),
     }
 
 
@@ -533,6 +578,7 @@ def build_manifest(
     edge_count: int,
     junction_count: int,
     provider: str = OSM_PROVIDER,
+    quality: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """``NetworkRevisionManifest``: one ``artifacts`` entry per role with the ``sha256:`` of the
     uncompressed bytes. The manifest does not list itself; it is written last. ``bbox_wgs84`` is
@@ -541,8 +587,9 @@ def build_manifest(
     if missing:
         raise PrepFailure(MANIFEST_INVALID, f"manifest artifacts missing: {', '.join(missing)}")
     keys = artifact_keys(project_id, area_id, network_revision_id)
+    roles = [*ARTIFACT_ROLES, *(r for r in OPTIONAL_ARTIFACT_ROLES if r in artifact_bytes)]
     document = {
-        "schemaVersion": SCHEMA_VERSION,
+        "schemaVersion": MANIFEST_SCHEMA_VERSION,
         "projectId": project_id,
         "areaId": area_id,
         "networkRevisionId": network_revision_id,
@@ -572,8 +619,10 @@ def build_manifest(
                 "bytes": len(artifact_bytes[role]),
                 "checksum": sha256_checksum(artifact_bytes[role]),
             }
-            for role in ARTIFACT_ROLES
+            for role in roles
         ],
     }
+    if quality is not None:
+        document["quality"] = dict(quality)
     _validate_contract("NetworkRevisionManifest", document)
     return document

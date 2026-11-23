@@ -39,7 +39,9 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
 
+import { ecrAuthTokenStatement } from './ecr-auth-token.js';
 import type { Digest, InfraConfig } from '../config.js';
+import { checkPhysicalName } from '../naming.js';
 import type { JobId } from '../permissions.js';
 
 /**
@@ -133,7 +135,13 @@ export class FargateJob extends Construct {
     // (3.1). Data statements come from the caller (rendered from PERMISSIONS);
     // the construct adds nothing to the task role and only the own-log-group
     // write to the execution role.
+    //
+    // Both roles carry the physical name `SimTJ-<Env>-<job>-{task,execution}-role`.
+    // The state machine's `iam:PassRole` grant (PERMISSIONS `{ kind: 'role' }`)
+    // is rendered from that name; with CloudFormation-generated names the grant
+    // matched no role and every `ecs:RunTask` failed with AccessDenied.
     this.taskRole = new iam.Role(this, 'TaskRole', {
+      roleName: checkPhysicalName('mixedCase', `${config.envPrefix}${job}-task-role`, config.env),
       assumedBy: new iam.ServicePrincipal('ecs-tasks.amazonaws.com'),
       description: `SimTJ ${config.env} ${job} task role`,
     });
@@ -142,12 +150,21 @@ export class FargateJob extends Construct {
     }
 
     this.executionRole = new iam.Role(this, 'ExecutionRole', {
+      roleName: checkPhysicalName(
+        'mixedCase',
+        `${config.envPrefix}${job}-execution-role`,
+        config.env,
+      ),
       assumedBy: new iam.ServicePrincipal('ecs-tasks.amazonaws.com'),
       description: `SimTJ ${config.env} ${job} execution role`,
     });
     for (const statement of props.executionStatements) {
       this.executionRole.addToPolicy(statement);
     }
+    // The registry authorization token has no resource form (`Resource: "*"`);
+    // ECS needs it to pull the image. BatchGetImage / GetDownloadUrlForLayer
+    // stay repository-scoped in the `<job>-execution` PERMISSIONS entry.
+    this.executionRole.addToPolicy(ecrAuthTokenStatement());
 
     // The job's log group, retained for this Environment's window (5.12). The
     // group is destroyed with the stack in dev and retained in demo, matching

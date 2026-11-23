@@ -3,7 +3,7 @@
 // itself is covered by the browser suite because jsdom has no WebGL.
 import { must } from './testing/fixtures';
 import { ROLES, authorize, type Role } from '@simtj/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyPatchSet } from './testing/fixtures';
@@ -45,17 +45,42 @@ async function editPhase(user: ReturnType<typeof userEvent.setup>, value: string
 describe('Feature: 2d-editor load (Requirements 1.1 to 1.5, 1.8, 13.3)', () => {
   it('loads the scenario head, the area and four artifacts through the Api_Client and one fetch each', async () => {
     const view = await open();
-    expect(view.api.calls.map((c) => c.id).sort()).toEqual([
+    // The zone reads (19.1) follow the network load and never hold up the overlay.
+    await screen.findByText('Places zones-test0001');
+    await waitFor(() => {
+      expect(view.api.calls.some((c) => c.id === 'runs.list')).toBe(true);
+    });
+    const network = [
       'areas.get',
+      'network.artifact',
       'network.artifact',
       'network.artifact',
       'network.featureIndex',
       'scenarios.get',
       'versions.artifact',
       'versions.get',
-    ]);
-    // The only fetch is the presigned artifact: no credentials, no custom headers.
-    expect(view.fetched.urls).toHaveLength(4);
+    ];
+    const zones = [
+      'demandRevisions.artifact',
+      'demandRevisions.get',
+      'zoneSets.artifact',
+      'zoneSets.get',
+      'zoneSets.list',
+    ];
+    expect(view.api.calls.map((c) => c.id).sort()).toEqual(
+      // The top bar's latest-run chip also reads the scenario's runs.
+      [...network, ...zones, 'runs.list'].sort(),
+    );
+    // The network artifacts come first; the overlay does not wait for the zone reads.
+    const firstZoneRead = view.api.calls.findIndex((c) => zones.includes(c.id));
+    expect(
+      view.api.calls
+        .slice(0, firstZoneRead)
+        .map((c) => c.id)
+        .sort(),
+    ).toEqual(network);
+    // The only fetches are presigned artifacts: no credentials, no custom headers.
+    expect(view.fetched.urls).toHaveLength(7);
     for (const init of view.fetched.init) {
       expect(init).toEqual({ credentials: 'omit', method: 'GET' });
     }
@@ -67,7 +92,7 @@ describe('Feature: 2d-editor load (Requirements 1.1 to 1.5, 1.8, 13.3)', () => {
     expect(await screen.findByText("This map does not match the scenario's network.")).toBeTruthy();
     expect(screen.getByText(/Reference:/)).toBeTruthy();
     expect(screen.queryByRole('listbox')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Save as new version' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Apply changes' })).toBeNull();
   });
 
   it('shows the error copy with Try again when an artifact request fails (1.8)', async () => {
@@ -102,7 +127,7 @@ describe('Feature: 2d-editor feature list and Inspector (Requirements 8.4 to 8.7
     await open();
     const options = within(screen.getByRole('listbox'))
       .getAllByRole('option')
-      .map((o) => o.textContent);
+      .map((o) => o.childNodes[0]?.textContent);
     expect(options).toContain('Road segment: Avenida Revolución');
     expect(options).toContain('Road segment: Calle Segunda');
     // -E is the twin side; F lies outside the study area box.
@@ -118,7 +143,7 @@ describe('Feature: 2d-editor feature list and Inspector (Requirements 8.4 to 8.7
     expect(
       within(screen.getByRole('listbox'))
         .getAllByRole('option')
-        .map((o) => o.textContent),
+        .map((o) => o.childNodes[0]?.textContent),
     ).toEqual(['Road segment: Calle Segunda']);
   });
 
@@ -149,41 +174,39 @@ describe('Feature: 2d-editor feature list and Inspector (Requirements 8.4 to 8.7
     await open();
     await user.click(screen.getByRole('option', { name: 'Intersection: a' }));
     expect(screen.getByText('This intersection has no traffic signal.')).toBeTruthy();
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('table', { name: 'Signal phases' })).toBeNull();
   });
 });
 
 describe('Feature: 2d-editor direction controls (Requirements 2.1 to 2.3)', () => {
-  it('records a direction change and "Reverse direction" is disabled for two-way (2.3)', async () => {
+  it('offers Current and both one-way directions for a two-way baseline, and says what changes (2.3)', async () => {
     const user = userEvent.setup();
     await open();
     // E has a twin, so its base is two-way.
-    await user.click(screen.getByRole('option', { name: 'Road segment: Avenida Revolución' }));
-    expect(screen.getByRole('radio', { name: 'Two-way' }).matches(':checked')).toBe(true);
-    expect(screen.getByRole('button', { name: 'Reverse direction' }).matches(':disabled')).toBe(
-      true,
-    );
-    expect(screen.getByText('Two-way road segments cannot be reversed.')).toBeTruthy();
+    await user.click(screen.getByRole('option', { name: /^Road segment: Avenida Revolución/ }));
+    expect(screen.getByRole('radiogroup', { name: 'Direction of travel' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Current' }).matches(':checked')).toBe(true);
+    expect(screen.getByText('No change from the baseline (Two-way).')).toBeTruthy();
     await user.click(screen.getByRole('radio', { name: 'One-way (forward)' }));
     expect(screen.getByRole('radio', { name: 'One-way (forward)' }).matches(':checked')).toBe(true);
-    expect(screen.getByRole('button', { name: 'Reverse direction' }).matches(':disabled')).toBe(
-      false,
-    );
+    expect(screen.getByText('Baseline: Two-way. Planned: One-way (forward).')).toBeTruthy();
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
     // The planned change is described without any traffic value.
     expect(screen.getByText('Planned changes, not simulated')).toBeTruthy();
+    // "Current" restores the baseline direction.
+    await user.click(screen.getByRole('radio', { name: 'Current' }));
+    expect(screen.getByText('No change from the baseline (Two-way).')).toBeTruthy();
   });
 });
-
 describe('Feature: 2d-editor signal controls (Requirements 3.1, 3.3)', () => {
   it('shows base and planned durations and the total cycle', async () => {
     const user = userEvent.setup();
     await open();
     await selectJunctionB(user);
     expect(screen.getByRole('table', { name: 'Signal phases' })).toBeTruthy();
-    expect(screen.getByText('Total cycle length: 40 seconds')).toBeTruthy();
+    expect(screen.getByText('Cycle total: 40 s (baseline 40 s)')).toBeTruthy();
     await editPhase(user, '25');
-    expect(screen.getByText('Total cycle length: 45 seconds')).toBeTruthy();
+    expect(screen.getByText('Cycle total: 45 s (baseline 40 s)')).toBeTruthy();
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
   });
 
@@ -282,11 +305,9 @@ describe('Feature: 2d-editor issues and Run_Gate (Requirements 6.1 to 6.6, 12.1 
       screen.getByText('The signal cycle at b must be between 30 and 300 seconds.'),
     ).toBeTruthy();
     expect(screen.getByText('Fix 1 errors before saving.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save as new version' }).matches(':disabled')).toBe(
-      true,
-    );
+    expect(screen.getByRole('button', { name: 'Apply changes' }).matches(':disabled')).toBe(true);
     expect(screen.getByText('Save your changes first.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Show on map' }));
+    await user.click(screen.getByRole('button', { name: 'Show b on the map' }));
     expect(view.bus.get('editor.runGate')).toMatchObject({ visible: true, enabled: false });
   });
 
@@ -314,11 +335,11 @@ describe('Feature: 2d-editor per-role controls (Requirements 15.2 to 15.11, 16.6
       }).allowed;
       const user = userEvent.setup();
       const view = await open({ role });
-      await user.click(screen.getByRole('option', { name: 'Road segment: Calle Segunda' }));
+      await user.click(screen.getByRole('option', { name: /^Road segment: Calle Segunda/ }));
       const has = (name: string): boolean => screen.queryByRole('button', { name }) !== null;
       // A denied control is not in the DOM at all (15.7).
       expect(screen.queryAllByRole('radio').length > 0).toBe(canSave);
-      expect(has('Save as new version')).toBe(canSave);
+      expect(has('Apply changes')).toBe(canSave);
       expect(has('Undo')).toBe(canSave);
       expect(has('Redo')).toBe(canSave);
       expect(has('New bus route')).toBe(canSave);
@@ -349,13 +370,13 @@ describe('Feature: 2d-editor per-role controls (Requirements 15.2 to 15.11, 16.6
     expect(screen.queryByText('Unsaved changes')).toBeNull();
   });
 
-  it('focus order is feature list, Inspector, issue list, save controls', async () => {
+  it('focus order is top bar (save controls), feature list, Inspector, issue list', async () => {
     await open();
     const order = [
+      screen.getByRole('toolbar'),
       screen.getByRole('listbox'),
       screen.getByRole('heading', { name: 'Selected feature' }),
       screen.getByRole('heading', { name: 'Checks' }),
-      screen.getByRole('toolbar'),
     ];
     for (let i = 1; i < order.length; i += 1) {
       expect(
@@ -381,7 +402,7 @@ describe('Feature: 2d-editor save, conflict and guard (Requirements 5.5 to 5.9, 
     const view = await open();
     await selectJunctionB(user);
     await editPhase(user, '25');
-    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     await waitFor(() => {
       expect(capture.spoken).toContain('Saved as version v000002.');
     });
@@ -432,7 +453,7 @@ describe('Feature: 2d-editor save, conflict and guard (Requirements 5.5 to 5.9, 
     });
     await selectJunctionB(user);
     await editPhase(user, '25');
-    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Someone saved a newer version',
     });
@@ -454,7 +475,7 @@ describe('Feature: 2d-editor save, conflict and guard (Requirements 5.5 to 5.9, 
     const view = await open({ scene: { saveResponse: () => errorResult('VERSION_CONFLICT') } });
     await selectJunctionB(user);
     await editPhase(user, '25');
-    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Someone saved a newer version',
     });
@@ -476,7 +497,7 @@ describe('Feature: 2d-editor save, conflict and guard (Requirements 5.5 to 5.9, 
     await open({ scene: { saveResponse: () => errorResult('VERSION_CONFLICT') } });
     await selectJunctionB(user);
     await editPhase(user, '25');
-    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Someone saved a newer version',
     });
@@ -494,7 +515,7 @@ describe('Feature: 2d-editor save, conflict and guard (Requirements 5.5 to 5.9, 
     await open({ scene: { saveResponse: () => errorResult('FORBIDDEN', { status: 403 }) } });
     await selectJunctionB(user);
     await editPhase(user, '25');
-    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     expect(await screen.findByText(/Reference:/)).toBeTruthy();
     expect(screen.queryByText('server text that must never be shown')).toBeNull();
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
@@ -513,7 +534,7 @@ describe('Feature: 2d-editor save, conflict and guard (Requirements 5.5 to 5.9, 
     });
     await selectJunctionB(user);
     await editPhase(user, '25');
-    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
     await waitFor(() => {
       expect(view.api.calls.filter((c) => c.id === 'versions.create')).toHaveLength(2);
@@ -537,7 +558,7 @@ describe('Feature: 2d-editor save, conflict and guard (Requirements 5.5 to 5.9, 
     });
     await selectJunctionB(user);
     await editPhase(user, '25');
-    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     expect(await screen.findByText(/Reference:/)).toBeTruthy();
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
   });
@@ -597,10 +618,8 @@ describe('Feature: 2d-editor save, conflict and guard (Requirements 5.5 to 5.9, 
         : original(endpoint as never, args as never);
     await selectJunctionB(user);
     await editPhase(user, '25');
-    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
-    expect(screen.getByRole('button', { name: 'Save as new version' }).matches(':disabled')).toBe(
-      true,
-    );
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
+    expect(screen.getByRole('button', { name: 'Apply changes' }).matches(':disabled')).toBe(true);
     expect(screen.getByLabelText('Phase phase-0 duration (seconds)').matches(':disabled')).toBe(
       true,
     );
@@ -617,5 +636,35 @@ describe('Feature: 2d-editor router prerequisite (G-08)', () => {
     await selectJunctionB(user);
     await editPhase(user, '25');
     expect(screen.queryByRole('alertdialog', { name: 'Unsaved changes' })).toBeNull();
+  });
+});
+describe('Feature: 2d-editor visual controls (R28 phase 2)', () => {
+  it('a phase slider shows the live cycle total and commits one undo step on blur', async () => {
+    const user = userEvent.setup();
+    await open();
+    await selectJunctionB(user);
+    const slider = await screen.findByRole('slider', { name: /Phase phase-0 duration/ });
+    expect(slider.getAttribute('min')).toBe('1');
+    expect(slider.getAttribute('max')).toBe('300');
+    expect(screen.getByRole('img', { name: 'Phase strip preview' })).toBeTruthy();
+    fireEvent.change(slider, { target: { value: '25' } });
+    // Live total before anything is committed.
+    expect(screen.getByText('Cycle total: 45 s (baseline 40 s)')).toBeTruthy();
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    fireEvent.blur(slider);
+    expect(screen.getByText('Unsaved changes')).toBeTruthy();
+    expect(screen.getByText('+5 s vs baseline')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+  });
+  it('a headway slider commits a bus route change and says what changed', async () => {
+    const user = userEvent.setup();
+    await open();
+    await user.selectOptions(screen.getByLabelText('Bus route'), 'osm-route-1');
+    const slider = screen.getByRole('slider', { name: /Headway: every/ });
+    fireEvent.change(slider, { target: { value: '15' } });
+    fireEvent.blur(slider);
+    expect(screen.getByText('Unsaved changes')).toBeTruthy();
+    expect(screen.getByText(/Baseline: \d+ min\. Planned: 15 min\./)).toBeTruthy();
   });
 });

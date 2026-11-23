@@ -74,6 +74,7 @@ import {
 } from '../lib/permissions.js';
 import { S3_PATTERNS } from '../lib/s3-prefixes.js';
 import { AgentsStack } from '../lib/stacks/agents-stack.js';
+import { ImagesStack } from '../lib/stacks/images-stack.js';
 import { ApiStack } from '../lib/stacks/api-stack.js';
 import { AuthStack } from '../lib/stacks/auth-stack.js';
 import { CostStack } from '../lib/stacks/cost-stack.js';
@@ -130,13 +131,18 @@ function buildApp(env: Env): BuiltApp {
   const app = new App();
 
   const auth = new AuthStack(app, `${prefix}Auth`, { config });
-  const agents = new AgentsStack(app, `${prefix}Agents`, { config });
+  const images = new ImagesStack(app, `${prefix}Images`, { config });
+  const agents = new AgentsStack(app, `${prefix}Agents`, {
+    config,
+    repositories: { planning: images.planningRepository, evaluation: images.evaluationRepository },
+  });
   const network = new NetworkStack(app, `${prefix}Network`, { config });
   const storage = new StorageStack(app, `${prefix}Storage`, { config });
   const metadata = new MetadataStack(app, `${prefix}Metadata`, { config });
   const cost = new CostStack(app, `${prefix}Cost`, { config });
   const simulation = new SimulationStack(app, `${prefix}Simulation`, {
     config,
+    sumoRepository: images.sumoRepository,
     ownerSpec: 'simulation-lifecycle',
     vpc: network.vpc,
     taskSecurityGroup: network.taskSecurityGroup,

@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/goal"
+  ],
+  "fieldCodes": {
+    "/goal": "REQUIRED"
+  },
+  "criteria": [
+    "14.7"
+  ],
+  "refinements": []
+}

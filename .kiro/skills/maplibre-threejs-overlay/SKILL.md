@@ -123,8 +123,13 @@ render({ modelViewProjectionMatrix }) {
   then `mesh.instanceMatrix.needsUpdate = true`. Reuse one scratch `Matrix4`,
   `Vector3` and `Quaternion`; allocate nothing per vehicle per frame.
 - Set `instanceMatrix.setUsage(THREE.DynamicDrawUsage)`.
-- Low-poly box or wedge geometry is enough. Do not load GLB models for MVP; the
-  project has no asset pipeline and buildings come from the tile style.
+- glTF/GLB models are allowed (ADR-014 in `docs/ARCHITECTURE_V2.md`). Use only
+  CC0 or per-asset approved licences, record each file in the feature's
+  `assets/LICENSES.md`, load models when 3D playback opens (not at app start),
+  and keep them instanced: take the mesh geometry and material from the loaded
+  model and draw it with one `InstancedMesh` per model variant. Scale each
+  vehicle model to its SUMO vType length. Buildings still come from the tile
+  style. Box geometry remains the fallback when a model fails to load.
 - Colour per instance with `setColorAt` only where a non-colour cue also exists
   (accessibility rule in the spec).
 

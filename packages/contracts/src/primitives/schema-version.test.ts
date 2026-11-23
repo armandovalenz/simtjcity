@@ -8,9 +8,18 @@ import {
 } from './schema-version.js';
 
 describe('schemaVersion', () => {
-  it('starts every document contract at 1.0.0', () => {
+  it('starts every document contract at 1.0.0, except the ones a CHANGELOG entry raised', () => {
     expect(Object.keys(CURRENT_SCHEMA_VERSION)).toEqual([...DOCUMENT_CONTRACT_NAMES]);
-    expect(new Set(Object.values(CURRENT_SCHEMA_VERSION))).toEqual(new Set(['1.0.0']));
+    const raised = Object.entries(CURRENT_SCHEMA_VERSION).filter(([, v]) => v !== '1.0.0');
+    // NetworkRevisionManifest 1.1.0 adds the optional `sidewalks` artifact role (DC-46).
+    expect(raised).toEqual([['NetworkRevisionManifest', '1.1.0']]);
+  });
+  it('NetworkRevisionManifest reads 1.0.x and 1.1.x and rejects 1.2.0', () => {
+    const field = schemaVersionField('NetworkRevisionManifest');
+    for (const good of ['1.0.0', '1.0.7', '1.1.0', '1.1.3']) {
+      expect(field.safeParse(good).success, good).toBe(true);
+    }
+    for (const bad of ['1.2.0', '2.0.0']) expect(field.safeParse(bad).success, bad).toBe(false);
   });
 
   it('builds the reader pattern from the reader version', () => {

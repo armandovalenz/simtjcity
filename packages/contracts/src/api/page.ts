@@ -19,9 +19,12 @@ import { AllowlistUserSchema } from '../access/allowlist.js';
 import { CursorSchema } from '../access/member-view.js';
 import { boundedArray, boundedInt } from '../primitives/bounded.js';
 import { ID_SCHEMAS } from '../primitives/ids.js';
+import { ZoneSetPointerSchema } from '../demand/zone-set-pointer.js';
 import { ProjectSchema } from '../project/project.js';
+import { StudyAreaSchema } from '../project/study-area.js';
 import { RunSchema } from '../run/run.js';
 import { ScenarioSchema } from '../scenario/scenario-version.js';
+import { DemandPointerViewSchema } from './views.js';
 
 /** `limit` in 1..MAX_PAGE_LIMIT. */
 export const PageLimitSchema = boundedInt(1, 'MAX_PAGE_LIMIT');
@@ -94,3 +97,24 @@ export type RunPage = z.infer<typeof RunPageSchema>;
 export const ScenarioPageSchema = pageResponseSchema(ScenarioSchema);
 
 export type ScenarioPage = z.infer<typeof ScenarioPageSchema>;
+
+/**
+ * `GET /projects/{projectId}/areas` response (2d-editor G-03, DC-36): a page of
+ * `StudyArea` documents with `nextCursor`.
+ */
+export const StudyAreaPageSchema = pageResponseSchema(StudyAreaSchema);
+export type StudyAreaPage = z.infer<typeof StudyAreaPageSchema>;
+
+/**
+ * `GET …/areas/{areaId}/zone-sets` response (2d-editor G-03, DC-36): a page of
+ * `ZoneSetPointer` documents, newest first, with `nextCursor`.
+ */
+export const ZoneSetPageSchema = pageResponseSchema(ZoneSetPointerSchema);
+export type ZoneSetPage = z.infer<typeof ZoneSetPageSchema>;
+
+/**
+ * `GET /projects/{projectId}/demand-revisions` response (2d-editor G-03, DC-36): a page
+ * of `DemandPointerView` documents with `nextCursor`.
+ */
+export const DemandRevisionPageSchema = pageResponseSchema(DemandPointerViewSchema);
+export type DemandRevisionPage = z.infer<typeof DemandRevisionPageSchema>;

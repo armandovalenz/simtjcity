@@ -15,6 +15,8 @@ export interface ClockSnapshot {
   readonly timeTicks: number;
   readonly timeSeconds: number;
   readonly speed: PlaybackSpeed;
+  /** Repeat (Requirement 18): with it on, time wraps at the duration instead of pausing. */
+  readonly loop: boolean;
   /** The user wants playback (Playing or PlayPending). */
   readonly playIntent: boolean;
   /** The chunk for the current time is not decoded yet (8.9). */
@@ -37,6 +39,14 @@ export interface SimulationClock {
   /** No-op unless `isPlaying`; ignores a delta that is not finite and positive (4.3, 4.4). */
   advance(wallDeltaSeconds: number): void;
   setBlocked(blocked: boolean): void;
+  /**
+   * Holds time while the Loading_Overlay covers the map (26.1): like `setBlocked` no time advances
+   * and `isPlaying` is false, but the chunk loader does not own it, so neither undoes the other.
+   * `snapshot().blocked` is true while either is set.
+   */
+  setHeld(held: boolean): void;
+  /** Requirement 18. Changes no other field and fires only when the value changes. */
+  setLoop(on: boolean): void;
   setSampleInterval(seconds: number): void;
   snapshot(): ClockSnapshot;
   /** Fires on play state, speed, seek, step and block changes, not on each `advance`. */
@@ -62,19 +72,22 @@ export function createSimulationClock(o: {
   let sampleTicks = Math.max(1, toTicks(o.sampleIntervalSeconds ?? 1));
   let speed: PlaybackSpeed = o.speed ?? 1;
   let timeTicks = 0;
+  let loop = false;
   /** Remainder, in quarter-ticks, of the speed multiplication. Reset on seek, step, setSpeed. */
   let remainder = 0;
   let playIntent = false;
   let blocked = false;
+  let held = false;
   const listeners = new Set<(s: ClockSnapshot) => void>();
 
   const snapshot = (): ClockSnapshot => ({
     timeTicks,
     timeSeconds: timeTicks / TICKS_PER_SECOND,
     speed,
+    loop,
     playIntent,
-    blocked,
-    isPlaying: playIntent && !blocked,
+    blocked: blocked || held,
+    isPlaying: playIntent && !blocked && !held,
     durationSeconds: durationTicks / TICKS_PER_SECOND,
   });
   const notify = (): void => {
@@ -125,12 +138,19 @@ export function createSimulationClock(o: {
       notify();
     },
     advance(wallDeltaSeconds) {
-      if (!(playIntent && !blocked)) return;
+      if (!(playIntent && !blocked && !held)) return;
       if (!Number.isFinite(wallDeltaSeconds) || wallDeltaSeconds <= 0) return;
       const total = toTicks(wallDeltaSeconds) * (speed * QUARTERS) + remainder;
       const simTicks = Math.floor(total / QUARTERS);
       remainder = total - simTicks * QUARTERS;
-      timeTicks = Math.min(durationTicks, timeTicks + simTicks);
+      const raw = timeTicks + simTicks;
+      if (loop && durationTicks > 0) {
+        // The wrap keeps playIntent and the remainder, so time stays an exact integer
+        // function of total wall ticks (18.3, 18.5). It fires no callback (18.6).
+        timeTicks = raw % durationTicks;
+        return;
+      }
+      timeTicks = Math.min(durationTicks, raw);
       if (timeTicks >= durationTicks) {
         playIntent = false;
         remainder = 0;
@@ -140,6 +160,16 @@ export function createSimulationClock(o: {
     setBlocked(next) {
       if (blocked === next) return;
       blocked = next;
+      notify();
+    },
+    setHeld(next) {
+      if (held === next) return;
+      held = next;
+      notify();
+    },
+    setLoop(on) {
+      if (loop === on) return;
+      loop = on;
       notify();
     },
     setSampleInterval(seconds) {

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "1.0.1",
+  "networkRevisionId": "net-001",
+  "zoneSetRevisionId": "zones-001",
+  "assumptionsVersion": "default-demand-1.0.0",
+  "internalZoneId": "zone-internalllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll",
+  "gatewayEdges": [
+    {
+      "edgeId": "edge-0",
+      "zoneId": "zone-gw-north-1",
+      "direction": "IN"
+    }
+  ]
+}

@@ -96,7 +96,12 @@ export const VEHICLE_MESH_SPECS: Readonly<Record<GroupKey, VehicleMeshSpec>> = O
     part(l, 0.72, 2.55, 3.5, -0.14, 0.5),
   ]),
   coach: spec('coach', coachLength, '#009E73', (l) => [part(l, 1.0, 2.55, 3.0, 0, 0.6)]),
-  bus: spec('bus', TRANSIT_BUS_LENGTH_METERS, '#56B4E9', (l) => [part(l, 1.0, 2.55, 2.6, 0, 0.6)]),
+  // A body plus a roof unit, so a bus differs from a truck in outline and not only in color
+  // (3d-sumo-scene Requirement 11.1, 11.2). The length still comes from the contract.
+  bus: spec('bus', TRANSIT_BUS_LENGTH_METERS, '#56B4E9', (l) => [
+    part(l, 1.0, 2.55, 2.4, 0, 0.6),
+    part(l, 0.5, 1.8, 0.35, -0.1, 3.0),
+  ]),
   bicycle: spec('bicycle', bicycleLength, '#999933', (l) => [part(l, 1.0, 0.6, 1.7, 0, 0)]),
   [GENERIC_GROUP]: spec(GENERIC_GROUP, 4.0, '#BBBBBB', (l) => [part(l, 1.0, 2.0, 2.0, 0, 0)]),
 });

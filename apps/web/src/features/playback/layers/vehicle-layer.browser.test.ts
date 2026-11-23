@@ -6,6 +6,7 @@ import { buildTrackWindow } from '@simtj/playback';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createVehicleLayer, type VehicleLayer } from './vehicle-layer';
 import { LAYER_IDS } from './layer-ids';
+import { drawnCount, drawnMatrices, drawnTotal } from '../testing/vehicle-instances';
 
 const ORIGIN = [-117.0175, 32.525] as const;
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -71,11 +72,13 @@ function mount(
     onUnknownTypes: () => undefined,
     onFrameStats: () => undefined,
     nowMs: () => 0,
+    // These tests are about the box path and its draw-call bound; the models have their own file.
+    useModels: false,
   });
   layer.onAdd?.({ getCanvas: () => canvas } as unknown as MlMap, gl);
   const frame = (): void => {
-    layer.prerender?.(gl, { modelViewProjectionMatrix: IDENTITY } as never);
-    layer.render(gl, { modelViewProjectionMatrix: IDENTITY } as never);
+    layer.prerender?.(gl, { defaultProjectionData: { mainMatrix: IDENTITY } } as never);
+    layer.render(gl, { defaultProjectionData: { mainMatrix: IDENTITY } } as never);
   };
   const h: Harness = {
     layer,
@@ -113,7 +116,7 @@ describe('Vehicle_Layer', () => {
     h.layer.setTrackWindow(windowOf(types));
     h.frame();
     expect(h.layer.renderer()?.info.render.calls).toBe(3);
-    const counts = [...h.layer.meshes().values()].map((m) => m.count).reduce((a, b) => a + b, 0);
+    const counts = drawnTotal(h.layer);
     expect(counts).toBe(n);
   });
 
@@ -121,12 +124,12 @@ describe('Vehicle_Layer', () => {
     const h = mount();
     h.layer.setTrackWindow(windowOf(['passenger', 'passenger', 'passenger', 'bus']));
     h.frame();
-    expect(h.layer.meshes().get('passenger')?.count).toBe(3);
-    expect(h.layer.meshes().get('bus')?.count).toBe(1);
+    expect(drawnCount(h.layer, 'passenger')).toBe(3);
+    expect(drawnCount(h.layer, 'bus')).toBe(1);
     h.layer.setShownLimit(2);
     h.layer.invalidate();
     h.frame();
-    const shown = [...h.layer.meshes().values()].reduce((a, m) => a + m.count, 0);
+    const shown = drawnTotal(h.layer);
     expect(shown).toBe(2);
   });
 
@@ -135,8 +138,7 @@ describe('Vehicle_Layer', () => {
     const h = mount({ elevation: () => sampler });
     h.layer.setTrackWindow(windowOf(['passenger']));
     const z = (): number => {
-      const mesh = h.layer.meshes().get('passenger');
-      return mesh?.instanceMatrix.array[14] ?? Number.NaN;
+      return drawnMatrices(h.layer, 'passenger')[0]?.[14] ?? Number.NaN;
     };
     h.frame();
     expect(z()).toBe(0);
@@ -169,23 +171,14 @@ describe('Vehicle_Layer', () => {
     h.layer.setTrackWindow(windowOf(['passenger', 'passenger']));
     h.setTime(3);
     h.frame();
-    const first = Array.from(h.layer.meshes().get('passenger')?.instanceMatrix.array ?? []).slice(
-      0,
-      32,
-    );
+    const first = drawnMatrices(h.layer, 'passenger').flat().slice(0, 32);
     h.setTime(8);
     h.frame();
-    const moved = Array.from(h.layer.meshes().get('passenger')?.instanceMatrix.array ?? []).slice(
-      0,
-      32,
-    );
+    const moved = drawnMatrices(h.layer, 'passenger').flat().slice(0, 32);
     expect(moved).not.toEqual(first);
     h.setTime(3);
     h.frame();
-    const again = Array.from(h.layer.meshes().get('passenger')?.instanceMatrix.array ?? []).slice(
-      0,
-      32,
-    );
+    const again = drawnMatrices(h.layer, 'passenger').flat().slice(0, 32);
     expect(again).toEqual(first);
   });
 

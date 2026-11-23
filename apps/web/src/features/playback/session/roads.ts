@@ -13,18 +13,14 @@ export interface RoadFeature {
   id: string;
   kind: 'edge' | 'junction';
   name: string | null;
-  /** Edge attributes the Road_Guard reads (Requirement 16); absent when the artifact omits them. */
-  laneCount?: number;
-  allowsVehicles?: boolean;
-  allowsBus?: boolean;
-  fromJunctionId?: string;
-  toJunctionId?: string;
   geometry:
     | { type: 'LineString'; coordinates: readonly Position[] }
     | { type: 'Point'; coordinates: Position };
 }
 
 export interface RoadsIndex {
+  /** Set by `useRoads` from the scenario; the sidewalks request needs it (23.28). */
+  areaId?: string;
   features: readonly RoadFeature[];
   byKey: ReadonlyMap<string, RoadFeature>;
 }
@@ -50,16 +46,6 @@ export function parseRoads(json: unknown): RoadsIndex | null {
     if (typeof f.id !== 'string' || (kind !== 'edge' && kind !== 'junction')) continue;
     const g = f.geometry;
     const name = typeof f.properties?.['name'] === 'string' ? f.properties['name'] : null;
-    const p = f.properties ?? {};
-    const attrs: Partial<RoadFeature> = {
-      ...(typeof p['laneCount'] === 'number' && Number.isFinite(p['laneCount'])
-        ? { laneCount: p['laneCount'] }
-        : {}),
-      ...(typeof p['allowsVehicles'] === 'boolean' ? { allowsVehicles: p['allowsVehicles'] } : {}),
-      ...(typeof p['allowsBus'] === 'boolean' ? { allowsBus: p['allowsBus'] } : {}),
-      ...(typeof p['fromJunctionId'] === 'string' ? { fromJunctionId: p['fromJunctionId'] } : {}),
-      ...(typeof p['toJunctionId'] === 'string' ? { toJunctionId: p['toJunctionId'] } : {}),
-    };
     if (
       g?.type === 'LineString' &&
       Array.isArray(g.coordinates) &&
@@ -69,7 +55,6 @@ export function parseRoads(json: unknown): RoadsIndex | null {
         id: f.id,
         kind,
         name,
-        ...attrs,
         geometry: { type: 'LineString', coordinates: g.coordinates },
       });
     } else if (g?.type === 'Point' && isPosition(g.coordinates)) {

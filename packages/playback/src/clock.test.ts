@@ -94,3 +94,104 @@ describe('frameDeltaTicks', () => {
     expect(frameDeltaTicks(2000, 1000)).toBe(0);
   });
 });
+describe('Simulation_Clock loop (Requirement 18)', () => {
+  it('wraps at the duration with Repeat on and keeps playing (18.3)', () => {
+    const c = createSimulationClock({ durationSeconds: 120 });
+    c.setLoop(true);
+    c.seek(119.9);
+    c.play();
+    c.advance(0.25);
+    const s = c.snapshot();
+    expect(s.timeTicks).toBe(150_000);
+    expect(s.isPlaying).toBe(true);
+    expect(s.loop).toBe(true);
+  });
+  it('pauses at the duration with Repeat off (18.4)', () => {
+    const c = createSimulationClock({ durationSeconds: 120 });
+    c.seek(119.9);
+    c.play();
+    c.advance(0.25);
+    expect(c.snapshot()).toMatchObject({ timeSeconds: 120, playIntent: false, loop: false });
+  });
+  it('reaching the duration exactly gives 0 with Repeat on', () => {
+    const c = createSimulationClock({ durationSeconds: 120 });
+    c.setLoop(true);
+    c.seek(119.5);
+    c.play();
+    c.advance(0.5);
+    expect(c.snapshot()).toMatchObject({ timeTicks: 0, playIntent: true });
+  });
+  it('setLoop(true) while paused at the end then play() restarts at 0', () => {
+    const c = createSimulationClock({ durationSeconds: 120 });
+    c.seek(120);
+    c.setLoop(true);
+    c.play();
+    expect(c.snapshot()).toMatchObject({ timeTicks: 0, isPlaying: true });
+  });
+  it('ignores Repeat when the duration is 0', () => {
+    const c = createSimulationClock({ durationSeconds: 0 });
+    c.setLoop(true);
+    c.play();
+    c.advance(1);
+    expect(c.snapshot().timeTicks).toBe(0);
+  });
+  it('setLoop leaves time, play state and speed unchanged', () => {
+    const c = createSimulationClock({ durationSeconds: 120 });
+    c.setSpeed(4);
+    c.seek(30);
+    c.play();
+    const before = c.snapshot();
+    c.setLoop(true);
+    expect({ ...c.snapshot(), loop: false }).toEqual(before);
+    expect(c.snapshot().loop).toBe(true);
+  });
+  it('fires no subscriber callback on a wrap (18.6)', () => {
+    const c = createSimulationClock({ durationSeconds: 10 });
+    c.setLoop(true);
+    c.play();
+    const fn = vi.fn();
+    c.subscribe(fn);
+    c.advance(0.2);
+    c.seek(9.9);
+    fn.mockClear();
+    c.advance(0.2);
+    expect(c.snapshot().timeSeconds).toBeCloseTo(0.1, 6);
+    expect(fn).not.toHaveBeenCalled();
+  });
+  it('carries the overshoot and the speed remainder across the wrap (18.5)', () => {
+    const c = createSimulationClock({ durationSeconds: 10, speed: 0.25 });
+    c.setLoop(true);
+    c.seek(9.999999);
+    c.play();
+    c.advance(0.000002); // 2 wall ticks at 0.25x: 0.5 tick, remainder kept
+    c.advance(0.000006); // 6 wall ticks: total 8 quarter-ticks = 2 ticks, one past the end
+    expect(c.snapshot().timeTicks).toBe(1);
+  });
+});
+
+describe('Simulation_Clock hold (26.1)', () => {
+  it('does not advance while held, resumes when released, and is independent of the chunk block', () => {
+    const c = createSimulationClock({ durationSeconds: 100 });
+    c.setHeld(true);
+    c.play();
+    c.advance(1);
+    expect(c.snapshot()).toMatchObject({ timeSeconds: 0, blocked: true, isPlaying: false });
+    c.setBlocked(true);
+    c.setHeld(false);
+    c.advance(1);
+    expect(c.snapshot().timeSeconds).toBe(0);
+    c.setBlocked(false);
+    c.advance(1);
+    expect(c.snapshot()).toMatchObject({ timeSeconds: 1, blocked: false, isPlaying: true });
+  });
+  it('notifies only when the hold changes', () => {
+    const c = createSimulationClock({ durationSeconds: 10 });
+    const fn = vi.fn();
+    c.subscribe(fn);
+    c.setHeld(false);
+    expect(fn).not.toHaveBeenCalled();
+    c.setHeld(true);
+    c.setHeld(true);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+});

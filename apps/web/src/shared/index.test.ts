@@ -40,6 +40,11 @@ describe('src/shared/index.ts', () => {
       'MapProvider',
       'useMap',
       'TERRAIN_SOURCE_ID',
+      'Icon',
+      'ICON_NAMES',
+      'Flag',
+      'Tooltip',
+      'IconButton',
     ];
     for (const name of expected) expect(shared, name).toHaveProperty(name);
   });

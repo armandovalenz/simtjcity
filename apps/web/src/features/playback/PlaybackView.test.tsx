@@ -2,7 +2,7 @@
 // that decodes the FAKE baseline chunk (testing/fixtures/baseline-fake/README.md), a manual timer.
 // The Three.js vehicle layer is replaced by a recording stub: its own tests run in real WebGL2
 // (layers/vehicle-layer.browser.test.ts).
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { PERMISSION_MATRIX, ROLES, type Role } from '@simtj/contracts';
 import { Component, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,12 +19,7 @@ import {
 } from './testing/harness';
 
 const webgl = vi.hoisted(() => ({ available: true }));
-const captured = vi.hoisted(() => ({
-  options: [] as Array<{
-    onError: (e: unknown) => void;
-    onFrameStats: (s: Record<string, unknown>) => void;
-  }>,
-}));
+const captured = vi.hoisted(() => ({ options: [] as Array<{ onError: (e: unknown) => void }> }));
 
 vi.mock('../../shared/map/maplibre', async () => {
   const { FakeMap: Fake } = await import('./testing/fake-map');
@@ -35,11 +30,7 @@ vi.mock('../../shared/map/maplibre', async () => {
 });
 vi.mock('./fallback/detect-webgl', () => ({ detectWebGL2: () => webgl.available }));
 vi.mock('./layers/vehicle-layer', () => ({
-  createVehicleLayer: (o: {
-    id: string;
-    onError: (e: unknown) => void;
-    onFrameStats: (s: Record<string, unknown>) => void;
-  }) => {
+  createVehicleLayer: (o: { id: string; onError: (e: unknown) => void }) => {
     captured.options.push(o);
     return {
       id: o.id,
@@ -49,6 +40,7 @@ vi.mock('./layers/vehicle-layer', () => ({
       setTrackWindow: vi.fn(),
       setShownLimit: vi.fn(),
       setTerrainOn: vi.fn(),
+      setSelection: vi.fn(),
       invalidate: vi.fn(),
       meshes: () => new Map(),
       renderer: () => null,
@@ -90,6 +82,8 @@ const map = (): FakeMap => {
 const SAMPLE = {
   runId: FAKE_RUN_ID,
   simTimeSeconds: 10,
+  part: 1,
+  partCount: 1,
   vehicles: [
     { vehicleId: 'v1', position: [-117.02, 32.52], speedMps: 5, headingDeg: 90 },
     { vehicleId: 'v2', position: [-117.019, 32.521], speedMps: 6, headingDeg: 90 },
@@ -266,7 +260,9 @@ describe('PlaybackView states', () => {
     renderPlayback({ role: 'simtj-admin' });
     await settle();
     expect(screen.getByRole('heading', { name: 'Scene summary' })).toBeTruthy();
-    expect(screen.getByText('REPLAY')).toBeTruthy();
+    // The summary and the map chip both say REPLAY; the summary is the one asserted here.
+    const summary = screen.getByRole('region', { name: 'Scene summary' });
+    expect(within(summary).getByText('REPLAY')).toBeTruthy();
   });
 
   it('a forbidden role (no grants) shows the FORBIDDEN copy and mounts no map (13.11)', async () => {
@@ -352,6 +348,16 @@ describe('live to replay hand-off', () => {
   });
 });
 
+describe('editor links', () => {
+  it('Open 2D view, Run simulation and Edit in 2D open the editor of the run scenario version', async () => {
+    renderPlayback({ role: 'simtj-admin' });
+    await settle();
+    const expected = `/projects/${PROJECT_ID}/editor?scenarioId=scn-fixture-zona-rio&versionId=v000001`;
+    for (const name of ['Open 2D view', 'Run simulation', 'Edit in 2D']) {
+      expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(expected);
+    }
+  });
+});
 describe('WebGL fallbacks', () => {
   it('no WebGL2 shows 11.2 with Open 2D view and mounts no map', async () => {
     webgl.available = false;
@@ -444,44 +450,5 @@ describe('locales', () => {
 
   it('keeps the plain URL route working (PLAYBACK_URL is used by the harness)', () => {
     expect(PLAYBACK_URL).toContain(FAKE_RUN_ID);
-  });
-});
-
-describe('Road_Guard (Requirement 16)', () => {
-  it('fetches the roads artifact for a replay, with no selection and no congestion layer (16.8)', async () => {
-    const h = renderPlayback({ role: 'simtj-admin' });
-    await settle();
-    expect(h.calls.some((c) => c.url.includes('/artifacts/roads'))).toBe(true);
-    expect(map().hasLayer('simtj-pb-vehicles')).toBe(true);
-  });
-
-  it('fails visibly and draws no vehicles when the roads cannot be loaded (16.8)', async () => {
-    renderPlayback({ role: 'simtj-admin', roads: 'missing' });
-    await settle();
-    expect(screen.getByText('Replay data could not be loaded.')).toBeTruthy();
-    expect(map().hasLayer('simtj-pb-vehicles')).toBe(false);
-  });
-
-  it('discloses the number of vehicles hidden by the guard in the Scene_Summary (16.9)', async () => {
-    const h = renderPlayback({ role: 'simtj-admin' });
-    await settle();
-    const options = captured.options.at(-1);
-    expect(options).toBeDefined();
-    act(() => {
-      options?.onFrameStats({
-        shownCount: 0,
-        totalCount: 0,
-        groups: { order: [], counts: new Map(), members: new Map() },
-        hiddenByRoadGuard: 3,
-      });
-    });
-    h.now.value += 1_000;
-    act(() => {
-      h.timers.tick();
-    });
-    await settle();
-    expect(screen.getByText('Vehicles hidden: off-road or broken trajectory')).toBeTruthy();
-    expect(screen.getByText('3')).toBeTruthy();
-    expect(screen.getByText(/Hidden vehicles are part of the simulation/)).toBeTruthy();
   });
 });

@@ -1,4 +1,4 @@
-// Properties 59 to 61 (DC-34): the citywide transit catalog keys.
+// Properties 59 to 61 (DC-47): the citywide transit catalog keys.
 // - Property 59: `parseKey` inverts every transit catalog builder.
 // - Property 60: a catalog version that is not `transit-catalog-` + 12 lowercase hex digits
 //   is rejected by every catalog builder with `KeyBuilderError('catalogVersion')`, and

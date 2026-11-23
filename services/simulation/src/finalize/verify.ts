@@ -2,6 +2,7 @@
 // zero proves nothing: a run is SUCCEEDED only when the manifest, its checksums, every listed
 // artifact, the fingerprint and the identity fields all check out. The checks run in a fixed
 // order and stop at the first failure, so the failure message names exactly one check.
+import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import {
   computeRunFingerprint,
@@ -13,6 +14,12 @@ import {
   type RunInputManifest,
   type Sha256Checksum,
 } from '@simtj/contracts';
+import {
+  checkSignalChunk,
+  expectedSignalChunks,
+  readGeometryTlsIds,
+  type ExpectedSignalChunk,
+} from './signals.js';
 
 export type VerifyCheck =
   | 'MANIFEST_MISSING'
@@ -23,6 +30,8 @@ export type VerifyCheck =
   | 'METRICS_CONTRACT'
   | 'TRAJECTORY_CONTRACT'
   | 'EDGE_METRICS_CONTRACT'
+  | 'SIGNAL_CONTRACT'
+  | 'SIGNAL_UNKNOWN_TLS'
   | 'FINGERPRINT'
   | 'FIELD_MISMATCH'
   | 'FAKE_ENGINE';
@@ -30,6 +39,25 @@ export type VerifyCheck =
 /** Reads one object by key; `null` when it does not exist. */
 export interface ObjectReader {
   get(key: string): Promise<Uint8Array | null>;
+  /** Opens one object as a byte stream; `null` when it does not exist. */
+  open(key: string): Promise<AsyncIterable<Uint8Array> | null>;
+}
+
+/** An `ObjectReader` over in-memory bytes (tests and local tools). */
+export function bytesReader(files: ReadonlyMap<string, Uint8Array>): ObjectReader {
+  return {
+    get: (key) => Promise.resolve(files.get(key) ?? null),
+    open: (key) => {
+      const body = files.get(key);
+      if (body === undefined) return Promise.resolve(null);
+      return Promise.resolve(
+        (async function* (): AsyncGenerator<Uint8Array> {
+          await Promise.resolve();
+          yield body;
+        })(),
+      );
+    },
+  };
 }
 
 export type VerifyResult =
@@ -56,8 +84,12 @@ export interface VerifyInput {
   readonly allowFakeEngine: boolean;
 }
 
-/** Chunks are verified with a concurrency of 8 (design). */
-export const CHUNK_VERIFY_CONCURRENCY = 8;
+/**
+ * Artifacts are verified with this many in flight. Each in-flight chunk holds its compressed
+ * bytes plus one gunzipped copy, so peak memory is bounded by this constant, not by the
+ * number or total size of the outputs.
+ */
+export const CHUNK_VERIFY_CONCURRENCY = 4;
 /** Upper bound for one gunzipped chunk, so a decompression bomb cannot exhaust memory. */
 export const MAX_CHUNK_BYTES = 256 * 1024 * 1024;
 
@@ -92,12 +124,71 @@ async function mapLimited<T, R>(
   return results;
 }
 
+type ArtifactOutcome =
+  | { readonly status: 'missing' }
+  | { readonly status: 'checksum' }
+  | {
+      readonly status: 'ok';
+      readonly body?: Uint8Array;
+      readonly chunkValid?: boolean;
+      /** A signal chunk: valid for this run and window, with the `tlsId`s it holds. */
+      readonly signal?: { readonly valid: boolean; readonly tlsIds: readonly string[] };
+    };
+
+/** True when a trajectory chunk gunzips within bounds and is a TrajectoryChunk of this run. */
+function chunkIsValid(gz: Uint8Array, runId: string): boolean {
+  try {
+    const json = gunzipSync(gz, { maxOutputLength: MAX_CHUNK_BYTES });
+    const chunk = parseContract('TrajectoryChunk', parseJson(json));
+    return chunk.ok && chunk.value.runId === runId;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Streams one object into a SHA-256 hash. Bytes are retained only when the caller needs them
+ * (`keep` for small metrics files, `chunkRunId` for a trajectory chunk that is validated and
+ * then released). An object with no retention needs memory for one stream buffer only.
+ */
+async function verifyArtifact(
+  reader: ObjectReader,
+  key: string,
+  expected: string,
+  need: {
+    readonly keep: boolean;
+    readonly chunkRunId: string | undefined;
+    readonly signal?: ExpectedSignalChunk | undefined;
+  },
+): Promise<ArtifactOutcome> {
+  const stream = await reader.open(key);
+  if (stream === null) return { status: 'missing' };
+  const hash = createHash('sha256');
+  const parts: Uint8Array[] = [];
+  const retain = need.keep || need.chunkRunId !== undefined || need.signal !== undefined;
+  for await (const part of stream) {
+    hash.update(part);
+    if (retain) parts.push(part);
+  }
+  if (`sha256:${hash.digest('hex')}` !== expected) return { status: 'checksum' };
+  if (!retain) return { status: 'ok' };
+  const body = Buffer.concat(parts);
+  if (need.signal !== undefined) {
+    return { status: 'ok', signal: checkSignalChunk(body, need.signal) };
+  }
+  if (need.chunkRunId !== undefined) {
+    return { status: 'ok', chunkValid: chunkIsValid(body, need.chunkRunId) };
+  }
+  return { status: 'ok', body };
+}
+
 /** Every key the manifest names must sit under the run's Output_Prefix. */
 function keysOutsidePrefix(manifest: ResultManifest, prefix: string): string[] {
   const keys = [
     ...(manifest.metricsKey === undefined ? [] : [manifest.metricsKey]),
     ...manifest.trajectoryKeys,
     ...(manifest.edgeMetricsKey === undefined ? [] : [manifest.edgeMetricsKey]),
+    ...(manifest.signalStateKeys ?? []),
     ...manifest.artifactChecksums.map((entry) => entry.s3Key),
     manifest.candidateIdMapKey,
     ...(manifest.unroutableTripsKey === undefined ? [] : [manifest.unroutableTripsKey]),
@@ -133,23 +224,39 @@ export async function verifyRunOutputs(i: VerifyInput): Promise<VerifyResult> {
     return fail('MANIFEST_CONTRACT', 'the manifest names a key outside the output prefix');
   }
 
-  // 4. ARTIFACT_MISSING / ARTIFACT_CHECKSUM, for every artifactChecksums entry. The bodies of
-  // metrics and chunks are kept for the contract checks below.
-  const bodies = new Map<string, Uint8Array>();
-  for (const entry of manifest.artifactChecksums) {
-    const body = await reader.get(entry.s3Key);
-    if (body === null) return fail('ARTIFACT_MISSING', 'a listed output object is missing');
-    if (checksumOf(body) !== entry.checksum) {
-      return fail('ARTIFACT_CHECKSUM', 'a listed output object does not match its checksum');
-    }
-    if (
-      entry.s3Key === manifest.metricsKey ||
-      entry.s3Key === manifest.edgeMetricsKey ||
-      manifest.trajectoryKeys.includes(entry.s3Key)
-    ) {
-      bodies.set(entry.s3Key, body);
-    }
+  // 4. ARTIFACT_MISSING / ARTIFACT_CHECKSUM, for every artifactChecksums entry. Each object is
+  // hashed while it streams, a few at a time. Only the metrics files are retained for the
+  // contract checks below; a trajectory chunk is validated as soon as its checksum matches and
+  // is then dropped, so memory does not grow with the number of chunks.
+  const trajectorySet = new Set(manifest.trajectoryKeys);
+  const signalWindows = expectedSignalChunks(manifest, run);
+  const outcomes = await mapLimited(manifest.artifactChecksums, CHUNK_VERIFY_CONCURRENCY, (entry) =>
+    verifyArtifact(reader, entry.s3Key, entry.checksum, {
+      keep: entry.s3Key === manifest.metricsKey || entry.s3Key === manifest.edgeMetricsKey,
+      chunkRunId: trajectorySet.has(entry.s3Key) ? run.runId : undefined,
+      signal: signalWindows.get(entry.s3Key),
+    }),
+  );
+  if (outcomes.some((o) => o.status === 'missing')) {
+    return fail('ARTIFACT_MISSING', 'a listed output object is missing');
   }
+  if (outcomes.some((o) => o.status === 'checksum')) {
+    return fail('ARTIFACT_CHECKSUM', 'a listed output object does not match its checksum');
+  }
+  const bodies = new Map<string, Uint8Array>();
+  const chunkOk = new Map<string, boolean>();
+  const signalTlsIds = new Set<string>();
+  const signalChecks: { readonly valid: boolean }[] = [];
+  manifest.artifactChecksums.forEach((entry, index) => {
+    const outcome = outcomes[index];
+    if (outcome?.status !== 'ok') return;
+    if (outcome.body !== undefined) bodies.set(entry.s3Key, outcome.body);
+    if (outcome.chunkValid !== undefined) chunkOk.set(entry.s3Key, outcome.chunkValid);
+    if (outcome.signal !== undefined) {
+      signalChecks.push(outcome.signal);
+      if (outcome.signal.valid) outcome.signal.tlsIds.forEach((id) => signalTlsIds.add(id));
+    }
+  });
 
   // 5. METRICS_CONTRACT
   const metricsBody =
@@ -160,26 +267,38 @@ export async function verifyRunOutputs(i: VerifyInput): Promise<VerifyResult> {
     return fail('METRICS_CONTRACT', 'metrics.json is not a RunMetrics for this run');
   }
 
-  // 6. TRAJECTORY_CONTRACT: gunzip and parse every chunk, 8 at a time.
-  const chunkResults = await mapLimited(
-    manifest.trajectoryKeys,
-    CHUNK_VERIFY_CONCURRENCY,
-    (key): Promise<boolean> => {
-      const body = bodies.get(key);
-      if (body === undefined) return Promise.resolve(false);
-      try {
-        const json = gunzipSync(body, { maxOutputLength: MAX_CHUNK_BYTES });
-        const chunk = parseContract('TrajectoryChunk', parseJson(json));
-        return Promise.resolve(chunk.ok && chunk.value.runId === run.runId);
-      } catch {
-        return Promise.resolve(false);
-      }
-    },
-  );
-  if (chunkResults.some((ok) => !ok)) {
+  // 6. TRAJECTORY_CONTRACT: every chunk was gunzipped and parsed during step 4.
+  if (manifest.trajectoryKeys.some((key) => chunkOk.get(key) !== true)) {
     return fail('TRAJECTORY_CONTRACT', 'a trajectory chunk is not a valid TrajectoryChunk');
   }
 
+  // 6a. SIGNAL_CONTRACT (3d-sumo-scene 7.2, 7.3): every listed signal key was checked during
+  // step 4 (checksum) and its content against the run, the revision and the manifest window.
+  // The contract (step 3) already requires one checksum entry per key and ordered, non-
+  // overlapping ranges inside `durationSeconds`. `signalStateKeys` absent or `[]` is not an error.
+  const signalKeys = manifest.signalStateKeys ?? [];
+  if (signalKeys.length > 0) {
+    if (
+      signalChecks.some((check) => !check.valid) ||
+      signalKeys.some((key) => !signalWindows.has(key))
+    ) {
+      return fail('SIGNAL_CONTRACT', 'a signal chunk is not a valid SignalStateChunk of this run');
+    }
+    // Each `tlsId` must be a signalized junction of the revision's NetworkGeometry. Without a
+    // usable geometry the cross-check is skipped, and the chunk's signal count must still equal
+    // the manifest's `inputSummary.signalizedJunctionCount` when the manifest records it.
+    const known = await readGeometryTlsIds(reader, input);
+    if (known !== undefined && [...signalTlsIds].some((id) => !known.has(id))) {
+      return fail('SIGNAL_UNKNOWN_TLS', 'a signal chunk names a traffic light the network lacks');
+    }
+    const expectedCount = manifest.inputSummary?.signalizedJunctionCount;
+    if (expectedCount !== undefined && signalTlsIds.size !== expectedCount) {
+      return fail(
+        'SIGNAL_CONTRACT',
+        'the signal chunks do not match the signalized junction count',
+      );
+    }
+  }
   // 6b. EDGE_METRICS_CONTRACT (X-02): when the manifest names an edge metrics file it must be
   // checksum-covered (step 4), parse as EdgeMetrics and describe this run's network revision.
   // A manifest without `edgeMetricsKey` (older runs) is not an error.

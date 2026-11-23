@@ -20,21 +20,26 @@ import {
   newIdempotencyKey,
   useApiClient,
   useCan,
+  useLocale,
   useLogger,
   useT,
 } from '../../../shared';
+import { isLocalKey, translateLocal } from '../i18n/editor-messages';
 import { cameraStoreKey } from './camera-store';
 import { deriveControlAvailability, type ControlAvailability } from './control-permissions';
 import { initialEditorState, type EditorState } from './editor-state';
-import { createEffectRunner, type EffectRunner } from './effect-runner';
+import { browserFetch, createEffectRunner, type EffectRunner } from './effect-runner';
 import type { EditorEvent } from './events';
 import { reduce, type ReducerEnv } from './reduce';
 import type { EditorRoute } from './route-params';
 import { setBeforeUnloadListener } from './before-unload';
+import { editorLog } from './editor-log';
+import { browserClock, perfEntry, perfEventFor } from './perf';
 
 /** What the map overlay lends to the runner: fitting features and restoring the camera. */
 export interface MapControls {
   fitFeatures(ids: readonly string[]): void;
+  fitBounds(bounds: readonly [readonly [number, number], readonly [number, number]]): void;
   restoreCamera(areaCameraKey: string | null): void;
 }
 
@@ -105,6 +110,9 @@ export function EditorStoreProvider(props: EditorStoreProviderProps): ReactEleme
   availabilityRef.current = availability;
   const tRef = useRef(t);
   tRef.current = t;
+  const [locale] = useLocale();
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
   const mapControls = useRef<MapControls | null>(null);
   const registry = useMemo(
     () => ({
@@ -129,8 +137,11 @@ export function EditorStoreProvider(props: EditorStoreProviderProps): ReactEleme
     });
     const runner = createEffectRunner({
       send: (endpoint, args) => api.send(endpoint, args),
-      fetchFn: (input, init) => fetch(input, init),
-      translate: (key, params) => tRef.current(key, params),
+      fetchFn: browserFetch,
+      translate: (key, params) =>
+        isLocalKey(key)
+          ? translateLocal(localeRef.current, key, params)
+          : tRef.current(key, params),
       announce,
       log: (entry) => {
         logger.log(entry);
@@ -152,6 +163,9 @@ export function EditorStoreProvider(props: EditorStoreProviderProps): ReactEleme
       setBeforeUnload: setBeforeUnloadListener,
       fitFeatures: (ids) => {
         mapControls.current?.fitFeatures(ids);
+      },
+      fitBounds: (bounds) => {
+        mapControls.current?.fitBounds(bounds);
       },
       restoreCamera: () => {
         mapControls.current?.restoreCamera(
@@ -175,7 +189,13 @@ export function EditorStoreProvider(props: EditorStoreProviderProps): ReactEleme
         };
       },
       dispatch: (event) => {
+        // Edit, box and demand transitions are timed (14.1): validatePatchSet, the Box_Validator
+        // and validateDemandDraft run inside them.
+        const perf = perfEventFor(event.type);
+        const startedAt = perf === null ? 0 : browserClock.now();
         const result = reduce(state, event, env());
+        if (perf !== null && result.state !== state)
+          logger.log(editorLog(perfEntry(perf, startedAt, browserClock)));
         state = result.state;
         for (const listener of listeners) listener();
         runner.run(result.effects, store.dispatch);
@@ -196,7 +216,7 @@ export function EditorStoreProvider(props: EditorStoreProviderProps): ReactEleme
       return;
     }
     store.dispatch({ type: 'loadRequested', route, projectId });
-  }, [store, projectId, route.mode, route.scenarioId, route.areaId, route.versionId]);
+  }, [store, projectId, route.mode, route.scenarioId, route.areaId, route.versionId, route.view]);
 
   const first = useRef(true);
   useEffect(() => {

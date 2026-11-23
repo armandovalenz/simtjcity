@@ -45,6 +45,7 @@ import { TAG_ENV, TAG_OWNER_SPEC, TAG_STACK, TagAspect } from '../lib/aspects/ta
 import { type ContextReader, type InfraConfig, loadConfig } from '../lib/config.js';
 import { envPrefix, lowerPrefix, runtimePrefix } from '../lib/naming.js';
 import { AgentsStack } from '../lib/stacks/agents-stack.js';
+import { ImagesStack } from '../lib/stacks/images-stack.js';
 import { ApiStack } from '../lib/stacks/api-stack.js';
 import { AuthStack } from '../lib/stacks/auth-stack.js';
 import { CiAccessStack, CI_ACCESS_STACK_NAME } from '../lib/stacks/ci-access-stack.js';
@@ -105,9 +106,14 @@ function synthApp(env: Env, outdir: string): import('aws-cdk-lib/cx-api').CloudA
     crossRegionReferences: true,
     ...(webCert.authCertificate !== undefined ? { authCertificate: webCert.authCertificate } : {}),
   });
-  const agents = new AgentsStack(app, p('Agents'), { config });
+  const images = new ImagesStack(app, p('Images'), { config });
+  const agents = new AgentsStack(app, p('Agents'), {
+    config,
+    repositories: { planning: images.planningRepository, evaluation: images.evaluationRepository },
+  });
   const simulation = new SimulationStack(app, p('Simulation'), {
     config,
+    sumoRepository: images.sumoRepository,
     ownerSpec: 'simulation-lifecycle',
     vpc: network.vpc,
     taskSecurityGroup: network.taskSecurityGroup,
@@ -152,6 +158,7 @@ function synthApp(env: Env, outdir: string): import('aws-cdk-lib/cx-api').CloudA
     cognitoDomainUrl: auth.cognitoDomainUrl,
     apiBaseUrl: api.apiBaseUrl,
     iotEndpointAddress: realtime.iotEndpointAddress,
+    artifactBucket: storage.artifactBucket,
     ...(cost.fallbackFlag !== undefined
       ? { fallbackFlagParameterName: `/simtj/${config.env}/flags/fallbackMode` }
       : {}),
@@ -182,7 +189,12 @@ function synthApp(env: Env, outdir: string): import('aws-cdk-lib/cx-api').CloudA
 
   const ciAccess =
     config.githubRepo !== undefined
-      ? new CiAccessStack(app, CI_ACCESS_STACK_NAME, { config, githubRepo: config.githubRepo })
+      ? new CiAccessStack(app, CI_ACCESS_STACK_NAME, {
+          config,
+          githubRepo: config.githubRepo,
+          githubOwnerId: config.githubOwnerId as number,
+          githubRepoId: config.githubRepoId as number,
+        })
       : undefined;
 
   Aspects.of(app).add(new TagAspect({ env: config.env }));
@@ -313,6 +325,23 @@ describe('Feature: infrastructure-security — whole-app synth scan', () => {
     expect(stacks.length).toBeGreaterThanOrEqual(13);
   });
 
+  // ---- Unique log group names (create-time "already exists" trap) -------------
+  it.each(ENVS)('gives every log group in %s a unique literal name', (env) => {
+    const seen = new Map<string, string>();
+    const duplicates: string[] = [];
+    for (const stack of stacksOf(assemblies[env])) {
+      for (const [logicalId, resource] of Object.entries(stack.resources)) {
+        if (resource.Type !== 'AWS::Logs::LogGroup') continue;
+        const name = resource.Properties?.['LogGroupName'];
+        if (typeof name !== 'string') continue;
+        const where = `${stack.stackName}/${logicalId}`;
+        const first = seen.get(name);
+        if (first !== undefined) duplicates.push(`${name}: ${first} and ${where}`);
+        else seen.set(name, where);
+      }
+    }
+    expect(duplicates).toEqual([]);
+  });
   // ---- 1. Standard tags on every taggable resource (5.4 / 19.3) --------------
 
   it.each(ENVS)('stamps all three standard tags on every taggable resource in %s', (env) => {
@@ -526,7 +555,9 @@ describe('Feature: infrastructure-security — whole-app synth scan', () => {
   // ---- 6. No policy condition keyed on email or username (14.41) -------------
 
   it.each(ENVS)('keys no IAM policy condition on an email or username in %s', (env) => {
-    const emailLike = /@/;
+    // An email needs a dot-qualified domain; GitHub immutable OIDC subjects
+    // (`repo:o@<id>/r@<id>:environment:e`) contain `@` but never match this.
+    const emailLike = /[^\s@]+@[^\s@]+\.[^\s@]+/;
     const usernameClaim = /cognito:username|preferred_username|^username$|:username$/i;
     const offenders: string[] = [];
 
@@ -617,5 +648,66 @@ describe('Feature: infrastructure-security — whole-app synth scan', () => {
     // Guards the proof: if the sentinel were never set, the raw scan above would
     // pass vacuously. It is set in beforeAll and only restored in afterAll.
     expect(process.env['E2E_USER_PASSWORD']).toBe(SENTINEL);
+  });
+});
+// ---------------------------------------------------------------------------
+// S3 ARN shape and log-group removal (IR-033).
+// ---------------------------------------------------------------------------
+/** Render any template value to text; non-string Join parts become `<token>`. */
+function renderTemplateValue(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value !== null && typeof value === 'object' && 'Fn::Join' in value) {
+    const [sep, parts] = (value as { 'Fn::Join': [string, unknown[]] })['Fn::Join'];
+    return parts.map(renderTemplateValue).join(sep);
+  }
+  if (value !== null && typeof value === 'object' && 'Fn::Sub' in value) {
+    const sub = value['Fn::Sub'];
+    return renderTemplateValue(Array.isArray(sub) ? sub[0] : sub);
+  }
+  return '<token>';
+}
+/** Every rendered string (Join-flattened) under `value`. */
+function collectRendered(value: unknown, out: string[]): void {
+  if (typeof value === 'string') {
+    out.push(value);
+  } else if (Array.isArray(value)) {
+    for (const v of value) collectRendered(v, out);
+  } else if (value !== null && typeof value === 'object') {
+    if ('Fn::Join' in value || 'Fn::Sub' in value) out.push(renderTemplateValue(value));
+    for (const v of Object.values(value)) collectRendered(v, out);
+  }
+}
+describe('Feature: infrastructure-security — S3 ARNs and log group removal', () => {
+  it.each(ENVS)('every s3 ARN in %s has empty region and account fields', (env) => {
+    const offenders: string[] = [];
+    for (const artifact of assemblies[env].stacks) {
+      const rendered: string[] = [];
+      collectRendered(artifact.template, rendered);
+      for (const text of rendered) {
+        for (const m of text.matchAll(/arn:[^:\s]*:s3:([^:\s]*):([^:\s]*):/g)) {
+          if (m[1] !== '' || m[2] !== '') offenders.push(`${artifact.stackName}: ${text}`);
+        }
+      }
+    }
+    expect([...new Set(offenders)]).toEqual([]);
+  });
+  it.each(ENVS)('every AWS::Logs::LogGroup follows cfg.removal in %s', (env) => {
+    const expected = env === 'demo' ? 'Retain' : 'Delete';
+    const offenders: string[] = [];
+    let count = 0;
+    for (const artifact of assemblies[env].stacks) {
+      const resources =
+        (artifact.template as { Resources?: Record<string, Resource & Record<string, unknown>> })
+          .Resources ?? {};
+      for (const [id, r] of Object.entries(resources)) {
+        if (r.Type !== 'AWS::Logs::LogGroup') continue;
+        count += 1;
+        if (r['DeletionPolicy'] !== expected || r['UpdateReplacePolicy'] !== expected) {
+          offenders.push(`${artifact.stackName}/${id}`);
+        }
+      }
+    }
+    expect(count).toBeGreaterThan(0);
+    expect(offenders).toEqual([]);
   });
 });

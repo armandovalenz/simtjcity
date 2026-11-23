@@ -49,6 +49,13 @@ describe('Feature: scenario-comparison', () => {
       expect(new URL(h.calls[0]?.url ?? '').pathname).toBe(`/projects/${PROJECT_ID}/comparisons`);
     });
 
+    it('percent-encodes ids in the detail link and keeps the Load more icon decorative', async () => {
+      show(() => jsonResponse(200, { items: [summary(1)], nextToken: 'ZXhhbXBsZS10b2tlbi0w' }));
+      const link = await screen.findByRole('link', { name: 'cmp-list0001' });
+      expect(link.getAttribute('href')).toBe(`/projects/${PROJECT_ID}/comparisons/cmp-list0001`);
+      const more = screen.getByRole('button', { name: 'Load more' });
+      expect(more.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    });
     it('says there are no comparisons yet for an empty first page', async () => {
       show(() => jsonResponse(200, { items: [], nextToken: null }));
       expect(await screen.findByText('No comparisons yet in this project.')).toBeTruthy();

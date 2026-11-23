@@ -2,7 +2,12 @@
 
 export const DEFAULT_RETURN_TARGET = '/projects';
 
-export const PUBLIC_ROUTES: readonly string[] = ['/sign-in', '/auth/callback', '/signed-out'];
+export const PUBLIC_ROUTES: readonly string[] = [
+  '/sign-in',
+  '/auth/callback',
+  '/signed-out',
+  '/about',
+];
 
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/;

@@ -167,7 +167,7 @@ describe('reduceRunStatus examples', () => {
       topic: 'telemetry',
       event: makeEvent<'run.telemetry'>(RUN, sequence, {
         type: 'run.telemetry',
-        sample: { simTimeSeconds, vehicles: [] },
+        sample: { simTimeSeconds, part: 1, partCount: 1, vehicles: [] },
       }),
     });
     const { state, results } = applyEvents(fresh(), [

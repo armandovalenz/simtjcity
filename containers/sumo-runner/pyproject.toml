@@ -1,6 +1,6 @@
 [project]
 name = "simtj-sumo-runner"
-version = "0.0.0"
+version = "0.2.0"
 requires-python = ">=3.12,<3.13"
 # SUMO pin: eclipse-sumo, sumolib and traci must equal the image SUMO_VERSION
 # (scripts/check_sumo_pin.py) and the root dev-group eclipse-sumo pin.

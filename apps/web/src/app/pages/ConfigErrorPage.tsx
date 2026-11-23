@@ -2,6 +2,7 @@
 // It is localized with the initial Locale and uses no router, session or Api_Client.
 import { useEffect, type ReactElement } from 'react';
 import { useT } from '../../shared/i18n/i18n';
+import { Banner, PageHeader, Panel } from '../../shared/ui';
 
 export function ConfigErrorPage(): ReactElement {
   const t = useT();
@@ -10,9 +11,11 @@ export function ConfigErrorPage(): ReactElement {
     document.title = title;
   }, [title]);
   return (
-    <main id="main">
-      <h1>{title}</h1>
-      <p role="alert">{t('config.notConfigured')}</p>
+    <main id="main" className="mx-auto w-full max-w-lg px-6 py-16">
+      <Panel>
+        <PageHeader title={title} />
+        <Banner tone="danger">{t('config.notConfigured')}</Banner>
+      </Panel>
     </main>
   );
 }

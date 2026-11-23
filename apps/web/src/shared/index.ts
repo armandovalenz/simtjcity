@@ -29,7 +29,13 @@ export { useAction, type ActionState, type UseAction } from './api/use-action';
 export { ErrorMessage, type ErrorMessageProps } from './errors/ErrorMessage';
 
 // App_Event_Bus (read and claim side only)
-export { getEventBus, useBusState, useBusEvent, claimSimulatedLabel, setDataModeLabel } from './events/use-bus';
+export {
+  getEventBus,
+  useBusState,
+  useBusEvent,
+  claimSimulatedLabel,
+  setDataModeLabel,
+} from './events/use-bus';
 export type {
   BusEventName,
   BusEvents,
@@ -85,3 +91,38 @@ export type {
   RealtimeHost,
   RealtimeTarget,
 } from './realtime-host/realtime-host';
+// Design-system components (ADR-012)
+export {
+  Banner,
+  Button,
+  CONTROL_CLASS,
+  DataChip,
+  IconButton,
+  PageContainer,
+  PageHeader,
+  Panel,
+  SelectField,
+  TextField,
+  Tooltip,
+  buttonClass,
+  cx,
+} from './ui';
+export type {
+  BannerProps,
+  BannerTone,
+  ButtonProps,
+  ButtonVariant,
+  DataChipKind,
+  DataChipProps,
+  IconButtonProps,
+  IconButtonVariant,
+  PageHeaderProps,
+  PanelProps,
+  SelectFieldProps,
+  TextFieldProps,
+  TooltipProps,
+} from './ui';
+// Icons and flags (vendored Lucide subset, ISC). Decorative by default; icon-only controls use
+// IconButton or Tooltip.
+export { Flag, FlagMX, FlagUS, ICON_NAMES, Icon } from './icons';
+export type { FlagProps, IconName, IconProps, IconSize } from './icons';

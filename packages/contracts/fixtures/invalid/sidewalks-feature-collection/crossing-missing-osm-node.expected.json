@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/features/2/properties/osmNodeId"
+  ],
+  "fieldCodes": {
+    "/features/2/properties/osmNodeId": "REQUIRED"
+  },
+  "criteria": [
+    "1.1"
+  ],
+  "refinements": []
+}

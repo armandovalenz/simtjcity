@@ -39,24 +39,27 @@
 //    `buildCsp` with the API, Cognito and IoT WSS origins (and the
 //    `terrainSourceUrl` origin in `connect-src`/`img-src` when set).
 //
-//  - Two `BucketDeployment`s writing the SPA into the Web_Bucket:
+//  - `BucketDeployment`s writing the SPA into the Web_Bucket:
 //      · Assets — the hashed, content-addressed `/assets/*` bundle, with
 //        immutable `Cache-Control` and `prune: false` (never delete objects a
 //        prior deployment wrote; the shell deployment and the invalidation keep
-//        the entry points fresh).
+//        the entry points fresh). One catch-all deployment plus one per typed
+//        extension (`ASSET_CONTENT_TYPES`) so fonts get `font/woff2`, not
+//        `binary/octet-stream`.
 //      · Shell — `index.html`, the root files and the Runtime_Config
 //        `config.json` (from `buildRuntimeConfig`), with `no-cache` so a browser
 //        always revalidates the entry points, plus a CloudFront invalidation of
 //        EXACTLY `/index.html` and `/config.json` so a deploy flips the app
 //        atomically without invalidating the whole distribution.
 //
-// Because this stack has no built SPA output in the repo (the web app is owned by
-// `web-shell-auth`/feature agents, not `infrastructure/cdk`), both deployments
-// source a small, inline placeholder so a credential-free synth stays clean (the
-// same A-12 posture `ComponentFunction` uses for missing handler output). A real
-// deploy points the Assets source at the built `apps/web/dist` bundle out of
-// band; the shell's `config.json` is always generated here from the resolved
-// stack outputs, never copied from source.
+// The built SPA is owned by `web-shell-auth`, not `infrastructure/cdk`. When the
+// `webDistPath` context key is set (validated in `lib/config.ts`: an existing
+// directory holding `index.html`), Assets deploys `<dist>/assets` and Shell deploys
+// the rest of `<dist>` (real `index.html` and root files). When it is unset, both
+// source a small inline placeholder so a credential-free synth stays clean (the
+// same A-12 posture `ComponentFunction` uses for missing handler output). The
+// shell's `config.json` is always generated here from the resolved stack outputs,
+// never copied from `<dist>` (a `config.json` there is excluded).
 //
 // Stack checklist (tasks.md "Stack task checklist"): `SimtjStack` subclass,
 // physical stack name `SimTJ-<Env>-Web` via the `p()` helper in `bin/app.ts`,
@@ -98,7 +101,12 @@ import {
   ObjectOwnership,
   type IBucket,
 } from 'aws-cdk-lib/aws-s3';
-import { BucketDeployment, CacheControl, Source } from 'aws-cdk-lib/aws-s3-deployment';
+import {
+  BucketDeployment,
+  CacheControl,
+  type ISource,
+  Source,
+} from 'aws-cdk-lib/aws-s3-deployment';
 import { StringParameter } from 'aws-cdk-lib/aws-ssm';
 import type { IUserPool } from 'aws-cdk-lib/aws-cognito';
 import type { Construct } from 'constructs';
@@ -152,6 +160,25 @@ const ASSETS_PATH_PATTERN = '/assets/*' as const;
 /** The two entry-point objects the shell deployment invalidates on every deploy (21.15). */
 const SHELL_INVALIDATION_PATHS = ['/index.html', '/config.json'] as const;
 
+/** Built-output paths the Shell deployment must not upload (see 7b). */
+const SHELL_DIST_EXCLUDES: string[] = ['assets', '.vite', 'config.json'];
+
+/**
+ * The `Content-Type` of each hashed-asset extension the SPA ships. `.woff2` and
+ * `.woff` are the ones `aws s3 sync` does not know (it uploads them as
+ * `binary/octet-stream`); the rest are pinned so no type depends on the
+ * deployment Lambda's MIME database. JavaScript is `text/javascript` (RFC 9239).
+ */
+export const ASSET_CONTENT_TYPES: Readonly<Record<string, string>> = Object.freeze({
+  woff2: 'font/woff2',
+  woff: 'font/woff',
+  css: 'text/css',
+  js: 'text/javascript',
+  json: 'application/json',
+  svg: 'image/svg+xml',
+});
+const TYPED_ASSET_EXTENSIONS: readonly string[] = Object.keys(ASSET_CONTENT_TYPES);
+
 /** Props for the Web_Stack. */
 export interface WebStackProps extends SimtjStackProps {
   /**
@@ -191,6 +218,12 @@ export interface WebStackProps extends SimtjStackProps {
    * (`wss://<endpoint>`) (IS-8, 21.14, A-39).
    */
   readonly iotEndpointAddress: string;
+  /**
+   * The Artifact_Bucket (Storage_Stack `artifactBucket`). Its regional domain
+   * name is the CSP `connect-src` origin for browser fetches of presigned
+   * artifact URLs.
+   */
+  readonly artifactBucket: IBucket;
   /**
    * The name of the `demo` Fallback_Flag SSM parameter
    * (`/simtj/<env>/flags/fallbackMode`), or `undefined` in `dev` where no such
@@ -399,41 +432,66 @@ export class WebStack extends SimtjStack {
 
     // 7. BucketDeployments ---------------------------------------------------
     //
-    // Two deployments write the SPA into the Web_Bucket. The built SPA bundle is
-    // owned by the web specs, not by `infrastructure/cdk`, so both sources are a
-    // small inline placeholder here so a credential-free synth stays clean (the
-    // A-12 posture); a real deploy repoints the Assets source at `apps/web/dist`
-    // out of band. The shell's `config.json` is ALWAYS generated here from the
-    // resolved stack outputs — never copied from a source file.
+    // Two deployments write the SPA into the Web_Bucket. With `webDistPath` set
+    // they ship the real build; otherwise an inline placeholder keeps credential-
+    // free synth clean. Neither prunes: `prune: false` on both guarantees one
+    // deployment never deletes the other's objects (Assets owns `assets/`, Shell
+    // owns the root keys including `config.json`). The two key spaces are disjoint
+    // by construction (Shell excludes `assets/`; Assets writes only under `assets/`).
+    const distPath = config.web.distPath;
 
     // 7a. Assets — the hashed, content-addressed `/assets/*` bundle. Immutable
     // cache headers (one year, `immutable`) because each asset's name carries its
-    // content hash, and `prune: false` so this deployment never deletes objects a
-    // prior deployment wrote (the shell deployment and the invalidation keep the
-    // entry points current without touching the long-lived hashed assets — 21.17).
+    // content hash (21.17).
+    //
+    // Content types. `aws s3 sync` guesses a type from the file extension and
+    // falls back to `binary/octet-stream` for fonts, which browsers refuse to
+    // use under `X-Content-Type-Options: nosniff`. A BucketDeployment sets ONE
+    // content type for everything it uploads, so each typed extension gets its
+    // own deployment (`exclude *`, `include *.<ext>`) and the catch-all
+    // `Assets` deployment excludes exactly those extensions. All of them write
+    // under `assets/` with the same immutable cache headers and never prune.
+    const assetSource = (): ISource =>
+      distPath !== undefined
+        ? Source.asset(path.join(distPath, 'assets'))
+        : Source.data('placeholder.txt', '');
+    const immutableCache = (): CacheControl[] => [
+      CacheControl.setPublic(),
+      CacheControl.maxAge(IMMUTABLE_ASSET_MAX_AGE),
+      CacheControl.immutable(),
+    ];
     new BucketDeployment(this, 'Assets', {
       destinationBucket: this.webBucket,
       destinationKeyPrefix: 'assets',
-      sources: [Source.data('placeholder.txt', '')],
+      sources: [assetSource()],
       prune: false,
-      cacheControl: [
-        CacheControl.setPublic(),
-        CacheControl.maxAge(IMMUTABLE_ASSET_MAX_AGE),
-        CacheControl.immutable(),
-      ],
+      exclude: TYPED_ASSET_EXTENSIONS.map((ext) => `*.${ext}`),
+      cacheControl: immutableCache(),
     });
-
+    for (const [ext, contentType] of Object.entries(ASSET_CONTENT_TYPES)) {
+      new BucketDeployment(this, `Assets-${ext}`, {
+        destinationBucket: this.webBucket,
+        destinationKeyPrefix: 'assets',
+        sources: [assetSource()],
+        prune: false,
+        exclude: ['*'],
+        include: [`*.${ext}`],
+        contentType,
+        cacheControl: immutableCache(),
+      });
+    }
     // 7b. Shell — `index.html`, the root files and the Runtime_Config
     // `config.json` (from `buildRuntimeConfig`), with `no-cache` so the browser
     // always revalidates the entry points, plus a CloudFront invalidation of
-    // EXACTLY `/index.html` and `/config.json` (21.15, 21.16). The invalidation is
-    // scoped to the two entry points so a deploy flips the app atomically without
-    // invalidating the whole distribution (the hashed assets never change for a
-    // given content and need no invalidation).
+    // EXACTLY `/index.html` and `/config.json` (21.15, 21.16). Built output other
+    // than the hashed bundle is excluded: `assets/` (Assets owns it), `.vite/` (a
+    // build manifest that must not be public) and any `config.json` (generated).
     new BucketDeployment(this, 'Shell', {
       destinationBucket: this.webBucket,
       sources: [
-        Source.data('index.html', '<!doctype html><title>SimTJ City</title>'),
+        distPath !== undefined
+          ? Source.asset(distPath, { exclude: SHELL_DIST_EXCLUDES })
+          : Source.data('index.html', '<!doctype html><title>SimTJ City</title>'),
         Source.jsonData('config.json', this.buildRuntimeConfigJson(props)),
       ],
       prune: false,
@@ -456,6 +514,7 @@ export class WebStack extends SimtjStack {
       apiOrigin: props.apiBaseUrl,
       cognitoOrigin: props.cognitoDomainUrl,
       iotWssOrigin: `wss://${props.iotEndpointAddress}`,
+      artifactOrigin: `https://${props.artifactBucket.bucketRegionalDomainName}`,
       ...(this.config.tiles.terrainSourceUrl !== undefined
         ? { terrainOrigin: originOf(this.config.tiles.terrainSourceUrl) }
         : {}),

@@ -1,0 +1,16 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/failure/retryable"
+  ],
+  "fieldCodes": {
+    "/failure/retryable": "INVARIANT_VIOLATED"
+  },
+  "criteria": [
+    "29.6"
+  ],
+  "refinements": [
+    "RF-15",
+    "RF-40"
+  ]
+}

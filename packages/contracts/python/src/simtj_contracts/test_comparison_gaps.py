@@ -82,7 +82,8 @@ def test_new_constants_are_generated() -> None:
 def test_root_exports_the_realtime_x17_names() -> None:
     for name in (
         "MAX_MQTT_PAYLOAD_BYTES",
-        "MAX_TELEMETRY_VEHICLES",
+        "MAX_TELEMETRY_PARTS",
+        "MAX_TELEMETRY_VEHICLES_PER_PART",
         "MAX_SUMO_ID_LENGTH",
         "SERVICE_REGION_BBOX_WGS84",
         "to_wire",

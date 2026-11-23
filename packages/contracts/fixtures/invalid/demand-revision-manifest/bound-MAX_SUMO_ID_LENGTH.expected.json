@@ -1,10 +1,10 @@
 {
   "code": "VALIDATION_ERROR",
   "paths": [
-    "/routability/unroutableTripIds/0"
+    "/assumptions/defaultProfile/gatewayCapacities/0/edgeId"
   ],
   "fieldCodes": {
-    "/routability/unroutableTripIds/0": "TOO_LONG"
+    "/assumptions/defaultProfile/gatewayCapacities/0/edgeId": "TOO_LONG"
   },
   "criteria": [
     "20.5"

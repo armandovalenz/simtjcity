@@ -117,7 +117,9 @@ describe('Run_Status_Panel: live view (14.5)', () => {
     })).slice(0, 200);
     const view = renderWithProviders(panel(), {});
     act(() => {
-      view.publish(snapshotOf({ latestTelemetry: { simTimeSeconds: 10, vehicles } }));
+      view.publish(
+        snapshotOf({ latestTelemetry: { simTimeSeconds: 10, part: 1, partCount: 1, vehicles } }),
+      );
     });
     expect(
       screen.getByText(

@@ -1,4 +1,4 @@
-"""Properties 59 to 61 (DC-34): the Python twin of the transit catalog key builders.
+"""Properties 59 to 61 (DC-47): the Python twin of the transit catalog key builders.
 
 Property 59: each builder returns ``transit/catalogs/{version}/{leaf}`` for a valid version.
 Property 60: a version outside ``transit-catalog-[0-9a-f]{12}`` raises ``KeyBuilderError``

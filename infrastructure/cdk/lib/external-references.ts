@@ -70,7 +70,7 @@ export const EXTERNAL_REFERENCES: readonly ExternalReference[] = [
     id: 'cdk-bootstrap-roles',
     kind: 'cdk-bootstrap-role',
     description:
-      'The CDK bootstrap roles cdk-hnb659fds-{deploy,file-publishing,image-publishing}-role-<account>-<region>.',
+      'The CDK bootstrap roles cdk-hnb659fds-{deploy,lookup,file-publishing}-role-<account>-<region>.',
     reason:
       'Created once per account/region by `cdk bootstrap`; the CI_Access_Stack grants `sts:AssumeRole` on them and never creates them (CI_Access_Stack, requirement 16.2).',
   },
@@ -93,12 +93,13 @@ export const EXTERNAL_REFERENCES: readonly ExternalReference[] = [
 /** The CDK bootstrap qualifier this app relies on (the CDK default). */
 export const CDK_BOOTSTRAP_QUALIFIER = 'hnb659fds' as const;
 
-/** The three CDK bootstrap role functions the CI deploy role may assume (16.2). */
-export const CDK_BOOTSTRAP_ROLE_FUNCTIONS = [
-  'deploy',
-  'file-publishing',
-  'image-publishing',
-] as const;
+/**
+ * The CDK bootstrap role functions the CI deploy role may assume (16.2): the
+ * ones `cdk diff` and `cdk deploy` use. `image-publishing` is deliberately
+ * omitted: no stack synthesizes a Docker image asset (the SUMO image is pushed
+ * to ECR outside CDK). Add it here if a stack ever gains one.
+ */
+export const CDK_BOOTSTRAP_ROLE_FUNCTIONS = ['deploy', 'lookup', 'file-publishing'] as const;
 
 /** One of the CDK bootstrap role functions. */
 export type CdkBootstrapRoleFunction = (typeof CDK_BOOTSTRAP_ROLE_FUNCTIONS)[number];
@@ -143,7 +144,7 @@ export function cdkBootstrapRoleArn(
   return `arn:${partition}:iam::${account}:role/cdk-${CDK_BOOTSTRAP_QUALIFIER}-${role}-role-${account}-${region}`;
 }
 
-/** The ARNs of all three CDK bootstrap roles for one account/region (16.2). */
+/** The ARNs of the CDK bootstrap roles for one account/region (16.2). */
 export function cdkBootstrapRoleArns(scope: Construct, account: string, region: string): string[] {
   return CDK_BOOTSTRAP_ROLE_FUNCTIONS.map((role) =>
     cdkBootstrapRoleArn(scope, role, account, region),

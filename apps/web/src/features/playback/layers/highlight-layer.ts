@@ -3,6 +3,7 @@
 // in the roads collection, so the caller announces `playback.selectionNotInNetwork`.
 import { roadKey, type RoadsIndex } from '../session/roads';
 import { LAYER_IDS } from './layer-ids';
+import { tolerateRemovedMap } from './map-removed';
 
 export const HIGHLIGHT_SOURCE_ID = 'simtj-pb-highlight';
 export const HIGHLIGHT_JUNCTION_LAYER_ID = 'simtj-pb-highlight-junction';
@@ -83,10 +84,14 @@ export function mountHighlightLayer(map: HighlightMap, beforeId?: string): Highl
       draw();
     },
     remove() {
-      if (map.getLayer(HIGHLIGHT_JUNCTION_LAYER_ID) !== undefined)
-        map.removeLayer(HIGHLIGHT_JUNCTION_LAYER_ID);
-      if (map.getLayer(LAYER_IDS.highlight) !== undefined) map.removeLayer(LAYER_IDS.highlight);
-      if (map.getSource(HIGHLIGHT_SOURCE_ID) !== undefined) map.removeSource(HIGHLIGHT_SOURCE_ID);
+      tolerateRemovedMap(() => {
+        if (map.getLayer(HIGHLIGHT_JUNCTION_LAYER_ID) !== undefined)
+          map.removeLayer(HIGHLIGHT_JUNCTION_LAYER_ID);
+        if (map.getLayer(LAYER_IDS.highlight) !== undefined) map.removeLayer(LAYER_IDS.highlight);
+        if (map.getSource(HIGHLIGHT_SOURCE_ID) !== undefined) {
+          map.removeSource(HIGHLIGHT_SOURCE_ID);
+        }
+      });
     },
   };
 }

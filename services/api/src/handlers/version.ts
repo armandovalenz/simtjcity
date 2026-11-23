@@ -2,7 +2,8 @@
 // The demand-switch route (GP-6) is served here as well.
 import {
   ID_SCHEMAS,
-  ScenarioSchema,
+  CreateScenarioResponseSchema,
+  ScenarioPageSchema,
   ScenarioVersionSchema,
   VersionIdSchema,
   pageResponseSchema,
@@ -28,24 +29,8 @@ import { createVersionComponentDeps } from '../runtime/deps.js';
 /** Version and scenario lists: 1 to 100, default 50 (11.4). */
 export const VERSION_LIST_LIMITS: LimitBounds = Object.freeze({ default: 50, max: 100 });
 
-/** `{ scenario, version }` of `POST …/scenarios` (design route table). */
-const createScenarioResponse: SchemaResponseSpec = {
-  schema: {
-    safeParse(value: unknown) {
-      const record = (typeof value === 'object' && value !== null ? value : {}) as Record<
-        string,
-        unknown
-      >;
-      const scenario = ScenarioSchema.safeParse(record['scenario']);
-      const version = ScenarioVersionSchema.safeParse(record['version']);
-      if (!scenario.success || !version.success || Object.keys(record).length !== 2) {
-        return { success: false } as const;
-      }
-      return { success: true, data: { scenario: scenario.data, version: version.data } } as const;
-    },
-  },
-};
-
+/** `{ scenario, version }` of `POST …/scenarios` (CreateScenarioResponse, 2d-editor G-03). */
+const createScenarioResponse: SchemaResponseSpec = { schema: CreateScenarioResponseSchema };
 const projectPath = { projectId: ID_SCHEMAS.prj };
 const scenarioPath = { ...projectPath, scenarioId: ID_SCHEMAS.scn };
 const versionPath = { ...scenarioPath, versionId: VersionIdSchema };
@@ -98,7 +83,7 @@ export const listScenariosRoute = route<
     idempotent: false,
     query: 'PageQuery',
     path: projectPath,
-    response: { schema: pageResponseSchema(ScenarioSchema) },
+    response: { schema: ScenarioPageSchema },
   },
   async ({ query, caller, deps, path }) => ({
     status: 200,

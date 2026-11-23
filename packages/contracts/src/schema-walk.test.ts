@@ -148,7 +148,14 @@ function violations(file: string, schema: Node): string[] {
         if (SUMO_LOCAL_COORDINATE.test(name)) {
           report(nameAt, 'SUMO local x/y field (2.7)');
         }
-        if (name === 'versionId' && (def ?? contract) !== VERSION_ID_OWNER) {
+        // An embedded ScenarioVersion document (`CreateScenarioResponse.version`, DC-36) is
+        // titled `ScenarioVersion` and may carry its own primary key; an untitled object, or
+        // one with another title, still may not.
+        if (
+          name === 'versionId' &&
+          (def ?? contract) !== VERSION_ID_OWNER &&
+          node['title'] !== VERSION_ID_OWNER
+        ) {
           report(nameAt, `versionId outside ${VERSION_ID_OWNER} (19.3)`);
         }
       }
@@ -310,6 +317,24 @@ describe('schema walk rules detect each violation', () => {
     expect(lines).toHaveLength(expected.length);
   });
 
+  it('accepts versionId in an embedded object titled ScenarioVersion, not in one titled otherwise (DC-36)', () => {
+    const wrap = (title: string | undefined): Node => ({
+      $schema: DRAFT_2020_12,
+      type: 'object',
+      properties: {
+        version: {
+          type: 'object',
+          ...(title === undefined ? {} : { title }),
+          properties: { versionId: { type: 'string', enum: ['v000001'] } },
+          additionalProperties: false,
+        },
+      },
+      additionalProperties: false,
+    });
+    expect(violations('Wrapper', wrap('ScenarioVersion'))).toEqual([]);
+    expect(violations('Wrapper', wrap(undefined))).toHaveLength(1);
+    expect(violations('Wrapper', wrap('Other'))).toHaveLength(1);
+  });
   it('accepts versionId inside ScenarioVersion and exempts fixed strings and tuples', () => {
     const ok: Node = {
       $schema: DRAFT_2020_12,

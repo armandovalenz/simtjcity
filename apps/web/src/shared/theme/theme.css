@@ -1,0 +1,63 @@
+/* Tailwind v4 entry. Token values live in ../a11y/tokens.css; this file only maps them into the
+   Tailwind theme, so utilities such as `bg-surface-raised` and `text-on-surface` read the same
+   variables the features read. */
+@import 'tailwindcss';
+@import './fonts.css';
+@import '../a11y/tokens.css';
+@import '../a11y/base.css' layer(base);
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-raised: var(--surface-raised);
+  --color-sunken: var(--surface-sunken);
+  --color-overlay: var(--surface-overlay);
+  --color-on-surface: var(--on-surface);
+  --color-muted: var(--on-surface-muted);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-on-danger: var(--on-danger);
+  --color-danger-text: var(--danger-text);
+  --color-hover: var(--surface-hover);
+  --color-primary-container: var(--primary-container);
+  --color-on-primary-container: var(--on-primary-container);
+  --color-danger-container: var(--danger-container);
+  --color-on-danger-container: var(--on-danger-container);
+  --color-warning-container: var(--warning-container);
+  --color-on-warning-container: var(--on-warning-container);
+  --color-success-container: var(--success-container);
+  --color-on-success-container: var(--on-success-container);
+  --color-map-overlay: var(--map-overlay-bg);
+  --color-on-map-overlay: var(--map-overlay-fg);
+  --color-map-overlay-line: var(--map-overlay-border);
+  --shadow-raised: var(--elevation-raised);
+  --shadow-overlay: var(--elevation-overlay);
+  --color-focus: var(--focus-ring);
+  --color-label-fg: var(--label-fg);
+  --color-label-bg: var(--label-bg);
+  --color-live-fg: var(--live-fg);
+  --color-live-bg: var(--live-bg);
+  --color-replay-fg: var(--replay-fg);
+  --color-replay-bg: var(--replay-bg);
+  --color-synthetic-fg: var(--synthetic-fg);
+  --color-synthetic-bg: var(--synthetic-bg);
+  --color-simulated-fg: var(--simulated-fg);
+  --color-simulated-bg: var(--simulated-bg);
+  --font-headline: var(--family-headline);
+  --font-sans: var(--family-body);
+  --font-mono: var(--family-mono);
+  --radius-sm: var(--corner-sm);
+  --radius-md: var(--corner-md);
+  --radius-lg: var(--corner-lg);
+  --text-xs: var(--type-xs);
+  --text-sm: var(--type-sm);
+  --text-base: var(--type-base);
+  --text-lg: var(--type-lg);
+  --text-xl: var(--type-xl);
+  --text-2xl: var(--type-2xl);
+  --text-3xl: var(--type-3xl);
+}

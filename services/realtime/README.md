@@ -2,7 +2,7 @@
 
 Run status delivery for SimTJ City: the IoT Core custom authorizer, the run event publishers
 (TypeScript and Python), the telemetry coalescer and the topic builder. MQTT carries run **status**
-and **bounded telemetry samples** only. It is neither a database nor bulk transport: full
+and **bounded telemetry parts** only. It is neither a database nor bulk transport: full
 trajectories go to S3, and the final state of a run is read from `GET /runs/{runId}`.
 
 Spec: `.kiro/specs/realtime-mqtt/`. Owner: `realtime-agent`.
@@ -17,6 +17,12 @@ Spec: `.kiro/specs/realtime-mqtt/`. Owner: `realtime-agent`.
 `run.telemetry` goes to the Telemetry_Topic. Every other event type goes to the Events_Topic.
 Built by `buildRunTopics` (`src/topics.ts`) and `build_run_topics` (`simtj_realtime/topics.py`);
 both read the shared fixture `fixtures/topics.json`.
+
+### Authorizer name
+
+`authorizerNameFor(env)` returns the IoT custom authorizer name `simtj-<env>-authorizer`, the
+same value as `RealtimeStack.authorizerName` in `infrastructure/cdk`. Clients send it as the
+`x-amz-customauthorizer-name` query parameter. An unknown `env` throws `TopicIdError('env')`.
 
 ### ID patterns and environments
 
@@ -92,9 +98,12 @@ result = publisher.publish(event_wire_dict, PublishTarget(env, project_id))   # 
 ```
 
 `TelemetryCoalescer(run_id=…, correlation_id=…, next_sequence=…, event_id_for=…, monotonic=…,
-utc_now_iso=…)` offers snapshots with `offer(sim_time_seconds, states)`, emits at most one
-`run.telemetry` event per second with the 200 lowest-hash vehicles of the latest snapshot, and is
-drained with `poll()` and closed with `close()` before `FINALIZING`. `MemoryTransport` is a
+utc_now_iso=…)` offers snapshots with `offer(sim_time_seconds, states)`, emits at most one sample per second, and is
+drained with `poll()` and closed with `close()` before `FINALIZING`. A sample carries **every**
+vehicle of the latest snapshot (ADR-013): `offer` and `poll` return a `list` of `run.telemetry`
+parts (empty when nothing is due). Parts share `simTimeSeconds`, carry `part`/`partCount`, hold at
+most `MAX_TELEMETRY_VEHICLES_PER_PART` vehicles and take consecutive sequences. The runner publishes
+the list in order. `RawVehicleState` takes an optional `vehicle_type`. `MemoryTransport` is a
 labelled fake for tests.
 
 ## Local testing

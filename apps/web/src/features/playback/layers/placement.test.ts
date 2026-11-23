@@ -4,6 +4,7 @@ import {
   headingToRotationZ,
   localToLngLat,
   lngLatToLocal,
+  offsetToFrontBumper,
   scaleAt,
 } from './placement';
 
@@ -49,5 +50,24 @@ describe('placement', () => {
   it('turns clockwise headings into negative rotation about z (3.3)', () => {
     expect(headingToRotationZ(90)).toBeCloseTo(-Math.PI / 2, 12);
     expect(headingToRotationZ(0)).toBe(-0);
+  });
+});
+
+describe('offsetToFrontBumper (3d-sumo-scene 11.3)', () => {
+  it('moves the mesh centre length / 2 south for a northbound vehicle', () => {
+    const local = new Float64Array([10, 20, 0]);
+    offsetToFrontBumper(local, 0, 4.5);
+    expect(local[0]).toBeCloseTo(10, 9);
+    expect(local[1]).toBeCloseTo(20 - 2.25, 9);
+  });
+
+  it('moves west for an eastbound vehicle and scales with each class length', () => {
+    for (const length of [2.2, 7.1, 12.0]) {
+      const local = new Float64Array([0, 0, 5]);
+      offsetToFrontBumper(local, 90, length);
+      expect(local[0]).toBeCloseTo(-length / 2, 9);
+      expect(local[1]).toBeCloseTo(0, 9);
+      expect(local[2]).toBe(5);
+    }
   });
 });

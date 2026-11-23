@@ -5,6 +5,7 @@
 !packages/contracts/python
 !packages/geospatial/prep
 !packages/demand
+!services/realtime/python
 !services/agents/planning/pyproject.toml
 !services/agents/evaluation/pyproject.toml
 !containers/sumo-runner

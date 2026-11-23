@@ -1,0 +1,11 @@
+{
+  "body": {
+    "expectedHeadVersionId": "v000001"
+  },
+  "candidateId": "cand-a",
+  "headers": {
+    "Idempotency-Key": "g5-approve-key-0000000001"
+  },
+  "projectId": "prj-fixture-zona-rio",
+  "proposalId": "prop-000001"
+}

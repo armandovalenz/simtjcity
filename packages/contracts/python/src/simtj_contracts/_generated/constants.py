@@ -21,8 +21,9 @@ MAX_COMPARISON_RUNS = 4
 MAX_FINDINGS = 50
 MAX_POLYGON_VERTICES = 1000
 MAX_SUMO_ID_LENGTH = 128
-MAX_TELEMETRY_VEHICLES = 200
-MAX_MQTT_PAYLOAD_BYTES = 65536
+MAX_TELEMETRY_VEHICLES_PER_PART = 260
+MAX_TELEMETRY_PARTS = 80
+MAX_MQTT_PAYLOAD_BYTES = 131072
 MAX_FRAMES_PER_TRAJECTORY_CHUNK = 200000
 MAX_TRAJECTORY_KEYS = 9999
 MAX_TRAJECTORY_CHUNK_INDEX = 9999
@@ -100,7 +101,8 @@ MAX_CODE_LENGTH = 64
 MAX_BUFFER_METERS = 5000
 MAX_RUN_RUNTIME_SECONDS = 86400
 MAX_RUNNER_EXIT_CODE = 6
-MAX_RESULT_URLS = 10001
+MAX_RESULT_URLS = 10101
+MAX_ARTIFACT_CHECKSUMS = 10101
 MAX_REQUEST_BODY_BYTES = 2097152
 MAX_STUDY_AREA_KM2 = 10
 MAX_PRESIGNED_URL_LENGTH = 4096
@@ -108,11 +110,33 @@ MAX_PAGE_LIMIT = 100
 MAX_NETCONVERT_OPTIONS = 64
 MAX_TRANSIT_ROUTE_TYPES = 1
 MAX_EDGE_SHARE = 1
+MAX_QUALITY_COMPONENTS = 1000
+MAX_QUALITY_RATIO = 1000
+MAX_ROAD_GAP_METERS = 1000
+MAX_NETWORK_LENGTH_KM = 100000
 MAX_OSM_IDS_PER_FEATURE = 1000
 MAX_POLYLINE_POSITIONS = 1000
 MAX_GRID_AXIS_CELLS = 2000
 MAX_FEATURE_INDEX_CELLS = 100000
 MAX_FEATURES_PER_CELL = 1000
+MAX_SIDEWALK_FEATURES = 150000
+MAX_SIDEWALK_FEATURE_ID_LENGTH = 133
+MAX_SIDEWALK_OFFSET_METERS = 50
+MAX_OSM_TAG_VALUE_LENGTH = 64
+MAX_NETWORK_GEOMETRY_LANES = 20000
+MAX_NETWORK_GEOMETRY_CONNECTIONS = 40000
+MAX_NETWORK_GEOMETRY_JUNCTIONS = 10000
+MAX_NETWORK_GEOMETRY_BYTES = 33554432
+MAX_LANES_PER_EDGE = 32
+MAX_LANE_WIDTH_METERS = 100
+MAX_LANE_LENGTH_METERS = 100000
+MAX_SUMO_VCLASSES = 33
+MAX_TLS_LINK_INDEX = 1023
+MAX_TLS_LINK_COUNT = 1024
+MAX_SIGNAL_STATE_KEYS = 100
+MAX_SIGNALS_PER_CHUNK = 2000
+MAX_SIGNAL_CHANGES_PER_CHUNK = 20000
+MAX_SIGNAL_CHUNK_BYTES = 8388608
 MIN_LONGITUDE = -180
 MAX_LONGITUDE = 180
 MIN_LATITUDE = -90
@@ -162,6 +186,8 @@ ERROR_CODES = (
     "DEMAND_BUILD_TIMEOUT",
     "DEMAND_TOOL_FAILED",
     "DEMAND_PERSIST_FAILED",
+    "DEFAULT_DEMAND_NO_GATEWAYS",
+    "DEFAULT_ZONE_SET_INVALID",
     "ROLE_CONFLICT",
     "EVENT_INVALID",
     "PUBLISH_FAILED",
@@ -208,6 +234,8 @@ ERROR_CODE_TABLE = MappingProxyType(
         "DEMAND_BUILD_TIMEOUT": MappingProxyType({"http": 504, "retryable": True}),
         "DEMAND_TOOL_FAILED": MappingProxyType({"http": 500, "retryable": False}),
         "DEMAND_PERSIST_FAILED": MappingProxyType({"http": 503, "retryable": True}),
+        "DEFAULT_DEMAND_NO_GATEWAYS": MappingProxyType({"http": 422, "retryable": False}),
+        "DEFAULT_ZONE_SET_INVALID": MappingProxyType({"http": 500, "retryable": False}),
         "ROLE_CONFLICT": MappingProxyType({"http": 409, "retryable": False}),
         "EVENT_INVALID": MappingProxyType({"http": 400, "retryable": False}),
         "PUBLISH_FAILED": MappingProxyType({"http": 503, "retryable": True}),
@@ -242,6 +270,11 @@ FIELD_ERROR_CODES = MappingProxyType(
         "RUN_NOT_SUCCEEDED": MappingProxyType({"retryable": False}),
         "DEMAND_REVISION_NOT_DIFFERENT": MappingProxyType({"retryable": False}),
         "COMPARABILITY_MISMATCH": MappingProxyType({"retryable": False}),
+        "SIGNAL_CYCLE_OUT_OF_RANGE": MappingProxyType({"retryable": False}),
+        "TRANSIT_ROUTE_UNROUTABLE": MappingProxyType({"retryable": False}),
+        "TOPOLOGY_DEAD_END": MappingProxyType({"retryable": False}),
+        "INVALID_OPERATION_TARGET": MappingProxyType({"retryable": False}),
+        "TRIPS_MAY_REROUTE": MappingProxyType({"retryable": False}),
     }
 )
 SCHEMA_ISSUE_CODES = (
@@ -295,6 +328,8 @@ FIELD_ERROR_ENTRY_CODES = (
     "DEMAND_BUILD_TIMEOUT",
     "DEMAND_TOOL_FAILED",
     "DEMAND_PERSIST_FAILED",
+    "DEFAULT_DEMAND_NO_GATEWAYS",
+    "DEFAULT_ZONE_SET_INVALID",
     "ROLE_CONFLICT",
     "EVENT_INVALID",
     "PUBLISH_FAILED",
@@ -324,6 +359,11 @@ FIELD_ERROR_ENTRY_CODES = (
     "RUN_NOT_SUCCEEDED",
     "DEMAND_REVISION_NOT_DIFFERENT",
     "COMPARABILITY_MISMATCH",
+    "SIGNAL_CYCLE_OUT_OF_RANGE",
+    "TRANSIT_ROUTE_UNROUTABLE",
+    "TOPOLOGY_DEAD_END",
+    "INVALID_OPERATION_TARGET",
+    "TRIPS_MAY_REROUTE",
     "REQUIRED",
     "UNDECLARED_PROPERTY",
     "INVALID_TYPE",
@@ -407,6 +447,11 @@ FIELD_ERROR_MESSAGES = MappingProxyType(
         "RUN_NOT_SUCCEEDED": "This run has not succeeded.",
         "DEMAND_REVISION_NOT_DIFFERENT": "A demand comparison needs runs with different demand revisions.",
         "COMPARABILITY_MISMATCH": "These runs are not comparable.",
+        "SIGNAL_CYCLE_OUT_OF_RANGE": "The total signal cycle time is outside the allowed range.",
+        "TRANSIT_ROUTE_UNROUTABLE": "The transit stops cannot be reached in order on the permitted road segments.",
+        "TOPOLOGY_DEAD_END": "This change leaves a road segment with no way out or no way in.",
+        "INVALID_OPERATION_TARGET": "This change cannot be applied to the selected road segment or intersection.",
+        "TRIPS_MAY_REROUTE": "Trips that use this road segment may take another route.",
         "UNSUPPORTED_SCHEMA_VERSION": "This schemaVersion is not supported by this reader.",
     }
 )
@@ -655,6 +700,35 @@ GOAL_METRIC = MappingProxyType(
         "reduce_stops": "meanStopCount",
     }
 )
+PLANNING_FAILURE_CATEGORIES = (
+    "ATTEMPT_TIMEOUT",
+    "THROTTLED",
+    "MODEL_ERROR",
+    "TOOL_LIMIT",
+    "TOKEN_LIMIT",
+    "OUTPUT_REJECTED",
+    "INDEX_UNAVAILABLE",
+    "PERSIST_FAILED",
+    "REQUEST_TIMEOUT",
+    "STRANDED_ARTIFACT",
+)
+EVALUATION_FAILURE_CATEGORIES = (
+    "ATTEMPT_TIMEOUT",
+    "THROTTLED",
+    "MODEL_ERROR",
+    "TOOL_LIMIT",
+    "TOKEN_LIMIT",
+    "OUTPUT_REJECTED",
+    "EVIDENCE_UNAVAILABLE",
+    "EVIDENCE_MISMATCH",
+    "COMPARISON_TOO_LARGE",
+    "VERSION_SKEW",
+    "PERSIST_FAILED",
+    "REQUEST_TIMEOUT",
+    "STRANDED_ARTIFACT",
+    "DUPLICATE_EVENT",
+    "PROJECT_DELETING",
+)
 EVALUATION_REQUEST_STATUSES = ("QUEUED", "RUNNING", "SUCCEEDED", "INSUFFICIENT_DATA", "FAILED")
 PLANNING_REQUEST_STATUSES = ("QUEUED", "RUNNING", "SUCCEEDED", "FAILED")
 INSUFFICIENT_RUN_REASONS = (
@@ -724,6 +798,17 @@ DEFAULT_RUN_SEED = 42
 DEFAULT_RUN_DURATION_SECONDS = 3600
 DEFAULT_TRAJECTORY_SAMPLE_SECONDS = 1
 TRANSIT_BUS_LENGTH_METERS = 12
+SIGNAL_CHUNK_SECONDS = 600
+CONNECTION_STATES = ("M", "m", "=", "s", "w", "Z", "-", "O", "o", "G", "g", "r", "u", "Y", "y")
+DEFAULT_SIGNAL_HEAD_LIMIT = 4096
+DEFAULT_DEMAND_ASSUMPTIONS_VERSION = "default-demand-1.1.0"
+DEFAULT_DEMAND_ASSUMPTIONS_VERSION_NEXT = "default-demand-1.1.0"
+DEFAULT_DEMAND_SEED = 42
+ASSUMPTIONS_VERSION_PATTERN = "^default-demand-[0-9]+\\.[0-9]+\\.[0-9]+$"
+DEMAND_ORIGINS = ("DEFAULT", "USER")
+SYSTEM_ACTOR_ID = "00000000-0000-0000-0000-000000000000"
+DEFAULT_DEMAND_STATUSES = ("PENDING", "BUILDING", "READY", "FAILED")
+GATEWAY_DIRECTIONS = ("IN", "OUT", "BOTH")
 VEHICLE_CLASSES = (
     "passenger",
     "taxi",
@@ -840,7 +925,7 @@ CURRENT_SCHEMA_VERSION = MappingProxyType(
     {
         "Project": "1.0.0",
         "StudyArea": "1.0.0",
-        "NetworkRevisionManifest": "1.0.0",
+        "NetworkRevisionManifest": "1.1.0",
         "NetworkIdIndex": "1.0.0",
         "DemandRevisionManifest": "1.0.0",
         "Scenario": "1.0.0",
@@ -871,6 +956,10 @@ CURRENT_SCHEMA_VERSION = MappingProxyType(
         "UnroutableTrips": "1.0.0",
         "RunnerFailureReport": "1.0.0",
         "EdgeMetrics": "1.0.0",
+        "SidewalksFeatureCollection": "1.0.0",
+        "NetworkGeometry": "1.0.0",
+        "DefaultDemandInputs": "1.0.0",
+        "SignalStateChunk": "1.0.0",
     }
 )
 ID_PATTERNS = MappingProxyType(

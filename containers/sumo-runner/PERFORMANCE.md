@@ -125,3 +125,36 @@ simulation step 1,911 ms, metrics step 25 ms (includes parsing `edgedata.xml`), 
 `edge-metrics.json` is 62,338 B for 645 edges. Compare the table above (5.80 s in the image, 5.08 s
 on the host before the change): one run each, so differences of this size are not attributed to the
 `edgeData` output. Not measured: cost of `edgeData` on a larger network, Fargate figures.
+
+## Overlapped trajectory upload, local, real SUMO (measured on the machine above, Apple M5, not Fargate)
+`uv run python -m simtj_runner.cli local` over the Zona Río reference network and the 300-trip demand
+fixture, seed 42, 3600 s, `SIMTJ_OVERLAP_UPLOAD=0` (sequential, the previous behaviour) against `=1`
+(worker process tails `fcd.xml` during the simulation). Three runs of each, interleaved; `/usr/bin/time`
+wall time includes the `uv run` start. Output is a local directory, so the PUT figure is a file write.
+| Item | Sequential (3 runs) | Overlapped (3 runs) |
+|---|---|---|
+| Process wall time | 4.51, 4.42, 4.52 s | 4.17, 4.12, 4.06 s |
+| Step `simulation` | 1,917 / 1,898 / 1,913 ms | 1,933 / 1,935 / 1,918 ms |
+| Step `upload` (after SUMO exits) | 1,259 / 1,185 / 1,185 ms | 772 / 847 / 791 ms |
+| Parse + convert + chunk (`traj_parse_total`) | 460 / 432 / 432 ms | 463 / 482 / 473 ms (in the worker, during SUMO) |
+| JSON + gzip level 6 (`traj_encode_total`) | 779 / 734 / 735 ms | 728 / 774 / 735 ms |
+| PUT (`traj_put_total`) | 1 ms | 1 ms |
+| Objects | 1 chunk, 8 small objects | same |
+The overlapped `simulation` step was higher in all three pairs: mean 1,929 ms against 1,909 ms
+(+19 ms, +1.0 %). Three runs per mode are too few to attribute that to the worker, and it is not shown
+to be noise either. These figures were taken before the review fixes of 2026-11-21 (done signal over
+stdin, stale-file removal, no-progress deadline) and were not repeated afterwards. Gain is about 0.4 s of upload and about 0.35 s of wall time. It is small because
+this fixture produces **one** chunk (141,214 frames fit under the cap): a chunk is only emitted once
+the next timestep closes it, so the JSON + gzip of that chunk cannot start before SUMO exits. Only the
+parse step is hidden. A run with many chunks (the Fargate runs wrote 58 objects) can hide encoding
+too; that is not measured.
+Output bytes: every trajectory chunk, `tripinfo.xml.gz`, `metrics.json`, `edge-metrics.json` and every
+other object were byte-identical between modes. `stats.xml`, `summary.xml.gz` (SUMO wall-clock fields,
+see above) and `manifest.json` (their checksums and `stageTimings`) differ between any two runs, as they
+did before this change.
+Phase logging added (`runner.step.finished`, steps `traj_parse`, `traj_encode`, `traj_put` per chunk with
+`count` = chunk index, and `*_total`, `traj_drain` or `traj_sequential`, `upload_small`,
+`upload_small_sum`) so the next Fargate run shows whether upload is CPU bound (encode and parse
+dominate) or S3 bound (`traj_put_total` dominates).
+Not measured: Fargate wall time, real S3 PUT latency, memory of the worker, behaviour with 2 vCPU
+under a multi-chunk run.

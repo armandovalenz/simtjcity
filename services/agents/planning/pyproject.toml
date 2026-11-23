@@ -2,8 +2,32 @@
 name = "simtj-planning-agent"
 version = "0.0.0"
 requires-python = ">=3.12,<3.13"
-dependencies = []
-
+dependencies = [
+  "simtj-contracts",
+  "strands-agents==1.64.0",
+  "bedrock-agentcore==1.25.0",
+  "boto3==1.43.126",
+  "httpx==0.28.1",
+  "pydantic==2.14.2",
+  "python-ulid==4.1.0",
+]
+[tool.uv.sources]
+simtj-contracts = { workspace = true }
 [build-system]
 requires = ["uv_build>=0.10.11,<0.11.0"]
 build-backend = "uv_build"
+
+[tool.ruff]
+extend = "../../../pyproject.toml"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"simtj_evaluation_agent".msg = "The planning and evaluation product agents are separate (ai-planning-agent Requirement 12.3)."
+"json.loads".msg = "Use simtj_contracts.load_json (JS number semantics, data-contracts R-11)."
+
+[tool.ruff.lint.per-file-ignores]
+"!services/agents/planning/**" = ["TID251"]
+# The docstring of a property test starts with the full property title (tasks.md).
+"**/test_property_*.py" = ["E501"]

@@ -26,6 +26,28 @@ export class MemoryObjectStore implements ObjectStore {
     return Promise.resolve(found === undefined ? undefined : new Uint8Array(found.body));
   }
 
+  /** Test hook: when set, every `getStream` calls it with the key and a close callback. */
+  onStreamOpen: ((key: string) => () => void) | undefined;
+
+  getStream(key: string): Promise<AsyncIterable<Uint8Array> | undefined> {
+    const found = this.objects.get(key);
+    if (found === undefined) return Promise.resolve(undefined);
+    const body = found.body;
+    const closed = this.onStreamOpen?.(key);
+    const size = 16 * 1024;
+    async function* iterate(): AsyncGenerator<Uint8Array> {
+      try {
+        for (let at = 0; at < body.length; at += size) {
+          await Promise.resolve();
+          yield body.slice(at, at + size);
+        }
+      } finally {
+        closed?.();
+      }
+    }
+    return Promise.resolve(iterate());
+  }
+
   putIfAbsent(
     key: string,
     body: Uint8Array,

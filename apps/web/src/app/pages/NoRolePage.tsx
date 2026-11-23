@@ -2,13 +2,14 @@
 // no-role variant around it keeps only the language switcher and "Sign out".
 import type { ReactElement } from 'react';
 import { useT } from '../../shared/i18n/i18n';
+import { Banner, PageContainer, PageHeader } from '../../shared/ui';
 
 export function NoRolePage(): ReactElement {
   const t = useT();
   return (
-    <>
-      <h1>{t('titles.noRole')}</h1>
-      <p>{t('auth.noRole')}</p>
-    </>
+    <PageContainer>
+      <PageHeader title={t('titles.noRole')} />
+      <Banner>{t('auth.noRole')}</Banner>
+    </PageContainer>
   );
 }

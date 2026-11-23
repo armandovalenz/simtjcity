@@ -16,8 +16,16 @@ export interface LayerSpec {
   readonly filter?: unknown;
   readonly layout?: Readonly<Record<string, unknown>>;
   readonly paint?: Readonly<Record<string, unknown>>;
+  readonly minzoom?: number;
+  readonly maxzoom?: number;
 }
 
+/** What `addImage` needs from an image: a real `ImageData` satisfies it, so does a computed SDF. */
+export interface ImageDataLike {
+  readonly width: number;
+  readonly height: number;
+  readonly data: Uint8Array | Uint8ClampedArray;
+}
 export interface ImageOptions {
   readonly sdf?: boolean;
   readonly pixelRatio?: number;
@@ -26,6 +34,29 @@ export interface ImageOptions {
 export interface MapClickEvent {
   readonly lngLat: { readonly lng: number; readonly lat: number };
 }
+
+export interface MapPointerEvent {
+  readonly lngLat: { readonly lng: number; readonly lat: number };
+  readonly point: { readonly x: number; readonly y: number };
+}
+/** A rendered feature as `queryRenderedFeatures` returns it: layer id and GeoJSON properties. */
+export interface RenderedFeature {
+  readonly layer: { readonly id: string };
+  readonly properties: Readonly<Record<string, unknown>>;
+}
+export type MapEventType =
+  | 'click'
+  | 'dblclick'
+  | 'move'
+  | 'style.load'
+  | 'mousedown'
+  | 'mouseup'
+  | 'mousemove'
+  | 'mouseout'
+  | 'touchstart'
+  | 'touchmove'
+  | 'touchend'
+  | 'contextmenu';
 
 export interface MapPort {
   addSource(id: string, spec: GeoJsonSourceSpec): void;
@@ -37,10 +68,18 @@ export interface MapPort {
   getStyle(): { layers: ReadonlyArray<{ id: string; type: string }> };
   setFeatureState(feature: { source: string; id: string }, state: Record<string, boolean>): void;
   removeFeatureState(feature: { source: string; id?: string }, key?: string): void;
+  setLayoutProperty(layerId: string, name: string, value: unknown): void;
+  /** Map_Focus dims a layer through its opacity paint properties (scenario-setup-ux R9.5). */
+  setPaintProperty?(layerId: string, name: string, value: unknown): void;
+  /** Rendered features under a pixel, limited to the named layers (hover tooltip). */
+  queryRenderedFeatures?(
+    point: { x: number; y: number },
+    options: { layers: readonly string[] },
+  ): RenderedFeature[];
   hasImage(id: string): boolean;
-  addImage(id: string, image: ImageData, options?: ImageOptions): void;
-  on(type: 'click' | 'move' | 'style.load', fn: (event: never) => void): void;
-  off(type: 'click' | 'move' | 'style.load', fn: (event: never) => void): void;
+  addImage(id: string, image: ImageDataLike, options?: ImageOptions): void;
+  on(type: MapEventType, fn: (event: never) => void): void;
+  off(type: MapEventType, fn: (event: never) => void): void;
   fitBounds(
     bounds: readonly [LngLat, LngLat],
     options?: { padding?: number; maxZoom?: number },
@@ -52,4 +91,10 @@ export interface MapPort {
   getBearing(): number;
   getPitch(): number;
   getCanvasContainer(): HTMLElement;
+  /** Screen position of a coordinate, for the Box_Draft keyboard handle (18.6). */
+  project?(lngLat: LngLat): { x: number; y: number };
+  /** Pans the map by a pixel offset: the right-button pan while the Draw area tool owns the left button (R13). */
+  panBy?(offset: readonly [number, number], options?: { animate?: boolean }): void;
+  /** Turned off while the user drags a box, so the drag sets corners instead of panning (18.4). */
+  readonly dragPan?: { enable(): void; disable(): void };
 }

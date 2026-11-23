@@ -18,24 +18,20 @@
 // Zone sets use the `zone-sets/` segment (data-contracts Key_Builder), never a
 // `zones/` segment (design "Zone set key prefix").
 //
-// Cross-spec gap G-01: `@simtj/contracts` exports the Key_Builder template table
-// as the structured `KEY_TEMPLATES` segment table, not as a flat
-// `{placeholder}`-string table, and it ships no evaluation-report key builder.
-// The derivation in `s3-prefixes.test.ts` therefore renders the exported segment
-// table to `{placeholder}` strings and, for the evaluation report, uses the
-// single template this file states inline. A Request_Register row asking
-// `@simtj/contracts` to export the flat template table (and an evaluation-report
-// builder) is added in task 26.1 (REQUESTS.md). Until it lands, EVALUATION_REPORT_TEMPLATE
-// below is the one hand-maintained template string in this file.
+// Evaluation report key (IR-020): `@simtj/contracts` now exports
+// `evaluationReportKey` and `EVALUATION_REPORT_KEY_TEMPLATE`, but not yet as an
+// `S3KeyKind` and not as a flat `{placeholder}` table. `EVALUATION_REPORT_TEMPLATE`
+// below stays the one flat template string; `s3-prefixes.test.ts` asserts it
+// equals the rendering of the exported segment template.
 
 /**
  * The single `{placeholder}` Key_Builder template for the evaluation report
  * (design Self_Cleanup patterns, 3.16). `@simtj/contracts` has no builder for
- * this key yet (G-01), so it is stated here and asserted through `toIamPattern`
- * in the test. Every other template is derived from the exported `KEY_TEMPLATES`.
+ * this key as a flat string, so it is stated here and asserted against the exported
+ * segment template and through `toIamPattern` in the test. Every other template is derived from the exported `KEY_TEMPLATES`.
  */
 export const EVALUATION_REPORT_TEMPLATE =
-  'projects/{projectId}/ai/evaluations/{requestId}/report.json' as const;
+  'projects/{projectId}/ai/evaluations/{reportId}/report.json' as const;
 
 /**
  * Turns a Key_Builder template into an IAM resource pattern: every
@@ -65,7 +61,7 @@ export const S3_PATTERNS = {
   runOutputs: 'projects/*/runs/*/outputs/*',
   ai: 'projects/*/ai/*',
   comparison: 'projects/*/comparisons/*',
-  // Citywide transit catalog (DC-34): not project-scoped. Display artifacts and the manifest
+  // Citywide transit catalog (DC-47): not project-scoped. Display artifacts and the manifest
   // only; the publisher is offline, so no role is granted any write.
   transitCatalogDisplay: 'transit/catalogs/*/display/*',
   transitCatalogManifest: 'transit/catalogs/*/manifest.json',

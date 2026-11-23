@@ -39,6 +39,14 @@ function fakeWorker(fail?: WorkerFailureCategory): ChunkWorkerPort & { calls: nu
         decodeMs: 1,
       });
     }),
+    decodeSignal: vi.fn(() =>
+      Promise.resolve({
+        id: 1,
+        kind: 'signal' as const,
+        ok: false as const,
+        category: 'PLAYBACK_SIGNAL_CHUNK_INVALID' as const,
+      }),
+    ),
     terminate: vi.fn(),
   };
   return port;
@@ -280,5 +288,72 @@ describe('Chunk_Loader', () => {
     await settle();
     loader.dispose();
     expect(loader.window()).toBeNull();
+  });
+});
+
+describe('Chunk_Loader byte progress (26.2)', () => {
+  /** A body that delivers its bytes in `parts` reads, so a test can look between them. */
+  function streamed(bytes: Uint8Array, parts: number, headers: Record<string, string>) {
+    const size = Math.ceil(bytes.byteLength / parts);
+    let offset = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (offset >= bytes.byteLength) {
+          controller.close();
+          return;
+        }
+        controller.enqueue(bytes.slice(offset, offset + size));
+        offset += size;
+      },
+    });
+    return new Response(body, { status: 200, headers });
+  }
+
+  it('counts the bytes actually read, takes the total from Content-Length, and ends equal to the body', async () => {
+    const bytes = new Uint8Array(fakeChunkBytes());
+    const { loader } = setup({
+      chunkResponder: () => streamed(bytes, 4, { 'content-length': String(bytes.byteLength) }),
+    });
+    const seen: number[] = [];
+    loader.onProgress(() => {
+      seen.push(loader.progress().loadedBytes);
+    });
+    await loader.open();
+    expect(loader.progress()).toEqual({ loadedBytes: 0, totalBytes: null });
+    loader.ensure(0);
+    await settle();
+    expect(seen.length).toBeGreaterThan(2);
+    expect([...seen]).toEqual([...seen].sort((a, b) => a - b));
+    expect(Math.max(...seen)).toBe(bytes.byteLength);
+    expect(loader.progress()).toEqual({
+      loadedBytes: bytes.byteLength,
+      totalBytes: bytes.byteLength,
+    });
+    expect(loader.status().requiredReady).toBe(true);
+  });
+
+  it('has no total (indeterminate) without Content-Length, and none for an encoded body', async () => {
+    const bytes = new Uint8Array(fakeChunkBytes());
+    for (const headers of [{}, { 'content-length': '10', 'content-encoding': 'gzip' }]) {
+      const { loader } = setup({ chunkResponder: () => streamed(bytes, 3, headers) });
+      let midTotal: number | null | undefined;
+      loader.onProgress(() => {
+        const p = loader.progress();
+        if (p.loadedBytes > 0 && p.loadedBytes < bytes.byteLength) midTotal = p.totalBytes;
+      });
+      await loader.open();
+      loader.ensure(0);
+      await settle();
+      expect(midTotal).toBeNull();
+    }
+  });
+
+  it('keeps a failed fetch as a failure, with no progress claimed', async () => {
+    const { loader } = setup({ chunkResponder: () => new Response(null, { status: 500 }) });
+    await loader.open();
+    loader.ensure(0);
+    await settle();
+    expect(loader.failure()).not.toBeNull();
+    expect(loader.progress().loadedBytes).toBe(0);
   });
 });

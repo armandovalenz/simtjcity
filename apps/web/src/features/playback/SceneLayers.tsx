@@ -2,11 +2,12 @@
 // and mounts the layers in the design order (congestion, highlight, buildings, vehicles, telemetry)
 // below the first symbol layer. Everything it shows is driven by the view model of its parent.
 import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 import type { EdgeMetrics } from './layers/congestion-layer';
 import {
-  type RoadIndex,
+  type PedestrianPlan,
+  type RoadEdge,
   type SimulationClock,
-  type TrackWindow,
   type TelemetryDot,
   type PlaybackViewModel,
 } from '@simtj/playback';
@@ -20,16 +21,35 @@ import { buildPlaybackLog } from './logging';
 import { findBuildingSpec, mountBuildingLayer, type BuildingSpec } from './layers/building-layer';
 import { buildCongestionGeoJson, mountCongestionLayer } from './layers/congestion-layer';
 import { CongestionLegend } from './layers/CongestionLegend';
+import { CongestionSwitch } from './layers/CongestionSwitch';
 import { mountHighlightLayer, type HighlightLayer } from './layers/highlight-layer';
 import { LAYER_IDS } from './layers/layer-ids';
+import { tolerateRemovedMap } from './layers/map-removed';
 import { mountTelemetryLayer, type TelemetryLayer } from './layers/telemetry-layer';
-import { createVehicleLayer, type FrameStats, type VehicleLayer } from './layers/vehicle-layer';
-import { enterSharedView } from './session/shared-view';
+import {
+  createVehicleLayer,
+  type FrameStats,
+  type ModelsState,
+  type VehicleLayer,
+} from './layers/vehicle-layer';
+import { enterSharedView, setSelectedEdge, writeSharedView } from './session/shared-view';
 import type { RoadsIndex } from './session/roads';
 import { createElevationSampler } from './terrain/elevation-sampler';
 import { createTerrainController, type TerrainController } from './terrain/terrain-controller';
 import { TerrainAttribution, TerrainToggle } from './terrain/TerrainToggle';
-import { prefersReducedMotion, startPlaybackLoop } from './controls/playback-loop';
+import { startPlaybackLoop } from './controls/playback-loop';
+import type { AnnounceValues, CameraController, SelectionNotice } from './camera/camera-controller';
+import { mountCamera } from './camera/camera-mount';
+import { studyBoundsOf } from './camera/study-bounds';
+import {
+  createPedestrianLayer,
+  type PedestrianLayer,
+  type PedestrianModelsState,
+} from './layers/pedestrian-layer';
+import type { PlaybackKey } from './playback-key';
+import { bindCanvasKeys } from './controls/canvas-keys';
+import { keyToAction } from './controls/keymap';
+import { useReplayT } from './replay/replay-catalog';
 
 export interface SceneLayersProps {
   vm: PlaybackViewModel;
@@ -39,11 +59,6 @@ export interface SceneLayersProps {
   dots: readonly TelemetryDot[];
   selected: SharedViewState['selectedFeature'] | undefined;
   roads: RoadsIndex | null;
-  /**
-   * Road_Guard index (Requirement 16). Until it exists no vehicle is drawn: the golden rule is
-   * never traded for an earlier first frame.
-   */
-  roadIndex: RoadIndex | null;
   /** Origin of the placement: the study area bounding box centre. */
   origin: readonly [number, number];
   edgeMetrics: EdgeMetrics | null;
@@ -63,19 +78,53 @@ export interface SceneLayersProps {
   onShownLimit: (limit: number | null) => void;
   onLayerError: (e: unknown) => void;
   onContextLost: () => void;
+  /** Effective Reduced_Motion (system or in-module toggle), read live (21.9, 21.10). */
+  reducedMotion: boolean;
+  /** Hands the Camera_Controller to the view for its panel and keys; `null` on unmount. */
+  onCamera: (camera: CameraController | null) => void;
+  /** Resolves and announces a camera message once per user action (21.7). */
+  onCameraAnnounce: (key: PlaybackKey, values?: AnnounceValues) => void;
+  /** Selection facts that are not camera announcements (27.14). */
+  onSelectionNotice?: (n: SelectionNotice) => void;
+  /** Increments on every seek, scrub or step (cut the follow, reset Pedestrian_Time). */
+  seekSignal: number;
+  /** Ambient pedestrians (Requirement 23): mounted only when `pedestrianPlan` is set. */
+  pedestrianPlan: PedestrianPlan | null;
+  onPedestriansAutoOff: () => void;
+  /** Where the terrain, congestion and attribution controls render: an element of the left panel
+   *  (`null` until it mounts), or `undefined` for the original absolutely positioned block. */
+  controlsSlot?: HTMLElement | null;
+  /** Where the vehicle model load stands (24.11, 24.12). */
+  onVehicleModels?: (state: ModelsState) => void;
+  /** Where the people and dog model load stands (25.11, 25.12). */
+  onPedestrianModels?: (state: PedestrianModelsState) => void;
 }
 
-/** The track window with Road_Guard flags, or null (draw nothing) while there is no road index. */
-function guardedWindow(
-  loader: ChunkLoader | null,
-  roadIndex: RoadIndex | null,
-): TrackWindow | null {
-  if (loader === null || roadIndex === null) return null;
-  return loader.window(roadIndex);
+/**
+ * The smoothed visual heading is on (21.21). Only the test build, which the benchmark runs, reads
+ * `?smoothHeading=0` to switch it off so its cost can be measured; production never reads it.
+ */
+function smoothHeadingDefault(): boolean {
+  return !(
+    import.meta.env.MODE === 'test' &&
+    new URLSearchParams(window.location.search).get('smoothHeading') === '0'
+  );
+}
+
+/**
+ * The ADR-014 models are on. Only the test build, which the benchmark runs, reads `?models=0` to draw
+ * the boxes and plain figures instead, so the models' cost can be measured; production never reads it.
+ */
+function modelsDefault(): boolean {
+  return !(
+    import.meta.env.MODE === 'test' &&
+    new URLSearchParams(window.location.search).get('models') === '0'
+  );
 }
 
 export function SceneLayers(p: SceneLayersProps): ReactElement | null {
   const t = useT();
+  const rt = useReplayT();
   const { map, status, terrainSourceId } = useMap();
   const ready = status === 'ready' && map !== null;
   const latest = useRef(p);
@@ -114,6 +163,18 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     return mountBuildingLayer(map, buildingSpec);
   }, [ready, map, buildingSpec, wantBuildings]);
 
+  // The selection ring follows the controller's selection (27.2). A function, not a hook, so the
+  // vehicle layer effect and the camera effect can both call it.
+  function pushSelection(camera: CameraController | null, layer: VehicleLayer | null): void {
+    if (layer === null) return;
+    const s = camera?.selection() ?? null;
+    layer.setSelection(
+      s === null || s.vehicleId === null || !s.present
+        ? null
+        : { vehicleId: s.vehicleId, following: camera?.state().mode === 'follow' },
+    );
+  }
+
   // Vehicles (Three.js custom layer in the map's WebGL2 context).
   const wantVehicles = p.vm.layers.has('vehicles');
   useEffect(() => {
@@ -123,6 +184,8 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
       id: LAYER_IDS.vehicles,
       origin: [p.origin[0], p.origin[1]],
       clock,
+      smoothHeading: smoothHeadingDefault(),
+      useModels: modelsDefault(),
       elevation: () => (map.getTerrain() === null ? null : createElevationSampler(map)),
       onError: (e) => {
         latest.current.onLayerError(e);
@@ -141,24 +204,31 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
         statsRef.current = { shown: s.shownCount, total: s.totalCount };
         latest.current.onFrameStats(s);
       },
+      onModelsState: (state) => {
+        latest.current.onVehicleModels?.(state);
+      },
+      reducedMotion: () => latest.current.reducedMotion,
     });
     map.addLayer(layer, firstSymbolId(map));
     vehicleRef.current = layer;
-    layer.setTrackWindow(guardedWindow(p.loader, p.roadIndex));
+    pushSelection(cameraRef.current, layer);
+    layer.setTrackWindow(p.loader?.window() ?? null);
     layer.setTerrainOn(map.getTerrain() !== null);
     map.triggerRepaint();
     return () => {
       vehicleRef.current = null;
-      if (map.getLayer(LAYER_IDS.vehicles) !== undefined) map.removeLayer(LAYER_IDS.vehicles);
+      tolerateRemovedMap(() => {
+        if (map.getLayer(LAYER_IDS.vehicles) !== undefined) map.removeLayer(LAYER_IDS.vehicles);
+      });
     };
     // The loader window is pushed by the effect below.
   }, [ready, map, wantVehicles, p.clock]);
 
   // New decoded chunks: swap the track window (the layer rebuilds meshes as needed).
   useEffect(() => {
-    vehicleRef.current?.setTrackWindow(guardedWindow(p.loader, p.roadIndex));
+    vehicleRef.current?.setTrackWindow(p.loader?.window() ?? null);
     if (ready) map.triggerRepaint();
-  }, [p.loader, p.loaderVersion, p.roadIndex, ready, map]);
+  }, [p.loader, p.loaderVersion, ready, map]);
 
   // Telemetry dots (LIVE only).
   const wantTelemetry = p.vm.layers.has('telemetry');
@@ -199,11 +269,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
   // Congestion (P1): mounted only with contract-validated per-edge metrics (X-02).
   useEffect(() => {
     if (!ready || !p.congestionOn || p.edgeMetrics === null || p.roads === null) return undefined;
-    return mountCongestionLayer(
-      map,
-      buildCongestionGeoJson(p.roads, p.edgeMetrics),
-      LAYER_IDS.highlight,
-    );
+    return mountCongestionLayer(map, buildCongestionGeoJson(p.roads, p.edgeMetrics));
   }, [ready, map, p.congestionOn, p.edgeMetrics, p.roads]);
 
   // Terrain (14).
@@ -216,6 +282,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
       const on = controller.state() === 'on';
       setTerrainState(controller.state());
       vehicleRef.current?.setTerrainOn(on);
+      pedestrianRef.current?.setTerrainOn(on);
       latest.current.onTerrainChange(on);
       const source = map.getSource(TERRAIN_SOURCE_ID) as { attribution?: string } | undefined;
       setAttribution(on ? (source?.attribution ?? null) : null);
@@ -224,6 +291,7 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
     const onData = (e: object): void => {
       if ('sourceId' in e && e.sourceId === TERRAIN_SOURCE_ID) {
         vehicleRef.current?.invalidate();
+        pedestrianRef.current?.invalidate();
         map.triggerRepaint();
       }
     };
@@ -235,6 +303,131 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
       setTerrain(null);
     };
   }, [ready, map, terrainSourceId, p.logger]);
+
+  // Camera_Controller (Requirements 21, 22): pointer mapping, click-to-follow, keys through the view.
+  const cameraRef = useRef<CameraController | null>(null);
+  const cameraRoads = useRef<{ source: RoadsIndex | null; edges: RoadEdge[] } | null>(null);
+  useEffect(() => {
+    if (!ready || p.clock === null) return undefined;
+    const mounted = mountCamera({
+      map,
+      clock: p.clock,
+      window: () => latest.current.loader?.window() ?? null,
+      studyBounds: () => studyBoundsOf(latest.current.roads),
+      reducedMotion: () => latest.current.reducedMotion,
+      nowMs: p.deps.nowMs,
+      writeView: (v) => {
+        writeSharedView(getEventBus(), v);
+      },
+      announce: (key, values) => {
+        latest.current.onCameraAnnounce(key, values);
+      },
+      notify: (n) => {
+        latest.current.onSelectionNotice?.(n);
+      },
+      setSelectedFeature: (f) => {
+        setSelectedEdge(getEventBus(), f === null ? null : f.id);
+      },
+      edgeMetrics: () => latest.current.edgeMetrics?.items ?? null,
+      // The same array for the same roads index, so the controller's edge index is built once.
+      roads: () => {
+        const source = latest.current.roads;
+        if (cameraRoads.current?.source !== source) {
+          cameraRoads.current = {
+            source,
+            edges: (source?.features ?? []).flatMap((f) =>
+              f.kind === 'edge' && f.geometry.type === 'LineString'
+                ? [{ id: f.id, name: f.name, coords: f.geometry.coordinates }]
+                : [],
+            ),
+          };
+        }
+        return cameraRoads.current.edges;
+      },
+      groundHeight: (pos) => {
+        if (map.getTerrain() === null) return 0;
+        return createElevationSampler(map)(pos) ?? 0;
+      },
+      // Hover feedback: cursor and the layer's hover id, one pick per animation frame (29.4).
+      hover: {
+        raf: (fn) =>
+          p.deps.raf(() => {
+            fn();
+          }),
+        caf: p.deps.caf,
+        setHover: (id) => {
+          vehicleRef.current?.setHover(id);
+        },
+      },
+    });
+    cameraRef.current = mounted.controller;
+    latest.current.onCamera(mounted.controller);
+    pushSelection(mounted.controller, vehicleRef.current);
+    const offSelection = mounted.controller.subscribe(() => {
+      pushSelection(mounted.controller, vehicleRef.current);
+    });
+    return () => {
+      offSelection();
+      cameraRef.current = null;
+      latest.current.onCamera(null);
+      mounted.dispose();
+    };
+  }, [ready, map, p.clock, p.deps.nowMs]);
+
+  // New edge metrics, roads or chunks change what "Show busiest area" can pick: recompute the ranking.
+  useEffect(() => {
+    cameraRef.current?.refreshRanking();
+  }, [p.edgeMetrics, p.roads, p.loaderVersion, ready, p.clock]);
+
+  // Ambient pedestrians (Requirement 23): own custom layer, drawn before the vehicles.
+  const pedestrianRef = useRef<PedestrianLayer | null>(null);
+  const wantPedestrians = p.vm.layers.has('vehicles') && p.pedestrianPlan !== null;
+  useEffect(() => {
+    if (!ready || !wantPedestrians || p.clock === null) return undefined;
+    const layer = createPedestrianLayer({
+      id: LAYER_IDS.pedestrians,
+      origin: [p.origin[0], p.origin[1]],
+      clock: p.clock,
+      elevation: () => (map.getTerrain() === null ? null : createElevationSampler(map)),
+      reducedMotion: () => latest.current.reducedMotion,
+      useModels: modelsDefault(),
+      onError: (e) => {
+        latest.current.onLayerError(e);
+      },
+      onModelsState: (state) => {
+        latest.current.onPedestrianModels?.(state);
+      },
+    });
+    const before =
+      map.getLayer(LAYER_IDS.vehicles) !== undefined ? LAYER_IDS.vehicles : firstSymbolId(map);
+    map.addLayer(layer, before);
+    layer.setPlan(latest.current.pedestrianPlan);
+    layer.setTerrainOn(map.getTerrain() !== null);
+    pedestrianRef.current = layer;
+    map.triggerRepaint();
+    return () => {
+      pedestrianRef.current = null;
+      tolerateRemovedMap(() => {
+        if (map.getLayer(LAYER_IDS.pedestrians) !== undefined) {
+          map.removeLayer(LAYER_IDS.pedestrians);
+        }
+      });
+    };
+  }, [ready, map, wantPedestrians, p.clock]);
+  useEffect(() => {
+    pedestrianRef.current?.setPlan(p.pedestrianPlan);
+    if (ready) map.triggerRepaint();
+  }, [p.pedestrianPlan, ready, map]);
+
+  // A seek, scrub or step: the camera cuts and Pedestrian_Time follows the clock (22.9, 23.25).
+  const lastSeek = useRef(p.seekSignal);
+  useEffect(() => {
+    if (lastSeek.current === p.seekSignal) return;
+    lastSeek.current = p.seekSignal;
+    cameraRef.current?.onSeek();
+    pedestrianRef.current?.onSeek();
+    if (ready) map.triggerRepaint();
+  }, [p.seekSignal, ready, map]);
 
   // Context loss (11.3): keep the browser's chance to restore, pause, report.
   useEffect(() => {
@@ -264,32 +457,82 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
         vehicleRef.current?.setShownLimit(limit);
         latest.current.onShownLimit(limit);
       },
+      camera: {
+        onFrame: (dt, speed) => {
+          cameraRef.current?.onFrame(dt, speed);
+        },
+        needsFrame: () => cameraRef.current?.needsFrame() === true,
+      },
+      pedestrians: {
+        isOn: () => pedestrianRef.current !== null,
+        onAutoOff: () => {
+          latest.current.onPedestriansAutoOff();
+        },
+      },
     });
   }, [ready, map, p.clock, p.deps.raf, p.deps.caf]);
 
+  // Keys on the map canvas container as well as on the controls (10.2, 18.7).
+  useEffect(() => {
+    if (!ready || p.clock === null) return undefined;
+    return bindCanvasKeys(map.getCanvasContainer(), p.clock, { t, rt });
+  }, [ready, map, p.clock, t, rt]);
+  // A step or seek key on the canvas moved the clock: cut the camera and resync Pedestrian_Time,
+  // as the controls' `onSeek` does (22.9, 23.25). Declared after the binding above, so it runs after it.
+  useEffect(() => {
+    if (!ready) return undefined;
+    const container = map.getCanvasContainer();
+    const onKeyDown = (e: KeyboardEvent): void => {
+      const action = keyToAction(e);
+      if (action?.kind !== 'step' && action?.kind !== 'seekBy') return;
+      cameraRef.current?.onSeek();
+      pedestrianRef.current?.onSeek();
+    };
+    container.addEventListener('keydown', onKeyDown);
+    return () => {
+      container.removeEventListener('keydown', onKeyDown);
+    };
+  }, [ready, map]);
   if (!ready) return null;
-  const reduced = prefersReducedMotion(p.deps.matchMedia);
-  return (
-    <div style={{ position: 'absolute', top: 8, left: 8, zIndex: 2 }} data-reduced-motion={reduced}>
+  const reduced = p.reducedMotion;
+  const embedded = p.controlsSlot !== undefined;
+  const controls = (
+    <div
+      className={
+        embedded
+          ? 'flex flex-col items-start gap-2'
+          : 'absolute top-2 left-2 z-2 flex max-w-72 flex-col items-start gap-2'
+      }
+      data-reduced-motion={reduced}
+    >
       <TerrainToggle
         state={terrainState}
         onSet={(on) => {
           terrain?.setOn(on);
         }}
       />
-      <button
-        type="button"
-        aria-pressed={p.congestionOn && p.edgeMetrics !== null}
+      <CongestionSwitch
+        checked={p.congestionOn}
         disabled={p.edgeMetrics === null}
-        onClick={() => {
-          p.onCongestionChange(!p.congestionOn);
-        }}
-      >
-        {t('playback.congestion.toggle')}
-      </button>
-      {p.edgeMetrics === null ? <p>{t('playback.congestion.unavailable')}</p> : null}
-      {p.congestionOn && p.edgeMetrics !== null ? <CongestionLegend /> : null}
+        onChange={p.onCongestionChange}
+      />
+      {p.edgeMetrics === null ? (
+        <p
+          className={
+            embedded
+              ? 'm-0 text-xs text-muted'
+              : 'm-0 rounded-md border border-map-overlay-line bg-map-overlay px-2 py-1 text-xs text-muted shadow-overlay'
+          }
+        >
+          {t('playback.congestion.unavailable')}
+        </p>
+      ) : null}
+      {p.congestionOn && p.edgeMetrics !== null ? <CongestionLegend embedded={embedded} /> : null}
       <TerrainAttribution html={terrainState === 'on' ? attribution : null} />
     </div>
   );
+  // Inside the floating panel the controls portal into the slot the view provides; `null` is a
+  // slot that has not mounted yet, `undefined` keeps the original positioned block.
+  if (p.controlsSlot === undefined) return controls;
+  return p.controlsSlot === null ? null : createPortal(controls, p.controlsSlot);
 }

@@ -2,38 +2,91 @@
 // Inspector, issue list, save controls, then the map. Escape anywhere clears the selection and
 // returns focus to the feature list (8.7). Network artifacts gate everything: until all of them
 // parsed and agree, no overlay and no editing control exist (1.8, 13.3).
-import type { KeyboardEvent, ReactElement, ReactNode } from 'react';
-import { ErrorMessage, MapProvider, TransitRoutesControl, useT } from '../../shared';
+import { ALERT_BOX, BODY_TEXT } from './styles';
+import { useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
+import { ErrorMessage, MapProvider, TransitRoutesControl } from '../../shared';
 import { LAYER } from './map/layer-ids';
+import { PickerHome } from './home/PickerHome';
+import { ModeIndicator } from './panels/ModeIndicator';
+import { DesireFilterProvider } from './demand/desire-filter';
+import { useEditorT } from './i18n/editor-messages';
+import { BoxLayer } from './map/BoxLayer';
+import { DesireLineLayer } from './map/DesireLineLayer';
+import { ZoneLayer } from './map/ZoneLayer';
+import { ToolHint } from './map/ToolHint';
+import { BackChip } from './shared-ui/BackChip';
+import { ZoneVertexLayer } from './map/ZoneVertexLayer';
+import { BoxHandle } from './study-area/BoxHandle';
+import { BoxSessionProvider } from './study-area/box-session';
+import { WorkingChip } from './study-area/WorkingChip';
+import { StudyAreaSelector } from './study-area/StudyAreaSelector';
+import { statusKey } from './study-area/area-status';
+import { AdvancedSection } from './panels/AdvancedSection';
+import { MapChrome } from './map/MapChrome';
 import { NetworkOverlay } from './map/NetworkOverlay';
+import { StatusBar } from './panels/StatusBar';
 import { ConflictDialog } from './panels/ConflictDialog';
 import { FEATURE_LIST_ID, FeatureList } from './panels/FeatureList';
 import { Inspector } from './panels/Inspector';
+import { NetworkViewPanel } from './panels/NetworkViewPanel';
 import { IssueList } from './panels/IssueList';
 import { DisclosureLabels, ReadOnlyBanner, RunGateNotice } from './panels/Notices';
+import { ProposalReviewPanel } from './proposals/ProposalReviewPanel';
+import { ResultsPlaceholder } from './panels/ResultsPlaceholder';
+import { LatestRunChip } from './run/LatestRunChip';
+import { SimulateControl } from './run/SimulateControl';
 import { Toolbar, useEditorShortcuts } from './panels/Toolbar';
+import { ToolRail } from './panels/ToolRail';
+import { ToolProvider, toolForKey, useTool } from './panels/tool-context';
 import { TransitRouteEditor } from './panels/TransitRouteEditor';
 import { useDispatch, useEditorState } from './session/store';
 import { UnsavedGuard } from './session/unsaved-guard';
+import { SetupFocusProvider } from './setup/focus/setup-focus';
+import { MapFocusMenu } from './setup/MapFocusMenu';
+import { SetupPanel } from './setup/SetupPanel';
+import { TrafficSetupSummary } from './setup/TrafficSetupSummary';
+
+const EDIT_LAYOUT = 'grid items-start gap-3 lg:grid-cols-[auto_minmax(0,1fr)_minmax(320px,400px)]';
+const SIDE_SCROLL = 'lg:col-start-3 lg:row-start-1 lg:max-h-[78vh] lg:overflow-y-auto';
+const MAP_CENTER = 'lg:col-start-2 lg:row-start-1';
+// `[&>*]:shrink-0`: in this height-limited column a card with an explicit `min-h-*` loses its
+// automatic content minimum and shrinks below its content, painting over the card below it.
+const SIDE_COLUMN = 'flex min-w-0 flex-col gap-4 [&>*]:shrink-0';
+// Picker (study area selector): the shell gives `<main>` the height left under its header and above
+// the Label_Bar, so from `lg` the section fills it (`h-full`), the side column scrolls inside itself
+// and the map takes the rest. Nothing sits under the Label_Bar, and the page itself never scrolls.
+const PICKER_LAYOUT =
+  'grid min-h-0 gap-3 lg:flex-1 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]';
+const PICKER_SIDE = 'flex min-h-0 min-w-0 flex-col lg:h-full';
+const PICKER_MAP =
+  'relative h-[60vh] min-h-[280px] overflow-hidden rounded-lg border border-line bg-sunken lg:h-full lg:min-h-[240px]';
+const MAP_FRAME =
+  'relative h-[70vh] min-h-[480px] overflow-hidden rounded-lg border border-line bg-sunken';
 
 /** Zona Río; the overlay replaces it with the study area bounds or the stored camera. */
 const INITIAL_VIEW = { center: [-117.0, 32.53] as [number, number], zoom: 13 };
 
-const TRANSIT_PANEL_STYLE = {
-  position: 'absolute',
-  top: 8,
-  right: 8,
-  maxWidth: 280,
-  maxHeight: 'calc(100% - 40px)',
-  overflowY: 'auto',
-  padding: '4px 8px',
-  background: 'var(--surface-raised)',
-  color: 'var(--on-surface)',
-} as const;
+function isTextTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest(
+      'input, textarea, select, button, [contenteditable=""], [contenteditable="true"]',
+    ) !== null
+  );
+}
 /** `mapChildren` lets a test mount a probe inside the Map_Provider; production passes nothing. */
 export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): ReactElement {
-  const t = useT();
+  return (
+    <ToolProvider>
+      <EditorViewBody {...props} />
+    </ToolProvider>
+  );
+}
+function EditorViewBody(props: { readonly mapChildren?: ReactNode }): ReactElement {
+  const { tool, setTool } = useTool();
+  const t = useEditorT();
   const state = useEditorState();
+  const [startedRunId, setStartedRunId] = useState<string | null>(null);
   const dispatch = useDispatch();
   const shortcut = useEditorShortcuts();
   const load = state.load;
@@ -44,14 +97,53 @@ export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): Re
       document.getElementById(FEATURE_LIST_ID)?.focus();
       return;
     }
+    if (state.zones.drawing && !isTextTarget(event.target)) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        dispatch({ type: 'zoneDrawFinished' });
+        return;
+      }
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        event.preventDefault();
+        dispatch({ type: 'zonePendingVertexRemoved' });
+        return;
+      }
+    }
+    const picked = toolForKey(event);
+    if (picked !== null && state.load.kind === 'ready' && state.mode !== 'picker') {
+      setTool(picked);
+      return;
+    }
     shortcut(event);
   };
 
   let body: ReactElement;
-  if (state.mode === 'picker') {
-    body = <p>{t('editor.picker.body')}</p>;
+  if (state.mode === 'picker' && state.studyArea !== null) {
+    body = (
+      <BoxSessionProvider>
+        <div className={PICKER_LAYOUT}>
+          <div className={PICKER_SIDE} data-testid="study-area-side">
+            <StudyAreaSelector />
+          </div>
+          <div className={PICKER_MAP} data-testid="study-area-map">
+            <MapProvider initialView={INITIAL_VIEW}>
+              <BoxLayer />
+              <BoxHandle />
+              {props.mapChildren}
+            </MapProvider>
+            <WorkingChip />
+          </div>
+        </div>
+      </BoxSessionProvider>
+    );
+  } else if (state.mode === 'picker') {
+    body = <PickerHome />;
   } else if (load.kind === 'idle' || load.kind === 'loading') {
-    body = <p role="status">{t('editor.load.loading')}</p>;
+    body = (
+      <p role="status" className={BODY_TEXT}>
+        {t('editor.load.loading')}
+      </p>
+    );
   } else if (load.kind === 'error') {
     body = (
       <ErrorMessage
@@ -63,55 +155,109 @@ export function EditorView(props: { readonly mapChildren?: ReactNode } = {}): Re
     );
   } else if (load.kind === 'invalid') {
     body = (
-      <div role="alert">
+      <div role="alert" className={ALERT_BOX}>
         <p>{t('editor.load.invalid')}</p>
         <p>{t('errors.reference', { correlationId: load.correlationId })}</p>
       </div>
     );
   } else if (load.kind === 'mismatch') {
     body = (
-      <div role="alert">
+      <div role="alert" className={ALERT_BOX}>
         <p>{t('editor.load.mismatch')}</p>
         <p>{t('errors.reference', { correlationId: load.correlationId })}</p>
       </div>
     );
   } else if (load.kind === 'areaNotReady') {
-    body = <p role="status">{t('editor.load.areaNotReady', { status: load.status })}</p>;
-  } else {
+    const key = statusKey(load.status);
     body = (
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 400px) 1fr', gap: 16 }}>
-        <div>
-          <ReadOnlyBanner />
-          <FeatureList />
-          <Inspector />
-          <TransitRouteEditor />
-          <IssueList />
+      <p role="status" className={BODY_TEXT}>
+        {t('editor.load.areaNotReady', { status: key === null ? load.status : t(key) })}
+      </p>
+    );
+  } else {
+    const showLayers = tool === 'pointer' || tool === 'layers';
+    const showTransit = tool === 'pointer' || tool === 'routes' || tool === 'stops';
+    body = (
+      <div className="flex flex-col gap-3">
+        <header
+          className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line bg-raised px-3 py-2"
+          data-testid="editor-top-bar"
+        >
+          <ModeIndicator />
           <Toolbar />
-          <RunGateNotice />
-          <ConflictDialog />
-          <DisclosureLabels />
+          <SimulateControl onStarted={setStartedRunId} />
+          {state.mode === 'version' && state.version !== null ? (
+            <LatestRunChip
+              projectId={state.projectId}
+              scenarioId={state.version.scenario.scenarioId}
+              startedRunId={startedRunId}
+            />
+          ) : null}
+        </header>
+        <div className={EDIT_LAYOUT}>
+          <ToolRail />
+          <div className={`${SIDE_COLUMN} ${SIDE_SCROLL}`} data-testid="editor-side-column">
+            <ReadOnlyBanner />
+            <SetupPanel />
+            {showLayers ? <NetworkViewPanel /> : null}
+            {showLayers ? <MapFocusMenu /> : null}
+            <FeatureList />
+            <Inspector />
+            {showTransit ? <TransitRouteEditor /> : null}
+            <IssueList />
+            {state.mode === 'version' ? <ProposalReviewPanel /> : null}
+            <RunGateNotice />
+            <ConflictDialog />
+            <DisclosureLabels />
+            <ResultsPlaceholder />
+            <TrafficSetupSummary />
+            <AdvancedSection />
+          </div>
+          <div className={`${MAP_FRAME} ${MAP_CENTER}`}>
+            <MapProvider initialView={INITIAL_VIEW}>
+              <NetworkOverlay />
+              {/* Transit reference routes: left of the top-right map controls, below every
+                  editor layer (`beforeId` is the lowest editor layer), off by default. */}
+              <div className="absolute right-16 top-3 z-10 max-h-[calc(100%-48px)] max-w-[280px] overflow-y-auto rounded-md border border-line bg-raised px-2 py-1 text-on-surface shadow-md">
+                <TransitRoutesControl beforeId={LAYER.edgesContext} />
+              </div>
+              <MapChrome />
+              <ZoneLayer />
+              <ZoneVertexLayer />
+              <DesireLineLayer />
+              {props.mapChildren}
+            </MapProvider>
+            <ToolHint />
+            <BackChip />
+          </div>
         </div>
-        <div style={{ height: '70vh', minHeight: 480, position: 'relative' }}>
-          <MapProvider initialView={INITIAL_VIEW}>
-            <NetworkOverlay />
-            {/* Top-right: the failure alert sits top-left and the attribution bottom-right. It is
-                after the map in DOM order, so keyboard focus reaches it after every editor panel.
-                `beforeId` is the lowest editor layer, so transit lines draw under the network. */}
-            <div style={TRANSIT_PANEL_STYLE}>
-              <TransitRoutesControl beforeId={LAYER.edgesContext} />
-            </div>
-            {props.mapChildren}
-          </MapProvider>
-        </div>
+        <StatusBar />
       </div>
     );
   }
-
+  const pickerFill = state.mode === 'picker' && state.studyArea !== null;
   return (
-    <section aria-labelledby="ed-title" onKeyDown={onKeyDown}>
-      <h2 id="ed-title">{t('editor.title')}</h2>
-      {body}
-      <UnsavedGuard />
-    </section>
+    <DesireFilterProvider>
+      <SetupFocusProvider>
+        <section
+          aria-labelledby="ed-title"
+          onKeyDown={onKeyDown}
+          className={
+            pickerFill
+              ? 'flex flex-col gap-2 px-4 py-2 lg:h-full lg:min-h-[240px]'
+              : 'flex flex-col gap-4 px-4 py-4'
+          }
+        >
+          <h2
+            id="ed-title"
+            className={`m-0 font-headline font-semibold text-on-surface ${pickerFill ? 'text-lg' : 'text-2xl'}`}
+          >
+            {t('editor.title')}
+          </h2>
+          {body}
+          <UnsavedGuard />
+        </section>
+      </SetupFocusProvider>
+    </DesireFilterProvider>
   );
 }

@@ -43,6 +43,25 @@ describe('planChunks', () => {
     expect(plan.seek).toHaveLength(1);
     expect(plan.seek[0]).toBeGreaterThan(2);
   });
+  it('prefetches the chunks of the wrapped window when looping near the end (18.8)', () => {
+    const near: ChunkKnowledge = {
+      chunkCount: 10,
+      durationSeconds: 600,
+      known: new Map([
+        [1, r(1, 0, 60)],
+        [10, r(10, 540, 600)],
+      ]),
+      lastFrameTime: new Map([[10, 599]]),
+    };
+    const off = planChunks(near, 570);
+    expect(off.required).toEqual([10]);
+    expect(off.prefetch).toEqual([]);
+    expect(planChunks(near, 570, undefined, false)).toEqual(off);
+    const on = planChunks(near, 570, undefined, true);
+    expect(on.required).toEqual([10]);
+    // 570 + 60 - 600 = 30 s: chunk 1 covers it, chunk 2 starts where chunk 1 ends (60 s > 30 s).
+    expect(on.prefetch).toEqual([1]);
+  });
   it('never plans more than 4 chunks (8.3)', () => {
     const plan = planChunks(k, 30, 450);
     expect(new Set([...plan.required, ...plan.seek, ...plan.prefetch]).size).toBeLessThanOrEqual(4);

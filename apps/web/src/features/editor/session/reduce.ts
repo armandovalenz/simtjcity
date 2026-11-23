@@ -6,6 +6,7 @@ import {
   PatchSetSchema,
   type ContractOf,
   type PatchSet,
+  type PlanningProposal,
 } from '@simtj/contracts';
 import {
   applyEdit,
@@ -22,11 +23,21 @@ import {
 } from '@simtj/scenario-engine';
 import type { ApiResult, ClientError } from '../../../shared';
 import { newAttempt, type Attempt } from './attempts';
+import {
+  approveControlState,
+  buildProposalPreview,
+  findCandidate,
+  hasNetworkMismatch,
+} from '../proposals/proposal-preview';
+import { mergeSummary } from '../proposals/merge-summary';
 import type { ControlAvailability } from './control-permissions';
+import { nextPollDelay } from './poll';
 import type { Effect } from './effects';
 import {
   hasUnsavedChanges,
   initialEditorState,
+  demandDraftDirty,
+  zoneDraftDirty,
   type ArtifactRole,
   type EditorState,
   type LoadProgress,
@@ -36,6 +47,14 @@ import {
 } from './editor-state';
 import type { ArtifactOutcome, EditorEvent } from './events';
 import { deriveRunGate } from './run-gate';
+import {
+  afterLoad,
+  openStudyArea,
+  reduceAuxApi,
+  reduceAuxArtifact,
+  reduceAuxEvent,
+} from './reduce-aux';
+import type { ArtifactSchemaId } from './effects';
 
 export interface ReducerEnv {
   newAttemptKey(): string;
@@ -54,6 +73,7 @@ export interface Reduced {
 const ARTIFACT_ROLES: readonly ArtifactRole[] = [
   'roads',
   'networkIdIndex',
+  'networkGeometry',
   'featureIndex',
   'interventions',
 ];
@@ -103,7 +123,12 @@ function finalize(
     out.push({ kind: 'busRunGate', gate });
     state = { ...state, lastRunGate: gate };
   }
-  const wantUnload = hasUnsavedChanges(state) && !state.readOnly;
+  // The guard follows the patch set where the session edits one, and the Zone_Draft where the
+  // role may save zones (11.7, 15.8, 20.17). In Area_Mode only the Zone_Draft counts.
+  const wantUnload =
+    (hasUnsavedChanges(state) && !state.readOnly) ||
+    (zoneDraftDirty(state) && env.availability['zones.save']) ||
+    (demandDraftDirty(state) && env.availability['od.cells']);
   if (wantUnload !== state.beforeUnloadRegistered) {
     out.push({ kind: 'beforeUnload', register: wantUnload });
     state = { ...state, beforeUnloadRegistered: wantUnload };
@@ -118,13 +143,15 @@ export function reduce(prev: EditorState, event: EditorEvent, env: ReducerEnv): 
 }
 
 function reduceInner(state: EditorState, event: EditorEvent, env: ReducerEnv): Reduced {
+  const aux = reduceAuxEvent(state, event, env);
+  if (aux !== null) return aux;
   switch (event.type) {
     case 'loadRequested':
       return startLoad(state, event.route, event.projectId, env);
     case 'loadRetry':
       return startLoad(state, state.route, state.projectId, env);
     case 'apiResult':
-      return onApiResult(state, event.tag, event.token, event.result);
+      return onApiResult(state, event.tag, event.token, event.result, env);
     case 'artifactResult':
       return onArtifactResult(state, event.role, event.token, event.outcome, env);
     case 'availabilityChanged':
@@ -149,7 +176,7 @@ function reduceInner(state: EditorState, event: EditorEvent, env: ReducerEnv): R
     case 'redo':
       return onHistoryStep(state, 'redo');
     case 'routeDraftChanged':
-      return state.readOnly
+      return state.readOnly || state.preview !== null
         ? same(state)
         : { state: { ...state, routeDraft: event.draft }, effects: [] };
     case 'saveRequested':
@@ -181,8 +208,59 @@ function reduceInner(state: EditorState, event: EditorEvent, env: ReducerEnv): R
             env,
           )
         : same(state);
+    case 'planningRequested':
+      return onPlanningRequested(state, event, env);
+    case 'planningPollTick':
+      return onPlanningPollTick(state, env);
+    case 'planningDismissed':
+      return state.planning.kind === 'failed' || state.planning.kind === 'ready'
+        ? state.preview === null
+          ? { state: { ...state, planning: { kind: 'idle' } }, effects: [] }
+          : same(state)
+        : same(state);
+    case 'previewOpened':
+      return onPreviewOpened(state, event.candidateId);
+    case 'previewClosed':
+      return onPreviewClosed(state);
+    case 'approveRequested':
+      return onApproveRequested(state, env);
+    case 'approveRetry':
+      return onApproveRetry(state);
+    case 'approveReloadConfirmed':
+      return state.preview?.approve.kind === 'failed' &&
+        errorCode(state.preview.approve.error) === 'VERSION_CONFLICT'
+        ? startLoad(
+            { ...state, working: null },
+            {
+              mode: 'version',
+              ...(state.route.scenarioId === undefined
+                ? {}
+                : { scenarioId: state.route.scenarioId }),
+            },
+            state.projectId,
+            env,
+          )
+        : same(state);
+    case 'demandSwitchReloadConfirmed':
+      return state.demand.switchState.kind === 'failed' &&
+        errorCode(state.demand.switchState.error) === 'VERSION_CONFLICT'
+        ? startLoad(
+            { ...state, working: null },
+            {
+              mode: 'version',
+              ...(state.route.scenarioId === undefined
+                ? {}
+                : { scenarioId: state.route.scenarioId }),
+            },
+            state.projectId,
+            env,
+          )
+        : same(state);
     case 'cameraMoved':
       return { state, effects: [{ kind: 'cameraWrite', view: event.view }] };
+    default:
+      // Events of the zone, demand, study area and scenario creation branches are handled above.
+      return same(state);
   }
 }
 
@@ -205,7 +283,9 @@ function startLoad(
     lastRunGate: prev.lastRunGate,
     beforeUnloadRegistered: prev.beforeUnloadRegistered,
   };
-  if (route.mode === 'picker') return { state: base, effects: [] };
+  if (route.mode === 'picker') {
+    return route.view === 'studyArea' ? openStudyArea(base, env) : { state: base, effects: [] };
+  }
   const loading: EditorState = { ...base, load: { kind: 'loading', progress: EMPTY_PROGRESS } };
   const log: Effect = { kind: 'log', entry: { event: 'editor.load.started', projectId } };
   if (route.mode === 'area' && route.areaId !== undefined) {
@@ -294,6 +374,13 @@ function nextLoadRequests(state: EditorState, progress: LoadProgress): Effect[] 
         },
         {
           kind: 'api',
+          tag: 'presign.networkGeometry',
+          endpoint: 'network.artifact',
+          params: { projectId, areaId, networkRevisionId, role: 'networkGeometry' },
+          ...common,
+        },
+        {
+          kind: 'api',
           tag: 'presign.featureIndex',
           endpoint: 'network.featureIndex',
           params: { projectId, areaId, networkRevisionId },
@@ -329,6 +416,13 @@ function nextLoadRequests(state: EditorState, progress: LoadProgress): Effect[] 
         },
         {
           kind: 'api',
+          tag: 'presign.networkGeometry',
+          endpoint: 'network.artifact',
+          params: { ...params, role: 'networkGeometry' },
+          ...common,
+        },
+        {
+          kind: 'api',
           tag: 'presign.featureIndex',
           endpoint: 'network.featureIndex',
           params,
@@ -343,6 +437,7 @@ function nextLoadRequests(state: EditorState, progress: LoadProgress): Effect[] 
 const PRESIGN_TAGS: Readonly<Record<string, ArtifactRole>> = {
   'presign.roads': 'roads',
   'presign.networkIdIndex': 'networkIdIndex',
+  'presign.networkGeometry': 'networkGeometry',
   'presign.featureIndex': 'featureIndex',
   'presign.interventions': 'interventions',
 };
@@ -356,12 +451,58 @@ function onApiResult(
   tag: import('./effects').ApiTag,
   token: number,
   result: ApiResult<unknown>,
+  env: ReducerEnv,
 ): Reduced {
   if (token !== state.loadToken) return same(state);
+  // A project under deletion answers NOT_FOUND to every route (ED-17): once a session is loaded,
+  // that stops every poll, keeps every draft and offers no "Retry" (19.1).
+  if (
+    !result.ok &&
+    state.load.kind === 'ready' &&
+    errorCode(result.error) === 'NOT_FOUND' &&
+    // The demand pointer read has a documented fallback (A-15) and is not a write or a poll.
+    tag !== 'demandPointer'
+  ) {
+    const gone: ApiResult<unknown> = {
+      ok: false,
+      error: {
+        ...result.error,
+        envelope: { ...result.error.envelope, retryable: false },
+      },
+    };
+    const step = onApiResultInner({ ...state, projectGone: true }, tag, gone, env);
+    return {
+      state: { ...step.state, projectGone: true },
+      effects: [{ kind: 'pollStop' }, ...step.effects],
+    };
+  }
+  return onApiResultInner(state, tag, result, env);
+}
+
+function onApiResultInner(
+  state: EditorState,
+  tag: import('./effects').ApiTag,
+  result: ApiResult<unknown>,
+  env: ReducerEnv,
+): Reduced {
+  const aux = reduceAuxApi(state, tag, result, env);
+  if (aux !== null) return aux;
+  if (tag === 'planningCreate') return onPlanningCreateResult(state, result, env);
+  if (tag === 'planningPoll') return onPlanningPollResult(state, result, env);
+  if (tag === 'approve') return onApproveResult(state, result);
   if (tag === 'save') return onSaveResult(state, result);
   if (tag === 'saveHead') return onSaveHeadResult(state, result);
   if (state.load.kind !== 'loading') return same(state);
   const progress = state.load.progress;
+  if (!result.ok && tag === 'presign.networkGeometry' && errorCode(result.error) === 'NOT_FOUND') {
+    // Older network revisions have no `network-geometry.json`: the editor draws the simplified
+    // roads view and says so (26.2). Any other failure still fails the load.
+    return settle(
+      state,
+      { ...progress, artifacts: { ...progress.artifacts, networkGeometry: null } },
+      env,
+    );
+  }
   if (!result.ok) return failLoad(state, result.error);
   const common = { token: state.loadToken, correlationId: state.correlationId };
 
@@ -426,12 +567,16 @@ function advance(state: EditorState, progress: LoadProgress): Reduced {
 
 function onArtifactResult(
   state: EditorState,
-  role: ArtifactRole,
+  schemaRole: ArtifactSchemaId,
   token: number,
   outcome: ArtifactOutcome,
   env: ReducerEnv,
 ): Reduced {
-  if (token !== state.loadToken || state.load.kind !== 'loading') return same(state);
+  if (token !== state.loadToken) return same(state);
+  const aux = reduceAuxArtifact(state, schemaRole, outcome);
+  if (aux !== null) return aux;
+  const role: ArtifactRole = schemaRole as ArtifactRole;
+  if (state.load.kind !== 'loading') return same(state);
   if (!outcome.ok) {
     // A fetch or parse failure of one artifact: no partial overlay (1.8, 13.3).
     if (outcome.error.envelope.code === 'VALIDATION_ERROR') {
@@ -455,14 +600,33 @@ function onArtifactResult(
   }
   const artifacts = { ...state.load.progress.artifacts, [role]: outcome.value };
   const progress: LoadProgress = { ...state.load.progress, artifacts };
+  return settle(state, progress, env);
+}
+/** Completes the load once every required artifact and the optional geometry answer are in. */
+function settle(state: EditorState, progress: LoadProgress, env: ReducerEnv): Reduced {
+  const { networkGeometry, ...required } = progress.artifacts;
   const need = state.mode === 'version' ? 4 : 3;
-  if (Object.keys(artifacts).length < need)
+  if (Object.keys(required).length < need || networkGeometry === undefined) {
     return { state: withProgress(state, progress), effects: [] };
+  }
   return complete(state, progress, env);
 }
 
 function complete(state: EditorState, progress: LoadProgress, env: ReducerEnv): Reduced {
-  const { roads, networkIdIndex: index, featureIndex, interventions } = progress.artifacts;
+  const done = completeLoad(state, progress, env);
+  if (done.state.load.kind !== 'ready') return done;
+  const after = afterLoad(done.state, env);
+  return { state: after.state, effects: [...done.effects, ...after.effects] };
+}
+
+function completeLoad(state: EditorState, progress: LoadProgress, env: ReducerEnv): Reduced {
+  const {
+    roads,
+    networkIdIndex: index,
+    featureIndex,
+    interventions,
+    networkGeometry: geometry,
+  } = progress.artifacts;
   const area = progress.area;
   if (roads === undefined || index === undefined || featureIndex === undefined || area === null) {
     return failInvalid(state);
@@ -480,6 +644,7 @@ function complete(state: EditorState, progress: LoadProgress, env: ReducerEnv): 
     roads.networkRevisionId,
     index.networkRevisionId,
     featureIndex.networkRevisionId,
+    ...(geometry === null || geometry === undefined ? [] : [geometry.networkRevisionId]),
     ...(interventions === undefined ? [] : [interventions.baseNetworkRevisionId]),
     ...(scenario === null ? [] : [scenario.networkRevisionId]),
   ];
@@ -491,7 +656,7 @@ function complete(state: EditorState, progress: LoadProgress, env: ReducerEnv): 
       : failInvalid(state);
   }
   const context = built.context;
-  const areaContext = { area, roads, index, featureIndex, context };
+  const areaContext = { area, roads, index, featureIndex, context, geometry: geometry ?? null };
   const readOnly = !env.availability.save;
   const effects: Effect[] = [
     {
@@ -506,14 +671,14 @@ function complete(state: EditorState, progress: LoadProgress, env: ReducerEnv): 
     },
     { kind: 'cameraRestore' },
   ];
-  if (readOnly) effects.push({ kind: 'announce', key: 'editor.readOnly.announce' });
+  if (readOnly && versionMode) effects.push({ kind: 'announce', key: 'editor.readOnly.announce' });
   if (!versionMode || version === null || scenario === null || interventions === undefined) {
     return {
       state: {
         ...state,
         load: { kind: 'ready' },
         area: areaContext,
-        readOnly: true,
+        readOnly,
         canSave: env.availability.save,
       },
       effects,
@@ -650,6 +815,7 @@ function canEdit(state: EditorState): boolean {
     state.load.kind === 'ready' &&
     !state.readOnly &&
     state.save.kind !== 'inFlight' &&
+    state.preview === null &&
     state.area !== null &&
     state.working !== null &&
     state.version !== null
@@ -953,4 +1119,360 @@ export function isValidSaveRequest(body: unknown): boolean {
     CreateScenarioVersionRequestSchema.safeParse(body).success &&
     PatchSetSchema.safeParse((body as { patchSet?: unknown }).patchSet).success
   );
+}
+
+// --- Proposals (Requirement 17) ---------------------------------------------------------------
+
+type PlanningRequestedEvent = Extract<
+  import('./events').EditorEvent,
+  { type: 'planningRequested' }
+>;
+
+function planningBusy(state: EditorState): boolean {
+  return state.planning.kind === 'requesting' || state.planning.kind === 'polling';
+}
+
+function onPlanningRequested(
+  state: EditorState,
+  event: PlanningRequestedEvent,
+  env: ReducerEnv,
+): Reduced {
+  if (
+    !env.availability['proposal.ask'] ||
+    state.load.kind !== 'ready' ||
+    state.mode !== 'version' ||
+    state.version === null ||
+    state.projectGone ||
+    state.preview !== null ||
+    planningBusy(state)
+  ) {
+    return same(state);
+  }
+  const attempt = newAttempt('planning', () => env.newAttemptKey());
+  const note = event.note?.trim() ?? '';
+  const body = {
+    scenarioId: state.version.scenario.scenarioId,
+    areaId: state.version.scenario.areaId,
+    sourceScenarioVersionId: state.version.version.versionId,
+    goal: event.goal,
+    locale: event.locale,
+    ...(note === '' ? {} : { note }),
+  };
+  return {
+    state: { ...state, planning: { kind: 'requesting', attempt } },
+    effects: [
+      { kind: 'announce', key: 'editor.proposal.announce.requesting' },
+      {
+        kind: 'api',
+        tag: 'planningCreate',
+        endpoint: 'planning.create',
+        params: { projectId: state.projectId },
+        body,
+        idempotencyKey: attempt.key,
+        token: state.loadToken,
+        correlationId: state.correlationId,
+      },
+      {
+        kind: 'log',
+        entry: {
+          event: 'editor.planning.requested',
+          projectId: state.projectId,
+          scenarioId: state.version.scenario.scenarioId,
+          scenarioVersionId: state.version.version.versionId,
+        },
+      },
+    ],
+  };
+}
+
+function planningFailed(state: EditorState, error: ClientError): Reduced {
+  return {
+    state: { ...state, planning: { kind: 'failed', error } },
+    effects: [
+      { kind: 'pollStop' },
+      {
+        kind: 'log',
+        entry: {
+          level: 'warn',
+          event: 'editor.planning.failed',
+          projectId: state.projectId,
+          correlationId: error.envelope.correlationId,
+          failureCategory: errorCode(error),
+        },
+      },
+    ],
+  };
+}
+
+function pollEffect(state: EditorState, requestId: string): Effect {
+  return {
+    kind: 'api',
+    tag: 'planningPoll',
+    endpoint: 'planning.get',
+    params: { projectId: state.projectId, requestId },
+    token: state.loadToken,
+    correlationId: state.correlationId,
+  };
+}
+
+function onPlanningCreateResult(
+  state: EditorState,
+  result: ApiResult<unknown>,
+  env: ReducerEnv,
+): Reduced {
+  if (state.planning.kind !== 'requesting') return same(state);
+  if (!result.ok) return planningFailed(state, result.error);
+  const requestId = (result.data as { requestId: string }).requestId;
+  return {
+    state: { ...state, planning: { kind: 'polling', requestId, lastStartedAt: env.now() } },
+    effects: [pollEffect(state, requestId)],
+  };
+}
+
+function onPlanningPollTick(state: EditorState, env: ReducerEnv): Reduced {
+  if (state.planning.kind !== 'polling') return same(state);
+  return {
+    state: { ...state, planning: { ...state.planning, lastStartedAt: env.now() } },
+    effects: [pollEffect(state, state.planning.requestId)],
+  };
+}
+
+function onPlanningPollResult(
+  state: EditorState,
+  result: ApiResult<unknown>,
+  env: ReducerEnv,
+): Reduced {
+  if (state.planning.kind !== 'polling') return same(state);
+  if (!result.ok) return planningFailed(state, result.error);
+  const view = result.data as ContractOf<'PlanningRequestView'>;
+  if (view.status === 'SUCCEEDED' && view.proposal !== undefined) {
+    return {
+      state: {
+        ...state,
+        planning: { kind: 'ready', requestId: state.planning.requestId, proposal: view.proposal },
+      },
+      effects: [
+        { kind: 'pollStop' },
+        { kind: 'announce', key: 'editor.proposal.announce.ready' },
+        {
+          kind: 'log',
+          entry: {
+            event: 'editor.planning.succeeded',
+            projectId: state.projectId,
+            correlationId: view.correlationId,
+          },
+        },
+      ],
+    };
+  }
+  if (view.status === 'FAILED') {
+    const envelope = view.failure ?? {
+      code: 'INTERNAL_ERROR',
+      message: 'The planning request failed.',
+      correlationId: view.correlationId,
+      retryable: false,
+    };
+    return planningFailed(state, {
+      envelope,
+      status: null,
+      source: 'server',
+    });
+  }
+  return {
+    state,
+    effects: [
+      {
+        kind: 'pollSchedule',
+        tag: 'planningPoll',
+        delayMs: nextPollDelay(state.planning.lastStartedAt, env.now()),
+      },
+    ],
+  };
+}
+
+function onPreviewOpened(state: EditorState, candidateId: string): Reduced {
+  if (
+    state.planning.kind !== 'ready' ||
+    state.preview !== null ||
+    state.load.kind !== 'ready' ||
+    state.area === null ||
+    state.version === null
+  ) {
+    return same(state);
+  }
+  const proposal: PlanningProposal = state.planning.proposal;
+  const candidate = findCandidate(proposal, candidateId);
+  if (candidate === null) return same(state);
+  const loaded = state.version.loadedPatchSet;
+  const patchSet = buildProposalPreview(loaded, proposal, candidateId);
+  const validation = validatePatchSet(patchSet, state.area.context);
+  const errors = validation.issues.filter((i) => i.severity === 'ERROR').length;
+  return {
+    state: {
+      ...state,
+      preview: {
+        proposal,
+        candidateId,
+        patchSet,
+        candidateOpIds: new Set(candidate.operations.map((op) => op.opId)),
+        summary: mergeSummary(loaded.operations, candidate.operations),
+        validation,
+        networkMismatch: hasNetworkMismatch(loaded, proposal),
+        approve: { kind: 'idle' },
+      },
+    },
+    effects: [
+      {
+        kind: 'announce',
+        key: 'editor.proposal.announce.previewOpened',
+        params: { count: String(patchSet.operations.length), errors: String(errors) },
+      },
+      {
+        kind: 'log',
+        entry: {
+          event: 'editor.preview.opened',
+          projectId: state.projectId,
+          operationCount: patchSet.operations.length,
+          issueCodes: validation.issues.map((i) => i.code),
+        },
+      },
+    ],
+  };
+}
+
+function onPreviewClosed(state: EditorState): Reduced {
+  if (state.preview === null || state.preview.approve.kind === 'inFlight') return same(state);
+  return {
+    state: { ...state, preview: null },
+    effects: [{ kind: 'announce', key: 'editor.proposal.announce.previewClosed' }],
+  };
+}
+
+function approveEffect(state: EditorState, attempt: Attempt): Effect | null {
+  const preview = state.preview;
+  if (preview === null || state.version === null) return null;
+  return {
+    kind: 'api',
+    tag: 'approve',
+    endpoint: 'proposals.approve',
+    params: {
+      projectId: state.projectId,
+      proposalId: preview.proposal.proposalId,
+      candidateId: preview.candidateId,
+    },
+    body: { expectedHeadVersionId: state.version.headAtLoad },
+    idempotencyKey: attempt.key,
+    token: state.loadToken,
+    correlationId: state.correlationId,
+  };
+}
+
+function onApproveRequested(state: EditorState, env: ReducerEnv): Reduced {
+  const preview = state.preview;
+  if (preview === null || state.version === null || state.projectGone) return same(state);
+  if (preview.approve.kind === 'inFlight') return same(state);
+  const control = approveControlState({
+    allowed: env.availability['proposal.approve'],
+    validation: preview.validation,
+    networkMismatch: preview.networkMismatch,
+  });
+  if (control.kind !== 'enabled') return same(state);
+  const attempt = newAttempt('approve', () => env.newAttemptKey());
+  const effect = approveEffect(state, attempt);
+  if (effect === null) return same(state);
+  return {
+    state: { ...state, preview: { ...preview, approve: { kind: 'inFlight', attempt } } },
+    effects: [
+      { kind: 'announce', key: 'editor.proposal.announce.approving' },
+      effect,
+      {
+        kind: 'log',
+        entry: {
+          event: 'editor.approve.requested',
+          projectId: state.projectId,
+          operationCount: preview.patchSet.operations.length,
+        },
+      },
+    ],
+  };
+}
+
+/** Manual "Try again": the same attempt, so the same Idempotency-Key (17.17). */
+function onApproveRetry(state: EditorState): Reduced {
+  const preview = state.preview;
+  if (preview === null || preview.approve.kind !== 'failed') return same(state);
+  const attempt = preview.approve.attempt;
+  const effect = approveEffect(state, attempt);
+  if (effect === null) return same(state);
+  return {
+    state: { ...state, preview: { ...preview, approve: { kind: 'inFlight', attempt } } },
+    effects: [{ kind: 'announce', key: 'editor.proposal.announce.approving' }, effect],
+  };
+}
+
+function onApproveResult(state: EditorState, result: ApiResult<unknown>): Reduced {
+  const preview = state.preview;
+  if (
+    preview === null ||
+    preview.approve.kind !== 'inFlight' ||
+    state.version === null ||
+    state.area === null
+  ) {
+    return same(state);
+  }
+  const attempt = preview.approve.attempt;
+  if (!result.ok) {
+    const error = result.error;
+    return {
+      state: { ...state, preview: { ...preview, approve: { kind: 'failed', attempt, error } } },
+      effects: [
+        {
+          kind: 'log',
+          entry: {
+            level: 'warn',
+            event: 'editor.approve.failed',
+            projectId: state.projectId,
+            correlationId: error.envelope.correlationId,
+            failureCategory: errorCode(error),
+          },
+        },
+      ],
+    };
+  }
+  const saved = result.data as ScenarioVersion;
+  const patchSet = normalizePatchSet(preview.patchSet);
+  return {
+    state: {
+      ...state,
+      preview: null,
+      planning: { kind: 'idle' },
+      version: {
+        scenario: { ...state.version.scenario, headVersionId: saved.versionId },
+        version: saved,
+        headAtLoad: saved.versionId,
+        loadedPatchSet: patchSet,
+      },
+      working: patchSet,
+      history: emptyHistory,
+      validation: validatePatchSet(patchSet, state.area.context),
+      save: { kind: 'idle' },
+      roleChangedNotice: false,
+    },
+    effects: [
+      { kind: 'announce', key: 'editor.announce.approved', params: { versionId: saved.versionId } },
+      {
+        kind: 'log',
+        entry: {
+          event: 'editor.approve.succeeded',
+          projectId: state.projectId,
+          scenarioId: saved.scenarioId,
+          scenarioVersionId: saved.versionId,
+          correlationId: result.correlationId,
+          operationCount: saved.operationCount,
+        },
+      },
+      { kind: 'busMapView', scenarioVersionId: saved.versionId, selectedFeature: null },
+      { kind: 'navigate', search: routeSearch(state, saved.versionId) },
+    ],
+  };
 }

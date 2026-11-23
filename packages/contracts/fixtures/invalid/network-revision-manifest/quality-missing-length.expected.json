@@ -1,0 +1,13 @@
+{
+  "code": "VALIDATION_ERROR",
+  "paths": [
+    "/quality/lengthKm"
+  ],
+  "fieldCodes": {
+    "/quality/lengthKm": "REQUIRED"
+  },
+  "criteria": [
+    "9.3"
+  ],
+  "refinements": []
+}

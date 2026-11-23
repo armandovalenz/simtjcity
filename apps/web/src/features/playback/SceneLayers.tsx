@@ -2,6 +2,7 @@
 // and mounts the layers in the design order (congestion, highlight, buildings, vehicles, telemetry)
 // below the first symbol layer. Everything it shows is driven by the view model of its parent.
 import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 import type { EdgeMetrics } from './layers/congestion-layer';
 import {
   type PedestrianPlan,
@@ -92,6 +93,9 @@ export interface SceneLayersProps {
   /** Ambient pedestrians (Requirement 23): mounted only when `pedestrianPlan` is set. */
   pedestrianPlan: PedestrianPlan | null;
   onPedestriansAutoOff: () => void;
+  /** Where the terrain, congestion and attribution controls render: an element of the left panel
+   *  (`null` until it mounts), or `undefined` for the original absolutely positioned block. */
+  controlsSlot?: HTMLElement | null;
   /** Where the vehicle model load stands (24.11, 24.12). */
   onVehicleModels?: (state: ModelsState) => void;
   /** Where the people and dog model load stands (25.11, 25.12). */
@@ -448,9 +452,14 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
   }, [ready, map]);
   if (!ready) return null;
   const reduced = p.reducedMotion;
-  return (
+  const embedded = p.controlsSlot !== undefined;
+  const controls = (
     <div
-      className="absolute top-2 left-2 z-2 flex max-w-72 flex-col items-start gap-2"
+      className={
+        embedded
+          ? 'flex flex-col items-start gap-2'
+          : 'absolute top-2 left-2 z-2 flex max-w-72 flex-col items-start gap-2'
+      }
       data-reduced-motion={reduced}
     >
       <TerrainToggle
@@ -469,12 +478,22 @@ export function SceneLayers(p: SceneLayersProps): ReactElement | null {
         {t('playback.congestion.toggle')}
       </Button>
       {p.edgeMetrics === null ? (
-        <p className="m-0 rounded-md border border-map-overlay-line bg-map-overlay px-2 py-1 text-xs text-muted shadow-overlay">
+        <p
+          className={
+            embedded
+              ? 'm-0 text-xs text-muted'
+              : 'm-0 rounded-md border border-map-overlay-line bg-map-overlay px-2 py-1 text-xs text-muted shadow-overlay'
+          }
+        >
           {t('playback.congestion.unavailable')}
         </p>
       ) : null}
-      {p.congestionOn && p.edgeMetrics !== null ? <CongestionLegend /> : null}
+      {p.congestionOn && p.edgeMetrics !== null ? <CongestionLegend embedded={embedded} /> : null}
       <TerrainAttribution html={terrainState === 'on' ? attribution : null} />
     </div>
   );
+  // Inside the floating panel the controls portal into the slot the view provides; `null` is a
+  // slot that has not mounted yet, `undefined` keeps the original positioned block.
+  if (p.controlsSlot === undefined) return controls;
+  return p.controlsSlot === null ? null : createPortal(controls, p.controlsSlot);
 }

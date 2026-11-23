@@ -99,7 +99,7 @@ describe('PlaybackControls', () => {
     expect(spy).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     expect(spy).toHaveBeenCalledTimes(2);
-    fireEvent.keyDown(screen.getByRole('group'), { key: ']' });
+    fireEvent.keyDown(screen.getByRole('group', { name: 'Playback controls' }), { key: ']' });
     expect(spy).toHaveBeenCalledTimes(3);
     // Step and seek do not announce: the time text is visible.
     fireEvent.click(screen.getByRole('button', { name: 'Step forward' }));
@@ -110,7 +110,7 @@ describe('PlaybackControls', () => {
 
   it('prevents default for mapped keys only (10.2)', () => {
     mount();
-    const group = screen.getByRole('group');
+    const group = screen.getByRole('group', { name: 'Playback controls' });
     expect(fireEvent.keyDown(group, { key: ' ' })).toBe(false);
     expect(fireEvent.keyDown(group, { key: 'a' })).toBe(true);
     expect(fireEvent.keyDown(group, { key: 'ArrowRight', ctrlKey: true })).toBe(true);

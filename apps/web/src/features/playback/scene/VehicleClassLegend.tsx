@@ -11,19 +11,26 @@ export interface VehicleClassLegendProps {
   transit: TransitMessage;
   /** Where the Transit_Hint link goes: the editor for the scenario version of the run. */
   editorHref: string;
+  /** Inside a floating panel: no card chrome of its own. */
+  embedded?: boolean;
 }
 
 export function VehicleClassLegend({
   rows,
   transit,
   editorHref,
+  embedded = false,
 }: VehicleClassLegendProps): ReactElement {
   const t = useT();
   const st = useSceneT();
   return (
     <section
       aria-labelledby="pb-scene-legend-title"
-      className="max-w-72 rounded-md border border-map-overlay-line bg-map-overlay p-2 text-xs shadow-overlay"
+      className={
+        embedded
+          ? 'text-xs'
+          : 'max-w-72 rounded-md border border-map-overlay-line bg-map-overlay p-2 text-xs shadow-overlay'
+      }
     >
       <h3 id="pb-scene-legend-title" className="m-0 mb-1 font-medium">
         {st('scene.legendTitle')}

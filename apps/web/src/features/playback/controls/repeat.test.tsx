@@ -68,7 +68,7 @@ describe('Repeat control', () => {
   it('toggles with L from the controls container and calls preventDefault (18.7)', () => {
     vi.spyOn(announceModule, 'announce').mockImplementation(() => undefined);
     const { clock } = mount();
-    const group = screen.getByRole('group');
+    const group = screen.getByRole('group', { name: 'Playback controls' });
     expect(fireEvent.keyDown(group, { key: 'l' })).toBe(false);
     expect(clock.snapshot().loop).toBe(true);
     expect(fireEvent.keyDown(group, { key: 'L' })).toBe(false);

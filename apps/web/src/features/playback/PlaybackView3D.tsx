@@ -24,10 +24,10 @@ import {
   Banner,
   Button,
   buttonClass,
+  cx,
   claimSimulatedLabel,
   ErrorMessage,
   MapProvider,
-  PageHeader,
   setDataModeLabel,
   useApiClient,
   useBusState,
@@ -40,10 +40,11 @@ import { getEventBus } from '../../shared/events/use-bus';
 import type { MlMap } from '../../shared/map/maplibre';
 import { announceCamera } from './camera/announce-camera';
 import type { CameraController } from './camera/camera-controller';
-import { CameraKeyHelp, CAMERA_KEY_HELP_ID } from './camera/CameraKeyHelp';
+import { CAMERA_KEY_HELP_ID } from './camera/CameraKeyHelp';
+import { cameraKeyToAction } from './camera/camera-keymap';
 import { runCameraKey } from './camera/camera-keys';
 import { CameraPanel } from './camera/CameraPanel';
-import { FocusPanel } from './camera/FocusPanel';
+import { FocusButton, FocusCard } from './camera/FocusPanel';
 import { useReducedMotion } from './camera/use-reduced-motion';
 import {
   PedestrianAutoOffNotice,
@@ -65,12 +66,22 @@ import { SceneModule } from './scene/SceneModule';
 import { bindLiveFeed } from './session/live-feed-binding';
 import { defaultView } from './session/route-run';
 import { roadKey } from './session/roads';
-import { exitSharedView } from './session/shared-view';
+import { exitSharedView, setSelectedEdge } from './session/shared-view';
 import { dispatchFailure } from './session/use-run-session';
 import { useEdgeMetrics } from './session/use-edge-metrics';
 import { useRoads } from './session/use-roads';
 import { SceneSummary } from './summary/SceneSummary';
 import { PlaybackControls } from './controls/PlaybackControls';
+import { cameraKeyNotice, type CameraNotice } from './ui/camera-feedback';
+import { ICON_BUTTON, SURFACE } from './ui/classes';
+import { FloatingPanel } from './ui/FloatingPanel';
+import { Icon } from './ui/icons';
+import { useOverlayT } from './ui/overlay-catalog';
+import { SelectionCard } from './ui/SelectionCard';
+import { ShortcutsCard } from './ui/ShortcutsCard';
+import { SnackbarHost, useSnackbars } from './ui/Snackbar';
+import { StatusChips } from './ui/StatusChips';
+import { useFullscreen } from './ui/use-fullscreen';
 
 /** The 3D view. WebGL2 first (11.1); without it no Map_Provider is mounted (11.2). */
 export function PlaybackView3D(): ReactElement {
@@ -92,6 +103,16 @@ export function NoWebGL({ projectId }: { projectId: string }): ReactElement {
 
 function PlaybackScene3D(): ReactElement {
   const t = useT();
+  const ot = useOverlayT();
+  const snackbars = useSnackbars();
+  const showSnack = snackbars.show;
+  const frameRef = useRef<HTMLDivElement>(null);
+  const fullscreen = useFullscreen(frameRef);
+  // Elements of the floating panels that the map-side components portal into (null until mounted).
+  const [controlsSlot, setControlsSlot] = useState<HTMLElement | null>(null);
+  const [switchesSlot, setSwitchesSlot] = useState<HTMLElement | null>(null);
+  const [legendSlot, setLegendSlot] = useState<HTMLElement | null>(null);
+  const [noticesSlot, setNoticesSlot] = useState<HTMLElement | null>(null);
   const api = useApiClient();
   const logger = useLogger();
   const mapView = useBusState('map.view');
@@ -331,25 +352,58 @@ function PlaybackScene3D(): ReactElement {
   useEffect(() => {
     if (!pedestriansMounted) setPedestrianModels(null);
   }, [pedestriansMounted]);
-  const onCameraAnnounce = useCallback(
-    (key: PlaybackKey, values?: Readonly<Record<string, string>>) => {
-      announceCamera(
-        {
-          t,
-          vehicleLabel: (groupKey) => t(`playback.vehicleType.${groupKey}` as MessageKey),
-        },
-        key,
-        values,
+  const cameraNotice = useCallback(
+    (notice: CameraNotice) => {
+      showSnack(
+        notice === 'noVehicle'
+          ? { kind: 'warning', text: ot('ui.snack.noVehicle') }
+          : { kind: 'warning', text: t('playback.focus.noEdgeMetrics') },
       );
     },
-    [t],
+    [showSnack, ot, t],
+  );
+  const onCameraAnnounce = useCallback(
+    (key: PlaybackKey, values?: Readonly<Record<string, string>>) => {
+      const vehicleLabel = (groupKey: string): string =>
+        t(`playback.vehicleType.${groupKey}` as MessageKey);
+      announceCamera({ t, vehicleLabel }, key, values);
+      // The Live_Region already said it once: the snackbar shows the same fact without a second
+      // announcement (`silent`).
+      switch (key) {
+        case 'playback.announce.camera.reset':
+          showSnack({ kind: 'info', text: ot('ui.snack.viewReset'), silent: true });
+          break;
+        case 'playback.announce.camera.followStarted':
+          showSnack({
+            kind: 'info',
+            text: ot('ui.snack.following', {
+              vehicle: vehicleLabel(values?.['vehicleKey'] ?? '__generic'),
+            }),
+            silent: true,
+          });
+          break;
+        case 'playback.announce.camera.focused':
+          showSnack({ kind: 'info', text: ot('ui.snack.focused'), silent: true });
+          break;
+        case 'playback.announce.camera.targetLost':
+          showSnack({ kind: 'warning', text: t(key), silent: true });
+          break;
+        default:
+          break;
+      }
+    },
+    [t, ot, showSnack],
   );
   const cameraRef = useRef<CameraController | null>(null);
   cameraRef.current = camera;
-  const onCanvasKeyDown = useCallback((e: React.KeyboardEvent<HTMLElement>) => {
-    runCameraKey(e, cameraRef.current);
-  }, []);
-
+  const onCanvasKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLElement>) => {
+      const notice = cameraKeyNotice(cameraKeyToAction(e), cameraRef.current);
+      if (notice !== null) cameraNotice(notice);
+      runCameraKey(e, cameraRef.current);
+    },
+    [cameraNotice],
+  );
   // --- Map handle, shared-view exit (1.5) and "Reload 3D view" (PB-9) ---
   const mapRef = useRef<MlMap | null>(null);
   const writeExit = useCallback(() => {
@@ -374,6 +428,32 @@ function PlaybackScene3D(): ReactElement {
     dispatch({ type: 'contextLost' });
   }, [logger, runId, correlationId, dispatch]);
 
+  // A chunk or trajectory failure also reaches the user as an error snackbar, next to the inline
+  // Banner (which stays: the failure blocks the replay). A fetch failure can be retried.
+  const invalidCategory = session.invalid?.category ?? null;
+  const invalidKey = session.invalid?.correlationId ?? null;
+  useEffect(() => {
+    if (invalidCategory === null) return;
+    const retryable = invalidCategory === 'PLAYBACK_CHUNK_FETCH_FAILED';
+    showSnack({
+      kind: 'error',
+      critical: !retryable,
+      // The banner above carries the specific cause; this is the short, non-blocking version.
+      text: ot('ui.snack.loadFailed'),
+      ...(retryable
+        ? {
+            action: {
+              label: t('common.retry'),
+              onAction: () => {
+                loader?.retry();
+                dispatch({ type: 'openReplay' });
+              },
+            },
+          }
+        : {}),
+    });
+    // One snackbar per failure (its correlation id), not per render.
+  }, [invalidCategory, invalidKey]);
   // --- Summary (1 Hz) ---
   const statsRef = useRef<{ groups: VehicleGroups; total: number }>({
     groups: groupVehicles([]),
@@ -519,10 +599,41 @@ function PlaybackScene3D(): ReactElement {
   const editorPath = `/projects/${projectId}/editor`;
   const hasMap = vm.status !== 'forbidden';
   const reduced = shownLimit !== null && shownLimit < statsRef.current.total;
-
+  const selectedRoad =
+    selected === undefined
+      ? null
+      : {
+          kind: selected.kind,
+          id: selected.id,
+          name: roads?.byKey.get(roadKey(selected.kind, selected.id))?.name ?? null,
+        };
+  const fullscreenLabel = ot(
+    fullscreen.active ? 'ui.player.fullscreenExit' : 'ui.player.fullscreenEnter',
+  );
   return (
-    <section aria-labelledby="pb-title" className="flex flex-col gap-3 px-6 py-4">
-      <PageHeader title={<span id="pb-title">{t('playback.viewTitle')}</span>} />
+    <section aria-labelledby="pb-title" className="flex h-full min-h-0 flex-col gap-2 px-4 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h1 className="m-0 text-xl break-words">
+          <span id="pb-title">{t('playback.viewTitle')}</span>
+        </h1>
+        <nav className="flex flex-wrap gap-2 empty:hidden">
+          {vm.links.has('open2d') ? (
+            <Link to={editorPath} className={buttonClass('secondary')}>
+              {t('playback.open2d')}
+            </Link>
+          ) : null}
+          {vm.links.has('runSimulation') ? (
+            <Link to={editorPath} className={buttonClass('secondary')}>
+              {t('playback.runSimulation')}
+            </Link>
+          ) : null}
+          {vm.links.has('editIn2d') ? (
+            <Link to={editorPath} className={buttonClass('secondary')}>
+              {t('playback.editIn2d')}
+            </Link>
+          ) : null}
+        </nav>
+      </div>
       <div className="empty:hidden">{status()}</div>
       {vm.offerOpenReplay ? (
         <Button
@@ -546,23 +657,6 @@ function PlaybackScene3D(): ReactElement {
           })}
         </p>
       ) : null}
-      <nav className="flex flex-wrap gap-2 empty:hidden">
-        {vm.links.has('open2d') ? (
-          <Link to={editorPath} className={buttonClass('secondary')}>
-            {t('playback.open2d')}
-          </Link>
-        ) : null}
-        {vm.links.has('runSimulation') ? (
-          <Link to={editorPath} className={buttonClass('secondary')}>
-            {t('playback.runSimulation')}
-          </Link>
-        ) : null}
-        {vm.links.has('editIn2d') ? (
-          <Link to={editorPath} className={buttonClass('secondary')}>
-            {t('playback.editIn2d')}
-          </Link>
-        ) : null}
-      </nav>
       {session.contextLost ? (
         <ContextLostPanel
           projectId={projectId}
@@ -575,117 +669,221 @@ function PlaybackScene3D(): ReactElement {
       ) : null}
       {hasMap ? (
         <div
-          className="relative h-[60vh] w-full overflow-hidden rounded-lg border border-line bg-sunken"
-          tabIndex={0}
-          role="application"
-          aria-label={t('playback.camera.sceneName')}
-          aria-describedby={CAMERA_KEY_HELP_ID}
-          onKeyDown={onCanvasKeyDown}
+          ref={frameRef}
+          role="region"
+          aria-label={ot('ui.frame.label')}
+          data-testid="playback-frame"
+          data-fullscreen={fullscreen.active}
+          className="relative min-h-[240px] min-w-0 flex-1 overflow-hidden rounded-lg border border-line bg-sunken"
         >
-          <MapProvider key={mapKey} initialView={entry}>
-            <SceneLayers
-              vm={vm}
+          <StatusChips
+            mode={vm.dataMode}
+            simulated={showsRun}
+            congestionOn={congestionOn && edgeMetrics !== null}
+          />
+          <FloatingPanel
+            side="left"
+            title={ot('ui.analysis.title')}
+            icon="layers"
+            storageKey="simtj.playback.panel.analysis"
+            testId="panel-analysis"
+          >
+            <div className="flex flex-col gap-2">
+              <h3 className="m-0 text-xs font-medium text-muted">{ot('ui.section.map')}</h3>
+              <div ref={setControlsSlot} />
+            </div>
+            <div ref={setSwitchesSlot} className="empty:hidden" />
+            {showControls ? (
+              <div className="flex flex-col gap-1">
+                <PedestrianToggle
+                  on={pedestrians.on}
+                  available={pedestrians.available}
+                  onChange={pedestrians.setOn}
+                />
+                {pedestrians.autoOffShown && !pedestrians.on ? <PedestrianAutoOffNotice /> : null}
+              </div>
+            ) : null}
+            <div ref={setLegendSlot} className="empty:hidden" />
+            {showControls && camera !== null ? (
+              <div className="flex flex-col gap-2">
+                <h3 className="m-0 text-xs font-medium text-muted">{ot('ui.section.activity')}</h3>
+                <FocusButton controller={camera} every={deps.every} />
+              </div>
+            ) : null}
+            <details className="rounded-md border border-line bg-surface/60">
+              <summary className="cursor-pointer px-2 py-1.5 text-sm font-medium">
+                {t('playback.sceneSummary.title')}
+              </summary>
+              <div className="px-2 pb-2">
+                <SceneSummary
+                  hideTitle
+                  embedded
+                  model={summary}
+                  ambientNote={pedestriansMounted ? pedestrians.note : null}
+                />
+              </div>
+            </details>
+          </FloatingPanel>
+          <div
+            tabIndex={0}
+            role="application"
+            aria-label={t('playback.camera.sceneName')}
+            aria-describedby={CAMERA_KEY_HELP_ID}
+            onKeyDown={onCanvasKeyDown}
+            className="absolute inset-0 focus-visible:-outline-offset-2"
+          >
+            <MapProvider key={mapKey} initialView={entry}>
+              <SceneLayers
+                vm={vm}
+                clock={clock}
+                loader={loader}
+                loaderVersion={loaderVersion}
+                dots={dots}
+                selected={selected}
+                roads={roads}
+                origin={origin}
+                edgeMetrics={edgeMetrics}
+                congestionOn={congestionOn}
+                onCongestionChange={setCongestionOn}
+                deps={deps}
+                logger={logger}
+                runId={runId}
+                correlationId={correlationId}
+                sampleIntervalSeconds={sampleInterval}
+                waitingChunkIndex={waitingChunk}
+                onMap={(m) => {
+                  mapRef.current = m;
+                }}
+                onBuildingsAvailable={setBuildings}
+                onTerrainChange={setTerrainOn}
+                onFrameStats={(s) => {
+                  statsRef.current = { groups: s.groups, total: s.totalCount };
+                }}
+                onShownLimit={setShownLimit}
+                onLayerError={onLayerError}
+                onContextLost={onContextLost}
+                reducedMotion={motion.effective}
+                onCamera={setCamera}
+                onCameraAnnounce={onCameraAnnounce}
+                seekSignal={seekSignal}
+                pedestrianPlan={pedestriansMounted ? pedestrians.plan : null}
+                onPedestriansAutoOff={onPedestriansAutoOff}
+                onVehicleModels={onVehicleModels}
+                onPedestrianModels={onPedestrianModels}
+                controlsSlot={controlsSlot}
+              />
+              <SceneModule
+                enabled={clock !== null && vm.layers.has('vehicles')}
+                run={run}
+                projectId={projectId}
+                correlationId={correlationId}
+                results={session.results}
+                clock={clock}
+                loader={loader}
+                loaderVersion={loaderVersion}
+                deps={deps}
+                logger={logger}
+                statsRef={statsRef}
+                onSummary={setSceneFacts}
+                slots={{ switches: switchesSlot, legend: legendSlot, notices: noticesSlot }}
+              />
+            </MapProvider>
+          </div>
+          {showControls ? (
+            <FloatingPanel
+              side="right"
+              title={t('playback.camera.group')}
+              icon="camera"
+              storageKey="simtj.playback.panel.camera"
+              testId="panel-camera"
+            >
+              {camera !== null && run !== null ? (
+                <CameraPanel controller={camera} motion={motion} onNotice={cameraNotice} />
+              ) : null}
+              <ShortcutsCard />
+            </FloatingPanel>
+          ) : null}
+          <div
+            data-testid="map-notices"
+            className="pointer-events-none absolute top-12 left-1/2 z-10 flex w-80 max-w-[40%] -translate-x-1/2 flex-col gap-2"
+          >
+            <div
+              ref={setNoticesSlot}
+              className="pointer-events-auto flex flex-col gap-2 empty:hidden"
+            />
+            {camera !== null && run !== null && showControls ? (
+              <FocusCard
+                controller={camera}
+                runId={run.runId}
+                networkRevisionId={run.networkRevisionId}
+              />
+            ) : null}
+            {camera !== null && showControls ? (
+              <SelectionCard
+                controller={camera}
+                road={selectedRoad}
+                edgeMetrics={edgeMetrics}
+                onClearRoad={() => {
+                  setSelectedEdge(getEventBus(), null);
+                }}
+                onNotice={cameraNotice}
+              />
+            ) : null}
+            <ModelsLoadingNote
+              loading={
+                vehicleModels?.status === 'loading' || pedestrianModels?.status === 'loading'
+              }
+            />
+            {pedestriansMounted ? (
+              <div className={cx(SURFACE, 'pointer-events-auto px-3 py-2 text-sm')}>
+                <PedestrianLabel />
+                <PedestrianNoteText note={pedestrians.note} />
+              </div>
+            ) : null}
+          </div>
+          {showControls ? (
+            <PlaybackControls
+              variant="overlay"
               clock={clock}
-              loader={loader}
-              loaderVersion={loaderVersion}
-              dots={dots}
-              selected={selected}
-              roads={roads}
-              origin={origin}
-              edgeMetrics={edgeMetrics}
-              congestionOn={congestionOn}
-              onCongestionChange={setCongestionOn}
-              deps={deps}
-              logger={logger}
-              runId={runId}
-              correlationId={correlationId}
               sampleIntervalSeconds={sampleInterval}
               waitingChunkIndex={waitingChunk}
-              onMap={(m) => {
-                mapRef.current = m;
+              onSeek={() => {
+                setSeekSignal((n) => n + 1);
               }}
-              onBuildingsAvailable={setBuildings}
-              onTerrainChange={setTerrainOn}
-              onFrameStats={(s) => {
-                statsRef.current = { groups: s.groups, total: s.totalCount };
+              onSpeedChange={(speed) => {
+                showSnack({
+                  kind: 'success',
+                  text: ot('ui.snack.speed', { speed: String(speed) }),
+                  silent: true,
+                });
               }}
-              onShownLimit={setShownLimit}
-              onLayerError={onLayerError}
-              onContextLost={onContextLost}
-              reducedMotion={motion.effective}
-              onCamera={setCamera}
-              onCameraAnnounce={onCameraAnnounce}
-              seekSignal={seekSignal}
-              pedestrianPlan={pedestriansMounted ? pedestrians.plan : null}
-              onPedestriansAutoOff={onPedestriansAutoOff}
-              onVehicleModels={onVehicleModels}
-              onPedestrianModels={onPedestrianModels}
+              trailing={
+                fullscreen.supported ? (
+                  <button
+                    type="button"
+                    className={ICON_BUTTON}
+                    aria-label={fullscreenLabel}
+                    title={fullscreenLabel}
+                    data-testid="fullscreen-toggle"
+                    onClick={() => {
+                      void fullscreen.toggle().then((ok) => {
+                        if (!ok)
+                          showSnack({ kind: 'warning', text: ot('ui.snack.fullscreenFailed') });
+                      });
+                    }}
+                  >
+                    <Icon name={fullscreen.active ? 'exitFullscreen' : 'fullscreen'} />
+                  </button>
+                ) : undefined
+              }
             />
-            <SceneModule
-              enabled={clock !== null && vm.layers.has('vehicles')}
-              run={run}
-              projectId={projectId}
-              correlationId={correlationId}
-              results={session.results}
-              clock={clock}
-              loader={loader}
-              loaderVersion={loaderVersion}
-              deps={deps}
-              logger={logger}
-              statsRef={statsRef}
-              onSummary={setSceneFacts}
-            />
-          </MapProvider>
-          <ModelsLoadingNote
-            loading={vehicleModels?.status === 'loading' || pedestrianModels?.status === 'loading'}
-          />
-          {pedestriansMounted ? (
-            <div style={{ position: 'absolute', bottom: 8, left: 8, zIndex: 2 }}>
-              <PedestrianLabel />
-              <PedestrianNoteText note={pedestrians.note} />
-            </div>
           ) : null}
+          <SnackbarHost api={snackbars} reducedMotion={motion.effective} />
         </div>
       ) : null}
-      {hasMap && showControls ? <CameraKeyHelp /> : null}
-      {hasMap && showControls && camera !== null && run !== null ? (
-        <>
-          <CameraPanel controller={camera} motion={motion} />
-          <FocusPanel
-            controller={camera}
-            runId={run.runId}
-            networkRevisionId={run.networkRevisionId}
-            every={deps.every}
-          />
-        </>
-      ) : null}
-      {showControls ? (
-        <div>
-          <PedestrianToggle
-            on={pedestrians.on}
-            available={pedestrians.available}
-            onChange={pedestrians.setOn}
-          />
-          {pedestrians.autoOffShown && !pedestrians.on ? <PedestrianAutoOffNotice /> : null}
-        </div>
-      ) : null}
-      {showControls ? (
-        <PlaybackControls
-          clock={clock}
-          sampleIntervalSeconds={sampleInterval}
-          waitingChunkIndex={waitingChunk}
-          onSeek={() => {
-            setSeekSignal((n) => n + 1);
-          }}
-        />
-      ) : null}
-      {vm.status === 'forbidden' ? null : (
-        <SceneSummary model={summary} ambientNote={pedestriansMounted ? pedestrians.note : null} />
-      )}
     </section>
   );
 }
-
 /** The Scene_Summary camera section (21.8), read from the controller at the 1 Hz summary refresh. */
 function cameraSummary(camera: CameraController | null): SceneSummaryCamera {
   if (camera === null) return { mode: 'free' };

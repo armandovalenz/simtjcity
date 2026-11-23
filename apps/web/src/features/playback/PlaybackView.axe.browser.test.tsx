@@ -4,6 +4,8 @@
 import axe from 'axe-core';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
+import '../../shared/theme/theme.css';
 import { installEventBus } from '../../shared/events/use-bus';
 import enUS from '../../shared/i18n/en-US.json';
 import esMX from '../../shared/i18n/es-MX.json';
@@ -14,10 +16,12 @@ import { loadRealFixture, renderBrowserPlayback } from './testing/browser-harnes
 const webgl = vi.hoisted(() => ({ available: true }));
 vi.mock('./fallback/detect-webgl', () => ({ detectWebGL2: () => webgl.available }));
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   installEventBus(null);
   webgl.available = true;
+  window.sessionStorage.clear();
+  await page.viewport(1280, 800);
 });
 
 async function seriousViolations(): Promise<axe.Result[]> {
@@ -170,4 +174,94 @@ describe.each(LOCALES)('Feature: 3d-playback, axe-core camera and pedestrians, %
     const violations = await seriousViolations();
     expect(violations, describeViolations(violations)).toEqual([]);
   }, 60_000);
+});
+
+// Map-first layout (3D replay makeover): the view fills the height under the shell, and the panels
+// and the player bar float INSIDE the map frame. Real Chromium layout, real MapLibre, real SUMO chunk.
+const VIEWPORTS = [
+  [1024, 520],
+  [1280, 720],
+  [1440, 900],
+] as const;
+const box = (el: Element): DOMRect => el.getBoundingClientRect();
+const inside = (inner: DOMRect, outer: DOMRect): boolean =>
+  inner.left >= outer.left - 0.5 &&
+  inner.right <= outer.right + 0.5 &&
+  inner.top >= outer.top - 0.5 &&
+  inner.bottom <= outer.bottom + 0.5;
+const apart = (a: DOMRect, b: DOMRect): boolean =>
+  a.right <= b.left + 0.5 ||
+  b.right <= a.left + 0.5 ||
+  a.bottom <= b.top + 0.5 ||
+  b.bottom <= a.top + 0.5;
+
+describe.each(VIEWPORTS)('Feature: 3d-playback, map-first layout at %i x %i', (width, height) => {
+  it('has no page scroll, floats both panels and the player bar inside the frame, clear of the play button, axe clean', async () => {
+    await page.viewport(width, height);
+    const f = await loadRealFixture();
+    window.sessionStorage.clear();
+    renderBrowserPlayback({ role: 'simtj-admin', fixture: f, locale: 'en-US', shell: true });
+    await screen.findByRole('slider', {}, { timeout: 30_000 });
+    await waitFor(
+      () => {
+        expect(document.querySelector('canvas.maplibregl-canvas')).not.toBeNull();
+      },
+      { timeout: 30_000 },
+    );
+    // Short viewports start with the panels collapsed; open both to measure the worst case.
+    for (const name of ['Analysis and scene', 'Camera']) {
+      const toggle = await screen.findByRole('button', { name });
+      if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    }
+    const frame = screen.getByRole('region', { name: '3D replay map and controls' });
+    const bar = screen.getByRole('group', { name: 'Playback controls' });
+    const left = screen.getByRole('complementary', { name: 'Analysis and scene' });
+    const right = screen.getByRole('complementary', { name: 'Camera' });
+    const chips = screen.getByRole('group', { name: 'Data labels for this replay' });
+    const play = screen.getByRole('button', { name: 'Play' });
+    await waitFor(() => {
+      expect(box(frame).height).toBeGreaterThan(200);
+    });
+    // No page scroll, and the shell's <main> does not scroll either.
+    const root = document.documentElement;
+    expect(root.scrollHeight).toBeLessThanOrEqual(root.clientHeight);
+    expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+    const main = screen.getByTestId('fake-main');
+    expect(main.scrollHeight).toBeLessThanOrEqual(main.clientHeight + 1);
+    // The frame is the dominant surface and everything floats inside it.
+    const fr = box(frame);
+    expect(fr.width).toBeGreaterThan(width * 0.9);
+    const rect = (r: DOMRect): string =>
+      `${[r.left, r.top, r.right, r.bottom].map((n) => Math.round(n)).join(',')} in frame ${[fr.left, fr.top, fr.right, fr.bottom].map((n) => Math.round(n)).join(',')}`;
+    for (const [name, el] of [
+      ['bar', bar],
+      ['left', left],
+      ['right', right],
+      ['chips', chips],
+    ] as const) {
+      expect(inside(box(el), fr), `${name} ${rect(box(el))}`).toBe(true);
+    }
+    // The panels and the chips never overlap the player bar, so never the play button.
+    for (const [name, el] of [
+      ['left', left],
+      ['right', right],
+      ['chips', chips],
+    ] as const) {
+      expect(apart(box(el), box(bar)), `${name} ${rect(box(el))} vs bar ${rect(box(bar))}`).toBe(
+        true,
+      );
+    }
+    // The play button is what a click at its centre reaches.
+    const p = box(play);
+    const top = document.elementFromPoint(p.left + p.width / 2, p.top + p.height / 2);
+    expect(top === play || play.contains(top)).toBe(true);
+    // The attribution stays visible: the bar clears the bottom strip it sits in.
+    const attribution = document.querySelector('[role="group"][aria-label*="ttribution"]');
+    if (attribution !== null) expect(apart(box(attribution), box(bar))).toBe(true);
+    if (width === 1024) {
+      const violations = await seriousViolations();
+      expect(violations, describeViolations(violations)).toEqual([]);
+    }
+  }, 90_000);
 });

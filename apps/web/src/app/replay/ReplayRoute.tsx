@@ -158,7 +158,7 @@ function ReplayLayout(
         />
         {mode === '2d' ? <Disclosure /> : null}
       </div>
-      <div className="min-h-[360px] min-w-0 flex-1" data-testid="replay-map">
+      <div className="min-h-[240px] min-w-0 flex-1" data-testid="replay-map">
         {map}
       </div>
       {mode === '2d' ? (

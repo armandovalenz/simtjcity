@@ -6,7 +6,7 @@
 // drawing. The Box_Validator is the one `@simtj/geospatial` exports.
 import { BODY_TEXT, FIELDSET, FIELD_ROW, LEGEND, MUTED_TEXT, PANEL_HEADING } from '../styles';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
-import { ErrorMessage, announce, buttonClass, CONTROL_CLASS } from '../../../shared';
+import { ErrorMessage, Icon, announce, buttonClass, CONTROL_CLASS } from '../../../shared';
 import { useEditorT } from '../i18n/editor-messages';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
 import { AreaProgressBlock } from './AreaProgressBlock';
@@ -218,6 +218,7 @@ export function StudyAreaSelector(): ReactElement | null {
                     session?.setTool('draw');
                   }}
                 >
+                  <Icon name="square-dashed" size={14} />
                   {t('editor.studyArea.tool.draw')}
                 </button>
                 <button
@@ -229,6 +230,7 @@ export function StudyAreaSelector(): ReactElement | null {
                     session?.setTool('pan');
                   }}
                 >
+                  <Icon name="mouse-pointer" size={14} />
                   {t('editor.studyArea.tool.pan')}
                 </button>
                 <button
@@ -239,6 +241,7 @@ export function StudyAreaSelector(): ReactElement | null {
                     session?.send({ type: 'useWholeArea' });
                   }}
                 >
+                  <Icon name="maximize" size={14} />
                   {t('editor.studyArea.wholeArea')}
                 </button>
                 <button
@@ -249,6 +252,7 @@ export function StudyAreaSelector(): ReactElement | null {
                     session?.send({ type: 'undo' });
                   }}
                 >
+                  <Icon name="undo-2" size={14} />
                   {t('editor.studyArea.undo')}
                 </button>
               </div>

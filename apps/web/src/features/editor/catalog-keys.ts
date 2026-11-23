@@ -406,6 +406,7 @@ export const LOCAL_EDITOR_KEYS: readonly LocalMessageKey[] = [
   'editor.shell.tool.stops',
   'editor.shell.tool.layers',
   'editor.shell.tool.shortcut',
+  'editor.shell.tool.tip',
   'editor.shell.mode.edit',
   'editor.shell.mode.readOnly',
   'editor.shell.draft',

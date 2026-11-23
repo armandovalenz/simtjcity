@@ -204,7 +204,16 @@ describe('player bar: four groups drive the one clock', () => {
     for (const button of within(controls()).getAllByRole('button')) {
       expect(button.getAttribute('aria-label') ?? button.textContent).toBeTruthy();
     }
-    expect(screen.getByRole('button', { name: 'Restart' }).getAttribute('title')).toBe('Restart');
+    for (const name of ['Play', 'Step back', 'Step forward', 'Restart']) {
+      const button = screen.getByRole('button', { name });
+      act(() => {
+        button.focus();
+      });
+      expect(screen.getByRole('tooltip').textContent).toBe(name);
+      act(() => {
+        button.blur();
+      });
+    }
   });
 });
 

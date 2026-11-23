@@ -331,6 +331,7 @@
   "editor.shell.tool.routes": "Rutas",
   "editor.shell.tool.stops": "Paradas",
   "editor.shell.tool.layers": "Capas",
+  "editor.shell.tool.tip": "{name} ({key})",
   "editor.shell.tool.shortcut": "Atajo {key}",
   "editor.shell.mode.edit": "Edición",
   "editor.shell.mode.readOnly": "Solo lectura",

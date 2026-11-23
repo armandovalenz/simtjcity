@@ -7,7 +7,10 @@
 // settings buttons. See `DESIGN_CONFORMANCE.md`.
 import type { Role } from '@simtj/contracts';
 import type { ReactElement } from 'react';
+import { Link } from 'react-router';
 import { useT } from '../../shared/i18n/i18n';
+import { Tooltip } from '../../shared/ui';
+import { HOME_PATH } from '../paths';
 import { Brand } from './Brand';
 import { AccountMenu } from './AccountMenu';
 import { LanguageSwitcher } from './LanguageSwitcher';
@@ -35,7 +38,16 @@ export function Header({
   return (
     <header className="min-w-0 whitespace-nowrap border-b border-line bg-surface text-on-surface max-[1279px]:overflow-x-auto">
       <div className="flex min-w-0 items-center gap-4 px-6 py-2">
-        <Brand label={t('common.appName')} />
+        {/* The logo and name are the home link: the project list (see `paths.ts`). */}
+        <Tooltip label={t('nav.home')}>
+          <Link
+            to={HOME_PATH}
+            aria-label={t('nav.homeLink')}
+            className="inline-flex rounded-md no-underline"
+          >
+            <Brand label={t('common.appName')} />
+          </Link>
+        </Tooltip>
         {showProject ? <ProjectSelector name={projectName} /> : null}
         <div className="ml-auto flex items-center gap-4">
           <LanguageSwitcher />

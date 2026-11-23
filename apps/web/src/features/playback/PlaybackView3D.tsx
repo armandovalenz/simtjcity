@@ -24,6 +24,7 @@ import {
   Banner,
   Button,
   buttonClass,
+  IconButton,
   cx,
   claimSimulatedLabel,
   ErrorMessage,
@@ -58,6 +59,7 @@ import type { ModelsState } from './layers/vehicle-layer';
 import type { PedestrianModelsState } from './layers/pedestrian-layer';
 import { usePedestrianSession } from './pedestrians/use-pedestrian-session';
 import type { PlaybackKey } from './playback-key';
+import { editorHref } from './editor-link';
 import { ContextLostPanel, WebGLFallback } from './fallback/WebGLFallback';
 import { detectWebGL2 } from './fallback/detect-webgl';
 import { buildPlaybackLog } from './logging';
@@ -74,9 +76,8 @@ import { useRoads } from './session/use-roads';
 import { SceneSummary } from './summary/SceneSummary';
 import { PlaybackControls } from './controls/PlaybackControls';
 import { cameraKeyNotice, type CameraNotice } from './ui/camera-feedback';
-import { ICON_BUTTON, SURFACE } from './ui/classes';
+import { SURFACE } from './ui/classes';
 import { FloatingPanel } from './ui/FloatingPanel';
-import { Icon } from './ui/icons';
 import { useOverlayT } from './ui/overlay-catalog';
 import { SelectionCard } from './ui/SelectionCard';
 import { ShortcutsCard } from './ui/ShortcutsCard';
@@ -87,19 +88,27 @@ import { useFullscreen } from './ui/use-fullscreen';
 /** The 3D view. WebGL2 first (11.1); without it no Map_Provider is mounted (11.2). */
 export function PlaybackView3D(): ReactElement {
   const webgl = useMemo(() => detectWebGL2(), []);
-  const { projectId } = useReplaySessionInternal();
-  if (!webgl) return <NoWebGL projectId={projectId} />;
+  const { projectId, run } = useReplaySessionInternal();
+  if (!webgl) return <NoWebGL projectId={projectId} editorHref={editorHref(projectId, run)} />;
   return <PlaybackScene3D />;
 }
 
-export function NoWebGL({ projectId }: { projectId: string }): ReactElement {
+export function NoWebGL({
+  projectId,
+  editorHref: href,
+}: {
+  projectId: string;
+  editorHref?: string;
+}): ReactElement {
   useEffect(() => {
     setDataModeLabel('playback', 'NO_RUN');
     return () => {
       setDataModeLabel('playback', null);
     };
   }, []);
-  return <WebGLFallback projectId={projectId} />;
+  return (
+    <WebGLFallback projectId={projectId} {...(href === undefined ? {} : { editorHref: href })} />
+  );
 }
 
 function PlaybackScene3D(): ReactElement {
@@ -636,7 +645,7 @@ function PlaybackScene3D(): ReactElement {
     }
   };
 
-  const editorPath = `/projects/${projectId}/editor`;
+  const editorPath = editorHref(projectId, run);
   const hasMap = vm.status !== 'forbidden';
   const reduced = shownLimit !== null && shownLimit < statsRef.current.total;
   const selectedRoad =
@@ -700,6 +709,7 @@ function PlaybackScene3D(): ReactElement {
       {session.contextLost ? (
         <ContextLostPanel
           projectId={projectId}
+          editorHref={editorPath}
           onReload={() => {
             writeExit();
             dispatch({ type: 'contextReloaded' });
@@ -899,11 +909,11 @@ function PlaybackScene3D(): ReactElement {
               }}
               trailing={
                 fullscreen.supported ? (
-                  <button
-                    type="button"
-                    className={ICON_BUTTON}
-                    aria-label={fullscreenLabel}
-                    title={fullscreenLabel}
+                  <IconButton
+                    icon={fullscreen.active ? 'minimize' : 'maximize'}
+                    label={fullscreenLabel}
+                    side="top"
+                    variant="secondary"
                     data-testid="fullscreen-toggle"
                     onClick={() => {
                       void fullscreen.toggle().then((ok) => {
@@ -911,9 +921,7 @@ function PlaybackScene3D(): ReactElement {
                           showSnack({ kind: 'warning', text: ot('ui.snack.fullscreenFailed') });
                       });
                     }}
-                  >
-                    <Icon name={fullscreen.active ? 'exitFullscreen' : 'fullscreen'} />
-                  </button>
+                  />
                 ) : undefined
               }
             />

@@ -1,10 +1,10 @@
-// Run lifecycle stepper (design 05-run-progress). The status is conveyed by a glyph and by text,
-// never by color alone; the glyphs are `aria-hidden` and the current step carries
+// Run lifecycle stepper (design 05-run-progress). The status is conveyed by an icon and by text,
+// never by color alone; the icons are `aria-hidden` and the current step carries
 // `aria-current="step"`. A FAILED or CANCELLED run shows no step as reached and ends in a
 // distinct terminal item, so it never reads like a success.
 import type { RunStatus } from '@simtj/contracts';
 import type { ReactElement } from 'react';
-import { cx, useT } from '../../../shared';
+import { Icon, cx, useT, type IconName } from '../../../shared';
 
 const PATH: readonly RunStatus[] = [
   'CREATED',
@@ -17,13 +17,13 @@ const PATH: readonly RunStatus[] = [
 
 type StepState = 'done' | 'current' | 'pending' | 'succeeded' | 'failed' | 'cancelled';
 
-const GLYPH: Readonly<Record<StepState, string>> = {
-  done: '✓',
-  current: '●',
-  pending: '○',
-  succeeded: '✓',
-  failed: '✕',
-  cancelled: '⊘',
+const GLYPH: Readonly<Record<StepState, IconName>> = {
+  done: 'check',
+  current: 'activity',
+  pending: 'minus',
+  succeeded: 'check-circle',
+  failed: 'alert-circle',
+  cancelled: 'x',
 };
 
 const MARKER: Readonly<Record<StepState, string>> = {
@@ -88,7 +88,7 @@ export function RunStepper({ status }: { status: RunStatus | null }): ReactEleme
               MARKER[state],
             )}
           >
-            {GLYPH[state]}
+            <Icon name={GLYPH[state]} size={14} />
           </span>
           <span className={cx('text-sm', TEXT[state])}>{t(`realtime.status.${step}`)}</span>
         </span>

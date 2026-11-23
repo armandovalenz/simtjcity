@@ -10,7 +10,7 @@ import { useEditorT } from '../i18n/editor-messages';
 import { sliderKeyValue } from './slider-keys';
 import { useTool } from './tool-context';
 import { DEFAULT_HEADWAY_MINUTES, useRouteActions } from './use-route-actions';
-import { useT, buttonClass, CONTROL_CLASS } from '../../../shared';
+import { Icon, IconButton, useT, buttonClass, CONTROL_CLASS } from '../../../shared';
 import { useAvailability, useDispatch, useEditorState } from '../session/store';
 import { useEffectiveNetwork } from './use-effective';
 
@@ -139,6 +139,7 @@ export function TransitRouteEditor(): ReactElement | null {
           disabled={busy || draft !== null}
           onClick={startRoute}
         >
+          <Icon name="plus" />
           {t('editor.transit.newRoute')}
         </button>
       ) : null}
@@ -174,39 +175,33 @@ export function TransitRouteEditor(): ReactElement | null {
                   <span className="mr-auto">
                     <MapLink target={{ kind: 'stop', id: stopId }} label={stopId} rowKey={stopId} />
                   </span>
-                  <button
-                    type="button"
-                    className={buttonClass()}
+                  <IconButton
+                    icon="chevron-up"
+                    variant="secondary"
                     disabled={busy || index === 0}
-                    aria-label={t('editor.transit.moveUpStop', { stop: stopId })}
+                    label={t('editor.transit.moveUpStop', { stop: stopId })}
                     onClick={() => {
                       move(index, -1);
                     }}
-                  >
-                    {t('editor.transit.moveUp')}
-                  </button>
-                  <button
-                    type="button"
-                    className={buttonClass()}
+                  />
+                  <IconButton
+                    icon="chevron-down"
+                    variant="secondary"
                     disabled={busy || index === selectedRoute.stopIds.length - 1}
-                    aria-label={t('editor.transit.moveDownStop', { stop: stopId })}
+                    label={t('editor.transit.moveDownStop', { stop: stopId })}
                     onClick={() => {
                       move(index, 1);
                     }}
-                  >
-                    {t('editor.transit.moveDown')}
-                  </button>
-                  <button
-                    type="button"
-                    className={buttonClass()}
+                  />
+                  <IconButton
+                    icon="trash-2"
+                    variant="secondary"
                     disabled={busy}
-                    aria-label={t('editor.transit.removeStop', { stop: stopId })}
+                    label={t('editor.transit.removeStop', { stop: stopId })}
                     onClick={() => {
                       removeStop(index);
                     }}
-                  >
-                    {t('editor.transit.remove')}
-                  </button>
+                  />
                 </li>
               ))}
             </ol>
@@ -261,39 +256,33 @@ export function TransitRouteEditor(): ReactElement | null {
                             rowKey={stopId}
                           />
                         </span>
-                        <button
-                          type="button"
-                          className={buttonClass()}
+                        <IconButton
+                          icon="chevron-up"
+                          variant="secondary"
                           disabled={busy || index === 0}
-                          aria-label={t('editor.transit.moveUpStop', { stop: stopId })}
+                          label={t('editor.transit.moveUpStop', { stop: stopId })}
                           onClick={() => {
                             move(index, -1);
                           }}
-                        >
-                          {t('editor.transit.moveUp')}
-                        </button>
-                        <button
-                          type="button"
-                          className={buttonClass()}
+                        />
+                        <IconButton
+                          icon="chevron-down"
+                          variant="secondary"
                           disabled={busy || index === selectedRoute.stopIds.length - 1}
-                          aria-label={t('editor.transit.moveDownStop', { stop: stopId })}
+                          label={t('editor.transit.moveDownStop', { stop: stopId })}
                           onClick={() => {
                             move(index, 1);
                           }}
-                        >
-                          {t('editor.transit.moveDown')}
-                        </button>
-                        <button
-                          type="button"
-                          className={buttonClass()}
+                        />
+                        <IconButton
+                          icon="trash-2"
+                          variant="secondary"
                           disabled={busy}
-                          aria-label={t('editor.transit.removeStop', { stop: stopId })}
+                          label={t('editor.transit.removeStop', { stop: stopId })}
                           onClick={() => {
                             removeStop(index);
                           }}
-                        >
-                          {t('editor.transit.remove')}
-                        </button>
+                        />
                       </li>
                     ))}
                   </ol>

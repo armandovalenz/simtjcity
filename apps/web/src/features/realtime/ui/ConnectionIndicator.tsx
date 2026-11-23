@@ -1,6 +1,6 @@
-// Connection_Indicator (9.4, 4.8): state by text; the icon is a supplement and `aria-hidden`.
+// Connection_Indicator (9.4, 4.8): state by text; the shared Icon is a decorative supplement.
 import type { ReactElement } from 'react';
-import { Button, cx, useT } from '../../../shared';
+import { Button, Icon, cx, useT, type IconName } from '../../../shared';
 import type { RunStateSnapshot } from '../../../shared/events/run-state-snapshot';
 import { commandsFor } from '../client/registry';
 
@@ -9,7 +9,11 @@ export interface ConnectionIndicatorProps {
   connection: RunStateSnapshot['connection'];
 }
 
-const ICON = { connected: '●', reconnecting: '◐', offline: '○' } as const;
+const ICON: Readonly<Record<'connected' | 'reconnecting' | 'offline', IconName>> = {
+  connected: 'activity',
+  reconnecting: 'rotate-cw',
+  offline: 'alert-circle',
+};
 
 const WRAP = 'inline-flex flex-wrap items-center gap-2';
 const PILL =
@@ -26,7 +30,7 @@ export function ConnectionIndicator({ runId, connection }: ConnectionIndicatorPr
     return (
       <span className={WRAP}>
         <span className={cx(PILL, PILL_TONE.offline)}>
-          <span aria-hidden="true">{ICON.offline}</span>
+          <Icon name={ICON.offline} />
           <span>{t('realtime.connection.offline')}</span>
         </span>
       </span>
@@ -41,10 +45,12 @@ export function ConnectionIndicator({ runId, connection }: ConnectionIndicatorPr
   return (
     <span className={WRAP}>
       <span className={cx(PILL, PILL_TONE[connection.kind])}>
-        <span aria-hidden="true">{ICON[connection.kind]}</span> <span>{text}</span>
+        <Icon name={ICON[connection.kind]} />
+        <span>{text}</span>
       </span>
       {connection.kind === 'offline' ? (
         <Button
+          icon="rotate-cw"
           onClick={() => {
             commandsFor(runId)?.reconnect();
           }}

@@ -2,7 +2,7 @@
 // region. Enter and Space toggle (native button), Escape closes and returns focus to the button.
 // It is a disclosure, not a popover, so it needs no focus trap.
 import { useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
-import { buttonClass, useT, type MessageKey } from '../../../shared';
+import { Button, useT, type MessageKey } from '../../../shared';
 
 export interface SourceDetail {
   readonly labelKey: MessageKey;
@@ -27,10 +27,10 @@ export function SourceDisclosure({ groups }: SourceDisclosureProps): ReactElemen
   };
   return (
     <span onKeyDown={onKeyDown} className="mt-1 block text-left font-normal">
-      <button
+      <Button
         ref={button}
-        type="button"
-        className={buttonClass('secondary', 'min-h-0 px-2 py-0.5 text-xs')}
+        icon="info"
+        className="min-h-0 gap-1 px-2 py-0.5 text-xs"
         aria-expanded={open}
         aria-controls={regionId}
         onClick={() => {
@@ -38,7 +38,7 @@ export function SourceDisclosure({ groups }: SourceDisclosureProps): ReactElemen
         }}
       >
         {t('comparison.source.button')}
-      </button>
+      </Button>
       <div
         id={regionId}
         hidden={!open}

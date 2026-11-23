@@ -95,11 +95,13 @@ export {
   Button,
   CONTROL_CLASS,
   DataChip,
+  IconButton,
   PageContainer,
   PageHeader,
   Panel,
   SelectField,
   TextField,
+  Tooltip,
   buttonClass,
   cx,
 } from './ui';
@@ -110,8 +112,15 @@ export type {
   ButtonVariant,
   DataChipKind,
   DataChipProps,
+  IconButtonProps,
+  IconButtonVariant,
   PageHeaderProps,
   PanelProps,
   SelectFieldProps,
   TextFieldProps,
+  TooltipProps,
 } from './ui';
+// Icons and flags (vendored Lucide subset, ISC). Decorative by default; icon-only controls use
+// IconButton or Tooltip.
+export { Flag, FlagMX, FlagUS, ICON_NAMES, Icon } from './icons';
+export type { FlagProps, IconName, IconProps, IconSize } from './icons';

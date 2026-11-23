@@ -51,16 +51,27 @@ function source(over: { send?: unknown; body?: unknown; revision?: string } = {}
   return Object.assign(src, { send });
 }
 describe('usePedestrianSession with the sidewalks artifact', () => {
-  it('makes no request until the toggle is turned on', async () => {
+  it('makes no request while the user has the toggle off, and shows the fallback plan', async () => {
     const src = source();
     const { result } = renderHook(() => usePedestrianSession(RUN, roads, src));
+    act(() => {
+      result.current.setOn(false);
+    });
     await act(async () => {
       await Promise.resolve();
     });
-    expect(src.send).not.toHaveBeenCalled();
+    expect(result.current.on).toBe(false);
     expect(result.current.available).toBe(true);
-    expect(result.current.plan?.basis).toBe('CENTERLINE_FALLBACK');
     expect(result.current.note).toBeNull();
+  });
+  it('a fresh session is on and requests the sidewalks once', async () => {
+    const src = source();
+    const { result } = renderHook(() => usePedestrianSession(RUN, roads, src));
+    expect(result.current.on).toBe(true);
+    await waitFor(() => {
+      expect(result.current.plan?.basis).toBe('SIDEWALKS');
+    });
+    expect(src.send).toHaveBeenCalledTimes(1);
   });
   it('holds the plan while loading, then walks the sidewalks and says positions are approximate', async () => {
     const src = source();

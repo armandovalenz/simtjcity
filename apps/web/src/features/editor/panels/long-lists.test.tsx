@@ -359,3 +359,18 @@ describe('issues', () => {
     expect(screen.queryByRole('button', { name: /^View all issues/ })).toBeNull();
   });
 });
+describe('tooltips inside an editor dialog', () => {
+  it('an icon-only control in the open <dialog> shows its tooltip inside that dialog', async () => {
+    const user = userEvent.setup();
+    await open();
+    await user.selectOptions(screen.getByLabelText('Bus route'), 'osm-route-1');
+    await user.click(screen.getByRole('button', { name: 'Edit stops' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Stops of osm-route-1' });
+    const remove = within(dialog).getByRole('button', { name: 'Remove stop stop-a' });
+    await user.hover(remove);
+    const tip = await within(dialog).findByRole('tooltip');
+    expect(tip.textContent).toBe('Remove stop stop-a');
+    expect(dialog.contains(tip)).toBe(true);
+    expect(remove.getAttribute('aria-describedby')).toBe(tip.id);
+  });
+});

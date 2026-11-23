@@ -44,6 +44,9 @@
     "users": "Users",
     "accountMenu": "Account menu",
     "language": "Language",
+    "languageCurrent": "Language: {name}",
+    "home": "Home",
+    "homeLink": "SimTJ City, home",
     "changeProject": "Change project"
   },
   "titles": {
@@ -287,8 +290,8 @@
     "notConfigured": "SimTJ City is not configured for this environment."
   },
   "locale": {
-    "esMX": "Español",
-    "enUS": "English"
+    "esMX": "Español (México)",
+    "enUS": "English (US)"
   },
   "editor": {
     "title": "Plan (2D) editor",

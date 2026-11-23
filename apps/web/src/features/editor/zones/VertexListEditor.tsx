@@ -2,7 +2,7 @@
 // zone polygon on the map. One row per vertex in ring order with labeled longitude and latitude
 // inputs, "Add vertex after", "Remove vertex", "Move up" and "Move down".
 import { LIST } from '../styles';
-import { buttonClass, CONTROL_CLASS } from '../../../shared';
+import { IconButton, CONTROL_CLASS } from '../../../shared';
 import { useEffect, useId, useState, type ReactElement } from 'react';
 import { useEditorT } from '../i18n/editor-messages';
 import { useAvailability, useDispatch } from '../session/store';
@@ -91,10 +91,10 @@ export function VertexListEditor(props: { readonly zone: ZoneDraftZone }): React
                 });
               }}
             />{' '}
-            <button
-              type="button"
-              className={buttonClass()}
-              aria-label={t('editor.zones.vertex.addAfter', { n: number })}
+            <IconButton
+              icon="plus"
+              variant="secondary"
+              label={t('editor.zones.vertex.addAfter', { n: number })}
               onClick={() => {
                 op({
                   type: 'zoneVertexOp',
@@ -106,41 +106,33 @@ export function VertexListEditor(props: { readonly zone: ZoneDraftZone }): React
                   },
                 });
               }}
-            >
-              {t('editor.zones.vertex.add')}
-            </button>{' '}
-            <button
-              type="button"
-              className={buttonClass()}
-              aria-label={t('editor.zones.vertex.removeN', { n: number })}
+            />{' '}
+            <IconButton
+              icon="trash-2"
+              variant="secondary"
+              label={t('editor.zones.vertex.removeN', { n: number })}
               onClick={() => {
                 op({ type: 'zoneVertexOp', zoneId: zone.zoneId, op: { kind: 'remove', index: i } });
               }}
-            >
-              {t('editor.zones.vertex.remove')}
-            </button>{' '}
-            <button
-              type="button"
-              className={buttonClass()}
+            />{' '}
+            <IconButton
+              icon="chevron-up"
+              variant="secondary"
               disabled={i === 0}
-              aria-label={t('editor.zones.vertex.moveUpN', { n: number })}
+              label={t('editor.zones.vertex.moveUpN', { n: number })}
               onClick={() => {
                 op({ type: 'zoneVertexOp', zoneId: zone.zoneId, op: { kind: 'up', index: i } });
               }}
-            >
-              {t('editor.zones.vertex.moveUp')}
-            </button>{' '}
-            <button
-              type="button"
-              className={buttonClass()}
+            />{' '}
+            <IconButton
+              icon="chevron-down"
+              variant="secondary"
               disabled={i === n - 1}
-              aria-label={t('editor.zones.vertex.moveDownN', { n: number })}
+              label={t('editor.zones.vertex.moveDownN', { n: number })}
               onClick={() => {
                 op({ type: 'zoneVertexOp', zoneId: zone.zoneId, op: { kind: 'down', index: i } });
               }}
-            >
-              {t('editor.zones.vertex.moveDown')}
-            </button>
+            />
           </li>
         );
       })}

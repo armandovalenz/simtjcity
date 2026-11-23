@@ -11,6 +11,7 @@ import { Button, PageContainer, PageHeader, Panel } from '../../shared/ui';
 import { useCan, useCurrentRole } from '../../shared/session/permission-check';
 import { useAppServices } from '../app-context';
 import { usePagedList } from '../paged-list';
+import { projectPath } from '../paths';
 import { CreateProjectForm } from './CreateProjectForm';
 
 type Project = ContractOf<'Project'>;
@@ -37,7 +38,7 @@ export function ProjectPicker(): ReactElement {
     session.addVisibleProjects([project.projectId]);
     bus.setProjectActive({ projectId: project.projectId });
     session.setActiveProject(project.projectId);
-    void navigate(`/projects/${project.projectId}`);
+    void navigate(projectPath(project.projectId));
   };
 
   const { state } = list;

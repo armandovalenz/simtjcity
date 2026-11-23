@@ -7,7 +7,7 @@
 // cell, full-width selects, column headers once. Roles without `od.cells` and a build in flight get
 // the same dialog read-only.
 import { BODY_TEXT, LEGEND, LIST } from '../styles';
-import { buttonClass, CONTROL_CLASS } from '../../../shared';
+import { Icon, buttonClass, CONTROL_CLASS } from '../../../shared';
 import { VEHICLE_CLASSES, type OdCell, type VehicleClass } from '@simtj/contracts';
 import { Fragment, useEffect, useId, useState, type ReactElement } from 'react';
 import { useEditorT, type EditorMessageKey } from '../i18n/editor-messages';
@@ -129,21 +129,6 @@ const parseSeed = (text: string): number | null => {
   const n = Number(t);
   return n <= 2_147_483_647 ? n : null;
 };
-
-function TrashIcon(): ReactElement {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <path
-        d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 8h6l.5-8M7 7v3.5M9 7v3.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 /** The element an issue points at: its own path, else the nearest shorter path, else the first field. */
 export function issueTarget(root: HTMLElement, path: string): HTMLElement | null {
@@ -416,7 +401,7 @@ export function OdTripsDialog(props: {
                             dispatch({ type: 'demandRowRemoved', rowKey: row.rowKey });
                           }}
                         >
-                          <TrashIcon />
+                          <Icon name="trash-2" />
                           <span aria-hidden="true">{t('editor.od.remove')}</span>
                         </button>
                       ) : null}
@@ -440,6 +425,7 @@ export function OdTripsDialog(props: {
               dispatch({ type: 'demandRowAdded' });
             }}
           >
+            <Icon name="plus" />
             {t('editor.od.addRow')}
           </button>
         </div>

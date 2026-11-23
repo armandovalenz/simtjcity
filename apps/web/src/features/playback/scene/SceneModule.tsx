@@ -43,6 +43,7 @@ import {
 import { DEFAULT_SWITCHES, SceneControls, type SceneSwitches } from './SceneControls';
 import { SceneNotes, type SceneNotesModel } from './SceneNotes';
 import { createSignalsController, type SignalsSnapshot } from './signals-controller';
+import { editorHref } from '../editor-link';
 import { VehicleClassLegend } from './VehicleClassLegend';
 
 export interface SceneModuleProps {
@@ -394,7 +395,7 @@ export function SceneModule(p: SceneModuleProps): ReactElement | null {
   if (!p.enabled || run === null || !ready) return null;
   if (geometry.kind === 'idle' || geometry.kind === 'loading') return null;
   const noSignals = mode === 'NO_SIGNALS' || mode === 'ABSENT';
-  const editorHref = `/projects/${p.projectId}/editor?scenarioId=${run.scenarioId}&versionId=${run.scenarioVersionId}`;
+  const editorLink = editorHref(p.projectId, run);
   const slots = p.slots;
   if (slots === undefined) {
     return (
@@ -407,7 +408,7 @@ export function SceneModule(p: SceneModuleProps): ReactElement | null {
           />
         ) : null}
         <SceneNotes model={notes} />
-        <VehicleClassLegend rows={legend} transit={transit} editorHref={editorHref} />
+        <VehicleClassLegend rows={legend} transit={transit} editorHref={editorLink} />
       </div>
     );
   }
@@ -428,7 +429,7 @@ export function SceneModule(p: SceneModuleProps): ReactElement | null {
       {slots.legend === null
         ? null
         : createPortal(
-            <VehicleClassLegend embedded rows={legend} transit={transit} editorHref={editorHref} />,
+            <VehicleClassLegend embedded rows={legend} transit={transit} editorHref={editorLink} />,
             slots.legend,
           )}
     </>

@@ -4,6 +4,7 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactElement } from '
 import { Link } from 'react-router';
 import { useT } from '../../shared/i18n/i18n';
 import { useCurrentRole, useSessionClaims } from '../../shared/session/permission-check';
+import { Icon } from '../../shared/icons';
 import { Button } from '../../shared/ui';
 import { decideRoute } from '../guard/route-decision';
 import { ADMIN_ROUTE } from '../guard/route-permissions';
@@ -59,6 +60,7 @@ export function AccountMenu({ onSignOut }: AccountMenuProps): ReactElement {
           {initials(claims?.name ?? claims?.email)}
         </span>
         {t('nav.accountMenu')}
+        <Icon name="chevron-down" size={14} />
       </Button>
       <div
         id={menuId}
@@ -80,12 +82,15 @@ export function AccountMenu({ onSignOut }: AccountMenuProps): ReactElement {
                   setOpen(false);
                 }}
               >
-                {t('nav.users')}
+                <span className="inline-flex items-center gap-2">
+                  <Icon name="user-circle" />
+                  {t('nav.users')}
+                </span>
               </Link>
             </li>
           ) : null}
           <li className="mt-2">
-            <Button className="w-full" onClick={onSignOut}>
+            <Button className="w-full" icon="log-out" onClick={onSignOut}>
               {t('common.signOut')}
             </Button>
           </li>

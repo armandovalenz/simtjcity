@@ -14,3 +14,5 @@ export { KpiCard, type KpiCardProps } from './Kpi';
 export { StatusPill, type StatusTone } from './StatusPill';
 export { Breadcrumb, type BreadcrumbItem } from './Breadcrumb';
 export { StatusBar, type StatusBarProps } from './StatusBar';
+export { Tooltip, type TooltipProps } from './Tooltip';
+export { IconButton, type IconButtonProps, type IconButtonVariant } from './IconButton';

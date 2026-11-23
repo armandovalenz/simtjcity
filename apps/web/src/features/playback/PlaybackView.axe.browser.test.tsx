@@ -167,7 +167,7 @@ describe.each(LOCALES)('Feature: 3d-playback, axe-core camera and pedestrians, %
       },
       { timeout: 30_000 },
     );
-    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
     await waitFor(() => {
       expect(screen.getAllByText(NAMES[locale].label).length).toBeGreaterThan(0);
     });

@@ -347,6 +347,16 @@ describe('live to replay hand-off', () => {
   });
 });
 
+describe('editor links', () => {
+  it('Open 2D view, Run simulation and Edit in 2D open the editor of the run scenario version', async () => {
+    renderPlayback({ role: 'simtj-admin' });
+    await settle();
+    const expected = `/projects/${PROJECT_ID}/editor?scenarioId=scn-fixture-zona-rio&versionId=v000001`;
+    for (const name of ['Open 2D view', 'Run simulation', 'Edit in 2D']) {
+      expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(expected);
+    }
+  });
+});
 describe('WebGL fallbacks', () => {
   it('no WebGL2 shows 11.2 with Open 2D view and mounts no map', async () => {
     webgl.available = false;

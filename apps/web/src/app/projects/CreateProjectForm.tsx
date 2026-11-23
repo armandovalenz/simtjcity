@@ -10,6 +10,7 @@ import { useT } from '../../shared/i18n/i18n';
 import { Button, TextField } from '../../shared/ui';
 import { useCan } from '../../shared/session/permission-check';
 import { useAppServices } from '../app-context';
+import { projectPath } from '../paths';
 
 const NAME_PATH = '/name';
 const KNOWN_PATHS: ReadonlySet<string> = new Set([NAME_PATH]);
@@ -32,7 +33,7 @@ export function CreateProjectForm(): ReactElement | null {
     void action.run({ name }).then((result) => {
       if (!result.ok) return;
       session.addVisibleProjects([result.data.projectId]);
-      void navigate(`/projects/${result.data.projectId}`);
+      void navigate(projectPath(result.data.projectId));
     });
   };
 

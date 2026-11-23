@@ -168,6 +168,7 @@ export function RunPicker({ projectId, source }: RunPickerProps): ReactElement {
       </SelectField>
       {scenarioCursor === null ? null : (
         <Button
+          icon="chevron-down"
           onClick={() => {
             void source.listScenarios(scenarioCursor).then((r) => {
               if (!r.ok) {
@@ -267,6 +268,7 @@ export function RunPicker({ projectId, source }: RunPickerProps): ReactElement {
       ) : null}
       {runCursor === null ? null : (
         <Button
+          icon="chevron-down"
           onClick={() => {
             void loadMoreRuns();
           }}
@@ -277,6 +279,7 @@ export function RunPicker({ projectId, source }: RunPickerProps): ReactElement {
       {controls.compare ? (
         <Button
           variant="primary"
+          icon="git-compare"
           disabled={!ready}
           onClick={() => {
             void submit('STREET_CHANGE');
@@ -288,6 +291,7 @@ export function RunPicker({ projectId, source }: RunPickerProps): ReactElement {
       {controls.compareDemand ? (
         <Button
           variant="primary"
+          icon="git-compare"
           disabled={!ready}
           onClick={() => {
             void submit('DEMAND');
